@@ -1,5 +1,5 @@
 /** Which of a Christmas's customs are on at the city's hour. */
-import type { MonthDay, SeasonChristmas } from '@atlas/shared';
+import { occurrence, seasonContains, type MonthDay, type SeasonChristmas } from '@atlas/shared';
 import type { FestiveFrame } from '../types';
 
 /** How long before a dawn Mass they set out, and how long after it the last are home, min. */
@@ -22,14 +22,24 @@ const within = (now: number, [from, to]: readonly [number, number]) =>
 const dayOf = ({ month, day }: MonthDay) => month * 100 + day;
 
 export function hoursOf(
-  { minutes, month, day, preview, night }: FestiveFrame,
+  { minutes, month, day, preview, night, season }: FestiveFrame,
   of: SeasonChristmas,
 ): Hours {
   // prettier-ignore
   const today = dayOf({ month, day });
+  // Whoever only picked the season sees all that its own days have: a season that includes this one may
+  // have only a few of them.
+  const window = season?.window;
+  const shows = (date: MonthDay) =>
+    preview && (!window || seasonContains(window, 2000, occurrence(2000, date)!));
   let dawn: Hours['dawn'];
   const { mass, from, to } = of.dawn ?? {};
-  if (mass && from && to && (preview || (today >= dayOf(from) && today <= dayOf(to)))) {
+  if (
+    mass &&
+    from &&
+    to &&
+    (shows(from) || (!preview && today >= dayOf(from) && today <= dayOf(to)))
+  ) {
     const [starts, ends] = mass;
     if (within(minutes, [starts - COMES, starts]))
       dawn = { part: 'comes', gone: (minutes - starts + COMES) / COMES };
@@ -46,7 +56,9 @@ export function hoursOf(
     const isEve =
       dayOf({ month: eve.getUTCMonth() + 1, day: eve.getUTCDate() }) === dayOf(of.feast.eve);
     // Somebody who only picked the season sees it from nightfall on.
-    feast = preview ? night > 0.5 && minutes > 60 * 12 || minutes < to : isEve && within(minutes, [from, to]); // prettier-ignore
+    feast = preview
+      ? shows(of.feast.eve) && ((night > 0.5 && minutes > 60 * 12) || minutes < to)
+      : isEve && within(minutes, [from, to]);
   }
   // Whoever only picked the season sees them all day.
   const pastoras = !!of.pastoras && (within(minutes, of.pastoras.hours) || (preview && minutes > 7 * 60)); // prettier-ignore

@@ -3,14 +3,15 @@
  * once someone is near enough to see people there, the way in from the street and through between them.
  * Tiles too coarse for graves have the grounds, which get plots of the same density.
  */
-import { MERCATOR_METERS } from '@atlas/shared';
+import { DEFAULT_ROAD_WIDTH_M, MERCATOR_METERS } from '@atlas/shared';
 import { unproject } from '../../camera';
-import { LifeLine, type LifeGeometry } from '../../life/geometry';
+import { LifeLine, unpackFootprints, type LifeGeometry } from '../../life/geometry';
 import { sample } from '../../life/random';
 import type { LifeTile } from '../../life/simulate';
 import { EXTENT, hashString } from '../../raster/tile-space';
 import type { TileId } from '../../tiles';
 import type { LngLat } from '../types';
+import { counted, isLaid } from './tombs';
 
 /** What a grave with the ground round it takes, m²: how many plots an unmapped cemetery gets. */
 const ROOM = 5.5;
@@ -19,7 +20,7 @@ const PLOTS = { near: 3.4, far: 7 };
 /** Candles stand thicker here and thinner there, in patches so large, m. */
 const PATCHES = [34, 13] as const;
 /** One family in each square of so many m, so that rows of graves are left to be seen. */
-const SITES = 8.5;
+const SITES = 10;
 
 export type Place = readonly [east: number, south: number];
 export type Yard = {
@@ -27,8 +28,10 @@ export type Yard = {
   own: number;
   /** Where its meters count from. */
   at: LngLat;
-  /** Each grave's middle, and which way its row runs. */
-  graves: { x: number; y: number; dx: number; dy: number; own: number; warm: number }[];
+  /** Each grave's middle, which way its row runs, and the numbers of that and of its place in it. */
+  graves: { x: number; y: number; dx: number; dy: number; own: number; warm: number; row: number; place: number }[]; // prettier-ignore
+  /** How far apart graves are in a row, and rows, m. */
+  pitch: readonly [along: number, across: number];
   /** How many graves each of those stands for. */
   each: number;
   /** How far they reach from there. */
@@ -39,6 +42,8 @@ export type Yard = {
   /** The graves closest to one of them, itself among them. */
   near: (grave: number) => number[];
   rings: Place[][];
+  /** What within those is not of the cemetery: its holes, and the roofs. */
+  holes: Place[][];
   /** The middle of the streets round it, as pairs of ends. */
   streets: readonly (readonly [Place, Place])[];
 };
@@ -66,6 +71,9 @@ function hills(x: number, y: number, size: number, tag: number) {
 }
 const eased = (v: number) => v * v * (3 - 2 * v);
 
+/** How much room a plot has to a roof and to the edge of a road, m. */
+const OFF = 2;
+
 /** Written out, for there are thousands of graves to ask it of. */
 export function inside(at: Place, ring: readonly Place[]) {
   const x = at[0],
@@ -86,6 +94,7 @@ type Piece = {
   life: LifeGeometry;
   graves: { at: Place; own: number }[];
   rings: Place[][];
+  holes: Place[][];
   /** Its graves are not in the tile. */
   bare: boolean;
 };
@@ -100,12 +109,19 @@ function piecesOf({ tile, life }: LifeTile): Piece[] {
     ...(life.cemeteryAreas ?? []),
     ...(life.graveyards ?? []).map((yard) => ({ ...yard, hasBurials: false })),
   ];
+  let above: Place[][] | undefined;
+  /** Asked only where there is a cemetery. */
+  const roofs = () => (above ??= unpackFootprints(life.roofs).map(({ rings }) => (rings[0] ?? []).map(({ x, y }) => place(x, y)))); // prettier-ignore
   // A tile may have a cemetery in several parts.
   found = [...new Set(grounds.map(({ id }) => id))].map((id) => {
     const parts = grounds.filter((one) => one.id === id);
+    const placed = (ring: readonly { x: number; y: number }[]) => ring.map(({ x, y }) => place(x, y)); // prettier-ignore
+    const rings = parts.map(({ rings }) => placed(rings[0] ?? []));
+    const boxes = rings.map(boxOf);
+    const holes = parts.flatMap(({ rings }) => rings.slice(1).map(placed));
     return {
-      ...{ id, tile, life, graves: [], bare: parts.every((part) => !part.hasBurials) },
-      rings: parts.map(({ rings }) => (rings[0] ?? []).map(({ x, y }) => place(x, y))),
+      ...{ id, tile, life, graves: [], bare: parts.every((part) => !part.hasBurials), rings },
+      holes: [...holes, ...roofs().filter((roof) => boxes.some((box) => meet(boxOf(roof), box)))],
     };
   });
   const { graves = [] } = life;
@@ -115,7 +131,7 @@ function piecesOf({ tile, life }: LifeTile): Piece[] {
     // One on the very edge is the first's; some have no ground on the map.
     let of = buried.find(({ rings }) => rings.some((ring) => inside(at, ring))) ?? buried[0];
     if (!of) {
-      of = { ...{ id: `graves/${tile.x}/${tile.y}`, tile, life, graves: [], rings: [] }, bare: false }; // prettier-ignore
+      of = { ...{ id: `graves/${tile.x}/${tile.y}`, tile, life, graves: [], rings: [], holes: [] }, bare: false }; // prettier-ignore
       buried.push(of);
       found.push(of);
     }
@@ -125,8 +141,51 @@ function piecesOf({ tile, life }: LifeTile): Piece[] {
   return found;
 }
 
+type Box = readonly [left: number, top: number, right: number, bottom: number];
+/** Whether two boxes do. */
+function meet(a: Box, b: Box) {
+  return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+}
+function boxOf(ring: readonly Place[]): Box {
+  const box = [Infinity, Infinity, -Infinity, -Infinity] as [number, number, number, number];
+  for (const [x, y] of ring) {
+    box[0] = Math.min(box[0], x);
+    box[1] = Math.min(box[1], y);
+    box[2] = Math.max(box[2], x);
+    box[3] = Math.max(box[3], y);
+  }
+  return box;
+}
+
+/** Whether nothing but the ground is at a place of a cemetery: no hole, no roof and no road. */
+function clearOf({ tile, life, rings, holes }: Piece) {
+  const place = worldOf(tile);
+  const boxes = rings.map(boxOf);
+  const roads: { from: Place; to: Place; half: number }[] = [];
+  for (let line = 0; line < life.kinds.length; line++) {
+    if (life.kinds[line]! > LifeLine.path) continue;
+    const half = (life.widths?.[line] || DEFAULT_ROAD_WIDTH_M) / 2;
+    for (let v = life.starts[line]! + 1; v < life.starts[line + 1]!; v++) {
+      const from = place(life.coords[v * 2 - 2]!, life.coords[v * 2 - 1]!);
+      const to = place(life.coords[v * 2]!, life.coords[v * 2 + 1]!);
+      const reach = half + OFF;
+      const box = [Math.min(from[0], to[0]) - reach, Math.min(from[1], to[1]) - reach, Math.max(from[0], to[0]) + reach, Math.max(from[1], to[1]) + reach] as const; // prettier-ignore
+      if (boxes.some((ring) => meet(box, ring))) roads.push({ from, to, half: reach });
+    }
+  }
+  return ([x, y]: Place) =>
+    !holes.some((hole) => [[0, 0], [OFF, 0], [-OFF, 0], [0, OFF], [0, -OFF]].some(([dx, dy]) => inside([x + dx!, y + dy!], hole))) && // prettier-ignore
+    !roads.some(({ from, to, half }) => {
+      const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+      const t = Math.min(1, Math.max(0, ((x - from[0]) * dx + (y - from[1]) * dy) / (dx * dx + dy * dy || 1))); // prettier-ignore
+      return Math.hypot(from[0] + dx * t - x, from[1] + dy * t - y) < half;
+    });
+}
+
 /** Plots for a ground whose graves are not on the map, or not yet. */
-function plotted({ rings, id }: Piece, apart: number) {
+function plotted(piece: Piece, apart: number) {
+  const { rings, id } = piece;
+  const clear = clearOf(piece);
   const out: Piece['graves'] = [];
   const own = hashString(id);
   for (const ring of rings) {
@@ -137,7 +196,7 @@ function plotted({ rings, id }: Piece, apart: number) {
         const seed = Math.floor(sample((col ^ own) & 0xffffff, row & 0xffff, 611) * 0x1000000);
         const off = (sample(seed, 1, 612) - 0.5) * 0.5 * apart;
         const at: Place = [col * apart + off, row * apart];
-        if (inside(at, ring)) out.push({ at, own: seed });
+        if (inside(at, ring) && clear(at)) out.push({ at, own: seed });
       }
   }
   return out;
@@ -215,6 +274,8 @@ export function yardsOf(tiles: readonly LifeTile[]): Yard[] {
   });
 }
 
+const isSeen = (grave: Yard['graves'][number]) => isLaid(grave, 1, 1) && isLaid(grave, 2, 1);
+
 function yardOf(id: string, parts: readonly Piece[]): Yard | undefined {
   const bare = parts.every((part) => part.bare);
   const apart = parts[0]!.tile.z >= 16 ? PLOTS.near : PLOTS.far;
@@ -236,25 +297,30 @@ function yardOf(id: string, parts: readonly Piece[]): Yard | undefined {
     y: (at[1] - y0) * cos,
     dx: 1,
     dy: 0,
+    row: 0,
+    place: 0,
     own,
     warm: 0.6 * hills(at[0], at[1], PATCHES[0], 621) + 0.4 * hills(at[0], at[1], PATCHES[1], 622),
   }));
   if (!bare) rows(graves);
-  // The first of each square, by its number, has the family.
+  const pitch = bare ? ([apart, apart] as const) : counted(graves);
+  // The first of each square, by its number, has the family: one of those that are seen up close too.
   const squares = new Map<number, number>();
   lie.forEach(({ at, own }, i) => {
     const key = Math.floor(at[0] / SITES) * 2 ** 24 + Math.floor(at[1] / SITES);
     const now = squares.get(key);
-    if (now === undefined || own < graves[now]!.own) squares.set(key, i);
+    const seen = isSeen(graves[i]!);
+    if (now === undefined || (seen === isSeen(graves[now]!) ? own < graves[now]!.own : seen)) squares.set(key, i); // prettier-ignore
   });
   return {
-    ...{ id, own: hashString(id) & 0xffffff, at, graves },
+    ...{ id, own: hashString(id) & 0xffffff, at, graves, pitch },
     each: bare ? (apart * apart) / ROOM : 1,
     east: (x1 - x0) * cos,
     south: (y1 - y0) * cos,
     sites: [...squares.values()],
     near: neighbors(graves),
     rings: parts.flatMap((part) => part.rings.map((ring) => ring.map(from))),
+    holes: parts.flatMap((part) => part.holes.map((hole) => hole.map(from))),
     streets: parts.flatMap((part) => streetsOf(part, [x0, y0, x1, y1], from)),
   };
 }

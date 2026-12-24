@@ -179,9 +179,7 @@ const CRIB_INKS: Readonly<Record<string, Ink>> = {
   ...{ y: GOLD, W: 0xffffff, t: 0xc8964a, T: 0xe0b468, s: 0xd8c070, S: 0xf0dc90 },
   ...{ b: 0x6aa8ff, r: 0xe08a5a, w: 0xffffff, '.': 0xffe08a },
 };
-export const cribAt = (stage: Stage, church: Church) => before(stage, church, ...church.crib);
-export function crib(stage: Stage, church: Church, night: number, cheer: number) {
-  const [x, y] = cribAt(stage, church);
+export function crib(stage: Stage, x: number, y: number, night: number, cheer: number) {
   if (!stage.sees(x, y, 12)) return;
   const breath = 0.9 + 0.1 * Math.sin(stage.time * 1.4);
   if (night > 0.3) stage.glow(x, y + 1, 7 + 5 * cheer, WARM, (0.8 + 0.4 * cheer) * night * breath);

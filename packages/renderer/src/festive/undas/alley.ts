@@ -36,13 +36,14 @@ export function along({ points, ends }: Alley, gone: number, aside = 0) {
   return { x: a[0] + dx * on - dy * aside, y: a[1] + dy * on + dx * aside, dx, dy };
 }
 
-/** Marks what lies within a ring, a row of places at a time. */
+/** Marks what lies within a ring by a `value`, a row of places at a time. */
 function grounds(
   within: Uint8Array,
   cols: number,
   rows: number,
   ring: readonly Place[],
   edge: number,
+  value = 1,
 ) {
   for (let row = 0; row < rows; row++) {
     const y = (row + 0.5) * STEP - edge;
@@ -56,7 +57,7 @@ function grounds(
     for (let i = 0; i + 1 < cuts.length; i += 2) {
       const from = Math.max(0, Math.ceil((cuts[i]! + edge) / STEP - 0.5)),
         to = Math.min(cols, Math.floor((cuts[i + 1]! + edge) / STEP - 0.5) + 1);
-      if (to > from) within.fill(1, row * cols + from, row * cols + to);
+      if (to > from) within.fill(value, row * cols + from, row * cols + to);
     }
   }
 }
@@ -95,6 +96,7 @@ function laid(yard: Yard): Alley | undefined {
   }
   const within = new Uint8Array(size);
   for (const ring of yard.rings) grounds(within, cols, rows, ring, edge);
+  for (const hole of yard.holes) grounds(within, cols, rows, hole, edge, 0);
   // From the graves' middle to everywhere else, by the easiest way.
   let [hx, hy] = [0, 0];
   for (const { x, y } of yard.graves) {

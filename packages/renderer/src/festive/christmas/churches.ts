@@ -18,9 +18,9 @@ export type Church = {
   fy: number;
   /** Where people walk to it: places on the streets, each with the way it runs to the church. */
   ways: readonly { at: LngLat; ux: number; uy: number; half: number; row: number; far: number }[];
-  /** Where there is room for a stall, and for the crib: m out of the doors, and along the front. */
+  /** Where there is room for a stall, and for the crib if any: m out of the doors, and along the front. */
   stalls: readonly Spot[];
-  crib: Spot;
+  crib: Spot | undefined;
 };
 export type Spot = readonly [out: number, along: number];
 
@@ -35,13 +35,15 @@ const STALLS: readonly Spot[] = [
 const STANDS = 4;
 /** The crib is beside the doors, or farther out. */
 const CRIBS: readonly Spot[] = [[5, 13], [5, -13], [5, 18], [5, -18], [13, 14], [13, -14]]; // prettier-ignore
-/** How much room each needs to each side, m. */
-const ROOM = 2;
+/** How much room each needs to each side, m, and how far from the doors all of them are at most. */
+const ROOM = 2,
+  WITHIN = 32;
 
 let kept: { tiles: readonly LifeTile[]; names: readonly string[]; churches: Church[] } | undefined;
 /** The churches among these tiles, by the names the pack has for them. */
 export function churchesIn(tiles: readonly LifeTile[], names: readonly string[]): Church[] {
-  if (kept?.tiles === tiles && kept.names === names) return kept.churches;
+  // The list may be a new one of the same tiles.
+  if (kept?.names === names && kept.tiles.length === tiles.length && tiles.every(({ life }, i) => life === kept!.tiles[i]!.life)) return kept.churches; // prettier-ignore
   const found = new Map<string, readonly [LifeTile, TilePoint]>();
   for (const tile of tiles)
     for (const [place, id] of tile.life.placeLandmarks ?? [])
@@ -60,8 +62,7 @@ function churchAt(
 ): Church | undefined {
   // prettier-ignore
   const per = metersPerUnit(tile.tile);
-  const roofs = unpackFootprints(tile.life.roofs);
-  const own = roofs.find(({ rings }) => insidePolygon(rings, middle));
+  const own = unpackFootprints(tile.life.roofs).find(({ rings }) => insidePolygon(rings, middle));
   /** The street nearest to a place of the tile, and how far off that is, m. */
   const nearest = ({ x, y }: TilePoint) => {
     let far = Infinity,
@@ -94,19 +95,29 @@ function churchAt(
     door = { x: middle.x + (fx * 6) / per, y: middle.y + (fy * 6) / per };
   }
   const at = tileToLngLat(tile.tile, door);
+  const roofs = tiles.flatMap((other) => roofsNear(at, other));
   /** Whether so much round a spot is under the open sky. */
   const open = ([out, along]: Spot) =>
     [-ROOM, 0, ROOM].every((dx) =>
       [-ROOM, 0, ROOM].every((dy) => {
-        const p = {
-          x: door.x + (fx * out - fy * along + dx) / per,
-          y: door.y + (fy * out + fx * along + dy) / per,
-        };
-        return !roofs.some(({ rings }) => insidePolygon(rings, p));
+        const p = { x: fx * out - fy * along + dx, y: fy * out + fx * along + dy };
+        return !roofs.some((rings) => insidePolygon(rings, p));
       }),
     );
   const stalls = STALLS.filter(open).slice(0, STANDS);
-  return { id, at, fx, fy, ways: waysTo(at, tiles), stalls, crib: CRIBS.find(open) ?? CRIBS[0]! };
+  return { id, at, fx, fy, ways: waysTo(at, tiles), stalls, crib: CRIBS.find(open) };
+}
+
+/** The roofs of a tile that reach near a church's doors, in m from there. */
+function roofsNear(doors: LngLat, { tile, life }: LifeTile): TilePoint[][][] {
+  const per = metersPerUnit(tile);
+  const { x, y } = lngLatToTile(tile, ...doors);
+  return unpackFootprints(life.roofs).flatMap(({ rings }) => {
+    const from = rings.map((ring) => ring.map((p) => ({ x: (p.x - x) * per, y: (p.y - y) * per })));
+    const [xs, ys] = [from[0]!.map((p) => p.x), from[0]!.map((p) => p.y)];
+    const near = Math.min(...xs) < WITHIN && Math.max(...xs) > -WITHIN && Math.min(...ys) < WITHIN && Math.max(...ys) > -WITHIN; // prettier-ignore
+    return near ? [from] : [];
+  });
 }
 
 /** The middles of the two short ends of a roof: where the axis that it is longest along leaves it. */

@@ -32,13 +32,16 @@ const SAYS: Readonly<Record<ShowName, Pick<Voices, 'topic' | 'moods'>>> = {
   vigil: { topic: 'mass', moods: ['pray', 'candle', 'moved'] },
 };
 
-/** Whether it is on now; on a day the visitor only looks at a season, the best for the light. */
+/**
+ * Whether it is on now. On a day the visitor only looks at a season, that is the best for the light, and a
+ * procession of the evening.
+ */
 export function isOn({ kind, hours, days }: RuntimeSeasonShow, frame: FestiveFrame) {
   const { event, season, preview, minutes, night, date } = frame;
   if (event || !season) return false;
   if (preview) {
     const best = night > 0.4 ? 'concert' : minutes < 12 * 60 ? 'band' : 'dance';
-    return kind === best || (kind === 'vigil' && !days);
+    return kind === best || (kind === 'vigil' && hours[0] >= 12 * 60);
   }
   if (minutes < hours[0] || minutes >= hours[1]) return false;
   return !days || days.includes(seasonDay(season.window, date) ?? NaN);

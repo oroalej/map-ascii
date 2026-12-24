@@ -7,8 +7,8 @@ import { sample } from '../../life/exhaust';
 import type { FestiveBubble } from '../bubbles';
 import type { LngLat } from '../types';
 
-/** What somebody has in mind: one of the pack's lines on a topic, or a mood. */
-export type Mind = FestiveTopic | { mood: EmojiMood };
+/** What somebody has in mind: one of the pack's lines on a topic, the `turn`th if it is told, or a mood. */
+export type Mind = FestiveTopic | { topic: FestiveTopic; turn: number } | { mood: EmojiMood };
 /** Somebody on the screen, and what he might come out with. */
 type Voice = { at: LngLat; minds: readonly Mind[] };
 type Said = { bubble: FestiveBubble; from: number };
@@ -35,8 +35,7 @@ export class Voices {
   /** Somebody says it at a time, the `turn`th line that there is on it. */
   say(at: LngLat, mind: Mind, from: number, turn = Math.floor(from)) {
     const id = `christmas/${this.count++}`;
-    const bubble =
-      typeof mind === 'string' ? { id, at, topic: mind, turn } : { id, at, mood: mind.mood };
+    const bubble = typeof mind === 'string' ? { id, at, topic: mind, turn } : { id, at, ...mind };
     this.said.push({ bubble, from });
   }
 

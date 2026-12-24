@@ -33,10 +33,13 @@ export function fiesta(): Festivity {
       shows.draw(stage, frame);
       if (frame.season?.bunting) banderitas.draw(stage, frame);
     },
+    // A lamp keeps its switch.
     tap: (click, frame) =>
-      perya.tap(click, frame) ??
-      shows.tap(click, frame) ??
-      (banderitas.tap(click, frame) ? 'flags' : undefined),
+      click.lamp
+        ? undefined
+        : (perya.tap(click, frame) ??
+          shows.tap(click, frame) ??
+          (banderitas.tap(click, frame) ? 'flags' : undefined)),
     sounds: (frame) => [
       ...perya.sounds(frame),
       ...shows.sounds(frame),

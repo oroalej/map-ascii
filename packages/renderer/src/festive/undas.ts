@@ -13,7 +13,8 @@ import { Field } from './undas/field';
 import { inside, yardsOf, type Place, type Yard } from './undas/ground';
 import { hourOf, type Hour } from './undas/hours';
 import { Layer } from './undas/layer';
-import { blesses, comes, doingOf, moving, priestAt, resting, SITE, standsOf, THINGS } from './undas/people'; // prettier-ignore
+import { blesses, comes, doingOf, isShown, moving, priestAt, resting, sells, SITE, standsOf, THINGS } from './undas/people'; // prettier-ignore
+import { layoutOf } from './undas/tombs';
 import type { FestiveBubble } from './bubbles';
 import type { FestiveClick, Festivity, FestiveFrame, FestiveSound } from './types';
 
@@ -74,7 +75,8 @@ export function undas(): Festivity {
       const [x, y] = place;
       if (x < -20 || y < -20 || x > yard.east + 20 || y > yard.south + 20) continue;
       const among = yard.graves.some((grave) => Math.hypot(grave.x - x, grave.y - y) < NEAR.grave);
-      if (among || yard.rings.some((ring) => inside(place, ring))) return [yard, place];
+      const on = (ring: readonly Place[]) => inside(place, ring);
+      if (among || (yard.rings.some(on) && !yard.holes.some(on))) return [yard, place];
     }
     return undefined;
   };
@@ -112,7 +114,9 @@ export function undas(): Festivity {
     },
 
     tap(click, frame) {
-      const { agent, placed, ground } = click;
+      const { agent, placed, ground, lamp } = click;
+      // A lamp keeps its switch.
+      if (lamp) return undefined;
       // A crown answers with whoever lives in it, and what isn't theirs with itself.
       if (ground === 'crown' || click.crowd || placed === 'carnival') return undefined;
       if (agent && !agent.season) return undefined;
@@ -120,13 +124,12 @@ export function undas(): Festivity {
       if (!found) return undefined;
       const [yard, place] = found;
       const hour = hourOf(frame);
-      const alley = wide < THINGS ? alleyOf(yard) : undefined;
+      const alley = wide < THINGS && sells(hour) ? alleyOf(yard) : undefined;
       const stand = alley && standsOf(yard, alley).find(({ x, y }) => Math.hypot(x - place[0], y - place[1]) < NEAR.stand); // prettier-ignore
-      if (stand) {
-        answers.send(yard, stand, alley, frame.time);
-        return 'undas-flowers';
-      }
-      const family = wide < THINGS && !placed ? closest(yard, place, hour, () => true) : undefined;
+      const seen = last && field.lone && yard.each === 1 ? layoutOf(yard, last.wide, last.tall).has : undefined; // prettier-ignore
+      // Once all the graves near it have flowers, it is a place like any other.
+      if (stand && answers.send(yard, stand, alley, frame.time, seen)) return 'undas-flowers';
+      const family = wide < THINGS && !placed ? closest(yard, place, hour, (own) => isShown(own, wide)) : undefined; // prettier-ignore
       if (agent || (family && family.far < NEAR.family)) {
         answers.pray(yard, family && family.far < 6 ? family.at : place, frame.time);
         return 'undas-prayer';
@@ -169,7 +172,11 @@ export function undas(): Festivity {
         const { x, y } = along(alley, priestAt(frame, alley).gone);
         say('undas-blessing', [x, y]);
       }
-      const stand = alley && hour.folk > 0.2 && standsOf(yard, alley)[Math.floor(time / CALLS) % 5];
+      const stand =
+        alley &&
+        sells(hour) &&
+        hour.folk > 0.2 &&
+        standsOf(yard, alley)[Math.floor(time / CALLS) % 5];
       if (stand) say('undas-vendor', [stand.x, stand.y], { id: Math.floor(time / CALLS), age: time % CALLS }); // prettier-ignore
       const turn = time % BELL.every;
       const stroke = Math.floor(turn / BELL.apart);
@@ -190,7 +197,7 @@ export function undas(): Festivity {
         some((yard) =>
           yard.sites.some((n) => {
             const grave = yard.graves[n]!;
-            return comes(grave, hour) && are(doingOf(grave.own, hour)) && inView(yard, [grave.x, grave.y]); // prettier-ignore
+            return isShown(grave.own, wide) && comes(grave, hour) && are(doingOf(grave.own, hour)) && inView(yard, [grave.x, grave.y]); // prettier-ignore
           }),
         );
       const out: UndasSeen[] = [];
@@ -204,7 +211,7 @@ export function undas(): Festivity {
         const { x, y } = along(alley, priestAt(frame, alley).gone);
         return inView(yard, [x, y]);
       })) out.push('undas-blessing'); // prettier-ignore
-      if (some((yard) => {
+      if (sells(hour) && some((yard) => {
         const alley = alleyOf(yard);
         return !!alley && standsOf(yard, alley).some(({ x, y }) => inView(yard, [x, y]));
       })) out.push('undas-stands'); // prettier-ignore
@@ -222,7 +229,7 @@ export function undas(): Festivity {
         const there = grounds(frame).flatMap((yard) =>
           yard.sites.flatMap((n) => {
             const grave = yard.graves[n]!;
-            if (!comes(grave, hour)) return [];
+            if (!isShown(grave.own, wide) || !comes(grave, hour)) return [];
             const at = lngLatIn(yard, [grave.x - grave.dy * SITE, grave.y + grave.dx * SITE]);
             const [lng, lat] = at;
             return lng > west && lng < east && lat > south && lat < north ? [{ at, own: grave.own }] : []; // prettier-ignore

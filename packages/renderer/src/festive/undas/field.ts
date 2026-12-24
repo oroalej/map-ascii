@@ -9,6 +9,7 @@ import { clamp, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { LETTERS } from '../../shaders/ascii';
 import type { Yard } from './ground';
 import type { Hour } from './hours';
+import { candleAt, cornerOf, layoutOf, type Layout } from './tombs';
 
 /** From where on each candle is drawn by itself, and a grave's flowers and paint, m a character. */
 const LONE = 1.25,
@@ -22,6 +23,8 @@ const REACH = [
   [24, 0.34],
 ] as const;
 const MARGIN = REACH[2][0];
+/** Up close it pools round each grave that has some. */
+const POOLS = [1, 0.6, 0.06] as const;
 
 const EMBER: Ink = 0x8f3a0e,
   AMBER: Ink = 0xef8a26,
@@ -37,9 +40,17 @@ const glyphOf = (v: number) =>
 const WAX: Ink = 0xf0dcae,
   LEAF: Ink = 0x4fae58;
 const PAINTS: readonly Ink[] = [0xf6f4ea, 0xf6f4ea, 0xffffff, 0xeef4f6, 0xcfe6f2, 0xf4e6d2];
+/** Bare stone, and what each slab of it is made of; up close only some are painted. */
+const STONES: readonly Ink[] = [0x85837c, 0x767a80, 0x8d8576, 0x6f726c];
+const SLABS = ['#', '#', '=', '%'];
+const WHITE = 0.16;
+/** The ground in the light of the candles, near and far from them. */
+const EARTH: readonly [Ink, Ink] = [0x3a200c, 0xc0742a];
 const PETALS: readonly Ink[] = [0xffffff, 0xffd23e, 0xffd23e, 0xff5148, 0xc88cf2, 0xff8fb4];
 
 type Grave = Yard['graves'][number];
+/** One that is drawn, not only its candles; `stub`, if none of them burns. */
+type Dressed = { x: number; y: number; grave: Grave; layout: Layout | undefined; stub: boolean; laid: boolean }; // prettier-ignore
 /** What clicks have lit and laid: which graves (`own`) of which yard; `version` tells one state from another. */
 export type Gifts = {
   version: number;
@@ -64,6 +75,7 @@ type Flame = { cell: number; much: number; own: number };
 type Region = { x: number; y: number; cols: number; rows: number };
 
 const number = (glyph: string) => LETTERS.indexOf(glyph) + 1;
+const BLANK = number(' ');
 /** Four bytes as one number, so that a character or its light is laid with a single write. */
 const packed = (red: number, green: number, blue: number, last: number) =>
   new Uint32Array(Uint8Array.of(red, green, blue, last).buffer)[0]!;
@@ -91,6 +103,12 @@ const lights = (strong: number) =>
 const TURNS = 3;
 /** How much more than the view is worked out, as a share of it, so that a pan rarely has to wait. */
 const BEYOND = 0.25;
+
+/**
+ * Where what is of a yard shows. Mapped graves are drawn like roofs; plots that are only made up are on
+ * the ground, and never on what is built there.
+ */
+export const groundOf = ({ each }: Yard) => (each > 1 ? On.lit | On.land : On.lit);
 
 export class Field {
   private key = '';
@@ -161,7 +179,7 @@ export class Field {
     this.inks.clear();
     const many = new Float32Array(cols * rows);
     let [left, top, right, bottom] = [cols, rows, -1, -1];
-    const put = (x: number, y: number, much: number) => {
+    const put = (x: number, y: number, much: number, on: number) => {
       const col = Math.floor(x / wide),
         row = Math.floor(y / tall);
       if (col < 0 || row < 0 || col >= cols || row >= rows) return;
@@ -170,37 +188,51 @@ export class Field {
       top = Math.min(top, row);
       bottom = Math.max(bottom, row);
       many[row * cols + col]! += much;
+      this.rules[row * cols + col] = on;
     };
-    const dressed: { x: number; y: number; grave: Grave; stub: boolean; laid: boolean }[] = [];
+    const dressed: Dressed[] = [];
     const [width, height] = [cols * wide, rows * tall];
     yards.forEach((yard, i) => {
       const [ox, oy] = [(places[i]![0] - this.region.x) * wide, (places[i]![1] - this.region.y) * tall]; // prettier-ignore
       if (ox > width || oy > height || ox + yard.east < 0 || oy + yard.south < 0) return;
+      const on = groundOf(yard);
       const lit = gifts.lit.get(yard.id),
         laid = gifts.laid.get(yard.id);
-      for (const grave of yard.graves) {
+      const layout = this.lone && yard.each === 1 ? layoutOf(yard, wide, tall) : undefined;
+      for (let n = 0; n < yard.graves.length; n++) {
+        const grave = yard.graves[n]!;
         const x = ox + grave.x,
           y = oy + grave.y;
         if (x < -2 || y < -2 || x > width + 2 || y > height + 2) continue;
         const { own, warm, dx, dy } = grave;
+        if (layout) {
+          this.blank(stage, yard, grave, x, y);
+          if (!layout.has(n)) continue;
+        }
         const gift = !!lit?.has(own);
         const candles = gift ? GIFT : candlesOf(own, warm, hour);
         if (candles) {
           // They melt down, gutter, and somebody sets out new ones.
           const age = (hour.minutes / 55 + sample(own, 3, 631)) % 1;
           const left_ = gift ? 1 : age > 0.94 ? 0.15 : 1 - 0.5 * age;
-          if (this.lone)
+          if (layout)
+            for (let k = 0; k < candles; k++) {
+              const [col, row] = candleAt(layout, x / wide, y / tall, k);
+              put((col + 0.5) * wide, (row + 0.5) * tall, left_, on);
+            }
+          else if (this.lone)
             for (let k = 0; k < candles; k++) {
               const [along, out] = standOf(k, candles);
-              put(x + dx * along - dy * out, y + dy * along + dx * out, left_);
+              put(x + dx * along - dy * out, y + dy * along + dx * out, left_, on);
             }
-          else put(x - dy * 0.8, y + dx * 0.8, candles * left_ * yard.each);
+          else put(x - dy * 0.8, y + dx * 0.8, candles * left_ * yard.each, on);
         }
         if (wide < DRESSED && !(yard.each > 1))
-          dressed.push({ x, y, grave, stub: !candles, laid: !!laid?.has(own) });
+          dressed.push({ x, y, grave, layout, stub: !candles, laid: !!laid?.has(own) });
       }
     });
     this.warm(stage, many, [left, top, right, bottom], hour);
+    if (this.lone) this.earth(hour);
     for (const one of dressed) this.dress(stage, one, hour);
     const full = this.lone ? 1 : THICK * wide * tall;
     const { x: ox, y: oy } = this.region;
@@ -210,7 +242,6 @@ export class Field {
         const cell = row * cols + col;
         const much = many[cell]! / full;
         if (much <= 0) continue;
-        this.rules[cell] = On.lit;
         this.flames.push({
           // From far, whatever stands in the thick of it looks brighter.
           much: this.lone ? Math.min(1.15, much ** 0.6) : Math.min(1.2, 0.42 * much ** 0.6 + 0.6 * this.heat[cell]! ** 1.7), // prettier-ignore
@@ -242,7 +273,8 @@ export class Field {
     ] as const;
     if (right < 0) return;
     const w = box[2] - box[0];
-    for (const [reach, share] of REACH) {
+    for (const [i, [reach, far]] of REACH.entries()) {
+      const share = this.lone ? POOLS[i]! : far;
       const near = blurred(many, cols, box, reach / 2 / wide, reach / 2 / tall);
       const scale = share / (THICK * wide * tall);
       for (let row = box[1]; row < box[3]; row++)
@@ -285,12 +317,43 @@ export class Field {
     return known;
   }
 
+  /** Takes away the map's own graves, which stand wall to wall. */
+  private blank({ wide, tall }: Stage, { pitch }: Yard, { dx, dy }: Grave, x: number, y: number) {
+    const { cols, rows } = this.region;
+    const [long, deep] = [pitch[0] / 2 + wide, pitch[1] / 2 + 0.6 * tall];
+    const [right, down] = [Math.abs(dx) * long + Math.abs(dy) * deep, Math.abs(dy) * long + Math.abs(dx) * deep]; // prettier-ignore
+    for (
+      let row = Math.max(0, Math.floor((y - down) / tall));
+      row <= Math.min(rows - 1, (y + down) / tall);
+      row++
+    )
+      // prettier-ignore
+      for (let col = Math.max(0, Math.floor((x - right) / wide)); col <= Math.min(cols - 1, (x + right) / wide); col++) { // prettier-ignore
+        const [px, py] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
+        if (Math.abs(px * dx + py * dy) < long && Math.abs(py * dx - px * dy) < deep)
+          this.marks[(row * cols + col) * 4 + 3] = BLANK;
+      }
+  }
+  /** What the candles let one see of the ground between the graves: a pool round each, and none by day. */
+  private earth({ night }: Hour) {
+    if (night < 0.3) return;
+    const { x, y, cols } = this.region;
+    for (let cell = 0; cell < this.rules.length; cell++) {
+      const heat = this.heat[cell]!;
+      if (heat < 0.16 || this.marks[cell * 4 + 3] !== BLANK) continue;
+      const grain = sample(
+        (x + (cell % cols)) & 0xffff,
+        (y + Math.floor(cell / cols)) & 0xffff,
+        642,
+      );
+      if (grain > Math.min(0.8, 1.1 * heat)) continue;
+      const ink = mix(EARTH[0], EARTH[1], clamp(heat) * night);
+      this.marks.set([ink >> 16, (ink >> 8) & 255, ink & 255, number(grain < 0.35 * heat ? ':' : '.')], cell * 4); // prettier-ignore
+    }
+  }
+
   /** Fresh paint on a grave, flowers at its head, and at its foot what is left of a candle. */
-  private dress(
-    { wide, tall }: Stage,
-    { x, y, grave, stub, laid }: { x: number; y: number; grave: Grave; stub: boolean; laid: boolean }, // prettier-ignore
-    hour: Hour,
-  ) {
+  private dress({ wide, tall }: Stage, { x, y, grave, layout, stub, laid }: Dressed, hour: Hour) {
     const { cols, rows } = this.region;
     const { own, dx, dy } = grave;
     const dark = hour.night > 0.4;
@@ -304,6 +367,21 @@ export class Field {
       this.marks.set([seen >> 16, (seen >> 8) & 255, seen & 255, number(glyph)], cell * 4);
       this.rules[cell] = On.lit;
     };
+    const petal = PETALS[(own >> 5) % PETALS.length]!;
+    if (layout) {
+      const [col, row] = cornerOf(layout, x / wide, y / tall);
+      const at = (c: number, r: number) =>
+        [(col + c + 0.5) * wide, (row + r + 0.5) * tall] as const;
+      const white = sample(own, 5, 631) < WHITE * (hour.dressed / 0.85);
+      const ink = white ? PAINTS[own % PAINTS.length]! : STONES[(own >> 3) % STONES.length]!;
+      const slab = white ? '#' : SLABS[(own >> 7) % SLABS.length]!;
+      for (let r = 0; r < layout.rows; r++)
+        for (let c = 0; c < layout.cols; c++) add(...at(c, r), slab, ink, white ? 0.3 : 0);
+      if (!laid && ((!layout.roomy && !stub) || sample(own, 6, 631) >= 0.3 * hour.dressed)) return;
+      add(...at(layout.cols, 0), laid || own & 64 ? '@' : '%', petal);
+      if (laid && layout.roomy) add(...at(layout.cols, 1), '%', petal);
+      return;
+    }
     // By candlelight only from close by, and darker than the flames.
     if ((!dark || wide < 0.8) && sample(own, 5, 631) < hour.dressed) {
       const paint = PAINTS[own % PAINTS.length]!;
@@ -317,7 +395,6 @@ export class Field {
     if (stub && !dark && wide < 1.2 && own % 3) add(fx, fy, own & 4 ? ',' : '.', WAX);
     const share = laid ? 1 : hour.dressed * (wide > 1.2 ? 0.14 : wide > 0.8 ? (dark ? 0.22 : 0.38) : dark ? 0.45 : 0.4); // prettier-ignore
     if (sample(own, 6, 631) >= share) return;
-    const petal = PETALS[(own >> 5) % PETALS.length]!;
     const [hx, hy] = [x + dy * 0.85, y - dx * 0.85];
     const full = laid || sample(own, 7, 631) > 0.55;
     // A wreath is a ring, a bunch a tuft with its leaves.

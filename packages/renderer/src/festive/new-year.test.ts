@@ -3,6 +3,9 @@ import type { LifeGeometry } from '../life/geometry';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { FeatureInfo } from '../raster/geometry';
 import { newYear } from './new-year';
+import { Festive } from '../festive';
+import type { StreetFixture } from '../life/fixtures';
+import { christmas } from './christmas';
 import { doingsOf } from './new-year/clock';
 import { placeOf } from './new-year/ground';
 import { sitesOf } from './new-year/sites';
@@ -107,6 +110,18 @@ describe("new year's eve", () => {
     expect(part.sounds!(at(15)).map(({ of }) => of)).not.toContain('new-year-fizz');
   });
 
+  it('leaves a click to whatever else is there, and a lamp its switch', () => {
+    const record = { kind: 'christmas-tree', id: 'tree', at: place(100, 78), radius_m: 4, seed: 7 };
+    const fixtures = [{ kind: 'season-installation', record }] as unknown as StreetFixture[];
+    const both = { ...season, christmas: {} };
+    const festive = new Festive([christmas, newYear]);
+    festive.update(at(21, 0, { season: both, fixtures }));
+    festive.compose(view);
+    expect(festive.tap(click(100, 78))).toBe('christmas-tree');
+    expect(festive.tap(click(20, 78))).toBe('new-year-fountain');
+    expect(festive.tap(click(20, 78, { lamp: true }))).toBeUndefined();
+  });
+
   it('has people blow horns and homes beat pots, and leaves churches and chickens alone', () => {
     const part = newYear();
     const frame = at(21);
@@ -161,6 +176,10 @@ describe("new year's eve", () => {
     expect(of(at(0, 0.2 / 60))).toEqual(expect.arrayContaining(['new-year-cheer', 'new-year-bell', 'new-year-booms'])); // prettier-ignore
     expect(part.seen!(at(0, 1))).toEqual(expect.arrayContaining(['new-year-fires', 'new-year-horns'])); // prettier-ignore
     expect(part.seen!(at(7, 30))).toContain('new-year-sweepers');
+    // Once all is swept there is no paper left to tell of.
+    expect(part.seen!(at(7, 30))).toContain('new-year-string');
+    expect(doingsOf(at(14, 0, { month: 1, day: 1 }))).toMatchObject({ swept: 1 });
+    expect(part.seen!(at(14, 0, { month: 1, day: 1 }))).not.toContain('new-year-string');
     expect(part.seen!(at(0, 1, { zoom: 15 }))).toEqual([]);
     expect(of(at(12, 0, { day: 30 }))).toEqual([]);
   });

@@ -4,11 +4,13 @@ import {
   activeSeason,
   admitsSeasonRecord,
   epochDay,
+  expandSeasons,
   nthWeekdayDay,
   resolveSeason,
   seasonContains,
   seasonDay,
   validMonthDay,
+  type RuntimeSeasonShow,
   type SeasonWindow,
 } from './seasons';
 
@@ -22,6 +24,17 @@ describe('annual season calendars', () => {
     expect(admitsSeasonRecord(season, 'christmas')).toBe(true);
     expect(admitsSeasonRecord(season, 'fiesta')).toBe(false);
     expect(admitsSeasonRecord({ id: 'new-year' }, 'christmas')).toBe(false);
+  });
+  it('takes over the shows of an included season, but for those of certain days', () => {
+    const show = (id: string, over = {}): RuntimeSeasonShow => ({ id, kind: 'dance', label: id, path: [[0, 0]], hours: [600, 900], ...over }); // prettier-ignore
+    const title = { en: 'Season' };
+    const window = { from: { month: 12, day: 31 }, to: { month: 1, day: 1 } };
+    const [first, second] = expandSeasons([
+      { id: 'new-year', title, window, includes: ['christmas'], shows: [show('own', { days: [0] })] }, // prettier-ignore
+      { id: 'christmas', title, window: winter, shows: [show('daily'), show('eve', { days: [-13] })] }, // prettier-ignore
+    ]);
+    expect(first!.shows!.map(({ id }) => id)).toEqual(['own', 'daily']);
+    expect(second!.shows!.map(({ id }) => id)).toEqual(['daily', 'eve']);
   });
   it.each([
     [2024, 13, 22],

@@ -176,6 +176,24 @@ describe('season content validation', () => {
       expect(Season.safeParse({ ...only, ...wrong }).success).toBe(false);
   });
 
+  it("takes a Christmas and shows only on the season's own days", () => {
+    const [mass, landmarks] = [[240, 300], ['landmark/church']];
+    const day = (month: number, day: number) => ({ month, day });
+    const takes = (over: object) => Season.safeParse({ ...season, ...over }).success;
+    const dawn = (from: object, to: object) => takes({ christmas: { dawn: { from, to, mass, landmarks } } }); // prettier-ignore
+    const feast = (eve: object) => takes({ christmas: { feast: { eve, hours: [1320, 90] } } });
+    expect([dawn(day(12, 16), day(12, 24)), feast(day(12, 24))]).toEqual([true, true]);
+    expect([dawn(day(11, 16), day(12, 24)), dawn(day(12, 16), day(1, 9)), feast(day(11, 24))]).toEqual([false, false, false]); // prettier-ignore
+    // They end after they begin.
+    expect(dawn(day(12, 24), day(12, 16))).toBe(false);
+    const { sources } = season;
+    const shown = (...days: number[]) => ({ shows: [{ id: 'dancers', kind: 'dance', label: 'Dancers', path: [[123, 13]], hours: [600, 900], days, sources }] }); // prettier-ignore
+    // From the first of December to the sixth of January.
+    expect([takes(shown(-36, 0)), takes(shown(-37)), takes(shown(1))]).toEqual([true, false, false]); // prettier-ignore
+    const window = { anchor: { month: 9, weekday: 0, nth: 3, offset_days: 0 }, days_before: 9, days_after: 1 }; // prettier-ignore
+    expect([takes({ window, ...shown(-9, 1) }), takes({ window, ...shown(-10) }), takes({ window, ...shown(2) })]).toEqual([true, false, false]); // prettier-ignore
+  });
+
   it('requires simple sourced property grounds and matching installation references', () => {
     const grounds = {
       id: 'forecourt',

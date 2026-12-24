@@ -37,6 +37,12 @@ it('shows the best of itself at any hour to whoever only looks at the season', (
   expect([9, 13, 23].map((hour) => seen(hour, preview))).toEqual([
     ...[['corps'], ['dancers'], ['concert']],
   ]);
+  // A novena of evenings is there too, whatever its days; what is before dawn isn't.
+  const novena = seasonOf('feast', {
+    window,
+    shows: [...shows, { ...show('vigil', 18, { days: [-2] }), id: 'novena' }],
+  });
+  expect(seen(23, { ...preview, season: novena })).toContain('vigil');
 });
 
 it('answers a click on a show with much more to see, and lets it be heard', () => {
@@ -129,6 +135,7 @@ it('hangs rows of flags and an arch of lamps over a street, and a gust goes thro
   expect(part.seen!(hung())).toEqual(['light-arches']);
   expect(part.tap!({ at: place(50, 20) }, hung())).toBeUndefined();
   expect(part.tap!({ at: place(50, 50), ground: 'building' }, hung())).toBeUndefined();
+  expect(part.tap!({ at: place(50, 50), lamp: true }, hung())).toBeUndefined();
   expect(part.tap!({ at: place(50, 50) }, hung())).toBe('flags');
   expect(part.bubbles!(hung())).toMatchObject([{ at: place(50, 50), topic: 'fiesta' }]);
   // The scraps it shakes out are there at once here, and further on only later.

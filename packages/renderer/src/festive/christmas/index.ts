@@ -8,7 +8,7 @@ import type { StreetFixture } from '../../life/fixtures';
 import { ease, On, type Stage } from '../../scenes/stage';
 import type { FestiveClick, FestiveFrame, FestiveSound, Festivity, LngLat } from '../types';
 import { called, CALLS, carol, COMES, GIVES, groupsIn, type Group } from './carolers';
-import { before, crib, cribAt, faithful, stallAt, stalls, STEAMS, stream, WAITS } from './church';
+import { before, crib, faithful, stallAt, stalls, STEAMS, stream, WAITS } from './church';
 import { churchesIn, type Church } from './churches';
 import { feast } from './feast';
 import { hoursOf, type Hours } from './hours';
@@ -53,10 +53,16 @@ const WAVE = { speed: 24, reach: 110, lasts: 3.2 } as const;
 const HOUSE = 22;
 /** From where on a character covers too much for what the people do, m. */
 const CLOSE = 2.6;
+/** The pack's first line on the dawn Mass is of those who come to it, its second of who sells there. */
+const COMING = { topic: 'dawn-mass', turn: 0 } as const,
+  SELLING = { topic: 'dawn-mass', turn: 1 } as const;
 /** The bells before a dawn Mass: every so many seconds. */
 const TOLLS = 9;
 
-/** What it draws of the season's installations. */
+/**
+ * What it draws of the season's installations, in place of the map. The lights in the crowns of trees
+ * stay with that too: they shine on the leaves (shaders/drawings/trees.ts), under the bulbs drawn here.
+ */
 const HUNG: ReadonlySet<string> = new Set(['christmas-tree', 'light-string']);
 
 type Wave = { at: LngLat; since: number };
@@ -326,20 +332,22 @@ class Christmas implements Festivity {
     if (dawn) {
       const [fx, fy] = before(stage, church, WAITS, 0);
       const pray = { mood: 'pray' } as const;
-      if (stage.sees(fx, fy)) this.voices.add(placeAt(stage, at, fx, fy), dawn.part === 'prays' ? pray : 'dawn-mass', pray); // prettier-ignore
+      if (stage.sees(fx, fy)) this.voices.add(placeAt(stage, at, fx, fy), dawn.part === 'comes' ? COMING : pray, dawn.part === 'leaves' ? { mood: 'happy' } : pray); // prettier-ignore
     }
     if (stage.wide > CLOSE) return;
-    crib(stage, church, night, 1 - (this.since(`${id}/crib`, 4) ?? 4) / 4);
-    const [cx, cy] = cribAt(stage, church);
-    this.target(cx, cy, 2.6, `${id}/crib`, 'crib', [{ mood: 'pray' }, 'christmas']);
-    if (stage.sees(cx, cy)) this.shown.add('crib');
+    if (church.crib) {
+      const [cx, cy] = before(stage, church, ...church.crib);
+      crib(stage, cx, cy, night, 1 - (this.since(`${id}/crib`, 4) ?? 4) / 4);
+      this.target(cx, cy, 2.6, `${id}/crib`, 'crib', [{ mood: 'pray' }, 'christmas']);
+      if (stage.sees(cx, cy)) this.shown.add('crib');
+    }
     // They pack up for the night, but for the hours around the dawn Mass.
-    if (minutes < 5 * 60 && !dawn && !hours.feast) return;
+    if (!church.stalls.length || (minutes < 5 * 60 && !dawn && !hours.feast)) return;
     const busy = dawn ? (dawn.part === 'leaves' ? 1 : 0.5) : night > 0.3 ? 0.7 : 0.4;
     stalls(stage, church, { night, wind, busy, steams: (n) => this.since(`${id}/${n}`, STEAMS) });
     for (let n = 0; n < church.stalls.length; n++) {
       const [sx, sy] = stallAt(stage, church, n);
-      this.target(sx, sy, 2, `${id}/${n}`, 'rice-cakes', dawn ? ['dawn-mass', { mood: 'yummy' }] : [{ mood: 'yummy' }]); // prettier-ignore
+      this.target(sx, sy, 2, `${id}/${n}`, 'rice-cakes', dawn ? [SELLING, { mood: 'yummy' }] : [{ mood: 'yummy' }]); // prettier-ignore
       if (stage.sees(sx, sy)) this.shown.add('rice-cakes');
       if (stage.sees(sx, sy) && !n) this.voices.add(placeAt(stage, at, sx, sy), { mood: 'yummy' });
     }

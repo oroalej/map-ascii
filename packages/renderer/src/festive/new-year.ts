@@ -113,8 +113,11 @@ export function newYear(): Festivity {
       visitor.draw(scene, sites);
       drawFlying(stage, flying, frame.wind);
     },
+    fills: true,
     tap(click, frame) {
-      const { at, ground } = click;
+      const { at, ground, lamp } = click;
+      // A lamp keeps its switch.
+      if (lamp) return undefined;
       const { time } = frame;
       const doings = doingsOf(frame)!;
       const out = (site: Site) => isOut(site, doings);
@@ -141,7 +144,7 @@ export function newYear(): Festivity {
       const seen: NewYearSeen[] = [];
       const lit = doings.streets > 0.05 && frame.night > 0.4;
       if (lit) seen.push('new-year-fires');
-      if (lit || doings.scraps > 0.2) seen.push('new-year-string');
+      if (lit || (doings.scraps > 0.2 && doings.swept < 1)) seen.push('new-year-string');
       if (zoom >= CLOSE.horns && doings.crowd > 0.1) seen.push('new-year-horns');
       if (zoom >= CLOSE.fruits && lit) seen.push('new-year-fruits');
       const gathers = frame.season?.revels?.gathers?.some(({ at }) => isWithin(at, frame));

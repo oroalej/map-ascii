@@ -41,10 +41,12 @@ import {
   FIREWORK_VARIANTS,
   SEASON_SHOWS,
   validMonthDay,
+  epochDay,
   occurrence,
   seasonContains,
   composeSeasonInstallations,
   type FireworksConfig,
+  type MonthDay,
   type SeasonChristmas,
   type SeasonConfig,
   type SeasonGrounds,
@@ -1769,6 +1771,11 @@ const ChristmasSchema = z.strictObject({
   feast: z.strictObject({ eve: MonthDaySchema, hours: DayMinutes }).optional(),
 }) satisfies z.ZodType<SeasonChristmas>;
 const MAX_SEASON_INSTALLATIONS = 32;
+/** How many days a season's last is after its first, in a leap year if that makes more. */
+function lengthOf({ from, to }: Extract<SeasonWindow, { from: MonthDay }>) {
+  const wraps = from.month * 32 + from.day > to.month * 32 + to.day;
+  return epochDay(2000, to.month, to.day) - epochDay(2000 - Number(wraps), from.month, from.day);
+}
 export const Season = z
   .strictObject({
     id: SeasonId,
@@ -1952,12 +1959,33 @@ export const Season = z
     sources: Sources,
   })
   .superRefine((season, ctx) => {
-    const eves = [season.revels?.eve, ...(season.vigils ?? []).map(({ eve }) => eve)];
-    for (const eve of eves) {
-      const day = eve && occurrence(2001, eve);
-      if (day !== undefined && !seasonContains(season.window, 2001, day))
+    const { window, christmas } = season;
+    const days = [
+      ...[season.revels?.eve, ...(season.vigils ?? []).map(({ eve }) => eve)],
+      ...[christmas?.feast?.eve, christmas?.dawn?.from, christmas?.dawn?.to],
+    ];
+    for (const date of days) {
+      const day = date && occurrence(2001, date);
+      if (day !== undefined && !seasonContains(window, 2001, day))
         ctx.addIssue({ code: 'custom', message: "an eve must be one of the season's days" });
     }
+    const { from, to } = christmas?.dawn ?? {};
+    if (from && to && from.month * 32 + from.day > to.month * 32 + to.day)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['christmas', 'dawn'],
+        message: 'the dawn Masses end after they begin, in the same year',
+      });
+    // The first and the last day of the season, counted as a show's are (`seasonDay`).
+    const [first, last] =
+      'from' in window ? [-lengthOf(window), 0] : [-window.days_before, window.days_after];
+    for (const [index, show] of (season.shows ?? []).entries())
+      if (show.days?.some((day) => day < first || day > last))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['shows', index, 'days'],
+          message: "a show's days must be days of its season",
+        });
     for (const [index, entry] of (season.emoji ?? []).entries())
       for (const date of entry.days ?? [])
         for (let year = 2000; year < 2400; year++) {

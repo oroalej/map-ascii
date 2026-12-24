@@ -66,7 +66,10 @@ export type SeasonShow = {
   path: SeasonalPoint[];
   /** From when until when, in minutes past the city's midnight. */
   hours: [from: number, to: number];
-  /** On which days, counted from the one the window goes by (`seasonDay`); on all of them if none. */
+  /**
+   * On which days, counted from the one the window goes by (`seasonDay`); on all of them if none. Such a
+   * show stays with its own season: in one that includes that (`expandSeasons`), it would be another day.
+   */
   days?: number[];
   /** How many there are of them. */
   count?: number;
@@ -269,7 +272,7 @@ export function expandSeasons(seasons: readonly RuntimeSeasonConfig[]): RuntimeS
     );
     const shows = composeSeasonInstallations(
       season.shows,
-      included.map((s) => s.shows),
+      included.map((s) => s.shows?.filter(({ days }) => !days)),
     );
     return {
       ...season,

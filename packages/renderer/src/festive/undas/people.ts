@@ -8,7 +8,7 @@ import type { WindNow } from '../../life/wind';
 import { parasol, person } from '../../scenes/people';
 import { mix, On, type Ink, type Plan, type Stage } from '../../scenes/stage';
 import { along, alleyOf, type Alley } from './alley';
-import type { Field } from './field';
+import { groundOf, type Field } from './field';
 import type { Place, Yard } from './ground';
 import type { Hour } from './hours';
 
@@ -20,6 +20,8 @@ const SEEN = 3.6;
 export const THINGS = 1.8;
 /** And only every other family. */
 const FEW = 1.3;
+/** And from where on what is behind them would drown them, so that they have the ground to themselves. */
+const ROOM = 1.25;
 
 const SHIRTS: readonly Ink[] = [0xf6f4ec, 0xf6f4ec, 0x86b0f2, 0xee6a5a, 0x92d6a4, 0xf2cc58];
 const HAIR: Ink = 0xa07c62,
@@ -28,6 +30,8 @@ const HAIR: Ink = 0xa07c62,
 export const PETALS: readonly Ink[] = [0xffffff, 0xffd23e, 0xff5148, 0xc88cf2, 0xff8fb4];
 const CLOTHS: readonly Ink[] = [0x3f82ee, 0x3f82ee, 0xf0903a, 0x3fae78, 0xe8e6dc];
 const LAMP: Ink = 0xffdca0;
+/** Whoever is there has a light along: in so many steps of it (`Field.stepAt`) at least. */
+const OWN = 8;
 
 /** Where on the stage, what hour, and who prays: all of these need it. */
 export type Scene = {
@@ -35,9 +39,13 @@ export type Scene = {
   field: Field;
   hour: Hour;
   wind: WindNow;
+  /** Where they show, by the yard they are in (`groundOf`). */
+  on: number;
   /** 0-1: how deep whoever is there bows, after a click. */
   prays: (x: number, y: number) => number;
 };
+/** All of that but the yard. */
+export type Around = Omit<Scene, 'on'>;
 type Doing = {
   child?: boolean;
   bowed?: boolean;
@@ -50,7 +58,7 @@ type Doing = {
 
 /** One of them. */
 export function soul(
-  { stage, field, hour }: Scene,
+  { stage, field, hour, on }: Scene,
   x: number,
   y: number,
   own: number,
@@ -61,18 +69,18 @@ export function soul(
   const px = x + 0.17 * Math.sin(time * 0.7 + own);
   if (!stage.sees(px, y, 1)) return;
   if (wide < CLOSE)
-    return person(stage, child ? 'child' : 'townsfolk', own, px, y, angle, kneels ? { does: 'kneels' } : {}); // prettier-ignore
+    return person(stage, child ? 'child' : 'townsfolk', own, px, y, angle, { on: on & ~On.lit, ...(kneels && { does: 'kneels' }) }); // prettier-ignore
   const lit = (color: Ink) =>
-    mix(field.lit(stage, color, px, y, hour), mix(color, 0xffe2b0, 0.4), shines);
+    mix(field.shade(color, Math.max(OWN, field.stepAt(stage, px, y)), hour), mix(color, 0xffe2b0, 0.4), shines); // prettier-ignore
   const shirt = lit(ink ?? SHIRTS[own % SHIRTS.length]!);
   const [col, row] = [Math.floor(px / wide), Math.floor(y / tall)];
-  if (wide >= MARK) return stage.set(col, row, child ? 'c' : 'o', shirt, On.lit);
+  if (wide >= MARK) return stage.set(col, row, child ? 'c' : 'o', shirt, on);
   const hair = lit(bowed ? HAIR : mix(HAIR, SKIN, 0.4));
   // Nothing of the graves shows between their arms.
   for (const side of child ? [1] : [-2, 2]) stage.clear(col + side, row);
-  stage.set(col - 1, row, child ? '(' : bowed ? '(' : '#', shirt, On.lit);
-  stage.set(col, row, bowed || child ? 'o' : '@', hair, On.lit);
-  if (!child) stage.set(col + 1, row, bowed ? ')' : '#', shirt, On.lit);
+  stage.set(col - 1, row, child ? '(' : bowed ? '(' : '#', shirt, on);
+  stage.set(col, row, bowed || child ? 'o' : '@', hair, on);
+  if (!child) stage.set(col + 1, row, bowed ? ')' : '#', shirt, on);
 }
 
 /** An awning, dark along its ridge's far side. */
@@ -93,7 +101,7 @@ const AWNINGS = CLOTHS.map(awning);
 const shown = new WeakMap<Plan, { night: number; by: Plan[] }>();
 /** Something as large as it is, in the light of the place. */
 function thing(
-  { stage, field, hour }: Scene,
+  { stage, field, hour, on }: Scene,
   plan: Plan,
   x: number,
   y: number,
@@ -102,26 +110,55 @@ function thing(
 ) {
   let known = shown.get(plan);
   if (known?.night !== hour.night) shown.set(plan, (known = { night: hour.night, by: [] }));
-  const step = field.stepAt(stage, x, y);
+  const step = Math.max(OWN, field.stepAt(stage, x, y));
   const lit = (known.by[step] ??= {
     ...plan,
     inks: Object.fromEntries(Object.entries(plan.inks).map(([part, ink]) => [part, field.shade(ink, step, hour)])), // prettier-ignore
   });
-  stage.plan(lit, x, y, size, angle, On.lit);
+  stage.plan(lit, x, y, size, angle, on);
+}
+
+/** Bare ground round a group, `half` m to both sides of a place and from `from` to `to` below it. */
+function clears(
+  { stage, on }: Scene,
+  [x, y]: Place,
+  [dx, dy]: Place,
+  half: number,
+  from: number,
+  to: number,
+) {
+  const { wide, tall } = stage;
+  const reach = Math.hypot(half, Math.max(to, -from));
+  for (let row = Math.floor((y - reach) / tall); row <= (y + reach) / tall; row++)
+    for (let col = Math.floor((x - reach) / wide); col <= (x + reach) / wide; col++) {
+      const [px, py] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
+      const out = py * dx - px * dy;
+      if (Math.abs(px * dx + py * dy) < half && out > from && out < to) stage.clear(col, row, on);
+    }
 }
 
 /** Every family of a yard that is there at this hour. */
 function families(scene: Scene, yard: Yard) {
-  const { stage, field, hour, prays } = scene;
+  const { stage, field, hour, on, prays } = scene;
   const { wide, tall, time } = stage;
   if (wide > THINGS) return;
   const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
   const day = hour.night < 0.3;
+  const there = yard.sites.filter((n) => {
+    const grave = yard.graves[n]!;
+    return stage.sees(ox + grave.x, oy + grave.y, 5) && comes(grave, hour) && isShown(grave.own, wide); // prettier-ignore
+  });
+  // Before any of them is there, all have their room: from the foot of the grave on.
+  if (yard.each === 1 && wide < ROOM)
+    for (const n of there) {
+      const { x, y, dx, dy, own } = yard.graves[n]!;
+      const sits = ['camps', 'eats', 'plays'].includes(doingOf(own, hour));
+      clears(scene, [ox + x, oy + y], [dx, dy], Math.max(2.6, 5 * wide), 0.55 * tall, sits ? Math.max(4.9, 4 * tall) : Math.max(2.9, 2.6 * tall)); // prettier-ignore
+    }
   // Whoever stands further down the screen stands over the others.
-  for (const n of yard.sites) {
+  for (const n of there) {
     const grave = yard.graves[n]!;
     const [x, y] = [ox + grave.x, oy + grave.y];
-    if (!stage.sees(x, y, 5) || !comes(grave, hour) || (wide > FEW && grave.own & 1)) continue;
     const { own, dx, dy } = grave;
     const at = (a: number, o: number) => [x + dx * a - dy * o, y + dy * a + dx * o] as const;
     const angle = Math.atan2(dy, dx);
@@ -145,15 +182,15 @@ function families(scene: Scene, yard: Yard) {
       const [mx, my] = at(0, 1.2 + o * 1.5);
       thing(scene, MAT, mx, my, [2.2, Math.max(1.2, tall * 1.1)], angle);
       for (const [glyph, ink, off] of [['0', 0xf0eee4, -0.5], ['o', 0xf0a850, 0.2], ['*', 0x8fd070, 0.7]] as const) // prettier-ignore
-        if (wide < 0.8 || off < 0) stage.mark(mx + dx * off, my + dy * off, glyph, field.lit(stage, ink, mx, my, hour), On.lit); // prettier-ignore
+        if (wide < 0.8 || off < 0) stage.mark(mx + dx * off, my + dy * off, glyph, field.lit(stage, ink, mx, my, hour), on); // prettier-ignore
       soul(scene, ...at(-a * 1.4, 1.2 + o * 1.5), own, { bowed: true, shines: deep });
       soul(scene, ...at(a * 1.4, 1.2 + o * 1.5), own + 5, { bowed: deep > 0, shines: deep });
       soul(scene, ...at(0, 1.2 + o * 2.6), own + 9, { child: !!(own & 2), shines: deep });
       if (doing === 'plays' && wide < 0.8) {
         const [gx, gy] = at(a * 1.4, 1.2 + o * 2.4);
         const strums = Math.floor(time * 3 + own) & 1;
-        stage.mark(gx, gy, '8', field.lit(stage, 0xd8843a, gx, gy, hour), On.lit);
-        stage.mark(gx - wide, gy, strums ? '=' : '-', field.lit(stage, 0xb87038, gx, gy, hour), On.lit); // prettier-ignore
+        stage.mark(gx, gy, '8', field.lit(stage, 0xd8843a, gx, gy, hour), on);
+        stage.mark(gx - wide, gy, strums ? '=' : '-', field.lit(stage, 0xb87038, gx, gy, hour), on); // prettier-ignore
       }
       continue;
     }
@@ -166,13 +203,17 @@ function families(scene: Scene, yard: Yard) {
       const child = k === many - 1 && many > 2 && !!(own & 8);
       // The head sinks now and then, and stays down in a prayer.
       const bowed = deep > 0 || Math.sin(time * 0.23 + own + k) > -0.2;
-      if (day && k === 0 && own % 3 === 0 && wide < MARK) parasol(stage, own, px, py);
+      if (day && k === 0 && own % 3 === 0 && wide < MARK) parasol(stage, own, px, py, on & ~On.lit);
       else soul(scene, px, py, own + 7 * k, { child, bowed, kneels: (kneels || deep > 0) && k < 2, angle: angle - Math.PI / 2, shines: deep }); // prettier-ignore
     }
     if (own % 7 === 0) gathersWax(scene, yard, n, ox, oy);
   }
 }
 
+/** Whether a family is drawn at a scale, m a character: from farther up only every other one. */
+export const isShown = (own: number, wide: number) => wide <= FEW || (wide <= THINGS && !(own & 1));
+/** Whether anybody is at the stands: they pack up for the small hours. */
+export const sells = ({ minutes, night }: Hour) => minutes >= 5 * 60 || night <= 0.5;
 /** Whether a family is there: more of them where more candles are. */
 export const comes = ({ own, warm }: Yard['graves'][number], { folk }: Hour) =>
   sample(own, 11, 631) < folk * (0.4 + 0.85 * warm);
@@ -195,7 +236,7 @@ function cleans(
   own: number,
   paints: boolean,
 ) {
-  const { stage, field, hour } = scene;
+  const { stage, field, hour, on } = scene;
   const { wide, time } = stage;
   const turn = Math.floor(time * 1.7 + own) & 1;
   const side = Math.max(1.1, 3 * wide);
@@ -203,19 +244,19 @@ function cleans(
   if (own & 1) soul(scene, ...at(-side, 0.6), own + 5);
   const [bx, by] = at(side - Math.max(0.5, 2 * wide), turn ? 0.3 : -0.3);
   if (paints) {
-    stage.mark(bx, by, turn ? '=' : '-', field.lit(stage, 0xffffff, bx, by, hour), On.lit);
-    if (wide < MARK) stage.mark(...at(side, 1.3), 'u', field.lit(stage, 0xc8d4dc, bx, by, hour), On.lit); // prettier-ignore
+    stage.mark(bx, by, turn ? '=' : '-', field.lit(stage, 0xffffff, bx, by, hour), on);
+    if (wide < MARK) stage.mark(...at(side, 1.3), 'u', field.lit(stage, 0xc8d4dc, bx, by, hour), on); // prettier-ignore
     return;
   }
-  stage.mark(bx, by, turn ? '/' : '\\', field.lit(stage, STRAW, bx, by, hour), On.lit);
-  if (wide < MARK) stage.mark(...at(side - 1.6, 0.9), turn ? ',' : "'", field.lit(stage, 0x9a8a60, bx, by, hour), On.lit); // prettier-ignore
+  stage.mark(bx, by, turn ? '/' : '\\', field.lit(stage, STRAW, bx, by, hour), on);
+  if (wide < MARK) stage.mark(...at(side - 1.6, 0.9), turn ? ',' : "'", field.lit(stage, 0x9a8a60, bx, by, hour), on); // prettier-ignore
 }
 
 /** How long a child is about it, s, and at one grave. */
 const WAX = { ball: 48, stay: 2.4 };
 /** A child goes from grave to grave for the wax that has run down, and rolls it into a ball. */
 function gathersWax(scene: Scene, yard: Yard, n: number, ox: number, oy: number) {
-  const { stage, field, hour } = scene;
+  const { stage, field, hour, on } = scene;
   if (stage.wide >= MARK) return;
   const { own } = yard.graves[n]!;
   const turn = stage.time / WAX.stay + own;
@@ -230,14 +271,14 @@ function gathersWax(scene: Scene, yard: Yard, n: number, ox: number, oy: number)
     y = oy + from.y + (to.y - from.y) * gone + 1.3;
   soul(scene, x, y, own + 1, { child: true });
   const size = ((stage.time + own) % WAX.ball) / WAX.ball;
-  stage.mark(x + 2 * stage.wide, y, size < 0.25 ? '.' : size < 0.5 ? 'o' : size < 0.8 ? '0' : '@', field.lit(stage, 0xfff0c4, x, y, hour), On.lit); // prettier-ignore
+  stage.mark(x + 2 * stage.wide, y, size < 0.25 ? '.' : size < 0.5 ? 'o' : size < 0.8 ? '0' : '@', field.lit(stage, 0xfff0c4, x, y, hour), on); // prettier-ignore
 }
 
 /** How far apart those on their way are, m, and how fast they walk, m/s. */
 const GOERS = { apart: 3.4, pace: 0.75 };
 /** Visitors on their way in with flowers, and out without. */
 function goers(scene: Scene, yard: Yard, alley: Alley) {
-  const { stage, field, hour } = scene;
+  const { stage, field, hour, on } = scene;
   const { wide } = stage;
   if (wide > SEEN) return;
   const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
@@ -257,11 +298,11 @@ function goers(scene: Scene, yard: Yard, alley: Alley) {
       if (k & 1) soul(scene, px, py, own);
       continue;
     }
-    if (hour.night < 0.3 && own % 4 === 0 && wide < MARK) parasol(stage, own, px, py);
+    if (hour.night < 0.3 && own % 4 === 0 && wide < MARK) parasol(stage, own, px, py, on & ~On.lit);
     else soul(scene, px, py, own, { angle: Math.atan2(dy * ahead, dx * ahead) });
     if (back || own % 5 > 2) continue;
     const reach = wide < MARK ? 2 * wide : wide;
-    stage.mark(px + reach * (dx < 0 ? -1 : 1), py, own & 1 ? '%' : '@', field.lit(stage, PETALS[own % PETALS.length]!, px, py, hour), On.lit); // prettier-ignore
+    stage.mark(px + reach * (dx < 0 ? -1 : 1), py, own & 1 ? '%' : '@', field.lit(stage, PETALS[own % PETALS.length]!, px, py, hour), on); // prettier-ignore
   }
 }
 
@@ -278,7 +319,7 @@ export function priestAt({ time }: Pick<Stage, 'time'>, { length }: Alley) {
 
 /** A cross and two candles go before the priest, who sprinkles the graves; a few pray behind them. */
 function blessing(scene: Scene, yard: Yard, alley: Alley) {
-  const { stage, hour } = scene;
+  const { stage, hour, on } = scene;
   const { wide, time } = stage;
   if (wide > THINGS || !blesses(hour)) return;
   const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
@@ -292,20 +333,20 @@ function blessing(scene: Scene, yard: Yard, alley: Alley) {
   for (let k = 9; k >= 0; k--) {
     const [x, y, angle] = put(2.4 + Math.floor(k / 2), (k & 1 ? 0.5 : -0.5) + 0.3 * (sample(k, 3, 653) - 0.5)); // prettier-ignore
     soul(scene, x, y, yard.own + k * 17, { bowed: true, angle });
-    if (k % 3 === 0) stage.mark(x + 2 * wide, y, "'", 0xffc35a, On.lit);
+    if (k % 3 === 0) stage.mark(x + 2 * wide, y, "'", 0xffc35a, on);
   }
   const [x, y, angle] = put(1, 0);
   stage.glow(x, y, 4.5, 0xffc070, 0.3 + 0.3 * hour.night);
   soul(scene, x, y, yard.own, { ink: 0xffffff, angle });
-  if (wide < MARK && wide >= CLOSE) stage.mark(x, y + stage.tall, '"', 0xb478f0, On.lit);
+  if (wide < MARK && wide >= CLOSE) stage.mark(x, y + stage.tall, '"', 0xb478f0, on);
   for (const side of [-1, 1]) {
     const [cx, cy] = put(-0.2, side);
     soul(scene, cx, cy, yard.own + side, { ink: 0xffffff, child: true, angle });
-    stage.mark(cx, cy - stage.tall, '*', 0xffd070, On.lit);
+    stage.mark(cx, cy - stage.tall, '*', 0xffd070, on);
   }
   const [kx, ky] = put(-1.2, 0);
   soul(scene, kx, ky, yard.own + 3, { ink: 0xffffff, angle });
-  stage.mark(kx, ky - stage.tall, '+', 0xffe08a, On.lit);
+  stage.mark(kx, ky - stage.tall, '+', 0xffe08a, on);
   // Holy water falls over the graves to one side, and then to the other.
   const turn = time / 3.4;
   const thrown = turn % 1;
@@ -314,7 +355,7 @@ function blessing(scene: Scene, yard: Yard, alley: Alley) {
   for (let k = 0; k < 7; k++) {
     const far = (1.4 + 7 * thrown) * (0.75 + 0.35 * sample(k, Math.floor(turn), 654));
     const way = angle + (side * Math.PI) / 2 + (k - 3) * 0.16;
-    stage.mark(x + Math.cos(way) * far, y + Math.sin(way) * far, k & 1 ? "'" : '.', 0xc4ecff, On.lit); // prettier-ignore
+    stage.mark(x + Math.cos(way) * far, y + Math.sin(way) * far, k & 1 ? "'" : '.', 0xc4ecff, on); // prettier-ignore
   }
 }
 
@@ -346,16 +387,18 @@ export function standsOf(yard: Yard, alley: Alley): Stand[] {
 
 /** Candles and flowers in buckets, by the light of a bulb at night. */
 function stands(scene: Scene, yard: Yard, alley: Alley) {
-  const { stage, hour } = scene;
-  if (stage.wide > THINGS || (hour.minutes < 5 * 60 && hour.night > 0.5)) return;
+  const { stage, hour, on } = scene;
+  const { wide, tall } = stage;
+  if (wide > THINGS || !sells(hour)) return;
   const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
   for (const { x, y, own } of standsOf(yard, alley)) {
     const [px, py] = [ox + x, oy + y];
     if (!stage.sees(px, py, 4)) continue;
+    clears(scene, [px, py], [1, 0], STANDS.size[0] / 2 + 1.5 * wide, -STANDS.size[1] / 2 - tall, STANDS.size[1] / 2 + 2 * tall); // prettier-ignore
     stage.glow(px, py, 4.6, LAMP, 0.5 * hour.night);
     const lit = Object.fromEntries(Object.entries(STAND.inks).map(([part, ink]) => [part, mix(ink, 0x402810, 0.25 * hour.night)])); // prettier-ignore
     // Level, whichever way the alley runs: turned, its rows would fall apart.
-    stage.plan({ ...STAND, inks: lit }, px, py, STANDS.size, 0, On.lit);
+    stage.plan({ ...STAND, inks: lit }, px, py, STANDS.size, 0, on);
     const out = 2 + 0.6 * stage.tall;
     soul(scene, px, py + out, own, { ink: 0x92d6a4 });
   }
@@ -367,10 +410,11 @@ function stands(scene: Scene, yard: Yard, alley: Alley) {
     const at = along(alley, STANDS.first + (STANDS.count / 2) * STANDS.apart + 2, k ? 3.4 : -3.4);
     const [px, py] = [ox + at.x, oy + at.y];
     if (!stage.sees(px, py, 4) || alley.length < 60) continue;
+    clears(scene, [px, py], [1, 0], 1.6 + 1.5 * wide, -1.5 - tall, 1.5 + tall);
     stage.glow(px, py, 4, LAMP, 0.3 * hour.night);
     const lit = mix(cloth, 0x14161c, 0.4 * hour.night);
-    stage.plan({ glyphs: ['######', '######', '######'], parts: ['llllll', 'cccccc', 'dddddd'], inks: { l: mix(lit, 0xffffff, 0.2), c: lit, d: mix(lit, 0, 0.25) } }, px, py, [3.2, 3], 0, On.lit); // prettier-ignore
-    stage.mark(px, py, sign, k ? 0xff4a40 : 0xffffff, On.lit);
+    stage.plan({ glyphs: ['######', '######', '######'], parts: ['llllll', 'cccccc', 'dddddd'], inks: { l: mix(lit, 0xffffff, 0.2), c: lit, d: mix(lit, 0, 0.25) } }, px, py, [3.2, 3], 0, on); // prettier-ignore
+    stage.mark(px, py, sign, k ? 0xff4a40 : 0xffffff, on);
   }
 }
 
@@ -395,7 +439,7 @@ function smoke({ stage, hour, wind }: Scene, yard: Yard) {
 }
 
 /** The yards on the screen, and the way through each. */
-function seenOf({ stage }: Scene, yards: readonly Yard[]) {
+function seenOf({ stage }: Around, yards: readonly Yard[]) {
   return yards.flatMap((yard) => {
     const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
     if (ox > stage.width + 8 || oy > stage.height + 8) return [];
@@ -404,18 +448,20 @@ function seenOf({ stage }: Scene, yards: readonly Yard[]) {
   });
 }
 /** Whoever stays where they are, and what they have with them. */
-export function resting(scene: Scene, yards: readonly Yard[]) {
+export function resting(scene: Around, yards: readonly Yard[]) {
   for (const [yard, alley] of seenOf(scene, yards)) {
-    if (alley) stands(scene, yard, alley);
-    families(scene, yard);
-    smoke(scene, yard);
+    const here = { ...scene, on: groundOf(yard) };
+    if (alley) stands(here, yard, alley);
+    families(here, yard);
+    smoke(here, yard);
   }
 }
 /** And whoever walks, over them. */
-export function moving(scene: Scene, yards: readonly Yard[]) {
+export function moving(scene: Around, yards: readonly Yard[]) {
   for (const [yard, alley] of seenOf(scene, yards)) {
     if (!alley) continue;
-    goers(scene, yard, alley);
-    blessing(scene, yard, alley);
+    const here = { ...scene, on: groundOf(yard) };
+    goers(here, yard, alley);
+    blessing(here, yard, alley);
   }
 }

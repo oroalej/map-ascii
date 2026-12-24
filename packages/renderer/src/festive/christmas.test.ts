@@ -73,6 +73,19 @@ it('knows at which hours of which days each custom is kept', () => {
   // Whoever picks the season on another day sees all of it at its hour.
   expect(on(23 * 60, 3, { preview: true, month: 6 }).feast).toBe(true);
   expect(on(250, 3, { preview: true, month: 6 }).dawn).toBeDefined();
+  // But not in a season that only has these customs from another, on other days.
+  const eve = { from: { month: 12, day: 31 }, to: { month: 1, day: 1 } };
+  const window = { from: { month: 12, day: 1 }, to: { month: 1, day: 6 } };
+  for (const [days, has] of [
+    [eve, false],
+    [window, true],
+  ] as const) {
+    // prettier-ignore
+    const picked = { preview: true, month: 6, season: seasonOf('picked', { window: days }) };
+    expect(on(23 * 60, 3, picked)).toMatchObject({ feast: has });
+    expect(!!on(250, 3, picked).dawn).toBe(has);
+    expect(on(19 * 60, 3, picked).carols).toBe(true);
+  }
 });
 
 it('hangs lanterns that shine by night, and only their paper by day', () => {
@@ -210,6 +223,12 @@ it('has the faithful come with lights before dawn, and stalls with steam that a 
   for (let east = 40; east < 80; east += 1) if (part.tap!(click(east, 37), dawn(40)) === 'rice-cakes') stalls.push(east); // prettier-ignore
   expect(stalls.length).toBeGreaterThan(3);
   expect(steam(41)).toBeGreaterThan(calm + 4);
+  // Who sells there calls out the second line of the pack, and the faithful never do.
+  const lines = part.bubbles!(dawn(41)).filter(
+    (said) => 'topic' in said && said.topic === 'dawn-mass',
+  );
+  expect(lines.length).toBeGreaterThan(0);
+  for (const line of lines) expect(line).toMatchObject({ turn: 1 });
 });
 
 it("lays the families' tables on Christmas Eve", () => {
@@ -258,4 +277,25 @@ it('leaves to the map only what it has not hung up itself', () => {
   expect(festive.others(fixtures)).toBe(others);
   festive.update(undefined);
   expect(festive.others(fixtures)).toBe(fixtures);
+});
+
+it('looks for a church once for the same tiles, though their list is a new one', () => {
+  const names = [CHURCH];
+  const first = churchesIn(tiles, names);
+  expect(churchesIn([...tiles], names)).toBe(first);
+  expect(churchesIn([town()], names)).not.toBe(first);
+});
+
+it('has no crib where all is built over, also by what only the next tile knows', () => {
+  const life = new LifeBuilder();
+  // All round the church's front, but for its own roof.
+  life.roof('mall', [box(20, 20, 80, 25)], at(60, 30));
+  const next = { key: 'b', tile, life: life.finish() };
+  const [church] = churchesIn([tiles[0]!, next], [CHURCH]);
+  expect(church).toMatchObject({ crib: undefined, stalls: [] });
+  const part = christmas();
+  const frame = night({ tiles: [tiles[0]!, next] });
+  drawn(part, frame, wide);
+  expect(part.seen!(frame)).not.toContain('crib');
+  expect(part.sounds!(frame).map(({ of }) => of)).not.toContain('rice-cakes');
 });
