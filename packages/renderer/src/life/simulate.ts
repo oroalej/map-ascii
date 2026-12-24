@@ -15247,6 +15247,11 @@ export class LifeWorld {
           guard.remove(m);
           this.takeAway(tile, m);
         }
+    if (env.levels && !this.service.idle)
+      for (const [life, m] of this.service.unseenBefore(env.levels)) {
+        guard.remove(m);
+        this.takeAway(life, m);
+      }
     if (this.narrows.size)
       this.narrows.step(
         this.narrowWorld(
