@@ -7,7 +7,7 @@ import { inTile } from './geometry';
 import { SceneSpeech, type SceneSpeaker } from './scene-speech';
 import type { Gatherer, LifeEnv, Mover, Stall, TileLife } from './simulate';
 import { DIALOGUE_WEATHER, traitOf, type DialogueProfile } from '@atlas/shared';
-import { dialogueDay, makeDialogueContext } from './dialogue';
+import { dialogueDay, makeDialogueContext, wetAfterRain } from './dialogue';
 import { hotAt } from './config';
 import type { LocalScenes } from './interactions';
 
@@ -155,6 +155,7 @@ export class SceneSpeechHost {
           reach: MOMENTS.look.reach,
           minutes: env?.minutes,
           rain: env?.rain,
+          wetStreets: wetAfterRain(env),
           wind: env?.wind?.strength,
         }).context,
         easing: (env?.rain ?? 0) < this.previousRain - 0.001,

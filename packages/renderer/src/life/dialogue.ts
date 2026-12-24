@@ -43,6 +43,8 @@ export function dialogueDay({ date, season }: Pick<LifeEnv, 'date' | 'season'> =
 export type DialogueContext = {
   minutes: number;
   rain: number;
+  /** How wet the streets still are once the rain is over, 0-1. */
+  wetStreets?: number | undefined;
   wind: number;
   easing?: boolean;
   sheltered?: boolean;
@@ -61,13 +63,19 @@ export type DialogueContext = {
   peddler?: { goods: string; event?: 'hover' | 'leaving'; tier?: 'event' | 'weather' | 'plain' };
 };
 
+/** How wet the streets still are, once nothing falls: `rain` alone leaves out a drizzle. */
+export const wetAfterRain = (env?: LifeEnv) =>
+  (env?.rainfall ?? env?.rain ?? 0) < WEATHER.over ? env?.wetStreets : 0;
+
 /** Shared spatial/default context; scene-specific weather and event flags stay with callers. */
 export function makeDialogueContext<
   Anchor extends { x: number; y: number; kind: DialogueAnchor; radius?: number },
 >(
   participants: readonly { x: number; y: number; figure?: string; place?: string }[],
   anchors: readonly Anchor[],
-  options: { perMeter: number; reach: number; minutes?: number; rain?: number; wind?: number },
+  options: { perMeter: number; reach: number } & Partial<
+    Pick<DialogueContext, 'minutes' | 'rain' | 'wetStreets' | 'wind'>
+  >,
   focus?: Anchor,
 ): { context: DialogueContext; nearby: Anchor[] } {
   const nearby = anchors.filter((anchor) =>
@@ -83,6 +91,7 @@ export function makeDialogueContext<
     context: {
       minutes: options.minutes ?? 720,
       rain: options.rain ?? 0,
+      wetStreets: options.wetStreets,
       wind: options.wind ?? 0,
       place: participants[0]?.place,
       figures: participants.flatMap((person) => (person.figure ? [person.figure] : [])),
@@ -204,8 +213,10 @@ const apt = ({ conditions: q }: DialogueChoice) =>
     q.trait ||
     (q.anchor && NEARBY.includes(q.anchor))
   );
+/** Said only while the streets dry, which takes a few minutes. */
+const fleeting = ({ conditions }: DialogueChoice) => conditions?.weather === 'after-rain';
 /** How often it is one of those, or a long talk, and not one of all the others. */
-const PREFER = { chat: 0.35, apt: 0.3 } as const;
+const PREFER = { fleeting: 0.4, chat: 0.35, apt: 0.3 } as const;
 
 /** Who shows how they feel once `entry` is over: whoever listened to its last line. */
 export function endingOf(
@@ -295,6 +306,8 @@ export function dialogueEligible(
         c.wind < WEATHER.breeze &&
         c.rain < WEATHER.rain
       );
+    case 'after-rain':
+      return c.rain <= WEATHER.easing && (c.wetStreets ?? 0) > WEATHER.wet;
     default:
       return true;
   }
@@ -320,10 +333,12 @@ export class DialogueSelector {
   }
   /** Something long, something for this very moment, or anything else, whichever is still new. */
   private prefer(choices: DialogueChoice[]) {
+    const fresh = (pool: DialogueChoice[]) => pool.some((e) => !this.memory.recent.includes(e.id));
+    const now = choices.filter(fleeting);
+    if (fresh(now) && this.rng() < PREFER.fleeting) return now;
     const chats = choices.filter((e) => e.profile === 'chat');
     const timed = choices.filter((e) => e.profile !== 'chat' && apt(e));
     if (!chats.length && !timed.length) return choices;
-    const fresh = (pool: DialogueChoice[]) => pool.some((e) => !this.memory.recent.includes(e.id));
     let roll = this.rng();
     if (fresh(chats) && (roll -= PREFER.chat) < 0) return chats;
     if (fresh(timed) && (roll -= PREFER.apt) < 0) return timed;

@@ -95,13 +95,27 @@ it('greets a grouped walker explicitly, retains owner exclusion and uses a separ
   expect(f.host.request(f.person, 5, 780)).toBe(true);
 });
 describe('real local-scene adapters', () => {
-  const weather = (condition: 'heat' | 'clearing'): DialogueChoice => ({
+  const weather = (condition: 'heat' | 'clearing' | 'after-rain'): DialogueChoice => ({
     id: condition,
     kind: 'talk',
     profile: 'weather',
     conditions: { weather: condition },
     speakers: [0, 1],
     turns: 2,
+  });
+  it('has two who walk together talk about wet streets, but not while anything falls', () => {
+    const said = (env: { rain: number; rainfall: number; wetStreets: number }) => {
+      const f = fixture({ ...weather('after-rain'), profile: 'companion' });
+      f.tile.scenes.visits.delete(f.person);
+      f.site.queue.length = 0;
+      f.person.group!.push({ ...member, lateral: 1 });
+      f.host.step(0.1, 21, { minutes: 720, ...env }, undefined, []);
+      return f.host.speech.speech(f.person)?.exchangeId;
+    };
+    expect(said({ rain: 0, rainfall: 0, wetStreets: 0.8 })).toBe('after-rain');
+    // A drizzle sends nobody under a roof, so `rain` is 0.
+    expect(said({ rain: 0, rainfall: 0.22, wetStreets: 0.8 })).toBeUndefined();
+    expect(said({ rain: 0, rainfall: 0, wetStreets: 0.2 })).toBeUndefined();
   });
   it.each(['shade', 'stop'] as const)(
     'admits hot shade speech at a %s site and cancels when weather or visits change',

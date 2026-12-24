@@ -64,6 +64,8 @@ export const DialogueConditions = z
         'evening-calm',
         'heat',
         'clearing',
+        // It is over, and the streets are still wet.
+        'after-rain',
       ])
       .optional(),
     audience: z.enum(['adults', 'adult-child']).optional(),

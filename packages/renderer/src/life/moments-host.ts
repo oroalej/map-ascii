@@ -21,7 +21,7 @@ import {
   type DialogueChoice,
   type GreetingPeriods,
 } from '@atlas/shared';
-import { dialogueDay, type DialogueMemory } from './dialogue';
+import { dialogueDay, wetAfterRain, type DialogueMemory } from './dialogue';
 import { nearbyAnchors } from './nearby-anchors';
 import { SceneSpeechHost } from './scene-speech-host';
 
@@ -346,6 +346,7 @@ export class MomentHost {
     const c: MomentContext<Owner> = {
       zoom,
       rain: env?.rain ?? 0,
+      wetStreets: wetAfterRain(env),
       minutes: env?.minutes,
       wind: env?.wind?.strength,
       clock: env?.clock,

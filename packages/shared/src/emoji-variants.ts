@@ -159,6 +159,7 @@ const BY_WEATHER: Record<NonNullable<NonNullable<Exchange['conditions']>['weathe
   'evening-calm': '🌙 ✨ 😌 🌃',
   heat: '🥵 ☀️ 💦 😓',
   clearing: '🌤️ 🌈 😄 🙌',
+  'after-rain': '💦 💧 😌 ✨ 🌿',
 };
 const BY_PROFILE: Partial<Record<NonNullable<Exchange['profile']>, string>> = {
   greeting: '👋 😊 😄 🙂 🤗',

@@ -1,5 +1,6 @@
 /** Read-only moods. All randomness, timers and identities belong to this observer. */
 import {
+  DIALOGUE_WEATHER,
   EMOJI_ZOOM,
   EMOJI_EVENING,
   traitOf,
@@ -43,8 +44,6 @@ export const EMOJI = {
   cruiseFraction: 0.85,
   hotAltitude: HEAT.altitude,
   rainThreshold: 0.5,
-  /** How wet the streets are for anyone to say so. */
-  wetStreets: 0.4,
   driver: {
     angryWait: 6,
     angryStop: 25,
@@ -373,7 +372,7 @@ export function ambientPool(
   if (subject === 'person' && (env.windPreset === 'gusty' || env.windPreset === 'storm'))
     add('windy');
   if (subject === 'person') {
-    if ((env.wetStreets ?? 0) > EMOJI.wetStreets && env.rain < EMOJI.rainThreshold) {
+    if ((env.wetStreets ?? 0) > DIALOGUE_WEATHER.wet && env.rain < EMOJI.rainThreshold) {
       // The rain is over: puddles are for children, and the lights in the street for a picture.
       if (o.figure === 'child') {
         add('playful', 1);
