@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LANE, SWING, TIGHT } from './config';
+import { LANE, SWING, TIGHT, activityLevels } from './config';
 import { LifeLine } from './geometry';
 import { BRAKE } from './lamps';
 import { settleFrom } from './motion';
@@ -203,6 +203,27 @@ describe('the way vehicles move', () => {
     for (const a of left)
       for (const b of left)
         if (a !== b) expect(Math.abs(placeOf(life, a).x - placeOf(life, b).x)).toBeGreaterThan(5);
+  });
+
+  it('lets nobody show up on top of another as the quality goes up', () => {
+    const { world, life, center } = streetWorld(streetGeometry({ width: 8, ends: [-200, 200] }));
+    const step = (crowd: number) => {
+      world.visible(18, activityLevels(1), center, undefined, undefined, crowd);
+      stepStreet(world, 1 / 30);
+    };
+    // Those with a higher rank stand unseen at the lower quality, and whoever is drawn drives on.
+    const rank = 0.5 * activityLevels(1).vehicle,
+      under = driver(life, 'car', 0, 1, 9, { rank }),
+      clear = driver(life, 'car', 60, 1, 9, { rank }),
+      seen = driver(life, 'car', -20, 1, 9);
+    life.movers.push(under, clear, seen);
+    for (let i = 0; i < 300 && placeOf(life, seen).x < 0; i++) step(0.3);
+    expect(placeOf(life, seen).x).toBeGreaterThanOrEqual(0);
+    expect(placeOf(life, under).x).toBeCloseTo(0, 5);
+    step(1);
+    expect(life.movers).toContain(seen);
+    expect(life.movers).toContain(clear);
+    expect(life.movers).not.toContain(under);
   });
 
   it('brakes evenly for a stop it sees late', () => {

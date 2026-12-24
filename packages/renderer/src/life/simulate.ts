@@ -511,6 +511,7 @@ const compareJunctionRequests = (a: JunctionRequest, b: JunctionRequest) =>
 const EMOJI_MOVER_KINDS: ReadonlySet<AgentKind> = new Set(['person', 'vehicle', 'dog', 'cat']);
 const moverAttendance = (m: Mover, levels: Activity | undefined, crowd: number) =>
   !!m.train || !levels || m.rank < moverShare(m, levels) * crowd;
+const isOut = (m: Mover, levels: Activity) => m.rank < moverShare(m, levels);
 const vendorAttendance = (s: Stall, levels: Activity | undefined, crowd: number) =>
   s.open !== false && (!levels || s.rank < peopleShare(s, levels) * crowd);
 let terminalLookaheadM: number | undefined;
@@ -12579,7 +12580,7 @@ export class LifeWorld {
       owns: (life, p) => this.owns(life, p),
       shown,
       out: (life, m) =>
-        (!this.lastLevels || m.rank < moverShare(m, this.lastLevels)) && !life.scenes.hidden(m),
+        (!this.outLevels || m.rank < moverShare(m, this.outLevels)) && !life.scenes.hidden(m),
       moves: (life, m) => near.get(life)!(m.x, m.y),
       unseen: (life, body) =>
         life.present < NARROWS.unseen ||
@@ -13510,6 +13511,81 @@ export class LifeWorld {
   /** Who is out and how hard it rains, as last drawn (`visible`): the flocks react to them. */
   private lastLevels: Activity | undefined;
   private lastCrowd = 1;
+  private thinned?: { of: Activity; crowd: number; levels: Activity };
+  /**
+   * Who is out for whoever moves: at a lower quality only those who are drawn, or a car would stop
+   * for someone nobody sees.
+   */
+  private get outLevels(): Activity | undefined {
+    const of = this.lastLevels,
+      crowd = this.lastCrowd;
+    if (!of || crowd >= 1) return of;
+    if (this.thinned?.of !== of || this.thinned.crowd !== crowd)
+      this.thinned = {
+        of,
+        crowd,
+        // Trains are few, and drawn at any quality.
+        levels: {
+          ...of,
+          drawn: (owner) =>
+            (owner as Partial<Mover>).train ? 1 : (this.inspection?.crowd(owner, crowd) ?? crowd),
+        },
+      };
+    return this.thinned.levels;
+  }
+  /** The levels of the last step, to tell who has come out since. */
+  private wasOut?: Activity;
+  /**
+   * More are out than a step ago: the hour changed, or the quality went up. Whoever isn't out
+   * stands still while others drive through, so one who would show up on top of a vehicle leaves
+   * the map instead.
+   */
+  private comeOut() {
+    const now = this.outLevels,
+      was = this.wasOut;
+    this.wasOut = now;
+    if (!now || !was || now === was) return;
+    for (const life of this.tiles.values()) {
+      let fresh: Mover[] | undefined;
+      for (const m of life.movers)
+        if (
+          (m.kind === 'vehicle' || isWalker(m.kind)) &&
+          isOut(m, now) &&
+          !isOut(m, was) &&
+          this.owns(life, m) &&
+          !life.scenes.hidden(m)
+        )
+          (fresh ??= []).push(m);
+      if (!fresh) continue;
+      const waiting = new Set(fresh);
+      for (const m of fresh) {
+        waiting.delete(m);
+        if (this.onTop(life, m, now, waiting)) this.takeAway(life, m);
+      }
+    }
+  }
+  /** Whether `m` stands on a vehicle of its tile that is out, but for those in `without`. */
+  private onTop(
+    life: TileLife,
+    m: Mover,
+    levels: Activity | undefined,
+    without?: ReadonlySet<Mover>,
+    gap?: number,
+  ): boolean {
+    const [body] = life.groundBodies(m),
+      reach = RIM.near * life.perMeter;
+    return life.movers.some(
+      (o) =>
+        o !== m &&
+        o.kind === 'vehicle' &&
+        Math.abs(o.x - m.x) < reach &&
+        Math.abs(o.y - m.y) < reach &&
+        (!levels || isOut(o, levels)) &&
+        !without?.has(o) &&
+        !life.scenes.hidden(o) &&
+        life.groundBodies(o).some((b) => bodiesOverlap(body!, b, gap)),
+    );
+  }
   private lastRain = 0;
   private river = 0;
   readonly emojiMemory = new EmojiMemory();
@@ -14646,6 +14722,7 @@ export class LifeWorld {
       for (const life of this.tiles.values())
         if (closure || life.hasSuppressedActors) this.reconcileSeasonalTerrain(life);
     const roadAccess = this.groundTerrain!.roadAccess;
+    const levels = this.outLevels;
     const diagnostics = this.profiler?.lifeDiagnostics;
     const diagnoseOccupancy =
       diagnostics &&
@@ -14722,7 +14799,7 @@ export class LifeWorld {
           (allBodies ||
             ((!shows || shows('person')) &&
               s.open !== false &&
-              (!this.lastLevels || s.rank < peopleShare(s, this.lastLevels))));
+              (!levels || s.rank < peopleShare(s, levels))));
         const admitting = inAdmission(s);
         if ((!moving && !admitting) || !this.owns(life, s)) continue;
         const out = bodies(life, s, buffer(s).live);
@@ -14752,14 +14829,14 @@ export class LifeWorld {
           (m.kind === 'vehicle' || isWalker(m.kind)) &&
           ((inView(m) &&
             (allBodies || !shows || shows(m.kind)) &&
-            (allBodies || !this.lastLevels || m.rank < moverShare(m, this.lastLevels))) ||
+            (allBodies || !levels || m.rank < moverShare(m, levels))) ||
             inAdmission(m))
         ) {
           const out = bodies(life, m, buffer(m).live);
           if (
             inView(m) &&
             (allBodies || !shows || shows(m.kind)) &&
-            (allBodies || !this.lastLevels || m.rank < moverShare(m, this.lastLevels))
+            (allBodies || !levels || m.rank < moverShare(m, levels))
           )
             occupied.set(m, out);
           if (inAdmission(m)) admission.set(m, out);
@@ -14771,14 +14848,14 @@ export class LifeWorld {
           this.owns(life, g) &&
           ((inView(g) &&
             (allBodies || !shows || shows('person')) &&
-            (allBodies || g.rank < gathererShare(g, this.lastLevels))) ||
+            (allBodies || g.rank < gathererShare(g, levels))) ||
             inAdmission(g))
         ) {
           const out = bodies(life, g, buffer(g).live);
           if (
             inView(g) &&
             (allBodies || !shows || shows('person')) &&
-            (allBodies || g.rank < gathererShare(g, this.lastLevels))
+            (allBodies || g.rank < gathererShare(g, levels))
           )
             occupied.set(g, out);
           if (inAdmission(g)) admission.set(g, out);
@@ -15766,7 +15843,7 @@ export class LifeWorld {
       inspecting: this.inspection?.owner,
       clock: this.clock,
       emojiTime: { clock: this.emojiClock, dt: Math.max(0, dt) },
-      levels: this.lastLevels,
+      levels: this.outLevels,
       rain: this.lastRain,
       wind,
       effectCellMeters,
@@ -15791,6 +15868,7 @@ export class LifeWorld {
     const event = this.procession();
     const eventScene = event && this.scenes.get(event.id);
     const groundEvent = eventScene instanceof GroundProcessionScene;
+    this.comeOut();
     // Global event admission needs every body rank; ordinary movement retains its normal
     // activity, view and query-only attendant rules while replaying those reservations. Whoever
     // isn't out at this hour is in nobody's way: nobody sees what a car would stop for.
@@ -16436,17 +16514,7 @@ export class LifeWorld {
   private leaveRim(life: TileLife, m: Mover) {
     if (onDuty(m) || m.train || this.inspection?.held(m) || this.inspection?.follows(m)) return;
     if (!this.owns(life, m) || !life.movers.includes(m)) return;
-    const [body] = life.groundBodies(m),
-      reach = RIM.near * life.perMeter;
-    for (const o of life.movers)
-      if (
-        o !== m &&
-        o.kind === 'vehicle' &&
-        Math.abs(o.x - m.x) < reach &&
-        Math.abs(o.y - m.y) < reach &&
-        life.groundBodies(o).some((b) => bodiesOverlap(body!, b, RIM.gap))
-      )
-        return this.dropVehicle(life, m);
+    if (this.onTop(life, m, this.outLevels, undefined, RIM.gap)) this.dropVehicle(life, m);
   }
 
   private admitBirths(dt: number) {

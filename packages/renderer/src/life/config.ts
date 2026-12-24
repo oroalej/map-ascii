@@ -1347,6 +1347,8 @@ export type Activity = Readonly<Record<AgentKind, number>> & {
   harvest?: HarvestNow;
   /** Share of parked cars showing per slot, when the city's parking follows the day. */
   parking?: Readonly<Record<ParkingSlot, number>>;
+  /** Of those, the share that is drawn at a lower quality, which may be more for some. */
+  drawn?: (owner: object) => number;
 };
 
 /** Share of drying slots that hold palay at the peak of the harvest (life/palay.ts). */
