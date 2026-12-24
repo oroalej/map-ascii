@@ -1,0 +1,58 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Festive, FESTIVE } from './festive';
+import { eventOf, frameOf, place, seasonOf, viewOf } from './festive/stage.test-utils';
+import type { FestiveTapKind, Festivity } from './festive/types';
+
+function part(over: Partial<Festivity> = {}) {
+  const clear = vi.fn<() => void>();
+  const of = { on: () => true, draw: vi.fn(), clear, ...over };
+  return { of, clear, make: () => of };
+}
+const candle = 'river-candle' as FestiveTapKind;
+
+describe('Festive', () => {
+  it('draws only what is on, a few pictures a second, and all of a view that moves', () => {
+    const [on, off] = [part(), part({ on: () => false })];
+    const festive = new Festive([on.make, off.make]);
+    expect(festive.busy).toBe(false);
+    festive.update(frameOf({ time: 1 }));
+    expect(festive.busy).toBe(true);
+    expect(festive.compose(viewOf())).toBe(true);
+    festive.update(frameOf({ time: 1 + 0.1 / FESTIVE.rate }));
+    expect(festive.compose(viewOf())).toBe(false);
+    expect(festive.compose({ ...viewOf(), base: [1, 0] })).toBe(true);
+    festive.update(frameOf({ time: 1 + 1.1 / FESTIVE.rate }));
+    expect(festive.compose(viewOf())).toBe(true);
+    expect(on.of.draw).toHaveBeenCalledTimes(3);
+    expect(off.of.draw).not.toHaveBeenCalled();
+  });
+
+  it('forgets when another event or season begins, or all of it is over', () => {
+    const one = part();
+    const festive = new Festive([one.make]);
+    festive.update(frameOf({ event: eventOf('fluvial', 0.1) }));
+    one.clear.mockClear();
+    festive.update(frameOf({ event: eventOf('fluvial', 0.2) }));
+    expect(one.clear).not.toHaveBeenCalled();
+    festive.update(frameOf({ season: seasonOf('christmas') }));
+    expect(one.clear).toHaveBeenCalledTimes(1);
+    festive.update(undefined);
+    expect(one.clear).toHaveBeenCalledTimes(2);
+    expect(festive.busy).toBe(false);
+    expect(festive.sounds).toEqual([]);
+    expect(festive.seen).toEqual([]);
+  });
+
+  it('gives a click to what lies on top, and to nothing that is not on', () => {
+    const under = part({ tap: vi.fn(() => candle) });
+    const over = part({ tap: vi.fn((): FestiveTapKind | undefined => undefined) });
+    const off = part({ on: () => false, tap: vi.fn(() => candle) });
+    const festive = new Festive([under.make, over.make, off.make]);
+    const click = { at: place(1, 1) };
+    expect(festive.tap(click)).toBeUndefined();
+    festive.update(frameOf());
+    expect(festive.tap(click)).toBe(candle);
+    expect(over.of.tap).toHaveBeenCalledTimes(1);
+    expect(off.of.tap).not.toHaveBeenCalled();
+  });
+});

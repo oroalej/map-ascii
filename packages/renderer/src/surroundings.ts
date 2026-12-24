@@ -7,6 +7,7 @@ import type {
   SceneAct,
   SceneActKind,
 } from '@atlas/shared';
+import type { FestiveSound, FestiveTapKind } from './festive/types';
 import type { LifeFocus } from './focus';
 import type { StreetFixture } from './life/fixtures';
 import type { FolkloreSprite } from './life/folklore';
@@ -60,6 +61,8 @@ export type Surroundings = {
   formation: readonly FormationPlace[];
   /** Fireworks in the air: where, in half-views from the center, and seconds since they broke. */
   bursts: readonly { id: number; x: number; age: number }[];
+  /** What today's events and seasons sound like beyond their people (festive.ts), in view or not. */
+  festive: readonly FestiveSound[];
   /** What a scene of the timeline, or an old year's everyday life, is showing now. */
   scene: readonly SoundingAct[];
   /** Loaded places that make a sound of their own, in view or not. */
@@ -155,6 +158,8 @@ export type Interaction = { lng: number; lat: number } &
         answers: readonly { seed: number; lng: number; lat: number; after: number }[];
         woken?: { mood: EmojiMood; comes: number };
       }
+    /** Something of an event or a season answered (festive/). */
+    | { kind: 'festive'; of: FestiveTapKind }
     /** Someone is petted, picked up, or down again; `water`: they fell into it. */
     | { kind: 'pet' | 'lift' | 'land'; agent: SoundingAgent; water?: true }
     | { kind: Exclude<TapAction, 'agent' | 'folklore' | 'signal'> }

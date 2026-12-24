@@ -26,6 +26,7 @@ import { BREEZE_LOOPS } from './breeze';
 import { DEVOTION_LOOPS } from './devotion';
 import { DUCK_LOOPS } from './ducks';
 import { ENGINE_LOOPS } from './engines';
+import { FESTIVE_LOOP_BUILDS } from './festive/synth';
 import { HAND_LOOPS } from './hands';
 import { PARADE_LOOPS } from './parade';
 import { PLACE_LOOPS } from './places';
@@ -528,4 +529,5 @@ export const LOOPS: Record<LoopName, Build> = {
   ...WORK_LOOPS,
   ...WING_LOOPS,
   ...DUCK_LOOPS,
+  ...FESTIVE_LOOP_BUILDS,
 };

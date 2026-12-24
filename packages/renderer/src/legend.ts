@@ -13,6 +13,8 @@ import {
   PEDDLER_SERVINGS,
   type AtlasClass,
 } from '@atlas/shared';
+import { FESTIVE } from './festive/rows';
+import type { FestiveSeen } from './festive/types';
 import type { LegendFocus, LifeFocus } from './focus';
 import type { InView, Seen } from './in-view';
 import {
@@ -51,7 +53,7 @@ import { CLASS_LABELS, themes, type ClassStyle, type Theme, type ThemeName } fro
 export type LegendEntryId =
   | 'info:emoji'
   | 'info:folklore'
-  | `info:${Known}`
+  | `info:${Known | FestiveSeen}`
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
@@ -81,6 +83,7 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:fish' ||
     entry.id === 'info:frogs' ||
     WILD.some(([what]) => entry.id === `info:${what}`) ||
+    FESTIVE.some(([what]) => entry.id === `info:${what}`) ||
     entry.id === 'info:puddles' ||
     entry.id === 'info:flood' ||
     entry.id === 'info:fireflies' ||
@@ -530,7 +533,7 @@ export function legendEntries(
       color: thing(FROG),
     });
   if (life && inView)
-    for (const [what, label, glyphs, hex] of WILD)
+    for (const [what, label, glyphs, hex] of [...WILD, ...FESTIVE])
       if (has(what))
         simulated({ id: `info:${what}`, classes: [], label, glyphs, color: thing(hex) });
   if (life && emoji && zoom >= EMOJI_ZOOM && has('moods'))

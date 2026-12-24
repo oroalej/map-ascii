@@ -6,12 +6,13 @@
  */
 
 import { filter, seeded, SOUND_RATE } from './dsp';
+import { FESTIVE_LOOPS, FESTIVE_SHOTS, type FestiveLoop, type FestiveShot } from './festive/tables';
 import { LOOPS } from './loops';
 import { SHOTS } from './shots';
 
 export { SOUND_RATE };
 
-export const LOOP_NAMES = [
+const LOOPED = [
   'rain',
   'wind',
   'water',
@@ -71,7 +72,7 @@ export const LOOP_NAMES = [
   'flock',
   'gabble',
 ] as const;
-export const SHOT_NAMES = [
+const SINGLE = [
   'bell',
   'rooster',
   'bark',
@@ -193,8 +194,16 @@ export const SHOT_NAMES = [
   'sweep',
 ] as const;
 
-export type LoopName = (typeof LOOP_NAMES)[number];
-export type ShotName = (typeof SHOT_NAMES)[number];
+export type LoopName = (typeof LOOPED)[number] | FestiveLoop;
+export type ShotName = (typeof SINGLE)[number] | FestiveShot;
+export const LOOP_NAMES: readonly LoopName[] = [
+  ...LOOPED,
+  ...(Object.keys(FESTIVE_LOOPS) as FestiveLoop[]),
+];
+export const SHOT_NAMES: readonly ShotName[] = [
+  ...SINGLE,
+  ...(Object.keys(FESTIVE_SHOTS) as FestiveShot[]),
+];
 /** A shout with the syllables that a city's pack gives it, as in `shout:he-yo`. */
 export type Worded = `shout:${string}`;
 export type SoundName = LoopName | ShotName | Worded;

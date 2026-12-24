@@ -19,6 +19,8 @@ import { classId } from './classes';
 import { groundBits, isAloft, isKite } from './drawings/agents';
 import { cloudDepth } from './drawings/clouds';
 import { leastRank, made } from './drawings/streets';
+import { FESTIVE } from './festive/rows';
+import type { FestiveSeen } from './festive/types';
 import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';
 import { metersPerCssPx, type GridPlacement } from './grid';
@@ -78,6 +80,7 @@ export type Seen =
   | 'mist'
   | 'clouds'
   | 'fireworks'
+  | FestiveSeen
   | 'details'
   | 'standing'
   | 'kerbs'
@@ -126,6 +129,8 @@ export type LookFrame = {
   agents: readonly VisibleAgent[];
   /** Whom an old year's everyday life shows there (surroundings.ts `groupsInView`). */
   everyday?: readonly LifeFocus[];
+  /** What today's event or season shows there besides its people (festive.ts). */
+  festive?: readonly FestiveSeen[] | undefined;
   /** Whoever the visitor carries, over everything else (carry.ts). */
   carried?: VisibleAgent;
   /** An event's crowd, whom nobody simulates (life/throng.ts). */
@@ -627,6 +632,7 @@ export function lookAround(frame: LookFrame): InView {
   const onGround = ({ lng, lat }: VisibleAgent) =>
     within(bounds, [lng, lat]) && !covered(classAt(read, ...read.toCell(lng, lat)));
   for (const group of frame.everyday ?? []) seen.add(group);
+  for (const name of frame.festive ?? []) seen.add(name);
   if (frame.crowd?.some(({ agent }) => onGround(agent))) seen.add('people');
   if (frame.carried) for (const name of namesOf(frame.carried, meters)) seen.add(name);
   for (const agent of agents) {
@@ -690,6 +696,7 @@ const PASSING: readonly Seen[] = [
   'branches', 'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
+  ...FESTIVE.map(([name]) => name),
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */

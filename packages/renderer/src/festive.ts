@@ -1,0 +1,111 @@
+/**
+ * Today's events and seasons as they are to be seen from above (SPEC.md §4): what the simulation has
+ * no agents for, drawn on a stage of characters (scenes/stage.ts) that lies on the streets and the
+ * water, under the trees and whoever walks there. The city's pack says what it has and where; each
+ * part (festive/) finds what it needs in a frame. Loaded with the first event or season.
+ */
+import type { DrawingFrame } from './drawings/frame';
+import { christmas } from './festive/christmas';
+import { fiesta } from './festive/fiesta';
+import { newYear } from './festive/new-year';
+import { river } from './festive/river';
+import { street } from './festive/street';
+import type {
+  FestiveClick,
+  FestiveFrame,
+  FestiveSeen,
+  FestiveSound,
+  FestiveTapKind,
+  Festivity,
+} from './festive/types';
+import { undas } from './festive/undas';
+import type { CellTargets, GL } from './gpu';
+import type { Programs } from './gpu-context';
+import { Stage, type StageView } from './scenes/stage';
+import { layStage, stageReady, stageView } from './stage-pass';
+
+/** Pictures a second: characters step, so more would only cost. A view that moves gets them all. */
+export const FESTIVE = { rate: 12 } as const;
+
+/** In the order they lie over each other. */
+const PARTS: readonly (() => Festivity)[] = [undas, fiesta, christmas, newYear, river, street];
+
+export class Festive {
+  private readonly parts: readonly Festivity[];
+  private readonly stage = new Stage();
+  private frame: FestiveFrame | undefined;
+  private on: readonly Festivity[] = [];
+  private drawn = '';
+  /** Which event, and which season. */
+  private what: string | undefined;
+
+  constructor(parts = PARTS) {
+    this.parts = parts.map((part) => part());
+  }
+
+  /** What this frame shows, or nothing at all: then all of it is over. */
+  update(frame: FestiveFrame | undefined) {
+    const what = frame && [frame.event?.route.id, frame.season?.id].join();
+    if (what !== this.what) for (const part of this.parts) part.clear?.();
+    this.what = what;
+    this.on = frame ? this.parts.filter((part) => part.on(frame)) : [];
+    this.frame = frame;
+  }
+
+  /** Whether there is anything to draw. */
+  get busy() {
+    return this.on.length > 0;
+  }
+
+  /** Works out the picture where it is due; whether it is another one than the last. */
+  compose(view: StageView): boolean {
+    const { frame, stage } = this;
+    if (!frame) return false;
+    const { cols, rows, wide, tall, base, project } = view;
+    const [west, , , north] = frame.bounds;
+    const turn = Math.floor(frame.time * FESTIVE.rate);
+    const drawn = [cols, rows, wide, tall, ...base, ...project(west, north), turn].join();
+    if (drawn === this.drawn) return false;
+    this.drawn = drawn;
+    // The map has made its own night already.
+    stage.open(view, frame.time);
+    for (const part of this.on) {
+      part.draw(stage, frame);
+      stage.aloft = false;
+    }
+    return true;
+  }
+
+  /** Draws it into the picks, which are bound, over the ground and under whoever moves. */
+  draw(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) {
+    if (!this.busy) {
+      this.drawn = '';
+      return;
+    }
+    if (!stageReady(gl, programs)) return;
+    const changed = this.compose(stageView(frame));
+    layStage(gl, programs, targets, frame, this.stage, !changed);
+  }
+
+  /** The one that answers a click, if any: whatever lies on top comes first. */
+  tap(click: FestiveClick): FestiveTapKind | undefined {
+    const { frame } = this;
+    if (!frame) return undefined;
+    for (let i = this.on.length - 1; i >= 0; i--) {
+      const of = this.on[i]!.tap?.(click, frame);
+      if (of) return of;
+    }
+    return undefined;
+  }
+
+  /** Heard from off the screen, and from farther up than it is drawn, so each part says for itself. */
+  get sounds(): FestiveSound[] {
+    const { frame } = this;
+    return frame ? this.parts.flatMap((part) => part.sounds?.(frame) ?? []) : [];
+  }
+
+  get seen(): FestiveSeen[] {
+    const { frame } = this;
+    return frame ? this.on.flatMap((part) => part.seen?.(frame) ?? []) : [];
+  }
+}

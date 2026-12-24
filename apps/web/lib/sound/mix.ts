@@ -6,6 +6,8 @@ import { kiteHeard } from './kites';
 import { carryOf, FARTHEST } from './carry';
 import { floodAbout, pushes } from './wading';
 import { EVENTS, TURNS, turnAt } from './events';
+import { festiveLoops } from './festive';
+import { FESTIVE_LOOP_GAIN, FESTIVE_SHOT_GAIN } from './festive/tables';
 import {
   atHand,
   clamp,
@@ -91,6 +93,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   roller: 0.34,
   flock: 0.5,
   gabble: 0.14,
+  ...FESTIVE_LOOP_GAIN,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -218,6 +221,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   sickle: 0.14,
   quacks: 0.24,
   sweep: 0.15,
+  ...FESTIVE_SHOT_GAIN,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -629,6 +633,8 @@ export function loopLevels(
     const turns = FULL.straight + (1 - FULL.straight) * ramp(0, FULL.turns, swarm.turns);
     set('flock', swarming(swarm, s.zoom) * fade(close) * turns, from.pan, close);
   }
+  for (const [name, { level, pan, near: close, rate }] of festiveLoops(s))
+    set(name, near * level, pan, close, rate);
   return out;
 }
 

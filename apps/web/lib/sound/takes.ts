@@ -1,3 +1,4 @@
+import { FESTIVE_TAKES } from './festive/tables';
 import type { SoundName } from './synth';
 
 /** What people wear, and the footfalls each makes: no two of someone's steps are quite the same. */
@@ -167,6 +168,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   openMass: 2,
   march: 2,
   drums: 2,
+  ...FESTIVE_TAKES,
 };
 /** The words of a shout make no difference to that. */
 export const takesOf = (name: SoundName) => TAKES[name.split(':')[0] as SoundName] ?? 1;

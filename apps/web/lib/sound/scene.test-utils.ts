@@ -21,6 +21,7 @@ export const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
   month: 6,
   bursts: [],
   scene: [],
+  festive: [],
   places: [],
   sunAltitude: 60,
   rain: 0,

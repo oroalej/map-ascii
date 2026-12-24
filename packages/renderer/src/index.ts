@@ -243,6 +243,8 @@ import type * as RoadsModule from './roads';
 import type * as DrawingsModule from './drawings';
 import { characterMeters, characterWidth } from './characters';
 import { Playbill } from './playbill';
+import type { Festive } from './festive';
+import type { FestiveClick } from './festive/types';
 import type * as ScenesModule from './scenes';
 import type { ClassRead, InView } from './in-view';
 import {
@@ -350,6 +352,13 @@ export type {
   Underfoot,
 } from './surroundings';
 export type { WildCue } from './wildlife/scene';
+export type { FestiveSound, FestiveSoundKind, FestiveTapKind } from './festive/types';
+export type { ChristmasSound, ChristmasTap } from './festive/christmas';
+export type { FiestaSound, FiestaTap } from './festive/fiesta';
+export type { NewYearSound, NewYearTap } from './festive/new-year';
+export type { RiverSound, RiverTap } from './festive/river';
+export type { StreetSound, StreetTap } from './festive/street';
+export type { UndasSound, UndasTap } from './festive/undas';
 export type { FollowState } from './follow';
 export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
@@ -1564,6 +1573,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       fireflies: fireflies?.shown(now),
       frogs: !!wildlife?.chorus.count,
       wild: wildlife?.seen,
+      festive: festive?.seen,
       crops: inPast() ? undefined : fields?.crops(characterMeters(camera)),
       mist: knobs.clouds ? mist : 0,
       mistOffset,
@@ -1773,6 +1783,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       chickens?.clear();
       wildlife?.clear();
       fields?.clear();
+      festive?.update(undefined);
       touching = [];
       clouds?.clear();
       fireflies?.clear();
@@ -3192,6 +3203,58 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       () => {},
     );
   };
+  /** What today's events and seasons show besides (festive.ts), fetched with the first of them. */
+  let festive: Festive | undefined;
+  let festiveAsked = false;
+  const loadFestive = () => {
+    if (festiveAsked) return;
+    festiveAsked = true;
+    void import('./festive').then(
+      (module) => {
+        festive = new module.Festive();
+        drawDirty = true;
+      },
+      // The map does with what the simulation has.
+      () => {},
+    );
+  };
+  /** Tells it of this frame, or that there is nothing to celebrate. */
+  const stepFestive = (wind: WindNow) => {
+    const { run, route } = eventRun();
+    if (!lifeActive() || inPast() || playbill.story || !(season || route)) {
+      festive?.update(undefined);
+      return;
+    }
+    loadFestive();
+    festive?.update({
+      time: lifePause.time,
+      zoom: camera.zoom,
+      bounds: viewBounds(),
+      night: 1 - daylight,
+      minutes: cityMinutes,
+      month: cityMonth,
+      day: new Date(folkloreDate.epochDay * 86_400_000).getUTCDate(),
+      preview: emojiDate.preview,
+      wind,
+      rain: rainOnLife(),
+      season,
+      event: run && route && { route, progress: run.progress, replay: !run.live },
+      agents: lifeAgents,
+      crowd: targets && lifeRaster(targets)?.crowd,
+      fixtures: shownFixtures(),
+      tiles: lifeInputs,
+      dark: isDark,
+    });
+  };
+  /** Whether a click is on something of theirs; then it is told of. */
+  const tapFestive = (click: FestiveClick): boolean => {
+    const of = festive?.tap(click);
+    if (!of) return false;
+    const [lng, lat] = click.at;
+    drawDirty = true;
+    emit('interact', { kind: 'festive', of, lng, lat });
+    return true;
+  };
   /** The scene at this frame, once it can be drawn: only then its time runs, and only in view. */
   const sceneNow = (now: number) =>
     scenes && drawings && programs && !playbill.empty && scenes.sceneReady(gl, programs)
@@ -3887,6 +3950,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const lifeStart = performance.now();
       timed('lifePass', () => drawLife(now, wind));
       lifeMs = smooth(lifeMs, performance.now() - lifeStart);
+      stepFestive(wind);
       if (fresh) timed('lights', () => drawLights(cellsDrawn));
       const weather: Weather = {
         rain: wetness.rain,
@@ -4216,6 +4280,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               drawings!.shadeGround(gl, programs!, targets!, { ...drawn, ...at }, ground, shake),
             drawMoving: (at) => {
               const all = { ...drawn, ...at };
+              festive?.draw(gl, programs!, targets!, all);
               drawings!.drawMoving(gl, programs!, targets!, all);
               if (playing) scenes!.drawScene(gl, programs!, targets!, all, playing, reducedMotion);
             },
@@ -4764,6 +4829,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const [lng, lat] = tap.at;
       // On a farm the water ripples and whoever is out waves, all by themselves (fields/).
       const field = ground?.kind === 'grass' ? fields?.under(tap.at) : undefined;
+      if (!field && tapFestive({ at: tap.at, ground: ground?.kind, feature })) return;
       if (field && field !== 'crop') {
         const wet = field === 'water';
         if (wet) emit('interact', { kind: 'water', lng, lat });
@@ -4934,6 +5000,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           const agent = who === undefined ? undefined : agents[who];
           const id = agent && pokedAs(agent);
           poked = id === undefined ? undefined : { id, point, at };
+          if (agent || placed)
+            tapFestive({
+              at: tap.at,
+              agent,
+              crowd: !!tap.crowd,
+              placed: tap.candle ? 'candle' : tap.carnival ? 'carnival' : undefined,
+            });
           if (!agent) {
             const lit = tap.crowd || tap.folklore ? undefined : light;
             // What is drawn there says whether it is the light's.
@@ -5116,6 +5189,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               metersPerCssPx(camera) * characterWidth(camera.zoom),
             )
           : [],
+      festive: festive?.sounds ?? [],
       places: [
         ...fixturePlaces(shownFixtures()),
         ...folklorePacket.sprites

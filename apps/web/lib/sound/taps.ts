@@ -3,6 +3,7 @@ import type { EmojiMood, RuntimeLifeSounds } from '@atlas/shared';
 import { castOf, numberOf } from './bells';
 import { crowed } from './chickens';
 import { cheerOf } from './events';
+import { FESTIVE_TAPS } from './festive/tables';
 import type { LocalSounds } from './mix';
 import type { ShotName } from './synth';
 
@@ -70,6 +71,7 @@ const PLACES: Record<
     | 'signal'
     | 'flashlight'
     | 'crow'
+    | 'festive'
   >,
   Answer
 > = {
@@ -169,6 +171,7 @@ export function answer(
 ): Answer[] {
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
+  if (tap.kind === 'festive') return [...FESTIVE_TAPS[tap.of]];
   if (tap.kind === 'tree') return [];
   if (tap.kind === 'signal') return past ? [] : signalOf(tap.went);
   if (tap.kind === 'flashlight') return [{ name: 'torch', who: tap.on ? 0 : 1 }];

@@ -1,0 +1,103 @@
+/** What the parts of today's events and seasons share (festive.ts): each has a file or folder of its own here. */
+import type { ProcessionRoute, RuntimeSeasonConfig } from '@atlas/shared';
+import type { StreetFixture } from '../life/fixtures';
+import type { LngLatBounds } from '../life/procession';
+import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { ThrongPayload } from '../life/throng';
+import type { WindNow } from '../life/wind';
+import type { FeatureInfo } from '../raster/geometry';
+import type { Stage } from '../scenes/stage';
+import type { GroundKind } from '../touch/ground';
+import type { ChristmasSeen, ChristmasSound, ChristmasTap } from './christmas';
+import type { FiestaSeen, FiestaSound, FiestaTap } from './fiesta';
+import type { NewYearSeen, NewYearSound, NewYearTap } from './new-year';
+import type { RiverSeen, RiverSound, RiverTap } from './river';
+import type { StreetSeen, StreetSound, StreetTap } from './street';
+import type { UndasSeen, UndasSound, UndasTap } from './undas';
+
+export type LngLat = readonly [lng: number, lat: number];
+
+/** What is heard of them (`Surroundings.festive`). */
+export type FestiveSoundKind =
+  ChristmasSound | FiestaSound | NewYearSound | RiverSound | StreetSound | UndasSound;
+/** What a click on them did (`Interaction`). */
+export type FestiveTapKind =
+  ChristmasTap | FiestaTap | NewYearTap | RiverTap | StreetTap | UndasTap;
+/** What the legend lists of them (in-view.ts `Seen`). */
+export type FestiveSeen =
+  ChristmasSeen | FiestaSeen | NewYearSeen | RiverSeen | StreetSeen | UndasSeen;
+
+/** Something to hear, and where. */
+export type FestiveSound = {
+  of: FestiveSoundKind;
+  lng: number;
+  lat: number;
+  /** How much of it there is, 0-1; all of it if not told. */
+  level?: number;
+  /** It happens once: it is heard once for each `id`, if it is no older than a moment, s. */
+  id?: number;
+  age?: number;
+};
+
+/** The event under way: its route, how far it has got, 0-1, and whether it is a time-lapse. */
+export type FestiveEvent = { route: ProcessionRoute; progress: number; replay: boolean };
+
+export type FestiveFrame = {
+  /** Seconds, which run only while Life does. */
+  time: number;
+  zoom: number;
+  bounds: LngLatBounds;
+  /** 0 by day, 1 in the dark. */
+  night: number;
+  /** What the city's clock shows: minutes past midnight, the month 1-12 and the day of it. */
+  minutes: number;
+  month: number;
+  day: number;
+  /** The visitor picked the season, which is not that of the day. */
+  preview: boolean;
+  wind: WindNow;
+  /** How hard it rains, 0-1. */
+  rain: number;
+  season?: RuntimeSeasonConfig | undefined;
+  event?: FestiveEvent | undefined;
+  /** Everybody the simulation has out, an event's people (`event`) among them. */
+  agents: readonly VisibleAgent[];
+  /** An event's crowd, whom nobody simulates. */
+  crowd?: ThrongPayload | undefined;
+  /** What stands in the streets, and what the season has hung up and set out. */
+  fixtures: readonly StreetFixture[];
+  /** The tiles in view, with their streets, places and graves. */
+  tiles: readonly LifeTile[];
+  /** Whether the power is out at a place. */
+  dark: (at: LngLat) => boolean;
+};
+
+/** A click: where on the ground, and on whom or what. */
+export type FestiveClick = {
+  at: LngLat;
+  /** Somebody of the simulation. */
+  agent?: VisibleAgent | undefined;
+  /** Somebody of an event's crowd. */
+  crowd?: boolean;
+  /** A season's candle or carnival ride, which the simulation answers too. */
+  placed?: 'candle' | 'carnival' | undefined;
+  /** What is there, once nobody is. */
+  ground?: GroundKind | undefined;
+  feature?: FeatureInfo | null | undefined;
+};
+
+/** One part of the city's events and seasons, with whatever it keeps between frames. */
+export interface Festivity {
+  /** Whether it is on, and near enough to see any of it; asked each frame, before `draw`. */
+  on(frame: FestiveFrame): boolean;
+  /** Puts its characters and light on the stage, about `FESTIVE.rate` times a second. */
+  draw(stage: Stage, frame: FestiveFrame): void;
+  /** Answers a click, if it is on something of its own. */
+  tap?(click: FestiveClick, frame: FestiveFrame): FestiveTapKind | undefined;
+  /** What of it is to be heard now. */
+  sounds?(frame: FestiveFrame): readonly FestiveSound[];
+  /** What of it is on the screen, for the legend. */
+  seen?(frame: FestiveFrame): readonly FestiveSeen[];
+  /** Forgets what goes on: Life was switched off, or another time or event has begun. */
+  clear?(): void;
+}

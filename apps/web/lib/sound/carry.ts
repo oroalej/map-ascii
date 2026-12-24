@@ -1,3 +1,4 @@
+import { FESTIVE_CARRY } from './festive/tables';
 import type { LoopName, ShotName } from './synth';
 
 /**
@@ -113,6 +114,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   fireSiren: 500,
   bell: 600,
   trainHorn: 700,
+  ...FESTIVE_CARRY,
 };
 const ENGINE = 160;
 
