@@ -52,8 +52,8 @@ export const BUILDING = {
   /** Below these zooms nothing of it shows, and only the building, its fence and its crane. */
   shown: 16.5,
   near: 17.5,
-  /** Who is in view though the middle of it isn't, m. */
-  margin: 28,
+  /** How far out of view its middle may be, m: its jib and that one's shadow reach as far (`FALL`). */
+  margin: 50,
   /** How many work on the building, and round it. */
   crew: { top: [2, 4], yard: [2, 3] },
   /** How long someone keeps at it in one place, s, and how fast they walk to the next, m/s. */

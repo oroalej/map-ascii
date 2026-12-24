@@ -147,22 +147,20 @@ export const WORK_LOOPS = {
     );
   },
 
-  // A concrete mixer: a soft low motor, and gravel that tumbles over and over in the drum. Or a
-  // larger one, slower and duller.
-  mixer(rand, take) {
-    const size = nth([1, 0.88], take);
-    const seconds = (DRUM.turn * DRUM.turns) / size;
+  // A concrete mixer: a soft low motor, and gravel that tumbles over and over in the drum.
+  mixer(rand) {
+    const seconds = DRUM.turn * DRUM.turns;
     const slumps = DRUM.turns * DRUM.blades;
     const motor = engine(rand, {
-      ...{ seconds, hum: 58 * size, harmonics: [0.7, 1, 0.45, 0.2, 0.08] },
+      ...{ seconds, hum: 58, harmonics: [0.7, 1, 0.45, 0.2, 0.08] },
       ...{ putter: 0.1, air: 0.15 },
     });
     const n = motor.length;
-    const wet = filter(noise(n, rand), 'low', 430 * size, 0.7);
+    const wet = filter(noise(n, rand), 'low', 430, 0.7);
     const out = motor.map((v, i) => 0.17 * v + 2.4 * wet[i]! * at(LOAD, ((i / n) * slumps) % 1));
     for (let k = 0; k < slumps; k++) {
       const time = ((k + 0.55 + between(rand, -0.05, 0.05)) * seconds) / slumps;
-      crackle(out, time, 0.6, 50, [320 * size, 1300 * size], 1.6, rand);
+      crackle(out, time, 0.6, 50, [320, 1300], 1.6, rand);
     }
     return filter(out, 'low', 900, 0.6);
   },

@@ -412,6 +412,8 @@ describe('synthesize', () => {
   });
 
   it('tumbles gravel in the mixer, slump after slump', () => {
+    // It stands there for as long as it is heard, so it is always the same one.
+    expect(takesOf('mixer')).toBe(1);
     sounds.get('mixer')!.forEach((x, take) => {
       const loud = course(x);
       // Two turns of two blades: a quarter of the loop later it does the same, but not an eighth.
@@ -427,10 +429,10 @@ describe('synthesize', () => {
   });
 
   it('has a flagger blow once, briefly', () => {
-    const x = sound('whistle', 3);
+    const x = sound('flagWhistle');
     expect(x.length / SOUND_RATE).toBeLessThan(0.8);
     expect(rms(x.slice(0.45 * SOUND_RATE))).toBeLessThan(0.1 * rms(x.slice(0, 0.35 * SOUND_RATE)));
-    // The lowest of them all: it is right beside whoever stands there.
+    // Lower than a referee's and a coach's: it is right beside whoever stands there.
     for (const take of [0, 1]) expect(pitchOfEnergy(x)).toBeLessThan(pitchOfEnergy(sound('whistle', take))); // prettier-ignore
   });
 

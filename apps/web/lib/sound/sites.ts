@@ -18,12 +18,15 @@ const buildingBy = (who: SoundingAgent, agents: readonly SoundingAgent[]) =>
 export const stageBy = (who: SoundingAgent, agents: readonly SoundingAgent[]): Stage =>
   buildingBy(who, agents)?.works?.stage;
 
-/** Whether a mixer has work: while they pour, and with somebody there, so not at night or in rain. */
+/**
+ * Whether a mixer has work: while they pour, and with somebody there, so not at night or in rain. At
+ * times all of them walk to another place at once, with nobody at work for a moment.
+ */
 export function mixes(mixer: SoundingAgent, agents: readonly SoundingAgent[]): boolean {
   const building = buildingBy(mixer, agents);
   return (
     POURS.has(building?.works?.stage) &&
-    agents.some((who) => who.builds && who.work && metersBetween(who, building!) < SITE_M)
+    agents.some((who) => who.builds && who.people && metersBetween(who, building!) < SITE_M)
   );
 }
 

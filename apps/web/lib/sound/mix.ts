@@ -142,6 +142,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   vendorCall: 0.2,
   chime: 0.12,
   whistle: 0.08,
+  flagWhistle: 0.05,
   viva: 0.3,
   amen: 0.3,
   handbells: 0.12,

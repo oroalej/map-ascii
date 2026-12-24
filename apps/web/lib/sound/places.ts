@@ -1083,9 +1083,37 @@ const WHISTLES: readonly Whistle[] = [
       [0.6, 0.72],
     ],
   },
-  // A flagger: one short blast (crews.ts).
-  { note: 2050, pea: 30, blasts: [[0.01, 0.36]] },
 ];
+/** A flagger's, at a sign that turns to stop: one short blast. */
+const FLAGGER: Whistle = { note: 2050, pea: 30, blasts: [[0.01, 0.36]] };
+
+/** A whistle: the pea circling inside shakes the note. */
+function blown({ note, pea, blasts }: Whistle, length: number, rand: () => number) {
+  const out = buffer(length);
+  const air = filter(noise(16384, rand), 'band', 3000, 1.2);
+  for (const [time, seconds] of blasts) {
+    const turns = Math.round(seconds * pea);
+    const blow: Curve = [0, 0, 0.03 / seconds, 1, 1 - 0.06 / seconds, 0.85, 1, 0];
+    const pitch: number[] = [];
+    const amp: number[] = [];
+    for (let k = 0; k <= 2 * turns; k++) {
+      const t = k / (2 * turns);
+      const breath = at(blow, t);
+      const open = k % 2;
+      pitch.push(t, (note + 330 * breath + 130 * open) * between(rand, 0.99, 1.01));
+      amp.push(t, breath * (open ? 1 : 0.3) * between(rand, 0.85, 1));
+    }
+    tone(out, time, seconds, pitch, amp, [1, 0.1, 0.05]);
+    const hiss = air.subarray(0, Math.floor(seconds * SOUND_RATE));
+    mix(
+      out,
+      hiss.map((v, i) => v * at(blow, i / hiss.length)),
+      0.12,
+      time * SOUND_RATE,
+    );
+  }
+  return echo(out, [[0.11, 0.12]], 2500, false);
+}
 
 export const PLACE_SHOTS = {
   // Sweeping: each stroke scratches faster and ends in a flick.
@@ -1198,32 +1226,6 @@ export const PLACE_SHOTS = {
     return room(out, 0.9, 2500, 0.4, false);
   },
 
-  // A whistle: the pea circling inside shakes the note.
-  whistle(rand, take) {
-    const { note, pea, blasts } = nth(WHISTLES, take);
-    const out = buffer(nth([1.6, 0.95, 1.6, 0.7], take));
-    const air = filter(noise(16384, rand), 'band', 3000, 1.2);
-    for (const [time, seconds] of blasts) {
-      const turns = Math.round(seconds * pea);
-      const blow: Curve = [0, 0, 0.03 / seconds, 1, 1 - 0.06 / seconds, 0.85, 1, 0];
-      const pitch: number[] = [];
-      const amp: number[] = [];
-      for (let k = 0; k <= 2 * turns; k++) {
-        const t = k / (2 * turns);
-        const breath = at(blow, t);
-        const open = k % 2;
-        pitch.push(t, (note + 330 * breath + 130 * open) * between(rand, 0.99, 1.01));
-        amp.push(t, breath * (open ? 1 : 0.3) * between(rand, 0.85, 1));
-      }
-      tone(out, time, seconds, pitch, amp, [1, 0.1, 0.05]);
-      const hiss = air.subarray(0, Math.floor(seconds * SOUND_RATE));
-      mix(
-        out,
-        hiss.map((v, i) => v * at(blow, i / hiss.length)),
-        0.12,
-        time * SOUND_RATE,
-      );
-    }
-    return echo(out, [[0.11, 0.12]], 2500, false);
-  },
+  whistle: (rand, take) => blown(nth(WHISTLES, take), nth([1.6, 0.95, 1.6], take), rand),
+  flagWhistle: (rand) => blown(FLAGGER, 0.7, rand),
 } satisfies Record<string, Build>;

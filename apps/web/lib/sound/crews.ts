@@ -30,11 +30,6 @@ const TURN: Span = [0.2, 1.6];
  * (below `still`), if it hasn't rung for `again` s.
  */
 const BELL = { still: 0.5, slow: 5.5, every: [15, 28], again: 10 } as const;
-/**
- * A flagger whistles as the sign turns to stop: softly, only so long after the last whistle, s, and
- * always the one short blast (places.ts `WHISTLES`).
- */
-const WHISTLE = { apart: 45, softly: 0.6, who: 3 } as const;
 /** Nobody drives faster than this, m/s: it was put there. */
 const FASTEST = 25;
 /** A bag that was let go of this close to a truck, m, has gone into it. */
@@ -61,7 +56,6 @@ export class Crews {
   /** When each of them is heard next, by what they do and who they are, s. */
   private due = new Map<string, number>();
   private last = new Map<Job, number>();
-  private whistled = -Infinity;
   private rang = -Infinity;
   private rings = -Infinity;
 
@@ -81,15 +75,15 @@ export class Crews {
     const due: typeof this.due = new Map();
     const thrown: SoundingAgent[] = [];
 
-    const hear = (agent: SoundingAgent, name: ShotName, rate: number, softly = 1, who?: number) => {
+    const hear = (agent: SoundingAgent, name: ShotName, rate: number) => {
       const from = hearFrom(s, agent);
       const close = closeness(from, carryOf(name));
-      const gain = SHOT_GAIN[name] * softly * nearness(s.zoom) * fade(close);
+      const gain = SHOT_GAIN[name] * nearness(s.zoom) * fade(close);
       if (gain < FAINT) return false;
       // The rattle of a jackhammer is the first thing that distance takes away.
       const near = name === 'jackhammer' ? fade(close) : close;
       const level = { gain, pan: 0.7 * from.pan, near };
-      out.push({ name, rate, level, ...(who !== undefined && { who }) });
+      out.push({ name, rate, level });
       return true;
     };
     const goesOn = (agent: SoundingAgent, id: number, job: Job, atOnce = false) => {
@@ -117,8 +111,8 @@ export class Crews {
       if (agent.work === 'hammer')
         goesOn(agent, id, stageBy(agent, s.agents) === 'steel' ? 'clank' : 'hammering');
       if (agent.work === 'go') waving.add(id);
-      if (agent.work === 'stop' && this.waving.has(id) && now - this.whistled > WHISTLE.apart)
-        if (hear(agent, 'whistle', 1, WHISTLE.softly, WHISTLE.who)) this.whistled = now;
+      // As a sign turns to stop. The traffic takes turns seldom enough (narrows.ts) for each of them.
+      if (agent.work === 'stop' && this.waving.has(id)) hear(agent, 'flagWhistle', 1);
       if (agent.people?.some(({ pose, figure }) => pose === 'wave' && figure === 'child'))
         goesOn(agent, id, 'kids');
     }

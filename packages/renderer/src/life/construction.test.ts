@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { JIB } from '../characters';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
+import { FALL } from '../sunlight';
 import { BUILDING, buildingAt, Construction } from './construction';
 import { buildsOn, SITES, sitesOn } from './construction-sites';
 import type { LifeEnv, LifeWorld, VisibleAgent } from './simulate';
@@ -102,6 +104,19 @@ describe('a construction site', () => {
       works.show(agents, 19, undefined);
       expect(Math.sign(agents.length)).toBe(at);
     }
+  });
+
+  it('is there while the shadow of its jib may reach into the view', () => {
+    const { works, site } = siteAt(62);
+    const { perMeter } = town();
+    const seen = (east: number) => {
+      const [lng, lat] = tileToLngLat(TILE, { x: site.x + east * perMeter, y: site.y });
+      const agents: VisibleAgent[] = [];
+      works.show(agents, 19, [lng, lat, lng + 0.001, lat + 0.001]);
+      return agents.length > 0;
+    };
+    expect([0, 45, 60].map(seen)).toEqual([true, true, false]);
+    expect(BUILDING.margin).toBeGreaterThanOrEqual(JIB.out + JIB.up * FALL.ratio);
   });
 
   it('has everyone and everything inside its fence, but for the jib', () => {

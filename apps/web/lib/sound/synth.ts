@@ -118,6 +118,7 @@ export const SHOT_NAMES = [
   'vendorCall',
   'chime',
   'whistle',
+  'flagWhistle',
   'viva',
   'amen',
   'handbells',

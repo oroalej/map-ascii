@@ -111,6 +111,8 @@ export type WorksFrame = {
   owners: ReadonlyMap<object, VisibleAgent>;
   /** Who waits for a train, by their looks. */
   waiting?: ReadonlySet<Outing['looks']> | undefined;
+  /** The days fly by, on the way to a month that was picked: no road or building crew has a bubble. */
+  flying?: boolean | undefined;
   bounds?: LngLatBounds | undefined;
   clock: number;
   env: LifeEnv;
@@ -144,6 +146,8 @@ export class WorksCues {
   /** Those of them who are in view, and what they answer when they are clicked. */
   private readonly shown = new Set<object>();
   private taps?: EventTaps | undefined;
+  /** Who has stood in line with their bag: that the truck is here is no news to them. */
+  private readonly inLine = new WeakSet<object>();
 
   constructor(
     private readonly hours: RuntimeStreetWorks | undefined,
@@ -156,10 +160,11 @@ export class WorksCues {
 
   /** Has them say and show what there is to it, and be there for a click like anyone else. */
   show(frame: WorksFrame, sources?: TapSources) {
-    const { agents, clock, bounds } = frame;
+    const { agents, clock, bounds, flying } = frame;
     this.shown.clear();
-    const people = [...this.crews(frame, sources), ...sentOut(frame)];
+    const people = [...this.crews(frame, sources), ...sentOut(frame, this.inLine)];
     this.groups = this.groups.filter(({ seen }) => clock - seen < WORKS_CUES.forgets);
+    if (flying) for (const group of this.groups) if (byDay(group)) group.now = undefined;
     for (const [seed, { seen }] of this.drawn)
       if (clock - seen >= WORKS_CUES.forgets) this.drawn.delete(seed);
     if (!people.length || !(this.emoji || this.lines.size)) return;
@@ -175,14 +180,14 @@ export class WorksCues {
       if (speech || emoji) {
         // They have a bubble that is none of ours: an answer to a click, or a mood of their own.
         group.free = Math.max(group.free, clock + WORKS_CUES.quiet - WORKS_CUES.lasts);
-      } else if (inView) all.push(person);
+      } else if (inView && !(flying && byDay(person))) all.push(person);
     }
     const room: Room = {
       speech: WORKS_CUES.speeches - agents.filter((agent) => agent.speech).length,
       emoji: WORKS_CUES.emojis - agents.filter((agent) => agent.emoji).length,
     };
     // Whoever has begun goes first, but not before others who have something to say.
-    for (const [group, all] of groups) group.now = goesOn(group, all, room, clock);
+    for (const [group, all] of groups) group.now = goesOn(group, all, frame.owners, room, clock);
     for (const [group, all] of groups) group.now ??= this.next(group, all, room, frame);
   }
 
@@ -360,6 +365,8 @@ export class WorksCues {
   }
 }
 
+/** Whether a crew is shown on the day of the month that is picked. */
+const byDay = ({ crew }: { crew: Crew }) => crew === 'repair' || crew === 'site';
 /** Shows a bubble by someone, if there is room for one more like it. */
 function give(agent: VisibleAgent, cue: Cue, room: Room): boolean {
   const kind = 'speech' in cue ? 'speech' : 'emoji';
@@ -369,16 +376,29 @@ function give(agent: VisibleAgent, cue: Cue, room: Room): boolean {
   return true;
 }
 /** The bubble there is already: for as long as it lasts, is true and there is room for it. */
-function goesOn({ now }: Group, people: readonly Person[], room: Room, clock: number) {
+function goesOn(
+  { now }: Group,
+  people: readonly Person[],
+  owners: WorksFrame['owners'],
+  room: Room,
+  clock: number,
+) {
   if (!now || clock >= now.until) return;
   const { owner, moment, cue } = now;
   const them = people.find((one) => one.owner === owner);
-  if (!them || (moment && AT[moment].while && them.moment !== moment)) return;
-  return give(them.agent, cue, room) ? now : undefined;
+  // Whoever has put their bag down meanwhile still finishes what they say.
+  const agent = them?.agent ?? owners.get(owner);
+  // But not on top of an answer to a click.
+  if (!agent || agent.speech || agent.emoji) return;
+  if (moment && AT[moment].while && them?.moment !== moment) return;
+  return give(agent, cue, room) ? now : undefined;
 }
 
 /** Whoever was sent out: with a bag, after one, or to wave at a train. */
-function* sentOut({ agents, owners, waiting }: WorksFrame): Generator<Person> {
+function* sentOut(
+  { agents, owners, waiting }: WorksFrame,
+  inLine: WeakSet<object>,
+): Generator<Person> {
   const out = [...owners].flatMap(([owner, agent]) => {
     const { sent, pause = 0, rank = 0 } = owner as Partial<Gatherer>;
     return sent ? [{ owner, agent, sent, still: pause > 0, rank }] : [];
@@ -402,8 +422,10 @@ function* sentOut({ agents, owners, waiting }: WorksFrame): Generator<Person> {
     const [here, to] = [placeOf(agent), placeOf(truck)];
     const busy = sent.work === 'load';
     const given = busy && bags.some((bag) => near(bag, agent, WORKS_CUES.bag));
-    // Not whoever takes theirs home again.
-    const hurries = sent.bag && !still && apart(agent.ahead ?? here, to) < apart(here, to);
+    // Not whoever steps up from the line, nor whoever takes theirs home again.
+    if (sent.bag && still) inLine.add(owner);
+    const hurries =
+      sent.bag && !inLine.has(owner) && apart(agent.ahead ?? here, to) < apart(here, to);
     const moment = given ? 'bag-taken' : hurries ? 'truck-here' : undefined;
     yield { ...person, crew: 'round', busy, moment, news: !!moment };
   }

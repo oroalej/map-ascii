@@ -6,7 +6,7 @@ import { REPAIR_LABELS } from './road-repair';
 import { LifeWorld, type LifeEnv, type VisibleAgent } from './simulate';
 import type { LifeTap } from './tap';
 import { town } from './testing/road-repair';
-import { frameOf, NOON, person, thing, worker, WORKS_MOMENTS } from './testing/works-people';
+import { frameOf, NOON, person, sent, thing, worker, WORKS_MOMENTS } from './testing/works-people';
 import { WORKS_CUES, WorksCues, worksLines, type WorksFrame } from './works-cues';
 
 const MOMENTS = Object.keys(WORKS_MOMENTS) as DialogueWork[];
@@ -184,6 +184,72 @@ describe('when they keep quiet', () => {
       frameOf(clock, [worker(1, 'dig', clock < 60 ? { emoji } : {}), worker(2, 'dig')]);
     const [next] = bubbles(cuesOf(), mates);
     expect(next!.from).toBeGreaterThan(60 + WORKS_CUES.quiet - WORKS_CUES.lasts - 0.2);
+  });
+
+  it('is while the days fly by to another month, for a crew that is shown that far on', () => {
+    for (const rest of [{ builds: true as const }, { builds: undefined }]) {
+      const day = (clock: number) => frameOf(clock, [worker(1, 'dig', rest)]);
+      const from = bubbles(cuesOf([]), day)[0]!.from + 0.5;
+      const flies = (clock: number) => clock >= from && clock < from + 1;
+      // Those who build go on, and those who mend the road are gone till then.
+      const month = (clock: number) =>
+        rest.builds || !flies(clock) ? day(clock) : frameOf(clock, []);
+      const [cut] = bubbles(cuesOf([]), (clock) => ({ ...month(clock), flying: flies(clock) }));
+      expect(cut!.to).toBeLessThan(from);
+      expect(bubbles(cuesOf([]), (clock) => ({ ...day(clock), flying: true }))).toEqual([]);
+    }
+    // The garbage truck is today's.
+    const round = WORKS_MOMENTS['truck-here'];
+    expect(bubbles(cuesOf(), (clock) => ({ ...round(clock), flying: true }))).not.toEqual([]);
+  });
+
+  /** A neighbor on the way to the truck, until they have put their bag down or stand in line. */
+  const neighbor = ({
+    down = Infinity,
+    stands = Infinity,
+    mood,
+  }: {
+    down?: number;
+    stands?: number;
+    mood?: EmojiMood;
+  }) => {
+    // prettier-ignore
+    const truck = thing(0, { kind: 'vehicle', vehicle: 'garbagetruck' });
+    const { owner, looks } = sent(person(9), { bag: true });
+    return (clock: number) => {
+      const bag = clock < down;
+      if (!bag) delete owner.sent.bag;
+      owner.pause = Number(clock >= stands && clock < stands + 5);
+      const agent = person(9, {
+        ...{ ...(bag && { bag }), ahead: [8 / 111_320, 0] },
+        ...(!bag && mood && { emoji: { id: 'tap', subject: 'person', mood } }),
+      });
+      const loader = sent(worker(3, 'load'), { work: 'load' });
+      return frameOf(clock, [], [{ owner, looks, agent }, loader], {}, [truck]);
+    };
+  };
+  const news = ['truck-here', 'sorry'];
+
+  it('is not over the moment they put their bag down, but makes room for an answer', () => {
+    const [first] = bubbles(cuesOf(), neighbor({ down: 0.5 }), 5);
+    expect(news).toContain(first!.what);
+    expect(first!.to).toBeGreaterThan(WORKS_CUES.lasts - 0.2);
+    const answered = neighbor({ down: 0.5, mood: 'wave' });
+    const cues = cuesOf();
+    for (let clock = 0; clock < 2; clock += 0.1) {
+      const frame = answered(clock);
+      cues.show(frame);
+      const [{ speech, emoji }] = [...frame.owners.values()] as [VisibleAgent];
+      expect(emoji?.id === 'tap').toBe(clock >= 0.5);
+      expect(!!speech && !!emoji).toBe(false);
+    }
+  });
+
+  it('is of a truck that is here, once they have stood in line for it', () => {
+    const says = (stands?: number) =>
+      bubbles(cuesOf(), neighbor({ stands }), 60).filter(({ what }) => news.includes(what));
+    expect(says()[0]!.from).toBe(0);
+    expect(says(0)).toEqual([]);
   });
 
   it('is outside of the view, and where nobody works', () => {

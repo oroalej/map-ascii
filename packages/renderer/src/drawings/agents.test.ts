@@ -24,7 +24,7 @@ import { VEHICLES } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
-import { shadeVertex } from '../shaders/drawings/shade';
+import { DIM, FROM, shadeVertex } from '../shaders/drawings/shade';
 import { COVER, shownGlsl } from '../shaders/drawings/shown';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
@@ -34,7 +34,7 @@ import { drawMoving, layMoving, linkAgents, printMoving } from './agents';
 import { Marked, type DrawingFrame } from './frame';
 import { GLIDES } from './glide';
 import { KITE_FORMS } from './kites';
-import { casters } from './shade';
+import { casters, DIMS } from './shade';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
 
 const raster = vi.hoisted(() => ({
@@ -2316,12 +2316,28 @@ it('casts what stands where the city works as high as it is by now, and a jib up
   expect(high('building', { stage: 'slab', high: 6.4, amount: 0.2 })).toEqual([expect.closeTo(6.4)]); // prettier-ignore
   for (const flat of ['pit', 'patch', 'lot'] as const) expect(high(flat), flat).toEqual([]);
   expect(high('building', { stage: 'pit', high: 0 })).toEqual([]);
+  // A building only dims the ground, as those of the map do; all else has characters of its own.
+  const kinds = ['building', 'hut', 'cone', 'crane'] as const;
+  const dims = (kind: WorksThing['kind']) => shades(kind, { stage: 'slab', high: 6.4 })[0]![8] === DIMS; // prettier-ignore
+  expect(kinds.filter(dims)).toEqual(['building']);
   // Of all its characters it is one, and its long end is over the site.
   const [jib, ...rest] = shades('crane');
   expect(rest).toEqual([]);
   expect(jib![6]).toBeGreaterThan(15);
   const { box, metersPerPx } = frameOf([]);
   expect(2 * Math.hypot(jib![2]! * box[0], jib![3]! * box[1]) * metersPerPx).toBeCloseTo(JIB.back + JIB.out, 0); // prettier-ignore
+});
+
+it('has whatever is flat on the ground lie in the shade as the ground does', () => {
+  const lies = (kind: WorksThing['kind']) => {
+    const works = { kind, length: 4, width: 2, stage: 'slab', high: 6.4 } as const;
+    return draw(frameOf([agent(0, 0, { prop: 'works', works })])).every(({ flags }) => flags & Flag.lies); // prettier-ignore
+  };
+  const all = ['patch', 'lot', 'pit', 'cone', 'soil', 'hut', 'building', 'crane'] as const;
+  expect(all.filter(lies)).toEqual(['patch', 'lot', 'pit']);
+  // Also where it is drawn on the sheet apart, on which its characters have other places.
+  expect(agentFragment()).toMatch(/ivec2 ground = [^;]*v_place[^;]*;\s*if \(lies && inShade\(ground\)\) discard/); // prettier-ignore
+  expect(DIM).toBeLessThan(FROM);
 });
 
 it('casts what is as long and wide as the vehicle, the way it heads', () => {

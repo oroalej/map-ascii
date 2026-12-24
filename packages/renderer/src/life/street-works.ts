@@ -85,9 +85,13 @@ export class StreetWorks {
     const shown: WorksEnv =
       today === undefined || (!ahead && this.rested >= LEAP.rests)
         ? env
-        : { ...env, today: today + ahead, since: today, flying: this.rested < LEAP.rests };
+        : { ...env, today: today + ahead, since: today, flying: this.flying };
     this.repairs?.step(dt, shown, view);
     this.construction?.step(dt, shown, view);
+  }
+  /** Whether the days fly by right now, on the way to a month that was picked. */
+  get flying(): boolean {
+    return this.rested < LEAP.rests;
   }
   /** Whether a month was picked just now: whoever is in the way of a crew then is gone with it. */
   get leaps(): boolean {

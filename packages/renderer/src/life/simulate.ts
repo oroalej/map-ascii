@@ -11794,7 +11794,7 @@ export class LifeWorld {
         (!!this.viewContext && outsideView(life, [body], this.viewContext, 0)),
       leaps: !!this.works?.leaps,
       drop: (life, m) => {
-        if (this.inspection?.held(m)) return;
+        if (this.inspection?.held(m) || this.inspection?.follows(m)) return;
         drop(life, m);
       },
     };
@@ -11869,7 +11869,11 @@ export class LifeWorld {
       this.emojiObserver,
     );
     const waiting = greeting?.waiting();
-    this.worksCues.show({ agents, from, owners, waiting, bounds, clock, env }, this.tapSources);
+    const flying = !!works?.flying;
+    this.worksCues.show(
+      { agents, from, owners, waiting, flying, bounds, clock, env },
+      this.tapSources,
+    );
   }
   /** Those who come out to wave at trains, where the pack has them. */
   private greeting?: TrainGreeting;

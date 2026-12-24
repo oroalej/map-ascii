@@ -2,6 +2,7 @@ import type { ProcessionRoute } from '@atlas/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import type { LifeViewContext } from './births';
+import { activityLevels } from './config';
 import { LifeWorld, type Mover, type TileLife, type VisibleAgent } from './simulate';
 import { REPAIR, REPAIR_LABELS, RoadRepair, repairAt } from './road-repair';
 import { narrowOf, REPAIR_SITES, repairSite, type RepairSite } from './road-repair-sites';
@@ -469,7 +470,8 @@ describe('on a day months ahead', () => {
   });
 
   it('comes and goes with the months in view of everyone, and nobody hops aside for it', () => {
-    const { world, life } = streetWorld(streetGeometry({ more: (b) => b.peddlerStreet(7) }));
+    const geo = streetGeometry({ more: (b) => b.peddlerStreet(7) });
+    const { world, life, center } = streetWorld(geo, undefined, true);
     const today = [DAY, DAY + 1].find((day) => repairSite(life, day, 1, { routes: [] }))!;
     world.setWorks({ repairs: config });
     const [west, north, east, south] = [...at([0, 0], life), ...at([4096, 4096], life)] as LngLatBounds; // prettier-ignore
@@ -495,18 +497,31 @@ describe('on a day months ahead', () => {
       }
     };
     const placed = () => [...world.narrows.all()].some(({ id }) => world.narrows.get(id)?.placed);
-    const rounds = () => life.movers.some((m) => m.dir * placeOf(life, m).y < 0);
+    const rounds = () => life.movers.find((m) => m.dir * placeOf(life, m).y < 0);
     for (let i = 0; i < 400; i++) step();
-    for (const month of [1, 0, 1]) {
+    for (const [month, rides] of [
+      [1, false],
+      [0, false],
+      [1, true],
+    ] as const) {
       expect(placed()).toBe(true);
       // Someone is just going round it.
       for (let i = 0; i < 900 && !rounds(); i++) step();
-      expect(rounds()).toBe(true);
+      const one = rounds()!;
+      expect(one).toBeDefined();
+      if (rides) {
+        const inspection = world.inspection!;
+        const seen = world.visible(18, activityLevels(1), center).map((a) => a.inspectionId!);
+        const followed = seen.find((id) => inspection.ownerOf(id) === one)!;
+        inspection.select({ id: null, revision: 1, time: now, followed }, now);
+      }
       for (let i = 1; i <= 16; i++) {
         ahead = Math.round(30 * (month ? i / 16 : 1 - i / 16));
         step();
       }
       expect(placed()).toBe(false);
+      // Whoever goes round it is gone with it, but not the one the camera rides along with.
+      expect(life.movers.includes(one)).toBe(rides);
       // Its cones stand before anyone has driven far.
       for (let i = 0; i < 8; i++) step();
       expect(placed()).toBe(true);
