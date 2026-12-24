@@ -1125,6 +1125,8 @@ describe('vehicles and boats', () => {
 
   it('queues behind a slower vehicle instead of driving through it', () => {
     const life = road({ d: 1000, speed: 2 * perMeter }, { d: 900, speed: 10 * perMeter });
+    // Too narrow a street to get past it.
+    life.geo.widths[0] = 4;
     const [leader, follower] = life.movers as [Mover, Mover];
     const gap = () => (leader.x - follower.x) / perMeter - VEHICLES.car.length;
     for (let i = 0; i < 600; i++) {

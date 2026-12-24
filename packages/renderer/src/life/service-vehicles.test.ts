@@ -190,10 +190,10 @@ describe('one that is sent to a place', () => {
 });
 
 describe('the traffic', () => {
-  it('waits behind it and goes on after it', () => {
-    const lane: Streets = [{ id: 'lane', points: [[60, 300], [540, 300]] }]; // prettier-ignore
+  it('waits behind it where there is no way round, and goes on after it', () => {
+    const lane: Streets = [{ id: 'lane', points: [[60, 300], [540, 300]], width: 4 }]; // prettier-ignore
     const t = town(lane);
-    const run = t.world.service.send(round('a', [{ at: at([330, 304]), seconds: 25 }]));
+    const run = t.world.service.send(round('a', [{ at: at([330, 302]), seconds: 25 }]));
     t.until(() => !!run.mover);
     // Two cars come up behind.
     const east = Math.round(t.where(run)!.hx) === 1;
