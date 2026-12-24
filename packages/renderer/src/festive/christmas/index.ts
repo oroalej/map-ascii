@@ -14,6 +14,7 @@ import { feast } from './feast';
 import { hoursOf, type Hours } from './hours';
 import { houses } from './houses';
 import { parol } from './parol';
+import { DANCES, pastoras, ringOf, ROOMY } from './pastoras';
 import { gatesOf, ontoStage, placeAt, placeOf } from './places';
 import { streets, VERGE, type Shows, type Star } from './streets';
 import { canopy, FAR, string } from './strings';
@@ -29,9 +30,10 @@ export type ChristmasSound =
   | 'dawn-bell'
   | 'dawn-mass'
   | 'christmas-feast'
+  | 'pastoras'
   | 'house-parol';
 export type ChristmasTap =
-  'parol' | 'christmas-tree' | 'carolers' | 'rice-cakes' | 'crib' | 'christmas-feast';
+  'parol' | 'christmas-tree' | 'carolers' | 'rice-cakes' | 'crib' | 'christmas-feast' | 'pastoras';
 export type ChristmasSeen =
   | 'parols'
   | 'christmas-lights'
@@ -40,7 +42,8 @@ export type ChristmasSeen =
   | 'dawn-mass'
   | 'rice-cakes'
   | 'crib'
-  | 'christmas-feast';
+  | 'christmas-feast'
+  | 'pastoras';
 
 /** From this zoom on a neighborhood glitters. */
 const NEAREST = 15.5;
@@ -57,8 +60,8 @@ const TOLLS = 9;
 const HUNG: ReadonlySet<string> = new Set(['christmas-tree', 'light-string']);
 
 type Wave = { at: LngLat; since: number };
-/** What a click may be on, as it was last drawn: m on the stage. */
-type Target = { x: number; y: number; reach: number; tap: () => ChristmasTap };
+/** What a click may be on, as it was last drawn: m on the stage. What is `inner` to a ring isn't on it. */
+type Target = { x: number; y: number; reach: number; inner?: number; tap: () => ChristmasTap };
 
 class Christmas implements Festivity {
   private waves: Wave[] = [];
@@ -94,14 +97,14 @@ class Christmas implements Festivity {
     name: string,
     of: ChristmasTap,
     minds: readonly Mind[],
+    inner = 0,
   ) {
-    // prettier-ignore
     const tap = () => {
       this.clicked.set(name, this.frame!.time);
       this.answer(x, y, reach, minds);
       return of;
     };
-    this.targets.push({ x, y, reach, tap });
+    this.targets.push({ x, y, reach, inner, tap });
   }
 
   /** The first of them over whoever is there, the next beside them a moment later. */
@@ -130,7 +133,7 @@ class Christmas implements Festivity {
       this.feasts(stage, frame);
     }
     this.streets(stage, frame, shows);
-    this.hung(stage, frame, shows);
+    this.hung(stage, frame, shows, hours);
     if (hours.carols && stage.wide < CLOSE) this.carolers(stage, frame);
     this.visit(stage, frame);
     if (of.dawn)
@@ -191,9 +194,11 @@ class Christmas implements Festivity {
   }
 
   /** On the lamps and in the plazas, as the season's fixtures say. */
-  private hung(stage: Stage, frame: FestiveFrame, shows: Shows) {
+  private hung(stage: Stage, frame: FestiveFrame, shows: Shows, hours: Hours) {
     const { night } = frame;
     const trees: Tree[] = [];
+    /** The trees that they dance round, and since when with all their might. */
+    const dances = new Map<Tree, number | undefined>();
     const lamps: Star[] = [];
     for (const fixture of frame.fixtures) {
       if (fixture.kind === 'season-lantern') {
@@ -217,7 +222,13 @@ class Christmas implements Festivity {
         } else if (record.kind === 'christmas-tree') {
           const [x, y] = stage.spot([...record.at]);
           const { radius_m: radius, id, at } = record;
-          trees.push({ x, y, radius, own: record.seed & 1023, night, out, since: this.since(id, SHOWS) }); // prettier-ignore
+          const tree: Tree = { x, y, radius, own: record.seed & 1023, night, out, since: this.since(id, SHOWS) }; // prettier-ignore
+          trees.push(tree);
+          if (hours.pastoras && radius >= ROOMY && stage.wide < CLOSE) {
+            tree.dances = ringOf(radius);
+            dances.set(tree, this.since(`${id}/pastoras`, DANCES));
+            this.pastoras(stage, tree, id, at);
+          }
           this.target(x, y, radius + 0.8, id, 'christmas-tree', ['christmas', { mood: 'photo' }]);
           this.heard.push({ of: 'christmas-tree', lng: at[0], lat: at[1], level: Math.min(1, radius / 3) }); // prettier-ignore
           if (stage.sees(x, y, radius)) this.shown.add('christmas-tree');
@@ -229,7 +240,20 @@ class Christmas implements Festivity {
     // Over the strings that end at them.
     for (const tree of trees) drawTree(stage, tree);
     this.lanterns(stage);
-    for (const tree of trees) admirers(stage, tree);
+    for (const tree of trees) {
+      if (dances.has(tree)) pastoras(stage, tree, night, dances.get(tree));
+      admirers(stage, tree, dances.has(tree) ? ringOf(tree.radius) - tree.radius : 0);
+    }
+  }
+
+  /** Whoever clicks anywhere on their ring has them dance; the tree in it keeps its own answer. */
+  private pastoras(stage: Stage, { x, y, radius }: Tree, id: string, at: LngLat) {
+    const ring = ringOf(radius);
+    this.target(x, y, ring + 2, `${id}/pastoras`, 'pastoras', ['pastoras', { mood: 'music' }], radius + 0.8); // prettier-ignore
+    this.heard.push({ of: 'pastoras', lng: at[0], lat: at[1] });
+    if (!stage.sees(x, y, ring)) return;
+    this.shown.add('pastoras');
+    if (stage.sees(x, y)) this.voices.add(placeAt(stage, at, x, y - ring), 'pastoras', { mood: 'music' }); // prettier-ignore
   }
 
   private carolers(stage: Stage, { tiles, time, night }: FestiveFrame) {
@@ -338,6 +362,7 @@ class Christmas implements Festivity {
       let best: Target | undefined,
         least = 1;
       for (const target of this.targets) {
+        if (target.inner && Math.hypot(target.x - x, target.y - y) < target.inner) continue;
         const far = near(target.x, target.y, target.reach);
         if (far < least) [best, least] = [target, far];
       }

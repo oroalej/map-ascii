@@ -9,6 +9,7 @@ export type DialogueOccasion = z.infer<typeof DialogueOccasion>;
 /** What people call out about in a season, where the events have their `occasions`. */
 export const FestiveTopic = z.enum([
   'carols',
+  'pastoras',
   'dawn-mass',
   'noche-buena',
   'christmas',

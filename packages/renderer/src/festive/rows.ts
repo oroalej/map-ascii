@@ -16,6 +16,7 @@ export const FESTIVE: readonly FestiveRow[] = [
   ['christmas-lights', 'Strings of Christmas bulbs (simulated)', '*o*', 0xffcf3a],
   ['christmas-tree', 'Christmas tree with its garland (simulated)', '&@&', 0x4fd070],
   ['carolers', 'Children who sing from gate to gate (simulated)', 'o*o', 0xffe08a],
+  ['pastoras', 'Pastoras who dance under arches of flowers (simulated)', '*@*', 0xff7ab8],
   ['dawn-mass', 'With lights to the dawn Mass (simulated)', '*o*', 0xffb050],
   ['rice-cakes', 'Rice cakes baked over charcoal (simulated)', '~*~', 0xff8a30],
   ['crib', 'Crib of the Nativity (simulated)', '/^\\', 0xe0b468],

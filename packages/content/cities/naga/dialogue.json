@@ -3659,6 +3659,57 @@
       },
       "delivery": "utterance",
       "speakers": [0]
+    },
+    {
+      "id": "cheer-pastores-a-belen",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Pastores a Belen!",
+          "en": "Shepherds, to Bethlehem!",
+          "fil": "Mga pastol, sa Belen!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Rappler: How Albay village keeps Christmas tradition 'Bulilit Pastores'",
+          "url": "https://www.rappler.com/move-ph/247803-how-albay-village-keeps-christmas-tradition-bulilit-pastores",
+          "note": "\"Pastores-A-Belen\" is the carol that Bicol's pastores dance to; its name is called out here in Spanish, as it is known. Who calls it, and where, is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["pastoras"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-magayon-pastoras",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Magayon an mga pastoras!",
+          "en": "What lovely pastoras!",
+          "fil": "Ang ganda ng mga pastoras!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: magayon (beautiful), an mga (plural topic marker). Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        },
+        {
+          "title": "Mambulaoans Worldwide Buzz: Pastores a Belen of old Parang (2012)",
+          "url": "https://mambulaoansworldwidebuzz.blogspot.com/2012/12/feature-pastores-belen-of-old-parang.html",
+          "note": "The dancers and their arches of flowers."
+        }
+      ],
+      "conditions": {
+        "festive": ["pastoras"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
     }
   ]
 }

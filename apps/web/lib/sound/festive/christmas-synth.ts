@@ -50,6 +50,18 @@ const TUNES: readonly { beat: number; line: readonly number[] }[] = [
 const VERSES = [8, 14, 11];
 const CALL = [0, 0.5, 74, 0.5, 74, 0.5, 74, 0.5, 71, 1, 74, 1.5];
 
+/** Our own tune for the pastoras, a waltz of eight bars, and the chord under each: its bass and two above. */
+const PASTORAS = {
+  beat: 0.36,
+  line: [
+    [74, 1, 71, 0.5, 74, 0.5, 79, 1, 78, 1, 76, 0.5, 74, 0.5, 76, 1],
+    [72, 1, 69, 0.5, 72, 0.5, 76, 1, 74, 1.5, 72, 0.5, 71, 1],
+    [71, 1, 74, 0.5, 71, 0.5, 67, 1, 72, 1, 76, 0.5, 72, 0.5, 69, 1],
+    [71, 1, 69, 0.5, 67, 0.5, 66, 1, 67, 2, 74, 1],
+  ].flat(),
+  chords: [[43, 59, 62], [48, 60, 64], [45, 60, 64], [50, 62, 66], [43, 59, 62], [48, 60, 64], [50, 60, 66], [43, 59, 62]], // prettier-ignore
+};
+const STRINGS = cycle([1, 0.62, 0.46, 0.3, 0.2, 0.16, 0.1, 0.06]);
 /** The throat of a child, and how its small mouth shapes that. */
 const CHILD = cycle([1, 0.55, 0.4, 0.22, 0.14, 0.08]);
 const MOUTH = [
@@ -113,6 +125,26 @@ export const CHRISTMAS_LOOP_BUILDS: Record<keyof typeof CHRISTMAS_LOOPS, Build> 
     const out = buffer(beats * beat);
     children(out, line, beat, rand, true);
     rhythm(out, beats, beat, rand, true);
+    return out;
+  },
+  pastoras(rand) {
+    const { beat, line, chords } = PASTORAS;
+    const out = buffer(chords.length * 3 * beat);
+    const violin = new Float32Array(out.length);
+    sing(violin, STRINGS, line, beat, 0.3, rand, { late: 0.01, down: 0, miss: 0, shake: 0.16, scoop: 0.3, breath: 0.03 }); // prettier-ignore
+    mix(out, filter(violin, 'low', 3200, 0.7));
+    const clap = filter(noise(8192, rand), 'band', 1500, 1.2);
+    chords.forEach(([bass, ...above], bar) => {
+      const at = bar * 3 * beat + 0.01;
+      strike(out, at, hertz(bass!), 0.35, 0.34);
+      for (const beats of [1, 2])
+        above.forEach((note, i) => {
+          strike(out, at + beats * beat + 0.012 * i, hertz(note), 0.16, 0.15);
+          strike(out, at + beats * beat + 0.012 * i, 2 * hertz(note), 0.07, 0.06);
+        });
+      puff(out, clap, at + beat, 0.002, 0.03, 0.08, rand);
+      puff(out, clap, at + 2 * beat, 0.002, 0.03, 0.06, rand);
+    });
     return out;
   },
   sleighBells(rand) {

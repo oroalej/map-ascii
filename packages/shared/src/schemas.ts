@@ -1731,6 +1731,7 @@ const DayMinutes = z
   .refine(([from, to]) => from !== to, 'hours must describe a nonempty window');
 const ChristmasSchema = z.strictObject({
   carolers: z.strictObject({ hours: DayMinutes }).optional(),
+  pastoras: z.strictObject({ hours: DayMinutes }).optional(),
   dawn: z
     .strictObject({
       from: MonthDaySchema,

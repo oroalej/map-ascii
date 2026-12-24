@@ -798,6 +798,7 @@
         },
         "christmas": {
           "carolers": { "hours": [1050, 1290] },
+          "pastoras": { "hours": [960, 1290] },
           "dawn": {
             "from": { "month": 12, "day": 16 },
             "to": { "month": 12, "day": 24 },
@@ -832,6 +833,21 @@
             "title": "Daily Tribune: Xmas caroling in PHL through the years (December 23, 2023)",
             "url": "https://tribune.net.ph/2023/12/23/xmas-caroling-in-phl-through-the-years",
             "note": "Children carol with tambourines of flattened bottle caps (tansan) on a wire, shakers of cans and drums of milk cans. The groups on the map are simulated and sing old carols in the public domain or tunes of our own."
+          },
+          {
+            "title": "Philippines Travel Guides: Kamundagan Festival",
+            "url": "https://philippinestravelguides.com/eventfestival/kamundagan-festival/",
+            "note": "Naga City's month-long celebration in December, with the Kiti-Kiti, the Pastoras and the Bikol Song Festival, and plazas and streets with lanterns, lights and giant Christmas trees. A travel guide, not the city's own programme. That the pastoras dance at a plaza's large tree, every day of the season and from 16:00 to 21:30, is illustrative."
+          },
+          {
+            "title": "Mambulaoans Worldwide Buzz: Pastores a Belen of old Parang (December 2012)",
+            "url": "https://mambulaoansworldwidebuzz.blogspot.com/2012/12/feature-pastores-belen-of-old-parang.html",
+            "note": "Remembers a group in the author's Bicol village: six pairs of boys and girls, each with a bamboo arch decked with flowers, hats of buri palm with red ruffles, girls in red ruffled dresses, boys in white shirts and red trousers, a violin, a guitar and two women who sang. The model for the map's dancers. No source describes the steps: the ring they turn in and their figures are ours."
+          },
+          {
+            "title": "Rappler: How Albay village keeps Christmas tradition 'Bulilit Pastores'",
+            "url": "https://www.rappler.com/move-ph/247803-how-albay-village-keeps-christmas-tradition-bulilit-pastores",
+            "note": "Dancers in colorful costumes each carry an arco, an arch of flowers, in honor of the shepherds, to strings and percussion; a team of children has twelve. The map plays a tune of our own."
           },
           {
             "title": "Wikipedia: Giant Lantern Festival",

@@ -5,6 +5,8 @@ import type { FestiveAnswers, FestiveVoices, Sounds } from './types';
 export const CHRISTMAS_LOOPS = {
   /** Children at a gate, with tambourines of bottle caps, a can for a drum and a triangle. */
   caroling: { gain: 0.2, carry: 60, takes: 3 },
+  /** A violin and a guitar for the pastoras, and somebody who claps. */
+  pastoras: { gain: 0.2, carry: 70 },
   /** Straps of little bells, shaken in time. */
   sleighBells: { gain: 0.07, carry: 60 },
   /** Discs of shell that touch in the wind. */
@@ -26,6 +28,7 @@ export const CHRISTMAS_HEARD: FestiveVoices<ChristmasSound> = {
   // Families who talk and laugh at their tables.
   'christmas-feast': { loop: 'crowd', gain: 0.7 },
   'dawn-bell': { shot: 'bell', gain: 0.6 },
+  pastoras: { loop: 'pastoras' },
   'house-parol': { shot: 'parolChime' },
 };
 export const CHRISTMAS_TAPS: FestiveAnswers<ChristmasTap> = {
@@ -47,6 +50,7 @@ export const CHRISTMAS_TAPS: FestiveAnswers<ChristmasTap> = {
     { name: 'flame', rate: 0.7 },
     { name: 'vendorBell', after: 0.25 },
   ],
+  pastoras: [{ name: 'cheer' }, { name: 'parolChime', after: 0.4, gain: 0.8 }],
   crib: [{ name: 'parolChime', rate: 0.75 }],
   'christmas-feast': [{ name: 'cheer' }, { name: 'parolChime', after: 0.5 }],
 };

@@ -214,7 +214,7 @@ describe('loadCityPacks', () => {
     ).toEqual([]);
     // What is called out in the seasons is counted by none of these: each season has a few of its own.
     const festive = speech!.exchanges.filter((e) => e.conditions?.festive);
-    for (const topic of ['carols', 'christmas', 'dawn-mass', 'noche-buena'] as const)
+    for (const topic of ['carols', 'pastoras', 'christmas', 'dawn-mass', 'noche-buena'] as const)
       expect(festive.filter((e) => e.conditions!.festive!.includes(topic)).length).toBeGreaterThan(1); // prettier-ignore
     const everyday = speech!.exchanges.filter((e) => !e.conditions?.festive);
     const legacy = everyday.filter((e) => e.profile !== 'peddler-call');

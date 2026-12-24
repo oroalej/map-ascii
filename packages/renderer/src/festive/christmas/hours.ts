@@ -11,6 +11,8 @@ export type Hours = {
   carols: boolean;
   /** The dawn Mass: they come, are at it, or go home, and how much of that has gone, 0-1. */
   dawn?: { part: 'comes' | 'prays' | 'leaves'; gone: number } | undefined;
+  /** They dance round the plaza's tree. */
+  pastoras: boolean;
   /** Families sit at their tables outside. */
   feast: boolean;
 };
@@ -46,5 +48,7 @@ export function hoursOf(
     // Somebody who only picked the season sees it from nightfall on.
     feast = preview ? night > 0.5 && minutes > 60 * 12 || minutes < to : isEve && within(minutes, [from, to]); // prettier-ignore
   }
-  return { carols: !!of.carolers && within(minutes, of.carolers.hours), dawn, feast };
+  // Whoever only picked the season sees them all day.
+  const pastoras = !!of.pastoras && (within(minutes, of.pastoras.hours) || (preview && minutes > 7 * 60)); // prettier-ignore
+  return { carols: !!of.carolers && within(minutes, of.carolers.hours), dawn, pastoras, feast };
 }

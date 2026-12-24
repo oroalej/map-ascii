@@ -15,6 +15,7 @@ import type { FestiveFrame, FestiveClick } from './types';
 const CHURCH = 'landmark/church';
 const customs: SeasonChristmas = {
   carolers: { hours: [18 * 60, 21 * 60] },
+  pastoras: { hours: [16 * 60, 21 * 60] },
   dawn: { from: { month: 12, day: 16 }, to: { month: 12, day: 24 }, mass: [240, 300], landmarks: [CHURCH] }, // prettier-ignore
   feast: { eve: { month: 12, day: 24 }, hours: [22 * 60, 90] },
 };
@@ -127,6 +128,24 @@ it('runs the light up a tree that is clicked, and lets sparks fly from its star'
   expect(part.seen!(frame(40))).toContain('christmas-tree');
   expect(part.tap!(click(101, 51), frame(40))).toBe('christmas-tree');
   expect(around(42.2)).toBeGreaterThan(around(60) * 1.05);
+});
+
+it('has pastoras dance round a large tree, who answer a click on their ring', () => {
+  const part = christmas();
+  const large = tree();
+  (large as unknown as { record: { radius_m: number } }).record.radius_m = 5;
+  const at = (minutes: number, time = 40) => night({ time, minutes, fixtures: [large] });
+  drawn(part, at(23 * 60), wide);
+  expect(part.seen!(at(23 * 60))).not.toContain('pastoras');
+  const calm = drawn(part, at(19 * 60), wide);
+  expect(part.seen!(at(19 * 60))).toContain('pastoras');
+  expect(part.sounds!(at(19 * 60)).map(({ of }) => of)).toContain('pastoras');
+  // Each has a hat, and an arch of flowers.
+  expect(calm.count('@O')).toBeGreaterThan(11);
+  expect(part.tap!(click(101, 51), at(19 * 60))).toBe('christmas-tree');
+  expect(part.tap!(click(108.8, 50), at(19 * 60))).toBe('pastoras');
+  drawn(part, at(19 * 60, 40.2), wide);
+  expect(part.bubbles!(at(19 * 60, 40.2)).some((b) => 'topic' in b && b.topic === 'pastoras')).toBe(true); // prettier-ignore
 });
 
 it('sends light through the street from a lantern that is clicked, one after the other', () => {

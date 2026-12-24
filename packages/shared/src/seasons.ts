@@ -55,6 +55,8 @@ export type SeasonCongregations = {
 export type SeasonChristmas = {
   /** When children go from gate to gate and sing. */
   carolers?: { hours: [from: number, to: number] };
+  /** When they dance the pastoras round a plaza's large tree: shepherds under arches of flowers. */
+  pastoras?: { hours: [from: number, to: number] };
   /** The Masses before dawn, at the pack's landmark churches: the days, and when one begins and ends. */
   dawn?: { from: MonthDay; to: MonthDay; mass: [from: number, to: number]; landmarks: string[] };
   /** The families' feast, from this evening into the night. */

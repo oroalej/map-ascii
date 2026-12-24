@@ -33,6 +33,8 @@ export type Tree = {
   out?: boolean;
   /** Seconds since somebody clicked it, while that shows. */
   since?: number | undefined;
+  /** Round it so far out somebody dances, m from its middle: the strings are seen only beyond them. */
+  dances?: number;
 };
 
 export function drawTree(stage: Stage, tree: Tree) {
@@ -126,7 +128,7 @@ function star(stage: Stage, { x, y, radius, since = 0 }: Tree, lit: boolean) {
 }
 
 /** Bulbs on strings from its top out to poles all round, and on from pole to pole. */
-function strings(stage: Stage, { x, y, radius, since }: Tree, lit: boolean) {
+function strings(stage: Stage, { x, y, radius, since, dances }: Tree, lit: boolean) {
   const { wide, tall, time } = stage;
   const reach = radius * POLES;
   const on = lit ? On.lit : 0;
@@ -141,7 +143,11 @@ function strings(stage: Stage, { x, y, radius, since }: Tree, lit: boolean) {
     const turn = ((i + 0.5) / STRINGS) * TURN;
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     const ink = (i / every) % 2 ? GOLD : RED;
-    for (let far = radius + 1.6 * step, k = 0; far < reach - step; far += step, k++) {
+    for (
+      let far = (dances ? dances + 1.6 : radius) + 1.6 * step, k = 0;
+      far < reach - step;
+      far += step, k++
+    ) {
       const pulse = lit && (((far - run) % 9) + 9) % 9 < 3;
       const color = pulse ? mix(ink, 0xffffff, 0.55) : dimmed(ink, k % 2 ? 0.35 : 0.05);
       stage.mark(x + cos * far, y + sin * far, k % 2 ? '*' : 'o', color, on);
@@ -212,8 +218,8 @@ function burst(stage: Stage, { x, y, radius }: Tree, since: number) {
   }
 }
 
-/** Families round it who look up, children who run, and now and then somebody takes a picture. */
-export function admirers(stage: Stage, { x, y, radius, own, night }: Tree) {
+/** Families round it who look up, children who run, and now and then somebody takes a picture; `off` m farther out. */
+export function admirers(stage: Stage, { x, y, radius, own, night }: Tree, off = 0) {
   if (stage.wide > 1.3 || !stage.sees(x, y, radius * 4)) return;
   // From afar each is as large as a bulb, and many of them would hide the tree.
   const count = Math.round((isMark(stage) ? 3 : 5) + (isMark(stage) ? 1.6 : 4) * radius);
@@ -221,12 +227,13 @@ export function admirers(stage: Stage, { x, y, radius, own, night }: Tree) {
   for (let i = 0; i < count; i++) {
     const id = own * 256 + i;
     const dice = stage.dice(id, 5);
-    const runs = i % 5 === 4;
+    // Nobody runs through those who dance.
+    const runs = !off && i % 5 === 4;
     // Children go round it; the others stand in twos and threes.
     const turn = runs
       ? time * (0.28 + 0.1 * dice) * (i % 2 ? 1 : -1) + dice * TURN
       : ((Math.floor(i / 2.5) + 0.32 * (i % 2.5)) / Math.ceil(count / 2.5)) * TURN + 0.4 * dice;
-    const far = radius + (runs ? 2.2 : 3.2 + 2 * stage.dice(id, 6)) + 0.9 * stage.tall;
+    const far = radius + off + (runs ? 2.2 : 3.2 + 2 * stage.dice(id, 6)) + 0.9 * stage.tall;
     const [px, py] = [x + Math.cos(turn) * far, y + Math.sin(turn) * far];
     const child = runs || dice < 0.3;
     person(
