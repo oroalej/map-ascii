@@ -184,8 +184,6 @@ export type EmojiObservation = {
   figure?: 'adult' | 'child';
   eligible: boolean;
   speaking: boolean;
-  /** Has their mind on work, though they are no gatherer: one of a crew. */
-  busy?: boolean;
   mover?: Mover;
   gatherer?: Gatherer;
   /** The water in the streets of their tile, if there is any. */

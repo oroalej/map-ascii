@@ -130,8 +130,6 @@ export const DialogueConditions = z
     /** Or what of a season it is about (festive.ts of the renderer). */
     festive: z.array(FestiveTopic).min(1).optional(),
     act: DialogueAct.optional(),
-    /** The moment of the street works a cheer belongs to. */
-    works: DialogueWork.optional(),
     /** From this minute of the day until that one, past midnight if need be. */
     hours: z.tuple([minute, minute]).optional(),
     /** 1 to 12; it also fits in one of the `seasons`, if both are given. */

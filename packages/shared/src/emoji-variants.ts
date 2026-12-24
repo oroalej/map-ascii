@@ -86,8 +86,6 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   laugh: '😂 🤣 😂😂 😆 🤣🤣 😂👏 🤭',
   curious: '🧐 👀 🤔 🔍 😮 ❔ 💡 🤨',
   calling: '📣 🙋 📣📣 ☝️ 👋 🚏',
-  zap: '⚡ ⚡⚡ ⚡❗ ⚡💥',
-  halt: '✋ 🛑 ✋❗ ✋✋ 🛑✋ 🚧✋',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
