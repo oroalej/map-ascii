@@ -480,6 +480,13 @@ export function projectMover(
             corridor: undefined,
             returning: true,
           };
+    } else if (state.kind === 'pass' && layout.count > 1) {
+      // It uses the other lane of its own side from here on.
+      preview.maneuver = {
+        kind: 'return',
+        target: preview.chosenLane ?? preview.lane,
+        returning: true,
+      };
     } else if (
       state.kind === 'lane' &&
       (layout.count === 1 ||

@@ -31,6 +31,8 @@ import { Buyers, type Buying } from './buyers';
 import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
 import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
+import { Oncoming } from './oncoming';
+import { Passing } from './passing';
 import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import {
@@ -728,8 +730,10 @@ type RoadTurn = {
 
 /** Replaced as a whole, so a shallow movement snapshot retains the accepted maneuver. */
 export type RoadManeuver = Readonly<{
-  kind: 'lane' | 'filter' | 'return';
+  kind: 'lane' | 'filter' | 'pass' | 'return';
   target: number;
+  /** Passing (passing.ts): how far right of its own lane it keeps meanwhile, m, so below 0. */
+  shift?: number;
   /** Filtering boundary as a fraction of the directional carriageway. */
   corridor?: number;
   queueSpeed?: number;
@@ -2560,6 +2564,9 @@ export class TileLife {
 
   /** Whatever stands in the streets here for a while, if anything does (narrows.ts). */
   narrows?: TileNarrows;
+  /** Who gives way where two can't meet, and who overtakes on a street of one lane each way. */
+  readonly oncoming = new Oncoming(this);
+  readonly passing = new Passing(this);
 
   /** How a craft drives along a road before anyone puts something in its way, and round what. */
   laneOn(vehicle: CraftType, line: number, dir: 1 | -1, preference: number) {
@@ -6142,6 +6149,7 @@ export class TileLife {
             if (this.progress[j]! >= entry) mark(source, j, remaining + this.progress[j]! - entry);
         }
     }
+    this.oncoming.prepare();
   }
 
   requestJunctions(
@@ -6297,6 +6305,7 @@ export class TileLife {
         Math.max(0, movement.ahead),
       ) &&
       !this.narrows?.entryBlocked(m, movement.exit, movement.junction.radius) &&
+      !this.oncoming.entryBlocked(m, movement.exit, movement.junction.radius) &&
       (this.signals.allows(
         m,
         movement.entry?.x ?? movement.junction.x,
@@ -6382,6 +6391,7 @@ export class TileLife {
     if (!state) return this.offsetOf(m);
     const cursor = { ...m, chosenLane: state.target, lat: undefined, maneuver: undefined };
     const normal = this.offsetOf(cursor, m);
+    if (state.kind === 'pass') return normal + (state.shift ?? 0);
     if (state.kind !== 'filter' || state.corridor === undefined) return normal;
     const layout = this.directionalLanes(m.line);
     return normal + layout.start + layout.span * state.corridor - this.mergeLane(cursor);
@@ -6672,7 +6682,7 @@ export class TileLife {
   private finishLateral(m: Mover, _before: Mover) {
     const state = m.maneuver;
     if (!state) return;
-    if (state.kind === 'filter') return;
+    if (state.kind === 'filter' || state.kind === 'pass') return;
     // Completion and retained displacement share the continuity numerical-noise tolerance.
     if (Math.abs(this.maneuverOffset(m) - this.offsetOf(m)) > 1e-8 || m.latYaw !== undefined)
       return;
@@ -7127,7 +7137,8 @@ export class TileLife {
     if (!m.vehicle || m.kind !== 'vehicle') return;
     const state = m.maneuver;
     if (state) {
-      if (state.kind === 'filter' || state.corridor !== undefined) return;
+      if (state.kind === 'filter' || state.corridor !== undefined || state.shift !== undefined)
+        return;
       const target = this.maneuverOffset(m);
       const room = this.roadProtectedRoom(m, table);
       const finish = steerLength(
@@ -8134,6 +8145,7 @@ export class TileLife {
           if (this.railCrossings.vehicleLimit(m, dt, limit, env?.diagnostics, this.movers))
             intentionalHold = true;
           if (this.narrows?.vehicleLimit(m, dt, limit, env?.diagnostics)) intentionalHold = true;
+          if (this.oncoming.vehicleLimit(m, dt, limit, env?.diagnostics)) intentionalHold = true;
 
           speeds[i] = limit.target;
           this.caps[i] = limit.cap;
@@ -8473,6 +8485,7 @@ export class TileLife {
       if (m.kind === 'vehicle') {
         this.tickRoadTimers(m, dt);
         this.updateLane(i, dt, table, otherRoadLimit);
+        this.passing.update(i, dt, table, otherRoadLimit);
       }
       // What caps its step does so along the route.
       const inner =
