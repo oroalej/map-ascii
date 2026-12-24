@@ -32,8 +32,11 @@ float turnOf(vec2 at, float high) {
   vec2 along = vec2(cos(angle), sin(angle)), side = vec2(-along.y, along.x), in_ = u_tilt.xy - at;
   along *= sign(dot(along, in_) + 1e-4);
   side *= sign(dot(side, in_) + 1e-4);
-  float reach = 1.2 * u_box.x;
-  bool ends = highAt(subOf(at + along * reach)) < high - 0.6, sides = highAt(subOf(at + side * reach)) < high - 0.6;
+  // As far as a character that is in the building can be from its wall. Each is tried from a little
+  // way in from the other: along a slanted wall, the next character may be out of it.
+  vec2 end = along * 1.1 * dot(abs(along), u_box), flank = side * 1.1 * dot(abs(side), u_box);
+  bool ends = highAt(subOf(at + end - 0.6 * flank)) < high - 0.6;
+  bool sides = highAt(subOf(at + flank - 0.6 * end)) < high - 0.6;
   vec2 way = ends == sides ? (dot(along, in_) > dot(side, in_) ? along : side) : ends ? along : side;
   return fract(atan(way.y, way.x) / 6.2831853 + 1.0);
 }

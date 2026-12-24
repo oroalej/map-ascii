@@ -11,7 +11,7 @@
  */
 import { RoofShape } from '@atlas/shared';
 import { FITS } from '../../characters';
-import { Flags, MAX_CLASSES, PAINT_MASK, PastBit, ROOF_PAINT_COUNT } from '../../classes';
+import { classId, Flags, MAX_CLASSES, PAINT_MASK, PastBit, ROOF_PAINT_COUNT } from '../../classes';
 import { ROOF_HALF, RoofBit } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
 import { gustGlsl } from '../../life/gusts';
@@ -21,7 +21,7 @@ import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
 import { candlesGlsl, cutGlsl } from '../../power/mark';
 import { AWNING } from '../../raster/tile-marks';
-import { drawingGlsl, letters } from '../drawings';
+import { asVec3, drawingGlsl, letter, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { Shown, leaningGlsl, tiltGlsl, SHOWN } from '../tilt';
 import { flagGlsl } from './flags';
@@ -160,40 +160,191 @@ bool awned(vec2 on, vec2 out_, ivec2 inside, bool lies, inout int glyph, inout v
 /** How high up they hang, m. */
 const AWNED = 2.8;
 
+/** What a character of a wall is made of: which color it has, and whether a lamp shines in it. */
+const Made = { wall: 0, trim: 1, glass: 2, door: 3, shade: 4, inside: 5 } as const;
 /**
- * A wall that leans into view, in the characters between the edge of its roof and its foot: storeys
- * with their windows between the slabs, in a paler paint than the roof's, lit by the way it faces. `mid` is
- * the middle of the character, `foot` where on the ground its wall stands.
+ * What the walls below are made of: the character in the drawing, the one on the map, and its color.
+ * A line runs as it does on the wall, whichever way that leans: `|` up it, and `-` and `=` along it.
+ */
+const BRICKS = {
+  '#': ['#', Made.wall],
+  '%': ['%', Made.wall],
+  $: ['#', Made.trim],
+  '|': ['|', Made.trim],
+  '-': ['-', Made.trim],
+  '+': ['+', Made.trim],
+  '=': ['=', Made.shade],
+  ':': [':', Made.shade],
+  '"': ['"', Made.glass],
+  '!': ['|', Made.glass],
+  '^': ['^', Made.glass],
+  '@': ['@', Made.glass],
+  '[': ['[', Made.door],
+  ']': [']', Made.door],
+  _: ['=', Made.door],
+  '.': [':', Made.inside],
+} as const;
+const codes = Object.keys(BRICKS);
+const code = (brick: keyof typeof BRICKS) => codes.indexOf(brick);
+/**
+ * A bay of a storey, by what kind of building it is of or by what is on the ground floor: how long it
+ * is, m, and how much of that is wall; and how it looks. From the top: over the windows, their heads,
+ * the windows, and below them. From the left: the pier, an opening's left side, its middle and its
+ * right, and the wall up to the next pier. A storey that is one character high has only its windows.
+ * One that stands in for another (`balcony`, `blank`, `door`, `shut`) has the other's lengths.
+ */
+export const BAYS = {
+  house: [3.4, 2.2, '#####', '#"""#', '#"""#', '#####'],
+  block: [3.4, 1.1, '|####', '|"""#', '|"""#', '+----'],
+  balcony: [3.4, 1.1, '|####', '|"""%', '|"""%', '|===='],
+  school: [4.6, 0.9, '|####', '|""""', '|""""', '+===='],
+  hospital: [6, 0.8, '#####', '#""""', '#""""', '$----'],
+  church: [3.8, 3.3, '$####', '$^^^#', '$!!!#', '$####'],
+  sheet: [1, 0.5, '|####', '|""""', '|####', '|####'],
+  blank: [3.4, 2.2, '#####', '#####', '#####', '#####'],
+  door: [3.4, 2.2, '#####', '#[_]#', '#[_]#', '#[_]#'],
+  open: [3.6, 0.7, '|####', '|====', '|....', '|....'],
+  shut: [3.6, 0.7, '|####', '|====', '|====', '|===='],
+} as const satisfies Record<string, readonly [number, number, string, string, string, string]>;
+const bay = (name: keyof typeof BAYS) => Object.keys(BAYS).indexOf(name);
+/** Four bits a character, and five characters to a word. */
+const drawnBays = Object.values(BAYS).flatMap(([, , ...rows]) =>
+  rows.map((row) => `${[...row].reduce((bits, of, i) => bits + codes.indexOf(of) * 16 ** i, 0)}u`),
+);
+/** What walls are painted: cream, pink, mint, blue, yellow, white; bare concrete, and wood. */
+const PLASTER = [0xffdb8f, 0xffa88f, 0x8febb3, 0x8ac2ff, 0xffcc5c, 0xf2f0e6, 0xb3b8bd, 0xcc854d];
+const array = (type: string, of: readonly string[]) => `${type}[${of.length}](${of.join(', ')})`;
+const isClass = (...names: Parameters<typeof classId>[0][]) =>
+  names.map((name) => `cls == ${classId(name)}`).join(' || ');
+
+/**
+ * A wall that leans into view, in the characters between the edge of its roof and its foot. Its
+ * storeys and bays are of whole characters, so they are even: storeys are counted from its foot, and
+ * bays by the characters of the ground it stands on, which stay where they are through a pan. What a
+ * hash decides goes by those too, and by what the building is. `foot` is where the wall stands.
  */
 const facadeGlsl = /* glsl */ `
-void facade(vec2 mid, vec2 foot, Seen shown, vec4 seen) {
-  ivec2 of = subOf(foot);
-  float turn = float(shown.turn) * ${(2 * Math.PI) / SHOWN.turns};
-  vec2 n = vec2(cos(turn), sin(turn)), run = vec2(-n.y, n.x), reach = abs(n) * u_box, wide = abs(run) * u_box;
-  // How much of its height a character shows, and of its length, m.
-  float tall = max(reach.x, reach.y) / max(abs(dot((mid - u_tilt.xy) * u_tilt.z, n)), 0.001);
-  float across = max(wide.x, wide.y) / u_perMeter;
+const ivec2 BRICKS[${codes.length}] = ${array(
+  'ivec2',
+  Object.values(BRICKS).map(([glyph, made]) => `ivec2(${letter(glyph)}, ${made})`),
+)};
+const uint BAYS[${drawnBays.length}] = ${array('uint', drawnBays)};
+const vec2 LONG[${Object.keys(BAYS).length}] = ${array(
+  'vec2',
+  Object.values(BAYS).map(([long, wall]) => `vec2(${long}, ${wall})`),
+)};
+const vec3 PLASTER[${PLASTER.length}] = ${array(
+  'vec3',
+  PLASTER.map((color) => asVec3([16, 8, 0].map((shift) => ((color >> shift) & 255) / 255))),
+)};
+// The character of a line that runs this way.
+int lineOf(vec2 way) {
+  way /= u_box;
+  float lean = abs(way.y) / max(abs(way.x), 0.001);
+  return lean < 0.62 ? '-' : lean > 2.4 ? '|' : way.x * way.y > 0.0 ? '\\' : '/';
+}
+// What the walls of a class are like: low and pitched a house, high or a slab of concrete a block.
+int wallsOf(int cls, float high, bool block) {
+  if (${isClass('building_religious', 'building_part', 'building_woodwork')}) return ${bay('church')};
+  if (${isClass('building_market', 'building_station')}) return ${bay('sheet')};
+  if (${isClass('building_hospital')}) return ${bay('hospital')};
+  if (high > (block ? 6.5 : 11.5)) return ${bay('block')};
+  return ${isClass('building_school', 'building_daytime')} ? ${bay('school')} : ${bay('house')};
+}
+void facade(vec2 foot, Seen shown, vec4 seen) {
+  ivec2 of = subOf(foot), at = (u_base + slot) & 4095;
+  vec4 record = texelFetch(u_subClass, of, 0), attr = texelFetch(u_subAttr, of, 0);
+  float turn = float(shown.turn) * ${(2 * Math.PI) / SHOWN.turns}, high = attr.r * 255.0;
+  vec2 n = vec2(cos(turn), sin(turn)), run = vec2(-n.y, n.x), reach = abs(n) * u_box;
+  // Up the wall is away from the middle of the screen. Its height is counted that way, by lines or by
+  // columns, and its length the other way; or, where it is seen almost from its end, as it faces.
+  vec2 up = foot - u_tilt.xy, far = abs(up / u_box);
+  bool steep = far.y > far.x, lies = steep ? reach.y > 0.35 * reach.x : reach.x < 0.35 * reach.y;
+  vec2 axis = steep != lies ? n : lies ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
+  // The way to the next character along it, px, and how far that is, m.
+  vec2 next = run * (lies ? u_box.x / run.x : u_box.y / run.y);
+  float across = length(next) / u_perMeter;
+  // How much of its height a character shows, m; which one this is from the foot, and of how many.
+  float each = lies ? u_box.y * abs(axis.y) : u_box.x * abs(axis.x), out_ = abs(dot(up, axis)) / each;
+  float tall = 1.0 / max(out_ * u_tilt.z, 0.0001), lean = leanOf(high);
+  int count = max(int(out_ * lean / (1.0 - lean) + 0.5), 1);
+  int row = min(int(abs(dot(vec2(shown.by) * u_box, axis)) / each + 0.5), count - 1);
   vec4 paint = paintOf(of, seen);
-  if (abs(shown.high - ${AWNED}) < max(0.5, 0.5 * tall) && awned(foot, n, of, reach.y > reach.x, glyph, ink)) {
+  if (row == min(int(${AWNED} / tall), count - 1) && awned(foot, n, of, lies, glyph, ink)) {
     ink *= paint.a;
     return;
   }
-  float lit = dot(n, u_sun), light = lit > 0.0 ? 0.5 + 0.3 * lit : 0.36 + 0.1 * lit;
-  vec2 meters = metersAt(foot);
-  float along = dot(meters, run), storey = shown.high / 3.0, level = floor(storey), part = storey - level;
-  float bay = max(2.4, 2.0 * across), at = fract(along / bay);
-  bool window = at < 0.5 && (tall > 2.0 || abs(part - 0.55) < max(0.28, 0.5 * tall / 3.0));
-  bool slab = tall <= 2.0 && abs(part - floor(part + 0.5)) * 3.0 < 0.5 * tall;
-  vec3 lamp = window && u_lamps > 0.0 ? lampAt(of, meters + 40.0 * level) : vec3(0.0);
-  if (lamp.b > 0.0) {
-    glyph = '"';
-    ink = lamp * mix(0.6, 1.0, u_night);
-  } else if (window) {
-    glyph = '"';
-    ink = mix(paint.rgb, vec3(0.6, 0.85, 1.0) * air, 0.6) * awakeAt(of, seen) * light;
-  } else {
-    glyph = slab ? (reach.y > reach.x ? '-' : '|') : '#';
-    ink = mix(paint.rgb, vec3(0.95, 0.9, 0.82) * air, 0.35) * paint.a * light * (slab ? 1.3 : 1.0);
+
+  bool shop = (int(attr.g * 255.0 + 0.5) & ${Flags.frontage}) != 0, slab = slabAt(of);
+  int kind = wallsOf(int(record.r * 255.0 + 0.5), high, slab || shop);
+  bool church = kind == ${bay('church')}, hall = kind == ${bay('sheet')}, house = kind == ${bay('house')};
+  // How many characters a storey has, and which of them this is. A church is one storey, and a hall
+  // has stalls with a wall of sheet over them. Without room for two each, there are fewer storeys.
+  int storey = church ? count : hall ? clamp(int(4.0 / tall + 0.5), 1, count) : count / clamp(int(high / 3.2 + 0.3), 1, count);
+  if (!house && !hall && count > 1) storey = max(storey, 2);
+  int level = min(row / storey, hall ? 1 : count / storey - 1), step_ = row - level * storey;
+  if (hall && level == 1) storey = count - storey;
+
+  // A building's dice, and those of a bay of it. As with rooms (lampAt), idAt won't do.
+  uint own = cellHash(ivec2(paintAt(of) * 256 + int(high + 0.5), int(fract(attr.b * 2.0) * 16.0 + 0.5) & 15));
+  shop = level == 0 && (shop || hall);
+  int art = shop ? ${bay('open')} : kind, column = lies ? at.x : at.y;
+  int bays = max(int(LONG[art].x / across + 0.5), art == ${bay('block')} ? 3 : 2);
+  int open = clamp(bays - int(LONG[art].y / across + 0.5), 1, bays - 1), i = column % bays;
+  uint die = cellHash(ivec2(column / bays, int(own & 4095u) + 4096 * level));
+  bool night = u_lamps > 0.0;
+  // One window is of one room: that behind its middle.
+  vec3 lamp = night && i > 0 && i <= open ? lampAt(of, metersAt(foot + next * (0.5 * float(1 + open) - float(i))) + 40.0 * float(level)) : vec3(0.0);
+  // By day a few shops are shut, and by night as many as the markets' hours say (drawings/roofs.ts).
+  if (shop) art = float(die & 255u) / 256.0 < mix(0.88, 1.8 * u_lit[${classId('building_market')}].x, u_night) ? art : ${bay('shut')};
+  else if (house) art = count == 1 && lamp.b == 0.0 ? ${bay('blank')} : level == 0 && lies && open > 1 && (die & 3u) == 0u ? ${bay('door')} : (die & 60u) == 0u ? ${bay('blank')} : art;
+  else if (kind == ${bay('block')} && (level & 1) == 1) art = ${bay('balcony')};
+
+  float share = (float(step_) + 0.5) / float(storey);
+  bool window = storey == 1 || (share > 0.33 && share < 0.76), head = window && storey > 2 && share + 1.0 / float(storey) >= 0.76;
+  int line = head ? 1 : window ? 2 : step_ == 0 ? 3 : 0, part = i == 0 ? 0 : i > open ? 4 : i == open ? 3 : i == 1 ? 1 : 2;
+  int brick = int(BAYS[art * 4 + line] >> (part * 4) & 15u);
+  vec2 side = vec2(-sin(attr.b * 3.14159265), cos(attr.b * 3.14159265));
+  if (church && attr.a > 0.0 && int(u_look[classOf(of)].a) != ${Built.part} && abs(dot(run, side)) > 0.7) {
+    // Its front, under the end of the ridge: a door in the middle, and a round window over it. Its
+    // towers, parts of a landmark, have none.
+    vec2 off = foot - ((vec2(of) + 0.5) / SUBS * u_cell - u_shift);
+    float aside = (unpacked(record.g) * record.b * ${ROOF_HALF} + dot(off, side) / u_perMeter) / across, door = max(1.0, 1.4 / across);
+    brick = part == 0 ? ${code('$')} : ${code('#')};
+    if (abs(aside) < door && float(row) * tall < 3.0) brick = abs(aside) + 1.0 < door ? ${code('_')} : aside > 0.0 ? ${code('[')} : ${code(']')};
+    else if (abs(aside) < 1.0 && count > 2 && row == count * 2 / 3) brick = ${code('@')};
+  }
+  // Beside some windows is an air conditioner, and some houses are of woven bamboo.
+  if (brick == ${code('%')} && (i < bays - 1 || (die & 64u) == 0u)) brick = ${code('#')};
+  if (house && count > 1 && (own & 7u) == 7u && brick == ${code('#')}) brick = ${code('%')};
+  // The corner where the wall ends. As far in as in turnOf, or a slanted wall would be all corners.
+  vec2 inside = foot - n * 1.1 * (reach.x + reach.y);
+  if (count > 1 && min(highAt(subOf(inside + next * 0.9)), highAt(subOf(inside - next * 0.9))) < high - 0.6) brick = kind == ${bay('block')} && !lies ? ${code('|')} : ${code('$')};
+
+  glyph = BRICKS[brick].x;
+  int made = BRICKS[brick].y;
+  // Where the way up it looks like the way along it, piers are of \`#\`, or else slabs are drawn aslant.
+  bool alike = kind != ${bay('hospital')} && lineOf(up) == lineOf(run);
+  if (made == ${Made.glass} && !lies && glyph != '@') glyph = '"';
+  else if (made == ${Made.door} && !lies) glyph = '=';
+  else if (glyph == '|' || (glyph == '^' && n.y < 0.0)) glyph = alike && lies ? '#' : lineOf(up);
+  else if (glyph == '-' || (glyph == '=' && !lies)) glyph = !alike || lies ? lineOf(run) : run.x * run.y > 0.0 ? '\\' : '/';
+
+  float lit = dot(n, u_sun), light = paint.a * (lit > 0.0 ? 0.65 + 0.27 * lit : 0.6 + 0.08 * lit) * (church ? 0.85 : 1.0);
+  // A lit window is a whole pane of light. From afar the roofs are of \`#\`, so their walls are not.
+  if (lamp.b > 0.0 && glyph == '"') glyph = '#';
+  else if ((glyph == '#' || glyph == '%') && metersAcross() > ${CLOSE}) glyph = ':', light *= 1.6;
+  if (made == ${Made.glass}) ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) : mix(paint.rgb, vec3(0.55, 0.85, 1.0) * air, 0.8) * awakeAt(of, seen) * (0.25 + light) * (1.0 - 0.65 * u_night);
+  else if (made == ${Made.inside}) {
+    // A shop that is open has its light on, or in a brownout a candle here and there.
+    float power = u_cut ? texelFetch(u_light, of / ivec2(SUBS), 0).b : 0.0;
+    ink = vec3(1.0, 0.82, 0.5) * mix(light, ${cutGlsl('power')} ? peakOf(lamp) : 1.0, u_night);
+  } else if (made == ${Made.door}) ink = PLASTER[own >> 3u & 7u] * vec3(1.0, 0.7, 0.45) * air * light * 1.4;
+  else {
+    // It is dark under the eaves, and at the foot of a high wall.
+    bool dark = made == ${Made.shade} || (count > 2 && !slab && row == count - 1) || (count > 4 && row == 0);
+    ink = paint.rgb == u_accent ? u_accent : mix(PLASTER[own & 7u] * air, paint.rgb, church ? 0.6 : 0.3);
+    ink *= light * (dark ? 0.42 : made == ${Made.trim} ? 0.75 : 0.52);
   }
 }
 `;
@@ -437,7 +588,7 @@ void main() {
   seen = sceneAt(foot, 2.5);`,
   )}
   air = moonlit(u_air, lightOf(seen.rgb));
-  ${tilted ? `if (shown.what == ${Shown.wall}) facade(mid, foot, shown, seen); else draw(foot, seen);` : 'draw(mid, seen);'}
+  ${tilted ? `if (shown.what == ${Shown.wall}) facade(foot, shown, seen); else draw(foot, seen);` : 'draw(mid, seen);'}
   if (glyph < 0) discard;
   put(glyph, ink, seen);
 }

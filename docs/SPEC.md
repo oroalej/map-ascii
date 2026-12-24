@@ -32,9 +32,18 @@ Zoom is continuous (web-mercator zoom 15 → 21). The Region and City levels are
 The map is top-down and north-up: its ground never tilts or rotates, and there is one camera mode. Tilt, below, is the one exception to the view from straight above. Drag to pan; scroll or pinch to zoom around the cursor or pinch center.
 
 **Tilt.** A trial, off by default (`ROADMAP.md` "Open decisions"). Buildings and tall trees lean away from the middle of the screen, as a camera hanging over the city sees them: more toward the edges, more the taller they are, and not at all in the middle, which is seen from straight above.
-- The menu offers Off, 15% and 30%. The percentage is how far from straight down (0%) to level (100%) the corners of the screen are seen: 15% is 13.5 degrees, and 30% is 27.
+- The menu offers Off, 15% and 30%. The percentage is how far from straight down (0%) to level (100%) the corners of the screen are seen: 15% is 13.5 degrees, and 30% is 27. Heights count one and a half times, as on a relief map, or a low house would hardly show a wall. What is higher than 30 m leans no farther.
 - The ground stays flat, and so do the streets, people and vehicles on it. The map stays north-up, and it is still drawn only with characters.
 - It is for close views: it fades out between about z18 and z17, and nothing leans farther out.
+- The walls that come into view tell what kind of building it is, by day and by night, in characters alone and in dimmer colors than the roofs:
+  - A house is plain wall (`#`) in a paint of its own, with a small window (`"`) here and there and a door (`[]`, `[=]` from close by) in some; a few are of woven bamboo (`%`). Where only one character of a wall shows it is plain, but for a window with its light on. From where the roofs are of `#` themselves, plain wall is `:`.
+  - A block of flats, an office or a hotel is a grid: piers, slabs, a pair of windows in each bay, balconies at every other storey, and an air conditioner here and there. So is any shop or flat-roofed concrete building over 6.5 m.
+  - A school has long rows of windows between columns, with a rail under them, and so has a lower office or public building. A hospital has windows in one band after another.
+  - A church is plain stone with tall narrow windows between its buttresses, and at the end of its ridge a door with a round window over it.
+  - A market, a mall or a station is ribbed sheet over a row of stalls.
+  - Shops have wide openings on the ground floor. By day most are open. After dark they keep the hours of the markets (§4): the open ones are lit, and the others have their shutters down.
+  - At night the windows of the rooms with a light on shine, whole panes of light (`#`), as many as the kind of building has at the hour (§4). The others are darker than the wall round them.
+  - What a wall is painted, and where its doors are, is an impression, not survey data. It is the same for every visitor, and stays as it is while the map is dragged.
 
 **Fly-to.** A search result, a Places in view choice, or a tour step animates the camera along an eased arc: zoom out, travel, zoom in. Duration scales with distance and is clamped to 0.8–3 s. Any user input cancels the animation.
 
@@ -69,7 +78,7 @@ The map is top-down and north-up: its ground never tilts or rotates, and there i
 | Road — residential/service | `─ │ ┼` dimmer | grey |
 | Path/alley/footway | `· :` | dim grey |
 | Railway | `╪` across, `╫` up and down: two rails with crossties, turning and branching with the double-line joins (`╔ ╠ ╬`); a road crossing it keeps the road's glyph. From z15 the street ribbons' layer draws it smooth instead: a dashed line, and from about z18 two rails on ties and ballast, set flush in the streets they cross | steel grey |
-| Building — generic | `█ ▓ ▒ ░` (by shade/height; height from OSM `height` or `building:levels × 3 m`, else a class default) | amber-grey |
+| Building — generic | `█ ▓ ▒ ░` (by shade/height; height from OSM `height`, the city pack, a satellite estimate or `building:levels × 3 m`, else a class default: DATA.md §2 step 04) | amber-grey |
 | Religious building | `†` marker plus fill | gold |
 | School/university | `⌂` marker | soft blue |
 | Hospital | `+` marker plus fill | rose |
@@ -79,7 +88,7 @@ The map is top-down and north-up: its ground never tilts or rotates, and there i
 | Grass (lawns, meadows, grassland) | as parks, wind included | light yellow-green, with darker and straw patches |
 | Paved plaza (sourced outdoor detail) | sparse `·` over a flat surface, beneath planted islands and furniture | grey |
 | Trees/forest | clumped crowns: a `♣ ♠` center (`Ψ` in palm woods, `↑ ♠` in conifer woods) in `&` foliage, with small clearings; the sunny side of each crown is lit and the far side shaded; in the same gusts as the grass, a moment later, the crowns lean downwind, creeping across cells rather than jumping, and their foliage flutters (`& %`) | green |
-| Individual tree | a crown stacked from 5 to 9 overlapping leaf masses (a palm: fronds around a small crownshaft) once it is large enough to show them, a single dome before that; each mass goes from dense `@ &` on its sunward top to sparse `: .` at its rim, with lower masses darker and dark crevices where masses and neighboring trees overlap; it sways and its leaves flutter in the same gusts as the woods | green, one of three brightnesses per tree, one tree in twelve yellowing |
+| Individual tree | a crown from above in characters of its own ("Finer surfaces", below). A small one is a mark of three to seven characters across, `(%)` and then a ring around `%`; a palm `\*/`, then a star of strokes around a `*`. From about seven characters across, a crown has an outline of strokes (`( ) / \ - _`) and leaves inside it, dense (`& @`) where its boughs face the sun and sparse (`: .`) in their shade; a palm, a conifer or a banana is fronds that spread from a `*`, and bamboo is culms that lean apart. Under a leafy crown of that size lie a ring of shade and a few fallen leaves. It leans by whole characters in the gusts that cross the map, and some of its leaves turn up their pale undersides | from yellow-green to blue-green, each tree a little different, brighter in the sun; flowers and turned leaves in the colors of their kind |
 | Farmland/rice fields | with the city pack's crops, small plots with dikes between them, each farm at a stage of its own ("Rice plots" below): water `~ =` that shines in patches, seedlings `' "` in lines, rice from above as stars of blades `\|/` (from farther off `" *`), golden when ripe, stubble `: .`, plowed furrows; corn in rows `x * +` and sugarcane `/ | \`. A gust runs over them as a band of `/` or `\`, flat as `~` where it blows hard. Absent a calendar, growing rows `≡ '` | green, gold, water blue, soil brown |
 | Terrain (Region level) | `. : - = + * # %` luminance ramp | brown-grey |
 | Landmark (curated) | `◆` pulsing glow | accent color |

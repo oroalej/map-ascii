@@ -11,8 +11,10 @@ export const TILT = {
   choices: [0, 15, 30],
   /** It goes as a character comes to cover this much ground, m: houses are blocks by then. */
   fades: [1.6, 3.2],
+  /** A meter counts as so many, as on a relief map: a low house would hardly show a wall. */
+  relief: 1.5,
   /** What is higher leans no farther, m, or it would lie over whole blocks. */
-  tallest: 40,
+  tallest: 30,
   /** Nothing goes farther out than this share of the way it is seen at, as on a phone from close by. */
   most: 0.6,
 } as const;
@@ -21,7 +23,7 @@ export type TiltChoice = (typeof TILT.choices)[number];
 export type Tilt = {
   /** The middle of the screen, canvas px. */
   middle: readonly [number, number];
-  /** One over how high the eye is, m: what is a meter high is seen by this share of its way too far out. */
+  /** `relief` over how high the eye is, m: what is a meter high is seen by this share of its way too far out. */
   each: number;
 };
 
@@ -35,7 +37,7 @@ export function tiltOf(
   const steep = Math.tan(((choice / 100) * Math.PI) / 2) * share;
   const perMeter = dpr / metersPerCssPx(camera);
   const middle = [width / 2, height / 2] as const;
-  return { middle, each: (steep * perMeter) / Math.hypot(...middle) };
+  return { middle, each: (TILT.relief * steep * perMeter) / Math.hypot(...middle) };
 }
 
 /** How far a point so high over this place on the ground is seen from it, canvas px. */
