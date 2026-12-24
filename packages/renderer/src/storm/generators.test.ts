@@ -3,23 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { project } from '../camera';
 import { metersPerCssPx } from '../grid';
 import { LifeBuilder } from '../life/geometry';
-import { left as tile } from '../life/testing/continuity';
+import { left as tile, right } from '../life/testing/continuity';
 import { HOLDS_MS, lights, packGenerators, runs, suppliedAt } from '../power/generators';
 import { OWN_MARK } from '../power/mark';
 import type { Outage } from '../power/outage';
-import { metersPerUnit, tileToLngLat } from '../raster/tile-space';
+import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import type { Pen } from '../touch/touches';
 import { GENERATORS, Generators, generatorsIn } from './generators';
 import type { SightScene } from './sights';
 
 /** The lamp, and the ground round it in meters east and south. */
 const MIDDLE = 2048;
-const lamp = tileToLngLat(tile, { x: MIDDLE, y: MIDDLE });
-const { to, from } = localMetricProjection(lamp);
+const LAMP = tileToLngLat(tile, { x: MIDDLE, y: MIDDLE });
+const { to, from } = localMetricProjection(LAMP);
 const at = (x: number, y: number) => from([x, -y]);
 const START = 10_000;
 /** A square block of 200 m round the lamp. */
-const outage = (more: Partial<Outage> = {}): Outage => {
+const outage = (more: Partial<Outage> = {}, lamp = LAMP): Outage => {
   const [size, meters] = [100, 2];
   const step = meters / metersPerCssPx({ lng: lamp[0], lat: lamp[1], zoom: 0 });
   const [x, y] = project(...lamp, 0);
@@ -76,6 +76,41 @@ describe('who has a generator', () => {
       const [first] = generatorsIn(outage(), town([...small, ...large], [i]));
       const [east, north] = to(first!.middle);
       expect([east, -north].map(Math.round)).toEqual([x + w / 2, y + h / 2]);
+    }
+  });
+
+  it('is one for a building that lies in two tiles, and lights all of it', () => {
+    // 100 m to either side of the border, of which each tile has all but the farthest 52 m.
+    const across = (tile: typeof right, from: number, to: number) => {
+      const builder = new LifeBuilder();
+      const [west, east] = [from / unit, to / unit];
+      const [north, south] = [MIDDLE - 15 / unit, MIDDLE + 15 / unit];
+      builder.area('blocked', [[{ x: west, y: north }, { x: east, y: north }, { x: east, y: south }, { x: west, y: south }]], false); // prettier-ignore
+      return { tile, life: builder.finish() };
+    };
+    const border = EXTENT * unit;
+    const lamp = tileToLngLat(right, { x: 0, y: MIDDLE });
+    const dark = outage({}, lamp);
+    const tiles = [across(tile, border - 100, border + 48), across(right, -48, 100)];
+    const found = generatorsIn(dark, tiles);
+    expect(found).toHaveLength(1);
+    dark.generators = found;
+    const there = localMetricProjection(lamp);
+    for (const x of [-90, -20, 0, 20, 90])
+      expect(suppliedAt(dark, there.from([x, 0]), START + 60_000), `${x}`).toBe(true);
+    expect(suppliedAt(dark, there.from([110, 0]), START + 60_000)).toBe(false);
+    // No light falls out where only a tile ends.
+    for (const place of found[0]!.glow) {
+      const [x, y] = there.to(place);
+      expect(Math.max(Math.abs(x) - 100, Math.abs(y) - 15)).toBeGreaterThan(0);
+    }
+  });
+
+  it('starts only once the light of the one before holds, or places between them would flash', () => {
+    for (let id = 1; id < 30; id++) {
+      const starts = generatorsIn(outage({ id }), town([...small, ...large, ...large.map(([x, y, w, h]): House => [x, y - 100, w, h])])).map(({ starts }) => starts); // prettier-ignore
+      expect(starts.length).toBeGreaterThan(2);
+      starts.slice(1).forEach((at, i) => expect(at - starts[i]!).toBeGreaterThanOrEqual(HOLDS_MS));
     }
   });
 

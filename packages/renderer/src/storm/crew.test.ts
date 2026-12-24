@@ -25,6 +25,9 @@ it('turns on the crew’s truck near the pole, and nowhere else', () => {
   expect(step(outage, [])).toEqual([]);
   expect(outage.beacon).toBeUndefined();
   expect(step(outage, [truck(400)])).toEqual([]);
+  // One that is still on its way home from another line doesn't count.
+  expect(step(outage, [truck(400), truck(30)])).toHaveLength(2);
+  expect(outage.beacon!.at[0]).toBeCloseTo(from([30 + CREW.ahead, 0])[0], 8);
   expect(step(outage, [truck(30)], 0, 17)).toEqual([]);
   expect(step(undefined, [truck(30)])).toEqual([]);
 });

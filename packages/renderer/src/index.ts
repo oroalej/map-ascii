@@ -2645,8 +2645,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!targets || !placement) return;
     // Lit from dusk (shaders/glyph.ts `lamps()`).
     const on = lampShow() > 0 && daylight < 0.75;
-    // In a brownout candles and flashlights are all there is to see by.
-    const beams = on && lifeAgents.length > 0 && (knobs.beams || !!outageCrowd?.lights);
+    // In a brownout candles and flashlights are all there is to see by, and the crew's light turns.
+    const beams =
+      on &&
+      lifeAgents.length > 0 &&
+      (knobs.beams || !!outageCrowd?.lights || !!currentOutage()?.beacon);
     const changed = on !== lampsShown;
     // A shop opening or closing packs the lamps again, and so does a lamp going on or off.
     const key = on ? litNow().key : '';
