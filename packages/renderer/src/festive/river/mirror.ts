@@ -19,8 +19,10 @@ const RIBBON = 2.2;
 
 /** Waves in a storm: how far from crest to crest, m, how many of those a second they run, and how much is crest. */
 const WAVES = { long: 7.5, pace: 0.42, crest: 0.3 };
-/** What their crests look like by day and by night. */
+/** What their crests look like by day and by night, and in how many steps they catch the light. */
 const FOAM: readonly [Ink, Ink] = [0x8fb4d6, 0x4f7298];
+
+const CRESTS = 8;
 
 const [NONE, STROKE, RIPPLE, BRIGHT] = [...' -~='].map((glyph) => NUMBERS[glyph.charCodeAt(0)]!) as [number, number, number, number]; // prettier-ignore
 
@@ -131,6 +133,9 @@ export class Mirror {
     const runs = stage.time * WAVES.pace;
     const [across, down] = [((wind?.dir[0] ?? 0) * stage.wide) / WAVES.long, ((wind?.dir[1] ?? 0) * stage.tall) / WAVES.long]; // prettier-ignore
     const crest = mix(mix(FOAM[0], FOAM[1], night), 0, 0.25 * (1 - gale));
+    const crests = Array.from({ length: CRESTS }, (_, i) =>
+      mix(crest, WARM, (0.75 * i) / (CRESTS - 1)),
+    );
     const [left, top] = stage.corner;
     let wave = 1;
     // Strokes a few characters long that change a row at a time: so flat water breaks up a light.
@@ -154,13 +159,14 @@ export class Mirror {
       if (rough && long !== of) {
         // A few characters of it at a time, and nowhere in a straight line.
         const [c, r] = [(((col + row * 2) >> 2) << 2) - row * 2 + (left & 0xffff), row + (top & 0xffff)]; // prettier-ignore
-        const at = c * across + r * down - runs + 0.45 * Math.sin(c * 0.09 - r * 0.21);
+        const bend = c * 0.014 - r * 0.033;
+        const at = c * across + r * down - runs + 1.6 * Math.abs(bend - Math.floor(bend) - 0.5);
         wave = at - Math.floor(at);
       }
       of = long;
       const grain = stroke + own[i]!;
       if (rough && wave < WAVES.crest * gale && grain < 0.72) {
-        put(at, grain < 0.2 ? BRIGHT : RIPPLE, lit < 0.06 ? crest : mix(crest, WARM, Math.min(0.75, lit)), AFLOAT); // prettier-ignore
+        put(at, grain < 0.2 ? BRIGHT : RIPPLE, crests[Math.min(CRESTS - 1, Math.floor(lit * CRESTS))]!, AFLOAT); // prettier-ignore
         continue;
       }
       if (lit < 0.06) {
