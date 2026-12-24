@@ -159,6 +159,24 @@ it('is heard by a few sounds, soft music only by night, and nothing far above', 
   expect(of({ ...evening, zoom: 13 })).toEqual([]);
 });
 
+it('says and feels something with each click, and now and then by itself', () => {
+  const part = undas();
+  const told = (time: number) => part.bubbles!({ ...evening, time });
+  show(evening, part);
+  // Between two of their own.
+  expect(told(15)).toEqual([]);
+  const middle = lngLatIn(yard, [30, 40]);
+  part.tap!({ at: middle, placed: 'candle' }, { ...evening, time: 14 });
+  expect(told(15)).toMatchObject([{ topic: 'undas', at: [middle[0], middle[1]] }]);
+  part.tap!({ at: familyOf(yard, () => true), ground: 'building' }, { ...evening, time: 24 });
+  expect(told(25)).toMatchObject([{ mood: 'pray' }]);
+  const [first, same, other] = [told(27.1), told(29), told(36.1)].map((all) => all.at(-1)!);
+  expect(first!.id).toBe(same!.id);
+  expect(other!.id).not.toBe(first!.id);
+  part.clear!();
+  expect(told(42)).toEqual([]);
+});
+
 it('tells the legend what is on the screen, and leaves a row the season has to the season', () => {
   const part = undas();
   show(evening, part);
@@ -176,4 +194,6 @@ it('cleans and paints on the eve, and has no blessing yet', () => {
   expect(part.seen!(eve)).not.toContain('undas-blessing');
   const doing = new Set(yard.sites.map((n) => doingOf(yard.graves[n]!.own, hourOf(eve))));
   expect(doing).toContain('paints');
+  expect(part.sounds!(eve).map(({ of }) => of)).toContain('undas-broom');
+  expect(part.sounds!(at(10)).map(({ of }) => of)).not.toContain('undas-broom');
 });

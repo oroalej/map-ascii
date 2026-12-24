@@ -2,8 +2,9 @@
  * What clicks do among the graves: a candle whose flame goes from grave to grave, a family that prays
  * in a ring of small lights, and flowers which somebody takes from a stand to a grave.
  */
-import { MERCATOR_METERS } from '@atlas/shared';
+import { MERCATOR_METERS, type EmojiMood } from '@atlas/shared';
 import { clamp, ease, mix, On, type Stage } from '../../scenes/stage';
+import type { FestiveBubble } from '../bubbles';
 import type { LngLat } from '../types';
 import { along, type Alley } from './alley';
 import { flameInk, GIFT, standOf, type Field, type Gifts } from './field';
@@ -20,7 +21,11 @@ const PRAYS = { lasts: 11, candles: 14, around: 2.7 };
 /** How fast somebody goes with flowers, m/s, how far at most, m, and how long they kneel there, s. */
 const LAYS = { pace: 2.1, far: 16, kneels: 2.4 };
 const BURST = 1.3;
+/** How long a word or a mood hangs over somebody, s. */
+export const SAYS = 3.6;
 
+type Told = { yard: Yard; at: Place; from: number; what: Said };
+type Said = { topic: 'undas'; turn: number } | { mood: EmojiMood };
 type Wave = { yard: Yard; at: Place; from: number; reach: number; graves: { n: number; due: number }[] }; // prettier-ignore
 type Prayer = { yard: Yard; at: Place; from: number };
 type Errand = { yard: Yard; stand: Stand; grave: number; way: Place[]; ends: number[]; from: number; laid: boolean }; // prettier-ignore
@@ -41,6 +46,9 @@ export class Answers {
   private waves: Wave[] = [];
   private prayers: Prayer[] = [];
   private errands: Errand[] = [];
+  private told: Told[] = [];
+  /** Each click has another of the pack's lines. */
+  private turns = 0;
 
   /** Lights a candle at a place, and everyone passes the flame on. */
   light(yard: Yard, at: Place, wide: number, now: number) {
@@ -50,10 +58,14 @@ export class Answers {
       return far < reach ? [{ n, due: far / PASSES.pace }] : [];
     });
     this.waves.push({ yard, at, from: now, reach, graves });
+    this.say(yard, at, now);
   }
   pray(yard: Yard, at: Place, now: number) {
     this.prayers = this.prayers.filter(({ at: other }) => Math.hypot(at[0] - other[0], at[1] - other[1]) > 1); // prettier-ignore
     this.prayers.push({ yard, at, from: now });
+    // They fold their hands, and then somebody says a word aloud.
+    this.say(yard, at, now, 'pray');
+    this.say(yard, at, now + SAYS + 0.6);
   }
   /** Sends somebody from a stand to a grave that has no flowers from here yet. */
   send(yard: Yard, stand: Stand, alley: Alley, now: number) {
@@ -73,7 +85,24 @@ export class Answers {
     const ends = [0];
     for (let i = 1; i < way.length; i++)
       ends.push(ends[i - 1]! + Math.hypot(way[i]![0] - way[i - 1]![0], way[i]![1] - way[i - 1]![1])); // prettier-ignore
+    this.say(yard, [stand.x, stand.y], now, 'love');
+    this.say(yard, foot, now + ends.at(-1)! / LAYS.pace + 0.4);
     this.errands.push({ yard, stand, grave, way, ends, from: now, laid: false });
+  }
+
+  private say(yard: Yard, at: Place, from: number, mood?: EmojiMood) {
+    this.told.push({ yard, at, from, what: mood ? { mood } : { topic: 'undas', turn: this.turns++ } }); // prettier-ignore
+  }
+  /** What is said and felt because of a click, the newest first. */
+  bubbles(now: number): FestiveBubble[] {
+    this.told = this.told.filter(({ from }) => now - from < SAYS);
+    return this.told
+      .filter(({ from }) => from <= now)
+      .sort((a, b) => b.from - a.from)
+      .map(({ yard, at, from, what }) => ({
+        ...{ id: `undas/${from.toFixed(2)}/${at[0].toFixed(1)}`, at: lngLatIn(yard, at) },
+        ...what,
+      }));
   }
 
   /** 0-1: how deep whoever stands at a place of the stage bows. */
@@ -116,6 +145,7 @@ export class Answers {
     this.waves = [];
     this.prayers = [];
     this.errands = [];
+    this.told = [];
   }
   /** Whether a family prays now, and where. */
   get praying() {

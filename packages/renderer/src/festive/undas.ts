@@ -3,15 +3,18 @@
  * (people.ts), and what clicks light and lay there (answers.ts), in the cemeteries that the tiles have
  * (ground.ts), by the hours of the city's season (hours.ts).
  */
+import type { EmojiMood } from '@atlas/shared';
 import type { LifeTile } from '../life/simulate';
 import type { Stage } from '../scenes/stage';
 import { alleyOf, along } from './undas/alley';
-import { Answers, lngLatIn, placeIn } from './undas/answers';
+import { sample } from '../life/random';
+import { Answers, lngLatIn, placeIn, SAYS } from './undas/answers';
 import { Field } from './undas/field';
 import { inside, yardsOf, type Place, type Yard } from './undas/ground';
 import { hourOf, type Hour } from './undas/hours';
 import { Layer } from './undas/layer';
 import { blesses, comes, doingOf, moving, priestAt, resting, SITE, standsOf, THINGS } from './undas/people'; // prettier-ignore
+import type { FestiveBubble } from './bubbles';
 import type { FestiveClick, Festivity, FestiveFrame, FestiveSound } from './types';
 
 export type UndasSound =
@@ -20,7 +23,8 @@ export type UndasSound =
   | 'undas-guitar'
   | 'undas-blessing'
   | 'undas-bell'
-  | 'undas-vendor';
+  | 'undas-vendor'
+  | 'undas-broom';
 /** A flame goes from grave to grave, one by the map's own candle; a family prays; somebody takes flowers. */
 export type UndasTap = 'undas-candle' | 'undas-flame' | 'undas-prayer' | 'undas-flowers';
 export type UndasSeen =
@@ -33,15 +37,24 @@ const NEAR = { grave: 3.2, family: 2.6, stand: 2.2 };
 /** The chapel's bell: three strokes so far apart, each time, s. */
 const BELL = { every: 47, strokes: 3, apart: 2.7 };
 /** How often a vendor calls, s. */
-const CALLS = 23;
+const CALLS = 23,
+  SWEEPS = 6.5;
+/** Now and then a family says or feels something by itself: every so many s. */
+const TELLS = 9;
 /** How often a second those who stay at a grave are drawn anew. */
 const STIRS = 3;
+
+/** What one sees of them by what they do; whoever is at the grave itself says a word, or prays. */
+const MOODS: Partial<Record<ReturnType<typeof doingOf>, EmojiMood>> = {
+  ...{ paints: 'working', sweeps: 'working', camps: 'relaxed', eats: 'yummy', plays: 'music' },
+};
 
 export function undas(): Festivity {
   let known: readonly LifeTile[] = [];
   let yards: Yard[] = [];
   let wide = 1;
   let last: Stage | undefined;
+  let told: { turn: number; bubble: FestiveBubble } | undefined;
   const crowd = new Layer();
   const field = new Field();
   const answers = new Answers();
@@ -148,6 +161,8 @@ export function undas(): Festivity {
       if (answers.praying?.yard === yard) say('undas-family', answers.praying.at);
       const player = hour.night > 0.5 && closest(yard, here, hour, (own) => doingOf(own, hour) === 'plays'); // prettier-ignore
       if (player) say('undas-guitar', player.at);
+      const sweeper = hour.eve && closest(yard, here, hour, (own) => doingOf(own, hour) === 'sweeps'); // prettier-ignore
+      if (sweeper) say('undas-broom', sweeper.at, { id: Math.floor(time / SWEEPS), age: time % SWEEPS }); // prettier-ignore
       const alley = alleyOf(yard);
       if (alley && blesses(hour)) {
         const { x, y } = along(alley, priestAt(frame, alley).gone);
@@ -195,6 +210,38 @@ export function undas(): Festivity {
       return out;
     },
 
-    clear: () => answers.clear(),
+    bubbles(frame) {
+      const { time, bounds } = frame;
+      const out = answers.bubbles(time);
+      const turn = Math.floor(time / TELLS);
+      if (wide >= THINGS || time % TELLS > SAYS) return out;
+      if (told?.turn !== turn) {
+        const [west, south, east, north] = bounds;
+        const hour = hourOf(frame);
+        const there = grounds(frame).flatMap((yard) =>
+          yard.sites.flatMap((n) => {
+            const grave = yard.graves[n]!;
+            if (!comes(grave, hour)) return [];
+            const at = lngLatIn(yard, [grave.x - grave.dy * SITE, grave.y + grave.dx * SITE]);
+            const [lng, lat] = at;
+            return lng > west && lng < east && lat > south && lat < north ? [{ at, own: grave.own }] : []; // prettier-ignore
+          }),
+        );
+        const one = there[Math.floor(sample(turn, 1, 671) * there.length)];
+        if (!one) return out;
+        const mood = MOODS[doingOf(one.own, hour)] ?? (turn & 1 ? 'pray' : undefined);
+        const at = { id: `undas/by-itself/${turn}`, at: one.at };
+        told = {
+          turn,
+          bubble: mood ? { ...at, mood } : { ...at, topic: 'undas', turn: turn >> 1 },
+        };
+      }
+      return [...out, told.bubble];
+    },
+
+    clear() {
+      answers.clear();
+      told = undefined;
+    },
   };
 }

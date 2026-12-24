@@ -9,6 +9,8 @@ const BURN_H = 7;
 const LAST = 0.16;
 /** The hours of the eve in which the graves are cleaned and painted. */
 const WORK = { from: 6.5 * 60, to: 17 * 60 };
+/** And what share of the families is at it all that time: their hours are those of the feast. */
+const HANDS = 0.42;
 
 export type Hour = {
   /** What share of the graves has candles burning. */
@@ -49,12 +51,13 @@ export function hourOf(frame: FestiveFrame): Hour {
   let left = LAST;
   for (let h = 0; h < BURN_H; h++)
     left = Math.max(left, there(minutes - h * 60) * (1 - h / BURN_H));
+  const works = eve && minutes > WORK.from && minutes < WORK.to;
   return {
     // In the sun most of them wait for the evening.
     lit: (candles?.share ?? 0) * share * left * (0.25 + 0.75 * ease(0.1, 0.7, night)),
-    folk: share * there(minutes),
+    folk: works ? Math.max(HANDS, share * there(minutes)) : share * there(minutes),
     dressed: eve ? 0.1 + 0.65 * clamp((minutes - WORK.from) / (WORK.to - WORK.from)) : 0.85,
-    eve: eve && minutes > WORK.from && minutes < WORK.to,
+    eve: works,
     night,
     minutes,
   };

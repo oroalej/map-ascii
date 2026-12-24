@@ -20,6 +20,7 @@ export const UNDAS_HEARD: FestiveVoices<UndasSound> = {
   'undas-blessing': { loop: 'rosary', gain: 0.55 },
   'undas-bell': { shot: 'graveBell' },
   'undas-vendor': { shot: 'vendorCall', gain: 0.7 },
+  'undas-broom': { shot: 'broom', gain: 0.8 },
 };
 export const UNDAS_TAPS: FestiveAnswers<UndasTap> = {
   'undas-candle': [{ name: 'matchStrike' }, { name: 'graveBell', after: 0.45, gain: 0.8, rate: 1.5 }], // prettier-ignore
