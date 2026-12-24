@@ -352,19 +352,26 @@ it('prints over the map only those that glide, once their program has linked', (
         : (all as never)[name],
   });
   const frame = frameOf([car(0, 0), agent(0, 6, {}), car(9, 0, { parked: true })]);
-  const print = () => {
+  const print = (over: boolean) => {
     drawMoving(counting, programs, targets, frame);
     calls.mockClear();
-    printMoving(counting, programs, frame, { u_paper: 'given' });
+    vi.mocked(setChangedUniforms).mockClear();
+    printMoving(counting, programs, frame, { u_paper: 'given' }, over);
     return calls.mock.calls;
   };
-  expect(print()).toEqual([]);
+  const given = () => vi.mocked(setChangedUniforms).mock.calls.map(([, values]) => values);
+  expect(print(false)).toEqual([]);
+  expect(print(true)).toEqual([]);
   glide();
-  expect(print()).toEqual([[2]]);
-  expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({
-    u_clears: false,
-    u_paper: 'given',
-  });
+  // Whoever is on foot stays under the map's names, and vehicles go over them.
+  expect(print(false)).toEqual([[1]]);
+  expect(given()).toMatchObject([{ u_clears: false, u_paper: 'given', u_over: false }]);
+  // One that is parked is among the ground's characters, and is printed once more for the names' sake.
+  expect(print(true)).toEqual([[1], [1]]);
+  expect(given()).toMatchObject([
+    { u_clears: false, u_paper: 'given', u_over: true, u_stands: true },
+    { u_over: true, u_stands: false },
+  ]);
 });
 
 /** A vehicle that heads so many degrees clockwise from facing right. */

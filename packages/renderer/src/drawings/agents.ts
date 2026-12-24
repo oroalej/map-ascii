@@ -342,6 +342,8 @@ type Sheet = {
   /** Those that glide in this frame, from which instance on and how many, once they are laid out. */
   tray?: Tray;
   gliding: { from: number; count: number };
+  /** Which of those are printed under the map's names and which over them, and what is parked. */
+  prints: Record<'under' | 'over' | 'parked', Span[]>;
   /** Every drawing made so far, and where the next one goes. */
   slots: Map<string, Slot>;
   next: { x: number; y: number; tallest: number };
@@ -404,6 +406,7 @@ const sheetOf = (gl: GL, info: ProgramInfo): Sheet => {
     vao,
     bytes: 0,
     gliding: { from: 0, count: 0 },
+    prints: { under: [], over: [], parked: [] },
     slots: new Map(),
     next: { x: 0, y: 0, tallest: 0 },
   };
@@ -2212,6 +2215,8 @@ let bodies = new Uint32Array(0);
 const placeOf = (one: number) =>
   [Math.round(list[one * STRIDE]!), Math.round(list[one * STRIDE + 1]!)] as const;
 const flagsOf = (one: number) => list[one * STRIDE + 9]!;
+/** Whether it is a parked vehicle. */
+const isParked = (one: number) => !!(flagsOf(one) & Flag.off) && !!(flagsOf(one) & CellBit.vehicle);
 /**
  * Who of the frame's instances shows, in the order to draw them; and the vehicles to draw once more
  * `over` the people who are partly under them. Whoever has their middle under one is not to be
@@ -2301,6 +2306,8 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
     for (const body of [false, true])
       groups.push(kept.filter((one) => !stands[one] && solid[one] === body && !flies(one)));
   groups.push(birds);
+  // Vehicles that are parked have their places already, but names lie over those.
+  if (glide) groups.push(kept.filter((one) => stands[one] && isParked(one)));
   if (glide) seat(gl, sheet, groups, frame);
   const total = groups.reduce((sum, group) => sum + group.length, 0) * STRIDE;
   if (sorted.length < total) sorted = new Float32Array(Math.max(total, list.length));
@@ -2372,7 +2379,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   };
 
   if (sheet.gliding.count) {
-    paint(3, true, 5);
+    paint(3, true, 6);
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame.framebuffer);
     gl.viewport(0, 0, ...frame.slots);
   }
@@ -2392,8 +2399,9 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   else paint(3);
 };
 
+type Span = { from: number; end: number };
 /** From which instance on one of the groups is, and where it ends. */
-const spanOf = (groups: readonly (readonly number[])[], group: number) => {
+const spanOf = (groups: readonly (readonly number[])[], group: number): Span => {
   const from = groups.slice(0, group).reduce((sum, { length }) => sum + length, 0);
   return { from, end: from + groups[group]!.length };
 };
@@ -2409,10 +2417,12 @@ function drawFrom(gl: GL, from: number, count: number) {
 
 /** Gives those that glide their places on the tray, and finds who of them hides whom. */
 function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }: DrawingFrame) {
-  const [, still, , others, vehicles, birds] = groups as [number[], number[], number[], number[], number[], number[]]; // prettier-ignore
+  const [, still = [], , others = [], vehicles = [], birds = [], parked = []] = groups;
   const from = spanOf(groups, 3).from;
-  const all = [...others, ...vehicles, ...birds];
+  const all = [...others, ...vehicles, ...birds, ...parked];
   sheet.gliding = { from, count: all.length };
+  const [people, over, flying, stood] = [3, 4, 5, 6].map((group) => spanOf(groups, group));
+  sheet.prints = { under: [people!, flying!], over: [over!], parked: [stood!] };
   if (!all.length) return;
   // Front to back.
   const front = [birds, vehicles, still, others].flatMap((group) => [...group].reverse());
@@ -2439,8 +2449,11 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }:
   sheet.tray = readyTray(gl, sheet.tray, rows, behind);
 }
 
-/** Those that glide, over the printed map: their characters are in between the ground's. */
-export const printMoving: Printing = (gl, programs, frame, given) => {
+/**
+ * Those that glide, over the printed map: their characters are in between the ground's. Vehicles go
+ * `over` its names, all the others under them.
+ */
+export const printMoving: Printing = (gl, programs, frame, given, over) => {
   const info = programs.optional?.get('agents')?.info;
   const glide = programs.optional?.get('glide')?.info;
   const sheet = info && sheets.get(info);
@@ -2448,18 +2461,25 @@ export const printMoving: Printing = (gl, programs, frame, given) => {
   gl.bindVertexArray(sheet.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, sheet.buffer);
   gl.useProgram(glide.program);
-  setChangedUniforms(
-    glide,
-    {
-      ...given,
-      u_clears: false,
-      u_movers: sheet.tray!.texture,
-      u_canvas: [frame.view.width, frame.view.height],
-    },
-    programs.fullUniforms,
-  );
   gl.enable(gl.BLEND);
   gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-  drawFrom(gl, sheet.gliding.from, sheet.gliding.count);
+  for (const which of over ? (['parked', 'over'] as const) : (['under'] as const)) {
+    const spans = sheet.prints[which].filter(({ from, end }) => end > from);
+    if (!spans.length) continue;
+    setChangedUniforms(
+      glide,
+      {
+        ...given,
+        u_clears: false,
+        u_over: over,
+        u_stands: which === 'parked',
+        u_movers: sheet.tray!.texture,
+        u_canvas: [frame.view.width, frame.view.height],
+      },
+      programs.fullUniforms,
+    );
+    for (const { from, end } of spans) drawFrom(gl, from, end - from);
+  }
   gl.disable(gl.BLEND);
+  gl.bindVertexArray(null);
 };

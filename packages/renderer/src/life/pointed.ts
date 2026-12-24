@@ -27,6 +27,13 @@ export function parasolsOn(targets: object): Map<number, Parasol> {
   return found;
 }
 
+/** Whether a name lies over whoever is at a point: over all but vehicles (drawings/agents.ts). */
+export function nameHides(point: readonly [number, number], frame: LifeSurfaceFrame): boolean {
+  if (!frame.labelsCover(point)) return false;
+  const { agent } = pointedAgent(point, frame);
+  return !agent || agent.kind === 'boat' || !(agent.vehicle || agent.kind === 'train');
+}
+
 const part = (at: number, cell: number, count: number) =>
   Math.min(count - 1, Math.max(0, Math.floor((at - cell) * count)));
 

@@ -91,12 +91,16 @@ export type Drawing = (
   frame: DrawingFrame,
 ) => void;
 
-/** Draws over the printed map, with what the print was `given` (ascii.ts). */
+/**
+ * Draws over the printed map, with what the print was `given` (ascii.ts): those who are under its names,
+ * or the vehicles, which go `over` them.
+ */
 export type Printing = (
   gl: GL,
   programs: Programs,
   frame: DrawingFrame,
   given: Record<string, unknown>,
+  over: boolean,
 ) => void;
 
 /** What `drawingGlsl` asks for. */
