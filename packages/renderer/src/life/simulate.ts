@@ -9130,6 +9130,7 @@ export class TileLife {
           if (backing) {
             m.roadBackoff = undefined;
             this.cornered.set(m, this.time);
+            this.turnsAfter.delete(m);
             this.makeRoomBehind(i);
           }
         } else if (m.kind === 'vehicle') this.clearPastCurve(m);
@@ -9679,6 +9680,8 @@ export class TileLife {
    * to where it can (`turnsAfter`).
    */
   private backUpToTurn(m: Mover, guard: GroundGuard, owns: StepPass['owns']) {
+    // Not again right after something behind it was in the way: steering out may do meanwhile.
+    if (this.time - (this.cornered.get(m) ?? -Infinity) < MEET.retry) return;
     const before = snapshotMover(m);
     // Each place is compared only with itself: the way there is checked as it goes.
     const fits = () => {
