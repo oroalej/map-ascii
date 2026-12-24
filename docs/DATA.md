@@ -9,7 +9,7 @@ The pipeline and schemas are city-agnostic. Each city gives its inputs through a
 | OpenStreetMap (Overpass API or the Geofabrik extract for the city's country) | Roads, buildings, water, landuse, POIs, admin boundaries | ODbL — attribution "© OpenStreetMap contributors" required; derived databases must stay ODbL | Primary modern layer |
 | [Overture Maps](https://docs.overturemaps.org/attribution/) buildings: Google Open Buildings, Microsoft ML Buildings | Buildings OSM lacks (`open_buildings` in the city config) | ODbL (Google's set is CC BY 4.0) — credited under Sources | Machine-mapped outlines from imagery: no names, heights or dates. Not Google Maps, whose terms don't allow tracing or extracting its content |
 | OpenHistoricalMap | Dated historical features | CC0 | Check coverage for each city; contribute back |
-| Copernicus DEM GLO-30 (or SRTM) | Terrain shading at Region level | Copernicus: free with attribution | Global coverage |
+| Copernicus DEM GLO-90 | Terrain shading at Region level; how high the ground lies under a mountain's clouds (`<city>.relief.json`) | Copernicus: free with attribution | Global coverage |
 | Esri World Imagery Wayback | Satellite snapshots by year (~2014+) | Esri terms — verify that deriving ASCII underlays is allowed before shipping; otherwise use Sentinel-2 | Timeline underlay; tracing curated trees and land cover that OSM lacks (`landcover/`, credited in the attribution; same terms check) |
 | Sentinel-2 (Copernicus) | Satellite underlay 2015+ | Free with attribution | 10 m resolution; district-level only |
 | Landsat (USGS) | The outline of a town in years no built-up data covers (Naga: 1976) | Public domain; credit "image courtesy of the U.S. Geological Survey" | 60 m before 1982, then 30 m: an outline, never single buildings |
@@ -83,6 +83,9 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - Snap hospital and station centroids within 120 m against complete source polylines. Keep source road identity, cumulative interior progress, canonical tangent and signed side; thin building targets to one per 100 m cell within 30 m of a road.
    - Fail for missing configured targets. Write validated `<city>.emergency.json` with delta/varint geometry and a 32 KiB gzip cap. Re-running `--from 08` uses current merged intermediates and changes only this file.
    - When an opted-in expanded territory exceeds that cap, keep every service target and select building destinations across the city. Retain shortest directed paths in both directions between those destinations and each service location, plus shortest hospital routes from retained road endpoints. Use the decoded codec's rounded costs, preserve one-way permissions and complete admitted edge shapes, and omit roads that none of these routes use. Packs without the boundary flag retain their existing graph policy.
+
+9. **`09-relief`**
+   - Skip packs without `climate.mountain`. Average the DEM onto cells of about 1/480° (230 m) that divide the `regionBounds` of `<city>.meta.json` exactly, and write validated `<city>.relief.json`: `bounds`, `cols`, `rows`, `unit` (10 m, more only for ground above 2,550 m) and `heights` (0–255 of them, row by row from the north-west; sea and missing data are 0). `reliefAt` (`packages/shared/src/relief.ts`) reads it. It needs no intermediates, so `--from 09` runs from the published tiles and the DEM alone.
 
 Required CLI tools: `tippecanoe`, `gdal`, and optionally `osmium-tool` and the `pmtiles` CLI. Document the install steps in `packages/data/README.md`. Consider a Dockerfile so the pipeline is reproducible.
 
@@ -211,6 +214,24 @@ City {                           // cities/<slug>/city.json
     // Showers on a live wind (SPEC.md §4 "Showers"): days with rain in each month as the source
     // counts them, January first. Without it, it rains only in a storm.
     showers?: { rainyDays: number[]; source: string };
+    // The mountain that clouds gather on (packages/shared/src/mountain.ts); step 09 makes the relief it needs.
+    mountain?: {
+      name: LocalizedText; altNames?: string[]; // what search finds it by
+      view: { lat: number; lng: number; zoom: number }; // where the map goes to show it
+      foot: number; // from this height on, m, people live on its slopes and talk of its clouds
+      clouds: {
+        hours: [hour: number, share: number, base: number][]; // share of the slopes in cloud, 0–1, and how low they come, m
+        months: number[]; // twelve factors on the share, 0–1
+        cap: number[]; // twelve shares that stay on the top all day, 0–1
+      };
+      // It rains there, and a river in the city rises from it (SPEC.md §4 "Rain on the mountain"). It
+      // needs `rivers` below, which has the tiles' banks laid.
+      rain?: {
+        river: { name: LocalizedText; view: { lat: number; lng: number; zoom: number } }; // where to watch it
+        source: string; notes?: string;
+      };
+      source: string; notes?: string;
+    };
     // Which looks (SPEC.md §4 "Finer surfaces") trees of unknown kind take: weights, any scale, at least
     // one above 0. Illustrative unless a survey backs it, and `source` says which.
     trees?: {
@@ -656,18 +677,18 @@ The content validator loads the optional catalog and fails on malformed or incom
 
 A scene may be said in other words. `also` holds one list per turn, each with up to six other wordings (an empty list for a turn without any), in every language of the catalog. One wording of each turn is taken on its own, so each has to fit every wording of the turns around it.
 
-`mood-words.json`, optional and beside `dialogue.json`, holds the short words that go with a mood: `sources`, and `words`, a list of sets. A set names the `moods` and `subjects` (`person`, `driver`, `dog`, `cat`, `bird`) it is for, optionally only one `figure` (`adult` or `child`) or only the drivers of some `rides`, only somebody with one of some `traits`, only an answer `to` somebody else in one of some moods, or only a driver `bound` for one end of `life.routes`, and 1–40 `lines` of at most 32 characters in English and every language of the city. A mood without words shows as an emoji. A city needs a `dialogue.json` for it.
+`mood-words.json`, optional and beside `dialogue.json`, holds the short words that go with a mood: `sources`, and `words`, a list of sets. A set names the `moods` and `subjects` (`person`, `driver`, `dog`, `cat`, `bird`, or by itself and only `cloudy` or `raining`, `cloud`) it is for, optionally only one `figure` (`adult` or `child`) or only the drivers of some `rides`, only somebody with one of some `traits`, only an answer `to` somebody else in one of some moods, or only a driver `bound` for one end of `life.routes`, and 1–40 `lines` of at most 32 characters in English and every language of the city. A mood without words shows as an emoji. A city needs a `dialogue.json` for it.
 
 `life.routes` in `city.json`, optional, says where jeepneys, tricycles and buses go back and forth, so that waiting drivers can call it out: `ends` (`id`, `at` as `[lng, lat]`, `source`) and `lines` (`id`, `modes`, two `ends`, `source`). It steers nobody. The words are the `bound` sets of `mood-words.json`, and validation rejects a `bound` or a `seasons` id the city doesn't have.
 
-Scenes may add a `profile` (scene category), `delivery`, `speakers` (one zero-based participant slot per turn), and `conditions`. Conditions match nearby anchor kinds (also `market`, `worship`, `school` and `river`), simulated weather, participant age mix and service/ball events. `hours` (`[from, to]` in minutes, past midnight if need be), `weekdays` (0 is Sunday) and `months` or `seasons` (the pack's season ids; either will do) say when a line fits, and `trait` that participant 0 is like that. A `times` scene needs one of the first four, a `character` scene a `trait`. `ends` names the mood both show once an exchange is over. Metadata is optional for existing packs. Profiled scripts require explicit speaker roles and a compatible mechanism; vendor orders have two short exchange turns, while thanks may be a one-line utterance by the vendor. An utterance may use slot 1 without inventing a reply. Worker choices carry metadata, never localized strings. Naga has 538 scenes (264 utterances and 274 exchanges) beside its peddler calls and event cheers, in complete Bikol/English/Tagalog and with no duplicate complete native scripts. Catalogs accept 1–800 entries, including optional peddler calls. Taps reuse the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps) through a request-only adapter without adding a duplicate catalog line. Content and reachability tests declare bare city-pack globs, so `pnpm test:related` selects them after JSON edits. Naga's `dialogue-review.md` documents composed wording, provenance and the outstanding native-speaker review.
+Scenes may add a `profile` (scene category), `delivery`, `speakers` (one zero-based participant slot per turn), and `conditions`. Conditions match nearby anchor kinds (also `market`, `worship`, `school` and `river`), simulated weather, participant age mix and service/ball events. `hours` (`[from, to]` in minutes, past midnight if need be), `weekdays` (0 is Sunday) and `months` or `seasons` (the pack's season ids; either will do) say when a line fits, and `trait` that participant 0 is like that. `clouds` lists what the clouds on the pack's mountain do for somebody on its slopes, any of `gathering`, `covered`, `thinning`, `few` and `inside` (one of them); it needs `climate.mountain`. `mountainRain` lists what rain on that mountain has come to, for anybody in the city, any of `darkening`, `raining`, `rising`, `high` and `sinking`; it needs `climate.mountain.rain`. Peddler calls and cheers can't have either. A `times` scene needs one of the first four, a `character` scene a `trait`, a `weather` scene at least one of `weather`, `clouds` and `mountainRain`. `ends` names the mood both show once an exchange is over. Metadata is optional for existing packs. Profiled scripts require explicit speaker roles and a compatible mechanism; vendor orders have two short exchange turns, while thanks may be a one-line utterance by the vendor. An utterance may use slot 1 without inventing a reply. Worker choices carry metadata, never localized strings. Naga has 574 scenes (283 utterances and 291 exchanges) beside its peddler calls and event cheers, in complete Bikol/English/Tagalog and with no duplicate complete native scripts. Catalogs accept 1–800 entries, including optional peddler calls. Taps reuse the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps) through a request-only adapter without adding a duplicate catalog line. Content and reachability tests declare bare city-pack globs, so `pnpm test:related` selects them after JSON edits. Naga's `dialogue-review.md` documents composed wording, provenance and the outstanding native-speaker review.
 
 ## 9. Publishing tiles
 
 Changes to lazy facts, drawings or tours require regeneration and publication, including updated `tiles.lock.json` entries for all three UI sidecars. Run `pnpm data:build -- --city <slug> --offline` (or `--from 04` when preceding intermediates exist), then `pnpm data:publish -- --city <slug>`, and commit the lock. Verify the locked downloads, not unlisted local outputs. Dialogue and city-Life configuration remain inline and still require a web build.
 
 
-`data:publish` includes `<slug>.emergency.json` with other `<slug>.*` outputs. A committed emergency file can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand.
+`data:publish` includes `<slug>.emergency.json` and `<slug>.relief.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand.
 
 Generated files are gitignored (never commit tiles), so builds get them from GitHub releases instead:
 
