@@ -73,6 +73,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   // Only the next vehicle or two: traffic farther off would add up to a drone.
   car: 80,
   wade: 70,
+  generator: 60,
   tricycle: 110,
   motorcycle: 110,
   diesel: 120,

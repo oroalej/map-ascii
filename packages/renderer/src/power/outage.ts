@@ -1,5 +1,7 @@
 /** A brownout: the block that has no power, and where in it the lights are out just now (SPEC.md §4). */
 import { project } from '../camera';
+import { suppliedAt, type Generator } from './generators';
+import type { Beacon } from './beacon';
 
 type LngLat = readonly [number, number];
 
@@ -26,10 +28,22 @@ export type Outage = {
   back?: number;
   /**
    * Where a storm brought down its line, and when: it is dark until somebody has mended that
-   * (storm/cuts.ts). `tended`: they are at it, by a lamp of their own.
+   * (storm/cuts.ts). `tended`: they are at it, by a lamp of their own. `wire`: how it lies in the
+   * street (storm/wire.ts), and `spat`: when it last did, ms.
    */
-  fault?: { at: LngLat; since: number; tended?: boolean };
+  fault?: { at: LngLat; since: number; tended?: boolean; wire?: FallenWire; spat?: number };
+  /** The buildings in the block that make their own light until the power is back. */
+  generators?: readonly Generator[];
+  /** What turns on the roof of the crew's truck, and lights the street round it (storm/crew.ts). */
+  beacon?: Beacon | undefined;
 };
+
+/**
+ * A line that is down, m east and south of its pole: which way it lies along its street, as a unit
+ * vector, and the middle of that from beside the pole on, a point every meter; how long it is, and how
+ * far the middle of the street is from the pole.
+ */
+export type FallenWire = { toward: LngLat; way: readonly LngLat[]; length: number; street: number };
 
 export const OUTAGE = {
   /** The dark is over the whole block this soon, ms. */
@@ -55,5 +69,6 @@ export function outNow({ block, since, back }: Outage, order: number, now: numbe
   if (now < since + (order / 255) * OUTAGE.darkMs) return false;
   return back === undefined || now < back + backAfter(block, order);
 }
+/** The same of a place, where there may be a generator. */
 export const outAt = (outage: Outage, at: LngLat, now: number) =>
-  outNow(outage, orderAt(outage.block, at), now);
+  outNow(outage, orderAt(outage.block, at), now) && !suppliedAt(outage, at, now);

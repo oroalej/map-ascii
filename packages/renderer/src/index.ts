@@ -3260,7 +3260,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           report: reportOutage,
           crackled: ([lng, lat]) => emit('interact', { kind: 'sparks', lng, lat }),
         });
-        sights = new storm.Sights([new storm.Whirls(), new storm.Rafts()]);
+        sights = new storm.Sights([
+          new storm.Whirls(),
+          new storm.Rafts(),
+          new storm.Wire(),
+          new storm.Generators(),
+          new storm.CrewLight(),
+        ]);
         drawDirty = true;
       },
       // It rains, and no more than that.
@@ -3317,6 +3323,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       gustOffset,
       anchor: sky,
       streets: streetsAround,
+      agents: lifeAgents,
       outage: power?.outage,
     });
   };
@@ -5123,6 +5130,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         ...folklorePacket.sprites
           .filter((sprite) => sprite.kind === 'ghost' && sprite.alpha > 0.2)
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
+        ...(power?.running() ?? []),
       ],
       cover: classShares,
       nearby: classesAround(),

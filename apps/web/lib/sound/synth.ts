@@ -42,6 +42,7 @@ export const LOOP_NAMES = [
   'pond',
   'flood',
   'wade',
+  'generator',
   'homes',
   'schoolyard',
   'lesson',
