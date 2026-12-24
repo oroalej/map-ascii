@@ -43,8 +43,13 @@ export function cloudDepth(
   const near = 1 - ramp(characterMeters(camera), FAR);
   return daylight * near * broken;
 }
-const depthOf = ({ view, weather, daylight, focused }: DrawingFrame) =>
-  focused ? 0 : cloudDepth(view.camera, weather, daylight);
+/** A low sun shines in under the clouds (gold.ts): so much of their shadows is left, by its altitude. */
+const UNDER = { left: 0.35, sun: [5, 13] } as const;
+const depthOf = ({ view, weather, daylight, focused, sunAt }: DrawingFrame) =>
+  focused
+    ? 0
+    : cloudDepth(view.camera, weather, daylight) *
+      (UNDER.left + (1 - UNDER.left) * ramp(sunAt?.altitude ?? 90, UNDER.sun));
 
 /** What `cloudyGlsl` asks for, and where on the ground a character is, m. */
 export function cloudUniforms(frame: DrawingFrame) {

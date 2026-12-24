@@ -128,6 +128,20 @@ it('draws nothing until its program has linked', () => {
   expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({ u_shake: [2, -1] });
 });
 
+it('lets a low sun shine in under the clouds', () => {
+  const info = { program: 'clouds', uniformSetters: {} };
+  programs.optional = new Map([['ascii-clouds', { info }]]);
+  const under = (altitude: number) => {
+    paint({ sunAt: { azimuth: 245, altitude } });
+    return vi.mocked(setChangedUniforms).mock.lastCall![1].u_cloudDepth as number;
+  };
+  expect(under(40)).toBe(1);
+  expect(under(13)).toBe(1);
+  expect(under(9)).toBeLessThan(1);
+  expect(under(2)).toBeLessThan(under(9));
+  expect(under(2)).toBeGreaterThan(0.2);
+});
+
 it('asks for no program at night, or while the legend has something in focus', () => {
   expect(paint({ daylight: 0 })).toBe(false);
   expect(paint({ focused: true })).toBe(false);

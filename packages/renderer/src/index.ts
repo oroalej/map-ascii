@@ -2659,6 +2659,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let activity: Activity = activityLevels(1);
   /** The sun the map's shadows fall from (none at night). */
   let sun: Sun | null = null;
+  /** Where it is, day or night. */
+  let sunAt: Sun | undefined;
   // Real-city crop state is the source for later field-agent behaviour.
   let crop: CropNow | undefined;
   let stormy = false;
@@ -2938,6 +2940,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cover = nextCover;
       activity = nextActivity;
       sun = nextSun;
+      sunAt = position;
       drawDirty = true;
     }
   };
@@ -4076,6 +4079,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             lighting,
             weather,
             sun,
+            sunAt,
             shadows,
             daylight,
             moon,
