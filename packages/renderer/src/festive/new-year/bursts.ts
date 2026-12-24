@@ -96,7 +96,10 @@ function sheetsOf(stage: Stage, { kind, radius, hues: [ink, second] }: Shot): Sh
 }
 
 /** What a spark looks like as it burns down. */
-const headOf = (share: number) => (share < 0.55 ? '*' : share < 0.78 ? '+' : share < 0.9 ? "'" : '.'); // prettier-ignore
+const headOf = (share: number, far: boolean) =>
+  far && share < 0.17 ? '#' : share < 0.62 ? '*' : share < 0.8 ? '+' : share < 0.9 ? "'" : '.';
+/** From farther up than this, m a character, they are denser as they fly off, and their tails brighter: thin ones are lost among roofs. */
+const FAR = 2.6;
 
 /** One at its place on the stage, `wind` m/s across and down. */
 export function burst(
@@ -144,11 +147,11 @@ export function burst(
         if (stage.dice(own + n * 7, 100) < old * 0.8 + back * 0.25) continue;
         const at = far - n * step;
         const glyph = back < 0.35 ? '+' : back < 0.8 && share < 0.6 ? lean : "'";
-        stage.mark(x + dx + cos * at, y + dy + sin * at, glyph, dimmed(paint, 0.12 + 0.55 * back), On.lit); // prettier-ignore
+        stage.mark(x + dx + cos * at, y + dy + sin * at, glyph, dimmed(paint, wide > FAR ? 0.4 * back : 0.12 + 0.55 * back), On.lit); // prettier-ignore
       }
       // Some of the last ones crackle.
       const crackles = share > 0.55 && kind !== 'willow' && stage.dice(own, 200 + stage.beat(5)) < 0.12; // prettier-ignore
-      spark(stage, x + dx + cos * far, y + dy + sin * far, crackles ? '*' : headOf(share + 0.1 * loose), crackles ? 0xfff4d8 : paint, fat); // prettier-ignore
+      spark(stage, x + dx + cos * far, y + dy + sin * far, crackles ? '*' : headOf(share + 0.1 * loose, wide > FAR), crackles ? 0xfff4d8 : paint, fat); // prettier-ignore
     }
   }
   if (t < 0.3) heart(stage, x, y, Math.min(radius * 0.12, 5) * (1 - t / 0.3));

@@ -117,13 +117,14 @@ export type Flying = { shot: Shot; x: number; y: number };
 /** The light of all of them on everything round them. */
 export const lightsOf = (stage: Stage, flying: readonly Flying[]): Light[] =>
   flying.flatMap(({ shot, x, y }) => {
+    const strong = stage.wide > CLOSE ? STRONG * 1.35 : STRONG;
     const { radius, kind, hues } = shot;
     const shine = shineOf(shot);
     // From far up it is no larger than the flower itself; close by it goes down every street.
     const reach = Math.max(radius * SHINES, stage.wide * 6);
     if (shine <= 0 || !stage.sees(x, y, reach)) return [];
     const color = kind === 'willow' ? 0xffb050 : hues[0];
-    return [{ x, y, radius, reach, color, strength: STRONG * shine * ease(2, 34, radius) }];
+    return [{ x, y, radius, reach, color, strength: strong * shine * ease(2, 34, radius) }];
   });
 
 /** Draws them over everything, and their smoke where there is nothing else. */
