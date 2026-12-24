@@ -14,7 +14,7 @@ import {
   type PeddlerServing,
 } from '@atlas/shared';
 import { asciiBox } from './ascii';
-import { ASCII, FITS, isFar, TINY, treesShow } from './characters';
+import { ASCII, characterMeters, FITS, isFar, TINY, treesShow } from './characters';
 import { classId } from './classes';
 import { groundBits, isAloft, isKite } from './drawings/agents';
 import { cloudDepth } from './drawings/clouds';
@@ -26,7 +26,7 @@ import { showerOver, type Cloudburst } from './life/cloudburst';
 import { CellBit, STREETLIGHT } from './life/config';
 import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
-import { mistAt } from './life/mist';
+import { fogFrom, LOW, LOW_RING, mistAt } from './life/mist';
 import { driesAt, weedsDry } from './life/patches';
 import type { LngLatBounds } from './life/procession';
 import type { Known, VisibleAgent } from './life/simulate';
@@ -41,6 +41,7 @@ import type { YearNow } from './life/year';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit } from './raster/tile-space';
 import { COVER } from './shaders/drawings/agents';
+import { VEILED, WET } from './shaders/drawings/fog';
 import { Ground } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
 import { BUSH } from './shaders/trees';
@@ -150,6 +151,9 @@ export type LookFrame = {
   /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
   mist?: number;
   mistOffset?: Meters;
+  /** The same for its fog over the fields. */
+  fog?: number;
+  fogOffset?: Meters;
   /** The clouds over the ground (passes.ts `Weather`), and how bright the day is, 0-1. */
   clouds?: Required<Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudSeed' | 'cloudOffset'>> & {
     daylight: number;
@@ -472,6 +476,9 @@ function weedsShow({ read, camera, dry = 0 }: LookFrame, meters: number): boolea
 }
 
 const water = lies(Ground.water);
+const low = lies(...WET);
+/** Where fog lies, but for yards: their class is the roofs' too. */
+const veiled = lies(...VEILED.filter((ground) => ground !== Ground.yard));
 /**
  * How far apart mist is looked for, m, across and down, since its banks lie in rows; and how many
  * times at most, for a view that is all water.
@@ -495,18 +502,32 @@ function cloudsShow({ camera, read, clouds }: LookFrame): boolean {
   return false;
 }
 
-/** Whether any of the dawn's mist lies on the water, and thick enough that one takes it for mist. */
-function mistShows({ read, streets, mist = 0, mistOffset = [0, 0] }: LookFrame): boolean {
-  if (mist <= 0 || !streets || !read.ground) return false;
+/**
+ * Whether any of the dawn's mist lies on the water, or its fog on low ground, and thick enough that
+ * one takes it for that. From afar there is only the fog.
+ */
+function mistShows({ camera, read, streets, ...frame }: LookFrame): boolean {
+  const { lay, left, reach } = fogFrom(characterMeters(camera));
+  const far = isFar(camera);
+  const mist = far ? 0 : (frame.mist ?? 0),
+    fog = (frame.fog ?? 0) * left;
+  if ((mist <= 0 && fog <= 0) || !(streets || far) || !read.ground) return false;
+  const { mistOffset = [0, 0], fogOffset = [0, 0] } = frame;
   const { meterOrigin: from, meterStep: step } = read.ground;
   const [across, down] = [read.width, read.height].map((size, i) =>
     Math.ceil(Math.max(LYING.apart[i]! / Math.abs(step[i]!), size / LYING.most[i]!)),
   ) as [number, number];
   for (let row = read.top; row < read.top + read.height; row += down)
     for (let col = read.left; col < read.left + read.width; col += across) {
-      if (!water(classAt(read, col, row))) continue;
+      const cls = classAt(read, col, row);
       const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
-      if (mistAt(at, mistOffset, mist) > 0.2) return true;
+      if (mist > 0 && water(cls) && mistAt(at, mistOffset, mist) > 0.2) return true;
+      if (fog <= 0 || !veiled(cls)) continue;
+      const around = LOW_RING.filter(([x, y]) =>
+        low(classAt(read, col + (x * reach) / step[0], row + (y * reach) / step[1])),
+      ).length;
+      const lowness = Math.min(around / LOW.enough, 1);
+      if (around && mistAt(at, fogOffset, fog, lay, lowness) > 0.2) return true;
     }
   return false;
 }
@@ -582,6 +603,7 @@ export function lookAround(frame: LookFrame): InView {
     }
   }
   if (cloudsShow(frame)) seen.add('clouds');
+  if (mistShows(frame)) seen.add('mist');
   const { species, year } = frame;
   // A past year's trees are in tiles that show from farther than each tree does.
   const flowering =
@@ -602,7 +624,6 @@ export function lookAround(frame: LookFrame): InView {
   if (frame.frogs) seen.add('frogs');
   for (const name of frame.wild ?? []) seen.add(name);
   if (puddlesShow(frame, meters)) seen.add('puddles');
-  if (mistShows(frame)) seen.add('mist');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
   return { seen: [...seen], installations: installationsShown(frame, meters), ...blooms };

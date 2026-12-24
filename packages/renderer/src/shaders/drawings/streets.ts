@@ -54,7 +54,7 @@ export const Ground = {
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 /** From how much ground a character covers, m, a street is a band of them between no kerbs. */
-const BAND = FITS.kerbs;
+export const BAND = FITS.kerbs;
 
 /** How large the plates are that mud dries into, m. */
 const PLATE = 2.4;
@@ -85,8 +85,8 @@ int stroke(float off, vec2 n) {
 }
 `;
 
-/** What both read of the ground, and how they light what they draw. */
-const placeGlsl = /* glsl */ `
+/** What both, and the fog's (fog.ts), read of the ground, and how they light what they draw. */
+export const placeGlsl = /* glsl */ `
 uniform sampler2D u_road;      // the streets' strips (shaders/roads.ts)
 uniform sampler2D u_subAttr;
 uniform float u_outside;
@@ -112,26 +112,14 @@ void look(vec2 at) {
   if (sparked(seen)) discard;
   light = lightOf(seen.rgb);
 }
-// Quiet ground, and what stands out on it, in the light of the scene.
-vec3 quiet(vec3 ink, float gain) { return ink * clamp(light * gain, 0.35, 1.2); }
+// Quiet ground, which the moon lights too, and what stands out on it, in the light of the scene.
+vec3 quiet(vec3 ink, float gain) { return moonlit(ink * clamp(light * gain, 0.35, 1.2), light); }
 vec3 clear(vec3 ink) { return ink * clamp(0.35 + light * 1.8, 0.45, 1.1); }
 `;
 
-export const groundFragment = letters(
-  drawingGlsl +
-    placeGlsl +
-    /* glsl */ `
-uniform float u_time;
+/** What the cells show of the season and the harvest, over the ground and the fog. */
+export const hungGlsl = /* glsl */ `
 uniform sampler2D u_fixtures;  // what hangs over or lies on the ground (life/fixtures.ts)
-uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
-uniform vec2 u_meterStep;
-uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
-uniform float u_wet;
-uniform bool u_fish;
-uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
-uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${cellHashGlsl}${siltGlsl}
-${skyNoiseGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // The carnival and candles are drawn cell by cell, in their own colors; -1: none here.
 int hung(vec2 at) {
   vec4 fixture = texelFetch(u_fixtures, ivec2((at + u_shift) / u_cell), 0);
@@ -142,6 +130,23 @@ int hung(vec2 at) {
     part == ${Part.carnivalLight} ? '*' :
     part >= ${Part.carnivalRoof} && part <= ${Part.bumperMotion} ? '%' : -1;
 }
+`;
+
+export const groundFragment = letters(
+  drawingGlsl +
+    placeGlsl +
+    hungGlsl +
+    /* glsl */ `
+uniform float u_time;
+uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
+uniform vec2 u_meterStep;
+uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
+uniform float u_wet;
+uniform bool u_fish;
+uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
+uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
+${cellHashGlsl}${siltGlsl}
+${skyNoiseGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl(BANKS)}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
@@ -374,7 +379,7 @@ void main() {
     // Asphalt is an even grain, so a street is a gray band; a lamp lights it up.
     float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps));
     glyph = dice < lit - 1.3 || dice > 1.02 - 0.2 * patchy ? ':' : ((at.x + at.y) & 1) == 0 ? '.' : dice < 0.06 ? ''' : ' ';
-    ink = mix(vec3(0.5, 0.55, 0.68), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy);
+    ink = moonlit(mix(vec3(0.5, 0.55, 0.68), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy), light);
   } else if (made == ${Ground.water}) {
     // Under a gust the waves crowd together, choppy and dark: a cat's paw.
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);

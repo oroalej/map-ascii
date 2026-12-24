@@ -56,10 +56,12 @@ import {
   lightPass,
   selectPass,
 } from './passes';
-import { classId } from './classes';
+import { classId, type RenderClass } from './classes';
 import type * as InputModule from './input';
 import type { InputIntents } from './input';
 const input = vi.hoisted(() => ({ intents: undefined as InputIntents | undefined }));
+/** What the class buffer holds, wherever it is read. */
+const ground = vi.hoisted((): { cls: RenderClass } => ({ cls: 'road_mid' }));
 const visibility = vi.hoisted(() => ({
   watched: true,
   changed: undefined as ((watched: boolean) => void) | undefined,
@@ -94,8 +96,9 @@ import { roadProgram, roadStripPass } from './roads';
 import { focusPulse } from './focus';
 import type { FolklorePacket } from './life/folklore';
 import { daylight, solarPosition } from './life/sun';
-import { cloudCover, driftClouds, MIST, SKY, skyAnchor } from './life/sky';
+import { cloudCover, driftClouds, MIST, moonThrough, SKY, skyAnchor } from './life/sky';
 import { WETNESS } from './life/rain';
+import { LIGHTNING, strikeAt } from './life/lightning';
 import { showerAt, showerChance } from './life/showers';
 import { moonlight } from './life/moon';
 import { viewportFor } from './camera';
@@ -167,6 +170,7 @@ vi.mock('./drawings', () => ({
   linkDrawings: () => 0,
   treesReady: () => false,
   streetsLined: () => false,
+  awakeRoofs: () => new Float32Array(1),
   createLookout: (report: LookFixture['report']) => {
     lookFixture.report = report;
     return lookFixture.look;
@@ -319,7 +323,7 @@ vi.mock('./readback', () => ({
           new Uint8Array(
             (fbo as unknown) === 'glyph'
               ? [0, classId('road_mid'), 0, 0]
-              : [attachment === 100 ? classId('road_mid') : 0, 0, 0, 0],
+              : [attachment === 100 ? classId(ground.cls) : 0, 0, 0, 0],
           ),
         ),
       );
@@ -508,6 +512,69 @@ describe('live motion preference', () => {
     expect(cover(300)).toBeLessThan(1);
     await vi.dynamicImportSettled();
   });
+
+  it("gives a story's night the same moon whatever tonight's is", async () => {
+    // A full moon, high up at that hour; and a new one.
+    const nights = [new Date('2026-12-24T01:00:00Z'), new Date('2027-01-07T20:00:00Z')];
+    const moons = [];
+    for (const night of nights) {
+      atlas.destroy();
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds: [-1, -1, 1, 1],
+        initialCamera: { lat: 0, lng: 0, zoom: 18 },
+        year: 2026,
+        life: { enabled: false, time: 'live', wind: 'live' },
+        now: () => night,
+      });
+      await vi.dynamicImportSettled();
+      atlas.setScene({ name: '', still: 0, length: 10, night: 1, acts: [] } as never);
+      draw(100);
+      const call = vi.mocked(glyphPass).mock.calls.at(-1)!;
+      moons.push(call[13]! / moonThrough(call[11]!.cloudCover!));
+    }
+    expect(moons[0]).toBeGreaterThan(0.2);
+    expect(moons[0]).toBeLessThan(0.8);
+    expect(moons[1]).toBeCloseTo(moons[0]!);
+  });
+
+  it('draws a map at rest anew only once enough windows went dark to be worth it', async () => {
+    atlas.destroy();
+    let date = new Date('2027-01-07T22:00:00Z');
+    const falling: [number, number][] = [
+      [21.5, 0.12],
+      [23.5, 0.03],
+    ];
+    const windows = {
+      ...{ home: falling, daytime: falling, market: falling },
+      ...{ worship: falling, hospital: falling, station: falling, source: 'made up' },
+    };
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lat: 0, lng: 0, zoom: 18 },
+      year: 2026,
+      life: { enabled: false, time: 'live', wind: 'calm' },
+      cityLife: { windows } as never,
+      now: () => date,
+      reducedMotion: true,
+    });
+    await vi.dynamicImportSettled();
+    let at = 1000;
+    draw(at);
+    draw((at += 1000));
+    const drawn = () => vi.mocked(glyphPass).mock.calls.length;
+    const before = drawn();
+    const looks = 60;
+    for (let i = 0; i < looks; i++) {
+      date = new Date(date.getTime() + 5000);
+      draw((at += 5000));
+    }
+    // A thousandth goes dark in 80 s; now and then the clouds have it drawn too.
+    expect(drawn() - before).toBeGreaterThan(1);
+    expect(drawn() - before).toBeLessThan(looks / 4);
+  });
+
   it('tells the wild animals of a story that keeps the city away', async () => {
     const update = vi.spyOn(Wildlife.prototype, 'update');
     draw(500);
@@ -574,6 +641,78 @@ describe('live motion preference', () => {
     expect(weather().mist).toBe(0);
   });
 
+  it('has the fog over the fields outlast the mist, in the same place for everyone', async () => {
+    const months = Array.from({ length: 12 }, () => 0.8);
+    let clock = Date.parse('2026-11-05T04:00:00Z');
+    const open = async (time: number, options: Partial<AtlasOptions> = {}) => {
+      atlas.destroy();
+      atlas = createAtlas(canvas, {
+        tilesUrl: '/test.pmtiles',
+        bounds: [123.1, 13.5, 123.3, 13.7],
+        initialCamera: { lat: 13.6, lng: 123.2, zoom: 18 },
+        year: 2026,
+        timezone: 'Asia/Manila',
+        lifeWorker: false,
+        life: { time, enabled: false },
+        now: () => new Date(clock),
+        climate: {
+          wind: [],
+          default: { from: 90, strength: 'breeze' },
+          source: 'test',
+          mist: { months, source: 'test' },
+        },
+        ...options,
+      });
+      await vi.dynamicImportSettled();
+      // The classes on screen are read in the first frame, and known in the next.
+      draw(100);
+      draw(300);
+    };
+    const weather = () => vi.mocked(glyphPass).mock.calls.at(-1)![11]!;
+    const early = 5 * 60 + 40,
+      late = 6 * 60 + 50;
+    // Amid a town it can wait.
+    await open(early);
+    expect(weather().fog).toBe(0);
+    ground.cls = 'farmland';
+    await open(early);
+    expect(weather().fog).toBeGreaterThan(0);
+    expect(weather().fog).toBe(weather().mist);
+    const { fogOffset } = weather();
+    await open(late);
+    expect(weather().mist).toBe(0);
+    expect(weather().fog).toBeGreaterThan(0.05);
+    // However long the map has been open, it is where the clock has it.
+    expect(weather().fogOffset).toEqual(fogOffset);
+    // The cursor still clears a way through it, once the animals' module is there.
+    await vi.dynamicImportSettled();
+    expect(weather().mistTrail).toEqual([]);
+    input.intents!.mouse!([120, 90]);
+    draw(400);
+    expect(weather().mistTrail).toHaveLength(1);
+    draw(60_000);
+    expect(weather().fogOffset).toEqual(fogOffset);
+    clock += 10_000;
+    draw(60_100);
+    expect(weather().fogOffset).not.toEqual(fogOffset);
+    atlas.setReducedMotion(true);
+    draw(60_200);
+    const held = weather().fogOffset;
+    clock += 10_000;
+    draw(70_200);
+    expect(weather().fogOffset).toEqual(held);
+    for (const time of [12 * 60, 18 * 60]) {
+      await open(time);
+      expect(weather().fog).toBe(0);
+    }
+    await open(early, { climate: undefined });
+    expect(weather().fog).toBe(0);
+    await open(early);
+    atlas.setQuality('low');
+    draw(500);
+    expect(weather().fog).toBe(0);
+  });
+
   it('lets showers come and go on a live wind, by the real clock', async () => {
     const bounds: [number, number, number, number] = [123.1, 13.5, 123.3, 13.7];
     const showers = { rainyDays: Array<number>(12).fill(20), source: 'test' };
@@ -636,7 +775,7 @@ describe('live motion preference', () => {
     expect(raining.rain).toBe(passing(start)!.rain);
     expect(raining.wet).toBeGreaterThan(0.3);
     expect(atlas.isShowering()).toBe(true);
-    expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, storm: false });
+    expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, strike: undefined });
     const { gust } = atlas.getSurroundings();
     expect(gust).toBeGreaterThanOrEqual(0);
     expect(gust).toBeLessThanOrEqual(1);
@@ -675,7 +814,6 @@ describe('live motion preference', () => {
     atlas.setLife({ wind: 'storm' });
     for (const seconds of [82, 90]) at(seconds);
     expect(at(95).rain).toBe(1);
-    expect(atlas.getSurroundings().storm).toBe(true);
     expect(atlas.isShowering()).toBe(false);
     // With reduced motion the picture is a dry one at once, and stays so.
     atlas.setLife({ wind: 'live' });
@@ -687,6 +825,142 @@ describe('live motion preference', () => {
     // No showers in the pack, no showers on the map.
     await open({ climate: { wind: [], default: { from: 90, strength: 'calm' }, source: 'test' } });
     expect(at(60)).toMatchObject({ rain: 0, wet: 0 });
+  });
+
+  it("lights the characters in a storm's lightning, and only while someone watches it", async () => {
+    const bounds: [number, number, number, number] = [123.1, 13.5, 123.3, 13.7];
+    const { seed } = skyAnchor(bounds);
+    const climate: ClimateConfig = {
+      wind: [],
+      default: { from: 90, strength: 'calm' },
+      source: 'test',
+      showers: { rainyDays: Array<number>(12).fill(28), source: 'test' },
+    };
+    const passing = (ms: number) =>
+      showerAt(new Date(ms), seed, () => showerChance(climate.showers, 11))?.rain;
+    // A strike at its brightest, while a shower passes.
+    let clock = Date.UTC(2026, 10, 5);
+    while (!passing(clock)) clock += 1000;
+    while ((strikeAt(clock, seed)?.since ?? 1) > 0.01) clock += 5;
+    clock += 1000 * LIGHTNING.rise;
+    expect(passing(clock)).toBeGreaterThan(0);
+    atlas.destroy();
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds,
+      initialCamera: { lat: 13.6, lng: 123.2, zoom: 18 },
+      minZoom: 7,
+      year: 2026,
+      timezone: 'Asia/Manila',
+      lifeWorker: false,
+      life: { time: 1320, wind: 'storm' },
+      now: () => new Date(clock),
+      climate,
+    });
+    await vi.dynamicImportSettled();
+    let at = 100;
+    const flash = () => {
+      draw((at += 100));
+      return vi.mocked(asciiPass).mock.calls.at(-1)![4].flash;
+    };
+    const lit = flash();
+    expect(lit).toBeGreaterThan(0.5);
+    // Its thunder is told of too, for as long as the storm lasts.
+    const strike = strikeAt(clock, seed);
+    expect(atlas.getSurroundings().strike).toEqual(strike);
+    // By day it is weaker, and from high up there is none.
+    atlas.setLife({ time: 720 });
+    expect(flash()).toBeCloseTo(lit * (1 - LIGHTNING.day), 2);
+    atlas.setLife({ time: 1320 });
+    atlas.setCamera({ zoom: 12 });
+    expect(flash()).toBe(0);
+    atlas.setCamera({ zoom: 18 });
+    // Only a storm has lightning, not a shower or any other wind.
+    for (const [wind, shower] of [
+      ['live', true],
+      ['breeze', false],
+    ] as const) {
+      atlas.setLife({ wind });
+      expect(flash()).toBe(0);
+      expect(atlas.isShowering()).toBe(shower);
+      expect(atlas.getSurroundings().strike).toBeUndefined();
+    }
+    atlas.setLife({ wind: 'storm' });
+    atlas.setFocus({ classes: ['park'], life: [] });
+    expect(flash()).toBe(0);
+    atlas.setFocus(null);
+    expect(flash()).toBe(lit);
+    // A typhoon's story brings its own, and two at once could flash too often.
+    const typhoon = {
+      name: '',
+      still: 0,
+      length: 10,
+      acts: [{ kind: 'storm', winds: [] }],
+    } as never;
+    atlas.setScene(typhoon);
+    expect(flash()).toBe(0);
+    expect(atlas.getSurroundings().strike).toBeUndefined();
+    atlas.setScene(null);
+    expect(flash()).toBe(lit);
+    // Whoever looks away in the middle of it leaves a dark map behind, not a pale one.
+    visibility.watched = false;
+    visibility.changed!(false);
+    const draws = vi.mocked(asciiPass).mock.calls.length;
+    expect([flash(), flash()]).toEqual([0, 0]);
+    expect(vi.mocked(asciiPass)).toHaveBeenCalledTimes(draws + 1);
+    visibility.watched = true;
+    visibility.changed!(true);
+    expect(flash()).toBe(lit);
+    // The dogs are told of its thunder once that comes.
+    const step = vi.spyOn(LifeWorld.prototype, 'step');
+    const thunder = (seconds: number) => {
+      clock += 1000 * seconds;
+      flash();
+      clock -= 1000 * seconds;
+      return step.mock.calls.at(-1)![5]!.thunder;
+    };
+    expect([0, strike!.thunder].map(thunder)).toEqual([undefined, strike!.id]);
+    expect(flash()).toBe(lit);
+    // A strike that never lit the map has none, whatever the map shows by the time it would come.
+    const strikes = () => {
+      while ((strikeAt(clock, seed)?.since ?? 1) > 0.01) clock += 5;
+      clock += 1000 * LIGHTNING.rise;
+      return strikeAt(clock, seed)!;
+    };
+    for (const [hide, show] of [
+      [() => atlas.setCamera({ zoom: 12 }), () => atlas.setCamera({ zoom: 18 })],
+      [() => atlas.setFocus({ classes: ['park'], life: [] }), () => atlas.setFocus(null)],
+      [() => atlas.setScene(typhoon), () => atlas.setScene(null)],
+    ] as const) {
+      hide();
+      const hidden = strikes();
+      expect(flash()).toBe(0);
+      clock += 1000 * LIGHTNING.over;
+      show();
+      expect(flash()).toBe(0);
+      expect(atlas.getSurroundings().strike).toBeUndefined();
+      expect(thunder(hidden.thunder - LIGHTNING.over)).toBeUndefined();
+    }
+    // One that did is heard, unless the visitor looks away before its thunder comes.
+    const seen = strikes();
+    expect(flash()).toBeGreaterThan(0.5);
+    atlas.setFocus({ classes: ['park'], life: [] });
+    expect(thunder(seen.thunder)).toBe(seen.id);
+    expect(atlas.getSurroundings().strike).toEqual(seen);
+    clock += 1000 * LIGHTNING.over;
+    for (const watched of [false, true]) {
+      visibility.watched = watched;
+      visibility.changed!(watched);
+    }
+    expect(thunder(seen.thunder - LIGHTNING.over)).toBeUndefined();
+    expect(atlas.getSurroundings().strike).toBeUndefined();
+    // Back at its light.
+    clock -= 1000 * LIGHTNING.over;
+    atlas.setFocus(null);
+    expect(flash()).toBeGreaterThan(0.5);
+    atlas.setReducedMotion(true);
+    expect(flash()).toBe(0);
+    expect(atlas.getSurroundings().strike).toBeUndefined();
   });
 
   it('has no mist without the pack key', async () => {
@@ -766,7 +1040,7 @@ describe('live motion preference', () => {
       const day = daylight(solarPosition(date, 0, 0).altitude);
       const expected = cloudCover(date, seed, 0, day);
       expect(call[11]!.cloudCover).toBe(expected);
-      expect(call[13]).toBeCloseTo(moonlight(date, 0, 0) * (1 - SKY.moonLoss * expected), 10);
+      expect(call[13]).toBeCloseTo(moonlight(date, 0, 0) * moonThrough(expected), 10);
       expect(call[11]!.rain).toBe(0);
     };
     draw(100);
@@ -1128,6 +1402,7 @@ describe('live motion preference', () => {
     folkloreCapture.quads = undefined;
     folkloreCapture.packet = undefined;
     labelFixture.enabled = false;
+    ground.cls = 'road_mid';
     vi.mocked(overlayPass).mockReset().mockReturnValue([]);
     visibility.watched = true;
     vi.mocked(lifeRaster).mockReturnValue(null);
@@ -1167,6 +1442,8 @@ describe('live motion preference', () => {
       year: 2026,
       life: { time: 720, wind: 'storm' },
       lifeHoverPause: 'all',
+      // Between two strikes of its lightning.
+      now: () => new Date('2026-06-01T04:00:00Z'),
     });
     await vi.dynamicImportSettled();
   });

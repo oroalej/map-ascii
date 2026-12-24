@@ -307,7 +307,7 @@ export type ClimateConfig = {
   /** Where the seasons come from (content rule: claims carry a source). */
   source: string;
   crops?: CropsConfig;
-  /** Dawn mist over paddies and water; absent means none. */
+  /** Dawn mist over water and fog over the fields; absent means none. */
   mist?: MistConfig;
   /** Showers that pass by themselves; absent means it rains only in a storm. */
   showers?: ShowersConfig;
@@ -327,7 +327,7 @@ export const runtimeClimate = (climate: ClimateConfig): ClimateConfig =>
     ),
   ) as ClimateConfig;
 
-/** How much dawn mist a city gets through the year. */
+/** How much dawn mist and fog a city gets through the year. */
 export type MistConfig = {
   /** Density by month, January first: twelve values in 0–1. */
   months: number[];
