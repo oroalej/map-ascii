@@ -1998,8 +1998,9 @@ function layOut(
       return;
     }
     if (agent.branch) {
-      // On the road or beside it; a crown hides only what is under it.
-      flags |= CellBit.vehicle | CellBit.person;
+      // On the road or beside it, as people are; a crown hides only what is under it. Not a
+      // vehicle's bit: its leaves don't shine like glass.
+      flags |= CellBit.person;
       limb(agent, agent.branch, x, y);
       return;
     }

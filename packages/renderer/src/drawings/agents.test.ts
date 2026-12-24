@@ -1051,7 +1051,9 @@ it('has a branch keep its size as it falls, and lie under everybody, lit up by i
     const frame = (it: VisibleAgent) => frameOf([it, people], { camera: { ...camera, zoom } });
     const [lies, walks, ...rest] = draw(frame(branch()));
     expect(rest).toEqual([]);
-    expect(lies!.flags & CellBit.bird, `${zoom}`).toBe(0);
+    // Seen wherever people are; only what drives has bright edges that shine as it goes.
+    const bits = CellBit.bird | CellBit.vehicle | CellBit.person;
+    expect(lies!.flags & bits, `${zoom}`).toBe(CellBit.person);
     const px = 1 / metersPerCssPx({ ...camera, zoom });
     expect(lies!.cols * 7).toBeGreaterThan(4.5 * px);
     expect(walks!.cols).toBeLessThan(lies!.cols);
