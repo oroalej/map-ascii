@@ -31,7 +31,7 @@ const frame = (weather: object, over: object = {}) =>
 const starts = { wet: 0.4, under: 0.1, fall: [1, 0, 0.7] };
 const cast = (of: DrawingFrame) => {
   castShelter(gl, programs, targets, of);
-  return shelterUniforms(of, none);
+  return shelterUniforms(programs, of, none);
 };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -41,11 +41,14 @@ beforeEach(() => {
 
 it('is asked for only while it is wet beside what is still dry', () => {
   for (const weather of [{}, { wet: 0, under: 0 }, { wet: 1, under: 1 }, { wet: 0.5, under: 1 }])
-    expect(cast(frame(weather))).toEqual({ u_shelter: none, u_under: 1 });
+    expect(cast(frame({ rain: 0, ...weather }))).toEqual({ u_shelter: none, u_under: 1 });
   expect(optionalProgram).not.toHaveBeenCalled();
+  // With the first drops, before there is any.
+  expect(cast(frame({ wet: 0, under: 0 }))).toEqual({ u_shelter: none, u_under: 1 });
+  expect(optionalProgram).toHaveBeenCalledOnce();
   expect(cast(frame(starts)).u_under).toBe(0.1);
   // A visitor's little cloud on a dry day leaves dry patches as well.
-  expect(cast(frame({ wet: 0, under: 0, bursts: [{}] })).u_under).toBe(0);
+  expect(cast(frame({ rain: 0, wet: 0, under: 0, bursts: [{}] })).u_under).toBe(0);
   vi.mocked(optionalProgram).mockReturnValue(undefined);
   expect(cast(frame(starts))).toEqual({ u_shelter: none, u_under: 1 });
 });

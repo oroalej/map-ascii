@@ -46,6 +46,8 @@ it('comes through the trees and under the roofs long after the streets are soake
   const later = after(WETNESS.dry / 2, 0, stopped);
   expect(later.under).toBeCloseTo(stopped.under);
   expect(after(WETNESS.dry, 0, later)).toMatchObject({ wet: 0, under: 0 });
+  // Once all of it was wet, no patch comes back as the streets dry.
+  expect(after(WETNESS.dry / 2, 0, at(0, 1))).toMatchObject({ under: 1 });
 });
 
 it('keeps the ground dry where the wind had it when the rain began', () => {
@@ -55,4 +57,6 @@ it('keeps the ground dry where the wind had it when the rain began', () => {
   expect(begun.fall).toEqual(rainFall(wind));
   expect(stepWetness(begun, 1, 2, 1, turned).fall).toEqual(rainFall(wind));
   expect(stepWetness(at(0, 0), 0, 2, 1, turned).fall).toEqual(rainFall(turned));
+  // Under a visitor's cloud, on dry streets, nothing says how it blows now.
+  expect(stepWetness({ ...at(0, 0), fall: begun.fall }, 0, 2).fall).toEqual(begun.fall);
 });

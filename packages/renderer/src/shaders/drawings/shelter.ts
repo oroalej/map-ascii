@@ -5,6 +5,9 @@
  */
 import { reachedGlsl, SHELTER } from '../../life/shelter';
 import { float } from '../float';
+import { castVertex } from '../shadows';
+
+export const shelterVertex = castVertex;
 
 export const shelterFragment = /* glsl */ `#version 300 es
 precision highp float;

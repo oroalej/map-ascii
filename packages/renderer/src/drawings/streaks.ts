@@ -6,12 +6,12 @@
  */
 import { ramp } from '../characters';
 import { setChangedUniforms } from '../gpu';
+import type { Programs } from '../gpu-context';
 import type { ProgramInfo } from '../program-info';
 import { showerUniforms } from '../life/cloudburst';
 import { Streaks, STREAK, STREAK_PARTS, STREAK_STRIDE, type StreakView } from '../life/streaks';
 import { optionalProgram } from '../optional-programs';
 import { streakFragment, streakVertex } from '../shaders/drawings/streaks';
-import type { RoadTarget } from '../roads';
 import { Marked, type Drawing, type DrawingFrame } from './frame';
 import { shelterUniforms } from './shelter';
 import { placeUniforms } from './streets';
@@ -25,13 +25,13 @@ type Held = {
 const held = new WeakMap<ProgramInfo, Held>();
 
 /** What `wetPlaceGlsl` asks for. */
-export const wetPlaceUniforms = (frame: DrawingFrame, { texture }: RoadTarget) => ({
+export const wetPlaceUniforms = (programs: Programs, frame: DrawingFrame) => ({
   u_meterOrigin: frame.lighting.u_meterOrigin,
   u_meterStep: frame.lighting.u_meterStep,
   u_rain: frame.weather.rain,
   u_wet: frame.weather.wet ?? 0,
   ...showerUniforms(frame),
-  ...shelterUniforms(frame, texture),
+  ...shelterUniforms(programs, frame, programs.roads!.texture),
 });
 /** Whether any of the ground is wet, by the rain or a visitor's little cloud. */
 export const wetNow = ({ weather }: Pick<DrawingFrame, 'weather'>) =>
@@ -85,7 +85,7 @@ export const drawStreaks: Drawing = (gl, programs, targets, frame) => {
     info,
     {
       ...place,
-      ...wetPlaceUniforms(frame, programs.roads),
+      ...wetPlaceUniforms(programs, frame),
       u_ground: frame.groundPicks,
       u_slots: slots,
       u_most: most,

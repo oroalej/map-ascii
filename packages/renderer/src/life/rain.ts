@@ -34,7 +34,7 @@ const toward = (from: number, to: number, step: number) =>
 /**
  * `dt` seconds later, where it rains as hard as `target`. Without a `was`, the map opens as it would
  * be by then: in the rain, on streets already wet. How fast they dry goes by the `daylight`, 0–1.
- * What was dry when the rain began stays as the `wind` had it then.
+ * What was dry when the rain began stays as the `wind` had it then; without one, as it was.
  */
 export function stepWetness(
   was: Wetness | undefined,
@@ -54,7 +54,7 @@ export function stepWetness(
   return {
     rain,
     wet,
-    under: falls ? toward(was.under, 1, (rain * dt) / under) : Math.min(was.under, wet),
-    fall: was.wet > 0 ? was.fall : rainFall(wind),
+    under: falls ? toward(was.under, 1, (rain * dt) / under) : wet > 0 ? was.under : 0,
+    fall: was.wet > 0 || !wind ? was.fall : rainFall(wind),
   };
 }

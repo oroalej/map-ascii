@@ -9,8 +9,7 @@ import { rainFall } from '../life/shelter';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import type { RoadLayers } from '../roads';
-import { shelterFragment } from '../shaders/drawings/shelter';
-import { castVertex } from '../shaders/shadows';
+import { shelterFragment, shelterVertex } from '../shaders/drawings/shelter';
 import { drawCasts } from '../shadows';
 import type { DrawingFrame } from './frame';
 
@@ -22,8 +21,8 @@ type Held = {
 };
 /** Goes with the program, and so with the context. */
 const held = new WeakMap<ProgramInfo, Held>();
-/** What the frame's ground was drawn with, for what is drawn over it. */
-let now: WebGLTexture | undefined;
+/** What the ground was last drawn with, for what is drawn over it. */
+const shown = new WeakMap<Programs, WebGLTexture>();
 
 /** Whether it is still dry under some trees and roofs while it is wet beside them. */
 const kept = ({ under = 1, wet = 0, bursts }: DrawingFrame['weather']) =>
@@ -36,11 +35,12 @@ export function castShelter(
   targets: CellTargets,
   frame: DrawingFrame,
 ): void {
-  now = undefined;
+  shown.delete(programs);
   const { weather, slots, box, offset, view, grid, layers, base } = frame;
-  if (!kept(weather)) return;
-  const info = optionalProgram(gl, programs, 'shelter', castVertex, shelterFragment);
-  if (!info) return;
+  // Asked for with the first drops, to be there before the streets are wet.
+  if (!weather.rain && !kept(weather)) return;
+  const info = optionalProgram(gl, programs, 'shelter', shelterVertex, shelterFragment);
+  if (!info || !kept(weather)) return;
   let own = held.get(info);
   if (own?.slots !== slots.join()) {
     if (own) gl.deleteTexture(own.texture);
@@ -64,11 +64,11 @@ export function castShelter(
     drawCasts(gl, programs, info, targets, { ...frame, view: { ...view, width, height }, grid: from }, fall); // prettier-ignore
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame.ground);
   }
-  now = own.texture;
+  shown.set(programs, own.texture);
 }
 
 /** What `shelterGlsl` asks for; `none` is any texture, for a frame without. */
-export const shelterUniforms = ({ weather }: DrawingFrame, none: WebGLTexture) => ({
-  u_shelter: now ?? none,
-  u_under: now ? (weather.under ?? 1) : 1,
-});
+export function shelterUniforms(programs: Programs, { weather }: DrawingFrame, none: WebGLTexture) {
+  const u_shelter = shown.get(programs);
+  return { u_shelter: u_shelter ?? none, u_under: u_shelter ? (weather.under ?? 1) : 1 };
+}

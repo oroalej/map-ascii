@@ -3720,7 +3720,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         currentRain(),
         Math.max(0, now - wetAt) / 1000,
         daylight,
-        wind,
+        // Under a little cloud as well, the dry patches stay as the wind had them when it came.
+        showers.length ? undefined : wind,
       );
       wetAt = now;
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
