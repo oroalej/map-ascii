@@ -131,13 +131,13 @@ export function hide(
         const x = dx * w + into[other * 2]! - into[one * 2]!,
           y = dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!;
         const [offX, offY] = [Math.abs(x), Math.abs(y)];
-        // A margin hides what has its middle in it, but nobody beside a vehicle.
+        // A margin hides what has its middle in it, but nobody beside a vehicle, nor the vehicle beside
+        // someone: only a character that is on another gives way there.
         // A vehicle blanks what is under its characters (shaders/drawings/glide.ts `u_over`).
         const blanks = movers[other]!.solid && !movers[other]!.stands;
         if (who & MARGIN) {
           const { solid, open } = movers[one]!;
-          if (offX * 2 < w && offY * 2 < h && !open && (solid || !movers[other]!.solid))
-            return true;
+          if (offX * 2 < w && offY * 2 < h && !open && !solid && !movers[other]!.solid) return true;
         } else if (
           (movers[other]!.airy
             ? x * 2 > -w && x * 2 <= w && y * 2 > -h && y * 2 <= h
@@ -172,18 +172,20 @@ export function hide(
       } else if (!bare) board[r * across + c] ||= (one + 1) | MARGIN;
     }
   }
-  // Nobody's head goes out with a blinker, but ripples and leaves give way to it.
+  // Nobody's head goes out with a blinker, nor does the vehicle beside it, but ripples and leaves
+  // give way to it.
   for (const [one, at, c, r] of blinkers)
     for (let dy = -1; dy <= 1; dy++)
       for (let dx = -1; dx <= 1; dx++) {
         const who = board[(r + dy) * across + c + dx];
         if (!who || who & MARGIN) continue;
         const other = who - 1;
-        if (Math.abs(dx * w + into[other * 2]! - into[one * 2]!) >= mostX) continue;
-        if (Math.abs(dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!) >= mostY) continue;
-        const { whole, stamp, x, y } = movers[other]!;
+        const { whole, solid, stamp, x, y } = movers[other]!;
+        const [farX, farY] = solid ? [nearX, nearY] : [mostX, mostY];
+        if (Math.abs(dx * w + into[other * 2]! - into[one * 2]!) >= farX) continue;
+        if (Math.abs(dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!) >= farY) continue;
         const [col, row] = [c + dx - 1 - Math.floor(x / w), r + dy - 1 - Math.floor(y / h)];
-        if (whole) conceal(one, at);
+        if (whole || solid) conceal(one, at);
         else conceal(other, row * stamp.cols + col);
       }
   return hidden.subarray(0, rowsOf(used) * TRAY);

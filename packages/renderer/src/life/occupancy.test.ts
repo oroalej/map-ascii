@@ -145,8 +145,10 @@ describe('pedestrian occupancy queries', () => {
       }),
     ).toThrow('predicate');
     expect(scratch.queryNeighbors.size).toBe(0);
-    o.set(person, [{ ...human(5, 0), kind: BODY_KIND.animal }]);
+    o.set(person, [{ ...human(5, 0), kind: BODY_KIND.vehicle }]);
     expect(nearest(o)).toBe(Infinity);
+    o.set(person, [{ ...human(5, 0), kind: BODY_KIND.animal }]);
+    expect(nearest(o)).toBe(4.5);
   });
   it('matches replacement updates for scores, classification and removal within shared bins', () => {
     const current = new Occupancy(),
@@ -170,11 +172,11 @@ describe('pedestrian occupancy queries', () => {
         expect(current.conflicts(owners[i]!, [bodies[i]!])).toBe(
           replaced.conflicts(owners[i]!, [bodies[i]!]),
         );
-      expect(current.hasHumans).toBe(replaced.hasHumans);
+      expect(current.hasWalkers).toBe(replaced.hasWalkers);
       expect(nearest(current, 0, 4)).toBe(nearest(replaced, 0, 4));
     }
     for (const owner of owners) current.delete(owner);
-    expect(current.hasHumans).toBe(false);
+    expect(current.hasWalkers).toBe(false);
     expect(nearest(current, 0, 4)).toBe(Infinity);
   });
 });

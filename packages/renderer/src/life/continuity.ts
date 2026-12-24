@@ -271,6 +271,7 @@ export function projectMover(
     paint: m.paint,
     lane: m.lane,
     chosenLane: m.chosenLane,
+    laneBefore: m.laneBefore,
     lat: m.lat,
     latYaw: m.latYaw,
     maneuver: m.maneuver,
@@ -440,7 +441,17 @@ export function projectMover(
       stopY: frame.y + m.train.stopY * frame.scale,
       edge: false,
     };
-  if (m.chosenLane !== undefined || m.lat !== undefined || m.latYaw !== undefined || m.maneuver) {
+  const steered =
+    m.chosenLane !== undefined || m.lat !== undefined || m.latYaw !== undefined || !!m.maneuver;
+  /** How far from where it was drawn it would be, m. */
+  const apart = () => {
+    const at = target.pose(preview, undefined, stopped);
+    return Math.hypot(at.x - oldX, at.y - oldY) / target.perMeter;
+  };
+  // The other tile may not know all that moved it across the road here (the line it came by, or
+  // something in its way), so it steers back from where it was.
+  const hop = steered || m.kind !== 'vehicle' || m.train ? 0 : apart();
+  if (steered || hop > ADOPT.apartM) {
     // Lane intent remaps by fraction; metre-valued displacement never scales with tile units.
     // Rebase against the destination's routed lane to retain the accepted physical pose.
     preview.lat = undefined;
@@ -502,6 +513,9 @@ export function projectMover(
       };
     }
   }
+  // Partway round a corner that is no help, so there it goes on as it did.
+  if (hop > ADOPT.apartM && apart() >= hop)
+    preview.lat = preview.maneuver = preview.laneSignal = undefined;
   if (m.kind === 'boat' && m.boatShift !== undefined)
     preview.boatShift =
       ((oldX - preview.x) * -preview.hy + (oldY - preview.y) * preview.hx) / target.perMeter;

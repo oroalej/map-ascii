@@ -71,7 +71,9 @@ it("has a margin hide only those that are no vehicle's neighbors, and none if it
   expect(left({})).toBe(4);
   expect(left({ bare: true })).toBe(6);
   expect(left({ solid: true })).toBe(6);
-  expect(left({ solid: true }, { solid: true })).toBe(4);
+  // Vehicles stand close together, and each is to be told whole.
+  expect(left({ solid: true }, { solid: true })).toBe(6);
+  expect(left({}, { solid: true })).toBe(6);
   // Whoever climbs into a boat takes their own characters of it, and no more.
   expect(left({}, { open: true })).toBe(6);
   // What is parked is on the ground, whoever is over it.
@@ -98,6 +100,21 @@ it('has smoke hide as many characters as it has, however a train lies under it',
   const puff = { stamp: artStamp([['(~)', 'plp']]), bare: true, airy: true };
   for (let by = 0; by < 24; by++)
     expect(seen(mover(60, 50 + (by >> 1), puff), mover(38 + by, 30, roof))[1]).toHaveLength(45 - 3);
+});
+
+it('has the blinker of a vehicle give way to whoever is beside it, never the other way round', () => {
+  const stamp = artStamp([
+    ['###', 'ppp'],
+    ['  *', '  p'],
+  ]);
+  const cells = stamp.cells.slice();
+  const blinker = cells.findIndex((glyph, i) => !(i & 1) && glyph === 42 && !!cells[i + 1]);
+  cells[blinker + 1] = Role.signal;
+  const blinks = (y: number) =>
+    seen(mover(50, 40, { stamp: { ...stamp, cells }, solid: true }), mover(50, y, { solid: true })).map(({ length }) => length); // prettier-ignore
+  // Its blinker is where the other one is, or just clear of it.
+  expect(blinks(40 + box[1])).toEqual([3, 6]);
+  expect(blinks(40 + 2 * box[1])).toEqual([4, 6]);
 });
 
 it('has birds of a flock pass each other whole, but nobody else', () => {

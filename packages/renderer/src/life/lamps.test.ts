@@ -15,6 +15,10 @@ describe('vehicle lamps', () => {
     expect(brakeHold(0.1, 0.1, 0.2, 0.1, false)).toBeCloseTo(0);
     expect(brakeHold(0, 5, 5, 0.1, false)).toBe(0);
     expect(brakeHold(BRAKE.hold, 5, 0, 0.1, true)).toBe(0);
+    // A bend slows it a hair though it wants to go on; someone in the way does more than that.
+    expect(brakeHold(0, 5, 4.9, 0.1, false, 6)).toBe(0);
+    expect(brakeHold(0, 5, 4.9, 0.1, false, 4)).toBe(BRAKE.hold);
+    expect(brakeHold(0, 5, 4.5, 0.1, false, 6)).toBe(BRAKE.hold);
   });
   it('keeps hazard state in the off phase, with no brakes or non-motor lamps', () => {
     const routing = { seed: 0, turns: 0 };
