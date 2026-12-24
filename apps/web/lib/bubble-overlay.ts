@@ -6,6 +6,7 @@ export type BubbleLayout = {
   kind: 'speech' | 'emoji';
   pair?: string;
   point: readonly [number, number];
+  under?: number | undefined;
   size: { width: number; height: number };
 };
 /** Shared production layout. Each pair either commits every body and thought dot, or none. */
@@ -37,7 +38,7 @@ export function layoutBubbles(
     for (const cue of group) {
       const point: [number, number] = [cue.point[0] + origin.left, cue.point[1] + origin.top];
       const size = { ...cue.size, height: cue.size.height + (emoji ? THOUGHT_DOT_EXTENT : 0) };
-      const envelope = speechPlacementEnvelope(point, size, viewport);
+      const envelope = speechPlacementEnvelope(point, size, viewport, cue.under);
       const nearby = emoji
         ? mapLabels.filter(
             (label) =>
@@ -52,6 +53,7 @@ export function layoutBubbles(
         size,
         viewport,
         nearby.length ? [...occupied, ...nearby] : occupied,
+        cue.under,
       );
       if (!footprint) break;
       occupied.push(footprint);

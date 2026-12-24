@@ -7,7 +7,7 @@ import { lngLatToTile } from '../raster/tile-space';
 import type { Pen } from '../touch/touches';
 import type { SightScene } from './sights';
 import type { Meters } from './street';
-import { curveOf, fallen, lying, strokes, Wire, WIRE } from './wire';
+import { curveOf, downBy, fallen, lying, strokes, swayAt, Wire, WIRE } from './wire';
 
 const POLE = [123, 13] as const;
 const { from } = localMetricProjection(POLE);
@@ -35,7 +35,7 @@ const streets = (...lines: Meters[][]): StreetTile[] => {
 /** The middle of the street is 4 m to the south of it. */
 const BESIDE = from([0, -4]);
 const lie = (...lines: Meters[][]) => fallen(POLE, BESIDE, 3, streets(...lines));
-const ends = (wire: FallenWire) => curveOf(wire, 3, 1, 0).at(-1)!;
+const ends = (wire: FallenWire) => curveOf(wire, 3, 1).at(-1)!;
 
 describe('how the wire lies', () => {
   it('runs on past the crew’s truck, along its side of the street and out onto it', () => {
@@ -43,7 +43,7 @@ describe('how the wire lies', () => {
     const wire = lie([[-60, 4], [60, 4]]); // prettier-ignore
     expect(wire.toward[0]).toBeCloseTo(-1);
     expect(wire.length).toBeGreaterThanOrEqual(WIRE.length[0]);
-    const curve = curveOf(wire, 3, 1, 0);
+    const curve = curveOf(wire, 3, 1);
     expect(Math.hypot(...curve[0]!)).toBeLessThan(0.5);
     expect(ends(wire)[0]).toBeLessThan(-0.8 * wire.length);
     const off = curve.map(([, south]) => south);
@@ -66,13 +66,13 @@ describe('how the wire lies', () => {
   it('is there without any street to go by', () => {
     const wire = fallen(POLE, BESIDE, 3, []);
     expect(wire.length).toBe(WIRE.least);
-    expect(curveOf(wire, 3, 1, 0).flat().every(Number.isFinite)).toBe(true);
+    expect(curveOf(wire, 3, 1).flat().every(Number.isFinite)).toBe(true);
   });
 });
 
 describe('how it is drawn', () => {
   it('is one thin line of strokes that lean as it does', () => {
-    const line = strokes(curveOf(lie([[-60, 4], [60, 4]]), 3, 1, 0), 0.55, 1.1); // prettier-ignore
+    const line = strokes(curveOf(lie([[-60, 4], [60, 4]]), 3, 1), 0.55, 1.1); // prettier-ignore
     expect(line.length).toBeGreaterThan(12);
     line.slice(1).forEach(({ col, row }, i) => {
       const last = line[i]!;
@@ -124,19 +124,52 @@ describe('at a frame', () => {
     return out;
   };
 
-  const run: Burst = { count: 1, since: 6000, kind: 'run', at: [], lit: [], sway: 1.5 };
+  const run: Burst = {
+    count: 1,
+    since: 6000,
+    kind: 'run',
+    at: [],
+    lit: [0, 260],
+    size: 1,
+    was: 1.5,
+    sway: 1.5,
+  };
 
-  it('lies there at once and still, and lies elsewhere at once when it jerks', () => {
-    const line = (now: number, burst?: Burst) =>
-      marks(new Wire(), scene(now, { outage: outage(burst && { burst }) }))
-        .filter(({ glyph }) => '-|/\\'.includes(glyph))
-        .map(({ across, down }) => `${across} ${down}`)
-        .join();
-    expect(line(20)).toBe(line(500));
-    expect(line(500)).toBe(line(9000));
-    const jerked = { ...run, since: 9000, kind: 'strike' } as const;
-    expect(line(9000, jerked)).not.toBe(line(8980));
-    expect(line(9000, jerked)).toBe(line(12_000, jerked));
+  /** Its own characters, but for the glow of its end. */
+  const line = (now: number, burst?: Burst) =>
+    marks(new Wire(), scene(now, { outage: outage(burst && { burst }) }))
+      .filter(({ glyph }) => '-|/\\'.includes(glyph))
+      .map(({ across, down }) => `${across} ${down}`)
+      .join();
+
+  it('comes down from where it hung, faster and faster, slides to rest and lies still', () => {
+    // It hangs straight along the street, level with its pole.
+    expect(
+      line(0)
+        .split(',')
+        .every((place) => place.endsWith(' 0')),
+    ).toBe(true);
+    const ways = [0, 0.2, 0.4, 0.6, 0.7].map((fell) => downBy(1, fell));
+    ways.slice(2).forEach((way, i) => expect(way - ways[i + 1]!).toBeGreaterThan(0.02));
+    expect(ways[2]! - ways[1]!).toBeGreaterThan(ways[1]! - ways[0]!);
+    // Its loose end is ahead of the rest.
+    expect(downBy(1, 0.4)).toBeGreaterThan(downBy(0.3, 0.4));
+    expect(line(400)).not.toBe(line(500));
+    expect(line(1200)).toBe(line(9000));
+  });
+
+  it('is thrown to its other side by a strike, its end first, and stays there', () => {
+    const jerk = { ...run, since: 9000, kind: 'strike', was: -1.5, sway: 1.5 } as const;
+    const before = line(9000, { ...run, sway: -1.5, was: -1.5 });
+    const after = line(12_000, jerk);
+    // Nothing of it jumps as that starts.
+    const starts = line(9000, jerk).split(',');
+    for (const place of before.split(',')) expect(starts).toContain(place);
+    expect([before, after]).not.toContain(line(9200, jerk));
+    expect(line(9700, jerk)).toBe(after);
+    const by = swayAt(jerk, 9150);
+    expect(by(1)).toBeGreaterThan(by(0.5));
+    expect(by(0)).toBe(-1.5);
   });
 
   it('lights up no place more than twice a second, as it falls or when a spark runs down it', () => {

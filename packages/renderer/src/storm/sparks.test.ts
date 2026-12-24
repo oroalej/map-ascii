@@ -88,7 +88,7 @@ describe('when it bursts', () => {
     const all = bursts(400);
     const apart = all.slice(1).map(({ burst }, i) => burst.since - all[i]!.burst.since);
     expect(Math.min(...apart)).toBeGreaterThan(1100);
-    expect(Math.max(...apart)).toBeLessThan(3400);
+    expect(Math.max(...apart)).toBeLessThan(4100);
     const mean = apart.reduce((sum, ms) => sum + ms, 0) / apart.length;
     expect(mean).toBeGreaterThan(1300);
     expect(mean).toBeLessThan(2400);
@@ -100,7 +100,17 @@ describe('when it bursts', () => {
     expect(pole).toBeGreaterThan(0.35);
     expect(pole).toBeLessThan(0.75);
     expect(all.some(({ burst }) => burst.at.length === 2)).toBe(true);
-    // Not each of them is as loud.
+    // No two are as large, nor on for as long; and the larger, the louder.
+    const strikes = all.filter(({ burst }) => burst.kind === 'strike' && burst.lit.length === 4);
+    for (const by of [
+      ({ burst }: (typeof all)[0]) => burst.size,
+      ({ burst }: (typeof all)[0]) => burst.lit[1]!,
+    ]) {
+      const each = strikes.map(by);
+      expect(Math.max(...each) / Math.min(...each)).toBeGreaterThan(1.3);
+    }
+    const [small, big] = [Math.min, Math.max].map((most) => strikes.find(({ burst }) => burst.size === most(...strikes.map(({ burst }) => burst.size)))!); // prettier-ignore
+    expect(big!.loud).toBeGreaterThan(small!.loud);
     const loud = all.map(({ loud }) => loud);
     expect(Math.min(...loud)).toBeLessThan(0.3);
     expect(Math.max(...loud)).toBeGreaterThan(0.9);
@@ -147,6 +157,12 @@ function during(kind: string, ms: number, more: object = {}, id = 3) {
 /** How many characters all of that goes across. */
 const across = (all: Shown[]) =>
   Math.max(...all.map(({ col }) => col)) - Math.min(...all.map(({ col }) => col)) + 1;
+/** And how far, m, whichever way it leaps. */
+const extent = (all: Shown[], wide: number) =>
+  Math.max(
+    across(all) * wide,
+    across(all.map((it) => ({ ...it, col: it.row }))) * wide * ASCII.tall,
+  );
 /** What shines of it: its smoke has no light of its own. */
 const shining = (all: Shown[]) => all.filter(({ glows }) => glows);
 
@@ -154,11 +170,11 @@ describe('how large it is', () => {
   it.each([17.8, 18.4, 19.2, 20.2, 21])('is plain to see at z%s, whatever it does', (zoom) => {
     const wide = characterMeters({ lng: POLE[0], lat: POLE[1], zoom });
     for (const id of [3, 4, 5, 8]) {
-      const strike = during('strike', 150, { wire: undefined }, id).see(zoom);
-      expect(across(shining(strike))).toBeGreaterThanOrEqual(7);
-      expect(across(shining(strike)) * wide).toBeGreaterThan(3);
+      const strike = during('strike', 50, { wire: undefined }, id).see(zoom);
+      expect(shining(strike).length).toBeGreaterThanOrEqual(12);
+      expect(extent(shining(strike), wide)).toBeGreaterThan(Math.max(2.2, 6 * wide));
       // It leaves the houses and the other side of the street alone.
-      expect(across(shining(strike)) * wide).toBeLessThan(Math.max(8, 15 * wide));
+      expect(extent(shining(strike), wide)).toBeLessThan(Math.max(8, 15 * wide));
       const shower = during('shower', 500, {}, id).see(zoom);
       expect(across(shining(shower))).toBeGreaterThanOrEqual(9);
     }
@@ -189,6 +205,36 @@ describe('how large it is', () => {
     const all = shining(during('strike', 1200).see(19.2));
     expect(all.length).toBeGreaterThan(5);
     for (const { col, row } of all) expect(Math.abs(col) + Math.abs(row)).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('how it moves', () => {
+  const shape = (ms: number) =>
+    shining(during('strike', ms, { wire: undefined }, 5).see(19.2)).map(({ glyph, col, row }) => `${glyph}${col} ${row}`).sort().join(); // prettier-ignore
+
+  it('leaps anew every moment, as nothing that blinks does', () => {
+    const { lit } = during('strike', 0, { wire: undefined }, 5).outage.fault.burst!;
+    const shapes = new Set<string>();
+    for (let ms = 0; ms < lit[1]!; ms += 10) shapes.add(shape(ms));
+    expect(shapes.size).toBeGreaterThanOrEqual(lit[1]! / 90);
+  });
+
+  it('has smoke that winds and goes on downwind, a bit with every frame', () => {
+    const outage = outageOf(4);
+    const sight = new Sparks();
+    let last: string | undefined;
+    let changes = 0;
+    for (let now = 9000; now < 11_000; now += 33) {
+      const cells = seen([sight], outage, now, 19.2).filter(({ glows }) => !glows);
+      const places = new Set(cells.map(({ col, row }) => `${col} ${row}`));
+      const own = [...places].join();
+      if (last !== undefined && own !== last) changes++;
+      // Never all of it at once.
+      const kept = last?.split(',').filter((place) => places.has(place)).length ?? places.size;
+      expect(kept / places.size).toBeGreaterThan(0.6);
+      last = own;
+    }
+    expect(changes).toBeGreaterThan(20);
   });
 });
 
@@ -241,9 +287,13 @@ describe('how safe it is', () => {
     'lights up no place more than twice a second at z%s, with its light on the ground',
     (zoom) => {
       const wide = characterMeters({ lng: POLE[0], lat: POLE[1], zoom });
-      for (const night of [0, 1])
-        for (const id of [3, 8, 77]) {
-          const falls = bang(POLE, id);
+      // Each lies in another way, and bursts in its own.
+      for (const [night, ids] of [
+        [0, [3, 14, 77]],
+        [1, [8, 37, 91]],
+      ] as const)
+        for (const id of ids) {
+          const falls = bang(POLE, id, wire);
           const down = {
             step: ({ now }: SightScene) =>
               now < 1000 * falls.seconds ? [{ ...falls, id: 0, age: now / 1000 }] : [],

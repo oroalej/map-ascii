@@ -2,7 +2,8 @@ import type { Readback } from '../readback';
 import type { EmojiCue } from './emoji';
 import { CueController, type CueInView } from './cue';
 import type { CueReadback } from './cue-readback';
-export type EmojiInView = CueInView<EmojiCue>;
+/** `under`: a bubble that has no room above its point begins so far below it at least, CSS px. */
+export type EmojiInView = CueInView<EmojiCue> & { under?: number };
 export const EMOJI_SPREAD_PX = 80;
 export class EmojiController extends CueController<EmojiCue> {
   constructor(
