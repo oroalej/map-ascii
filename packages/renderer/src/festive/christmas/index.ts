@@ -11,6 +11,7 @@ import { called, CALLS, carol, groupsIn, type Group } from './carolers';
 import { crib, cribAt, faithful, stallAt, STALLS, stalls, STEAMS, stream } from './church';
 import { feast } from './feast';
 import { hoursOf, type Hours } from './hours';
+import { houses } from './houses';
 import { parol } from './parol';
 import { churchesIn, gatesOf, ontoStage, placeOf, type Church } from './places';
 import { streets, VERGE, type Shows, type Star } from './streets';
@@ -95,6 +96,7 @@ class Christmas implements Festivity {
     const of = season!.christmas!;
     const hours = hoursOf(frame, of);
     const shows = this.wavesNow(stage, time);
+    houses(stage, frame, shows);
     if (hours.feast) {
       this.feasts(stage, frame);
     }

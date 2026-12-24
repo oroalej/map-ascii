@@ -69,8 +69,18 @@ const STARS: readonly (readonly [from: number, rows: readonly string[]])[] = [
     '        v        ',
   ]],
 ];
+/** Of each character of those: how far from the middle, 0-1, and where round it, 1-2. */
+const SPOTS = STARS.map(([, rows]) => {
+  const [halfWide, halfTall] = [rows[0]!.length / 2, rows.length / 2];
+  return rows.map((row, down) =>
+    Array.from(row, (_, along) => {
+      const [u, v] = [(along + 0.5 - halfWide) / halfWide, (down + 0.5 - halfTall) / halfTall];
+      return [Math.hypot(u, v), Math.atan2(u, -v) / (2 * Math.PI) + 1] as const;
+    }),
+  );
+});
 /** A single light, as it turns in the wind. */
-const TWINKLES = 'x+x*';
+const TWINKLES = 'x*xx';
 
 export type Glow = {
   /** 0 by day, 1 in the dark. */
@@ -112,8 +122,9 @@ export function parol(
     row = Math.floor(y / stage.tall);
   const by = lit ? on | On.lit : on;
   const across = size / stage.wide + (shows > 0.25 ? 0.8 : 0);
-  let rows: readonly string[] | undefined;
-  for (const [from, star] of STARS) if (across >= from) rows = star;
+  let which = -1;
+  while (which + 1 < STARS.length && across >= STARS[which + 1]![0]) which++;
+  const rows = STARS[which]?.[1];
   if (!rows) {
     if (lit) {
       const glyph = shows > 0.25 ? '@' : TWINKLES[(Math.floor(time * 0.9) + own) & 3]!;
@@ -136,10 +147,7 @@ export function parol(
         if (stage.isFree(left + along, top + down)) stage.clear(left + along, top + down, on);
         continue;
       }
-      const u = (along + 0.5 - halfWide) / halfWide,
-        v = (down + 0.5 - halfTall) / halfTall;
-      const far = Math.hypot(u, v),
-        round = Math.atan2(u, -v) / (2 * Math.PI) + 1;
+      const [far, round] = SPOTS[which]![down]![along]!;
       if (!lit) {
         // Paper: its points in one color, its middle in another.
         const color = PAPER[make]![(own + Number(far < 0.45)) % 3]!;
@@ -159,7 +167,7 @@ export function parol(
       const color = (heart ? HEARTS : TURNS)[make]![turn]!;
       stage.set(left + along, top + down, glyph, color, by);
     }
-  if (lit && size > 2.5) pool(stage, x, y, reach * (0.75 + 0.4 * shows), make, first);
+  if (lit && size > 2.5) pool(stage, col, row, reach * (shows > 0.25 ? 1.1 : 0.75), make, first);
   if (wide < 7 || !lit) return;
   // The hoop round it, whose bulbs run after each other.
   const bulbs = Math.round(wide * 1.7);
@@ -173,17 +181,35 @@ export function parol(
   }
 }
 
-/** What a large one throws on the ground: flecks of its colors, fewer and dimmer farther out. */
-function pool(stage: Stage, x: number, y: number, reach: number, make: number, first: number) {
-  const { wide, tall } = stage;
-  const turns = [TURNS[make]!, DIM[make]!];
-  for (let row = Math.floor((y - reach) / tall); row <= (y + reach) / tall; row++)
-    for (let col = Math.floor((x - reach) / wide); col <= (x + reach) / wide; col++) {
-      const off = Math.hypot((col + 0.5) * wide - x, (row + 0.5) * tall - y) / reach;
-      const grain = stage.grain(col, row, 35);
-      if (off > 1 || grain > 1.05 - off || !stage.isFree(col, row)) continue;
-      // Its rings of color go outward with those of the star.
-      const color = turns[Number(off > 0.45)]![(first + Math.floor(off * 14)) % TURN]!;
-      stage.set(col, row, off < 0.6 ? ':' : '.', color, On.lit | On.land);
+/** The flecks that a star of one size throws, once worked out: columns and rows from it, and how far off, 0-1. */
+const pools = new Map<number, Float32Array>();
+let scale = 0;
+function flecksOf({ wide, tall }: Stage, reach: number): Float32Array {
+  if (scale !== wide) pools.clear();
+  scale = wide;
+  const key = Math.round(reach * 4);
+  let flecks = pools.get(key);
+  if (!flecks) {
+    const out: number[] = [];
+    const count = Math.min(90, Math.floor((1.5 * reach * reach) / (wide * tall)));
+    for (let i = 0; i < count; i++) {
+      // Fewer farther out.
+      const off = ((i + 0.5) / count) ** 0.75;
+      const turn = i * 2.399963;
+      out.push(Math.round((Math.cos(turn) * off * reach) / wide), Math.round((Math.sin(turn) * off * reach) / tall), off); // prettier-ignore
     }
+    pools.set(key, (flecks = Float32Array.from(out)));
+  }
+  return flecks;
+}
+/** What a large one throws on the ground: flecks of its colors, fewer and dimmer farther out. */
+function pool(stage: Stage, col: number, row: number, reach: number, make: number, first: number) {
+  const flecks = flecksOf(stage, reach);
+  for (let k = 0; k < flecks.length; k += 3) {
+    const [c, r, off] = [col + flecks[k]!, row + flecks[k + 1]!, flecks[k + 2]!];
+    if (!stage.isFree(c, r)) continue;
+    // Its rings of color go outward with those of the star.
+    const color = (off > 0.45 ? DIM : TURNS)[make]![(first + Math.floor(off * 14)) % TURN]!;
+    stage.set(c, r, off < 0.6 ? ':' : '.', color, On.lit | On.land);
+  }
 }

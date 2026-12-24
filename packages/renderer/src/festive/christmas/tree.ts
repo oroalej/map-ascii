@@ -7,11 +7,11 @@ import { person, isMark } from '../../scenes/people';
 import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 
-const NEEDLES: readonly Ink[] = [0x1f7a3a, 0x2fa04c, 0x4fd070];
+const NEEDLES: readonly Ink[] = [0x1f8a40, 0x34bc58, 0x6af08a];
 const BULBS: readonly Ink[] = [RED, GOLD, 0x6ab8ff, WHITE, RED, GOLD];
 const PRESENTS: readonly Ink[] = [RED, 0x58a8ff, GOLD, 0xf080c0, GREEN];
 /** What its light makes of the ground, dimmer farther out. */
-const LIT = [WARM, GREEN, GOLD, RED].map((ink) => [0.35, 0.5, 0.62, 0.72].map((share) => dimmed(ink, share))); // prettier-ignore
+const LIT = [WARM, GREEN, GOLD, WARM].map((ink) => [0.35, 0.5, 0.62, 0.72].map((share) => dimmed(ink, share))); // prettier-ignore
 const TURN = 2 * Math.PI;
 
 /** How long the light takes up the garland once somebody clicks, s, and all of it. */
@@ -21,8 +21,8 @@ export const RISES = 1.5,
 const SPARKS = 15;
 /** From what radius on a tree has strings out to poles, m, and how many radii off those stand. */
 const LARGE = 2.2,
-  POLES = 3.7,
-  STRINGS = 12;
+  POLES = 3,
+  STRINGS = 10;
 
 export type Tree = {
   x: number;
@@ -74,12 +74,13 @@ export function drawTree(stage: Stage, tree: Tree) {
       // How far down its garland this is, in windings from the tip.
       const down = off * winds + 0.12;
       const wind = Math.round(down - round) + round;
-      const beside = Math.abs(down - wind);
+      // In a few characters a spiral is only a tangle: there it is a ring.
+      const beside = cols > 14 ? Math.abs(down - wind) : 9 * Math.abs(off - 0.62) * (cols > 7 ? 0.17 : 1); // prettier-ignore
       const width = Math.max(0.14, (0.42 * winds * Math.max(wide, tall * 0.8)) / radius);
       if (off > (cols > 7 ? 0.2 : 0.45) && beside < width) {
         const bright = !lit || (((wind * 4.5 + run) % 1) + 1) % 1 < 0.55;
-        glyph = bright ? '*' : '=';
-        color = bright ? GOLD : dimmed(GOLD, 0.45);
+        glyph = bright ? '*' : cols > 14 ? '=' : 'o';
+        color = bright ? GOLD : cols > 14 ? dimmed(GOLD, 0.4) : RED;
         if (rise >= 0 && Math.abs(wind / winds - rise) < 0.3) color = 0xffffff;
         else if (rise >= 0 && wind / winds > rise) color = mix(GOLD, 0xffffff, 0.4);
       } else if (cols > 7 && grain > (radius > 2 ? 0.78 : 0.6)) {
@@ -139,37 +140,23 @@ function strings(stage: Stage, { x, y, radius, since }: Tree, lit: boolean) {
   for (let i = 0; i < STRINGS; i += every) {
     const turn = ((i + 0.5) / STRINGS) * TURN;
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-    const ink = i % 3 === 0 ? RED : i % 3 === 1 ? GOLD : GREEN;
-    for (let far = radius + 2 * step, k = 0; far < reach; far += step, k++) {
-      const pulse = (((far - run) % 9) + 9) % 9 < 3;
-      const bulb = k % 2 === 0;
-      const color = pulse ? mix(ink, 0xffffff, 0.55) : dimmed(ink, bulb ? 0.05 : 0.5);
-      stage.mark(
-        x + cos * far,
-        y + sin * far,
-        bulb ? (pulse ? 'o' : '*') : pulse ? '+' : '.',
-        color,
-        on,
-      );
+    const ink = (i / every) % 2 ? GOLD : RED;
+    for (let far = radius + 1.6 * step, k = 0; far < reach - step; far += step, k++) {
+      const pulse = lit && (((far - run) % 9) + 9) % 9 < 3;
+      const color = pulse ? mix(ink, 0xffffff, 0.55) : dimmed(ink, k % 2 ? 0.35 : 0.05);
+      stage.mark(x + cos * far, y + sin * far, k % 2 ? '*' : 'o', color, on);
       if (lit && k % 5 === 2) shine(stage, x + cos * far, y + sin * far, 3.5, ink, 0.4);
     }
-    stage.mark(x + cos * reach, y + sin * reach, 'o', WHITE, on);
-    if (lit) shine(stage, x + cos * reach, y + sin * reach, 3.5, WARM, 0.4);
+    if (lit) shine(stage, x + cos * reach, y + sin * reach, 4, WARM, 0.5);
   }
-  // A ring of bulbs half way out holds them apart.
-  const inner = Math.floor((TURN * reach * 0.62) / (step * 2.2));
-  for (let i = 0; i < inner; i++) {
-    const turn = (i / inner) * TURN;
-    const bright = (i + Math.floor(time * 2)) % 3 === 0;
-    stage.mark(x + Math.cos(turn) * reach * 0.62, y + Math.sin(turn) * reach * 0.62, bright ? '*' : '.', bright ? WHITE : WARM, on); // prettier-ignore
-  }
-  const bulbs = Math.floor((TURN * reach) / (step * 1.9));
+  // From pole to pole all round it, two bulbs lit and two that rest.
+  const bulbs = 4 * Math.floor((TURN * reach) / (step * 4.4));
   for (let i = 0; i < bulbs; i++) {
     const turn = (i / bulbs) * TURN;
-    const bright = (i + Math.floor(time * 2.5)) % 4 === 0;
+    const bright = (i + Math.floor(time * 2.5)) % 4 < 2;
     // They sag between the poles.
-    const sag = 1 - 0.045 * Math.abs(Math.sin((turn * STRINGS) / 2 + Math.PI / 2 - (Math.PI / 2) * (STRINGS % 2))); // prettier-ignore
-    stage.mark(x + Math.cos(turn) * reach * sag, y + Math.sin(turn) * reach * sag, bright ? '*' : '.', bright ? WHITE : dimmed(WARM, 0.35), on); // prettier-ignore
+    const sag = 1 - 0.05 * Math.abs(Math.cos((turn * STRINGS) / 2));
+    stage.mark(x + Math.cos(turn) * reach * sag, y + Math.sin(turn) * reach * sag, bright ? 'o' : '*', bright ? WHITE : dimmed(WARM, 0.25), on); // prettier-ignore
   }
 }
 
@@ -181,8 +168,8 @@ function dark(stage: Stage, x: number, y: number, reach: number) {
       if (off > 1 || !stage.isFree(col, row)) continue;
       // Only a dust of light on it, the more the nearer to the tree.
       const grain = stage.grain(col, row, 33);
-      if (grain < 0.5 * (1 - off))
-        stage.set(col, row, grain < 0.1 ? ':' : '.', LIT[Math.floor(grain * 512) & 3]![Math.min(3, Math.floor(off * 4))]!, On.lit | On.land); // prettier-ignore
+      if (grain < 1.15 - 2 * off)
+        stage.set(col, row, grain < 0.4 ? ':' : '.', LIT[Math.floor(grain * 512) & 3]![Math.min(3, Math.floor(off * 6))]!, On.lit | On.land); // prettier-ignore
       else stage.clear(col, row, On.land);
     }
 }

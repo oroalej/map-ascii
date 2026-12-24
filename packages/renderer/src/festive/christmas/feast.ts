@@ -54,7 +54,6 @@ function table(
   own: number,
   night: number,
 ) {
-  // prettier-ignore
   const { wide, tall } = stage;
   const breath = 0.94 + 0.06 * Math.sin(stage.time * 2.3 + own);
   if (night > 0.3) shine(stage, x, y, 6.5, WARM, 0.75 * night * breath);

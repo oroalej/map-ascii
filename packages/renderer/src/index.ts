@@ -1227,7 +1227,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     options.cityLife?.seasons?.some((season) => !!season.fireworks) === true,
     !!season?.fireworks && camera.zoom < FIREWORKS.hideZoom,
     options.cityLife?.seasons?.some((season) => !!(season.candles || season.visitors)) === true,
-    !!options.cityLife?.folklore,
+    // Which roof is where: at Christmas some have bulbs round them.
+    !!options.cityLife?.folklore || options.cityLife?.seasons?.some((season) => !!season.christmas) === true, // prettier-ignore
     // Where the farmland is: palay dries beside it, and fields/ divides it.
     !!options.climate?.crops?.rice,
     !!options.cityLife?.sounds?.roosters,

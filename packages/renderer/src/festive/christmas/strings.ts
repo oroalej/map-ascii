@@ -8,17 +8,17 @@ import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 /** What colors come after each other on a string: warm white, all of them, or two. */
 const MAKES: readonly (readonly Ink[])[] = [
   [WARM, WARM, WARM, WARM],
-  [RED, GOLD, GREEN, 0x5aa8ff],
+  [RED, GOLD, GREEN, WARM],
   [RED, WHITE, RED, GOLD],
   [GREEN, GOLD, GREEN, RED],
 ];
 /** Each bulb's brightness as the light runs past it, its own white in the middle. */
-const steps = (ink: Ink) => [dimmed(ink, 0.5), dimmed(ink, 0.2), mix(ink, 0xffffff, 0.1), mix(ink, 0xffffff, 0.45)]; // prettier-ignore
+const steps = (ink: Ink) => [dimmed(ink, 0.45), dimmed(ink, 0.12), mix(ink, 0xffffff, 0.12), mix(ink, 0xffffff, 0.5)]; // prettier-ignore
 const RUNS = MAKES.map((make) => make.map(steps));
 /** What a bulb looks like, by how bright it is. */
-const BULB = '..*o';
+const BULB = '**oo';
 /** Its cord by night, in the light of the bulb beside it. */
-const CORDS = MAKES.map((make) => make.map((ink) => dimmed(ink, 0.62)));
+const CORDS = MAKES.map((make) => make.map((ink) => dimmed(ink, 0.5)));
 const CORD: Ink = 0x6a6450,
   DARK: Ink = 0x7a7f88;
 
@@ -38,6 +38,10 @@ export type Bulbs = {
   reach?: number;
 };
 
+/** One in how many characters of a string lights the ground, an even number, if they are so far apart. */
+const LIGHTS = 8;
+const eachOf = (apart: number) => 2 * Math.max(2, Math.round(LIGHTS / apart / 2));
+
 /** One string from here to there, a bulb every other character. */
 export function string(
   stage: Stage,
@@ -55,6 +59,8 @@ export function string(
   const lit = !out && night > 0.3;
   const rule = lit ? on | On.lit : on;
   const lean = leanOf(dx, dy);
+  // A light on the ground for every few m of it.
+  const each = eachOf(Math.hypot(dx, dy) / count);
   for (let i = 0; i <= count; i++) {
     const px = x + (dx * i) / count,
       py = y + (dy * i) / count;
@@ -66,8 +72,8 @@ export function string(
     const bright = shows > 0.3 ? 3 : brightOf(time, make, own, k);
     const color = out ? DARK : lit ? RUNS[make]![k & 3]![bright]! : MAKES[make]![k & 3]!;
     stage.mark(px, py, lit ? BULB[bright]! : k % 3 ? '.' : 'o', color, rule);
-    if (lit && reach && k % 3 === 1)
-      shine(stage, px, py, reach, MAKES[make]![k & 3]!, (0.5 + 0.4 * shows) * night);
+    if (lit && reach && i % each === 2)
+      shine(stage, px, py, reach, MAKES[make]![k & 3]!, (0.6 + 0.4 * shows) * night);
   }
 }
 /** Which of its brightnesses the `k`th bulb of a string is at. */
@@ -81,6 +87,39 @@ function brightOf(time: number, make: number, own: number, k: number) {
 export function bulb(stage: Stage, x: number, y: number, make: number, own: number, shows: number) {
   const bright = shows > 0.3 ? 3 : brightOf(stage.time, make, own, own >> 1);
   stage.mark(x, y, BULB[bright]!, RUNS[make]![own & 3]![bright]!, On.lit);
+}
+
+/** Bulbs all along the edge of a roof, whose corners `path` has: x and y of each. */
+export function round(
+  stage: Stage,
+  path: readonly number[],
+  own: number,
+  shows: number,
+  night: number,
+) {
+  const { wide, tall, time } = stage;
+  const make = own & 3;
+  const corners = path.length / 2;
+  let k = 0;
+  for (let v = 0; v < corners; v++) {
+    const w = (v + 1) % corners;
+    const [x, y] = [path[v * 2]!, path[v * 2 + 1]!];
+    const dx = path[w * 2]! - x,
+      dy = path[w * 2 + 1]! - y;
+    const count = Math.max(1, Math.round(Math.max(Math.abs(dx) / wide, Math.abs(dy) / tall)));
+    const each = eachOf(Math.hypot(dx, dy) / count);
+    for (let i = 0; i < count; i++, k++) {
+      const bright = shows > 0.3 ? 3 : brightOf(time, make, own, k);
+      stage.mark(
+        x + (dx * i) / count,
+        y + (dy * i) / count,
+        BULB[bright]!,
+        RUNS[make]![k & 3]![bright]!,
+        On.lit,
+      );
+      if (k % each === 2) shine(stage, x + (dx * i) / count, y + (dy * i) / count, 3.5 + wide / 2, MAKES[make]![k & 3]!, (0.5 + 0.4 * shows) * night); // prettier-ignore
+    }
+  }
 }
 
 const GOLDEN = 2.399963;

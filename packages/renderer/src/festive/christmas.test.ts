@@ -81,6 +81,22 @@ it('hangs lanterns that shine by night, and only their paper by day', () => {
   expect(Math.max(...far)).toBe(0);
 });
 
+it('has bulbs round the roofs of some houses, by night and with power', () => {
+  const life = new LifeBuilder();
+  for (let i = 0; i < 36; i++) {
+    const [east, south] = [10 + (i % 12) * 15, 10 + Math.floor(i / 12) * 15];
+    const ring = [at(east, south), at(east + 8, south), at(east + 8, south + 8), at(east, south + 8)]; // prettier-ignore
+    life.roof(`house/${i}`, [ring], at(east + 4, south + 4));
+  }
+  const houses = [{ key: 'h', tile, life: life.finish() }];
+  const lit = drawn(christmas(), night({ tiles: houses }), wide).count('*o');
+  // Each has some 24 characters round it.
+  expect(lit).toBeGreaterThan(6 * 20);
+  expect(lit).toBeLessThan(26 * 28);
+  expect(drawn(christmas(), night({ tiles: houses, night: 0 }), wide).count('*o')).toBe(0);
+  expect(drawn(christmas(), night({ tiles: houses, dark: () => true }), wide).count('*o')).toBe(0);
+});
+
 it('is off without the custom in the pack, and from afar', () => {
   const part = christmas();
   expect(part.on(night())).toBe(true);

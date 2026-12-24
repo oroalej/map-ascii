@@ -1,16 +1,15 @@
 /**
  * What hangs along the streets: a lantern at most gates, a garland from one gate to the next, others
- * across the street with a large star in their middle, and bulbs along the eaves of some houses.
+ * across the street with a large star in their middle.
  */
-import { clamp, On, type Stage } from '../../scenes/stage';
+import { clamp, type Stage } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
 import type { Glow } from './parol';
 import { gatesOf, ontoStage, placeOf } from './places';
 import { bulb, FAR, string, type Bulbs } from './strings';
 
-/** What lies between a street and the gates, m, and how far behind those the eaves are. */
+/** What lies between a street and the gates, m. */
 export const VERGE = 1.4;
-const EAVES = 3.4;
 /** Of so many streets in seven a side has a garland. */
 const GARLANDS = 5;
 
@@ -32,7 +31,7 @@ export function streets(
   const share = clamp(1.05 - wide / 9, 0.2, 0.75);
   const far = wide >= FAR;
   // There are thousands of them, so they all share these.
-  const bulbs: Bulbs = { night, own: 0 };
+  const bulbs: Bulbs = { night, own: 0, reach: 4 };
   const look: Glow = { night };
   const star: Star = { own: 0, x: 0, y: 0, size: 0, look };
   const put = (own: number, x: number, y: number, size: number) => {
@@ -68,12 +67,14 @@ export function streets(
       look.out = bulbs.out = out;
       look.shows = bulbs.shows = now;
       look.late = row * 0.09;
-      bulbs.reach = 4;
-      bulbs.on = 0;
 
       // On some streets it has one color, and on others all.
       const street = gates.street[i]! + gates.right[i]!;
-      if (gates.goes[i] && street % 7 < GARLANDS && (lit || !far)) {
+      if (
+        gates.goes[i] &&
+        street % 7 < GARLANDS &&
+        (far ? lit && (wide < 2 * FAR || row & 1) : true)
+      ) {
         const j = i + 2,
           off = gates.half[j]! + VERGE;
         const toX = onto.x + gates.x[j]! * onto.by + gates.nx[j]! * off,
@@ -100,17 +101,6 @@ export function streets(
         }
       }
       const dice = (own % 1009) / 1009;
-      if (dice < 0.42 && !far && !large) {
-        const back = half + EAVES,
-          long = 3.4 + 2 * dice;
-        const cx = mx + nx * back,
-          cy = my + ny * back;
-        bulbs.own = own;
-        bulbs.make = own & 3;
-        bulbs.on = On.roofs;
-        bulbs.reach = 0;
-        string(stage, cx - ny * long, cy + nx * long, cx + ny * long, cy - nx * long, bulbs);
-      }
       const size = 1.1 + 1.1 * (((own >> 3) % 89) / 89);
       // By day a star of paper of a meter is not to be seen from afar.
       if (dice > share || (!lit && size / wide < 0.4)) continue;

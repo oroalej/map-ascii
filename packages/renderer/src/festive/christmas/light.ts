@@ -2,25 +2,32 @@
 import type { Ink, Stage } from '../../scenes/stage';
 
 /**
- * What a lamp that shines so far, in halves of a m, adds to the characters round it: three numbers for
- * each, how far on and down it is and how much it gets.
+ * What a lamp that shines so far, in halves of a m, adds to the characters round it: for each how far on
+ * from its own that is in `Stage.light`, and how much of it gets there; and how many it reaches across
+ * and down.
  */
-let kernels: (Float32Array | undefined)[] = [];
-let scale = 0;
-function kernelOf({ wide, tall }: Stage, halves: number): Float32Array {
-  if (scale !== wide) kernels = [];
+type Kernel = { on: Int32Array; share: Float32Array; across: number; down: number };
+let kernels: (Kernel | undefined)[] = [];
+let scale = 0,
+  width = 0;
+function kernelOf({ wide, tall, cols }: Stage, halves: number): Kernel {
+  if (scale !== wide || width !== cols) kernels = [];
   scale = wide;
+  width = cols;
   let kernel = kernels[halves];
   if (!kernel) {
     const reach = halves / 2;
-    const out: number[] = [];
-    const [cols, rows] = [Math.ceil(reach / wide), Math.ceil(reach / tall)];
-    for (let row = -rows; row <= rows; row++)
-      for (let col = -cols; col <= cols; col++) {
+    const on: number[] = [],
+      share: number[] = [];
+    const [across, down] = [Math.ceil(reach / wide), Math.ceil(reach / tall)];
+    for (let row = -down; row <= down; row++)
+      for (let col = -across; col <= across; col++) {
         const off = Math.hypot(col * wide, row * tall) / reach;
-        if (off < 1) out.push(col, row, (1 - off * off) ** 2);
+        if (off >= 1) continue;
+        on.push((row * cols + col) * 4);
+        share.push((1 - off * off) ** 2);
       }
-    kernels[halves] = kernel = Float32Array.from(out);
+    kernels[halves] = kernel = { on: Int32Array.from(on), share: Float32Array.from(share), across, down }; // prettier-ignore
   }
   return kernel;
 }
@@ -34,21 +41,26 @@ export function shine(
   strength: number,
 ) {
   const { cols, rows, light } = stage;
-  const kernel = kernelOf(stage, Math.max(1, Math.round(reach * 2)));
+  const { on, share, across, down } = kernelOf(stage, Math.max(1, Math.round(reach * 2)));
   const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
+  if (col < -across || row < -down || col >= cols + across || row >= rows + down) return;
+  // Whatever goes over an edge of the stage is told apart one by one.
+  const inside = col >= across && row >= down && col < cols - across && row < rows - down;
+  const own = (row * cols + col) * 4;
   const r = (color >> 16) * strength,
     g = ((color >> 8) & 255) * strength,
     b = (color & 255) * strength;
-  for (let k = 0; k < kernel.length; k += 3) {
-    const c = col + kernel[k]!,
-      l = row + kernel[k + 1]!,
-      share = kernel[k + 2]!;
-    if (c < 0 || l < 0 || c >= cols || l >= rows) continue;
-    const i = (l * cols + c) * 4;
-    light[i] = light[i]! + r * share;
-    light[i + 1] = light[i + 1]! + g * share;
-    light[i + 2] = light[i + 2]! + b * share;
-    light[i + 3] = light[i + 3]! + (255 - light[i + 3]!) * share * 0.8;
+  for (let k = 0; k < on.length; k++) {
+    const i = own + on[k]!;
+    if (!inside) {
+      if (i < 0 || i >= light.length) continue;
+      if (Math.abs(((i >> 2) % cols) - col) > across) continue;
+    }
+    const part = share[k]!;
+    light[i] = light[i]! + r * part;
+    light[i + 1] = light[i + 1]! + g * part;
+    light[i + 2] = light[i + 2]! + b * part;
+    light[i + 3] = light[i + 3]! + (255 - light[i + 3]!) * part * 0.8;
   }
 }
 
