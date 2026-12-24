@@ -688,6 +688,315 @@
         "source": "OpenStreetMap: Jeepney Station to Barangay Pacol. https://www.openstreetmap.org/node/4850042233"
       }
     ],
+    "routes": {
+      "ends": [
+        {
+          "id": "centro",
+          "at": [123.183731, 13.620896],
+          "source": {
+            "title": "OpenStreetMap",
+            "url": "https://www.openstreetmap.org/way/23674855",
+            "note": "Naga City People's Mall (the public market)"
+          }
+        },
+        {
+          "id": "del-rosario",
+          "at": [123.237549, 13.61739],
+          "source": {
+            "title": "OpenStreetMap",
+            "url": "https://www.openstreetmap.org/node/12717296946",
+            "note": "Del Rosario (place node)"
+          }
+        },
+        {
+          "id": "san-isidro",
+          "at": [123.269535, 13.63239],
+          "source": {
+            "title": "OpenStreetMap",
+            "url": "https://www.openstreetmap.org/node/14084819763",
+            "note": "San Isidro (place node)"
+          }
+        },
+        {
+          "id": "san-felipe",
+          "at": [123.203101, 13.639772],
+          "source": {
+            "title": "OpenStreetMap",
+            "url": "https://www.openstreetmap.org/node/12717296938",
+            "note": "San Felipe (place node)"
+          }
+        },
+        {
+          "id": "pacol",
+          "at": [123.25119, 13.659543],
+          "source": {
+            "title": "OpenStreetMap",
+            "url": "https://www.openstreetmap.org/node/12717296941",
+            "note": "Pacol (place node)"
+          }
+        },
+        {
+          "id": "panicuason",
+          "at": [123.31792, 13.663292],
+          "source": {
+            "title": "OpenStreetMap",
+            "url": "https://www.openstreetmap.org/node/11112006649",
+            "note": "Panicuason (place node)"
+          }
+        },
+        {
+          "id": "canaman",
+          "at": [123.1711, 13.6481],
+          "source": {
+            "title": "Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Canaman",
+            "note": "Coordinates of the article"
+          }
+        },
+        {
+          "id": "magarao",
+          "at": [123.1903, 13.6619],
+          "source": {
+            "title": "Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Magarao",
+            "note": "Coordinates of the article"
+          }
+        },
+        {
+          "id": "calabanga",
+          "at": [123.2161, 13.7089],
+          "source": {
+            "title": "Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Calabanga",
+            "note": "Coordinates of the article"
+          }
+        },
+        {
+          "id": "milaor",
+          "at": [123.178, 13.598],
+          "source": {
+            "title": "Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Milaor",
+            "note": "Coordinates of the article"
+          }
+        },
+        {
+          "id": "camaligan",
+          "at": [123.1656, 13.6208],
+          "source": {
+            "title": "Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Camaligan",
+            "note": "Coordinates of the article"
+          }
+        },
+        {
+          "id": "bicol-central-station",
+          "at": [123.189991, 13.619205],
+          "source": {
+            "title": "OpenStreetMap",
+            "url": "https://www.openstreetmap.org/way/293702439",
+            "note": "Bicol Central Station"
+          }
+        },
+        {
+          "id": "daet",
+          "at": [122.9564, 14.1142],
+          "source": {
+            "title": "Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Daet",
+            "note": "Coordinates of the article"
+          }
+        },
+        {
+          "id": "iriga",
+          "at": [123.4122, 13.4231],
+          "source": {
+            "title": "Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Iriga",
+            "note": "Coordinates of the article"
+          }
+        },
+        {
+          "id": "legazpi",
+          "at": [123.7451, 13.1445],
+          "source": {
+            "title": "Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Legazpi_Grand_Central_Terminal",
+            "note": "Coordinates of the article (the bus terminal; the city article only gives two decimals)"
+          }
+        },
+        {
+          "id": "lagonoy",
+          "at": [123.5208, 13.7353],
+          "source": {
+            "title": "Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Lagonoy",
+            "note": "Coordinates of the article"
+          }
+        },
+        {
+          "id": "cubao",
+          "at": [121.0532, 14.6207],
+          "source": {
+            "title": "Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Araneta_City",
+            "note": "Coordinates of the article (the middle of Cubao)"
+          }
+        }
+      ],
+      "lines": [
+        {
+          "id": "centro-del-rosario",
+          "modes": ["jeepney"],
+          "ends": ["centro", "del-rosario"],
+          "source": {
+            "title": "Naga Ordinance 2025-070: approved Local Public Transport Route Plan",
+            "url": "https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2025-070/",
+            "note": "Routes 2, 3 and 4: Centro - Del Rosario via Magsaysay Avenue, via Roxas Avenue and via Panganiban Drive. Also the mapped Dinaga Street station, OSM node 4850021524."
+          }
+        },
+        {
+          "id": "centro-san-isidro",
+          "modes": ["jeepney"],
+          "ends": ["centro", "san-isidro"],
+          "source": {
+            "title": "Naga Ordinance 2025-070: approved Local Public Transport Route Plan",
+            "url": "https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2025-070/",
+            "note": "Route 1: Centro - San Isidro via Cararayan."
+          }
+        },
+        {
+          "id": "centro-san-felipe",
+          "modes": ["jeepney"],
+          "ends": ["centro", "san-felipe"],
+          "source": {
+            "title": "Naga Ordinance 2025-070: approved Local Public Transport Route Plan",
+            "url": "https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2025-070/",
+            "note": "Route 5: Centro - San Felipe."
+          }
+        },
+        {
+          "id": "centro-pacol",
+          "modes": ["jeepney"],
+          "ends": ["centro", "pacol"],
+          "source": {
+            "title": "Naga Ordinance 2025-070: approved Local Public Transport Route Plan",
+            "url": "https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2025-070/",
+            "note": "Route 6: Centro - Pacol. Also the mapped station, OSM node 4850042233."
+          }
+        },
+        {
+          "id": "centro-panicuason",
+          "modes": ["jeepney"],
+          "ends": ["centro", "panicuason"],
+          "source": {
+            "title": "Naga Ordinance 2025-070: approved Local Public Transport Route Plan",
+            "url": "https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2025-070/",
+            "note": "Route 7: Centro - Carolina - Panicuason. Also the mapped station, OSM node 4850021531."
+          }
+        },
+        {
+          "id": "naga-canaman",
+          "modes": ["jeepney"],
+          "ends": ["centro", "canaman"],
+          "source": {
+            "title": "Naga Ordinance 2006-036: Canaman-Naga and Magarao-Naga jeepneys",
+            "url": "https://www2.naga.gov.ph/wp-content/uploads/2021/06/ord2006-036.pdf",
+            "note": "Sets the way of the Canaman-Naga jeepneys through the center to the northbound terminal. Wikipedia (Canaman) also describes the jeepney stop to Naga."
+          }
+        },
+        {
+          "id": "naga-magarao",
+          "modes": ["jeepney"],
+          "ends": ["centro", "magarao"],
+          "source": {
+            "title": "Naga Ordinance 2006-036: Canaman-Naga and Magarao-Naga jeepneys",
+            "url": "https://www2.naga.gov.ph/wp-content/uploads/2021/06/ord2006-036.pdf",
+            "note": "Sets the way of the Magarao-Naga jeepneys through the center to the northbound terminal."
+          }
+        },
+        {
+          "id": "naga-calabanga",
+          "modes": ["jeepney"],
+          "ends": ["centro", "calabanga"],
+          "source": {
+            "title": "Naga Ordinance 2006-044: terminals for jeepneys and vans",
+            "url": "https://www2.naga.gov.ph/wp-content/uploads/2021/06/ord2006-044.pdf",
+            "note": "Section 3a lists Calabanga among the northbound jeepney and van destinations. The pack's Queborac Terminal landmark records OSM node 4545731100 as the Calabanga/Tinambac-bound jeepney terminal."
+          }
+        },
+        {
+          "id": "naga-milaor",
+          "modes": ["jeepney"],
+          "ends": ["centro", "milaor"],
+          "source": {
+            "title": "OpenStreetMap: Milaor Jeepney Terminal",
+            "url": "https://www.openstreetmap.org/node/4545730692",
+            "note": "Mapped terminal, already in life.sites. Ordinance 2006-044 section 3a also lists Milaor among the south suburbs. Ordinance 2000-052 also describes the way of the Milaor jeepneys along Roxas Avenue."
+          }
+        },
+        {
+          "id": "naga-camaligan",
+          "modes": ["jeepney"],
+          "ends": ["centro", "camaligan"],
+          "source": {
+            "title": "Camaligan Local Public Transport Route Plan",
+            "url": "https://www.scribd.com/document/644748355/LPTRP-Camaligan-docx",
+            "note": "Section 4.1: 38 LTFRB-authorized jeepneys run between Naga City and Camaligan. Naga Ordinance 2006-044, section 3a, also lists Camaligan among the north suburbs, with terminals in Sabang or Abella."
+          }
+        },
+        {
+          "id": "naga-daet",
+          "modes": ["bus"],
+          "ends": ["bicol-central-station", "daet"],
+          "source": {
+            "title": "Naga Citizen's Charter: Bicol Central Station, Request for Terminal Pass",
+            "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/02/CC-5E-BCS-Request-for-Terminal-Pass.pdf",
+            "note": "Names Naga - Daet among the originating bus routes."
+          }
+        },
+        {
+          "id": "naga-iriga",
+          "modes": ["bus"],
+          "ends": ["bicol-central-station", "iriga"],
+          "source": {
+            "title": "Naga Citizen's Charter: Bicol Central Station, Request for Terminal Pass",
+            "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/02/CC-5E-BCS-Request-for-Terminal-Pass.pdf",
+            "note": "Names Naga - Iriga among the originating bus routes."
+          }
+        },
+        {
+          "id": "naga-legazpi",
+          "modes": ["bus"],
+          "ends": ["bicol-central-station", "legazpi"],
+          "source": {
+            "title": "Naga Citizen's Charter: Bicol Central Station, Request for Terminal Pass",
+            "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/02/CC-5E-BCS-Request-for-Terminal-Pass.pdf",
+            "note": "Names Naga - Legazpi among the originating bus routes."
+          }
+        },
+        {
+          "id": "naga-lagonoy",
+          "modes": ["bus"],
+          "ends": ["bicol-central-station", "lagonoy"],
+          "source": {
+            "title": "Naga Citizen's Charter: Bicol Central Station, Request for Terminal Pass",
+            "url": "https://www2.naga.gov.ph/wp-content/uploads/2022/02/CC-5E-BCS-Request-for-Terminal-Pass.pdf",
+            "note": "Names Naga - Lagonoy among the originating bus routes."
+          }
+        },
+        {
+          "id": "naga-cubao",
+          "modes": ["bus"],
+          "ends": ["bicol-central-station", "cubao"],
+          "source": {
+            "title": "CommuteTour: Naga City terminal bus schedule",
+            "url": "https://ph.commutetour.com/ph/terminal/naga-bicol-central-terminal/",
+            "note": "Lists several daily buses from Bicol Central Station to Cubao. The Citizen's Charter names Manila-bound buses in general. Schedules may have changed."
+          }
+        }
+      ]
+    },
     "seasons": [
       {
         "id": "new-year",
