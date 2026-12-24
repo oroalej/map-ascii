@@ -44,7 +44,8 @@ const everyone = (world: LifeWorld) =>
 describe('where a street may be narrow', () => {
   it('is on any straight road that two of the widest can pass each other on', () => {
     for (const [width, fits] of [
-      [5, false],
+      [4, false],
+      [5, true],
       [6, true],
       [8, true],
       [10, true],

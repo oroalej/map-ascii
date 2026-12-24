@@ -216,6 +216,7 @@ import {
   ROAD_MARGIN_M,
   ROAD_AVOID,
   LANE,
+  MEET,
   RECOVERY,
   spawnRules,
   TRAIN,
@@ -381,8 +382,10 @@ import { steerLength, steerLimits, steerStep, steerStraight } from './lane-steer
 import {
   bendAt,
   bendSlope,
+  giveRoom,
   laneBend,
   LANE_BEND,
+  laneSweep,
   type LaneSpec,
   type LaneTerrain,
 } from './lane-clearance';
@@ -1450,7 +1453,7 @@ export class TileLife {
   }
 
   private readonly sharedRoadVertices = new Set<number>();
-  private inspected?: object;
+  inspected?: object;
   readonly momentHost: MomentHost;
   private readonly overtaking: Overtaking;
   readonly emoji: EmojiObserver;
@@ -1482,7 +1485,7 @@ export class TileLife {
   readonly junctionCrossings = new JunctionCrossings(this);
   private readonly junctionRequests: JunctionRequest[] = [];
   private junctionMover!: Mover;
-  private junctionTable!: JunctionTable;
+  junctionTable!: JunctionTable;
   private junctionTraffic!: JunctionTraffic;
   private junctionPedestrians: PedestrianView = EMPTY_PEDESTRIANS;
   private junctionClock = 0;
@@ -1493,7 +1496,8 @@ export class TileLife {
     this.seamExit(this.junctionMover, line, dir);
   private readonly carriedReady = (movement: Movement) =>
     this.junctionAllowed(movement, this.junctionRoom);
-  private readonly trafficGroups = new Map<number, number[]>();
+  /** Vehicles that move now by line and direction (`line * 2`, 1 more the way it runs), last first. */
+  readonly trafficGroups = new Map<number, number[]>();
   private roadRearReachM = 0;
   private urgentCount = 0;
   private readonly emergencyYielders = new Map<
@@ -1880,7 +1884,7 @@ export class TileLife {
   private speeds = new Float64Array(0);
   private caps = new Float64Array(0);
   private progress = new Float64Array(0);
-  private offsets = new Float64Array(0);
+  offsets = new Float64Array(0);
   private followLeaders = new Int32Array(0);
   private followTargets = new Float64Array(0);
   /** What a coasting mover loses in this step, tile units per second (`DRIVER.coast`). */
@@ -2012,7 +2016,7 @@ export class TileLife {
   private laneQueryRegion?: readonly [number, number, number, number];
   /** Decisions made after line entry are shared by this mover's clearance retries. */
   private readonly enteredExits = new Map<number, number>();
-  private time = 0;
+  time = 0;
   private junctions: { x: number; y: number; radius: number }[] = [];
 
   pedestrianCrossings!: PedestrianCrossings;
@@ -2498,6 +2502,8 @@ export class TileLife {
     if (terrain === this.laneTerrain) return;
     this.laneTerrain = terrain;
     this.laneBends.clear();
+    this.sweeps.clear();
+    this.oncoming.reground();
     this.narrows?.reground();
     this.clearCorners.clear();
     this.transientCorners = new WeakMap();
@@ -2600,6 +2606,7 @@ export class TileLife {
       hi: Math.max(hi, base),
       length: spec.length,
       width: spec.width,
+      shared: !this.geo.oneway?.[line],
     };
   }
 
@@ -2645,10 +2652,27 @@ export class TileLife {
       index / (lanes + 1);
     let bend = this.laneBends.get(key);
     if (bend === undefined) {
-      bend = laneBend(this.laneSpec(vehicle, line, dir, preference), this.laneTerrain!) ?? null;
+      const spec = this.laneSpec(vehicle, line, dir, preference),
+        round = laneBend(spec, this.laneTerrain!),
+        against = this.geo.oneway?.[line] ? undefined : this.sweepAgainst(line, dir);
+      bend = (against ? giveRoom(spec, round, against, this.laneTerrain!) : round) ?? null;
       this.laneBends.set(key, bend);
     }
     return bend ?? undefined;
+  }
+
+  /** By line and direction, how far over the middle the others come (`laneSweep`), if they do. */
+  private readonly sweeps = new Map<number, Float32Array | null>();
+  /** The same for whoever comes against `dir`: a jeepney's lane, as wide as most of them get. */
+  private sweepAgainst(line: number, dir: 1 | -1): Float32Array | undefined {
+    const key = line * 2 + (dir === 1 ? 1 : 0);
+    let sweep = this.sweeps.get(key);
+    if (sweep === undefined) {
+      const spec = this.laneSpec('jeepney', line, dir === 1 ? -1 : 1, 0),
+        bend = laneBend(spec, this.laneTerrain!);
+      this.sweeps.set(key, (sweep = bend ? laneSweep(spec, bend) : null));
+    }
+    return sweep ?? undefined;
   }
 
   /** How far a line's own bend moves a vehicle's lane there, m. */
@@ -2775,7 +2799,7 @@ export class TileLife {
   }
 
   /** Metres a mover has travelled along its line. */
-  private travelled(m: Mover): number {
+  travelled(m: Mover): number {
     const progress = this.along[m.from]! + m.dir * m.d;
     return (m.dir === 1 ? progress : this.lineLength(m.line) - progress) / this.perMeter;
   }
@@ -6305,7 +6329,6 @@ export class TileLife {
         Math.max(0, movement.ahead),
       ) &&
       !this.narrows?.entryBlocked(m, movement.exit, movement.junction.radius) &&
-      !this.oncoming.entryBlocked(m, movement.exit, movement.junction.radius) &&
       (this.signals.allows(
         m,
         movement.entry?.x ?? movement.junction.x,
@@ -6321,7 +6344,9 @@ export class TileLife {
               (r) =>
                 r.movement.key === movement.key && r.authorizedOutside && r.since !== undefined,
             )))) &&
-      this.junctionClear(movement, this.junctionPedestrians)
+      this.junctionClear(movement, this.junctionPedestrians) &&
+      // Last, as whoever could go but for this gets its turn from the ones out there.
+      !this.oncoming.entryBlocked(m, movement)
     );
   }
   private submitJunction(movement: Movement, inside: boolean): void {
@@ -6517,7 +6542,7 @@ export class TileLife {
     }
   }
   /** When a vehicle last found no room behind it, by this tile's own time. */
-  private readonly cornered = new WeakMap<Mover, number>();
+  readonly cornered = new WeakMap<Mover, number>();
   /** Ask a vehicle to back up, unless it has just tried and found no room. */
   askBack(m: Mover) {
     if (this.time - (this.cornered.get(m) ?? -Infinity) < RECOVERY.backoffRetrySeconds) return;
@@ -14450,10 +14475,41 @@ export class LifeWorld {
         (m.guardWait ?? 0) >= LANE.yieldAfter &&
         Math.abs(other.v ?? other.speed) < LANE.rolling * otherLife.perMeter &&
         this.junctions.waitsFor(other, m)
-      )
-        otherLife.askBack(other);
+      ) {
+        // Where that one can't, whoever is in the junction backs out of it again.
+        const tried = otherLife.time - (otherLife.cornered.get(other) ?? -Infinity) < MEET.retry;
+        if (tried && m.guardWait! >= MEET.impasse) life.askBack(m);
+        else otherLife.askBack(other);
+      }
       this.reciprocalBlockers.set(m, { other, at: this.clock });
       const reciprocal = this.reciprocalBlockers.get(other);
+      const age = (owner: Mover, tile: TileLife) =>
+        Math.max(owner.waiting ?? 0, tile.scenes.visits.get(owner)?.blocked ?? 0);
+      const key = (owner: Mover, tile: TileLife) =>
+        `${tile.tile.z}/${tile.tile.x}/${tile.tile.y}/${String(tile.movers.indexOf(owner)).padStart(5, '0')}`;
+      const order = () =>
+        Number(this.junctions.granted(m)) - Number(this.junctions.granted(other)) ||
+        age(m, life) - age(other, otherLife) ||
+        -key(m, life).localeCompare(key(other, otherLife));
+      if (m.kind === 'vehicle' && other.kind === 'vehicle') {
+        // Two that are in each other's way for good, as at a corner: one backs up, or the other.
+        const mutual =
+          reciprocal?.other === m && this.clock - reciprocal.at <= RECOVERY.reciprocalSeconds;
+        const waited = mutual
+          ? Math.min(m.guardWait ?? 0, other.guardWait ?? 0)
+          : // One that stands across the way may not even try to go on.
+            Math.abs(other.v ?? other.speed) < MEET.standing * otherLife.perMeter &&
+              m.hx * other.hx + m.hy * other.hy < MEET.across
+            ? (m.guardWait ?? 0) / 2
+            : 0;
+        if (waited < MEET.impasse) return;
+        const [yielder, back, priority, ahead] =
+          !mutual || order() >= 0 ? [other, otherLife, m, life] : [m, life, other, otherLife];
+        const cornered = back.time - (back.cornered.get(yielder) ?? -Infinity) < MEET.retry;
+        if (cornered) ahead.askBack(priority);
+        else back.askBack(yielder);
+        return;
+      }
       if (
         reciprocal?.other !== m ||
         this.clock - reciprocal.at > RECOVERY.reciprocalSeconds ||
@@ -14461,14 +14517,7 @@ export class LifeWorld {
         this.yieldingActors.has(other)
       )
         return;
-      const age = (owner: Mover, tile: TileLife) =>
-        Math.max(owner.waiting ?? 0, tile.scenes.visits.get(owner)?.blocked ?? 0);
-      const key = (owner: Mover, tile: TileLife) =>
-        `${tile.tile.z}/${tile.tile.x}/${tile.tile.y}/${String(tile.movers.indexOf(owner)).padStart(5, '0')}`;
-      const first =
-        Number(this.junctions.granted(m)) - Number(this.junctions.granted(other)) ||
-        age(m, life) - age(other, otherLife) ||
-        -key(m, life).localeCompare(key(other, otherLife));
+      const first = order();
       const priority = first >= 0 ? m : other,
         yielder = first >= 0 ? other : m;
       // A road vehicle retains its committed route; a walker searches a holding
@@ -14980,6 +15029,7 @@ export class LifeWorld {
         (m.kind === 'vehicle' &&
           (life.signals.vehicleLimit(m, clamped, this.clock, { target: m.speed, cap: Infinity }) ||
             life.narrows?.holds(m) ||
+            life.oncoming.holds(m) ||
             life.courtesyHeld(m, guard.pedestrians(life), clamped)))
       )
         return true;

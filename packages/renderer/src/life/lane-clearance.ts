@@ -22,6 +22,8 @@ export const LANE_BEND = {
     { slope: 0.05, smoothM: 8 },
     { slope: 0.1, smoothM: 5 },
   ],
+  /** Over the middle of a street shared with the other way, it moves at least so fast. */
+  brisk: 0.1,
   /** Candidate offsets are tried this far apart, m. */
   stepM: 0.25,
   /** A move between two lines' lanes takes at most this long, m. */
@@ -36,6 +38,8 @@ export const LANE_BEND = {
   smoothM: 2,
   /** Extra room kept around the body while planning, m (width, length). */
   pad: { width: 0.3, length: 0.4 },
+  /** Left between two vehicles that meet, where a lane makes room for the one the other way, m. */
+  meet: 0.35,
 } as const;
 
 export type LaneSpec = {
@@ -49,6 +53,8 @@ export type LaneSpec = {
   hi: number;
   length: number;
   width: number;
+  /** Others come against it on the far side of the center line: no longer over there than need be. */
+  shared?: boolean;
   /**
    * Only round one more thing than the lane goes round already, by `under` if it bends: what comes
    * back is that much more. It moves over as late as `LANE_BEND.slope` allows, and nowhere else.
@@ -244,7 +250,8 @@ export function laneBend(spec: LaneSpec, terrain: LaneTerrain): Float32Array | u
   for (const { slope, smoothM } of round ? [] : LANE_BEND.gentle) {
     const step = slope * LANE_BEND.sampleM;
     const profile = taper(need, step, smoothM, own);
-    let fits = true;
+    let fits =
+      !spec.shared || slope >= LANE_BEND.brisk || profile.every((shift) => -shift <= own + 1e-6);
     for (let i = 0; fits && i < samples; i++) {
       if (profile[i] || need[i]) {
         const s = near(i);
@@ -370,4 +377,119 @@ export function bendSlope(profile: Float32Array, s: number): number {
     (profile[Math.min(last, k + 1)]! - profile[Math.max(0, Math.min(last, k - 1))]!) /
     (2 * LANE_BEND.sampleM);
   return slope(i) + (slope(i + 1) - slope(i)) * (at - i);
+}
+
+/**
+ * How far left a body reaches over each `LANE_BEND.sampleM` of road while it drives along a lane so
+ * bent, m right of the center line: below 0 it is over the middle there. Its nose and tail swing out
+ * where the lane bends.
+ */
+export function laneSweep(
+  { base, length, width }: Pick<LaneSpec, 'base' | 'length' | 'width'>,
+  bend: Float32Array,
+): Float32Array {
+  const n = bend.length,
+    half = length / 2,
+    reach = Math.ceil(half / LANE_BEND.sampleM);
+  const out = new Float32Array(n).fill(Infinity);
+  for (let i = 0; i < n; i++) {
+    const slope = bendSlope(bend, i * LANE_BEND.sampleM),
+      left = base + bend[i]! - (width / 2) * Math.hypot(1, slope);
+    for (let j = Math.max(0, i - reach); j <= Math.min(n - 1, i + reach); j++) {
+      const along = Math.max(-half, Math.min(half, (j - i) * LANE_BEND.sampleM));
+      out[j] = Math.min(out[j]!, left + along * slope);
+    }
+  }
+  return out;
+}
+
+/**
+ * A lane that also makes room for the other way: where whoever comes from there reaches over the
+ * middle (`against`, a `laneSweep` seen their way), it moves right by as much as the curb and what
+ * stands there allow, as gently as fits. What it did before (`bend`) stays the least it does.
+ */
+export function giveRoom(
+  spec: LaneSpec,
+  bend: Float32Array | undefined,
+  against: Float32Array,
+  terrain: LaneTerrain,
+): Float32Array | undefined {
+  const { base, hi, length, width } = spec;
+  const n = against.length,
+    reach = Math.ceil(length / 2 / LANE_BEND.sampleM);
+  const under = bend ?? new Float32Array(n);
+  const want = new Float32Array(n);
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    let over = Infinity;
+    for (let j = Math.max(0, i - reach); j <= Math.min(n - 1, i + reach); j++)
+      over = Math.min(over, against[n - 1 - j]!);
+    const at = base + under[i]!,
+      more = Math.min(LANE_BEND.meet - over + width / 2, hi) - at;
+    if (more <= 0.02) continue;
+    want[i] = more;
+    any = true;
+  }
+  if (!any) return bend;
+  const { segments, total } = segmentsOf(spec);
+  const body: Body = { x: 0, y: 0, hx: 0, hy: 0, length, width };
+  const clears = (i: number, offset: number, yaw: number) => {
+    const s = Math.min(i * LANE_BEND.sampleM, total - 1e-6);
+    let g = 0;
+    while (g < segments.length - 1 && s >= segments[g + 1]!.start) g++;
+    const { x, y, hx, hy, start } = segments[g]!;
+    body.x = x + hx * (s - start) - hy * offset;
+    body.y = y + hy * (s - start) + hx * offset;
+    const r = (length + width) / 2 + 1;
+    if (!terrain.near(body.x - r, body.y - r, body.x + r, body.y + r)) return true;
+    body.hx = hx;
+    body.hy = hy;
+    if (yaw) yawBody(body, yaw);
+    return !terrain.hits(body);
+  };
+  /** The lane with so much more, if nothing is in its way, nor it bends too sharply. */
+  const joined = (more: Float32Array) => {
+    const out = under.map((shift, i) => Math.min(hi - base, shift + more[i]!));
+    for (let i = 0; i < n; i++) {
+      if (out[i]! - under[i]! < 1e-4) {
+        out[i] = under[i]!;
+        continue;
+      }
+      const slope = bendSlope(out, i * LANE_BEND.sampleM);
+      if (Math.abs(slope) > LANE_BEND.slope + 0.02) return;
+      if (!clears(i, base + out[i]!, slope)) return;
+    }
+    return out;
+  };
+  for (const { slope, smoothM } of LANE_BEND.gentle) {
+    const out = joined(taper(want, slope * LANE_BEND.sampleM, smoothM));
+    if (out) return out;
+  }
+  // Something on its own side is near: as far as that allows, a little further back from it.
+  for (const { slope, smoothM } of [LANE_BEND.gentle[1], LANE_BEND]) {
+    const r = Math.round(smoothM / LANE_BEND.sampleM),
+      step = slope * LANE_BEND.sampleM;
+    const wide = taper(want, step, smoothM);
+    const free = wide.map((most, i) => {
+      if (most < 1e-4) return 0;
+      for (let more = Math.min(most, hi - base - under[i]!); more > 0.05; more -= LANE_BEND.stepM)
+        if (clears(i, base + under[i]! + more, 0)) return more;
+      return 0;
+    });
+    const some = free.map((own, i) => {
+      for (let j = Math.max(0, i - r - 1); j <= Math.min(n - 1, i + r + 1); j++)
+        own = Math.min(own, free[j]!);
+      return own;
+    });
+    for (let i = 1; i < n; i++) some[i] = Math.min(some[i]!, some[i - 1]! + step);
+    for (let i = n - 2; i >= 0; i--) some[i] = Math.min(some[i]!, some[i + 1]! + step);
+    const smooth = some.map((_, i) => {
+      let sum = 0;
+      for (let j = i - r; j <= i + r; j++) sum += some[Math.max(0, Math.min(n - 1, j))]!;
+      return sum / (2 * r + 1);
+    });
+    const out = smooth.some((more) => more > 0.02) && joined(smooth);
+    if (out) return out;
+  }
+  return bend;
 }
