@@ -1,6 +1,6 @@
 /**
  * Where speed humps lie (SPEC.md §4): across the streets by a school, and along some of the quiet
- * streets between homes. Almost none are mapped, so these are placed by rule, and say so on hover.
+ * streets between homes. Almost none are mapped, so these are placed by rule, and the legend says so.
  * Pure, and worked out once per tile in the tile worker, after its roads are split at their
  * junctions. Each keeps off the edge of its tile, so it is all in one.
  */

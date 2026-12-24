@@ -105,6 +105,7 @@ it('extracts drawable sites only when active, while finishing queued supplementa
       false,
       false,
       false,
+      false,
     );
   }
   send({ type: 'residential', key: 'residential/12/1/2', z: 12, x: 1, y: 2 });
@@ -126,7 +127,14 @@ it.each([false, true])(
     vi.stubGlobal('self', scope);
     await import('./tiles.worker');
     const send = (data: WorkerRequest) => scope.onmessage!({ data } as MessageEvent<WorkerRequest>);
-    send({ type: 'init', url: '/test.pmtiles', folklore, harvest: !folklore, lawns: !folklore });
+    send({
+      type: 'init',
+      url: '/test.pmtiles',
+      folklore,
+      harvest: !folklore,
+      lawns: !folklore,
+      humps: folklore,
+    });
     // Even while the archive's header is on its way.
     if (folklore) send({ type: 'rivers' });
     await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalledTimes(1));
@@ -142,6 +150,7 @@ it.each([false, true])(
       !folklore,
       folklore,
       !folklore,
+      folklore,
     );
   },
 );
