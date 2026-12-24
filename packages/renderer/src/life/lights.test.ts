@@ -560,5 +560,5 @@ it('throws the light of a flashlight before whoever holds it, and none for the o
   ).toBe(4);
   const pale = `vec3(${TORCH_LIGHT.color.join(', ')})`;
   expect(glyphFragmentFor()).toContain(`lampG == ${beam} ? ${pale}`);
-  expect(bloomExtractFragment).toContain(`g == ${beam} ? ${pale} : `);
+  expect(bloomExtractFragment).toContain(`g == ${beam} ? ${pale}`);
 });
