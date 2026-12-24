@@ -72,6 +72,7 @@ function TimeControl() {
   return (
     <Choices
       label="Time"
+      layout={styles.times}
       value={clock ? 'event' : String(time)}
       title={why}
       options={options}

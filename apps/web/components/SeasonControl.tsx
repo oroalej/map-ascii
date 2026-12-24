@@ -113,7 +113,7 @@ export function SeasonControl({ seasons, timezone }: SeasonProps) {
             : 'Preview seasonal decorations',
         })),
       ]}
-      note={moved ? `As on ${date}: it sets the time and the month.` : undefined}
+      note={moved ? `On ${date}. Sets the time and month.` : undefined}
       onChoose={choose}
     />
   );

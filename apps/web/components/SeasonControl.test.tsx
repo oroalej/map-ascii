@@ -160,11 +160,11 @@ it('sets the time and the month of a season that has a moment, and puts them bac
   expect(note()).toBeUndefined();
   choose('Winter');
   expect(set()).toEqual(['winter', 1430, 12]);
-  expect(note()).toBe('As on December 24: it sets the time and the month.');
+  expect(note()).toBe('On December 24. Sets the time and month.');
   // One of the menu's own hours, and still what there was before the first.
   choose('Feast');
   expect(set()).toEqual(['feast', 'dusk', 9]);
-  expect(note()).toBe('As on September 20: it sets the time and the month.');
+  expect(note()).toBe('On September 20. Sets the time and month.');
   choose('Today · Winter');
   expect(set()).toEqual(['auto', 'night', undefined]);
   // Each of them in one go: everybody on the map starts over with it.
@@ -187,7 +187,7 @@ it('shows the season of the event that plays again, and ends that for another', 
     root.render(createElement(SeasonControl, { seasons }));
   });
   expect(chosen()).toEqual(['Feast']);
-  expect(container.querySelector('p')!.textContent).toContain('As on September 11');
+  expect(container.querySelector('p')!.textContent).toContain('On September 11.');
   expect(useLifeStore.getState()).toMatchObject({ season: 'auto', time: 'night' });
   // Today has been the choice all along, so the map hears of no other.
   choose('Today · Winter');

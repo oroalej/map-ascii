@@ -169,13 +169,13 @@ it('says nothing of them in any year but today’s, which has none', () => {
   act(() => useAtlasStore.setState({ year: PRESENT }));
   pick(4);
   expect(note()).toBe('Building sites and road repairs as far as they are by April.');
-  // Nor while an event is played again, whose day they are of, and which has the month.
-  const time = { day: epochDay(2026, 12, 11) };
+  // An event that is played again has the month, and they are of its day.
+  const time = { day: epochDay(2026, 9, 11) };
   const procession = { id: 'street', live: false, progress: 0, time } as ProcessionRun;
   act(() => useUiStore.setState({ procession }));
-  expect(chosen().map(shown)).toEqual(['Dec']);
+  expect(chosen().map(shown)).toEqual(['Sep']);
   expect(radios().every((radio) => radio.disabled)).toBe(true);
-  expect(note()).toBeUndefined();
+  expect(note()).toBe('Building sites and road repairs as far as they are by September.');
   act(() => useUiStore.setState({ procession: null }));
   expect(chosen().map(shown)).toEqual(['Apr']);
 });

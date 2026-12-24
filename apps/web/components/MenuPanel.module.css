@@ -204,6 +204,13 @@
   white-space: nowrap;
 }
 
+/* In one line however many there are: a season's hour more or less moves nothing below it. */
+.times {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
 /* Today, and beside it the two halves of the year. */
 .months {
   display: grid;
@@ -214,9 +221,14 @@
   grid-row: span 2;
 }
 
+.times .choice,
 .months .choice {
   flex: 1;
   justify-content: center;
+}
+
+.times .choice {
+  padding: 0;
 }
 
 .months .note {
@@ -271,6 +283,7 @@
   }
 
   /* Seven of them share the width of the smallest phone. */
+  .times .choice,
   .months .choice {
     min-width: 0;
   }

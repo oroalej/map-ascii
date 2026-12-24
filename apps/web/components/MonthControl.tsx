@@ -56,7 +56,7 @@ export function MonthControl({
   const chosen = useLifeStore((s) => s.month);
   const today = useCityToday(timezone).month;
   const { things, works, any } = useMonthly(climate, streetWorks);
-  // An event that is played again has the month and the street works of its own day.
+  // An event that is played again has the month of its own day, and the street works are of that too.
   const replaying = useUiStore((s) => s.procession?.live === false);
   const month = useUiStore((s) =>
     replaying && s.procession?.time ? monthOf(s.procession.time.day) : chosen,
@@ -69,7 +69,6 @@ export function MonthControl({
   const hints = month && [
     monthHint(climate, month),
     month !== today &&
-      !replaying &&
       works.length &&
       `${capitalize(listed(works))} as far as they are by ${MONTHS[month - 1]}.`,
   ];
