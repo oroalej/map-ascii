@@ -10,6 +10,7 @@
  */
 import { FITS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
+import { stampIndex } from '../../drawings/furniture';
 import { SUB } from '../../glyphs/select';
 import { showerGlsl } from '../../life/cloudburst';
 import { FixturePart as Part } from '../../life/fixtures';
@@ -168,7 +169,7 @@ int hung(vec2 at) {
     part == ${Part.candle} ? ''' :
     u_decked && part >= ${Part.carnivalRoof} && part <= ${Part.bumperMotion} ? -1 :
     part == ${Part.carnivalGround} ? '.' :
-    part == ${Part.carnivalLight} ? '*' :
+    part == ${Part.carnivalLight} || part == ${Part.festiveLight} ? '*' :
     part >= ${Part.carnivalRoof} && part <= ${Part.bumperMotion} ? '%' : -1;
 }
 `;
@@ -351,9 +352,10 @@ void main() {
   vec2 mid = middle();
   int made = madeAt(mid);
   if (made == ${Ground.spot}) made = madeAt(mid + 1.4 * u_cell);
-  if (made == ${Ground.none}) discard;
-  look(mid);
   int glyph = hung(mid);
+  // What hangs in a crown shows between its leaves too.
+  if (made == ${Ground.none} && glyph < 0) discard;
+  look(mid);
   if (glyph >= 0) {
     vec3 own = sceneAt(mid, 0.0).rgb;
     put(glyph, own / max(max(own.r, max(own.g, own.b)), 0.3), seen);
@@ -723,10 +725,10 @@ void main() {
   bool swings = moves == ${Moves.flies} || moves == ${Moves.glows} || (shape == ${Mark.string} && kind < ${Hung.warm});
   if (swings) v_press = airAt(mix(a, b, q.x));
   if (shape == ${Mark.stamp}) {
-    // It stands on the middle of its last row.
+    // It stands on the middle of its last row; a tree, seen from above, is all round its own.
     vec3 size = u_places[kind];
     if (size.x == 0.0) return;
-    vec2 first = floor((a + u_offset) / u_box) - vec2(floor(size.x * 0.5), size.y - 1.0);
+    vec2 first = floor((a + u_offset) / u_box) - vec2(floor(size.x * 0.5), kind == ${stampIndex('fir')} ? floor(size.y * 0.5) : size.y - 1.0);
     if (moves == ${Moves.flies}) look = flagLook(v_press, int(a_paint.x));
     else if (moves != ${Moves.none}) v_half = vec2(u_lamps);
     if (moves > ${Moves.flies} && u_lamps > 0.0)

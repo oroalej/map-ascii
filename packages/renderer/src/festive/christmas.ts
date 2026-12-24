@@ -1,11 +1,3 @@
-/** Christmas: carolers, dawn Masses and the lanterns' own light. */
-import type { Festivity } from './types';
-
-export type ChristmasSound = never;
-export type ChristmasTap = never;
-export type ChristmasSeen = never;
-
-export const christmas = (): Festivity => ({
-  on: () => false,
-  draw() {},
-});
+/** Christmas (christmas/): what the season has hung up and set out, and who is about for it. */
+export { christmas } from './christmas/index';
+export type { ChristmasSeen, ChristmasSound, ChristmasTap } from './christmas/index';

@@ -75,6 +75,20 @@ export type SeasonShow = {
   sources: Source[];
 };
 export type RuntimeSeasonShow = Omit<SeasonShow, 'sources'>;
+/**
+ * Christmas as the streets and churches keep it: all of it illustrative, but for the days and hours,
+ * which the season's `sources` name. Hours are minutes past midnight, and may go over it.
+ */
+export type SeasonChristmas = {
+  /** When children go from gate to gate and sing. */
+  carolers?: { hours: [from: number, to: number] };
+  /** When they dance the pastoras round a plaza's large tree: shepherds under arches of flowers. */
+  pastoras?: { hours: [from: number, to: number] };
+  /** The Masses before dawn, at the pack's landmark churches: the days, and when one begins and ends. */
+  dawn?: { from: MonthDay; to: MonthDay; mass: [from: number, to: number]; landmarks: string[] };
+  /** The families' feast, from this evening into the night. */
+  feast?: { eve: MonthDay; hours: [from: number, to: number] };
+};
 export type SeasonConfig = {
   id: string;
   title: LocalizedText;
@@ -99,6 +113,7 @@ export type SeasonConfig = {
   revels?: SeasonRevels;
   vigils?: SeasonVigil[];
   shows?: SeasonShow[];
+  christmas?: SeasonChristmas;
   sources: Source[];
 };
 
@@ -171,6 +186,7 @@ export function runtimeSeason(season: SeasonConfig): RuntimeSeasonConfig {
     revels,
     vigils,
     shows,
+    christmas,
   } = season;
   return {
     id,
@@ -187,6 +203,7 @@ export function runtimeSeason(season: SeasonConfig): RuntimeSeasonConfig {
     ...(revels && { revels }),
     ...(vigils && { vigils }),
     ...(shows && { shows: shows.map(({ sources: _, ...show }) => show) }),
+    ...(christmas && { christmas }),
     ...(bunting && {
       bunting: {
         label: bunting.label,
@@ -236,6 +253,7 @@ export function expandSeasons(seasons: readonly RuntimeSeasonConfig[]): RuntimeS
     const visitors = season.visitors ?? included.find((s) => s.visitors)?.visitors;
     const congregations =
       season.congregations ?? included.find((s) => s.congregations)?.congregations;
+    const christmas = season.christmas ?? included.find((s) => s.christmas)?.christmas;
     const installations = composeSeasonInstallations(
       season.installations,
       included.map((s) => s.installations),
@@ -265,6 +283,7 @@ export function expandSeasons(seasons: readonly RuntimeSeasonConfig[]): RuntimeS
       ...(candles && { candles }),
       ...(visitors && { visitors }),
       ...(congregations && { congregations }),
+      ...(christmas && { christmas }),
       ...(installations.length && { installations }),
       ...(emoji.length && { emoji }),
       ...(revels && { revels }),

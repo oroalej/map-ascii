@@ -24,6 +24,7 @@ import type {
 import { undas } from './festive/undas';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
+import type { StreetFixture } from './life/fixtures';
 import type { VisibleAgent } from './life/simulate';
 import { Stage, type StageView } from './scenes/stage';
 import { layStage, stageReady, stageView } from './stage-pass';
@@ -50,6 +51,9 @@ export class Festive {
   private drawn = '';
   /** Whether its picture lies on the map by now: the shaders for it take a moment. */
   private laid = false;
+  /** `others`, for as long as it is asked for the same ones: what is drawn of them is kept (drawings/streets.ts). */
+  private left:
+    { of: readonly StreetFixture[]; by: number[]; others: readonly StreetFixture[] } | undefined;
   private choices: readonly DialogueChoice[] | undefined;
   private lines: ReturnType<typeof linesByTopic> | undefined;
   /** Which event, and which season. */
@@ -76,6 +80,23 @@ export class Festive {
   /** Whether the season's bunting and its rides are drawn here (types.ts `Festivity.decks`). */
   get decks() {
     return this.laid && this.on.some(({ decks }) => decks);
+  }
+
+  /** The fixtures that are left to the map: not those that a part has on its stage already. */
+  others(fixtures: readonly StreetFixture[]): readonly StreetFixture[] {
+    const by = this.laid ? this.on.filter((part) => 'hangs' in part) : [];
+    if (!by.length) return fixtures;
+    const { left } = this;
+    if (
+      left?.of !== fixtures ||
+      left.by.join() !== by.map((part) => this.parts.indexOf(part)).join()
+    )
+      this.left = {
+        of: fixtures,
+        by: by.map((part) => this.parts.indexOf(part)),
+        others: fixtures.filter((fixture) => !by.some((part) => part.hangs!(fixture))),
+      };
+    return this.left!.others;
   }
 
   /** Works out the picture where it is due; whether it is another one than the last. */

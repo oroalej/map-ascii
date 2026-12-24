@@ -214,6 +214,8 @@ describe('loadCityPacks', () => {
     ).toEqual([]);
     // Events and seasons may have any number of cheers of their own.
     const cheers = speech!.exchanges.filter((e) => e.kind === 'cheer');
+    for (const topic of ['carols', 'pastoras', 'christmas', 'dawn-mass', 'noche-buena'] as const)
+      expect(cheers.filter((e) => e.conditions?.festive?.includes(topic)).length).toBeGreaterThan(1); // prettier-ignore
     const legacy = speech!.exchanges.filter(
       (e) => e.profile !== 'peddler-call' && e.kind !== 'cheer',
     );

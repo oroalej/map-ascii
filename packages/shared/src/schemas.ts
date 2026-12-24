@@ -45,6 +45,7 @@ import {
   seasonContains,
   composeSeasonInstallations,
   type FireworksConfig,
+  type SeasonChristmas,
   type SeasonConfig,
   type SeasonGrounds,
   type SeasonShow,
@@ -1746,6 +1747,27 @@ const SeasonId = z
   .string()
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a lowercase slug')
   .refine((id) => id !== 'auto', 'auto is reserved');
+/** From one minute of the day to another, over midnight if the second is the smaller. */
+const DayMinutes = z
+  .tuple([z.int().min(0).max(1439), z.int().min(0).max(1439)])
+  .refine(([from, to]) => from !== to, 'hours must describe a nonempty window');
+const ChristmasSchema = z.strictObject({
+  carolers: z.strictObject({ hours: DayMinutes }).optional(),
+  pastoras: z.strictObject({ hours: DayMinutes }).optional(),
+  dawn: z
+    .strictObject({
+      from: MonthDaySchema,
+      to: MonthDaySchema,
+      mass: DayMinutes.refine(([from, to]) => from < to, 'a Mass ends after it begins'),
+      landmarks: z
+        .array(z.string().regex(/^landmark\/[a-z0-9-]+$/, 'expected landmark/<slug>'))
+        .min(1)
+        .max(16)
+        .refine((v) => new Set(v).size === v.length, 'duplicate landmarks'),
+    })
+    .optional(),
+  feast: z.strictObject({ eve: MonthDaySchema, hours: DayMinutes }).optional(),
+}) satisfies z.ZodType<SeasonChristmas>;
 const MAX_SEASON_INSTALLATIONS = 32;
 export const Season = z
   .strictObject({
@@ -1926,6 +1948,7 @@ export const Season = z
       .max(16)
       .refine((v) => new Set(v.map((show) => show.id)).size === v.length, 'duplicate shows')
       .optional(),
+    christmas: ChristmasSchema.optional(),
     sources: Sources,
   })
   .superRefine((season, ctx) => {
@@ -1994,7 +2017,8 @@ export const Season = z
       !season.visitors &&
       !season.congregations &&
       !season.revels &&
-      !season.shows
+      !season.shows &&
+      !season.christmas
     )
       ctx.addIssue({ code: 'custom', message: 'a season needs at least one decoration' });
   }) satisfies z.ZodType<SeasonConfig>;

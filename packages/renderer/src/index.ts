@@ -1235,7 +1235,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     options.cityLife?.seasons?.some((season) => !!season.fireworks) === true,
     !!season?.fireworks && camera.zoom < FIREWORKS.hideZoom,
     options.cityLife?.seasons?.some((season) => !!(season.candles || season.visitors)) === true,
-    !!options.cityLife?.folklore,
+    // Which roof is where: at Christmas some have bulbs round them.
+    !!options.cityLife?.folklore || options.cityLife?.seasons?.some((season) => !!season.christmas) === true, // prettier-ignore
     // Where the farmland is: palay dries beside it, and fields/ divides it.
     !!options.climate?.crops?.rice,
     !!options.cityLife?.sounds?.roosters,
@@ -1598,7 +1599,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       dry: nature.dry,
       streets: !!programs?.roads,
       tiles: crownTiles,
-      fixtures: shownFixtures(),
+      fixtures: festive?.others(shownFixtures()) ?? shownFixtures(),
       lit: lampsShown,
       installations: season?.installations,
       species: species(),
@@ -4875,6 +4876,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   ): boolean => {
     if (!touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return false;
     readTapped(tap.at, target, (ground, feature) => {
+      // A lamp's own switch is at its head; what the season has hung beside that answers for itself.
+      if (lamp && standing() && tapFestive({ at: tap.at, lamp: true })) return;
       if (lampAnswers(lamp, feature) || !standing()) return;
       const at = performance.now();
       // A crown hides whatever is under it, and is what was clicked.

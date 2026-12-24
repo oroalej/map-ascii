@@ -12,6 +12,7 @@ export type DialogueOccasion = z.infer<typeof DialogueOccasion>;
  */
 export const FestiveTopic = z.enum([
   'carols',
+  'pastoras',
   'dawn-mass',
   'noche-buena',
   'christmas',

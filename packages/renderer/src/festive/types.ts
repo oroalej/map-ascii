@@ -90,6 +90,8 @@ export type FestiveClick = {
   placed?: 'candle' | 'carnival' | undefined;
   /** What is there, once nobody is. */
   ground?: GroundKind | undefined;
+  /** It is on a streetlight too, which goes on or off if nothing of theirs answers. */
+  lamp?: boolean;
   feature?: FeatureInfo | null | undefined;
 };
 
@@ -103,6 +105,8 @@ export interface Festivity {
   draw(stage: Stage, frame: FestiveFrame): void;
   /** Whether it draws somebody of the simulation itself, whom the map leaves out then. */
   draws?(agent: VisibleAgent, frame: FestiveFrame): boolean;
+  /** Whether it draws this one of the streets' and the season's fixtures itself, so the map doesn't. */
+  hangs?(fixture: StreetFixture): boolean;
   /** Answers a click, if it is on something of its own. */
   tap?(click: FestiveClick, frame: FestiveFrame): FestiveTapKind | undefined;
   /** What of it is to be heard now. */
