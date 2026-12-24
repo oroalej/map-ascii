@@ -5,7 +5,7 @@
  */
 import { noise } from '../../scenes/noise';
 import { bust, isGone, person } from '../../scenes/people';
-import { clamp, dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { gleam } from './sparks';
 
 /** How long they jump after midnight, s, and how many times a second. */
@@ -178,4 +178,3 @@ export function fruitTable(
 
 /** How far all have got jumping, 0-1, so many s past midnight. */
 export const joyOf = (midnight: number) => ease(-0.4, 0.2, midnight) * (1 - ease(JUMPS - 8, JUMPS, midnight)); // prettier-ignore
-export const brighter = (color: Ink, share: number) => mix(color, 0xffffff, clamp(share));

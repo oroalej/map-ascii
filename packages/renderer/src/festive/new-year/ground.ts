@@ -27,6 +27,18 @@ export function groundOf({ bounds: [west, south, east, north] }: FestiveFrame): 
   return { left, top, right, bottom, meters };
 }
 
+/** The other way round, for a place in or near the view. */
+export function lngLatOf(
+  { x, y }: { x: number; y: number },
+  { bounds: [west, south, east, north] }: FestiveFrame,
+  { left, top, right, bottom }: Ground,
+): LngLat {
+  return [
+    west + ((x - left) / (right - left)) * (east - west),
+    north - ((y - top) / (bottom - top)) * (north - south),
+  ];
+}
+
 /** Where a place of it is on the stage, m. */
 export type OnStage = (x: number, y: number) => readonly [number, number];
 export function ontoStage(stage: Stage, frame: FestiveFrame, ground: Ground): OnStage {

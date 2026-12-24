@@ -125,6 +125,32 @@ describe("new year's eve", () => {
     expect(part.tap!(click(50, 90, { agent: { ...agent, kind: 'vehicle' } }), frame)).toBeUndefined(); // prettier-ignore
   });
 
+  it('has them answer a click, count together, greet each other, and speak up now and then', () => {
+    const part = newYear();
+    const told = (frame: ReturnType<typeof at>) => {
+      drawn(part, frame, view);
+      return part.bubbles!(frame);
+    };
+    told(at(21));
+    part.tap!(click(50, 98), at(21));
+    const [first] = told(at(21, 0, { time: 40.5 }));
+    expect(first).toMatchObject({ topic: 'new-year' });
+    expect(first!.at[0]).toBeCloseTo(place(50, 98)[0], 7);
+    // Then somebody near blows theirs, and later all of it is over.
+    const [, by] = told(at(21, 0, { time: 41.5 }));
+    expect(by).toMatchObject({ mood: 'music' });
+    const later = [46, 47, 48, 49, 50, 51, 52, 53, 54, 55].map((time) => told(at(21, 0, { time })));
+    const alone = later.flat().map(({ id }) => id);
+    expect(alone).not.toContain(first!.id);
+    expect(new Set(alone).size).toBeGreaterThan(0);
+    expect(Math.max(...later.map(({ length }) => length))).toBe(1);
+
+    expect(told(at(23, 59 + 58 / 60))).toEqual([expect.objectContaining({ topic: 'midnight', turn: 0 })]); // prettier-ignore
+    expect(told(at(0, 2 / 60))).toEqual(expect.arrayContaining([expect.objectContaining({ topic: 'midnight', turn: 1 })])); // prettier-ignore
+    // Nobody is out in the small hours.
+    expect([90, 92, 94, 96, 98].flatMap((time) => told(at(4, 30, { time })))).toEqual([]);
+  });
+
   it('counts down, cheers and rings, and tells the legend what is there', () => {
     const part = newYear();
     const of = (frame: ReturnType<typeof at>) => {

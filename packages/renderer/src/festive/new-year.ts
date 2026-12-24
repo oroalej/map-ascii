@@ -11,6 +11,7 @@ import { isStall, litter, stall } from './new-year/morning';
 import { sitesOf, type Site } from './new-year/sites';
 import { drawFlying, lightsOf, Sky } from './new-year/sky';
 import { family, isOut, ROCKETS_TO, rocketsOf, STREETS_TO, type Scene } from './new-year/street';
+import { talk } from './new-year/talk';
 import { Visitor, type Lit } from './new-year/visitor';
 import { Wash } from './new-year/wash';
 
@@ -127,6 +128,7 @@ export function newYear(): Festivity {
       return `new-year-${visitor.light(at, time, nearest(at, frame, BY_STREET)?.along ?? 0)}`;
     },
     sounds: (frame) => hearing.sounds(frame, sky, visitor, near),
+    bubbles: (frame) => talk(frame, doingsOf(frame)!, visitor, near),
     seen(frame) {
       const { zoom } = frame;
       const doings = doingsOf(frame);

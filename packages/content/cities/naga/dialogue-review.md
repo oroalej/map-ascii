@@ -96,3 +96,16 @@ The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utter
 | peddler-hover-1 | Bili na, suki! | selling trades only |
 | peddler-hover-2 | Madya digdi, suki! | all goods |
 | peddler-leaving | Puli na ako. | all goods |
+
+## New Year (2026-12-24)
+
+Six one-speaker lines for the season's bubbles (`conditions.festive`). Their order matters: the first on `midnight` is the count, the second the greeting, the third for a table after midnight; the first on `new-year` is good at any hour, the others are for the dark. All are composed and simulated. No published Bikol New Year greeting was found, so `new-year-greeting` joins maugma (attested in the pack) to the common Bagong Taon. Native-speaker review has not occurred.
+
+| ID | Bikol | Context |
+| --- | --- | --- |
+| midnight-count | Tulo! Duwa! Saro! | the last seconds |
+| new-year-greeting | Maugmang Bagong Taon! | midnight, and any hour of the season |
+| midnight-meal | Media noche na! Makakan na kita! | the table, in the hour after midnight |
+| new-year-horns | Torotooot! Torotooot! | after dark |
+| new-year-rockets | Hilinga an kwitis! | after dark |
+| new-year-sky | Magayon an langit! | after dark |

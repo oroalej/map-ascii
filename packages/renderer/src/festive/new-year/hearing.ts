@@ -7,7 +7,7 @@ import type { Shot } from './bursts';
 import { doingsOf, type Doings } from './clock';
 import { rocketsOver } from './crowd';
 import { joyOf } from './family';
-import { groundOf, placeOf, type Ground } from './ground';
+import { groundOf, lngLatOf, placeOf } from './ground';
 import { sweptAt } from './morning';
 import type { Site } from './sites';
 import type { Sky } from './sky';
@@ -62,8 +62,10 @@ export class Hearing {
     const middle = { x: (ground.left + ground.right) / 2, y: (ground.top + ground.bottom) / 2 };
     const off = (at: Place) => Math.hypot(at.x - middle.x, at.y - middle.y) * ground.meters;
     const out: FestiveSound[] = [];
-    const tell = (of: NewYearSound, at: Place, over: Partial<FestiveSound> = {}) =>
-      out.push({ of, ...lngLatOf(at, frame, ground), ...over });
+    const tell = (of: NewYearSound, at: Place, over: Partial<FestiveSound> = {}) => {
+      const [lng, lat] = lngLatOf(at, frame, ground);
+      out.push({ of, lng, lat, ...over });
+    };
 
     if (doings.sky > 0.02) tell('new-year-booms', middle, { level: doings.sky });
     // The largest and nearest first.
@@ -173,11 +175,3 @@ export class Hearing {
 
 /** Whether one has only just burst. */
 const isFresh = ({ age, rise }: Shot) => age >= rise && age < rise + FRESH;
-
-function lngLatOf({ x, y }: Place, { bounds }: FestiveFrame, { left, top, right, bottom }: Ground) {
-  const [west, south, east, north] = bounds;
-  return {
-    lng: west + ((x - left) / (right - left)) * (east - west),
-    lat: north - ((y - top) / (bottom - top)) * (north - south),
-  };
-}
