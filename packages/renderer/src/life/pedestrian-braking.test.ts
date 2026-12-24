@@ -15,9 +15,9 @@ import { remoteGroundEvent } from './testing/processions';
 import { FrameProfiler } from '../profile';
 import { frameBetween } from './frames';
 import type { PedestrianView } from './pedestrians';
-import { FOLLOW, PEDESTRIAN, kinematicsOf, laneOffset } from './config';
+import { FOLLOW, PEDESTRIAN, activityLevels, kinematicsOf, laneOffset } from './config';
 import { VEHICLES } from './vehicles';
-import { BODY_KIND, Occupancy, bodiesOverlap, type Body } from './occupancy';
+import { BODY_KIND, ON_FOOT, Occupancy, animalSize, bodiesOverlap, type Body } from './occupancy';
 import {
   PedestrianCrossings,
   pedestrianLimit,
@@ -29,6 +29,8 @@ import { complete } from './cooperate';
 import { TileLife as StandaloneLife } from './simulate';
 import { EXTENT, metersPerUnit } from '../raster/geometry';
 import { pedestrianWorld } from './testing/pedestrians';
+import { dispatchFixture } from './testing/emergency-replay';
+import { continuityMover } from './testing/continuity';
 
 const tile = { z: 16, x: 55192, y: 30266 };
 function ahead(
@@ -104,7 +106,7 @@ describe('live pedestrian readers', () => {
       occupied.set({}, [body(31, 1.6, 4, 1)]);
       const scan = vi.spyOn(occupied, 'nearestInCorridor');
       expect(reader.walkersAlong(path, 1.2, 30)).toBeCloseTo(29);
-      expect(scan).toHaveBeenCalledExactlyOnceWith(100, -30, hx, hy, 2.4, 60, BODY_KIND.human);
+      expect(scan).toHaveBeenCalledExactlyOnceWith(100, -30, hx, hy, 2.4, 60, ON_FOOT);
     }
   });
   it('preserves zero-length and sub-tolerance straight query behavior', () => {
@@ -193,7 +195,25 @@ describe('live pedestrian readers', () => {
     expect(consumed).toBe(6);
     expect(closed).toBe(true);
   });
-  it('rewrites body tags in reused buffers and filters animals through both readers', () => {
+  it.each([
+    ['brakes for whoever is out', 0.4, true],
+    ["drives on past whoever isn't, as nobody sees them", 0.9, false],
+  ])('%s, also where a city has emergency services', (_, rank, brakes) => {
+    const { world, life, view } = dispatchFixture();
+    const at = life.placeSeed({ ...continuityMover(life, 1700), vehicle: 'car' }, 1700 - 200)!;
+    const car = { ...at, speed: 8 * life.perMeter, v: 8 * life.perMeter, rank: 0 };
+    const stands = { ...person(life, car.x + 25 * life.perMeter), y: life.pose(car).y, rank };
+    life.movers.push(car, stands);
+    let slowest = Infinity;
+    for (let i = 0; i < 180; i++) {
+      world.visible(18, { ...activityLevels(1), person: 0.5 }, [0, 0], undefined, view.bounds);
+      world.step(1 / 30, undefined, 18, view.bounds);
+      slowest = Math.min(slowest, car.v / life.perMeter);
+    }
+    if (brakes) expect(slowest).toBeLessThan(3);
+    else expect(slowest).toBeGreaterThan(6);
+  });
+  it('rewrites body tags in reused buffers and sees animals as well as people through both readers', () => {
     const {
       world,
       lives: [life],
@@ -210,7 +230,7 @@ describe('live pedestrian readers', () => {
       for (const view of [guard(world).pedestrians(life!), local])
         expect(
           ahead(view, human.x / life!.perMeter - 10, human.y / life!.perMeter, 1, 0, 1, 30),
-        ).toBe(Infinity);
+        ).toBeCloseTo(10 - Math.max(view.minimum, animalSize(kind).length) / 2);
       life!.movers.length = 0;
     }
     expect(life!.groundBodies(human, 0.9, out)[0]?.kind).toBe(BODY_KIND.human);

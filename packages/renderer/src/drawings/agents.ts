@@ -47,6 +47,7 @@ import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from './boom';
 import { BRANCH, branchColors, branchStamp } from './branch';
 import { cloudUniforms } from './clouds';
 import { buildingColors } from './construction';
+import { asides, BESIDE, type Beside } from './beside';
 import { coverUniforms } from './cover';
 import {
   CROWN,
@@ -514,13 +515,31 @@ function restOf(agent: VisibleAgent, time: number): number {
   return time - rest.since;
 }
 /** How each vehicle was drawn last: heading which of so many `ways`. */
-type Course = { ways: number; way: number; frame: number };
+type Course = {
+  ways: number;
+  way: number;
+  frame: number;
+  /** Since when it has kept that, and since when it has been off it by enough to change, s. */
+  since: number;
+  off?: number;
+};
 const courses = new Map<number, Course>();
 /**
  * How far past the half that parts two drawings a vehicle keeps the one it has, of a step it turns.
  * Its way is never quite steady, and it would flicker between the two.
  */
 const HOLD = 0.15;
+/**
+ * One that has kept its way for so long, s, and swings off it is passing somebody or changing lanes,
+ * and soon back on it. Down here its drawing would grow or shrink by whole rows meanwhile, so it
+ * keeps it: for so long, s, and so far past the half, by how many ways it is drawn. Larger ones, with
+ * more ways than that, change by a character at a time.
+ */
+const SWERVE: { after: number; seconds: number; far: Partial<Record<number, number>> } = {
+  after: 0.8,
+  seconds: 1.8,
+  far: { 8: 0.35, 16: 0.6 },
+};
 /** Whoever was gone for so many frames starts over. */
 const GONE = 30;
 function courseOf(agent: VisibleAgent): Course | undefined {
@@ -528,15 +547,18 @@ function courseOf(agent: VisibleAgent): Course | undefined {
   // The cars of a train all go by one id.
   if (id === undefined || agent.kind === 'train') return undefined;
   let course = courses.get(id);
-  if (!course) courses.set(id, (course = { ways: 0, way: 0, frame: frames }));
+  if (!course) courses.set(id, (course = { ways: 0, way: 0, frame: frames, since: 0 }));
   if (course.frame < frames - GONE) course.ways = 0;
   course.frame = frames;
   return course;
 }
+/** How far aside each vehicle is drawn for whoever is beside it (beside.ts), px. */
+type Aside = { x: number; y: number; time: number; frame: number };
+const moved = new Map<number, Aside>();
 /** Forgets who has left the view, now and then. */
 function forget() {
   if (++frames % 256) return;
-  for (const known of [rests, courses])
+  for (const known of [rests, courses, moved])
     for (const [id, { frame }] of known) if (frame < frames - 256) known.delete(id);
 }
 /** Something of an agent's own that never changes, 0-1: `tag` says what it is for. */
@@ -695,6 +717,11 @@ const LAID = {
 } as const;
 /** And how long a shadow each has in the visitor's flashlight (flashlight.ts `Stander`), if any. */
 const longs: number[] = [];
+/** Whom each of them belongs to, by what they are known by, or -1. */
+const owners: number[] = [];
+/** The frame's vehicles, and which of the instances each is. */
+const abreast: Beside[] = [];
+const vehicles: number[] = [];
 /** What birds are drawn after. */
 const OVER_ALL = 1 << 12;
 /**
@@ -706,25 +733,28 @@ let list = new Float32Array(512 * STRIDE);
 let order = new Float64Array(512);
 let sorted = new Float32Array(0);
 let count = 0;
-/** The characters of the screen that are somebody's, with a margin round them. */
+/** The characters of the screen that are somebody's (2), with a margin round them (1). */
 let taken = new Uint8Array(0);
-/** Takes the ground a drawing covers; `own`, only counts how much of it somebody has, 0-1. */
+/**
+ * Takes the ground a drawing covers; `own`, only counts how much of it somebody has, 0-1, with their
+ * margins or, from 2, without.
+ */
 function covered(
   { cols, rows, cells }: Slot,
   col: number,
   row: number,
   [wide, tall]: readonly [number, number],
-  own = false,
+  own = 0,
 ): number {
   let [all, lost] = [0, 0];
   for (let at = 0; at < cols * rows; at++) {
     const role = cells[at * 2 + 1]!;
     const [c, r] = [col + (at % cols), row + Math.floor(at / cols)];
     if (role === Role.none || c < 0 || r < 0 || c >= wide || r >= tall) continue;
-    if (!own) taken[r * wide + c] = 1;
+    if (!own) taken[r * wide + c] = Math.max(taken[r * wide + c]!, role === Role.clear ? 1 : 2);
     else if (role !== Role.clear) {
       all++;
-      lost += taken[r * wide + c]!;
+      lost += +(taken[r * wide + c]! >= own);
     }
   }
   return lost / Math.max(1, all);
@@ -764,7 +794,7 @@ function layOut(
   const paints = Array.from({ length: PAINT_COUNT }, (_, i) => vivid(colors, i * 3));
   const paintOf = (paint: number | undefined) => paints[paint ?? PAINT_NONE] ?? CREAM;
   const held = (group: LifeFocus) => (focused && frame.heldLife.has(group) ? Flag.held : 0);
-  count = 0;
+  count = abreast.length = vehicles.length = 0;
   const parasols = parasolsOn(targets);
   parasols.clear();
   let flags = 0,
@@ -789,6 +819,8 @@ function layOut(
     anchor: [number, number, number, number] | undefined,
     /** How it was drawn last, if it is a vehicle. */
     course: Course | undefined,
+    /** What it is known by, or -1. */
+    owner = -1,
     /** Whether it is the lamps of the parked one just laid out, which shine right where that is. */
     alarmed = false,
     /** The one the visitor carries, while they are laid out. */
@@ -905,7 +937,7 @@ function layOut(
     } else if (parked) {
       // A lot full of cars would be one clump: they step aside, and from afar the ones that find no
       // room are left out.
-      const by = ASIDE.find(([dx, dy]) => !covered(slot, col + dx, row + dy, slots, true));
+      const by = ASIDE.find(([dx, dy]) => !covered(slot, col + dx, row + dy, slots, 1));
       if (!by && wide > 0.4) return;
       col += by?.[0] ?? 0;
       row += by?.[1] ?? 0;
@@ -930,6 +962,7 @@ function layOut(
     stands[count] = standing;
     lowest[count] = flat;
     longs[count] = flags & (Flag.bare | CellBit.bird) ? 0 : long;
+    owners[count] = owner;
     let at = count++ * STRIDE;
     list[at++] = col;
     list[at++] = row;
@@ -975,7 +1008,23 @@ function layOut(
       // How far it has turned from where it was drawn heading, either way round.
       let off = turn - course.way;
       off -= Math.round(off / ways) * ways;
-      if (course.ways === ways && Math.abs(off) < 0.5 + HOLD) way = course.way;
+      const same = course.ways === ways;
+      if (same && Math.abs(off) < 0.5 + HOLD) {
+        way = course.way;
+        course.off = undefined;
+      } else if (same && time && time >= course.since) {
+        course.off ??= time;
+        if (
+          course.off - course.since >= SWERVE.after &&
+          time - course.off < SWERVE.seconds &&
+          Math.abs(off) < 0.5 + (SWERVE.far[ways] ?? 0)
+        )
+          way = course.way;
+      }
+      if (!same || way !== course.way || time < course.since) {
+        course.since = time;
+        course.off = undefined;
+      }
       course.ways = ways;
       course.way = way;
     }
@@ -2134,6 +2183,7 @@ function layOut(
   const lay = (agent: VisibleAgent) => {
     const { vehicle, kind, peddler } = agent;
     long = shadowOf(agent);
+    owner = agent.inspectionId ?? -1;
     flags = held(lifeFocusOf(agent)) | (aloft ? CellBit.bird : 0);
     if (agent.works || agent.branch || agent.parked) flags |= Flag.still;
     body = false;
@@ -2230,6 +2280,19 @@ function layOut(
       // It finds its room as if its lamps were off, or it and its neighbors would move each time they
       // go on, and whoever stands beside it would be gone; and then they shine over all of them.
       craft(alarm ? { ...agent, lamps: undefined } : agent, vehicle, x, y);
+      if (kind === 'vehicle' && !aloft && count > before && (glides || agent.parked)) {
+        const far = Math.hypot(fx, fy) || 1;
+        const at = before * STRIDE;
+        vehicles.push(before);
+        abreast.push({
+          stamp: drawn[before]!,
+          x: list[at]! * box[0],
+          y: list[at + 1]! * box[1],
+          way: [fx / far, fy / far],
+          reach: (far * VEHICLES[vehicle].length) / 2,
+          stands: !glides,
+        });
+      }
       if (alarm && count > before) {
         flags = terrain | Flag.bare;
         alarmed = true;
@@ -2339,6 +2402,7 @@ function layOut(
   /** What answers the visitor's clicks: right on the ground, or `over` everyone. */
   const touched = (over: boolean) => {
     long = 0;
+    owner = -1;
     for (const touch of frame.touches ?? []) {
       if (!touch.draw || (touch.layer === 'over') !== over) continue;
       const [x, y] = pxOf(...touch.at);
@@ -2498,6 +2562,8 @@ function layOut(
     )
       one(agent);
 
+  // Nothing from here on belongs to the one before it.
+  owner = -1;
   // The smoke of what is close enough to have a tailpipe, and of fires in the fields.
   for (let at = 0; at + PUFF_STRIDE <= puffs.length; at += PUFF_STRIDE) {
     if (size > LAMPED && puffs[at] !== -1) continue;
@@ -2537,6 +2603,7 @@ function layOut(
   spin = 0;
   for (const { agent, x, y } of patches.values()) {
     flags = CellBit.person | Flag.whole | (agent.candle ? Flag.candle : 0) | held('people');
+    owner = -1;
     long = shadowOf(agent);
     standing = glides = false;
     const paint = agent.people?.[0]?.paint ?? agent.paint ?? PAINT_NONE;
@@ -2562,7 +2629,45 @@ function layOut(
   if (leader?.kind === 'bird') bracket(leader);
   if (frame.carried) inHand(frame.carried);
   if (frame.light && frame.light.strength >= 0.5) inLight(frame.light);
+  if (gliding) stepAside(box, time);
   return !late;
+}
+
+/**
+ * Moves the vehicles that are beside each other apart, with all that goes with them, so both are
+ * whole (beside.ts). They part and close up bit by bit, on whole px as whoever glides.
+ */
+function stepAside(box: readonly [number, number], time: number) {
+  const by = asides(abreast, box);
+  const at = new Map<number, Aside>();
+  for (const [i, one] of vehicles.entries()) {
+    const owner = owners[one]!;
+    if (owner < 0 || abreast[i]!.stands) continue;
+    const [x, y] = [by[i * 2]!, by[i * 2 + 1]!];
+    let now = moved.get(owner);
+    if (!now) {
+      if (!x && !y) continue;
+      moved.set(owner, (now = { x, y, time, frame: frames }));
+    }
+    // Whoever has just come into view is where it should be, and so is everybody where nothing moves.
+    const seconds = now.frame < frames - 1 || !time ? Infinity : Math.max(0, time - now.time);
+    const share = seconds === Infinity ? 1 : 1 - Math.exp(-seconds / BESIDE.seconds);
+    now.x += (x - now.x) * share;
+    now.y += (y - now.y) * share;
+    now.time = time;
+    now.frame = frames;
+    if (!x && !y && Math.hypot(now.x, now.y) < 0.5) moved.delete(owner);
+    else at.set(owner, now);
+  }
+  if (!at.size) return;
+  for (let one = 0; one < count; one++) {
+    const aside = at.get(owners[one]!);
+    if (!aside) continue;
+    const [x, y] = [Math.round(aside.x) / box[0], Math.round(aside.y) / box[1]];
+    list[one * STRIDE]! += x;
+    list[one * STRIDE + 1]! += y;
+    casters.shift(one, x, y);
+  }
 }
 
 /** What light someone up in the air takes: `cols` wide, round at its ends. */
@@ -2662,7 +2767,9 @@ function shown(slots: readonly [number, number]) {
         const who = [drawn[one]!, col, row, slots] as const;
         const [c, r] = [col + (cols >> 1), row + (rows >> 1)];
         const under = !vehicles && c >= 0 && r >= 0 && c < wide && r < tall && bodies[r * wide + c];
-        if (under || covered(...who, true) >= 0.5) {
+        // A vehicle beside another one is told from it without a margin (glide.ts `hide`).
+        const least = vehicles && !stands[one] && flags & CellBit.vehicle ? 2 : 1;
+        if (under || covered(...who, least) >= 0.5) {
           gone.add(one);
           continue;
         }

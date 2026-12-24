@@ -83,6 +83,8 @@ export const ADOPT = {
   bearing: 35,
   /** Quantized vertex matching tolerance in the destination tile's units. */
   vertexSnap: 2,
+  /** A vehicle this far beside its lane in the next tile, m, steers back to it. */
+  apartM: 0.1,
 } as const;
 /** Two CSS cells in meters; admission alone applies the minimum protected margin (births.ts). */
 export const spawnMargin = (cellMeters: number, aspect: number) =>
@@ -146,6 +148,9 @@ export const FOLLOW = {
   headway: 1.2,
   squeeze: 0.3,
   roadGap: 0.15,
+  /** Someone who is suddenly closer than the gap is braked for this hard, m/s², down to `least` m. */
+  hard: 8,
+  least: 0.5,
   lateralPad: 0.3,
   /** Where a lane moves sideways, following compares lanes this far ahead too, m. */
   laneAheadM: 10,
@@ -229,7 +234,20 @@ export const ROAD_AVOID = {
   backoffLook: [0.5, 3, 6, 10],
   room: 6,
   shoulder: 0.5,
+  /** Backing up to where it can turn round, it gets back into its lane by so much a metre. */
+  straighten: 0.1,
 } as const;
+/**
+ * Where not even a bent lane gets past what stands by the road: vehicles come up to it braking at
+ * `brake`, m/s², and go on at `pace`, m/s. Looked for every `sampleM`, m, but within `end` of the
+ * line's ends; spots no further apart than `gap` are one.
+ */
+export const TIGHT = { pace: 1.6, brake: 2.5, sampleM: 0.5, end: 4, gap: 3 } as const;
+/**
+ * A line shorter than `within`, m, at whose end a vehicle turns more than `angle` degrees: it is
+ * down to `pace`, m/s, `before` metres before that end, braking at `brake`, m/s².
+ */
+export const SHARP = { within: 25, angle: 45, before: 4, pace: 3, brake: 3 } as const;
 /**
  * Changing lanes on a street with several one way (lane-choice.ts), in actor-active seconds, metres
  * and m/s. `lateral` is the peak sideways speed of a lane change, m/s; `comfort` its sideways
@@ -242,6 +260,8 @@ export const LANE = {
   comfort: 1,
   rolling: 0.5,
   yieldAfter: 1.5,
+  /** Less than `within` m beside its lane, a vehicle drifts back: by `share` of that a metre. */
+  drift: { within: 0.5, share: 0.12, least: 0.02 },
   /** Another lane is worth it if one gets on this much faster in it. */
   gain: 1.2,
   /** Back to the right they go once that costs them no more than this, and before a turn, this. */
@@ -265,6 +285,12 @@ export const LANE = {
   pace: 3,
   /** Headway to whoever they are pulling out from behind of. */
   headway: 0.4,
+  /** They speed up to this share of the pace at which they would only just be out in time. */
+  sure: 0.8,
+  /** And if they go hardly faster than that, by this, they don't brake for it. */
+  near: 1.1,
+  /** Less than this from its lane it is as good as there: it settles, and signals no other way. */
+  settles: 0.3,
   /** One this long swings its tail out over the next lane in a bend, by this much of its length. */
   long: 4,
   swing: 0.3,
@@ -365,9 +391,17 @@ export const TURN_AROUND = { seconds: 0.4 } as const;
  * A vehicle or boat whose heading goes round past `cos` in one step, as where its road ends, is
  * drawn swinging round (life/swing.ts): half a turn takes `seconds` s and
  * `perMeter` more for each metre of its length. Within `about` radians of half a turn it goes by
- * the side it comes out on. It comes about within `reach` metres.
+ * the side it comes out on. It comes about within `reach` metres,
+ * and drives on at `pace` m/s at most until it has.
  */
-export const SWING = { cos: 0.5, seconds: 1.4, perMeter: 0.08, about: 0.6, reach: 15 } as const;
+export const SWING = {
+  cos: 0.5,
+  seconds: 2.2,
+  perMeter: 0.1,
+  about: 0.6,
+  reach: 15,
+  pace: 1,
+} as const;
 /**
  * Where walkers keep on a line (life/walking.ts), metres unless noted: at least `margin` inside its
  * edges and at most `reach` from its middle, `rightShare` of them on the right, wandering by `drift`
@@ -579,6 +613,8 @@ export const JUNCTION = {
   /** Nobody slower than this, m/s, and further off than that, m, takes a turn. */
   standing: 0.3,
   near: 12,
+  /** How hard one brakes that is past its stop when its turn is taken back, m/s². */
+  brake: 6,
   linkedLookaheadM: 60,
   gap: 1.5,
   margin: 1,
