@@ -1076,7 +1076,7 @@ Each arm has eight fresh browser contexts at 1920×1080, DPR 1, high quality, ac
 - **Pipeline:**
   - snapshot test on a small fixture OSM extract with a fixture city config (not tied to any real city)
   - asserts expected layers and properties
-- **E2E (Playwright):** a small smoke suite (`apps/web/e2e/smoke.spec.ts`) for what unit tests can't see, run against the static export on desktop Chromium; tests tagged `@mobile` also run on a Pixel 7 (touch and the bottom sheet). Logic (tour player, URL state, life preferences) is unit-tested instead. For each registered city:
+- **E2E (Playwright):** a small smoke suite (`apps/web/e2e/smoke.spec.ts`, with its slowest tests in files of their own so that CI's shards take about equally long) for what unit tests can't see, run against the static export on desktop Chromium; tests tagged `@mobile` also run on a Pixel 7 (touch and the bottom sheet). Logic (tour player, URL state, life preferences) is unit-tested instead. For each registered city:
   - `/` reaches a city, and the canvas draws with attribution
   - search flies to the smoke landmark from its `city.json` (Naga: "Naga Metropolitan Cathedral"); clicking a landmark with facts opens its dialog, keeps attribution exposed, and Escape closes it
   - share URL round-trips
