@@ -192,7 +192,7 @@ Nine one-speaker lines, one for each moment of it (`conditions.works`), each wit
 | accident-call-police | Umapod ka nin pulis! | Call the police! | a neighbor who looks on | sure: printed whole (Omniglot) |
 | accident-police-here | Yaon na an pulis! | The police are here! | a neighbor who looks on | fairly sure: built as "Yaon na an trak!", which nobody has checked either |
 | accident-queued | Grabe an traffic! | The traffic is terrible! | a driver in the queue | sure: printed whole (Mintz) |
-| accident-detour | Maagi na sana ako sa ibang tinampo. | I'll just take another street. | a driver in the queue who turns into a side street, or back | fairly sure: each word is in the catalog already |
+| accident-detour | Maagi na sana ako sa ibang tinampo. | I'll just take another street. | a driver in the queue who turns into a side street, or back | fairly sure: each word is attested (ÁGI, to pass by or through; IBÁ, the other) |
 | accident-towing | Luway-luway sana! | Nice and slow! | the driver of the tow truck, while the car goes up | fairly sure: each word is attested |
 | accident-road-open | Bukas na an tinampo! | The road is open again! | an officer, once it is all cleared | fairly sure: each word is attested |
 
