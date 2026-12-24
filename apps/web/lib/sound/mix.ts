@@ -211,6 +211,8 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   snort: 0.14,
   castNet: 0.18,
   haul: 0.13,
+  // Hardly over the river's own water, and softer than a net that lands on it.
+  lap: 0.13,
   wingsFlock: 0.17,
   // Nor is work in the fields ever loud (wild.ts `CUES`): it is there for whoever comes close.
   gate: 0.17,

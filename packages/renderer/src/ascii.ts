@@ -143,6 +143,8 @@ export type AsciiFrame = {
   drawGround?: (grid: PickGrid) => void;
   /** Copies them (a texture), moved by `shake`, into the bound picks under the clouds' shadows; false where there are none. */
   shadeGround?: (grid: PickGrid, ground: WebGLTexture, shake: readonly [number, number]) => boolean;
+  /** The light and the boats' waves on the water (river/), once that has loaded. */
+  drawRiver?: (grid: PickGrid) => void;
   drawMoving?: (grid: PickGrid) => void;
   /** How many characters what stands still is off its place, while the ground shakes (scenes.ts). */
   shake?: readonly [number, number];
@@ -224,6 +226,7 @@ export function asciiPass(
     framebuffer: target.framebuffer,
     ground: target.ground,
     groundPicks: target.groundPicks,
+    fresh: frame.fresh,
   };
   if (frame.fresh) {
     gl.activeTexture(gl.TEXTURE0);
@@ -287,6 +290,7 @@ export function asciiPass(
       );
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   }
+  frame.drawRiver?.(at);
   frame.drawMoving?.(at);
   gl.bindVertexArray(programs.emptyVao);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);

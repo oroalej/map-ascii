@@ -13,6 +13,12 @@ import type { LiveTouch } from '../touch/touches';
 
 export type LngLat = readonly [number, number];
 
+/**
+ * What the waves of a boat do to whatever floats somewhere (river/swell.ts): how far they have moved
+ * it just now, m east and south, and how high they go there, 0-1.
+ */
+export type Heave = { east: number; south: number; size: number };
+
 export type WildScene = {
   /** Life's own clock, s, which stands still while nobody watches or Life is held. */
   clock: number;
@@ -30,6 +36,8 @@ export type WildScene = {
   tiles: readonly LifeTile[];
   /** How high the rivers stand, −1 to 1 (life/river-level.ts): while they rise or fall, how they did before. */
   river?: number;
+  /** The waves that boats have left on them, once their part has loaded (river/). */
+  heaves?: ((at: LngLat) => Heave | undefined) | undefined;
   /** The classes on screen as last read (in-view.ts), if they have been. */
   read?: ClassRead | undefined;
   /** What stands in the streets, and whether the streetlights are on. */
@@ -91,7 +99,9 @@ export type WildSound =
   | 'seedling'
   | 'sickle'
   | 'quacks'
-  | 'sweep';
+  | 'sweep'
+  // The waves of a boat reach the bank (river/).
+  | 'lap';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

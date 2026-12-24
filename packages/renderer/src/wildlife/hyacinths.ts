@@ -1,8 +1,9 @@
 /**
  * Water hyacinths (SPEC.md §4 "Wildlife"): green clumps that drift down the rivers, under the
- * bridges, and are pushed aside by the boats. A place on the river always starts with the same ones,
- * from a lattice over the whole world; from then on they float by themselves
- * (wildlife/hyacinth-drift.ts), and for each that leaves the view another comes down the river.
+ * bridges, and are pushed aside by the boats and rocked by their waves. A place on the river always
+ * starts with the same ones, from a lattice over the whole world; from then on they float by
+ * themselves (wildlife/hyacinth-drift.ts), and for each that leaves the view another comes down the
+ * river.
  */
 import { project, unproject } from '../camera';
 import { cellHash } from '../glyphs/select';
@@ -21,11 +22,13 @@ import {
   own,
   part,
   poked,
+  rock,
   taken,
   type Clump,
   type Hull,
 } from './hyacinth-drift';
 import { drawClump } from './hyacinth-look';
+import { rippled, SWELLS, type Moves } from './hyacinth-swell';
 import {
   BED,
   Waters,
@@ -139,7 +142,7 @@ export class Hyacinths implements Troop {
   private next = -Infinity;
 
   update(scene: WildScene): Wild {
-    const { clock, wide, read } = scene;
+    const { clock, wide, read, heaves } = scene;
     const gone = clock - this.clock;
     const passed = Math.max(gone, scene.time - this.time);
     const at = this.poked;
@@ -168,6 +171,8 @@ export class Hyacinths implements Troop {
       this.look(scene, waters, box, view, hulls);
 
     if (at) for (const clump of this.clumps) poked(clump, waters.to(at), clock);
+    const heaveAt: Moves | undefined = heaves && ((x, y) => heaves(waters.from({ x, y })));
+    for (const clump of this.clumps) rock(clump, heaveAt?.(clump.x, clump.y), clock);
     const steps = gone > 0 && gone <= GAP ? Math.ceil(gone / STEP) : 0;
     if (this.clumps.length)
       for (let i = 1; i <= steps; i++) {
@@ -182,18 +187,25 @@ export class Hyacinths implements Troop {
     if (steps) this.enter(waters, box, clock);
 
     const touches: LiveTouch[] = [];
-    let seen = false;
+    let [seen, fastest] = [false, 0];
     for (const clump of this.clumps) {
       if (!clump.grown || !within(clump, view, clump.size)) continue;
       seen ||= clump.wet === true && within(clump, view);
+      const { sways, size } = clump;
+      const drawn = { x: clump.x + sways.x, y: clump.y + sways.y };
+      clump.swell =
+        heaveAt && sways.size >= SWELLS.shows
+          ? rippled(clump.swell, size, clump, drawn, [wide, scene.tall], heaveAt, clock)
+          : undefined;
+      fastest = Math.max(fastest, SWELLS.pace * sways.size);
       const draw: LiveTouch['draw'] = (pen) => drawClump(pen, clump, clock);
       touches.push({
-        ...{ id: clump.id, at: waters.from(clump), seconds: Infinity, age: 0 },
+        ...{ id: clump.id, at: waters.from(drawn), seconds: Infinity, age: 0 },
         ...{ layer: 'water', glides: true, under: true, draw },
       });
     }
     if (!touches.length) return NOTHING;
-    return { touches, ...(seen && { seen: ['hyacinths'] }) };
+    return { touches, ...(seen && { seen: ['hyacinths'] }), ...(fastest && { fastest }) };
   }
 
   /** Finds the river in the view and around it, and what has always been on the part that is new. */
@@ -314,6 +326,7 @@ export class Hyacinths implements Troop {
       ...{ vx: 0, vy: 0, flow: { x: course.x, y: course.y }, course },
       ...{ room: banks, felt: [...banks], lane: 0, seeks: 0, caught: false, until: 0, dodges: 0 },
       ...{ feels: 0, wet: undefined, dry: clock, way: 0, bobs: 0, stir: 0 },
+      ...{ sways: { x: 0, y: 0, size: 0 }, swell: undefined },
       ...{ gives: 1, gave: -Infinity, grown, goes: false, torn: undefined },
     };
     // Everything about it is under way by now.

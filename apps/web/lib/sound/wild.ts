@@ -153,6 +153,7 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   haul: { name: 'haul', rate: [0.92, 1.1] },
   // A little thing beside a pebble, whose plop it is.
   fish: { name: 'plop', rate: [1.35, 1.6], gain: 0.5 },
+  lap: { name: 'lap', rate: [0.9, 1.1] },
   // Lower than rice on open ground, or a handful every few seconds would be a hiss.
   grain: { name: 'grains', rate: [0.68, 0.8], gain: 0.45 },
   coo: { name: 'coo', rate: [0.92, 1.08], gain: 0.7 },
@@ -163,8 +164,11 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   quacks: { name: 'quacks', rate: [0.95, 1.06], hand: true },
   sweep: { name: 'sweep', rate: [0.94, 1.06] },
 };
-/** Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time. */
-const GAP: Partial<Record<ShotName, number>> = { coo: 5 };
+/**
+ * Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time,
+ * and the waves of two boats may come ashore all along both banks.
+ */
+const GAP: Partial<Record<ShotName, number>> = { coo: 5, lap: 4 };
 
 /** One such sound at a time, or two; the rest are only seen. */
 export class Cues {

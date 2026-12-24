@@ -2,15 +2,25 @@
  * What goes on aboard a small boat that fishes (wildlife/fishers.ts). By day whoever is in it stands
  * at the bow and throws a round net (wildlife/net.ts), hauls it in, bends down to what is in it, and
  * paddles on along the bank after a few throws. At night they sit at the stern, with a lamp at the
- * bow and fish round its light (wildlife/lamp-fish.ts). Meters are east and north of where it stopped
- * first, and ways are radians from the east to the north.
+ * bow and fish round its light (wildlife/lamp-fish.ts). The waves of a boat that goes by rock it, and
+ * they wait for them to pass. Meters are east and north of where it stopped first, and ways are radians
+ * from the east to the north.
  */
 import { sample } from '../life/exhaust';
 import { ramp } from '../life/sky';
 import { between } from '../touch/ink';
 import type { Spot } from './fishing-spots';
 import { Shoal } from './lamp-fish';
-import { dipAt, lampAt, netAt, PLACES, standing, type Place } from './fisher-pose';
+import {
+  CALM,
+  dipAt,
+  lampAt,
+  netAt,
+  PLACES,
+  standing,
+  type Place,
+  type Tossed,
+} from './fisher-pose';
 import { CATCH, NET } from './net';
 import { apart, bearing, clamp, off, turnTo, type Range } from './plane';
 import type { LngLat, WildSound } from './scene';
@@ -61,6 +71,19 @@ const WALK = 0.5,
 const LAMP = { lights: 1.8, dims: 0.9 } as const;
 export const DIPS = { every: [25, 45], takes: 3, turns: 0.7 } as const;
 /**
+ * The waves of a boat that goes by: from how high on, 0-1, whoever is aboard holds still, and how low
+ * they have to be again; and how long after that it is until the next throw, s. How often they show
+ * that they mind, s, how long after the waves came, and for how long.
+ */
+export const WAVES = {
+  high: 0.55,
+  over: 0.35,
+  waits: 1.5,
+  minds: 240,
+  after: 0.6,
+  shows: 3.6,
+} as const;
+/**
  * `waits` at the bow with the net over an arm, `twists` back, and throws (`flies`); then it `sinks`,
  * and they haul it in and sort what is in it; they paddle on, or sit at the stern.
  */
@@ -98,6 +121,13 @@ export type FishBoat = Berth & {
   /** When they last dipped the hand net, and do it next, s. */
   dipped: number;
   dips: number;
+  /**
+   * What the waves of other boats do to it just now, whether high ones are going by, and from when on
+   * they last showed that they mind them, s.
+   */
+  tossed: Tossed;
+  holds: boolean;
+  minded: number;
   /** How many dice they have rolled. */
   rolls: number;
 };
@@ -139,6 +169,7 @@ export function launch(berth: Berth, now: Moment): FishBoat {
     ...{ seat: PLACES.bow, faces: way, looks: way, does: 'waits', since: clock, until: clock },
     ...{ throws: 0, misses: 0, target: { x: 0, y: 0 }, fish: 0, asked: false, path: [], sense: 1 },
     ...{ glow: 0, shoal: undefined, dipped: -Infinity, dips: Infinity, rolls: 0 },
+    ...{ tossed: CALM, holds: false, minded: -Infinity },
   };
   boat.sense = roll(boat) < 0.5 ? 1 : -1;
   boat.throws = Math.round(roll(boat, ROUND.throws));
@@ -229,6 +260,22 @@ export function poked(boat: FishBoat, at: Place, now: Moment) {
   }
 }
 
+/**
+ * What the waves of other boats do to it from now on. As high ones come, the fish dart out of the light,
+ * and whoever is aboard minds, unless they just did.
+ */
+export function toss(boat: FishBoat, tossed: Tossed, clock: number) {
+  boat.tossed = tossed;
+  if (boat.holds) {
+    boat.holds = tossed.size > WAVES.over;
+    return;
+  }
+  if (tossed.size < WAVES.high) return;
+  boat.holds = true;
+  boat.shoal?.scare(clock, { x: 0, y: 0 });
+  if (clock - boat.minded > WAVES.minds) boat.minded = clock + WAVES.after;
+}
+
 /** On to another good place along the bank, or as far away as they can. */
 function goOn(boat: FishBoat, now: Moment): boolean {
   const { spot } = boat;
@@ -299,6 +346,11 @@ export function step(boat: FishBoat, now: Moment) {
   const fishing = plan.for === 'net' && !plan.leaves;
   switch (boat.does) {
     case 'waits':
+      if (boat.holds) {
+        // Nobody throws a net into a wave.
+        boat.until = Math.max(boat.until, clock + WAVES.waits);
+        break;
+      }
       watch(boat, now);
       if (!done || boat.speed > 0.05) break;
       if (plan.leaves) {
@@ -384,6 +436,7 @@ function sit(boat: FishBoat, { clock, dt, plan, heard }: Moment) {
     return;
   }
   if (boat.dips === Infinity) boat.dips = clock + roll(boat, DIPS.every);
+  if (boat.holds) boat.dips = Math.max(boat.dips, clock + WAVES.waits);
   if (clock >= boat.dips) {
     boat.dipped = clock;
     boat.dips = clock + DIPS.takes + roll(boat, DIPS.every);

@@ -175,6 +175,7 @@ export const SHOT_NAMES = [
   'snort',
   'castNet',
   'haul',
+  'lap',
   'wingsFlock',
   'gate',
   'squelch',
