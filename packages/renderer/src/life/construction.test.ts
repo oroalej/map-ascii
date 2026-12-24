@@ -203,6 +203,7 @@ describe('a construction site', () => {
     const { length, width } = thing(show(), 'building')!.works!,
       [, middle] = spot(thing(show(), 'building')!);
     const loads: string[] = [];
+    let raised = 0;
     let last = crane();
     for (let i = 0; i < 4000; i++) {
       step(0.1);
@@ -215,6 +216,9 @@ describe('a construction site', () => {
         expect(over, now.load).toBe(!now.load);
         loads.push(now.load ?? '');
       }
+      // It is never let down for nothing, not even the first time.
+      const low = 0.3 * JIB.up;
+      if (last.high! < low && now.high! >= low) expect(loads.length).toBe(++raised);
       // Up in the air while it swings.
       if (now.still !== last.still && Math.abs(now.amount! - last.amount!) > 0.003)
         expect(now.high).toBeGreaterThan(0.95 * JIB.up);

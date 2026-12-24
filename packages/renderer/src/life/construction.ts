@@ -237,7 +237,7 @@ class Site {
   private readonly mast: Spot;
   private hands?: Hand[];
   private readonly crane: Swing;
-  private lifts = 0;
+  private lifts = 1;
   private holds = 0;
   /** Where it reaches to now, and what hangs from it. */
   private aim: ReturnType<Site['lift']>;
