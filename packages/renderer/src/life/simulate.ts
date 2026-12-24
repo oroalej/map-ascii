@@ -16547,7 +16547,7 @@ export class LifeWorld {
       this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
-      this.works?.show(result, zoom, bounds, maxAgents);
+      this.works?.show(result, zoom, bounds);
       const admitted = inspection?.finish(result) ?? result;
       diagnostics?.admitted(admitted);
       tapOwners?.finish(admitted);
@@ -16598,7 +16598,7 @@ export class LifeWorld {
     this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
-    this.works?.show(result, zoom, bounds, maxAgents);
+    this.works?.show(result, zoom, bounds);
     const admitted = inspection?.finish(result, true) ?? result;
     diagnostics?.admitted(admitted);
     tapOwners?.finish(admitted);

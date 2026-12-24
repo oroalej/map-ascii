@@ -21,9 +21,9 @@ function siteAt(age: number, hour = 10, rain = 0) {
     Object.assign(env, now);
     for (let t = 0; t < seconds; t += 0.1) works.step(0.1, env);
   };
-  const show = (zoom = 19, max = 500) => {
+  const show = (zoom = 19) => {
     const agents: VisibleAgent[] = [];
-    works.show(agents, zoom, undefined, max);
+    works.show(agents, zoom, undefined);
     return agents;
   };
   // By then it has looked round the tile.
@@ -98,7 +98,7 @@ describe('a construction site', () => {
         [east, south] = tileToLngLat(tile, { x: 900, y: 900 });
       works.step(0.1, env, { bounds: [west, south, east, north], spawnMarginM: 0 });
       const agents: VisibleAgent[] = [];
-      works.show(agents, 19, undefined, 500);
+      works.show(agents, 19, undefined);
       expect(Math.sign(agents.length)).toBe(at);
     }
   });
@@ -201,11 +201,10 @@ describe('a construction site', () => {
     expect(new Set(agents.map(({ fieldLabel }) => fieldLabel)).size).toBe(10);
   });
 
-  it('shows less from further away, and what matters most first', () => {
+  it('shows less from further away', () => {
     const { show } = siteAt(12);
-    const kinds = (zoom: number, max?: number) => show(zoom, max).map(({ works }) => works?.kind);
+    const kinds = (zoom: number) => show(zoom).map(({ works }) => works?.kind);
     expect(kinds(16)).toEqual([]);
     expect(kinds(17)).toEqual(['lot', 'building', 'crane']);
-    expect(kinds(19, 2)).toEqual(['lot', 'building']);
   });
 });

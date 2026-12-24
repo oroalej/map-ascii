@@ -63,16 +63,14 @@ export class StreetWorks {
   fenced(life: TileLife, at: Point): boolean {
     return !!this.construction?.covers(life, at);
   }
-  /** Adds whoever and whatever is to be seen of them. */
-  show(
-    admitted: VisibleAgent[],
-    zoom: number,
-    bounds: LngLatBounds | undefined,
-    maxAgents: number,
-  ) {
-    this.round?.show(admitted, maxAgents);
-    this.repairs?.show(admitted, zoom, bounds, maxAgents);
-    this.construction?.show(admitted, zoom, bounds, maxAgents);
+  /**
+   * Adds whoever and whatever is to be seen of them. They are few, and all are shown however many
+   * others there are: the traffic goes round them in any case.
+   */
+  show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
+    this.round?.show(admitted, zoom);
+    this.repairs?.show(admitted, zoom, bounds);
+    this.construction?.show(admitted, zoom, bounds);
   }
   clear() {
     this.round?.clear();

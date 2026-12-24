@@ -74,7 +74,8 @@ function town(
   });
 }
 const who = (kind: Outing['who']) => sent.filter(({ outing }) => outing.who === kind);
-const drawn = () => t.world.visible(19, activityLevels(1), at([300, 300]));
+const drawn = (zoom = 19, most?: number) =>
+  t.world.visible(zoom, activityLevels(1), at([300, 300]), undefined, undefined, 1, most);
 const where = ({ lng, lat }: VisibleAgent) => {
   const { x, y } = lngLatToTile(home, lng, lat);
   return { x: x / homePm, y: y / homePm };
@@ -106,6 +107,13 @@ describe('the garbage round', () => {
         if (run.standing === undefined) expect([!!run.loading, sacks.length]).toEqual([false, 0]);
         for (const sack of sacks) expect(dist(where(sack), rear())).toBeLessThan(3.2);
         if (sacks.length) expect(run.loading).toBe(true);
+        // They show from where they are drawn, however many others there are.
+        if (sacks.length && !most)
+          for (const [zoom, cap, many] of [
+            [ROUND.sacks - 0.01, 500, 0],
+            [ROUND.sacks, 0, sacks.length],
+          ] as const)
+            expect(drawn(zoom, cap).filter((a) => a.works)).toHaveLength(many);
         bags = Math.max(bags, agents.filter((a) => a.bag).length);
         most = Math.max(most, sacks.length);
       },

@@ -56,6 +56,8 @@ export const ROUND = {
   /** How long it takes to put a bag down, and to throw it in after that, s. */
   puts: 1.1,
   throws: [1.6, 3],
+  /** Below this zoom nobody sees one. */
+  sacks: 17.5,
   /** Standing no further than this from where they were told to come, m, it stands so long at least
    * and at most, s, and then so long at most for its crew to get in. */
   off: 4.5,
@@ -503,13 +505,15 @@ export class GarbageRound {
     for (const mate of stop.crew) this.world.outings.recall(mate);
   }
 
-  /** The bags that lie by the truck; everyone else is there like anyone in the street. */
-  show(admitted: VisibleAgent[], maxAgents: number) {
+  /**
+   * The bags that lie by the truck, once they are large enough to be drawn; everyone else is there
+   * like anyone in the street.
+   */
+  show(admitted: VisibleAgent[], zoom: number) {
     const { stop } = this;
-    if (!stop) return;
+    if (!stop || zoom < ROUND.sacks) return;
     const { tile, perMeter } = stop.spot.life;
     for (const { at, seed } of stop.sacks) {
-      if (admitted.length >= maxAgents) return;
       const [lng, lat] = tileToLngLat(tile, { x: at.x * perMeter, y: at.y * perMeter });
       admitted.push({
         ...{ kind: 'person', lng, lat, ahead: [lng, lat], flap: 0, prop: 'works' },

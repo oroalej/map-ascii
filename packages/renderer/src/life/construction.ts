@@ -328,7 +328,7 @@ class Site {
     }
   }
 
-  /** What there is to see of it, from the ground up: people last, if there isn't room for all. */
+  /** What there is to see of it, from the ground up. */
   *agents(progress: BuildingProgress, zoom: number): Generator<VisibleAgent> {
     const { site } = this,
       { stage, amount, high } = progress;
@@ -533,12 +533,7 @@ export class Construction {
     return !!this.plans.get(life)?.at?.covers(at);
   }
 
-  show(
-    admitted: VisibleAgent[],
-    zoom: number,
-    bounds: LngLatBounds | undefined,
-    maxAgents: number,
-  ) {
+  show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
     this.watched = undefined;
     if (zoom < BUILDING.shown) return;
     const [west, south, east, north] = bounds ?? [-180, -90, 180, 90];
@@ -550,10 +545,7 @@ export class Construction {
       if (lng < west - margin || lng > east + margin) continue;
       if (lat < south - margin || lat > north + margin) continue;
       if (zoom >= BUILDING.truck.zoom) this.watched ??= at;
-      for (const agent of at.agents(this.progress(at), zoom)) {
-        if (admitted.length >= maxAgents) return;
-        admitted.push(agent);
-      }
+      admitted.push(...at.agents(this.progress(at), zoom));
     }
   }
 
