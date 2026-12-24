@@ -21,6 +21,8 @@ export class Mirror {
   private light = new Float32Array(0);
   private wet = new Uint8Array(0);
   private cells: number[] = [];
+  /** What each of those has of its own. */
+  private own: number[] = [];
   private stage!: Stage;
   /** From where they were found: they stay the river's while the map holds still. */
   private from = '';
@@ -40,6 +42,7 @@ export class Mirror {
       this.wet = new Uint8Array(size);
     } else for (const at of this.cells) this.light[at] = this.wet[at] = 0;
     this.cells = [];
+    this.own = [];
     const { cols, rows, wide, tall } = stage;
     course.eachPart(({ ax, ay, dx, dy, long, halfA, halfB }) => {
       const half = Math.max(halfA, halfB);
@@ -59,6 +62,7 @@ export class Mirror {
           if (Math.abs(py * dx - px * dy) > halfA + ((halfB - halfA) * gone) / long) continue;
           this.wet[at] = 1;
           this.cells.push(at);
+          this.own.push(0.2 * stage.grain(col, row, 72));
         }
     });
   }
@@ -94,19 +98,23 @@ export class Mirror {
     const high = stage.wide > HIGH;
     const full = FULL / (high ? RIBBON : 1);
     const least = high ? 0.42 : 0.16;
-    for (const at of this.cells) {
-      const [col, row] = [at % cols, Math.floor(at / cols)];
+    // Strokes a few characters long that change a row at a time: so flat water breaks up a light.
+    let [of, stroke] = [-1, 0];
+    this.cells.forEach((at, i) => {
+      const row = Math.floor(at / cols);
+      const col = at - row * cols;
       const lit = light[at]! / full;
-      // Strokes a few characters long that change a row at a time: so flat water breaks up a light.
-      const stroke = stage.grain((col + row * 2) >> 2, row, 71 + ((turn + row * 3) >> 2));
-      const grain = 0.8 * stroke + 0.2 * stage.grain(col, row, 72);
+      const long = row * 8192 + ((col + row * 2) >> 2);
+      if (long !== of) stroke = 0.8 * stage.grain((col + row * 2) >> 2, row, 71 + ((turn + row * 3) >> 2)); // prettier-ignore
+      of = long;
+      const grain = stroke + this.own[i]!;
       if (lit < 0.06) {
         stage.set(col, row, grain < 0.15 ? '~' : grain < 0.22 ? '-' : ' ', dark, AFLOAT);
-        continue;
+        return;
       }
       const share = Math.min(1, lit);
       if (grain > least + 0.62 * share) stage.set(col, row, ' ', 0, AFLOAT);
       else stage.set(col, row, share > 0.34 ? '~' : '-', share < 0.5 ? mix(EMBER, WARM, share * 2) : mix(WARM, FLAME, share - 0.5), AFLOAT); // prettier-ignore
-    }
+    });
   }
 }

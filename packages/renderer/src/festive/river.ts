@@ -168,7 +168,6 @@ export function river(): Festivity {
     }
     petals(stage, course, middle, since >= 0 ? 0.7 * (1 - ease(0, 40, since)) : 0);
     for (const one of afloat) cluster(stage, one);
-    for (const one of own) ownCandle(stage, one);
     for (const rope of ropes) towed(stage, rope);
     for (const { hull, pose } of lying) {
       const greets = sinceOf(hull, pose);
@@ -176,6 +175,8 @@ export function river(): Festivity {
       else if (hull.of === 'ahead' && hull.n % 5 === 0) yard.rescue(stage, pose, hull.n);
       else if (hull.of !== 'barge') yard.small(stage, pose, hull.n, glim, greets);
     }
+    // Boats make way for what a visitor set out.
+    for (const one of own) ownCandle(stage, one);
     banks(stage, course, glim, wind.strength);
     if (!lead) return;
     // Two boats keep watch on either side of it.
@@ -210,12 +211,12 @@ export function river(): Festivity {
     stage.aloft = false;
   }
 
-  /** Who is where, the nearest first: of the boats, whichever a click is on. */
-  const hullAt = (at: LngLat, frame: FestiveFrame, more: number): Hull | undefined => {
+  /** Whichever of the boats is there. */
+  const hullAt = (at: LngLat, hulls: readonly Hull[], more: number): Hull | undefined => {
     const kx = 111_320 * Math.cos((at[1] * Math.PI) / 180);
     let best: Hull | undefined;
     let least = Infinity;
-    for (const hull of fleetOf(frame).hulls) {
+    for (const hull of hulls) {
       const off = Math.hypot((hull.at[0] - at[0]) * kx, (hull.at[1] - at[1]) * 111_320);
       const reach = hull.of === 'barge' ? BARGE.length / 2 + 0.5 : hull.of === 'towing' ? VEHICLES.voyador.length / 2 : 3; // prettier-ignore
       // The barge is under whoever is beside it.
@@ -234,7 +235,11 @@ export function river(): Festivity {
       const route = routeOf(frame);
       const { at, agent, ground } = click;
       if (!route || click.crowd) return undefined;
-      const boat = agent ? isOurs(agent) && hullAt([agent.lng, agent.lat], frame, 2) : ground === 'water' && hullAt(at, frame, 0); // prettier-ignore
+      const { hulls } = fleetOf(frame);
+      // A click on a boat comes with whoever it is; the barge is broader here than the simulation has it.
+      const boat = agent
+        ? isOurs(agent) && hullAt([agent.lng, agent.lat], hulls, 2)
+        : ground === 'water' && hullAt(at, hulls.filter(({ of }) => of === 'barge'), 0); // prettier-ignore
       if (boat) {
         if (boat.of !== 'barge') {
           greeted.set(nameOf(boat), frame.time);

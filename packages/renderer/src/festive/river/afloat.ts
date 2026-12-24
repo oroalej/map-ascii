@@ -83,6 +83,10 @@ export type Own = { x: number; y: number; from: number; own: number };
 export const BURNS = 420;
 const FADES = 1.2,
   SHINES = 5.5;
+/** How far the brightest of that goes, across the screen and down it, m. */
+const GLOWS = [3.6, 2.6] as const;
+/** Its cup of leaves, by the character from the flame. */
+const CUP = [[-2, 0, '('], [2, 0, ')'], [-1, -1, '.'], [0, -1, '-'], [1, -1, '.'], [-1, 1, "'"], [0, 1, '-'], [1, 1, "'"]] as const; // prettier-ignore
 /** Rings run out from where it was let go, so many s apart, m a second, for so many s. */
 const RINGS = 3,
   APART = 0.6,
@@ -104,20 +108,25 @@ export function ownCandle(stage: Stage, { x, y, from, own }: Own) {
     const at = age - i * APART;
     if (at > 0 && at < LASTS) ring(stage, x, y, 0.6 + at * RUNS, 1 - at / LASTS, 0xcfe8ff);
   }
-  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
+  const { wide, tall } = stage;
+  const [col, row] = [Math.floor(x / wide), Math.floor(y / tall)];
+  const lit = litOf(age);
+  // The water right round it is aglow, more than anywhere: so it is found again among all the others.
+  const [across, down] = [Math.max(GLOWS[0], wide * 4.6), Math.max(GLOWS[1], tall * 2.2)];
+  const beat = stage.beat(3, own * 0.31);
+  for (let r = -Math.ceil(down / tall); r <= down / tall; r++)
+    for (let c = -Math.ceil(across / wide); c <= across / wide; c++) {
+      const out = Math.hypot((c * wide) / across, (r * tall) / down);
+      if (out >= 1 || (out > 0.7 && stage.grain(col + c, row + r, 60 + beat) < 0.3)) continue;
+      const near = (1 - out) * lit;
+      stage.set(col + c, row + r, out < 0.62 ? '=' : '~', mix(0xe88a24, FLAME, near * 1.2), AFLOAT);
+    }
+  const leaf: Ink = own & 1 ? 0x9be870 : 0xff9ccc;
+  if (within(stage, 1.3)) {
+    for (const [dx, dy, glyph] of CUP) stage.set(col + dx, row + dy, glyph, leaf, AFLOAT);
+    for (const dx of [-1, 1]) stage.set(col + dx, row, '*', GOLD, AFLOAT);
+  } else for (const [dx, glyph] of [[-1, '('], [1, ')']] as const) stage.set(col + dx, row, glyph, leaf, AFLOAT); // prettier-ignore
   const lick = stage.dice(own, 900 + (stage.beat(5, own * 0.31) & 255));
-  if (within(stage, 1.3)) cup(stage, col, row, own * 3 + 1);
-  if (within(stage, 0.5))
-    for (const [dx, dy, glyph] of [
-      [-1, -1, ','],
-      [0, -1, '-'],
-      [1, -1, '.'],
-      [-1, 1, '`'],
-      [0, 1, '-'],
-      [1, 1, "'"],
-    ] as const)
-      // prettier-ignore
-      stage.set(col + dx, row + dy, glyph, 0x6fae4c, AFLOAT);
   stage.set(col, row, '*', mix(0xffd070, 0xffffff, 0.4 + 0.6 * lick), AFLOAT);
 }
 

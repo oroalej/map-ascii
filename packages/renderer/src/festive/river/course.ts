@@ -132,13 +132,13 @@ export class Course {
     for (let i = 1; i < this.middles.length; i++) {
       const [ax, ay] = this.middles[i - 1]!;
       const [dx, dy] = [this.middles[i]![0] - ax, this.middles[i]![1] - ay];
-      const long = Math.hypot(dx, dy) || 1;
-      const gone = Math.min(long, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / long));
-      const [ox, oy] = [x - ax - (dx * gone) / long, y - ay - (dy * gone) / long];
-      const far = Math.hypot(ox, oy);
+      const share = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); // prettier-ignore
+      const [ox, oy] = [x - ax - dx * share, y - ay - dy * share];
+      const far = ox * ox + oy * oy;
       if (far >= best) continue;
       best = far;
-      found = [this.along[i - 1]! + gone, (dy * ox - dx * oy) / long];
+      const long = Math.sqrt(dx * dx + dy * dy) || 1;
+      found = [this.along[i - 1]! + share * long, (dy * ox - dx * oy) / long];
     }
     return found;
   }
