@@ -63,6 +63,7 @@ const PLACES: Record<
     | 'bell'
     | 'lamp'
     | 'outage'
+    | 'roofing'
     | 'pet'
     | 'lift'
     | 'land'
@@ -84,6 +85,13 @@ const PLACES: Record<
   bed: { name: 'stepMud' },
   grass: { name: 'swish' },
   sparks: { name: 'arc' },
+};
+
+/** A sheet of iron on a roof: loose at one edge, then off, and down. */
+const ROOFING: Record<Extract<Interaction, { kind: 'roofing' }>['did'], Answer> = {
+  flaps: { name: 'sheetRattle', rate: 1.1, gain: 0.6 },
+  tears: { name: 'sheetRattle', rate: 0.85 },
+  lands: { name: 'sheetClang' },
 };
 
 /** The horn at whoever keeps poking the driver, who is annoyed, then angry, then furious. */
@@ -180,6 +188,7 @@ export function answer(
     return [...crowed(tap), ...said.map((sound) => ({ ...sound, by: `yard/${seed}` }))];
   }
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
+  if (tap.kind === 'roofing') return past ? [] : [ROOFING[tap.did]];
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;
     return [
@@ -253,9 +262,12 @@ function handled({
 }
 
 /** What happened without anyone's click, by what it carries as far as: nothing for the rest. */
-export function byItself(tap: Interaction): 'flasher' | 'arc' | 'bang' | undefined {
+export function byItself(
+  tap: Interaction,
+): 'flasher' | 'arc' | 'bang' | 'sheetRattle' | 'sheetClang' | undefined {
   if (tap.kind === 'signal') return tap.went === 'mended' ? 'flasher' : undefined;
   if (tap.kind === 'sparks') return 'arc';
+  if (tap.kind === 'roofing') return tap.did === 'lands' ? 'sheetClang' : 'sheetRattle';
   return tap.kind === 'outage' && tap.cause === 'storm' ? 'bang' : undefined;
 }
 

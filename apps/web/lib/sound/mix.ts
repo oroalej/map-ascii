@@ -152,6 +152,8 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   // A branch that a storm breaks off (branches.ts), over the wind, and whoever drags it under it.
   limbFall: 0.34,
   limbDrag: 0.12,
+  sheetRattle: 0.12,
+  sheetClang: 0.24,
   swish: 0.14,
   whoosh: 0.16,
   knock: 0.4,
