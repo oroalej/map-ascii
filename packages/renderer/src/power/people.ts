@@ -23,6 +23,7 @@ import {
 } from '../raster/tile-space';
 import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
+import { AREA } from './area';
 import { DUSK } from './lamps';
 import { orderAt, outAt, OUTAGE, type Outage } from './outage';
 
@@ -44,6 +45,8 @@ const DOORS = {
   reach: 45,
   apart: 5,
   most: 6,
+  /** In a neighborhood without power so many more come out all over it, so far from one another. */
+  over: { most: 14, apart: 45 },
   /** Few get up for it at night, min. */
   late: { from: 23 * 60, to: 5 * 60, most: 2 },
   /** The narrowest wall with a door in it, m. */
@@ -131,7 +134,11 @@ type Neighbor = {
 
 type Door = { at: TilePoint; out: TilePoint; away: number };
 /** Where to step out of a house: the middle of a wall, with a way off it for whoever does. */
-function doorOf(ring: readonly TilePoint[], clear: (spot: TilePoint) => boolean): Door[] {
+function doorOf(
+  ring: readonly TilePoint[],
+  clear: (spot: TilePoint) => boolean,
+  reach: number,
+): Door[] {
   const side = Math.sign(signedArea(ring));
   let best: Door | undefined;
   ring.forEach((a, i) => {
@@ -139,7 +146,7 @@ function doorOf(ring: readonly TilePoint[], clear: (spot: TilePoint) => boolean)
     const wide = Math.hypot(b.x - a.x, b.y - a.y);
     const at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
     const away = Math.hypot(at.x, at.y);
-    if (wide < DOORS.wall || away > (best?.away ?? DOORS.reach)) return;
+    if (wide < DOORS.wall || away > (best?.away ?? reach)) return;
     const out = { x: (side * (b.y - a.y)) / wide, y: (-side * (b.x - a.x)) / wide };
     if (clear({ x: at.x + out.x * DOORS.outside, y: at.y + out.y * DOORS.outside }))
       best = { at, out, away };
@@ -149,20 +156,20 @@ function doorOf(ring: readonly TilePoint[], clear: (spot: TilePoint) => boolean)
 
 const lateAt = (minutes: number) => minutes >= DOORS.late.from || minutes < DOORS.late.to;
 
-/** Who comes to their door at this hour (local minutes), from the houses round the lamp. */
+/** Who comes to their door at this hour (local minutes), those nearest to the lamp first. */
 export function neighborsOf(
-  { lamp, block }: Outage,
+  { id, lamp, block, fault }: Outage,
   tiles: readonly Pick<LifeTile, 'tile' | 'life'>[],
   minutes: number,
 ): Neighbor[] {
   const { from } = localMetricProjection(lamp);
   // All of it in meters east and south of the lamp.
   const lngLat = ({ x, y }: TilePoint) => from([x, -y]);
-  const solid: TilePoint[][][] = [];
+  const solid: { outline: TilePoint[][]; bounds: readonly number[] }[] = [];
   const homes: TilePoint[][] = [];
   for (const { tile, life } of tiles) {
     const meters = metersPerUnit(tile),
-      reach = (DOORS.reach + DOORS.outside) / meters,
+      reach = ((fault ? AREA.reach : DOORS.reach) + DOORS.outside) / meters,
       { x, y } = lngLatToTile(tile, ...lamp);
     const beyond = ([west, north, east, south]: readonly number[]) =>
       west! > x + reach || north! > y + reach || east! < x - reach || south! < y - reach;
@@ -172,19 +179,42 @@ export function neighborsOf(
       const outline = rings.map((ring) =>
         ring.map((p) => ({ x: (p.x - x) * meters, y: (p.y - y) * meters })),
       );
-      solid.push(outline);
+      solid.push({ outline, bounds: boundsOf(outline[0]!) });
       if (!water && !seating && homely(outline[0]!, 1)) homes.push(outline[0]!);
     }
   }
   const clear = (spot: TilePoint) =>
-    orderAt(block, lngLat(spot)) > 0 && !solid.some((outline) => insidePolygon(outline, spot));
+    orderAt(block, lngLat(spot)) > 0 &&
+    !solid.some(
+      ({ outline, bounds: [west, north, east, south] }) =>
+        spot.x >= west! &&
+        spot.x <= east! &&
+        spot.y >= north! &&
+        spot.y <= south! &&
+        insidePolygon(outline, spot),
+    );
   const doors: Door[] = [];
-  const most = lateAt(minutes) ? DOORS.late.most : DOORS.most;
-  for (const door of homes.flatMap((ring) => doorOf(ring, clear)).sort((a, b) => a.away - b.away)) {
-    if (doors.length === most) break;
+  const open = (at: TilePoint, apart: number) =>
+    doors.every((door) => Math.hypot(at.x - door.at.x, at.y - door.at.y) >= apart);
+  const share = lateAt(minutes) ? DOORS.late.most / DOORS.most : 1;
+  const near = homes.flatMap((ring) => doorOf(ring, clear, DOORS.reach));
+  for (const door of near.sort((a, b) => a.away - b.away)) {
+    if (doors.length === DOORS.most * share) break;
     // Two halves of one house, or the same one from the next tile.
-    if (doors.every(({ at }) => Math.hypot(at.x - door.at.x, at.y - door.at.y) >= DOORS.apart))
-      doors.push(door);
+    if (open(door.at, DOORS.apart)) doors.push(door);
+  }
+  if (fault) {
+    const most = doors.length + Math.round(DOORS.over.most * share);
+    // Looked at in no order, and only as many as it takes.
+    const turn = ([corner]: TilePoint[]) => sample(placeSeed(corner!.x, corner!.y), id, 7);
+    for (const { ring } of homes
+      .map((ring) => ({ ring, turn: turn(ring) }))
+      .sort((a, b) => a.turn - b.turn)) {
+      if (doors.length === most) break;
+      if (!open(ring[0]!, DOORS.over.apart)) continue;
+      const [door] = doorOf(ring, clear, AREA.reach);
+      if (door && open(door.at, DOORS.over.apart)) doors.push(door);
+    }
   }
   return doors.map(({ at, out }) => {
     const door = lngLat(at),

@@ -6,7 +6,7 @@ import { LifeBuilder } from '../life/geometry';
 import { left as tile, right } from '../life/testing/continuity';
 import { HOLDS_MS, lights, packGenerators, runs, suppliedAt } from '../power/generators';
 import { OWN_MARK } from '../power/mark';
-import type { Outage } from '../power/outage';
+import { backAfter, type Outage } from '../power/outage';
 import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import type { Pen } from '../touch/touches';
 import { GENERATORS, Generators, generatorsIn } from './generators';
@@ -42,8 +42,11 @@ const outage = (more: Partial<Outage> = {}, lamp = LAMP): Outage => {
 type House = readonly [x: number, y: number, wide: number, deep: number];
 const unit = metersPerUnit(tile);
 const here = (x: number, y: number) => ({ x: MIDDLE + x / unit, y: MIDDLE + y / unit });
-const town = (houses: readonly House[], hospitals: readonly number[] = []) => {
+/** Small houses are homes; each larger one has a shop in it, but for the `quiet`. */
+const town = (houses: readonly House[], hospitals: readonly number[] = [], quiet = false) => {
   const builder = new LifeBuilder();
+  for (const [x, y, w, h] of houses)
+    if (w * h > 100 && !quiet) builder.shop(here(x + w / 2, y + h / 2), 5);
   for (const [x, y, w, h] of houses)
     builder.area('blocked', [[here(x, y), here(x + w, y), here(x + w, y + h), here(x, y + h)]], false); // prettier-ignore
   hospitals.forEach((i) => {
@@ -54,12 +57,12 @@ const town = (houses: readonly House[], hospitals: readonly number[] = []) => {
 };
 /** Rows of small houses, 8 m by 8 m, and among them some large buildings. */
 const small = Array.from({ length: 24 }, (_, i): House => [-90 + (i % 8) * 24, -80 + Math.floor(i / 8) * 20, 8, 8]); // prettier-ignore
-const large = Array.from({ length: 12 }, (_, i): House => [-90 + (i % 6) * 30, 10 + Math.floor(i / 6) * 34, 16, 12]); // prettier-ignore
+const large = Array.from({ length: 12 }, (_, i): House => [-90 + (i % 6) * 30, 10 + Math.floor(i / 6) * 34, 22, 16]); // prettier-ignore
 
 describe('who has a generator', () => {
-  it('is some of the large buildings, each a little later than the other', () => {
+  it('is three of the large buildings at most, each a little later than the other', () => {
     const found = generatorsIn(outage(), town([...small, ...large]));
-    expect(found).toHaveLength(2);
+    expect(found).toHaveLength(3);
     for (const { middle, starts } of found) {
       expect(-to(middle)[1]).toBeGreaterThan(10);
       expect(starts).toBeGreaterThanOrEqual(1000 * GENERATORS.starts[0]);
@@ -68,9 +71,11 @@ describe('who has a generator', () => {
     expect(found[0]!.starts).toBeLessThan(found[1]!.starts);
   });
 
-  it('is never more than a quarter of the block, and a hospital in any case', () => {
-    expect(generatorsIn(outage(), town(large.slice(0, 5)))).toHaveLength(1);
-    expect(generatorsIn(outage(), town(small))).toHaveLength(0);
+  it('is never a home, nor a shop in a small house, and a hospital in any case', () => {
+    expect(generatorsIn(outage(), town(small))).toEqual([]);
+    expect(generatorsIn(outage(), town(large, [], true))).toEqual([]);
+    expect(generatorsIn(outage(), town([[-90, 10, 16, 12]]))).toEqual([]);
+    expect(generatorsIn(outage(), town(large, [0, 2, 4, 6, 8]))).toHaveLength(5);
     for (const i of [2, 9, 17]) {
       const [x, y, w, h] = small[i]!;
       const [first] = generatorsIn(outage(), town([...small, ...large], [i]));
@@ -79,12 +84,23 @@ describe('who has a generator', () => {
     }
   });
 
+  it('is a large school as well', () => {
+    const builder = new LifeBuilder();
+    const hall = [here(0, 10), here(30, 10), here(30, 30), here(0, 30)];
+    builder.area('blocked', [hall], false);
+    const tiles = () => [{ tile, life: builder.finish() }];
+    expect(generatorsIn(outage(), tiles())).toEqual([]);
+    builder.place(here(15, 20), 'school', 20);
+    expect(generatorsIn(outage(), tiles())).toHaveLength(1);
+  });
+
   it('is one for a building that lies in two tiles, and lights all of it', () => {
     // 100 m to either side of the border, of which each tile has all but the farthest 52 m.
     const across = (tile: typeof right, from: number, to: number) => {
       const builder = new LifeBuilder();
       const [west, east] = [from / unit, to / unit];
       const [north, south] = [MIDDLE - 15 / unit, MIDDLE + 15 / unit];
+      for (const x of [west + 20 / unit, east - 20 / unit]) builder.shop({ x, y: MIDDLE }, 5);
       builder.area('blocked', [[{ x: west, y: north }, { x: east, y: north }, { x: east, y: south }, { x: west, y: south }]], false); // prettier-ignore
       return { tile, life: builder.finish() };
     };
@@ -109,7 +125,7 @@ describe('who has a generator', () => {
   it('starts only once the light of the one before holds, or places between them would flash', () => {
     for (let id = 1; id < 30; id++) {
       const starts = generatorsIn(outage({ id }), town([...small, ...large, ...large.map(([x, y, w, h]): House => [x, y - 100, w, h])])).map(({ starts }) => starts); // prettier-ignore
-      expect(starts.length).toBeGreaterThan(2);
+      expect(starts).toHaveLength(3);
       starts.slice(1).forEach((at, i) => expect(at - starts[i]!).toBeGreaterThanOrEqual(HOLDS_MS));
     }
   });
@@ -149,7 +165,11 @@ describe('its light', () => {
     expect(suppliedAt(dark, first!.middle, later)).toBe(true);
     expect(suppliedAt(dark, at(-86, -76), later)).toBe(false);
     expect(suppliedAt(dark, first!.at, later)).toBe(false);
-    expect(runs(first!, { ...dark, back: later - 1 }, later)).toBe(false);
+    // That is by and by, so far from the lamp.
+    const back = { ...dark, back: later };
+    expect(first!.order).toBe(100);
+    expect(runs(first!, back, later + backAfter(dark.block, 100) - 1)).toBe(true);
+    expect(runs(first!, back, later + backAfter(dark.block, 100))).toBe(false);
   });
 
   it('falls out of it all round, a little before its walls', () => {
@@ -157,7 +177,7 @@ describe('its light', () => {
     const off = first!.glow.map((p) => to(p)).map(([a, b]) => [Math.abs(a - x), Math.abs(b - y)]);
     expect(off.length).toBeGreaterThanOrEqual(8);
     for (const [east, north] of off)
-      expect(Math.max(east! - 8, north! - 6)).toBeCloseTo(GENERATORS.shines.off, 1);
+      expect(Math.max(east! - 11, north! - 8)).toBeCloseTo(GENERATORS.shines.off, 1);
     // On every side.
     for (const way of [-1, 1])
       for (const k of [0, 1])
@@ -174,9 +194,9 @@ describe('its light', () => {
     texels[(10 * 20 + 10) * 4 + 2] = 255;
     packGenerators(texels, grid, dark, on + 5000);
     const lit = Array.from({ length: 400 }, (_, i) => texels[i * 4 + 2]).filter((v) => v === OWN_MARK); // prettier-ignore
-    // 16 m by 12 m, in cells of 4 m, with those it only touches; but for the head of a lamp.
-    expect(lit.length).toBeGreaterThanOrEqual(11);
-    expect(lit.length).toBeLessThanOrEqual(24);
+    // 22 m by 16 m, in cells of 4 m, with those it only touches; but for the head of a lamp.
+    expect(lit.length).toBeGreaterThanOrEqual(20);
+    expect(lit.length).toBeLessThanOrEqual(42);
     expect(texels[(10 * 20 + 10) * 4 + 2]).toBe(255);
   });
 

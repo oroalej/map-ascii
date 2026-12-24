@@ -1,4 +1,4 @@
-/** A brownout: the block that has no power, and where in it the lights are out just now (SPEC.md §4). */
+/** A brownout: the ground that has no power, and where in it the lights are out just now (SPEC.md §4). */
 import { project } from '../camera';
 import { suppliedAt, type Generator } from './generators';
 import type { Beacon } from './beacon';
@@ -16,6 +16,8 @@ export type Block = {
   order: Uint8Array;
   /** Meters from the lamp at 255. */
   far: number;
+  /** Of a whole neighborhood (area.ts): its blocks go one after another, in at most so many steps from 1 to 255. */
+  steps?: number;
 };
 export type Outage = {
   /** New for every one. */
@@ -50,6 +52,11 @@ export const OUTAGE = {
   darkMs: 350,
   /** How fast the light comes back through it, m/s. */
   back: 45,
+  /**
+   * And in a neighborhood how long after the blocks before them the next go dark, ms, and have light
+   * again: any sooner, a place between three of them would get brighter three times in a second.
+   */
+  steps: { dark: 180, back: 600 },
 } as const;
 
 /** The block's order at a place, 0 outside it. */
@@ -59,14 +66,19 @@ export function orderAt({ west, north, step, size, order }: Block, at: LngLat): 
   return col < 0 || row < 0 || col >= size || row >= size ? 0 : order[row * size + col]!;
 }
 
-/** How long it takes the light to come back to a place of that order, ms. */
-export const backAfter = ({ far }: Block, order: number) =>
-  ((order / 255) * far * 1000) / OUTAGE.back;
+/** In which of its steps a place of that order is, from 0. */
+const stepOf = (steps: number, order: number) => Math.round(((order - 1) / 254) * (steps - 1));
+/** How long it takes the dark to get to a place of that order, ms. */
+export const darkAfter = ({ steps }: Block, order: number) =>
+  steps ? stepOf(steps, order) * OUTAGE.steps.dark : (order / 255) * OUTAGE.darkMs;
+/** And how long the light to come back to it. */
+export const backAfter = ({ far, steps }: Block, order: number) =>
+  steps ? stepOf(steps, order) * OUTAGE.steps.back : ((order / 255) * far * 1000) / OUTAGE.back;
 
 /** Whether a place of that order is without power at `now`. */
 export function outNow({ block, since, back }: Outage, order: number, now: number): boolean {
   if (!order) return false;
-  if (now < since + (order / 255) * OUTAGE.darkMs) return false;
+  if (now < since + darkAfter(block, order)) return false;
   return back === undefined || now < back + backAfter(block, order);
 }
 /** The same of a place, where there may be a generator. */

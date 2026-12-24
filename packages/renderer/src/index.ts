@@ -1678,8 +1678,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The people of the brownout there is, or was until a moment ago. */
   let outageCrowd: OutageCrowd | undefined;
   const inOutage = (agents: VisibleAgent[], now: number): VisibleAgent[] => {
+    // From farther out nobody on foot is drawn.
+    if (!touch || camera.zoom < touch.TOUCH_ZOOM) {
+      outageCrowd = undefined;
+      return agents;
+    }
     const outage = currentOutage();
-    if (touch && outage && outageCrowd?.id !== outage.id)
+    if (outage && outageCrowd?.id !== outage.id)
       outageCrowd = new touch.OutageCrowd(outage, feelAt, (bubble) => touches!.add([bubble], now));
     const scene = {
       now,
@@ -1952,6 +1957,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const stepDelta = lifePause.delta;
       const flood = flooding();
       const repair = cuts?.call;
+      const unlit = power?.unlit(fixtures);
       const prevailing = prevailingWind(life.wind, options.climate, cityMonth);
       const { year, dayOfYear } = cropCalendar;
       const pointed = lifeHover.pointerPoint ?? leash;
@@ -2021,12 +2027,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             ...(breeze && { gust: breeze }),
             ...(tapBatch && { taps: tapBatch }),
             ...(tapPointer.revision !== acceptedPointerRevision ? { tapPointer } : {}),
-            ...((held || showers.length > 0 || light || repair) && {
+            ...((held || showers.length > 0 || light || repair || unlit?.length) && {
               acts: {
                 ...(held && { hold: held }),
                 ...(showers.length > 0 && { showers }),
                 ...(light && { light }),
                 ...(repair && { repair }),
+                ...(unlit?.length && { unlit }),
               },
             }),
           },
@@ -3305,7 +3312,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       camera,
       bounds: viewBounds(),
       lively: lifeActive() && here,
-      open: handsOn() && here,
+      open: lifeRunning() && !flight && here,
       storm: storming(),
       shower,
       moment: now().getTime() / 1000,
@@ -4202,6 +4209,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               offsets: drawnLife?.signalOffsets,
             },
             cut: !!currentOutage(),
+            blackout: currentOutage()?.fault ? true : stormy ? false : undefined,
             theme: themeRes,
             lighting,
             weather,
