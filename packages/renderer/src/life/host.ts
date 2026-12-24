@@ -308,6 +308,8 @@ export function createWorkerHost(
       flyways: options.cityLife?.flyways,
       farmland: options.farmland,
       peddlers: options.cityLife?.peddlers,
+      works: options.cityLife?.works,
+      waving: options.cityLife?.waving,
       folklore: runtimeFolklore(options.cityLife),
       itemInspection: options.itemInspection,
       tapTargets: true,

@@ -52,6 +52,66 @@ it('groups engines, and leaves out what is parked or adrift', () => {
   ).toBeGreaterThan(0);
 });
 
+it('runs the city’s own vehicles on engines of their own, and hears none that is parked', () => {
+  const heard = (...agents: SoundingAgent[]) => [...crowds(scene({ agents })).keys()].sort();
+  expect(heard(agent('garbagetruck'))).toEqual(['airBrake', 'truck']);
+  expect(heard({ ...agent('garbagetruck'), loading: true })).toEqual(['airBrake', 'truck']);
+  expect(heard(agent('roller'))).toEqual(['roller']);
+  expect(heard({ ...agent('roller'), parked: true })).toEqual([]);
+  // What lies about the pit makes no sound, and beside a truck a roller adds nothing.
+  expect(heard({ kind: 'person', prop: 'works', lng: 0, lat: 0 })).toEqual([]);
+  const both = loopLevels(scene({ agents: [agent('garbagetruck'), agent('roller')] }));
+  const together = Math.hypot(both.get('truck')!.gain, both.get('roller')!.gain);
+  expect(together).toBeLessThan(1.05 * gain('truck', scene({ agents: [agent('garbagetruck')] })));
+  expect(gain('roller', scene({ agents: [agent('roller', 0.85)] }))).toBe(0);
+});
+
+const HAND = { figure: 'adult', paint: 0, lateral: 0, back: 0, flap: 0, kind: 'crew' } as const;
+it('turns the mixer batch by batch while they pour, and only with somebody there', () => {
+  const meters = (east: number, north: number) => ({ lng: east / 111_200, lat: north / 111_200 });
+  type Work = SoundingAgent['work'];
+  const thing = (works: NonNullable<SoundingAgent['works']>, at: ReturnType<typeof meters>) =>
+    ({ kind: 'person', prop: 'works', builds: true, works, ...at }) as const;
+  const site = (
+    stage: 'pit' | 'columns' | 'deck' | 'slab' | 'done',
+    work: Work,
+    crew = true,
+  ): SoundingAgent[] => [
+    thing({ kind: 'mixer', length: 1.4, width: 1.2 }, meters(0, 0)),
+    thing({ kind: 'building', length: 18, width: 13, stage }, meters(2, 12)),
+    ...(crew
+      ? [
+          {
+            kind: 'person',
+            builds: true,
+            people: [HAND],
+            ...meters(8, 14),
+            ...(work && { work }),
+          } as const,
+        ]
+      : []),
+  ];
+  const mixer = (agents: SoundingAgent[], seconds = 0) =>
+    loopLevels(scene({ agents }), {}, undefined, seconds).get('mixer')?.gain ?? 0;
+  for (const stage of ['columns', 'slab'] as const) expect(mixer(site(stage, 'rake'))).toBeGreaterThan(0.05); // prettier-ignore
+  for (const stage of ['pit', 'deck', 'done'] as const) expect(mixer(site(stage, 'rake'))).toBe(0);
+  // All of them may be on their way to another place at once: the batch turns on.
+  expect(mixer(site('slab', undefined))).toBe(mixer(site('slab', 'rake')));
+  // At night and in heavy rain there is nobody.
+  expect(mixer(site('slab', 'rake', false))).toBe(0);
+  // Whoever mends the road in front of it has nothing to do with it.
+  const road: SoundingAgent = { kind: 'person', work: 'drill', people: [HAND], ...meters(2, -4) };
+  expect(mixer([...site('slab', undefined, false), road])).toBe(0);
+  // It never runs on and on, and stays under an engine that passes.
+  const minutes = Array.from({ length: 600 }, (_, t) => mixer(site('slab', 'rake'), t));
+  const stands = minutes.filter((gain) => !gain).length / minutes.length;
+  expect(stands).toBeGreaterThan(0.25);
+  expect(stands).toBeLessThan(0.5);
+  expect(Math.max(...minutes)).toBeLessThan(0.7 * gain('truck', scene({ agents: [agent('truck')] }))); // prettier-ignore
+  const alone = mixer(site('slab', 'rake'));
+  expect(mixer([...site('slab', 'rake'), agent('truck')])).toBeLessThan(alone);
+});
+
 it('hears the vehicle that passes, never a street full of engines', () => {
   const engines = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] as const;
   const together = (agents: SoundingAgent[]) =>

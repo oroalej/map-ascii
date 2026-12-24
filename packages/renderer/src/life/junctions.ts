@@ -617,6 +617,13 @@ export class JunctionTable {
   granted(m: Mover, key?: string): boolean {
     return this.record(m, key)?.since !== undefined;
   }
+  /** Whether `m` waits for its turn at a junction that `other` is in, or not out of yet. */
+  waitsFor(m: Mover, other: Mover): boolean {
+    for (const r of this.holds(m))
+      if (!r.inside && r.since === undefined && this.record(other, r.movement.key)?.inside)
+        return true;
+    return false;
+  }
   /** Keep provisional reservations available to the next box, while holding entry upstream
    * when a denied downstream stop cannot store the complete vehicle outside this box. */
   canEnter(m: Mover, key: string): boolean {

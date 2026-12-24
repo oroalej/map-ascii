@@ -3,6 +3,8 @@
 import { useId, type ReactNode } from 'react';
 import styles from './MenuPanel.module.css';
 
+export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 /** One part of the map menu, under its heading. */
 export function MenuSection({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();

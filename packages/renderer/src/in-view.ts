@@ -209,6 +209,9 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
  * than `meters`: nothing for a rope, a barrier, a stage or a ball.
  */
 function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
+  // A bag at the curb is no work site, nor is a patch, which stays after it.
+  if (agent.works && ['sack', 'patch'].includes(agent.works.kind)) return [];
+  if (agent.works) return [lifeFocusOf(agent)];
   if (agent.known) return [agent.known];
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
   if (agent.season === 'stalls') return ['stalls'];
@@ -639,9 +642,9 @@ export function lookAround(frame: LookFrame): InView {
  */
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
-  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'stalls',
-  'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'mountain-clouds',
-  'fireworks', 'fireflies',
+  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
+  'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds',
+  'mountain-clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
 ]; // prettier-ignore

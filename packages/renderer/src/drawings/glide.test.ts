@@ -47,6 +47,20 @@ it('hides whole characters behind whoever is in front, so that no two print over
     }
 });
 
+it('hides both lines of what lies under someone who is between them', () => {
+  const lies = artStamp(Array(6).fill(['#####', 'ppppp']) as [string, string][]);
+  const under = { stamp: lies, bare: true };
+  for (let by = 0; by < 24; by++) {
+    const [front, back] = seen(mover(52, 40 + by), mover(42, 24, under)) as [
+      (readonly [number, number])[],
+      (readonly [number, number])[],
+    ];
+    for (const [x, y] of front)
+      for (const [u, v] of back)
+        expect(Math.abs(x - u) < box[0] / 2 && Math.abs(y - v) < box[1] / 2, `${by}`).toBe(false);
+  }
+});
+
 it("has a margin hide only those that are no vehicle's neighbors, and none if it is bare", () => {
   // Right beside it, a character along.
   const beside = 50 + 3 * box[0];
@@ -58,6 +72,13 @@ it("has a margin hide only those that are no vehicle's neighbors, and none if it
   expect(left({ solid: true }, { solid: true })).toBe(4);
   // What is parked is on the ground, whoever is over it.
   expect(left({}, { stands: true })).toBe(6);
+});
+
+it('has smoke hide as many characters as it has, however a train lies under it', () => {
+  const roof = { stamp: artStamp(Array(5).fill(['#########', 'ppppppppp'])), solid: true };
+  const puff = { stamp: artStamp([['(~)', 'plp']]), bare: true, airy: true };
+  for (let by = 0; by < 24; by++)
+    expect(seen(mover(60, 50 + (by >> 1), puff), mover(38 + by, 30, roof))[1]).toHaveLength(45 - 3);
 });
 
 it('has birds of a flock pass each other whole, but nobody else', () => {

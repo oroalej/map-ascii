@@ -7,6 +7,8 @@ import { shownGlsl } from './shown';
 
 /** From how much of a shadow on it a character of the ground is one of the shadow's. */
 export const FROM = 0.4;
+/** How dark it is at most in one that only dims the ground, as a mapped building's does. */
+export const DIM = 0.39;
 
 /**
  * Whether a character of the ground is in a shadow, which goes right up to who casts it. Not where
@@ -19,6 +21,8 @@ bool inShade(ivec2 at) {
   vec2 dark = texelFetch(u_shade, at, 0).rg;
   return dark.r * u_shaded > ${FROM} && dark.g < 0.5;
 }
+// How dark it is there, 0-1, whoever stands on it.
+float shadeOn(ivec2 at) { return texelFetch(u_shade, at, 0).r * u_shaded; }
 `;
 
 export const shadeVertex = /* glsl */ `#version 300 es
@@ -27,7 +31,7 @@ precision highp int;
 precision highp sampler2D;
 layout(location = 0) in vec2 a_at;     // its middle, in characters
 layout(location = 1) in vec4 a_reach;  // how far it goes along and across, from there
-layout(location = 2) in vec3 a_high;   // from how high to how high it is, m; and its Flag if it is a whole one
+layout(location = 2) in vec3 a_high;   // from how high to how high it is, m; and its Flag if it is a whole one, or -1
 uniform vec2 u_slots;
 uniform sampler2D u_subClass;
 uniform float u_perMeter;
@@ -40,6 +44,7 @@ flat out vec2 v_from;                  // where the shadow starts
 flat out mat2 v_own;                   // characters to its own two ways, each -1 to 1
 flat out vec2 v_sweep;                 // how far it falls, in those
 flat out float v_stands;               // 1 on the ground, 0 in the air
+flat out float v_most;                 // how dark it is at most
 ${shownGlsl}
 void main() {
   vec2 reach = abs(a_reach.xy) + abs(a_reach.zw), fall = u_fall * (a_high.y - a_high.x);
@@ -49,8 +54,9 @@ void main() {
   v_stands = a_high.x > 0.0 ? 0.0 : 1.0;
   vec2 low = floor(v_from + min(fall, vec2(0.0)) - reach), high = ceil(v_from + max(fall, vec2(0.0)) + reach);
   int flags = int(a_high.z);
+  v_most = flags < 0 ? ${DIM} : 1.0;
   // Nobody sees who is under a tree or a roof, and a shadow with nobody there looks like a fault.
-  bool gone = flags != 0 && covered(a_at * u_box - u_offset, flags);
+  bool gone = flags > 0 && covered(a_at * u_box - u_offset, flags);
   gl_Position = gone ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(mix(low, high, vec2(gl_VertexID & 1, gl_VertexID >> 1)) / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
 `;
@@ -62,6 +68,7 @@ flat in vec2 v_from;
 flat in mat2 v_own;
 flat in vec2 v_sweep;
 flat in float v_stands;
+flat in float v_most;
 out vec4 o_shade;
 void main() {
   // Nothing divides by zero: a shadow that falls right along one of its ways never leaves it.
@@ -77,6 +84,6 @@ void main() {
   }
   if (inside == 0) discard;
   // How much of it is shaded, and how much is right under who casts it.
-  o_shade = vec4(vec2(inside, float(under) * v_stands) / 12.0, 0.0, 1.0);
+  o_shade = vec4(min(float(inside) / 12.0, v_most), float(under) * v_stands / 12.0, 0.0, 1.0);
 }
 `;

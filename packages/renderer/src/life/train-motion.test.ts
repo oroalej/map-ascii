@@ -5,7 +5,7 @@ import { LifeWorld, TileLife, trainLength, type Mover } from './simulate';
 import { trainLimits } from './train-motion';
 import { frameBetween } from './frames';
 import { worldTiles } from './testing/scenarios';
-import { activityLevels } from './config';
+import { activityLevels, TRAIN } from './config';
 
 const tile = { z: 16, x: 55192, y: 30266 },
   pm = 1 / metersPerUnit(tile);
@@ -186,5 +186,87 @@ describe('train motion', () => {
     const limits = trainLimits([life], 0.1);
     expect(limits.get(a)!.target).toBe(a.speed);
     expect(limits.get(b)!.target).toBe(b.speed);
+  });
+});
+
+describe('trains that arrive while somebody looks', () => {
+  /** Has a view from so many m to so many along a straight track. */
+  function watched(world: LifeWorld, from: number, to: number) {
+    const [west, north] = tileToLngLat(tile, { x: from * pm, y: 2048 - 40 * pm }),
+      [east, south] = tileToLngLat(tile, { x: to * pm, y: 2048 + 40 * pm });
+    const bounds: [number, number, number, number] = [west, south, east, north];
+    world.sync([{ key: 'rail', tile, life: rail() }], [(west + east) / 2, (north + south) / 2], {
+      ...{ bounds, spawnMarginM: 6 },
+    });
+    return bounds;
+  }
+  /** A minute and a half with such a view, and each train that comes meanwhile. */
+  function watch(from: number, to: number, rounds = 1, beside = 0) {
+    const world = new LifeWorld(undefined, undefined, undefined, true);
+    let bounds = watched(world, from, to);
+    const life = worldTiles(world).get('rail')!;
+    life.movers.length = 0;
+    // The visitor was a little way off the track before.
+    const [w, s, e, n] = bounds,
+      off = 3 * (n - s);
+    const away: typeof bounds = [w, s + off, e, n + off];
+    if (beside) world.updateView({ bounds: away, spawnMarginM: 6 });
+    for (let i = 0; i < beside * 10; i++) world.step(0.1, undefined, 19, away);
+    if (beside) bounds = watched(world, from, to);
+    const seen = new Map<Mover, { set: number; from: number; shows?: number }>();
+    for (let i = 0; i < rounds * 900; i++) {
+      world.step(0.1, undefined, 19, bounds);
+      for (const m of life.movers) {
+        if (!m.train) continue;
+        const one = seen.get(m) ?? { set: i / 10, from: m.x / pm };
+        seen.set(m, one);
+        const nose = m.x / pm;
+        if (nose > from && nose < to) one.shows ??= i / 10;
+      }
+    }
+    return [...seen.values()];
+  }
+
+  it('sets the first one off soon, out of sight, and has it come through the view', () => {
+    for (const [from, to] of [
+      [400, 500],
+      [110, 210],
+      [250, 360],
+    ] as const) {
+      const [first] = watch(from, to);
+      expect(first!.set).toBeLessThanOrEqual(TRAIN.first[1] + 0.2);
+      expect(first!.from < from || first!.from > to).toBe(true);
+      const took = first!.shows! - first!.set;
+      expect(took).toBeGreaterThanOrEqual(TRAIN.approach[0] - 1);
+      expect(took).toBeLessThanOrEqual(TRAIN.approach[1] + 5);
+    }
+  });
+
+  it('has one come as soon for whoever was beside the track for a while', () => {
+    for (const beside of [45, 60]) {
+      const [first] = watch(250, 360, 1, beside);
+      expect(first!.set).toBeLessThanOrEqual(TRAIN.first[1]);
+      expect(first!.shows).toBeDefined();
+    }
+  });
+
+  it('does not wait for one that only goes away from there', () => {
+    const world = new LifeWorld(undefined, undefined, undefined, true);
+    const look = watched(world, 400, 500);
+    const life = worldTiles(world).get('rail')!;
+    const [away, comes] = [train(350 * pm, 10, -1), train(250 * pm, 10)];
+    life.movers.splice(0, life.movers.length, away, comes);
+    world.step(0.1, undefined, 19, look);
+    expect(life.movers).toEqual([comes]);
+    // Once it has been by, it goes on out of sight.
+    for (let i = 0; i < 280; i++) world.step(0.1, undefined, 19, look);
+    expect(comes.x).toBeGreaterThan(500 * pm);
+    expect(life.movers).toContain(comes);
+  });
+
+  it('never has one appear before their eyes, wherever they look', () => {
+    // Nowhere here is there room for one to come from.
+    expect(watch(0, 611).filter(({ from }) => from > 0 && from < 611)).toEqual([]);
+    for (const one of watch(300, 420, 5)) expect(one.from < 300 || one.from > 420).toBe(true);
   });
 });

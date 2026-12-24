@@ -40,6 +40,8 @@ export function createConfiguredInlineHost(
     flyways: options.cityLife?.flyways,
     farmland: options.farmland,
     peddlers: options.cityLife?.peddlers,
+    works: options.cityLife?.works,
+    waving: options.cityLife?.waving,
     folklore: runtimeFolklore(options.cityLife),
     emergencyConfig: options.cityLife?.emergency,
     emergency: options.emergency,

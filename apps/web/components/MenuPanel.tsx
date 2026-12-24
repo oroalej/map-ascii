@@ -8,6 +8,7 @@ import {
   type ClimateConfig,
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
+  type RuntimeStreetWorks,
 } from '@atlas/shared';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useFocusReturn } from '@/lib/focus';
@@ -24,13 +25,11 @@ import { currentUrl } from '@/state/useUrlSync';
 import { useShowering } from '@/state/weather';
 import { EventStatus } from './EventStatus';
 import { LifeControls } from './LifeControls';
-import { Choices, MenuSection, Toggle } from './MenuControls';
+import { capitalize, Choices, MenuSection, Toggle } from './MenuControls';
 import { MonthControl } from './MonthControl';
 import { MountainRow } from './MountainRow';
 import { SeasonControl, SeasonEvents, useCityToday } from './SeasonControl';
 import styles from './MenuPanel.module.css';
-
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const TIME_LABELS: Record<TimeChoice, string> = {
   live: 'Live',
@@ -230,6 +229,8 @@ export type MenuPanelProps = {
   dialogue?: RuntimeDialogueCatalog | undefined;
   seasons?: readonly RuntimeSeasonConfig[] | undefined;
   climate?: ClimateConfig | undefined;
+  /** What the city does on its streets (the pack's `life.works`). */
+  streetWorks?: RuntimeStreetWorks | undefined;
   timezone?: string | undefined;
 };
 
@@ -242,6 +243,7 @@ export function MenuPanel({
   dialogue,
   seasons,
   climate,
+  streetWorks,
   timezone,
 }: MenuPanelProps & { id: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -256,7 +258,7 @@ export function MenuPanel({
         {!past && climate?.mountain && (
           <MountainRow mountain={climate.mountain} climate={climate} timezone={timezone} />
         )}
-        <MonthControl climate={climate} timezone={timezone} />
+        <MonthControl climate={climate} streetWorks={streetWorks} timezone={timezone} />
         {past ? (
           <p className={styles.note}>Seasons, events, speech and emoji belong to the city today.</p>
         ) : (
