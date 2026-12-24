@@ -7,8 +7,10 @@ import { localMetricProjection } from '@atlas/shared';
 import { sample } from '../life/exhaust';
 import type { FireCall, FireReceipt } from '../life/fire-call';
 import type { LngLatBounds } from '../life/procession';
+import type { Meters } from '../life/sky';
 import { between } from '../touch/ink';
-import type { Blaze, FireLight, House, LngLat } from './blaze';
+import type { Touch } from '../touch/touches';
+import type { Blaze, Break, FireLight, House, LngLat } from './blaze';
 
 /** Seconds are Life's own: they stand still while nobody watches. */
 export const FIRES = {
@@ -52,6 +54,18 @@ export const FIRES = {
   away: 60,
   /** How far its light falls, m: a little for the first flames, and at its worst. */
   shines: [9, 30],
+  /** The sign over it: from how hard it burns, how long it shows, and how long until it shows again, s. */
+  sign: { heat: 0.08, shows: 5, again: [9, 16] },
+  /** What breaks, one after the other, once it burns so hard and so much of the roof is gone; and at least so many s apart. */
+  breaks: [
+    ['bursts', 0.3, 0],
+    ['cracks', 0.4, 0.2],
+    ['bursts', 0.65, 0.2],
+    ['cracks', 0.4, 0.4],
+    ['cracks', 0.2, 0.6],
+    ['cracks', 0.2, 0.85],
+  ] as readonly (readonly [did: Break, heat: number, burnt: number])[],
+  apart: 5,
 } as const;
 
 /** What the map is like now, for whether and how one burns. */
@@ -75,6 +89,10 @@ export type FireGrid = {
   houses: (bounds: LngLatBounds) => readonly House[];
   /** One began or was put out, for whoever listens. */
   report: (burning: boolean) => void;
+  /** What shows over the map, as a click's answer does. */
+  stir: (touch: Touch) => void;
+  /** Something in it broke, for whoever listens. */
+  broke: (did: Break, at: LngLat) => void;
 };
 
 type Plan = {
@@ -101,6 +119,9 @@ export class Fires {
   /** When it went out, and whether they have all gone home since. */
   private ended: number | undefined;
   private home = false;
+  /** When its sign shows next, and how much of it has broken. */
+  private signs = 0;
+  private broken = 0;
 
   constructor(private readonly grid: FireGrid) {}
 
@@ -210,12 +231,13 @@ export class Fires {
       id: this.count,
       house,
       seed,
-      seat: seatOf(house, seed),
+      seat: within(house, seed, 11),
       ...{ age: 0, heat: 0, wet: 0, burnt: 0, faded: 0 },
     };
     this.seen = time;
     this.ended = undefined;
     this.home = false;
+    this.signs = this.broken = 0;
     this.grid.report(true);
   }
 
@@ -246,7 +268,7 @@ export class Fires {
         blaze.out = 0;
         this.ended = time;
         this.grid.report(false);
-      }
+      } else this.tell(blaze);
     } else {
       blaze.out += dt;
       blaze.wet *= Math.exp(-dt / FIRES.dries);
@@ -264,6 +286,21 @@ export class Fires {
             heat: blaze.heat,
             ...(blaze.out !== undefined && { out: true }),
           };
+  }
+
+  /** Its sign over the roof now and then; and what breaks in it. */
+  private tell(blaze: Blaze) {
+    const { house, seed, age, heat, burnt } = blaze;
+    const { sign, breaks, apart } = FIRES;
+    if (heat >= sign.heat && age >= this.signs) {
+      this.signs = age + sign.shows + between(sign.again, sample(seed, Math.floor(age), 9));
+      this.grid.stir({ at: house.at, seconds: sign.shows, layer: 'over', key: 'fire', bubble: { mood: 'fire', from: 0, to: sign.shows, up: 4, sign: true } }); // prettier-ignore
+    }
+    const next = breaks[this.broken];
+    if (!next || heat < next[1] || burnt < next[2] || age < (blaze.broke?.at ?? 0) + apart) return;
+    const place = within(house, seed, 20 + 2 * this.broken++);
+    blaze.broke = { did: next[0], at: age, place };
+    this.grid.broke(next[0], localMetricProjection(house.at).from([place[0], -place[1]]));
   }
 
   /** It is over, or nobody looks: nothing more burns for a while. */
@@ -287,8 +324,8 @@ function placed({ at, ring }: House): Pick<FireCall, 'at' | 'ring'> {
   return { at, ring: ring.map(([east, south]) => from([east, -south])) };
 }
 /** Somewhere inside, nearer to its middle than to its walls. */
-function seatOf({ ring }: House, seed: number): Blaze['seat'] {
-  const [x, y] = ring[Math.floor(ring.length * sample(seed, 0, 11))]!;
-  const share = 0.45 * sample(seed, 0, 12);
+function within({ ring }: House, seed: number, tag: number): Meters {
+  const [x, y] = ring[Math.floor(ring.length * sample(seed, 0, tag))]!;
+  const share = 0.45 * sample(seed, 0, tag + 1);
   return [x * share, y * share];
 }

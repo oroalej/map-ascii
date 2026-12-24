@@ -150,4 +150,17 @@ export const WORK: Readonly<
   // A flag out to their right, still, or waved.
   stop: { rate: 0, pose: 0, does: [[2, 1.4, '##', CREW.stop]] },
   go: { rate: 1.6, pose: 0, does: [2, 1].map((way): Step => [way, 1.4, '##', CREW.go]) },
+  // The nozzle in both hands.
+  hose: { rate: 0, pose: 10, does: [[0, 0.9, '#']] },
+  // Back, and out it goes.
+  bucket: {
+    rate: 1.5,
+    pose: 10,
+    does: [
+      [-2, 0.7, 'U'],
+      [0, 1, 'U'],
+      [0, 1, 'U'],
+      [0, 0.6, 'u'],
+    ],
+  },
 };

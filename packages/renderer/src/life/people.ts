@@ -47,8 +47,9 @@ export type PersonLook = {
   /** Stationary social pose; age, clothing and physical size remain the same. */
   pose?: PersonPose;
   /** Grey, with a cane; with a cap and a bag of tools (life/walker-kinds.ts); at work on the street,
-   * in a vest and a hard hat (life/street-works.ts); or in a straw hat. */
-  kind?: 'elder' | 'worker' | 'crew' | 'farmer';
+   * in a vest and a hard hat (life/street-works.ts); in a straw hat; or in a firefighter's coat and
+   * helmet (life/fire-crew.ts). */
+  kind?: 'elder' | 'worker' | 'crew' | 'farmer' | 'firefighter';
   /** What they have in their hands or on them that is their own (drawings/stamps.ts `layered`). */
   wears?: readonly Figure[];
   /** A partly open canopy over the person's own figure and shirt. */

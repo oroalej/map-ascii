@@ -18,6 +18,9 @@ export type House = {
 /** Where water comes down on it, m east and south of its middle, and where from. */
 export type Stream = { from: Meters; to: Meters };
 
+/** A window bursts, or a beam comes down: sparks fly, and it is to be heard. */
+export type Break = 'bursts' | 'cracks';
+
 export type Blaze = {
   id: number;
   house: House;
@@ -32,6 +35,8 @@ export type Blaze = {
   wet: number;
   /** How much of the roof is gone, 0-1, from the seat outward. It only grows. */
   burnt: number;
+  /** What broke in it last, how old it was then, s, and where, m east and south of its middle. */
+  broke?: { did: Break; at: number; place: Meters };
   /** Since when it is out, s, if it is; and how far what is left of it has faded, 0-1. */
   out?: number;
   faded: number;

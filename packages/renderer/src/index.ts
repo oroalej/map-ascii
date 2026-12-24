@@ -3338,6 +3338,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           houses: (bounds) =>
             fire.housesIn(streetsAround(), bounds, (id) => source.featureById(id)),
           report: (burning) => emit('firechange', burning),
+          stir: (touch) => touches?.add([touch], performance.now()),
+          broke: (did, [lng, lat]) => {
+            emit('interact', { kind: 'fire', did, lng, lat });
+            feelAt([lng, lat], ['scared'], 24, 3);
+          },
         });
         fireSight = new fire.FireSight(fires);
         if (fireWished) fires.start({ camera, lively: lifeActive() && stormsHere() });
