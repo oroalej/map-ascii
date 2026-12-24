@@ -3403,6 +3403,98 @@
       "speakers": [0]
     },
     {
+      "id": "cheer-pugay-kamay",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Pugay 'may!",
+          "en": "Hand salute!",
+          "fil": "Pugay 'may!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "CAT Master List of Commands (Citizen Army Training)",
+          "url": "https://www.slideshare.net/slideshow/cat-master-list-of-commands/9811027",
+          "note": "\"Pugay 'may\" is the Filipino drill command for a hand salute, used all over the country, so it is the same in every language here but English. An officer of a contingent calls it in the simulation."
+        }
+      ],
+      "conditions": {
+        "festive": ["salute"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-yaon-mga-sundalo",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Yaon na an mga sundalo!",
+          "en": "Here come the soldiers!",
+          "fil": "Nandiyan na ang mga sundalo!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: yaon (there is, here comes), an mga (the, more than one); sundalo is the Spanish loan that Filipino has too. An original line composed for the simulation from this vocabulary; who says it, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "occasions": ["parade"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-magayon-bandera",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Magayon an mga bandera!",
+          "en": "What lovely flags!",
+          "fil": "Ang ganda ng mga bandila!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: magayon (beautiful), an mga (the, more than one); bandera is the Spanish loan for a flag. An original line composed for the simulation from this vocabulary; who says it, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "occasions": ["parade"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-mabalos-parada",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Dios mabalos!",
+          "en": "Thank you!",
+          "fil": "Salamat po!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Useful phrases in Bikol — Omniglot",
+          "url": "https://omniglot.com/language/phrases/bikol.htm",
+          "note": "\"Dios mabalos\" is one of the listed ways to say thank you. Said to those who march; composed and simulated."
+        }
+      ],
+      "conditions": {
+        "occasions": ["parade"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
       "id": "cheer-ina-nin-kabikolan",
       "kind": "cheer",
       "lines": [

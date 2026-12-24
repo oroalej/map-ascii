@@ -212,13 +212,13 @@ const CYMBALS = [
 ];
 
 /** Calls `play` with each hit of a pattern: its time in seconds, its mark and its sixteenth. */
-function each(pattern: string, play: (time: number, mark: string, i: number) => void): void {
+export function each(pattern: string, play: (time: number, mark: string, i: number) => void): void {
   for (let i = 0; i < pattern.length; i++)
     if (pattern[i] !== '.') play((i * BEAT) / 4, pattern[i]!, i);
 }
 
 /** Three snare drums struck together, never quite at once. */
-function snare(accent: number, wires: Float32Array, rand: Rand): Float32Array {
+export function snare(accent: number, wires: Float32Array, rand: Rand): Float32Array {
   const hit = buffer(0.3);
   for (let player = 0; player < 3; player++) {
     const late = player * 0.004 * between(rand, 0.4, 1.4);

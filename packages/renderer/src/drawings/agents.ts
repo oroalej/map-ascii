@@ -1940,7 +1940,7 @@ function layOut(gl: GL, sheet: Sheet, frame: DrawingFrame, gliding: boolean) {
       !isAloft(agent) &&
       (wide <= TINY.foot || agent.event || !afoot(agent)) &&
       !isCarried(agent) &&
-      !(agent.event && frame.staged?.(agent))
+      !((agent.event || agent.eventGround) && frame.staged?.(agent))
     )
       one(agent);
 

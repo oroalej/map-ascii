@@ -65,10 +65,11 @@ const CLOTHES: Readonly<Record<Mood, readonly Ink[]>> = {
     ...[0x8fb0dc, 0x7f9cc8, 0xc06a60, 0xa8b89c],
     ...[0x8d8f9c, 0xc7a98a, 0xa88a94, 0x9aa4b4],
   ],
+  // Quiet and dark: whoever marches past them is what one is to see.
   parade: [
-    ...[0xf0ece4, 0xdcd6ca, 0xe8e2d6, 0xf0ece4],
-    ...[0x6f9ad8, 0x88aee0, 0x5f86c4, 0xe6c04a, 0xd85a4c],
-    ...[0x9aa87c, 0xc7a98a, 0xa08cb4, 0x8d8f9c, 0x7f8898, 0xc08a70, 0xb4a890],
+    ...[0x8d8a84, 0x7d7a76, 0x86827a, 0x94908a],
+    ...[0x62728a, 0x6b7a90, 0x586880, 0x8a7a5c, 0x7c5a56],
+    ...[0x6c7460, 0x80705f, 0x6e667a, 0x64666e, 0x5c6370, 0x7a6456, 0x767064],
   ],
 };
 /** Hair, and a white or a yellow cloth round some heads. */
@@ -76,7 +77,7 @@ const HAIR: Readonly<Record<Mood, readonly Ink[]>> = {
   procession: [0x7a5c4c, 0x6c5146, 0x86665a, 0x745848, 0xf2eee6, 0xe8e2d8, 0xe8c050, 0x7a5c4c],
   mass: [0x7a5c4c, 0x6c5146, 0x86665a, 0x745848, 0x8a7060, 0xc9c2b8, 0x7a5c4c, 0x6c5146],
   fluvial: [0x7a5c4c, 0x6c5146, 0x86665a, 0x745848, 0xf0c83c, 0xf2eee6, 0x7a5c4c, 0xd8b070],
-  parade: [0x7a5c4c, 0x6c5146, 0x86665a, 0x745848, 0xd8b070, 0xe4dccc, 0x7a5c4c, 0x6c5146],
+  parade: [0x5c483e, 0x54423a, 0x645046, 0x5a463c, 0x7a6a52, 0x7c776e, 0x5c483e, 0x54423a],
 };
 const SKIN: Ink = 0xe69e70,
   CLOTH: Ink = 0xffffff,
@@ -321,7 +322,7 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
   // So small that they are but a grain, they are as bright as the sun makes them, or their candles.
   const glows = !busts && lit > 0 && candles > 0;
   // The yellow of the feast is as bright as it is by day up close too.
-  const bright = busts ? mood === 'procession' && !lit : !lit || glows;
+  const bright = busts ? mood === 'procession' && !lit : (mood !== 'parade' && !lit) || glows;
   const grain = bright ? On.land | On.lit : On.land;
   // One of several holds one sooner than each of them does.
   const several = size === 3 ? 1.5 : size > 3 ? 2.2 : 1;
@@ -357,9 +358,7 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       const flags = block.flags[n]!;
       // Whoever marches in a parade is drawn with it.
       if (mood === 'parade' && flags & 2) continue;
-      let density = street
-        ? movingDensity(event, head - block.along[n]!, flags, layout, 0)[0]
-        : thick;
+      let density = street ? movingDensity(event, head - block.along[n]!, flags, layout) : thick;
       if (stays < 1 && near > stays * ((event.kind === 'mass' && event.site.radius_m) || 1))
         continue;
       if (!density) continue;
