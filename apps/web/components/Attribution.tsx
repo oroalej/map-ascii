@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useUiStore } from '@/state/ui';
 import { additionalCredits, creditTokens } from '@/lib/attribution';
 import styles from './Attribution.module.css';
+import { SoundCredits } from './SoundCredits';
 
 /** One empty list, so the store selector returns a stable value before the meta loads. */
 const NONE: readonly string[] = [];
@@ -12,7 +13,8 @@ const NONE: readonly string[] = [];
 const HEIGHT_VAR = '--attribution-height';
 
 /**
- * Permanent OpenStreetMap attribution, with other map credits one click away (DATA.md §6).
+ * Permanent OpenStreetMap attribution, with the other credits of the map and those of its sounds one
+ * click away (DATA.md §6).
  */
 export function Attribution() {
   const credits = useUiStore((s) => s.meta?.attribution ?? NONE);
@@ -22,10 +24,9 @@ export function Attribution() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const sourcesId = useId();
   const [open, setOpen] = useState(false);
-  const expanded = open && extra.length > 0;
 
   useEffect(() => {
-    if (!expanded) return;
+    if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
       if (!ref.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -41,7 +42,7 @@ export function Attribution() {
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [expanded]);
+  }, [open]);
 
   // Only the footer row reserves space; the Sources panel overlays the map.
   useLayoutEffect(() => {
@@ -59,34 +60,30 @@ export function Attribution() {
   }, []);
 
   return (
-    <footer ref={ref} className={styles.attribution} data-open={expanded} data-speech-obstacle>
+    <footer ref={ref} className={styles.attribution} data-open={open} data-speech-obstacle>
       <div ref={rowRef}>
         ©{' '}
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
           OpenStreetMap contributors
         </a>
-        {extra.length > 0 && (
-          <>
-            {' · '}
-            <button
-              ref={buttonRef}
-              type="button"
-              className={styles.toggle}
-              aria-expanded={expanded}
-              aria-controls={sourcesId}
-              onClick={() => setOpen(!expanded)}
-            >
-              Sources
-            </button>
-          </>
-        )}
+        {' · '}
+        <button
+          ref={buttonRef}
+          type="button"
+          className={styles.toggle}
+          aria-expanded={open}
+          aria-controls={sourcesId}
+          onClick={() => setOpen(!open)}
+        >
+          Sources
+        </button>
       </div>
-      {expanded && (
+      {open && (
         <div
           id={sourcesId}
           className={styles.sources}
           role="region"
-          aria-label="Additional map sources"
+          aria-label="Map and sound sources"
           tabIndex={0}
         >
           {extra.map((credit) => (
@@ -102,6 +99,7 @@ export function Attribution() {
               )}
             </span>
           ))}
+          <SoundCredits />
         </div>
       )}
     </footer>

@@ -7,6 +7,9 @@ test-results
 packages/data/raw
 packages/data/build
 apps/web/public/tiles
+# One recording or credit a line
+apps/web/public/sounds
+apps/web/lib/sound/recordings.json
 
 # Hand-authored prose; keep as written
 *.md

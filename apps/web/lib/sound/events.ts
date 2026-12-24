@@ -31,7 +31,7 @@ export const EVENTS: Record<
       ['march', 40],
       ['drums', 16],
     ],
-    calls: { cheer: 4 },
+    calls: { cheer: 4, applause: 2 },
   },
   mass: {
     turns: [

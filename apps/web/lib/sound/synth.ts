@@ -1,5 +1,6 @@
 /**
- * City sounds synthesized from small physical models: no audio files, no dependencies. Each sound is
+ * City sounds synthesized from small physical models, for what has no recording (recordings.ts) and
+ * for when one can't be loaded: no audio files, no dependencies. Each sound is
  * one mono buffer, built once and then played by the sound engine. Loops are circular by
  * construction: events wrap past the end, slow movements span whole periods, and filters start in
  * the state the previous lap would have left them in.
@@ -8,6 +9,7 @@
 import { filter, seeded, SOUND_RATE } from './dsp';
 import { LOOPS } from './loops';
 import { SHOTS } from './shots';
+import { takesOf } from './takes';
 
 export { SOUND_RATE };
 
@@ -192,8 +194,37 @@ export const SHOT_NAMES = [
   'sweep',
 ] as const;
 
-export type LoopName = (typeof LOOP_NAMES)[number];
-export type ShotName = (typeof SHOT_NAMES)[number];
+export type MadeLoop = (typeof LOOP_NAMES)[number];
+export type MadeShot = (typeof SHOT_NAMES)[number];
+/** What only recordings do justice (recordings.ts), and what is made if one can't be loaded. */
+const LOOP_STAND_INS = {
+  carols: 'hymn',
+  chant: 'hymn',
+  organ: 'hymn',
+  reading: 'openMass',
+  response: 'rosary',
+  peace: 'crowd',
+} as const satisfies Record<string, MadeLoop>;
+const SHOT_STAND_INS = {
+  applause: 'cheer',
+  laugh: 'kids',
+  baby: 'kids',
+  cough: 'grumble',
+  pour: 'splash',
+  saw: 'broom',
+  drip: 'plop',
+  dogYawn: 'yawn',
+} as const satisfies Record<string, MadeShot>;
+const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
+  ...LOOP_STAND_INS,
+  ...SHOT_STAND_INS,
+};
+export type RecordedLoop = keyof typeof LOOP_STAND_INS;
+type RecordedShot = keyof typeof SHOT_STAND_INS;
+export const RECORDED_LOOPS = Object.keys(LOOP_STAND_INS) as RecordedLoop[];
+export const RECORDED_SHOTS = Object.keys(SHOT_STAND_INS) as RecordedShot[];
+export type LoopName = MadeLoop | RecordedLoop;
+export type ShotName = MadeShot | RecordedShot;
 /** A shout with the syllables that a city's pack gives it, as in `shout:he-yo`. */
 export type Worded = `shout:${string}`;
 export type SoundName = LoopName | ShotName | Worded;
@@ -224,12 +255,17 @@ function finishShot(x: Float32Array): Float32Array {
   return x;
 }
 
-/** Builds one take of a sound: mono samples at `SOUND_RATE`, the same on every call. */
+/**
+ * Builds one take of a sound: mono samples at `SOUND_RATE`, the same on every call. There may be more
+ * recordings of it than takes that can be made: past the last one they begin again.
+ */
 export function synthesize(name: SoundName, take = 0): Float32Array {
-  const [sound, words] = name.split(':') as [LoopName | ShotName, string?];
+  const [wanted, words] = name.split(':') as [string, string?];
+  const sound = STAND_INS[wanted] ?? (wanted as MadeLoop | MadeShot);
+  take %= takesOf(sound);
   // Any seed works; the name's letters give each sound a different one.
   const rand = seeded([...sound].reduce((seed, c) => seed * 31 + c.charCodeAt(0), 7) + take);
   return sound in LOOPS
-    ? finishLoop(LOOPS[sound as LoopName](rand, take))
-    : finishShot(SHOTS[sound as ShotName](rand, take, words));
+    ? finishLoop(LOOPS[sound as MadeLoop](rand, take))
+    : finishShot(SHOTS[sound as MadeShot](rand, take, words));
 }

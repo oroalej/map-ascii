@@ -24,9 +24,17 @@ import type { LoopName, ShotName } from './synth';
 /**
  * How loud, 0-1, and where from: -1 (left) to 1 (right). `near` is how close it is, 1 right here
  * (the default) to 0 at the end of its reach: far sounds lose their bright end. `rate` is how fast
- * a loop runs, where that isn't always the same.
+ * a loop runs, where that isn't always the same, and `take` the one to begin with, where that isn't
+ * for the player to choose. A loop that is `ending` stops where its lap does, and doesn't start.
  */
-export type Level = { gain: number; pan: number; near?: number; rate?: number };
+export type Level = {
+  gain: number;
+  pan: number;
+  near?: number;
+  rate?: number;
+  take?: number;
+  ending?: boolean;
+};
 /** What a set of agents adds up to: `power` grows with how many there are and how near. */
 type Crowd = { power: number; pan: number; near: number };
 type Heard = LoopName | ShotName;
@@ -46,7 +54,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   tricycle: 0.3,
   motorcycle: 0.28,
   car: 0.3,
-  diesel: 0.32,
+  diesel: 0.23,
   motorboat: 0.34,
   paddle: 0.4,
   train: 0.7,
@@ -57,7 +65,8 @@ const LOOP_GAIN: Record<LoopName, number> = {
   crossingBell: 0.2,
   tinRoof: 0.4,
   cicadas: 0.12,
-  steps: 0.2,
+  // The shuffle of slippers, hardly more than felt.
+  steps: 0.06,
   carnival: 0.24,
   musicBox: 0.16,
   drums: 0.6,
@@ -72,10 +81,16 @@ const LOOP_GAIN: Record<LoopName, number> = {
   market: 0.3,
   mall: 0.18,
   hymn: 0.3,
+  carols: 0.3,
+  chant: 0.26,
+  organ: 0.24,
+  reading: 0.2,
+  response: 0.24,
+  peace: 0.16,
   videoke: 0.2,
   fireSiren: 0.2,
-  bus: 0.34,
-  truck: 0.34,
+  bus: 0.24,
+  truck: 0.28,
   bicycle: 0.08,
   march: 0.42,
   marching: 0.24,
@@ -86,8 +101,8 @@ const LOOP_GAIN: Record<LoopName, number> = {
   openMass: 0.36,
   purr: 0.16,
   kite: 0.18,
-  roller: 0.34,
-  mixer: 0.22,
+  roller: 0.28,
+  mixer: 0.16,
   flock: 0.5,
   gabble: 0.14,
 };
@@ -216,6 +231,15 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   sickle: 0.14,
   quacks: 0.24,
   sweep: 0.15,
+  applause: 0.2,
+  // Life behind the walls stays there.
+  laugh: 0.11,
+  baby: 0.07,
+  cough: 0.06,
+  pour: 0.1,
+  saw: 0.06,
+  drip: 0.09,
+  dogYawn: 0.16,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -511,13 +535,21 @@ export function loopLevels(
 ): Map<LoopName, Level> {
   const out = new Map<LoopName, Level>();
   const air = airOf(s, local);
-  const set = (name: LoopName, level: number, pan = 0, close?: number, rate?: number) => {
+  const set = (
+    name: LoopName,
+    level: number,
+    pan = 0,
+    close?: number,
+    rate?: number,
+    turn?: Pick<Level, 'take' | 'ending'>,
+  ) => {
     const gain = LOOP_GAIN[name] * clamp(level * habit(name, air));
     if (gain > AUDIBLE)
       out.set(name, {
         ...{ gain, pan: pan * 0.7 },
         ...(close !== undefined && { near: close }),
         ...(rate !== undefined && { rate }),
+        ...turn,
       });
   };
   const near = nearness(s.zoom);
@@ -602,8 +634,8 @@ export function loopLevels(
     set(name, ramp(14.5, 18.5, s.zoom) * near, pan, 0.3 + 0.7 * near);
   }
   // The crowd of an event drowns out what goes on behind the walls.
-  for (const [name, level, pan, near] of groundLoops(s, local, air, seconds))
-    set(name, level * (1 - event), pan, near);
+  for (const [name, level, pan, near, turn] of groundLoops(s, local, air, seconds))
+    set(name, level * (1 - event), pan, near, undefined, turn);
   set('crickets', night * dry * ramp(15, 18, s.zoom) * Math.sqrt(green + 0.05));
   // Rain brings them out, for as long as the ground is wet, and a few of them by day.
   const damp = ramp(0.05, 0.5, s.wet);

@@ -1,7 +1,7 @@
-import type { SoundName } from './synth';
+import type { LoopName, SoundName } from './synth';
 
 /** What people wear, and the footfalls each makes: no two of someone's steps are quite the same. */
-export const SHOES = ['slippers', 'shoes', 'sneakers'] as const;
+export const SHOES = ['slippers', 'sneakers'] as const;
 export const FEET = 4;
 const FOOTFALLS = SHOES.length * FEET;
 
@@ -172,10 +172,34 @@ export const takesOf = (name: SoundName) => TAKES[name.split(':')[0] as SoundNam
 export const PARTS: ReadonlySet<SoundName> = new Set([
   'carnival',
   'musicBox',
-  'hymn',
   'devotees',
   'march',
   'drums',
 ]);
-/** Whoever sings or prays keeps on for as long as it is heard: the next take is for the next turn. */
-export const KEPT: ReadonlySet<SoundName> = new Set(['videoke', 'rosary', 'openMass']);
+/**
+ * Whoever sings or prays keeps on for as long as it is heard, and a siren stays the same one: the next
+ * take is for the next turn.
+ */
+export const KEPT: ReadonlySet<SoundName> = new Set([
+  'videoke',
+  'rosary',
+  'openMass',
+  'siren',
+  'yelp',
+  'fireSiren',
+]);
+/**
+ * Whoever greets in one of the recorded voices grumbles in the voice nearest to it: the take of
+ * `grumble` for each take of `greeting`.
+ */
+export const GRUMBLERS = [1, 0, 3, 4, 1, 2, 3, 0] as const;
+/** What is sung or said once through at a service (mass.ts): from its beginning to its end. */
+export const SUNG: ReadonlySet<LoopName> = new Set([
+  'hymn',
+  'carols',
+  'chant',
+  'organ',
+  'reading',
+  'response',
+  'peace',
+]);
