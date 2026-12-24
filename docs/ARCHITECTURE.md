@@ -580,6 +580,7 @@ The rules live in `glyphs/select.ts` and mirror the shader logic, so they can be
   - `new-year/` turns the city's clock and `season.revels` (`eve`, `hours`, `gathers`) into levels for sky, streets, crowd, paper, sweeping and stalls. Bursts depend only on the ground and the time, so a moved view keeps them. `season.vigils` keeps a share of windows lit after an eve (`drawings/roofs.ts`).
   - `undas/` bakes the graves' light and candles for a padded region fixed to the ground and refreshes a third of its rows per picture. Tiles too coarse for graves carry `graveyards` polygons with seeded plots.
 - **Everyday life in old years** is a scene too: `HistoryStop.life`, which the renderer takes from the history it was given. `playbill.ts` says what plays, the open story's scene or else the year's life, and keeps a clock for each. `playLife` skips acts that are off the screen or too small to make out (`scenes/when.ts`) and dims it all a little. It asks for no frames of its own.
+- **The day on the map.** `updateSun` works out one moment: that of a replayed event (`ProcessionRun.time`), else the hour on the day of a picked season with a `moment` (`seasonMoment`), else now or a fixed hour today. `cityMonth`, `cityClock`, `emojiDate` and `folkloreDate` follow it. `worksDay`, `daysAhead`, showers, strikes and live occurrences keep to the real clock; only the chance of showers takes the shown month (`monthsAway`). `resolveCurrentSeason(run)` gives a replay its own season, and `endOtherReplay` ends it when another one is picked. `preview` is also true on a season's own days while its hour stands still.
 - **Not built.** `name_history` by year, and imagery underlays.
 
 ## 6. App state (Zustand)
@@ -612,6 +613,7 @@ type AtlasState = {
 - `state/menu.ts` holds whether the menu is open and whether the coordinates show. `open` is null until the visitor opens or closes it, and the screen's width decides until then. The browser remembers it as `atlas.menu` (`open` or `closed`), never on phones and never when the menu closed by itself (`menuControls.hide`).
 - `EventStatus`, the event under way, is in `MenuPanel` while that is open and in `MenuStatus` otherwise, so starting an event doesn't move the choices above it.
 - `MenuPanel` is mounted only while the menu is open, so nothing in it owns what outlives it. The settings live in their stores, and `Soundscape.tsx`, which plays the sound, is mounted by `Hud`.
+- `pickSeason` (`state/life.ts`) sets season, time and month in one `setState` and keeps what was there before in `picked`; `restoreLife` does so on load. `useShownDay` (`SeasonControl.tsx`) tells the menu the day and season on the map.
 - `MonthControl` shows for packs with something in `yearlyThings` (`packages/shared/src/climate.ts`), and takes its hints from `monthHint` beside it; or, at the last stop of the timeline, in `monthlyWorks` (`works.ts`), the building sites and road repairs of `life.works`. All are pure and know only the pack, so the menu needs nothing from the renderer.
 - The season choices come from the calendar (`activeSeason`, `resolveSeason`), not from the atlas. The legend follows the atlas's season.
 
