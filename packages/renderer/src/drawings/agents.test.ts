@@ -1552,6 +1552,12 @@ it('casts the same with the lamps on and off, and by day only', () => {
 it('casts nothing for whoever is hidden by those in front', () => {
   expect(shadesOf(car(0, 0), agent(0, 0, {}))).toHaveLength(1);
   expect(shadesOf(car(0, 0), agent(0, 6, {}))).toHaveLength(2);
+  // Nor once more while the camera follows them, which lays them out twice.
+  const [hidden, other] = [agent(0, 0, {}), agent(0, 6, {})];
+  draw(frameOf([car(0, 0), hidden], {}, { followed: hidden }));
+  expect(casters.all()).toHaveLength(1);
+  draw(frameOf([car(0, 0), other], {}, { followed: other }));
+  expect(casters.all()).toHaveLength(2);
 });
 
 it('casts what is drawn from figures of its own as tall as that is', () => {

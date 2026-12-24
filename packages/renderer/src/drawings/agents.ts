@@ -636,7 +636,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     );
   };
 
-  const shines = sunShade(view.camera, frame) > 0;
+  /** Whether what is laid out casts a shadow now. */
+  let shines = sunShade(view.camera, frame) > 0;
   /** What a drawing there shades, and which of the instances it is, if it is on the screen. */
   const shade = (
     casts: Casting,
@@ -1407,8 +1408,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   /** Brackets round whom the camera follows, clear of what is drawn of them. */
   const bracket = (agent: VisibleAgent) => {
     // Laid out once more, for its size only: without the drops its wheels throw up, or a hat ahead.
-    const from = count;
+    const [from, sunny] = [count, shines];
+    shines = false;
     one({ ...agent, speed: 0, hat: undefined });
+    shines = sunny;
     let left = Infinity,
       right = -Infinity;
     for (let at = from * STRIDE; at < count * STRIDE; at += STRIDE) {
