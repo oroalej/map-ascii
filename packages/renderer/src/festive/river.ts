@@ -64,6 +64,8 @@ function fleetOf({ agents }: FestiveFrame): Fleet {
 /** How fast the greeting runs out over the water, m/s, and for how long, s. */
 const RUNS = 11,
   GREETS = 7;
+/** For how long the water is stirred round a boat that was greeted, s. */
+const STIRS = 2.8;
 /** Doves go up from it, and are out of sight after so many s. */
 const DOVES = 11,
   GONE = 16;
@@ -174,6 +176,14 @@ export function river(): Festivity {
       if (hull.of === 'towing') yard.voyador(stage, pose, hull.n, Math.floor(hull.n / 3), greets);
       else if (hull.of === 'ahead' && hull.n % 5 === 0) yard.rescue(stage, pose, hull.n);
       else if (hull.of !== 'barge') yard.small(stage, pose, hull.n, glim, greets);
+    }
+    // Around the one that was clicked on the water is stirred up.
+    for (const { hull, pose } of lying) {
+      const own = time - (greeted.get(nameOf(hull)) ?? Infinity);
+      if (own < 0 || own > STIRS) continue;
+      const half = hull.of === 'towing' ? 5 : 2;
+      for (const late of [0, 0.7])
+        if (own > late) ring(stage, pose.x, pose.y, half + (own - late) * 4, 1 - own / STIRS, 0xfff0c0); // prettier-ignore
     }
     // Boats make way for what a visitor set out.
     for (const one of own) ownCandle(stage, one);
