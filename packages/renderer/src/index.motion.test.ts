@@ -2158,7 +2158,9 @@ describe('live motion preference', () => {
         calls.push(call);
         this.receipt = call && { id: call.id, state: call.scout ? 'able' : state };
       });
-      const heard = await night({ life: { time: 1320, wind: 'storm' } });
+      // The storm's own lightning goes by the real clock, and a line waits until it is not so bright.
+      const now = () => new Date('2026-06-01T04:00:00Z');
+      const heard = await night({ life: { time: 1320, wind: 'storm' }, now });
       const outages = () => heard.mock.calls.map(([what]) => what as Interaction).filter(({ kind }) => kind === 'outage'); // prettier-ignore
       run(20_000);
       expect([outages(), lit()]).toEqual([[], 1]);
