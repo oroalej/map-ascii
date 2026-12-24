@@ -12,7 +12,7 @@ import { sweptAt } from './morning';
 import type { Site } from './sites';
 import type { Sky } from './sky';
 import { stringLasts } from './sparks';
-import { isLitAt, isOut, rocketOf, rocketsOf, turnOf } from './street';
+import { isLitAt, isOut, rocketsOf, turnOf } from './street';
 import type { Visitor } from './visitor';
 
 export type NewYearSound =
@@ -162,10 +162,8 @@ export class Hearing {
     let [church, best]: [Place | undefined, number] = [undefined, Infinity];
     for (const { tile, life } of tiles)
       for (let i = 0; i < (life.places?.length ?? 0); i += PLACE_STRIDE) {
-        if (life.places![i + 2] !== 0) continue;
-        const [x, y] = placeOf(
-          tileToLngLat(tile, { x: life.places![i]!, y: life.places![i + 1]! }),
-        );
+        if (life.places[i + 2] !== 0) continue;
+        const [x, y] = placeOf(tileToLngLat(tile, { x: life.places[i]!, y: life.places[i + 1]! }));
         const far = Math.hypot(x - middle.x, y - middle.y);
         if (far < best) [church, best] = [{ x, y }, far];
       }
