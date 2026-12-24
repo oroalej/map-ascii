@@ -91,6 +91,8 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
 /** What an animal or whoever is at the wheel shows in place of those. */
 export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood, string[]>>>> = {
   driver: split({
+    // At a junction whose lights are out: nobody needs a compass there.
+    confused: '🤔 ❓ 🤷 🚦❓ 🤨 😕 ❓❓',
     rained: '😣 🌧️ 😖 💦 😣💦',
     music: '🎶 📻 🎵 🎶😎 📻🎶 🎸',
     cool: '😎 🤙 😏 😎💨 🆒 😎🎶',

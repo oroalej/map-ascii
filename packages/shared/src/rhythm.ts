@@ -175,6 +175,11 @@ export type RuntimeWaving = Omit<WavingConfig, 'source'>;
 
 /** When traffic lights rest and only blink amber, in local hours of one day. */
 export type SignalRestConfig = { hours: WorkHours; source: string };
+/** Where the pack itself has lights, and when all of them rest; the others are in the tiles alone. */
+export type RuntimeSignals = {
+  add?: { position: [number, number] }[];
+  rest?: Omit<SignalRestConfig, 'source'>;
+};
 
 export type CityLifeConfig = {
   peddlers?: PeddlerConfig[];
@@ -223,10 +228,11 @@ export type CityLifeConfig = {
 };
 export type RuntimeCityLife = Omit<
   CityLifeConfig,
-  'routes' | 'seasons' | 'sounds' | 'works' | 'waving'
+  'routes' | 'seasons' | 'signals' | 'sounds' | 'works' | 'waving'
 > & {
   routes?: RuntimeRoutes;
   seasons?: RuntimeSeasonConfig[];
+  signals?: RuntimeSignals;
   sounds?: RuntimeLifeSounds;
   works?: RuntimeStreetWorks;
   waving?: RuntimeWaving;
@@ -252,12 +258,17 @@ function runtimeLifeSounds({
     ...(videoke && { videoke: { hours: videoke.hours } }),
   };
 }
+const runtimeSignals = ({ add, rest }: NonNullable<CityLifeConfig['signals']>): RuntimeSignals => ({
+  ...(add && { add: add.map(({ position }) => ({ position })) }),
+  ...(rest && { rest: { hours: rest.hours } }),
+});
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { routes, seasons, sounds, works, waving, ...general } = life;
+  const { routes, seasons, signals, sounds, works, waving, ...general } = life;
   return {
     ...general,
     ...(routes && { routes: runtimeRoutes(routes) }),
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
+    ...(signals && { signals: runtimeSignals(signals) }),
     ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
     ...(works && { works: runtimeStreetWorks(works) }),
     ...(waving && { waving: { hours: waving.hours } }),

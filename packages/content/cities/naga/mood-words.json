@@ -3065,6 +3065,83 @@
       ]
     },
     {
+      "moods": ["confused"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Siisay an enot?",
+          "en": "Who goes first?",
+          "fil": "Sino ang una?"
+        },
+        {
+          "bcl": "Mayong ilaw?!",
+          "en": "No lights?!",
+          "fil": "Walang ilaw?!"
+        },
+        {
+          "bcl": "Ano na, ika o ako?",
+          "en": "So, you or me?",
+          "fil": "Ano na, ikaw o ako?"
+        },
+        {
+          "bcl": "Raot an traffic light?",
+          "en": "Is the traffic light broken?",
+          "fil": "Sira ang traffic light?"
+        },
+        {
+          "bcl": "Pano na kita ngunyan?",
+          "en": "What do we do now?",
+          "fil": "Paano na tayo ngayon?"
+        },
+        {
+          "bcl": "Sain an enforcer?",
+          "en": "Where's the enforcer?",
+          "fil": "Nasaan ang enforcer?"
+        },
+        {
+          "bcl": "Halat, siisay an madagos?",
+          "en": "Wait, who's going?",
+          "fil": "Teka, sino ang tutuloy?"
+        },
+        {
+          "bcl": "Mayong ilaw! Luway-luway sana!",
+          "en": "No lights! Nice and slow!",
+          "fil": "Walang ilaw! Dahan-dahan lang!"
+        }
+      ]
+    },
+    {
+      "moods": ["thumbs"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Dios mabalos, boss!",
+          "en": "Thank you, boss!",
+          "fil": "Maraming salamat, boss!"
+        },
+        {
+          "bcl": "Salamat, boss!",
+          "en": "Thanks, boss!",
+          "fil": "Salamat, boss!"
+        },
+        {
+          "bcl": "Marhay, boss!",
+          "en": "Nice one, boss!",
+          "fil": "Ayos, boss!"
+        },
+        {
+          "bcl": "Sige, boss, ingat!",
+          "en": "Okay, boss, take care!",
+          "fil": "Sige, boss, ingat!"
+        },
+        {
+          "bcl": "Okay, boss!",
+          "en": "Okay, boss!",
+          "fil": "Okay, boss!"
+        }
+      ]
+    },
+    {
       "moods": ["crying"],
       "subjects": ["driver"],
       "lines": [

@@ -362,6 +362,11 @@ describe('what the people of Naga say', async () => {
     ]);
     for (const e of storm) expect(turns(e)[0]!.length, e.id).toBeGreaterThan(2);
   });
+  it('has enough to say for whoever directs the traffic, who says it at every turn', () => {
+    const junction = exchanges.filter((e) => e.profile === 'junction');
+    expect(junction.map((e) => e.conditions?.act)).toEqual(['stop', 'go', 'restored']);
+    for (const e of junction) expect(turns(e)[0]!.length, e.id).toBeGreaterThan(5);
+  });
   it('gives every peddler calls of their own, and none that sells to the one who buys', () => {
     const calls = exchanges.filter((e) => e.profile === 'peddler-call');
     const goods = naga.city.life!.peddlers!.map((peddler) => peddler.id);
