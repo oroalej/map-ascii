@@ -3,10 +3,9 @@ name: Deploy
 # Vercel only builds the `production` and `pr-preview` branches (apps/web/vercel.json), because
 # its free plan allows 100 deployments a day and one for every push uses them up fast. This
 # workflow moves those branches. See docs/DEPLOYMENT.md "When the site deploys".
+#
+# No `schedule` here: GitHub started the daily run seven hours late. Something else dispatches it.
 on:
-  schedule:
-    # 5:53 PM in Manila (UTC+8). GitHub delays runs most at the start of an hour.
-    - cron: '53 9 * * *'
   workflow_dispatch:
   pull_request:
     types: [labeled]

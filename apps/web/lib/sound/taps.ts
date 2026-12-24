@@ -167,6 +167,9 @@ const QUICK = 1;
 export const buildingOf = ({ id, parentId }: Pick<FeatureInfo, 'id' | 'parentId'>) =>
   parentId ?? id;
 
+/** A church's bell is always the same one, on the same note. */
+const ownBell = (id: string) => ({ who: numberOf(id), rate: castOf(id) });
+
 /** What a vehicle, a train or an animal says for itself; nothing while parked. */
 export function voiceOf(agent: SoundingAgent): Answer | undefined {
   const { kind, vehicle } = agent;
@@ -190,7 +193,7 @@ export function calledOut(
 
 /** What whoever comes to a window has to say, `after` so many s. */
 function atWindow(mood: EmojiMood, temper: number, after: number, who: number): Answer[] {
-  // A dog's yawn, slowed down, is a sleepy neighbor's.
+  // The made dog's yawn, slowed down, is a sleepy neighbor's.
   const said: Answer[] = temper
     ? inTemper({ name: 'grumble' }, GRUMBLES, temper)
     : [mood === 'sleepy' || mood === 'yawn' ? { name: 'yawn', rate: 0.6 } : { name: 'greeting' }];
@@ -207,7 +210,7 @@ export function answer(
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
   if (tap.kind === 'tree') return [];
   if (tap.kind === 'signal') return past ? [] : signalOf(tap.went);
-  if (tap.kind === 'flashlight') return [{ name: 'torch', who: tap.on ? 0 : 1 }];
+  if (tap.kind === 'flashlight') return [{ name: 'torch', who: tap.on ? 1 : 0 }];
   if (tap.kind === 'crow') {
     const { woken, seed } = tap;
     const said = woken
@@ -228,7 +231,7 @@ export function answer(
     ];
   }
   if (tap.kind === 'bell') {
-    const bell: Answer = { name: 'bell', rate: castOf(buildingOf(tap.feature)) };
+    const bell: Answer = { name: 'bell', ...ownBell(buildingOf(tap.feature)) };
     return past ? [] : STROKES.map(([after, gain]) => ({ ...bell, after, gain }));
   }
   if (tap.kind === 'knock') {
@@ -238,7 +241,7 @@ export function answer(
     const who = numberOf(buildingOf(feature));
     return [
       // They come sooner each time, which ends the knocking.
-      { name: 'knock', ...(temper > 0 && { who: QUICK, seconds: comes }) },
+      { name: 'knock', ...(temper > 0 && { who: QUICK, rate: 1.25, seconds: comes }) },
       ...atWindow(mood, temper, comes, who),
     ];
   }
@@ -287,7 +290,8 @@ function handled({
   water,
 }: Extract<Interaction, { kind: 'pet' | 'lift' | 'land' }>): Answer[] {
   // It stretches, half asleep already.
-  if (kind === 'pet') return agent.kind === 'dog' ? [{ name: 'yawn', rate: 1.2, gain: 0.6 }] : [];
+  if (kind === 'pet')
+    return agent.kind === 'dog' ? [{ name: 'dogYawn', rate: 1.2, gain: 0.6 }] : [];
   // The heavier, the lower.
   const rate = agent.vehicle ? 0.75 : agent.people?.[0]?.figure === 'child' ? 1.3 : 1;
   // They have to fall there first.
@@ -344,7 +348,7 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   if (kind === 'vehicle' && agent.parked && reply && vehicle !== 'bicycle')
     return [{ name: 'alarm' }];
   // A sleeping dog wakes with a yawn.
-  if (kind === 'dog' && agent.resting && !temper) return [{ name: 'yawn' }];
+  if (kind === 'dog' && agent.resting && !temper) return [{ name: 'dogYawn' }];
   if (kind === 'cat' && mood === 'scared') return [{ name: 'hiss' }];
   const voice = voiceOf(agent);
   if (!voice) return [];
@@ -368,7 +372,7 @@ export function landmarkSound(
   { id, class: cls }: Pick<FeatureInfo, 'id' | 'class'>,
   { bells, market }: RuntimeLifeSounds = {},
 ): Answer | undefined {
-  if (bells?.places.includes(id)) return { name: 'bell', rate: castOf(id) };
+  if (bells?.places.includes(id)) return { name: 'bell', ...ownBell(id) };
   if (market?.places.includes(id)) return { name: 'vendorCall' };
   if (cls === 'building_school') return { name: 'schoolBell' };
   if (cls === 'building_market' || cls === 'building_station') return { name: 'chime' };
