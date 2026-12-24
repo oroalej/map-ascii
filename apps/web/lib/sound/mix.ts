@@ -4,6 +4,7 @@ import { airOf, habit } from './air';
 import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
 import { kiteHeard } from './kites';
 import { carryOf, FARTHEST } from './carry';
+import { rainLoops } from './rain-kinds';
 import { EVENTS, TURNS, turnAt } from './events';
 import {
   atHand,
@@ -41,6 +42,8 @@ type Heard = LoopName | ShotName;
 /** Gains that make the sounds equally loud to the ear, then set how far each stands out. */
 const LOOP_GAIN: Record<LoopName, number> = {
   rain: 0.55,
+  drizzle: 0.24,
+  downpour: 0.47,
   wind: 0.6,
   gale: 0.42,
   leaves: 0.6,
@@ -578,19 +581,26 @@ export function loopLevels(
   }
   const green = share(s, GREEN);
   const night = ramp(-3, -9, s.sunAltitude);
-  const dry = 1 - 0.8 * s.rain;
+  const dry = 1 - 0.8 * air.rain;
   // The city as a whole, from too far up to tell one engine from another; by its own rhythm.
   if (!s.past) set('cityHum', (1 - 0.8 * near) * air.busy * built(s));
   const wheels = ROAD_LOOPS.reduce((sum, name) => sum + (heard.get(name)?.power ?? 0), 0);
   set('wetRoad', s.rain * near * loudness(wheels));
-  let rain = { level: s.rain * (0.6 + 0.4 * near), pan: 0 };
+  const away = 0.6 + 0.4 * near;
+  const falls = rainLoops(s.rain, s.zoom);
+  let rain = { level: falls.rain * away, pan: 0 };
+  let loudest = s.rain * away;
   // The visitor's little clouds are softer, and only heard where the city's own rain is not louder.
   for (const shower of s.showers) {
     const from = hearFrom(s, shower);
     const level = 0.45 * shower.rain * near * fade(atHand(from, carryOf('rain')));
-    if (level > rain.level) rain = { level, pan: from.pan };
+    if (level > loudest) [rain, loudest] = [{ level, pan: from.pan }, level];
   }
-  set('rain', rain.level, rain.pan);
+  // Its bright end hardly fades from afar, or it is a waterfall.
+  const bright = 0.75 + 0.25 * near;
+  set('rain', rain.level, rain.pan, bright);
+  set('drizzle', falls.drizzle * away);
+  set('downpour', falls.downpour * away, 0, bright);
   set('tinRoof', s.rain * ramp(15.5, 19, s.zoom) * Math.sqrt(2 * share(s, ROOFS)));
   const { cicadas } = local;
   if (
@@ -722,7 +732,7 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
     ] as const)
       out.push({ name, perMinute, pan: null, gain: SHOT_GAIN[name] * strain });
   const { roosters, geckos } = local;
-  if (s.rain === 0 && close > 0) {
+  if (air.rain < 0.25 && close > 0) {
     // Roosters live around houses, whether or not one is drawn.
     const dawn = roosters && inHours(roosters.hours, s.minutes / 60);
     if (roosters && homes > 0.1 && (dawn || day > 0.5))

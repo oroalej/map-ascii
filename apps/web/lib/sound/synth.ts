@@ -188,6 +188,8 @@ export type MadeLoop = (typeof LOOP_NAMES)[number];
 export type MadeShot = (typeof SHOT_NAMES)[number];
 /** What only recordings do justice (recordings.ts), and what is made if one can't be loaded. */
 const LOOP_STAND_INS = {
+  drizzle: 'rain',
+  downpour: 'rain',
   carols: 'hymn',
   chant: 'hymn',
   organ: 'hymn',
@@ -209,7 +211,7 @@ const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,
   ...SHOT_STAND_INS,
 };
-export type RecordedLoop = keyof typeof LOOP_STAND_INS;
+type RecordedLoop = keyof typeof LOOP_STAND_INS;
 type RecordedShot = keyof typeof SHOT_STAND_INS;
 export const RECORDED_LOOPS = Object.keys(LOOP_STAND_INS) as RecordedLoop[];
 export const RECORDED_SHOTS = Object.keys(SHOT_STAND_INS) as RecordedShot[];

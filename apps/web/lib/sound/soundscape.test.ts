@@ -55,7 +55,8 @@ beforeEach(() => {
   vi.stubGlobal('Worker', undefined);
   context = new FakeContext();
   atlas.getSurroundings.mockClear();
-  s = scene({ zoom: 18, rain: 1 });
+  // As hard as it rains with one loop.
+  s = scene({ zoom: 18, rain: 0.6 });
 });
 afterEach(() => {
   vi.useRealTimers();

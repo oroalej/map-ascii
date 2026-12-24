@@ -60,6 +60,8 @@ const APART = 0.55;
 /** The weather itself, which nothing muffles. */
 const OPEN: ReadonlySet<SoundName> = new Set([
   'rain',
+  'drizzle',
+  'downpour',
   'tinRoof',
   'wind',
   'gale',

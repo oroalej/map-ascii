@@ -12,6 +12,9 @@ const agent = (vehicle: SoundingAgent['vehicle'], lng = 0, lat = 0): SoundingAge
 });
 const gain = (name: Parameters<ReturnType<typeof loopLevels>['get']>[0], s: Surroundings) =>
   loopLevels(s).get(name)?.gain ?? 0;
+/** The loudness of all that rains. */
+const raining = (s: Surroundings) =>
+  Math.hypot(...(['rain', 'drizzle', 'downpour'] as const).map((name) => gain(name, s)));
 
 it('is silent over an empty, still view', () => {
   expect(loopLevels(scene()).size).toBe(0);
@@ -222,14 +225,14 @@ it('hears a little cloud softer than the rain itself, the nearer the louder, and
     scene({ showers: [{ lng: lng * HALF, lat: 0, rain: 1 }], ...over });
   const here = gain('rain', cloud(0));
   expect(here).toBeGreaterThan(gain('rain', cloud(0.6)));
-  expect(here).toBeLessThan(gain('rain', scene({ rain: 1 })));
+  expect(here).toBeLessThan(raining(scene({ rain: 1 })));
   expect(loopLevels(cloud(0.6)).get('rain')!.pan).toBeGreaterThan(0);
   expect(gain('rain', cloud(5))).toBe(0);
   // From as far up as one can be made, it is heard at the edge of the view too.
   const above = (lng: number) => gain('rain', cloud(lng, viewFrom(17, 0)));
   expect(above(4.5)).toBeGreaterThan(0.3 * above(0));
-  for (const rain of [0.05, 1])
-    expect(gain('rain', cloud(0, { rain }))).toBe(Math.max(here, gain('rain', scene({ rain }))));
+  expect(gain('rain', cloud(0, { rain: 0.05 }))).toBe(here);
+  expect(gain('rain', cloud(0, { rain: 1 }))).toBe(gain('rain', scene({ rain: 1 })));
 });
 
 it('storms with rain on roofs, and keeps cicadas and geckos to their hours', () => {
@@ -242,9 +245,9 @@ it('storms with rain on roofs, and keeps cicadas and geckos to their hours', () 
     expect(stormy).not.toContain(name);
   // A passing shower is no storm, and drums as hard as it rains.
   const shower = scene({ ...town, rain: 0.6 });
-  for (const name of ['rain', 'tinRoof'] as const) {
-    expect(gain(name, shower)).toBeGreaterThan(0);
-    expect(gain(name, shower)).toBeLessThan(gain(name, storm));
+  for (const loud of [raining, (s: Surroundings) => gain('tinRoof', s)]) {
+    expect(loud(shower)).toBeGreaterThan(0);
+    expect(loud(shower)).toBeLessThan(loud(storm));
   }
   const local = {
     cicadas: { hours: { from: 6, to: 18 }, months: [6] },
