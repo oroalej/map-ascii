@@ -330,6 +330,10 @@ export const FINE_PLANS = {
       'DD..........WWWW..',
     ],
   ],
+  rescueboat: [
+    // Benches across an open hull, somebody at either end, a lamp at the bow.
+    both('.BBBBBBBBBBB....', 'BBsRRsRRsRRsBBB.', 'BDDRRRRRRRRDDBBH'),
+  ],
 } as const satisfies Record<string, readonly (readonly string[])[]>;
 
 /** Which of its fine plans a craft shows, from a hash of its identity, never a random draw. */

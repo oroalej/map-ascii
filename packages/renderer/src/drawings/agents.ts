@@ -21,6 +21,7 @@ import { FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { FallenBranch } from '../life/branches';
 import { BOOM } from '../life/line-repair';
+import type { RescueLook } from '../life/rescue-boat';
 import type { VisibleAgent } from '../life/simulate';
 import type { StreetWork, WorksThing } from '../life/street-works';
 import { LIFE_OCCLUDERS } from '../life/surface-visibility';
@@ -56,6 +57,7 @@ import {
   type Tray,
 } from './glide';
 import { KITE_FORMS, kiteArt, kiteTail, stringMarks } from './kites';
+import { aboardMarks, hullOf, hullStamp, isSmall, RESCUE_COLORS, smallMarks } from './rescue-boat';
 import {
   artStamp,
   craftStamp,
@@ -1370,7 +1372,35 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     nearer = 0;
   };
 
+  /** The boat in the flooded streets, and whoever is in it (drawings/rescue-boat.ts). */
+  const rescueBoat = (agent: VisibleAgent, look: RescueLook, x: number, y: number) => {
+    const way = wayOf(32),
+      angle = (way / 32) * 2 * Math.PI,
+      cell = [wide, tall] as const;
+    flags |= CellBit.vehicle;
+    body = tying = true;
+    const before = flags;
+    const { hull, white } = RESCUE_COLORS;
+    if (!isSmall(size))
+      add(`rescueboat/${way}`, () => hullStamp(angle, cell), x, y, hull, white, white, wide + tall);
+    const goes = (agent.speed ?? 0) > 0.2 && time > 0;
+    const own = ownOf(idOf(agent), 23);
+    const more = { angle, cell, paintOf };
+    const marks = isSmall(size)
+      ? smallMarks(look, { ...more, size })
+      : aboardMarks(look, { ...more, ...{ time, own, goes, dark: frame.daylight < 0.5 } });
+    for (const { glyph, col, row, color, glows } of marks)
+      mark(glyph, x + col * box[0], y + row * box[1], color, glows);
+    flags = before;
+    tying = false;
+    tied = undefined;
+  };
+
   const craft = (agent: VisibleAgent, name: CraftType, x: number, y: number) => {
+    if (agent.rescue) {
+      rescueBoat(agent, agent.rescue, x, y);
+      return;
+    }
     const { paint = 0, lamps, turnSignal, beacon } = agent;
     const id = idOf(agent);
     let lit: Lamps | undefined;
@@ -1647,13 +1677,16 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     x: number,
     y: number,
   ) => {
-    const { length, width } = VEHICLES[name];
+    const { length, width } = agent.rescue
+      ? hullOf(Math.atan2(fy, fx), [wide, tall])
+      : VEHICLES[name];
     const own = ownOf(idOf(agent), 23);
     const goes = !agent.parked && restOf(agent, time) < HALT;
     const speed = agent.speed ?? (goes ? WADING.unknown : 0);
     const [ahead, right] = [[fx / box[0], fy / box[1]] as const, [rx / box[0], ry / box[1]] as const]; // prettier-ignore
     stir(wakeOf({ length, width, speed, deep, own, time }, ahead, right, size), x, y);
-    if (size > WADING.whole || at >= count) return;
+    // No water gets into a boat.
+    if (size > WADING.whole || at >= count || agent.rescue) return;
     // It takes the place of the vehicle's own characters, wherever those have been put.
     body = true;
     const over = lapsOver(drawn[at]!, deep, Math.floor(own * 2 ** 31), time);

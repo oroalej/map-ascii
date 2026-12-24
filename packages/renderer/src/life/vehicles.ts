@@ -122,7 +122,8 @@ export type CraftType =
   | AnimalCraft
   | EmergencyCraft
   | PeddlerCraft
-  | ServiceCraft;
+  | ServiceCraft
+  | RescueCraft;
 
 export type PeddlerCraft = 'box-cart' | 'fry-cart' | 'flatbed-cart';
 export const PEDDLER_GLYPHS = ['\uE0C9', '\uE0CA', '\uE0CB'] as const;
@@ -136,6 +137,9 @@ export type EmergencyCraft = 'ambulance' | 'police' | 'firetruck';
 /** What the city's own crews drive: the garbage truck (life/garbage-round.ts), the roller that presses
  * down a repaired road (life/road-repair.ts), and the truck of who mends a line (life/line-repair.ts). */
 export type ServiceCraft = 'garbagetruck' | 'roller' | 'linetruck';
+
+/** The boat that fetches people out of flooded streets (life/rescue-boat.ts). */
+export type RescueCraft = 'rescueboat';
 
 /**
  * What a farmer leads along a field (life/simulate.ts `Gatherer`): a carabao, or in some crop
@@ -481,6 +485,18 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     mini: ['▪', '▪'],
     // Handles trailing to the farmer, the engine on two wide wheels in front; no lights.
     plan: ['D....DD.', '.DDBBBBB', 'D....DD.'],
+  },
+  rescueboat: {
+    // Drawn with whoever is aboard, at any size (drawings/rescue-boat.ts).
+    height: 0.6,
+    length: 5,
+    width: 1.7,
+    speed: 0,
+    paints: [P.orange],
+    mini: ['◊', '◊'],
+    // Three benches in an open hull, pointed at the bow.
+    plan: ['.BBBBBB..', 'BADRDADBH', '.BBBBBB..'],
+    fine: FINE_PLANS.rescueboat,
   },
 };
 

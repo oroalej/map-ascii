@@ -1,0 +1,207 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
+import { floodOverMap, type Flood } from './flood';
+import { LifeBuilder, LifeLine } from './geometry';
+import { bodiesOverlap, type Point } from './occupancy';
+import type { LngLatBounds } from './procession';
+import { RESCUE, type RescueBoat } from './rescue-boat';
+import { LifeWorld, type LifeEnv, type Mover, type TileLife, type VisibleAgent } from './simulate';
+import { left } from './testing/continuity';
+import { hollowAt } from './testing/hollow';
+import { VEHICLES } from './vehicles';
+
+const pm = 1 / metersPerUnit(left);
+/** A street that runs east, 8 m wide, with houses along both sides, m. */
+const STREET = 200;
+const at = (x: number, y: number) => ({ x: x * pm, y: y * pm });
+const place = ({ lng, lat }: { lng: number; lat: number }): Point => {
+  const { x, y } = lngLatToTile(left, lng, lat);
+  return { x: x / pm, y: y / pm };
+};
+const bounds = (x0: number, x1: number): LngLatBounds => {
+  const [west, north] = tileToLngLat(left, at(x0, STREET - 40));
+  const [east, south] = tileToLngLat(left, at(x1, STREET + 40));
+  return [west, south, east, north];
+};
+const VIEW = bounds(200, 330);
+
+let world: LifeWorld;
+let life: TileLife;
+let flood: Flood;
+let view: LngLatBounds;
+
+beforeEach(() => {
+  const b = new LifeBuilder();
+  b.line([at(-15, STREET), at(620, STREET)], LifeLine.roadMid, 8);
+  for (let x = 180; x < 360; x += 24)
+    for (const [y0, y1] of [
+      [188, 180],
+      [212, 220],
+    ] as const)
+      b.area('blocked', [[at(x, y0), at(x + 9, y0), at(x + 9, y1), at(x, y1), at(x, y0)]], false);
+  world = new LifeWorld(undefined, undefined, undefined, true);
+  world.sync([{ key: 'town', tile: left, life: b.finish() }]);
+  life = world.resident('town')!;
+  life.movers.length = life.gatherers.length = life.stalls.length = life.parked.length = 0;
+  life.flocks.length = life.pending.length = 0;
+  flood = hollowAt(left, at(265, STREET));
+  view = VIEW;
+});
+
+const DT = 0.1;
+const see = () => world.visible(19.5, 1, tileToLngLat(left, at(265, STREET)), undefined, view);
+const boatIn = (agents: VisibleAgent[]) => agents.find((a) => a.vehicle === 'rescueboat');
+function step(env: Partial<LifeEnv> = {}) {
+  world.step(DT, undefined, 19.5, undefined, undefined, {
+    ...{ rain: 1, minutes: 600, storms: true, flood },
+    ...env,
+  });
+  return see();
+}
+
+/** Where it is and which way its bow points, m. */
+const poseOf = (boat: VisibleAgent) => {
+  const [a, b] = [place(boat), place({ lng: boat.ahead![0], lat: boat.ahead![1] })];
+  return { ...a, hx: b.x - a.x, hy: b.y - a.y };
+};
+/** Steps until something is so, for so many s at most; returns for how long. */
+function until(
+  seconds: number,
+  so: (boat: VisibleAgent | undefined, all: VisibleAgent[]) => boolean,
+) {
+  for (let s = 0; s < seconds; s += DT) {
+    const all = step();
+    if (so(boatIn(all), all)) return s;
+  }
+  return Infinity;
+}
+const aboard = (boat: VisibleAgent | undefined) => boat?.rescue?.seats.length;
+const isWading = ({ fieldLabel }: VisibleAgent) =>
+  !!fieldLabel?.includes('Waiting for the rescue boat');
+/** A vehicle that stands in the street or drives along it, m. */
+function drives(x: number, speed: number, hx: 1 | -1 = 1): Mover {
+  const m: Mover = {
+    ...{ kind: 'vehicle', vehicle: 'truck', line: 0, dir: hx, hx, hy: 0 },
+    ...{ speed: speed * pm, v: speed * pm, lane: 0, paint: 0, pause: 0, rank: 0 },
+    ...at(x, STREET),
+    ...(hx > 0 ? { from: 0, d: (x + 15) * pm } : { from: 1, d: (620 - x) * pm }),
+  };
+  life.movers.push(m);
+  return m;
+}
+
+describe('whether there is one', () => {
+  it('takes a storm, and water deep enough', () => {
+    const none = (env: Partial<LifeEnv>) => {
+      for (let i = 0; i < 40; i++) expect(boatIn(step(env))).toBeUndefined();
+    };
+    none({ storms: undefined });
+    none({ flood: undefined });
+    // Hardly any water.
+    none({ flood: { ...flood, level: 0.02, lowlands: [] } });
+  });
+
+  it('goes with the water, and with the storms', () => {
+    until(5, (boat) => !!boat);
+    expect(boatIn(step({ flood: undefined }))).toBeUndefined();
+    until(5, (boat) => !!boat);
+    expect(boatIn(step({ storms: undefined }))).toBeUndefined();
+  });
+
+  it('is one for the street in view, on its way already where nobody has looked yet', () => {
+    until(5, (boat) => !!boat);
+    const boats = see().filter(({ vehicle }) => vehicle === 'rescueboat');
+    expect(boats).toHaveLength(1);
+    expect(boats[0]!.fieldLabel).toBeUndefined();
+    expect(aboard(boats[0])).toBe(2);
+    expect(Math.abs(place(boats[0]!).x - 265)).toBeLessThan(RESCUE.before + 3);
+    // Out of the view it is still there for a little, and then no more.
+    view = bounds(500, 600);
+    expect(until(5, (boat) => !!boat)).toBe(Infinity);
+    expect(world.outings.idle).toBe(true);
+  });
+
+  it('is nowhere that something stands in the street', () => {
+    for (let x = 210; x < 330; x += 20)
+      life.parked.push({
+        ...{ ...at(x, STREET), hx: 1, hy: 0, vehicle: 'car', paint: 0, rank: 0, side: 1 },
+      } as unknown as TileLife['parked'][number]);
+    expect(until(5, (boat) => !!boat)).toBe(Infinity);
+  });
+});
+
+describe('its way', () => {
+  it('fetches people at a house, takes them to where the street is dry, and goes back', () => {
+    const over = floodOverMap(flood);
+    const seats: number[] = [];
+    let [waded, home] = [0, 0];
+    let before: ReturnType<typeof poseOf> | undefined;
+    for (let s = 0; s < 200; s += DT) {
+      const all = step();
+      const boat = boatIn(all);
+      if (!boat) continue;
+      const pose = poseOf(boat);
+      // It goes at a walk, without a jump, turns slowly, and stays in the water and on the street.
+      if (before) {
+        expect(Math.hypot(pose.x - before.x, pose.y - before.y)).toBeLessThan(0.18);
+        expect(pose.hx * before.hx + pose.hy * before.hy).toBeGreaterThan(0.995);
+      }
+      expect(over(boat.lng, boat.lat)).toBeGreaterThan(0.05);
+      expect(Math.abs(pose.y - STREET)).toBeLessThan(4 - 0.85);
+      before = pose;
+      waded += +all.some(isWading);
+      home += +all.some(({ fieldLabel }) => !!fieldLabel?.includes('off the rescue boat'));
+      if (seats.at(-1) !== aboard(boat)) seats.push(aboard(boat)!);
+    }
+    expect(Math.min(waded, home)).toBeGreaterThan(20);
+    // Two were in it, more got in, all got off at its end, and it has fetched others since.
+    expect(seats[0]).toBe(2);
+    expect(seats[1]).toBeGreaterThan(2);
+    expect(Math.max(...seats)).toBeLessThanOrEqual(RESCUE.seats);
+    expect(seats.lastIndexOf(0)).toBeGreaterThan(1);
+    expect(seats.lastIndexOf(0)).toBeLessThan(seats.length - 1);
+  });
+
+  it('waits behind whoever stands in its way, and then turns back', () => {
+    until(5, (boat) => !!boat);
+    const { x, hx } = poseOf(boatIn(see())!);
+    const truck = drives(x + 12 * Math.sign(hx), 0);
+    truck.pause = Infinity;
+    truck.v = 0;
+    const gap = () => Math.abs(place(boatIn(see())!).x - truck.x / pm);
+    let least = Infinity;
+    const turned = until(60, (boat) => {
+      least = Math.min(least, gap());
+      return poseOf(boat!).hx * hx < -0.9;
+    });
+    expect(least).toBeGreaterThan(5);
+    expect(turned).toBeLessThan(60);
+  });
+
+  it('has people in it who wave at whoever clicks on them', () => {
+    until(5, (boat) => !!boat);
+    const boat = boatIn(see())!;
+    expect(boat.rescue!.waves).toBeUndefined();
+    const { rescue } = world as unknown as { rescue: RescueBoat };
+    const { owner } = rescue.body()!;
+    expect(rescue.wave({})).toBeUndefined();
+    expect(rescue.wave(owner)).toEqual({ mood: 'wave', temper: 0 });
+    expect(boatIn(step())!.rescue!.waves).toBe(true);
+    expect(until(5, (one) => !one!.rescue!.waves)).toBeCloseTo(RESCUE.waves, 0);
+  });
+});
+
+it('and whoever drives make room for each other', () => {
+  until(5, (boat) => !!boat);
+  const { x, hx } = poseOf(boatIn(see())!);
+  const truck = drives(x + 40 * Math.sign(hx), 5, -Math.sign(hx) as 1 | -1);
+  const { length, width } = VEHICLES.rescueboat;
+  const past = until(40, (boat) => {
+    const pose = poseOf(boat!);
+    expect(life.movers).toContain(truck);
+    const [body] = life.groundBodies(truck);
+    expect(bodiesOverlap({ ...pose, length, width }, body!, 0)).toBe(false);
+    return (truck.x / pm - pose.x) * hx < -6;
+  });
+  expect(past).toBeLessThan(40);
+});

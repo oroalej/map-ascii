@@ -240,6 +240,7 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   rowboat: 'paddle',
   baroto: 'paddle',
   voyador: 'paddle',
+  rescueboat: 'paddle',
 };
 /** The side of the nearest rooster that is drawn, if one is: whoever sees it expects that one to crow. */
 function sideOfRooster(s: Surroundings): number | null {

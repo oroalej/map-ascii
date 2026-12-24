@@ -34,6 +34,7 @@ import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows'
 import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import { Branches, type FallenBranch } from './branches';
+import { RescueBoat, type RescueLook } from './rescue-boat';
 import { groundFor } from './branch-spots';
 import { LineRepair, type Boom } from './line-repair';
 import { WADE, type Flood } from './flood';
@@ -10718,6 +10719,8 @@ export type VisibleAgent = {
   boom?: Boom;
   /** What a storm broke off a tree, with `prop: 'branch'`. */
   branch?: FallenBranch;
+  /** Who is in a rescue boat, with `vehicle: 'rescueboat'`. */
+  rescue?: RescueLook;
   beacon?: Beacon;
   /** Source provenance, stable through holds; only ordinary mapped person movers set this. */
   mappedPersonMover?: boolean;
@@ -11631,6 +11634,7 @@ export class LifeWorld {
               },
               agent: (target, tap) =>
                 this.kites.wave(target.owner) ??
+                this.rescue.wave(target.owner) ??
                 this.tapAnimal(target, tap, zoom) ??
                 this.tapAgent(target, minutes, zoom, rain),
               signal: (tap) => this.tapSignal(tap),
@@ -12016,6 +12020,13 @@ export class LifeWorld {
           !life.visibleMover(m, this.lastLevels, this.lastCrowd),
       ),
     narrows: this.narrows,
+    outings: this.outings,
+  });
+  /** The boat that goes up and down a flooded street. */
+  private readonly rescue = new RescueBoat({
+    ...this.onFoot,
+    tiles: () => this.tiles.values(),
+    out: (life, m) => life.visibleMover(m, this.lastLevels, this.lastCrowd),
     outings: this.outings,
   });
   /** Whoever comes to a vendor the visitor asked to call. */
@@ -12780,6 +12791,7 @@ export class LifeWorld {
     this.greeting?.clear();
     this.repair.clear();
     this.branches.clear();
+    this.rescue.clear();
     this.service.clear();
     this.eventTaps?.clear();
     this.eventTaps = undefined;
@@ -14136,6 +14148,9 @@ export class LifeWorld {
         for (const { token, body } of cached.spans) occupied.set(token, [body]);
       }
     }
+    const boat = this.rescue.body();
+    if (boat && (!region || region.has(boat.life)))
+      occupied.set(boat.owner, [toRef(origin(boat.life), boat.body)]);
     if (buildStart !== undefined)
       this.profiler!.add('clearanceBuild', this.profiler!.time() - buildStart);
     const physicalSample = (
@@ -15461,6 +15476,7 @@ export class LifeWorld {
     this.greeting?.step(clamped, env, zoom);
     this.repair.step();
     this.branches.step(clamped, env, zoom, gustAt);
+    this.rescue.step(clamped, env, zoom);
     section('stepPeddlers');
     if (this.profiler)
       for (const [key, life] of this.tiles)
@@ -16811,6 +16827,7 @@ export class LifeWorld {
       this.works?.show(result, zoom, bounds);
       this.repair.show(result, zoom, bounds, maxAgents);
       this.branches.show(result, zoom, bounds, maxAgents);
+      this.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
       const admitted = inspection?.finish(result) ?? result;
       diagnostics?.admitted(admitted);
       tapOwners?.finish(admitted);
@@ -16855,6 +16872,7 @@ export class LifeWorld {
     this.works?.show(result, zoom, bounds);
     this.repair.show(result, zoom, bounds, maxAgents);
     this.branches.show(result, zoom, bounds, maxAgents);
+    this.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
     const admitted = inspection?.finish(result, true) ?? result;
     diagnostics?.admitted(admitted);
     tapOwners?.finish(admitted);
