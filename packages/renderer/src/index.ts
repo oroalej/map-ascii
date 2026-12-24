@@ -1699,6 +1699,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       agents,
       cursor,
       tiles: lifeInputs,
+      river: restRiver,
       read: classRead,
       fixtures: shownFixtures(),
       lit: lampsShown,
@@ -2669,11 +2670,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** How high the rivers stand in the cells, and whether those are to be drawn again for them. */
   let cellRiver = 0;
   let riverDirty = false;
+  /** And where they came to rest last, in steps: those who keep to their edges go by that. */
+  let restRiver = 0;
   let turning: { from: YearNow; to: YearNow; at: number } | undefined;
   let natureSet = false;
   /** Show the year so; `arrived` where it stays, and is not on its way. */
   const showNature = (next: YearNow, arrived: boolean) => {
     nature = next;
+    if (arrived) restRiver = Math.round(next.river / RIVER_STEP) * RIVER_STEP;
     // The rivers' banks are in the cells, which follow in steps and where there are any.
     const { region = [], tiles = [] } = roadLayers ?? {};
     if (

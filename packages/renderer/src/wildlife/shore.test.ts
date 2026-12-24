@@ -88,3 +88,41 @@ it('says whether its tiles are others', () => {
   expect(shore.update([one, two])).toBe(true);
   expect(shore.update([])).toBe(true);
 });
+
+it('goes by the bed that a low river leaves dry, and tells what a high one covers', () => {
+  const river = riverOn({ wide: 40 });
+  const shore = new Shore();
+  expect(shore.update([river.tile])).toBe(true);
+  expect(shore.update([river.tile], -1)).toBe(true);
+  expect(shore.update([river.tile], -1)).toBe(false);
+  const drawn = river.landAt(-1);
+  const seen = { water_river: 0, river_bed: 0, grass: 0 };
+  for (let i = 0; i < 400; i++) {
+    // The tile ends some 70 m to the east, and what is there is the next one's to say.
+    const [east, south] = [-125.3 + ((i * 37) % 190), -24.2 + ((i * 7) % 48)];
+    const is = drawn(east, south) as keyof typeof seen;
+    seen[is]++;
+    expect(shore.wet(placeAt(east, south))).toBe(is === 'water_river');
+    expect(shore.bare(placeAt(east, south))).toBe(is === 'river_bed');
+    // Across it, from the water to where that ends.
+    const across = shore.reach(placeAt(east, south), [0, 1], 90);
+    expect(!!across).toBe(is === 'water_river');
+    if (!across) continue;
+    for (const [end, out] of [
+      [across[0], -1],
+      [across[1], 1],
+    ] as const) {
+      expect(drawn(east, south - end + 0.05 * out)).toBe('water_river');
+      expect(drawn(east, south - end - 0.15 * out)).toBe('river_bed');
+    }
+  }
+  for (const count of Object.values(seen)) expect(count).toBeGreaterThan(20);
+
+  // Over its banks it is no place for anybody, though there is water.
+  shore.update([river.tile], 1);
+  expect(shore.wet(placeAt(0, 19))).toBe(true);
+  expect(shore.wet(placeAt(0, 21))).toBe(false);
+  expect(shore.floods(placeAt(0, 21))).toBe(true);
+  expect(shore.floods(placeAt(0, 32))).toBe(false);
+  expect(shore.reach(placeAt(0, 4), [0, 1], 90)![0]).toBeCloseTo(-16, 1);
+});

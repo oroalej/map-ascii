@@ -1,12 +1,15 @@
 /**
  * Where the water of the tiles on screen ends, and what crosses it (wildlife/fishing-spots.ts): by the
- * mapped shapes themselves, which reach further than the screen does and are the same at every zoom.
+ * mapped shapes themselves, which reach further than the screen does and are the same at every zoom,
+ * less the bed that a low river leaves dry (life/river-level.ts). What a high one covers beside it
+ * doesn't count: nobody lies down on a lawn, or throws a net on it.
  */
 import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
 import { flatAreasOf } from '../life/areas';
 import { LifeLine, type LifeGeometry } from '../life/geometry';
+import { isBed, isFlooded } from '../life/river-level';
 import type { LifeTile } from '../life/simulate';
-import { EXTENT, tileToLngLat } from '../raster/tile-space';
+import { EXTENT, lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import type { LngLat } from './scene';
 
 /** West, south, east, north. */
@@ -29,6 +32,8 @@ const CROSSES: ReadonlySet<number> = new Set([
 ]);
 /** Two shapes of water that come this close to each other are one, m: a tile's edge runs between them. */
 const SEAM = 0.6;
+/** How closely a low river's edge is looked for, m, and how often what is left of that is halved. */
+const FEELS = { step: 1, halves: 4 } as const;
 
 const boxOf = (points: readonly LngLat[]): Box => [
   Math.min(...points.map(([lng]) => lng)),
@@ -133,12 +138,18 @@ function basinOf(tile: LifeTile): Basin {
 export class Shore {
   private tiles: readonly LifeTile[] = [];
   private basins: readonly Basin[] = [];
+  private river = 0;
 
-  /** Whether they are others than the last ones. */
-  update(tiles: readonly LifeTile[]): boolean {
-    const old = this.tiles;
+  /** Whether they are others than the last ones, or how high the rivers stand (`WildScene.river`). */
+  update(tiles: readonly LifeTile[], river = 0): boolean {
+    const [old, last] = [this.tiles, this.river];
     this.tiles = tiles;
-    if (tiles.length === old.length && tiles.every(({ life }, i) => life === old[i]!.life))
+    this.river = river;
+    if (
+      river === last &&
+      tiles.length === old.length &&
+      tiles.every(({ life }, i) => life === old[i]!.life)
+    )
       return false;
     this.basins = tiles.map(basinOf);
     return true;
@@ -148,13 +159,54 @@ export class Shore {
     return this.basins.some(({ box }) => holds(box, at));
   }
   wet(at: LngLat): boolean {
-    return this.basins.some(({ waters }) => waters.some((water) => within(water, at)));
+    return (
+      this.basins.some(({ waters }) => waters.some((water) => within(water, at))) && !this.bare(at)
+    );
+  }
+  /** Whether a place in the river's bed is dry, for it is low. */
+  bare(at: LngLat): boolean {
+    return this.river < 0 && this.banks(at, isBed);
+  }
+  /** Whether a place beside the river is under water, for it is high. */
+  floods(at: LngLat): boolean {
+    return this.river > 0 && this.banks(at, isFlooded);
+  }
+  /** What a tile's banks do may reach into the next one. */
+  private banks([lng, lat]: LngLat, are: typeof isBed): boolean {
+    return this.tiles.some(({ tile, life: { banks } }) => {
+      if (!banks) return false;
+      const { x, y } = lngLatToTile(tile, lng, lat);
+      return are(banks, x, y, this.river);
+    });
   }
   /**
    * How far the water reaches on a line through a place, m, behind it (less than 0) and ahead, but no
    * more than `far` m: undefined on land. `way` is a step of one meter east and north.
    */
-  reach(
+  reach(at: LngLat, way: readonly [number, number], far: number): [number, number] | undefined {
+    const whole = this.mapped(at, way, far);
+    if (!whole || this.river >= 0) return whole;
+    if (this.bare(at)) return undefined;
+    const { from } = localMetricProjection([...at]);
+    const bare = (off: number) => this.bare(from([way[0] * off, way[1] * off]));
+    return whole.map((end) => {
+      const [most, sense] = [Math.abs(end), Math.sign(end)];
+      let [wet, next] = [0, 0];
+      do {
+        wet = next;
+        if (wet >= most) return end;
+        next = Math.min(most, wet + FEELS.step);
+      } while (!bare(sense * next));
+      for (let i = 0; i < FEELS.halves; i++) {
+        const middle = (wet + next) / 2;
+        if (bare(sense * middle)) next = middle;
+        else wet = middle;
+      }
+      return sense * wet;
+    }) as [number, number];
+  }
+  /** The same of a river that is up to its banks. */
+  private mapped(
     [lng, lat]: LngLat,
     [x, y]: readonly [number, number],
     far: number,
