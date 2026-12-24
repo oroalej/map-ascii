@@ -62,7 +62,7 @@ describe('annual season calendars', () => {
   });
   it('takes the moment of the season under way, else of the next one to come', () => {
     const season = (id: string) => cityPack.life.seasons.find((s) => s.id === id)!;
-    const on = (id: string, year: number, month: number, day: number) => {
+    const on = (id: string, [year, month, day]: readonly [number, number, number]) => {
       const shown = seasonMoment(season(id) as SeasonConfig, epochDay(year, month, day))!;
       return new Date(shown * 86_400_000).toISOString().slice(0, 10);
     };
@@ -79,7 +79,7 @@ describe('annual season calendars', () => {
       ['all-saints', [2026, 11, 2], '2026-11-01'],
       ['all-saints', [2026, 11, 3], '2027-11-01'],
     ] as const)
-      expect(on(id, ...now), `${id} ${now.join('-')}`).toBe(day);
+      expect(on(id, now), `${id} ${now.join('-')}`).toBe(day);
     expect(seasonMoment({ window: winter }, epochDay(2026, 12, 24))).toBeUndefined();
     // Four years to the next one, or eight.
     const leap = { from: { month: 2, day: 29 }, to: { month: 2, day: 29 } };
