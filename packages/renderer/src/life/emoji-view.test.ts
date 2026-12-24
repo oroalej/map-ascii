@@ -3,7 +3,7 @@ import { classId } from '../classes';
 import type { ReadRect } from '../readback';
 import { CellBit } from './config';
 import { CueReadback } from './cue-readback';
-import { EmojiController, type EmojiInView } from './emoji-view';
+import { EmojiController, moodOf, type EmojiInView } from './emoji-view';
 import { SpeechController, type SpeechFrame, type SpeechInView } from './speech';
 import type { VisibleAgent } from './simulate';
 
@@ -376,6 +376,19 @@ describe('production cue wrappers', () => {
       if (delay <= 200) expect(emojiProgress).toBe(true);
     },
   );
+});
+
+it('tells who has the mood, which their words depend on', () => {
+  const cue = { id: 'c', mood: 'happy', order: 0 } as const;
+  const [adult, child] = (['adult', 'child'] as const).map((figure) => ({
+    people: [{ figure } as NonNullable<VisibleAgent['people']>[number]],
+  }));
+  expect(moodOf(adult!, { ...cue, subject: 'person' })).toMatchObject({ figure: 'adult' });
+  expect(moodOf(child!, { ...cue, subject: 'person' })).toMatchObject({ figure: 'child' });
+  const driver = { ...cue, subject: 'driver' } as const;
+  expect(moodOf({ vehicle: 'jeepney' }, driver)).toEqual({ ...driver, ride: 'jeepney' });
+  for (const subject of ['dog', 'cat', 'bird'] as const)
+    expect(moodOf(adult!, { ...cue, subject })).toEqual({ ...cue, subject });
 });
 
 it('leaves out whoever the visitor carries, until they stand there again', () => {

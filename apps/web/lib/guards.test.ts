@@ -3,11 +3,12 @@ import {
   CityProcessions,
   SearchIndexFile,
   SubdivisionAreas,
+  voicesOf,
 } from '@atlas/shared/schemas';
 import { PROCESSION_DEFAULTS } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { isCityMeta, isCityProcessions, isSearchIndexFile, isSubdivisionAreas } from './guards';
-import { isCityEmergency, isCityHistory } from './guards';
+import { isCityEmergency, isCityHistory, isVoices } from './guards';
 import { historyFixture } from '../components/history-fixtures.test-utils';
 import { emergencyFixture } from '../components/emergency-fixtures.test-utils';
 
@@ -343,5 +344,19 @@ describe('isCityHistory', () => {
       { ...historyFixture, builtUp: { years: [1990], west: 0, north: 1, cell: 0.1, rows: '0' } },
     ])
       expect(isCityHistory(bad)).toBe(false);
+  });
+});
+
+describe('isVoices', () => {
+  const voices = JSON.parse(JSON.stringify(voicesOf(undefined, undefined))) as object;
+  it('accepts what the bubbles say, even with nothing but emoji', () => {
+    expect(isVoices(voices)).toBe(true);
+  });
+  it('rejects a missing file and one without any of its parts', () => {
+    expect(isVoices(null)).toBe(false);
+    for (const key of Object.keys(voices))
+      expect(isVoices({ ...voices, [key]: undefined }), key).toBe(false);
+    expect(isVoices({ ...voices, words: {} })).toBe(false);
+    expect(isVoices({ ...voices, lines: [] })).toBe(false);
   });
 });

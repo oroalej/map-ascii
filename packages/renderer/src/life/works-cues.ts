@@ -322,7 +322,7 @@ export class WorksCues {
     const all = ambientPool(
       {
         ...{ owner: { rank }, subject: 'person', figure: child ? 'child' : 'adult' },
-        ...{ eligible: true, speaking: false },
+        ...{ eligible: true, speaking: false, busy },
       },
       env,
     );

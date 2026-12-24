@@ -2244,9 +2244,48 @@ const StreetWorks = z
       .optional(),
   })
   .refine((works) => Object.values(works).some(Boolean), 'no work at all');
+const PackId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'expected a kebab-case id');
+const TransitRoutes = z
+  .strictObject({
+    ends: z
+      .array(
+        z.strictObject({
+          id: PackId,
+          at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+          source: Source,
+        }),
+      )
+      .min(2)
+      .max(40),
+    lines: z
+      .array(
+        z.strictObject({
+          id: PackId,
+          modes: z.array(z.enum(TRANSIT_MODES)).min(1),
+          ends: z.tuple([PackId, PackId]),
+          source: Source,
+        }),
+      )
+      .min(1)
+      .max(40),
+  })
+  .superRefine(({ ends, lines }, ctx) => {
+    const known = new Set(ends.map(({ id }) => id));
+    if (known.size !== ends.length || new Set(lines.map(({ id }) => id)).size !== lines.length)
+      ctx.addIssue({ code: 'custom', message: 'duplicate route or end id' });
+    lines.forEach((line, i) => {
+      if (line.ends[0] === line.ends[1] || line.ends.some((id) => !known.has(id)))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lines', i, 'ends'],
+          message: 'a route goes between two different known ends',
+        });
+    });
+  });
 
 export const CityLife = z
   .strictObject({
+    routes: TransitRoutes.optional(),
     peddlers: z
       .array(Peddler)
       .max(8)

@@ -76,15 +76,18 @@ test('naga: natural moment speech appears at the reported monument view', async 
     .poll(
       () =>
         bubbles.evaluateAll(
-          (elements, { nativeCode, lines }) =>
+          (elements, { nativeCode, wordings }) =>
             elements.some((element) => {
               const nativeText = element.querySelector(`[lang="${nativeCode}"]`)?.textContent;
               const translatedText = element.querySelector('[lang="en"]')?.textContent;
-              return lines.some(
+              return wordings.some(
                 (entry) => entry[nativeCode] === nativeText && entry.en === translatedText,
               );
             }),
-          { nativeCode: catalog.native.code, lines: catalog.exchanges.flatMap((e) => e.lines) },
+          {
+            nativeCode: catalog.native.code,
+            wordings: catalog.exchanges.flatMap((e) => [...e.lines, ...(e.also ?? []).flat()]),
+          },
         ),
       { timeout: 30_000 },
     )

@@ -146,8 +146,10 @@ describe('what people at the street works say', () => {
     const faces = bubbles(cuesOf([]), (clock) => frameOf(clock, [worker(1, 'dig')]), 900);
     for (const [i, { from }] of faces.entries())
       if (i) expect(from - faces[i - 1]!.from).toBeGreaterThan(WORKS_CUES.still - 0.05);
-    // Whoever only stands there on a fair day has nothing to show for it.
-    expect(bubbles(cuesOf(), (clock) => frameOf(clock, [worker(1, 'lean')]))).toEqual([]);
+    // Whoever only stands there has the small moods of anybody, and none of work.
+    const idle = whats(bubbles(cuesOf([]), (clock) => frameOf(clock, [worker(1, 'lean')]), 900));
+    expect(idle).toContain('phone');
+    expect(idle).not.toContain('working');
   });
 });
 

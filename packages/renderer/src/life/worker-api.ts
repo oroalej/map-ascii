@@ -13,7 +13,7 @@ import type {
   RuntimeStreetWorks,
   RuntimeWaving,
 } from '@atlas/shared';
-import type { DialogueChoice, GreetingPeriods } from '@atlas/shared';
+import type { DialogueChoice, GreetingPeriods, RuntimeRoutes } from '@atlas/shared';
 import { FrameProfiler, type ProfileSample } from '../profile';
 import { placeGrid, metersPerCssPx } from '../grid';
 import { gustOverMap, type CarriedGusts } from './gusts';
@@ -114,6 +114,7 @@ export type LifeInit = {
   emojiObserver?: boolean;
   dialogue?: readonly DialogueChoice[];
   periods?: Readonly<GreetingPeriods>;
+  routes?: RuntimeRoutes;
   traffic?: TrafficMix;
   processions: readonly ProcessionRoute[];
   profiling?: boolean;
@@ -131,6 +132,7 @@ export function configureLifeWorld(
     | 'processions'
     | 'seasons'
     | 'shopSchedule'
+    | 'routes'
     | 'folklore'
     | 'emergencyConfig'
     | 'emergency'
@@ -146,6 +148,7 @@ export function configureLifeWorld(
   world.setShopSchedule(options.shopSchedule);
   // A street that is dug up is so from the start; nobody is to see it happen.
   world.setWorks(options.works);
+  world.setRoutes(options.routes);
   // Before the first of them comes, or they would be somewhere else a moment later.
   world.setFarmland(options.farmland);
   const stages = new LifeStages([

@@ -12,6 +12,7 @@ import {
   City,
   contentSchemas,
   dialogueCatalog,
+  moodWords,
   FirstSeen,
   historyMoments,
   HistoryScenes,
@@ -20,6 +21,7 @@ import {
   TilesLock,
   type HistoryMoments,
   type HistoryTimeline,
+  type MoodWordsFile,
 } from '@atlas/shared/schemas';
 import type { z } from 'zod';
 
@@ -57,6 +59,7 @@ export type CityPack = {
   city: City;
   content: ContentBundle;
   dialogue?: DialogueCatalog;
+  moodWords?: MoodWordsFile;
   tilesLock?: TilesLock;
   /**
    * The year timeline (`history/`): the sourced past, the events and buildings it visits, what
@@ -291,6 +294,31 @@ export async function loadCityPacks(
     const dialogue = (await exists(dialoguePath))
       ? await readValid(dialoguePath, dialogueCatalog(city.languages), toFile(dialoguePath), errors)
       : undefined;
+    const wordsPath = join(dir, 'mood-words.json');
+    const words = (await exists(wordsPath))
+      ? await readValid(wordsPath, moodWords(city.languages), toFile(wordsPath), errors)
+      : undefined;
+    if (words && !(await exists(dialoguePath)))
+      errors.push({
+        file: toFile(wordsPath),
+        message: 'nobody says these words in a city without a dialogue.json',
+      });
+    const ends = new Set(city.life?.routes?.ends.map((end) => end.id));
+    words?.words.forEach(({ bound }, i) => {
+      if (bound && !ends.has(bound))
+        errors.push({
+          file: toFile(wordsPath),
+          message: `words.${i}.bound: no end "${bound}" in this city's life.routes`,
+        });
+    });
+    const seasons = new Set(city.life?.seasons?.map((season) => season.id));
+    for (const { id, conditions } of dialogue?.exchanges ?? [])
+      for (const season of conditions?.seasons ?? [])
+        if (!seasons.has(season))
+          errors.push({
+            file: toFile(dialoguePath),
+            message: `${id}: no season "${season}" in this city`,
+          });
     const lockPath = join(dir, 'tiles.lock.json');
     const tilesLock = (await exists(lockPath))
       ? await readValid(lockPath, TilesLock, toFile(lockPath), errors)
@@ -340,6 +368,7 @@ export async function loadCityPacks(
         city,
         content,
         ...(dialogue && { dialogue }),
+        ...(words && { moodWords: words }),
         ...(tilesLock && { tilesLock }),
         ...(timeline && {
           history: {

@@ -56,16 +56,7 @@ const climate: ClimateConfig = {
 const dialogue: RuntimeDialogueCatalog = {
   native: { code: 'bcl', label: 'Bikol' },
   translations: [{ code: 'en', label: 'English' }],
-  exchanges: [
-    {
-      id: 'chat',
-      kind: 'talk',
-      lines: [
-        { bcl: 'Kumusta ka?', en: 'How are you?' },
-        { bcl: 'Marhay man.', en: 'I am fine.' },
-      ],
-    },
-  ],
+  choices: [{ id: 'chat', kind: 'talk', turns: 2 }],
 };
 const tour: Tour = {
   id: 'tour/walk',

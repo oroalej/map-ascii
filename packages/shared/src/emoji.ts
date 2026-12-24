@@ -72,6 +72,11 @@ export const EMOJI_MOODS = [
   'dizzy',
   'zap',
   'halt',
+  'hungry',
+  'phone',
+  'laugh',
+  'curious',
+  'calling',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
 export const DRINKING_MOODS = ['cheers', 'beer'] as const;
@@ -84,6 +89,7 @@ export type SeasonEmojiEntry = {
   weight: number;
 };
 
+/** One glyph for each mood: what the bubble shows until the variants (`Voices.emoji`) have loaded. */
 export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   impatient: '😤',
   angry: '😠',
@@ -149,13 +155,18 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   dizzy: '😵',
   zap: '⚡',
   halt: '✋',
+  hungry: '🍚',
+  phone: '📱',
+  laugh: '😂',
+  curious: '🧐',
+  calling: '📣',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},
   bird: {},
   driver: { rained: '😣' },
-  dog: { angry: '💢', happy: '💕', hot: '💦', scared: '❗', bark: '💢' },
-  cat: { angry: '😾', happy: '😺', hot: '💦', scared: '🙀' },
+  dog: { angry: '💢', happy: '💕', hot: '💦', scared: '❗', bark: '💢', hungry: '🦴' },
+  cat: { angry: '😾', happy: '😺', hot: '💦', scared: '🙀', hungry: '🐟', playful: '🧶' },
 };
 export const emojiGlyph = (subject: EmojiSubject, mood: EmojiMood): string =>
   SUBJECT_GLYPHS[subject][mood] ?? MOOD_GLYPHS[mood];
