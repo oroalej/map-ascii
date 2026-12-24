@@ -28,6 +28,7 @@ import { DUCK_SHOTS } from './ducks';
 import { FIELD_SHOTS } from './fields';
 import { HAND_SHOTS } from './hands';
 import { HAWKER_SHOTS } from './hawkers';
+import { LOT_SHOTS } from './lot-shots';
 import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
 import { RIVER_SHOTS } from './river';
@@ -1675,6 +1676,7 @@ export const SHOTS: Record<MadeShot, Build> = {
   ...RIVER_SHOTS,
   ...DUCK_SHOTS,
   ...FIELD_SHOTS,
+  ...LOT_SHOTS,
 };
 
 /** One sound of a word: when, how long, and the voice that makes it. */

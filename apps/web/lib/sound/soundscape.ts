@@ -11,6 +11,7 @@ import { answer, buildingOf, landmarkSound, moodSound, type Answer } from './tap
 import { carryOf } from './carry';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
+import { Lots } from './lots';
 import { Mass } from './mass';
 import { Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
@@ -230,12 +231,14 @@ export function startSoundscape(
   const flights = new Flights();
   const flasher = new Flasher();
   const vendors = new Vendors();
+  const lots = new Lots();
   const thunder = new Thunder();
   const bats = new Bats();
   const swarms = new Swarms();
   const frogs = new Frogs();
   const hush = new Hush();
-  const cry = ({ name, level, rate, who }: Cry) => player.play(name, level, 0, rate, who);
+  const cry = ({ name, level, rate, who, delay }: Cry) =>
+    player.play(name, level, delay, rate, who);
   let frogsAbout = false;
   const playFrogs = () => {
     if (!frogsAbout || !player.running) return;
@@ -330,6 +333,7 @@ export function startSoundscape(
       player.play('flasher', level, delay, 1, take);
     for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
       say(sound, level, who);
+    lots.step(s, now / 1000).forEach(cry);
     // Whoever looks away before it comes doesn't hear it later.
     for (const { name, level, delay, rate, take } of thunder.step(s))
       player.play(

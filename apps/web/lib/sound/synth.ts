@@ -182,6 +182,8 @@ export const SHOT_NAMES = [
   'sickle',
   'quacks',
   'sweep',
+  'backBeep',
+  'carDoor',
 ] as const;
 
 export type MadeLoop = (typeof LOOP_NAMES)[number];

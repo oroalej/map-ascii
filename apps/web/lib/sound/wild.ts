@@ -4,8 +4,8 @@ import { SHOT_GAIN, swarming, type Level } from './mix';
 import type { ShotName } from './synth';
 import { atHand, clamp, closeness, fade, hearFrom, nearness, ramp } from './view';
 
-/** One sound of one animal, now; `who` always has the same take of it. */
-export type Cry = { name: ShotName; rate: number; level: Level; who?: number };
+/** One sound of one animal, now or `delay` seconds from now; `who` always has the same take of it. */
+export type Cry = { name: ShotName; rate: number; level: Level; who?: number; delay?: number };
 
 /** So few croaks, or landings, are heard at a time, s, unless a nearer frog joins in. */
 const FEW = 2;
@@ -21,8 +21,8 @@ const FAINT = 0.004;
 /** What a look tells is new only if the last one was no longer ago than this, s. */
 const STALE = 1;
 
-/** A stable share (0-1) of a frog, by which one it is. */
-const trait = (id: number, salt: number) => {
+/** A stable share (0-1) of a frog, or a car, by which one it is. */
+export const trait = (id: number, salt: number) => {
   let hash = Math.imul(Math.floor(id) ^ salt, 0x9e3779b1);
   hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
   return ((hash ^ (hash >>> 13)) >>> 0) / 4294967296;
