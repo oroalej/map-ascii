@@ -998,7 +998,10 @@ it('flies a kite and its string over the trees and roofs, with the child under t
       line: { points: [at(0, 0), at(6, 0), at(12, 0)], paints: [1], layer: string },
     }),
     agent(12, 0, { kind: 'bird', kite: { pull: 0.5 }, paint: 7 }),
-    agent(0, 0, { people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }] }),
+    agent(0, 0, {
+      kiting: true,
+      people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }],
+    }),
   ];
   for (const zoom of [17, 19, 21]) {
     const shown = draw(frameOf(party, { camera: { ...camera, zoom } }));
@@ -1128,7 +1131,7 @@ it('has a kite in the hand, or hardly off it, beside the child and never on top 
   /** What is drawn of one, within the margin that a bare one doesn't clear. */
   const inked = ({ col, row, cols, rows }: Instance, margin = 1) =>
     [col + margin, row + margin, col + cols - margin, row + rows - margin]; // prettier-ignore
-  const child = agent(0, 0, { people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }] }); // prettier-ignore
+  const child = agent(0, 0, { kiting: true, people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }] }); // prettier-ignore
   const party = (off: number, turn: number, held: boolean, x = 0) => {
     const [dx, dy] = [Math.cos(turn), Math.sin(turn)];
     const kite = { pull: 0, off, ...(held && { held }) };

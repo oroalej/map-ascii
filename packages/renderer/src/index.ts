@@ -2047,8 +2047,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 // In the past the farmland is not divided into farms (`fields`).
                 kites: kiteDay(
                   prevailing.strength,
-                  cityWeekday,
-                  options.cityLife,
                   crop && (inPast() ? crop.stage : { year, dayOfYear }),
                 ),
               },
