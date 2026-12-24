@@ -25,6 +25,7 @@ function town(streets: readonly Street[]) {
 }
 const all: Waters = {
   floats: () => true,
+  deep: () => true,
   fits: () => true,
   seen: () => true,
   near: () => true,
@@ -71,6 +72,12 @@ it('leaves out big roads, lanes, what is short, and what nobody sees', () => {
   expect(wayIn([{ points: [[0, 0], [20, 0]] }])).toBeUndefined(); // prettier-ignore
   expect(wayIn([{ points: long }], { seen: ({ x }) => x < 6 })).toBeUndefined();
   expect(wayIn([{ points: long }], { floats: () => false })).toBeUndefined();
+});
+
+it('takes a shorter one that is deep somewhere before a longer one that is not', () => {
+  const two = [{ points: [[0, 0], [90, 0]] }, { points: [[0, 50], [60, 50]] }] as const; // prettier-ignore
+  expect(wayIn(two)![0]!.y).toBeCloseTo(0, 3);
+  expect(wayIn(two, { deep: ({ y }) => y > 40 })![0]!.y).toBeCloseTo(50, 3);
 });
 
 it('ends at whatever is in the way, and takes the part that is in view', () => {

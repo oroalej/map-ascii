@@ -32,8 +32,10 @@ export const lengthOf = (channel: Channel) => (channel.length - 1) * CHANNEL.ste
 type Run = { stations: Station[]; ends: [start: string | undefined, end: string | undefined] };
 
 export type Waters = {
-  /** Whether the street is deep enough there, and the boat has room, lying that way. */
+  /** Whether the street is deep enough there, and as deep as it has to be somewhere on the way; and
+   * whether the boat has room, lying that way. */
   floats: (at: Point) => boolean;
+  deep: (at: Point) => boolean;
   fits: (at: Point, heading: Point) => boolean;
   /** Whether a place is on the screen, or near enough to it to bother. */
   seen: (at: Point) => boolean;
@@ -171,11 +173,16 @@ export function channelIn(
     for (let from = run.ends[1]; from;) from = onward(way, from, runs);
     way.reverse();
     for (let from = run.ends[0]; from;) from = onward(way, from, runs);
-    if (way.length * CHANNEL.step < CHANNEL.least || !way.some(waters.seen)) continue;
+    if (way.length * CHANNEL.step < CHANNEL.least || !way.some(waters.deep)) continue;
+    const seenOf = (some: Channel) => some.filter(waters.seen).length * CHANNEL.step;
+    // To look for whatever is in the way takes long: only where it could turn out better.
+    const wants = () => Math.max(CHANNEL.seen, (best?.seen ?? 0) + 1);
+    if (Math.min(CHANNEL.most, seenOf(way)) < wants()) continue;
     for (const channel of parted(rounded(way), waters)) {
       if (channel.length < 2 || lengthOf(channel) < CHANNEL.least) continue;
-      const seen = channel.filter(waters.seen).length * CHANNEL.step;
-      if (seen >= Math.max(CHANNEL.seen, (best?.seen ?? 0) + 1)) best = { channel, seen };
+      if (!channel.some(waters.deep)) continue;
+      const seen = seenOf(channel);
+      if (seen >= wants()) best = { channel, seen };
     }
   }
   return best?.channel;

@@ -90,6 +90,12 @@ function drives(x: number, speed: number, hx: 1 | -1 = 1): Mover {
   life.movers.push(m);
   return m;
 }
+/** One that stands there for good. */
+function stands(x: number, hx: 1 | -1 = 1) {
+  return Object.assign(drives(x, 0, hx), { pause: Infinity, v: 0 });
+}
+const { length, width } = VEHICLES.rescueboat;
+const SIZE = { length, width };
 
 describe('whether there is one', () => {
   it('takes a storm, and water deep enough', () => {
@@ -176,12 +182,23 @@ describe('its way', () => {
     expect(seats.lastIndexOf(0)).toBeLessThan(seats.length - 1);
   });
 
-  it('waits behind whoever stands in its way, and then turns back', () => {
+  it('goes round whoever stands on one side of the street', () => {
     until(5, (boat) => !!boat);
     const { x, hx } = poseOf(boatIn(see())!);
-    const truck = drives(x + 12 * Math.sign(hx), 0);
-    truck.pause = Infinity;
-    truck.v = 0;
+    const truck = stands(x + 12 * Math.sign(hx), -1);
+    const past = until(60, (boat) => {
+      const pose = poseOf(boat!);
+      expect(bodiesOverlap({ ...pose, ...SIZE }, life.groundBodies(truck)[0]!, 0)).toBe(false);
+      return (pose.x - truck.x / pm) * hx > 6;
+    });
+    expect(past).toBeLessThan(60);
+  });
+
+  it('waits behind those who shut the street, and then turns back', () => {
+    until(5, (boat) => !!boat);
+    const { x, hx } = poseOf(boatIn(see())!);
+    const truck = stands(x + 12 * Math.sign(hx));
+    stands(x + 12 * Math.sign(hx), -1);
     const gap = () => Math.abs(place(boatIn(see())!).x - truck.x / pm);
     let least = Infinity;
     const turned = until(60, (boat) => {
@@ -198,14 +215,11 @@ describe('its way', () => {
     until(90, (_, all) => all.some(isOff));
     const { x, y } = poseOf(boatIn(see())!);
     expect(Math.abs(y - STREET)).toBeGreaterThan(1.5);
-    const truck = drives(x, 0, y > STREET ? -1 : 1);
-    truck.pause = Infinity;
-    truck.v = 0;
+    const truck = stands(x, y > STREET ? -1 : 1);
     const was = poseOf(boatIn(see())!).hx;
-    const { length, width } = VEHICLES.rescueboat;
     const turned = until(20, (boat) => {
       const pose = poseOf(boat!);
-      expect(bodiesOverlap({ ...pose, length, width }, life.groundBodies(truck)[0]!, 0)).toBe(false); // prettier-ignore
+      expect(bodiesOverlap({ ...pose, ...SIZE }, life.groundBodies(truck)[0]!, 0)).toBe(false);
       return pose.hx * was < 0;
     });
     expect(turned).toBe(Infinity);
@@ -236,6 +250,25 @@ describe('its way', () => {
     expect(least).toBeGreaterThan(2.5);
   });
 
+  it('lies at the curb where the water has sunk, and goes on when it is back', () => {
+    until(5, (boat) => !!boat);
+    const full = flood;
+    const trips: ReturnType<typeof poseOf>[] = [];
+    for (let s = 0; s < 160; s += DT) {
+      flood = { ...full, level: Math.max(0, full.level - s / 200) };
+      const boat = boatIn(step());
+      if (s > 100) trips.push(poseOf(boat!));
+    }
+    const [first, last] = [trips[0]!, trips.at(-1)!];
+    expect(Math.abs(first.y - STREET)).toBeGreaterThan(1.5);
+    for (const pose of trips) {
+      expect(Math.hypot(pose.x - last.x, pose.y - last.y)).toBeLessThan(0.05);
+      expect(pose.hx * last.hx + pose.hy * last.hy).toBeGreaterThan(0.99);
+    }
+    flood = full;
+    expect(until(60, (boat) => Math.abs(poseOf(boat!).x - last.x) > 8)).toBeLessThan(60);
+  });
+
   it('has people in it who wave at whoever clicks on them', () => {
     until(5, (boat) => !!boat);
     const agents = see(),
@@ -258,12 +291,11 @@ it('and whoever drives make room for each other', () => {
   until(5, (boat) => !!boat);
   const { x, hx } = poseOf(boatIn(see())!);
   const truck = drives(x + 40 * Math.sign(hx), 5, -Math.sign(hx) as 1 | -1);
-  const { length, width } = VEHICLES.rescueboat;
   const past = until(40, (boat) => {
     const pose = poseOf(boat!);
     expect(life.movers).toContain(truck);
     const [body] = life.groundBodies(truck);
-    expect(bodiesOverlap({ ...pose, length, width }, body!, 0)).toBe(false);
+    expect(bodiesOverlap({ ...pose, ...SIZE }, body!, 0)).toBe(false);
     return (truck.x / pm - pose.x) * hx < -6;
   });
   expect(past).toBeLessThan(40);
