@@ -94,7 +94,7 @@ function layOut({ streams, mouths }: Pick<RunoffNetwork, 'streams' | 'mouths'>):
   }
   // Without a width they are only heard: the river itself answers whoever points at it.
   for (const { into, at, area } of mouths) {
-    if (into !== 'water') continue;
+    if (into === 'land') continue;
     stretches.set([...to(at), ...to(at), area, area, EARSHOT.pours, 0], end);
     end += STRIDE;
   }

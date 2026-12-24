@@ -124,10 +124,10 @@ describe('the streams that rain makes, packed', () => {
       for (const axis of [0, 1])
         expect(Math.abs(found.at[axis]! - mouth.at[axis]!)).toBeLessThanOrEqual(NEAR);
     }
-    // To the nearest five degrees.
-    const turned = network.mouths.map((mouth) => ({ ...mouth, way: 358 }));
+    // To the nearest five degrees, and into a creek as well.
+    const turned = network.mouths.map((mouth) => ({ ...mouth, into: 'creek' as const, way: 358 }));
     const { mouths } = decodeRunoff(encodeRunoff({ ...network, mouths: turned }));
-    for (const { way } of mouths) expect(way % 360).toBe(0);
+    for (const { into, way } of mouths) expect([into, way % 360]).toEqual(['creek', 0]);
   });
 
   it('keep the least ground there is, and all of it that a city drains', () => {
@@ -201,7 +201,7 @@ describe('the streams that rain makes, packed', () => {
     ['a mouth far away', inMouth(1, 0, 1e6)],
     ['a mouth that pours no way there is', inMouth(3, 0, 73)],
     ['a mouth of less than nothing', inMouth(4, 0, -1)],
-    ['a mouth into something else', inMouth(5, 0, 2)],
+    ['a mouth into something else', inMouth(5, 0, 3)],
   ])('are refused with %s', (_, bad) => {
     expect(() => decodeRunoff(bad as never)).toThrow();
     expect(isRunoffData(bad)).toBe(false);

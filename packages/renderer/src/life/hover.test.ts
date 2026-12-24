@@ -59,6 +59,26 @@ it('names a thing that nobody simulates where nobody moves, unless a label cover
   expect(f.emit).toHaveBeenLastCalledWith({ label: null, point: null });
 });
 
+it('goes on naming it until whoever passes over it is known to be seen', () => {
+  const f = fixture();
+  f.frame.thing = () => 'Rainwater (simulated)';
+  f.hover.pointer([2, 3]);
+  f.hover.update(f.frame, 0);
+  const last = () => f.emit.mock.lastCall![0].label;
+  expect(f.requests).toHaveLength(3);
+  expect(last()).toBe('Rainwater (simulated)');
+  // A crown hides them.
+  f.finish('tree');
+  f.hover.update(f.frame, 1);
+  expect(last()).toBe('Rainwater (simulated)');
+  const seen = { ...f.frame, revision: 2 };
+  f.hover.update(seen, 200);
+  expect(last()).toBe('Rainwater (simulated)');
+  f.finish();
+  f.hover.update(seen, 201);
+  expect(last()).toBe('Car (simulated)');
+});
+
 function fixture() {
   const requests: {
     rect: ReadRect;

@@ -1,6 +1,6 @@
 /**
  * Rainwater that runs down the streets to the river (SPEC.md §4 "Rainwater"): in hard rain it gathers
- * along the kerbs, follows the measured slope of the land (`CityRunoff`, step 10 of the pipeline),
+ * along the kerbs, follows the measured lie of the land (`CityRunoff`, step 10 of the pipeline),
  * grows where streets join, and pours into the water. Loaded by itself once it rains hard.
  */
 import { decodeRunoff, type RunoffData, type RunoffNetwork } from '@atlas/shared';

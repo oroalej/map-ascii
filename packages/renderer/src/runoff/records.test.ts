@@ -123,6 +123,11 @@ describe('the streams as records', () => {
     const joining = (half: number) => of(half).map(({ joins }) => joins);
     expect([...joining(TRUNK), ...joining(MAIN), ...joining(LONE)]).toEqual([0, 0, 0, 0, 0, 0]);
     expect(joining(SIDE)).toEqual([1]);
+    // Not at every bend on the way there.
+    const bent = [...streams];
+    bent[1] = stream([[-40, -80], [0, -40], [0, 0]], { half: SIDE, next: 3 }); // prettier-ignore
+    const pieces = of(SIDE, read(runoffRecords({ streams: bent, mouths: [] }, tile)));
+    expect(pieces.map(({ joins }) => joins)).toEqual([0, 1]);
   });
 
   it('lie over each other by how much they carry, and what pours out over all', () => {
@@ -153,7 +158,7 @@ describe('the streams as records', () => {
       const pieces = of(half);
       pieces.slice(1).forEach((piece, k) => meets(pieces[k]!, piece));
     }
-    // So that a wave runs on into it, whichever way it came.
+    // So that nothing of it starts anew there, whichever way it came.
     meets(of(MAIN).at(-1)!, of(TRUNK)[0]!);
     meets(of(SIDE)[0]!, of(TRUNK)[0]!);
   });
@@ -173,6 +178,17 @@ describe('the streams as records', () => {
     expect(land!.area).toEqual([1.5, 1.5]);
     expect(water!.long).toBeGreaterThan(land!.long);
     for (const { entry, exit } of poured) expect(entry).toEqual(exit);
+  });
+
+  it('end at a creek, which has no width, and go a little way along it', () => {
+    const creek: RunoffMouth = { ...mouths[0]!, into: 'creek', way: 90 };
+    const records = read(runoffRecords({ streams, mouths: [creek] }, tile));
+    const [ground, along] = records.filter(({ part }) => part !== Part.street);
+    expect([ground!.part, along!.part]).toEqual([Part.ground, Part.creek]);
+    near(ground!.to, [230, 190]);
+    near(along!.from, [230, 190]);
+    near(way(along!), [1, 0]);
+    expect(along!.long).toBeLessThan(10);
   });
 
   it('count from the bank, which is the same place for the street, the ground and the water', () => {

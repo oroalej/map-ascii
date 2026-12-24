@@ -50,13 +50,12 @@ export function runoffOf(
   const drainage = drain(graph, land, outletsAt(graph, banks, land));
   return streamsOf(graph, drainage, groundOf(graph, water, buildings), {
     heights: land,
-    pour: (node) =>
-      pourAt(graph, frame, heights, walls, node, drainage.dips.has(node) ? undefined : banks[node]),
+    pour: (node) => pourAt(graph, frame, heights, walls, node, banks[node]),
     ...(shown && { shown }),
   });
 }
 
-// The streams that hard rain makes in the streets, down the measured slope of the land
+// The streams that hard rain makes in the streets, down the measured land with its hollows filled
 export const step: Step = {
   name: '10-runoff',
   async run({ city, rawDir, buildDir, outDir }) {
@@ -75,7 +74,9 @@ export const step: Step = {
     const territory = Territory.parse(await readJson(join(buildDir, files.territory)));
     const bounds = detailBounds(city, geography.bounds, geography.regionBounds);
     const dir = join(rawDir, files.rawStreetDem);
-    const tiles = (await readdir(dir)).filter((file) => file.endsWith('.tif')).sort();
+    const tiles = (await readdir(dir).catch(() => [] as string[]))
+      .filter((file) => file.endsWith('.tif'))
+      .sort();
     const heights = smoothed(
       await readHeights(
         tiles.map((file) => join(dir, file)),

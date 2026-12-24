@@ -18,9 +18,14 @@ export type RunoffStream = {
   /** Half the street's width, m. */
   half: number;
 };
-/** Where a stream leaves its street: into a river or a creek, or over low land that has neither. */
+/**
+ * What a stream leaves its street for: open water, low land that has none, or a creek that is only a
+ * line on the map. The file has their numbers.
+ */
+const INTO = ['water', 'land', 'creek'] as const;
+/** Where a stream leaves its street. */
 export type RunoffMouth = {
-  into: 'water' | 'land';
+  into: (typeof INTO)[number];
   /** The stream that ends there; the largest, if there are more. */
   from: number;
   /** On the bank, or where it spreads; either can be some way from the street. */
@@ -39,7 +44,7 @@ export type RunoffData = {
   streams: string;
   /** Points from the last to the first, in steps of 5e-6 degrees: all east, then all north. */
   lines: string;
-  /** Six columns: stream, the way from its end to `at` (two), way, area, 1 for land. */
+  /** Six columns: stream, the way from its end to `at` (two), way, area, what it is (`INTO`). */
   mouths: string;
   source: string;
 };
@@ -124,7 +129,7 @@ export function encodeRunoff({ streams, mouths, source }: RunoffNetwork): Runoff
       const [end, to] = [steps(streams[from]!.line.at(-1)!), steps(bank)];
       const row = [place - last, to[0] - end[0], to[1] - end[1], Math.round(way / WAY)];
       last = place;
-      return [...row, inSteps(area), into === 'land' ? 1 : 0];
+      return [...row, inSteps(area), INTO.indexOf(into)];
     });
   return {
     version: 1,
@@ -194,13 +199,14 @@ export function decodeRunoff(data: RunoffData): RunoffNetwork {
   if (read !== count) throw new Error('invalid runoff lines');
   let from = 0;
   const mouths = rowsOf(unpackVarints(data.mouths), MOUTH).map((row): RunoffMouth => {
-    const [skip, x, y, way, ground, land] = row as [number, number, number, number, number, number];
+    const [skip, x, y, way, ground, what] = row as [number, number, number, number, number, number];
     from += skip;
     const end = lasts[from];
-    if (skip < 0 || !end || way < 0 || way > 360 / WAY || (land !== 0 && land !== 1))
+    const into = INTO[what];
+    if (skip < 0 || !end || way < 0 || way > 360 / WAY || !into)
       throw new Error('invalid runoff mouth');
     return {
-      into: land ? 'land' : 'water',
+      into,
       from,
       at: place(end[0] + x, end[1] + y),
       way: way * WAY,

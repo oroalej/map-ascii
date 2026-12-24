@@ -27,8 +27,9 @@ const WAYS = Array.from({ length: 24 }, (_, i): Spot => {
   return [Math.sin(turn), Math.cos(turn)];
 });
 const FEEL_M = [30, 60];
-/** How far past the edge of its street the water spreads, m. */
+/** How far past the edge of its street the water leaves it, m, and how far most of it spreads from there. */
 const VERGE_M = 6;
+const SPREAD_M = 20;
 
 export function pourAt(
   graph: StreetGraph,
@@ -38,15 +39,22 @@ export function pourAt(
   node: number,
   bank: Bank | undefined,
 ): Pour {
-  if (bank) return { into: 'water', at: frame.toLngLat(bank.at), way: intoWater(bank) };
+  if (bank) {
+    const into = bank.stretch.shape ? 'water' : 'creek';
+    return { into, at: frame.toLngLat(bank.at), way: intoWater(bank) };
+  }
   const [x, y] = graph.spots[node]!;
   const from = (way: Spot, m: number): Spot => [x + way[0] * m, y + way[1] * m];
   const height = (way: Spot) =>
     FEEL_M.reduce((sum, m) => sum + heightAt(heights, ...frame.toLngLat(from(way, m))), 0);
   const edge = Math.max(...graph.touching[node]!.map((piece) => graph.pieces[piece]!.half));
   const off = edge + VERGE_M;
-  const open = WAYS.filter((way) => !buildings.between([x, y], from(way, off)));
-  const down = (open.length ? open : WAYS)
+  const open = (m: number) => WAYS.filter((way) => !buildings.between([x, y], from(way, m)));
+  const level = FEEL_M.length * heightAt(heights, ...graph.at[node]!);
+  // Rather a little less steeply down than into a house.
+  const ways = [open(off + SPREAD_M).filter((way) => height(way) < level), open(off), WAYS];
+  const down = ways
+    .find(({ length }) => length)!
     .map((way) => ({ way, height: height(way) }))
     .reduce((low, one) => (one.height < low.height ? one : low)).way;
   return { into: 'land', at: frame.toLngLat(from(down, off)), way: bearing(down) };

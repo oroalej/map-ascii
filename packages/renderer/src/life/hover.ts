@@ -201,9 +201,11 @@ export class LifeHoverController {
       held.identity === c.identity &&
       now - held.at < validity;
     this.setInspection(holding && !['bird', 'cat', 'dog'].includes(c.agent.kind), c.agent);
-    if (this.confirmed?.key === c.key)
-      this.publish(this.confirmed.visible ? c.label : null, c.agent);
-    else this.publish(holding ? held.label : null, c.agent);
+    const label =
+      this.confirmed?.key === c.key ? this.confirmed.visible && c.label : holding && held.label;
+    if (label) this.publish(label, c.agent);
+    // Until they are known to be seen, or while they aren't, it is on what lies under them.
+    else this.publish((this.point && frame.thing?.(this.point)) || null);
     if (this.pending) return;
     if (
       this.confirmed?.key === c.key &&

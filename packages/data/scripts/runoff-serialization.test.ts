@@ -61,12 +61,12 @@ describe("Naga's streams", () => {
     const at = (lng: number, lat: number) =>
       mouths.filter((mouth) => apart(mouth.at, [lng, lat]) < 15);
     // The Bicol River at its esplanade, the Naga River at Fraternidad Street, a creek at the highway.
-    for (const [lng, lat] of [
-      [123.18552, 13.61404],
-      [123.18165, 13.61785],
-      [123.19384, 13.61405],
+    for (const [lng, lat, what] of [
+      [123.18552, 13.61404, 'water'],
+      [123.18165, 13.61785, 'water'],
+      [123.19384, 13.61405, 'creek'],
     ] as const)
-      expect(at(lng, lat).map(({ into }) => into)).toEqual(['water']);
+      expect(at(lng, lat).map(({ into }) => into)).toEqual([what]);
     // The rice fields west of Abella have no mapped water.
     expect(at(123.17386, 13.6249).map(({ into }) => into)).toEqual(['land']);
   });

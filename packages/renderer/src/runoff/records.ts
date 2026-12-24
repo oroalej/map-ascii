@@ -7,8 +7,8 @@ import type { RunoffNetwork } from '@atlas/shared';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import type { TileId } from '../tiles';
 
-/** What a record is: in a street, over the ground from there to the bank, and what it spreads into. */
-export const Part = { street: 0, ground: 1, water: 2, land: 3 } as const;
+/** What a record is: in a street, over the ground from there to the bank, and what it runs into. */
+export const Part = { street: 0, ground: 1, water: 2, land: 3, creek: 4 } as const;
 
 /** Floats of a record: four vec4 (shader.ts `runoffVertex`). */
 export const STRIDE = 16;
@@ -16,9 +16,10 @@ export const STRIDE = 16;
 /** How wide a stream of a hectare of ground runs where no kerb holds it, m to a side, and at most. */
 const LOOSE = { width: 0.7, most: 2.4 } as const;
 /** How far it goes on past the bank, m: for the river may be low, or up on it. */
-export const BANK = 5;
-/** How far a stream of a hectare reaches into the water or over the land, m, and at most. */
-const FAN = { reach: 6, most: 22 } as const;
+const BANK = 5;
+/** How far a stream of a hectare reaches into the water or over the land, m, and at most; and along a
+ * creek, which may bend. */
+const FAN = { reach: 6, most: 22, creek: 9 } as const;
 
 type Point = readonly [number, number];
 
@@ -82,7 +83,7 @@ export function runoffRecords(
     if (was === undefined || streams[was]!.area[1] < area[1]) main.set(next, i);
   });
   const mouthOf = new Map(mouths.map((mouth) => [mouth.from, mouth] as const));
-  /** How far each has yet to go from its first point, m, so that waves run on from one to the next. */
+  /** How far each has yet to go from its first point, m, so that its edge runs on from bend to bend. */
   const togo: number[] = [];
   streams.forEach((_, i) => {
     const way: number[] = [];
@@ -129,7 +130,7 @@ export function runoffRecords(
     const ways = spans.map((_, k) => unit(line[k]!, line[k + 1]!));
     const first = before === undefined ? undefined : lines[before]!;
     const last = goesOn ? lines[next]! : undefined;
-    const own = [slope, Part.street, (i * 0.618) % 1, next !== undefined && !goesOn ? 1 : 0];
+    const joins = next !== undefined && !goesOn;
     const areaAt = (at: number) => area[0] + ((area[1] - area[0]) * at) / whole;
     let gone = 0;
     let joint = first ? between(unit(first.at(-2)!, first.at(-1)!), ways[0]!) : ways[0]!;
@@ -137,7 +138,14 @@ export function runoffRecords(
       const goes = ways[k + 1] ?? (last ? unit(last[0]!, last[1]!) : way);
       const turn = between(way, goes);
       const lay = [half, areaAt(gone), areaAt(gone + spans[k]!), gone / perMeter - togo[i]!];
-      add(line[k]!, line[k + 1]!, lay, [joint, turn], own);
+      const foams = joins && k === ways.length - 1;
+      add(
+        line[k]!,
+        line[k + 1]!,
+        lay,
+        [joint, turn],
+        [slope, Part.street, (i * 0.618) % 1, foams ? 1 : 0],
+      );
       joint = turn;
       gone += spans[k]!;
     });
@@ -152,14 +160,16 @@ export function runoffRecords(
       add(a, b, [width, area, area, s], [straight, straight], own);
     };
     const span = away(end, bank);
-    if (span > 1)
-      loose(end, toward(end, bank, 1 + (BANK * perMeter) / span), -span / perMeter, Part.ground);
-    const turn = (way * Math.PI) / 180;
-    const reach = Math.min(FAN.reach * area ** 0.375, FAN.most) * perMeter;
     const back = into === 'water' ? BANK * perMeter : 0;
+    // A creek is no wider than a character: past its bank is its other one.
+    const far = into === 'creek' ? 0 : BANK * perMeter;
+    if (span > 1) loose(end, toward(end, bank, 1 + far / span), -span / perMeter, Part.ground);
+    const turn = (way * Math.PI) / 180;
+    const most = into === 'creek' ? FAN.creek : FAN.most;
+    const reach = Math.min(FAN.reach * area ** 0.375, most) * perMeter;
     const out: Point = [Math.sin(turn), -Math.cos(turn)];
     const past = (units: number): Point => [bank[0] + out[0] * units, bank[1] + out[1] * units];
-    loose(past(-back), past(reach), -back / perMeter, into === 'water' ? Part.water : Part.land);
+    loose(past(-back), past(reach), -back / perMeter, Part[into]);
   }
   return records.subarray(0, written);
 }

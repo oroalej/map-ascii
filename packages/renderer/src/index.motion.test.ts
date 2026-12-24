@@ -852,6 +852,13 @@ describe('live motion preference', () => {
     const open = async (options: Partial<AtlasOptions> = {}) => {
       atlas.destroy();
       load.mockReset().mockImplementation(() => Promise.resolve(data));
+      labelFixture.enabled = true;
+      const life = new LifeBuilder().finish();
+      labelFixture.region = { mesh: { crowns: { count: 0 } } as TileMesh, labels: [], life };
+      labelFixture.requests.mockImplementation((_fbo, _attachment, _rect, done) =>
+        (done as (bytes: Uint8Array) => void)(new Uint8Array(4)),
+      );
+      onTestFinished(() => void labelFixture.requests.mockReset());
       atlas = createAtlas(canvas, {
         tilesUrl: '/test.pmtiles',
         bounds,
@@ -865,6 +872,10 @@ describe('live motion preference', () => {
       });
       // The drawings are fetched after the first frame.
       draw((at = 100));
+      // The streets come first, whatever the weather.
+      expect(load).not.toHaveBeenCalled();
+      expect(atlas.getStats().readyMs).not.toBeNull();
+      labelFixture.enabled = false;
       await vi.dynamicImportSettled();
     };
     /** Draws `seconds` of it, and a frame with what was asked for by then. */
@@ -1039,8 +1050,14 @@ describe('live motion preference', () => {
       const named = (point: readonly [number, number]) => {
         input.intents!.hover([...point]);
         draw((at += 20));
+        // Not before it is known what is there.
+        expect(update.mock.lastCall![0]!.thing!(point)).toBeUndefined();
+        const [camera, size] = [atlas.getCamera(), { width: 400, height: 300 }];
+        labelFixture.reply!({ point: [...point], click: false, index: 0, camera, size });
         return update.mock.lastCall![0]!.thing!(point);
       };
+      // Once for the streams to load, and once for the legend to look.
+      await run(1);
       await run(1);
       expect(atlas.getSurroundings().runoff!.loud).toBeGreaterThan(0);
       expect(lookFixture.look.mock.lastCall![1].runoff).toBe(true);

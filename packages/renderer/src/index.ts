@@ -1030,9 +1030,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let cursorCrownActive = false;
   /** Where the mouse is while a dog is followed, which goes after it: nothing else is hovered then. */
   let leash: readonly [number, number] | null = null;
+  /** What the mouse is on, with facts or without, once that is known. */
+  let mouseIndex: number | undefined;
   function clearLifePointer() {
     cursorCrownDirty ||= cursorCrownActive;
     leash = null;
+    mouseIndex = undefined;
     lifeHover.pointer(null);
     cursorEffects.clear();
     pointerProjection = null;
@@ -3118,7 +3121,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const feature = found && interactive(found) ? found : null;
       const featureId = feature?.id ?? null;
       const index = feature ? source.indexOf(feature.id) : 0;
-      if (!click) mouseIndex = hit;
+      if (!click && pointerOver) mouseIndex = hit;
       if (click) {
         tapFactual = !!feature;
         const [lng, lat] = viewportFor(at, size).unproject([...point]) as [number, number];
@@ -3267,21 +3270,20 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         runoffMissed = true;
       });
   };
-  /** Asks for them in the first hard rain, and after a failure in the next one. */
+  /** Asks for them in the first hard rain, once the map stands, and after a failure in the next one. */
   const askForRunoff = (rain: number) => {
     const hard = rain > RUNOFF.rain[0];
     if (!hard && runoffMissed) runoffAsked = runoffMissed = false;
-    if (hard && watersRun()) loadRunoff();
+    if (hard && readyMs !== null && watersRun()) loadRunoff();
   };
   /** Told scenes and past years have weather of their own, and streets that weren't measured. */
   const watersRun = () => !inPast() && !playbill.story;
   /** What there is of it to point at and to hear. From close by, a low tier draws none. */
   const waterInReach = () =>
     watersRun() && (isFar(camera) || programs?.roads) ? runoff?.reach : undefined;
-  /** What the mouse was last on, with facts or without. */
-  let mouseIndex = 0;
   /** What the water under the mouse is called, unless a landmark or a tree is there. */
   const waterNamed = (point: readonly [number, number]) => {
+    if (mouseIndex === undefined) return;
     const { class: cls, name = 'the street' } = source.feature(mouseIndex) ?? {};
     if (hoverIndex || (cls && !cls.startsWith('road_'))) return;
     const here = waterInReach()?.at(...groundAt(point), characterMeters(camera));

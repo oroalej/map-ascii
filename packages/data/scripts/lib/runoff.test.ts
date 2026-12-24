@@ -107,7 +107,7 @@ describe('a street down a hillside', () => {
     expect(stream!.area[1]).toBeLessThan(5.6);
     expect(mouths).toHaveLength(1);
     // The creek runs south, and takes it along.
-    expect(mouths[0]).toMatchObject({ into: 'water', from: 0, way: 180, area: stream!.area[1] });
+    expect(mouths[0]).toMatchObject({ into: 'creek', from: 0, way: 180, area: stream!.area[1] });
     near(mouths[0]!.at, [406, 0], 0.1);
   });
 
@@ -231,13 +231,13 @@ describe('low land without mapped water', () => {
 
   it('takes the rain in where it is deep', () => {
     const { mouths } = run([street, water], hollow(4));
-    expect(mouths.map(({ into }) => into).sort()).toEqual(['land', 'water']);
+    expect(mouths.map(({ into }) => into).sort()).toEqual(['creek', 'land']);
     near(mouths.find(({ into }) => into === 'land')!.at, [-100, 0], 15);
   });
 
   it('fills up and runs on where it is shallow', () => {
     const { streams, mouths } = run([street, water], hollow(1.6));
-    expect(mouths.map(({ into }) => into)).toEqual(['water']);
+    expect(mouths.map(({ into }) => into)).toEqual(['creek']);
     // To the hollow, into it, and out of it against the measured slope.
     expect(streams.map(({ slope }) => slope > 10)).toEqual([false, true, false]);
     expect(streams[2]!.slope).toBe(0);
@@ -332,7 +332,7 @@ describe('the ridge of a street', () => {
   const ground = { a: Float64Array.of(0.2), b: Float64Array.of(0.3) };
   const into = (...levels: number[]) => {
     const none = Int32Array.of(-1, -1);
-    const drainage = { levels: Float64Array.from(levels), next: none, by: none, dips: new Set([]) };
+    const drainage = { levels: Float64Array.from(levels), next: none, by: none };
     return [...gather(graph, drainage, ground).into];
   };
 

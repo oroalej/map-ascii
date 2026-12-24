@@ -20,8 +20,6 @@ export type Drainage = {
   /** The node that each one drains to and the piece of street between them, -1 where it leaves. */
   next: Int32Array;
   by: Int32Array;
-  /** Low land without any mapped water, where it leaves all the same. */
-  dips: Set<number>;
 };
 
 export function drain(
@@ -30,16 +28,11 @@ export function drain(
   outlets: ReadonlySet<number>,
 ): Drainage {
   const out = new Set(outlets);
-  const dips = new Set<number>();
   const lowest = (nodes: readonly number[], height: ArrayLike<number>) =>
     nodes.reduce((low, node) => (height[node]! < height[low]! ? node : low));
-  const leave = (node: number) => {
-    out.add(node);
-    dips.add(node);
-  };
-  // Streets that reach no water keep to themselves.
+  // Streets that reach no water keep to themselves: it leaves them at their lowest place.
   for (const group of connected(graph, () => true))
-    if (!group.some((node) => out.has(node))) leave(lowest(group, heights));
+    if (!group.some((node) => out.has(node))) out.add(lowest(group, heights));
 
   const flood = () => {
     const away = spread(
@@ -61,7 +54,7 @@ export function drain(
       .map((hollow) => lowest(hollow, land))
       .filter((node) => levels[node]! - land[node]! > DEEP_M);
     if (!deep.length) break;
-    deep.forEach(leave);
+    for (const node of deep) out.add(node);
     ({ land, levels } = flood());
   }
 
@@ -80,5 +73,5 @@ export function drain(
       by[node] = p;
     }
   });
-  return { levels, next, by, dips };
+  return { levels, next, by };
 }
