@@ -34,6 +34,8 @@ const OPENS = 3;
 /** How fast the wind takes sparks, m/s for a wind of 1, and smoke. */
 const DRIFTS = 1.2,
   BLOWS = 3.4;
+/** and never faster than so many characters a second, or its rays would blink as they go by. */
+const CREEPS = 0.9;
 /** The smoke of one is there from so long after it opens, and gone after so many s. */
 export const SMOKE = [1.6, 5] as const;
 
@@ -83,7 +85,12 @@ export function burst(
   if (share >= 1) return;
   const { wide, tall } = stage;
   const open = opened(t);
-  const [mx, my] = [x + wind[0] * DRIFTS * t, y + wind[1] * DRIFTS * t];
+  // It stays on the middles of characters: half of one farther, every ray would run through others.
+  const slow = Math.min(1, (CREEPS * wide) / Math.max(1e-6, Math.hypot(...wind) * DRIFTS));
+  const [mx, my] = [
+    (Math.floor((x + wind[0] * DRIFTS * slow * t) / wide) + 0.5) * wide,
+    (Math.floor((y + wind[1] * DRIFTS * slow * t) / tall) + 0.5) * tall,
+  ];
   const hot = 1 - ease(0.05, 0.5, t),
     old = ease(0.5, 1, share);
   const { from, to, other } = RAYS[kind];
@@ -96,18 +103,26 @@ export function burst(
     const far = radius * open * (i % 2 ? other : to);
     // It burns down from the middle.
     const near =
-      radius * open * Math.max(from, 0.92 * ease(0.3, 0.95, share) * (i % 2 ? other : to));
+      radius * open * Math.max(from, 0.62 * ease(0.3, 0.95, share) * (i % 2 ? other : to));
     const step = 1 / Math.max(Math.abs(cos) / wide, Math.abs(sin) / tall);
     const lean = leanOf(cos, sin);
-    for (let at = far - step, n = 1; at > near; at -= step, n++) {
+    const last = Math.round(far / step);
+    // Counted from the middle, so that each stays where it is while the flower opens.
+    for (let n = Math.ceil(near / step), at = n * step; n < last; at += step, n++) {
       const back = (far - at) / Math.max(1e-6, far);
       // Embers have gaps, and more of them the longer they fall.
-      if (old > 0 && stage.dice(id + i * 31 + n * 7, 100) < old) continue;
+      if (old > 0 && stage.dice(id + i * 31 + n * 7, 100) < 0.7 * old) continue;
       const glyph = share < 0.45 ? lean : share < 0.7 ? (n % 2 ? '+' : lean) : '.';
       put(stage, mx + cos * at, my + sin * at, glyph, dimmed(paint, 0.5 * back));
     }
     const tip = share < 0.62 ? '*' : share < 0.82 ? '+' : '.';
-    put(stage, mx + cos * far, my + sin * far, tip, mix(paint, WHITE, 0.55 * (1 - old)));
+    put(
+      stage,
+      mx + cos * step * last,
+      my + sin * step * last,
+      tip,
+      mix(paint, WHITE, 0.55 * (1 - old)),
+    );
   }
   heart(stage, mx, my, Math.min(radius * 0.13, 3.4 * wide) * (1 - ease(0.3, 0.55, share)));
 }
@@ -135,7 +150,8 @@ function climb(stage: Stage, { age, rise, id, radius }: Shot, x: number, y: numb
   const way = stage.dice(id, 50) * TURN;
   const strays = Math.min(12, radius * 0.25);
   const at = (share: number): [number, number] => {
-    const left = (1 - share) ** 1.6 * strays;
+    // The last of its way it comes straight up, and only gets brighter.
+    const left = Math.max(0, 1 - share / 0.55) ** 1.6 * strays;
     return [x + Math.cos(way) * left, y + Math.sin(way) * left];
   };
   for (let n = 5; n > 0; n--) {

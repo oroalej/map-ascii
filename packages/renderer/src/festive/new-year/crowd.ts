@@ -7,10 +7,10 @@ import { isGone } from '../../scenes/people';
 import type { Stage } from '../../scenes/stage';
 import type { FestiveFrame, LngLat } from '../types';
 import type { Shot } from './bursts';
-import { joyOf } from './family';
+import { jumpsFor, LANDS } from './family';
 import { groundOf, placeOf } from './ground';
 import { litterOf, stall } from './morning';
-import { blank, one, roomFor } from './people';
+import { blank, isUp, one, roomFor } from './people';
 import { fountain, wheel } from './sparks';
 import { rocketOf, ROCKET_LASTS, type Scene } from './street';
 
@@ -113,7 +113,6 @@ export function crowds(scene: Scene) {
         const [sx, sy] = [px - Math.cos(away) * out, py - Math.sin(away) * out];
         stall(scene, { x: sx, y: sy, away, along: away + Math.PI / 2, seed: own * 5 + n });
       }
-    const joy = joyOf(midnight);
     // They put their hands up at each of the last seconds.
     const counts = midnight > -10.5 && midnight < 0 && -midnight % 1 > 0.55;
     for (const [dx, dy, mine] of spotsOf(stage, radius)) {
@@ -122,9 +121,12 @@ export function crowds(scene: Scene) {
       if (!stage.sees(mx, my, 2)) continue;
       const angle = Math.atan2(-dy, -dx);
       const round = (angle / (Math.PI * 2) + time * WAVE + 1) % 1;
-      const hops = (time * 1.7 + 0.35 * sample(mine, 1, 354)) % 1 < 0.55;
       const call = called(px + dx / meters, py + dy / meters);
-      const up = joy > 0.5 || call > 0.3 ? hops : counts || (streets > 0.5 && round < 0.12);
+      // From the last of those on their hands stay up into the new year, and then they jump.
+      const waves = streets > 0.5 && round < 0.12 && !(midnight > -12 && midnight < 0);
+      const since = jumpsFor(midnight, call);
+      const holds = midnight > -1 && midnight < LANDS;
+      const up = holds || (since > 0 ? isUp(since, sample(mine, 1, 354)) : counts || waves);
       one(stage, mine, mx, my, angle, up, mine % 6 === 0);
     }
   }

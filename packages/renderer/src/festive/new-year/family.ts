@@ -5,12 +5,11 @@
  */
 import { noise } from '../../scenes/noise';
 import { dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
-import { one } from './people';
+import { isUp, one } from './people';
 import { gleam } from './sparks';
 
-/** How long they jump after midnight, s, and how many times a second. */
+/** How long they jump after midnight, s. */
 export const JUMPS = 50;
-const HOPS = 1.7;
 const HORNS: readonly Ink[] = [0xffd23c, 0xff8a6c];
 
 /** Which way a cone opens on the screen that is blown toward an angle. */
@@ -44,7 +43,7 @@ export function ring(
 
 /** How far the sound of a whole group goes, m, and in how many rings, so many a second. */
 const FAR = 6.5,
-  RINGS = 3,
+  RINGS = 2,
   RUNS = 0.85;
 /** Rings that go out from a group, one after another. */
 export function rings(
@@ -86,18 +85,33 @@ export function pots(stage: Stage, own: number, x: number, y: number, angle: num
   if (stage.wide > 1.3) return;
   const reach = 0.5 + Math.hypot(Math.cos(angle) * stage.wide, Math.sin(angle) * stage.tall);
   const [px, py] = [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach];
-  const hit = stage.beat(5, stage.dice(own, 461)) % 2 === 0;
+  const hit = stage.beat(2.8, stage.dice(own, 461)) % 2 === 0;
   stage.mark(px, py, hit ? '0' : 'O', hit ? 0xf4f6fa : 0xa8b0bc);
   if (!hit) return;
   stage.mark(px - stage.wide, py, '(', 0xc8d0dc);
   stage.mark(px + stage.wide, py, ')', 0xc8d0dc);
 }
 
+/** For how long one who has heard a horn blows their own, s, and how loud, 0-1. */
+export const ANSWERS = 6;
+export const loudOf = (heard: number) => ease(0, 0.2, heard) * (1 - ease(5, ANSWERS, heard));
+
+/** They come down from the first jump so long after midnight, s. */
+export const LANDS = 0.3;
+/** So long after they hear a horn they begin to jump, and stop, s. */
+const READY = 0.45,
+  CALLED = 5.4;
+/** For how long all have been jumping, s, or less than 0: into the new year, or as a horn calls them. */
+export function jumpsFor(midnight: number, heard: number) {
+  if (midnight > 0 && joyOf(midnight) > 0.5) return midnight - LANDS;
+  return heard > 0 && heard < CALLED ? heard - READY : -1;
+}
+
 export type Mood = {
   /** How many of them blow their horns and beat their pots, 0-1. */
   loud: number;
-  /** Whether all of them jump. */
-  jumps: boolean;
+  /** For how long all of them have been jumping, s, or less than 0. */
+  jumps: number;
 };
 export type Member = { x: number; y: number; angle: number; own: number; child: boolean };
 
@@ -130,7 +144,7 @@ export function member(
   { loud, jumps }: Mood,
 ) {
   // prettier-ignore
-  const up = jumps && (stage.time * HOPS + 0.4 * stage.dice(own, 471)) % 1 < 0.55;
+  const up = isUp(jumps, stage.dice(own, 471));
   one(stage, own, x, y, angle, up, child);
   if (up) return;
   if (i === 0 && noise(stage.time * 0.45, own * 0.37, 6) < 0.3 + 0.3 * loud)

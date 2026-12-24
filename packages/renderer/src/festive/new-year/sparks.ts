@@ -90,7 +90,7 @@ function pool(
 ) {
   gleam(stage, x, y, radius * 3.2, color, 0.7 * power * flicker(stage, own));
   if (stage.wide > DOT) return;
-  const turn = stage.beat(3, stage.dice(own, 405)) & 63;
+  const turn = stage.beat(1.9, stage.dice(own, 405)) & 63;
   patch(stage, x, y, radius * 1.9, (col, row, out) => {
     if (out < 0.5 || stage.taken(col, row)) return;
     if (stage.grain(col, row, 460 + turn) < 0.1 * (1 - out) * power)
@@ -98,12 +98,13 @@ function pool(
   });
 }
 
-/** How fast sparks run outward, m/s, and how far apart those of one ray are, characters. */
-const FLIES = 4.2,
+/** How fast sparks run outward, m/s, and at most, characters a second; and how far apart those of one ray are. */
+const FLIES = 2.1,
+  RUNS = 2.4,
   GAP = 3;
 /**
  * A cone on the ground that throws sparks: from above a white heart with even rays round it, which
- * run outward and breathe all together, so that it is one thing and not a scatter.
+ * run outward all together, so that it is one thing and not a scatter.
  */
 export function fountain(
   stage: Stage,
@@ -118,9 +119,12 @@ export function fountain(
   pool(stage, own, x, y, radius, 0xffa648, power);
   if (stage.wide > DOT) return twinkle(stage, own, x, y, ink, power);
   const { wide, tall, time } = stage;
-  const far = radius * (0.4 + 0.6 * power) * (0.9 + 0.2 * noise(time * 1.7, 9, own & 63));
+  const far = radius * (0.4 + 0.6 * power);
   const across = far / wide;
+  // Between its sparks it is dark: lit ground there would blink as they go by.
+  patch(stage, x, y, radius + 0.3 * wide, (col, row) => stage.clear(col, row, On.lit));
   const ways = across < 5 ? 8 : across < 9 ? 12 : 16;
+  const gone = time * Math.min(RUNS, FLIES / wide);
   for (let way = 0; way < ways; way++) {
     const angle = (way / ways) * TURN;
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -128,7 +132,7 @@ export function fountain(
     for (let n = 1; n * step < far + 0.3 * wide; n++) {
       const out = Math.min(1, (n * step) / far);
       // Every other ray is half a step behind.
-      const run = (n - (time * FLIES) / wide / 2 + (way & 1) * (GAP / 2)) % GAP;
+      const run = (n - gone + (way & 1) * (GAP / 2)) % GAP;
       const gap = (run + GAP) % GAP < 1;
       if (gap && out > 0.35) continue;
       const glyph = out < 0.4 ? '*' : out < 0.75 ? '+' : "'";
@@ -140,7 +144,7 @@ export function fountain(
 }
 
 /** How often it goes round, a second. */
-const SPINS = 0.55;
+const SPINS = 0.3;
 const WHEELS: readonly (readonly [Ink, Ink])[] = [
   [0xffb84a, 0xfff2c8],
   [0xff8068, 0xffe0a0],
@@ -159,14 +163,17 @@ export function wheel(
   pool(stage, own, x, y, radius, mix(inks[0], 0xffa040, 0.6), power);
   if (stage.wide > DOT) return twinkle(stage, own, x, y, inks[0], power);
   const way = own & 1 ? 1 : -1;
-  const far = radius * (0.35 + 0.65 * power);
-  const arms = far > 2.4 ? 4 : 3;
+  // It grows from its middle, and what is out already stays as it is.
+  const grown = 0.35 + 0.65 * power;
+  const arms = radius > 2.4 ? 4 : 3;
   const spun = stage.time * SPINS;
-  patch(stage, x, y, far, (col, row, out, angle) => {
+  patch(stage, x, y, radius, (col, row, out, angle) => {
+    if (out > grown) return stage.clear(col, row, On.lit);
     // The farther out, the longer ago it left.
     const at = ((((angle * way - spun + out * 0.42) * arms) % arms) + arms) % arms;
     const [arm, along] = [Math.floor(at), at % 1];
-    if (along > 0.56 && out > 0.2) return;
+    // Between them it is dark: lit ground there would blink as they go by.
+    if (along > 0.56 && out > 0.2) return stage.clear(col, row, On.lit);
     const glyph = out < 0.2 ? '#' : along < 0.3 ? '*' : out < 0.75 ? '+' : "'";
     const ink = mix(inks[arm & 1]!, HOT, out < 0.35 ? 0.6 : 0.2);
     stage.set(col, row, glyph, dimmed(ink, 0.3 * out + 0.5 * along), On.lit);
@@ -190,7 +197,7 @@ export function sparkler(stage: Stage, own: number, x: number, y: number, power 
   }
   // What flies off it.
   for (let n = 0; n < 3; n++) {
-    const angle = stage.dice(own * 3 + n, 420 + (stage.beat(6) & 255)) * TURN;
+    const angle = stage.dice(own * 3 + n, 420 + (stage.beat(1.9) & 255)) * TURN;
     stage.mark(x + Math.cos(angle) * (ring + wide), y + Math.sin(angle) * (ring + tall), '.', 0xffc870, On.lit); // prettier-ignore
   }
 }
@@ -200,6 +207,8 @@ export const BURNS = 1.5;
 /** How long one of so many m takes until its last spark, s. */
 export const stringLasts = (length: number) => length / BURNS + 1.6;
 const PAPER = 0xe03a34;
+/** How often a second one cracks at the same place. */
+const CRACKS = 1.1;
 /**
  * A string of firecrackers laid along the street: it crackles from one end to the other, and where
  * it has been there is red paper (`scraps`).
@@ -227,16 +236,18 @@ export function firecrackers(
   const [hx, hy] = place(Math.min(gone, length));
   gleam(stage, hx, hy, 8, 0xffc070, 0.6 * power * flicker(stage, own));
   if (wide > DOT) return twinkle(stage, own, hx, hy, 0xfff0b0, power);
-  // Each crack is a star somewhere about its end, there for a moment.
-  const beat = stage.beat(9);
-  const reach = Math.max(1.5, step * 1.6);
-  for (let n = 0; n < 13; n++) {
-    const mine = (own * 17 + n * 41 + ((beat + n) >> 1) * 97) & 0xffff;
-    const turn = stage.dice(mine, 431) * TURN;
-    const far = reach * stage.dice(mine, 432) ** 0.6;
-    const late = (beat + n) & 1;
-    stage.mark(hx + Math.cos(turn) * far, hy + Math.sin(turn) * far, late ? '+' : '*', late ? 0xff9a48 : HOT, On.lit); // prettier-ignore
-  }
+  // Round its end each character cracks in its own time, there for a moment and then dark for longer.
+  const [headCol, headRow] = [Math.floor(hx / wide), Math.floor(hy / tall)];
+  patch(stage, hx, hy, Math.max(1.7, step * 2), (col, row, out) => {
+    const turn = stage.time * CRACKS + stage.grain(col, row, 431);
+    // Those next to where it burns are dark, so that it stands out.
+    const near = Math.abs(col - headCol) < 2 && row === headRow;
+    if (stage.isFree(col, row) || near) stage.clear(col, row, On.lit);
+    if (near) return;
+    if (turn % 1 > 0.4 || stage.dice((Math.floor(turn) * 7 + col * 13 + row * 57 + own) & 0xffff, 432) < 0.9 * out) return; // prettier-ignore
+    const fresh = turn % 1 < 0.2;
+    stage.set(col, row, fresh ? '*' : '+', fresh ? HOT : 0xff9a48, On.lit);
+  });
   stage.mark(hx, hy, '#', HOT, On.lit);
 }
 
