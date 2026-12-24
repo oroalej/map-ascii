@@ -9,6 +9,7 @@ import { characterMeters, ramp, Stuff, STUFFS } from '../characters';
 import { classId, MAX_CLASSES } from '../classes';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { gustUniforms } from '../life/gusts';
 import { SKY } from '../life/sky';
 import { optionalProgram } from '../optional-programs';
 import type { Weather } from '../passes';
@@ -86,6 +87,7 @@ export function shadeGround(
     {
       ...drawingUniforms(targets, frame),
       ...cloudUniforms(frame),
+      ...gustUniforms(frame.weather, frame.view.cellDev, frame.grid, frame.box),
       u_shade: shade ?? ground,
       u_casts: still ? programs.shadows!.texture : ground,
       u_dark: [shade ? moving : 0, still],

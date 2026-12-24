@@ -150,6 +150,12 @@ it('shades the ground’s characters, and none of the crowns over them', () => {
   ]);
   expect(stencilFunc.mock.calls.map(([, mark]) => mark as number)).toEqual([0, 1]);
   expect(drawArrays).toHaveBeenCalledTimes(2);
+  // Trees lean in the wind, and what they cast with them.
+  const wind = { dir: [0, 1], strength: 0.7 };
+  paint({ weather: { cloudCover: 0, wind, gustOffset: [8, 9] } as never, shadows: 1 });
+  expect(vi.mocked(setChangedUniforms).mock.calls[0]![1]).toMatchObject({ u_wind: 0.7, u_windDir: [0, 1], u_gustOffset: [8, 9] }); // prettier-ignore
+  expect(cloudFragment()).toContain('pressAt(at, meters)');
+  dark();
   // Those of whoever moves need no such layer.
   vi.mocked(shade.castShade).mockReturnValue('movers');
   expect(paint({ weather: clear })).toBe(true);

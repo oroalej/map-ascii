@@ -7,6 +7,7 @@
  * ground.
  */
 import { MAX_CLASSES } from '../../classes';
+import { gustGlsl } from '../../life/gusts';
 import { OCTAVES, skyNoiseGlsl } from '../../life/sky';
 import { SCENE } from '../../scene';
 import { asVec3, drawingGlsl, letter } from '../drawings';
@@ -45,6 +46,12 @@ export const THINNER: readonly (readonly [string, string, number])[] = [
   ['W', 'w', 1],
 ];
 
+/**
+ * How far what a tree casts leans with it in the wind, m under a press of 1 (life/gusts.ts `pressAt`),
+ * and at most: about as its crown does (trees.ts `SWAY`), which no more than half leaves its place.
+ */
+export const LEANS = { far: 1.4, most: 1.6 } as const;
+
 /** The clouds over the ground, for whoever knows a place on it in meters. Needs `skyNoiseGlsl`. */
 export const cloudyGlsl = /* glsl */ `
 uniform float u_cloudCover;
@@ -68,13 +75,18 @@ uniform vec2 u_dark;           // how dark the one's shadow is, and the other's,
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${cloudyGlsl}
+${gustGlsl}
 int thinned(int glyph, float dice) {
 ${THINNER.map(([from, to, share]) => `  if (glyph == ${letter(from)}) return dice < ${share.toFixed(2)} ? ${letter(to)} : glyph;`).join('\n')}
   return glyph;
 }
-float shadeAt(vec2 at) {
+float shadeAt(vec2 at, vec2 meters) {
   float moving = texelFetch(u_shade, ivec2(gl_FragCoord.xy), 0).r;
   float still = 0.0;
+  if (u_dark.y > 0.0) {
+    vec2 lean = ${LEANS.far} * pressAt(at, meters);
+    at -= lean * min(1.0, ${LEANS.most} / max(length(lean), 0.001)) * u_perMeter;
+  }
   for (int i = 0; i < 6; i++) {
     vec2 to = at + (vec2(i % 2, i / 2) - vec2(0.5, 1.0)) * u_box / vec2(2.0, 3.0);
     still += textureLod(u_casts, vec2(to.x, u_size.y * ${SCENE}.0 - to.y) / (u_size * ${SCENE}.0), 0.0).b / 6.0;
@@ -100,7 +112,7 @@ void main() {
     if (other < level && own == 1) glyph = thinned(glyph, dice);
     pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.color)}, level);
   }
-  float dark = own == 2 ? 0.0 : shadeAt(middle() - vec2(at - from) * u_box) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
+  float dark = own == 2 ? 0.0 : shadeAt(middle() - vec2(at - from) * u_box, meters) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
   if (dark > 0.0) {
     if (dark > ${FROM} && lightOf(pick.rgb) < ${SHADED.light.toFixed(2)}) {
       glyph = dark > ${SHADED.from} ? ${letter(SHADED.deep)} : ${letter(SHADED.fill)};

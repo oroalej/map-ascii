@@ -20,9 +20,9 @@ import {
   LEAF_WIND,
   leafFragment,
   leafVertex,
-  SHAKEN,
 } from '../shaders/drawings/trees';
 import { fullscreenVertex } from '../shaders/fullscreen';
+import { shakenNow } from '../touch/shaken';
 import { clearProgram, crownOver, FLOOR, lampGlow, OPEN, sunOver, treeStands } from '../trees';
 import { formPart, SHEET, stampPart, type Part } from './foliage';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
@@ -79,16 +79,6 @@ export const linkBeds = (gl: GL, programs: Programs) =>
 const linkLeaves = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ink-leaves', leafVertex, leafFragment);
 
-/** Where the visitor shakes a tree (touch/tree.ts), canvas px, and how far it leans by now. */
-function shaken({ touches = [], placement, grid, view }: DrawingFrame): number[] {
-  const now = touches.flatMap(({ at, age, shake }) => {
-    if (!shake) return [];
-    const [col, row] = placement.toCell(...at);
-    return [[col * view.cellDev.w - grid.shiftX, row * view.cellDev.h - grid.shiftY, shake(age)]];
-  });
-  return Array.from({ length: SHAKEN }, (_, i) => now.at(-1 - i) ?? [0, 0, 0]).flat();
-}
-
 /** The trees' program with what a frame gives it, and where they stand. */
 function planted(
   gl: GL,
@@ -109,7 +99,7 @@ function planted(
       ...windUniforms(frame),
       ...kindUniforms,
       ...strawUniforms(frame.weather.year),
-      u_shaken: shaken(frame),
+      u_shaken: shakenNow(frame),
       u_slots: frame.slots,
       u_forms: foliage.get(programs)!.texture,
       u_over: crownOver(),

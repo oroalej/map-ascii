@@ -3973,6 +3973,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               time: reducedMotion ? 0 : time,
               weather,
               lighting,
+              touches: touching,
               onDark: theme === themes.dark,
               trees: !crowns,
               strength: shadowsIn,

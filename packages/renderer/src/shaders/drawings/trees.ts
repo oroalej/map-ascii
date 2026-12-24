@@ -26,6 +26,7 @@ import { HEDGE } from '../../raster/tile-marks';
 import { drawingGlsl, letter } from '../drawings';
 import { ambientGlsl, closedSkyGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
+import { shakenGlsl } from '../../touch/shaken';
 import { BUSH, Grow, treePlaceGlsl } from '../trees';
 
 /** How an instance is drawn. */
@@ -84,9 +85,6 @@ export const kindUniforms = {
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
-/** How many trees the visitor can shake at once. */
-export const SHAKEN = 3;
-
 /**
  * The boughs a small crown keeps when its leaves have dropped: lines of strokes out from its trunk,
  * evenly round it, each `wide` of the turn from one to the next. The ground shows between them.
@@ -121,7 +119,6 @@ uniform ivec4 u_kinds[${NAMES.length}];           // each kind's way, first form
 uniform vec2 u_hues[${NAMES.length}];             // its hue, and how much of it is in flower
 uniform int u_low[${WILD.length + TENDED.length}];              // the stamps of what grows wild, and by a house
 uniform vec4 u_sway[${NAMES.length + 1}];             // how each kind gives way to the wind, and what grows low
-uniform vec3 u_shaken[${SHAKEN}];             // where the visitor shakes a tree, canvas px, and how far it leans now, -1 to 1
 uniform float u_cloudCover;
 flat out vec2 v_trunk;                 // the character it stands in; where a row starts, canvas px
 flat out vec3 v_tree;                  // its radius, canvas px; height, m; how much of it is in flower, or, below 0, of its sunny side
@@ -143,7 +140,7 @@ ${patchGlsl}
 ${ambientGlsl}
 ${gustGlsl}
 ${petalGlsl}
-
+${shakenGlsl}
 void main() {
   Tree tree = placeTree();
   vec2 trunk = tree.trunk, heart, size;
@@ -177,9 +174,7 @@ void main() {
     if (u_petals > 0.0 && now.w < 0.02) return;
     v_trunk = floor((trunk + u_offset) / u_box);
     heart = v_trunk + 0.5;
-    // The cells' crown, which was clicked, bulges a little past its circle.
-    for (int i = 0; i < ${SHAKEN}; i++)
-      if (distance(u_shaken[i].xy, trunk) < 1.2 * radius) shaken += u_shaken[i].z;
+    shaken = shakenAt(trunk, radius);
     float wide = radius / u_box.x;     // characters from its trunk to its rim
     size = 1.15 * radius / u_box + 2.0;
     // A crown of one character stays in it.

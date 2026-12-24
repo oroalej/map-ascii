@@ -4,6 +4,7 @@
  * the road layer; until its programs link, and without it, the cells draw the shadows (`cellShade`).
  */
 import { bindFrame } from './scene';
+import { characterWidth } from './characters';
 import { classId, MAX_CLASSES } from './classes';
 import { context2d } from './glyphs/atlas';
 import {
@@ -24,6 +25,8 @@ import { fullscreenVertex } from './shaders/fullscreen';
 import { castFragment, castVertex, LEAF, shadowFragment } from './shaders/shadows';
 import { speciesUniforms, type CityTrees } from './species';
 import { FALL, shadowFall } from './sunlight';
+import { shakenNow } from './touch/shaken';
+import type { LiveTouch } from './touch/touches';
 import { woodsLattice } from './trees';
 
 export const SHADOWS = {
@@ -37,6 +40,8 @@ export const SHADOWS = {
   open: { dark: [0.39, 0.47, 0.69], light: [0.5, 0.55, 0.71] },
   /** The sun on open ground, over the frame's own light. */
   sunlit: { dark: [1.13, 1.1, 1.04], light: [1.04, 1.03, 1] },
+  /** How far a tree swings that the visitor shakes, m, and at least so many characters. */
+  swing: [1, 1.4],
   /** Trees at least this wide from their trunk, CSS px (trees.ts `LEAST`). */
   least: 2.5,
 } as const;
@@ -209,6 +214,8 @@ export type ShadowFrame = {
   time: number;
   weather: Weather;
   lighting: FrameLighting;
+  /** What answers the visitor's clicks: a tree that is shaken swings, and what it casts with it. */
+  touches?: readonly LiveTouch[] | undefined;
   onDark: boolean;
   /** Whether trees draw themselves over it (trees.ts), rather than the cells. */
   trees: boolean;
@@ -224,7 +231,15 @@ export function castPass(
   targets: CellTargets,
   frame: Pick<
     ShadowFrame,
-    'view' | 'grid' | 'placement' | 'layers' | 'species' | 'sun' | 'weather' | 'lighting'
+    | 'view'
+    | 'grid'
+    | 'placement'
+    | 'layers'
+    | 'species'
+    | 'sun'
+    | 'weather'
+    | 'lighting'
+    | 'touches'
   >,
   walls = true,
 ): ShadowTarget {
@@ -235,7 +250,8 @@ export function castPass(
   const { lng, lat, zoom } = view.camera;
   const fall = shadowFall(frame.sun);
   const kinds = speciesUniforms(frame.species, frame.weather.year);
-  const key = [lng, lat, zoom, ...fall, ...kinds.u_species].join();
+  const u_shaken = shakenNow(frame);
+  const key = [lng, lat, zoom, ...fall, ...kinds.u_species, ...u_shaken].join();
   if (target.drawn?.layers === layers && target.drawn.key === key) return target;
   target.drawn = { layers, key };
   const { u_meterOrigin: origin, u_meterStep: step } = lighting;
@@ -252,6 +268,11 @@ export function castPass(
       u_perMeter: perMeter,
       u_fall: fall,
       u_reach: SHADOWS.reach,
+      u_shaken,
+      u_swing: Math.max(
+        SHADOWS.swing[0],
+        (SHADOWS.swing[1] * characterWidth(zoom) * view.dpr) / perMeter,
+      ),
       u_least: (SHADOWS.least * view.dpr) / perMeter,
       u_back: (view.cellDev.h * 0.7) / perMeter,
       ...kinds,

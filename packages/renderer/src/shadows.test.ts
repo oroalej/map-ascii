@@ -8,8 +8,12 @@ import { EXTENT } from './raster/tile-space';
 import { WALL_STRIDE, wallRecords } from './raster/wall-records';
 import type { RoadLayers } from './roads';
 import { castPass, SHADOWS, shadowPass, shadowStrength, treeShadows } from './shadows';
+import { inkTreeVertex } from './shaders/drawings/trees';
+import { castVertex } from './shaders/shadows';
 import { cityTrees } from './species';
 import { FALL, shadowFall } from './sunlight';
+import { shakenGlsl } from './touch/shaken';
+import type { LiveTouch } from './touch/touches';
 
 const at = (x: number, y: number) => ({ x, y });
 const square = [at(100, 100), at(200, 100), at(200, 200), at(100, 200)];
@@ -154,6 +158,21 @@ it('draws what is cast again only when the view, the tiles, the size or the sun 
   spies.freed.mockClear();
   expect(pass(view(123.19, 800), first, sun)).toEqual([7, 3]);
   expect(spies.freed).toHaveBeenCalledTimes(1);
+});
+
+it('draws what is cast again for as long as somebody shakes a tree, and once after that', () => {
+  const { spies, gl, programs, program, targets, layers, frame } = setup();
+  const all = frame(view(), layers(), { azimuth: 120, altitude: 30 });
+  const drawn = (age?: number) => {
+    spies.draw.mockClear();
+    const touch = { id: 1, at: [123.19, 13.62], age, seconds: 1, layer: 'over', shake: (age: number) => age }; // prettier-ignore
+    const touches = age === undefined ? [] : ([touch] as unknown as LiveTouch[]);
+    castPass(gl, programs, program, targets, { ...all, touches });
+    return spies.draw.mock.calls.length;
+  };
+  expect([drawn(), drawn(), drawn(0.5), drawn(0.5), drawn(0.4), drawn(), drawn()]).toEqual([2, 0, 2, 0, 2, 2, 0]); // prettier-ignore
+  // It swings with the crown over it, whoever is drawn first.
+  for (const shader of [castVertex, inkTreeVertex]) expect(shader).toContain(shakenGlsl);
 });
 
 it('multiplies the frame, and draws nothing before it comes in', () => {
