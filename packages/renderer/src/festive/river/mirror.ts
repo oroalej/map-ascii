@@ -4,6 +4,8 @@
  * where there is any the ripples catch it: broken strokes of it that come and go.
  */
 import { mix, NUMBERS, type Ink, type Stage } from '../../scenes/stage';
+import type { WindNow } from '../../life/wind';
+import { DRY, type FestiveWeather } from '../weather';
 import type { Course } from './course';
 import { AFLOAT, EMBER, FLAME, floating, isHigh, WARM } from './glim';
 
@@ -14,6 +16,11 @@ const DAY: Ink = 0x1a3f70,
 const FULL = 1.1;
 /** From high up a character is broader than a light, and the river is one ribbon of them. */
 const RIBBON = 2.2;
+
+/** Waves in a storm: how far from crest to crest, m, how many of those a second they run, and how much is crest. */
+const WAVES = { long: 7.5, pace: 0.42, crest: 0.3 };
+/** What their crests look like by day and by night. */
+const FOAM: readonly [Ink, Ink] = [0x8fb4d6, 0x4f7298];
 
 const [NONE, STROKE, RIPPLE, BRIGHT] = [...' -~='].map((glyph) => NUMBERS[glyph.charCodeAt(0)]!) as [number, number, number, number]; // prettier-ignore
 
@@ -104,8 +111,11 @@ export class Mirror {
       }
   }
 
-  /** What the ripples make of it all. */
-  draw(night: number) {
+  /**
+   * What the ripples make of it all. In the rain less light comes back from them; and as the wind
+   * rises crests run down it over the river, which break up whatever is mirrored there.
+   */
+  draw(night: number, { cover, gale }: FestiveWeather = DRY, wind?: WindNow) {
     const { stage, light } = this;
     const { cols, marks, rules } = stage;
     const dark = mix(DAY, NIGHT, night);
@@ -115,6 +125,14 @@ export class Mirror {
     const turn = high ? 0 : stage.beat(1.5);
     const full = FULL / (high ? RIBBON : 1);
     const least = high ? 0.8 : 0.16;
+    const breaks = 1 - 0.3 * cover - 0.2 * gale;
+    // How far on the waves have run, in lengths of them, and how many of those a character is.
+    const rough = gale > 0.02 && wind;
+    const runs = stage.time * WAVES.pace;
+    const [across, down] = [((wind?.dir[0] ?? 0) * stage.wide) / WAVES.long, ((wind?.dir[1] ?? 0) * stage.tall) / WAVES.long]; // prettier-ignore
+    const crest = mix(mix(FOAM[0], FOAM[1], night), 0, 0.25 * (1 - gale));
+    const [left, top] = stage.corner;
+    let wave = 1;
     // Strokes a few characters long that change a row at a time: so flat water breaks up a light.
     let [of, stroke] = [-1, 0];
     const { cells, own } = this;
@@ -133,14 +151,24 @@ export class Mirror {
       const lit = light[at]! / full;
       const long = row * 8192 + ((col + row * 2) >> 2);
       if (long !== of) stroke = 0.8 * stage.grain((col + row * 2) >> 2, row, 71 + ((turn + row * 3) >> 2)); // prettier-ignore
+      if (rough && long !== of) {
+        // A few characters of it at a time, and nowhere in a straight line.
+        const [c, r] = [(((col + row * 2) >> 2) << 2) - row * 2 + (left & 0xffff), row + (top & 0xffff)]; // prettier-ignore
+        const at = c * across + r * down - runs + 0.45 * Math.sin(c * 0.09 - r * 0.21);
+        wave = at - Math.floor(at);
+      }
       of = long;
       const grain = stroke + own[i]!;
+      if (rough && wave < WAVES.crest * gale && grain < 0.72) {
+        put(at, grain < 0.2 ? BRIGHT : RIPPLE, lit < 0.06 ? crest : mix(crest, WARM, Math.min(0.75, lit)), AFLOAT); // prettier-ignore
+        continue;
+      }
       if (lit < 0.06) {
         put(at, grain < 0.12 ? RIPPLE : grain < 0.17 ? STROKE : NONE, dark, AFLOAT);
         continue;
       }
       const share = Math.min(1, lit);
-      if (grain > least + 0.62 * share) put(at, NONE, 0, AFLOAT);
+      if (grain > (least + 0.62 * share) * breaks) put(at, NONE, 0, AFLOAT);
       else put(at, share > 0.34 ? (high ? BRIGHT : RIPPLE) : STROKE, share < 0.5 ? mix(EMBER, WARM, share * 2) : mix(WARM, FLAME, share - 0.5), on); // prettier-ignore
     }
   }

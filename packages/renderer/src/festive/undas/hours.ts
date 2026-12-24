@@ -28,7 +28,13 @@ export type Hour = {
   eve: boolean;
   night: number;
   minutes: number;
+  /** How far they have taken cover from the rain and from the storm, and how wet the paths are, 0-1. */
+  cover: number;
+  gale: number;
+  wet: number;
 };
+/** How many of the families stay away in the rain, and how many more in a storm. */
+const AWAY = { rain: 0.32, storm: 0.13 };
 
 const peaks = new WeakMap<object, number>();
 /** When most of them are there, minutes past midnight. */
@@ -43,6 +49,8 @@ function peakOf(hours: NonNullable<NonNullable<FestiveFrame['season']>['visitors
 
 export function hourOf(frame: FestiveFrame): Hour {
   const { season, preview, night, month, day } = frame;
+  const { cover, gale, wet } = frame.weather;
+  const stay = 1 - AWAY.rain * cover - AWAY.storm * gale;
   const { window, visitors, candles } = season!;
   const hours = visitors?.hours;
   const from = 'from' in window ? window.from : undefined;
@@ -78,10 +86,9 @@ export function hourOf(frame: FestiveFrame): Hour {
   return {
     // In the sun most of them wait for the evening.
     lit: (candles?.share ?? 0) * left * (0.25 + 0.75 * ease(0.1, 0.7, night)),
-    folk: works ? Math.max(HANDS, there(minutes)) : there(minutes),
+    folk: (works ? Math.max(HANDS, there(minutes)) : there(minutes)) * stay,
     dressed: eve ? 0.1 + 0.75 * clamp((minutes - WORK.from) / (WORK.to - WORK.from)) : 0.85,
     eve: works,
-    night,
-    minutes,
+    ...{ night, minutes, cover, gale, wet },
   };
 }

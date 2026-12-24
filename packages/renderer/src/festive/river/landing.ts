@@ -1,5 +1,6 @@
 /** Fireworks over the landing, as the images come near their church. */
 import { dimmed, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import type { FestiveWeather } from '../weather';
 import type { Mirror } from './mirror';
 
 /** From how far along on they go up. */
@@ -14,12 +15,17 @@ const COLORS: readonly Ink[] = [0xffd060, 0xffffff, 0x8cc8ff, 0xffa0c0];
 const ARMS = 16,
   SPARKS = 3;
 
+/** Whether the `n`th goes up: every third in the rain, and none in a storm. */
+export const goesUp = (n: number, { cover, gale }: Pick<FestiveWeather, 'cover' | 'gale'>) =>
+  gale < 0.3 && (cover < 0.5 || n % 3 === 0);
+
 /** `since` s after the first, over a place on the stage. */
 export function fireworks(
   stage: Stage,
   mirror: Mirror | undefined,
   [x, y]: readonly [number, number],
   since: number,
+  weather: FestiveWeather,
 ) {
   // From high up as many characters, not as many meters.
   const size = Math.max(BURST, stage.wide * 9);
@@ -27,7 +33,7 @@ export function fireworks(
   const last = Math.floor(since / EVERY);
   for (let n = Math.max(0, last - 1); n <= last; n++) {
     const age = since - n * EVERY;
-    if (age > FALLS) continue;
+    if (age > FALLS || !goesUp(n, weather)) continue;
     const share = age / FALLS;
     const turn = stage.dice(n, 121) * 2 * Math.PI;
     const out = STRAYS * Math.sqrt(stage.dice(n, 122));

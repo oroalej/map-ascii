@@ -8,16 +8,18 @@ import type { FluvialRoute } from '@atlas/shared';
 import { doves } from '../scenes/acts/doves';
 import { placeOn, type Pose } from '../scenes/crafts';
 import { On, type Stage } from '../scenes/stage';
-import { BURNS, DRIFTS, ownCandle, ownLight } from './river/afloat';
+import { BURNS, DRIFTS, goodFor, ownCandle, ownLight, SMOKES, wearOf } from './river/afloat';
 import { bankLight, candles, kerchiefs } from './river/banks';
 import { BARGE, barge, bargeLight } from './river/barge';
 import { candleLight, Shipyard, wake } from './river/boats';
 import { Course } from './river/course';
 import { fleetOf, hullAt, isOurs, isOuter, joined, type Fleet, type Hull } from './river/fleet';
 import { glimOf, ring, within } from './river/glim';
-import { EVERY, fireworks, NEARS } from './river/landing';
+import { EVERY, fireworks, goesUp, NEARS } from './river/landing';
 import { Mirror } from './river/mirror';
+import { braved, drops, rolls, swell } from './river/swell';
 import { heardOf, voicesOf, type Done } from './river/voices';
+import type { WeatherSeen } from './weather';
 import type { FestiveClick, FestiveFrame, Festivity, LngLat } from './types';
 
 /** The water at the hulls, and at its end the bell of the church and the fireworks. */
@@ -37,7 +39,9 @@ const FROM_ZOOM = 15,
   MOST = 80;
 
 /** A candle that a visitor set out: where along the river and across it, on the map, and when. */
-type Floats = { s: number; off: number; at: LngLat; from: number; own: number };
+type Floats = { s: number; off: number; at: LngLat; from: number; own: number; worn: number; out?: number }; // prettier-ignore
+/** Whether there is still something of it on the water. */
+const floatsOn = ({ from, out }: Floats, time: number) => time - from < BURNS && !(out !== undefined && time - out > SMOKES); // prettier-ignore
 /** How long the boats of a picture are as good as those of now, s: about as long as it is shown. */
 const LASTS = 0.1;
 
@@ -87,10 +91,19 @@ export function river(): Festivity {
    * All the boats, and what ties them. They are worked out for a picture; between two of them
    * whoever asks what is said and heard on them gets those of the last.
    */
-  const boatsOf = ({ agents, time }: FestiveFrame, course: Course, drawn = false): Fleet => {
+  const boatsOf = (
+    { agents, time, weather }: FestiveFrame,
+    course: Course,
+    drawn = false,
+  ): Fleet => {
     if (known?.agents === agents) known.drawn ||= drawn;
     else if (drawn || !known?.drawn || time < known.time || time - known.time > LASTS)
-      known = { agents, time, drawn, fleet: joined(fleetOf({ agents }), course) };
+      known = {
+        agents,
+        time,
+        drawn,
+        fleet: braved(joined(fleetOf({ agents }), course), course, weather),
+      };
     return known.fleet;
   };
 
@@ -99,6 +112,23 @@ export function river(): Festivity {
     const age = time - from;
     const bob = 0.5 * (Math.sin(age * 0.4 + own) - Math.sin(own));
     return course.holds([s, off], 3) ? ([s - DRIFTS * age, off + bob] as const) : undefined;
+  };
+
+  /** The rain and the wind wear on what a visitor has set out, and in the end put it out. */
+  let worn: number | undefined;
+  const wears = (stage: Stage, { time, weather }: FestiveFrame, course: Course) => {
+    const dt = worn === undefined ? 0 : Math.min(1, Math.max(0, time - worn));
+    worn = time;
+    candle = candle.filter((one) => floatsOn(one, time));
+    const wear = dt * wearOf(weather);
+    if (!wear) return;
+    for (const one of candle) {
+      one.worn += wear;
+      if (one.out !== undefined || one.worn < goodFor(stage, one.own)) continue;
+      one.out = time;
+      const lies = drifted(one, time, course);
+      done = { ...done, out: { at: lies ? course.lngLat(...lies) : one.at, from: time, own: one.own, gale: weather.gale > 0.5 } }; // prettier-ignore
+    }
   };
 
   /** Where the images go ashore; the river goes on. */
@@ -123,7 +153,8 @@ export function river(): Festivity {
   function draw(stage: Stage, frame: FestiveFrame) {
     const route = routeOf(frame);
     if (!route) return;
-    const { time, wind } = frame;
+    const { time, wind, weather } = frame;
+    const { gale } = weather;
     const course = courseOf(route);
     course.open(stage, 12);
     const { hulls, ropes } = boatsOf(frame, course, true);
@@ -131,11 +162,14 @@ export function river(): Festivity {
     const middle = bargeAt(route, course, hulls, frame.event!.progress);
     const since = cheer ? time - cheer.from : -1;
     const angle = Math.atan2(wind.dir[1], wind.dir[0]);
-    const poseOf = ({ at, ahead }: Hull): Pose => {
+    const poseOf = ({ at, ahead, n, of }: Hull): Pose => {
       const [x, y] = stage.spot([at[0], at[1]]);
       const [ax, ay] = stage.spot([ahead[0], ahead[1]]);
       const turn = Math.PI / 24;
-      return { x, y, angle: Math.round(Math.atan2(ay - y, ax - x) / turn) * turn };
+      // The barge is too heavy to be thrown about.
+      const [dx, dy] = gale && of !== 'barge' ? swell(stage, x, y, gale) : [0, 0];
+      const roll = gale && of !== 'barge' ? rolls(time, n, gale) : 0;
+      return { x: x + dx, y: y + dy, angle: Math.round((Math.atan2(ay - y, ax - x) + roll) / turn) * turn }; // prettier-ignore
     };
     // Most of the fleet is far off the screen, and nothing of what it does gets there.
     const [west, south, east, north] = frame.bounds;
@@ -154,36 +188,37 @@ export function river(): Festivity {
 
     // First whatever shines, then the ripples that catch it, and on those what floats.
     mirror.open(stage, course);
-    bankLight(stage, mirror, course, middle, glim);
-    const shown = { glim, wind: angle, cheered: since };
+    bankLight(stage, mirror, course, middle, glim, weather);
+    const shown = { glim, wind: angle, cheered: since, weather };
     if (lead) bargeLight(stage, mirror, lead, shown);
     for (const { hull, pose } of lying)
       if (hull.of !== 'barge') {
         const [x, y] = hull.of === 'towing' ? placeOn(pose, 5.5, 0) : [pose.x, pose.y];
-        mirror.shine(x, y, ...candleLight(glim, sinceOf(hull, pose)));
+        mirror.shine(x, y, ...candleLight(glim, sinceOf(hull, pose), weather));
       }
     const landing = stage.spot([...landingOf(route)]);
     const burning = begun(frame);
-    if (burning !== undefined) fireworks(stage, mirror, landing, burning);
-    candle = candle.filter(({ from }) => time - from < BURNS);
+    if (burning !== undefined) fireworks(stage, mirror, landing, burning, weather);
+    wears(stage, frame, course);
     const own = candle.map((one) => {
       const lies = drifted(one, time, course);
       const [x, y] = lies ? course.place(...lies) : stage.spot([...one.at]);
-      return { x, y, from: one.from, own: one.own };
+      return { x, y, from: one.from, own: one.own, out: one.out };
     });
-    for (const one of own) ownLight(stage, mirror, one);
+    for (const one of own) ownLight(stage, mirror, one, weather);
     if (lead && since >= 0 && since < GREETS) mirror.shine(lead.x, lead.y, 8 + since * RUNS, 1.4 * (1 - since / GREETS)); // prettier-ignore
-    mirror.draw(frame.night);
+    mirror.draw(frame.night, weather, wind);
+    drops(stage, course, weather.rain);
 
     if (within(stage, 1.5)) {
       if (lead) wake(stage, lead, BARGE.length / 2 - 1, BARGE.width / 2, 34, 0.3);
       for (const { hull, pose } of lying) if (hull.of === 'towing') wake(stage, pose, -5, 0.7, 6);
     }
-    for (const rope of ropes) if (rope.some(here)) towed(stage, rope);
+    for (const rope of ropes) if (rope.some(here)) towed(stage, rope, gale);
     for (const { hull, pose } of lying) {
       const greets = sinceOf(hull, pose);
-      if (hull.of === 'towing') yard.voyador(stage, pose, hull.file, hull.rank, greets);
-      else if (hull.of !== 'barge') yard.small(stage, pose, hull.n, glim, greets);
+      if (hull.of === 'towing') yard.voyador(stage, pose, hull.file, hull.rank, greets, weather);
+      else if (hull.of !== 'barge') yard.small(stage, pose, hull.n, glim, greets, weather);
     }
     // Around the one that was clicked on the water is stirred up.
     for (const { hull, pose } of lying) {
@@ -194,14 +229,20 @@ export function river(): Festivity {
         if (own > late) ring(stage, pose.x, pose.y, half + (own - late) * 4, 1 - own / STIRS, 0xfff0c0); // prettier-ignore
     }
     // Boats make way for what a visitor set out.
-    for (const one of own) ownCandle(stage, one);
-    candles(stage, course, middle, glim);
-    kerchiefs(stage, course, middle, since < 0 ? 0 : Math.max(0, 1 - since / CHEERS));
+    for (const one of own) ownCandle(stage, one, weather);
+    candles(stage, course, middle, glim, weather);
+    kerchiefs(
+      stage,
+      course,
+      middle,
+      since < 0 ? 0 : Math.max(0, 1 - since / CHEERS),
+      weather.cover,
+    );
     if (lead) barge(stage, lead, shown);
     if (lead && since >= 0 && since < GONE) greeting(stage, lead, since);
     if (burning === undefined) return;
     stage.aloft = true;
-    fireworks(stage, undefined, landing, burning);
+    fireworks(stage, undefined, landing, burning, weather);
     stage.aloft = false;
   }
 
@@ -256,7 +297,7 @@ export function river(): Festivity {
       }
       if (agent || ground !== 'water') return undefined;
       const [s, off] = courseOf(route).find(at);
-      candle.push({ s, off, at, from: frame.time, own: ++set });
+      candle.push({ s, off, at, from: frame.time, own: ++set, worn: 0 });
       if (candle.length > MOST) candle.shift();
       done = { candle: { at, from: frame.time, own: set } };
       return 'river-candle';
@@ -271,7 +312,7 @@ export function river(): Festivity {
       // Ids by the thousand keep each to one note.
       const stroke = Math.floor(since / RINGS);
       if (stroke % AGAIN < PEAL) out.push({ of: 'river-bell', lng, lat, id: (stroke + 1) * 1000, age: since % RINGS }); // prettier-ignore
-      out.push({ of: 'river-burst', lng, lat, id: (Math.floor(since / EVERY) + 1) * 1000 + 500, age: since % EVERY }); // prettier-ignore
+      if (goesUp(Math.floor(since / EVERY), frame.weather)) out.push({ of: 'river-burst', lng, lat, id: (Math.floor(since / EVERY) + 1) * 1000 + 500, age: since % EVERY }); // prettier-ignore
       return out;
     },
     bubbles(frame) {
@@ -284,7 +325,7 @@ export function river(): Festivity {
       const [west, south, east, north] = frame.bounds;
       const inView = ([lng, lat]: LngLat) => lng >= west && lng <= east && lat >= south && lat <= north; // prettier-ignore
       const course = courseOf(route);
-      const out: RiverSeen[] = [];
+      const out: (RiverSeen | WeatherSeen)[] = [];
       const { hulls } = boatsOf(frame, course);
       if (hulls.some(({ of, at }) => of === 'barge' && inView(at))) out.push('river-barge');
       if (hulls.some(({ of, at }) => of !== 'barge' && inView(at))) out.push('river-boats');
@@ -295,18 +336,21 @@ export function river(): Festivity {
         }
       const floats = (one: Floats) => {
         const lies = drifted(one, frame.time, course);
-        return frame.time - one.from < BURNS && inView(lies ? course.lngLat(...lies) : one.at);
+        return floatsOn(one, frame.time) && inView(lies ? course.lngLat(...lies) : one.at);
       };
       if (candle.some(floats)) out.push('river-own');
       const lead = hulls.find(({ of }) => of === 'barge');
       // Near it, though it may be out of view itself.
       if (out.includes('river-candles') && lead && hulls.some(({ at }) => inView(at))) out.push('river-kerchiefs'); // prettier-ignore
-      if (frame.event!.progress > NEARS && inView(landingOf(route))) out.push('river-fireworks');
+      if (frame.event!.progress > NEARS && frame.weather.gale < 0.3 && inView(landingOf(route)))
+        out.push('river-fireworks');
+      // From where on they are more than specks.
+      if (frame.weather.cover > 0.3 && frame.zoom >= 17.5 && (out.includes('river-boats') || out.includes('river-barge'))) out.push('umbrellas'); // prettier-ignore
       return out;
     },
     clear() {
       candle = [];
-      cheer = rung = known = undefined;
+      cheer = rung = known = worn = undefined;
       done = {};
       greeted.clear();
     },
@@ -315,9 +359,15 @@ export function river(): Festivity {
 
 const ROPE = 0xffe2a0;
 /** A rope from one boat to the next, that lies on the water where it sags. */
-function towed(stage: Stage, points: readonly LngLat[]) {
+function towed(stage: Stage, points: readonly LngLat[], gale: number) {
   if (!within(stage, 2.6)) return;
-  const spots = points.map((at) => stage.spot([...at]));
+  const spots = points.map((at) => {
+    const [x, y] = stage.spot([...at]);
+    if (!gale) return [x, y] as const;
+    // It goes with the boats at its ends.
+    const [dx, dy] = swell(stage, x, y, gale);
+    return [x + dx, y + dy] as const;
+  });
   for (let i = 1; i < spots.length; i++) {
     const [a, b] = [spots[i - 1]!, spots[i]!];
     // Dark water on either side of it, so it is seen as one line from boat to boat.

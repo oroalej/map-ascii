@@ -206,3 +206,9 @@ export function candleLamps(
   lampCache.set(fixtures, lamps);
   return lamps;
 }
+
+/** So many of them the rain puts out, each at its own moment. */
+const DROWNED = 0.9;
+/** Those that still burn while it rains, 0-1: the others stand in jars. */
+export const burningIn = (lamps: readonly VisibleLamp[], rain: number) =>
+  rain ? lamps.filter(({ seed = 0 }) => (seed & 31) / 32 >= DROWNED * rain) : lamps;

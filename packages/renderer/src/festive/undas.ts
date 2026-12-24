@@ -13,9 +13,11 @@ import { Field } from './undas/field';
 import { inside, yardsOf, type Place, type Yard } from './undas/ground';
 import { hourOf, type Hour } from './undas/hours';
 import { Layer } from './undas/layer';
-import { blesses, comes, doingOf, isShown, moving, priestAt, resting, sells, SITE, standsOf, THINGS } from './undas/people'; // prettier-ignore
+import { comes, doingOf, shelterOf, SITE } from './undas/families';
+import { blesses, islands, ISLES, isShown, moving, priestAt, resting, sells, standsOf, THINGS } from './undas/people'; // prettier-ignore
 import { layoutOf } from './undas/tombs';
 import type { FestiveBubble } from './bubbles';
+import type { WeatherSeen } from './weather';
 import type { FestiveClick, Festivity, FestiveFrame, FestiveSound } from './types';
 
 export type UndasSound =
@@ -107,9 +109,12 @@ export function undas(): Festivity {
       answers.draw(stage, field, hour);
       const sceneOn = (stage: Stage) => ({ stage, field, hour, wind: frame.wind, prays: (x: number, y: number) => answers.depth(stage, x, y) }); // prettier-ignore
       // Whoever stays with a grave only shifts from foot to foot.
-      if (wide < THINGS) crowd.lay(stage, STIRS, [yards.length, hour.night, Math.floor(hour.minutes)].join(), (own) => resting(sceneOn(own), yards)); // prettier-ignore
+      field.smoulders(stage, frame.wind);
+      const rest = wide < THINGS ? resting : hour.cover && wide < ISLES ? islands : undefined;
+      if (rest) crowd.lay(stage, STIRS, [yards.length, hour.night, Math.floor(hour.minutes)].join(), (own) => rest(sceneOn(own), yards)); // prettier-ignore
       const scene = sceneOn(stage);
       moving(scene, yards);
+      if (wide < THINGS) answers.holding(scene);
       answers.errand(scene);
     },
 
@@ -134,7 +139,7 @@ export function undas(): Festivity {
         answers.pray(yard, family && family.far < 6 ? family.at : place, frame.time);
         return 'undas-prayer';
       }
-      answers.light(yard, place, wide, frame.time);
+      answers.light(yard, place, wide, frame.time, hour.cover > 0.3);
       return placed ? 'undas-flame' : 'undas-candle';
     },
 
@@ -159,25 +164,29 @@ export function undas(): Festivity {
         out.push({ of, lng, lat, ...more });
       };
       const site = closest(yard, here, { ...hour, folk: 9 }, () => true);
-      if (site && hour.lit > 0.02) say('undas-candles', site.at, { level: Math.min(1, 1.5 * hour.lit) * (0.35 + 0.65 * hour.night) }); // prettier-ignore
+      if (site && hour.lit > 0.02) say('undas-candles', site.at, { level: Math.min(1, 1.5 * hour.lit) * (0.35 + 0.65 * hour.night) * (1 - 0.7 * hour.cover) }); // prettier-ignore
       const family = closest(yard, here, hour, () => true);
-      if (family && !hour.eve) say('undas-family', family.at, { level: 0.7 });
+      if (family && !hour.eve)
+        say('undas-family', family.at, { level: 0.7 * (1 - 0.4 * hour.cover) });
       if (answers.praying?.yard === yard) say('undas-family', answers.praying.at);
       const player = hour.night > 0.5 && closest(yard, here, hour, (own) => doingOf(own, hour) === 'plays'); // prettier-ignore
-      if (player) say('undas-guitar', player.at);
+      // In the rain only who has canvas over it still plays, and softly.
+      if (player)
+        say('undas-guitar', player.at, { level: 1 - 0.45 * hour.cover - 0.2 * hour.gale });
       const sweeper = hour.eve && closest(yard, here, hour, (own) => doingOf(own, hour) === 'sweeps'); // prettier-ignore
       if (sweeper) say('undas-broom', sweeper.at, { id: Math.floor(time / SWEEPS), age: time % SWEEPS }); // prettier-ignore
       const alley = alleyOf(yard);
       if (alley && blesses(hour)) {
         const { x, y } = along(alley, priestAt(frame, alley).gone);
-        say('undas-blessing', [x, y]);
+        say('undas-blessing', [x, y], { level: 1 - 0.4 * hour.cover });
       }
       const stand =
         alley &&
         sells(hour) &&
         hour.folk > 0.2 &&
         standsOf(yard, alley)[Math.floor(time / CALLS) % 5];
-      if (stand) say('undas-vendor', [stand.x, stand.y], { id: Math.floor(time / CALLS), age: time % CALLS }); // prettier-ignore
+      // Every other time nobody comes by to call to.
+      if (stand && (hour.cover < 0.5 || Math.floor(time / CALLS) & 1)) say('undas-vendor', [stand.x, stand.y], { id: Math.floor(time / CALLS), age: time % CALLS }); // prettier-ignore
       const turn = time % BELL.every;
       const stroke = Math.floor(turn / BELL.apart);
       if (stroke < BELL.strokes && hour.folk > 0.12) say('undas-bell', [yard.east / 2, 0], { id: Math.floor(time / BELL.every) * BELL.strokes + stroke, age: turn % BELL.apart }); // prettier-ignore
@@ -187,24 +196,30 @@ export function undas(): Festivity {
     seen(frame) {
       const hour = hourOf(frame);
       const near = wide < THINGS;
+      const far = !near && hour.cover > 0 && wide < ISLES;
       const inView = (yard: Yard, at: Place) => {
         const [lng, lat] = lngLatIn(yard, at);
         const [west, south, east, north] = frame.bounds;
         return lng > west && lng < east && lat > south && lat < north;
       };
       const some = (yes: (yard: Yard) => boolean) => near && grounds(frame).some(yes);
-      const doing = (are: (what: ReturnType<typeof doingOf>) => boolean) =>
+      const doing = (are: (what: ReturnType<typeof doingOf>, own: number) => boolean) =>
         some((yard) =>
           yard.sites.some((n) => {
             const grave = yard.graves[n]!;
-            return isShown(grave.own, wide) && comes(grave, hour) && are(doingOf(grave.own, hour)) && inView(yard, [grave.x, grave.y]); // prettier-ignore
+            return isShown(grave.own, wide) && comes(grave, hour) && are(doingOf(grave.own, hour), grave.own) && inView(yard, [grave.x, grave.y]); // prettier-ignore
           }),
         );
-      const out: UndasSeen[] = [];
+      const out: (UndasSeen | WeatherSeen)[] = [];
       // From close by the season has a row for them already.
       if (last && field.shows(last) && !frame.fixtures.some(({ kind }) => kind === 'season-candle')) out.push('undas-candles'); // prettier-ignore
       if (doing((what) => what !== 'camps')) out.push('undas-families');
-      if (doing((what) => what === 'camps')) out.push('undas-tents');
+      if (far && grounds(frame).some((yard) => yard.sites.some((n) => {
+        const grave = yard.graves[n]!;
+        return comes(grave, hour) && shelterOf(grave.own, hour) === 'tent' && inView(yard, [grave.x, grave.y]);
+      }))) out.push('undas-tents'); // prettier-ignore
+      if (doing((what, own) => what === 'camps' || shelterOf(own, hour) === 'tent')) out.push('undas-tents'); // prettier-ignore
+      if (doing((_, own) => shelterOf(own, hour) === 'umbrella')) out.push('umbrellas');
       if (blesses(hour) && some((yard) => {
         const alley = alleyOf(yard);
         if (!alley) return false;
@@ -238,7 +253,7 @@ export function undas(): Festivity {
         const one = there[Math.floor(sample(turn, 1, 671) * there.length)];
         if (!one) return out;
         const mood = MOODS[doingOf(one.own, hour)] ?? (turn & 1 ? 'pray' : undefined);
-        const at = { id: `undas/by-itself/${turn}`, at: one.at };
+        const at = { id: `undas/by-itself/${turn}`, at: one.at, own: true };
         told = {
           turn,
           bubble: mood ? { ...at, mood } : { ...at, topic: 'undas', turn: turn >> 1 },

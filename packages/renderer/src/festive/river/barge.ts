@@ -4,8 +4,9 @@
  * the deck and hanging on to its sides. What its canopy and its lamps are like is illustrative.
  */
 import { seated, type Pose } from '../../scenes/crafts';
-import { clamp, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { clamp, mix, On, scaleOf, type Ink, type Stage } from '../../scenes/stage';
 import { streamer } from '../../scenes/vessels';
+import { canopyAt, raincoatsOf, umbrellasOf, type FestiveWeather } from '../weather';
 import { AFLOAT, BANDS, FLAME, GOLD, floating, isHigh, WARM, WHITE, within } from './glim';
 import type { Mirror } from './mirror';
 
@@ -20,6 +21,8 @@ const MEN = 0.72,
 /** Corners a little round, so it looks the same whichever way it heads. */
 const SQUARE = 3;
 const SHIRTS: readonly Ink[] = [0xffd21f, 0xffe04a, 0xffd21f, 0xfff6dc];
+/** Yellow raincoats over yellow shirts: in the rain too it is a ring of gold from afar. */
+const COATS: readonly Ink[] = [0xf0d460, 0xffe04a, 0xf6e6a0, 0xcfe2ee];
 const GARLAND: readonly Ink[] = [0xff6fa8, 0xffffff, 0xffd84a, 0x8cc8ff, 0xff7a50, 0xc89cff];
 /** So many bulbs round its eaves. */
 const BULBS = 24;
@@ -30,6 +33,7 @@ export type Shown = {
   wind: number;
   /** How long ago it was greeted, s; below 0 if it wasn't. */
   cheered: number;
+  weather: FestiveWeather;
 };
 const flareOf = ({ cheered }: Shown) => (cheered < 0 ? 0 : clamp(1 - cheered / 6));
 
@@ -64,6 +68,8 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
   const close = within(stage, 0.5);
   const up = cheered >= 0 && cheered < 3.5 && Math.floor(cheered * 2.5) % 2 === 0;
   const runs = stage.beat(2.4);
+  const { weather } = shown;
+  const umbrellas = up ? 0 : umbrellasOf(0.16, weather);
   for (let row = middle - down; row <= middle + down; row++)
     for (let col = mid - across; col <= mid + across; col++) {
       const [dx, dy] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
@@ -89,7 +95,10 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
         continue;
       }
       if (out > MEN) {
-        man(stage, col, row, c, r, close, up);
+        const over =
+          umbrellas && canopyAt(scaleOf(stage), c + 64, r + 64, umbrellas, 0, weather.gale);
+        if (over) stage.set(col, row, over.glyph, over.ink, AFLOAT);
+        else man(stage, col, row, c, r, close, up, up ? 0 : 0.85 * raincoatsOf(weather));
         continue;
       }
       const n = (c + 64) * 128 + r + 64;
@@ -103,6 +112,8 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
       } else if (out > ROOF) stage.set(col, row, '#', mix(WHITE, WARM, 0.12 * glim), AFLOAT);
       else stage.set(col, row, '%', mix(0xffb014, FLAME, flare), AFLOAT);
     }
+  if (!plain && weather.cover > 0.05)
+    covered(stage, pose, mid, middle, across, down, weather, glim);
   // Both images on top: hers under a crown, and his in a frame.
   if (!plain)
     for (const [side, around] of [
@@ -128,6 +139,42 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
     const [u, v] = [ahead * length, aside * width];
     streamer(stage, [x + u * cos - v * sin, y + u * sin + v * cos], wind, 3.4, i & 1 ? [0x5fa8ff, WHITE] : [0xff5f7a, GOLD], i * 2, AFLOAT); // prettier-ignore
   }
+}
+
+/** Its frame, and what glints on it as it moves in the wind. */
+const SHEET: Ink = 0xbfe6f4;
+/**
+ * A clear sheet over the images and the tiers round them, drawn from its middle outward as it begins to
+ * rain: its edge, and folds of light that run over it. Below it all shows as before, and the flowers
+ * further down stay in the rain.
+ */
+function covered(
+  stage: Stage,
+  { x, y, angle }: Pose,
+  mid: number,
+  middle: number,
+  across: number,
+  down: number,
+  { cover, gale }: FestiveWeather,
+  glim: number,
+) {
+  // prettier-ignore
+  const { wide, tall, time } = stage;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const edge = EAVES * Math.min(1, cover * 1.3);
+  const thick = Math.max(wide, tall) / BARGE.width;
+  for (let row = middle - down; row <= middle + down; row++)
+    for (let col = mid - across; col <= mid + across; col++) {
+      const [dx, dy] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
+      const [u, v] = [dx * cos + dy * sin, dy * cos - dx * sin];
+      const [a, b] = [Math.abs(u) / (BARGE.length / 2), Math.abs(v) / (BARGE.width / 2)];
+      const out = (a ** SQUARE + b ** SQUARE) ** (1 / SQUARE);
+      if (out > edge) continue;
+      const fold = Math.sin((u + v * 0.8) * 1.3 - time * (0.8 + 2.6 * gale));
+      if (out > edge - thick) stage.set(col, row, Math.abs(dy) * wide > Math.abs(dx) * tall ? '=' : '|', mix(SHEET, WHITE, 0.3 + 0.3 * fold), AFLOAT); // prettier-ignore
+      else if (fold > 0.86) stage.set(col, row, '/', mix(SHEET, WHITE, 0.5), AFLOAT);
+      else if (out > ROOF) stage.set(col, row, '#', mix(mix(WHITE, WARM, 0.12 * glim), SHEET, 0.3), AFLOAT); // prettier-ignore
+    }
 }
 
 /** The light that breaks from it, seen from high up: four rays, so the eye finds it at once. */
@@ -160,9 +207,12 @@ function man(
   r: number,
   close: boolean,
   up: boolean,
+  /** `raincoatsOf` */
+  coats: number,
 ) {
   if (!close) {
-    const shirt = SHIRTS[(c + r * 3 + 512) % 4]!;
+    const own = c + r * 3 + 512;
+    const shirt = coats && stage.dice(own, 153) < coats ? COATS[own % 4]! : SHIRTS[own % 4]!;
     const glyph = up ? '*' : (c + r) & 1 ? '@' : '0';
     stage.set(col, row, glyph, up ? WHITE : shirt, AFLOAT);
     return;
@@ -170,8 +220,10 @@ function man(
   // A head between two shoulders, and a gap; each row half of that further on.
   const at = (c + (r & 1) * 2 + 512) % 4;
   const own = Math.floor((c + (r & 1) * 2 + 512) / 4) * 7 + r * 3;
-  const shirt = SHIRTS[((own % 4) + 4) % 4]!;
+  const coat = coats > 0 && stage.dice(own, 153) < coats;
+  const shirt = (coat ? COATS : SHIRTS)[((own % 4) + 4) % 4]!;
   if (at === 3) stage.clear(col, row, AFLOAT);
-  else if (at === 1) stage.set(col, row, '@', BANDS[((own % 5) + 5) % 5]!, AFLOAT);
+  else if (at === 1)
+    stage.set(col, row, coat ? 'o' : '@', coat ? shirt : BANDS[((own % 5) + 5) % 5]!, AFLOAT); // prettier-ignore
   else stage.set(col, row, up ? (at ? '/' : '\\') : '#', at ? mix(shirt, 0, 0.18) : shirt, AFLOAT);
 }

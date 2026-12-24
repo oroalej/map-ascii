@@ -11,10 +11,15 @@ import { flameInk, GIFT, groundOf, standOf, type Field, type Gifts } from './fie
 import type { Place, Yard } from './ground';
 import type { Hour } from './hours';
 import { candleAt, layoutOf } from './tombs';
-import { PETALS, soul, type Around, type Stand } from './people';
+import { PETALS, shades, soul, type Around, type Stand } from './people';
 
 /** How fast a flame is passed on, m/s, and how far: at least so many m, and so many characters. */
 const PASSES = { pace: 6.5, least: 17, most: 60, characters: 9 };
+/**
+ * In the rain somebody holds an umbrella over a candle: only those this near to it, m, are lit with it,
+ * and stay so. So many of these umbrellas are kept.
+ */
+const HOLDS = { reach: 9, near: 3.6, most: 24 };
 /** How long a grave's new candles flare up, s, and the field settles after the last. */
 const FLARES = 0.9;
 /** A prayer: how long it takes, s, how many candles stand round them and how far from their middle, m. */
@@ -27,7 +32,7 @@ export const SAYS = 3.6;
 
 type Told = { yard: Yard; at: Place; from: number; what: Said };
 type Said = { topic: 'undas'; turn: number } | { mood: EmojiMood };
-type Wave = { yard: Yard; at: Place; from: number; reach: number; graves: { n: number; due: number }[] }; // prettier-ignore
+type Wave = { yard: Yard; at: Place; from: number; reach: number; graves: { n: number; due: number }[]; held: boolean }; // prettier-ignore
 type Prayer = { yard: Yard; at: Place; from: number };
 type Errand = { yard: Yard; stand: Stand; grave: number; way: Place[]; ends: number[]; from: number; laid: boolean }; // prettier-ignore
 
@@ -43,7 +48,9 @@ export function lngLatIn({ at }: Yard, [x, y]: Place): LngLat {
 }
 
 export class Answers {
-  readonly gifts: Gifts = { version: 0, lit: new Map(), laid: new Map() };
+  readonly gifts: Gifts = { version: 0, lit: new Map(), laid: new Map(), held: new Map() };
+  /** Where somebody holds an umbrella over what was lit in the rain. */
+  private holders: { yard: Yard; at: Place; own: number }[] = [];
   private waves: Wave[] = [];
   private prayers: Prayer[] = [];
   private errands: Errand[] = [];
@@ -52,13 +59,15 @@ export class Answers {
   private turns = 0;
 
   /** Lights a candle at a place, and everyone passes the flame on. */
-  light(yard: Yard, at: Place, wide: number, now: number) {
-    const reach = clamp(PASSES.characters * wide, PASSES.least, PASSES.most);
+  light(yard: Yard, at: Place, wide: number, now: number, rains = false) {
+    const reach = rains ? Math.max(HOLDS.reach, 4 * wide) : clamp(PASSES.characters * wide, PASSES.least, PASSES.most); // prettier-ignore
+    const near = rains ? Math.max(HOLDS.near, 1.5 * wide) : reach;
     const graves = yard.graves.flatMap(({ x, y }, n) => {
       const far = Math.hypot(x - at[0], y - at[1]);
-      return far < reach ? [{ n, due: far / PASSES.pace }] : [];
+      return far < near ? [{ n, due: far / PASSES.pace }] : [];
     });
-    this.waves.push({ yard, at, from: now, reach, graves });
+    this.waves.push({ yard, at, from: now, reach, graves, held: rains });
+    if (rains) this.holders = [...this.holders.slice(1 - HOLDS.most), { yard, at, own: this.turns }]; // prettier-ignore
     this.say(yard, at, now);
   }
   pray(yard: Yard, at: Place, now: number) {
@@ -120,9 +129,10 @@ export class Answers {
 
   /** What is over is kept with the rest, for `Field.bake`; asked before each picture. */
   step(now: number) {
-    this.waves = this.waves.filter(({ yard, from, reach, graves }) => {
+    this.waves = this.waves.filter(({ yard, from, reach, graves, held }) => {
       if (now - from < reach / PASSES.pace + FLARES) return true;
       this.keep(this.gifts.lit, yard, graves.map(({ n }) => n)); // prettier-ignore
+      if (held) this.keep(this.gifts.held, yard, graves.map(({ n }) => n)); // prettier-ignore
       return false;
     });
     this.prayers = this.prayers.filter(({ from }) => now - from < PRAYS.lasts);
@@ -144,7 +154,9 @@ export class Answers {
   }
   /** What goes on now is over at once; what was lit and laid stays for as long as the visitor does. */
   clear() {
-    for (const { yard, graves } of this.waves) this.keep(this.gifts.lit, yard, graves.map(({ n }) => n)); // prettier-ignore
+    for (const { yard, graves, held } of this.waves)
+      for (const kept of held ? [this.gifts.lit, this.gifts.held] : [this.gifts.lit])
+        this.keep(kept, yard, graves.map(({ n }) => n)); // prettier-ignore
     this.waves = [];
     this.prayers = [];
     this.errands = [];
@@ -232,6 +244,22 @@ export class Answers {
     // The front of it is one bright ring, whatever burns there already.
     for (const cell of sparks)
       stage.set(cell % cols, (cell / cols) | 0, cell & 1 ? '*' : '+', 0xfffbe6, on);
+  }
+
+  /** Whoever holds an umbrella over a visitor's candles, for as long as it rains. */
+  holding(around: Around) {
+    const { stage, hour } = around;
+    if (hour.cover < 0.15) return;
+    for (const { yard, at, own } of this.holders) {
+      const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
+      const [x, y] = [ox + at[0], oy + at[1]];
+      if (!stage.sees(x, y, 8)) continue;
+      const scene = { ...around, on: groundOf(yard) };
+      stage.glow(x, y, 6, 0xffb860, 0.35 + 0.45 * hour.night);
+      const aside = 2.2 * stage.wide;
+      for (const [k, [dx, dy]] of [[-1, 0], [1, 0], [0, 1]].entries()) stage.mark(x + dx! * aside, y + dy! * stage.tall, '*', flameInk(0.75 + 0.25 * stage.dice(own * 3 + k, stage.beat(3, k * 0.4) & 255)), scene.on); // prettier-ignore
+      shades(scene, own + 2, x, y);
+    }
   }
 
   /** Whoever takes the flowers there; over whoever else is about. */
