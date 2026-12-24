@@ -4253,6 +4253,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             },
             cut: !!currentOutage(),
             blackout: currentOutage()?.fault ? true : stormy || shower ? false : undefined,
+            unpowered: isDark,
             theme: themeRes,
             lighting,
             weather,
