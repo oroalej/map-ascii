@@ -173,7 +173,11 @@ it('needs a storm, life and a closer look', () => {
 it('has whoever mends it come over the roof, unroll, set the stones and go', () => {
   const stages = Array.from({ length: 80 }, (_, i) => workOf({ edge: 4 }, i / 4));
   const seen = stages.flatMap(({ doing }) => (doing ? [doing.stage] : []));
-  expect([...new Set(seen)]).toEqual(['comes', 'unrolls', 'stands', 'goes']);
+  expect([...new Set(seen)]).toEqual(['comes', 'weighs', 'unrolls', 'holds', 'goes']);
   expect(stages.at(-1)).toEqual({ unrolled: 1, stones: 4, doing: undefined });
-  for (const { unrolled, stones } of stages) if (stones) expect(unrolled).toBe(1);
+  // Two hold its far end down before it is unrolled, and two the near one.
+  for (const { unrolled, stones } of stages) {
+    if (unrolled > LOOSE.ready) expect(stones).toBeGreaterThanOrEqual(2);
+    if (stones > 2) expect(unrolled).toBe(1);
+  }
 });

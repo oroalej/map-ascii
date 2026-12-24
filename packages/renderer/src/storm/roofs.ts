@@ -14,7 +14,7 @@ import { between, characterMeters, easeOut, faded } from '../touch/ink';
 import type { LiveTouch, Paints, Pen } from '../touch/touches';
 import { type Below, inWindow, metersOf, placeOf } from './below';
 import { type House, housesIn, type Landing, landingFor } from './roof-places';
-import { flipped, holeArt, type Look, lookOf, patchSize, sheetArt, SHEET_PAINTS, type Size, tarpArt } from './sheet'; // prettier-ignore
+import { flapArt, flipped, holeArt, type Look, lookOf, patchSize, sheetArt, SHEET_PAINTS, type Size, tarpArt } from './sheet'; // prettier-ignore
 import type { Sight, SightScene } from './sights';
 
 /** Seconds are Life's own: they stand still while nobody watches. */
@@ -33,25 +33,30 @@ export const LOOSE = {
   waits: 25,
   /** How far apart two such houses are, m. */
   apart: 20,
-  /** When it lifts, and for how long each time, before it tears off. */
+  /** When it lifts, how far over each time, in half turns, and for how long, before it tears off. */
   flaps: [0, 0.8, 1.5],
+  lifts: [0.4, 0.62, 0.8],
   flap: 0.42,
   tears: 2.1,
-  /** How fast it flies, m/s; how high the roof is, and how much higher it gets, m; how far it swerves, m. */
+  /** How fast it flies, m/s, and how long the wind takes to get it there, s. */
   speed: 9,
+  gathers: 0.6,
+  /** How high the roof is, and how much higher it gets; how far it swerves; and how far up it comes off, m. */
   roof: 3,
   soars: 3.5,
   swerves: 2,
+  off: 3,
   /**
-   * How often it turns round, and over, in a second, and how far over it is as it tears off. It is bright
-   * twice each time over, so these keep it from getting brighter more than twice in a second.
+   * How often it turns round, and over, in a second. It is bright once each time over, so these keep it
+   * from getting brighter more than twice in a second.
    */
-  turns: 0.33,
-  tumbles: 0.95,
-  tilted: 0.2,
-  /** How it slides on, s and m. */
-  slides: 0.9,
-  slid: 2.2,
+  turns: 0.3,
+  tumbles: 1.15,
+  /** How it slides on, s and m; and how it hops over once more as it hits the ground, s and m high. */
+  slides: 1,
+  slid: 3.2,
+  hops: 0.45,
+  hop: 1,
   /** Nobody may be so near to where it comes down, m, nor any water deeper than that, m. */
   clear: 9,
   deep: 0.12,
@@ -59,11 +64,15 @@ export const LOOSE = {
   lies: 210,
   stays: 300,
   fades: 3,
-  /** When somebody climbs up; how fast they walk, m/s; how long the tarp takes, and each of its stones. */
+  /**
+   * When somebody climbs up; how fast they walk, m/s; how long the tarp takes, and each of its stones, and
+   * how much of it is out for the first two.
+   */
   climbs: [15, 25],
   walks: 0.9,
   unrolls: 5.5,
-  stone: 0.7,
+  stone: 0.8,
+  ready: 0.25,
   /** Out of view for so long, it is as if nothing had been. */
   away: 40,
 } as const;
@@ -94,31 +103,57 @@ const fadedAll = (paints: Paints, step: number) =>
 /** How many steps of its way out something has taken, `left` s before it is gone. */
 const fading = (left: number) => Math.max(0, Math.ceil(2 * (1 - left / LOOSE.fades)));
 
-/** The stages of the mending: over to the far side, back with the roll, the stones, and down again. */
-type Stage = 'comes' | 'unrolls' | 'stands' | 'goes';
-/** How long it takes them over to the far side, s. */
-const comesTo = ({ edge }: Pick<House, 'edge'>) => (edge + 2) / LOOSE.walks;
-/** How far whoever mends it is, `on` s after they came up: the tarp, 0-1, its stones, and what they do, if they are there. */
-export function workOf({ edge }: Pick<House, 'edge'>, on: number) {
+/** The stages of the mending: over to the far side, two stones there, back with the roll, two more, and down again. */
+type Stage = 'comes' | 'weighs' | 'unrolls' | 'holds' | 'goes';
+/** How long each of them takes, s. */
+const stagesOf = ({ edge }: Pick<House, 'edge'>) => {
   const { walks, unrolls, stone } = LOOSE;
-  const comes = comesTo({ edge });
-  const stages: readonly (readonly [Stage, number])[] = [
-    ['comes', comes],
+  return [
+    ['comes', (edge + 1) / walks],
+    ['weighs', 2 * stone],
     ['unrolls', unrolls],
-    ['stands', 5 * stone],
+    ['holds', 2 * stone],
     ['goes', edge / walks / 2],
-  ];
-  let left = on;
-  let doing: { stage: Stage; share: number } | undefined;
-  for (const [stage, seconds] of stages) {
-    if (!doing && left >= 0 && left < seconds) doing = { stage, share: left / seconds };
+  ] as const satisfies readonly (readonly [Stage, number])[];
+};
+/** When each of the stones is down, s after they came up. */
+const stonesOf = (house: Pick<House, 'edge'>) => {
+  const [[, comes], , [, unrolls]] = stagesOf(house);
+  const { stone } = LOOSE;
+  return [1, 2, 3, 4].map((n) => comes + (n - 0.5) * stone + (n > 2 ? unrolls : 0));
+};
+/**
+ * How far whoever mends it is, `on` s after they came up: the tarp, 0-1, its stones, and what they do,
+ * if they are there: how far with it, 0-1, and how long after they came and before they go, s.
+ */
+export function workOf(house: Pick<House, 'edge'>, on: number) {
+  const { ready } = LOOSE;
+  let left = on,
+    all = 0;
+  let doing: { stage: Stage; share: number; near: number } | undefined;
+  let unrolled = 0;
+  for (const [stage, seconds] of stagesOf(house)) {
+    all += seconds;
+    if (!doing && left >= 0 && left < seconds) doing = { stage, share: left / seconds, near: 0 };
+    if (stage === 'weighs' && left >= 0) unrolled = ready;
+    if (stage === 'unrolls' && left >= 0)
+      unrolled = ready + (1 - ready) * Math.min(1, left / seconds);
     left -= seconds;
   }
-  return {
-    unrolled: Math.min(1, Math.max(0, (on - comes) / unrolls)),
-    stones: Math.min(4, Math.max(0, Math.floor((on - comes - unrolls) / stone))),
-    doing,
-  };
+  if (doing) doing.near = Math.min(on, all - on);
+  return { unrolled, stones: stonesOf(house).filter((after) => on >= after).length, doing };
+}
+
+/** How long a sheet is in the air that flies so far, s, before it slides on. */
+const airborne = (distance: number) => (distance - LOOSE.slid) / LOOSE.speed + LOOSE.gathers / 2;
+/** How far over it has flapped, in half turns. */
+function liftedAt(age: number) {
+  const { flaps, lifts, flap, tears } = LOOSE;
+  // The last time it goes right over.
+  const last = (age - tears) / flap + 1;
+  if (last > 0) return 0.9 * last ** 1.5;
+  const which = flaps.findIndex((from) => age >= from && age < from + flap);
+  return which < 0 ? 0 : lifts[which]! * Math.sin((Math.PI * (age - flaps[which]!)) / flap);
 }
 
 /** Where nothing may come down just now: near somebody, or in the water. */
@@ -255,12 +290,11 @@ export class Roofs implements Sight {
     }
     const { at, dir, distance } = flight;
     const there: Meters = [at[0] + dir[0] * distance, at[1] + dir[1] * distance];
-    const laid = flight.climbs - flight.since + comesTo(flight) + LOOSE.unrolls;
     const sounds: readonly (readonly [number, RoofSound, Meters])[] = [
       ...LOOSE.flaps.map((after) => [after, 'flaps', at] as const),
       [LOOSE.tears, 'tears', at],
-      [LOOSE.tears + distance / LOOSE.speed, 'lands', there],
-      ...[1, 2, 3, 4].map((stone) => [laid + stone * LOOSE.stone, 'weighs', at] as const),
+      [LOOSE.tears + airborne(distance), 'lands', there],
+      ...stonesOf(flight).map((on) => [flight.climbs - flight.since + on, 'weighs', at] as const),
     ];
     for (const [after, sound, place] of sounds.slice(flight.heard)) {
       if (age < after) break;
@@ -306,26 +340,32 @@ export class Roofs implements Sight {
       }),
     ];
     if (!doing) return out;
-    const { stage, share } = doing;
+    const { stage, share, near } = doing;
+    // They come out of the shade under the eave, and go back into it.
+    const dim = near < 0.2 ? 2 : near < 0.4 ? 1 : 0;
     out.push(
       this.touch(flight, 1, scene, at, {}, ({ mark, wide }) => {
-        for (const off of [0.8, 1.8]) mark('H', way * (edge / wide + off), 0, LADDER);
+        for (const off of [0.8, 1.8]) mark('H', way * (edge / wide + off), 0, faded(LADDER, dim));
       }),
       this.touch(flight, 2, scene, at, { glides: true }, ({ wide, tall, art }) => {
-        const { cols } = patchSize([wide, tall]);
+        const { cols, rows } = patchSize([wide, tall]);
         // They walk over the battens to the far side, come back before the roll, and go.
-        const [eave, far] = [edge / wide - 0.5, 2 - cols / 2];
-        const near = Math.min(eave, cols / 2 + 1.5);
-        const [from, to] = { comes: [eave, far], unrolls: [far, near], stands: [near, near], goes: [near, eave] }[stage] as [number, number]; // prettier-ignore
+        const eave = edge / wide + 0.5,
+          before = (out: number) => Math.min(eave, (out - 0.5) * cols + 1.5);
+        const [first, last] = [before(LOOSE.ready), before(1)];
+        const [from, to] = { comes: [eave, first], weighs: [first, first], unrolls: [first, last], holds: [last, last], goes: [last, eave] }[stage] as [number, number]; // prettier-ignore
+        // One stone on the upper corner, and one on the lower.
+        const stones = stage === 'weighs' || stage === 'holds';
+        const down = stones ? -0.35 * (rows - 1) * Math.sin(2 * Math.PI * share) : 0;
         const size = SIZES.filter((least) => wide >= least).length;
         const hauls = stage === 'unrolls';
-        const step = stage === 'stands' ? 0 : Math.floor(time * 3) % 2;
+        const step = stones ? 0 : Math.floor(time * 3) % 2;
         // Who comes or goes looks where they go; who hauls looks at the roll, and walks backward.
         const left = (stage === 'goes' ? way : -way) < 0;
         const figure = sizesOf(hauls ? 'haul' : 'adult');
         const drawing = (figure[size] ?? figure.at(-1)!)[step]!;
         const key = `mender/${size}/${+hauls}/${step}/${+left}`;
-        art({ key, art: () => (left ? flipped(drawing) : drawing) }, way * between([from, to], share), 0, MENDER); // prettier-ignore
+        art({ key, art: () => (left ? flipped(drawing) : drawing) }, way * between([from, to], share), down, fadedAll(MENDER, dim)); // prettier-ignore
       }),
     );
     return out;
@@ -336,77 +376,80 @@ export class Roofs implements Sight {
     const { at, dir, distance, onRoof, id, since } = flight;
     const age = scene.time - since;
     const dark = scene.night > 0.5 ? 1 : 0;
-    const draw = (
-      { wide, tall, art }: Pen,
-      look: Look,
-      more: number,
-      paints: Paints,
-      down = 0,
-      bare = false,
-    ) =>
-      art(
-        {
-          key: `sheet/${look.turn}/${look.tilt}/${more}/${wide.toFixed(2)}`,
-          art: () => sheetArt([wide, tall], look, more),
-          bare,
-        },
-        ...([0, down, paints] as const),
-      );
     if (age < LOOSE.tears) {
-      // It hangs on by its upper edge: up, it is short and bright; down, it covers the hole.
-      const up = LOOSE.flaps.some((from) => age >= from && age < from + LOOSE.flap);
-      const look = lookOf(0, up ? 'part' : 'face');
+      // It hangs on by its upper edge: down, it covers the hole; up, its underside is to be seen.
+      const over = Math.cos(Math.PI * liftedAt(age));
+      const paints = fadedAll(SHEET_PAINTS[over < -0.3 ? 'back' : 'dull'], dark);
       return [
-        this.touch(flight, 3, scene, at, {}, (pen) => {
-          const { rows } = patchSize([pen.wide, pen.tall]);
-          if (up) return draw(pen, look, 1, SHEET_PAINTS.face, -(rows + 1) / 2);
-          for (let row = 0; row < rows - 1; row++)
-            draw(pen, look, 1, fadedAll(SHEET_PAINTS.dull, dark), row - (rows - 1) / 2);
+        this.touch(flight, 3, scene, at, {}, ({ wide, tall, art }) => {
+          const size: Size = [wide, tall];
+          const { cols, rows } = patchSize(size);
+          const [whole, up] = [rows - 1, over < 0];
+          const seen = Math.round(Math.abs(over) * whole);
+          const middle = Math.max(0, seen - 1) / 2;
+          const down = -whole / 2 + (up && seen ? -1 - middle : middle);
+          const key = `flap/${cols}/${whole}/${seen}/${+up}`;
+          art({ key, art: () => flapArt(size, seen, up) }, 0, down, paints);
         }),
       ];
     }
+    const { speed, gathers, slides, slid, hops } = LOOSE;
     const flying = age - LOOSE.tears,
-      lands = distance / LOOSE.speed;
-    const [t, lain] = [Math.min(1, flying / lands), flying - lands];
+      lands = airborne(distance),
+      lain = flying - lands;
     if (lain >= LOOSE.lies) return [];
-    const along = distance * t + LOOSE.slid * (easeOut(Math.max(0, lain) / LOOSE.slides) - 1);
+    const t = Math.min(1, flying / lands),
+      hopped = Math.min(1, Math.max(0, lain) / hops);
+    // The wind takes a moment to carry it off, and the ground to stop it.
+    const carried = flying < gathers ? flying ** 2 / (2 * gathers) : flying - gathers / 2;
+    const slide = easeOut(Math.max(0, lain) / slides);
+    const along = lain < 0 ? speed * carried : distance - slid * (1 - slide);
     const aside = LOOSE.swerves * (2 * sample(this.seed, id, 5) - 1) * Math.sin(Math.PI * t);
     const place: Meters = [
       at[0] + dir[0] * along - dir[1] * aside,
-      at[1] + dir[1] * along + dir[0] * aside,
+      at[1] + dir[1] * along + dir[0] * aside - LOOSE.off * (1 - t),
     ];
-    const turned = sample(this.seed, id, 6) + LOOSE.turns * Math.min(flying, lands + 0.3);
-    const over = lookOf(turned, LOOSE.tilted + LOOSE.tumbles * Math.min(flying, lands));
-    if (lain >= 0) {
-      const slides = lain < LOOSE.slides;
-      const look = lookOf(turned, 'face');
-      const paints = slides
-        ? fadedAll(over.paints, dark)
-        : fadedAll(SHEET_PAINTS.dull, dark + fading(LOOSE.lies - lain));
-      const lying: Shown = onRoof ? {} : { layer: 'flood', under: true };
-      const shown: Shown = slides ? { glides: true } : lying;
-      return [
-        this.touch(flight, 4, scene, place, shown, (pen) => {
-          draw(pen, look, 0, paints);
-          if (lain >= 0.45) return;
-          // What it stirs up as it slaps down.
-          for (let k = 0; k < 8; k++) {
-            const [turn, off] = [(k * Math.PI) / 4, 2.4 + 5 * lain];
-            pen.mark(k % 2 ? "'" : '.', (Math.cos(turn) * off) / pen.wide, (Math.sin(turn) * off) / pen.tall, DUST); // prettier-ignore
-          }
-        }),
-      ];
+    // It goes over and over, and lies on its back when it hits the ground; from there it hops over once more.
+    const way = sample(this.seed, id, 6) < 0.5 ? -1 : 1;
+    const turned = way * LOOSE.turns * (Math.min(flying, lands) + 0.4 * slide);
+    const times = Math.max(1, Math.round(LOOSE.tumbles * lands)) - 0.5;
+    const rolled = 0.45 + (times - 0.45) * t + 0.5 * hopped;
+    // Flat to the wind it hangs in it for a moment, and then goes over all the faster.
+    const look = lookOf(turned, rolled - 0.055 * Math.sin(4 * Math.PI * rolled));
+    const draw = (
+      { wide, tall, art }: Pen,
+      { turn, tilt }: Omit<Look, 'paints'>,
+      more: number,
+      paints: Paints,
+      bare = false,
+    ) => {
+      const key = `sheet/${turn}/${tilt}/${more}/${wide.toFixed(2)}`;
+      art({ key, art: () => sheetArt([wide, tall], { turn, tilt }, more), bare }, 0, 0, paints);
+    };
+    if (lain >= slides) {
+      const paints = fadedAll(SHEET_PAINTS.dull, dark + fading(LOOSE.lies - lain));
+      const shown: Shown = onRoof ? {} : { layer: 'flood', under: true };
+      return [this.touch(flight, 4, scene, place, shown, (pen) => draw(pen, look, 0, paints))];
     }
-    const up = LOOSE.roof * (1 - t) + 4 * LOOSE.soars * t * (1 - t);
-    const more = up > 3 ? 1 : 0;
+    const up =
+      lain < 0
+        ? LOOSE.roof * (1 - t) * Math.min(1, flying / gathers) + 4 * LOOSE.soars * t * (1 - t)
+        : 4 * LOOSE.hop * hopped * (1 - hopped);
+    const more = Math.round(up / 2);
     const shade: Meters = [place[0] + 0.35 * up, place[1] + 0.45 * up];
     return [
       this.touch(flight, 5, scene, shade, { glides: true }, (pen) =>
-        draw(pen, over, more, SHADE, 0, true),
+        draw(pen, look, more, SHADE, true),
       ),
-      this.touch(flight, 4, scene, place, { glides: true }, (pen) =>
-        draw(pen, over, more, fadedAll(over.paints, dark)),
-      ),
+      this.touch(flight, 4, scene, place, { glides: true }, (pen) => {
+        draw(pen, look, more, fadedAll(hopped < 1 ? look.paints : SHEET_PAINTS.dull, dark));
+        if (lain < 0 || lain >= 0.45) return;
+        // What it stirs up as it slaps down.
+        for (let k = 0; k < 8; k++) {
+          const [turn, off] = [(k * Math.PI) / 4, 1.8 + 5 * easeOut(lain / 0.45) * 0.5];
+          pen.mark(k % 2 ? "'" : '.', (Math.cos(turn) * off) / pen.wide, (Math.sin(turn) * off) / pen.tall, DUST); // prettier-ignore
+        }
+      }),
     ];
   }
 
