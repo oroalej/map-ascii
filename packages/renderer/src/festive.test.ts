@@ -1,5 +1,7 @@
+import type { DialogueChoice, FestiveTopic } from '@atlas/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { Festive, FESTIVE } from './festive';
+import { BUBBLES, type BubbleTopic } from './festive/bubbles';
 import { eventOf, frameOf, place, seasonOf, viewOf } from './festive/stage.test-utils';
 import type { FestiveTapKind, Festivity } from './festive/types';
 import type { VisibleAgent } from './life/simulate';
@@ -77,5 +79,30 @@ describe('Festive', () => {
     expect(left()).toEqual([theirs]);
     festive.update(undefined);
     expect(left()).toEqual([ours, theirs]);
+  });
+
+  it('has the people on the screen say what the pack has on it, a few at a time', () => {
+    const at = place(5, 5);
+    const says = (id: string, topic: BubbleTopic, turn = 0) => ({ id, at, topic, turn });
+    const bubbles = [
+      { ...says('far', 'undas'), at: place(-50, 5) },
+      ...[says('a', 'undas'), says('b', 'undas', 1), says('c', 'fiesta')],
+      ...[1, 2, 3, 4].map((n) => ({ id: `m${n}`, at, mood: 'pray' as const })),
+    ];
+    const festive = new Festive([part({ bubbles: () => bubbles }).make]);
+    const line = (id: string, festive: FestiveTopic): DialogueChoice => ({
+      ...{ id, kind: 'cheer', period: undefined, turns: 1, conditions: { festive: [festive] } },
+    });
+    const pack = [line('one', 'undas'), line('two', 'undas'), line('three', 'carols')];
+    expect(festive.bubbles(pack)).toEqual([]);
+    festive.update(frameOf());
+    const told = festive.bubbles(pack);
+    expect(told.slice(0, 3)).toEqual([
+      { id: 'a', at, exchangeId: 'one' },
+      { id: 'b', at, exchangeId: 'two' },
+      { id: 'm1', at, mood: 'pray' },
+    ]);
+    expect(told).toHaveLength(BUBBLES);
+    expect(festive.bubbles(undefined).every((bubble) => 'mood' in bubble)).toBe(true);
   });
 });
