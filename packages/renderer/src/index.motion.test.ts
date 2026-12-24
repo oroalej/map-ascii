@@ -921,6 +921,8 @@ describe('live motion preference', () => {
       return step.mock.calls.at(-1)![5]!.thunder;
     };
     expect([0, strike!.thunder].map(thunder)).toEqual([undefined, strike!.id]);
+    // And the people of how wet the streets are, to speak of it.
+    expect(step.mock.calls.at(-1)![5]!.wetStreets).toBeGreaterThan(0);
     expect(flash()).toBe(lit);
     // A strike that never lit the map has none, whatever the map shows by the time it would come.
     const strikes = () => {

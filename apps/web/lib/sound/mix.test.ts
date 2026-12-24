@@ -251,19 +251,25 @@ it('hums like a city from afar by its own rhythm, and hisses over wet streets', 
   expect(gain('wetRoad', { ...street, rain: 1 })).toBeGreaterThan(0);
 });
 
-it('has tires wash by until the streets have dried', () => {
-  // It throws up water (`speed`) for as long as there is some.
-  const passes = (lng = 0) => ({ ...agent('car', lng), speed: 8 });
-  const street = scene({ agents: [passes()] });
-  const [soaked, half] = [1, 0.5].map((wet) => gain('wetRoad', { ...street, wet }));
-  expect(soaked).toBeGreaterThan(half!);
-  expect(half).toBeGreaterThan(0);
-  // Softer than in the rain, and none where they stand still or drive over dry ground.
-  expect(soaked).toBeLessThan(gain('wetRoad', { ...street, wet: 1, rain: 1 }));
-  expect(gain('wetRoad', scene({ agents: [agent('car')], wet: 1 }))).toBe(0);
-  const right = loopLevels(scene({ agents: [passes(0.4)], wet: 1 })).get('wetRoad')!;
-  expect(right.pan).toBeGreaterThan(0);
-  expect(right.near).toBeGreaterThan(0);
+it('has the nearest tires wash by while the street dries', () => {
+  // A vehicle has a speed for as long as it throws up water.
+  const passes = (lng = 0, speed = 10) => ({ ...agent('car', lng), speed });
+  const wash = (wet: number, ...agents: SoundingAgent[]) => gain('wetRoad', scene({ agents, wet }));
+  const levels = [1, 0.7, 0.5, 0.36, 0].map((wet) => wash(wet, passes()));
+  expect(levels).toEqual([...levels].sort((a, b) => b - a));
+  expect(levels[2]).toBeGreaterThan(0);
+  expect(levels.slice(3)).toEqual([0, 0]);
+  expect(wash(1, passes(0, 4))).toBeLessThan(wash(1, passes()));
+  // Not of those who stand, nor louder than in the rain.
+  expect(wash(1, agent('car'))).toBe(0);
+  const rain = gain('wetRoad', scene({ agents: [passes()], wet: 1, rain: 1 }));
+  expect(wash(1, passes())).toBeLessThan(rain);
+  // A busy street is no steady hiss: only the nearest is heard, from where it is.
+  const all = [-0.6, -0.4, 0.2, 0.7].map((lng) => passes(lng));
+  expect(wash(1, ...all)).toBeCloseTo(wash(1, all[2]!));
+  const { pan, near } = loopLevels(scene({ agents: all, wet: 1 })).get('wetRoad')!;
+  expect(pan).toBeGreaterThan(0);
+  expect(near).toBeGreaterThan(0);
 });
 
 it('hears more dogs and fewer horns late at night', () => {

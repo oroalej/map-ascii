@@ -8,7 +8,7 @@ import { SERVED_COLORS } from '../../characters';
 import { Role } from '../../drawings/stamps';
 import { showerGlsl } from '../../life/cloudburst';
 import { CellBit } from '../../life/config';
-import { BRAKE_COLOR } from '../../life/lamps';
+import { BEACON_COLORS, BRAKE_COLOR, HEAD_COLOR } from '../../life/lamps';
 import { skyNoiseGlsl } from '../../life/sky';
 import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
 import { asVec3, drawingGlsl, letter } from '../drawings';
@@ -120,7 +120,7 @@ ${ambientGlsl}
 ${cellHashGlsl}
 const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => asVec3([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
 vec3 beacon(int color) {
-  return color == 0 ? v_accent * 0.4 : color == 1 ? vec3(1.0, 0.25, 0.2) : color == 2 ? vec3(0.35, 0.5, 1.0) : vec3(1.0);
+  return color == 0 ? v_accent * 0.4 : color == 1 ? ${asVec3(BEACON_COLORS[0])} : color == 2 ? ${asVec3(BEACON_COLORS[1])} : ${asVec3(BEACON_COLORS[2])};
 }
 // The middle of this character on the map, in canvas px, and the ground's own that is there.
 vec2 here() { return (gl_FragCoord.xy + v_place) * u_box - u_offset; }
@@ -215,7 +215,7 @@ void main() {
     // Lamps: white ahead, a small dim red behind, and amber on the side it turns to.
     bool front = role < ${Role.tail};
     int side = (role - ${Role.head}) & 1;
-    color = front ? vec3(1.0, 0.95, 0.74) : vec3(0.66, 0.1, 0.08);
+    color = front ? ${asVec3(HEAD_COLOR)} : vec3(0.66, 0.1, 0.08);
     if (lit) glow = color * lamps;
     color = front ? mix(v_paint, color, 0.55) : color * 0.7;
     if ((v_flags & (side == 0 ? ${Flag.left} : ${Flag.right})) != 0) glow = ${asVec3(TURN_SIGNAL_COLOR)};

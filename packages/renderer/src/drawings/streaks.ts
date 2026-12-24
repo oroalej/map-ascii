@@ -14,7 +14,11 @@ import { streakFragment, streakVertex } from '../shaders/drawings/streaks';
 import { Marked, type Drawing, type DrawingFrame } from './frame';
 import { placeUniforms } from './streets';
 
-type Held = { vao: WebGLVertexArrayObject; buffer: WebGLBuffer; streaks: Streaks };
+type Held = {
+  vao: WebGLVertexArrayObject;
+  buffer: WebGLBuffer;
+  streaks: Streaks;
+};
 /** Goes with the program, and so with the context. */
 const held = new WeakMap<ProgramInfo, Held>();
 
@@ -52,7 +56,8 @@ export const drawStreaks: Drawing = (gl, programs, targets, frame) => {
   };
   let own = held.get(info);
   if (!own) {
-    own = { vao: gl.createVertexArray(), buffer: gl.createBuffer(), streaks: new Streaks(seen) };
+    const [vao, buffer] = [gl.createVertexArray(), gl.createBuffer()];
+    own = { vao, buffer, streaks: new Streaks(seen) };
     gl.bindVertexArray(own.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, own.buffer);
     STREAK_PARTS.forEach((parts, i) => {

@@ -11,15 +11,12 @@
 import { FITS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
-import { showerGlsl } from '../../life/cloudburst';
-import { DAMP, dampGlsl } from '../../life/damp';
 import { FixturePart as Part } from '../../life/fixtures';
 import { HEAP, RAKE } from '../../life/sweep';
 import { gustGlsl } from '../../life/gusts';
 import { BANKS, mistGlsl } from '../../life/mist';
 import { patchGlsl } from '../../life/patches';
 import { PALAY_STRIP } from '../../life/palay';
-import { puddleGlsl } from '../../life/puddles';
 import { DROPS, LEAPS, RINGS, ringGlsl } from '../../life/rings';
 import { BED_RISE_M, BROOK_GRAVEL, RiverPart, siltGlsl } from '../../life/river-look';
 import { skyNoiseGlsl } from '../../life/sky';
@@ -31,6 +28,7 @@ import { drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { flagGlsl } from './flags';
+import { waterGlsl } from './wet';
 
 /** What open ground is made of; 0 is left to the ground's own characters (shaders/ascii.ts). */
 export const Ground = {
@@ -52,6 +50,12 @@ export const Ground = {
   /** A river's, out of the water. */
   bed: 13,
 } as const;
+
+/** What rain stands on, a bit each. */
+const PAVED = [Ground.street, Ground.paving, Ground.yard, Ground.walk, Ground.parking].reduce(
+  (bits, ground) => bits | (1 << ground),
+  0,
+);
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 /** From how much ground a character covers, m, a street is a band of them between no kerbs. */
@@ -108,6 +112,8 @@ int madeAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   return made == ${Ground.yard} && texelFetch(u_subAttr, ivec2(sub), 0).r > 0.0 ? ${Ground.none} : made;
 }
+// What rain stands on: not the soil, which drinks it.
+bool pavedAt(int made) { return ((${PAVED} >> made) & 1) == 1; }
 void look(vec2 at) {
   seen = sceneAt(at, 1.5);
   if (sparked(seen)) discard;
@@ -176,7 +182,7 @@ uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
 ${cellHashGlsl}${siltGlsl}
-${skyNoiseGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${dampGlsl}${showerGlsl}${mistGlsl(BANKS)}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+${skyNoiseGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
@@ -330,25 +336,14 @@ void main() {
   float d = inside(mid);
   vec2 meters = metersAt(mid);
   vec4 pool = poolAt(mid);
-  // What rain stands on: not the soil, which drinks it.
-  bool paved = d > 0.0 || made == ${Ground.street} || made == ${Ground.paving} || made == ${Ground.yard} || made == ${Ground.walk} || made == ${Ground.parking};
-  bool band = u_box.x > ${float(BAND)} * u_perMeter;
-  // Fewer where a street is a band, which they would cut to pieces.
+  bool paved = d > 0.0 || pavedAt(made), band = u_box.x > ${float(BAND)} * u_perMeter;
   float puddle = -1.0, damp = 0.0;
-  if (paved && u_wet > 0.0) {
-    // Under a little cloud it stands higher, or a round between two hollows would stay dry.
-    float soaked = soakedAt(mid), wet = max(u_wet, soaked);
-    if (wet > 0.001) {
-      float hollow = hollowAt(meters);
-      puddle = puddleIn(hollow, d > 0.0 ? d / u_perMeter : 1.0, wet) + 0.08 * soaked - (band ? 0.05 : 0.0);
-      // A spot that is half dry is one or the other, character by character.
-      uint drop = cellHash(site() + ivec2(877, 311));
-      float lane = d > 0.0 ? ${float(DAMP.reach)} * (1.0 - strip(mid).g) : ${float(DAMP.reach)}, spot = float(drop & 255u) / 256.0;
-      damp = dampIn(hollow, lane, wet, u_box.x / u_perMeter, max(u_rain, showerAt(mid)), spot);
-      damp = damp > float(drop >> 8u & 255u) / 256.0 ? 1.0 : 0.0;
-      // Until all of it is; by night that hardly shows.
-      if (damp == 0.0) fresh = min(1.0, 5.0 * wet) * (1.0 - min(1.0, 10.0 * u_rain)) * (1.0 - 0.7 * u_lamps);
-    }
+  if (u_wet > 0.0 && paved) {
+    vec2 water = waterAt(mid, meters, d);
+    puddle = water.x;
+    damp = water.y;
+    // What has dried is paler until all of it has; by night that hardly shows.
+    if (damp == 0.0) fresh = min(1.0, 5.0 * soaking) * (1.0 - min(1.0, 10.0 * raining)) * (1.0 - 0.7 * u_lamps);
   }
   if (band) {
     // Too small for two kerbs: a street is a band, the lighter the larger it is.
@@ -748,6 +743,7 @@ uniform sampler2D u_stamps;    // color, and which character; past 128, its own 
 uniform vec3 u_flags[3];       // the season's colors
 uniform float u_river;         // how high the rivers stand, and the color of their water
 uniform vec4 u_riverTone;
+uniform float u_wet;           // how wet the streets are, 0-1
 ${cellHashGlsl}${siltGlsl}
 // How many characters from the one that point is in, to this one.
 ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor((at + u_offset) / u_box)); }
@@ -856,6 +852,8 @@ void draw(vec2 mid) {
     }
     vec2 newer = vec2((patch_ * 47.0 + 14.0 + float(draw & 15u)) * u_perMeter - s, (float((draw >> 4) & 7u) / 7.0 - 0.5) * wide - y);
     if ((draw >> 8 & 3u) == 0u || abs(newer.x) > (1.6 + float(draw >> 10 & 3u)) * u_perMeter || abs(newer.y) > 0.9 * u_perMeter) discard;
+    // Under a film of water it is as dark as the rest, and comes out again as that dries.
+    if (float(cellHash(site()) & 255u) < 512.0 * u_wet) discard;
     mark(':', quiet(vec3(0.3, 0.33, 0.42), 3.0) * 0.7);
   } else if (bars) {
     if (x < -0.3 * next || x > span + 0.3 * next || abs(y) > wide) discard;
@@ -926,8 +924,8 @@ void main() {
   look(mid);
   draw(mid);
   if (drawn < 0) discard;
-  // What stands there or hangs over it keeps its own colors.
-  put(drawn, v_code.x >= ${Mark.arm} && v_code.x <= ${Mark.string} ? inked : pooled(inked, poolAt(mid)), seen);
+  // What stands there or hangs over it keeps its own colors, and a gap stays black.
+  put(drawn, drawn == ' ' || v_code.x >= ${Mark.arm} && v_code.x <= ${Mark.string} ? inked : pooled(inked, poolAt(mid)), seen);
 }
 `,
 );

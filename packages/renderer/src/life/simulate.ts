@@ -10503,7 +10503,10 @@ export type VisibleAgent = {
   lat: number;
   /** A point 1 m ahead, for the heading on screen (movers only). */
   ahead?: [number, number];
-  /** How fast it goes, m/s: a train's locomotive, and a motor vehicle that throws up spray. */
+  /**
+   * How fast it goes, m/s: a train's locomotive, and a motor vehicle that throws up spray, which is
+   * heard (`Surroundings`) also where it is too small to be seen.
+   */
   speed?: number;
   /** A moving boat's wake, 0–1 by its speed (life/wakes.ts); absent when it leaves none. */
   wake?: number;
@@ -15923,7 +15926,8 @@ export class LifeWorld {
           if (lamps) agent.lamps = lamps;
           const speed = (m.v ?? m.speed) / perMeter;
           if (
-            motor &&
+            m.kind === 'vehicle' &&
+            hasTurnSignals(m.vehicle) &&
             speed > SPRAY.from &&
             inspection?.owner !== m &&
             (soaked || showerOver(life.scenes.clouds, m, 'wet') > SPRAY.wet)

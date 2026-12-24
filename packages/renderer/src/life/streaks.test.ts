@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { StreetFixture } from './fixtures';
+import { BEACON_COLORS, HEAD_COLOR } from './lamps';
 import { LampState } from './lights';
 import { signalLight, signalState } from './signals';
 import type { VisibleAgent } from './simulate';
@@ -88,7 +89,7 @@ it('throws headlights ahead of a vehicle and its tail lights behind, one from ea
   const nose = 300 + VEHICLES.car.length / 2 / VIEW.metersPerPx;
   for (const { x, color, length } of ahead) {
     expect(x).toBeCloseTo(nose, 3);
-    expect(close(color, STREAK.colors.head)).toBe(true);
+    expect(close(color, HEAD_COLOR)).toBe(true);
     expect(length).toBeCloseTo(STREAK.head.length);
   }
   expect(ahead[0]!.y).toBeLessThan(300);
@@ -123,6 +124,41 @@ it('has none of what is parked, but for its hazard lights, and none of what has 
   expect(hazard.every(({ color }) => close(color, TURN_SIGNAL_COLOR))).toBe(true);
   expect(agents([{ ...car, vehicle: 'bicycle' }])).toEqual([]);
   expect(agents([{ ...car, kind: 'person', vehicle: undefined }])).toEqual([]);
+});
+
+it('has what the season hangs up, and a vendor’s bulb, unless they are out or covered', () => {
+  const parol = { kind: 'season-lantern', lamp: { forward: [50, 60], seed: 3 }, out: false };
+  const tree = {
+    ...{ kind: 'season-installation', out: false },
+    record: { kind: 'christmas-tree', at: [70, 80], seed: 4 },
+  };
+  for (const [fixture, [x, y]] of [
+    [parol, [50, 60]],
+    [tree, [70, 80]],
+  ] as [object, number[]][]) {
+    const lit = fixtures([fixture as StreetFixture]);
+    expect(lit).toHaveLength(2);
+    // It takes the color of what is drawn there.
+    expect(lit[0]).toMatchObject({ x, y, way: [0, 1], source: Source.drawn });
+    expect(fixtures([{ ...fixture, out: true } as unknown as StreetFixture])).toEqual([]);
+  }
+  const cart = { ...car, kind: 'person', vehicle: 'cart' } as VisibleAgent;
+  expect(agents([cart])).toHaveLength(2);
+  expect(agents([{ ...cart, covered: true }])).toEqual([]);
+  const peddler = { ...cart, vehicle: undefined, peddler: { lamp: true } };
+  expect(agents([peddler as unknown as VisibleAgent])).toHaveLength(2);
+});
+
+it('flashes with a beacon as it changes, also where its vehicle stands', () => {
+  for (const parked of [false, true])
+    for (const half of [0, 1] as const) {
+      const beacon = { half, colors: [0, 2] as const };
+      const list = agents([{ ...car, parked, beacon, lamps: { kind: 'hazard', on: false } }]);
+      const down = list.filter(({ way }) => way[1] === 1);
+      expect(down).toHaveLength(1);
+      expect(close(down[0]!.color, BEACON_COLORS[half ? 2 : 0])).toBe(true);
+      expect(list).toHaveLength(parked ? 2 : 6);
+    }
 });
 
 it('starts over with each look, and grows as long as it has to', () => {

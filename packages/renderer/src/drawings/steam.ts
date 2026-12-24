@@ -1,67 +1,41 @@
 /**
- * Steam off the wet streets once the sun is out (shaders/drawings/steam.ts), over the copy of the
- * ground that whoever moves is drawn on. Its program is asked for only when there is some.
+ * Steam off the wet streets once the sun is out (life/steam.ts, shaders/drawings/steam.ts), over the
+ * copy of the ground that whoever moves is drawn on. Its program is asked for only when there is some.
  */
-import { ramp } from '../characters';
 import { setChangedUniforms } from '../gpu';
+import { GUST } from '../life/gusts';
 import { SKY } from '../life/sky';
+import { STEAM, steamNow } from '../life/steam';
 import { optionalProgram } from '../optional-programs';
 import { steamFragment } from '../shaders/drawings/steam';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { cloudUniforms } from './clouds';
-import { Marked, type Drawing, type DrawingFrame } from './frame';
+import { Marked, type Drawing } from './frame';
 import { wetNow, wetPlaceUniforms } from './streaks';
 import { placeUniforms } from './streets';
 
-export const STEAM = {
-  /** How high the sun has to stand to warm the ground, degrees. */
-  sun: [12, 32],
-  /** How wet the streets are when it is thickest: less while they still stream, or are almost dry. */
-  wet: [0, 0.3],
-  soaked: [0.8, 1],
-  /** From where on it would only be a speck or two, m a character. */
-  far: [1.3, 2.2],
-  /** How fast it goes, m/s: by itself, and with a wind of 1. */
-  drift: 0.35,
-  carried: 1.1,
-  /** How far aside of where it rises it is seen, m. */
-  leans: 0.9,
-} as const;
-
-/** How much steam rises from a film in the sun, 0–1. */
-export function steamNow({
-  sun,
-  weather,
-  daylight,
-  focused,
-  metersPerPx,
-  box,
-}: Pick<DrawingFrame, 'sun' | 'weather' | 'daylight' | 'focused' | 'metersPerPx' | 'box'>): number {
-  if (focused || !sun || !wetNow({ weather })) return 0;
-  const wet = Math.max(weather.wet ?? 0, ...(weather.bursts ?? []).map((burst) => burst.wet));
-  const { wet: some, soaked, far } = STEAM;
-  return (
-    daylight *
-    ramp(sun.altitude, STEAM.sun) *
-    // The sky has to open first.
-    (1 - ramp(weather.cloudCover ?? 0, [SKY.maxCover, 1])) *
-    (1 - Math.min(1, 4 * weather.rain)) *
-    ramp(wet, some) *
-    (1 - 0.6 * ramp(wet, soaked)) *
-    (1 - ramp(metersPerPx * box[0], far))
-  );
-}
-
 export const drawSteam: Drawing = (gl, programs, targets, frame) => {
-  const u_steam = steamNow(frame);
-  if (u_steam <= 0.05 || !programs.roads || !frame.time) return;
+  const { weather, sun, time, metersPerPx } = frame;
+  // It would stand still, as smoke never does, where nothing moves.
+  if (!sun || !time || frame.focused || !programs.roads || !wetNow(frame)) return;
+  const u_steam = steamNow({
+    altitude: sun.altitude,
+    daylight: frame.daylight,
+    cloudCover: weather.cloudCover ?? 0,
+    rain: weather.rain,
+    size: metersPerPx * frame.box[0],
+  });
+  if (u_steam <= 0.05) return;
   const info = optionalProgram(gl, programs, 'ascii-steam', fullscreenVertex, steamFragment);
   if (!info) return;
-  const { dir, strength } = frame.weather.wind ?? { dir: [1, 0], strength: 0 };
   const wrap = (meters: number) => meters % SKY.wrap;
-  const going = (pace: number) =>
-    dir.map((way) => wrap(way * frame.time * (STEAM.drift + STEAM.carried * strength) * pace));
-  const curled = going(0.6);
+  // As far as the wind has carried the gusts, which adds up as it veers, and up by itself.
+  const carried = (weather.gustOffset ?? [0, 0]).map((m) => (m * STEAM.carried) / GUST.speed);
+  const gone = (share: number, up: number) => [
+    wrap(carried[0]! * share),
+    wrap(carried[1]! * share - up * time),
+  ];
+  const dir = weather.wind?.dir ?? [1, 0];
   gl.useProgram(info.program);
   setChangedUniforms(
     info,
@@ -69,11 +43,11 @@ export const drawSteam: Drawing = (gl, programs, targets, frame) => {
       ...placeUniforms(programs.roads, targets, frame),
       ...wetPlaceUniforms(frame),
       ...cloudUniforms(frame),
+      u_ground: frame.groundPicks,
       u_steam,
-      u_blown: going(1),
-      // It boils up as well as it drifts.
-      u_curled: [curled[0]!, wrap(curled[1]! - 0.45 * frame.time)],
-      u_leans: dir.map((way) => (way * STEAM.leans) / frame.metersPerPx),
+      u_blown: gone(1, STEAM.drift),
+      u_curled: gone(STEAM.curls, STEAM.boils),
+      u_leans: dir.map((way) => (way * STEAM.leans) / metersPerPx),
     },
     programs.fullUniforms,
   );

@@ -3,6 +3,7 @@ import { laneOffset } from './config';
 import { DAMP, dampAt, dampGlsl, laneAway, laneGlsl } from './damp';
 import { hollowAt, puddleAt } from './puddles';
 import type { Meters } from './sky';
+import { scalarGlsl } from './testing/scalar-glsl';
 
 const GROUND: Meters[] = Array.from({ length: 80 * 80 }, (_, i) => [
   1000 + (i % 80),
@@ -65,8 +66,17 @@ it('stays longest in the hollows, where the puddles are', () => {
 });
 
 it('dries the same in the shaders', () => {
-  for (const value of [DAMP.tire, DAMP.lane, DAMP.sooner.tire, DAMP.sooner.lane, DAMP.whole])
-    expect(dampGlsl).toContain(`${value}`);
-  expect(laneGlsl).toContain(`${DAMP.room}`);
-  expect(laneGlsl + dampGlsl).not.toMatch(/undefined|NaN/);
+  const { laneAway: lane, dampIn } = scalarGlsl(laneGlsl + dampGlsl);
+  for (const half of [1.6, 2.5, 3.5, 4.8, 7])
+    for (const lanes of [false, true])
+      for (let aside = 0; aside < half; aside += 0.21)
+        expect(lane!(aside, half, lanes)).toBeCloseTo(laneAway(aside, half, lanes), 5);
+  GROUND.slice(0, 400).forEach((at, i) => {
+    const [away, wet] = [(i % 21) / 10, (i % 37) / 36];
+    const [size, rains, dice] = [0.2 + (i % 5) / 4, i % 3 ? 0 : 0.4, (i % 11) / 11];
+    expect(dampIn!(hollowAt(at), away, wet, size, rains, dice)).toBeCloseTo(
+      dampAt(at, away, wet, size, rains, dice),
+      2,
+    );
+  });
 });

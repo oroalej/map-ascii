@@ -86,9 +86,9 @@ void main() {
   float x = v_at.x, y = abs(v_at.y), d = -1e4, lane = 0.0;
   float wide = mix(v_half.x, v_half.y, clamp(x / max(v_length, 1e-3), 0.0, 1.0));
   if (v_code.x == ${RoadShape.carriageway}) {
-    float aside = length(vec2(x - clamp(x, 0.0, v_length), y));
-    d = wide - aside;
-    if (d > 0.0) lane = 1.0 - laneAway(aside / u_perMeter, wide / u_perMeter, v_code.z == ${RoadLine.lanes}) / ${float(DAMP.reach)};
+    d = wide - length(vec2(x - clamp(x, 0.0, v_length), y));
+    // Past its ends only as far as the wedge that a bend leaves open: MAX would draw rings there.
+    if (d > 0.0 && max(-x, x - v_length) < 0.5 * u_perMeter) lane = 1.0 - laneAway(y / u_perMeter, wide / u_perMeter, v_code.z == ${RoadLine.lanes}) / ${float(DAMP.reach)};
   } else {
     // The sector the arc covers, seen from its middle; beside it the streets' own edges are nearer.
     float slope = wide / v_length, flat_ = sqrt(max(0.0, 1.0 - slope * slope));

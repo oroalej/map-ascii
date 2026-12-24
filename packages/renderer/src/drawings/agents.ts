@@ -1673,7 +1673,8 @@ function layOut(
       flags = terrain;
       body = false;
       course = undefined;
-      if (agent.speed && kind === 'vehicle' && time) {
+      // Drops would be as large as itself behind one that is hardly a character.
+      if (agent.speed && kind === 'vehicle' && time && VEHICLES[vehicle].length >= 2 * wide) {
         flags = CellBit.vehicle | held('traffic');
         spray(agent, vehicle, x, y, agent.speed);
         flags = terrain;

@@ -306,6 +306,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       u_flags: frame.theme.uniforms.fixtures.slice(8 * 3, 11 * 3),
       u_river: river,
       u_riverTone: riverTone(river),
+      u_wet: frame.weather.wet ?? 0,
     },
     programs.fullUniforms,
   );
