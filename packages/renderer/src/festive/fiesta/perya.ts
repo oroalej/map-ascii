@@ -5,6 +5,7 @@
  */
 import type { SeasonalCarnivalRecord } from '@atlas/shared';
 import { mix, On, type Ink, type Stage } from '../../scenes/stage';
+import type { FestiveBubble } from '../bubbles';
 import type { FestiveClick, FestiveFrame, FestiveSound, LngLat } from '../types';
 import { balloon, crowd, seller, sugar, type Line } from './crowd';
 import { gateOf, ground, lamps } from './lamps';
@@ -22,6 +23,7 @@ import {
   type Going,
 } from './rides';
 import { Rushes } from './rush';
+import { STAYS } from './says';
 
 const DRAWS = {
   carousel,
@@ -45,6 +47,12 @@ const WAYS = 10,
 /** How long a prize's balloons are up, s, and how many there are. */
 const FLIES = 9,
   PRIZE = 18;
+/** How often a ride squeals, and with it somebody says so; and how often a booth rings, s. */
+const SQUEALS = 7.3,
+  RINGS = 3.1;
+/** Now from one of them, now from another. */
+const inTurn = (from: readonly Stand[], id: number) => from[(id * 5) % (from.length || 1)];
+const wild = (rides: readonly Stand[]) => rides.filter(({ style }) => style !== 'carousel');
 type Carnival = {
   key: string;
   lot?: Stand | undefined;
@@ -70,6 +78,7 @@ export class Perya {
   private readonly rushes = new Rushes();
   private prizes: { at: LngLat; from: number; own: number }[] = [];
   private own = 0;
+  private tapped: { of: 'ride' | 'booth'; stand: Stand; from: number } | undefined;
   private fixtures: unknown;
   private season: unknown;
   private all: Carnival[] = [];
@@ -214,6 +223,7 @@ export class Perya {
       const hit = ride ?? booth;
       if (!hit) continue;
       this.rushes.start(hit.key, time);
+      this.tapped = { of: ride ? 'ride' : 'booth', stand: hit, from: time };
       if (ride) return 'ride';
       this.prizes.push({ at: hit.at, from: time, own: ++this.own });
       if (this.prizes.length > 8) this.prizes.shift();
@@ -228,15 +238,40 @@ export class Perya {
       const out: FestiveSound[] = [];
       const middle = lot ?? rides[0];
       if (middle) out.push({ of: 'perya', lng: middle.at[0], lat: middle.at[1] });
-      /** Now from one of them, now from another. */
       const turns = (of: 'squeal' | 'ding', from: readonly Stand[], every: number) => {
         const id = Math.floor(time / every);
-        const stand = from[(id * 5) % (from.length || 1)];
+        const stand = inTurn(from, id);
         if (stand) out.push({ of, id, age: time - id * every, lng: stand.at[0], lat: stand.at[1] });
       };
-      turns('squeal', rides.filter(({ style }) => style !== 'carousel'), 7.3); // prettier-ignore
-      turns('ding', booths, 3.1);
+      turns('squeal', wild(rides), SQUEALS);
+      turns('ding', booths, RINGS);
       return out;
+    });
+  }
+
+  /** Whoever rides, wins or waits; and now and then by itself, where a ride squeals just then. */
+  bubbles(frame: FestiveFrame): FestiveBubble[] {
+    const { time } = frame;
+    return this.of(frame).flatMap(({ key, rides, lines, lanes }): FestiveBubble[] => {
+      const { of, stand, from } = this.tapped ?? {};
+      const line = lines.find((waits) => waits.of === stand);
+      if (stand && line && time - from! < STAYS) {
+        const [id, at] = [`${key}/${from}`, stand.at];
+        const waits = { id: `${id}/waits`, at: line.at.at(-1) ?? at, mood: 'happy' } as const;
+        return of === 'booth'
+          ? [{ id, at, mood: 'gift' }, waits]
+          : [{ id, at, topic: 'carnival', turn: Math.floor(from!) }, waits];
+      }
+      const turn = Math.floor(time / SQUEALS);
+      if (time - turn * SQUEALS > STAYS) return [];
+      const ride = inTurn(wild(rides), turn);
+      const id = `${key}/${turn}`;
+      // Who sells balloons, and sugar.
+      const sold = lanes?.loops[turn % 8 < 4 ? 0 : 3]?.[turn % 8 < 4 ? 1 : 2];
+      if (turn % 4 === 3 && sold) return [{ id, at: sold, mood: turn % 8 < 4 ? 'balloon' : 'yummy' }]; // prettier-ignore
+      if (!ride) return [];
+      if (turn % 4 === 1) return [{ id, at: ride.at, mood: turn % 8 < 4 ? 'scared' : 'dizzy' }];
+      return [{ id, at: ride.at, topic: 'carnival', turn: turn >> 1 }];
     });
   }
 
@@ -252,6 +287,7 @@ export class Perya {
   clear() {
     this.rushes.clear();
     this.prizes = [];
+    this.tapped = undefined;
   }
 }
 

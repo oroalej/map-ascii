@@ -74,5 +74,6 @@ export const vigil: Shows = (stage, show, { frame: { time, night }, since, at })
       return false;
     },
     heard: along(path, lead),
+    others: along(path, lead - 12),
   };
 };

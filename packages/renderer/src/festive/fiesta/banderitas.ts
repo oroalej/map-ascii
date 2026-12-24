@@ -6,8 +6,10 @@ import { selectBuntingRows } from '../../life/bunting-junctions';
 import type { StreetFixture } from '../../life/fixtures';
 import { isSeasonalFixture } from '../../life/seasonal';
 import { clamp, dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import type { FestiveBubble } from '../bubbles';
 import type { FestiveClick, FestiveFrame, FestiveSound, LngLat } from '../types';
 import { groundOf } from './lanes';
+import { STAYS } from './says';
 
 /** A feast's own red and yellow, what else a fiesta hangs up, and Christmas. */
 const FEAST: readonly Ink[] = [0xff4b3e, 0xffd23f],
@@ -157,6 +159,15 @@ export class Banderitas {
   }
   sounds({ time }: FestiveFrame): FestiveSound[] {
     return this.gusts.map(({ at: [lng, lat], from, own }) => ({ of: 'flags', id: own, age: time - from, lng, lat })); // prettier-ignore
+  }
+  /** Whoever is under them when the wind comes. */
+  bubbles({ time, season }: FestiveFrame): FestiveBubble[] {
+    return this.gusts
+      .filter(({ from }) => time - from < STAYS)
+      .map(({ at, own }) => ({
+        ...{ id: `flags/${own}`, at },
+        ...(season?.bunting?.corridors ? { topic: 'fiesta', turn: own } : { mood: 'festive' }),
+      }));
   }
   /** Whether an arch of lamps is on the screen. */
   seen({ bounds: [west, south, east, north], fixtures, season }: FestiveFrame) {

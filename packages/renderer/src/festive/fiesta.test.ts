@@ -29,7 +29,7 @@ it('puts on each show at its hours and on its days, and makes way for an event',
     ...[['musiko'], [], ['dancers'], ['concert'], []],
   ]);
   expect(seen(4, { date: DAY + 5 })).toEqual(['vigil']);
-  expect(seen(15, { event: eventOf('civic-parade') })).toEqual([]);
+  expect(seen(15, { event: eventOf('parade') })).toEqual([]);
 });
 
 it('shows the best of itself at any hour to whoever only looks at the season', () => {
@@ -55,6 +55,14 @@ it('answers a click on a show with much more to see, and lets it be heard', () =
     expect(part.tap!({ at: place(5, 5) }, at(hour, { time: 2 }))).toBeUndefined();
     expect(part.tap!(click, at(hour, { time: 2 }))).toBe(kind);
     expect(bits(3)).toBeGreaterThan(before + 15);
+    // Words at once, then how somebody else feels; both are gone before long.
+    const said = (time: number) => part.bubbles!(at(hour, { time }));
+    expect(said(2.1)).toMatchObject([{ topic: 'fiesta' }]);
+    expect(said(3)).toMatchObject([{ topic: 'fiesta' }, { mood: expect.any(String) }]);
+    expect(said(3)[0]!.id).toBe(said(2.1)[0]!.id);
+    const alone = Array.from({ length: 110 }, (_, i) => said(20 + i / 5).length);
+    expect(Math.max(...alone)).toBe(1);
+    expect(alone.filter(Boolean).length).toBeLessThan(55);
   }
 });
 
@@ -95,7 +103,14 @@ it('races a ride on that is clicked, and lets the balloons of a booth go', () =>
     expect(part.tap!({ at: place(east, south) }, carnival({ time: 4 }))).toBe(of);
   expect(part.tap!({ at: place(50, 50) }, carnival({ time: 4 }))).toBeUndefined();
   expect(ink(5)).not.toBe(turned);
+  expect(part.bubbles!(carnival({ time: 5 }))).toMatchObject([{ mood: 'gift' }, { mood: 'happy' }]);
   part.clear!();
+  // With a squeal, somebody on that ride cries out.
+  const [, squeal] = part.sounds!(carnival({ time: 1 }));
+  expect(part.bubbles!(carnival({ time: 1 }))).toMatchObject([
+    { at: [squeal!.lng, squeal!.lat], topic: 'carnival' },
+  ]);
+  expect(part.bubbles!(carnival({ time: 6 }))).toEqual([]);
   expect(ink(5)).toBe(turned);
 });
 
@@ -115,6 +130,7 @@ it('hangs rows of flags and an arch of lamps over a street, and a gust goes thro
   expect(part.tap!({ at: place(50, 20) }, hung())).toBeUndefined();
   expect(part.tap!({ at: place(50, 50), ground: 'building' }, hung())).toBeUndefined();
   expect(part.tap!({ at: place(50, 50) }, hung())).toBe('flags');
+  expect(part.bubbles!(hung())).toMatchObject([{ at: place(50, 50), topic: 'fiesta' }]);
   // The scraps it shakes out are there at once here, and further on only later.
   const far = (time: number) => rows(time).lines.map((line) => line.slice(0, 12)).join('').replace(/[ \-.|]/g, ''); // prettier-ignore
   expect(far(2.5).length).toBeGreaterThan(far(0.5).length);

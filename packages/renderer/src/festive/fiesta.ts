@@ -41,6 +41,11 @@ export function fiesta(): Festivity {
       ...shows.sounds(frame),
       ...banderitas.sounds(frame),
     ],
+    bubbles: (frame) => [
+      ...perya.bubbles(frame),
+      ...shows.bubbles(frame),
+      ...banderitas.bubbles(frame),
+    ],
     seen: (frame) => [
       ...(perya.seen(frame) ? (['perya'] as const) : []),
       ...(banderitas.seen(frame) ? (['light-arches'] as const) : []),

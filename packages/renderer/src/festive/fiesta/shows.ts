@@ -6,6 +6,8 @@
 import { seasonDay, type RuntimeSeasonShow } from '@atlas/shared';
 import type { Stage } from '../../scenes/stage';
 import type { FestiveClick, FestiveFrame, FestiveSound } from '../types';
+import type { FestiveBubble } from '../bubbles';
+import { says, type Voices } from './says';
 import { concert } from './shows/concert';
 import { dancers } from './shows/dancers';
 import type { Shows as Draws } from './shows/kit';
@@ -21,6 +23,14 @@ const DRAWS: Readonly<Record<RuntimeSeasonShow['kind'], Draws>> = {
 /** What each is called where it is heard, clicked, and listed. */
 const NAMES = { band: 'musiko', dance: 'dancers', concert: 'concert', vigil: 'vigil' } as const;
 export type ShowName = (typeof NAMES)[keyof typeof NAMES];
+
+/** What they say (bubbles.ts), and how they feel. */
+const SAYS: Readonly<Record<ShowName, Pick<Voices, 'topic' | 'moods'>>> = {
+  musiko: { topic: 'fiesta', moods: ['music', 'happy', 'festive'] },
+  dancers: { topic: 'fiesta', moods: ['festive', 'photo', 'love'] },
+  concert: { topic: 'fiesta', moods: ['music', 'karaoke', 'party'] },
+  vigil: { topic: 'mass', moods: ['pray', 'candle', 'moved'] },
+};
 
 /** Whether it is on now; on a day the visitor only looks at a season, the best for the light. */
 export function isOn({ kind, hours, days }: RuntimeSeasonShow, frame: FestiveFrame) {
@@ -68,6 +78,13 @@ export class Shows {
     this.of(frame).flatMap(({ id, kind }) => {
       const heard = this.laid.get(id)?.heard;
       return heard ? [{ of: NAMES[kind], lng: heard[0], lat: heard[1] }] : [];
+    });
+  bubbles = (frame: FestiveFrame): FestiveBubble[] =>
+    this.of(frame).flatMap(({ id, kind }) => {
+      const laid = this.laid.get(id);
+      if (!laid) return [];
+      const voices = { id, ...SAYS[NAMES[kind]], at: laid.heard, others: laid.others };
+      return says(voices, frame.time, this.taps.get(id)?.from);
     });
   seen(frame: FestiveFrame): ShowName[] {
     const [west, south, east, north] = frame.bounds;

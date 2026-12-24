@@ -4,7 +4,7 @@
  */
 import { isGone, isMark, person, roomOf } from '../../../scenes/people';
 import { ease, mix, On, type Ink, type Stage } from '../../../scenes/stage';
-import { confetti, type Shows } from './kit';
+import { beside, confetti, type Shows } from './kit';
 
 type Spot = readonly [u: number, v: number];
 const { PI, cos, sin, floor, hypot } = Math;
@@ -122,7 +122,11 @@ export const dancers: Shows = (stage, show, { frame: { time, night, wind }, sinc
       for (const way of [-1, 1])
         confetti(stage, { x: x0 + way * GROUP, y: y0, reach: 12, many: 60, age: since - 0.3, seed: 60 + way }, wind.dir); // prettier-ignore
   }
-  return { hit: (x, y) => Math.abs(x - x0) < GROUP + 10 && Math.abs(y - y0) < 10, heard: first! };
+  return {
+    hit: (x, y) => Math.abs(x - x0) < GROUP + 10 && Math.abs(y - y0) < 10,
+    heard: first!,
+    others: beside(first!, 16, 10),
+  };
 };
 
 /** Those who beat the drums for them, in a row. */

@@ -78,5 +78,6 @@ export const musiko: Shows = (stage, show, { frame: { time, wind, agents }, sinc
       return false;
     },
     heard: along(path, lead - long / 2),
+    others: along(path, lead - long - 5),
   };
 };

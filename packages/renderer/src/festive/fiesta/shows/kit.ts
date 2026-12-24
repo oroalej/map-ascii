@@ -10,12 +10,12 @@ export type Now = {
   since: number;
   at: readonly [x: number, y: number];
 };
-/** Draws one, and says whether a place on the stage is on it, and where one hears it. */
+/** Draws one, and says whether a place on the stage is on it, where one hears it, and where else somebody of it is. */
 export type Shows = (
   stage: Stage,
   show: RuntimeSeasonShow,
   now: Now,
-) => { hit: (x: number, y: number) => boolean; heard: LngLat };
+) => { hit: (x: number, y: number) => boolean; heard: LngLat; others: LngLat };
 
 const UNIT = 111_319.49;
 /** Where one is on a path after so many m; it goes round and round. */
@@ -35,6 +35,12 @@ export function along(path: readonly LngLat[], gone: number): LngLat {
   }
   return first!;
 }
+
+/** So many meters east and south of a place. */
+export const beside = ([lng, lat]: LngLat, east: number, south: number): LngLat => [
+  lng + east / (UNIT * Math.cos((lat * Math.PI) / 180)),
+  lat - south / UNIT,
+];
 
 export const COLORS: readonly Ink[] = [RIDES.red, RIDES.gold, RIDES.blue, RIDES.pink, RIDES.green, 0xffffff]; // prettier-ignore
 /** Scraps of paper thrown up at a place, `age` s ago: they fly apart and come down with the wind. */

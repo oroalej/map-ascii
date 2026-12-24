@@ -78,9 +78,11 @@ export const concert: Shows = (stage, show, { frame: { time, night, wind }, sinc
   const at = (out: number, side: number) => [x0 + cos * out - sin * side, y0 + sin * out + cos * side] as const; // prettier-ignore
   const { acts, lights } = publicOf(show, (n, tag) => stage.dice(n, tag));
   const heard = front;
+  // In the middle of the public.
+  const others = [(front[0] + end[0]) / 2, (front[1] + end[1]) / 2] as const;
   const hit = (x: number, y: number) =>
     Math.hypot(x - x0, y - y0) < 12 || Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) < far * 0.6;
-  if (!stage.sees((x0 + x1) / 2, (y0 + y1) / 2, far)) return { hit, heard };
+  if (!stage.sees((x0 + x1) / 2, (y0 + y1) / 2, far)) return { hit, heard, others };
 
   const dark = 0.25 + 0.75 * night;
   const up = ease(0, 0.6, since) * (1 - ease(UP - 2, UP, since));
@@ -110,7 +112,7 @@ export const concert: Shows = (stage, show, { frame: { time, night, wind }, sinc
       const [x, y] = at(DEEP + 2, side * HALF);
       confetti(stage, { x, y, reach: 11, many: 60, age: since, seed: 80 + side }, wind.dir);
     }
-  return { hit, heard };
+  return { hit, heard, others };
 };
 
 /** The stage: its boards, the lamps along its edge, who plays, and the loudspeakers beside it. */
