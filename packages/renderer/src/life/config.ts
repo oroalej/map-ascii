@@ -496,6 +496,14 @@ export const RECOVERY = {
   bypassRetreatMinM: 0.75,
   bypassRetreatMaxM: 2,
   retreats: [0, 0.5, 1, 2, 3, 4],
+  /**
+   * A vehicle that a wall or a parked one still stops at the same place, within `sameStopM`, after
+   * so many seconds of backing up and steering round it turns back.
+   */
+  fixedSeconds: 10,
+  sameStopM: 3,
+  /** Further back, in reverse, for one that can't turn round where it is stuck, m. */
+  longRetreats: [6, 9, 12, 16, 20, 25, 30, 40],
 } as const;
 
 export const COS20 = Math.cos(Math.PI / 9),
@@ -570,6 +578,8 @@ export const JUNCTION = {
   giveUp: 30,
   holdMax: 20,
   exitHalfWidth: 4,
+  /** Two that turn right, one into the street the other comes from, both fit on one this wide, m. */
+  cornersAbreast: 8,
   crossingReach: 30,
 } as const;
 export const TRAIN_FOLLOW = { minGap: 30, lookahead: 400, tolerance: 2.5 } as const;
