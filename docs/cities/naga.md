@@ -317,7 +317,7 @@ Street detail: the October 1 rebuild with the market-area direction corrections 
 
 ### Human speech (2026-10-01)
 
-`dialogue.json` contains 658 entries: 538 illustrative Bikol scenes (264 independent utterances and 274 exchanges across eighteen categories), 23 lines for someone the visitor clicks, 83 calls of peddlers, 6 sourced event cheers and 8 lines for the street works and the trains (`works-*`). With their other wordings (`also`) that makes 2388 different lines. `mood-words.json` adds 1156 short words and sounds in 211 sets, for the moods of people, drivers, dogs, cats and birds: a bicycle rings and does not honk, and a jeepney that waits calls for passengers. No fare or timetable is claimed by that. Event taps reuse the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps) through an explicit request without adding a duplicate line. Greetings, everyday reactions, ball-play calls, monument reactions and existing service encounters use their declared delivery and participant roles. English and Tagalog translations are optional beneath the Bikol line. Phrase references and composition notes are retained on each scene, including the Standard Bikol (Naga dialect) course and Bikol dictionary. These are fictional ambient scripts, not quotations or a survey of residents. The outstanding local speaker review can refine idiom without changing renderer code or rebuilding tiles.
+`dialogue.json` contains 658 entries: 538 illustrative Bikol scenes (264 independent utterances and 274 exchanges across eighteen categories), 23 lines for someone the visitor clicks, 83 calls of peddlers, 6 sourced event cheers and 8 lines for the street works and the trains (`works-*`). With their other wordings (`also`) that makes 2388 different lines. `mood-words.json` adds 1190 short words and sounds in 220 sets, for the moods of people, drivers, dogs, cats and birds: a bicycle rings and does not honk, and a jeepney that waits calls for passengers. No fare or timetable is claimed by that. Event taps reuse the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps) through an explicit request without adding a duplicate line. Greetings, everyday reactions, ball-play calls, monument reactions and existing service encounters use their declared delivery and participant roles. English and Tagalog translations are optional beneath the Bikol line. Phrase references and composition notes are retained on each scene, including the Standard Bikol (Naga dialect) course and Bikol dictionary. These are fictional ambient scripts, not quotations or a survey of residents. The outstanding local speaker review can refine idiom without changing renderer code or rebuilding tiles.
 
 Waiting jeepneys and buses call the ends of `life.routes`: 10 jeepney and 5 bus routes, each with its source. Best supported are the five inside the city (Centro to Del Rosario, San Isidro, San Felipe, Pacol and Panicuason, from the route plan approved with Ordinance 2025-070), Canaman and Magarao (Ordinance 2006-036), Milaor (its mapped terminal) and the buses to Daet, Iriga, Legazpi and Lagonoy (the Bicol Central Station charter). Weaker: Camaligan and Calabanga (Ordinance 2006-044 names them for jeepneys and vans together) and Cubao (a schedule site). The routes to Canaman, Magarao, Calabanga and Milaor really end at their terminals, not at the market where the map has "Centro".
 
@@ -595,12 +595,29 @@ For the sorbetes cart, set the Time to 12:00 and the Wind to Calm: noon is hot h
 
 Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
 
+## Dirt roads
+
+`streets.unpaved` lists 97 ways: the 62 roads that OpenStreetMap tags `surface=unpaved`, `compacted` or `ground` and the 35 farm tracks (`highway=track`) in the download of October 8, 2026. None was checked on site, and a road without a tag is not claimed to be paved. 11 of them lie outside the published map. What happens on them is illustrative: the dust on the trees, the mud on the tires, and how soon rain and sun change either.
+
+For owner review in `pnpm dev` (`&month=4` is dry, and with the Wind set to Storm it rains):
+
+| What | Where |
+| --- | --- |
+| Village streets of earth | `/naga?lat=13.62829&lng=123.20242&z=19.4&month=4` |
+| Dusty trees, washed green by the rain | `/naga?lat=13.63082&lng=123.18361&z=20&month=4` |
+| A fork in the fields, dry and wet | `/naga?lat=13.65268&lng=123.28848&z=20.3&month=4` |
+| Dust behind vehicles | `/naga?lat=13.64425&lng=123.25559&z=19.8&month=4` |
+| Muddy tracks on the pavement after rain | `/naga?lat=13.62860&lng=123.20108&z=20.2` |
+| Leaves along the curbs, scattered by traffic | `/naga?lat=13.62779&lng=123.18752&z=19.8&month=3` |
+| Leaf whirls at a corner | `/naga?lat=13.62364&lng=123.19002&z=19.8&month=3` |
+
 ## Street works
 
 The pack's `life.works` has a garbage round from 05:00 to 11:00, and road repairs and construction sites from 07:00 to 17:00 (SPEC §4 "Street works"). All are illustrative simulations, not the city's collection schedule or a record of real projects.
 
 - **Garbage round.** [Ordinance No. 2001-056](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-056/) has each garbage truck carry a bell or a sound system to announce that it is coming, and people bring their garbage to the pick-up point only at the scheduled time. [Naga City holds truck blessing to boost waste and emergency services](https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/) shows that the trucks are the city's own. The morning hours, the way the truck takes, where it stops, the sound of its bell, its crew and how many neighbors come out are illustrative.
 - **Road repairs.** Manila Bulletin, December 20, 2024, [DPWH to open 2 lanes on Andaya Highway to ease heavy traffic](https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic): "A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan". It shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, the short turns, the crew, its tools and how fast it gets done are illustrative.
+- **Potholes.** Bicol Mail, April 21, 2023, [DPWH Cam. Norte fixing road potholes in rush](https://www.bicolmail.net/single-post/dpwh-cam-norte-fixing-road-potholes-in-rush): in the province next to this one potholes came in the long rainy days since December, and were patched once it was dry. How many open in each month follows the rainy days at Daet (`climate.showers`). Where they are, how large, how full, and how long until a crew comes are illustrative: none is a report of a real pothole.
 - **Construction sites.** They are made up and cite nothing: no building that goes up on the map is a real project, planned or under way, and the land it stands on is only land where OpenStreetMap has nothing. Where they are, how long they take, their size, the crew and the crane are illustrative.
 
 With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 77% of days, two on 13% and none on 10% (120 days from December 24, 2026, in the simulation).
@@ -619,6 +636,8 @@ For owner review in `pnpm dev`, one place for each day, in today's city. Crews a
 | December 31 | `/naga?lat=13.62669&lng=123.18378&z=19` |
 | January 1, 2027 | `/naga?lat=13.62542&lng=123.18446&z=19` |
 | January 2 | `/naga?lat=13.62357&lng=123.18846&z=19` |
+
+There are about 57 potholes to a square kilometer in December and 32 in May (the 49 tiles around the center). To see them full, set the Wind to Storm and wait a minute: `/naga?lat=13.62904&lng=123.19227&z=19.4` and `/naga?lat=13.62608&lng=123.20247&z=19.4` have several, with neighbors at the curb and somebody splashed every few minutes.
 
 A month picked in the menu (`&month=1` for January, in the links) moves both on: it is the next one of that name to come, counted from today in steps of 30 days. On December 24 the crew on Jacob Street works its way along it, and leaves new asphalt behind (`/naga?lat=13.6290&lng=123.1881&z=18.6` shows it all, with `&month=1`, `&month=3` or `&month=6`).
 
