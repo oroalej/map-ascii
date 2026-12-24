@@ -39,7 +39,7 @@ Merging to `main` doesn't deploy, and neither does pushing to a PR. Vercel's fre
 
 - Don't commit to these branches or delete them; each one only points at a commit from `main` or a PR. Vercel ignores a new branch that brings no new commits, so after recreating one, the first deployment comes with the next different commit.
 - All PRs share the `pr-preview` branch, but each preview keeps its own link.
-- To change the hour, edit the `cron` line in `deploy.yml`. It is in UTC, and GitHub can start scheduled runs late. GitHub also pauses schedules in a public repository after 60 days without activity; re-enable the workflow on its page.
+- The daily run is started by a scheduled task named "Daily deploy of map-ascii" in the owner's Claude project, which dispatches the workflow. Change the hour or pause it there. GitHub's own `schedule` trigger started one run seven hours late, so the workflow doesn't use it.
 - Don't replace the branch rule with an Ignored Build Step: builds it cancels [still count](https://vercel.com/docs/project-configuration/project-settings#ignored-build-step) toward the 100 a day.
 - `main` must not require the `Vercel` status check, because a PR without a preview never gets one.
 - A branch cut before this rule was added still deploys on every push until `main` is merged into it.
