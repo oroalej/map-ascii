@@ -2,7 +2,7 @@
  * What the weather does to whoever is out at an event or in a season. Umbrellas open one by one as it
  * starts to rain and fold one by one after it, and in a storm most would only turn inside out, so
  * those who stay have raincoats. That devotions go on in the rain with fewer people, and that they
- * bring umbrellas, raincoats and tents, is what accounts of other years say (docs/cities/naga.md);
+ * bring umbrellas, raincoats and tents, is what accounts of other years say (the city brief);
  * how many of them do is illustrative.
  */
 import { ARTS } from '../drawings/stamps';

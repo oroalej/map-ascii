@@ -1,7 +1,7 @@
 /**
  * New Year in the rain: what gets wet goes out and leaves steam, or never opens; and those who stay
  * out have umbrellas over them. That midnight showers send some inside and leave others at it is
- * what accounts of other places say (docs/cities/naga.md); how much of it goes out is illustrative.
+ * what accounts of other places say (the city brief); how much of it goes out is illustrative.
  */
 import { ARTS } from '../../drawings/stamps';
 import { noise } from '../../scenes/noise';
@@ -79,7 +79,7 @@ const SHARE = 0.86;
 export const isUnder = (own: number, weather: Weather, many = 1) =>
   sample(own, 5, 381) < umbrellasOf(SHARE, weather) * many;
 
-/** Up to so many m a character an umbrella is a round of two rows, and a pair of characters. */
+/** Up to so many m a character an umbrella is a round of two rows, and a tip between two characters. */
 const ROUND = 1.25,
   PAIR = 3;
 const ROOFS = ['/##\\', '\\##/'],
@@ -113,8 +113,9 @@ export function brolly(
   stage.whole(x, y, () => {
     if (wide > PAIR) return stage.set(col, row, up ? '@' : 'O', lit, on);
     if (wide > ROUND) {
-      stage.set(col, row, '(', mix(lit, 0xffffff, 0.35), on);
-      return stage.set(col + 1, row, ')', mix(lit, 0xffffff, 0.15), on);
+      stage.set(col - 1, row, '(', mix(lit, 0xffffff, 0.15), on);
+      stage.set(col, row, '@', mix(lit, 0xffffff, 0.4), on);
+      return stage.set(col + 1, row, ')', lit, on);
     }
     // Now and then a gust turns one inside out.
     const blown = gale > 0.5 && (stage.beat(0.6, sample(own, 8, 381)) & 15) === 0;
