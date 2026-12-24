@@ -51,10 +51,15 @@ it('validates peddler-only metadata in full, runtime and text-free catalogs', ()
         .success,
     ).toBe(!('goods' in conditions || 'event' in conditions));
   }
-  const { sources: _sources, ...runtime } = entry;
-  expect(
-    RuntimeDialogueCatalog.safeParse({ ...pack, exchanges: [{ ...runtime, speakers: [1] }] })
-      .success,
-  ).toBe(false);
-  expect(DialogueChoice.safeParse({ ...runtime, turns: 1, speakers: [1] }).success).toBe(false);
+  const { sources: _sources, lines: _lines, ...rest } = entry;
+  const choice = { ...rest, turns: 1 };
+  const { exchanges: _exchanges, ...runtime } = pack;
+  for (const [speaker, valid] of [
+    [0, true],
+    [1, false],
+  ] as const) {
+    const choices = [{ ...choice, speakers: [speaker] }];
+    expect(RuntimeDialogueCatalog.safeParse({ ...runtime, choices }).success).toBe(valid);
+    expect(DialogueChoice.safeParse(choices[0]).success).toBe(valid);
+  }
 });

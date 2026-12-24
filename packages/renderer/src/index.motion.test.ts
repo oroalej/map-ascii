@@ -3894,7 +3894,7 @@ describe('live motion preference', () => {
       bounds: [-1, -1, 1, 1],
       initialCamera: { lng: 0, lat: 0, zoom: 17 },
       year: 2026,
-      dialogue: { native: { code: 'en', label: 'English' }, translations: [], exchanges: [] },
+      dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
     });
     await vi.dynamicImportSettled();
     vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([
@@ -3917,7 +3917,7 @@ describe('live motion preference', () => {
       bounds: [-1, -1, 1, 1],
       initialCamera: { lng: 0, lat: 0, zoom: 18 },
       year: 2026,
-      dialogue: { native: { code: 'en', label: 'English' }, translations: [], exchanges: [] },
+      dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
     });
     await vi.dynamicImportSettled();
     vi.mocked(lifePass).mockImplementation((_gl, targets) => {
@@ -3962,7 +3962,7 @@ describe('live motion preference', () => {
       bounds: [-1, -1, 1, 1],
       initialCamera: { lng: 0, lat: 0, zoom: 18 },
       year: 2026,
-      dialogue: { native: { code: 'en', label: 'English' }, translations: [], exchanges: [] },
+      dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
     });
     await vi.dynamicImportSettled();
     vi.mocked(lifePass).mockImplementation((_gl, targets) => {
@@ -4769,7 +4769,7 @@ describe('label focus in the renderer frame', () => {
         bounds: [-1, -1, 1, 1],
         initialCamera: { lng: 0, lat: 0, zoom: 18 },
         year: 2026,
-        dialogue: { native: { code: 'en', label: 'English' }, translations: [], exchanges: [] },
+        dialogue: { native: { code: 'en', label: 'English' }, translations: [], choices: [] },
       });
       await vi.dynamicImportSettled();
       input.intents!.hover([20, 20]);
