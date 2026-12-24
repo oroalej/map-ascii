@@ -13573,6 +13573,13 @@ export class LifeWorld {
     return index;
   }
 
+  /** Whether an event closes streets of a tile just now, so that nobody can tell what fits there. */
+  closes(life: TileLife): boolean {
+    const o = this.groundTerrain?.origins.get(life),
+      side = o && (EXTENT / life.perMeter) * o.scale;
+    return !!side && !!this.trafficClosure()?.near(o.x, o.y, o.x + side, o.y + side);
+  }
+
   private reconcileEventTraffic() {
     if (this.groundTerrain)
       for (const life of this.tiles.values()) this.reconcileSeasonalTerrain(life);

@@ -108,7 +108,7 @@ export function worldOf(...lives: TileLife[]) {
       ),
   };
   const world: RepairWorld & ConstructionWorld = {
-    ...{ tiles, narrows, service, eventRoutes: [], owns: () => true },
+    ...{ tiles, narrows, service, eventRoutes: [], owns: () => true, closes: () => false },
   };
   return { world, tiles, narrows, sent };
 }

@@ -1,9 +1,18 @@
 import type { ProcessionRoute } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { tileToLngLat } from '../raster/tile-space';
+import { complete } from './cooperate';
 import { LifeLine } from './geometry';
 import { NARROWS } from './narrows';
-import { digsOn, narrowOf, REPAIR_SITES, repairSite, type KeptClear } from './road-repair-sites';
+import {
+  digsOn,
+  lookAround,
+  narrowOf,
+  REPAIR_SITES,
+  repaired,
+  repairSite,
+  type KeptClear,
+} from './road-repair-sites';
 import type { TileLife } from './simulate';
 import { JUNCTION_X, TILE, town } from './testing/road-repair';
 
@@ -17,9 +26,14 @@ const FREE: KeptClear = { routes: [] };
 /** Always, if there is room anywhere. */
 const ALWAYS = 1;
 const placeOn = (life: TileLife, day = DAY, kept = FREE) => repairSite(life, day, ALWAYS, kept);
-/** Every place a tile's crews come to in 40 days. */
-const places = (life: TileLife, kept = FREE) =>
-  days.flatMap((day) => placeOn(life, day, kept) ?? []);
+/** Every place a tile's crews come to: by the time they have been all round. */
+const places = (life: TileLife, kept = FREE) => {
+  const all = Math.max(0, ...complete(lookAround(life)).map((list) => list.length));
+  return Array.from({ length: 4 * all }, (_, i) => placeOn(life, DAY + i, kept) ?? []).flat();
+};
+/** A town with only the eastern part of its streets, from so far on, tile units. */
+const eastern = (streets: number[], from: number) =>
+  town({ streets, more: (b) => b.hospital('h', { x: from - 21_900, y: 2000 }, 21_900) });
 const LIFE = town();
 const { perMeter } = LIFE;
 
@@ -40,7 +54,7 @@ describe('where a street is dug up', () => {
       expect(apart).toBeGreaterThan(20);
     }
     // With nowhere else to go, they rest a day.
-    const one = town({ streets: [2000], more: (b) => b.hospital('h', { x: 0, y: 2000 }, 2000) });
+    const one = eastern([2000], 2000);
     const digs = days.map((day) => !!placeOn(one, day));
     expect(digs.filter(Boolean)).toHaveLength(20);
     expect(digs.some((here, i) => here && digs[i + 1])).toBe(false);
@@ -52,8 +66,7 @@ describe('where a street is dug up', () => {
       [500, 1300, 2100, 3000],
       [500, 1100, 1800, 2500, 3300],
     ]) {
-      // Only their eastern halves have room.
-      const life = town({ streets, more: (b) => b.hospital('h', { x: -20_000, y: 2000 }, 21_900) });
+      const life = eastern(streets, 1900);
       for (let closed = 0; closed < 2 ** streets.length - 1; closed++) {
         const open = streets.filter((_, i) => !(closed & (1 << i)));
         const routes = streets
@@ -64,11 +77,9 @@ describe('where a street is dug up', () => {
             route: [0, 4096].map((x) => tileToLngLat(TILE, { x, y })),
             segments: [{ width_m: 6, sidewalk_m: 0 }],
           })) as unknown as ProcessionRoute[];
-        const digs = days
-          .slice(0, 2 * streets.length + 1)
-          .map((day) => placeOn(life, day, { routes })?.y);
+        const digs = Array.from({ length: 400 }, (_, i) => placeOn(life, DAY + i, { routes })?.y);
         expect(digs.some((y, i) => y !== undefined && y === digs[i + 1])).toBe(false);
-        // On its own day each is dug up that can be.
+        // Sooner or later each is dug up that can be.
         expect(new Set(digs.filter((y) => y !== undefined))).toEqual(new Set(open));
       }
     }
@@ -146,10 +157,13 @@ describe('where a street is dug up', () => {
     const kept = places(life, { routes: [route] });
     expect(new Set(kept.map(({ y }) => y))).toEqual(new Set([3000]));
     // It may come later than the tiles do: whoever isn't in the way stays where they are.
-    for (const day of days) {
+    for (let day = DAY; day < DAY + 200; day++) {
       const free = placeOn(life, day)!;
       if (free.y === 3000) expect(placeOn(life, day, { routes: [route] })).toEqual(free);
     }
+    // And whoever is goes on section by section too: nobody digs up twice what lies side by side.
+    const round = kept.slice(0, 20).map(({ x, hx }) => `${x}/${hx}`);
+    expect(new Set(round).size).toBe(round.length);
     const station = { id: 's', kind: 'fire', at: point(1000, 3000) } as const;
     const targets = new Map([['s', station]]) as unknown as KeptClear['targets'];
     for (const { x, y } of places(life, { routes: [], targets }))
@@ -166,7 +180,8 @@ describe('where a street is dug up', () => {
       { tile: { z: 15, x: TILE.x >> 1, y: TILE.y >> 1 } },
     ] as const)
       expect(places(town(other)), JSON.stringify(other)).toEqual([]);
-    expect(places(town({ width: 8, kind: LifeLine.roadMid }))).toHaveLength(days.length);
+    const wider = town({ width: 8, kind: LifeLine.roadMid });
+    expect(days.filter((day) => placeOn(wider, day))).toHaveLength(days.length);
   });
 
   it('fences off one lane, from beside the center line to past the curb', () => {
@@ -176,6 +191,113 @@ describe('where a street is dug up', () => {
     expect(across[1]).toBeGreaterThan(site.width / 2);
     expect(length).toBeGreaterThan(site.dig);
     expect(at).toEqual(tileToLngLat(TILE, site));
+  });
+});
+
+describe('how a crew works its way along a street', () => {
+  const { round, section } = REPAIR_SITES;
+  const sections = (life: TileLife) => complete(lookAround(life));
+
+  it('goes along one lane from end to end, then back along the other', () => {
+    const [list] = sections(eastern([2000], 1900));
+    const back = list!.findIndex(({ hx }) => hx < 0);
+    expect(back).toBeGreaterThan(5);
+    expect(list!.length - back).toBeGreaterThan(5);
+    list!.forEach(({ x, hx }, i) => {
+      expect(hx).toBeCloseTo(i < back ? 1 : -1);
+      if (i && i !== back) expect(((x - list![i - 1]!.x) * hx) / perMeter).toBeCloseTo(section);
+    });
+  });
+
+  it('is in the same streets again after a month, further along', () => {
+    const lists = sections(LIFE);
+    let further = 0;
+    for (const day of days) {
+      const now = placeOn(LIFE, day)!;
+      const list = lists.find((all) => all.includes(now.section))!;
+      for (const months of [1, 2, 3, 11]) {
+        // They come to each of three lists every third day.
+        const then = (list.indexOf(now.section) + (months * round) / 3) % list.length;
+        expect(placeOn(LIFE, day + months * round)!.section).toBe(list[then]);
+      }
+      const then = placeOn(LIFE, day + round)!;
+      if (Math.abs(((then.x - now.x) * now.hx) / perMeter - 10 * section) < 1 && then.y === now.y)
+        further++;
+    }
+    // Else they have turned round at the end of a lane, or are in the next street.
+    expect(further / days.length).toBeGreaterThan(0.5);
+  });
+
+  it('gets to every section in turn, and never to the same a month later', () => {
+    // Ten visits a month are one time round for the longer lists, and five for the shorter.
+    for (const [from, length] of [
+      [3170, 10],
+      [3390, 2],
+    ] as const) {
+      // prettier-ignore
+      const life = eastern([1700, 2000, 2300], from),
+        lists = sections(life);
+      expect(lists.map((list) => list.length)).toEqual([length, length, length]);
+      const at = (day: number) => placeOn(life, day)!.section;
+      const seen = new Set(days.map(at));
+      expect(seen).toEqual(new Set(lists.flat()));
+      for (const day of days) expect(at(day + round)).not.toBe(at(day));
+    }
+  });
+
+  it('takes as long as a pack has crews for, still one section after the other', () => {
+    const life = eastern([2000], 1900),
+      list = sections(life)[0]!;
+    const visits = Array.from(
+      { length: 300 },
+      (_, i) => repairSite(life, DAY + i, 0.36, FREE) ?? [],
+    ).flat();
+    expect(visits.length).toBeGreaterThan(20);
+    expect(visits.length).toBeLessThan(90);
+    const order = visits.map((site) => list.indexOf(site.section));
+    order.slice(1).forEach((at, i) => expect(at).toBe((order[i]! + 1) % list.length));
+  });
+
+  it('leaves out a street with next to no room, if there are others', () => {
+    // On the first street there is a wall at every place but the last.
+    const wall = (to: number) => [[[-100, 700], [to, 700], [to, 900], [-100, 900], [-100, 700]].map(([x, y]) => ({ x: x!, y: y! }))]; // prettier-ignore
+    const life = town({ streets: [800, 2500], more: (b) => b.area('blocked', wall(3480)) });
+    const alone = town({ streets: [800], more: (b) => b.area('blocked', wall(3480)) });
+    const few = sections(alone).flat();
+    expect(few.length).toBeGreaterThan(0);
+    expect(few.length).toBeLessThan(REPAIR_SITES.least);
+    expect(new Set(sections(life).flat().map(({ y }) => y))).toEqual(new Set([2500])); // prettier-ignore
+    expect(new Set(places(alone).map(({ y }) => y))).toEqual(new Set([800]));
+  });
+
+  it('tells what they have repaired in runs of neighbors, by when that was', () => {
+    const rules = { share: ALWAYS, kept: FREE };
+    const all = (from: number, to: number) => repaired(LIFE, [from, to], rules, () => 1);
+    expect(all(DAY, DAY - 1)).toEqual([]);
+    const index = new Map(sections(LIFE).flatMap((list) => list.map((s, i) => [s, { list, i }] as const))); // prettier-ignore
+    const covered = (runs: ReturnType<typeof all>) =>
+      runs.flatMap(({ first, last }) => {
+        const { list, i } = index.get(first)!;
+        return list.slice(i, index.get(last)!.i + 1);
+      });
+    for (const to of [0, 40, 330]) {
+      const runs = all(DAY, DAY + to);
+      const been = Array.from({ length: to + 1 }, (_, i) => placeOn(LIFE, DAY + i)!.section);
+      expect(new Set(covered(runs))).toEqual(new Set(been));
+      for (const { first, last } of runs) {
+        expect(Math.hypot(last.x - first.x, last.y - first.y) / perMeter).toBeLessThanOrEqual(
+          REPAIR_SITES.joined - section + 0.01,
+        );
+        expect([last.y, last.hx]).toEqual([first.y, first.hx]);
+      }
+      if (to > 100) expect(runs.length).toBeLessThan(been.length / 3);
+    }
+    // What was done at different times is kept apart, by the last time.
+    const days = repaired(LIFE, [DAY, DAY + 400], rules, (day) => day);
+    for (const { first, last, as } of days) {
+      expect(last).toBe(first);
+      expect(placeOn(LIFE, as)!.section).toBe(first);
+    }
   });
 });
 
@@ -195,7 +317,12 @@ it('spreads the crews of a day evenly over the city', () => {
         all += crews;
       }
   expect(all / (days.length * 144)).toBeCloseTo(share, 1);
-  // Not the same squares every day.
+  // Not the same squares every day, but the same again after a month.
+  for (const day of days)
+    for (let x = 0; x < 12; x++)
+      expect(digsOn({ x, y: 5 }, day + REPAIR_SITES.round, share)).toBe(
+        digsOn({ x, y: 5 }, day, share),
+      );
   const chosen = (day: number) => days.map((x) => digsOn({ x, y: 0 }, day, share)).join();
   expect(new Set(days.map(chosen)).size).toBeGreaterThan(20);
 });
