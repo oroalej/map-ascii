@@ -10661,6 +10661,11 @@ export type VisibleAgent = {
   bag?: true;
   /** One of a crew at work on the street: what they do there, and what a flagger shows. */
   work?: StreetWork;
+  /** How many strokes of it they have done, and how far they are with the next; how far a sign has turned. */
+  worked?: number;
+  /** Whose tool they carry while they do nothing, and where what they dig up is thrown. */
+  carries?: StreetWork | undefined;
+  throws?: { to: [number, number]; what: 'soil' | 'gravel' };
   /** What lies or stands about where the street is dug up, with `prop: 'works'`. */
   works?: WorksThing;
   /** Whoever and whatever belongs to a construction site. */
