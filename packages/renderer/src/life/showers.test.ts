@@ -8,6 +8,7 @@ import {
   showerAt,
   showerChance,
   showersBetween,
+  skyUnder,
   SHOWERS,
 } from './showers';
 
@@ -172,7 +173,13 @@ it('rains in sunshine only while the sun is up, and drizzles without it', () => 
   let s = 0;
   while (!at(s, true)?.rain) s++;
   expect(at(s, true)).toMatchObject({ kind: 'sunshower', front: 0 });
-  expect(at(s, true)!.clouds).toBeLessThan(0.5);
+  const sunny = at(s, true)!;
+  expect(sunny.clouds).toBeLessThan(0.5);
+  // However cloudy it was, the sun is out over it.
+  expect(skyUnder(sunny, 0.9)).toBeCloseTo(sunny.clouds);
+  expect(skyUnder(sunny, 0.1)).toBeCloseTo(0.1);
+  expect(skyUnder({ ...sunny, clouds: sunny.clouds / 2 }, 0.8)).toBeCloseTo(0.5);
+  expect(skyUnder({ ...sunny, kind: 'steady' }, 0.9)).toBe(0.9);
   const dark = at(s, false)!;
   expect(dark).toMatchObject({ kind: 'drizzle', clouds: 1 });
   expect(dark.rain).toBeLessThanOrEqual(RAINS.drizzle.rain[1]);

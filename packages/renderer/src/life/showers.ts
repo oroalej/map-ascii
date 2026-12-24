@@ -54,7 +54,7 @@ export const RAINS: Readonly<
   >
 > = {
   drizzle: { rain: [0.15, 0.22], lasts: [210, 360], clouds: 1, gloom: 0.3, stirs: 0.4, front: 0 },
-  sunshower: { rain: [0.3, 0.36], lasts: [150, 240], clouds: 0.35, gloom: 0, stirs: 1, front: 0 },
+  sunshower: { rain: [0.3, 0.36], lasts: [150, 240], clouds: 0.2, gloom: 0, stirs: 1, front: 0 },
   steady: { rain: [0.42, 0.52], lasts: [240, 360], clouds: 1, gloom: 0.7, stirs: 1, front: 0.3 },
   downpour: { rain: [0.85, 1], lasts: [150, 300], clouds: 1, gloom: 1, stirs: 1, front: 1 },
 };
@@ -167,6 +167,13 @@ function litBy({ kind, rain }: Pick<Downpour, 'kind' | 'rain'>, sunny: boolean) 
     kind: 'drizzle',
     rain: within(RAINS.drizzle.rain, (rain - from) / (to - from)),
   } as const;
+}
+
+/** How far the sky is closed under a shower, where it would be `cover`: open for rain in sunshine. */
+export function skyUnder(shower: Shower | undefined, cover: number): number {
+  if (shower?.kind !== 'sunshower') return cover;
+  const { clouds } = RAINS.sunshower;
+  return within([cover, Math.min(cover, clouds)], shower.clouds / clouds);
 }
 
 /** The rain the visitor chose, which has neither begun nor will end: as hard as its kind gets. */

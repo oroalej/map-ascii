@@ -182,6 +182,7 @@ import {
   showerAt,
   showerChance,
   showersBetween,
+  skyUnder,
   SHOWERS,
   type Downpour,
   type Shower,
@@ -2883,7 +2884,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (falling() !== rained) emit('showerchange', !!falling());
     const gathered = passing?.clouds ?? 0;
     const closed = storm || told?.acts.some(({ kind }) => kind === 'storm');
-    const nextCover = closed ? 1 : cloudCover(moment, sky.seed, gathered, next);
+    const nextCover = closed ? 1 : skyUnder(passing, cloudCover(moment, sky.seed, gathered, next));
     const nextMoon =
       (told || inPast() ? TOLD_MOON : moonlight(moment, camera.lng, camera.lat)) *
       moonThrough(nextCover);
