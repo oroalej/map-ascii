@@ -16,6 +16,7 @@ const mover = (x: number, y: number, over: Partial<Mover> = {}): Mover => ({
   y,
   solid: false,
   bare: false,
+  open: false,
   stands: false,
   ...over,
 });
@@ -70,6 +71,8 @@ it("has a margin hide only those that are no vehicle's neighbors, and none if it
   expect(left({ bare: true })).toBe(6);
   expect(left({ solid: true })).toBe(6);
   expect(left({ solid: true }, { solid: true })).toBe(4);
+  // Whoever climbs into a boat takes their own characters of it, and no more.
+  expect(left({}, { open: true })).toBe(6);
   // What is parked is on the ground, whoever is over it.
   expect(left({}, { stands: true })).toBe(6);
 });

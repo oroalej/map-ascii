@@ -46,6 +46,8 @@ export type Mover = {
   solid: boolean;
   /** It clears no margin round itself. */
   bare: boolean;
+  /** Nor does the margin of whoever is over it clear any of it: a boat they climb in and out of. */
+  open: boolean;
   /** It is part of the ground's picks, so nobody hides it here: what is parked. */
   stands: boolean;
 };
@@ -106,7 +108,8 @@ export function hide(
           offY = Math.abs(dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!);
         // A margin hides what has its middle in it, but nobody beside a vehicle.
         if (who & MARGIN) {
-          if (offX * 2 < w && offY * 2 < h && (movers[one]!.solid || !movers[other]!.solid))
+          const { solid, open } = movers[one]!;
+          if (offX * 2 < w && offY * 2 < h && !open && (solid || !movers[other]!.solid))
             return true;
         } else if (
           offX < mostX &&

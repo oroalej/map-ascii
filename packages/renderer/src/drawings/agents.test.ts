@@ -488,6 +488,17 @@ it('hides whoever has their middle under a vehicle, and draws it over those at i
   expect(edge[2]).toMatchObject({ col: edge[0]!.col, row: edge[0]!.row, cols: edge[0]!.cols });
 });
 
+it('has whoever is at the rescue boat over it', () => {
+  const boat = car(0, 0, { vehicle: 'rescueboat', rescue: { seats: [], stroke: 0 } });
+  // In the middle of it, and at its side.
+  for (const y of [0, 1]) {
+    const shown = draw(frameOf([agent(0, y, {}), boat]));
+    expect(shown.length).toBeGreaterThan(3);
+    expect(shown.at(-1)!.flags & Flag.whole).toBeTruthy();
+    expect(shown.filter(({ flags }) => flags & Flag.whole)).toHaveLength(1);
+  }
+});
+
 it('turns people the way they walk', () => {
   const size = (x: number, y: number) => {
     draw(frameOf([agent(0, 0, { ahead: at(x, y) })]));

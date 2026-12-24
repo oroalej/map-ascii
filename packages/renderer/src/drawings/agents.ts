@@ -74,7 +74,15 @@ import {
 } from './glide';
 import { hazardGlints } from './hazards';
 import { KITE_FORMS, kiteTail, stringMarks } from './kites';
-import { aboardMarks, hullOf, hullStamp, isSmall, RESCUE_COLORS, smallMarks } from './rescue-boat';
+import {
+  aboardMarks,
+  hullOf,
+  hullStamp,
+  isSmall,
+  isThere,
+  RESCUE_COLORS,
+  smallMarks,
+} from './rescue-boat';
 import { casters, DIMS, feetUniforms, sunShade } from './shade';
 import {
   artStamp,
@@ -653,6 +661,8 @@ function actOf(who: number, time: number, among: readonly number[]): number {
 const drawn: Slot[] = [];
 /** Which of them people can't be seen under: vehicles and stalls. */
 const solid: boolean[] = [];
+/** And which of them people climb in and out of, and are always over. */
+const opens: boolean[] = [];
 /** Which one it rides on, or -1: it stays on top of that. */
 const rides: number[] = [];
 /** Which of them are part of the ground, and keep to its characters: what is parked, and stages. */
@@ -742,6 +752,7 @@ function layOut(
   parasols.clear();
   let flags = 0,
     body = false,
+    open = false,
     riding = false,
     /** Whether it lies under all who move; and if it stands, whether they go by over it. */
     below = false,
@@ -889,6 +900,7 @@ function layOut(
     order[count] = Math.floor(over) * 65536 + count;
     drawn[count] = slot!;
     solid[count] = body;
+    opens[count] = open;
     rides[count] = riding ? count - 1 : -1;
     stands[count] = standing;
     lowest[count] = flat;
@@ -1534,24 +1546,25 @@ function layOut(
       angle = (way / 32) * 2 * Math.PI,
       cell = [wide, tall] as const;
     flags |= CellBit.vehicle;
-    body = tying = true;
+    // No body that people go under: whoever stands at its side or climbs in is over it.
+    open = tying = true;
     const before = flags;
     const { hull, white } = RESCUE_COLORS;
-    if (!isSmall(size)) {
+    // It comes and goes by characters, each at a time of its own.
+    const shown = Math.round((look.shown ?? 1) * 16);
+    if (!isSmall(size) && shown) {
       const { height, length, width } = VEHICLES.rescueboat;
-      casting = { height, length, width };
-      add(`rescueboat/${way}`, () => hullStamp(angle, cell), x, y, hull, white, white, wide + tall);
+      if (shown === 16) casting = { height, length, width };
+      add(`rescueboat/${way}/${shown}`, () => hullStamp(angle, cell, shown / 16), x, y, hull, white, white, wide + tall); // prettier-ignore
     }
-    const goes = (agent.speed ?? 0) > 0.2 && time > 0;
     const own = ownOf(idOf(agent), 23);
     const more = { angle, cell, time, own, dark: frame.daylight < 0.5, paintOf };
-    const marks = isSmall(size)
-      ? smallMarks(look, { ...more, size })
-      : aboardMarks(look, { ...more, goes });
-    for (const { glyph, col, row, color, glows } of marks)
-      mark(glyph, x + col * box[0], y + row * box[1], color, glows);
+    const marks = isSmall(size) ? smallMarks(look, { ...more, size }) : aboardMarks(look, more);
+    marks.forEach(({ glyph, col, row, color, glows }, i) => {
+      if (isThere(i, 0, shown / 16)) mark(glyph, x + col * box[0], y + row * box[1], color, glows);
+    });
     flags = before;
-    tying = false;
+    open = tying = false;
     tied = undefined;
   };
 
@@ -2656,6 +2669,7 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }:
       y: Math.round(list[at + 1]! * box[1]),
       solid: solid[one]!,
       bare: !!(flagsOf(one) & Flag.bare),
+      open: opens[one]!,
       stands: stands[one]!,
     };
   });
