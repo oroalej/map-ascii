@@ -4,8 +4,10 @@ import {
   emergencyCraft,
   emergencyParked,
   isUrgent,
+  sirenBeacon,
   type Beacon,
   type EmergencyState,
+  type Siren,
 } from './emergency';
 import {
   EmergencyDispatch,
@@ -675,6 +677,16 @@ const ACTOR_REACH_M = LONGEST_ROAD_VEHICLE_M + 20;
 const legOf = (m: Mover) => m.dir * (2 * m.from + m.dir);
 /** Sent out by the city, so it is never left behind for want of room among the ordinary traffic. */
 const onDuty = (m: Mover) => !!(m.emergency || m.service);
+/** The red lights that one on a call crosses slowly: kept with its call, or by itself with a siren. */
+const creepOf = (m: Mover) => (m.emergency ? m.emergency.creep : m.creep);
+function setCreep(m: Mover, creep?: EmergencyState['creep']) {
+  if (!m.emergency) m.creep = creep;
+  else if (creep) m.emergency = { ...m.emergency, creep };
+  else {
+    const { creep: _creep, ...state } = m.emergency;
+    m.emergency = state;
+  }
+}
 
 /**
  * The lane `x` metres from a vertex (negative before it) where it moves `delta` metres over along a
@@ -776,6 +788,9 @@ export type Mover = {
   emergency?: EmergencyState;
   /** Only a vehicle the city has sent to work has it (life/service-vehicles.ts). */
   service?: ServiceState;
+  /** Whether that one has its siren on, and the red lights it crosses then (`EmergencyState.creep`). */
+  siren?: Siren;
+  creep?: EmergencyState['creep'];
   crossingWait?: CrossingWaitState;
   /** Displayed social heading, separate from the navigation cursor and detour. */
   momentFacing?: { hx: number; hy: number };
@@ -8572,33 +8587,31 @@ export class TileLife {
                 )
               ) {
                 const at = tileToLngLat(this.tile, path.junction),
-                  old = m.emergency!.creep ?? [];
+                  old = creepOf(m) ?? [];
                 if (
                   !old.some(
                     (p) => Math.abs(p.at[0] - at[0]) < 1e-9 && Math.abs(p.at[1] - at[1]) < 1e-9,
                   )
                 )
-                  m.emergency = {
-                    ...m.emergency!,
-                    creep: [
-                      ...old,
-                      {
-                        at,
-                        out: [path.outHx, path.outHy],
-                        radiusM: Math.max(
-                          path.junction.radius / this.perMeter,
-                          this.signals.controllerRadius(path),
-                        ),
-                      },
-                    ],
-                  };
+                  setCreep(m, [
+                    ...old,
+                    {
+                      at,
+                      out: [path.outHx, path.outHy],
+                      radiusM: Math.max(
+                        path.junction.radius / this.perMeter,
+                        this.signals.controllerRadius(path),
+                      ),
+                    },
+                  ]);
                 limit.target = Math.min(limit.target, EMERGENCY.creepMps * this.perMeter);
                 limit.cap = Math.min(limit.cap, EMERGENCY.creepMps * this.perMeter);
               }
             }
-          if (m.emergency?.creep) {
+          const creep = creepOf(m);
+          if (creep) {
             const retained = isUrgent(m)
-              ? m.emergency.creep.filter((p) => {
+              ? creep.filter((p) => {
                   const center = lngLatToTile(this.tile, ...p.at);
                   return this.groundBodies(m).some((body) =>
                     bodyCorners(body).some(
@@ -8614,10 +8627,7 @@ export class TileLife {
             if (retained.length) {
               limit.target = Math.min(limit.target, EMERGENCY.creepMps * this.perMeter);
               limit.cap = Math.min(limit.cap, EMERGENCY.creepMps * this.perMeter);
-            } else {
-              const { creep: _creep, ...state } = m.emergency;
-              m.emergency = state;
-            }
+            } else setCreep(m);
           }
           const driver = hasTemperament(m) ? this.driver : undefined;
           if (driver) {
@@ -17110,6 +17120,13 @@ export class LifeWorld {
               inspection?.clock(m, this.clock) ?? this.clock,
             );
             if (beacon) agent.beacon = beacon;
+          } else if (m.siren) {
+            if (emergencyParked(m)) agent.parked = true;
+            agent.beacon = sirenBeacon(
+              m.vehicle,
+              m.routing?.seed ?? 0,
+              inspection?.clock(m, this.clock) ?? this.clock,
+            )!;
           }
           if (m.service && this.service.get(m.service.id)?.loading) agent.loading = true;
           if (collectPuffs && effects?.sourceId !== undefined)
