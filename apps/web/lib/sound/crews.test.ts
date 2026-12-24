@@ -169,29 +169,29 @@ it('rings when it has just stopped, once, unless it has only just rung', () => {
   expect(Math.min(...gaps(hops))).toBeGreaterThanOrEqual(10);
 });
 
-it('loads with a thud now and then, and rarely the compactor', () => {
+it('presses what it has loaded, but rarely', () => {
   const heard = listen(() => [truck(0, { loading: true })], 300);
-  const [thuds, presses] = [only(heard, 'bagThud'), only(heard, 'compactor')];
-  expect(thuds.length).toBeGreaterThan(300 / 8);
-  expect(presses.length).toBeGreaterThan(5);
-  expect(presses.length).toBeLessThan(12);
-  expect(presses[0]!.time).toBeGreaterThanOrEqual(8);
-  expect(heard).toHaveLength(thuds.length + presses.length);
+  expect(new Set(heard.map(({ name }) => name))).toEqual(new Set(['compactor']));
+  expect(heard.length).toBeGreaterThan(5);
+  expect(heard.length).toBeLessThan(12);
+  expect(heard[0]!.time).toBeGreaterThanOrEqual(8);
   expect(listen(() => [truck(0)], 60)).toEqual([]);
 });
 
-it('hears a bag land as someone lets go of it at the truck', () => {
-  const neighbor = (east: number, bag: boolean): SoundingAgent => ({
-    ...worker(undefined, 3, east),
-    ...(bag && { bag: true }),
-  });
-  const thuds = (east: number, loading = true) => {
-    const agents = (t: number) => [truck(0, loading ? { loading } : {}), neighbor(east, t < 0.75)];
-    return listen(agents, 1).map(({ name, time }) => [name, time]);
+it('hears a bag as it lands in the truck, once for each throw', () => {
+  /** A collector who throws one at 2 and at 10 s; a neighbor puts theirs down in between. */
+  const agents = (t: number): SoundingAgent[] => {
+    const worked = t % 8 >= 2 && t % 8 < 4 && t < 16 ? (t % 8) - 2 : undefined;
+    const neighbor = {
+      ...worker(t >= 5 && t < 6 ? 'lift' : undefined, 3),
+      ...(t < 5 && { bag: true as const }),
+    };
+    return [{ ...worker(worked === undefined ? undefined : 'load'), worked }, neighbor];
   };
-  expect(thuds(5)).toEqual([['bagThud', 0.75]]);
-  expect(thuds(30)).toEqual([]);
-  expect(thuds(5, false)).toEqual([]);
+  expect(listen(agents, 30).map(({ name, time }) => [name, time])).toEqual([
+    ['bagThud', 3.25],
+    ['bagThud', 11.25],
+  ]);
 });
 
 it('is silent without anyone at work, and starts over after a while unheard', () => {

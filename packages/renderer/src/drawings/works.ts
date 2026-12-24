@@ -113,7 +113,7 @@ type Step = readonly [turned: number, reach: number, end: string, color?: number
  * `T` is a bar across it.
  */
 export const WORK: Readonly<
-  Record<StreetWork, { rate: number; pose: number; does: readonly Step[] }>
+  Record<StreetWork | 'carry', { rate: number; pose: number; does: readonly Step[] }>
 > = {
   dig: {
     rate: 2.2,
@@ -133,18 +133,21 @@ export const WORK: Readonly<
   rake: { rate: 1.2, pose: 10, does: [1.9, 1.2].map((reach): Step => [0, reach, 'T']) },
   hammer: { rate: 4, pose: 10, does: [0.5, 0.95].map((reach): Step => [0, reach, 'T']) },
   lean: { rate: 0, pose: 10, does: [[0, 0.6, '0']] },
-  // Up from the ground beside them, and in.
+  // Both hands down to a bag; and one beside them, for whoever is but a character.
+  lift: { rate: 0, pose: 10, does: [[0, 0, '']] },
+  carry: { rate: 0, pose: 10, does: [[2, 0.8, '&', CREW.bag]] },
+  // Back, forward, and it flies (`TOSS`).
   load: {
-    rate: 1.4,
+    rate: 8,
     pose: 10,
-    does: [
-      [2, 0.8, '&', CREW.bag],
-      [0, 0.8, '&', CREW.bag],
-      [0, 1.2, '&', CREW.bag],
-      [1, 0, ''],
-    ],
+    does: [...[2, 2, 3, 3, 2, 1].map((back): Step => [back, 0.8, '&', CREW.bag]), [0, 0, '']],
   },
   // A flag out to their right, still, or waved.
   stop: { rate: 0, pose: 0, does: [[2, 1.4, '##', CREW.stop]] },
   go: { rate: 1.6, pose: 0, does: [2, 1].map((way): Step => [way, 1.4, '##', CREW.go]) },
 };
+/**
+ * A bag on its way into the truck: when they let go of it and for how long it flies, s, from where,
+ * m ahead of them, how far, and how high, characters.
+ */
+export const TOSS = { from: 0.75, lasts: 0.5, ahead: 0.9, far: 1.6, high: 0.4 } as const;

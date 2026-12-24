@@ -13,8 +13,12 @@ import type { LngLatBounds } from './procession';
 import { RoadRepair } from './road-repair';
 import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
 
-/** What someone at work on the street is doing; a flagger holds out red or green. */
-export type StreetWork = 'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'load' | 'stop' | 'go';
+/**
+ * What someone at work on the street is doing: `lift` and `load`, once, pick a bag up from the ground
+ * and throw it into the truck; a flagger holds out red or green.
+ */
+export type StreetWork =
+  'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'lift' | 'load' | 'stop' | 'go';
 
 /**
  * What lies or stands where the street is dug up. Its place is its middle, `ahead` its length and

@@ -39,9 +39,8 @@ export const WORKS_CUES = {
   /** People at the same kind of work who are so near to each other are one crew, m; and all of those
    * round the garbage truck, of which there is one to a view. */
   crew: 45,
-  /** The truck has come for whoever is so near to it, and a bag for a collector so near, m. */
+  /** The truck has come for whoever is so near to it, m. */
   truck: 60,
-  bag: 5,
   /** They are tired in the last of their working hours, h. */
   late: 1.5,
   /** So many in view speak or show how they are, others counted, before one of a crew does not. */
@@ -426,7 +425,6 @@ function* sentOut(
   if (!out.length) return;
   const shown = new Set(agents);
   const trucks = agents.filter(({ vehicle }) => vehicle === 'garbagetruck');
-  const bags = agents.filter(({ works }) => works?.kind === 'sack');
   for (const { owner, agent, sent, still, rank } of out) {
     if (!shown.has(agent)) continue;
     const [look] = agent.people ?? [];
@@ -440,13 +438,14 @@ function* sentOut(
     const truck = trucks.find((one) => near(one, agent, WORKS_CUES.truck));
     if (!truck || !(sent.bag || look?.kind === 'crew')) continue;
     const [here, to] = [placeOf(agent), placeOf(truck)];
-    const busy = sent.work === 'load';
-    const given = busy && bags.some((bag) => near(bag, agent, WORKS_CUES.bag));
+    const busy = !!sent.work;
     // Not whoever steps up from the line, nor whoever takes theirs home again.
     if (sent.bag && still) inLine.add(owner);
+    // The crew thank whoever put it there, from when they pick one up until it is in.
+    const taken = look?.kind === 'crew' && (sent.bag || sent.work === 'lift');
     const hurries =
       sent.bag && !inLine.has(owner) && apart(agent.ahead ?? here, to) < apart(here, to);
-    const moment = given ? 'bag-taken' : hurries ? 'truck-here' : undefined;
+    const moment = taken ? 'bag-taken' : hurries ? 'truck-here' : undefined;
     yield { ...person, crew: 'round', busy, moment, news: !!moment };
   }
 }

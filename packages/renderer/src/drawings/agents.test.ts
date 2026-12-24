@@ -1527,6 +1527,43 @@ it('has whoever brings out their garbage carry one bag, and nothing else', () =>
   }
 });
 
+it('has whoever brings it hold it beside them once they are a single character', () => {
+  const at = (over: Partial<VisibleAgent>, zoom: number) =>
+    draw(frameOf([agent(0, 0, { ...person(), ...over })], { camera: { ...camera, zoom } }));
+  for (const zoom of [19, 18.6]) {
+    const [them, bag, ...others] = at({ bag: true }, zoom);
+    expect([at({}, zoom).length, others.length]).toEqual([1, 0]);
+    expect(Math.abs(bag!.row - them!.row) + Math.abs(bag!.col - them!.col)).toBeGreaterThan(0);
+  }
+});
+
+it('has a bag swung back once and thrown ahead, and then empty hands', () => {
+  for (const zoom of [20.5, 19, 18.6]) {
+    /** How far ahead of whoever throws it the bag is, characters: it is drawn after their arm. */
+    const at = (worked: number) => {
+      const who = agent(0, 0, { ...crew('load'), worked });
+      const parts = draw(frameOf([who], { camera: { ...camera, zoom } }, { time: 100 }));
+      return parts.length > 1 ? parts.at(-1)!.col - parts[0]!.col : undefined;
+    };
+    const [back, away, far, ...gone] = [0.5, 0.85, 1.2, 1.4, 1.6, 9].map(at);
+    expect(back, String(zoom)).toBeLessThan(away!);
+    expect(far, String(zoom)).toBeGreaterThan(away!);
+    expect(gone, String(zoom)).toEqual([undefined, undefined, undefined]);
+  }
+});
+
+it('gives nobody a bag of their own who only comes out of their house', () => {
+  const ways = (kind?: 'home') => {
+    const drawings = Array.from({ length: 40 }, (_, i) => {
+      draw(frameOf([agent(0, 0, { ...person({ kind }), inspectionId: 72700 + i })]));
+      return String(sheetAt[0]);
+    });
+    return new Set(drawings).size;
+  };
+  // With or without a cap, but no backpack nor shoulder bag.
+  expect(ways('home')).toBeLessThan(ways() - 1);
+});
+
 it('lays what is dug up under whoever is there, and on the characters of the ground', () => {
   const thing = (kind: WorksThing['kind'], x = 0) =>
     agent(x, 0, { prop: 'works', works: { kind, length: 4, width: 2, amount: 1 } });

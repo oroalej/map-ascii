@@ -105,6 +105,7 @@ export type SoundingAgent = Pick<
   | 'rider'
   | 'bag'
   | 'work'
+  | 'worked'
   | 'works'
   | 'builds'
   | 'loading'
