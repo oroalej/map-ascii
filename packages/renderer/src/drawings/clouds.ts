@@ -17,6 +17,7 @@ import { cloudFragment } from '../shaders/drawings/clouds';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, Marked, type DrawingFrame } from './frame';
 import { castShade, sunShade } from './shade';
+import { shadowFall } from '../sunlight';
 
 /** From where on a shadow is only a few characters, to where it would be a speck: m a character. */
 const FAR = [13, 26] as const;
@@ -88,6 +89,7 @@ export function shadeGround(
       ...drawingUniforms(targets, frame),
       ...cloudUniforms(frame),
       ...gustUniforms(frame.weather, frame.view.cellDev, frame.grid, frame.box),
+      u_sunFall: shadowFall(frame.sun),
       u_shade: shade ?? ground,
       u_casts: still ? programs.shadows!.texture : ground,
       u_dark: [shade ? moving : 0, still],

@@ -18,6 +18,7 @@ import type { Programs } from './gpu-context';
 import type { Grid, GridPlacement, View } from './grid';
 import type { Sun } from './life/sun';
 import { optionalProgram } from './optional-programs';
+import { gustUniforms } from './life/gusts';
 import type { FrameLighting, Weather } from './passes';
 import type { ProgramInfo } from './program-info';
 import { COVERS, ROAD_IDS, roadPlace, UNDER_TREES, type RoadLayers } from './roads';
@@ -350,6 +351,7 @@ export function shadowPass(
   // Without the crowns where trees draw themselves: what is under them is shaded too.
   const { classTex, attrTex } = frame.trees ? targets.subBase : targets.sub;
   const tone = frame.onDark ? 'dark' : 'light';
+  const wide = characterWidth(view.camera.zoom) * view.dpr;
   bindFrame(gl, view);
   gl.useProgram(composite.program);
   setChangedUniforms(
@@ -372,8 +374,8 @@ export function shadowPass(
       u_tint: SHADOWS.tint[tone],
       u_open: SHADOWS.open[tone],
       u_time: frame.time,
-      u_wind: weather.wind?.strength ?? 0,
-      u_windDir: weather.wind?.dir ?? [1, 0],
+      ...gustUniforms(weather, view.cellDev, grid, [wide, wide]),
+      u_sunFall: shadowFall(sun),
       u_strength: frame.strength,
     },
     programs.fullUniforms,

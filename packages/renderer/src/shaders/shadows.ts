@@ -15,6 +15,7 @@ import { SUB } from '../glyphs/select';
 import { SKY, skyNoiseGlsl } from '../life/sky';
 import { cloudGlsl, cloudUniformsGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
+import { HIGH, leanGlsl } from './lean';
 import { RoadCover } from './roads';
 import { speciesGlsl } from '../species';
 import { shakenGlsl } from '../touch/shaken';
@@ -36,8 +37,6 @@ export const CAST = {
   bare: 0.14,
   /** How much of a shadow a cloud leaves. */
   cloud: 0.6,
-  /** The shadow heights' scale, m: finest near the ground. */
-  high: 16,
 } as const;
 
 /** The stamps a crown's shadow is cut from (shadows.ts `leafStamps`). */
@@ -128,6 +127,8 @@ void main() {
     }
     ivec2 is = treeLook(seed, kind, u_cast == 2);
     int look = is.x;
+    // A crown in the woods is as wide as this again.
+    float crown = u_cast == 2 ? radius / 0.85 : radius;
     bool palm = look == 4;
     // The barer it is, the more of the sun comes through.
     vec4 now = treeNow(is.y, seed);
@@ -144,7 +145,7 @@ void main() {
     float edge = 1.0 / ${float(LEAF.reach)};
     box = vec4(min(-0.3, mid - half_ * edge), -radius * edge, mid + half_ * edge, radius * edge);
     // It swings as the crown does (shaders/drawings/trees.ts), to one side of the screen and the other.
-    float swing = clamp(u_swing * shakenAt(from, radius * u_perMeter), -0.55 * radius, 0.55 * radius);
+    float swing = clamp(u_swing * shakenAt(from, crown * u_perMeter), -0.55 * radius, 0.55 * radius);
     v_swing = swing * vec2(dir.x, -dir.y);
     box += vec4(-abs(v_swing), abs(v_swing));
     if (radius <= 0.0) box = vec4(0.0);
@@ -172,7 +173,7 @@ uniform float u_back;          // how far under its own roof a shadow starts, m:
 uniform sampler2D u_leaves;
 out vec4 o_cast;
 
-float packHigh(float m) { return m / (m + ${float(CAST.high)}); }
+float packHigh(float m) { return m / (m + ${float(HIGH)}); }
 
 void main() {
   float px = 1.0 / u_perMeter;
@@ -243,14 +244,13 @@ uniform vec3 u_tint;           // what full shade leaves of the frame on streets
 uniform vec3 u_open;           // and on open ground, which gives back more of the sky's light
 uniform vec3 u_sunlit;         // what no shade makes of it
 uniform float u_time;
-uniform float u_wind;
-uniform vec2 u_windDir;
 uniform ivec4 u_road;          // the streets' classes
 ${cloudUniformsGlsl}
 out vec4 o_color;              // the frame times twice this
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${cloudGlsl}
+${leanGlsl}
 
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
@@ -262,7 +262,9 @@ void main() {
   vec2 m = u_meterOrigin + inCells * u_meterStep;
   vec2 sway = u_wind * (u_windDir * sin(dot(m, u_windDir) * 0.35 - u_time * 1.5) + vec2(-u_windDir.y, u_windDir.x) * 0.6 * sin(m.x * 1.3 + m.y * 0.9 + u_time * 2.3));
   vec2 size = vec2(textureSize(u_casts, 0));
-  float leaves = textureLod(u_casts, (gl_FragCoord.xy + vec2(sway.x, -sway.y) * 0.07 * u_perMeter) / size, 0.0).b;
+  sway = 0.07 * u_perMeter * sway - leanAt(screen, m, cast_.g);
+  vec4 leant = textureLod(u_casts, (gl_FragCoord.xy + vec2(sway.x, -sway.y)) / size, 0.0);
+  float leaves = leant.b;
   ivec2 sub = ivec2(inCells * vec2(${SUB.cols}.0, ${SUB.rows}.0));
   int cls = int(texelFetch(u_subClass, sub, 0).r * 255.0 + 0.5) & 63;
   int cover = u_covers[cls];
@@ -277,7 +279,7 @@ void main() {
     for (int i = 0; i < 4; i++) {
       vec2 to = float(i & 2) * step_ - step_;
       float g = textureLod(u_casts, gl_FragCoord.xy / size + ((i & 1) == 0 ? to.xy : to.yx * size.x / size.y), 0.0).g;
-      over += 0.25 * smoothstep(roof + 0.3, roof + 0.9, ${float(CAST.high)} * g / (1.0 - min(g, 0.95)));
+      over += 0.25 * smoothstep(roof + 0.3, roof + 0.9, ${float(HIGH)} * g / (1.0 - min(g, 0.95)));
     }
     shade *= over;
     foot = 0.0;
@@ -287,7 +289,8 @@ void main() {
   float sun = u_sunny * u_daylight * mix(${float(CAST.cloud)}, 1.0, open_) * (1.0 - 0.7 * u_rain);
   float ground = roof > 0.0 || any(equal(u_road, ivec4(cls))) ? 0.0 : cast_.r >= leaves ? 1.0 : 0.35;
   shade *= sun;
-  float fleck = roof <= 0.0 && cast_.g > 0.0 ? 1.0 - smoothstep(0.0, 0.6 * sun, shade) : 0.0;
+  // The heights lean with the leaves, but not a wall's.
+  float fleck = roof <= 0.0 && (leant.r > 0.0 ? cast_.g : leant.g) > 0.0 ? 1.0 - smoothstep(0.0, 0.6 * sun, shade) : 0.0;
   vec3 light = mix(roof > 0.0 ? vec3(1.0) : mix(vec3(1.0), u_sunlit, sun), mix(u_tint, u_open, ground), shade);
   // The sun's flecks through the leaves, and the lit side of an edge.
   light *= 1.0 + vec3(0.6, 0.46, 0.18) * fleck * sun;

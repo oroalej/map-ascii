@@ -11,7 +11,7 @@ import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { showerUniforms } from '../life/cloudburst';
-import { CellBit } from '../life/config';
+import { BIRD_SHADOW, CellBit } from '../life/config';
 import { BIRD_SPECIES, BIRD_SPECIES_ORDER, BirdPose, type BirdSpecies } from '../life/birds';
 import { hasTurnSignals } from '../life/turn-signals';
 import { PUFF_KINDS, PUFF_STRIDE, sample } from '../life/exhaust';
@@ -1217,7 +1217,7 @@ function layOut(
     tying = true;
     // Its nose is away from its tail.
     aside = 4;
-    casting = { height: TALL.thin, up: loose === 'lies' ? 0 : high * TALL.flies };
+    casting = { height: TALL.thin, up: loose === 'lies' ? 0 : high * BIRD_SHADOW.kite };
     figure(KITE_FORMS[form], 0, x, y, paint, accent, 0, paint, 0, as);
     aside = 0;
     const along = [fx / box[0], fy / box[1]] as const;

@@ -7,6 +7,8 @@ import type { Programs } from '../gpu-context';
 import { SKY } from '../life/sky';
 import { cloudFragment, THINNER } from '../shaders/drawings/clouds';
 import { LETTERS } from '../shaders/ascii';
+import { leanGlsl } from '../shaders/lean';
+import { shadowFragment } from '../shaders/shadows';
 import { cloudDepth, grows, shadeGround } from './clouds';
 import type { DrawingFrame } from './frame';
 import * as shade from './shade';
@@ -154,7 +156,11 @@ it('shades the ground’s characters, and none of the crowns over them', () => {
   const wind = { dir: [0, 1], strength: 0.7 };
   paint({ weather: { cloudCover: 0, wind, gustOffset: [8, 9] } as never, shadows: 1 });
   expect(vi.mocked(setChangedUniforms).mock.calls[0]![1]).toMatchObject({ u_wind: 0.7, u_windDir: [0, 1], u_gustOffset: [8, 9] }); // prettier-ignore
-  expect(cloudFragment()).toContain('pressAt(at, meters)');
+  // On the characters as in the scene under them, or one would show beside the other.
+  for (const shader of [cloudFragment(), shadowFragment]) {
+    expect(shader).toContain(leanGlsl);
+    expect(shader).toMatch(/leanAt\((at|screen), (meters|m), /);
+  }
   dark();
   // Those of whoever moves need no such layer.
   vi.mocked(shade.castShade).mockReturnValue('movers');

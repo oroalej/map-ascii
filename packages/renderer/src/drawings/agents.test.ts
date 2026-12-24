@@ -6,7 +6,7 @@ import { SERVED, SERVED_COLORS } from '../characters';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import { classId } from '../classes';
-import { CellBit } from '../life/config';
+import { BIRD_SHADOW, CellBit } from '../life/config';
 import type { CarriedLook } from '../carry';
 import type { Programs, ThemeResources } from '../gpu-context';
 import { metersPerCssPx, placeGrid, type View } from '../grid';
@@ -2128,7 +2128,7 @@ it('casts chickens on the ground, a kite as high up as it is, and a parasol over
   expect(from(fowl('flaps'))[0]).toBeGreaterThan(0);
   const kite = (over: object) => agent(0, 0, { kind: 'bird', kite: { pull: 0, ...over } });
   const [up] = from(kite({}));
-  expect(up).toBeGreaterThan(5);
+  expect(up).toBe(BIRD_SHADOW.kite);
   expect(from(kite({ high: 0.5 }))).toEqual([expect.closeTo(up! / 2)]);
   expect(from(kite({ loose: 'lies', held: true }))).toEqual([0]);
   // One in someone's hand is right there with them.
