@@ -135,6 +135,10 @@ describe('what people at the street works say', () => {
     expect(digs({ sunAltitude: 70 })).toEqual(new Set(['hot', 'melting', 'working']));
     expect(digs({ minutes: 16 * 60 })).toEqual(new Set(['tired', 'working']));
     expect(digs({ minutes: 15 * 60, rain: 0.8 })).toContain('rained');
+    // The same face again only after a while.
+    const faces = bubbles(cuesOf([]), (clock) => frameOf(clock, [worker(1, 'dig')]), 900);
+    for (const [i, { from }] of faces.entries())
+      if (i) expect(from - faces[i - 1]!.from).toBeGreaterThan(WORKS_CUES.still - 0.05);
     // Whoever only stands there on a fair day has nothing to show for it.
     expect(bubbles(cuesOf(), (clock) => frameOf(clock, [worker(1, 'lean')]))).toEqual([]);
   });
@@ -175,7 +179,11 @@ describe('when they keep quiet', () => {
     const cut = among(speeches, emojis, first!.from + 1);
     expect(cut).toHaveLength(1);
     expect(cut[0]!.to).toBeLessThan(first!.from + 1);
-    expect(bubbles(cuesOf(), (clock) => frameOf(clock, [worker(1, 'dig', { emoji })]))).toEqual([]);
+    // Nor does one of a crew begin while another has a bubble, or right after that.
+    const mates = (clock: number) =>
+      frameOf(clock, [worker(1, 'dig', clock < 60 ? { emoji } : {}), worker(2, 'dig')]);
+    const [next] = bubbles(cuesOf(), mates);
+    expect(next!.from).toBeGreaterThan(60 + WORKS_CUES.quiet - WORKS_CUES.lasts - 0.2);
   });
 
   it('is outside of the view, and where nobody works', () => {

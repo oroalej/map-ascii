@@ -23,12 +23,14 @@ export const WORKS_CUES = {
   quiet: 8,
   /** With nothing to remark on, somebody shows how they are after so long, s. */
   idle: [14, 26],
-  /** For so long a crew doesn't say the same again, s. */
+  /** For so long a crew doesn't say the same again, or show that it is still just as tired, s. */
   again: 40,
+  still: 75,
   /** For how long after a sign turned its flagger may still begin, s, and how often they do. */
   turned: 1.5,
   flags: 0.7,
-  /** People at the same kind of work who are so near to each other are one crew, m. */
+  /** People at the same kind of work who are so near to each other are one crew, m; and all of those
+   * round the garbage truck, of which there is one to a view. */
   crew: 45,
   /** The truck has come for whoever is so near to it, and a bag for a collector so near, m. */
   truck: 60,
@@ -43,22 +45,25 @@ export const WORKS_CUES = {
 } as const;
 
 type Crew = 'round' | 'repair' | 'site' | 'train';
-/**
- * How often a moment is put in words, if the city has any for it, and the faces for it otherwise.
- * `while`: nobody goes on about it once it is over. `once`: one remark will do for all of them.
- * `lasting`: it goes on for so long that it is only remarked on now and then.
- */
-const AT: Record<
-  DialogueWork,
-  { says: number; moods: readonly EmojiMood[]; while?: true; once?: true; lasting?: true }
-> = {
-  'truck-here': { says: 0.7, moods: ['sorry'], once: true },
-  'bag-taken': { says: 0.5, moods: ['thumbs'] },
+type At = {
+  /** How often it is put in words, if the city has any for it, and the faces for it otherwise. */
+  says: number;
+  moods: readonly EmojiMood[];
+  /** Nobody goes on about it once it is over. */
+  while?: true;
+  /** For so long one remark will do for all of them, s. */
+  again?: number;
+  /** It goes on for so long that it is only remarked on now and then. */
+  lasting?: true;
+};
+const AT: Record<DialogueWork, At> = {
+  'truck-here': { says: 0.7, moods: ['sorry'], again: 40 },
+  'bag-taken': { says: 0.5, moods: ['thumbs', 'thumbs', 'happy'], again: 16 },
   'flag-stop': { says: 0.7, moods: ['halt'], while: true },
   'flag-go': { says: 0.6, moods: ['thumbs'], while: true },
   'nearly-done': { says: 0.4, moods: ['happy', 'relaxed'], lasting: true },
   pouring: { says: 0.4, moods: [], lasting: true },
-  'train-coming': { says: 1, moods: ['happy', 'playful'], while: true, once: true },
+  'train-coming': { says: 1, moods: ['happy', 'playful'], while: true, again: 40 },
   'train-passing': { says: 0.4, moods: ['wave', 'wave', 'happy'], while: true },
 };
 
@@ -90,8 +95,8 @@ type Group = {
   seen: number;
   free: number;
   idle: number;
-  /** When they last remarked on what, and when they last said which line. */
-  remarked: Map<DialogueWork, number>;
+  /** When they last remarked on what or showed how they are, and when they last said which line. */
+  remarked: Map<DialogueWork | EmojiMood, number>;
   said: Map<string, number>;
   now?: Bubble | undefined;
 };
@@ -167,7 +172,10 @@ export class WorksCues {
       const { lng, lat, speech, emoji } = person.agent;
       const inView =
         !bounds || (lng > bounds[0] && lng < bounds[2] && lat > bounds[1] && lat < bounds[3]);
-      if (inView && !speech && !emoji) all.push(person);
+      if (speech || emoji) {
+        // They have a bubble that is none of ours: an answer to a click, or a mood of their own.
+        group.free = Math.max(group.free, clock + WORKS_CUES.quiet - WORKS_CUES.lasts);
+      } else if (inView) all.push(person);
     }
     const room: Room = {
       speech: WORKS_CUES.speeches - agents.filter((agent) => agent.speech).length,
@@ -218,7 +226,9 @@ export class WorksCues {
 
   private groupOf({ agent, crew }: Person, clock: number): Group {
     const at = placeOf(agent);
-    let group = this.groups.find((one) => one.crew === crew && apart(one.at, at) < WORKS_CUES.crew);
+    let group = this.groups.find(
+      (one) => one.crew === crew && (crew === 'round' || apart(one.at, at) < WORKS_CUES.crew),
+    );
     if (!group) {
       const seed = hashString(`${crew}/${at.map((by) => by.toFixed(4)).join('/')}`);
       // Not all crews at once, as soon as one can see them.
@@ -241,11 +251,10 @@ export class WorksCues {
     { clock, env }: WorksFrame,
   ): Bubble | undefined {
     if (clock < group.free) return;
-    const { quiet, idle, lasts, again } = WORKS_CUES;
-    const lately = (at = -Infinity) => clock - at < again;
+    const { quiet, idle, lasts, again, still } = WORKS_CUES;
+    const lately = (at = -Infinity, within = 0) => clock - at < within;
     const news = people.filter(
-      ({ news, moment }) =>
-        news && moment && !(AT[moment].once && lately(group.remarked.get(moment))),
+      ({ news, moment }) => news && moment && !lately(group.remarked.get(moment), AT[moment].again),
     );
     if (!news.length && clock < group.idle) return;
     const turn = Math.round(clock * 10);
@@ -258,9 +267,7 @@ export class WorksCues {
     const fits = first.moment && (news.length || AT[first.moment].lasting);
     const moment = fits ? first.moment : undefined;
     const all = (news.length ? news : people).filter((one) => !moment || one.moment === moment);
-    const { says, moods }: { says: number; moods: readonly EmojiMood[] } = moment
-      ? AT[moment]
-      : { says: 0, moods: [] };
+    const { says, moods }: At = moment ? AT[moment] : { says: 0, moods: [] };
     const id = `works:${group.seed}:${turn}`;
     const begin = ({ owner, agent }: Person, cue: Cue): Bubble | undefined => {
       if (!give(agent, cue, room)) return;
@@ -276,7 +283,7 @@ export class WorksCues {
     if (
       line &&
       speaker &&
-      !lately(group.said.get(line)) &&
+      !lately(group.said.get(line), again) &&
       room.speech > 0 &&
       (!this.emoji || own(8) < says)
     ) {
@@ -286,30 +293,43 @@ export class WorksCues {
     if (!this.emoji) return;
     const children = all.filter(({ child }) => child);
     const them = oneOf(children.length ? children : all, 7)!;
-    const mood = news.length ? oneOf(moods, 9) : this.feels(them, moods, env, own(9));
-    if (mood) return begin(them, { emoji: { id, subject: 'person', mood } });
-    group.idle = clock + idle[0];
+    const mood = news.length
+      ? oneOf(moods, 9)
+      : this.feels(them, moods, env, own(9), (one) => lately(group.remarked.get(one), still));
+    if (!mood) {
+      group.idle = clock + idle[0];
+      return;
+    }
+    const bubble = begin(them, { emoji: { id, subject: 'person', mood } });
+    if (bubble && !news.length) group.remarked.set(mood, clock);
+    return bubble;
   }
 
   /** How one of them is, by what they do, the weather and the hour. */
   private feels(
-    { crew, busy, child, rank }: Person,
+    { agent, crew, busy, child, rank }: Person,
     moods: readonly EmojiMood[],
     env: LifeEnv,
     roll: number,
+    known: (mood: EmojiMood) => boolean,
   ): EmojiMood | undefined {
-    const pool = ambientPool(
+    const all = ambientPool(
       {
         ...{ owner: { rank }, subject: 'person', figure: child ? 'child' : 'adult' },
         ...{ eligible: true, speaking: false },
       },
       env,
     );
-    for (const mood of moods) pool.push({ mood, weight: 1 });
-    if (busy) pool.push({ mood: 'working', weight: 2 });
-    const ends = crew === 'train' ? undefined : this.hours?.[SHIFTS[crew]]?.hours.to;
+    for (const mood of moods) all.push({ mood, weight: 1 });
+    if (busy) all.push({ mood: 'working', weight: 2 });
+    // Not those who only bring their bag.
+    const ends =
+      crew !== 'train' && agent.people?.[0]?.kind === 'crew'
+        ? this.hours?.[SHIFTS[crew]]?.hours.to
+        : undefined;
     const left = (ends ?? 0) - (env.minutes ?? Infinity) / 60;
-    if (left > 0 && left <= WORKS_CUES.late) pool.push({ mood: 'tired', weight: 3 });
+    if (left > 0 && left <= WORKS_CUES.late) all.push({ mood: 'tired', weight: 3 });
+    const pool = all.filter(({ mood }) => !known(mood));
     let at = roll * pool.reduce((sum, { weight }) => sum + weight, 0);
     return pool.find(({ weight }) => (at -= weight) < 0)?.mood;
   }
