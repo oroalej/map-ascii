@@ -1,11 +1,4 @@
-import { LABEL_BOX } from '../labels';
-import { float } from './float';
-
-/**
- * Batched glyph quads for whole street names rotated in screen pixels. Like any other name they dim
- * the map behind them, and keep it off their strokes only (shaders/ascii.ts): it is blended over it,
- * its color multiplied already.
- */
+/** Batched glyph quads for whole street names rotated in screen pixels. */
 export const labelVertex = /* glsl */ `#version 300 es
 layout(location = 0) in vec2 a_position;
 layout(location = 1) in vec2 a_uv;
@@ -30,23 +23,13 @@ uniform vec2 u_cell;
 uniform int u_columns;
 uniform vec3 u_color;
 uniform vec3 u_background;
-uniform float u_dpr;
 out vec4 o_color;
-float inkAt(vec2 at) {
-  ivec2 glyph = ivec2(v_code % u_columns, v_code / u_columns) * ivec2(u_cell);
-  vec2 sampleAt = vec2(glyph) + clamp(at, vec2(0.5), u_cell - 0.5);
-  return texture(u_atlas, sampleAt / vec2(textureSize(u_atlas, 0))).r;
-}
 void main() {
-  if (v_code == 0) {
-    o_color = vec4(0.0, 0.0, 0.0, ${float(1 - LABEL_BOX.dim)});
-    return;
+  float ink = 0.0;
+  if (v_code > 0) {
+    ivec2 at = ivec2(v_code % u_columns, v_code / u_columns) * ivec2(u_cell);
+    vec2 sampleAt = vec2(at) + clamp(v_uv * u_cell, vec2(0.5), u_cell - 0.5);
+    ink = texture(u_atlas, sampleAt / vec2(textureSize(u_atlas, 0))).r;
   }
-  vec2 at = v_uv * u_cell;
-  float ink = inkAt(at), rim = ink;
-  for (int i = 0; i < 8; i++) {
-    float angle = float(i) * 0.7853982;
-    rim = max(rim, inkAt(at + ${float(LABEL_BOX.rim)} * u_dpr * vec2(cos(angle), sin(angle))));
-  }
-  o_color = vec4(mix(u_background * rim, u_color, ink), max(rim, ink));
+  o_color = vec4(mix(u_background, u_color, ink), 1.0);
 }`;
