@@ -33,6 +33,7 @@ import { Outings, outForAWhile, type Sent } from './outings';
 import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
 import { bornLane, homeLane, laneFlow, laneIndex, lanePatience, lanesWanted } from './lane-choice';
 import { Oncoming } from './oncoming';
+import { OvertakingMoods } from './overtaking-moods';
 import { Passing, PASSING } from './passing';
 import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
@@ -2595,6 +2596,8 @@ export class TileLife {
   /** Who gives way where two can't meet, and who overtakes on a street of one lane each way. */
   readonly oncoming = new Oncoming(this);
   readonly passing = new Passing(this);
+  /** What drivers think of it (overtaking-moods.ts). */
+  readonly overtakes = new OvertakingMoods();
 
   /** How a craft drives along a road before anyone puts something in its way, and round what. */
   laneOn(vehicle: CraftType, line: number, dir: 1 | -1, preference: number) {
@@ -7486,6 +7489,7 @@ export class TileLife {
       m.maneuver = { kind: 'lane', target: preference };
       m.laneSignal = to < lane ? 'left' : 'right';
       m.lanePatience = undefined;
+      if (to < lane && leader?.line === m.line) this.overtakes.out(m, true);
       return;
     }
   }
@@ -8050,6 +8054,7 @@ export class TileLife {
   }
   /** Freeze pending/active cues, but never replay an undelivered physical event. */
   freezeEmoji() {
+    this.overtakes.clear();
     this.tapRequests?.clear();
     this.startled.length = 0;
     this.pointerEvents.length = 0;
@@ -8272,6 +8277,9 @@ export class TileLife {
     const observing = this.emoji.observes(emojiZoom);
     if (observing) {
       for (const flock of this.startled) this.birdEmojiOwners.add(flock);
+      const now = emojiEnv.emojiTime?.clock ?? clock;
+      for (const { owner, mood, after } of this.overtakes.drain(now))
+        this.requestEmoji(owner, 'driver', mood, now, EMOJI.duration, after);
       this.emoji.step(
         dt,
         emojiZoom,
@@ -8302,6 +8310,7 @@ export class TileLife {
     } else {
       this.emoji.step(dt, emojiZoom, emojiEnv, []);
       this.tapRequests?.clear();
+      this.overtakes.clear();
       this.clearBirdEmojiOwners();
     }
     this.startled.length = 0;

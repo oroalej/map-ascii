@@ -1,0 +1,88 @@
+/**
+ * What drivers show and sound while one overtakes another (SPEC.md §4 "Overtaking"): often a short
+ * horn as it pulls out, and now and then what either of them thinks of it. A horn is the `honk` mood,
+ * whose bubble is heard as the vehicle's own horn. Nothing here draws from a random stream of the
+ * traffic, so who overtakes is the same whether anybody looks or not.
+ */
+import type { EmojiMood } from '@atlas/shared';
+import { sample } from './random';
+import type { Mover } from './simulate';
+
+export const OVERTAKING = {
+  /** How many sound their horn as they pull out over the middle, and into the next lane. */
+  horn: { middle: 0.6, lane: 0.2 },
+  /** The same driver does so again only after this long, s. */
+  every: 25,
+  /** How often the one who is past shows something, and whom it passed; never both at once. */
+  past: 0.3,
+  passed: 0.35,
+  /** And one who falls back, because somebody came. */
+  back: 0.6,
+  /** Whom it passed takes so long to make up their mind, s. */
+  after: 0.6,
+  moods: {
+    past: ['cool', 'happy', 'thumbs', 'wave'],
+    passed: ['impatient', 'sideeye', 'thumbs', 'wave'],
+    back: ['scared', 'sorry'],
+  },
+} as const;
+
+type Happened =
+  | { what: 'out'; m: Mover; lane: boolean }
+  | { what: 'past'; m: Mover; passed?: Mover }
+  | { what: 'back'; m: Mover };
+export type Asked = { owner: Mover; mood: EmojiMood; after: number };
+
+export class OvertakingMoods {
+  private happened: Happened[] = [];
+  private readonly drivers = new WeakMap<Mover, { times: number; horn: number }>();
+
+  /** It pulls out: over the middle, or into the next `lane`. */
+  out(m: Mover, lane = false): void {
+    this.happened.push({ what: 'out', m, lane });
+  }
+  /** It is past them, the last of whom is `passed`, unless that one just stands there. */
+  past(m: Mover, passed?: Mover): void {
+    this.happened.push({ what: 'past', m, passed });
+  }
+  /** It falls back, as somebody comes. */
+  back(m: Mover): void {
+    this.happened.push({ what: 'back', m });
+  }
+  clear(): void {
+    this.happened.length = 0;
+  }
+
+  /** What to show of the last step. */
+  drain(clock: number): Asked[] {
+    if (!this.happened.length) return [];
+    const asked: Asked[] = [];
+    for (const one of this.happened) {
+      const { m } = one;
+      const driver = this.drivers.get(m) ?? { times: 0, horn: -Infinity };
+      this.drivers.set(m, driver);
+      const at = driver.times++,
+        chance = (tag: number) => sample(Math.floor(m.rank * 2 ** 32), at, tag),
+        pick = (moods: readonly EmojiMood[]) => moods[Math.floor(chance(2) * moods.length)]!;
+      const show = chance(1);
+      if (one.what === 'out') {
+        if (show >= OVERTAKING.horn[one.lane ? 'lane' : 'middle']) continue;
+        if (clock - driver.horn < OVERTAKING.every) continue;
+        driver.horn = clock;
+        asked.push({ owner: m, mood: 'honk', after: 0 });
+      } else if (one.what === 'back') {
+        if (show < OVERTAKING.back)
+          asked.push({ owner: m, mood: pick(OVERTAKING.moods.back), after: 0 });
+      } else if (show < OVERTAKING.past)
+        asked.push({ owner: m, mood: pick(OVERTAKING.moods.past), after: 0 });
+      else if (one.passed && show < OVERTAKING.past + OVERTAKING.passed)
+        asked.push({
+          owner: one.passed,
+          mood: pick(OVERTAKING.moods.passed),
+          after: OVERTAKING.after,
+        });
+    }
+    this.happened.length = 0;
+    return asked;
+  }
+}

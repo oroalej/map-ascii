@@ -370,6 +370,7 @@ export class Passing {
     m.maneuver = { kind: 'pass', target: m.chosenLane ?? m.lane, shift: plan.shift };
     m.laneSignal = 'left';
     m.lanePatience = undefined;
+    life.overtakes.out(m);
   }
 
   /** How fast someone likes to go in this weather, m/s. */
@@ -719,7 +720,10 @@ export class Passing {
       (o) => beyond(o) || this.ahead(o, m) >= half(o) + half(m) + PASSING.clear,
     );
     if (past) {
-      if (life.roadGapSafe(m, life.laneTargetOffset(m, state.target), true)) this.goBack(m);
+      if (life.roadGapSafe(m, life.laneTargetOffset(m, state.target), true)) {
+        life.overtakes.past(m, beyond(last) || this.stands(last) ? undefined : last);
+        this.goBack(m);
+      }
       return;
     }
     const beside = this.ahead(m, first) < half(m) + half(first);
@@ -736,8 +740,10 @@ export class Passing {
       true,
     );
     // Not beside them yet it falls back in; nearly past them it goes on, and they let it in.
+    const drop = !!why && plan.theirs > 1 && this.ahead(m, last) > 0;
+    if (why === 'oncoming' && !plan.drop && (drop || !beside)) life.overtakes.back(m);
     if (why && !beside) return this.goBack(m);
-    plan.drop = !!why && plan.theirs > 1 && this.ahead(m, last) > 0;
+    plan.drop = drop;
     plan.presses = !!why && !plan.drop;
   }
   /** Whoever `m` comes up behind once it is past `last`. */
