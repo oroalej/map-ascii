@@ -1761,6 +1761,7 @@ export class TileLife {
       return false;
     }
     if (replace) this.release(replace);
+    const passing = source.passing.handOver(m);
     this.emoji.adopt(m, source.emoji);
     source.release(m, true);
     if (source.followedDogs.delete(m)) this.followedDogs.add(m);
@@ -1826,6 +1827,7 @@ export class TileLife {
     m.train = preview.train;
     if (m.service) this.scenes.settleStop(m);
     this.movers.push(m);
+    this.passing.takeOver(m, passing);
     if (source.crossingWaits.registry !== this.crossingWaits.registry && m.crossingWait?.waiting)
       source.crossingWaits.registry.release(m.crossingWait.waiting.owner);
     this.crossingWaits.accept(m, undefined, clock, minimum);
@@ -6202,6 +6204,7 @@ export class TileLife {
             if (this.progress[j]! >= entry) mark(source, j, remaining + this.progress[j]! - entry);
         }
     }
+    this.passing.prepare();
     this.oncoming.prepare();
   }
 
