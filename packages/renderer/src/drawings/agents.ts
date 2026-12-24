@@ -6,7 +6,7 @@
  */
 import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
-import { FITS, SERVED, SERVED_COLORS, SIZES, TINY } from '../characters';
+import { FITS, ramp, SERVED, SERVED_COLORS, SIZES, TINY } from '../characters';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -63,6 +63,7 @@ import {
   type Mover,
   type Tray,
 } from './glide';
+import { beamUniforms } from './headlights';
 import { KITE_FORMS, kiteTail, stringMarks } from './kites';
 import { casters, feetUniforms, sunShade } from './shade';
 import {
@@ -122,6 +123,8 @@ const ASIDE = [
  */
 const LAMPED = 3,
   TAILED = 2;
+/** From how much fog on all have their lamps on, and with how much each burns as at night. */
+const HAZY = [0.05, 0.15] as const;
 const burning = (lamps?: Lamps) =>
   lamps
     ? `/${+!!lamps.left}${+!!lamps.right}${lamps.ends ?? 2}${lamps.brake ? 'b' : (lamps.tails ?? 0)}`
@@ -2162,6 +2165,8 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_hidden: sheet.tray?.hidden ?? sheet.texture,
         u_slots: u_apart ? [TRAY, sheet.tray!.rows] : frame.slots,
         u_daylight: frame.daylight,
+        u_lampDay: frame.weather.lampDay ?? frame.daylight,
+        u_haze: ramp(frame.weather.fogLies?.amount ?? 0, HAZY),
         u_noonLift: frame.theme.uniforms.noonLift,
         u_rain: frame.weather.rain,
         ...showerUniforms(frame),
@@ -2187,6 +2192,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_movers: movers,
         // What the print reads and this does not: the picks themselves are what is drawn into.
         ...{ u_picks: movers, u_letters: movers, u_overlay: movers, u_labels: movers },
+        ...{ u_beams: movers, u_beamed: 0 },
         ...feetUniforms(frame, movers),
         u_slots: frame.slots,
         u_box: frame.box,
@@ -2283,6 +2289,7 @@ export const printMoving: Printing = (gl, programs, frame, given) => {
       ...given,
       u_clears: false,
       u_movers: sheet.tray!.texture,
+      ...beamUniforms(sheet.tray!.texture),
       u_canvas: [frame.view.width, frame.view.height],
     },
     programs.fullUniforms,

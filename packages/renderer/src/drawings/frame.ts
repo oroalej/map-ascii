@@ -62,6 +62,8 @@ export type DrawingFrame = PickGrid & {
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock, if it `runs`. */
   fixtures: readonly StreetFixture[];
   clock: { at: number; runs?: boolean; offsets?: SignalOffsets | undefined };
+  /** Whether this machine draws headlight beams (quality.ts). */
+  beams?: boolean;
   /** Whether a brownout has its marks among the cells' lights (power/mark.ts). */
   cut: boolean;
   theme: ThemeResources;
