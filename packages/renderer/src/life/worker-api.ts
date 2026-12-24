@@ -144,12 +144,13 @@ export function configureLifeWorld(
   world.setShopSchedule(options.shopSchedule);
   // A street that is dug up is so from the start; nobody is to see it happen.
   world.setWorks(options.works);
+  // Before the first of them comes, or they would be somewhere else a moment later.
+  world.setFarmland(options.farmland);
   const stages = new LifeStages([
     () => world.setSeasons(options.seasons ?? []),
     () => {
       world.setPeddlers(options.peddlers);
       world.setFlyways(options.flyways);
-      world.setFarmland(options.farmland);
     },
     () => {
       world.setFolklore(options.folklore);

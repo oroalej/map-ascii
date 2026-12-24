@@ -115,7 +115,7 @@ it.each([
     let detachUrlSync: (() => void) | undefined;
     if (mode === 'zoom-floor') {
       vi.useFakeTimers();
-      window.history.replaceState(null, '', '/fixture?z=10');
+      window.history.replaceState(null, '', '/fixture?z=10&month=5');
       detachUrlSync = attachUrlSync();
     }
     window.localStorage.setItem('atlas.quality.tier', '2');
@@ -166,12 +166,16 @@ it.each([
       expect(window.localStorage.getItem('atlas.quality.tier')).toBe('3');
       window.localStorage.removeItem('atlas.quality.tier');
       if (mode === 'zoom-floor') {
-        expect(mock.createAtlas.mock.calls[0]![1]).toMatchObject({ initialCamera: { zoom: 10 } });
+        expect(mock.createAtlas.mock.calls[0]![1]).toMatchObject({
+          initialCamera: { zoom: 10 },
+          life: { month: 5 },
+        });
         expect(useAtlasStore.getState().camera?.zoom).toBe(15);
         act(() => {
           vi.advanceTimersByTime(250);
         });
         expect(new URLSearchParams(window.location.search).get('z')).toBe('15');
+        expect(new URLSearchParams(window.location.search).get('month')).toBe('5');
       }
       if (mode === 'pointer') {
         const { interactive } = mock.createAtlas.mock.calls[0]![1] as {

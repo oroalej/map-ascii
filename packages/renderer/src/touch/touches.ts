@@ -5,7 +5,9 @@
 import type { EmojiMood } from '@atlas/shared';
 import type { Art } from '../drawings/stamps';
 import type { FeatureInfo } from '../raster/geometry';
+import type { Dryness } from '../life/patches';
 import type { TapReply } from '../life/tap';
+import type { TreeThere } from '../species';
 import type { WindNow } from '../life/wind';
 import type { TouchedGround } from './ground';
 
@@ -71,10 +73,14 @@ export type TouchScene = {
   wind: WindNow | null;
   /** The map shows a year before today's. */
   past: boolean;
+  /** How dry the grass is there. */
+  straw?: Dryness;
   /** A click on it opens its facts. */
   factual: (feature: FeatureInfo) => boolean;
   /** It is one of the city's churches with a bell. */
   rings: (feature: FeatureInfo) => boolean;
+  /** The tree there, by what the map drew it from (species.ts). */
+  tree?: TreeThere | undefined;
   /** Whether a brownout has taken the power there (power/outage.ts). */
   dark: boolean;
   /** How many times the same thing was clicked just before this. */
@@ -85,7 +91,7 @@ export type TouchScene = {
 
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
-  | { kind: 'crown' | 'water' | 'grass' }
+  | { kind: 'crown' | 'water' | 'bed' | 'grass' }
   /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
   | { kind: 'gust'; trees: number; blades: number; again: number }
   /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */

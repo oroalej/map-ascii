@@ -4,12 +4,12 @@
  * them is what grows low: beds and crops, bushes, and rows of plants along the houses.
  */
 import type { CameraState } from '@atlas/shared';
-import { characterWidth, isFar } from '../characters';
+import { isFar, treesShow } from '../characters';
 import { classId } from '../classes';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { metersPerCssPx } from '../grid';
 import { optionalProgram } from '../optional-programs';
+import { strawUniforms } from '../life/year';
 import type { ProgramInfo } from '../program-info';
 import {
   bedFragment,
@@ -23,13 +23,13 @@ import {
   SHAKEN,
 } from '../shaders/drawings/trees';
 import { fullscreenVertex } from '../shaders/fullscreen';
-import { clearProgram, crownOver, lampGlow, OPEN, sunOver, treeStands } from '../trees';
+import { clearProgram, crownOver, FLOOR, lampGlow, OPEN, sunOver, treeStands } from '../trees';
 import { formPart, SHEET, stampPart, type Part } from './foliage';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 
 const TREE = classId('tree');
-/** Up to this many m to a character a mapped tree is still a mark, after all else is ground. */
-const MARKS = 5;
+/** How much petals color a line of the street they lie on, near and from afar. */
+const TINT = { near: 0.4, far: 0.85 } as const;
 /** How many shapes a frame paints. */
 const PAINTED = 6;
 
@@ -57,22 +57,19 @@ function paint(gl: GL, programs: Programs): boolean {
 const inkProgram = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ink-trees', inkTreeVertex, inkTreeFragment);
 
-const reached = (camera: CameraState) =>
-  metersPerCssPx(camera) * characterWidth(camera.zoom) <= MARKS;
-
 /**
  * Paints and asks for all that trees take (`linkDrawings`), and says whether it is there. The
  * shapes are painted while the programs compile, so that neither waits for the other.
  */
 export function linkTrees(gl: GL, programs: Programs, camera: CameraState): boolean {
-  if (!reached(camera)) return true;
+  if (!treesShow(camera)) return true;
   const painted = paint(gl, programs);
   return [inkProgram(gl, programs), clearProgram(gl, programs)].every(Boolean) && painted;
 }
 
 /** Whether trees draw themselves in this frame, rather than the cells their crowns. */
 export const treesReady = (gl: GL, programs: Programs, camera: CameraState): boolean =>
-  reached(camera) &&
+  treesShow(camera) &&
   foliage.get(programs)?.painted === SHEET.forms &&
   [inkProgram(gl, programs), clearProgram(gl, programs)].every(Boolean);
 
@@ -111,6 +108,7 @@ function planted(
       ...stands.uniforms,
       ...windUniforms(frame),
       ...kindUniforms,
+      ...strawUniforms(frame.weather.year),
       u_shaken: shaken(frame),
       u_slots: frame.slots,
       u_forms: foliage.get(programs)!.texture,
@@ -127,10 +125,34 @@ function planted(
       // A plant of a meter is five characters across, or three, or one.
       u_stamp: [0.36, 0.7].filter((most) => frame.box[0] * frame.metersPerPx > most).length,
       u_litter: false,
+      u_petals: 0,
+      u_picks: frame.picks,
     },
     programs.fullUniforms,
   );
   return stands;
+}
+
+/** Whether trees whose petals fall are in flower. */
+const petalsFall = ({ species, weather }: DrawingFrame) =>
+  species.kinds.some(({ carpet }, i) => carpet * (weather.year?.kinds[i]?.flowers ?? 0) > 0.02);
+
+/** Petals on the ground about the trees in flower, over the characters it has so far. */
+function strew(
+  gl: GL,
+  programs: Programs,
+  program: ProgramInfo,
+  stands: ReturnType<typeof treeStands>,
+  { slots: [width, height], ground, framebuffer }: DrawingFrame,
+  u_petals: number,
+) {
+  // Read from the characters of whoever moves, which start as a copy of these anyway (ascii.ts).
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, framebuffer);
+  gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, ground);
+  setChangedUniforms(program, { u_petals, u_wooded: FLOOR }, programs.fullUniforms);
+  stands.mapped();
+  setChangedUniforms(program, { u_petals: 0 }, programs.fullUniforms);
 }
 
 /** Fields, flower beds, hedges, what lies under the trees and grows low: all under whoever walks. */
@@ -141,7 +163,12 @@ export const drawBeds: Drawing = (gl, programs, targets, frame) => {
     gl.useProgram(beds.program);
     setChangedUniforms(
       beds,
-      { ...drawingUniforms(targets, frame), ...windUniforms(frame), u_life: targets.lifeTex },
+      {
+        ...drawingUniforms(targets, frame),
+        ...windUniforms(frame),
+        ...strawUniforms(frame.weather.year),
+        u_life: targets.lifeTex,
+      },
       programs.fullUniforms,
     );
     gl.bindVertexArray(programs.emptyVao);
@@ -153,7 +180,16 @@ export const drawBeds: Drawing = (gl, programs, targets, frame) => {
   setChangedUniforms(program, { u_litter: true, u_wooded: OPEN }, programs.fullUniforms);
   stands.mapped();
   setChangedUniforms(program, { u_litter: false }, programs.fullUniforms);
+  if (petalsFall(frame)) strew(gl, programs, program, stands, frame, TINT.near);
   stands.low();
+};
+
+/** The same petals from afar, over streets and lots alike. */
+export const drawFarPetals: Drawing = (gl, programs, targets, frame) => {
+  if (!isFar(frame.view.camera) || frame.crowned || !petalsFall(frame)) return;
+  const program = inkProgram(gl, programs);
+  if (!program) return;
+  strew(gl, programs, program, planted(gl, programs, program, targets, frame), frame, TINT.far);
 };
 
 export const drawTrees: Drawing = (gl, programs, targets, frame) => {

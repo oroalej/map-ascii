@@ -232,6 +232,8 @@ it.each([false, true])(
         x: 2,
         y: 3,
       });
+      source.setRivers();
+      expect(post).toHaveBeenLastCalledWith({ type: 'rivers' });
       const sites = new Float64Array([1, 100, 200]);
       workers[0]!.onmessage!({
         data: {

@@ -11,7 +11,10 @@ import { context2d } from './glyphs/atlas';
 import { metersPerCssPx, type Grid, type View } from './grid';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
+import { weedsDry } from './life/patches';
+import { riverTone } from './life/river-look';
 import { rainGlyphIndex } from './life/wind';
+import { strawUniforms } from './life/year';
 import type { Weather } from './passes';
 import type { SceneTarget } from './scene';
 import { rainGlyphs } from './theme';
@@ -47,8 +50,9 @@ for (const [name, stuff] of Object.entries(STUFFS)) stuffs[classId(name)] = stuf
 type Picks = { picks: WebGLTexture; framebuffer: WebGLFramebuffer };
 type Letters = { size: string; ink: WebGLTexture; shapes: WebGLTexture };
 export type AsciiTarget = {
-  /** What stands still, and that with whoever moves over it. */
+  /** What stands still, and that with the clouds' shadows and whoever moves over it. */
   ground: WebGLFramebuffer;
+  groundPicks: WebGLTexture;
   framebuffer: WebGLFramebuffer;
   picks: WebGLTexture;
   /** Takes it all off the GPU. */
@@ -126,6 +130,8 @@ export type AsciiFrame = {
   fresh: boolean;
   /** The ASCII drawings over the ground's characters (drawings.ts), once they have loaded. */
   drawGround?: (grid: PickGrid) => void;
+  /** Copies them (a texture), moved by `shake`, into the bound picks under the clouds' shadows; false where there are none. */
+  shadeGround?: (grid: PickGrid, ground: WebGLTexture, shake: readonly [number, number]) => boolean;
   drawMoving?: (grid: PickGrid) => void;
   /** How many characters what stands still is off its place, while the ground shakes (scenes.ts). */
   shake?: readonly [number, number];
@@ -155,6 +161,7 @@ function createPicks(gl: GL, slots: [number, number]): AsciiTarget {
   return {
     ...all,
     ground: ground.framebuffer,
+    groundPicks: ground.picks,
     slots,
     release: () => {
       for (const { picks, framebuffer } of [ground, all]) {
@@ -204,6 +211,7 @@ export function asciiPass(
     metersPerPx: metersPerCssPx(view.camera) / dpr,
     picks: target.picks,
     framebuffer: target.framebuffer,
+    ground: target.ground,
   };
   if (frame.fresh) {
     gl.activeTexture(gl.TEXTURE0);
@@ -234,6 +242,11 @@ export function asciiPass(
         u_stuff: stuffs,
         u_tone: ASCII.tone.flat(),
         u_tint: ASCII.tint.flat(),
+        u_meterOrigin: weather.meterOrigin ?? [0, 0],
+        u_meterStep: weather.meterStep ?? [0, 0],
+        ...strawUniforms(weather.year),
+        u_weeds: weedsDry(weather.year?.dry ?? 0, view.camera.zoom),
+        u_riverTone: riverTone(weather.year?.river ?? 0),
       },
       programs.fullUniforms,
     );
@@ -241,23 +254,25 @@ export function asciiPass(
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     frame.drawGround?.(at);
   }
-  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.ground);
-  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target.framebuffer);
-  const [aside, down] = frame.shake ?? [0, 0];
-  const [cols, rows] = slots;
-  gl.blitFramebuffer(0, 0, cols, rows, 0, 0, cols, rows, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-  // What has no ground to come from keeps what it had, so no edge of the screen goes blank.
-  if (aside || down)
-    gl.blitFramebuffer(
-      ...[Math.max(0, -aside), Math.max(0, -down)],
-      ...[cols - Math.max(0, aside), rows - Math.max(0, down)],
-      ...[Math.max(0, aside), Math.max(0, down)],
-      ...[cols + Math.min(0, aside), rows + Math.min(0, down)],
-      gl.COLOR_BUFFER_BIT,
-      gl.NEAREST,
-    );
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   gl.viewport(0, 0, ...slots);
+  const [aside, down] = frame.shake ?? [0, 0];
+  if (!frame.shadeGround?.(at, target.groundPicks, [aside, down])) {
+    const [cols, rows] = slots;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, target.ground);
+    gl.blitFramebuffer(0, 0, cols, rows, 0, 0, cols, rows, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    // What has no ground to come from keeps what it had, so no edge of the screen goes blank.
+    if (aside || down)
+      gl.blitFramebuffer(
+        ...[Math.max(0, -aside), Math.max(0, -down)],
+        ...[cols - Math.max(0, aside), rows - Math.max(0, down)],
+        ...[Math.max(0, aside), Math.max(0, down)],
+        ...[cols + Math.min(0, aside), rows + Math.min(0, down)],
+        gl.COLOR_BUFFER_BIT,
+        gl.NEAREST,
+      );
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+  }
   frame.drawMoving?.(at);
   gl.bindVertexArray(programs.emptyVao);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);

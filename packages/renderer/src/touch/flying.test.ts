@@ -33,6 +33,12 @@ it('takes leaves off trees, blades and straw off lawns and fields, and nothing o
   expect(carried(roll, undefined, scene())).toEqual({ touches: [], trees: 0, blades: 0 });
 });
 
+it('takes straw off a lawn that has dried', () => {
+  const at = [0, 0] as const;
+  expect(glyphs(all('g'), { kite: true, straw: { share: 1, at } })).toBe('-/~');
+  expect(glyphs(all('g'), { kite: true, straw: { share: 0, at } })).toBe(`"',`);
+});
+
 it('blows dust off a street, and paper only today', () => {
   expect(glyphs(all('.'))).toContain('=');
   expect(glyphs(all('.'), { past: true })).toBe("'.:");

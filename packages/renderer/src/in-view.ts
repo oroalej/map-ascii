@@ -14,9 +14,10 @@ import {
   type PeddlerServing,
 } from '@atlas/shared';
 import { asciiBox } from './ascii';
-import { FITS, isFar, TINY } from './characters';
+import { ASCII, FITS, isFar, TINY, treesShow } from './characters';
 import { classId } from './classes';
 import { groundBits, isAloft, isKite } from './drawings/agents';
+import { cloudDepth } from './drawings/clouds';
 import { made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';
@@ -26,21 +27,24 @@ import { CellBit, STREETLIGHT } from './life/config';
 import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
 import { mistAt } from './life/mist';
+import { driesAt, weedsDry } from './life/patches';
 import type { LngLatBounds } from './life/procession';
 import type { Known, VisibleAgent } from './life/simulate';
 import { puddleAt } from './life/puddles';
 import { leapAt, LEAPS } from './life/rings';
-import { SKY, type Meters } from './life/sky';
+import { shadowAt, SKY, type Meters } from './life/sky';
 import type { ThrongCell } from './life/throng';
 import { clipUtilityLine } from './life/utilities';
 import { VEHICLES } from './life/vehicles';
+import type { Weather } from './passes';
+import type { YearNow } from './life/year';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit } from './raster/tile-space';
 import { COVER } from './shaders/drawings/agents';
 import { Ground } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
 import { BUSH } from './shaders/trees';
-import type { TileId } from './tiles';
+import { bloomsWithin, type CityTrees, type TreeTile } from './species';
 import { BUSHES, crownOver, lattice, OPEN } from './trees';
 
 /**
@@ -68,6 +72,7 @@ export type Seen =
   | 'corn'
   | 'sugarcane'
   | 'mist'
+  | 'clouds'
   | 'fireworks'
   | 'details'
   | 'standing'
@@ -80,9 +85,19 @@ export type Seen =
   | 'furniture'
   | 'lamps'
   | 'shops'
-  | 'plants';
-/** All of it on screen, and the names of the season's installations there. */
-export type InView = { seen: readonly Seen[]; installations: readonly string[] };
+  | 'plants'
+  | 'weeds';
+/**
+ * All of it on screen, the names of the season's installations there, and the kinds of tree in flower
+ * with the color of their flowers, 0xRRGGBB.
+ */
+export type InView = {
+  seen: readonly Seen[];
+  installations: readonly string[];
+  blooms?: readonly { name: string; color: number }[];
+  /** How much of the city's grass is dry by now, in tenths; left out while none is (life/year.ts). */
+  dry?: number;
+};
 
 type Point = readonly [number, number];
 /** The part of the class buffer that was on screen when it was last read. */
@@ -135,9 +150,18 @@ export type LookFrame = {
   /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
   mist?: number;
   mistOffset?: Meters;
+  /** The clouds over the ground (passes.ts `Weather`), and how bright the day is, 0-1. */
+  clouds?: Required<Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudSeed' | 'cloudOffset'>> & {
+    daylight: number;
+  };
+  /** How much of the city's grass is dry, 0-1 (life/year.ts). */
+  dry?: number;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
   streets: boolean;
-  tiles: readonly { tile: TileId; mesh: { marks?: Float32Array } }[];
+  tiles: readonly (TreeTile & { mesh: { marks?: Float32Array } })[];
+  /** Which trees the city has (species.ts), and the time of its year. */
+  species?: CityTrees;
+  year?: YearNow;
   fixtures: readonly StreetFixture[];
   /** Whether the streetlights are on. */
   lit: boolean;
@@ -430,12 +454,50 @@ function puddlesShow({ read, streets, wet = 0, showers = [] }: LookFrame, meters
   return false;
 }
 
+/** Whether weeds that have dried show on open ground (shaders/ascii.ts), which has no class to list. */
+function weedsShow({ read, camera, dry = 0 }: LookFrame, meters: number): boolean {
+  const latest = weedsDry(dry, camera.zoom);
+  if (!latest || !read.ground) return false;
+  const { meterOrigin: from, meterStep: step } = read.ground;
+  // As far beside a character as the shader looks, so that a gap between houses is none.
+  const [x, y] = [2 * meters, 1.3 * ASCII.tall * meters].map((m, i) =>
+    Math.round(m / Math.abs(step[i]!)),
+  ) as [number, number];
+  for (let row = read.top; row < read.top + read.height; row += STRIDE)
+    for (let col = read.left; col < read.left + read.width; col += STRIDE)
+      if (
+        classAt(read, col, row) === 0 &&
+        SIDES.every(([a, b]) => !classAt(read, col + a * x, row + b * y)) &&
+        driesAt([from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]]) < latest - 0.15
+      )
+        return true;
+  return false;
+}
+
 const water = lies(Ground.water);
 /**
  * How far apart mist is looked for, m, across and down, since its banks lie in rows; and how many
  * times at most, for a view that is all water.
  */
 const LYING = { apart: [6, 2.5], most: [48, 48] } as const;
+/** How far apart a cloud's shadow is looked for, m, and how many times at most either way. */
+const SHADES = { apart: 40, most: 24 } as const;
+/** Whether a cloud's shadow lies somewhere in view. */
+function cloudsShow({ camera, read, clouds }: LookFrame): boolean {
+  if (!clouds || !read.ground || cloudDepth(camera, clouds, clouds.daylight) < 0.2) return false;
+  const { cloudCover, cloudOffset, cloudSeed } = clouds;
+  const { meterOrigin: from, meterStep: step } = read.ground;
+  const [across, down] = [read.width, read.height].map((size, i) =>
+    Math.ceil(Math.max(SHADES.apart / Math.abs(step[i]!), size / SHADES.most)),
+  ) as [number, number];
+  for (let row = read.top; row < read.top + read.height; row += down)
+    for (let col = read.left; col < read.left + read.width; col += across) {
+      const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
+      if (shadowAt(at, cloudCover, cloudOffset, cloudSeed) > 0.5) return true;
+    }
+  return false;
+}
+
 /** Whether any of the dawn's mist lies on the water, and thick enough that one takes it for mist. */
 function mistShows({ read, streets, mist = 0, mistOffset = [0, 0] }: LookFrame): boolean {
   if (mist <= 0 || !streets || !read.ground) return false;
@@ -522,9 +584,18 @@ export function lookAround(frame: LookFrame): InView {
         seen.add('fireworks');
     }
   }
+  if (cloudsShow(frame)) seen.add('clouds');
+  const { species, year } = frame;
+  // A past year's trees are in tiles that show from farther than each tree does.
+  const flowering =
+    species && year && treesShow(camera) ? bloomsWithin(frame.tiles, bounds, species, year) : [];
+  const blooms = flowering.length
+    ? { blooms: flowering.map(({ name, flowers }) => ({ name, color: flowers! })) }
+    : {};
+  if (weedsShow(frame, meters)) seen.add('weeds');
   for (const crop of frame.crops ?? []) seen.add(crop);
   // From afar a street is a line, and nothing small has a drawing.
-  if (isFar(camera)) return { seen: [...seen], installations: [] };
+  if (isFar(camera)) return { seen: [...seen], installations: [], ...blooms };
   if (streets) seen.add('details');
   // Where the streets have no drawings, their cells show whatever the size.
   if (!streets || meters <= FITS.standing) seen.add('standing');
@@ -537,7 +608,7 @@ export function lookAround(frame: LookFrame): InView {
   if (mistShows(frame)) seen.add('mist');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
-  return { seen: [...seen], installations: installationsShown(frame, meters) };
+  return { seen: [...seen], installations: installationsShown(frame, meters), ...blooms };
 }
 
 /**
@@ -547,7 +618,7 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
-  'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'fireworks', 'fireflies',
+  'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
 ]; // prettier-ignore
@@ -557,12 +628,18 @@ export function createLookout(report: (view: InView) => void) {
   const last = new Map<Seen, number>();
   let reported: string | undefined;
   return (now: number, frame: LookFrame) => {
-    const { seen, installations } = lookAround(frame);
+    const { seen, installations, blooms } = lookAround(frame);
     const all = new Set(seen);
     for (const name of PASSING)
       if (all.has(name)) last.set(name, now);
       else if (now - (last.get(name) ?? -Infinity) < LINGER_MS) all.add(name);
-    const view = { seen: [...all].sort(), installations: [...installations].sort() };
+    const dry = Math.round((frame.dry ?? 0) * 10) / 10;
+    const view: InView = {
+      seen: [...all].sort(),
+      installations: [...installations].sort(),
+      ...(blooms && { blooms }),
+      ...(dry ? { dry } : {}),
+    };
     const key = JSON.stringify(view);
     if (key === reported) return;
     reported = key;

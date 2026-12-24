@@ -27,6 +27,8 @@ export const SORTS = {
   banana: 3,
   pine: 2,
   bamboo: 4,
+  /** What is left of a crown that has lost its leaves. */
+  bare: 3,
 } as const;
 export type Sort = keyof typeof SORTS;
 const NAMES = Object.keys(SORTS) as Sort[];
@@ -166,6 +168,16 @@ export function frondForm(fronds: readonly Frond[]): Uint8Array {
   return texels;
 }
 
+/** Where one ends. */
+function tipOf({ x, y, way, long, bend }: Frond): [number, number] {
+  const steps = 16;
+  for (let k = 0; k < steps; k++) {
+    x += (Math.cos(way + bend(k / steps)) * long) / steps;
+    y += (Math.sin(way + bend(k / steps)) * long) / steps;
+  }
+  return [x, y];
+}
+
 /** What grows out of a crown's middle, or in clumps of its own. */
 export function frondsOf(sort: Sort, seed: number): Frond[] {
   const dice = rolls(seed * 7 + 3);
@@ -210,6 +222,17 @@ export function frondsOf(sort: Sort, seed: number): Frond[] {
     ];
   if (sort === 'limbs')
     return star(5 + (seed % 3), () => 0.6 + 0.2 * dice(), () => 1.4 * (dice() - 0.5), () => 0, 0.6); // prettier-ignore
+  if (sort === 'bare')
+    // Limbs that fork, and fork again toward the rim.
+    return star(5 + (seed % 2), () => 0.5 + 0.12 * dice(), () => 0.7 * (dice() - 0.5), () => 0, 0.7).flatMap((limb) => {
+      const grow = (from: Frond, side: number, long: number): Frond => {
+        const [x, y] = tipOf(from);
+        const bend = 0.5 * (dice() - 0.5);
+        return { ...from, x, y, way: from.way + from.bend(1) + side, long, bend: (t) => bend * t * t };
+      };
+      const forks = [-1, 1].map((side) => grow(limb, side * (0.35 + 0.25 * dice()), 0.24 + 0.1 * dice()));
+      return [limb, ...forks, ...forks.flatMap((fork) => [-1, 1].map((side) => grow(fork, side * (0.3 + 0.3 * dice()), 0.16 + 0.12 * dice())))];
+    }); // prettier-ignore
   // Bamboo: culms that stand together, fan out and arch over under the leaves at their ends.
   const stands = 2 + (seed % 2);
   return Array.from({ length: stands }, (_, k) => {
@@ -268,7 +291,10 @@ export const LEAVES: readonly (readonly [string, string, string])[] = [
   ["'.,:", 'v^v"', '%V&^'], // long ones
   ['.,:;', '{%}"', '&{%}'], // crinkled
   [',:.`', '"\'""', '"%""'], // fine
+  ['*:%*', '%*&*', '@&%@'], // blossom
 ];
+/** Which of them flowers are drawn with, whatever the leaves of their tree. */
+export const BLOSSOM = LEAVES.length - 1;
 
 const { columns: COLUMNS } = FORMS;
 const FORM_ROWS = Math.ceil(COUNT / COLUMNS) * SIZE;

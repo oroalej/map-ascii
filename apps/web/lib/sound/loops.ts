@@ -31,6 +31,7 @@ import { PARADE_LOOPS } from './parade';
 import { PLACE_LOOPS } from './places';
 import { VEHICLE_LOOPS } from './vehicles';
 import { WATER } from './water';
+import { WING_LOOPS } from './wings';
 import { WORK_LOOPS } from './works';
 import type { LoopName } from './synth';
 
@@ -523,5 +524,6 @@ export const LOOPS: Record<LoopName, Build> = {
   ...BREEZE_LOOPS,
   ...HAND_LOOPS,
   ...WORK_LOOPS,
+  ...WING_LOOPS,
   ...DUCK_LOOPS,
 };

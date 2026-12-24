@@ -1074,6 +1074,21 @@ it('has a chicken on the ground, under crowns and roofs and beside people, as a 
   expect([lit('chickens'), lit('birds')]).toEqual([true, false]);
 });
 
+it('has one of a flock be a single character, with wings up close, and none of it clears its neighbors', () => {
+  const swallow = (glyph: string, zoom: number) => {
+    const bird = { species: 'swallow', pose: 0, mark: { glyph, color: 0xd9cbee } } as const;
+    const flock = [agent(0, 0, { kind: 'bird', bird })];
+    const [{ cols, rows, flags } = expect.unreachable()] = above(
+      frameOf(flock, { camera: { ...camera, zoom } }),
+    );
+    expect(flags & Flag.bare).toBeTruthy();
+    // But for the empty edge that every drawing has.
+    return [cols - 2, rows - 2];
+  };
+  for (const glyph of '^>-/') expect(swallow(glyph, 18)).toEqual([1, 1]);
+  expect(['^', '>', '-', '/'].map((glyph) => swallow(glyph, 21))).toEqual([[3, 1], [2, 3], [3, 1], [2, 2]]); // prettier-ignore
+});
+
 it('sells one of four things at a stall, and the awning ripples', () => {
   const stall = { vehicle: 'cart', paint: 3 } as const;
   const sells = Array.from({ length: 24 }, (_, i) => looks({ ...stall, inspectionId: 71100 + i }, 0, 100)[0]); // prettier-ignore

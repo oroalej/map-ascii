@@ -3,6 +3,7 @@ import { project } from '../camera';
 import { placeGrid } from '../grid';
 import {
   cloudCover,
+  cloudLine,
   driftClouds,
   MIST,
   mistAmount,
@@ -11,6 +12,7 @@ import {
   SKY,
   skyAnchor,
   skyGrid,
+  skyMeters,
   skyNoise,
 } from './sky';
 
@@ -43,6 +45,36 @@ it('keeps a smooth bounded cover curve with near-clear spells over thirty days',
   expect(clear / (30 * 24 * 60)).toBeGreaterThanOrEqual(0.3);
   expect(clear / (30 * 24 * 60)).toBeLessThanOrEqual(0.5);
   expect(maxDelta).toBeLessThanOrEqual(0.02);
+});
+
+it('always has some clouds by day, and leaves the night its clear skies', () => {
+  const start = Date.parse('2026-07-01T00:00:00Z');
+  const seed = skyAnchor([123.05, 13.5, 123.5, 13.8]).seed;
+  const covers = (day: number) =>
+    Array.from({ length: 24 * 30 }, (_, i) =>
+      cloudCover(new Date(start + i * 3600_000), seed, 0, day),
+    );
+  const [day, dusk, night] = [covers(1), covers(0.5), covers(0)];
+  expect(Math.min(...day)).toBe(SKY.fair);
+  expect(Math.min(...dusk)).toBe(SKY.fair / 2);
+  expect(Math.min(...night)).toBe(0);
+  // Where there are more than that, it makes no difference.
+  day.forEach((cover, i) => expect(cover).toBe(Math.max(SKY.fair, night[i]!)));
+});
+
+it('shades as much of the ground as the sky is covered, with a narrow rim', () => {
+  for (const cover of [0.1, SKY.fair, 0.5, SKY.maxCover, 0.9]) {
+    const shades = Array.from({ length: 20_000 }, (_, i) =>
+      shadowAt([(i * 7919.3) % SKY.wrap, (i * 104729.7) % SKY.wrap], cover, [0, 0], 12),
+    );
+    const share = shades.reduce((sum, shade) => sum + shade, 0) / shades.length;
+    expect(Math.abs(share - cover), `${cover}`).toBeLessThan(0.05);
+    const rim = shades.filter((shade) => shade > 0 && shade < 1).length / shades.length;
+    expect(rim, `${cover}`).toBeLessThan(0.06);
+  }
+  // And it closes without a jump.
+  for (let cover = 0; cover < 1; cover += 0.01)
+    expect(Math.abs(cloudLine(cover + 0.01) - cloudLine(cover))).toBeLessThan(0.04);
 });
 
 it('closes the sky under a passing shower from whatever cover there is, up to overcast', () => {
@@ -96,6 +128,12 @@ it('anchors the same ground point across pan, zoom, density and DPR', () => {
     (projected[0] - anchor.point[0]) * anchor.meters,
     (projected[1] - anchor.point[1]) * anchor.meters,
   ] as const;
+  // The same place for what asks without a grid.
+  const [east, south] = skyMeters(anchor, point);
+  expect(skyNoise([east, south], SKY.fineCells, 1)).toBeCloseTo(
+    skyNoise(ground, SKY.fineCells, 1),
+    8,
+  );
   for (const zoom of [14, 18])
     for (const w of [8, 5])
       for (const dpr of [1, 2]) {
@@ -122,7 +160,7 @@ it('freezes displacement for reduced motion, clamps elapsed time and wraps both 
   const offset = [8191, 1] as const,
     wind = { dir: [1, -1] as [number, number], strength: 0.7, from: 315 };
   expect(driftClouds(offset, wind, 10, true)).toBe(offset);
-  expect(driftClouds(offset, wind, 10, false)).toEqual([0.5, 8191.5]);
+  expect(driftClouds(offset, wind, 10, false)).toEqual([1.5, 8190.5]);
   expect(driftClouds(offset, wind, -1, false)).toEqual(offset);
 });
 
@@ -178,7 +216,7 @@ describe('dawn mist', () => {
     }
   });
 
-  it('drifts at a quarter of the clouds, held by reduced motion', () => {
+  it('drifts slower than the clouds, held by reduced motion', () => {
     const wind = { dir: [1, 0] as [number, number], strength: 1, from: 270 };
     const clouds = driftClouds([100, 100], wind, 0.2, false);
     const mist = driftClouds([100, 100], wind, 0.2, false, MIST.speed);

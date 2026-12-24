@@ -22,6 +22,7 @@ import type { ProgramInfo } from './program-info';
 import { COVERS, ROAD_IDS, roadPlace, UNDER_TREES, type RoadLayers } from './roads';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { castFragment, castVertex, LEAF, shadowFragment } from './shaders/shadows';
+import { speciesUniforms, type CityTrees } from './species';
 import { woodsLattice } from './trees';
 
 export const SHADOWS = {
@@ -212,8 +213,8 @@ export type ShadowFrame = {
   grid: Grid;
   placement: GridPlacement;
   layers: RoadLayers;
-  /** `lookShares` of the city's mix (trees.ts). */
-  looks: readonly number[];
+  /** Which trees the city has (species.ts). */
+  species: CityTrees;
   sun: Sun | null;
   time: number;
   weather: Weather;
@@ -231,13 +232,17 @@ export function castPass(
   programs: Programs,
   program: ProgramInfo,
   targets: CellTargets,
-  frame: Pick<ShadowFrame, 'view' | 'grid' | 'placement' | 'layers' | 'looks' | 'sun' | 'lighting'>,
+  frame: Pick<
+    ShadowFrame,
+    'view' | 'grid' | 'placement' | 'layers' | 'species' | 'sun' | 'weather' | 'lighting'
+  >,
 ): ShadowTarget {
   const { view, grid, placement, layers, lighting } = frame;
   const target = shadowTarget(gl, programs, view);
   const { lng, lat, zoom } = view.camera;
   const fall = shadowFall(frame.sun);
-  const key = [lng, lat, zoom, ...fall].join();
+  const kinds = speciesUniforms(frame.species, frame.weather.year);
+  const key = [lng, lat, zoom, ...fall, ...kinds.u_species].join();
   if (target.drawn?.layers === layers && target.drawn.key === key) return target;
   target.drawn = { layers, key };
   const { u_meterOrigin: origin, u_meterStep: step } = lighting;
@@ -256,7 +261,7 @@ export function castPass(
       u_reach: SHADOWS.reach,
       u_least: (SHADOWS.least * view.dpr) / perMeter,
       u_back: (view.cellDev.h * 0.7) / perMeter,
-      u_mix: frame.looks,
+      ...kinds,
       u_lattice: [...woods.first, woods.size[0]],
       u_apart: woods.apart,
       u_come: woods.come,

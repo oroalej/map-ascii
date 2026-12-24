@@ -24,6 +24,7 @@ import { currentUrl } from '@/state/useUrlSync';
 import { EventStatus } from './EventStatus';
 import { LifeControls } from './LifeControls';
 import { Choices, MenuSection, Toggle } from './MenuControls';
+import { MonthControl } from './MonthControl';
 import { SeasonControl, SeasonEvents, useCityToday } from './SeasonControl';
 import styles from './MenuPanel.module.css';
 
@@ -244,6 +245,7 @@ export function MenuPanel({
       <MenuSection title="Sky and season">
         <TimeControl />
         <WindControl climate={climate} timezone={timezone} />
+        <MonthControl climate={climate} timezone={timezone} />
         {past ? (
           <p className={styles.note}>Seasons, events, speech and emoji belong to the city today.</p>
         ) : (

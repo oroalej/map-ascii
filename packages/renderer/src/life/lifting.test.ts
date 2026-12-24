@@ -5,7 +5,7 @@ import { LifeBuilder, LifeLine } from './geometry';
 import { holdOf, type HoldReceipt, type LifeHold } from './hold';
 import { liftable, LIFTING } from './lifting';
 import { LifeWorld, type Gatherer, type LifeTile, type Mover, type TileLife } from './simulate';
-import { left, parent } from './testing/continuity';
+import { left, parent, right } from './testing/continuity';
 import { RAIL_CROSSING } from './rail-crossings';
 import { VEHICLES } from './vehicles';
 
@@ -51,6 +51,8 @@ function town(
 }
 
 let world: LifeWorld;
+/** How high the rivers stand. */
+let river = 0;
 let life: TileLife;
 const load = (tile: LifeTile) => {
   // One with the same key would stay.
@@ -61,6 +63,7 @@ const load = (tile: LifeTile) => {
   life.flocks.length = life.pending.length = 0;
 };
 beforeEach(() => {
+  river = 0;
   world = new LifeWorld(undefined, undefined, undefined, true);
   load(town());
 });
@@ -150,7 +153,7 @@ const step = (hold?: LifeHold, dt = 0.1) => {
     19,
     undefined,
     undefined,
-    { rain: 0, minutes: 720 },
+    { rain: 0, minutes: 720, river },
     1,
     ...([1.8, 1, undefined, undefined, undefined, undefined, undefined, hold && { hold }] as const),
   );
@@ -221,6 +224,24 @@ it.each([
   expect(drop(grab(m), x, y)).toBe(landed);
   expect(Math.abs(spot(m).y - beside)).toBeLessThan(1.5);
   expect(life.roadTerrain.access.allows(life.groundBodies(m), false)).toBe(true);
+});
+
+it('takes a river’s bar for land, also one of the next tile’s that reaches into this', () => {
+  // A bank 20 m along the edge of the next tile, whose bar goes 12 m into the river.
+  const at = (x: number, y: number) => {
+    const p = lngLatToTile(right, ...place(x, y));
+    return [p.x, p.y];
+  };
+  const banks = Float32Array.from(
+    [580, 600].flatMap((x, i) => [...at(x, 410), ...at(x, 398), ...at(x, 413), 1, Number(!i)]),
+  );
+  const next = town(right);
+  world.sync([town(), { ...next, life: { ...next.life, banks } }]);
+  river = -1;
+  expect(drop(grab(walker(50)), 588, 404)).toBe('near');
+  expect(drop(grab(walker(50)), 570, 404)).toBe('water');
+  river = 0;
+  expect(drop(grab(walker(50)), 588, 404)).toBe('water');
 });
 
 it('lets nobody stand about on a crossing', () => {

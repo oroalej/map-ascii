@@ -70,9 +70,10 @@ const CUT_LIGHT = 0.72;
 export const DITHER_LEVELS = 4;
 
 /**
- * The cloud field's inputs (life/sky.ts), and its shade at a point `at` cells into the grid:
- * ambient, 1 clear – 1 - SKY.shadow overcast, scaled by daylight. Shared by the select pass (grass
- * ink, at cell centres) and the glyph pass (per pixel). Needs `skyNoiseGlsl` and `u_daylight`.
+ * The cloud field's inputs (life/sky.ts), and what is left of the sun itself at a point `at` cells
+ * into the grid: 1 clear – 1 - SKY.shadow overcast, scaled by daylight. Shared by the select pass
+ * (grass ink, at cell centres), the buildings' shadows and the glyph pass (glints, per pixel). Needs
+ * `skyNoiseGlsl` and `u_daylight`.
  */
 export const cloudUniformsGlsl = /* glsl */ `
 uniform float u_cloudCover;
@@ -91,7 +92,17 @@ float cloudAt(vec2 at) {
     return 1.0 - 0.5 * ${SKY.shadow} * u_cloudCover * (1.0 + smoothstep(${SKY.maxCover}, 1.0, u_cloudCover)) * u_daylight;
   if (u_cloudCover < ${SKY.detailMin}) return 1.0;
   vec2 world_m = u_meterOrigin + at * u_meterStep - u_cloudOffset;
-  return 1.0 - ${SKY.shadow} * u_daylight * cloudShadow(world_m, u_cloudCover, u_cloudSeed);
+  return 1.0 - ${SKY.shadow} * u_daylight * cloudShadow(world_m, u_cloudCover, u_cloudSeed, 2);
+}
+`;
+
+/**
+ * The shade of a sky that has closed, the same all over: a single cloud's shadow comes over the
+ * finished characters instead (drawings/clouds.ts). Needs `u_daylight` and `u_cloudCover`.
+ */
+export const closedSkyGlsl = /* glsl */ `
+float closedSky() {
+  return 1.0 - ${SKY.shadow} * u_daylight * smoothstep(${SKY.maxCover}, 1.0, u_cloudCover);
 }
 `;
 
@@ -338,10 +349,9 @@ float atlasInk(int glyph, ivec2 inCell) {
 
 // Ambient material only: light emission is composed afterwards, as before.
 float cloudShade = 1.0;
+float sunThrough = 1.0;        // what the clouds over this place leave of the sun itself
+${closedSkyGlsl}
 ${cloudGlsl}
-float cloudFactor(vec2 grid) {
-  return cloudAt(grid / u_cell);
-}
 
 ${ambientGlsl}
 
@@ -380,6 +390,12 @@ ${Object.entries(WINDOW_GROUP_OF)
   )
   .join(' ')}
   return 0.0;
+}
+
+// A river's bed by its texel of attributes (shaders/cell.ts): sand is pale and mud dark, the more
+// the nearer to the water.
+vec3 bedded(vec3 color, vec4 attr) {
+  return color * mix(vec3(0.88, 0.72, 0.6), vec3(1.0), attr.b) * (0.85 + 0.15 * attr.a);
 }
 
 vec3 fillOf(int cls, vec3 color) {
@@ -477,7 +493,7 @@ float groundMask(vec2 at) {
 
 // How much direct sun reaches the ground: none at night, nor under cloud, nor in rain.
 float directSun() {
-  return u_daylight * clamp((cloudShade - 1.0) / ${float(SKY.shadow)} + 1.0, 0.0, 1.0) * (1.0 - u_rain);
+  return u_daylight * clamp((sunThrough - 1.0) / ${float(SKY.shadow)} + 1.0, 0.0, 1.0) * (1.0 - u_rain);
 }
 
 // Rain dims the map; its drops are characters of their own (shaders/ascii.ts).
@@ -789,7 +805,8 @@ void main() {
   ivec2 subAt = cell * sub + clamp(ivec2(vec2(inCell) / u_cell * vec2(sub)), ivec2(0), sub - 1);
 
   ditherAt = ditherThreshold(grid);
-  cloudShade = cloudFactor(grid);
+  cloudShade = closedSky();
+  sunThrough = cloudAt(grid / u_cell);
   vec4 g = texelFetch(u_glyphs, cell, 0);
   int cls = int(g.g * 255.0 + 0.5) & 63;
   int rawState = int(g.b * 255.0 + 0.5);
@@ -827,6 +844,7 @@ void main() {
   bool own = bgClass == cls;
   // The cell's background: its fill class's color, faint (theme.ts ClassStyle.fill).
   vec3 fill = fillOf(bgClass, daylit(pigmentAt(bgClass, own ? tone : ${Tone.light}, paperClass, paperHeight, paperPaint)));
+  if (bgClass == ${classId('river_bed')}) fill = bedded(fill, subAttr);
   vec3 back = fill;
   // Shadows and contact shade (glyphs/select.ts shadeTexel, pixelStands, pixelLight), one sample:
   // standing things read their own light at their cell's centre, crisp; the ground reads the
@@ -978,6 +996,7 @@ void main() {
 
   if (cls != 0) {
     if (awning == 0) color = toned(color, tone, night);
+    if (cls == ${classId('river_bed')}) color = bedded(color, inkAttr);
     if (cls == u_crownClass) {
       // Each mass is its own rounded bank, dark at the rim it overlaps (glyphs/select.ts crownLight).
       vec4 surface = edge ? inkAttr : attr;

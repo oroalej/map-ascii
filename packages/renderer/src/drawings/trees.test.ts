@@ -12,6 +12,7 @@ import { cutGlsl } from '../power/mark';
 import { letter } from '../shaders/drawings';
 import {
   bedFragment,
+  BOUGHS,
   inkTreeFragment,
   kindUniforms,
   LEAF_CORNERS,
@@ -21,8 +22,11 @@ import {
   SHAKEN,
 } from '../shaders/drawings/trees';
 import { Grow } from '../shaders/trees';
+import { cityTrees } from '../species';
+import { FLOOR, OPEN } from '../trees';
+import { STAMPS } from './foliage';
 import type { DrawingFrame } from './frame';
-import { drawBeds, drawLeaves, drawTrees, linkTrees, treesReady } from './trees';
+import { drawBeds, drawFarPetals, drawLeaves, drawTrees, linkTrees, treesReady } from './trees';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -41,6 +45,8 @@ const gl = {
   texImage2D: vi.fn(),
   texSubImage2D: vi.fn(),
   texParameteri: vi.fn(),
+  bindFramebuffer: vi.fn(),
+  blitFramebuffer: vi.fn(),
   TRIANGLES: 4,
   TRIANGLE_STRIP: 5,
 };
@@ -92,7 +98,10 @@ const frame = (zoom: number, counts: readonly number[], over: Partial<DrawingFra
     slots: [101, 47],
     base: [0, 0],
     metersPerPx,
-    looks: [0.2, 0.4, 0.6, 0.8, 1, 1],
+    species: cityTrees(),
+    picks: {},
+    framebuffer: { of: 'everyone' },
+    ground: { of: 'ground' },
     lighting: { u_meterOrigin: [0, 0], u_meterStep: [8 * metersPerPx, 14 * metersPerPx], u_lampShow: 1, u_daylight: 1 }, // prettier-ignore
     weather: { rain: 0 },
     theme: { uniforms: {} },
@@ -121,6 +130,14 @@ describe('trees', () => {
     ]);
     expect(given().u_slots).toEqual([101, 47]);
     expect(given().u_litter).toBe(false);
+  });
+
+  it('dries the beds and what grows wild with the rest of the grass', () => {
+    const year = { dry: 0.4, river: 0, kinds: [] };
+    drawBeds(context, programs(), targets, frame(20, [3], { weather: { rain: 0, wind: null, year } })); // prettier-ignore
+    const dry = vi.mocked(setChangedUniforms).mock.calls.flatMap(([, values]) => ('u_straw' in values ? [values.u_straw] : [])); // prettier-ignore
+    // The beds' program, and that of the trees and bushes.
+    expect(dry).toEqual([0.4, 0.4]);
   });
 
   it('puts what lies and grows under them on the ground first', () => {
@@ -173,6 +190,69 @@ describe('trees', () => {
     held[classId('tree') >>> 5]! |= 1 << (classId('tree') & 31);
     drawTrees(context, programs(), targets, frame(20, [3], { focused: true, held }));
     expect(given().u_held).toBe(true);
+  });
+});
+
+describe('petals', () => {
+  const species = cityTrees({
+    mix: { dome: 1 },
+    source: 'test',
+    kinds: [
+      {
+        name: 'Narra',
+        source: 'test',
+        look: 'dome',
+        share: 0.5,
+        flowers: { months: [0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0], color: '#ffd21f', carpet: 1 },
+      },
+    ],
+  });
+  const blooming = (zoom: number, flowers: number, over: Partial<DrawingFrame> = {}) =>
+    frame(zoom, [3], {
+      species,
+      weather: { rain: 0, year: { dry: 0, river: 0, kinds: [{ flowers, leaves: 1, turning: 0 }] } },
+      ...over,
+    } as never);
+  /** How thickly each draw of the trees laid petals, and on what. */
+  const strewn = () => {
+    const now: Record<string, unknown> = {};
+    const out: unknown[] = [];
+    vi.mocked(setChangedUniforms).mockImplementation((_, values) => {
+      Object.assign(now, values);
+      if ('u_place' in values && (now.u_petals as number) > 0) out.push([now.u_petals, now.u_wooded]);
+    }); // prettier-ignore
+    return out;
+  };
+
+  it('lie about the trees in flower, on streets as well, near and from afar', () => {
+    const out = strewn();
+    drawBeds(context, programs(), targets, blooming(20, 1));
+    drawFarPetals(context, programs(), targets, blooming(20, 1));
+    expect(out).toEqual([[expect.any(Number), FLOOR]]);
+    // They are laid over a copy of the ground, which is what is drawn into again after.
+    expect(gl.blitFramebuffer).toHaveBeenCalledTimes(1);
+    expect(gl.bindFramebuffer).toHaveBeenLastCalledWith(undefined, { of: 'ground' });
+    expect(given()).toMatchObject({ u_petals: 0, u_wooded: OPEN });
+    drawBeds(context, programs(), targets, blooming(16.5, 1));
+    expect(out).toHaveLength(1);
+    drawFarPetals(context, programs(), targets, blooming(16.5, 1));
+    expect(out).toHaveLength(2);
+    // From afar a line of the street takes more of their color.
+    const [near, far] = out.map((one) => (one as number[])[0]!);
+    expect(far).toBeGreaterThan(near!);
+  });
+
+  it('cost nothing while no tree is in flower, or the cells draw the crowns', () => {
+    const out = strewn();
+    for (const zoom of [20, 16.5])
+      for (const still of [
+        blooming(zoom, 0),
+        blooming(zoom, 1, { crowned: true }),
+        frame(zoom, [3]),
+      ])
+        for (const draw of [drawBeds, drawFarPetals]) draw(context, programs(), targets, still);
+    expect(out).toEqual([]);
+    expect(gl.blitFramebuffer).not.toHaveBeenCalled();
   });
 });
 
@@ -265,6 +345,50 @@ it('has the season’s lights in a crown go out with the power, but not a carniv
   const lights = /if \((.*) && all\(.*\) shine = /.exec(inkTreeFragment)![1];
   expect(lights).toBe(`(hung == ${FixturePart.carnivalLight} || !${cutGlsl('power')})`);
   expect(inkTreeFragment).toContain('float power = texelFetch(u_light, cell, 0).b;');
+});
+
+it('keeps those lights in a crown that has dropped its leaves', () => {
+  expect(inkTreeFragment).toContain('else if (gone && shine.r <= 0.0) {');
+});
+
+describe('a small crown without a leaf', () => {
+  /** Its characters, from its trunk, by the size of its stamp: 0 the largest. */
+  const crown = (name: string, size: 0 | 1 | 2) => {
+    const lines = STAMPS[name]![size].split('\n');
+    const wide = Math.max(...lines.map((line) => line.length));
+    return lines.flatMap((line, row) =>
+      [...line].flatMap((glyph, x) =>
+        glyph === ' ' ? [] : [[x - Math.floor(wide / 2), row + 3 - size - lines.length] as const],
+      ),
+    );
+  };
+  /** Those its boughs keep, as the shader picks them. */
+  const boughs = (cells: ReturnType<typeof crown>, turn: number) =>
+    cells.filter(([x, y]) => {
+      const at = (Math.atan2(y * 13, x * 8) * BOUGHS.count) / (2 * Math.PI) + turn / 64;
+      return (x || y) && at - Math.floor(at) < BOUGHS.wide;
+    });
+
+  it('is its trunk and a few boughs, with the street between them', () => {
+    expect(inkTreeFragment).toContain(
+      `fract(atan(from.y, from.x) * ${BOUGHS.count / (2 * Math.PI)} + float(v_form.w & 63) / 64.0) < ${BOUGHS.wide}) bough = blade(from);`,
+    );
+    // At most this much of it is drawn: as a large one, but for the few characters of a tiny one.
+    for (const [size, most] of [0.36, 0.38, 0.55].entries()) {
+      const shares: number[] = [];
+      for (const name of ['crown0', 'crown1', 'crown2', 'crown3'])
+        for (let turn = 0; turn < 64; turn++) {
+          const cells = crown(name, size as 0 | 1 | 2);
+          expect(cells).toContainEqual([0, 0]);
+          const drawn = 1 + boughs(cells, turn).length;
+          shares.push(drawn / cells.length);
+          if (size < 2) expect(drawn, `${name} ${size} ${turn}`).toBeGreaterThanOrEqual(3);
+        }
+      const share = shares.reduce((sum, one) => sum + one, 0) / shares.length;
+      expect(share, `${size}`).toBeLessThan(most);
+      expect(share, `${size}`).toBeGreaterThan(0.25);
+    }
+  });
 });
 
 it('names its characters in the shader, and leaves none unresolved', () => {
