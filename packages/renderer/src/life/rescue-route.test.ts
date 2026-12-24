@@ -5,19 +5,27 @@ import { CHANNEL, channelIn, lengthOf, placeOn, type Waters } from './rescue-rou
 
 /** Units of a tile for each meter. */
 const PM = 6;
-type Street = { points: readonly (readonly [number, number])[]; wide?: number; kind?: LifeLine };
+type Street = {
+  points: readonly (readonly [number, number])[];
+  wide?: number;
+  kind?: LifeLine;
+  oneway?: 1;
+};
 function town(streets: readonly Street[]) {
   const b = new LifeBuilder();
-  for (const { points, wide = 6, kind = LifeLine.roadMinor } of streets)
+  for (const { points, wide = 6, kind = LifeLine.roadMinor, oneway } of streets)
     b.line(
       points.map(([x, y]) => ({ x: x * PM, y: y * PM })),
       kind,
       wide,
+      undefined,
+      oneway,
     );
   return b.finish();
 }
 const all: Waters = {
   floats: () => true,
+  deep: () => true,
   fits: () => true,
   seen: () => true,
   near: () => true,
@@ -58,10 +66,18 @@ it('goes on into the next street straight ahead, and round no corner', () => {
 it('leaves out big roads, lanes, what is short, and what nobody sees', () => {
   const long = [[0, 0], [200, 0]] as const; // prettier-ignore
   expect(wayIn([{ points: long, kind: LifeLine.roadMajor, wide: 14 }])).toBeUndefined();
-  expect(wayIn([{ points: long, wide: 3.5 }])).toBeUndefined();
+  // Nobody would get past it there.
+  expect(wayIn([{ points: long, wide: 5 }])).toBeUndefined();
+  expect(wayIn([{ points: long, oneway: 1 }])).toBeUndefined();
   expect(wayIn([{ points: [[0, 0], [20, 0]] }])).toBeUndefined(); // prettier-ignore
   expect(wayIn([{ points: long }], { seen: ({ x }) => x < 6 })).toBeUndefined();
   expect(wayIn([{ points: long }], { floats: () => false })).toBeUndefined();
+});
+
+it('takes a shorter one that is deep somewhere before a longer one that is not', () => {
+  const two = [{ points: [[0, 0], [90, 0]] }, { points: [[0, 50], [60, 50]] }] as const; // prettier-ignore
+  expect(wayIn(two)![0]!.y).toBeCloseTo(0, 3);
+  expect(wayIn(two, { deep: ({ y }) => y > 40 })![0]!.y).toBeCloseTo(50, 3);
 });
 
 it('ends at whatever is in the way, and takes the part that is in view', () => {

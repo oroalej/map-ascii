@@ -250,11 +250,6 @@ export class Outings {
     const trip = this.trips.get(how);
     if (trip) trip.hastes = how.state === 'going' || how.state === 'there';
   }
-  /** They are out of sight where they are: in at a door, or aboard of something. */
-  inside(how: OutingState) {
-    const trip = this.trips.get(how);
-    if (trip) this.end(trip, 'over');
-  }
   /** Home at once, with whatever they carry. */
   recall(how: OutingState) {
     const trip = this.trips.get(how);
@@ -284,7 +279,7 @@ export class Outings {
     person.pause = far > 0.1 * dt ? 0 : 1;
     this.tell(trip);
   }
-  /** Gone at once: they have got into something. */
+  /** Gone at once: they are in at a door, or have got into something. */
   dismiss(how: OutingState) {
     const trip = this.trips.get(how);
     if (trip) this.end(trip, 'over');

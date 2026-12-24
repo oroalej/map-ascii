@@ -9,8 +9,8 @@ import type { Point } from './occupancy';
 export const CHANNEL = {
   /** A street is looked at this often along its middle, m. */
   step: 2,
-  /** The narrowest street, half its width, m. */
-  half: 2.4,
+  /** The narrowest street, half its width, m: a bus still gets past a boat that lies at the curb. */
+  half: 2.9,
   /** The shortest stretch worth a boat, m, how much of it has to be in view, and the longest it goes. */
   least: 28,
   seen: 12,
@@ -32,8 +32,10 @@ export const lengthOf = (channel: Channel) => (channel.length - 1) * CHANNEL.ste
 type Run = { stations: Station[]; ends: [start: string | undefined, end: string | undefined] };
 
 export type Waters = {
-  /** Whether the street is deep enough there, and the boat has room, lying that way. */
+  /** Whether the street is deep enough there, and as deep as it has to be somewhere on the way; and
+   * whether the boat has room, lying that way. */
   floats: (at: Point) => boolean;
+  deep: (at: Point) => boolean;
   fits: (at: Point, heading: Point) => boolean;
   /** Whether a place is on the screen, or near enough to it to bother. */
   seen: (at: Point) => boolean;
@@ -47,9 +49,12 @@ const heads = (from: Point, to: Point): Point => {
   return { x: (to.x - from.x) / far, y: (to.y - from.y) / far };
 };
 
-/** The stretches under water of all the smaller streets: big ones are left to the traffic. */
+/**
+ * The stretches under water of all the smaller streets: big ones are left to the traffic, and so are
+ * one-way ones, where everybody drives in the middle and nobody gets past a boat.
+ */
 function runsOf(
-  { kinds, starts, coords, widths, navigationOnly }: LifeGeometry,
+  { kinds, starts, coords, widths, oneway, navigationOnly }: LifeGeometry,
   perMeter: number,
   { floats, near }: Waters,
 ): Run[] {
@@ -58,7 +63,7 @@ function runsOf(
     const kind = kinds[line]!,
       half = widths[line]! / 2;
     if (kind !== LifeLine.roadMid && kind !== LifeLine.roadMinor) continue;
-    if (half < CHANNEL.half || navigationOnly?.[line]) continue;
+    if (half < CHANNEL.half || oneway?.[line] || navigationOnly?.[line]) continue;
     const [first, last] = [starts[line]!, starts[line + 1]! - 1];
     let run: Run | undefined;
     // How far it still is to the next look, along the segment that begins here.
@@ -168,11 +173,16 @@ export function channelIn(
     for (let from = run.ends[1]; from;) from = onward(way, from, runs);
     way.reverse();
     for (let from = run.ends[0]; from;) from = onward(way, from, runs);
-    if (way.length * CHANNEL.step < CHANNEL.least || !way.some(waters.seen)) continue;
+    if (way.length * CHANNEL.step < CHANNEL.least || !way.some(waters.deep)) continue;
+    const seenOf = (some: Channel) => some.filter(waters.seen).length * CHANNEL.step;
+    // To look for whatever is in the way takes long: only where it could turn out better.
+    const wants = () => Math.max(CHANNEL.seen, (best?.seen ?? 0) + 1);
+    if (Math.min(CHANNEL.most, seenOf(way)) < wants()) continue;
     for (const channel of parted(rounded(way), waters)) {
       if (channel.length < 2 || lengthOf(channel) < CHANNEL.least) continue;
-      const seen = channel.filter(waters.seen).length * CHANNEL.step;
-      if (seen >= Math.max(CHANNEL.seen, (best?.seen ?? 0) + 1)) best = { channel, seen };
+      if (!channel.some(waters.deep)) continue;
+      const seen = seenOf(channel);
+      if (seen >= wants()) best = { channel, seen };
     }
   }
   return best?.channel;

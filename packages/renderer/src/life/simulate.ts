@@ -12049,7 +12049,7 @@ export class LifeWorld {
   /** People who come out to do something and go back. */
   readonly outings = new Outings(this.onFoot);
   /** The branches a storm brings down. */
-  private readonly branches = new Branches({
+  private readonly branches: Branches = new Branches({
     tiles: () => this.tiles.values(),
     owns: (life, at) => inTile(at) && this.owns(life, at),
     ground: (life) => groundFor(life, this.groundTerrain, this.onFoot.fixed(life)),
@@ -12058,14 +12058,15 @@ export class LifeWorld {
         (m) =>
           Math.hypot(m.x / life.perMeter - at.x, m.y / life.perMeter - at.y) > reach ||
           !life.visibleMover(m, this.lastLevels, this.lastCrowd),
-      ),
+      ) && !this.rescue.near(life, at, reach),
     narrows: this.narrows,
     outings: this.outings,
   });
   /** The boat that goes up and down a flooded street. */
-  private readonly rescue = new RescueBoat({
+  private readonly rescue: RescueBoat = new RescueBoat({
     ...this.onFoot,
     tiles: () => this.tiles.values(),
+    fallen: (life) => this.branches.lying(life),
     out: (life, m) => life.visibleMover(m, this.lastLevels, this.lastCrowd),
     outings: this.outings,
   });

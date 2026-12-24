@@ -189,16 +189,22 @@ export class Wading {
 
   /**
    * What is ahead of a vehicle on its street, m: where the water is no deeper than `shallow` any more,
-   * if that is within `reach`, and how far the street goes on without a junction, so much `more` at most.
+   * if that is within `reach`, and how far the street goes on without a junction and with no rails
+   * nearer than `more`, so much `more` at most.
    */
   ahead(m: Mover, shallow: number, reach: number, more: number) {
-    const { junctionIndex, perMeter: pm } = this.life;
+    const { junctionIndex, railCrossings, perMeter: pm } = this.life;
     const at = this.progress(m),
       left = this.left({ line: m.line, dir: m.dir, along: at }) / pm;
     let shore: number | undefined;
     for (let s = 0; s <= reach + more; s += WADING.station) {
       const there = at + m.dir * s * pm;
-      if (s > left || junctionIndex.near(m.line, there, 0)) return { shore, room: s };
+      if (
+        s > left ||
+        junctionIndex.near(m.line, there, 0) ||
+        railCrossings.near(m.line, there, more * pm)
+      )
+        return { shore, room: s };
       if (s <= reach && shore === undefined && this.depthOn(m.line, there) <= shallow) shore = s;
     }
     return { shore, room: reach + more };

@@ -16,7 +16,7 @@ import {
   type SpotGround,
 } from './branch-spots';
 import type { Narrow, Narrows } from './narrows';
-import type { Point } from './occupancy';
+import type { Body, Point } from './occupancy';
 import type { Call, Outings, OutingState } from './outings';
 import { SHIRT_PAINTS, UMBRELLA_PAINTS } from './people';
 import type { LngLatBounds } from './procession';
@@ -412,6 +412,15 @@ export class Branches {
     return right - reach > half - 0.5;
   }
 
+  /** Those that lie in the streets of a tile, for whoever can't get round them as drivers do. */
+  lying(life: TileLife): Body[] {
+    return this.live
+      .filter((one) => one.life === life && one.narrow && one.phase !== 'hangs')
+      .map(({ phase, spot, ...one }) => {
+        const { x, y, hx, hy } = phase === 'falls' ? spot.land : one;
+        return { x, y, hx, hy, length: spot.length, width: spot.width * SPOT.firm };
+      });
+  }
   /** Adds whoever and whatever is to be seen of them. */
   show(
     admitted: VisibleAgent[],

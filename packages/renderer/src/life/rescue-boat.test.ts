@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
+import type { Branches } from './branches';
 import { floodOverMap, type Flood } from './flood';
 import { LifeBuilder, LifeLine } from './geometry';
 import { bodiesOverlap, type Point } from './occupancy';
@@ -77,6 +78,7 @@ function until(
 const aboard = (boat: VisibleAgent | undefined) => boat?.rescue?.seats.length;
 const isWading = ({ fieldLabel }: VisibleAgent) =>
   !!fieldLabel?.includes('Waiting for the rescue boat');
+const isOff = ({ fieldLabel }: VisibleAgent) => !!fieldLabel?.includes('off the rescue boat');
 /** A vehicle that stands in the street or drives along it, m. */
 function drives(x: number, speed: number, hx: 1 | -1 = 1): Mover {
   const m: Mover = {
@@ -88,6 +90,12 @@ function drives(x: number, speed: number, hx: 1 | -1 = 1): Mover {
   life.movers.push(m);
   return m;
 }
+/** One that stands there for good. */
+function stands(x: number, hx: 1 | -1 = 1) {
+  return Object.assign(drives(x, 0, hx), { pause: Infinity, v: 0 });
+}
+const { length, width } = VEHICLES.rescueboat;
+const SIZE = { length, width };
 
 describe('whether there is one', () => {
   it('takes a storm, and water deep enough', () => {
@@ -129,6 +137,19 @@ describe('whether there is one', () => {
   });
 });
 
+it('leaves nobody it has let off in the street when it is gone', () => {
+  expect(until(120, (_, all) => all.some(isOff))).toBeLessThan(120);
+  let far = 0;
+  for (let s = 0; s < 40; s += DT)
+    for (const { y } of step({ flood: undefined }).filter(isOff).map(place)) {
+      // They only ever get further from the street.
+      expect(Math.abs(y - STREET)).toBeGreaterThan(far - 0.5);
+      far = Math.max(far, Math.abs(y - STREET));
+    }
+  expect(far).toBeGreaterThan(9);
+  expect(see().some(isOff)).toBe(false);
+});
+
 describe('its way', () => {
   it('fetches people at a house, takes them to where the street is dry, and goes back', () => {
     const over = floodOverMap(flood);
@@ -149,7 +170,7 @@ describe('its way', () => {
       expect(Math.abs(pose.y - STREET)).toBeLessThan(4 - 0.85);
       before = pose;
       waded += +all.some(isWading);
-      home += +all.some(({ fieldLabel }) => !!fieldLabel?.includes('off the rescue boat'));
+      home += +all.some(isOff);
       if (seats.at(-1) !== aboard(boat)) seats.push(aboard(boat)!);
     }
     expect(Math.min(waded, home)).toBeGreaterThan(20);
@@ -161,12 +182,23 @@ describe('its way', () => {
     expect(seats.lastIndexOf(0)).toBeLessThan(seats.length - 1);
   });
 
-  it('waits behind whoever stands in its way, and then turns back', () => {
+  it('goes round whoever stands on one side of the street', () => {
     until(5, (boat) => !!boat);
     const { x, hx } = poseOf(boatIn(see())!);
-    const truck = drives(x + 12 * Math.sign(hx), 0);
-    truck.pause = Infinity;
-    truck.v = 0;
+    const truck = stands(x + 12 * Math.sign(hx), -1);
+    const past = until(60, (boat) => {
+      const pose = poseOf(boat!);
+      expect(bodiesOverlap({ ...pose, ...SIZE }, life.groundBodies(truck)[0]!, 0)).toBe(false);
+      return (pose.x - truck.x / pm) * hx > 6;
+    });
+    expect(past).toBeLessThan(60);
+  });
+
+  it('waits behind those who shut the street, and then turns back', () => {
+    until(5, (boat) => !!boat);
+    const { x, hx } = poseOf(boatIn(see())!);
+    const truck = stands(x + 12 * Math.sign(hx));
+    stands(x + 12 * Math.sign(hx), -1);
     const gap = () => Math.abs(place(boatIn(see())!).x - truck.x / pm);
     let least = Infinity;
     const turned = until(60, (boat) => {
@@ -175,6 +207,66 @@ describe('its way', () => {
     });
     expect(least).toBeGreaterThan(5);
     expect(turned).toBeLessThan(60);
+  });
+
+  it('turns round only where nobody is beside it', () => {
+    until(5, (boat) => !!boat);
+    // At the end of its way, where a truck stands on the other side of the street.
+    until(90, (_, all) => all.some(isOff));
+    const { x, y } = poseOf(boatIn(see())!);
+    expect(Math.abs(y - STREET)).toBeGreaterThan(1.5);
+    const truck = stands(x, y > STREET ? -1 : 1);
+    const was = poseOf(boatIn(see())!).hx;
+    const turned = until(20, (boat) => {
+      const pose = poseOf(boat!);
+      expect(bodiesOverlap({ ...pose, ...SIZE }, life.groundBodies(truck)[0]!, 0)).toBe(false);
+      return pose.hx * was < 0;
+    });
+    expect(turned).toBe(Infinity);
+    life.movers.length = 0;
+    expect(until(20, (boat) => poseOf(boat!).hx * was < -0.9)).toBeLessThan(20);
+  });
+
+  it('lets by who comes up behind it', () => {
+    until(5, (boat) => !!boat);
+    const { x, hx } = poseOf(boatIn(see())!);
+    const truck = drives(x - 14 * Math.sign(hx), 3, Math.sign(hx) as 1 | -1);
+    // At the latest once it has turned round and comes back.
+    expect(until(120, (boat) => (truck.x / pm - poseOf(boat!).x) * hx > 8)).toBeLessThan(120);
+  });
+
+  it('turns back at a branch in the street', () => {
+    until(5, (boat) => !!boat);
+    const { x, hx } = poseOf(boatIn(see())!);
+    const branch = { x: x + 14 * Math.sign(hx), y: STREET, hx: 0, hy: 1, length: 4, width: 1 };
+    const { branches } = world as unknown as { branches: Branches };
+    vi.spyOn(branches, 'lying').mockReturnValue([branch]);
+    let least = Infinity;
+    const turned = until(60, (boat) => {
+      least = Math.min(least, Math.abs(poseOf(boat!).x - branch.x));
+      return poseOf(boat!).hx * hx < -0.9;
+    });
+    expect(turned).toBeLessThan(60);
+    expect(least).toBeGreaterThan(2.5);
+  });
+
+  it('lies at the curb where the water has sunk, and goes on when it is back', () => {
+    until(5, (boat) => !!boat);
+    const full = flood;
+    const trips: ReturnType<typeof poseOf>[] = [];
+    for (let s = 0; s < 160; s += DT) {
+      flood = { ...full, level: Math.max(0, full.level - s / 200) };
+      const boat = boatIn(step());
+      if (s > 100) trips.push(poseOf(boat!));
+    }
+    const [first, last] = [trips[0]!, trips.at(-1)!];
+    expect(Math.abs(first.y - STREET)).toBeGreaterThan(1.5);
+    for (const pose of trips) {
+      expect(Math.hypot(pose.x - last.x, pose.y - last.y)).toBeLessThan(0.05);
+      expect(pose.hx * last.hx + pose.hy * last.hy).toBeGreaterThan(0.99);
+    }
+    flood = full;
+    expect(until(60, (boat) => Math.abs(poseOf(boat!).x - last.x) > 8)).toBeLessThan(60);
   });
 
   it('has people in it who wave at whoever clicks on them', () => {
@@ -199,12 +291,11 @@ it('and whoever drives make room for each other', () => {
   until(5, (boat) => !!boat);
   const { x, hx } = poseOf(boatIn(see())!);
   const truck = drives(x + 40 * Math.sign(hx), 5, -Math.sign(hx) as 1 | -1);
-  const { length, width } = VEHICLES.rescueboat;
   const past = until(40, (boat) => {
     const pose = poseOf(boat!);
     expect(life.movers).toContain(truck);
     const [body] = life.groundBodies(truck);
-    expect(bodiesOverlap({ ...pose, length, width }, body!, 0)).toBe(false);
+    expect(bodiesOverlap({ ...pose, ...SIZE }, body!, 0)).toBe(false);
     return (truck.x / pm - pose.x) * hx < -6;
   });
   expect(past).toBeLessThan(40);
