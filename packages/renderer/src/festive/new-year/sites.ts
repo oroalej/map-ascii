@@ -21,6 +21,8 @@ export type Site = {
   /** A place where more people watch what only a community may let off. */
   shared: boolean;
   plaza: boolean;
+  /** How late in the evening they come out, 0-1. */
+  late: number;
 };
 
 /** One in so many m of a street, or as far apart on a plaza. */
@@ -37,18 +39,23 @@ const SHARED = [0.07, 0.14] as const;
 const MOST = 900;
 /** What stands on the ground is looked up by squares of so many m. */
 const BIN = 24;
+/** So many areas or stretches of a street are looked at in one go. */
+const SOME = 60;
 /** A street as wide as nobody says, m. */
 const WIDTH = 6;
 
-const known = new WeakMap<LifeGeometry, readonly Site[]>();
-/** Those of a tile; if they aren't known yet, only if there is `time` for it in this picture. */
-export function sitesOf(tile: LifeTile, time: () => boolean): readonly Site[] {
-  let sites = known.get(tile.life);
-  if (!sites) {
-    if (!time()) return [];
-    known.set(tile.life, (sites = find(tile)));
+/** What is known of a tile, and the search for the rest of it. */
+type Known = { sites: Site[]; rest: Iterator<unknown> | undefined };
+const known = new WeakMap<LifeGeometry, Known>();
+/** Those of a tile that have been found, looking for more until `late` says so (`performance.now`). */
+export function sitesOf(tile: LifeTile, late: number): readonly Site[] {
+  let mine = known.get(tile.life);
+  if (!mine) {
+    const sites: Site[] = [];
+    known.set(tile.life, (mine = { sites, rest: search(tile, sites) }));
   }
-  return sites;
+  while (mine.rest && performance.now() < late) if (mine.rest.next().done) mine.rest = undefined;
+  return mine.sites;
 }
 
 /** What a tile has on its ground, in m from its corner. */
@@ -56,25 +63,30 @@ class Obstacles {
   private readonly bins = new Map<number, number[]>();
   private readonly boxes: Float64Array;
   private readonly flat: ReturnType<typeof flatAreasOf>;
-  private readonly home: boolean[];
 
   constructor(
     life: LifeGeometry,
     private readonly meters: number,
   ) {
     this.flat = flatAreasOf(life);
-    const { kinds, wet, rings } = this.flat;
-    this.home = kinds.map((kind, i) => kind === 'blocked' && !wet[i]);
-    this.boxes = new Float64Array(kinds.length * 4);
-    kinds.forEach((kind, i) => {
-      if (kind !== 'blocked' && kind !== 'carriageway' && kind !== 'parking') return;
+    this.boxes = new Float64Array(this.flat.kinds.length * 4);
+  }
+
+  /** Sorts out where each of them is, some at a time. */
+  *sort() {
+    const { meters, flat } = this;
+    const { kinds, rings } = flat;
+    for (let i = 0; i < kinds.length; i++) {
+      if (i % SOME === 0) yield;
+      const kind = kinds[i];
+      if (kind !== 'blocked' && kind !== 'carriageway' && kind !== 'parking') continue;
       let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
       for (let p = rings.rings[rings.polys[i]!]!; p < rings.rings[rings.polys[i + 1]!]!; p++) {
         const [x, y] = [rings.coords[2 * p]! * meters, rings.coords[2 * p + 1]! * meters];
         [left, right] = [Math.min(left, x), Math.max(right, x)];
         [top, bottom] = [Math.min(top, y), Math.max(bottom, y)];
       }
-      if (left > right) return;
+      if (left > right) continue;
       this.boxes.set([left, top, right, bottom], i * 4);
       for (let row = Math.floor(top / BIN); row <= bottom / BIN; row++)
         for (let col = Math.floor(left / BIN); col <= right / BIN; col++) {
@@ -83,7 +95,7 @@ class Obstacles {
           if (bin) bin.push(i);
           else this.bins.set(key, [i]);
         }
-    });
+    }
   }
 
   private near(x: number, y: number) {
@@ -114,7 +126,8 @@ class Obstacles {
   }
   /** Whether there is a home about. */
   homes(x: number, y: number) {
-    const { boxes, home } = this;
+    const { boxes } = this;
+    const { kinds, wet } = this.flat;
     for (const [dx, dy] of [
       [0, 0],
       [HOME, 0],
@@ -128,17 +141,17 @@ class Obstacles {
           Math.max(0, boxes[i * 4]! - x, x - boxes[i * 4 + 2]!),
           Math.max(0, boxes[i * 4 + 1]! - y, y - boxes[i * 4 + 3]!),
         );
-        if (home[i] && out < HOME) return true;
+        if (out < HOME && kinds[i] === 'blocked' && !wet[i]) return true;
       }
     return false;
   }
 }
 
-function find({ tile, life }: LifeTile): Site[] {
+function* search({ tile, life }: LifeTile, sites: Site[]) {
   const meters = metersPerUnit(tile);
   const obstacles = new Obstacles(life, meters);
+  yield* obstacles.sort();
   const side = EXTENT * meters;
-  const sites: Site[] = [];
   /** Nobody stands where others do. */
   const taken = new Set<number>();
   const add = (x: number, y: number, along: number, away: number, plaza: boolean) => {
@@ -150,7 +163,7 @@ function find({ tile, life }: LifeTile): Site[] {
     // The same from whichever tile it is found, near enough.
     const seed = (Math.floor(px / 20) * 7919 + Math.floor(py / 20)) & 0xfffffff;
     const shared = sample(seed, 0, 311) < SHARED[plaza ? 1 : 0];
-    sites.push({ x: px, y: py, along, away, seed, shared, plaza });
+    sites.push({ x: px, y: py, along, away, seed, shared, plaza, late: sample(seed, 0, 324) });
     return true;
   };
 
@@ -174,6 +187,7 @@ function find({ tile, life }: LifeTile): Site[] {
       const long = Math.hypot(bx - ax, by - ay);
       const along = Math.atan2(by - ay, bx - ax);
       for (; next < gone + long; next += APART) {
+        yield;
         const at = next - gone;
         const [x, y] = [ax + Math.cos(along) * at, ay + Math.sin(along) * at];
         const first = sample(line * 512 + Math.round(next), 0, 313) < 0.5 ? 1 : -1;
@@ -189,7 +203,6 @@ function find({ tile, life }: LifeTile): Site[] {
       gone += long;
     }
   }
-  return sites;
 }
 
 /** Places on a plaza, on a loose grid; everybody faces its middle. */

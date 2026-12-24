@@ -1,5 +1,5 @@
 /** Roofs, as ASCII drawings (drawings.ts, shaders/drawings/roofs.ts). */
-import { WINDOW_GROUPS, windowShares, type WindowGroup } from '@atlas/shared';
+import { WINDOW_GROUPS, windowShares, type SeasonVigil, type WindowGroup } from '@atlas/shared';
 import { classId, MAX_CLASSES, roofClasses, type RenderClass } from '../classes';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -206,14 +206,15 @@ const NOON = 720;
  * How bright each class's roofs are, `minutes` past midnight, by how many under them are still up of
  * the most since noon: homes darken as the town falls asleep, not before it has lit its lamps, and
  * where as many are lit all night, as in a hospital, none does. What is no building counts as homes,
- * for the blocks of the map from afar.
+ * for the blocks of the map from afar. A `vigil` keeps homes up later.
  */
 export function awakeRoofs(
   daylight: number,
   minutes: number,
   life?: Parameters<typeof windowShares>[1],
+  vigil?: SeasonVigil,
 ): Float32Array {
-  const up = (at: number) => windowShareUniform(windowShares(at % 1440, life));
+  const up = (at: number) => windowShareUniform(windowShares(at % 1440, life, vigil));
   const most = up(minutes);
   const bright = most.slice();
   for (let at = NOON; at < minutes + (minutes < NOON ? 1440 : 0); at += 30)

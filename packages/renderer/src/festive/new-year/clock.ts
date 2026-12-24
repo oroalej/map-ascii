@@ -1,5 +1,6 @@
 /** What goes on at New Year at an hour of the city's clock (`SeasonConfig.revels`), all of it 0-1. */
 import { curveAt, intoEve, revelsAt, type RhythmCurve } from '@atlas/shared';
+import { clamp } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
 
 export type Doings = {
@@ -8,9 +9,9 @@ export type Doings = {
   streets: number;
   /** How many of the families are out. */
   crowd: number;
-  /** Red paper on the ground, and how many are out to sweep it up. */
+  /** Red paper on the ground, and how far the morning's sweeping has got, from the first to the last. */
   scraps: number;
-  sweeping: number;
+  swept: number;
   /** Stalls with horns and round fruits. */
   stalls: number;
   /** How many s it is past midnight, or before it. */
@@ -18,8 +19,14 @@ export type Doings = {
 };
 
 /** By the hour of the day after the eve, and of the eve itself. */
-const SCRAPS: RhythmCurve = [[0, 0.45], [0.5, 0.8], [6, 1], [11, 0.4], [18, 0.15], [23.9, 0.1]]; // prettier-ignore
-const SWEEPING: RhythmCurve = [[0, 0], [5.4, 0], [6.2, 1], [9.5, 0.9], [11.5, 0], [23.9, 0]]; // prettier-ignore
+const SCRAPS: RhythmCurve = [
+  [0, 0.45],
+  [0.5, 0.8],
+  [6, 1],
+  [23.9, 0.9],
+];
+/** From when to when streets are swept, in minutes of the day. */
+const SWEEPS = [330, 690] as const;
 const STALLS: RhythmCurve = [
   [0, 0],
   [7, 0],
@@ -47,8 +54,8 @@ export function doingsOf(frame: FestiveFrame): Doings | undefined {
   if (preview) {
     const midnight = (time % AGAIN) - FIRST;
     return night > 0.5
-      ? { sky: 1, streets: 1, crowd: 1, scraps: 0.6, sweeping: 0, stalls: 0, midnight }
-      : { sky: 0, streets: 0.14, crowd: 0.4, scraps: 0.9, sweeping: 0.5, stalls: 1, midnight: Infinity }; // prettier-ignore
+      ? { sky: 1, streets: 1, crowd: 1, scraps: 0.6, swept: 0, stalls: 0, midnight }
+      : { sky: 0, streets: 0.14, crowd: 0.4, scraps: 0.9, swept: 0.4, stalls: 1, midnight: Infinity }; // prettier-ignore
   }
   const since = intoEve(revels.eve, frame);
   if (since === undefined) return undefined;
@@ -59,7 +66,7 @@ export function doingsOf(frame: FestiveFrame): Doings | undefined {
     streets: level,
     crowd: Math.max(level ** OUT, after ? 0 : curveAt(DAYTIME, minutes)),
     scraps: after ? curveAt(SCRAPS, minutes) : 0.45 * level,
-    sweeping: after ? curveAt(SWEEPING, minutes) : 0,
+    swept: after ? clamp((minutes - SWEEPS[0]) / (SWEEPS[1] - SWEEPS[0])) : 0,
     stalls: after ? 0 : curveAt(STALLS, minutes),
     midnight: (since - 1440) * 60,
   };

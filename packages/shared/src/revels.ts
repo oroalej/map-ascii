@@ -9,6 +9,8 @@ export type SeasonRevels = {
   eve: MonthDay;
   /** How much goes on by the hour, 0-1: hours from noon on are the eve's, those before it the next day's. */
   hours: RhythmCurve;
+  /** Where a town comes together that night: open ground this far round a place, m. */
+  gathers?: { at: [lng: number, lat: number]; radius_m: number }[];
 };
 /** A night on which homes stay lit past their bedtime. */
 export type SeasonVigil = {

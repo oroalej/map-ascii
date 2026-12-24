@@ -1871,7 +1871,15 @@ export const Season = z
       })
       .optional(),
     revels: z
-      .strictObject({ label: z.string().trim().min(1), eve: MonthDaySchema, hours: RhythmCurve })
+      .strictObject({
+        label: z.string().trim().min(1),
+        eve: MonthDaySchema,
+        hours: RhythmCurve,
+        gathers: z
+          .array(z.strictObject({ at: LngLat, radius_m: z.number().min(6).max(60) }))
+          .max(12)
+          .optional(),
+      })
       .optional(),
     vigils: z
       .array(
