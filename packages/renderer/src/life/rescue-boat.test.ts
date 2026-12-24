@@ -7,6 +7,7 @@ import type { MomentOptions } from './moments-host';
 import { bodiesOverlap, type Point } from './occupancy';
 import type { LngLatBounds } from './procession';
 import { RESCUE } from './rescue-boat';
+import { REPAIRS } from './road-repair';
 import { LifeWorld, type LifeEnv, type Mover, type TileLife, type VisibleAgent } from './simulate';
 import { Bubbles, STORM_LINES } from './testing/bubbles';
 import { left } from './testing/continuity';
@@ -253,6 +254,37 @@ describe('its way', () => {
     expect(least).toBeGreaterThan(2.5);
   });
 
+  it('keeps out of where a crew has dug up the street, and nobody digs where it is', () => {
+    const [x, y] = [270, STREET];
+    const { lng, lat } = (([lng, lat]) => ({ lng, lat }))(tileToLngLat(left, at(x, y)));
+    const narrow = { id: 'repairs/x', at: [lng, lat], heading: [1, 0], length: 18, across: [0.6, 4] } as const; // prettier-ignore
+    const site = { x, y: y + 2.3, hx: 1, hy: 0, length: 18, width: 3.4 };
+    const over = (boat: VisibleAgent | undefined) =>
+      !!boat && bodiesOverlap({ ...poseOf(boat), length: VEHICLES.rescueboat.length, width: VEHICLES.rescueboat.width }, site, 0); // prettier-ignore
+    const placed = () => world.narrows.get(narrow.id)?.placed;
+    // It has the street to itself, so the crew waits until it is out of the way.
+    until(5, (boat) => !!boat);
+    expect(until(60, over)).toBeLessThan(60);
+    world.narrows.set(REPAIRS, [narrow]);
+    let waits = 0;
+    const waited = until(120, (boat) => {
+      waits += Number(over(boat));
+      return !!placed();
+    });
+    expect([waits > 5, waited < 120]).toEqual([true, true]);
+    expect(until(120, over)).toBe(Infinity);
+    // One that comes only later finds its way short of it.
+    town();
+    world.narrows.set(REPAIRS, [narrow]);
+    let seen = 0;
+    until(90, (boat) => {
+      seen += Number(!!boat && !!placed());
+      return over(boat);
+    });
+    expect(over(boatIn(see()))).toBe(false);
+    expect(seen).toBeGreaterThan(300);
+  });
+
   it('lies at the curb where the water has sunk, and goes on when it is back', () => {
     until(5, (boat) => !!boat);
     const full = flood;
@@ -306,9 +338,13 @@ it('and whoever drives make room for each other', () => {
 
 describe('what they say to it', () => {
   /** Whatever comes up over anybody in so many s. */
-  const watch = (seconds: number) => {
+  const watch = (seconds: number, each?: (all: VisibleAgent[]) => void) => {
     const bubbles = new Bubbles();
-    for (let s = 0; s < seconds; s += DT) bubbles.look(step(), s);
+    for (let s = 0; s < seconds; s += DT) {
+      const all = step();
+      bubbles.look(all, s);
+      each?.(all);
+    }
     return bubbles;
   };
 
@@ -339,7 +375,16 @@ describe('what they say to it', () => {
 
   it('is only a wave and a smile in a city without the words', () => {
     town({});
-    const { all } = watch(120);
+    let waved = 0;
+    const { all } = watch(120, (agents) => {
+      for (const { hails, fieldLabel, people } of agents) {
+        if (hails) waved++;
+        // Whoever tells sounds apart goes by it.
+        const waves = people?.some(({ pose }) => pose === 'wave');
+        expect(!!hails).toBe(!!waves && !!fieldLabel?.startsWith('Waiting for the rescue boat'));
+      }
+    });
+    expect(waved).toBeGreaterThan(20);
     const of = (label: string) =>
       new Set(all.filter(({ who }) => who.includes(label)).map(({ shows }) => shows));
     expect(of('Waiting for the rescue boat')).toContain('wave');

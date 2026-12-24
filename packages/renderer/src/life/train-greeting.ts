@@ -9,7 +9,7 @@ import { homely } from './errands';
 import { nearestOnSegment } from './folklore-geometry';
 import { nearTracks } from './lifting';
 import type { Point } from './occupancy';
-import type { Call, OutingState, Outings } from './outings';
+import type { Call, Outing, OutingState, Outings } from './outings';
 import { hashString, sample } from './random';
 import type { LifeEnv, Mover } from './simulate';
 import { trainIn, type RunningTrain, type TrackPlace } from './train-motion';
@@ -79,6 +79,7 @@ export type GreetingWorld = {
 type Beside = { track: TrackPlace; side: 1 | -1; at: Point };
 /** Someone who comes out: when, s, and until the end of the train has gone how far, m. */
 type Waver = {
+  looks: Outing['looks'];
   wait: number;
   until: number;
   /** Follows the train, m in the tile: what `Outings` has them turn to. */
@@ -242,15 +243,17 @@ export class TrainGreeting {
       const stop = { to, facing: eye, pace, stay: Infinity };
       // No two alike side by side.
       const paint = SHIRTS[(Math.floor(own(0, 8) * SHIRTS.length) + i) % SHIRTS.length]!;
+      const looks = [{ figure: child ? 'child' : 'adult', paint } as const];
       people.push({
         eye,
+        looks,
         wait: Math.min(WAVING.within * own(i, 9), Math.max(0, spare - WAVING.early)),
         until: spread(WAVING.until, own(i, 10)),
         go: () =>
           outings.send({
             ...{ life, seed: hashString(`${name}/${i}`) >>> 0, from: door },
             ...{ pace: WAVING.home, who: 'neighbor' },
-            looks: [{ figure: child ? 'child' : 'adult', paint }],
+            looks,
             stops: [stop, { ...stop, pose: 'wave' }],
           }),
       });
@@ -277,6 +280,19 @@ export class TrainGreeting {
       if (late || (last && far > one.until)) outings.recall(one.how);
       else if (state === 'there' && !stop && far < WAVING.waves) outings.onward(one.how);
     }
+  }
+
+  /** By their looks, those who are out for a train, and whether it is still to come. */
+  wavers(): Map<Outing['looks'], boolean> {
+    const all = new Map<Outing['looks'], boolean>();
+    for (const { train, spots } of this.passings.values())
+      for (const { track, people } of spots) {
+        const body = trainIn(train, track.life);
+        for (const { how, looks } of people)
+          if (how?.state === 'going' || how?.state === 'there')
+            all.set(looks, how.stop === 0 && nearest(body, how).far >= WAVING.waves);
+      }
+    return all;
   }
 
   clear() {

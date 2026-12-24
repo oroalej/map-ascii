@@ -86,7 +86,7 @@ export type RescueWorld = {
   open(life: TileLife, at: Point, side: number, street: true): boolean;
   /** What stands about, m. */
   fixed(life: TileLife): readonly Body[];
-  /** What a storm has brought down into the street, m. */
+  /** What a storm has brought down into the street, and where it is dug up, m. */
   fallen(life: TileLife): readonly Body[];
   /** Whether a vehicle or somebody on foot is out and about. */
   out(life: TileLife, m: Mover): boolean;
@@ -241,13 +241,7 @@ export class RescueBoat {
     const channel = channelIn(life.geo, life.perMeter, {
       floats: (at) => this.depth(life, at) >= RESCUE.draws,
       deep: (at) => this.depth(life, at) >= RESCUE.deep,
-      fits: (at, heading) =>
-        this.fits(
-          life,
-          at,
-          heading,
-          (fixed ??= [...this.world.fixed(life), ...this.world.fallen(life)]),
-        ),
+      fits: (at, heading) => this.fits(life, at, heading, (fixed ??= this.about(life))),
       ...{ near, seen },
     });
     if (!channel) return false;
@@ -407,6 +401,7 @@ export class RescueBoat {
           ...{ life, seed: boat.seed + boat.trips, from: door, pace: RESCUE.walk, who: 'crew' },
           looks: this.looksOf(came),
           label: 'Waiting for the rescue boat (simulated)',
+          hails: true,
           // They wave from the curb until it is there, and wade out to it.
           stops: [
             { to: call.at, facing: lies, pace: RESCUE.walk, stay: Infinity, pose: 'wave' },
@@ -437,11 +432,15 @@ export class RescueBoat {
     pickup.hails = this.clock + least + (most - least) * sample(seed, Math.floor(this.clock), 177);
     this.world.voices.says(pickup.outing, { profile: 'rescue', act: 'call' }, 'wave');
   }
-  /** Whether it can pull over there: nothing is parked at that curb. */
+  /** All that stands or lies in the streets, m. */
+  private about(life: TileLife): readonly Body[] {
+    return [...this.world.fixed(life), ...this.world.fallen(life)];
+  }
+  /** Whether it can pull over there: nothing is parked or lies at that curb. */
   private lies({ life, channel }: Boat, far: number, side: Side) {
     const at = placeOn(channel, far);
     const place = from(at, at.heading, 0, side * this.moored(at.half));
-    return this.fits(life, place, at.heading, this.world.fixed(life));
+    return this.fits(life, place, at.heading, this.about(life));
   }
   private looksOf(seats: readonly Seat[]) {
     const both = seats.length > 1;

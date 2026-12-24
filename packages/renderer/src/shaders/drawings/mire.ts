@@ -20,8 +20,15 @@ const RUTS = {
   /** Between when after the water has gone they are driven clean, s. */
   worn: [10, 70],
 } as const;
-/** From how much mud on nothing of the street's paint shows through anywhere, and where it all does. */
-export const COVERED = [0.35, 0.75] as const;
+/** From how much mud on nothing that lies on the street shows through anywhere, and where it all does. */
+const COVERED = [0.35, 0.75] as const;
+/** Needs `mireGlsl` before it. */
+export const miredGlsl = /* glsl */ `
+// Whether mud hides what is painted or lies on this character of the ground, where the water stood so deep, m.
+bool mired(float stood, ivec2 at) {
+  return stood > 0.0 && mireAt(stood).x > mix(${COVERED.map(float).join(', ')}, float(cellHash(at) & 255u) / 255.0);
+}
+`;
 
 /** Mud, wet and dry; beside the street it is dimmer, so that one still sees where the street is. */
 const TONES = {

@@ -68,15 +68,16 @@ it('calls the rescue boat once as it comes near, by whoever waves for it', () =>
     ...{ kind: 'boat', vehicle: 'rescueboat', inspectionId: 9, lng: east * METER, lat: 0 },
   });
   const look = { figure: 'adult', paint: 0, lateral: 0, back: 0, flap: 0 } as const;
-  const waiting = (waves: boolean): SoundingAgent => ({
-    ...{ kind: 'person', inspectionId: 7, lng: 0, lat: 0 },
+  const waiting = (waves: boolean, hails = waves): SoundingAgent => ({
+    ...{ kind: 'person', inspectionId: 7, lng: 0, lat: 0, ...(hails && { hails }) },
     people: [{ ...look, ...(waves && { pose: 'wave' as const }) }, look],
   });
   const comes = (t: number) => boat(Math.min(0, t - 40));
   const heard = listen((t) => [comes(t), waiting(true)], 60);
   expect(heard).toEqual([{ name: 'shout', at: 20 }]);
   expect(listen((t) => [comes(t), waiting(false)], 60)).toEqual([]);
-  // Whoever waves at something else calls nobody.
+  // Whoever waves at something else calls nobody, however near the boat is.
+  expect(listen((t) => [comes(t), waiting(true, false)], 60)).toEqual([]);
   expect(listen(() => [waiting(true)], 60)).toEqual([]);
   expect(listen(() => [boat(-40), waiting(true)], 60)).toEqual([]);
 });

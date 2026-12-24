@@ -88,6 +88,8 @@ export type Outing = {
   looks: readonly Partial<PersonLook>[];
   /** What to call them, unless they are just anyone: "… (simulated)". */
   label?: string;
+  /** Whoever of them waves calls the rescue boat. */
+  hails?: true;
 };
 /** How it goes, for whoever sent them: kept up to date for as long as it does. */
 export type OutingState = {
@@ -121,13 +123,14 @@ export type Sent = {
   work?: StreetWork;
   pose?: PersonPose;
   label?: string;
+  hails?: true;
 };
 /** What there is to see of them, where anyone else in their place has this `look`. */
 export function outForAWhile(
   { sent, pause, walked }: Gatherer,
   look: PersonLook,
 ): Partial<VisibleAgent> {
-  const { looks, company, bag, work, label } = sent!;
+  const { looks, company, bag, work, label, hails } = sent!;
   const still = pause > 0;
   const people = looks.map(({ figure, kind, pose = sent!.pose }, i): PersonLook => {
     const one = company?.[i];
@@ -147,6 +150,7 @@ export function outForAWhile(
     ...(bag && { bag }),
     ...(work && { work }),
     ...(label && { fieldLabel: label }),
+    ...(hails && still && sent!.pose === 'wave' && { hails }),
   };
 }
 
@@ -638,7 +642,7 @@ export class Outings {
 
 /** Who comes out of the door, or down from the truck, to go that way. */
 function someone(
-  { life, looks, who, label, stops }: Outing,
+  { life, looks, who, label, hails, stops }: Outing,
   from: Point,
   way: Point[],
   rng: () => number,
@@ -671,6 +675,7 @@ function someone(
       ...(several && { company }),
       ...(stays && { stays }),
       ...(label && { label }),
+      ...(hails && { hails }),
     },
   };
   return person;

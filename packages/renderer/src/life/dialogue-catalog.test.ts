@@ -10,6 +10,9 @@ import { PeddlerCaller } from './peddler-calls';
 import { assignEventCues, eventCheers } from './event-cues';
 import { linesByTopic } from '../festive/bubbles';
 import type { VisibleAgent } from './simulate';
+import { EmojiMemory } from './emoji';
+import { WorksCues } from './works-cues';
+import { WORKS_MOMENTS } from './testing/works-people';
 
 // loadCityPacks reads the packs from disk; this lets targeted runs select the test on dialogue edits.
 import.meta.glob('../../../content/cities/*/dialogue.json');
@@ -29,7 +32,9 @@ const choices = entries.map(({ entry }) => entry);
 /** The scenes of a storm, whose lines are only ever said on request. */
 const STORM = ['heave', 'rescue', 'power'];
 // Event cheers are called out by running events (event-cues.ts), not by street moments.
-const cheers = entries.filter(({ entry }) => entry.kind === 'cheer');
+const cheers = entries.filter(({ entry }) => entry.conditions?.occasions);
+// And these at the street works alone (works-cues.ts).
+const works = entries.filter(({ entry }) => entry.conditions?.works);
 
 it.each(['heat', 'clearing', 'hover'] as const)(
   'excludes sales-only dialogue for the actual buyer in %s',
@@ -103,6 +108,16 @@ it.each(cheers)('$city/$entry.id is called out by each of its events and seasons
     }
     expect(said).toContain(entry.id);
   }
+});
+it.each(works)('$city/$entry.id is said at its moment of the street works', ({ entry }) => {
+  const cues = new WorksCues(undefined, { dialogue: choices }, new EmojiMemory(), true);
+  const said = new Set<string>();
+  for (let clock = 0; clock < 600; clock += 0.5) {
+    const frame = WORKS_MOMENTS[entry.conditions!.works!](clock);
+    cues.show(frame);
+    for (const { speech } of frame.agents) if (speech) said.add(speech.exchangeId);
+  }
+  expect(said).toContain(entry.id);
 });
 it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
   '$city/$entry.id can emit every intended turn with its declared roles and legal context',

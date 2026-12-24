@@ -1,15 +1,19 @@
 import type { ProcessionRoute } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { tileToLngLat } from '../raster/tile-space';
-import { buildsOn, siteOn, SITES } from './construction-sites';
+import { buildsOn, SITES, sitesOn } from './construction-sites';
+import { bodyCorners, PolygonIndex } from './occupancy';
 import { encodeSeasonalPayload, LifeLine } from './geometry';
 import type { TileLife } from './simulate';
 import { eventAlong, TILE, town } from './testing/road-repair';
 
 const DAY = 20_811;
 const ALWAYS = { share: 1 };
+/** The one that a tile has on a day itself. */
+const siteOn = (...[life, day, config, routes]: Parameters<typeof sitesOn>) =>
+  sitesOn(life, day, config, routes)[0];
 /** A day of each of the next buildings: with a share of 1 one follows right after another. */
-const turns = Array.from({ length: 160 }, (_, i) => DAY + i * SITES.days);
+const turns = Array.from({ length: 320 }, (_, i) => DAY + i * SITES.days);
 const places = (life: TileLife, routes: readonly ProcessionRoute[] = []) =>
   turns.flatMap((day) => siteOn(life, day, ALWAYS, routes)?.site ?? []);
 const LIFE = town();
@@ -27,34 +31,55 @@ describe('when a tile has a building going up', () => {
 
   it('is so for the share of all tiles that the pack says, on every day', () => {
     for (const share of [0.1, 0.25])
-      for (let day = DAY; day < DAY + 60; day += 7) {
-        const many = tiles.filter((tile) => buildsOn(tile, day, share)).length;
+      for (let day = DAY; day < DAY + 300; day += 35) {
+        const many = tiles.filter((tile) => buildsOn(tile, day, share).length).length;
         expect(Math.abs(many / tiles.length - share)).toBeLessThan(0.02);
       }
   });
 
   it('is a day further on the next day, and another one after its last', () => {
     for (const tile of tiles.slice(0, 40))
-      for (let day = DAY; day < DAY + 160; day++) {
-        const [today, next] = [buildsOn(tile, day, 0.25), buildsOn(tile, day + 1, 0.25)];
+      for (let day = DAY; day < DAY + 4 * SITES.days; day++) {
+        const [[today, ...more], [next]] = [0, 1].map((i) => buildsOn(tile, day + i, 0.25)) as [ReturnType<typeof buildsOn>, ReturnType<typeof buildsOn>]; // prettier-ignore
+        expect(more).toEqual([]);
         if (today && next && today.turn === next.turn) expect(next.age).toBe(today.age + 1);
-        else if (today) expect(today.age).toBeGreaterThanOrEqual(SITES.days - 1);
+        else if (today) expect(today.age).toBe(SITES.days - 1);
         else if (next) expect(next.age).toBe(0);
       }
   });
 
   it('is at another stage next door', () => {
-    const ages = tiles.flatMap((tile) => buildsOn(tile, DAY, 0.25)?.age ?? []);
-    expect(new Set(ages).size).toBe(SITES.days);
+    const ages = tiles.flatMap((tile) => buildsOn(tile, DAY, 0.25).map(({ age }) => age));
+    const months = Array.from({ length: 6 }, (_, i) => ages.filter((age) => Math.floor(age / 30) === i)); // prettier-ignore
+    for (const { length } of months) expect(Math.abs(length - ages.length / 6)).toBeLessThan(6);
+    const [here, next] = [0, 1].map((x) => buildsOn({ x: 55_800 + x, y: 30_200 }, DAY, 1)[0]!.age);
+    expect(Math.abs(here! - next!)).toBeGreaterThan(20);
+  });
+
+  it('is on one day at the same one, and as far with it, however long it takes', () => {
+    for (const tile of tiles.slice(0, 200)) {
+      const [weeks, ...longer] = [35, SITES.days, 365].map((days) => {
+        const [now] = buildsOn(tile, DAY, 0.25, days);
+        return now && { turn: now.turn, of: now.age / days };
+      });
+      for (const now of longer) {
+        expect(now?.turn).toBe(weeks?.turn);
+        if (weeks) expect(Math.abs(now!.of - weeks.of)).toBeLessThan(1 / 35);
+      }
+    }
+    // Links to these were given out on that day.
+    expect(buildsOn({ x: 55_192, y: 30_265 }, DAY, 0.25, 35)).toEqual([{ turn: 59_058, age: 10 }]);
+    expect(buildsOn({ x: 55_193, y: 30_262 }, DAY, 0.25, 35)).toEqual([{ turn: 59_057, age: 16 }]);
   });
 });
 
 describe('where a building goes up', () => {
   it('stays in one place until it is over, whichever tile of the timeline it is, and then moves', () => {
     const again = town({ tile: { ...TILE, era: 2015 } });
-    const all = Array.from({ length: 90 }, (_, i) => siteOn(LIFE, DAY + i, ALWAYS, [])!);
+    const quick = { share: 1, days: 35 };
+    const all = Array.from({ length: 90 }, (_, i) => siteOn(LIFE, DAY + i, quick, [])!);
     for (const [i, { site, age }] of all.entries()) {
-      expect(siteOn(again, DAY + i, ALWAYS, [])).toEqual({ site, age });
+      expect(siteOn(again, DAY + i, quick, [])).toEqual({ site, age });
       const before = all[i - 1];
       if (age && before) expect(before).toEqual({ site, age: age - 1 });
       else if (before) expect(Math.hypot(site.x - before.site.x, site.y - before.site.y)).toBeGreaterThan(20 * perMeter); // prettier-ignore
@@ -124,5 +149,52 @@ describe('where a building goes up', () => {
     const all = places(LIFE, [eventAlong(1700)]);
     for (const [i, site] of all.entries())
       if (i) expect(apart(site, all[i - 1]!.x, all[i - 1]!.y)).toBeGreaterThan(5);
+  });
+});
+
+describe('on a day that lies ahead', () => {
+  /** What each has on the first day of the next 11 months, a month here being 30 days. */
+  const ahead = (life: TileLife, from: number, config: { share: number; days?: number }) =>
+    Array.from({ length: 12 }, (_, k) => sitesOn(life, from + 30 * k, config, [], from));
+  const PACKS = [{ share: 1 }, { share: 0.6, days: 90 }, { share: 1, days: 14 }];
+  /** Days on which a tile is at all kinds of ages. */
+  const days = Array.from({ length: 12 }, (_, i) => DAY + 37 * i);
+
+  it('has all there are now in their place, a month further each time, and finished they stay', () => {
+    for (const config of PACKS)
+      for (const from of days) {
+        const [now, ...later] = ahead(LIFE, from, config);
+        expect(now).toEqual(sitesOn(LIFE, from, config, []));
+        let before = now!;
+        for (const then of later) {
+          for (const [i, { site, age }] of before.entries())
+            expect(then[i]).toEqual({ site, age: age + 30 });
+          before = then;
+        }
+      }
+  });
+
+  it('has the next one begun meanwhile, none on the land of another', () => {
+    const [long, deep] = SITES.lot;
+    for (const config of PACKS) {
+      const last = days.map((from) => ahead(LIFE, from, config).at(-1)!);
+      expect(Math.max(...last.map((all) => all.length))).toBeGreaterThan(1);
+      for (const all of last) {
+        const index = new PolygonIndex();
+        for (const { site } of all) {
+          const lot = { ...site, x: site.x / perMeter, y: site.y / perMeter, length: long, width: deep }; // prettier-ignore
+          expect(index.hits([lot])).toBe(false);
+          index.add([bodyCorners(lot)]);
+        }
+      }
+    }
+  });
+
+  it('has as many more as get finished until then', () => {
+    const tiles = Array.from({ length: 900 }, (_, i) => ({ x: 55_800 + (i % 30), y: 30_200 + Math.floor(i / 30) })); // prettier-ignore
+    const many = (day: number) =>
+      tiles.flatMap((tile) => buildsOn(tile, day, 0.25, undefined, DAY)).length / tiles.length;
+    for (let k = 0; k < 12; k++)
+      expect(Math.abs(many(DAY + 30 * k) - 0.25 * (1 + k / 6))).toBeLessThan(0.02);
   });
 });

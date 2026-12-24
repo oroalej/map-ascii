@@ -80,8 +80,8 @@ export const WORKS = {
   building: 0xb4bcc8,
   crane: 0xffc62e,
 } as const;
-/** How far a crane's jib sticks out behind its mast, and over the site, m. */
-export const JIB = { back: 6, out: 20 } as const;
+/** How far a crane's jib sticks out behind its mast, and over the site, how high up and how thick it is, m. */
+export const JIB = { back: 6, out: 20, up: 22, thick: 1.4 } as const;
 /**
  * From how many meters a character on whoever moves is drawn with less in it, smaller, as a mark of
  * a character or two, and as one: what the drawings by hand (drawings/stamps.ts `ARTS`) have in turn.

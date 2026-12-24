@@ -23,7 +23,7 @@ type Car = { engine: Engine; tries: number; next: number };
 /** Whom the flood holds up: the car that dies in it, and those who wait for the rescue boat. */
 export class Stranded {
   private cars = new Map<number, Car>();
-  /** Those who have called the boat, for as long as they wave. */
+  /** Those who have called the boat, for as long as they wave for it. */
   private called = new Set<number>();
 
   /** What is heard of them at `now` (s). */
@@ -33,11 +33,11 @@ export class Stranded {
     const called: typeof this.called = new Set();
     const boat = s.agents.find(({ vehicle }) => vehicle === 'rescueboat');
     for (const agent of s.agents) {
-      const { engine, inspectionId: id, people } = agent;
+      const { engine, inspectionId: id, hails } = agent;
       if (id === undefined) continue;
       const hear = (name: ShotName) => void out.push(...heardAt(s, agent, name));
       if (engine) cars.set(id, goesOn(engine, this.cars.get(id), now, hear));
-      if (!boat || !people?.some(({ pose }) => pose === 'wave')) continue;
+      if (!boat || !hails) continue;
       const before = this.called.has(id);
       if (!before && metersBetween(agent, boat) > HAIL_M) continue;
       if (!before) hear('shout');

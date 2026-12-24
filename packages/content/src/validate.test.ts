@@ -254,8 +254,12 @@ describe('loadCityPacks', () => {
             e.conditions?.goods?.includes(goods) && !e.conditions?.weather && !e.conditions?.event,
         ),
       ).toHaveLength(2);
-    expect(cheers.length).toBeGreaterThanOrEqual(6);
+    expect(cheers.length).toBeGreaterThanOrEqual(14);
     expect(cheers.every((e) => e.delivery === 'utterance')).toBe(true);
+    // One line for each moment of the street works that has any.
+    const works = cheers.flatMap((e) => e.conditions?.works ?? []);
+    expect(works).toHaveLength(8);
+    expect(new Set(works).size).toBe(8);
     expect(speech!.exchanges).toHaveLength(
       legacy.length + peddlers.length + cheers.length + storm.length,
     );
