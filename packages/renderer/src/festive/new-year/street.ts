@@ -7,6 +7,7 @@ import { HUES, type Shot } from './bursts';
 import type { Doings } from './clock';
 import {
   cheer,
+  CHEERS,
   fruitTable,
   gathered,
   joyOf,
@@ -18,9 +19,20 @@ import {
 } from './family';
 import type { OnStage } from './ground';
 import type { Site } from './sites';
-import { blank, one } from './people';
+import { blank, isUp, one } from './people';
 import { DRY } from '../weather';
-import { brolly, burnsIn, isKept, leaning, steam, stopsAt, tarp, type Weather } from './wet';
+import {
+  brolly,
+  burnsIn,
+  isKept,
+  isUnder,
+  leaning,
+  shine,
+  steam,
+  stopsAt,
+  tarp,
+  type Weather,
+} from './wet';
 import {
   burning,
   firecrackers,
@@ -105,19 +117,16 @@ export function family({ stage, doings, frame, onto, called }: Scene, site: Site
   const mood: Mood = { loud: Math.min(1, 0.25 + streets + joy + call), jumps: jumpsFor(midnight, heard) }; // prettier-ignore
   const sparkles = streets >= 0.05 && frame.night >= 0.4;
   if (isGone(stage)) return;
-  if (stage.wide > DOTS)
-    return dots(
-      stage,
-      own,
-      x,
-      y,
-      sparkles && lit && act !== 'table' && burnsIn(own, age, doings) > 0.4,
-      cover > sample(seed, 6, 326),
-    );
+  if (stage.wide > DOTS) {
+    const fire = sparkles && lit && act !== 'table' && burnsIn(own, age, doings) > 0.4;
+    if (cover <= sample(seed, 6, 326)) return dots(stage, own, x, y, fire);
+    return canopies(stage, seed, x, y, fire, isUp(mood.jumps, sample(seed, 7, 326)));
+  }
   // The fire is in their middle, on ground that is dark and empty round all of them.
   const table = act === 'table' && frame.night > 0.5;
   const out = Math.max(shared ? 5.6 : 5, stage.wide * 5);
   blank(stage, x, y, out + 1.2 + stage.wide * 2);
+  if (doings.wet > 0 && frame.night > 0.4) shine(stage, x, y, out + 1.2 + stage.wide, doings.wet);
   if (table) {
     fruitTable(stage, seed, x, y, along, 4.6);
     // Most of it is under canvas then.
@@ -136,34 +145,45 @@ export function family({ stage, doings, frame, onto, called }: Scene, site: Site
   // Whoever is out can be told from the dark.
   if (frame.night > 0.4) stage.glow(x, y, out + 4, 0xffd6a4, 0.85);
   const people = gathered(seed, shared ? 6 : 4, x, y, away, out - 0.4 - 0.7 * cover, shared ? 1.7 : 1.45); // prettier-ignore
-  for (const [i, each] of people.entries()) member(stage, each, i, mood, doings);
+  // Umbrellas come last, since they are over what the others hold.
+  for (const under of cover > 0 ? [false, true] : [false])
+    for (const [i, each] of people.entries())
+      if (isUnder(each.own, doings) === under) member(stage, each, i, mood, doings);
   if (call > 0) rings(stage, x, y, frame.time, call);
-  // What the rain takes from midnight's light they make up for in noise.
-  else if (joy * cover > 0) cheer(stage, x, y, frame.time + (seed % 7) / 5, out + 0.5, out + 6, joy * cover); // prettier-ignore
-  // Where no fire burns, one of the children draws circles of light.
+  else {
+    // What the rain takes of the night's light they make up for in noise: now and then, and all at midnight.
+    const turns = (frame.time + (seed % 41)) * CHEERS;
+    const noisy = streets > 0.05 && sample(seed, Math.floor(turns) & 0xffff, 327) < 0.3 * streets;
+    const loud = cover * Math.max(joy, noisy ? 0.7 : 0);
+    if (loud > 0) cheer(stage, x, y, turns, out + 0.5, out + 6, loud);
+  }
+  // Where no fire burns, one of the children draws circles of light. No sparkler burns in the rain.
   const child = people.find((each) => each.child);
   const burns = lit && !table && (act === 'fountain' || act === 'wheel');
-  if (!sparkles || !child || burns || isKept(child.own, doings)) return;
+  if (!sparkles || !child || burns || cover > sample(child.own, 1, 327)) return;
   const reach = 0.7 + stage.wide * 1.2;
   sparkler(stage, child.own, child.x + Math.cos(child.angle) * reach, child.y + Math.sin(child.angle) * reach); // prettier-ignore
 }
 
 /** From farther up than this, m a character, a family is its fire, and two who stand by it. */
 const DOTS = 2.4;
-function dots(stage: Stage, own: number, x: number, y: number, lit: boolean, wet: boolean) {
-  if (wet) {
-    blank(stage, x, y, stage.wide * 2.2);
-    gleam(stage, x, y, stage.wide * 2, 0xffc890, 0.4);
-    for (const n of [-1, 1]) brolly(stage, own + n, x + n * stage.wide, y, false, DRY);
-    if (lit) twinkle(stage, own, x, y, 0xffc24a, 1);
-    return;
-  }
+function dots(stage: Stage, own: number, x: number, y: number, lit: boolean) {
   if (!lit) return;
   blank(stage, x, y, stage.wide * 2.6);
   gleam(stage, x, y, stage.wide * 2, 0xffb050, 0.5);
   fountain(stage, 0, x, y, 1, 1);
   one(stage, own, x - stage.wide * 2, y, 0, false);
   one(stage, own + 5, x + stage.wide * 2, y, 0, false);
+}
+
+/** The same in the rain: three umbrellas close together in the light of a door. */
+function canopies(stage: Stage, own: number, x: number, y: number, lit: boolean, up: boolean) {
+  const { wide, tall } = stage;
+  blank(stage, x, y, wide * 4);
+  gleam(stage, x, y, wide * 2, 0xffc890, 0.4);
+  for (const [n, col] of [-2.4, 0.6, -0.9].entries())
+    brolly(stage, own + n, x + col * wide, y + (n >> 1) * tall, up, DRY);
+  if (lit) twinkle(stage, own, x + 0.5 * wide, y - tall, 0xffc24a, 1);
 }
 
 /** How long a string laid out in a street is, m. */

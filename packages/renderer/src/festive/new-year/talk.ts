@@ -55,11 +55,12 @@ export function talk(
   const here = speakers(frame, doings, sites, ground);
   const atPlace = (one: Speaker) => lngLatOf(one, frame, ground);
   const dark = night > 0.5 && doings.streets > 0.05;
+  const starry = dark && isClear(doings);
 
   // The latest click first.
   for (const { what, x, y, own, age, dud } of visitor.now(time).reverse()) {
     if (age < UP) {
-      const called = what === 'horns' && { topic: 'new-year' as const, turn: dark ? own : 0 };
+      const called = what === 'horns' && { topic: 'new-year' as const, turn: starry ? own : 0 };
       say(
         `${own}`,
         lngLatOf({ x, y }, frame, ground),
@@ -69,7 +70,7 @@ export function talk(
     if (age < AFTER || age > AFTER + UP) continue;
     const by = nearest(here, x, y, NEAR / ground.meters);
     // Whoever blew a horn is answered by a horn.
-    if (by) say(`${own}/by`, atPlace(by), what === 'horns' ? { mood: 'music' } : { topic: 'new-year', turn: dark ? own : 0 }); // prettier-ignore
+    if (by) say(`${own}/by`, atPlace(by), what === 'horns' ? { mood: 'music' } : { topic: 'new-year', turn: starry ? own : 0 }); // prettier-ignore
   }
 
   const { midnight } = doings;
@@ -92,6 +93,9 @@ export function talk(
   return out;
 }
 
+/** In the rain there is no sky to praise. */
+const isClear = ({ cover }: Doings) => cover < 0.5;
+
 /** What one of them says of what goes on where they are. */
 function saying(
   { site, seed }: Speaker,
@@ -102,7 +106,7 @@ function saying(
 ): Said {
   // prettier-ignore
   const { midnight, swept, stalls } = doings;
-  const line = { topic: 'new-year' as const, turn: dark ? n : 0 };
+  const line = { topic: 'new-year' as const, turn: dark && isClear(doings) ? n : 0 };
   if (!site) return n % 2 ? line : { mood: dark ? 'party' : 'music' };
   if (sweptAt(site, swept) % 1 > 0 && doings.cover < 0.5) return { mood: 'working' };
   if (stalls > 0.5 && isStall(site)) return { mood: n % 2 ? 'music' : 'gift' };

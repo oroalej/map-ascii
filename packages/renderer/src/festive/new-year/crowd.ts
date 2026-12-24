@@ -7,12 +7,12 @@ import { isGone } from '../../scenes/people';
 import type { Stage } from '../../scenes/stage';
 import type { FestiveFrame, LngLat } from '../types';
 import type { Shot } from './bursts';
-import { cheer, joyOf, jumpsFor, LANDS } from './family';
+import { cheer, CHEERS, joyOf, jumpsFor, LANDS } from './family';
 import { groundOf, placeOf } from './ground';
 import { litterOf, stall } from './morning';
 import { blank, isUp, one, roomFor } from './people';
 import { fountain, wheel } from './sparks';
-import { brolly, burnsIn, coatOf, isUnder, leaning, steam } from './wet';
+import { brolly, burnsIn, coatOf, isUnder, leaning, shine, steam } from './wet';
 import { rocketOf, ROCKET_LASTS, type Scene } from './street';
 
 /** Nobody is nearer to the middle than this share of the way out. */
@@ -89,7 +89,7 @@ export function crowds(scene: Scene) {
   const { stage, frame, doings, onto, called } = scene;
   const { time, season, night } = frame;
   const { crowd, streets, midnight, cover, gale } = doings;
-  const stays = crowd * (1 - 0.2 * cover - 0.3 * gale);
+  const stays = crowd * (1 - 0.1 * cover - 0.2 * gale);
   const { meters } = groundOf(frame);
   for (const [own, { at, radius_m: radius }] of (season?.revels?.gathers ?? []).entries()) {
     const [px, py] = placeOf(at);
@@ -101,6 +101,7 @@ export function crowds(scene: Scene) {
     }
     // Their own ground, dark and empty, so that one can tell them from it.
     if (crowd > 0) blank(stage, x, y, radius * EMPTY);
+    if (crowd > 0 && night > 0.4) shine(stage, x, y, radius * EMPTY, doings.wet);
     if (night > 0.4) {
       // Lamps, and phones held up.
       stage.glow(x, y, radius * 1.9, 0xffd6a4, 0.95 * crowd);
@@ -136,13 +137,13 @@ export function crowds(scene: Scene) {
     // Over all their heads.
     for (const { mine, mx, my, up } of roofs) brolly(stage, mine, mx, my, up, doings);
     const joy = joyOf(midnight) * cover;
-    if (joy > 0) cheer(stage, x, y, time, radius * EMPTY + 1, radius * 1.9, joy);
+    if (joy > 0) cheer(stage, x, y, time * CHEERS, radius * EMPTY + 1, radius * 1.9, joy);
   }
 }
 
 /** Whether one has room for an umbrella: of so many side by side, every other one. */
 const hasRoom = ({ wide, tall }: Stage, dx: number, dy: number) => {
-  const [across, down] = wide > 1.25 ? [2, 1] : [5, 2];
+  const [across, down] = wide > 1.25 ? [3, 1] : [5, 2];
   const row = Math.round(dy / Math.max(DOWN, tall));
   if (row % down) return false;
   const at = (((dx / wide + ((row / down) & 1) * across * 0.5) % across) + across) % across;

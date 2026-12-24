@@ -47,28 +47,33 @@ export function cheer(
   stage: Stage,
   x: number,
   y: number,
-  time: number,
+  /** How many there have been, and how far the last has got. */
+  turns: number,
   from: number,
   far: number,
   joy: number,
 ) {
   const { wide, tall } = stage;
   if (wide > 2) return;
-  const out = (((time * CHEERS) % 1) + 1) % 1;
+  const out = turns % 1;
   const radius = from + (far - from) * out;
   if (!stage.sees(x, y, radius)) return;
-  const ink = dimmed(0xffd23c, 1 - 0.85 * joy * (1 - out));
+  const [least, most] = [Math.max(0, radius - tall) ** 2, (radius + tall) ** 2];
+  // Bright round them, and so dim farther out that no place blinks where two of them meet.
+  const ink = dimmed(0xffd23c, 1 - joy * Math.max(0.42 * (1 - out * 0.5), 1 - 1.3 * out));
   for (let row = Math.floor((y - radius) / tall); row <= (y + radius) / tall; row++)
     for (let col = Math.floor((x - radius) / wide); col <= (x + radius) / wide; col++) {
       const [dx, dy] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
-      const away = Math.hypot(dx, dy) || 1;
+      const square = dx * dx + dy * dy;
+      if (square < least || square > most) continue;
+      const away = Math.sqrt(square) || 1;
       // Each character has it once as it goes by, and only where nothing else is.
       const thick = (Math.abs(dx) * wide + Math.abs(dy) * tall) / away / 2;
       if (Math.abs(away - radius) < thick && stage.isFree(col, row)) stage.set(col, row, arcOf(Math.atan2(dy, dx)), ink, On.lit); // prettier-ignore
     }
 }
 /** How many a second. */
-const CHEERS = 0.4;
+export const CHEERS = 0.4;
 
 /** How far the sound of a whole group goes, m, and in how many rings, so many a second. */
 const FAR = 6.5,

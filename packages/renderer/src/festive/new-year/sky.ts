@@ -124,21 +124,24 @@ export class Sky {
     for (const shot of waiting) {
       // None hides a crowd one can make out.
       const hides = crowds.some(({ at: [x, y], radius_m }) => Math.hypot(x - shot.x, y - shot.y) * ground.meters < radius_m + shot.radius); // prettier-ignore
-      this.let(soaked(shot, weather), ground, hides ? 0 : most, wide < AMONG, fresh ? LATE : SOON);
+      this.let(shot, weather, ground, hides ? 0 : most, wide < AMONG, fresh ? LATE : SOON);
     }
     return [...this.up.values()];
   }
 
   /** Lets one in if there is room for all of it. */
   private let(
-    shot: Shot,
+    raw: Shot,
+    weather: FestiveFrame['weather'],
     { left, top, right, bottom, meters }: Ground,
     most: number,
     among: boolean,
     soon: number,
   ) {
-    const { id, x, y, radius, age } = shot;
+    const { id, x, y, age } = raw;
     if (age > soon || this.up.has(id) || this.refused.has(id)) return;
+    const shot = soaked(raw, weather);
+    const { radius } = shot;
     if (this.refused.size > KNOWN) this.refused.clear();
     this.refused.add(id);
     // Most of it is on the screen.

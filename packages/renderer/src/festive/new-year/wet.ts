@@ -29,7 +29,7 @@ const goesOut = (own: number) => GOES_OUT[0] + GOES_OUT[1] * sample(own, 1, 381)
 export const burnsIn = (own: number, age: number, weather: Weather) =>
   1 - isDoused(own, weather) * ease(-1.4, 0, age - goesOut(own));
 /** Fewer have anything lit at all, 0-1: the others leave it in its box. */
-const KEPT = [0.3, 0.5] as const;
+const KEPT = [0.25, 0.25] as const;
 export const isKept = (own: number, { cover, gale }: Weather) =>
   sample(own, 2, 381) < KEPT[0] * cover + KEPT[1] * gale;
 
@@ -117,12 +117,12 @@ export function brolly(
       return stage.set(col + 1, row, ')', lit, on);
     }
     // Now and then a gust turns one inside out.
-    const blown = gale > 0.5 && (stage.beat(0.6, sample(own, 8, 381)) & 7) === 0;
+    const blown = gale > 0.5 && (stage.beat(0.6, sample(own, 8, 381)) & 15) === 0;
     const rows = blown ? BLOWN : up ? RAISED : ROOFS;
     const left = col - rows[0]!.length / 2 + 1;
     for (const [down, glyphs] of rows.entries())
       for (let n = 0; n < glyphs.length; n++)
-        stage.set(left + n, row + down, glyphs[n]!, down ? mix(lit, 0, 0.24) : mix(lit, 0xffffff, 0.14), on); // prettier-ignore
+        stage.set(left + n, row + down, glyphs[n]!, down ? mix(lit, 0, 0.12) : mix(lit, 0xfff0d8, 0.28), on); // prettier-ignore
   });
 }
 
@@ -196,3 +196,19 @@ export const stopsAt = (own: number, long: number, weather: Weather) =>
 /** The raincoat of one without an umbrella, if they have one. */
 export const coatOf = (own: number, weather: Weather) =>
   sample(own, 10, 381) < raincoatsOf(weather) ? RAINCOATS[own % RAINCOATS.length]! : undefined;
+
+const SHINE: Ink = 0xffbe70;
+/** The lamps' light in the wet ground round those who are out, `radius` m each way: short streaks of it. */
+export function shine(stage: Stage, x: number, y: number, radius: number, wet: number) {
+  if (wet < 0.3 || stage.wide > 2.6) return;
+  const { wide, tall } = stage;
+  for (let row = Math.floor((y - radius) / tall); row <= (y + radius) / tall; row++)
+    for (let col = Math.floor((x - radius) / wide); col <= (x + radius) / wide; col++) {
+      const off =
+        (((col + 0.5) * wide - x) ** 2 + ((row + 0.5) * tall - y) ** 2) / (radius * radius);
+      // Two next to each other at least, or it would be but dots.
+      const grain = stage.grain(col >> 1, row, 383);
+      if (off >= 1 || grain > 0.2 * wet * (1.15 - off)) continue;
+      stage.set(col, row, grain < 0.05 ? '=' : '-', dimmed(SHINE, 0.42 + 0.4 * off), On.land);
+    }
+}
