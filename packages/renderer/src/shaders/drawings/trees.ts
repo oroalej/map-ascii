@@ -235,7 +235,7 @@ void main() {
   v_turned = own ? dyeOf(u_dyes[tree.kind].y) * day : v_mid;
   v_year = now.yzw;
   if (grassy) {
-    float dry = 0.9 * strawOn(ground, ${float(DRIES.weeds)});
+    float dry = 0.9 * strawOn(u_meterOrigin + (trunk + u_shift) / u_cell * u_meterStep, ${float(DRIES.weeds)});
     v_lit = strawed(v_lit * (1.0 - 0.3 * dry), dry);
     v_mid = strawed(v_mid * (1.0 - 0.3 * dry), dry);
     v_deep = strawed(v_deep * (1.0 - 0.3 * dry), dry);
