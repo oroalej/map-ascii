@@ -13,11 +13,11 @@ import type { TileLife } from './simulate';
 
 export const SPOT = {
   /** How long a branch is, m: that much of its crown's radius, in between these. */
-  length: [3.8, 5.5],
-  share: [0.85, 1.2],
+  length: [5.2, 7],
+  share: [1.2, 1.5],
   /** How wide its leaves are, as a share of its length, and in between these, m. */
   leafy: 0.45,
-  width: [2, 2.6],
+  width: [2.3, 3],
   /** How far it is turned out of the way of the street, rad. */
   slant: [0.2, 0.6],
   /** So much of the street stays free beside it, and so much of it is in the way, m. */
@@ -37,9 +37,9 @@ export const SPOT = {
   upwind: 2,
   /** How far beside the street it is laid, from the curb to its leaves, and how far on along it, m. */
   beside: [0.7, 1.4, 0.2, 2.2],
-  on: [6, 7.5, 9, 5, 11, 13],
+  on: [7, 8.5, 10, 6, 11.5, 13],
   /** Those who drag it have so much room between them and its middle, besides half of its length, m. */
-  arm: 0.5,
+  arm: 0.8,
 } as const;
 
 /** A tree beside a street, and the street there, which has the tree on its right. */
@@ -138,6 +138,8 @@ export function spotFor(tree: RoadTree, wind: Point, ground: SpotGround): Spot |
     // Rather by the curb, and out in the lane where crowns hang over that.
     for (const right of [near, (near + most) / 2, most, (near + least) / 2, least]) {
       const land = { ...beside(street, heading, 0, right), hx: twigs.x, hy: twigs.y };
+      // The wind that breaks it off carries it, and never lets it fly the other way.
+      if ((land.x - tree.at.x) * wind.x + (land.y - tree.at.y) * wind.y < 0) continue;
       if (!ground.lies({ ...land, length, width: width * SPOT.firm }, false)) continue;
       // It cannot fall through the house the tree is behind.
       const far = Math.hypot(land.x - tree.at.x, land.y - tree.at.y);

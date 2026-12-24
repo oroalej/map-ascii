@@ -41,9 +41,14 @@ export const BRANCHES = {
   zoom: 17,
   near: 10,
   far: 80,
-  /** How long it hangs on until the street under it is clear, s; how long it falls. */
+  /** How long it hangs on until the street under it is clear, s. */
   hangs: 30,
-  falls: 0.8,
+  /** For how long it cracks, and how much of its length sags out of the crown by then; how long it
+   * falls; and for how long it still rocks where it has hit the street, s. */
+  cracks: 1.3,
+  sags: 0.4,
+  falls: 1.15,
+  rocks: 0.6,
   /** Whom it startles as it comes down: those within so many m, and so many of them. */
   startles: [8, 3],
   /** After so many s the neighbors come, from so far, m; how fast, and how fast they drag, m/s. */
@@ -51,6 +56,8 @@ export const BRANCHES = {
   reach: 45,
   walk: 1.4,
   drag: 0.5,
+  /** How long each of their pulls takes, s. */
+  tugs: 1.5,
   /** They take hold for so many s first; and once it lies there, they look at it for a while. */
   grip: 1.4,
   rests: 3,
@@ -68,7 +75,7 @@ export type FallenBranch = {
   width: number;
   /** What tells it from others. */
   seed: number;
-  /** How far down it is, 0-1; from 1 on it lies on the ground. */
+  /** How far down it is, 0-1: 0 for as long as it hangs on by a strip; from 1 on it lies on the ground. */
   fallen: number;
   /** How dry its leaves are by now, 0-1. */
   withered: number;
@@ -105,10 +112,10 @@ type Branch = Lying & {
   crown: number;
   spot: Spot;
   /**
-   * It `hangs` until the street under it is clear, `falls`, and `lies` there; neighbors are `called`,
-   * and `haul` it off; and it `withers`, wherever it is by then.
+   * It `hangs` until the street under it is clear, `cracks`, `falls`, and `lies` there; neighbors are
+   * `called`, and `haul` it off; and it `withers`, wherever it is by then.
    */
-  phase: 'hangs' | 'falls' | 'lies' | 'called' | 'haul' | 'withers';
+  phase: 'hangs' | 'cracks' | 'falls' | 'lies' | 'called' | 'haul' | 'withers';
   /** For how long, s. */
   since: number;
   withered: number;
@@ -124,6 +131,30 @@ type Branch = Lying & {
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const between = ([from, to]: readonly [number, number], share: number) =>
   from + (to - from) * share;
+
+/** Where it is just now, and how it lies there. */
+function poseOf({ phase, since, spot: { land, length }, x, y, hx, hy }: Branch): Lying {
+  const turned = (by: number) => {
+    const [cos, sin] = [Math.cos(by), Math.sin(by)];
+    return { hx: hx * cos - hy * sin, hy: hy * cos + hx * sin };
+  };
+  if (phase === 'cracks') {
+    // Its twigs sag out of the crown, and it shakes the more, the less it holds.
+    const gone = Math.min(1, since / BRANCHES.cracks) ** 2;
+    const out = BRANCHES.sags * length * gone;
+    return { x: x + hx * out, y: y + hy * out, ...turned(0.16 * gone * Math.sin(21 * since)) };
+  }
+  if (phase === 'falls') {
+    // It gathers speed, until its leaves brake it, and swings round with the wind.
+    const down = since / BRANCHES.falls;
+    const share = down * down * (2 - down);
+    const turn = Math.atan2(hx * land.hy - hy * land.hx, hx * land.hx + hy * land.hy);
+    return { x: x + (land.x - x) * share, y: y + (land.y - y) * share, ...turned(turn * share) };
+  }
+  // Its twigs give as they hit the street, and swing back.
+  const rocks = phase === 'lies' && since < BRANCHES.rocks;
+  return { x, y, ...turned(rocks ? 0.4 * Math.exp(-6 * since) * Math.sin(14 * since) : 0) };
+}
 
 export class Branches {
   private readonly live: Branch[] = [];
@@ -219,11 +250,12 @@ export class Branches {
     { at: tree, radius: crown, seed }: RoadTree,
     spot: Spot,
   ) {
-    const { land, street, heading } = spot;
+    const { land, street, heading, length } = spot;
     const id = `storm-branch:${seed}:${Math.round(this.clock)}`;
-    // It hangs at the rim of the crown, on the side where it will fall.
+    // All of it is still under the crown, its twigs out on the side where it will fall.
     const far = dist(tree, land) || 1,
-      out = Math.min(1, crown / far);
+      out = Math.max(0, 0.95 * crown - length / 2);
+    const [hx, hy] = [(land.x - tree.x) / far, (land.y - tree.y) / far];
     this.live.push({
       ...{
         id,
@@ -238,10 +270,7 @@ export class Branches {
         withered: 0,
         held: 0,
       },
-      x: tree.x + (land.x - tree.x) * out,
-      y: tree.y + (land.y - tree.y) * out,
-      hx: land.hx,
-      hy: land.hy,
+      ...{ x: tree.x + hx * out, y: tree.y + hy * out, hx, hy },
       narrow: {
         id,
         at: this.lngLat(life, street),
@@ -292,17 +321,23 @@ export class Branches {
     const at = { x: branch.x * life.perMeter, y: branch.y * life.perMeter };
     if (!this.world.owns(life, at) || !this.view(life, BRANCHES.far)(at)) return false;
     branch.since += dt;
+    const clear = () => this.world.empty(life, spot.land, spot.length / 2 + 0.6);
     switch (branch.phase) {
       case 'hangs': {
         const way = this.world.narrows.get(branch.id);
         if (way?.fits === false) return false;
-        if (way?.placed && this.world.empty(life, spot.land, spot.length / 2 + 0.6))
-          this.becomes(branch, 'falls');
+        if (way?.placed && clear()) this.becomes(branch, 'cracks');
         if (branch.since < BRANCHES.hangs) return true;
         // The street was never clear, and the tree still has it.
         this.spent.get(life.geo)?.set(branch.index, this.clock + BRANCHES.again.none);
         return false;
       }
+      case 'cracks':
+        // It holds on a little longer if somebody has walked under it.
+        if (branch.since < BRANCHES.cracks || !clear()) return true;
+        Object.assign(branch, poseOf(branch));
+        this.becomes(branch, 'falls');
+        return true;
       case 'falls':
         if (branch.since < BRANCHES.falls) return true;
         Object.assign(branch, spot.land);
@@ -341,7 +376,7 @@ export class Branches {
     const { life, seed, spot } = branch;
     const shirt = (k: number) =>
       SHIRT_PAINTS[Math.floor(sample(seed, k, 136) * SHIRT_PAINTS.length)]!;
-    const two = [-0.5, 0.5].map((lateral, k) => ({ lateral, back: 0, paint: shirt(k) }));
+    const two = [-0.9, 0.9].map((lateral, k) => ({ lateral, back: 0, paint: shirt(k) }));
     // The third has no room at its butt, and keeps the rain off them.
     const canopy = Math.floor(sample(seed, 2, 136) * UMBRELLA_PAINTS.length);
     const third = {
@@ -349,7 +384,10 @@ export class Branches {
       ...(rain > 0.25 && { figure: 'umbrella' as const, paint: UMBRELLA_PAINTS[canopy]! }),
     };
     const { land, rest, way, length } = spot;
-    const drags = { pace: BRANCHES.drag, work: 'haul', underway: 'haul', backward: true } as const;
+    const drags = {
+      ...({ work: 'haul', underway: 'haul', backward: true } as const),
+      ...{ pace: BRANCHES.drag, tugs: BRANCHES.tugs },
+    };
     // Along the roadside it trails behind them: where it comes to lie is still ahead at first.
     const behind = { x: way[0].x + length * rest.hx, y: way[0].y + length * rest.hy };
     branch.outing = this.world.outings.send({
@@ -406,7 +444,8 @@ export class Branches {
     const { spot } = branch;
     const arm = spot.length / 2 + SPOT.arm;
     const far = dist(outing, branch);
-    const taut = Math.min(far - arm, 3 * BRANCHES.drag * dt);
+    // Its twigs drag behind: it doesn't set off or stop as suddenly as they do.
+    const taut = Math.min((far - arm) * Math.min(1, 6 * dt), 3 * BRANCHES.drag * dt);
     if (taut <= 0) return;
     [branch.hx, branch.hy] = [(branch.x - outing.x) / far, (branch.y - outing.y) / far];
     branch.x -= branch.hx * taut;
@@ -427,7 +466,7 @@ export class Branches {
     return this.live
       .filter((one) => one.life === life && one.narrow && one.phase !== 'hangs')
       .map(({ phase, spot, ...one }) => {
-        const { x, y, hx, hy } = phase === 'falls' ? spot.land : one;
+        const { x, y, hx, hy } = phase === 'cracks' || phase === 'falls' ? spot.land : one;
         return { x, y, hx, hy, length: spot.length, width: spot.width * SPOT.firm };
       });
   }
@@ -445,17 +484,9 @@ export class Branches {
         admitted.push(this.agentOf(branch));
   }
   private agentOf(branch: Branch): VisibleAgent {
-    const { life, seed, spot, phase, withered, tree, crown } = branch;
-    const fallen = phase === 'falls' ? branch.since / BRANCHES.falls : 1;
-    // It gathers speed on its way down, and turns.
-    const down = fallen ** 2;
-    const twist = (1 - down) * (sample(seed, 0, 138) < 0.5 ? -0.9 : 0.9);
-    const at = {
-      x: branch.x + (spot.land.x - branch.x) * (phase === 'falls' ? down : 0),
-      y: branch.y + (spot.land.y - branch.y) * (phase === 'falls' ? down : 0),
-    };
-    const hx = branch.hx * Math.cos(twist) - branch.hy * Math.sin(twist),
-      hy = branch.hx * Math.sin(twist) + branch.hy * Math.cos(twist);
+    const { life, seed, spot, phase, since, withered, tree, crown } = branch;
+    const fallen = phase === 'cracks' ? 0 : phase === 'falls' ? since / BRANCHES.falls : 1;
+    const { hx, hy, ...at } = poseOf(branch);
     const [lng, lat] = this.lngLat(life, at);
     return {
       ...{ kind: 'vehicle', prop: 'branch', lng, lat, flap: 0, drawSeed: drawSeedOf(seed, 0) },

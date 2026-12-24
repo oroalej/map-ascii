@@ -20,7 +20,8 @@ export class Branches {
     const known: typeof this.known = new Map();
     for (const agent of s.agents) {
       const { branch } = agent;
-      if (!branch) continue;
+      // It is heard as it breaks, not as it shakes.
+      if (!branch?.fallen) continue;
       let one = this.known.get(branch.seed);
       // One that lies there already has come down unheard.
       if (!one && branch.fallen < 1) out.push(...heardAt(s, agent, 'limbFall'));

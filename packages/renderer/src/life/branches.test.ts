@@ -213,7 +213,12 @@ describe('where it lands', () => {
     // Not against the wind, unless it hangs over the street anyway.
     const far = one({ at: { x: 100, y: 214 } });
     expect(spotFor(far, { x: 0, y: 1 }, free)).toBeUndefined();
-    expect(spotFor(one({ at: { x: 100, y: 206 } }), { x: 0, y: 1 }, free)).toBeDefined();
+    const [over, wind] = [
+      { x: 100, y: 206 },
+      { x: 0.6, y: 0.8 },
+    ];
+    const { land } = spotFor(one({ at: over }), wind, free)!;
+    expect((land.x - over.x) * wind.x + (land.y - over.y) * wind.y).toBeGreaterThan(0);
   });
 
   it('keeps clear of junctions, crowns, parked cars and walls', () => {
@@ -267,10 +272,16 @@ describe('a branch', () => {
     expect(branches()).toHaveLength(0);
     placed = true;
     blow(0.5, still);
+    // Its tree shakes first, with the branch still under the crown but for its twigs.
+    const [cracks] = branches();
+    expect(cracks!.branch!.fallen).toBe(0);
+    const { x, y } = placeOf(cracks!);
+    expect(Math.hypot(x - 100, y - 212)).toBeLessThan(5);
+    blow(BRANCHES.cracks, still);
     const [falling] = branches();
     expect(falling!.branch!.fallen).toBeGreaterThan(0);
     expect(falling!.branch!.fallen).toBeLessThan(1);
-    blow(1, still);
+    blow(BRANCHES.falls, still);
     const lying = branches()[0]!;
     expect(lying.branch).toMatchObject({ fallen: 1, withered: 0 });
     const from = placeOf(lying);
@@ -328,6 +339,28 @@ describe('a branch', () => {
     // The tree has done with it.
     blow(60, storm);
     expect(narrows).toHaveLength(0);
+  });
+
+  it('comes out of its crown and down in one move, and turns as it goes', () => {
+    breaks();
+    const poses: { at: Point; heading: Point }[] = [];
+    const { cracks, falls, rocks } = BRANCHES;
+    blow(cracks + falls + rocks + 1, still, () => {
+      for (const one of branches()) poses.push({ at: placeOf(one), heading: headingOf(one) });
+      return false;
+    });
+    expect(poses.length).toBeGreaterThan(20);
+    const steps = poses.slice(1).map(({ at, heading }, i) => ({
+      far: Math.hypot(at.x - poses[i]!.at.x, at.y - poses[i]!.at.y),
+      turn: Math.hypot(heading.x - poses[i]!.heading.x, heading.y - poses[i]!.heading.y),
+    }));
+    for (const { far, turn } of steps) {
+      expect(far).toBeLessThan(12 * DT);
+      expect(turn).toBeLessThan(5 * DT);
+    }
+    // It starts and ends slowly, and has come to rest.
+    expect(steps[0]!.far).toBeLessThan(0.1);
+    expect(steps.slice(-3).every(({ far, turn }) => far + turn < 1e-6)).toBe(true);
   });
 
   it('comes to nothing while the street under it is never clear', () => {

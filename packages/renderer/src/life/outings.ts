@@ -60,6 +60,8 @@ export type OutingStop = {
   facing?: Point;
   /** m/s on the way there. */
   pace: number;
+  /** What they drag comes in pulls, each so long, s: on the average they are as fast as that. */
+  tugs?: number;
   /** They walk there backwards. */
   backward?: true;
   /** How long they stay, s. `Infinity`: until `onward`. */
@@ -197,6 +199,8 @@ type Trip = {
 };
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+/** How fast they are `pulls` pulls on, of their pace: hardly at all in between. */
+const tug = (pulls: number) => 0.2 + 1.6 * Math.sin(Math.PI * pulls) ** 2;
 const hits = ({ x, y }: Point, body: Body) => {
   const side = OUTINGS.room.body;
   return bodiesOverlap({ x, y, hx: 1, hy: 0, length: side, width: side }, body, 0.05);
@@ -493,7 +497,7 @@ export class Outings {
         corner = walk.next,
         was = { ...person };
       // Through deep water it takes them longer, and that counts for less.
-      const wanted = goes ? stop.pace : outing.pace,
+      const wanted = goes ? stop.pace * (stop.tugs ? tug(trip.spent / stop.tugs) : 1) : outing.pace,
         pace = Math.min(wanted, life.stride(person) / perMeter);
       const another = () => void this.findWay(trip, walk);
       const went = walkOn(walk, perMeter, pace, dt, stands, another, !several);
