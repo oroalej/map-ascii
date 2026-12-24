@@ -33,10 +33,10 @@ export class Voices {
   }
 
   /** Somebody says it at a time, the `turn`th line that there is on it. */
-  say(at: LngLat, mind: Mind, from: number, turn = Math.floor(from)) {
+  say(at: LngLat, mind: Mind, from: number, turn = Math.floor(from), own = false) {
     const id = `christmas/${this.count++}`;
     const bubble = typeof mind === 'string' ? { id, at, topic: mind, turn } : { id, at, ...mind };
-    this.said.push({ bubble, from });
+    this.said.push({ bubble: { ...bubble, own }, from });
   }
 
   /** What shows now, the newest first. */
@@ -48,7 +48,7 @@ export class Voices {
       const { at, minds } = this.around[pick(1, this.around.length)]!;
       // Not while an answer is still to be read.
       if (!this.said.some(({ from }) => time - from < SHOWS))
-        this.say(at, minds[pick(2, minds.length)]!, time, turn);
+        this.say(at, minds[pick(2, minds.length)]!, time, turn, true);
     }
     this.said = this.said.filter(({ from }) => time < from + SHOWS && time > from - 60);
     return this.said.filter(({ from }) => time >= from).map(({ bubble }) => bubble).reverse(); // prettier-ignore

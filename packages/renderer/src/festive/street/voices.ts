@@ -57,7 +57,7 @@ export class Voices {
     }
     const all = this.said.filter(shows);
     if (this.one && shows(this.one)) all.push(this.one);
-    return all.map(({ id, at, turn, says }) => ({ id, at, ...('topic' in says ? { ...says, turn } : says) })); // prettier-ignore
+    return all.map(({ id, at, turn, says }) => ({ id, at, own: id === this.one?.id, ...('topic' in says ? { ...says, turn } : says) })); // prettier-ignore
   }
 
   /** One of those on the screen, whom the river's and the parade's own parts speak for elsewhere. */

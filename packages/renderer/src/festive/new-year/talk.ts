@@ -49,7 +49,7 @@ export function talk(
   const { time, night } = frame;
   const ground = groundOf(frame);
   const out: FestiveBubble[] = [];
-  const say = (id: string, at: LngLat, said: Said, first = false) => out.push({ id: `new-year/${id}`, at, first, ...said }); // prettier-ignore
+  const say = (id: string, at: LngLat, said: Said, first = false, own = false) => out.push({ id: `new-year/${id}`, at, first, own, ...said }); // prettier-ignore
   const here = speakers(frame, doings, sites, ground);
   const atPlace = (one: Speaker) => lngLatOf(one, frame, ground);
   const dark = night > 0.5 && doings.streets > 0.05;
@@ -82,7 +82,7 @@ export function talk(
   const every = EVERY[doings.streets > 0.6 ? 1 : 0];
   const n = Math.floor(time / every);
   const one = time - n * every < UP && pick(here, n);
-  if (one) say(`${every}/${n}`, atPlace(one), saying(one, n, n * every, doings, dark), Math.abs(midnight) < OURS); // prettier-ignore
+  if (one) say(`${every}/${n}`, atPlace(one), saying(one, n, n * every, doings, dark), Math.abs(midnight) < OURS, true); // prettier-ignore
   return out;
 }
 

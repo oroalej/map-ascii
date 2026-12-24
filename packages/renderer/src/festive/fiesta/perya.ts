@@ -268,10 +268,11 @@ export class Perya {
       const id = `${key}/${turn}`;
       // Who sells balloons, and sugar.
       const sold = lanes?.loops[turn % 8 < 4 ? 0 : 3]?.[turn % 8 < 4 ? 1 : 2];
-      if (turn % 4 === 3 && sold) return [{ id, at: sold, mood: turn % 8 < 4 ? 'balloon' : 'yummy' }]; // prettier-ignore
+      if (turn % 4 === 3 && sold) return [{ id, at: sold, own: true, mood: turn % 8 < 4 ? 'balloon' : 'yummy' }]; // prettier-ignore
       if (!ride) return [];
-      if (turn % 4 === 1) return [{ id, at: ride.at, mood: turn % 8 < 4 ? 'scared' : 'dizzy' }];
-      return [{ id, at: ride.at, topic: 'carnival', turn: turn >> 1 }];
+      if (turn % 4 === 1)
+        return [{ id, at: ride.at, own: true, mood: turn % 8 < 4 ? 'scared' : 'dizzy' }];
+      return [{ id, at: ride.at, own: true, topic: 'carnival', turn: turn >> 1 }];
     });
   }
 

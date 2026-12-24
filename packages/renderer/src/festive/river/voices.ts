@@ -78,7 +78,7 @@ export function voicesOf(
     least = drawn;
     first = hull;
   }
-  if (first) out.push(saidOn(first, `turn-${turn}-${first.name}`, turn));
+  if (first) out.push({ ...saidOn(first, `turn-${turn}-${first.name}`, turn), own: true });
   return out;
 }
 

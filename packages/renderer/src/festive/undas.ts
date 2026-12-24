@@ -238,7 +238,7 @@ export function undas(): Festivity {
         const one = there[Math.floor(sample(turn, 1, 671) * there.length)];
         if (!one) return out;
         const mood = MOODS[doingOf(one.own, hour)] ?? (turn & 1 ? 'pray' : undefined);
-        const at = { id: `undas/by-itself/${turn}`, at: one.at };
+        const at = { id: `undas/by-itself/${turn}`, at: one.at, own: true };
         told = {
           turn,
           bubble: mood ? { ...at, mood } : { ...at, topic: 'undas', turn: turn >> 1 },

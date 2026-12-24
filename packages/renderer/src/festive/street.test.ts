@@ -261,7 +261,7 @@ it('has those who are clicked call out, and somebody of the crowd now and then',
   const frame = (time: number, over = {}) => frameOf({ time, crowd, event: event(procession, until(60)), ...over }); // prettier-ignore
   const said = (time: number) => part.bubbles!(frame(time));
   // By themselves, for a few seconds of every eight.
-  expect(said(8.1)).toEqual([{ id: 'street-by-1', at: [0.0005, -0.0004], topic: 'procession', turn: 1 }]); // prettier-ignore
+  expect(said(8.1)).toEqual([{ id: 'street-by-1', own: true, at: [0.0005, -0.0004], topic: 'procession', turn: 1 }]); // prettier-ignore
   expect(said(12)).toEqual([]);
   part.tap!({ at: imagesOf(procession, until(60)).at(-1)!.at, crowd: true }, frame(12));
   expect(said(12.1)).toMatchObject([{ topic: 'procession' }]);
