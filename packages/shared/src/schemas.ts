@@ -2020,6 +2020,8 @@ export const Peddler = z.strictObject({
     .strictObject({ kind: z.enum(['stop', 'terminal']), reach: z.number().positive().max(200) })
     .optional(),
   lamp: z.boolean().optional(),
+  steam: z.boolean().optional(),
+  parasol: z.boolean().optional(),
   emoji: z.strictObject({ heat: z.literal('cool').optional() }).optional(),
   source: Sources,
 });

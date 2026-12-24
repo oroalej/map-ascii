@@ -2,41 +2,146 @@
  * What a kite and its string look like in characters (life/kites.ts): agents.ts puts them down over
  * everything on the ground, and a gust that picks up a loose one flies the same (touch/flying.ts).
  */
-import type { Art } from './stamps';
+import { ASCII } from '../characters';
+import { figuresOf } from './stamps';
 
 type Point = readonly [number, number];
 export type Mark = { glyph: string; col: number; row: number };
 
-/** From the largest, for the smallest characters, to what it is from far off. */
-export const KITE_FORMS = [
-  ['  .^.  ', ' / | \\ ', '<--+-->', ' \\ | / ', "  'v'  "],
-  [' /^\\ ', '<-+->', ' \\v/ '],
-  ['/^\\', '<+>', '\\v/'],
-  ['/\\', '\\/'],
-  ['<>'],
-] as const;
-/** Its spars are of a second color. */
-export const kiteArt = (form: readonly string[]): Art =>
-  form.map((row) => [row, row.replace(/[^ ]/g, (glyph) => ('+-|'.includes(glyph) ? 'a' : 'p'))]);
+/**
+ * Each kind for each of the `SIZES` it is seen from (characters.ts), up close first, and last as it is
+ * in someone's hand. How they are written: drawings/stamps.ts. A delta has its nose in the wind: it is
+ * drawn facing right, up, and up and to the right. The others look the same from all around.
+ */
+export const KITE_FORMS = figuresOf<KiteForm>(
+  'kite',
+  String.raw`
+$ diamond
+  .^.   :   ppp  
+ /#|#\  :  ppapp 
+<--+--> : paaaaap
+ \#|#/  :  ppapp 
+  'v'   :   ppp  
+=
+ /^\  :  ppp 
+<-+-> : paaap
+ \v/  :  ppp 
+=
+/^\ : ppp
+<+> : pap
+\v/ : ppp
+=
+<> : pp
+$ delta
+|\_     : ppp    
+ \=\__  :  pappp 
+ .\###> :  pppppp
+ /=/""  :  pappp 
+|/"     : ppp    
+-
+    ^     :     p    
+  _/#\_   :   ppppp  
+./=###=\. : ppapppapp
+|/"" ""\| : pppp pppp
+-
+.-----.^ : pppppppp
+ "\=##// :  ppapppp
+   "\##| :    ppppp
+     \=| :      pap
+      '| :       pp
+=
+\=_   : pap  
+ \##> :  pppp
+/="   : pap  
+-
+  ^   :   p  
+_/#\_ : ppppp
+\="=/ : papap
+-
+.=##^ : pappp
+ "\#| :  pppp
+   =| :    ap
+=
+\=.  : pap 
+ ##> :  ppp
+/='  : pap 
+-
+ .^.  :  ppp 
+/=#=\ : papap
+'   ' : p   p
+-
+=##^ : appp
+ \#| :  ppp
+   = :    a
+=
+/\ : pp
+$ round
+ .###.  :  ppppp 
+/#.-.#\ : ppaaapp
+##(O)## : ppaaapp
+\#'-'#/ : ppaaapp
+ '###'  :  ppppp 
+=
+/###\ : ppppp
+#(O)# : paaap
+\###/ : ppppp
+=
+/#\ : ppp
+#O# : pap
+\#/ : ppp
+=
+() : pp
+$ sheet
+.-----. : ppppppp
+|=====| : paaaaap
+|=====| : paaaaap
+|=====| : paaaaap
+'-----' : ppppppp
+=
+.---. : ppppp
+|===| : paaap
+'---' : ppppp
+=
+[=] : pap
+[=] : pap
+=
+[] : pp
+`,
+);
+export type KiteForm = 'diamond' | 'delta' | 'round' | 'sheet';
 
 /** A character each from the kite on, the end last; how many at each size, and how it wags. */
-const TAIL = { marks: "~~'~'~'.", counts: [8, 6, 4, 3, 2], wags: 0.9, rate: 5, lag: 0.9 } as const;
+const TAIL = {
+  marks: "~~'~'~'.",
+  counts: [8, 6, 4, 4],
+  /** Columns and rows of the kites, which it begins at the edge of. */
+  from: [[7, 5], [5, 3], [3, 3], [2, 1]], // prettier-ignore
+  wags: 0.9,
+  rate: 5,
+  lag: 0.9,
+} as const;
 /**
- * Its tail trails downwind of it (`along`, in characters), wagging from side to side the more the
- * further from it: marks beside the middle of a kite of a `size`, in characters.
+ * Its tail trails from it (`along`, in characters), wagging from side to side the more the further from
+ * it, and turning by `bend` radians from each character to the next: marks beside the middle of a kite
+ * of a `size`, in characters.
  */
-export function kiteTail(size: number, along: Point, time: number): Mark[] {
-  const most = Math.max(Math.abs(along[0]), Math.abs(along[1])) || 1;
-  const [x, y] = [along[0] / most, along[1] / most];
-  const form = KITE_FORMS[size]!;
-  // Where the way out of the drawing ends.
-  const edge = Math.min(form[0].length / 2 / Math.abs(x || 1e-6), form.length / 2 / Math.abs(y || 1e-6)); // prettier-ignore
+export function kiteTail(size: number, along: Point, time: number, bend = 0): Mark[] {
+  const [cols, rows] = TAIL.from[size]!;
   const count = TAIL.counts[size]!;
+  let [col, row] = [0, 0];
   return Array.from({ length: count }, (_, k) => {
-    const by = edge + 0.5 + k;
+    const [cos, sin] = [Math.cos(bend * k), Math.sin(bend * k)];
+    // As evenly as if characters were not taller than wide.
+    const [dx, dy] = [along[0], along[1] * ASCII.tall];
+    const [across, down] = [dx * cos - dy * sin, (dx * sin + dy * cos) / ASCII.tall];
+    const most = Math.max(Math.abs(across), Math.abs(down)) || 1;
+    const [x, y] = [across / most, down / most];
+    // First to where the way out of the drawing ends.
+    const by = k ? 1 : 0.5 + Math.min(cols / 2 / Math.abs(x || 1e-6), rows / 2 / Math.abs(y || 1e-6)); // prettier-ignore
+    [col, row] = [col + x * by, row + y * by];
     const wag = TAIL.wags * Math.min(1, (k + 1) / 3) * Math.sin(time * TAIL.rate - k * TAIL.lag);
     const glyph = k === count - 1 ? TAIL.marks.at(-1)! : TAIL.marks[k]!;
-    return { glyph, col: x * by - y * wag, row: y * by + x * wag };
+    return { glyph, col: col - y * wag, row: row + x * wag };
   });
 }
 

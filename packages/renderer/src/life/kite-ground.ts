@@ -23,12 +23,12 @@ export const KITE_GROUND = {
   /** Those who launch a kite run so far upwind with it, m, or less where there is less room. */
   runs: [9, 5],
   /** The ground under a string, m downwind and radians aside: how open it is, and how much stands there. */
-  along: [12, 20, 28, 36, 44, 52, 60],
+  along: [12, 20, 28, 36, 44, 52, 60, 68],
   aside: [-0.44, 0, 0.44],
   open: 0.7,
   tall: 0.1,
-  /** Nobody flies one so near a tile's corner, m: tiles that touch there have kites at one time. */
-  corner: 142,
+  /** Nobody flies one so near a tile's side, m: the next tile has kites of its own. */
+  side: 70,
   /** The way home is looked for so far around, m, in so many directions. */
   home: 110,
   ways: 16,
@@ -210,13 +210,13 @@ export function kiteSpots(
     return KITE_GROUND.along.map((far) => [dx * far, dy * far] as const);
   });
   const spots: KiteSpot[] = [];
-  const corner = KITE_GROUND.corner * perMeter;
+  const side = KITE_GROUND.side * perMeter;
   for (let row = 0; row < N; row += 2)
     for (let col = 0; col < N; col += 2) {
       const own = cells[row * N + col]!;
       const [x, y] = [(col + 0.5) * UNIT, (row + 0.5) * UNIT];
       if (!standsClear(geo, { x, y })) continue;
-      if (Math.hypot(Math.min(x, TILE_EXTENT - x), Math.min(y, TILE_EXTENT - y)) < corner) continue;
+      if (Math.min(x, TILE_EXTENT - x, y, TILE_EXTENT - y) < side) continue;
       let [open, tall] = [0, 0];
       for (const [dx, dy] of cone) {
         const under = at(x + dx, y + dy);
@@ -248,6 +248,22 @@ export function kiteSpots(
 export function standsClear(geo: LifeGeometry, { x, y }: TilePoint): boolean {
   const cell = grounds.get(geo)?.cells[cellOf(x, y)] ?? Cell.barred;
   return !(cell & (Cell.tall | Cell.barred | Cell.crop));
+}
+
+/**
+ * Whether a kite can come down at `to`, where one can stand all around, and whoever runs after it from
+ * `from` gets there past water, streets, houses and trees; through a crop, if they have to.
+ */
+export function landsClear(geo: LifeGeometry, from: TilePoint, to: TilePoint): boolean {
+  const { cells } = grounds.get(geo) ?? {};
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const steps = Math.ceil(Math.hypot(dx, dy) / UNIT);
+  for (let n = 1; n < steps; n++) {
+    const cell = cells?.[cellOf(from.x + (dx * n) / steps, from.y + (dy * n) / steps)];
+    if ((cell ?? Cell.barred) & (Cell.tall | Cell.barred)) return false;
+  }
+  const around = [-UNIT, 0, UNIT];
+  return around.every((x) => around.every((y) => standsClear(geo, { x: to.x + x, y: to.y + y })));
 }
 
 /**

@@ -297,7 +297,8 @@ export class Glide {
       if (!next) continue;
       if (next.kind !== agent.kind || next.vehicle !== agent.vehicle) continue;
       const far = Math.hypot((next.lng - agent.lng) * this.wide, next.lat - agent.lat);
-      if (far > reach) continue;
+      // A kite that dives in a gust is as fast as that, and stays on its string.
+      if (far > reach && !agent.kite) continue;
       most = Math.max(most, far);
       this.shown[i] = this.set(agent, next) ?? agent;
     }

@@ -42,6 +42,11 @@ describe('peddler city configuration', () => {
     );
     expect(Peddler.safeParse({ ...example, shout: ['ba', 'luuut'] }).success).toBe(true);
   });
+  it('takes goods that steam and a parasol against the sun, each said with yes or no', () => {
+    expect(Peddler.safeParse({ ...example, steam: true, parasol: false }).success).toBe(true);
+    for (const change of [{ steam: 'much' }, { parasol: 'sun' }])
+      expect(Peddler.safeParse({ ...example, ...change }).success).toBe(false);
+  });
   it('takes who comes to the call, how many, how fast and when, for a vendor who serves', () => {
     const all = { who: 'children', most: 5, pace: 'run', when: 'hot-afternoon' };
     const city = (change: object) =>

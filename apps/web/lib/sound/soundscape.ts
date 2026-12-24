@@ -168,6 +168,8 @@ export function startSoundscape(
     return already;
   };
   const answered = new Map<number, number>();
+  /** Whether a kite flies loops that are heard (Interaction `reply.loops`). */
+  let looping = false;
   const offInteract = atlas.on('interact', (tap: Interaction) => {
     const s = atlas.getSurroundings();
     const sounds = answer(tap, local, s);
@@ -187,8 +189,8 @@ export function startSoundscape(
     let who: number | undefined;
     let whom: string | number | undefined;
     if (tap.kind === 'agent') {
-      const { kind, kite, inspectionId: id, drawSeed } = tap.agent;
-      if (kind === 'bird' && !kite && !flights.answers(performance.now() / 1000)) return;
+      const { kind, kite, line, inspectionId: id, drawSeed } = tap.agent;
+      if (kind === 'bird' && !kite && !line && !flights.answers(performance.now() / 1000)) return;
       if (id !== undefined) answered.set(id, performance.now());
       // Birds, kites and their children go by the seed they are drawn by, which is below zero.
       const drawn = drawSeed === undefined ? undefined : Math.abs(drawSeed);
@@ -208,7 +210,11 @@ export function startSoundscape(
       const { from, who: its = who, by = from && `crow/${its}` } = sound;
       // An answer counts as the last of its kind, so no other follows right after it.
       cues.spaced(sound.name, performance.now() / 1000);
-      reply(sound, tap, s, its, by ? player.answerOf(by) : ended);
+      const loops = sound.name === 'kiteLoop';
+      looping ||= loops;
+      // A kite still flies the loop before, which one more click doesn't end.
+      const until = by ? player.answerOf(by) : loops ? player.answerOf('kiteLoop', true) : ended;
+      reply(sound, tap, s, its, until);
     }
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {
@@ -301,6 +307,11 @@ export function startSoundscape(
       // an earlier visit, that is the first one on the map (`unlock`).
       if (navigator.userActivation?.hasBeenActive) void player.resume();
       return;
+    }
+    // Whatever loops a kite had yet to fly end as it comes down.
+    if (looping && !s.agents.some(({ kite }) => kite && !kite.held && !kite.loose)) {
+      player.answerOf('kiteLoop');
+      looping = false;
     }
     const now = performance.now();
     const heard = crowds(s, local);

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { SUB } from '../glyphs/select';
-import { pointedAgent } from './pointed';
+import { parasolsOn, pointedAgent } from './pointed';
 import type { VisibleAgent } from './simulate';
 import type { LifeSurfaceFrame } from './surface-visibility';
 
@@ -43,4 +43,25 @@ it('finds the nearest whose drawing reaches the pointer, and looks at the cell t
   expect(pointedAgent(px(5.5, 6.5), frame([2.5, 1.5]))).toMatchObject({ agent: null, row: 6 });
   // Also at the edge of the grid.
   expect(pointedAgent(px(0.1, 0.1), frame([2.5, 1.5])).agent).toBeNull();
+});
+
+it('finds whose parasol the pointer is on, however far from their cells', () => {
+  const shown = frame([1, 1]);
+  const vendor = { kind: 'person', inspectionId: 7 } as unknown as VisibleAgent;
+  const agents = [ann!, vendor];
+  const on = (point: [number, number], over = {}) =>
+    pointedAgent(point, { ...shown, agents, ...over });
+  parasolsOn(shown.targets).set(7, { at: [8, 12], reach: [10, 7] });
+  expect(on([8, 12])).toMatchObject({ agent: vendor, col: 8, row: 3 });
+  expect(on([16, 12]).agent).toBe(vendor);
+  // Of several cells of theirs it is the nearest: a tree may hide another.
+  shown.owners[3 * cols + 2] = 2;
+  expect(on([8, 12])).toMatchObject({ agent: vendor, col: 2, row: 3 });
+  shown.owners[3 * cols + 2] = 0;
+  // Beyond its rim, for a pointer that is on cells alone, and once its vendor is gone.
+  expect(on([16, 17]).agent).toBeNull();
+  expect(on([8, 12], { reach: undefined }).agent).toBeNull();
+  expect(on([8, 12], { agents: [ann!, ben!] }).agent).toBeNull();
+  // Whoever is right there comes first.
+  expect(on(px(5.5, 3.1)).agent).toBe(ann);
 });
