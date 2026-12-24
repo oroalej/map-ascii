@@ -10802,6 +10802,8 @@ export type VisibleAgent = {
     /** Its string has snapped: it tumbles down, or lies on the ground, `held` there. */
     loose?: 'falls' | 'lies';
   };
+  /** One of those who are out with a kite: found from as far as the kite is. */
+  kiting?: true;
   /** A chicken beside a house (touch/chickens.ts), and what it does. */
   fowl?: Fowl;
   /**
@@ -16767,7 +16769,7 @@ export class LifeWorld {
       );
       this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
-      this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
+      this.withKites(result, zoom, weather, bounds, maxAgents);
       this.withWorks(result, zoom, bounds, owners);
       const admitted = inspection?.finish(result) ?? result;
       diagnostics?.admitted(admitted);
@@ -16809,7 +16811,7 @@ export class LifeWorld {
     );
     this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
-    this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
+    this.withKites(result, zoom, weather, bounds, maxAgents);
     this.withWorks(result, zoom, bounds, owners);
     const admitted = inspection?.finish(result, true) ?? result;
     diagnostics?.admitted(admitted);
@@ -16889,7 +16891,6 @@ export class LifeWorld {
     zoom: number,
     weather: LifeWeather,
     bounds: LngLatBounds | undefined,
-    crowd: number,
     maxAgents: number,
   ) {
     const { kites: day, minutes, time, wind } = weather.field ?? {};
@@ -16900,11 +16901,9 @@ export class LifeWorld {
     const shown = this.kites.show({
       tiles: [...this.tiles.values()],
       time,
-      minutes,
       wind,
       day,
       bounds,
-      crowd,
       room: maxAgents - admitted.length,
       ...(this.mixedZoom && {
         owns: ({ geo }, p) => {

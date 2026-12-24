@@ -2027,8 +2027,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 // In the past the farmland is not divided into farms (`fields`).
                 kites: kiteDay(
                   prevailing.strength,
-                  cityWeekday,
-                  options.cityLife,
                   crop && (inPast() ? crop.stage : { year, dayOfYear }),
                 ),
               },
@@ -3481,6 +3479,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         lighting: FrameLighting;
         crowned: boolean;
         lined: boolean;
+        /** How much of what buildings and trees cast has come in (shadows.ts). */
+        shadows: number;
       }
     | undefined;
   /** How long the display takes with such a picture (smoothed), and whether it is at one. */
@@ -3973,8 +3973,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               drawDirty = true;
           }
           let drawShadows: (() => void) | undefined;
-          if (shadowInfo && placement) {
-            if (!reducedMotion && surfaces!.surfaceArrival(now - shadowsSince!) < 1)
+          // Trees shade the characters in every tier (drawings/clouds.ts), whatever the scene has.
+          let shadows = shadowsIn;
+          const shades =
+            !knobs.shadows &&
+            drawings &&
+            roadLayers &&
+            drawings.sunShade(camera, { sun, daylight, weather, focused: isFocused(focus) }) > 0;
+          if ((shadowInfo || shades) && placement) {
+            if (shadowInfo && !reducedMotion && surfaces!.surfaceArrival(now - shadowsSince!) < 1)
               drawDirty = true;
             const shadowFrame = {
               view: half,
@@ -3986,11 +3993,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               time: reducedMotion ? 0 : time,
               weather,
               lighting,
+              touches: touching,
               onDark: theme === themes.dark,
               trees: !crowns,
               strength: shadowsIn,
             };
-            drawShadows = () => roads!.shadowPass(gl, programs!, shadowInfo, targets!, shadowFrame);
+            drawShadows = shadowInfo
+              ? () => roads!.shadowPass(gl, programs!, shadowInfo, targets!, shadowFrame)
+              : () => {
+                  shadows = +roads!.treeShadows(gl, programs!, targets!, shadowFrame);
+                };
           }
           // The ground first, and then the shadows on it: also the ones under the crowns.
           if (!crowns)
@@ -4048,10 +4060,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             scene,
             lighting,
             crowned: crowns,
+            shadows,
             lined: !!(placement && roadLayers && drawings?.streetsLined(gl, programs, camera)),
           };
         }
-        const { scene, lighting, crowned, lined } = still!;
+        const { scene, lighting, crowned, lined, shadows } = still!;
         const drawn = drawings &&
           placement &&
           roadLayers && {
@@ -4085,6 +4098,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             lighting,
             weather,
             sun,
+            shadows,
             daylight,
             moon,
             awake:

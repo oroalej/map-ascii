@@ -38,12 +38,12 @@ const ground = (
 };
 
 describe('where kites fly', () => {
-  it('takes any place in open land, away from the corners where tiles meet', () => {
+  it('takes any place in open land, away from the sides where tiles meet', () => {
     const spots = kiteSpots(tile, ground(), EAST, BARE);
     expect(spots.length).toBeGreaterThan(500);
     for (const { x, y } of spots) {
-      const [dx, dy] = [Math.min(x, TILE_EXTENT - x), Math.min(y, TILE_EXTENT - y)];
-      expect(Math.hypot(dx, dy) / perMeter).toBeGreaterThanOrEqual(KITE_GROUND.corner);
+      const least = Math.min(x, TILE_EXTENT - x, y, TILE_EXTENT - y);
+      expect(least / perMeter).toBeGreaterThanOrEqual(KITE_GROUND.side);
     }
     expect(kiteSpots({ ...tile, z: 15 }, ground(), EAST, BARE)).toEqual([]);
   });

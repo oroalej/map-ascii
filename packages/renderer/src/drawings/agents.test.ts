@@ -6,7 +6,7 @@ import { SERVED, SERVED_COLORS } from '../characters';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import { classId } from '../classes';
-import { CellBit } from '../life/config';
+import { BIRD_SHADOW, CellBit } from '../life/config';
 import type { CarriedLook } from '../carry';
 import type { Programs, ThemeResources } from '../gpu-context';
 import { metersPerCssPx, placeGrid, type View } from '../grid';
@@ -20,17 +20,21 @@ import { ROUND } from '../life/garbage-round';
 import { REPAIR } from '../life/road-repair';
 import type { StreetWork, WorksThing } from '../life/street-works';
 import type { LifeSurfaceFrame } from '../life/surface-visibility';
+import { VEHICLES } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
-import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
+import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
+import { shadeVertex } from '../shaders/drawings/shade';
+import { COVER, shownGlsl } from '../shaders/drawings/shown';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
 import type { Fowl } from '../touch/brood';
 import type { LiveTouch, Pen } from '../touch/touches';
-import { drawMoving, linkAgents, printMoving } from './agents';
+import { drawMoving, layMoving, linkAgents, printMoving } from './agents';
 import { Marked, type DrawingFrame } from './frame';
 import { GLIDES } from './glide';
 import { KITE_FORMS } from './kites';
+import { casters } from './shade';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
 
 const raster = vi.hoisted(() => ({
@@ -124,6 +128,7 @@ const frameOf = (
     layers: { region: [], tiles: [] },
     fixtures: [],
     theme: { uniforms: themeUniforms(themes.dark) } as ThemeResources,
+    sun: { azimuth: 90, altitude: 45 },
     daylight: 1,
     moon: 0,
     weather: { rain: 0, wind: null },
@@ -499,7 +504,9 @@ it('hides people under trees whoever draws the crowns, and under roofs', () => {
     expect(bits[classId('path')]! & COVER).toBe(0);
   }
   // Nobody shows there: neither whoever stands under them nor any character of who stands beside.
-  expect(agentVertex).toMatch(/gone = .*shaded\(stands - e\)/);
+  expect(agentVertex).toMatch(/gone = .*covered\(stands, v_flags\)/);
+  expect(shownGlsl).toMatch(/shaded\(at - e\) \|\| shaded\(at \+ e\)/);
+  expect(shadeVertex).toMatch(/gone = .*covered\(/);
   expect(agentFragment()).toMatch(/if \(shaded\(at\) \|\| .*roofed\(/);
 });
 
@@ -912,7 +919,10 @@ it('flies a kite and its string over the trees and roofs, with the child under t
       line: { points: [at(0, 0), at(6, 0), at(12, 0)], paints: [1], layer: string },
     }),
     agent(12, 0, { kind: 'bird', kite: { pull: 0.5 }, paint: 7 }),
-    agent(0, 0, { people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }] }),
+    agent(0, 0, {
+      kiting: true,
+      people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }],
+    }),
   ];
   for (const zoom of [17, 19, 21]) {
     const shown = draw(frameOf(party, { camera: { ...camera, zoom } }));
@@ -988,7 +998,7 @@ it('has a kite in the hand, or hardly off it, beside the child and never on top 
   /** What is drawn of one, within the margin that a bare one doesn't clear. */
   const inked = ({ col, row, cols, rows }: Instance, margin = 1) =>
     [col + margin, row + margin, col + cols - margin, row + rows - margin]; // prettier-ignore
-  const child = agent(0, 0, { people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }] }); // prettier-ignore
+  const child = agent(0, 0, { kiting: true, people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }] }); // prettier-ignore
   const party = (off: number, turn: number, held: boolean, x = 0) => {
     const [dx, dy] = [Math.cos(turn), Math.sin(turn)];
     const kite = { pull: 0, off, ...(held && { held }) };
@@ -2254,4 +2264,116 @@ it('has a farmer out in a straw hat always, and never with a bag, a backpack or 
   // From above it is the hat that shows, round their head.
   expect(ARTS.hat[0]![0]).toEqual([['O', 'c']]);
   expect(layered([ARTS.adult[0]![0]!, ARTS.hat[0]![0]!])[1]![0][2]).toBe('O');
+});
+
+/** What those cast: the middle, along, across, and from how high to how high, m. */
+const shadesOf = (...all: VisibleAgent[]) => {
+  draw(frameOf(all));
+  return casters.all();
+};
+
+it('has everybody on the ground cast a shadow as tall as they are, and birds one from up in the air', () => {
+  const high = (one: VisibleAgent) =>
+    shadesOf(one).map((shade) => shade.slice(6, 8).map((m) => Math.round(m * 10) / 10));
+  expect(high(agent(0, 0, {}))).toEqual([[0, 1.6]]);
+  expect(high(car(0, 0))).toEqual([[0, 1.5]]);
+  expect(high(car(0, 0, { parked: true }))).toEqual([[0, 1.5]]);
+  expect(high(agent(0, 0, { kind: 'dog' }))).toEqual([[0, 0.6]]);
+  expect(high(agent(0, 0, { kind: 'vehicle', vehicle: 'tricycle' }))).toHaveLength(1);
+  const [[from, to]] = high(agent(0, 0, { kind: 'bird', bird: { species: 'maya', pose: 0 } })) as [[number, number]]; // prettier-ignore
+  expect(from).toBeGreaterThan(5);
+  expect(to).toBeGreaterThan(from);
+  // One that only flutters stays right over its shadow.
+  const flutters = { species: 'maya', pose: 0, flutters: true } as const;
+  expect(high(agent(0, 0, { kind: 'bird', bird: flutters }))[0]![0]).toBeLessThan(1);
+});
+
+it('casts chickens on the ground, a kite as high up as it is, and a parasol over its cart', () => {
+  const from = (one: VisibleAgent) => shadesOf(one).map((shade) => shade[6]!);
+  const fowl = (does: Fowl['does']) => agent(0, 0, { kind: 'bird', fowl: { who: 'hen', does } });
+  expect(from(fowl('pecks'))).toEqual([0]);
+  expect(from(fowl('flaps'))[0]).toBeGreaterThan(0);
+  const kite = (over: object) => agent(0, 0, { kind: 'bird', kite: { pull: 0, ...over } });
+  const [up] = from(kite({}));
+  expect(up).toBe(BIRD_SHADOW.kite);
+  expect(from(kite({ high: 0.5 }))).toEqual([expect.closeTo(up! / 2)]);
+  expect(from(kite({ loose: 'lies', held: true }))).toEqual([0]);
+  // One in someone's hand is right there with them.
+  expect(from(kite({ held: true }))[0]).toBeLessThan(1.5);
+  const vendor = (parasol: number) => from(agent(0, 0, { peddler: sorbetes(parasol) }));
+  expect(vendor(0)).toEqual([0, 0]);
+  expect(vendor(1)).toEqual([0, expect.closeTo(2), 0]);
+});
+
+it('casts what is as long and wide as the vehicle, the way it heads', () => {
+  const [east] = shadesOf(heads(0));
+  const [south] = shadesOf(heads(90));
+  const { box, metersPerPx } = frameOf([]);
+  const { length, width } = VEHICLES.car;
+  const [cols, rows] = box.map((px) => 1 / px / metersPerPx / 2) as [number, number];
+  const reach = (shade: number[]) =>
+    shade.slice(2, 6).map((n) => Math.abs(Math.round(n * 10)) / 10);
+  const near = (...all: number[]) => all.map((n) => Math.round(n * 10) / 10);
+  expect(reach(east!)).toEqual(near(length * cols, 0, 0, width * rows));
+  expect(reach(south!)).toEqual(near(0, length * rows, width * cols, 0));
+});
+
+it('casts nothing for whoever is in the hand or aboard, nor twice for a car whose alarm goes', () => {
+  const them = agent(0, 0, { inspectionId: 7 });
+  draw(frameOf([], {}, { carried: inHand(them) }));
+  expect(casters.all()).toEqual([]);
+  const aboard = agent(1, 0, { aboard: true, people: [{ figure: 'rower', paint: 1, lateral: 0, back: 0, flap: 0 }] }); // prettier-ignore
+  expect(shadesOf(agent(0, 0, { kind: 'boat', vehicle: 'rowboat' }), aboard)).toHaveLength(1);
+  const alarm = car(0, 0, { parked: true, inspectionId: 1, lamps: { kind: 'hazard', on: true } });
+  expect(draw(frameOf([alarm]))).toHaveLength(2);
+  expect(casters.all()).toHaveLength(1);
+});
+
+it('casts the same with the lamps on and off, and by day only', () => {
+  for (const zoom of [18.5, 19, 20, 21]) {
+    const reach = (over: Partial<VisibleAgent>) => {
+      draw(frameOf([car(0, 0, { vehicle: 'tricycle', ...over })], { camera: { ...camera, zoom } }));
+      return casters.all()[0]!.slice(2, 6);
+    };
+    expect(reach({ lamps: { kind: 'brake' } }), `${zoom}`).toEqual(reach({}));
+  }
+  draw(frameOf([car(0, 0)], {}, { sun: null }));
+  expect(casters.all()).toEqual([]);
+});
+
+it('casts nothing for whoever is hidden by those in front', () => {
+  expect(shadesOf(car(0, 0), agent(0, 0, {}))).toHaveLength(1);
+  expect(shadesOf(car(0, 0), agent(0, 6, {}))).toHaveLength(2);
+  // Nor once more while the camera follows them, which lays them out twice.
+  const [hidden, other] = [agent(0, 0, {}), agent(0, 6, {})];
+  draw(frameOf([car(0, 0), hidden], {}, { followed: hidden }));
+  expect(casters.all()).toHaveLength(1);
+  draw(frameOf([car(0, 0), other], {}, { followed: other }));
+  expect(casters.all()).toHaveLength(2);
+});
+
+it('casts what is drawn from figures of its own as tall as that is', () => {
+  const drawn = (tall?: number) =>
+    agent(0, 0, {
+      drawn: [
+        { figure: OWN.pole, colors: [1] },
+        { figure: OWN.crate, colors: [1], bare: true, ...(tall && { tall }) },
+      ],
+    });
+  const high = (one: VisibleAgent) => shadesOf(one).map((shade) => shade[7]!);
+  expect(high(drawn())).toEqual([expect.closeTo(1.6)]);
+  expect(high(drawn(0.8))).toEqual([expect.closeTo(0.8)]);
+});
+
+it('lays everybody out once a frame, for their shadows and then for themselves', () => {
+  const frame = frameOf([car(0, 0), agent(0, 6, {})]);
+  layMoving(gl, programs, targets, frame);
+  expect(casters.all()).toHaveLength(2);
+  // Laid out again, this one would be gone.
+  casters.add(-1, 0, 0, 0, 1, 0, 0, 1, 0, 1);
+  expect(draw(frame)).toHaveLength(2);
+  expect(casters.all()).toHaveLength(3);
+  // A frame that asks for no shadows lays them out by itself.
+  expect(draw(frameOf([car(0, 0)]))).toHaveLength(1);
+  expect(casters.all()).toHaveLength(1);
 });
