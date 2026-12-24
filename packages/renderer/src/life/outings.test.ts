@@ -231,6 +231,42 @@ describe('a neighbor with a bag', () => {
     expect(stood.map((s) => Math.round(s))).toEqual([0, 1, 2]);
   });
 
+  it('does what comes next where they stand without a step, and from its beginning', () => {
+    const how = world.outings.send(neighbor({ stops: [{ ...toss, work: undefined }, toss] }));
+    const worked: number[] = [];
+    finish(how, () => {
+      expect([how.state, how.stop]).not.toEqual(['going', 1]);
+      for (const { work, worked: by } of drawn()) if (work) worked.push(by!);
+    });
+    expect([how.state, how.stop]).toEqual(['over', 1]);
+    expect(worked[0]).toBeLessThan(0.11);
+    expect(worked.at(-1)).toBeCloseTo(toss.stay, 0);
+    expect(worked).toEqual([...worked].sort((a, b) => a - b));
+  });
+
+  it('turns to step round someone, not all at once', () => {
+    // From two sides, and to the doors of each other.
+    const [a, b] = [DOOR, { x: DOOR.x, y: CURB + 1 }];
+    const both = [a, b].map((from, seed) =>
+      world.outings.send(
+        neighbor({ seed, from, stops: [{ to: seed ? a : b, pace: 1.6, stay: 1 }] }),
+      ),
+    );
+    let most = 0;
+    const was = new Map<object, Point>();
+    run(40, () => {
+      for (const g of people()) {
+        const before = was.get(g) ?? { x: g.hx, y: g.hy };
+        most = Math.max(most, Math.acos(Math.min(1, before.x * g.hx + before.y * g.hy)));
+        was.set(g, { x: g.hx, y: g.hy });
+      }
+      return both.every(({ out, state }) => !out && state !== 'going');
+    });
+    expect(both.map(({ state }) => state)).toEqual(['over', 'over']);
+    expect(most).toBeGreaterThan(0.2);
+    expect(most).toBeLessThan(OUTINGS.turn.most * 0.1 + 0.01);
+  });
+
   it('is called back with the bag, or before there was anyone to see', () => {
     const how = world.outings.send(neighbor());
     run(4, () => how.y < 212);
