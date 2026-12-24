@@ -442,7 +442,7 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       drawn++;
       // By candlelight all of them glow a little, and more so where more are lit.
       if (lit && flame) {
-        const warm = lit * (0.06 + 0.3 * flame) * (0.8 + 0.2 * SINES[(block.phase[n]! * 3 + lick * 9) & 255]!); // prettier-ignore
+        const warm = lit * (0.1 + 0.42 * flame) * (0.8 + 0.2 * SINES[(block.phase[n]! * 3 + lick * 9) & 255]!); // prettier-ignore
         light[m] = light[m]! + wr * warm;
         light[m + 1] = light[m + 1]! + wg * warm;
         light[m + 2] = light[m + 2]! + wb * warm;
