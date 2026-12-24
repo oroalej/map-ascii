@@ -2,3 +2,4 @@
 export { Cuts } from './cuts';
 export { Sights } from './sights';
 export { Waters } from './waters';
+export { windSights } from './wind';

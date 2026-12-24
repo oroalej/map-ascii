@@ -1,0 +1,113 @@
+import { beforeEach, expect, it } from 'vitest';
+import { carryGusts, gustAt } from '../life/gusts';
+import { LampState } from '../life/lights';
+import { skyAnchor, type Meters } from '../life/sky';
+import { windAt, type WindNow } from '../life/wind';
+import { patchFrom } from '../touch/testing';
+import type { LiveTouch } from '../touch/touches';
+import { metersOf, placeOf } from './below';
+import { Litter, LITTER, shareOf } from './litter';
+import type { SightScene } from './sights';
+
+const anchor = skyAnchor([123, 13, 123.2, 13.2]);
+const window = { at: [120, 80] as Meters, reach: [36, 22] as Meters };
+const ground = (letter: string) => patchFrom(Array.from({ length: 60 }, () => letter.repeat(90)));
+
+let litter: Litter;
+let time: number;
+let offset: Meters;
+let wind: WindNow;
+let patch: ReturnType<typeof ground>;
+beforeEach(() => {
+  time = 0;
+  offset = [0, 0];
+});
+const over = (letter: string, seed = 3) => {
+  patch = ground(letter);
+  litter = new Litter({ window, lie: { ...window, patch, serial: 1 } }, seed);
+};
+/** One frame on, a 20th of a second later. */
+const step = (more: Partial<SightScene> = {}): readonly LiveTouch[] => {
+  time += 0.05;
+  wind = windAt(time, { from: 225, strength: 'storm' });
+  offset = carryGusts(offset, wind, 0.05);
+  return litter.step({
+    ...{ now: time * 1000, time, dt: 0.05, night: 0, lively: true, storm: true },
+    ...{ camera: { lng: 0, lat: 0, zoom: 19.5 }, wind, gustOffset: offset, anchor },
+    fixtures: () => [],
+    ...more,
+  } as SightScene);
+};
+const run = (seconds: number, visit: (shown: readonly LiveTouch[]) => void) => {
+  for (let i = 0; i < seconds * 20; i++) visit(step());
+};
+const flies = ({ layer }: LiveTouch) => layer === 'over';
+const spot = ({ at }: LiveTouch) => metersOf(anchor, at);
+
+it('flies in the gusts with the wind, and lies down between them', () => {
+  over('t');
+  let [most, seen, gusty, along] = [0, 0, 0, 0];
+  let before = new Map<number, Meters>();
+  run(40, (shown) => {
+    most = Math.max(most, shown.length);
+    const now = new Map(shown.map((leaf) => [leaf.id, spot(leaf)]));
+    for (const leaf of shown.filter(flies)) {
+      const [at, was] = [now.get(leaf.id)!, before.get(leaf.id)];
+      seen++;
+      if (gustAt(at, offset, wind.dir) > LITTER.drops) gusty++;
+      if (was) along += (at[0] - was[0]) * wind.dir[0] + (at[1] - was[1]) * wind.dir[1];
+    }
+    for (const leaf of shown.filter((leaf) => !flies(leaf))) {
+      const [at, was] = [now.get(leaf.id)!, before.get(leaf.id)];
+      if (was) expect(Math.hypot(at[0] - was[0], at[1] - was[1])).toBeLessThan(0.8);
+    }
+    before = now;
+  });
+  expect(most).toBeGreaterThan(60);
+  expect(most).toBeLessThanOrEqual(LITTER.most + 10);
+  expect(gusty / seen).toBeGreaterThan(0.7);
+  // As fast as they should be, on the average of all that fly.
+  expect(along / (seen * 0.05)).toBeGreaterThan(3);
+  expect(along / (seen * 0.05)).toBeLessThan(9);
+});
+
+it('takes little from a street, and nothing off roofs and water', () => {
+  const most = (letter: string) => {
+    over(letter);
+    let most = 0;
+    run(15, (shown) => (most = Math.max(most, shown.length)));
+    return most;
+  };
+  expect(most('#')).toBe(0);
+  expect(most('w')).toBe(0);
+  expect(most('.')).toBeGreaterThan(5);
+});
+
+it('is dark at night but under a streetlight', () => {
+  over('t');
+  const at = placeOf(anchor, window.at);
+  const lamp = { kind: 'streetlight', tip: at, state: LampState.working };
+  const inks = { lit: new Set<number>(), unlit: new Set<number>() };
+  for (let i = 0; i < 400; i++)
+    for (const leaf of step({ night: 1, fixtures: () => [lamp] as never }).filter(flies)) {
+      const [x, y] = spot(leaf);
+      const lit = Math.hypot(x - window.at[0], y - window.at[1]) < LITTER.lamp;
+      leaf.draw!({ mark: (_: string, _a: number, _d: number, ink: number) => inks[lit ? 'lit' : 'unlit'].add(ink) } as never); // prettier-ignore
+    }
+  expect(inks.lit.size).toBeGreaterThan(2);
+  for (const ink of inks.unlit) expect(inks.lit.has(ink)).toBe(false);
+});
+
+it('has fewer in a gusty wind, none in a breeze or from afar, and stops with the storm', () => {
+  const share = (storm: boolean, strength: number, zoom = 19) =>
+    shareOf({ storm, wind: { from: 0, dir: [0, 1], strength }, camera: { lng: 0, lat: 0, zoom } });
+  expect(share(true, 1.5)).toBe(1);
+  expect(share(false, 1.2)).toBeCloseTo(LITTER.gusty);
+  expect(share(false, 0.9)).toBe(0);
+  expect(share(true, 1.5, 17.3)).toBe(0);
+  over('t');
+  run(20, () => {});
+  let left: readonly LiveTouch[] = [];
+  for (let i = 0; i < 20 * 40; i++) left = step({ storm: false, wind: { ...wind, strength: 0.7 } });
+  expect(left).toEqual([]);
+});

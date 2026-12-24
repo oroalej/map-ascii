@@ -118,6 +118,7 @@ import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
 import type { YearNow } from './life/year';
+import type { Shed } from './storm/carpet';
 import type { Theme } from './theme';
 import {
   packFixtures,
@@ -1041,6 +1042,8 @@ export type Weather = {
   bursts?: readonly Cloudburst[];
   /** What has dried, flowers or is bare, and how high the rivers stand (life/year.ts). */
   year?: YearNow;
+  /** The leaves on the ground that a storm took off the trees (storm/carpet.ts). */
+  shed?: Shed | undefined;
   wind: WindNow | null;
   /** How far the wind has carried its gusts, m (life/gusts.ts). */
   gustOffset?: readonly [number, number];

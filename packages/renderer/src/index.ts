@@ -3260,7 +3260,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           report: reportOutage,
           crackled: ([lng, lat]) => emit('interact', { kind: 'sparks', lng, lat }),
         });
-        sights = new storm.Sights();
+        sights = new storm.Sights([
+          ...storm.windSights(sky.seed, (did, [lng, lat]) =>
+            emit('interact', { kind: 'roofing', did, lng, lat }),
+          ),
+        ]);
         drawDirty = true;
       },
       // It rains, and no more than that.
@@ -3318,6 +3322,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       anchor: sky,
       streets: streetsAround,
       outage: power?.outage,
+      ground: (at) =>
+        targets && placement ? { reads: readback, frame: groundFrame(at, targets) } : undefined,
+      fixtures: shownFixtures,
+      agents: () => lifeAgents,
+      roofPaints: () => themeRes!.uniforms.roofs,
     });
   };
   /** The water that shows: on a tier without the streets' drawings nobody wades either. */
@@ -3894,6 +3903,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         flood: floodHere(),
         bursts: showers,
         year: nature,
+        shed: sights?.shed,
         wind,
         gustOffset,
         ripples: lifeRunning() && placement ? cursorEffects.project(placement, now) : [],

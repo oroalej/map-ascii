@@ -1,6 +1,6 @@
 /** What lies where the visitor clicked, read back from the cells' own classes and features. */
 import type { FeatureInfo } from '../raster/geometry';
-import { classId, renderClasses, roofClasses, type RenderClass } from '../classes';
+import { classId, PAINT_MASK, renderClasses, roofClasses, type RenderClass } from '../classes';
 import { SUB } from '../glyphs/select';
 import type { CellTargets } from '../gpu';
 import { FLOOD, WADE } from '../life/flood';
@@ -42,6 +42,11 @@ export type Patch = {
   featureAt: (east: number, south: number) => FeatureInfo | null;
   /** Whether anything was read there. */
   readAt: (east: number, south: number) => boolean;
+  /**
+   * The paint of the pitched roof there, and how far across from its ridge it is, -1 to 1: the one side
+   * or the other of it.
+   */
+  slopeAt?: (east: number, south: number) => { paint: number; across: number } | undefined;
 };
 export type TouchedGround = Pick<Patch, 'kindAt' | 'classAt' | 'readAt'> & {
   kind: GroundKind;
@@ -119,6 +124,13 @@ export function readPatch(
       classAt: (east, south) => renderClasses[(classes[texelAt(east, south)] ?? 0) - 1],
       featureAt,
       readAt: (east, south) => texelAt(east, south) >= 0,
+      slopeAt(east, south) {
+        // As the cells keep it beside the class (glyphs/roofs.ts).
+        const texel = texelAt(east, south);
+        if (kindOf.get(classes[texel] ?? 0) !== 'building' || !classes[texel + 2]) return;
+        const root = (classes[texel + 1]! / 255) * 2 - 1;
+        return { paint: ids[texel + 3]! & PAINT_MASK, across: root * Math.abs(root) };
+      },
     });
   };
   attachments.forEach((attachment, i) =>

@@ -115,6 +115,7 @@ uniform float u_daylight;
 uniform float u_moon;
 uniform bool u_litter;                 // what lies under the crowns, before them
 uniform float u_petals;                // above 0: only the petals about them
+uniform vec4 u_shed;                   // their leaves there instead, if x is above 0 (storm/carpet.ts)
 uniform int u_stamp;                   // how small the stamps are: 0 to 2
 uniform int u_over[${MAX_CLASSES}];
 uniform ivec4 u_kinds[${NAMES.length}];           // each kind's way, first form, how many, leaves
@@ -155,6 +156,8 @@ void main() {
   int kind = tree.look, way, form;
   vec4 now = treeNow(tree.kind, tree.seed);
   bool own = tree.kind >= 0, named = u_species[0].y > 0.0;
+  // Fewer under some than under others, and few under a palm.
+  if (u_shed.x > 0.0) now.w = u_shed.x * u_shed.x * now.y * (kind == ${Is.palm} ? 0.05 : 0.2 + 0.4 * dice.x);
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   if (u_grow == ${Grow.walls}) {
     // A row of plants along a wall that has a yard before it: the house is on its right.
@@ -249,7 +252,10 @@ void main() {
   float give = sway.x * max(u_perMeter, 0.9 * u_box.x);
   if (u_litter) size *= 1.35;
   if (u_petals > 0.0) {
+    // Leaves lie on the side to which the wind blows.
+    heart += 0.45 * radius * u_shed.zw / u_box;
     v_trunk = heart - 0.5;
+    if (u_shed.x > 0.0) v_bloom = mix(vec3(0.72, 0.45, 0.2), vec3(0.88, 0.66, 0.24), dice.w) * day;
     size = max(${float(SPILL.radii)} * radius, radius + ${float(SPILL.least)} * u_box.x) / u_box + 1.0;
     most = 0.0;
   }
@@ -301,6 +307,7 @@ uniform float u_lamps;
 uniform int u_grow;
 uniform bool u_litter;
 uniform float u_petals;                // above 0: only their petals, which color what they lie on by so much
+uniform vec4 u_shed;                   // or leaves: how thick, how many are brown, and the way the wind blew
 uniform sampler2D u_picks;             // the ground's characters under those
 uniform bool u_held;                   // the legend has the trees in focus
 uniform float u_time;
@@ -362,10 +369,12 @@ void petalsAt(vec2 at, vec4 seen, vec2 inCells, ivec2 cell) {
   vec4 was = texelFetch(u_picks, ivec2(gl_FragCoord.xy), 0);
   int glyph = int(was.a * 255.0 + 0.5) & 127; // what no drawing has put there has no 128 to it
   float ground = clamp(sqrt(lightOf(seen.rgb) * 3.0), 0.0, 1.0);
-  vec3 color = v_bloom * lamplit(inCells, cell) * (0.7 + 0.35 * ground) * (0.72 + 0.36 * dice.y);
+  // Green leaves among the brown ones, as long as they are fresh; none looks like a wave of the flood.
+  bool shed = u_shed.x > 0.0, fresh = shed && dice.w > 0.25 + 0.75 * u_shed.y;
+  vec3 color = (fresh ? mix(v_mid, v_lit, dice.y) : v_bloom) * lamplit(inCells, cell) * (0.7 + 0.35 * ground) * (0.72 + 0.36 * dice.y);
   bool line = glyph == '|' || glyph == '/' || glyph == '\\' || glyph == '_' || glyph == '-' || glyph == '=' || glyph == '+' || glyph == '#' || glyph == '(' || glyph == ')';
   if (line && max(was.r, max(was.g, was.b)) > 0.45) color = mix(was.rgb, color, u_petals);
-  else glyph = dice.z < (0.7 - 0.45 * close_) * thick_ ? '*' : dice.z < 0.6 - 0.2 * close_ ? ':' : dice.z < 0.72 ? ''' : dice.z < 0.86 ? ',' : '.';
+  else glyph = dice.z < (0.7 - 0.45 * close_) * thick_ ? '*' : dice.z < 0.6 - 0.2 * close_ ? (shed ? '\`' : ':') : dice.z < 0.72 ? ''' : dice.z < 0.86 ? ',' : '.';
   put(glyph, color / max(1.0, max(color.r, max(color.g, color.b))), seen);
 }
 

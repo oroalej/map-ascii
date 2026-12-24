@@ -1,0 +1,145 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { VisibleAgent } from '../life/simulate';
+import { skyAnchor, type Meters } from '../life/sky';
+import { marksAt, patchFrom } from '../touch/testing';
+import type { LiveTouch } from '../touch/touches';
+import { type Lie, metersOf, placeOf } from './below';
+import { LOOSE, Roofs, workOf } from './roofs';
+import type { SightScene } from './sights';
+
+const anchor = skyAnchor([123, 13, 123.2, 13.2]);
+const window = { at: [120, 80] as Meters, reach: [50, 34] as Meters };
+/** Lawn with rows of houses, 12 m by 8 m, their ridges up the screen. */
+const drawn = patchFrom(
+  Array.from({ length: 70 }, (_, y) =>
+    Array.from({ length: 104 }, (_, x) => (x % 26 < 12 && y % 23 < 8 ? '#' : 'g')).join(''),
+  ),
+);
+const houseAt = (x: number, y: number) => [Math.floor((x + 52) / 26), Math.floor((y + 35) / 23)];
+const lie: Lie = {
+  ...window,
+  serial: 1,
+  patch: {
+    ...drawn,
+    featureAt: (x, y) =>
+      drawn.kindAt(x, y) === 'building'
+        ? { id: houseAt(x, y).join(), class: 'building', height: 4 }
+        : null,
+    slopeAt: (x, y) =>
+      drawn.kindAt(x, y) === 'building'
+        ? { paint: 0, across: (((x + 52) % 26) - 6) / 6 }
+        : undefined,
+  },
+};
+const place = (at: Meters) => placeOf(anchor, at);
+const camera = { lng: place(window.at)[0], lat: place(window.at)[1], zoom: 19.5 };
+
+const heard = vi.fn();
+let roofs: Roofs;
+let time: number;
+let agents: VisibleAgent[];
+beforeEach(() => {
+  heard.mockClear();
+  agents = [];
+  time = 0;
+  roofs = new Roofs({ lie, window }, 5, heard);
+});
+const step = (more: Partial<SightScene> = {}) => {
+  time += 0.1;
+  return roofs.step({
+    ...{ now: time * 1000, time, dt: 0.1, camera, night: 0, lively: true, storm: true },
+    // Its gusts go by at 18 m/s.
+    ...{ wind: { from: 270, dir: [1, 0], strength: 1.5 }, gustOffset: [18 * time, 0], anchor },
+    ...{ depth: () => 0, agents: () => agents, roofPaints: () => [1, 0.2, 0.1] },
+    ...more,
+  } as SightScene);
+};
+/** Runs until `until`, or so many seconds, and returns what was drawn last. */
+const run = (seconds: number, until: () => boolean = () => false, more?: Partial<SightScene>) => {
+  let shown: readonly LiveTouch[] = [];
+  for (const end = time + seconds; time < end && !until();) shown = step(more);
+  return shown;
+};
+const sounds = () => heard.mock.calls.map(([sound]) => sound as string);
+const glyphs = (shown: readonly LiveTouch[]) =>
+  shown.flatMap((touch) => marksAt([touch], touch.age)).map(({ glyph }) => glyph).join(''); // prettier-ignore
+
+it('takes one sheet in the first minutes, which flaps, tears off, flies and lands', () => {
+  run(LOOSE.first[0] - 1);
+  expect(heard).not.toHaveBeenCalled();
+  run(70, () => heard.mock.calls.length > 0);
+  const since = time;
+  expect(since).toBeLessThan(LOOSE.first[1] + LOOSE.waits + 1);
+  const [[, from]] = heard.mock.calls as [[string, [number, number]]];
+  run(8);
+  expect(sounds()).toEqual(['flaps', 'flaps', 'flaps', 'tears', 'lands']);
+  const to = heard.mock.calls.at(-1)![1] as [number, number];
+  const [a, b] = [metersOf(anchor, from), metersOf(anchor, to)];
+  // With the wind, and down on open ground.
+  expect(b[0] - a[0]).toBeGreaterThan(12);
+  expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeLessThan(36);
+  expect(drawn.kindAt(b[0] - window.at[0], b[1] - window.at[1])).toBe('grass');
+  // The next one takes its time.
+  run(LOOSE.next[0] - 15);
+  expect(sounds().filter((sound) => sound === 'tears')).toHaveLength(1);
+});
+
+it('leaves a hole, over which somebody unrolls a tarp with a stone on each corner', () => {
+  run(120, () => sounds().includes('lands'));
+  const [hole] = step();
+  expect(glyphs([hole!])).toMatch(/^[+-]+$/);
+  // Nothing else comes off once the storm is over.
+  const calm = { storm: false };
+  run(LOOSE.climbs[0] - 6, undefined, calm);
+  expect(step(calm)).toHaveLength(2);
+  const shown = new Set<number>();
+  for (let i = 0; i < 400; i++) shown.add(step(calm).length);
+  // They came with a ladder and have gone again.
+  expect([...shown]).toEqual([2, 4]);
+  const tarp = glyphs([step(calm)[0]!]);
+  expect(tarp.match(/o/g)).toHaveLength(4);
+  expect(tarp).toMatch(/^[o#%]+$/);
+  // It fades from sight in the end, long after the sheet.
+  expect(run(LOOSE.lies - 80, undefined, calm)).toHaveLength(2);
+  expect(run(60, undefined, calm)).toHaveLength(1);
+  expect(run(120, undefined, calm)).toEqual([]);
+});
+
+it('comes down where nobody is, on a roof if need be', () => {
+  // Somebody every few meters.
+  const crowd = Array.from({ length: 400 }, (_, i) => {
+    const [lng, lat] = place([120 + ((i % 20) - 10) * 6, 80 + (Math.floor(i / 20) - 10) * 6]);
+    return { kind: 'person', lng, lat } as VisibleAgent;
+  });
+  const lands = () => {
+    heard.mockClear();
+    roofs = new Roofs({ lie, window }, 5, heard);
+    run(150, () => sounds().includes('lands'));
+    const to = metersOf(anchor, heard.mock.calls.at(-1)![1] as [number, number]);
+    return { to, on: drawn.kindAt(to[0] - window.at[0], to[1] - window.at[1]) };
+  };
+  agents = crowd.filter(({ lng }) => lng < camera.lng);
+  const { to, on } = lands();
+  expect(on).toBe('grass');
+  for (const { lng, lat } of agents) {
+    const [x, y] = metersOf(anchor, [lng, lat]);
+    expect(Math.hypot(x - to[0], y - to[1])).toBeGreaterThan(LOOSE.clear - 1);
+  }
+  agents = crowd;
+  expect(lands().on).toBe('building');
+});
+
+it('needs a storm, life and a closer look', () => {
+  run(200, undefined, { storm: false });
+  run(200, undefined, { lively: false });
+  run(200, undefined, { camera: { ...camera, zoom: 17.8 } });
+  expect(heard).not.toHaveBeenCalled();
+});
+
+it('has whoever mends it come over the roof, unroll, set the stones and go', () => {
+  const stages = Array.from({ length: 80 }, (_, i) => workOf({ edge: 4 }, i / 4));
+  const seen = stages.flatMap(({ doing }) => (doing ? [doing.stage] : []));
+  expect([...new Set(seen)]).toEqual(['comes', 'unrolls', 'stands', 'goes']);
+  expect(stages.at(-1)).toEqual({ unrolled: 1, stones: 4, doing: undefined });
+  for (const { unrolled, stones } of stages) if (stones) expect(unrolled).toBe(1);
+});
