@@ -326,7 +326,7 @@ import { themeUniforms } from './theme-uniforms';
 import { TileCache, type LoadedTile } from './tile-cache';
 import { tileKey, type TileId } from './tiles';
 import type { Fields } from './fields';
-import type { Cuts, Waters } from './storm';
+import type { Cuts, Sights, Waters } from './storm';
 import type { MistTrail, Wildlife } from './wildlife';
 import type { WildCue, WildScene } from './wildlife/scene';
 import type { Calendar } from './fields/farms';
@@ -3242,9 +3242,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // The map does without.
       () => {},
     );
-  /** The water in the low streets (storm/waters.ts), and the lines a storm brings down (storm/cuts.ts). */
+  /** The water in the low streets (storm/waters.ts), the lines a storm brings down (storm/cuts.ts), and what else it shows. */
   let waters: Waters | undefined;
   let cuts: Cuts | undefined;
+  let sights: Sights | undefined;
   const loadStorm = () =>
     void import('./storm').then(
       (storm) => {
@@ -3259,6 +3260,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           report: reportOutage,
           crackled: ([lng, lat]) => emit('interact', { kind: 'sparks', lng, lat }),
         });
+        sights = new storm.Sights();
         drawDirty = true;
       },
       // It rains, and no more than that.
@@ -3295,6 +3297,28 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       receipt: lifeView()?.repair,
     });
     if (changed) drawDirty = true;
+  };
+  /** `dt` seconds later, once it is known where the water stands. */
+  const stepSights = (at: number, dt: number, wind: WindNow | null) => {
+    if (!sights) return;
+    if (reducedMotion || !stormsHere()) return sights.clear();
+    sights.step({
+      now: at,
+      time: lifePause.time,
+      dt,
+      camera,
+      bounds: viewBounds(),
+      night: 1 - daylight,
+      lively: lifeActive(),
+      storm: storming(),
+      level: flooding()?.level ?? 0,
+      depth: waters!.depth,
+      wind,
+      gustOffset,
+      anchor: sky,
+      streets: streetsAround,
+      outage: power?.outage,
+    });
   };
   /** The water that shows: on a tier without the streets' drawings nobody wades either. */
   const flooding = () =>
@@ -3501,6 +3525,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     touches?.clear();
     gusts?.clear();
     wildlife?.clear();
+    sights?.clear();
     clouds?.clear();
     fireflies?.clear();
     cellDirty = true;
@@ -3801,6 +3826,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wetness = stepWetness(wetness, currentRain(), drying);
       wetAt = now;
       stepWaters(drying);
+      stepSights(now, drying, wind);
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
       const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
       flash = strike ? glowOf(strike, daylight, camera.zoom) : 0;
@@ -4132,8 +4158,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                   : drawnLife?.puffs
                 : undefined,
             touches:
-              fields?.touches.length || wildlife?.touches.length
-                ? [...(fields?.touches ?? []), ...touching, ...(wildlife?.touches ?? [])]
+              fields?.touches.length || wildlife?.touches.length || sights?.touches.length
+                ? [
+                    ...(sights?.touches ?? []),
+                    ...(fields?.touches ?? []),
+                    ...touching,
+                    ...(wildlife?.touches ?? []),
+                  ]
                 : touching,
             paddies: inPast() ? undefined : fields?.draw,
             light: flashlight?.beam,

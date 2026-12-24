@@ -1,0 +1,58 @@
+/**
+ * What a storm leaves to be seen on the streets besides the water itself, drawn in single characters
+ * like whatever answers a click (touch/touches.ts) and simulated by nobody. Each sight keeps count of
+ * its own things, and says at every frame what of them is to be drawn.
+ */
+import type { LngLatBounds } from '../life/procession';
+import type { Meters, skyAnchor } from '../life/sky';
+import type { WindNow } from '../life/wind';
+import type { StreetTile } from '../power/block';
+import type { Outage } from '../power/outage';
+import type { LiveTouch } from '../touch/touches';
+
+/** What the map is like in this frame, for whatever a storm shows there. */
+export type SightScene = {
+  /** `performance.now()`, ms; Life's clock, s; and how long the last frame was ago, s. */
+  now: number;
+  time: number;
+  dt: number;
+  camera: { lng: number; lat: number; zoom: number };
+  bounds: LngLatBounds;
+  /** 0 by day, 1 in the dark. */
+  night: number;
+  /** Life goes on, in today's city; and a storm blows. */
+  lively: boolean;
+  storm: boolean;
+  /** How high the water stands in the low streets, 0-1, and how deep at a place, m, 0 where it is dry. */
+  level: number;
+  depth: (lng: number, lat: number) => number;
+  /** The wind, and how far its gusts have come (life/gusts.ts `gustAt`), in the meters of `anchor`. */
+  wind: WindNow | null;
+  gustOffset: Meters;
+  anchor: ReturnType<typeof skyAnchor>;
+  /** The streets of the whole window. */
+  streets: () => readonly StreetTile[];
+  /** The block that has no power, if one hasn't. */
+  outage?: Outage | undefined;
+};
+export interface Sight {
+  /** On to this frame, and what is to be drawn in it. */
+  step: (scene: SightScene) => readonly LiveTouch[];
+  /** The map is elsewhere or shows another time: nothing of it is left. */
+  clear: () => void;
+}
+
+export class Sights {
+  /** What this frame draws of all of them. */
+  touches: readonly LiveTouch[] = [];
+
+  constructor(private readonly all: readonly Sight[] = []) {}
+
+  step(scene: SightScene) {
+    this.touches = this.all.flatMap((sight) => sight.step(scene));
+  }
+  clear() {
+    if (this.touches.length) this.touches = [];
+    for (const sight of this.all) sight.clear();
+  }
+}
