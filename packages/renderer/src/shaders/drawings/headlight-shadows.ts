@@ -106,7 +106,7 @@ void main() {
   // The light beside it: the ground there is a little brighter and warmer, by whole steps.
   float lit = floor(4.0 * here.r + dice) / 4.0;
   if (lit <= 0.0 || someone || texelFetch(u_beams, at, 0).r > 0.0) discard;
-  if (glyph == ' ' || glyph == '.' || glyph == ''' || inked(was.rgb)) glyph = lit > 0.3 ? ':' : '.';
+  if (glyph == ' ' || glyph == '.' || glyph == ''' || inked(was.rgb)) glyph = lit > 0.45 ? ':' : '.';
   put(glyph, max(was.rgb, mix(was.rgb / peak, ${asVec3(LIGHT)}, 0.7) * (0.34 + 0.5 * lit)), vec4(1.0));
 }
 `);
