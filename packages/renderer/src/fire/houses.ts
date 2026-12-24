@@ -12,6 +12,8 @@ export const HOMES = {
   high: [2, 8],
   /** How long it may be for its width: a row of stalls or a warehouse is no home. */
   slim: 3.2,
+  /** What the map may say it is (`FeatureInfo.kind`): no clinic, no school and no fire station, named or not. */
+  kinds: /^building=(yes|house|residential|detached|semidetached_house|bungalow|hut|farm)$/,
 } as const;
 
 /** The houses whose middle is within `bounds`, each once. */
@@ -43,7 +45,8 @@ export function housesIn(
       const known = house && featureById(id);
       if (!known || known.class !== 'building' || known.parentId) return;
       if (known.name || known.landmarkId || known.notable) return;
-      const { height = 0 } = known;
+      const { height = 0, kind = 'building=yes' } = known;
+      if (!HOMES.kinds.test(kind)) return;
       if (height < HOMES.high[0] || height > HOMES.high[1]) return;
       houses.set(id, { ...house, high: height });
     });

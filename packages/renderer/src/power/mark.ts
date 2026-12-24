@@ -16,6 +16,8 @@ export const cutGlsl = (b: string) => `(${b} > 0.2 && ${b} < 0.55)`;
 export const BEACON_LIGHT = { seed: 3, color: [1, 0.5, 0.06] } as const;
 /** And the light of the arcs at a line that is down (storm/sparks.ts), which reaches so far, m. */
 export const ARC_LIGHT = { seed: 4, color: [0.8, 1.15, 1.5], reach: 17 } as const;
+/** And the light of a house on fire (fire/light.ts), as deep as its flames. */
+export const FIRE_LIGHT = { seed: 5, color: [1, 0.45, 0.14] } as const;
 /** The share of rooms with a candle that it says. */
 export const candlesGlsl = (b: string) =>
   `((${b} * 255.0 - ${MARK.from}.0) / ${MARK.to - MARK.from}.0)`;

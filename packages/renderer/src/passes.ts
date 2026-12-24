@@ -980,7 +980,7 @@ export function lightPass(
   lamps: readonly VisibleLamp[],
   agents: readonly VisibleAgent[],
   repack: boolean,
-  /** Marks the cells a brownout has (power/pack.ts), once all else is packed. */
+  /** Adds a fire's light (fire/light.ts) and marks the cells a brownout has (power/pack.ts), once all else is packed. */
   mark?: (texels: Uint8Array, grid: LightGrid) => void,
   /** Whether vehicles throw light too, or only what people carry does. */
   headlights = true,

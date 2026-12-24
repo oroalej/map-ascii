@@ -3,7 +3,7 @@
  * bursts into flames, and burns until the fire trucks (life/fire-crew.ts) have put it out. Which house
  * and when is hashed, never drawn at random. Its flames, smoke and water are drawn by fire/sight.ts.
  */
-import { localMetricProjection } from '@atlas/shared';
+import { HAPPENING_ZOOM, localMetricProjection } from '@atlas/shared';
 import { sample } from '../life/exhaust';
 import type { FireCall, FireReceipt } from '../life/fire-call';
 import type { LngLatBounds } from '../life/procession';
@@ -16,7 +16,7 @@ import type { Blaze, Break, FireLight, House, LngLat } from './blaze';
 export const FIRES = {
   /** From this zoom on one begins by itself, and on the visitor's word; it shows from farther out. */
   zoom: 16.5,
-  asked: 15.5,
+  asked: HAPPENING_ZOOM,
   /** How long the visitor has looked at a place before the first one there, and until the next. */
   first: [150, 260],
   next: [480, 840],
@@ -24,17 +24,21 @@ export const FIRES = {
   still: 3,
   /** Where there is no house for it, it looks again later. */
   again: 20,
-  /** How much of the view at each edge is left out, as there may be a menu over it. */
+  /** How much of the view at each edge is left out, as there may be a menu over it; and for the visitor, who gets the nearest. */
   edge: 0.24,
-  /** How many houses it asks about, and how long the simulation has to say so, s. */
-  tries: 8,
+  brink: 0.08,
+  /** How many houses it asks about, as many have no street a truck gets into, and how long the simulation has to say so, s. */
+  tries: 24,
   asks: 3,
   /** It only smokes for so long, and then takes so long to its worst if nobody does anything. */
   smokes: 7,
   grows: 24,
-  /** All the water there can be puts out the worst of it in so many s; and the rain counts so much. */
+  /**
+   * All the water there can be puts out the worst of it in so many s; and a downpour counts so much:
+   * with the neighbors' buckets it no more than holds the fire, or there were none left for the trucks.
+   */
   dies: 26,
-  rain: 0.3,
+  rain: 0.09,
   /** Less water than that only keeps it from growing. */
   holds: 0.25,
   /** By itself it eats up the whole roof in so many s, at its worst, and then goes out in so many. */
@@ -87,7 +91,7 @@ export type FireGrid = {
   seed: number;
   /** The houses within some bounds that could burn. */
   houses: (bounds: LngLatBounds) => readonly House[];
-  /** One began or was put out, for whoever listens. */
+  /** One began or was put out, for whoever listens; or there is no house for the one asked for. */
   report: (burning: boolean) => void;
   /** What shows over the map, as a click's answer does. */
   stir: (touch: Touch) => void;
@@ -139,7 +143,7 @@ export class Fires {
 
   /** The visitor wants to see one, near the middle of the view. Whether there can be one now. */
   start({ camera, lively }: Pick<FireScene, 'camera' | 'lively'>): boolean {
-    if (!lively || this.burning || this.plan || camera.zoom < FIRES.asked) return false;
+    if (!lively || this.burning || camera.zoom < FIRES.asked) return false;
     this.end();
     this.wish = [camera.lng, camera.lat];
     return true;
@@ -202,6 +206,7 @@ export class Fires {
       this.call = { id, ...placed(house), scout: true, age: 0, heat: 0 };
     } else if (plan.any && this.wish) this.light_(plan.any, time);
     else {
+      if (this.wish) this.grid.report(false);
       this.call = this.plan = this.wish = undefined;
       this.notBefore = time + FIRES.again;
     }
@@ -209,9 +214,10 @@ export class Fires {
 
   /** Those well in view: for the visitor the nearest to where they look, and else any. */
   private housesIn([west, south, east, north]: LngLatBounds): House[] {
-    const [x, y] = [FIRES.edge * (east - west), FIRES.edge * (north - south)];
-    const houses = this.grid.houses([west + x, south + y, east - x, north - y]);
     const { wish } = this;
+    const edge = wish ? FIRES.brink : FIRES.edge;
+    const [x, y] = [edge * (east - west), edge * (north - south)];
+    const houses = this.grid.houses([west + x, south + y, east - x, north - y]);
     const order = new Map(
       houses.map((house, i) => [
         house,
@@ -314,7 +320,7 @@ export class Fires {
   }
   /** The map is elsewhere or shows another time. */
   clear() {
-    if (this.blaze || this.plan || this.wish) this.end();
+    this.end();
   }
 }
 

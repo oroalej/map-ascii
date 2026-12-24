@@ -59,7 +59,7 @@ import { festivePulseGlsl } from '../life/seasonal-installations';
 import { carnivalMotionGlsl } from '../life/carnival-motion';
 import { candleFlareGlsl } from '../life/candle-flare';
 import { hauntLampGlsl } from '../life/folklore-lighting';
-import { ARC_LIGHT, BEACON_LIGHT, cutGlsl } from '../power/mark';
+import { ARC_LIGHT, BEACON_LIGHT, cutGlsl, FIRE_LIGHT } from '../power/mark';
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
@@ -903,8 +903,9 @@ void main() {
   bool shop = (lampG & 7) == ${LampState.shop};
   // Floods, candles, and open shops light their own place, whatever it is.
   bool arcs = lampG == ${lightByte(LampState.beam, ARC_LIGHT.seed)};
-  bool everywhere = flood || shop || arcs || (lampG & 7) == ${LampState.candle} || lampG == ${lightByte(LampState.beam, BEACON_LIGHT.seed)};
-  poolColor = flood ? LAMP_WHITE : shop ? SHOP_LIGHT : arcs ? vec3(${ARC_LIGHT.color.join(', ')})
+  bool fire = lampG == ${lightByte(LampState.beam, FIRE_LIGHT.seed)};
+  bool everywhere = flood || shop || arcs || fire || (lampG & 7) == ${LampState.candle} || lampG == ${lightByte(LampState.beam, BEACON_LIGHT.seed)};
+  poolColor = flood ? LAMP_WHITE : shop ? SHOP_LIGHT : arcs ? vec3(${ARC_LIGHT.color.join(', ')}) : fire ? vec3(${FIRE_LIGHT.color.join(', ')})
     : lampG == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')})
     : lampG == ${lightByte(LampState.beam, BEACON_LIGHT.seed)} ? vec3(${BEACON_LIGHT.color.join(', ')}) : LAMP;
   vec3 brakeColor = vec3(${BRAKE_COLOR.night.map(float).join(', ')});

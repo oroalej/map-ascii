@@ -257,7 +257,11 @@ void main() {
     ivec2 at = spot();
     if ((role == ${Role.glass} || role == ${Role.lit}) && ((at.x + 2 * at.y) & 63) < 4) color = mix(color, vec3(1.0), 0.5);
     int flash = (v_flags >> ${Flag.beacon}) & 15;
-    if (flash != 0) color = mix(color, beacon((flash & 3) != 0 ? flash & 3 : flash >> 2), 0.2 + 0.2 * night);
+    if (flash != 0) {
+      // White light brings out its own paint: a fire truck stays red in it.
+      int lamp = (flash & 3) != 0 ? flash & 3 : flash >> 2;
+      color = mix(color, lamp == 3 ? min(color * 1.8, vec3(1.0)) : beacon(lamp), 0.2 + 0.2 * night);
+    }
   }
   // At night whatever light falls on the ground there falls on it too, and it never goes black.
   float pool = night * smoothstep(0.06, 0.4, lightOf(seen.rgb));

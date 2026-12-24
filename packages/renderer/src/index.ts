@@ -328,7 +328,8 @@ import { themeUniforms } from './theme-uniforms';
 import { TileCache, type LoadedTile } from './tile-cache';
 import { tileKey, type TileId } from './tiles';
 import type { Fields } from './fields';
-import type { FireSight, Fires } from './fire';
+import type { breathing, FireSight, Fires, packFire } from './fire';
+import type { FireLight } from './fire/blaze';
 import type { Cuts, Sights, Waters } from './storm';
 import type { SightScene } from './storm/sights';
 import type { MistTrail, Wildlife } from './wildlife';
@@ -579,7 +580,10 @@ export type AtlasEventMap = {
   lightschange: boolean;
   /** It began or stopped to rain from a shower that passes by itself, on a live wind. */
   showerchange: boolean;
-  /** A house in view caught fire (SPEC.md §4 "House fires"), or nothing burns any more. */
+  /**
+   * A house in view caught fire (SPEC.md §4 "House fires"), or nothing burns any more; `false` also
+   * where there is no house for the one that `startFire` was to begin.
+   */
   firechange: boolean;
   /** It is dark enough for the flashlight now, or no longer. */
   darkchange: boolean;
@@ -2676,17 +2680,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!targets || !placement) return;
     // Lit from dusk (shaders/glyph.ts `lamps()`).
     const on = lampShow() > 0 && daylight < 0.75;
+    const outage = on ? currentOutage() : undefined;
     // In a brownout candles and flashlights are all there is to see by, and the crew's light turns.
     const beams =
-      on &&
-      lifeAgents.length > 0 &&
-      (knobs.beams || !!outageCrowd?.lights || !!currentOutage()?.beacon);
+      on && lifeAgents.length > 0 && (knobs.beams || !!outageCrowd?.lights || !!outage?.beacon);
+    // A house that burns lights the street, whether there is power or not.
+    const fire = on ? fires?.light : undefined;
+    shining = fire && firelight!.breathing(fire, lifePause.time);
     const changed = on !== lampsShown;
     // A shop opening or closing packs the lamps again, and so does a lamp going on or off.
     const key = on ? litNow().key : '';
     const shopsChanged = key !== shopsKey;
     shopsKey = key;
-    if (!changed && !shopsChanged && !(on && cellsDrawn) && !beams && !beamsShown) {
+    if (!changed && !shopsChanged && !(on && cellsDrawn) && !beams && !fire && !beamsShown) {
       effectClockPass(gl, targets);
       return;
     }
@@ -2698,12 +2704,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       on ? litNow().all : [],
       beams ? lifeAgents : [],
       changed || shopsChanged || cellsDrawn,
-      on && currentOutage() ? power!.mark : undefined,
+      fire || outage
+        ? (texels, cells) => {
+            if (shining) firelight!.packFire(texels, cells, shining);
+            if (outage) power!.mark(texels, cells);
+          }
+        : undefined,
       knobs.beams,
       packedAgents,
     );
     lampsShown = on;
-    beamsShown = beams;
+    beamsShown = beams || !!fire;
     if (changed) emit('lightschange', on);
   };
 
@@ -3330,6 +3341,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let fires: Fires | undefined;
   let fireSight: FireSight | undefined;
   let fireWished = false;
+  /** How it lights the street by night, and as it last did. */
+  let firelight: { breathing: typeof breathing; packFire: typeof packFire } | undefined;
+  let shining: FireLight | undefined;
   const loadFire = () =>
     void import('./fire').then(
       (fire) => {
@@ -3345,6 +3359,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           },
         });
         fireSight = new fire.FireSight(fires);
+        firelight = fire;
         if (fireWished) fires.start({ camera, lively: lifeActive() && stormsHere() });
         drawDirty = true;
       },
@@ -4317,6 +4332,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             },
             cut: !!currentOutage(),
             blackout: currentOutage()?.fault ? true : stormy || shower ? false : undefined,
+            fire: shining,
             unpowered: isDark,
             theme: themeRes,
             lighting,

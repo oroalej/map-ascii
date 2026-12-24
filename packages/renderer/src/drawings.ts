@@ -10,6 +10,7 @@ import { isFar } from './characters';
 import { layMoving, linkAgents } from './drawings/agents';
 import { drawBlackout } from './drawings/blackout';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
+import { drawFirelight } from './drawings/firelight';
 import { drawFog } from './drawings/fog';
 import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
@@ -68,6 +69,7 @@ export const drawGround: Drawing = (gl, programs, targets, frame) => {
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
   drawBlackout(gl, programs, targets, frame);
+  drawFirelight(gl, programs, targets, frame);
 };
 
 /** The shadows on it, also of whoever moves, who are laid out for them first (drawings/clouds.ts). */
