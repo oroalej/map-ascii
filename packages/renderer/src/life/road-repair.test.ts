@@ -53,6 +53,17 @@ function crewAt(hour = AT.dig, { past = false, rain = 0 } = {}) {
   step(8);
   return { repair, life, tiles, narrows, step, show, everywhere, site, narrow };
 }
+type Place = { life: TileLife; site: RepairSite };
+/** Something so many m wide, and so far down the street and off its middle. */
+function box({ life, site }: Place, size: number, along: number, across: number): LifeArea {
+  const { perMeter } = life;
+  const ring = [-1, 1, 1, -1].map((x, i) => {
+    const by = (along + (x * size) / 2) * perMeter,
+      off = (across + ((i < 2 ? -1 : 1) * size) / 2) * perMeter;
+    return { x: site.x + by * site.hx - off * site.hy, y: site.y + by * site.hy + off * site.hx };
+  });
+  return { kind: 'blocked', rings: [ring] };
+}
 const at = ([x, y]: [number, number], { tile } = { tile: TILE }) => tileToLngLat(tile, { x, y });
 const things = (agents: VisibleAgent[]) => agents.map(({ works }) => works?.kind ?? 'other');
 const count = (agents: VisibleAgent[], kind: string) =>
@@ -151,27 +162,10 @@ describe('a crew that repairs a street', () => {
   });
 
   it('comes out of the nearest house, or along the curb if it is behind something else', () => {
-    const { life, site } = crewAt();
-    const { perMeter } = life;
-    /** So many m wide, and so far down the street and off its middle. */
-    const box = (size: number, along: number, across: number): LifeArea => {
-      const ring = [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ].map(([x, y]) => {
-        const [by, off] = [(along + (x! * size) / 2) * perMeter, (across + (y! * size) / 2) * perMeter]; // prettier-ignore
-        return {
-          x: site.x + by * site.hx - off * site.hy,
-          y: site.y + by * site.hy + off * site.hx,
-        };
-      });
-      return { kind: 'blocked', rings: [ring] };
-    };
     /** How far from a place the first one shows, m. */
     const from = (areas: LifeArea[], [along, across]: readonly [number, number]) => {
-      const { narrows, step, everywhere, life } = crewAt(6.5);
+      const { narrows, step, everywhere, life, site } = crewAt(6.5);
+      const { perMeter } = life;
       life.geo.areas = areas;
       narrows.placed = false;
       step(1, { minutes: 6.99 * 60 });
@@ -183,18 +177,21 @@ describe('a crew that repairs a street', () => {
         south * site.hx - east * site.hy - across,
       );
     };
-    const [house, kiosk] = [box(8, 4, 14), box(1.5, 0, 5)];
+    const place = crewAt();
+    const [house, kiosk] = [box(place, 8, 4, 14), box(place, 1.5, 0, 5)];
     expect(from([house], [0, 10])).toBeLessThan(1);
-    expect(from([house, kiosk], [-36, site.width / 2 + 0.8])).toBeLessThan(1);
+    expect(from([house, kiosk], [-36, place.site.width / 2 + 0.8])).toBeLessThan(1);
   });
 
   it.each([
     ['', 0],
     [' from the curb in the rain', 1],
   ])('takes its things away and goes home again%s, whatever the hour is by then', (_, rain) => {
-    const { narrows, step, show } = crewAt(AT.roll);
+    const { narrows, step, show, life, site } = crewAt(6.5);
     const [cones, rollers, people]: number[][] = [[], [], []];
-    if (rain) step(120, { rain });
+    // Their house is near enough for one to be home before the others leave.
+    life.geo.areas = [box({ life, site }, 8, 0, 9)];
+    step(rain ? 120 : 8, { rain, minutes: AT.roll * 60 });
     step(0.1, { minutes: 20 * 60 });
     for (let i = 0; i < 200; i++) {
       step(0.5);
@@ -211,7 +208,7 @@ describe('a crew that repairs a street', () => {
     // One is on the roller, or walks over to it; the last cones wait for it.
     expect(people![0]).toBe(rain ? 5 : 4);
     expect(cones![rollers!.indexOf(0) - 1]).toBeGreaterThan(0);
-    expect(cones!.indexOf(0)).toBeLessThan(people!.indexOf(3));
+    expect(cones!.indexOf(0)).toBeLessThan(people!.indexOf(2));
   });
 
   it('gets everywhere on foot, and nobody walks through anyone else', () => {
