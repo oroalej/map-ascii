@@ -439,6 +439,8 @@ function listen(
     if (call && !apart) hear(call);
     if (call === 'quack') hear('gabble');
   } else if (vehicle && !agent.parked) {
+    // It throws up the water that is still on the street (life/vehicle-effects.ts).
+    if (kind === 'vehicle' && agent.speed !== undefined) hear('wetRoad');
     const siren = agent.beacon && SIRENS[vehicle];
     if (siren) hear(siren);
     // Twenty paddlers a boat pull a fluvial procession's barge.
@@ -554,7 +556,7 @@ export function loopLevels(
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (TURNS.has(name)) level = name === turn ? near * loudness(power / 3) : 0;
-    if (name in LOOP_GAIN) set(name as LoopName, level, pan, close);
+    if (name in LOOP_GAIN && name !== 'wetRoad') set(name as LoopName, level, pan, close);
   }
   // Together the engines are no louder than the one that is passing.
   const running = [...out].filter(([name]) => ENGINES.has(name));
@@ -582,7 +584,12 @@ export function loopLevels(
   // The city as a whole, from too far up to tell one engine from another; by its own rhythm.
   if (!s.past) set('cityHum', (1 - 0.8 * near) * air.busy * built(s));
   const wheels = ROAD_LOOPS.reduce((sum, name) => sum + (heard.get(name)?.power ?? 0), 0);
-  set('wetRoad', s.rain * near * loudness(wheels));
+  // In the rain all the wheels hiss together, and until the street has dried whoever goes by.
+  const hiss = s.rain * loudness(wheels);
+  const passing = heard.get('wetRoad');
+  const wash = 0.6 * (0.3 + 0.7 * ramp(0.35, 1, s.wet)) * loudness(passing?.power ?? 0);
+  if (wash > hiss) set('wetRoad', near * wash, passing!.pan, passing!.near);
+  else set('wetRoad', near * hiss);
   let rain = { level: s.rain * (0.6 + 0.4 * near), pan: 0 };
   // The visitor's little clouds are softer, and only heard where the city's own rain is not louder.
   for (const shower of s.showers) {

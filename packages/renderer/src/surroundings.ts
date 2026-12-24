@@ -109,6 +109,7 @@ export type SoundingAgent = Pick<
   | 'resting'
   | 'rest'
   | 'known'
+  | 'speed'
 >;
 /** Something on the map answered a click or tap (`AtlasEventMap.interact`). */
 export type Interaction = { lng: number; lat: number } &

@@ -9,6 +9,8 @@ export const WETNESS = {
   /** Seconds of full rain until every puddle is there, and until the last has dried. */
   soak: 25,
   dry: 150,
+  /** The same by night, with no sun to help. */
+  night: 260,
 } as const;
 
 export type Wetness = {
@@ -23,14 +25,22 @@ const toward = (from: number, to: number, step: number) =>
 
 /**
  * `dt` seconds later, where it rains as hard as `target`. Without a `was`, the map opens as it would
- * be by then: in the rain, on streets already wet.
+ * be by then: in the rain, on streets already wet. How fast they dry goes by the `daylight`, 0–1.
  */
-export function stepWetness(was: Wetness | undefined, target: number, dt: number): Wetness {
+export function stepWetness(
+  was: Wetness | undefined,
+  target: number,
+  dt: number,
+  daylight = 1,
+): Wetness {
   if (!was) return { rain: target, wet: target > 0 ? 1 : 0 };
-  const { start, stop, soak, dry } = WETNESS;
+  const { start, stop, soak, dry, night } = WETNESS;
   const rain = toward(was.rain, target, dt / (target > was.rain ? start : stop));
   return {
     rain,
-    wet: toward(was.wet, rain > 0.1 ? 1 : 0, rain > 0.1 ? (rain * dt) / soak : dt / dry),
+    wet:
+      rain > 0.1
+        ? toward(was.wet, 1, (rain * dt) / soak)
+        : toward(was.wet, 0, dt / (night + (dry - night) * daylight)),
   };
 }

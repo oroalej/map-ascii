@@ -875,6 +875,8 @@ export type LifeEnv = {
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
   levels?: Activity;
   rain: number;
+  /** How wet the streets are, 0–1 (rain.ts): what people say of them goes by it, not what they do. */
+  wetStreets?: number;
   wind?: { dir: readonly [number, number]; strength: number };
 };
 
@@ -14469,6 +14471,7 @@ export class LifeWorld {
     weather?: Pick<
       LifeEnv,
       | 'rain'
+      | 'wetStreets'
       | 'river'
       | 'minutes'
       | 'season'

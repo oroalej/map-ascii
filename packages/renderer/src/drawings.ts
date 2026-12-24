@@ -14,6 +14,8 @@ import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
 import { linkShade } from './drawings/shade';
+import { drawSteam } from './drawings/steam';
+import { drawStreaks } from './drawings/streaks';
 import {
   drawFarStreets,
   drawFurniture,
@@ -72,6 +74,12 @@ export const drawGround: Drawing = (gl, programs, targets, frame) => {
 export const shadeGround: typeof shadeCharacters = (gl, programs, targets, frame, ...rest) => {
   layMoving(gl, programs, targets, frame);
   return shadeCharacters(gl, programs, targets, frame, ...rest);
+};
+
+/** What wet ground shows, in every frame. */
+export const drawWet: Drawing = (gl, programs, targets, frame) => {
+  drawStreaks(gl, programs, targets, frame);
+  drawSteam(gl, programs, targets, frame);
 };
 
 /**

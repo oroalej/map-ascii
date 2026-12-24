@@ -251,6 +251,21 @@ it('hums like a city from afar by its own rhythm, and hisses over wet streets', 
   expect(gain('wetRoad', { ...street, rain: 1 })).toBeGreaterThan(0);
 });
 
+it('has tires wash by until the streets have dried', () => {
+  // It throws up water (`speed`) for as long as there is some.
+  const passes = (lng = 0) => ({ ...agent('car', lng), speed: 8 });
+  const street = scene({ agents: [passes()] });
+  const [soaked, half] = [1, 0.5].map((wet) => gain('wetRoad', { ...street, wet }));
+  expect(soaked).toBeGreaterThan(half!);
+  expect(half).toBeGreaterThan(0);
+  // Softer than in the rain, and none where they stand still or drive over dry ground.
+  expect(soaked).toBeLessThan(gain('wetRoad', { ...street, wet: 1, rain: 1 }));
+  expect(gain('wetRoad', scene({ agents: [agent('car')], wet: 1 }))).toBe(0);
+  const right = loopLevels(scene({ agents: [passes(0.4)], wet: 1 })).get('wetRoad')!;
+  expect(right.pan).toBeGreaterThan(0);
+  expect(right.near).toBeGreaterThan(0);
+});
+
 it('hears more dogs and fewer horns late at night', () => {
   const agents = [agent('jeepney'), { ...agent(undefined), kind: 'dog' as const }];
   const rate = (name: string, over: Partial<Surroundings>) =>

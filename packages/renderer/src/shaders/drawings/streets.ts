@@ -12,6 +12,7 @@ import { FITS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
 import { showerGlsl } from '../../life/cloudburst';
+import { DAMP, dampGlsl } from '../../life/damp';
 import { FixturePart as Part } from '../../life/fixtures';
 import { HEAP, RAKE } from '../../life/sweep';
 import { gustGlsl } from '../../life/gusts';
@@ -175,7 +176,7 @@ uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
 ${cellHashGlsl}${siltGlsl}
-${skyNoiseGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl(BANKS)}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+${skyNoiseGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${dampGlsl}${showerGlsl}${mistGlsl(BANKS)}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
@@ -311,6 +312,9 @@ bool mirrored(ivec2 at) {
   int turn = int(floor(u_time * 0.6 + float(cellHash(streak) & 255u) / 256.0));
   return float(cellHash(streak + turn * ivec2(7919, 104729)) & 255u) / 255.0 < 0.7 * lamp;
 }
+// A film of water makes the ground darker, and takes its warmth; what has dried is pale beside it.
+float fresh = 0.0;
+vec3 wetted(vec3 ink, float damp) { return ink * (damp > 0.0 ? vec3(0.4, 0.5, 0.68) : vec3(1.0 + 0.45 * fresh)); }
 void main() {
   vec2 mid = middle();
   int made = madeAt(mid);
@@ -330,17 +334,27 @@ void main() {
   bool paved = d > 0.0 || made == ${Ground.street} || made == ${Ground.paving} || made == ${Ground.yard} || made == ${Ground.walk} || made == ${Ground.parking};
   bool band = u_box.x > ${float(BAND)} * u_perMeter;
   // Fewer where a street is a band, which they would cut to pieces.
-  float puddle = -1.0;
+  float puddle = -1.0, damp = 0.0;
   if (paved && u_wet > 0.0) {
     // Under a little cloud it stands higher, or a round between two hollows would stay dry.
     float soaked = soakedAt(mid), wet = max(u_wet, soaked);
-    if (wet > 0.001) puddle = puddleAt(meters, d > 0.0 ? d / u_perMeter : 1.0, wet) + 0.08 * soaked - (band ? 0.05 : 0.0);
+    if (wet > 0.001) {
+      float hollow = hollowAt(meters);
+      puddle = puddleIn(hollow, d > 0.0 ? d / u_perMeter : 1.0, wet) + 0.08 * soaked - (band ? 0.05 : 0.0);
+      // A spot that is half dry is one or the other, character by character.
+      uint drop = cellHash(site() + ivec2(877, 311));
+      float lane = d > 0.0 ? ${float(DAMP.reach)} * (1.0 - strip(mid).g) : ${float(DAMP.reach)}, spot = float(drop & 255u) / 256.0;
+      damp = dampIn(hollow, lane, wet, u_box.x / u_perMeter, max(u_rain, showerAt(mid)), spot);
+      damp = damp > float(drop >> 8u & 255u) / 256.0 ? 1.0 : 0.0;
+      // Until all of it is; by night that hardly shows.
+      if (damp == 0.0) fresh = min(1.0, 5.0 * wet) * (1.0 - min(1.0, 10.0 * u_rain)) * (1.0 - 0.7 * u_lamps);
+    }
   }
   if (band) {
     // Too small for two kerbs: a street is a band, the lighter the larger it is.
     if (d > -0.2 * u_box.x && puddle <= 0.0) {
       float rank = clamp(floor(strip(mid).a * 4.0 - 0.5), 0.0, 3.0);
-      put(':', pooled(max(quiet(vec3(0.62, 0.68, 0.8), 4.0), 0.34) * (0.76 + 0.14 * rank), pool), seen);
+      put(':', pooled(wetted(max(quiet(vec3(0.62, 0.68, 0.8), 4.0), 0.34) * (0.76 + 0.14 * rank), damp), pool), seen);
       return;
     }
   } else if (d > -1.5 * u_box.y) {
@@ -410,6 +424,9 @@ void main() {
     float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps)) + 1.4 * pool.a;
     glyph = dice < lit - 1.3 || dice > 1.02 - 0.2 * patchy ? ':' : ((at.x + at.y) & 1) == 0 ? '.' : dice < 0.06 ? ''' : ' ';
     ink = moonlit(mix(vec3(0.5, 0.55, 0.68), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy), light);
+    // Under water the grain is gone, but for a glint; where the tires have dried it, it is all there.
+    if (damp > 0.0) glyph = dice < 0.3 ? '.' : dice > 0.96 ? ''' : ' ';
+    else if (dice < fresh) glyph = dice < 0.6 * fresh ? ':' : glyph == ' ' ? '.' : glyph;
   } else if (made == ${Ground.water}) {
     // Under a gust the waves crowd together, choppy and dark: a cat's paw.
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);
@@ -462,6 +479,7 @@ void main() {
     glyph = dice < 0.4 ? '.' : dice < 0.52 ? ',' : dice < 0.6 ? ':' : dice < 0.615 ? 'o' : ' ';
     ink = quiet(mix(vec3(0.5, 0.38, 0.25), vec3(0.62, 0.49, 0.33), u_straw), 6.0) * tone * 0.85;
   }
+  if (puddle <= 0.0) ink = wetted(ink, damp);
   // Mist lies on the water, and where it is thick some of it spills over the shore.
   if (veil >= 0 && !water) veil = misted < ${BANKS.spill[0]} || !ashore(mid) ? -1 : misted < ${BANKS.spill[1]} ? '.' : '-';
   if (veil >= 0) {
@@ -475,9 +493,8 @@ void main() {
     glyph = bent(glyph, press, 1.4 * soft * push / max(1.0, u_wind));
     ink *= 1.0 + 0.5 * min(push, 1.0);
   }
-  if (u_lamps > 0.0 && (water || puddle > 0.0) && mirrored(at)) {
-    // On a road an equals sign would be paint.
-    glyph = water && dice < 0.5 ? '=' : dice < 0.7 ? '~' : '-';
+  if (u_lamps > 0.0 && water && mirrored(at)) {
+    glyph = dice < 0.5 ? '=' : dice < 0.7 ? '~' : '-';
     ink = vec3(1.0, 0.68, 0.28) * u_lamps * (veil < 0 ? 1.0 : 1.0 - 0.6 * min(misted, 1.0));
   }
   int part = fish < 0 ? ringPart(opened.xy, opened.z) : fish;

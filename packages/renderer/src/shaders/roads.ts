@@ -1,10 +1,13 @@
 /**
  * The streets' strips (roads.ts): every road record (raster/roads.ts) drawn into a screen-size
  * target, blended by MAX, so overlapping streets join into one outline with no seams. Red is how far
- * inside a street the pixel lies, and alpha the street's rank. The streets' own characters are drawn
- * from it (drawings/streets.ts).
+ * inside a street the pixel lies, green how close to the middle of a lane, where tires dry it first
+ * (life/damp.ts), and alpha the street's rank. The streets' own characters are drawn from it
+ * (drawings/streets.ts).
  */
-import { ROAD_CODE, RoadShape } from '../raster/road-records';
+import { DAMP, laneGlsl } from '../life/damp';
+import { ROAD_CODE, RoadLine, RoadShape } from '../raster/road-records';
+import { float } from './float';
 
 export const ROAD_LOOK = {
   /** The strips' reach past a road's edge, CSS px: enough for the characters of its kerb. */
@@ -36,7 +39,7 @@ uniform float u_outside;
 out vec2 v_at;                         // device px along the record and across it
 flat out float v_length;
 flat out vec2 v_half;
-flat out ivec2 v_code;                 // shape, and rank
+flat out ivec3 v_code;                 // shape, rank, and paint
 
 void main() {
   int code = int(a_shape.z + 0.5);
@@ -60,7 +63,7 @@ void main() {
   v_at = vec2(mix(-past, span + past, q.x), mix(-across, across, q.y));
   v_length = span;
   v_half = wide;
-  v_code = ivec2(shape, rank);
+  v_code = ivec3(shape, rank, (code >> ${ROAD_CODE.line}) & 3);
   vec2 p = (a + dir * v_at.x + vec2(-dir.y, dir.x) * v_at.y) / u_size;
   gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
 }
@@ -72,18 +75,21 @@ precision highp int;
 in vec2 v_at;
 flat in float v_length;
 flat in vec2 v_half;
-flat in ivec2 v_code;
+flat in ivec3 v_code;
 uniform float u_perMeter;
 uniform float u_outside;
 uniform float u_scale;
 out vec4 o_road;
-${roadDistanceGlsl}
+${roadDistanceGlsl}${laneGlsl}
 
 void main() {
-  float x = v_at.x, y = abs(v_at.y), d = -1e4;
+  float x = v_at.x, y = abs(v_at.y), d = -1e4, lane = 0.0;
   float wide = mix(v_half.x, v_half.y, clamp(x / max(v_length, 1e-3), 0.0, 1.0));
-  if (v_code.x == ${RoadShape.carriageway}) d = wide - length(vec2(x - clamp(x, 0.0, v_length), y));
-  else {
+  if (v_code.x == ${RoadShape.carriageway}) {
+    float aside = length(vec2(x - clamp(x, 0.0, v_length), y));
+    d = wide - aside;
+    if (d > 0.0) lane = 1.0 - laneAway(aside / u_perMeter, wide / u_perMeter, v_code.z == ${RoadLine.lanes}) / ${float(DAMP.reach)};
+  } else {
     // The sector the arc covers, seen from its middle; beside it the streets' own edges are nearer.
     float slope = wide / v_length, flat_ = sqrt(max(0.0, 1.0 - slope * slope));
     float away = length(vec2(v_length - x, y));
@@ -92,7 +98,7 @@ void main() {
   float inside = packInside(d);
   if (inside <= 0.0) discard;
   // The greater street's rank wins where two overlap; none in its margin.
-  o_road = vec4(inside, 0.0, 0.0, d > -1.0 ? float(1 + v_code.y) / 4.0 : 0.0);
+  o_road = vec4(inside, clamp(lane, 0.0, 1.0), 0.0, d > -1.0 ? float(1 + v_code.y) / 4.0 : 0.0);
 }
 `;
 
