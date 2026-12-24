@@ -194,8 +194,6 @@ function eventStreets({ tile, perMeter }: TileLife, routes: readonly ProcessionR
 }
 
 const found = new WeakMap<TileLife['geo'], readonly Frontage[]>();
-/** Whether a tile's land is known, so that its sites on any day are too, at once. */
-export const landKnown = ({ geo }: TileLife) => found.has(geo);
 /**
  * Finds every piece of open land beside a public street in a tile, in a shuffled order. It takes
  * some tens of milliseconds, so it stops for a breath now and then. The city's events may load after
@@ -251,6 +249,54 @@ export function* lookForLand(life: TileLife): Generator<void, readonly Frontage[
   return frontages;
 }
 
+/** What is in the way of the buildings of a tile, and those that have their place, one after another. */
+type Ground = {
+  routes: readonly ProcessionRoute[];
+  events: PolygonIndex;
+  /** The turn of the first of them; there may be no land for one. */
+  first: number;
+  sites: (BuildingSite | undefined)[];
+  lots: PolygonIndex;
+};
+const grounds = new WeakMap<TileLife['geo'], Ground>();
+/** Whether all is known of a tile that its sites depend on: then those of any day are there at once. */
+export const groundKnown = ({ geo }: TileLife, routes: readonly ProcessionRoute[]) =>
+  grounds.get(geo)?.routes === routes;
+
+/** The place of a tile's next building, by its turn. */
+function siteFor(
+  { tile, perMeter }: TileLife,
+  turn: number,
+  all: readonly Frontage[],
+  { events, lots }: Ground,
+): BuildingSite | undefined {
+  // From one piece of land to the next, and back again when it has been to all of them.
+  const first = turn + (seedOf(`${tile.x}/${tile.y}`) & 1023),
+    from = (start: number) => all.map((_, i) => all[(start + i) % all.length]!);
+  const seed = seedOf(`${turn}/${tile.x}/${tile.y}`),
+    own = (tag: number) => sample(seed, 0, tag);
+  // Out of the way of an event it goes far along that order: the next site begins just after it.
+  for (const land of [...from(first).slice(0, 1), ...from(first + (all.length >> 1))]) {
+    const { hx, hy, places } = land,
+      start = Math.floor(own(1) * places.length);
+    const lot = ({ x, y }: Point) => lotAt({ x: x / perMeter, y: y / perMeter }, hx, hy);
+    const place = places
+      .map((_, i) => places[(start + i) % places.length]!)
+      .find((at) => !events.hits([lot(at)]) && !lots.hits([lot(at)]));
+    if (!place) continue;
+    lots.add([bodyCorners(lot(place))]);
+    const [least, most] = SITES.storeys;
+    return {
+      id: `construction/${turn}/${tile.x}/${tile.y}`,
+      ...{ seed, ...place, hx, hy },
+      long: between(own.bind(undefined, 2), SITES.long),
+      deep: between(own.bind(undefined, 3), SITES.deep),
+      storeys: least + Math.floor(own(4) * (most - least + 1)),
+    };
+  }
+  return;
+}
+
 /**
  * The sites of a tile on a day, the oldest first, as far as there is land for them; `since` is the
  * real day, where the other lies ahead of it (`buildsOn`). Whatever stands on the real day is in its
@@ -264,37 +310,18 @@ export function sitesOn(
   routes: readonly ProcessionRoute[],
   since = day,
 ): { site: BuildingSite; age: number }[] {
-  const { tile, perMeter } = life;
+  const { tile, geo } = life;
   const builds = tile.z === SITES.tileZoom ? buildsOn(tile, day, share, days, since) : [];
   if (!builds.length) return [];
   const all = complete(lookForLand(life)),
-    inTheWay = eventStreets(life, routes);
-  return builds.flatMap(({ turn, age }) => {
-    // From one piece of land to the next, and back again when it has been to all of them.
-    const first = turn + (seedOf(`${tile.x}/${tile.y}`) & 1023),
-      from = (start: number) => all.map((_, i) => all[(start + i) % all.length]!);
-    const seed = seedOf(`${turn}/${tile.x}/${tile.y}`),
-      own = (tag: number) => sample(seed, 0, tag);
-    // Out of the way of an event it goes far along that order: the next site begins just after it.
-    for (const land of [...from(first).slice(0, 1), ...from(first + (all.length >> 1))]) {
-      const { hx, hy, places } = land,
-        start = Math.floor(own(1) * places.length);
-      const lot = ({ x, y }: Point) => lotAt({ x: x / perMeter, y: y / perMeter }, hx, hy);
-      const place = places
-        .map((_, i) => places[(start + i) % places.length]!)
-        .find((at) => !inTheWay.hits([lot(at)]));
-      if (!place) continue;
-      inTheWay.add([bodyCorners(lot(place))]);
-      const [least, most] = SITES.storeys;
-      const site: BuildingSite = {
-        id: `construction/${turn}/${tile.x}/${tile.y}`,
-        ...{ seed, ...place, hx, hy },
-        long: between(own.bind(undefined, 2), SITES.long),
-        deep: between(own.bind(undefined, 3), SITES.deep),
-        storeys: least + Math.floor(own(4) * (most - least + 1)),
-      };
-      return { site, age };
-    }
-    return [];
-  });
+    { turn: first } = builds[0]!;
+  let ground = grounds.get(geo);
+  if (ground?.routes !== routes || ground.first !== first) {
+    const events = ground?.routes === routes ? ground.events : eventStreets(life, routes);
+    ground = { routes, events, first, sites: [], lots: new PolygonIndex() };
+    grounds.set(geo, ground);
+  }
+  const { sites } = ground;
+  while (sites.length < builds.length) sites.push(siteFor(life, first + sites.length, all, ground));
+  return builds.flatMap(({ age }, i) => (sites[i] ? [{ site: sites[i], age }] : []));
 }

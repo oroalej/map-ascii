@@ -15,7 +15,7 @@ import { JIB } from '../characters';
 import { complete } from './cooperate';
 import {
   buildsOn,
-  landKnown,
+  groundKnown,
   lookForLand,
   SITES,
   sitesOn,
@@ -570,7 +570,10 @@ export class Construction {
       loaded.add(life);
       const plan = plans.get(life);
       if (plan?.day === day && plan.since === since && plan.routes === routes) continue;
-      if (landKnown(life) || !buildsOn(life.tile, day, config.share, config.days, since).length)
+      if (
+        groundKnown(life, routes) ||
+        !buildsOn(life.tile, day, config.share, config.days, since).length
+      )
         this.settle(life, { day, since, routes });
       else {
         const [lng, lat] = tileToLngLat(life.tile, { x: TILE_EXTENT / 2, y: TILE_EXTENT / 2 });

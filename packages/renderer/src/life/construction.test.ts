@@ -319,7 +319,8 @@ describe('on the way to another month', () => {
 
   it('goes along in every tile whose land is known, all of them in one step', () => {
     const lives = Array.from({ length: 6 }, (_, i) => town({ tile: { ...TILE, x: TILE.x + i } }));
-    const works = new Construction(config, worldOf(...lives).world);
+    const { world } = worldOf(...lives);
+    const works = new Construction(config, world);
     const today = 20_811;
     const ages = () => {
       const agents: VisibleAgent[] = [];
@@ -332,7 +333,7 @@ describe('on the way to another month', () => {
     expect(ages()).toHaveLength(lives.length);
     for (const ahead of [1, 17, 80, 200, 330, 40, 0]) {
       step(ahead);
-      const wanted = lives.flatMap((life) => sitesOn(life, today + ahead, config, [], today));
+      const wanted = lives.flatMap((life) => sitesOn(life, today + ahead, config, world.eventRoutes, today)); // prettier-ignore
       const looks = wanted.map(({ site, age }) => buildingAt((age + 0.3) / SITES.days, site.storeys)); // prettier-ignore
       expect(ages()).toMatchObject(looks);
     }
