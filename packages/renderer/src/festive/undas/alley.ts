@@ -7,6 +7,8 @@ const CLEAR = 1.7,
   ROOMY = 2.5;
 /** As far as this from a street one comes in from it, m. */
 const NEAR = 16;
+/** Shorter than this, m, nobody walks there and nothing is sold: it is a few graves by a street. */
+const LEAST = 20;
 /** Whoever has room to walk takes these steps; between two rows it is slow. */
 const COST = [9, 3, 1] as const;
 
@@ -189,5 +191,5 @@ function laid(yard: Yard): Alley | undefined {
   const ends = [0];
   for (let i = 1; i < points.length; i++)
     ends.push(ends[i - 1]! + Math.hypot(points[i]![0] - points[i - 1]![0], points[i]![1] - points[i - 1]![1])); // prettier-ignore
-  return { points, ends, length: ends.at(-1)! };
+  return ends.at(-1)! < LEAST ? undefined : { points, ends, length: ends.at(-1)! };
 }

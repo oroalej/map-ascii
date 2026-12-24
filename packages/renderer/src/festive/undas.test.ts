@@ -148,6 +148,15 @@ it('sends somebody from a stand with flowers, who lay on a grave from then on', 
   expect(laid.count('@%')).toBeGreaterThan(never.count('@%'));
 });
 
+it('has nobody walk through a handful of graves', () => {
+  const few = { ...life, graves: graves.slice(0, 18), cemeteryAreas: [{ ...life.cemeteryAreas[0], rings: [corners(10, 10, 24, 20)] }] }; // prettier-ignore
+  const small = at(16, { tiles: tileOf(Z, few) });
+  expect(alleyOf(yardsOf(small.tiles)[0]!)).toBeUndefined();
+  const part = undas();
+  expect(show(small, part).count('o@%')).toBeGreaterThan(0);
+  expect(part.sounds!(small).map(({ of }) => of)).not.toContain('undas-blessing');
+});
+
 it('is heard by a few sounds, soft music only by night, and nothing far above', () => {
   const part = undas();
   const of = (frame: FestiveFrame) => part.sounds!(frame).map((sound) => sound.of);
