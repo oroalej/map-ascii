@@ -169,11 +169,12 @@ vi.mock('./scene', async (load) => {
 });
 vi.mock('./ascii', async (load) => ({ ...(await load<object>()), asciiPass: vi.fn() }));
 const leaning = vi.hoisted(() => ({ shown: undefined as object | undefined }));
+const planted = vi.hoisted(() => ({ ready: false }));
 vi.mock('./drawings/tilt', () => ({ shownOf: () => leaning.shown }));
 vi.mock('./drawings', async () => ({
   TiltRead: (await import('./tilt-read')).TiltRead,
   linkDrawings: () => 0,
-  treesReady: () => false,
+  treesReady: () => planted.ready,
   streetsLined: () => false,
   awakeRoofs: () => new Float32Array(1),
   createLookout: (report: LookFixture['report']) => {
@@ -4948,6 +4949,24 @@ describe('label focus in the renderer frame', () => {
     expect(cellPass).not.toHaveBeenCalled();
     draw(150);
     expect(crownPass).toHaveBeenCalledOnce();
+  });
+  it('lets the crowns under trees that draw themselves stand still', async () => {
+    onTestFinished(() => void (planted.ready = false));
+    draw(10);
+    await vi.dynamicImportSettled();
+    atlas.setReducedMotion(false);
+    draw(100);
+    planted.ready = true;
+    draw(150);
+    expect(vi.mocked(crownPass).mock.calls.at(-1)![7].strength).toBeGreaterThan(0);
+    vi.mocked(crownPass).mockClear();
+    // Once more, to stand straight.
+    for (let at = 200; at < 600; at += 50) draw(at);
+    expect(crownPass).toHaveBeenCalledOnce();
+    expect(vi.mocked(crownPass).mock.calls[0]![7].strength).toBe(0);
+    planted.ready = false;
+    for (let at = 600; at < 800; at += 50) draw(at);
+    expect(vi.mocked(crownPass).mock.calls.at(-1)![7].strength).toBeGreaterThan(0);
   });
   it('redraws cursor crowns once on exact expiry even between ordinary animation frames', () => {
     atlas.setReducedMotion(false);

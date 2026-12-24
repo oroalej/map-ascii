@@ -3753,8 +3753,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           now,
           camera.zoom,
         );
-      // Tree crowns go over the cells, and sway every frame while the wind blows through them.
+      // Tree crowns go over the cells, and sway every frame while the wind blows through them. Once
+      // trees draw themselves, these only say what is under one: they stand still over their trunks.
+      const hidden = still?.crowned === false;
       const swaying =
+        !hidden &&
         knobs.crownSway &&
         !reducedMotion &&
         (wind.strength > 0 || !!cursor) &&
@@ -3775,8 +3778,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             placement!,
             crownTiles,
             time,
-            wind,
-            knobs.crownSway ? cursor : undefined,
+            hidden ? { ...wind, strength: 0 } : wind,
+            knobs.crownSway && !hidden ? cursor : undefined,
             surfaces?.bareTrees(species(), nature),
           ),
         );
@@ -4057,6 +4060,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               );
             folklorePass(gl, programs, themeRes, whole, folkloreQuads, focus, time, reducedMotion);
           }
+          // Straighten the cells' crowns, which have swayed until now.
+          if (!crowns && !hidden) cursorCrownDirty = true;
           still = {
             at: now,
             scene,

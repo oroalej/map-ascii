@@ -18,6 +18,7 @@ import {
   LEAF_CORNERS,
   LEAF_WIND,
   leafVertex,
+  QUADS,
   inkTreeVertex,
   SHAKEN,
 } from '../shaders/drawings/trees';
@@ -359,6 +360,20 @@ it('has the season’s lights in a crown go out with the power, but not a carniv
 
 it('keeps those lights in a crown that has dropped its leaves', () => {
   expect(inkTreeFragment).toContain('else if (gone && shine.r <= 0.0) {');
+});
+
+it('has room for all of each stamp on its quad', () => {
+  for (const [name, sizes] of Object.entries(STAMPS))
+    for (const [size, art] of sizes.entries()) {
+      const lines = art.split('\n');
+      const crown = /crown|palm/.test(name);
+      // What grows low stands on its own row, and a crown is around it.
+      const under = crown ? 2 - size : 0;
+      const [across, down] = crown ? QUADS.small[size]! : [QUADS.low, QUADS.low];
+      const wide = Math.floor(Math.max(...lines.map((line) => line.length)) / 2);
+      expect(wide, `${name} ${size}`).toBeLessThan(across);
+      expect(Math.max(under, lines.length - 1 - under), `${name} ${size}`).toBeLessThan(down);
+    }
 });
 
 describe('a small crown without a leaf', () => {

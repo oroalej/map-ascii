@@ -998,23 +998,19 @@ void main() {
     if (awning == 0) color = toned(color, tone, night);
     if (cls == ${classId('river_bed')}) color = bedded(color, inkAttr);
     if (cls == u_crownClass) {
-      // Each mass is its own rounded bank, dark at the rim it overlaps (glyphs/select.ts crownLight).
+      // Each crown is a rounded bank of leaves, dark at its rim (glyphs/select.ts crownLight).
       vec4 surface = edge ? inkAttr : attr;
       vec2 local = surface.gb * 2.0 - 1.0;
-      int layer = int(surface.a * 255.0 + 0.5);
+      int tint = int(surface.a * 255.0 + 0.5);
       vec3 normal = normalize(vec3(local * ${float(CROWN_LIGHT.tilt)},
         sqrt(max(${float(CROWN_LIGHT.minZ)}, 1.0 - dot(local, local)))));
       float light = clamp(
         ${float(CROWN_LIGHT.base)} + ${float(CROWN_LIGHT.gain)} * dot(normal, normalize(u_crownSun)),
         ${float(CROWN_LIGHT.min)}, ${float(CROWN_LIGHT.max)});
       light *= 1.0 - ${float(CROWN_LIGHT.rim)} * smoothstep(${float(CROWN_LIGHT.rimFrom)}, 1.0, length(local));
-      light *= ${CROWN_LIGHT.tiers
-        .slice(0, -1)
-        .map((value, tier) => `(layer & 3) == ${tier} ? ${float(value)} : `)
-        .join('')}${float(CROWN_LIGHT.tiers.at(-1)!)};
       light *= ${CROWN_LIGHT.tints
         .slice(0, -1)
-        .map((value, tint) => `(layer >> 2) == ${tint} ? ${float(value)} : `)
+        .map((value, tint) => `tint == ${tint} ? ${float(value)} : `)
         .join('')}${float(CROWN_LIGHT.tints.at(-1)!)};
       light = min(light, ${float(CROWN_LIGHT.max)});
       color *= light;

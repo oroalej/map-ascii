@@ -421,6 +421,19 @@ function shopEntry(entries: Map<string, number[]>, id: string, values: number[])
   }
   entries.set(id, values);
 }
+/**
+ * The trees that birds land in: `MAX_TILE_PERCHES` picked by where they stand, so from all over the
+ * tile, and the same ones on every load whatever order the features come in. From west to east.
+ */
+const perchValues = (trees: readonly TilePoint[]) =>
+  Float32Array.from(
+    trees
+      .map(({ x, y }) => ({ x, y, seed: graveSeed(0, x, y) }))
+      .sort((a, b) => a.seed - b.seed || a.x - b.x || a.y - b.y)
+      .slice(0, MAX_TILE_PERCHES)
+      .sort((a, b) => a.x - b.x || a.y - b.y)
+      .flatMap(({ x, y }) => [x, y]),
+  );
 const shopValues = (entries: Map<string, number[]>) =>
   Float32Array.from(
     [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).flatMap(([, values]) => values),
@@ -568,7 +581,7 @@ export class LifeBuilder {
   private oneways: number[] = [];
   private roosts: number[] = [];
   private roostHabitats: number[] = [];
-  private perches: number[] = [];
+  private perches: TilePoint[] = [];
   private spots: number[] = [];
   private stations: number[] = [];
   private markets: number[] = [];
@@ -873,9 +886,9 @@ export class LifeBuilder {
     this.roostHabitats.push(habitat);
   }
 
-  /** A tree birds can land in. Past `MAX_TILE_PERCHES`, dropped. */
+  /** A tree birds can land in, if it is one of those the tile keeps (`perchValues`). */
   perch(p: TilePoint) {
-    if (this.perches.length / 2 < MAX_TILE_PERCHES) this.perches.push(p.x, p.y);
+    this.perches.push(p);
   }
 
   /** A parking stall at `p`, facing (`hx`, `hy`). Past `MAX_TILE_SPOTS`, dropped. */
@@ -978,7 +991,7 @@ export class LifeBuilder {
       oneway: Int8Array.from(this.oneways),
       roosts: Float32Array.from(this.roosts),
       roostHabitats: Uint8Array.from(this.roostHabitats),
-      perches: Float32Array.from(this.perches),
+      perches: perchValues(this.perches),
       spots: Float32Array.from(this.spots),
       stations: Float32Array.from(this.stations),
       markets: Float32Array.from(this.markets),

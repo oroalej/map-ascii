@@ -95,6 +95,20 @@ export const SHAKEN = 3;
  */
 export const BOUGHS = { count: 5, wide: 0.3 } as const;
 
+/**
+ * How far a stamp (drawings/foliage.ts) reaches from its plant's own character, characters across and
+ * down: a small crown's, by its size, and that of what grows low. A quad is no larger, since most of
+ * it would be worked out for nothing.
+ */
+export const QUADS = {
+  small: [
+    [3.5, 2.5],
+    [2.5, 1.5],
+    [1.5, 1.5],
+  ],
+  low: 3.5,
+} as const;
+
 /** How much of a crown in full flower is flowers: a few leaves show between them. */
 const BLAZE = 0.93;
 /** How far petals lie, crown radii, and at least characters past its rim. */
@@ -198,7 +212,7 @@ void main() {
       grassy = !(house && one < ${TENDED.length}) && (${GRASSY} >> one & 1) == 1;
       way = ${Way.stamp};
       form = u_low[house && one < ${TENDED.length} ? one + ${WILD.length} : one] + u_stamp;
-      size = vec2(4.5, 5.5);
+      size = vec2(${QUADS.low});
       kind = ${Is.crinkled};
     } else {
       // Woods are mostly round crowns: they are close enough together to be read as one.
@@ -221,8 +235,10 @@ void main() {
         way = ${Way.small};
         form = ${stampOf('crown0')} + small + 3 * int(palm ? 4.0 + 3.0 * dice.y : 4.0 * dice.y);
         v_trunk.y += float(2 - small);
-        size = wide < 0.9 ? vec2(0.5) : vec2(4.5, 5.5);
+        size = wide < 0.9 ? vec2(0.5) : vec2[](${QUADS.small.map((half) => `vec2(${half.join()})`).join()})[small];
       }
+      // Only what has a crown of leaves with a form has anything under it.
+      if (u_litter && way > ${Way.umbrella}) return;
     }
     float turn = dice.z * 6.2832;
     v_turn = vec4(cos(turn), sin(turn), -sin(turn), cos(turn));
