@@ -130,7 +130,10 @@ export function canopyAt(
   const u = Math.floor(along / wide);
   const dice = hash(u, v);
   if ((dice & 0xffff) / 65536 >= share) return undefined;
-  const paint = UMBRELLAS[(dice >>> 16) & 7]!;
+  // Two of one color side by side would look like one.
+  const color = (dice >>> 16) & 7;
+  const same = color === ((hash(u - 1, v) >>> 16) & 7) || color === ((hash(u, v - 1) >>> 16) & 7);
+  const paint = UMBRELLAS[same ? (color + 3) & 7 : color]!;
   const [at, row] = [along - u * wide, r - v * tall];
   if (art) {
     // In a storm now and then one is blown inside out, for a moment: a few ribs and no cloth.
@@ -145,7 +148,7 @@ export function canopyAt(
     else if (eighth === ((turned + (dice >>> 21)) & 7)) found.ink = mix(paint, 0xffffff, 0.42);
     // The light is from the top left, and the rim falls away from it.
     else
-      found.ink = mix(paint, 0, (row > tall >> 1 ? 0.24 : 0) + ('#@*'.includes(glyph) ? 0 : 0.2));
+      found.ink = mix(paint, 0, (row > tall >> 1 ? 0.24 : 0) + ('#@*'.includes(glyph) ? 0 : 0.32));
     return found;
   }
   if (size >= ROUNDS.length) {

@@ -66,7 +66,7 @@ const COVERS: Readonly<Record<Mood, number>> = {
 /** How many of them stay home in the rain, and how many more in a storm. */
 const HOME = { rain: 0.14, storm: 0.26 } as const;
 /** Nobody holds an umbrella so near the image, m: it would hide that from those behind, and the hands are full. */
-const BARE = 9;
+const BARE = 8;
 /** Umbrellas turn on their shoulders so many times a second, and much faster as they are waved. */
 const TURNS = 0.5,
   WHIRLS = 4;
@@ -575,7 +575,7 @@ function painter(
         ({ glyph, ink } = over);
         if (swung > 0.4) ink = mix(ink, CLOTH, 0.4 * swung);
         // A candle under it lights it up from below; without one it keeps its color, but darker.
-        if (lit) ink = own < Math.max(candles, flame) ? mix(ink, WARM, 0.5 * lit) : mix(ink, 0, 0.3 * lit); // prettier-ignore
+        if (lit) ink = own < Math.max(candles, flame) ? mix(ink, WARM, 0.5 * lit) : mix(ink, 0, 0.12 * lit); // prettier-ignore
         // They are the brightest of all under a dark sky.
         rule |= On.lit;
         covered++;
@@ -595,7 +595,8 @@ function painter(
       } else if (busts) {
         if (part === Part.head) {
           glyph = HEADS[(dice >> 6) & 7]!;
-          ink = hair[(dice >> 6) & 7]!;
+          // A raincoat has a hood.
+          ink = own < coats ? mix(shirt, CLOTH, 0.35) : hair[(dice >> 6) & 7]!;
         } else if (near < ARMS && near > 4 && own < (carries ? 0.2 : 0.45)) {
           glyph = toX * toY < 0 ? '/' : '\\';
           ink = SKIN;
