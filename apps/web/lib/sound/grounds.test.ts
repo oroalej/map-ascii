@@ -45,6 +45,28 @@ it('sweeps at dawn, cooks at mealtimes, and has children out after school and no
   expect(rate('kids', at(10, { weekday: 6 }))).toBeGreaterThan(1);
 });
 
+it('washes, builds and laughs at home in their hours, and drips once the rain is over', () => {
+  const at = (hour: number, over: Partial<Surroundings> = {}) =>
+    scene({ ...ground({ building: 0.3 }), minutes: hour * 60, ...over });
+  expect(rate('pour', at(8))).toBeGreaterThan(2 * rate('pour', at(15)));
+  expect(rate('saw', at(10))).toBeGreaterThan(0.1);
+  expect(rate('saw', at(10, { weekday: 0 }))).toBe(0);
+  expect(rate('saw', at(21))).toBe(0);
+  expect(rate('laugh', at(20))).toBeGreaterThan(rate('laugh', at(10)));
+  expect(rate('laugh', at(3))).toBeLessThan(0.05);
+  expect(rate('drip', at(10))).toBe(0);
+  expect(rate('drip', at(10, { wet: 1 }))).toBeGreaterThan(3);
+  expect(rate('drip', at(10, { wet: 1, rain: 1 }))).toBe(0);
+  for (const name of ['pour', 'saw', 'laugh', 'baby', 'drip'])
+    expect(rate(name, scene({ minutes: 600, wet: 1 }))).toBe(0);
+});
+
+it('coughs in a church only during a service', () => {
+  const local = { churches: [site], schedules: { worship: [{ weekdays: [0], times: ['09:00'] }] } };
+  expect(rate('cough', scene({ weekday: 0, minutes: 9 * 60 + 20 }), local)).toBeGreaterThan(0);
+  expect(rate('cough', scene({ weekday: 0, minutes: 12 * 60 }), local)).toBe(0);
+});
+
 it('fills a school’s yard at its breaks and its rooms in between, on school days', () => {
   const school = { weekdays: [1], in: '07:30', out: '16:30' };
   const at = (hour: number, weekday = 1) => schoolDay({ minutes: hour * 60, weekday }, school);
@@ -62,15 +84,21 @@ it('fills a school’s yard at its breaks and its rooms in between, on school da
   expect(loop('lesson', campus).pan).toBeCloseTo(0.4);
 });
 
-it('sings hymns in turns at a listed church, only during a service', () => {
+it('sings at a listed church, only during a service', () => {
   const local = { churches: [site], schedules: { worship: [{ weekdays: [0], times: ['09:00'] }] } };
-  const sunday = scene({ weekday: 0, minutes: 9 * 60 + 10 });
-  expect(loop('hymn', sunday, local).level).toBeGreaterThan(0.5);
-  expect(loop('hymn', sunday, local).pan).toBeCloseTo(0.2);
-  expect(loop('hymn', sunday, local, 60).level).toBe(0);
-  expect(loop('hymn', { ...sunday, weekday: 1 }, local).level).toBe(0);
-  expect(loop('hymn', { ...sunday, minutes: 11 * 60 }, local).level).toBe(0);
-  expect(loop('hymn', sunday, { ...local, churches: [{ ...site, lng: 0.002 }] }).level).toBe(0);
+  const sunday = scene({ weekday: 0, minutes: 9 * 60 + 1 });
+  const hymn = (...args: Parameters<typeof groundLoops>) =>
+    groundLoops(...args).find(([name]) => name === 'hymn');
+  const [, level, pan] = hymn(sunday, local, airOf(sunday), 0)!;
+  expect(level).toBeGreaterThan(0.5);
+  expect(pan).toBeCloseTo(0.2);
+  for (const [over, more] of [
+    [{ weekday: 1 }, {}],
+    [{ minutes: 11 * 60 }, {}],
+    [{ replay: true }, {}],
+    [{}, { churches: [{ ...site, lng: 0.002 }] }],
+  ] as const)
+    expect(hymn({ ...sunday, ...over }, { ...local, ...more }, airOf(sunday), 0)).toBeUndefined();
 });
 
 it('bustles at the market in its hours, and at malls in the shops’', () => {

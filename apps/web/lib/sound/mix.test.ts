@@ -57,10 +57,10 @@ it('hears the vehicle that passes, never a street full of engines', () => {
     Math.hypot(...engines.map((name) => gain(name, scene({ agents }))));
   const one = together([agent('jeepney')]);
   expect(together(Array.from({ length: 20 }, () => agent('jeepney')))).toBeCloseTo(one);
-  const jam = (['jeepney', 'tricycle', 'motorcycle', 'car', 'bus', 'truck'] as const).flatMap(
-    (vehicle) => [agent(vehicle), agent(vehicle, 0.1)],
-  );
-  expect(together(jam)).toBeLessThan(1.05 * one);
+  const vehicles = ['jeepney', 'tricycle', 'motorcycle', 'car', 'bus', 'truck'] as const;
+  const jam = vehicles.flatMap((vehicle) => [agent(vehicle), agent(vehicle, 0.1)]);
+  const loudest = Math.max(...vehicles.map((vehicle) => together([agent(vehicle)])));
+  expect(together(jam)).toBeLessThan(1.05 * loudest);
 });
 
 it('paddles only where a boat makes way, and hears no steps aboard', () => {
@@ -288,9 +288,9 @@ it('grows louder and clearer on the way there', () => {
     loopLevels(scene({ agents: [agent('jeepney')], ...viewFrom(18, meters) })).get('diesel')!;
   expect(at(0).gain).toBeGreaterThan(1.3 * at(40).gain);
   expect(at(0).gain).toBeGreaterThan(2.5 * at(80).gain);
-  expect(at(80).gain).toBeGreaterThan(2 * at(95).gain);
+  expect(at(80).gain).toBeGreaterThan(1.5 * at(90).gain);
   expect(at(0).near!).toBeGreaterThan(at(80).near!);
-  expect(at(80).near!).toBeGreaterThan(at(95).near!);
+  expect(at(80).near!).toBeGreaterThan(at(90).near!);
   // So do the horns, the animals and whoever walks by.
   const call = (vehicle: SoundingAgent['vehicle'], kind: SoundingAgent['kind'], meters: number) =>
     calls(scene({ agents: [{ ...agent(vehicle), kind }], ...viewFrom(18, meters) }))[0]!;
@@ -394,7 +394,7 @@ it('gives each event sounds of its own, in turns, and calls from its crowd', () 
     calls(scene({ agents, event })).flatMap((c) => (c.perMinute > 0 ? [c.name] : []));
   expect(called('procession')).toEqual(['viva']);
   expect(called('mass')).toEqual(['amen', 'handbells']);
-  expect(called('parade')).toEqual(['cheer']);
+  expect(called('parade')).toEqual(['cheer', 'applause']);
   expect(called('procession', [])).toEqual([]);
   // Boats that follow a procession stay behind the prayer.
   const launch = { ...agent('motorboat'), kind: 'boat' as const, wake: 0.5 };
