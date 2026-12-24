@@ -1,5 +1,5 @@
 /**
- * What a season puts on in the streets by the city's clock (shared `SeasonShow`): a band in the
+ * What a season puts on in the streets by the city's clock (shared `SeasonShow`): a corps in the
  * morning, dancers in the afternoon, a stage and a procession with candles in the evening. None of
  * it is simulated, and all of it makes way for an event.
  */
@@ -11,22 +11,22 @@ import { says, type Voices } from './says';
 import { concert } from './shows/concert';
 import { dancers } from './shows/dancers';
 import type { Shows as Draws } from './shows/kit';
-import { musiko } from './shows/musiko';
+import { corps } from './shows/corps';
 import { vigil } from './shows/vigil';
 
 const DRAWS: Readonly<Record<RuntimeSeasonShow['kind'], Draws>> = {
-  band: musiko,
+  band: corps,
   dance: dancers,
   concert,
   vigil,
 };
 /** What each is called where it is heard, clicked, and listed. */
-const NAMES = { band: 'musiko', dance: 'dancers', concert: 'concert', vigil: 'vigil' } as const;
+const NAMES = { band: 'corps', dance: 'dancers', concert: 'concert', vigil: 'vigil' } as const;
 export type ShowName = (typeof NAMES)[keyof typeof NAMES];
 
 /** What they say (bubbles.ts), and how they feel. */
 const SAYS: Readonly<Record<ShowName, Pick<Voices, 'topic' | 'moods'>>> = {
-  musiko: { topic: 'fiesta', moods: ['music', 'happy', 'festive'] },
+  corps: { topic: 'fiesta', moods: ['music', 'happy', 'festive'] },
   dancers: { topic: 'fiesta', moods: ['festive', 'photo', 'love'] },
   concert: { topic: 'fiesta', moods: ['music', 'karaoke', 'party'] },
   vigil: { topic: 'mass', moods: ['pray', 'candle', 'moved'] },

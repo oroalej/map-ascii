@@ -1,14 +1,16 @@
 /**
- * An evening show on a plaza: a stage with its lamps, and everybody before it with their arms up.
+ * An evening show: a stage with its lamps, everybody before it with their arms up, and the stalls
+ * with food round them.
  * Its beams are only light: whoever they pass over is brighter, and takes their color.
  */
 import type { RuntimeSeasonShow, SceneActOf } from '@atlas/shared';
 import { crowd } from '../../../scenes/acts/crowd';
 import { isGone, person } from '../../../scenes/people';
-import { clamp, ease, mix, On, type Ink, type Stage } from '../../../scenes/stage';
+import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../../scenes/stage';
 import type { LngLat } from '../../types';
+import { fill } from '../place';
 import { RIDES } from '../rides';
-import { confetti, type Shows } from './kit';
+import { along, beside, confetti, type Shows } from './kit';
 
 /** Half as broad as the stage is, and how deep, m. */
 const HALF = 9,
@@ -21,7 +23,14 @@ const UP = 9,
 const DENSE = 1 / 3.2;
 const DEGREE = 111_320;
 
-type Public = { acts: SceneActOf<'crowd'>[]; lights: LngLat[] };
+/** Food is sold round the public, every so many m, that far behind them and from its stage. */
+const STALLS = 8.5,
+  BACK = 3,
+  CLEAR = 24;
+const AWNINGS: readonly Ink[] = [RIDES.red, RIDES.gold, RIDES.teal, RIDES.pink, RIDES.green];
+
+type Stall = { at: LngLat; angle: number };
+type Public = { acts: SceneActOf<'crowd'>[]; lights: LngLat[]; stalls: Stall[] };
 const publics = new WeakMap<RuntimeSeasonShow, Public>();
 /** Where everybody stands: worked out once for each show. */
 function publicOf(show: RuntimeSeasonShow, dice: Stage['dice']): Public {
@@ -55,7 +64,7 @@ function publicOf(show: RuntimeSeasonShow, dice: Stage['dice']): Public {
     }
     return { kind: 'crowd', at, radius, who: 'townsfolk', count: Math.round(many * share), does: 'cheers', faces: [front[0], front[1]], ring }; // prettier-ignore
   });
-  publics.set(show, (all = { acts, lights }));
+  publics.set(show, (all = { acts, lights, stalls: (show.grounds ?? []).flatMap((ring) => stallsOf(ring, front)) })); // prettier-ignore
   return all;
 }
 /** Whether a place is inside an outline. */
@@ -76,7 +85,7 @@ export const concert: Shows = (stage, show, { frame: { time, night, wind }, sinc
   const [cos, sin] = [(x1 - x0) / far, (y1 - y0) / far];
   /** `out` m before the stage, and `side` m along its front. */
   const at = (out: number, side: number) => [x0 + cos * out - sin * side, y0 + sin * out + cos * side] as const; // prettier-ignore
-  const { acts, lights } = publicOf(show, (n, tag) => stage.dice(n, tag));
+  const { acts, lights, stalls } = publicOf(show, (n, tag) => stage.dice(n, tag));
   const heard = front;
   // In the middle of the public.
   const others = [(front[0] + end[0]) / 2, (front[1] + end[1]) / 2] as const;
@@ -98,7 +107,10 @@ export const concert: Shows = (stage, show, { frame: { time, night, wind }, sinc
       stage.glow(x, y, 2.6 + out * 0.14, light, 1.15 * dark * (1 - (0.45 * out) / far));
     }
   });
-  if (stage.wide < 5) platform(stage, at, time);
+  if (stage.wide < 5) {
+    platform(stage, at, time);
+    stalls.forEach((stall, n) => sells(stage, stall, n, night));
+  }
 
   if (up > 0.02)
     lights.forEach(([lng, lat], n) => {
@@ -114,6 +126,43 @@ export const concert: Shows = (stage, show, { frame: { time, night, wind }, sinc
     }
   return { hit, heard, others };
 };
+
+/** Along the edge of where the public is, but not where the stage is. */
+function stallsOf(ring: readonly LngLat[], front: LngLat): Stall[] {
+  const slim = Math.cos((front[1] * Math.PI) / 180);
+  const inM = ([lng, lat]: LngLat) => [(lng - front[0]) * DEGREE * slim, (front[1] - lat) * DEGREE] as const; // prettier-ignore
+  const long = ring.slice(1).reduce((sum, b, i) => {
+    const [[ax, ay], [bx, by]] = [inM(ring[i]!), inM(b)];
+    return sum + Math.hypot(bx - ax, by - ay);
+  }, 0);
+  return Array.from({ length: Math.floor(long / STALLS) }, (_, i): Stall[] => {
+    const at = along(ring, i * STALLS);
+    const [[x, y], [px, py]] = [inM(at), inM(along(ring, i * STALLS + 0.5))];
+    if (Math.hypot(x, y) < CLEAR) return [];
+    const angle = Math.atan2(py - y, px - x);
+    // To whichever side nobody is.
+    const [east, south] = [Math.sin(angle) * BACK, -Math.cos(angle) * BACK];
+    const [lng, lat] = beside(at, east, south);
+    const out = isIn(ring, lng, lat) ? -1 : 1;
+    return [{ at: beside(at, east * out, south * out), angle }];
+  }).flat();
+}
+/** One of them from above: a striped awning with a lamp, whoever sells, and smoke off the grill. */
+function sells(stage: Stage, { at, angle }: Stall, n: number, night: number) {
+  const [x, y] = stage.spot([at[0], at[1]]);
+  if (!stage.sees(x, y, 8)) return;
+  const on = night > 0.3 ? On.lit : 0;
+  const ink = AWNINGS[n % AWNINGS.length]!;
+  if (night > 0.05) stage.glow(x, y, 7, 0xffc070, 0.8 * night);
+  const place = { x, y, cos: Math.cos(angle), sin: Math.sin(angle) };
+  fill(stage, place, [Math.max(2, stage.wide / 2), Math.max(1.3, stage.tall / 2)], (u) =>
+    Math.floor((u + 8) / Math.max(1, stage.wide)) & 1 ? ['#', ink, on] : [':', RIDES.cream, on],
+  );
+  stage.mark(x, y, '*', 0xfff0c0, on);
+  if (n % 3 || stage.wide > 1.3) return;
+  const rises = (stage.time * 0.5 + n * 0.3) % 1;
+  stage.mark(x + 2.6 + rises * 1.5, y - rises * 3, rises < 0.5 ? '~' : "'", dimmed(0xc8c8d0, rises * 0.7)); // prettier-ignore
+}
 
 /** The stage: its boards, the lamps along its edge, who plays, and the loudspeakers beside it. */
 function platform(

@@ -1,24 +1,43 @@
-/** The band that wakes a town on the days of its feast (musiko), and the children who march behind it. */
+/** A drum and xylophone corps on the day of the scouts' parade, its majorettes, and the scouts behind it. */
 import { isGone, isMark, person, roomOf } from '../../../scenes/people';
-import { instrument, playsOf } from '../../../scenes/acts/band';
+import { instrument } from '../../../scenes/acts/band';
+import { handsOf } from '../../../scenes/ranks';
+import { On, type Stage } from '../../../scenes/stage';
 import { marched } from '../../../scenes/acts/walk';
 import { along, confetti, type Shows } from './kit';
 
 /** How fast they march, m/s; how many follow them, and how far apart, m. */
 const PACE = 1.3,
-  FOLLOW = 14,
+  FOLLOW = 16,
   APART = 1.7;
 /** They march three abreast, and take four steps a second. */
 const ABREAST = 3,
   STEPS = 4;
+/** Who marches in which rank: majorettes ahead, then the bars, and the drums last. */
+const DRUMS = ['snare', 'drum', 'cymbals'] as const;
+/** The bars of a xylophone that hangs before whoever plays it: one of them rings. */
+function bars(stage: Stage, x: number, y: number, angle: number, n: number) {
+  const [px, py] = handsOf(stage, x, y, angle);
+  const rings = stage.beat(4, n * 0.37) % 3;
+  for (let i = 0; i < 3; i++)
+    stage.mark(px + (i - 1) * stage.wide, py, '=', i === rings ? 0xffffff : 0x5ad0ff, On.lit);
+}
+/** A baton that turns in the hand of a majorette, and now and then flies. */
+function twirl(stage: Stage, x: number, y: number, angle: number, n: number, dances: boolean) {
+  const turns = '|/-\\'[stage.beat(dances ? 8 : 5, n * 0.3) & 3]!;
+  const [px, py] = handsOf(stage, x, y, angle);
+  stage.mark(px, py, turns, 0xfff4e0, On.lit);
+  if (dances && (stage.beat(1.5) + n) % 3 === 0)
+    stage.mark(px, py - 2 * stage.tall, '*', 0xffe070, On.lit);
+}
 /** How long everybody dances after a click, s. */
 const DANCES = 6;
 
-export const musiko: Shows = (stage, show, { frame: { time, wind, agents }, since }) => {
+export const corps: Shows = (stage, show, { frame: { time, wind, agents }, since }) => {
   const { path, count = 16 } = show;
   const lead = time * PACE;
   const [wide, tall] = roomOf(stage);
-  // As close as their horns let them, whichever way they go.
+  // As close as what they play lets them, whichever way they go.
   const behind = Math.max(1.8, 0.62 * wide + 0.55 * tall);
   const ranks = Math.ceil((count - 1) / ABREAST);
   const long = (ranks + 0.6) * behind;
@@ -27,17 +46,15 @@ export const musiko: Shows = (stage, show, { frame: { time, wind, agents }, sinc
   const middle = at(long / 2);
   const dances = since < DANCES;
   if (!isGone(stage) && stage.sees(middle.x, middle.y, long + 40)) {
-    // Brass in the light of its own.
     if (dances) stage.glow(middle.x, middle.y, long * 0.7 + 8, 0xffd060, 0.5 * (1 - since / DANCES)); // prettier-ignore
     const apart = Math.max(APART, isMark(stage) ? 1.6 * stage.wide : 0.55 * Math.max(wide, tall));
     for (let k = 0; k < FOLLOW; k++) {
       const { x, y, angle } = at(long + 2 + Math.floor(k / 2) * apart + (k & 1) * 0.6);
-      // They skip from side to side, and round each other while everybody dances.
-      const skips = Math.sin(time * 2.6 + k * 1.9);
-      const side = ((k & 1) - 0.5) * 2 * apart * 0.8 + 0.7 * skips;
+      // Two abreast, and round each other while everybody dances.
+      const side = ((k & 1) - 0.5) * 2 * apart * 0.8;
       const turn = dances ? time * 5 + k : 0;
       const [u, v] = [dances ? 1.2 * Math.cos(turn) : 0, side + (dances ? 1.2 * Math.sin(turn) : 0)]; // prettier-ignore
-      person(stage, k < 10 ? 'child' : 'townsfolk', 1300 + k, x + Math.cos(angle) * u - Math.sin(angle) * v, y + Math.sin(angle) * u + Math.cos(angle) * v, dances ? turn + 1.6 : angle, { walks: stage.beat(5, stage.dice(k, 90)) & 3 }); // prettier-ignore
+      person(stage, 'child', 1300 + k, x + Math.cos(angle) * u - Math.sin(angle) * v, y + Math.sin(angle) * u + Math.cos(angle) * v, dances ? turn + 1.6 : angle, { walks: stage.beat(5, stage.dice(k, 90)) & 3 }); // prettier-ignore
     }
     for (let n = 0; n < count; n++) {
       const rank = n && Math.floor((n - 1) / ABREAST) + 1;
@@ -49,8 +66,11 @@ export const musiko: Shows = (stage, show, { frame: { time, wind, agents }, sinc
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
       const aside = n && (((n - 1) % ABREAST) - (files - 1) / 2) * (Math.abs(sin) * wide * 1.3 + Math.abs(cos) * tall * 1.05); // prettier-ignore
       const [px, py] = [x - sin * aside, y + cos * aside];
-      person(stage, 'musician', 1400 + n, px, py, angle, { walks: stage.beat(STEPS) & 3 });
-      instrument(stage, playsOf(n, count), px, py, angle, n);
+      const leads = rank <= Math.max(1, Math.floor(ranks / 3));
+      person(stage, leads ? 'student' : 'musician', 1400 + n, px, py, angle, { walks: stage.beat(STEPS) & 3 }); // prettier-ignore
+      if (leads) twirl(stage, px, py, angle, n, dances);
+      else if (rank < ranks - 1) bars(stage, px, py, angle, n);
+      else instrument(stage, DRUMS[(n - 1) % ABREAST]!, px, py, angle, n);
     }
     if (dances) {
       for (let i = 0; i < 5; i++) {

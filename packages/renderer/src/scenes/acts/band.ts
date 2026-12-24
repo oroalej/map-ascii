@@ -24,7 +24,7 @@ const RANKS: readonly (readonly Plays[])[] = [
 const DRUMS: readonly Plays[] = ['snare', 'drum', 'cymbals'];
 
 /** What the `n`th of so many plays: the leader is the first of them. */
-export function playsOf(n: number, count: number): Plays {
+function playsOf(n: number, count: number): Plays {
   if (!n) return 'baton';
   const [rank, file] = [Math.floor((n - 1) / ABREAST), (n - 1) % ABREAST];
   const last = Math.floor((count - 2) / ABREAST);

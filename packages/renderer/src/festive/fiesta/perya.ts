@@ -275,15 +275,6 @@ export class Perya {
     });
   }
 
-  /** Whether any of it is on the screen. */
-  seen(frame: FestiveFrame) {
-    const [west, south, east, north] = frame.bounds;
-    return this.of(frame).some(({ rides, booths }) =>
-      [...rides, ...booths].some(
-        ({ at: [lng, lat] }) => lng >= west && lng <= east && lat >= south && lat <= north,
-      ),
-    );
-  }
   clear() {
     this.rushes.clear();
     this.prizes = [];

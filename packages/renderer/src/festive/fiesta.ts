@@ -12,7 +12,8 @@ import type { Festivity } from './types';
 export type FiestaSound = 'perya' | 'squeal' | 'ding' | 'flags' | ShowName;
 /** A ride leapt ahead, a booth gave a prize away, a gust went through the flags; and the shows. */
 export type FiestaTap = 'ride' | 'booth' | 'flags' | ShowName;
-export type FiestaSeen = 'perya' | 'light-arches' | ShowName;
+/** The season's own rows say what its carnival and its flags are. */
+export type FiestaSeen = 'light-arches' | ShowName;
 
 /** From where on any of it is more than a dot. */
 const FROM_ZOOM = 15.6;
@@ -47,7 +48,6 @@ export function fiesta(): Festivity {
       ...banderitas.bubbles(frame),
     ],
     seen: (frame) => [
-      ...(perya.seen(frame) ? (['perya'] as const) : []),
       ...(banderitas.seen(frame) ? (['light-arches'] as const) : []),
       ...shows.seen(frame),
     ],

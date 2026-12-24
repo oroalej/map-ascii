@@ -26,7 +26,7 @@ const seen = (hour: number, over?: object) => fiesta().seen!(at(hour, over));
 
 it('puts on each show at its hours and on its days, and makes way for an event', () => {
   expect([8, 12, 15, 20, 4].map((hour) => seen(hour))).toEqual([
-    ...[['musiko'], [], ['dancers'], ['concert'], []],
+    ...[['corps'], [], ['dancers'], ['concert'], []],
   ]);
   expect(seen(4, { date: DAY + 5 })).toEqual(['vigil']);
   expect(seen(15, { event: eventOf('parade') })).toEqual([]);
@@ -35,13 +35,13 @@ it('puts on each show at its hours and on its days, and makes way for an event',
 it('shows the best of itself at any hour to whoever only looks at the season', () => {
   const preview = { preview: true, date: DAY + 100 };
   expect([9, 13, 23].map((hour) => seen(hour, preview))).toEqual([
-    ...[['musiko'], ['dancers'], ['concert']],
+    ...[['corps'], ['dancers'], ['concert']],
   ]);
 });
 
 it('answers a click on a show with much more to see, and lets it be heard', () => {
   for (const [hour, kind] of [
-    [8, 'musiko'],
+    [8, 'corps'],
     [15, 'dancers'],
     [20, 'concert'],
   ] as const) {
@@ -89,7 +89,6 @@ const carnival = (over: object = {}) =>
 it('races a ride on that is clicked, and lets the balloons of a booth go', () => {
   const part = fiesta();
   const ink = (time: number) => drawn(part, carnival({ time })).stage.marks.join();
-  expect(part.seen!(carnival())).toEqual(['perya']);
   expect(part.sounds!(carnival()).map(({ of }) => of)).toEqual(['perya', 'squeal', 'ding']);
   const [still, turned] = [ink(4), ink(5)];
   expect(turned).not.toBe(still);

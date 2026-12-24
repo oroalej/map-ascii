@@ -19,9 +19,8 @@ export const FESTIVE: readonly FestiveRow[] = [
 
   // The days of the fiesta.
   ['light-arches', 'Arches of lamps over the street (simulated)', '*@*', 0xffc43a],
-  ['musiko', 'Fiesta brass band and its followers (simulated)', '8o8', 0xffc23c],
+  ['corps', 'Drum and xylophone corps (simulated)', 'o=o', 0x5ad0ff],
   ['dancers', 'Street dancers and their public (simulated)', '(@)', 0xffd23f],
-  ['concert', 'Evening show on the plaza (simulated)', '=*=', 0xff5ab0],
+  ['concert', 'Festival stage and food stalls (simulated)', '=*=', 0xff5ab0],
   ['vigil', 'Procession with candles (simulated)', 'o*o', 0xffb040],
-  ['perya', 'Carnival rides, booths and visitors (simulated)', '*@*', 0xff6a5a],
 ];
