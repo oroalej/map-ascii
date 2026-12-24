@@ -633,6 +633,7 @@ void main() {
     if (turned && (glyph == '"' || glyph == ',' || glyph == '|' || glyph == '%')) glyph = over;
   } else if (field) {
     // Rows, and the gusts that run over them: a band where they lean, paler, and lie flat in a hard one.
+    // Thin fog leaves the even characters of the even rows, so that they show through it (fog.ts).
     float wave = gust + (grain - 0.5) * 0.12;
     bool wet = hue.b > hue.g;
     // Close enough, a tuft of three strokes to a plant; farther, a mark.
@@ -644,7 +645,8 @@ void main() {
     color = (even ? mix(vec3(0.5, 0.95, 0.35), hue, wet ? 0.0 : 0.45) * (0.8 + 0.7 * min(gust, 1.0)) : hue * 0.6) * light;
     if (even && !wet) color = mix(color, vec3(0.9, 1.0, 0.7) * (0.3 + light), 0.6 * min(gust, 1.0));
   }
-  put(glyph, min(color, vec3(1.0)), seen);
+  // The scene's moonlight tells more here than on other ground, by the root in light: so half of it.
+  put(glyph, min(mix(color, moonlit(color, lightOf(seen.rgb)), 0.5), vec3(1.0)), seen);
 }
 `);
 

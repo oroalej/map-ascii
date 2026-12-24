@@ -13,6 +13,8 @@ import { MAX_CLASSES } from '../classes';
 import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
 import { SUB } from '../glyphs/select';
+import { LIGHTNING } from '../life/lightning';
+import { moonlitGlsl } from '../life/moon';
 import { patchGlsl } from '../life/patches';
 import { siltGlsl } from '../life/river-look';
 import { skyNoiseGlsl } from '../life/sky';
@@ -53,12 +55,13 @@ uniform vec3 u_accent;
 uniform int u_stuff[${MAX_CLASSES}];
 uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how colorful it is
 uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
+uniform float u_awake[${MAX_CLASSES}]; // how bright a class's roofs are, by who is up (drawings/roofs.ts)
 uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
 uniform vec2 u_meterStep;
 uniform float u_weeds;         // 0-1: how late the weeds on open ground may dry and be straw by now
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 out vec4 o_pick;               // color, and which character
-${cellHashGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${siltGlsl}
+${cellHashGlsl}${moonlitGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${siltGlsl}
 // Streets and lanes run into each other without a line between them.
 int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
 vec4 cellAt(vec2 at) {
@@ -207,13 +210,18 @@ void main() {
     glyph = veil < 0.45 ? ${LETTERS.indexOf('*')} : veil < 0.7 ? ${LETTERS.indexOf('+')} : ${LETTERS.indexOf('.')};
     light = 1.0;
   }
-  o_pick = vec4(hue * mix(0.4 - 0.2 * u_far, 1.0, light), float(glyph) / 255.0);
+  vec3 ink = hue * mix(0.4 - 0.2 * u_far, 1.0, light);
+  // On water the moon has its glints.
+  if (!u_focus && veil >= 0.9 && here != ${Stuff.water}) ink = moonlit(ink, mean);
+  // A roof has the light of who is up under it, or that of a lamp outside.
+  if (veil >= 0.9 && here == ${Stuff.roof}) ink *= mix(u_awake[classAt(mid)], 1.0, smoothstep(0.25, 0.5, mean));
+  o_pick = vec4(ink, float(glyph) / 255.0);
 }
 `;
 
 /**
- * What lies over the map's characters: the names, and rain. The print of the map and that of whoever
- * glides over it (shaders/drawings/glide.ts) share it.
+ * What lies over the map's characters: the names, rain, and a storm's lightning. The print of the map
+ * and that of whoever glides over it (shaders/drawings/glide.ts) share it.
  */
 export const overGlsl = /* glsl */ `
 uniform sampler2D u_overlay;
@@ -227,6 +235,7 @@ uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
 uniform float u_rainSlant;
 uniform int u_rainGlyph;
 uniform vec3 u_rainColor;
+uniform float u_flash;         // 0-1: how bright lightning is (life/lightning.ts glowOf)
 ${cellHashGlsl}
 // A name's ink here, and whether one is.
 vec2 labelInk(vec2 at) {
@@ -255,6 +264,12 @@ bool dropAt(ivec2 site) {
   uint column = cellHash(ivec2(site.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5)), 7919));
   float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
   return float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)};
+}
+// A character's color in lightning: a pale blue, the brighter the brighter it is itself. The paper and
+// the names stay as they are, so the screen as a whole hardly brightens.
+vec3 flashed(vec3 color) {
+  float peak = max(color.r, max(color.g, color.b));
+  return mix(color, vec3(${LIGHTNING.color.map(float).join(', ')}) * mix(${float(LIGHTNING.ink)}, 1.0, peak), u_flash);
 }
 `;
 
@@ -300,7 +315,7 @@ void main() {
     pick.rgb = u_rainColor * ${float(RAIN.ink)};
   }
   float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;
-  vec3 color = mix(u_paper, pick.rgb, ink);
+  vec3 color = mix(u_paper, flashed(pick.rgb), ink);
   // A name dims the characters behind it, and keeps them off its own strokes.
   vec2 on = screen + u_labelShift;
   vec2 label = labelInk(on);

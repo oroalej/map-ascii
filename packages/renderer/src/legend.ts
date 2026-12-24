@@ -209,7 +209,7 @@ const CROPS = [
 ] as const;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
-/** The dawn's mist on the water, half way from night to day (life/mist.ts `mistInk`). */
+/** The dawn's mist and fog, half way from night to day (life/mist.ts `mistInk`). */
 const MIST = '#99a6b5';
 /** A roof and a street in a cloud's shadow (shaders/drawings/clouds.ts `SHADED`). */
 const CLOUDED = '#69748f';
