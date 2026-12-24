@@ -3,7 +3,7 @@ import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atl
 import type { EmojiMood } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { castOf } from './bells';
-import { answer, landmarkSound, moodSound, type Answer } from './taps';
+import { answer, fogHorn, landmarkSound, moodSound, voiceOf, type Answer } from './taps';
 
 const at = { lng: 0, lat: 0 };
 const agent = (over: Partial<SoundingAgent>): SoundingAgent => ({ kind: 'person', ...at, ...over });
@@ -303,6 +303,26 @@ it('sounds only the bubbles that make a noise', () => {
   // Someone cross is seen, and heard only when clicked.
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'angry')).toBeUndefined();
   expect(mood({}, 'furious')).toBeUndefined();
+});
+
+it('taps the horn twice in fog, short and soft, and rings a bell only once', () => {
+  for (const vehicle of ['car', 'motorcycle', 'tricycle', 'jeepney', 'bus', 'truck'] as const) {
+    const horn = voiceOf(agent({ kind: 'vehicle', vehicle }))!;
+    const taps = fogHorn(horn);
+    expect(taps, vehicle).toHaveLength(2);
+    for (const { name, rate, gain, seconds } of taps) {
+      expect([name, rate]).toEqual([horn.name, horn.rate]);
+      expect(gain).toBeLessThan(0.7);
+      expect(seconds).toBeLessThan(0.2);
+    }
+    // One is over before the other begins.
+    expect(taps[1]!.after).toBeGreaterThan(taps[0]!.seconds! + 0.1);
+  }
+  for (const vehicle of ['bicycle', 'police'] as const) {
+    const [ring, more] = fogHorn(voiceOf(agent({ kind: 'vehicle', vehicle }))!);
+    expect(ring!.seconds).toBeUndefined();
+    expect(more).toBeUndefined();
+  }
 });
 
 it('answers for a landmark by what it is', () => {

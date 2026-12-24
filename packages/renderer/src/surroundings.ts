@@ -40,6 +40,8 @@ export type Surroundings = {
   wind: number;
   /** How wet the streets are, 0-1: they dry slowly after the rain (life/rain.ts). */
   wet: number;
+  /** How thick the morning's fog is around the middle of the view, 0-1 (life/street-fog.ts). */
+  fog: number;
   /** How far into a gust the middle of the view is, 0 in a lull to 1 at its crest (life/gusts.ts). */
   gust: number;
   /** The last lightning of a storm, whose thunder is on its way or has rolled away. */

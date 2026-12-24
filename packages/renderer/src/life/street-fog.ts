@@ -38,3 +38,15 @@ export const blindAt = (meters: Meters, { amount, offset }: Pick<FogLies, 'amoun
 /** The same for someone whose place is known in degrees. */
 export const blindIn = (lies: FogLies | undefined, at: readonly [number, number]): number =>
   lies ? blindAt(skyMeters(lies, at), lies) : 0;
+
+/** Where else whoever listens is in it: so many m off, or the city would sound clear in every gap. */
+const AROUND = 50;
+/** How thick it is around a place, 0-1, for its sounds: over all the ground they come from. */
+export const fogAround = (lies: FogLies | undefined, at: readonly [number, number]): number => {
+  if (!lies) return 0;
+  const [x, y] = skyMeters(lies, at);
+  let sum = blindAt([x, y], lies);
+  for (const off of [-AROUND, AROUND])
+    sum += blindAt([x + off, y], lies) + blindAt([x, y + off], lies);
+  return sum / 5;
+};
