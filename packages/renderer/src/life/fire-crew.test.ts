@@ -6,7 +6,13 @@ import type { FireCall, FireReceipt, Hose } from './fire-call';
 import { CREW, FireCrew, type FireWorld } from './fire-crew';
 import { anyone, newcomer } from './on-foot';
 import type { Outing, OutingState } from './outings';
-import type { DrivingRun, ServiceOrder, ServiceRun, ServiceStop } from './service-vehicles';
+import type {
+  DrivingRun,
+  ServiceOrder,
+  ServiceRun,
+  ServiceSpot,
+  ServiceStop,
+} from './service-vehicles';
 import type { TileLife } from './simulate';
 import { completeScenarioState } from './testing/scenarios';
 import { at, grid, home, homePm, round, serviceTown, type House } from './testing/service';
@@ -324,7 +330,7 @@ describe('what they do when it goes otherwise', () => {
       ...{ open: () => true, owns: () => true, tiles: () => [life], state: () => here },
       service: {
         ...{ cancel, remove, couldStop: vi.fn(() => room), askAgain: () => {} },
-        ...{ bodyOf: () => undefined, goalOf: () => undefined },
+        ...{ bodyOf: () => undefined, goalOf: ({ id }) => (id === 'first' ? goal : undefined) },
         send: (order) => {
           orders.push(order);
           runs.push({ made: 0 });
@@ -360,6 +366,7 @@ describe('what they do when it goes otherwise', () => {
     }
     return crew.receipt;
   };
+  const goal = { life, x: X, y: Y, hx: 1, hy: 0 } as ServiceSpot;
   const carriers = () => outs.filter(({ outing }) => outing.stops.some((stop) => stop.work));
 
   it('asks once for each house whether a truck could get near', () => {
@@ -387,6 +394,19 @@ describe('what they do when it goes otherwise', () => {
     for (const order of orders)
       expect(order).toMatchObject({ craft: 'firetruck', siren: true, party: orders[0]!.party });
     expect(orders[0]!.id).not.toBe(orders[1]!.id);
+  });
+
+  it('has the second truck stop elsewhere by the house where there is no room behind the first', () => {
+    go(0.1);
+    const free = orders[0]!.next({} as DrivingRun);
+    Object.assign(runs[0]!, { id: 'first' });
+    go(CREW.second.after + 0.2);
+    const [behind, elsewhere] = [true, false].map((has) => {
+      room = has;
+      return orders[1]!.next({} as DrivingRun) as ServiceStop;
+    });
+    expect(behind).toMatchObject({ heading: [1, 0], within: CREW.second.within });
+    expect(elsewhere).toEqual(free);
   });
 
   it('is up to the neighbors where no truck can come', () => {

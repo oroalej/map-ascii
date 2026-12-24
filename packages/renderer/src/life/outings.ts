@@ -48,6 +48,8 @@ export const OUTINGS = {
   turn: { one: 4, several: 1.2, most: 6 },
   /** For how long a neighbor out alone stands before someone who is in their way, s. */
   yields: 0.4,
+  /** Where near enough will do (`OutingStop.near`) they stay there once they are held up for so long, s. */
+  settles: 1.5,
   /** How wide a space a neighbor needs, m, and one of a crew, and how much of it they take up. */
   room: { neighbor: 1.3, crew: 0.8, body: 0.6 },
   /** A crew looks out for what drives past: no step before a vehicle that is there in so many s. */
@@ -72,6 +74,8 @@ export type OutingStop = {
   tugs?: number;
   /** They walk there backwards. */
   backward?: true;
+  /** So near to it, m, will do for whoever finds others in their way. */
+  near?: number;
   /** How long they stay, s. `Infinity`: until `onward`. */
   stay: number;
   /** What they do there, and what they are at on the way there already. */
@@ -561,7 +565,12 @@ export class Outings {
       turnToward(person, hx, hy, OUTINGS.turn.most * dt);
       if (person.momentFacing) person.momentFacing = { hx: -person.hx, hy: -person.hy };
       // Near enough: beside whoever got there first, or a step from the truck.
-      const there = went === 'there' || (went === 'beside' && (goes || crew));
+      const there =
+        went === 'there' ||
+        (went === 'beside' && (goes || crew)) ||
+        (goes &&
+          walk.stuck > OUTINGS.settles &&
+          dist(scaled(person, 1 / perMeter), stop.to) < (stop.near ?? 0));
       trip.spent += dt * (pace / wanted);
       if (goes && stop.tugs) how.pulls += (dt * (pace / wanted)) / stop.tugs;
       if (goes) {

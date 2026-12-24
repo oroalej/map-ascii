@@ -78,6 +78,8 @@ export const CREW = {
   nozzle: [4.4, 9.5],
   near: 6.2,
   pull: 1.9,
+  /** So near to their place, m, the other one stays where somebody is in the way. */
+  mate: 6,
   /** It takes so long until there is water, and they hold on so long once it is out. */
   opens: 1.3,
   after: 3,
@@ -626,17 +628,23 @@ class Scene {
    */
   private stopFor(truck: Omit<Truck, 'run'>): ServiceStop | 'on' | 'done' {
     if (this.packs || truck.off) return 'done';
+    const { service } = this.world;
     const other = this.trucks.find(({ id, run }) => id !== truck.id && !run.over);
     const goal =
       other &&
       (other.run.standing !== undefined || other === this.trucks[0]) &&
-      this.world.service.goalOf(other.run);
+      service.goalOf(other.run);
     if (!goal) return { ...kerbOf(this.call), seconds: Infinity };
     const { x, y, hx, hy, life } = goal,
       { behind, within } = CREW.second,
       { tile, perMeter } = life;
     const at = { x: (x - hx * behind) * perMeter, y: (y - hy * behind) * perMeter };
-    return { at: tileToLngLat(tile, at), heading: [hx, hy], within, seconds: Infinity };
+    const stop = { at: tileToLngLat(tile, at), heading: [hx, hy] as const, within };
+    // At a corner there is no room behind it, so any other place by the house does.
+    return {
+      ...(service.couldStop(stop, 'firetruck', truck) ? stop : kerbOf(this.call)),
+      seconds: Infinity,
+    };
   }
   /** Off it goes, or it needn't come any more. */
   private leave(truck: Truck) {
@@ -723,7 +731,7 @@ class Scene {
     const first = !mates.length;
     const post: OutingStop = {
       ...{ to, facing: mid, pace: CREW.pull, stay: Infinity },
-      ...(first ? { work: 'hose', underway: 'hose' } : { pose: 'attentive' }),
+      ...(first ? { work: 'hose', underway: 'hose' } : { pose: 'attentive', near: CREW.mate }),
     };
     truck.posts.push(post);
     const outing: Outing = {

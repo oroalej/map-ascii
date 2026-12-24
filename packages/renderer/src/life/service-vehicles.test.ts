@@ -91,6 +91,27 @@ describe('one that is sent to a place', () => {
     expect(off).toBeLessThan(13.5);
   });
 
+  it('knows whether another would have room there, and stand the same way', () => {
+    const t = town();
+    const { service } = t.world;
+    const [first, second] = ['a', 'b'].map((id, i) =>
+      service.send({
+        ...round(id, []),
+        ...{ next: () => (i ? 'on' : { at: at([240, 304]), seconds: 9 }), party: 'both' },
+      }),
+    ) as [ServiceRun, ServiceRun];
+    t.until(() => first.standing !== undefined, 200);
+    const { x, hx } = service.goalOf(first)!;
+    const behind = (by: number, way = hx) =>
+      service.couldStop(
+        { at: at([x - hx * by, 304]), heading: [way, 0], within: 6 },
+        'firetruck',
+        second,
+      );
+    // Not where that one stands, nor across the street.
+    expect([behind(2), behind(20), behind(20, -hx)]).toEqual([false, true, false]);
+  });
+
   it('only looks whether there is a way there, if it is a scout', () => {
     const scout = (streets: Streets) => {
       const t = town(streets);

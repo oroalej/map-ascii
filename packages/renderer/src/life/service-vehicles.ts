@@ -385,16 +385,20 @@ export class ServiceVehicles {
 
   /**
    * Whether one of a kind could stop there at all, going by the streets and what stands at their
-   * curbs. Whether there is a way there takes longer to find out (`ServiceOrder.scout`).
+   * curbs, and for one that is out already by who else is to stop there. Whether there is a way there
+   * takes longer to find out (`ServiceOrder.scout`).
    */
-  couldStop({ at, off }: Pick<ServiceStop, 'at' | 'off'>, craft: ServiceOrder['craft']): boolean {
+  couldStop(
+    stop: Omit<ServiceStop, 'seconds'>,
+    craft: ServiceOrder['craft'],
+    run?: Pick<ServiceRun, 'id'>,
+  ): boolean {
     if (this.idle) this.roads.update(this.world.lives());
-    return this.roads
-      .curbsNear(at, SERVICE.reach, VEHICLES[craft].width, off)
-      .some(
-        (curb) =>
-          this.roads.roomAt(curb, true) || this.roads.curbBy(curb.street, at, SERVICE.reach, off),
-      );
+    const { at, off, within = SERVICE.reach } = stop,
+      job = run && this.jobs.get(run.id);
+    return this.curbsFor(stop, craft, job).some(
+      (curb) => this.roads.roomAt(curb, true) || this.roads.curbBy(curb.street, at, within, off),
+    );
   }
 
   /**
@@ -788,13 +792,20 @@ export class ServiceVehicles {
     }
     return false;
   }
-  private goalsFor(job: Job, { at, within = SERVICE.reach, off, heading }: ServiceStop): Curb[] {
+  private goalsFor(job: Job, stop: ServiceStop): Curb[] {
+    return this.curbsFor(stop, job.order.craft, job);
+  }
+  private curbsFor(
+    { at, within = SERVICE.reach, off, heading }: Omit<ServiceStop, 'seconds'>,
+    craft: ServiceOrder['craft'],
+    job?: Job,
+  ): Curb[] {
     return this.roads
-      .curbsNear(at, within, VEHICLES[job.order.craft].width, off)
+      .curbsNear(at, within, VEHICLES[craft].width, off)
       .filter(
         ({ street, spot }) =>
           !(heading && spot.hx * heading[0] + spot.hy * heading[1] <= 0) &&
-          !this.taken(job, street.life, spot),
+          !(job && this.taken(job, street.life, spot)),
       );
   }
 
