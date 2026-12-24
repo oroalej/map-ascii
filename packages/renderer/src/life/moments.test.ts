@@ -357,6 +357,32 @@ describe('small human moments', () => {
     expect(f.m.speech(f.a.owner)).toBeUndefined();
     expect(f.m.speech(f.b.owner)).toBeUndefined();
   });
+  it.each(['greet', 'talk'] as const)(
+    'gives each turn of a %s as long as its words take',
+    (kind) => {
+      const f = fixture(kind, () => 0, [
+        {
+          id: 'long',
+          kind,
+          turns: 2,
+          seconds: 4,
+          ...(kind === 'talk' ? { profile: 'reunion', speakers: [0, 1] } : { period: 'afternoon' }),
+        },
+      ]);
+      start(f, kind);
+      f.m.step(3.9, f.c);
+      expect(f.m.speech(f.a.owner)?.line).toBe(0);
+      f.m.step(0.2, f.c);
+      expect(f.m.speech(f.a.owner)).toBeUndefined();
+      expect(f.m.speech(f.b.owner)?.line).toBe(1);
+      expect(f.m.pose(f.b.owner)).toBe('gesture');
+      f.m.step(3.7, f.c);
+      expect(f.m.speech(f.b.owner)?.line).toBe(1);
+      f.m.step(0.3, f.c);
+      expect(f.m.busy(f.a.owner)).toBe(false);
+      expect(f.m.voiceCompletions).toHaveLength(1);
+    },
+  );
   it('starts a ball exchange at a throw and rate limits further exchanges', () => {
     const f = fixture('ball', () => 0, [{ id: 'play', kind: 'ball', turns: 2 }]);
     start(f, 'ball');
@@ -591,5 +617,42 @@ describe('small human moments', () => {
     expect(f.m.snapshot().active.filter((m) => m.kind === 'ball').length).toBe(MOMENTS.balls);
     expect(f.m.balls().length).toBeLessThanOrEqual(MOMENTS.balls);
     expect(f.m.stats.checks).toBe(100 * MOMENTS.checks);
+  });
+});
+
+describe('things people pass', () => {
+  const lines: DialogueChoice[] = [
+    { id: 'river', kind: 'look', profile: 'place-reaction', turns: 1, speakers: [0] },
+  ].map((entry) => ({ ...entry, conditions: { anchor: 'river' } }) as DialogueChoice);
+  it('has them remark on a river once along its bank, however many points it has', () => {
+    const f = fixture('look', () => 0, lines);
+    f.c.anchors = Array.from({ length: 40 }, (_, i) => ({
+      x: i * 18,
+      y: 5,
+      source: -i,
+      kind: 'river' as const,
+      stretch: 120,
+    }));
+    start(f, 'look');
+    expect(f.m.speech(f.a.owner)?.exchangeId).toBe('river');
+    for (let i = 0; i < 1000; i++) f.m.step(0.1, f.c);
+    // Rested, and a little farther on.
+    f.a.x = 60;
+    for (let i = 0; i < 100; i++) f.m.step(0.1, f.c);
+    expect(f.m.stats.started.look).toBe(1);
+    f.a.x = 300;
+    for (let i = 0; i < 100; i++) f.m.step(0.1, f.c);
+    expect(f.m.stats.started.look).toBe(2);
+  });
+  it('counts from the edge of a large place', () => {
+    for (const [radius, started] of [
+      [30, 1],
+      [10, 0],
+    ] as const) {
+      const f = fixture('look', () => 0, lines);
+      f.c.anchors = [{ x: 40, y: 0, source: 0, kind: 'worship', radius }];
+      for (let i = 0; i < 40; i++) f.m.step(0.1, f.c);
+      expect(f.m.stats.started.look).toBe(started);
+    }
   });
 });

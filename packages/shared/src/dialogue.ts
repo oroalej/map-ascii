@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { dialogueDelivery, SCENE_PROFILES } from './dialogue-options';
+import { EMOJI_MOODS } from './emoji';
 import { LanguageCode, localizedText, Source } from './schemas';
+import { TRAITS } from './traits';
 
 /** `cheer`: a one-line call from people at a running event (`conditions.occasions`). */
 export const DialogueKind = z.enum(['greet', 'talk', 'ball', 'look', 'cheer']);
@@ -27,10 +29,26 @@ export const DialogueProfile = z.enum([
   'play',
   'place-reaction',
   'peddler-call',
+  'noticed',
+  'chat',
+  'times',
+  'character',
 ]);
 export type DialogueProfile = z.infer<typeof DialogueProfile>;
-export const DialogueAnchor = z.enum(['monument', 'fountain', 'plaza', 'stall', 'stop', 'seat']);
+export const DialogueAnchor = z.enum([
+  'monument',
+  'fountain',
+  'plaza',
+  'stall',
+  'stop',
+  'seat',
+  'market',
+  'worship',
+  'school',
+  'river',
+]);
 export type DialogueAnchor = z.infer<typeof DialogueAnchor>;
+const minute = z.int().min(0).max(1439);
 export const DialogueConditions = z
   .object({
     anchor: DialogueAnchor.optional(),
@@ -57,16 +75,30 @@ export const DialogueConditions = z
       .optional(),
     /** The events a cheer belongs to (event kinds: river, street, parade or Mass). */
     occasions: z.array(DialogueOccasion).min(1).optional(),
+    /** From this minute of the day until that one, past midnight if need be. */
+    hours: z.tuple([minute, minute]).optional(),
+    /** 1 to 12; it also fits in one of the `seasons`, if both are given. */
+    months: z.array(z.int().min(1).max(12)).min(1).optional(),
+    /** By the pack's season ids: in their days, or while the visitor looks at one. */
+    seasons: z.array(z.string().min(1)).min(1).optional(),
+    /** 0 is Sunday. */
+    weekdays: z.array(z.int().min(0).max(6)).min(1).optional(),
+    /** Only where participant 0 is like that. */
+    trait: z.enum(TRAITS).optional(),
   })
   .strict();
 export type DialogueConditions = z.infer<typeof DialogueConditions>;
+/** The most turns a conversation takes. */
+export const MAX_TURNS = 6;
 const metadata = {
   /** Speaking turns are independent of how many people participate physically. */
   delivery: DialogueDelivery.optional(),
   profile: DialogueProfile.optional(),
   conditions: DialogueConditions.optional(),
   /** Ordered participant slots: caller/customer is 0; respondent/vendor is 1. */
-  speakers: z.array(z.number().int().min(0).max(2)).min(1).max(3).optional(),
+  speakers: z.array(z.number().int().min(0).max(2)).min(1).max(MAX_TURNS).optional(),
+  /** How they feel about it when it is over, for all to see. */
+  ends: z.enum(EMOJI_MOODS).optional(),
 };
 export const GreetingPeriod = z.enum(['morning', 'afternoon', 'evening']);
 export const GreetingPeriods = z
@@ -108,8 +140,18 @@ function peddlerMetadata(
   );
 }
 
+/** The conditions that say when. */
+const TIMES = ['hours', 'months', 'seasons', 'weekdays'] as const;
+
+/** The most conversations a pack can have. The page gets them without their words (`Voices`). */
+export const MAX_EXCHANGES = 800;
+
 /** Curated simulated speech. Missing catalogs are supported; incomplete translations are not. */
 export function dialogueCatalog(languages?: readonly string[]) {
+  const spoken = localizedText(languages).refine(
+    (text) => Object.values(text).every((line) => line.length <= 96 && !/[\r\n]/.test(line)),
+    'speech lines must be at most 96 characters on one line',
+  );
   return z
     .object({
       native: language,
@@ -123,24 +165,15 @@ export function dialogueCatalog(languages?: readonly string[]) {
               kind: DialogueKind,
               ...metadata,
               period: GreetingPeriod.optional(),
-              lines: z
-                .array(
-                  localizedText(languages).refine(
-                    (text) =>
-                      Object.values(text).every(
-                        (line) => line.length <= 96 && !/[\r\n]/.test(line),
-                      ),
-                    'speech lines must be at most 96 characters on one line',
-                  ),
-                )
-                .min(1)
-                .max(3),
+              lines: z.array(spoken).min(1).max(MAX_TURNS),
+              /** Other wordings of each turn. Any of them must fit any of the other turns'. */
+              also: z.array(z.array(spoken).max(6)).optional(),
               sources: z.array(Source).min(1),
             })
             .strict(),
         )
         .min(1)
-        .max(140),
+        .max(MAX_EXCHANGES),
     })
     .strict()
     .superRefine((catalog, ctx) => {
@@ -211,6 +244,8 @@ export function dialogueCatalog(languages?: readonly string[]) {
         if (
           (profile === 'directions' && !exchange.conditions?.anchor) ||
           (profile === 'weather' && !exchange.conditions?.weather) ||
+          (profile === 'character' && !exchange.conditions?.trait) ||
+          (profile === 'times' && !TIMES.some((when) => exchange.conditions?.[when])) ||
           (exchange.conditions?.event === 'arrival' && profile !== 'transit') ||
           ((exchange.conditions?.event === 'catch' || exchange.conditions?.event === 'pass') &&
             profile !== 'play') ||
@@ -227,6 +262,8 @@ export function dialogueCatalog(languages?: readonly string[]) {
         if (
           (delivery === 'utterance' && count !== 1) ||
           (delivery === 'exchange' && count < 2) ||
+          (count > 3 && profile !== 'chat') ||
+          (exchange.ends && count < 2) ||
           ((exchange.kind === 'greet' || exchange.kind === 'ball') &&
             delivery === 'exchange' &&
             count !== 2) ||
@@ -254,42 +291,31 @@ export function dialogueCatalog(languages?: readonly string[]) {
             path: ['exchanges', i, 'period'],
             message: 'only greetings require a period',
           });
-        exchange.lines.forEach((line, j) => {
+        if (exchange.also && exchange.also.length !== count)
+          ctx.addIssue({
+            code: 'custom',
+            path: ['exchanges', i, 'also'],
+            message: 'other wordings need one list per turn',
+          });
+        const wordings = [
+          ...exchange.lines.map((line, j) => ({ line, path: ['lines', j] })),
+          ...(exchange.also ?? []).flatMap((turn, j) =>
+            turn.map((line, k) => ({ line, path: ['also', j, k] })),
+          ),
+        ];
+        for (const { line, path } of wordings)
           for (const code of codes)
             if (!line[code])
               ctx.addIssue({
                 code: 'custom',
-                path: ['exchanges', i, 'lines', j, code],
+                path: ['exchanges', i, ...path, code],
                 message: 'missing speech translation',
               });
-        });
       });
     });
 }
 export const DialogueCatalog = dialogueCatalog();
 export type DialogueCatalog = z.infer<typeof DialogueCatalog>;
-
-/** Validated pack fields needed by the browser; editorial sources stay on the server. */
-export const RuntimeDialogueCatalog = z
-  .object({
-    ...DialogueCatalog.shape,
-    exchanges: z
-      .array(DialogueCatalog.shape.exchanges.element.omit({ sources: true }))
-      .min(1)
-      .max(140),
-  })
-  .strict()
-  .superRefine((catalog, ctx) => {
-    catalog.exchanges.forEach((entry, i) => {
-      if (!peddlerMetadata(entry, entry.lines.length))
-        ctx.addIssue({
-          code: 'custom',
-          path: ['exchanges', i],
-          message: 'invalid peddler metadata',
-        });
-    });
-  });
-export type RuntimeDialogueCatalog = z.infer<typeof RuntimeDialogueCatalog>;
 
 /** Text-free worker configuration; language switches never reach the simulation. */
 export const DialogueChoice = z
@@ -298,7 +324,20 @@ export const DialogueChoice = z
     kind: DialogueKind,
     ...metadata,
     period: GreetingPeriod.optional(),
-    turns: z.number().int().min(1).max(3),
+    turns: z.number().int().min(1).max(MAX_TURNS),
+    /** How long a turn takes to say and to read, s (`speakingTime`). */
+    seconds: z.number().positive().optional(),
   })
   .refine((entry) => peddlerMetadata(entry, entry.turns), 'invalid peddler metadata');
 export type DialogueChoice = z.infer<typeof DialogueChoice>;
+
+/** What the page hands to the renderer. The words come later, in `Voices`; sources stay behind. */
+export const RuntimeDialogueCatalog = z
+  .object({
+    native: language,
+    periods: GreetingPeriods.optional(),
+    translations: z.array(language).max(6),
+    choices: z.array(DialogueChoice).min(1).max(MAX_EXCHANGES),
+  })
+  .strict();
+export type RuntimeDialogueCatalog = z.infer<typeof RuntimeDialogueCatalog>;

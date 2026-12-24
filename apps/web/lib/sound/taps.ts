@@ -303,8 +303,10 @@ export function moodSound(agent: SoundingAgent): Answer | undefined {
   const mood = agent.emoji?.mood;
   // The visitor's flashlight has found it, and it wonders.
   if (mood === 'scared' && (agent.rest === 'hop' || agent.rest === 'stare')) return { name: 'mrr' };
-  if (mood === 'honk' || mood === 'bark' || (mood === 'scared' && agent.kind === 'cat'))
-    return voiceOf(agent);
+  // Someone leans out of a jeepney and calls for passengers.
+  if (mood === 'calling') return { name: 'greeting', rate: 0.9 };
+  if (mood === 'honk' || mood === 'bark') return voiceOf(agent);
+  if (agent.kind === 'cat' && (mood === 'scared' || mood === 'hungry')) return voiceOf(agent);
 }
 
 /** What a landmark sounds when its facts open. */

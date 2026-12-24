@@ -15,7 +15,6 @@ import {
   shopOpen,
   resolveSeason,
   eventOccurrence,
-  dialogueChoices,
   CROP_STAGES,
   cropDate,
   cropStageAt,
@@ -36,7 +35,6 @@ import type {
   RuntimeCityLife,
   ClimateConfig,
   FacadeLook,
-  DialogueCatalog,
   RuntimeDialogueCatalog,
   ProcessionRoute,
   TrafficMix,
@@ -263,7 +261,7 @@ import type { Glide } from './life/glide';
 import { LifePause, LivePauseOffset } from './life/pause';
 import { SpeechController, type SpeechInView } from './life/speech';
 import type { EmojiCue } from './life/emoji';
-import { EmojiController, type EmojiInView } from './life/emoji-view';
+import { EmojiController, moodOf, type EmojiInView } from './life/emoji-view';
 import type * as TouchModule from './touch';
 import type { CarriedLook } from './carry';
 import type { Aim, Flashlight } from './touch/flashlight';
@@ -407,7 +405,7 @@ export type AtlasOptions = {
   /** Per-item hover pause; 'all' restores the previous global inspection path. */
   lifeHoverPause?: 'item' | 'all';
   /** Optional curated city-pack speech. Display preferences do not affect simulation. */
-  dialogue?: DialogueCatalog | RuntimeDialogueCatalog;
+  dialogue?: RuntimeDialogueCatalog;
   speech?: boolean;
   emoji?: boolean;
   /** Whether the mouse carries a light after dark (default on). */
@@ -1611,7 +1609,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     };
   };
   const moments = {
-    dialogue: options.dialogue && dialogueChoices(options.dialogue),
+    dialogue: options.dialogue?.choices,
     periods: options.dialogue?.periods,
   };
   const { crops } = options.climate ?? {};
@@ -1631,7 +1629,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let poked: { id: number; point: readonly [number, number]; at: number } | undefined;
   /** By what they are known again: some, such as a chicken or a child with a kite, by their looks. */
   const pokedAs = ({ inspectionId, drawSeed }: VisibleAgent) => inspectionId ?? drawSeed;
-  /** Where a place, or what is so high over it, m, is seen in the picture on screen, CSS px. */
+  /** Where a place, or what counts as so high over it (tilt.ts `raisedOf`), is seen in the picture on screen, CSS px. */
   const onScreen = (at: readonly [number, number], high?: number) => {
     const shown = drawnCamera ?? camera,
       size = drawnCamera ? drawnSize : cssSize();
@@ -2291,7 +2289,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       for (const { id, at, age, bubble, high } of touching)
         if (bubble && age >= bubble.from && age < bubble.to)
           add({ id: `touch/${id}`, subject: 'person', mood: bubble.mood }, at, bubble.up, high);
-      if (along) add(along.emoji!, [along.lng, along.lat]);
+      if (along) add(moodOf(along, along.emoji!), [along.lng, along.lat]);
     }
     const same = (a: EmojiInView, b: EmojiInView | undefined) =>
       a.id === b?.id && a.mood === b.mood && a.point.join() === b.point.join();

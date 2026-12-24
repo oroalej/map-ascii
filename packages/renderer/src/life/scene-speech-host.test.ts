@@ -423,6 +423,26 @@ describe('real local-scene adapters', () => {
     f.host.step(0.1, 21, { rain: 0 }, undefined, []);
     expect(f.host.speech.size).toBe(0);
   });
+  it.each([10, 200])('has two who walk together remark on a place they pass (%s m off)', (off) => {
+    const f = fixture({
+      id: 'market',
+      kind: 'talk',
+      profile: 'place-reaction',
+      conditions: { anchor: 'market' },
+      speakers: [0, 1],
+      turns: 2,
+    });
+    f.person.group!.push({ ...member, lateral: 1 });
+    f.tile.scenes.visits.clear();
+    const market = {
+      x: f.person.x + off * f.tile.perMeter,
+      y: f.person.y,
+      source: -1,
+      kind: 'market' as const,
+    };
+    f.host.step(0.1, 21, { rain: 0, minutes: 720 }, undefined, [market]);
+    expect(f.host.speech.speech(f.person)?.exchangeId).toBe(off < 100 ? 'market' : undefined);
+  });
   it('cancels invisible speakers and does not attach companion replies to another group', () => {
     const f = fixture({
       id: 'call',
@@ -439,5 +459,49 @@ describe('real local-scene adapters', () => {
     expect(f.person).toEqual(before);
     f.host.step(0.1, 21, { rain: 0 }, () => false, []);
     expect(f.host.speech.size).toBe(0);
+  });
+});
+
+describe('two on a bench', () => {
+  const chat: DialogueChoice = {
+    id: 'bench',
+    kind: 'talk',
+    profile: 'chat',
+    delivery: 'exchange',
+    turns: 5,
+    speakers: [0, 1, 0, 1, 0],
+    ends: 'laugh',
+  };
+  const bench = (dialogue: DialogueChoice[]) => {
+    const builder = new LifeBuilder();
+    builder.place({ x: 2000, y: 2000 }, 'bench', 0);
+    const tile = new TileLife({ z: 16, x: 55192, y: 30266 }, builder.finish(), 5);
+    const [g] = tile.gatherers;
+    const sitters = [0, 0.1].map((rank, i) => ({ ...g!, x: g!.x + i * 2, rank }));
+    tile.gatherers.splice(0, tile.gatherers.length, ...sitters);
+    const host = new SceneSpeechHost(tile, 1, { dialogue });
+    return { sitters, host };
+  };
+  it('talk back and forth now and then, and both laugh at the end', () => {
+    const { sitters, host } = bench([chat]);
+    const turns: number[] = [];
+    let ends;
+    for (let i = 0; i < 6000 && !ends; i++) {
+      host.step(0.1, 19, { rain: 0, minutes: 720, clock: i / 10 }, undefined, []);
+      ends = host.speech.voiceCompletions[0]?.ends;
+      sitters.forEach((g, who) => {
+        const line = host.speech.speech(g)?.line;
+        if (line !== undefined && turns[line] === undefined) turns[line] = who;
+      });
+    }
+    expect([turns, turns.map((t) => 1 - t)]).toContainEqual([0, 1, 0, 1, 0]);
+    expect(ends).toEqual({ mood: 'laugh', by: sitters[turns[1]!], with: sitters[turns[0]!] });
+  });
+  it('keep to themselves in a city without such talks', () => {
+    const { sitters, host } = bench([{ ...chat, profile: 'food', turns: 2, speakers: [0, 1] }]);
+    for (let i = 0; i < 6000; i++) {
+      host.step(0.1, 19, { rain: 0, minutes: 720, clock: i / 10 }, undefined, []);
+      for (const g of sitters) expect(host.speech.speech(g)).toBeUndefined();
+    }
   });
 });
