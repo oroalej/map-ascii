@@ -294,7 +294,7 @@ it('never has a bird blink, and seldom one on top of another', () => {
       // Where they are drawn (drawings/agents.ts), those in front first.
       const movers = birds.map(({ x, y, glyph }): Mover => {
         const [px, py] = [Math.round(1500 + x / perPx), Math.round(1500 - y / perPx)];
-        return { stamp: artStamp([[glyph, 'G']]), x: px, y: py, solid: false, bare: true, open: false, stands: false }; // prettier-ignore
+        return { stamp: artStamp([[glyph, 'G']]), x: px, y: py, solid: false, bare: true, open: false, stands: false, whole: false }; // prettier-ignore
       });
       const starts: number[] = [];
       hide(movers, box, [500, 300], starts);

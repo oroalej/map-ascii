@@ -91,6 +91,7 @@ import {
   facingsOf,
   FACINGS,
   FLOCKING,
+  isBlinker,
   lamped,
   layered,
   Role,
@@ -1190,30 +1191,18 @@ function layOut(
     time && frame.flooded && !measured && !aloft
       ? deepIn(frame.flooded(lng, lat), kind === 'vehicle' || speed !== undefined)
       : 0;
-  /** What somebody at a place does to the water round them. */
+  /** What somebody at a place does to the water round them, under everybody. */
   const stir = (marks: readonly Ripple[], x: number, y: number, glows = false) => {
     stirred += marks.length;
     if (stirred > WADING.most) return;
     const before = flags;
+    flags &= ~Flag.whole;
+    below = true;
     for (const { glyph, across, down, color } of marks)
       mark(glyph, x + across * box[0], y + down * box[1], color, glows);
+    below = false;
     flags = before;
   };
-  /** Whether a character at a place, px, would cover some of the rescue boat. */
-  let onBoat: ((x: number, y: number) => boolean) | undefined;
-  const boat = frame.flooded && frame.agents.find(({ rescue }) => rescue);
-  if (boat) {
-    face(boat);
-    const [x, y] = pxOf(boat.lng, boat.lat),
-      perMeter = Math.hypot(fx, fy);
-    const [cos, sin] = [fx / perMeter, fy / perMeter];
-    const { length, width } = hullOf(Math.atan2(fy, fx), [wide, tall]);
-    onBoat = (px, py) => {
-      const [dx, dy] = [(px - x) / perMeter, (py - y) / perMeter];
-      const [ahead, aside] = [Math.abs(dx * cos + dy * sin), Math.abs(dy * cos - dx * sin)];
-      return 2 * ahead < length + wide && 2 * aside < width + tall;
-    };
-  }
   /** The rings round the legs of whoever is drawn as the one instance `at`, if they show. */
   const ripple = (
     agent: VisibleAgent,
@@ -1224,15 +1213,11 @@ function layOut(
     flap: number,
   ) => {
     if (size > WADING.whole || at >= count || agent.aboard || !wades(depthOf(agent))) return;
-    // Whoever climbs over its side has their legs out of the water.
-    if (onBoat?.(x, y)) return;
     const walks = restOf(agent, time) < WAITS;
     const steps = { heading: heading(), own, time, ...(walks && { flap }) };
     // They open over the kerb as well.
     flags |= CellBit.vehicle;
-    const rings = ripplesOf(drawn[at]!, steps);
-    const clear = ({ across, down }: Ripple) => !onBoat!(x + across * box[0], y + down * box[1]);
-    stir(onBoat ? rings.filter(clear) : rings, x, y);
+    stir(ripplesOf(drawn[at]!, steps), x, y);
     flags &= ~CellBit.vehicle;
   };
   const people = (agent: VisibleAgent, x: number, y: number, beside = false) => {
@@ -2486,8 +2471,9 @@ function shown(slots: readonly [number, number]) {
     const [col, row] = placeOf(one);
     for (let at = 0; at < cols * rows; at++) {
       const [c, r] = [col + (at % cols), row + Math.floor(at / cols)];
-      if (cells[at * 2 + 1]! > Role.clear && c >= 0 && r >= 0 && c < wide && r < tall)
-        visit(r * wide + c);
+      if (cells[at * 2 + 1]! <= Role.clear || c < 0 || r < 0 || c >= wide || r >= tall) continue;
+      // Nobody is under a blinker, or they would come and go with it.
+      if (!isBlinker(drawn[one]!, at)) visit(r * wide + c);
     }
   };
   for (const vehicles of [true, false]) {
@@ -2694,6 +2680,7 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }:
       bare: !!(flagsOf(one) & Flag.bare),
       open: opens[one]!,
       stands: stands[one]!,
+      whole: !!(flagsOf(one) & Flag.whole),
     };
   });
   const starts: number[] = [];

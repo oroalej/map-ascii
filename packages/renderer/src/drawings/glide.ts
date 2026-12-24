@@ -12,7 +12,7 @@ import { createTexture, type GL } from '../gpu';
 import type { VisibleAgent } from '../life/simulate';
 import { optionalProgram, type LinkQueue } from '../optional-programs';
 import { glideFragment, glideVertex, SLACK } from '../shaders/drawings/glide';
-import { Role, type Stamp } from './stamps';
+import { isBlinker, Role, type Stamp } from './stamps';
 
 /** Who glides. The rest step from one character of the ground to the next. */
 export const GLIDES = {
@@ -50,6 +50,8 @@ export type Mover = {
   open: boolean;
   /** It is part of the ground's picks, so nobody hides it here: what is parked. */
   stands: boolean;
+  /** Somebody, who is over the blinkers of the car they stand beside. */
+  whole: boolean;
 };
 
 /** How many characters wide the sheet is, and the bytes of which ones are hidden. */
@@ -88,6 +90,7 @@ export function hide(
   if (into.length < movers.length * 2) into = new Float64Array(movers.length * 4);
   const [mostX, mostY] = [w - w * SLACK.movers, h - h * SLACK.movers];
   let used = 0;
+  const blinkers: (readonly [one: number, at: number, col: number, row: number])[] = [];
 
   /** Whether somebody already has a character that starts in these columns and rows. */
   const met = (left: number, top: number, right: number, bottom: number) => {
@@ -95,6 +98,21 @@ export function hide(
       for (let c = Math.max(0, left); c <= Math.min(across - 1, right); c++)
         if (board[r * across + c]) return true;
     return false;
+  };
+  /** Hides a character of one of them. */
+  const conceal = (one: number, at: number) => {
+    let start = starts[one]!;
+    if (start < 0) {
+      const { cols, rows } = movers[one]!.stamp;
+      starts[one] = start = used;
+      used += cols * rows;
+      if (used > hidden.length) {
+        const less = hidden;
+        (hidden = new Uint8Array(rowsOf(used) * 2 * TRAY)).set(less);
+      }
+      hidden.fill(0, start, used);
+    }
+    hidden[start + at] = 255;
   };
   /** Whether one of the characters near this one of `one`'s is in front of it. */
   const behind = (one: number, c: number, r: number) => {
@@ -128,32 +146,36 @@ export function hide(
     into[one * 2 + 1] = y - row * h;
     // Most have nobody near them.
     const crowded = !stands && met(col, row, col + cols + 1, row + rows + 1);
-    let start = -1;
+    starts[one] = -1;
     for (let at = 0; at < cols * rows; at++) {
       const role = cells[at * 2 + 1]!;
       const c = col + (at % cols) + 1,
         r = row + Math.floor(at / cols) + 1;
       if (role === Role.none || c < 0 || r < 0 || c >= across || r >= down) continue;
       // The road lit up by a brake lamp has a character too.
-      if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) {
-        if (start < 0) {
-          start = used;
-          used += cols * rows;
-          if (used > hidden.length) {
-            const less = hidden;
-            (hidden = new Uint8Array(rowsOf(used) * 2 * TRAY)).set(less);
-          }
-          hidden.fill(0, start, used);
-        }
-        hidden[start + at] = 255;
-      } else if (role > Role.clear) {
+      if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) conceal(one, at);
+      else if (!stands && isBlinker(stamp, at)) blinkers.push([one, at, c, r]);
+      else if (role > Role.clear) {
         // Whoever is in front hides the character on the next line as well.
         const who = board[r * across + c]!;
         if (!who || who & MARGIN) board[r * across + c] = one + 1;
       } else if (!bare) board[r * across + c] ||= (one + 1) | MARGIN;
     }
-    starts[one] = start;
   }
+  // Nobody's head goes out with a blinker, but ripples and leaves give way to it.
+  for (const [one, at, c, r] of blinkers)
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const who = board[(r + dy) * across + c + dx];
+        if (!who || who & MARGIN) continue;
+        const other = who - 1;
+        if (Math.abs(dx * w + into[other * 2]! - into[one * 2]!) >= mostX) continue;
+        if (Math.abs(dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!) >= mostY) continue;
+        const { whole, stamp, x, y } = movers[other]!;
+        const [col, row] = [c + dx - 1 - Math.floor(x / w), r + dy - 1 - Math.floor(y / h)];
+        if (whole) conceal(one, at);
+        else conceal(other, row * stamp.cols + col);
+      }
   return hidden.subarray(0, rowsOf(used) * TRAY);
 }
 

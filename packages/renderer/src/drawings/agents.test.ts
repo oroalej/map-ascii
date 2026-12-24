@@ -739,19 +739,19 @@ describe('in the flood', () => {
     }
   });
 
-  it('opens no ring over the rescue boat', () => {
+  it('opens rings under the rescue boat, not over it', () => {
     const boat = car(0, 0, { vehicle: 'rescueboat', rescue: { seats: [], stroke: 0 }, speed: 0 });
-    const zoomed = { camera: { ...camera, zoom: 19.5 } };
-    /** The rings round somebody so far to its right, in ten seconds. */
-    const rings = (y: number, more: VisibleAgent[]) =>
-      Array.from({ length: 40 }, (_, i) => {
-        const many = (agents: VisibleAgent[]) => draw(frameOf(agents, zoomed, deep(0.3, 100 + i / 4))).length; // prettier-ignore
-        return many([agent(0, y, { drawSeed: 40 }), ...more]) - many(more) - 1;
-      }).reduce((sum, marks) => sum + marks);
-    const [inIt, beside, free] = [rings(0, [boat]), rings(2.5, [boat]), rings(2.5, [])];
-    expect(inIt).toBe(0);
-    expect(beside).toBeGreaterThan(0.4 * free);
-    expect(beside).toBeLessThan(free);
+    const climbs = agent(0, 0.5, { drawSeed: 40 });
+    // The hull is the one with a margin that is wider than anybody.
+    const hull = (shown: Instance[]) => shown.findIndex(({ cols }) => cols > 9);
+    const rings = [0, 1, 2, 3].map((i) => {
+      const shown = draw(frameOf([climbs, boat], {}, deep(0.3, 100 + i)));
+      const alone = draw(frameOf([boat], {}, deep(0.3, 100 + i)));
+      const under = hull(shown) - hull(alone);
+      expect(shown.length - alone.length - 1).toBe(under);
+      return under;
+    });
+    expect(Math.max(...rings)).toBeGreaterThan(3);
   });
 
   it('keeps the brackets of whom the camera follows as close as on dry ground', () => {
