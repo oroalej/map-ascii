@@ -161,7 +161,7 @@ export class Rafts implements Sight {
     }
     // After a pause they are where they were.
     const passed = Math.min(dt, 0.25);
-    for (const raft of this.rafts) this.drift(raft, scene, passed);
+    for (const raft of this.rafts) this.drift(raft, scene, passed, wide);
     this.rafts = this.rafts.filter(({ goes, grown }) => !goes || grown > 0);
     if (time < this.looks - 2 * RAFTS.looks || time >= this.looks) {
       this.looks = time + RAFTS.looks;
@@ -184,7 +184,12 @@ export class Rafts implements Sight {
     return lngLatOf(tile.tile, beside(placeOn(street, far), right));
   }
 
-  private drift(raft: Raft, { time, wind, depth, bounds, agents }: SightScene, dt: number) {
+  private drift(
+    raft: Raft,
+    { time, wind, depth, bounds, agents }: SightScene,
+    dt: number,
+    wide: number,
+  ) {
     const { street, seed, going } = raft;
     const { pace, aside, eases, kerb, lies, frees, turn, grows, aground, drawn, sucks } = RAFTS;
     const place = placeOn(street, raft.far);
@@ -213,7 +218,7 @@ export class Rafts implements Sight {
       const far = Math.max(1, Math.hypot(on, off));
       to = [(on / far) * sucks, (off / far) * sucks];
     }
-    const pushed = shoved(before, way, agents);
+    const pushed = shoved(before, way, agents, wide);
     for (const i of [0, 1] as const) {
       going[i] += (to[i]! + pushed[i] - going[i]) * Math.min(1, dt / (pushed[i] ? 0.3 : eases));
       if (Math.abs(going[i]) < 0.002) going[i] = 0;
@@ -292,16 +297,26 @@ const nearDrain = (
   within: number,
   is: (drain: LngLat) => boolean = () => true,
 ) => drainsOf(tile).find((drain) => metersApart(drain.at, at) < within && is(drain.at));
-/** How fast those who drive or stand by push one that is there, m/s along a street that goes that `way`, and to its right. */
-function shoved(at: LngLat, way: { x: number; y: number }, agents: SightScene['agents']) {
+/**
+ * How fast those who drive or stand by push one that is there, m/s along a street that goes that
+ * `way`, and to its right, where a character covers so much ground.
+ */
+function shoved(
+  at: LngLat,
+  way: { x: number; y: number },
+  agents: SightScene['agents'],
+  wide: number,
+) {
   const pushed: Two = [0, 0];
   const east = 111_320 * Math.cos((at[1] * Math.PI) / 180);
-  for (const { kind, vehicle, lng, lat, ahead, parked } of agents) {
+  for (const { kind, vehicle, lng, lat, ahead, parked, rescue } of agents) {
     if (kind !== 'vehicle' || !vehicle || !ahead) continue;
     const [x, y] = [(at[0] - lng) * east, (lat - at[1]) * 111_320];
-    if (Math.abs(x) + Math.abs(y) > 16) continue;
+    if (Math.abs(x) + Math.abs(y) > 18) continue;
     const [hx, hy] = [(ahead[0] - lng) * east, (lat - ahead[1]) * 111_320];
-    const { length, width } = VEHICLES[vehicle];
+    // The boat is larger than life (drawings/rescue-boat.ts `hullOf`).
+    const [real, boat] = [VEHICLES[vehicle], rescue ? wide : 0];
+    const [length, width] = [Math.max(real.length, 12 * boat), Math.max(real.width, 5 * boat)];
     const [far, off] = [x * hx + y * hy, y * hx - x * hy];
     const on = Math.max(0, Math.abs(far) - length / 2) * Math.sign(far);
     const [before, beside] = RAFTS.room;

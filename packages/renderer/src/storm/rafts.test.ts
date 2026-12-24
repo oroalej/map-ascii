@@ -100,7 +100,10 @@ describe('rafts of debris', () => {
     expect(longest({ depth: calm })).toBeGreaterThan(8);
     expect(longest({})).toBeLessThanOrEqual(Math.ceil(RAFTS.grows));
   });
-  it('are pushed aside by who drives by, and not run over', () => {
+  it.each([
+    ['car', undefined, 1.3],
+    ['rescueboat', { seats: [], rains: true, waves: false }, 1.8],
+  ] as const)('are pushed aside by a %s, and not run over', (vehicle, rescue, apart) => {
     const rafts = new Rafts();
     const still = { depth: calm, wind: { from: 270, dir: [1, 0] as const, strength: 0 } };
     const id = run(rafts, 0, 1, still)[0]!.id;
@@ -126,7 +129,7 @@ describe('rafts of debris', () => {
       const place = placeOf(raft);
       nearest = Math.min(nearest, Math.hypot(place.x - car.x, place.y + 300 - car.y));
     }
-    expect(nearest).toBeGreaterThan(1.3);
+    expect(nearest).toBeGreaterThan(apart);
   });
   it('come apart where the water has gone, and are not there after a pause elsewhere', () => {
     const rafts = new Rafts();
