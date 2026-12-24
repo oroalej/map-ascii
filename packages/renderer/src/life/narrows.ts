@@ -950,7 +950,7 @@ export class Narrows {
         this.empty(site, world);
         traffic = this.survey(site, shape, world);
       }
-      if ((unseen && run.leaving) || emptied(traffic, shape)) {
+      if (unseen ? run.leaving || cleared(traffic, shape) : emptied(traffic, shape)) {
         this.version++;
         run.placed = !run.leaving;
         run.holding = undefined;
@@ -998,13 +998,15 @@ export class Narrows {
     return true;
   }
 
-  /** Take whoever is between the stops off the street, and whoever is parked in the way. */
+  /** Take whoever it would move aside off the street, and whoever is parked in the way. */
   private empty(site: Site, world: NarrowWorld) {
     const { shape } = site.run;
     if (!shape) return;
     dropParked(site);
-    const { inside } = this.survey(site, shape, world, true);
-    for (const { m } of [...inside[0], ...inside[1]]) world.drop(site.life, m);
+    const { inside, past } = this.survey(site, shape, world, true);
+    for (const way of [0, 1] as const)
+      for (const { m } of [...inside[way], ...past[way].filter((p) => !back(p, way, shape))])
+        world.drop(site.life, m);
   }
 
   /**
@@ -1144,12 +1146,16 @@ const least = (a: number | undefined, b: number | undefined) =>
 /** Whether a vehicle can stop before its line without standing on the brake. */
 const canStop = ({ m, v, ahead }: Passer) =>
   (v * v) / (2 * kinematicsOf(m.vehicle).brake * NARROWS.hardBrake) <= ahead + NARROWS.hardMargin;
+/** Whether one that has passed it is all back in its lane. */
+const back = ({ t, half }: Passer, way: number, { ends }: Shape) => t - half >= ends[way]!;
 /** Whether it moves nobody aside to come or go now. */
-const emptied = ({ coming, inside, past }: Traffic, { ends }: Shape) =>
+const cleared = ({ inside, past }: Traffic, shape: Shape) =>
   !inside[0].length &&
   !inside[1].length &&
-  coming.every((way) => way.every(canStop)) &&
-  past.every((way, i) => way.every(({ t, half }) => t - half >= ends[i]!));
+  past.every((way, i) => way.every((p) => back(p, i, shape)));
+/** The same, and nobody drives into it before they can stop. */
+const emptied = (traffic: Traffic, shape: Shape) =>
+  traffic.coming.every((way) => way.every(canStop)) && cleared(traffic, shape);
 
 /** Whether someone standing beyond it would keep a vehicle from getting out again. */
 function beyondFull({ ahead, half }: Passer, traffic: Traffic, way: number, { stops }: Shape) {

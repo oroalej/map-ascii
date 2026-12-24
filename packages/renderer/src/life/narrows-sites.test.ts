@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { tileToLngLat } from '../raster/geometry';
 import { lngLatToTile } from '../raster/tile-space';
 import { LifeLine } from './geometry';
-import { narrowFits, NARROWS, type Narrow } from './narrows';
+import { narrowFits, NARROWS } from './narrows';
 import type { LifeWorld, Mover } from './simulate';
 import {
   driver,
   inTheWay,
   place,
   placeOf,
+  reachesInto,
   spot,
   stepStreet,
   streetGeometry,
@@ -18,6 +19,7 @@ import {
   trafficThrough,
 } from './testing/narrow-street';
 import { worldTiles } from './testing/scenarios';
+import { VEHICLES } from './vehicles';
 
 const street = (options: Parameters<typeof streetGeometry>[0]) =>
   streetWorld(streetGeometry(options), options?.tile);
@@ -123,7 +125,7 @@ describe('a narrow that comes and goes', () => {
     ['where all go one way', { oneway: 1 }, {}],
   ] as const)('waits for the street to empty, and moves nobody aside %s', (_, road, more) => {
     const { world, life } = street(road);
-    const pit = inTheWay(more as Partial<Narrow>);
+    const pit = inTheWay(more);
     // Everyone sees the whole street.
     world.updateView(view(-200, 200));
     let asked = 0,
@@ -169,6 +171,34 @@ describe('a narrow that comes and goes', () => {
     for (let i = 0; i < 40; i++) stepStreet(world);
     expect(world.narrows.get('pit')?.placed).toBe(true);
     expect(life.movers).toEqual([seen]);
+  });
+
+  it.each([
+    ['where they take turns', {}],
+    ['where all go one way', { oneway: 1 }],
+  ] as const)('is there before anyone sees the street, whoever is by it %s', (_, road) => {
+    const { world, life } = street(road);
+    // Too fast to stop, between the stops, and past them but not back in its lane yet.
+    const [late, inside, past] = [-23, 0, 14].map((at) => driver(life, 'motorcycle', at, 1, 11));
+    const other = driver(life, 'car', 26, -1, 11);
+    life.movers.push(late!, inside!, past!);
+    if (!('oneway' in road)) life.movers.push(other);
+    world.narrows.set('test', [inTheWay()]);
+    stepStreet(world);
+    expect(world.narrows.get('pit')?.placed).toBe(true);
+    const left = 'oneway' in road ? [late] : [late, other];
+    expect(life.movers).toEqual(left);
+    const passed = new Set<Mover>();
+    for (let i = 0; i < 30 * 12 && passed.size < left.length; i++) {
+      stepStreet(world, 1 / 12);
+      expect(life.movers.filter((m) => life.narrows!.inside(m)).length).toBeLessThan(2);
+      for (const m of life.movers) {
+        const body = { ...placeOf(life, m), ...VEHICLES[m.vehicle!] };
+        expect(reachesInto(body, [-4, 4], [0.3, 3]), `${m.vehicle}`).toBe(false);
+        if (m.dir * body.x > 22) passed.add(m);
+      }
+    }
+    expect(passed.size).toBe(left.length);
   });
 
   it('is not put on a vehicle parked in plain view, nor held back by one that nobody sees', () => {
