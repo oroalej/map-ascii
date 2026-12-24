@@ -177,6 +177,13 @@ it('sees a kite over the trees, but not by its string alone', () => {
   expect(seen(frame('tree_crown', { agents: [held] }))).toEqual([]);
 });
 
+it('sees a fallen branch on the street, which is no vehicle, but not under a crown', () => {
+  const fallen = { length: 4, width: 2, seed: 7, fallen: 1, withered: 0, tree: [0, 0], crown: 4 } as const; // prettier-ignore
+  const branch = agent(30, 30, 'vehicle', { prop: 'branch', branch: fallen });
+  expect(seen(frame('road_mid', { agents: [branch] }))).toEqual(['branches']);
+  expect(seen(frame('tree_crown', { agents: [branch] }))).toEqual([]);
+});
+
 it('sees a long vehicle by its nose, over the edge of the screen or out of a tree', () => {
   const bus = agent(-1, 30, 'vehicle', { vehicle: 'bus' });
   expect(seen(frame('road_mid', { agents: [bus] }))).toEqual(['traffic']);
@@ -517,6 +524,47 @@ it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass 
       seen(frame('road_mid', { wet }, over)).includes('puddles'),
     )!;
   expect(first(narrow)).toBeLessThan(first([]));
+});
+
+it('sees a flood in the streets and beside them, instead of puddles, and from afar only in them', () => {
+  // Low ground all over the view, where it stands deep on the street and just over the kerb.
+  const flood = (level: number, radius = 1e4) => ({
+    level,
+    lowlands: [{ at: [4060, 4060] as [number, number], radius }],
+  });
+  const wet = { wet: 1, flood: flood(1) };
+  for (const cls of ['road_mid', 'paving', 'park', 'terrain'] as const)
+    expect(seen(frame(cls, wet)), cls).toEqual(['flood']);
+  // Water of their own, and roofs.
+  for (const cls of ['water_river', 'farmland', 'building_part', 'tree_crown'] as const)
+    expect(seen(frame(cls, wet)), cls).not.toContain('flood');
+  expect(seen(frame('road_mid', { wet: 1 }))).toEqual(['puddles']);
+  expect(seen(frame('road_mid', { wet: 1, flood: flood(0.02, 1) }))).toEqual(['puddles']);
+  expect(seen(frame('road_mid', wet, [], 15))).toEqual(['flood']);
+  expect(seen(frame('park', wet, [], 15))).toEqual([]);
+  // Farther out only the larger streets are drawn.
+  expect(seen(frame('road_mid', wet, [], 14))).toEqual(['flood']);
+  expect(seen(frame('road_minor', wet, [], 14))).toEqual([]);
+});
+
+it('sees the mud in the streets and beside them once the water has gone, near by, for as long as it lies', () => {
+  const lowlands = [{ at: [4060, 4060] as [number, number], radius: 1e4 }];
+  const after = (level: number, age: number) => ({
+    flood: { level, lowlands, mire: { peak: 1, age } },
+  });
+  expect(seen(frame('road_mid', after(1, 0)))).toEqual(['flood']);
+  expect(seen(frame('road_mid', after(0, 270)))).toEqual(['mud']);
+  expect(seen(frame('park', after(0, 270)))).toEqual(['mud']);
+  // It is thinner there, and goes sooner.
+  expect(seen(frame('road_mid', after(0, 480)))).toEqual(['mud']);
+  expect(seen(frame('park', after(0, 480)))).toEqual([]);
+  expect(seen(frame('building_part', after(0, 270)))).toEqual([]);
+  expect(seen(frame('road_mid', after(0, 270), [], 15))).toEqual([]);
+  // The same ground, as it dries, and as another flood goes down.
+  const street = frame('road_mid', after(0, 690));
+  expect(seen(street)).toEqual([]);
+  expect(seen({ ...street, ...after(0, 695) })).toEqual([]);
+  expect(seen({ ...street, ...after(0, 270) })).toEqual(['mud']);
 });
 
 it('sees mist where some lies on the water, and none over land, once it lifts or from afar', () => {

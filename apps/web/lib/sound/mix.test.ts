@@ -123,6 +123,81 @@ it('hears the vehicle that passes, never a street full of engines', () => {
   expect(together(jam)).toBeLessThan(1.05 * loudest);
 });
 
+it('hears the nearest vehicle push through the flood, low under its engine', () => {
+  const jeep = (speed: number, depth: number, lng = 0) =>
+    scene({ agents: [{ ...agent('jeepney', lng), speed }], flooded: () => depth });
+  const wash = (...of: Parameters<typeof jeep>) => gain('wade', jeep(...of));
+  expect([wash(2, 0), wash(0, 0.3)]).toEqual([0, 0]);
+  expect(wash(2, 0.3)).toBeGreaterThan(wash(2, 0.06));
+  expect(wash(3, 0.2)).toBeGreaterThan(wash(1, 0.2));
+  expect(wash(2, 0.3)).toBeLessThan(0.7 * gain('diesel', jeep(2, 0.3)));
+  // Neither louder with it than without, nor by however many there are.
+  const together = (s: Surroundings) => Math.hypot(gain('wade', s), gain('diesel', s));
+  expect(together(jeep(2, 0.3))).toBeLessThan(1.05 * together(jeep(2, 0)));
+  const jam = {
+    ...jeep(2, 0.3),
+    agents: Array.from({ length: 20 }, () => jeep(2, 0.3).agents[0]!),
+  };
+  expect(gain('wade', jam)).toBeCloseTo(wash(2, 0.3));
+});
+
+it('has no engine running in a car that has died, but the water it is pushed through', () => {
+  const car = (engine?: SoundingAgent['engine']) => {
+    const agents = [{ ...agent('car'), speed: 0.6, ...(engine && { engine }) }];
+    return [...crowds(scene({ agents, flooded: () => 0.2 })).keys()].sort();
+  };
+  expect(car()).toEqual(['car', 'wade']);
+  for (const engine of ['coughs', 'dead', 'pushed', 'starts'] as const)
+    expect(car(engine)).toEqual(['wade']);
+});
+
+it('gurgles over a storm drain, the stronger it turns, and only from close by', () => {
+  const by = (meters: number, force?: number, zoom = 19.5) => {
+    const place = { kind: 'whirl' as const, lng: (meters / 111) * HALF, lat: 0 };
+    return gain('whirl', scene({ zoom, places: [{ ...place, ...(force && { force }) }] }));
+  };
+  expect(by(0, 1)).toBeGreaterThan(0.1);
+  expect(by(0, 0.4)).toBeLessThan(0.6 * by(0, 1));
+  expect(by(0, 0.4)).toBeGreaterThan(0.03);
+  expect(by(0)).toBe(by(0, 1));
+  expect(by(20, 1)).toBeLessThan(0.3 * by(0, 1));
+  expect(by(36, 1)).toBe(0);
+  expect(by(0, 1, 17.5)).toBe(0);
+});
+
+it('hums low beside a generator, the nearest only, and is gone down the street', () => {
+  const beside = (...lngs: number[]) =>
+    scene({ places: lngs.map((lng) => ({ kind: 'generator' as const, lng, lat: 0 })) });
+  const one = gain('generator', beside(0));
+  expect(one).toBeGreaterThan(0.05);
+  // Softer than a jeepney that stands with its engine on.
+  expect(one).toBeLessThan(gain('diesel', scene({ agents: [agent('jeepney', 0)] })));
+  expect(gain('generator', beside(0, 0, 0))).toBeCloseTo(one);
+  expect(gain('generator', beside(0.0008))).toBe(0);
+});
+
+it('buzzes softly right beside a line that is down, and nowhere else', () => {
+  const down = (lng: number, zoom = 19) => scene({ zoom, places: [{ kind: 'wire', lng, lat: 0 }] });
+  const one = gain('buzz', down(0));
+  expect(one).toBeGreaterThan(0.01);
+  const generator = scene({ places: [{ kind: 'generator', lng: 0, lat: 0 }] });
+  expect(one).toBeLessThan(0.6 * gain('generator', generator));
+  expect([gain('buzz', down(0, 17)), gain('buzz', down(0.0006))]).toEqual([0, 0]);
+});
+
+it('laps in the streets where much of the ground around is under water', () => {
+  const about = (flooded: Surroundings['flooded'], zoom = 19) => scene({ flooded, zoom });
+  const bed = (s: Surroundings) => loopLevels(s).get('flood');
+  expect(bed(about(() => 0.3))!.gain).toBeGreaterThan(0.1);
+  expect(bed(about(() => 0.03))).toBeUndefined();
+  expect(bed(about(() => 0.3, 14))).toBeUndefined();
+  // Only one corner of it.
+  expect(bed(about((lng, lat) => (lng > 0.0001 && lat > 0.0001 ? 0.3 : 0)))).toBeUndefined();
+  const east = bed(about((lng) => (lng > 0 ? 0.3 : 0)))!;
+  expect(east.pan).toBeGreaterThan(0.1);
+  expect(east.gain).toBeLessThan(bed(about(() => 0.3))!.gain);
+});
+
 it('paddles only where a boat makes way, and hears no steps aboard', () => {
   const look = { figure: 'adult', paint: 0, lateral: 0, back: 0, flap: 1 } as const;
   const names = (agents: SoundingAgent[]) => [...crowds(scene({ agents })).keys()].sort();

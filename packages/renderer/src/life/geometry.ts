@@ -14,6 +14,8 @@ import type {
 } from '@atlas/shared';
 import { parseSeasonalTileRecord, type TileAddress } from '@atlas/shared';
 import { dryingStrips } from './palay';
+import { roadTrees } from '../raster/road-trees';
+import type { TreeRecord } from '../raster/tree-records';
 import type { TilePoint } from '../raster/geometry';
 import { Habitat } from './birds';
 import { areaTransferables, type PackedAreas } from './areas';
@@ -270,6 +272,8 @@ export type LifeGeometry = {
   lineIds?: Uint32Array;
   /** Where palay can dry (life/palay.ts `DRYING_STRIDE`); only in a city with a harvest scene. */
   drying?: Float32Array;
+  /** The trees beside streets, where there are any (raster/road-trees.ts `ROAD_TREE_STRIDE`). */
+  roadTrees?: Float32Array;
   /** Where chickens are kept (life/chicken-yards.ts `YARD_STRIDE`); only in a city with roosters. */
   yards?: Float32Array;
   /** Its rivers' banks, `BANK_STRIDE` numbers a sample: ask life/river-level.ts what is dry. */
@@ -467,6 +471,21 @@ export class LifeBuilder {
       unpackFootprints(this.fields.finish()),
     );
     if (strips.length) this.drying = strips;
+  }
+  private roadTrees?: Float32Array;
+  /** Call after the roads are split, too. */
+  placeRoadTrees(trees: readonly TreeRecord[], unitMeters: number) {
+    this.roadTrees = roadTrees(
+      trees,
+      {
+        coords: this.coords,
+        starts: [...this.starts, this.coords.length / 2],
+        kinds: this.kinds,
+        widths: this.widths,
+      },
+      unitMeters,
+      TILE_EXTENT,
+    );
   }
   roof(id: string, rings: readonly (readonly TilePoint[])[], anchor: TilePoint) {
     this.roofs.add({ id, anchor: { ...anchor } }, rings);
@@ -1012,6 +1031,7 @@ export class LifeBuilder {
       ...(this.fields.length && { fields: this.fields.finish() }),
       ...(this.lawns.length && { lawns: this.lawns.finish() }),
       ...(this.drying && { drying: this.drying }),
+      ...(this.roadTrees && { roadTrees: this.roadTrees }),
       ...(this.roofs.length && { roofs: this.roofs.finish() }),
     };
   }
@@ -1029,6 +1049,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ),
   ...(g.packedAreas ? areaTransferables(g.packedAreas) : []),
   ...(g.drying ? [g.drying.buffer as ArrayBuffer] : []),
+  ...(g.roadTrees ? [g.roadTrees.buffer as ArrayBuffer] : []),
   ...(g.yards ? [g.yards.buffer as ArrayBuffer] : []),
   ...(g.banks ? [g.banks.buffer as ArrayBuffer] : []),
   ...(g.memorialSites ? [g.memorialSites.buffer as ArrayBuffer] : []),

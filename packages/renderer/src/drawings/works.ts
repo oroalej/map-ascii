@@ -4,7 +4,7 @@
  */
 import { WORKS } from '../characters';
 import { sample } from '../life/exhaust';
-import type { StreetWork, WorksThing } from '../life/street-works';
+import type { Tool, WorksThing } from '../life/street-works';
 import { siteStamp } from './construction';
 import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
 
@@ -123,8 +123,9 @@ type Work = {
  * their right, or their arm if they are at rest, how many m that reaches, and what is at its end:
  * `T` is a bar across it. From one step to the next it all moves on evenly. Whoever throws something
  * somewhere (`VisibleAgent.throws`) has turned there after two eighths, however far that is.
+ * Who hauls has a figure of their own.
  */
-export const WORK: Readonly<Record<StreetWork | 'carry', Work>> = {
+export const WORK: Readonly<Record<Tool | 'carry', Work>> = {
   dig: {
     rate: 2.8,
     pose: 10,

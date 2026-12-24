@@ -456,7 +456,7 @@ export function packBeams(
   let cast = 0;
   for (let i = 0; i < agents.length; i++) {
     const agent = agents[i]!;
-    if (agent.kind !== 'vehicle' || agent.parked || !agent.vehicle) continue;
+    if (agent.kind !== 'vehicle' || agent.parked || agent.dim || !agent.vehicle) continue;
     if (
       flashLit(agent.flash)
         ? packCone(out, grid, agent, 1, FLASH_BEAM, MIN_BEAM_CELLS, flash)

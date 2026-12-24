@@ -6,7 +6,7 @@ import { MOMENTS, type MomentAnchor } from './moments';
 import { inTile } from './geometry';
 import { SceneSpeech, type SceneSpeaker } from './scene-speech';
 import type { Gatherer, LifeEnv, Mover, Stall, TileLife } from './simulate';
-import { DIALOGUE_WEATHER, traitOf, type DialogueProfile } from '@atlas/shared';
+import { DIALOGUE_WEATHER, traitOf, type DialogueAct, type DialogueProfile } from '@atlas/shared';
 import { dialogueDay, makeDialogueContext } from './dialogue';
 import { hotAt } from './config';
 import type { LocalScenes } from './interactions';
@@ -55,12 +55,16 @@ export class SceneSpeechHost {
   private sceneNear?: (x: number, y: number) => boolean;
   private sceneKeys = new WeakMap<object, { state: string; key: object }>();
   private requestedAt = new WeakMap<object, number>();
-  /** Tapped people can speak independently of group size, seasonal status and ambient rolls. */
+  /**
+   * Tapped people can speak independently of group size, seasonal status and ambient rolls. In a scene
+   * with several lines they say the one for what they are at (`act`), for as long as it `lasts`.
+   */
   request(
     owner: Mover | Gatherer,
     clock: number,
     minutes: number,
     profile: DialogueProfile | readonly DialogueProfile[] = ASKED,
+    { act, lasts }: { act?: DialogueAct; lasts?: () => boolean } = {},
   ) {
     const { tile } = this;
     const walker = 'kind' in owner ? owner.group?.[0] : owner.walker;
@@ -84,12 +88,14 @@ export class SceneSpeechHost {
           figures: [walker.figure],
           delivery: 'utterance',
           day: dialogueDay(this.sceneEnv),
+          ...(act && { act }),
         },
         stationary: () => owner.pause > 0,
         valid: () =>
-          'kind' in owner
+          lasts?.() !== false &&
+          ('kind' in owner
             ? tile.movers.includes(owner) && !tile.scenes.hidden(owner)
-            : tile.gatherers.includes(owner),
+            : tile.gatherers.includes(owner)),
       },
       MOMENTS.capacity - tile.momentHost.moments.size,
     );

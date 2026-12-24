@@ -1,7 +1,7 @@
 'use client';
 
 import type { ClimateConfig, TrafficMix } from '@atlas/shared';
-import { SPEECH_ZOOM, EMOJI_ZOOM } from '@atlas/shared';
+import { SIGN_ZOOM } from '@atlas/shared';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useUiStore } from '@/state/ui';
 import { hasFacts } from '@/lib/landmark';
@@ -121,7 +121,7 @@ export function CityAtlas({
   const hover = useUiStore((s) => s.hover !== null || s.lifeHover !== null);
   const following = useUiStore((s) => s.following !== null);
   const touring = useTourStore((s) => s.active !== null);
-  const near = useAtlasStore((s) => (s.camera?.zoom ?? 0) >= Math.min(SPEECH_ZOOM, EMOJI_ZOOM));
+  const near = useAtlasStore((s) => (s.camera?.zoom ?? 0) >= SIGN_ZOOM);
   const lifeShown = useLifeShown();
   const timeline = useAtlasStore((s) => s.timelineOpen);
   const past = usePastShown();

@@ -18,7 +18,10 @@ import type { Movement } from './junctions';
 
 /** `blink`: the controller has broken down, and all of its heads blink amber together. */
 export type SignalColor = 'green' | 'amber' | 'red' | 'blink';
-/** What visitors did to a controller: how far ahead its cycle runs, s, and until when it is broken. */
+/**
+ * What visitors did to a controller: how far ahead its cycle runs, s, and until when it is broken. One
+ * without power is so forever, until it is back: that one doesn't blink, but is dark.
+ */
 export type SignalShift = { readonly ahead: number; readonly broken?: number };
 export type SignalOffsets = Readonly<Record<string, SignalShift>>;
 /** What came of a click on a head: the green ended, it was clearing, it broke, or it was broken. */
@@ -55,17 +58,24 @@ export class SignalPresses {
     this.clicks.set(key, clicks);
     if (clicks.length >= FAULT.clicks) {
       this.clicks.delete(key);
-      const broken = Math.floor(clock * BLINKS) / BLINKS + FAULT.seconds;
-      const cycle = cycleOf(stagesOf(seed, midBlock));
-      // The normal cycle starts again with its first green.
-      const ahead = -(broken + SIGNAL.amber + FAULT.red + (seed % cycle));
-      this.offsets[key] = { ahead, broken };
-      this.broken.add(key);
+      this.fail(seed, midBlock, Math.floor(clock * BLINKS) / BLINKS + FAULT.seconds);
       return 'broke';
     }
     if (phase.a !== 'green' && phase.b !== 'green') return 'busy';
     this.offsets[key] = { ahead: (this.offsets[key]?.ahead ?? 0) + phase.left };
     return 'changed';
+  }
+  private fail(seed: number, midBlock: boolean, broken: number) {
+    const key = signalIdentity(seed, midBlock);
+    const cycle = cycleOf(stagesOf(seed, midBlock));
+    // The normal cycle starts again with its first green.
+    const ahead = broken < Infinity ? -(broken + SIGNAL.amber + FAULT.red + (seed % cycle)) : 0;
+    this.offsets[key] = { ahead, broken };
+    this.broken.add(key);
+  }
+  /** Its power goes, or is back at `clock`: then it comes up as one does that was broken. */
+  power(seed: number, midBlock: boolean, clock?: number) {
+    this.fail(seed, midBlock, clock ?? Infinity);
   }
   /** Those that work again by `clock`. */
   mend(clock: number): string[] {
@@ -79,6 +89,9 @@ export class SignalPresses {
 }
 export const isBroken = (shift: SignalShift | undefined, clock: number) =>
   shift?.broken !== undefined && clock < shift.broken;
+/** Whether it blinks for that, as one with power does. */
+export const isBlinking = (shift: SignalShift | undefined, clock: number) =>
+  isBroken(shift, clock) && shift!.broken! < Infinity;
 
 export type SignalPhase = {
   a: SignalColor;
@@ -146,7 +159,7 @@ export function signalLight(
 ): 'green' | 'amber' | 'red' | 'dark' {
   const color = phase[group];
   if (color !== 'blink') return color;
-  return Math.ceil(phase.left * BLINKS) % 2 ? 'dark' : 'amber';
+  return phase.left < Infinity && Math.ceil(phase.left * BLINKS) % 2 === 0 ? 'amber' : 'dark';
 }
 /** For how long yet a head shows the color it does, s: a red goes on through several stages. */
 export function signalLeft(

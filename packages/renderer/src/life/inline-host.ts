@@ -81,6 +81,7 @@ export function createInlineHost(
           folklore: EMPTY_FOLKLORE,
           tapReceipts: undefined,
           hold: undefined,
+          repair: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };

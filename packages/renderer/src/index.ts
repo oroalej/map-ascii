@@ -8,6 +8,7 @@ import {
   UTILITY_ZOOM,
   SEASON_ZOOM,
   EMOJI_ZOOM,
+  SIGN_ZOOM,
   SPEECH_ZOOM,
   shopHours,
   shopOpen,
@@ -50,6 +51,7 @@ import {
   zoomAround,
   type CameraLimits,
 } from './camera';
+import { isFar } from './characters';
 import { classesIn, classTally, type RenderClass } from './classes';
 import {
   classCover,
@@ -182,7 +184,7 @@ import {
 } from './life/showers';
 import { AtlasLabels, type LabelSource } from './label-controller';
 import { LifeHoverController, type LifeHover } from './life/hover';
-import { TapQueue } from './life/tap';
+import { TapQueue, type Feel } from './life/tap';
 import { describeAgent } from './life/describe';
 import { nameHides, pointedAgent } from './life/pointed';
 import { captureTap, type TapCaptureFrame } from './life/tap-capture';
@@ -309,6 +311,7 @@ import { GpuTimer } from './gpu-timer';
 import type { LampFixture, Power } from './power';
 import { outAt, type Outage } from './power/outage';
 import type { OutageCrowd } from './power/people';
+import type { Breaking } from './touch/branch';
 import type { Chickens } from './touch/chickens';
 import { FrameProfiler, type AtlasProfile, type ProfileStage } from './profile';
 import {
@@ -323,6 +326,7 @@ import { themeUniforms } from './theme-uniforms';
 import { TileCache, type LoadedTile } from './tile-cache';
 import { tileKey, type TileId } from './tiles';
 import type { Fields } from './fields';
+import type { Cuts, Sights, Waters } from './storm';
 import type { MistTrail, Wildlife } from './wildlife';
 import type { WildCue, WildScene } from './wildlife/scene';
 import type { Calendar } from './fields/farms';
@@ -901,6 +905,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    */
   const currentRain = (): number =>
     rainFor(prevailingWind(life.wind, options.climate, cityMonth), reducedMotion, shower);
+  /** The shower there is at `at`, while the wind is live. */
+  const passingShower = (at: Date): Shower | undefined =>
+    life.wind === 'live' ? showerAt(at, sky.seed, showerChanceAt) : undefined;
+  /** How likely a slot that starts then is to have a shower. */
+  const showerChanceAt = (at: Date) =>
+    showerChance(options.climate?.showers, cityTime(at, zone).month);
   /** Whether it storms: the visitor chose it, or it is the season's wind. */
   const storming = (): boolean =>
     prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm';
@@ -909,9 +919,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    * motion, and none over a story: one of a typhoon has its own (scenes/lightning.ts), and two at
    * once could flash more often than is safe.
    */
-  const lightning = () =>
+  const lightning = (ahead = 0) =>
     storming() && !reducedMotion && !playbill.story
-      ? strikeAt(now().getTime(), sky.seed)
+      ? strikeAt(now().getTime() + ahead, sky.seed)
       : undefined;
   /** How bright it was in the last frame, and the last strike that lit the map in the visitor's sight. */
   let flash = 0;
@@ -1550,6 +1560,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           }
         : undefined,
       wet: wetness?.wet,
+      flood: floodHere(),
       showers,
       fireflies: fireflies?.shown(now),
       frogs: !!wildlife?.chorus.count,
@@ -1659,23 +1670,38 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     moods: readonly EmojiMood[],
     reach: number,
     cap: number,
+    says?: Feel['says'],
   ) => {
     const { generation, tapFrame: frame } = drawnLife ?? {};
     if (!lifeActive() || generation === undefined || frame === undefined) return;
-    const feel = { moods, reach, cap };
+    const feel = { moods, reach, cap, says };
     taps.add({ generation, frame, at, pointer: 'feel', cellMeters: 1, feel });
   };
   /** The people of the brownout there is, or was until a moment ago. */
   let outageCrowd: OutageCrowd | undefined;
   const inOutage = (agents: VisibleAgent[], now: number): VisibleAgent[] => {
     const outage = currentOutage();
-    if (touch && outage && outageCrowd?.id !== outage.id)
+    // From farther out nobody on foot is drawn.
+    if (!touch || camera.zoom < touch.TOUCH_ZOOM) {
+      if (outageCrowd?.id !== outage?.id) outageCrowd = undefined;
+      else if (outageCrowd) outageCrowd.lights = false;
+      return agents;
+    }
+    if (outage && outageCrowd?.id !== outage.id)
       outageCrowd = new touch.OutageCrowd(outage, feelAt, (bubble) => touches!.add([bubble], now));
-    const scene = { now, rain: rainOnLife(), minutes: cityMinutes, tiles: lifeInputs };
+    const scene = {
+      now,
+      rain: rainOnLife(),
+      daylight,
+      minutes: cityMinutes,
+      tiles: lifeInputs,
+    };
     const joined = outageCrowd?.join(agents, outage, scene);
     if (!joined) outageCrowd = undefined;
     return joined ?? agents;
   };
+  /** The trees that lose a branch in a storm. */
+  let breaking: Breaking | undefined;
   /** The chickens beside the houses. */
   let chickens: Chickens | undefined;
   /** Real seconds, the same for every visitor. */
@@ -1933,6 +1959,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const light = flight ? undefined : flashlight?.shines();
       const ahead = daysOn(at);
       const stepDelta = lifePause.delta;
+      const flood = flooding();
+      const repair = cuts?.call;
+      const unlit = power?.unlit(fixtures);
       const prevailing = prevailingWind(life.wind, options.climate, cityMonth);
       const { year, dayOfYear } = cropCalendar;
       const pointed = lifeHover.pointerPoint ?? leash;
@@ -1987,6 +2016,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               ...(era === undefined && { today: folkloreDate.epochDay, ...(ahead && { ahead }) }),
               sunAltitude: emojiSunAltitude,
               windPreset: prevailing.strength,
+              ...(stormsHere() && { storms: true as const }),
+              ...(flood && { flood }),
               thunder: rollingIn(thundering()),
             },
             cellMeters: metersPerCssPx(camera) * cssCell.width,
@@ -2000,11 +2031,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             ...(breeze && { gust: breeze }),
             ...(tapBatch && { taps: tapBatch }),
             ...(tapPointer.revision !== acceptedPointerRevision ? { tapPointer } : {}),
-            ...((held || showers.length > 0 || light) && {
+            ...((held || showers.length > 0 || light || repair || unlit?.length) && {
               acts: {
                 ...(held && { hold: held }),
                 ...(showers.length > 0 && { showers }),
                 ...(light && { light }),
+                ...(repair && { repair }),
+                ...(unlit?.length && { unlit }),
               },
             }),
           },
@@ -2043,6 +2076,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       easeLife();
       drawnLife = posed().view;
+      // Only in a wind that breaks them.
+      const broken =
+        wind.strength > 1 && drawnLife
+          ? breaking?.touches(drawnLife.agents, { zoom: camera.zoom, wind })
+          : undefined;
+      if (broken?.length) touches!.add(broken, at);
       // What is no agent doesn't wait for them.
       const latest = lifeView();
       for (const { tap, action, reply, went, note } of taps.consume(
@@ -2270,16 +2309,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const along = riding && riding.emoji?.poke ? riding : undefined;
     if (!touching.length && !along && !touchMoods.length) return;
     const next: EmojiInView[] = [];
-    const add = (cue: EmojiCue, at: readonly [number, number], up = 1) => {
+    const add = (cue: EmojiCue, at: readonly [number, number], up = 1, sign = false) => {
       const [x, y] = onScreen(at);
-      const point = [Math.round(x), Math.round(y - up * asciiBox(camera.zoom, 1)[1])] as const;
-      next.push({ ...cue, point: [...point] });
+      const high = up * asciiBox(camera.zoom, 1)[1];
+      // What a sign stands over is to be seen, whichever side of it there is room.
+      const under = sign && { under: Math.round(2 * high) };
+      next.push({ ...cue, point: [Math.round(x), Math.round(y - high)], ...under });
     };
-    if (emojiEnabled && !inPast() && camera.zoom >= EMOJI_ZOOM && drawnCamera) {
+    const near = camera.zoom >= EMOJI_ZOOM;
+    if (emojiEnabled && !inPast() && camera.zoom >= SIGN_ZOOM && drawnCamera) {
       for (const { id, at, age, bubble } of touching)
-        if (bubble && age >= bubble.from && age < bubble.to)
-          add({ id: `touch/${id}`, subject: 'person', mood: bubble.mood }, at, bubble.up);
-      if (along) add(moodOf(along, along.emoji!), [along.lng, along.lat]);
+        if (bubble && age >= bubble.from && age < bubble.to && (near || bubble.sign))
+          add({ id: `touch/${id}`, subject: 'person', mood: bubble.mood }, at, bubble.up, bubble.sign); // prettier-ignore
+      if (along && near) add(moodOf(along, along.emoji!), [along.lng, along.lat]);
     }
     const same = (a: EmojiInView, b: EmojiInView | undefined) =>
       a.id === b?.id && a.mood === b.mood && a.point.join() === b.point.join();
@@ -2621,8 +2663,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!targets || !placement) return;
     // Lit from dusk (shaders/glyph.ts `lamps()`).
     const on = lampShow() > 0 && daylight < 0.75;
-    // In a brownout candles and flashlights are all there is to see by.
-    const beams = on && lifeAgents.length > 0 && (knobs.beams || !!outageCrowd);
+    // In a brownout candles and flashlights are all there is to see by, and the crew's light turns.
+    const beams =
+      on &&
+      lifeAgents.length > 0 &&
+      (knobs.beams || !!outageCrowd?.lights || !!currentOutage()?.beacon);
     const changed = on !== lampsShown;
     // A shop opening or closing packs the lamps again, and so does a lamp going on or off.
     const key = on ? litNow().key : '';
@@ -2757,9 +2802,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let windowsDrawn = windowShare;
   let windowSpell = 0;
   let glint = 0;
-  /** How likely a slot that starts then is to have a shower. */
-  const showerChanceAt = (at: Date) =>
-    showerChance(options.climate?.showers, cityTime(at, zone).month);
   const updateSun = (at: number) => {
     if (at - lastSun < SUN_MS) return;
     lastSun = at;
@@ -2818,10 +2860,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     stormSince = storm ? (stormSince ?? sharedTime()) : undefined;
     // A shower keeps to the real clock, whatever hour the map shows, so it always comes and goes.
     // None passes over a story, which has the weather of its own day.
-    const passing =
-      life.wind === 'live' && !storm && !reducedMotion && !playbill.story
-        ? showerAt(now(), sky.seed, showerChanceAt)
-        : undefined;
+    const passing = storm || reducedMotion || playbill.story ? undefined : passingShower(now());
     const slot = Math.floor(sharedTime() / SHOWERS.slot);
     if (slot !== downpours?.slot && options.climate?.crops?.rice?.harvest)
       downpours = {
@@ -3238,6 +3277,112 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // The map does without.
       () => {},
     );
+  /** The water in the low streets (storm/waters.ts), the lines a storm brings down (storm/cuts.ts), and what else it shows. */
+  let waters: Waters | undefined;
+  let cuts: Cuts | undefined;
+  let sights: Sights | undefined;
+  const loadStorm = () =>
+    void import('./storm').then(
+      (storm) => {
+        waters = new storm.Waters(sky, options.climate?.floods);
+        cuts = new storm.Cuts({
+          power: power!,
+          seed: sky.seed,
+          fixtures: () => fixtures,
+          poles: () => (options.utilities?.derive ? fixtureInputs : []),
+          streets: streetsAround,
+          stir: (touch) => touches!.add([touch], performance.now()),
+          report: reportOutage,
+          crackled: ([lng, lat], loud) => emit('interact', { kind: 'sparks', loud, lng, lat }),
+        });
+        sights = new storm.Sights([
+          new storm.Whirls(),
+          new storm.Rafts(),
+          new storm.Wire(),
+          new storm.Generators(),
+          new storm.Sparks(),
+          new storm.CrewLight(),
+          ...storm.windSights(sky.seed, (did, [lng, lat]) => {
+            emit('interact', { kind: 'roofing', did, lng, lat });
+            // It comes down where nobody is, so those next to it are a few steps off.
+            if (did === 'lands') feelAt([lng, lat], ['scared'], 16, 3);
+          }),
+        ]);
+        drawDirty = true;
+      },
+      // It rains, and no more than that.
+      () => {},
+    );
+  /** Whether a storm leaves its marks on the streets: none in a year of the past, nor in a story. */
+  const stormsHere = () => !inPast() && !playbill.story;
+  /** `dt` seconds later. A still map has no water in its streets. */
+  const stepWaters = (dt: number) => {
+    if (!waters) return;
+    if (reducedMotion || !stormsHere()) return waters.clear();
+    waters.step(dt, {
+      rain: currentRain(),
+      storm: storming(),
+      ago: (seconds) => passingShower(new Date(now().getTime() - seconds * 1000))?.rain ?? 0,
+    });
+    // The streets are wet for as long as water stands in them.
+    const { flood } = waters;
+    if (flood && wetness)
+      wetness = { ...wetness, wet: Math.max(wetness.wet, Math.min(1, 8 * flood.level)) };
+  };
+  const stepCuts = (at: number) => {
+    const here = stormsHere();
+    const changed = cuts?.step({
+      time: lifePause.time,
+      now: at,
+      camera,
+      bounds: viewBounds(),
+      lively: lifeActive() && here,
+      open: lifeRunning() && !flight && here,
+      storm: storming(),
+      shower,
+      moment: now().getTime() / 1000,
+      // A strike that comes within 2.2 s, or came up to 1.1 s ago.
+      bright: (lightning(2200)?.since ?? 9) < 3.3,
+      receipt: lifeView()?.repair,
+    });
+    if (changed) drawDirty = true;
+  };
+  /** `dt` seconds later, once it is known where the water stands. */
+  const stepSights = (at: number, dt: number, wind: WindNow | null) => {
+    if (!sights) return;
+    if (reducedMotion || !stormsHere()) return sights.clear();
+    sights.step({
+      now: at,
+      time: lifePause.time,
+      dt,
+      camera,
+      bounds: viewBounds(),
+      night: 1 - daylight,
+      lively: lifeActive(),
+      storm: storming(),
+      level: flooding()?.level ?? 0,
+      depth: waters!.depth,
+      wind,
+      gustOffset,
+      anchor: sky,
+      streets: streetsAround,
+      agents: lifeAgents,
+      outage: power?.outage,
+      ground: (at) =>
+        targets && placement ? { reads: readback, frame: groundFrame(at, targets) } : undefined,
+      fixtures: shownFixtures,
+      roofPaints: () => themeRes!.uniforms.roofs,
+    });
+  };
+  /** The water that shows: on a tier without the streets' drawings nobody wades either. */
+  const watersHere = () =>
+    knobs.surfaces && (programs?.roads || isFar(camera)) ? waters : undefined;
+  const flooding = () => watersHere()?.flood;
+  /** Also of the mud that it leaves. */
+  const floodHere = () =>
+    placement?.world && targets
+      ? watersHere()?.view(placement.world, [targets.cols, targets.rows])
+      : undefined;
   /** The rice fields, for a city that has them (fields/). */
   let fields: Fields | undefined;
   const loadFields = () => {
@@ -3283,6 +3428,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             // Whom the pointer holds already stays there.
             glide.accept(lifeView(), lifePause.time);
             touches = new touch.Touches();
+            breaking = new touch.Breaking();
             hand = new touch.Hand(handMap);
             gusts = new touch.RollingGust();
             lights = new touch.TrafficLights();
@@ -3300,6 +3446,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             // With the crowns of trees that have lost their leaves left out from here.
             surfacesLoaded = drawDirty = cursorCrownDirty = true;
             loadWildlife();
+            loadStorm();
             loadFields();
           },
           // Offline or a stale deploy: the cells alone still make the map.
@@ -3434,6 +3581,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     touches?.clear();
     gusts?.clear();
     wildlife?.clear();
+    sights?.clear();
     clouds?.clear();
     fireflies?.clear();
     chickens?.clear();
@@ -3586,6 +3734,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       programs.waiting = false;
       drawDirty = true;
     }
+    stepCuts(now);
     if (power?.busy) {
       const { version } = power;
       if (power.tick(now, !lifeActive())) reportOutage(false);
@@ -3734,11 +3883,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cloudOffset = driftClouds(cloudOffset, wind, (now - lastCloudAt) / 1000, false);
       if (watch.watched() && !reducedMotion)
         gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
-      wetness = stepWetness(wetness, currentRain(), Math.max(0, now - wetAt) / 1000);
+      const drying = Math.max(0, now - wetAt) / 1000;
+      wetness = stepWetness(wetness, currentRain(), drying);
       wetAt = now;
+      stepWaters(drying);
+      stepSights(now, drying, wind);
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
       const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
-      flash = strike ? glowOf(strike, daylight, camera.zoom) : 0;
+      const seen = strike && now - 1000 * strike.since >= (cuts?.calm ?? 0);
+      flash = seen ? glowOf(strike, daylight, camera.zoom) : 0;
       if (flash > 0) struck = strike!.id;
       if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
@@ -3800,8 +3953,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const weather: Weather = {
         rain: wetness.rain,
         wet: wetness.wet,
+        flood: floodHere(),
         bursts: showers,
         year: nature,
+        shed: sights?.shed,
+        littered: stormy && !!sights?.shed,
         wind,
         gustOffset,
         ripples: lifeRunning() && placement ? cursorEffects.project(placement, now) : [],
@@ -4079,8 +4235,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                   : drawnLife?.puffs
                 : undefined,
             touches:
-              fields?.touches.length || wildlife?.touches.length
-                ? [...(fields?.touches ?? []), ...touching, ...(wildlife?.touches ?? [])]
+              fields?.touches.length || wildlife?.touches.length || sights?.touches.length
+                ? [
+                    ...(sights?.touches ?? []),
+                    ...(fields?.touches ?? []),
+                    ...touching,
+                    ...(wildlife?.touches ?? []),
+                  ]
                 : touching,
             paddies: inPast() ? undefined : fields?.draw,
             light: flashlight?.beam,
@@ -4092,6 +4253,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               offsets: drawnLife?.signalOffsets,
             },
             cut: !!currentOutage(),
+            blackout: currentOutage()?.fault ? true : stormy || shower ? false : undefined,
+            unpowered: isDark,
             theme: themeRes,
             lighting,
             weather,
@@ -4105,6 +4268,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 : undefined,
             species: species(),
             time: reducedMotion ? 0 : time,
+            flooded: flooding() && waters!.depth,
             focused: isFocused(focus),
             held: focus.mask,
             heldLife: focus.life,
@@ -4262,6 +4426,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             agents: lifeAgents,
             holds: handsOn(),
             folklore: folkloreQuads,
+            thing: (point) => sights?.labelAt(groundAt(point), characterMeters(camera)),
             labelsCover: (point) =>
               labelsCoverPoint(targets!, point, dpr, {
                 shiftX: labelGrid.shiftX,
@@ -4359,8 +4524,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!watched) {
       dropHold();
       clearLifePointer();
-      // The map stands still from here on, and must not stay as lightning lit it.
-      if (flash > 0) drawDirty = true;
+      // The map stands still from here on, and must not stay as lightning or a broken line lit it.
+      if (flash > 0 || power?.outage?.fault) drawDirty = true;
+      power?.douse();
       // Nor does its thunder wait for whoever comes back.
       struck = undefined;
     }
@@ -4487,17 +4653,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     );
   };
   const reportOutage = (on: boolean) => {
-    const [lng, lat] = power!.outage!.lamp;
-    emit('interact', { kind: 'outage', on, crowd: power!.crowd(lifeAgents), lng, lat });
+    const { lamp, fault } = power!.outage!;
+    const [lng, lat] = fault?.at ?? lamp;
+    const crowd = power!.crowd(lifeAgents);
+    emit('interact', { kind: 'outage', on, crowd, ...(fault && { cause: 'storm' }), lng, lat });
   };
-  const cutPower = (lamp: LampFixture) => {
-    // Of the whole window: the block may go on past the screen.
-    const tiles = tileCache.tilesToDraw(windowTiles.camera, windowTiles.size, false);
-    const streets = tiles.flatMap((tile) => {
+  /** The streets of the whole window: a block may go on past the screen. */
+  const streetsAround = () =>
+    tileCache.tilesToDraw(windowTiles.camera, windowTiles.size, false).flatMap((tile) => {
       const loaded = tile.z >= LIFE_TILE_MIN_ZOOM && tileCache.get(tile);
       return loaded ? [{ tile, life: loaded.life }] : [];
     });
-    power!.cut(lamp, streets, performance.now(), !lifeActive());
+  const cutPower = (lamp: LampFixture) => {
+    power!.cut(lamp, streetsAround(), performance.now(), !lifeActive());
     drawDirty = true;
     reportOutage(true);
   };
@@ -4596,6 +4764,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cellMeters: [cellDev().w * perPx, cellDev().h * perPx],
       attachments: [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT2],
       featureAt: (index) => source.feature(index) ?? null,
+      flooded: flooding() ? waters!.depth(...at) : 0,
     };
   };
 
@@ -5004,6 +5173,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       sunAltitude: emojiSunAltitude ?? 90,
       rain: wetness?.rain ?? currentRain(),
       wet: wetness?.wet ?? 0,
+      flooded: (lng, lat) => (flooding() ? waters!.depth(lng, lat) : 0),
+      muddy: (...at) => !!watersHere()?.muddy(...at),
       wind: reducedMotion
         ? 0
         : windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),
@@ -5042,6 +5213,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         ...folklorePacket.sprites
           .filter((sprite) => sprite.kind === 'ghost' && sprite.alpha > 0.2)
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
+        ...(power?.running() ?? []),
+        ...(sights?.places ?? []),
       ],
       cover: classShares,
       nearby: classesAround(),
