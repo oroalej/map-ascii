@@ -97,10 +97,8 @@ export class Mirror {
     // From high up they stay: a character that changes takes a moment to come up again, and the
     // ribbon would be gone half of the time.
     const turn = high ? 0 : stage.beat(1.5);
-    // So small a wave would hardly show.
-    const far = stage.wide > 5;
     const full = FULL / (high ? RIBBON : 1);
-    const least = high ? 0.5 : 0.16;
+    const least = high ? 0.8 : 0.16;
     // Strokes a few characters long that change a row at a time: so flat water breaks up a light.
     let [of, stroke] = [-1, 0];
     this.cells.forEach((at, i) => {
@@ -117,7 +115,7 @@ export class Mirror {
       }
       const share = Math.min(1, lit);
       if (grain > least + 0.62 * share) stage.set(col, row, ' ', 0, AFLOAT);
-      else stage.set(col, row, share > 0.34 ? (far ? '=' : '~') : '-', share < 0.5 ? mix(EMBER, WARM, share * 2) : mix(WARM, FLAME, share - 0.5), on); // prettier-ignore
+      else stage.set(col, row, share > 0.34 ? (high ? '=' : '~') : '-', share < 0.5 ? mix(EMBER, WARM, share * 2) : mix(WARM, FLAME, share - 0.5), on); // prettier-ignore
     });
   }
 }

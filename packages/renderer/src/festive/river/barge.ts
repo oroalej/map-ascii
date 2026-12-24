@@ -44,8 +44,11 @@ export function bargeLight(stage: Stage, mirror: Mirror, { x, y, angle }: Pose, 
 export function barge(stage: Stage, lies: Pose, shown: Shown) {
   const { wide, tall } = stage;
   const high = isHigh(stage);
-  // From high up it stays a light of a few characters.
-  const [length, width] = [Math.max(BARGE.length, wide * 5.2), Math.max(BARGE.width, tall * 2.9)];
+  // From high up it stays a light of a few characters; and before that its parts are told apart no more.
+  const plain = !within(stage, 1.5);
+  const [length, width] = high
+    ? [Math.max(BARGE.length, wide * 7), Math.max(BARGE.width, tall * 3.6)]
+    : [BARGE.length, BARGE.width];
   const pose = seated(stage, lies, [length, width]);
   const { x, y, angle } = pose;
   if (!stage.sees(x, y, length)) return;
@@ -69,13 +72,18 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
       const [c, r] = [col - mid, row - middle];
       if (out > 1) {
         if (out > 1 + margin / (width / 2)) continue;
-        if (high) stage.set(col, row, '=', mix(WARM, GOLD, glim), floating(stage) | On.over);
+        if (high) stage.set(col, row, '=', mix(WARM, GOLD, glim), floating(stage));
         else stage.clear(col, row, AFLOAT);
         continue;
       }
       if (high) {
         // All of it is light, the brightest thing on the river.
         stage.set(col, row, '#', out < EAVES ? WHITE : mix(GOLD, FLAME, 0.6 + 0.4 * glim), On.lit | On.over); // prettier-ignore
+        continue;
+      }
+      if (plain) {
+        const men = out > 0.85;
+        stage.set(col, row, men ? '@' : '#', men ? 0xffd21f : out < EAVES ? WHITE : FLAME, AFLOAT);
         continue;
       }
       if (out > MEN) {
@@ -99,7 +107,7 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
     for (const i of [-1, 1]) stage.set(mid, middle + i, '|', 0xffffff, AFLOAT);
   }
   stage.set(mid, middle, high ? '#' : '+', 0xffffff, high ? On.lit | On.over : AFLOAT);
-  if (high) rays(stage, mid, middle, across, down, glim);
+  if (plain) rays(stage, mid, middle, across, down, glim);
   if (!within(stage, 1.3)) return;
   // Flags at its four corners.
   for (const [ahead, aside, i] of [

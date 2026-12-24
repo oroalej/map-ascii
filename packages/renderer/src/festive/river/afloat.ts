@@ -50,7 +50,8 @@ export function cluster(stage: Stage, { x, y, own, count }: Cluster) {
   if (isHigh(stage)) {
     // They flicker by their color alone: a character that changes takes a moment to come up again.
     const flick = stage.dice(own, stage.beat(2, own * 0.13));
-    stage.mark(x, y, count > 3 ? '*' : count > 1 ? '+' : '.', mix(0xffa030, FLAME, flick), floating(stage)); // prettier-ignore
+    // The least of them are only seen by their light.
+    if (count > 3) stage.mark(x, y, '*', mix(0xffa030, FLAME, flick), floating(stage));
     return;
   }
   // Apart from each other by two characters at least.
@@ -171,10 +172,11 @@ export function banks(stage: Stage, course: Course, glim: number, wind: number) 
   let each = BULBS;
   while (each < stage.wide * 1.7) each *= 2;
   const flags = within(stage, 1.5);
-  const on = On.water | On.land | On.lit;
+  const [high, on] = [isHigh(stage), On.water | On.land | On.lit];
   for (const [from, to] of course.seen)
     for (const side of [-1, 1]) {
-      for (let k = Math.ceil(from / each); k * each < to; k++) {
+      // From high up they would only cut into the ribbon.
+      for (let k = Math.ceil(from / each); !high && k * each < to; k++) {
         const s = k * each;
         const { x, y, angle, half } = course.at(s);
         const off = side * (half - 0.3);
@@ -183,14 +185,13 @@ export function banks(stage: Stage, course: Course, glim: number, wind: number) 
         if (flags && k & 1) {
           const flaps = Math.sin(stage.time * (1.5 + wind) + k) > 0;
           stage.mark(px, py, flaps ? 'v' : '~', FLAGS[((k >> 1) + 300) % FLAGS.length]!, on);
-        } else if (!isHigh(stage)) bulb(stage, px, py, flags ? k >> 1 : k, glim, on);
-        else stage.mark(px, py, '.', mix(0xc88830, FLAME, glim * 0.6), on);
+        } else bulb(stage, px, py, flags ? k >> 1 : k, glim, on);
       }
       for (let k = Math.ceil(from / LAMPS); k * LAMPS < to; k++) {
         const [x, y] = course.place(k * LAMPS, side * (course.at(k * LAMPS).half + 0.6));
         if (!stage.sees(x, y, 9)) continue;
-        if (!isHigh(stage)) stage.glow(x, y, 6, 0xffc878, 0.15 + 0.6 * glim);
-        if (!isHigh(stage)) stage.mark(x, y, glim > 0.4 ? 'O' : 'o', mix(0xd8c090, FLAME, glim), on);
+        if (!high) stage.glow(x, y, 6, 0xffc878, 0.15 + 0.6 * glim);
+        if (!high) stage.mark(x, y, glim > 0.4 ? 'O' : 'o', mix(0xd8c090, FLAME, glim), on);
         else if (k % (within(stage, 5) ? 2 : 4) === 0) stage.mark(x, y, 'o', mix(0xa87840, 0xffc060, glim), on); // prettier-ignore
       }
     }
