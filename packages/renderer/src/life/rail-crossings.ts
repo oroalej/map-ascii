@@ -361,6 +361,23 @@ export class RailCrossings {
     });
   }
 
+  /**
+   * Whether a vehicle that backs up from beyond the rails has its tail past the stop there. One
+   * whose middle is still short of the rails leaves them that way.
+   */
+  backsOnto(m: Mover): boolean {
+    const stops = this.stops.get(m.line);
+    if (!stops) return false;
+    const { perMeter } = this;
+    const progress = this.along[m.from]! + m.dir * m.d;
+    const half = ((m.vehicle ? VEHICLES[m.vehicle].length : 4) / 2) * perMeter;
+    // The stop on the far side of the rails is the one for whoever comes the other way.
+    return stops.some((stop) => {
+      const past = m.dir * (progress - stop.along);
+      return stop.dir !== m.dir && past < half && past > -RAIL_CROSSING.stopBack * perMeter;
+    });
+  }
+
   /** Whether a point `along` a road (tile units) is within `reach` of a stop at the rails. */
   near(line: number, along: number, reach: number): boolean {
     return (this.stops.get(line) ?? []).some((stop) => Math.abs(stop.along - along) < reach);

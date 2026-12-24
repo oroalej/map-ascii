@@ -6495,10 +6495,23 @@ export class TileLife {
     return step.sideways;
   }
 
-  /** Whoever queued up behind a vehicle that can't go on backs off too. */
+  /** Whoever queued up right behind a vehicle that can't go on backs off too. */
   private makeRoomBehind(index: number) {
-    for (let j = 0; j < this.movers.length; j++)
-      if (this.followLeaders[j] === index) this.movers[j]!.roadBackoff ??= ROAD_AVOID.room;
+    const leader = this.movers[index]!;
+    for (let j = 0; j < this.movers.length; j++) {
+      if (this.followLeaders[j] !== index) continue;
+      const m = this.movers[j]!;
+      const bodies = (VEHICLES[m.vehicle!].length + VEHICLES[leader.vehicle!].length) / 2;
+      const apart = Math.hypot(m.x - leader.x, m.y - leader.y) / this.perMeter - bodies;
+      if (apart < ROAD_AVOID.room) m.roadBackoff ??= ROAD_AVOID.room;
+    }
+  }
+  /** When a vehicle last found no room behind it, by this tile's own time. */
+  private readonly cornered = new WeakMap<Mover, number>();
+  /** Ask a vehicle to back up, unless it has just tried and found no room. */
+  askBack(m: Mover) {
+    if (this.time - (this.cornered.get(m) ?? -Infinity) < RECOVERY.backoffRetrySeconds) return;
+    m.roadBackoff ??= ROAD_AVOID.room;
   }
 
   /** Move a cursor back along its line, across interior vertices. Returns how far it went. */
@@ -8813,7 +8826,7 @@ export class TileLife {
                   this.perMeter *
                   Math.min(ROAD_AVOID.reverse, m.speed / this.perMeter / Math.SQRT2),
               );
-              if (retreat <= 1e-8 * this.perMeter) continue;
+              if (retreat <= 1e-8 * this.perMeter || this.railCrossings.backsOnto(m)) continue;
               this.advance(m, 0, false);
               moved = -retreat;
               if (steering) this.steerMoved(m, before, moved);
@@ -8855,6 +8868,7 @@ export class TileLife {
           // Nowhere left to reverse into: steer out from here with the room it made.
           if (backing) {
             m.roadBackoff = undefined;
+            this.cornered.set(m, this.time);
             this.makeRoomBehind(i);
           }
         } else if (m.kind === 'vehicle') this.clearPastCurve(m);
@@ -14415,16 +14429,16 @@ export class LifeWorld {
       const ownVisit = life.scenes.visits.get(m);
       if (ownVisit && ownVisit.state !== 'approach' && ownVisit.state !== 'return') return;
       if (otherLife.scenes.held(other) || life.scenes.held(m)) return;
-      // Nobody gets into a junction before whoever is in it has left. One that stands before it in
-      // the way of that would wait for good, so it backs up.
+      // Nobody gets into a junction before whoever is in it has left. One that waits for that
+      // junction in the way of that would wait for good, so it backs up.
       if (
         m.kind === 'vehicle' &&
         other.kind === 'vehicle' &&
         (m.guardWait ?? 0) >= LANE.yieldAfter &&
-        this.junctions.occupies(m) &&
-        !this.junctions.occupies(other)
+        Math.abs(other.v ?? other.speed) < LANE.rolling * otherLife.perMeter &&
+        this.junctions.waitsFor(other, m)
       )
-        other.roadBackoff ??= ROAD_AVOID.room;
+        otherLife.askBack(other);
       this.reciprocalBlockers.set(m, { other, at: this.clock });
       const reciprocal = this.reciprocalBlockers.get(other);
       if (

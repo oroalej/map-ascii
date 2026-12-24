@@ -397,6 +397,8 @@ export const RECOVERY = {
   visitReturnSeconds: 8,
   vehicleApproachSeconds: 8,
   contactRetrySeconds: 0.5,
+  /** How long one that found no room to back into isn't asked again. */
+  backoffRetrySeconds: 1,
   reciprocalSeconds: 0.25,
   walkerRetreats: [0, 0.05, 0.15, 0.3, 0.5],
   bypassOffsets: [1.2, 1, 0.8, 0.65],
