@@ -14,10 +14,14 @@ const west = [-1, 0],
   south = [0, 1];
 
 /** Arms of 100 m that meet at one node, each drawn towards it. */
-function crossing(arms: number[][], beside?: (b: LifeBuilder) => void) {
+function crossing(arms: number[][], beside?: (b: LifeBuilder) => void, width = 6) {
   const b = new LifeBuilder();
   for (const [x, y] of arms)
-    b.line([{ x: node.x + x! * 100 * pm, y: node.y + y! * 100 * pm }, node], LifeLine.roadMajor, 6);
+    b.line(
+      [{ x: node.x + x! * 100 * pm, y: node.y + y! * 100 * pm }, node],
+      LifeLine.roadMajor,
+      width,
+    );
   beside?.(b);
   const world = new LifeWorld(undefined, undefined, { enabled: false });
   world.sync([{ key: 'crossing', tile, life: b.finish() }]);
@@ -99,4 +103,18 @@ it('has a car that was put between the stop and the box wait for its turn', () =
     for (const m of cars) if (m.dir === -1 && metres(m) > 15) through.add(m);
   }
   expect(through.size).toBe(2);
+});
+
+it('backs up a car that waits in the way of one that leaves the junction', () => {
+  const { table, add, step, metres } = crossing([west, east, north, south], undefined, 3.2);
+  const leaving = add(3, 1, 3),
+    waiting = add(1, 7.7, 1);
+  step();
+  expect(table.occupies(leaving)).toBe(true);
+  // Well before either of them gives up and turns round.
+  for (let frame = 0; frame < 20 * 30 && table.occupies(leaving); frame++) step();
+  expect([...table.holds(leaving)]).toEqual([]);
+  expect(leaving.line).toBe(1);
+  expect(metres(waiting)).toBeGreaterThan(9);
+  expect(waiting.dir).toBe(1);
 });

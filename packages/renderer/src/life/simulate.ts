@@ -6482,6 +6482,12 @@ export class TileLife {
     return step.sideways;
   }
 
+  /** Whoever queued up behind a vehicle that can't go on backs off too. */
+  private makeRoomBehind(index: number) {
+    for (let j = 0; j < this.movers.length; j++)
+      if (this.followLeaders[j] === index) this.movers[j]!.roadBackoff ??= ROAD_AVOID.room;
+  }
+
   /** Move a cursor back along its line, across interior vertices. Returns how far it went. */
   private reverseOnLine(m: Mover, distance: number): number {
     const start = m.dir === 1 ? this.first(m.line) : this.last(m.line);
@@ -8834,7 +8840,10 @@ export class TileLife {
           restoreMover(m, before);
           moved = 0;
           // Nowhere left to reverse into: steer out from here with the room it made.
-          if (backing) m.roadBackoff = undefined;
+          if (backing) {
+            m.roadBackoff = undefined;
+            this.makeRoomBehind(i);
+          }
         } else if (m.kind === 'vehicle') this.clearPastCurve(m);
         if (m.kind === 'vehicle') this.finishLateral(m, before);
         if (walking && fits) {
@@ -8868,11 +8877,7 @@ export class TileLife {
           if (m.maneuver && (m.terrainWait ?? 0) >= LANE.yieldAfter) this.abandonManeuver(m);
           // Pinned both ways: whoever queued up behind backs off to give it room.
           if (!fits && !m.maneuver && (m.terrainWait ?? 0) >= LANE.yieldAfter)
-            for (let j = 0; j < this.movers.length; j++) {
-              const rear = this.movers[j]!;
-              if (this.followLeaders[j] === i && rear.roadBackoff === undefined)
-                rear.roadBackoff = ROAD_AVOID.room;
-            }
+            this.makeRoomBehind(i);
         }
         const commanded = distance;
         let ordinaryForward = false;
@@ -14322,6 +14327,16 @@ export class LifeWorld {
       const ownVisit = life.scenes.visits.get(m);
       if (ownVisit && ownVisit.state !== 'approach' && ownVisit.state !== 'return') return;
       if (otherLife.scenes.held(other) || life.scenes.held(m)) return;
+      // Nobody gets into a junction before whoever is in it has left. One that stands before it in
+      // the way of that would wait for good, so it backs up.
+      if (
+        m.kind === 'vehicle' &&
+        other.kind === 'vehicle' &&
+        (m.guardWait ?? 0) >= LANE.yieldAfter &&
+        this.junctions.occupies(m) &&
+        !this.junctions.occupies(other)
+      )
+        other.roadBackoff ??= ROAD_AVOID.room;
       this.reciprocalBlockers.set(m, { other, at: this.clock });
       const reciprocal = this.reciprocalBlockers.get(other);
       if (
