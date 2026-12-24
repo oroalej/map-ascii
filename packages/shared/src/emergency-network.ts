@@ -1,4 +1,6 @@
 /** Optional illustrative dispatch geography. This codec has no schema or Node dependency. */
+import { packVarints, unpackVarints } from './varints';
+
 export type EmergencyPoint = [number, number];
 export type EmergencyTargetKind = 'hospital' | 'police' | 'fire' | 'building';
 export const EMERGENCY_TARGET_KINDS = ['hospital', 'police', 'fire', 'building'] as const;
@@ -52,64 +54,6 @@ export type EmergencyData = {
   targets: PackedEmergencyTarget[];
   source: string;
 };
-const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-const MAX_VALUES = 1_000_000;
-function pack(values: readonly number[]): string {
-  const bytes: number[] = [];
-  for (const value of values) {
-    if (!Number.isSafeInteger(value)) throw new Error('non-integer emergency value');
-    let n = value >= 0 ? value * 2 : -value * 2 - 1;
-    do {
-      const low = n % 128;
-      n = Math.floor(n / 128);
-      bytes.push(low + (n ? 128 : 0));
-    } while (n);
-  }
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 3) {
-    const a = bytes[i]!,
-      b = bytes[i + 1] ?? 0,
-      c = bytes[i + 2] ?? 0;
-    out += alphabet[a >> 2]! + alphabet[((a & 3) << 4) | (b >> 4)]!;
-    out += i + 1 < bytes.length ? alphabet[((b & 15) << 2) | (c >> 6)]! : '=';
-    out += i + 2 < bytes.length ? alphabet[c & 63]! : '=';
-  }
-  return out;
-}
-function unpack(text: string): number[] {
-  if (
-    text.length > 2_000_000 ||
-    text.length % 4 ||
-    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(text)
-  )
-    throw new Error('invalid emergency base64');
-  const values: number[] = [];
-  let n = 0,
-    multiplier = 1;
-  const byte = (b: number) => {
-    n += (b & 127) * multiplier;
-    if (!Number.isSafeInteger(n) || multiplier > 2 ** 49)
-      throw new Error('invalid emergency varint');
-    if (b & 128) multiplier *= 128;
-    else {
-      values.push(n % 2 ? -(n + 1) / 2 : n / 2);
-      if (values.length > MAX_VALUES) throw new Error('emergency network too large');
-      n = 0;
-      multiplier = 1;
-    }
-  };
-  for (let i = 0; i < text.length; i += 4) {
-    const a = alphabet.indexOf(text[i]!),
-      b = alphabet.indexOf(text[i + 1]!);
-    const c = alphabet.indexOf(text[i + 2]!),
-      d = alphabet.indexOf(text[i + 3]!);
-    byte((a << 2) | (b >> 4));
-    if (c >= 0) byte(((b & 15) << 4) | (c >> 2));
-    if (d >= 0) byte(((c & 3) << 6) | d);
-  }
-  if (multiplier !== 1) throw new Error('truncated emergency varint');
-  return values;
-}
 const pointValid = (p: EmergencyPoint) =>
   Number.isFinite(p[0]) &&
   Number.isFinite(p[1]) &&
@@ -151,9 +95,9 @@ export function encodeEmergency(network: EmergencyNetwork): EmergencyData {
   return {
     version: 1,
     origin,
-    nodes: pack(columns.flat()),
-    edges: pack(edgeColumns.flat()),
-    geometry: pack(geometry),
+    nodes: packVarints(columns.flat()),
+    edges: packVarints(edgeColumns.flat()),
+    geometry: packVarints(geometry),
     targets: network.targets.map((target) => [
       target.id,
       EMERGENCY_TARGET_KINDS.indexOf(target.kind),
@@ -173,7 +117,7 @@ export function encodeEmergency(network: EmergencyNetwork): EmergencyData {
 export function decodeEmergency(data: EmergencyData): EmergencyNetwork {
   if (data.version !== 1 || !pointValid(data.origin) || !data.source.trim())
     throw new Error('invalid emergency header');
-  const values = unpack(data.nodes),
+  const values = unpackVarints(data.nodes),
     n = values.length / 2;
   if (!Number.isInteger(n) || !n || n > 100_000) throw new Error('invalid emergency nodes');
   const nodes: EmergencyPoint[] = [];
@@ -186,9 +130,9 @@ export function decodeEmergency(data: EmergencyData): EmergencyNetwork {
     if (!pointValid(p)) throw new Error('invalid emergency coordinate');
     nodes.push(p);
   }
-  const rows = unpack(data.edges),
+  const rows = unpackVarints(data.edges),
     count = rows.length / 6,
-    shapes = unpack(data.geometry);
+    shapes = unpackVarints(data.geometry);
   if (!Number.isInteger(count) || !count || count > 100_000)
     throw new Error('invalid emergency edges');
   const edges: EmergencyEdge[] = [];

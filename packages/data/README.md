@@ -14,7 +14,7 @@ pnpm data:build -- --city naga --from 03     # rerun from a step (earlier output
 
 | Step | Does |
 |---|---|
-| `01-fetch` | Look up the boundary relation (must match exactly one), then download OSM for the buffered boundary bbox, the region's low-detail layers (per region part), the Copernicus DEM GLO-90 tiles for the region, and (with `open_buildings`) Overture's buildings that OSM lacks into `raw/<city>/`, clipped to the region. Downloads are kept until `--refresh`; a saved larger area answers a smaller one. |
+| `01-fetch` | Look up the boundary relation (must match exactly one), then download OSM for the buffered boundary bbox, the region's low-detail layers (per region part), the Copernicus DEM GLO-90 tiles for the region, (with `climate.runoff`) the GLO-30 tiles for the detail bbox, and (with `open_buildings`) Overture's buildings that OSM lacks into `raw/<city>/`, clipped to the region. Downloads are kept until `--refresh`; a saved larger area answers a smaller one. |
 | `02-convert` | OSM → GeoJSON (`osmtogeojson`); derive the sea (from the coastline), province label points, and terrain bands (from the DEM); derive the boundary bbox, region bounds, default view (the `focus` feature, else the boundary centroid), and attribution |
 | `03-normalize` | Map OSM tags to atlas classes, tile layers, and zoom bands, and compute heights, widths, ids, OSM dates, and subdivisions (mapped boundaries, else approximate areas from `place` nodes) |
 | `04-merge-content` | Join landmarks by `osm_id`, add plan-view parts from `plans/`, merge landcover and site details, place cemetery rows around reserved obstacles, then fill in the `open_buildings` OSM lacks; write `<city>.art.json` from `art/` and stage the detail-layout fingerprints |
@@ -22,6 +22,7 @@ pnpm data:build -- --city naga --from 03     # rerun from a step (earlier output
 | `06-search-index` | Build `<city>.search-index.json`: entries plus a serialized MiniSearch index |
 | `07-processions` | Bake optional event routes, widths and ground permissions into `<city>.processions.json` |
 | `08-emergency` | Bake optional `<city>.emergency.json`: the main directed road SCC, contracted source chains, hospital/station curb terminals and thinned building targets; validate and enforce 32 KiB gzip |
+| `10-runoff` | Bake optional `<city>.runoff.json`: which way hard rain runs down each street by the GLO-30 heights, how much ground drains through it, and where it leaves for a river, a creek or low land; validate and enforce 60 KiB gzip |
 
 `raw/` and `build/` are gitignored. Never hand-edit generated tiles.
 

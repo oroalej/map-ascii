@@ -317,6 +317,8 @@ export type ClimateConfig = {
   grass?: GrassConfig;
   /** When its rivers are low and full; absent means they keep to their mapped banks. */
   rivers?: RiversConfig;
+  /** Rainwater runs down its streets (step 10 of the pipeline); absent means it only makes puddles. */
+  runoff?: { source: string };
 };
 
 /** The climate as a page carries it: what its sources say stays in the pack, out of every visit. */

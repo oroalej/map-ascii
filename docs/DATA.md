@@ -9,7 +9,7 @@ The pipeline and schemas are city-agnostic. Each city gives its inputs through a
 | OpenStreetMap (Overpass API or the Geofabrik extract for the city's country) | Roads, buildings, water, landuse, POIs, admin boundaries | ODbL — attribution "© OpenStreetMap contributors" required; derived databases must stay ODbL | Primary modern layer |
 | [Overture Maps](https://docs.overturemaps.org/attribution/) buildings: Google Open Buildings, Microsoft ML Buildings | Buildings OSM lacks (`open_buildings` in the city config) | ODbL (Google's set is CC BY 4.0) — credited under Sources | Machine-mapped outlines from imagery: no names, heights or dates. Not Google Maps, whose terms don't allow tracing or extracting its content |
 | OpenHistoricalMap | Dated historical features | CC0 | Check coverage for each city; contribute back |
-| Copernicus DEM GLO-30 (or SRTM) | Terrain shading at Region level | Copernicus: free with attribution | Global coverage |
+| Copernicus DEM GLO-90 and GLO-30 | Terrain bands at Region level (GLO-90); which way rainwater runs down the streets (GLO-30, with `climate.runoff`) | Copernicus: free with attribution, the same for both (§6) | Global coverage. Heights from space, with roofs and trees on: no survey of the ground, and no flood model |
 | Esri World Imagery Wayback | Satellite snapshots by year (~2014+) | Esri terms — verify that deriving ASCII underlays is allowed before shipping; otherwise use Sentinel-2 | Timeline underlay; tracing curated trees and land cover that OSM lacks (`landcover/`, credited in the attribution; same terms check) |
 | Sentinel-2 (Copernicus) | Satellite underlay 2015+ | Free with attribution | 10 m resolution; district-level only |
 | Landsat (USGS) | The outline of a town in years no built-up data covers (Naga: 1976) | Public domain; credit "image courtesy of the U.S. Geological Survey" | 60 m before 1982, then 30 m: an outline, never single buildings |
@@ -29,7 +29,7 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
      - **Region bbox:** the configured `region`, fetched with low-detail filters only (coastline, major roads, railways, water, place nodes). A whole region is too much for one Overpass request, so each heavy layer is fetched per quarter of the region (cached separately) and the results are merged into `region.osm.json`. A bbox region can set `include_boundary: true` to union its rectangle with the whole city boundary. Detail queries then use four stable quarter caches, merged into `detail.osm.json`. For this opt-in, offline reuse requires saved response files and matching query filters with enough bbox coverage for every detail and regional query; retry without `--refresh` to reuse successful parts.
      - **Railways** (track and stations in the detail bbox) are a small query of their own, saved as `detail-rail.osm.json`, and the region's railway queries come after its other parts. Adding them left the big saved downloads valid, and the servers answer the small query when the big one times out. `overpass()` retries 429 and 5xx answers and dropped connections, rotating through the public instances (`OVERPASS_URL` pins one). A server that answers HTTP 500, can't be connected to, or serves data more than two days behind OSM is skipped for the rest of the run.
    - With `open_buildings` in the city config, download the footprints OSM lacks in the detail bbox from Overture's newest public release into `open-buildings.json` (`lib/open-buildings-fetch.ts`): range requests against its Parquet files, about 20 s. It keeps the release it came from until `--refresh`; Overture itself only serves the last two.
-   - Download DEM tiles for the Region bbox.
+   - Download the GLO-90 DEM tiles for the Region bbox into `dem/`. With `climate.runoff` in the city config, also download the GLO-30 tiles for the detail bbox and 500 m around it into `dem-30/`, about 28 MB a tile. Naga needs one. Once a pack has `climate.runoff`, `--offline` from this step needs that tile saved.
    - Save raw downloads in `raw/<city>/` (gitignored) and keep them until `--refresh`: they never expire. A saved download is reused for the same query, or for the same query over a bbox inside the saved one (step 03 drops features wholly outside the region). `--offline` never downloads.
    - Transit stops, terminals, shelters, and covered entrances are fetched separately into `detail-life.osm.json`. Step 02 merges that optional download with the detail data; older cached downloads remain usable. Step 03 writes `life_site`, `life_modes` (bus 1, jeepney 2, tricycle 4), `life_covered`, and a stable `life_lng`/`life_lat` anchor. Rail and ferry platforms are excluded. Site metadata is retained from tile zoom 13 even while furniture glyphs stay hidden at smaller display zooms.
    - Waterfalls (`waterway=waterfall`, nodes/ways/relations and member geometry) use the separate bounded `detail-waterfalls.osm.json` cache. Step 02 admits it when present; older extracts without it remain convertible. A full offline fetch requires the saved supplemental response and matching query coverage, like the other supplements. Adding this filter leaves older detail downloads valid.
@@ -83,6 +83,16 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - Snap hospital and station centroids within 120 m against complete source polylines. Keep source road identity, cumulative interior progress, canonical tangent and signed side; thin building targets to one per 100 m cell within 30 m of a road.
    - Fail for missing configured targets. Write validated `<city>.emergency.json` with delta/varint geometry and a 32 KiB gzip cap. Re-running `--from 08` uses current merged intermediates and changes only this file.
    - When an opted-in expanded territory exceeds that cap, keep every service target and select building destinations across the city. Retain shortest directed paths in both directions between those destinations and each service location, plus shortest hospital routes from retained road endpoints. Use the decoded codec's rounded costs, preserve one-way permissions and complete admitted edge shapes, and omit roads that none of these routes use. Packs without the boundary flag retain their existing graph policy.
+
+10. **`10-runoff`**
+   - Skip packs without `climate.runoff`. Work out how hard rain runs down the streets, and write it to `<city>.runoff.json` (`packages/shared/src/runoff.ts`). It reads the merged features, the tags of step 02 and the GLO-30 tiles of step 01, needs no tippecanoe and touches no other output, so `--from 10` changes only this file. It takes a few seconds, and the same input gives the same bytes.
+   - **Heights** (`lib/runoff-heights.ts`): GLO-30 measures roofs and trees too. Take the median of the 13 heights within two cells, then blur by 1.5 cells. A tile's corner coordinates are the *middle* of its first cell (PixelIsPoint). Reading them as its edge moves everything by half a cell.
+   - **Streets** (`lib/runoff-graph.ts`): major, mid and minor roads, joined where they share a point and cut into pieces of at most 25 m. Bridges, tunnels and anything on another `layer` are left out, so no water runs along them.
+   - **Where water can leave** (`lib/runoff-water.ts`): a river, stream or canal, or a water area of at least 1,000 m², within 40 m of a street and with no building between. Culverts count, because the map draws them as open water. Bridge ends, dead ends and streets right at the bank come first, 30 m apart; along the rest of a bank it is the lowest corners, 250 m apart.
+   - **Which way each street drains** (`lib/runoff-flood.ts`): fill the land up from those places until everything has a way down (priority-flood), then let each corner drain by its steepest way down on that surface. So no stream runs in a circle, and water leaves a corner by one street. Where a hollow would have to fill by more than 2 m, the lowest corner in it becomes a place of its own, where the water spreads over the land.
+   - **How much drains there** (`lib/runoff-ground.ts`): count the ground in 10 m cells, each to the nearest street within 60 m, unless water is nearer. Only ground within 30 m of a building or 10 m of the road counts, because fields soak rain up.
+   - **Streams and mouths** (`lib/runoff-network.ts`, `lib/runoff-mouths.ts`): keep what drains at least 0.3 ha (`LEAST_HA`), from one confluence to the next, cut where the slope changes more than twofold and where the street's width changes. Areas only grow downstream. A stream ends exactly where its `next` begins, or at a mouth, which says where on the bank it pours and which way. The network is worked out for the whole detail bbox and then cut to what the map shows, so a few streams run off its edge and have neither.
+   - Fail when the file passes 60 KiB gzip: raise `LEAST_HA`.
 
 Required CLI tools: `tippecanoe`, `gdal`, and optionally `osmium-tool` and the `pmtiles` CLI. Document the install steps in `packages/data/README.md`. Consider a Dockerfile so the pipeline is reproducible.
 
@@ -211,6 +221,8 @@ City {                           // cities/<slug>/city.json
     // Showers on a live wind (SPEC.md §4 "Showers"): days with rain in each month as the source
     // counts them, January first. Without it, it rains only in a storm.
     showers?: { rainyDays: number[]; source: string };
+    // Hard rain runs down the streets (SPEC.md §4 "Rainwater"; step 10-runoff). Without it, no file.
+    runoff?: { source: string };
     // Which looks (SPEC.md §4 "Finer surfaces") trees of unknown kind take: weights, any scale, at least
     // one above 0. Illustrative unless a survey backs it, and `source` says which.
     trees?: {
@@ -346,6 +358,13 @@ LandmarkFact {
 - **Names** are common nouns with a capital, such as "Fire tree". The menu's hints make "Fire trees and narra" of them: anything in brackets at the end is left out, "tree" becomes "trees", and all but the first start with a small letter.
 - **Words for the numbers** (`monthHint`, beside `monthlyAt`): a kind is "in flower" from 0.3 (the three fullest are named), "changing color" from 0.4 and "mostly bare" with 0.4 of its leaves or fewer; grass is "dry in patches" from 0.25 and "dry" from 0.7; rivers are "low" from −0.3 down and "full" from 0.5 up. Check a new pack's twelve hints for sense.
 - The sources stay in the pack: the page carries the climate without them (`runtimeClimate`), since they are most of its size.
+
+**Rainwater** (`climate.runoff`; SPEC.md §4 "Rainwater"). A `source` is all it takes: step 10 works the streams out from the heights and the map. The `source` goes into `<city>.runoff.json` with the DEM's credit after it, and has to say:
+
+- **What is measured:** the lie of the land, and how far it can be trusted in this city. Where the land falls less than a few meters in a kilometer, the heights show which way a neighborhood leans, not a block. Compare them with a second satellite's before claiming more.
+- **What is counted:** the ground that drains to each street.
+- **What is left out:** the city's drains, pumps and flood walls, unless a map of them was used. The streams show where water runs, not how deep it gets, so nothing may call them a flood map.
+- **What is illustrative:** how deep, wide and fast the water is drawn.
 
 Every fact source index must be less than the landmark’s sources length. Invalid references identify the fact index and `facts[index].source`. Facts may be undated without certainty, or dated with certainty omitted, exact or circa. These constraints are separate from landmark-level certainty, which still permits unknown. Fact dates do not establish a construction date for the current mapped footprint.
 
@@ -618,7 +637,7 @@ Installations extend the same optional `seasons` layer with strict version-1 `ch
 
 ## 6. Attribution
 
-"© OpenStreetMap contributors" is always shown. Additional map credits stay one click away under "Sources" in a bounded, keyboard-accessible scrolling popover above the footer. Credits for base-map geometry, including curated vegetation and landmark details, remain available there at every zoom and with Life off or on. DEM attribution is retained when the generated base map uses it.
+"© OpenStreetMap contributors" is always shown. Additional map credits stay one click away under "Sources" in a bounded, keyboard-accessible scrolling popover above the footer. Credits for base-map geometry, including curated vegetation and landmark details, remain available there at every zoom and with Life off or on. DEM attribution is retained when the generated base map uses it. It names GLO-90 and GLO-30 together (`DEM_ATTRIBUTION`). A city's meta file keeps the credit it was built with, so a pack that adds `climate.runoff` shows GLO-30 under Sources only from its next build and publication; until then only `<city>.runoff.json` carries it, in `source`.
 
 The recordings heard with Sound on (`apps/web/public/sounds/`) are credited in `credits.json` beside them, which Sources lists after the map credits: for each source who recorded it, its title, link and license, what was changed, and the files it is heard in. Only CC0, CC BY, MIT and public domain sources are used, and a test refuses any other. Add a recording with its credit, its hash and, for a loop, its lap in `apps/web/lib/sound/recordings.json`.
 
@@ -645,6 +664,8 @@ Adding a city needs no renderer or web app changes. If it seems to, the engine h
 
 For emergency vehicles, configure `life.emergency`, verify eligible hospital/police/fire tags and station exclusions, then build step 08. Every configured kind must have a snapped target. The client disables emergencies when the optional file is unavailable or malformed.
 
+For rainwater in the streets, add `climate.runoff` with its `source`, then build from step 01, which downloads the finer heights. Check a few places you know: a steep street, a bridge, the lowest corner of a market. Add them to a test like `packages/data/scripts/runoff-serialization.test.ts`, and commit `<slug>.runoff.json`.
+
 ### Optional ambient dialogue
 
 Catalogs may override greeting periods with `periods: { morningStart, afternoonStart, eveningStart }`, using city-local integer minutes from 0 through 1439 in strictly increasing order. Defaults are 300, 720 and 1080 (05:00, 12:00, 18:00). Each period starts inclusively; evening continues across midnight until morning. Omitted periods preserve the defaults.
@@ -667,7 +688,7 @@ Scenes may add a `profile` (scene category), `delivery`, `speakers` (one zero-ba
 Changes to lazy facts, drawings or tours require regeneration and publication, including updated `tiles.lock.json` entries for all three UI sidecars. Run `pnpm data:build -- --city <slug> --offline` (or `--from 04` when preceding intermediates exist), then `pnpm data:publish -- --city <slug>`, and commit the lock. Verify the locked downloads, not unlisted local outputs. Dialogue and city-Life configuration remain inline and still require a web build.
 
 
-`data:publish` includes `<slug>.emergency.json` with other `<slug>.*` outputs. A committed emergency file can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand.
+`data:publish` includes `<slug>.emergency.json` with other `<slug>.*` outputs. A committed emergency file can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json` too.
 
 Generated files are gitignored (never commit tiles), so builds get them from GitHub releases instead:
 

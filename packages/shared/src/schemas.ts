@@ -6,6 +6,7 @@ import type {
 import * as z from 'zod';
 import { PEDDLER_PROPS, PEDDLER_SERVINGS, peddlerHourParts, SHOUT_SYLLABLE } from './peddlers';
 import { isEmergencyData, type EmergencyData } from './emergency-network';
+import { isRunoffData, type RunoffData } from './runoff';
 import type { EmergencyConfig } from './rhythm';
 import { OsmId, OsmAreaId, OsmWayId, MercatorPosition } from './schema-primitives';
 export { OsmId } from './schema-primitives';
@@ -1550,6 +1551,7 @@ export const Climate = z
     rivers: z
       .strictObject({ level: monthly(z.number().min(-1).max(1)), source: z.string().min(1) })
       .optional(),
+    runoff: z.strictObject({ source: z.string().min(1) }).optional(),
   })
   .superRefine((climate, ctx) => {
     const seen = new Set<number>();
@@ -1966,6 +1968,8 @@ export const EmergencyConfigSchema = z
   ) satisfies z.ZodType<EmergencyConfig>;
 /** The runtime codec validates the bounded packed graph, including every cross-reference. */
 export const CityEmergency = z.custom<EmergencyData>(isEmergencyData, 'invalid emergency network');
+/** The same for the streams that rain makes in the streets. */
+export const CityRunoff = z.custom<RunoffData>(isRunoffData, 'invalid runoff');
 
 /** Local hours (0–24), wrapping midnight when `to` comes before `from`. */
 const LocalHours = z
