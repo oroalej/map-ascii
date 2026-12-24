@@ -1,10 +1,11 @@
 /**
  * The streets' strips (roads.ts): every road record (raster/roads.ts) drawn into a screen-size
  * target, blended by MAX, so overlapping streets join into one outline with no seams. Red is how far
- * inside a street the pixel lies, and alpha the street's rank. The streets' own characters are drawn
- * from it (drawings/streets.ts).
+ * inside a street the pixel lies, and alpha the street's rank. Blue is red again, but only for paved
+ * streets, and green half the width of a dirt road, so where the two meet each knows its own edge
+ * (drawings/dirt.ts). The streets' own characters are drawn from it (drawings/streets.ts).
  */
-import { ROAD_CODE, RoadShape } from '../raster/road-records';
+import { ROAD_CODE, RoadLine, RoadShape } from '../raster/road-records';
 
 export const ROAD_LOOK = {
   /** The strips' reach past a road's edge, CSS px: enough for the characters of its kerb. */
@@ -13,6 +14,8 @@ export const ROAD_LOOK = {
   scale: 24,
   /** Least half width by rank, CSS px, where the real one is thinner. */
   least: [0.9, 1.4, 2, 2.6],
+  /** Half widths up to this fit into the green of a dirt road, m. */
+  halves: 16,
   /** Middle paint: dash and gap, m. */
   dash: [3, 4.5],
 } as const;
@@ -36,7 +39,7 @@ uniform float u_outside;
 out vec2 v_at;                         // device px along the record and across it
 flat out float v_length;
 flat out vec2 v_half;
-flat out ivec2 v_code;                 // shape, and rank
+flat out ivec3 v_code;                 // shape, rank, and whether it is dirt
 
 void main() {
   int code = int(a_shape.z + 0.5);
@@ -60,7 +63,7 @@ void main() {
   v_at = vec2(mix(-past, span + past, q.x), mix(-across, across, q.y));
   v_length = span;
   v_half = wide;
-  v_code = ivec2(shape, rank);
+  v_code = ivec3(shape, rank, ((code >> ${ROAD_CODE.line}) & 3) == ${RoadLine.dirt});
   vec2 p = (a + dir * v_at.x + vec2(-dir.y, dir.x) * v_at.y) / u_size;
   gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
 }
@@ -72,7 +75,7 @@ precision highp int;
 in vec2 v_at;
 flat in float v_length;
 flat in vec2 v_half;
-flat in ivec2 v_code;
+flat in ivec3 v_code;
 uniform float u_perMeter;
 uniform float u_outside;
 uniform float u_scale;
@@ -92,7 +95,8 @@ void main() {
   float inside = packInside(d);
   if (inside <= 0.0) discard;
   // The greater street's rank wins where two overlap; none in its margin.
-  o_road = vec4(inside, 0.0, 0.0, d > -1.0 ? float(1 + v_code.y) / 4.0 : 0.0);
+  o_road = vec4(inside, 0.0, inside, d > -1.0 ? float(1 + v_code.y) / 4.0 : 0.0);
+  if (v_code.z == 1) o_road.gb = vec2(v_code.x == ${RoadShape.carriageway} ? wide / u_perMeter / ${ROAD_LOOK.halves}.0 : 0.0, 0.0);
 }
 `;
 

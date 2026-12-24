@@ -170,6 +170,8 @@ import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
 import { kiteDay } from './life/kite-day';
 import { glowOf, rollingIn, strikeAt } from './life/lightning';
+import { dustLeft, dustSeason, stepDust, stepWashed, type Washed } from './life/dust';
+import { MUD, openMud, stepMud, type Mud } from './life/mud';
 import { stepWetness, type Wetness } from './life/rain';
 import { eventGroundAllows, groundForRoute } from './life/ground-events';
 import {
@@ -410,6 +412,8 @@ export type AtlasOptions = {
   flashlight?: boolean;
   /** Static city-pack utility policy; omitted means disabled. */
   utilities?: { derive: boolean };
+  /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeUnpaved` writes them). */
+  unpaved?: string | undefined;
   /**
    * Space simulation steps out by zoom and rest the worker after each (pacing.ts `STEP_PACE`).
    * False asks for a step on every drawn frame. Default: true.
@@ -826,6 +830,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let mistOffset: Meters = [0, 0];
   let gustOffset: Meters = [0, 0];
   let wetness: Wetness | undefined;
+  /** How much of the dirt roads' dust the last rain has left, 0-1 (life/dust.ts). */
+  let dust: number | undefined;
+  /** Where the visitor's little clouds have washed it off. */
+  let washed: readonly Washed[] = [];
+  /** How deep its dirt roads are in mud, in a city that has some (life/mud.ts). */
+  let mud: Mud | undefined;
   /** The shower about now, if any (kept by `updateSun`). */
   let shower: Shower | undefined;
   /** The showers since the morning and the next one, for whoever dries palay (`updateSun`). */
@@ -1221,6 +1231,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   );
   const { source } = tileCache;
   if (options.climate?.rivers) source.setRivers();
+  if (options.unpaved) source.setUnpaved(options.unpaved);
 
   const names = new AtlasLabels();
   let labelsForReport: TileLabel[] | undefined;
@@ -1579,6 +1590,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       installations: season?.installations,
       species: species(),
       year: nature,
+      lay: leavesLie(),
       // Its shells stay as they were once none are drawn.
       fireworks:
         sparks && season?.fireworks && (fireworkShellCount(camera.zoom) || sparks.display.requested)
@@ -1698,6 +1710,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     return {
       clock: lifePause.time,
       time: sharedTime(),
+      drawn: glide?.drawnClock ?? drawnLife?.signalClock,
       zoom: camera.zoom,
       bounds: viewBounds(),
       wide: wide * perPx,
@@ -1713,6 +1726,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       minutes: cityMinutes,
       rain: wetness?.rain ?? currentRain(),
       wet: wetness?.wet ?? 0,
+      mud,
       showers,
       front: rollingGust(performance.now()),
       crowded: ground && ((at) => eventGroundAllows(ground, [[...at]])),
@@ -1742,7 +1756,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         storm: stormy,
       });
     // They know those of the fields as they do everyone else: an egret goes with a plow as well.
-    if (wildlife) all = wildlife.update(wildScene(all, cursor));
+    if (wildlife)
+      all = wildlife.update({
+        ...wildScene(all, cursor),
+        wind,
+        gust: gustOverMap({ anchor: sky, offset: gustOffset }, wind),
+      });
     for (const cues of [fields?.cues, wildlife?.cues])
       for (const cue of cues ?? []) emit('cue', cue);
     return all;
@@ -2769,6 +2788,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** How likely a slot that starts then is to have a shower. */
   const showerChanceAt = (at: Date) =>
     showerChance(options.climate?.showers, cityTime(at, zone).month);
+  const showerSlot = () => Math.floor(sharedTime() / SHOWERS.slot);
+  /** The mud that the last shower has left by the time the map opens. */
+  const rainedBefore = (): Mud | undefined => {
+    if (wetness?.rain || life.wind !== 'live') return undefined;
+    const at = sharedTime();
+    return openMud(showersBetween(at - MUD.dries - SHOWERS.slot, at, sky.seed, showerChanceAt), at);
+  };
   const updateSun = (at: number) => {
     if (at - lastSun < SUN_MS) return;
     lastSun = at;
@@ -3743,7 +3769,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cloudOffset = driftClouds(cloudOffset, wind, (now - lastCloudAt) / 1000, false);
       if (watch.watched() && !reducedMotion)
         gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
-      wetness = stepWetness(wetness, currentRain(), Math.max(0, now - wetAt) / 1000);
+      const dried = Math.max(0, now - wetAt) / 1000;
+      wetness = stepWetness(wetness, currentRain(), dried);
+      dust = stepDust(dust, wetness.rain, dried);
+      washed = stepWashed(washed, showers, dried);
+      if (options.unpaved) mud = stepMud(mud ?? rainedBefore(), wetness.rain, dried, showerSlot());
       wetAt = now;
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
       const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
@@ -3809,6 +3839,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const weather: Weather = {
         rain: wetness.rain,
         wet: wetness.wet,
+        dust: inPast() ? undefined : (dust ?? 0) * dustSeason(nature),
+        washed,
+        mud: wildlife?.mud,
         bursts: showers,
         year: nature,
         wind,
@@ -4101,6 +4134,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               at: drawnLife?.signalClock ?? 0,
               runs: !!drawnLife && lifeActive(),
               offsets: drawnLife?.signalOffsets,
+              drawn: glide?.drawnClock,
             },
             cut: !!currentOutage(),
             theme: themeRes,
@@ -4714,6 +4748,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           straw: { share: nature.dry, at: skyMeters(sky, tap.at) },
           dark: isDark(tap.at),
           tree: surfaces?.treeAt(crownTiles, tap.at, species(), nature),
+          dust: inPast() ? 0 : (dust ?? 0) * dustSeason(nature) * dustLeft(washed, tap.at),
           factual,
           rings: ({ id, parentId }) =>
             !!options.cityLife?.sounds?.bells?.places.some((at) => at === id || at === parentId),
@@ -4948,7 +4983,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (reducedMotion === enabled) return;
       reducedMotion = enabled;
       // A still picture has no rain to end, and with motion again the map opens as it would be.
-      wetness = undefined;
+      wetness = dust = mud = undefined;
       if (enabled) endRide();
       clearTaps();
       if (!enabled && life.enabled) host.start();

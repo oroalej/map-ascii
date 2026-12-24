@@ -32,6 +32,7 @@ import {
   inked,
   isFar,
   LINES,
+  MUDDY,
   RAMPS,
   FITS,
   SERVED,
@@ -51,6 +52,9 @@ import { CLASS_LABELS, themes, type ClassStyle, type Theme, type ThemeName } fro
 export type LegendEntryId =
   | 'info:emoji'
   | 'info:folklore'
+  | 'info:drifts'
+  | 'info:mud'
+  | 'info:dirt-roads'
   | `info:${Known}`
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
@@ -217,6 +221,12 @@ const CROPS = [
 ] as const;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
+/** A wheel's track in a dirt road (shaders/drawings/dirt.ts). */
+const DIRT_ROAD = '#e0a05c';
+/** What muddy tires leave on the pavement, half dry (shaders/drawings/mud.ts). */
+const TREADS = '#c28f59';
+/** Dry leaves on the ground (shaders/drawings/drifts.ts). */
+const LEAVES = 0xd98c3c;
 /** Fireflies, as they are drawn (touch/fireflies.ts). */
 const FIREFLIES = '#e2f56a';
 /** The dawn's mist and fog, half way from night to day (life/mist.ts `mistInk`). */
@@ -381,6 +391,23 @@ export function legendEntries(
       });
   }
   const entries = [...byId.values()];
+  // They are streets of any class, or farm tracks, and come after the streets.
+  if (inView && has('dirt-roads'))
+    entries.splice(entries.map(({ id }) => id.startsWith('class:road_')).lastIndexOf(true) + 1, 0, {
+      id: 'info:dirt-roads',
+      classes: [],
+      label: 'Dirt roads',
+      glyphs: '":|.|:"',
+      color: DIRT_ROAD,
+    });
+  if (inView && has('mud'))
+    entries.push({
+      id: 'info:mud',
+      classes: [],
+      label: 'Muddy tracks (simulated)',
+      glyphs: '=#:=',
+      color: TREADS,
+    });
   // Vendors show from the zoom people do, and come after them.
   if (life && visibleAt('life_person', zoom) && has('vendors')) {
     const people = entries.findIndex((e) => e.id === 'life:people');
@@ -401,6 +428,14 @@ export function legendEntries(
       label: 'Dry weeds on open ground (illustrative)',
       glyphs: ground(Stuff.straw),
       color: css(Stuff.straw, theme.styles.grass!.color),
+    });
+  if (inView && has('drifts'))
+    entries.push({
+      id: 'info:drifts',
+      classes: [],
+      label: 'Fallen leaves (illustrative)',
+      glyphs: '%&*;',
+      color: css(Stuff.straw, LEAVES),
     });
   if (inView && has('plants'))
     entries.push({
@@ -458,6 +493,16 @@ export function legendEntries(
       glyphs: 'o#%',
       color: thing(WORKS.cone),
       colors: [WORKS.cone, WORKS.pit, WORKS.soil].map(thing),
+    });
+  if (life && inView && has('potholes'))
+    simulated({
+      id: 'life:potholes',
+      classes: [],
+      label: 'Potholes (simulated)',
+      // Its broken rim, and the water in it.
+      glyphs: '{~}',
+      color: thing(WORKS.pothole),
+      colors: [WORKS.pothole, MUDDY, WORKS.pothole].map(thing),
     });
   if (life && inView && has('construction'))
     simulated({
@@ -718,6 +763,7 @@ export function legendEntries(
     if (entry.id === 'life:kites') life.push('kites');
     if (entry.id === 'life:chickens') life.push('chickens');
     if (entry.id === 'life:works') life.push('works');
+    if (entry.id === 'life:potholes') life.push('potholes');
     if (entry.id === 'life:construction') life.push('construction');
     if (classes.length || life.length) entry.focus = { classes, life };
     if (entry.id === 'info:folklore') entry.focus = { classes: [], life: [], folklore: true };

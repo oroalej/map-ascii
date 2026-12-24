@@ -28,6 +28,8 @@ export const RoadLine = {
   dashed: 1,
   /** A yellow line, with white dashes between the lanes of either way beside it. */
   solid: 2,
+  /** None, on bare earth: a dirt road (the pack's `streets.unpaved`), whose strip says so. */
+  dirt: 3,
 } as const;
 
 /** Bits of a record's code: `shape | rank << 3 | line << 5 | edged << 7 | (lanes - 1) << 8`. */

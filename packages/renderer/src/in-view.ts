@@ -25,6 +25,7 @@ import { cellHash } from './glyphs/select';
 import { metersPerCssPx, type GridPlacement } from './grid';
 import { showerOver, type Cloudburst } from './life/cloudburst';
 import { CellBit, STREETLIGHT } from './life/config';
+import { DRIFTS, driftSeason, driftUnder } from './life/drifts';
 import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
 import { fogFrom, LOW, LOW_RING, mistAt } from './life/mist';
@@ -40,13 +41,14 @@ import { VEHICLES } from './life/vehicles';
 import type { Weather } from './passes';
 import type { YearNow } from './life/year';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
-import { lngLatToTile, metersPerUnit } from './raster/tile-space';
+import { lngLatToTile, metersPerUnit, tileToLngLat } from './raster/tile-space';
+import { TREE_STRIDE } from './raster/tree-records';
 import { COVER } from './shaders/drawings/shown';
 import { VEILED, WET } from './shaders/drawings/fog';
 import { Ground } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
 import { BUSH } from './shaders/trees';
-import { bloomsWithin, type CityTrees, type TreeTile } from './species';
+import { bloomsWithin, treeLook, treeNow, type CityTrees, type TreeTile } from './species';
 import { BUSHES, crownOver, lattice, OPEN } from './trees';
 
 /**
@@ -68,6 +70,8 @@ export type Seen =
   | 'moods'
   | 'fish'
   | 'puddles'
+  | 'drifts'
+  | 'mud'
   | 'fireflies'
   | 'frogs'
   | Known
@@ -81,6 +85,7 @@ export type Seen =
   | 'kerbs'
   | 'sidewalks'
   | 'verges'
+  | 'dirt-roads'
   | 'crosswalks'
   | 'stop-lines'
   | 'one-way'
@@ -167,6 +172,8 @@ export type LookFrame = {
   /** Which trees the city has (species.ts), and the time of its year. */
   species?: CityTrees;
   year?: YearNow;
+  /** Which way the wind lays what they shed (passes.ts `Weather`), where that is drawn. */
+  lay?: Weather['lay'];
   fixtures: readonly StreetFixture[];
   /** Whether the streetlights are on. */
   lit: boolean;
@@ -250,6 +257,7 @@ const MARKS: Readonly<Record<number, readonly [Seen, number, typeof awning]>> = 
   [TileMark.pad]: ['verges', Infinity, lies(Ground.walk)],
   [TileMark.awning]: ['shops', FITS.awnings, awning],
   [TileMark.hedge]: ['plants', Infinity, open],
+  [TileMark.dirt]: ['dirt-roads', Infinity, lies(Ground.street, Ground.walk)],
 };
 /** How many cells apart a mark is looked for along its line. */
 const STRIDE = 2;
@@ -282,7 +290,12 @@ function findMarks(
       // Without drawings of their own, these show as the cells they are in, from however far.
       const cells = !streets && (kind === TileMark.furniture || kind === TileMark.arrow);
       if ((meters > most && !cells) || seen.has(name)) continue;
-      if (kind === TileMark.verge ? !streets : kind === TileMark.hedge && !hedges) continue;
+      if (
+        kind === TileMark.verge || kind === TileMark.dirt
+          ? !streets
+          : kind === TileMark.hedge && !hedges
+      )
+        continue;
       const [ax, ay, bx, by] = [marks[i + 1]!, marks[i + 2]!, marks[i + 3]!, marks[i + 4]!];
       // Most of a tile is off the screen.
       if ((ax < a.x && bx < a.x) || (ax > b.x && bx > b.x)) continue;
@@ -459,6 +472,34 @@ function puddlesShow({ read, streets, wet = 0, showers = [] }: LookFrame, meters
   return false;
 }
 
+/** From how many on fallen leaves are more than a stray one, 0-1. */
+const STREWN = 0.3;
+/** Whether dry leaves lie about a tree: one that has shed enough, with open ground or a street by it. */
+function driftsShow({ tiles, bounds, read, streets, species, year, lay }: LookFrame): boolean {
+  if (!lay || !streets || !species || !year) return false;
+  const season = driftSeason(year);
+  if (season < STREWN) return false;
+  const strewn = lies(Ground.street, Ground.earth, Ground.grass, Ground.paving, Ground.walk);
+  for (const { tile, mesh } of tiles) {
+    const { records = [] } = mesh.trees ?? {};
+    const unit = metersPerUnit(tile);
+    const from = lngLatToTile(tile, bounds[0], bounds[3]),
+      to = lngLatToTile(tile, bounds[2], bounds[1]);
+    for (let i = 0; i < records.length; i += TREE_STRIDE) {
+      const [x, y, r, seed] = [records[i]!, records[i + 1]!, records[i + 2]!, records[i + 4]!];
+      if (x < from.x || x > to.x || y < from.y || y > to.y) continue;
+      const { kind } = treeLook(species, seed, records[i + 5]!);
+      if (driftUnder(season, treeNow(year, kind, seed).leaves) < STREWN) continue;
+      const rim = r + DRIFTS.spill / 3 / unit;
+      for (const [dx, dy] of SIDES) {
+        const beside = tileToLngLat(tile, { x: x + dx * rim, y: y + dy * rim });
+        if (strewn(classAt(read, ...read.toCell(...beside)))) return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** Whether weeds that have dried show on open ground (shaders/ascii.ts), which has no class to list. */
 function weedsShow({ read, camera, dry = 0 }: LookFrame, meters: number): boolean {
   const latest = weedsDry(dry, camera.zoom);
@@ -628,6 +669,7 @@ export function lookAround(frame: LookFrame): InView {
   if (frame.frogs) seen.add('frogs');
   for (const name of frame.wild ?? []) seen.add(name);
   if (puddlesShow(frame, meters)) seen.add('puddles');
+  if (driftsShow(frame)) seen.add('drifts');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
   return { seen: [...seen], installations: installationsShown(frame, meters), ...blooms };
@@ -640,9 +682,9 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
-  'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
+  'potholes', 'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
-  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
+  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'mud',
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */

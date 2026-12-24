@@ -9,7 +9,9 @@ import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
 import { layMoving, linkAgents } from './drawings/agents';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
+import { drawDrifts } from './drawings/drifts';
 import { drawFog } from './drawings/fog';
+import { drawMud } from './drawings/mud';
 import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
@@ -46,6 +48,8 @@ export { treesReady } from './drawings/trees';
 const GROUND: readonly Drawing[] = [
   drawStreets,
   drawBeds,
+  drawMud,
+  drawDrifts,
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   drawFog,
   drawRoofs,

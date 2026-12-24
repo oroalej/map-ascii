@@ -27,6 +27,8 @@ import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-reco
 import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
 import { drawingGlsl, letter } from '../drawings';
+import { dirtAtGlsl, dirtBandGlsl, dirtGlsl } from './dirt';
+import { dustGlsl, weedDustGlsl } from './dust';
 import { cellHashGlsl } from '../hash';
 import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { flagGlsl } from './flags';
@@ -175,7 +177,7 @@ uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
 ${cellHashGlsl}${siltGlsl}
-${skyNoiseGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl(BANKS)}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+${skyNoiseGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${weedDustGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
@@ -325,6 +327,11 @@ void main() {
   }
   float d = inside(mid);
   vec2 meters = metersAt(mid);
+  // A dirt road has no kerb, but weeds that come in over its edge.
+  vec4 road = strip(mid);
+  float dirt = dirtOf(road), aside = dirt - d / u_perMeter;
+  if (dirt > 0.0) d -= frayed(meters, dirt) * u_perMeter;
+  if (dirt > 0.0 && d <= 0.0 && (made == ${Ground.street} || made == ${Ground.walk})) made = ${Ground.earth};
   vec4 pool = poolAt(mid);
   // What rain stands on: not the soil, which drinks it.
   bool paved = d > 0.0 || made == ${Ground.street} || made == ${Ground.paving} || made == ${Ground.yard} || made == ${Ground.walk} || made == ${Ground.parking};
@@ -334,16 +341,17 @@ void main() {
   if (paved && u_wet > 0.0) {
     // Under a little cloud it stands higher, or a round between two hollows would stay dry.
     float soaked = soakedAt(mid), wet = max(u_wet, soaked);
-    if (wet > 0.001) puddle = puddleAt(meters, d > 0.0 ? d / u_perMeter : 1.0, wet) + 0.08 * soaked - (band ? 0.05 : 0.0);
+    if (wet > 0.001) puddle = puddleAt(meters, d > 0.0 && dirt == 0.0 ? d / u_perMeter : 1.0, wet) + 0.08 * soaked - (band ? 0.05 : 0.0) + (dirt > 0.0 && d > 0.0 ? dirtHolds(aside, dirt) : 0.0);
   }
   if (band) {
     // Too small for two kerbs: a street is a band, the lighter the larger it is.
     if (d > -0.2 * u_box.x && puddle <= 0.0) {
       float rank = clamp(floor(strip(mid).a * 4.0 - 0.5), 0.0, 3.0);
-      put(':', pooled(max(quiet(vec3(0.62, 0.68, 0.8), 4.0), 0.34) * (0.76 + 0.14 * rank), pool), seen);
+      vec3 bare = dirt > 0.0 ? dirtBand(site(), u_wet, dustLeft(mid).x) : vec3(0.0);
+      put(':', pooled(max(quiet(dirt > 0.0 ? bare : vec3(0.62, 0.68, 0.8), 4.0), 0.34 * (dirt > 0.0 ? bare : vec3(1.0))) * (0.76 + 0.14 * rank), pool), seen);
       return;
     }
-  } else if (d > -1.5 * u_box.y) {
+  } else if (dirt == 0.0 && d > -1.5 * u_box.y) {
     vec2 r = vec2(0.6 * u_box.x, 0.0);
     vec2 n = vec2(inside(mid + r) - inside(mid - r), inside(mid + r.yx) - inside(mid - r.yx));
     n /= max(length(n), 0.001);
@@ -382,7 +390,7 @@ void main() {
   float patchy = drift(at);
   vec3 own = seen.rgb / max(light, 0.02), ink;
   bool water = made == ${Ground.water} && d <= 0.0, soil = made == ${Ground.earth} || made == ${Ground.spot};
-  bool blades = made == ${Ground.grass} || (soil && patchy > 0.56);
+  bool blades = made == ${Ground.grass} || (soil && (patchy > 0.56 || (dirt > 0.0 && dirtVerge(d / u_perMeter))));
   vec2 press = blades || water ? pressAt(mid, meters) : vec2(0.0);
   float push = length(press);
   // How dry the grass is here: least beside water.
@@ -404,12 +412,20 @@ void main() {
   glyph = ' ';
   if (puddle > 0.0) {
     glyph = puddle < 0.03 ? '-' : '~';
-    ink = clear(vec3(0.45, 0.58, 0.7));
+    ink = clear(dirt > 0.0 ? DIRT_WATER : vec3(0.45, 0.58, 0.7));
+  } else if (dirt > 0.0 && d > 0.0) {
+    vec2 dust = dustLeft(mid);
+    vec2 r = vec2(0.6 * u_box.x, 0.0);
+    vec2 n = vec2(inside(mid + r) - inside(mid - r), inside(mid + r.yx) - inside(mid - r.yx));
+    glyph = dirtPart(at, meters, aside, d / u_perMeter, dirt, n / max(length(n), 0.001), max(u_wet, dust.y), dust.x, strawOn(meters, ${float(DRIES.weeds)}), ink);
+    // By moonlight it is pale, but less than what is paved.
+    ink = quiet(ink, mix(4.5, 2.6, u_lamps));
   } else if (d > 0.0 || made == ${Ground.street}) {
     // Asphalt is an even grain, so a street is a gray band; a lamp lights it up.
     float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps)) + 1.4 * pool.a;
     glyph = dice < lit - 1.3 || dice > 1.02 - 0.2 * patchy ? ':' : ((at.x + at.y) & 1) == 0 ? '.' : dice < 0.06 ? ''' : ' ';
     ink = moonlit(mix(vec3(0.5, 0.55, 0.68), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy), light);
+    ink = dirtCarried(ink, road, float(hash >> 22u & 255u) / 255.0);
   } else if (made == ${Ground.water}) {
     // Under a gust the waves crowd together, choppy and dark: a cat's paw.
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);
@@ -462,6 +478,7 @@ void main() {
     glyph = dice < 0.4 ? '.' : dice < 0.52 ? ',' : dice < 0.6 ? ':' : dice < 0.615 ? 'o' : ' ';
     ink = quiet(mix(vec3(0.5, 0.38, 0.25), vec3(0.62, 0.49, 0.33), u_straw), 6.0) * tone * 0.85;
   }
+  if (blades) ink = dustyWeed(ink, mid, float(hash >> 12u & 255u) / 255.0, tone);
   // Mist lies on the water, and where it is thick some of it spills over the shore.
   if (veil >= 0 && !water) veil = misted < ${BANKS.spill[0]} || !ashore(mid) ? -1 : misted < ${BANKS.spill[1]} ? '.' : '-';
   if (veil >= 0) {
@@ -733,7 +750,7 @@ uniform sampler2D u_stamps;    // color, and which character; past 128, its own 
 uniform vec3 u_flags[3];       // the season's colors
 uniform float u_river;         // how high the rivers stand, and the color of their water
 uniform vec4 u_riverTone;
-${cellHashGlsl}${siltGlsl}
+${cellHashGlsl}${siltGlsl}${dirtAtGlsl}${dirtBandGlsl}
 // How many characters from the one that point is in, to this one.
 ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor((at + u_offset) / u_box)); }
 ${palayGlsl}// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
@@ -796,12 +813,15 @@ void draw(vec2 mid) {
     if (d > -0.4 * pace || made == ${Ground.water}) discard;
     palay(x, y, span, dir, n, pace, next);
   } else if (street) {
+    // A dirt road has nothing painted on it, laid into it or beside it.
+    bool dirt = painting == ${RoadLine.dirt};
     if (2.0 * wide < (steep ? 1.8 : 1.4) * pace) {
       // An alley as narrow as a character is one line, which its next stretch carries on.
       if (!along || side > wide + 0.7 * pace || d > wide + 2.0) discard;
-      mark(max(line, ' '), quiet(vec3(0.62), 3.0));
+      mark(max(line, ' '), quiet(dirt ? dirtBand(site(), 0.0, 0.0) : vec3(0.62), 3.0));
       return;
     }
+    if (dirt) discard;
     if (side > wide) {
       if (d > -0.75 * pace) discard;
       // Ground nothing is mapped on, right by a street, is its sidewalk.
@@ -865,7 +885,7 @@ void draw(vec2 mid) {
     if (meters > 1.3) mark(line < 0 ? line : '#', steel * 0.8);
     else if (other >= 0) mark(other, steel);
     else mark(abs(y) > gauge ? -1 : !tie ? ' ' : steep ? '-' : '|', clear(vec3(0.62, 0.45, 0.3)));
-  } else if (line < 0) discard;
+  } else if (line < 0 || (shape == ${Mark.path} && dirtOf(strip(mid)) > 0.0 && d > -0.5 * pace)) discard;
   else if (shape == ${Mark.fence})
     // A post every fifth step.
     mark(fract(x * max(abs(dir.x) / u_box.x, abs(dir.y) / u_box.y) / 5.0) < 0.2 ? '+' : line, clear(vec3(0.66, 0.55, 0.4)));
@@ -937,9 +957,11 @@ uniform vec2 u_offset;
 uniform ivec2 u_ranks;
 flat out vec4 v_ends;
 flat out int v_rank;
+flat out int v_dirt;
 void main() {
   int code = int(a_shape.z + 0.5);
   v_rank = (code >> ${ROAD_CODE.rank}) & 3;
+  v_dirt = int(((code >> ${ROAD_CODE.line}) & 3) == ${RoadLine.dirt});
   v_ends = a_ends * u_place.xyxy + u_place.zwzw;
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vec2 to = (mix(min(v_ends.xy, v_ends.zw) - u_box, max(v_ends.xy, v_ends.zw) + u_box, q) + u_offset) / u_box;
@@ -953,6 +975,7 @@ export const farFragment = letters(
     /* glsl */ `
 flat in vec4 v_ends;
 flat in int v_rank;
+flat in int v_dirt;
 void main() {
   vec2 mid = middle(), way = v_ends.zw - v_ends.xy;
   float span = length(way);
@@ -967,6 +990,7 @@ void main() {
   vec4 seen = sceneAt(mid, 2.0);
   if (glyph < 0 || sparked(seen)) discard;
   vec3 ink = v_rank == ${RoadRank.major} ? vec3(1.0, 0.8, 0.38) : v_rank == ${RoadRank.mid} ? vec3(0.9, 0.92, 1.0) : vec3(0.5, 0.55, 0.68);
+  if (v_dirt == 1) ink = vec3(0.72, 0.53, 0.34);
   put(glyph, ink * clamp(0.5 + 3.0 * lightOf(seen.rgb), 0.6, 1.0), seen);
 }
 `,

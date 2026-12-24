@@ -46,6 +46,8 @@ export type RoadLineInput = RoadPath & {
   width: number;
   rank: RoadRank;
   oneway: boolean;
+  /** A dirt road: it has no paint. */
+  dirt?: boolean;
   /** The caller's own, handed back by `outlines`. */
   tag: number;
 };
@@ -70,7 +72,9 @@ export function roadPaint({
   rank,
   width,
   oneway,
-}: Pick<RoadLineInput, 'rank' | 'width' | 'oneway'>): { line: number; lanes: number } {
+  dirt,
+}: Pick<RoadLineInput, 'rank' | 'width' | 'oneway' | 'dirt'>): { line: number; lanes: number } {
+  if (dirt) return { line: RoadLine.dirt, lanes: 1 };
   const lanes = roadLanes(width, oneway);
   if (rank < RoadRank.mid || width < 5 || (oneway && lanes < 2))
     return { line: RoadLine.none, lanes: 1 };
@@ -389,7 +393,9 @@ function corners(
     const { radius, center, ground } = roundest(rounded, Math.min(usual, most), most, buildings);
     const lesser = a.street.rank < b.street.rank ? a.street : b.street;
     const both = edged(a.street) && edged(b.street);
-    const code = roadCode(RoadShape.corner, lesser.rank, 0, both);
+    // Where one of the two is dirt, that is what the other's wheels cut the corner over.
+    const line = a.street.dirt || b.street.dirt ? RoadLine.dirt : RoadLine.none;
+    const code = roadCode(RoadShape.corner, lesser.rank, line, both);
     const r = radius * unitMeters;
     out.push(from.x, from.y, center.x, center.y, r, r, code, 0, 0, 0);
     fans.push({ points: ground, tag: lesser.tag });
@@ -435,8 +441,9 @@ function clearMark(streets: readonly Street[], at: Point, reach: number, unitMet
     }
 }
 
-const edged = (s: Pick<Street, 'rank' | 'width'>) =>
-  s.rank === RoadRank.major || (s.rank === RoadRank.mid && s.width >= ROAD_DESIGN.edgedWidth);
+const edged = (s: Pick<Street, 'rank' | 'width' | 'dirt'>) =>
+  !s.dirt &&
+  (s.rank === RoadRank.major || (s.rank === RoadRank.mid && s.width >= ROAD_DESIGN.edgedWidth));
 
 /** Points along an arc, close enough together to look round. */
 const arc = (
@@ -510,7 +517,7 @@ function ribbon(s: Street, unitMeters: number, extent: number): Ribbon {
   return {
     street: s,
     stretches: within(line, unitMeters, extent),
-    painted: roadPaint(s).line === RoadLine.none ? [] : painted(),
+    painted: s.dirt || roadPaint(s).line === RoadLine.none ? [] : painted(),
   };
 
   function painted() {

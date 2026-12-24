@@ -29,6 +29,8 @@ export type WorkerRequest =
   | { type: 'fireworks'; active: boolean }
   /** The city's rivers fall and rise (raster/banks.ts), before any tile is asked for. */
   | { type: 'rivers' }
+  /** Which of the city's roads are dirt (`runtimeUnpaved`), before any tile is asked for. */
+  | { type: 'unpaved'; ways: string }
   /** The city's past, before any tile of another year is asked for. */
   | { type: 'history'; history: CityHistory }
   | ({ type: 'tile' | 'residential'; key: string } & TileId);
@@ -366,6 +368,11 @@ export class TileSource {
   /** Has the tiles from now on bring what their rivers bare and cover. */
   setRivers() {
     this.post({ type: 'rivers' });
+  }
+
+  /** Has the tiles from now on tell its dirt roads apart. */
+  setUnpaved(ways: string) {
+    this.post({ type: 'unpaved', ways });
   }
 
   setHistory(history: CityHistory) {

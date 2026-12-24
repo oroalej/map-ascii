@@ -2421,6 +2421,16 @@ export const CityStreets = z.strictObject({
       source: z.string().trim().min(1),
     })
     .optional(),
+  /** Roads and tracks whose surface is dirt, for how they look; any other is not known to be paved. */
+  unpaved: z
+    .strictObject({
+      ways: z
+        .array(z.string().regex(/^osm:way\/[1-9]\d*$/, 'expected osm:way/<id>'))
+        .min(1)
+        .refine((ways) => new Set(ways).size === ways.length, 'duplicate unpaved road'),
+      source: z.string().trim().min(1),
+    })
+    .optional(),
 });
 
 const ShiftM = z.number().min(-20).max(20);

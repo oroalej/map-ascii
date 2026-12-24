@@ -76,10 +76,12 @@ export function AtlasCanvas({
   cityLife,
   dialogue,
   utilitiesDerived = false,
+  unpaved,
 }: {
   metaState: MetaState;
   requestLandmarks?: (() => void) | undefined;
   utilitiesDerived?: boolean;
+  unpaved?: string | undefined;
   slug: string;
   tilesVersion?: string | undefined;
   name: string;
@@ -192,6 +194,7 @@ export function AtlasCanvas({
         quality,
         qualityTier: loadQualityTier(),
         utilities: { derive: utilitiesDerived },
+        unpaved,
         tilesUrl: `/tiles/${slug}.pmtiles`,
         tilesVersion,
         theme: store.theme,
@@ -297,6 +300,7 @@ export function AtlasCanvas({
     cityLife,
     dialogue,
     utilitiesDerived,
+    unpaved,
   ]);
 
   if (!supported) return null;

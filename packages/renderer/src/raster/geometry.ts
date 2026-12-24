@@ -100,7 +100,7 @@ import {
   LIFE_TILE_MIN_ZOOM,
 } from '../life/config';
 import { habitatOf } from '../life/birds';
-import { ROAD_RIBBON_ZOOM, RoadShape, type RoadMesh } from './road-records';
+import { ROAD_RIBBON_ZOOM, RoadRank, RoadShape, type RoadMesh } from './road-records';
 import { RoadBuilder, roadRank } from './roads';
 import {
   bendRoads,
@@ -117,7 +117,8 @@ import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } f
 import { tileMarks } from './tile-marks';
 import { plantedSeed } from './groves';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
-import { crownTree, packTrees, type TreeRecord } from './tree-records';
+import { dustNear, TRACK_M, type DirtRoad } from './dirt';
+import { crownTree, dustyKind, packTrees, type TreeRecord } from './tree-records';
 import {
   hashString,
   ID_BITS,
@@ -1019,6 +1020,8 @@ export function buildTileGeometry(
   risingRivers = false,
   /** Whether its lawns are told apart, for whatever has to keep off them. */
   lawns = false,
+  /** The features that are dirt roads (`streets.unpaved`), if the city's pack has any. */
+  unpaved?: ReadonlySet<string>,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1040,6 +1043,9 @@ export function buildTileGeometry(
   });
   /** What each street's cells carry: class, flags and feature id. */
   const roadCells: [number, number, number][] = [];
+  /** The dirt ones, and of these the farm tracks, which are streets only in how they are drawn. */
+  const dirtRoads: DirtRoad[] = [];
+  const tracks: { line: TilePoint[]; width: number; tag: number }[] = [];
   const main = ground();
   const regional = ground();
   const crowns = new Builder();
@@ -1583,6 +1589,7 @@ export function buildTileGeometry(
         if (className === 'rail' && ribbons) for (const line of rings) roads.rail(line);
         const road = streets?.get(feature);
         const carriageway = !!road && width > 0;
+        const dirt = unpaved?.has(featureId) === true;
         if (carriageway && ribbons)
           for (const path of road.paths)
             roads.line({
@@ -1591,7 +1598,16 @@ export function buildTileGeometry(
               rank: roadRank(className, feature.properties.kind),
               tag: roadCells.push([cls, flags | Flags.corridor, id]) - 1,
               oneway: feature.properties.oneway === 1 || feature.properties.oneway === -1,
+              ...(dirt && { dirt }),
             });
+        if (dirt && !isRegion) {
+          const wide = width || TRACK_M;
+          for (const points of rings) dirtRoads.push({ points, half: wide / 2 });
+          if (!road) {
+            const tag = roadCells.push([cls, flags | Flags.corridor, id]) - 1;
+            for (const line of rings) tracks.push({ line, width: wide, tag });
+          }
+        }
         // Past where a river is mapped from bank to bank, its line is all there is of it.
         const brook = (a: TilePoint, b: TilePoint) =>
           risingRivers &&
@@ -1693,6 +1709,7 @@ export function buildTileGeometry(
         }
         if (lifeLine !== undefined) {
           if (vendorRestricted) life.restrictVendors(hashString(featureId));
+          if (dirt) life.dirtRoad(hashString(featureId));
           const oneway =
             feature.properties.oneway === -1 ? -1 : feature.properties.oneway === 1 ? 1 : 0;
           for (const line of road?.lines ?? rings)
@@ -2068,11 +2085,24 @@ export function buildTileGeometry(
   const roadsOf = new Map<ReturnType<typeof ground>, RoadMesh>();
   for (const g of unitMeters && ribbons ? [main, regional] : []) {
     const mesh = g.roads.finish(unitMeters!, EXTENT, buildings);
+    // Farm tracks lie under the streets they come to, and change nothing about them.
+    const farm = new RoadBuilder();
+    if (g === main && tracks.length) {
+      const paths = bendRoads(
+        tracks.map(({ line }) => distinct(line)),
+        unitMeters!,
+      );
+      tracks.forEach(({ width, tag }, i) =>
+        farm.line({ ...paths[i]!, width, tag, rank: RoadRank.service, oneway: false, dirt: true }),
+      );
+      const { records } = farm.finish(unitMeters!, EXTENT);
+      mesh.records = Float32Array.from([...records, ...mesh.records]);
+    }
     if (mesh.records.length === 0) continue;
     roadsOf.set(g, mesh);
     // The cells' streets, in the same shape.
-    if (strips)
-      g.roads.outlines(unitMeters!, (polygon, tag) => {
+    for (const roads of strips ? [farm, g.roads] : [])
+      roads.outlines(unitMeters!, (polygon, tag) => {
         const [cls, flags, id] = roadCells[tag]!;
         addFan(g.fills, polygon, (p) => g.fills.vertex(p.x, p.y, cls, 0, flags, id));
       });
@@ -2099,6 +2129,9 @@ export function buildTileGeometry(
       ? riverBanks(rivers, riverLines, tile, unitMeters)
       : [];
   const river = packBanks(banks);
+  if (unitMeters && dirtRoads.length)
+    for (const tree of trees)
+      tree[5] = dustyKind(tree[5], dustNear(dirtRoads, { x: tree[0], y: tree[1] }, unitMeters));
   return {
     ...own,
     ...(marks ? { marks } : {}),

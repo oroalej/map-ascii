@@ -610,6 +610,24 @@ describe('legendEntries life', () => {
     }
   });
 
+  it('lists potholes by themselves while there is one in view, as rim and water', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 20, ['road_mid'], { life, inView: looking(...seen) })
+        .filter(({ id }) => id === 'life:potholes' || id === 'life:works')
+        .map(({ label, focus, glyphs, colors }) => ({ label, focus, glyphs, colors }));
+    const [entry, ...others] = of(true, 'potholes');
+    expect(others).toEqual([]);
+    expect(entry).toMatchObject({
+      label: 'Potholes (simulated)',
+      focus: { classes: [], life: ['potholes'] },
+    });
+    const [left, water, right] = entry!.colors!;
+    expect(entry!.colors).toHaveLength(entry!.glyphs.length);
+    expect([left === right, left === water]).toEqual([true, false]);
+    expect(of(true, 'works').map(({ label }) => label)).toEqual(['Road works (simulated)']);
+    expect(of(false, 'potholes')).toEqual([]);
+  });
+
   it('lists what people have from a vendor with its own characters, once someone has it', () => {
     const of = (life: boolean, ...seen: Seen[]) =>
       legendEntries('dark', 20, [], { life, inView: looking('people', ...seen) }).filter(
@@ -799,6 +817,26 @@ it('lists the dry weeds of open ground, which has no class of its own', () => {
   const [red, green, blue] = [1, 3, 5].map((i) => parseInt(line.color.slice(i, i + 2), 16));
   expect(red).toBeGreaterThan(green!);
   expect(green).toBeGreaterThan(blue!);
+});
+
+it('lists fallen leaves with what lies on the map, in brown', () => {
+  const of = (...seen: Seen[]) =>
+    legendEntries('dark', 20, ['road_mid'], { inView: looking(...seen) }).find(({ id }) => id === 'info:drifts'); // prettier-ignore
+  expect(of()).toBeUndefined();
+  const line = of('drifts')!;
+  expect(line).toMatchObject({ label: 'Fallen leaves (illustrative)', glyphs: '%&*;' });
+  expect(legendGroup(line)).toBe('Map');
+  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(line.color.slice(i, i + 2), 16));
+  expect(red).toBeGreaterThan(green!);
+  expect(green).toBeGreaterThan(blue!);
+});
+
+it('lists the tracks of muddy tires while there are some, with what lies on the map', () => {
+  const of = (...seen: Seen[]) =>
+    legendEntries('dark', 20, ['road_mid'], { inView: looking(...seen) }).find(({ id }) => id === 'info:mud'); // prettier-ignore
+  expect(of('dirt-roads')).toBeUndefined();
+  expect(of('mud')).toMatchObject({ label: 'Muddy tracks (simulated)', classes: [] });
+  expect(legendGroup(of('mud')!)).toBe('Map');
 });
 
 it('names the kinds of tree in flower in one line, in the color of the first', () => {

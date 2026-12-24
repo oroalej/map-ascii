@@ -6,9 +6,11 @@
 import type { ClassRead, Seen } from '../in-view';
 import type { Cloudburst } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
+import type { Mud } from '../life/mud';
 import type { CursorGust } from '../life/pointer';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { WindNow } from '../life/wind';
 import type { YearNow } from '../life/year';
 import type { CityTrees, TreeTile } from '../species';
 import type { LiveTouch } from '../touch/touches';
@@ -20,6 +22,8 @@ export type WildScene = {
   clock: number;
   /** Shared real seconds: whatever goes by them alone is the same for every visitor. */
   time: number;
+  /** The simulation's own clock where whoever it shows is drawn, s (life/glide.ts `drawnClock`). */
+  drawn?: number | undefined;
   zoom: number;
   bounds: LngLatBounds;
   /** Ground meters in a character, across and down. */
@@ -43,6 +47,8 @@ export type WildScene = {
   /** How hard it rains, and how wet the streets are, 0-1. */
   rain: number;
   wet: number;
+  /** How deep the dirt roads are in mud, in a city that has some (life/mud.ts). */
+  mud?: Mud | undefined;
   /** The visitor's own little clouds, and the front of the gust they made, while there are any. */
   showers?: readonly Cloudburst[];
   front?: CursorGust | undefined;
@@ -53,6 +59,9 @@ export type WildScene = {
   trees?: readonly TreeTile[];
   species?: CityTrees;
   lay?: readonly [number, number] | undefined;
+  /** The wind now, and how hard one of its gusts blows at a place (life/gusts.ts `gustOverMap`). */
+  wind?: WindNow;
+  gust?: (lng: number, lat: number) => number;
   /** The share of a crowd to show (quality.ts `crowd`). */
   crowd: number;
   /** Whether the map shows a year before its own, which has an everyday life of its own (scenes/). */
@@ -102,7 +111,9 @@ export type WildSound =
   // On the streets: a wheel that goes through a full pothole, or a dry one; and leaves that it scatters.
   | 'puddle'
   | 'jolt'
-  | 'scatter';
+  | 'scatter'
+  // Leaves that go round in the wind.
+  | 'rustle';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

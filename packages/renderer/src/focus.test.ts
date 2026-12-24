@@ -47,9 +47,11 @@ it('separates vendor attendants, pets, paddlers and carabao from their drawing c
   const fowl = { who: 'hen', does: 'pecks' } as const;
   expect(lifeFocusOf({ ...base, kind: 'bird', fowl })).toBe('chickens');
   // A dug-up street goes with who digs it, and a bag of garbage with the truck that comes for it.
-  const thing = (kind: 'cone' | 'sack') =>
+  const thing = (kind: 'cone' | 'sack' | 'pothole') =>
     lifeFocusOf({ ...base, prop: 'works', works: { kind, length: 1, width: 1 } });
   expect([thing('cone'), thing('sack')]).toEqual(['works', 'traffic']);
+  // A hole is there long before anybody comes to repair it.
+  expect(thing('pothole')).toBe('potholes');
   // At work or on the way to it, and whoever loads that truck is one of the people.
   const crew = { figure: 'adult', kind: 'crew', paint: 0, flap: 0, lateral: 0, back: 0 } as const;
   expect(lifeFocusOf({ ...base, people: [crew], work: 'dig' })).toBe('works');

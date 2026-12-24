@@ -1,8 +1,10 @@
 /**
  * A click on a crown shakes the tree under it (shaders/drawings/trees.ts `u_shaken`): leaves flutter
- * off it, at times the birds that sat in it fly out, and once in a while a fruit comes down.
+ * off it, at times the birds that sat in it fly out, and once in a while a fruit comes down. One by a
+ * dirt road lets go of its dust in the dry months.
  */
 import { cellHash } from '../glyphs/select';
+import { DUST_INKS } from '../life/dust';
 import type { TouchedGround } from './ground';
 import { between, characterMeters, easeOut, faded } from './ink';
 import type { Pen, React, TouchScene } from './touches';
@@ -178,6 +180,41 @@ function fruit({ east, south, radius }: Crown, dice: (k: number) => number): Par
   };
 }
 
+/** What a dusty one lets go of: how many grains, when the last does, how long each hangs, s, and how far it gets, m. */
+const PUFF = { grains: 16, least: 0.12, after: 0.35, seconds: [1.1, 2.2], far: [0.5, 1.8], blown: 0.7, looks: ["%o*:'", '&*:.', "o*+:'"], light: [1, 0.42] } as const; // prettier-ignore
+
+/** One grain of its dust: off the crown to its own side, on with the wind, and ever thinner. */
+function dustGrain(
+  { east, south, radius }: Crown,
+  { wind }: TouchScene,
+  turn: number,
+  dice: (k: number) => number,
+): Part {
+  // prettier-ignore
+  const [after, hangs] = [PUFF.after * dice(0), between(PUFF.seconds, dice(1))];
+  const [from, far] = [radius * (0.55 + 0.5 * dice(2)), between(PUFF.far, dice(3))];
+  const blown = PUFF.blown * (wind?.strength ?? 0);
+  const [look, ink] = [one(PUFF.looks, dice(4)), one(DUST_INKS, dice(5))];
+  return {
+    until: after + hangs,
+    draw({ age, wide, tall, mark }) {
+      const t = (age - after) / hangs;
+      if (t < 0 || t >= 1) return;
+      const out = from + far * easeOut(t);
+      const on = blown * hangs * t * t;
+      mark(
+        look[Math.floor(t * look.length)]!,
+        (east + out * Math.cos(turn) + on * (wind?.dir[0] ?? 0)) / wide,
+        (south + out * Math.sin(turn) + on * (wind?.dir[1] ?? 0)) / tall,
+        // Never darker than the crown behind it, where it would look like a hole.
+        thinned(ink, between(PUFF.light, Math.max(t, 1 - 10 * t))),
+      );
+    },
+  };
+}
+const thinned = (ink: number, share: number) =>
+  [16, 8, 0].reduce((out, shift) => out * 256 + Math.round(((ink >> shift) & 255) * share), 0);
+
 /** What comes out of the crown: with each click fewer leaves, and birds only the first time. */
 function falling(ground: TouchedGround, scene: TouchScene): Part[] {
   const { again, chance } = scene;
@@ -194,6 +231,10 @@ function falling(ground: TouchedGround, scene: TouchScene): Part[] {
     leaf(crown, scene, wide, (i + chance(50 + i)) / count, loose, diceOf(i + 1)),
   );
   if (chance(3) < FRUIT.share) parts.push(fruit(crown, diceOf(40)));
+  const dust = (scene.dust ?? 0) * (scene.tree?.dusty ?? 0) * LEAVES.left ** again;
+  const grains = dust < PUFF.least ? 0 : Math.round(PUFF.grains * dust);
+  for (let i = 0; i < grains; i++)
+    parts.push(dustGrain(crown, scene, ((i + chance(400 + i)) * 2 * Math.PI) / grains, diceOf(60 + i))); // prettier-ignore
   if (!again && chance(4) < BIRDS.share) {
     const birds = Math.round(between(BIRDS.count, chance(5)));
     for (let i = 0; i < birds; i++) {

@@ -85,6 +85,8 @@ export type CityAtlasProps = {
   /** Whether the city's street layer supplements mapped sidewalks. */
   sidewalksDerived?: boolean;
   utilitiesDerived?: boolean;
+  /** Which of its roads are dirt (`runtimeUnpaved`). */
+  unpaved?: string | undefined;
 };
 
 /** One city's atlas: the map and everything around it, with the view mirrored in the URL. */
@@ -103,6 +105,7 @@ export function CityAtlas({
   runtimeGzip,
   sidewalksDerived = true,
   utilitiesDerived = false,
+  unpaved,
 }: CityAtlasProps) {
   const {
     cityLife,
@@ -192,6 +195,7 @@ export function CityAtlas({
         cityLife={cityLife}
         dialogue={dialogue}
         utilitiesDerived={utilitiesDerived}
+        unpaved={unpaved}
       />
       <MapMenu
         city={slug}

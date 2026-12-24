@@ -8,7 +8,7 @@ import { MOST_TREE_SPECIES, TREE_LOOKS, type ClimateConfig, type TreeMix } from 
 import type { LngLatBounds } from './life/procession';
 import { EVERGREEN, TURN, turned, turnedGlsl, type KindNow, type YearNow } from './life/year';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from './raster/tile-space';
-import { TREE_STRIDE } from './raster/tree-records';
+import { mappedKind, TREE_STRIDE, treeDust } from './raster/tree-records';
 import type { TileId } from './tiles';
 
 /** How common each look is among trees the map gives no kind, unless the city's pack says. */
@@ -123,8 +123,9 @@ export function speciesUniforms({ looks, kinds }: CityTrees, year: YearNow = EVE
   return { u_mix: looks, u_species, u_dyes };
 }
 
-/** `treeLook`, for a tree that stands by itself. */
-export function treeLook({ looks, kinds }: CityTrees, seed: number, mapped: number) {
+/** `treeLook`, for a tree that stands by itself. `stored`: its record's kind, with its dust. */
+export function treeLook({ looks, kinds }: CityTrees, seed: number, stored: number) {
+  const mapped = mappedKind(stored);
   const dice = (seed & 1023) / 1024;
   let look = 0,
     from = 0;
@@ -217,6 +218,8 @@ export type TreeThere = {
   named: boolean;
   kind?: TreeKind;
   now: KindNow;
+  /** How dusty a dirt road near by makes it in the dry months, 0-1 (life/dust.ts). */
+  dusty?: number;
   /** Its trunk, how far it reaches and how high it is, m, and whether it is a palm. */
   stands?: { at: readonly [number, number]; radius: number; high: number; palm: boolean };
 };
@@ -240,6 +243,7 @@ export function treeAt(
         named: city.kinds.length > 0,
         kind: city.kinds[kind],
         now: treeNow(year, kind, seed),
+        dusty: treeDust(records[i + 5]!),
         stands: {
           at: tileToLngLat(tile, { x: records[i]!, y: records[i + 1]! }),
           radius: records[i + 2]! * metersPerUnit(tile),

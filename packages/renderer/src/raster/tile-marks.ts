@@ -6,7 +6,7 @@
 import { classId, Flags } from '../classes';
 import { cellHash } from '../glyphs/select';
 import type { TileGeometry } from './geometry';
-import { ROAD_CODE, ROAD_STRIDE, RoadRank, RoadShape } from './road-records';
+import { ROAD_CODE, ROAD_STRIDE, RoadLine, RoadRank, RoadShape } from './road-records';
 import { WALL_STRIDE } from './wall-records';
 
 /** How wide a sidewalk is that nothing maps, m (shaders/drawings/streets.ts). */
@@ -36,6 +36,8 @@ export const TileMark = {
   hedge: 9,
   /** On the end of a crosswalk, which is drawn as sidewalk whether or not one is mapped there. */
   pad: 10,
+  /** Down the middle of a dirt road. */
+  dirt: 11,
 } as const;
 /** The variants of furniture that have a drawing: benches, fountains, stops and shelters. */
 const DRAWN = new Set([1, 2, 4, 5, 6]);
@@ -95,6 +97,11 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
       const [dx, dy] = [(by - ay) * across, (ax - bx) * across];
       out.push(shape, x - dx, y - dy, x + dx, y + dy);
     } else if (
+      shape === RoadShape.carriageway &&
+      ((code >> ROAD_CODE.line) & 3) === RoadLine.dirt
+    )
+      out.push(TileMark.dirt, ax, ay, bx, by);
+    else if (
       shape === RoadShape.carriageway &&
       ((code >> ROAD_CODE.rank) & 3) !== RoadRank.service
     )
