@@ -3,7 +3,7 @@ import type { ParadeSound, ParadeTap } from '@atlas/renderer';
 import type { FestiveAnswers, FestiveVoices, Sounds } from './types';
 
 export const PARADE_LOOPS = {
-  // A contingent's own drummers; the bands and their drum line are heard from much farther off.
+  // The drum line of the nearest band; those that are simulated and their drum line are heard from much farther off.
   paradeCadence: { gain: 0.3, carry: 150, takes: 3 },
   paradeFlags: { gain: 0.16, carry: 45 },
 } satisfies Sounds;
@@ -19,6 +19,8 @@ export const PARADE_HEARD: FestiveVoices<ParadeSound> = {
   'parade-cadence': { loop: 'paradeCadence' },
   'parade-flags': { loop: 'paradeFlags' },
   'parade-whistle': { shot: 'paradeWhistle' },
+  // An officer at the stand, whose contingent looks up to it as it passes.
+  'parade-eyes': { shot: 'paradeCommand' },
 };
 export const PARADE_TAPS: FestiveAnswers<ParadeTap> = {
   'parade-fanfare': [{ name: 'paradeFanfare' }, { name: 'cheer', after: 3.4, gain: 0.5 }],
@@ -29,6 +31,5 @@ export const PARADE_TAPS: FestiveAnswers<ParadeTap> = {
     { name: 'paradeStamp', after: 4.4 },
   ],
   'parade-colors': [{ name: 'paradeRuffle' }, { name: 'paradeUnfurl', after: 0.1 }],
-  'parade-flowers': [{ name: 'cheer', rate: 1.1, gain: 0.7 }],
   'parade-cheer': [{ name: 'cheer' }, { name: 'paradeUnfurl', after: 0.2, rate: 1.5, gain: 0.5 }],
 };

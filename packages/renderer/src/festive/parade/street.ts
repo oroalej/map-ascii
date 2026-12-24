@@ -6,6 +6,7 @@ import type { StreetFixture } from '../../life/fixtures';
 import { STAND } from '../../life/reviewing-stand';
 import type { WindNow } from '../../life/wind';
 import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { looksUp } from './ranks';
 import type { Track } from './track';
 
 const WHITE: Ink = 0xffffff,
@@ -74,7 +75,7 @@ export function lane(track: Track, cheers: readonly Cheer[]) {
 
 /** Where paper flies: about so many m round a place along the way, and how thick. */
 export type Burst = { s: number; reach: number; thick: number };
-/** What is thrown over the street as bands and floats come by; it sinks slowly and drifts with the wind. */
+/** What is thrown over the street as bands come by; it sinks slowly and drifts with the wind. */
 export function confetti(track: Track, bursts: readonly Burst[], wind: WindNow) {
   const { stage } = track;
   const { wide, tall, time } = stage;
@@ -140,13 +141,15 @@ const COLORS = 40;
 const CANOPY: readonly Ink[] = [0xf6f8ff, 0xe04038, 0xf6f8ff, 0x3f6be8];
 /** Suits, uniforms and dresses of those who are asked to sit there. */
 const GUESTS: readonly Ink[] = [0xffffff, 0xf0d8a8, 0x9fc0ff, 0xd6e89a, 0xffb0c8];
-/** The stand: striped cloth over rows of chairs. Whoever sits in front stands up as the colors pass. */
+/** The stand: striped cloth over rows of chairs. Whoever sits in front stands up as the colors and officers pass. */
 export function stand(track: Track, head: number) {
   const { stage, layout } = track;
   const place = layout.stand;
   if (!place) return false;
   let seen = false;
-  const salutes = head > place.from - 15 && head < place.to + COLORS;
+  const salutes =
+    (head > place.from - 15 && head < place.to + COLORS) ||
+    layout.contingents.some(({ back }) => looksUp(place, head - back));
   const [first, last] = [track.sliceAt(place.to), track.sliceAt(place.from)];
   for (let i = first; i > last; i--) {
     if (!track.sees(i, 20)) continue;

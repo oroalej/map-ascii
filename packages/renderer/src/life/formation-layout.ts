@@ -17,15 +17,17 @@ type Member = {
   glyph?: string;
   vehicle?: 'car' | 'truck' | 'motorcycle';
 };
-export type FormationBlock = {
-  back: number;
-  length: number;
+/** Something in a parade that is drawn as a whole (festive/parade.ts), by its front. */
+export type FormationPart = { back: number; length: number; index: number };
+/** A platoon of cadets; `contingent`: whose it is, by its index. */
+export type FormationBlock = FormationPart & {
   count: number;
   columns: number;
-  index: number;
+  contingent: number;
+  women: boolean;
 };
-/** Something else in a parade that nobody simulates (festive/parade.ts), by its front. */
-export type FormationPart = { back: number; length: number; index: number };
+/** A contingent's majorettes and band, by its index; `simulated`: its players are agents too. */
+export type FormationBand = FormationPart & { simulated: boolean };
 const cached = new WeakMap<StreetRoute, ReturnType<typeof build>>();
 function build(route: StreetRoute) {
   const g = PROCESSION_GEOMETRY;
@@ -39,9 +41,9 @@ function build(route: StreetRoute) {
   const { columns, across } = laneOf(route, minimum, maxColumns);
   const actors: Member[] = [],
     blocks: FormationBlock[] = [],
-    bands: FormationPart[] = [],
-    flags: FormationPart[] = [],
-    floats: FormationPart[] = [];
+    contingents: FormationPart[] = [],
+    bands: FormationBand[] = [],
+    flags: FormationPart[] = [];
   const row = (
     count: number,
     back: number,
@@ -112,28 +114,40 @@ function build(route: StreetRoute) {
     );
   } else {
     const f = { ...PROCESSION_DEFAULTS.parade, vehicles: [], ...route.formation };
-    const { bandLead, bandRank, guardRank, flag, float, floatEvery } = PROCESSION.street;
+    const { bandLead, bandRank, guardRank, flag, officers, platoonGap, contingentGap } =
+      PROCESSION.street;
     // Those who carry the colors go fewer abreast, or their flags would hang over each other.
     const guards = Math.max(1, Math.min(columns, Math.ceil(columns / 2) + 1));
     let back = row(f.color_guard, 0, 5, ProcessionGlyph.flag, guardRank, guards);
     flags.push({ back, length: flag, index: 0 });
     back += flag + PROCESSION.street.guardGap;
-    for (let k = 0; k < f.contingents; k++) {
-      if (f.bands && k % Math.max(1, Math.ceil(f.contingents / f.bands)) === 0) {
-        // Majorettes and a drum major dance ahead of the players.
+    const ranks = Math.ceil((f.ranks * f.columns) / columns);
+    const men = Math.ceil(ranks / 2);
+    for (let index = 0; index < f.contingents; index++) {
+      // Each goes in the same order: officers, majorettes, a band, a platoon of men, one of women.
+      const front = back;
+      back += officers;
+      if (f.bands) {
+        // Only so many bands are simulated, as they are heard far off; the others are drawn as well.
+        const simulated = index % Math.max(1, Math.ceil(f.contingents / f.bands)) === 0;
         const play = (i: number) => (i % 2 ? ProcessionGlyph.bugle : ProcessionGlyph.drum);
-        const length = bandLead + row(f.band, back + bandLead, 4, play, bandRank);
-        bands.push({ back, length, index: bands.length });
-        back += length + PROCESSION.street.bandGap;
+        if (simulated) row(f.band, back + bandLead, 4, play, bandRank);
+        const length = bandLead + Math.ceil(f.band / columns) * bandRank;
+        bands.push({ back, length, index, simulated });
+        back += length;
       }
-      const count = f.ranks * f.columns,
-        length = Math.ceil(count / columns) * g.rowPitch;
-      blocks.push({ back, length, count, columns, index: k });
-      back += length + PROCESSION.street.contingentGap;
-      if (k % floatEvery === floatEvery >> 1) {
-        floats.push({ back, length: float, index: floats.length });
-        back += float + PROCESSION.street.contingentGap;
+      for (const women of [false, true]) {
+        const deep = women ? ranks - men : men;
+        if (!deep) continue;
+        const before = women ? men * columns : 0;
+        const count = Math.min(deep * columns, f.ranks * f.columns - before);
+        const length = deep * g.rowPitch;
+        back += platoonGap;
+        blocks.push({ back, length, count, columns, index: blocks.length, contingent: index, women }); // prettier-ignore
+        back += length;
       }
+      contingents.push({ back: front, length: back - front, index });
+      back += contingentGap;
     }
     for (const vehicle of f.vehicles) {
       const length = g.vehicles[vehicle].length;
@@ -149,7 +163,7 @@ function build(route: StreetRoute) {
     blocks,
     bands,
     flags,
-    floats,
+    contingents,
     columns,
     /** How far left of the route's line somebody of this `off` goes, `s` m along it. */
     across,

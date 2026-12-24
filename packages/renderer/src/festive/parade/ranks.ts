@@ -1,10 +1,9 @@
-/** The contingents: blocks of people in uniform who march in step, with an officer and a guidon. */
+/** The contingents of schools: cadet officers, and platoons in uniform who march in step. */
 import type { FormationBlock } from '../../life/formation-layout';
+import type { ReviewingStand } from '../../life/reviewing-stand';
 import { clamp, dimmed, ease, mix, On, type Ink } from '../../scenes/stage';
+import { cadetsOf, colorsOf, womenOf, type Uniform } from './schools';
 import type { Track } from './track';
-
-/** What one of them wears: cap or helmet, coat, and what shows of legs and gloves as they swing. */
-export type Uniform = readonly [cap: Ink, coat: Ink, swing: Ink];
 
 /** Steps a second: quick time, as the drums beat it. */
 export const TEMPO = 2;
@@ -12,25 +11,12 @@ export const TEMPO = 2;
 const RANK = 2,
   FILES = 2;
 
-const UNIFORMS: readonly Uniform[] = [
-  // The army, the navy, the police, cadets with white gloves, the air force, scouts, nurses, marines.
-  [0xe4f7a4, 0x74bd45, 0x4c8a34],
-  [0xffffff, 0xdfe8fa, 0x4d74dc],
-  [0xc4d6ff, 0x4a76ff, 0x3558d0],
-  [0xfff0b0, 0xd9a94c, 0xffffff],
-  [0xf4f8ff, 0x5cb4ff, 0x3c7fd4],
-  [0xffe39a, 0xc98a48, 0x46d078],
-  [0xffffff, 0xf0a8c0, 0xffffff],
-  [0xffffff, 0xe8503f, 0x3a5ac8],
-  [0xffd24a, 0x9aae6c, 0x6a7a4c],
-];
 /** Road between those who march. */
 export const BARE = [' ', 0] as const;
 const WHITE: Ink = 0xffffff,
   STEEL: Ink = 0xe4ecf6;
-
-/** Which uniform a contingent wears: never that of the one before it. */
-export const uniformOf = (index: number) => UNIFORMS[(index * 4) % UNIFORMS.length]!;
+/** What is spun by hand, by eighths of a turn. */
+export const TURNS = '-\\|/';
 
 /**
  * A salute, in s: the officer calls it, and after that the hands go up, one rank behind the other;
@@ -44,19 +30,29 @@ function saluted(age: number | undefined, share: number) {
   return up * (1 - ease(0, 0.25, age - SALUTE.drops));
 }
 
-/** How far ahead of the first rank the officer goes, and who carries the guidon, m. */
-export const OFFICER = 3.6;
-const GUIDON = 5.6;
+/** How far ahead of its first rank a platoon's leader goes, m. */
+export const LEADER = 2.4;
+
+/** Where along the stand a contingent does what, in m from the start of it. */
+export const EYES = { from: -5, to: 10 } as const;
+const DRILL = { from: 10, to: 26 } as const;
+/** Whether one `s` m along has the eyes on those in the stand, or spins a rifle for them. */
+const isIn = (
+  { from, to }: { from: number; to: number },
+  at: ReviewingStand | undefined,
+  s: number,
+) => !!at && s > at.from + from && s < at.from + to;
+export const looksUp = (at: ReviewingStand | undefined, s: number) => isIn(EYES, at, s);
 
 /**
- * One contingent whose first rank is `front` m along. `age`: how long ago it was told to salute, s.
+ * One platoon whose first rank is `front` m along. `age`: how long ago it was told to salute, s.
  * Returns whether any of it is on the screen.
  */
-export function contingent(track: Track, block: FormationBlock, front: number, age?: number) {
-  const { stage } = track;
+export function platoon(track: Track, block: FormationBlock, front: number, age?: number) {
+  const { stage, layout } = track;
   const first = track.sliceAt(front);
   const last = track.sliceAt(front - block.length);
-  const wears = uniformOf(block.index);
+  const wears = (block.women ? womenOf : cadetsOf)(block.contingent);
   const step = stage.beat(TEMPO);
   const stamps = age !== undefined && age > SALUTE.stamps && age < SALUTE.stamps + 0.35;
   let seen = false;
@@ -68,11 +64,56 @@ export function contingent(track: Track, block: FormationBlock, front: number, a
     const [rank, r] = [Math.floor(behind / rows), behind % rows];
     // Nobody of a rank that has no room for its legs.
     if (r === 0 && rows > 2 && i - last < rows - 1) break;
-    const hands = saluted(age, behind / Math.max(1, first - last));
-    rankOf(track, i, { rank, r, rows, step, hands, wears, stamps });
+    // At the stand they do it rank by rank as they come to it, without being asked.
+    const s = track.s[i + r] ?? track.s[i]!;
+    const hands = Math.max(+looksUp(layout.stand, s), saluted(age, behind / Math.max(1, first - last))); // prettier-ignore
+    const drills = isIn(DRILL, layout.stand, s);
+    rankOf(track, i, { rank, r, rows, step, hands, drills, wears, stamps });
   }
-  if (first - last > 0 || front >= 0) seen = leaders(track, wears, front, age) || seen;
-  return seen;
+  const raised = isRaised(track, front + LEADER, age);
+  return officer(track, front + LEADER, 0, WHITE, raised) || seen;
+}
+
+/** Whether an officer `s` m along has the sword up. */
+const isRaised = ({ layout }: Track, s: number, age?: number) =>
+  looksUp(layout.stand, s) || (age !== undefined && age < SALUTE.lasts - 1);
+
+/** One officer with a sword. */
+function officer(track: Track, s: number, off: number, cap: Ink, raised: boolean) {
+  const { stage } = track;
+  const at = track.place(s, track.layout.across(s, off));
+  if (!at || !stage.sees(at.x, at.y, 12)) return false;
+  if (stage.wide >= 2.6) return true;
+  const { x, y, angle } = at;
+  const ahead = Math.sign(Math.round(Math.cos(angle))) * stage.wide;
+  const down = Math.sign(Math.round(Math.sin(angle))) * stage.tall;
+  stage.mark(x, y, '@', cap, On.land);
+  stage.mark(x + ahead, y + down, raised ? '|' : '/', raised ? WHITE : STEEL, On.land);
+  return true;
+}
+
+/** Who leads a contingent, its front `front` m along: its flag, and three cadet officers behind it. */
+export function officers(track: Track, contingent: number, front: number, age?: number) {
+  const { stage } = track;
+  const [color, other] = colorsOf(contingent);
+  let seen = false;
+  const s = front - 4.4;
+  for (const off of [-1.6, 0, 1.6]) {
+    const raised = isRaised(track, s, age);
+    seen = officer(track, s, off, off ? cadetsOf(contingent)[0] : WHITE, raised) || seen;
+  }
+  const bearer = track.place(front - 1.2, track.layout.across(front - 1.2, 0));
+  if (!bearer || !stage.sees(bearer.x, bearer.y, 8)) return seen;
+  const { x, y } = bearer;
+  if (stage.wide < 2.6) stage.mark(x, y, '@', WHITE, On.land);
+  // The school's colors fly back over whoever carries them, one above the other.
+  const long = Math.max(1, Math.round(2.8 / stage.wide));
+  for (const [row, ink] of (stage.wide < 0.9 ? [color, other] : [color]).entries())
+    for (let n = 0; n < long; n++) {
+      const wave = Math.sin(stage.time * 6 - n * 1.1 + contingent);
+      stage.mark(x + stage.wide * (n + 1), y - stage.tall * (1 - row), wave > -0.5 ? '#' : '=', mix(ink, WHITE, clamp(0.15 + 0.25 * wave)), On.land); // prettier-ignore
+    }
+  return true;
 }
 
 type Rank = {
@@ -82,12 +123,18 @@ type Rank = {
   rows: number;
   step: number;
   hands: number;
+  /** Whether they spin their rifles. */
+  drills: boolean;
   wears: Uniform;
   stamps: boolean;
 };
 
 /** A slice of a block: caps, coats, or the legs and arms that swing between two ranks. */
-function rankOf(track: Track, i: number, { rank, r, rows, step, hands, wears, stamps }: Rank) {
+function rankOf(
+  track: Track,
+  i: number,
+  { rank, r, rows, step, hands, drills, wears, stamps }: Rank,
+) {
   const [cap, coat, swing] = wears;
   const [from, count] = track.ranks(i, FILES);
   const upright = track.upright[i]!;
@@ -120,35 +167,9 @@ function rankOf(track: Track, i: number, { rank, r, rows, step, hands, wears, st
     }
     // The white gloves at their caps, one rank after the other.
     if (hands > 0.5 && dot && dot[0] !== '@') dot = [upright ? "'" : '"', WHITE];
+    // Rifles turn before them all along a rank, each a little after the one beside it.
+    if (drills && dot && dot[0] !== '@') dot = [TURNS[(track.stage.beat(8) + Math.floor(k / each) + rank) & 3]!, STEEL]; // prettier-ignore
     // Between them is bare road, whatever hangs over it.
     track.put(i, from + k, ...(dot ?? BARE));
   }
-}
-
-/** The officer with a sword, alone before the first rank, and who carries the guidon before them. */
-function leaders(track: Track, [cap, coat]: Uniform, front: number, age?: number) {
-  const { stage } = track;
-  const officer = track.place(front + OFFICER, track.layout.across(front + OFFICER, 0));
-  if (!officer) return false;
-  const { x, y, angle } = officer;
-  if (!stage.sees(x, y, 12)) return false;
-  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-  const [ahead, down] = [Math.sign(Math.round(cos)) * stage.wide, Math.sign(Math.round(sin)) * stage.tall]; // prettier-ignore
-  if (stage.wide < 2.6) {
-    stage.mark(x, y, '@', WHITE, On.land);
-    const raised = age !== undefined && age < SALUTE.lasts - 1;
-    stage.mark(x + ahead, y + down, raised ? '|' : '/', raised ? WHITE : STEEL, On.land);
-  }
-  const s = front + GUIDON;
-  const guidon = track.place(s, track.layout.across(s, 1.1));
-  if (!guidon) return true;
-  if (stage.wide < 2.6) stage.mark(guidon.x, guidon.y, '@', cap, On.land);
-  // Small and swallow-tailed, it flies back over its bearer's shoulder.
-  const long = Math.max(1, Math.round(1.7 / stage.wide));
-  for (let n = 0; n < long; n++) {
-    const flaps = Math.sin(stage.time * 7 - n * 1.7 + front);
-    const off = stage.wide < 0.8 && flaps > 0.5 ? stage.tall : 0;
-    stage.mark(guidon.x + stage.wide * (n + 1), guidon.y - off, n === long - 1 && long > 1 ? '=' : '#', mix(coat, WHITE, clamp(0.35 + 0.3 * flaps)), On.land); // prettier-ignore
-  }
-  return true;
 }

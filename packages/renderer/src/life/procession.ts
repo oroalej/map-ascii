@@ -57,15 +57,14 @@ export const PROCESSION = {
     /** From one rank of flags to the next, and how long the flag is that goes behind them, m. */
     guardRank: 5,
     flag: 12,
-    /** What majorettes need ahead of a band, m from one rank of its players to the next, and after them. */
+    /** What majorettes need ahead of a band, m from one rank of its players to the next, m. */
     bandLead: 12,
     bandRank: 3,
-    bandGap: 6,
-    /** Between contingents, with their officer and their guidon in it. */
+    /** What a contingent's cadet officers and its flag take up ahead of the others, m. */
+    officers: 7,
+    /** Before each platoon, with its leader in it, and between contingents. */
+    platoonGap: 4,
     contingentGap: 10,
-    /** A float or a truck goes after every so many contingents, and how long one is, m. */
-    floatEvery: 8,
-    float: 9,
     vehicleGap: 6,
     tailPadding: 10,
   },

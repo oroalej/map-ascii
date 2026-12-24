@@ -103,7 +103,7 @@ it('keeps every physical member when narrowing and times the complete stream', (
   expect(scene.agents(1, 0)).toHaveLength(0);
   expect(layout.head(1) - layout.tail).toBeCloseTo(street.length_m);
 });
-it('shares all 72 blocks, six bands and complete tail with the simulated actors', () => {
+it('puts officers, a band and two platoons into each of 72 contingents, and simulates six of the bands', () => {
   const event: StreetRoute = {
     ...street,
     kind: 'parade',
@@ -119,10 +119,21 @@ it('shares all 72 blocks, six bands and complete tail with the simulated actors'
   };
   const layout = formationLayout(event);
   expect(layout.actors).toHaveLength(152);
-  expect(layout.blocks).toHaveLength(72);
-  expect(layout.blocks.every((b) => b.count === 48 && b.columns === 4 && b.length === 24)).toBe(
+  expect(layout.contingents).toHaveLength(72);
+  expect(layout.bands.filter(({ simulated }) => simulated)).toHaveLength(6);
+  expect(layout.blocks.every((b) => b.count === 24 && b.columns === 4 && b.length === 12)).toBe(
     true,
   );
+  layout.contingents.forEach(({ back, length }, index) => {
+    const [men, women, ...more] = layout.blocks.filter((block) => block.contingent === index);
+    expect([men!.women, women!.women, more.length]).toEqual([false, true, 0]);
+    const band = layout.bands[index]!;
+    // From its officers to its last rank, one after the other.
+    const order = [back, band.back, band.back + band.length, men!.back, men!.back + men!.length, women!.back]; // prettier-ignore
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(band.back).toBeGreaterThan(back);
+    expect(women!.back + women!.length).toBe(back + length);
+  });
   for (let i = 1; i < layout.blocks.length; i++)
     expect(layout.blocks[i]!.back).toBeGreaterThan(
       layout.blocks[i - 1]!.back + layout.blocks[i - 1]!.length,

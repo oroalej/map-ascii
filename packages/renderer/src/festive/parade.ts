@@ -1,44 +1,58 @@
 /**
- * A parade as it is seen from above: contingents in step, bands and majorettes, flags, floats, and
- * the street kept free for them. Where each of them is comes from the formation that the simulation
+ * A parade as it is seen from above: school after school with its officers,
+ * majorettes, band and platoons, the colors ahead of them, and the street kept free for all of them. Where each of them is comes from the formation that the simulation
  * has too (life/formation-layout.ts); those of its bands and colors whom it simulates are drawn here.
  */
 import type { StreetRoute } from '@atlas/shared';
 import { formationLayout } from '../life/formation-layout';
+import { PROCESSION } from '../life/procession';
 import { band, FANFARE } from './parade/band';
 import { banner, DIP, guard } from './parade/flags';
-import { float } from './parade/floats';
-import { contingent, OFFICER, SALUTE } from './parade/ranks';
+import { EYES, LEADER, officers, platoon, SALUTE } from './parade/ranks';
 import { confetti, isOver, lane, stand, strings, type Burst, type Cheer } from './parade/street';
 import { Talk } from './parade/talk';
 import { lineOf, tracker } from './parade/track';
 import { nearest, placeOn, viewOn } from './parade/where';
 import type { FestiveFrame, FestiveSound, Festivity } from './types';
 
-export type ParadeSound = 'parade-cadence' | 'parade-flags' | 'parade-whistle';
-/** A band strikes up, a contingent salutes, the flags dip, a float throws flowers, the crowd cheers. */
-export type ParadeTap =
-  'parade-fanfare' | 'parade-salute' | 'parade-colors' | 'parade-flowers' | 'parade-cheer';
+export type ParadeSound = 'parade-cadence' | 'parade-flags' | 'parade-whistle' | 'parade-eyes';
+/** A band strikes up, a contingent salutes, the flags dip, the crowd cheers. */
+export type ParadeTap = 'parade-fanfare' | 'parade-salute' | 'parade-colors' | 'parade-cheer';
 export type ParadeSeen =
-  | 'parade-contingents'
-  | 'parade-bands'
-  | 'parade-colors'
-  | 'parade-floats'
-  | 'parade-spectators'
-  | 'parade-stand';
+  'parade-contingents' | 'parade-bands' | 'parade-colors' | 'parade-spectators' | 'parade-stand';
 
 /** From where on one can tell a contingent from the street. */
 const FROM_ZOOM = 14.5;
-/** How long a float throws its flowers, s. */
-const FLOWERS = 4;
 /** How far beside the road a click still means those who watch, m. */
 const CROWD = 9;
-/** One contingent in so many has drummers of its own. */
-const DRUMMED = 3;
-/** A drum major whistles about this often, s. */
-const WHISTLES = 23;
+/** A drum major whistles about this often, s, and so many of them, the nearest, are heard. */
+const WHISTLES = 23,
+  WHISTLERS = 3;
 
-type Part = 'band' | 'block' | 'colors' | 'float';
+type Part = 'band' | 'contingent' | 'colors';
+
+/** How long the call at the stand shows, s. */
+const CALLS = 3.4;
+/** The contingent whose officers came last to the stand, where they call "eyes right" by themselves. */
+function atStand({
+  route,
+  progress,
+  replay,
+}: {
+  route: StreetRoute;
+  progress: number;
+  replay: boolean;
+}) {
+  const { contingents, stand, head } = formationLayout(route);
+  // In a replay they go by so fast that one call would run into the next.
+  if (!stand || replay) return undefined;
+  const front = head(progress);
+  const speed = (head(1) - head(0)) / (route.schedule.duration_min * 60);
+  const past = ({ back }: { back: number }) => front - back - 4.4 - (stand.from + EYES.from);
+  const last = contingents.filter((one) => past(one) >= 0).at(-1);
+  if (!last) return undefined;
+  return { id: last.index, s: front - last.back - 4.4, age: past(last) / speed };
+}
 
 export function parade(): Festivity {
   const trackOf = tracker();
@@ -80,21 +94,18 @@ export function parade(): Festivity {
       for (const flag of layout.flags)
         if (marches(flag))
           see('parade-colors', banner(track, flag, head - flag.back, ageOf('colors', 0, time, DIP.lasts))); // prettier-ignore
+      const told = (index: number) => ageOf('contingent', index, time, SALUTE.lasts);
+      for (const { back, length, index } of layout.contingents)
+        if (marches({ back, length }))
+          see('parade-contingents', officers(track, index, head - back, told(index)));
       for (const block of layout.blocks)
         if (marches(block))
-          see('parade-contingents', contingent(track, block, head - block.back, ageOf('block', block.index, time, SALUTE.lasts))); // prettier-ignore
-      for (const part of layout.floats) {
-        if (!marches(part)) continue;
-        const age = ageOf('float', part.index, time, FLOWERS);
-        const petals = age === undefined ? 0 : 1 - age / FLOWERS;
-        see('parade-floats', float(track, part, head - part.back, petals));
-        bursts.push({ s: head - part.back - 4, reach: 9 + 9 * petals, thick: 0.05 + 0.3 * petals });
-      }
+          see('parade-contingents', platoon(track, block, head - block.back, told(block.contingent))); // prettier-ignore
       for (const part of layout.bands) {
         if (!marches(part)) continue;
         const age = ageOf('band', part.index, time, FANFARE.lasts);
         see('parade-bands', band(track, part, head - part.back, age));
-        bursts.push({ s: head - part.back - part.length / 2, reach: 18, thick: 0.035 });
+        bursts.push({ s: head - part.back - part.length / 2, reach: 18, thick: 0.02 });
       }
       see('parade-colors', guard(track, head, wind, ageOf('colors', 0, time, DIP.lasts)));
       confetti(track, bursts, wind);
@@ -129,18 +140,13 @@ export function parade(): Festivity {
           talk.say(beside(), time, { mood: 'moved' });
           return 'parade-colors';
         }
-        const thrown = layout.floats.find((part) => within(part));
-        if (thrown) {
-          answer('float', thrown.index);
-          talk.say(at, time, { mood: 'wave' });
-          talk.say(beside(), time + 0.9, { mood: 'love' });
-          return 'parade-flowers';
-        }
-        // Its officer and guidon go before it.
-        const told = layout.blocks.find((block) => within(block, 7));
+        const told = layout.contingents.find((part) => within(part, 2));
         if (told) {
-          answer('block', told.index);
-          talk.say(placeOn(route, front - told.back + OFFICER), time, { topic: 'salute' });
+          answer('contingent', told.index);
+          // Whoever leads those one clicked calls it.
+          const led = layout.blocks.find((block) => within(block, PROCESSION.street.platoonGap, 0));
+          const caller = led ? front - led.back + LEADER : front - told.back - 4.4;
+          talk.say(placeOn(route, caller), time, { topic: 'salute' });
           return 'parade-salute';
         }
         return undefined;
@@ -156,7 +162,7 @@ export function parade(): Festivity {
       const event = of(frame);
       if (!event) return [];
       const { route, progress } = event;
-      const { bands, blocks, flags, head } = formationLayout(route);
+      const { bands, flags, head } = formationLayout(route);
       const front = head(progress);
       const line = lineOf(route);
       const end = line.along.at(-1)!;
@@ -167,19 +173,21 @@ export function parade(): Festivity {
         const [lng, lat] = placeOn(route, s);
         out.push({ of, lng, lat, ...more });
       };
-      // A contingent's own drummers: the nearest here, or there would be too many to tell of.
-      const drums = blocks.filter(
-        ({ index, back }) => index % DRUMMED === 1 && front > back && front - back < end,
-      );
       const near = viewOn(route, frame.bounds).s;
       const far = ({ back }: { back: number }) => Math.abs(front - back - near);
-      const drummed = drums.sort((a, b) => far(a) - far(b))[0];
-      if (drummed) add('parade-cadence', drummed.back);
-      for (const { back, index } of bands) {
+      const here = bands
+        .filter(({ back }) => front > back && front - back < end)
+        .sort((a, b) => far(a) - far(b));
+      // The drums of the nearest band that does not play as an agent's: more would be a din.
+      const drummed = here.find(({ simulated }) => !simulated);
+      if (drummed) add('parade-cadence', drummed.back + drummed.length);
+      for (const { back, index } of here.slice(0, WHISTLERS)) {
         const turn = frame.time / WHISTLES + index * 0.37;
-        const id = Math.floor(turn) * 16 + index;
-        add('parade-whistle', back, { id, age: (turn % 1) * WHISTLES });
+        const id = Math.floor(turn) * 128 + index;
+        add('parade-whistle', back + 9.6, { id, age: (turn % 1) * WHISTLES });
       }
+      const saluting = atStand(event);
+      if (saluting) add('parade-eyes', front - saluting.s, saluting);
       add('parade-flags', flags[0] ? flags[0].back : 0);
       return out;
     },
@@ -187,9 +195,19 @@ export function parade(): Festivity {
     bubbles(frame) {
       const event = of(frame);
       if (!event) return [];
-      const { head, tail } = formationLayout(event.route);
-      const front = head(event.progress);
-      return talk.bubbles(frame, event.route, front, front - tail);
+      const { route, progress } = event;
+      const { head, tail } = formationLayout(route);
+      const front = head(progress);
+      const out = talk.bubbles(frame, route, front, front - tail);
+      const saluting = atStand(event);
+      if (!saluting || saluting.age > CALLS) return out;
+      const { id, s } = saluting;
+      const { reach, s: middle } = viewOn(route, frame.bounds);
+      if (Math.abs(s - middle) > reach) return out;
+      return [
+        { id: `parade/stand/${id}`, at: placeOn(route, s), topic: 'salute', turn: id },
+        ...out,
+      ];
     },
 
     seen: () => [...shown],

@@ -1,23 +1,15 @@
-/** The marching bands: a drum major, majorettes, brass that shines, and the drums behind it. */
-import type { FormationPart } from '../../life/formation-layout';
+/** The marching bands: majorettes, a drum major, brass that shines, and the drums behind it. */
+import type { FormationBand } from '../../life/formation-layout';
 import { PROCESSION } from '../../life/procession';
 import { dimmed, ease, mix, On, type Ink } from '../../scenes/stage';
-import { BARE, TEMPO, type Uniform } from './ranks';
+import { BARE, TEMPO, TURNS } from './ranks';
+import { colorsOf } from './schools';
 import type { Track } from './track';
 
 const GOLD: Ink = 0xffc22e,
   SHINE: Ink = 0xffffff,
   SKIN: Ink = 0xf6f1e4,
   HOOP: Ink = 0xff5a44;
-/** What each band wears, one after the other. */
-const DRESSED: readonly Uniform[] = [
-  [0xffffff, 0xd9382e, 0xffd24a],
-  [0xffe08a, 0x3a63e0, 0xffffff],
-  [0xffffff, 0x2f9a5c, 0xffd24a],
-  [0xffd24a, 0x8f4fd0, 0xffffff],
-];
-/** Skirts of the majorettes, with white boots under them. */
-const SKIRTS: readonly Ink[] = [0xff7ab8, 0xffffff, 0xffd24a, 0x7ae0ff];
 const HAIR: Ink = 0xc98a54;
 
 /** A fanfare: how often its notes run through the ranks, s and m/s, and how long it lasts, s. */
@@ -25,8 +17,6 @@ export const FANFARE = { every: 1, runs: 26, lasts: 4.6 } as const;
 /** When the majorettes throw their batons in it, s, and how long those are in the air. */
 const THROWS = [0.25, 2.3] as const,
   FLIGHT = 1.7;
-/** A baton as it turns, by eighths. */
-const TURNS = '-\\|/';
 
 type Plays = 'slide' | 'horn' | 'snare' | 'drum';
 /** The melody goes ahead and the drums go last. */
@@ -46,12 +36,11 @@ function noteAt(d: number, age: number | undefined) {
   return most;
 }
 
-/** One band whose drum major is `front` m along; `age`: how long ago it struck up its fanfare, s. */
-export function band(track: Track, part: FormationPart, front: number, age?: number) {
+/** One band whose majorettes are `front` m along; `age`: how long ago it struck up its fanfare, s. */
+export function band(track: Track, part: FormationBand, front: number, age?: number) {
   const { stage } = track;
   const { bandLead, bandRank } = PROCESSION.street;
-  const wears = DRESSED[part.index % DRESSED.length]!;
-  const [cap, coat] = wears;
+  const [coat, cap] = colorsOf(part.index);
   const [first, last] = [track.sliceAt(front - bandLead), track.sliceAt(front - part.length)];
   const step = stage.beat(TEMPO);
   const deep = Math.round((part.length - bandLead) / bandRank);
@@ -85,7 +74,7 @@ export function band(track: Track, part: FormationPart, front: number, age?: num
     }
   }
   if (age !== undefined && age < FANFARE.lasts) sounds(track, front, part.length, age);
-  return ahead(track, wears, part.index, front, age) || seen;
+  return ahead(track, part.index, front, age) || seen;
 }
 
 /** What one of them holds before them: brass, a snare drum, or the big drum and the cymbals. */
@@ -116,11 +105,12 @@ function instrument(
   }
 }
 
-/** The drum major with a mace, and two ranks of majorettes who twirl their batons. */
-function ahead(track: Track, [cap, coat]: Uniform, index: number, front: number, age?: number) {
+/** Two ranks of majorettes who twirl their batons, and behind them the drum major with a mace. */
+function ahead(track: Track, index: number, front: number, age?: number) {
+  const [coat, cap] = colorsOf(index);
   const { stage } = track;
   const { across } = track.layout;
-  const major = track.place(front - 0.6, across(front, 0));
+  const major = track.place(front - 9.6, across(front - 9.6, 0));
   let seen = false;
   if (major && stage.sees(major.x, major.y, 4)) {
     seen = true;
@@ -140,13 +130,13 @@ function ahead(track: Track, [cap, coat]: Uniform, index: number, front: number,
   const files = stage.wide > 1.5 ? [-1, 1] : [-1.5, -0.5, 0.5, 1.5];
   for (const rank of [0, 1])
     for (const file of files) {
-      const s = front - 4 - rank * 3.6;
+      const s = front - 1.6 - rank * 3.6;
       // They dance: half a step to one side and to the other, one rank against the other.
       const sway = 0.35 * Math.sin(stage.time * Math.PI * (TEMPO / 2) + rank * Math.PI);
       const at = track.place(s, across(s, file * 1.35) + sway);
       if (!at || !stage.sees(at.x, at.y, 6)) continue;
       const own = index * 16 + rank * 4 + file;
-      majorette(track, at, SKIRTS[index % SKIRTS.length]!, own, age === undefined ? undefined : age - rank * 0.12); // prettier-ignore
+      majorette(track, at, rank ? cap : coat, own, age === undefined ? undefined : age - rank * 0.12); // prettier-ignore
     }
   return seen;
 }

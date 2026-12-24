@@ -7,11 +7,18 @@ import { parade } from './parade';
 import { drawn, frameOf, place, viewOf } from './stage.test-utils';
 import type { FestiveClick, FestiveFrame } from './types';
 
-const LONG = 4000,
+const LONG = 6000,
   DOWN = 20;
 /** A straight street east, `DOWN` m south of the top of the stage. */
 const route = {
-  ...{ id: 'parade', kind: 'parade', title: { en: 'Parade' }, blocked: [], length_m: LONG },
+  ...{
+    id: 'parade',
+    kind: 'parade',
+    title: { en: 'Parade' },
+    blocked: [],
+    length_m: LONG,
+    schedule: { duration_min: 180 },
+  },
   route: [place(0, DOWN), place(LONG, DOWN)],
   segments: [{ id: 'way', width_m: 10, clear_m: 10, sidewalk_m: 0, verge_m: { left: 5, right: 5 } }], // prettier-ignore
   formation: { contingents: 72, ranks: 8, columns: 6, bands: 6, band: 24, color_guard: 8, vehicles: [] }, // prettier-ignore
@@ -35,30 +42,30 @@ const from = (east: number, cols: number, wide = 1) => {
   return { ...view, project, base: [left, 0] as const };
 };
 
-const head = 3000;
+const head = 5400;
 const now = at(progressAt(head), { time: 10 });
-const { blocks, bands, floats } = layout;
+const { blocks, bands } = layout;
 /** A click `s` m along, `off` m beside the middle of the road. */
 const click = (s: number, off = 0, over: Partial<FestiveClick> = {}) => ({
   ...{ at: place(s, DOWN + off), ...over },
 });
 
 describe('parade', () => {
-  it.each([1.86, 6.5])('draws every contingent apart from the next, %s m a character', (wide) => {
+  it.each([1.86, 3])('draws every platoon apart from the next, %s m a character', (wide) => {
     const [start, cols] = [head - layout.tail - 20, Math.ceil((layout.tail + 60) / wide)];
     const view = from(start, cols, wide);
     const { lines } = drawn(parade(), now, view);
     const line = lines[Math.floor(DOWN / view.tall)]!;
     const glyph = (s: number) => line[Math.floor(s / wide) - view.base[0]];
-    expect(blocks).toHaveLength(72);
+    expect(blocks).toHaveLength(144);
     for (const { back, length } of blocks) {
       expect('#@').toContain(glyph(head - back - length / 2));
-      const ahead = [1, 2, 5, 8].map((off) => glyph(head - back + off)!);
+      const ahead = [1, 2, 3].map((off) => glyph(head - back + off)!);
       expect(ahead.some((one) => !'#@'.includes(one))).toBe(true);
     }
   });
 
-  it('marches with its band, its floats and its colors, and lists only what is on the screen', () => {
+  it('marches with its bands and its colors, and lists only what is on the screen', () => {
     const part = parade();
     const { count } = drawn(part, now, from(head - 100, 120));
     expect(count('O0o=*')).toBeGreaterThan(20);
@@ -72,8 +79,6 @@ describe('parade', () => {
     expect(part.seen!(now)).toEqual(['parade-spectators']);
     drawn(part, now, from(LONG + 200, 40));
     expect(part.seen!(now)).toEqual([]);
-    drawn(part, now, from(head - floats[0]!.back - 20, 40));
-    expect(part.seen!(now)).toContain('parade-floats');
     part.clear!();
     expect(part.seen!(now)).toEqual([]);
   });
@@ -101,7 +106,6 @@ describe('parade', () => {
     for (const [s, off, name] of [
       [head - band.back - 15, 1, 'parade-fanfare'],
       [head - block.back - 5, 1, 'parade-salute'],
-      [head - floats[0]!.back - 4, 0, 'parade-flowers'],
       [head - 3, 0, 'parade-colors'],
       [head - block.back, 8, 'parade-cheer'],
     ] as const) {
@@ -129,10 +133,38 @@ describe('parade', () => {
       return [of(lines.map((line) => line.slice(half))), of(lines.map((line) => line.slice(0, half)))]; // prettier-ignore
     };
     const [front, rear] = gloves(SALUTE.calls + SALUTE.runs / 2);
-    expect(front).toBeGreaterThan(8);
+    expect(front).toBeGreaterThan(5);
     expect(rear).toBeLessThan(front! / 2);
-    expect(gloves(SALUTE.calls + SALUTE.runs + 1)[1]).toBeGreaterThan(8);
+    expect(gloves(SALUTE.calls + SALUTE.runs + 1)[1]).toBeGreaterThan(5);
     expect(gloves(SALUTE.stamps)).toEqual([0, 0]);
+  });
+
+  it('looks up to those in the stand as it passes, and drills for them, without a click', () => {
+    const { stand, contingents } = layout;
+    const { back } = contingents[9]!;
+    const [west, south] = place(LONG - 120, DOWN + 60);
+    const [east, north] = place(LONG, DOWN - 60);
+    const when = (s: number) => at(progressAt(s), { time: 10, bounds: [west, south, east, north] });
+    const part = parade();
+    const block = blocks.find(({ contingent }) => contingent === 9)!;
+    /** Its first platoon when its front is so far past the start of the stand. */
+    const platoon = (past: number) => {
+      const front = stand!.from + past;
+      const view = from(front - block.length, Math.ceil(block.length));
+      const row = Math.floor(DOWN / view.tall);
+      return drawn(part, when(front + block.back), view).lines.slice(row - 2, row + 3).join(''); // prettier-ignore
+    };
+    const [far, up, drills] = [platoon(-45), platoon(5), platoon(21)];
+    const gloves = (text: string) => text.split('"').length;
+    expect(gloves(up)).toBeGreaterThan(gloves(far) + 5);
+    const spun = (text: string) => (text.match(/[-\\|/]/g) ?? []).length;
+    expect(spun(drills)).toBeGreaterThan(spun(far) + 6);
+    // Its officer calls it as they come to the stand: heard, and over the street.
+    const now = when(stand!.from - 5 + 4.4 + back + 0.5);
+    expect(part.sounds!(now).filter(({ of }) => of === 'parade-eyes')).toHaveLength(1);
+    expect(part.bubbles!(now).filter((one) => 'topic' in one && one.topic === 'salute')).toHaveLength(1); // prettier-ignore
+    const replay = { ...now, event: { ...now.event!, replay: true } };
+    expect(part.sounds!(replay).filter(({ of }) => of === 'parade-eyes')).toEqual([]);
   });
 
   it('leaves other clicks to whoever answers them', () => {
@@ -179,11 +211,11 @@ describe('parade', () => {
   it('is heard where it goes: one drummed cadence, the large flag, and a whistle to each band', () => {
     const part = parade();
     const all = part.sounds!(now);
-    expect(all.length).toBeLessThanOrEqual(2 + bands.length);
+    expect(all.length).toBeLessThanOrEqual(5);
     expect(all.filter(({ of }) => of === 'parade-cadence')).toHaveLength(1);
     expect(all.filter(({ of }) => of === 'parade-flags')).toHaveLength(1);
     const ids = all.flatMap(({ of, id }) => (of === 'parade-whistle' ? [id] : []));
-    expect(new Set(ids).size).toBe(bands.length);
+    expect(new Set(ids).size).toBe(3);
     for (const { lng } of all) expect(lng).toBeLessThanOrEqual(place(head, 0)[0]);
     expect(part.sounds!(at(0))).toEqual([]);
   });
