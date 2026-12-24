@@ -28,7 +28,7 @@ export class Breaking {
       const { seed, tree, crown, length } = branch;
       const id = drawSeedOf(seed, 0),
         was = this.done.has(id);
-      const leaves = (at: Touch['at'], from: Crown, count: number, over = true): Touch => {
+      const leaves = (at: Touch['at'], from: Crown, count: number): Touch => {
         const [wide] = characterMeters({ at }, scene);
         const parts = Array.from({ length: count }, (_, i) =>
           leaf(from, scene, wide, (i + sample(seed, i, 151)) / count, GREEN, (k) =>
@@ -38,19 +38,16 @@ export class Breaking {
         return {
           at,
           seconds: Math.max(...parts.map(({ until }) => until)),
-          // Off the tree they come over everything; off the branch they fly from under it.
-          layer: over ? 'over' : 'flood',
-          under: !over,
+          layer: 'over',
           draw(pen) {
             for (const part of parts) part.draw(pen);
           },
         };
       };
       if (branch.fallen >= 1) {
+        // They fly off its rim, so that it stays plain to see.
         if (was)
-          out.push(
-            leaves([lng, lat], { east: 0, south: 0, radius: length / 3 }, LEAVES.lands, false),
-          );
+          out.push(leaves([lng, lat], { east: 0, south: 0, radius: length / 2 }, LEAVES.lands));
         continue;
       }
       falling.add(id);

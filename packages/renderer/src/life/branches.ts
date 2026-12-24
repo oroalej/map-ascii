@@ -376,7 +376,7 @@ export class Branches {
     const { life, seed, spot } = branch;
     const shirt = (k: number) =>
       SHIRT_PAINTS[Math.floor(sample(seed, k, 136) * SHIRT_PAINTS.length)]!;
-    const two = [-0.9, 0.9].map((lateral, k) => ({ lateral, back: 0, paint: shirt(k) }));
+    const two = [-0.5, 0.5].map((lateral, k) => ({ lateral, back: 0, paint: shirt(k) }));
     // The third has no room at its butt, and keeps the rain off them.
     const canopy = Math.floor(sample(seed, 2, 136) * UMBRELLA_PAINTS.length);
     const third = {
