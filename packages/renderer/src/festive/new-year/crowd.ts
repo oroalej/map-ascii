@@ -10,6 +10,7 @@ import type { FestiveFrame, LngLat } from '../types';
 import type { Shot } from './bursts';
 import { joyOf, torotot } from './family';
 import { groundOf, placeOf } from './ground';
+import { litterOf, stall } from './morning';
 import { fountain, wheel } from './sparks';
 import { rocketOf, ROCKET_LASTS, type Scene } from './street';
 
@@ -20,6 +21,8 @@ const APART = [1.75, 1.95] as const;
 /** What is let off changes every so many s; a rocket goes up every so many. */
 const TURN = 18,
   ROCKET = 4.5;
+/** How many stalls are in the middle by day. */
+const STALLS = 4;
 /** How fast a wave of arms goes round, turns a second. */
 const WAVE = 0.22;
 
@@ -82,7 +85,16 @@ export function crowds(scene: Scene) {
       stage.glow(x, y, radius * 1.7, 0xffc88a, 0.6 * crowd);
       fires(stage, own, x, y, radius, time, streets);
     }
+    litterOf(scene, 90 + own, x, y, radius);
     if (isGone(stage)) continue;
+    // By day the middle has stalls instead, which all face outward.
+    if (doings.stalls > 0.5)
+      for (let n = 0; n < STALLS; n++) {
+        const away = ((n + 0.5) / STALLS) * Math.PI * 2 + Math.PI;
+        const out = (radius * 0.4) / meters;
+        const [sx, sy] = [px - Math.cos(away) * out, py - Math.sin(away) * out];
+        stall(scene, { x: sx, y: sy, away, along: away + Math.PI / 2, seed: own * 5 + n });
+      }
     const joy = joyOf(midnight);
     // They put their hands up at each of the last seconds.
     const counts = midnight > -10.5 && midnight < 0 && -midnight % 1 > 0.55;

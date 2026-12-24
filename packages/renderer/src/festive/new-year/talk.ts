@@ -95,7 +95,7 @@ function saying(
   // prettier-ignore
   const { midnight, swept, stalls } = doings;
   const line = { topic: 'new-year' as const, turn: dark ? n : 0 };
-  if (!site) return n % 2 ? line : { mood: 'party' };
+  if (!site) return n % 2 ? line : { mood: dark ? 'party' : 'music' };
   if (sweptAt(site, swept) % 1 > 0) return { mood: 'working' };
   if (stalls > 0.5 && isStall(site)) return { mood: n % 2 ? 'music' : 'gift' };
   if (!dark) return n % 2 ? line : { mood: 'happy' };

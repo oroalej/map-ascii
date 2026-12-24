@@ -11,11 +11,11 @@ import { scraps } from './sparks';
 import type { Scene } from './street';
 
 /** How many of the places have paper on the ground: every shared one, and so many of the others. */
-const LITTERED = 0.55;
+const LITTERED = 0.7;
 /** How long the sweeping of one place takes, of the whole morning. */
 const SWEEPS = 0.24;
 /** How many have a stall by day: more where people meet. */
-const STALLS = [0.05, 0.4] as const;
+const STALLS = [0.08, 0.4] as const;
 
 /** From farther up than this, m a character, paper is only a trace of red. */
 const FAR = 2.6;
@@ -32,15 +32,33 @@ export function litter({ stage, frame, doings, onto }: Scene, site: Site) {
   if (!littered(site) || (stage.wide > FAR && frame.night > 0.5)) return;
   const { x: px, y: py, along, away, seed, shared } = site;
   const [x, y] = onto(px, py);
-  const [long, broad] = shared ? [8, 3.4] : [4.5 + (seed % 3), 2.2];
+  const [long, broad] = shared ? [8.5, 3.8] : [5 + (seed % 3), 2.8];
   if (!stage.sees(x, y, long + 2)) return;
   const clean = sweptAt(site, doings.swept);
   if (clean >= 1) return;
   const [cx, cy] = [x - Math.cos(away) * 1.6, y - Math.sin(away) * 1.6];
-  const dense = doings.scraps * (shared ? 0.95 : 0.6);
+  const dense = doings.scraps * (shared ? 1 : 0.8);
   if (stage.wide > FAR) return trace(stage, seed, cx, cy, along, long, dense * (1 - clean));
   scraps(stage, seed, cx, cy, along, [long, broad], dense, clean);
   if (clean > 0) sweeper(stage, seed, cx, cy, along, long * (2 * clean - 1), broad);
+}
+
+/** What the night left where a town gathered, `radius` m each way, and the few who clear it all morning. */
+export function litterOf(
+  { stage, frame, doings }: Scene,
+  own: number,
+  x: number,
+  y: number,
+  radius: number,
+) {
+  // prettier-ignore
+  const { scraps: dense, swept } = doings;
+  if (dense <= 0 || swept >= 1 || stage.wide > FAR || !stage.sees(x, y, radius)) return;
+  const [long, broad] = [radius * 0.8, radius * 0.62];
+  scraps(stage, own, x, y, 0, [long, broad], dense * (frame.night > 0.5 ? 0.5 : 0.9), swept);
+  if (swept <= 0) return;
+  for (const n of [0, 1, 2])
+    sweeper(stage, own * 3 + n, x, y + (n - 1) * broad * 0.55, 0, long * (2 * swept - 1), 1.6);
 }
 
 /** The same from so far up that it is a few characters. */
@@ -101,11 +119,11 @@ const AWNINGS: readonly (readonly [Ink, Ink])[] = [
   [0xf2c838, 0xf4f0e4],
   [0x4cc070, 0xf4f0e4],
 ];
+type Stand = Pick<Site, 'x' | 'y' | 'along' | 'away' | 'seed'>;
 const FRUITS: readonly Ink[] = [0xff9a30, 0x7ed04a, 0xffd84a, 0xff5a48];
 const HORNS: readonly Ink[] = [0xffd23c, 0xff5a4c, 0x5cd0ff, 0xff7ac8];
 /** A stall: an awning in stripes, and before it a table with round fruits on it and paper horns. */
-export function stall({ stage, onto }: Scene, site: Site) {
-  const { x: px, y: py, along, away, seed } = site;
+export function stall({ stage, onto }: Scene, { x: px, y: py, along, away, seed }: Stand) {
   const [x, y] = onto(px, py);
   if (isGone(stage) || !stage.sees(x, y, 8)) return;
   const { wide, tall } = stage;

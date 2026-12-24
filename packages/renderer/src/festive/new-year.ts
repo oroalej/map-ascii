@@ -139,14 +139,17 @@ export function newYear(): Festivity {
       if (lit || doings.scraps > 0.2) seen.push('new-year-string');
       if (zoom >= CLOSE.horns && doings.crowd > 0.1) seen.push('new-year-horns');
       if (zoom >= CLOSE.fruits && lit) seen.push('new-year-fruits');
-      if (zoom >= CLOSE.fruits && doings.stalls > 0.5 && near.some(isStall)) seen.push('new-year-stalls'); // prettier-ignore
+      const gathers = frame.season?.revels?.gathers?.some(({ at }) => isWithin(at, frame));
+      if (zoom >= CLOSE.fruits && doings.stalls > 0.5 && (gathers || near.some(isStall))) seen.push('new-year-stalls'); // prettier-ignore
       if (zoom >= CLOSE.fruits && doings.swept > 0 && doings.swept < 1) seen.push('new-year-sweepers'); // prettier-ignore
-      return near.length ? seen : [];
+      return near.length || gathers ? seen : [];
     },
     clear: () => visitor.clear(),
   };
 }
 
+const isWithin = ([lng, lat]: LngLat, { bounds: [west, south, east, north] }: FestiveFrame) =>
+  lng > west && lng < east && lat > south && lat < north;
 /** Whether somebody was clicked who has nothing else to say: anyone on foot but a vendor. */
 const blows = ({ agent }: FestiveClick) => agent?.kind === 'person' && !agent.peddler && !agent.event && !agent.work; // prettier-ignore
 /** Streets and what is open beside them; and grass in the dark, for by day chickens are fed there. */
