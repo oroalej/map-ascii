@@ -1,7 +1,7 @@
 /** New Year's Eve in the streets: who is out where, and what they let off, by the hour (clock.ts). */
 import { sample } from '../../life/random';
 import { isGone } from '../../scenes/people';
-import type { Stage } from '../../scenes/stage';
+import { On, type Ink, type Stage } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
 import { HUES, type Shot } from './bursts';
 import type { Doings } from './clock';
@@ -83,6 +83,8 @@ export function family({ stage, doings, frame, onto, called }: Scene, site: Site
     else if (act === 'string') string(stage, own, fx, fy, along, age);
   }
   if (isGone(stage)) return;
+  const sparkles = streets >= 0.05 && frame.night >= 0.4;
+  if (stage.wide > DOTS) return dots(stage, site, x, y, sparkles);
   const count = shared ? 8 : 3 + (seed % 3);
   const people = table
     ? [...gathered(seed, 3, x, y, away, 1.9, 0.9), ...gathered(seed + 5, 2, x, y, away + Math.PI, 2, 0.7)] // prettier-ignore
@@ -90,12 +92,37 @@ export function family({ stage, doings, frame, onto, called }: Scene, site: Site
   for (const one of people) member(stage, one, mood);
   if (call > 0) rings(stage, x, y, frame.time, call);
   // Children draw circles of light, whatever else goes on.
-  if (streets < 0.05 || frame.night < 0.4) return;
+  if (!sparkles) return;
   for (const { x: cx, y: cy, angle, own: mine, child } of people)
     if (child && sample(mine, 0, 326) < 0.35 + streets * 0.5) {
       const reach = 0.9 + stage.wide * 0.9;
       sparkler(stage, mine, cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
     }
+}
+
+/** From farther up than this, m a character, each of them is one, and hardly moves. */
+const DOTS = 2.4;
+const SHIRTS = [0xffffff, 0xe8604a, 0x5f9ae0, 0xf2d24a, 0x6fc07a, 0xf08fb0] as const;
+type Dot = { dx: number; dy: number; own: number; ink: Ink };
+const known = new WeakMap<Site, readonly Dot[]>();
+/** There are hundreds of them on the screen then, so where each stands is remembered. */
+function dots(stage: Stage, site: Site, x: number, y: number, sparkles: boolean) {
+  let all = known.get(site);
+  if (!all) {
+    const { seed, away, shared } = site;
+    all = gathered(seed, shared ? 5 : 3, 0, 0, away, 2.4, shared ? 1.6 : 1.2).map(
+      ({ x: dx, y: dy, own }) => ({ dx, dy, own, ink: SHIRTS[own % SHIRTS.length]! }),
+    );
+    known.set(site, all);
+  }
+  for (const { dx, dy, ink } of all) {
+    const [col, row] = [Math.floor((x + dx) / stage.wide), Math.floor((y + dy) / stage.tall)];
+    // The ground is clear beside them, or they would be lost among roofs.
+    for (const by of [col - 1, col + 1]) if (stage.isFree(by, row)) stage.clear(by, row, On.land);
+    stage.set(col, row, 'o', ink, On.land);
+  }
+  const { dx, dy, own } = all[0]!;
+  if (sparkles && own % 5 < 3) sparkler(stage, own, x + dx - stage.wide, y + dy);
 }
 
 /** How long a string laid out in a street is, m. */

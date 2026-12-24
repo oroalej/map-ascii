@@ -198,6 +198,8 @@ function climb(stage: Stage, { age, rise, id, radius }: Shot, x: number, y: numb
 const GRAYS = Array.from({ length: 12 }, (_, i) => mix(0x3c4250, 0x7c8494, i / 11));
 /** and its characters, from dense to thin. */
 const PUFF = '%o%:;:,.';
+/** Where it is no thicker than this, not even the thickest of its clumps shows. */
+const THIN = 0.088;
 /** The smoke it leaves: soft clumps that spread and go with the wind, lit by whatever goes off near. */
 export function haze(
   stage: Stage,
@@ -230,9 +232,11 @@ export function haze(
       const u = (col + 0.5) * wide - cx;
       const off = (u * u + v * v) / (size * size);
       if (off >= 1) continue;
+      const most = thick * (1 - off);
+      if (most < THIN || stage.taken(col, row)) continue;
       const puff = billows(u / clump + own + 40, v / clump + own + 40 - share * 1.5);
-      const dense = thick * (1 - off) * (0.35 + 1.5 * (puff - 0.25)) - 0.13;
-      if (dense <= 0 || stage.taken(col, row)) continue;
+      const dense = most * (0.35 + 1.5 * (puff - 0.25)) - 0.13;
+      if (dense <= 0) continue;
       const glyph = PUFF[Math.min(PUFF.length - 1, Math.floor((1 - clamp(dense * 2.2)) * PUFF.length + stage.grain(col, row, 9)))]!; // prettier-ignore
       stage.set(col, row, glyph, GRAYS[Math.floor(clamp(dense * 1.8) * 11)]!);
     }
