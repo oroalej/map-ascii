@@ -21,16 +21,18 @@ import {
   type Way,
 } from './service-roads';
 import type { Mover, TileLife } from './simulate';
-import { VEHICLES, type ServiceCraft } from './vehicles';
+import { VEHICLES, type EmergencyCraft, type ServiceCraft } from './vehicles';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 
 export type ServiceOrder = {
   /** Stable for as long as it is the same job; one vehicle to an id. */
   id: string;
-  craft: ServiceCraft | 'truck';
+  craft: ServiceCraft | EmergencyCraft | 'truck';
   paint: number;
   /** Decides whatever is left to chance about it. */
   seed: number;
+  /** It comes with its siren on (`isUrgent`), until it is let go at a stop, called off, or leaves. */
+  siren?: true;
   /**
    * Where to stop next, asked when it comes in, after each stop, and again where it could not stop as
    * told. Without a place it drives on and is asked again a moment later; `done` has it leave. When
@@ -117,6 +119,8 @@ export const SERVICE = Object.freeze({
    * one that comes straight through a crossroads can't stop at the first curb after it any more.
    */
   pace: [4, 4.4],
+  /** The same with its siren on, until it is so near its curb, m, that it has to be able to stop there. */
+  urgent: { pace: [9, 10], until: 35 },
   /** It looks for a way in every so many s, at so many streets each time, for so long at most. */
   entry: { every: 0.5, ways: 16, within: 30 },
   /** So far outside the view, m, nothing moves any more (`STEP_MARGIN_M`, life/simulate.ts). */
@@ -212,6 +216,8 @@ type Job = ServiceRun & {
   pulling?: number;
   /** An open-ended stop that has ended, whether or not it stands there yet. */
   released?: boolean;
+  /** It had its siren on, and no longer needs it. */
+  quiet?: true;
   /** It makes no more stops, and leaves; `no-way`, as it could not get to where it was to go. */
   leaving?: 'done' | 'no-way';
   /** The way it has planned, and where on it it is. */
@@ -506,9 +512,10 @@ export class ServiceVehicles {
 
   /** One on that place of a street, before it is among the traffic. */
   private driverAt(job: Job, { street, at }: Place): Mover | undefined {
-    const { craft, paint, id, seed } = job.order,
+    const { craft, paint, id } = job.order,
       { life, code, length } = street,
-      back = !!(code & 1);
+      back = !!(code & 1),
+      speed = this.paceOf(job) * life.perMeter;
     return life.placeSeed(
       {
         service: { id },
@@ -518,8 +525,10 @@ export class ServiceVehicles {
         dir: back ? -1 : 1,
         from: 0,
         d: 0,
-        speed: between(random((seed ^ SALT) >>> 0), SERVICE.pace) * life.perMeter,
-        v: 0,
+        speed,
+        // On a call it is under way already.
+        ...(job.order.siren && { siren: 'on' as const }),
+        v: job.order.siren ? speed : 0,
         paint,
         lane: 0,
         pause: 0,
@@ -528,10 +537,27 @@ export class ServiceVehicles {
         y: 0,
         hx: 1,
         hy: 0,
-        routing: { seed: hashString(`${id}/${seed}`), turns: 0 },
+        routing: { seed: hashString(`${id}/${job.order.seed}`), turns: 0 },
       },
       (back ? length - at : at) * life.perMeter,
     );
+  }
+  /** How fast it drives where nothing keeps it, m/s. */
+  private paceOf(job: Job): number {
+    const { order, quiet, goal } = job;
+    const fast =
+      order.siren && !quiet && !(goal && (this.wayLeft(job) ?? Infinity) < SERVICE.urgent.until);
+    return between(random((order.seed ^ SALT) >>> 0), fast ? SERVICE.urgent.pace : SERVICE.pace);
+  }
+  /** Its siren goes with what it is at. */
+  private sound(job: Driving) {
+    const { mover: m, life } = job;
+    if (!job.order.siren || (job.quiet && !m.siren)) return;
+    if (job.quiet) {
+      delete m.siren;
+      delete m.creep;
+    } else m.siren = job.standing === undefined ? 'on' : 'stands';
+    m.speed = this.paceOf(job) * life.perMeter;
   }
   /** Whether one could come in there now: in a tile with room for it, and with nobody to see it. */
   private unseen(life: TileLife, m: Mover, view: LifeViewContext): boolean {
@@ -565,6 +591,10 @@ export class ServiceVehicles {
   }
 
   private drive(job: Driving, dt: number, view: LifeViewContext, moved: boolean) {
+    this.goOn(job, dt, view, moved);
+    if (this.jobs.has(job.id)) this.sound(job);
+  }
+  private goOn(job: Driving, dt: number, view: LifeViewContext, moved: boolean) {
     const { life, mover: m } = job;
     if (this.world.held(m)) return;
     if (this.gone(job, dt, view)) return;
@@ -641,6 +671,7 @@ export class ServiceVehicles {
       if (service && job.standing < job.stop!.seconds && !job.released) return true;
       scenes.driveOn(m);
       job.made++;
+      job.quiet = true;
       this.settle(job);
       return true;
     }
@@ -668,6 +699,7 @@ export class ServiceVehicles {
     job.wait = SERVICE.ask;
   }
   private leave(job: Driving, how: NonNullable<Job['leaving']>) {
+    job.quiet = true;
     job.life.scenes.driveOn(job.mover);
     this.settle(job);
     job.leaving ??= how;

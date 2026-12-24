@@ -294,6 +294,8 @@ export function projectMover(
   if (m.roadBackoff !== undefined) preview.roadBackoff = m.roadBackoff;
   if (m.emergency) preview.emergency = m.emergency;
   if (m.service) preview.service = m.service;
+  if (m.siren) preview.siren = m.siren;
+  if (m.creep) preview.creep = m.creep;
   // A crew's stop goes along with its vehicle, and is known by the vehicle itself (`takeOver`).
   const stopped = m.service ? m : preview;
   if (m.curveLengthM !== undefined) preview.curveLengthM = m.curveLengthM;
