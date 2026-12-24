@@ -1258,6 +1258,17 @@ describe('buildTileGeometry', () => {
     expect(built(16, pond('natural=water')).shoreTrees).toHaveLength(SHORE_STRIDE);
     expect(built(16, pond('leisure=swimming_pool')).shoreTrees).toBeUndefined();
     expect(built(15, river).shoreTrees).toBeUndefined();
+    // Nor where traffic goes by.
+    const street = feature(2, { id: 'osm:way/4', class: 'road_minor' }, [
+      [
+        [900, 950],
+        [1200, 950],
+      ],
+    ]);
+    const busy = { map: layer([tree, river, street]) };
+    expect(
+      buildTileGeometry(busy, createIdRegistry(), { z: 16, x: 1, y: 1 }, 16).shoreTrees,
+    ).toBeUndefined();
   });
 
   it('adds no strips without a tile address or a width', () => {

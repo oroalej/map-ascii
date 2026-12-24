@@ -31,9 +31,9 @@ function field(river: River, from: number, to: number) {
 /** All of a square so many meters to every side of `HERE`. */
 const around = (far: number): LngLatBounds => [...placeAt(-far, far), ...placeAt(far, -far)];
 const allIn = (sites: WallowSites, bounds = around(180)) => sites.within(bounds, Infinity)!;
-function sitesOn(river: River, bounds?: LngLatBounds): Site[] {
+function sitesOn(river: River, bounds?: LngLatBounds, level = 0): Site[] {
   const sites = new WallowSites();
-  sites.update([river.tile]);
+  sites.update([river.tile], level);
   return allIn(sites, bounds);
 }
 /** How far down the river a place is, and to the right of its middle, m. */
@@ -190,4 +190,47 @@ it('waits for the tiles it needs to tell', () => {
   for (let i = 0; i < 30; i++) found ??= sites.within(around(180), 4);
   expect(found!.length).toBeGreaterThan(0);
   expect(found).toEqual(sitesOn(river));
+});
+
+it('lies in what water a low river has left, by its edge, and in no pool that a high one covers', () => {
+  const found = { [-1]: 0, [-0.5]: 0, 1: 0 };
+  let moved = 0;
+  for (const degrees of WAYS) {
+    const river = riverOn({ degrees });
+    river.tile.life.places = Float32Array.of(2000, 2000, PLACE_CODES.indexOf('farm'), 9000, 0);
+    const usual = sitesOn(river);
+    for (const level of [-1, -0.5, 1] as const) {
+      const drawn = river.landAt(level);
+      for (const { bathers, pool } of sitesOn(river, undefined, level)) {
+        found[level]++;
+        if (pool) {
+          const [east, south] = metersTo([pool.lng, pool.lat]);
+          for (let turn = 0; turn < 12; turn++) {
+            const way = (turn * Math.PI) / 6;
+            const at = [east + Math.cos(way) * pool.long, south + Math.sin(way) * pool.long];
+            expect(drawn(at[0]!, at[1]!)).toBe('grass');
+          }
+          continue;
+        }
+        for (const { lng, lat, way } of bathers) {
+          const [east, south] = metersTo([lng, lat]);
+          for (const far of [1.8, 0, -1.5])
+            expect(drawn(east + Math.cos(way) * far, south - Math.sin(way) * far)).toBe(
+              'water_river',
+            );
+          if (level > 0) continue;
+          const dry = Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).some(
+            (turn) => drawn(east + Math.cos(turn) * 4, south + Math.sin(turn) * 4) === 'river_bed',
+          );
+          expect(dry).toBe(true);
+          const [, right] = onRiver(degrees, { lng, lat });
+          if (HALF - Math.abs(right) > 5) moved++;
+        }
+      }
+    }
+    // And back again as they were.
+    expect(sitesOn(river)).toEqual(usual);
+  }
+  for (const count of Object.values(found)) expect(count).toBeGreaterThan(10);
+  expect(moved).toBeGreaterThan(5);
 });

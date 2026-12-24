@@ -112,6 +112,7 @@ const NOTHING: Wild = {};
 
 export class Hyacinths implements Troop {
   readonly today = true;
+  readonly afloat = true;
   private waters: Waters | undefined;
   private clumps: Clump[] = [];
   private cells = new Map<number, Cell>();

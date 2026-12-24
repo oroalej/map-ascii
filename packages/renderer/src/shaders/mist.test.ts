@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { classId } from '../classes';
 import { FixturePart } from '../life/fixtures';
 import { bootGlyphFragment } from './boot';
 import { glyphFragmentFor } from './glyph';
@@ -37,6 +38,12 @@ describe('mistOver', () => {
     );
     expect(body).toContain('i < 4');
     expect(body.match(/texelFetch/g)).toHaveLength(1);
+  });
+
+  it('lies on the water only: over the fields the fog has characters of its own', () => {
+    const lies = /bool mistLies\(int cls\) \{\n(.*)\n\}/.exec(glyphFragmentFor())![1]!;
+    expect(lies).toContain(`cls == ${classId('water_river')}`);
+    expect(lies).not.toContain('u_farmlandClass');
   });
 
   it('stays out of the shader until palay or mist is on screen', () => {

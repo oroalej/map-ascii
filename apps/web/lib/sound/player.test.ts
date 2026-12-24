@@ -101,7 +101,8 @@ it('ends the last answer of whoever answers again, also what of it has yet to so
   expect(sources).toHaveLength(8 + 40);
 });
 
-it('says nothing any more once it is ended while the sound was still being made', () => {
+/** A player whose sounds are only made once what is returned is called. */
+function slowly() {
   const ready: (() => void)[] = [];
   vi.stubGlobal(
     'Worker',
@@ -113,11 +114,27 @@ it('says nothing any more once it is ended while the sound was still being made'
     },
   );
   player = new Player(context as unknown as AudioContext);
+  return () => ready.forEach((made) => made());
+}
+
+it('says nothing any more once it is ended while the sound was still being made', () => {
+  const made = slowly();
   player.play('grumble', LEVEL, 0, 1, 1, undefined, player.answerOf('a'));
   player.play('grumble', LEVEL, 0, 1, 2, undefined, player.answerOf('b'));
   player.answerOf('a');
-  for (const made of ready) made();
+  made();
   expect(sources).toHaveLength(1);
+});
+
+it('drops a sound that took long to make, unless it is only due by then', () => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+  const made = slowly();
+  player.play('thunder', LEVEL, 5, 1, 1);
+  player.play('bark', LEVEL, 0, 1, 1);
+  now.mockReturnValue(3000);
+  made();
+  expect(sources.map(({ start }) => start.mock.calls[0]![0] as number)).toEqual([2]);
+  now.mockRestore();
 });
 
 it('brings in another take of a loop after a while', () => {

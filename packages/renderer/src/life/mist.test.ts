@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { mistAt, mistGlsl, mistPart, TRAIL, type TrailPoint } from './mist';
+import {
+  BANKS,
+  FOG_BANKS,
+  fogFrom,
+  LOW,
+  mistAt,
+  mistGlsl,
+  mistPart,
+  TRAIL,
+  type TrailPoint,
+} from './mist';
 import { SKY, type Meters } from './sky';
 
 const COLS = 110,
@@ -146,8 +156,74 @@ describe('the way of the cursor', () => {
   });
 });
 
+describe('the fog over the fields', () => {
+  const lay = FOG_BANKS;
+  /** More places than on the water, since its banks are larger. */
+  const fields: readonly Meters[] = Array.from({ length: 12 }, (_, i) => [i * 977, i * 1433]);
+  const covered = (amount: number, low = 1) =>
+    fields.reduce((sum, from) => sum + hidden(picture({ amount, lay, low }, from)), 0) /
+    fields.length;
+
+  it('hides most of the fields on a thick morning, and burns off to nothing', () => {
+    const shares = [0.72, 0.45, 0.2, 0.03, 0].map((amount) => covered(amount));
+    expect(shares[0]).toBeGreaterThan(0.65);
+    expect(shares[0]).toBeLessThan(0.92);
+    expect(shares[1]).toBeGreaterThan(0.4);
+    expect(shares[1]).toBeLessThan(0.7);
+    expect(shares[2]).toBeGreaterThan(0.15);
+    expect(shares[2]).toBeLessThan(0.45);
+    expect(shares[3]).toBeLessThan(0.05);
+    expect(shares[4]).toBe(0);
+  });
+
+  it('thins toward the edge of low ground, where it goes first', () => {
+    expect(covered(0.45, 0.5)).toBeLessThan(0.8 * covered(0.45));
+  });
+
+  it('opens in holes that only grow: what is still hidden was so before', () => {
+    const [before, after] = [0.6, 0.3].map((amount) => picture({ amount, lay }, [977, 1433]));
+    expect(hidden(after!)).toBeGreaterThan(0.05);
+    const fresh = after!
+      .join('')
+      .split('')
+      .filter((glyph, i) => glyph !== ' ' && before!.join('')[i] === ' ');
+    expect(fresh).toEqual([]);
+  });
+
+  it('is of the same characters, and creeps without a jump where the sky comes round again', () => {
+    const glyphs = new Set(picture({ amount: 0.6, lay }, [977, 1433]).join('').replaceAll(' ', ''));
+    expect([...glyphs].filter((glyph) => !'"\'(),-.=~'.includes(glyph))).toEqual([]);
+    const there = mistAt([1234, 567], [0, 0], 0.5, lay);
+    expect(mistAt([1234, 567], [SKY.wrap, SKY.wrap], 0.5, lay)).toBeCloseTo(there, 6);
+  });
+
+  it('gives way to the cursor as the river’s does', () => {
+    const way = (age: number): TrailPoint[] => [
+      [...at(30, 25), age, -21],
+      [...at(80, 25), age, 21],
+    ];
+    const across = (trail: TrailPoint[]) =>
+      picture({ amount: 1, trail, lay }, [300, 300])[25]!.slice(32, 78);
+    const left = (trail: TrailPoint[]) => across(trail).replaceAll(' ', '').length;
+    expect(left([])).toBeGreaterThan(30);
+    expect(left(way(TRAIL.open))).toBe(0);
+    expect(across(way(TRAIL.gone))).toBe(across([]));
+  });
+
+  it('is only its banks from afar, and none from farther still', () => {
+    expect(fogFrom(0.5)).toEqual({ lay, left: 1, reach: LOW.most * 0.5 });
+    expect(fogFrom(3)).toMatchObject({ lay, left: 1, reach: LOW.reach });
+    expect(fogFrom(8).left).toBe(1);
+    expect(fogFrom(8).lay.share).toBeGreaterThan(lay.share);
+    expect(fogFrom(12).left).toBeLessThan(0.5);
+    expect(fogFrom(20).left).toBe(0);
+  });
+});
+
 it('looks at no noise and no way in the shader without mist or a way', () => {
-  expect(mistGlsl).toContain('float lies = u_mist > 0.0 ? mistAt(meters) : -1.0;');
-  expect(mistGlsl).toContain('i < u_trailCount');
-  expect(mistGlsl).toContain(`uniform vec4 u_trail[${TRAIL.most}];`);
+  for (const glsl of [mistGlsl(BANKS), mistGlsl(FOG_BANKS)]) {
+    expect(glsl).toContain('float lies = u_mist > 0.0 ? mistAt(meters) : -1.0;');
+    expect(glsl).toContain('i < u_trailCount');
+    expect(glsl).toContain(`uniform vec4 u_trail[${TRAIL.most}];`);
+  }
 });

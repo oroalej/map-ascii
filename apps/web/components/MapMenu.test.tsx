@@ -147,10 +147,14 @@ const mediaChanged = (next: Partial<typeof media>) =>
     Object.assign(media, next);
     for (const changed of mediaListeners) changed();
   });
+/** Whether it is dark on the map. */
+let dark = true;
+const darkListeners = new Set<() => void>();
 const pointerDown = (target: Element) =>
   act(() => void target.dispatchEvent(new Event('pointerdown', { bubbles: true })));
 
 beforeEach(() => {
+  dark = true;
   media = { width: DESKTOP, low: false, reduced: false, mouse: true };
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -180,9 +184,13 @@ beforeEach(() => {
   useAtlasStore.setState({ ...initialAtlasState(), camera: { lng: 0, lat: 0, zoom: 19 } });
   useAtlasInstance.setState({
     atlas: {
-      on: () => () => {},
+      on: (event: string, changed: () => void) => {
+        if (event === 'darkchange') darkListeners.add(changed);
+        return () => darkListeners.delete(changed);
+      },
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
       isShowering: () => false,
+      isDark: () => dark,
       stopProcession,
     } as unknown as Atlas,
   });
@@ -282,6 +290,12 @@ it('switches the flashlight with F too, open or closed, where a mouse can carry 
   press('f');
   act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 17 } }));
   expect(described(button('Flashlight'))).toBeUndefined();
+  dark = false;
+  act(() => darkListeners.forEach((changed) => changed()));
+  expect(described(button('Flashlight'))).toBe(
+    'The flashlight shines after dark, for example at 22:00.',
+  );
+  expect(button('Flashlight').disabled).toBe(false);
   mediaChanged({ mouse: false });
   expect(described(button('Flashlight'))).toBe('The flashlight needs a mouse.');
   press('f');
@@ -545,6 +559,7 @@ it('names a passing shower under the live wind only', async () => {
       },
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
       isShowering: () => showering,
+      isDark: () => true,
       stopProcession,
     } as unknown as Atlas,
   });
