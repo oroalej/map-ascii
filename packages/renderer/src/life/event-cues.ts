@@ -7,6 +7,7 @@ import type { DialogueChoice, DialogueOccasion, EmojiMood } from '@atlas/shared'
 import { eventActor } from './event-actors';
 import type { EmojiCue } from './emoji';
 import type { SpeechCue } from './moments';
+import { ProcessionGlyph } from './procession-glyphs';
 import type { VisibleAgent } from './simulate';
 
 export const EVENT_CUES = {
@@ -92,6 +93,8 @@ export function assignEventCues(
   const total = moods.reduce((sum, m) => sum + m.weight, 0);
   for (const agent of agents) {
     if (agent.kind !== 'person' || agent.prop || agent.aboard || agent.vehicle) continue;
+    // An image on its andas counts as an actor, but it is not one of the people.
+    if (agent.glyph === ProcessionGlyph.andas) continue;
     const key = keyOf(agent);
     if (key === undefined) continue;
     const offset = (hash(key, 0) % 1000) / 1000;

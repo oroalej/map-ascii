@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { assignEventCues, EVENT_CUES, EVENT_MOODS, eventCheers } from './event-cues';
 import { identifyEventActor } from './event-actors';
+import { ProcessionGlyph } from './procession-glyphs';
 import type { VisibleAgent } from './simulate';
 
 const people = (n: number) =>
@@ -56,6 +57,12 @@ it('leaves objects, crews, vehicles and unidentified people alone, and respects 
     identifyEventActor({ kind: 'person', lng: 0, lat: 0, flap: 0, aboard: true }, 'b'),
     identifyEventActor({ kind: 'vehicle', lng: 0, lat: 0, flap: 0, vehicle: 'car' }, 'c'),
     { kind: 'person', lng: 0, lat: 0, flap: 0 },
+    // The images themselves.
+    ...Array.from(
+      { length: 8 },
+      (_, i) =>
+      identifyEventActor({ kind: 'person', lng: 0, lat: 0, flap: 0, glyph: ProcessionGlyph.andas }, `d${i}`), // prettier-ignore
+    ),
   ];
   for (let clock = 0; clock < 600; clock += 1)
     assignEventCues(others, 'parade', clock, { cheers: ['cheer-a'], emoji: true });
