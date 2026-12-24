@@ -6,7 +6,10 @@ import { LanguageCode, localizedText, Source } from './schemas';
 export const DialogueKind = z.enum(['greet', 'talk', 'ball', 'look', 'cheer']);
 export const DialogueOccasion = z.enum(['procession', 'parade', 'fluvial', 'mass']);
 export type DialogueOccasion = z.infer<typeof DialogueOccasion>;
-/** What people call out about in a season, where the events have their `occasions`. */
+/**
+ * What people call out about in a season, where the events have their `occasions`; `salute` is what an
+ * officer of a parade calls to their own.
+ */
 export const FestiveTopic = z.enum([
   'carols',
   'dawn-mass',
@@ -17,6 +20,7 @@ export const FestiveTopic = z.enum([
   'undas',
   'fiesta',
   'carnival',
+  'salute',
 ]);
 export type FestiveTopic = z.infer<typeof FestiveTopic>;
 export const DialogueDelivery = z.enum(['exchange', 'utterance']);
