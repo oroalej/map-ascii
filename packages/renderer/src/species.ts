@@ -217,8 +217,8 @@ export type TreeThere = {
   named: boolean;
   kind?: TreeKind;
   now: KindNow;
-  /** Its trunk, and how far it reaches and how high it is, m. */
-  stands?: { at: readonly [number, number]; radius: number; high: number };
+  /** Its trunk, how far it reaches and how high it is, m, and whether it is a palm. */
+  stands?: { at: readonly [number, number]; radius: number; high: number; palm: boolean };
 };
 export function treeAt(
   tiles: readonly TreeTile[],
@@ -234,7 +234,7 @@ export function treeAt(
     for (let i = records.length - TREE_STRIDE; i >= 0 && !there; i -= TREE_STRIDE) {
       if (Math.hypot(records[i]! - x, records[i + 1]! - y) > 1.15 * records[i + 2]!) continue;
       const seed = records[i + 4]!;
-      const { kind } = treeLook(city, seed, records[i + 5]!);
+      const { look, kind } = treeLook(city, seed, records[i + 5]!);
       there = {
         seed,
         named: city.kinds.length > 0,
@@ -244,6 +244,7 @@ export function treeAt(
           at: tileToLngLat(tile, { x: records[i]!, y: records[i + 1]! }),
           radius: records[i + 2]! * metersPerUnit(tile),
           high: records[i + 3]!,
+          palm: TREE_LOOKS[look] === 'palm',
         },
       };
     }

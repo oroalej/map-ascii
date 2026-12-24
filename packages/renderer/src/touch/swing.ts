@@ -41,8 +41,10 @@ export function swingUniforms(
     const [x, y] = [col * view.cellDev.w - grid.shiftX, row * view.cellDev.h - grid.shiftY];
     const { radius } = crown;
     const falls = ratio * crown.high;
-    const off = falls * CAST.crown[0] * perMeter;
-    const long = Math.hypot(radius, CAST.crown[1] * falls);
+    // As it is cast: all of a palm's leaves are at its top.
+    const [middle, deep] = crown.palm ? CAST.palm : CAST.crown;
+    const off = falls * middle * perMeter;
+    const long = Math.hypot(radius, deep * falls);
     u_swings.push(x + fallX * off, y + fallY * off, long * perMeter, radius * perMeter);
     const far = Math.min(
       Math.max(FAR.meters * perMeter, FAR.characters * wide),

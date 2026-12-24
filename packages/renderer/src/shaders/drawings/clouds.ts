@@ -79,13 +79,17 @@ vec4 castAt(vec2 at) {
 }
 float shadeAt(vec2 at, vec2 meters, float dice) {
   float moving = texelFetch(u_shade, ivec2(gl_FragCoord.xy), 0).r;
-  float still = 0.0;
-  if (u_dark.y > 0.0) at -= leanAt(at, meters, castAt(at).g);
+  if (u_dark.y <= 0.0) return moving * u_dark.x;
+  float own = 0.0, wide = 0.0;
+  at -= leanAt(at, meters, castAt(at).g);
   for (int i = 0; i < 6; i++) {
-    still += castAt(at + (vec2(i % 2, i / 2) - vec2(0.5, 1.0)) * u_box * 1.5 / vec2(2.0, 3.0)).b / 6.0;
+    vec2 off = (vec2(i % 2, i / 2) - vec2(0.5, 1.0)) * u_box / vec2(2.0, 3.0);
+    own += castAt(at + off).b / 6.0;
+    wide += castAt(at + 1.5 * off).b / 6.0;
   }
   // Leaves have no edge: as they stir, the characters there come and go one by one, not by the row.
-  still += (dice - 0.5) * still * (1.0 - still);
+  // Only past the edge: a trunk's is thinner than a character, and would come apart.
+  float still = max(own, wide + (dice - 0.5) * wide * (1.0 - wide));
   return max(moving * u_dark.x, still * u_dark.y);
 }
 void main() {

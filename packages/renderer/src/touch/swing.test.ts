@@ -35,6 +35,8 @@ it('says where the shadow of the crown lies, not the click, and swings it by les
   );
   expect(u_swings.slice(4).every((n) => n === 0)).toBe(true);
   expect(u_swung.slice(0, 2)).toEqual([expect.closeTo(12), expect.closeTo(12)]);
+  const palm = shaken({ crown: { at: [50, 60], radius: 3, high: 10, palm: true } });
+  expect(swingUniforms([palm], at, [-1, 0, 1], 10, 8).u_swings[0]).toBeCloseTo(95 - 88);
   const small = shaken({ crown: { at: [50, 60], radius: 1, high: 3 } });
   expect(swingUniforms([small], at, [-1, 0, 1], 10, 8).u_swung[0]).toBeCloseTo(4);
 });

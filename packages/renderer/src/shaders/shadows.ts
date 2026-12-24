@@ -28,8 +28,9 @@ export const CAST = {
   tip: 0.35,
   /** How far a wall darkens the ground at its foot, by its height, m. */
   foot: [0.22, 0.5, 1.7],
-  /** Leaves: crown middle by the tree's height, half a crown's depth, and a palm's middle. */
-  crown: [0.68, 0.24, 0.88],
+  /** Leaves, by the tree's height: a crown's middle and half its depth, and a palm's. */
+  crown: [0.68, 0.24],
+  palm: [0.88, 0.06],
   /** A leaf's blur where the shadow starts, and for each m from it, m. */
   blur: [0.05, 0.012],
   /** What a crown without a leaf still shades. */
@@ -127,9 +128,9 @@ void main() {
     vec4 now = treeNow(is.y, seed);
     float leaves = max(now.y, now.x);
     float ratio = min(u_fall.z, u_reach / high);
-    float mid = high * (palm ? ${float(CAST.crown[2])} : ${float(CAST.crown[0])}) * ratio;
+    float mid = high * (palm ? ${float(CAST.palm[0])} : ${float(CAST.crown[0])}) * ratio;
     // A round crown's shadow is as much longer as the sun is low; a palm's fronds lie flat.
-    float half_ = length(vec2(radius, (palm ? 0.06 : ${float(CAST.crown[1])}) * high * ratio));
+    float half_ = length(vec2(radius, (palm ? ${float(CAST.palm[1])} : ${float(CAST.crown[1])}) * high * ratio));
     v_long = vec4(mid, half_, radius, high);
     float turn = float(seed >> 10u & 255u) * 0.0245437;
     v_turn = vec2(cos(turn), sin(turn));
