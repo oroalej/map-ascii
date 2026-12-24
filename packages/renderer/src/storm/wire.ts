@@ -11,7 +11,7 @@ import type { StreetTile } from '../power/block';
 import { between, faded } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
 import type { Sight, SightScene } from './sights';
-import { along, stretches, type Meters } from './street';
+import { along, inView, stretches, type Meters } from './street';
 
 type LngLat = readonly [number, number];
 
@@ -22,16 +22,23 @@ export const WIRE = {
   out: { share: 0.75, least: 2.6, most: 3.8 },
   /** From this zoom on. */
   zoom: 17.8,
-  /** As it falls it swings so many m to either side at first, so many times a second, and is still after so long, s. */
-  whip: { reach: 3.6, rate: 1.7, seconds: 1.9 },
-  /** How far it jerks when it spits, m, and for how long, s. */
-  jerk: { reach: 0.9, rate: 7, seconds: 0.55 },
-  /** A spark runs down it so fast, m/s, so many characters long, and then flies off its end for so long, s, so far, m. */
+  /**
+   * As it falls it swings so many m to either side at first, so many times a second, and is still
+   * after so long, s. At a swing its bright end passes a place twice, which is as often as any may
+   * light up in a second.
+   */
+  whip: { reach: 4, rate: 0.6, seconds: 1.9 },
+  /** When it spits it jerks to one side and back, once: so far, m, before it slackens, and for so long, s. */
+  jerk: { reach: 2.4, rate: 0.9, seconds: 0.55 },
+  /**
+   * A spark runs down it so fast, m/s, so many characters long. Then sparks fly off its end for so
+   * long, s, from so near to so far, m, spread out so wide, radians: ahead, where it doesn't jerk.
+   */
   runs: 24,
   tail: 4,
-  burst: { seconds: 0.6, sparks: 9, reach: 2.6 },
-  /** How often its end takes another shape, times a second (at most two of those are brighter), and how far it lights the ground in the dark, m. */
-  flickers: 4,
+  burst: { seconds: 0.6, sparks: 9, from: 0.9, reach: 2.6, fan: 2.6 },
+  /** How often its end takes another shape, times a second, and how far it lights the ground in the dark, m. */
+  flickers: 2,
   glow: 2.7,
   /** The crew takes it in between these moments, s after the truck stopped, in so many pulls. */
   hauled: { from: SHIFT.up, to: SHIFT.folds - 1.5, pulls: 7 },
@@ -39,6 +46,8 @@ export const WIRE = {
   gone: 0.8,
 } as const;
 
+/** That much, in degrees, is more than it is long. */
+const BESIDE = 2e-4;
 const COPPER = { day: 0xff4a1c, night: 0xf2683a } as const;
 const BLUE = [0xffffff, 0xbfe4ff, 0x74b6ff, 0x3f78d8] as const;
 
@@ -148,29 +157,36 @@ type Now = {
   dead: boolean;
 };
 
+/** How far its end is off to a side `age` s after it began to swing, m. */
+const swing = ({ reach, rate, seconds }: (typeof WIRE)['whip' | 'jerk'], age: number) =>
+  age >= 0 && age < seconds
+    ? reach * (1 - age / seconds) ** 2 * Math.sin(2 * Math.PI * rate * age)
+    : 0;
+
 const draw =
   (wire: FallenWire, seed: number, { fell, spat, share, dead }: Now) =>
   ({ wide, tall, night, mark }: Pen) => {
     const { whip, jerk, runs, tail, burst, flickers, glow } = WIRE;
-    const swing = (reach: number, rate: number, age: number, seconds: number) =>
-      age < seconds ? reach * (1 - age / seconds) ** 2 * Math.sin(2 * Math.PI * rate * age) : 0;
-    const aside =
-      swing(whip.reach, whip.rate, fell, whip.seconds) +
-      (dead ? 0 : swing(jerk.reach, jerk.rate, spat, jerk.seconds));
+    // Since the spark that ran down it has flown off its end, s: then it jerks.
+    const flown = dead ? Infinity : spat - wire.length / runs;
+    const aside = swing(whip, fell) + swing(jerk, flown);
     const points = curveOf(wire, seed, share, aside);
     const line = strokes(points, wide, tall);
-    const end = points.at(-1)!;
-    const [ex, ey] = [end[0] / wide, end[1] / tall];
+    const placed = ([east, south]: Meters) => [east / wide, south / tall] as const;
+    const [ex, ey] = placed(points.at(-1)!);
+    // Its light and the sparks stay there when it jerks, or places near it would flash.
+    const rest = aside ? curveOf(wire, seed, share, 0) : points;
+    const [rx, ry] = placed(rest.at(-1)!);
     const dark = night >= 0.5;
-    if (dark && !dead) {
+    const falls = fell < whip.seconds;
+    if (dark && !dead && !falls) {
       // The ground round its end is lit by it.
       const [across, down] = [Math.ceil(glow / wide), Math.ceil(glow / tall)];
-      const bright = spat < 1 ? 2 : 3;
       for (let y = -down; y <= down; y++)
         for (let x = -across; x <= across; x++) {
           const far = Math.hypot(x * wide, y * tall) / glow;
           if (far >= 1 || (x + y) % 2) continue;
-          mark(far < 0.55 ? ':' : '.', ex + x, ey + y, faded(BLUE[bright], far < 0.55 ? 0 : 1), true); // prettier-ignore
+          mark(far < 0.55 ? ':' : '.', rx + x, ry + y, faded(BLUE[3], far < 0.55 ? 0 : 1), true);
         }
     }
     // Nothing right beside it, or it would be lost among the waves and the marks of the road.
@@ -186,25 +202,27 @@ const draw =
       else mark(glyph, col, row, dark ? COPPER.night : COPPER.day, dark);
     });
     if (dead) return;
-    const flown = (spat - wire.length / runs) / burst.seconds;
-    if (flown >= 0 && flown < 1)
+    const gone = flown / burst.seconds;
+    if (gone >= 0 && gone < 1) {
+      const [a, b] = rest.slice(-2) as [Meters, Meters];
+      const ahead = Math.atan2(b[1] - a[1], b[0] - a[0]);
       for (let i = 0; i < burst.sparks; i++) {
-        const way = ((i + sample(seed, i, 43)) / burst.sparks) * 2 * Math.PI;
-        const off = Math.max(burst.reach, 3 * wide) * (0.35 + 0.65 * sample(seed, i, 44)) * Math.sqrt(flown); // prettier-ignore
-        const step = Math.min(2, Math.floor(flown * 3));
-        mark('*+.'[step]!, ex + (Math.cos(way) * off) / wide, ey + (Math.sin(way) * off) / tall, BLUE[step + 1]!, true); // prettier-ignore
+        const way = ahead + ((i + sample(seed, i, 43)) / burst.sparks - 0.5) * burst.fan;
+        const far = Math.max(burst.reach, 3 * wide) * (0.5 + 0.5 * sample(seed, i, 44));
+        const off = burst.from + Math.max(0, far - burst.from) * Math.sqrt(gone);
+        const step = Math.min(2, Math.floor(gone * 3));
+        mark('*+.'[step]!, rx + (Math.cos(way) * off) / wide, ry + (Math.sin(way) * off) / tall, BLUE[step + 1]!, true); // prettier-ignore
       }
-    // It never quite goes out, and never keeps still.
-    const shape = Math.floor(sample(seed, Math.floor(fell * flickers), 45) * 4);
+    }
+    // It never quite goes out, and takes another shape again and again, but not while it swings.
+    const swings = falls || flown < 1;
+    const shape = swings ? 0 : Math.floor(sample(seed, Math.floor(fell * flickers), 45) * 4);
     mark('*x+*'[shape]!, ex, ey, BLUE[shape === 0 ? 0 : 1], true);
-    for (const side of [-1, 1])
-      if (sample(seed, Math.floor(fell * flickers), 46 + side) < 0.6)
-        mark(side < 0 ? '<' : '>', ex + side, ey, BLUE[2], true);
   };
 
 export class Wire implements Sight {
-  /** Since when the crew is at it, by Life's clock, s, and at which line. */
-  private worked: { id: number; since: number } | undefined;
+  /** For how long the crew has been at which line, s, and when that was last counted, by Life's clock. */
+  private worked: { id: number; seconds: number; at: number } | undefined;
 
   step({ now, time, camera, bounds, outage }: SightScene): readonly LiveTouch[] {
     const fault = outage?.fault;
@@ -212,12 +230,17 @@ export class Wire implements Sight {
       this.worked = undefined;
       return [];
     }
-    if (fault.tended && this.worked?.id !== outage!.id)
-      this.worked = { id: outage!.id, since: time };
+    if (this.worked?.id !== outage!.id)
+      this.worked = fault.tended ? { id: outage!.id, seconds: 0, at: time } : undefined;
+    if (this.worked) {
+      // Should they have to leave, it stays as it is.
+      if (fault.tended) this.worked.seconds += time - this.worked.at;
+      this.worked.at = time;
+    }
     const { at, wire } = fault;
-    const share = lyingStill(outage!, now, this.worked?.id === outage!.id ? time - this.worked.since : undefined); // prettier-ignore
-    if (share <= 0.03 || camera.zoom < WIRE.zoom || !inView(at, bounds)) return [];
-    const { since, spat = since } = fault;
+    const share = lyingStill(outage!, now, this.worked?.seconds);
+    if (share <= 0.03 || camera.zoom < WIRE.zoom || !inView(at, bounds, BESIDE)) return [];
+    const { since, spat = -Infinity } = fault;
     const fell = Math.max(0, now - since) / 1000;
     return [
       {
@@ -246,6 +269,3 @@ function lyingStill({ back }: Outage, now: number, worked: number | undefined) {
   const left = back === undefined ? 1 : 1 - (now - back) / (1000 * WIRE.gone);
   return Math.min(left, lying(worked));
 }
-/** Whether any of it may be there: that much, in degrees, is more than it is long. */
-const inView = ([lng, lat]: LngLat, [west, south, east, north]: SightScene['bounds']) =>
-  lng > west - 2e-4 && lng < east + 2e-4 && lat > south - 2e-4 && lat < north + 2e-4;

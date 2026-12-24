@@ -1,5 +1,6 @@
 /** The streets round a place, in meters east and south of it, for what a storm lays along them. */
 import { LifeLine } from '../life/geometry';
+import type { LngLatBounds } from '../life/procession';
 import type { StreetTile } from '../power/block';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
 
@@ -14,6 +15,13 @@ export function roundIt(tile: StreetTile['tile'], at: readonly [number, number],
   if (x < -far || y < -far || x > EXTENT + far || y > EXTENT + far) return undefined;
   return { unit, x, y };
 }
+
+/** Whether a place is in view, or no more than so many degrees outside it. */
+export const inView = (
+  [lng, lat]: readonly [number, number],
+  [west, south, east, north]: LngLatBounds,
+  beside: number,
+) => lng > west - beside && lng < east + beside && lat > south - beside && lat < north + beside;
 
 /** The stretches of the streets' middles that come within `reach` m of a place. */
 export function stretches(

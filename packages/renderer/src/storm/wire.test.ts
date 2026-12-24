@@ -135,6 +135,28 @@ describe('at a frame', () => {
     expect(line(9040, 9000)).not.toBe(line(9000));
   });
 
+  it('lights up no place more than twice a second, as it falls or when it spits', () => {
+    const sight = new Wire();
+    const ups = new Map<string, number[]>();
+    let before = new Set<string>();
+    for (let now = 0; now < 10_000; now += 33) {
+      const spat = now >= 6000 ? { spat: 6000 } : {};
+      const all = new Map<string, boolean>();
+      // The last one on a place is seen there. Whatever is white or blue shines, the wire itself does not.
+      for (const { glyph, across, down, color } of marks(sight, scene(now, { outage: outage(spat) }), 1)) // prettier-ignore
+        all.set(`${Math.round(across)} ${Math.round(down)}`, glyph !== ' ' && (color & 255) >= color >> 16); // prettier-ignore
+      const lit = new Set([...all].flatMap(([place, shines]) => (shines ? [place] : [])));
+      for (const place of lit)
+        if (!before.has(place)) ups.set(place, [...(ups.get(place) ?? []), now]);
+      before = lit;
+    }
+    expect(ups.size).toBeGreaterThan(20);
+    for (const [place, times] of ups)
+      times.slice(2).forEach((at, i) => expect(at - times[i]!, place).toBeGreaterThan(1000));
+    // Its end stays where it is but for that, and only takes another shape.
+    expect(WIRE.flickers / 2).toBeLessThanOrEqual(2);
+  });
+
   it('is all plain ASCII, and glows on the ground round its end only in the dark', () => {
     const [day, night] = [0, 1].map((dark) => marks(new Wire(), scene(5000, { outage: outage() }), dark)); // prettier-ignore
     expect(night!.length).toBeGreaterThan(day!.length + 8);
@@ -149,6 +171,18 @@ describe('at a frame', () => {
     expect(marks(sight, scene(29_000, { outage: outage({ tended: true }) }))).toEqual([]);
     expect(marks(new Wire(), scene(30_000, { outage: outage({}, 29_000) }))).toEqual([]);
     expect(marks(new Wire(), scene(5000))).toEqual([]);
+  });
+
+  it('stays as it is when they have to leave before it is all in', () => {
+    const sight = new Wire();
+    const at = (now: number, tended: boolean) => marks(sight, scene(now, { outage: outage({ tended }) })); // prettier-ignore
+    const long = at(10_000, false).length;
+    at(10_000, true);
+    const half = at(20_000, true).length;
+    expect(half).toBeLessThan(long);
+    const left = at(20_500, false).filter(({ color }) => color === 0xff4a1c).length;
+    expect(left).toBeGreaterThan(3);
+    expect(at(40_000, false).filter(({ color }) => color === 0xff4a1c)).toHaveLength(left);
   });
 
   it('is left out from afar and out of view', () => {
