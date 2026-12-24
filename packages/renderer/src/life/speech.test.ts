@@ -341,6 +341,13 @@ describe('speech visibility', () => {
       expect(f.readback.request).not.toHaveBeenCalled();
     }
   });
+  it('lets those speak under a name who go over it, as they are part of what happens there', () => {
+    const f = fixture();
+    f.frame.labelsCover = () => true;
+    f.frame.agents[0]!.stays = true;
+    f.controller.update(f.frame, 0);
+    expect(f.readback.request).toHaveBeenCalled();
+  });
   it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])('reserves two queue slots with %s reads pending', (size) => {
     const f = fixture();
     f.readback.size = size;

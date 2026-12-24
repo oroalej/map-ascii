@@ -724,6 +724,7 @@ const abreast: Beside[] = [];
 const vehicles: number[] = [];
 /** Those on foot who are there for a while: whose they are, and which instances of the frame's they are. */
 const folk: { id: number; from: number; end: number }[] = [];
+const lingers = (one: number) => folk.some(({ from, end }) => one >= from && one < end);
 /** The steam of damaged cars. */
 const vapor: number[] = [];
 /** What birds are drawn after. */
@@ -2877,6 +2878,8 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   if (glide)
     for (const body of [false, true])
       groups.push(kept.filter((one) => !stands[one] && solid[one] === body && !flies(one)));
+  // Those who are there for a while come last of the people: they are over the names as well.
+  if (glide && folk.length) groups[3]!.sort((a, b) => Number(lingers(a)) - Number(lingers(b)));
   // A vehicle that somebody has lifted is as high up as a bird, and as much over the names as others.
   groups.push(
     birds.filter((one) => !solid[one]),
@@ -3002,7 +3005,13 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }:
   const all = [...others, ...vehicles, ...birds, ...lifted, ...parked];
   sheet.gliding = { from, count: all.length };
   const spans = (...which: number[]) => which.map((group) => spanOf(groups, group));
-  sheet.prints = { under: spans(3, 5), over: spans(4, 6), parked: spans(7) };
+  const [afoot, flying] = spans(3, 5) as [Span, Span];
+  const last = afoot.end - others.filter(lingers).length;
+  sheet.prints = {
+    under: [{ from: afoot.from, end: last }, flying],
+    over: [{ from: last, end: afoot.end }, ...spans(4, 6)],
+    parked: spans(7),
+  };
   if (!all.length) return;
   // Front to back.
   const front = [lifted, birds, vehicles, still, others].flatMap((group) => [...group].reverse());
@@ -3031,7 +3040,7 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }:
 
 /**
  * Those that glide, over the printed map: their characters are in between the ground's. Vehicles go
- * `over` its names, all the others under them.
+ * `over` its names, and so do those who stay with some of them; all the others go under them.
  */
 export const printMoving: Printing = (gl, programs, frame, given, over) => {
   const info = programs.optional?.get('agents')?.info;

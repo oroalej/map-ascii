@@ -591,7 +591,7 @@ export class Crash {
       } else if (emoji && moods > 0) {
         const subject = agent.kind === 'vehicle' ? 'driver' : 'person';
         agent.emoji = {
-          ...{ id: bubble.id, subject, mood: bubble.mood },
+          ...{ id: bubble.id, subject, mood: bubble.mood, event: true },
           ...(WORDLESS.has(bubble.mood) && { wordless: true }),
         };
         moods--;

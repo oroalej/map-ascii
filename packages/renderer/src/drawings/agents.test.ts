@@ -430,7 +430,8 @@ it('prints over the map only those that glide, once their program has linked', (
         ? (...args: unknown[]) => void calls(args.at(-1))
         : (all as never)[name],
   });
-  const frame = frameOf([car(0, 0), agent(0, 6, {}), car(9, 0, { parked: true })]);
+  const passer = agent(0, 6, {});
+  let frame = frameOf([car(0, 0), passer, car(9, 0, { parked: true })]);
   const print = (over: boolean) => {
     drawMoving(counting, programs, targets, frame);
     calls.mockClear();
@@ -451,6 +452,16 @@ it('prints over the map only those that glide, once their program has linked', (
     { u_clears: false, u_paper: 'given', u_over: true, u_stands: true },
     { u_over: true, u_stands: false },
   ]);
+  // Those on foot at something that happens in the street go over them too, whoever comes first.
+  const there = agent(0, 9, { stays: true, inspectionId: 5 });
+  for (const all of [
+    [there, passer],
+    [passer, there],
+  ]) {
+    frame = frameOf([car(0, 0), ...all]);
+    expect(print(false)).toEqual([[1]]);
+    expect(print(true)).toEqual([[1], [1]]);
+  }
 });
 
 /** A vehicle that heads so many degrees clockwise from facing right. */

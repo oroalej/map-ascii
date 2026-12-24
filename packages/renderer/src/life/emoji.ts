@@ -95,6 +95,8 @@ export type EmojiCue = {
   bound?: string;
   /** It is about something that the words for such a mood know nothing of (works-cues.ts). */
   wordless?: true;
+  /** It belongs to something that happens: rather over one of the map's names than not to be seen. */
+  event?: true;
 };
 export type EmojiRequest = {
   owner: object;

@@ -27,9 +27,12 @@ export function parasolsOn(targets: object): Map<number, Parasol> {
   return found;
 }
 
-/** Whether someone goes over the map's names, not under them: vehicles do (drawings/agents.ts). */
-export const overNames = ({ kind, vehicle }: VisibleAgent) =>
-  kind === 'train' || (!!vehicle && kind !== 'boat');
+/**
+ * Whether someone goes over the map's names, not under them: vehicles do, and so do those on foot
+ * at something that happens in the street, as they are part of it (drawings/agents.ts).
+ */
+export const overNames = ({ kind, vehicle, stays }: VisibleAgent) =>
+  kind === 'train' || (!!vehicle && kind !== 'boat') || !!stays;
 /** Whether a name lies over whoever is at a point. */
 export function nameHides(point: readonly [number, number], frame: LifeSurfaceFrame): boolean {
   if (!frame.labelsCover(point)) return false;
