@@ -18,6 +18,7 @@ const SMALLEST = 18,
 /** How many of them have any, of all, at so many m a character: fewer from afar, or they would cover the city. */
 const SHARES = [
   [1.3, 0.42],
+  [2, 0.22],
   [3.4, 0.09],
   [5, 0.05],
   [7, 0],
@@ -96,7 +97,7 @@ export function houses(stage: Stage, { night, tiles, dark }: FestiveFrame, shows
       if (of[at + 3]! > share) continue;
       const x = onto.x + of[at]! * onto.by,
         y = onto.y + of[at + 1]! * onto.down;
-      if (!stage.sees(x, y, of[at + 2]!)) continue;
+      if (!stage.sees(x, y, of[at + 2])) continue;
       if (dark(places[i]!)) continue;
       path.length = 0;
       for (let v = starts[i]!; v < starts[i + 1]!; v++)

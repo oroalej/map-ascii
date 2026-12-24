@@ -30,7 +30,7 @@ export function streets(
   // From afar only some of them, or it would be all lights and no city.
   const far = wide >= FAR,
     farthest = wide >= 2 * FAR;
-  const share = farthest ? 0.45 : clamp(1.05 - wide / 9, 0.2, 0.75);
+  const share = farthest ? 0.45 : clamp(1.15 - wide / 3.2, 0.42, 0.75);
   // There are thousands of them, so they all share these.
   const bulbs: Bulbs = { night, own: 0, reach: 4 };
   const look: Glow = { night };
