@@ -17,24 +17,20 @@ import type { Programs } from './gpu-context';
 import type { Grid, GridPlacement, View } from './grid';
 import type { Sun } from './life/sun';
 import { optionalProgram } from './optional-programs';
-import { sunVector, type FrameLighting, type Weather } from './passes';
+import type { FrameLighting, Weather } from './passes';
 import type { ProgramInfo } from './program-info';
 import { COVERS, ROAD_IDS, roadPlace, UNDER_TREES, type RoadLayers } from './roads';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { castFragment, castVertex, LEAF, shadowFragment } from './shaders/shadows';
 import { speciesUniforms, type CityTrees } from './species';
+import { FALL, shadowFall } from './sunlight';
 import { woodsLattice } from './trees';
 
 export const SHADOWS = {
   /** The layer takes over from the cells between these zooms. */
   zoom: [15.4, 16.2],
-  /** The longest shadow, m, and the most of it to a m of height: a low sun's would hide the ground. */
+  /** The longest shadow, m. */
   reach: 40,
-  ratio: 1.3,
-  /** The sun gives none below the first of these altitudes, and all of it from the second. */
-  low: [2, 12],
-  /** The sun moves this far, in degrees, before they are drawn again. */
-  step: 0.5,
   /** What is left of the light in full shade: cool, by what the sky still gives. */
   tint: { dark: [0.31, 0.37, 0.55], light: [0.52, 0.57, 0.72] },
   /** The same on open ground, which gives back more of it than streets and roofs do. */
@@ -51,19 +47,6 @@ const ramp = ([from, to]: readonly [number, number], t: number) =>
 
 /** 0–1: how much of the shadows this layer draws at a camera zoom. */
 export const shadowStrength = (zoom: number): number => ramp(SHADOWS.zoom, zoom);
-
-/**
- * The way shadows fall over the ground (x east, y south), and how far to a meter of height; none
- * without a sun. In steps, so that they are drawn again every couple of minutes, not every second.
- */
-export function shadowFall(sun: Sun | null): [number, number, number] {
-  if (!sun || sun.altitude <= 0) return [0, 1, 0];
-  const [azimuth, altitude] = [sun.azimuth, sun.altitude].map(
-    (degrees) => Math.round(degrees / SHADOWS.step) * SHADOWS.step,
-  ) as [number, number];
-  const [x, y, tan] = sunVector({ azimuth, altitude });
-  return [-x, -y, Math.min(SHADOWS.ratio, 1 / tan)];
-}
 
 export type ShadowTarget = {
   width: number;
@@ -198,9 +181,12 @@ function shadowTarget(gl: GL, programs: Programs, { width, height }: View): Shad
 
 export type ShadowPrograms = { casts: ProgramInfo; composite: ProgramInfo };
 
+const castProgram = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'shadow-casts', castVertex, castFragment);
+
 /** Both programs, once they have linked; the first asks submit them one after the other. */
 export function shadowPrograms(gl: GL, programs: Programs): ShadowPrograms | undefined {
-  const casts = optionalProgram(gl, programs, 'shadow-casts', castVertex, castFragment);
+  const casts = castProgram(gl, programs);
   if (!casts) return undefined;
   const composite = optionalProgram(gl, programs, 'shadows', fullscreenVertex, shadowFragment);
   return composite && { casts, composite };
@@ -236,13 +222,14 @@ export function castPass(
     ShadowFrame,
     'view' | 'grid' | 'placement' | 'layers' | 'species' | 'sun' | 'weather' | 'lighting'
   >,
+  walls = true,
 ): ShadowTarget {
   const { view, grid, placement, layers, lighting } = frame;
   const target = shadowTarget(gl, programs, view);
   const { lng, lat, zoom } = view.camera;
   const fall = shadowFall(frame.sun);
   const kinds = speciesUniforms(frame.species, frame.weather.year);
-  const key = [lng, lat, zoom, ...fall, ...kinds.u_species].join();
+  const key = [lng, lat, zoom, walls, ...fall, ...kinds.u_species].join();
   if (target.drawn?.layers === layers && target.drawn.key === key) return target;
   target.drawn = { layers, key };
   const { u_meterOrigin: origin, u_meterStep: step } = lighting;
@@ -289,7 +276,7 @@ export function castPass(
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, records.count);
     }
   };
-  draw(0, 'walls');
+  if (walls) draw(0, 'walls');
   // Trees cast nothing without a sun; walls still darken the ground at their foot.
   if (fall[2] > 0) {
     draw(1, 'trees');
@@ -303,6 +290,23 @@ export function castPass(
   gl.disable(gl.BLEND);
   gl.bindVertexArray(null);
   return target;
+}
+
+/**
+ * Only what trees cast, for the characters of the ground (drawings/clouds.ts) where the frame itself
+ * goes without shadows. Returns whether it is there.
+ */
+export function treeShadows(
+  gl: GL,
+  programs: Programs,
+  targets: CellTargets,
+  frame: ShadowFrame,
+): boolean {
+  const casts = castProgram(gl, programs);
+  if (!casts) return false;
+  castPass(gl, programs, casts, targets, frame, false);
+  bindFrame(gl, frame.view);
+  return true;
 }
 
 /** Shade the frame. Leaves blending off, as the passes expect. */
@@ -337,7 +341,7 @@ export function shadowPass(
       u_sunlit: SHADOWS.sunlit[tone],
       u_road: ROAD_IDS,
       u_rain: Math.min(1, weather.rain),
-      u_sunny: ramp(SHADOWS.low, sun?.altitude ?? 0),
+      u_sunny: ramp(FALL.low, sun?.altitude ?? 0),
       u_tint: SHADOWS.tint[tone],
       u_open: SHADOWS.open[tone],
       u_time: frame.time,

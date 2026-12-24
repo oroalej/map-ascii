@@ -16,6 +16,7 @@ import { asVec3, drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
 import { cloudyGlsl, SHADED } from './clouds';
+import { feetGlsl } from './shade';
 
 /** What `a_look`'s last number says, over the kinds of ground it goes on (config.ts `CellBit`). */
 export const Flag = {
@@ -128,6 +129,7 @@ void main() {
 
 export const agentFragment = () => /* glsl */ `${drawingGlsl}
 uniform sampler2D u_stamps;
+uniform bool u_apart;
 uniform float u_daylight;
 uniform vec3 u_noonLift;
 uniform float u_time;
@@ -145,6 +147,7 @@ flat in int v_flags;
 flat in float v_rain;
 flat in float v_clouded;
 ${shownGlsl}
+${feetGlsl}
 ${ambientGlsl}
 ${cellHashGlsl}
 vec3 beacon(int color) {
@@ -167,6 +170,7 @@ void main() {
   vec2 drawn = texelFetch(u_stamps, ivec2(gl_FragCoord.xy) + v_from, 0).rg * 255.0 + 0.5;
   int role = int(drawn.g);
   if (role == ${Role.none} || (role == ${Role.clear} && (v_flags & ${Flag.bare}) != 0) || behind()) discard;
+  if (role == ${Role.clear} && !u_apart && inShade(ivec2(gl_FragCoord.xy))) discard;
   vec2 at = here();
   vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;

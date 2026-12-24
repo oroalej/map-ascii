@@ -172,6 +172,7 @@ vi.mock('./drawings', () => ({
     lookFixture.report = report;
     return lookFixture.look;
   },
+  sunShade: () => 0,
   drawGround: vi.fn(),
   drawMoving: vi.fn(),
 }));

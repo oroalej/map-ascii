@@ -8,6 +8,7 @@
  */
 import { LABEL_BOX } from '../../labels';
 import { float, overGlsl } from '../ascii';
+import { feetGlsl } from './shade';
 
 /** In the alpha of a pick: from here on it is a character of the drawings, and this one is blank. */
 const DRAWN = 128;
@@ -61,6 +62,7 @@ flat in ivec2 v_place;
 flat in ivec4 v_on;
 out vec4 o_color;
 ${overGlsl}
+${feetGlsl}
 ivec2 boxOf(ivec2 at) { return ivec2(floor(vec2(at) / u_box)); }
 int codeOf(vec4 pick) { return int(pick.a * 255.0 + 0.5); }
 // What it has in one of its characters: nothing (0), cleared ground, or more.
@@ -83,6 +85,7 @@ void main() {
       if (code > ${DRAWN} && all(greaterThan(share, slack))) theirs = true;
       if (code >= ${DRAWN}) covered += share.x * share.y;
     }
+    if (!theirs && inShade(ivec2(gl_FragCoord.xy))) discard;
     float left = theirs ? 0.0 : (${float(DIMS.to)} - float(covered) / float(box.x * box.y)) / ${float(DIMS.to - DIMS.from)};
     if (left >= 1.0) discard;
     // Multiplied with what is there: the color dims, and the character stays unless it is out.

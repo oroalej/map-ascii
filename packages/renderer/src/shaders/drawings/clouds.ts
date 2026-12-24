@@ -2,18 +2,34 @@
  * The shadows of clouds over the map's characters (drawings/clouds.ts). A shadow is no layer over the
  * picture: each character of the ground that lies in one has a darker and colder color, and some have
  * a thinner character. Its rim is ragged: whether a character there is in it, half or not yet goes by
- * a die of its own, so that a shadow passes over the city character by character.
+ * a die of its own, so that a shadow passes over the city character by character. What trees and
+ * whoever moves shade has characters of its own instead: only darker ones would not show on so dark a
+ * ground.
  */
 import { MAX_CLASSES } from '../../classes';
 import { OCTAVES, skyNoiseGlsl } from '../../life/sky';
+import { SCENE } from '../../scene';
 import { asVec3, drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
+import { FROM } from './shade';
 
 /** What is left of a color in a shadow: less of the warm light than of the sky's. */
 export const SHADED = {
   color: [0.62, 0.67, 0.8],
   /** Whoever moves is in it too, but stays easy to see. */
   life: [0.7, 0.74, 0.84],
+  /** What someone's own shadow leaves of the ground's color, and what is left of it under a cloud. */
+  sun: [0.36, 0.42, 0.6],
+  cloud: 0.5,
+  /**
+   * The ground's characters in one become the shadow's own, unless they are lighter than this: what
+   * it is made of, what where it is darker than so much, and in which color.
+   */
+  light: 0.5,
+  fill: ':',
+  deep: '%',
+  from: 0.75,
+  ink: [0.22, 0.25, 0.36],
 } as const;
 
 /**
@@ -45,7 +61,10 @@ uniform sampler2D u_ground;    // the picks of all that stands still
 uniform vec2 u_shake;          // how many characters it is off its place
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
-uniform int u_grows[${MAX_CLASSES}];   // whether a class has the characters below
+uniform int u_grows[${MAX_CLASSES}];   // whether a class has the characters below (1), or stands (2)
+uniform sampler2D u_shade;     // how much of a character whoever moves shades (drawings/shade.ts)
+uniform sampler2D u_casts;     // what trees do, in blue, for each px of the scene (shadows.ts)
+uniform vec2 u_dark;           // how dark the one's shadow is, and the other's, 0-1
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${cloudyGlsl}
@@ -53,23 +72,41 @@ int thinned(int glyph, float dice) {
 ${THINNER.map(([from, to, share]) => `  if (glyph == ${letter(from)}) return dice < ${share.toFixed(2)} ? ${letter(to)} : glyph;`).join('\n')}
   return glyph;
 }
+float shadeAt(vec2 at) {
+  float moving = texelFetch(u_shade, ivec2(gl_FragCoord.xy), 0).r;
+  float still = 0.0;
+  for (int i = 0; i < 6; i++) {
+    vec2 to = at + (vec2(i % 2, i / 2) - vec2(0.5, 1.0)) * u_box / vec2(2.0, 3.0);
+    still += textureLod(u_casts, vec2(to.x, u_size.y * ${SCENE}.0 - to.y) / (u_size * ${SCENE}.0), 0.0).b / 6.0;
+  }
+  return max(moving * u_dark.x, still * u_dark.y);
+}
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy), from = at - ivec2(u_shake);
   // What has no ground to come from keeps its own (ascii.ts).
   if (from != clamp(from, ivec2(0), textureSize(u_ground, 0) - 1)) from = at;
   vec4 pick = texelFetch(u_ground, from, 0);
   o_pick = pick;
+  int own = u_grows[classAt(middle())];
+  int code = int(pick.a * 255.0 + 0.5), drawn = code & 128, glyph = code - drawn;
   vec2 meters = u_meterOrigin + (middle() + u_shift) / u_cell * u_meterStep;
-  float shade = cloudedAt(meters);
-  if (shade <= 0.0) return;
+  float shade = cloudedAt(meters), level = 0.0;
   uint hash = cellHash(site() + ivec2(131, 57));
   float dice = float(hash & 255u) / 255.0, other = float(hash >> 8u & 255u) / 255.0;
-  // Half in it, and all.
-  shade += 0.5 * dice - 0.25;
-  float level = shade > 0.74 ? 1.0 : shade > 0.25 ? 0.5 : 0.0;
-  int code = int(pick.a * 255.0 + 0.5), drawn = code & 128;
-  bool thin = other < level * u_cloudDepth && u_grows[classAt(middle())] != 0;
-  int glyph = thin ? thinned(code - drawn, dice) : code - drawn;
-  o_pick = vec4(pick.rgb * mix(vec3(1.0), ${asVec3(SHADED.color)}, level * u_cloudDepth), float(glyph + drawn) / 255.0);
+  if (shade > 0.0) {
+    // Half in it, and all.
+    shade += 0.5 * dice - 0.25;
+    level = (shade > 0.74 ? 1.0 : shade > 0.25 ? 0.5 : 0.0) * u_cloudDepth;
+    if (other < level && own == 1) glyph = thinned(glyph, dice);
+    pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.color)}, level);
+  }
+  float dark = own == 2 ? 0.0 : shadeAt(middle()) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
+  if (dark > 0.0) {
+    if (dark > ${FROM} && lightOf(pick.rgb) < ${SHADED.light.toFixed(2)}) {
+      glyph = dark > ${SHADED.from} ? ${letter(SHADED.deep)} : ${letter(SHADED.fill)};
+      pick.rgb = mix(pick.rgb * 0.35, ${asVec3(SHADED.ink)}, 0.55 + 0.45 * dark);
+    } else pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.sun)}, dark);
+  }
+  o_pick = vec4(pick.rgb, float(glyph + drawn) / 255.0);
 }
 `;

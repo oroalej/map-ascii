@@ -13,15 +13,17 @@ import { headwear } from '../life/headwear';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
+import { VEHICLES } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
 import type { LiveTouch, Pen } from '../touch/touches';
-import { drawMoving, linkAgents, printMoving } from './agents';
+import { drawMoving, layMoving, linkAgents, printMoving } from './agents';
 import type { DrawingFrame } from './frame';
 import { GLIDES } from './glide';
+import { casters } from './shade';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
 
 const raster = vi.hoisted(() => ({
@@ -1482,4 +1484,55 @@ it('has a farmer out in a straw hat always, and never with a bag, a backpack or 
   // From above it is the hat that shows, round their head.
   expect(ARTS.hat[0]![0]).toEqual([['O', 'c']]);
   expect(layered([ARTS.adult[0]![0]!, ARTS.hat[0]![0]!])[1]![0][2]).toBe('O');
+});
+
+/** What those cast: the middle, along, across, and from how high to how high, m. */
+const shadesOf = (...all: VisibleAgent[]) => {
+  draw(frameOf(all));
+  return casters.all();
+};
+
+it('has everybody on the ground cast a shadow as tall as they are, and birds one from up in the air', () => {
+  const high = (one: VisibleAgent) =>
+    shadesOf(one).map((shade) => shade.slice(6).map((m) => Math.round(m * 10) / 10));
+  expect(high(agent(0, 0, {}))).toEqual([[0, 1.6]]);
+  expect(high(car(0, 0))).toEqual([[0, 1.5]]);
+  expect(high(car(0, 0, { parked: true }))).toEqual([[0, 1.5]]);
+  expect(high(agent(0, 0, { kind: 'dog' }))).toEqual([[0, 0.6]]);
+  expect(high(agent(0, 0, { kind: 'vehicle', vehicle: 'tricycle' }))).toHaveLength(1);
+  const [[from, to]] = high(agent(0, 0, { kind: 'bird', bird: { species: 'maya', pose: 0 } })) as [[number, number]]; // prettier-ignore
+  expect(from).toBeGreaterThan(5);
+  expect(to).toBeGreaterThan(from);
+});
+
+it('casts what is as long and wide as the vehicle, the way it heads', () => {
+  const [east] = shadesOf(heads(0));
+  const [south] = shadesOf(heads(90));
+  const { box, metersPerPx } = frameOf([]);
+  const { length, width } = VEHICLES.car;
+  const [cols, rows] = box.map((px) => 1 / px / metersPerPx / 2) as [number, number];
+  const reach = (shade: number[]) =>
+    shade.slice(2, 6).map((n) => Math.abs(Math.round(n * 10)) / 10);
+  const near = (...all: number[]) => all.map((n) => Math.round(n * 10) / 10);
+  expect(reach(east!)).toEqual(near(length * cols, 0, 0, width * rows));
+  expect(reach(south!)).toEqual(near(0, length * rows, width * cols, 0));
+});
+
+it('casts nothing for whoever is in the hand or aboard, nor twice for a car whose alarm goes', () => {
+  const them = agent(0, 0, { inspectionId: 7 });
+  draw(frameOf([], {}, { carried: inHand(them) }));
+  expect(casters.all()).toEqual([]);
+  const aboard = agent(1, 0, { aboard: true, people: [{ figure: 'rower', paint: 1, lateral: 0, back: 0, flap: 0 }] }); // prettier-ignore
+  expect(shadesOf(agent(0, 0, { kind: 'boat', vehicle: 'rowboat' }), aboard)).toHaveLength(1);
+});
+
+it('lays everybody out once a frame, for their shadows and then for themselves', () => {
+  const frame = frameOf([car(0, 0), agent(0, 6, {})]);
+  layMoving(gl, programs, targets, frame);
+  expect(casters.all()).toHaveLength(2);
+  expect(draw(frame)).toHaveLength(2);
+  expect(casters.all()).toHaveLength(2);
+  // A frame that asks for no shadows lays them out by itself.
+  expect(draw(frameOf([car(0, 0)]))).toHaveLength(1);
+  expect(casters.all()).toHaveLength(1);
 });

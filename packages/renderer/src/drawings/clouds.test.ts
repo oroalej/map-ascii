@@ -9,12 +9,14 @@ import { cloudFragment, THINNER } from '../shaders/drawings/clouds';
 import { LETTERS } from '../shaders/ascii';
 import { cloudDepth, grows, shadeGround } from './clouds';
 import type { DrawingFrame } from './frame';
+import * as shade from './shade';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   setChangedUniforms: vi.fn(),
   prepareProgram: vi.fn(),
 }));
+vi.mock('./shade', () => ({ sunShade: vi.fn(() => 0), castShade: vi.fn() }));
 
 const camera = (zoom: number) => ({ lng: 123.19, lat: 13.62, zoom });
 const some = { cloudCover: 0.5, cloudDetail: true };
@@ -42,6 +44,9 @@ it('thins only what grows and the bare earth, and never into a line', () => {
   expect((['terrain', 'grass', 'farmland', 'tree_crown'] as const).every(thinned)).toBe(true);
   const kept = ['road_major', 'road_minor', 'path', 'parking', 'building', 'water_river'] as const;
   expect(kept.some(thinned)).toBe(false);
+  // Roofs stand over what somebody on the street shades.
+  expect(grows[classId('building')]).toBe(2);
+  expect(grows[classId('road_minor')]).toBe(0);
   for (const [from, to] of THINNER) {
     expect(LETTERS).toContain(to);
     expect(Object.values(LINES), from).not.toContain(from);
@@ -51,8 +56,17 @@ it('thins only what grows and the bare earth, and never into a line', () => {
 });
 
 const drawArrays = vi.fn();
+const stencilFunc = vi.fn();
 const gl = {
   TRIANGLES: 'TRIANGLES',
+  STENCIL_TEST: 'STENCIL_TEST',
+  EQUAL: 'EQUAL',
+  KEEP: 'KEEP',
+  enable: vi.fn(),
+  disable: vi.fn(),
+  viewport: vi.fn(),
+  stencilFunc,
+  stencilOp: vi.fn(),
   useProgram: vi.fn(),
   bindVertexArray: vi.fn(),
   drawArrays,
@@ -64,6 +78,7 @@ const frame = (over: Partial<DrawingFrame> = {}) =>
     grid: {},
     scene: {},
     base: [0, 0],
+    slots: [20, 10],
     theme: { uniforms: {} },
     daylight: 1,
     moon: 0,
@@ -73,7 +88,7 @@ const frame = (over: Partial<DrawingFrame> = {}) =>
   }) as unknown as DrawingFrame;
 const ground = 'ground' as unknown as WebGLTexture;
 let programs: Programs;
-const shade = (over?: Partial<DrawingFrame>, shake?: [number, number]) =>
+const paint = (over?: Partial<DrawingFrame>, shake?: [number, number]) =>
   shadeGround(gl, programs, targets, frame(over), ground, shake);
 beforeEach(() => {
   vi.clearAllMocks();
@@ -87,11 +102,11 @@ it('draws nothing until its program has linked', () => {
     finish: () => ({ program: 'clouds', uniformSetters: {} }),
     cancel: () => {},
   });
-  expect(shade()).toBe(false);
-  expect(shade()).toBe(false);
+  expect(paint()).toBe(false);
+  expect(paint()).toBe(false);
   expect(drawArrays).not.toHaveBeenCalled();
   ready = true;
-  expect(shade()).toBe(true);
+  expect(paint()).toBe(true);
   expect(prepareProgram).toHaveBeenCalledOnce();
   expect(drawArrays).toHaveBeenCalledExactlyOnceWith('TRIANGLES', 0, 3);
   expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({
@@ -105,12 +120,44 @@ it('draws nothing until its program has linked', () => {
     u_shake: [0, 0],
     u_grows: grows,
   });
-  shade({}, [2, -1]);
+  paint({}, [2, -1]);
   expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({ u_shake: [2, -1] });
 });
 
 it('asks for no program at night, or while the legend has something in focus', () => {
-  expect(shade({ daylight: 0 })).toBe(false);
-  expect(shade({ focused: true })).toBe(false);
+  expect(paint({ daylight: 0 })).toBe(false);
+  expect(paint({ focused: true })).toBe(false);
   expect(prepareProgram).not.toHaveBeenCalled();
+});
+
+it('shades the ground’s characters, and none of the crowns over them', () => {
+  const info = { program: 'clouds', uniformSetters: {} };
+  programs.optional = new Map([['ascii-clouds', { info }]]);
+  vi.mocked(shade.sunShade).mockReturnValue(0.8);
+  const trees = 'trees';
+  programs.shadows = { texture: trees } as never;
+  const clear = { cloudCover: 0 } as never;
+  const dark = () => {
+    const calls = vi.mocked(setChangedUniforms).mock.calls.splice(0);
+    return calls.map(([, uniforms]) => uniforms.u_dark);
+  };
+  // Those of trees come in with the layer they are drawn in.
+  expect(paint({ weather: clear, shadows: 0.5 })).toBe(true);
+  expect(vi.mocked(setChangedUniforms).mock.calls[0]![1]).toMatchObject({ u_shade: ground, u_casts: trees }); // prettier-ignore
+  expect(dark()).toEqual([
+    [0, 0.4],
+    [0, 0],
+  ]);
+  expect(stencilFunc.mock.calls.map(([, mark]) => mark as number)).toEqual([0, 1]);
+  expect(drawArrays).toHaveBeenCalledTimes(2);
+  // Those of whoever moves need no such layer.
+  vi.mocked(shade.castShade).mockReturnValue('movers');
+  expect(paint({ weather: clear })).toBe(true);
+  expect(vi.mocked(setChangedUniforms).mock.calls[0]![1]).toMatchObject({ u_shade: 'movers', u_casts: ground }); // prettier-ignore
+  expect(dark()[0]).toEqual([0.8, 0]);
+  // At night nobody asks for either.
+  vi.mocked(shade.sunShade).mockReturnValue(0);
+  vi.mocked(shade.castShade).mockClear();
+  expect(paint({ weather: clear, shadows: 1 })).toBe(false);
+  expect(shade.castShade).not.toHaveBeenCalled();
 });

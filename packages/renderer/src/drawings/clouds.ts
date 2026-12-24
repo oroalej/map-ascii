@@ -1,7 +1,8 @@
 /**
- * The shadows of clouds, over what stands still (shaders/drawings/clouds.ts). They drift with the
- * wind in every frame, while the ground is drawn anew only a few times a second: so they are put into
- * the copy of it that whoever moves is drawn over (ascii.ts), and never into the ground itself.
+ * The shadows of clouds, of trees and of whoever moves (shade.ts), over what stands still
+ * (shaders/drawings/clouds.ts). They move in every frame, while the ground is drawn anew only a few
+ * times a second: so they are put into the copy of it that whoever moves is drawn over (ascii.ts),
+ * and never into the ground itself.
  */
 import type { CameraState } from '@atlas/shared';
 import { characterMeters, ramp, Stuff, STUFFS } from '../characters';
@@ -14,6 +15,7 @@ import type { Weather } from '../passes';
 import { cloudFragment } from '../shaders/drawings/clouds';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, type DrawingFrame } from './frame';
+import { castShade, sunShade } from './shade';
 
 /** From where on a shadow is only a few characters, to where it would be a speck: m a character. */
 const FAR = [13, 26] as const;
@@ -22,7 +24,7 @@ const FAR = [13, 26] as const;
 const GROWING: readonly number[] = [Stuff.earth, Stuff.grass, Stuff.tree, Stuff.crop];
 export const grows = new Int32Array(MAX_CLASSES).fill(1);
 for (const [name, stuff] of Object.entries(STUFFS))
-  if (!GROWING.includes(stuff)) grows[classId(name)] = 0;
+  if (!GROWING.includes(stuff)) grows[classId(name)] = stuff === Stuff.roof ? 2 : 0;
 
 /**
  * How dark a cloud's shadow is now, 0–1: as dark as the sun is bright, until the sky has closed and
@@ -66,15 +68,22 @@ export function shadeGround(
   ground: WebGLTexture,
   shake: readonly [number, number] = [0, 0],
 ): boolean {
-  if (depthOf(frame) <= 0) return false;
+  const moving = sunShade(frame.view.camera, frame);
+  const still = programs.shadows ? moving * (frame.shadows ?? 0) : 0;
+  const shade = moving > 0 ? castShade(gl, programs, frame) : undefined;
+  if (depthOf(frame) <= 0 && !still && !shade) return false;
   const info = optionalProgram(gl, programs, 'ascii-clouds', fullscreenVertex, cloudFragment);
   if (!info) return false;
+  gl.viewport(0, 0, ...frame.slots);
   gl.useProgram(info.program);
   setChangedUniforms(
     info,
     {
       ...drawingUniforms(targets, frame),
       ...cloudUniforms(frame),
+      u_shade: shade ?? ground,
+      u_casts: still ? programs.shadows!.texture : ground,
+      u_dark: [shade ? moving : 0, still],
       u_ground: ground,
       u_shake: shake,
       u_grows: grows,
@@ -82,6 +91,16 @@ export function shadeGround(
     programs.fullUniforms,
   );
   gl.bindVertexArray(programs.emptyVao);
+  // The crowns are over the shadows: their characters are marked in the stencil (drawings.ts).
+  if (shade || still) {
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilFunc(gl.EQUAL, 0, 1);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.stencilFunc(gl.EQUAL, 1, 1);
+    setChangedUniforms(info, { u_dark: [0, 0] }, programs.fullUniforms);
+  }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.disable(gl.STENCIL_TEST);
   return true;
 }
