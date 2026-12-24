@@ -66,17 +66,20 @@ export const RESCUE = {
    * there for so many s at most. */
   pulls: [5, 2.5],
   waits: 45,
-  /** They call out to it every so many s, but not again as it comes so near, m. */
+  /** They call out to it as they come out, from so far, m, but not when it is as near as that; and every
+   * so many s while something is in its way. */
+  heard: 24,
   hails: [9, 13],
   sees: 9,
   /** How fast they wade, m/s, before the water slows them. */
   walk: 1.2,
   /** How many it takes; how near they get to their place in it, m, before they sit down, and where that
-   * is for the first of them and for the next, m ahead of its middle; after how many s they begin to
-   * get off, how many s apart, and how long it stays there after. */
+   * is for the first of them and for the next, m ahead of its middle, and for those without an umbrella;
+   * after how many s they begin to get off, how many s apart, and how long it stays there after. */
   seats: 4,
   climbs: 0.6,
   places: [1.1, -1.7],
+  middle: -0.5,
   lets: 3,
   apart: 2.2,
   rests: 3,
@@ -468,12 +471,13 @@ export class RescueBoat {
       ...{ far: there, side },
     });
   }
-  /** Whoever waits at the curb calls out to it, and again while it isn't there. */
+  /** Whoever wants to get in calls out to it as they come out, and again while it is held up. */
   private hails(boat: Boat) {
     const { pickup, phase, seed } = boat;
-    if (phase !== 'goes' || pickup?.outing.state !== 'there' || this.clock < pickup.hails) return;
-    const comes = dist(this.poseOf(boat), pickup.outing) < RESCUE.sees && !boat.blocked;
-    if (pickup.hails && comes) return;
+    if (phase !== 'goes' || !pickup?.outing.out || this.clock < pickup.hails) return;
+    const far = dist(this.poseOf(boat), pickup.outing);
+    const first = !pickup.hails && far > RESCUE.sees && far < RESCUE.heard;
+    if (!first && !boat.blocked) return;
     const [least, most] = RESCUE.hails;
     pickup.hails = this.clock + least + (most - least) * sample(seed, Math.floor(this.clock), 177);
     this.world.voices.says(pickup.outing, { profile: 'rescue', act: 'call' }, 'wave');
@@ -692,7 +696,7 @@ export class RescueBoat {
     const last = seats.length - 1,
       one = seats[last]!;
     const canopies = seats.slice(0, last).filter(({ canopy }) => canopy !== undefined).length;
-    const place = one.canopy === undefined ? 0 : RESCUE.places[canopies]!;
+    const place = one.canopy === undefined ? RESCUE.middle : RESCUE.places[canopies]!;
     const [at, heading] = [this.poseOf(boat), wayOf(boat.heading)];
     const door = dry[(last >> 1) % dry.length]!;
     const home = outings.send({

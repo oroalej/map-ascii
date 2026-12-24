@@ -439,10 +439,17 @@ describe('what they say to it', () => {
     return bubbles;
   };
 
-  it('is a call from the curb, and thanks from the last to get off, once each way', () => {
+  it('is a call from whoever comes out to it, and thanks from the last to get off, once each way', () => {
     town({ dialogue: STORM_LINES });
     const said = watch(285).of('call', 'thanks');
-    expect(said.map(({ shows }) => shows)).toEqual(['thanks', 'call', 'thanks', 'thanks']);
+    expect(said.map(({ shows }) => shows)).toEqual([
+      'call',
+      'thanks',
+      'call',
+      'thanks',
+      'call',
+      'thanks',
+    ]);
     for (const { who, shows } of said)
       expect(who).toContain(shows === 'call' ? 'Waiting for the rescue boat' : 'off the rescue');
   });
@@ -454,7 +461,8 @@ describe('what they say to it', () => {
     const { x } = place(boatIn(see())!);
     const there = place(see().find(isWading)!).x;
     stands(x + 6 * Math.sign(there - x));
-    const [first, ...more] = watch(40)
+    // Until it gives up and turns round.
+    const [first, ...more] = watch(RESCUE.patience - 0.5)
       .of('call')
       .map(({ at }) => at);
     expect(first).toBeLessThan(0.2);
