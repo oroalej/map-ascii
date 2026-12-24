@@ -202,6 +202,7 @@ import { atCityMinutes, cityTime, type ClockZone } from './life/clock';
 import {
   activityChanged,
   activityLevels,
+  rainedOn,
   LIFE_TILE_MIN_ZOOM,
   FLOOD,
   SHOP,
@@ -235,7 +236,7 @@ import {
 } from './life/fixtures';
 import { createSeasonalFixtureCache, type SeasonalTile } from './life/seasonal';
 import { installationLamps, type InstallationFixture } from './life/seasonal-installations';
-import { candleLamps } from './life/seasonal-candles';
+import { burningIn, candleLamps } from './life/seasonal-candles';
 import { liveProgress, type LngLatBounds } from './life/procession';
 import type { LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
 import type { FolklorePacket, FolkloreCalendar } from './life/folklore';
@@ -2402,6 +2403,22 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lamps: VisibleLamp[] = [];
   let festiveLamps: VisibleLamp[] = [];
   let festiveLightVersion = 0;
+  /** The season's rides, and its candles on the graves, of which the rain puts some out. */
+  let rideLamps: readonly VisibleLamp[] = [];
+  let graveLamps: readonly VisibleLamp[] = [];
+  /** How hard it rains on them and on whoever visits them, in steps, so that little is worked out anew. */
+  let soaking = 0;
+  const lightFestive = () => {
+    festiveLamps = [...rideLamps, ...burningIn(graveLamps, soaking)];
+    festiveLightVersion++;
+  };
+  const soak = () => {
+    const now = Math.round((wetness?.rain ?? 0) * 8) / 8;
+    if (now === soaking) return;
+    soaking = now;
+    activity = rainedOn(fairActivity, soaking);
+    if (graveLamps.length) lightFestive();
+  };
   /** The shops on screen, each with its own hours, and which of them are open (by index). */
   let shops: { lamp: VisibleLamp; hours: ShopHours }[] = [];
   let shopsKey = '';
@@ -2590,9 +2607,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (camera.zoom < 15) {
       fixtures = [];
       palayStrips = [];
-      if (festiveLamps.length) {
-        festiveLamps = [];
-        festiveLightVersion++;
+      if (rideLamps.length || graveLamps.length) {
+        rideLamps = graveLamps = [];
+        lightFestive();
       }
       fixtureInputs = [];
       hadUtilities = false;
@@ -2663,14 +2680,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       candlesShown,
     );
     fixtures.push(...ornaments);
-    festiveLamps = [
-      ...installationLamps(
-        fixtures.filter((f): f is InstallationFixture => f.kind === 'season-installation'),
-        camera.zoom,
-      ),
-      ...(season?.candles ? candleLamps(ornaments, camera.zoom) : []),
-    ];
-    festiveLightVersion++;
+    rideLamps = installationLamps(
+      fixtures.filter((f): f is InstallationFixture => f.kind === 'season-installation'),
+      camera.zoom,
+    );
+    graveLamps = season?.candles ? candleLamps(ornaments, camera.zoom) : [];
+    lightFestive();
   };
   /** The palay along the roads: Life off and the past take it away, reduced motion doesn't. */
   const palayState = () =>
@@ -2773,6 +2788,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let fog = 0;
   let fogDrawn = 0;
   let activity: Activity = activityLevels(1);
+  /** The same without the rain, which keeps some of a season's visitors at home. */
+  let fairActivity = activity;
   /** The sun the map's shadows fall from (none at night). */
   let sun: Sun | null = null;
   // Real-city crop state is the source for later field-agent behaviour.
@@ -3045,7 +3062,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     );
     // Shadows follow the sun while it is up.
     const nextSun = position.altitude > 0 ? position : null;
-    const moved = activityChanged(nextActivity, activity);
+    const moved = activityChanged(nextActivity, fairActivity);
     const mistNow = (band?: typeof FOG) =>
       (1 - gathered) *
       morningMist(options.climate?.mist?.months, local, position.altitude, sky.seed, storm, band);
@@ -3088,7 +3105,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       power?.dawn(daylight);
       moon = nextMoon;
       cover = nextCover;
-      activity = nextActivity;
+      fairActivity = nextActivity;
+      activity = rainedOn(fairActivity, soaking);
       sun = nextSun;
       drawDirty = true;
     }
@@ -4040,6 +4058,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
       const drying = Math.max(0, now - wetAt) / 1000;
       wetness = stepWetness(wetness, currentRain(), drying);
+      soak();
       wetAt = now;
       stepWaters(drying);
       stepSights(now, drying, wind);

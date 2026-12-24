@@ -16,6 +16,8 @@ const MOODS: readonly EmojiMood[] = ['pray', 'moved', 'pray', 'wave'];
 export type Done = {
   candle?: { at: LngLat; from: number; own: number } | undefined;
   cheer?: { from: number; own: number } | undefined;
+  /** One of a visitor's candles that has gone out by itself. */
+  out?: { at: LngLat; from: number; own: number; gale: boolean } | undefined;
   boat?: { hull: string; from: number; own: number } | undefined;
 };
 const shows = (since: number) => since >= 0 && since < SHOWS;
@@ -35,7 +37,7 @@ function nearest(hulls: readonly Hull[], [lng, lat]: LngLat) {
 export function voicesOf(
   { time, bounds: [west, south, east, north] }: FestiveFrame,
   hulls: readonly Hull[],
-  { candle, cheer, boat }: Done,
+  { candle, cheer, boat, out: gone }: Done,
 ): FestiveBubble[] {
   const out: FestiveBubble[] = [];
   if (candle && shows(time - candle.from)) {
@@ -44,6 +46,8 @@ export function voicesOf(
     // Most say a word with it, and some only pray.
     out.push(own % 3 === 0 ? { id, at, mood: 'pray' } : { id, at, topic: 'river-candle', turn: own - 1 }); // prettier-ignore
   }
+  // The wind has blown it out, or the rain.
+  if (gone && shows(time - gone.from)) out.push({ id: `out-${gone.own}`, at: gone.at, mood: gone.gale ? 'windy' : 'rained' }); // prettier-ignore
   if (boat && shows(time - boat.from)) {
     const hull = hulls.find(({ name }) => name === boat.hull);
     if (hull) out.push(saidOn(hull, `boat-${boat.own}`, boat.own));
@@ -78,7 +82,7 @@ export function voicesOf(
     least = drawn;
     first = hull;
   }
-  if (first) out.push(saidOn(first, `turn-${turn}-${first.name}`, turn));
+  if (first) out.push({ ...saidOn(first, `turn-${turn}-${first.name}`, turn), own: true });
   return out;
 }
 

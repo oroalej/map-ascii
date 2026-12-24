@@ -3,6 +3,7 @@
  * white handkerchiefs. The light on the river is theirs, and of those in the boats.
  */
 import { ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import type { FestiveWeather } from '../weather';
 import type { Course } from './course';
 import { FLAME, floating, isHigh, WARM, WHITE } from './glim';
 import type { Mirror } from './mirror';
@@ -27,10 +28,13 @@ export function bankLight(
   course: Course,
   barge: number,
   glim: number,
+  { cover, gale }: FestiveWeather,
 ) {
   const high = isHigh(stage);
   const near = Math.round(barge / 25) * 25;
   const level = Math.round(glim * 40) / 40;
+  // Where most candles are out little of their light is left.
+  const left = Math.round((1 - 0.5 * cover - 0.1 * gale) * 20) / 20;
   const each = (
     step: number,
     shed: (x: number, y: number, half: number, angle: number, lit: number, own: number) => void,
@@ -38,12 +42,12 @@ export function bankLight(
     for (const [from, to] of course.seen)
       for (let k = Math.ceil(from / step); k * step < to; k++) {
         const { x, y, angle, half } = course.at(k * step);
-        const lit = (0.35 + 0.65 * level) * full(k * step, near);
+        const lit = (0.35 + 0.65 * level) * full(k * step, near) * left;
         for (const side of [-1, 1])
           shed(x - Math.sin(angle) * side * half, y + Math.cos(angle) * side * half, half, angle, lit, k * 2 + +(side > 0)); // prettier-ignore
       }
   };
-  mirror.keep(`${near}/${level}`, () =>
+  mirror.keep(`${near}/${level}/${left}`, () =>
     each(
       STRETCH,
       (x, y, half, angle, lit, own) =>
@@ -55,8 +59,15 @@ export function bankLight(
     each(GROUND, (x, y, _half, _angle, lit) => stage.glow(x, y, 9, WARM, 0.12 + 0.3 * lit));
 }
 
-/** The flames of their candles; by day only some are lit. */
-export function candles(stage: Stage, course: Course, barge: number, glim: number) {
+/** The flames of their candles; by day only some are lit, and in the rain those that a hand is held over. */
+export function candles(
+  stage: Stage,
+  course: Course,
+  barge: number,
+  glim: number,
+  { cover, gale }: FestiveWeather,
+) {
+  // prettier-ignore
   const high = isHigh(stage);
   // From farther up there are fewer of them, and they keep their places while the map pans.
   let each = APART;
@@ -66,7 +77,7 @@ export function candles(stage: Stage, course: Course, barge: number, glim: numbe
   for (const [from, to] of course.seen)
     for (let k = Math.ceil(from / each); k * each < to; k++) {
       const { x, y, angle, half } = course.at(k * each);
-      const share = (0.05 + 0.95 * glim) * full(k * each, barge);
+      const share = (0.05 + 0.95 * glim) * full(k * each, barge) * (1 - 0.62 * cover - 0.12 * gale);
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
       for (let i = 0; i < rows * 2; i++) {
         const own = k * 6 + i;
@@ -85,7 +96,13 @@ export function candles(stage: Stage, course: Course, barge: number, glim: numbe
 const WAVES = 110,
   CHEERS = 260;
 const CLOTH: Ink = WHITE;
-export function kerchiefs(stage: Stage, course: Course, barge: number, cheer: number) {
+export function kerchiefs(
+  stage: Stage,
+  course: Course,
+  barge: number,
+  cheer: number,
+  cover: number,
+) {
   if (isHigh(stage)) return;
   const reach = WAVES + (CHEERS - WAVES) * cheer;
   const each = Math.max(2.4, stage.wide * 2.6);
@@ -97,7 +114,7 @@ export function kerchiefs(stage: Stage, course: Course, barge: number, cheer: nu
       for (const side of [-1, 1]) {
         const own = k * 2 + +(side > 0);
         // Now this one and now that one waves, and lets the arm rest again.
-        if (stage.dice(own, 200 + (stage.beat(0.25, own * 0.61) & 63)) > 0.15 + 0.55 * near + 0.3 * cheer) continue; // prettier-ignore
+        if (stage.dice(own, 200 + (stage.beat(0.25, own * 0.61) & 63)) > (0.15 + 0.55 * near + 0.3 * cheer) * (1 - 0.6 * cover * (1 - cheer))) continue; // prettier-ignore
         const swing = Math.sin(stage.time * 5 + own * 2.4);
         const off = side * (half + 1.2 + 2.6 * stage.dice(own, 105));
         const [px, py] = [x - Math.sin(angle) * off, y + Math.cos(angle) * off];

@@ -7,7 +7,11 @@ import { sample } from '../../life/random';
 import type { WindNow } from '../../life/wind';
 import { parasol, person } from '../../scenes/people';
 import { mix, On, type Ink, type Plan, type Stage } from '../../scenes/stage';
+import { round } from '../round';
+import { RAINCOATS, raincoatsOf, UMBRELLAS } from '../weather';
 import { along, alleyOf, type Alley } from './alley';
+import { canvas, CLOTHS } from './canvas';
+import { CANOPY, comes, doingOf, shelterOf } from './families';
 import { groundOf, type Field } from './field';
 import type { Place, Yard } from './ground';
 import type { Hour } from './hours';
@@ -28,7 +32,6 @@ const HAIR: Ink = 0xa07c62,
   SKIN: Ink = 0xe6a274,
   STRAW: Ink = 0xd8b46a;
 export const PETALS: readonly Ink[] = [0xffffff, 0xffd23e, 0xff5148, 0xc88cf2, 0xff8fb4];
-const CLOTHS: readonly Ink[] = [0x3f82ee, 0x3f82ee, 0xf0903a, 0x3fae78, 0xe8e6dc];
 const LAMP: Ink = 0xffdca0;
 /** Whoever is there has a light along: in so many steps of it (`Field.stepAt`) at least. */
 const OWN = 8;
@@ -47,6 +50,8 @@ export type Scene = {
 /** All of that but the yard. */
 export type Around = Omit<Scene, 'on'>;
 type Doing = {
+  /** Something is over them already, so they need no raincoat. */
+  dry?: boolean;
   child?: boolean;
   bowed?: boolean;
   kneels?: boolean;
@@ -62,14 +67,16 @@ export function soul(
   x: number,
   y: number,
   own: number,
-  { child, bowed, kneels, angle = 0, ink, shines = 0 }: Doing = {},
+  { child, bowed, kneels, angle = 0, ink: worn, shines = 0, dry }: Doing = {},
 ) {
   const { wide, tall, time } = stage;
   // They shift from one foot to the other.
   const px = x + 0.17 * Math.sin(time * 0.7 + own);
   if (!stage.sees(px, y, 1)) return;
+  const coat = !dry && !!hour.cover && sample(own, 46, 631) < raincoatsOf(hour);
+  const ink = coat ? RAINCOATS[own % RAINCOATS.length]! : worn;
   if (wide < CLOSE)
-    return person(stage, child ? 'child' : 'townsfolk', own, px, y, angle, { on: on & ~On.lit, ...(kneels && { does: 'kneels' }) }); // prettier-ignore
+    return person(stage, child ? 'child' : 'townsfolk', own, px, y, angle, { on: on & ~On.lit, ...(kneels && { does: 'kneels' }), ...(coat && { with: 'umbrella' }) }); // prettier-ignore
   const lit = (color: Ink) =>
     mix(field.shade(color, Math.max(OWN, field.stepAt(stage, px, y)), hour), mix(color, 0xffe2b0, 0.4), shines); // prettier-ignore
   const shirt = lit(ink ?? SHIRTS[own % SHIRTS.length]!);
@@ -118,6 +125,115 @@ function thing(
   stage.plan(lit, x, y, size, angle, on);
 }
 
+/** An umbrella over whoever is at a place, in the light there is; the water runs off it. */
+export function shades({ stage, field, hour, on }: Scene, n: number, x: number, y: number) {
+  if (!stage.sees(x, y, 3)) return;
+  // A candle under it shines through.
+  const step = Math.max(11, field.stepAt(stage, x, y));
+  round(stage, n, x, y, on, field.shade(UMBRELLAS[n % 8]!, step, hour));
+}
+/** Whether somebody on their way has one up. */
+const hasUmbrella = (own: number, { cover, gale }: Hour, share = 0.62) =>
+  cover > 0 && sample(own, 47, 631) < share * cover * (1 - 0.35 * gale);
+
+/** Canvas over a place, with the light of what burns under it. */
+function sheet(
+  scene: Scene,
+  own: number,
+  x: number,
+  y: number,
+  size: readonly [number, number],
+  angle: number,
+  lamp = 1,
+) {
+  // prettier-ignore
+  const { stage, hour, on } = scene;
+  // Lit from below it keeps its color by night, as nothing else does there.
+  const ink = mix(CLOTHS[own % CLOTHS.length]!, 0x0a0c12, 0.28 * hour.night);
+  canvas(stage, x, y, size, angle, { own, ink, lit: 0.8 * lamp * hour.night, gale: hour.gale, on });
+}
+
+/** How far the light of a family's candles reaches from under its canvas, m. */
+const SHINES = 7;
+/** That light on the wet ground, more of it the nearer: what one sees from afar of who is still there. */
+function pool({ stage, hour, on }: Scene, x: number, y: number, own: number) {
+  const { wide, tall } = stage;
+  stage.glow(x, y, SHINES * 1.25, 0xffb050, 0.7 * hour.night);
+  const beat = stage.beat(1.5, (own & 63) / 64);
+  for (let row = Math.floor((y - SHINES) / tall); row <= (y + SHINES) / tall; row++)
+    for (let col = Math.floor((x - SHINES) / wide); col <= (x + SHINES) / wide; col++) {
+      const near = 1 - Math.hypot((col + 0.5) * wide - x, (row + 0.5) * tall - y) / SHINES;
+      const grain = stage.grain(col, row, 645);
+      if (near <= 0.05 || grain > 0.95 * near + 0.1) continue;
+      // Here and there it glints on the water.
+      const glints = stage.grain(col, row, 646 + (beat & 7)) < 0.12;
+      stage.set(col, row, glints ? '~' : grain < 0.4 * near ? ':' : '.', mix(0x4a280e, 0xf0963a, Math.min(1, near * hour.night * (glints ? 1.7 : 1.3))), on); // prettier-ignore
+    }
+}
+
+/**
+ * A family under its canvas, close together at the side where one sees in, with all its candles there:
+ * by night the cloth is lit from below, and what shines out from under it is a pool of light round it.
+ */
+function huddles(
+  scene: Scene,
+  at: (a: number, o: number) => readonly [number, number],
+  own: number,
+  angle: number,
+  a: number,
+  { deep, plays }: { deep: number; plays: boolean },
+) {
+  const { stage, field, hour, on } = scene;
+  const { wide, tall, time } = stage;
+  const { size, below } = CANOPY;
+  const [half, edge] = [size[0] / 2, below + size[1] / 2];
+  sheet(scene, own, ...at(0, below), size, angle);
+  const out = edge + 0.55 * tall;
+  const many = 2 + (own % 3);
+  for (let k = 0; k < many; k++)
+    soul(scene, ...at((k - (many - 1) / 2) * a * 0.95, out), own + 7 * k, { dry: true, child: k === many - 1 && !!(own & 8), bowed: k % 2 === 0 || deep > 0, shines: deep }); // prettier-ignore
+  // Their candles, out of the rain at both ends of it, flicker in the draft.
+  for (const [k, side] of [-1, 1, -1, 1].entries()) {
+    const [x, y] = at(side * (half - 0.3 + 0.5 * wide), below + (k > 1 ? 1.1 : -0.4));
+    const lick = stage.dice(own + k, stage.beat(3, k * 0.3) & 255);
+    stage.mark(x, y, '*', mix(0xffa63c, 0xfff0b8, lick), on | On.lit);
+  }
+  if (!plays || wide > 0.8) return;
+  const [gx, gy] = at(((many + 1) / 2) * a * 0.95, out);
+  const strums = Math.floor(time * 2 + own) & 1;
+  stage.mark(gx, gy, '8', field.lit(stage, 0xd8843a, gx, gy, hour), on);
+  stage.mark(gx + wide, gy, strums ? '=' : '-', field.lit(stage, 0xb87038, gx, gy, hour), on);
+}
+
+/** From how far up the canvas is still seen, though nobody under it. */
+export const ISLES = 4.4;
+/** The families under canvas from farther up: a speck of cloth between two flames, and their light. */
+export function islands(scene: Around, yards: readonly Yard[]) {
+  const { stage, hour } = scene;
+  const { wide } = stage;
+  for (const [yard] of seenOf(scene, yards)) {
+    const on = groundOf(yard);
+    const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
+    for (const n of yard.sites) {
+      const grave = yard.graves[n]!;
+      const { own } = grave;
+      if (shelterOf(own, hour) !== 'tent' || !comes(grave, hour)) continue;
+      const [x, y] = [ox + grave.x, oy + grave.y];
+      if (!stage.sees(x, y, 12)) continue;
+      if (hour.night > 0) stage.glow(x, y, Math.max(8, 3.6 * wide), 0xffa040, 0.75 * hour.night);
+      const cloth = mix(CLOTHS[own % CLOTHS.length]!, 0x0a0c12, 0.15 * hour.night);
+      const [col, row] = [Math.floor(x / wide), Math.floor(y / stage.tall)];
+      const many = wide < 3 ? 2 : 1;
+      for (let k = 0; k < many; k++) stage.set(col + k, row, '#', cloth, on);
+      if (hour.night < 0.3) continue;
+      for (const [k, at] of [-1, many].entries()) {
+        const lick = stage.dice(own + k, stage.beat(2, (own & 63) / 64) & 255);
+        stage.set(col + at, row, '*', mix(0xffa63c, 0xfff0b8, lick), on | On.lit);
+      }
+    }
+  }
+}
+
 /** Bare ground round a group, `half` m to both sides of a place and from `from` to `to` below it. */
 function clears(
   { stage, on }: Scene,
@@ -152,8 +268,20 @@ function families(scene: Scene, yard: Yard) {
   if (yard.each === 1 && wide < ROOM)
     for (const n of there) {
       const { x, y, dx, dy, own } = yard.graves[n]!;
+      if (shelterOf(own, hour) === 'tent') {
+        const { size, below } = CANOPY;
+        clears(scene, [ox + x, oy + y], [dx, dy], size[0] / 2 + Math.max(1, 1.6 * wide), below - size[1] / 2 - 0.6 * tall, below + size[1] / 2 + 1.7 * tall); // prettier-ignore
+        continue;
+      }
       const sits = ['camps', 'eats', 'plays'].includes(doingOf(own, hour));
       clears(scene, [ox + x, oy + y], [dx, dy], Math.max(2.6, 5 * wide), 0.55 * tall, sits ? Math.max(4.9, 4 * tall) : Math.max(2.9, 2.6 * tall)); // prettier-ignore
+    }
+  // And under them all the light of those who are under canvas, so that it is in front of nobody.
+  if (hour.cover && hour.night > 0)
+    for (const n of there) {
+      const { x, y, dx, dy, own } = yard.graves[n]!;
+      const below = CANOPY.below + 0.4;
+      if (shelterOf(own, hour) === 'tent') pool(scene, ox + x - dy * below, oy + y + dx * below, own); // prettier-ignore
     }
   // Whoever stands further down the screen stands over the others.
   for (const n of there) {
@@ -167,6 +295,11 @@ function families(scene: Scene, yard: Yard) {
     // Near enough to each other to be a family, and apart enough to be told from each other.
     const a = Math.max(0.85, (wide >= MARK ? 1.05 : 3.1) * wide),
       o = Math.max(0.75, tall * 0.98);
+    const shelter = shelterOf(own, hour);
+    if (shelter === 'tent') {
+      huddles(scene, at, own, angle, a, { deep, plays: doing === 'plays' });
+      continue;
+    }
     if (doing === 'paints' || doing === 'sweeps') {
       cleans(scene, at, own, doing === 'paints');
       continue;
@@ -203,8 +336,14 @@ function families(scene: Scene, yard: Yard) {
       const child = k === many - 1 && many > 2 && !!(own & 8);
       // The head sinks now and then, and stays down in a prayer.
       const bowed = deep > 0 || Math.sin(time * 0.23 + own + k) > -0.2;
-      if (day && k === 0 && own % 3 === 0 && wide < MARK) parasol(stage, own, px, py, on & ~On.lit);
+      if (day && !shelter && k === 0 && own % 3 === 0 && wide < MARK) parasol(stage, own, px, py, on & ~On.lit);
       else soul(scene, px, py, own + 7 * k, { child, bowed, kneels: (kneels || deep > 0) && k < 2, angle: angle - Math.PI / 2, shines: deep }); // prettier-ignore
+    }
+    if (shelter) {
+      // One over the candles and whoever kneels by them, and one more for the largest of families.
+      shades(scene, own, ...at(-0.35 * a, 0.9 + o * 0.3));
+      if (many > 2 && hour.gale < 0.5) shades(scene, own + 3, ...at(1.35 * a, 0.7 + o * 0.3));
+      continue;
     }
     if (own % 7 === 0) gathersWax(scene, yard, n, ox, oy);
   }
@@ -214,20 +353,6 @@ function families(scene: Scene, yard: Yard) {
 export const isShown = (own: number, wide: number) => wide <= FEW || (wide <= THINGS && !(own & 1));
 /** Whether anybody is at the stands: they pack up for the small hours. */
 export const sells = ({ minutes, night }: Hour) => minutes >= 5 * 60 || night <= 0.5;
-/** Whether a family is there: more of them where more candles are. */
-export const comes = ({ own, warm }: Yard['graves'][number], { folk }: Hour) =>
-  sample(own, 11, 631) < folk * (0.4 + 0.85 * warm);
-/** How far from a grave's middle its family is, m, on the side where its row has room. */
-export const SITE = 1.4;
-/** What they are doing there. */
-export function doingOf(own: number, { eve, night }: Hour) {
-  const kind = sample(own, 21, 631);
-  if (eve && kind < 0.6) return kind < 0.4 ? 'paints' : 'sweeps';
-  // In the shade by day, for the night a roof over the mats.
-  if (kind > (night < 0.3 ? 0.8 : 0.7)) return 'camps';
-  if (kind > 0.46 && kind < 0.62) return own % 3 ? 'eats' : 'plays';
-  return kind < 0.2 ? 'kneels' : 'stands';
-}
 
 /** On the eve: one paints the tomb white with a bucket beside them, or sweeps round it. */
 function cleans(
@@ -298,7 +423,9 @@ function goers(scene: Scene, yard: Yard, alley: Alley) {
       if (k & 1) soul(scene, px, py, own);
       continue;
     }
-    if (hour.night < 0.3 && own % 4 === 0 && wide < MARK) parasol(stage, own, px, py, on & ~On.lit);
+    if (hasUmbrella(own, hour)) shades(scene, own, px, py);
+    else if (hour.night < 0.3 && !hour.cover && own % 4 === 0 && wide < MARK)
+      parasol(stage, own, px, py, on & ~On.lit);
     else soul(scene, px, py, own, { angle: Math.atan2(dy * ahead, dx * ahead) });
     if (back || own % 5 > 2) continue;
     const reach = wide < MARK ? 2 * wide : wide;
@@ -332,12 +459,13 @@ function blessing(scene: Scene, yard: Yard, alley: Alley) {
   };
   for (let k = 9; k >= 0; k--) {
     const [x, y, angle] = put(2.4 + Math.floor(k / 2), (k & 1 ? 0.5 : -0.5) + 0.3 * (sample(k, 3, 653) - 0.5)); // prettier-ignore
-    soul(scene, x, y, yard.own + k * 17, { bowed: true, angle });
-    if (k % 3 === 0) stage.mark(x + 2 * wide, y, "'", 0xffc35a, on);
+    if (hasUmbrella(k * 17, hour, 0.75)) shades(scene, yard.own + k * 17, x, y);
+    else soul(scene, x, y, yard.own + k * 17, { bowed: true, angle });
+    if (k % 3 === 0 && !hour.cover) stage.mark(x + 2 * wide, y, "'", 0xffc35a, on);
   }
   const [x, y, angle] = put(1, 0);
   stage.glow(x, y, 4.5, 0xffc070, 0.3 + 0.3 * hour.night);
-  soul(scene, x, y, yard.own, { ink: 0xffffff, angle });
+  soul(scene, x, y, yard.own, { dry: true, ink: 0xffffff, angle });
   if (wide < MARK && wide >= CLOSE) stage.mark(x, y + stage.tall, '"', 0xb478f0, on);
   for (const side of [-1, 1]) {
     const [cx, cy] = put(-0.2, side);
@@ -347,6 +475,8 @@ function blessing(scene: Scene, yard: Yard, alley: Alley) {
   const [kx, ky] = put(-1.2, 0);
   soul(scene, kx, ky, yard.own + 3, { ink: 0xffffff, angle });
   stage.mark(kx, ky - stage.tall, '+', 0xffe08a, on);
+  // Somebody holds one over the priest, a little behind, so that the white of the vestments shows.
+  if (hour.cover > 0.3) shades(scene, 6, ...put(1.55, 0.35).slice(0, 2) as [number, number]); // prettier-ignore
   // Holy water falls over the graves to one side, and then to the other.
   const turn = time / 3.4;
   const thrown = turn % 1;
@@ -399,6 +529,8 @@ function stands(scene: Scene, yard: Yard, alley: Alley) {
     const lit = Object.fromEntries(Object.entries(STAND.inks).map(([part, ink]) => [part, mix(ink, 0x402810, 0.25 * hour.night)])); // prettier-ignore
     // Level, whichever way the alley runs: turned, its rows would fall apart.
     stage.plan({ ...STAND, inks: lit }, px, py, STANDS.size, 0, on);
+    // In the rain canvas is stretched over the table, and the flowers in front still show.
+    if (hour.cover > 0.1 + 0.8 * sample(own, 48, 631)) sheet(scene, own, px, py - Math.max(0.9, 0.9 * tall), [STANDS.size[0] + 1.2, 2.2], 0, 0.6); // prettier-ignore
     const out = 2 + 0.6 * stage.tall;
     soul(scene, px, py + out, own, { ink: 0x92d6a4 });
   }
@@ -421,7 +553,7 @@ function stands(scene: Scene, yard: Yard, alley: Alley) {
 /** What rises from the candles by day, when no flame shows from far, and thins out down the wind. */
 function smoke({ stage, hour, wind }: Scene, yard: Yard) {
   const { wide, time } = stage;
-  if (wide > THINGS || hour.night > 0.5) return;
+  if (wide > THINGS || hour.night > 0.5 || hour.cover > 0.2) return;
   const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
   stage.aloft = true;
   for (const n of yard.sites) {

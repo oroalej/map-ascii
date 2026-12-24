@@ -10,7 +10,8 @@ import { lngLatIn } from './undas/answers';
 import { alleyOf } from './undas/alley';
 import { yardsOf, type Yard } from './undas/ground';
 import { hourOf } from './undas/hours';
-import { comes, doingOf, isShown, SITE, standsOf } from './undas/people';
+import { comes, doingOf, SITE } from './undas/families';
+import { isShown, standsOf } from './undas/people';
 
 /** A tile just southeast of the middle of the world, with rows of graves and a street beside them. */
 const Z = 16;

@@ -7,6 +7,7 @@ import { sample } from '../../life/random';
 import type { WindNow } from '../../life/wind';
 import { clamp, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { LETTERS } from '../../shaders/ascii';
+import { drownsAt, sheltered } from './families';
 import type { Yard } from './ground';
 import type { Hour } from './hours';
 import { candleAt, cornerOf, layoutOf, type Layout } from './tombs';
@@ -48,6 +49,9 @@ const WHITE = 0.16;
 const EARTH: readonly [Ink, Ink] = [0x3a200c, 0xc0742a];
 /** The worn grass and trodden earth between the graves by day: a few characters of either, and dim. */
 const WORN = [['"', 0x39562c], ["'", 0x2f4a28], ['.', 0x54452f], [',', 0x4a3d2a]] as const; // prettier-ignore
+/** Water between them after so much rain, by day and by night, and how much of the ground it takes. */
+const PUDDLE: readonly [Ink, Ink] = [0x4f6f86, 0x16222e],
+  PUDDLES = 0.13;
 const PETALS: readonly Ink[] = [0xffffff, 0xffd23e, 0xffd23e, 0xff5148, 0xc88cf2, 0xff8fb4];
 
 type Grave = Yard['graves'][number];
@@ -58,9 +62,19 @@ export type Gifts = {
   version: number;
   lit: Map<string, Set<number>>;
   laid: Map<string, Set<number>>;
+  /** Lit in the rain, so with a hand or an umbrella over them: these stay lit. */
+  held: Map<string, Set<number>>;
 };
 /** How many candles somebody who lights them sets out. */
 export const GIFT = 5;
+/** Under canvas a family has all its candles together: so many on a grave at least. */
+const HUDDLED = 4;
+/** In how many steps the candles go out as it begins to rain, and are lit again after it. */
+const DROWNS = 12;
+/** What is left of a flame: smoke, for so long, s; the spark of one that is lit again; and how many show. */
+const WISPS = { smokes: 2.6, sparks: 0.9, most: 110 };
+type Wisp = { yard: Yard; x: number; y: number; from: number; own: number; lit: boolean };
+
 /** Pictures a second, as `FESTIVE.rate` says. */
 const FESTIVE_RATE = 12;
 /** How many characters across and down waver together. */
@@ -138,6 +152,9 @@ export class Field {
   private inks = new Map<number, Ink>();
   /** Whether each candle is drawn by itself. */
   lone = false;
+  /** How far they had taken cover when it was baked last, and the candles that went out or on since. */
+  private cover: number | undefined;
+  private wisps: Wisp[] = [];
 
   bake(stage: Stage, yards: readonly Yard[], hour: Hour, gifts: Gifts) {
     const { wide, tall } = stage;
@@ -147,12 +164,16 @@ export class Field {
       const [x, y] = stage.spot([yard.at[0], yard.at[1]]);
       return [cx + x / wide, cy + y / tall] as const;
     });
-    const key = [wide.toPrecision(4), tall.toPrecision(4), ...places.flat().map((at) => at.toFixed(1)), Math.floor(hour.minutes / 4), Math.round(hour.night * 20), gifts.version].join(); // prettier-ignore
+    const key = [wide.toPrecision(4), tall.toPrecision(4), ...places.flat().map((at) => at.toFixed(1)), Math.floor(hour.minutes / 4), Math.round(hour.night * 20), gifts.version, Math.round(hour.cover * DROWNS), Math.round(hour.wet * 4)].join(); // prettier-ignore
     const { region } = this;
     const holds = cx >= region.x && cy >= region.y && cx + stage.cols <= region.x + region.cols && cy + stage.rows <= region.y + region.rows; // prettier-ignore
     if (holds && key === this.key && yards === this.yards) return;
     this.key = key;
     this.yards = yards;
+    // Those who have only come see it as it is by now.
+    const was = this.cover !== undefined && Math.abs(this.cover - hour.cover) < 0.3 ? this.cover : hour.cover; // prettier-ignore
+    this.cover = hour.cover;
+    const turned: Wisp[] = [];
     // While one zooms it is worked out anew each time: then little more than what is seen.
     const more = Math.abs(wide / this.zoomed - 1) < 1e-3 ? BEYOND : 0.08;
     this.zoomed = wide;
@@ -199,7 +220,9 @@ export class Field {
       if (ox > width || oy > height || ox + yard.east < 0 || oy + yard.south < 0) return;
       const on = groundOf(yard);
       const lit = gifts.lit.get(yard.id),
-        laid = gifts.laid.get(yard.id);
+        laid = gifts.laid.get(yard.id),
+        held = gifts.held.get(yard.id);
+      const under = sheltered(yard, hour);
       const layout = this.lone && yard.each === 1 ? layoutOf(yard, wide, tall) : undefined;
       for (let n = 0; n < yard.graves.length; n++) {
         const grave = yard.graves[n]!;
@@ -212,7 +235,15 @@ export class Field {
           if (!layout.has(n)) continue;
         }
         const gift = !!lit?.has(own);
-        const candles = gift ? GIFT : candlesOf(own, warm, hour);
+        let candles = gift ? GIFT : candlesOf(own, warm, hour);
+        if ((hour.cover || was) && !held?.has(own)) {
+          const drowns = drownsAt(own);
+          if (under.has(n)) candles = Math.max(candles, HUDDLED);
+          else if (candles) {
+            if (hour.cover > drowns !== was > drowns) turned.push({ yard, x: grave.x - dy * 0.8, y: grave.y + dx * 0.8, from: stage.time, own, lit: was > drowns }); // prettier-ignore
+            if (hour.cover > drowns) candles = 0;
+          }
+        }
         if (candles) {
           // They melt down, gutter, and somebody sets out new ones.
           const age = (hour.minutes / 55 + sample(own, 3, 631)) % 1;
@@ -227,12 +258,17 @@ export class Field {
               const [along, out] = standOf(k, candles);
               put(x + dx * along - dy * out, y + dy * along + dx * out, left_, on);
             }
-          else put(x - dy * 0.8, y + dx * 0.8, candles * left_ * yard.each, on);
+          // From far a family's light under its canvas is all there is of it.
+          else put(x - dy * 0.8, y + dx * 0.8, candles * left_ * yard.each * (under.has(n) ? 2 : 1), on); // prettier-ignore
         }
         if (wide < DRESSED && !(yard.each > 1))
           dressed.push({ x, y, grave, layout, stub: !candles, laid: !!laid?.has(own) });
       }
     });
+    this.wisps = this.wisps.filter(({ from }) => stage.time - from < WISPS.smokes);
+    // Some for all, if they are many.
+    const each = Math.ceil(turned.length / Math.max(1, WISPS.most - this.wisps.length));
+    this.wisps.push(...turned.filter((_, i) => i % each === 0).slice(0, WISPS.most));
     this.warm(stage, many, [left, top, right, bottom], hour);
     if (this.lone) this.earth(hour);
     for (const one of dressed) this.dress(stage, one, hour);
@@ -336,12 +372,24 @@ export class Field {
           this.marks[(row * cols + col) * 4 + 3] = BLANK;
       }
   }
-  /** The ground between the graves: worn grass by day, and by night the pool of light round each candle. */
-  private earth({ night }: Hour) {
+  /**
+   * The ground between the graves: worn grass by day, and by night the pool of light round each candle;
+   * in the rain puddles, which throw that light back.
+   */
+  private earth({ night, wet }: Hour) {
     const day = night < 0.3;
     const { x, y, cols } = this.region;
     for (let cell = 0; cell < this.rules.length; cell++) {
       const heat = this.heat[cell]!;
+      if (wet > 0.1 && this.marks[cell * 4 + 3] === BLANK) {
+        const [col, row] = [x + (cell % cols), y + Math.floor(cell / cols)];
+        const pool = sample(((col + row * 3) >> 3) & 0xffff, (row >> 1) & 0xffff, 643);
+        if (pool < PUDDLES * wet && sample(col & 0xffff, row & 0xffff, 644) < 0.72) {
+          const ink = mix(mix(PUDDLE[0], PUDDLE[1], night), EARTH[1], Math.min(0.85, heat) * night);
+          this.marks.set([ink >> 16, (ink >> 8) & 255, ink & 255, number(pool < 0.5 * PUDDLES * wet ? '~' : '-')], cell * 4); // prettier-ignore
+          continue;
+        }
+      }
       if ((heat < 0.16 && !day) || this.marks[cell * 4 + 3] !== BLANK) continue;
       const grain = sample(
         (x + (cell % cols)) & 0xffff,
@@ -490,6 +538,27 @@ export class Field {
       for (let cell = start + col; cell < start + Math.min(col + this.block[0], last); cell++) {
         const warm = warmth[cell]!;
         if (warm) light[cell] = lights[warm * WAVERS + waver]!;
+      }
+    }
+  }
+
+  /** The smoke of candles that the rain has put out, and the sparks of those that are lit again after it. */
+  smoulders(stage: Stage, { dir, strength }: WindNow) {
+    for (const { yard, x, y, from, own, lit } of this.wisps) {
+      const age = stage.time - from - 0.9 * sample(own, 45, 631);
+      if (age < 0 || age > (lit ? WISPS.sparks : WISPS.smokes)) continue;
+      const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
+      if (!stage.sees(ox + x, oy + y, 6)) continue;
+      if (lit) {
+        stage.mark(ox + x, oy + y, '*', mix(0xffffff, GOLD, age / WISPS.sparks), groundOf(yard));
+        continue;
+      }
+      for (let k = 0; k < 3; k++) {
+        const old = age - k * 0.3;
+        if (old < 0) break;
+        const gone = old * (0.7 + 1.6 * strength);
+        const share = old / WISPS.smokes;
+        stage.mark(ox + x + dir[0] * gone, oy + y + dir[1] * gone - 0.5 * old, share < 0.4 ? '~' : share < 0.75 ? '-' : '.', mix(0xc4c8d0, 0x30343c, share), groundOf(yard)); // prettier-ignore
       }
     }
   }
