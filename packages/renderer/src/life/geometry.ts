@@ -316,6 +316,8 @@ export type LifeGeometry = {
   lampSites?: Uint8Array;
   /** One byte per lamp head: 0 streetlight (legacy default), 1 lantern. */
   lampStyles?: Uint8Array;
+  /** The street each lamp comes on with (power/wave.ts), a hash of its name; 0 where unknown. */
+  lampStreets?: Uint32Array;
   /** Authored flags: x, y in tile units, design code (1 = PH). */
   flagpoles?: Float32Array;
   /** Floodlit landmarks: center x, y and radius (tile units; life/lights.ts `FLOOD_STRIDE`). */
@@ -579,6 +581,7 @@ export class LifeBuilder {
   private lamps: number[] = [];
   private lampSites: number[] = [];
   private lampStyles: number[] = [];
+  private lampStreets: number[] = [];
   private floods: number[] = [];
   private shops = new Map<string, number[]>();
   private places: number[] = [];
@@ -898,8 +901,10 @@ export class LifeBuilder {
     values: readonly number[],
     site = false,
     style: 'streetlight' | 'lantern' = 'streetlight',
+    streets?: readonly number[],
   ) {
     for (const v of values) this.lamps.push(v);
+    for (let i = 0; i < values.length / LAMP_STRIDE; i++) this.lampStreets.push(streets?.[i] ?? 0);
     for (let i = 0; i < values.length; i += LAMP_STRIDE) this.lampSites.push(site ? 1 : 0);
     for (let i = 0; i < values.length; i += LAMP_STRIDE)
       this.lampStyles.push(style === 'lantern' ? 1 : 0);
@@ -986,6 +991,7 @@ export class LifeBuilder {
       lamps: Float32Array.from(this.lamps),
       lampSites: Uint8Array.from(this.lampSites),
       lampStyles: Uint8Array.from(this.lampStyles),
+      lampStreets: Uint32Array.from(this.lampStreets),
       floods: Float32Array.from(this.floods),
       shops: shopValues(this.shops),
       places: Float32Array.from(this.places),
@@ -1029,6 +1035,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ...(g.flagpoles ? [g.flagpoles.buffer as ArrayBuffer] : []),
   ...(g.lampSites ? [g.lampSites.buffer as ArrayBuffer] : []),
   ...(g.lampStyles ? [g.lampStyles.buffer as ArrayBuffer] : []),
+  ...(g.lampStreets ? [g.lampStreets.buffer as ArrayBuffer] : []),
   ...(g.seatBearings ? [g.seatBearings.buffer as ArrayBuffer] : []),
   ...(g.signals ? [g.signals.buffer as ArrayBuffer] : []),
   ...(g.commerce ? [g.commerce.buffer as ArrayBuffer] : []),

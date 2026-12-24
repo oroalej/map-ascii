@@ -15,6 +15,7 @@ import { backAfter, orderAt, outAt, OUTAGE, outNow, type Outage } from './power/
 import { packOutage } from './power/pack';
 
 export type { LampFixture } from './power/lamps';
+export { LampWave } from './power/wave';
 
 type LngLat = readonly [number, number];
 type Switched = {
@@ -198,8 +199,8 @@ export class Power {
     this.changed(this.now);
   }
   /** By day no streetlight burns, and by the next dusk they all do again. */
-  dawn(daylight: number) {
-    if (1 - daylight >= DUSK) return;
+  dawn(lampDay: number) {
+    if (1 - lampDay >= DUSK) return;
     this.end();
     if (!this.switched.length) return;
     this.switched = [];
@@ -224,7 +225,7 @@ export class Power {
       const switched = this.of(at);
       if (!switched) return [lamp];
       if (!switched.on || blinksDark(now - switched.since)) return [];
-      return [{ ...lamp, state: LampState.working }];
+      return [{ ...lamp, state: LampState.working, seed: lamp.seed & 7 }];
     });
   }
 

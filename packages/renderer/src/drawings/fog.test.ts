@@ -41,7 +41,7 @@ const frame = (zoom: number, over: Partial<DrawingFrame> = {}) =>
     view: { camera: { lng: 123.19, lat: 13.62, zoom }, dpr: 1, cellDev: { w: 7, h: 12 } },
     grid: { shiftX: 0, shiftY: 0 },
     theme: { uniforms: { accent: [1, 1, 1] } },
-    lighting: { u_lampShow: 1, u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] },
+    lighting: { u_lampShow: 1, u_lampDay: 0.5, u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] },
     weather: foggy,
     daylight: 0.5,
     focused: false,

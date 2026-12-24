@@ -15,6 +15,7 @@ import { showerGlsl } from '../../life/cloudburst';
 import { FixturePart as Part } from '../../life/fixtures';
 import { HEAP, RAKE } from '../../life/sweep';
 import { gustGlsl } from '../../life/gusts';
+import { lampTintGlsl } from '../../life/lights';
 import { BANKS, mistGlsl } from '../../life/mist';
 import { patchGlsl } from '../../life/patches';
 import { PALAY_STRIP } from '../../life/palay';
@@ -734,7 +735,7 @@ uniform vec4 u_riverTone;
 ${cellHashGlsl}${siltGlsl}
 // How many characters from the one that point is in, to this one.
 ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor((at + u_offset) / u_box)); }
-${palayGlsl}// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
+${palayGlsl}${lampTintGlsl}// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
 int drawn = -1;
 vec3 inked = vec3(0.0);
 // A gap that is left on purpose is black, or the flashlight would fill it with grain.
@@ -752,7 +753,9 @@ void draw(vec2 mid) {
     else {
       // A lamp that is broken, or blinks, leaves its street dark; one without power is dark itself.
       float on = v_half.x < 0.0 ? 0.0 : max(v_half.x, u_lamps * smoothstep(0.12, 0.35, light));
-      mark(glyph - 128, mix(clear(vec3(0.75)), stamp.rgb, on));
+      // What moves or counts has numbers of its own there.
+      vec3 shine = lampTint(stamp.rgb, v_paint.y == 0.0 ? int(v_paint.x) : 0);
+      mark(glyph - 128, mix(clear(vec3(0.75)), shine, on));
     }
     return;
   }

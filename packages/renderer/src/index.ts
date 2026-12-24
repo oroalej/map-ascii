@@ -307,7 +307,7 @@ import { EXTENT, metersPerUnit, tileToLngLat } from './raster/tile-space';
 import type { FeatureInfo, TileLabel } from './raster/geometry';
 import { Readback } from './readback';
 import { GpuTimer } from './gpu-timer';
-import type { LampFixture, Power } from './power';
+import type { LampFixture, LampWave, Power } from './power';
 import { outAt, type Outage } from './power/outage';
 import type { OutageCrowd } from './power/people';
 import type { Chickens } from './touch/chickens';
@@ -2311,14 +2311,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     shops,
     festiveLamps,
     minutes: NaN,
-    switches: 0,
+    switches: '',
     all: [] as readonly VisibleLamp[],
     key: '',
   };
   const litNow = () => {
     // The past has none to switch.
     const mains = inPast() ? undefined : power;
-    const switches = mains?.version ?? 0;
+    const switches = `${mains?.version}/${wave?.version}`;
     if (
       lit.lamps !== lamps ||
       lit.shops !== shops ||
@@ -2328,7 +2328,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     ) {
       const open = shops.map((s) => shopOpen(s.hours, cityMinutes));
       const all = [
-        ...lamps,
+        ...(wave?.lit(lamps) ?? lamps),
         ...festiveLamps,
         ...shops.filter((_, i) => open[i]).map((s) => s.lamp),
       ];
@@ -2415,7 +2415,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         east: tileToLngLat(tile, { x: x + radius, y }),
         north: tileToLngLat(tile, { x, y: y - radius }),
         state: found[i + 2]! as LampStateValue,
-        seed: found[i + 3]!,
+        // The other bits of one that works are its tint (lights.ts `lampTint`).
+        seed: found[i + 2] ? found[i + 3]! : found[i + 3]! & 7,
+        street: life.lampStreets?.[i / LAMP_STRIDE],
       });
     }
     const placed = { shops: tileShops, lamps: tileLamps };
@@ -2585,8 +2587,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         },
     );
   };
+  /** The streetlights with those marked that aren't on yet (power/wave.ts). */
+  const wokenFixtures = () => wave?.fixtures(fixtures) ?? fixtures;
   /** The street hardware as it is drawn, with what stands dark marked so (power.ts). */
-  const shownFixtures = () => (inPast() || !power ? fixtures : power.fixtures(fixtures));
+  const shownFixtures = () =>
+    inPast() || !power ? wokenFixtures() : power.fixtures(wokenFixtures());
   const drawFixtures = (cellsDrawn: boolean) => {
     if (!targets || !themeRes || !placement) return;
     const visible = fixturePass(
@@ -2619,7 +2624,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const drawLights = (cellsDrawn: boolean) => {
     if (!targets || !placement) return;
     // Lit from dusk (shaders/glyph.ts `lamps()`).
-    const on = lampShow() > 0 && daylight < 0.75;
+    const on = lampShow() > 0 && lampsDay() < 0.75;
     // In a brownout candles and flashlights are all there is to see by.
     const beams = on && lifeAgents.length > 0 && (knobs.beams || !!outageCrowd);
     const changed = on !== lampsShown;
@@ -2653,6 +2658,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let daylight = 1;
   /** How much of it the streetlights and headlights go by: less under a storm (life/lamp-day.ts). */
   let lampDay = 1;
+  /** The same while the last streets still go off (power/wave.ts). */
+  const lampsDay = () => wave?.day(lampDay) ?? lampDay;
   /** Whether the flashlight has half its strength or more by now. */
   const nightCame = () => daylight < 0.35;
   /** How much moonlight falls (life/moon.ts), 0–1. */
@@ -2947,7 +2954,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       daylight = next;
       lampDay = nextLampDay;
       if (nightCame() !== dark) emit('darkchange', !dark);
-      power?.dawn(daylight);
       moon = nextMoon;
       cover = nextCover;
       activity = nextActivity;
@@ -3207,6 +3213,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const rollingGust = (now: number) => (lifeRunning() && !flight ? gusts?.now(now) : undefined);
   /** The streetlights someone has switched, and the brownout. It comes with them. */
   let power: Power | undefined;
+  /** How they come on and go off, street by street. */
+  let wave: LampWave | undefined;
   /** The visitor's little clouds, and where they rain in this frame. */
   let clouds: LittleClouds | undefined;
   /** The visitor's flashlight, where it is to shine, and when it last moved. */
@@ -3281,6 +3289,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             gusts = new touch.RollingGust();
             lights = new touch.TrafficLights();
             power = new modules[4].Power();
+            wave = new modules[4].LampWave({
+              cue: (cue) => emit('cue', cue),
+              feel: feelAt,
+              show: (glint) => touches!.add([glint], performance.now()),
+            });
             clouds = new touch.LittleClouds();
             flashlight = new touch.Flashlight();
             fireflies = new touch.Fireflies();
@@ -3327,7 +3340,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   ) => {
     const strength =
       knobs.bloom && theme === themes.dark
-        ? bloomStrength(daylight, lampShow(), rain, !!season?.fireworks)
+        ? bloomStrength(lampsDay(), lampShow(), rain, !!season?.fireworks)
         : 0;
     if (strength <= 0 || !programs) {
       endBloom();
@@ -3580,6 +3593,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       programs.waiting = false;
       drawDirty = true;
     }
+    const woken = wave?.version;
+    wave?.tick(now, {
+      day: lampDay,
+      lamps,
+      bounds: viewBounds(),
+      center: [camera.lng, camera.lat],
+      zoom: camera.zoom,
+      people: lifeAgents,
+      still: !lifeRunning(),
+      told: playbill.story ?? era,
+    });
+    if (wave?.version !== woken) drawDirty = true;
+    power?.dawn(lampsDay());
     if (power?.busy) {
       const { version } = power;
       if (power.tick(now, !lifeActive())) reportOutage(false);
@@ -3731,7 +3757,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       wetness = stepWetness(wetness, currentRain(), Math.max(0, now - wetAt) / 1000);
       wetAt = now;
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
-      const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
+      const strike =
+        watch.watched() && !isFocused(focus) && !wave?.striking ? lightning() : undefined;
       flash = strike ? glowOf(strike, daylight, camera.zoom) : 0;
       if (flash > 0) struck = strike!.id;
       if (watch.watched() && !reducedMotion)
@@ -3821,7 +3848,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         windowSpell,
         waterFeatures: knobs.waterDetail && !programs.lite,
         sunGlint: knobs.waterDetail && !programs.lite ? glint : 0,
-        lampDay,
+        lampDay: lampsDay(),
       };
       const flare =
         placement && candleFlare ? candleFlare.uniforms(time, placement.toCell) : undefined;
@@ -4457,7 +4484,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       Math.min(most, Math.max(2 * wide, least)) / cellDev().w,
       Math.min(most, Math.max(1.5 * tall, least)) / cellDev().h,
     ] as const;
-    return power.lampAt(fixtures, groundAt(point), placement.toCell, reach, daylight);
+    return power.lampAt(wokenFixtures(), groundAt(point), placement.toCell, reach, lampDay);
   };
   /** The traffic light a click there is for, unless a streetlight is nearer. */
   const signalAt = (point: readonly [number, number], pointerType: string) => {

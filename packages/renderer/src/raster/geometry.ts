@@ -1714,7 +1714,8 @@ export function buildTileGeometry(
         }
         // Streetlights line major and secondary roads (life/lights.ts), placed once all are in.
         if (isLitRoad(className, isRegion)) {
-          for (const line of rings) litLines.push({ points: line, width });
+          const street = hashString(String(feature.properties.name ?? featureId));
+          for (const line of rings) litLines.push({ points: line, width, street });
         }
         const first = rings[0];
         if (landmark && first && first.length > 0) addMarkers(first[Math.floor(first.length / 2)]!);
@@ -2057,7 +2058,9 @@ export function buildTileGeometry(
         ...neighborhoodSites(compactRoofs, residential, residentialStreets, unitMeters),
       );
     const origin = { x: tile.x * EXTENT, y: tile.y * EXTENT };
-    life.addLamps(placeTileLamps(litLines, unitMeters, EXTENT, origin));
+    const streets: number[] = [];
+    const lamps = placeTileLamps(litLines, unitMeters, EXTENT, origin, streets);
+    life.addLamps(lamps, false, 'streetlight', streets);
   }
 
   const roadsOf = new Map<ReturnType<typeof ground>, RoadMesh>();
