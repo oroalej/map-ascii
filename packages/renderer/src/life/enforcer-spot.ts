@@ -8,7 +8,7 @@ import type { Body, Point } from './occupancy';
 export const SPOT = {
   /** How near a hull drives past whoever stands there, m: at the very least, and better so far off. */
   least: 0.65,
-  better: 1.1,
+  better: 2,
   /** How far apart the places are that are looked at, m. */
   apart: 0.6,
   /** What it costs to stand a meter off the middle, to walk one, and to have them drive by one closer. */
