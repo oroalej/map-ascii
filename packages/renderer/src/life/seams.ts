@@ -1,7 +1,7 @@
 import { EXTENT } from '../raster/tile-space';
 import type { TileId } from '../tiles';
 import { frameBetween, masked } from './frames';
-import type { Mover, TileLife } from './simulate';
+import type { Arrival, Mover, TileLife } from './simulate';
 
 export const SEAMS = { missingSeconds: 3, rejectedSeconds: 8 } as const;
 
@@ -23,7 +23,7 @@ export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], r
     distance = m.d,
     traveled = 0,
     consumed = 0,
-    arrival: Pick<Mover, 'came' | 'entered'> = m,
+    arrival: Arrival = m,
     x = m.x,
     y = m.y;
   for (let n = 0; n < 256 && traveled <= reach; n++) {
@@ -72,6 +72,8 @@ export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], r
           dir,
           d: distance + probe * length,
           came: arrival.came,
+          chosenLane: arrival.chosenLane,
+          laneBefore: arrival.laneBefore,
           entered: arrival.entered,
           next: line === m.line ? m.next : undefined,
           routing: line === m.line || !m.routing ? m.routing : { ...m.routing, plan: undefined },

@@ -109,7 +109,7 @@ it('goes through with it over a change of zoom', () => {
     const all = [
       driver(life, 'jeepney', -110, 1, 5.2),
       driver(life, 'car', -126, 1, 6.2),
-      driver(life, 'car', 46, -1, 8),
+      driver(life, 'car', 70, -1, 8),
     ];
     const [passed, m] = all as [Mover, Mover];
     life.movers.push(...all);
