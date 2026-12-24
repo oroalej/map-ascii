@@ -48,12 +48,12 @@ describe('what is on the river', () => {
   });
 
   it('draws the boats and crews of the procession itself, but nobody else', () => {
-    const { draws } = river();
+    const part = river();
     expect(
-      [barge, towing, banca, aboard].map((agent) => draws!(agent, {} as FestiveFrame)),
+      [barge, towing, banca, aboard].map((agent) => part.draws!(agent, {} as FestiveFrame)),
     ).toEqual(Array(4).fill(true));
     const watching = { event: true, kind: 'person' } as unknown as VisibleAgent;
-    expect([fisher, watching].map((agent) => draws!(agent, {} as FestiveFrame))).toEqual([
+    expect([fisher, watching].map((agent) => part.draws!(agent, {} as FestiveFrame))).toEqual([
       false,
       false,
     ]);

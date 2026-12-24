@@ -20,6 +20,19 @@ import { areasOf } from './areas';
 
 type MemorialAnchor = Point & { seed: number; memorial?: string };
 export type CandleFixture = { kind: 'season-candle'; at: [number, number]; seed: number };
+
+const bare = new WeakMap<object, readonly { kind: string }[]>();
+/** The same fixtures without their candles, for while livelier ones burn there (festive/undas.ts). */
+export function withoutCandles<T extends { kind: string }>(fixtures: readonly T[]): readonly T[] {
+  let rest = bare.get(fixtures) as readonly T[] | undefined;
+  if (!rest) {
+    rest = fixtures.some(({ kind }) => kind === 'season-candle')
+      ? fixtures.filter(({ kind }) => kind !== 'season-candle')
+      : fixtures;
+    bare.set(fixtures, rest);
+  }
+  return rest;
+}
 const cache = new WeakMap<LifeGeometry, Map<string, readonly MemorialAnchor[]>>();
 const MAX_FALLBACK = 32;
 const LATTICE_METERS = 24;

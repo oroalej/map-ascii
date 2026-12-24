@@ -3398,7 +3398,8 @@
         }
       ],
       "conditions": {
-        "occasions": ["mass"]
+        "occasions": ["mass"],
+        "festive": ["undas"]
       },
       "delivery": "utterance",
       "speakers": [0]
@@ -4453,6 +4454,75 @@
           "note": "Entries MAY (there is), ILAW (light, lamp, bulb) and NA (now); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
         }
       ]
+    },
+    {
+      "id": "undas-pray-for-you",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Namimibi kami para saimo.",
+          "en": "We are praying for you.",
+          "fil": "Ipinagdarasal ka namin."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Diocese of Libmanan: Sacramental Forms 1 (Bikol liturgical texts)",
+          "url": "https://libmanandiocese.org/wp-content/uploads/2026/05/Sacramental-Forms-1.pdf",
+          "note": "Camarines Sur church Bikol: \"namimibi kami\" (we pray) and \"saimo\" (you, to you). The line is composed for this map, simulated, and not reviewed by a native speaker."
+        }
+      ],
+      "conditions": {
+        "festive": ["undas"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "undas-this-candle",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Ini an kandila para saimo.",
+          "en": "This candle is for you.",
+          "fil": "Para sa iyo ang kandilang ito."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: \"ini an\" (this is the); \"kandila\" is the common loanword. The line is composed for this map, simulated, and not reviewed by a native speaker."
+        }
+      ],
+      "conditions": {
+        "festive": ["undas"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "undas-thank-you-for-all",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Salamat sa gabos.",
+          "en": "Thank you for everything.",
+          "fil": "Salamat sa lahat."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Diocese of Libmanan: Sacramental Forms 1 (Bikol liturgical texts)",
+          "url": "https://libmanandiocese.org/wp-content/uploads/2026/05/Sacramental-Forms-1.pdf",
+          "note": "Camarines Sur church Bikol: \"gabos\" (all); \"salamat\" as elsewhere in this catalog. The line is composed for this map, simulated, and not reviewed by a native speaker."
+        }
+      ],
+      "conditions": {
+        "festive": ["undas"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
     }
   ]
 }

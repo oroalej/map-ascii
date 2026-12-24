@@ -188,7 +188,7 @@ export function many(
  * A prayer said by heart, squeezed into `seconds`: nearly one note, rising a little on the stressed
  * vowels (capitals) and sinking before each breath (","). ":" draws a vowel out.
  */
-function prayer(line: string, seconds: number): Syllable[] {
+export function prayer(line: string, seconds: number): Syllable[] {
   const words = [...line.matchAll(/([a-z])(:?)|,/gi)].map((match): Syllable => {
     const [, letter, long] = match;
     if (!letter) return ['-', 0, 1.3];

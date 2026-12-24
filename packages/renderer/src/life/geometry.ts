@@ -344,6 +344,8 @@ export type LifeGeometry = {
   cemeteries?: Float32Array;
   /** Maximum-zoom fragments, including holes/buffers; absence of markers is tile-local. */
   cemeteryAreas?: { id: string; rings: TilePoint[][]; hasBurials: boolean }[];
+  /** The same grounds in the tiles too coarse for graves (festive/undas/ground.ts). */
+  graveyards?: { id: string; rings: TilePoint[][] }[];
   /** Worker-prepared safe fallback x/y/seed triples, including a computed-empty result. */
   memorialSites?: Float32Array;
   /** Fragment identity for each prepared fallback triple. */
@@ -438,6 +440,7 @@ export class LifeBuilder {
   private graves = new Map<string, Map<number, Map<number, number[]>>>();
   private cemeteries: number[] = [];
   private cemeteryAreas: { id: string; rings: TilePoint[][] }[] = [];
+  private graveyards: { id: string; rings: TilePoint[][] }[] = [];
   private burialParents = new Set<string>();
   private placeLandmarks: [number, string][] = [];
   private worshipIds: [number, string][] = [];
@@ -502,8 +505,10 @@ export class LifeBuilder {
   cemetery(p: TilePoint, radius: number) {
     if (inTile(p)) this.cemeteries.push(p.x, p.y, radius);
   }
-  cemeteryArea(id: string, rings: readonly (readonly TilePoint[])[]) {
-    this.cemeteryAreas.push({ id, rings: rings.map((ring) => ring.map((p) => ({ ...p }))) });
+  /** `coarse`: in a tile without graves. */
+  cemeteryArea(id: string, rings: readonly (readonly TilePoint[])[], coarse = false) {
+    const all = coarse ? this.graveyards : this.cemeteryAreas;
+    all.push({ id, rings: rings.map((ring) => ring.map((p) => ({ ...p }))) });
   }
   burialParent(id: string) {
     this.burialParents.add(id);
@@ -1025,6 +1030,7 @@ export class LifeBuilder {
           hasBurials: this.burialParents.has(area.id),
         })),
       }),
+      ...(this.graveyards.length && { graveyards: this.graveyards }),
       ...(this.placeLandmarks.length && { placeLandmarks: this.placeLandmarks }),
       ...(this.worshipIds.length && { worshipIds: this.worshipIds }),
       ...(this.hospitals.length && { hospitals: this.hospitals }),

@@ -7,9 +7,10 @@ import { LOOP_NAMES, SHOT_NAMES } from '../synth';
 import { answer } from '../taps';
 import { scene } from '../scene.test-utils';
 import { FestiveShots, festiveLoops } from '.';
+import type * as Tables from './tables';
 
 vi.mock('./tables', async (original) => ({
-  ...(await original<typeof import('./tables')>()),
+  ...(await original<typeof Tables>()),
   FESTIVE_HEARD: { hymn: { loop: 'rosary', gain: 0.5 }, boom: { shot: 'burst', rate: 1.2 } },
 }));
 
