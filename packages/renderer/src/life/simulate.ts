@@ -630,6 +630,8 @@ const VIEW_MARGIN_M = 30;
 
 /** Agents this far outside the view's bounds still move, m, so those panned into view are. */
 const STEP_MARGIN_M = 100;
+/** Vehicles this close to that margin may be past it a step later; there they keep `gap`, m. */
+const RIM = { band: 10, near: 30, gap: 1 };
 
 /**
  * Whether a point in `tile`'s units is inside `bounds` (none: everywhere), `margin` tile units
@@ -7858,7 +7860,9 @@ export class TileLife {
         leader && state.kind === 'lane' && this.clearsLeader(m, leader, target, LANE.near)
           ? leader
           : undefined;
-      if (across && this.roadGapSafe(m, target, true, cleared)) {
+      // Hardly any of the way left, there is nothing to go back for.
+      const there = Math.abs(target - at) < LANE.settles;
+      if (across && (there || this.roadGapSafe(m, target, true, cleared))) {
         if (state.returning) {
           m.maneuver = { ...state, returning: undefined };
           if (Math.abs(target - at) > LANE.settles) m.laneSignal = target < at ? 'left' : 'right';
@@ -15991,12 +15995,13 @@ export class LifeWorld {
     const eventScene = event && this.scenes.get(event.id);
     const groundEvent = eventScene instanceof GroundProcessionScene;
     // Global event admission needs every body rank; ordinary movement retains its normal
-    // activity, view and query-only attendant rules while replaying those reservations.
+    // activity, view and query-only attendant rules while replaying those reservations. Whoever
+    // isn't out at this hour is in nobody's way: nobody sees what a car would stop for.
     const guard = this.groundGuard(
       cellMeters,
       undefined,
       bounds,
-      !!this.emergencyDispatch,
+      false,
       undefined,
       true,
       groundEvent ? eventGroundBounds(eventScene.ground) : undefined,
@@ -16135,8 +16140,16 @@ export class LifeWorld {
     section('stepEligibility');
     for (const tile of this.tiles.values()) tile.prepareTraffic(eligibility.get(tile)!, env.flood);
     this.junctionTraffic.begin(this.tiles.values().next().value!);
-    for (const tile of this.tiles.values())
-      for (const m of tile.movers) if (eligibility.get(tile)!(m)) this.junctionTraffic.add(tile, m);
+    /** Who may drive out of the part of the map that moves in this step. */
+    const rim: { life: TileLife; m: Mover }[] = [];
+    for (const tile of this.tiles.values()) {
+      const within = this.activityNear(tile, bounds, (STEP_MARGIN_M - RIM.band) * tile.perMeter);
+      for (const m of tile.movers)
+        if (eligibility.get(tile)!(m)) {
+          this.junctionTraffic.add(tile, m);
+          if (bounds && m.kind === 'vehicle' && !within(m.x, m.y)) rim.push({ life: tile, m });
+        }
+    }
     const crossingGeometryChanged = this.preparedCrossingVersion !== this.crossingGeometryVersion;
     if (crossingGeometryChanged || this.dirtyCrossingConsumers.size) {
       const sources = [...this.tiles.values()];
@@ -16440,6 +16453,7 @@ export class LifeWorld {
     section('stepTransfers');
     if (!shows || shows('train')) this.stepArrivals(clamped);
     this.retireStalled();
+    for (const { life, m } of rim) if (!eligibility.get(life)!(m)) this.leaveRim(life, m);
     if (this.lifted.size) this.setDown(guard);
     this.admitBirths(clamped);
     if (this.emergencyDispatch && (!shows || shows('vehicle')) && this.viewContext) {
@@ -16625,6 +16639,27 @@ export class LifeWorld {
           else life.release(m);
         }
       }
+  }
+
+  /**
+   * Past the rim (`STEP_MARGIN_M`) a vehicle stands until the view comes nearer. Where one stands
+   * already the next would end up on top of it, and the pile would show as the map is dragged
+   * there: it leaves instead, as nobody can see it go.
+   */
+  private leaveRim(life: TileLife, m: Mover) {
+    if (onDuty(m) || m.train || this.inspection?.held(m) || this.inspection?.follows(m)) return;
+    if (!this.owns(life, m) || !life.movers.includes(m)) return;
+    const [body] = life.groundBodies(m),
+      reach = RIM.near * life.perMeter;
+    for (const o of life.movers)
+      if (
+        o !== m &&
+        o.kind === 'vehicle' &&
+        Math.abs(o.x - m.x) < reach &&
+        Math.abs(o.y - m.y) < reach &&
+        life.groundBodies(o).some((b) => bodiesOverlap(body!, b, RIM.gap))
+      )
+        return this.dropVehicle(life, m);
   }
 
   private admitBirths(dt: number) {

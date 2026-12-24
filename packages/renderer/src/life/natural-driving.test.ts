@@ -5,6 +5,7 @@ import { BRAKE } from './lamps';
 import { settleFrom } from './motion';
 import {
   driver,
+  place,
   placeOf,
   spot,
   stepStreet,
@@ -188,6 +189,21 @@ describe('the way vehicles move', () => {
       expect(hard).toBeLessThan(1.5);
     },
   );
+
+  it('leaves nobody on top of another where the street goes out of sight', () => {
+    const { world, life } = streetWorld(streetGeometry({ width: 8, ends: [-200, 200] }));
+    const cars = [0, 1, 2, 3].map((i) => driver(life, 'car', -100 + 14 * i, 1, 9));
+    life.movers.push(...cars);
+    // What the view shows ends in the middle; everything stands from 100 m after that on.
+    const [west, south] = place(-150, 60),
+      [east, north] = place(0, -60);
+    for (let i = 0; i < 30 * 30; i++) stepStreet(world, 1 / 30, [west, south, east, north]);
+    const left = cars.filter((m) => life.movers.includes(m));
+    expect(left.length).toBeGreaterThan(0);
+    for (const a of left)
+      for (const b of left)
+        if (a !== b) expect(Math.abs(placeOf(life, a).x - placeOf(life, b).x)).toBeGreaterThan(5);
+  });
 
   it('brakes evenly for a stop it sees late', () => {
     const [brake, dt] = [3, 1 / 30];

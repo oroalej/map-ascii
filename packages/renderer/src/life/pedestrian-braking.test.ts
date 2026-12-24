@@ -15,7 +15,7 @@ import { remoteGroundEvent } from './testing/processions';
 import { FrameProfiler } from '../profile';
 import { frameBetween } from './frames';
 import type { PedestrianView } from './pedestrians';
-import { FOLLOW, PEDESTRIAN, kinematicsOf, laneOffset } from './config';
+import { FOLLOW, PEDESTRIAN, activityLevels, kinematicsOf, laneOffset } from './config';
 import { VEHICLES } from './vehicles';
 import { BODY_KIND, ON_FOOT, Occupancy, animalSize, bodiesOverlap, type Body } from './occupancy';
 import {
@@ -29,6 +29,8 @@ import { complete } from './cooperate';
 import { TileLife as StandaloneLife } from './simulate';
 import { EXTENT, metersPerUnit } from '../raster/geometry';
 import { pedestrianWorld } from './testing/pedestrians';
+import { dispatchFixture } from './testing/emergency-replay';
+import { continuityMover } from './testing/continuity';
 
 const tile = { z: 16, x: 55192, y: 30266 };
 function ahead(
@@ -192,6 +194,24 @@ describe('live pedestrian readers', () => {
     expect(pedestrianView(occupied, 0.9).walkersAlong(path(), 1.2, 30)).toBeCloseTo(4.5);
     expect(consumed).toBe(6);
     expect(closed).toBe(true);
+  });
+  it.each([
+    ['brakes for whoever is out', 0.4, true],
+    ["drives on past whoever isn't, as nobody sees them", 0.9, false],
+  ])('%s, also where a city has emergency services', (_, rank, brakes) => {
+    const { world, life, view } = dispatchFixture();
+    const at = life.placeSeed({ ...continuityMover(life, 1700), vehicle: 'car' }, 1700 - 200)!;
+    const car = { ...at, speed: 8 * life.perMeter, v: 8 * life.perMeter, rank: 0 };
+    const stands = { ...person(life, car.x + 25 * life.perMeter), y: life.pose(car).y, rank };
+    life.movers.push(car, stands);
+    let slowest = Infinity;
+    for (let i = 0; i < 180; i++) {
+      world.visible(18, { ...activityLevels(1), person: 0.5 }, [0, 0], undefined, view.bounds);
+      world.step(1 / 30, undefined, 18, view.bounds);
+      slowest = Math.min(slowest, car.v / life.perMeter);
+    }
+    if (brakes) expect(slowest).toBeLessThan(3);
+    else expect(slowest).toBeGreaterThan(6);
   });
   it('rewrites body tags in reused buffers and sees animals as well as people through both readers', () => {
     const {
