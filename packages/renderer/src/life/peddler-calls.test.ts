@@ -67,6 +67,18 @@ it('calls at every voice stop with event, weather and plain priority; leaves onc
   caller.step(p, 1, peddlerWeather, true, true);
   expect(caller.cue(p)).toBeUndefined();
 });
+it('shows a call for as long as its words take', () => {
+  const p = owner(),
+    [plain] = choices.filter(({ id }) => id === 'plain'),
+    caller = new PeddlerCaller([{ ...plain!, seconds: 4 }]);
+  caller.step(p, 0, peddlerWeather, true, false);
+  p.callToken++;
+  caller.step(p, 1, peddlerWeather, true, false);
+  caller.step(p, 3.9, peddlerWeather, true, false);
+  expect(caller.cue(p)?.exchangeId).toBe('plain');
+  caller.step(p, 0.2, peddlerWeather, true, false);
+  expect(caller.cue(p)).toBeUndefined();
+});
 it('hover is entry-only, has its own eight-second cooldown and advances while physically held', () => {
   const p = owner(),
     caller = new PeddlerCaller(choices);

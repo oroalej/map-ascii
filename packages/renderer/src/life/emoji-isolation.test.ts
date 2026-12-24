@@ -7,7 +7,7 @@ import { simulationSeasons } from './seasonal-simulation';
 import { completeScenarioState, SCENARIO_DIALOGUE } from './testing/scenarios';
 import { left, right } from './testing/continuity';
 import type { DialogueMemory } from './dialogue';
-import type { EmojiObservation } from './emoji';
+import { EMOJI, type EmojiObservation } from './emoji';
 import type { Visit } from './interactions';
 import { pedestrianWorld, pedestrianEntry, seedPedestrians } from './testing/pedestrians';
 import { tileToLngLat } from '../raster/geometry';
@@ -94,12 +94,14 @@ it('keeps emoji deadlines on elapsed time through slow frames without advancing 
   expect(a.life.emoji.cue(a.human)).toBeDefined();
   expect(b.life.emoji.cue(b.human)).toBeUndefined();
   const track = a.world.emojiMemory.get(a.human)!;
-  expect(track.attemptAt).toBeCloseTo(62.1);
+  const [least, most] = EMOJI.varies;
+  expect(track.attemptAt).toBeGreaterThan(2.09 + EMOJI.ambientWindow * least);
+  expect(track.attemptAt).toBeLessThan(2.11 + EMOJI.ambientWindow * most);
   const cue = a.life.emoji.cue(a.human);
   a.world.step(0, undefined, 19, undefined, undefined, weather);
   expect(a.life.emoji.cue(a.human)).toEqual(cue);
   expect(track.clock).toBeCloseTo(3.1);
-  a.world.step(2, undefined, 19, undefined, undefined, weather);
+  a.world.step(EMOJI.duration * most, undefined, 19, undefined, undefined, weather);
   expect(a.life.emoji.cue(a.human)).toBeUndefined();
 });
 

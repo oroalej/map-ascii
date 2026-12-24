@@ -10,6 +10,8 @@ import type { Mover, TileLife } from './simulate';
 /** How long a mood shows, s; and the time of day for lines that go by none, min. */
 const MOOD = 2.5;
 const NOON = 720;
+/** Said at any other time these have words that make no sense here: an "Okay, text me!" for a car that runs. */
+const FACES: ReadonlySet<EmojiMood> = new Set(['thumbs', 'sorry', 'wave']);
 
 export class Voices {
   /** `clock` is what bubbles go by, s. */
@@ -24,7 +26,16 @@ export class Voices {
   /** Shows a mood over one who is out, so many s from now. */
   feels(how: OutingState, mood: EmojiMood, delay = 0) {
     const who = this.free(how);
-    who?.life.requestEmoji(who.person, 'person', mood, this.clock(), MOOD, delay);
+    who?.life.requestEmoji(
+      who.person,
+      'person',
+      mood,
+      this.clock(),
+      MOOD,
+      delay,
+      5,
+      FACES.has(mood),
+    );
   }
   /** Shows one over whoever is at the wheel, in the place of what shows there. */
   drives(life: TileLife, m: Mover, mood: EmojiMood, delay = 0) {

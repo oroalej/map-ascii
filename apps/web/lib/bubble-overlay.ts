@@ -1,5 +1,5 @@
 import { placeSpeech, speechPlacementEnvelope, type SpeechRect } from './speech-layout';
-// Matches the 14px extension of .emoji::after and its below variant in SpeechBubbles.module.css.
+// Matches the 14px extension of .thought::after and its below variant in SpeechBubbles.module.css.
 const THOUGHT_DOT_EXTENT = 14;
 export type BubbleLayout = {
   id: string;

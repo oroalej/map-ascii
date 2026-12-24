@@ -3,7 +3,7 @@ import { metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { OutingState } from './outings';
 import { Voices } from './say';
-import { LifeWorld, type TileLife } from './simulate';
+import { LifeWorld, type TileLife, type VisibleAgent } from './simulate';
 import { STORM_LINES } from './testing/bubbles';
 import { left } from './testing/continuity';
 
@@ -76,6 +76,23 @@ it('has them say what they are at, and then show what they make of it', () => {
   expect(shows(1)).toBe('impatient');
   voices.hush(how);
   expect(shows(DT)).toBeUndefined();
+});
+
+it('keeps the words of every day away from a face that is about this moment', () => {
+  there();
+  const wordless = (mood: 'thumbs' | 'working') => {
+    voices.hush(how);
+    voices.feels(how, mood);
+    let cue: VisibleAgent['emoji'];
+    for (let s = 0; s < 3 && !cue; s += DT) {
+      shows(DT);
+      cue = world
+        .visible(19, 1, tileToLngLat(left, at(300, 210)))
+        .find(({ emoji }) => emoji?.mood === mood)?.emoji;
+    }
+    return cue?.wordless;
+  };
+  expect([wordless('thumbs'), wordless('working')]).toEqual([true, undefined]);
 });
 
 it('is a mood in a city without the words', () => {
