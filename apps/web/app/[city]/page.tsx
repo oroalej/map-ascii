@@ -43,12 +43,12 @@ export default async function CityPage({ params }: Props) {
         subdivisionLabel={city.subdivision.label.en}
         traffic={city.traffic}
         climate={city.climate && runtimeClimate(city.climate)}
-        facades={city.facades && runtimeFacades(city.facades)}
         timezone={city.timezone}
         runtimeGzip={encodeInlineRuntime({
           cityLife: city.life ? runtimeCityLife(city.life) : undefined,
           dialogue: runtimeDialogueCatalog(pack.dialogue),
           dishes: content.dishes,
+          facades: city.facades && runtimeFacades(city.facades),
         })}
         utilitiesDerived={city.streets?.utilities?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}
