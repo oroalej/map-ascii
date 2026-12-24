@@ -869,6 +869,8 @@ export type LifeEnv = {
   folkloreDate?: FolkloreCalendar;
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
+  /** How much of the sky is clouded, 0–1 (life/sky.ts `cloudCover`). */
+  cover?: number;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
   /** The strike whose thunder has just come (life/lightning.ts `rollingIn`). */
   thunder?: number;
@@ -2066,6 +2068,7 @@ export class TileLife {
             y: m.y + m.hy * this.perMeter,
           }),
         ),
+      outlook: (at) => this.momentHost.outlook(at),
     });
     if (!deferred) complete(this.prepare());
   }
@@ -14475,6 +14478,7 @@ export class LifeWorld {
       | 'date'
       | 'folkloreDate'
       | 'sunAltitude'
+      | 'cover'
       | 'windPreset'
       | 'thunder'
     >,

@@ -14,7 +14,7 @@ import {
   type Trait,
 } from '@atlas/shared';
 import { random } from './random';
-import { hotAt } from './config';
+import { hotAt, lowSun } from './config';
 import type { VoiceCompletion } from './emoji';
 import type { LifeEnv } from './simulate';
 
@@ -47,6 +47,7 @@ export type DialogueContext = {
   easing?: boolean;
   sheltered?: boolean;
   sunAltitude?: number;
+  cover?: number;
   shaded?: boolean;
   clearing?: boolean;
   arrival?: boolean;
@@ -202,6 +203,8 @@ const apt = ({ conditions: q }: DialogueChoice) =>
     q.seasons ||
     q.weekdays ||
     q.trait ||
+    q.weather === 'sunrise' ||
+    q.weather === 'sunset' ||
     (q.anchor && NEARBY.includes(q.anchor))
   );
 /** How often it is one of those, or a long talk, and not one of all the others. */
@@ -295,6 +298,9 @@ export function dialogueEligible(
         c.wind < WEATHER.breeze &&
         c.rain < WEATHER.rain
       );
+    case 'sunrise':
+    case 'sunset':
+      return lowSun(c) === q.weather;
     default:
       return true;
   }

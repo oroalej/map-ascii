@@ -33,15 +33,19 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const TIME_LABELS: Record<TimeChoice, string> = {
   live: 'Live',
   dawn: '06:00',
+  sunrise: 'Sunrise',
   morning: '08:00',
   noon: '12:00',
+  sunset: 'Sunset',
   dusk: '18:00',
   night: '22:00',
 };
 
-const TIME_TITLES = {
+const FIXED_TITLE = 'A fixed time of day in the city: its light and its traffic';
+const TIME_TITLES: Partial<Record<TimeChoice, string>> = {
   live: 'The time of day in the city now',
-  fixed: 'A fixed time of day in the city: its light and its traffic',
+  sunrise: 'Watch the sun come up over the city. Pick it again to see it again.',
+  sunset: 'Watch the sun go down over the city. Pick it again to see it again.',
 };
 
 const WIND_TITLES: Record<WindChoice, string> = {
@@ -58,18 +62,22 @@ function TimeControl() {
   const replaying = useUiStore((s) => s.procession?.live === false);
   // Not a note: its line would move the events from under the pointer that starts one.
   const why = replaying ? 'The event sets the time while it plays.' : undefined;
+  const pick = (next: TimeChoice) =>
+    useLifeStore.setState(({ picked = 0 }) => ({ time: next, picked: picked + 1 }));
   return (
     <Choices
       label="Time"
+      layout={styles.times}
       value={time}
       title={why}
       options={TIME_CHOICES.map((value) => ({
         value,
         label: TIME_LABELS[value],
-        title: why ?? TIME_TITLES[value === 'live' ? 'live' : 'fixed'],
+        title: why ?? TIME_TITLES[value] ?? FIXED_TITLE,
       }))}
       disabled={replaying}
-      onChoose={(next) => useLifeStore.setState({ time: next })}
+      onChoose={pick}
+      onAgain={time === 'sunrise' || time === 'sunset' ? pick : undefined}
     />
   );
 }

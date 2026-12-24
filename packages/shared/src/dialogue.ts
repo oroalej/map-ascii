@@ -64,6 +64,8 @@ export const DialogueConditions = z
         'evening-calm',
         'heat',
         'clearing',
+        'sunrise',
+        'sunset',
       ])
       .optional(),
     audience: z.enum(['adults', 'adult-child']).optional(),

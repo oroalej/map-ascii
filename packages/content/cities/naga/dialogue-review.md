@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 650 entries: 538 short, fictional ordinary scenes in 18 categories (264 one-speaker utterances and 274 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 656 entries: 544 short, fictional ordinary scenes in 18 categories (268 one-speaker utterances and 276 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -139,3 +139,13 @@ The owner chose six improvements: longer talks, people who answer each other, li
 - Also not confirmed: "uring" (charcoal), "maasgad" (salty), "natok" (coconut milk), "gamgam" (bird), "orog na" (especially), "tig-init" (hot season), "inulakitan" (caught it from you), "tukdoan" (teach), "ipapabakal" (will sell), "tinubigan" (watered).
 - "Daa" is what others say, "daw" is only for wondering or for asking gently.
 - The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.
+
+## The low sun (2026-12-24)
+
+Six entries (four utterances, two exchanges) and three sets of short words for people who notice the sun going down or coming up. All of it is original and fictional, in very simple sentences. A line whose words could not be looked up was left out.
+
+- Looked up in copies of the Bikol Central entries of Wiktionary, as the site itself could not be opened. New to the catalog: "pagsulnop" (setting, explained there as "An pagsulnop kan saldang/aldaw"), "pagsirang" (the rising of the sun, its opposite) and "bulawan" (gold, the metal and the colour). In it before: "saldang" (the sun, marked as the Naga word; "aldaw" is the sun elsewhere, and only the day here), "langit" (sky) and "magayon" (beautiful).
+- "Sinarom" (dusk) was left out, because Wiktionary calls it literary.
+- The frames were in the catalog already: "Kagayon kan …!", "Garo …", "Hilinga …", "Yaon na an …", "Paaram", "sa aga", "giraray", "Halat", "saro pang …", "ritrato".
+- Least certain, and first to ask a Naga speaker about: "Garo bulawan!" for the colour of the sky or the river, "Kagayon kan pagsulnop!" without "kan saldang", "Yaon na an saldang!" for "here comes the sun", and "Sa aga giraray!" as a goodbye to the sun.
+- **No native speaker has reviewed these lines either.**

@@ -13,7 +13,7 @@ import { random } from './random';
 import type { Flock, Gatherer, LifeEnv, Mover, Stall } from './simulate';
 import type { Visit } from './interactions';
 import { exhaustKind, PUFF } from './exhaust';
-import { HEAT, hotAt, inHours } from './config';
+import { HEAT, hotAt, inHours, lowSun } from './config';
 import type { PeddlerOwner } from './peddlers';
 export { inHours } from './config';
 
@@ -37,6 +37,8 @@ export const EMOJI = {
   gossipShare: 1 / 3,
   variantShare: 1 / 3,
   churchWeight: 0.15,
+  /** The low sun is for few to notice, and mostly where there is an outlook. */
+  lowSun: { outlook: 2.5, elsewhere: 0.5 },
   maxFollowups: 4,
   maxCats: 6,
   stoppedSpeed: 0.3,
@@ -139,7 +141,7 @@ export const TEMPERAMENT: Record<
   },
   shy: {
     chances: { angry: 0.2, happy: 0.3 },
-    up: ['sorry', 'relaxed', 'curious', 'confused'],
+    up: ['sorry', 'relaxed', 'curious', 'confused', 'sunrise', 'sunset'],
     down: ['party', 'karaoke', 'wave', 'laugh', 'gossip'],
   },
   grumbler: {
@@ -310,6 +312,7 @@ export function ambientPool(
   cruise = 0,
   graveVisitors = !!selectedSeason(env)?.visitors,
   stop = 0,
+  outlook = false,
 ): Weighted[] {
   if (o.peddler) {
     const p = o.peddler,
@@ -393,6 +396,10 @@ export function ambientPool(
       if (graveVisitors) add('candle', EMOJI.churchWeight);
     }
   }
+  const low = subject === 'person' && lowSun(env);
+  // At worship and at work they have their minds on that.
+  if (low && g?.place !== 'worship' && g?.behavior !== 'work')
+    add(low, outlook ? EMOJI.lowSun.outlook : EMOJI.lowSun.elsewhere);
   if (subject === 'driver' && cruise >= EMOJI.driver.coolCruise) add('cool', 1);
   if (subject === 'person' && m?.group?.length === 1) add('bored', 1);
   if (g) {
@@ -664,6 +671,8 @@ export type EmojiObserverOptions = {
   rng?: () => number;
   /** The end of the route that a driver calls out, if the city has any. */
   bound?: (m: Mover) => string | undefined;
+  /** Whether somebody there has the sky before them: on a plaza, by a monument or by the river. */
+  outlook?: (at: { x: number; y: number }) => boolean;
 };
 export class EmojiObserver {
   readonly groups = new Set<Group>();
@@ -681,6 +690,7 @@ export class EmojiObserver {
   private graveVisitors = false;
   private pointerMosquito = new WeakMap<object, number>();
   private readonly bound?: EmojiObserverOptions['bound'];
+  private readonly outlook?: EmojiObserverOptions['outlook'];
   constructor(
     seed: number,
     readonly perMeter: number,
@@ -691,6 +701,7 @@ export class EmojiObserver {
     this.rng = options.rng ?? random(seed ^ 0x3b1d5e27);
     this.ownerRng = options.rng;
     this.bound = options.bound;
+    this.outlook = options.outlook;
   }
   /** What their words depend on. */
   private who(o: EmojiObservation | undefined, mood: EmojiMood) {
@@ -1301,7 +1312,15 @@ export class EmojiObserver {
       t.followups.length = 0;
       if (!o.eligible || t.attemptAt === undefined || this.clock + 1e-8 < t.attemptAt) continue;
       t.attemptAt = this.clock + this.memory.about(EMOJI.ambientWindow);
-      const pool = ambientPool(o, env, this.entries, t.cruise, this.graveVisitors, t.stop);
+      const pool = ambientPool(
+        o,
+        env,
+        this.entries,
+        t.cruise,
+        this.graveVisitors,
+        t.stop,
+        !!lowSun(env) && this.outlook?.(o.owner),
+      );
       const applicable = seasonalPool(o, env, this.entries).length > 0;
       if (t.rng() >= (applicable ? EMOJI.seasonalChance : EMOJI.ambientChance) || !pool.length)
         continue;

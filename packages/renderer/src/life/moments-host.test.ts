@@ -58,6 +58,23 @@ describe('moment admission adapter', () => {
       ),
     );
   });
+  it('knows where the sky is open: near a plaza or a monument, not beside a stop', () => {
+    const b = new LifeBuilder();
+    b.place({ x: 1000, y: 1000 }, 'monument', 2 * pm);
+    b.site({ x: 3000, y: 1000 }, LIFE_SITE_KINDS.indexOf('stop'), 0, false);
+    b.line(
+      [
+        { x: 1000, y: 3000 },
+        { x: 1100, y: 3000 },
+      ],
+      LifeLine.plaza,
+    );
+    const host = new MomentHost(new TileLife(tileId, b.finish(), 5), 5);
+    expect(host.outlook({ x: 1000 + 14 * pm, y: 1000 })).toBe(true);
+    expect(host.outlook({ x: 1000 + 16 * pm, y: 1000 })).toBe(false);
+    expect(host.outlook({ x: 1000, y: 3000 })).toBe(true);
+    expect(host.outlook({ x: 3000, y: 1000 })).toBe(false);
+  });
   it('lets a physical greeting replace a same-owner background remark and speak', () => {
     const t = tile(),
       [a, b] = walkers(t);

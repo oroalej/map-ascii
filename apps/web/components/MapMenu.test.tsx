@@ -481,6 +481,35 @@ it('takes Escape for the tours, and for the menu only on phones', async () => {
   expect(press('Escape')).toBe(false);
 });
 
+it('counts each pick of a sunrise or sunset, once more of the same too, and of an hour once', async () => {
+  await mount(DESKTOP);
+  const picks = (option: string) => {
+    act(() => radio('Time', option).click());
+    const { time, picked } = useLifeStore.getState();
+    return [time, picked! - before];
+  };
+  const before = useLifeStore.getState().picked ?? 0;
+  expect(picks('Sunset')).toEqual(['sunset', 1]);
+  expect(picks('Sunset')).toEqual(['sunset', 2]);
+  expect(picks('Sunrise')).toEqual(['sunrise', 3]);
+  expect(picks('12:00')).toEqual(['noon', 4]);
+  expect(picks('12:00')).toEqual(['noon', 4]);
+  expect([...group('Time')!.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+    'Live',
+    '06:00',
+    'Sunrise',
+    '08:00',
+    '12:00',
+    'Sunset',
+    '18:00',
+    '22:00',
+  ]);
+  expect(radio('Time', 'Sunset').title).toContain('Watch the sun go down');
+  picks('Sunset');
+  click('Menu');
+  expect(container.textContent).toContain('Showing Sunset');
+});
+
 it('while closed, says what is not live and takes it all back in one click', async () => {
   await mount(DESKTOP);
   const status = () =>
