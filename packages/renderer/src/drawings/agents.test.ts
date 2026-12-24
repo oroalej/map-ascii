@@ -2,7 +2,7 @@ import { PEDDLER_SERVINGS, type PeddlerServing } from '@atlas/shared';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { asciiGrid } from '../ascii';
 import { project, unproject } from '../camera';
-import { JIB, SERVED, SERVED_COLORS } from '../characters';
+import { JIB, SERVED, SERVED_COLORS, WORKS } from '../characters';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import { classId } from '../classes';
@@ -36,6 +36,7 @@ import { GLIDES } from './glide';
 import { KITE_FORMS } from './kites';
 import { casters, DIMS } from './shade';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
+import { CREW } from './works';
 
 const raster = vi.hoisted(() => ({
   current: null as null | { crowd: { cells: object[] } },
@@ -1500,6 +1501,42 @@ it('has each of a crew at work in their own time, and none while the clock stand
     expect(still[0], work).toBe(still[1]);
   }
   for (const work of ['lean', 'stop'] as const) expect(at(work, 100)).toBe(at(work, 104));
+});
+
+it('swings a shovel evenly round to the heap, and the soil flies on to it', () => {
+  glide();
+  const heap = 3;
+  /** Where the soil is, in characters from the first of whoever throws it, as they get on. */
+  const soil = Array.from({ length: 87 }, (_, i) => {
+    const throws = { to: at(0, heap), what: 'soil' as const };
+    const digger = agent(0, 0, { ...crew('dig'), worked: 5 + i / 87, throws });
+    const parts = draw(frameOf([digger]));
+    return parts.find(({ colors }) => colors.includes(WORKS.soil));
+  });
+  // At no time is it gone in between, or somewhere else at once.
+  const way = soil.filter((part) => part !== undefined);
+  expect(way.length).toBeGreaterThan(30);
+  expect(soil.slice(soil.indexOf(way[0])).indexOf(undefined)).toBe(way.length);
+  for (const [i, { col, row }] of way.slice(1).entries())
+    expect(Math.hypot(col - way[i]!.col, row - way[i]!.row)).toBeLessThan(1);
+  // They face right, and the heap is below them; before, it is in front of them.
+  const [first, last] = [way[0]!, way.at(-1)!];
+  expect(first.col - last.col).toBeGreaterThan(2);
+  expect(last.row - first.row).toBeGreaterThan(3);
+});
+
+it('has whoever goes elsewhere carry their tool beside them', () => {
+  const walks = { ...crew(), carries: 'dig' as const };
+  const [bare, shovel] = [crew(), walks].map((one) => draw(frameOf([agent(0, 0, one)])).length);
+  expect(shovel).toBe(bare! + 1);
+});
+
+it('shows the edge of a sign that turns round', () => {
+  const colors = (worked: number) =>
+    draw(frameOf([agent(0, 0, { ...crew('go'), worked })])).flatMap((part) => part.colors);
+  const signs = [0.2, 1].map((worked) => colors(worked).filter((c) => c === CREW.go).length);
+  expect(signs[0]).toBeLessThan(signs[1]!);
+  expect(signs[0]).toBeGreaterThan(0);
 });
 
 it('holds the flag of a flagger out beside them, however small they are', () => {

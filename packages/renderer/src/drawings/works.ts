@@ -106,33 +106,51 @@ export function worksStamp(
 }
 
 type Step = readonly [turned: number, reach: number, end: string, color?: number];
+type Work = {
+  rate: number;
+  pose: number;
+  does: readonly Step[];
+  /** How far to either side one of their strokes goes from the last, rad. */
+  strays?: number;
+  /** From which step on what they dig up flies to where they throw it, and until which. */
+  flies?: readonly [from: number, until: number];
+};
 /**
  * What each work looks like from above: so many steps a second, as which step of `idle`
  * (figures/people.ts) whoever does it is drawn, and step by step how many eighths they have turned to
  * their right, or their arm if they are at rest, how many m that reaches, and what is at its end:
- * `T` is a bar across it.
+ * `T` is a bar across it. From one step to the next it all moves on evenly. Whoever throws something
+ * somewhere (`VisibleAgent.throws`) has turned there after two eighths, however far that is.
  */
-export const WORK: Readonly<
-  Record<StreetWork, { rate: number; pose: number; does: readonly Step[] }>
-> = {
+export const WORK: Readonly<Record<StreetWork, Work>> = {
   dig: {
-    rate: 2.2,
+    rate: 2.8,
     pose: 10,
+    strays: 0.2,
     does: [
+      [0, 0.75, '0'],
       [0, 1.4, '0'],
-      [0, 1.1, '0'],
       [0, 1.4, '%', WORKS.soil],
-      [1, 1.4, '%', WORKS.soil],
-      [2, 1.4, '%', WORKS.soil],
-      [2, 1.7, '0'],
-      [1, 1.4, '0'],
+      [0, 0.95, '%', WORKS.soil],
+      [1, 0.95, '%', WORKS.soil],
+      [2, 1, '%', WORKS.soil],
+      [2, 1.5, '0'],
+      [2, 1.2, '0'],
+      [1, 0.9, '0'],
     ],
+    flies: [6, 7.4],
   },
   // It shakes in their hands.
-  drill: { rate: 7, pose: 10, does: ['#', 'H'].map((end): Step => [0, 0.7, end]) },
-  rake: { rate: 1.2, pose: 10, does: [1.9, 1.2].map((reach): Step => [0, reach, 'T']) },
+  drill: { rate: 9, pose: 10, does: [0.72, 0.8].map((reach): Step => [0, reach, 'H']) },
+  // Out, down, and back towards them.
+  rake: {
+    rate: 2.2,
+    pose: 10,
+    strays: 0.35,
+    does: [0.85, 1.75, 1.8, 1.5, 1.15].map((reach): Step => [0, reach, 'T']),
+  },
   hammer: { rate: 4, pose: 10, does: [0.5, 0.95].map((reach): Step => [0, reach, 'T']) },
-  lean: { rate: 0, pose: 10, does: [[0, 0.6, '0']] },
+  lean: { rate: 0, pose: 10, does: [[0, 0.75, '0']] },
   // Up from the ground beside them, and in.
   load: {
     rate: 1.4,
@@ -144,7 +162,19 @@ export const WORK: Readonly<
       [1, 0, ''],
     ],
   },
-  // A flag out to their right, still, or waved.
+  // A sign out to their right; to let them go they beckon with the other arm.
   stop: { rate: 0, pose: 0, does: [[2, 1.4, '##', CREW.stop]] },
-  go: { rate: 1.6, pose: 0, does: [2, 1].map((way): Step => [way, 1.4, '##', CREW.go]) },
+  go: { rate: 0, pose: 0, does: [[2, 1.4, '##', CREW.go]] },
 };
+
+/** Where someone is `at` in a round of so many steps, evenly from each to the next (Catmull-Rom). */
+export function between(does: readonly Step[], at: number, of: 0 | 1): number {
+  const step = Math.floor(at),
+    t = at - step;
+  const [a, b, c, d] = [-1, 0, 1, 2].map(
+    (by) => does[(step + by + does.length) % does.length]![of],
+  );
+  return (
+    b! + 0.5 * t * (c! - a! + t * (2 * a! - 5 * b! + 4 * c! - d! + t * (3 * (b! - c!) + d! - a!)))
+  );
+}

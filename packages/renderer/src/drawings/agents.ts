@@ -20,7 +20,7 @@ import { FIGURE_HEIGHT_M, FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../
 import { parasolsOn } from '../life/pointed';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { VisibleAgent } from '../life/simulate';
-import type { StreetWork, WorksThing } from '../life/street-works';
+import type { WorksThing } from '../life/street-works';
 import { lookOf } from '../life/vehicle-plans';
 import {
   isPeddlerCart,
@@ -87,7 +87,7 @@ import {
   type Worn,
 } from './stamps';
 import { marksDrawn } from './streets';
-import { CREW, WORK, WORKS_TALL, worksStamp } from './works';
+import { between, CREW, WORK, WORKS_TALL, worksStamp } from './works';
 
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
@@ -620,12 +620,8 @@ const TALL = {
 /** What a step goes back and forth with: hands that clap, wave or fan. */
 const THERE: Partial<Record<number, number>> = { 4: 10, 8: 9 };
 const SEATED_THERE: typeof THERE = { 1: 0, 2: 0, 3: 4 };
-/** How many columns further each eighth of a turn is, from facing right; rows are a quarter behind. */
-const WAYS = [1, 1, 0, -1, -1, -1, 0, 1];
 /** A line that way. */
 const LEAN = '-\\|/';
-/** How far off a heap may be for whoever digs to throw onto it, m. */
-const HEAP = 6;
 /** How long someone has to stand still before they are waiting, not walking, s. */
 const WAITS = 0.7;
 /** Which step `who` is on: another one every few seconds, each in their own time. */
@@ -996,8 +992,9 @@ function layOut(
     stroke = 0,
     crowd = false,
     hand?: Worn,
-    work?: StreetWork,
+    at?: VisibleAgent,
   ) => {
+    const { work, carries } = at ?? {};
     const { canopy, flap, pose, kind, wears } = look;
     if (!(flags & CellBit.boat)) casting = { height: FIGURE_HEIGHT_M[look.figure] };
     // An umbrella hardly open yet is still whoever carries it, and half open it is a small one.
@@ -1054,8 +1051,12 @@ function layOut(
     const waits = rest > WAITS;
     if (fishes !== undefined) [drawn, step] = ['fisher', fishes];
     else if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
-    else if (work) [drawn, step] = ['idle', WORK[work].pose];
-    else if (pose === 'wave') {
+    // They may take a step to the side meanwhile.
+    else if (work && !flap) {
+      // Who lets the traffic go beckons with the other arm, and rests it now and then.
+      const beckons = work === 'go' && time * 1.3 + ownOf(who, 20) * 97;
+      [drawn, step] = ['idle', beckons && beckons % 5 < 3 && beckons % 1 < 0.5 ? 6 : WORK[work].pose]; // prettier-ignore
+    } else if (pose === 'wave') {
       // Arms up and out by turns, each in their own time; a child is as small as can be told.
       [drawn, step] = ['wave', Math.floor(time * (2 + ownOf(who, 6)) + 9 * ownOf(who, 7))];
       if (size < 3) as += +child;
@@ -1090,7 +1091,7 @@ function layOut(
     // A margin round each of a crew would wipe out the pit they stand in; and none is left out for
     // being close to another, or to the roller.
     if (crew) flags |= Flag.bare;
-    const does = work && labor(work, who, x, y);
+    const does = work || carries ? labor(at!, who, x, y) : undefined;
     figure(drawn, step, x, y, shirt, legs, 0, crown, worn, as, undefined, wears);
     does?.();
     aside = 0;
@@ -1109,40 +1110,81 @@ function layOut(
    * Turns whoever works on the street to what they do just now, and returns what draws the tool in
    * their hands over them, in the same characters.
    */
-  const labor = (work: StreetWork, who: number, x: number, y: number) => {
-    const { rate, pose, does } = WORK[work];
-    const at = time ? Math.floor(time * rate + ownOf(who, 20) * 97) : 0;
-    const [turned, reach, end, color = CREW.steel] = does[at % does.length]!;
-    /** Eighths of a turn from facing right. */
-    const eighths = (dx: number, dy: number) => Math.round((Math.atan2(dy, dx) * 4) / Math.PI);
-    const way = eighths(fx, fy);
-    let turn = turned;
-    // They dig beside the heap that is near them, and swing round to throw onto it.
-    if (work === 'dig')
-      for (const { works, lng, lat } of frame.agents) {
-        if (works?.kind !== 'soil') continue;
-        const [hx, hy] = pxOf(lng, lat);
-        if (Math.hypot(hx - x, hy - y) * metersPerPx > HEAP) continue;
-        const heap = ((eighths(hx - x, hy - y) - way + 20) & 7) - 4;
-        turn = heap + (heap < 0 ? 2 - turned : turned - 2);
-      }
-    if (pose) aside = turn;
-    const to = way + turn;
-    const [dx, dy] = [WAYS[to & 7]!, WAYS[(to + 6) & 7]!];
-    // Whoever is a single character has one more for what they hold.
-    const by = size > 2 ? 1 : Math.max(2, Math.round(reach / Math.hypot(dx * wide, dy * tall)));
-    const put = (glyph: string, by: number, color: number, more = 0) =>
-      mark(glyph, x + (dx * by + more) * box[0], y + dy * by * box[1], color, !pose);
+  const labor = (
+    { work, carries, worked, throws, flap }: VisibleAgent,
+    who: number,
+    x: number,
+    y: number,
+  ) => {
+    const { rate, pose, does, strays = 0, flies } = WORK[work ?? carries!];
+    const steps = does.length;
+    const strokes = !work ? 0 : (worked ?? (time * rate) / steps + (time && ownOf(who, 20) * 97));
+    const stroke = Math.floor(strokes),
+      at = (strokes - stroke) * steps;
+    const way = Math.atan2(fy, fx);
+    /** How far they swing round, rad: an eighth of a turn a step, or half the way to where they throw. */
+    let swing = Math.PI / 4,
+      far = 0;
+    if (throws) {
+      const [tx, ty] = pxOf(...throws.to);
+      far = Math.hypot(tx - x, ty - y);
+      const by = (Math.atan2(ty - y, tx - x) - way) / (2 * Math.PI);
+      swing = Math.PI * (by - Math.round(by));
+    }
+    // Each stroke goes a little to one side of the last, as they reach out for it.
+    const stray = (of: number) => strays * (2 * sample(who, of, 21) - 1);
+    const strayed = strays && stray(stroke - 1) + (stray(stroke) - stray(stroke - 1)) * Math.min(1, at); // prettier-ignore
+    const by = between(does, at, 0) * swing + strayed;
+    // Whoever carries a tool has it beside them.
+    const to = way + (work ? by : 1.9);
+    const [dx, dy] = [Math.cos(to), Math.sin(to)];
+    const eighths = (of: number) => Math.round((of * 4) / Math.PI);
+    if (pose && work) aside = eighths(to) - eighths(way);
+    /** A character that way, px; whoever is a single one has one more for what they hold. */
+    const one = 1 / Math.max(Math.abs(dx) / box[0], Math.abs(dy) / box[1]);
+    const reach = work ? between(does, at, 1) / metersPerPx : 0;
+    const long = size > 2 ? one : Math.max((size && work ? 2 : work ? 1 : 1.6) * one, reach);
+    // They move by themselves, whatever character of theirs they are next to.
+    const put = (glyph: string, px: number, color: number, more = 0) => {
+      const theirs = anchor;
+      anchor = undefined;
+      mark(glyph, x + dx * px + more * box[0], y + dy * px, color, !pose);
+      anchor = theirs;
+    };
+    const line = LEAN[eighths(to) & 3]!;
     return () => {
       if (size > 3 && pose) return;
       const before = flags;
       nearer = 9;
-      if (end) for (let i = pose ? 1 : 2; i < by; i++) put(LEAN[to & 3]!, i, CREW.steel);
-      [...end]
-        .slice(0, size > 1 ? 1 : 2)
-        .forEach((glyph, i) =>
-          put(glyph === 'T' ? LEAN[(to + 2) & 3]! : glyph, by, color, dx < 0 ? -i : i),
-        );
+      const [, , shown, color = CREW.steel] = does[Math.floor(at)]!;
+      if (work && shown)
+        for (let px = long - one; px > (pose ? 1.2 : 1.5) * one; px -= one)
+          put(line, px, CREW.steel);
+      // A sign that turns shows its edge.
+      const end = !pose && worked !== undefined && worked < 0.6 ? line : shown;
+      const clod =
+        throws?.what === 'gravel' ? (['o', WORKS.gravel] as const) : (['%', color] as const);
+      [...end].slice(0, size > 1 ? 1 : 2).forEach(
+        (glyph, i) =>
+          glyph === '%'
+            ? put(clod[0], long, clod[1])
+            : put(glyph === 'T' ? LEAN[(eighths(to) + 2) & 3]! : glyph, long, color, dx < 0 ? -i : i), // prettier-ignore
+      );
+      if (flies && throws && size < 3 && at >= flies[0] && at < flies[1]) {
+        const share = (at - flies[0]) / (flies[1] - flies[0]);
+        put(clod[0], long + Math.max(0, far - long) * share, throws.what === 'gravel' ? WORKS.gravel : WORKS.soil); // prettier-ignore
+      }
+      // Chips of the street fly off it.
+      if (work === 'drill' && size < 2 && time && !flap)
+        for (const i of [0, 1]) {
+          const age = strokes / 2.5 + i / 2,
+            aside = 2 * Math.PI * sample(who, Math.floor(age) + i * 7, 22);
+          const off = (0.3 + 0.6 * (age % 1)) / metersPerPx;
+          const theirs = anchor;
+          anchor = undefined;
+          mark(age % 1 < 0.5 ? "'" : '.', x + dx * long + Math.cos(aside) * off, y + dy * long + Math.sin(aside) * off, WORKS.soil); // prettier-ignore
+          anchor = theirs;
+        }
       nearer = 0;
       flags = before;
     };
@@ -1176,7 +1218,7 @@ function layOut(
       hatAt = agent.hat?.of === i ? agent.hat.at : undefined;
       braced = agent.brace;
       fishes = agent.fishes;
-      person(look, px, py, whoIs(agent, look, i), rest, agent.stroke, false, handOf(agent), agent.work); // prettier-ignore
+      person(look, px, py, whoIs(agent, look, i), rest, agent.stroke, false, handOf(agent), agent); // prettier-ignore
     });
     hatAt = braced = fishes = undefined;
   };
