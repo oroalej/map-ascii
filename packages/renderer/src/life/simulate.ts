@@ -33,6 +33,7 @@ import { Outings, outForAWhile, type Sent } from './outings';
 import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
 import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
+import { WorksCues } from './works-cues';
 import {
   peddlerBodies,
   PEDDLER_ROUTE_WORK,
@@ -10956,6 +10957,7 @@ export class LifeWorld {
     return this.eventTaps;
   }
   private stepEventTaps(dt: number, zoom = 19) {
+    this.worksCues?.stepTaps(dt, zoom, this.emojiClock);
     const state = this.syncEventTaps();
     if (!state) return;
     const visible = new Set(
@@ -11049,6 +11051,7 @@ export class LifeWorld {
       const person = this.tapPerson(target.owner);
       const mood = typeof moods === 'string' ? moods : moods[i % moods.length]!;
       person?.life.requestEmoji(target.owner, 'person', mood, this.emojiClock, duration);
+      this.worksCues?.react(target.owner, this.emojiClock, mood, duration);
     }
   }
   /** Clicked dogs, which come along with the pointer (life/startle.ts). */
@@ -11492,15 +11495,10 @@ export class LifeWorld {
       }
     }
     if (target.agent.kind === 'person' && !target.agent.vehicle && zoom >= MOMENTS.zoom) {
-      if (target.agent.event && !target.agent.prop) {
-        const state = this.syncEventTaps(true);
-        if (!state) return;
-        const figure = target.agent.people?.[0]?.figure === 'child' ? 'child' : 'adult';
-        const reply = takesIt(figure, this.patience.poke(target.owner, clock));
-        const speaks = !reply.temper && state.request(target, clock, minutes, 'greeting');
-        state.react(target.owner, clock, reply.mood, 2.5, !speaks);
-        return reply;
-      }
+      if (target.agent.event && !target.agent.prop)
+        return this.syncEventTaps(true)?.answer(target, clock, minutes, this.patience);
+      const crew = this.worksCues?.tapped(target, clock, minutes, this.patience);
+      if (crew) return crew;
       for (const life of this.tiles.values()) {
         const person =
           life.movers.find((m) => m === target.owner && m.kind === 'person') ??
@@ -11842,6 +11840,35 @@ export class LifeWorld {
   setWorks(config: RuntimeStreetWorks | undefined) {
     this.works?.clear();
     this.works = config && new StreetWorks(config, this);
+    this.clearWorksCues();
+  }
+  /** What everyone at the works says, and whoever waves at a train. */
+  private worksCues?: WorksCues | undefined;
+  private worksEnv?: LifeEnv;
+  private clearWorksCues() {
+    this.worksCues?.clear();
+    this.worksCues = undefined;
+  }
+  /** Adds what the works have in view once all others are there, and then the bubbles round them. */
+  private withWorks(
+    agents: VisibleAgent[],
+    zoom: number,
+    bounds: LngLatBounds | undefined,
+    owners: ReadonlyMap<object, VisibleAgent> | undefined,
+  ) {
+    const { works, greeting, worksEnv: env, clock } = this;
+    const from = agents.length;
+    works?.show(agents, zoom, bounds);
+    // `owners` are there from where bubbles are.
+    if (!owners || !env || !(works || greeting)) return;
+    this.worksCues ??= new WorksCues(
+      works?.config,
+      this.momentOptions,
+      this.emojiMemory,
+      this.emojiObserver,
+    );
+    const waiting = greeting?.waiting();
+    this.worksCues.show({ agents, from, owners, waiting, bounds, clock, env }, this.tapSources);
   }
   /** Those who come out to wave at trains, where the pack has them. */
   private greeting?: TrainGreeting;
@@ -12722,6 +12749,7 @@ export class LifeWorld {
   /** Explicit reset; an empty view sync instead retains frozen agents briefly. */
   clearTiles() {
     this.works?.clear();
+    this.clearWorksCues();
     this.narrows.clear();
     this.greeting?.clear();
     this.service.clear();
@@ -15395,6 +15423,7 @@ export class LifeWorld {
     if (!this.outings.idle) this.outings.step(clamped, guard, near);
     this.works?.step(clamped, env, zoom, this.viewContext);
     this.greeting?.step(clamped, env, zoom);
+    this.worksEnv = env;
     section('stepPeddlers');
     if (this.profiler)
       for (const [key, life] of this.tiles)
@@ -16733,7 +16762,7 @@ export class LifeWorld {
       this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
-      this.works?.show(result, zoom, bounds);
+      this.withWorks(result, zoom, bounds, owners);
       const admitted = inspection?.finish(result) ?? result;
       diagnostics?.admitted(admitted);
       tapOwners?.finish(admitted);
@@ -16775,7 +16804,7 @@ export class LifeWorld {
     this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
-    this.works?.show(result, zoom, bounds);
+    this.withWorks(result, zoom, bounds, owners);
     const admitted = inspection?.finish(result, true) ?? result;
     diagnostics?.admitted(admitted);
     tapOwners?.finish(admitted);

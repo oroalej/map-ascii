@@ -61,7 +61,10 @@ export class StreetWorks {
   private readonly round?: GarbageRound | undefined;
   private readonly repairs?: RoadRepair | undefined;
   private readonly construction?: Construction | undefined;
-  constructor(config: RuntimeStreetWorks, world: LifeWorld) {
+  constructor(
+    readonly config: RuntimeStreetWorks,
+    world: LifeWorld,
+  ) {
     this.round = config.collection && new GarbageRound(config.collection, world);
     this.repairs = config.repairs && new RoadRepair(config.repairs, world);
     this.construction = config.construction && new Construction(config.construction, world);
