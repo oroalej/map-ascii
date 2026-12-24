@@ -25,6 +25,7 @@ import { VEHICLES } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
+import { leftGlsl } from '../shaders/drawings/blackout';
 import { miredGlsl } from '../shaders/drawings/mire';
 import { DIM, FROM, shadeVertex } from '../shaders/drawings/shade';
 import { COVER, shownGlsl } from '../shaders/drawings/shown';
@@ -38,6 +39,7 @@ import { WADING } from './wading';
 import { Marked, type DrawingFrame } from './frame';
 import { GLIDES } from './glide';
 import { KITE_FORMS } from './kites';
+import { nightAt } from './roofs';
 import { casters, DIMS } from './shade';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
 
@@ -2521,6 +2523,60 @@ it('asks for nothing in its shaders that it is not given', () => {
   const { given } = atWork({});
   const asked = [...`${agentVertex}\n${agentFragment()}`.matchAll(/^uniform \w+ (\w+)/gm)];
   expect(asked.map(([, name]) => name!).filter((name) => !(name in given))).toEqual([]);
+});
+
+describe('in the dark that a storm leaves', () => {
+  const branch = { seed: 7, length: 3, width: 1.6, withered: 0, tree: at(0, 8), crown: 4 };
+  const still = (one: VisibleAgent, more: Partial<DrawingFrame> = {}) => {
+    const all = draw(frameOf([one], {}, { daylight: 0, blackout: true, ...more }));
+    return new Set(all.map(({ flags }) => !!(flags & Flag.still)));
+  };
+
+  it('is as dark as the ground where something stands still, and not where somebody moves', () => {
+    const kinds = ['lot', 'building', 'hut', 'sand', 'crane', 'pit', 'patch', 'cone'] as const;
+    for (const kind of kinds)
+      expect(still(agent(0, 0, { prop: 'works', works: { kind, length: 8, width: 4, stage: 'slab', high: 6.4 } })), kind).toEqual(new Set([true])); // prettier-ignore
+    for (const fallen of [0.4, 1])
+      expect(still(agent(0, 0, { kind: 'vehicle', prop: 'branch', branch: { ...branch, fallen } })), `${fallen}`).toEqual(new Set([true])); // prettier-ignore
+    const alarm = { kind: 'hazard', on: true } as const;
+    const water = { time: 100, flooded: () => 0.3 };
+    expect(still(car(0, 0, { parked: true, lamps: alarm }), water)).toEqual(new Set([true]));
+    for (const one of [
+      car(0, 0),
+      car(0, 0, { speed: 0, lamps: alarm }),
+      agent(0, 0, {}),
+      agent(0, 0, { kind: 'dog' }),
+      agent(0, 0, { kind: 'person', ...crew('dig') }),
+    ])
+      expect(still(one, water)).toEqual(new Set([false]));
+  });
+
+  it('goes dark by the same rule as the ground does, only in the cut and not under a focus', () => {
+    const night = (more: Partial<DrawingFrame>) => atWork({}, more).given.u_night as number;
+    expect(night({ daylight: 0, blackout: true })).toBe(1);
+    const dusk = night({ daylight: 0.35, blackout: true });
+    expect(dusk).toBe(nightAt(0.35));
+    expect(dusk).toBeLessThan(1);
+    expect(night({ daylight: 1, blackout: true })).toBe(0);
+    for (const blackout of [undefined, false]) expect(night({ daylight: 0, blackout })).toBe(0);
+    expect(night({ daylight: 0, blackout: true, focused: true })).toBe(0);
+    // It dims what is seen by the light around it, and no light that something has of its own.
+    expect(agentFragment()).toContain(leftGlsl);
+    expect(agentFragment()).toMatch(/ink \*= leftAt\(at\);[^]*max\(ink, glow\)/);
+  });
+
+  it('has a crane without its lamps where its mast is without power', () => {
+    const crane = agent(3, 2, { prop: 'works', works: { kind: 'crane', length: 30, width: 1.5 } });
+    const asked = vi.fn<(at: readonly [number, number]) => boolean>(() => false);
+    // The whole of its jib is on the screen.
+    const from = { camera: { ...camera, zoom: 19 } };
+    const marks = (more: Partial<DrawingFrame>) => draw(frameOf([crane], from, more)).length;
+    const dark = marks({ daylight: 1 });
+    expect(marks({ daylight: 0 })).toBe(dark + 2);
+    expect(marks({ daylight: 0, unpowered: asked })).toBe(dark + 2);
+    expect(new Set(asked.mock.calls.map(([at]) => at.join()))).toEqual(new Set([`${crane.lng},${crane.lat}`])); // prettier-ignore
+    expect(marks({ daylight: 0, unpowered: () => true })).toBe(dark);
+  });
 });
 
 it('casts what is as long and wide as the vehicle, the way it heads', () => {

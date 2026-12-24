@@ -15,6 +15,7 @@ import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
 import { asVec3, drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
+import { leftGlsl } from './blackout';
 import { cloudyGlsl, SHADED } from './clouds';
 import { miredGlsl } from './mire';
 import { feetGlsl } from './shade';
@@ -36,6 +37,8 @@ export const Flag = {
   high: HIGH,
   /** It is flat on the ground, and in the shade and under water as the ground is. */
   lies: 1 << 20,
+  /** It stands still and has nobody in it, so it is as dark as the ground is in a storm's power cut. */
+  still: 1 << 21,
   /** It is beside the street, where the ground is higher; if it only stands there, its pit fills up all the same. */
   beside: 1 << 22,
   /**
@@ -128,7 +131,7 @@ flat in float v_clouded;
 ${shownGlsl}
 ${feetGlsl}
 ${ambientGlsl}
-${wetGlsl}${mireGlsl}${miredGlsl}
+${wetGlsl}${mireGlsl}${miredGlsl}${leftGlsl}
 const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => asVec3([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
 vec3 beacon(int color) {
   return color == 0 ? v_accent * 0.4 : color == 1 ? vec3(1.0, 0.25, 0.2) : color == 2 ? vec3(0.35, 0.5, 1.0) : vec3(1.0);
@@ -261,6 +264,7 @@ void main() {
   vec3 ink = max(mix(daylit(color), color, pool), color * vec3(0.72, 0.74, 0.82));
   ink *= mix(vec3(1.0), ${asVec3(SHADED.life)}, v_clouded);
   if (lies) ink *= mix(vec3(1.0), ${asVec3(SHADED.sun)}, shadeOn(ground));
+  if (u_night > 0.0 && (v_flags & ${Flag.still}) != 0) ink *= leftAt(at);
   if ((v_flags & ${Flag.candle}) != 0) ink = max(ink, color * mix(vec3(0.7), vec3(1.0, 0.8, 0.5), night));
   seen.a = (v_flags & ${Flag.held}) != 0 ? 1.0 : 0.0;
   put(glyph, max(ink, glow), seen);

@@ -41,6 +41,7 @@ import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
 import { coatOf, type Fowl } from '../touch/brood';
+import { blackoutUniforms } from './blackout';
 import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from './boom';
 import { BRANCH, branchColors, branchStamp } from './branch';
 import { cloudUniforms } from './clouds';
@@ -1681,7 +1682,7 @@ function layOut(
   };
 
   /** What lies where the city works: on the ground's own characters, under all who move. */
-  const works = (thing: WorksThing, x: number, y: number) => {
+  const works = ({ lng, lat }: VisibleAgent, thing: WorksThing, x: number, y: number) => {
     const { kind, amount = 1, stage, high = 0, gate } = thing;
     const site = kind === 'lot' || kind === 'building';
     const lies = !['cone', 'sack', 'mixer'].includes(kind);
@@ -1691,7 +1692,7 @@ function layOut(
     if (kind === 'patch' || kind === 'lot' || kind === 'pit') flags |= Flag.lies;
     if (kind === 'lot' || stage === 'pit') flags |= Flag.beside;
     if (kind === 'crane') {
-      crane(thing, x, y);
+      crane(thing, x, y, !frame.unpowered?.([lng, lat]));
       return;
     }
     // A heap grows all the time, and isn't drawn anew for each grain.
@@ -1729,8 +1730,8 @@ function layOut(
     );
     below = false;
   };
-  /** A tower crane: its mast, the jib that swings over everything, and what hangs from it. */
-  const crane = ({ amount = 1 }: WorksThing, x: number, y: number) => {
+  /** A tower crane: its mast, the jib that swings over everything, what hangs from it, and its lamps if they are `powered`. */
+  const crane = ({ amount = 1 }: WorksThing, x: number, y: number, powered: boolean) => {
     const { crane: paint, blocks, bars } = WORKS;
     const [cols, rows] = [Math.abs(fx) / box[0], Math.abs(fy) / box[1]];
     const step = 1 / Math.max(cols, rows),
@@ -1747,7 +1748,7 @@ function layOut(
     const rail = level ? '=' : cols < rows * 0.4 ? '|' : fx * fy < 0 ? '/' : '\\'; // prettier-ignore
     /** `far` m along the jib from its mast, and characters beside it. */
     const put = (glyph: string, far: number, color: number, beside = 0, glows = false) => {
-      flags = (flags & Flag.held) | CellBit.bird;
+      flags = (flags & (Flag.held | Flag.still)) | CellBit.bird;
       const [dx, dy] = level ? [0, beside * box[1]] : [beside * box[0], 0];
       mark(glyph, x + fx * far + dx, y + fy * far + dy, color, glows);
     };
@@ -1765,7 +1766,7 @@ function layOut(
         else put(brace, i * step, near ? mixed(paint, 0, 0.35) : paint);
       }
     put('#', amount * JIB.out, bars);
-    if (frame.daylight >= 0.5) return;
+    if (!powered || frame.daylight >= 0.5) return;
     put('*', out * step, CREW.stop, 0, true);
     // The yard is lit from its mast.
     put('*', 0, 0xffe0a0, 0, true);
@@ -1951,6 +1952,7 @@ function layOut(
     const { vehicle, kind, peddler } = agent;
     long = shadowOf(agent);
     flags = held(lifeFocusOf(agent)) | (aloft ? CellBit.bird : 0);
+    if (agent.works || agent.branch || agent.parked) flags |= Flag.still;
     body = false;
     // A stall stays where it is as well, with its vendor, and so does an animal in its mud.
     const stuck = agent.bathes !== undefined && kind !== 'boat';
@@ -1987,7 +1989,7 @@ function layOut(
     face(agent);
     if (agent.works) {
       glides = false;
-      works(agent.works, x, y);
+      works(agent, agent.works, x, y);
       return;
     }
     const paint = paintOf(agent.paint);
@@ -2060,7 +2062,7 @@ function layOut(
       }
       if (kind === 'vehicle' && time) {
         const deep = depthOf(agent);
-        flags = CellBit.vehicle | held('traffic');
+        flags = CellBit.vehicle | held('traffic') | (flags & Flag.still);
         if (wades(deep)) wade(agent, vehicle, deep, before, x, y);
         else if (agent.speed) spray(agent, vehicle, x, y, agent.speed);
         flags = terrain;
@@ -2566,6 +2568,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         ...showerUniforms(frame),
         ...cloudUniforms(frame),
         ...waterUniforms(frame),
+        ...blackoutUniforms(targets, frame),
         ...feetUniforms(frame, sheet.texture),
         // Wrapped, or a shader's own numbers would be too coarse for it.
         u_time: (frame.time ?? 0) % 3600,
