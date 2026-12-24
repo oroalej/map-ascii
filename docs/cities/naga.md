@@ -646,7 +646,7 @@ For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 | The same from farther out | `/naga?lat=13.62201&lng=123.18757&z=16.5` |
 | A line that comes down and the neighborhood in the dark, at 22:00, after 30 to 60 seconds | `/naga?lat=13.62603&lng=123.18320&z=17` and `/naga?lat=13.6146&lng=123.1936&z=17` |
 | Its arcs, smoke and ⚡ sign, at 22:00 and at 12:00 | `/naga?lat=13.62603&lng=123.18320&z=19.2` |
-| A fallen branch | `/naga?lat=13.62603&lng=123.18208&z=19.5` |
+| A fallen branch | `/naga?lat=13.63070&lng=123.18578&z=19.5` |
 | The rescue boat, from the start; whirlpools and rafts of leaves | `/naga?lat=13.62201&lng=123.18757&z=19.5` |
 | A stalled car that is pushed, after 60 to 90 seconds | `/naga?lat=13.6146&lng=123.1936&z=19.5` |
 | Mud: wait for the water, then set the Wind to Calm | `/naga?lat=13.61662&lng=123.19312&z=19.5` |

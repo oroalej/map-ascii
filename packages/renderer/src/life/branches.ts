@@ -429,8 +429,7 @@ export class Branches {
     const outing = branch.outing!;
     if (this.givenUp(branch, outing)) return;
     if (outing.state !== 'there') return;
-    if (!branch.held)
-      this.world.voices.says(outing, { profile: 'heave', act: 'pull' }, 'impatient');
+    if (!branch.held) this.world.voices.says(outing, { profile: 'heave', act: 'pull' }, 'working');
     branch.held += dt;
     if (branch.held < BRANCHES.grip) return;
     this.world.outings.onward(outing);

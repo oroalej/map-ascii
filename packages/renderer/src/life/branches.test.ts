@@ -508,7 +508,7 @@ describe('a branch', () => {
 
   it.each([
     ['one of them counts off for the first pull', { dialogue: STORM_LINES }, 'pull'],
-    ['one of them frowns at it in a city without the words', {}, 'impatient'],
+    ['one of them gets to work on it in a city without the words', {}, 'working'],
   ])('%s, and is content once it is off the street', (_, speech, first) => {
     town([tree(100)], undefined, speech);
     breaks();

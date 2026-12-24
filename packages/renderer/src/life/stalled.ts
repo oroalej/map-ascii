@@ -480,7 +480,7 @@ export class StalledCars {
     if (!one) return;
     const { voices } = this.world;
     if (n % 2) voices.feels(one.how, n % 4 > 1 ? 'tired' : 'working');
-    else voices.says(one.how, { profile: 'heave', act: 'push' }, 'impatient');
+    else voices.says(one.how, { profile: 'heave', act: 'push' }, 'working');
   }
 
   /** Asks who is at home on either side of the street. */

@@ -792,13 +792,15 @@ describe('in the flood', () => {
     const climbs = agent(0, 0.5, { drawSeed: 40 });
     // The hull is the one with a margin that is wider than anybody.
     const hull = (shown: Instance[]) => shown.findIndex(({ cols }) => cols > 9);
-    const rings = [0, 1, 2, 3].map((i) => {
-      const shown = draw(frameOf([climbs, boat], {}, deep(0.3, 100 + i)));
-      const alone = draw(frameOf([boat], {}, deep(0.3, 100 + i)));
-      const under = hull(shown) - hull(alone);
-      expect(shown.length - alone.length - 1).toBe(under);
-      return under;
-    });
+    // What lies under it, and what is over it, for as long as a ring takes to come.
+    const seen = (depth: number) =>
+      Array.from({ length: 50 }, (_, i) => {
+        const shown = draw(frameOf([climbs, boat], {}, deep(depth, 100 + i / 10)));
+        return [hull(shown), shown.length - hull(shown)] as const;
+      });
+    const [dry, wet] = [seen(0), seen(0.3)];
+    expect(wet.map(([, over]) => over)).toEqual(dry.map(([, over]) => over));
+    const rings = wet.map(([under], i) => under - dry[i]![0]);
     expect(Math.max(...rings)).toBeGreaterThan(3);
   });
 

@@ -379,7 +379,7 @@ describe('what they say and show', () => {
     const { bubbles, grips, runs } = watch({});
     expect(bubbles.of('push')).toEqual([]);
     const shown = bubbles.all.filter(({ at }) => at >= grips && at < runs);
-    expect(shown[0]).toMatchObject({ shows: 'impatient' });
+    expect(shown[0]).toMatchObject({ shows: 'working' });
     expect(shown[0]!.at - grips).toBeLessThan(0.5);
     expect(bubbles.of('thumbs')).toHaveLength(1);
   });
