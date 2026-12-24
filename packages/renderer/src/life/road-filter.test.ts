@@ -80,10 +80,10 @@ function queue(
     for (let d = stop; d > m.d / pm - 20; d -= 4)
       life.movers.push({ ...make('motorcycle', d), lane: 0.5, speed: 0 });
   const guard: GroundGuard = (owner, before) => {
-    if (!('kind' in owner)) return true;
+    if (!('kind' in owner) || owner.speed === 0) return true;
     const body = life.groundBodies(owner)[0]!;
     for (const peer of life.movers) {
-      if (peer === owner) continue;
+      if (peer === owner || Math.abs(peer.x - owner.x) > 20 * pm) continue;
       const other = life.groundBodies(peer)[0]!;
       if (bodiesOverlap(body, other)) return false;
       if (before && 'kind' in before) {
