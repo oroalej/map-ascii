@@ -2092,7 +2092,14 @@ const StreetWorks = z
   .strictObject({
     collection: z.strictObject({ hours: WorkHours, source: Sources }).optional(),
     repairs: z
-      .strictObject({ hours: WorkHours, share: z.number().gt(0).max(1), source: Sources })
+      .strictObject({
+        hours: WorkHours,
+        share: z.number().gt(0).max(1),
+        potholes: z
+          .strictObject({ months: z.array(z.number().min(0).max(1)).length(12), source: Sources })
+          .optional(),
+        source: Sources,
+      })
       .optional(),
     construction: z
       .strictObject({

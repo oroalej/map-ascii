@@ -162,6 +162,9 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   sickle: { name: 'sickle', rate: [0.92, 1.1] },
   quacks: { name: 'quacks', rate: [0.95, 1.06], hand: true },
   sweep: { name: 'sweep', rate: [0.94, 1.06] },
+  puddle: { name: 'splash', rate: [0.7, 0.85] },
+  jolt: { name: 'thump', rate: [0.9, 1.1] },
+  scatter: { name: 'skitter', rate: [0.9, 1.1], gain: 0.6 },
 };
 /** Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time. */
 const GAP: Partial<Record<ShotName, number>> = { coo: 5 };

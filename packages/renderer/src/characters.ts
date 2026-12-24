@@ -69,6 +69,7 @@ export const WORKS = {
   soil: 0xc8985c,
   gravel: 0xa3a9b3,
   patch: 0x5d6b8c,
+  pothole: 0x9c7a54,
   cone: 0xff7a1c,
   sack: 0x808594,
   lot: 0xb89468,

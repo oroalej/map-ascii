@@ -583,6 +583,16 @@
       "repairs": {
         "hours": { "from": 7, "to": 17 },
         "share": 0.36,
+        "potholes": {
+          "months": [0.8, 0.55, 0.5, 0.35, 0.45, 0.5, 0.65, 0.5, 0.65, 0.9, 1, 1],
+          "source": [
+            {
+              "title": "DPWH Cam. Norte fixing road potholes in rush (Bicol Mail, 2023-04-21)",
+              "url": "https://www.bicolmail.net/single-post/dpwh-cam-norte-fixing-road-potholes-in-rush",
+              "note": "In the province next to this one, potholes came in the long rainy days since December, and were patched once it was dry. How many open in each month follows the rainy days at Daet (climate.showers), as a share of its rainiest month. Where they are, how large, and how long until a crew comes are illustrative: none of them is a real pothole."
+            }
+          ]
+        },
         "source": [
           {
             "title": "DPWH to open 2 lanes on Andaya Highway to ease heavy traffic (Manila Bulletin, 2024-12-20)",

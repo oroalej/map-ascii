@@ -441,6 +441,8 @@ import { PROCESSION, ProcessionScene, type LngLatBounds } from './procession';
 import { hashString, random } from './random';
 import { hazard, visibleLamps, type VehicleLamps } from './lamps';
 import { SPRAY, VehicleEffectTracker, vehicleEffects } from './vehicle-effects';
+import type { HitWorld } from './pothole-hits';
+import type { HoleLanes } from './pothole-lanes';
 import {
   PuffStore,
   PuffSelector,
@@ -2635,8 +2637,12 @@ export class TileLife {
     if (this.geo.kinds[line]! > LifeLine.roadMinor) return;
     const preference = this.laneOf(m, line),
       bend = this.fixedBend(m.vehicle, line, dir, preference);
-    return this.narrows ? this.narrows.bend(m.vehicle, line, dir, preference, bend) : bend;
+    const under = this.narrows ? this.narrows.bend(m.vehicle, line, dir, preference, bend) : bend;
+    return this.holes ? this.holes.bend(m, m.vehicle, line, dir, preference, under) : under;
   }
+
+  /** Its potholes, where the pack has them and it is known where they are (potholes.ts). */
+  holes?: HoleLanes | undefined;
 
   /** Whatever stands in the streets here for a while, if anything does (narrows.ts). */
   narrows?: TileNarrows;
@@ -8106,7 +8112,8 @@ export class TileLife {
       for (let k = 0; k < group.length; k++) {
         const i = group[k]!,
           m = movers[i]!;
-        speeds[i] = Math.min(speeds[i]!, this.tightTarget(m, this.curveTarget(m)));
+        const pace = this.tightTarget(m, this.curveTarget(m));
+        speeds[i] = Math.min(speeds[i]!, this.holes?.target(m, pace) ?? pace);
         // Beside a queue, a rider waits short of a dead end while anyone is ahead of it: whoever
         // is at the front turns there, and neither could with the other alongside.
         if (this.besideOthers(m)) {
@@ -12679,6 +12686,10 @@ export class LifeWorld {
     ahead: (train: RunningTrain) =>
       trackAheadOf(train, [...this.tiles.values()], this.trainOwner()),
     view: () => this.viewContext,
+  };
+  /** What a wheel that goes through a pothole does to others (pothole-hits.ts). */
+  readonly holed: HitWorld = {
+    clock: () => this.clock,
   };
   private trainOwner() {
     return this.mixedZoom ? (life: TileLife, p: Point) => this.owns(life, p) : undefined;

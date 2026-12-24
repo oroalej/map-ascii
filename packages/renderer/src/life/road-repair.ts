@@ -102,7 +102,7 @@ const PLACE = {
   curb: 0.1,
 } as const;
 /** The middle of the pit, m along the street from the middle of all that is fenced off. */
-const PIT = PLACE.pit - REPAIR_SITES.around / 2;
+export const PIT = PLACE.pit - REPAIR_SITES.around / 2;
 
 export const REPAIR_LABELS = {
   worker: 'Road worker (simulated)',
@@ -112,6 +112,7 @@ export const REPAIR_LABELS = {
   gravel: 'Gravel (simulated)',
   cone: 'Traffic cone (simulated)',
   patch: 'Repaired road (simulated)',
+  pothole: 'Pothole (simulated)',
 } as const;
 
 export type RepairStage = keyof typeof REPAIR.stages;
@@ -140,17 +141,17 @@ type Progress = NonNullable<ReturnType<typeof repairAt>>;
 const DONE: Progress = { stage: 'open', pit: 0, soil: 0, gravel: 0, surfaced: true };
 
 /** A place inside what is fenced off: m along the street from its middle, and right of the center line. */
-type Spot = readonly [along: number, across: number];
+export type Spot = readonly [along: number, across: number];
 const AHEAD: Spot = [1, 0];
 const BACK: Spot = [-1, 0];
 /** A place in a street that spots are counted from: tile units, and its way. */
 type Place = Pick<Section, 'x' | 'y' | 'hx' | 'hy'>;
-const spotIn = ({ x, y, hx, hy }: Place, { perMeter }: TileLife, [along, across]: Spot) => ({
+export const spotIn = ({ x, y, hx, hy }: Place, { perMeter }: TileLife, [along, across]: Spot) => ({
   x: x + (along * hx - across * hy) * perMeter,
   y: y + (along * hy + across * hx) * perMeter,
 });
 /** Where a spot is on the map, with a point 1 m ahead of it and one to its right. */
-function onMap(life: TileLife, place: Place, [along, across]: Spot, [ahead, right]: Spot) {
+export function onMap(life: TileLife, place: Place, [along, across]: Spot, [ahead, right]: Spot) {
   const at = (...spot: Spot): [number, number] =>
     tileToLngLat(life.tile, spotIn(place, life, spot));
   const [lng, lat] = at(along, across);
@@ -160,8 +161,8 @@ function onMap(life: TileLife, place: Place, [along, across]: Spot, [ahead, righ
     side: at(along - right, across + ahead),
   };
 }
-/** Which part of its lane is dug up: the middle, right of the center line, and how wide, m. */
-function laneOf(width: number) {
+/** Which part of its lane is dug up, and covered with new asphalt: the middle, right of the center line, and how wide, m. */
+export function laneOf(width: number) {
   const [inner, outer] = [REPAIR_SITES.inner + PLACE.beside, width / 2 - PLACE.curb];
   return { lane: (inner + outer) / 2, width: outer - inner };
 }
@@ -481,7 +482,7 @@ export class RoadRepair {
     if (!unknown.length) return void delete this.looking;
     // Today's crews before the patches of the days before.
     const digs = (ago: number) => (life: TileLife) =>
-      day > this.since || digsOn(life.tile, day - ago, this.config.share);
+      !!this.config.potholes || day > this.since || digsOn(life.tile, day - ago, this.config.share);
     const unseen = unknown.filter((l) => l.present < NARROWS.unseen && tileInView(l, view));
     const fresh = [...new Set([0, 1, 2].flatMap((ago) => unseen.filter(digs(ago))))];
     for (const life of fresh.slice(0, REPAIR.atOnce)) {
@@ -516,14 +517,13 @@ export class RoadRepair {
 
   /** The new asphalt in a tile: of the last two days, and on a day ahead all since today. */
   private patchesIn({ life, day, kept, crew, asphalt }: Plan) {
-    const { since, hour, progress, config, world } = this;
-    const finished = progress ? progress.stage === 'open' : hour >= config.hours.to;
+    const { since, config, finished } = this;
     // Where they are digging it is gone now; beside that, inside their cones, it lies as it did.
-    const digs = crew && this.crews.has(crew.site.id) && world.narrows.get(crew.site.id)?.placed;
+    const digs = crew && this.digging(life);
     const key = `${since}/${finished}/${!!digs}`;
     if (asphalt.key === key) return asphalt.patches;
     const of = (done: number, section: Section): Laid | undefined => {
-      if (digs && section === crew.site.section) return;
+      if (digs === section) return;
       if (day > since && done >= since) return day - done <= REPAIR.fresh ? 'new' : 'old';
       return day - done <= REPAIR.days ? done : undefined;
     };
@@ -533,6 +533,18 @@ export class RoadRepair {
     return (asphalt.patches = runs.map(({ first, last, as }) => ({
       ...{ laid: as, ...asphaltOver(life, first, last) },
     })));
+  }
+
+  /** Whether the day's crews are done, and what they came for is under new asphalt. */
+  get finished(): boolean {
+    const { progress, hour, config } = this;
+    return progress ? progress.stage === 'open' : hour >= config.hours.to;
+  }
+  /** What a tile's crew digs up now, from when it is fenced off until all are round it. */
+  digging(life: TileLife): Section | undefined {
+    const crew = this.plans.get(keyOf(life))?.crew;
+    if (!crew || !this.crews.has(crew.site.id)) return;
+    return this.world.narrows.get(crew.site.id)?.placed ? crew.site.section : undefined;
   }
 
   private fence(narrows: readonly Narrow[]) {

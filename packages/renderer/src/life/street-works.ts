@@ -11,6 +11,7 @@ import { GarbageRound } from './garbage-round';
 import type { Point } from './occupancy';
 import type { LngLatBounds } from './procession';
 import { RoadRepair } from './road-repair';
+import { Potholes, type HoleHit } from './potholes';
 import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
 
 /** What someone at work on the street is doing; a flagger holds out red or green. */
@@ -32,8 +33,11 @@ export type WorksThing = {
   look?: number;
   /** Of what is fenced off: how far along the street from its middle its gate is, m. */
   gate?: number;
+  /** Of a pothole, whose `amount` is how full of water it is: how deep, 0-1, and what a wheel just did. */
+  depth?: number;
+  hit?: HoleHit;
 };
-export type RepairThing = 'pit' | 'soil' | 'gravel' | 'patch' | 'cone';
+export type RepairThing = 'pit' | 'soil' | 'gravel' | 'patch' | 'cone' | 'pothole';
 /** On a building site: all that is fenced off, the building, and what stands about. */
 export type BuildingThing =
   'lot' | 'building' | 'sand' | 'gravel' | 'blocks' | 'bars' | 'hut' | 'mixer' | 'crane';
@@ -61,6 +65,7 @@ export class StreetWorks {
   private readonly round?: GarbageRound | undefined;
   private readonly repairs?: RoadRepair | undefined;
   private readonly construction?: Construction | undefined;
+  private readonly potholes?: Potholes | undefined;
   constructor(
     readonly config: RuntimeStreetWorks,
     world: LifeWorld,
@@ -68,6 +73,9 @@ export class StreetWorks {
     this.round = config.collection && new GarbageRound(config.collection, world);
     this.repairs = config.repairs && new RoadRepair(config.repairs, world);
     this.construction = config.construction && new Construction(config.construction, world);
+    const { repairs } = config;
+    if (repairs?.potholes && this.repairs)
+      this.potholes = new Potholes({ ...repairs, potholes: repairs.potholes }, world, this.repairs);
   }
 
   step(dt: number, env: LifeEnv, zoom?: number, view?: LifeViewContext) {
@@ -87,6 +95,7 @@ export class StreetWorks {
         ? env
         : { ...env, today: today + ahead, since: today, flying: this.flying };
     this.repairs?.step(dt, shown, view);
+    this.potholes?.step(dt, shown, view, this.leaps);
     this.construction?.step(dt, shown, view);
   }
   /** Whether the days fly by right now, on the way to a month that was picked. */
@@ -111,12 +120,15 @@ export class StreetWorks {
    */
   show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
     this.round?.show(admitted, zoom);
+    // Under the crew, and whatever they lay over them.
+    this.potholes?.show(admitted, zoom, bounds);
     this.repairs?.show(admitted, zoom, bounds);
     this.construction?.show(admitted, zoom, bounds);
   }
   clear() {
     this.round?.clear();
     this.repairs?.clear();
+    this.potholes?.clear();
     this.construction?.clear();
     delete this.ahead;
     this.rested = Infinity;

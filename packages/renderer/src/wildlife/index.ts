@@ -13,7 +13,9 @@ import { Bats } from './bats';
 import { Egrets } from './egrets';
 import { Fishers } from './fishers';
 import { Frogs } from './frogs';
+import { HoleSounds } from './hole-sounds';
 import { Hyacinths } from './hyacinths';
+import { LeafWakes } from './leaf-wakes';
 import { Pigeons } from './pigeons';
 import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
 import { Swallows } from './swallows';
@@ -27,6 +29,8 @@ const TURNS = 1;
 export class Wildlife {
   private frogs = new Frogs();
   private swallows = new Swallows();
+  /** Where vehicles have been through the leaves along the curbs. */
+  readonly leaves = new LeafWakes();
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
   /** And how fast those of its agents may go that fly or run, m/s (pacing.ts `outpacesIdle`). */
@@ -50,6 +54,8 @@ export class Wildlife {
       // After the fishers, whose boats push them aside like any other.
       new Hyacinths(),
       new Pigeons(),
+      new HoleSounds(),
+      this.leaves,
     ];
   }
 

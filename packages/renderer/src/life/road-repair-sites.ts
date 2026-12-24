@@ -93,8 +93,12 @@ export type Section = {
   dig: number;
   /** Neighbors of the same row lie in line, so that one patch can cover them. */
   row: number;
+  /** Which of the tile's lines it is on, m from the line's start, and which way that lane goes. */
+  line: number;
+  at: number;
+  side: 1 | -1;
 };
-export type RepairSite = Omit<Section, 'row'> & {
+export type RepairSite = Omit<Section, 'row' | 'line' | 'at' | 'side'> & {
   /** Its day, its tile and its place there. */
   id: string;
   /** How long all that is fenced off is, m. */
@@ -279,6 +283,7 @@ function* sectionsOf(
       const seed = seedOf(`${Math.round(place.x)}/${Math.round(place.y)}/${side}/${life.geo.lineIds![line]}`); // prettier-ignore
       out.push({
         ...{ ...place, seed, row: rows.count },
+        ...{ line, at, side },
         dig: between(() => sample(seed, 0, 3), dig),
       });
     }
@@ -449,9 +454,9 @@ function inTheWay({ tile, perMeter }: TileLife, kept: KeptClear) {
 }
 
 /** What says where a tile's crews are; `share` as in `digsOn`. */
-type Rules = { share: number; kept: KeptClear };
+export type Rules = { share: number; kept: KeptClear };
 /** The section each of some days is for, from the first one up to the last. */
-function* visits(
+export function* visits(
   life: TileLife,
   [from, to]: readonly [from: number, to: number],
   { share, kept }: Rules,
@@ -487,7 +492,7 @@ export function repairSite(
   const { tile } = life;
   if (!digsOn(tile, day, share)) return;
   for (const { section } of visits(life, [day, day], { share, kept })) {
-    const { row: _row, ...place } = section;
+    const { row: _row, line: _line, at: _at, side: _side, ...place } = section;
     return {
       ...place,
       id: `repair/${day}/${tile.x}/${tile.y}/${Math.round(place.x)}/${Math.round(place.y)}`,

@@ -890,6 +890,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const base = prevailingWind(life.wind, options.climate, cityMonth);
     return reducedMotion ? stillWind(base) : windAt(time, base, shower);
   };
+  /** Which way the season's wind piles fallen leaves up along the curbs of today's streets, if it may. */
+  const leavesLie = () =>
+    knobs.groundWind && !inPast()
+      ? stillWind(prevailingWind(life.wind, options.climate, cityMonth)).dir
+      : undefined;
   /** How far the fields' fog has crept by now; with reduced motion, by when the day began. */
   const fogOffset = (): Meters => {
     const { from } = prevailingWind(life.wind, options.climate, cityMonth);
@@ -1711,6 +1716,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       showers,
       front: rollingGust(performance.now()),
       crowded: ground && ((at) => eventGroundAllows(ground, [[...at]])),
+      year: nature,
+      trees: crownTiles,
+      ...(surfaces && { species: species() }),
+      lay: leavesLie(),
       crowd: knobs.crowd,
       past: inPast(),
       quiet: !!playbill.story?.quiet,
@@ -3819,6 +3828,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         fog: lowSeen && knobs.clouds && placement?.world ? fog : 0,
         fogOffset: fogOffset(),
         mistTrail: misty && placement && mistTrail ? mistTrail.project(placement, now) : [],
+        lay: leavesLie(),
+        ...(placement && wildlife && { leafWakes: wildlife.leaves.project(placement) }),
         mistDetail:
           knobs.clouds &&
           sky.meters / (2 ** camera.zoom * dpr) <= SKY.wrap / MIST.fineCells / SKY.detailPixels,

@@ -9,6 +9,8 @@ import type { StreetFixture } from '../life/fixtures';
 import type { CursorGust } from '../life/pointer';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { YearNow } from '../life/year';
+import type { CityTrees, TreeTile } from '../species';
 import type { LiveTouch } from '../touch/touches';
 
 export type LngLat = readonly [number, number];
@@ -46,6 +48,11 @@ export type WildScene = {
   front?: CursorGust | undefined;
   /** Whether a place is of the ground that an event's crowd stands on, while there is one. */
   crowded?: ((at: LngLat) => boolean) | undefined;
+  /** How the city's plants stand (life/year.ts), its trees, and which way its own wind blows. */
+  year?: YearNow;
+  trees?: readonly TreeTile[];
+  species?: CityTrees;
+  lay?: readonly [number, number] | undefined;
   /** The share of a crowd to show (quality.ts `crowd`). */
   crowd: number;
   /** Whether the map shows a year before its own, which has an everyday life of its own (scenes/). */
@@ -91,7 +98,11 @@ export type WildSound =
   | 'seedling'
   | 'sickle'
   | 'quacks'
-  | 'sweep';
+  | 'sweep'
+  // On the streets: a wheel that goes through a full pothole, or a dry one; and leaves that it scatters.
+  | 'puddle'
+  | 'jolt'
+  | 'scatter';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.
