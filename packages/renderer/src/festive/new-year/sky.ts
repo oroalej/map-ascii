@@ -12,6 +12,7 @@ import type { Doings } from './clock';
 import { burst, haze, HUES, isLit, shadeOf, shineOf, SMOKE, type Shot } from './bursts';
 import { placeOf, type Ground } from './ground';
 import type { Light } from './wash';
+import { soaked } from './wet';
 
 type Size = {
   /** A square of the ground this many m wide has so many places, each with one every so many s. */
@@ -91,7 +92,7 @@ export class Sky {
     more: readonly Shot[] = [],
     own: readonly Shot[] = [],
   ): Shot[] {
-    const { homes, season, time } = frame;
+    const { homes, season, time, weather } = frame;
     const { wide, cols, rows } = stage;
     const variants = season?.fireworks?.variants;
     if (this.homes !== homes || this.spots.size > KNOWN) this.spots.clear();
@@ -108,7 +109,7 @@ export class Sky {
       shot.age += gone;
       if (!isLit(shot) && shot.age > shot.rise + SMOKE[0] + SMOKE[1]) this.up.delete(id);
     }
-    for (const shot of own) this.up.set(shot.id, { ...shot });
+    for (const shot of own) this.up.set(shot.id, { ...soaked(shot, weather) });
 
     if (level <= 0 || !variants?.length) return [...this.up.values()];
     const over =
@@ -123,7 +124,7 @@ export class Sky {
     for (const shot of waiting) {
       // None hides a crowd one can make out.
       const hides = crowds.some(({ at: [x, y], radius_m }) => Math.hypot(x - shot.x, y - shot.y) * ground.meters < radius_m + shot.radius); // prettier-ignore
-      this.let(shot, ground, hides ? 0 : most, wide < AMONG, fresh ? LATE : SOON);
+      this.let(soaked(shot, weather), ground, hides ? 0 : most, wide < AMONG, fresh ? LATE : SOON);
     }
     return [...this.up.values()];
   }

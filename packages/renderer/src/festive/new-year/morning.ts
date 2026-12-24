@@ -9,6 +9,7 @@ import { clamp, On, type Ink, type Stage } from '../../scenes/stage';
 import type { Site } from './sites';
 import { scraps } from './sparks';
 import type { Scene } from './street';
+import { brolly, isUnder, tarp, washed } from './wet';
 
 /** How many of the places have paper on the ground: every shared one, and so many of the others. */
 const LITTERED = 0.7;
@@ -17,6 +18,8 @@ const SWEEPS = 0.24;
 /** How many have a stall by day: more where people meet. */
 const STALLS = [0.14, 0.4] as const;
 
+/** How far from a family's place the edge of the street is, m. */
+const CURB = 4.2;
 /** From farther up than this, m a character, paper is only a trace of red. */
 const FAR = 2.6;
 
@@ -39,8 +42,12 @@ export function litter({ stage, frame, doings, onto }: Scene, site: Site) {
   const [cx, cy] = [x - Math.cos(away) * 1.6, y - Math.sin(away) * 1.6];
   const dense = doings.scraps * (shared ? 1 : 0.8);
   if (stage.wide > FAR) return trace(stage, seed, cx, cy, along, long, dense * (1 - clean));
-  scraps(stage, seed, cx, cy, along, [long, broad], dense, clean);
-  if (clean > 0) sweeper(stage, seed, cx, cy, along, long * (2 * clean - 1), broad);
+  const { wet, cover } = doings;
+  scraps(stage, seed, cx, cy, along, [long, broad], dense, clean, wet);
+  // On the side of the street, where the water runs.
+  if (wet > 0.3) washed(stage, seed, x - Math.cos(away) * CURB, y - Math.sin(away) * CURB, along, long * 1.7, dense * (1 - 0.5 * clean), cover); // prettier-ignore
+  if (clean > 0 && cover < sample(seed, 1, 342))
+    sweeper(stage, seed, cx, cy, along, long * (2 * clean - 1), broad);
 }
 
 /** What the night left where a town gathered, `radius` m each way, and the few who clear it all morning. */
@@ -62,8 +69,10 @@ export function litterOf(
   )
     return;
   const [long, broad] = [radius * 0.8, radius * 0.62];
-  scraps(stage, own, x, y, 0, [long, broad], dense * 0.9, swept);
-  if (swept <= 0) return;
+  const { wet, cover } = doings;
+  scraps(stage, own, x, y, 0, [long, broad], dense * 0.9, swept, wet);
+  if (wet > 0.3) for (const by of [-1, 1]) washed(stage, own + by, x, y + by * radius * 0.72, 0, radius, dense, cover); // prettier-ignore
+  if (swept <= 0 || cover > 0.5) return;
   for (const n of [0, 1, 2])
     sweeper(stage, own * 3 + n, x, y + (n - 1) * broad * 0.55, 0, long * (2 * swept - 1), 1.6);
 }
@@ -120,6 +129,8 @@ function sweeper(
   person(stage, 'townsfolk', own, sx, sy, angle, { stands: stage.beat(1.6) % 3, on: On.land });
 }
 
+/** How many of the stalls a storm closes. */
+const CLOSED = 0.4;
 const AWNINGS: readonly (readonly [Ink, Ink])[] = [
   [0xd06a5c, 0xe8e2d4],
   [0x7f9cc4, 0xe8e2d4],
@@ -130,7 +141,10 @@ type Stand = Pick<Site, 'x' | 'y' | 'along' | 'away' | 'seed'>;
 const FRUITS: readonly Ink[] = [0xe8a04c, 0xa8bc6c, 0xe8c860];
 const HORNS: readonly Ink[] = [0xffd23c, 0xff8a6c];
 /** A stall: an awning in stripes, and before it a table with round fruits on it and paper horns. */
-export function stall({ stage, onto }: Scene, { x: px, y: py, along, away, seed }: Stand) {
+export function stall(
+  { stage, frame, doings, onto }: Scene,
+  { x: px, y: py, along, away, seed }: Stand,
+) {
   const [x, y] = onto(px, py);
   if (isGone(stage) || !stage.sees(x, y, 8)) return;
   const { wide, tall } = stage;
@@ -156,10 +170,19 @@ export function stall({ stage, onto }: Scene, { x: px, y: py, along, away, seed 
         stage.set(col, row, horn ? '<' : 'O', paints[n % paints.length]!, On.land);
       }
     }
+  // In the rain a sheet of canvas is over all but the edge of it; in a storm some are tied up and left.
+  const { cover, gale } = doings;
+  const closed = sample(seed, 1, 343) < CLOSED * gale;
+  if (cover > 0) {
+    const back = closed ? 0 : 0.5 + tall * 0.5;
+    tarp(stage, seed, x + Math.cos(away) * back, y + Math.sin(away) * back, along, [long + 2, deep + 0.4], frame.wind, clamp(cover * 1.6 - 0.6 * sample(seed, 2, 343))); // prettier-ignore
+  }
+  if (closed) return;
   // Two who buy, on the street's side.
   for (const [i, at] of [-1.1, 1].entries()) {
     const out = deep / 2 + 0.9;
     const [bx, by] = [x + cos * at - Math.cos(away) * out, y + sin * at - Math.sin(away) * out];
-    person(stage, i ? 'child' : 'townsfolk', seed + i, bx, by, away, { stands: stage.beat(0.5, i / 3) % 3, on: On.land }); // prettier-ignore
+    if (cover > 0 && isUnder(seed + i, doings)) brolly(stage, seed + i, bx, by, false, doings);
+    else person(stage, i ? 'child' : 'townsfolk', seed + i, bx, by, away, { stands: stage.beat(0.5, i / 3) % 3, on: On.land }); // prettier-ignore
   }
 }

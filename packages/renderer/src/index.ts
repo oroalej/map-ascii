@@ -3331,13 +3331,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
   /**
    * How many of a season's fireworks go off by themselves: as many as the hour has, if it is a night
-   * with hours. The stage draws that night's own (festive/new-year), and then none of these do.
+   * with hours, and the weather leaves. The stage draws that night's own (festive/new-year), and then
+   * none of these do.
    */
   const shellShare = () => {
     const revels = season?.revels;
-    if (!revels) return 1;
+    const left = festive?.fireworks ?? 1;
+    if (!revels) return left;
     if (festive?.busy && !reducedMotion) return 0;
-    return emojiDate.preview ? 1 : revelsAt(revels, cityClock());
+    return left * (emojiDate.preview ? 1 : revelsAt(revels, cityClock()));
   };
   /** Whether a click is on something of theirs; then it is told of. */
   const tapFestive = (click: FestiveClick): boolean => {

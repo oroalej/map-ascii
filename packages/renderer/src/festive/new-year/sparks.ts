@@ -41,7 +41,14 @@ export function gleam(
 const NEXT = [0, 0, -1, 0, 1, 0, 0, -1, 0, 1];
 
 /** One seen from far up: a star in the street that twinkles. */
-function twinkle(stage: Stage, own: number, x: number, y: number, color: Ink, power: number) {
+export function twinkle(
+  stage: Stage,
+  own: number,
+  x: number,
+  y: number,
+  color: Ink,
+  power: number,
+) {
   const bright = flicker(stage, own) * power;
   stage.mark(x, y, bright > 0.78 ? '*' : '+', mix(dimmed(color, 0.35), HOT, clamp(bright - 0.2)), On.lit); // prettier-ignore
 }
@@ -98,6 +105,7 @@ function pool(
   });
 }
 
+const CALM = [0, 0] as const;
 /** How fast sparks run outward, m/s, and at most, characters a second; and how far apart those of one ray are. */
 const FLIES = 2.1,
   RUNS = 2.4,
@@ -113,6 +121,8 @@ export function fountain(
   y: number,
   radius: number,
   power: number,
+  /** How the wind blows its sparks: so much of its own reach farther that way, and less far against it. */
+  [lx, ly]: readonly [number, number] = CALM,
 ) {
   if (power <= 0.02 || !stage.sees(x, y, radius * 4)) return;
   const [ink, edge] = FLOWERS[own % FLOWERS.length]!;
@@ -122,15 +132,17 @@ export function fountain(
   const far = radius * (0.4 + 0.6 * power);
   const across = far / wide;
   // Between its sparks it is dark: lit ground there would blink as they go by.
-  patch(stage, x, y, radius + 0.3 * wide, (col, row) => stage.clear(col, row, On.lit));
+  const blown = 1 + Math.hypot(lx, ly);
+  patch(stage, x, y, radius * blown + 0.3 * wide, (col, row) => stage.clear(col, row, On.lit));
   const ways = across < 5 ? 8 : across < 9 ? 12 : 16;
   const gone = time * Math.min(RUNS, FLIES / wide);
   for (let way = 0; way < ways; way++) {
     const angle = (way / ways) * TURN;
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     const step = 1 / Math.max(Math.abs(cos) / wide, Math.abs(sin) / tall);
-    for (let n = 1; n * step < far + 0.3 * wide; n++) {
-      const out = Math.min(1, (n * step) / far);
+    const flies = far * Math.max(0.45, 1 + cos * lx + sin * ly);
+    for (let n = 1; n * step < flies + 0.3 * wide; n++) {
+      const out = Math.min(1, (n * step) / flies);
       // Every other ray is half a step behind.
       const run = (n - gone + (way & 1) * (GAP / 2)) % GAP;
       const gap = (run + GAP) % GAP < 1;
@@ -221,17 +233,19 @@ export function firecrackers(
   angle: number,
   length: number,
   age: number,
+  /** How far it gets, m: in the rain not always to its end (wet.ts). */
+  stops = length,
 ) {
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const place = (along: number, aside = 0): [number, number] => [
     x + cos * (along - length / 2) - sin * aside,
     y + sin * (along - length / 2) + cos * aside,
   ];
-  const gone = age * BURNS;
+  const gone = Math.min(stops, age * BURNS);
   const { wide, tall } = stage;
   const step = Math.min(wide / Math.max(0.2, Math.abs(cos)), tall / Math.max(0.2, Math.abs(sin)));
   if (gone < length) stage.line(place(gone), place(length), PAPER, { glyph: wide > DOT ? '-' : '=' }); // prettier-ignore
-  const power = ease(0, 0.4, age) * (1 - ease(length, length + 1.6 * BURNS, gone));
+  const power = ease(0, 0.4, age) * (1 - ease(stops, stops + 1.6 * BURNS, age * BURNS));
   if (power <= 0.02) return;
   const [hx, hy] = place(Math.min(gone, length));
   gleam(stage, hx, hy, 8, 0xffc070, 0.6 * power * flicker(stage, own));
@@ -254,6 +268,7 @@ export function firecrackers(
 const REDS: readonly Ink[] = [0xff4a40, 0xe03238, 0xff7a62, 0xf04458, 0xffb4a4];
 /** Dense ones among them, or a paved plaza would show through. */
 const SCRAPS = ',%"~*;%\'';
+const SODDEN = '%#;%&~';
 /**
  * Red paper that firecrackers leave, thick in the middle, `reach` m along the street and across it;
  * swept away as far as `clean` of its length. A little of it stirs in the wind.
@@ -267,6 +282,8 @@ export function scraps(
   [long, broad]: readonly [number, number],
   dense: number,
   clean = 0,
+  /** 0-1: how wet it is, and so in clumps, and darker. */
+  wet = 0,
 ) {
   if (dense <= 0.02 || !stage.sees(x, y, long)) return;
   const { wide, tall } = stage;
@@ -286,8 +303,12 @@ export function scraps(
       if (off >= 1 || (clean && (u + 1) / 2 < clean)) continue;
       const grain = stage.grain(col, row, 441 + (own & 7));
       if (grain > thick * (1 - off) ** 0.7) continue;
+      const clump = wet > 0 ? noise(dx / 1.7 + (own & 63), dy / 1.9, 14) : 1;
+      if (clump < 0.46 * wet) continue;
       const kind = stage.grain(col, row, grain < 0.05 ? 442 + (stirred & 31) : 450);
       const ink = REDS[Math.floor(kind * 97) % REDS.length]!;
-      stage.set(col, row, SCRAPS[Math.floor(kind * SCRAPS.length)]!, ink, On.land);
+      if (wet > 0.3)
+        stage.set(col, row, SODDEN[Math.floor(kind * SODDEN.length)]!, dimmed(ink, wet * (0.18 + 0.3 * kind)), On.land); // prettier-ignore
+      else stage.set(col, row, SCRAPS[Math.floor(kind * SCRAPS.length)]!, ink, On.land);
     }
 }

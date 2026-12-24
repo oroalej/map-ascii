@@ -8,11 +8,13 @@ import { groundOf, placeOf } from './ground';
 import type { Site } from './sites';
 import { burning, firecrackers, fountain, scraps, stringLasts, wheel } from './sparks';
 import { rocketOf, ROCKET_LASTS, type Scene } from './street';
+import { DRY } from '../weather';
+import { burnsIn, isDud, leaning, steam, stopsAt } from './wet';
 
 /** What the next click on the ground sets off, one after the other. */
 const SETS = ['fountain', 'wheel', 'rocket', 'string'] as const;
 export type Lit = (typeof SETS)[number];
-type Thing = { what: Lit | 'horns' | 'pots'; x: number; y: number; from: number; own: number; along: number }; // prettier-ignore
+type Thing = { what: Lit | 'horns' | 'pots'; x: number; y: number; from: number; own: number; along: number; dud: boolean }; // prettier-ignore
 /** How long each is there, s: the paper of a string stays a while. */
 const STRING = 16;
 const LASTS: Record<Thing['what'], number> = {
@@ -30,15 +32,16 @@ export class Visitor {
   private count = 0;
   private next = 0;
 
-  private add(what: Thing['what'], at: LngLat, time: number, along = 0) {
+  private add(what: Thing['what'], at: LngLat, time: number, along = 0, weather = DRY) {
     const [x, y] = placeOf(at);
-    this.things.push({ what, x, y, from: time, own: 900 + ++this.count * 37, along });
+    const own = 900 + ++this.count * 37;
+    this.things.push({ what, x, y, from: time, own, along, dud: isDud(own, weather) });
     if (this.things.length > MOST) this.things.shift();
   }
   /** The next of them, laid the way the street runs there. */
-  light(at: LngLat, time: number, along: number): Lit {
+  light(at: LngLat, { time, weather }: FestiveFrame, along: number): Lit {
     const what = SETS[this.next++ % SETS.length]!;
-    this.add(what, at, time, along);
+    this.add(what, at, time, along, weather);
     return what;
   }
   blow = (at: LngLat, time: number) => this.add('horns', at, time);
@@ -55,8 +58,8 @@ export class Visitor {
 
   /** Their rockets in the air. */
   rockets = (time: number): Shot[] =>
-    this.now(time).flatMap(({ what, own, age, x, y }) =>
-      what === 'rocket' ? [rocketOf(own, age, x, y, 26)] : [],
+    this.now(time).flatMap(({ what, own, age, x, y, dud }) =>
+      what === 'rocket' ? [{ ...rocketOf(own, age, x, y, 26), fizzles: dud }] : [],
     );
 
   /** For how long whoever is at a place has heard a horn blown near them, s; less than 0 if not at all. */
@@ -75,17 +78,24 @@ export class Visitor {
   }
 
   draw(scene: Scene, sites: readonly Site[]) {
-    const { stage, frame, onto } = scene;
+    const { stage, frame, onto, doings } = scene;
+    const { wind } = frame;
     const { meters } = groundOf(frame);
     for (const { what, x: px, y: py, age, own, along } of this.now(frame.time)) {
       const [x, y] = onto(px, py);
       if (!stage.sees(x, y, 60)) continue;
-      if (what === 'fountain') fountain(stage, own, x, y, 3.4, burning(age, LASTS.fountain));
-      else if (what === 'wheel') wheel(stage, own, x, y, 3, burning(age, LASTS.wheel));
+      const left = burnsIn(own, age, doings);
+      if (what === 'fountain' || what === 'wheel') steam(stage, own, x, y, age, doings, wind);
+      if (what === 'fountain')
+        fountain(stage, own, x, y, 3.4, left * burning(age, LASTS.fountain), leaning(wind, doings.cover)); // prettier-ignore
+      else if (what === 'wheel') wheel(stage, own, x, y, 3, left * burning(age, LASTS.wheel));
       else if (what === 'string') {
         const left = 1 - ease(stringLasts(STRING) + 30, LASTS.string, age);
-        scraps(stage, own, x, y, along, [STRING / 2 + 1.5, 2.6], 0.85 * left * ease(0, 7, age));
-        if (age < stringLasts(STRING)) firecrackers(stage, own, x, y, along, STRING, age);
+        const stops = stopsAt(own, STRING, doings);
+        const [px, py] = [x + (Math.cos(along) * (stops - STRING)) / 2, y + (Math.sin(along) * (stops - STRING)) / 2]; // prettier-ignore
+        scraps(stage, own, px, py, along, [stops / 2 + 1.5, 2.6], 0.85 * left * ease(0, 7, age), 0, doings.cover); // prettier-ignore
+        // Where it stops, the rest of it stays.
+        if (age < stringLasts(STRING) || (stops < STRING && left > 0.2)) firecrackers(stage, own, x, y, along, STRING, age, stops); // prettier-ignore
       } else if (what === 'horns') this.horns(scene, x, y, age);
       else if (what === 'pots') this.pots(scene, sites, { px, py, x, y, age, own, meters });
     }

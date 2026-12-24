@@ -14,6 +14,7 @@ import { family, isOut, ROCKETS_TO, rocketsOf, STREETS_TO, type Scene } from './
 import { talk } from './new-year/talk';
 import { Visitor, type Lit } from './new-year/visitor';
 import { Wash } from './new-year/wash';
+import type { WeatherSeen } from './weather';
 
 export type { NewYearSound } from './new-year/hearing';
 /** Something was lit on the ground, horns were blown, or a house beat its pots. */
@@ -134,7 +135,7 @@ export function newYear(): Festivity {
         return 'new-year-pots';
       }
       if (!isOpen(click, frame)) return undefined;
-      return `new-year-${visitor.light(at, time, nearest(at, frame, BY_STREET)?.along ?? 0)}`;
+      return `new-year-${visitor.light(at, frame, nearest(at, frame, BY_STREET)?.along ?? 0)}`;
     },
     sounds: (frame) => hearing.sounds(frame, sky, visitor, near),
     bubbles: (frame) => talk(frame, doingsOf(frame)!, visitor, near),
@@ -142,7 +143,7 @@ export function newYear(): Festivity {
       const { zoom } = frame;
       const doings = doingsOf(frame);
       if (!doings || zoom < CLOSE.fires) return [];
-      const seen: NewYearSeen[] = [];
+      const seen: (NewYearSeen | WeatherSeen)[] = [];
       const lit = doings.streets > 0.05 && frame.night > 0.4;
       if (lit) seen.push('new-year-fires');
       if (lit || (doings.scraps > 0.2 && doings.swept < 1)) seen.push('new-year-string');
@@ -150,7 +151,11 @@ export function newYear(): Festivity {
       if (zoom >= CLOSE.fruits && lit) seen.push('new-year-fruits');
       const gathers = frame.season?.revels?.gathers?.some(({ at }) => isWithin(at, frame));
       if (zoom >= CLOSE.fruits && doings.stalls > 0.5 && (gathers || near.some(isStall))) seen.push('new-year-stalls'); // prettier-ignore
-      if (zoom >= CLOSE.fruits && doings.swept > 0 && doings.swept < 1) seen.push('new-year-sweepers'); // prettier-ignore
+      if (zoom >= CLOSE.fruits && doings.swept > 0 && doings.swept < 1 && doings.cover < 0.5) seen.push('new-year-sweepers'); // prettier-ignore
+      if (doings.cover > 0.3) {
+        if (zoom >= CLOSE.fruits && doings.crowd > 0.1) seen.push('umbrellas');
+        if (seen.includes('new-year-stalls')) seen.push('tents');
+      }
       return near.length || gathers ? seen : [];
     },
     clear() {

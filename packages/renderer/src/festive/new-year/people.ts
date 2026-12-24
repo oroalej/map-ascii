@@ -32,20 +32,30 @@ export function one(
   angle: number,
   up: boolean,
   child = false,
+  /** Whoever has no umbrella in the rain has a raincoat on, hood and all. */
+  coat?: Ink,
 ) {
   const { wide, tall } = stage;
   if (!stage.sees(x, y, 3)) return;
-  if (wide < BODIES) return person(stage, child ? 'child' : 'townsfolk', own, x, y, angle, { stands: stage.beat(0.5, stage.dice(own, 354)) % 3, on: On.land }); // prettier-ignore
+  // Wet sleeves shine less in the light of a fire.
+  const arms = coat === undefined ? RAISED : mix(coat, RAISED, 0.3);
+  if (wide < BODIES && coat === undefined) return person(stage, child ? 'child' : 'townsfolk', own, x, y, angle, { stands: stage.beat(0.5, stage.dice(own, 354)) % 3, on: On.land }); // prettier-ignore
   const [col, row] = [Math.floor(x / wide), Math.floor(y / tall)];
-  const shirt = CLOTHES[own % CLOTHES.length]!;
+  const shirt = coat ?? CLOTHES[own % CLOTHES.length]!;
   // So small they hardly get brighter as they jump, or one under a burst would flash.
   if (wide > BUSTS) return stage.set(col, row, up ? 'Y' : 'o', up ? mix(shirt, RAISED, 0.2) : shirt, On.land | On.lit); // prettier-ignore
   stage.whole(x, y, () => {
     // Their own fire lights them (street.ts): one sees people, not shades.
     const on = On.land | On.lit;
-    stage.set(col - 1, row, up ? '\\' : child ? '(' : '#', up ? RAISED : mix(shirt, 0xffe6c0, 0.2), on); // prettier-ignore
-    stage.set(col + 1, row, up ? '/' : child ? ')' : '#', up ? RAISED : mix(shirt, 0, 0.15), on);
-    stage.set(col, row, child ? 'o' : '@', HAIR[(own >> 2) % HAIR.length]!, on);
+    stage.set(col - 1, row, up ? '\\' : child ? '(' : '#', up ? arms : mix(shirt, 0xffe6c0, 0.2), on); // prettier-ignore
+    stage.set(col + 1, row, up ? '/' : child ? ')' : '#', up ? arms : mix(shirt, 0, 0.15), on);
+    stage.set(
+      col,
+      row,
+      child ? 'o' : '@',
+      coat === undefined ? HAIR[(own >> 2) % HAIR.length]! : mix(coat, 0x506070, 0.3),
+      on,
+    );
   });
 }
 

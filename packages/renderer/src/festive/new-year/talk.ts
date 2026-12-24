@@ -20,6 +20,8 @@ import type { Visitor } from './visitor';
 /** How long each is up, s; and whoever is near to a click says something so long after it. */
 const UP = 3.6,
   AFTER = 0.9;
+/** When a rocket would have opened, s. */
+const OPENS = 1.5;
 /** How near they are, m. */
 const NEAR = 30;
 /** Somebody has something to say about every so many s: in a quiet hour, and in the liveliest. */
@@ -55,10 +57,14 @@ export function talk(
   const dark = night > 0.5 && doings.streets > 0.05;
 
   // The latest click first.
-  for (const { what, x, y, own, age } of visitor.now(time).reverse()) {
+  for (const { what, x, y, own, age, dud } of visitor.now(time).reverse()) {
     if (age < UP) {
       const called = what === 'horns' && { topic: 'new-year' as const, turn: dark ? own : 0 };
-      say(`${own}`, lngLatOf({ x, y }, frame, ground), called || { mood: FEELS[what] });
+      say(
+        `${own}`,
+        lngLatOf({ x, y }, frame, ground),
+        called || { mood: dud && what === 'rocket' && age > OPENS ? 'sorry' : FEELS[what] },
+      );
     }
     if (age < AFTER || age > AFTER + UP) continue;
     const by = nearest(here, x, y, NEAR / ground.meters);
@@ -98,7 +104,7 @@ function saying(
   const { midnight, swept, stalls } = doings;
   const line = { topic: 'new-year' as const, turn: dark ? n : 0 };
   if (!site) return n % 2 ? line : { mood: dark ? 'party' : 'music' };
-  if (sweptAt(site, swept) % 1 > 0) return { mood: 'working' };
+  if (sweptAt(site, swept) % 1 > 0 && doings.cover < 0.5) return { mood: 'working' };
   if (stalls > 0.5 && isStall(site)) return { mood: n % 2 ? 'music' : 'gift' };
   if (!dark) return n % 2 ? line : { mood: 'happy' };
   const { act, own } = turnOf(site, began);

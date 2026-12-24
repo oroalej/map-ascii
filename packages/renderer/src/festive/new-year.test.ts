@@ -130,28 +130,107 @@ describe("new year's eve", () => {
     }
   });
 
-  // From 23:59:30 to 00:00:30, with what a visitor lights in between.
+  const storm = { rain: 1, wet: 1, storm: true, cover: 1, gale: 1 };
+  const gale = { from: 45, dir: [-0.7, 0.7], strength: 1.6 } as const;
+  /** So many s each side of midnight, with what a visitor lights in between; `ground`: only the light on it. */
+  const watch = (zoom: number, wide: number, each: number, over: object = {}, first = 60) => {
+    const [cols, rows] = [110, 64];
+    const [east, south] = place(cols * wide, rows * wide * 1.65);
+    const bounds = [0, south, east, 0] as const;
+    const [part, stage] = [newYear(), new Stage()];
+    const [flashes, light] = [new Flashes(cols * rows), new Flashes(cols * rows, false)];
+    let lit = 0;
+    for (let n = 0; n < 2 * each * 12; n++) {
+      const [time, since] = [n / 12, n / 12 - each];
+      const frame = at(since < 0 ? 23 : 0, since < 0 ? 60 + since / 60 : since / 60, { time, zoom, bounds, ...over }); // prettier-ignore
+      if (n % 12 === 0 && n >= first && lit < 4) part.tap!(click(24 + 13 * lit++, 78), frame);
+      stage.open(viewOf(cols, rows, wide, 1.65 * wide), time, 1);
+      part.draw(stage, frame);
+      flashes.look(stage, time);
+      if (first < 60) light.look(stage, time);
+    }
+    return { flashes, light };
+  };
+
   it.each([
     [16, 6.5],
     [17, 3.5],
     [18, 1.86],
     [19, 1],
   ])('lights up no place more than twice a second at z%s', (zoom, wide) => {
-    const [cols, rows] = [110, 64];
-    const [east, south] = place(cols * wide, rows * wide * 1.65);
-    const bounds = [0, south, east, 0] as const;
-    const [part, stage, flashes] = [newYear(), new Stage(), new Flashes(cols * rows)];
-    let lit = 0;
-    for (let n = 0; n < 60 * 12; n++) {
-      const [time, since] = [n / 12, n / 12 - 30];
-      const frame = at(since < 0 ? 23 : 0, since < 0 ? 60 + since / 60 : since / 60, { time, zoom, bounds }); // prettier-ignore
-      if (n % 12 === 0 && n >= 60 && lit < 4) part.tap!(click(24 + 13 * lit++, 78), frame);
-      stage.open(viewOf(cols, rows, wide, 1.65 * wide), time, 1);
-      part.draw(stage, frame);
-      flashes.look(stage, time);
-    }
+    const { flashes } = watch(zoom, wide, 30);
     expect(flashes.rises).toBeGreaterThan(500);
     expect(flashes.found).toEqual([]);
+  });
+
+  // The storm has lightning of its own, so its few rockets hardly light the ground (flashes.test-utils.ts).
+  it.each([
+    [17, 3.5],
+    [19, 1],
+  ])(
+    'flashes no more in a storm, and leaves the light on the ground to the lightning, at z%s',
+    (zoom, wide) => {
+      const { flashes, light } = watch(zoom, wide, 20, { weather: storm, wind: gale }, 24);
+      expect(flashes.rises).toBeGreaterThan(20);
+      expect(flashes.found).toEqual([]);
+      // Dry, it is ten times that.
+      expect(light.rises).toBeLessThan(2500);
+    },
+  );
+
+  it('goes on in the rain with umbrellas, tarps and noise, and hardly any light', () => {
+    const rain = { ...storm, storm: false, gale: 0 };
+    const look = (hours: number, weather: object, minutes = 0.4) => {
+      const [part, frame] = [newYear(), at(hours, minutes, weather)];
+      const picture = drawn(part, frame, view);
+      return {
+        ...picture,
+        seen: part.seen!(frame),
+        sounds: part.sounds!(frame).map(({ of }) => of),
+      };
+    };
+    const [dry, wet, blown] = [{}, { weather: rain }, { weather: storm, wind: gale }].map((weather) => look(0, weather)); // prettier-ignore
+    // Umbrellas are round: a row that opens, and one that closes.
+    const umbrellas = ({ lines }: typeof dry) => lines.join().match(/\/(##|@@)\\/g)?.length ?? 0;
+    expect(umbrellas(dry!)).toBe(0);
+    expect(umbrellas(wet!)).toBeGreaterThan(8);
+    expect(umbrellas(blown!)).toBeGreaterThan(5);
+    expect(dry!.seen).not.toContain('umbrellas');
+    expect(blown!.seen).toContain('umbrellas');
+    // Midnight is still counted in, cheered and rung.
+    expect(blown!.sounds).toEqual(expect.arrayContaining(['new-year-bell', 'new-year-booms']));
+    const [clear, soaked] = [{}, { weather: storm }].map((weather) => doingsOf(at(0, 5, weather))!);
+    expect(clear!.sky).toBeGreaterThan(0.9);
+    expect(soaked!.sky).toBe(0);
+    expect(doingsOf(at(0, 5, wet && { weather: rain }))!.sky).toBeCloseTo(clear!.sky * 0.38);
+
+    // Stalls have canvas over them, and nobody sweeps wet paper.
+    expect(look(15, { weather: rain }).seen).toEqual(expect.arrayContaining(['new-year-stalls', 'tents'])); // prettier-ignore
+    const [swept, left] = [{}, { weather: rain }].map((weather) => look(7, weather, 30));
+    expect(swept!.seen).toContain('new-year-sweepers');
+    expect(left!.seen).not.toContain('new-year-sweepers');
+    expect(left!.count('%#;')).toBeGreaterThan(swept!.count('%#;'));
+  });
+
+  it('puts some of what is lit out in the rain, and still sends up a rocket for whoever clicks', () => {
+    const wet = { weather: storm, wind: gale };
+    const [part, frame] = [newYear(), at(21, 0, wet)];
+    drawn(part, frame, view);
+    const lit = Array.from({ length: 24 }, (_, i) => part.tap!(click(20 + 3 * i, 78), at(21, 0, { ...wet, time: 40 + i / 100 }))); // prettier-ignore
+    expect(new Set(lit).size).toBe(4);
+    // Of the last three rockets some open and some only puff, which they are sorry about.
+    const told = (time: number) => {
+      const later = at(21, 0, { ...wet, time });
+      const picture = drawn(part, later, view);
+      const moods = part.bubbles!(later).flatMap((bubble) =>
+        'mood' in bubble ? [bubble.mood] : [],
+      );
+      const fizz = part.sounds!(later).filter(({ of }) => of === 'new-year-fizz').length;
+      return { picture, moods, fizz };
+    };
+    const [early, late] = [told(42), told(50)];
+    expect(early.moods).toEqual(expect.arrayContaining(['fireworks', 'sorry']));
+    expect(late.fizz).toBeLessThan(early.fizz);
   });
 
   it('lights one thing after another where the visitor clicks, and all of them at once', () => {

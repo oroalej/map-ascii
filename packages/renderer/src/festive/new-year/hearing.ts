@@ -13,6 +13,7 @@ import type { Sky } from './sky';
 import { stringLasts } from './sparks';
 import { isLitAt, isOut, turnOf } from './street';
 import type { Visitor } from './visitor';
+import { burnsIn, stopsAt } from './wet';
 
 export type NewYearSound =
   | `new-year-${'booms' | 'burst' | 'rocket' | 'string' | 'fizz' | 'horn' | 'pots'}`
@@ -81,12 +82,13 @@ export class Hearing {
         tell('new-year-rocket', shot, { id: shot.id, age: shot.age });
     for (const shot of shots.filter(isFresh).sort((a, b) => loud(b) - loud(a)))
       if (this.picks('burst', shot.id + 0x10000000, time))
-        tell('new-year-burst', shot, { id: shot.id, age: shot.age - shot.rise, level: Math.min(1, 0.35 + shot.radius / 160) }); // prettier-ignore
+        tell('new-year-burst', shot, { id: shot.id, age: shot.age - shot.rise, level: Math.min(1, 0.35 + shot.radius / 160) * (1 - 0.35 * (shot.veil ?? 0)) }); // prettier-ignore
 
     this.street(frame, doings, near, off, tell);
-    for (const { what, x, y, age } of visitor.now(time)) {
-      if (what === 'fountain' || what === 'wheel') tell('new-year-fizz', { x, y });
-      if (what === 'string' && age < stringLasts(16)) tell('new-year-string', { x, y });
+    for (const { what, x, y, age, own } of visitor.now(time)) {
+      const level = burnsIn(own, age, doings);
+      if ((what === 'fountain' || what === 'wheel') && level > 0.05) tell('new-year-fizz', { x, y }, { level }); // prettier-ignore
+      if (what === 'string' && age < stringLasts(stopsAt(own, 16, doings))) tell('new-year-string', { x, y }); // prettier-ignore
     }
     this.midnight(
       frame,
@@ -111,7 +113,7 @@ export class Hearing {
     for (const site of families) {
       const { act, own, age } = turnOf(site, time);
       if (!isLitAt(own, doings)) continue;
-      const of = act === 'string' && age > 2 && age < 10 ? 'string' : (act === 'fountain' || act === 'wheel') && age < 11 ? 'fizz' : undefined; // prettier-ignore
+      const of = act === 'string' && age > 2 && age < 2 + (8 * stopsAt(own, 1, doings)) ? 'string' : (act === 'fountain' || act === 'wheel') && age < 11 && burnsIn(own, age, doings) > 0.2 ? 'fizz' : undefined; // prettier-ignore
       if (of && burns[of]++ < 2) tell(`new-year-${of}`, site);
     }
     const joy = joyOf(doings.midnight);
@@ -130,7 +132,7 @@ export class Hearing {
     };
     one(HORNS / (1 + 1.4 * joy), 0.25 + 0.6 * doings.streets, 361, 'new-year-horn', families);
     if (doings.streets > 0.2) one(POTS / (1 + joy), 0.3 + 0.5 * doings.streets, 362, 'new-year-pots', families); // prettier-ignore
-    if (doings.swept > 0 && doings.swept < 1) {
+    if (doings.swept > 0 && doings.swept < 1 && doings.cover < 0.5) {
       const swept = near.filter((site) => sweptAt(site, doings.swept) % 1 > 0 && off(site) < 40);
       one(BROOMS, 0.9, 363, 'new-year-broom', swept.slice(0, 2));
     }
@@ -139,7 +141,7 @@ export class Hearing {
   /** The last seconds are counted, all cheer, and the churches ring. */
   private midnight(
     { tiles }: FestiveFrame,
-    { midnight, sky }: Doings,
+    { midnight, streets }: Doings,
     crowd: Place,
     middle: Place,
     tell: (of: NewYearSound, at: Place, over?: Partial<FestiveSound>) => void,
@@ -153,7 +155,7 @@ export class Hearing {
         tell('new-year-cheer', n % 2 ? middle : crowd, { id: 200 + n, age: midnight - from, level: 1 - n * 0.1 }); // prettier-ignore
     const stroke = Math.floor(midnight / STROKES);
     const age = midnight - stroke * STROKES;
-    if (midnight < 0 || midnight > BELLS || age > FRESH || sky <= 0) return;
+    if (midnight < 0 || midnight > BELLS || age > FRESH || streets <= 0) return;
     let [church, best]: [Place | undefined, number] = [undefined, Infinity];
     for (const { tile, life } of tiles)
       for (let i = 0; i < (life.places?.length ?? 0); i += PLACE_STRIDE) {
@@ -167,4 +169,4 @@ export class Hearing {
 }
 
 /** Whether one has only just burst. */
-const isFresh = ({ age, rise }: Shot) => age >= rise && age < rise + FRESH;
+const isFresh = ({ age, rise, fizzles }: Shot) => !fizzles && age >= rise && age < rise + FRESH;
