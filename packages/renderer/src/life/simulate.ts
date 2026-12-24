@@ -11346,9 +11346,14 @@ export class LifeWorld {
       for (const life of this.tiles.values()) {
         const stall = [...life.allStalls()].find((s) => s === target.owner);
         if (!stall) continue;
-        if (stall.open === false || rain >= MOMENTS.rain) return;
+        if (stall.open === false) return;
+        const { tarp } = stall;
+        if (!tarp?.open && rain >= MOMENTS.rain) return;
         const reply = takesIt('adult', this.patience.poke(stall, clock));
-        if (!reply.temper) {
+        // They sell nothing from under a tarp, and talk of the weather instead.
+        if (tarp?.open && !reply.temper)
+          reply.mood = !tarp.out ? 'cleared' : tarp.open < 1 ? 'tarp' : 'rained';
+        else if (!reply.temper) {
           const visible = new Set(
             this.tapSources?.latest().flatMap((t) => (t ? [t.owner] : [])) ?? [],
           );

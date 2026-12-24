@@ -55,6 +55,7 @@ it('answers as whoever was clicked', () => {
   expect(click({ vehicle: 'carabao' })).toBe('moo');
   expect(click({ vehicle: 'cart' })).toBe('coins');
   expect(click({ vehicle: 'cart' }, 1)).toBeUndefined();
+  expect(click({ vehicle: 'cart', tarp: { open: 1 } }, 1)).toBe('tarpFlap');
   expect(click(peddler('ice', 'box-cart'))).toBe('vendorBell');
   // Two or three swings of their own bell: always the same.
   for (const inspectionId of [6, 7]) {

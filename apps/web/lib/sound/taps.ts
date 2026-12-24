@@ -221,7 +221,8 @@ export function answer(
   if (reply?.temper) return inTemper({ name: 'grumble', rate }, GRUMBLES, reply.temper);
   // In the rain an open cart sells nothing.
   const sale: Answer[] = (rain ?? 0) < 0.5 ? [{ name: 'coins' }] : [];
-  if (vehicle === 'cart') return sale;
+  // Whoever is under a tarp pushes it up from below.
+  if (vehicle === 'cart') return agent.tarp ? [{ name: 'tarpFlap' }] : sale;
   if (agent.event) return [{ name: cheerOf(event) }];
   // An oar's slap would pass for the net: a boat that fishes only rocks, and whoever fishes keeps
   // their voice down.
