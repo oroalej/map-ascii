@@ -102,6 +102,9 @@ const LOOP_GAIN: Record<LoopName, number> = {
   kite: 0.18,
   flock: 0.5,
   gabble: 0.14,
+  // Papery wings, and a room next door: both for whoever comes close.
+  swarm: 0.17,
+  television: 0.13,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -500,6 +503,33 @@ const FULL = { birds: 300, turns: 0.35, straight: 0.4 } as const;
 export const swarming = ({ birds }: Surroundings['swarms'][number], zoom: number) =>
   ramp(...SWARMS_FROM, zoom) * Math.sqrt(Math.min(1, birds / FULL.birds));
 
+/** From these zooms on the wings round a streetlight are heard, and a television in a room; in full at the others. */
+const LAMPS_FROM = [16.8, 18.5] as const;
+const ROOMS_FROM = [18.3, 19.2] as const;
+/** The talk behind the walls makes room for a television right here by this much. */
+const TALK_YIELDS = 0.4;
+/** So many of the lamps with wings around them, or of the televisions, are heard at once: the nearest. */
+const AT_ONCE = 2;
+
+/** Places that sound alike, each as `loud` as that of its own, 0-1, as one: the nearest of them add up. */
+function together(
+  s: Surroundings,
+  name: LoopName,
+  sites: readonly { at: readonly [number, number]; loud: number }[],
+) {
+  const heard = sites
+    .map(({ at: [lng, lat], loud }) => {
+      const from = hearFrom(s, { lng, lat });
+      const near = closeness(from, carryOf(name));
+      return { near, pan: from.pan, power: (loud * fade(near)) ** 2 };
+    })
+    .sort((a, b) => b.near - a.near)
+    .slice(0, AT_ONCE);
+  const power = heard.reduce((sum, site) => sum + site.power, 0);
+  const pan = power && heard.reduce((sum, site) => sum + site.pan * site.power, 0) / power;
+  return { level: Math.min(1, Math.sqrt(power)), pan, near: heard[0]?.near ?? 0 };
+}
+
 /** Loops below this gain are left out: they add work, and nothing anyone would hear. */
 const AUDIBLE = 0.008;
 
@@ -616,9 +646,19 @@ export function loopLevels(
     const near = ramp(0.05, 1, reach * share);
     set(name, ramp(14.5, 18.5, s.zoom) * near, pan, 0.3 + 0.7 * near);
   }
+  const { televisions = [], lampSwarms = [] } = s;
+  const sets = together(
+    s,
+    'television',
+    televisions.map((at) => ({ at, loud: 1 })),
+  );
+  const watching = ramp(...ROOMS_FROM, s.zoom) * sets.level;
   // The crowd of an event drowns out what goes on behind the walls.
-  for (const [name, level, pan, near, turn] of groundLoops(s, local, air, seconds))
-    set(name, level * (1 - event), pan, near, undefined, turn);
+  set('television', watching * (1 - event), sets.pan, sets.near);
+  for (const [name, level, pan, near, turn] of groundLoops(s, local, air, seconds)) {
+    const talk = name === 'homes' ? 1 - TALK_YIELDS * watching : 1;
+    set(name, level * talk * (1 - event), pan, near, undefined, turn);
+  }
   set('crickets', night * dry * ramp(15, 18, s.zoom) * Math.sqrt(green + 0.05));
   // Rain brings them out, for as long as the ground is wet, and a few of them by day.
   const damp = ramp(0.05, 0.5, s.wet);
@@ -633,6 +673,12 @@ export function loopLevels(
     const turns = FULL.straight + (1 - FULL.straight) * ramp(0, FULL.turns, swarm.turns);
     set('flock', swarming(swarm, s.zoom) * fade(close) * turns, from.pan, close);
   }
+  const wings = together(
+    s,
+    'swarm',
+    lampSwarms.map(({ at, strength }) => ({ at, loud: Math.sqrt(strength) })),
+  );
+  set('swarm', ramp(...LAMPS_FROM, s.zoom) * wings.level, wings.pan, wings.near);
   return out;
 }
 
