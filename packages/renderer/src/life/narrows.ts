@@ -46,6 +46,15 @@ export type Narrow = {
    * someone waits on the other side. By default as short as the traffic allows.
    */
   turns?: { least: number; most: number };
+  /** It isn't there yet: how everyone gets past it is worked out, but nobody minds it so far. */
+  waits?: true;
+  /** All the same, whoever comes along `heading` stops before it, if they can, but for these. */
+  lets?: ReadonlySet<Mover>;
+  /**
+   * For now nobody sets off into it who comes along `heading`, or who comes against it, as somebody
+   * else moves about in there: so far before their stop, m, the first of them has to wait instead.
+   */
+  held?: readonly [along: number | undefined, against: number | undefined];
 };
 
 /** How one is doing, for whoever draws it and the flaggers beside it. */
@@ -60,6 +69,8 @@ export type NarrowState = {
   turn: 1 | -1 | 0;
   /** How many wait on either side: those along `heading`, then those against it. */
   waiting: readonly [number, number];
+  /** The same for those who are between its two stops right now. */
+  inside: readonly [number, number];
   /**
    * Where the first of them stops, m from the middle along the street, both positive: before it for
    * those along `heading`, and after it for those against it.
@@ -178,6 +189,7 @@ type Run = {
   /** Since when someone of either way wants to go. */
   asked: [number | undefined, number | undefined];
   waiting: [number, number];
+  inside: [number, number];
   sites: Map<TileLife, Site | null>;
   live?: Site;
   /** The same in whichever tile it is, and what is still being worked out of it. */
@@ -244,7 +256,7 @@ function* passers(life: TileLife, line: number) {
 }
 
 /** The street a narrow is meant for in a loaded tile, and where on it. */
-function findRoad(life: TileLife, { at, heading }: Pick<Narrow, 'at' | 'heading'>) {
+export function findRoad(life: TileLife, { at, heading }: Pick<Narrow, 'at' | 'heading'>) {
   const p = lngLatToTile(life.tile, at[0], at[1]);
   if (!inTile(p)) return;
   const { geo, perMeter } = life;
@@ -749,6 +761,7 @@ export class TileNarrows {
 /** Whether one way may drive in. */
 const open = (run: Run, way: number) =>
   run.holding === undefined &&
+  run.narrow.held?.[way] === undefined &&
   (!run.placed || !run.shape?.shared || (run.turn !== 0 && side(run.turn) === way));
 
 export class Narrows {
@@ -775,7 +788,11 @@ export class Narrows {
           had[i]!.id === n.id &&
           same(had[i]!, n) &&
           had[i]!.turns?.least === n.turns?.least &&
-          had[i]!.turns?.most === n.turns?.most,
+          had[i]!.turns?.most === n.turns?.most &&
+          had[i]!.waits === n.waits &&
+          had[i]!.lets === n.lets &&
+          had[i]!.held?.[0] === n.held?.[0] &&
+          had[i]!.held?.[1] === n.held?.[1],
       )
     )
       return;
@@ -810,6 +827,7 @@ export class Narrows {
       shared: shape.shared,
       turn: run.turn,
       waiting: [...run.waiting],
+      inside: [...run.inside],
       stops: [...shape.stops],
     };
   }
@@ -845,6 +863,7 @@ export class Narrows {
       since: 0,
       asked: [undefined, undefined],
       waiting: [0, 0],
+      inside: [0, 0],
       sites: new Map(),
     });
   }
@@ -944,7 +963,7 @@ export class Narrows {
     for (const [id, run] of this.runs) {
       const { live: site, shape } = run;
       if (site && shape) this.stepOne(run, site, shape, world);
-      else run.waiting = [0, 0];
+      else run.waiting = run.inside = [0, 0];
       // Nobody is there to be moved aside by its going, or it has gone.
       if (run.leaving && !(run.placed && site)) this.end(id, run);
     }
@@ -964,7 +983,8 @@ export class Narrows {
     else if (!this.mayChange(run, site, shape, world)) {
       // It couldn't stand there anyway, so nobody waits for it.
       run.holding = undefined;
-      run.waiting = [0, 0];
+      run.waiting = run.inside = [0, 0];
+      if (run.narrow.waits && run.narrow.lets) this.keepBack(run.narrow.lets, site, shape, world);
       return;
     }
     let traffic = this.survey(site, shape, world);
@@ -1002,10 +1022,17 @@ export class Narrows {
     this.limit(run, site, shape, traffic);
   }
 
+  /** Has whoever comes along `heading` stop where they will have to once it is there. */
+  private keepBack(lets: ReadonlySet<Mover>, site: Site, shape: Shape, world: NarrowWorld) {
+    for (const p of this.survey(site, shape, world).coming[0])
+      if (!lets.has(p.m) && canStop(p))
+        site.life.narrows!.limits.set(p.m, { stop: p.ahead * site.life.perMeter });
+  }
+
   /** Whether it could come or go where it is, once nobody is there. */
   private mayChange(run: Run, site: Site, shape: Shape, world: NarrowWorld): boolean {
     if (run.leaving) return true;
-    if (!site.suits || !shape.fits) return false;
+    if (!site.suits || !shape.fits || run.narrow.waits) return false;
     const { perMeter: pm } = site.life;
     if (world.afloat?.(site.life, { x: site.x / pm, y: site.y / pm }, run.narrow.length))
       return false;
@@ -1091,13 +1118,15 @@ export class Narrows {
   }
 
   private takeTurns(run: Run, life: TileLife, traffic: Traffic, shape: Shape, clock: number) {
-    const { least, most } = run.narrow.turns ?? NARROWS.turns;
-    const { coming, inside } = traffic;
+    const { turns = NARROWS.turns, held } = run.narrow,
+      { least, most } = turns,
+      { coming, inside } = traffic;
     // Whoever stands by the street or couldn't go on beyond it doesn't need the turn.
     const wants = [0, 1].map((way) => {
       const first = coming[way]![0];
       return (
         !!first &&
+        held?.[way] === undefined &&
         first.ahead < NARROWS.gap &&
         !standsBy(life, first.m) &&
         !beyondFull(first, traffic, way, shape)
@@ -1106,17 +1135,20 @@ export class Narrows {
     for (const way of [0, 1])
       if (!wants[way]) run.asked[way] = undefined;
       else run.asked[way] ??= clock;
-    const urgent = [0, 1].map((way) => coming[way]!.some(({ m }) => hurries(m)));
+    const urgent = [0, 1].map(
+      (way) => held?.[way] === undefined && coming[way]!.some(({ m }) => hurries(m)),
+    );
     if (run.turn) {
       const own = side(run.turn),
         other = 1 - own,
         age = clock - run.since;
       if (
+        held?.[own] !== undefined ||
         (urgent[other] && !urgent[own] && !inside[own].some(({ m }) => hurries(m))) ||
         (wants[other] && !urgent[own] && (age >= most || (age >= least && !wants[own])))
       ) {
         run.last = run.turn;
-        run.next = -run.turn as Way;
+        run.next = held?.[own] !== undefined && !wants[other] ? 0 : (-run.turn as Way);
         run.turn = 0;
       }
     }
@@ -1126,6 +1158,7 @@ export class Narrows {
     if (inside[0].length + inside[1].length) return;
     if (last && !coming[side(last)].every(canStop)) return;
     let next = run.next;
+    if (next && held?.[side(next)] !== undefined) next = 0;
     if (!next) {
       const [a, b] = run.asked;
       if (urgent[0] !== urgent[1]) next = urgent[0] ? 1 : -1;
@@ -1157,15 +1190,22 @@ export class Narrows {
     };
     for (const way of [0, 1] as const) {
       const goes = open(run, way),
+        back = run.narrow.held?.[way] ?? 0,
         // Before it is there, anyone passes; then those who can't stop when their turn ends.
-        late = !run.placed || (run.turn === 0 && run.last !== 0 && side(run.last) === way);
+        late =
+          !run.placed ||
+          run.narrow.held?.[way] !== undefined ||
+          (run.turn === 0 && run.last !== 0 && side(run.last) === way);
       let waiting = 0;
       traffic.coming[way].forEach((p, i) => {
-        const held = goes ? i === 0 && beyondFull(p, traffic, way, shape) : !late || canStop(p);
-        set(p.m, held ? p.ahead : undefined, run.placed ? Math.max(0, p.ahead) : undefined);
+        const held = goes ? i === 0 && beyondFull(p, traffic, way, shape) : !late || canStop(p),
+          // Farther back they stop as well as they can.
+          stop = back ? Math.min(p.ahead, Math.max(p.ahead - back, braking(p))) : p.ahead;
+        set(p.m, held ? stop : undefined, run.placed ? Math.max(0, p.ahead) : undefined);
         if (p.v < NARROWS.standing && (!goes || held || i > 0)) waiting++;
       });
       run.waiting[way] = waiting;
+      run.inside[way] = traffic.inside[way].length;
       if (run.placed) for (const { m } of traffic.inside[way]) set(m, undefined, 0);
     }
   }
@@ -1174,6 +1214,8 @@ export class Narrows {
 const least = (a: number | undefined, b: number | undefined) =>
   a === undefined ? b : b === undefined ? a : Math.min(a, b);
 
+/** How far it goes until it stands, m. */
+const braking = ({ m, v }: Passer) => (v * v) / (2 * kinematicsOf(m.vehicle).brake);
 /** Whether a vehicle can stop before its line without standing on the brake. */
 const canStop = ({ m, v, ahead }: Passer) =>
   (v * v) / (2 * kinematicsOf(m.vehicle).brake * NARROWS.hardBrake) <= ahead + NARROWS.hardMargin;

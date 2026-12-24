@@ -83,6 +83,7 @@ export class Lanes {
       fits: true,
       shared: true,
       waiting: [0, 0],
+      inside: [0, 0],
       stops: [25, 25],
     };
   }

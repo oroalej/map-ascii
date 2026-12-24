@@ -4,7 +4,13 @@
  * at a train. A crew has one bubble at a time and is quiet between two of them. Most crews are only
  * drawn (life/street-works.ts), so nobody else speaks for them, nor answers when they are clicked.
  */
-import type { DialogueChoice, DialogueWork, EmojiMood, RuntimeStreetWorks } from '@atlas/shared';
+import type {
+  DialogueChoice,
+  DialogueWork,
+  EmojiMood,
+  RuntimeStreetWorks,
+  WorksMoment,
+} from '@atlas/shared';
 import { MERCATOR_METERS } from '../raster/tile-space';
 import { ambientPool, type EmojiCue, type EmojiMemory } from './emoji';
 import { EventTaps } from './event-taps';
@@ -44,7 +50,8 @@ export const WORKS_CUES = {
   forgets: 30,
 } as const;
 
-type Crew = 'round' | 'repair' | 'site' | 'train';
+/** `crash`: whoever is at an accident, who has their own story (life/crash.ts) beside the police's sign. */
+type Crew = 'round' | 'repair' | 'site' | 'train' | 'crash';
 type At = {
   /** How often it is put in words, if the city has any for it, and the faces for it otherwise. */
   says: number;
@@ -56,7 +63,7 @@ type At = {
   /** It goes on for so long that it is only remarked on now and then. */
   lasting?: true;
 };
-const AT: Record<DialogueWork, At> = {
+const AT: Record<WorksMoment, At> = {
   'truck-here': { says: 0.7, moods: ['sorry'], again: 40 },
   'bag-taken': { says: 0.5, moods: ['thumbs', 'thumbs', 'happy'], again: 16 },
   'flag-stop': { says: 0.7, moods: ['halt'], while: true },
@@ -76,7 +83,7 @@ type Person = {
   agent: VisibleAgent;
   crew: Crew;
   /** What there is to remark on, and whether that is news. */
-  moment?: DialogueWork | undefined;
+  moment?: WorksMoment | undefined;
   news?: boolean;
   /** Whether they have their hands full. */
   busy?: boolean;
@@ -85,7 +92,7 @@ type Person = {
   rank: number;
 };
 type Cue = { speech: SpeechCue } | { emoji: EmojiCue };
-type Bubble = { owner: object; moment?: DialogueWork | undefined; until: number; cue: Cue };
+type Bubble = { owner: object; moment?: WorksMoment | undefined; until: number; cue: Cue };
 type Group = {
   crew: Crew;
   at: LngLat;
@@ -96,7 +103,7 @@ type Group = {
   free: number;
   idle: number;
   /** When they last remarked on what or showed how they are, and when they last said which line. */
-  remarked: Map<DialogueWork | EmojiMood, number>;
+  remarked: Map<WorksMoment | EmojiMood, number>;
   said: Map<string, number>;
   now?: Bubble | undefined;
 };
@@ -112,6 +119,8 @@ export type WorksFrame = {
   /** Who is out for a train, by their looks, and whether it is still to come. Others wave as well: for
    * a boat, or after a car that they pushed. */
   wavers?: ReadonlyMap<Outing['looks'], boolean> | undefined;
+  /** Those of them who are at an accident. */
+  accident?: ReadonlySet<VisibleAgent> | undefined;
   /** The days fly by, on the way to a month that was picked: no road or building crew has a bubble. */
   flying?: boolean | undefined;
   bounds?: LngLatBounds | undefined;
@@ -136,7 +145,7 @@ export function worksLines(choices: readonly DialogueChoice[] = []) {
 }
 
 export class WorksCues {
-  private readonly lines: ReadonlyMap<DialogueWork, readonly string[]>;
+  readonly lines: ReadonlyMap<DialogueWork, readonly string[]>;
   private groups: Group[] = [];
   /** Those who are only drawn, by their `drawSeed`: which sign they held when they were last seen,
    * and when it had turned. */
@@ -193,7 +202,10 @@ export class WorksCues {
   }
 
   /** The people of the crews that are only drawn. */
-  private *crews({ agents, from, clock }: WorksFrame, sources?: TapSources): Generator<Person> {
+  private *crews(
+    { agents, from, clock, accident }: WorksFrame,
+    sources?: TapSources,
+  ): Generator<Person> {
     const added = agents.slice(from);
     const rolls = added.filter(({ vehicle, parked }) => vehicle === 'roller' && !parked);
     for (const agent of added) {
@@ -210,14 +222,16 @@ export class WorksCues {
       sources?.present(owner, agent);
       this.taps?.attach(owner, agent);
       const own = drawSeed >>> 0;
-      const person = { owner, agent, rank: sample(own, 0, 1) };
+      const person = { owner, agent, rank: sample(own, 0, 1) },
+        crashed = accident?.has(agent);
       if (sign)
         yield {
-          ...{ ...person, crew: 'repair', moment: `flag-${sign}` },
+          ...{ ...person, crew: crashed ? 'crash' : 'repair', moment: `flag-${sign}` },
           news:
             clock - known.turned < WORKS_CUES.turned &&
             sample(own, Math.round(known.turned * 10), 2) < WORKS_CUES.flags,
         };
+      else if (crashed) yield { ...person, crew: 'crash' };
       else {
         const busy = !!work && work !== 'lean';
         if (builds)
@@ -262,7 +276,7 @@ export class WorksCues {
     const news = people.filter(
       ({ news, moment }) => news && moment && !lately(group.remarked.get(moment), AT[moment].again),
     );
-    if (!news.length && clock < group.idle) return;
+    if (!news.length && (clock < group.idle || group.crew === 'crash')) return;
     const turn = Math.round(clock * 10);
     const own = (tag: number) => sample(group.seed, turn, tag);
     const oneOf = <T>(of: readonly T[], tag: number): T | undefined =>
@@ -330,7 +344,7 @@ export class WorksCues {
     if (busy) all.push({ mood: 'working', weight: 2 });
     // Not those who only bring their bag.
     const ends =
-      crew !== 'train' && agent.people?.[0]?.kind === 'crew'
+      crew !== 'train' && crew !== 'crash' && agent.people?.[0]?.kind === 'crew'
         ? this.hours?.[SHIFTS[crew]]?.hours.to
         : undefined;
     const left = (ends ?? 0) - (env.minutes ?? Infinity) / 60;

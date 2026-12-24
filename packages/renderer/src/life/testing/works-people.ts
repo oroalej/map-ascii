@@ -1,5 +1,5 @@
 /** The people of the street works at each of their moments, as a frame shows them, for the tests of what they say. */
-import type { DialogueWork } from '@atlas/shared';
+import type { WorksMoment } from '@atlas/shared';
 import type { StreetWork } from '../street-works';
 import type { Gatherer, VisibleAgent } from '../simulate';
 import type { WorksFrame } from '../works-cues';
@@ -64,7 +64,7 @@ export const TURNS = 12;
 const flagger = (clock: number) => [worker(0, Math.floor(clock / TURNS) % 2 ? 'go' : 'stop')];
 
 /** What there is to see at each moment. */
-export const WORKS_MOMENTS: Record<DialogueWork, (clock: number) => WorksFrame> = {
+export const WORKS_MOMENTS: Record<WorksMoment, (clock: number) => WorksFrame> = {
   'truck-here': (clock) => frameOf(clock, [], [again(bagged)], {}, [truck()]),
   'bag-taken': (clock) =>
     frameOf(clock, [thing(4, { prop: 'works', works: { kind: 'sack', length: 1, width: 1 } })], [again(loader)], {}, [truck()]), // prettier-ignore

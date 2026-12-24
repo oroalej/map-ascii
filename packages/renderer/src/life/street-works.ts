@@ -16,10 +16,12 @@ import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
 /**
  * What someone at work on the street is doing; a flagger holds out red or green. Who hauls has both
  * hands on something and pulls it along, walking backward (life/branches.ts); who pushes leans on it
- * and walks on (life/stalled.ts).
+ * and walks on (life/stalled.ts). After an accident (life/crash.ts) someone calls for help, the police
+ * write down what happened and sweep up, and the driver of the tow truck bends down to hook it on.
  */
 export type StreetWork =
-  'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'load' | 'stop' | 'go' | 'haul' | 'push';
+  | ('dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'load' | 'stop' | 'go' | 'haul' | 'push')
+  | ('phone' | 'note' | 'sweep' | 'hook');
 
 /**
  * What lies or stands where the street is dug up. Its place is its middle, `ahead` its length and
@@ -27,7 +29,7 @@ export type StreetWork =
  * a pile, how fresh a patch.
  */
 export type WorksThing = {
-  kind: RepairThing | 'sack' | BuildingThing;
+  kind: RepairThing | 'sack' | BuildingThing | CrashThing;
   length: number;
   width: number;
   amount?: number;
@@ -39,6 +41,8 @@ export type WorksThing = {
   gate?: number;
 };
 export type RepairThing = 'pit' | 'soil' | 'gravel' | 'patch' | 'cone';
+/** After an accident: the black marks of tires that braked, and the bits that broke off. */
+export type CrashThing = 'skid' | 'shards';
 /** On a building site: all that is fenced off, the building, and what stands about. */
 export type BuildingThing =
   'lot' | 'building' | 'sand' | 'gravel' | 'blocks' | 'bars' | 'hut' | 'mixer' | 'crane';

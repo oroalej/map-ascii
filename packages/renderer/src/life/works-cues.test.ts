@@ -1,4 +1,4 @@
-import type { DialogueChoice, DialogueWork, EmojiMood } from '@atlas/shared';
+import type { DialogueChoice, EmojiMood, WorksMoment } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { EmojiMemory } from './emoji';
 import type { LngLatBounds } from './procession';
@@ -9,7 +9,7 @@ import { town } from './testing/road-repair';
 import { frameOf, NOON, person, sent, thing, worker, WORKS_MOMENTS } from './testing/works-people';
 import { WORKS_CUES, WorksCues, worksLines, type WorksFrame } from './works-cues';
 
-const MOMENTS = Object.keys(WORKS_MOMENTS) as DialogueWork[];
+const MOMENTS = Object.keys(WORKS_MOMENTS) as WorksMoment[];
 /** Every line is called what it is for. */
 const LINES = MOMENTS.map((works): DialogueChoice => ({
   ...{ id: works, kind: 'cheer', turns: 1, delivery: 'utterance', speakers: [0] },
@@ -55,7 +55,7 @@ const whats = (all: Seen[]) => new Set(all.map(({ what }) => what));
 describe('what people at the street works say', () => {
   it.each(MOMENTS)('has its words, and a face for when there are none: %s', (moment) => {
     const all = bubbles(cuesOf(), WORKS_MOMENTS[moment]);
-    const said = [...whats(all)].filter((what) => MOMENTS.includes(what as DialogueWork));
+    const said = [...whats(all)].filter((what) => MOMENTS.includes(what as WorksMoment));
     expect(said).toContain(moment);
     expect(said.every((one) => one === moment || moment.startsWith('flag-'))).toBe(true);
     expect(all.every(({ who }) => who.people)).toBe(true);

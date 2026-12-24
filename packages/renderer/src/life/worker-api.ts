@@ -10,6 +10,7 @@ import type {
   TrafficMix,
   FlywayConfig,
   PeddlerConfig,
+  RuntimeAccidents,
   RuntimeStreetWorks,
   RuntimeWaving,
 } from '@atlas/shared';
@@ -99,6 +100,7 @@ export type LifeInit = {
   peddlers?: readonly PeddlerConfig[];
   flyways?: readonly FlywayConfig[];
   works?: RuntimeStreetWorks;
+  accidents?: RuntimeAccidents;
   waving?: RuntimeWaving;
   farmland?: Parameters<LifeWorld['setFarmland']>[0];
   folklore?: RuntimeFolklore;
@@ -137,6 +139,7 @@ export function configureLifeWorld(
     | 'peddlers'
     | 'flyways'
     | 'works'
+    | 'accidents'
     | 'waving'
     | 'farmland'
     | 'staged'
@@ -146,6 +149,7 @@ export function configureLifeWorld(
   world.setShopSchedule(options.shopSchedule);
   // A street that is dug up is so from the start; nobody is to see it happen.
   world.setWorks(options.works);
+  world.setAccidents(options.accidents);
   // Before the first of them comes, or they would be somewhere else a moment later.
   world.setFarmland(options.farmland);
   const stages = new LifeStages([
