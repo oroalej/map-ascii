@@ -87,19 +87,23 @@ export class PotholeHits {
     const found: Near[] = [];
     for (const source of rough.length ? world.tiles() : []) {
       const [least, most] = [NEAR * source.perMeter, EXTENT - NEAR * source.perMeter];
+      // Most of a tile's traffic is nowhere near the next one.
+      const own = rough.filter(({ life }) => life === source || life.tile.z !== source.tile.z);
       for (const m of source.movers) {
         const { x, y, vehicle } = m;
         if (m.kind !== 'vehicle' || !vehicle || m.train || LIGHT.has(vehicle)) continue;
-        // Most are nowhere near the next tile.
         const inside = x > least && y > least && x < most && y < most;
         found.length = 0;
-        for (const { life, squares } of rough) {
-          if (life !== source && inside && life.tile.z === source.tile.z) continue;
+        for (const { life, squares } of inside ? own : rough) {
           const at = inFrame(source, life, m);
           const near = squares.get(squareAt(life, at));
           if (!near) continue;
           const reach = (VEHICLES[vehicle].length / 2 + STEP) * life.perMeter;
-          if (near.some((hole) => alongOf(hole, at) < reach)) found.push([life, near]);
+          for (const hole of near)
+            if (alongOf(hole, at) < reach) {
+              found.push([life, near]);
+              break;
+            }
         }
         if (found.length) this.over(source, m, vehicle, found, dt);
       }

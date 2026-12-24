@@ -94,7 +94,7 @@ export class Potholes {
     { today, rain, minutes, flying = false }: WorksEnv,
     view: LifeViewContext | undefined,
     leaps: boolean,
-    zoom = 0,
+    zoom?: number,
   ) {
     if (today === undefined) return this.clear();
     const { world, tiles, config } = this;
@@ -124,8 +124,9 @@ export class Potholes {
     if (!pours) this.level = Math.max(0, this.level - dt / POTHOLES.dries[1]);
     // Nobody is where they were when the days fly by.
     if (flying || leaps) return;
-    this.hits.step(dt, this.held());
-    if (view?.bounds && zoom >= PASSERS.near)
+    // From afar nobody could tell.
+    if (zoom === undefined || zoom >= POTHOLES.near) this.hits.step(dt, this.held());
+    if (view?.bounds && zoom !== undefined && zoom >= PASSERS.near)
       this.walks.step(dt, minutes, view.bounds, this.held());
   }
 
