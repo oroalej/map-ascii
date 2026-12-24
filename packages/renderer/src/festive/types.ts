@@ -8,6 +8,7 @@ import type { WindNow } from '../life/wind';
 import type { FeatureInfo } from '../raster/geometry';
 import type { Stage } from '../scenes/stage';
 import type { GroundKind } from '../touch/ground';
+import type { FestiveBubble } from './bubbles';
 import type { ChristmasSeen, ChristmasSound, ChristmasTap } from './christmas';
 import type { FiestaSeen, FiestaSound, FiestaTap } from './fiesta';
 import type { NewYearSeen, NewYearSound, NewYearTap } from './new-year';
@@ -101,6 +102,8 @@ export interface Festivity {
   tap?(click: FestiveClick, frame: FestiveFrame): FestiveTapKind | undefined;
   /** What of it is to be heard now. */
   sounds?(frame: FestiveFrame): readonly FestiveSound[];
+  /** What its people say or feel just now, the newest first; a few seconds each (bubbles.ts). */
+  bubbles?(frame: FestiveFrame): readonly FestiveBubble[];
   /** What of it is on the screen, for the legend. */
   seen?(frame: FestiveFrame): readonly FestiveSeen[];
   /** Forgets what goes on: Life was switched off, or another time or event has begun. */

@@ -1072,6 +1072,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let emojiEnabled = options.emoji ?? true;
   let flashlightOn = options.flashlight ?? true;
   let speechPoints: readonly (readonly [number, number])[] = [];
+  /** What whoever moves says, and what the festive do (festive.ts), which go out together; so do moods. */
+  let said: SpeechInView[] = [],
+    festiveSaid: SpeechInView[] = [],
+    festiveMoods: EmojiInView[] = [];
   const cueReads = new CueReadback();
   /** Whoever moves stands upright (drawings/agents.ts): the cue goes over their head. */
   const overHead = <Cue extends { point: readonly [number, number] }>(cues: Cue[]): Cue[] => {
@@ -1083,7 +1087,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     gl.COLOR_ATTACHMENT0,
     (cues) => {
       speechPoints = cues.map((c) => c.point);
-      emit('speechchange', overHead(cues));
+      said = overHead(cues);
+      emit('speechchange', [...said, ...festiveSaid]);
     },
     () => performance.now(),
     cueReads,
@@ -1091,12 +1096,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The moods over whoever moves, and those over what was clicked (touch.ts), which go out together. */
   let moods: EmojiInView[] = [],
     touchMoods: EmojiInView[] = [];
+  const tellMoods = () => emit('emojichange', [...moods, ...touchMoods, ...festiveMoods]);
   const emoji = new EmojiController(
     readback,
     gl.COLOR_ATTACHMENT0,
     (cues) => {
       moods = overHead(cues);
-      emit('emojichange', [...moods, ...touchMoods]);
+      tellMoods();
     },
     () => performance.now(),
     cueReads,
@@ -1560,7 +1566,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         ),
       carried: carried?.agent,
       crowd: targets ? lifeRaster(targets)?.crowd?.cells : undefined,
-      moods: moods.length + touchMoods.length > 0,
+      moods: moods.length + touchMoods.length + festiveMoods.length > 0,
       fish: fishLeap()
         ? {
             ...asciiGrid(view(), grid),
@@ -2323,7 +2329,35 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (next.length === touchMoods.length && next.every((cue, i) => same(cue, touchMoods[i])))
       return;
     touchMoods = next;
-    emit('emojichange', [...moods, ...touchMoods]);
+    tellMoods();
+  };
+  /** What the people of events and seasons say and feel, each over their place. */
+  const reportFestiveBubbles = (now: number) => {
+    const shows =
+      festive?.busy &&
+      drawnCamera &&
+      watch.watched() &&
+      camera.zoom >= SPEECH_ZOOM &&
+      now - Math.max(lastInput, rideMovedAt) >= CUES_REST_MS;
+    const told = shows ? festive!.bubbles(moments.dialogue) : [];
+    if (!told.length && !festiveSaid.length && !festiveMoods.length) return;
+    const up = asciiBox(camera.zoom, 1)[1];
+    const [saying, feeling]: [SpeechInView[], EmojiInView[]] = [[], []];
+    for (const bubble of told) {
+      const [x, y] = onScreen(bubble.at);
+      const over = { id: `festive/${bubble.id}`, point: [Math.round(x), Math.round(y - up)] as [number, number] }; // prettier-ignore
+      if ('mood' in bubble) {
+        if (emojiEnabled) feeling.push({ ...over, subject: 'person', mood: bubble.mood });
+      } else if (speechEnabled) saying.push({ ...over, exchangeId: bubble.exchangeId, line: 0 });
+    }
+    if (JSON.stringify(saying) !== JSON.stringify(festiveSaid)) {
+      festiveSaid = saying;
+      emit('speechchange', [...said, ...festiveSaid]);
+    }
+    if (JSON.stringify(feeling) !== JSON.stringify(festiveMoods)) {
+      festiveMoods = feeling;
+      tellMoods();
+    }
   };
 
   // Streetlights (life/lights.ts): the lamps of the tiles on screen, lit from dusk. They are
@@ -4419,6 +4453,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     reportCues('speech', performance.now());
     reportCues('emoji', performance.now());
     reportTouchMoods();
+    reportFestiveBubbles(performance.now());
     profiler?.end();
   };
   raf = requestAnimationFrame(frame);

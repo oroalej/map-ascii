@@ -2,10 +2,23 @@ import { z } from 'zod';
 import { dialogueDelivery, SCENE_PROFILES } from './dialogue-options';
 import { LanguageCode, localizedText, Source } from './schemas';
 
-/** `cheer`: a one-line call from people at a running event (`conditions.occasions`). */
+/** `cheer`: a one-line call from people at a running event or season (`conditions.occasions`, `festive`). */
 export const DialogueKind = z.enum(['greet', 'talk', 'ball', 'look', 'cheer']);
 export const DialogueOccasion = z.enum(['procession', 'parade', 'fluvial', 'mass']);
 export type DialogueOccasion = z.infer<typeof DialogueOccasion>;
+/** What people call out about in a season, where the events have their `occasions`. */
+export const FestiveTopic = z.enum([
+  'carols',
+  'dawn-mass',
+  'noche-buena',
+  'christmas',
+  'new-year',
+  'midnight',
+  'undas',
+  'fiesta',
+  'carnival',
+]);
+export type FestiveTopic = z.infer<typeof FestiveTopic>;
 export const DialogueDelivery = z.enum(['exchange', 'utterance']);
 export type DialogueDelivery = z.infer<typeof DialogueDelivery>;
 export const DialogueProfile = z.enum([
@@ -57,9 +70,13 @@ export const DialogueConditions = z
       .optional(),
     /** The events a cheer belongs to (event kinds: river, street, parade or Mass). */
     occasions: z.array(DialogueOccasion).min(1).optional(),
+    /** Or what of a season it is about (festive.ts of the renderer). */
+    festive: z.array(FestiveTopic).min(1).optional(),
   })
   .strict();
 export type DialogueConditions = z.infer<typeof DialogueConditions>;
+/** All of them go with the city's page. */
+const MOST_EXCHANGES = 200;
 const metadata = {
   /** Speaking turns are independent of how many people participate physically. */
   delivery: DialogueDelivery.optional(),
@@ -140,7 +157,7 @@ export function dialogueCatalog(languages?: readonly string[]) {
             .strict(),
         )
         .min(1)
-        .max(140),
+        .max(MOST_EXCHANGES),
     })
     .strict()
     .superRefine((catalog, ctx) => {
@@ -238,15 +255,18 @@ export function dialogueCatalog(languages?: readonly string[]) {
             message: 'invalid speaking turn count',
           });
         if (
-          (exchange.kind === 'cheer') !== (exchange.conditions?.occasions !== undefined) ||
+          (exchange.kind === 'cheer') !==
+            !!(exchange.conditions?.occasions || exchange.conditions?.festive) ||
           (exchange.kind === 'cheer' &&
             (exchange.profile !== undefined ||
-              Object.keys(exchange.conditions ?? {}).some((key) => key !== 'occasions')))
+              Object.keys(exchange.conditions ?? {}).some(
+                (key) => key !== 'occasions' && key !== 'festive',
+              )))
         )
           ctx.addIssue({
             code: 'custom',
             path: ['exchanges', i, 'conditions'],
-            message: 'event cheers take only occasions, and only cheers take occasions',
+            message: 'cheers take only occasions and festive topics, and only cheers take those',
           });
         if ((exchange.kind === 'greet') !== (exchange.period !== undefined))
           ctx.addIssue({
@@ -276,7 +296,7 @@ export const RuntimeDialogueCatalog = z
     exchanges: z
       .array(DialogueCatalog.shape.exchanges.element.omit({ sources: true }))
       .min(1)
-      .max(140),
+      .max(MOST_EXCHANGES),
   })
   .strict()
   .superRefine((catalog, ctx) => {
