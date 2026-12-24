@@ -739,6 +739,21 @@ describe('in the flood', () => {
     }
   });
 
+  it('opens no ring over the rescue boat', () => {
+    const boat = car(0, 0, { vehicle: 'rescueboat', rescue: { seats: [], stroke: 0 }, speed: 0 });
+    const zoomed = { camera: { ...camera, zoom: 19.5 } };
+    /** The rings round somebody so far to its right, in ten seconds. */
+    const rings = (y: number, more: VisibleAgent[]) =>
+      Array.from({ length: 40 }, (_, i) => {
+        const many = (agents: VisibleAgent[]) => draw(frameOf(agents, zoomed, deep(0.3, 100 + i / 4))).length; // prettier-ignore
+        return many([agent(0, y, { drawSeed: 40 }), ...more]) - many(more) - 1;
+      }).reduce((sum, marks) => sum + marks);
+    const [inIt, beside, free] = [rings(0, [boat]), rings(2.5, [boat]), rings(2.5, [])];
+    expect(inIt).toBe(0);
+    expect(beside).toBeGreaterThan(0.4 * free);
+    expect(beside).toBeLessThan(free);
+  });
+
   it('keeps the brackets of whom the camera follows as close as on dry ground', () => {
     const followed = car(0, 0, { speed: 3 });
     const at = (depth: number) =>

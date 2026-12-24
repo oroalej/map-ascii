@@ -1199,6 +1199,21 @@ function layOut(
       mark(glyph, x + across * box[0], y + down * box[1], color, glows);
     flags = before;
   };
+  /** Whether a character at a place, px, would cover some of the rescue boat. */
+  let onBoat: ((x: number, y: number) => boolean) | undefined;
+  const boat = frame.flooded && frame.agents.find(({ rescue }) => rescue);
+  if (boat) {
+    face(boat);
+    const [x, y] = pxOf(boat.lng, boat.lat),
+      perMeter = Math.hypot(fx, fy);
+    const [cos, sin] = [fx / perMeter, fy / perMeter];
+    const { length, width } = hullOf(Math.atan2(fy, fx), [wide, tall]);
+    onBoat = (px, py) => {
+      const [dx, dy] = [(px - x) / perMeter, (py - y) / perMeter];
+      const [ahead, aside] = [Math.abs(dx * cos + dy * sin), Math.abs(dy * cos - dx * sin)];
+      return 2 * ahead < length + wide && 2 * aside < width + tall;
+    };
+  }
   /** The rings round the legs of whoever is drawn as the one instance `at`, if they show. */
   const ripple = (
     agent: VisibleAgent,
@@ -1209,11 +1224,15 @@ function layOut(
     flap: number,
   ) => {
     if (size > WADING.whole || at >= count || agent.aboard || !wades(depthOf(agent))) return;
+    // Whoever climbs over its side has their legs out of the water.
+    if (onBoat?.(x, y)) return;
     const walks = restOf(agent, time) < WAITS;
     const steps = { heading: heading(), own, time, ...(walks && { flap }) };
     // They open over the kerb as well.
     flags |= CellBit.vehicle;
-    stir(ripplesOf(drawn[at]!, steps), x, y);
+    const rings = ripplesOf(drawn[at]!, steps);
+    const clear = ({ across, down }: Ripple) => !onBoat!(x + across * box[0], y + down * box[1]);
+    stir(onBoat ? rings.filter(clear) : rings, x, y);
     flags &= ~CellBit.vehicle;
   };
   const people = (agent: VisibleAgent, x: number, y: number, beside = false) => {

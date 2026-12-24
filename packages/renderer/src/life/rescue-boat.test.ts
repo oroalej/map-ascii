@@ -193,6 +193,42 @@ describe('its way', () => {
     expect(seats.lastIndexOf(0)).toBeLessThan(seats.length - 1);
   });
 
+  it('lets them climb out one after the other, over its side, and turns once they are clear of it', () => {
+    let [most, turns] = [0, 0];
+    const was = new Map<number, { x: number; y: number; seat: number }>();
+    let seats = 0;
+    until(130, (boat, all) => {
+      if (!boat) return false;
+      const { x, y, hx, hy } = poseOf(boat);
+      const off = all.filter(isOff);
+      // Nobody is gone from their seat before they are to be seen out of it.
+      const fresh = off.filter(({ inspectionId }) => !was.has(inspectionId!));
+      expect(fresh.length).toBe(Math.max(0, seats - aboard(boat)!));
+      seats = aboard(boat)!;
+      for (const one of off) {
+        const at = place(one),
+          before = was.get(one.inspectionId!);
+        const [ahead, right] = [(at.x - x) * hx + (at.y - y) * hy, (at.y - y) * hx - (at.x - x) * hy]; // prettier-ignore
+        // They are first seen in it, and go straight over its side.
+        const { seat, ...from } = before ?? { ...at, seat: ahead };
+        if (!before) expect([Math.abs(right) < 0.2, Math.abs(ahead) < 2]).toEqual([true, true]);
+        if (Math.abs(right) < width / 2 && Math.abs(ahead) < length / 2)
+          expect(Math.abs(ahead - seat)).toBeLessThan(0.3);
+        expect(Math.hypot(at.x - from.x, at.y - from.y)).toBeLessThan(0.2);
+        was.set(one.inspectionId!, { ...at, seat });
+        most = Math.max(most, off.length);
+        if (boat.speed === 0 && Math.abs(hx) < 0.9) {
+          turns++;
+          expect(Math.hypot(ahead, right)).toBeGreaterThan(2.8);
+        }
+      }
+      return false;
+    });
+    expect(was.size).toBeGreaterThan(1);
+    expect(most).toBeGreaterThan(1);
+    expect(turns).toBeGreaterThan(0);
+  });
+
   it('eases into whatever it does, and moves aside only with its bow turned that way', () => {
     type Way = { v: number; aside: number; spin: number };
     let before: ReturnType<typeof poseOf> | undefined, was: Way | undefined;
@@ -405,7 +441,7 @@ describe('what they say to it', () => {
 
   it('is a call from the curb, and thanks from the last to get off, once each way', () => {
     town({ dialogue: STORM_LINES });
-    const said = watch(270).of('call', 'thanks');
+    const said = watch(285).of('call', 'thanks');
     expect(said.map(({ shows }) => shows)).toEqual(['thanks', 'call', 'thanks', 'thanks']);
     for (const { who, shows } of said)
       expect(who).toContain(shows === 'call' ? 'Waiting for the rescue boat' : 'off the rescue');

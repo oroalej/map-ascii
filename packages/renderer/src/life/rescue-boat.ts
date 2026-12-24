@@ -67,17 +67,18 @@ export const RESCUE = {
   pulls: [5, 2.5],
   waits: 45,
   /** They call out to it every so many s, but not again as it comes so near, m. */
-  hails: [10, 15],
+  hails: [9, 13],
   sees: 9,
   /** How fast they wade, m/s, before the water slows them. */
   walk: 1.2,
   /** How many it takes; how near they get to their place in it, m, before they sit down, and where that
-   * is for the first of them and for the next, m ahead of its middle; how many s apart they get off, and
-   * how long it stays there after. */
+   * is for the first of them and for the next, m ahead of its middle; after how many s they begin to
+   * get off, how many s apart, and how long it stays there after. */
   seats: 4,
   climbs: 0.6,
   places: [1.1, -1.7],
   lets: 3,
+  apart: 2.2,
   rests: 3,
   /** How long they wave back, s. */
   waves: 3,
@@ -163,6 +164,8 @@ type Boat = {
   /** How many have come together to it so far. */
   parties: number;
   seats: Seat[];
+  /** The last of them, once they are to get off. */
+  leaves?: OutingState;
   call?: Call & { far: number; side: Side };
   pickup?: Pickup;
 };
@@ -400,9 +403,9 @@ export class RescueBoat {
         return;
     }
   }
-  /** Whoever has got to their door goes in. */
+  /** Whoever has got to their door goes in; at first they only get down into the water. */
   private isHome(how: OutingState) {
-    const goes = how.state === 'going';
+    const goes = how.state === 'going' || (how.state === 'there' && !how.stop);
     if (!goes) this.world.outings.dismiss(how);
     return !goes;
   }
@@ -644,14 +647,24 @@ export class RescueBoat {
     boat.asked = 2 * RESCUE.calls.length;
     this.becomes(boat, 'goes');
   }
-  /** At the end of its way they get off, two at a time, and go in at a door where it is dry. */
+  /** At the end of its way they get off, one after the other, and go in at a door where it is dry. */
   private lands(boat: Boat) {
     const { life, channel, dir, call, seats, far } = boat;
     const { outings } = this.world;
     // Where the water has sunk behind it, too, it lies until there is some again.
     const back = !this.shallow(boat, -dir as Side);
+    const { leaves } = boat;
+    if (leaves) {
+      // In their seat until they are out of it.
+      if (leaves.state === 'going' && !leaves.out) return;
+      seats.pop();
+      Object.assign(boat, { leaves: undefined, since: seats.length ? RESCUE.lets - RESCUE.apart : 0 }); // prettier-ignore
+    }
     if (!seats.length || boat.since > RESCUE.waits) {
-      if (boat.since >= RESCUE.rests && back) this.turnsRound(boat);
+      // Its stern swings round to where they got off.
+      const at = this.poseOf(boat);
+      const clear = this.landed.every((how) => dist(how, at) > LONG / 2 + 2 * RESCUE.swings);
+      if (boat.since >= RESCUE.rests && back && clear) this.turnsRound(boat);
       return;
     }
     const near = Math.min(lengthOf(channel), Math.max(0, far));
@@ -675,19 +688,25 @@ export class RescueBoat {
         Number(this.depth(life, a) > WADE.light) - Number(this.depth(life, b) > WADE.light) ||
         a.way - b.way,
     );
-    const off = seats.splice(0, 2);
-    const heading = wayOf(boat.heading);
+    // The last to come first, so that nobody has to move up.
+    const last = seats.length - 1,
+      one = seats[last]!;
+    const canopies = seats.slice(0, last).filter(({ canopy }) => canopy !== undefined).length;
+    const place = one.canopy === undefined ? 0 : RESCUE.places[canopies]!;
+    const [at, heading] = [this.poseOf(boat), wayOf(boat.heading)];
+    const door = dry[(last >> 1) % dry.length]!;
     const home = outings.send({
-      ...{ life, seed: boat.seed + 7 * boat.trips + seats.length, who: 'crew' },
-      from: from(this.poseOf(boat), heading, 0.8, dir * call.side * (WIDE / 2 + RESCUE.curb)),
-      looks: this.looksOf(off),
+      ...{ life, seed: boat.seed + 7 * boat.trips + last, who: 'crew' },
+      ...{ from: from(at, heading, place, 0), looks: this.looksOf([one]), pace: RESCUE.walk },
       label: 'Just off the rescue boat (simulated)',
-      pace: RESCUE.walk,
-      stops: [{ to: dry[this.landed.length % dry.length]!, pace: RESCUE.walk, stay: 0 }],
+      // Over its side first.
+      stops: [from(at, heading, place, dir * call.side * (WIDE / 2 + RESCUE.beside)), door].map(
+        (to) => ({ to, pace: RESCUE.walk, stay: 0 }),
+      ),
     });
     this.landed.push(home);
-    if (!seats.length) this.thankful = home;
-    boat.since = 0;
+    boat.leaves = home;
+    if (!last) this.thankful = home;
   }
 
   /** Whoever is clicked on waves back. */
