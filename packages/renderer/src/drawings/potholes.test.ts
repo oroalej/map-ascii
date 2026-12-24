@@ -101,7 +101,7 @@ describe('what a wheel throws out of it', () => {
     const flecks = at(0.4);
     const sides = [-1, 1].map((side) => flecks.filter(([, , right]) => right * side > 0).length);
     expect(Math.min(...sides)).toBeGreaterThan(flecks.length / 3);
-    expect(flecks.filter(([, ahead]) => ahead > 0).length).toBeGreaterThan(flecks.length * 0.7);
+    expect(flecks.filter(([, ahead]) => ahead > 0).length).toBeGreaterThan(flecks.length * 0.6);
     expect(farthest(at(0.12))).toBeLessThan(farthest(flecks));
     expect(farthest(flecks)).toBeLessThanOrEqual(2.6);
     expect(farthest(flecks)).toBeGreaterThan(2.6 * 0.75);
@@ -110,7 +110,7 @@ describe('what a wheel throws out of it', () => {
   it('is more of it the faster the wheel went, and less from afar', () => {
     expect(at(0.2).length).toBeGreaterThan(at(0.2, hit({ speed: 4 })).length);
     expect(at(0.2, hit(), AT.afar[0]).length).toBeLessThan(at(0.2).length);
-    for (const age of [0, 0.1, 0.2, 0.3, 0.5]) expect(at(age).length).toBeLessThanOrEqual(40);
+    for (const age of [0, 0.1, 0.2, 0.3, 0.5]) expect(at(age).length).toBeLessThanOrEqual(68);
   });
 
   it('moves evenly: no drop leaps between two pictures', () => {

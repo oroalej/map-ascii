@@ -135,21 +135,21 @@ export function potholeStamp(
 /** What a wheel throws out of one (life/pothole-hits.ts). */
 export const SPLASH = {
   /** All of it is over by then, s after the wheel was in it. */
-  seconds: 0.95,
+  seconds: 0.98,
   /** How many drops fly to each side, at the lowest speed and at 10 m/s; from afar there is room for so many a character of their way. */
-  drops: [8, 20],
-  room: 3.4,
+  drops: [20, 34],
+  room: 6,
   /**
    * How far forward they go, radians from straight to its side: most of them a little, and those the
    * furthest, as the wave off a tire does. And how much of the way, those at its edge and the others.
    */
-  leans: [-0.15, 1.05],
+  leans: [-0.4, 1.1],
   far: 0.3,
   outer: [0.86, 1],
-  inner: [0.4, 0.75],
+  inner: [0.4, 0.85],
   /** How long the shortest and the longest are in the air, and how much later the last one leaves, s. */
-  flies: [0.24, 0.4],
-  after: 0.09,
+  flies: [0.28, 0.5],
+  after: 0.12,
   /** From the first white of the water to a drop, and to a wet spot on the asphalt. */
   colors: [0xf2f9fc, 0x9cbfd2, 0x2a3942],
   /** Out of a dry one: how many stones, how far they jump, m, and the dust that hangs there. */

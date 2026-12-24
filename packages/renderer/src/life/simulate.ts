@@ -8268,7 +8268,7 @@ export class TileLife {
         const i = group[k]!,
           m = movers[i]!;
         // It is still the pace of its own that it was given above.
-        const own = this.tightTarget(m, this.curveTarget(m, this.followTargets[i]!));
+        const own = this.tightTarget(m, this.curveTarget(m, this.followTargets[i]));
         speeds[i] = Math.min(speeds[i]!, this.holes?.target(m, own) ?? own);
         // Beside a queue, a rider waits short of a dead end while anyone is ahead of it: whoever
         // is at the front turns there, and neither could with the other alongside.
