@@ -1994,9 +1994,7 @@ describe('live motion preference', () => {
         life: new Uint8Array(0),
         revision: 1,
       } as NonNullable<ReturnType<typeof lifeRaster>>);
-      // What switches them comes with the drawings, after the first frame, and what a storm does after
-      // that: on a slow machine the first test would go on without them.
-      await Promise.all([import('./drawings'), import('./power'), import('./storm')]);
+      // What switches them comes with the drawings, after the first frame.
       draw(1000);
       await vi.dynamicImportSettled();
       draw((at = 1040));
@@ -2160,7 +2158,9 @@ describe('live motion preference', () => {
         calls.push(call);
         this.receipt = call && { id: call.id, state: call.scout ? 'able' : state };
       });
-      const heard = await night({ life: { time: 1320, wind: 'storm' } });
+      // No line comes down while lightning lights the map, so the day's clock has to go on as well.
+      const now = () => new Date(Date.UTC(2026, 11, 24, 14) + (at ?? 0));
+      const heard = await night({ now, life: { time: 1320, wind: 'storm' } });
       const outages = () => heard.mock.calls.map(([what]) => what as Interaction).filter(({ kind }) => kind === 'outage'); // prettier-ignore
       run(20_000, 100);
       expect([outages(), lit()]).toEqual([[], 1]);
