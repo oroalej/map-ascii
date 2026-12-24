@@ -257,6 +257,13 @@ describe('everyone there', () => {
     expect([...said].sort()).toEqual([...MOMENTS].sort());
   });
 
+  it('shows what they feel, and has one of those in the line honk, a single time', () => {
+    const cues = frames().flatMap(({ agents }) => agents.flatMap(({ emoji }) => emoji?.event ? [emoji] : [])); // prettier-ignore
+    const moods = [...new Map(cues.map(({ id, mood }) => [id, mood])).values()];
+    expect(moods).toEqual(expect.arrayContaining(['crash', 'angry', 'call', 'ticket', 'thumbs']));
+    expect(moods.filter((mood) => mood === 'honk')).toHaveLength(1);
+  });
+
   it('has lamps on the roofs that never flash more than twice in a second', () => {
     for (const craft of ['police', 'towtruck'] as const) {
       const lit = [[], []] as [number[], number[]];

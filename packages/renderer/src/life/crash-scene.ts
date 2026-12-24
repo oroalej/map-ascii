@@ -555,7 +555,11 @@ export class CrashScene {
     };
     yield* this.wait(9);
     if (!(yield* this.until(() => waits().length >= 3, 90))) return;
-    this.bubble(waits()[1]?.m, 'impatient', 'queued');
+    const tired = waits()[1]?.m;
+    this.bubble(tired, 'impatient', 'queued');
+    // Another one honks at that, a single time.
+    yield* this.wait(SCENE.bubble);
+    this.bubble(waits().find(({ m }) => m !== tired)?.m, 'honk');
   }
   /** The car is up on the truck: from here on nobody else comes along for this. */
   clears = false;
