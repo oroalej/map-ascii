@@ -15,6 +15,8 @@ export const NEWCOMERS = {
   tries: 6,
   /** Those who find no way in for so long, s, stay away: every way in is full. */
   patience: 30,
+  /** Nobody else drives into a jam: only while traffic goes this share of the pace it wants. */
+  flows: 0.6,
   /** So much room it needs to any other vehicle, m. */
   room: 9,
 } as const;
@@ -79,6 +81,8 @@ export function crossings(
 export type NewcomerWorld<Tile> = {
   /** Which part of the map moves, as something that stays the same while it does. */
   part: string;
+  /** How fast traffic goes there, of what it would like to. */
+  pace(): number;
   ways(): WayIn<Tile>[];
   /** Puts one there who counts among the same share of the traffic, if there is room. */
   enter(way: WayIn<Tile>, rank: number, rng: () => number): boolean;
@@ -112,6 +116,7 @@ export class Newcomers<Tile> {
     if (!next || this.wait > 0) return;
     this.wait = NEWCOMERS.every;
     const at = world();
+    if (at.pace() < NEWCOMERS.flows) return;
     if (this.known?.part !== at.part) {
       const ways = at.ways();
       this.known = { part: at.part, ways, total: ways.reduce((sum, w) => sum + w.weight, 0) };

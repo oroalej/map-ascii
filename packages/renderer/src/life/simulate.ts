@@ -16408,7 +16408,7 @@ export class LifeWorld {
     for (const { life, m, near } of rim)
       if (!eligibility.get(life)!(m)) this.leaveRim(life, m, near);
     if (bounds && (!shows || shows('vehicle')))
-      this.newcomers.step(clamped, () => this.newcomerWorld(bounds, guard));
+      this.newcomers.step(clamped, () => this.newcomerWorld(bounds, guard, eligibility));
     if (this.lifted.size) this.setDown(guard);
     this.admitBirths(clamped);
     if (this.emergencyDispatch && (!shows || shows('vehicle')) && this.viewContext) {
@@ -16608,11 +16608,26 @@ export class LifeWorld {
     this.dropVehicle(life, m);
     if (near) this.newcomers.owe(m.rank);
   }
-  private newcomerWorld(bounds: LngLatBounds, guard: WorldGroundGuard): NewcomerWorld<TileLife> {
+  private newcomerWorld(
+    bounds: LngLatBounds,
+    guard: WorldGroundGuard,
+    moves: ReadonlyMap<TileLife, (m: Mover) => boolean>,
+  ): NewcomerWorld<TileLife> {
     const tiles = [...this.tiles.values()],
       margin = STEP_MARGIN_M - RIM.band - RIM.gap;
     return {
       part: `${bounds.join()}/${[...this.tiles.keys()].join()}`,
+      pace: () => {
+        let v = 0,
+          wanted = 0;
+        for (const life of tiles)
+          for (const m of life.movers)
+            if (m.kind === 'vehicle' && moves.get(life)?.(m)) {
+              v += (m.v ?? m.speed) / life.perMeter;
+              wanted += m.speed / life.perMeter;
+            }
+        return wanted ? v / wanted : 1;
+      },
       ways: () =>
         tiles.flatMap((life) => {
           const rect = viewRect(life, { bounds, spawnMarginM: 0 }, margin),
