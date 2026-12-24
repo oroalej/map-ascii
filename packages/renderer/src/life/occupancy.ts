@@ -31,6 +31,8 @@ export type Body = {
   kind?: number;
 };
 export const BODY_KIND = { human: 1, vehicle: 2, fixed: 4, animal: 8 } as const;
+/** Whoever may be in a vehicle's way on foot: it brakes for a dog or a cat as for a person. */
+export const ON_FOOT = BODY_KIND.human | BODY_KIND.animal;
 export type Point = { x: number; y: number };
 export type Polygon = readonly (readonly Point[])[];
 
@@ -323,8 +325,10 @@ export class Occupancy {
   private bins = new Map<number, Set<object>>();
   private entries = new Map<object, { bodies: readonly Body[]; keys: number[]; mask: number }>();
   private humans = 0;
-  get hasHumans() {
-    return this.humans > 0;
+  private walkers = 0;
+  /** Whether anyone is on foot, people and animals. */
+  get hasWalkers() {
+    return this.walkers > 0;
   }
   private readonly corners: Point[] = [];
   private readonly scratchKeys: number[] = [];
@@ -374,6 +378,7 @@ export class Occupancy {
     if (previous && sameBins) {
       this.humans +=
         Number(!!(mask & BODY_KIND.human)) - Number(!!(previous.mask & BODY_KIND.human));
+      this.walkers += Number(!!(mask & ON_FOOT)) - Number(!!(previous.mask & ON_FOOT));
       previous.bodies = bodies;
       previous.mask = mask;
       for (const key of previous.keys) {
@@ -392,11 +397,13 @@ export class Occupancy {
     this.uniqueKeys.clear();
     this.entries.set(owner, { bodies, keys, mask });
     if (mask & BODY_KIND.human) this.humans++;
+    if (mask & ON_FOOT) this.walkers++;
     for (const key of keys) put(this.bins, key, owner);
   }
   delete(owner: object) {
     const entry = this.entries.get(owner);
     if ((entry?.mask ?? 0) & BODY_KIND.human) this.humans--;
+    if ((entry?.mask ?? 0) & ON_FOOT) this.walkers--;
     for (const key of entry?.keys ?? []) {
       const bin = this.bins.get(key);
       bin?.delete(owner);
@@ -423,7 +430,8 @@ export class Occupancy {
       halfWidth < 0 ||
       !Number.isFinite(range) ||
       !Number.isFinite(halfWidth) ||
-      (kindMask === BODY_KIND.human && !this.humans)
+      (kindMask === BODY_KIND.human && !this.humans) ||
+      (kindMask === ON_FOOT && !this.walkers)
     )
       return Infinity;
     const corridor = this.corridor;

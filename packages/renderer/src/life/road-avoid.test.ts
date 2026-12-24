@@ -242,7 +242,7 @@ describe('terrain-blocked road vehicles', () => {
   it('uses straight chords in the middle but samples a handoff inside lookahead', () => {
     const p = (x: number) => ({ x: 1000 + x * pm, y: 2000 });
     const b = new LifeBuilder();
-    b.line([p(0), p(100)], LifeLine.roadMid, 8, 1, 1);
+    b.line([p(0), p(100)], LifeLine.roadMid, 4, 1, 1);
     b.line([p(100), p(400)], LifeLine.roadMajor, 32, 2, 1);
     const { life } = bareRoad(b);
     const m: Mover = {
@@ -265,7 +265,7 @@ describe('terrain-blocked road vehicles', () => {
     const queries = life as unknown as LaneQueries;
     expect(life.offsetVaries(m, 10)).toBe(false);
     expect([...queries.pedestrianPath(m, 10)]).toHaveLength(1);
-    const before = { ...m, line: 0, from: 0, came: undefined, next: 2, d: 75 * pm, ...p(75) };
+    const before = { ...m, line: 0, from: 0, came: undefined, next: 2, d: 85 * pm, ...p(85) };
     expect(life.offsetVaries(before)).toBe(false);
     expect(life.offsetVaries(before, 10)).toBe(true);
     const chords = [...queries.pedestrianPath(before, 10)];

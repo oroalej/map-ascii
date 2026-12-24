@@ -105,3 +105,46 @@ export function steerLength(delta: number, slope: number, limits: SteerLimits): 
   const covered = (maxSlope * maxSlope - start * start) / (2 * k) + (maxSlope * maxSlope) / (2 * k);
   return ramps + (r - covered) / maxSlope;
 }
+
+/**
+ * Road that one takes to be the first `clear` m of `delta` further aside, both to its side of the road
+ * it steers to: it is still on its way there then, and needn't be straight.
+ */
+export function clearLength(
+  clear: number,
+  delta: number,
+  slope: number,
+  limits: SteerLimits,
+): number {
+  if (clear <= 0) return 0;
+  if (delta < clear) return steerLength(clear, slope, limits);
+  let [aside, road] = [0, 0];
+  for (let i = 0; i < CLEAR.steps; i++) {
+    const step = steerStep(slope, delta - aside, CLEAR.dx, limits);
+    if (aside + step.sideways >= clear) return road + (CLEAR.dx * (clear - aside)) / step.sideways;
+    aside += step.sideways;
+    road += CLEAR.dx;
+    slope = step.slope;
+  }
+  return road;
+}
+/** How far it looks ahead for that, m and in how many steps. */
+const CLEAR = { dx: 0.75, steps: 80 } as const;
+
+/**
+ * How fast one goes, m/s, that pulls out from behind someone at `lead`, `gap` m before its bumper
+ * would be too near, with `out` m of road to go until it is clear of their side. It needn't brake to
+ * stay `behind` if it is out in time, and doesn't speed up only to brake again.
+ */
+export function pullOutPace(
+  v: number,
+  lead: number,
+  gap: number,
+  out: number,
+  behind: number,
+): number {
+  if (gap >= out) return Infinity;
+  const most = gap <= 0 ? lead : lead / (1 - gap / out),
+    held = Math.max(most * LANE.sure, Math.min(most * LANE.near, v));
+  return Math.max(held, Math.min(behind, Math.max(v, lead, LANE.pace)));
+}

@@ -13,17 +13,17 @@ import { emergencyParked, isUrgent } from './emergency';
 import { inTile, LifeLine } from './geometry';
 import type { JunctionTable } from './junctions';
 import { bendAt, bendClears } from './lane-clearance';
-import { steerLimits, steerStep } from './lane-steer';
+import { MAX_STEER_SLOPE, pullOutPace, clearLength, steerLimits, steerStep } from './lane-steer';
 import { approach } from './motion';
 import type { Mover, TileLife } from './simulate';
 import { accelShare, eagerness } from './temperament';
 import { VEHICLES, type CraftType } from './vehicles';
 
 type Temper = {
-  /** How long it puts up with someone slower, s, and how much faster it wants to go, m/s. */
+  /** How long it puts up with someone a little slower, s, and how much faster it wants to go, m/s. */
   patience: number;
   gain: number;
-  /** How fast it goes meanwhile, as a share of its own pace. */
+  /** How fast it goes meanwhile at most, as a share of its own pace. */
   pace: number;
   /** What it leaves between it and whom it passes, and whoever comes, m. */
   side: number;
@@ -42,6 +42,12 @@ export const PASSING = {
   } as Partial<Record<CraftType, Temper>>,
   /** To the far edge of the road, m. */
   edge: 0.1,
+  /** What it rather leaves beside whom it passes, m, where the road is wide enough. */
+  wide: 1.1,
+  /** Past someone slow it needn't hurry: it goes so much faster than them, m/s, or at its own pace. */
+  over: 4,
+  /** So much faster than someone, m/s, it puts up with them for less. */
+  hurry: 2,
   /** Past someone who stands it goes no faster than this, m/s. */
   beside: 6,
   /** So much further than whom it passes, m, it goes back in. */
@@ -56,10 +62,11 @@ export const PASSING = {
   seconds: 14,
   most: 2,
   /**
-   * It pulls out no sooner than so near them, m, s of its own speed, and s of how fast it nears;
-   * round someone who stands from so much further, as it takes the most road to at a crawl.
+   * It pulls out no sooner than so near them, m, s of their speed, and s of how fast it nears, so
+   * that it is out by the time it would have to brake; round someone who stands from so much
+   * further, as it takes the most road to at a crawl.
    */
-  reach: { metres: 3.5, seconds: 1.5, nearing: 1, standing: 10 },
+  reach: { metres: 3.5, seconds: 1.5, nearing: 3, standing: 10 },
   /** Falling back it goes no slower than this, m/s, or it couldn't steer. */
   creep: 1,
   /** Behind whom it stands for so long, s, it gets past no more. */
@@ -67,9 +74,14 @@ export const PASSING = {
   /** Between two looks, s, before and meanwhile. */
   look: 0.4,
   watch: 0.25,
-  /** Its follow distance while it pulls out, s, and how hard the one behind eases off for it, m/s². */
+  /** After so many looks at which it won't work out any more it acts on that, not at the first doubt. */
+  sure: 2,
+  /**
+   * Its follow distance while it pulls out, s, and how hard the one behind eases off for it, m/s²,
+   * just too little for its brake lamps (lamps.ts).
+   */
   headway: 0.2,
-  ease: 1,
+  ease: 0.7,
   /** How fast someone it passes who pulls away meanwhile is taken to, m/s². */
   gathers: 1,
   /** How much faster it slows to its own pace afterwards than whoever coasts. */
@@ -107,6 +119,8 @@ type Plan = {
   seen: number;
   /** How long it has stood behind them, s. */
   stood: number;
+  /** How many looks in a row it hasn't worked out. */
+  doubts: number;
   scan: number;
 };
 /** Why it can't: too short a road, someone comes, no place to go back to, or no room beside them. */
@@ -202,8 +216,11 @@ export class Passing {
     if (plan.drop || v < 0.5) return speed;
     // One that is past but has no room yet to go back in gets it.
     const past = by.maneuver!.kind === 'pass' && this.ahead(m, by) > half(m) + half(by) + 1;
-    const theirs = past || plan.presses ? Math.min(plan.theirs, v) - PASSING.ease : plan.theirs;
-    return Math.min(speed, Math.max(0, theirs) * pm);
+    const theirs = past || plan.presses ? Math.min(plan.theirs, v) - 1 : plan.theirs;
+    // It only takes its foot off, unless the other has to get back in.
+    const now = m.v ?? speed,
+      least = plan.presses ? 0 : now - (past ? PASSING.ease / DRIVER.coast : 1) * coasting;
+    return Math.min(speed, Math.max(0, least, theirs * pm));
   }
 
   /** Who passes `m` just now. Whoever is held, hidden or taken away meanwhile no longer does. */
@@ -246,8 +263,9 @@ export class Passing {
     const state = m.maneuver;
     return state?.kind === 'pass' && !state.returning && !!this.planOf(m)?.passed.includes(leader);
   }
-  /** Whether `m` has just been passed by `leader`, who goes back in before it. */
+  /** Whether `m` has just been passed by `leader`, who goes back in before it, or changes lanes. */
   letsIn(m: Mover, leader: Mover): boolean {
+    if (leader.maneuver?.kind === 'lane') return leader.line === m.line;
     return leader.maneuver?.shift !== undefined && !!this.planOf(leader)?.passed.includes(m);
   }
   /** What someone behind a standing vehicle leaves to it, m, to be able to pull out once it may. */
@@ -349,13 +367,14 @@ export class Passing {
     wish.waited += dt;
     wish.scan -= dt;
     if (wish.scan > 0) return;
-    if (!stands && wish.waited < temper.patience * eagerness(m)) return;
+    const patience = temper.patience * Math.min(1, PASSING.hurry / (own - theirs));
+    if (!stands && wish.waited < patience * eagerness(m)) return;
     const { metres, seconds, nearing, standing } = PASSING.reach,
-      v = (m.v ?? m.speed) / pm,
-      closing = Math.max(0, v - (leader.v ?? leader.speed) / pm);
+      lead = Math.max(0, leader.v ?? leader.speed) / pm,
+      closing = Math.max(0, (m.v ?? m.speed) / pm - lead);
     if (
       this.ahead(m, leader) - half(m) - half(leader) >
-      metres + seconds * v + nearing * closing + (stands ? standing : 0)
+      metres + seconds * lead + nearing * closing + (stands ? standing : 0)
     )
       return;
     wish.scan = PASSING.look;
@@ -426,7 +445,7 @@ export class Passing {
           shift: 0,
           passed: [...passed],
           pace: Math.min(
-            own * (all ? 1 : temper.pace),
+            all ? own : Math.min(own * temper.pace, Math.max(own, fastest + PASSING.over)),
             VEHICLES[m.vehicle!].maxSpeed ?? Infinity,
             all ? PASSING.beside : Infinity,
           ),
@@ -436,10 +455,13 @@ export class Passing {
           presses: false,
           seen: this.step,
           stood: 0,
+          doubts: 0,
           scan: PASSING.watch,
         };
       const next = group[k + 1] === undefined ? undefined : life.movers[group[k + 1]!]!;
-      const failed = this.foresee(m, plan, next, room, false);
+      let failed = this.foresee(m, plan, next, room, false, PASSING.wide);
+      // Where that is too far over it goes past them more closely.
+      if (failed && failed !== 'road') failed = this.foresee(m, plan, next, room, false);
       if (!failed) return plan;
       why = failed;
       // Where there is no place behind the next one, it may go round both.
@@ -450,7 +472,8 @@ export class Passing {
 
   /**
    * Run a pass ahead from where a vehicle is now, `committed` if it is out already. Fills in where
-   * the plan ends and how far over it goes, or says why it won't do.
+   * the plan ends and how far over it goes, or says why it won't do. It leaves `wish` m beside them
+   * if the road is as wide.
    */
   private foresee(
     m: Mover,
@@ -458,6 +481,7 @@ export class Passing {
     next: Mover | undefined,
     room: number,
     committed: boolean,
+    wish = 0,
   ): Why | undefined {
     const { life } = this,
       pm = life.perMeter,
@@ -476,10 +500,14 @@ export class Passing {
       comers = this.oncomers(m, from);
     const care = (life.scenes.raining ? PASSING.rain : 1) * (committed ? PASSING.committed : 1);
     const comfort = 0.85 * k.brake,
-      accel = k.accel * accelShare(m);
+      accel = k.accel * accelShare(m),
+      // Turned as far as it steers.
+      widest = (width + length * MAX_STEER_SLOPE) / 2 / Math.hypot(1, MAX_STEER_SLOPE);
     let shift = committed
       ? (m.maneuver!.shift ?? plan.shift)
       : Math.min(0, ...others.map((o) => o.at(o.s) - o.width / 2 - side - width / 2 - own(o.s))); // prettier-ignore
+    if (wish > side)
+      shift = Math.min(shift, Math.max(shift - wish + side, 0.02 - far - own(last.s)));
     for (let attempt = 0; attempt < 3; attempt++) {
       let s = from,
         v = (m.v ?? m.speed) / pm,
@@ -514,9 +542,20 @@ export class Passing {
           const over = own(s) + lat,
             corner = over + (width / 2 + slope * nose) / Math.hypot(1, slope);
           // Beside them it has to be over far enough; until it is, it stays behind.
-          if (gap > 0 && corner > o.at(place(o)) - o.width / 2 - FOLLOW.roadGap)
-            target = Math.min(target, approach(gap - FOLLOW.minGap, o.v, k.brake));
-          else if (gap < 1)
+          const free = o.at(place(o)) - o.width / 2 - FOLLOW.roadGap;
+          if (gap > 0 && corner > free) {
+            const lead = o.stands
+                ? 0
+                : Math.max(Math.min(o.v, plan.theirs), o.v - DRIVER.coast * t),
+              out =
+                1 +
+                clearLength(over + widest - free, lat - shift, -slope, steerLimits(m.vehicle, v)),
+              room = gap - FOLLOW.minGap;
+            target = Math.min(
+              target,
+              pullOutPace(v, lead, room, out, approach(room, lead, k.brake)),
+            );
+          } else if (gap < 1)
             needed = Math.min(needed, o.at(place(o)) - o.width / 2 - side - width / 2 - own(s));
         }
         v = target >= v ? Math.min(target, v + accel * STEP) : Math.max(target, v - k.maxBrake * STEP); // prettier-ignore
@@ -739,6 +778,8 @@ export class Passing {
       life.travelled(m) + life.roadProtectedRoom(m, table),
       true,
     );
+    plan.doubts = why ? plan.doubts + 1 : 0;
+    if (why && plan.doubts < PASSING.sure) return;
     // Not beside them yet it falls back in; nearly past them it goes on, and they let it in.
     const drop = !!why && plan.theirs > 1 && this.ahead(m, last) > 0;
     if (why === 'oncoming' && !plan.drop && (drop || !beside)) life.overtakes.back(m);

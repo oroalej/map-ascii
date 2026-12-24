@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { GL } from '../gpu';
+import { letter } from '../shaders/drawings';
 import { DIMS, SLACK } from '../shaders/drawings/glide';
 import { hide, pack, readyTray, TRAY, type Mover } from './glide';
 import { artStamp, Role } from './stamps';
@@ -69,9 +70,26 @@ it("has a margin hide only those that are no vehicle's neighbors, and none if it
   expect(left({})).toBe(4);
   expect(left({ bare: true })).toBe(6);
   expect(left({ solid: true })).toBe(6);
-  expect(left({ solid: true }, { solid: true })).toBe(4);
+  // Vehicles stand close together, and each is to be told whole.
+  expect(left({ solid: true }, { solid: true })).toBe(6);
+  expect(left({}, { solid: true })).toBe(6);
   // What is parked is on the ground, whoever is over it.
   expect(left({}, { stands: true })).toBe(6);
+});
+
+it('has the blinker of a vehicle give way to whoever is beside it, never the other way round', () => {
+  const stamp = artStamp([
+    ['###', 'ppp'],
+    ['  *', '  p'],
+  ]);
+  const cells = stamp.cells.slice();
+  const blinker = cells.findIndex((glyph, i) => !(i & 1) && glyph === 42 && !!cells[i + 1]);
+  [cells[blinker], cells[blinker + 1]] = [letter('*'), Role.signal];
+  const blinks = (y: number) =>
+    seen(mover(50, 40, { stamp: { ...stamp, cells }, solid: true }), mover(50, y, { solid: true })).map(({ length }) => length); // prettier-ignore
+  // Its blinker is where the other one is, or just clear of it.
+  expect(blinks(40 + box[1])).toEqual([3, 6]);
+  expect(blinks(40 + 2 * box[1])).toEqual([4, 6]);
 });
 
 it('has birds of a flock pass each other whole, but nobody else', () => {
