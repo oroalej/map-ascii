@@ -78,6 +78,7 @@ const NOTHING: Wild = {};
 
 export class Fishers implements Troop {
   readonly today = true;
+  readonly afloat = true;
   private readonly rivers = new Rivers();
   private readonly shore = new Shore();
   private readonly baths = new WallowSites();
@@ -203,10 +204,10 @@ export class Fishers implements Troop {
 
   /** Lets boats go that are out of sight, and finds others where the view has come to. */
   private lookRound(scene: WildScene, plan: Plan) {
-    const { bounds, time, agents, tiles } = scene;
-    if (this.shore.update(tiles)) {
+    const { bounds, time, agents, tiles, river } = scene;
+    if (this.shore.update(tiles, river)) {
       this.rivers.update(tiles);
-      this.baths.update(tiles);
+      this.baths.update(tiles, river);
       // Where there was none before there may be a river now.
       for (const [key, spot] of this.cells) if (!spot) this.cells.delete(key);
       this.settled = false;
