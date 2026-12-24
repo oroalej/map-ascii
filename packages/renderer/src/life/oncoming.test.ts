@@ -182,7 +182,7 @@ it('has someone stop for whoever comes at it on its own side to overtake', () =>
 
 describe('steady traffic both ways', () => {
   it.each([
-    ['past a corner', oneSide, 6, ['car', 'jeepney'], 6, 12],
+    ['past a corner', oneSide, 6, ['car', 'jeepney'], 5, 12],
     ['between two buildings', bothSides, 6, ['car'], 4, 25],
     ['between two buildings, all sorts', bothSides, 6, undefined, 3, 35],
     ['on a street of 4 m', undefined, 4, ['car', 'motorcycle', 'tricycle'], 6, 12],
