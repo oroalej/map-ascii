@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { metersPerUnit } from '../raster/geometry';
+import { metersPerUnit, tileToLngLat } from '../raster/geometry';
 import type { Flood } from './flood';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { MomentOptions } from './moments-host';
@@ -88,6 +88,17 @@ it('shuts no street that is too narrow to get past it', () => {
   wait(s);
   s.add(2);
   expect(s.until(() => stalled(s), 10)).toBe(Infinity);
+});
+
+it('shuts no lane that two ways take turns in', () => {
+  const s = street();
+  const { x, y } = point(34);
+  const at = tileToLngLat(tile, { x, y });
+  s.world.narrows.set('x', [{ id: 'x', at, heading: [1, 0], length: 12, across: [0.6, 4] }]);
+  wait(s);
+  expect(s.world.narrows.get('x')?.placed).toBe(true);
+  s.add(2);
+  expect(s.until(() => stalled(s), 20)).toBe(Infinity);
 });
 
 it('is never pushed to where it is deeper', () => {

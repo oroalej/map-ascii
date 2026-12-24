@@ -15,6 +15,7 @@ import {
 } from '@atlas/shared';
 import { tileInView, type LifeViewContext } from './births';
 import { complete } from './cooperate';
+import { WADE } from './flood';
 import { NARROWS, type Narrow, type Narrows, type NarrowState } from './narrows';
 import { walkFlap, type PersonLook } from './people';
 import type { LngLatBounds } from './procession';
@@ -211,6 +212,8 @@ class Crew {
   private readonly pit: { from: number; to: number; middle: number; lane: number; width: number };
   private readonly hands: Hand[] = [];
   private readonly roller: { at: number; lane: number; passes: number; runs: boolean };
+  /** The street is under water here: then they wait at the curb, as in the rain. */
+  private wet = false;
 
   constructor(
     readonly site: RepairSite,
@@ -260,7 +263,10 @@ class Crew {
     return [...digs, { at: [along, across], faces: out ? AHEAD : BACK, work: 'drill' }];
   }
 
-  step(dt: number, progress: Progress, time: number, rains: boolean) {
+  step(dt: number, progress: Progress, time: number, pours: boolean) {
+    const { life, site } = this;
+    this.wet = (life.wading?.depth(site.x, site.y) ?? 0) > WADE.wet;
+    const rains = pours || this.wet;
     const tasks = this.tasks(progress, time, rains);
     const jobs = TURNS[Math.floor(time / REPAIR.shift) % TURNS.length]!;
     jobs.forEach((job, i) => {
@@ -376,6 +382,8 @@ class Crew {
     return {
       ...{ ...place, kind: 'person', flap, people: [look], fieldLabel, stays: true },
       ...(work && { work }),
+      // It stands as high round them as round anyone else in the street.
+      ...(this.wet && { speed: 0 }),
     };
   }
 }
@@ -404,7 +412,8 @@ type Plan = {
   asphalt: { key?: string; patches: ({ laid: Laid } & ReturnType<typeof asphaltOver>)[] };
 };
 
-const OWNER = 'repairs';
+/** Whose narrows theirs are (narrows.ts). */
+export const REPAIRS = 'repairs';
 export class RoadRepair {
   /** By tile, each of those that decide. */
   private readonly plans = new Map<string, Plan>();
@@ -539,7 +548,7 @@ export class RoadRepair {
     const fenced = narrows.map(({ id }) => id).join();
     if (fenced === this.fenced) return;
     this.fenced = fenced;
-    this.world.narrows.set(OWNER, narrows);
+    this.world.narrows.set(REPAIRS, narrows);
   }
 
   show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
@@ -586,6 +595,6 @@ export class RoadRepair {
     this.crews.clear();
     // Whoever looks at another year doesn't see the last ones go round it.
     this.fenced = '';
-    this.world.narrows.drop(OWNER);
+    this.world.narrows.drop(REPAIRS);
   }
 }

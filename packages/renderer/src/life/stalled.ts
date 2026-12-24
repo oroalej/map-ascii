@@ -284,6 +284,8 @@ export class StalledCars {
         const depth = wading.depth(mover.x, mover.y);
         if (depth < (wanted ? STALLED.thin : STALLED.deep[0]) || depth > STALLED.deep[1]) continue;
         if (life.geo.widths[mover.line]! < STALLED.wide) continue;
+        // Nor where the two ways have to take turns already.
+        if (life.narrows?.ahead(mover)) continue;
         const { shore, room } = wading.ahead(mover, STALLED.shallow, most, STALLED.clear);
         const way = Math.max(least, shore ?? STALLED.otherwise);
         if (shore === undefined) {

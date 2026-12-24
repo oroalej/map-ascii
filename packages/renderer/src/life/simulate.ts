@@ -36,6 +36,7 @@ import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import { Branches, type FallenBranch } from './branches';
 import { RescueBoat, type RescueLook } from './rescue-boat';
+import { REPAIRS } from './road-repair';
 import { StalledCars, type Engine } from './stalled';
 import { groundFor } from './branch-spots';
 import { LineRepair, type Boom } from './line-repair';
@@ -10759,6 +10760,8 @@ export type VisibleAgent = {
   dropped?: [number, number];
   /** People with a bag of garbage for the truck. */
   bag?: true;
+  /** People who wave for the rescue boat. */
+  hails?: true;
   /** One of a crew at work on the street: what they do there, and what a flagger shows. */
   work?: StreetWork;
   /** What lies or stands about where the street is dug up, with `prop: 'works'`. */
@@ -11916,6 +11919,7 @@ export class LifeWorld {
         life.present < NARROWS.unseen ||
         (!!this.viewContext && outsideView(life, [body], this.viewContext, 0)),
       leaps: !!this.works?.leaps,
+      afloat: (life, at, reach) => this.rescue.near(life, at, reach),
       drop: (life, m) => {
         if (this.inspection?.held(m) || this.inspection?.follows(m)) return;
         drop(life, m);
@@ -12146,7 +12150,7 @@ export class LifeWorld {
   private readonly rescue: RescueBoat = new RescueBoat({
     ...this.onFoot,
     tiles: () => this.tiles.values(),
-    fallen: (life) => this.branches.lying(life),
+    fallen: (life) => [...this.branches.lying(life), ...this.narrows.closed(life, REPAIRS)],
     out: (life, m) => life.visibleMover(m, this.lastLevels, this.lastCrowd),
     outings: this.outings,
     voices: this.voices,

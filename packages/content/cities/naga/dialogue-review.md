@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 139 entries: 104 short, fictional ordinary scenes in 15 categories (42 one-speaker utterances and 62 exchanges), six sourced event cheer utterances, 21 peddler calls and eight lines for the street works. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 144 entries: 104 short, fictional ordinary scenes in 15 categories (42 one-speaker utterances and 62 exchanges), six sourced event cheer utterances, 21 peddler calls, eight lines for the street works and five for a storm. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 

@@ -109,6 +109,7 @@ export type SoundingAgent = Pick<
   | 'emoji'
   | 'rider'
   | 'bag'
+  | 'hails'
   | 'work'
   | 'works'
   | 'builds'
