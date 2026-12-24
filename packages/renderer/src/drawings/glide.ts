@@ -11,6 +11,7 @@
 import { createTexture, type GL } from '../gpu';
 import type { VisibleAgent } from '../life/simulate';
 import { optionalProgram, type LinkQueue } from '../optional-programs';
+import { letter } from '../shaders/drawings';
 import { glideFragment, glideVertex, SLACK } from '../shaders/drawings/glide';
 import { Role, type Stamp } from './stamps';
 
@@ -60,6 +61,8 @@ const MARGIN = 1 << 30;
 let into = new Float64Array(512);
 /** What `hide` found: a byte a character of those that somebody is in front of. */
 let hidden = new Uint8Array(4 * TRAY);
+/** What a blinker beside a vehicle is drawn with (stamps.ts `lamped`). */
+const BLINKER = letter('*');
 /**
  * Whether it shines and has no margin: a bird of the flock at sunset (wildlife/swallows.ts), a star round
  * someone dizzy. They pass each other whole: with hundreds of them, each on its own way, there would
@@ -105,11 +108,12 @@ export function hide(
         if (!who || other === one) continue;
         const offX = Math.abs(dx * w + into[other * 2]! - into[one * 2]!),
           offY = Math.abs(dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!);
-        // A margin hides what has its middle in it, but nobody beside a vehicle.
+        // A margin hides what has its middle in it, but nobody beside a vehicle, nor the vehicle beside
+        // someone: only a character that is on another gives way there.
         // A vehicle blanks what is under its characters (shaders/drawings/glide.ts `u_over`).
         const blanks = movers[other]!.solid && !movers[other]!.stands;
         if (who & MARGIN) {
-          if (offX * 2 < w && offY * 2 < h && (movers[one]!.solid || !movers[other]!.solid))
+          if (offX * 2 < w && offY * 2 < h && !movers[one]!.solid && !movers[other]!.solid)
             return true;
         } else if (
           offX < (blanks ? nearX : mostX) &&
@@ -121,6 +125,22 @@ export function hide(
     return false;
   };
 
+  /** Hides one of the characters of a mover. */
+  const put = (one: number, at: number) => {
+    const { cols, rows } = movers[one]!.stamp;
+    if (starts[one]! < 0) {
+      starts[one] = used;
+      used += cols * rows;
+      if (used > hidden.length) {
+        const less = hidden;
+        (hidden = new Uint8Array(rowsOf(used) * 2 * TRAY)).set(less);
+      }
+      hidden.fill(0, starts[one], used);
+    }
+    hidden[starts[one]! + at] = 255;
+  };
+  /** The blinkers beside those near somebody: whose, which character, and its column and row. */
+  const blinkers: number[] = [];
   for (const [one, { stamp, x, y, bare, stands }] of movers.entries()) {
     const { cols, rows, cells } = stamp;
     const [col, row] = [Math.floor(x / w), Math.floor(y / h)];
@@ -128,31 +148,28 @@ export function hide(
     into[one * 2 + 1] = y - row * h;
     // Most have nobody near them.
     const crowded = !stands && met(col, row, col + cols + 1, row + rows + 1);
-    let start = -1;
+    starts[one] = -1;
     for (let at = 0; at < cols * rows; at++) {
       const role = cells[at * 2 + 1]!;
       const c = col + (at % cols) + 1,
         r = row + Math.floor(at / cols) + 1;
       if (role === Role.none || c < 0 || r < 0 || c >= across || r >= down) continue;
       // The road lit up by a brake lamp has a character too.
-      if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) {
-        if (start < 0) {
-          start = used;
-          used += cols * rows;
-          if (used > hidden.length) {
-            const less = hidden;
-            (hidden = new Uint8Array(rowsOf(used) * 2 * TRAY)).set(less);
-          }
-          hidden.fill(0, start, used);
-        }
-        hidden[start + at] = 255;
+      // A blinker beside someone gives way to all, also to those behind them.
+      if (role === Role.signal && cells[at * 2] === BLINKER) {
+        if (!stands) blinkers.push(one, at, c, r);
+      } else if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) {
+        put(one, at);
       } else if (role > Role.clear) {
         // Whoever is in front hides the character on the next line as well.
         const who = board[r * across + c]!;
         if (!who || who & MARGIN) board[r * across + c] = one + 1;
       } else if (!bare) board[r * across + c] ||= (one + 1) | MARGIN;
     }
-    starts[one] = start;
+  }
+  for (let i = 0; i < blinkers.length; i += 4) {
+    const [one, at, c, r] = blinkers.slice(i, i + 4) as [number, number, number, number];
+    if (behind(one, c, r)) put(one, at);
   }
   return hidden.subarray(0, rowsOf(used) * TRAY);
 }
