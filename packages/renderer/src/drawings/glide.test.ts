@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { GL } from '../gpu';
 import { DIMS, SLACK } from '../shaders/drawings/glide';
 import { hide, pack, readyTray, TRAY, type Mover } from './glide';
-import { artStamp, isBlinker, lamped, Role } from './stamps';
+import { artStamp, isBlinker, lamped, Role, toLetters } from './stamps';
 
 const box = [7, 12] as const;
 const slots = [40, 20] as const;
@@ -80,6 +80,7 @@ it("has a margin hide only those that are no vehicle's neighbors, and none if it
 
 it('has whoever stands beside a car over its blinkers, which are over any ripple', () => {
   const stamp = lamped(block, 0, box[1] / box[0], { left: true, right: true, ends: 2 });
+  toLetters(stamp.cells);
   const lit = Array.from({ length: stamp.cols * stamp.rows }, (_, at) => at).filter((at) => isBlinker(stamp, at)); // prettier-ignore
   expect(lit).toHaveLength(4);
   const car = mover(140, 120, { stamp, solid: true });

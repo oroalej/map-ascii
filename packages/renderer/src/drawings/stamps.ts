@@ -12,6 +12,7 @@ import type { BirdSpecies } from '../life/birds';
 import { isEmergencyCraft } from '../life/emergency';
 import type { CarrierFigure, PersonFigure } from '../life/people';
 import { VEHICLES, type CraftType, type PeddlerCraft } from '../life/vehicles';
+import { letter } from '../shaders/drawings';
 import { ANIMALS } from './figures/animals';
 import { PEOPLE } from './figures/people';
 import { RIDES } from './figures/rides';
@@ -597,8 +598,13 @@ export type Lamps = {
   tails?: 0 | 1 | 2;
   brake?: boolean;
 };
-/** What a blinker beside a vehicle is drawn with, and whether a character of a stamp is one. */
-const BLINKER = 42;
+/** Turns the characters of a stamp into their places among the map's, as the sheet has them. */
+export function toLetters(cells: Uint8Array): void {
+  for (let i = 0; i < cells.length; i += 2)
+    if (cells[i + 1]) cells[i] = letter(String.fromCharCode(cells[i]!));
+}
+/** What a blinker beside a vehicle is drawn with, and whether a character on the sheet is one. */
+const BLINKER = letter('*');
 export const isBlinker = ({ cells }: Stamp, at: number) =>
   cells[at * 2] === BLINKER && cells[at * 2 + 1] === Role.signal;
 /**
@@ -691,7 +697,7 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       cells[nearest(body, front, side < 0 ? left : right) * 2 + 1] = Role.signal;
     for (const u of [front - inset, rear + inset].slice(0, lamps.ends)) {
       const at = nearest(beside, u, side < 0 ? left - step : right + step);
-      cells[at * 2] = BLINKER;
+      cells[at * 2] = 42;
       cells[at * 2 + 1] = Role.signal;
       for (let dy = -1; dy <= 1; dy++)
         for (let dx = -1; dx <= 1; dx++) {
