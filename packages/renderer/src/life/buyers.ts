@@ -10,9 +10,15 @@ import { hotAt, MAX_TILE_AGENTS } from './config';
 import { FreeGround } from './free-ground';
 import { steerGatherer, turnToward } from './gatherer-motion';
 import { bodiesOverlap, type Body, type Point } from './occupancy';
-import { peddlerBodies, type PeddlerOwner, type PeddlerSignals, type Stand } from './peddlers';
+import {
+  parasolBody,
+  peddlerBodies,
+  type PeddlerOwner,
+  type PeddlerSignals,
+  type Stand,
+} from './peddlers';
 import { SHIRT_PAINTS, UMBRELLA_PAINTS } from './people';
-import { between, random } from './random';
+import { between, random, sample } from './random';
 import type { Gatherer, Mover, TileLife } from './simulate';
 import { doorsNear } from './street-doors';
 
@@ -53,6 +59,9 @@ export const BUYERS = {
   /** One is served in this many s; then they stay so long, happy, before they go. */
   serve: [2, 4],
   enjoy: [6, 12],
+  /** This share of the children drop their ice cream after so many s, once a round, so far before
+   * them, m, and get another one. */
+  drop: { share: 0.125, after: 3, ahead: 1.1 },
   /** The vendor waits this long for those who hurry over, s, longer for those who walk, and for a
    * moment once the last has left. */
   patience: 40,
@@ -68,7 +77,11 @@ export const BUYERS = {
 } as const;
 
 /** What someone who comes for something to eat has to do with it (`Gatherer.buys`). */
-export type Buying = { holds?: PeddlerServing };
+export type Buying = {
+  holds?: PeddlerServing;
+  /** Where the ice cream lies that they dropped, in units of the tile. */
+  dropped?: Point;
+};
 
 type Guest = {
   life: TileLife;
@@ -83,8 +96,9 @@ type Guest = {
   /** Whoever was walking by, as they were. */
   walker?: Mover;
   arrived: number;
-  /** Seconds left with what they got. */
+  /** Seconds left with what they got, and until they drop it. */
   enjoys?: number;
+  drops?: number;
   /** The least they still had to walk to the next corner, m, and for how long that hasn't changed, s. */
   least: number;
   stuck: number;
@@ -112,6 +126,7 @@ type Round = {
   since: number;
   comers?: Comer[];
   arrivals: number;
+  dropped?: true;
   serving?: { guest: Guest; left: number };
   /** When the vendor called again, with nobody there, and until when they still stay. */
   again?: number;
@@ -187,15 +202,18 @@ export class Buyers {
     if (this.rounds.has(owner) || !owner.config.serves || owner.leaving) return false;
     const { world } = this;
     const fixed = world.fixed(life, owner);
-    const { route } = owner;
+    const { route, config } = owner;
     let best: { at: Point; distance: number; spots: Point[]; clear: (at: Point) => boolean };
     for (const ahead of stops) {
       const distance = owner.distance + ahead * owner.dir;
       if (ahead && (distance < 0 || distance > route.length)) break;
       const at = { x: route.a.x + route.hx * distance, y: route.a.y + route.hy * distance };
-      const taken = [...fixed, ...peddlerBodies(owner.config.prop, at, owner.hx, owner.hy)].filter(
-        (body) => dist(body, at) < BUYERS.reach + body.length,
-      );
+      const taken = [
+        ...fixed,
+        ...peddlerBodies(config.prop, at, owner.hx, owner.hy),
+        // Nobody is to be seen under it.
+        ...(config.parasol ? [parasolBody(at, owner.hx, owner.hy)] : []),
+      ].filter((body) => dist(body, at) < BUYERS.reach + body.length);
       const clear = (p: Point) => {
         const body = { ...p, hx: 1, hy: 0, length: 1, width: 1 };
         return !taken.some((other) => bodiesOverlap(body, other, 0.05)) && world.open(life, p);
@@ -273,6 +291,7 @@ export class Buyers {
       this.nobody(round);
       return;
     }
+    const child = (guest: Guest) => Number(guest.person.walker.figure === 'child');
     const { serving } = round;
     if (serving && (serving.left -= dt) <= 0) {
       const { person } = serving.guest;
@@ -281,6 +300,10 @@ export class Buyers {
         person.buys!.holds = owner.config.serves!;
         serving.guest.enjoys = between(round.rng, BUYERS.enjoy);
         this.world.feel(round.life, person, round.rng() < 0.6 ? 'yummy' : 'happy');
+        if (person.buys!.holds === 'cone' && child(serving.guest) && !round.dropped) {
+          const drops = sample(owner.seed ^ owner.callToken, serving.guest.arrived, 41);
+          if (drops < BUYERS.drop.share) serving.guest.drops = BUYERS.drop.after;
+        }
       }
       round.serving = undefined;
     }
@@ -290,7 +313,6 @@ export class Buyers {
       round.comers = [];
       for (const guest of about) if (guest.goes) this.sendBack(guest);
     }
-    const child = (guest: Guest) => Number(guest.person.walker.figure === 'child');
     const [next] = about
       .filter(({ goes, person }) => !goes && !person.buys!.holds)
       .sort((a, b) => child(b) - child(a) || a.arrived - b.arrived);
@@ -298,6 +320,17 @@ export class Buyers {
     // The pointer may hold one of them there for as long as it likes.
     else if ((!about.length && !round.comers.length) || round.since > 2 * patience)
       this.moveOn(round);
+  }
+
+  /** Down it goes; and the vendor has another one for them before anybody else gets theirs. */
+  private drop(guest: Guest) {
+    const { life, person, round } = guest;
+    const ahead = BUYERS.drop.ahead * life.perMeter;
+    person.buys = { dropped: { x: person.x + person.hx * ahead, y: person.y + person.hy * ahead } };
+    guest.drops = guest.enjoys = undefined;
+    guest.arrived = 0;
+    round.dropped = true;
+    this.world.feel(life, person, 'crying');
   }
 
   /** Nobody lives or walks near: another call, a shrug, and on. */
@@ -467,6 +500,7 @@ export class Buyers {
     if (!guest.goes) {
       person.pause = 1;
       this.face(guest, dt, guard);
+      if (guest.drops !== undefined && (guest.drops -= dt) <= 0) this.drop(guest);
       if (guest.enjoys !== undefined && ((guest.enjoys -= dt) <= 0 || wet)) this.sendBack(guest);
       return;
     }

@@ -69,6 +69,8 @@ export const Role = {
   eyes: 30,
   /** What a vendor sold them, in one of `SERVED_COLORS`. */
   food: 31,
+  /** Ground in the light of a lamp, from its paint close by to its second color: a digit, 9 at the lamp. */
+  pool: 32,
 } as const;
 export type Role = number;
 
@@ -375,6 +377,7 @@ const ROLES: Readonly<Record<string, Role>> = {
   u: Role.under,
   G: Role.glow,
   e: Role.food,
+  o: Role.pool,
   // Takes away what is under it, whatever its character (`layered`).
   x: Role.clear,
 };

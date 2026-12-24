@@ -10428,12 +10428,15 @@ export type VisibleAgent = {
     prop: PeddlerProp;
     parasol: number;
     lamp: number;
+    steams?: true;
     /** How often they have called so far, and while they sell in one place, to how many. */
     calls?: number;
     stand?: { ready: boolean; served: number; serves?: PeddlerServing };
   };
   /** What someone who bought from a vendor has in their hand. */
   holds?: PeddlerServing;
+  /** Where the ice cream lies that they dropped. */
+  dropped?: [number, number];
   beacon?: Beacon;
   /** Source provenance, stable through holds; only ordinary mapped person movers set this. */
   mappedPersonMover?: boolean;
@@ -16062,6 +16065,7 @@ export class LifeWorld {
               ...(g.seasonal && { season: g.seasonal }),
               people: [look],
               ...(g.buys?.holds && { holds: g.buys.holds }),
+              ...(g.buys?.dropped && { dropped: at(g.buys.dropped.x, g.buys.dropped.y) }),
               ...(!liftable(g) && { stays: true }),
               ...this.blown?.look(g, this.clock),
             };

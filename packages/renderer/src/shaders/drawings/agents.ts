@@ -29,6 +29,8 @@ export const Flag = {
   candle: 1 << 13,
   /** The ground is not cleared around it. */
   bare: 1 << 18,
+  /** It is up where the eaves are: of what covers the ground, only leaves are over it. */
+  high: 1 << 19,
   /**
    * The color of its beacon's two halves, two bits each: dark, red, blue or white. Of a person, which
    * of `SERVED_COLORS` what they hold has.
@@ -123,7 +125,7 @@ void main() {
   if ((v_flags & ${Flag.whole}) != 0) {
     // Its middle, or either side of it where that is between two characters.
     vec2 e = vec2(0.4 * u_box.x, 0.0);
-    gone = (v_flags & ${CellBit.bird}) == 0 && (shaded(stands - e) || shaded(stands + e) || !shown(${subAt('stands')}, v_flags & ${bits}));
+    gone = (v_flags & ${CellBit.bird}) == 0 && (shaded(stands - e) || shaded(stands + e) || ((v_flags & ${Flag.high}) == 0 && !shown(${subAt('stands')}, v_flags & ${bits})));
   }
   vec2 at = to + vec2(gl_VertexID & 1, gl_VertexID >> 1) * a_stamp.zw;
   gl_Position = gone ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
@@ -176,7 +178,7 @@ void main() {
   vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;
   if ((v_flags & ${CellBit.bird}) == 0) {
-    if (shaded(at) || ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits}))) discard;
+    if (shaded(at) || ((v_flags & ${Flag.high}) == 0 && ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits})))) discard;
   }
   float night = darkness();
   // Lamps come on with the dusk, and in the rain.
@@ -220,6 +222,13 @@ void main() {
   else if (role == ${Role.brake}) glow = color = ${asVec3(BRAKE_COLOR.lamp)};
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.eyes}) glow = color = v_accent;
+  else if (role == ${Role.pool}) {
+    // Each character of the ground keeps its own as the light goes by, and some of them none.
+    float at = restless(0.0), near = float(glyph - ${letter('0')}) / 9.0;
+    if (lamps < 0.05 || at > 0.45 + 0.5 * near) discard;
+    glyph = at < 0.3 * near ? ${letter('+')} : at < 0.75 * near ? ${letter(':')} : ${letter('.')};
+    glow = color = mix(v_accent, v_paint, near) * lamps;
+  }
   else if (role == ${Role.food}) color = served[(v_flags >> ${Flag.beacon}) & 15];
   else if (role == ${Role.clear}) {
     // The road behind a brake lamp, red in the dark.

@@ -40,6 +40,21 @@ it('opens carriers and cart parasols in light rain, folds in gusts, and forbids 
     expect(population.owners).toHaveLength(0);
   }
 });
+it('opens the big parasol of a cart that has one against a high sun, and stays out in it', () => {
+  const sunny = (sunAltitude: number, over = {}) => {
+    const { population, owner } = fixture('shade', 'box-cart');
+    // Nobody else has theirs open.
+    expect(owner.umbrellaRank).toBe(1);
+    owner.config = { ...owner.config, parasol: true };
+    const env = { ...peddlerWeather, minutes: 780, sunAltitude, ...over };
+    for (let i = 0; i < 90; i++) population.step(1, env, 0);
+    expect(owner.shaded).toBe(false);
+    return population.visible(owner, env).peddler!.parasol;
+  };
+  expect(sunny(60)).toBe(1);
+  expect(sunny(20)).toBe(0);
+  expect(sunny(60, { windPreset: 'gusty' })).toBe(0);
+});
 it('takes a separate mapped shelter visit, then releases once with a clearing token', () => {
   const { population, owner } = fixture('shelter');
   for (let i = 0; i < 60; i++) population.step(1, { ...peddlerWeather, rain: 0.7, wet: true }, 0);

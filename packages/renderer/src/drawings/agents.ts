@@ -206,6 +206,31 @@ const CART_ROOM = [
   [1, 1],
   [1, 1],
 ] as const;
+/** Under the noon sun it is a warm yellow (theme.ts `noon`). */
+const MANGO = 0xff9c2e;
+/**
+ * A cart's parasol: how far ahead of the vendor its middle is, as `CART_ROOM` has it, so that it covers
+ * neither them nor all of the cart; and the pairs of colors it comes in.
+ */
+const PARASOL = {
+  room: [[8.5, 5.5], [5.5, 4.5], [4, 2.5], [1, 1]], // prettier-ignore
+  colors: [[0xff2a36, MANGO], [0x1f8cff, MANGO], [0xff3f9a, 0x3fd08c]], // prettier-ignore
+} as const;
+/** The light round a vendor's lamp: how far it falls, m, and how many characters across and down at least. */
+const LAMPLIGHT = { reach: 4.2, least: [13, 7], colors: [0xffd98a, 0xb06a24] } as const;
+/**
+ * What steams from a vendor's goods: how many wisps at a time, and while they serve; for how long, s;
+ * how many characters they get in still air, and how many more in a wind of strength 1 or above.
+ */
+const STEAM = {
+  wisps: [3, 5],
+  life: 2.6,
+  drift: [3, 6],
+  marks: ["'", '~', '~', ',', '.'],
+  colors: [0xe9eef2, 0x4c5258],
+  /** Where the goods are, in characters to the vendor's right, and ahead once they are set down. */
+  from: [[4, 3], [3, 2], [2, 2]], // prettier-ignore
+} as const;
 /** What a procession carries (life/procession-glyphs.ts). */
 const PROPS: Readonly<Record<string, FigureName>> = {
   [ProcessionGlyph.andas]: 'andas',
@@ -1405,6 +1430,48 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     }
   };
 
+  /** The ground round a vendor's lamp: it lies on the map's own characters, under everybody. */
+  const lamplight = (x: number, y: number, glow: number) => {
+    const [cols, rows] = [wide, tall].map(
+      (size, i) => Math.max(LAMPLIGHT.least[i]!, Math.round((2 * LAMPLIGHT.reach) / size)) | 1,
+    ) as [number, number];
+    const before = [flags, standing, glides] as const;
+    flags = CellBit.person | CellBit.vehicle | Flag.bare | (flags & Flag.held);
+    standing = below = flat = true;
+    glides = false;
+    const [near, far] = LAMPLIGHT.colors.map((color) => mixed(0, color, glow));
+    add(`pool${cols}x${rows}`, () => pool(cols, rows), x, y, near!, far!, far!);
+    [flags, standing, glides] = before;
+    below = flat = false;
+  };
+  /** What rises from a vendor's buckets or basket, and goes with the wind. */
+  const steam = (agent: VisibleAgent, x: number, y: number) => {
+    const { prop, stand } = agent.peddler!;
+    const { dir, strength } = frame.weather.wind ?? { dir: [1, 0], strength: 0 };
+    const [cols, rows] = STEAM.from[size]!;
+    const far = Math.hypot(fx, fy) || 1;
+    const reach = (x: number, y: number) =>
+      Math.min((cols * wide * far) / Math.abs(x), (rows * tall * far) / Math.abs(y));
+    const [right, ahead] = [reach(rx, ry), stand?.ready && prop !== 'basket' ? reach(fx, fy) : 0];
+    const wisps = STEAM.wisps[+!!stand?.ready]!;
+    const before = flags;
+    for (const side of prop === 'basket' ? [1] : [-1, 1])
+      for (let i = 0; i < wisps; i++) {
+        const turn = time / STEAM.life + ownOf(idOf(agent), 41 + side) + i / wisps;
+        const age = turn % 1;
+        const out = age * (STEAM.drift[0] + STEAM.drift[1] * Math.min(1, strength)) * box[0];
+        // It wavers as it goes, each its own way.
+        const aside = Math.sin(5 * age + 6 * sample(i, Math.floor(turn), 29)) * age * box[0];
+        mark(
+          STEAM.marks[Math.floor(age * STEAM.marks.length)]!,
+          x + rx * right * side + fx * ahead + dir[0] * out - dir[1] * aside,
+          y + ry * right * side + fy * ahead + dir[1] * out + dir[0] * aside,
+          mixed(...STEAM.colors, age),
+        );
+      }
+    flags = before;
+  };
+
   const one = (agent: VisibleAgent) => {
     // A street vendor or a kite that would be a mark among others is larger, to be told from afar.
     const own = size;
@@ -1513,22 +1580,26 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       return;
     }
     flags |= Flag.whole;
+    if (peddler?.lamp && !aloft && wide < SIZES[3]) lamplight(x, y, peddler.lamp);
     if (peddler && isPeddlerCart(peddler.prop)) {
       const far = Math.hypot(fx, fy) || 1;
-      const [cols, rows] = CART_ROOM[size]!;
-      const ahead = Math.max(
-        peddlerCartOffset(peddler.prop),
-        Math.min((cols * wide * far) / Math.abs(fx), (rows * tall * far) / Math.abs(fy)),
-      );
+      const least = peddlerCartOffset(peddler.prop);
+      const ahead = ([cols, rows]: readonly [number, number]) => {
+        const by = Math.max(
+          least,
+          Math.min((cols * wide * far) / Math.abs(fx), (rows * tall * far) / Math.abs(fy)),
+        );
+        return [x + fx * by, y + fy * by] as const;
+      };
       body = true;
-      const [cx, cy] = [x + fx * ahead, y + fy * ahead];
-      figure(peddler.prop, 0, cx, cy, paint, CREAM, 0, SERVED.cone[1]);
+      figure(peddler.prop, 0, ...ahead(CART_ROOM[size]!), paint, MANGO, 0, SERVED.cone[1]);
       if (peddler.parasol > 0.5) {
-        flags |= Flag.bare;
+        flags |= Flag.bare | Flag.high;
         riding = true;
-        figure('parasol', beat(agent, RATES.parasol), cx, cy, paint);
+        const [cloth, between] = PARASOL.colors[Math.floor(ownOf(idOf(agent), 27) * PARASOL.colors.length)]!; // prettier-ignore
+        figure('parasol', beat(agent, RATES.parasol), ...ahead(PARASOL.room[size]!), cloth, between); // prettier-ignore
         riding = false;
-        flags &= ~Flag.bare;
+        flags &= ~(Flag.bare | Flag.high);
       }
       body = false;
     }
@@ -1538,12 +1609,20 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     else if (agent.fowl) fowlLook(agent, agent.fowl, x, y);
     else if (agent.kite) kite(agent.kite, x, y, paint);
     else people(agent, x, y);
+    if (agent.dropped) {
+      const [scoop, ...colors] = SERVED.cone;
+      const of = Math.floor(ownOf(whoIs(agent, agent.people![0]!, 0), 8) * colors.length);
+      mark(scoop[0]!, ...pxOf(...agent.dropped), colors[of]!);
+    }
+    if (peddler?.steams && time && !aloft && wide < SIZES[2]) steam(agent, x, y);
   };
   /** Brackets round whom the camera follows, clear of what is drawn of them. */
   const bracket = (agent: VisibleAgent) => {
-    // Laid out once more, for its size only: without the drops its wheels throw up, or a hat ahead.
+    // Laid out once more, for its size only: without the drops its wheels throw up, a hat ahead, or
+    // the light and the steam round a vendor.
     const from = count;
-    one({ ...agent, speed: 0, hat: undefined });
+    const peddler = agent.peddler && { ...agent.peddler, lamp: 0, steams: undefined };
+    one({ ...agent, peddler, speed: 0, hat: undefined, dropped: undefined });
     let left = Infinity,
       right = -Infinity;
     for (let at = from * STRIDE; at < count * STRIDE; at += STRIDE) {
@@ -1791,6 +1870,18 @@ const shadow = (cols: number, rows: number): Stamp =>
     ['.', "'"].slice(0, rows).map((end) => {
       const line = cols > 2 ? end + ':'.repeat(cols - 2) + end : end.repeat(cols);
       return [line, 'p'.repeat(cols)];
+    }),
+  );
+
+/** Ground in the light of a lamp at its middle, the brighter the nearer (`Role.pool`). */
+const pool = (cols: number, rows: number): Stamp =>
+  artStamp(
+    Array.from({ length: rows }, (_, row) => {
+      const line = Array.from({ length: cols }, (_, col) => {
+        const out = Math.hypot((2 * col + 1) / cols - 1, (2 * row + 1) / rows - 1);
+        return out < 1 ? String(Math.floor(10 * (1 - out))) : ' ';
+      }).join('');
+      return [line, line.replace(/\d/g, 'o')];
     }),
   );
 
