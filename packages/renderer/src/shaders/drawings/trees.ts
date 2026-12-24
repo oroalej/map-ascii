@@ -282,7 +282,7 @@ void main() {
   if (u_tilt.z > 0.0 && u_grow < ${Grow.bushes} && !u_litter && u_petals <= 0.0) {
     // A tree leans whole, over its trunk. The height of those in a wood is a guess, by their crowns.
     if (high == 0.0) v_tree.y = high = clamp(2.4 * radius / u_perMeter, 4.0, 12.0);
-    v_rise = liftAt(trunk, high * ${CROWN});
+    v_rise = liftAt(trunk, raisedTree(high * ${CROWN}));
     vec2 rise = vec2(v_rise);
     v_trunk += rise;
     heart += rise;
@@ -412,7 +412,7 @@ bool trunkAt(vec4 seen, vec3 lamps) {
   if (x < -0.5 * u_box.x || x > long_ - v_tree.x * (v_form.x == ${Way.fronds} ? 0.3 : 0.8)) return false;
   way /= long_;
   int glyph = stroke(vec2(-way.y, way.x), dot(from, vec2(-way.y, way.x)), false);
-  if (glyph < 0 || behindHouse(ivec2(gl_FragCoord.xy), v_tree.y * ${CROWN} * x / long_)) return false;
+  if (glyph < 0 || behindHouse(ivec2(gl_FragCoord.xy), raisedTree(v_tree.y * ${CROWN}) * x / long_)) return false;
   // As its crown is, in the legend's focus.
   if (u_grow == ${Grow.mapped}) seen.a = float(u_held);
   put(glyph, dot(v_mid, vec3(1.0)) * vec3(0.5, 0.37, 0.26) * lamps, seen);
@@ -445,7 +445,7 @@ void main() {
   else {
     float roof = texelFetch(u_baseAttr, sub, 0).r * 255.0;
     if (u_over[above < 0 ? sign_ : above] == 2) discard;
-    if (u_tilt.z > 0.0 ? behindHouse(ivec2(gl_FragCoord.xy), v_tree.y) : u_over[ground] == 1 && roof > 0.0 && v_tree.y <= roof + 0.01) discard;
+    if (u_tilt.z > 0.0 ? behindHouse(ivec2(gl_FragCoord.xy), raisedTree(v_tree.y)) : u_over[ground] == 1 && roof > 0.0 && v_tree.y <= roof + 0.01) discard;
     if (v_rise != ivec2(0) && trunkAt(seen, lamplit(inCells, cell))) return;
   }
 

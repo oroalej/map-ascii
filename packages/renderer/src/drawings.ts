@@ -17,6 +17,7 @@ import {
   linkRoofs,
   linkTiltedRoofs,
   linkTiltedWalls,
+  linkFacades,
   linkWalls,
   looksOf,
 } from './drawings/roofs';
@@ -67,7 +68,8 @@ const GROUND: readonly Drawing[] = [
 /** The frame of a map whose buildings lean, once all that takes has linked. */
 const tilted = (...[gl, programs, targets, frame]: Parameters<Drawing>): DrawingFrame => {
   const ready =
-    frame.tilt && [linkTilt, linkTiltedRoofs, linkTiltedWalls].every((link) => link(gl, programs));
+    frame.tilt &&
+    [linkTilt, linkTiltedRoofs, linkTiltedWalls, linkFacades].every((link) => link(gl, programs));
   return ready
     ? {
         ...frame,

@@ -32,7 +32,7 @@ bool shaded(vec2 at) {
   return leaves(at) || (leaves(at - e) && leaves(at + e)) || (leaves(at - e.yx) && leaves(at + e.yx));
 }
 // Behind a building that leans over it (tilt.ts), as high up as it is.
-bool hidden(vec2 at, int flags) { return behindHouse(slotOf(at), (flags & ${HIGH}) != 0 ? ${EAVES}.0 : 0.0); }
+bool hidden(vec2 at, int flags) { return behindHouse(slotOf(at), (flags & ${HIGH}) != 0 ? raisedOf(${EAVES}.0) : 0.0); }
 bool roofed(ivec2 at) {
   int bits = u_bits[int(texelFetch(u_subClass, at, 0).r * 255.0 + 0.5)];
   return (bits & ${COVER}) != 0 && ((bits & ${CellBit.grounds}) == 0 || texelFetch(u_subAttr, at, 0).r > 0.0);

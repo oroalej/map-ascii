@@ -912,7 +912,7 @@ void draw(vec2 mid) {
 void main() {
   vec2 mid = middle();
   // A house may lean over what stands in the street, less often over what hangs across it.
-  if (behindHouse(ivec2(gl_FragCoord.xy), v_code.x == ${Mark.wire} ? ${OVER.wire}.0 : v_code.x == ${Mark.string} ? ${OVER.string}.0 : 0.0)) discard;
+  if (behindHouse(ivec2(gl_FragCoord.xy), v_code.x == ${Mark.wire} ? raisedOf(${OVER.wire}.0) : v_code.x == ${Mark.string} ? raisedOf(${OVER.string}.0) : 0.0)) discard;
   look(mid);
   draw(mid);
   if (drawn < 0) discard;

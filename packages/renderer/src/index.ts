@@ -35,6 +35,7 @@ import type {
   CameraState,
   RuntimeCityLife,
   ClimateConfig,
+  FacadeLook,
   DialogueCatalog,
   RuntimeDialogueCatalog,
   ProcessionRoute,
@@ -491,6 +492,8 @@ export type AtlasOptions = {
   traffic?: TrafficMix;
   /** The city's winds by season (its pack's `climate`); default: a breeze from the east. */
   climate?: ClimateConfig;
+  /** What some buildings' walls look like (its pack's `facades`), once the map is tilted. */
+  facades?: readonly FacadeLook[];
   /**
    * The city's IANA time zone (its pack's `timezone`), which its clock follows; default: the
    * sun's time at the middle of `bounds`.
@@ -4114,6 +4117,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 : undefined,
             species: species(),
             tilt: tiltOf(tilt, v),
+            facades: options.facades,
+            indexOf: source.indexOf.bind(source),
             time: reducedMotion ? 0 : time,
             focused: isFocused(focus),
             held: focus.mask,

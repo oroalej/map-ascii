@@ -175,6 +175,11 @@ City {                           // cities/<slug>/city.json
   open_buildings?: { min_confidence: number; offsets_m?: Record<string, [number, number]>; credit: string; source: string };
   building_heights?: { year: number; mistyped?: string[]; misread?: string[]; credit: string; source: string }; // 2016–2023
   canopy?: { min_height_m: number; credit: string; source: string }; // 2–20 m
+  // What some buildings' walls look like on the tilted map (SPEC.md §3 "Tilt"), at most 32. Colors are #rrggbb;
+  // `sign` is up to 12 capitals; `source` says who describes it or shows it. What is left out goes by class and height.
+  facades?: { building: string; name: string; color?: string; trim?: string; material?: 'plaster' | 'stone' | 'brick' | 'wood';
+    style?: 'house' | 'block' | 'balcony' | 'ribbon' | 'curtain' | 'blank' | 'school' | 'hospital' | 'church' | 'arcade' | 'hall';
+    storeys?: number; sign?: string; source: Source }[];
   region: { name: string; osm_relation?: string } | { bbox: [number, number, number, number]; include_boundary?: true };
   subdivision: { admin_level: number; label: LocalizedText };        // e.g. 10, "barangay"
   languages: string[];           // extra content languages besides "en", e.g. ["fil", "bcl"]

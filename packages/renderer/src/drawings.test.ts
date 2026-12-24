@@ -34,7 +34,7 @@ const asked = (zoom: number, { failed = '', pending = '', streets = true } = {})
   linkDrawings(gl, {} as Programs, camera(zoom), streets);
   return names;
 };
-const LEANING = ['ascii-tilt', 'ascii-roofs-tilted', 'ascii-walls-tilted'];
+const LEANING = ['ascii-tilt', 'ascii-roofs-tilted', 'ascii-walls-tilted', 'ascii-facades'];
 beforeEach(() => vi.clearAllMocks());
 
 it('asks for the streets, the trees, the roofs and whoever moves, in that order', () => {
@@ -71,7 +71,7 @@ it('leans nothing until all that takes has linked, and asks for none of it while
   };
   const tilt = { middle: [700, 450], each: 0.01 } as const;
   expect(drawn().filter((name) => name.includes('tilt'))).toEqual([]);
-  for (const linked of [[], ['ascii-tilt'], ['ascii-tilt', 'ascii-roofs-tilted']]) {
+  for (const linked of LEANING.map((_, i) => LEANING.slice(0, i))) {
     const names = drawn(tilt, linked);
     expect(names.slice(0, linked.length + 1)).toEqual(LEANING.slice(0, linked.length + 1));
     // The roofs are drawn as they are without.

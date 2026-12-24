@@ -1,6 +1,6 @@
 'use client';
 
-import type { ClimateConfig, TrafficMix } from '@atlas/shared';
+import type { ClimateConfig, FacadeLook, TrafficMix } from '@atlas/shared';
 import { SPEECH_ZOOM, EMOJI_ZOOM } from '@atlas/shared';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useUiStore } from '@/state/ui';
@@ -78,6 +78,8 @@ export type CityAtlasProps = {
   traffic?: TrafficMix | undefined;
   /** The winds by season (the city pack's `climate`). */
   climate?: ClimateConfig | undefined;
+  /** What some buildings' walls look like (the city pack's `facades`). */
+  facades?: readonly FacadeLook[] | undefined;
   /** The city's IANA time zone (the city pack's `timezone`). */
   timezone?: string | undefined;
   /** Lossless gzip/base64 transport for the existing runtime Life and dialogue objects. */
@@ -99,6 +101,7 @@ export function CityAtlas({
   subdivisionLabel,
   traffic,
   climate,
+  facades,
   timezone,
   runtimeGzip,
   sidewalksDerived = true,
@@ -188,6 +191,7 @@ export function CityAtlas({
         subdivisionLabel={subdivisionLabel}
         traffic={traffic}
         climate={climate}
+        facades={facades}
         timezone={timezone}
         cityLife={cityLife}
         dialogue={dialogue}

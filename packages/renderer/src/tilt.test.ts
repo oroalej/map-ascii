@@ -4,8 +4,8 @@ import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { View } from './grid';
 import type { Readback } from './readback';
-import { Shown, SHOWN } from './shaders/tilt';
-import { liftOf, seenAt, TILT, tiltOf, type Tilt } from './tilt';
+import { HIGH, Shown, SHOWN } from './shaders/tilt';
+import { liftOf, raisedOf, seenAt, TILT, tiltOf, type Tilt } from './tilt';
 import { TiltRead } from './tilt-read';
 
 const texture = vi.hoisted(() => ({ framebuffer: {}, there: true }));
@@ -34,12 +34,24 @@ describe('the tilt of a view', () => {
     expect(y).toBeLessThan(0);
     expect(liftOf(tilt, [1600, 250], 10)[0]).toBeGreaterThan(x);
     expect(liftOf(tilt, [1200, 250], 20)[0]).toBeGreaterThan(x);
-    expect(liftOf(tilt, [1200, 250], 200)).toEqual(liftOf(tilt, [1200, 250], TILT.tallest));
     const out = TILT.most / (1 - TILT.most);
     expect(liftOf({ ...tilt, each: 1 }, [1200, 450], 40)[0]).toBeCloseTo(400 * out);
     expect(seenAt(tilt, [1200, 250], 10)).toEqual([1200 + x, 250 + y]);
     for (const flat of [seenAt(undefined, [1200, 250], 10), seenAt(tilt, [1200, 250])])
       expect(flat).toEqual([1200, 250]);
+  });
+
+  it('counts a house as higher than it is, a tower less so, and none as lower than a lower one', () => {
+    // Room for a door and a window on a house of 4 m, and no tower across the block behind it.
+    expect(raisedOf(4)).toBeGreaterThan(12);
+    expect(raisedOf(30)).toBeLessThan(60);
+    const heights = Array.from({ length: 60 }, (_, i) => raisedOf(i / 2));
+    expect(heights[0]).toBe(0);
+    heights.slice(1).forEach((of, i) => expect(of).toBeGreaterThan(heights[i]!));
+    expect(raisedOf(200)).toBe(raisedOf(TILT.tallest));
+    // They fit in a byte of the picture of what each character shows, and a tree's too.
+    for (const most of [raisedOf(TILT.tallest), TILT.relief * TILT.tallest])
+      expect(most * HIGH).toBeLessThan(255);
   });
 
   it('comes back from where a roof is seen to where it stands, by as many characters', () => {
@@ -48,9 +60,10 @@ describe('the tilt of a view', () => {
     for (const height of [1, 3, 6.5, 14, 33, 60])
       for (let x = 7; x < 1600; x += 61)
         for (let y = 11; y < 900; y += 47) {
-          const by = liftOf(tilt, [x, y], height).map((at, i) => Math.floor(at / box[i]! + 0.5));
+          const raised = raisedOf(height);
+          const by = liftOf(tilt, [x, y], raised).map((at, i) => Math.floor(at / box[i]! + 0.5));
           // As shaders/tilt.ts `riseAt` does.
-          const lean = Math.min(tilt.each * Math.min(height, TILT.tallest), TILT.most);
+          const lean = Math.min(tilt.each * raised, TILT.most);
           const back = [x, y].map((at, i) => {
             const seen = at + by[i]! * box[i]!;
             return Math.floor(((seen - tilt.middle[i]!) * lean) / box[i]! + 0.5);
@@ -69,9 +82,9 @@ describe('what is seen where buildings lean', () => {
   /** A roof 2 characters to the right of where it stands and 1 above it, a wall, and leaves. */
   const picture = () => {
     const texels = new Uint8Array(8 * 4 * 4).fill(128).map((of, i) => (i % 4 < 2 ? of : 0));
-    texels.set([130, 127, 60, Shown.roof], (1 * 8 + 5) * 4);
-    texels.set([129, 128, 20, Shown.wall | (9 << 2)], (1 * 8 + 4) * 4);
-    texels.set([128, 129, 18, SHOWN.leaves], 0);
+    texels.set([130, 127, 10 * HIGH, Shown.roof], (1 * 8 + 5) * 4);
+    texels.set([129, 128, 3 * HIGH, Shown.wall | (9 << 2)], (1 * 8 + 4) * 4);
+    texels.set([128, 129, 3 * HIGH, SHOWN.leaves], 0);
     return texels;
   };
   type Request = Parameters<Readback['request']>;
@@ -103,7 +116,7 @@ describe('what is seen where buildings lean', () => {
     expect(seen.at(px(5, 1))).toBeUndefined();
     answer(picture());
     expect(seen.at(px(5, 1))).toEqual({ built: true, leaves: false, foot: px(3, 2), high: 10 });
-    expect(seen.at(px(4, 1))).toEqual({ built: true, leaves: false, foot: px(3, 1), high: 20 / 6 });
+    expect(seen.at(px(4, 1))).toEqual({ built: true, leaves: false, foot: px(3, 1), high: 3 });
     const open = [px(2, 2)[0] + 0.7, px(2, 2)[1] - 2] as const;
     expect(seen.at(open)).toMatchObject({ foot: open, high: 0 });
     expect(seen.at([500, 10])).toBeUndefined();
@@ -177,7 +190,7 @@ describe('what is seen where buildings lean', () => {
     texture.there = true;
     seen.drew({} as Programs, grid(), near, tilt, 1);
     expect([1, 2, 3, 4].map((id) => lift()!(id, [90, 40]))).toEqual([
-      liftOf(tilt, [90, 40], 9),
+      liftOf(tilt, [90, 40], raisedOf(9)),
       ...[undefined, undefined, undefined],
     ]);
     expect(seen.nameLift(undefined, () => undefined)).toBeUndefined();

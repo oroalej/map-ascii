@@ -5,9 +5,10 @@ import { classId, ROOF_PAINT_COUNT, roofClasses, type RenderClass } from '../cla
 import type { Programs } from '../gpu-context';
 import { windowShareUniform } from '../life/config';
 import { LETTERS } from '../shaders/ascii';
-import { BAYS, Built, roofFragment, wallFragment } from '../shaders/drawings/roofs';
+import { Built, roofFragment, wallFragment } from '../shaders/drawings/roofs';
 import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
+import { knownFacades } from './facades';
 import type { DrawingFrame } from './frame';
 import { SHEET, stampSheet } from './furniture';
 import {
@@ -148,75 +149,28 @@ it('draws with the programs that lean where a frame shows what does, and the oth
   ]);
 });
 
-describe('the walls that lean into view', () => {
-  const tilted = roofFragment(KITS, 10, true);
-  const facade = tilted.slice(tilted.indexOf('void facade('), tilted.indexOf('void draw('));
-  /** An array of the shader's, its numbers in order. */
-  const read = (name: string) =>
-    [...tilted.match(new RegExp(`${name}\\[\\d+\\] = \\w+\\[\\d+\\]\\((.*)\\);`))![1]!.matchAll(/\d+(?=[u,)])/g)].map(Number); // prettier-ignore
+it('leaves the programs of a flat map without a trace of the tilt', () => {
+  const flat = [roofFragment(KITS, 10), wallFragment()];
+  for (const name of ['u_shown', 'u_tilt', 'plainWall', 'BAYS'])
+    for (const program of flat) expect(program).not.toContain(name);
+  expect(roofFragment(KITS, 10, true)).toContain('plainWall');
+});
 
-  it('are drawn as their bays are, a character to four bits', () => {
-    const bricks = read('BRICKS');
-    const drawn = Object.values(BAYS).flatMap(([, , ...rows]) => rows);
-    const words = read('BAYS');
-    expect(words).toHaveLength(drawn.length);
-    expect(bricks.length / 2).toBeLessThanOrEqual(16);
-    // These stand for another character, in the light of a window or another color.
-    const meant: Record<string, string> = { $: '#', '!': '|', '.': ':', _: '=' };
-    words.forEach((word, i) => {
-      const shown = Array.from({ length: 5 }, (_, k) => LETTERS[bricks[((word >> (4 * k)) & 15) * 2]!]!); // prettier-ignore
-      expect(shown.join('')).toBe([...drawn[i]!].map((brick) => meant[brick] ?? brick).join(''));
-    });
-    // Signs only: nothing there reads as a word.
-    expect(drawn.join('')).not.toMatch(/[a-z0-9]/i);
-  });
-
-  it('have an opening in every bay, and a wall beside it', () => {
-    for (const [long, wall, ...rows] of Object.values(BAYS)) {
-      expect(wall).toBeGreaterThan(0);
-      expect(wall).toBeLessThan(long);
-      expect(new Set(rows.map((row) => row.length))).toEqual(new Set([5]));
-    }
-    const { house, block, school, hospital, church } = BAYS;
-    // One that stands in for another has the other's length: only that is measured.
-    for (const [one, other] of [
-      ['balcony', 'block'],
-      ['blank', 'house'],
-      ['door', 'house'],
-      ['shut', 'open'],
-    ] as const)
-      // prettier-ignore
-      expect(BAYS[one].slice(0, 2)).toEqual(BAYS[other].slice(0, 2));
-    for (const [, , , , windows] of [house, block, school, hospital, church])
-      expect(windows.slice(1, 4)).toMatch(/^("""|!!!)$/);
-  });
-
-  it('take none of their dice from the screen, so that nothing flickers through a pan', () => {
-    for (const screen of ['gl_FragCoord', 'middle()', 'idAt(', 'u_time'])
-      expect(facade).not.toContain(screen);
-  });
-
-  it('have whole doors only, and nothing loose on a wall of one character but a lit window', () => {
-    // The two sides of one are the ends of its opening, so it takes an opening of two or more.
-    for (const row of BAYS.door.slice(3)) expect(row).toBe('#[_]#');
-    expect(facade).toMatch(/level == 0 && lies && open > 1 && [^?]*\? 8 :/);
-    expect(facade).toContain('count == 1 && lamp.b == 0.0 ? 7 :');
-    expect(Object.keys(BAYS).slice(7, 9)).toEqual(['blank', 'door']);
-  });
-
-  it('give one building one paint, whichever of its wings or tiles a wall is of', () => {
-    // As the shader folds a roof's angle, from 0 to 1 for a half turn.
-    const fold = (angle: number) => Math.floor(((angle * 2) % 1) * 16 + 0.5) & 15;
-    expect(facade).toContain('int(fract(attr.b * 2.0) * 16.0 + 0.5) & 15');
-    for (const angle of [0, 0.1, 0.25, 0.4]) expect(fold(angle + 0.5)).toBe(fold(angle));
-    expect(fold(0.999)).toBe(fold(0));
-  });
-
-  it('are in no program but that of a map that leans', () => {
-    const flat = roofFragment(KITS, 10);
-    for (const name of ['facade', 'BAYS', 'BRICKS', 'PLASTER', 'u_shown', 'u_tilt'])
-      expect(flat).not.toContain(name);
-  });
+it('draws the walls that lean into view tile by tile, over the roofs and under their edges', () => {
+  const tilt = { middle: [400, 390], each: 0.01 } as const;
+  const names = ['ascii-roofs-tilted', 'ascii-facades', 'ascii-walls-tilted'];
+  const facades = [{ building: 'osm:way/7', sign: 'MART' }];
+  const drawn = (over: object) => {
+    vi.clearAllMocks();
+    drawRoofs(gl, programs([...BOTH, ...names]), targets, { ...frame(20, 0.5), ...over });
+    return useProgram.mock.calls.flat();
+  };
+  expect(drawn({ tilt })).toEqual(BOTH);
+  expect(drawn({ tilt, shown: 'shown', facades, indexOf: () => 5 })).toEqual(names);
+  // A roof's record or a wall's; only one of the tiles has any.
+  expect(drawArraysInstanced).toHaveBeenCalledWith('strip', 0, 4, 7);
+  const known = vi.mocked(setChangedUniforms).mock.calls.map(([, { u_known }]) => u_known);
+  expect(known.filter(Boolean)).toEqual([knownFacades(facades, () => 5)]);
 });
 
 it('takes the washing in for the night and with the first drops, and out again as it dries', () => {

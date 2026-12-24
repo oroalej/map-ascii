@@ -32,18 +32,18 @@ Zoom is continuous (web-mercator zoom 15 → 21). The Region and City levels are
 The map is top-down and north-up: its ground never tilts or rotates, and there is one camera mode. Tilt, below, is the one exception to the view from straight above. Drag to pan; scroll or pinch to zoom around the cursor or pinch center.
 
 **Tilt.** A trial, off by default (`ROADMAP.md` "Open decisions"). Buildings and tall trees lean away from the middle of the screen, as a camera hanging over the city sees them: more toward the edges, more the taller they are, and not at all in the middle, which is seen from straight above.
-- The menu offers Off, 15% and 30%. The percentage is how far from straight down (0%) to level (100%) the corners of the screen are seen: 15% is 13.5 degrees, and 30% is 27. Heights count one and a half times, as on a relief map, or a low house would hardly show a wall. What is higher than 30 m leans no farther.
+- The menu offers Off, 15% and 30%. The percentage is how far from straight down (0%) to level (100%) the corners of the screen are seen: 15% is 13.5 degrees, and 30% is 27. Heights count more than they are, as on a relief map, or a low house would hardly show a wall: a house of 4 m as 13, a block of 15 m as 32. What is higher than 30 m leans no farther.
 - The ground stays flat, and so do the streets, people and vehicles on it. The map stays north-up, and it is still drawn only with characters.
 - It is for close views: it fades out between about z18 and z17, and nothing leans farther out.
-- The walls that come into view tell what kind of building it is, by day and by night, in characters alone and in dimmer colors than the roofs:
-  - A house is plain wall (`#`) in a paint of its own, with a small window (`"`) here and there and a door (`[]`, `[=]` from close by) in some; a few are of woven bamboo (`%`). Where only one character of a wall shows it is plain, but for a window with its light on. From where the roofs are of `#` themselves, plain wall is `:`.
-  - A block of flats, an office or a hotel is a grid: piers, slabs, a pair of windows in each bay, balconies at every other storey, and an air conditioner here and there. So is any shop or flat-roofed concrete building over 6.5 m.
-  - A school has long rows of windows between columns, with a rail under them, and so has a lower office or public building. A hospital has windows in one band after another.
-  - A church is plain stone with tall narrow windows between its buttresses, and at the end of its ridge a door with a round window over it.
-  - A market, a mall or a station is ribbed sheet over a row of stalls.
-  - Shops have wide openings on the ground floor. By day most are open. After dark they keep the hours of the markets (§4): the open ones are lit, and the others have their shutters down.
-  - At night the windows of the rooms with a light on shine, whole panes of light (`#`), as many as the kind of building has at the hour (§4). The others are darker than the wall round them.
-  - What a wall is painted, and where its doors are, is an impression, not survey data. It is the same for every visitor, and stays as it is while the map is dragged.
+- The walls that come into view are whole facades in characters, from corner to corner and from the ground to the roof's edge, by day and by night:
+  - Storeys are counted from the height, one for about 3.2 m, with a higher ground floor. Each has a row of windows in frames (`[+]`, with a head `===` and a sill), and a line for the floor above. Windows, doors and signs stay level on a wall that slants across the screen, and one that runs up the screen is read sideways.
+  - A house is plastered (`#`), of boards (`=`), of bare blocks (`%`) or of woven bamboo (`x`), in a paint of its own, with a door in the middle. Some windows have an air conditioner beside them (`%`) or plants on the sill (`*`).
+  - A block of flats, an office or a hotel has piers and slabs. Some have a window to each bay, some a whole row of glass, some balconies, and a tower may be glass all over.
+  - A school has long windows over a rail, a hospital windows in bands. A church is stone with arched windows, and has a door and a round window at the end of its ridge. A market, a mall or a station has a high wall over a row of stalls.
+  - A shop has a board that says what is sold there (`BAKERY`, `SHOES`, `SALON`), an awning and its goods. The words tell a kind of shop, not a real shop's name. After dark shops keep the hours of the markets (§4): those that are open are lit, and the others have their shutters down.
+  - At night the windows of the rooms with a light on shine (`#`), as many as the kind of building has at the hour (§4).
+- **Known buildings.** A city pack can say what the walls of up to 32 buildings really look like, each with its source (`facades`, DATA.md §4): their colors, what they are built of (stone `%`, brick `H`, wood `=`), their style and storeys, and the name that is high on them.
+- What all other walls are painted, and where their doors are, is an impression, not survey data. It is the same for every visitor, and stays as it is while the map is dragged.
 
 **Fly-to.** A search result, a Places in view choice, or a tour step animates the camera along an eased arc: zoom out, travel, zoom in. Duration scales with distance and is clamped to 0.8–3 s. Any user input cancels the animation.
 

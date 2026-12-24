@@ -1,6 +1,11 @@
 import type { Metadata } from 'next';
 import { runtimeHistory } from '@atlas/content';
-import { runtimeDialogueCatalog, runtimeCityLife, runtimeClimate } from '@atlas/shared';
+import {
+  runtimeDialogueCatalog,
+  runtimeCityLife,
+  runtimeClimate,
+  runtimeFacades,
+} from '@atlas/shared';
 import { notFound } from 'next/navigation';
 import { CityAtlas } from '@/components/CityAtlas';
 import { loadCity, loadRegistry } from '@/lib/cities';
@@ -38,6 +43,7 @@ export default async function CityPage({ params }: Props) {
         subdivisionLabel={city.subdivision.label.en}
         traffic={city.traffic}
         climate={city.climate && runtimeClimate(city.climate)}
+        facades={city.facades && runtimeFacades(city.facades)}
         timezone={city.timezone}
         runtimeGzip={encodeInlineRuntime({
           cityLife: city.life ? runtimeCityLife(city.life) : undefined,

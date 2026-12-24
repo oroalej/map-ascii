@@ -12,7 +12,7 @@ import type { NameLift } from './label-controller';
 import type { FeatureInfo } from './raster/geometry';
 import type { Readback } from './readback';
 import { HIGH, Shown, SHOWN } from './shaders/tilt';
-import { liftOf, type Tilt } from './tilt';
+import { liftOf, raisedOf, type Tilt } from './tilt';
 
 type Point = readonly [number, number];
 type Picture = Pick<PickGrid, 'box' | 'slots' | 'base' | 'offset'> & {
@@ -84,8 +84,8 @@ export class TiltRead {
   }
 
   /**
-   * What is seen at a point of the canvas, CSS px: a roof or a wall, or leaves, how high up that is, m,
-   * and the point on the ground where the building or the tree stands. Undefined where that isn't known, as before the first read.
+   * What is seen at a point of the canvas, CSS px: a roof or a wall, or leaves, how high up that counts as
+   * (tilt.ts `raisedOf`), and the point on the ground where the building or the tree stands. Undefined where that isn't known, as before the first read.
    */
   at(point: Point): { built: boolean; leaves: boolean; foot: Point; high: number } | undefined {
     const { drawn, current } = this;
@@ -126,7 +126,7 @@ export class TiltRead {
     return (id, at) => {
       const on = featureOf(id);
       return on?.height && on.class.startsWith('building')
-        ? liftOf(tilt, at, on.height)
+        ? liftOf(tilt, at, raisedOf(on.height))
         : undefined;
     };
   }

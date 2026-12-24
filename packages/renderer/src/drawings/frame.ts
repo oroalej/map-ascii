@@ -1,4 +1,5 @@
 /** What every ASCII drawing is given (drawings.ts), and what its shader asks for. */
+import type { FacadeLook } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
 import type { LifeFocus } from '../focus';
 import type { CellTargets, GL } from '../gpu';
@@ -81,6 +82,9 @@ export type DrawingFrame = PickGrid & {
   /** How buildings lean (tilt.ts), and what each character shows since (drawings/tilt.ts). */
   tilt?: Tilt | undefined;
   shown?: WebGLTexture | undefined;
+  /** The buildings whose walls somebody described, and where in the cells' record a feature is. */
+  facades?: readonly FacadeLook[] | undefined;
+  indexOf?: ((feature: string) => number) | undefined;
   focused: boolean;
   /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */
   held: Uint32Array;

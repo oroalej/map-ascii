@@ -5,7 +5,7 @@
  * what stands where, until it meets something.
  */
 import { classId } from '../../classes';
-import { TILT } from '../../tilt';
+import { raisedOf, TILT } from '../../tilt';
 import { drawingGlsl } from '../drawings';
 import { HIGH, SHOWN, Shown, tiltGlsl } from '../tilt';
 import { builtGlsl } from './roofs';
@@ -13,19 +13,21 @@ import { builtGlsl } from './roofs';
 /** Of a tree's height, how high the middle of its crown is. */
 export const CROWN = 0.72;
 /** How many steps a line of sight takes at most, on the largest of screens. */
-const STEPS = 96;
+const STEPS = 160;
+/** What the tallest roofs count as. */
+const TOP = raisedOf(TILT.tallest).toFixed(3);
 
 export const tiltFragment = () => /* glsl */ `${drawingGlsl}
 ${builtGlsl}
 ${tiltGlsl}
 uniform sampler2D u_crowns;    // the sub-cells with the trees' crowns
 uniform sampler2D u_crownAttr;
-// How high the middle of the crown there is, or 0.
+// How high the middle of the crown there counts as, or 0.
 float crownAt(vec2 at) {
   ivec2 sub = subOf(at);
-  return int(texelFetch(u_crowns, sub, 0).r * 255.0 + 0.5) == ${classId('tree_crown')} ? texelFetch(u_crownAttr, sub, 0).r * 255.0 * ${CROWN} : 0.0;
+  return int(texelFetch(u_crowns, sub, 0).r * 255.0 + 0.5) == ${classId('tree_crown')} ? raisedTree(texelFetch(u_crownAttr, sub, 0).r * 255.0 * ${CROWN}) : 0.0;
 }
-vec2 from(vec2 mid, float high) { return mid - vec2(riseAt(mid, high)) * u_box; }
+vec2 from(vec2 mid, float raised) { return mid - vec2(riseAt(mid, raised)) * u_box; }
 // Which way out a wall faces: along or across its roof, and to the middle of the screen.
 float turnOf(vec2 at, float high) {
   float angle = texelFetch(u_subAttr, subOf(at), 0).b * 3.14159265;
@@ -42,8 +44,8 @@ float turnOf(vec2 at, float high) {
 }
 void main() {
   vec2 mid = middle(), out_ = abs(mid - u_tilt.xy) / u_box;
-  int steps = min(int(ceil(2.0 * max(out_.x, out_.y) * leanOf(${TILT.tallest}.0))), ${STEPS});
-  float each = steps > 0 ? ${TILT.tallest}.0 / float(steps) : 0.0;
+  int steps = min(int(ceil(2.0 * max(out_.x, out_.y) * leanOf(${TOP}))), ${STEPS});
+  float each = steps > 0 ? ${TOP} / float(steps) : 0.0;
   int what = ${Shown.ground};
   float seen = 0.0, turn = 0.0, leaves = 0.0;
   ivec2 by = ivec2(0);
@@ -52,13 +54,13 @@ void main() {
     vec2 at = from(mid, eye);
     float crown = crownAt(at);
     if (crown > below && crown > 0.0 && (crown <= eye || i == steps) && crownAt(from(mid, crown)) > 0.0) leaves = max(leaves, crown);
-    float high = highAt(subOf(at));
-    if (high <= max(below, 0.0)) continue;
-    if (stands(from(mid, high), high)) {
+    float high = highAt(subOf(at)), raised = raisedOf(high);
+    if (raised <= max(below, 0.0)) continue;
+    if (stands(from(mid, raised), high)) {
       what = ${Shown.roof};
-      seen = min(high, ${TILT.tallest}.0);
-      by = riseAt(mid, high);
-    } else if (high >= eye) {
+      seen = raised;
+      by = riseAt(mid, raised);
+    } else if (raised >= eye) {
       what = ${Shown.wall};
       seen = eye;
       by = riseAt(mid, eye);
@@ -67,7 +69,7 @@ void main() {
   }
   // Of leaves over the ground, where their tree stands, for the pointer (tilt-read.ts).
   if (what == ${Shown.ground} && leaves > 0.0) {
-    seen = min(leaves, ${TILT.tallest}.0);
+    seen = leaves;
     by = riseAt(mid, leaves);
   }
   int code = what | int(turn * ${SHOWN.turns}.0 + 0.5) % ${SHOWN.turns} << 2 | (leaves > 0.0 ? ${SHOWN.leaves} : 0);
