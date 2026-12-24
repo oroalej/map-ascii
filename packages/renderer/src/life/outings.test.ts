@@ -263,6 +263,41 @@ describe('a neighbor with a bag', () => {
     expect(Math.min(...steps.slice(running))).toBeGreaterThan(0.1);
   });
 
+  it('goes past someone who comes towards them after a moment', () => {
+    // One goes in where the other comes out.
+    const both = [DOOR.y, CURB + 1].map((y, seed, [door, curb]) => {
+      const to = { x: DOOR.x, y: (seed ? door : curb)! };
+      const stops = [{ to, pace: 1.6, stay: 1 }];
+      return world.outings.send(neighbor({ seed, from: { x: DOOR.x, y }, stops }));
+    });
+    const still = [0, 0],
+      last: Point[] = [];
+    let most = 0;
+    run(40, () => {
+      for (const [i, { x, y, out, state }] of both.entries()) {
+        const moves = !last[i] || dist(last[i], { x, y }) > 0.01;
+        still[i] = moves || !out || state === 'there' ? 0 : still[i]! + 0.1;
+        most = Math.max(most, still[i]!);
+        last[i] = { x, y };
+      }
+      return both.every(({ out, state }) => !out && state !== 'going');
+    });
+    expect(both.map(({ state }) => state)).toEqual(['over', 'over']);
+    expect(most).toBeLessThan(1.3);
+  });
+
+  it('does not go to and fro for a place they only got near to', () => {
+    const canIdle = life.canIdle.bind(life);
+    life.canIdle = (g, least) => canIdle(g, least) && dist({ x: g.x / pm, y: g.y / pm }, toss.to) > 0.8; // prettier-ignore
+    const how = world.outings.send(neighbor({ stops: [{ ...toss, work: undefined }, toss] }));
+    finish(how, () => {
+      expect([how.state, how.stop]).not.toEqual(['going', 1]);
+      // What they put down lies there from then on.
+      if (how.stop === 1) expect(how.bag).toBe(false);
+    });
+    expect([how.state, how.stop]).toEqual(['over', 1]);
+  });
+
   it('does what comes next where they stand without a step, and from its beginning', () => {
     const how = world.outings.send(neighbor({ stops: [{ ...toss, work: undefined }, toss] }));
     const worked: number[] = [];

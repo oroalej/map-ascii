@@ -45,6 +45,8 @@ export const OUTINGS = {
   /** How fast they turn to what they came for, rad/s; those who keep their places do so slowly. And
    * at most when they step round someone. */
   turn: { one: 4, several: 1.2, most: 6 },
+  /** For how long a neighbor out alone stands before someone who is in their way, s. */
+  yields: 0.4,
   /** How wide a space a neighbor needs, m, and one of a crew, and how much of it they take up. */
   room: { neighbor: 1.3, crew: 0.8, body: 0.6 },
   /** A crew looks out for what drives past: no step before a vehicle that is there in so many s. */
@@ -465,7 +467,8 @@ export class Outings {
         was = { ...person };
       const pace = goes ? stop.pace : outing.pace;
       const another = () => void this.findWay(trip, walk);
-      const step = () => walkOn(walk, perMeter, pace, dt, stands, another, !several);
+      const waits = several || crew ? undefined : OUTINGS.yields;
+      const step = () => walkOn(walk, perMeter, pace, dt, stands, another, !several, waits);
       let went = step();
       if (walk.next === corner + 1) {
         if (goes) trip.trail.push(walk.path[corner]!);
