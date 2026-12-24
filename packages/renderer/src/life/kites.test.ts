@@ -5,12 +5,13 @@ import {
   type CropStage,
   type TileAddress,
 } from '@atlas/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { activityLevels, LIFE_ZOOM } from './config';
 import { LifeBuilder, LifeLine, type LifeGeometry } from './geometry';
 import { kiteDay, kiteShare } from './kite-day';
 import { KITE_LABELS, KITES, Kites, type KiteInput } from './kites';
 import { LifeWorld, type VisibleAgent } from './simulate';
+import { StreetWorks } from './street-works';
 
 const TILE: TileAddress = { z: 16, x: 55_800, y: 30_200 };
 const EAST = [1, 0] as const;
@@ -325,6 +326,39 @@ describe('a party', () => {
     expect(look(new Kites(), at(flying, { ...one, bounds: [0, 0, 1, 1] }))).toEqual([]);
   });
 
+  it('is left out where one of them would walk through a fence', () => {
+    type Way = Parameters<NonNullable<KiteInput['fenced']>>;
+    const kites = new Kites(),
+      [{ tile }] = one.tiles as [(typeof FOUR)[number]];
+    const ways: Way[] = [];
+    const fenced = (yes: boolean) => ({ ...one, fenced: (...way: Way) => (ways.push(way), yes) });
+    const perMeter =
+      TILE_EXTENT /
+      meters(
+        ...([0, TILE_EXTENT].map((x) => tileToLngLat(tile, { x, y: 0 })).map(([lng, lat]) => ({ lng, lat })) as [VisibleAgent, VisibleAgent]), // prettier-ignore
+      );
+    /** How far someone is from a way they asked about, m. */
+    const off = ({ lng, lat }: VisibleAgent, [, from, to]: Way) => {
+      const p = lngLatToTile(tile, lng, lat);
+      const [dx, dy] = [to.x - from.x, to.y - from.y];
+      const t = ((p.x - from.x) * dx + (p.y - from.y) * dy) / (dx * dx + dy * dy || 1);
+      const by = Math.min(1, Math.max(0, t));
+      return Math.hypot(p.x - from.x - dx * by, p.y - from.y - dy * by) / perMeter;
+    };
+    // From when they come to when they are gone, nobody is off the ways they ask about.
+    let many = 0;
+    for (let time = flying - 1500; time < flying + 1500; time += 2) {
+      ways.length = 0;
+      const agents = look(kites, at(time, fenced(false)));
+      for (const child of agents.filter(isChild)) {
+        expect(Math.min(...ways.map((way) => off(child, way) - way[3]))).toBeLessThan(0);
+        many++;
+      }
+    }
+    expect(many).toBeGreaterThan(1000);
+    expect(look(kites, at(flying, fenced(true)))).toEqual([]);
+  });
+
   it('waves back at whoever clicks one of them or their kite', () => {
     const kites = new Kites();
     kites.watch(flying, at(flying).minutes, true);
@@ -372,6 +406,16 @@ describe('in the world', () => {
     expect(seen(world(), { field: undefined })).toEqual([]);
     expect(seen(world(), {}, LIFE_ZOOM.person.min - 0.1)).toEqual([]);
     expect(seen(world(), {}, 19, 3)).toEqual([]);
+  });
+
+  it('has none that would go through a construction site', () => {
+    const w = world();
+    w.setWorks({ construction: { hours: { from: 7, to: 17 }, share: 1 } });
+    expect(seen(w).some(isKite)).toBe(true);
+    const crossed = vi.spyOn(StreetWorks.prototype, 'crossed').mockReturnValue(true);
+    expect(seen(w)).toEqual([]);
+    expect(crossed.mock.lastCall![0].geo).toBe(entry!.geo);
+    crossed.mockRestore();
   });
 
   it('blows them with the wind of its step, and answers a click on one', () => {

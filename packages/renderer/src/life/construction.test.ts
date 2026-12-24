@@ -232,4 +232,18 @@ describe('a construction site', () => {
     // All the same they come by every place, those beside the building among them.
     for (const all of been) expect(all.has('-12')).toBe(true);
   });
+
+  it('tells which ways come near its fence', () => {
+    const { works, life, site } = siteAt(12);
+    const at = (along: number, away: number) => ({
+      x: site.x + (along * site.hx - away * site.hy) * life.perMeter,
+      y: site.y + (along * site.hy + away * site.hx) * life.perMeter,
+    });
+    const [long, deep] = SITES.lot;
+    const crossed = (away: number, room: number) => works.crossed(life, at(-40, away), at(40, away), room); // prettier-ignore
+    expect(crossed(0, 1)).toBe(true);
+    expect([2, 4].map((room) => crossed(deep / 2 + 3, room))).toEqual([false, true]);
+    expect(works.crossed(life, at(long / 2 + 3, -40), at(long / 2 + 3, 40), 2)).toBe(false);
+    expect(works.crossed(town(), at(0, 0), at(0, 0), 1)).toBe(false);
+  });
 });

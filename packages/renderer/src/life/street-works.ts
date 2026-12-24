@@ -63,6 +63,10 @@ export class StreetWorks {
   fenced(life: TileLife, at: Point): boolean {
     return !!this.construction?.covers(life, at);
   }
+  /** Whether a way in a tile, in its units, comes nearer than `room`, m, to what is fenced off so. */
+  crossed(life: TileLife, from: Point, to: Point, room: number): boolean {
+    return !!this.construction?.crossed(life, from, to, room);
+  }
   /**
    * Adds whoever and whatever is to be seen of them. They are few, and all are shown however many
    * others there are: the traffic goes round them in any case.

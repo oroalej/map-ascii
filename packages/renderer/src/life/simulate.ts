@@ -16700,6 +16700,13 @@ export class LifeWorld {
           return false;
         },
       }),
+      ...(this.works && {
+        fenced: ({ geo }, from, to, room) => {
+          for (const life of this.tiles.values())
+            if (life.geo === geo) return this.works!.crossed(life, from, to, room);
+          return false;
+        },
+      }),
     });
     for (const { owner, agent } of shown) {
       this.tapSources?.present(owner, agent);

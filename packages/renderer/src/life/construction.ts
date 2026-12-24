@@ -15,7 +15,7 @@ import { JIB } from '../characters';
 import { complete } from './cooperate';
 import { buildsOn, lookForLand, siteOn, SITES, type BuildingSite } from './construction-sites';
 import { tileInView, type LifeViewContext } from './births';
-import type { Point } from './occupancy';
+import { bodiesOverlap, segmentBody, type Point } from './occupancy';
 import { Paint } from './vehicles';
 import { walkFlap, type PersonLook } from './people';
 import type { LngLatBounds } from './procession';
@@ -211,6 +211,15 @@ class Site {
       Math.abs(dx * site.hx + dy * site.hy) < SITES.lot[0] / 2 + room &&
       Math.abs(dy * site.hx - dx * site.hy) < this.deep + room
     );
+  }
+
+  /** Whether a way in its tile, in the tile's units, comes nearer to the fence than `room`, m. */
+  crossed(from: Point, to: Point, room: number) {
+    const { x, y, hx, hy } = this.site,
+      [length, width] = SITES.lot.map((m) => m * this.life.perMeter) as [number, number];
+    const wide = 2 * room * this.life.perMeter;
+    const way = { ...segmentBody(from, to, wide), width: wide };
+    return bodiesOverlap({ x, y, hx, hy, length, width }, way, 0);
   }
 
   private own(ordinal: number, tag: number) {
@@ -548,6 +557,10 @@ export class Construction {
   /** Whether a place in a tile, m, is inside a site's fence. */
   covers(life: TileLife, at: Point): boolean {
     return !!this.plans.get(life)?.at?.covers(at);
+  }
+  /** Whether a way in a tile, in its units, comes nearer to a site's fence than `room`, m. */
+  crossed(life: TileLife, from: Point, to: Point, room: number): boolean {
+    return !!this.plans.get(life)?.at?.crossed(from, to, room);
   }
 
   show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {

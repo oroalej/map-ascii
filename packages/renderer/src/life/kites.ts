@@ -94,6 +94,8 @@ export type KiteInput = {
   /** How many agents there is room for. */
   room: number;
   owns?: (tile: KiteTile, p: TilePoint) => boolean;
+  /** Whether something that is fenced off is on the way between two places, or within so many m of it. */
+  fenced?: (tile: KiteTile, from: TilePoint, to: TilePoint, room: number) => boolean;
 };
 
 /** How far they are, 0-1 each: on their way there, in their run, and with the string let out. */
@@ -276,7 +278,8 @@ export class Kites {
           lat > bounds[3] + reach)
       )
         continue;
-      if (!input.owns || input.owns(entry, party.spot)) inView.push(party);
+      if (input.owns && !input.owns(entry, party.spot)) continue;
+      if (!input.fenced || !this.meetsFence(party, input.fenced)) inView.push(party);
     }
     this.parties = parties;
     // Whoever is there already stays, whoever else comes into view.
@@ -300,6 +303,17 @@ export class Kites {
         return takesIt('child', 0);
       }
     return;
+  }
+
+  /** Whether any of them would walk through a fence: where they stand and run, or on their way. */
+  private meetsFence(party: Party, fenced: NonNullable<KiteInput['fenced']>) {
+    const { spot, home, run, wind, perMeter, places } = party;
+    const room = Math.max(...places.map((at) => Math.hypot(...at))) + ASIDE.far + 0.5;
+    const start = {
+      x: spot.x + wind[0] * run * perMeter,
+      y: spot.y + wind[1] * run * perMeter,
+    };
+    return [home, start].some((from) => fenced(party, from, spot, room));
   }
 
   /** They come or pack up as the weather and their time have it, a moment after it turns. */
