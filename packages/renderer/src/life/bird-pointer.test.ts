@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { birdFixture, birdPoint, birdLngLat, birdPerMeter, birdTile } from './testing/bird-fixture';
 import { BIRD_POINTER, PERCH } from './config';
 import { BIRD_SPECIES } from './birds';
+import { EMOJI } from './emoji';
 import { lngLatToTile } from '../raster/geometry';
 import { type Flock } from './simulate';
 
@@ -565,7 +566,7 @@ describe('pointer fear delivery and lifecycle', () => {
       subject: 'bird',
       mood: 'scared',
     });
-    for (let i = 0; i < 30; i++) f.step();
+    for (let i = 0; i < 10 * EMOJI.duration * EMOJI.varies[1] + 5; i++) f.step();
     expect(f.life.birdEmojiOwners.size).toBe(0);
     const idle = sitting();
     for (let i = 0; i < 10; i++) idle.step();

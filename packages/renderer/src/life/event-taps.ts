@@ -2,6 +2,7 @@
 import type { DialogueOccasion, DialogueProfile, EmojiMood } from '@atlas/shared';
 import { type EmojiMemory, EmojiObserver } from './emoji';
 import { SceneSpeech } from './scene-speech';
+import { ASKED } from './scene-speech-host';
 import { MOMENTS } from './moments';
 import type { MomentOptions } from './moments-host';
 import type { LifeEnv, VisibleAgent } from './simulate';
@@ -48,7 +49,12 @@ export class EventTaps {
     this.owners.set(owner, clock);
     return true;
   }
-  request(target: TapTarget, clock: number, minutes: number, profile: DialogueProfile) {
+  request(
+    target: TapTarget,
+    clock: number,
+    minutes: number,
+    profile: DialogueProfile | readonly DialogueProfile[] = ASKED,
+  ) {
     if (
       this.options?.enabled === false ||
       clock - (this.greeted.get(target.owner) ?? -Infinity) < 5 ||
@@ -59,11 +65,10 @@ export class EventTaps {
       {
         key: {},
         requested: true,
-        kind: profile === 'greeting' ? 'greet' : 'talk',
         speakers: [
           { owner: target.owner, member: 0, figure: target.agent.people?.[0]?.figure ?? 'adult' },
         ],
-        profiles: [profile],
+        profiles: [profile].flat(),
         context: { minutes, rain: 0, wind: 0, delivery: 'utterance', figures: [] },
         valid: () => this.owners.has(target.owner),
         stationary: () => false,

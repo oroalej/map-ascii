@@ -1,6 +1,8 @@
 export * from './climate';
 export * from './clock';
 export * from './emoji';
+export * from './fresh';
+export type * from './voices';
 export * from './attribution';
 export type * from './dialogue';
 export * from './dialogue-options';
@@ -11,6 +13,8 @@ export * from './detail-selection';
 export * from './life-sites';
 export * from './rhythm';
 export * from './peddlers';
+export * from './routes';
+export * from './traits';
 export * from './seasons';
 export * from './carnival';
 export * from './seasonal-access';

@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCityPacks } from '@atlas/content';
-import { activeSeason, dialogueChoices, runtimeDialogueCatalog } from '@atlas/shared';
+import { activeSeason, runtimeDialogueCatalog } from '@atlas/shared';
 import { CityMeta, CityProcessions } from '@atlas/shared/schemas';
 import * as workingCamera from '../src/camera';
 import * as workingDensity from '../src/density';
@@ -382,7 +382,7 @@ try {
     const profiler = new FrameProfiler(() => 0, diagnostics);
     requireDiagnosticProfiler(profiler, diagnostics);
     const world = new LifeWorld(config.traffic, profiler, {
-      dialogue: runtime && dialogueChoices(runtime),
+      dialogue: runtime?.choices,
       periods: runtime?.periods,
     });
     if (typeof world.setShopSchedule === 'function')

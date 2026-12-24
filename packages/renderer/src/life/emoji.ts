@@ -2,10 +2,13 @@
 import {
   EMOJI_ZOOM,
   EMOJI_EVENING,
+  traitOf,
+  type Trait,
   type EmojiMood,
   type EmojiSubject,
   type SeasonEmojiEntry,
 } from '@atlas/shared';
+import { ANSWERS, answerTo } from './answers';
 import { random } from './random';
 import type { Flock, Gatherer, LifeEnv, Mover, Stall } from './simulate';
 import type { Visit } from './interactions';
@@ -18,12 +21,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const EMOJI = {
   tick: 0.5,
   capacity: 4,
+  /** How long a bubble shows, s, give or take (`varies`). */
   duration: 2.5,
   sleeping: 5,
   cooldown: 45,
   chance: 0.35,
-  ambientWindow: 60,
-  ambientChance: 0.15,
+  ambientWindow: 50,
+  ambientChance: 0.2,
+  /** How much shorter or longer than usual a bubble, a rest and a wait may each be, so none keep time. */
+  varies: [0.95, 1.5] as const,
   seasonalChance: 0.2,
   followupChance: 0.25,
   playfulShare: 0.5,
@@ -47,11 +53,15 @@ export const EMOJI = {
   },
   person: { impatientWait: 12, blockedWait: 3 },
   peddler: { window: 20, chance: 0.5 },
+  /** A jeepney, tricycle or bus that has stood for so long, s, calls for passengers. */
+  callsAfter: 1.5,
   pet: { blockedWait: 1.5, rest: { day: 20, night: 10 } },
   standoff: 4,
   firstAttempt: [2, 12] as const,
   pairReach: 3,
   begReach: 4,
+  /** How far apart two who have talked may stand and still share how it ended, m. */
+  talkReach: 10,
   hours: {
     night: [1320, 390],
     coffee: [330, 540],
@@ -59,6 +69,8 @@ export const EMOJI = {
     mosquito: [1050, 1170],
     karaoke: [1140, 1380],
     churchMorning: [300, 540],
+    lunch: [660, 780],
+    supper: [1050, 1200],
   },
 } as const;
 export type EmojiCue = {
@@ -69,6 +81,15 @@ export type EmojiCue = {
   order?: 0 | 1;
   /** Answers a click on them, so it shows whatever else they are at or saying. */
   poke?: true;
+  /** Who it is, for the words that go with it: told by whoever draws them (emoji-view.ts). */
+  figure?: 'adult' | 'child';
+  ride?: string;
+  /** What they are like, for the same. */
+  trait?: Trait;
+  /** They answer somebody else in this mood. */
+  to?: EmojiMood;
+  /** The end of their route they call out (route-calls.ts). */
+  bound?: string;
 };
 export type EmojiRequest = {
   owner: object;
@@ -82,7 +103,13 @@ export type EmojiRequest = {
   poke?: true;
 };
 export type PointerEvent = { owner: object; mood: 'scared' | 'happy' | 'relaxed' | 'mosquito' };
-export type Temperament = 'neutral' | 'cheerful' | 'grumpy' | 'sleepy';
+/** How somebody finished a talk (`DialogueChoice.ends`), and whoever they had it with. */
+export type VoiceCompletion = {
+  token: object;
+  owners: readonly object[];
+  ends?: { mood: EmojiMood; by: object; with?: object };
+};
+export type Temperament = Trait | 'plain';
 export const TEMPERAMENT: Record<
   Temperament,
   {
@@ -91,8 +118,8 @@ export const TEMPERAMENT: Record<
     down: readonly EmojiMood[];
   }
 > = {
-  neutral: { chances: {}, up: [], down: [] },
-  cheerful: {
+  plain: { chances: {}, up: [], down: [] },
+  joker: {
     chances: { impatient: 0.2, angry: 0.2, happy: 0.5, cool: 0.5, playful: 0.5 },
     up: [
       'happy',
@@ -105,20 +132,39 @@ export const TEMPERAMENT: Record<
       'wave',
       'thumbs',
       'karaoke',
+      'laugh',
+      'silly',
     ],
     down: ['bored', 'hot'],
   },
-  grumpy: {
+  shy: {
+    chances: { angry: 0.2, happy: 0.3 },
+    up: ['sorry', 'relaxed', 'curious', 'confused'],
+    down: ['party', 'karaoke', 'wave', 'laugh', 'gossip'],
+  },
+  grumbler: {
     chances: { impatient: 0.55, angry: 0.55, happy: 0.2 },
-    up: ['impatient', 'bored', 'hot', 'angry', 'sneeze', 'mosquito'],
+    up: ['impatient', 'bored', 'hot', 'angry', 'sneeze', 'mosquito', 'tired'],
     down: ['happy', 'cool', 'playful', 'love'],
   },
-  sleepy: { chances: {}, up: ['sleepy', 'sleeping', 'coffee'], down: ['cool', 'party', 'karaoke'] },
+  chatty: {
+    chances: { happy: 0.5, playful: 0.5 },
+    up: ['gossip', 'phone', 'curious', 'wave', 'happy'],
+    down: ['bored', 'relaxed'],
+  },
+  sleepyhead: {
+    chances: {},
+    up: ['sleepy', 'sleeping', 'coffee', 'yawn', 'tired'],
+    down: ['cool', 'party', 'karaoke'],
+  },
+  singer: {
+    chances: { happy: 0.5 },
+    up: ['music', 'karaoke', 'party', 'love'],
+    down: ['bored'],
+  },
 };
 export function temperament(rank: number): Temperament {
-  const v = Math.sin(rank * 12.9898) * 43758.5453;
-  const t = v - Math.floor(v);
-  return t < 0.5 ? 'neutral' : t < 0.7 ? 'cheerful' : t < 0.9 ? 'grumpy' : 'sleepy';
+  return traitOf(rank) ?? 'plain';
 }
 export function eveningDate(env: Pick<LifeEnv, 'date' | 'minutes'>) {
   if (!env.date || env.minutes === undefined) return;
@@ -162,6 +208,76 @@ export type PeddlerObservation = {
   heat?: 'cool';
 };
 type Weighted = { mood: EmojiMood; weight: number };
+const CALLS = new Set(['jeepney', 'tricycle', 'bus']);
+const mealtime = (minutes: number | undefined) =>
+  inHours(minutes, EMOJI.hours.lunch) || inHours(minutes, EMOJI.hours.supper);
+type Small = readonly [EmojiMood, number];
+const PETS: Record<'dog' | 'cat', { still: readonly Small[]; about: readonly Small[] }> = {
+  dog: {
+    still: [
+      ['relaxed', 0.8],
+      ['yawn', 0.6],
+      ['curious', 0.4],
+    ],
+    about: [
+      ['curious', 0.8],
+      ['playful', 0.8],
+      ['happy', 0.6],
+    ],
+  },
+  cat: {
+    still: [
+      ['relaxed', 0.8],
+      ['sideeye', 0.8],
+      ['beauty', 0.5],
+      ['bored', 0.5],
+    ],
+    about: [
+      ['curious', 1],
+      ['playful', 0.5],
+    ],
+  },
+};
+/**
+ * What goes through anybody's head on an ordinary day, whatever the hour and the sky. Each weighs less
+ * than what the place, the hour or the weather puts there, but there are many of them.
+ */
+function* smallThings(
+  { subject, figure, mover: m, gatherer: g }: EmojiObservation,
+  env: LifeEnv,
+  still: boolean,
+  stop: number,
+): Iterable<Small> {
+  const hungry = (often: number): Small => ['hungry', mealtime(env.minutes) ? 1.2 : often];
+  if (subject === 'dog' || subject === 'cat') {
+    yield* PETS[subject][still ? 'still' : 'about'];
+    yield hungry(0.6);
+    return;
+  }
+  // At worship and at work they have their minds on that, and nobody dawdles in the rain.
+  if (g?.place === 'worship' || g?.behavior === 'work' || env.rain >= EMOJI.rainThreshold) return;
+  if (subject !== 'person' && subject !== 'driver') return;
+  yield ['music', subject === 'driver' ? 0.7 : 0.4];
+  yield ['happy', 0.4];
+  yield hungry(0.3);
+  if (subject === 'driver') {
+    if (m?.vehicle && CALLS.has(m.vehicle) && stop >= EMOJI.callsAfter) yield ['calling', 3];
+    return;
+  }
+  yield ['curious', 0.6];
+  const child = figure === 'child';
+  if ((m?.group?.length ?? 0) > 1 || g?.behavior === 'gather') {
+    yield ['laugh', 0.9];
+    yield ['gossip', child ? 0.2 : 0.6];
+  }
+  if (child) {
+    yield ['playful', 0.8];
+    yield ['silly', 0.5];
+  } else {
+    if (g?.behavior !== 'play') yield ['phone', 0.8];
+    yield ['relaxed', still ? 0.6 : 0.2];
+  }
+}
 function selectedSeason(env: Pick<LifeEnv, 'emojiSeasons' | 'season'>) {
   return env.emojiSeasons?.find((season) => season.id === env.season);
 }
@@ -193,6 +309,7 @@ export function ambientPool(
   entries: readonly SeasonEmojiEntry[] = [],
   cruise = 0,
   graveVisitors = !!selectedSeason(env)?.visitors,
+  stop = 0,
 ): Weighted[] {
   if (o.peddler) {
     const p = o.peddler,
@@ -215,6 +332,12 @@ export function ambientPool(
     if (p.dawn && p.elapsed < 60) add('yawn');
     if (p.wrappingNight) add('sleepy');
     if (p.waitingNear || p.sinceCall > 90) add('bored');
+    if (!p.leaving && env.rain < EMOJI.rainThreshold) {
+      add('curious', 0.4);
+      add('music', 0.4);
+      add('happy', 0.4);
+      if (mealtime(env.minutes)) add('hungry', 0.6);
+    }
     return pool;
   }
   const pool = seasonalPool(o, env, entries);
@@ -263,8 +386,7 @@ export function ambientPool(
     if (g?.behavior === 'play' && o.figure === 'child') add('silly', 1);
     if (g?.place === 'worship' && g.behavior === 'gather') {
       if (still) {
-        for (const mood of ['moved', 'crying', 'angelic', 'hush'] as const)
-          add(mood, EMOJI.churchWeight);
+        for (const mood of ['moved', 'angelic', 'hush'] as const) add(mood, EMOJI.churchWeight);
         if (inHours(env.minutes, EMOJI.hours.churchMorning)) add('yawn', EMOJI.churchWeight);
       }
       add('music', EMOJI.churchWeight);
@@ -292,6 +414,7 @@ export function ambientPool(
     if (g.place === 'monument' && (env.sunAltitude ?? -90) > 0) add('photo');
     if (g.place === 'farm' && g.behavior === 'work' && (env.sunAltitude ?? -90) > 0) add('harvest');
   }
+  for (const [mood, weight] of smallThings(o, env, still, stop)) add(mood, weight);
   if (!pool.length) return pool;
   const t = TEMPERAMENT[temperament(o.owner.rank)];
   return pool.map((p) => ({
@@ -339,6 +462,8 @@ type Track = {
   replies: Map<EmojiMood, object>;
   seen: WeakSet<object>;
   followups: object[];
+  /** How a talk they were in has just ended for them. */
+  ended?: NonNullable<VoiceCompletion['ends']>;
   rng: () => number;
   group?: Group;
   eligible?: boolean;
@@ -352,8 +477,22 @@ export class EmojiMemory {
   private tracks = new WeakMap<object, Track>();
   private serial = 0;
   private generation = 0;
+  /** Apart from every track's own, so how long things last changes nothing about what comes. */
+  private dice = random(0x5e1f03a9);
+  chance(share: number) {
+    return this.dice() < share;
+  }
+  one<T>(of: readonly T[]) {
+    return of[Math.floor(this.dice() * of.length)]!;
+  }
+  /** `seconds`, give or take. */
+  about(seconds: number) {
+    const [least, most] = EMOJI.varies;
+    return seconds * (least + (most - least) * this.dice());
+  }
   reset() {
     this.tracks = new WeakMap();
+    this.dice = random(0x5e1f03a9);
     this.serial = 0;
     this.generation++;
   }
@@ -519,7 +658,13 @@ export class PeddlerEmojiObserver {
     }
   }
 }
-export type EmojiObserverOptions = { memory?: EmojiMemory; enabled?: boolean; rng?: () => number };
+export type EmojiObserverOptions = {
+  memory?: EmojiMemory;
+  enabled?: boolean;
+  rng?: () => number;
+  /** The end of the route that a driver calls out, if the city has any. */
+  bound?: (m: Mover) => string | undefined;
+};
 export class EmojiObserver {
   readonly groups = new Set<Group>();
   readonly memory: EmojiMemory;
@@ -535,6 +680,7 @@ export class EmojiObserver {
   private entries: readonly SeasonEmojiEntry[] = [];
   private graveVisitors = false;
   private pointerMosquito = new WeakMap<object, number>();
+  private readonly bound?: EmojiObserverOptions['bound'];
   constructor(
     seed: number,
     readonly perMeter: number,
@@ -544,6 +690,14 @@ export class EmojiObserver {
     this.enabled = options.enabled ?? true;
     this.rng = options.rng ?? random(seed ^ 0x3b1d5e27);
     this.ownerRng = options.rng;
+    this.bound = options.bound;
+  }
+  /** What their words depend on. */
+  private who(o: EmojiObservation | undefined, mood: EmojiMood) {
+    if (!o || (o.subject !== 'person' && o.subject !== 'driver')) return;
+    const trait = traitOf(o.owner.rank);
+    const bound = mood === 'calling' && o.mover && this.bound?.(o.mover);
+    return { ...(trait && { trait }), ...(bound && { bound }) };
   }
   cue(owner: object) {
     return this.memory.cue(owner);
@@ -623,10 +777,11 @@ export class EmojiObserver {
               mood: r.mood,
               order: 0,
               ...(r.poke && { poke: true }),
+              ...this.who(o, r.mood),
             },
           },
         ],
-        end: clock + Math.max(0, r.duration ?? EMOJI.duration),
+        end: clock + Math.max(0, r.duration ?? this.memory.about(EMOJI.duration)),
       };
       this.groups.add(g);
       state.group = g;
@@ -642,12 +797,45 @@ export class EmojiObserver {
     const groups = [...this.groups];
     this.memory.retire(groups.find((g) => !g.members[0]?.cue.poke) ?? groups[0]!);
   }
+  private free(o: EmojiObservation) {
+    return o.eligible && !o.speaking && !this.memory.get(o.owner)?.group;
+  }
+  private apart(a: EmojiObservation, b: EmojiObservation) {
+    return Math.hypot(a.owner.x - b.owner.x, a.owner.y - b.owner.y);
+  }
+  /** The nearest one who notices and has something to say to it, or for a driver whoever is ahead. */
+  private answer(o: EmojiObservation, mood: EmojiMood, observations: readonly EmojiObservation[]) {
+    const answer = answerTo(o.subject, mood);
+    // Nobody answers back at worship, or somebody asleep.
+    if (!answer || o.gatherer?.place === 'worship' || !this.memory.chance(ANSWERS.chance)) return;
+    let by: EmojiObservation | undefined;
+    let nearest = answer.reach * this.perMeter;
+    for (const p of observations) {
+      if (p === o || p.subject !== answer.by || !this.free(p) || p.gatherer?.place === 'worship')
+        continue;
+      const far = this.apart(p, o);
+      if (far > nearest) continue;
+      if (answer.by === 'driver') {
+        const { x, y, hx, hy } = o.mover!;
+        const [dx, dy] = [p.owner.x - x, p.owner.y - y];
+        if (
+          dx * hx + dy * hy <= 0 ||
+          Math.abs(dx * hy - dy * hx) > ANSWERS.lane * this.perMeter ||
+          hx * p.mover!.hx + hy * p.mover!.hy <= 0
+        )
+          continue;
+      }
+      [by, nearest] = [p, far];
+    }
+    return by && { by, mood: this.memory.one(answer.moods) };
+  }
   private admit(
     o: EmojiObservation,
     mood: EmojiMood,
     observations: readonly EmojiObservation[],
     reply?: object,
     replyMood?: EmojiMood,
+    reach: number = EMOJI.pairReach,
   ) {
     const t = this.memory.get(o.owner)!;
     if (
@@ -658,17 +846,16 @@ export class EmojiObserver {
       this.size >= EMOJI.capacity
     )
       return false;
-    const partner =
-      reply &&
-      observations.find(
-        (p) =>
-          p.owner === reply &&
-          p.eligible &&
-          !p.speaking &&
-          !this.memory.get(p.owner)?.group &&
-          Math.hypot(p.owner.x - o.owner.x, p.owner.y - o.owner.y) <=
-            EMOJI.pairReach * this.perMeter,
-      );
+    let partner = reply
+      ? observations.find(
+          (p) => p.owner === reply && this.free(p) && this.apart(p, o) <= reach * this.perMeter,
+        )
+      : undefined;
+    if (!partner) {
+      const answer = this.answer(o, mood, observations);
+      partner = answer?.by;
+      replyMood = answer?.mood;
+    }
     // Choose the cat's reply only after the leader and partner admission gates.
     if (
       partner?.subject === 'cat' &&
@@ -681,7 +868,14 @@ export class EmojiObserver {
     const members: Episode[] = [
       {
         owner: o.owner,
-        cue: { id: this.memory.id(), subject: o.subject, mood, order: 0, ...(pair && { pair }) },
+        cue: {
+          id: this.memory.id(),
+          subject: o.subject,
+          mood,
+          order: 0,
+          ...(pair && { pair }),
+          ...this.who(o, mood),
+        },
       },
     ];
     if (partner)
@@ -693,18 +887,23 @@ export class EmojiObserver {
           mood: replyMood ?? 'happy',
           pair,
           order: 1,
+          to: mood,
+          ...this.who(partner, replyMood ?? 'happy'),
         },
       });
     const g: Group = {
       index: this,
       members,
-      end: this.clock + (mood === 'sleeping' ? EMOJI.sleeping : EMOJI.duration),
+      end:
+        this.clock +
+        this.memory.about(mood === 'sleeping' ? EMOJI.sleeping : EMOJI.duration) +
+        (partner ? ANSWERS.after : 0),
     };
     this.groups.add(g);
     for (const e of members) {
       const state = this.memory.get(e.owner)!;
       state.group = g;
-      state.cooldownUntil = this.clock + EMOJI.cooldown;
+      state.cooldownUntil = this.clock + this.memory.about(EMOJI.cooldown);
     }
     return true;
   }
@@ -714,7 +913,7 @@ export class EmojiObserver {
     env: LifeEnv,
     observations: readonly EmojiObservation[],
     purchases: readonly { mover: Mover; stall: Stall; key: object }[] = [],
-    completions: readonly { token: object; owners: readonly object[] }[] = [],
+    completions: readonly VoiceCompletion[] = [],
     startled: readonly object[] = [],
     pointerEvents: readonly PointerEvent[] = [],
     requested: readonly EmojiRequest[] = [],
@@ -758,6 +957,7 @@ export class EmojiObserver {
         t.groomingHappy = false;
         t.replies.clear();
         t.followups.length = 0;
+        t.ended = undefined;
         t.standoff = undefined;
         t.passenger = undefined;
         t.visit = undefined;
@@ -778,6 +978,7 @@ export class EmojiObserver {
         t.groomingHappy = false;
         t.replies.clear();
         t.followups.length = 0;
+        t.ended = undefined;
         t.visit = undefined;
         t.passenger = o.passenger;
         if (t.attemptAt !== undefined && t.attemptAt <= this.clock)
@@ -942,7 +1143,9 @@ export class EmojiObserver {
         for (const c of completions)
           if (c.owners.includes(o.owner) && !t.seen.has(c.token)) {
             t.seen.add(c.token);
-            if (t.followups.length < EMOJI.maxFollowups) t.followups.push(c.token);
+            if (c.ends) {
+              if (c.ends.by === o.owner) t.ended = c.ends;
+            } else if (t.followups.length < EMOJI.maxFollowups) t.followups.push(c.token);
           }
       }
     }
@@ -1020,6 +1223,13 @@ export class EmojiObserver {
         t.edges.clear();
         continue;
       }
+      if (t.ended) {
+        // A talk that ends on a laugh is always laughed at, however lately they had a bubble.
+        const { mood, with: other } = t.ended;
+        t.ended = undefined;
+        t.cooldownUntil = this.clock;
+        this.admit(o, mood, observations, other, mood, EMOJI.talkReach);
+      }
       if (t.edges.size)
         for (const mood of priorities) {
           if (!t.edges.has(mood)) continue;
@@ -1090,8 +1300,8 @@ export class EmojiObserver {
         }
       t.followups.length = 0;
       if (!o.eligible || t.attemptAt === undefined || this.clock + 1e-8 < t.attemptAt) continue;
-      t.attemptAt = this.clock + EMOJI.ambientWindow;
-      const pool = ambientPool(o, env, this.entries, t.cruise, this.graveVisitors);
+      t.attemptAt = this.clock + this.memory.about(EMOJI.ambientWindow);
+      const pool = ambientPool(o, env, this.entries, t.cruise, this.graveVisitors, t.stop);
       const applicable = seasonalPool(o, env, this.entries).length > 0;
       if (t.rng() >= (applicable ? EMOJI.seasonalChance : EMOJI.ambientChance) || !pool.length)
         continue;

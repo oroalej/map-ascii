@@ -1,6 +1,6 @@
 import { birdFixture } from './testing/bird-fixture';
 import { describe, expect, it, vi } from 'vitest';
-import { epochDay, emojiGlyph, expandSeasons, type RuntimeSeasonConfig } from '@atlas/shared';
+import { epochDay, expandSeasons, type RuntimeSeasonConfig } from '@atlas/shared';
 import {
   EmojiObserver,
   EmojiMemory,
@@ -11,15 +11,25 @@ import {
   temperament,
   type EmojiObservation,
 } from './emoji';
+import { ANSWERS } from './answers';
 import { continuityMover, continuityTile, left } from './testing/continuity';
 import { LifeWorld, TileLife, type LifeEnv } from './simulate';
 import { completeScenarioState } from './testing/scenarios';
-import type { Gatherer, Stall } from './simulate';
+import type { Gatherer, Mover, Stall } from './simulate';
 import type { Visit } from './interactions';
 import { SceneSpeech } from './scene-speech';
 import { activityLevels } from './config';
 import { LifeBuilder } from './geometry';
 import { simulationSeasons } from './seasonal-simulation';
+
+/** That `value` comes `seconds` after `from`, give or take. */
+function expectAbout(value: number | undefined, seconds: number, from = 0) {
+  const [least, most] = EMOJI.varies;
+  expect(value).toBeGreaterThanOrEqual(from + seconds * least);
+  expect(value).toBeLessThanOrEqual(from + seconds * most);
+}
+/** By then the longest of the bubbles is gone. */
+const GONE = EMOJI.duration * EMOJI.varies[1];
 
 function fixture(kind: 'person' | 'vehicle' | 'dog' | 'cat' = 'person', rng = () => 0) {
   const entry = continuityTile(left);
@@ -73,6 +83,25 @@ describe('read-only emoji observer', () => {
     f.observer.request([request], 17, 3);
     f.observer.request([request], 19, 9);
     expect(f.observer.cue(f.m)).toBeUndefined();
+  });
+  it('shows its bubbles and rests between them for a different while each time', () => {
+    const f = fixture();
+    const ends = new Set<number>(),
+      rests = new Set<number>();
+    for (let i = 0; i < 40; i++) {
+      const owner = { ...f.m };
+      const o = { ...f.o, owner, mover: owner };
+      const env = { rain: 0, clock: i * 10 };
+      f.observer.step(0.5, 19, env, [o], [], [], [], [{ owner, mood: 'happy' }]);
+      const end = f.observer.groups.values().next().value!.end;
+      const rest = f.observer.memory.get(owner)!.cooldownUntil;
+      expectAbout(end, EMOJI.duration, env.clock);
+      expectAbout(rest, EMOJI.cooldown, env.clock);
+      ends.add(+(end - env.clock).toFixed(2));
+      rests.add(+(rest - env.clock).toFixed(2));
+    }
+    expect(ends.size).toBeGreaterThan(20);
+    expect(rests.size).toBeGreaterThan(30);
   });
   it('answers a poke at once, whatever they say or show and however much others show', () => {
     const f = fixture('person', () => 0.99);
@@ -214,7 +243,7 @@ describe('read-only emoji observer', () => {
       expect(f.observer.cue(f.m)).toBeUndefined();
       f.step(12 - 1.999);
       expect(f.observer.cue(f.m)).toBeDefined();
-      expect(track.attemptAt).toBe(72);
+      expectAbout(track.attemptAt, EMOJI.ambientWindow, 12);
     },
   );
   it.each([
@@ -305,7 +334,7 @@ describe('read-only emoji observer', () => {
     f.step(100);
     expect(f.observer.memory.get(f.m)).toBe(track);
     expect(f.observer.cue(f.m)).toBeUndefined();
-    expect(track.attemptAt).toBeGreaterThan(160);
+    expect(track.attemptAt).toBeCloseTo(102.1 + EMOJI.ambientWindow);
   });
   it('clears sampled pet, visit and passenger references when owners become ineligible', () => {
     const pet = fixture('dog');
@@ -466,7 +495,7 @@ describe('read-only emoji observer', () => {
       expect(destination.memory.get(f.m)).toBe(track);
       expect(track.stop).toBe(0);
       expect(track.cooldownUntil).toBe(cooldown);
-      expect(track.attemptAt).toBe(160);
+      expect(track.attemptAt).toBe(100 + EMOJI.ambientWindow);
       expect(destination.cue(f.m)).toBeUndefined();
       for (let clock = 100.5; clock <= 105; clock += 0.5)
         destination.step(0.5, 19, { rain: 0, clock }, [f.o]);
@@ -491,9 +520,9 @@ describe('read-only emoji observer', () => {
         observer.step(0, 19, { ...env, clock: 0 }, [o]);
         observer.step(12, 19, { ...env, clock: 12 }, [o]);
         admitted += Number(!!observer.cue(o.owner));
-        expect(observer.memory.get(o.owner)!.attemptAt).toBe(72);
+        expectAbout(observer.memory.get(o.owner)!.attemptAt, EMOJI.ambientWindow, 12);
       }
-      const target = seasonal ? 0.2 : 0.15;
+      const target = seasonal ? EMOJI.seasonalChance : EMOJI.ambientChance;
       expect(Math.abs(admitted / 4000 - target)).toBeLessThan(target * 0.2);
     },
   );
@@ -660,14 +689,14 @@ describe('read-only emoji observer', () => {
     f.o.speaking = true;
     for (let i = 0; i < 5; i++) f.step();
     const t = f.observer.memory.get(f.m)!;
-    expect(t.attemptAt).toBeGreaterThan(60);
+    expectAbout(t.attemptAt, EMOJI.ambientWindow, 2.5);
     f.o.speaking = false;
     f.step();
     expect(f.observer.cue(f.m)).toBeUndefined();
     f.observer.step(0.5, 17, { rain: 0, clock: 4 }, [f.o]);
     f.observer.step(0.5, 19, { rain: 0, clock: 100, minutes: 720 }, [f.o]);
     expect(f.observer.cue(f.m)).toBeUndefined();
-    expect(t.attemptAt).toBe(160);
+    expect(t.attemptAt).toBe(100 + EMOJI.ambientWindow);
   });
   it('preserves tracks and IDs across shared-memory adoption, disposal and reset', () => {
     const f = fixture('vehicle');
@@ -707,7 +736,8 @@ describe('read-only emoji observer', () => {
       expect([f.observer.size, partner.size, leader.size]).toEqual([0, 0, 1]);
       expect(leader.cue(dog)?.pair).toBe(pair);
       expect(partner.cue(cat)?.pair).toBe(pair);
-      leader.step(3, 19, { rain: 0, clock: (cycle + 1) * 4 + 3 }, observations);
+      const gone = GONE + ANSWERS.after;
+      leader.step(gone, 19, { rain: 0, clock: (cycle + 1) * 4 + gone }, observations);
       expect([f.observer.size, partner.size, leader.size]).toEqual([0, 0, 0]);
       expect(f.observer.cue(dog)).toBeUndefined();
       expect(f.observer.cue(cat)).toBeUndefined();
@@ -1238,6 +1268,56 @@ describe('emoji ambient eligibility', () => {
     expect(moods(f.o, { rain: 0, minutes: 1080 })).not.toContain('mosquito');
     expect(moods({ ...o, subject: 'cat' }, { rain: 0, minutes: 1080 })).not.toContain('mosquito');
   });
+  it('gives everyone out and about several small moods, but not at worship, at work or in the rain', () => {
+    const dry = { rain: 0, minutes: 600 },
+      wet = { rain: EMOJI.rainThreshold, minutes: 600 };
+    const walker = fixture().o,
+      driver = fixture('vehicle').o;
+    for (const o of [walker, driver, { ...walker, figure: 'child' as const }]) {
+      expect(new Set(moods(o, dry)).size).toBeGreaterThanOrEqual(3);
+      expect(moods(o, wet)).not.toContain('happy');
+      expect(moods(o, wet)).not.toContain('music');
+    }
+    for (const kind of ['dog', 'cat'] as const)
+      for (const still of [false, true])
+        expect(
+          new Set(moods({ ...fixture(kind).o, still }, dry)).size,
+          `${kind}, still ${still}`,
+        ).toBeGreaterThanOrEqual(3);
+    expect(moods(walker, dry)).toContain('phone');
+    expect(moods({ ...walker, figure: 'child' }, dry)).not.toContain('phone');
+    // Laughs take company.
+    expect(moods(walker, dry)).not.toContain('laugh');
+    walker.mover!.group!.push({ ...walker.mover!.group![0]! });
+    expect(moods(walker, dry)).toContain('laugh');
+    const { o, g } = worshipper();
+    for (const change of [{}, { place: 'monument', behavior: 'work' }] as const) {
+      Object.assign(g, change);
+      for (const mood of ['curious', 'phone', 'laugh', 'hungry'] as const)
+        expect(moods(o, dry)).not.toContain(mood);
+    }
+  });
+  it('is hungrier at mealtimes', () => {
+    const hunger = (minutes: number) =>
+      ambientPool(fixture().o, { rain: 0, minutes }).find((p) => p.mood === 'hungry')!.weight;
+    expect(hunger(EMOJI.hours.lunch[0])).toBeGreaterThan(2 * hunger(600));
+    expect(hunger(EMOJI.hours.supper[0])).toBeGreaterThan(2 * hunger(600));
+  });
+  it('has jeepneys, tricycles and buses that stand call for passengers, and no others', () => {
+    const calls = (vehicle: Mover['vehicle'], stop: number) => {
+      const { o, m } = fixture('vehicle');
+      m.vehicle = vehicle;
+      return ambientPool(o, { rain: 0, minutes: 600 }, [], 0, false, stop).some(
+        (p) => p.mood === 'calling',
+      );
+    };
+    for (const vehicle of ['jeepney', 'tricycle', 'bus'] as const) {
+      expect(calls(vehicle, EMOJI.callsAfter)).toBe(true);
+      expect(calls(vehicle, 0)).toBe(false);
+    }
+    for (const vehicle of ['car', 'truck', 'motorcycle'] as const)
+      expect(calls(vehicle, 10)).toBe(false);
+  });
   it('offers videoke only to non-worship person gatherers during evening hours', () => {
     const { o, g } = worshipper();
     g.place = 'monument';
@@ -1308,7 +1388,7 @@ describe('emoji ambient eligibility', () => {
       expect(moods(f.o, hot)).not.toContain('melting');
     }
   });
-  it('reserves silly for children playing at a place', () => {
+  it('leaves silly to children, above all to those playing at a place', () => {
     const { o, g } = worshipper();
     g.behavior = 'play';
     o.figure = 'child';
@@ -1318,9 +1398,11 @@ describe('emoji ambient eligibility', () => {
     o.figure = 'child';
     g.behavior = 'gather';
     expect(moods(o, { rain: 0 })).not.toContain('silly');
+    g.place = 'monument';
+    expect(ambientPool(o, { rain: 0 }).find((p) => p.mood === 'silly')?.weight).toBe(0.5);
     g.behavior = 'play';
     expect(moods({ ...o, subject: 'cat' }, { rain: 0 })).not.toContain('silly');
-    expect(moods({ ...fixture().o, figure: 'child' }, { rain: 0 })).not.toContain('silly');
+    expect(moods({ ...o, subject: 'driver' }, { rain: 0 })).not.toContain('silly');
   });
   it('reads paused worship eligibility from the real projection while keeping prayer dominant', () => {
     const { o, g } = worshipper();
@@ -1329,11 +1411,10 @@ describe('emoji ambient eligibility', () => {
       minutes: 480,
       date: { epochDay: 1, weekday: 0, preview: false },
     };
-    const paused = ['moved', 'crying', 'angelic', 'hush', 'yawn'] as const;
+    const paused = ['moved', 'angelic', 'hush', 'yawn'] as const;
     for (const mood of [...paused, 'music'] as const)
       expect(ambientPool(o, env).find((p) => p.mood === mood)?.weight).toBe(EMOJI.churchWeight);
     expect(ambientPool(o, env).find((p) => p.mood === 'pray')?.weight).toBe(4.5);
-    expect(emojiGlyph('person', 'crying')).toBe('😭');
     g.pause = 0;
     o.still = true;
     for (const mood of paused) expect(moods(o, env)).not.toContain(mood);
@@ -1341,9 +1422,12 @@ describe('emoji ambient eligibility', () => {
     g.pause = 2;
     for (const subject of ['driver', 'dog', 'cat'] as const)
       for (const mood of [...paused, 'music'] as const)
-        expect(moods({ ...o, subject }, env)).not.toContain(mood);
+        // A pet that rests yawns anywhere.
+        if (mood !== 'yawn' || subject === 'driver')
+          expect(moods({ ...o, subject }, env)).not.toContain(mood);
     g.place = 'monument';
-    for (const mood of [...paused, 'music'] as const) expect(moods(o, env)).not.toContain(mood);
+    for (const mood of paused) expect(moods(o, env)).not.toContain(mood);
+    expect(ambientPool(o, env).find((p) => p.mood === 'music')?.weight).toBe(0.4);
     g.place = 'worship';
     g.behavior = 'sit';
     for (const mood of [...paused, 'music'] as const) expect(moods(o, env)).not.toContain(mood);
@@ -1404,9 +1488,7 @@ describe('emoji ambient eligibility', () => {
         expect(pool.find((p) => p.mood === 'pray')?.weight).toBe(1.5);
         expect(
           pool
-            .filter((p) =>
-              ['moved', 'crying', 'angelic', 'hush', 'music', 'candle'].includes(p.mood),
-            )
+            .filter((p) => ['moved', 'angelic', 'hush', 'music', 'candle'].includes(p.mood))
             .every((p) => p.weight < 1.5),
         ).toBe(true);
       }
@@ -1443,20 +1525,22 @@ describe('emoji ambient eligibility', () => {
     const rankFor = (kind: ReturnType<typeof temperament>) =>
       Array.from({ length: 100 }, (_, i) => i / 100).find((rank) => temperament(rank) === kind)!;
     for (const [kind, weight] of [
-      ['neutral', 1.5],
-      ['cheerful', 3],
-      ['sleepy', 0.75],
+      ['plain', 1.5],
+      ['joker', 3],
+      ['singer', 3],
+      ['shy', 0.75],
+      ['sleepyhead', 0.75],
     ] as const) {
       g.rank = rankFor(kind);
       expect(
         ambientPool(o, { rain: 0, minutes: 1200 }).find((p) => p.mood === 'karaoke')?.weight,
       ).toBe(weight);
     }
-    g.rank = rankFor('grumpy');
+    g.rank = rankFor('grumbler');
     const pool = ambientPool(o, { rain: 1, minutes: 1080 });
     expect(pool.find((p) => p.mood === 'mosquito')?.weight).toBe(3);
     expect(pool.find((p) => p.mood === 'sneeze')?.weight).toBe(2);
-    g.rank = rankFor('cheerful');
+    g.rank = rankFor('joker');
     g.place = 'worship';
     expect(ambientPool(o, { rain: 0 }).find((p) => p.mood === 'music')?.weight).toBe(
       EMOJI.churchWeight * 2,
@@ -1500,7 +1584,11 @@ describe('emoji ambient eligibility', () => {
     const f = fixture('vehicle');
     expect(ambientPool(f.o, { rain: 0, minutes: 1380 }).map((p) => p.mood)).toContain('sleepy');
     expect(ambientPool(f.o, { rain: 0, minutes: 420 }).map((p) => p.mood)).toContain('coffee');
-    expect(ambientPool(f.o, { rain: 0, minutes: 720, sunAltitude: 70 })).toEqual([]);
+    expect(moods(f.o, { rain: 0, minutes: 720, sunAltitude: 70 })).toEqual([
+      'music',
+      'happy',
+      'hungry',
+    ]);
     f.m.vehicle = 'motorcycle';
     expect(
       ambientPool(f.o, { rain: 0, minutes: 720, sunAltitude: 70 }).map((p) => p.mood),
@@ -1585,15 +1673,21 @@ describe('emoji ambient eligibility', () => {
     expect(seasonalPool(fixture('dog').o, { rain: 0 }, entries)).toEqual([]);
   });
   it('decorrelates rank into the specified stable temperament shares', () => {
-    const counts = { neutral: 0, cheerful: 0, grumpy: 0, sleepy: 0 };
-    for (let i = 0; i < 10000; i++) counts[temperament(i / 10000)]++;
+    const counts: Partial<Record<ReturnType<typeof temperament>, number>> = {};
+    for (let i = 0; i < 10000; i++) {
+      const kind = temperament(i / 10000);
+      counts[kind] = (counts[kind] ?? 0) + 1;
+    }
     for (const [kind, share] of [
-      ['neutral', 0.5],
-      ['cheerful', 0.2],
-      ['grumpy', 0.2],
-      ['sleepy', 0.1],
+      ['plain', 0.33],
+      ['joker', 0.14],
+      ['shy', 0.11],
+      ['grumbler', 0.14],
+      ['chatty', 0.12],
+      ['sleepyhead', 0.08],
+      ['singer', 0.08],
     ] as const)
-      expect(Math.abs(counts[kind] / 10000 - share)).toBeLessThan(0.03);
+      expect(Math.abs(counts[kind]! / 10000 - share)).toBeLessThan(0.03);
     const memory = new EmojiMemory();
     expect(memory.id()).toContain('emoji:0');
     memory.reset();
@@ -1624,7 +1718,7 @@ describe('event-only bird fear', () => {
       );
     return { flock, observer, o, step };
   };
-  it('latches a first observation between ticks, expires after 2.5 seconds and respects cooldown', () => {
+  it('latches a first observation between ticks, expires in about 2.5 seconds and respects cooldown', () => {
     const f = bird();
     f.step(0.1, [], []);
     f.step(0.2, [f.flock]);
@@ -1633,14 +1727,17 @@ describe('event-only bird fear', () => {
     f.step(0.4);
     f.step(0.5);
     expect(f.observer.cue(f.flock)).toMatchObject({ subject: 'bird', mood: 'scared' });
-    f.step(2.99);
+    const [least, most] = EMOJI.varies;
+    f.step(0.49 + EMOJI.duration * least);
     expect(f.observer.cue(f.flock)).toBeDefined();
-    f.step(3);
+    f.step(0.5 + GONE);
     expect(f.observer.cue(f.flock)).toBeUndefined();
-    f.step(3.1, [f.flock]);
-    f.step(3.5);
+    f.step(0.6 + GONE, [f.flock]);
+    f.step(1 + GONE);
     expect(f.observer.cue(f.flock)).toBeUndefined();
-    f.step(45.5, [f.flock]);
+    f.step(0.4 + EMOJI.cooldown * least, [f.flock]);
+    expect(f.observer.cue(f.flock)).toBeUndefined();
+    f.step(0.5 + EMOJI.cooldown * most, [f.flock]);
     expect(f.observer.cue(f.flock)?.mood).toBe('scared');
   });
   it.each([false, true])('releases fear on eligibility loss (active=%s)', (active) => {
@@ -1675,5 +1772,82 @@ describe('event-only bird fear', () => {
     expect(f.observer.size).toBe(EMOJI.capacity);
     expect(flocks.filter((owner) => f.observer.cue(owner))).toHaveLength(EMOJI.capacity);
     expect(flocks.every((owner) => !f.observer.memory.get(owner)!.edges.size)).toBe(true);
+  });
+});
+
+describe('answers to a mood', () => {
+  const beside = (f: ReturnType<typeof fixture>, meters: number, change: Partial<Mover> = {}) => {
+    const owner = { ...f.m, x: f.m.x + f.m.hx * meters * f.tile.perMeter, ...change };
+    return { ...f.o, owner, mover: owner } satisfies EmojiObservation;
+  };
+  /** How often `other` answers `mood` of the one of `f`, over many times, and with what. */
+  const answersTo = (
+    f: ReturnType<typeof fixture>,
+    mood: 'sneeze' | 'angry' | 'hungry',
+    other: EmojiObservation,
+  ) => {
+    const got: (string | undefined)[] = [];
+    const observer = new EmojiObserver(5, f.tile.perMeter, { rng: () => 0.99 });
+    observer.memory.chance = (share) => got.length % 10 < share * 10;
+    for (let i = 0; i < 40; i++) {
+      const clock = i * 200;
+      const env = { rain: 0, minutes: 720, clock };
+      observer.step(0.5, 19, env, [f.o, other]);
+      const done = { token: {}, owners: [f.m], ends: { mood, by: f.m } };
+      observer.step(0.5, 19, { ...env, clock: clock + 0.5 }, [f.o, other], [], [done]);
+      const cue = observer.cue(other.owner);
+      expect(observer.cue(f.m)).toMatchObject({ mood, order: 0 });
+      if (cue) {
+        expect(cue).toMatchObject({ to: mood, order: 1, pair: observer.cue(f.m)!.pair });
+        const { end } = observer.groups.values().next().value!;
+        expectAbout(end - ANSWERS.after, EMOJI.duration, clock + 0.5);
+      }
+      got.push(cue?.mood);
+      observer.release(f.m);
+      observer.release(other.owner);
+    }
+    return got.filter((m) => m !== undefined);
+  };
+  it('come from a person near a sneeze more often than not, and not from one farther off', () => {
+    const f = fixture('person');
+    const got = answersTo(f, 'sneeze', beside(f, 4));
+    expect(got).toHaveLength(40 * ANSWERS.chance);
+    expect(new Set(got)).toEqual(new Set(['curious']));
+    expect(answersTo(f, 'sneeze', beside(f, 9))).toEqual([]);
+  });
+  it('come from the driver ahead in the lane, not from one behind, beside or coming the other way', () => {
+    const f = fixture('vehicle');
+    const got = answersTo(f, 'angry', beside(f, 12));
+    expect(got.length).toBeGreaterThan(10);
+    expect(new Set(got).size).toBeGreaterThan(1);
+    expect(answersTo(f, 'angry', beside(f, -12))).toEqual([]);
+    expect(answersTo(f, 'angry', beside(f, 12, { hx: -f.m.hx, hy: -f.m.hy }))).toEqual([]);
+    const side = beside(f, 8);
+    side.owner.x += f.m.hy * 5 * f.tile.perMeter;
+    side.owner.y -= f.m.hx * 5 * f.tile.perMeter;
+    expect(answersTo(f, 'angry', side)).toEqual([]);
+  });
+  it('never come from somebody who talks', () => {
+    const f = fixture('person');
+    expect(answersTo(f, 'hungry', { ...beside(f, 3), speaking: true })).toEqual([]);
+  });
+});
+
+describe('the end of a talk', () => {
+  it('shows on the listener at once and on the one who had the last word, whatever their cooldown', () => {
+    const f = fixture('person', () => 0.99);
+    const owner = { ...f.m, x: f.m.x + 7 * f.tile.perMeter };
+    const other = { ...f.o, owner, mover: owner };
+    f.step(0.5, {}, [f.o, other]);
+    for (const o of [f.m, owner]) f.observer.memory.get(o)!.cooldownUntil = Infinity;
+    const token = {};
+    const done = {
+      token,
+      owners: [f.m, owner],
+      ends: { mood: 'laugh' as const, by: owner, with: f.m },
+    };
+    f.observer.step(0.5, 19, { rain: 0, clock: 1 }, [f.o, other], [], [done]);
+    expect(f.observer.cue(owner)).toMatchObject({ mood: 'laugh', order: 0 });
+    expect(f.observer.cue(f.m)).toMatchObject({ mood: 'laugh', order: 1, to: 'laugh' });
   });
 });

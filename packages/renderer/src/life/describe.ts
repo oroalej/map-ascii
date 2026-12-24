@@ -1,3 +1,4 @@
+import type { Trait } from '@atlas/shared';
 import type { AgentKind } from './config';
 import type { BirdSpecies } from './birds';
 import type { PersonFigure } from './people';
@@ -61,6 +62,15 @@ const kinds: Record<AgentKind, string> = {
   cat: 'Cat',
 };
 
+const traits: Record<Trait, string> = {
+  joker: 'a joker',
+  shy: 'shy',
+  grumbler: 'a grumbler',
+  chatty: 'chatty',
+  sleepyhead: 'a sleepyhead',
+  singer: 'loves to sing',
+};
+
 /** A decorative agent's public name; ropes and poles are not independent subjects. */
 export function describeAgent(agent: VisibleAgent): string | null {
   if (agent.fieldLabel) return agent.fieldLabel;
@@ -80,7 +90,7 @@ export function describeAgent(agent: VisibleAgent): string | null {
     else if (group) name = 'People together';
     else name = figures[agent.people?.[0]?.figure ?? 'adult'];
   } else if (agent.kind === 'bird' && agent.bird) name = birds[agent.bird.species];
-  return `${name} (simulated)`;
+  return `${name}${agent.trait ? `, ${traits[agent.trait]}` : ''} (simulated)`;
 }
 
 /** Owners are positions in this packed frame's array, never stable simulation identities. */
