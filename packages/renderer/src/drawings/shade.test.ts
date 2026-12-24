@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi, type Mock } from 'vitest';
 import type * as GpuModule from '../gpu';
-import { setChangedUniforms, type GL } from '../gpu';
+import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { SKY } from '../life/sky';
 import type { DrawingFrame } from './frame';
@@ -35,11 +35,16 @@ type Spies = Record<string, unknown> & Record<'draw' | 'bind' | 'freed' | 'data'
 let spies: Spies;
 let gl: GL;
 let programs: Programs;
+const targets = { sub: {}, subBase: {} } as CellTargets;
 const none = 'none' as unknown as WebGLTexture;
 const frame = (over: object = {}) =>
   ({
     ...light,
-    view: { camera: camera(20) },
+    view: { camera: camera(20), cellDev: { w: 5, h: 9 } },
+    grid: {},
+    scene: {},
+    base: [0, 0],
+    theme: { uniforms: {} },
     box: [8, 16],
     slots: [30, 20],
     metersPerPx: 0.1,
@@ -64,10 +69,10 @@ beforeEach(() => {
 });
 
 it('draws all who cast in one go, away from the sun, and leaves the picks bound', () => {
-  for (let i = 0; i < 300; i++) casters.add([i, 2], [1, 0], [0, 1], [0, 1.5]);
+  for (let i = 0; i < 300; i++) casters.add(i, 0, i, 2, 1, 0, 0, 1, 0, 1.5);
   expect(casters.all()).toHaveLength(300);
-  expect(casters.all()[299]).toEqual([299, 2, 1, 0, 0, 1, 0, 1.5]);
-  const texture = castShade(gl, programs, frame());
+  expect(casters.all()[299]).toEqual([299, 2, 1, 0, 0, 1, 0, 1.5, 0]);
+  const texture = castShade(gl, programs, targets, frame());
   expect(texture).toBeDefined();
   expect(spies.draw).toHaveBeenCalledExactlyOnceWith('TRIANGLE_STRIP', 0, 4, 300);
   expect(spies.bind).toHaveBeenLastCalledWith('FRAMEBUFFER', 'picks');
@@ -78,28 +83,35 @@ it('draws all who cast in one go, away from the sun, and leaves the picks bound'
   expect(feetUniforms(frame(), none)).toEqual({ u_shade: texture, u_shaded: 1 });
 });
 
+it('leaves out what those cast who are not to be seen', () => {
+  for (let i = 0; i < 5; i++) casters.add(i - 1, 0, i, 2, 1, 0, 0, 1, 0, 1.5);
+  casters.drop(new Set([0, 2]));
+  // Those off the screen are none of the instances, and stay.
+  expect(casters.all().map(([x]) => x)).toEqual([0, 2, 4]);
+});
+
 it('casts something at noon too, when the sun is right above', () => {
-  casters.add([4, 2], [1, 0], [0, 1], [0, 1.5]);
-  castShade(gl, programs, frame({ sun: { azimuth: 0, altitude: 90 } }));
+  casters.add(0, 0, 4, 2, 1, 0, 0, 1, 0, 1.5);
+  castShade(gl, programs, targets, frame({ sun: { azimuth: 0, altitude: 90 } }));
   const { u_fall: fall } = vi.mocked(setChangedUniforms).mock.lastCall![1] as { u_fall: number[] };
   expect(fall[1]).toBeCloseTo((SHADE.least * 10) / 16, 4);
 });
 
 it('keeps its target until the screen has another size', () => {
-  casters.add([4, 2], [1, 0], [0, 1], [0, 1.5]);
-  const first = castShade(gl, programs, frame());
-  expect(castShade(gl, programs, frame())).toBe(first);
+  casters.add(0, 0, 4, 2, 1, 0, 0, 1, 0, 1.5);
+  const first = castShade(gl, programs, targets, frame());
+  expect(castShade(gl, programs, targets, frame())).toBe(first);
   expect(spies.freed).not.toHaveBeenCalled();
-  expect(castShade(gl, programs, frame({ slots: [31, 20] }))).not.toBe(first);
+  expect(castShade(gl, programs, targets, frame({ slots: [31, 20] }))).not.toBe(first);
   expect(spies.freed).toHaveBeenCalledExactlyOnceWith(first);
 });
 
 it('draws nothing without anybody, without a sun, or until its program has linked', () => {
-  expect(castShade(gl, programs, frame())).toBeUndefined();
-  casters.add([4, 2], [1, 0], [0, 1], [0, 1.5]);
-  expect(castShade(gl, programs, frame({ sun: null }))).toBeUndefined();
+  expect(castShade(gl, programs, targets, frame())).toBeUndefined();
+  casters.add(0, 0, 4, 2, 1, 0, 0, 1, 0, 1.5);
+  expect(castShade(gl, programs, targets, frame({ sun: null }))).toBeUndefined();
   programs.optional = new Map([['shade', { failed: true }]]);
-  expect(castShade(gl, programs, frame())).toBeUndefined();
+  expect(castShade(gl, programs, targets, frame())).toBeUndefined();
   expect(spies.draw).not.toHaveBeenCalled();
   expect(feetUniforms(frame(), none)).toEqual({ u_shade: none, u_shaded: 0 });
 });

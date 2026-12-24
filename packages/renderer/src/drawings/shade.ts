@@ -6,14 +6,15 @@
  */
 import type { CameraState } from '@atlas/shared';
 import { characterMeters, ramp } from '../characters';
-import { createTexture, setChangedUniforms, type GL } from '../gpu';
+import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { SKY } from '../life/sky';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { shadeFragment, shadeVertex } from '../shaders/drawings/shade';
 import { FALL, shadowFall } from '../sunlight';
-import type { DrawingFrame } from './frame';
+import { coverUniforms } from './cover';
+import { drawingUniforms, type DrawingFrame } from './frame';
 
 export const SHADE = {
   /** The shadow of someone's height in m is never shorter than this much of it: seen at noon too. */
@@ -24,12 +25,16 @@ export const SHADE = {
   dull: 0.25,
 } as const;
 
-type Pair = readonly [number, number];
-/** Numbers a caster: its middle, how far it reaches along and across, and from how high to how high. */
-const PARTS = [2, 4, 2] as const;
-const STRIDE = 8;
+/**
+ * Numbers a caster: its middle, how far it reaches along and across, from how high to how high, and
+ * its flags if a crown or a roof over its middle hides all of it (shaders/drawings/agents.ts `Flag`).
+ */
+const PARTS = [2, 4, 3] as const;
+const STRIDE = 9;
 let list = new Float32Array(256 * STRIDE);
 let count = 0;
+/** Which of the instances each of them is, or -1. */
+let owners = new Int32Array(256);
 /** What they shade in this frame, once it is drawn. */
 let cast: WebGLTexture | undefined;
 export const casters = {
@@ -38,15 +43,48 @@ export const casters = {
     cast = undefined;
   },
   /**
-   * Where its middle is and how far it reaches from there, along and across, in characters from the
-   * first one of the screen; and from how high to how high over the ground, m.
+   * `one` of the instances, or -1: where its middle is and how far it reaches from there, along and
+   * across, in characters from the first one of the screen; and from how high to how high it is, m.
    */
-  add(at: Pair, along: Pair, across: Pair, high: Pair) {
-    if ((count + 1) * STRIDE > list.length) {
-      const shorter = list;
+  add(
+    one: number,
+    flags: number,
+    x: number,
+    y: number,
+    alongX: number,
+    alongY: number,
+    acrossX: number,
+    acrossY: number,
+    from: number,
+    to: number,
+  ) {
+    if (count === owners.length) {
+      const [shorter, less] = [list, owners];
       (list = new Float32Array(shorter.length * 2)).set(shorter);
+      (owners = new Int32Array(less.length * 2)).set(less);
     }
-    list.set([...at, ...along, ...across, ...high], count++ * STRIDE);
+    owners[count] = one;
+    let at = count++ * STRIDE;
+    list[at++] = x;
+    list[at++] = y;
+    list[at++] = alongX;
+    list[at++] = alongY;
+    list[at++] = acrossX;
+    list[at++] = acrossY;
+    list[at++] = from;
+    list[at++] = to;
+    list[at] = flags;
+  },
+  /** Leaves out what those cast who are not to be seen. */
+  drop(gone: ReadonlySet<number>) {
+    if (!gone.size) return;
+    let kept = 0;
+    for (let i = 0; i < count; i++) {
+      if (gone.has(owners[i]!)) continue;
+      list.copyWithin(kept * STRIDE, i * STRIDE, (i + 1) * STRIDE);
+      owners[kept++] = owners[i]!;
+    }
+    count = kept;
   },
   /** What there is, for the tests. */
   all: () => Array.from({ length: count }, (_, i) => [...list.subarray(i * STRIDE, (i + 1) * STRIDE)]), // prettier-ignore
@@ -87,8 +125,10 @@ export const linkShade = (gl: GL, programs: Programs) =>
 export function castShade(
   gl: GL,
   programs: Programs,
-  { sun, box, slots, metersPerPx, framebuffer }: DrawingFrame,
+  targets: CellTargets,
+  frame: DrawingFrame,
 ): WebGLTexture | undefined {
+  const { sun, box, slots, metersPerPx, framebuffer } = frame;
   const [east, south, ratio] = shadowFall(sun);
   if (!count || !ratio) return undefined;
   const info = linkShade(gl, programs);
@@ -111,7 +151,7 @@ export function castShade(
   if (target.slots !== slots.join()) {
     if (target.slots) gl.deleteTexture(target.texture);
     target.slots = slots.join();
-    target.texture = createTexture(gl, gl.R8, gl.RED, ...slots);
+    target.texture = createTexture(gl, gl.RG8, gl.RG, ...slots);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target.texture, 0);
   }
   gl.viewport(0, 0, ...slots);
@@ -123,7 +163,12 @@ export function castShade(
   const far = Math.max(ratio, SHADE.least) / metersPerPx;
   setChangedUniforms(
     info,
-    { u_slots: slots, u_fall: [(east * far) / box[0], (south * far) / box[1]] },
+    {
+      ...drawingUniforms(targets, frame),
+      ...coverUniforms(targets, frame),
+      u_slots: slots,
+      u_fall: [(east * far) / box[0], (south * far) / box[1]],
+    },
     programs.fullUniforms,
   );
   gl.enable(gl.BLEND);

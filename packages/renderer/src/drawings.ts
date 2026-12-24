@@ -8,7 +8,7 @@
 import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
 import { layMoving, linkAgents } from './drawings/agents';
-import { shadeGround as shadeCharacters } from './drawings/clouds';
+import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawFog } from './drawings/fog';
 import type { Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
@@ -84,6 +84,7 @@ const NEAR = [
   linkRoofs,
   linkAgents,
   linkGlide,
+  linkClouds,
   linkShade,
   linkWalls,
   linkMarks,

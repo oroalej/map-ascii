@@ -996,7 +996,12 @@ export class Till implements Crew {
     farm: Farm,
     { plow, animal, farmer, holds }: Team,
   ): Drawn[] {
-    const share: Drawn = { figure: FIGURES.plow, colors: [COLORS.steel, COLORS.wood], bare: true };
+    const share: Drawn = {
+      figure: FIGURES.plow,
+      colors: [COLORS.steel, COLORS.wood],
+      bare: true,
+      tall: 0.8,
+    };
     if (wide >= FAR.traces) return [share];
     const size = sizeOf(wide);
     // Which way it lies on the screen, and how far apart its characters are along it, m.

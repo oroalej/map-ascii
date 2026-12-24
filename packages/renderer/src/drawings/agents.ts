@@ -6,7 +6,6 @@
  */
 import type { CarriedLook } from '../carry';
 import { SIZES, TINY } from '../characters';
-import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -19,7 +18,6 @@ import { headwear, whoIs } from '../life/headwear';
 import { FIGURE_HEIGHT_M, FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { VisibleAgent } from '../life/simulate';
-import { LIFE_OCCLUDERS } from '../life/surface-visibility';
 import { lookOf } from '../life/vehicle-plans';
 import {
   isPeddlerCart,
@@ -30,12 +28,13 @@ import {
   type CraftType,
 } from '../life/vehicles';
 import { optionalProgram } from '../optional-programs';
-import { lifeCellBits, lifeRaster } from '../passes';
+import { lifeRaster } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import { letter } from '../shaders/drawings';
-import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
+import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
 import { cloudUniforms } from './clouds';
-import { casters, feetUniforms } from './shade';
+import { coverUniforms } from './cover';
+import { casters, feetUniforms, sunShade } from './shade';
 import { drawingUniforms, type Drawing, type DrawingFrame, type Printing } from './frame';
 import {
   gliderOf,
@@ -487,10 +486,21 @@ const HOLDS_ON = 3;
 const HAT = { farM: 3, far: 2.5, hops: 3, high: 1 } as const;
 /** How far from its middle someone's drawing shades the ground, as a share of how large it is. */
 const SHADES = 0.4;
-/** How tall what is drawn is, m, how long and wide unless that is as its drawing, and how far up it is. */
-type Casting = { height: number; length?: number; width?: number; up?: number };
+/**
+ * How tall what is drawn is, m, how long and wide unless that is as its drawing, how far up it is, and
+ * how many characters its drawing keeps clear all round.
+ */
+type Casting = { height: number; length?: number; width?: number; up?: number; rim?: number };
 /** How tall whoever has no height of their own is, m, and how high up birds fly. */
-const TALL = { dog: 0.6, cat: 0.35, bird: 0.2, canopy: 2.4, stage: 0.9, flies: 8 } as const;
+const TALL = {
+  dog: 0.6,
+  cat: 0.35,
+  bird: 0.2,
+  canopy: 2.4,
+  stage: 0.9,
+  flies: 8,
+  flutters: 0.5,
+} as const;
 /** What a step goes back and forth with: hands that clap, wave or fan. */
 const THERE: Partial<Record<number, number>> = { 4: 10, 8: 9 };
 const SEATED_THERE: typeof THERE = { 1: 0, 2: 0, 3: 4 };
@@ -626,6 +636,33 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     );
   };
 
+  const shines = sunShade(view.camera, frame) > 0;
+  /** What a drawing there shades, and which of the instances it is, if it is on the screen. */
+  const shade = (
+    casts: Casting,
+    col: number,
+    row: number,
+    cols: number,
+    rows: number,
+    one = -1,
+  ) => {
+    if (!shines || aloft || alarmed || riding) return;
+    const { height, length, width = 0, up = 0, rim = 1 } = casts;
+    const [ahead, side] = [(length ?? 0) / 2, width / 2];
+    const plain = length === undefined;
+    casters.add(
+      one,
+      flags & Flag.whole ? flags : 0,
+      col + cols / 2,
+      row + rows / 2,
+      plain ? Math.max(cols - 2 * rim, 1) * SHADES : (fx * ahead) / box[0],
+      plain ? 0 : (fy * ahead) / box[1],
+      plain ? 0 : (rx * side) / box[0],
+      plain ? Math.max(rows - 2 * rim, 1) * SHADES : (ry * side) / box[1],
+      up,
+      up + height,
+    );
+  };
   const add = (
     key: string,
     draw: () => Stamp,
@@ -661,19 +698,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       col = anchor[2] + Math.round(u - anchor[0] + TIE);
       row = anchor[3] + Math.round(v - anchor[1] + TIE);
     }
-    const shade = () => {
-      if (!casts || aloft || alarmed || riding) return;
-      const { height, length = 0, width = 0, up = 0 } = casts;
-      casters.add(
-        [col + cols / 2, row + rows / 2],
-        length
-          ? [(fx * length) / 2 / box[0], (fy * length) / 2 / box[1]]
-          : [(cols - 2) * SHADES, 0],
-        length ? [(rx * width) / 2 / box[0], (ry * width) / 2 / box[1]] : [0, (rows - 2) * SHADES],
-        [up, up + height],
-      );
-    };
-    if (col >= slots[0] || row >= slots[1] || col + cols <= 0 || row + rows <= 0) return shade();
+    if (col >= slots[0] || row >= slots[1] || col + cols <= 0 || row + rows <= 0) {
+      if (casts) shade(casts, col, row, cols, rows);
+      return;
+    }
     const parked = flags & Flag.off && flags & CellBit.vehicle;
     if (alarmed) {
       const under = (count - 1) * STRIDE;
@@ -688,7 +716,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       row += by?.[1] ?? 0;
       covered(slot, col, row, slots);
     }
-    shade();
+    if (casts) shade(casts, col, row, cols, rows, count);
     if (count === order.length) {
       const [shorter, less] = [list, order];
       (list = new Float32Array(shorter.length * 2)).set(shorter);
@@ -799,6 +827,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
         worn || wears.length ? dressed(drawing, worn, as, facing, step, wears) : drawing,
         turn,
       );
+    if (lamps && casting) casting.rim = 2;
     const [key, over] = [typeof name === 'string' ? name : name.key, wears.map(({ key }) => key)];
     add(
       `${key}${as}/${facing * steps + step}/${turn}/${worn}${over.join('')}${burning(lamps)}`,
@@ -939,13 +968,23 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { kind } = agent;
     if (kind === 'person' && !agent.prop) flags |= Flag.whole;
     const terrain = flags;
-    if (kind === 'person' && !agent.prop) casting = { height: FIGURE_HEIGHT_M.adult };
+    // The first of them is somebody's body, unless one says how tall it is itself.
+    const own = kind === 'person' && !agent.prop && !drawn.some(({ tall }) => tall);
+    if (own) casting = { height: FIGURE_HEIGHT_M.adult };
     tying = true;
-    for (const { figure: own, step = 0, colors, at: [ahead, right] = [0, 0], bare } of drawn) {
+    for (const {
+      figure: one,
+      step = 0,
+      colors,
+      at: [ahead, right] = [0, 0],
+      bare,
+      tall,
+    } of drawn) {
+      if (tall) casting = { height: tall };
       const [paint, accent = paint, crown = paint] = colors;
       flags = terrain | (bare ? Flag.bare : 0);
       const [px, py] = [x + fx * ahead + rx * right, y + fy * ahead + ry * right];
-      figure(own, step, px, py, paint, accent, 0, crown);
+      figure(one, step, px, py, paint, accent, 0, crown);
     }
     tying = false;
     tied = undefined;
@@ -1094,7 +1133,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       head === undefined
         ? [vivid(feathers, at), vivid(feathers, at + 3)]
         : PLUMES[Math.floor(ownOf(idOf(agent), 30) * PLUMES.length)]!;
-    casting = { height: TALL.bird, up: pose === BirdPose.perched ? 0 : TALL.flies };
+    casting = {
+      height: TALL.bird,
+      up: pose === BirdPose.perched ? 0 : flutters ? TALL.flutters : TALL.flies,
+    };
     figure(name, step, x, y, body, neck);
   };
 
@@ -1583,14 +1625,6 @@ const stage = (cols: number, rows: number, glyph: string | undefined, now: numbe
   );
 };
 
-/** The kinds of ground each class is (config.ts `CellBit`); trees and roofs hide who is under them. */
-export const groundBits = Int32Array.from({ length: MAX_CLASSES }, (_, id) => {
-  if ((LIFE_OCCLUDERS as readonly number[]).includes(id)) return COVER;
-  const roof = renderClasses[id - 1]?.startsWith('building');
-  const bits = (lifeCellBits[id] ?? 0) & (COVER - 1);
-  return bits | (roof || bits & CellBit.grounds ? COVER : 0);
-});
-
 /** Their program, once it has linked. */
 export const linkAgents = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'agents', agentVertex, agentFragment);
@@ -1646,19 +1680,22 @@ function shown(slots: readonly [number, number]) {
     }
   }
   const kept = front.filter((one) => !gone.has(one)).reverse();
-  return { kept, over: kept.filter((one) => over.has(one) || over.has(rides[one]!)) };
+  return { gone, kept, over: kept.filter((one) => over.has(one) || over.has(rides[one]!)) };
 }
 
-/** Whether the frame's own are laid out: what they shade is drawn before them. */
-let laid = false;
+/** Who of the frame's own shows, once they are laid out: what they shade is drawn before them. */
+let laid: ReturnType<typeof shown> | undefined;
 /** Lays out whoever moves, and what they shade (shade.ts), ahead of `drawMoving`. */
 export const layMoving: Drawing = (gl, programs, targets, frame) => {
   casters.clear();
+  laid = undefined;
   const info = linkAgents(gl, programs);
   if (!info) return;
   if (!layOut(gl, sheetOf(gl, info), targets, frame, !!linkGlide(gl, programs)))
     programs.waiting = true;
-  laid = true;
+  order.subarray(0, count).sort();
+  laid = shown(frame.slots);
+  casters.drop(laid.gone);
 };
 
 /** Whoever moves, under the trees, and the birds over them. */
@@ -1669,10 +1706,9 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   sheet.gliding.count = 0;
   const glide = linkGlide(gl, programs);
   if (!laid) layMoving(gl, programs, targets, frame);
-  laid = false;
+  const { kept, over } = laid!;
+  laid = undefined;
   if (!count) return;
-  order.subarray(0, count).sort();
-  const { kept, over } = shown(frame.slots);
   const flies = (one: number) => !!(flagsOf(one) & CellBit.bird);
   const birds = kept.filter(flies);
   // In the order they are drawn: each group goes over the one before. Those who don't glide come
@@ -1714,12 +1750,10 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
       {
         ...drawingUniforms(targets, frame),
         u_stamps: sheet.texture,
-        u_subAttr: (frame.crowned ? targets.sub : targets.subBase).attrTex,
-        u_crowns: targets.sub.classTex,
+        ...coverUniforms(targets, frame),
         u_apart,
         u_hidden: sheet.tray?.hidden ?? sheet.texture,
         u_slots: u_apart ? [TRAY, sheet.tray!.rows] : frame.slots,
-        u_bits: groundBits,
         u_daylight: frame.daylight,
         u_noonLift: frame.theme.uniforms.noonLift,
         u_rain: frame.weather.rain,

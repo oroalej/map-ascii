@@ -155,6 +155,11 @@ it('shades the ground’s characters, and none of the crowns over them', () => {
   expect(paint({ weather: clear })).toBe(true);
   expect(vi.mocked(setChangedUniforms).mock.calls[0]![1]).toMatchObject({ u_shade: 'movers', u_casts: ground }); // prettier-ignore
   expect(dark()[0]).toEqual([0.8, 0]);
+  // Until there is a program to draw it with, nothing is cast: whoever moves goes by that.
+  vi.mocked(shade.castShade).mockClear();
+  programs.optional.set('ascii-clouds', { failed: true });
+  expect(paint({ weather: clear, shadows: 1 })).toBe(false);
+  expect(shade.castShade).not.toHaveBeenCalled();
   // At night nobody asks for either.
   vi.mocked(shade.sunShade).mockReturnValue(0);
   vi.mocked(shade.castShade).mockClear();

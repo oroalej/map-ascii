@@ -16,7 +16,9 @@ import type { VisibleAgent } from '../life/simulate';
 import { VEHICLES } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
-import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
+import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
+import { shadeVertex } from '../shaders/drawings/shade';
+import { COVER, shownGlsl } from '../shaders/drawings/shown';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
 import type { LiveTouch, Pen } from '../touch/touches';
@@ -103,6 +105,7 @@ const frameOf = (
     placement,
     agents,
     theme: { uniforms: themeUniforms(themes.dark) } as ThemeResources,
+    sun: { azimuth: 90, altitude: 45 },
     daylight: 1,
     moon: 0,
     weather: { rain: 0, wind: null },
@@ -475,7 +478,9 @@ it('hides people under trees whoever draws the crowns, and under roofs', () => {
     expect(bits[classId('path')]! & COVER).toBe(0);
   }
   // Nobody shows there: neither whoever stands under them nor any character of who stands beside.
-  expect(agentVertex).toMatch(/gone = .*shaded\(stands - e\)/);
+  expect(agentVertex).toMatch(/gone = .*covered\(stands, v_flags\)/);
+  expect(shownGlsl).toMatch(/shaded\(at - e\) \|\| shaded\(at \+ e\)/);
+  expect(shadeVertex).toMatch(/gone = .*covered\(/);
   expect(agentFragment()).toMatch(/if \(shaded\(at\) \|\| .*roofed\(/);
 });
 
@@ -1494,7 +1499,7 @@ const shadesOf = (...all: VisibleAgent[]) => {
 
 it('has everybody on the ground cast a shadow as tall as they are, and birds one from up in the air', () => {
   const high = (one: VisibleAgent) =>
-    shadesOf(one).map((shade) => shade.slice(6).map((m) => Math.round(m * 10) / 10));
+    shadesOf(one).map((shade) => shade.slice(6, 8).map((m) => Math.round(m * 10) / 10));
   expect(high(agent(0, 0, {}))).toEqual([[0, 1.6]]);
   expect(high(car(0, 0))).toEqual([[0, 1.5]]);
   expect(high(car(0, 0, { parked: true }))).toEqual([[0, 1.5]]);
@@ -1503,6 +1508,9 @@ it('has everybody on the ground cast a shadow as tall as they are, and birds one
   const [[from, to]] = high(agent(0, 0, { kind: 'bird', bird: { species: 'maya', pose: 0 } })) as [[number, number]]; // prettier-ignore
   expect(from).toBeGreaterThan(5);
   expect(to).toBeGreaterThan(from);
+  // One that only flutters stays right over its shadow.
+  const flutters = { species: 'maya', pose: 0, flutters: true } as const;
+  expect(high(agent(0, 0, { kind: 'bird', bird: flutters }))[0]![0]).toBeLessThan(1);
 });
 
 it('casts what is as long and wide as the vehicle, the way it heads', () => {
@@ -1524,14 +1532,49 @@ it('casts nothing for whoever is in the hand or aboard, nor twice for a car whos
   expect(casters.all()).toEqual([]);
   const aboard = agent(1, 0, { aboard: true, people: [{ figure: 'rower', paint: 1, lateral: 0, back: 0, flap: 0 }] }); // prettier-ignore
   expect(shadesOf(agent(0, 0, { kind: 'boat', vehicle: 'rowboat' }), aboard)).toHaveLength(1);
+  const alarm = car(0, 0, { parked: true, inspectionId: 1, lamps: { kind: 'hazard', on: true } });
+  expect(draw(frameOf([alarm]))).toHaveLength(2);
+  expect(casters.all()).toHaveLength(1);
+});
+
+it('casts the same with the lamps on and off, and by day only', () => {
+  for (const zoom of [18.5, 19, 20, 21]) {
+    const reach = (over: Partial<VisibleAgent>) => {
+      draw(frameOf([car(0, 0, { vehicle: 'tricycle', ...over })], { camera: { ...camera, zoom } }));
+      return casters.all()[0]!.slice(2, 6);
+    };
+    expect(reach({ lamps: { kind: 'brake' } }), `${zoom}`).toEqual(reach({}));
+  }
+  draw(frameOf([car(0, 0)], {}, { sun: null }));
+  expect(casters.all()).toEqual([]);
+});
+
+it('casts nothing for whoever is hidden by those in front', () => {
+  expect(shadesOf(car(0, 0), agent(0, 0, {}))).toHaveLength(1);
+  expect(shadesOf(car(0, 0), agent(0, 6, {}))).toHaveLength(2);
+});
+
+it('casts what is drawn from figures of its own as tall as that is', () => {
+  const drawn = (tall?: number) =>
+    agent(0, 0, {
+      drawn: [
+        { figure: OWN.pole, colors: [1] },
+        { figure: OWN.crate, colors: [1], bare: true, ...(tall && { tall }) },
+      ],
+    });
+  const high = (one: VisibleAgent) => shadesOf(one).map((shade) => shade[7]!);
+  expect(high(drawn())).toEqual([expect.closeTo(1.6)]);
+  expect(high(drawn(0.8))).toEqual([expect.closeTo(0.8)]);
 });
 
 it('lays everybody out once a frame, for their shadows and then for themselves', () => {
   const frame = frameOf([car(0, 0), agent(0, 6, {})]);
   layMoving(gl, programs, targets, frame);
   expect(casters.all()).toHaveLength(2);
+  // Laid out again, this one would be gone.
+  casters.add(-1, 0, 0, 0, 1, 0, 0, 1, 0, 1);
   expect(draw(frame)).toHaveLength(2);
-  expect(casters.all()).toHaveLength(2);
+  expect(casters.all()).toHaveLength(3);
   // A frame that asks for no shadows lays them out by itself.
   expect(draw(frameOf([car(0, 0)]))).toHaveLength(1);
   expect(casters.all()).toHaveLength(1);

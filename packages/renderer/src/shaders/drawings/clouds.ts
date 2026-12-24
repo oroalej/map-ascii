@@ -100,7 +100,7 @@ void main() {
     if (other < level && own == 1) glyph = thinned(glyph, dice);
     pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.color)}, level);
   }
-  float dark = own == 2 ? 0.0 : shadeAt(middle()) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
+  float dark = own == 2 ? 0.0 : shadeAt(middle() - vec2(at - from) * u_box) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
   if (dark > 0.0) {
     if (dark > ${FROM} && lightOf(pick.rgb) < ${SHADED.light.toFixed(2)}) {
       glyph = dark > ${SHADED.from} ? ${letter(SHADED.deep)} : ${letter(SHADED.fill)};

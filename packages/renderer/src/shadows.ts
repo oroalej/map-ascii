@@ -165,7 +165,11 @@ function leafStamps(gl: GL): WebGLTexture {
   return texture;
 }
 
-function shadowTarget(gl: GL, programs: Programs, { width, height }: View): ShadowTarget {
+function shadowTarget(
+  gl: GL,
+  programs: Programs,
+  { width, height }: Pick<View, 'width' | 'height'>,
+): ShadowTarget {
   const old = programs.shadows;
   if (old?.width === width && old.height === height) return old;
   if (old) releaseShadows(gl, old);
@@ -225,17 +229,19 @@ export function castPass(
   walls = true,
 ): ShadowTarget {
   const { view, grid, placement, layers, lighting } = frame;
-  const target = shadowTarget(gl, programs, view);
+  // The characters read trees' only a few times each: half the size is a quarter of the work.
+  const [width, height] = [view.width, view.height].map((px) => (walls ? px : Math.ceil(px / 2))) as [number, number]; // prettier-ignore
+  const target = shadowTarget(gl, programs, { width, height });
   const { lng, lat, zoom } = view.camera;
   const fall = shadowFall(frame.sun);
   const kinds = speciesUniforms(frame.species, frame.weather.year);
-  const key = [lng, lat, zoom, walls, ...fall, ...kinds.u_species].join();
+  const key = [lng, lat, zoom, ...fall, ...kinds.u_species].join();
   if (target.drawn?.layers === layers && target.drawn.key === key) return target;
   target.drawn = { layers, key };
   const { u_meterOrigin: origin, u_meterStep: step } = lighting;
   const perMeter = view.cellDev.w / step[0];
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
-  gl.viewport(0, 0, view.width, view.height);
+  gl.viewport(0, 0, width, height);
   gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
   gl.useProgram(program.program);
   const woods = woodsLattice(origin, step, [targets.cols, targets.rows], perMeter, view.dpr);

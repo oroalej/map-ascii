@@ -56,6 +56,10 @@ export function cloudUniforms(frame: DrawingFrame) {
   };
 }
 
+/** Their program, once it has linked. */
+export const linkClouds = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-clouds', fullscreenVertex, cloudFragment);
+
 /**
  * Copies the ground's picks into those that are bound, with the shadows on them, and moved by so many
  * characters while the ground shakes; false: nothing done.
@@ -70,10 +74,11 @@ export function shadeGround(
 ): boolean {
   const moving = sunShade(frame.view.camera, frame);
   const still = programs.shadows ? moving * (frame.shadows ?? 0) : 0;
-  const shade = moving > 0 ? castShade(gl, programs, frame) : undefined;
-  if (depthOf(frame) <= 0 && !still && !shade) return false;
-  const info = optionalProgram(gl, programs, 'ascii-clouds', fullscreenVertex, cloudFragment);
+  if (depthOf(frame) <= 0 && !moving) return false;
+  // First, or whoever moves would leave the ground round them for a shadow that is not there yet.
+  const info = linkClouds(gl, programs);
   if (!info) return false;
+  const shade = moving > 0 ? castShade(gl, programs, targets, frame) : undefined;
   gl.viewport(0, 0, ...frame.slots);
   gl.useProgram(info.program);
   setChangedUniforms(

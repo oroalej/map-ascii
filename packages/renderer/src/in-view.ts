@@ -9,7 +9,7 @@ import { carnivalRing, offsetUtility, pointInPolygon, type CameraState } from '@
 import { asciiBox } from './ascii';
 import { ASCII, characterMeters, FITS, isFar, TINY, treesShow } from './characters';
 import { classId } from './classes';
-import { groundBits } from './drawings/agents';
+import { groundBits } from './drawings/cover';
 import { cloudDepth } from './drawings/clouds';
 import { made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
@@ -33,7 +33,7 @@ import type { Weather } from './passes';
 import type { YearNow } from './life/year';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit } from './raster/tile-space';
-import { COVER } from './shaders/drawings/agents';
+import { COVER } from './shaders/drawings/shown';
 import { VEILED, WET } from './shaders/drawings/fog';
 import { Ground } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
