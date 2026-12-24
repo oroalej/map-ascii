@@ -42,6 +42,8 @@ export const ENFORCER = {
   held: [1.5, 1.3],
   /** They stop everybody from the edge of the street, so far outside the junction at most, m, for so long, s. */
   edge: 6,
+  /** Room for their arms, which are drawn larger than life, beside a stall or a parked vehicle, m. */
+  arms: 0.8,
   halts: 1.5,
   /** Vehicles count as those of a street from so far before its line, m, and as waiting within `wants`. */
   sees: 40,
@@ -476,8 +478,10 @@ export class Enforcers {
     const near = this.world
       .fixed(life)
       .filter((body) => dist(body, middle) < box + curb + body.length);
-    return (at: Point, side: number, street?: boolean) =>
-      this.world.open(life, at, side, street) && gapTo(at, near, side / 2) > side / 2;
+    return (at: Point, side: number, street?: boolean) => {
+      const room = side / 2 + ENFORCER.arms;
+      return this.world.open(life, at, side, street) && gapTo(at, near, room) > room;
+    };
   }
 
   /** Someone sets out, as soon as anyone waits for them. */

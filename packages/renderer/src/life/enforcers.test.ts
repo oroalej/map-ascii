@@ -87,7 +87,7 @@ describe('a traffic enforcer', () => {
       f = signalJunction([30]);
     f.life.parked.push({ ...first, hx: 1, hy: 0, vehicle: 'car', paint: 0 });
     const second = corner(f);
-    // Half a car, or the whole of it lengthwise, and some room.
+    // Half a car, or the whole of it lengthwise, and room for their arms.
     expect(Math.hypot(second.x - first.x, second.y - first.y) / f.life.perMeter).toBeGreaterThan(
       1.3,
     );
