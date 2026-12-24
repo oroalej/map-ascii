@@ -176,8 +176,10 @@ vi.mock('./drawings', () => ({
     return lookFixture.look;
   },
   sunShade: () => 0,
+  fogAround: () => 0,
   drawGround: vi.fn(),
   drawMoving: vi.fn(),
+  tellSplashes: vi.fn(),
 }));
 // Without a program for them, as while they compile: a case that has one draws the streets' strips.
 vi.mock('./roads', async (load) => ({

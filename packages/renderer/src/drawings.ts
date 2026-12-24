@@ -42,7 +42,7 @@ export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
 export { fogAround } from './life/street-fog';
 export { sunShade } from './drawings/shade';
-export { takeSplashes } from './drawings/spray';
+export { tellSplashes } from './drawings/spray';
 export { treesReady } from './drawings/trees';
 
 /** In the order they lie over each other. */

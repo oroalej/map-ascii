@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import {
+  driversDay,
   hasHeadlights,
   headlightsOf,
   HEADLIGHTS,
@@ -39,6 +40,14 @@ it('shines at night, not by day, and under a storm at noon', () => {
   const storm = headlightsOf(vehicle('car'), 0.3, 1, 0)!;
   expect(storm.strength).toBeGreaterThan(0.5);
   expect(storm.strength).toBeLessThan(1);
+});
+
+it('is on by day in hard rain, whatever the sky, and not in a drizzle', () => {
+  expect(driversDay(0.8, 0.3)).toBe(0.8);
+  expect(headlightsOf(vehicle('car'), driversDay(0.8, 0.3), 1, 0)).toBeUndefined();
+  expect(headlightsOf(vehicle('car'), driversDay(0.8, 1), 1, 0)!.strength).toBeGreaterThan(0.5);
+  // At night it is as dark as it was.
+  expect(driversDay(0, 1)).toBe(0);
 });
 
 it('has one narrower and weaker lamp on what is built from a motorcycle', () => {

@@ -1,9 +1,19 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { puddleAt } from '../life/puddles';
 import type { VisibleAgent } from '../life/simulate';
 import type { CraftType } from '../life/vehicles';
 import type { DrawingFrame } from './frame';
-import { dry, FAN, layTrails, tailLength, takeSplashes, TRAIL, waterOn, type Lie } from './spray';
+import {
+  dry,
+  FAN,
+  layTrails,
+  tailLength,
+  takeSplashes,
+  tellSplashes,
+  TRAIL,
+  waterOn,
+  type Lie,
+} from './spray';
 
 /** A street seen at half a meter to a character, with the middle of the view at 0, 0; places in m. */
 const DEGREE = 110_600;
@@ -353,5 +363,32 @@ describe('a puddle', () => {
         lay(1000 * round + i / FPS, [vehicle((i / FPS) * 8, 0, 8)], { ground: POOL });
     }
     expect(takeSplashes().length).toBeLessThanOrEqual(16);
+  });
+
+  it('is heard, and minded by one of those beside it, but not each time', () => {
+    const cue = vi.fn(),
+      feel = vi.fn();
+    const walker = (across: number) =>
+      ({ kind: 'person', lng: 0, lat: across / DEGREE }) as VisibleAgent;
+    const hit = (agents: VisibleAgent[], now: number, speed = 9) => {
+      for (let i = Math.round((-20 * FPS) / speed); i <= 14; i++)
+        lay(100 + i / FPS, [vehicle((i / FPS) * speed, 0, speed)], { ground: POOL });
+      tellSplashes(agents, now, { cue, feel });
+      dry();
+    };
+    // Whoever stands at the very spot is beside it.
+    dry();
+    hit([], 0);
+    expect(cue).toHaveBeenCalledWith(expect.objectContaining({ kind: 'puddle' }));
+    expect(feel).not.toHaveBeenCalled();
+    const [{ lng, lat }] = cue.mock.calls[0] as [{ lng: number; lat: number }];
+    const beside = { ...walker(0), lng, lat };
+    hit([walker(400)], 10_000);
+    expect(feel).not.toHaveBeenCalled();
+    hit([beside], 20_000);
+    hit([beside], 21_000);
+    expect(feel).toHaveBeenCalledOnce();
+    hit([beside], 30_000);
+    expect(feel).toHaveBeenCalledTimes(2);
   });
 });

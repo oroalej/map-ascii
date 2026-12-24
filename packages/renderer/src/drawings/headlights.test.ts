@@ -112,7 +112,7 @@ it('shines in fog by day, and only where that lies', () => {
 });
 
 it('has a gap behind whoever is in it', () => {
-  packed([car(0, 0), { kind: 'person', lng: 9, lat: 0, flap: 0 } as VisibleAgent]);
+  packed([car(0, 0), { kind: 'person', lng: 9, lat: 0, flap: 0 }]);
   const [from, side, half, gap] = out.subarray(12);
   expect(from).toBeCloseTo(9 - 2.2 + 0.35, 0);
   expect(side).toBeCloseTo(0);
@@ -142,12 +142,12 @@ it('draws all beams in one go, lights the picks from a copy, and leaves them bou
   expect(spies.draw).toHaveBeenCalledExactlyOnceWith('TRIANGLE_STRIP', 0, 4, 2);
   expect(spies.copied).toHaveBeenCalledExactlyOnceWith('TEXTURE_2D', 0, 0, 0, 0, 0, 100, 32);
   expect(spies.bind).toHaveBeenLastCalledWith('FRAMEBUFFER', 'picks');
-  const { u_beams, u_beamed } = beamUniforms('none' as unknown as WebGLTexture);
+  const { u_beams, u_beamed } = beamUniforms('none');
   expect(u_beamed).toBe(1);
   expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({ u_beams });
   // Whoever glides is dark again once it is gone.
   drawHeadlights(gl, programs, targets, frame([]));
-  expect(beamUniforms('none' as unknown as WebGLTexture).u_beamed).toBe(0);
+  expect(beamUniforms('none').u_beamed).toBe(0);
 });
 
 it('keeps its target until the screen has another size, or the context is lost', () => {

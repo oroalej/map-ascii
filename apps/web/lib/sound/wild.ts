@@ -162,6 +162,8 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   sickle: { name: 'sickle', rate: [0.92, 1.1] },
   quacks: { name: 'quacks', rate: [0.95, 1.06], hand: true },
   sweep: { name: 'sweep', rate: [0.94, 1.06] },
+  // Wider and lower than an oar's.
+  puddle: { name: 'splash', rate: [0.72, 0.92], gain: 0.8 },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },
 };
 /** This share of the streetlights have no ballast that buzzes: only their switch is heard, a big one. */
@@ -171,7 +173,7 @@ const SNAP: CueSound = { name: 'lampSwitch', rate: [0.7, 0.85] };
  * Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time,
  * and at dusk whole streets light up.
  */
-const GAP: Partial<Record<ShotName, number>> = { coo: 5, ballast: 1.2, lampSwitch: 1.2 };
+const GAP: Partial<Record<ShotName, number>> = { coo: 5, splash: 0.7, ballast: 1.2, lampSwitch: 1.2 };
 
 /** One such sound at a time, or two; the rest are only seen. */
 export class Cues {

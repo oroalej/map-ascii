@@ -20,6 +20,8 @@ export const HEADLIGHTS = {
   single: { reach: 21, spread: 0.27, strength: 0.9, left: 0.4 },
   /** From how dark on they shine, and where all the way, of `1 - lampDay` (life/lamp-day.ts). */
   dusk: [0.25, 0.7],
+  /** From how hard a rain on drivers have them on by day, where all do, and how dark that is to them. */
+  rain: { from: [0.45, 0.85], dark: 0.6 },
   /** How much of it still shows by day, under a storm. */
   day: 0.9,
   /** The cone of lit fog: how long before sunrise and in full daylight, m, and how much daylight leaves of it. */
@@ -48,6 +50,10 @@ export type Headlights = {
   fog: number;
   tail: number;
 };
+
+/** The daylight that drivers go by: that of the lamps, and in hard rain no more than so much. */
+export const driversDay = (lampDay: number, rain: number): number =>
+  Math.min(lampDay, 1 - HEADLIGHTS.rain.dark * ramp(rain, ...HEADLIGHTS.rain.from));
 
 /** Whether a vehicle has its lamps on when it is dark: a motor vehicle that is out on the road. */
 export const hasHeadlights = ({ kind, vehicle, parked }: VisibleAgent): boolean =>

@@ -6,9 +6,9 @@
  * is all there is from afar. Without a beam there is no program and no target.
  */
 import { characterMeters, ramp } from '../characters';
-import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
-import type { Programs } from '../gpu-context';
+import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import {
+  driversDay,
   hasHeadlights,
   headlightsOf,
   IN_WAY,
@@ -47,7 +47,8 @@ export function packHeadlights(out: Float32Array, frame: DrawingFrame): number {
   const { view, grid, placement, metersPerPx, daylight, weather, focused, agents } = frame;
   const near = ramp(characterMeters(view.camera), [FAR[1], FAR[0]]);
   if (focused || !frame.beams || near >= 1) return 0;
-  const { fogLies, lampDay = daylight } = weather;
+  const { fogLies } = weather;
+  const lampDay = driversDay(weather.lampDay ?? daylight, weather.rain);
   // Most of the day there is nothing to do.
   if (!fogLies && lampDay >= 0.75) return 0;
   const placeOf = (lng: number, lat: number) => {

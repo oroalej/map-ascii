@@ -92,7 +92,9 @@ export type WildSound =
   | 'sickle'
   | 'quacks'
   | 'sweep'
-  // A streetlight that comes on at dusk (life/lamp-wave.ts).
+  // A wheel that goes through a puddle (drawings/spray.ts).
+  | 'puddle'
+  // A streetlight that comes on at dusk (power/wave.ts).
   | 'lamp';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard

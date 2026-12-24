@@ -16,12 +16,13 @@ vi.mock('../gpu', async (load) => ({
 vi.mock('../optional-programs', () => ({ optionalProgram: vi.fn(() => ({ program: 'fog' })) }));
 
 const drawArrays = vi.fn();
+const blitFramebuffer = vi.fn();
 const gl = {
   TRIANGLES: 'TRIANGLES',
   useProgram: vi.fn(),
   bindVertexArray: vi.fn(),
   bindFramebuffer: vi.fn(),
-  blitFramebuffer: vi.fn(),
+  blitFramebuffer,
   drawArrays,
 } as unknown as GL;
 const programs = { roads: { texture: 'strips' }, emptyVao: 'empty' } as unknown as Programs;
@@ -107,7 +108,7 @@ it('lies in town as the drivers and the legend have it, over a copy of what is t
     u_light: 'lights',
     u_lampDay: 0.4,
   });
-  expect(gl.blitFramebuffer).toHaveBeenCalledOnce();
+  expect(blitFramebuffer).toHaveBeenCalledOnce();
   // As `fogOver` does; a street, a court or a lot looks for no low ground.
   expect(fogFragment).toContain('low = paved ? 0.0 : lowAt(mid);');
   expect(fogFragment).toContain('float town = u_afar ? 0.0 : 1.0 - low;');
@@ -115,7 +116,7 @@ it('lies in town as the drivers and the legend have it, over a copy of what is t
   expect(fogFragment).toContain('low = mix(low, u_streetLow, town)');
   // From afar the streets are lines over it, and it keeps to low ground.
   drawFog(gl, programs, targets, frame(16));
-  expect(gl.blitFramebuffer).toHaveBeenCalledOnce();
+  expect(blitFramebuffer).toHaveBeenCalledOnce();
 });
 
 it('is there from afar too, where it thins and looks no farther for low ground', () => {

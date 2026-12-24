@@ -4153,6 +4153,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             drawMoving: (at) => {
               const all = { ...drawn, ...at };
               drawings!.drawMoving(gl, programs!, targets!, all);
+              drawings!.tellSplashes(lifeAgents, now, {
+                cue: (cue) => emit('cue', cue),
+                feel: feelAt,
+              });
               if (playing) scenes!.drawScene(gl, programs!, targets!, all, playing, reducedMotion);
             },
             ...(playing && !reducedMotion && { shake: scenes!.shakeOf(playing.of, playing.time) }),

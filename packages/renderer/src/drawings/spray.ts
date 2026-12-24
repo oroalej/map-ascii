@@ -6,6 +6,7 @@
  *
  * What lies there is kept from frame to frame, in arrays of a fixed size.
  */
+import { localMetricProjection, type EmojiMood } from '@atlas/shared';
 import { FITS } from '../characters';
 import { showerOver, type TileShower } from '../life/cloudburst';
 import { puddleAt } from '../life/puddles';
@@ -13,6 +14,7 @@ import { sample } from '../life/random';
 import type { VisibleAgent } from '../life/simulate';
 import { ramp } from '../life/sky';
 import { VEHICLES, type CraftType } from '../life/vehicles';
+import type { WildCue } from '../wildlife/scene';
 import type { DrawingFrame } from './frame';
 
 export const TRAIL = {
@@ -99,11 +101,41 @@ export type Splash = { id: number; lng: number; lat: number; hard: number; reach
 /** The latest, until somebody takes them: nobody has to. */
 const NOTED = 16;
 let splashes: Splash[] = [];
-/** Those that whoever hears or feels a splash has not been told of yet. */
+/** Those that nobody has been told of yet. */
 export function takeSplashes(): readonly Splash[] {
   const all = splashes;
   if (all.length) splashes = [];
   return all;
+}
+/** How hard one has to be to be heard, who stands so near its water that they mind, m, and how often, ms. */
+export const SOAK = { heard: 0.3, near: 1.2, apart: 5000 } as const;
+let soaked = -Infinity;
+/** Lets the latest be heard, and has someone beside them mind the water. */
+export function tellSplashes(
+  agents: readonly VisibleAgent[],
+  now: number,
+  tell: {
+    cue: (cue: WildCue) => void;
+    feel: (
+      at: readonly [number, number],
+      moods: readonly EmojiMood[],
+      reach: number,
+      cap: number,
+    ) => void;
+  },
+) {
+  for (const { id, lng, lat, hard, reach } of takeSplashes()) {
+    if (hard < SOAK.heard) continue;
+    tell.cue({ kind: 'puddle', id: id + Math.round(1e4 * hard), lng, lat });
+    if (now > soaked && now < soaked + SOAK.apart) continue;
+    const { to } = localMetricProjection([lng, lat]);
+    const near = reach + SOAK.near;
+    const wet = ({ kind, lng, lat }: VisibleAgent) =>
+      kind === 'person' && Math.hypot(...to([lng, lat])) < near;
+    if (!agents.some(wet)) continue;
+    soaked = now;
+    tell.feel([lng, lat], ['angry', 'rained'], near, 1);
+  }
 }
 
 const none = (size: number) => new Float64Array(size).fill(-Infinity);
