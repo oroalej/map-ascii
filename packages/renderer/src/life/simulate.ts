@@ -11663,14 +11663,23 @@ export class LifeWorld {
   }
   /** Whatever is in the way over part of a street. */
   readonly narrows = new Narrows();
-  private narrowWorld(shown: boolean, drop: (life: TileLife, m: Mover) => void): NarrowWorld {
+  private narrowWorld(
+    shown: boolean,
+    drop: (life: TileLife, m: Mover) => void,
+    bounds?: LngLatBounds,
+  ): NarrowWorld {
+    const tiles = [...this.tiles.values()],
+      near = new Map(
+        tiles.map((life) => [life, this.activityNear(life, bounds, STEP_MARGIN_M * life.perMeter)]),
+      );
     return {
       clock: this.clock,
-      tiles: [...this.tiles.values()],
+      tiles,
       owns: (life, p) => this.owns(life, p),
       shown,
       out: (life, m) =>
         (!this.lastLevels || m.rank < moverShare(m, this.lastLevels)) && !life.scenes.hidden(m),
+      moves: (life, m) => near.get(life)!(m.x, m.y),
       unseen: (life, body) =>
         life.present < NARROWS.unseen ||
         (!!this.viewContext && outsideView(life, [body], this.viewContext, 0)),
@@ -14867,10 +14876,14 @@ export class LifeWorld {
     };
     if (this.narrows.size)
       this.narrows.step(
-        this.narrowWorld(!shows || shows('vehicle'), (life, m) => {
-          guard.remove(m);
-          this.dropVehicle(life, m);
-        }),
+        this.narrowWorld(
+          !shows || shows('vehicle'),
+          (life, m) => {
+            guard.remove(m);
+            this.dropVehicle(life, m);
+          },
+          bounds,
+        ),
       );
     section('stepSetup');
     for (const tile of this.tiles.values()) {

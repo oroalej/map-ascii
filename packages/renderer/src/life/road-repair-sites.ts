@@ -353,9 +353,13 @@ export function repairSite(
   if (!count || (count === 1 && turn % 2)) return;
   const own = (tag: number) => sample(seed, 0, tag),
     off = inTheWay(life, kept);
+  // Where nobody may dig they go to another street of the same group, or rest. Two days in a row
+  // always belong to different groups, so they never end up in one street.
+  const group = (i: number) => (count % 2 && i === count - 1 ? 2 : i % 2);
   for (let i = 0; i < count; i++) {
-    // Where nobody may dig they go two streets on: the next one is tomorrow's.
-    const stretch = all[(turn + 2 * i) % count]!;
+    const at = (turn + i) % count;
+    if (group(at) !== group(turn % count)) continue;
+    const stretch = all[at]!;
     const from = Math.floor(own(1) * stretch.places.length);
     const place = firstOpen(life, stretch, from, off);
     if (!place) continue;

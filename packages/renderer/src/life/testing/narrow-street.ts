@@ -5,6 +5,7 @@ import { activityLevels } from '../config';
 import { LifeBuilder, LifeLine, type LifeGeometry } from '../geometry';
 import type { Narrow } from '../narrows';
 import { bodiesOverlap, type Body } from '../occupancy';
+import type { LngLatBounds } from '../procession';
 import { LifeWorld, type Mover, type TileLife } from '../simulate';
 import { VEHICLES, type CraftType } from '../vehicles';
 import { worldTiles } from './scenarios';
@@ -66,9 +67,9 @@ export function streetWorld(geo = streetGeometry(), tile = streetTile) {
   return { world, life, center };
 }
 
-/** One step at noon of a dry day. */
-export const stepStreet = (world: LifeWorld, dt = 0.05) =>
-  world.step(dt, undefined, 18, undefined, undefined, { minutes: 720, rain: 0 });
+/** One step at noon of a dry day. With `bounds`, whoever is far out of them stands still. */
+export const stepStreet = (world: LifeWorld, dt = 0.05, bounds?: LngLatBounds) =>
+  world.step(dt, undefined, 18, bounds, undefined, { minutes: 720, rain: 0 });
 
 /** Something 8 m long over the south lane, unless told otherwise. */
 export const inTheWay = (more: Partial<Narrow> = {}): Narrow => ({

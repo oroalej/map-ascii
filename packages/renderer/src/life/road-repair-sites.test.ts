@@ -46,6 +46,34 @@ describe('where a street is dug up', () => {
     expect(digs.some((here, i) => here && digs[i + 1])).toBe(false);
   });
 
+  it('is never in one street two days in a row, whichever of them events go through', () => {
+    for (const streets of [
+      [500, 1500, 3000],
+      [500, 1300, 2100, 3000],
+      [500, 1100, 1800, 2500, 3300],
+    ]) {
+      // Only their eastern halves have room.
+      const life = town({ streets, more: (b) => b.hospital('h', { x: -20_000, y: 2000 }, 21_900) });
+      for (let closed = 0; closed < 2 ** streets.length - 1; closed++) {
+        const open = streets.filter((_, i) => !(closed & (1 << i)));
+        const routes = streets
+          .filter((y) => !open.includes(y))
+          .map((y) => ({
+            id: `procession/${y}`,
+            kind: 'procession',
+            route: [0, 4096].map((x) => tileToLngLat(TILE, { x, y })),
+            segments: [{ width_m: 6, sidewalk_m: 0 }],
+          })) as unknown as ProcessionRoute[];
+        const digs = days
+          .slice(0, 2 * streets.length + 1)
+          .map((day) => placeOn(life, day, { routes })?.y);
+        expect(digs.some((y, i) => y !== undefined && y === digs[i + 1])).toBe(false);
+        // On its own day each is dug up that can be.
+        expect(new Set(digs.filter((y) => y !== undefined))).toEqual(new Set(open));
+      }
+    }
+  });
+
   it('leaves junctions and the edge of the tile alone, and digs up either lane', () => {
     const all = places(LIFE);
     for (const { x, y, hx, hy } of all) {
