@@ -16,10 +16,14 @@ const FEAST: readonly Ink[] = [0xff4b3e, 0xffd23f],
   FIESTA: readonly Ink[] = [0xff4b3e, 0xffd23f, 0x4b9bff, 0xfff4e0],
   CHRISTMAS: readonly (readonly Ink[])[] = [[0xff4b3e, 0xfff4e0], [0xffd23f, 0xfff4e0], [0x4fd66a, 0xfff4e0], [0xffd23f, 0xfff4e0]]; // prettier-ignore
 const STRING: Ink = 0x8d8672;
+/** While an event is on they stay back, so that whoever goes under them stands out. */
+const BACK = new Map([FEAST, FIESTA].map((inks) => [inks, inks.map((ink) => dimmed(ink, 0.45))]));
 /** Rows are left out where they would be closer than so many characters down, and across. */
 const ROOM = [1.9, 3.4] as const;
 /** A lone row is one of three so far apart, m. */
 const THREE = 2.8;
+/** From where on a character is about as broad as a street, m. */
+const HIGH = 2.5;
 /** Every so many rows of a street there is an arch of lamps. */
 const ARCH = 14;
 const isArch = (k: number) => k % ARCH === ARCH >> 1;
@@ -89,7 +93,8 @@ export class Banderitas {
     const { time, night, wind, bounds, season, fixtures } = frame;
     this.gusts = this.gusts.filter(({ from }) => time - from < GUST.far / GUST.fast + GUST.falls);
     const feast = !!season?.bunting?.corridors;
-    if (isBare(frame)) return;
+    // From high up a street is a character or two broad: an event has it to itself.
+    if (isBare(frame) || (frame.event && stage.wide > HIGH)) return;
     const [west, south, east, north] = bounds;
     const [px, py] = [20 / (UNIT * Math.cos((north * Math.PI) / 180)), 20 / UNIT];
     const arches: (readonly [number, number])[][] = [];
@@ -102,7 +107,7 @@ export class Banderitas {
       if (row.apart) {
         const down = (row.apart * Math.abs(dx)) / stage.tall / ROOM[0],
           across = (row.apart * Math.abs(dy)) / stage.wide / ROOM[1];
-        every = Math.ceil(1 / Math.max(down, across, 0.02));
+        every = Math.ceil((frame.event ? 2 : 1) / Math.max(down, across, 0.02));
         if (row.k % every && !isArch(row.k)) continue;
       }
       const [a, b] = [stage.spot([...row.from]), stage.spot([...row.to])];
@@ -196,11 +201,12 @@ function hang(
   b: readonly [number, number],
   inks: readonly Ink[],
   own: number,
-  { time, wind, night }: FestiveFrame,
+  { time, wind, night, event }: FestiveFrame,
   gust: number,
 ) {
+  const colors = (event && BACK.get(inks)) || inks;
   // The sun is on them, whatever cloud is over the street; by night the lamps outshine them.
-  const on = night < 0.3 ? On.lit : 0;
+  const on = night < 0.3 && !event ? On.lit : 0;
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
   const steps = Math.max(1, Math.round(Math.max(Math.abs(dx) / stage.wide, Math.abs(dy) / stage.tall))); // prettier-ignore
   const level = Math.abs(dx) / stage.wide > Math.abs(dy) / stage.tall;
@@ -212,7 +218,7 @@ function hang(
   const strong = clamp(0.55 + 0.6 * wind.strength + gust, 0, 1.4);
   const which = Math.abs(Math.round(own));
   const odd = which % each;
-  const row = inks[which % inks.length]!;
+  const row = colors[which % colors.length]!;
   for (let i = 0; i <= steps; i++) {
     const x = a[0] + (dx * i) / steps,
       y = a[1] + (dy * i) / steps;
@@ -223,7 +229,7 @@ function hang(
     // The wind goes along the street, and takes one flag after the other.
     const goes = time * (2.4 + 8 * gust) - (x * wx + y * wy) * 0.45 + i * 0.5;
     const blown = strong * (0.5 + 0.5 * Math.sin(goes));
-    const ink = steps < 9 ? row : inks[(Math.floor(i / each) + which) % inks.length]!;
+    const ink = steps < 9 ? row : colors[(Math.floor(i / each) + which) % colors.length]!;
     stage.mark(x, y, blown < 0.45 ? 'v' : blown < 0.8 ? 'V' : flat, shaded(ink, blown, gust), on);
   }
 }
