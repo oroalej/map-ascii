@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 686 entries: 574 short, fictional ordinary scenes in 18 categories (283 one-speaker utterances and 291 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 688 entries: 576 short, fictional ordinary scenes in 18 categories (284 one-speaker utterances and 292 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -176,3 +176,16 @@ The owner chose six improvements: longer talks, people who answer each other, li
 - "Plip! Plop! Plup!" from a cloud that rains is made up.
 - What the mountain or the color of the river has to be seen for is only said from 06:00 to 18:00 and out of the rain (`weather: daylight`). Short words know no hours: "Garo tsokolate!" can also come up at night, under the streetlights.
 - What is said of a river that goes down is only said once it is most of the way there; until then people still call it high.
+
+## Muddy rivers and Malabsay Falls (2026-12-24)
+
+Two more entries go with the rain on Isarog, for people beside a brown river: `weather-mountain-rain-river-still-brown` and `weather-mountain-rain-river-soil`. Four sets of short words are the water's own: Malabsay Falls when they trickle, splash and roar, and a muddy river that is clicked. They are original and fictional. No native speaker has seen them.
+
+- The falls ask people to stay back while they roar, as the park does on rainy days. Nothing speaks of an accident, and "baha" (flood) is not used.
+- To ask a Naga speaker:
+  - "maklaro giraray" for water that will clear up again;
+  - "Daga iyan" for the soil in the water;
+  - "Dikit na sana an tubig ko..." from falls that have little left;
+  - "Kalipot an tubig ko!" and "Makusog na an tubig ko!", as with "Kalipot digdi!" and "Makusog an uran" above;
+  - "Harayo nguna, ha!" to tell people to keep away for now.
+- "SHAAAAA!", "Bruuushhh!", "Swiiish...", "Plip... plop..." and "Blub... blub..." are made up.
