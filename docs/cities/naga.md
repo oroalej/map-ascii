@@ -648,7 +648,7 @@ Not found: a report of a tow truck that cleared a crash away in Naga; what kind 
 
 What people say about it is in the [dialogue review](../../packages/content/cities/naga/dialogue-review.md), "A road accident". No Naga speaker has checked it.
 
-For owner review in `pnpm dev`, in today's city. Leave the map where it is until two vehicles bump, usually after one to three minutes, and then zoom in on them as you like; from the bump until the road is open again it takes about five minutes. Where in the view it comes depends on the size of the window and on the traffic, so it may be a street further on, and now and then it takes longer. If you move well away from it, it is over, and the next one comes 5 to 9 minutes later.
+For owner review in `pnpm dev`, in today's city. Leave the map where it is until two vehicles bump, usually within a minute and a half, and then zoom in on them as you like; from the bump until the road is open again it takes about five minutes. Where in the view it comes depends on the size of the window and on the traffic, so it may be a street further on, and now and then it takes longer. If you move well away from it, it is over, and the next one comes 5 to 9 minutes later.
 
 | What | Where |
 | --- | --- |
