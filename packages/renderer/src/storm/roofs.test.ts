@@ -211,3 +211,19 @@ it('has the roll come in their hands, and lie where they put it down', () => {
   const laid = seen.find(([a, b]) => a !== b)!;
   expect(Math.abs(laid[0]! - first![0]!)).toBeGreaterThan(2);
 });
+
+it('can be drawn from as far out as it is to be seen, step for step', () => {
+  // From one character for whoever mends it to a drawing of many.
+  const widths = [1.7, 1, 0.6, 0.4, 0.3];
+  const least = widths.map(() => Infinity);
+  run(120, () => sounds().includes('lands'));
+  for (let i = 0; i < 400; i++) {
+    const shown = step();
+    widths.forEach((wide, k) => {
+      const mender = marksAt(shown.slice(2, 3), 0, { wide, tall: 1.8 * wide }).length;
+      if (shown.length === 4) least[k] = Math.min(least[k]!, mender);
+    });
+  }
+  expect(least.every((many) => many > 0 && many < Infinity)).toBe(true);
+  expect(least[0]).toBeLessThan(least.at(-1)!);
+});
