@@ -57,6 +57,21 @@ describe('riders at a red light', () => {
     expect(over[0]).toBe(riders[0]);
   });
 
+  it.each([
+    ['too late to change lanes', 9],
+    ['once they have given up a change of lanes', 5],
+  ])('go past a car that stands alone, %s', (_, v) => {
+    const { before } = wait(
+      { width: 8, oneway: true },
+      [
+        { kind: 'car', back: 0, lane: 0.75 },
+        { kind: 'motorcycle', back: 22, lane: 0.75, v, pace: 10 },
+      ],
+      0.1,
+    );
+    expect(before[0]).toBeLessThan(-1);
+  });
+
   it('wait in line where the street leaves them no room', () => {
     const { before } = wait({ width: 6 }, standing(1, 1), 0.1);
     expect(before[0]).toBeGreaterThan(20);

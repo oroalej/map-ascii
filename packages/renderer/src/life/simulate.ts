@@ -7798,7 +7798,11 @@ export class TileLife {
     const m = this.movers[index]!;
     if (m.kind !== 'vehicle' || !twoWheels(m)) return;
     let state = m.maneuver;
-    if (state && state.corridor === undefined && state.kind !== 'filter') return;
+    if (state && state.corridor === undefined && state.kind !== 'filter') {
+      // Whoever has given up a change of lanes before a red light can still go in between.
+      if (!state.returning || !this.signals.redAhead(m, clock)) return;
+      state = undefined;
+    }
     if (
       !state &&
       (this.followLeaders[index]! < 0 ||
@@ -7890,6 +7894,8 @@ export class TileLife {
     if (
       leaderIndex < 0 ||
       !queue ||
+      // Behind riders alone there is no queue to pass.
+      passed ||
       velocity === undefined ||
       velocity >= (red ? FILTER.leave : FILTER.enter) ||
       ((m.v ?? m.speed) / this.perMeter > FILTER.max &&
@@ -7916,7 +7922,17 @@ export class TileLife {
             laneIndex(peer.chosenLane ?? peer.lane, layout.count) === lane
           );
         });
-      if (red ? lanes.some((lane) => !taken(lane)) : lanes.length) return;
+      // And only while there is road left to change lanes in: later it goes in between.
+      const leader = this.movers[leaderIndex]!;
+      const free = (lane: number) =>
+        !taken(lane) &&
+        this.reachesLane(
+          m,
+          this.laneTargetOffset(m, (lane + 0.5) / layout.count),
+          this.laneRoom(m, table) - LANE.clear,
+          leader,
+        );
+      if (red ? lanes.some(free) : lanes.length) return;
     }
     const leaderAhead = this.progressOf(this.movers[leaderIndex]!) - progress;
     for (const { corridor, reach } of this.filterCorridors(m, group, progress, at)) {
@@ -8184,6 +8200,14 @@ export class TileLife {
       if (to < lane && leader?.line === m.line) this.overtakes.out(m, true);
       return;
     }
+  }
+  /** Whether there is road enough to change lanes in, up to `room` m ahead and to whoever is there. */
+  private reachesLane(m: Mover, target: number, room: number, leader: Mover): boolean {
+    const limits = steerLimits(m.vehicle, Math.max(this.lanePace(m), 0));
+    return (
+      steerLength(target - this.offsetOf(m), 0, limits) <= room &&
+      (this.clearsLeader(m, leader, target) || !this.sharesWay(m, leader, target))
+    );
   }
   /** Road to keep behind someone who stands at the curb, to get round them in the next lane, m. */
   private standOff(m: Mover, leader: Mover, table: JunctionTable): number {
