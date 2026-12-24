@@ -107,6 +107,20 @@ it('stops backing out once there is nobody left to make way for', () => {
   expect(speed(stays)).toBeGreaterThan(1);
 });
 
+it('backs up when asked to, also while it waits for its turn', () => {
+  const street = streetWorld(streetGeometry({ more: (b) => pinch(b, [-10, 10]) })),
+    { life } = street;
+  // One that comes out at a walking pace, so the other has to wait.
+  const waits = driver(life, 'car', -30, 1);
+  life.movers.push(waits, driver(life, 'car', 8, -1, 1));
+  run(street, 10, () => life.oncoming.holds(waits) && speed(waits) < 0.05);
+  const { x } = placeOf(life, waits);
+  expect(x).toBeGreaterThan(-28);
+  life.askBack(waits);
+  run(street, 4, () => {});
+  expect(placeOf(life, waits).x).toBeLessThan(x - 2);
+});
+
 it('never asks an ambulance at its scene to back up', () => {
   const b = new LifeBuilder();
   b.line([spot(-160), spot(160)], LifeLine.roadMinor, 6, 7);

@@ -164,7 +164,8 @@ export class Oncoming {
   /** Has a vehicle slow down and stop where it gives way. Returns whether it stands held there. */
   vehicleLimit(m: Mover, dt: number, out: MotionLimit, diagnostics?: LifeDiagnostics): boolean {
     const stop = this.limits.get(m);
-    if (stop === undefined) return false;
+    // Who was asked to back up where it stands does so.
+    if (stop === undefined || m.roadBackoff !== undefined) return false;
     const { perMeter: pm } = this.life;
     out.target = Math.min(out.target, approach(stop * pm, 0, kinematicsOf(m.vehicle).brake * pm));
     out.cap = Math.min(out.cap, (stop * pm) / dt);
