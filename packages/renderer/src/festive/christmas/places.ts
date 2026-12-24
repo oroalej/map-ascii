@@ -6,7 +6,7 @@
 import { DEFAULT_ROAD_WIDTH_M } from '@atlas/shared';
 import { LifeLine, type LifeGeometry } from '../../life/geometry';
 import type { LifeTile } from '../../life/simulate';
-import { EXTENT, lngLatToTile, metersPerUnit, tileToLngLat } from '../../raster/tile-space';
+import { EXTENT, metersPerUnit, tileToLngLat } from '../../raster/tile-space';
 import { sample } from '../../life/exhaust';
 import type { Stage } from '../../scenes/stage';
 import type { LngLat } from '../types';
@@ -122,64 +122,4 @@ export function placeAt(stage: Stage, near: LngLat, x: number, y: number): LngLa
     near[0] + (STEP * (x - nx)) / (east - nx || 1),
     near[1] + (STEP * (y - ny)) / (north - ny || 1),
   ];
-}
-
-/** One of the pack's churches: where it is, which way its front looks, and the streets that lead there. */
-export type Church = {
-  id: string;
-  at: LngLat;
-  /** The street nearest to its middle, which its front is taken to look at, and the way along that. */
-  front: LngLat;
-  /** Unit vector from the church to that street, and how far that is, m. */
-  fx: number;
-  fy: number;
-  far: number;
-  half: number;
-  /** Where people walk to it: places on the streets, each with the way it runs to the church. */
-  ways: readonly { at: LngLat; ux: number; uy: number; half: number; row: number; far: number }[];
-};
-/** How far from a church its streets are full of those who come, m. */
-const COMES_FROM = 170;
-
-let kept: { tiles: readonly LifeTile[]; names: readonly string[]; churches: Church[] } | undefined;
-/** The churches among these tiles, by the names the pack has for them. */
-export function churchesIn(tiles: readonly LifeTile[], names: readonly string[]): Church[] {
-  if (kept?.tiles === tiles && kept.names === names) return kept.churches;
-  const found = new Map<string, LngLat>();
-  for (const { tile, life } of tiles)
-    for (const [place, id] of life.placeLandmarks ?? [])
-      if (names.includes(id))
-        found.set(id, tileToLngLat(tile, { x: life.places[place * 5]!, y: life.places[place * 5 + 1]! })); // prettier-ignore
-  const churches = [...found].flatMap(([id, at]) => churchAt(id, at, tiles) ?? []);
-  kept = { tiles, names, churches };
-  return churches;
-}
-function churchAt(id: string, at: LngLat, tiles: readonly LifeTile[]): Church | undefined {
-  const ways: Church['ways'][number][] = [];
-  let near: (Church['ways'][number] & { dx: number; dy: number }) | undefined;
-  for (const tile of tiles) {
-    const per = metersPerUnit(tile.tile);
-    const { x: cx, y: cy } = lngLatToTile(tile.tile, ...at);
-    const gates = gatesOf(tile);
-    // Each place on a street once: the gates to its right.
-    for (let i = 1; i < gates.count; i += 2) {
-      const [dx, dy] = [(cx - gates.x[i]!) * per, (cy - gates.y[i]!) * per];
-      const far = Math.hypot(dx, dy);
-      if (far > COMES_FROM) continue;
-      const [sx, sy] = [gates.ny[i]!, -gates.nx[i]!];
-      const to = sx * dx + sy * dy < 0 ? -1 : 1;
-      // Its number goes up along the axis that the street runs along.
-      const up = (Math.abs(sx) >= Math.abs(sy) ? sx : sy) * to < 0 ? -1 : 1;
-      const way = { at: placeOf(tile, gates, i), ux: sx * to, uy: sy * to, half: gates.half[i]!, row: gates.row[i]! * up, far }; // prettier-ignore
-      ways.push(way);
-      if (!near || far < near.far) near = { ...way, dx, dy };
-    }
-  }
-  if (!near) return undefined;
-  // Straight to the street, not to that place on it.
-  const away = near.dy * near.ux - near.dx * near.uy;
-  const side = away < 0 ? -1 : 1;
-  const [fx, fy] = [near.uy * side, -near.ux * side];
-  const far = Math.abs(away);
-  return { id, at, front: near.at, fx, fy, far, half: near.half, ways };
 }

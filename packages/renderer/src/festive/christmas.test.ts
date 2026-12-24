@@ -1,6 +1,7 @@
 import type { SeasonChristmas } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { christmas } from './christmas';
+import { churchesIn } from './christmas/churches';
 import { hoursOf } from './christmas/hours';
 import { gatesOf } from './christmas/places';
 import { Festive } from '../festive';
@@ -23,10 +24,15 @@ const season = seasonOf('christmas', { christmas: customs });
 const origin = lngLatToTile({ z: 16, x: 0, y: 0 }, ...place(0, 0));
 const tile = { z: 16, x: Math.floor(origin.x / EXTENT), y: Math.floor(origin.y / EXTENT) };
 const at = (east: number, south: number) => lngLatToTile(tile, ...place(east, south));
+const box = (east: number, south: number, wide: number, deep: number) =>
+  [[0, 0], [wide, 0], [wide, deep], [0, deep]].map(([x, y]) => at(east + x!, south + y!)); // prettier-ignore
 const town = (): LifeTile => {
   const life = new LifeBuilder();
   for (const south of [30, 70]) life.line([at(2, south), at(198, south)], LifeLine.roadMinor, 6);
-  life.place(at(60, 10), 'worship', 6 / metersPerUnit(tile), true, NaN, CHURCH);
+  life.place(at(60, 8), 'worship', 6 / metersPerUnit(tile), true, NaN, CHURCH);
+  // Its front is the end of it that is on the street; one place where a stall could be is built over.
+  life.roof('church', [box(54, 2, 12, 16)], at(60, 10));
+  life.roof('shed', [box(53, 36, 4, 4)], at(55, 38));
   return { key: 'a', tile, life: life.finish() };
 };
 const tiles = [town()];
@@ -85,8 +91,7 @@ it('has bulbs round the roofs of some houses, by night and with power', () => {
   const life = new LifeBuilder();
   for (let i = 0; i < 36; i++) {
     const [east, south] = [10 + (i % 12) * 15, 10 + Math.floor(i / 12) * 15];
-    const ring = [at(east, south), at(east + 8, south), at(east + 8, south + 8), at(east, south + 8)]; // prettier-ignore
-    life.roof(`house/${i}`, [ring], at(east + 4, south + 4));
+    life.roof(`house/${i}`, [box(east, south, 8, 8)], at(east + 4, south + 4));
   }
   const houses = [{ key: 'h', tile, life: life.finish() }];
   const lit = drawn(christmas(), night({ tiles: houses }), wide).count('*o');
@@ -162,6 +167,18 @@ it('lights a house where somebody knocks, and calls carolers to its gate', () =>
   expect(part.seen!(frame(80))).not.toContain('carolers');
 });
 
+it('finds the front of a church at the street, and room before it', () => {
+  const [church] = churchesIn(tiles, [CHURCH]);
+  const [lng, lat] = place(60, 18);
+  expect(church!.at[0]).toBeCloseTo(lng, 5);
+  expect(church!.at[1]).toBeCloseTo(lat, 5);
+  expect([church!.fx, church!.fy]).toEqual([expect.closeTo(0, 2), expect.closeTo(1, 2)]);
+  // Along its front to the west is where the shed is.
+  expect(church!.stalls).toHaveLength(4);
+  expect(church!.stalls).not.toContainEqual([19, 5]);
+  expect(church!.stalls).toContainEqual([19, -5]);
+});
+
 it('has the faithful come with lights before dawn, and stalls with steam that a click stirs up', () => {
   const part = christmas();
   const dawn = (time: number) => night({ time, minutes: 235, day: 20 });
@@ -171,7 +188,7 @@ it('has the faithful come with lights before dawn, and stalls with steam that a 
   expect(seen).toEqual(expect.arrayContaining(['dawn-mass', 'rice-cakes', 'crib']));
   expect(part.sounds!(dawn(40)).map(({ of }) => of)).toContain('dawn-bell');
   const stalls: number[] = [];
-  for (let east = 40; east < 80; east += 1) if (part.tap!(click(east, 24.4), dawn(40)) === 'rice-cakes') stalls.push(east); // prettier-ignore
+  for (let east = 40; east < 80; east += 1) if (part.tap!(click(east, 37), dawn(40)) === 'rice-cakes') stalls.push(east); // prettier-ignore
   expect(stalls.length).toBeGreaterThan(3);
   expect(steam(41)).toBeGreaterThan(calm + 4);
 });

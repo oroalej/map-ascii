@@ -8,12 +8,13 @@ import type { StreetFixture } from '../../life/fixtures';
 import { ease, On, type Stage } from '../../scenes/stage';
 import type { FestiveClick, FestiveFrame, FestiveSound, Festivity, LngLat } from '../types';
 import { called, CALLS, carol, COMES, GIVES, groupsIn, type Group } from './carolers';
-import { before, crib, cribAt, faithful, stallAt, STALLS, stalls, STEAMS, stream } from './church';
+import { before, crib, cribAt, faithful, stallAt, stalls, STEAMS, stream, WAITS } from './church';
+import { churchesIn, type Church } from './churches';
 import { feast } from './feast';
 import { hoursOf, type Hours } from './hours';
 import { houses } from './houses';
 import { parol } from './parol';
-import { churchesIn, gatesOf, ontoStage, placeAt, placeOf, type Church } from './places';
+import { gatesOf, ontoStage, placeAt, placeOf } from './places';
 import { streets, VERGE, type Shows, type Star } from './streets';
 import { canopy, FAR, string } from './strings';
 import { admirers, drawTree, SHOWS, type Tree } from './tree';
@@ -225,9 +226,9 @@ class Christmas implements Festivity {
       }
     }
     this.stars = lamps.concat(this.stars);
-    this.lanterns(stage);
     // Over the strings that end at them.
     for (const tree of trees) drawTree(stage, tree);
+    this.lanterns(stage);
     for (const tree of trees) admirers(stage, tree);
   }
 
@@ -299,7 +300,7 @@ class Christmas implements Festivity {
     faithful(stage, church, hours, night);
     if (dawn?.part === 'prays') this.heard.push({ of: 'dawn-mass', lng: at[0], lat: at[1] });
     if (dawn) {
-      const [fx, fy] = before(stage, church, Math.max(8, church.far - church.half - 9), 0);
+      const [fx, fy] = before(stage, church, WAITS, 0);
       const pray = { mood: 'pray' } as const;
       if (stage.sees(fx, fy)) this.voices.add(placeAt(stage, at, fx, fy), dawn.part === 'prays' ? pray : 'dawn-mass', pray); // prettier-ignore
     }
@@ -312,13 +313,13 @@ class Christmas implements Festivity {
     if (minutes < 5 * 60 && !dawn && !hours.feast) return;
     const busy = dawn ? (dawn.part === 'leaves' ? 1 : 0.5) : night > 0.3 ? 0.7 : 0.4;
     stalls(stage, church, { night, wind, busy, steams: (n) => this.since(`${id}/${n}`, STEAMS) });
-    for (let n = 0; n < STALLS; n++) {
+    for (let n = 0; n < church.stalls.length; n++) {
       const [sx, sy] = stallAt(stage, church, n);
       this.target(sx, sy, 2, `${id}/${n}`, 'rice-cakes', dawn ? ['dawn-mass', { mood: 'yummy' }] : [{ mood: 'yummy' }]); // prettier-ignore
       if (stage.sees(sx, sy)) this.shown.add('rice-cakes');
       if (stage.sees(sx, sy) && !n) this.voices.add(placeAt(stage, at, sx, sy), { mood: 'yummy' });
     }
-    this.heard.push({ of: 'rice-cakes', lng: church.front[0], lat: church.front[1] });
+    this.heard.push({ of: 'rice-cakes', lng: at[0], lat: at[1] });
   }
 
   hangs({ kind, record }: StreetFixture & { record?: { kind: string } }) {

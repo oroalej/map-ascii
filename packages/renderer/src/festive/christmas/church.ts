@@ -19,15 +19,14 @@ import type { WindNow } from '../../life/wind';
 import type { Hours } from './hours';
 import { GOLD, RED, shine, WARM, WHITE } from './light';
 import { parol } from './parol';
-import type { Church } from './places';
+import type { Church } from './churches';
 
 /** How many go along so much of a street, and how fast, m a second: the lattice of places.ts is as wide. */
 const EACH = 12,
   LANES = 4,
   PACE = 1.15;
-/** How far apart the stalls are, and how many there are on each side of the way to the doors, m. */
-const APART = 5.5;
-export const STALLS = 4;
+/** How far out of the doors the middle of those is who wait before them, m. */
+export const WAITS = 9;
 /** How long a click on one has it steam, s. */
 export const STEAMS = 5;
 
@@ -68,7 +67,7 @@ export function stream(stage: Stage, church: Church, { part, gone }: NonNullable
   }
 }
 
-/** The way from the church's middle to the street, and on along that, m, to a place on the stage. */
+/** So many m out of the church's doors and along its front, to a place on the stage. */
 export function before(stage: Stage, { at, fx, fy }: Church, out: number, along: number) {
   const [x, y] = stage.spot([...at]);
   return [x + fx * out - fy * along, y + fy * out + fx * along] as const;
@@ -79,13 +78,12 @@ export function faithful(stage: Stage, church: Church, hours: Hours, night: numb
   const { dawn } = hours;
   if (!dawn) return;
   const full = dawn.part === 'comes' ? ease(0.25, 1, dawn.gone) : dawn.part === 'prays' ? 1 : 1 - ease(0, 0.45, dawn.gone); // prettier-ignore
-  const middle = Math.max(8, church.far - church.half - 9);
-  const [x, y] = before(stage, church, middle, 0);
+  const [x, y] = before(stage, church, WAITS, 0);
   if (!stage.sees(x, y, 40)) return;
   if (night > 0.3) {
     stage.glow(
-      x - church.fx * 5,
-      y - church.fy * 5,
+      x - church.fx * (WAITS - 2),
+      y - church.fy * (WAITS - 2),
       26,
       0xffc870,
       0.85 * night * (0.4 + 0.6 * full),
@@ -115,9 +113,8 @@ const AWNINGS: readonly Paints[] = [
   { paint: 0xe8b040, accent: 0xb8543a, crown: 0xc080e0 },
   { paint: 0xe8604a, accent: 0xffe08a, crown: 0xc080e0 },
 ];
-/** Where the `n`th stall of a church is: along the street before it, on its side. */
 export const stallAt = (stage: Stage, church: Church, n: number) =>
-  before(stage, church, church.far - church.half - 2.6, (n < STALLS / 2 ? -1 : 1) * (5 + APART * (n % (STALLS / 2)))); // prettier-ignore
+  before(stage, church, ...church.stalls[n]!);
 
 /** Rice cakes that bake between two fires of charcoal, and purple ones that steam in bamboo. */
 export function stalls(
@@ -126,7 +123,7 @@ export function stalls(
   { night, wind, busy, steams }: { night: number; wind: WindNow; busy: number; steams: (n: number) => number | undefined }, // prettier-ignore
 ) {
   const { wide, tall, time } = stage;
-  for (let n = 0; n < STALLS; n++) {
+  for (let n = 0; n < church.stalls.length; n++) {
     const [x, y] = stallAt(stage, church, n);
     if (!stage.sees(x, y, 12)) continue;
     const since = steams(n);
@@ -182,8 +179,7 @@ const CRIB_INKS: Readonly<Record<string, Ink>> = {
   ...{ y: GOLD, W: 0xffffff, t: 0xc8964a, T: 0xe0b468, s: 0xd8c070, S: 0xf0dc90 },
   ...{ b: 0x6aa8ff, r: 0xe08a5a, w: 0xffffff, '.': 0xffe08a },
 };
-export const cribAt = (stage: Stage, church: Church) =>
-  before(stage, church, church.far - church.half - 7, 19);
+export const cribAt = (stage: Stage, church: Church) => before(stage, church, ...church.crib);
 export function crib(stage: Stage, church: Church, night: number, cheer: number) {
   const [x, y] = cribAt(stage, church);
   if (!stage.sees(x, y, 12)) return;
