@@ -169,7 +169,7 @@ import {
 import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
 import { kiteDay } from './life/kite-day';
-import { glowOf, rollingIn, strikeAt } from './life/lightning';
+import { glowOf, isHere, rollingIn, strikeAt } from './life/lightning';
 import { stepWetness, type Wetness } from './life/rain';
 import { eventGroundAllows, groundForRoute } from './life/ground-events';
 import {
@@ -1991,6 +1991,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               sunAltitude: emojiSunAltitude,
               windPreset: prevailing.strength,
               thunder: rollingIn(thundering()),
+              bolt: isHere(thundering()),
             },
             cellMeters: metersPerCssPx(camera) * cssCell.width,
             effectCellMeters: (metersPerCssPx(camera) * Math.min(cellDev().w, cellDev().h)) / dpr,

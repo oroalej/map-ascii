@@ -26,6 +26,8 @@ export const LIGHTNING = {
   spread: 1.5,
   /** The speed of its thunder, meters a second. */
   sound: 343,
+  /** One whose thunder comes within this long, seconds, is right here: people jump at it. */
+  here: 0.75,
   /** The simulation is told of a thunder for so long, seconds: it may skip a step (`rollingIn`). */
   told: 2,
   /**
@@ -102,6 +104,9 @@ export const rollingIn = (strike: Strike | undefined): number | undefined =>
   strike && strike.since >= strike.thunder && strike.since < strike.thunder + LIGHTNING.told
     ? strike.id
     : undefined;
+
+/** Whether it struck right here. */
+export const isHere = (strike: Strike | undefined) => !!strike && strike.thunder < LIGHTNING.here;
 
 /** How bright the characters are in a strike's light now, 0–1. */
 export function glowOf({ since, far, twice }: Strike, daylight: number, zoom: number): number {

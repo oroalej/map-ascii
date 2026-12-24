@@ -872,6 +872,8 @@ export type LifeEnv = {
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
   /** The strike whose thunder has just come (life/lightning.ts `rollingIn`). */
   thunder?: number;
+  /** It struck right here, and cracked with its light (`LIGHTNING.here`). */
+  bolt?: boolean;
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
   levels?: Activity;
   rain: number;
@@ -14477,6 +14479,7 @@ export class LifeWorld {
       | 'sunAltitude'
       | 'windPreset'
       | 'thunder'
+      | 'bolt'
     >,
     cellMeters = 0,
     cellAspect = DEFAULT_CELLS.aspect,
@@ -14555,8 +14558,14 @@ export class LifeWorld {
       zoom === undefined
         ? undefined
         : (kind: AgentKind) => bandVisibility(LIFE_ZOOM[kind], zoom) >= 1;
-    if (this.thunder.comes(weather?.thunder) && bounds && (!shows || shows('dog')))
-      this.barkAtThunder(bounds);
+    if (this.thunder.comes(weather?.thunder) && bounds) {
+      if (!shows || shows('dog')) this.barkAtThunder(bounds);
+      if (weather?.bolt && (!shows || shows('person'))) {
+        const [west, south, east, north] = bounds;
+        const at = [(west + east) / 2, (south + north) / 2] as const;
+        this.tapPeople({ at }, THUNDER.reach, THUNDER.people, 'scared');
+      }
+    }
     const env: LifeEnv = {
       inspecting: this.inspection?.owner,
       clock: this.clock,

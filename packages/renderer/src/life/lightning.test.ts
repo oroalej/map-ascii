@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { glowOf, LIGHTNING, rollingIn, strikeAt, type Strike } from './lightning';
+import { glowOf, isHere, LIGHTNING, rollingIn, strikeAt, type Strike } from './lightning';
 
 const { slot, over, nearest, farthest, sound, flicker } = LIGHTNING;
 const from = Date.UTC(2026, 11, 23) / 1000;
@@ -70,6 +70,8 @@ it('tells of a thunder as it comes in, and for a moment more', () => {
   ]);
   expect([thunder + 0.1, thunder + 1].map(told)).toEqual([id, id]);
   expect(rollingIn(undefined)).toBeUndefined();
+  const strike = strikeAt((at + 0.1) * 1000, 5)!;
+  expect([0.2, 2].map((thunder) => isHere({ ...strike, thunder }))).toEqual([true, false]);
 });
 
 // WCAG 2.3.1 allows three flashes in a second. This is what keeps the map safe for those whom
