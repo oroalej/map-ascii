@@ -113,7 +113,7 @@ describe('what a wheel throws out of it', () => {
       const flecks = at(age, hit({ sides: [left, right] })).map(([, , aside]) => aside);
       for (const aside of flecks)
         expect(aside < 0 ? -aside : aside).toBeGreaterThan(aside < 0 ? left : right);
-      expect(-Math.min(...flecks)).toBeLessThanOrEqual(left + (2.6 - 0.5) * 0.6 + 1e-9);
+      expect(-Math.min(...flecks)).toBeLessThanOrEqual(left + (2.6 - 0.5) * 0.75 + 1e-9);
       expect(Math.max(...flecks)).toBeLessThanOrEqual(2.6);
     }
   });

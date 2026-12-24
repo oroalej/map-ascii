@@ -167,6 +167,8 @@ export type Fleck = readonly [
   ahead: number,
   right: number,
   paint: readonly [from: number, to: number, at: number],
+  /** Whether it is up in the air, over whoever stands there. */
+  up?: boolean,
 ];
 const mix = ([from, to]: readonly [number, number], at: number) => from + (to - from) * at;
 /** Lines by which way they go on the screen, an eighth of a turn each, clockwise from the right. */
@@ -224,7 +226,7 @@ export function splashAt(
         const way = Math.round((angle + side * (Math.PI / 2 - lean)) / (Math.PI / 4)) & 3;
         const glyph =
           at < 0.4 ? DASHES[way]! : at < 0.9 ? "*':*"[Math.floor(4 * own(n, 24))]! : '.';
-        out.push([glyph, ahead, right, [colors[0], colors[1], at]]);
+        out.push([glyph, ahead, right, [colors[0], colors[1], at], true]);
         continue;
       }
       const lies = (at - 1) * air,

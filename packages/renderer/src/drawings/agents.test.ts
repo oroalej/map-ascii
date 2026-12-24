@@ -1873,6 +1873,20 @@ it('throws up what is in a pothole from right when the drawn wheel is in it', ()
   expect(flies(0.1).length).toBeGreaterThan(8);
   // Nothing moves by itself while the clock stands.
   expect(flies(0.1, { hit }, { time: 0 })).toEqual([]);
+  // The water comes down on whoever stands there, and lies under them after that.
+  const over = draw(
+    frameOf(
+      [
+        agent(0, 0, { ...heads(0), prop: 'works', works: { ...works, hit } }),
+        agent(0, 2, { kind: 'person', inspectionId: 5 }),
+      ],
+      {},
+      { time: 9, clock: { at: 0, drawn: 50.1 } },
+    ),
+  ).map(({ cols, rows }) => cols * rows > 9);
+  // The hole, whoever is there, and then the drops.
+  expect(over.filter(Boolean).length).toBe(2);
+  expect(over.length - over.lastIndexOf(true)).toBeGreaterThan(8);
   // The hole keeps to the ground's characters, and what flies out of it goes between them.
   glide();
   const [still] = draw(frameOf([agent(0.13, 0, { prop: 'works', works })]));

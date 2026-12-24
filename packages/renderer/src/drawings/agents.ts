@@ -1865,6 +1865,8 @@ function layOut(
       const under = Math.hypot(x - bx, y - by) * metersPerPx < radiusM;
       return under ? Math.max(most, rain) : most;
     }, frame.weather.rain);
+  /** Water in the air, for when those it comes down on are laid out. */
+  const flung: [flags: number, drop: readonly [string, number, number, number]][] = [];
   /** What moves in and out of the pothole just laid out: rings on its water, and what a wheel throws up. */
   const stir = (thing: WorksThing, x: number, y: number) => {
     const { look = 0, hit } = thing;
@@ -1883,14 +1885,16 @@ function layOut(
     // It goes with the wheel, whichever way that went.
     const { way } = hit;
     const angle = Math.atan2(fy * way, fx * way);
-    for (const [glyph, ahead, right, paint] of splashAt(thing, since, look, angle, wide)) {
-      anchor = undefined;
-      mark(
+    for (const [glyph, ahead, right, paint, up] of splashAt(thing, since, look, angle, wide)) {
+      const drop = [
         glyph,
         x + (fx * ahead + rx * right) * way,
         y + (fy * ahead + ry * right) * way,
         mixed(...paint),
-      );
+      ] as const;
+      anchor = undefined;
+      if (up) flung.push([flags, drop]);
+      else mark(...drop);
     }
     glides = false;
   };
@@ -2453,6 +2457,15 @@ function layOut(
 
   // Nothing from here on belongs to the one before it.
   owner = -1;
+  body = standing = followed = false;
+  glides = gliding && GLIDES.vehicles;
+  tied = OVER_ALL;
+  for (const [as, drop] of flung) {
+    [flags, anchor] = [as, undefined];
+    mark(...drop);
+  }
+  tied = undefined;
+  glides = false;
   // The smoke of what is close enough to have a tailpipe, and of fires in the fields.
   for (let at = 0; at + PUFF_STRIDE <= puffs.length; at += PUFF_STRIDE) {
     if (size > LAMPED && puffs[at] !== -1) continue;
