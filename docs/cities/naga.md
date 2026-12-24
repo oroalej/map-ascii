@@ -600,22 +600,22 @@ The pack's `life.works` has a garbage round from 05:00 to 11:00, and road repair
 - **Road repairs.** Manila Bulletin, December 20, 2024, [DPWH to open 2 lanes on Andaya Highway to ease heavy traffic](https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic): "A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan". It shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, the short turns, the crew, its tools and how fast it gets done are illustrative.
 - **Construction sites.** They are made up and cite nothing: no building that goes up on the map is a real project, planned or under way, and the land it stands on is only land where OpenStreetMap has nothing. Where they are, how long they take, their size, the crew and the crane are illustrative.
 
-With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 58% of days, two on 36%, three on 2% and none on 4% (120 days from December 24, 2026, in the simulation).
+With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 68% of days, two on 28% and none on 4% (120 days from December 24, 2026, in the simulation).
 
-For owner review in `pnpm dev`, one place for each day, in today's city. The Time decides how far they are: 07:30 cutting, 10:00 digging, 13:30 filling, 15:30 rolling, 18:00 only the patch.
+For owner review in `pnpm dev`, one place for each day, in today's city. Crews and building sites only take land and streets that are free, so they stand elsewhere with older map files: `pnpm data:fetch --force` gets the pinned ones. The Time decides how far they are: 07:30 cutting, 10:00 digging, 13:30 filling, 15:30 rolling, 18:00 only the patch.
 
 | Day | Where |
 | --- | --- |
 | December 24, 2026 | `/naga?lat=13.62675&lng=123.18278&z=19` |
 | December 25 | `/naga?lat=13.62666&lng=123.18376&z=19` |
-| December 26 | `/naga?lat=13.62514&lng=123.18869&z=19` |
+| December 26 | `/naga?lat=13.62505&lng=123.18864&z=19` |
 | December 27 | `/naga?lat=13.62542&lng=123.18446&z=19` |
-| December 28 | `/naga?lat=13.62113&lng=123.18690&z=19` |
-| December 29 | `/naga?lat=13.62302&lng=123.18203&z=19` |
-| December 30 | `/naga?lat=13.62532&lng=123.18881&z=19` |
+| December 28 | `/naga?lat=13.62379&lng=123.18791&z=19` |
+| December 29 | `/naga?lat=13.62542&lng=123.18446&z=19` |
+| December 30 | `/naga?lat=13.62505&lng=123.18864&z=19` |
 | December 31 | `/naga?lat=13.62675&lng=123.18382&z=19` |
-| January 1, 2027 | `/naga?lat=13.62083&lng=123.18653&z=19` |
-| January 2 | `/naga?lat=13.62303&lng=123.18199&z=19` |
+| January 1, 2027 | `/naga?lat=13.62335&lng=123.18834&z=19` |
+| January 2 | `/naga?lat=13.62539&lng=123.18445&z=19` |
 
 With `share` 0.25 there are 11 or 12 construction sites at a time on the 17.6 km² (49 tiles) around the center, about one in 1.5 km². The nearest ones, at 10:00:
 
