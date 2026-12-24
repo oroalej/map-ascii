@@ -5,6 +5,7 @@ import {
   SCENE_PROFILES,
   LOOK_ANCHORS,
   DIALOGUE_WEATHER as WEATHER,
+  type DialogueAct,
   type DialogueAnchor,
   type DialogueChoice,
   type DialogueProfile,
@@ -27,6 +28,8 @@ export type DialogueContext = {
   anchors?: readonly DialogueAnchor[];
   figures: readonly string[];
   profiles?: readonly DialogueProfile[];
+  /** What they are at, in a scene that has a line for each. */
+  act?: DialogueAct;
   delivery?: DialogueChoice['delivery'];
   peddler?: { goods: string; event?: 'hover' | 'leaving'; tier?: 'event' | 'weather' | 'plain' };
 };
@@ -150,6 +153,7 @@ export function dialogueEligible(
   if (p === 'daily-plans' && c.figures.some((f) => f === 'child')) return false;
   if (p === 'place-reaction' && !c.anchors?.some((a) => LOOK_ANCHORS.includes(a))) return false;
   const q = entry.conditions;
+  if (q?.act !== c.act) return false;
   if (p === 'peddler-call') {
     if (!c.peddler || (q?.goods && !q.goods.includes(c.peddler.goods))) return false;
     if (q?.event && q.event !== c.peddler.event) return false;

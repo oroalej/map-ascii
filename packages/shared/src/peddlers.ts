@@ -58,6 +58,10 @@ export type PeddlerConfig = {
   weather?: { rain?: number; heat?: number; wind?: number };
   near?: { kind: 'stop' | 'terminal'; reach: number };
   lamp?: boolean;
+  /** Their goods steam. */
+  steam?: boolean;
+  /** Their cart's parasol is open in the sun as well, not only in the rain. */
+  parasol?: boolean;
   emoji?: { heat?: 'cool' };
   source: Source[];
 };

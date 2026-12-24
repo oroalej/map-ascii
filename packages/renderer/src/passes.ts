@@ -36,6 +36,7 @@ import { hauntUniforms, createHauntUniformScratch } from './folklore-pass';
  * the glyph pass draws the glyphs at full resolution. The life pass puts the life layer's agents
  * on the grid every frame.
  */
+import { characterWidth } from './characters';
 import { screenArea, metersPerCssPx, type View, type Grid, type GridPlacement } from './grid';
 import { isFocused, normalizeFocus } from './focus';
 import type { GridPlacement as PickingGrid } from './picking';
@@ -118,12 +119,14 @@ import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
 import type { YearNow } from './life/year';
+import type { Shed } from './storm/carpet';
 import type { Theme } from './theme';
 import {
   packFixtures,
   createFixturePackingScratch,
   type FixturePackingScratch,
   packSignalLights,
+  SIGNAL_POOL,
   updateFixtureSignals,
   type PackedFixtures,
   type StreetFixture,
@@ -1041,6 +1044,8 @@ export type Weather = {
   bursts?: readonly Cloudburst[];
   /** What has dried, flowers or is bare, and how high the rivers stand (life/year.ts). */
   year?: YearNow;
+  /** The leaves on the ground that a storm took off the trees (storm/carpet.ts). */
+  shed?: Shed | undefined;
   wind: WindNow | null;
   /** How far the wind has carried its gusts, m (life/gusts.ts). */
   gustOffset?: readonly [number, number];
@@ -1120,6 +1125,13 @@ function updateFixtureSight(
   if (seasonal)
     for (const key of ['lanterns', 'bunting', 'installations', 'candles'] as const)
       if (key in seasonal) seasonal[key] = (bits & FixtureSight[key]) !== 0;
+}
+
+/** `SIGNAL_POOL` (life/fixtures.ts) in this view's px. */
+export function signalPool({ camera, dpr }: View): [radius: number, ahead: number] {
+  const perMeter = dpr / metersPerCssPx(camera);
+  const least = SIGNAL_POOL.characters * characterWidth(camera.zoom) * dpr;
+  return [Math.max(least, SIGNAL_POOL.radius * perMeter), SIGNAL_POOL.ahead * perMeter];
 }
 
 /** Reproject hardware only when geometry/grid changes; upload phase changes independently. */
@@ -1243,6 +1255,7 @@ export function fixturePass(
         cellWidth: view.cellDev.w,
         cellHeight: view.cellDev.h,
         dpr: view.dpr,
+        pool: signalPool(view),
       },
       cache.lightScores,
     );

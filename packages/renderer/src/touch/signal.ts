@@ -1,14 +1,16 @@
 /**
  * Traffic lights as the visitor finds and clicks them (SPEC.md §4 "Taps"): which one a click is on,
- * how it shows that before its junction answers (life/signal-taps.ts), and where those are that have
- * broken down.
+ * how it shows that before its junction answers (life/signal-taps.ts), where those are that have
+ * broken down, and the sparks that jump from them.
  */
 import { STAMPS, stampSize, type StampKind } from '../drawings/furniture';
+import { sample } from '../life/exhaust';
 import type { StreetFixture } from '../life/fixtures';
 import type { LngLatBounds } from '../life/procession';
 import { isBroken, litSince, signalIdentity, type SignalOffsets } from '../life/signals';
 import type { LampFixture } from '../power/lamps';
 import type { Surroundings } from '../surroundings';
+import { between, easeOut } from './ink';
 import type { Touch } from './touches';
 
 export type SignalFixture = Extract<StreetFixture, { kind: 'signal' | 'pedestrian-signal' }>;
@@ -18,6 +20,25 @@ type Point = readonly [number, number];
 const REACH = { mouse: 10, finger: 20, meters: 12 } as const;
 /** How long a clicked one shows it, s, and in what. */
 const PRESSED = { seconds: 0.3, color: 0xffffff } as const;
+/** What jumps from one that breaks, and now and then from one that is broken. */
+export const SPARKS = {
+  /** So many at once, the last so long after the first, s; and of the odd ones. */
+  burst: [16, 0.8],
+  odd: [5, 0.3],
+  /** How long each flies, s, and how far, m; from far out as if a character covered this much. */
+  flies: [0.5, 1.1],
+  far: [1.2, 4],
+  least: 0.9,
+  /**
+   * One goes from the first of these to the last, and dies on the road: an electric blue, which
+   * nothing in the visitor's flashlight has, and then the glow of hot metal.
+   */
+  turns: "***''.",
+  colors: [0xe4f6ff, 0x8fdcff, 0x5cb8ff, 0xffa030, 0xff6a24, 0xc84420],
+  /** Every so many s, by the shared clock, a broken one may have an odd one; how often it does. */
+  every: 2.5,
+  often: 0.7,
+} as const;
 
 const stampOf = ({ kind }: SignalFixture): StampKind => (kind === 'signal' ? 'red' : 'walk');
 const rowsOf = (kind: StampKind, size: number) => (STAMPS[kind][size + 2] ?? '').split('\n');
@@ -50,6 +71,8 @@ export class TrafficLights {
   private heads: SignalFixture[] = [];
   /** The controllers that were broken in the last frame. */
   private broken: string[] = [];
+  /** The last moment for an odd spark (`SPARKS.every`). */
+  private sparked = 0;
 
   /** Those among all that stands there, which only changes with the tiles. */
   private among(fixtures: readonly StreetFixture[]): readonly SignalFixture[] {
@@ -123,6 +146,26 @@ export class TrafficLights {
     const mended = before.filter((name) => offsets[name] && !this.broken.includes(name));
     return this.places(mended, fixtures, bounds);
   }
+  /** The odd sparks of this moment, from those in view that are broken; asked again, there are none. */
+  crackles(
+    fixtures: readonly StreetFixture[],
+    offsets: SignalOffsets,
+    clock: number,
+    bounds: LngLatBounds,
+  ): Touch[] {
+    const moment = Math.floor(clock / SPARKS.every);
+    if (moment === this.sparked) return [];
+    this.sparked = moment;
+    return Object.keys(offsets).flatMap((name) => {
+      if (!isBroken(offsets[name], clock)) return [];
+      const heads = this.among(fixtures).filter(
+        (head) => head.kind === 'signal' && nameOf(head) === name && within(bounds, head.base),
+      );
+      const chance = (tag: number) => sample(heads[0]!.seed, moment, tag);
+      if (!heads.length || chance(1) > SPARKS.often) return [];
+      return [sparks(heads[Math.floor(chance(2) * heads.length)]!.base, chance, SPARKS.odd)];
+    });
+  }
   /** Nobody knows of them any more. */
   clear() {
     this.broken = [];
@@ -160,5 +203,31 @@ export const pressed = (signal: SignalFixture): Touch => ({
         lit(glyph, x - middle, y - rows.length + 1);
       }),
     );
+  },
+});
+
+/** They jump from its lens every way, slow down, and go out where they land. */
+export const sparks = (
+  at: Point,
+  chance: (tag: number) => number,
+  [count, spread]: readonly [number, number] = SPARKS.burst,
+): Touch => ({
+  at,
+  seconds: spread + SPARKS.flies[1],
+  layer: 'over',
+  draw({ age, wide, tall, mark }) {
+    const { turns, colors, flies, far, least } = SPARKS;
+    // It stands on its place, so its lens is so many rows above it.
+    const lens = [-3, -1, 0, 0][stampSize(wide)]!;
+    for (let i = 0; i < count; i++) {
+      const own = (tag: number) => chance(10 + 4 * i + tag);
+      const t = (age - spread * own(0) ** 2) / between(flies, own(1));
+      if (t < 0 || t >= 1) continue;
+      const turn = (2 * Math.PI * (i * 5 + own(2))) / count;
+      const out = (between(far, own(3)) * easeOut(t)) / Math.min(wide, least);
+      const step = Math.floor(turns.length * t);
+      const [across, down] = [Math.cos(turn) * out, (Math.sin(turn) * out * wide) / tall];
+      mark(turns[step]!, across, down + lens * (1 - t * t), colors[step]!, true);
+    }
   },
 });

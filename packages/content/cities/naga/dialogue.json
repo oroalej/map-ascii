@@ -3477,9 +3477,9 @@
       "kind": "cheer",
       "lines": [
         {
-          "bcl": "Dios mabalos!",
-          "en": "Thank you!",
-          "fil": "Salamat po!"
+          "bcl": "Dios mabalos, mga sundalo!",
+          "en": "Thank you, soldiers!",
+          "fil": "Salamat, mga sundalo!"
         }
       ],
       "sources": [
@@ -4321,6 +4321,138 @@
       },
       "delivery": "utterance",
       "speakers": [0]
+    },
+    {
+      "id": "heave-push",
+      "kind": "talk",
+      "profile": "heave",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Saro, duwa, tulod!",
+          "en": "One, two, push!",
+          "fil": "Isa, dalawa, tulak!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries SARO (one), DUWA (two) and TULOD (to push something); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "push"
+      }
+    },
+    {
+      "id": "heave-pull",
+      "kind": "talk",
+      "profile": "heave",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Saro, duwa, guyod!",
+          "en": "One, two, pull!",
+          "fil": "Isa, dalawa, hila!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries SARO (one), DUWA (two) and GUYOD (to drag); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Austronesian Comparative Dictionary: *guyud",
+          "url": "https://acd.clld.org/cognatesets/30878",
+          "note": "Bikol mag-guyod: to drag, to pull; from a word for pulling a heavy object along. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "pull"
+      }
+    },
+    {
+      "id": "rescue-call",
+      "kind": "talk",
+      "profile": "rescue",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Digdi! Tabang!",
+          "en": "Over here! Help!",
+          "fil": "Dito! Tulong!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "\"Tabang!\" is given for \"Help!\". Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries DIGDI (here) and TABANG (to help); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "call"
+      }
+    },
+    {
+      "id": "rescue-thanks",
+      "kind": "talk",
+      "profile": "rescue",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Dios mabalos!",
+          "en": "Thank you!",
+          "fil": "Maraming salamat!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "\"Dios mabalos\" is given for \"Thank you\". Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entry MABALOS (thank you); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ],
+      "conditions": {
+        "act": "thanks"
+      }
+    },
+    {
+      "id": "power-back",
+      "kind": "talk",
+      "profile": "power",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "May ilaw na!",
+          "en": "The light is back!",
+          "fil": "May ilaw na!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Entries MAY (there is), ILAW (light, lamp, bulb) and NA (now); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
     }
   ]
 }

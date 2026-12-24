@@ -564,9 +564,9 @@ Seven illustrative walking trades use the city-local clock. Peddlers use street-
 
 Clicked, all of them call. The taho, balut, sorbetes and fishball vendors also stop, and neighbors come out for a cup, an egg, a cone or a stick (SPEC §4 "Asked to call"); nobody comes to the others. Taho and balut have a call that is sung (`shout`: ta-ho, and a drawn-out, lonely ba-luuut), the sorbetes vendor rings. To the balut vendor walk two or three grown-ups, one or two from 23:00 and one at times after midnight; to the sorbetes cart run children, up to five, and only on a hot afternoon (`buyers`). How a call is sung, who comes, when and how many, and how long serving takes are illustrative, not a survey or a recording. The trade sources below support night baskets, bells and hot-day demand, not these numbers.
 
-Balut and fishball carry night lamps. Sorbetes rings a bell, carries a parasol and uses the pack’s cool mood override. Takatak stays within 160 m of decoded jeepney terminals and sells candy only as a conservative simulation choice: [Ordinance 2021-004](https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2021-004/) regulates tobacco retail permits and locations; no blanket ban on all ambulant tobacco sale is claimed. Its mapped terminal walking coverage is available in the pinned archive.
+Balut and fishball carry night lamps. Taho and balut steam. Sorbetes rings a bell, has its parasol up in the sun (`parasol`; its colors are illustrative) and uses the pack’s cool mood override. Takatak stays within 160 m of decoded jeepney terminals and sells candy only as a conservative simulation choice: [Ordinance 2021-004](https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2021-004/) regulates tobacco retail permits and locations; no blanket ban on all ambulant tobacco sale is claimed. Its mapped terminal walking coverage is available in the pinned archive.
 
-The [dialogue review](../../packages/content/cities/naga/dialogue-review.md) lists 21 new original utterances (14 plain, four weather, two hover, one leaving) with Bikol, English and Tagalog. The full catalog, including six event cheers, is 131/140, leaving 9 slots. Native-speaker review has not occurred.
+The [dialogue review](../../packages/content/cities/naga/dialogue-review.md) lists 21 new original utterances (14 plain, four weather, two hover, one leaving) with Bikol, English and Tagalog. The full catalog, including six event cheers, is 136/140 with five lines for a storm (2026-12-24), leaving 4 slots. Native-speaker review has not occurred.
 
 Trade sources:
 
@@ -600,22 +600,22 @@ The pack's `life.works` has a garbage round from 05:00 to 11:00, and road repair
 - **Road repairs.** Manila Bulletin, December 20, 2024, [DPWH to open 2 lanes on Andaya Highway to ease heavy traffic](https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic): "A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan". It shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, the short turns, the crew, its tools and how fast it gets done are illustrative.
 - **Construction sites.** They are made up and cite nothing: no building that goes up on the map is a real project, planned or under way, and the land it stands on is only land where OpenStreetMap has nothing. Where they are, how long they take, their size, the crew and the crane are illustrative.
 
-With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 58% of days, two on 36%, three on 2% and none on 4% (120 days from December 24, 2026, in the simulation).
+With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 68% of days, two on 28% and none on 4% (120 days from December 24, 2026, in the simulation).
 
-For owner review in `pnpm dev`, one place for each day, in today's city. The Time decides how far they are: 07:30 cutting, 10:00 digging, 13:30 filling, 15:30 rolling, 18:00 only the patch.
+For owner review in `pnpm dev`, one place for each day, in today's city. Crews and building sites only take land and streets that are free, so they stand elsewhere with older map files: `pnpm data:fetch --force` gets the pinned ones. The Time decides how far they are: 07:30 cutting, 10:00 digging, 13:30 filling, 15:30 rolling, 18:00 only the patch.
 
 | Day | Where |
 | --- | --- |
 | December 24, 2026 | `/naga?lat=13.62675&lng=123.18278&z=19` |
 | December 25 | `/naga?lat=13.62666&lng=123.18376&z=19` |
-| December 26 | `/naga?lat=13.62514&lng=123.18869&z=19` |
+| December 26 | `/naga?lat=13.62505&lng=123.18864&z=19` |
 | December 27 | `/naga?lat=13.62542&lng=123.18446&z=19` |
-| December 28 | `/naga?lat=13.62113&lng=123.18690&z=19` |
-| December 29 | `/naga?lat=13.62302&lng=123.18203&z=19` |
-| December 30 | `/naga?lat=13.62532&lng=123.18881&z=19` |
+| December 28 | `/naga?lat=13.62379&lng=123.18791&z=19` |
+| December 29 | `/naga?lat=13.62542&lng=123.18446&z=19` |
+| December 30 | `/naga?lat=13.62505&lng=123.18864&z=19` |
 | December 31 | `/naga?lat=13.62675&lng=123.18382&z=19` |
-| January 1, 2027 | `/naga?lat=13.62083&lng=123.18653&z=19` |
-| January 2 | `/naga?lat=13.62303&lng=123.18199&z=19` |
+| January 1, 2027 | `/naga?lat=13.62335&lng=123.18834&z=19` |
+| January 2 | `/naga?lat=13.62539&lng=123.18445&z=19` |
 
 With `share` 0.25 there are 11 or 12 construction sites at a time on the 17.6 km² (49 tiles) around the center, about one in 1.5 km². The nearest ones, at 10:00:
 
@@ -630,7 +630,7 @@ With `share` 0.25 there are 11 or 12 construction sites at a time on the 17.6 km
 
 ## Storms
 
-What a storm does to the streets (SPEC §4 "Storms") is illustrative, except for where the low ground is ("Floods", above). Small vehicles stay out from 33 cm on, half a tire, as on the flood gauge of the Metropolitan Manila Development Authority (MMDA): 13 to 19 inches are "not passable to light vehicles" ([Interaksyon, September 4, 2024](https://interaksyon.philstar.com/trends-spotlights/2024/09/04/282826/mmda-flood-gauge-system-travelers-motorists/)). No gauge of Naga's own was found. CASURECO II supplies the city's power, but the repair truck and its crew stand for nobody in particular, and the city's plans name crews of its own to clear roads where the map has neighbors do it.
+What a storm does to the streets (SPEC §4 "Storms") is illustrative, except for where the low ground is ("Floods", above). Small vehicles stay out from 33 cm on, half a tire, as on the flood gauge of the Metropolitan Manila Development Authority (MMDA): 13 to 19 inches are "not passable to light vehicles" ([Interaksyon, September 4, 2024](https://interaksyon.philstar.com/trends-spotlights/2024/09/04/282826/mmda-flood-gauge-system-travelers-motorists/)). No gauge of Naga's own was found. CASURECO II supplies the city's power, but the repair truck and its crew stand for nobody in particular, and the city's plans name crews of its own to clear roads where the map has neighbors do it. The rescue boat and its crew stand for nobody in particular either, and which car stalls, which building has a generator and which roof loses a sheet is chance and says nothing about any of them.
 
 For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 
@@ -640,3 +640,10 @@ For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 | The same from farther out | `/naga?lat=13.62201&lng=123.18757&z=16.5` |
 | A line that comes down, at 22:00 | `/naga?lat=13.62635&lng=123.18330&z=19` |
 | A fallen branch | `/naga?lat=13.62603&lng=123.18208&z=19.5` |
+| The rescue boat, from the start; whirlpools and rafts of leaves | `/naga?lat=13.62201&lng=123.18757&z=19.5` |
+| A stalled car that is pushed, after 60 to 90 seconds | `/naga?lat=13.6146&lng=123.1936&z=19.5` |
+| Mud: wait for the water, then set the Wind to Calm | `/naga?lat=13.61662&lng=123.19312&z=19.5` |
+| The wire and the crew's light, at 22:00 | `/naga?lat=13.6146&lng=123.1936&z=19.2` |
+| Generators in a dark block, at 22:00 | `/naga?lat=13.62603&lng=123.18320&z=19.2` |
+| A sheet that tears off a roof, after 50 to 80 seconds, and the tarp | `/naga?lat=13.62603&lng=123.18208&z=19.5` |
+| Leaves in the gusts, and on the ground after two minutes | `/naga?lat=13.63155&lng=123.18407&z=19.5` |

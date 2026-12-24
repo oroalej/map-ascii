@@ -1715,7 +1715,7 @@ function drawShadows(
   for (const agent of agents) {
     if (!agent.ahead || !(agent.kite || agent.bird)) continue;
     if (agent.kite?.held || agent.bird?.pose === BirdPose.perched) continue;
-    const altitude = agent.kite ? BIRD_SHADOW.kite : BIRD_SHADOW.altitude;
+    const altitude = agent.kite ? BIRD_SHADOW.kite * (agent.kite.high ?? 1) : BIRD_SHADOW.altitude; // prettier-ignore
     const meters = Math.min(BIRD_SHADOW.reach, altitude / tan);
     // Away from the sun: east and north, m.
     const east = -Math.sin(az) * meters;

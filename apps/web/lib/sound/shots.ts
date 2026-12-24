@@ -21,6 +21,7 @@ import {
 } from './dsp';
 import { BREEZE_SHOTS } from './breeze';
 import { BOUGH_SHOTS } from './boughs';
+import { ROOFING_SHOTS } from './roofing';
 import { CRITTER_SHOTS } from './critters';
 import { STEP_SHOTS } from './footsteps';
 import { WADING_SHOTS } from './wading';
@@ -33,6 +34,7 @@ import { HAND_SHOTS } from './hands';
 import { HAWKER_SHOTS } from './hawkers';
 import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
+import { PUSHING_SHOTS } from './pushing';
 import { RIVER_SHOTS } from './river';
 import { SWITCH_SHOTS } from './switches';
 import type { ShotName } from './synth';
@@ -1671,9 +1673,11 @@ export const SHOTS: Record<ShotName, Build> = {
   ...VEHICLE_SHOTS,
   ...TOUCH_SHOTS,
   ...BOUGH_SHOTS,
+  ...ROOFING_SHOTS,
   ...HAND_SHOTS,
   ...HAWKER_SHOTS,
   ...POWER_SHOTS,
+  ...PUSHING_SHOTS,
   ...SWITCH_SHOTS,
   ...CHICKEN_SHOTS,
   ...WING_SHOTS,

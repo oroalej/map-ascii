@@ -1,6 +1,6 @@
 import type { VisibleAgent } from './simulate';
 import type { EmojiRequest } from './emoji';
-import type { EmojiMood, SeasonalCarnivalRecord } from '@atlas/shared';
+import type { DialogueProfile, EmojiMood, SeasonalCarnivalRecord } from '@atlas/shared';
 import type { GroundKind } from '../touch/ground';
 import type { SignalWent } from './signals';
 
@@ -36,11 +36,19 @@ export type LifeTap = {
 };
 /**
  * The moods, dealt out in turn from the nearest one on: within `reach` m, to `cap` of them. `bark` is
- * for the dogs, any other for people.
+ * for the dogs, any other for people. The nearest one who can `says` the line of a scene instead.
  */
-export type Feel = { moods: readonly EmojiMood[]; reach: number; cap: number };
-/** How whoever was tapped takes it: `temper` is 0 friendly, 1 annoyed, 2 angry, 3 furious. */
-export type TapReply = { mood: EmojiMood; temper: number };
+export type Feel = {
+  moods: readonly EmojiMood[];
+  reach: number;
+  cap: number;
+  says?: DialogueProfile | undefined;
+};
+/**
+ * How whoever was tapped takes it: `temper` is 0 friendly, 1 annoyed, 2 angry, 3 furious. `loops`: the
+ * kite that they fly goes round for it (life/kites.ts), in so many seconds.
+ */
+export type TapReply = { mood: EmojiMood; temper: number; loops?: number };
 export type TapReceipt = {
   id: number;
   action?: TapAction;

@@ -15,10 +15,11 @@ import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
 
 /**
  * What someone at work on the street is doing; a flagger holds out red or green. Who hauls has both
- * hands on something and pulls it along, walking backward (life/branches.ts).
+ * hands on something and pulls it along, walking backward (life/branches.ts); who pushes leans on it
+ * and walks on (life/stalled.ts).
  */
 export type StreetWork =
-  'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'load' | 'stop' | 'go' | 'haul';
+  'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'load' | 'stop' | 'go' | 'haul' | 'push';
 
 /**
  * What lies or stands where the street is dug up. Its place is its middle, `ahead` its length and
@@ -48,7 +49,20 @@ export type BuildingThing =
 export type BuildingStage =
   'clear' | 'pit' | 'columns' | 'deck' | 'steel' | 'slab' | 'rafters' | 'sheets' | 'done';
 
+/** What the repairs and the building sites go by. */
+export type WorksEnv = Pick<LifeEnv, 'today' | 'minutes' | 'rain'> & {
+  /** The city's real day, where `today` is one that lies months ahead; else they are the same. */
+  since?: number;
+  /** Whether the days fly by right now, on the way to a month that was picked. */
+  flying?: boolean;
+};
+/** A leap to another month: when it has come to rest, and how long it clears the street for, s. */
+export const LEAP = { rests: 0.3, clears: 2.5 } as const;
+
 export class StreetWorks {
+  /** How many days ahead they are, and since when, s. */
+  private ahead?: number;
+  private rested = Infinity;
   private readonly round?: GarbageRound | undefined;
   private readonly repairs?: RoadRepair | undefined;
   private readonly construction?: Construction | undefined;
@@ -59,9 +73,21 @@ export class StreetWorks {
   }
 
   step(dt: number, env: LifeEnv, zoom?: number, view?: LifeViewContext) {
+    const { today, ahead = 0 } = env;
+    this.rested = ahead === (this.ahead ?? ahead) ? this.rested + dt : 0;
+    this.ahead = ahead;
+    // The garbage is of today, whatever month they show.
     this.round?.step(dt, env, zoom);
-    this.repairs?.step(dt, env, view);
-    this.construction?.step(dt, env, view);
+    const shown: WorksEnv =
+      today === undefined || (!ahead && this.rested >= LEAP.rests)
+        ? env
+        : { ...env, today: today + ahead, since: today, flying: this.rested < LEAP.rests };
+    this.repairs?.step(dt, shown, view);
+    this.construction?.step(dt, shown, view);
+  }
+  /** Whether a month was picked just now: whoever is in the way of a crew then is gone with it. */
+  get leaps(): boolean {
+    return this.rested < LEAP.clears;
   }
   /** Whether a place in a tile, in its meters, is fenced off beside the street. */
   fenced(life: TileLife, at: Point): boolean {
@@ -84,5 +110,7 @@ export class StreetWorks {
     this.round?.clear();
     this.repairs?.clear();
     this.construction?.clear();
+    delete this.ahead;
+    this.rested = Infinity;
   }
 }

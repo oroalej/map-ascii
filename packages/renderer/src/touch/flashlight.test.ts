@@ -19,7 +19,7 @@ const view: FlashlightView = {
   lively: true,
   reducedMotion: false,
 };
-const mouse = (x: number, y: number): Aim => ({ px: [x, y] });
+const mouse = (x: number, y: number): Aim => [x, y];
 /** Holds it so for a while, at 60 frames a second; when that is over. */
 const hold = (light: Flashlight, aim: Aim | null, ms: number, from = 0, over = view) => {
   let now = from;
@@ -102,19 +102,6 @@ describe('in the hand', () => {
     // It doesn't fly in from the last place.
     light.update(now + 16, mouse(500, 500), view);
     expect(light.beam!.at).toEqual([1000, 1000]);
-  });
-
-  it('shines on a place on the ground just as well, wherever the camera goes', () => {
-    const light = new Flashlight();
-    const at = [123.1902, 13.6201] as const;
-    const now = hold(light, { at }, 300);
-    const moved = { ...view, camera: { ...view.camera, lng: 123.1905 } };
-    light.update(now + 16, { at }, moved);
-    const [x, y] = viewportFor(moved.camera, view.size).project([...at]);
-    expect(light.beam!.at[0]).toBeCloseTo(x! * 2);
-    expect(light.beam!.at[1]).toBeCloseTo(y! * 2);
-    expect(light.shines()!.at[0]).toBeCloseTo(at[0], 7);
-    expect(light.shines()).not.toHaveProperty('quick');
   });
 });
 

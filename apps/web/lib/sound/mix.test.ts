@@ -95,6 +95,41 @@ it('hears the nearest vehicle push through the flood, low under its engine', () 
   expect(gain('wade', jam)).toBeCloseTo(wash(2, 0.3));
 });
 
+it('has no engine running in a car that has died, but the water it is pushed through', () => {
+  const car = (engine?: SoundingAgent['engine']) => {
+    const agents = [{ ...agent('car'), speed: 0.6, ...(engine && { engine }) }];
+    return [...crowds(scene({ agents, flooded: () => 0.2 })).keys()].sort();
+  };
+  expect(car()).toEqual(['car', 'wade']);
+  for (const engine of ['coughs', 'dead', 'pushed', 'starts'] as const)
+    expect(car(engine)).toEqual(['wade']);
+});
+
+it('gurgles over a storm drain, the stronger it turns, and only from close by', () => {
+  const by = (meters: number, force?: number, zoom = 19.5) => {
+    const place = { kind: 'whirl' as const, lng: (meters / 111) * HALF, lat: 0 };
+    return gain('whirl', scene({ zoom, places: [{ ...place, ...(force && { force }) }] }));
+  };
+  expect(by(0, 1)).toBeGreaterThan(0.1);
+  expect(by(0, 0.4)).toBeLessThan(0.6 * by(0, 1));
+  expect(by(0, 0.4)).toBeGreaterThan(0.03);
+  expect(by(0)).toBe(by(0, 1));
+  expect(by(20, 1)).toBeLessThan(0.3 * by(0, 1));
+  expect(by(36, 1)).toBe(0);
+  expect(by(0, 1, 17.5)).toBe(0);
+});
+
+it('hums low beside a generator, the nearest only, and is gone down the street', () => {
+  const beside = (...lngs: number[]) =>
+    scene({ places: lngs.map((lng) => ({ kind: 'generator' as const, lng, lat: 0 })) });
+  const one = gain('generator', beside(0));
+  expect(one).toBeGreaterThan(0.05);
+  // Softer than a jeepney that stands with its engine on.
+  expect(one).toBeLessThan(gain('diesel', scene({ agents: [agent('jeepney', 0)] })));
+  expect(gain('generator', beside(0, 0, 0))).toBeCloseTo(one);
+  expect(gain('generator', beside(0.0008))).toBe(0);
+});
+
 it('laps in the streets where much of the ground around is under water', () => {
   const about = (flooded: Surroundings['flooded'], zoom = 19) => scene({ flooded, zoom });
   const bed = (s: Surroundings) => loopLevels(s).get('flood');

@@ -17,7 +17,7 @@ import { EXTENT } from './raster/tile-space';
 import type { GlyphCover, TileDraw } from './passes';
 import { ROAD_LOOK, RoadCover, roadStripFragment, roadStripVertex } from './shaders/roads';
 
-export { shadowPass, shadowPrograms, shadowStrength } from './shadows';
+export { shadowPass, shadowPrograms, shadowStrength, treeShadows } from './shadows';
 
 export const ROADS = {
   /** The streets' light comes in over these zooms: sooner than the surfaces. */

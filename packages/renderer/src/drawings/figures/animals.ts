@@ -1629,6 +1629,84 @@ $ hen-sleeps
 o : p
 =
 : : p
+$ hen-flaps
+ \\     :  dd    
+  \\    :   pp   
+ {#)->  :  dppcb 
+  //    :   pp   
+ //     :  dd    
+-
+        :        
+  \|    :   pp   
+ {#)->  :  dppcb 
+  /|    :   pp   
+        :        
+-
+   .    :    b   
+ _ ! _  :  d c d 
+\=(#)=/ : ppppppp
+   "    :    d   
+        :        
+-
+   .    :    b   
+   !    :    c   
+ =(#)=  :  ppppp 
+ ' " '  :  d d d 
+        :        
+-
+ \\       :  dd      
+  \\ /.   :   pp cb  
+   (#)    :    ppp   
+    "\\   :     dpp  
+      \\  :       dd 
+-
+          :          
+   \ /.   :    p cb  
+   (#)    :    ppp   
+    "\    :     dp   
+          :          
+=
+\   : p  
+#=- : ppc
+/   : p  
+-
+    :    
+#=- : ppc
+    :    
+-
+ ,  :  c 
+=#= : ppp
+    :    
+-
+ ,  :  c 
+-#- : ppp
+    :    
+-
+\ , : p c
+ #  :  p 
+  \ :   p
+-
+  , :   c
+ #  :  p 
+    :    
+=
+%- : pc
+-
+o- : pc
+-
+, : c
+% : p
+-
+, : c
+o : p
+-
+ , :  c
+%  : p 
+-
+ , :  c
+o  : p 
+=
+: : p
 $ chick
  o- :  pb
 -

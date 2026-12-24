@@ -84,7 +84,7 @@ export class Festive {
 
   /** The fixtures that are left to the map: not those that a part has on its stage already. */
   others(fixtures: readonly StreetFixture[]): readonly StreetFixture[] {
-    const by = this.laid ? this.on.filter((part) => 'hangs' in part) : [];
+    const by = this.drawn ? this.on.filter((part) => 'hangs' in part) : [];
     if (!by.length) return fixtures;
     const { left } = this;
     if (

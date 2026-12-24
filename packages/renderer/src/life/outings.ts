@@ -5,6 +5,7 @@
  */
 import { PEOPLE } from './config';
 import { FreeGround } from './free-ground';
+import { turnToward } from './gatherer-motion';
 import { bodiesOverlap, segmentBody, type Body, type Point } from './occupancy';
 import {
   anyone,
@@ -258,6 +259,33 @@ export class Outings {
   }
 
   /**
+   * They are at their stop and have their hands on something that moves: `dt` seconds later they are
+   * on their way to this place, m, and to this heading.
+   */
+  follow(how: OutingState, to: Point & { hx: number; hy: number }, dt: number) {
+    const trip = this.trips.get(how);
+    if (!trip?.walk || how.state !== 'there' || how.held) return;
+    const { person } = trip.walk,
+      { perMeter } = trip.outing.life;
+    const far = dist(how, to),
+      share = Math.min(1, (1.2 * dt) / Math.max(1e-9, far));
+    // Whoever had no way to go hasn't turned to anything yet.
+    if (person.hx || person.hy) turnToward(person, to.hx, to.hy, OUTINGS.turn.one * dt);
+    else Object.assign(person, { hx: to.hx, hy: to.hy });
+    person.x += (to.x - how.x) * share * perMeter;
+    person.y += (to.y - how.y) * share * perMeter;
+    person.walked += far * share;
+    person.pace = ((far * share) / dt) * perMeter;
+    person.pause = far > 0.1 * dt ? 0 : 1;
+    this.tell(trip);
+  }
+  /** Gone at once: they are in at a door, or have got into something. */
+  dismiss(how: OutingState) {
+    const trip = this.trips.get(how);
+    if (trip) this.end(trip, 'over');
+  }
+
+  /**
    * Asks who could come to `at`, a place at the curb, m in the tile: the houses on that side of the
    * street from which it is no more than `reach` m to walk over open ground. The answer takes some
    * steps.
@@ -267,6 +295,13 @@ export class Outings {
     const call: Call = { at: ground.free.middle };
     this.calls.set(call, ground);
     return call;
+  }
+
+  /** Who it is that is out; undefined while nobody is, or their tile is away. */
+  whoIs(how: OutingState): { life: TileLife; person: Gatherer } | undefined {
+    const { outing, walk } = this.trips.get(how) ?? {};
+    if (outing && walk && this.world.state(outing.life) === 'here')
+      return { life: outing.life, person: walk.person };
   }
 
   /** The visitor has picked `person` up, who goes on as `mover`. */

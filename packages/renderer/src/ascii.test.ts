@@ -413,7 +413,7 @@ it('prints whoever glides last, over the map, with what the map was printed with
   pass(view(), 'Mono', { printMoving });
   const { picks, framebuffer, letters } = programs.ascii!;
   expect(printMoving).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ picks, framebuffer }),
+    expect.objectContaining({ picks, framebuffer, groundPicks: programs.ascii!.groundPicks }),
     expect.objectContaining({ u_picks: picks, u_letters: letters!.ink, u_overlay: 'names' }),
   );
 });

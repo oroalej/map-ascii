@@ -64,6 +64,7 @@ const PLACES: Record<
     | 'bell'
     | 'lamp'
     | 'outage'
+    | 'roofing'
     | 'pet'
     | 'lift'
     | 'land'
@@ -86,6 +87,14 @@ const PLACES: Record<
   bed: { name: 'stepMud' },
   grass: { name: 'swish' },
   sparks: { name: 'arc' },
+};
+
+/** A sheet of iron on a roof: loose at one edge, then off, and down; and stones on the tarp over the hole. */
+const ROOFING: Record<Extract<Interaction, { kind: 'roofing' }>['did'], Answer> = {
+  flaps: { name: 'sheetRattle', rate: 1.1, gain: 0.6 },
+  tears: { name: 'sheetRattle', rate: 0.85 },
+  lands: { name: 'sheetClang' },
+  weighs: { name: 'thump', rate: 1.25, gain: 0.45 },
 };
 
 /** The horn at whoever keeps poking the driver, who is annoyed, then angry, then furious. */
@@ -183,6 +192,7 @@ export function answer(
     return [...crowed(tap), ...said.map((sound) => ({ ...sound, by: `yard/${seed}` }))];
   }
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
+  if (tap.kind === 'roofing') return past ? [] : [ROOFING[tap.did]];
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;
     return [
@@ -211,9 +221,12 @@ export function answer(
   if (tap.kind !== 'agent') return [PLACES[tap.kind]];
   const { agent, reply } = tap;
   const { kind, vehicle, peddler } = agent;
-  // A kite flaps, as slowly as a large bird.
-  if (agent.kite) return [{ name: 'wingsBroad', rate: 0.75, gain: 0.5 }];
-  if (agent.line || (agent.prop && agent.prop !== 'event')) return [];
+  // A kite flaps, as slowly as a large bird, unless it flies a loop for it.
+  const { loops } = reply ?? {};
+  const loop: Answer[] =
+    loops === undefined ? [] : [{ name: 'kiteLoop', ...(loops && { after: loops }) }];
+  if (agent.kite) return loop.length ? loop : [{ name: 'wingsBroad', rate: 0.75, gain: 0.5 }];
+  if (agent.line || (agent.prop && agent.prop !== 'event')) return loop;
   if (kind === 'boat' && vehicle === 'motorboat' && !agent.event)
     return inTemper({ name: 'carHorn', rate: 0.8 }, HONKS, reply?.temper);
   if (kind !== 'person' && kind !== 'boat' && vehicle !== 'cart') return callOf(tap);
@@ -237,7 +250,7 @@ export function answer(
     if (peddler.prop === 'chest-tray') return [{ name: 'takatak' }];
     if (peddler.prop === 'fry-cart' || peddler.prop === 'flatbed-cart') return sale;
   }
-  return [{ name: 'greeting', rate }];
+  return [{ name: 'greeting', rate }, ...loop];
 }
 
 /** What is heard of whoever is petted, picked up or set down; a cat's purr goes on by itself (mix.ts). */
@@ -256,9 +269,10 @@ function handled({
 }
 
 /** What happened without anyone's click, by what it carries as far as: nothing for the rest. */
-export function byItself(tap: Interaction): 'flasher' | 'arc' | 'bang' | undefined {
+export function byItself(tap: Interaction): ShotName | undefined {
   if (tap.kind === 'signal') return tap.went === 'mended' ? 'flasher' : undefined;
   if (tap.kind === 'sparks') return 'arc';
+  if (tap.kind === 'roofing') return ROOFING[tap.did].name;
   return tap.kind === 'outage' && tap.cause === 'storm' ? 'bang' : undefined;
 }
 

@@ -2,7 +2,7 @@ import { lngLatToTile, metersPerUnit, TILE_EXTENT, type TileAddress } from '@atl
 import { describe, expect, it } from 'vitest';
 import type { Standing } from '../fields/bare';
 import { LifeBuilder, LifeLine } from './geometry';
-import { homeOf, KITE_GROUND, kiteSpots, standsClear } from './kite-ground';
+import { homeOf, KITE_GROUND, kiteSpots, landsClear, standsClear } from './kite-ground';
 
 const tile: TileAddress = { z: 16, x: 55_800, y: 30_200 };
 const perMeter = 1 / metersPerUnit(tile);
@@ -38,12 +38,12 @@ const ground = (
 };
 
 describe('where kites fly', () => {
-  it('takes any place in open land, away from the corners where tiles meet', () => {
+  it('takes any place in open land, away from the sides where tiles meet', () => {
     const spots = kiteSpots(tile, ground(), EAST, BARE);
     expect(spots.length).toBeGreaterThan(500);
     for (const { x, y } of spots) {
-      const [dx, dy] = [Math.min(x, TILE_EXTENT - x), Math.min(y, TILE_EXTENT - y)];
-      expect(Math.hypot(dx, dy) / perMeter).toBeGreaterThanOrEqual(KITE_GROUND.corner);
+      const least = Math.min(x, TILE_EXTENT - x, y, TILE_EXTENT - y);
+      expect(least / perMeter).toBeGreaterThanOrEqual(KITE_GROUND.side);
     }
     expect(kiteSpots({ ...tile, z: 15 }, ground(), EAST, BARE)).toEqual([]);
   });
@@ -182,5 +182,36 @@ describe('where kites fly', () => {
     const lost = { x: middle, y: middle + 200 * perMeter };
     const home = homeOf(geo, lost);
     expect(Math.hypot(home.x - lost.x, home.y - lost.y) / perMeter).toBeGreaterThan(50);
+  });
+});
+
+describe('where one comes down that has torn off', () => {
+  const [from, to] = [
+    { x: middle, y: middle - 60 * perMeter },
+    { x: middle, y: middle + 30 * perMeter },
+  ];
+  const lands = (build?: (b: LifeBuilder) => void, crops = BARE, down = to) => {
+    const geo = ground(build);
+    kiteSpots(tile, geo, EAST, crops);
+    return landsClear(geo, from, down);
+  };
+
+  it('is open ground, well inside the tile, that they get to past streets', () => {
+    expect(lands()).toBe(true);
+    expect(lands((b) => b.line(across, LifeLine.roadMinor, 6))).toBe(false);
+    expect(lands((b) => b.line(across, LifeLine.path, 2))).toBe(true);
+    expect(lands(undefined, BARE, { x: middle, y: TILE_EXTENT + 10 })).toBe(false);
+    // Nobody can stand on what they have not looked at.
+    expect(landsClear(ground(), from, to)).toBe(false);
+  });
+
+  it('is off a crop, which they run through if they have to', () => {
+    expect(lands(undefined, GROWN)).toBe(false);
+    const until = (y: number): Standing => ({
+      key: `until ${y}`,
+      at: ([lng, lat]) => lngLatToTile(tile, lng, lat).y < y,
+    });
+    expect(lands(undefined, until(middle))).toBe(true);
+    expect(lands(undefined, until(to.y + 2 * perMeter))).toBe(false);
   });
 });

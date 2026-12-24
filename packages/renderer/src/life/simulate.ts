@@ -30,10 +30,13 @@ import type {
 import { Buyers, type Buying } from './buyers';
 import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
+import { Voices } from './say';
 import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
 import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import { Branches, type FallenBranch } from './branches';
+import { RescueBoat, type RescueLook } from './rescue-boat';
+import { StalledCars, type Engine } from './stalled';
 import { groundFor } from './branch-spots';
 import { LineRepair, type Boom } from './line-repair';
 import { WADE, type Flood } from './flood';
@@ -87,7 +90,7 @@ import { showerOver, showersIn, type Cloudburst } from './cloudburst';
 import { Dazzle, type LifeLight } from './dazzle';
 import { Drenched } from './drenched';
 import { Thunder, THUNDER, thunderstruck } from './thunder';
-import type { EmojiSubject, EmojiMood } from '@atlas/shared';
+import type { DialogueProfile, EmojiSubject, EmojiMood } from '@atlas/shared';
 import {
   EMOJI,
   EmojiObserver,
@@ -354,6 +357,7 @@ import {
   paceDrift,
 } from './temperament';
 import { LifeInspection } from './inspection';
+import type { KiteForm } from '../drawings/kites';
 import type { Drawn } from '../drawings/stamps';
 import type { LifeClass } from '../classes';
 import { dismissalLife } from './dismissal';
@@ -431,6 +435,8 @@ import {
   PUFF,
   PUFF_STRIDE,
   sample as hashSample,
+  exhaustKind,
+  spawnPuff,
 } from './exhaust';
 import { STAMP_MIN_CELLS } from './vehicles';
 import {
@@ -899,6 +905,11 @@ export type LifeEnv = {
    * street works, nor those of the last few years, whose people and traffic are today's.
    */
   today?: number;
+  /**
+   * How many days ahead of it the street works are shown, for a month that is picked: on the way
+   * there it goes up or down with every step. Nobody else follows it.
+   */
+  ahead?: number;
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
@@ -911,6 +922,8 @@ export type LifeEnv = {
   rain: number;
   /** The water in the low streets (life/flood.ts); absent while they are dry. */
   flood?: Flood;
+  /** How fast a car goes at most that has died in it, m/s (life/stalled.ts). */
+  stalled?: ReadonlyMap<Mover, number>;
   wind?: { dir: readonly [number, number]; strength: number };
 };
 
@@ -1325,6 +1338,16 @@ export class TileLife {
     (this.tapDash ??= new WeakMap()).set(m, clock + seconds);
     m.pause = 0;
     this.scenes.letGo(m);
+  }
+  /** A cloud out of a vehicle's tailpipe, if it is near enough to have one. */
+  cough(m: Mover, clock: number, aside: number) {
+    const sourceId = vehicleEffects(m)?.sourceId,
+      kind = exhaustKind(m.vehicle);
+    if (sourceId === undefined || !kind || !m.vehicle) return;
+    const pose = this.pose(m);
+    this.puffs.add(
+      spawnPuff(sourceId, m.vehicle, { kind, thick: true }, pose, pose, clock, PUFF.life[1], aside, clock, 1, this.perMeter, undefined), // prettier-ignore
+    );
   }
   /**
    * A driver told to move on ends their stop, or backs up a little and tries again where something
@@ -4010,6 +4033,8 @@ export class TileLife {
       b.length = Math.max(memberSize(w.figure).length, minimum);
       b.width = Math.max(memberSize(w.figure).width, minimum);
       b.kind = sent && !sent.inStreet ? BODY_KIND.fixed : BODY_KIND.human;
+      // Right at what they push they leave it room to go.
+      if (sent?.work === 'push') b.length = b.width = 0.6;
       const waiting = a.crossingWait?.waiting?.poses[i];
       if (waiting)
         Object.assign(b, waiting, {
@@ -7653,6 +7678,7 @@ export class TileLife {
     input.owner = undefined;
     input.mover = undefined;
     input.gatherer = undefined;
+    input.wading = undefined;
     input.visit = undefined;
     input.passenger = undefined;
     input.cursorShaded = false;
@@ -7706,6 +7732,7 @@ export class TileLife {
       const input = this.emojiInput(m, subject, admitted);
       input.cursorShaded = subject === 'person' && this.scenes.cursorShaded(m);
       input.mover = m;
+      input.wading = this.wading;
       input.figure = m.group?.[0]?.figure;
       input.vendor = undefined;
       input.visit = visits ? this.scenes.visits.get(m) : undefined;
@@ -7721,6 +7748,7 @@ export class TileLife {
       const input = this.emojiInput(g, 'person', admitted);
       input.cursorShaded = this.scenes.cursorShaded(g);
       input.gatherer = g;
+      input.wading = this.wading;
       input.figure = g.walker.figure;
       input.held = input.arrival = input.still = input.vendor = undefined;
     }
@@ -8202,6 +8230,12 @@ export class TileLife {
             intentionalHold = true;
           if (this.narrows?.vehicleLimit(m, dt, limit, env?.diagnostics)) intentionalHold = true;
           turnsBack = !!this.wading?.halt(m, dt, limit) && !m.maneuver;
+          const stalled = env?.stalled?.get(m);
+          if (stalled !== undefined) {
+            limit.target = Math.min(limit.target, stalled * this.perMeter);
+            intentionalHold = true;
+            turnsBack = false;
+          }
 
           speeds[i] = limit.target;
           this.caps[i] = limit.cap;
@@ -8484,7 +8518,8 @@ export class TileLife {
               if (!r.inside && !table.canEnter(m, r.movement.key))
                 this.capJunction(i, r.movement, dt);
         }
-        if (pedestrianTarget && m.kind === 'vehicle') {
+        // Those who push it are all round it.
+        if (pedestrianTarget && m.kind === 'vehicle' && !env?.stalled?.has(m)) {
           const decision = pedestrianTarget(m, speeds[i]!);
           speeds[i] = decision.target;
           intentionalHold ||= decision.held;
@@ -10712,12 +10747,15 @@ export type VisibleAgent = {
     prop: PeddlerProp;
     parasol: number;
     lamp: number;
+    steams?: true;
     /** How often they have called so far, and while they sell in one place, to how many. */
     calls?: number;
     stand?: { ready: boolean; served: number; serves?: PeddlerServing };
   };
   /** What someone who bought from a vendor has in their hand. */
   holds?: PeddlerServing;
+  /** Where the ice cream lies that they dropped. */
+  dropped?: [number, number];
   /** People with a bag of garbage for the truck. */
   bag?: true;
   /** One of a crew at work on the street: what they do there, and what a flagger shows. */
@@ -10730,8 +10768,14 @@ export type VisibleAgent = {
   loading?: true;
   /** A line truck with its boom out. */
   boom?: Boom;
+  /** A vehicle whose engine is off, and so its headlights throw no light any more. */
+  dim?: true;
+  /** What the engine of one does that has died in the flood, until it runs again. */
+  engine?: Engine;
   /** What a storm broke off a tree, with `prop: 'branch'`. */
   branch?: FallenBranch;
+  /** Who is in a rescue boat, with `vehicle: 'rescueboat'`. */
+  rescue?: RescueLook;
   beacon?: Beacon;
   /** Source provenance, stable through holds; only ordinary mapped person movers set this. */
   mappedPersonMover?: boolean;
@@ -10854,7 +10898,21 @@ export type VisibleAgent = {
    * A kite (life/kites.ts): how hard the wind pulls at it, 0-1, and how many meters behind it the hand
    * is. `held`: with no string out it is carried, down among people.
    */
-  kite?: { pull: number; off?: number; held?: true };
+  kite?: {
+    pull: number;
+    off?: number;
+    held?: true;
+    /** Its kind, and the paint of its pattern: a diamond's spars are cream unless it says so. */
+    form?: KiteForm;
+    trim?: number;
+    /** How high up it is, as a share of the usual, and how far its tail bends, radians a meter. */
+    high?: number;
+    bend?: number;
+    /** Its string has snapped: it tumbles down, or lies on the ground, `held` there. */
+    loose?: 'falls' | 'lies';
+  };
+  /** One of those who are out with a kite: found from as far as the kite is. */
+  kiting?: true;
   /** A chicken beside a house (touch/chickens.ts), and what it does. */
   fowl?: Fowl;
   /**
@@ -11072,8 +11130,11 @@ export class LifeWorld {
     reach: number,
     cap: number,
     moods: EmojiMood | readonly EmojiMood[],
-    duration = 2.5,
-    eligible?: (target: TapTarget) => boolean,
+    how: {
+      eligible?: (target: TapTarget) => boolean;
+      /** The nearest one who can says a line of this scene instead, at this time of day. */
+      says?: readonly [minutes: number, scene: DialogueProfile] | undefined;
+    } = {},
   ) {
     const ref = this.tiles.values().next().value;
     if (!ref) return;
@@ -11088,7 +11149,7 @@ export class LifeWorld {
           target.agent.prop ||
           target.agent.aboard ||
           target.agent.peddler ||
-          (eligible && !eligible(target)) ||
+          (how.eligible && !how.eligible(target)) ||
           seen.has(target.owner)
         )
           return [];
@@ -11099,10 +11160,17 @@ export class LifeWorld {
       })
       .sort((a, b) => a.distance - b.distance || a.index - b.index)
       .slice(0, cap);
+    let { says } = how;
     for (const [i, { target }] of people.entries()) {
-      const person = this.tapPerson(target.owner);
+      const found = this.tapPerson(target.owner);
+      if (!found) continue;
+      const { sceneHost } = found.life.momentHost;
+      if (says && sceneHost.request(found.person, this.emojiClock, ...says)) {
+        says = undefined;
+        continue;
+      }
       const mood = typeof moods === 'string' ? moods : moods[i % moods.length]!;
-      person?.life.requestEmoji(target.owner, 'person', mood, this.emojiClock, duration);
+      found.life.requestEmoji(target.owner, 'person', mood, this.emojiClock);
     }
   }
   /** Clicked dogs, which come along with the pointer (life/startle.ts). */
@@ -11320,7 +11388,7 @@ export class LifeWorld {
     const from = { at: tileToLngLat(life.tile, pose), hx: pose.hx, hy: pose.hy };
     this.lifted.add({ id, mover, pace: mover.speed / life.perMeter, life, from });
     const { reach, most } = LIFTING.stare;
-    this.tapPeople(from, reach, most, 'gossip', undefined, (target) => target.owner !== owner);
+    this.tapPeople(from, reach, most, 'gossip', { eligible: (target) => target.owner !== owner });
     return true;
   }
   private takeOff(life: TileLife, mover: Mover) {
@@ -11644,7 +11712,8 @@ export class LifeWorld {
                 return true;
               },
               agent: (target, tap) =>
-                this.kites.wave(target.owner) ??
+                this.kites.wave(target.owner, target.agent) ??
+                this.rescue.wave(target.owner) ??
                 this.tapAnimal(target, tap, zoom) ??
                 this.tapAgent(target, minutes, zoom, rain),
               signal: (tap) => this.tapSignal(tap),
@@ -11652,17 +11721,19 @@ export class LifeWorld {
               carnival: (tap) => this.tapPeople({ ...tap, at: tap.carnival!.at }, 15, 8, 'party'),
               candle: (tap) => {
                 if (!this.seasonalConfig?.visitors) return;
-                this.tapPeople({ ...tap, at: tap.candle!.at }, 6, 8, 'pray', 2.5, (target) => {
-                  const person = this.tapPerson(target.owner)?.person;
-                  return !!person && 'seasonal' in person && person.seasonal === 'visitors';
+                this.tapPeople({ ...tap, at: tap.candle!.at }, 6, 8, 'pray', {
+                  eligible: (target) => {
+                    const person = this.tapPerson(target.owner)?.person;
+                    return !!person && 'seasonal' in person && person.seasonal === 'visitors';
+                  },
                 });
               },
               tree: (tap) => this.tapTree(tap, zoom),
               rice: (tap) => this.tapRice(tap),
-              feel: (tap, { moods, reach, cap }) =>
+              feel: (tap, { moods, reach, cap, says }) =>
                 moods[0] === 'bark'
                   ? this.barkAt(tap, reach)
-                  : this.tapPeople(tap, reach, cap, moods),
+                  : this.tapPeople(tap, reach, cap, moods, { says: says && [minutes, says] }),
             }),
           )
         : undefined;
@@ -11845,6 +11916,8 @@ export class LifeWorld {
       moves: (life, m) => near.get(life)!(m.x, m.y),
       unseen: (life, body) =>
         life.present < NARROWS.unseen ||
+        // Months go by at once, and with them whoever was in the way.
+        !!this.works?.leaps ||
         (!!this.viewContext && outsideView(life, [body], this.viewContext, 0)),
       drop: (life, m) => {
         if (this.inspection?.held(m)) return;
@@ -12018,8 +12091,10 @@ export class LifeWorld {
   };
   /** People who come out to do something and go back. */
   readonly outings = new Outings(this.onFoot);
+  /** What they say and show meanwhile. */
+  private readonly voices = new Voices(this.outings, () => this.emojiClock);
   /** The branches a storm brings down. */
-  private readonly branches = new Branches({
+  private readonly branches: Branches = new Branches({
     tiles: () => this.tiles.values(),
     owns: (life, at) => inTile(at) && this.owns(life, at),
     ground: (life) => groundFor(life, this.groundTerrain, this.onFoot.fixed(life)),
@@ -12028,9 +12103,50 @@ export class LifeWorld {
         (m) =>
           Math.hypot(m.x / life.perMeter - at.x, m.y / life.perMeter - at.y) > reach ||
           !life.visibleMover(m, this.lastLevels, this.lastCrowd),
-      ),
+      ) && !this.rescue.near(life, at, reach),
     narrows: this.narrows,
     outings: this.outings,
+    voices: this.voices,
+    startle: (life, { x, y }, reach, most) => {
+      const at = tileToLngLat(life.tile, { x: x * life.perMeter, y: y * life.perMeter });
+      this.tapPeople({ at }, reach, most, 'scared');
+    },
+  });
+  /** The boat that goes up and down a flooded street. */
+  private readonly rescue: RescueBoat = new RescueBoat({
+    ...this.onFoot,
+    tiles: () => this.tiles.values(),
+    fallen: (life) => this.branches.lying(life),
+    out: (life, m) => life.visibleMover(m, this.lastLevels, this.lastCrowd),
+    outings: this.outings,
+    voices: this.voices,
+  });
+  /** The cars that die in the water of a flooded street. */
+  private readonly stalled = new StalledCars({
+    tiles: () => this.tiles.values(),
+    free: (life, m) =>
+      this.owns(life, m) &&
+      life.visibleMover(m, this.lastLevels, this.lastCrowd) &&
+      !m.emergency &&
+      !m.service &&
+      !m.maneuver &&
+      !life.scenes.services.has(m) &&
+      !this.inspection?.held(m),
+    parked: (life) =>
+      life.parked.filter(
+        (p) =>
+          hasTurnSignals(p.vehicle) &&
+          p.vehicle !== 'tricycle' &&
+          this.owns(life, p) &&
+          !(p.slot && p.share! >= (this.lastLevels?.parking?.[p.slot] ?? Infinity)),
+      ),
+    alarm: (parked, seconds) => {
+      const from = this.emojiClock;
+      (this.alarms ??= new WeakMap()).set(parked, { from, until: from + seconds });
+    },
+    puff: (life, m, aside) => life.cough(m, this.clock, aside),
+    outings: this.outings,
+    voices: this.voices,
   });
   /** Whoever comes to a vendor the visitor asked to call. */
   private readonly buyers = new Buyers({
@@ -12794,6 +12910,8 @@ export class LifeWorld {
     this.greeting?.clear();
     this.repair.clear();
     this.branches.clear();
+    this.rescue.clear();
+    this.stalled.clear();
     this.service.clear();
     this.eventTaps?.clear();
     this.eventTaps = undefined;
@@ -14150,6 +14268,9 @@ export class LifeWorld {
         for (const { token, body } of cached.spans) occupied.set(token, [body]);
       }
     }
+    const boat = this.rescue.body();
+    if (boat && (!region || region.has(boat.life)))
+      occupied.set(boat.owner, [toRef(origin(boat.life), boat.body)]);
     if (buildStart !== undefined)
       this.profiler!.add('clearanceBuild', this.profiler!.time() - buildStart);
     const physicalSample = (
@@ -14868,6 +14989,7 @@ export class LifeWorld {
       | 'date'
       | 'folkloreDate'
       | 'today'
+      | 'ahead'
       | 'sunAltitude'
       | 'windPreset'
       | 'storms'
@@ -14983,6 +15105,7 @@ export class LifeWorld {
     if (staring?.size) env.still = { has: (m) => this.still.has(m) || staring.has(m) };
     else if (this.still.size) env.still = this.still;
     if (this.petting.fond.size) env.fond = this.petting.fond;
+    if (this.stalled.paces.size) env.stalled = this.stalled.paces;
     const event = this.procession();
     const eventScene = event && this.scenes.get(event.id);
     const groundEvent = eventScene instanceof GroundProcessionScene;
@@ -15475,6 +15598,8 @@ export class LifeWorld {
     this.greeting?.step(clamped, env, zoom);
     this.repair.step();
     this.branches.step(clamped, env, zoom, gustAt);
+    this.rescue.step(clamped, env, zoom);
+    this.stalled.step(clamped, env, zoom, bounds);
     section('stepPeddlers');
     if (this.profiler)
       for (const [key, life] of this.tiles)
@@ -16345,11 +16470,12 @@ export class LifeWorld {
             hasTurnSignals(m.vehicle) &&
             VEHICLES[m.vehicle].length >= STAMP_MIN_CELLS * this.effectCellMeters;
           const effects = motor ? vehicleEffects(m) : undefined;
+          const stalled = this.stalled.lookOf(m);
           const lamps = motor
             ? visibleLamps(
                 m.vehicle,
                 effects?.brake,
-                life.scenes.held(m) || emergencyParked(m),
+                life.scenes.held(m) || emergencyParked(m) || !!stalled?.hazards,
                 m.routing,
                 inspection?.clock(m, this.clock) ?? this.clock,
               )
@@ -16377,6 +16503,9 @@ export class LifeWorld {
             if (wake !== undefined) agent.wake = wake;
           }
           if (lamps) agent.lamps = lamps;
+          if (stalled?.engine) agent.engine = stalled.engine;
+          if (stalled?.label) agent.fieldLabel = stalled.label;
+          if (stalled?.dim) agent.dim = true;
           const speed = (m.v ?? m.speed) / perMeter;
           if (
             motor &&
@@ -16596,6 +16725,7 @@ export class LifeWorld {
               ...(wading !== undefined && { speed: wading }),
               people: [look],
               ...(g.buys?.holds && { holds: g.buys.holds }),
+              ...(g.buys?.dropped && { dropped: at(g.buys.dropped.x, g.buys.dropped.y) }),
               ...(g.sent && outForAWhile(g, look)),
               ...(!liftable(g) && { stays: true }),
               ...this.blown?.look(g, this.clock),
@@ -16821,10 +16951,11 @@ export class LifeWorld {
       );
       this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
-      this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
+      this.withKites(result, zoom, weather, bounds, maxAgents);
       this.works?.show(result, zoom, bounds);
       this.repair.show(result, zoom, bounds, maxAgents);
       this.branches.show(result, zoom, bounds, maxAgents);
+      this.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
       const admitted = inspection?.finish(result) ?? result;
       diagnostics?.admitted(admitted);
       tapOwners?.finish(admitted);
@@ -16865,10 +16996,11 @@ export class LifeWorld {
     );
     this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
-    this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
+    this.withKites(result, zoom, weather, bounds, maxAgents);
     this.works?.show(result, zoom, bounds);
     this.repair.show(result, zoom, bounds, maxAgents);
     this.branches.show(result, zoom, bounds, maxAgents);
+    this.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
     const admitted = inspection?.finish(result, true) ?? result;
     diagnostics?.admitted(admitted);
     tapOwners?.finish(admitted);
@@ -16947,22 +17079,19 @@ export class LifeWorld {
     zoom: number,
     weather: LifeWeather,
     bounds: LngLatBounds | undefined,
-    crowd: number,
     maxAgents: number,
   ) {
     const { kites: day, minutes, time, wind } = weather.field ?? {};
     if (!day || minutes === undefined || time === undefined || !wind) return;
     const fair = day.windy && weather.rain === 0 && weather.sunAltitude > KITES.sun;
-    this.kites.watch(time, minutes, fair);
+    this.kites.watch(time, minutes, fair, day.gusty);
     if (bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
     const shown = this.kites.show({
       tiles: [...this.tiles.values()],
       time,
-      minutes,
       wind,
       day,
       bounds,
-      crowd,
       room: maxAgents - admitted.length,
       ...(this.mixedZoom && {
         owns: ({ geo }, p) => {

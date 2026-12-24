@@ -558,6 +558,15 @@ describe('legendEntries life', () => {
     }
     expect(legendGroup(of(20, true, 'flood')!)).toBe('Simulated');
   });
+  it('lists the mud after a flood while some is on the screen', () => {
+    const of = (...seen: Seen[]) =>
+      legendEntries('dark', 20, ['road_mid'], { life: false, inView: looking(...seen) }).find(
+        ({ id }) => id === 'info:mud',
+      );
+    expect(of('mud')).toMatchObject({ label: 'Mud after the flood (simulated)', classes: [] });
+    expect(legendGroup(of('mud')!)).toBe('Simulated');
+    expect(of('flood')).toBeUndefined();
+  });
 
   it('lists kites while one is in the air, which light up with their strings', () => {
     const of = (life: boolean, ...seen: Seen[]) =>

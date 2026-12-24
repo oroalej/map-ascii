@@ -455,7 +455,7 @@ export function packBeams(
   let cast = 0;
   for (let i = 0; i < agents.length; i++) {
     const agent = agents[i]!;
-    if (agent.kind !== 'vehicle' || agent.parked || !agent.vehicle) continue;
+    if (agent.kind !== 'vehicle' || agent.parked || agent.dim || !agent.vehicle) continue;
     if (cachedCone(out, grid, agent, 1, BEAM, MIN_BEAM_CELLS, g, scratch, i)) cast++;
   }
   return cast;

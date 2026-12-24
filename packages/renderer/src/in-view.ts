@@ -16,7 +16,8 @@ import {
 import { asciiBox } from './ascii';
 import { ASCII, characterMeters, FITS, isFar, TINY, treesShow } from './characters';
 import { classId } from './classes';
-import { groundBits, isAloft, isKite } from './drawings/agents';
+import { isAloft, isKite } from './drawings/agents';
+import { groundBits } from './drawings/cover';
 import { cloudDepth } from './drawings/clouds';
 import { leastRank, made } from './drawings/streets';
 import { FESTIVE } from './festive/rows';
@@ -29,6 +30,7 @@ import { CellBit, STREETLIGHT } from './life/config';
 import type { StreetFixture } from './life/fixtures';
 import { FLOOD, floodAt, type FloodView } from './life/flood';
 import { LampState } from './life/lights';
+import { muddyAt, type Mire } from './life/mire';
 import { fogFrom, LOW, LOW_RING, mistAt } from './life/mist';
 import { driesAt, weedsDry } from './life/patches';
 import type { LngLatBounds } from './life/procession';
@@ -44,7 +46,7 @@ import type { YearNow } from './life/year';
 import { RoadRank } from './raster/road-records';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit } from './raster/tile-space';
-import { COVER } from './shaders/drawings/agents';
+import { COVER } from './shaders/drawings/shown';
 import { VEILED, WET } from './shaders/drawings/fog';
 import { Ground, UNDER } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
@@ -72,6 +74,7 @@ export type Seen =
   | 'fish'
   | 'puddles'
   | 'flood'
+  | 'mud'
   | 'fireflies'
   | 'frogs'
   | Known
@@ -489,20 +492,50 @@ const unflooded = new WeakMap<ClassRead, number>();
 function floodShows({ read, flood }: LookFrame, meters: number, far: boolean): boolean {
   if (!flood || !read.ground || flood.level <= (unflooded.get(read) ?? 0)) return false;
   const largeOnly = far && leastRank(meters) === RoadRank.mid;
+  const shows = someGround(read, (at, cls, open) => {
+    const drives = largeOnly ? large.includes(cls) : street(cls);
+    if (!drives && (far || !open())) return false;
+    const least = far ? UNDER.line : UNDER.covers + (drives ? 0 : FLOOD.kerb);
+    return floodAt(at, flood.level, flood.lowlands) > least;
+  });
+  if (!shows) unflooded.set(read, flood.level);
+  return shows;
+}
+/** When a view was last seen without any mud. */
+const clean = new WeakMap<ClassRead, Mire & { level: number }>();
+/** Whether the water has left mud in the streets or beside them (life/mire.ts). */
+function mudShows({ read, flood }: LookFrame): boolean {
+  const mire = flood?.mire;
+  if (!mire || mire.peak <= flood.level) return false;
+  const none = clean.get(read);
+  // More of it comes out only as the water goes down.
+  if (none?.peak === mire.peak && none.level === flood.level && none.age <= mire.age) return false;
+  const shows = someGround(read, (at, cls, open) => {
+    const drives = street(cls);
+    if (!drives && !open()) return false;
+    return (
+      muddyAt(at, !drives, mire, flood.lowlands) &&
+      floodAt(at, flood.level, flood.lowlands) <= (drives ? 0 : FLOOD.kerb)
+    );
+  });
+  if (!shows) clean.set(read, { ...mire, level: flood.level });
+  return shows;
+}
+/** Whether something is so somewhere in the view, looked for every few meters. */
+function someGround(
+  read: ClassRead,
+  is: (at: Meters, cls: number, open: () => boolean) => boolean,
+): boolean {
+  if (!read.ground) return false;
   const { meterOrigin: from, meterStep: step } = read.ground;
   const [across, down] = [read.width, read.height].map((size, i) =>
     Math.max(1, Math.round(Math.max(FLOODED.apart / Math.abs(step[i]!), size / FLOODED.most))),
   ) as [number, number];
   for (let row = read.top; row < read.top + read.height; row += down)
     for (let col = read.left; col < read.left + read.width; col += across) {
-      const cls = classAt(read, col, row)!;
-      const drives = largeOnly ? large.includes(cls) : street(cls);
-      if (!drives && (far || !groundOf(floodable, read, col, row))) continue;
       const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
-      const least = far ? UNDER.line : UNDER.covers + (drives ? 0 : FLOOD.kerb);
-      if (floodAt(at, flood.level, flood.lowlands) > least) return true;
+      if (is(at, classAt(read, col, row)!, () => groundOf(floodable, read, col, row))) return true;
     }
-  unflooded.set(read, flood.level);
   return false;
 }
 
@@ -681,6 +714,7 @@ export function lookAround(frame: LookFrame): InView {
   if (floodShows(frame, meters, false)) seen.add('flood');
   // Nobody tells a puddle from what stands all round it.
   else if (puddlesShow(frame, meters)) seen.add('puddles');
+  if (mudShows(frame)) seen.add('mud');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
   return { seen: [...seen], installations: installationsShown(frame, meters), ...blooms };

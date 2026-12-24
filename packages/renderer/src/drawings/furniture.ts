@@ -44,6 +44,9 @@ const signal = (lens: string, at: number): Stamp => [
   '@',
   '@',
 ];
+/** The seconds left, a character each, at any size. */
+const digits = (lens: string) => [...'0123456789'].map((n): Stamp => [lens, '', n, n, n]);
+const COUNTS = { red: digits('R'), amber: digits('A'), green: digits('G') };
 const walker = (light: string): Stamp => ['k', `i${light}.${light}`, '[i]\n |', 'i', '.'];
 
 /**
@@ -136,6 +139,9 @@ export const STAMPS = {
   wait: walker('R'),
   parol: PAROLS[0]!,
   fir: FIRS[0]!,
+  stops: COUNTS.red[0]!,
+  slows: COUNTS.amber[0]!,
+  goes: COUNTS.green[0]!,
 } satisfies Record<string, Stamp>;
 export type StampKind = keyof typeof STAMPS;
 const KINDS = Object.keys(STAMPS);
@@ -143,7 +149,14 @@ export const stampIndex = (kind: StampKind) => KINDS.indexOf(kind);
 
 /** What a stamp has more than one look for, all as large as its first: that is what `STAMPS` has. */
 export type Looks = Readonly<Record<string, readonly Stamp[]>>;
-export const LOOKS = { flag: FLAGS, parol: PAROLS, fir: FIRS } satisfies Looks;
+export const LOOKS = {
+  flag: FLAGS,
+  parol: PAROLS,
+  fir: FIRS,
+  stops: COUNTS.red,
+  slows: COUNTS.amber,
+  goes: COUNTS.green,
+} satisfies Looks;
 
 /** How wide the sheet is: as the widest stamp. */
 export const SHEET = 13;

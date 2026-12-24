@@ -31,9 +31,13 @@ export type PickGrid = {
   /** The characters with whoever moves among them, and what draws into them. */
   picks: WebGLTexture;
   framebuffer: WebGLFramebuffer;
-  /** What draws into those of what stands still. */
+  /** What draws into those of what stands still, and they themselves. */
   ground: WebGLFramebuffer;
+  groundPicks: WebGLTexture;
 };
+
+/** What has marked its characters in the stencil, for those drawn later to keep off, a bit each. */
+export const Marked = { trees: 1, stands: 2 } as const;
 
 export type DrawingFrame = PickGrid & {
   /** The canvas's own, not the scene's. */
@@ -57,9 +61,9 @@ export type DrawingFrame = PickGrid & {
   carried?: CarriedLook | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
-  /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock. */
+  /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock, if it `runs`. */
   fixtures: readonly StreetFixture[];
-  clock: { at: number; offsets?: SignalOffsets | undefined };
+  clock: { at: number; runs?: boolean; offsets?: SignalOffsets | undefined };
   /** Whether the bunting and the carnival's rides are on the stage of today's season (festive.ts). */
   decked?: boolean | undefined;
   /** Whether a brownout has its marks among the cells' lights (power/mark.ts). */
@@ -68,6 +72,8 @@ export type DrawingFrame = PickGrid & {
   lighting: FrameLighting;
   weather: Weather;
   sun: Sun | null;
+  /** 0-1: how much of what buildings and trees cast is in its target now (shadows.ts). */
+  shadows?: number | undefined;
   daylight: number;
   moon: number;
   /** How bright each class's roofs are (`awakeRoofs`); without it, as they are with all awake. */

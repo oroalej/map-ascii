@@ -1,7 +1,7 @@
 import { MOST_TREE_SPECIES, TREE_LOOKS, type ClimateConfig } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { EVERGREEN, type YearNow } from './life/year';
-import { tileToLngLat } from './raster/tile-space';
+import { metersPerUnit, tileToLngLat } from './raster/tile-space';
 import { crownTree, packTrees } from './raster/tree-records';
 import { castVertex } from './shaders/shadows';
 import { inkTreeVertex, leafVertex } from './shaders/drawings/trees';
@@ -221,6 +221,11 @@ describe('on the map', () => {
       seed: seedOf(ACACIA),
       kind: { name: 'Acacia', flowers: undefined },
     });
+    // Where it stands, which is not where the click was, and its size in meters.
+    const { stands } = treeAt(tiles, at(3010, 3000), city, now);
+    expect(stands).toMatchObject({ high: 9, palm: false });
+    expect(stands!.at[0]).toBeCloseTo(at(3000, 3000)[0], 6);
+    expect(stands!.radius).toBeCloseTo(30 * metersPerUnit(tile), 1);
     // Those of a wood have no records: in leaf, and in no flower that nobody can name.
     const wood = { seed: 0, named: true, now: { flowers: 0, leaves: 1, turning: 0 } };
     expect(treeAt(tiles, at(2000, 2000), city, now)).toEqual(wood);

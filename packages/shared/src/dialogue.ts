@@ -48,8 +48,20 @@ export const DialogueProfile = z.enum([
   'play',
   'place-reaction',
   'peddler-call',
+  'heave',
+  'rescue',
+  'power',
 ]);
 export type DialogueProfile = z.infer<typeof DialogueProfile>;
+/** What somebody is at who says a line of a scene that has several (`conditions.act`). */
+export const DialogueAct = z.enum(['push', 'pull', 'call', 'thanks']);
+export type DialogueAct = z.infer<typeof DialogueAct>;
+/** The scenes whose lines are said by one alone, only when the scene asks for them, and at what. */
+const SOLO_SCENES: Partial<Record<DialogueProfile, readonly DialogueAct[]>> = {
+  heave: ['push', 'pull'],
+  rescue: ['call', 'thanks'],
+  power: [],
+};
 export const DialogueAnchor = z.enum(['monument', 'fountain', 'plaza', 'stall', 'stop', 'seat']);
 export type DialogueAnchor = z.infer<typeof DialogueAnchor>;
 export const DialogueConditions = z
@@ -80,6 +92,7 @@ export const DialogueConditions = z
     occasions: z.array(DialogueOccasion).min(1).optional(),
     /** Or what of a season it is about (festive.ts of the renderer). */
     festive: z.array(FestiveTopic).min(1).optional(),
+    act: DialogueAct.optional(),
   })
   .strict();
 export type DialogueConditions = z.infer<typeof DialogueConditions>;
@@ -221,6 +234,17 @@ export function dialogueCatalog(languages?: readonly string[]) {
             message: 'invalid participant roles',
           });
         const profile = exchange.profile;
+        const acts = profile && SOLO_SCENES[profile],
+          act = exchange.conditions?.act;
+        if (
+          (acts && delivery !== 'utterance') ||
+          (acts?.length ? !act || !acts.includes(act) : act)
+        )
+          ctx.addIssue({
+            code: 'custom',
+            path: ['exchanges', i, 'conditions'],
+            message: 'unsupported act',
+          });
         if (
           profile &&
           ((profile === 'greeting' && exchange.kind !== 'greet') ||

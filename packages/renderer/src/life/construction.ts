@@ -21,8 +21,14 @@ import { walkFlap, type PersonLook } from './people';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, hashString, sample } from './random';
 import type { ServiceRun, ServiceVehicles } from './service-vehicles';
-import type { LifeEnv, TileLife, VisibleAgent } from './simulate';
-import type { BuildingStage, BuildingThing, StreetWork, WorksThing } from './street-works';
+import type { TileLife, VisibleAgent } from './simulate';
+import type {
+  BuildingStage,
+  BuildingThing,
+  StreetWork,
+  WorksEnv,
+  WorksThing,
+} from './street-works';
 
 export const BUILDING = {
   /** What share of its days each part takes; then it stands there, finished, until they are over. */
@@ -477,11 +483,7 @@ export class Construction {
     return buildingAt((age + this.worked) / (this.config.days ?? SITES.days), site.storeys);
   }
 
-  step(
-    dt: number,
-    { today, minutes, rain }: Pick<LifeEnv, 'today' | 'minutes' | 'rain'>,
-    view?: LifeViewContext,
-  ) {
+  step(dt: number, { today, minutes, rain }: WorksEnv, view?: LifeViewContext) {
     if (today === undefined || minutes === undefined) return this.clear();
     const { from, to } = this.config.hours;
     const worked = (minutes / 60 - from) / (to - from);

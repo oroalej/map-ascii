@@ -422,13 +422,47 @@ describe('synthesize', () => {
   });
 
   it('wades and laps softly: water that is pushed, without a hiss over the engine', () => {
-    for (const [name, take] of all(['wade']))
+    for (const [name, take] of all(['wade', 'whirl']))
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(500);
     for (const [name, take] of all(['stepWade', 'flood']))
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
     // The leg pushes before the water closes behind it: nothing knocks at once.
     for (const x of sounds.get('stepWade')!)
       expect(peak(x.slice(0, 0.01 * SOUND_RATE))).toBeLessThan(0.3);
+  });
+
+  it('coughs, cranks and catches low and dull, and the last one ends in a hum', () => {
+    for (const [name, take] of all(['sputter', 'crank', 'restart'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `${name} ${take}`).toBeLessThan(400);
+      expect(over(x, 1500), `${name} ${take}`).toBeLessThan(0.005);
+      // They stand out from the engines that go by, and nobody has to shout over them.
+      expect(loudest(name)).toBeGreaterThan(0.03);
+      expect(loudest(name)).toBeLessThan(loudest('greeting'));
+    }
+    const part = (x: Float32Array, from: number, to: number) =>
+      rms(x.slice(from * SOUND_RATE, to * SOUND_RATE));
+    // It is all but dead at the end, and runs on once it has caught.
+    for (const x of sounds.get('sputter')!)
+      expect(part(x, 1.8, 2.2)).toBeLessThan(0.4 * part(x, 0, 0.4));
+    for (const x of sounds.get('restart')!)
+      expect(part(x, 1, 1.4)).toBeGreaterThan(1.2 * part(x, 0, 0.4));
+  });
+
+  it('heaves in one short, soft breath, under whoever calls', () => {
+    for (const [name, take] of all(['hup'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(700);
+      expect(over(x, 2500), `take ${take}`).toBeLessThan(0.005);
+      expect(rms(x.slice(0.45 * SOUND_RATE)), `take ${take}`).toBeLessThan(0.3 * rms(x));
+    }
+    for (const voice of ['greeting', 'shout'] as const)
+      expect(loudest('hup')).toBeLessThan(0.9 * loudest(voice));
+  });
+
+  it('keeps a generator to a low hum, without a hiss or a rattle', () => {
+    for (const [name, take] of all(['generator']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(300);
   });
 
   it('purrs low and soft, 25 times a second', () => {
@@ -465,13 +499,31 @@ describe('synthesize', () => {
       const high = over(over(x.slice()));
       return (rms(high) / rms(x)) ** 2;
     };
-    for (const [name, take] of all(['relay', 'falter', 'flasher', 'torch', 'kite', 'mrr'])) {
+    for (const [name, take] of all([
+      'relay',
+      'falter',
+      'flasher',
+      'torch',
+      'kite',
+      'kiteLoop',
+      'mrr',
+    ])) {
+      // prettier-ignore
       const x = sound(name, take);
       expect(pitchOfEnergy(x), `${name} ${take}`).toBeLessThan(900);
       expect(top(x), `${name} ${take}`).toBeLessThan(0.005);
     }
     for (const [name, take] of all(['kite']))
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
+  });
+
+  it('swoops once as a kite flies its loop, loudest in the dive', () => {
+    for (const [name, take] of all(['kiteLoop'])) {
+      const x = sound(name, take);
+      const part = (from: number, to: number) => rms(x.slice(from * x.length, to * x.length));
+      expect(part(0.25, 0.55), `take ${take}`).toBeGreaterThan(1.7 * part(0, 0.15));
+      expect(part(0.25, 0.55), `take ${take}`).toBeGreaterThan(1.7 * part(0.75, 1));
+    }
   });
 
   it('has a relay give up after two or three tries, and the hum run down', () => {
@@ -499,8 +551,8 @@ describe('synthesize', () => {
   });
 
   it('keeps hens and chicks to round notes, without a hiss', () => {
-    for (const [name, take] of all(['cluck']))
-      expect(pitchOfEnergy(sound(name, take)), `take ${take}`).toBeLessThan(900);
+    for (const [name, take] of all(['cluck', 'cackle']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
     // Most of a chick's note is the note itself, as it falls.
     expect(pitchOfEnergy(sound('peep'))).toBeLessThan(2600);
     const note = (f: number) => level(sound('peep'), f, 0.14, 0.07);

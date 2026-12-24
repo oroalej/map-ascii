@@ -52,7 +52,7 @@ const KITE = {
   tail: "~~''.",
 } as const;
 /** What it looks like as it comes up: a speck, folded, and open. */
-const KITES = [['.'], KITE_FORMS[4], KITE_FORMS[2]] as const;
+const KITES = [['.'], ...[3, 2].map((size) => KITE_FORMS.diamond.sizes[size]![0]!.map(([row]) => row))]; // prettier-ignore
 
 export type GustScene = Pick<TouchScene, 'zoom' | 'night' | 'past' | 'chance' | 'straw'> & {
   dry: boolean;
@@ -157,7 +157,7 @@ function kite(roll: Roll, along: number, aside: number, color: number): Touch {
         const [tx, ty] = placeAt(then, wide, tall);
         mark(KITE.tail[k]!, tx, ty + 1 + 0.6 * k, faded(color, 1));
       }
-      print(pen, KITES[open], color, { across: x, down: y });
+      print(pen, KITES[open]!, color, { across: x, down: y });
     },
   };
 }

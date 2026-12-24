@@ -5,9 +5,7 @@
  * from which they are printed between the ground's characters (shaders/drawings/glide.ts).
  */
 import { SERVED_COLORS } from '../../characters';
-import { classId, MAX_CLASSES } from '../../classes';
 import { Role } from '../../drawings/stamps';
-import { SUB } from '../../glyphs/select';
 import { showerGlsl } from '../../life/cloudburst';
 import { CellBit } from '../../life/config';
 import { BRAKE_COLOR } from '../../life/lamps';
@@ -17,6 +15,8 @@ import { asVec3, drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
 import { cloudyGlsl, SHADED } from './clouds';
+import { feetGlsl } from './shade';
+import { bits, HIGH, shownGlsl, subAt } from './shown';
 
 /** What `a_look`'s last number says, over the kinds of ground it goes on (config.ts `CellBit`). */
 export const Flag = {
@@ -29,45 +29,14 @@ export const Flag = {
   candle: 1 << 13,
   /** The ground is not cleared around it. */
   bare: 1 << 18,
+  /** It is up where the eaves are: of what covers the ground, only leaves are over it. */
+  high: HIGH,
   /**
    * The color of its beacon's two halves, two bits each: dark, red, blue or white. Of a person, which
    * of `SERVED_COLORS` what they hold has.
    */
   beacon: 14,
 } as const;
-
-const bits = CellBit.vehicle | CellBit.person | CellBit.boat | CellBit.bird | CellBit.train;
-
-const subAt = (at: string) =>
-  `clamp(ivec2((${at} + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0)), ivec2(0), textureSize(u_subClass, 0) - 1)`;
-
-/** Beside a class's `CellBit`s: it lies over whoever is there, as leaves and roofs do. */
-export const COVER = 1 << 10;
-
-/** Whether whoever goes on these kinds of ground may be seen on what is there. */
-const shownGlsl = /* glsl */ `
-uniform int u_bits[${MAX_CLASSES}];
-uniform sampler2D u_subAttr;
-uniform sampler2D u_crowns;            // the sub-cells with the trees' crowns, whoever draws them
-bool leaves(vec2 at) {
-  return int(texelFetch(u_crowns, ${subAt('at')}, 0).r * 255.0 + 0.5) == ${classId('tree_crown')};
-}
-// Under a tree: also where the sky shows between its leaves.
-bool shaded(vec2 at) {
-  vec2 e = vec2(0.9 * u_perMeter, 0.0);
-  return leaves(at) || (leaves(at - e) && leaves(at + e)) || (leaves(at - e.yx) && leaves(at + e.yx));
-}
-bool roofed(ivec2 at) {
-  int bits = u_bits[int(texelFetch(u_subClass, at, 0).r * 255.0 + 0.5)];
-  return (bits & ${COVER}) != 0 && ((bits & ${CellBit.grounds}) == 0 || texelFetch(u_subAttr, at, 0).r > 0.0);
-}
-bool shown(ivec2 at, int bits) {
-  if ((bits & ${CellBit.bird}) != 0) return true;
-  int cls = int(texelFetch(u_subClass, at, 0).r * 255.0 + 0.5);
-  return (u_bits[cls] & bits) != 0 || ((bits & ${CellBit.person}) != 0 &&
-    (u_bits[cls] & ${CellBit.grounds}) != 0 && texelFetch(u_subAttr, at, 0).r == 0.0);
-}
-`;
 
 export const agentVertex = /* glsl */ `#version 300 es
 precision highp float;
@@ -119,12 +88,7 @@ void main() {
   v_rain = u_rain;
   if (u_rain > 0.0) v_rain = max(u_rain, showerAt(stands));
   v_clouded = u_cloudDepth * cloudedAt(u_meterOrigin + (stands + u_shift) / u_cell * u_meterStep);
-  bool gone = false;
-  if ((v_flags & ${Flag.whole}) != 0) {
-    // Its middle, or either side of it where that is between two characters.
-    vec2 e = vec2(0.4 * u_box.x, 0.0);
-    gone = (v_flags & ${CellBit.bird}) == 0 && (shaded(stands - e) || shaded(stands + e) || !shown(${subAt('stands')}, v_flags & ${bits}));
-  }
+  bool gone = (v_flags & ${Flag.whole}) != 0 && covered(stands, v_flags);
   vec2 at = to + vec2(gl_VertexID & 1, gl_VertexID >> 1) * a_stamp.zw;
   gl_Position = gone ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
@@ -132,12 +96,14 @@ void main() {
 
 export const agentFragment = () => /* glsl */ `${drawingGlsl}
 uniform sampler2D u_stamps;
+uniform bool u_apart;
 uniform float u_daylight;
 uniform vec3 u_noonLift;
 uniform float u_time;
 // The moon's phase passes over them unnoticed, and a cloud's shadow is v_clouded.
 const float cloudShade = 1.0;
 const float u_moon = 0.5;
+uniform sampler2D u_ground;    // the picks of what stands still
 uniform sampler2D u_hidden;    // which characters are behind somebody else's
 flat in ivec2 v_from;
 flat in vec2 v_place;          // where it is on the map, from where it is drawn, in characters
@@ -149,6 +115,7 @@ flat in int v_flags;
 flat in float v_rain;
 flat in float v_clouded;
 ${shownGlsl}
+${feetGlsl}
 ${ambientGlsl}
 ${cellHashGlsl}
 const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => asVec3([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
@@ -172,11 +139,12 @@ void main() {
   vec2 drawn = texelFetch(u_stamps, ivec2(gl_FragCoord.xy) + v_from, 0).rg * 255.0 + 0.5;
   int role = int(drawn.g);
   if (role == ${Role.none} || (role == ${Role.clear} && (v_flags & ${Flag.bare}) != 0) || behind()) discard;
+  if (role == ${Role.clear} && !u_apart && inShade(ivec2(gl_FragCoord.xy))) discard;
   vec2 at = here();
   vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;
   if ((v_flags & ${CellBit.bird}) == 0) {
-    if (shaded(at) || ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits}))) discard;
+    if (shaded(at) || ((v_flags & ${Flag.high}) == 0 && ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits})))) discard;
   }
   float night = darkness();
   // Lamps come on with the dusk, and in the rain.
@@ -221,6 +189,22 @@ void main() {
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.eyes}) glow = color = v_accent;
   else if (role == ${Role.wall}) color = v_accent * 0.38;
+  else if (role == ${Role.pool}) {
+    if (lamps < 0.05) discard;
+    // It is bright for most of the way, and falls off at its rim.
+    float at = restless(0.0), near = sqrt(float(glyph) / 9.0);
+    vec4 was = texelFetch(u_ground, ivec2(gl_FragCoord.xy + v_place), 0);
+    int there = int(was.a * 255.0 + 0.5) & 127;
+    color = mix(v_accent, v_paint, near) * lamps;
+    // Kerbs, lines, grass and all that stands there are only warmed, the less the farther off. On bare
+    // ground each character keeps its own as the light goes by, and some of them none.
+    if (there != ${letter(' ')} && there != ${letter('.')} && there != ${letter(':')}) {
+      glyph = there;
+      color = mix(was.rgb, max(was.rgb, color), near);
+    } else if (at > 0.5 + 0.6 * near) discard;
+    else glyph = at < 0.45 * near ? ${letter('+')} : at < 0.95 * near ? ${letter(':')} : ${letter('.')};
+    glow = color;
+  }
   else if (role == ${Role.food}) color = served[(v_flags >> ${Flag.beacon}) & 15];
   else if (role == ${Role.clear}) {
     // The road behind a brake lamp, red in the dark.

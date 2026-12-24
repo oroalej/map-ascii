@@ -3,7 +3,7 @@
  * they come and how their kites sway are functions of a shared time and a hash, like the people of the
  * farms (fields/): every visitor sees the same, and no random stream advances for them. All that is
  * remembered is when the weather turned while someone looked, so that they launch and reel in from
- * there.
+ * there, and the loops that the visitor asked for.
  */
 import { metersPerUnit, tileToLngLat, utilitySeed, type LngLat } from '@atlas/shared';
 import type { BareLand, Standing } from '../fields/bare';
@@ -13,8 +13,8 @@ import type { Cloudburst } from './cloudburst';
 import { CellBit } from './config';
 import { drawSeedOf, sample } from './exhaust';
 import type { LifeGeometry } from './geometry';
-import { cropStands, kiteShare, type KiteDay } from './kite-day';
-import { homeOf, KITE_GROUND, kiteSpots, standsClear } from './kite-ground';
+import { cropStands, type KiteDay } from './kite-day';
+import { homeOf, KITE_GROUND, kiteSpots, landsClear, standsClear } from './kite-ground';
 import { walkFlap, type PersonPose } from './people';
 import { takesIt } from './pokes';
 import type { VisibleAgent } from './simulate';
@@ -23,12 +23,13 @@ import { Paint } from './vehicles';
 
 export const KITES = {
   /**
-   * Neighboring tiles take turns of so long, and a party stays for a part of one, s. Each tile's
-   * begins so much later than its western neighbor's, or for a moment nobody would be out anywhere.
+   * Every tile with land for it has a party for most of a turn of so long, s, so that whoever comes
+   * back to a field finds a kite there; then the next one comes. Each tile's turns begin so much
+   * later than its western neighbor's, or nobody would be out anywhere for a moment.
    */
-  turn: 30 * 60,
+  turn: 60 * 60,
   later: 4 * 60,
-  stay: [15 * 60, 25 * 60],
+  stay: [57 * 60, 59 * 60],
   /** Nobody flies one with the sun lower than this, degrees. */
   sun: 3,
   /** Parties in view at once. */
@@ -37,8 +38,10 @@ export const KITES = {
   alone: 0.25,
   pairs: 0.7,
   second: 0.3,
+  /** How far aside who has the second one stands, m, or the two would be a tangle from afar. */
+  apart: 26,
   /** How long the strings are, m, and how much of that a kite is off in a lull. */
-  string: [30, 58],
+  string: [44, 70],
   slack: 0.8,
   /** How far from the middle of them it is in their hand, m. */
   hand: 1,
@@ -60,8 +63,33 @@ export const KITES = {
   gust: 0.75,
   /** How far whoever holds one leans back in a gust, m. */
   lean: 0.9,
-  /** How long they wave back, s. */
+  /** How long they wave back, s; and how long they are glad for, and how often, while it flies. */
   wave: 2.5,
+  glad: { takes: 3, every: 12 },
+  /**
+   * A click has a kite fly a loop: how long that takes, s, how wide it is, m, but no more than this
+   * share of the string, and how much of its height it dives; how late the string follows by the hand,
+   * s, and how many it flies in a row at most. Slower than `GLIDE.hopMps` all the way round, or it
+   * jumps from one answer to the next.
+   */
+  loop: { takes: 2.5, wide: 8, share: 0.3, dives: 0.6, late: 0.35, most: 6 },
+  /**
+   * A gusty wind snaps the string of one kite once in its stay, so long after they came or before they
+   * go, s. It tumbles so far on, m, at so many m/s, straight downwind or aside, radians. Whoever
+   * flew it gapes, runs after it, picks it up and walks back, s and m/s.
+   */
+  snap: {
+    after: 40,
+    before: 150,
+    far: [22, 26, 30, 34, 38],
+    aside: [-0.5, -0.25, 0, 0.25, 0.5],
+    falls: 7,
+    gapes: 0.9,
+    runs: 3.4,
+    picks: 1.6,
+    walks: 1.6,
+    mood: 2.5,
+  },
   /** After so long without a look nobody remembers what the weather was, s. */
   forget: 20,
 } as const;
@@ -69,12 +97,24 @@ export const KITES = {
 export const KITE_LABELS = {
   flies: 'Child flying a kite (simulated)',
   carries: 'Child with a kite (simulated)',
+  chases: 'Child running after a kite (simulated)',
   watches: 'Child watching a kite (simulated)',
   kite: 'Kite (simulated)',
 } as const;
 
 const SHIRTS = [Paint.white, Paint.red, Paint.blue, Paint.yellow, Paint.green, Paint.pink] as const;
-const KITE_PAINTS = [Paint.red, Paint.yellow, Paint.sky, Paint.pink, Paint.orange, Paint.green];
+/** The colors of kites, each with that of its pattern. */
+const KITE_PAINTS = [
+  [Paint.red, Paint.cream],
+  [Paint.yellow, Paint.red],
+  [Paint.sky, Paint.yellow],
+  [Paint.pink, Paint.white],
+  [Paint.orange, Paint.sky],
+  [Paint.green, Paint.yellow],
+] as const;
+const FORMS = ['diamond', 'delta', 'round', 'sheet'] as const;
+/** What a child makes a kite of who has nothing else: a sheet of ruled paper. */
+const PAPER = [Paint.white, Paint.sky] as const;
 /** Points of a string: always as many, from the hand to the kite. */
 const POINTS = 5;
 /** Between the friends' few steps aside, how long those take, s, and how far, m. */
@@ -85,13 +125,10 @@ export type KiteInput = {
   tiles: readonly KiteTile[];
   /** Shared seconds. */
   time: number;
-  /** Minutes past local midnight. */
-  minutes: number;
   /** The way of the season's wind, which they chose their place by: east and south. */
   wind: readonly [number, number];
   day: KiteDay;
   bounds?: readonly [number, number, number, number] | undefined;
-  crowd: number;
   /** How many agents there is room for. */
   room: number;
   owns?: (tile: KiteTile, p: TilePoint) => boolean;
@@ -104,6 +141,12 @@ type Pose = { there: number; ran: number; out: number };
 /** Since when they are at it (`go`) or packing up, and from where. */
 type Leg = { go: boolean; since: number; from: Pose };
 const NOWHERE: Pose = { there: 0, ran: 0, out: 0 };
+/** A place, m from where they stand, or a way: east and south. */
+type Meters = readonly [number, number];
+/** So many loops in a row, to one side (1) or the other (-1). */
+type Loops = { since: number; count: number; side: number };
+/** A string has snapped: where the hand and the kite were, and where that comes down. */
+type Loose = { since: number; hand: Meters; kite: Meters; to: Meters };
 
 /** One to three children, who come, fly a kite for a while, and go home. */
 type Party = KiteTile & {
@@ -126,13 +169,29 @@ type Party = KiteTile & {
   due?: number | undefined;
   /** Until when they wave at the visitor, and how often they have. */
   waves?: { until: number; times: number };
+  /** Of each kite, once one was asked for. */
+  loops: Loops[];
+  /** When its string snaps, if the wind is gusty by then, and where the kite comes down. */
+  snaps?: { at: number; to: Meters } | undefined;
+  loose?: Loose | undefined;
   shown?: boolean;
+  /** There were enough in view without them: they don't appear out of nowhere when one goes. */
+  passed?: boolean;
 };
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 const between = ([from, to]: readonly [number, number], share: number) =>
   from + (to - from) * share;
+const towards = (from: Meters, to: Meters, share: number): Meters => [
+  between([from[0], to[0]], share),
+  between([from[1], to[1]], share),
+];
+/** A way turned clockwise, as seen on the map. */
+const turned = ([x, y]: Meters, turn: number): Meters => [
+  x * Math.cos(turn) - y * Math.sin(turn),
+  x * Math.sin(turn) + y * Math.cos(turn),
+];
 
 /** How far they are at a time. */
 function poseAt({ leg: { go, since, from }, walk, run }: Party, time: number): Pose {
@@ -154,6 +213,24 @@ function poseAt({ leg: { go, since, from }, walk, run }: Party, time: number): P
   };
 }
 
+/** How far round its loops a kite is, radians, and whether it is well in them, 0-1. */
+function roundOf(loops: Loops | undefined, time: number): [turn: number, looping: number] {
+  if (!loops) return [0, 0];
+  const at = Math.min(loops.count, Math.max(0, (time - loops.since) / KITES.loop.takes));
+  // Quick as it dives, slow as it climbs out.
+  const turn = 2 * Math.PI * at;
+  return [turn - 0.5 * Math.sin(turn), smooth(Math.min(at, loops.count - at) / 0.15)];
+}
+
+/** When whoever runs after a kite is there, has it, is back, and flies it again: s after it broke loose. */
+function chaseOf({ wind, run }: Pick<Party, 'wind' | 'run'>, to: Meters) {
+  const { gapes, runs, picks, walks } = KITES.snap;
+  const there = gapes + Math.hypot(...to) / runs;
+  const has = there + picks;
+  const back = has + Math.hypot(to[0] - wind[0] * run, to[1] - wind[1] * run) / walks;
+  return { there, has, back, again: back + KITES.ready };
+}
+
 /** Whoever comes to a tile in a turn, if anyone does. */
 function partyIn(
   { tile, geo }: KiteTile,
@@ -161,16 +238,15 @@ function partyIn(
   input: KiteInput,
   crops: Standing,
 ): Party | undefined {
-  const { time, minutes, wind, day } = input;
+  const { wind } = input;
   const seed = utilitySeed(`kites:${tile.x}/${tile.y}/${turn}`);
   const own = (tag: number) => sample(seed, 0, tag);
   const stay = between(KITES.stay, own(1));
-  const began =
-    turn * KITES.turn + tile.x * KITES.later + own(2) * (KITES.turn - KITES.later - stay);
-  const then = minutes - (time - began) / 60;
-  if (own(3) >= kiteShare(((then % 1440) + 1440) % 1440, day.free)) return;
+  const began = turn * KITES.turn + tile.x * KITES.later + own(2) * (KITES.turn - stay);
   const spots = kiteSpots(tile, geo, wind, crops);
-  const spot = spots[Math.floor(own(4) * spots.length)];
+  // Always the same one while the wind and the crops are: a field where kites were seen has them again.
+  const favorite = sample(utilitySeed(`kites:${tile.x}/${tile.y}`), 0, 4);
+  const spot = spots[Math.floor(favorite * spots.length)];
   if (!spot) return;
   const perMeter = 1 / metersPerUnit(tile);
   const { run } = spot;
@@ -183,7 +259,9 @@ function partyIn(
   const places: [number, number][] = [[0, 0]];
   const side = own(6) < 0.5 ? 1 : -1;
   // Who has the second kite stands clear of the first.
-  const apart = [side * 6.5, -side * 6.5].find((x) => clear(x, 0) && clear(x, run));
+  const apart = [side, -side]
+    .map((to) => to * KITES.apart)
+    .find((x) => clear(x, 0) && clear(x, run));
   const kites = children > 1 && apart !== undefined && own(7) < KITES.second ? 2 : 1;
   if (kites > 1) places.push([apart!, 0]);
   for (let i = places.length; i < children; i++) {
@@ -197,7 +275,21 @@ function partyIn(
   const walk = Math.max(2, far / KITES.walk);
   const leaves = began + stay - KITES.reel - KITES.stand - walk;
   const leg = { go: true, since: began, from: NOWHERE };
-  return { tile, geo, seed, began, leaves, perMeter, spot, home, walk, run, wind, places, kites, leg }; // prettier-ignore
+  const { snap, ready, climb } = KITES;
+  const hangs = 0.9 * between(KITES.string, sample(seed, 0, 30));
+  // Two would be caught in each other.
+  const falls = (kites === 1 ? snap.aside : []).flatMap((aside) => {
+    const [x, y] = turned(wind, aside);
+    return snap.far
+      .map((by): Meters => [wind[0] * hangs + x * by, wind[1] * hangs + y * by])
+      .filter(([x, y]) =>
+        landsClear(geo, spot, { x: spot.x + x * perMeter, y: spot.y + y * perMeter }),
+      );
+  });
+  const to = falls[Math.floor(own(14) * falls.length)];
+  const flying = [began + walk + ready + climb + snap.after, leaves - snap.before] as const;
+  const snaps = to && { at: between(flying, own(15)), to };
+  return { tile, geo, seed, began, leaves, perMeter, spot, home, walk, run, wind, places, kites, leg, loops: [], snaps }; // prettier-ignore
 }
 
 /** The wind where the worker has it: over a place, and its way now. */
@@ -207,6 +299,8 @@ type Air = {
   showers?: readonly Cloudburst[] | undefined;
 };
 
+const lngLatOf = ({ tile, spot, perMeter }: Party, [x, y]: Meters): LngLat =>
+  tileToLngLat(tile, { x: spot.x + x * perMeter, y: spot.y + y * perMeter });
 const METERS_PER_DEGREE = 111_320;
 function rainedOn([lng, lat]: LngLat, showers: readonly Cloudburst[]): boolean {
   const scale = METERS_PER_DEGREE * Math.cos((lat * Math.PI) / 180);
@@ -220,8 +314,12 @@ function rainedOn([lng, lat]: LngLat, showers: readonly Cloudburst[]): boolean {
 export class Kites {
   private parties = new Map<string, Party>();
   private air: Air = {};
-  /** The last look at the weather: when, at which hour, whether it was fair, and since when. */
-  private seen?: { time: number; minutes: number; fair: boolean; since: number } | undefined;
+  /**
+   * The last look at the weather: when, at which hour, whether it was fair, and since when; and since
+   * when it is gusty, never yet if it isn't.
+   */
+  private seen?:
+    { time: number; minutes: number; fair: boolean; since: number; gusty: number } | undefined;
   private drawn = -Infinity;
 
   /** `land` knows the farms of a city that has them (fields/). */
@@ -236,7 +334,7 @@ export class Kites {
     this.air = air;
   }
   /** Whether it is fair for kites now. An hour the visitor has just chosen starts afresh. */
-  watch(time: number, minutes: number, fair: boolean) {
+  watch(time: number, minutes: number, fair: boolean, gusty = false) {
     const { seen } = this;
     const gone = seen ? time - seen.time : Infinity;
     const on = seen ? ((((minutes - seen.minutes + 720) % 1440) + 1440) % 1440) - 720 : 0;
@@ -247,12 +345,13 @@ export class Kites {
       minutes,
       fair,
       since: known ? (fair && !seen.fair ? time : seen.since) : -Infinity,
+      gusty: !gusty ? Infinity : known ? Math.min(seen.gusty, time) : -Infinity,
     };
   }
 
   /** The children and kites in view, each party with its owner for a tap: whole, or not at all. */
   show(input: KiteInput): { owner: object; agent: VisibleAgent }[] {
-    const { time, bounds, crowd } = input;
+    const { time, bounds } = input;
     const { fair, since } = this.seen ?? { fair: false, since: 0 };
     if (Math.abs(time - this.drawn) > KITES.forget) this.parties.clear();
     this.drawn = time;
@@ -261,10 +360,9 @@ export class Kites {
     const parties = new Map<string, Party>();
     const inView: Party[] = [];
     for (const entry of input.tiles) {
-      const { z, x, y } = entry.tile;
+      const { z, x } = entry.tile;
       const turn = Math.floor((time - x * KITES.later) / KITES.turn);
-      // Like a checkerboard: tiles side by side never have one at the same time.
-      if (z !== KITE_GROUND.zoom || (x + y + turn) & 1) continue;
+      if (z !== KITE_GROUND.zoom) continue;
       // Another year has other ground, and so other parties.
       const key = `${tileKey(entry.tile)}/${turn}`;
       let party = this.parties.get(key);
@@ -276,11 +374,12 @@ export class Kites {
         if (since > leg.since) leg.since = since + between(KITES.comes, sample(seed, 0, 20));
         if (leg.since > party.leaves - party.walk - KITES.worth) leg.go = false;
       }
-      this.turnRound(party, time, fair);
+      this.breakLoose(party, time, fair);
+      if (!party.loose) this.turnRound(party, time, fair);
       const { there } = poseAt(party, time);
       if (!fair && !there) continue;
       parties.set(key, party);
-      if (!there || sample(party.seed, 0, 21) >= crowd) continue;
+      if (!there) continue;
       const [lng, lat] = tileToLngLat(party.tile, party.spot);
       const reach = (KITE_GROUND.home + 10) / 90_000;
       if (
@@ -289,8 +388,10 @@ export class Kites {
           lng > bounds[2] + reach ||
           lat < bounds[1] - reach ||
           lat > bounds[3] + reach)
-      )
+      ) {
+        party.passed = false;
         continue;
+      }
       if (input.owns && !input.owns(entry, party.spot)) continue;
       if (!input.fenced || !this.meetsFence(party, input.fenced)) inView.push(party);
     }
@@ -299,21 +400,41 @@ export class Kites {
     inView.sort((a, b) => +!!b.shown - +!!a.shown || a.seed - b.seed);
     for (const party of parties.values()) party.shown = false;
     const all: { owner: object; agent: VisibleAgent }[] = [];
-    for (const party of inView.slice(0, KITES.most)) {
+    for (const party of inView.filter(({ passed }) => !passed).slice(0, KITES.most)) {
       const agents = this.agentsOf(party, time);
       if (all.length + agents.length > input.room) break;
       party.shown = true;
       for (const agent of agents) all.push({ owner: party, agent });
     }
+    if (inView.length > KITES.most) for (const party of inView) party.passed = !party.shown;
     return all;
   }
 
-  /** Whoever was tapped waves, if it is one of them or their kite. */
-  wave(owner: object): TapReply | undefined {
+  /** Whoever was tapped waves, if it is one of them or their kite, and that kite flies a loop. */
+  wave(owner: object, agent?: VisibleAgent): TapReply | undefined {
     for (const party of this.parties.values())
       if (party === owner) {
-        party.waves = { until: this.drawn + KITES.wave, times: (party.waves?.times ?? 0) + 1 };
-        return takesIt('child', 0);
+        const { seed, kites, loops, leg, waves } = party;
+        const { takes, most } = KITES.loop;
+        const time = this.drawn;
+        let until = time + KITES.wave;
+        let begins: number | undefined;
+        if (leg.go && !party.loose && poseAt(party, time).out > 0.5) {
+          const second = [1, 11, 21].some((n) => agent?.drawSeed === drawSeedOf(seed, n));
+          const i = kites > 1 && second ? 1 : 0;
+          const last = loops[i];
+          const at = last ? (time - last.since) / takes : 0;
+          const { since, count } = (loops[i] =
+            last && at < last.count
+              ? { ...last, count: Math.min(last.count + 1, Math.ceil(at) + most) }
+              : { since: time, count: 1, side: last ? -last.side : sample(seed, i, 37) < 0.5 ? 1 : -1 }); // prettier-ignore
+          until = Math.max(until, since + count * takes);
+          // None is added to too many.
+          if (last?.count !== count || last.since !== since)
+            begins = Math.max(0, since + (count - 1) * takes - time);
+        }
+        party.waves = { until, times: (waves?.times ?? 0) + 1 };
+        return { ...takesIt('child', 0), ...(begins !== undefined && { loops: begins }) };
       }
     return;
   }
@@ -329,16 +450,43 @@ export class Kites {
     return [home, start].some((from) => fenced(party, from, spot, room));
   }
 
+  /** In a gusty wind a string snaps at its time, and whoever flew the kite gets it back. */
+  private breakLoose(party: Party, time: number, fair: boolean) {
+    const { snaps, leg } = party;
+    if (snaps && time >= snaps.at) {
+      party.snaps = undefined;
+      const { at: since, to } = snaps;
+      const gusty = (this.seen?.gusty ?? Infinity) <= since;
+      if (gusty && leg.go && leg.since < since && poseAt(party, since).out === 1) {
+        const { hand, at } = this.kiteAt(party, 0, since);
+        party.loose = { since, hand: [hand.x, hand.y], kite: at, to };
+      }
+    }
+    const { loose } = party;
+    if (!loose) return;
+    const since = loose.since + chaseOf(party, loose.to).again;
+    if (time < since) return;
+    // Where they run from with it, as at first, unless the weather has turned meanwhile.
+    party.leg = { go: fair && this.dry(party, time), since, from: { there: 1, ran: 0, out: 0 } };
+    party.loose = undefined;
+  }
+
+  /** Whether no little cloud of the visitor's rains on them or their kite. */
+  private dry(party: Party, time: number) {
+    const { showers } = this.air;
+    return (
+      !showers?.length ||
+      (!rainedOn(tileToLngLat(party.tile, party.spot), showers) &&
+        !rainedOn(lngLatOf(party, this.kiteAt(party, 0, time).at), showers))
+    );
+  }
+
   /** They come or pack up as the weather and their time have it, a moment after it turns. */
   private turnRound(party: Party, time: number, fair: boolean) {
     const { leg, leaves, walk, seed } = party;
     const over = time >= leaves;
-    const { showers } = this.air;
-    const dry = () =>
-      !showers?.length ||
-      (!rainedOn(tileToLngLat(party.tile, party.spot), showers) &&
-        !rainedOn(this.kiteAt(party, 0, time).at, showers));
-    const go = fair && !over && (leg.go || time < leaves - walk - KITES.worth) && dry();
+    const go =
+      fair && !over && (leg.go || time < leaves - walk - KITES.worth) && this.dry(party, time);
     if (go === leg.go) {
       party.due = undefined;
       return;
@@ -392,14 +540,12 @@ export class Kites {
   }
 
   /**
-   * Where one of a party's kites is, with its string, how far that is from the hand, m, and how hard
-   * the wind pulls at it. With no string out it is `held`, ahead of whoever walks with it.
+   * Where one of a party's kites is, with its string, which way its tail trails, and how it looks. With
+   * no string out it is `held`, ahead of whoever walks with it.
    */
   private kiteAt(party: Party, i: number, time: number, pose = poseAt(party, time)) {
-    const { spot, perMeter, seed, tile } = party;
+    const { seed } = party;
     const { gustAt, wind } = this.air;
-    const place = (x: number, y: number): LngLat =>
-      tileToLngLat(tile, { x: spot.x + x * perMeter, y: spot.y + y * perMeter });
     const hand = this.childAt(party, i, pose, time);
     const held = !pose.out;
     const [east, south] = (held && hand.way) || [0, 0];
@@ -407,7 +553,7 @@ export class Kites {
     const dir = far ? ([east / far, south / far] as const) : (wind?.dir ?? party.wind);
     const length = pose.out * between(KITES.string, sample(seed, i, 30));
     const nominal = length * 0.9;
-    const gust = gustAt?.(...place(hand.x + dir[0] * nominal, hand.y + dir[1] * nominal)) ?? 0;
+    const gust = gustAt?.(...lngLatOf(party, [hand.x + dir[0] * nominal, hand.y + dir[1] * nominal])) ?? 0; // prettier-ignore
     const pull = clamp(KITES.steady * (wind?.strength ?? 0) + KITES.gust * gust);
     // It leans against a gust.
     const lean = pose.out * KITES.lean * smooth((pull - 0.4) / 0.4);
@@ -417,82 +563,171 @@ export class Kites {
       (1.15 - 0.5 * pull) *
       (0.13 * Math.sin((2 * Math.PI * t) / 13 + 6 * sample(seed, 0, 31)) +
         0.06 * Math.sin((2 * Math.PI * t) / 5.3 + 6 * sample(seed, i, 32)));
-    const off = Math.max(KITES.hand, length * (KITES.slack + (1 - KITES.slack) * pull));
-    const string = Array.from({ length: POINTS }, (_, k): LngLat => {
+    const most = Math.max(KITES.hand, length * (KITES.slack + (1 - KITES.slack) * pull));
+    const loops = held ? undefined : party.loops[i];
+    const [side, wide] = [loops?.side ?? 1, Math.min(KITES.loop.wide, KITES.loop.share * most)];
+    const string = Array.from({ length: POINTS }, (_, k): Meters => {
       const along = k / (POINTS - 1);
       // What lies nearer the hand follows a little later.
-      const turn = held ? 0 : swings(time - 1.2 * (1 - along));
-      const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
-      return place(
-        hx + (dir[0] * cos - dir[1] * sin) * off * along,
-        hy + (dir[0] * sin + dir[1] * cos) * off * along,
-      );
+      const [x, y] = held ? dir : turned(dir, swings(time - 1.2 * (1 - along)));
+      const [round] = roundOf(loops, time - KITES.loop.late * (1 - along));
+      const out = (most - wide * (1 - Math.cos(round))) * along;
+      const aside = side * wide * Math.sin(round) * along;
+      return [hx + x * out - y * aside, hy + y * out + x * aside];
     });
     const at = string[POINTS - 1]!;
-    return { hand: { ...hand, x: hx, y: hy }, string, at, off, held, pull: held ? 0 : pull };
+    const [round, looping] = roundOf(loops, time);
+    const off = looping ? Math.hypot(at[0] - hx, at[1] - hy) : most;
+    // Away from the hand, and in a loop to where it comes from.
+    let trail: Meters = [(at[0] - hx) / off, (at[1] - hy) / off];
+    if (looping) {
+      const from = [1 - looping + looping * Math.sin(round), -side * looping * Math.cos(round)];
+      trail = turned(trail, Math.atan2(from[1]!, from[0]!));
+    }
+    const look: NonNullable<VisibleAgent['kite']> = {
+      pull: held ? 0 : pull,
+      off,
+      ...(held && { held }),
+      ...(looping && {
+        high: 1 - (KITES.loop.dives * (1 - Math.cos(round))) / 2,
+        bend: (-side * looping) / wide,
+      }),
+    };
+    return { hand: { ...hand, x: hx, y: hy }, string: held ? undefined : string, at, trail, look };
+  }
+
+  /** The same while its string is in two: it tumbles off, and lies there until it is fetched. */
+  private looseAt(party: Party, { since, hand, kite, to }: Loose, time: number) {
+    const { wind, run } = party;
+    const { gapes, falls, runs, walks } = KITES.snap;
+    const age = time - since;
+    const { there, has, back } = chaseOf(party, to);
+    const far = Math.hypot(to[0] - hand[0], to[1] - hand[1]);
+    const on: Meters = [(to[0] - hand[0]) / far, (to[1] - hand[1]) / far];
+    // One step short of it, and then back to where they ran from.
+    const stop = towards(hand, to, 1 - KITES.hand / far);
+    const start: Meters = [wind[0] * run, wind[1] * run];
+    const got = age >= has;
+    const [from, goal] = got ? [stop, start] : [hand, stop];
+    const share = got ? (age - has) / (back - has) : (age - gapes) / (there - gapes);
+    const [x, y] = towards(from, goal, clamp(share));
+    const way: Meters | undefined =
+      share > 0 && share < 1 ? [goal[0] - from[0], goal[1] - from[1]] : undefined;
+    const child = { x, y, way, pace: got ? walks : runs };
+    if (got) {
+      const [dx, dy] = way ?? wind;
+      const length = Math.hypot(dx, dy);
+      const trail: Meters = [dx / length, dy / length];
+      const at: Meters = [x + trail[0] * KITES.hand, y + trail[1] * KITES.hand];
+      const look: NonNullable<VisibleAgent['kite']> = { pull: 0, off: KITES.hand, held: true };
+      return { hand: child, string: undefined, at, trail, look };
+    }
+    const fell = clamp(age / (1.5 + Math.hypot(to[0] - kite[0], to[1] - kite[1]) / falls));
+    const [px, py] = towards(kite, to, 1 - (1 - fell) ** 2);
+    const weaves = 3 * Math.sin(5 * age) * (1 - fell) * clamp(age);
+    const at: Meters = [px - on[1] * weaves, py + on[0] * weaves];
+    // What is left in the hand drops.
+    const string = Array.from({ length: POINTS }, (_, k): Meters =>
+      towards(hand, kite, ((1 - age / 1.2) * k) / (POINTS - 1)),
+    );
+    const look: NonNullable<VisibleAgent['kite']> = {
+      pull: 0.9 * (1 - fell),
+      off: Math.hypot(at[0] - x, at[1] - y),
+      high: 1 - fell,
+      bend: 0.12,
+      ...(fell < 1 ? { loose: 'falls' } : { loose: 'lies', held: true }),
+    };
+    return {
+      ...{ hand: child, string: age < 1.2 ? string : undefined, at },
+      ...{ trail: turned(on, 6 * Math.PI * smooth(fell)), look },
+    };
   }
 
   /** The strings and kites before the children, who are to be picked where they overlap. */
   private agentsOf(party: Party, time: number): VisibleAgent[] {
-    const { seed, places, kites, spot, perMeter, tile, leg, waves, walk } = party;
-    const pose = poseAt(party, time);
-    const lngLat = (x: number, y: number): LngLat =>
-      tileToLngLat(tile, { x: spot.x + x * perMeter, y: spot.y + y * perMeter });
-    const out: VisibleAgent[] = [];
+    const { seed, places, kites, leg, waves, walk, loose } = party;
+    const age = loose ? time - loose.since : 0;
+    const has = loose ? chaseOf(party, loose.to).has : 0;
+    // Whoever stands by comes back from their steps aside.
+    const pose = loose ? { there: 1, ran: 1, out: clamp(1 - age / 3) } : poseAt(party, time);
+    // From when it is up, for all to see where they are.
+    const glad = pose.out > 0.3 ? time / KITES.glad.every + sample(seed, 0, 36) : 0.99;
+    const strings: VisibleAgent[] = [];
+    const up: VisibleAgent[] = [];
     const children: VisibleAgent[] = [];
-    let looksAt = lngLat(party.wind[0] * 30, party.wind[1] * 30),
+    let looksAt = lngLatOf(party, [party.wind[0] * 30, party.wind[1] * 30]),
       hard = false;
     for (let i = 0; i < places.length; i++) {
       const flies = i < kites;
-      const kite = flies ? this.kiteAt(party, i, time, pose) : undefined;
-      const child = kite?.hand ?? this.childAt(party, i, pose, time);
-      const [lng, lat] = lngLat(child.x, child.y);
-      if (kite) {
-        const { string, at, pull, off, held } = kite;
-        if (!i) [looksAt, hard] = [at, pull > 0.6];
-        const paint = KITE_PAINTS[Math.floor((sample(seed, 0, 33) + 0.4 * i) * KITE_PAINTS.length) % KITE_PAINTS.length]!; // prettier-ignore
+      const kite = flies
+        ? loose
+          ? this.looseAt(party, loose, time)
+          : this.kiteAt(party, i, time, pose)
+        : undefined;
+      const child: { x: number; y: number; way?: Meters | undefined; pace?: number } =
+        kite?.hand ?? this.childAt(party, i, pose, time);
+      const [lng, lat] = lngLatOf(party, [child.x, child.y]);
+      const at = kite && lngLatOf(party, kite.at);
+      if (kite && at) {
+        const { string, trail, look } = kite;
+        if (!i) [looksAt, hard] = [at, look.pull > 0.6 || look.loose === 'falls'];
+        const of = <T>(all: readonly T[], tag: number) =>
+          all[Math.floor((sample(seed, 0, tag) + 0.4 * i) * all.length) % all.length]!;
+        const form = of(FORMS, 35);
+        const [paint, trim] = form === 'sheet' ? PAPER : of(KITE_PAINTS, 33);
         const common = { kind: 'bird', flap: 0, fieldLabel: KITE_LABELS.kite } as const;
-        if (!held)
-          out.push({
+        if (string)
+          strings.push({
             ...common,
             lng,
             lat,
             line: {
-              points: string,
+              points: string.map((point) => lngLatOf(party, point)),
               paints: [Paint.silver],
               layer: { cls: 'life_bird', bit: CellBit.bird, string: true },
               short: true,
             },
             drawSeed: drawSeedOf(seed, 20 + i),
           });
-        out.push({
+        up.push({
           ...common,
           lng: at[0],
           lat: at[1],
-          // Away from the hand.
-          ahead: [at[0] + (at[0] - lng) / off, at[1] + (at[1] - lat) / off],
+          ahead: lngLatOf(party, [kite.at[0] + trail[0], kite.at[1] + trail[1]]),
           paint,
-          kite: { pull, off, ...(held && { held }) },
+          kite: { ...look, form, trim },
           drawSeed: drawSeedOf(seed, 10 + i),
         });
       }
       const { way } = child;
-      const up = kite?.at ?? looksAt;
+      const seen = at ?? looksAt;
       // One meter that way: about the same in degrees north and east.
       const [dx, dy] = way ?? [0, 0];
       const far = Math.hypot(dx, dy) || 1;
-      const reach = Math.hypot(up[0] - lng, up[1] - lat) || 1;
+      const reach = Math.hypot(seen[0] - lng, seen[1] - lat) || 1;
       const ahead: LngLat = way
-        ? lngLat(child.x + dx / far, child.y + dy / far)
-        : [lng + (up[0] - lng) / reach / METERS_PER_DEGREE, lat + (up[1] - lat) / reach / METERS_PER_DEGREE]; // prettier-ignore
+        ? lngLatOf(party, [child.x + dx / far, child.y + dy / far])
+        : [lng + (seen[0] - lng) / reach / METERS_PER_DEGREE, lat + (seen[1] - lat) / reach / METERS_PER_DEGREE]; // prettier-ignore
       const waving = !!waves && time < waves.until;
       const strolls = pose.there < 1;
       const walked = strolls
         ? (leg.go ? pose.there : 1 - pose.there) * walk * KITES.walk
-        : (time % 60) * KITES.run;
+        : (time % 60) * (child.pace ?? KITES.run);
       const stance: PersonPose = waving ? 'hail' : hard && !flies ? 'gesture' : 'attentive';
       const flap = way ? walkFlap(walked, 0.5, i & 1) : 0;
-      const label = !flies ? 'watches' : pose.out ? 'flies' : 'carries';
+      const label = !flies ? 'watches' : loose && age < has ? 'chases' : kite?.look.held ? 'carries' : 'flies'; // prettier-ignore
+      const { mood: lasts } = KITES.snap;
+      const mood = waving
+        ? takesIt('child', 0).mood
+        : loose && age < lasts
+          ? 'scared'
+          : loose
+            ? age >= has && age < has + lasts
+              ? 'happy'
+              : undefined
+            : glad % 1 < KITES.glad.takes / KITES.glad.every
+              ? 'playful'
+              : undefined;
       children.push({
         kind: 'person',
         lng,
@@ -510,18 +745,19 @@ export class Kites {
           },
         ],
         fieldLabel: KITE_LABELS[label],
-        ...(waving &&
+        kiting: true,
+        ...(mood &&
           !i && {
             emoji: {
-              id: `kite/${seed}/${waves.times}`,
+              id: `kite/${seed}/${waving ? waves.times : loose ? mood : Math.floor(glad)}`,
               subject: 'person',
-              mood: takesIt('child', 0).mood,
-              poke: true as const,
+              mood,
+              ...(waving && { poke: true as const }),
             },
           }),
         drawSeed: drawSeedOf(seed, i),
       });
     }
-    return [...out, ...children];
+    return [...strings, ...up, ...children];
   }
 }

@@ -14,6 +14,7 @@ import { Crews } from './crews';
 import { FestiveShots } from './festive';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
+import { Stranded } from './stranded';
 import { Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
 import { Vendors } from './vendors';
@@ -170,6 +171,8 @@ export function startSoundscape(
     return already;
   };
   const answered = new Map<number, number>();
+  /** Whether a kite flies loops that are heard (Interaction `reply.loops`). */
+  let looping = false;
   const offInteract = atlas.on('interact', (tap: Interaction) => {
     const s = atlas.getSurroundings();
     const sounds = answer(tap, local, s);
@@ -190,8 +193,8 @@ export function startSoundscape(
     let who: number | undefined;
     let whom: string | number | undefined;
     if (tap.kind === 'agent') {
-      const { kind, kite, inspectionId: id, drawSeed } = tap.agent;
-      if (kind === 'bird' && !kite && !flights.answers(performance.now() / 1000)) return;
+      const { kind, kite, line, inspectionId: id, drawSeed } = tap.agent;
+      if (kind === 'bird' && !kite && !line && !flights.answers(performance.now() / 1000)) return;
       if (id !== undefined) answered.set(id, performance.now());
       // Birds, kites and their children go by the seed they are drawn by, which is below zero.
       const drawn = drawSeed === undefined ? undefined : Math.abs(drawSeed);
@@ -211,7 +214,11 @@ export function startSoundscape(
       const { from, who: its = who, by = from && `crow/${its}` } = sound;
       // An answer counts as the last of its kind, so no other follows right after it.
       cues.spaced(sound.name, performance.now() / 1000);
-      reply(sound, tap, s, its, by ? player.answerOf(by) : ended);
+      const loops = sound.name === 'kiteLoop';
+      looping ||= loops;
+      // A kite still flies the loop before, which one more click doesn't end.
+      const until = by ? player.answerOf(by) : loops ? player.answerOf('kiteLoop', true) : ended;
+      reply(sound, tap, s, its, until);
     }
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {
@@ -225,6 +232,7 @@ export function startSoundscape(
   let moods: ReadonlySet<string> = new Set();
   const walkers = new Walkers();
   const branches = new Branches();
+  const stranded = new Stranded();
   const flights = new Flights();
   const flasher = new Flasher();
   const vendors = new Vendors();
@@ -307,6 +315,11 @@ export function startSoundscape(
       if (navigator.userActivation?.hasBeenActive) void player.resume();
       return;
     }
+    // Whatever loops a kite had yet to fly end as it comes down.
+    if (looping && !s.agents.some(({ kite }) => kite && !kite.held && !kite.loose)) {
+      player.answerOf('kiteLoop');
+      looping = false;
+    }
     const now = performance.now();
     const heard = crowds(s, local);
     const hushed = hush.step(s.frogs.hush, now / 1000);
@@ -322,6 +335,7 @@ export function startSoundscape(
     for (const { name, level, delay, rate } of flights.step(s, now / 1000))
       player.play(name, level, delay, rate);
     branches.step(s, now / 1000).forEach(cry);
+    stranded.step(s, now / 1000).forEach(cry);
     for (const { take, delay, level } of flasher.step(s, now / 1000, TICK_MS / 1000))
       player.play('flasher', level, delay, 1, take);
     for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
