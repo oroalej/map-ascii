@@ -1257,6 +1257,8 @@ export class TileLife {
         eligible: true,
         speaking: false,
         poke: true,
+        // Not a varied one: what a dog shows next waits for just this long (STARTLE.bubble).
+        duration: EMOJI.duration,
         expires: clock + 5,
       },
       clock,
@@ -11270,7 +11272,7 @@ export class LifeWorld {
         if (!state) return;
         const figure = target.agent.people?.[0]?.figure === 'child' ? 'child' : 'adult';
         const reply = takesIt(figure, this.patience.poke(target.owner, clock));
-        const speaks = !reply.temper && state.request(target, clock, minutes, 'greeting');
+        const speaks = !reply.temper && state.request(target, clock, minutes);
         state.react(target.owner, clock, reply.mood, 2.5, !speaks);
         return reply;
       }

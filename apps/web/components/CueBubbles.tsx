@@ -1,90 +1,147 @@
 'use client';
 
-import { emojiGlyph, type RuntimeDialogueCatalog } from '@atlas/shared';
+import type { RuntimeDialogueCatalog } from '@atlas/shared';
 import type { SpeechInView, EmojiInView } from '@atlas/renderer';
 import { useEffect, useRef } from 'react';
 import type { SpeechRect } from '@/lib/speech-layout';
 import { layoutBubbles, type BubbleLayout } from '@/lib/bubble-overlay';
+import { loadVoices } from '@/lib/content';
+import { Voice, type Said } from '@/lib/voice';
 import { useEmojiStore } from '@/state/emoji';
 import { useSpeechStore } from '@/state/speech';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import styles from './SpeechBubbles.module.css';
 
+type Bubble = {
+  node: HTMLDivElement;
+  /** What the node shows of it. */
+  shown: string;
+  size: { width: number; height: number };
+};
+
+/** What a bubble says is kept for this long after it was last seen, ms: a pan hides it for a moment. */
+const KEPT_MS = 4000;
+
+const span = (className: string | undefined, text: string, lang?: string) => {
+  const node = document.createElement('span');
+  if (className) node.className = className;
+  if (lang) node.lang = lang;
+  node.textContent = text;
+  return node;
+};
+/** The words come up one after the other, as they are said. */
+const wordByWord = (text: string, lang: string) => {
+  const line = span(undefined, '', lang);
+  text.match(/\S+\s*/g)?.forEach((word, i) => {
+    const node = span(styles.word, word);
+    node.style.setProperty('--at', String(i));
+    line.append(node);
+  });
+  return line;
+};
+
 /** Only this small overlay changes on each renderer event; no app-wide frame state. */
-export function CueBubbles({ catalog }: { catalog?: RuntimeDialogueCatalog }) {
+export function CueBubbles({
+  city,
+  catalog,
+}: {
+  city: string;
+  catalog?: RuntimeDialogueCatalog | undefined;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const atlas = useAtlasInstance((s) => s.atlas);
   const theme = useAtlasStore((s) => s.theme);
   useEffect(() => {
     const container = root.current;
     if (!container || !atlas) return;
-    const exchanges = new Map((catalog?.exchanges ?? []).map((entry) => [entry.id, entry]));
-    const nodes = new Map<
-      string,
-      { node: HTMLDivElement; text: string; size: { width: number; height: number } }
-    >();
+    const native = catalog?.native.code ?? 'en';
+    let voice = new Voice(undefined, native);
+    let closed = false;
+    // Without them there are the plain emoji, and nobody speaks; the next visit tries again.
+    loadVoices(city).then(
+      (voices) => {
+        if (closed) return;
+        voice = new Voice(voices, native);
+        scheduleDraw();
+      },
+      () => {},
+    );
+    const nodes = new Map<string, Bubble>();
+    /** What each cue was asked to say, what it says, and when it last did. */
+    const told = new Map<string, { of: string; said: Said; at: number }>();
     let cues: readonly SpeechInView[] = [],
       emojiCues: readonly EmojiInView[] = [],
       obstacles: SpeechRect[] = [],
       lastMeasure = -Infinity;
+    /** The bubble of a cue, which goes on saying what it says until it is asked for something else. */
+    const bubble = (
+      id: string,
+      kind: 'speech' | 'emoji',
+      of: string,
+      say: () => Said | undefined,
+    ) => {
+      let entry = nodes.get(id);
+      const before = told.get(id);
+      const said = before?.of === of ? before.said : say();
+      if (!said) return;
+      told.set(id, { of, said, at: performance.now() });
+      if (!entry) {
+        const node = document.createElement('div');
+        node.className = styles.bubble!;
+        node.dataset[`${kind}Bubble`] = '';
+        container.append(node);
+        nodes.set(id, (entry = { node, shown: '', size: { width: 0, height: 0 } }));
+      }
+      const { translation } = useSpeechStore.getState();
+      const { line, move, tone } = said;
+      const glyph = useEmojiStore.getState().enabled ? said.glyph : undefined;
+      const shown = JSON.stringify([line?.[native], translation, glyph, window.innerWidth]);
+      if (entry.shown === shown) return entry.node;
+      // A new body for new words, so it comes up again.
+      const body = document.createElement('div');
+      body.className = `${styles.body} ${kind === 'emoji' ? styles.thought : ''}`;
+      if (tone) body.dataset.tone = tone;
+      if (line) body.append(wordByWord(line[native] ?? line.en!, line[native] ? native : 'en'));
+      if (line && glyph) body.append(' ');
+      if (glyph) {
+        const emoji = span(styles.glyph, glyph);
+        if (move) emoji.dataset.move = move;
+        body.append(emoji);
+      }
+      if (line && translation && line[translation])
+        body.append(span(styles.translation, line[translation], translation));
+      entry.node.replaceChildren(body);
+      entry.shown = shown;
+      entry.size = { width: entry.node.offsetWidth, height: entry.node.offsetHeight };
+      return entry.node;
+    };
     const draw = () => {
-      const { enabled, translation } = useSpeechStore.getState();
-      const selected = enabled && catalog ? cues : [];
-      const moods = useEmojiStore.getState().enabled ? emojiCues : [];
+      const spoken = useSpeechStore.getState().enabled && !!catalog;
+      const { enabled: felt } = useEmojiStore.getState();
+      const selected = spoken ? cues : [];
+      const moods = felt ? emojiCues : [];
       const keep = new Set([...selected, ...moods].map((cue) => cue.id));
       for (const [id, entry] of nodes)
         if (!keep.has(id)) {
           entry.node.remove();
           nodes.delete(id);
         }
+      for (const [id, { at }] of told) if (performance.now() - at > KEPT_MS) told.delete(id);
       if (!selected.length && !moods.length) return;
       for (const cue of selected) {
-        const text = exchanges.get(cue.exchangeId)?.lines[cue.line];
-        if (!text) continue;
-        let entry = nodes.get(cue.id);
-        if (!entry) {
-          const node = document.createElement('div');
-          node.className = styles.bubble!;
-          node.dataset.speechBubble = '';
-          container.append(node);
-          nodes.set(cue.id, (entry = { node, text: '', size: { width: 0, height: 0 } }));
-        }
-        const key = `${text[catalog!.native.code]}\n${translation ? text[translation] : ''}\n${window.innerWidth}`;
-        entry.node.dataset.speechExchange = cue.exchangeId;
-        entry.node.dataset.speechLine = String(cue.line);
-        entry.node.dataset.speechMember = String(cue.member ?? 0);
-        if (entry.text !== key) {
-          const native = document.createElement('span');
-          native.lang = catalog!.native.code;
-          native.textContent = text[catalog!.native.code]!;
-          entry.node.replaceChildren(native);
-          if (translation && text[translation]) {
-            const translated = document.createElement('span');
-            translated.className = styles.translation!;
-            translated.lang = translation;
-            translated.textContent = text[translation]!;
-            entry.node.append(translated);
-          }
-          entry.text = key;
-          entry.size = { width: entry.node.offsetWidth, height: entry.node.offsetHeight };
-        }
+        const node = bubble(cue.id, 'speech', `${cue.exchangeId}/${cue.line}`, () =>
+          voice.says(cue),
+        );
+        if (!node) continue;
+        node.dataset.speechExchange = cue.exchangeId;
+        node.dataset.speechLine = String(cue.line);
+        node.dataset.speechMember = String(cue.member ?? 0);
       }
       for (const cue of moods) {
-        let entry = nodes.get(cue.id);
-        if (!entry) {
-          const node = document.createElement('div');
-          node.className = `${styles.bubble} ${styles.emoji}`;
-          node.dataset.emojiBubble = '';
-          container.append(node);
-          nodes.set(cue.id, (entry = { node, text: '', size: { width: 0, height: 0 } }));
-        }
-        const glyph = emojiGlyph(cue.subject, cue.mood);
-        entry.node.dataset.emojiMood = cue.mood;
-        if (entry.text !== glyph) {
-          entry.node.textContent = glyph;
-          entry.text = glyph;
-          entry.size = { width: entry.node.offsetWidth, height: entry.node.offsetHeight };
-        }
+        const node = bubble(cue.id, 'emoji', `${cue.mood}/${spoken}`, () =>
+          voice.feels(cue, spoken),
+        );
+        if (node) node.dataset.emojiMood = cue.mood;
       }
       const now = performance.now();
       if (now - lastMeasure >= 200) {
@@ -177,6 +234,7 @@ export function CueBubbles({ catalog }: { catalog?: RuntimeDialogueCatalog }) {
     };
     window.addEventListener('resize', resize);
     return () => {
+      closed = true;
       drawPending = false;
       if (drawFrame !== undefined) window.cancelAnimationFrame(drawFrame);
       off();
@@ -187,6 +245,6 @@ export function CueBubbles({ catalog }: { catalog?: RuntimeDialogueCatalog }) {
       window.removeEventListener('resize', resize);
       container.replaceChildren();
     };
-  }, [atlas, catalog]);
+  }, [atlas, catalog, city]);
   return <div ref={root} className={styles.overlay} data-theme={theme} aria-hidden="true" />;
 }

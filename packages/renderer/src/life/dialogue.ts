@@ -2,6 +2,7 @@
 import {
   greetingPeriod,
   dialogueDelivery,
+  Fresh,
   SCENE_PROFILES,
   LOOK_ANCHORS,
   DIALOGUE_WEATHER as WEATHER,
@@ -56,8 +57,12 @@ export function makeDialogueContext<Anchor extends { x: number; y: number; kind:
     },
   };
 }
+/** How many of the last conversations the city holds back, while there are others to have. */
+const RECENT = 60;
 export class DialogueMemory {
   readonly recent: string[] = [];
+  /** What whoever is asked says, apart from what comes up by itself. */
+  private asked: Fresh;
   private actors = new WeakMap<object, string[]>();
   private speechCooldown = new WeakMap<object, number>();
   private ambientCooldown = new WeakMap<object, number>();
@@ -68,6 +73,10 @@ export class DialogueMemory {
   constructor(private readonly seed = 0) {
     this.expressionRng = random(seed ^ 0x31f253ab);
     this.attemptRng = random(seed ^ 0x673052a1);
+    this.asked = new Fresh(random(seed ^ 0x1b83c9e7));
+  }
+  ask(entries: readonly DialogueChoice[]) {
+    return this.asked.pick(entries, (entry) => entry.id);
   }
   ready(owners: readonly object[], at: number) {
     return owners.every((owner) => (this.speechCooldown.get(owner) ?? 0) <= at);
@@ -106,7 +115,7 @@ export class DialogueMemory {
   rank(id: string, owners: readonly object[]) {
     const recent = this.recent.lastIndexOf(id);
     return (
-      (recent < 0 ? 0 : 4 + (recent + 1) / 9) +
+      (recent < 0 ? 0 : 4 + (recent + 1) / (RECENT + 1)) +
       owners.reduce((n, owner) => {
         const age = this.actors.get(owner)?.lastIndexOf(id) ?? -1;
         return n + (age < 0 ? 0 : 1 + (age + 1) / 4);
@@ -115,7 +124,7 @@ export class DialogueMemory {
   }
   remember(id: string, owners: readonly object[]) {
     this.recent.push(id);
-    if (this.recent.length > 8) this.recent.shift();
+    if (this.recent.length > RECENT) this.recent.shift();
     for (const owner of owners) {
       const history = this.actors.get(owner) ?? [];
       history.push(id);
@@ -130,6 +139,7 @@ export class DialogueMemory {
     this.ambientCooldown = new WeakMap();
     this.attempts = new WeakMap();
     this.outcomes = [];
+    this.asked = new Fresh(random(this.seed ^ 0x1b83c9e7));
     this.expressionRng = random(this.seed ^ 0x31f253ab);
     this.attemptRng = random(this.seed ^ 0x673052a1);
   }
@@ -271,11 +281,15 @@ export class DialogueSelector {
     if (remember) this.admit(entry!, owners);
     return entry;
   }
-  /** Explicit speech has a stable choice and leaves the ordinary shuffle bags/RNG alone. */
-  request(kind: DialogueChoice['kind'], context: DialogueContext) {
-    return (this.byKind.get(kind) ?? [])
-      .filter((entry) => dialogueEligible(entry, context, this.periods))
-      .sort((a, b) => a.id.localeCompare(b.id))[0];
+  /**
+   * What somebody says who was asked to, of any kind that fits the `context`: never what the last ones
+   * said, while there is something else. It leaves the ordinary shuffle bags and RNG alone.
+   */
+  request(context: DialogueContext) {
+    const fits = [...this.byKind.values()]
+      .flat()
+      .filter((entry) => dialogueEligible(entry, context, this.periods));
+    return this.memory.ask(fits);
   }
   /** Commit history only after physical and service-lifetime admission succeeds. */
   admit(entry: DialogueChoice, owners: readonly object[]) {

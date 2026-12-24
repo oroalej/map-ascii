@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 110 scenes: 104 short, fictional ordinary scenes in 15 categories (42 one-speaker utterances and 62 exchanges), plus six sourced event cheer utterances. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 420 entries: 308 short, fictional ordinary scenes in 15 categories (136 one-speaker utterances and 172 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -96,3 +96,12 @@ The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utter
 | peddler-hover-1 | Bili na, suki! | selling trades only |
 | peddler-hover-2 | Madya digdi, suki! | all goods |
 | peddler-leaving | Puli na ako. | all goods |
+
+## More to say (2026-12-24)
+
+The owner asked for bubbles that are "more dynamic, natural, and random", with more variants "so it will not look like repeating". The catalog went from 131 to 420 entries, and existing scenes got other wordings (`also`), which makes 1388 lines in all. A new file, [mood-words.json](mood-words.json), holds 785 short words and sounds that go with the emoji.
+
+- All of it is original and fictional. It was written against the notes above and then checked in a second pass for Central Bikol as spoken in Naga, for the owner's corrections, for the English and Tagalog, and for tone. Doubtful words were replaced instead of kept.
+- Each wording of a turn has to fit every wording of the turns around it, because they are combined at random.
+- Everyday Tagalog, English and Spanish loans are intentional, as people mix them in the street.
+- **No native speaker has reviewed any of it.** That review is still open, and is now larger.

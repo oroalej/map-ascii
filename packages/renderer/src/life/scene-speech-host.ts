@@ -11,6 +11,9 @@ import { makeDialogueContext } from './dialogue';
 import { hotAt } from './config';
 import type { LocalScenes } from './interactions';
 
+/** What somebody says whom the visitor clicks: a greeting, or whatever that makes them think. */
+export const ASKED: readonly DialogueProfile[] = ['greeting', 'noticed'];
+
 export class SceneSpeechHost {
   readonly speech: SceneSpeech;
   private readonly enabled: boolean;
@@ -28,7 +31,7 @@ export class SceneSpeechHost {
     owner: Mover | Gatherer,
     clock: number,
     minutes: number,
-    profile: DialogueProfile = 'greeting',
+    profile: DialogueProfile | readonly DialogueProfile[] = ASKED,
   ) {
     const { tile } = this;
     const walker = 'kind' in owner ? owner.group?.[0] : owner.walker;
@@ -43,9 +46,8 @@ export class SceneSpeechHost {
       {
         key: {},
         requested: true,
-        kind: profile === 'greeting' ? 'greet' : 'talk',
         speakers: [{ owner, member: 0, figure: walker.figure }],
-        profiles: [profile],
+        profiles: [profile].flat(),
         context: { minutes, rain: 0, wind: 0, figures: [walker.figure], delivery: 'utterance' },
         stationary: () => owner.pause > 0,
         valid: () =>

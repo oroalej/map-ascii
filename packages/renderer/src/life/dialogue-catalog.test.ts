@@ -72,8 +72,11 @@ it.each(['heat', 'clearing', 'hover'] as const)(
       owner.callToken++;
       if (mode === 'clearing') owner.resumeToken++;
       caller.step(owner, 10, env, true, mode === 'hover' && i === 0);
+      // A line of their own, or one that offers nothing.
       if (mode === 'hover' && i === 0)
-        expect(caller.cue(owner)?.exchangeId).toBe('peddler-hover-2');
+        expect(caller.cue(owner)?.exchangeId).toMatch(
+          /^peddler-(bote-dyaryo-|hover-(2|shy|noticed)$)/,
+        );
       else expect(caller.cue(owner)?.exchangeId).toMatch(/^peddler-bote-dyaryo-/);
     }
   },

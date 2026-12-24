@@ -142,13 +142,17 @@ export class SceneSpeech {
       profiles: scene.profiles,
     };
     const dialogue = scene.requested
-      ? this.selector.request(scene.kind ?? 'talk', context)
+      ? this.selector.request(context)
       : this.selector.choose(scene.kind ?? 'talk', context, owners, false);
     if (!dialogue) return false;
     const vendor = dialogue.profile?.startsWith('vendor-');
-    const turn = vendor ? MOMENTS.scene.vendorTurn : MOMENTS.scene.turn;
-    if (scene.remaining !== undefined && scene.remaining + 1e-9 < turn * dialogue.turns)
-      return false;
+    const least = vendor ? MOMENTS.scene.vendorTurn : MOMENTS.scene.turn;
+    const wanted = dialogue.seconds ?? least;
+    const shortest = Math.min(least, wanted);
+    const { remaining = Infinity } = scene;
+    if (remaining + 1e-9 < shortest * dialogue.turns) return false;
+    // As long as the words take, or as the service lasts, but done just before that ends.
+    const turn = Math.min(wanted, Math.max(shortest, (remaining - 0.2) / dialogue.turns));
     // An unrelated expression yields only once the service can actually speak.
     if (spare >= 0) this.remove(spare);
     this.selector.admit(

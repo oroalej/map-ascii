@@ -295,6 +295,11 @@ it('sounds only the bubbles that make a noise', () => {
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'honk')).toBe('jeepHorn');
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'happy')).toBeUndefined();
   expect(mood({ kind: 'dog' }, 'bark')).toBe('bark');
+  // A jeepney that waits is called out by someone, and doesn't blow its horn for it.
+  expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'calling')).toBe('greeting');
+  // Only a cat says that it is hungry.
+  expect(mood({ kind: 'cat' }, 'hungry')).toBe('meow');
+  for (const kind of ['dog', 'person'] as const) expect(mood({ kind }, 'hungry')).toBeUndefined();
   // Someone cross is seen, and heard only when clicked.
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'angry')).toBeUndefined();
   expect(mood({}, 'furious')).toBeUndefined();

@@ -18,12 +18,15 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const EMOJI = {
   tick: 0.5,
   capacity: 4,
+  /** How long a bubble shows, s, give or take (`varies`). */
   duration: 2.5,
   sleeping: 5,
   cooldown: 45,
   chance: 0.35,
-  ambientWindow: 60,
-  ambientChance: 0.15,
+  ambientWindow: 50,
+  ambientChance: 0.2,
+  /** How much shorter or longer than usual a bubble, a rest and a wait may each be, so none keep time. */
+  varies: [0.95, 1.5] as const,
   seasonalChance: 0.2,
   followupChance: 0.25,
   playfulShare: 0.5,
@@ -47,6 +50,8 @@ export const EMOJI = {
   },
   person: { impatientWait: 12, blockedWait: 3 },
   peddler: { window: 20, chance: 0.5 },
+  /** A jeepney, tricycle or bus that has stood for so long, s, calls for passengers. */
+  callsAfter: 1.5,
   pet: { blockedWait: 1.5, rest: { day: 20, night: 10 } },
   standoff: 4,
   firstAttempt: [2, 12] as const,
@@ -59,6 +64,8 @@ export const EMOJI = {
     mosquito: [1050, 1170],
     karaoke: [1140, 1380],
     churchMorning: [300, 540],
+    lunch: [660, 780],
+    supper: [1050, 1200],
   },
 } as const;
 export type EmojiCue = {
@@ -69,6 +76,9 @@ export type EmojiCue = {
   order?: 0 | 1;
   /** Answers a click on them, so it shows whatever else they are at or saying. */
   poke?: true;
+  /** Who it is, for the words that go with it: told by whoever draws them (emoji-view.ts). */
+  figure?: 'adult' | 'child';
+  ride?: string;
 };
 export type EmojiRequest = {
   owner: object;
@@ -162,6 +172,76 @@ export type PeddlerObservation = {
   heat?: 'cool';
 };
 type Weighted = { mood: EmojiMood; weight: number };
+const CALLS = new Set(['jeepney', 'tricycle', 'bus']);
+const mealtime = (minutes: number | undefined) =>
+  inHours(minutes, EMOJI.hours.lunch) || inHours(minutes, EMOJI.hours.supper);
+type Small = readonly [EmojiMood, number];
+const PETS: Record<'dog' | 'cat', { still: readonly Small[]; about: readonly Small[] }> = {
+  dog: {
+    still: [
+      ['relaxed', 0.8],
+      ['yawn', 0.6],
+      ['curious', 0.4],
+    ],
+    about: [
+      ['curious', 0.8],
+      ['playful', 0.8],
+      ['happy', 0.6],
+    ],
+  },
+  cat: {
+    still: [
+      ['relaxed', 0.8],
+      ['sideeye', 0.8],
+      ['beauty', 0.5],
+      ['bored', 0.5],
+    ],
+    about: [
+      ['curious', 1],
+      ['playful', 0.5],
+    ],
+  },
+};
+/**
+ * What goes through anybody's head on an ordinary day, whatever the hour and the sky. Each weighs less
+ * than what the place, the hour or the weather puts there, but there are many of them.
+ */
+function* smallThings(
+  { subject, figure, mover: m, gatherer: g }: EmojiObservation,
+  env: LifeEnv,
+  still: boolean,
+  stop: number,
+): Iterable<Small> {
+  const hungry = (often: number): Small => ['hungry', mealtime(env.minutes) ? 1.2 : often];
+  if (subject === 'dog' || subject === 'cat') {
+    yield* PETS[subject][still ? 'still' : 'about'];
+    yield hungry(0.6);
+    return;
+  }
+  // At worship and at work they have their minds on that, and nobody dawdles in the rain.
+  if (g?.place === 'worship' || g?.behavior === 'work' || env.rain >= EMOJI.rainThreshold) return;
+  if (subject !== 'person' && subject !== 'driver') return;
+  yield ['music', subject === 'driver' ? 0.7 : 0.4];
+  yield ['happy', 0.4];
+  yield hungry(0.3);
+  if (subject === 'driver') {
+    if (m?.vehicle && CALLS.has(m.vehicle) && stop >= EMOJI.callsAfter) yield ['calling', 3];
+    return;
+  }
+  yield ['curious', 0.6];
+  const child = figure === 'child';
+  if ((m?.group?.length ?? 0) > 1 || g?.behavior === 'gather') {
+    yield ['laugh', 0.9];
+    yield ['gossip', child ? 0.2 : 0.6];
+  }
+  if (child) {
+    yield ['playful', 0.8];
+    yield ['silly', 0.5];
+  } else {
+    if (g?.behavior !== 'play') yield ['phone', 0.8];
+    yield ['relaxed', still ? 0.6 : 0.2];
+  }
+}
 function selectedSeason(env: Pick<LifeEnv, 'emojiSeasons' | 'season'>) {
   return env.emojiSeasons?.find((season) => season.id === env.season);
 }
@@ -193,6 +273,7 @@ export function ambientPool(
   entries: readonly SeasonEmojiEntry[] = [],
   cruise = 0,
   graveVisitors = !!selectedSeason(env)?.visitors,
+  stop = 0,
 ): Weighted[] {
   if (o.peddler) {
     const p = o.peddler,
@@ -215,6 +296,12 @@ export function ambientPool(
     if (p.dawn && p.elapsed < 60) add('yawn');
     if (p.wrappingNight) add('sleepy');
     if (p.waitingNear || p.sinceCall > 90) add('bored');
+    if (!p.leaving && env.rain < EMOJI.rainThreshold) {
+      add('curious', 0.4);
+      add('music', 0.4);
+      add('happy', 0.4);
+      if (mealtime(env.minutes)) add('hungry', 0.6);
+    }
     return pool;
   }
   const pool = seasonalPool(o, env, entries);
@@ -263,8 +350,7 @@ export function ambientPool(
     if (g?.behavior === 'play' && o.figure === 'child') add('silly', 1);
     if (g?.place === 'worship' && g.behavior === 'gather') {
       if (still) {
-        for (const mood of ['moved', 'crying', 'angelic', 'hush'] as const)
-          add(mood, EMOJI.churchWeight);
+        for (const mood of ['moved', 'angelic', 'hush'] as const) add(mood, EMOJI.churchWeight);
         if (inHours(env.minutes, EMOJI.hours.churchMorning)) add('yawn', EMOJI.churchWeight);
       }
       add('music', EMOJI.churchWeight);
@@ -292,6 +378,7 @@ export function ambientPool(
     if (g.place === 'monument' && (env.sunAltitude ?? -90) > 0) add('photo');
     if (g.place === 'farm' && g.behavior === 'work' && (env.sunAltitude ?? -90) > 0) add('harvest');
   }
+  for (const [mood, weight] of smallThings(o, env, still, stop)) add(mood, weight);
   if (!pool.length) return pool;
   const t = TEMPERAMENT[temperament(o.owner.rank)];
   return pool.map((p) => ({
@@ -352,8 +439,16 @@ export class EmojiMemory {
   private tracks = new WeakMap<object, Track>();
   private serial = 0;
   private generation = 0;
+  /** Apart from every track's own, so how long things last changes nothing about what comes. */
+  private dice = random(0x5e1f03a9);
+  /** `seconds`, give or take. */
+  about(seconds: number) {
+    const [least, most] = EMOJI.varies;
+    return seconds * (least + (most - least) * this.dice());
+  }
   reset() {
     this.tracks = new WeakMap();
+    this.dice = random(0x5e1f03a9);
     this.serial = 0;
     this.generation++;
   }
@@ -626,7 +721,7 @@ export class EmojiObserver {
             },
           },
         ],
-        end: clock + Math.max(0, r.duration ?? EMOJI.duration),
+        end: clock + Math.max(0, r.duration ?? this.memory.about(EMOJI.duration)),
       };
       this.groups.add(g);
       state.group = g;
@@ -698,13 +793,13 @@ export class EmojiObserver {
     const g: Group = {
       index: this,
       members,
-      end: this.clock + (mood === 'sleeping' ? EMOJI.sleeping : EMOJI.duration),
+      end: this.clock + this.memory.about(mood === 'sleeping' ? EMOJI.sleeping : EMOJI.duration),
     };
     this.groups.add(g);
     for (const e of members) {
       const state = this.memory.get(e.owner)!;
       state.group = g;
-      state.cooldownUntil = this.clock + EMOJI.cooldown;
+      state.cooldownUntil = this.clock + this.memory.about(EMOJI.cooldown);
     }
     return true;
   }
@@ -1090,8 +1185,8 @@ export class EmojiObserver {
         }
       t.followups.length = 0;
       if (!o.eligible || t.attemptAt === undefined || this.clock + 1e-8 < t.attemptAt) continue;
-      t.attemptAt = this.clock + EMOJI.ambientWindow;
-      const pool = ambientPool(o, env, this.entries, t.cruise, this.graveVisitors);
+      t.attemptAt = this.clock + this.memory.about(EMOJI.ambientWindow);
+      const pool = ambientPool(o, env, this.entries, t.cruise, this.graveVisitors, t.stop);
       const applicable = seasonalPool(o, env, this.entries).length > 0;
       if (t.rng() >= (applicable ? EMOJI.seasonalChance : EMOJI.ambientChance) || !pool.length)
         continue;

@@ -16,6 +16,7 @@ export const SCENE_PROFILES: readonly DialogueProfile[] = [
   'procession-cheer',
   'companion',
   'peddler-call',
+  'noticed',
 ];
 export const LOOK_ANCHORS: readonly DialogueAnchor[] = ['monument', 'fountain', 'plaza'];
 export const DIALOGUE_WEATHER = {
@@ -34,29 +35,37 @@ export const DEFAULT_GREETING_PERIODS: Readonly<GreetingPeriods> = {
   eveningStart: 1080,
 };
 
+/** A turn stays for as long as it takes to say it and to read it, within these bounds, s. */
+export const SPEAKING = { starts: 1.5, letter: 0.05, least: 2.2, most: 4.2 } as const;
+const speakingTime = ({ lines, also = [] }: DialogueCatalog['exchanges'][number], code: string) => {
+  const letters = Math.max(...[...lines, ...also.flat()].map((line) => line[code]?.length ?? 0));
+  const seconds = SPEAKING.starts + SPEAKING.letter * letters;
+  return Math.round(Math.min(SPEAKING.most, Math.max(SPEAKING.least, seconds)) * 10) / 10;
+};
+
 export function runtimeDialogueCatalog(
   catalog: DialogueCatalog | undefined,
 ): RuntimeDialogueCatalog | undefined {
   if (!catalog) return undefined;
-  return {
-    ...catalog,
-    exchanges: catalog.exchanges.map(({ sources: _sources, ...exchange }) => exchange),
-  };
+  const { native, periods, translations } = catalog;
+  return { native, ...(periods && { periods }), translations, choices: dialogueChoices(catalog) };
 }
 
-export const dialogueChoices = (
-  catalog: DialogueCatalog | RuntimeDialogueCatalog,
-): DialogueChoice[] =>
-  catalog.exchanges.map(({ id, kind, period, lines, profile, conditions, speakers, delivery }) => ({
-    id,
-    kind,
-    period,
-    turns: lines.length,
-    ...(profile && { profile }),
-    ...(conditions && { conditions }),
-    ...(speakers && { speakers }),
-    ...(delivery && { delivery }),
-  }));
+export const dialogueChoices = (catalog: DialogueCatalog): DialogueChoice[] =>
+  catalog.exchanges.map((exchange) => {
+    const { id, kind, period, lines, profile, conditions, speakers, delivery } = exchange;
+    return {
+      id,
+      kind,
+      ...(period && { period }),
+      turns: lines.length,
+      seconds: speakingTime(exchange, catalog.native.code),
+      ...(profile && { profile }),
+      ...(conditions && { conditions }),
+      ...(speakers && { speakers }),
+      ...(delivery && { delivery }),
+    };
+  });
 
 export const dialogueDelivery = (entry: Pick<DialogueChoice, 'kind' | 'delivery'>) =>
   entry.delivery ?? (entry.kind === 'look' || entry.kind === 'cheer' ? 'utterance' : 'exchange');

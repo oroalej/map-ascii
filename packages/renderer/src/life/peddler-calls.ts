@@ -140,7 +140,7 @@ export class PeddlerCaller {
         line: 0,
         member: 0,
       };
-      t.until = t.clock + MOMENTS.scene.turn;
+      t.until = t.clock + (entry.seconds ?? MOMENTS.scene.turn);
       this.later(t, silent);
       break;
     }

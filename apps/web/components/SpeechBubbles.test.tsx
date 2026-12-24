@@ -1,35 +1,38 @@
 import type { Atlas, SpeechInView } from '@atlas/renderer';
-import type { DialogueCatalog } from '@atlas/shared';
+import type { RuntimeDialogueCatalog, Voices } from '@atlas/shared';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useSpeechStore } from '@/state/speech';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { useLifeStore } from '@/state/life';
+import { loadVoices } from '@/lib/content';
 import { CueBubbles } from './CueBubbles';
 import { LifeControls } from './LifeControls';
 
-const catalog: DialogueCatalog = {
+vi.mock('@/lib/content', () => ({ loadVoices: vi.fn() }));
+const catalog: RuntimeDialogueCatalog = {
   native: { code: 'bcl', label: 'Bikol' },
   translations: [
     { code: 'en', label: 'English' },
     { code: 'fil', label: 'Tagalog' },
   ],
-  exchanges: [
-    {
-      id: 'chat',
-      kind: 'talk',
-      sources: [{ title: 'Fixture' }],
-      lines: [
-        { bcl: 'Kumusta ka?', en: 'How are you?', fil: 'Kumusta ka?' },
-        { bcl: 'Marhay man, salamat.', en: 'I am fine, thank you.', fil: 'Mabuti naman, salamat.' },
-      ],
-    },
-  ],
+  choices: [{ id: 'chat', kind: 'talk', turns: 2 }],
 };
+const voices = {
+  lines: {
+    chat: [
+      [{ bcl: 'Kumusta ka?', en: 'How are you?', fil: 'Kumusta ka?' }],
+      [{ bcl: 'Marhay man, salamat.', en: 'I am fine, thank you.', fil: 'Mabuti naman, salamat.' }],
+    ],
+  },
+  flair: {},
+  words: [],
+} as Partial<Voices> as Voices;
 let container: HTMLDivElement, root: Root, listener: ((cues: SpeechInView[]) => void) | undefined;
-beforeEach(() => {
+beforeEach(async () => {
   vi.useFakeTimers();
+  vi.mocked(loadVoices).mockResolvedValue(voices);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
@@ -51,16 +54,17 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
-  act(() =>
+  await act(async () => {
     root.render(
       createElement(
         'div',
         null,
         createElement(LifeControls, { dialogue: catalog }),
-        createElement(CueBubbles, { catalog }),
+        createElement(CueBubbles, { city: 'fixture', catalog }),
       ),
-    ),
-  );
+    );
+    await Promise.resolve();
+  });
 });
 afterEach(() => {
   act(() => root.unmount());

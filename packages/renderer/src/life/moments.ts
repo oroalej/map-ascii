@@ -116,6 +116,9 @@ type Pending<Owner extends object = object> = {
   anchor?: MomentAnchor;
   next: number;
 };
+/** How long one turn of what they say stays, s: as long as its words take, or else the same for all. */
+const turnOf = (kind: MomentKind, dialogue?: DialogueChoice) =>
+  dialogue?.seconds ?? MOMENTS[kind].speechTurn;
 const kinds: readonly MomentKind[] = ['greet', 'talk', 'ball', 'look'];
 const social = new Set<PlaceKind>(['monument', 'fountain', 'worship', 'school']);
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
@@ -196,7 +199,7 @@ export class Moments<Owner extends object = object> {
     const m = this.membership.get(owner);
     if (!m?.dialogue || !m.voiced || m.speechStart === undefined || m.gathering !== undefined)
       return;
-    const seconds = MOMENTS[m.kind].speechTurn;
+    const seconds = turnOf(m.kind, m.dialogue);
     const caught = m.dialogue.conditions?.event === 'catch';
     const utterance = m.dialogue.delivery === 'utterance';
     if (caught && utterance && m.caught === undefined) return;
@@ -245,7 +248,7 @@ export class Moments<Owner extends object = object> {
     const index = m.members.findIndex((a) => a.owner === owner);
     if (m.dialogue?.profile && m.kind !== 'ball') {
       const elapsed = this.time - m.start;
-      const seconds = MOMENTS[m.kind].speechTurn;
+      const seconds = turnOf(m.kind, m.dialogue);
       const line = Math.floor(elapsed / seconds);
       const speaking = m.dialogue.speakers?.[line] === index;
       const phase = elapsed % seconds;
@@ -265,8 +268,8 @@ export class Moments<Owner extends object = object> {
     const gesture =
       m.kind === 'greet'
         ? m.dialogue
-          ? index === Math.floor((this.time - m.start) / MOMENTS.greet.speechTurn) &&
-            (this.time - m.start) % MOMENTS.greet.speechTurn < MOMENTS.gesture
+          ? index === Math.floor((this.time - m.start) / turnOf('greet', m.dialogue)) &&
+            (this.time - m.start) % turnOf('greet', m.dialogue) < MOMENTS.gesture
           : this.time - m.start < MOMENTS.gesture
         : m.kind === 'look'
           ? m.point && this.time - m.start < MOMENTS.gesture
@@ -328,7 +331,7 @@ export class Moments<Owner extends object = object> {
     const occurrence = this.occurrences.get(m);
     if (!occurrence || occurrence.completed || occurrence.start !== m.speechStart || !m.dialogue)
       return;
-    const seconds = MOMENTS[m.kind].speechTurn;
+    const seconds = turnOf(m.kind, m.dialogue);
     const end =
       m.dialogue.conditions?.event === 'catch'
         ? m.caught === undefined
@@ -393,7 +396,7 @@ export class Moments<Owner extends object = object> {
           m.speaker = (m.speaker + 1) % m.members.length;
           m.turnStart = m.turnEnd;
           const turn = between(this.rng, MOMENTS.talk.turn);
-          m.turnEnd += m.dialogue ? MOMENTS.talk.speechTurn : turn;
+          m.turnEnd += m.dialogue ? turnOf('talk', m.dialogue) : turn;
         }
       if (m.kind === 'ball')
         while (this.time + 1e-9 >= m.phaseEnd) {
@@ -804,12 +807,12 @@ export class Moments<Owner extends object = object> {
     };
     if (m.dialogue && kind !== 'ball') m.speechStart = m.start;
     if (m.dialogue && kind === 'greet')
-      m.end = m.start + MOMENTS.greet.speechTurn * m.dialogue.turns;
+      m.end = m.start + turnOf('greet', m.dialogue) * m.dialogue.turns;
     if (m.dialogue?.profile && kind === 'talk')
-      m.end = m.start + MOMENTS.talk.speechTurn * m.dialogue.turns;
+      m.end = m.start + turnOf('talk', m.dialogue) * m.dialogue.turns;
     if (kind === 'talk') {
       const turn = between(this.rng, MOMENTS.talk.turn);
-      m.turnEnd += m.dialogue ? MOMENTS.talk.speechTurn : turn;
+      m.turnEnd += m.dialogue ? turnOf('talk', m.dialogue) : turn;
     }
     if (kind === 'ball') m.phaseEnd += between(this.rng, MOMENTS.ball.hold);
     if (kind === 'look') m.point = this.rng() < MOMENTS.look.point;

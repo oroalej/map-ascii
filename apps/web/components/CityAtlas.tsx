@@ -211,7 +211,7 @@ export function CityAtlas({
         cityLife={cityLife}
       />
       {hover && <HoverTooltip />}
-      {lifeShown && !past && near && <CueBubbles catalog={dialogue} />}
+      {lifeShown && !past && near && <CueBubbles city={slug} catalog={dialogue} />}
       {selection &&
         (selection.id.startsWith('dish/') ? (
           <DishFacts dishes={dishes} />

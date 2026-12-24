@@ -20,28 +20,52 @@
   top: 0;
   width: max-content;
   max-width: min(240px, calc(100vw - 16px));
+  visibility: hidden;
+}
+/* The bubble's place moves with whoever has it; what it looks like comes up from its tail. */
+.body {
+  position: relative;
   padding: 7px 10px;
   background: var(--speech-bg);
   color: var(--speech-fg);
   border: 1px solid var(--speech-border);
   font: 14px/1.4 var(--font-mono);
   overflow-wrap: anywhere;
+  /* No emoji alone on the last line. */
+  text-wrap: pretty;
   box-shadow: 2px 3px 0 rgb(0 0 0 / 18%);
-  visibility: hidden;
+  transform-origin: var(--tail-x, 50%) 100%;
+  animation: pop 180ms cubic-bezier(0.2, 1.5, 0.5, 1) both;
 }
-.bubble span {
-  display: block;
+.bubble[data-below='true'] .body {
+  transform-origin: var(--tail-x, 50%) 0;
+}
+.body[data-tone='loud'] {
+  border-width: 2px;
+  font-weight: 700;
+  animation-name: pop, shout;
+  animation-duration: 180ms, 260ms;
+  animation-delay: 0ms, 180ms;
+}
+.body[data-tone='soft'] {
+  color: var(--speech-dim);
+  border-style: dashed;
+}
+.word {
+  animation: said 120ms calc(var(--at) * 70ms) both;
 }
 .translation {
+  display: block;
   color: var(--speech-dim);
+  font-weight: 400;
   margin-top: 4px;
   padding-top: 4px;
   border-top: 1px dotted var(--speech-border);
 }
-.bubble::after {
+.body::after {
   content: '';
   position: absolute;
-  left: calc(var(--tail-x) - 4px);
+  left: calc(var(--tail-x) - 5px);
   bottom: -5px;
   width: 8px;
   height: 8px;
@@ -50,22 +74,29 @@
   border-bottom: 1px solid var(--speech-border);
   transform: rotate(45deg);
 }
-.bubble[data-below='true']::after {
+.bubble[data-below='true'] .body::after {
   bottom: auto;
   top: -5px;
   transform: rotate(225deg);
 }
-.emoji {
-  border-radius: 999px;
-  padding: 5px 8px;
-  font:
-    18px/1.2 'Apple Color Emoji',
-    'Segoe UI Emoji',
-    'Noto Color Emoji',
-    sans-serif;
+.glyph {
+  display: inline-block;
+  white-space: nowrap;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
 }
-.emoji::before,
-.emoji::after {
+.thought {
+  border-radius: 14px;
+  padding: 5px 9px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.thought .glyph {
+  font-size: 18px;
+  line-height: 1.2;
+  vertical-align: -2px;
+}
+.bubble .thought::before,
+.bubble .thought::after {
   content: '';
   position: absolute;
   background: var(--speech-bg);
@@ -73,24 +104,117 @@
   border-radius: 50%;
   transform: none;
 }
-.emoji::before {
-  left: calc(var(--tail-x) - 3px);
+.bubble .thought::before {
+  left: calc(var(--tail-x) - 4px);
   bottom: -8px;
   width: 5px;
   height: 5px;
 }
-.emoji::after {
-  left: calc(var(--tail-x) - 1px);
+.bubble .thought::after {
+  left: calc(var(--tail-x) - 2px);
   bottom: -14px;
   width: 3px;
   height: 3px;
 }
-.emoji[data-below='true']::before {
+.bubble[data-below='true'] .thought::before {
   bottom: auto;
   top: -8px;
 }
-.emoji[data-below='true']::after {
+.bubble[data-below='true'] .thought::after {
   bottom: auto;
   top: -14px;
-  transform: none;
+}
+.glyph[data-move='shake'] {
+  animation: shake 110ms 200ms 6 alternate;
+}
+.glyph[data-move='hop'] {
+  animation: hop 280ms 180ms 4 alternate ease-out;
+}
+.glyph[data-move='sway'] {
+  animation: sway 420ms 150ms infinite alternate ease-in-out;
+}
+.glyph[data-move='tremble'] {
+  animation: tremble 90ms 150ms 14 alternate;
+}
+.glyph[data-move='beat'] {
+  animation: beat 380ms 180ms infinite alternate ease-in-out;
+}
+.glyph[data-move='drift'] {
+  animation: drift 1100ms infinite alternate ease-in-out;
+}
+.glyph[data-move='nod'] {
+  animation: nod 340ms 250ms 4 alternate ease-in-out;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes shout {
+  30% {
+    transform: rotate(-1.5deg) scale(1.05);
+  }
+  70% {
+    transform: rotate(1.5deg) scale(1.05);
+  }
+}
+@keyframes said {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes shake {
+  from {
+    transform: translateX(-2px) rotate(-6deg);
+  }
+  to {
+    transform: translateX(2px) rotate(6deg);
+  }
+}
+@keyframes hop {
+  to {
+    transform: translateY(-4px);
+  }
+}
+@keyframes sway {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(12deg);
+  }
+}
+@keyframes tremble {
+  from {
+    transform: translateX(-1px);
+  }
+  to {
+    transform: translateX(1px);
+  }
+}
+@keyframes beat {
+  to {
+    transform: scale(1.2);
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateY(1px) rotate(-4deg);
+  }
+  to {
+    transform: translateY(-2px) rotate(4deg);
+  }
+}
+@keyframes nod {
+  to {
+    transform: translateY(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .word,
+  .glyph {
+    animation: none !important;
+  }
 }

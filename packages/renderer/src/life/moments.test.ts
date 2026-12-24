@@ -357,6 +357,32 @@ describe('small human moments', () => {
     expect(f.m.speech(f.a.owner)).toBeUndefined();
     expect(f.m.speech(f.b.owner)).toBeUndefined();
   });
+  it.each(['greet', 'talk'] as const)(
+    'gives each turn of a %s as long as its words take',
+    (kind) => {
+      const f = fixture(kind, () => 0, [
+        {
+          id: 'long',
+          kind,
+          turns: 2,
+          seconds: 4,
+          ...(kind === 'talk' ? { profile: 'reunion', speakers: [0, 1] } : { period: 'afternoon' }),
+        },
+      ]);
+      start(f, kind);
+      f.m.step(3.9, f.c);
+      expect(f.m.speech(f.a.owner)?.line).toBe(0);
+      f.m.step(0.2, f.c);
+      expect(f.m.speech(f.a.owner)).toBeUndefined();
+      expect(f.m.speech(f.b.owner)?.line).toBe(1);
+      expect(f.m.pose(f.b.owner)).toBe('gesture');
+      f.m.step(3.7, f.c);
+      expect(f.m.speech(f.b.owner)?.line).toBe(1);
+      f.m.step(0.3, f.c);
+      expect(f.m.busy(f.a.owner)).toBe(false);
+      expect(f.m.voiceCompletions).toHaveLength(1);
+    },
+  );
   it('starts a ball exchange at a throw and rate limits further exchanges', () => {
     const f = fixture('ball', () => 0, [{ id: 'play', kind: 'ball', turns: 2 }]);
     start(f, 'ball');

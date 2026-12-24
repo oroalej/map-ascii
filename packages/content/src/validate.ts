@@ -12,6 +12,7 @@ import {
   City,
   contentSchemas,
   dialogueCatalog,
+  moodWords,
   FirstSeen,
   historyMoments,
   HistoryScenes,
@@ -20,6 +21,7 @@ import {
   TilesLock,
   type HistoryMoments,
   type HistoryTimeline,
+  type MoodWordsFile,
 } from '@atlas/shared/schemas';
 import type { z } from 'zod';
 
@@ -57,6 +59,7 @@ export type CityPack = {
   city: City;
   content: ContentBundle;
   dialogue?: DialogueCatalog;
+  moodWords?: MoodWordsFile;
   tilesLock?: TilesLock;
   /**
    * The year timeline (`history/`): the sourced past, the events and buildings it visits, what
@@ -288,6 +291,15 @@ export async function loadCityPacks(
     const dialogue = (await exists(dialoguePath))
       ? await readValid(dialoguePath, dialogueCatalog(city.languages), toFile(dialoguePath), errors)
       : undefined;
+    const wordsPath = join(dir, 'mood-words.json');
+    const words = (await exists(wordsPath))
+      ? await readValid(wordsPath, moodWords(city.languages), toFile(wordsPath), errors)
+      : undefined;
+    if (words && !(await exists(dialoguePath)))
+      errors.push({
+        file: toFile(wordsPath),
+        message: 'nobody says these words in a city without a dialogue.json',
+      });
     const lockPath = join(dir, 'tiles.lock.json');
     const tilesLock = (await exists(lockPath))
       ? await readValid(lockPath, TilesLock, toFile(lockPath), errors)
@@ -337,6 +349,7 @@ export async function loadCityPacks(
         city,
         content,
         ...(dialogue && { dialogue }),
+        ...(words && { moodWords: words }),
         ...(tilesLock && { tilesLock }),
         ...(timeline && {
           history: {

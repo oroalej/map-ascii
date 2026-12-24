@@ -1,6 +1,8 @@
 export * from './climate';
 export * from './clock';
 export * from './emoji';
+export * from './fresh';
+export type * from './voices';
 export * from './attribution';
 export type * from './dialogue';
 export * from './dialogue-options';

@@ -171,9 +171,43 @@ describe('contextual dialogue', () => {
     const first = a.choose('talk', context, owners)!;
     expect(b.choose('talk', context, owners)!.id).not.toBe(first.id);
     for (let i = 0; i < 100; i++) a.choose('talk', context, owners);
-    expect(memory.recent).toHaveLength(8);
+    expect(memory.recent).toHaveLength(60);
     memory.clear();
     expect(memory.recent).toHaveLength(0);
+  });
+  it('answers with any kind that fits, and repeats nothing while others are left', () => {
+    const asked = {
+      ...context,
+      profiles: ['greeting', 'noticed'] as const,
+      figures: ['adult'] as const,
+    };
+    const answers = entries.map((entry, i): DialogueChoice => ({
+      ...entry,
+      ...(i % 2
+        ? { kind: 'talk', profile: 'noticed' }
+        : { kind: 'greet', profile: 'greeting', period: 'afternoon' }),
+      delivery: 'utterance',
+      speakers: [0],
+      turns: 1,
+    }));
+    const memory = new DialogueMemory();
+    const selectors = [1, 2].map(
+      (seed) =>
+        new DialogueSelector(
+          seed,
+          [...answers, { ...entries[0]!, id: 'other' }],
+          undefined,
+          memory,
+        ),
+    );
+    // Whichever tile they are in.
+    const said = Array.from({ length: 60 }, (_, i) => selectors[i % 2]!.request(asked)!.id);
+    expect(new Set(said.slice(0, 12))).toEqual(new Set(answers.map(({ id }) => id)));
+    // After that nothing comes back before half of the rest did.
+    for (let i = 6; i < said.length; i++) expect(said.slice(i - 6, i)).not.toContain(said[i]);
+    expect(said.slice(12, 24)).not.toEqual(said.slice(24, 36));
+    expect(memory.recent).toEqual([]);
+    expect(selectors[0]!.request({ ...asked, profiles: ['weather'] })).toBeUndefined();
   });
   it('requires real anchors, supported speakers, context and actual service events', () => {
     const base = entries[0]!;
