@@ -1,9 +1,9 @@
 // @vitest-environment node
 import type { SoundingAgent, Surroundings, WildCue } from '@atlas/renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loopLevels, SHOT_GAIN } from './mix';
+import { calls, loopLevels, SHOT_GAIN } from './mix';
 import { ground, scene } from './scene.test-utils';
-import { Bats, Cues, frogVoice, Frogs, Hush, type Cry } from './wild';
+import { Bats, Cues, frogVoice, Frogs, Hush, Swarms, type Cry } from './wild';
 
 const METER = 1 / 111_200;
 type Chorus = Surroundings['frogs'];
@@ -148,6 +148,58 @@ describe('bats', () => {
     expect(heard(10, { agents: stream, zoom: 17 })).toEqual([]);
     const other = { ...bat(1), bird: { species: 'maya', pose: 0 } as const };
     expect(heard(10, { agents: [other] })).toEqual([]);
+  });
+});
+
+describe('the flock at sunset', () => {
+  type Swarm = Surroundings['swarms'][number];
+  const swarm = (over: Partial<Swarm> = {}, east = 0): Swarm => ({
+    ...{ lng: east * METER, lat: 0, birds: 320, turns: 0 },
+    ...over,
+  });
+  const split = (at: number, east = 0) => ({ split: { lng: east * METER, lat: 0, at } });
+  const rustle = (one: Swarm, zoom = 19) => loopLevels(scene({ zoom, swarms: [one] })).get('flock');
+  /** What is heard at each look, a quarter of a second apart. */
+  const looks = (...seen: (readonly Swarm[])[]) => {
+    const swarms = new Swarms();
+    return seen.map((some, i) => swarms.step(scene({ swarms: some }), i / 4));
+  };
+
+  it('is one rustle that swells as it comes near and as it turns', () => {
+    const calm = rustle(swarm())!.gain;
+    expect(rustle(swarm({ turns: 0.4 }))!.gain).toBeGreaterThan(2 * calm);
+    expect(rustle(swarm({}, 60))!.gain).toBeLessThan(0.4 * calm);
+    expect(rustle(swarm({}, 140))).toBeUndefined();
+    expect(rustle(swarm({}, -60))!.pan).toBeLessThan(0);
+    // Softer as they come down for the night, and from up high.
+    expect(rustle(swarm({ birds: 80 }))!.gain).toBeCloseTo(calm / 2, 1);
+    expect(rustle(swarm(), 16.5)!.gain).toBeLessThan(0.5 * calm);
+    expect(loopLevels(scene({ swarms: [swarm(), swarm({}, 400)] })).get('flock')!.gain).toBe(calm);
+  });
+
+  it('rushes off to both sides once for each split, wherever on the screen it is', () => {
+    const heard = looks([swarm()], [swarm(split(1))], [swarm(split(1))], [], [swarm(split(9))]);
+    expect(heard.map(names)).toEqual([[], ['flockRush', 'flockRush'], [], [], ['flockRush', 'flockRush']]); // prettier-ignore
+    const [left, right] = heard[1]!;
+    expect(left!.level.pan).toBeLessThan(0);
+    expect(right!.level.pan).toBeGreaterThan(0);
+    // Louder than all else that the flock does.
+    expect(left!.level.gain).toBeGreaterThan(rustle(swarm())!.gain);
+    const [, aside] = looks([swarm()], [swarm(split(1, 90))]);
+    expect(aside![0]!.level.gain).toBeGreaterThan(0.3 * left!.level.gain);
+    // It was split before anybody listened.
+    expect(looks([swarm(split(1))])).toEqual([[]]);
+  });
+
+  it('has one of them twitter now and then, faintly, and not each of them', () => {
+    const minute = looks(...Array.from({ length: 240 }, () => [swarm()])).flat();
+    expect(minute.length).toBeGreaterThan(3);
+    expect(minute.length).toBeLessThan(12);
+    expect(new Set(names(minute))).toEqual(new Set(['twitter']));
+    for (const { level } of minute) expect(level.gain).toBeLessThan(0.6 * SHOT_GAIN.twitter);
+    const bird = { species: 'swallow', pose: 0, mark: { glyph: '>', color: 0 } } as const;
+    const agents = Array.from({ length: 50 }, () => ({ kind: 'bird' as const, lng: 0, lat: 0, bird })); // prettier-ignore
+    expect(calls(scene({ agents }))).toEqual([]);
   });
 });
 

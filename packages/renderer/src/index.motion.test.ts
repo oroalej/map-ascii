@@ -28,6 +28,7 @@ function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions) {
 }
 import type { EmojiInView } from './life/emoji-view';
 import { LifeWorld } from './life/simulate';
+import { Wildlife } from './wildlife';
 import { TapQueue } from './life/tap';
 import * as TapCapture from './life/tap-capture';
 import * as TouchModule from './touch';
@@ -92,7 +93,7 @@ import { folklorePass } from './folklore-pass';
 import { roadProgram, roadStripPass } from './roads';
 import { focusPulse } from './focus';
 import type { FolklorePacket } from './life/folklore';
-import { solarPosition } from './life/sun';
+import { daylight, solarPosition } from './life/sun';
 import { cloudCover, driftClouds, MIST, SKY, skyAnchor } from './life/sky';
 import { WETNESS } from './life/rain';
 import { showerAt, showerChance } from './life/showers';
@@ -491,6 +492,38 @@ describe('live motion preference', () => {
     });
   });
 
+  it("closes the sky over a storm's story, whatever the day's own clouds", async () => {
+    atlas.setLife({ time: 'live', wind: 'live' });
+    const story = (kind: string) =>
+      atlas.setScene({ name: '', still: 0, length: 10, acts: [{ kind, winds: [] }] } as never);
+    const cover = (at: number) => {
+      draw(at);
+      return vi.mocked(glyphPass).mock.calls.at(-1)![11]!.cloudCover;
+    };
+    story('rain');
+    expect(cover(100)).toBeLessThan(1);
+    story('storm');
+    expect(cover(200)).toBe(1);
+    atlas.setScene(null);
+    expect(cover(300)).toBeLessThan(1);
+    await vi.dynamicImportSettled();
+  });
+  it('tells the wild animals of a story that keeps the city away', async () => {
+    const update = vi.spyOn(Wildlife.prototype, 'update');
+    draw(500);
+    await vi.dynamicImportSettled();
+    const quiet = (at: number) => {
+      draw(at);
+      return update.mock.lastCall?.[0].quiet;
+    };
+    expect(quiet(1000)).toBe(false);
+    const story = { name: '', still: 0, length: 10, acts: [] };
+    atlas.setScene({ ...story, quiet: true });
+    expect(quiet(1300)).toBe(true);
+    atlas.setScene(story);
+    expect(quiet(1600)).toBe(false);
+  });
+
   it('shows the shown morning its mist, drifts it slowly, and lifts it by storm, hour and quality', async () => {
     const months = Array.from({ length: 12 }, () => 0.8);
     const open = async (time: number, strength: 'breeze' | 'storm' = 'breeze') => {
@@ -730,7 +763,8 @@ describe('live motion preference', () => {
     const seed = skyAnchor([-1, -1, 1, 1]).seed;
     const check = () => {
       const call = vi.mocked(glyphPass).mock.calls.at(-1)!;
-      const expected = cloudCover(date, seed);
+      const day = daylight(solarPosition(date, 0, 0).altitude);
+      const expected = cloudCover(date, seed, 0, day);
       expect(call[11]!.cloudCover).toBe(expected);
       expect(call[13]).toBeCloseTo(moonlight(date, 0, 0) * (1 - SKY.moonLoss * expected), 10);
       expect(call[11]!.rain).toBe(0);
@@ -751,7 +785,7 @@ describe('live motion preference', () => {
     atlas.setLife({ time: 720 });
     draw(2200);
     expect(vi.mocked(glyphPass).mock.calls.at(-1)![11]!.cloudCover).toBe(
-      cloudCover(atCityMinutes(date, { lng: 0 }, 720), seed),
+      cloudCover(atCityMinutes(date, { lng: 0 }, 720), seed, 0, 1),
     );
   });
   it('keeps ordinary agents when Wind or Time changes clear folklore', async () => {

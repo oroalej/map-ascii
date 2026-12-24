@@ -511,6 +511,33 @@ it('sees mist where some lies on the water, and none over land, once it lifts or
   expect(seen(frame('water_river', dawn, [], 15))).toEqual([]);
 });
 
+it("sees a cloud's shadow over any ground by day, and none at night, under a closed sky or from far up", () => {
+  const clouds = {
+    cloudCover: 0.7,
+    cloudDetail: true,
+    cloudSeed: 12,
+    cloudOffset: [0, 0],
+    daylight: 1,
+  } as const;
+  const at = (over: Partial<LookFrame['clouds']>, zoom?: number) =>
+    // From one end of the field to the other, some place is in it and some is not.
+    Array.from({ length: 12 }, (_, i) =>
+      seen(
+        frame('park', { clouds: { ...clouds, cloudOffset: [i * 97, i * 61], ...over } }, [], zoom),
+      ).includes('clouds'),
+    );
+  expect(new Set(at({}))).toEqual(new Set([true, false]));
+  expect(at({}, 16)).toContain(true);
+  for (const none of [
+    at({ daylight: 0 }),
+    at({ cloudCover: 1 }),
+    at({ cloudCover: 0 }),
+    at({ cloudDetail: false }),
+    at({}, 13),
+  ])
+    expect(none).not.toContain(true);
+});
+
 it('sees moods, and a shell only while some of it is over the canvas', () => {
   const shells = (...of: number[]) => ({ shells: Float32Array.from(of), width: 800, height: 600 });
   expect(seen(frame('road_mid', { moods: true }))).toEqual(['moods']);

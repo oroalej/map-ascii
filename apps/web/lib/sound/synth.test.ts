@@ -42,6 +42,7 @@ const LONG: Partial<Record<SoundName, number>> = {
   rice: 9,
   grass: 8,
   hedge: 7,
+  flock: 8,
   bell: 6,
   thunder: 6,
   trainHorn: 3.5,
@@ -249,6 +250,22 @@ describe('synthesize', () => {
     expect(loudest('batFlurry')).toBeLessThan(1.3 * loudest('wingsSmall'));
     expect(loudest('batScold')).toBeGreaterThan(2 * loudest('batChirp'));
     expect(loudest('batScold')).toBeLessThan(loudest('chirp'));
+  });
+
+  it('has a flock rustle and rush, softer than leaves, and never hiss', () => {
+    for (const [name, take] of all(['flock', 'flockRush'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `${name} ${take}`).toBeGreaterThan(1.5 * pitchOfEnergy(sound('wind'))); // prettier-ignore
+      expect(pitchOfEnergy(x), `${name} ${take}`).toBeLessThan(0.7 * pitchOfEnergy(sound('leaves'))); // prettier-ignore
+    }
+    for (const [name, take] of all(['flockRush'])) {
+      const x = sound(name, take);
+      // It answers at once, but swells: no clap.
+      expect(rms(x.slice(0, 0.2 * SOUND_RATE)), `take ${take}`).toBeGreaterThan(0.05);
+      expect(peak(x.slice(0, 0.01 * SOUND_RATE)), `take ${take}`).toBeLessThan(0.2);
+      // And is soon over.
+      expect(rms(x.slice(SOUND_RATE)), `take ${take}`).toBeLessThan(0.3 * rms(x));
+    }
   });
 
   it('works the rice fields low and soft, without a hiss', () => {

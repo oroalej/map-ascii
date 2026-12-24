@@ -11,10 +11,12 @@ import { SUB } from '../../glyphs/select';
 import { showerGlsl } from '../../life/cloudburst';
 import { CellBit } from '../../life/config';
 import { BRAKE_COLOR } from '../../life/lamps';
+import { skyNoiseGlsl } from '../../life/sky';
 import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
-import { drawingGlsl, letter } from '../drawings';
+import { asVec3, drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
+import { cloudyGlsl, SHADED } from './clouds';
 
 /** What `a_look`'s last number says, over the kinds of ground it goes on (config.ts `CellBit`). */
 export const Flag = {
@@ -34,7 +36,6 @@ export const Flag = {
   beacon: 14,
 } as const;
 
-const vec = (color: readonly number[]) => `vec3(${color.map((c) => c.toFixed(3)).join(', ')})`;
 const bits = CellBit.vehicle | CellBit.person | CellBit.boat | CellBit.bird | CellBit.train;
 
 const subAt = (at: string) =>
@@ -85,6 +86,8 @@ uniform vec2 u_offset;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform float u_rain;          // how hard it rains, 0-1
+uniform vec2 u_meterOrigin;
+uniform vec2 u_meterStep;
 flat out ivec2 v_from;
 flat out vec2 v_place;
 flat out ivec4 v_hidden;
@@ -93,6 +96,10 @@ flat out vec3 v_accent;
 flat out vec3 v_crown;
 flat out int v_flags;
 flat out float v_rain;         // the same where it stands
+flat out float v_clouded;      // how far it is in a cloud's shadow, 0-1
+${cellHashGlsl}
+${skyNoiseGlsl}
+${cloudyGlsl}
 ${shownGlsl}
 ${showerGlsl}
 vec3 unpacked(float color) {
@@ -108,12 +115,14 @@ void main() {
   v_accent = unpacked(a_look.y);
   v_crown = unpacked(a_look.z);
   v_flags = int(a_look.w);
+  vec2 stands = (a_place + 0.5 * a_stamp.zw) * u_box - u_offset;
   v_rain = u_rain;
-  if (u_rain > 0.0) v_rain = max(u_rain, showerAt((a_place + 0.5 * a_stamp.zw) * u_box - u_offset));
+  if (u_rain > 0.0) v_rain = max(u_rain, showerAt(stands));
+  v_clouded = u_cloudDepth * cloudedAt(u_meterOrigin + (stands + u_shift) / u_cell * u_meterStep);
   bool gone = false;
   if ((v_flags & ${Flag.whole}) != 0) {
     // Its middle, or either side of it where that is between two characters.
-    vec2 stands = (a_place + 0.5 * a_stamp.zw) * u_box - u_offset, e = vec2(0.4 * u_box.x, 0.0);
+    vec2 e = vec2(0.4 * u_box.x, 0.0);
     gone = (v_flags & ${CellBit.bird}) == 0 && (shaded(stands - e) || shaded(stands + e) || !shown(${subAt('stands')}, v_flags & ${bits}));
   }
   vec2 at = to + vec2(gl_VertexID & 1, gl_VertexID >> 1) * a_stamp.zw;
@@ -126,7 +135,7 @@ uniform sampler2D u_stamps;
 uniform float u_daylight;
 uniform vec3 u_noonLift;
 uniform float u_time;
-// Clouds and the moon's phase pass over them unnoticed.
+// The moon's phase passes over them unnoticed, and a cloud's shadow is v_clouded.
 const float cloudShade = 1.0;
 const float u_moon = 0.5;
 uniform sampler2D u_hidden;    // which characters are behind somebody else's
@@ -138,10 +147,11 @@ flat in vec3 v_accent;
 flat in vec3 v_crown;
 flat in int v_flags;
 flat in float v_rain;
+flat in float v_clouded;
 ${shownGlsl}
 ${ambientGlsl}
 ${cellHashGlsl}
-const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => vec([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
+const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => asVec3([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
 vec3 beacon(int color) {
   return color == 0 ? v_accent * 0.4 : color == 1 ? vec3(1.0, 0.25, 0.2) : color == 2 ? vec3(0.35, 0.5, 1.0) : vec3(1.0);
 }
@@ -206,15 +216,15 @@ void main() {
     glyph = turn == 0 ? ${letter('|')} : turn == 1 ? ${letter('/')} : turn == 2 ? ${letter('-')} : ${letter('\\')};
     color = vec3(0.62, 0.65, 0.7);
   } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(spot().x + spot().y) * 1.3));
-  else if (role == ${Role.signal}) glow = color = ${vec(TURN_SIGNAL_COLOR)};
-  else if (role == ${Role.brake}) glow = color = ${vec(BRAKE_COLOR.lamp)};
+  else if (role == ${Role.signal}) glow = color = ${asVec3(TURN_SIGNAL_COLOR)};
+  else if (role == ${Role.brake}) glow = color = ${asVec3(BRAKE_COLOR.lamp)};
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.eyes}) glow = color = v_accent;
   else if (role == ${Role.food}) color = served[(v_flags >> ${Flag.beacon}) & 15];
   else if (role == ${Role.clear}) {
     // The road behind a brake lamp, red in the dark.
     if (lamps < 0.4) glyph = ${letter(' ')};
-    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : ${vec(BRAKE_COLOR.lamp)} * 0.7;
+    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
   }
   else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {
@@ -224,7 +234,7 @@ void main() {
     color = front ? vec3(1.0, 0.95, 0.74) : vec3(0.66, 0.1, 0.08);
     if (lit) glow = color * lamps;
     color = front ? mix(v_paint, color, 0.55) : color * 0.7;
-    if ((v_flags & (side == 0 ? ${Flag.left} : ${Flag.right})) != 0) glow = ${vec(TURN_SIGNAL_COLOR)};
+    if ((v_flags & (side == 0 ? ${Flag.left} : ${Flag.right})) != 0) glow = ${asVec3(TURN_SIGNAL_COLOR)};
   }
   if ((v_flags & ${CellBit.vehicle | CellBit.train}) != 0) {
     // What it drives past shines in its glass and its bright edges, there on the ground: it slides
@@ -237,6 +247,7 @@ void main() {
   // At night whatever light falls on the ground there falls on it too, and it never goes black.
   float pool = night * smoothstep(0.06, 0.4, lightOf(seen.rgb));
   vec3 ink = max(mix(daylit(color), color, pool), color * vec3(0.72, 0.74, 0.82));
+  ink *= mix(vec3(1.0), ${asVec3(SHADED.life)}, v_clouded);
   if ((v_flags & ${Flag.candle}) != 0) ink = max(ink, color * mix(vec3(0.7), vec3(1.0, 0.8, 0.5), night));
   seen.a = (v_flags & ${Flag.held}) != 0 ? 1.0 : 0.0;
   put(glyph, max(ink, glow), seen);

@@ -79,7 +79,7 @@ it('has no weeds from afar but those that have dried, and none before the houses
 it('declares what it needs once, however often a shader brings it along', () => {
   const source = cellHashGlsl + skyNoiseGlsl + strawGlsl + patchGlsl;
   expect(source).not.toMatch(/undefined|NaN/);
-  expect(source.match(/skyNoise\(/g)).toHaveLength(6);
+  expect(source.match(/skyNoise\(/g)).toHaveLength(5);
   // A guard opens for each that closes, and each stands on a line of its own.
   expect(strawGlsl.match(/^#ifndef \w+$/gm)).toHaveLength(2);
   expect(strawGlsl.match(/^#endif$/gm)).toHaveLength(2);

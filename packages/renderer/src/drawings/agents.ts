@@ -36,6 +36,7 @@ import type { ProgramInfo } from '../program-info';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import type { Fowl } from '../touch/brood';
+import { cloudUniforms } from './clouds';
 import { drawingUniforms, type Drawing, type DrawingFrame, type Printing } from './frame';
 import {
   gliderOf,
@@ -55,6 +56,7 @@ import {
   eyed,
   facingsOf,
   FACINGS,
+  FLOCKING,
   lamped,
   layered,
   Role,
@@ -1154,7 +1156,17 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     // Down to a mark, the margin round an egret would wipe out the animal it goes with, and that
     // round a bat, or a pigeon among others that peck, those it is with. That of an egret that flies
     // off a back is wider, and would sooner.
-    const { flees, flutters, afoot, head } = agent.bird ?? {};
+    const { flees, flutters, afoot, head, mark: flocking } = agent.bird ?? {};
+    if (flocking) {
+      const { glyph, color } = flocking;
+      const looks = size < 2 ? FLOCKING[glyph] : undefined;
+      if (!looks) return mark(glyph, x, y, color, true);
+      const look = agent.flap % looks.length;
+      const draw = () => artStamp(looks[look]!.map((row) => [row, row.replace(/\S/g, 'G')]));
+      flags |= Flag.bare;
+      add(`flocking${glyph}${look}`, draw, x, y, color, color, color);
+      return;
+    }
     const leaves = species === 'egret' && (flees || flutters);
     const close =
       species === 'bat' ||
@@ -1841,6 +1853,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_noonLift: frame.theme.uniforms.noonLift,
         u_rain: frame.weather.rain,
         ...showerUniforms(frame),
+        ...cloudUniforms(frame),
         // Wrapped, or a shader's own numbers would be too coarse for it.
         u_time: (frame.time ?? 0) % 3600,
       },

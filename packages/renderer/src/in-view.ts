@@ -17,6 +17,7 @@ import { asciiBox } from './ascii';
 import { ASCII, FITS, isFar, TINY, treesShow } from './characters';
 import { classId } from './classes';
 import { groundBits, isAloft, isKite } from './drawings/agents';
+import { cloudDepth } from './drawings/clouds';
 import { made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';
@@ -31,10 +32,11 @@ import type { LngLatBounds } from './life/procession';
 import type { Known, VisibleAgent } from './life/simulate';
 import { puddleAt } from './life/puddles';
 import { leapAt, LEAPS } from './life/rings';
-import { SKY, type Meters } from './life/sky';
+import { shadowAt, SKY, type Meters } from './life/sky';
 import type { ThrongCell } from './life/throng';
 import { clipUtilityLine } from './life/utilities';
 import { VEHICLES } from './life/vehicles';
+import type { Weather } from './passes';
 import type { YearNow } from './life/year';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit } from './raster/tile-space';
@@ -70,6 +72,7 @@ export type Seen =
   | 'corn'
   | 'sugarcane'
   | 'mist'
+  | 'clouds'
   | 'fireworks'
   | 'details'
   | 'standing'
@@ -147,6 +150,10 @@ export type LookFrame = {
   /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
   mist?: number;
   mistOffset?: Meters;
+  /** The clouds over the ground (passes.ts `Weather`), and how bright the day is, 0-1. */
+  clouds?: Required<Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudSeed' | 'cloudOffset'>> & {
+    daylight: number;
+  };
   /** How much of the city's grass is dry, 0-1 (life/year.ts). */
   dry?: number;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
@@ -470,6 +477,24 @@ const water = lies(Ground.water);
  * times at most, for a view that is all water.
  */
 const LYING = { apart: [6, 2.5], most: [48, 48] } as const;
+/** How far apart a cloud's shadow is looked for, m, and how many times at most either way. */
+const SHADES = { apart: 40, most: 24 } as const;
+/** Whether a cloud's shadow lies somewhere in view. */
+function cloudsShow({ camera, read, clouds }: LookFrame): boolean {
+  if (!clouds || !read.ground || cloudDepth(camera, clouds, clouds.daylight) < 0.2) return false;
+  const { cloudCover, cloudOffset, cloudSeed } = clouds;
+  const { meterOrigin: from, meterStep: step } = read.ground;
+  const [across, down] = [read.width, read.height].map((size, i) =>
+    Math.ceil(Math.max(SHADES.apart / Math.abs(step[i]!), size / SHADES.most)),
+  ) as [number, number];
+  for (let row = read.top; row < read.top + read.height; row += down)
+    for (let col = read.left; col < read.left + read.width; col += across) {
+      const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
+      if (shadowAt(at, cloudCover, cloudOffset, cloudSeed) > 0.5) return true;
+    }
+  return false;
+}
+
 /** Whether any of the dawn's mist lies on the water, and thick enough that one takes it for mist. */
 function mistShows({ read, streets, mist = 0, mistOffset = [0, 0] }: LookFrame): boolean {
   if (mist <= 0 || !streets || !read.ground) return false;
@@ -556,6 +581,7 @@ export function lookAround(frame: LookFrame): InView {
         seen.add('fireworks');
     }
   }
+  if (cloudsShow(frame)) seen.add('clouds');
   const { species, year } = frame;
   // A past year's trees are in tiles that show from farther than each tree does.
   const flowering =
@@ -589,7 +615,7 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'stalls',
-  'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'fireworks', 'fireflies',
+  'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
 ]; // prettier-ignore
