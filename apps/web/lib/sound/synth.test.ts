@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { filter } from './dsp';
 import { SHOT_GAIN } from './mix';
 import { MARCH_TEMPO } from './parade';
 import {
@@ -57,6 +58,20 @@ const rms = (x: Float32Array) => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) 
 function pitchOfEnergy(x: Float32Array): number {
   const steps = x.map((v, i) => (i === 0 ? 0 : v - x[i - 1]!));
   return (Math.asin(Math.min(1, rms(steps) / (2 * rms(x)))) * SOUND_RATE) / Math.PI;
+}
+
+/** The share (0-1) of a sound's energy that is over `f` Hz. */
+function over(x: Float32Array, f: number): number {
+  const top = filter(filter(x.slice(), 'high', f, 0.7, false), 'high', f, 0.7, false);
+  return (rms(top) / rms(x)) ** 2;
+}
+
+/** The loudest tenth of a second of any take, as loud as it is played. */
+function loudest(name: ShotName): number {
+  const n = Math.round(SOUND_RATE / 10);
+  const tenths = (x: Float32Array) =>
+    Array.from({ length: Math.floor(x.length / n) }, (_, i) => rms(x.slice(i * n, i * n + n)));
+  return SHOT_GAIN[name] * Math.max(...sounds.get(name)!.flatMap(tenths));
 }
 
 /** The level of one frequency over a stretch of a sound (a single DFT bin). */
@@ -226,20 +241,6 @@ describe('synthesize', () => {
   });
 
   it('keeps bats under every other animal, until they are shooed', () => {
-    /** The loudest tenth of a second of it, as loud as it is played. */
-    const loudest = (name: ShotName) => {
-      const n = Math.round(SOUND_RATE / 10);
-      return Math.max(
-        ...sounds
-          .get(name)!
-          .flatMap((x) =>
-            Array.from({ length: Math.floor(x.length / n) }, (_, i) =>
-              rms(x.slice(i * n, i * n + n)),
-            ),
-          )
-          .map((level) => level * SHOT_GAIN[name]),
-      );
-    };
     const bats = Math.max(loudest('wingsBat'), loudest('batChirp'));
     for (const name of ['frogCroak', 'frogPip', 'wingsSmall', 'egretCroak', 'chirp'] as const)
       expect(loudest(name), name).toBeGreaterThan(bats);
@@ -248,6 +249,84 @@ describe('synthesize', () => {
     expect(loudest('batFlurry')).toBeLessThan(1.3 * loudest('wingsSmall'));
     expect(loudest('batScold')).toBeGreaterThan(2 * loudest('batChirp'));
     expect(loudest('batScold')).toBeLessThan(loudest('chirp'));
+  });
+
+  it('works the rice fields low and soft, without a hiss', () => {
+    /** The highest that the energy of each may lie, Hz: mud and water under dry rice. */
+    const highest = {
+      gate: 500,
+      squelch: 800,
+      seedling: 1000,
+      sweep: 1000,
+      wingsFlock: 1000,
+      gabble: 800,
+      quacks: 1400,
+      sickle: 1800,
+    } as const;
+    for (const [name, take] of all(Object.keys(highest) as (keyof typeof highest)[])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `${name} ${take}`).toBeLessThan(highest[name]);
+      expect(over(x, 5000), `${name} ${take}`).toBeLessThan(0.005);
+      expect(over(x, 3000), `${name} ${take}`).toBeLessThan(0.05);
+    }
+    // Cut straw is the driest of them, and still duller than what the old stand-in was.
+    for (const [name, take] of all(['sickle']))
+      expect(pitchOfEnergy(sound(name, take))).toBeGreaterThan(1.3 * pitchOfEnergy(sound('sweep')));
+    expect(over(sound('grains'), 5000)).toBeGreaterThan(0.2);
+    for (const name of ['gate', 'squelch', 'seedling', 'sickle', 'sweep'] as const) {
+      expect(loudest(name), name).toBeLessThan(1.3 * loudest('quack'));
+      expect(loudest(name), name).toBeGreaterThan(0.3 * loudest('quack'));
+    }
+    expect(loudest('seedling')).toBeLessThan(loudest('squelch'));
+  });
+
+  it('lets water into a paddy with a knock and a gurgle, and draws palay stroke by stroke', () => {
+    /** How loud each 50 ms of it is. */
+    const course = (x: Float32Array) => {
+      const n = Math.round(SOUND_RATE / 20);
+      return Array.from({ length: Math.floor(x.length / n) }, (_, i) =>
+        rms(x.slice(i * n, i * n + n)),
+      );
+    };
+    const between = (x: Float32Array, from: number, to: number) =>
+      rms(x.slice(from * SOUND_RATE, to * SOUND_RATE));
+    for (const [name, take] of all(['gate'])) {
+      const x = sound(name, take);
+      // It gurgles on for a second or two, well under the knock, and then runs in silence.
+      expect(Math.max(...course(x).slice(0, 8)), `take ${take}`).toBeGreaterThan(
+        1.5 * between(x, 0.6, 1.4),
+      );
+      expect(between(x, 0.6, 1.4), `take ${take}`).toBeGreaterThan(0.04);
+      expect(between(x, 1.9, 2.3), `take ${take}`).toBeLessThan(0.6 * between(x, 0.6, 1.4));
+    }
+    const strokes = sounds.get('sweep')!.map((x) => {
+      const loud = course(x).map((level) => level > 0.03);
+      return loud.filter((on, i) => on && !loud[i - 1]).length;
+    });
+    expect(strokes).toEqual([2, 3, 2]);
+  });
+
+  it('scatters a flock of ducks that thins out, each at its own pitch, and keeps the quack it had', () => {
+    for (const [name, take] of all(['quacks'])) {
+      const x = sound(name, take);
+      const part = (from: number, to: number) => rms(x.slice(from * SOUND_RATE, to * SOUND_RATE));
+      expect(part(0, 0.4), `take ${take}`).toBeGreaterThan(1.7 * part(0.4, 0.8));
+      expect(part(0.4, 0.8), `take ${take}`).toBeGreaterThan(2 * part(0.8, 1.2));
+    }
+    // A flock that feeds mutters lower than one duck that has something to say.
+    for (const [name, take] of all(['gabble']))
+      expect(pitchOfEnergy(sound(name, take))).toBeLessThan(0.6 * pitchOfEnergy(sound('quack')));
+  });
+
+  it('blurs the wings of a flock into one whirr that swells and is carried off', () => {
+    for (const [name, take] of all(['wingsFlock'])) {
+      const x = sound(name, take);
+      const part = (from: number, to: number) => rms(x.slice(from * SOUND_RATE, to * SOUND_RATE));
+      expect(part(0, 0.06), `take ${take}`).toBeLessThan(0.5 * part(0.3, 0.6));
+      expect(part(1, 1.3), `take ${take}`).toBeLessThan(0.5 * part(0.3, 0.6));
+      // Lower than one bird that passes close by.
+      expect(pitchOfEnergy(x)).toBeLessThan(0.8 * pitchOfEnergy(sound('wingsSmall')));
+    }
   });
 
   it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {

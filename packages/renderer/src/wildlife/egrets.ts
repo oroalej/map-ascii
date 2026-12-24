@@ -465,7 +465,7 @@ function keep(party: Party, clock: number, stays: boolean) {
 const NOBODY: Wild = {};
 
 export class Egrets implements Troop {
-  /** By the `inspectionId` of who leads the animal; one without egrets has none in its party. */
+  /** By the `drawSeed` or `inspectionId` of who leads the animal; one without egrets has none in its party. */
   private parties = new Map<number, Party>();
   private clock = -Infinity;
   private fair = true;
@@ -506,7 +506,8 @@ export class Egrets implements Troop {
     agents.forEach((agent, index) => {
       const { vehicle } = agent;
       if (vehicle !== 'carabao' && vehicle !== 'hand-tractor') return;
-      const { kind, inspectionId: id, ahead } = agent;
+      // One that pulls a plow through the paddies (fields/crews/till.ts) has only its seed.
+      const { kind, inspectionId, drawSeed: id = inspectionId, ahead } = agent;
       if (kind !== 'person' || id === undefined || !ahead) return;
       const party = parties.get(id) ?? this.meet(id, agent, vehicle, scene, nowOf);
       const [x, y] = party.to([agent.lng, agent.lat]);
