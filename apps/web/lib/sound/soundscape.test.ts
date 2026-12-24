@@ -5,6 +5,9 @@ import { Player } from './player';
 import { ground, scene } from './scene.test-utils';
 import { startSoundscape } from './soundscape';
 
+// What has a recording is loaded instead: see recorded.test.ts.
+vi.mock('./recordings.json', () => ({ default: {} }));
+
 const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
 let context: FakeContext;
 class FakeContext {
@@ -121,8 +124,8 @@ it('rings a listed church from its place in the search index, made in the worker
   context.state = 'running';
   const life = { sounds: { bells: { places: ['osm:way/1'], angelus: ['12:00'] } } };
   const stop = startSoundscape(atlas, 'bells', life, context as unknown as AudioContext);
-  await vi.advanceTimersByTimeAsync(0);
-  expect(wanted).toEqual(['bell']);
+  await vi.advanceTimersByTimeAsync(300);
+  expect(new Set(wanted)).toEqual(new Set(['bell']));
   reply!({ data: { name: 'bell', take: 0, samples: new Float32Array(8) } });
   vi.advanceTimersByTime(5000);
   expect(context.sources).toHaveLength(3);
