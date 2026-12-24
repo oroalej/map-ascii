@@ -319,20 +319,28 @@ function blessing(scene: Scene, yard: Yard, alley: Alley) {
 }
 
 /** The stands: how far apart and from the middle of the alley, and how large, m. */
-const STANDS = { count: 8, first: 5, apart: 4.2, aside: 2.7, size: [2.4, 1.3] } as const;
+const STANDS = { count: 8, first: 5, apart: 4.6, aside: 3.4, size: [4, 2.7] } as const;
 const STAND: Plan = {
-  glyphs: ['%@%&%@%&', "''''||''"],
-  parts: ['wyrvpwyr', 'cccccccc'],
-  inks: { w: 0xffffff, y: 0xffd23e, r: 0xff5148, v: 0xc88cf2, p: 0xff8fb4, c: 0xfff0c4 },
+  glyphs: ['========', '%@%&%@%&', "'*''*''*"],
+  parts: ['tttttttt', 'wyrvpwyr', 'cccccccc'],
+  inks: {
+    t: 0xe8604a,
+    w: 0xffffff,
+    y: 0xffd23e,
+    r: 0xff5148,
+    v: 0xc88cf2,
+    p: 0xff8fb4,
+    c: 0xffd070,
+  },
 };
-export type Stand = { x: number; y: number; angle: number; own: number };
+export type Stand = { x: number; y: number; own: number };
 /** Where on a yard the stands are, in its meters. */
 export function standsOf(yard: Yard, alley: Alley): Stand[] {
   const count = Math.min(STANDS.count, 2 * Math.floor(alley.length / 14));
   return Array.from({ length: count }, (_, k) => {
     const side = k & 1 ? 1 : -1;
     const at = along(alley, STANDS.first + (k >> 1) * STANDS.apart, side * STANDS.aside);
-    return { x: at.x, y: at.y, angle: Math.atan2(at.dy, at.dx), own: yard.own + k * 37 };
+    return { x: at.x, y: at.y, own: yard.own + k * 37 };
   });
 }
 
@@ -341,13 +349,14 @@ function stands(scene: Scene, yard: Yard, alley: Alley) {
   const { stage, hour } = scene;
   if (stage.wide > THINGS || (hour.minutes < 5 * 60 && hour.night > 0.5)) return;
   const [ox, oy] = stage.spot([yard.at[0], yard.at[1]]);
-  for (const { x, y, angle, own } of standsOf(yard, alley)) {
+  for (const { x, y, own } of standsOf(yard, alley)) {
     const [px, py] = [ox + x, oy + y];
     if (!stage.sees(px, py, 4)) continue;
     stage.glow(px, py, 4.6, LAMP, 0.5 * hour.night);
     const lit = Object.fromEntries(Object.entries(STAND.inks).map(([part, ink]) => [part, mix(ink, 0x402810, 0.25 * hour.night)])); // prettier-ignore
-    stage.plan({ ...STAND, inks: lit }, px, py, STANDS.size, angle, On.lit);
-    const out = Math.max(1.3, 1.5 * stage.tall) * (own & 1 ? 1 : -1);
+    // Level, whichever way the alley runs: turned, its rows would fall apart.
+    stage.plan({ ...STAND, inks: lit }, px, py, STANDS.size, 0, On.lit);
+    const out = 2 + 0.6 * stage.tall;
     soul(scene, px, py + out, own, { ink: 0x92d6a4 });
   }
   // Beside them the police and the nurses have a tent each.
