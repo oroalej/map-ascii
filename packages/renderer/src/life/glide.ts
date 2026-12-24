@@ -338,12 +338,13 @@ export class Glide {
   }
 
   /**
-   * What else of `moved` is somewhere: its speed and wake, a kite's hand, those who walk in it, a
-   * rope's points.
+   * What else of `moved` is somewhere: its speed and wake, how far they are with their work, a kite's
+   * hand, those who walk in it, a rope's points.
    */
   private along(moved: Eased, next: VisibleAgent) {
-    for (const key of ['speed', 'wake'] as const) {
+    for (const key of ['speed', 'wake', 'worked'] as const) {
       const [from, to] = [moved[key], next[key]];
+      if (key === 'worked' && moved.work !== next.work) continue;
       if (from !== undefined && to !== undefined && from !== to)
         this.parts.push((share) => (moved[key] = between(from, to, share)));
     }

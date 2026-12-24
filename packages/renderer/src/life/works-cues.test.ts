@@ -116,6 +116,12 @@ describe('what people at the street works say', () => {
     expect(later.agents[0]).not.toHaveProperty('emoji');
   });
 
+  it('is not that they are nearly done while the roller comes in and nobody works yet', () => {
+    const roller = thing(9, { kind: 'vehicle', vehicle: 'roller' });
+    const all = bubbles(cuesOf(), (clock) => frameOf(clock, [worker(1), roller]));
+    expect(whats(all)).not.toContain('nearly-done');
+  });
+
   it('is about a train before it is there, and then children only wave', () => {
     const comes = 12;
     const all = bubbles(cuesOf(), (clock) =>
