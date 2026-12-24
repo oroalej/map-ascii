@@ -571,6 +571,8 @@ export type AtlasEventMap = {
   lightschange: boolean;
   /** It began or stopped to rain from a shower that passes by itself, on a live wind. */
   showerchange: boolean;
+  /** It is dark enough for the flashlight now, or no longer. */
+  darkchange: boolean;
   /** Hardware packed inside the viewport, independent of Life and illumination. */
   fixtureschange: FixtureVisibility;
   seasonchange: SeasonState | null;
@@ -691,6 +693,8 @@ export type Atlas = {
   getSeason(): SeasonState | null;
   /** Whether a shower that came by itself is raining on the map (`showerchange`). */
   isShowering(): boolean;
+  /** Whether it is dark enough on the map for the flashlight to shine (`darkchange`). */
+  isDark(): boolean;
   /**
    * Play a procession from its start as a time-lapse. False when it isn't one of the city's or
    * the life layer is off.
@@ -2640,6 +2644,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   // The time of day the map is lit for (life/sun.ts) and how much traffic is out
   // (life/config.ts), worked out again every `SUN_MS`.
   let daylight = 1;
+  /** Whether the flashlight has half its strength or more by now. */
+  const nightCame = () => daylight < 0.35;
   /** How much moonlight falls (life/moon.ts), 0–1. */
   let moon = 0;
   let cover = 0;
@@ -2918,7 +2924,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       Math.abs((nextSun?.altitude ?? 0) - (sun?.altitude ?? 0)) > 0.01 ||
       !nextSun !== !sun
     ) {
+      const dark = nightCame();
       daylight = next;
+      if (nightCame() !== dark) emit('darkchange', !dark);
       power?.dawn(daylight);
       moon = nextMoon;
       cover = nextCover;
@@ -5042,6 +5050,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     getLife: () => ({ ...life }),
     getSeason: () => seasonSnapshot,
     isShowering: () => !!shower?.rain,
+    isDark: nightCame,
     setEmergency(data) {
       emergency = data;
       if (inPast()) return;

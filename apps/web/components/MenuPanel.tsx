@@ -141,6 +141,16 @@ function QualityControl() {
   );
 }
 
+/** Whether it is dark on the map. */
+function useDark() {
+  const atlas = useAtlasInstance((s) => s.atlas);
+  return useSyncExternalStore(
+    (change) => atlas?.on('darkchange', change) ?? (() => {}),
+    () => atlas?.isDark() ?? true,
+    () => true,
+  );
+}
+
 /** The readouts and the light of the map itself, and the link to it. */
 function MapToggles() {
   const noteId = useId();
@@ -148,11 +158,15 @@ function MapToggles() {
   const flashlight = useFlashlightStore((s) => s.enabled);
   const near = useAtlasStore((s) => flashlightNear(s.camera?.zoom));
   const mouse = useMouse();
+  const dark = useDark();
+  const usable = mouse && near;
   const note = !mouse
     ? 'The flashlight needs a mouse.'
     : !near
       ? `Zoom in to z ${FLASHLIGHT_ZOOM} for the flashlight.`
-      : undefined;
+      : flashlight && !dark
+        ? `The flashlight shines after dark, for example at ${TIME_LABELS.night}.`
+        : undefined;
   return (
     <>
       <div className={styles.toggles}>
@@ -165,7 +179,7 @@ function MapToggles() {
         <Toggle
           label="Flashlight"
           on={flashlight}
-          disabled={note !== undefined}
+          disabled={!usable}
           title="After dark your mouse lights up the street"
           describedBy={note && noteId}
           shortcut="F"

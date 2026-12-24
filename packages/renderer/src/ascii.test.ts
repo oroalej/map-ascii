@@ -290,8 +290,18 @@ it('lights the printed characters with the flashlight, and picks none anew for i
   });
 });
 
+it('prints what is thin with heavier characters in the light, and keeps every other', () => {
+  const [, count, codes] = /const int HEAVIER\[(\d+)\] = int\[\1\]\(([^)]+)\)/.exec(asciiFragment)!;
+  const heavier = codes!.split(', ').map((code) => LETTERS[Number(code)]!);
+  expect([Number(count), heavier.length]).toEqual([LETTERS.length, LETTERS.length]);
+  const lit = (letters: string) => [...letters].map((c) => heavier[LETTERS.indexOf(c)]).join('');
+  expect(lit(' .,:"')).toBe(':+v*w');
+  // The lines of streets and roofs, crowns, vehicles and people.
+  expect(lit('/\\|_-=#%&@o[]()~')).toBe('/\\|_-=#%&@o[]()~');
+});
+
 it('shows no grain in the light in a gap that a drawing leaves on purpose', () => {
-  expect(asciiFragment).toContain('(glyph & 127) == 0 && lit > 0.5 && peakOf(pick.rgb) > 0.0');
+  expect(asciiFragment).toContain('lit > 0.5 && peakOf(pick.rgb) > 0.0) glyph =');
   // They have those in black: beside bars, ties and alleys, between sheets, and in a crown's shade.
   const black = `glyph == ${LETTERS.indexOf(' ')} ? vec3(0.0) : `;
   expect(markFragment).toContain(`inked = ${black}ink;`);
