@@ -148,6 +148,34 @@ describe('parade', () => {
     expect(part.draws!(walker, now)).toBe(false);
   });
 
+  it('says something to every click, and now and then somebody at the rope does', () => {
+    const [block, band] = [blocks[3]!, bands[1]!];
+    const said = (s: number, off = 0) => {
+      const part = parade();
+      part.tap!(click(s, off), now);
+      return part.bubbles!({ ...now, time: now.time + 1 }).map((bubble) => ('mood' in bubble ? bubble.mood : bubble.topic)); // prettier-ignore
+    };
+    expect(said(head - block.back - 5)).toEqual(['salute']);
+    expect(said(head - band.back - 15)).toEqual(['parade', 'music']);
+    expect(said(head - block.back, 8)).toEqual(['festive', 'parade']);
+    const [west, south] = place(head - 200, DOWN + 60);
+    const [east, north] = place(head - 80, DOWN - 60);
+    const part = parade();
+    const own = Array.from({ length: 120 }, (_, time) =>
+      part.bubbles!({ ...now, time, bounds: [west, south, east, north] }),
+    );
+    expect(own.every((some) => some.length <= 1)).toBe(true);
+    const ids = new Set(own.flat().map(({ id }) => id));
+    expect(ids.size).toBeGreaterThan(5);
+    for (const { at: where } of own.flat()) {
+      expect(where[0]).toBeGreaterThan(west);
+      expect(where[0]).toBeLessThan(east);
+    }
+    // Nobody calls out in a street that it has not come to.
+    const early = at(progressAt(300), { bounds: [west, south, east, north] });
+    for (let time = 0; time < 60; time++) expect(part.bubbles!({ ...early, time })).toEqual([]);
+  });
+
   it('is heard where it goes: one drummed cadence, the large flag, and a whistle to each band', () => {
     const part = parade();
     const all = part.sounds!(now);

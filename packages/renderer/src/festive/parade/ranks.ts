@@ -45,8 +45,8 @@ function saluted(age: number | undefined, share: number) {
 }
 
 /** How far ahead of the first rank the officer goes, and who carries the guidon, m. */
-const OFFICER = 3.6,
-  GUIDON = 5.6;
+export const OFFICER = 3.6;
+const GUIDON = 5.6;
 
 /**
  * One contingent whose first rank is `front` m along. `age`: how long ago it was told to salute, s.

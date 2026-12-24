@@ -3,15 +3,17 @@
  * the street kept free for them. Where each of them is comes from the formation that the simulation
  * has too (life/formation-layout.ts); those of its bands and colors whom it simulates are drawn here.
  */
-import { localMetricProjection, type StreetRoute } from '@atlas/shared';
+import type { StreetRoute } from '@atlas/shared';
 import { formationLayout } from '../life/formation-layout';
 import { band, FANFARE } from './parade/band';
 import { banner, DIP, guard } from './parade/flags';
 import { float } from './parade/floats';
-import { contingent, SALUTE } from './parade/ranks';
+import { contingent, OFFICER, SALUTE } from './parade/ranks';
 import { confetti, isOver, lane, stand, strings, type Burst, type Cheer } from './parade/street';
+import { Talk } from './parade/talk';
 import { lineOf, tracker } from './parade/track';
-import type { FestiveFrame, FestiveSound, Festivity, LngLat } from './types';
+import { nearest, placeOn, viewOn } from './parade/where';
+import type { FestiveFrame, FestiveSound, Festivity } from './types';
 
 export type ParadeSound = 'parade-cadence' | 'parade-flags' | 'parade-whistle';
 /** A band strikes up, a contingent salutes, the flags dip, a float throws flowers, the crowd cheers. */
@@ -43,6 +45,7 @@ export function parade(): Festivity {
   let answers = new Map<string, number>();
   let cheers: Cheer[] = [];
   let shown = new Set<ParadeSeen>();
+  const talk = new Talk();
   const of = ({ event }: FestiveFrame) =>
     event?.route.kind === 'parade' ? { ...event, route: event.route as StreetRoute } : undefined;
 
@@ -106,7 +109,10 @@ export function parade(): Festivity {
       const { time } = frame;
       const { s, off, half } = nearest(route, at);
       const layout = formationLayout(route);
-      const back = layout.head(progress) - s;
+      const front = layout.head(progress);
+      const back = front - s;
+      /** Whoever is at the rope across from it feels something too. */
+      const beside = () => placeOn(route, s + 4, half + 2);
       const answer = (part: Part, index: number) => answers.set(`${part}${index}`, time);
       const within = (part: { back: number; length: number }, before = 1, after = 1) =>
         back > part.back - before && back < part.back + part.length + after;
@@ -114,27 +120,35 @@ export function parade(): Festivity {
         const played = layout.bands.find((part) => within(part));
         if (played) {
           answer('band', played.index);
+          talk.say(at, time, { mood: 'music' });
+          talk.say(beside(), time + 0.9, { topic: 'parade' });
           return 'parade-fanfare';
         }
         if (layout.flags.some((flag) => back > -5 && back < flag.back + flag.length + 1)) {
           answer('colors', 0);
+          talk.say(beside(), time, { mood: 'moved' });
           return 'parade-colors';
         }
         const thrown = layout.floats.find((part) => within(part));
         if (thrown) {
           answer('float', thrown.index);
+          talk.say(at, time, { mood: 'wave' });
+          talk.say(beside(), time + 0.9, { mood: 'love' });
           return 'parade-flowers';
         }
         // Its officer and guidon go before it.
         const told = layout.blocks.find((block) => within(block, 7));
         if (told) {
           answer('block', told.index);
+          talk.say(placeOn(route, front - told.back + OFFICER), time, { topic: 'salute' });
           return 'parade-salute';
         }
         return undefined;
       }
       if (off > half + CROWD) return undefined;
       cheers.push({ s, from: time });
+      talk.say(at, time, { topic: 'parade' });
+      talk.say(placeOn(route, s - 9, half + 2), time + 0.6, { mood: 'festive' });
       return 'parade-cheer';
     },
 
@@ -157,7 +171,7 @@ export function parade(): Festivity {
       const drums = blocks.filter(
         ({ index, back }) => index % DRUMMED === 1 && front > back && front - back < end,
       );
-      const near = nearest(route, middleOf(frame.bounds)).s;
+      const near = viewOn(route, frame.bounds).s;
       const far = ({ back }: { back: number }) => Math.abs(front - back - near);
       const drummed = drums.sort((a, b) => far(a) - far(b))[0];
       if (drummed) add('parade-cadence', drummed.back);
@@ -170,44 +184,20 @@ export function parade(): Festivity {
       return out;
     },
 
+    bubbles(frame) {
+      const event = of(frame);
+      if (!event) return [];
+      const { head, tail } = formationLayout(event.route);
+      const front = head(event.progress);
+      return talk.bubbles(frame, event.route, front, front - tail);
+    },
+
     seen: () => [...shown],
     clear() {
+      talk.clear();
       answers = new Map();
       cheers = [];
       shown = new Set();
     },
   };
-}
-
-const middleOf = ([west, south, east, north]: FestiveFrame['bounds']): LngLat => [
-  (west + east) / 2,
-  (south + north) / 2,
-];
-
-const frames = new WeakMap<StreetRoute, ReturnType<typeof localMetricProjection>>();
-function frameOf(route: StreetRoute) {
-  let frame = frames.get(route);
-  if (!frame) frames.set(route, (frame = localMetricProjection(route.route[0]!)));
-  return frame;
-}
-function placeOn(route: StreetRoute, s: number): LngLat {
-  const { x, y } = lineOf(route).at(s);
-  return frameOf(route).from([x, y]);
-}
-
-/** How far along a route a place is, how far off its line, and how far its edge is there, m. */
-function nearest(route: StreetRoute, at: LngLat) {
-  const [x, y] = frameOf(route).to([at[0], at[1]]);
-  const { points, along } = lineOf(route);
-  let best = { s: 0, off: Infinity, half: 0 };
-  for (let i = 1; i < points.length; i++) {
-    const [[ax, ay], [bx, by]] = [points[i - 1]!, points[i]!];
-    const [dx, dy] = [bx - ax, by - ay];
-    const long = dx * dx + dy * dy;
-    if (!long) continue;
-    const share = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / long));
-    const off = Math.hypot(ax + dx * share - x, ay + dy * share - y);
-    if (off < best.off) best = { s: along[i - 1]! + share * Math.sqrt(long), off, half: route.segments[i - 1]!.width_m / 2 }; // prettier-ignore
-  }
-  return best;
 }
