@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 420 entries: 308 short, fictional ordinary scenes in 15 categories (136 one-speaker utterances and 172 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 650 entries: 538 short, fictional ordinary scenes in 18 categories (264 one-speaker utterances and 274 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -129,3 +129,13 @@ The owner saw "Sobra na ining traffic!" and asked for a recheck: "Some of them a
 
 - Words that both languages have stay: salamat, kumusta, tubig, gutom, init, tapos, naman (again), kaya, sige, gusto, sayang, tama, ingat and others. Most were looked up in Mintz's dictionary; the rest are the checkers' own knowledge.
 - Least certain, and first to ask a Naga speaker about: "lunadan" for a ride one waits for, "labi" for too much change, "suba" for a joke, "nanggad" in "Ika nanggad!", "kalag" for a ghost, "silyab" for a twinkle, and "tabi" everywhere that people may say "po".
+
+## Longer talks, answers, times, routes and characters (2026-12-24)
+
+The owner chose six improvements: longer talks, people who answer each other, lines that know the time, jeepneys that call their route, personalities, and more places to talk about. 230 entries were added (64 talks of four to six lines, 66 lines for an hour, weekday, month or season, 52 about markets, churches, schools and the river, 48 for one kind of character) and 66 sets of short words (31 answers to a mood, 18 for a character, 17 for the ends of a route). The place names that every jeepney and bus could call before are now only called on their own route.
+
+- All of it is original and fictional, and was checked by a second reader against the rules above. That reader changed 74 lines and could look up about half of the doubtful words in Mintz's dictionary.
+- The lines about Ina, prayers and the graves are the first to show to a Naga speaker: "pamibi" and "bantayan mo tabi" are not confirmed.
+- Also not confirmed: "uring" (charcoal), "maasgad" (salty), "natok" (coconut milk), "gamgam" (bird), "orog na" (especially), "tig-init" (hot season), "inulakitan" (caught it from you), "tukdoan" (teach), "ipapabakal" (will sell), "tinubigan" (watered).
+- "Daa" is what others say, "daw" is only for wondering or for asking gently.
+- The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.

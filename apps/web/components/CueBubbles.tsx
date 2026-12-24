@@ -141,7 +141,10 @@ export function CueBubbles({
         const node = bubble(cue.id, 'emoji', `${cue.mood}/${spoken}`, () =>
           voice.feels(cue, spoken),
         );
-        if (node) node.dataset.emojiMood = cue.mood;
+        if (!node) continue;
+        node.dataset.emojiMood = cue.mood;
+        // Whoever answers takes a moment to notice.
+        if (cue.to) node.dataset.answers = cue.to;
       }
       const now = performance.now();
       if (now - lastMeasure >= 200) {

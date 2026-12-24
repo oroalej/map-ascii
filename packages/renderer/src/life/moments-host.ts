@@ -14,8 +14,15 @@ import { FIGURE_SIZE_M, figureFit, type PersonPose } from './people';
 import { headingTurn } from './walking';
 import { walkerKind } from './walker-kinds';
 import type { Gatherer, LifeEnv, Mover, Stall, TileLife } from './simulate';
-import { LIFE_SITE_KINDS, type DialogueChoice, type GreetingPeriods } from '@atlas/shared';
-import type { DialogueMemory } from './dialogue';
+import {
+  LIFE_SITE_KINDS,
+  traitOf,
+  type DialogueAnchor,
+  type DialogueChoice,
+  type GreetingPeriods,
+} from '@atlas/shared';
+import { dialogueDay, type DialogueMemory } from './dialogue';
+import { nearbyAnchors } from './nearby-anchors';
 import { SceneSpeechHost } from './scene-speech-host';
 
 type Owner = Mover | Gatherer;
@@ -119,6 +126,10 @@ export class MomentHost {
           kind: 'plaza',
         });
       }
+    const talkedOf = new Set<DialogueAnchor | undefined>(
+      options.dialogue?.map((entry) => entry.conditions?.anchor),
+    );
+    this.anchors.push(...nearbyAnchors(geo, tile.perMeter, (kind) => talkedOf.has(kind)));
   }
   private refresh(near?: (x: number, y: number) => boolean) {
     const out = this.candidates;
@@ -137,6 +148,7 @@ export class MomentHost {
           hx: 0,
           hy: 0,
           figure: walker.figure,
+          trait: traitOf(owner.rank),
           idle: false,
         };
         this.actors.set(owner, actor);
@@ -337,6 +349,7 @@ export class MomentHost {
       minutes: env?.minutes,
       wind: env?.wind?.strength,
       clock: env?.clock,
+      day: dialogueDay(env),
       reserved: this.scenes.foregroundSize,
       sceneChecks,
       perMeter: tile.perMeter,

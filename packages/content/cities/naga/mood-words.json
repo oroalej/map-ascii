@@ -3510,46 +3510,6 @@
       "rides": ["jeepney"],
       "lines": [
         {
-          "bcl": "Centro! Centro!",
-          "en": "Centro! Centro!",
-          "fil": "Centro! Centro!"
-        },
-        {
-          "bcl": "Pacol! Pacol!",
-          "en": "Pacol! Pacol!",
-          "fil": "Pacol! Pacol!"
-        },
-        {
-          "bcl": "Carolina! Panicuason!",
-          "en": "Carolina! Panicuason!",
-          "fil": "Carolina! Panicuason!"
-        },
-        {
-          "bcl": "San Felipe! San Felipe!",
-          "en": "San Felipe! San Felipe!",
-          "fil": "San Felipe! San Felipe!"
-        },
-        {
-          "bcl": "Cararayan! San Isidro!",
-          "en": "Cararayan! San Isidro!",
-          "fil": "Cararayan! San Isidro!"
-        },
-        {
-          "bcl": "Del Rosario! Centro!",
-          "en": "Del Rosario! Centro!",
-          "fil": "Del Rosario! Centro!"
-        },
-        {
-          "bcl": "Canaman! Magarao!",
-          "en": "Canaman! Magarao!",
-          "fil": "Canaman! Magarao!"
-        },
-        {
-          "bcl": "Calabanga! Calabanga!",
-          "en": "Calabanga! Calabanga!",
-          "fil": "Calabanga! Calabanga!"
-        },
-        {
           "bcl": "Igwa pang lugar!",
           "en": "There's still room!",
           "fil": "May lugar pa!"
@@ -3633,16 +3593,6 @@
       "subjects": ["driver"],
       "rides": ["bus"],
       "lines": [
-        {
-          "bcl": "Daet! Daet!",
-          "en": "Daet! Daet!",
-          "fil": "Daet! Daet!"
-        },
-        {
-          "bcl": "Iriga! Legazpi!",
-          "en": "Iriga! Legazpi!",
-          "fil": "Iriga! Legazpi!"
-        },
         {
           "bcl": "Igwa pang tukawan!",
           "en": "Seats still left!",
@@ -4846,6 +4796,2392 @@
           "bcl": "Tiw-tiw! May tawo!",
           "en": "Tweet! A person!",
           "fil": "Tiw-tiw! May tao!"
+        }
+      ]
+    },
+    {
+      "moods": ["curious"],
+      "subjects": ["person"],
+      "to": ["sneeze"],
+      "lines": [
+        {
+          "bcl": "May sipon ka?",
+          "en": "Got a cold?",
+          "fil": "May sipon ka ba?"
+        },
+        {
+          "bcl": "Uy, okey ka sana?",
+          "en": "Hey, are you okay?",
+          "fil": "Uy, okay ka lang?"
+        },
+        {
+          "bcl": "Nauranan ka?",
+          "en": "Did you get rained on?",
+          "fil": "Naulanan ka ba?"
+        },
+        {
+          "bcl": "Igwa kang panyo?",
+          "en": "Do you have a hanky?",
+          "fil": "May panyo ka ba?"
+        },
+        {
+          "bcl": "Kulang ka sa turog?",
+          "en": "Not enough sleep?",
+          "fil": "Kulang ka ba sa tulog?"
+        },
+        {
+          "bcl": "Saro pa daw?",
+          "en": "Is there another one coming?",
+          "fil": "May kasunod pa ba?"
+        }
+      ]
+    },
+    {
+      "moods": ["relaxed"],
+      "subjects": ["person"],
+      "to": ["tired"],
+      "lines": [
+        {
+          "bcl": "Pahingalo ka nguna!",
+          "en": "Rest first!",
+          "fil": "Magpahinga ka muna!"
+        },
+        {
+          "bcl": "Tukaw ka nguna digdi.",
+          "en": "Sit here for a bit.",
+          "fil": "Maupo ka muna rito."
+        },
+        {
+          "bcl": "Dai ka magdali.",
+          "en": "Don't rush.",
+          "fil": "Huwag kang magmadali."
+        },
+        {
+          "bcl": "Tubig nguna, dangan lakaw.",
+          "en": "Water first, then walk.",
+          "fil": "Tubig muna, saka lakad."
+        },
+        {
+          "bcl": "Sa aga na iyan!",
+          "en": "Leave it for tomorrow!",
+          "fil": "Bukas na iyan!"
+        },
+        {
+          "bcl": "Puli ka na, turog na.",
+          "en": "Go home, get some sleep.",
+          "fil": "Uwi ka na, tulog na."
+        },
+        {
+          "bcl": "Marhay an pahingalo.",
+          "en": "Rest is a good thing.",
+          "fil": "Mabuti ang pahinga."
+        }
+      ]
+    },
+    {
+      "moods": ["yummy"],
+      "subjects": ["person"],
+      "to": ["hungry"],
+      "lines": [
+        {
+          "bcl": "Madya, kakan kita!",
+          "en": "Come, let's eat!",
+          "fil": "Halika, kain tayo!"
+        },
+        {
+          "bcl": "Igwa akong tinapay!",
+          "en": "I've got bread!",
+          "fil": "May tinapay ako!"
+        },
+        {
+          "bcl": "Kinalas kita?",
+          "en": "How about some kinalas?",
+          "fil": "Kinalas tayo?"
+        },
+        {
+          "bcl": "Pancit kita, dali!",
+          "en": "Let's get pancit, quick!",
+          "fil": "Pansit tayo, dali!"
+        },
+        {
+          "bcl": "Gutom man ako, madya!",
+          "en": "I'm hungry too, come on!",
+          "fil": "Gutom din ako, tara!"
+        },
+        {
+          "bcl": "May masiram duman!",
+          "en": "There's good food over there!",
+          "fil": "May masarap doon!"
+        },
+        {
+          "bcl": "Saro saimo, saro sako!",
+          "en": "One for you, one for me!",
+          "fil": "Isa sa iyo, isa sa akin!"
+        },
+        {
+          "bcl": "Basta kakan, maiba ako!",
+          "en": "If it's food, I'm in!",
+          "fil": "Basta kain, sama ako!"
+        }
+      ]
+    },
+    {
+      "moods": ["cool"],
+      "subjects": ["person"],
+      "to": ["hot", "melting"],
+      "lines": [
+        {
+          "bcl": "Inom nguna nin tubig.",
+          "en": "Drink some water first.",
+          "fil": "Uminom ka muna ng tubig."
+        },
+        {
+          "bcl": "Digdi sa lindong, presko!",
+          "en": "Cool here in the shade!",
+          "fil": "Dito sa lilim, presko!"
+        },
+        {
+          "bcl": "Ice candy kita?",
+          "en": "How about ice candy?",
+          "fil": "Ice candy tayo?"
+        },
+        {
+          "bcl": "Relaks, saldang sana iyan.",
+          "en": "Relax, it's only the sun.",
+          "fil": "Relaks, araw lang iyan."
+        },
+        {
+          "bcl": "Halo-halo an simbag diyan!",
+          "en": "Halo-halo is the answer!",
+          "fil": "Halo-halo ang sagot diyan!"
+        },
+        {
+          "bcl": "O, an pamaypay ko.",
+          "en": "Here, use my fan.",
+          "fil": "O, heto ang pamaypay ko."
+        },
+        {
+          "bcl": "Dai ka matunaw, ha!",
+          "en": "Don't melt on me, okay!",
+          "fil": "Huwag kang matunaw, ha!"
+        }
+      ]
+    },
+    {
+      "moods": ["laugh"],
+      "subjects": ["person"],
+      "to": ["scared"],
+      "lines": [
+        {
+          "bcl": "Haha, mayo man iyan!",
+          "en": "Haha, it's nothing!",
+          "fil": "Haha, wala lang iyan!"
+        },
+        {
+          "bcl": "Kino sana idto, haha!",
+          "en": "Just a mouse, haha!",
+          "fil": "Daga lang iyon, haha!"
+        },
+        {
+          "bcl": "Ako sana ini, haha!",
+          "en": "It's only me, haha!",
+          "fil": "Ako lang ito, haha!"
+        },
+        {
+          "bcl": "Tapos na, haha! Okey ka?",
+          "en": "It's over, haha! You okay?",
+          "fil": "Tapos na, haha! Okay ka lang?"
+        },
+        {
+          "bcl": "Nakigkigan ka, ano? Hehe!",
+          "en": "Made you jump, huh? Hehe!",
+          "fil": "Nagulat ka, ano? Hehe!"
+        },
+        {
+          "bcl": "Dai ka matakot, hehe!",
+          "en": "Don't be scared, hehe!",
+          "fil": "Huwag kang matakot, hehe!"
+        },
+        {
+          "bcl": "Hihi, pati ako nabigla!",
+          "en": "Heehee, I jumped too!",
+          "fil": "Hihi, pati ako nabigla!"
+        }
+      ]
+    },
+    {
+      "moods": ["yawn"],
+      "subjects": ["person"],
+      "to": ["yawn", "sleepy"],
+      "lines": [
+        {
+          "bcl": "Haaa... pati na ako!",
+          "en": "Yaaawn... now me too!",
+          "fil": "Haaay... pati na ako!"
+        },
+        {
+          "bcl": "Haaay... saimo ini hali!",
+          "en": "Yaaawn... I got it from you!",
+          "fil": "Haaay... galing sa iyo ito!"
+        },
+        {
+          "bcl": "Natungka man tulos ako...",
+          "en": "Now I'm sleepy too...",
+          "fil": "Inantok din tuloy ako..."
+        },
+        {
+          "bcl": "Turog na kita... haaa...",
+          "en": "Let's go to sleep... yaaawn...",
+          "fil": "Tulog na tayo... haaay..."
+        },
+        {
+          "bcl": "Haaa... kape kita?",
+          "en": "Yaaawn... coffee?",
+          "fil": "Haaay... kape tayo?"
+        },
+        {
+          "bcl": "Ay... haaa... tama na!",
+          "en": "Oh... yaaawn... stop it!",
+          "fil": "Ay... haaay... tama na!"
+        }
+      ]
+    },
+    {
+      "moods": ["laugh"],
+      "subjects": ["person"],
+      "to": ["laugh"],
+      "lines": [
+        {
+          "bcl": "Haha! Ano man idto?",
+          "en": "Haha! What was that?",
+          "fil": "Haha! Ano ba iyon?"
+        },
+        {
+          "bcl": "Hihi, pati ako!",
+          "en": "Heehee, me too!",
+          "fil": "Hihi, pati ako!"
+        },
+        {
+          "bcl": "Hahaha! Saro pa daw!",
+          "en": "Hahaha! One more!",
+          "fil": "Hahaha! Isa pa nga!"
+        },
+        {
+          "bcl": "Kulog na an lalawgon ko!",
+          "en": "My face hurts!",
+          "fil": "Masakit na ang mukha ko!"
+        },
+        {
+          "bcl": "Tano ta nagngingirit kita?",
+          "en": "Why are we laughing?",
+          "fil": "Bakit tayo tumatawa?"
+        },
+        {
+          "bcl": "Pundo na, haha!",
+          "en": "Stop it, haha!",
+          "fil": "Tigil na, haha!"
+        },
+        {
+          "bcl": "Nakakangirit an ngirit mo!",
+          "en": "Your laugh is so funny!",
+          "fil": "Nakakatawa ang tawa mo!"
+        }
+      ]
+    },
+    {
+      "moods": ["party"],
+      "subjects": ["person"],
+      "to": ["music", "karaoke"],
+      "lines": [
+        {
+          "bcl": "Kanta pa!",
+          "en": "Sing on!",
+          "fil": "Kanta pa!"
+        },
+        {
+          "bcl": "Sige, kusogan mo pa!",
+          "en": "Go on, louder!",
+          "fil": "Sige, lakasan mo pa!"
+        },
+        {
+          "bcl": "Bayle kita!",
+          "en": "Let's dance!",
+          "fil": "Sayaw tayo!"
+        },
+        {
+          "bcl": "Kagayon kan boses mo!",
+          "en": "What a lovely voice!",
+          "fil": "Ang ganda ng boses mo!"
+        },
+        {
+          "bcl": "Sabay kita sa kanta!",
+          "en": "Let's sing together!",
+          "fil": "Sabay tayong kumanta!"
+        },
+        {
+          "bcl": "Paborito ko man iyan!",
+          "en": "That's my favorite too!",
+          "fil": "Paborito ko rin iyan!"
+        },
+        {
+          "bcl": "Bravo! Marhay kang magkanta!",
+          "en": "Bravo! You sing well!",
+          "fil": "Bravo! Ang galing mong kumanta!"
+        }
+      ]
+    },
+    {
+      "moods": ["sideeye"],
+      "subjects": ["person"],
+      "to": ["music", "karaoke"],
+      "lines": [
+        {
+          "bcl": "Sintunado man!",
+          "en": "Out of tune!",
+          "fil": "Sintunado naman!"
+        },
+        {
+          "bcl": "Ay, an talinga ko...",
+          "en": "Oh, my ears...",
+          "fil": "Ay, ang tainga ko..."
+        },
+        {
+          "bcl": "Kanta daw iyan?",
+          "en": "Is that supposed to be a song?",
+          "fil": "Kanta ba iyan?"
+        },
+        {
+          "bcl": "Tibaad mag-uran, hay...",
+          "en": "It might rain, sigh...",
+          "fil": "Baka umulan, hay..."
+        },
+        {
+          "bcl": "Hain an tono?",
+          "en": "Where's the tune?",
+          "fil": "Nasaan ang tono?"
+        },
+        {
+          "bcl": "Iyan na kanta na naman?",
+          "en": "That song again?",
+          "fil": "Iyan na namang kanta?"
+        }
+      ]
+    },
+    {
+      "moods": ["hush"],
+      "subjects": ["person"],
+      "to": ["angry", "furious", "impatient"],
+      "lines": [
+        {
+          "bcl": "Kalma nguna!",
+          "en": "Calm down!",
+          "fil": "Kalma muna!"
+        },
+        {
+          "bcl": "Sssh, dai ka maanggot.",
+          "en": "Shhh, don't be angry.",
+          "fil": "Sssh, huwag kang magalit."
+        },
+        {
+          "bcl": "Easy sana, luway-luway.",
+          "en": "Easy now, take it slow.",
+          "fil": "Relaks lang, dahan-dahan."
+        },
+        {
+          "bcl": "Bilang nguna: saro, duwa...",
+          "en": "Count first: one, two...",
+          "fil": "Bilang muna: isa, dalawa..."
+        },
+        {
+          "bcl": "Pasensya sana, ha.",
+          "en": "Just be patient, okay.",
+          "fil": "Pasensya lang, ha."
+        },
+        {
+          "bcl": "Sssh, maribok na kita.",
+          "en": "Shhh, we're getting loud.",
+          "fil": "Sssh, maingay na tayo."
+        },
+        {
+          "bcl": "Ngirit na, sige na.",
+          "en": "Smile now, come on.",
+          "fil": "Ngiti na, sige na."
+        },
+        {
+          "bcl": "Maagi man sana iyan.",
+          "en": "It will pass.",
+          "fil": "Lilipas din iyan."
+        }
+      ]
+    },
+    {
+      "moods": ["love"],
+      "subjects": ["person"],
+      "to": ["crying"],
+      "lines": [
+        {
+          "bcl": "Dai ka na maghibi.",
+          "en": "Don't cry anymore.",
+          "fil": "Huwag ka nang umiyak."
+        },
+        {
+          "bcl": "Dai taka babayaan.",
+          "en": "I won't leave you.",
+          "fil": "Hindi kita iiwan."
+        },
+        {
+          "bcl": "Kugos, madya digdi.",
+          "en": "Come here for a hug.",
+          "fil": "Yakap, halika rito."
+        },
+        {
+          "bcl": "Tama na... iyo na...",
+          "en": "There, there...",
+          "fil": "Tahan na... tahan na..."
+        },
+        {
+          "bcl": "Kaya ta ini.",
+          "en": "We can get through this.",
+          "fil": "Kaya natin ito."
+        },
+        {
+          "bcl": "O, an panyo ko.",
+          "en": "Here, take my hanky.",
+          "fil": "O, heto ang panyo ko."
+        },
+        {
+          "bcl": "Digdi sana ako, ha.",
+          "en": "I'm right here, okay.",
+          "fil": "Nandito lang ako, ha."
+        }
+      ]
+    },
+    {
+      "moods": ["laugh"],
+      "subjects": ["person"],
+      "to": ["silly", "playful"],
+      "lines": [
+        {
+          "bcl": "Haha, kapilyo mo!",
+          "en": "Haha, you rascal!",
+          "fil": "Haha, ang pilyo mo!"
+        },
+        {
+          "bcl": "Hahaha, saro pa ngani!",
+          "en": "Hahaha, do it again!",
+          "fil": "Hahaha, isa pa nga!"
+        },
+        {
+          "bcl": "Ano man iyan, haha!",
+          "en": "What is that, haha!",
+          "fil": "Ano ba iyan, haha!"
+        },
+        {
+          "bcl": "Hihi, marhay ka diyan!",
+          "en": "Heehee, you're good at that!",
+          "fil": "Hihi, magaling ka riyan!"
+        },
+        {
+          "bcl": "Haha, ika an nanggana!",
+          "en": "Haha, you win!",
+          "fil": "Haha, ikaw ang nanalo!"
+        },
+        {
+          "bcl": "Haha! Pano iyan?",
+          "en": "Haha! How do you do that?",
+          "fil": "Haha! Paano iyan?"
+        }
+      ]
+    },
+    {
+      "moods": ["playful"],
+      "subjects": ["person"],
+      "to": ["bored"],
+      "lines": [
+        {
+          "bcl": "Madya, kawat kita!",
+          "en": "Come on, let's play!",
+          "fil": "Halika, laro tayo!"
+        },
+        {
+          "bcl": "Gibo kita nin bago!",
+          "en": "Let's do something new!",
+          "fil": "Gawa tayo ng bago!"
+        },
+        {
+          "bcl": "Enot sa poste, gana!",
+          "en": "First to the lamppost wins!",
+          "fil": "Una sa poste, panalo!"
+        },
+        {
+          "bcl": "Pasyar kita, dali!",
+          "en": "Let's go for a stroll!",
+          "fil": "Pasyal tayo, dali!"
+        },
+        {
+          "bcl": "Igwa akong istorya!",
+          "en": "I've got a story!",
+          "fil": "May kuwento ako!"
+        },
+        {
+          "bcl": "Boo! Hehe, mata ka na?",
+          "en": "Boo! Hehe, awake now?",
+          "fil": "Boo! Hehe, gising ka na?"
+        },
+        {
+          "bcl": "Kanta kita, hehe!",
+          "en": "Let's sing, hehe!",
+          "fil": "Kanta tayo, hehe!"
+        }
+      ]
+    },
+    {
+      "moods": ["rained"],
+      "subjects": ["person"],
+      "to": ["rained"],
+      "lines": [
+        {
+          "bcl": "Ako man, basang-basa!",
+          "en": "Me too, soaked!",
+          "fil": "Ako rin, basang-basa!"
+        },
+        {
+          "bcl": "Mayo ka man nin payong?",
+          "en": "No umbrella either?",
+          "fil": "Wala ka ring payong?"
+        },
+        {
+          "bcl": "Digdi, may lugar pa!",
+          "en": "Over here, there's room!",
+          "fil": "Dito, may lugar pa!"
+        },
+        {
+          "bcl": "Garo na kitang mga sira!",
+          "en": "We're like fish now!",
+          "fil": "Para na tayong mga isda!"
+        },
+        {
+          "bcl": "Pati sapatos ko, basa!",
+          "en": "Even my shoes are wet!",
+          "fil": "Pati sapatos ko, basa!"
+        },
+        {
+          "bcl": "Dalagan na kita!",
+          "en": "Let's run!",
+          "fil": "Takbo na tayo!"
+        }
+      ]
+    },
+    {
+      "moods": ["windy"],
+      "subjects": ["person"],
+      "to": ["windy"],
+      "lines": [
+        {
+          "bcl": "An sumbrero ko!",
+          "en": "My hat!",
+          "fil": "Ang sumbrero ko!"
+        },
+        {
+          "bcl": "Kapot ka sa poste!",
+          "en": "Hold on to the lamppost!",
+          "fil": "Kumapit ka sa poste!"
+        },
+        {
+          "bcl": "Ako man, garo papel!",
+          "en": "Me too, I'm like paper!",
+          "fil": "Ako rin, parang papel!"
+        },
+        {
+          "bcl": "Naglayog an payong ko!",
+          "en": "My umbrella flew off!",
+          "fil": "Lumipad ang payong ko!"
+        },
+        {
+          "bcl": "Ha? Kakusog kan duros!",
+          "en": "Huh? The wind's so strong!",
+          "fil": "Ha? Ang lakas ng hangin!"
+        },
+        {
+          "bcl": "Duwa kitang malalayog!",
+          "en": "We'll both blow away!",
+          "fil": "Dalawa tayong liliparin!"
+        },
+        {
+          "bcl": "Pati buhok mo, naglalayog!",
+          "en": "Your hair's flying too!",
+          "fil": "Pati buhok mo, lumilipad!"
+        }
+      ]
+    },
+    {
+      "moods": ["curious"],
+      "subjects": ["person"],
+      "to": ["gossip"],
+      "lines": [
+        {
+          "bcl": "Iyo? Siisay?",
+          "en": "Really? Who?",
+          "fil": "Talaga? Sino?"
+        },
+        {
+          "bcl": "Dangan? Ano pa?",
+          "en": "And then? What else?",
+          "fil": "Tapos? Ano pa?"
+        },
+        {
+          "bcl": "Nuarin ini nangyari?",
+          "en": "When did this happen?",
+          "fil": "Kailan ito nangyari?"
+        },
+        {
+          "bcl": "Siisay an nagsabi?",
+          "en": "Who said so?",
+          "fil": "Sino ang nagsabi?"
+        },
+        {
+          "bcl": "Hala, sain?",
+          "en": "Oh my, where?",
+          "fil": "Hala, saan?"
+        },
+        {
+          "bcl": "Sige, istorya pa!",
+          "en": "Go on, tell me more!",
+          "fil": "Sige, kuwento pa!"
+        },
+        {
+          "bcl": "Totoo daw iyan?",
+          "en": "Is that true?",
+          "fil": "Totoo ba iyan?"
+        }
+      ]
+    },
+    {
+      "moods": ["sideeye"],
+      "subjects": ["person"],
+      "to": ["phone"],
+      "lines": [
+        {
+          "bcl": "Cellphone na naman?",
+          "en": "That phone again?",
+          "fil": "Cellphone na naman?"
+        },
+        {
+          "bcl": "Itago nguna an cellphone.",
+          "en": "Put the phone away first.",
+          "fil": "Itago muna ang cellphone."
+        },
+        {
+          "bcl": "Hoy, yaon ako digdi.",
+          "en": "Hey, I'm over here.",
+          "fil": "Hoy, nandito ako."
+        },
+        {
+          "bcl": "Itetext taka na sana...",
+          "en": "I'll just text you, then...",
+          "fil": "Ite-text na lang kita..."
+        },
+        {
+          "bcl": "Hiling man sa dalan.",
+          "en": "Look at the road, too.",
+          "fil": "Tumingin din sa daan."
+        },
+        {
+          "bcl": "Mas magayon digdi sa luwas.",
+          "en": "It's prettier out here.",
+          "fil": "Mas maganda rito sa labas."
+        },
+        {
+          "bcl": "Hello? Yaon ka pa?",
+          "en": "Hello? Are you still there?",
+          "fil": "Hello? Nandiyan ka pa?"
+        }
+      ]
+    },
+    {
+      "moods": ["happy"],
+      "subjects": ["person"],
+      "to": ["happy"],
+      "lines": [
+        {
+          "bcl": "Maugma ka, a!",
+          "en": "Good mood, eh?",
+          "fil": "Ang saya mo, a!"
+        },
+        {
+          "bcl": "Uy, may marhay na bareta?",
+          "en": "Ooh, good news?",
+          "fil": "Uy, may magandang balita?"
+        },
+        {
+          "bcl": "Pati ako, naugma!",
+          "en": "Now I'm happy too!",
+          "fil": "Pati ako, sumaya!"
+        },
+        {
+          "bcl": "Ano an sekreto mo?",
+          "en": "What's your secret?",
+          "fil": "Ano ang sikreto mo?"
+        },
+        {
+          "bcl": "Marhay an aldaw ta!",
+          "en": "We're having a good day!",
+          "fil": "Maganda ang araw natin!"
+        },
+        {
+          "bcl": "Kagayon kan ngirit mo!",
+          "en": "What a lovely smile!",
+          "fil": "Ang ganda ng ngiti mo!"
+        }
+      ]
+    },
+    {
+      "moods": ["love"],
+      "subjects": ["person"],
+      "to": ["love"],
+      "lines": [
+        {
+          "bcl": "Ay, kahamis!",
+          "en": "Aw, how sweet!",
+          "fil": "Ay, ang tamis!"
+        },
+        {
+          "bcl": "Ako man saimo!",
+          "en": "Same here, to you!",
+          "fil": "Ako rin sa iyo!"
+        },
+        {
+          "bcl": "Kugos man diyan!",
+          "en": "A hug for me too!",
+          "fil": "Payakap din diyan!"
+        },
+        {
+          "bcl": "Ika man, ingat pirmi.",
+          "en": "You too, always take care.",
+          "fil": "Ikaw rin, ingat palagi."
+        },
+        {
+          "bcl": "Marhay ta yaon ka.",
+          "en": "I'm glad you're here.",
+          "fil": "Buti nandito ka."
+        },
+        {
+          "bcl": "Salamat, maboot ka.",
+          "en": "Thank you, you're so kind.",
+          "fil": "Salamat, ang bait mo."
+        }
+      ]
+    },
+    {
+      "moods": ["thumbs"],
+      "subjects": ["person"],
+      "to": ["confused"],
+      "lines": [
+        {
+          "bcl": "Tabangan taka!",
+          "en": "I'll help you!",
+          "fil": "Tutulungan kita!"
+        },
+        {
+          "bcl": "Sunod ka sana sako!",
+          "en": "Just follow me!",
+          "fil": "Sumunod ka lang sa akin!"
+        },
+        {
+          "bcl": "Kaya ta iyan!",
+          "en": "We can work it out!",
+          "fil": "Kaya natin iyan!"
+        },
+        {
+          "bcl": "Luway sana, kaya mo iyan!",
+          "en": "Slowly, you can do it!",
+          "fil": "Dahan-dahan, kaya mo iyan!"
+        },
+        {
+          "bcl": "Hapot ka sana sako!",
+          "en": "Just ask me!",
+          "fil": "Magtanong ka lang sa akin!"
+        },
+        {
+          "bcl": "Aram ko iyan!",
+          "en": "I know that one!",
+          "fil": "Alam ko iyan!"
+        }
+      ]
+    },
+    {
+      "moods": ["laugh"],
+      "subjects": ["person"],
+      "to": ["mosquito"],
+      "lines": [
+        {
+          "bcl": "Haha, gusto ka ninda!",
+          "en": "Haha, they like you!",
+          "fil": "Haha, gusto ka nila!"
+        },
+        {
+          "bcl": "Mahamis ka siguro, haha!",
+          "en": "You must be sweet, haha!",
+          "fil": "Matamis ka siguro, haha!"
+        },
+        {
+          "bcl": "Haha, merienda ka ninda!",
+          "en": "Haha, you're their snack!",
+          "fil": "Haha, meryenda ka nila!"
+        },
+        {
+          "bcl": "Haha, may amigo ka na!",
+          "en": "Haha, you've made a friend!",
+          "fil": "Haha, may kaibigan ka na!"
+        },
+        {
+          "bcl": "Sala! Naglalayog pa, haha!",
+          "en": "Missed! Still flying, haha!",
+          "fil": "Mintis! Lumilipad pa, haha!"
+        },
+        {
+          "bcl": "Haha, bayle daw iyan?",
+          "en": "Haha, is that a dance?",
+          "fil": "Haha, sayaw ba iyan?"
+        },
+        {
+          "bcl": "Hihi, dai ako kinakagat!",
+          "en": "Heehee, they don't bite me!",
+          "fil": "Hihi, hindi ako kinakagat!"
+        }
+      ]
+    },
+    {
+      "moods": ["wave"],
+      "subjects": ["person"],
+      "to": ["rushing"],
+      "lines": [
+        {
+          "bcl": "Ingat ka!",
+          "en": "Careful!",
+          "fil": "Ingat ka!"
+        },
+        {
+          "bcl": "Uy, masain ka?",
+          "en": "Hey, where are you off to?",
+          "fil": "Uy, saan ka pupunta?"
+        },
+        {
+          "bcl": "Sige, dalagan!",
+          "en": "Go on, run!",
+          "fil": "Sige, takbo!"
+        },
+        {
+          "bcl": "Abot ka pa, ingat!",
+          "en": "You'll make it, take care!",
+          "fil": "Aabot ka pa, ingat!"
+        },
+        {
+          "bcl": "Dai ka mahulog, ha!",
+          "en": "Don't fall, okay!",
+          "fil": "Huwag kang mahuhulog, ha!"
+        },
+        {
+          "bcl": "Haha, babay na tulos!",
+          "en": "Haha, bye already!",
+          "fil": "Haha, babay na agad!"
+        },
+        {
+          "bcl": "Luway sana, ingat!",
+          "en": "Slow down, take care!",
+          "fil": "Dahan-dahan, ingat!"
+        }
+      ]
+    },
+    {
+      "moods": ["coffee"],
+      "subjects": ["person"],
+      "to": ["coffee"],
+      "figure": "adult",
+      "lines": [
+        {
+          "bcl": "Sako man, saro!",
+          "en": "One for me too!",
+          "fil": "Sa akin din, isa!"
+        },
+        {
+          "bcl": "Kahamot man! Igwa pa?",
+          "en": "Smells good! Any left?",
+          "fil": "Ang bango! Meron pa?"
+        },
+        {
+          "bcl": "Dikit sana, daing asukar.",
+          "en": "Just a little, no sugar.",
+          "fil": "Kaunti lang, walang asukal."
+        },
+        {
+          "bcl": "Sabayan taka sa kape.",
+          "en": "I'll join you for coffee.",
+          "fil": "Sasabayan kita sa kape."
+        },
+        {
+          "bcl": "Kape buda istorya!",
+          "en": "Coffee and stories!",
+          "fil": "Kape at kuwentuhan!"
+        },
+        {
+          "bcl": "Saro saimo, duwa sako!",
+          "en": "One for you, two for me!",
+          "fil": "Isa sa iyo, dalawa sa akin!"
+        }
+      ]
+    },
+    {
+      "moods": ["sneeze"],
+      "subjects": ["person"],
+      "to": ["smoke"],
+      "lines": [
+        {
+          "bcl": "Ehem! An aso!",
+          "en": "Cough! The smoke!",
+          "fil": "Ehem! Ang usok!"
+        },
+        {
+          "bcl": "Hatsing! Kaitom kan aso!",
+          "en": "Achoo! Such black smoke!",
+          "fil": "Hatsing! Ang itim ng usok!"
+        },
+        {
+          "bcl": "Kof, kof! Grabe!",
+          "en": "Cough, cough! Awful!",
+          "fil": "Kof, kof! Grabe!"
+        },
+        {
+          "bcl": "Hatsing! An mata ko!",
+          "en": "Achoo! My eyes!",
+          "fil": "Hatsing! Ang mata ko!"
+        },
+        {
+          "bcl": "Kof! Garo may nagluluto!",
+          "en": "Cough! Is someone cooking?",
+          "fil": "Kof! Parang may nagluluto!"
+        },
+        {
+          "bcl": "Hatsing! An dungo ko!",
+          "en": "Achoo! My nose!",
+          "fil": "Hatsing! Ang ilong ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["wave"],
+      "subjects": ["person"],
+      "to": ["calling"],
+      "lines": [
+        {
+          "bcl": "Halat! Malunad ako!",
+          "en": "Wait, I'll get on!",
+          "fil": "Sandali! Sasakay ako!"
+        },
+        {
+          "bcl": "Boss, saro pa!",
+          "en": "Boss, one more!",
+          "fil": "Boss, isa pa!"
+        },
+        {
+          "bcl": "Digdi, digdi! Para!",
+          "en": "Here, here! Stop!",
+          "fil": "Dito, dito! Para!"
+        },
+        {
+          "bcl": "Ako, ako! Halat nguna!",
+          "en": "Me, me! Wait a bit!",
+          "fil": "Ako, ako! Sandali lang!"
+        },
+        {
+          "bcl": "May lugar pa, boss?",
+          "en": "Any room left, boss?",
+          "fil": "May lugar pa, boss?"
+        },
+        {
+          "bcl": "Oy, maiba man ako!",
+          "en": "Hey, I'm coming too!",
+          "fil": "Oy, sasama rin ako!"
+        },
+        {
+          "bcl": "Boss, yaon na ako!",
+          "en": "Boss, here I come!",
+          "fil": "Boss, nandiyan na ako!"
+        }
+      ]
+    },
+    {
+      "moods": ["scared"],
+      "subjects": ["person"],
+      "to": ["honk"],
+      "lines": [
+        {
+          "bcl": "Ay! Kakusog man kaiyan!",
+          "en": "Yikes! That's loud!",
+          "fil": "Ay! Ang lakas naman niyan!"
+        },
+        {
+          "bcl": "Ay, kabayo! An puso ko!",
+          "en": "Yikes! My poor heart!",
+          "fil": "Ay, kabayo! Ang puso ko!"
+        },
+        {
+          "bcl": "Masibog na, masibog na!",
+          "en": "Moving, I'm moving!",
+          "fil": "Aatras na, aatras na!"
+        },
+        {
+          "bcl": "Waaah! An talinga ko!",
+          "en": "Aaaah! My ears!",
+          "fil": "Waaah! Ang tainga ko!"
+        },
+        {
+          "bcl": "Hala! Sain hali idto?",
+          "en": "Whoa! Where was that from?",
+          "fil": "Hala! Saan galing iyon?"
+        },
+        {
+          "bcl": "Luway-luway man, boss!",
+          "en": "Easy there, boss!",
+          "fil": "Dahan-dahan naman, boss!"
+        }
+      ]
+    },
+    {
+      "moods": ["sorry"],
+      "subjects": ["driver"],
+      "to": ["angry", "impatient", "honk", "furious"],
+      "lines": [
+        {
+          "bcl": "Sori, boss!",
+          "en": "Sorry, boss!",
+          "fil": "Sori, boss!"
+        },
+        {
+          "bcl": "Pasensya na, padi!",
+          "en": "My apologies, pal!",
+          "fil": "Pasensya na, pare!"
+        },
+        {
+          "bcl": "Iyo na, maabante na!",
+          "en": "Okay, okay, moving up!",
+          "fil": "Oo na, aabante na!"
+        },
+        {
+          "bcl": "Ay, sala ko, boss!",
+          "en": "Oh, my fault, boss!",
+          "fil": "Ay, kasalanan ko, boss!"
+        },
+        {
+          "bcl": "Pasensya, sa gilid na ako!",
+          "en": "Sorry, I'll keep to the side!",
+          "fil": "Pasensya, sa gilid na ako!"
+        },
+        {
+          "bcl": "Halat tabi, mahiro na!",
+          "en": "Wait please, I'm moving!",
+          "fil": "Sandali po, gagalaw na!"
+        },
+        {
+          "bcl": "Hehe, sori, may iniisip ako!",
+          "en": "Heh, sorry, I was thinking!",
+          "fil": "Hehe, sori, may iniisip ako!"
+        },
+        {
+          "bcl": "Sori, dai taka nahiling!",
+          "en": "Sorry, I didn't see you!",
+          "fil": "Sori, hindi kita nakita!"
+        }
+      ]
+    },
+    {
+      "moods": ["impatient"],
+      "subjects": ["driver"],
+      "to": ["angry", "impatient", "honk", "furious"],
+      "lines": [
+        {
+          "bcl": "Halat man nguna!",
+          "en": "Wait a moment!",
+          "fil": "Sandali lang naman!"
+        },
+        {
+          "bcl": "May traffic sa enot!",
+          "en": "There's a jam ahead!",
+          "fil": "May trapik sa unahan!"
+        },
+        {
+          "bcl": "Naghahalat man ako!",
+          "en": "I'm waiting too!",
+          "fil": "Naghihintay rin ako!"
+        },
+        {
+          "bcl": "Dai pa naghihiro sa enot!",
+          "en": "Nothing's moving up front!",
+          "fil": "Hindi pa gumagalaw sa unahan!"
+        },
+        {
+          "bcl": "Hapoton mo an yaon sa enot!",
+          "en": "Ask the one in front!",
+          "fil": "Tanungin mo ang nasa unahan!"
+        },
+        {
+          "bcl": "Pano man ako maabante?",
+          "en": "How am I supposed to move up?",
+          "fil": "Paano naman ako aabante?"
+        },
+        {
+          "bcl": "Nahihiling mo an pila?",
+          "en": "Do you see the line?",
+          "fil": "Nakikita mo ba ang pila?"
+        },
+        {
+          "bcl": "Pareho sana kita, boss!",
+          "en": "We're both stuck, boss!",
+          "fil": "Pareho lang tayo, boss!"
+        }
+      ]
+    },
+    {
+      "moods": ["sideeye"],
+      "subjects": ["driver"],
+      "to": ["angry", "impatient", "honk", "furious"],
+      "lines": [
+        {
+          "bcl": "Tano ta nagdadali ka?",
+          "en": "What's the hurry?",
+          "fil": "Bakit ka nagmamadali?"
+        },
+        {
+          "bcl": "Masain ka man daw?",
+          "en": "Where are you off to, anyway?",
+          "fil": "Saan ka ba pupunta?"
+        },
+        {
+          "bcl": "Dai man iyan makatabang.",
+          "en": "That won't help.",
+          "fil": "Hindi naman makakatulong iyan."
+        },
+        {
+          "bcl": "Iyo, nadangog ko na...",
+          "en": "Yes, I heard you...",
+          "fil": "Oo, narinig ko na..."
+        },
+        {
+          "bcl": "Garo saimo an tinampo, a.",
+          "en": "As if you own the road.",
+          "fil": "Parang sa iyo ang kalsada, a."
+        },
+        {
+          "bcl": "Hay, an drayber na ini...",
+          "en": "Oh, this driver...",
+          "fil": "Hay, ang drayber na ito..."
+        },
+        {
+          "bcl": "Layog ka na sana...",
+          "en": "Just fly, then...",
+          "fil": "Lumipad ka na lang..."
+        },
+        {
+          "bcl": "Ribok pa, sige...",
+          "en": "More noise, go ahead...",
+          "fil": "Sige, ingay pa..."
+        }
+      ]
+    },
+    {
+      "moods": ["angry"],
+      "subjects": ["driver"],
+      "to": ["angry", "impatient", "honk", "furious"],
+      "lines": [
+        {
+          "bcl": "Dai ako makalayog!",
+          "en": "I can't fly!",
+          "fil": "Hindi ako makakalipad!"
+        },
+        {
+          "bcl": "Mayo akong pakpak!",
+          "en": "I don't have wings!",
+          "fil": "Wala akong pakpak!"
+        },
+        {
+          "bcl": "Ika daw digdi sa enot!",
+          "en": "You try being up front!",
+          "fil": "Ikaw kaya rito sa unahan!"
+        },
+        {
+          "bcl": "Sain man ako masibog?!",
+          "en": "Where would I move to?!",
+          "fil": "Saan naman ako aatras?!"
+        },
+        {
+          "bcl": "Hoy, may pila digdi!",
+          "en": "Hey, there's a line here!",
+          "fil": "Hoy, may pila rito!"
+        },
+        {
+          "bcl": "Dai mo ako pagpadalion!",
+          "en": "Don't rush me!",
+          "fil": "Huwag mo akong madaliin!"
+        },
+        {
+          "bcl": "Nadangog ko na, tama na!",
+          "en": "I heard you, enough!",
+          "fil": "Narinig ko na, tama na!"
+        },
+        {
+          "bcl": "Halat, sabi ko!",
+          "en": "I said wait!",
+          "fil": "Maghintay ka, sabi ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["wave"],
+      "subjects": ["driver"],
+      "to": ["happy", "wave", "music", "thumbs"],
+      "lines": [
+        {
+          "bcl": "Uy, maugma ka, padi!",
+          "en": "Hey, you're cheerful, pal!",
+          "fil": "Uy, ang saya mo, pare!"
+        },
+        {
+          "bcl": "Maghilingan kita duman!",
+          "en": "See you over there!",
+          "fil": "Magkita tayo roon!"
+        },
+        {
+          "bcl": "Ika man, ingat!",
+          "en": "You too, take care!",
+          "fil": "Ikaw rin, ingat!"
+        },
+        {
+          "bcl": "Beep beep, padi!",
+          "en": "Beep beep, pal!",
+          "fil": "Beep beep, pare!"
+        },
+        {
+          "bcl": "Sige, sabay kita!",
+          "en": "Come on, let's go together!",
+          "fil": "Sige, sabay tayo!"
+        },
+        {
+          "bcl": "Magayon an aldaw, padi!",
+          "en": "Lovely day, pal!",
+          "fil": "Ang ganda ng araw, pare!"
+        },
+        {
+          "bcl": "Kumusta an byahe?",
+          "en": "How's the trip?",
+          "fil": "Kumusta ang biyahe?"
+        },
+        {
+          "bcl": "Oy, enot ka, padi!",
+          "en": "Hey, you first, pal!",
+          "fil": "Oy, mauna ka, pare!"
+        }
+      ]
+    },
+    {
+      "moods": ["hungry"],
+      "subjects": ["person"],
+      "traits": ["joker"],
+      "lines": [
+        {
+          "bcl": "May banda sa tulak ko!",
+          "en": "There's a band in my tummy!",
+          "fil": "May banda sa tiyan ko!"
+        },
+        {
+          "bcl": "Kakanon ko na an payong ko!",
+          "en": "I'm about to eat my umbrella!",
+          "fil": "Kakainin ko na ang payong ko!"
+        },
+        {
+          "bcl": "Diet ako... limang minuto.",
+          "en": "I'm on a diet... for 5 minutes.",
+          "fil": "Diyeta ako... limang minuto."
+        },
+        {
+          "bcl": "Duwa an tulak ko, promise!",
+          "en": "I have two tummies, promise!",
+          "fil": "Dalawa ang tiyan ko, promise!"
+        },
+        {
+          "bcl": "Tulak, halat! Maribok ka!",
+          "en": "Tummy, wait! You're loud!",
+          "fil": "Tiyan, sandali! Ang ingay mo!"
+        }
+      ]
+    },
+    {
+      "moods": ["hot"],
+      "subjects": ["person"],
+      "traits": ["joker"],
+      "lines": [
+        {
+          "bcl": "Prito na ako! Igwang suka?",
+          "en": "I'm fried! Got any vinegar?",
+          "fil": "Prito na ako! May suka ba?"
+        },
+        {
+          "bcl": "Sopas na ako, asin an kulang!",
+          "en": "I'm soup now, just needs salt!",
+          "fil": "Sopas na ako, asin ang kulang!"
+        },
+        {
+          "bcl": "Siisay an nagbukas kan oven?",
+          "en": "Who opened the oven?",
+          "fil": "Sino ang nagbukas ng oven?"
+        },
+        {
+          "bcl": "Saldang, magsiesta ka man!",
+          "en": "Sun, go take a nap!",
+          "fil": "Araw, magsiesta ka naman!"
+        },
+        {
+          "bcl": "Ganot ini, bakong uran!",
+          "en": "This is sweat, not rain!",
+          "fil": "Pawis ito, hindi ulan!"
+        }
+      ]
+    },
+    {
+      "moods": ["tired"],
+      "subjects": ["person"],
+      "traits": ["joker"],
+      "lines": [
+        {
+          "bcl": "Nag-resign na an bitis ko!",
+          "en": "My feet have resigned!",
+          "fil": "Nag-resign na ang paa ko!"
+        },
+        {
+          "bcl": "Lowbat ako! Hain an charger?",
+          "en": "I'm low! Where's my charger?",
+          "fil": "Lowbat ako! Nasaan ang charger?"
+        },
+        {
+          "bcl": "May ekstrang bitis kamo?",
+          "en": "Got any spare feet?",
+          "fil": "May ekstrang paa ba kayo?"
+        },
+        {
+          "bcl": "Halat, nahuri an kusog ko!",
+          "en": "Wait, my energy fell behind!",
+          "fil": "Teka, nahuli ang lakas ko!"
+        },
+        {
+          "bcl": "Garo na ako si Lola, haha!",
+          "en": "I'm like Grandma now, haha!",
+          "fil": "Para na akong si Lola, haha!"
+        }
+      ]
+    },
+    {
+      "moods": ["wave"],
+      "subjects": ["person"],
+      "traits": ["shy"],
+      "lines": [
+        {
+          "bcl": "H-hello...",
+          "en": "H-hello...",
+          "fil": "H-hello..."
+        },
+        {
+          "bcl": "Ay... hi tabi.",
+          "en": "Oh... hi there.",
+          "fil": "Ay... hi po."
+        },
+        {
+          "bcl": "Uhm... kumusta...",
+          "en": "Um... how are you...",
+          "fil": "Uhm... kumusta..."
+        },
+        {
+          "bcl": "Hehe... ako sana ini.",
+          "en": "Hehe... it's just me.",
+          "fil": "Hehe... ako lang ito."
+        },
+        {
+          "bcl": "Nahiling mo ako? Ay...",
+          "en": "You saw me? Oh...",
+          "fil": "Nakita mo ako? Ay..."
+        }
+      ]
+    },
+    {
+      "moods": ["laugh"],
+      "subjects": ["person"],
+      "traits": ["shy"],
+      "lines": [
+        {
+          "bcl": "Hihi... pasensya.",
+          "en": "Heehee... sorry.",
+          "fil": "Hihi... pasensya."
+        },
+        {
+          "bcl": "Hihi... dai ka maghiling.",
+          "en": "Heehee... don't look.",
+          "fil": "Hihi... huwag kang tumingin."
+        },
+        {
+          "bcl": "Ay, napangirit ako...",
+          "en": "Oh, that made me laugh...",
+          "fil": "Ay, natawa ako..."
+        },
+        {
+          "bcl": "Hmm-hihi... sssh...",
+          "en": "Mm-heehee... shhh...",
+          "fil": "Hmm-hihi... sssh..."
+        },
+        {
+          "bcl": "Hihi... kakusog ko palan.",
+          "en": "Heehee... oh, I'm loud.",
+          "fil": "Hihi... ang lakas ko pala."
+        }
+      ]
+    },
+    {
+      "moods": ["confused"],
+      "subjects": ["person"],
+      "traits": ["shy"],
+      "lines": [
+        {
+          "bcl": "Mahapot daw ako... dai na.",
+          "en": "Should I ask... never mind.",
+          "fil": "Magtanong kaya... huwag na."
+        },
+        {
+          "bcl": "Uhm... sain daw ini?",
+          "en": "Um... where is this?",
+          "fil": "Uhm... saan kaya ito?"
+        },
+        {
+          "bcl": "Nasusupog akong maghapot...",
+          "en": "I'm too shy to ask...",
+          "fil": "Nahihiya akong magtanong..."
+        },
+        {
+          "bcl": "Sala daw ako? Ay...",
+          "en": "Am I wrong? Oh...",
+          "fil": "Mali ba ako? Ay..."
+        },
+        {
+          "bcl": "Dai ko aram... sssh.",
+          "en": "I don't know... shhh.",
+          "fil": "Hindi ko alam... sssh."
+        }
+      ]
+    },
+    {
+      "moods": ["bored"],
+      "subjects": ["person"],
+      "traits": ["grumbler"],
+      "lines": [
+        {
+          "bcl": "Iyo man giraray, hay.",
+          "en": "Same as always, sigh.",
+          "fil": "Ganoon pa rin, hay."
+        },
+        {
+          "bcl": "Mayo man digdi, tsk.",
+          "en": "There's nothing here, tsk.",
+          "fil": "Wala naman dito, tsk."
+        },
+        {
+          "bcl": "Kadto, mas maugma digdi.",
+          "en": "It was more fun here before.",
+          "fil": "Dati, mas masaya rito."
+        },
+        {
+          "bcl": "Ini na naman an dalan...",
+          "en": "This street again...",
+          "fil": "Ito na naman ang daan..."
+        },
+        {
+          "bcl": "Siisay an maugma? Bako ako.",
+          "en": "Who's having fun? Not me.",
+          "fil": "Sino ang masaya? Hindi ako."
+        }
+      ]
+    },
+    {
+      "moods": ["hot"],
+      "subjects": ["person"],
+      "traits": ["grumbler"],
+      "lines": [
+        {
+          "bcl": "Tano ta kainit na naman?",
+          "en": "Why is it so hot again?",
+          "fil": "Bakit ang init na naman?"
+        },
+        {
+          "bcl": "Saldang, tama na daw!",
+          "en": "Sun, that's enough!",
+          "fil": "Araw, tama na nga!"
+        },
+        {
+          "bcl": "Lindong? Mayo man, tsk.",
+          "en": "Shade? There's none, tsk.",
+          "fil": "Lilim? Wala naman, tsk."
+        },
+        {
+          "bcl": "Basa na an bado ko, hmp!",
+          "en": "My shirt is soaked, hmph!",
+          "fil": "Basa na ang damit ko, hmp!"
+        },
+        {
+          "bcl": "Siisay an may gusto kaini?",
+          "en": "Who likes this?",
+          "fil": "Sino ang may gusto nito?"
+        }
+      ]
+    },
+    {
+      "moods": ["impatient"],
+      "subjects": ["person"],
+      "traits": ["grumbler"],
+      "lines": [
+        {
+          "bcl": "\"Kadikit sana,\" sabi. Hmp!",
+          "en": "\"Just a bit,\" they said. Hmph!",
+          "fil": "\"Saglit lang,\" sabi. Hmp!"
+        },
+        {
+          "bcl": "Dai na ini naghihiro, tsk.",
+          "en": "This isn't moving at all, tsk.",
+          "fil": "Hindi na ito gumagalaw, tsk."
+        },
+        {
+          "bcl": "Kadto, bakong arog kaini.",
+          "en": "It wasn't like this before.",
+          "fil": "Dati, hindi ganito."
+        },
+        {
+          "bcl": "Tsk. Halat na naman.",
+          "en": "Tsk. Waiting again.",
+          "fil": "Tsk. Hintay na naman."
+        },
+        {
+          "bcl": "Dikit na an pasensya ko.",
+          "en": "My patience is running low.",
+          "fil": "Kaunti na ang pasensya ko."
+        }
+      ]
+    },
+    {
+      "moods": ["phone"],
+      "subjects": ["person"],
+      "traits": ["chatty"],
+      "lines": [
+        {
+          "bcl": "Hello? Halaba ining istorya!",
+          "en": "Hello? This is a long story!",
+          "fil": "Hello? Mahabang kuwento ito!"
+        },
+        {
+          "bcl": "Halat, dai pa ako tapos!",
+          "en": "Wait, I'm not done yet!",
+          "fil": "Sandali, hindi pa ako tapos!"
+        },
+        {
+          "bcl": "Iyo, dangan... dangan...",
+          "en": "Yes, and then... and then...",
+          "fil": "Oo, tapos... tapos..."
+        },
+        {
+          "bcl": "Saro pang istorya, madali!",
+          "en": "One more story, a quick one!",
+          "fil": "Isa pang kuwento, mabilis!"
+        },
+        {
+          "bcl": "Duwang oras na? Dai pa!",
+          "en": "Two hours already? No way!",
+          "fil": "Dalawang oras na? Hindi pa!"
+        }
+      ],
+      "figure": "adult"
+    },
+    {
+      "moods": ["gossip"],
+      "subjects": ["person"],
+      "traits": ["chatty"],
+      "lines": [
+        {
+          "bcl": "Dangoga, halaba ini!",
+          "en": "Listen, it's a long one!",
+          "fil": "Makinig ka, mahaba ito!"
+        },
+        {
+          "bcl": "Dai pa iyan an gabos!",
+          "en": "That's not all of it!",
+          "fil": "Hindi pa iyan ang lahat!"
+        },
+        {
+          "bcl": "May duwa pa akong bareta!",
+          "en": "I've got two more bits of news!",
+          "fil": "May dalawa pa akong balita!"
+        },
+        {
+          "bcl": "An marhay, yaon sa huri!",
+          "en": "The best part comes last!",
+          "fil": "Nasa huli ang maganda!"
+        },
+        {
+          "bcl": "Aram mo na? Dai pa? Halat!",
+          "en": "Have you heard? No? Wait!",
+          "fil": "Alam mo na? Hindi pa? Teka!"
+        }
+      ]
+    },
+    {
+      "moods": ["curious"],
+      "subjects": ["person"],
+      "traits": ["chatty"],
+      "lines": [
+        {
+          "bcl": "Ano ini? Siisay an naggibo?",
+          "en": "What's this? Who made it?",
+          "fil": "Ano ito? Sino ang gumawa?"
+        },
+        {
+          "bcl": "Hahapoton ko an gabos digdi!",
+          "en": "I'll ask everyone here!",
+          "fil": "Tatanungin ko ang lahat dito!"
+        },
+        {
+          "bcl": "May istorya ini, sigurado!",
+          "en": "There's a story here, for sure!",
+          "fil": "May kuwento ito, sigurado!"
+        },
+        {
+          "bcl": "Ano, sain, nuarin, siisay?",
+          "en": "What, where, when, who?",
+          "fil": "Ano, saan, kailan, sino?"
+        },
+        {
+          "bcl": "Sabihan mo ako, dali!",
+          "en": "Tell me, quick!",
+          "fil": "Sabihin mo sa akin, dali!"
+        }
+      ]
+    },
+    {
+      "moods": ["sleepy"],
+      "subjects": ["person"],
+      "traits": ["sleepyhead"],
+      "lines": [
+        {
+          "bcl": "Nahihidaw ako sa higdaan.",
+          "en": "I miss my bed.",
+          "fil": "Nami-miss ko ang higaan ko."
+        },
+        {
+          "bcl": "Zzz... dai ako turog... zzz",
+          "en": "Zzz... I'm not asleep... zzz",
+          "fil": "Zzz... hindi ako tulog... zzz"
+        },
+        {
+          "bcl": "Sampulong minuto pa...",
+          "en": "Ten more minutes...",
+          "fil": "Sampung minuto pa..."
+        },
+        {
+          "bcl": "Ha? Siisay? Turog ako...",
+          "en": "Huh? Who? I'm asleep...",
+          "fil": "Ha? Sino? Tulog ako..."
+        },
+        {
+          "bcl": "Kape, tabangi ako...",
+          "en": "Coffee, help me...",
+          "fil": "Kape, tulungan mo ako..."
+        }
+      ]
+    },
+    {
+      "moods": ["tired"],
+      "subjects": ["person"],
+      "traits": ["sleepyhead"],
+      "lines": [
+        {
+          "bcl": "Nagmata sana ako, pagal na.",
+          "en": "All I did was wake up. Tired.",
+          "fil": "Gumising lang ako, pagod na."
+        },
+        {
+          "bcl": "Turog nguna, dangan lakaw.",
+          "en": "Sleep first, then walk.",
+          "fil": "Tulog muna, saka lakad."
+        },
+        {
+          "bcl": "An tukawan, garo higdaan...",
+          "en": "That seat looks like a bed...",
+          "fil": "Ang upuan, parang higaan..."
+        },
+        {
+          "bcl": "Pirong nguna, kadikit sana.",
+          "en": "Eyes shut, just for a bit.",
+          "fil": "Pikit muna, saglit lang."
+        },
+        {
+          "bcl": "Higdaan ko, mapuli na ako!",
+          "en": "My bed, I'm coming home!",
+          "fil": "Higaan ko, uuwi na ako!"
+        }
+      ]
+    },
+    {
+      "moods": ["relaxed"],
+      "subjects": ["person"],
+      "traits": ["sleepyhead"],
+      "lines": [
+        {
+          "bcl": "Marhay ini sa siesta...",
+          "en": "This is good for a nap...",
+          "fil": "Maganda ito sa siesta..."
+        },
+        {
+          "bcl": "Kapresko... siesta nguna.",
+          "en": "So breezy... nap first.",
+          "fil": "Ang presko... siesta muna."
+        },
+        {
+          "bcl": "Digdi na ako masiesta.",
+          "en": "I'll take my nap right here.",
+          "fil": "Dito na ako magsisiesta."
+        },
+        {
+          "bcl": "Dai mo ako pagpukawon, ha.",
+          "en": "Don't wake me up, okay.",
+          "fil": "Huwag mo akong gisingin, ha."
+        },
+        {
+          "bcl": "Toninong... zzz... toninong.",
+          "en": "Peaceful... zzz... peaceful.",
+          "fil": "Payapa... zzz... payapa."
+        }
+      ]
+    },
+    {
+      "moods": ["music"],
+      "subjects": ["person"],
+      "traits": ["singer"],
+      "lines": [
+        {
+          "bcl": "La-la-laaa, sabay na!",
+          "en": "La-la-laaa, all together!",
+          "fil": "La-la-laaa, sabay na!"
+        },
+        {
+          "bcl": "An kanta ko, para saindo!",
+          "en": "My song is for all of you!",
+          "fil": "Ang kanta ko, para sa inyo!"
+        },
+        {
+          "bcl": "Do-re-mi-fa... sol-la-tiii!",
+          "en": "Do-re-mi-fa... sol-la-tiii!",
+          "fil": "Do-re-mi-fa... sol-la-tiii!"
+        },
+        {
+          "bcl": "Halangkaw na ini... aaaah!",
+          "en": "Here's the high note... aaaah!",
+          "fil": "Mataas na ito... aaaah!"
+        },
+        {
+          "bcl": "Dai pa tapos an concert!",
+          "en": "The concert isn't over yet!",
+          "fil": "Hindi pa tapos ang concert!"
+        }
+      ]
+    },
+    {
+      "moods": ["happy"],
+      "subjects": ["person"],
+      "traits": ["singer"],
+      "lines": [
+        {
+          "bcl": "Kaugma, la-la-laaa!",
+          "en": "So happy, la-la-laaa!",
+          "fil": "Ang saya, la-la-laaa!"
+        },
+        {
+          "bcl": "Garo yaon ako sa stage!",
+          "en": "It's like I'm on stage!",
+          "fil": "Parang nasa entablado ako!"
+        },
+        {
+          "bcl": "Tururut, kagayon kan aldaw!",
+          "en": "Doo-doo-doo, lovely day!",
+          "fil": "Tururut, ang ganda ng araw!"
+        },
+        {
+          "bcl": "Makanta ako bilog na aldaw!",
+          "en": "I'll sing the whole day!",
+          "fil": "Kakanta ako buong araw!"
+        },
+        {
+          "bcl": "May kanta an puso ko!",
+          "en": "There's a song in my heart!",
+          "fil": "May kanta ang puso ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["bored"],
+      "subjects": ["person"],
+      "traits": ["singer"],
+      "lines": [
+        {
+          "bcl": "Mayong gibo? Kanta nguna!",
+          "en": "Nothing to do? Sing first!",
+          "fil": "Walang gawa? Kanta muna!"
+        },
+        {
+          "bcl": "La-la... ano an sunod?",
+          "en": "La-la... what comes next?",
+          "fil": "La-la... ano ang kasunod?"
+        },
+        {
+          "bcl": "Magibo na sana ako nin kanta.",
+          "en": "I'll just make up a song.",
+          "fil": "Gagawa na lang ako ng kanta."
+        },
+        {
+          "bcl": "Hmm-hmm... mayong mic, hay.",
+          "en": "Hmm-hmm... no mic, sigh.",
+          "fil": "Hmm-hmm... walang mic, hay."
+        },
+        {
+          "bcl": "Kaipuhan ko nin banda.",
+          "en": "I need a band.",
+          "fil": "Kailangan ko ng banda."
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "centro",
+      "lines": [
+        {
+          "bcl": "Centro! Saod! Centro!",
+          "en": "Centro! Market! Centro!",
+          "fil": "Centro! Palengke! Centro!"
+        },
+        {
+          "bcl": "Centro, may lugar pa!",
+          "en": "Centro, still room!",
+          "fil": "Centro, may lugar pa!"
+        },
+        {
+          "bcl": "Maduman sa saod? Lunad na!",
+          "en": "Going to market? Hop on!",
+          "fil": "Pupuntang palengke? Sakay na!"
+        },
+        {
+          "bcl": "Saro na sana, Centro!",
+          "en": "Just one more, Centro!",
+          "fil": "Isa na lang, Centro!"
+        },
+        {
+          "bcl": "Lunad na, diretso Centro!",
+          "en": "Hop on, straight to Centro!",
+          "fil": "Sakay na, diretso Centro!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "del-rosario",
+      "lines": [
+        {
+          "bcl": "Del Rosario! Del Rosario!",
+          "en": "Del Rosario! Del Rosario!",
+          "fil": "Del Rosario! Del Rosario!"
+        },
+        {
+          "bcl": "Del Rosario, lunad na!",
+          "en": "Del Rosario, hop on!",
+          "fil": "Del Rosario, sakay na!"
+        },
+        {
+          "bcl": "Duwa pa, Del Rosario!",
+          "en": "Two more, Del Rosario!",
+          "fil": "Dalawa pa, Del Rosario!"
+        },
+        {
+          "bcl": "Malarga na, Del Rosario!",
+          "en": "Leaving now, Del Rosario!",
+          "fil": "Lalarga na, Del Rosario!"
+        },
+        {
+          "bcl": "Del Rosario ka? Madya na!",
+          "en": "Del Rosario? Come on!",
+          "fil": "Del Rosario ka? Halika na!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "san-isidro",
+      "lines": [
+        {
+          "bcl": "San Isidro! Cararayan!",
+          "en": "San Isidro! Cararayan!",
+          "fil": "San Isidro! Cararayan!"
+        },
+        {
+          "bcl": "San Isidro, may lugar pa!",
+          "en": "San Isidro, still room!",
+          "fil": "San Isidro, may lugar pa!"
+        },
+        {
+          "bcl": "Cararayan, lunad na!",
+          "en": "Cararayan, hop on!",
+          "fil": "Cararayan, sakay na!"
+        },
+        {
+          "bcl": "Saro pa, San Isidro!",
+          "en": "One more, San Isidro!",
+          "fil": "Isa pa, San Isidro!"
+        },
+        {
+          "bcl": "Larga na! San Isidro!",
+          "en": "Off we go! San Isidro!",
+          "fil": "Larga na! San Isidro!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "san-felipe",
+      "lines": [
+        {
+          "bcl": "San Felipe! San Felipe!",
+          "en": "San Felipe! San Felipe!",
+          "fil": "San Felipe! San Felipe!"
+        },
+        {
+          "bcl": "San Felipe, igwa pang lugar!",
+          "en": "San Felipe, there's room!",
+          "fil": "San Felipe, may lugar pa!"
+        },
+        {
+          "bcl": "Dali, San Felipe! Larga na!",
+          "en": "Quick, San Felipe! Leaving!",
+          "fil": "Dali, San Felipe! Larga na!"
+        },
+        {
+          "bcl": "San Felipe, duwa na sana!",
+          "en": "San Felipe, just two more!",
+          "fil": "San Felipe, dalawa na lang!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "pacol",
+      "lines": [
+        {
+          "bcl": "Pacol! Pacol!",
+          "en": "Pacol! Pacol!",
+          "fil": "Pacol! Pacol!"
+        },
+        {
+          "bcl": "Pacol, may lugar pa!",
+          "en": "Pacol, still room!",
+          "fil": "Pacol, may lugar pa!"
+        },
+        {
+          "bcl": "Pacol, Pacol, lunad na!",
+          "en": "Pacol, Pacol, hop on!",
+          "fil": "Pacol, Pacol, sakay na!"
+        },
+        {
+          "bcl": "Saro pa, Pacol! Saro pa!",
+          "en": "One more, Pacol! One more!",
+          "fil": "Isa pa, Pacol! Isa pa!"
+        },
+        {
+          "bcl": "Digdi an Pacol! Digdi!",
+          "en": "Pacol's here! Over here!",
+          "fil": "Dito ang Pacol! Dito!"
+        },
+        {
+          "bcl": "Malarga na an Pacol!",
+          "en": "The Pacol jeep is leaving!",
+          "fil": "Lalarga na ang Pacol!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "panicuason",
+      "lines": [
+        {
+          "bcl": "Panicuason! Carolina!",
+          "en": "Panicuason! Carolina!",
+          "fil": "Panicuason! Carolina!"
+        },
+        {
+          "bcl": "Panicuason, lunad na!",
+          "en": "Panicuason, hop on!",
+          "fil": "Panicuason, sakay na!"
+        },
+        {
+          "bcl": "Carolina, may lugar pa!",
+          "en": "Carolina, still room!",
+          "fil": "Carolina, may lugar pa!"
+        },
+        {
+          "bcl": "Diretso Panicuason ini!",
+          "en": "This goes to Panicuason!",
+          "fil": "Diretso Panicuason ito!"
+        },
+        {
+          "bcl": "Duwa pa, Panicuason!",
+          "en": "Two more, Panicuason!",
+          "fil": "Dalawa pa, Panicuason!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "canaman",
+      "lines": [
+        {
+          "bcl": "Canaman! Canaman!",
+          "en": "Canaman! Canaman!",
+          "fil": "Canaman! Canaman!"
+        },
+        {
+          "bcl": "Canaman, lunad na kamo!",
+          "en": "Canaman, all aboard!",
+          "fil": "Canaman, sakay na kayo!"
+        },
+        {
+          "bcl": "Canaman, may lugar sa likod!",
+          "en": "Canaman, room in the back!",
+          "fil": "Canaman, may lugar sa likod!"
+        },
+        {
+          "bcl": "Mapuli sa Canaman? Madya!",
+          "en": "Going home to Canaman? Come!",
+          "fil": "Uuwi sa Canaman? Halika!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "magarao",
+      "lines": [
+        {
+          "bcl": "Magarao! Magarao!",
+          "en": "Magarao! Magarao!",
+          "fil": "Magarao! Magarao!"
+        },
+        {
+          "bcl": "Magarao, igwa pang lugar!",
+          "en": "Magarao, there's room!",
+          "fil": "Magarao, may lugar pa!"
+        },
+        {
+          "bcl": "Magarao, saro na sana!",
+          "en": "Magarao, just one more!",
+          "fil": "Magarao, isa na lang!"
+        },
+        {
+          "bcl": "Byaheng Magarao! Lunad na!",
+          "en": "Magarao trip! Hop on!",
+          "fil": "Biyaheng Magarao! Sakay na!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "calabanga",
+      "lines": [
+        {
+          "bcl": "O, Calabanga! Calabanga!",
+          "en": "Okay, Calabanga! Calabanga!",
+          "fil": "O, Calabanga! Calabanga!"
+        },
+        {
+          "bcl": "Calabanga, lunad na!",
+          "en": "Calabanga, hop on!",
+          "fil": "Calabanga, sakay na!"
+        },
+        {
+          "bcl": "Diretso Calabanga! Madya na!",
+          "en": "Straight to Calabanga! Come!",
+          "fil": "Diretso Calabanga! Halika na!"
+        },
+        {
+          "bcl": "Calabanga, duwa pa! Duwa pa!",
+          "en": "Calabanga, two more! Two!",
+          "fil": "Calabanga, dalawa pa! Dalawa!"
+        },
+        {
+          "bcl": "Malarga na an Calabanga!",
+          "en": "The Calabanga jeep's leaving!",
+          "fil": "Lalarga na ang Calabanga!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "milaor",
+      "lines": [
+        {
+          "bcl": "Milaor! Milaor!",
+          "en": "Milaor! Milaor!",
+          "fil": "Milaor! Milaor!"
+        },
+        {
+          "bcl": "Milaor, may lugar pa!",
+          "en": "Milaor, still room!",
+          "fil": "Milaor, may lugar pa!"
+        },
+        {
+          "bcl": "Harani sana, Milaor! Lunad na!",
+          "en": "Just nearby, Milaor! Hop on!",
+          "fil": "Malapit lang, Milaor! Sakay na!"
+        },
+        {
+          "bcl": "Milaor, Milaor! Larga na!",
+          "en": "Milaor, Milaor! Leaving!",
+          "fil": "Milaor, Milaor! Larga na!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["jeepney"],
+      "bound": "camaligan",
+      "lines": [
+        {
+          "bcl": "Camaligan! Camaligan!",
+          "en": "Camaligan! Camaligan!",
+          "fil": "Camaligan! Camaligan!"
+        },
+        {
+          "bcl": "Camaligan, lunad na!",
+          "en": "Camaligan, hop on!",
+          "fil": "Camaligan, sakay na!"
+        },
+        {
+          "bcl": "Saro pa, Camaligan!",
+          "en": "One more, Camaligan!",
+          "fil": "Isa pa, Camaligan!"
+        },
+        {
+          "bcl": "Camaligan ka? Digdi na!",
+          "en": "Camaligan? Right here!",
+          "fil": "Camaligan ka? Dito na!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["bus"],
+      "bound": "bicol-central-station",
+      "lines": [
+        {
+          "bcl": "Naga! Naga! Naga!",
+          "en": "Naga! Naga! Naga!",
+          "fil": "Naga! Naga! Naga!"
+        },
+        {
+          "bcl": "Naga, igwa pang tukawan!",
+          "en": "Naga, seats still left!",
+          "fil": "Naga, may upuan pa!"
+        },
+        {
+          "bcl": "Byaheng Naga, lunad na!",
+          "en": "Naga trip, all aboard!",
+          "fil": "Biyaheng Naga, sakay na!"
+        },
+        {
+          "bcl": "Diretso Naga! Diretso Naga!",
+          "en": "Straight to Naga! To Naga!",
+          "fil": "Diretso Naga! Diretso Naga!"
+        },
+        {
+          "bcl": "Mapuli sa Naga? Lunad na!",
+          "en": "Going home to Naga? Hop on!",
+          "fil": "Uuwi sa Naga? Sakay na!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["bus"],
+      "bound": "daet",
+      "lines": [
+        {
+          "bcl": "Daet! Daet! Daet!",
+          "en": "Daet! Daet! Daet!",
+          "fil": "Daet! Daet! Daet!"
+        },
+        {
+          "bcl": "Daet, dakul pang tukawan!",
+          "en": "Daet, plenty of seats!",
+          "fil": "Daet, marami pang upuan!"
+        },
+        {
+          "bcl": "Byaheng Daet, digdi!",
+          "en": "Daet trip, over here!",
+          "fil": "Biyaheng Daet, dito!"
+        },
+        {
+          "bcl": "Daet, malarga na an bus!",
+          "en": "Daet, the bus is leaving!",
+          "fil": "Daet, aalis na ang bus!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["bus"],
+      "bound": "iriga",
+      "lines": [
+        {
+          "bcl": "Iriga! Iriga!",
+          "en": "Iriga! Iriga!",
+          "fil": "Iriga! Iriga!"
+        },
+        {
+          "bcl": "Iriga, may tukawan pa!",
+          "en": "Iriga, still some seats!",
+          "fil": "Iriga, may upuan pa!"
+        },
+        {
+          "bcl": "Mapuli sa Iriga? Lunad na!",
+          "en": "Going home to Iriga? Hop on!",
+          "fil": "Uuwi sa Iriga? Sakay na!"
+        },
+        {
+          "bcl": "Iriga, larga na kita!",
+          "en": "Iriga, off we go!",
+          "fil": "Iriga, larga na tayo!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["bus"],
+      "bound": "legazpi",
+      "lines": [
+        {
+          "bcl": "Legazpi! Legazpi!",
+          "en": "Legazpi! Legazpi!",
+          "fil": "Legazpi! Legazpi!"
+        },
+        {
+          "bcl": "Legazpi, lunad na kamo!",
+          "en": "Legazpi, all aboard!",
+          "fil": "Legazpi, sakay na kayo!"
+        },
+        {
+          "bcl": "Sa Legazpi an bus na ini!",
+          "en": "This bus goes to Legazpi!",
+          "fil": "Sa Legazpi ang bus na ito!"
+        },
+        {
+          "bcl": "Legazpi, igwa pang tukawan!",
+          "en": "Legazpi, seats still left!",
+          "fil": "Legazpi, may upuan pa!"
+        },
+        {
+          "bcl": "Dali, Legazpi! Malarga na!",
+          "en": "Quick, Legazpi! Leaving now!",
+          "fil": "Dali, Legazpi! Lalarga na!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["bus"],
+      "bound": "lagonoy",
+      "lines": [
+        {
+          "bcl": "Lagonoy! Lagonoy!",
+          "en": "Lagonoy! Lagonoy!",
+          "fil": "Lagonoy! Lagonoy!"
+        },
+        {
+          "bcl": "Lagonoy, may tukawan pa!",
+          "en": "Lagonoy, still some seats!",
+          "fil": "Lagonoy, may upuan pa!"
+        },
+        {
+          "bcl": "Byaheng Lagonoy! Madya na!",
+          "en": "Lagonoy trip! Come on!",
+          "fil": "Biyaheng Lagonoy! Halika na!"
+        },
+        {
+          "bcl": "Lagonoy, malarga na!",
+          "en": "Lagonoy, leaving now!",
+          "fil": "Lagonoy, lalarga na!"
+        }
+      ]
+    },
+    {
+      "moods": ["calling"],
+      "subjects": ["driver"],
+      "rides": ["bus"],
+      "bound": "cubao",
+      "lines": [
+        {
+          "bcl": "Cubao! Cubao! Manila!",
+          "en": "Cubao! Cubao! Manila!",
+          "fil": "Cubao! Cubao! Manila!"
+        },
+        {
+          "bcl": "Cubao, igwa pang tukawan!",
+          "en": "Cubao, seats still left!",
+          "fil": "Cubao, may upuan pa!"
+        },
+        {
+          "bcl": "Byaheng Manila! Lunad na!",
+          "en": "Manila trip! All aboard!",
+          "fil": "Biyaheng Manila! Sakay na!"
+        },
+        {
+          "bcl": "Manila ka? Digdi an bus!",
+          "en": "Manila? The bus is here!",
+          "fil": "Manila ka? Dito ang bus!"
+        },
+        {
+          "bcl": "Dali, Cubao! Malarga na!",
+          "en": "Quick, Cubao! Leaving now!",
+          "fil": "Dali, Cubao! Lalarga na!"
         }
       ]
     }

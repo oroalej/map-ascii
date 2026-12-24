@@ -8,6 +8,10 @@ export const VOICE = {
   /** How often a mood is put into words, where it has some, and more often if it answers a click. */
   words: 0.5,
   asked: 0.7,
+  /** Whoever answers somebody else, and a driver who calls out where they go, mostly say it. */
+  told: 0.85,
+  /** How often somebody who is like something in particular has words of their own for it. */
+  own: 0.6,
   /** How often those words come with the emoji too. */
   both: 0.6,
   /** How often what somebody says ends in an emoji. */
@@ -22,7 +26,7 @@ export const VOICE = {
  */
 export class Voice {
   private readonly fresh: Fresh;
-  private readonly pools = new Map<string, SpokenLine[]>();
+  private readonly pools = new Map<string, { own: SpokenLine[]; any: SpokenLine[] }>();
   constructor(
     private readonly voices: Voices | undefined,
     private readonly native: string,
@@ -50,7 +54,8 @@ export class Voice {
     const glyphs = voices?.own[subject]?.[mood] ?? voices?.emoji[mood];
     const move = voices?.moves[mood];
     const said: Said = move ? { move } : {};
-    if (spoken && this.random() < (cue.poke ? VOICE.asked : VOICE.words)) {
+    const chance = cue.to || cue.bound ? VOICE.told : cue.poke ? VOICE.asked : VOICE.words;
+    if (spoken && this.random() < chance) {
       const line = this.pickLine(this.wordsOf(cue));
       if (line) {
         said.line = line;
@@ -63,19 +68,29 @@ export class Voice {
   private pickLine(lines: readonly SpokenLine[]) {
     return this.fresh.pick(lines, (line) => line[this.native] ?? line.en ?? '');
   }
-  private wordsOf({ subject, mood, figure, ride }: Omit<EmojiInView, 'point' | 'id'>) {
-    const key = `${subject}/${mood}/${figure ?? ''}/${ride ?? ''}`;
+  /** What somebody like that has to say to it: an answer, where they go, their own way, or anything. */
+  private wordsOf(cue: Omit<EmojiInView, 'point' | 'id'>): readonly SpokenLine[] {
+    const { subject, mood, figure, ride, to, trait, bound } = cue;
+    const key = [subject, mood, figure, ride, to, trait, bound].join('/');
     let pool = this.pools.get(key);
     if (!pool) {
       const fits = (set: MoodWords) =>
         set.moods.includes(mood) &&
         set.subjects.includes(subject) &&
         (!set.figure || set.figure === figure) &&
-        (!set.rides || set.rides.some((one) => one === ride));
-      pool = (this.voices?.words ?? []).filter(fits).flatMap((set) => set.lines);
+        (!set.rides || set.rides.some((one) => one === ride)) &&
+        (!set.traits || (!!trait && set.traits.includes(trait))) &&
+        (!set.bound || set.bound === bound) &&
+        (!set.to || (!!to && set.to.includes(to)));
+      const sets = (this.voices?.words ?? []).filter(fits);
+      const theirs = (set: MoodWords) => !!(to ? set.to : set.traits || set.bound);
+      const linesOf = (of: MoodWords[]) => of.flatMap((set) => set.lines);
+      pool = { own: linesOf(sets.filter(theirs)), any: linesOf(sets.filter((s) => !theirs(s))) };
       if (this.pools.size >= VOICE.kinds) this.pools.clear();
       this.pools.set(key, pool);
     }
-    return pool;
+    const { own, any } = pool;
+    if (!own.length) return any;
+    return to || !any.length || this.random() < VOICE.own ? own : any;
   }
 }

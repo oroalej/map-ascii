@@ -52,7 +52,14 @@
   border-style: dashed;
 }
 .word {
-  animation: said 120ms calc(var(--at) * 70ms) both;
+  animation: said 120ms calc(var(--after, 0ms) + var(--at) * 70ms) both;
+}
+/* Somebody else is first: ANSWERS.after in packages/renderer/src/life/answers.ts. */
+.bubble[data-answers] {
+  --after: 1300ms;
+}
+.bubble[data-answers] .body {
+  animation-delay: var(--after);
 }
 .translation {
   display: block;

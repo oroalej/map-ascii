@@ -172,6 +172,8 @@ const BY_PROFILE: Partial<Record<NonNullable<Exchange['profile']>, string>> = {
   play: '🏐 😆 💪 🙌 🔥',
   'place-reaction': '😍 ✨ 📸 😮 🤩',
   noticed: '😳 👀 😅 😄 🤭 👋',
+  chat: '😄 😮 🙂 😅 😁 🤔 😆',
+  character: '🙂 😄 😅 😌 😏',
 };
 /** The emoji that may go with what is said in a conversation, if any do. */
 export function flairOf({ profile, conditions }: Exchange): string[] | undefined {

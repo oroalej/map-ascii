@@ -10,6 +10,7 @@ import type { DialogueCatalog } from './dialogue';
 import { EMOJI_MOODS, EMOJI_SUBJECTS, type EmojiMood, type EmojiSubject } from './emoji';
 import { EMOJI_MOVES, EMOJI_VARIANTS, flairOf, OWN_VARIANTS } from './emoji-variants';
 import { localizedText, Source } from './schemas';
+import { TRAITS, type Trait } from './traits';
 
 /** A line by language code. */
 export type SpokenLine = Record<string, string>;
@@ -21,6 +22,12 @@ export type MoodWords = {
   figure?: 'adult' | 'child' | undefined;
   /** Only for who drives one of these. */
   rides?: VehicleType[] | undefined;
+  /** Said in answer to somebody else in one of these moods, and never otherwise. */
+  to?: EmojiMood[] | undefined;
+  /** Only from somebody who is like that. */
+  traits?: Trait[] | undefined;
+  /** Only from a driver on the way there, an end of one of the pack's `life.routes`. */
+  bound?: string | undefined;
   lines: SpokenLine[];
 };
 /** How the emoji in a bubble moves. */
@@ -55,6 +62,9 @@ export function moodWords(languages?: readonly string[]) {
               subjects: z.array(z.enum(EMOJI_SUBJECTS)).min(1),
               figure: z.enum(['adult', 'child']).optional(),
               rides: z.array(z.enum(VEHICLE_TYPES)).min(1).optional(),
+              to: z.array(z.enum(EMOJI_MOODS)).min(1).optional(),
+              traits: z.array(z.enum(TRAITS)).min(1).optional(),
+              bound: z.string().min(1).optional(),
               lines: z.array(text).min(1).max(40),
             })
             .strict()
@@ -63,10 +73,13 @@ export function moodWords(languages?: readonly string[]) {
             })
             .refine((set) => !set.rides || set.subjects.every((s) => s === 'driver'), {
               message: 'only drivers have a ride',
+            })
+            .refine((set) => !set.bound || !!set.rides, {
+              message: 'only who drives something is bound for anywhere',
             }),
         )
         .min(1)
-        .max(240),
+        .max(400),
     })
     .strict()
     .superRefine(({ words }, ctx) => {

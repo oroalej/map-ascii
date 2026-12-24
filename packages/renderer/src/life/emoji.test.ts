@@ -11,6 +11,7 @@ import {
   temperament,
   type EmojiObservation,
 } from './emoji';
+import { ANSWERS } from './answers';
 import { continuityMover, continuityTile, left } from './testing/continuity';
 import { LifeWorld, TileLife, type LifeEnv } from './simulate';
 import { completeScenarioState } from './testing/scenarios';
@@ -735,7 +736,8 @@ describe('read-only emoji observer', () => {
       expect([f.observer.size, partner.size, leader.size]).toEqual([0, 0, 1]);
       expect(leader.cue(dog)?.pair).toBe(pair);
       expect(partner.cue(cat)?.pair).toBe(pair);
-      leader.step(GONE, 19, { rain: 0, clock: (cycle + 1) * 4 + GONE }, observations);
+      const gone = GONE + ANSWERS.after;
+      leader.step(gone, 19, { rain: 0, clock: (cycle + 1) * 4 + gone }, observations);
       expect([f.observer.size, partner.size, leader.size]).toEqual([0, 0, 0]);
       expect(f.observer.cue(dog)).toBeUndefined();
       expect(f.observer.cue(cat)).toBeUndefined();
@@ -1523,20 +1525,22 @@ describe('emoji ambient eligibility', () => {
     const rankFor = (kind: ReturnType<typeof temperament>) =>
       Array.from({ length: 100 }, (_, i) => i / 100).find((rank) => temperament(rank) === kind)!;
     for (const [kind, weight] of [
-      ['neutral', 1.5],
-      ['cheerful', 3],
-      ['sleepy', 0.75],
+      ['plain', 1.5],
+      ['joker', 3],
+      ['singer', 3],
+      ['shy', 0.75],
+      ['sleepyhead', 0.75],
     ] as const) {
       g.rank = rankFor(kind);
       expect(
         ambientPool(o, { rain: 0, minutes: 1200 }).find((p) => p.mood === 'karaoke')?.weight,
       ).toBe(weight);
     }
-    g.rank = rankFor('grumpy');
+    g.rank = rankFor('grumbler');
     const pool = ambientPool(o, { rain: 1, minutes: 1080 });
     expect(pool.find((p) => p.mood === 'mosquito')?.weight).toBe(3);
     expect(pool.find((p) => p.mood === 'sneeze')?.weight).toBe(2);
-    g.rank = rankFor('cheerful');
+    g.rank = rankFor('joker');
     g.place = 'worship';
     expect(ambientPool(o, { rain: 0 }).find((p) => p.mood === 'music')?.weight).toBe(
       EMOJI.churchWeight * 2,
@@ -1669,15 +1673,21 @@ describe('emoji ambient eligibility', () => {
     expect(seasonalPool(fixture('dog').o, { rain: 0 }, entries)).toEqual([]);
   });
   it('decorrelates rank into the specified stable temperament shares', () => {
-    const counts = { neutral: 0, cheerful: 0, grumpy: 0, sleepy: 0 };
-    for (let i = 0; i < 10000; i++) counts[temperament(i / 10000)]++;
+    const counts: Partial<Record<ReturnType<typeof temperament>, number>> = {};
+    for (let i = 0; i < 10000; i++) {
+      const kind = temperament(i / 10000);
+      counts[kind] = (counts[kind] ?? 0) + 1;
+    }
     for (const [kind, share] of [
-      ['neutral', 0.5],
-      ['cheerful', 0.2],
-      ['grumpy', 0.2],
-      ['sleepy', 0.1],
+      ['plain', 0.33],
+      ['joker', 0.14],
+      ['shy', 0.11],
+      ['grumbler', 0.14],
+      ['chatty', 0.12],
+      ['sleepyhead', 0.08],
+      ['singer', 0.08],
     ] as const)
-      expect(Math.abs(counts[kind] / 10000 - share)).toBeLessThan(0.03);
+      expect(Math.abs(counts[kind]! / 10000 - share)).toBeLessThan(0.03);
     const memory = new EmojiMemory();
     expect(memory.id()).toContain('emoji:0');
     memory.reset();
@@ -1762,5 +1772,82 @@ describe('event-only bird fear', () => {
     expect(f.observer.size).toBe(EMOJI.capacity);
     expect(flocks.filter((owner) => f.observer.cue(owner))).toHaveLength(EMOJI.capacity);
     expect(flocks.every((owner) => !f.observer.memory.get(owner)!.edges.size)).toBe(true);
+  });
+});
+
+describe('answers to a mood', () => {
+  const beside = (f: ReturnType<typeof fixture>, meters: number, change: Partial<Mover> = {}) => {
+    const owner = { ...f.m, x: f.m.x + f.m.hx * meters * f.tile.perMeter, ...change };
+    return { ...f.o, owner, mover: owner } satisfies EmojiObservation;
+  };
+  /** How often `other` answers `mood` of the one of `f`, over many times, and with what. */
+  const answersTo = (
+    f: ReturnType<typeof fixture>,
+    mood: 'sneeze' | 'angry' | 'hungry',
+    other: EmojiObservation,
+  ) => {
+    const got: (string | undefined)[] = [];
+    const observer = new EmojiObserver(5, f.tile.perMeter, { rng: () => 0.99 });
+    observer.memory.chance = (share) => got.length % 10 < share * 10;
+    for (let i = 0; i < 40; i++) {
+      const clock = i * 200;
+      const env = { rain: 0, minutes: 720, clock };
+      observer.step(0.5, 19, env, [f.o, other]);
+      const done = { token: {}, owners: [f.m], ends: { mood, by: f.m } };
+      observer.step(0.5, 19, { ...env, clock: clock + 0.5 }, [f.o, other], [], [done]);
+      const cue = observer.cue(other.owner);
+      expect(observer.cue(f.m)).toMatchObject({ mood, order: 0 });
+      if (cue) {
+        expect(cue).toMatchObject({ to: mood, order: 1, pair: observer.cue(f.m)!.pair });
+        const { end } = observer.groups.values().next().value!;
+        expectAbout(end - ANSWERS.after, EMOJI.duration, clock + 0.5);
+      }
+      got.push(cue?.mood);
+      observer.release(f.m);
+      observer.release(other.owner);
+    }
+    return got.filter((m) => m !== undefined);
+  };
+  it('come from a person near a sneeze more often than not, and not from one farther off', () => {
+    const f = fixture('person');
+    const got = answersTo(f, 'sneeze', beside(f, 4));
+    expect(got).toHaveLength(40 * ANSWERS.chance);
+    expect(new Set(got)).toEqual(new Set(['curious']));
+    expect(answersTo(f, 'sneeze', beside(f, 9))).toEqual([]);
+  });
+  it('come from the driver ahead in the lane, not from one behind, beside or coming the other way', () => {
+    const f = fixture('vehicle');
+    const got = answersTo(f, 'angry', beside(f, 12));
+    expect(got.length).toBeGreaterThan(10);
+    expect(new Set(got).size).toBeGreaterThan(1);
+    expect(answersTo(f, 'angry', beside(f, -12))).toEqual([]);
+    expect(answersTo(f, 'angry', beside(f, 12, { hx: -f.m.hx, hy: -f.m.hy }))).toEqual([]);
+    const side = beside(f, 8);
+    side.owner.x += f.m.hy * 5 * f.tile.perMeter;
+    side.owner.y -= f.m.hx * 5 * f.tile.perMeter;
+    expect(answersTo(f, 'angry', side)).toEqual([]);
+  });
+  it('never come from somebody who talks', () => {
+    const f = fixture('person');
+    expect(answersTo(f, 'hungry', { ...beside(f, 3), speaking: true })).toEqual([]);
+  });
+});
+
+describe('the end of a talk', () => {
+  it('shows on the listener at once and on the one who had the last word, whatever their cooldown', () => {
+    const f = fixture('person', () => 0.99);
+    const owner = { ...f.m, x: f.m.x + 7 * f.tile.perMeter };
+    const other = { ...f.o, owner, mover: owner };
+    f.step(0.5, {}, [f.o, other]);
+    for (const o of [f.m, owner]) f.observer.memory.get(o)!.cooldownUntil = Infinity;
+    const token = {};
+    const done = {
+      token,
+      owners: [f.m, owner],
+      ends: { mood: 'laugh' as const, by: owner, with: f.m },
+    };
+    f.observer.step(0.5, 19, { rain: 0, clock: 1 }, [f.o, other], [], [done]);
+    expect(f.observer.cue(owner)).toMatchObject({ mood: 'laugh', order: 0 });
+    expect(f.observer.cue(f.m)).toMatchObject({ mood: 'laugh', order: 1, to: 'laugh' });
   });
 });

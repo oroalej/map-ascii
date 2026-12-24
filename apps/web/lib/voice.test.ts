@@ -115,3 +115,44 @@ describe('feels', () => {
     shown.slice(1).forEach((glyph, i) => expect(glyph).not.toBe(shown[i]));
   });
 });
+
+describe("answers, routes and ways of one's own", () => {
+  const words: Voices['words'] = [
+    { moods: ['curious'], subjects: ['person'], lines: [line('Ano daa?')] },
+    { moods: ['curious'], subjects: ['person'], to: ['sneeze'], lines: [line('Sipon?')] },
+    { moods: ['calling'], subjects: ['driver'], rides: ['jeepney'], lines: [line('Lunad na!')] },
+    {
+      moods: ['calling'],
+      subjects: ['driver'],
+      rides: ['jeepney'],
+      bound: 'pacol',
+      lines: [line('Pacol!')],
+    },
+    { moods: ['hot'], subjects: ['person'], lines: [line('Kainit!')] },
+    { moods: ['hot'], subjects: ['person'], traits: ['joker'], lines: [line('Luto na ako!')] },
+  ];
+  const said = (cue: Parameters<Voice['feels']>[0]) => {
+    const voice = new Voice({ ...voices, words }, 'bcl', seeded(11));
+    const lines = times(400, () => voice.feels(cue, true).line?.bcl).filter((l) => l !== undefined);
+    return { lines: new Set(lines), share: lines.length / 400 };
+  };
+  it('answers somebody with what fits their mood, and says that to nobody else', () => {
+    const curious = { subject: 'person', mood: 'curious' } as const;
+    const answer = said({ ...curious, to: 'sneeze' });
+    expect(answer.lines).toEqual(new Set(['Sipon?']));
+    expect(answer.share).toBeCloseTo(VOICE.told, 1);
+    expect(said(curious).lines).toEqual(new Set(['Ano daa?']));
+    expect(said({ ...curious, to: 'tired' }).lines).toEqual(new Set(['Ano daa?']));
+  });
+  it('calls out only the end a driver is bound for', () => {
+    const calling = { subject: 'driver', mood: 'calling', ride: 'jeepney' } as const;
+    expect(said({ ...calling, bound: 'pacol' }).lines).toEqual(new Set(['Pacol!', 'Lunad na!']));
+    expect(said({ ...calling, bound: 'centro' }).lines).toEqual(new Set(['Lunad na!']));
+    expect(said(calling).lines).toEqual(new Set(['Lunad na!']));
+  });
+  it('has a joker joke, besides what anybody says', () => {
+    const hot = { subject: 'person', mood: 'hot' } as const;
+    expect(said({ ...hot, trait: 'joker' }).lines).toEqual(new Set(['Kainit!', 'Luto na ako!']));
+    expect(said({ ...hot, trait: 'shy' }).lines).toEqual(new Set(['Kainit!']));
+  });
+});

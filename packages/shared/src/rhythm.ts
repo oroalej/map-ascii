@@ -7,6 +7,7 @@ import {
   type RuntimeSeasonConfig,
   type SeasonWindow,
 } from './seasons';
+import { runtimeRoutes, type RoutesConfig, type RuntimeRoutes } from './routes';
 import type { Source } from './schemas';
 
 /**
@@ -180,6 +181,8 @@ export type CityLifeConfig = {
   };
   /** Sourced transit-mode overrides and missing stops or shelters. */
   sites?: LifeSiteConfig[];
+  /** Where its jeepneys and buses go back and forth, for their drivers to call out. */
+  routes?: RoutesConfig;
   /** Curves that replace the defaults, per kind. */
   rhythm?: Rhythm;
   /** Curves that replace `rhythm` on some days of the week; each must agree with it at midnight. */
@@ -199,7 +202,8 @@ export type CityLifeConfig = {
   /** Where the rhythm comes from (content rule: claims carry a source). */
   source: string;
 };
-export type RuntimeCityLife = Omit<CityLifeConfig, 'seasons' | 'sounds'> & {
+export type RuntimeCityLife = Omit<CityLifeConfig, 'routes' | 'seasons' | 'sounds'> & {
+  routes?: RuntimeRoutes;
   seasons?: RuntimeSeasonConfig[];
   sounds?: RuntimeLifeSounds;
 };
@@ -225,9 +229,10 @@ function runtimeLifeSounds({
   };
 }
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { seasons, sounds, ...general } = life;
+  const { routes, seasons, sounds, ...general } = life;
   return {
     ...general,
+    ...(routes && { routes: runtimeRoutes(routes) }),
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
     ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
   };

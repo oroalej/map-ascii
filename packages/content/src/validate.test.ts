@@ -3,6 +3,7 @@ import * as fs from 'node:fs/promises';
 import {
   EMOJI_MOODS,
   EMOJI_SUBJECTS,
+  TRAITS,
   VEHICLE_TYPES,
   type EmojiMood,
   type EmojiSubject,
@@ -331,6 +332,9 @@ describe('what the people of Naga say', async () => {
       'play',
       'place-reaction',
       'noticed',
+      'chat',
+      'times',
+      'character',
     ])
       expect(
         openings((e) => e.profile === profile),
@@ -380,6 +384,9 @@ describe('what the people of Naga say', async () => {
     words
       .filter(
         (set) =>
+          !set.to &&
+          !set.traits &&
+          !set.bound &&
           set.moods.includes(mood) &&
           set.subjects.includes(subject) &&
           (!set.figure || set.figure === who.figure) &&
@@ -411,5 +418,31 @@ describe('what the people of Naga say', async () => {
       for (const mood of ['happy', 'love', 'scared', 'angry'] as const)
         expect(wordsFor(mood, subject), `${subject} ${mood}`).not.toEqual([]);
     expect(wordsFor('scared', 'bird')).not.toEqual([]);
+  });
+  it('has calls for every end of a route, by whatever goes there, and none for anywhere else', () => {
+    const { ends, lines } = naga.city.life!.routes!;
+    const called = words.filter((set) => set.bound);
+    for (const { ends: both, modes } of lines)
+      for (const end of both)
+        for (const mode of modes) {
+          const calls = called.filter((set) => set.bound === end && set.rides?.includes(mode));
+          expect(calls.flatMap((set) => set.lines).length, `${mode} ${end}`).toBeGreaterThan(2);
+        }
+    const known = new Set(ends.map((end) => end.id));
+    for (const { bound } of called) expect(known).toContain(bound);
+  });
+  it('has something for everybody to say, for every kind of character and in every place', () => {
+    for (const trait of TRAITS) {
+      expect(
+        openings((e) => e.conditions?.trait === trait && e.lines.length === 1),
+      ).toBeGreaterThan(5);
+      expect(words.some((set) => set.traits?.includes(trait))).toBe(true);
+    }
+    for (const anchor of ['market', 'worship', 'school', 'river'] as const)
+      for (const kind of ['look', 'talk'] as const)
+        expect(
+          openings((e) => e.kind === kind && e.conditions?.anchor === anchor),
+          `${kind} ${anchor}`,
+        ).toBeGreaterThan(3);
   });
 });

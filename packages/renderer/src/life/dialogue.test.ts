@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { DialogueChoice } from '@atlas/shared';
+import { epochDay, type DialogueChoice } from '@atlas/shared';
 import {
   DialogueMemory,
   DialogueSelector,
   dialogueEligible,
+  dialogueDay,
+  endingOf,
   makeDialogueContext,
   type DialogueContext,
 } from './dialogue';
@@ -244,5 +246,94 @@ describe('contextual dialogue', () => {
     expect(dialogueEligible(entry, { ...context, rain: 0.6, sheltered: true, easing: true })).toBe(
       true,
     );
+  });
+});
+
+describe('lines for a moment', () => {
+  const line = (conditions: DialogueChoice['conditions'], id = 'line'): DialogueChoice => ({
+    ...entries[0]!,
+    id,
+    conditions,
+  });
+  const on = (month: number, weekday = 4, season?: string, preview = false) => ({
+    ...context,
+    day: { month, weekday, preview, ...(season && { season }) },
+  });
+  it('knows the hour, past midnight too', () => {
+    const late = line({ hours: [1320, 240] });
+    for (const [minutes, fits] of [
+      [1319, false],
+      [1320, true],
+      [0, true],
+      [239, true],
+      [240, false],
+    ] as const)
+      expect(dialogueEligible(late, { ...context, minutes })).toBe(fits);
+    expect(dialogueEligible(line({ hours: [420, 480] }), { ...context, minutes: 450 })).toBe(true);
+  });
+  it('knows the month, the season and the weekday, and leaves the calendar to a visitor who chose', () => {
+    const christmas = line({ months: [12], seasons: ['christmas'] });
+    expect(dialogueEligible(christmas, context)).toBe(false);
+    expect(dialogueEligible(christmas, on(12))).toBe(true);
+    expect(dialogueEligible(christmas, on(1, 4, 'christmas'))).toBe(true);
+    expect(dialogueEligible(christmas, on(9))).toBe(false);
+    expect(dialogueEligible(christmas, on(12, 4, 'penafrancia-fiesta', true))).toBe(false);
+    expect(dialogueEligible(christmas, on(9, 4, 'christmas', true))).toBe(true);
+    const sunday = line({ weekdays: [0], months: [12] });
+    expect(dialogueEligible(sunday, on(12, 0))).toBe(true);
+    expect(dialogueEligible(sunday, on(12, 1))).toBe(false);
+  });
+  it('reads the day of the city off its calendar', () => {
+    const date = { epochDay: epochDay(2026, 9, 20), weekday: 0, preview: false };
+    expect(dialogueDay({ date, season: 'penafrancia-fiesta' })).toEqual({
+      month: 9,
+      weekday: 0,
+      preview: false,
+      season: 'penafrancia-fiesta',
+    });
+    expect(dialogueDay({ date, season: null })).not.toHaveProperty('season');
+    expect(dialogueDay()).toBeUndefined();
+  });
+  it('gives the lines of a joker to a joker who begins', () => {
+    const joke = line({ trait: 'joker' });
+    expect(dialogueEligible(joke, context)).toBe(false);
+    expect(dialogueEligible(joke, { ...context, traits: ['joker', undefined] })).toBe(true);
+    expect(dialogueEligible(joke, { ...context, traits: ['shy', 'joker'] })).toBe(false);
+  });
+  it('is picked far more often than its share, but not over and over', () => {
+    const few = [line({ months: [12] }, 'dec-1'), line({ months: [12] }, 'dec-2')];
+    const chats = [1, 2, 3].map((i) => ({
+      ...entries[0]!,
+      id: `long-${i}`,
+      profile: 'chat' as const,
+      turns: 5,
+      speakers: [0, 1, 0, 1, 0],
+    }));
+    const plain = Array.from({ length: 100 }, (_, i) => ({ ...entries[0]!, id: `plain-${i}` }));
+    let timed = 0,
+      long = 0;
+    for (let seed = 0; seed < 300; seed++) {
+      const got = new DialogueSelector(seed, [...plain, ...few, ...chats]).choose(
+        'talk',
+        on(12),
+        [],
+      );
+      timed += Number(got!.id.startsWith('dec'));
+      long += Number(got!.id.startsWith('long'));
+    }
+    expect(long / 300).toBeCloseTo(0.35, 1);
+    expect(timed / 300).toBeCloseTo(0.3, 1);
+    const selector = new DialogueSelector(4, [...plain, ...few]);
+    const said = Array.from({ length: 50 }, () => selector.choose('talk', on(12), [])!.id);
+    expect(said.filter((id) => id.startsWith('dec'))).toHaveLength(2);
+  });
+  it('leaves how a talk ends to whoever listened to its last line', () => {
+    const [a, b] = [{}, {}];
+    const chat: DialogueChoice = { ...entries[0]!, speakers: [0, 1, 0], turns: 3, ends: 'laugh' };
+    const both = (slot: number) => [a, b][slot];
+    expect(endingOf(chat, both).ends).toEqual({ mood: 'laugh', by: b, with: a });
+    expect(endingOf({ ...chat, turns: 2, speakers: [0, 1] }, both).ends?.by).toBe(a);
+    expect(endingOf(chat, () => a).ends).toEqual({ mood: 'laugh', by: a });
+    expect(endingOf({ ...chat, ends: undefined }, both)).toEqual({});
   });
 });

@@ -8,11 +8,37 @@ import {
   DIALOGUE_WEATHER as WEATHER,
   type DialogueAnchor,
   type DialogueChoice,
+  type DialogueConditions,
   type DialogueProfile,
   type GreetingPeriods,
+  type Trait,
 } from '@atlas/shared';
 import { random } from './random';
 import { hotAt } from './config';
+import type { VoiceCompletion } from './emoji';
+import type { LifeEnv } from './simulate';
+
+/** What day it is: `month` 1 to 12, `weekday` 0 for Sunday, and the season by its id in the pack. */
+export type DialogueDay = {
+  month: number;
+  weekday: number;
+  season?: string;
+  /** The visitor looks at a season of their choice, so the calendar says nothing. */
+  preview: boolean;
+};
+let lastDay: [epochDay: number, month: number] | undefined;
+export function dialogueDay({ date, season }: Pick<LifeEnv, 'date' | 'season'> = {}):
+  DialogueDay | undefined {
+  if (!date) return;
+  if (lastDay?.[0] !== date.epochDay)
+    lastDay = [date.epochDay, new Date(date.epochDay * 86_400_000).getUTCMonth() + 1];
+  return {
+    month: lastDay[1],
+    weekday: date.weekday,
+    preview: date.preview,
+    ...(season && { season }),
+  };
+}
 
 export type DialogueContext = {
   minutes: number;
@@ -27,13 +53,18 @@ export type DialogueContext = {
   place?: string;
   anchors?: readonly DialogueAnchor[];
   figures: readonly string[];
+  /** What each of `figures` is like. */
+  traits?: readonly (Trait | undefined)[];
+  day?: DialogueDay;
   profiles?: readonly DialogueProfile[];
   delivery?: DialogueChoice['delivery'];
   peddler?: { goods: string; event?: 'hover' | 'leaving'; tier?: 'event' | 'weather' | 'plain' };
 };
 
 /** Shared spatial/default context; scene-specific weather and event flags stay with callers. */
-export function makeDialogueContext<Anchor extends { x: number; y: number; kind: DialogueAnchor }>(
+export function makeDialogueContext<
+  Anchor extends { x: number; y: number; kind: DialogueAnchor; radius?: number },
+>(
   participants: readonly { x: number; y: number; figure?: string; place?: string }[],
   anchors: readonly Anchor[],
   options: { perMeter: number; reach: number; minutes?: number; rain?: number; wind?: number },
@@ -42,7 +73,9 @@ export function makeDialogueContext<Anchor extends { x: number; y: number; kind:
   const nearby = anchors.filter((anchor) =>
     participants.every(
       (person) =>
-        Math.hypot(anchor.x - person.x, anchor.y - person.y) / options.perMeter <= options.reach,
+        Math.hypot(anchor.x - person.x, anchor.y - person.y) / options.perMeter -
+          (anchor.radius ?? 0) <=
+        options.reach,
     ),
   );
   return {
@@ -94,11 +127,11 @@ export class DialogueMemory {
     for (const owner of owners) this.ambientCooldown.set(owner, until);
   }
   /** One attempt per simulation minute, including failed rolls and camera re-entry. */
-  ambientAttempt(owner: object, at: number) {
+  ambientAttempt(owner: object, at: number, chance = 0.25) {
     const epoch = Math.floor(at / 60);
     if (this.attempts.get(owner) === epoch) return false;
     this.attempts.set(owner, epoch);
-    return this.attemptRng() < 0.25;
+    return this.attemptRng() < chance;
   }
   /** Legacy catalogs and functional exchanges retain their authored speaking turns. */
   voiced(entry: DialogueChoice) {
@@ -145,6 +178,48 @@ export class DialogueMemory {
   }
 }
 
+const within = ([from, to]: readonly [number, number], minutes: number) =>
+  from <= to ? minutes >= from && minutes < to : minutes >= from || minutes < to;
+/** Whether now is when it is said: at that hour, on that day, and in that month or season. */
+function timely({ hours, months, seasons, weekdays }: DialogueConditions, c: DialogueContext) {
+  if (hours && !within(hours, c.minutes)) return false;
+  if (!months && !seasons && !weekdays) return true;
+  const { day } = c;
+  if (!day || (weekdays && !weekdays.includes(day.weekday))) return false;
+  return (
+    (!months && !seasons) ||
+    (!day.preview && !!months?.includes(day.month)) ||
+    (!!day.season && !!seasons?.includes(day.season))
+  );
+}
+/** Said only here, now or by somebody like that, so it is worth more than what always fits. */
+const NEARBY: readonly DialogueAnchor[] = ['market', 'worship', 'school', 'river'];
+const apt = ({ conditions: q }: DialogueChoice) =>
+  !!q &&
+  !!(
+    q.hours ||
+    q.months ||
+    q.seasons ||
+    q.weekdays ||
+    q.trait ||
+    (q.anchor && NEARBY.includes(q.anchor))
+  );
+/** How often it is one of those, or a long talk, and not one of all the others. */
+const PREFER = { chat: 0.35, apt: 0.3 } as const;
+
+/** Who shows how they feel once `entry` is over: whoever listened to its last line. */
+export function endingOf(
+  entry: DialogueChoice,
+  ownerOf: (slot: number) => object | undefined,
+): Pick<VoiceCompletion, 'ends'> {
+  if (!entry.ends) return {};
+  const last = entry.speakers?.[entry.turns - 1] ?? (entry.turns - 1) % 2;
+  const [by, other] = [ownerOf(last ? 0 : 1), ownerOf(last)];
+  return by
+    ? { ends: { mood: entry.ends, by, ...(other && other !== by && { with: other }) } }
+    : {};
+}
+
 export function dialogueEligible(
   entry: DialogueChoice,
   c: DialogueContext,
@@ -181,6 +256,8 @@ export function dialogueEligible(
   if ((c.shaded && q?.weather !== 'heat') || (c.clearing && q?.weather !== 'clearing'))
     return false;
   if (!q) return true;
+  if (q.trait && c.traits?.[0] !== q.trait) return false;
+  if (!timely(q, c)) return false;
   if (q.anchor && !c.anchors?.includes(q.anchor)) return false;
   if (q.audience === 'adults' && c.figures.some((f) => f === 'child')) return false;
   if (
@@ -241,14 +318,26 @@ export class DialogueSelector {
       this.byKind.set(choice.kind, list);
     }
   }
+  /** Something long, something for this very moment, or anything else, whichever is still new. */
+  private prefer(choices: DialogueChoice[]) {
+    const chats = choices.filter((e) => e.profile === 'chat');
+    const timed = choices.filter((e) => e.profile !== 'chat' && apt(e));
+    if (!chats.length && !timed.length) return choices;
+    const fresh = (pool: DialogueChoice[]) => pool.some((e) => !this.memory.recent.includes(e.id));
+    let roll = this.rng();
+    if (fresh(chats) && (roll -= PREFER.chat) < 0) return chats;
+    if (fresh(timed) && (roll -= PREFER.apt) < 0) return timed;
+    const rest = choices.filter((e) => e.profile !== 'chat' && !apt(e));
+    return fresh(rest) ? rest : choices;
+  }
   choose(
     kind: DialogueChoice['kind'],
     context: DialogueContext,
     owners: readonly object[],
     remember = true,
   ) {
-    const choices = (this.byKind.get(kind) ?? []).filter((e) =>
-      dialogueEligible(e, context, this.periods),
+    const choices = this.prefer(
+      (this.byKind.get(kind) ?? []).filter((e) => dialogueEligible(e, context, this.periods)),
     );
     if (!choices.length) return;
     const key = choices.map((e) => e.id).join('|');

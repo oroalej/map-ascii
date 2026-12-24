@@ -18,7 +18,15 @@ export const SCENE_PROFILES: readonly DialogueProfile[] = [
   'peddler-call',
   'noticed',
 ];
-export const LOOK_ANCHORS: readonly DialogueAnchor[] = ['monument', 'fountain', 'plaza'];
+export const LOOK_ANCHORS: readonly DialogueAnchor[] = [
+  'monument',
+  'fountain',
+  'plaza',
+  'market',
+  'worship',
+  'school',
+  'river',
+];
 export const DIALOGUE_WEATHER = {
   rain: 0.5,
   heavyRain: 0.8,
@@ -53,7 +61,7 @@ export function runtimeDialogueCatalog(
 
 export const dialogueChoices = (catalog: DialogueCatalog): DialogueChoice[] =>
   catalog.exchanges.map((exchange) => {
-    const { id, kind, period, lines, profile, conditions, speakers, delivery } = exchange;
+    const { id, kind, period, lines, profile, conditions, speakers, delivery, ends } = exchange;
     return {
       id,
       kind,
@@ -64,6 +72,7 @@ export const dialogueChoices = (catalog: DialogueCatalog): DialogueChoice[] =>
       ...(conditions && { conditions }),
       ...(speakers && { speakers }),
       ...(delivery && { delivery }),
+      ...(ends && { ends }),
     };
   });
 

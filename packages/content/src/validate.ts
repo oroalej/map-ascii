@@ -300,6 +300,22 @@ export async function loadCityPacks(
         file: toFile(wordsPath),
         message: 'nobody says these words in a city without a dialogue.json',
       });
+    const ends = new Set(city.life?.routes?.ends.map((end) => end.id));
+    words?.words.forEach(({ bound }, i) => {
+      if (bound && !ends.has(bound))
+        errors.push({
+          file: toFile(wordsPath),
+          message: `words.${i}.bound: no end "${bound}" in this city's life.routes`,
+        });
+    });
+    const seasons = new Set(city.life?.seasons?.map((season) => season.id));
+    for (const { id, conditions } of dialogue?.exchanges ?? [])
+      for (const season of conditions?.seasons ?? [])
+        if (!seasons.has(season))
+          errors.push({
+            file: toFile(dialoguePath),
+            message: `${id}: no season "${season}" in this city`,
+          });
     const lockPath = join(dir, 'tiles.lock.json');
     const tilesLock = (await exists(lockPath))
       ? await readValid(lockPath, TilesLock, toFile(lockPath), errors)
