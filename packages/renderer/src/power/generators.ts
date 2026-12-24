@@ -17,8 +17,8 @@ export type Generator = {
   /** The middle of the building, and where along its walls light falls out of it. */
   middle: LngLat;
   glow: readonly LngLat[];
-  /** The building's outline, in Mercator pixels at zoom 0 (`project`), and the box round it. */
-  rings: readonly (readonly TilePoint[])[];
+  /** The building's outline, in as many parts as tiles it lies in, in Mercator pixels at zoom 0 (`project`), and the box round it. */
+  parts: readonly (readonly (readonly TilePoint[])[])[];
   box: readonly [west: number, north: number, east: number, south: number];
   /** How long after the cut it starts, ms. */
   starts: number;
@@ -45,8 +45,12 @@ export const turnsOf = ({ generators = [], since, back }: Outage, now: number) =
       }, 0)
     : 0;
 
-const holds = ({ box, rings }: Generator, x: number, y: number) =>
-  x >= box[0] && y >= box[1] && x <= box[2] && y <= box[3] && insidePolygon(rings, { x, y });
+const holds = ({ box, parts }: Generator, x: number, y: number) =>
+  x >= box[0] &&
+  y >= box[1] &&
+  x <= box[2] &&
+  y <= box[3] &&
+  parts.some((rings) => insidePolygon(rings, { x, y }));
 
 /** Whether a place is in a building that has light of its own just now. */
 export function suppliedAt(outage: Outage, at: LngLat, now: number): boolean {

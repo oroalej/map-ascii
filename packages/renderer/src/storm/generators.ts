@@ -21,10 +21,9 @@ import {
   signedArea,
   type TilePoint,
 } from '../raster/tile-space';
-import { between, faded } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
 import type { Sight, SightScene } from './sights';
-import { nearestOn, roundIt, stretches } from './street';
+import { inView, nearestOn, roundIt, stretches } from './street';
 
 export const GENERATORS = {
   /** One building in so many has one, of those that are large, m², or public; but never more than this share of all in the block. */
@@ -35,16 +34,18 @@ export const GENERATORS = {
   reach: 180,
   /** The smallest building that counts as one, m². */
   least: 25,
-  /** When they start, s after the cut. */
+  /** When they start, s after the cut, and how long after the one before: a place between two of them would flash too often while both falter. */
   starts: [6, 15],
+  apart: 2.1,
   /** How far from the wall it stands, m: from one whose front the map shows a bit more; how much room it needs there, and how far from the middle of a street it is. */
   off: [1.5, 3],
   room: 1.1,
   street: 4.5,
   /** Along its walls a building shines from a place every so many m, but no more than so many in all, and that far before them. */
   shines: { every: 6, most: 24, off: 0.6 },
-  /** By night warm light lies on the ground before those, so far, m. */
+  /** By night warm light lies on the ground before those, so far, m; no more than that is `beside` them, degrees. */
   spill: 3,
+  beside: 3e-5,
   /** From this zoom on. */
   zoom: 17.8,
   /** It shivers by so much, m, so many times a second. */
@@ -57,6 +58,8 @@ export const GENERATORS = {
   drift: 1.5,
 } as const;
 
+/** Its smoke goes no farther than that, degrees. */
+const DRIFTS = 2e-4;
 const SCHOOL = PLACE_CODES.indexOf('school');
 
 type Building = {
@@ -102,7 +105,8 @@ function townOf({ lamp, block }: Outage, tiles: readonly Pick<LifeTile, 'tile' |
       solid.push({ outline, bounds });
       const area = Math.abs(signedArea(outline[0]!)) / 2;
       if (water || seating || area < GENERATORS.least) continue;
-      // One that lies in two tiles is in both; it counts where its middle is.
+      // One that lies in two tiles is in both, and counts where its middle is; but of a large one each
+      // has only a part, with a middle of its own (`partsOf`).
       const middle = ringCentroid(ring);
       const here = middle.x >= 0 && middle.x < EXTENT && middle.y >= 0 && middle.y < EXTENT;
       if (!here || !inBlock(local(middle))) continue;
@@ -183,19 +187,28 @@ function glowOf(ring: readonly TilePoint[]): TilePoint[] {
   return out;
 }
 
+/** A building with what else of `all` is a part of it: from the next tile, or the same one twice. */
+const partsOf = (building: Building, all: readonly Building[]) =>
+  all.filter(
+    (other) =>
+      other === building ||
+      insidePolygon(other.outline, building.middle) ||
+      insidePolygon(building.outline, other.middle),
+  );
+
 /** The buildings of a dark block that make their own light, the first to start first. */
 export function generatorsIn(
   outage: Outage,
   tiles: readonly Pick<LifeTile, 'tile' | 'life'>[],
 ): Generator[] {
-  const { among, large, most, starts } = GENERATORS;
+  const { among, large, most, starts, apart } = GENERATORS;
   const { buildings, clear, from } = townOf(outage, tiles);
   const dice = (seed: number, tag: number) => sample(seed, outage.id, tag);
   const able = buildings
     .filter((building) => building.hospital || building.public || building.area >= large)
     .map((building) => {
       const { middle, hospital } = building;
-      const seed = placeSeed(...from([middle.x * 1e5, -middle.y * 1e5]));
+      const seed = placeSeed(middle.x, middle.y);
       // Public ones first, and those near the middle of the dark, which are in view.
       const rank = hospital ? -Infinity : dice(seed, 51) + (building.public ? 0 : 0.35) + Math.hypot(middle.x, middle.y) / 60; // prettier-ignore
       return { building, seed, rank };
@@ -207,33 +220,47 @@ export function generatorsIn(
     Math.max(1, hospitals, Math.floor(buildings.length * most)),
   );
   const found: Generator[] = [];
+  const taken = new Set<Building>();
   for (const { building, seed } of able) {
     if (found.length === wanted) break;
-    const stand = standOf(building, clear);
+    const stand = !taken.has(building) && standOf(building, clear);
     if (!stand) continue;
-    const { outline, middle } = building;
-    const rings = outline.map((ring) =>
-      ring.map(({ x, y }) => {
-        const [px, py] = project(...from([x, -y]), 0);
-        return { x: px, y: py };
-      }),
+    const whole = partsOf(building, buildings);
+    for (const part of whole) taken.add(part);
+    const parts = whole.map(({ outline }) =>
+      outline.map((ring) =>
+        ring.map(({ x, y }) => {
+          const [px, py] = project(...from([x, -y]), 0);
+          return { x: px, y: py };
+        }),
+      ),
     );
-    const [xs, ys] = [rings[0]!.map(({ x }) => x), rings[0]!.map(({ y }) => y)];
+    const all = parts.flatMap(([ring]) => ring!);
+    const [xs, ys] = [all.map(({ x }) => x), all.map(({ y }) => y)];
+    const { x, y } = building.middle;
     found.push({
       at: from([stand.at.x, -stand.at.y]),
       out: [stand.out.x, stand.out.y],
-      middle: from([middle.x, -middle.y]),
-      glow: glowOf(outline[0]!).map(({ x, y }) => from([x, -y])),
-      rings,
+      middle: from([x, -y]),
+      glow: whole.flatMap(({ outline }) => {
+        const others = whole.filter((other) => other.outline !== outline);
+        // None where one part goes over into the other.
+        return glowOf(outline[0]!)
+          .filter((p) => !others.some((other) => insidePolygon(other.outline, p)))
+          .map((p) => from([p.x, -p.y]));
+      }),
+      parts,
       box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
       starts: 0,
       seed,
     });
   }
   // One after another, each in its own part of the time there is.
+  const [soonest, latest] = starts;
+  const part = Math.max(apart, (latest - soonest) / Math.max(1, found.length));
   return found.map((generator, i) => ({
     ...generator,
-    starts: 1000 * between(starts, (i + dice(generator.seed, 52)) / found.length),
+    starts: 1000 * (soonest + i * part + (part - apart) * dice(generator.seed, 52)),
   }));
 }
 
@@ -272,7 +299,7 @@ const spill =
   };
 const smoke =
   ({ out, seed }: Generator, seconds: number, blown: readonly [number, number]) =>
-  ({ wide, tall, night, mark }: Pen) => {
+  ({ wide, tall, mark }: Pen) => {
     const { puffs, lasts, pace } = GENERATORS;
     for (let i = 0; i < puffs; i++) {
       const turn = seconds / lasts + i / puffs;
@@ -286,33 +313,35 @@ const smoke =
         south = out[1] * (0.9 + pace * far * 0.5) + blown[1] * far + blown[0] * sway;
       if (Math.abs(east) < 1.7 * wide && Math.abs(south) < 0.6 * tall) continue;
       const color = age < 0.45 ? SMOKE[0] : SMOKE[1];
-      mark(PUFFS[Math.floor(age * PUFFS.length)]!, east / wide, south / tall, night > 0.5 ? faded(color, age < 0.45 ? 1 : 2) : color, night > 0.5); // prettier-ignore
+      // It has no light of its own: one puff after another would have the places by the box flash.
+      mark(PUFFS[Math.floor(age * PUFFS.length)]!, east / wide, south / tall, color);
     }
   };
 
 export class Generators implements Sight {
   step({ now, camera, bounds, wind, outage }: SightScene): readonly LiveTouch[] {
     if (!outage?.generators || camera.zoom < GENERATORS.zoom) return [];
-    const [west, south, east, north] = bounds;
     return outage.generators.flatMap((generator, i): LiveTouch[] => {
       const { at, starts } = generator;
-      const [lng, lat] = at;
       if (!runs(generator, outage, now)) return [];
-      if (lng < west || lng > east || lat < south || lat > north) return [];
       const seconds = (now - outage.since - starts) / 1000;
       const beat = Math.floor(seconds * GENERATORS.rate);
       const shift = GENERATORS.shiver * (beat % 2 ? 1 : -1);
       const { from, to } = localMetricProjection(at);
       const glow = lights(generator, outage, now) ? generator.glow : [];
-      const ground = glow.map((place) => {
+      const seen = glow.filter((place) => inView(place, bounds, GENERATORS.beside));
+      const ground = seen.map((place) => {
         const [east, north] = to(place);
         return [east, -north] as const;
       });
       const it = { age: seconds, seconds: Infinity } as const;
       const { dir = [0, 0], strength = 0 } = wind ?? {};
       const blown = [dir[0] * strength * GENERATORS.drift, dir[1] * strength * GENERATORS.drift] as const; // prettier-ignore
+      const light: LiveTouch = { ...it, id: 3 * i, at, layer: 'flood', under: true, draw: spill(ground) }; // prettier-ignore
+      // The box may be out of view with the building's front still in it, or its smoke.
+      if (!inView(at, bounds, DRIFTS)) return ground.length ? [light] : [];
       return [
-        { ...it, id: 3 * i, at, layer: 'flood', under: true, draw: spill(ground) },
+        light,
         { ...it, id: 3 * i + 1, at, layer: 'over', draw: smoke(generator, seconds, blown) },
         { ...it, id: 3 * i + 2, at: from([shift, shift / 2]), layer: 'over', glides: true, draw: box(beat) }, // prettier-ignore
       ];

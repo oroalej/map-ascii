@@ -295,7 +295,7 @@ describe('a line that a storm brings down', () => {
       out: [1, 0],
       middle: at(0),
       glow: [at(0)],
-      rings: [ring],
+      parts: [[ring]],
       box: [west, y - reach, east, y + reach],
       // Once the last candle is lit.
       starts: 9000,
