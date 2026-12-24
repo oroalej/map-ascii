@@ -216,6 +216,8 @@ export const shakeTree: React = (ground, scene) => {
         seconds: SHAKE.seconds,
         layer: 'over',
         shake: (age) => first * swing(age),
+        // A mapped wood's trees have no records: about as high as they are drawn.
+        crown: scene.tree?.stands ?? { at: ground.at, radius: crownOf(ground).radius, high: 10 },
       },
       {
         at: ground.at,

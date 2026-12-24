@@ -68,6 +68,8 @@ export type DrawingFrame = PickGrid & {
   lighting: FrameLighting;
   weather: Weather;
   sun: Sun | null;
+  /** 0-1: how much of what buildings and trees cast is in its target now (shadows.ts). */
+  shadows?: number | undefined;
   daylight: number;
   moon: number;
   /** How bright each class's roofs are (`awakeRoofs`); without it, as they are with all awake. */

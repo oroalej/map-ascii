@@ -7,8 +7,9 @@ import type { FrameLighting, Weather } from './passes';
 import { EXTENT } from './raster/tile-space';
 import { WALL_STRIDE, wallRecords } from './raster/wall-records';
 import type { RoadLayers } from './roads';
-import { castPass, shadowFall, SHADOWS, shadowPass, shadowStrength } from './shadows';
+import { castPass, SHADOWS, shadowPass, shadowStrength, treeShadows } from './shadows';
 import { cityTrees } from './species';
+import { FALL, shadowFall } from './sunlight';
 
 const at = (x: number, y: number) => ({ x, y });
 const square = [at(100, 100), at(200, 100), at(200, 200), at(100, 200)];
@@ -47,7 +48,7 @@ it('leaves out the edges a tile’s margin cut, but not walls that stand in it',
 it('throws shadows away from the sun, no longer than the map can take', () => {
   const [x, y, length] = shadowFall({ azimuth: 90, altitude: 45 });
   expect([x, y, length].map((n) => Math.round(n * 1000) / 1000)).toEqual([-1, 0, 1]);
-  expect(shadowFall({ azimuth: 90, altitude: 5 })[2]).toBe(SHADOWS.ratio);
+  expect(shadowFall({ azimuth: 90, altitude: 5 })[2]).toBe(FALL.ratio);
   expect(shadowFall(null)[2]).toBe(0);
   // They move in steps, not with every second of the sun.
   expect(shadowFall({ azimuth: 90.1, altitude: 45.2 })).toEqual([x, y, length]);
@@ -168,4 +169,20 @@ it('multiplies the frame, and draws nothing before it comes in', () => {
   expect(spies.draw).not.toHaveBeenCalled();
   shadowPass(gl, programs, both, targets, { ...rest, strength: 1 });
   expect(spies.blend).toHaveBeenLastCalledWith('DST_COLOR', 'SRC_COLOR', 'ZERO', 'ONE');
+});
+
+it('draws what only trees cast where the frame goes without shadows, once its program has linked', () => {
+  const { spies, gl, programs, program, targets, layers, frame } = setup();
+  const rest = { time: 0, onDark: true, trees: true, strength: 0 };
+  const all = { ...frame(view(), layers(), { azimuth: 120, altitude: 30 }), ...rest };
+  programs.optional = new Map([['shadow-casts', { failed: true }]]);
+  expect(treeShadows(gl, programs, targets, all)).toBe(false);
+  expect(spies.draw).not.toHaveBeenCalled();
+  programs.optional = new Map([['shadow-casts', { info: program }]]);
+  expect(treeShadows(gl, programs, targets, all)).toBe(true);
+  expect(spies.draw.mock.calls.map((call) => call[3] as number)).toEqual([3]);
+  // The walls are drawn once there are shadows on the frame too.
+  spies.draw.mockClear();
+  castPass(gl, programs, program, targets, all);
+  expect(spies.draw.mock.calls.map((call) => call[3] as number)).toEqual([7, 3]);
 });

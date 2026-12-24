@@ -7,17 +7,16 @@
 import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
 import { FITS, JIB, SERVED, SERVED_COLORS, SIZES, TINY, WORKS } from '../characters';
-import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { showerUniforms } from '../life/cloudburst';
-import { CellBit } from '../life/config';
+import { BIRD_SHADOW, CellBit } from '../life/config';
 import { BIRD_SPECIES, BIRD_SPECIES_ORDER, BirdPose, type BirdSpecies } from '../life/birds';
 import { hasTurnSignals } from '../life/turn-signals';
 import { PUFF_KINDS, PUFF_STRIDE, sample } from '../life/exhaust';
 import { headwear, whoIs } from '../life/headwear';
-import { FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
+import { FIGURE_HEIGHT_M, FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
 import { parasolsOn } from '../life/pointed';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { FallenBranch } from '../life/branches';
@@ -25,7 +24,6 @@ import { BOOM } from '../life/line-repair';
 import type { RescueLook } from '../life/rescue-boat';
 import type { VisibleAgent } from '../life/simulate';
 import type { StreetWork, WorksThing } from '../life/street-works';
-import { LIFE_OCCLUDERS } from '../life/surface-visibility';
 import { lookOf } from '../life/vehicle-plans';
 import {
   isPeddlerCart,
@@ -36,16 +34,17 @@ import {
   type CraftType,
 } from '../life/vehicles';
 import { optionalProgram } from '../optional-programs';
-import { lifeCellBits, lifeRaster } from '../passes';
+import { lifeRaster } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
-import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
+import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
 import { coatOf, type Fowl } from '../touch/brood';
 import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from './boom';
 import { BRANCH, branchColors, branchStamp } from './branch';
 import { cloudUniforms } from './clouds';
 import { buildingColors } from './construction';
+import { coverUniforms } from './cover';
 import {
   CROWN,
   footOf,
@@ -74,6 +73,7 @@ import {
 import { hazardGlints } from './hazards';
 import { KITE_FORMS, kiteTail, stringMarks } from './kites';
 import { aboardMarks, hullOf, hullStamp, isSmall, RESCUE_COLORS, smallMarks } from './rescue-boat';
+import { casters, feetUniforms, sunShade } from './shade';
 import {
   artStamp,
   craftStamp,
@@ -599,6 +599,30 @@ const HOLDS_ON = 3;
  * characters, how many times it hops on its way, and how high, characters.
  */
 const HAT = { farM: 3, far: 2.5, hops: 3, high: 1 } as const;
+/** How far from its middle someone's drawing shades the ground, as a share of how large it is. */
+const SHADES = 0.4;
+/**
+ * How tall what is drawn is, m, how long and wide unless that is as its drawing, how far up it is, and
+ * how many characters its drawing keeps clear all round.
+ */
+type Casting = { height: number; length?: number; width?: number; up?: number; rim?: number };
+/** How tall whoever has no height of their own is, m, and how high up birds fly. */
+const TALL = {
+  dog: 0.6,
+  cat: 0.35,
+  bird: 0.2,
+  canopy: 2.4,
+  stage: 0.9,
+  flies: 8,
+  hen: 0.45,
+  rooster: 0.5,
+  chick: 0.15,
+  thin: 0.1,
+  /** Up over a cart, and in a hand. */
+  parasol: 2,
+  hand: 1,
+  flutters: 0.5,
+} as const;
 /** What a step goes back and forth with: hands that clap, wave or fan. */
 const THERE: Partial<Record<number, number>> = { 4: 10, 8: 9 };
 const SEATED_THERE: typeof THERE = { 1: 0, 2: 0, 3: 4 };
@@ -739,7 +763,9 @@ function layOut(
     aloft: CarriedLook | undefined,
     /** Whether somebody is laid out only for their size, and how many marks the flood has so far. */
     measured = false,
-    stirred = 0;
+    stirred = 0,
+    /** What the next drawing casts a shadow as (shade.ts), if it does. */
+    casting: Casting | undefined;
 
   /** Where a place is on the canvas, px. */
   const pxOf = (lng: number, lat: number): [number, number] => {
@@ -769,6 +795,28 @@ function layOut(
     );
   };
 
+  /** Whether what is laid out casts a shadow now. */
+  let shines = sunShade(view.camera, frame) > 0;
+  /** What a drawing there shades, and which of the instances it is, if it is on the screen. */
+  const cast = (casts: Casting, col: number, row: number, cols: number, rows: number, one = -1) => {
+    const { height, length, width = 0, up = 0, rim = 1 } = casts;
+    // Whoever rides is in the shadow of what they ride on, but for what is up over it.
+    if (!shines || aloft || alarmed || (riding && !up)) return;
+    const [ahead, side] = [(length ?? 0) / 2, width / 2];
+    const plain = length === undefined;
+    casters.add(
+      one,
+      flags & Flag.whole ? flags : 0,
+      col + cols / 2,
+      row + rows / 2,
+      plain ? Math.max(cols - 2 * rim, 1) * SHADES : (fx * ahead) / box[0],
+      plain ? 0 : (fy * ahead) / box[1],
+      plain ? 0 : (rx * side) / box[0],
+      plain ? Math.max(rows - 2 * rim, 1) * SHADES : (ry * side) / box[1],
+      up,
+      up + height,
+    );
+  };
   const add = (
     key: string,
     draw: () => Stamp,
@@ -780,6 +828,8 @@ function layOut(
     /** For drawings that are made for the size of the characters. */
     scale = 0,
   ) => {
+    const casts = casting;
+    casting = undefined;
     let slot = sheet.slots.get(key);
     if (slot?.scale !== scale) {
       if (scale && fresh <= 0) {
@@ -802,7 +852,10 @@ function layOut(
       col = anchor[2] + Math.round(u - anchor[0] + TIE);
       row = anchor[3] + Math.round(v - anchor[1] + TIE);
     }
-    if (col >= slots[0] || row >= slots[1] || col + cols <= 0 || row + rows <= 0) return;
+    if (col >= slots[0] || row >= slots[1] || col + cols <= 0 || row + rows <= 0) {
+      if (casts) cast(casts, col, row, cols, rows);
+      return;
+    }
     const parked = flags & Flag.off && flags & CellBit.vehicle;
     if (alarmed) {
       const under = (count - 1) * STRIDE;
@@ -817,6 +870,7 @@ function layOut(
       row += by?.[1] ?? 0;
       covered(slot, col, row, slots);
     }
+    if (casts) cast(casts, col, row, cols, rows, count);
     if (count === order.length) {
       const [shorter, less] = [list, order];
       (list = new Float32Array(shorter.length * 2)).set(shorter);
@@ -930,6 +984,7 @@ function layOut(
         worn || wears.length ? dressed(drawing, worn, as, facing, step, wears) : drawing,
         turn,
       );
+    if (lamps && casting) casting.rim = 2;
     const shining = eyes;
     const plain = shining ? () => eyed(own(), shining) : own;
     const [key, over] = [typeof name === 'string' ? name : name.key, wears.map(({ key }) => key)];
@@ -960,6 +1015,7 @@ function layOut(
     work?: StreetWork,
   ) => {
     const { canopy, flap, pose, kind, wears } = look;
+    if (!(flags & CellBit.boat)) casting = { height: FIGURE_HEIGHT_M[look.figure] };
     // An umbrella hardly open yet is still whoever carries it, and half open it is a small one.
     const open = canopy?.open ?? 1;
     const crew = kind === 'crew';
@@ -1181,12 +1237,23 @@ function layOut(
     const { kind } = agent;
     if (kind === 'person' && !agent.prop) flags |= Flag.whole;
     const terrain = flags;
+    // The first of them is somebody's body, unless one says how tall it is itself.
+    const own = kind === 'person' && !agent.prop && !drawn.some(({ tall }) => tall);
+    if (own) casting = { height: FIGURE_HEIGHT_M.adult };
     tying = true;
-    for (const { figure: own, step = 0, colors, at: [ahead, right] = [0, 0], bare } of drawn) {
+    for (const {
+      figure: one,
+      step = 0,
+      colors,
+      at: [ahead, right] = [0, 0],
+      bare,
+      tall,
+    } of drawn) {
+      if (tall) casting = { height: tall };
       const [paint, accent = paint, crown = paint] = colors;
       flags = terrain | (bare ? Flag.bare : 0);
       const [px, py] = [x + fx * ahead + rx * right, y + fy * ahead + ry * right];
-      figure(own, step, px, py, paint, accent, 0, crown);
+      figure(one, step, px, py, paint, accent, 0, crown);
     }
     tying = false;
     tied = undefined;
@@ -1266,7 +1333,7 @@ function layOut(
    * its smallest, without a tail, and beside them.
    */
   const kite = (
-    { off = Infinity, held, form = 'diamond', trim, bend = 0, loose }: NonNullable<VisibleAgent['kite']>, // prettier-ignore
+    { off = Infinity, held, form = 'diamond', trim, bend = 0, high = 1, loose }: NonNullable<VisibleAgent['kite']>, // prettier-ignore
     x: number,
     y: number,
     paint: number,
@@ -1281,6 +1348,7 @@ function layOut(
       // Whoever has it clears the ground round them, but not of that.
       flags |= Flag.bare;
       nearer = 6;
+      casting = { height: TALL.thin, up: TALL.hand };
       figure(KITE_FORMS[form], 0, x + fx * by, y + fy * by, paint, accent, 0, paint, 0, 3);
       nearer = 0;
       return;
@@ -1290,6 +1358,7 @@ function layOut(
     tying = true;
     // Its nose is away from its tail.
     aside = 4;
+    casting = { height: TALL.thin, up: loose === 'lies' ? 0 : high * BIRD_SHADOW.kite };
     figure(KITE_FORMS[form], 0, x, y, paint, accent, 0, paint, 0, as);
     aside = 0;
     const along = [fx / box[0], fy / box[1]] as const;
@@ -1359,6 +1428,7 @@ function layOut(
     if (lit) eyes = pose !== name || Math.abs(fx) > 2 * Math.abs(fy) ? ':' : '"';
     const [accent, crown] = [lit ? EYES[name] : CREAM, COATS[(own * 4) | 0] ?? paint];
     const first = count;
+    casting = { height: TALL[name] };
     figure(pose, step, x, y, paint, accent, pose === name ? 0 : left, crown);
     eyes = undefined;
     ripple(agent, first, x, y, own, flap);
@@ -1416,6 +1486,10 @@ function layOut(
       head === undefined
         ? [vivid(feathers, at), vivid(feathers, at + 3)]
         : PLUMES[Math.floor(ownOf(idOf(agent), 30) * PLUMES.length)]!;
+    casting = {
+      height: TALL.bird,
+      up: pose === BirdPose.perched ? 0 : flutters ? TALL.flutters : TALL.flies,
+    };
     figure(name, step, x, y, body, neck);
   };
 
@@ -1444,6 +1518,7 @@ function layOut(
     // Up in the air she is over him.
     nearer = who === 'rooster' ? 10 : does === 'flaps' ? 20 : who === 'chick' && size < 2 ? 6 : 0; // prettier-ignore
     if (who === 'chick') flags |= Flag.bare;
+    casting = { height: TALL[who], up: does === 'flaps' ? TALL.flutters : 0 };
     figure(name, step, x, y, coatOf(who, idOf(agent)), FOWL.hackles, 0, FOWL.comb);
     nearer = 0;
   };
@@ -1457,8 +1532,11 @@ function layOut(
     body = tying = true;
     const before = flags;
     const { hull, white } = RESCUE_COLORS;
-    if (!isSmall(size))
+    if (!isSmall(size)) {
+      const { height, length, width } = VEHICLES.rescueboat;
+      casting = { height, length, width };
       add(`rescueboat/${way}`, () => hullStamp(angle, cell), x, y, hull, white, white, wide + tall);
+    }
     const goes = (agent.speed ?? 0) > 0.2 && time > 0;
     const own = ownOf(idOf(agent), 23);
     const more = { angle, cell, time, own, dark: frame.daylight < 0.5, paintOf };
@@ -1506,6 +1584,7 @@ function layOut(
     // A character or two are there or not, never half.
     if (size === 4 && agent.kind !== 'train') flags |= Flag.whole;
     body = agent.kind !== 'boat';
+    const { height, length, width, fine } = VEHICLES[name];
     const accent = paintOf(ACCENTS[name] ?? (paint + 3) % PAINT_COUNT);
     const byHand = BY_HAND[name];
     const own = ownOf(id, 22);
@@ -1532,6 +1611,7 @@ function layOut(
         const look = LOOKS.indexOf(agent.bathes);
         step = look >= 0 && mirrored ? LOOKS[1 - look]! : agent.bathes;
       }
+      casting = { height };
       // Its drawing has a lamp in front only.
       if (size <= LAMPED && hasTurnSignals(name)) {
         flags &= ~(Flag.left | Flag.right);
@@ -1563,7 +1643,6 @@ function layOut(
       return;
     }
     // The longer it is, the finer it turns: its ends then move a character or so at a time.
-    const { length, fine } = VEHICLES[name];
     const ways = length > 24 * wide ? 64 : length > 8 * wide ? 32 : 16;
     const way = wayOf(ways);
     const look =
@@ -1576,6 +1655,7 @@ function layOut(
             : lookOf(id) % (fine?.length ?? 1);
     const wake = (agent.wake ?? 0) > 0.25;
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
+    casting = { height, length, width };
     const load =
       name === 'garbagetruck' || name === 'roller'
         ? CREW[agent.loading ? 'bag' : 'hat']
@@ -1923,6 +2003,7 @@ function layOut(
       const rows = Math.round((Math.abs(fy) * length + Math.abs(ry) * width) / box[1]) || 1;
       const { glyph } = agent;
       const now = Math.floor(time * 1.5) % 3;
+      casting = { height: glyph === ProcessionGlyph.canopy ? TALL.canopy : TALL.stage };
       add(
         `${cols}x${rows}${glyph}${now}`,
         () => stage(cols, rows, glyph, now),
@@ -1980,12 +2061,14 @@ function layOut(
         return [x + fx * by, y + fy * by] as const;
       };
       body = true;
+      casting = { height: VEHICLES[peddler.prop].height };
       figure(peddler.prop, 0, ...ahead(CART_ROOM[size]!), paint, MANGO, 0, SERVED.cone[1]);
       if (peddler.parasol > 0.5) {
         flags |= Flag.bare | Flag.high;
         riding = true;
         const [cloth, between] = PARASOL.colors[Math.floor(ownOf(idOf(agent), 27) * PARASOL.colors.length)]!; // prettier-ignore
         const before = count;
+        casting = { height: TALL.thin, up: TALL.parasol };
         figure('parasol', beat(agent, RATES.parasol), ...ahead(PARASOL.room[size]!), cloth, between); // prettier-ignore
         if (count > before && agent.inspectionId !== undefined) {
           const [col, row, , , cols, rows] = list.subarray(before * STRIDE);
@@ -2018,11 +2101,13 @@ function layOut(
   const bracket = (agent: VisibleAgent) => {
     // Laid out once more, for its size only: without the drops its wheels throw up, a hat ahead, or
     // the light and the steam round a vendor.
-    const from = count;
+    const [from, sunny] = [count, shines];
+    shines = false;
     const peddler = agent.peddler && { ...agent.peddler, lamp: 0, steams: undefined };
     measured = true;
     one({ ...agent, peddler, speed: 0, hat: undefined, dropped: undefined });
     measured = false;
+    shines = sunny;
     let left = Infinity,
       right = -Infinity;
     for (let at = from * STRIDE; at < count * STRIDE; at += STRIDE) {
@@ -2315,14 +2400,6 @@ const stage = (cols: number, rows: number, glyph: string | undefined, now: numbe
   );
 };
 
-/** The kinds of ground each class is (config.ts `CellBit`); trees and roofs hide who is under them. */
-export const groundBits = Int32Array.from({ length: MAX_CLASSES }, (_, id) => {
-  if ((LIFE_OCCLUDERS as readonly number[]).includes(id)) return COVER;
-  const roof = renderClasses[id - 1]?.startsWith('building');
-  const bits = (lifeCellBits[id] ?? 0) & (COVER - 1);
-  return bits | (roof || bits & CellBit.grounds ? COVER : 0);
-});
-
 /** Their program, once it has linked. */
 export const linkAgents = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'agents', agentVertex, agentFragment);
@@ -2378,8 +2455,23 @@ function shown(slots: readonly [number, number]) {
     }
   }
   const kept = front.filter((one) => !gone.has(one)).reverse();
-  return { kept, over: kept.filter((one) => over.has(one) || over.has(rides[one]!)) };
+  return { gone, kept, over: kept.filter((one) => over.has(one) || over.has(rides[one]!)) };
 }
+
+/** Who of the frame's own shows, once they are laid out: what they shade is drawn before them. */
+let laid: ReturnType<typeof shown> | undefined;
+/** Lays out whoever moves, and what they shade (shade.ts), ahead of `drawMoving`. */
+export const layMoving: Drawing = (gl, programs, targets, frame) => {
+  casters.clear();
+  laid = undefined;
+  const info = linkAgents(gl, programs);
+  if (!info) return;
+  const [glides, poles] = [!!linkGlide(gl, programs), marksDrawn(programs)];
+  if (!layOut(gl, sheetOf(gl, info), targets, frame, glides, poles)) programs.waiting = true;
+  order.subarray(0, count).sort();
+  laid = shown(frame.slots);
+  casters.drop(laid.gone);
+};
 
 /** Whoever moves, under the trees, and the birds over them. */
 export const drawMoving: Drawing = (gl, programs, targets, frame) => {
@@ -2388,10 +2480,10 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   const sheet = sheetOf(gl, info);
   sheet.gliding.count = 0;
   const glide = linkGlide(gl, programs);
-  if (!layOut(gl, sheet, targets, frame, !!glide, marksDrawn(programs))) programs.waiting = true;
+  if (!laid) layMoving(gl, programs, targets, frame);
+  const { kept, over } = laid!;
+  laid = undefined;
   if (!count) return;
-  order.subarray(0, count).sort();
-  const { kept, over } = shown(frame.slots);
   const flies = (one: number) => !!(flagsOf(one) & CellBit.bird);
   const birds = kept.filter(flies);
   // In the order they are drawn: each group goes over the one before. Those who don't glide come
@@ -2433,18 +2525,17 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
       {
         ...drawingUniforms(targets, frame),
         u_stamps: sheet.texture,
-        u_subAttr: (frame.crowned ? targets.sub : targets.subBase).attrTex,
-        u_crowns: targets.sub.classTex,
+        ...coverUniforms(targets, frame),
         u_ground: frame.groundPicks,
         u_apart,
         u_hidden: sheet.tray?.hidden ?? sheet.texture,
         u_slots: u_apart ? [TRAY, sheet.tray!.rows] : frame.slots,
-        u_bits: groundBits,
         u_daylight: frame.daylight,
         u_noonLift: frame.theme.uniforms.noonLift,
         u_rain: frame.weather.rain,
         ...showerUniforms(frame),
         ...cloudUniforms(frame),
+        ...feetUniforms(frame, sheet.texture),
         // Wrapped, or a shader's own numbers would be too coarse for it.
         u_time: (frame.time ?? 0) % 3600,
       },
@@ -2465,6 +2556,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_movers: movers,
         // What the print reads and this does not: the picks themselves are what is drawn into.
         ...{ u_picks: movers, u_letters: movers, u_overlay: movers, u_labels: movers },
+        ...feetUniforms(frame, movers),
         u_slots: frame.slots,
         u_box: frame.box,
         u_offset: frame.offset,

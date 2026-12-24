@@ -563,6 +563,8 @@ export type Drawn = {
   at?: readonly [ahead: number, right: number];
   /** It leaves what is right beside it alone. */
   bare?: true;
+  /** How tall it is, m, for the shadow it casts: somebody's own is as long as they are. */
+  tall?: number;
 };
 
 /** Drawings laid over the first, all round the same middle: each an odd number of characters across. */
