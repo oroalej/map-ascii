@@ -1519,9 +1519,10 @@ function layOut(
     ) as [number, number, number];
     const [paint, accent, crown] =
       kind === 'building' ? buildingColors(thing) : [WORKS[kind], WORKS.hut, CREAM];
-    // What is large has more ways to lie; the rest look the same from both ends.
-    const ways = site ? 128 : 32;
-    const way = lies ? wayOf(ways) % (site ? 128 : 16) : 0;
+    // What is large has more ways to lie, and a long strip most of all, or its ends would leave the
+    // lane. All but a site look the same from both ends.
+    const ways = site ? 128 : length > 12 ? 256 : 32;
+    const way = lies ? wayOf(ways) % (site ? ways : ways / 2) : 0;
     below = lies;
     add(
       lies

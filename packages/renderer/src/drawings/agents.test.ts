@@ -1549,6 +1549,28 @@ it('lays what is dug up under whoever is there, and on the characters of the gro
     expect(from(REPAIR.near, dpr), `${dpr}`).toEqual([1, 1, 1, 1, 1, 1]);
 });
 
+it('turns a long strip of new asphalt with its street, so that its ends stay in the lane', () => {
+  const zoomed = { ...camera, zoom: 19 };
+  const [length, width] = [46, 2.6];
+  // How large one character of the ground is, m.
+  const [col, row] = [7, 11].map((px) => px * metersPerCssPx(zoomed)) as [number, number];
+  /** How many more characters across and down it takes up than it is long at that angle. */
+  const over = (degrees: number) => {
+    const turn = (degrees * Math.PI) / 180;
+    const [x, y] = [Math.cos(turn), Math.sin(turn)];
+    const strip = agent(0, 0, {
+      ...{ ahead: at(x, y), side: at(-y, x), prop: 'works' },
+      works: { kind: 'patch', length, width, amount: 1 },
+    });
+    const [{ cols, rows }] = draw(frameOf([strip], { camera: zoomed })) as [Instance];
+    return [cols - (length * x + width * y) / col, rows - (length * y + width * x) / row] as const;
+  };
+  const level = over(0);
+  for (let degrees = 1; degrees <= 90; degrees++)
+    for (const i of [0, 1] as const)
+      expect(Math.abs(over(degrees)[i] - level[i]), `${degrees}`).toBeLessThan(1.6);
+});
+
 it('draws a heap anew only now and then while it grows', () => {
   const heap = (size: number) =>
     agent(0, 0, { prop: 'works', works: { kind: 'soil', length: 3 * size, width: size, amount: size } }); // prettier-ignore
