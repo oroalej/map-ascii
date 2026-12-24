@@ -66,7 +66,7 @@ function bulbs(
 }
 /** What a ride's lamps throw on the ground round it. */
 const shine = (stage: Stage, { x, y }: Place, reach: number, ink: Ink, { night, rush }: Going) => {
-  if (night > 0.05) stage.glow(x, y, reach, ink, night * (0.5 + 0.3 * rush));
+  if (night > 0.05) stage.glow(x, y, reach, ink, night * (1.1 + 0.5 * rush));
 };
 
 const HORSES: readonly Ink[] = [cream, 0xd98f5a, pink, 0xf4f7ff, gold];
@@ -114,11 +114,11 @@ export const wheel: Draws = (stage, place, [half, long], going) => {
   const on = lit(night);
   const lies = (a: number, r = 1) =>
     [half + (1 + sin(a) * r) * radius * LEANS, cos(a) * r * radius] as const;
-  const shade = night > 0.3 ? 0x58b4e0 : 0x7486a4;
+  const shade = night > 0.3 ? 0x58b4e0 : 0x9cb4dc;
   const cabins = stage.wide < 1.7 ? 12 : 8;
   const spokes = stage.wide < 2.6 ? 6 : 4;
   for (let i = 0; i < spokes; i++)
-    lineOf(stage, place, lies(0, 0), lies(turn + (i / spokes) * TURN), dimmed(shade, 0.35), { on });
+    lineOf(stage, place, lies(0, 0), lies(turn + (i / spokes) * TURN), dimmed(shade, 0.25), { on });
   const rim = 28;
   const step = floor(time * 2.5);
   for (let i = 0; i < rim; i++) {

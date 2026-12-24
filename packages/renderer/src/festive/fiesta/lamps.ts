@@ -16,14 +16,16 @@ export const gateOf = ({ half: [wide, tall] }: Stand) => [GATE * wide, tall] as 
 /** Trodden bare: nothing grows there, so what stands on it stands apart. */
 export function ground(stage: Stage, lot: Stand, night: number) {
   const place = placed(stage, lot.at, lot.angle);
-  const on = night > 0.3 ? On.lit : 0;
+  // At night it takes on the color of whatever ride shines on it (rides.ts `shine`).
+  const dark = night > 0.3;
   const bare: Mark = [' ', 0],
-    earth: Mark = ['.', night > 0.3 ? 0x8a5c30 : 0x5c4e38, on],
-    straw: Mark = [',', night > 0.3 ? 0xa8743c : 0x74603e, on];
-  if (night > 0.05) stage.glow(place.x, place.y, 1.1 * Math.hypot(...lot.half), 0xffb468, 0.55 * night); // prettier-ignore
+    earth: Mark = ['.', dark ? 0xb8a084 : 0x5c4e38],
+    straw: Mark = [dark ? ':' : ',', dark ? 0xa08a70 : 0x74603e];
+  if (night > 0.05) stage.glow(place.x, place.y, 1.1 * Math.hypot(...lot.half), 0xffb468, 0.4 * night); // prettier-ignore
+  const empty = dark ? 0.52 : 0.7;
   fill(stage, place, lot.half, (_u, _v, col, row) => {
     const grain = stage.grain(col, row, 57);
-    return grain < 0.7 ? bare : grain < 0.9 ? earth : straw;
+    return grain < empty ? bare : grain < 0.88 ? earth : straw;
   });
 }
 

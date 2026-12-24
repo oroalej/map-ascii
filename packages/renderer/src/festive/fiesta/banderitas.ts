@@ -31,6 +31,8 @@ type Row = {
   from: LngLat;
   to: LngLat;
   middle: LngLat;
+  /** Which way it goes, east and south, of a length of 1. */
+  goes: readonly [number, number];
   /** Which it is of its street's, and how far the next one is, m; 0 where it hangs alone. */
   k: number;
   apart: number;
@@ -57,7 +59,10 @@ function rowsIn(fixtures: readonly StreetFixture[]): readonly Row[] {
     const { id, from, to, style } = row;
     const cut = id.lastIndexOf('/');
     const k = style ? Number(id.slice(cut + 1)) || 0 : 0;
+    const [dx, dy] = groundOf({ ...middle, at: from }, to);
+    const long = Math.hypot(dx, dy) || 1;
     const out: Row = {
+      goes: [dx / long, dy / long],
       ...{ from, to, middle: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] },
       ...{ k, apart: 0, feast: !!style, seed: 'seed' in row ? Number(row.seed) : k },
     };
@@ -88,17 +93,18 @@ export class Banderitas {
     for (const row of rowsIn(fixtures)) {
       const [lng, lat] = row.middle;
       if (lng < west - px || lng > east + px || lat < south - py || lat > north + py) continue;
-      const [a, b] = [stage.spot([...row.from]), stage.spot([...row.to])];
-      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-      const long = Math.hypot(dx, dy) || 1;
+      const [dx, dy] = row.goes;
       let every = 1;
       if (row.apart) {
-        const down = (row.apart * Math.abs(dx)) / long / stage.tall / ROOM[0],
-          across = (row.apart * Math.abs(dy)) / long / stage.wide / ROOM[1];
+        const down = (row.apart * Math.abs(dx)) / stage.tall / ROOM[0],
+          across = (row.apart * Math.abs(dy)) / stage.wide / ROOM[1];
         every = Math.ceil(1 / Math.max(down, across, 0.02));
-        const arch = isArch(row.k);
-        if (arch) arches.push([a, b]);
-        if (arch || row.k % every) continue;
+        if (row.k % every && !isArch(row.k)) continue;
+      }
+      const [a, b] = [stage.spot([...row.from]), stage.spot([...row.to])];
+      if (row.apart && isArch(row.k)) {
+        arches.push([a, b]);
+        continue;
       }
       let gust = 0;
       for (const { at, from } of this.gusts) {
@@ -109,7 +115,7 @@ export class Banderitas {
       }
       const rows = row.apart || 3 * stage.tall > THREE * 6 ? [0] : [-THREE, 0, THREE];
       for (const off of rows) {
-        const [ox, oy] = [(-dy / long) * off, (dx / long) * off];
+        const [ox, oy] = [-dy * off, dx * off];
         hang(stage, [a[0] + ox, a[1] + oy], [b[0] + ox, b[1] + oy], row.feast ? FEAST : inks, row.apart ? row.k / every : row.k + row.seed + off, frame, gust); // prettier-ignore
       }
     }
@@ -185,9 +191,11 @@ function hang(
   b: readonly [number, number],
   inks: readonly Ink[],
   own: number,
-  { time, wind }: FestiveFrame,
+  { time, wind, night }: FestiveFrame,
   gust: number,
 ) {
+  // The sun is on them, whatever cloud is over the street; by night the lamps outshine them.
+  const on = night < 0.3 ? On.lit : 0;
   const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
   const steps = Math.max(1, Math.round(Math.max(Math.abs(dx) / stage.wide, Math.abs(dy) / stage.tall))); // prettier-ignore
   const level = Math.abs(dx) / stage.wide > Math.abs(dy) / stage.tall;
@@ -211,7 +219,7 @@ function hang(
     const goes = time * (2.4 + 8 * gust) - (x * wx + y * wy) * 0.45 + i * 0.5;
     const blown = strong * (0.5 + 0.5 * Math.sin(goes));
     const ink = steps < 9 ? row : inks[(Math.floor(i / each) + which) % inks.length]!;
-    stage.mark(x, y, blown < 0.45 ? 'v' : blown < 0.8 ? 'V' : flat, shaded(ink, blown, gust));
+    stage.mark(x, y, blown < 0.45 ? 'v' : blown < 0.8 ? 'V' : flat, shaded(ink, blown, gust), on);
   }
 }
 /** Eight steps from a flag that hangs down to one that the wind holds up to the light. */
@@ -240,7 +248,7 @@ function arch(
   const on = night > 0.3 ? On.lit : 0;
   const middle = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as const;
   if (night) {
-    stage.glow(...middle, Math.max(9, long * 0.9), 0xffb050, 0.75 * night);
+    stage.glow(...middle, Math.max(9, long * 0.9, 4 * stage.wide), 0xffb050, 1.1 * night);
     for (const [x, y] of [a, b]) stage.glow(x, y, 6, 0xffc878, 0.4 * night);
   }
   const step = Math.floor(time * 2.5);
