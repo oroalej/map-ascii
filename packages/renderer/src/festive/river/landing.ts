@@ -39,13 +39,14 @@ export function fireworks(
       mirror.shine(bx, by, size * 2.2, 0.8 * (1 - share) ** 2);
       continue;
     }
-    const gone = size * (0.7 + 0.3 * stage.dice(n, 123)) * (1 - (1 - share) ** 3);
+    // It is out at once and hangs there: characters that change take a moment to come up.
+    const gone = size * (0.7 + 0.3 * stage.dice(n, 123)) * (1 - (1 - share) ** 6);
     for (let arm = 0; arm < ARMS; arm++) {
       const to = ((arm + stage.dice(n, 124)) / ARMS) * 2 * Math.PI;
       for (let i = 0; i < SPARKS; i++) {
         if (stage.dice(n * 64 + arm * 4 + i, 125) < share * share * 1.3) continue;
         const far = gone * (1 - i * 0.2);
-        stage.mark(bx + Math.cos(to) * far, by + Math.sin(to) * far, i || share > 0.6 ? '+' : '*', dimmed(mix(0xffffff, ink, 0.3 + share), share * 0.4 + i * 0.1), On.lit); // prettier-ignore
+        stage.mark(bx + Math.cos(to) * far, by + Math.sin(to) * far, i === 2 ? '+' : '*', dimmed(mix(0xffffff, ink, 0.3 + share), share * 0.35), On.lit); // prettier-ignore
       }
     }
   }
