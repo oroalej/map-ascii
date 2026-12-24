@@ -675,6 +675,29 @@ it('has a locomotive smoke, the way the wind blows', () => {
   expect(plume(0, [0, 1])[0]).toBe(0);
 });
 
+it('leaves the smoke of a locomotive where it was, as the train turns and stops', () => {
+  const weather = { rain: 0, wind: null } as unknown as DrawingFrame['weather'];
+  const train = (x: number, ahead: [number, number], speed: number, time: number) => {
+    const one = car(x, 0, { kind: 'train', vehicle: 'locomotive', speed, inspectionId: 77 });
+    return draw(frameOf([{ ...one, ahead: at(...ahead) }], {}, { time, weather })).slice(1);
+  };
+  // East at 2 m/s, and then all at once it stands and looks south.
+  for (let i = 0; i <= 60; i++) train(i / 5 - 12, [i / 5 - 11, 0], 2, 200 + i / 10);
+  const puffs = train(0, [0, 1], 0, 206.05);
+  expect(puffs).toHaveLength(16);
+  // Those from before are still along the way it came, and all over everybody.
+  const [cols, rows] = [puffs.map(({ col }) => col), puffs.map(({ row }) => row)];
+  expect(Math.max(...cols) - Math.min(...cols)).toBeGreaterThan(25);
+  expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(12);
+  for (const { flags } of puffs) expect(flags & CellBit.bird).toBeTruthy();
+  // From further away little would be left of the train: it is a character between its margins, and
+  // drawn before the train.
+  glide();
+  const one = car(0, 0, { kind: 'train', vehicle: 'locomotive', speed: 2, inspectionId: 77 });
+  const all = draw(frameOf([one], { camera: { ...camera, zoom: 19 } }, { time: 206.05, weather }));
+  expect(all.map(({ cols }) => cols > 3).indexOf(true)).toBe(16);
+});
+
 it('blinks on both sides of a motorcycle and a tricycle', () => {
   for (const vehicle of ['motorcycle', 'tricycle'] as const) {
     const look = (side?: 'left' | 'right') => {
