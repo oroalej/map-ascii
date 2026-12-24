@@ -1,4 +1,4 @@
-import type { Atlas, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
+import type { Atlas, Interaction, SoundingAgent, Surroundings, WildCue } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Player } from './player';
 import { ground, scene } from './scene.test-utils';
@@ -344,6 +344,72 @@ it('hears a croak as soon as it is seen, though the map is looked at less often'
   stop();
   await vi.advanceTimersByTimeAsync(250);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('hears what the river does the moment it is done, unless nobody listens', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const flop = () => emit('cue', { kind: 'flop', id: 1, lng: 0, lat: 0 } satisfies WildCue);
+  flop();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(played()).toBe(1);
+  context.state = 'suspended';
+  flop();
+  await vi.advanceTimersByTimeAsync(10);
+  expect(played()).toBe(1);
+  stop();
+  expect(handlers.has('cue')).toBe(false);
+});
+
+it('hears whoever flops over for the very click that lets the page make sound', async () => {
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  s = { ...s, rain: 0, zoom: 20 };
+  const flop = { kind: 'flop', id: 1, lng: 0, lat: 0 } satisfies WildCue;
+  emit('cue', { ...flop, asked: true });
+  await vi.advanceTimersByTimeAsync(100);
+  emit('cue', flop);
+  await vi.advanceTimersByTimeAsync(100);
+  const [asked, own] = play.mock.calls;
+  expect([asked![0], own![0]]).toEqual(['wallow', 'wallow']);
+  // What a click wakes stands out.
+  expect(asked![1].gain).toBeGreaterThan(1.3 * own![1].gain);
+  stop();
+  play.mockRestore();
+});
+
+it('has a flock coo either as it is seen to or by chance, but not both at once', async () => {
+  s = { ...s, rain: 0, zoom: 20 };
+  const pigeon = (id: number): SoundingAgent => ({
+    ...{ kind: 'bird', inspectionId: id, lng: 0, lat: 0 },
+    bird: { species: 'pigeon', pose: 2 },
+  });
+  s = { ...s, agents: Array.from({ length: 12 }, (_, i) => pigeon(i)) };
+  context.state = 'running';
+  // Whoever may call now does.
+  const chance = vi.spyOn(Math, 'random').mockReturnValue(0);
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const coos = () => play.mock.calls.filter(([name]) => name === 'coo').length;
+  emit('cue', { kind: 'coo', id: 1, lng: 0, lat: 0 } satisfies WildCue);
+  expect(coos()).toBe(1);
+  await vi.advanceTimersByTimeAsync(4500);
+  expect(coos()).toBe(1);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(coos()).toBe(2);
+  // One that is clicked always answers, and the others leave it at that.
+  s = { ...s, agents: [] };
+  await vi.advanceTimersByTimeAsync(6000);
+  const before = coos();
+  emit('interact', { kind: 'agent', agent: pigeon(3), lng: 0, lat: 0 } satisfies Interaction);
+  await vi.advanceTimersByTimeAsync(100);
+  emit('cue', { kind: 'coo', id: 1, lng: 0, lat: 0 } satisfies WildCue);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(coos()).toBe(before + 1);
+  stop();
+  play.mockRestore();
+  chance.mockRestore();
 });
 
 it('has one egret cry at a click, whether its flock is off before the answer comes or after', async () => {

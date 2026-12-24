@@ -24,6 +24,7 @@ import {
 import { MUSIC } from './music';
 import { BREEZE_LOOPS } from './breeze';
 import { DEVOTION_LOOPS } from './devotion';
+import { DUCK_LOOPS } from './ducks';
 import { ENGINE_LOOPS } from './engines';
 import { HAND_LOOPS } from './hands';
 import { PARADE_LOOPS } from './parade';
@@ -520,4 +521,5 @@ export const LOOPS: Record<LoopName, Build> = {
   ...DEVOTION_LOOPS,
   ...BREEZE_LOOPS,
   ...HAND_LOOPS,
+  ...DUCK_LOOPS,
 };

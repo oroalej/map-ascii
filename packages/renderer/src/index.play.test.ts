@@ -441,9 +441,9 @@ it('keeps the visitor clear of whoever goes by, who is drawn a little behind', a
   }
   const [, , drawn, newest] = step.mock.lastCall!;
   expect(newest).toBe(latest.agents);
-  expect(drawn[0]!.lng).toBeLessThan(newest![0]!.lng);
+  expect(drawn![0]!.lng).toBeLessThan(newest![0]!.lng);
   // Where they were in the picture.
-  expect(fake.drawn!.agents[0]!.lng).toBeCloseTo(drawn[0]!.lng, 9);
+  expect(fake.drawn!.agents[0]!.lng).toBeCloseTo(drawn![0]!.lng, 9);
 });
 
 it('answers a tap without following, and takes one on the visitor for a wave', async () => {

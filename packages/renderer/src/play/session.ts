@@ -266,15 +266,11 @@ export class PlaySession {
   }
 
   /**
-   * Move on to `now`, among the simulated `agents` as they are drawn. That is a little behind the
-   * simulation (life/glide.ts), so they keep out of where its `latest` answer has everyone as well.
+   * Move on to `now`, among everyone of `lists`: the simulated agents as they are drawn, where the
+   * simulation has them by now, which is a little ahead (life/glide.ts), and those it knows nothing
+   * of, who work in the fields or feed the pigeons.
    */
-  step(
-    now: number,
-    camera: CameraState,
-    agents: readonly VisibleAgent[],
-    latest: readonly VisibleAgent[] = agents,
-  ) {
+  step(now: number, camera: CameraState, ...lists: readonly (readonly VisibleAgent[])[]) {
     const passed = Math.max(0, now - this.at) / 1000;
     const dt = Math.min(SESSION.stallS, passed);
     this.at = now;
@@ -285,8 +281,9 @@ export class PlaySession {
       if (this.away && this.offset(camera) < SESSION.awayPx) this.away = false;
       if (!this.away) this.ground.refresh();
       this.neighbors.length = 0;
-      this.gather(agents);
-      if (latest !== agents) this.gather(latest);
+      lists.forEach((agents, i) => {
+        if (lists.indexOf(agents) === i) this.gather(agents);
+      });
       this.waited += passed;
       this.settle();
       if (!this.placed) return;

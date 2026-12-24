@@ -82,6 +82,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   paddles: 0.36,
   openMass: 0.36,
   purr: 0.16,
+  gabble: 0.14,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -172,6 +173,19 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   batChirp: 0.03,
   batFlurry: 0.2,
   batScold: 0.08,
+  // Nor does the river make a fuss: heavy as it is, a carabao's flop is no louder than an oar's slap.
+  wallow: 0.36,
+  snort: 0.14,
+  castNet: 0.18,
+  haul: 0.13,
+  wingsFlock: 0.17,
+  // Nor is work in the fields ever loud (wild.ts `CUES`): it is there for whoever comes close.
+  gate: 0.17,
+  squelch: 0.14,
+  seedling: 0.08,
+  sickle: 0.14,
+  quacks: 0.24,
+  sweep: 0.15,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -198,6 +212,8 @@ const SIRENS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopName>> =
   police: 'yelp',
   firetruck: 'fireSiren',
 };
+/** A carabao that bathes calls only this share as often as one at work. */
+const BATHES = 0.3;
 /** An event's people walk in a throng that is drawn around them but not simulated. */
 const THRONG = 4;
 /** Times a minute one of them at the middle of a close view calls or sounds its horn. */
@@ -225,6 +241,8 @@ const VEHICLE_CALLS: Partial<Record<string, ShotName>> = {
   bicycle: 'bikeBell',
   bus: 'airBrake',
   truck: 'airBrake',
+  // One without its farmer, however it is packed.
+  carabao: 'moo',
 };
 const BIRD_CALLS: Partial<Record<string, ShotName>> = {
   maya: 'chirp',
@@ -232,6 +250,12 @@ const BIRD_CALLS: Partial<Record<string, ShotName>> = {
   pigeon: 'coo',
   duck: 'quack',
 };
+/** However many of a kind there are, together they call no more often than this, times a minute. */
+const MOST_A_MINUTE = 14;
+/** A flock of ducks has its murmur (`gabble`): a few stand out from it, and not fifty. */
+const MOST: Partial<Record<ShotName, number>> = { quack: 5 };
+/** So many ducks close by are still a few ducks; and how many more make half of the murmur. */
+const GABBLE = { from: 3, half: 14 } as const;
 const ROOSTERS_A_MINUTE = { dawn: 9, day: 0.8 };
 const LEAF_BIRDS_A_MINUTE = 5;
 const GECKOS_A_MINUTE = 1.5;
@@ -307,6 +331,8 @@ function listen(
   hear: (name: Heard, times?: number) => void,
 ) {
   const { kind, vehicle, peddler } = agent;
+  // Up to its back in the river it is content, and mostly heard as it flops over (wild.ts).
+  if (vehicle === 'carabao' && agent.known === 'bathers') return hear('moo', BATHES);
   // A closed crossing's barrier: the one line that is drawn however short.
   if (agent.line) {
     if (agent.line.short) hear('crossingBell');
@@ -320,6 +346,8 @@ function listen(
     // What a farmer leads or drives comes with the farmer.
     if (vehicle === 'carabao') hear('moo');
     if (vehicle === 'hand-tractor') hear('motorboat');
+    // A carabao by itself is nobody to talk to.
+    if (vehicle === 'carabao' && !agent.people) return;
     const people = agent.people?.length ?? 1;
     if (agent.event) {
       hear('throng', people * THRONG);
@@ -328,7 +356,7 @@ function listen(
       hear('crowd', people);
       // Whoever stands or sits keeps both feet still.
       const walking = agent.people?.filter((look) => look.flap !== 0).length ?? 0;
-      if (walking) hear('steps', walking);
+      if (walking && !agent.aboard) hear('steps', walking);
     }
     if (peddler?.prop === 'fry-cart') hear('sizzle');
     if (peddler?.prop === 'chest-tray') hear('takatak');
@@ -343,8 +371,12 @@ function listen(
     // Its cars come one by one, and only the first of them blows.
     if (vehicle === 'locomotive') hear('trainHorn');
   } else if (agent.bird) {
-    const call = BIRD_CALLS[agent.bird.species];
-    if (call) hear(call);
+    const { species } = agent.bird;
+    // The pigeons of a plaza, which nobody can inspect, are heard as they coo (wild.ts `Cues`).
+    const cued = species === 'pigeon' && agent.drawSeed !== undefined;
+    const call = BIRD_CALLS[species];
+    if (call && !cued) hear(call);
+    if (call === 'quack') hear('gabble');
   } else if (vehicle && !agent.parked) {
     const siren = agent.beacon && SIRENS[vehicle];
     if (siren) hear(siren);
@@ -434,6 +466,8 @@ export function loopLevels(
     // The nearest few are heard step by step (walkers.ts). This is the shuffle of all the others.
     else if (name === 'steps')
       level = ramp(17, 19.5, s.zoom) * loudness(Math.max(0, power - 3) / 6);
+    else if (name === 'gabble')
+      level = near * loudness(Math.max(0, power - GABBLE.from) / GABBLE.half);
     // Music is for those who come close.
     else if (name === 'carnival') level = ramp(16, 19, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
@@ -519,7 +553,10 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
   for (const [name, { power, pan, near: close }] of heard) {
     if (!(name in CALLS_A_MINUTE)) continue;
     const call = name as keyof typeof CALLS_A_MINUTE;
-    const perMinute = Math.min(14, CALLS_A_MINUTE[call] * power * habit(call, air));
+    const perMinute = Math.min(
+      MOST[call] ?? MOST_A_MINUTE,
+      CALLS_A_MINUTE[call] * power * habit(call, air),
+    );
     out.push({
       name: call,
       perMinute,

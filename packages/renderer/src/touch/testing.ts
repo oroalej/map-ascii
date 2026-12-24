@@ -61,7 +61,7 @@ export const sceneOf = (more: Partial<TouchScene> = {}): TouchScene => ({
 });
 
 export type Mark = { glyph: string; across: number; down: number; color: number; glows: boolean };
-/** What of `touches` is drawn at an age; a bird is a `v`. */
+/** What of `touches` is drawn at an age, a character each; a bird is a `v`. */
 export function marksAt(touches: readonly Touch[], age: number, pen: Partial<Pen> = {}): Mark[] {
   const marks: Mark[] = [];
   for (const { draw, seconds } of touches)
@@ -81,6 +81,23 @@ export function marksAt(touches: readonly Touch[], age: number, pen: Partial<Pen
             color: 0,
             glows: false,
           }),
+        // As drawings/agents.ts lays it out: in its first color but for what is in another.
+        art({ art }, across, down, [paint, accent = paint, crown = paint]) {
+          const rows = art();
+          rows.forEach(([glyphs, roles], row) =>
+            [...roles].forEach((role, col) => {
+              if (role === ' ') return;
+              const color = 'au'.includes(role) ? accent : role === 'c' ? crown : paint;
+              marks.push({
+                glyph: glyphs[col]!,
+                across: Math.round(across + (1 - roles.length) / 2) + col,
+                down: Math.round(down + (1 - rows.length) / 2) + row,
+                color,
+                glows: false,
+              });
+            }),
+          );
+        },
         ...pen,
       });
   return marks;

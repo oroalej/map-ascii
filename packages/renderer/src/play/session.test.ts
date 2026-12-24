@@ -619,12 +619,17 @@ describe('who is in the way', () => {
     expect(vi.mocked(stepAvatar).mock.calls.at(-1)![2].neighbors).toHaveLength(0);
   });
 
-  it('is where they are drawn as well as where the simulation has them by now', () => {
+  it('is where they are drawn as well as where the simulation has them by now, and whoever it has not', () => {
     const session = begin('person');
     play(session, 0.05);
-    const [drawn, latest] = [3, 5].map((x) => [near(x, 0, { kind: 'vehicle', vehicle: 'car' })]);
-    session.step((now += 1000 / 60), camera, drawn!, latest);
-    const { neighbors } = vi.mocked(stepAvatar).mock.calls.at(-1)![2];
-    expect(neighbors.map(({ body }) => Math.round(body.x))).toEqual([3, 5]);
+    const at = (x: number) => [near(x, 0, { kind: 'vehicle', vehicle: 'car' })];
+    const [drawn, latest, others] = [at(3), at(5), at(8)];
+    const wherefrom = (...lists: VisibleAgent[][]) => {
+      session.step((now += 1000 / 60), camera, ...lists);
+      const { neighbors } = vi.mocked(stepAvatar).mock.calls.at(-1)![2];
+      return neighbors.map(({ body }) => Math.round(body.x));
+    };
+    expect(wherefrom(drawn, latest, others)).toEqual([3, 5, 8]);
+    expect(wherefrom(drawn, drawn, others)).toEqual([3, 8]);
   });
 });

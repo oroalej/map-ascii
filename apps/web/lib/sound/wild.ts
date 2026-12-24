@@ -1,4 +1,4 @@
-import type { Surroundings } from '@atlas/renderer';
+import type { Surroundings, WildCue } from '@atlas/renderer';
 import { carryOf } from './carry';
 import { SHOT_GAIN, type Level } from './mix';
 import type { ShotName } from './synth';
@@ -54,14 +54,16 @@ class Fresh {
   }
 }
 
-/** Of what frogs do at once, the few nearest are heard. */
+/** Of what is done at once, the few nearest are heard. */
 class Few {
   private recent: { near: number; at: number }[] = [];
-  /** Whether one that is as `near` as that is heard, too. */
-  admit(near: number, now: number) {
+  /** Whether one that is as `near` as that is heard, too: always, if the visitor `asked` for it. */
+  admit(near: number, now: number, asked = false) {
     this.recent = this.recent.filter(({ at }) => now - at < AT_A_TIME);
-    if (this.recent.filter((other) => other.near >= near).length >= FEW) return false;
-    if (this.recent.length >= 2 * FEW) return false;
+    if (!asked) {
+      if (this.recent.filter((other) => other.near >= near).length >= FEW) return false;
+      if (this.recent.length >= 2 * FEW) return false;
+    }
     this.recent.push({ near, at: now });
     return true;
   }
@@ -134,6 +136,66 @@ const FLIT_GAP = [1.3, 3.6] as const;
 const SQUEAK_GAP = [9, 24] as const;
 
 const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
+
+type CueSound = {
+  name: ShotName;
+  rate: readonly [number, number];
+  gain?: number;
+  /** The visitor did it, and hears it wherever it is on the screen (view.ts `atHand`). */
+  hand?: true;
+};
+/**
+ * What everything else that lives by the water, in the plaza and in the fields sounds like, as it
+ * happens (`AtlasEventMap.cue`): how low or high, and how loud beside the sound's usual 1.
+ */
+const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
+  flop: { name: 'wallow', rate: [0.9, 1.06] },
+  snort: { name: 'snort', rate: [0.9, 1.1] },
+  net: { name: 'castNet', rate: [0.92, 1.08] },
+  haul: { name: 'haul', rate: [0.92, 1.1] },
+  // A little thing beside a pebble, whose plop it is.
+  fish: { name: 'plop', rate: [1.35, 1.6], gain: 0.5 },
+  // Lower than rice on open ground, or a handful every few seconds would be a hiss.
+  grain: { name: 'grains', rate: [0.68, 0.8], gain: 0.45 },
+  coo: { name: 'coo', rate: [0.92, 1.08], gain: 0.7 },
+  gate: { name: 'gate', rate: [0.94, 1.08] },
+  squelch: { name: 'squelch', rate: [0.88, 1.12] },
+  seedling: { name: 'seedling', rate: [0.9, 1.15] },
+  sickle: { name: 'sickle', rate: [0.92, 1.1] },
+  quacks: { name: 'quacks', rate: [0.95, 1.06], hand: true },
+  sweep: { name: 'sweep', rate: [0.94, 1.06] },
+};
+/** Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time. */
+const GAP: Partial<Record<ShotName, number>> = { coo: 5 };
+
+/** One such sound at a time, or two; the rest are only seen. */
+export class Cues {
+  private few = new Few();
+  private last = new Map<ShotName, number>();
+
+  /** Whether the last of these is long enough ago for another at `now` (s), which then counts. */
+  spaced(name: ShotName, now: number) {
+    const gap = GAP[name];
+    if (gap === undefined) return true;
+    if (now - (this.last.get(name) ?? -Infinity) < gap) return false;
+    this.last.set(name, now);
+    return true;
+  }
+
+  hear(s: Surroundings, cue: WildCue, now: number): Cry | undefined {
+    const { name, rate, gain: loud = 1, hand } = CUES[cue.kind];
+    const from = hearFrom(s, cue);
+    const near = (cue.asked || hand ? atHand : closeness)(from, carryOf(name));
+    const gain = SHOT_GAIN[name] * loud * nearness(s.zoom) * fade(near);
+    if (gain < FAINT || !this.few.admit(near, now, cue.asked) || !this.spaced(name, now)) return;
+    const pitch = rate[0] + (rate[1] - rate[0]) * trait(cue.id, 4);
+    return {
+      name,
+      rate: pitch * (0.97 + 0.06 * Math.random()),
+      level: { gain, pan: 0.7 * from.pan, near },
+    };
+  }
+}
 
 /** The bats close by: now and then the wings of one, however many there are, and rarely a squeak. */
 export class Bats {

@@ -1,9 +1,9 @@
 /**
  * School letting out (SPEC.md §4): students streaming along the road shoulders from each school's
- * gate, thinning with distance, and tricycles waiting at the curb. Like the harvest's actors
- * (life/field-life.ts), they are stateless functions of a shared time and a world-anchored hash: no
- * random stream advances for them, and nothing here can move an existing agent. Most schools have
- * no mapped path but do have a road, so students keep to the road's edge, not the walking lines.
+ * gate, thinning with distance, and tricycles waiting at the curb. They are stateless functions of a
+ * shared time and a world-anchored hash: no random stream advances for them, and nothing here can
+ * move an existing agent. Most schools have no mapped path but do have a road, so students keep to
+ * the road's edge, not the walking lines.
  */
 import {
   DISMISSAL,
