@@ -68,6 +68,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   pond: 0.2,
   flood: 0.16,
   wade: 0.2,
+  generator: 0.13,
   homes: 0.22,
   schoolyard: 0.2,
   lesson: 0.2,
@@ -311,6 +312,7 @@ const PLACE_SOUNDS = {
   carnival: 'carnival',
   'christmas-tree': 'musicBox',
   ghost: 'ghost',
+  generator: 'generator',
 } as const;
 
 /** Each water sounds by what holds it; the smaller, the less of the view it needs. */
@@ -339,7 +341,13 @@ const ROAD_LOOPS = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] a
  * Heard by the nearest of its kind, however many there are: a street of engines is a drone. So is the
  * water they push through.
  */
-const ENGINES: ReadonlySet<Heard> = new Set([...ROAD_LOOPS, 'motorboat', 'roller', 'wade']);
+const ENGINES: ReadonlySet<Heard> = new Set([
+  ...ROAD_LOOPS,
+  'motorboat',
+  'roller',
+  'wade',
+  'generator',
+]);
 const TREES = ['trees', 'tree', 'tree_crown'] as const;
 const LAWNS = ['grass', 'park'] as const;
 const FIELDS = ['farmland'] as const;
@@ -543,6 +551,7 @@ export function loopLevels(
       level = near * loudness(Math.max(0, power - GABBLE.from) / GABBLE.half);
     // Music is for those who come close.
     else if (name === 'carnival') level = ramp(16, 19, s.zoom) * loudness(power);
+    else if (name === 'generator') level = ramp(16.5, 19, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (TURNS.has(name)) level = name === turn ? near * loudness(power / 3) : 0;

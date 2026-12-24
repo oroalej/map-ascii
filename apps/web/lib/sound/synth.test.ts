@@ -422,6 +422,11 @@ describe('synthesize', () => {
       expect(peak(x.slice(0, 0.01 * SOUND_RATE))).toBeLessThan(0.3);
   });
 
+  it('keeps a generator to a low hum, without a hiss or a rattle', () => {
+    for (const [name, take] of all(['generator']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(300);
+  });
+
   it('purrs low and soft, 25 times a second', () => {
     const purr = sound('purr');
     expect(pitchOfEnergy(purr)).toBeLessThan(400);

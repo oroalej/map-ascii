@@ -155,6 +155,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   water: 2,
   flood: 2,
   wade: 2,
+  generator: 2,
   crickets: 2,
   frogs: 2,
   // Songs.
