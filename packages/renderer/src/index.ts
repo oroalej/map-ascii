@@ -3715,7 +3715,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cloudOffset = driftClouds(cloudOffset, wind, (now - lastCloudAt) / 1000, false);
       if (watch.watched() && !reducedMotion)
         gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
-      wetness = stepWetness(wetness, currentRain(), Math.max(0, now - wetAt) / 1000, daylight);
+      wetness = stepWetness(
+        wetness,
+        currentRain(),
+        Math.max(0, now - wetAt) / 1000,
+        daylight,
+        wind,
+      );
       wetAt = now;
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
       const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
@@ -3781,6 +3787,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const weather: Weather = {
         rain: wetness.rain,
         wet: wetness.wet,
+        under: wetness.under,
+        fall: wetness.fall,
         bursts: showers,
         year: nature,
         wind,

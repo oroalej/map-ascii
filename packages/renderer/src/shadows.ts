@@ -222,19 +222,21 @@ export type ShadowFrame = {
   strength: number;
 };
 
+type CastFrame = Pick<
+  ShadowFrame,
+  'view' | 'grid' | 'placement' | 'layers' | 'species' | 'sun' | 'weather' | 'lighting'
+>;
+
 /** Draw what everything casts into the target, unless it already holds this view under this sun. */
 export function castPass(
   gl: GL,
   programs: Programs,
   program: ProgramInfo,
   targets: CellTargets,
-  frame: Pick<
-    ShadowFrame,
-    'view' | 'grid' | 'placement' | 'layers' | 'species' | 'sun' | 'weather' | 'lighting'
-  >,
+  frame: CastFrame,
   walls = true,
 ): ShadowTarget {
-  const { view, grid, placement, layers, lighting } = frame;
+  const { view, layers } = frame;
   // The characters read trees' only a few times each: half the size is a quarter of the work.
   const [width, height] = [view.width, view.height].map((px) => (walls ? px : Math.ceil(px / 2))) as [number, number]; // prettier-ignore
   const target = shadowTarget(gl, programs, { width, height });
@@ -244,11 +246,28 @@ export function castPass(
   const key = [lng, lat, zoom, ...fall, ...kinds.u_species].join();
   if (target.drawn?.layers === layers && target.drawn.key === key) return target;
   target.drawn = { layers, key };
-  const { u_meterOrigin: origin, u_meterStep: step } = lighting;
-  const perMeter = view.cellDev.w / step[0];
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   gl.viewport(0, 0, width, height);
   gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
+  drawCasts(gl, programs, program, targets, frame, fall, { walls, leaves: target.leaves });
+  return target;
+}
+
+/**
+ * Draws all that casts as far as it falls into what is bound, blended by MAX: shadows, and where the
+ * rain does not reach (drawings/shelter.ts), whose program reads no `leaves`.
+ */
+export function drawCasts(
+  gl: GL,
+  programs: Programs,
+  program: ProgramInfo,
+  targets: CellTargets,
+  { view, grid, placement, layers, species, weather, lighting }: Omit<CastFrame, 'sun'>,
+  fall: readonly [number, number, number],
+  { walls = true, leaves }: { walls?: boolean; leaves?: WebGLTexture } = {},
+): void {
+  const { u_meterOrigin: origin, u_meterStep: step } = lighting;
+  const perMeter = view.cellDev.w / step[0];
   gl.useProgram(program.program);
   const woods = woodsLattice(origin, step, [targets.cols, targets.rows], perMeter, view.dpr);
   setChangedUniforms(
@@ -260,7 +279,7 @@ export function castPass(
       u_reach: SHADOWS.reach,
       u_least: (SHADOWS.least * view.dpr) / perMeter,
       u_back: (view.cellDev.h * 0.7) / perMeter,
-      ...kinds,
+      ...speciesUniforms(species, weather.year),
       u_lattice: [...woods.first, woods.size[0]],
       u_apart: woods.apart,
       u_come: woods.come,
@@ -272,7 +291,7 @@ export function castPass(
       u_cell: [view.cellDev.w, view.cellDev.h],
       u_meterOrigin: origin,
       u_meterStep: step,
-      u_leaves: target.leaves,
+      ...(leaves && { u_leaves: leaves }),
     },
     programs.fullUniforms,
   );
@@ -301,7 +320,6 @@ export function castPass(
   gl.blendEquation(gl.FUNC_ADD);
   gl.disable(gl.BLEND);
   gl.bindVertexArray(null);
-  return target;
 }
 
 /**

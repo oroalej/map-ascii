@@ -1,5 +1,8 @@
 import { expect, it } from 'vitest';
 import { stepWetness, WETNESS, type Wetness } from './rain';
+import { rainFall } from './shelter';
+
+const at = (rain: number, wet: number, under = wet): Wetness => ({ rain, wet, under, fall: rainFall(null) }); // prettier-ignore
 
 const after = (seconds: number, target: number, from: Wetness) => {
   let now = from;
@@ -8,10 +11,10 @@ const after = (seconds: number, target: number, from: Wetness) => {
 };
 
 it('starts with a few drops, soaks the streets, and leaves them wet for a while', () => {
-  const dry = { rain: 0, wet: 0 };
+  const dry = at(0, 0);
   expect(after(2, 1, dry).rain).toBeCloseTo(2 / WETNESS.start, 1);
   const soaked = after(WETNESS.start + WETNESS.soak, 1, dry);
-  expect(soaked).toEqual({ rain: 1, wet: 1 });
+  expect(soaked).toMatchObject({ rain: 1, wet: 1 });
   const stopped = after(WETNESS.stop + 1, 0, soaked);
   expect(stopped.rain).toBe(0);
   expect(stopped.wet).toBeGreaterThan(0.9);
@@ -19,17 +22,37 @@ it('starts with a few drops, soaks the streets, and leaves them wet for a while'
 });
 
 it('dries in the sun, and takes longer by night', () => {
-  const dries = (daylight: number) =>
-    1 - stepWetness({ rain: 0, wet: 1 }, 0, WETNESS.dry / 2, daylight).wet;
+  const dries = (daylight: number) => 1 - stepWetness(at(0, 1), 0, WETNESS.dry / 2, daylight).wet;
   expect(dries(1)).toBeCloseTo(0.5);
   expect(dries(0)).toBeCloseTo((0.5 * WETNESS.dry) / WETNESS.night);
   expect(dries(0.5)).toBeLessThan(dries(1));
   // Rain does not wait for the sun.
-  const dry = { rain: 1, wet: 0 };
+  const dry = at(1, 0);
   expect(stepWetness(dry, 1, 1, 0)).toEqual(stepWetness(dry, 1, 1, 1));
 });
 
 it('opens in the rain on streets already wet, and dry without', () => {
-  expect(stepWetness(undefined, 1, 0)).toEqual({ rain: 1, wet: 1 });
-  expect(stepWetness(undefined, 0, 0)).toEqual({ rain: 0, wet: 0 });
+  expect(stepWetness(undefined, 1, 0)).toEqual(at(1, 1));
+  expect(stepWetness(undefined, 0, 0)).toEqual(at(0, 0));
+});
+
+it('comes through the trees and under the roofs long after the streets are soaked', () => {
+  const soaked = after(WETNESS.start + WETNESS.soak, 1, at(0, 0));
+  expect(soaked.wet).toBe(1);
+  expect(soaked.under).toBeLessThan(0.35);
+  expect(after(WETNESS.start + WETNESS.under, 1, at(0, 0)).under).toBe(1);
+  // What a short shower has left dry stays so until all of it is.
+  const stopped = after(WETNESS.stop, 0, soaked);
+  const later = after(WETNESS.dry / 2, 0, stopped);
+  expect(later.under).toBeCloseTo(stopped.under);
+  expect(after(WETNESS.dry, 0, later)).toMatchObject({ wet: 0, under: 0 });
+});
+
+it('keeps the ground dry where the wind had it when the rain began', () => {
+  const wind = { from: 270, dir: [1, 0] as [number, number], strength: 1 };
+  const turned = { from: 0, dir: [0, 1] as [number, number], strength: 1 };
+  const begun = stepWetness(at(0, 0), 1, 2, 1, wind);
+  expect(begun.fall).toEqual(rainFall(wind));
+  expect(stepWetness(begun, 1, 2, 1, turned).fall).toEqual(rainFall(wind));
+  expect(stepWetness(at(0, 0), 0, 2, 1, turned).fall).toEqual(rainFall(turned));
 });

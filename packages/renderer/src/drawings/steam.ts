@@ -41,7 +41,7 @@ export const drawSteam: Drawing = (gl, programs, targets, frame) => {
     info,
     {
       ...placeUniforms(programs.roads, targets, frame),
-      ...wetPlaceUniforms(frame),
+      ...wetPlaceUniforms(frame, programs.roads),
       ...cloudUniforms(frame),
       u_ground: frame.groundPicks,
       u_steam,

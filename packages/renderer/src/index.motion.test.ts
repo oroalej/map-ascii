@@ -775,6 +775,8 @@ describe('live motion preference', () => {
     const raining = at(30);
     expect(raining.rain).toBe(passing(start)!.rain);
     expect(raining.wet).toBeGreaterThan(0.3);
+    // Under the trees it is still dry.
+    expect(raining.under).toBeLessThan(raining.wet!);
     expect(atlas.isShowering()).toBe(true);
     expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, strike: undefined });
     const { gust } = atlas.getSurroundings();

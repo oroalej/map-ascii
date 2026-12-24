@@ -53,6 +53,7 @@ import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { castShelter, shelterUniforms } from './shelter';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 
 /** What each class is, as open ground. */
@@ -325,6 +326,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   if (isFar(view.camera) || !programs.roads) return;
   const ground = linkGround(gl, programs);
   if (!ground) return;
+  castShelter(gl, programs, targets, frame);
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,
@@ -337,6 +339,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       u_riverTone: riverTone(weather.year?.river ?? 0),
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),
+      ...shelterUniforms(frame, programs.roads.texture),
       u_ripples: rippleUniforms(weather.ripples),
       ...mistUniforms(weather, frame.daylight),
       ...strawUniforms(weather.year),

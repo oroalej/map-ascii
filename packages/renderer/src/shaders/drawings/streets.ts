@@ -337,10 +337,12 @@ void main() {
   vec2 meters = metersAt(mid);
   vec4 pool = poolAt(mid);
   bool paved = d > 0.0 || pavedAt(made), band = u_box.x > ${float(BAND)} * u_perMeter;
+  bool soil = made == ${Ground.earth} || made == ${Ground.spot};
   float puddle = -1.0, damp = 0.0;
-  if (u_wet > 0.0 && paved) {
+  if (u_wet > 0.0 && (paved || soil)) {
     vec2 water = waterAt(mid, meters, d);
-    puddle = water.x;
+    // Soil gets dark as well, but drinks what would stand on it.
+    if (paved) puddle = water.x;
     damp = water.y;
     // What has dried is paler until all of it has; by night that hardly shows.
     if (damp == 0.0) fresh = min(1.0, 5.0 * soaking) * (1.0 - min(1.0, 10.0 * raining)) * (1.0 - 0.7 * u_lamps);
@@ -390,7 +392,7 @@ void main() {
   int stagger = at.x + (odd ? 2 : 0);
   float patchy = drift(at);
   vec3 own = seen.rgb / max(light, 0.02), ink;
-  bool water = made == ${Ground.water} && d <= 0.0, soil = made == ${Ground.earth} || made == ${Ground.spot};
+  bool water = made == ${Ground.water} && d <= 0.0;
   bool blades = made == ${Ground.grass} || (soil && patchy > 0.56);
   vec2 press = blades || water ? pressAt(mid, meters) : vec2(0.0);
   float push = length(press);
@@ -402,7 +404,7 @@ void main() {
   }
   int fish = water ? leaping(mid, at) : -1;
   if (u_rain > 0.0) {
-    float shower = showerAt(mid), rain = max(u_rain, shower);
+    float shower = showerAt(mid), rain = max(u_rain, shower) * open;
     light *= 1.0 - 0.25 * shower;
     if (rain > 0.001 && (water || paved)) {
       // A drop opens its ring on water, and only splashes on a street.
@@ -474,7 +476,7 @@ void main() {
     glyph = dice < 0.4 ? '.' : dice < 0.52 ? ',' : dice < 0.6 ? ':' : dice < 0.615 ? 'o' : ' ';
     ink = quiet(mix(vec3(0.5, 0.38, 0.25), vec3(0.62, 0.49, 0.33), u_straw), 6.0) * tone * 0.85;
   }
-  if (puddle <= 0.0) ink = wetted(ink, damp);
+  if (puddle <= 0.0) ink = paved || damp == 0.0 ? wetted(ink, damp) : ink * vec3(0.6, 0.56, 0.6);
   // Mist lies on the water, and where it is thick some of it spills over the shore.
   if (veil >= 0 && !water) veil = misted < ${BANKS.spill[0]} || !ashore(mid) ? -1 : misted < ${BANKS.spill[1]} ? '.' : '-';
   if (veil >= 0) {
