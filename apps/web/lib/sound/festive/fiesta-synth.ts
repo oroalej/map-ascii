@@ -16,12 +16,12 @@ import {
   voice,
 } from '../dsp';
 import { cycle, pipe } from '../music';
-import { blow, brass, MARCH_TEMPO, snare } from '../parade';
+import { MARCH_TEMPO, snare } from '../parade';
 import type { FIESTA_LOOPS, FIESTA_SHOTS } from './fiesta';
 
 const BEAT = 60 / MARCH_TEMPO;
 
-/** The town band's two tunes, our own: a polka in F, and a broader one in B flat. `[note, beats, …]`. */
+/** The corps' two tunes, our own: a polka in F, and a broader one in B flat. `[note, beats, …]`. */
 const POLKA = [
   [
     [77, 0.25, 76, 0.25, 77, 0.25, 81, 0.25, 84, 0.5, 81, 0.5],
@@ -44,7 +44,7 @@ const POLKA = [
     [82, 1, 0, 0.5, 72, 0.5],
   ].flat(),
 ];
-/** A bar each: the tuba on both beats, and the chord after them. */
+/** A bar each: the bass on both beats, and the chord after them. */
 const POLKA_BARS: readonly (readonly (readonly [number, number, number, number, number])[])[] = [
   [
     [41, 48, 57, 60, 65],
@@ -73,7 +73,7 @@ const DEEP = 'X...x...X.x.x...X...x...X.x.x.x.X...x...X.x.x...X.x.x.x.X...X...',
   MIDDLE = '..x.X.x...x.X.xx..x.X.x...x.X.x...x.X.x...x.X.xx..x.X.x.x.xxX.x.',
   RIM = 'x.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.x.';
 
-/** What the stage on the plaza plays, our own: four bars of a slow song, once by itself and once higher. */
+/** What the stage of an evening plays, our own: four bars of a slow song, once by itself and once higher. */
 const SONG = [
   [76, 1, 79, 0.5, 81, 0.5, 79, 2, 74, 1, 76, 0.5, 79, 0.5, 74, 2, 72, 1, 74, 0.5, 76, 0.5, 81, 1.5, 79, 0.5, 77, 1, 76, 1, 74, 2], // prettier-ignore
   [84, 1.5, 83, 0.5, 79, 2, 81, 1, 79, 0.5, 76, 0.5, 74, 2, 76, 0.5, 79, 0.5, 81, 1, 84, 1.5, 81, 0.5, 79, 1, 81, 0.5, 79, 0.5, 74, 2], // prettier-ignore
@@ -96,34 +96,43 @@ const SQUARE = [
 ] as const;
 
 export const FIESTA_LOOP_BUILDS: Record<keyof typeof FIESTA_LOOPS, Build> = {
-  // A band of a dozen from the next town: two cornets and a clarinet on the tune, horns after the
-  // beat, a tuba, one snare and a bass drum. It is small, in the open, and not quite in tune.
-  musiko(rand, take) {
+  // Eight xylophones on the tune, not quite together, low bars under them, snares and one big drum.
+  corps(rand, take) {
     const tune = nth(POLKA, take);
     const bars = nth(POLKA_BARS, take);
     const out = buffer(bars.length * 2 * BEAT);
-    const cornet = brass([1, 0.5, 0.2, 0.09, 0.03], [1, 0.95, 0.7, 0.42, 0.26, 0.15, 0.08, 0.04]);
-    const horn = brass([1, 0.4, 0.15, 0.05], [1, 0.8, 0.5, 0.32, 0.2, 0.12, 0.06]);
-    const reed = brass([1, 0.06, 0.45, 0.05, 0.2], [1, 0.1, 0.6, 0.08, 0.34, 0.05, 0.14]);
-    for (const [gain, off] of [
-      [0.34, 0.04],
-      [0.2, -0.09],
-    ] as const)
-      blow(out, cornet, tune, rand, { gain, off, late: 0.012 * rand(), hold: 0.8 });
-    blow(out, reed, tune, rand, { gain: 0.16, off: 0.07, late: 0.008, hold: 0.86 });
-    const oom = bars.flatMap(([first, second]) => [first, 1, second, 1]);
-    blow(out, horn, oom, rand, { gain: 0.4, rise: 0.03, hold: 0.6 });
-    for (const k of [2, 3, 4] as const) {
-      const pah = bars.flatMap((bar) => [0, 0.5, bar[k], 0.5, 0, 0.5, bar[k], 0.5]);
-      blow(out, horn, pah, rand, { gain: 0.13, off: 0.08 * (rand() - 0.5), rise: 0.014, hold: 0.5 }); // prettier-ignore
+    /** A bar of wood or metal: its tone, and two others far above that are gone at once. */
+    const bar = (time: number, note: number, gain: number) => {
+      const f = hertz(note);
+      strike(out, time, f, 0.16, gain);
+      strike(out, time, f * 3.93, 0.035, 0.28 * gain);
+      strike(out, time, f * 9.2, 0.008, 0.1 * gain);
+    };
+    for (let player = 0; player < 4; player++) {
+      let time = 0.014 * rand();
+      for (let i = 0; i < tune.length; i += 2) {
+        const held = tune[i + 1]! * BEAT;
+        // Long notes are struck again and again.
+        const again = held > 0.7 * BEAT ? 0.125 * BEAT : held;
+        for (let at = 0; tune[i] && at < held * 0.95; at += again)
+          bar(time + at + 0.008 * rand(), tune[i]!, 0.16 * between(rand, 0.8, 1.1) * (at ? 0.6 : 1)); // prettier-ignore
+        time += held;
+      }
     }
+    bars.forEach(([low, high, ...chord], k) => {
+      const start = 2 * k * BEAT;
+      bar(start, low + 12, 0.4);
+      bar(start + BEAT, high + 12, 0.34);
+      for (const after of [0.5, 1.5])
+        for (const note of chord) bar(start + after * BEAT, note, 0.13);
+    });
     const wires = filter(filter(noise(16384, rand), 'high', 1200), 'low', 4200);
     const [loud, soft] = [snare(0.8, wires, rand), snare(0.4, wires, rand)];
     const skin = filter(noise(8192, rand), 'low', 500);
     for (let half = 0; half < bars.length * 4; half++) {
       const time = (half * BEAT) / 2;
-      mix(out, half & 1 ? loud : soft, 0.42 * between(rand, 0.85, 1.1), time * SOUND_RATE);
-      if (half % 8 === 7) mix(out, soft, 0.4, (time + BEAT / 4) * SOUND_RATE);
+      mix(out, half & 1 ? loud : soft, 0.4 * between(rand, 0.85, 1.1), time * SOUND_RATE);
+      if (half % 4 === 3) mix(out, soft, 0.34, (time + BEAT / 4) * SOUND_RATE);
       if (half & 1) continue;
       strike(out, time, 66, 0.09, 0.6);
       strike(out, time, 112, 0.05, 0.4);
@@ -160,8 +169,8 @@ export const FIESTA_LOOP_BUILDS: Record<keyof typeof FIESTA_LOOPS, Build> = {
     return radiate(echo(out, SQUARE, 1300), 3800, 45);
   },
 
-  // A band on a stage from over the heads of everybody: the walls of the square blur all of it.
-  plazaShow(rand, take) {
+  // A band on a stage from over the heads of everybody: the air between blurs all of it.
+  eveningShow(rand, take) {
     const beat = 60 / SLOW;
     const tune = nth(SONG, take);
     const out = buffer(SONG_CHORDS.length * 4 * beat);
@@ -211,21 +220,23 @@ export const FIESTA_LOOP_BUILDS: Record<keyof typeof FIESTA_LOOPS, Build> = {
 };
 
 export const FIESTA_SHOT_BUILDS: Record<keyof typeof FIESTA_SHOTS, Build> = {
-  // The band's horns leap up a chord and hold its top, over a roll.
+  // The corps answers: up all the bars at once, the top one trembles, over a roll of the drums.
   fanfare(rand) {
     const out = buffer(2.4);
-    const cornet = brass([1, 0.5, 0.2, 0.09, 0.03], [1, 0.95, 0.75, 0.46, 0.28, 0.17, 0.09, 0.05]);
-    const lines = [
-      [0, 0.2, 65, 0.25, 69, 0.25, 72, 0.25, 77, 0.5, 74, 0.25, 77, 1.6],
-      [0, 0.2, 60, 0.25, 65, 0.25, 69, 0.25, 72, 0.5, 70, 0.25, 72, 1.6],
-      [0, 0.2, 53, 0.25, 57, 0.25, 60, 0.25, 65, 0.5, 58, 0.25, 65, 1.6],
-    ];
-    lines.forEach((line, k) =>
-      blow(out, cornet, line, rand, { gain: 0.3 - 0.06 * k, off: 0.05 * (k - 1), hold: 0.9 }),
+    const bar = (time: number, note: number, gain: number) => {
+      const f = hertz(note);
+      strike(out, time, f, 0.18, gain, false);
+      strike(out, time, f * 3.93, 0.035, 0.26 * gain, false);
+    };
+    [65, 67, 69, 70, 72, 74, 76, 77, 79, 81, 82, 84].forEach((note, i) =>
+      bar(0.04 + i * 0.045, note, 0.26 + 0.012 * i),
     );
+    for (let i = 0; i < 14; i++)
+      for (const note of [77, 81, 84, 89])
+        bar(0.62 + i * 0.075 + 0.006 * rand(), note, 0.2 * (1 - i / 18));
     const wires = filter(filter(noise(16384, rand), 'high', 1200), 'low', 4200);
     const tap = snare(0.4, wires, rand);
-    for (let i = 0; i < 18; i++) mix(out, tap, 0.05 + 0.012 * i, (0.1 + i * 0.055) * SOUND_RATE);
+    for (let i = 0; i < 26; i++) mix(out, tap, 0.05 + 0.009 * i, (0.1 + i * 0.055) * SOUND_RATE);
     return closed(radiate(echo(out, SQUARE, 1700, false), 4800, 80), 0.3);
   },
 

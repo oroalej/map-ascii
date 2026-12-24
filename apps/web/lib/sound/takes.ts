@@ -181,8 +181,8 @@ export const PARTS: ReadonlySet<SoundName> = new Set([
   'devotees',
   'march',
   'drums',
-  'musiko',
-  'plazaShow',
+  'corps',
+  'eveningShow',
 ]);
 /** Whoever sings or prays keeps on for as long as it is heard: the next take is for the next turn. */
 export const KEPT: ReadonlySet<SoundName> = new Set(['videoke', 'rosary', 'openMass']);

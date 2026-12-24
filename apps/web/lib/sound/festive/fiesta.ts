@@ -3,10 +3,10 @@ import type { FiestaSound, FiestaTap } from '@atlas/renderer';
 import type { FestiveAnswers, FestiveVoices, Sounds } from './types';
 
 export const FIESTA_LOOPS = {
-  // A town's band, the drums of the dancers, and a stage with its loudspeakers.
-  musiko: { gain: 0.32, carry: 200, takes: 2 },
+  // The scouts' corps, the drums of the dancers, and a stage with its loudspeakers.
+  corps: { gain: 0.32, carry: 200, takes: 2 },
   tambol: { gain: 0.34, carry: 190 },
-  plazaShow: { gain: 0.26, carry: 210, takes: 2 },
+  eveningShow: { gain: 0.26, carry: 210, takes: 2 },
 } satisfies Sounds;
 export const FIESTA_SHOTS = {
   fanfare: { gain: 0.24, carry: 200 },
@@ -20,16 +20,16 @@ export const FIESTA_HEARD: FestiveVoices<FiestaSound> = {
   squeal: { shot: 'squeal' },
   ding: { shot: 'rideBell', gain: 0.35 },
   flags: { shot: 'flutter' },
-  musiko: { loop: 'musiko' },
+  corps: { loop: 'corps' },
   dancers: { loop: 'tambol' },
-  concert: { loop: 'plazaShow' },
+  concert: { loop: 'eveningShow' },
   vigil: { loop: 'rosary', gain: 0.8 },
 };
 export const FIESTA_TAPS: FestiveAnswers<FiestaTap> = {
   ride: [{ name: 'squeal', gain: 2 }, { name: 'squeal', gain: 1.6, rate: 1.12, after: 0.5 }], // prettier-ignore
   booth: [{ name: 'prize' }],
   flags: [{ name: 'flutter' }],
-  musiko: [{ name: 'fanfare' }, { name: 'cheer', gain: 0.6, after: 0.9 }],
+  corps: [{ name: 'fanfare' }, { name: 'cheer', gain: 0.6, after: 0.9 }],
   dancers: [{ name: 'viva', gain: 0.7 }, { name: 'cheer', gain: 0.5, after: 0.6 }], // prettier-ignore
   concert: [{ name: 'cheer' }],
   vigil: [{ name: 'flame' }, { name: 'amen', gain: 0.6, after: 0.5 }],

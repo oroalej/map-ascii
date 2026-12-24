@@ -28,7 +28,7 @@ interface Brass {
 }
 
 /** The levels of a horn's harmonics, soft and loud, as cycles to look up. */
-export function brass(soft: readonly number[], loud: readonly number[]): Brass {
+function brass(soft: readonly number[], loud: readonly number[]): Brass {
   const horn = { soft: new Float32Array(1025), edge: new Float32Array(1025) };
   loud.forEach((gain, h) => {
     const low = soft[h] ?? 0;
@@ -58,7 +58,7 @@ interface Player {
  * Adds a line `[note, beats, …]` (note 0 is a rest). The tongue starts each note a little flat and
  * too hard, it settles, and the louder it is at any moment the brighter it is.
  */
-export function blow(
+function blow(
   out: Float32Array,
   { soft, edge }: Brass,
   line: readonly number[],
