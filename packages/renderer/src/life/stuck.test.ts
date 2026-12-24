@@ -1127,7 +1127,7 @@ it.each([
     expect(blocked.hits(life.groundBodies(m))).toBe(false);
     expect(life.offsetOf(m)).toBeCloseTo(-(3 - VEHICLES.car.width / 2 + ROAD_AVOID.shoulder));
     // It reverses clear of the obstruction before it can steer past, then restores its lane.
-    for (let frame = 0; frame < 750; frame++) {
+    for (let frame = 0; frame < 900; frame++) {
       const before = life.pose(m);
       world.step(1 / 30, undefined, 17, undefined, undefined, undefined, 2.9);
       const after = life.pose(m);

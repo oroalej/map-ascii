@@ -34,8 +34,9 @@ import {
   type LifeClass,
   type RenderClass,
 } from '../classes';
+import { roadLanes } from '../road-lanes';
 import { LifeLine } from './geometry';
-import { VEHICLES } from './vehicles';
+import { VEHICLES, type CraftType } from './vehicles';
 
 export type AgentKind = 'vehicle' | 'person' | 'boat' | 'bird' | 'train' | 'dog' | 'cat';
 
@@ -86,18 +87,19 @@ export const ADOPT = {
 /** Two CSS cells in meters; admission alone applies the minimum protected margin (births.ts). */
 export const spawnMargin = (cellMeters: number, aspect: number) =>
   2 * cellMeters * Math.max(1, aspect);
-/** A lane's width, m (the pipeline's, for roads tagged with lanes but no width). */
-export const LANE_WIDTH_M = 3.2;
+export { LANE_WIDTH_M } from '../road-lanes';
 /** The width of a road line without one, m. */
 export { DEFAULT_ROAD_WIDTH_M } from '@atlas/shared';
 /** Vehicles keep at least this far inside the road's edge, m. */
 export const ROAD_MARGIN_M = 0.2;
 
-/** Travel-relative directional carriageway; reverse one-way flow uses the same offsets. */
+/**
+ * Travel-relative directional carriageway, with the lanes that are painted on it; reverse one-way
+ * flow uses the same offsets.
+ */
 export function laneLayout(roadWidth: number, oneway = 0) {
-  const span = oneway ? roadWidth : roadWidth / 2;
-  // Decimal 9.6 / 3.2 can land just below 3 in a JS number; preserve the two-way formula.
-  const count = Math.max(1, Math.floor((span + (oneway ? 1e-8 : 0)) / LANE_WIDTH_M));
+  const span = oneway ? roadWidth : roadWidth / 2,
+    count = roadLanes(roadWidth, !!oneway);
   return { count, start: oneway ? -roadWidth / 2 : 0, span, width: span / count };
 }
 
@@ -218,8 +220,8 @@ export const ROAD_AVOID = {
   shoulder: 0.5,
 } as const;
 /**
- * Passing uses actor-active seconds and metre/m/s limits, with deterministic lane preference.
- * `lateral` is the peak sideways speed of a lane change, m/s; `comfort` its sideways
+ * Changing lanes on a street with several one way (lane-choice.ts), in actor-active seconds, metres
+ * and m/s. `lateral` is the peak sideways speed of a lane change, m/s; `comfort` its sideways
  * acceleration, m/s² (lane-steer.ts); `rolling` the lead speed, m/s, under which a leader
  * no longer opens the road a vehicle needs to steer out; `yieldAfter` the seconds a vehicle
  * between lanes stays refused before it gives way at a junction.
@@ -229,10 +231,33 @@ export const LANE = {
   comfort: 1,
   rolling: 0.5,
   yieldAfter: 1.5,
-  gain: 1.5,
-  patience: 2,
-  clear: 30,
-  cooldown: 6,
+  /** Another lane is worth it if one gets on this much faster in it. */
+  gain: 1.2,
+  /** Back to the right they go once that costs them no more than this, and before a turn, this. */
+  lose: 0.4,
+  turnLose: 3,
+  /** How far off someone slower holds a driver up: as if they were to catch up in this long. */
+  horizon: 8,
+  /** Nobody further ahead than this matters. */
+  look: 60,
+  /** How often a driver looks for a better lane. */
+  every: 0.4,
+  /** How long they put up with being held up, by kind. */
+  patience: { motorcycle: 0.3, tricycle: 0.8, bus: 2, truck: 2, default: 1 } as Partial<
+    Record<CraftType | 'default', number>
+  >,
+  /** Road that is left before a junction, a light or the like once across. */
+  clear: 3,
+  /** So far before a turn they get into its lane. */
+  turn: 60,
+  /** A crawling driver picks up this much on the way across. */
+  pace: 3,
+  /** Headway to whoever they are pulling out from behind of. */
+  headway: 0.4,
+  /** One this long swings its tail out over the next lane in a bend, by this much of its length. */
+  long: 4,
+  swing: 0.3,
+  cooldown: 2,
 } as const;
 /**
  * Two-wheelers retain a physically clear queue corridor until a safe return. Above `max` m/s a
