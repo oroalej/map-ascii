@@ -629,10 +629,11 @@ describe('legendEntries life', () => {
     expect(ids).not.toContain('life:chickens');
   });
 
-  it('lists road works and construction with a color for each character, once some are in view', () => {
+  it('lists road works, construction and an enforcer with a color for each character, once some are in view', () => {
     for (const [name, label] of [
       ['works', 'Road works (simulated)'],
       ['construction', 'Construction site (simulated)'],
+      ['enforcers', 'Traffic enforcer (simulated)'],
     ] as const) {
       const of = (life: boolean, ...seen: Seen[]) =>
         legendEntries('dark', 20, ['road_mid'], { life, inView: looking(...seen) }).find(

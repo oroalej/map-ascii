@@ -7,8 +7,8 @@ import { localMetricProjection, placeLampSupports, type LitLine } from '@atlas/s
  *   and put on the cell grid as pools of light and lamp heads (`packLights`). Some are out and
  *   some flicker.
  * - floodlights on landmarks (`packLights`, no head);
- * - moving vehicles' headlight beams (`packBeams`) and the candles and flashlights people carry
- *   (`packCandles`, `packTorches`).
+ * - moving vehicles' headlight beams (`packBeams`) and the candles, flashlights and lit wands people
+ *   carry (`packCandles`, `packTorches`, `packWands`).
  * Pure, so it can be unit-tested.
  */
 import type { TilePoint } from '../raster/geometry';
@@ -19,6 +19,7 @@ import { VEHICLES, type CraftType } from './vehicles';
 import { BRAKE_GLOW } from './lamps';
 import { hasTurnSignals } from './turn-signals';
 import { ORDINARY_CLOCK } from './effect-clocks';
+import { BEACON_LIGHT } from '../power/mark';
 
 /**
  * What lights a cell: a streetlight lit, out, or flickering; a vehicle's headlight `beam`, a
@@ -691,6 +692,35 @@ function packLantern(
  * paler than any lamp's.
  */
 export const TORCH_LIGHT = { seed: 2, color: [0.85, 0.95, 1] } as const;
+
+/** The lit wand of a traffic enforcer: so far before them as they halt a street, m, and a small pool. */
+export const WAND = { ahead: 1.5, radius: 3, strength: 0.6 } as const;
+
+/**
+ * What the lit wands of enforcers (life/enforcers.ts) throw on the street: the amber of the crew's
+ * truck (power/mark.ts), but it holds still, whatever their arms do. It keeps the dark of a brownout
+ * off that ground, whose characters `WANDLIGHT` colors (drawings/agents.ts).
+ */
+export function packWands(
+  out: Uint8Array,
+  grid: LightGrid,
+  agents: readonly VisibleAgent[],
+  cellsPerMeter: number,
+  clocks?: (cell: number, token: number) => void,
+) {
+  const r = Math.max(1.5, WAND.radius * cellsPerMeter);
+  for (const { wand, work, lng, lat, ahead } of agents) {
+    if (!wand) continue;
+    let [x, y] = grid.toCell(lng, lat);
+    if (work === 'halt' && ahead) {
+      const [ax, ay] = grid.toCell(...ahead);
+      x += (ax - x) * WAND.ahead;
+      y += (ay - y) * WAND.ahead;
+    }
+    const g = lightByte(LampState.beam, BEACON_LIGHT.seed);
+    pool(out, grid, x, y, r, r, WAND.strength, g, clocks);
+  }
+}
 
 /** The flashlights people carry in a brownout (config.ts `TORCH`), pale on the ground before them. */
 export function packTorches(

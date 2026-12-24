@@ -721,7 +721,7 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
-  'branches', 'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
+  'branches', 'construction', 'enforcers', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
 ]; // prettier-ignore

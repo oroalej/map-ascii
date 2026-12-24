@@ -341,6 +341,35 @@ it("blinks a broken signal, and puts its crossing's figure out", () => {
   expect(stamps(10)).toEqual([stampIndex('amber'), stampIndex('wait')]);
 });
 
+it('has lights that rest at night blink together too, with nothing counted beside them', () => {
+  const other = { ...signal, group: 'b' } as StreetFixture;
+  const walker = { ...signal, kind: 'pedestrian-signal', crossing: '', side: 0 } as StreetFixture;
+  const offsets: SignalOffsets = {
+    [signalIdentity(body.seed, false)]: { ahead: 0, rests: true },
+  };
+  const stamps = (at: number) => {
+    const all = signaling([signal, other, walker], tile, { at, offsets }, true);
+    return Array.from({ length: all.length / ROAD_STRIDE }, (_, i) => all[i * ROAD_STRIDE + 4]);
+  };
+  // Amber for half of each second: once a second, all of them at once.
+  expect([5, 5.4, 5.5, 5.9, 6, 6.5].map(stamps)).toEqual(
+    (['amber', 'amber', 'dark', 'dark', 'amber', 'dark'] as const).map((kind) =>
+      [kind, kind].map(stampIndex),
+    ),
+  );
+});
+
+it('still has a light that is out from as far away as the others, but gray', () => {
+  const { places } = stampSheet(STAMPS, {});
+  const drawn = (kind: keyof typeof STAMPS) =>
+    places.map((size) => size[stampIndex(kind) * 3 + 2]! > 0);
+  expect(drawn('dark')).toEqual(drawn('red'));
+  expect(drawn('dark')).toEqual([true, true, true, true]);
+  const [ink, lens, , , ...far] = STAMPS.dark;
+  // Neither its housing nor its lens glows.
+  expect([ink, lens, far]).toEqual(['k', '@m', ['@', '@']]);
+});
+
 it('knows what every class of open ground is made of, and leaves trees and agents alone', () => {
   const of = (name: string) => made[classId(name)];
   expect(made[0]).toBe(Ground.earth);

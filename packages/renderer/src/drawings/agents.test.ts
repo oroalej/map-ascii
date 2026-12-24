@@ -2,7 +2,7 @@ import { PEDDLER_SERVINGS, type PeddlerServing } from '@atlas/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asciiGrid } from '../ascii';
 import { project, unproject } from '../camera';
-import { JIB, SERVED, SERVED_COLORS } from '../characters';
+import { ENFORCER, JIB, SERVED, SERVED_COLORS } from '../characters';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import { classId } from '../classes';
@@ -1757,6 +1757,155 @@ it('holds the flag of a flagger out beside them, however small they are', () => 
     // Facing right, their right is down the screen.
     expect(Math.max(...parts.map(({ row }) => row)), String(zoom)).toBeGreaterThan(parts[0]!.row);
   }
+});
+
+/** The drawing of someone, over whatever light they have, and what is on it: a character and its role in turn. */
+const freshOf = (one: VisibleAgent, zoom: number) => {
+  programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
+  const them = draw(frameOf([one], { camera: { ...camera, zoom } })).at(-1)!;
+  return { ...them, cells: stamps.at(-1)!.split(',').map(Number) };
+};
+
+const enforcer = (work?: StreetWork, more: Partial<VisibleAgent> = {}): Partial<VisibleAgent> => ({
+  ...person({ kind: 'enforcer' }),
+  work,
+  inspectionId: 72550,
+  ...more,
+});
+/** Them, facing so many degrees clockwise from the right. */
+const enforcerAt = (degrees: number, work: StreetWork, more: Partial<VisibleAgent> = {}) => {
+  const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180));
+  return agent(0, 0, { ahead: at(cos!, sin!), side: at(-sin!, cos!), ...enforcer(work, more) });
+};
+
+it('draws a traffic enforcer larger than life in a cap, a vest and gloves, near and far', () => {
+  for (const zoom of [21, 20, 19.5, 19, 18]) {
+    const view = { camera: { ...camera, zoom } };
+    const [other] = draw(frameOf([agent(0, 0, person())], view));
+    for (const work of ['halt', 'beckon', 'beckon-both'] as const) {
+      const [stands, ...rest] = draw(frameOf([agent(0, 0, enforcer(work))], view));
+      expect(rest, `${zoom}`).toEqual([]);
+      const larger = stands!.cols * stands!.rows - other!.cols * other!.rows;
+      // Up close others are as large by now, but not those from afar.
+      expect(larger, `${zoom}`).toBeGreaterThanOrEqual(zoom < 19.5 ? 6 : 0);
+      expect(Math.min(stands!.cols, stands!.rows), `${zoom}`).toBeGreaterThanOrEqual(5);
+      expect(stands!.colors, `${zoom}`).toEqual([ENFORCER.vest, ENFORCER.sleeves, ENFORCER.cap]);
+    }
+  }
+  // Where a street is only a few characters wide they are a mark in the color of the vest.
+  const [mark] = draw(
+    frameOf([agent(0, 0, enforcer('halt'))], { camera: { ...camera, zoom: 17 } }),
+  );
+  // One character, and the margin round it.
+  expect([mark!.cols, mark!.rows, mark!.colors[0]]).toEqual([3, 3, ENFORCER.vest]);
+});
+
+it('has their right hand signal whichever way they face, and lights the wand in it', () => {
+  for (const zoom of [21, 20, 18])
+    for (const degrees of [0, 45, 90, 135, 180, 225, 270, 315])
+      for (const work of ['halt', 'beckon', 'beckon-both'] as const) {
+        const them = enforcerAt(degrees, work, { wand: true });
+        const { cols, rows, cells } = freshOf(them, zoom);
+        const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180));
+        let [ahead, right] = [0, 0];
+        for (let i = 0; i < cols * rows; i++) {
+          if (cells[i * 2 + 1] !== Role.signal) continue;
+          // Characters are about 1.6 times as high as wide.
+          const [x, y] = [(i % cols) - (cols >> 1), (Math.floor(i / cols) - (rows >> 1)) * 1.6];
+          ahead += x * cos! + y * sin!;
+          right += y * cos! - x * sin!;
+        }
+        const [most, least] = work === 'halt' ? [ahead, right] : [right, ahead];
+        expect(most, `${work}, ${degrees}, zoom ${zoom}`).toBeGreaterThan(Math.abs(least));
+      }
+});
+
+it('has the wand light the street round their feet, or before them while they halt it', () => {
+  const lit = (work: StreetWork | undefined, zoom: number, wand = true, time = 0) => {
+    const them = agent(0, 0, enforcer(work, wand ? { wand } : {}));
+    const shown = draw(frameOf([them], { camera: { ...camera, zoom } }, { time }));
+    const stands = shown.at(-1)!;
+    const middle = ({ col, cols }: Instance) => col + cols / 2;
+    return shown.slice(0, -1).map((pool) => {
+      expect(pool.flags & Flag.bare).toBeTruthy();
+      return { cols: pool.cols, ahead: middle(pool) - middle(stands), paint: pool.colors[0]! };
+    });
+  };
+  for (const zoom of [21, 20, 19, 18]) {
+    const [halts, waves, walks] = (['halt', 'beckon', undefined] as const).map((work) => {
+      const pools = lit(work, zoom);
+      expect(pools, `${zoom}`).toHaveLength(1);
+      return pools[0]!;
+    });
+    // They face right, and it is as wide as a few people, and amber.
+    expect(halts!.ahead, `${zoom}`).toBeGreaterThan(1);
+    for (const { ahead } of [waves!, walks!]) expect(Math.abs(ahead), `${zoom}`).toBeLessThan(2);
+    expect(waves!.cols, `${zoom}`).toBeGreaterThanOrEqual(9);
+    const [red, green, blue] = [16, 8, 0].map((bits) => (waves!.paint >> bits) & 255);
+    expect([red! > 1.4 * green!, green! > 3 * blue!]).toEqual([true, true]);
+    expect(lit('halt', zoom, false)).toEqual([]);
+  }
+  expect(lit('halt', 17)).toEqual([]);
+  // It holds still while their arm goes on.
+  const steady = [100.1, 100.5, 100.7, 100.9].map((time) => lit('beckon', 20, true, time)[0]);
+  for (const pool of steady) expect(pool!.cols).toBe(steady[0]!.cols);
+  expect(new Set(steady.map((pool) => pool!.paint)).size).toBe(1);
+});
+
+it('has them begin a turn with its first wave, and stand still where the clock does', () => {
+  const at = (work: StreetWork, time: number) => {
+    draw(frameOf([agent(0, 0, enforcer(work))], {}, { time }));
+    return stampsAt.join();
+  };
+  const still = at('beckon', 0);
+  expect(at('beckon', 0)).toBe(still);
+  const waves = Array.from({ length: 10 }, (_, i) => at('beckon', 100.33 + i / 10));
+  expect(waves[0]).toBe(still);
+  expect(new Set(waves).size).toBe(4);
+  // The palm goes up at once, and is held there.
+  const holds = Array.from({ length: 10 }, (_, i) => at('halt', 101.33 + i / 10));
+  expect(new Set(holds)).toEqual(new Set([at('halt', 0)]));
+  expect(at('beckon', 102.4)).toBe(still);
+});
+
+it('puts them over the vehicles that wait round them, whole, and with one shadow', () => {
+  const colors = [ENFORCER.vest, ENFORCER.sleeves, ENFORCER.cap];
+  for (const gliding of [false, true]) {
+    if (gliding) glide();
+    for (const zoom of [21, 19, 18]) {
+      const all = [
+        agent(0, 0, enforcer('beckon')),
+        car(0.5, 0.4, { vehicle: 'truck', inspectionId: 1 }),
+        car(-1, 0, { parked: true, inspectionId: 2 }),
+      ];
+      const shown = draw(frameOf(all, { camera: { ...camera, zoom } }));
+      // What is parked comes last, but only names go over it there.
+      const last = shown.filter(({ flags }) => !(flags & Flag.off)).at(-1)!;
+      expect(last.colors, `${zoom}`).toEqual(colors);
+      expect(last.hidden, `${zoom}`).toBe(false);
+    }
+  }
+  // Their arms don't shake it.
+  const shadows = [100, 100.5, 100.7, 104].map((time) => {
+    draw(frameOf([agent(0, 0, enforcer('beckon'))], {}, { time }));
+    return casters.all().map((cast) => [...cast]);
+  });
+  expect(shadows[0]).toHaveLength(1);
+  for (const shadow of shadows) expect(shadow).toEqual(shadows[0]);
+});
+
+it('has them walk in and out in their vest and cap, with nothing in their hands but the wand', () => {
+  for (const zoom of [21, 20, 19, 18])
+    for (const wand of [false, true])
+      for (let id = 0; id < 12; id++) {
+        const them = enforcer(undefined, { inspectionId: 72560 + id, ...(wand && { wand }) });
+        const { colors, cells } = freshOf(agent(0, 0, them), zoom);
+        expect([colors[0], colors[2]], `${zoom}`).toEqual([ENFORCER.vest, ENFORCER.cap]);
+        const glyphs = Array.from(cells).filter((_, i) => !(i & 1));
+        for (const glyph of ['&', '"']) expect(glyphs).not.toContain(letter(glyph));
+        const lit = Array.from(cells).filter((role, i) => i & 1 && role === Role.signal);
+        expect(lit.length > 0, `${zoom}`).toBe(wand);
+      }
 });
 
 it('has whoever brings out their garbage carry one bag, and nothing else', () => {

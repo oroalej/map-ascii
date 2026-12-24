@@ -80,6 +80,13 @@ export const WORKS = {
   building: 0xb4bcc8,
   crane: 0xffc62e,
 } as const;
+/** What a traffic enforcer wears (drawings/enforcers.ts), and the legend shows of them. */
+export const ENFORCER = {
+  vest: 0xc8f04a,
+  sleeves: 0x8fb4ec,
+  cap: 0x5a72b8,
+  gloves: 0xe6ede6,
+} as const;
 /** How far a crane's jib sticks out behind its mast, and over the site, how high up and how thick it is, m. */
 export const JIB = { back: 6, out: 20, up: 22, thick: 1.4 } as const;
 /**

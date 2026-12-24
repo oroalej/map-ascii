@@ -109,6 +109,7 @@ import {
   packCandles,
   packLights,
   packTorches,
+  packWands,
   createConePackingScratch,
   type ConePackingScratch,
   type LightGrid,
@@ -968,7 +969,7 @@ export function lifePass(
 
 /**
  * Put the streetlights and floodlights, the moving vehicles' headlight beams and brake glow, and the
- * candles and flashlights people carry on the cell grid (life/lights.ts) and upload them to the
+ * candles, flashlights and wands people carry on the cell grid (life/lights.ts) and upload them to the
  * light texture. The lamps are packed again only with `repack` (the grid moved, or they came on or
  * went) or when the grid's size changed.
  */
@@ -1007,6 +1008,7 @@ export function lightPass(
   clocks?.begin();
   packCandles(lightTexels, grid, agents, 1 / cellMeters, clocks?.pool);
   packTorches(lightTexels, grid, agents, 1 / cellMeters, clocks?.pool);
+  packWands(lightTexels, grid, agents, 1 / cellMeters, clocks?.pool);
   clocks?.finish();
   mark?.(lightTexels, grid);
   uploadLights(gl, targets, lightTexels);

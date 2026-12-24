@@ -146,9 +146,9 @@ export type Interaction = { lng: number; lat: number } &
      */
     | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' | 'weighs' }
     /**
-     * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
-     * and nothing changes; or its controller breaks down, is dead to more clicks, and later works
-     * again without one.
+     * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing,
+     * or only blinks for the night, and nothing changes; or its controller breaks down, is dead to
+     * more clicks, and later works again without one.
      */
     | { kind: 'signal'; went: 'changed' | 'busy' | 'broke' | 'dead' | 'mended' }
     /** The visitor's flashlight was switched, where it shines (touch/flashlight.ts). */
