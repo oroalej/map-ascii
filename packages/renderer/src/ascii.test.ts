@@ -3,6 +3,7 @@ import { asciiBox, asciiGrid, asciiPass, type AsciiFrame } from './ascii';
 import { ASCII, RAMPS, Stuff } from './characters';
 import { project, unproject } from './camera';
 import { classId, markerClasses, priority } from './classes';
+import type { PickGrid } from './drawings/frame';
 import type * as GpuModule from './gpu';
 import { setChangedUniforms, type CellTargets, type GL } from './gpu';
 import { deletePrograms, type Programs } from './gpu-context';
@@ -302,6 +303,35 @@ it("draws over the ground's characters before they are printed", () => {
   expect(drawMoving).toHaveBeenCalledTimes(2);
   expect(calls.useProgram!.mock.calls.slice(2)).toEqual([['print']]);
   expect(calls.generateMipmap).toHaveBeenCalledOnce();
+});
+
+it("puts the clouds' shadows into the copy, and copies the ground as it is without them", () => {
+  const { programs, pass } = setup();
+  const drawMoving = vi.fn();
+  const shadeGround = vi.fn((_: PickGrid, ground: WebGLTexture) => {
+    expect(ground).toBe(programs.ascii!.groundPicks);
+    expect(calls.bindFramebuffer!.mock.lastCall).toEqual([
+      'FRAMEBUFFER',
+      programs.ascii!.framebuffer,
+    ]);
+    expect(drawMoving).toHaveBeenCalledTimes(shadeGround.mock.calls.length - 1);
+    return true;
+  });
+  pass(view(), 'Mono', { shadeGround, drawMoving });
+  // They drift on while the ground stays as it was drawn.
+  pass(view(), 'Mono', { shadeGround, drawMoving, fresh: false, shake: [1, -2] });
+  expect(shadeGround.mock.calls.map((call: unknown[]) => call[2])).toEqual([
+    [0, 0],
+    [1, -2],
+  ]);
+  expect(calls).not.toHaveProperty('blitFramebuffer');
+  pass(view(), 'Mono', { shadeGround: () => false, drawMoving });
+  expect(calls.blitFramebuffer).toHaveBeenCalledOnce();
+  expect(calls.bindFramebuffer!.mock.calls).toContainEqual([
+    'READ_FRAMEBUFFER',
+    programs.ascii!.ground,
+  ]);
+  expect(drawMoving).toHaveBeenCalledTimes(3);
 });
 
 it('prints whoever glides last, over the map, with what the map was printed with', () => {

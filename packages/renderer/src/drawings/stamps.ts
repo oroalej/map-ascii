@@ -428,6 +428,26 @@ export type FigureName =
  * and so do `"` and `'` in the row below.
  */
 const DRAWN = PEOPLE + ANIMALS + RIDES + STALLS;
+/**
+ * One of a flock up close, by the character it is from further off (wildlife/swallows.ts): with its
+ * wings swept back, and as it beats them. Each is the same on both sides of its way.
+ */
+export const FLOCKING: Readonly<Record<string, readonly (readonly string[])[]>> = {
+  '^': [['/^\\'], ['-^-']],
+  v: [['\\v/'], ['-v-']],
+  '>': [
+    ['\\ ', ' >', '/ '],
+    [' |', ' >', ' |'],
+  ],
+  '<': [
+    [' /', '< ', ' \\'],
+    ['| ', '< ', '| '],
+  ],
+  '-': [['---']],
+  '|': [['|', '|']],
+  '/': [[' /', '/ ']],
+  '\\': [['\\ ', ' \\']],
+};
 /** The ways a drawing by hand faces, when it has any: the rest are these, turned (`artStamp`). */
 export const FACINGS = 3;
 /**

@@ -6,6 +6,7 @@
  */
 import { Stuff, STUFFS } from './characters';
 import { classId, MAX_CLASSES } from './classes';
+import { cloudUniforms } from './drawings/clouds';
 import { drawingUniforms, type DrawingFrame } from './drawings/frame';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs } from './gpu-context';
@@ -102,6 +103,7 @@ export function drawScene(
       info,
       {
         ...drawingUniforms(targets, frame),
+        ...cloudUniforms(frame),
         u_marks: sheet.marks,
         u_rules: sheet.rules,
         u_hearts: sheet.hearts,

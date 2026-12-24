@@ -1533,6 +1533,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     );
   };
 
+  /** Whether the clouds have shapes: not in a tier without them, nor smaller than a few px. */
+  const cloudDetail = () =>
+    knobs.clouds &&
+    sky.meters / (2 ** camera.zoom * dpr) <= SKY.wrap / SKY.fineCells / SKY.detailPixels;
   const fishLeap = () => lifeActive() && camera.zoom >= 18 && knobs.fish;
   const lookInView = (now: number) => {
     if (!lookout || !classRead || now - lastLook < CLASS_READ_MS) return;
@@ -1569,6 +1573,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       crops: inPast() ? undefined : fields?.crops(characterMeters(camera)),
       mist: knobs.clouds ? mist : 0,
       mistOffset,
+      clouds: {
+        cloudCover: cover,
+        cloudDetail: cloudDetail(),
+        cloudSeed: sky.seed,
+        cloudOffset,
+        daylight,
+      },
       dry: nature.dry,
       streets: !!programs?.roads,
       tiles: crownTiles,
@@ -2793,7 +2804,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     shower = passing;
     if (!!passing?.rain !== rained) emit('showerchange', !rained);
     const gathered = passing?.clouds ?? 0;
-    const nextCover = storm ? 1 : cloudCover(moment, sky.seed, gathered);
+    const closed = storm || told?.acts.some(({ kind }) => kind === 'storm');
+    const nextCover = closed ? 1 : cloudCover(moment, sky.seed, gathered, next);
     const nextMoon = moonlight(moment, camera.lng, camera.lat) * (1 - SKY.moonLoss * nextCover);
     const local = cityTime(moment, zone);
     const real = cityTime(now(), zone);
@@ -3853,9 +3865,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         fish: fishLeap(),
         cloudCover: cover,
         cloudSeed: sky.seed,
-        cloudDetail:
-          knobs.clouds &&
-          sky.meters / (2 ** camera.zoom * dpr) <= SKY.wrap / SKY.fineCells / SKY.detailPixels,
+        cloudDetail: cloudDetail(),
         cloudOffset,
         ...(placement?.world ? skyGrid(sky, placement.world) : {}),
         // Off wherever clouds are, and without the world grid its patches are anchored to.
@@ -4149,6 +4159,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           accent: themeRes.uniforms.accent,
           ...(drawn && {
             drawGround: (at) => drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at }),
+            shadeGround: (at, ground, shake) =>
+              drawings!.shadeGround(gl, programs!, targets!, { ...drawn, ...at }, ground, shake),
             drawMoving: (at) => {
               const all = { ...drawn, ...at };
               drawings!.drawMoving(gl, programs!, targets!, all);
@@ -5048,6 +5060,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         shops.map(({ lamp }) => lamp),
       ),
       frogs: wildlife?.chorus ?? { calls: [], hops: [], hush: 0, count: 0 },
+      swarms: wildlife?.swarms ?? [],
     }),
     getProfile: () => profiler?.snapshot(gpuRenderer) ?? null,
     resetProfile: () => profiler?.reset(),
