@@ -168,6 +168,7 @@ export const DRIVER: {
   readonly brake: readonly [number, number];
   readonly moveOff: readonly [number, number];
   readonly green: readonly [number, number];
+  readonly eager: readonly [number, number];
   readonly launch: { readonly from: number; readonly full: number };
   readonly drift: {
     readonly depth: readonly [number, number];
@@ -187,6 +188,7 @@ export const DRIVER: {
   brake: [0.85, 1],
   moveOff: [0.1, 0.4],
   green: [0.15, 0.5],
+  eager: [0.6, 1.6],
   launch: { from: 0.65, full: 0.8 },
   drift: { depth: [0.03, 0.07], seconds: [20, 45] },
   coast: 0.4,

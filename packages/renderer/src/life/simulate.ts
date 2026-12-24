@@ -32,7 +32,7 @@ import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
 import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
 import { Oncoming } from './oncoming';
-import { Passing } from './passing';
+import { Passing, PASSING } from './passing';
 import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import {
@@ -1456,7 +1456,7 @@ export class TileLife {
   }
 
   private readonly sharedRoadVertices = new Set<number>();
-  private inspected?: object;
+  inspected?: object;
   readonly momentHost: MomentHost;
   private readonly overtaking: Overtaking;
   readonly emoji: EmojiObserver;
@@ -1499,9 +1499,9 @@ export class TileLife {
     this.seamExit(this.junctionMover, line, dir);
   private readonly carriedReady = (movement: Movement) =>
     this.junctionAllowed(movement, this.junctionRoom);
-  private readonly trafficGroups = new Map<number, number[]>();
+  readonly trafficGroups = new Map<number, number[]>();
   private roadRearReachM = 0;
-  private urgentCount = 0;
+  urgentCount = 0;
   private readonly emergencyYielders = new Map<
     Mover,
     { source: Mover; behind: number; feasible: boolean }
@@ -1887,7 +1887,7 @@ export class TileLife {
   private caps = new Float64Array(0);
   private progress = new Float64Array(0);
   private offsets = new Float64Array(0);
-  private followLeaders = new Int32Array(0);
+  followLeaders = new Int32Array(0);
   private followTargets = new Float64Array(0);
   /** What a coasting mover loses in this step, tile units per second (`DRIVER.coast`). */
   private coasting = 0;
@@ -1986,9 +1986,9 @@ export class TileLife {
   private readonly habit = plainHabit();
   /** Road lines with vehicles parked along their curbs; traffic drives on what is left. */
   private readonly parkingLines = new Set<number>();
-  private readonly roadVertices = new Map<number, { code: number; vertex: number }[]>();
+  readonly roadVertices = new Map<number, { code: number; vertex: number }[]>();
   /** Per vertex, the distance along its line from the line's first vertex, in tile units. */
-  private readonly along: Float64Array;
+  readonly along: Float64Array;
   /** Line ends by packed position, holding line * 2 + (0 start, 1 end). */
   private readonly ends = new Map<number, number[]>();
   private readonly exitHeading = new Float64Array(4);
@@ -2227,7 +2227,7 @@ export class TileLife {
     return this.geo.starts[line + 1]! - 1;
   }
 
-  private endKey(vertex: number) {
+  endKey(vertex: number) {
     return vertexKey(this.geo.coords[vertex * 2]!, this.geo.coords[vertex * 2 + 1]!);
   }
 
@@ -2456,7 +2456,7 @@ export class TileLife {
   }
 
   /** A road line's width for driving: less the parking strips along its curbs, if any. */
-  private roadWidth(line: number) {
+  roadWidth(line: number) {
     const width = this.geo.widths[line] || DEFAULT_ROAD_WIDTH_M;
     return this.parkingLines.has(line) ? width - 2 * PARKED.strip : width;
   }
@@ -2775,13 +2775,13 @@ export class TileLife {
   }
 
   /** Metres from a line's start, the way it is travelled, to a vertex. */
-  private alongFrom(line: number, dir: 1 | -1, vertex: number): number {
+  alongFrom(line: number, dir: 1 | -1, vertex: number): number {
     const along = this.along[vertex]!;
     return (dir === 1 ? along : this.lineLength(line) - along) / this.perMeter;
   }
 
   /** Metres a mover has travelled along its line. */
-  private travelled(m: Mover): number {
+  travelled(m: Mover): number {
     const progress = this.along[m.from]! + m.dir * m.d;
     return (m.dir === 1 ? progress : this.lineLength(m.line) - progress) / this.perMeter;
   }
@@ -3397,7 +3397,7 @@ export class TileLife {
    * Pure lookup within the maximum reach; callers retain their actual-arc predicates. A road that
    * barely turns is no corner to steer for.
    */
-  private cornerWithin(m: Mover, vertex: number, distance: number, identity = m) {
+  cornerWithin(m: Mover, vertex: number, distance: number, identity = m) {
     if (distance > FILLET_RUN_ON_M * this.perMeter) return;
     const corner = this.corner(m, vertex, identity);
     return corner && !slight(corner) ? corner : undefined;
@@ -3450,7 +3450,7 @@ export class TileLife {
 
   /** The pace a mover wants now. The drift eases a vehicle down; it never makes one brake. */
   private cruise(m: Mover): number {
-    const speed = cruise(m, this.scenes.raining);
+    const speed = this.passing.pace(m, cruise(m, this.scenes.raining), this.coasting);
     if (m.kind !== 'boat' && !hasTemperament(m)) return speed;
     const eased = speed * paceDrift(m, this.crossingClock),
       v = m.v ?? m.speed;
@@ -6431,7 +6431,7 @@ export class TileLife {
   }
 
   /** A body following a turn's arc takes its heading from the arc, so its steering waits. */
-  private onCornerArc(m: Mover, identity: Mover): boolean {
+  onCornerArc(m: Mover, identity: Mover): boolean {
     if (!this.curvable[m.line]) return false;
     const behind = this.cornerWithin(m, m.from, m.d, identity);
     if (behind && m.d <= behind.after) return true;
@@ -6665,7 +6665,7 @@ export class TileLife {
   }
 
   /** Road a vehicle needs to get its full width past a stationary leader, m. */
-  private steerOutLength(m: Mover, leader: Mover, target: number): number {
+  steerOutLength(m: Mover, leader: Mover, target: number): number {
     const clear =
       this.roadEnvelope(m, undefined, target).width +
       this.roadEnvelope(leader).width +
@@ -6759,7 +6759,7 @@ export class TileLife {
   }
 
   /** Next protected approach in metres; following room is deliberately excluded. */
-  private roadProtectedRoom(m: Mover, table: JunctionTable): number {
+  roadProtectedRoom(m: Mover, table: JunctionTable): number {
     let room = this.lineLength(m.line) / this.perMeter - this.travelled(m);
     room = Math.min(room, this.signals.protectedRoom(m) / this.perMeter);
     room = Math.min(room, this.railCrossings.protectedRoom(m) / this.perMeter);
@@ -6800,7 +6800,7 @@ export class TileLife {
   }
 
   /** Full lateral sweep plus both longitudinal gaps, in metres and m/s. */
-  private roadGapSafe(m: Mover, target: number, continuing = false): boolean {
+  roadGapSafe(m: Mover, target: number, continuing = false): boolean {
     const at = this.offsetOf(m),
       body = this.roadEnvelope(m);
     const progress = (m.dir * this.along[m.from]! + m.d) / this.perMeter;
@@ -6930,7 +6930,7 @@ export class TileLife {
     return true;
   }
 
-  private laneTargetOffset(m: Mover, preference: number): number {
+  laneTargetOffset(m: Mover, preference: number): number {
     return this.offsetOf({ ...m, chosenLane: preference, lat: undefined, maneuver: undefined }, m);
   }
 
@@ -7399,13 +7399,19 @@ export class TileLife {
       const room = Math.max(0, gap - FOLLOW.minGap) * pm;
       if (room < 0.5 * pm) diagnostics?.following(m, leader);
       const wetRoad = this.scenes.raining && m.kind === 'vehicle' && !!m.vehicle;
-      let targetGap = wetRoad ? DRIVE.rain.gap : FOLLOW.minGap;
+      let targetGap: number = wetRoad ? DRIVE.rain.gap : FOLLOW.minGap;
       let headway: number = wetRoad ? DRIVE.rain.headway : FOLLOW.headway;
       const driver = hasTemperament(m);
       if (driver) {
         targetGap += extraGap(m);
         headway += extraHeadway(m);
       }
+      // To pull out past someone, a driver closes up, and behind one who stands it leaves room to.
+      const closes = this.passing.closesUp(m, leader);
+      if (closes) {
+        targetGap = FOLLOW.minGap;
+        headway = PASSING.headway;
+      } else targetGap = Math.max(targetGap, this.passing.hangsBack(m, leader));
       let clearing = false;
       // Admission reserves the physical gap; clear that box before seeking any extra room.
       if ((wetRoad || driver) && (gap - targetGap) * pm < speeds[i]! * headway)
@@ -7420,6 +7426,7 @@ export class TileLife {
       if (
         driver &&
         !clearing &&
+        !closes &&
         targetRoom < moveOffRoom(m) * pm &&
         (m.v ?? m.speed) < DRIVER.standing * pm
       )
@@ -7429,6 +7436,10 @@ export class TileLife {
       // Comfortable braking cannot lower a target already below the lead speed.
       speeds[i] =
         target <= Math.abs(lead) ? target : Math.min(target, this.stopTarget(m, targetRoom, lead));
+      // Whoever goes back in before it drives off by itself: it only eases off for them.
+      const now = m.v ?? m.speed;
+      if (speeds[i] < now && lead >= now && this.passing.letsIn(m, leader))
+        speeds[i] = Math.min(previous, Math.max(speeds[i], now - PASSING.ease * pm * dt));
       caps[i] = Math.min(caps[i]!, room / dt);
       this.followLeaders[i] = j;
       if (speeds[i] + 1e-9 < previous) this.followTargets[i] = speeds[i]!;
@@ -7438,6 +7449,8 @@ export class TileLife {
     const overlaps = (i: number, j: number, lane = offsets[i]!) => {
       const a = movers[i]!,
         b = movers[j]!;
+      const behind = a.line === b.line ? this.passing.follows(a, b, lane, offsets[j]!) : undefined;
+      if (behind !== undefined) return behind;
       const width =
         a.kind === 'vehicle' &&
         b.kind === 'vehicle' &&
@@ -8491,7 +8504,7 @@ export class TileLife {
       if (m.kind === 'vehicle') {
         this.tickRoadTimers(m, dt);
         this.updateLane(i, dt, table, otherRoadLimit);
-        this.passing.update(i, dt, table, otherRoadLimit);
+        this.passing.update(i, dt, table);
       }
       // What caps its step does so along the route.
       const inner =
