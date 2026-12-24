@@ -17,15 +17,16 @@ const point = (x: number, y = 0) => ({ x: middle.x + x * pm, y: middle.y + y * p
 const hollow = hollowAt(tile, middle);
 const DT = 0.1;
 
-/** A street with water in the middle of it, and houses with doors on one side. */
+/** A street with water in the middle of it, or so many m east of that, and houses on one side. */
 function street(
   houses = true,
   level = STALLED.level + 0.2,
   wide = 9,
   speech: MomentOptions = { enabled: false },
+  wet = 0,
 ) {
   const b = new LifeBuilder();
-  b.line([point(-200), point(200)], LifeLine.roadMid, wide);
+  b.line([point(-200), point(200 + wet)], LifeLine.roadMid, wide);
   for (const x of houses ? [-20, 0, 20] : []) {
     const [west, east] = [x, x + 9];
     b.area('blocked', [[point(west, 9), point(east, 9), point(east, 17), point(west, 17), point(west, 9)]], false); // prettier-ignore
@@ -35,7 +36,7 @@ function street(
   const life = worldTiles(world).get('streets')!;
   life.movers.length = life.parked.length = life.stalls.length = life.gatherers.length = 0;
   life.flocks.length = life.pending.length = life.scenes.sites.length = 0;
-  const flood: Flood = { ...hollow, level };
+  const flood: Flood = { ...(wet ? hollowAt(tile, point(wet)) : hollow), level };
   let time = 0;
   const step = (weather: object = { storms: true, flood }) => {
     const env = { rain: 1, minutes: 600, ...weather };
@@ -101,6 +102,15 @@ it('shuts no lane that two ways take turns in', () => {
   expect(s.until(() => stalled(s), 20)).toBe(Infinity);
 });
 
+it('never stalls where it would be pushed out of its tile', () => {
+  // The tile ends 297 m east of its middle, still in the water.
+  const s = street(false, undefined, undefined, undefined, 290);
+  wait(s);
+  s.add(284);
+  expect(s.life.wading!.depth(point(288).x, point(288).y)).toBeGreaterThan(STALLED.deep[0]);
+  expect(s.until(() => stalled(s), 10)).toBe(Infinity);
+});
+
 it('is never pushed to where it is deeper', () => {
   const s = street();
   wait(s);
@@ -129,9 +139,11 @@ it('dies in the water, is pushed out by its driver and neighbors, and drives on'
   let fastest = 0,
     most = 0;
   const blinks = new Set<boolean>();
+  const paces: number[] = [];
   const pushed = s.until(() => {
     fastest = Math.max(fastest, s.pace(car));
     most = Math.max(most, pushers(s).length);
+    paces.push(s.pace(car));
     const { lamps } = stalled(s) ?? {};
     if (lamps?.kind === 'hazard') blinks.add(lamps.on);
     // They lean on it: right behind it or beside it, and nobody else gets closer than that.
@@ -143,9 +155,12 @@ it('dies in the water, is pushed out by its driver and neighbors, and drives on'
     return stalled(s)?.fieldLabel?.includes('running');
   }, 60);
   expect(fastest).toBeGreaterThan(0.39);
-  expect(fastest).toBeLessThanOrEqual(STALLED.fastest + 0.05);
+  expect(fastest).toBeLessThanOrEqual(STALLED.fastest * (1 + STALLED.surge[1]) + 0.05);
   expect(most).toBeGreaterThanOrEqual(2);
   expect(blinks.size).toBe(2);
+  // It gives with every heave, and never stands still between two.
+  const heaves = paces.filter((v, i) => v > 0.3 && v > paces[i - 1]! && v >= paces[i + 1]!);
+  expect(heaves.length).toBeGreaterThan(3);
   const way = s.at(car) - from;
   expect(way).toBeGreaterThan(STALLED.way[0] - 1);
   expect(way).toBeLessThan(STALLED.way[1] + 1);
@@ -170,7 +185,13 @@ it('tells what its engine does until it runs again', () => {
     // For as long as it only coughs nothing else is to be seen of it, and it is dark while it is dead.
     if (engine === 'coughs') expect([dim, fieldLabel]).toEqual([undefined, undefined]);
     else expect(dim).toBe(engine && true);
-    if (engine === 'pushed') expect(pushers(s).length).toBeGreaterThanOrEqual(2);
+    // Nobody lets go before its driver is in it again, and only then it starts.
+    const driver = s.life.gatherers.some(({ sent }) => sent?.label?.startsWith('Driver'));
+    if (fieldLabel?.includes('pushed')) expect(pushers(s).length).toBeGreaterThanOrEqual(2);
+    if (engine === 'pushed') expect(pushers(s).length).toBeGreaterThanOrEqual(1);
+    if (engine === 'starts') expect(driver).toBe(false);
+    // Whoever is out of it does not sit in it as well.
+    expect(!!stalled(s)?.empty).toBe(driver);
     return told.length > 4 && !engine;
   };
   expect(s.until(look, 100)).toBeLessThan(100);
@@ -185,11 +206,32 @@ it('starts by itself where nobody lives', () => {
   const car = s.add(-5);
   s.until(() => stalled(s), 20);
   // Whoever is in it gets out and pushes, and gets in again.
-  s.until(() => s.pace(car) > 0.4, 40);
+  let [out, atOnce] = [0, 0];
+  const count = () => {
+    const now = s.life.gatherers.length;
+    atOnce = Math.max(atOnce, Math.abs(now - out));
+    out = now;
+  };
+  s.until(() => (count(), s.pace(car) > 0.4), 40);
   expect(pushers(s)).toHaveLength(3);
-  expect(s.until(() => !stalled(s), STALLED.most)).toBeLessThan(STALLED.most);
+  expect(s.until(() => (count(), !stalled(s)), STALLED.most)).toBeLessThan(STALLED.most);
+  // One after the other.
+  expect(atOnce).toBe(1);
   expect(s.until(() => !s.life.gatherers.length, 10)).toBeLessThan(10);
   expect(s.until(() => s.pace(car) > 1, 20)).toBeLessThan(15);
+});
+
+it('waits for whoever is nearly there, and for nobody else', () => {
+  for (const [x, hands] of [
+    [-8, 3],
+    [0, 2],
+  ] as const) {
+    const s = street();
+    wait(s);
+    s.add(x);
+    s.until(() => stalled(s)?.fieldLabel?.includes('pushed'), 60);
+    expect(pushers(s)).toHaveLength(hands);
+  }
 });
 
 it('is pushed past what stands beside its lane with everybody behind it', () => {
@@ -209,6 +251,24 @@ it('is pushed past what stands beside its lane with everybody behind it', () => 
   expect(s.until(() => touched() || s.life.pose(car).x > other.x, 40)).toBeLessThan(40);
   expect(touched()).toBe(false);
   for (const one of pushers(s)) expect(one.x).toBeLessThan(s.life.pose(car).x - 2.2 * pm);
+});
+
+it('is steered round what it would only just touch, and not pushed for long against the rest', () => {
+  const push = (aside: number) => {
+    const s = street(false);
+    wait(s);
+    const car = s.add(-5);
+    s.until(() => stalled(s), 20);
+    const { x, y } = s.life.pose(car);
+    const other = { x: x + 7 * pm, y: y + aside * pm, hx: 1, hy: 0, paint: 0 };
+    s.life.parked.push({ ...other, vehicle: 'car' });
+    const took = s.until(() => stalled(s)?.fieldLabel?.includes('running'), 80);
+    return { took, past: s.life.pose(car).x > other.x };
+  };
+  expect(push(1.945).past).toBe(true);
+  const blocked = push(0);
+  expect(blocked.past).toBe(false);
+  expect(blocked.took).toBeLessThan(40);
 });
 
 it('happens to one at a time, and to the next one only minutes later', () => {

@@ -499,6 +499,15 @@ it('has whoever is at the rescue boat over it', () => {
   }
 });
 
+it('has whoever pushes a car lean over it', () => {
+  for (const glides of [false, true]) {
+    if (glides) glide();
+    const [first, last] = draw(frameOf([agent(0, 0, { work: 'push' }), car(0, 0)]));
+    expect(first!.flags & Flag.whole).toBeFalsy();
+    expect(last!.flags & Flag.whole).toBeTruthy();
+  }
+});
+
 it('turns people the way they walk', () => {
   const size = (x: number, y: number) => {
     draw(frameOf([agent(0, 0, { ahead: at(x, y) })]));
@@ -788,6 +797,22 @@ it('blinks on both sides of a motorcycle and a tricycle', () => {
     const [none, left, right] = [look(), look('left'), look('right')];
     expect(new Set([none, left, right]).size).toBe(3);
   }
+});
+
+it('keeps the rider of a motorcycle and a tricycle in sight as they brake, unless they got off', () => {
+  const head = String(letter('@'));
+  const ridden = (text = '') => text.split(',').some((at, i) => !(i % 2) && at === head);
+  for (const vehicle of ['motorcycle', 'tricycle'] as const)
+    for (const zoom of [19.5, 20.5, 21])
+      for (let k = 0; k < 32; k++) {
+        const way = {
+          vehicle,
+          ahead: at(Math.cos((k * Math.PI) / 16), Math.sin((k * Math.PI) / 16)),
+        };
+        const brakes = drawingOf({ ...way, lamps: { kind: 'brake' } }, zoom);
+        expect(ridden(brakes), `${vehicle} ${zoom} ${k}`).toBe(true);
+        expect(ridden(drawingOf({ ...way, empty: true }, zoom))).toBe(false);
+      }
 });
 
 it('points a motorcycle and a tricycle the way they head, and blinks on the side they turn to', () => {

@@ -1123,10 +1123,13 @@ function layOut(
       : paintOf(paint);
     // A margin round each of a crew would wipe out the pit they stand in; and none is left out for
     // being close to another, or to the roller.
-    // Who pushes something is right up against it.
-    if (crew || work === 'push') flags |= Flag.bare;
-    const does = work && work !== 'haul' && work !== 'push' ? labor(work, who, x, y) : undefined;
+    // Who pushes something is right up against it, and leans over a car (life/stalled.ts).
+    const leans = work === 'push';
+    if (crew || leans) flags |= Flag.bare;
+    const does = work && work !== 'haul' && !leans ? labor(work, who, x, y) : undefined;
+    if (leans) [body, nearer] = [true, 1];
     figure(drawn, step, x, y, shirt, legs, 0, crown, worn, as, undefined, wears);
+    if (leans) [body, nearer] = [false, 0];
     does?.();
     aside = 0;
     if (!hat || hatAt === undefined) return;
@@ -1608,7 +1611,8 @@ function layOut(
     const own = ownOf(id, 22);
     if (byHand && (size < 4 || agent.kind !== 'vehicle')) {
       // Nobody rides a parked one.
-      const rider = agent.parked && (byHand === 'motorcycle' || byHand === 'bicycle') ? 4 : 0;
+      const left = agent.parked && (byHand === 'motorcycle' || byHand === 'bicycle');
+      const rider = agent.empty ? 12 : left ? 4 : 0;
       let [step, crown] = [0, HAIR];
       if (name === 'cart') {
         const stock = Math.floor(own * 4);
