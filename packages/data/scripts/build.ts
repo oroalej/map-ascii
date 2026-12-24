@@ -10,6 +10,7 @@ import { step as searchIndex } from './06-search-index';
 import { step as processions } from './07-processions';
 import { step as emergency } from './08-emergency';
 import { step as relief } from './09-relief';
+import { step as silt } from './11-silt';
 import { cityContext } from './step';
 
 const steps = [
@@ -22,6 +23,7 @@ const steps = [
   processions,
   emergency,
   relief,
+  silt,
 ];
 
 const usage = `Usage: pnpm data:build [-- --city <slug>] [--offline | --refresh] [--from <step>]

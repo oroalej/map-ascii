@@ -64,6 +64,7 @@ export {
 import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-sites';
 import type { MountainConfig } from './mountain';
 import { isRelief, type Relief } from './relief';
+import { isSilt, type Silt } from './silt';
 import {
   artChars,
   ART_CHARACTERS,
@@ -1438,12 +1439,30 @@ const MountainSchema = z.strictObject({
       notes: z.string().optional(),
     })
     .optional(),
+  falls: z
+    .array(
+      z.strictObject({
+        name: LocalizedText,
+        lip: LngLat,
+        pool: LngLat,
+        out: LngLat,
+        half: z.tuple([z.number().positive().max(100), z.number().positive().max(100)]),
+        view: MapView,
+        source: z.string().min(1),
+        notes: z.string().optional(),
+      }),
+    )
+    .min(1)
+    .optional(),
   source: z.string().min(1),
   notes: z.string().optional(),
 }) satisfies z.ZodType<MountainConfig>;
 
 /** `<city>.relief.json`: how high the ground lies (relief.ts). */
 export const CityRelief = z.custom<Relief>(isRelief, 'invalid relief');
+
+/** `<city>.silt.json`: the rivers that carry the mountain's mud (silt.ts). */
+export const CitySilt = z.custom<Silt>(isSilt, 'invalid silt');
 
 const share = z.number().min(0).max(1);
 /** A value for the middle of each month (climate.ts `monthlyAt`). */

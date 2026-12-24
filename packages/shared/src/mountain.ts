@@ -5,6 +5,21 @@
  */
 import { curveAt } from './rhythm';
 
+/** A waterfall on its slopes, whose water goes by the month and by the rain up there. */
+export type MountainFall = {
+  name: Record<string, string>;
+  /** Where the water leaves the rock, the middle of the pool it lands in, and where it runs out of that. */
+  lip: [lng: number, lat: number];
+  pool: [lng: number, lat: number];
+  out: [lng: number, lat: number];
+  /** Half the pool's size, east to west and north to south, m. */
+  half: [number, number];
+  /** Where the map goes to show it. */
+  view: { lat: number; lng: number; zoom: number };
+  source: string;
+  notes?: string;
+};
+
 export type MountainConfig = {
   /** What it is called, in the city's languages, and what else people search for. */
   name: Record<string, string>;
@@ -31,6 +46,7 @@ export type MountainConfig = {
     source: string;
     notes?: string;
   };
+  falls?: MountainFall[];
   source: string;
   notes?: string;
 };
