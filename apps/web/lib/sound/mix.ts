@@ -600,7 +600,9 @@ export function loopLevels(
   const bright = 0.75 + 0.25 * near;
   set('rain', rain.level, rain.pan, bright);
   set('drizzle', falls.drizzle * away);
-  set('downpour', falls.downpour * away, 0, bright);
+  // In strong wind it comes in sheets: each is heard as it sweeps past with its gust.
+  const lull = near * s.wind * (1 - ramp(0.2, 1, air.gust));
+  set('downpour', falls.downpour * away * (1 - 0.4 * lull), 0, bright);
   set('tinRoof', s.rain * ramp(15.5, 19, s.zoom) * Math.sqrt(2 * share(s, ROOFS)));
   const { cicadas } = local;
   if (

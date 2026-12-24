@@ -12589,6 +12589,89 @@
       }
     },
     {
+      "id": "weather-blown-in",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nababasa pa man ako digdi!",
+          "en": "I'm still getting wet in here!",
+          "fil": "Nababasa pa rin ako dito!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An uran, dara kan duros!",
+            "en": "The wind is bringing the rain in!",
+            "fil": "Ang ulan, dala ng hangin!"
+          },
+          {
+            "bcl": "Duros buda uran, grabe!",
+            "en": "Wind and rain, too much!",
+            "fil": "Hangin at ulan, grabe!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "wind-and-rain"
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-blown-umbrella",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Madagos na kita? May payong ako.",
+          "en": "Shall we go on? I have an umbrella.",
+          "fil": "Tuloy na tayo? May payong ako."
+        },
+        {
+          "bcl": "Dai, malayog sana iyan!",
+          "en": "No, it'll just fly off!",
+          "fil": "Huwag, liliparin lang 'yan!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "May payong ako, madagos na kita!",
+            "en": "I have an umbrella, let's go on!",
+            "fil": "May payong ako, tuloy na tayo!"
+          }
+        ],
+        [
+          {
+            "bcl": "Sa duros na ini? Halat nguna!",
+            "en": "In this wind? Wait a bit!",
+            "fil": "Sa hanging 'to? Sandali muna!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "wind-and-rain"
+      },
+      "delivery": "exchange"
+    },
+    {
       "id": "weather-heavy-river",
       "kind": "talk",
       "lines": [

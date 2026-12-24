@@ -249,6 +249,16 @@ describe('contextual dialogue', () => {
     expect([said('daylight', drizzle), said('calm', sunny)]).toEqual([false, false]);
     expect([said('daylight', {}), said('calm', {})]).toEqual([true, true]);
   });
+  it('remarks on rain that strong wind drives in under the roof, not on either alone', () => {
+    const said = (c: object) =>
+      dialogueEligible(
+        { ...entries[0]!, conditions: { weather: 'wind-and-rain' } },
+        { ...context, falls: 'steady', rain: 0.6, wind: 1, sheltered: true, ...c },
+      );
+    expect(said({})).toBe(true);
+    for (const less of [{ wind: 0.5 }, { rain: 0.3 }, { sheltered: false }])
+      expect(said(less)).toBe(false);
+  });
   it('allows rain remarks only from shelters and easing only after observed decline', () => {
     const entry = {
       ...entries[0]!,

@@ -154,4 +154,5 @@ Four weather scenes, 14 wordings in all, for a drizzle (`weather-drizzle-only`, 
 - TAGITI, a light rain or drizzle, and NAGTATAGITI, it is drizzling, follow [Mintz's *Bikol Dictionary*](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary). The sentences are composed.
 - The dictionary has no word for rain in sunshine, so the lines say it: SALDANG, sun, and URAN, rain.
 - "May tikbalang na ikinakasal!" puts into Bikol a saying told across the Philippines, "Kapag umuulan habang umaaraw, may ikinakasal na tikbalang" ([Panahon TV](https://panahon.tv/beta/v2/web/?p=16287)). No Bikol version was found, so it must not be called a Bicol belief.
+- Two more scenes, 6 wordings, for rain that strong wind drives in under the roof (`weather-blown-in`, `weather-blown-umbrella`), said by people who shelter. They use only words that the catalog has already.
 - They still need a native speaker's review like the rest.

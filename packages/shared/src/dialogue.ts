@@ -63,6 +63,8 @@ export const DialogueConditions = z
         'sun-and-rain',
         'rain',
         'heavy-rain',
+        // Driven sideways, in under the roof.
+        'wind-and-rain',
         'easing',
         'evening-calm',
         'heat',

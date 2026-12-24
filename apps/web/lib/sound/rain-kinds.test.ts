@@ -29,6 +29,16 @@ it('gets louder as it rains harder, with no dip where one loop hands over to the
   }
 });
 
+it('sweeps past in sheets with the gusts of a strong wind, and falls evenly without one', () => {
+  const pours = (over: object, kind: (typeof LOOPS)[number] = 'downpour') =>
+    loopLevels(scene({ rain: 1, zoom: 19, ...over })).get(kind)?.gain ?? 0;
+  expect(pours({ wind: 1, gust: 1.2 })).toBeGreaterThan(1.4 * pours({ wind: 1, gust: 0.1 }));
+  expect(pours({ wind: 1, gust: 1.2 })).toBe(pours({ wind: 0, gust: 0 }));
+  expect(pours({ rain: 0.5, wind: 1, gust: 0.1 }, 'rain')).toBe(
+    pours({ rain: 0.5, wind: 0 }, 'rain'),
+  );
+});
+
 it('has no single drops from far up, where the rain is a breath', () => {
   const [drizzle, rain] = gains(0.2, 14);
   expect(drizzle).toBe(0);

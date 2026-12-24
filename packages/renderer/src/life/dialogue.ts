@@ -294,6 +294,8 @@ export function dialogueEligible(
       return !!c.sheltered && c.rain >= WEATHER.rain;
     case 'heavy-rain':
       return !!c.sheltered && c.rain >= WEATHER.heavyRain;
+    case 'wind-and-rain':
+      return !!c.sheltered && c.wind >= WEATHER.gust && c.rain >= WEATHER.rain;
     case 'easing':
       return !!c.sheltered && c.rain > WEATHER.easing && !!c.easing;
     case 'evening-calm':

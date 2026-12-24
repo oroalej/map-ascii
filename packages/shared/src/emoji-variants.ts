@@ -153,6 +153,7 @@ const BY_WEATHER: Record<NonNullable<NonNullable<Exchange['conditions']>['weathe
   'sun-and-rain': '🌦️ 🌈 😄 ☀️',
   rain: '☔ 🌧️ 😅 💦',
   'heavy-rain': '⛈️ 😨 🌧️ 😮',
+  'wind-and-rain': '💨 😖 ☔ 🌧️',
   easing: '🌦️ 🙏 🙂 ☔',
   'evening-calm': '🌙 ✨ 😌 🌃',
   heat: '🥵 ☀️ 💦 😓',

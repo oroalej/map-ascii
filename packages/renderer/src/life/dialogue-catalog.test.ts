@@ -106,7 +106,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
   '$city/$entry.id can emit every intended turn with its declared roles and legal context',
   ({ entry, periods }) => {
     const weather = entry.conditions?.weather;
-    const rainScene = ['rain', 'heavy-rain', 'easing'].includes(weather ?? '');
+    const rainScene = ['rain', 'heavy-rain', 'wind-and-rain', 'easing'].includes(weather ?? '');
     const sceneOwned =
       rainScene ||
       weather === 'heat' ||
@@ -138,7 +138,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       sunAltitude: 60,
       easing: weather === 'easing',
       arrival: entry.conditions?.event === 'arrival',
-      wind: weather === 'breeze' ? 0.7 : weather === 'gust' ? 1 : 0,
+      wind: weather === 'breeze' ? 0.7 : weather === 'gust' || weather === 'wind-and-rain' ? 1 : 0,
       place: entry.profile === 'school' ? 'school' : entry.kind === 'ball' ? 'pitch' : 'monument',
       anchors: [entry.conditions?.anchor ?? 'monument'],
       figures:
@@ -312,6 +312,8 @@ it('never enables school, vendor, transit or sheltered scripts for an ordinary m
     ),
   ).toBe(false);
   expect(
-    selected.some((e) => ['rain', 'heavy-rain', 'easing'].includes(e.conditions?.weather ?? '')),
+    selected.some((e) =>
+      ['rain', 'heavy-rain', 'wind-and-rain', 'easing'].includes(e.conditions?.weather ?? ''),
+    ),
   ).toBe(false);
 });
