@@ -17,8 +17,8 @@ const SEEN = 1;
  */
 const TAKES = { crack: 1, roll: 0, mutter: 2 } as const;
 const KINDS = Object.keys(TAKES).length;
-/** Of each kind there is another to every second strike. */
-const EACH = 2;
+/** Of each kind there is another to each of so many strikes in a row. */
+const EACH = 3;
 const CRACKS = 0.25;
 const MUTTERS = 0.7;
 /** Dogs answer it: so many, and so long after it, s. */

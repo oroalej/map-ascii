@@ -185,8 +185,9 @@ export const SHOT_NAMES = [
 ] as const;
 
 export type MadeLoop = (typeof LOOP_NAMES)[number];
-/** Loops that only recordings do justice (recordings.ts), and what is made if one can't be loaded. */
-const STAND_INS = {
+export type MadeShot = (typeof SHOT_NAMES)[number];
+/** What only recordings do justice (recordings.ts), and what is made if one can't be loaded. */
+const LOOP_STAND_INS = {
   carols: 'hymn',
   chant: 'hymn',
   organ: 'hymn',
@@ -194,9 +195,26 @@ const STAND_INS = {
   response: 'rosary',
   peace: 'crowd',
 } as const satisfies Record<string, MadeLoop>;
-export type RecordedLoop = keyof typeof STAND_INS;
+const SHOT_STAND_INS = {
+  applause: 'cheer',
+  laugh: 'kids',
+  baby: 'kids',
+  cough: 'grumble',
+  pour: 'splash',
+  saw: 'broom',
+  drip: 'plop',
+  dogYawn: 'yawn',
+} as const satisfies Record<string, MadeShot>;
+const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
+  ...LOOP_STAND_INS,
+  ...SHOT_STAND_INS,
+};
+export type RecordedLoop = keyof typeof LOOP_STAND_INS;
+type RecordedShot = keyof typeof SHOT_STAND_INS;
+export const RECORDED_LOOPS = Object.keys(LOOP_STAND_INS) as RecordedLoop[];
+export const RECORDED_SHOTS = Object.keys(SHOT_STAND_INS) as RecordedShot[];
 export type LoopName = MadeLoop | RecordedLoop;
-export type ShotName = (typeof SHOT_NAMES)[number];
+export type ShotName = MadeShot | RecordedShot;
 /** A shout with the syllables that a city's pack gives it, as in `shout:he-yo`. */
 export type Worded = `shout:${string}`;
 export type SoundName = LoopName | ShotName | Worded;
@@ -232,12 +250,12 @@ function finishShot(x: Float32Array): Float32Array {
  * recordings of it than takes that can be made: past the last one they begin again.
  */
 export function synthesize(name: SoundName, take = 0): Float32Array {
-  const [wanted, words] = name.split(':') as [LoopName | ShotName, string?];
-  const sound = wanted in STAND_INS ? STAND_INS[wanted as RecordedLoop] : wanted;
+  const [wanted, words] = name.split(':') as [string, string?];
+  const sound = STAND_INS[wanted] ?? (wanted as MadeLoop | MadeShot);
   take %= takesOf(sound);
   // Any seed works; the name's letters give each sound a different one.
   const rand = seeded([...sound].reduce((seed, c) => seed * 31 + c.charCodeAt(0), 7) + take);
   return sound in LOOPS
     ? finishLoop(LOOPS[sound as MadeLoop](rand, take))
-    : finishShot(SHOTS[sound as ShotName](rand, take, words));
+    : finishShot(SHOTS[sound as MadeShot](rand, take, words));
 }

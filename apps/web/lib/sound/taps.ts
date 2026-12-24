@@ -151,7 +151,7 @@ export function calledOut(
 
 /** What whoever comes to a window has to say, `after` so many s. */
 function atWindow(mood: EmojiMood, temper: number, after: number, who: number): Answer[] {
-  // A dog's yawn, slowed down, is a sleepy neighbor's.
+  // The made dog's yawn, slowed down, is a sleepy neighbor's.
   const said: Answer[] = temper
     ? inTemper({ name: 'grumble' }, GRUMBLES, temper)
     : [mood === 'sleepy' || mood === 'yawn' ? { name: 'yawn', rate: 0.6 } : { name: 'greeting' }];
@@ -244,7 +244,8 @@ function handled({
   water,
 }: Extract<Interaction, { kind: 'pet' | 'lift' | 'land' }>): Answer[] {
   // It stretches, half asleep already.
-  if (kind === 'pet') return agent.kind === 'dog' ? [{ name: 'yawn', rate: 1.2, gain: 0.6 }] : [];
+  if (kind === 'pet')
+    return agent.kind === 'dog' ? [{ name: 'dogYawn', rate: 1.2, gain: 0.6 }] : [];
   // The heavier, the lower.
   const rate = agent.vehicle ? 0.75 : agent.people?.[0]?.figure === 'child' ? 1.3 : 1;
   // They have to fall there first.
@@ -287,7 +288,7 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   if (kind === 'vehicle' && agent.parked && reply && vehicle !== 'bicycle')
     return [{ name: 'alarm' }];
   // A sleeping dog wakes with a yawn.
-  if (kind === 'dog' && agent.resting && !temper) return [{ name: 'yawn' }];
+  if (kind === 'dog' && agent.resting && !temper) return [{ name: 'dogYawn' }];
   if (kind === 'cat' && mood === 'scared') return [{ name: 'hiss' }];
   const voice = voiceOf(agent);
   if (!voice) return [];

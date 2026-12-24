@@ -45,6 +45,28 @@ it('sweeps at dawn, cooks at mealtimes, and has children out after school and no
   expect(rate('kids', at(10, { weekday: 6 }))).toBeGreaterThan(1);
 });
 
+it('washes, builds and laughs at home in their hours, and drips once the rain is over', () => {
+  const at = (hour: number, over: Partial<Surroundings> = {}) =>
+    scene({ ...ground({ building: 0.3 }), minutes: hour * 60, ...over });
+  expect(rate('pour', at(8))).toBeGreaterThan(2 * rate('pour', at(15)));
+  expect(rate('saw', at(10))).toBeGreaterThan(0.1);
+  expect(rate('saw', at(10, { weekday: 0 }))).toBe(0);
+  expect(rate('saw', at(21))).toBe(0);
+  expect(rate('laugh', at(20))).toBeGreaterThan(rate('laugh', at(10)));
+  expect(rate('laugh', at(3))).toBeLessThan(0.05);
+  expect(rate('drip', at(10))).toBe(0);
+  expect(rate('drip', at(10, { wet: 1 }))).toBeGreaterThan(3);
+  expect(rate('drip', at(10, { wet: 1, rain: 1 }))).toBe(0);
+  for (const name of ['pour', 'saw', 'laugh', 'baby', 'drip'])
+    expect(rate(name, scene({ minutes: 600, wet: 1 }))).toBe(0);
+});
+
+it('coughs in a church only during a service', () => {
+  const local = { churches: [site], schedules: { worship: [{ weekdays: [0], times: ['09:00'] }] } };
+  expect(rate('cough', scene({ weekday: 0, minutes: 9 * 60 + 20 }), local)).toBeGreaterThan(0);
+  expect(rate('cough', scene({ weekday: 0, minutes: 12 * 60 }), local)).toBe(0);
+});
+
 it('fills a school’s yard at its breaks and its rooms in between, on school days', () => {
   const school = { weekdays: [1], in: '07:30', out: '16:30' };
   const at = (hour: number, weekday = 1) => schoolDay({ minutes: hour * 60, weekday }, school);

@@ -26,9 +26,10 @@ it('goes through the parts of the Mass in their order', () => {
   expect(heardAt(1)).toEqual(new Set(['hymn', 'organ']));
   expect(heardAt(5)).toContain('chant0');
   expect(heardAt(8)).toContain('chant1');
-  expect(heardAt(12)).toEqual(new Set(['reading', 'response', 'hymn']));
+  expect(heardAt(12)).toEqual(new Set(['reading', 'response', 'hymn', 'chant5']));
   expect(heardAt(24)).toEqual(new Set([undefined, 'reading']));
   expect(heardAt(37)).toContain('chant2');
+  expect(heardAt(42)).toContain('chant4');
   expect(heardAt(44)).toContain('peace');
   expect(heardAt(46)).toContain('chant3');
   expect(heardAt(50)).toEqual(new Set(['hymn', 'organ']));
@@ -41,6 +42,12 @@ it('goes through the parts of the Mass in their order', () => {
 it('sings carols in December, and hymns in every other month', () => {
   expect(heardAt(1, 12)).toEqual(new Set(['carols', 'organ']));
   expect(heardAt(1, 11)).not.toContain('carols');
+});
+
+it('sings neither the Gloria nor the Alleluia in Lent', () => {
+  expect(heardAt(8, 3)).toEqual(new Set(['reading', 'response', 'organ']));
+  expect(heardAt(12, 3)).toEqual(new Set(['reading', 'response', 'hymn']));
+  expect(heardAt(5, 3)).toContain('chant0');
 });
 
 it('starts each song once, and lets nobody in who comes late', () => {

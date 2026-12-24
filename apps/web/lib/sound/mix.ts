@@ -219,6 +219,15 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   sickle: 0.14,
   quacks: 0.24,
   sweep: 0.15,
+  applause: 0.2,
+  // Life behind the walls stays there.
+  laugh: 0.11,
+  baby: 0.07,
+  cough: 0.06,
+  pour: 0.1,
+  saw: 0.06,
+  drip: 0.09,
+  dogYawn: 0.16,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */

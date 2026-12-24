@@ -89,6 +89,8 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   rosary: 180,
   moo: 200,
   amen: 200,
+  applause: 280,
+  cough: 110,
   devotees: 220,
   carnival: 220,
   jeepHorn: 220,

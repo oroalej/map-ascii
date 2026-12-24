@@ -10,6 +10,11 @@ import type { RecordedLoop } from './synth';
 const SERVICE_MINUTES = 55;
 /** The church is full of carols in this month. */
 const CAROLS = 12;
+/** Lent moves from year to year, but always takes in this month: no Gloria then, and no Alleluia. */
+const LENT = 3;
+
+/** The takes of `chant`, by what is sung. */
+const CHANTS = { kyrie: 0, gloria: 1, sanctus: 2, agnus: 3, paterNoster: 4, alleluia: 5 } as const;
 
 type Sung = 'hymn' | RecordedLoop;
 /** One turn: what is heard, and which take of it, where only one will do. */
@@ -35,11 +40,14 @@ const PARTS: readonly Part[] = [
   // Everyone stands and sings as the priest walks in.
   { until: 4, turns: [['hymn'], ['organ']] },
   // The greeting, and "Lord, have mercy".
-  { until: 7, turns: [['chant', 0], ['response'], ['reading'], ['response']] },
+  { until: 7, turns: [['chant', CHANTS.kyrie], ['response'], ['reading'], ['response']] },
   // The Gloria, and the opening prayer.
-  { until: 10, turns: [['chant', 1], ['reading'], ['response'], ['organ']] },
-  // The readings, each with its answer, and the psalm between them.
-  { until: 19, turns: [['reading'], ['response'], ['reading'], ['hymn']] },
+  { until: 10, turns: [['chant', CHANTS.gloria], ['reading'], ['response'], ['organ']] },
+  // A reading and its answer, the psalm, and the Alleluia before the Gospel.
+  {
+    until: 19,
+    turns: [['reading'], ['response'], ['hymn'], ['chant', CHANTS.alleluia], ['reading']],
+  },
   // The homily.
   { until: 28, turns: [['reading'], ['hush'], ['reading']] },
   // The Creed, and what everyone prays for.
@@ -47,15 +55,15 @@ const PARTS: readonly Part[] = [
   // The gifts are brought up.
   { until: 36, turns: [['hymn'], ['organ']] },
   // "Holy, holy, holy".
-  { until: 38, turns: [['chant', 2], ['response'], ['organ']] },
+  { until: 38, turns: [['chant', CHANTS.sanctus], ['response'], ['organ']] },
   // The consecration: all kneel, and it is still but for one voice and the small bells.
   { until: 41, turns: [['reading'], ['hush']], bells: true },
   // The Our Father, and the priest's prayer after it.
-  { until: 43, turns: [['response'], ['reading']] },
+  { until: 43, turns: [['chant', CHANTS.paterNoster], ['response'], ['reading']] },
   // Everyone turns to their neighbors.
   { until: 45, turns: [['peace'], ['response']] },
   // "Lamb of God".
-  { until: 47, turns: [['chant', 3], ['response'], ['organ']] },
+  { until: 47, turns: [['chant', CHANTS.agnus], ['response'], ['organ']] },
   // Communion.
   { until: 52, turns: [['hymn'], ['organ']] },
   // The blessing, and the last hymn.
@@ -118,9 +126,12 @@ export class Mass {
     const { part, index, began } = this.now!;
     const [name, take] = part.turns[index]!;
     if (name === 'hush') return;
+    const ending = seconds - began >= DOORS;
+    const joyful = name === 'chant' && (take === CHANTS.gloria || take === CHANTS.alleluia);
+    if (joyful && month === LENT) return { name: 'response', turn: { ending } };
     return {
       name: name === 'hymn' && month === CAROLS ? 'carols' : name,
-      turn: { ending: seconds - began >= DOORS, ...(take !== undefined && { take }) },
+      turn: { ending, ...(take !== undefined && { take }) },
     };
   }
 }

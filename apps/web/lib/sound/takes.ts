@@ -172,7 +172,14 @@ export const PARTS: ReadonlySet<SoundName> = new Set([
  * Whoever sings or prays keeps on for as long as it is heard, and a siren stays the same one: the next
  * take is for the next turn.
  */
-export const KEPT: ReadonlySet<SoundName> = new Set(['videoke', 'rosary', 'openMass', 'siren']);
+export const KEPT: ReadonlySet<SoundName> = new Set([
+  'videoke',
+  'rosary',
+  'openMass',
+  'siren',
+  'yelp',
+  'fireSiren',
+]);
 /**
  * Whoever greets in one of the recorded voices grumbles in the voice nearest to it: the take of
  * `grumble` for each take of `greeting`.

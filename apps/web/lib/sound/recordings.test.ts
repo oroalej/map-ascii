@@ -4,8 +4,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { RECORDING_NAMES, recordingsOf } from './recordings';
-import { LOOP_NAMES, SHOT_NAMES } from './synth';
-import { GRUMBLERS, SUNG } from './takes';
+import { LOOP_NAMES, RECORDED_LOOPS, RECORDED_SHOTS, SHOT_NAMES } from './synth';
+import { GRUMBLERS } from './takes';
 
 const DIR = fileURLToPath(new URL('../../public/sounds/', import.meta.url));
 type Credit = { sounds: string[]; by: string; title: string; url: string; license: string };
@@ -24,13 +24,18 @@ it('has a file for every recording it lists, unchanged, and no file that isn’t
 });
 
 it('knows the lap of every loop, and only of loops', () => {
-  const loops: ReadonlySet<string> = new Set([...LOOP_NAMES, ...SUNG]);
-  const shots: ReadonlySet<string> = new Set(SHOT_NAMES);
+  const loops: ReadonlySet<string> = new Set([...LOOP_NAMES, ...RECORDED_LOOPS]);
+  const shots: ReadonlySet<string> = new Set([...SHOT_NAMES, ...RECORDED_SHOTS]);
   for (const { name, lap, id } of listed) {
     expect(loops.has(name) || shots.has(name), id).toBe(true);
     if (loops.has(name)) expect(lap, id).toBeGreaterThan(1);
     else expect(lap, id).toBeUndefined();
   }
+});
+
+it('has recordings of what is never made', () => {
+  for (const name of [...RECORDED_LOOPS, ...RECORDED_SHOTS])
+    expect(recordingsOf(name)?.length, name).toBeGreaterThan(1);
 });
 
 it('has a grumble for every one who greets', () => {
@@ -53,6 +58,6 @@ it('credits every recording, each under a license that allows it', () => {
 it('stays small: only what is heard is loaded, and each file at once', () => {
   const sizes = listed.map(({ id }) => readFileSync(`${DIR}${id}.mp3`).length / 1024);
   expect(Math.max(...sizes)).toBeLessThan(200);
-  expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(12 * 1024);
+  expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(20 * 1024);
   expect(existsSync(`${DIR}credits.json`)).toBe(true);
 });

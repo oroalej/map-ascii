@@ -33,6 +33,8 @@ const SHOPS = ['building_daytime', 'building_market', 'building_station'] as con
 const SONGS = [58, 240] as const;
 /** At the consecration. */
 const ALTAR_BELLS_A_MINUTE = 6;
+/** A church full of people is never quite still. */
+const COUGHS_A_MINUTE = 1.5;
 /** From this many shops per square kilometer on, a view is a commercial center. */
 const CENTER_SHOPS = 40;
 
@@ -183,6 +185,31 @@ export function groundCalls(
       pan: null,
     },
     { name: 'kids', perMinute: homes * 3 * play, level: close, pan: null },
+    {
+      name: 'laugh',
+      perMinute: homes * awake * (0.4 + 0.8 * around(hour, 18, 21.5)),
+      level: close,
+      pan: null,
+    },
+    { name: 'baby', perMinute: homes * (0.1 + 0.2 * awake), level: close, pan: null },
+    // The laundry in the morning, and the dishes after a meal.
+    {
+      name: 'pour',
+      perMinute: homes * (dry * around(hour, 6, 10) + 0.8 * meals),
+      level: close,
+      pan: null,
+    },
+    // Someone is always building something, but not on a Sunday.
+    {
+      name: 'saw',
+      perMinute: s.weekday
+        ? homes * 0.5 * dry * Math.max(around(hour, 8, 11.5), around(hour, 13.5, 16.5))
+        : 0,
+      level: close,
+      pan: null,
+    },
+    // The eaves, once the rain is over.
+    { name: 'drip', perMinute: 7 * Math.sqrt(homes) * dry * s.wet, level: close, pan: null },
   ];
   if (s.past) return home;
   return [
@@ -204,6 +231,12 @@ export function groundCalls(
     {
       name: 'handbells',
       perMinute: since !== undefined && bellsAt(since) ? ALTAR_BELLS_A_MINUTE : 0,
+      level: close * fade(church.level),
+      pan: church.pan,
+    },
+    {
+      name: 'cough',
+      perMinute: since === undefined ? 0 : COUGHS_A_MINUTE,
       level: close * fade(church.level),
       pan: church.pan,
     },

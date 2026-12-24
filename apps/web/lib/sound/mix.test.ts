@@ -394,7 +394,7 @@ it('gives each event sounds of its own, in turns, and calls from its crowd', () 
     calls(scene({ agents, event })).flatMap((c) => (c.perMinute > 0 ? [c.name] : []));
   expect(called('procession')).toEqual(['viva']);
   expect(called('mass')).toEqual(['amen', 'handbells']);
-  expect(called('parade')).toEqual(['cheer']);
+  expect(called('parade')).toEqual(['cheer', 'applause']);
   expect(called('procession', [])).toEqual([]);
   // Boats that follow a procession stay behind the prayer.
   const launch = { ...agent('motorboat'), kind: 'boat' as const, wake: 0.5 };
