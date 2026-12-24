@@ -509,3 +509,24 @@ describe('the animals of the fields, which only the main thread knows', () => {
     expect(names({ kind: 'vehicle' })).toEqual(['moo']);
   });
 });
+
+it('hears the birds sing the rain out from the trees, by day, for a minute or so', () => {
+  const chirps = (over: Partial<Surroundings>, share = 0.4) =>
+    calls(scene({ ...ground({ trees: share }), minutes: 600, sunAltitude: 40, zoom: 19, ...over }))
+      .filter(({ name }) => name === 'chirp')
+      .reduce((sum, { perMinute }) => sum + perMinute, 0);
+  const usual = chirps({});
+  // In the rain, and in a drizzle that wets the streets no more than they are, there is none of it.
+  expect(chirps({ rain: 1, wet: 1 })).toBe(0);
+  expect(chirps({ rain: 0.2, wet: 0.7 })).toBeLessThanOrEqual(usual);
+  const after = [1, 0.8, 0.6, 0.4, 0.2, 0].map((wet) => chirps({ wet }));
+  expect([...after].sort((a, b) => b - a)).toEqual(after);
+  expect(after[0]).toBeGreaterThan(5 * usual);
+  // The streets take two minutes and a half to dry: this is a minute of it.
+  expect(after[2]).toBeLessThan(after[0]! / 2);
+  expect(after[5]).toBeCloseTo(usual);
+  // A steady rain leaves them less wet than a downpour, and they sing all the same.
+  expect(chirps({ wet: 0.75 })).toBeGreaterThan(3 * usual);
+  expect(chirps({ wet: 1 }, 0.05)).toBeLessThan(0.5 * after[0]!);
+  expect(chirps({ wet: 1, sunAltitude: -12, minutes: 1380 })).toBe(0);
+});

@@ -308,6 +308,12 @@ const MOST: Partial<Record<ShotName, number>> = { quack: 5 };
 const GABBLE = { from: 3, half: 14 } as const;
 const ROOSTERS_A_MINUTE = { dawn: 9, day: 0.8 };
 const LEAF_BIRDS_A_MINUTE = 5;
+/**
+ * They were silent all through the rain (air.ts), and sing it out: so many times a minute with trees
+ * all around, right after the last drops, and only a third of that a minute later. From how much rain
+ * on they start, 0-1, and in how little all of them are at it.
+ */
+const CHORUS = { calls: { chirp: 34, twitter: 6 }, rain: [0.15, 0.02] } as const;
 const GECKOS_A_MINUTE = 1.5;
 /** How many of a field's frogs call on a dry night, and after rain in the light of day, 0-1. */
 const FROGS = { dry: 0.65, day: 0.18 } as const;
@@ -723,6 +729,17 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
       ['rattle', 14 * homes],
     ] as const)
       out.push({ name, perMinute, pan: null, gain: SHOT_GAIN[name] * strain });
+  // The streets dry as evenly as time goes by, so how wet they are says how long it has been over.
+  const chorus =
+    day * ramp(...CHORUS.rain, s.rain) * s.wet ** 2 * clamp(3 * share(s, TREES)) * close;
+  if (chorus > 0)
+    for (const [name, perMinute] of Object.entries(CHORUS.calls) as [ShotName, number][])
+      out.push({
+        name,
+        perMinute: perMinute * chorus * habit(name, { ...air, noon: 0, rain: 0 }),
+        pan: null,
+        gain: SHOT_GAIN[name] * close,
+      });
   const { roosters, geckos } = local;
   if (s.rain === 0 && close > 0) {
     // Roosters live around houses, whether or not one is drawn.
