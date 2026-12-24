@@ -1,57 +1,98 @@
 /**
  * The wild animals that only the main thread knows (SPEC.md §4 "Wildlife"): egrets that go with a
- * carabao, frogs after rain, a flock of swallows at sunset, and bats at dusk. They are drawn with
- * whoever the simulation shows, which never hears of them: they come after everyone else in the list,
- * and draw none of its random numbers. Loaded by itself after the drawings.
+ * carabao, frogs after rain, a flock of swallows at sunset, and bats at dusk; and the small scenes
+ * around them: carabaos that bathe, fishers in their boats, water hyacinths on the river and pigeons
+ * that are fed at a plaza. They are drawn with whoever the simulation shows, which never hears of them:
+ * they come after everyone else in the list, and draw none of its random numbers. Loaded by itself
+ * after the drawings.
  */
+import type { Seen } from '../in-view';
 import type { VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
 import { Bats } from './bats';
 import { Egrets } from './egrets';
-import { Flocks } from './flock';
+import { Fishers } from './fishers';
 import { Frogs } from './frogs';
-import type { Chorus, LngLat, Swarm, Troop, WildScene } from './scene';
+import { Hyacinths } from './hyacinths';
+import { Pigeons } from './pigeons';
+import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
+import { Swallows } from './swallows';
+import { Wallow } from './wallow';
 
 export { MistTrail } from './mist-trail';
 
 export class Wildlife {
   private frogs = new Frogs();
-  private flocks = new Flocks();
-  private troops: readonly Troop[] = [new Egrets(), this.frogs, this.flocks, new Bats()];
+  private swallows = new Swallows();
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
-  /** And how fast those of its agents may go that are in the air, m/s (pacing.ts `outpacesIdle`). */
+  /** And how fast those of its agents may go that fly or run, m/s (pacing.ts `outpacesIdle`). */
   fastest = 0;
+  /** What was heard in it, and what the legend lists of its touches. */
+  cues: readonly WildCue[] = [];
+  seen: readonly Seen[] = [];
+  private readonly troops: readonly Troop[];
+  constructor(troops?: readonly Troop[]) {
+    this.troops = troops ?? [
+      new Egrets(),
+      this.frogs,
+      this.swallows,
+      new Bats(),
+      // After the egrets, which keep to carabaos that walk.
+      new Wallow(),
+      new Fishers(),
+      // After the fishers, whose boats push them aside like any other.
+      new Hyacinths(),
+      new Pigeons(),
+    ];
+  }
 
   /** The frame's agents, with the wild ones after them; the same list if there are none (`lifePass`). */
   update(scene: WildScene): VisibleAgent[] {
     let { agents } = scene;
+    if (scene.quiet) {
+      this.clear();
+      return agents;
+    }
+    // Each has those before it among everyone else: a boat of theirs is in the way like any other.
+    let now = scene;
     const touches: LiveTouch[] = [];
+    const cues: WildCue[] = [];
+    const seen: Seen[] = [];
     this.fastest = 0;
     for (const troop of this.troops) {
-      const wild = troop.update(scene);
+      if (scene.past && troop.today) {
+        troop.clear();
+        continue;
+      }
+      const wild = troop.update(now);
       const { changed, added, fastest = 0 } = wild;
       this.fastest = Math.max(this.fastest, fastest);
+      if (wild.cues) cues.push(...wild.cues);
+      if (wild.seen) seen.push(...wild.seen);
       if (agents === scene.agents && (changed?.size || added?.length)) agents = [...agents];
       changed?.forEach((agent, i) => (agents[i] = agent));
       if (added?.length) agents.push(...added);
       if (wild.touches) touches.push(...wild.touches);
+      if (agents !== now.agents) now = { ...scene, agents };
     }
     this.touches = touches;
+    this.cues = cues;
+    this.seen = seen;
     return agents;
   }
   get chorus(): Chorus {
     return this.frogs.chorus;
   }
   get swarms(): readonly Swarm[] {
-    return this.flocks.swarms;
+    return this.swallows.swarms;
   }
   /** The visitor clicked there. */
   poke(at: LngLat) {
     for (const troop of this.troops) troop.poke?.(at);
   }
   clear() {
-    this.touches = [];
+    this.touches = this.cues = this.seen = [];
     this.fastest = 0;
     for (const troop of this.troops) troop.clear();
   }

@@ -14,9 +14,14 @@ import { SignalPosition } from './signal-layout';
 import {
   WIND_STRENGTHS,
   CROP_STAGES,
+  FIELD_PLANTS,
+  FIELD_STAGES,
   cropDate,
+  type FieldCropConfig,
   type CropCalendar,
   type ClimateConfig,
+  type TreeSpecies,
+  MOST_TREE_SPECIES,
   TREE_LOOKS,
 } from './climate';
 import {
@@ -1390,50 +1395,122 @@ const HarvestSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const StaggerSchema = z.strictObject({
+  days: z.int().min(0).max(90),
+  offSeason: z.number().min(0).max(1),
+  source: z.string().min(1),
+});
+
 const MistSchema = z.strictObject({
   months: z.array(z.number().min(0).max(1)).length(12),
   source: z.string().min(1),
 });
+
+const share = z.number().min(0).max(1);
+/** A value for the middle of each month (climate.ts `monthlyAt`). */
+const monthly = (value = share) => z.array(value).length(12);
+const dye = z.string().regex(/^#[0-9a-f]{6}$/i, 'expected a color as #rrggbb');
+
+const TreeSpeciesSchema = z
+  .strictObject({
+    name: z.string().min(1),
+    look: z.enum(TREE_LOOKS),
+    share: z.number().gt(0).max(1),
+    flowers: z.strictObject({ color: dye, months: monthly(), carpet: share }).optional(),
+    leaves: monthly().optional(),
+    turning: z.strictObject({ color: dye, months: monthly() }).optional(),
+    source: z.string().min(1),
+  })
+  .superRefine((kind, ctx) => {
+    if (kind.look !== 'palm' && kind.look !== 'needle') return;
+    for (const field of ['flowers', 'leaves', 'turning'] as const)
+      if (kind[field])
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: 'palms and conifers are drawn the same all year',
+        });
+  }) satisfies z.ZodType<TreeSpecies>;
+
+const SpeciesListSchema = z
+  .array(TreeSpeciesSchema)
+  .max(MOST_TREE_SPECIES)
+  .superRefine((kinds, ctx) => {
+    for (const look of TREE_LOOKS) {
+      const shares = kinds.filter((kind) => kind.look === look).map((kind) => kind.share);
+      if (shares.reduce((sum, own) => sum + own, 0) > 1 + 1e-9)
+        ctx.addIssue({
+          code: 'custom',
+          message: `the kinds that look ${look} have shares above 1`,
+        });
+    }
+  });
 
 const ShowersSchema = z.strictObject({
   rainyDays: z.array(z.number().min(0).max(31)).length(12),
   source: z.string().min(1),
 });
 
-export const CropCalendarSchema = z
+const calendarOf = <Stage extends string>(stages: readonly Stage[]) =>
+  z
+    .array(
+      z.strictObject({
+        from: z
+          .string()
+          .refine((from) => cropDate(from) !== undefined, 'expected canonical real MM-DD'),
+        stage: z.enum(stages),
+      }),
+    )
+    .min(2);
+const startsYearly = (
+  { calendar }: { calendar: readonly { from: string }[] },
+  ctx: z.RefinementCtx,
+) => {
+  const seen = new Set<string>();
+  calendar.forEach(({ from }, i) => {
+    if (seen.has(from))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['calendar', i, 'from'],
+        message: 'duplicate stage start',
+      });
+    seen.add(from);
+  });
+  if (!calendar.some(({ from }) => from !== '02-29'))
+    ctx.addIssue({
+      code: 'custom',
+      path: ['calendar'],
+      message: 'needs an annually occurring stage start',
+    });
+};
+export const FieldCropSchema = z
   .strictObject({
-    calendar: z
+    plant: z.enum(FIELD_PLANTS),
+    areas: z
       .array(
         z.strictObject({
-          from: z
-            .string()
-            .refine((from) => cropDate(from) !== undefined, 'expected canonical real MM-DD'),
-          stage: z.enum(CROP_STAGES),
+          share: z.number().min(0).max(1),
+          bounds: BBox.refine(([west, , east]) => west < east, {
+            message: 'west must be less than east',
+          }).optional(),
         }),
       )
-      .min(2),
+      .min(1),
+    calendar: calendarOf(FIELD_STAGES),
+    stagger: StaggerSchema.optional(),
+    source: z.string().min(1),
+    notes: z.string().optional(),
+  })
+  .superRefine(startsYearly) satisfies z.ZodType<FieldCropConfig>;
+export const CropCalendarSchema = z
+  .strictObject({
+    calendar: calendarOf(CROP_STAGES),
     source: z.string().min(1),
     notes: z.string().optional(),
     harvest: HarvestSchema.optional(),
+    stagger: StaggerSchema.optional(),
   })
-  .superRefine(({ calendar }, ctx) => {
-    const seen = new Set<string>();
-    calendar.forEach(({ from }, i) => {
-      if (seen.has(from))
-        ctx.addIssue({
-          code: 'custom',
-          path: ['calendar', i, 'from'],
-          message: 'duplicate stage start',
-        });
-      seen.add(from);
-    });
-    if (!calendar.some(({ from }) => from !== '02-29'))
-      ctx.addIssue({
-        code: 'custom',
-        path: ['calendar'],
-        message: 'needs an annually occurring stage start',
-      });
-  }) satisfies z.ZodType<CropCalendar>;
+  .superRefine(startsYearly) satisfies z.ZodType<CropCalendar>;
 
 /** A city's seasonal wind and optional crop calendar (climate.ts). */
 export const Climate = z
@@ -1446,7 +1523,16 @@ export const Climate = z
     ),
     default: PrevailingWindSchema,
     source: z.string().min(1),
-    crops: z.strictObject({ rice: CropCalendarSchema.optional() }).optional(),
+    crops: z
+      .strictObject({
+        rice: CropCalendarSchema.optional(),
+        others: z.array(FieldCropSchema).min(1).optional(),
+      })
+      .refine(({ rice, others }) => !others || !!rice, {
+        path: ['others'],
+        message: 'needs rice, whose farms they take some of',
+      })
+      .optional(),
     mist: MistSchema.optional(),
     showers: ShowersSchema.optional(),
     trees: z
@@ -1456,8 +1542,13 @@ export const Climate = z
           .refine((mix) => Object.values(mix).some((weight) => weight > 0), {
             message: 'needs a look with a weight above 0',
           }),
+        kinds: SpeciesListSchema.optional(),
         source: z.string().min(1),
       })
+      .optional(),
+    grass: z.strictObject({ dry: monthly(), source: z.string().min(1) }).optional(),
+    rivers: z
+      .strictObject({ level: monthly(z.number().min(-1).max(1)), source: z.string().min(1) })
       .optional(),
   })
   .superRefine((climate, ctx) => {

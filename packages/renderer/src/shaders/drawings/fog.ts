@@ -11,7 +11,7 @@ import { cellHashGlsl } from '../hash';
 import { BAND, Ground, hungGlsl, placeGlsl } from './streets';
 
 /** The ground that makes a place low, and the ground the fog lies on there. */
-export const WET = [Ground.field, Ground.water];
+export const WET = [Ground.field, Ground.water, Ground.bed];
 export const VEILED = [
   Ground.earth,
   Ground.grass,
@@ -19,6 +19,7 @@ export const VEILED = [
   Ground.yard,
   Ground.spot,
   Ground.field,
+  Ground.bed,
 ];
 /** Below this thickness, what grows there still shows through. */
 const THIN = 0.6;

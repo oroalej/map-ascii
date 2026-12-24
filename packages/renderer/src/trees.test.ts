@@ -1,8 +1,8 @@
-import { TREE_LOOKS } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
+import { classId, type RenderClass } from './classes';
 import { SKY } from './life/sky';
 import { packTrees, TREE_STRIDE } from './raster/tree-records';
-import { lookShares, woodsLattice } from './trees';
+import { FLOOR, woodsLattice } from './trees';
 
 it('puts lower trees first, so that taller ones cover them', () => {
   const packed = packTrees([
@@ -13,17 +13,12 @@ it('puts lower trees first, so that taller ones cover them', () => {
   expect([packed[3], packed[TREE_STRIDE + 3]]).toEqual([6, 12]);
 });
 
-describe('looks', () => {
-  it('share the dice by weight, and leave out what a mix leaves out', () => {
-    const shares = lookShares({ dome: 3, palm: 1 });
-    expect(shares).toHaveLength(TREE_LOOKS.length);
-    expect(shares).toEqual([0.75, 0.75, 0.75, 0.75, 1, 1]);
-  });
-
-  it('fall back to the engine’s own mix', () => {
-    expect(lookShares({ palm: 0 })).toEqual(lookShares());
-    expect(lookShares().at(-1)).toBeCloseTo(1);
-  });
+it('lets petals lie on roads, paving, soil and grass, but not on water', () => {
+  const lies = (cls: RenderClass) => FLOOR[classId(cls)];
+  for (const cls of ['road_major', 'road_minor', 'path', 'terrain', 'grass'] as const)
+    expect(lies(cls), cls).toBe(1);
+  for (const cls of ['water_river', 'water_area', 'tree_crown', 'water_sea'] as const)
+    expect(lies(cls), cls).toBe(0);
 });
 
 describe('the woods’ lattice', () => {

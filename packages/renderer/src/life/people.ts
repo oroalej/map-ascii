@@ -12,6 +12,7 @@
 import { doubled, inkAt, turnedPixels, type Heading } from './masters';
 import { Paint } from './vehicles';
 import { UMBRELLA_MOTION } from './config';
+import type { Figure } from '../drawings/stamps';
 
 /** Walking or seated people, a child, an umbrella, or a paddler with their paddle. */
 export type CarrierFigure = 'pole-buckets' | 'basket' | 'head-tray' | 'chest-tray';
@@ -45,8 +46,10 @@ export type PersonLook = {
   flap: number;
   /** Stationary social pose; age, clothing and physical size remain the same. */
   pose?: PersonPose;
-  /** Grey, with a cane; or with a cap and a bag of tools (life/walker-kinds.ts). */
-  kind?: 'elder' | 'worker';
+  /** Grey, with a cane; with a cap and a bag of tools (life/walker-kinds.ts); or in a straw hat. */
+  kind?: 'elder' | 'worker' | 'farmer';
+  /** What they have in their hands or on them that is their own (drawings/stamps.ts `layered`). */
+  wears?: readonly Figure[];
   /** A partly open canopy over the person's own figure and shirt. */
   canopy?: { open: number; figure: PersonFigure; paint: number };
 };

@@ -13,6 +13,7 @@ import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
+import type { CityTrees } from '../species';
 import type { LiveTouch } from '../touch/touches';
 
 /** The characters of a frame: how large, how many, and where on the ground (ascii.ts). */
@@ -29,6 +30,8 @@ export type PickGrid = {
   /** The characters with whoever moves among them, and what draws into them. */
   picks: WebGLTexture;
   framebuffer: WebGLFramebuffer;
+  /** What draws into those of what stands still. */
+  ground: WebGLFramebuffer;
 };
 
 export type DrawingFrame = PickGrid & {
@@ -42,11 +45,13 @@ export type DrawingFrame = PickGrid & {
   /** Whom the camera follows, one of `agents`. */
   followed?: VisibleAgent | undefined;
   /** Smoke (life/exhaust.ts `PUFF_STRIDE`). */
-  puffs?: Float64Array | undefined;
+  puffs?: ArrayLike<number> | undefined;
   /** What answers the visitor's clicks (touch.ts). */
   touches?: readonly LiveTouch[] | undefined;
   /** Whom the visitor carries: drawn from this, and not where the simulation has them. */
   carried?: CarriedLook | undefined;
+  /** Draws the rice plots, in a city that has them (fields/). */
+  paddies?: Drawing | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock. */
   fixtures: readonly StreetFixture[];
   clock: { at: number; offsets?: SignalOffsets | undefined };
@@ -60,8 +65,8 @@ export type DrawingFrame = PickGrid & {
   moon: number;
   /** How bright each class's roofs are (`awakeRoofs`); without it, as they are with all awake. */
   awake?: Float32Array | undefined;
-  /** Which looks the city's trees take (trees.ts `lookShares`). */
-  looks: readonly number[];
+  /** Which trees the city has (species.ts). */
+  species: CityTrees;
   time: number;
   focused: boolean;
   /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */

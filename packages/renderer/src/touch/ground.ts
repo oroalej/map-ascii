@@ -7,11 +7,12 @@ import { featureIndex, unpackId } from '../raster/tile-space';
 import type { Readback } from '../readback';
 
 /** What answers a click by itself, whoever may be around. */
-export type GroundKind = 'crown' | 'water' | 'grass' | 'building';
+export type GroundKind = 'crown' | 'water' | 'bed' | 'grass' | 'building';
 
 const KINDS: Record<GroundKind, readonly RenderClass[]> = {
   crown: ['tree_crown', 'tree', 'trees'],
   water: ['water_river', 'water_stream', 'water_area', 'water_sea'],
+  bed: ['river_bed'],
   grass: ['grass', 'park', 'pitch', 'farmland', 'planting', 'shrubs'],
   building: [...roofClasses, 'building_part', 'building_woodwork'],
 };
@@ -34,7 +35,7 @@ export type Patch = {
   /** Whether anything was read there. */
   readAt: (east: number, south: number) => boolean;
 };
-export type TouchedGround = Pick<Patch, 'kindAt' | 'readAt'> & {
+export type TouchedGround = Pick<Patch, 'kindAt' | 'classAt' | 'readAt'> & {
   kind: GroundKind;
   at: readonly [number, number];
   /** What is there: a tree, a stretch of water, a building or a part of one. */
@@ -138,13 +139,13 @@ export function readGround(
       done(undefined, feature);
       return;
     }
-    const { kindAt, featureAt, readAt } = patch;
+    const { kindAt, classAt, featureAt, readAt } = patch;
     const idAt = (east: number, south: number) => {
       const feature = featureAt(east, south);
       return feature?.parentId ?? feature?.id;
     };
     const own = idAt(0, 0);
     const sameAt = (east: number, south: number) => own !== undefined && idAt(east, south) === own;
-    done({ kind, at, feature, kindAt, sameAt, readAt }, feature);
+    done({ kind, at, feature, kindAt, classAt, sameAt, readAt }, feature);
   });
 }

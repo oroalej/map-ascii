@@ -8,8 +8,8 @@ import { Habitat } from '../life/birds';
 import type { LifeTile } from '../life/simulate';
 import { solarPosition } from '../life/sun';
 import { buildTileGeometry, createIdRegistry } from '../raster/geometry';
-import { FLOCK, FLOCK_LABEL, Flocks, gathered, markOf } from './flock';
-import { HOME, homesIn, placesOf, SHAPE, spotOn, WAY, wayOf, type Spot } from './flock-way';
+import { FLOCK, FLOCK_LABEL, Swallows, gathered, markOf } from './swallows';
+import { HOME, homesIn, placesOf, SHAPE, spotOn, WAY, wayOf, type Spot } from './swallows-way';
 import type { LngLat, WildScene } from './scene';
 
 const MIDDLE = TILE_EXTENT / 2;
@@ -78,7 +78,7 @@ const scene = (at: number, over: Partial<WildScene> = {}): WildScene => ({
 
 type Seen = Map<number, { x: number; y: number; flees: boolean; glyph: string }>;
 /** The birds of a frame, m from the middle of their round. */
-const seen = (flocks: Flocks, now: WildScene): Seen =>
+const seen = (flocks: Swallows, now: WildScene): Seen =>
   new Map(
     (flocks.update(now).added ?? []).map(({ drawSeed, lng, lat, bird }) => {
       const [x, y] = to([lng, lat]);
@@ -88,7 +88,7 @@ const seen = (flocks: Flocks, now: WildScene): Seen =>
 const FPS = 30;
 /** Plays it on from one time to another, and calls `frame` with every two frames that follow. */
 function play(
-  flocks: Flocks,
+  flocks: Swallows,
   [first, last]: readonly [number, number],
   now: (at: number) => WildScene,
   frame: (is: Seen, was: Seen, at: number) => void = () => {},
@@ -132,14 +132,16 @@ it("is there at the menu's 18:00 in every month", () => {
     for (const day of [1, 11, 21]) {
       const { altitude } = solarPosition(new Date(Date.UTC(2027, month, day, 10)), 123.19, 13.62);
       const now = scene(0, { sunAltitude: altitude, minutes: 18 * 60, lit: altitude < 0 });
-      expect(seen(new Flocks(), now).size, `${month + 1}/${day}: ${altitude}`).toBeGreaterThan(100);
+      expect(seen(new Swallows(), now).size, `${month + 1}/${day}: ${altitude}`).toBeGreaterThan(
+        100,
+      );
     }
 });
 
 it('is hundreds of birds, and as large as a field', () => {
   const sizes: number[] = [];
   for (let at = 0; at < 200; at += 7) {
-    const birds = seen(new Flocks(), scene(at));
+    const birds = seen(new Swallows(), scene(at));
     expect(birds.size).toBe(SHAPE.birds);
     const { x, y } = middle(birds);
     const offs = [...birds.values()].map((bird) => Math.hypot(bird.x - x, bird.y - y));
@@ -155,14 +157,14 @@ it('is hundreds of birds, and as large as a field', () => {
 
 it('stays away in the morning, in hard rain and from afar', () => {
   for (const over of [{ minutes: 6 * 60 }, { rain: 0.6 }, { zoom: 15.9 }, { sunAltitude: 12 }])
-    expect(seen(new Flocks(), scene(0, over)).size).toBe(0);
+    expect(seen(new Swallows(), scene(0, over)).size).toBe(0);
   // From further away there is room for fewer, and they are dots.
-  const far = seen(new Flocks(), scene(0, { zoom: 16.5, wide: 4.9, tall: 8.2 }));
+  const far = seen(new Swallows(), scene(0, { zoom: 16.5, wide: 4.9, tall: 8.2 }));
   expect(far.size).toBeGreaterThan(20);
   expect(far.size).toBeLessThan(60);
   for (const { glyph } of far.values()) expect(".':").toContain(glyph);
   // Slow machines have fewer too.
-  expect(seen(new Flocks(), scene(0, { crowd: 0.4 })).size).toBe(Math.round(0.4 * SHAPE.birds));
+  expect(seen(new Swallows(), scene(0, { crowd: 0.4 })).size).toBe(Math.round(0.4 * SHAPE.birds));
 });
 
 it('goes over a field, or the water where there is none, but not into town', () => {
@@ -201,7 +203,7 @@ it('has one flock where two would be close together, and never more than two', (
       expect(Math.hypot(...localMetricProjection(at).to(other.at))).toBeGreaterThan(HOME.apart);
     }),
   );
-  const flocks = new Flocks();
+  const flocks = new Swallows();
   play(flocks, [0, 0.2], (at) => scene(at, { tiles: row }));
   expect(seen(flocks, scene(0.3, { tiles: row })).size).toBe(FLOCK.flocks * SHAPE.birds);
   // Nobody has to come down because a better field comes into view.
@@ -216,7 +218,7 @@ it('has none over a tile that stands in for those that are still loading', () =>
     land([[Habitat.field, 0, 0, 160]], { x: 55_194 + (i & 1), y: 30_268 + (i >> 1) }),
   );
   expect(homes(large)).toEqual([]);
-  const flocks = new Flocks();
+  const flocks = new Swallows();
   // They come one after the other, and it is gone with the last.
   const tilesAt = (at: number) => {
     const here = parts.slice(0, Math.max(0, Math.floor(at)));
@@ -226,7 +228,7 @@ it('has none over a tile that stands in for those that are still loading', () =>
     if (at < 1) expect(is.size).toBe(0);
   }); // prettier-ignore
   const last = play(flocks, [4, 7], (at) => scene(at, { tiles: parts }));
-  expect([...last.keys()]).toEqual([...seen(new Flocks(), scene(7, { tiles: parts })).keys()]);
+  expect([...last.keys()]).toEqual([...seen(new Swallows(), scene(7, { tiles: parts })).keys()]);
   expect(last.size).toBeGreaterThan(0);
 });
 
@@ -234,7 +236,7 @@ it('has the same flocks whichever tile came first', () => {
   const row = () =>
     Array.from({ length: 5 }, (_, i) => land([[Habitat.field, 0, 0, 160]], { x: 55_194 + i }));
   const comes = (order: readonly number[]) => {
-    const flocks = new Flocks();
+    const flocks = new Swallows();
     const tiles = row();
     const birds = play(flocks, [0, 4], (at) =>
       scene(at, { tiles: order.slice(0, 1 + Math.floor(at * 3)).map((i) => tiles[i]!) }),
@@ -268,7 +270,7 @@ it('flies a round without an end, in straight runs with quick turns between them
 
 it('turns as a wave that runs through it, and nobody jumps', () => {
   let [waves, together] = [0, 0];
-  play(new Flocks(), [0, 24], scene, (is, was) => {
+  play(new Swallows(), [0, 24], scene, (is, was) => {
     expect(is.size).toBe(was.size);
     expect(fastest(is, was)).toBeLessThan(36);
     let banked = 0;
@@ -285,7 +287,7 @@ it('never has a bird blink, and seldom one on top of another', () => {
     const box = asciiBox(zoom, 1);
     const perPx = (40_075_017 * Math.cos((HERE.at[1] * Math.PI) / 180)) / (512 * 2 ** zoom);
     const [wide, tall] = box.map((px) => px * perPx) as [number, number];
-    const flocks = new Flocks();
+    const flocks = new Swallows();
     let [all, gone, close] = [0, 0, 0];
     for (let i = 0; i < 4 * 60; i++) {
       const birds = [...seen(flocks, scene(i / 60, { zoom, wide, tall })).values()];
@@ -325,9 +327,9 @@ it('is no grid and no clump: they keep apart, and fewer of them make the same fl
 });
 
 it('looks the same to all who watch it, whenever they come', () => {
-  const early = new Flocks();
+  const early = new Swallows();
   const last = play(early, [0, 20], scene);
-  const late = seen(new Flocks(), scene(20));
+  const late = seen(new Swallows(), scene(20));
   expect(late.size).toBe(last.size);
   for (const [bird, { x, y }] of late) {
     expect(last.get(bird)!.x).toBeCloseTo(x);
@@ -335,15 +337,15 @@ it('looks the same to all who watch it, whenever they come', () => {
   }
   // After minutes away, and on a frame without any time in it.
   const back = seen(early, scene(600));
-  expect(back).toEqual(seen(new Flocks(), scene(600)));
+  expect(back).toEqual(seen(new Swallows(), scene(600)));
   expect(seen(early, scene(600))).toEqual(back);
 });
 
 /** Where the middle of the flock is `at` s in. */
-const middleAt = (at: number) => middle(seen(new Flocks(), scene(at)));
+const middleAt = (at: number) => middle(seen(new Swallows(), scene(at)));
 /** How far each is from where it would be without a cursor, m east and north. */
-const aside = (flocks: Flocks, now: WildScene) => {
-  const calm = seen(new Flocks(), { ...now, cursor: undefined });
+const aside = (flocks: Swallows, now: WildScene) => {
+  const calm = seen(new Swallows(), { ...now, cursor: undefined });
   return [...seen(flocks, now)].map(([bird, { x, y }]) => {
     const other = calm.get(bird)!;
     return [x - other.x, y - other.y] as const;
@@ -357,7 +359,7 @@ it('parts round a cursor that comes into it, and closes again once it has left',
   const { x, y } = middleAt(at);
   const cursor = from([x, y]);
   const now = (t: number) => scene(t, t >= at && t < at + 1.5 ? { cursor } : {});
-  const flocks = new Flocks();
+  const flocks = new Swallows();
   let fled = 0;
   play(flocks, [at - 1, at + 1.5], now, (is, was, t) => {
     expect(is.size).toBe(SHAPE.birds);
@@ -383,7 +385,7 @@ it('parts for a wave however quick it is, and for a tap', () => {
   const at = 10;
   const { x, y } = middleAt(at);
   const heard = (over: (t: number) => Partial<WildScene>, tap?: LngLat) => {
-    const flocks = new Flocks();
+    const flocks = new Swallows();
     let fled = 0;
     play(flocks, [at - 0.5, at + 1.6], (t) => {
       if (tap && t === at) flocks.poke(tap);
@@ -416,7 +418,7 @@ it('goes round a cursor that stays, on both sides of it', () => {
   const { x, y } = middleAt(27);
   const count = (cursor?: LngLat) => {
     let close = 0;
-    play(new Flocks(), [22, 34], (at) => scene(at, { cursor }), (is, was, at) => {
+    play(new Swallows(), [22, 34], (at) => scene(at, { cursor }), (is, was, at) => {
       expect(fastest(is, was)).toBeLessThan(45);
       close += near(is, { x, y }, 5);
       // It lies still, so nobody is frightened.
@@ -433,7 +435,7 @@ it('never jumps, however wildly the cursor does', () => {
     return scene(at, Math.floor(at) % 3 === 2 ? {} : { cursor: from([x, y]) });
   };
   const JUMPS = [0, 5, 10, 15].map(middleAt);
-  play(new Flocks(), [0, 20], now, (is, was) => expect(fastest(is, was)).toBeLessThan(47));
+  play(new Swallows(), [0, 20], now, (is, was) => expect(fastest(is, was)).toBeLessThan(47));
 });
 
 it('tells the sound where it is, how hard it turns, and once when it is split', () => {
@@ -441,7 +443,7 @@ it('tells the sound where it is, how hard it turns, and once when it is split', 
   const { x, y } = middleAt(at);
   /** Each frame's swarm, with a cursor that comes and goes. */
   const told = (cursor: (t: number) => LngLat | undefined) => {
-    const flocks = new Flocks();
+    const flocks = new Swallows();
     return Array.from({ length: 6 * FPS }, (_, i) => {
       const t = at - 1 + i / FPS;
       const birds = seen(flocks, scene(t, { cursor: cursor(t) }));
@@ -473,7 +475,7 @@ it('tells the sound where it is, how hard it turns, and once when it is split', 
 });
 
 it('adds nobody while all of it is off the screen, but the sound still hears it', () => {
-  const flocks = new Flocks();
+  const flocks = new Swallows();
   const { x, y } = middleAt(1);
   /** A view of 80 by 50 m, so far from the middle of the flock, on the side its field is on. */
   const view = (at: number, off: number) => {
@@ -490,7 +492,7 @@ it('adds nobody while all of it is off the screen, but the sound still hears it'
 });
 
 it('tells the sound of nobody who is not in the air', () => {
-  const flocks = new Flocks();
+  const flocks = new Swallows();
   expect(flocks.swarms).toEqual([]);
   play(flocks, [0, 1], scene);
   expect(flocks.swarms).toHaveLength(1);
@@ -502,7 +504,7 @@ it('tells the sound of nobody who is not in the air', () => {
 });
 
 it('comes down bird by bird as the light goes or the rain comes, and up again after it', () => {
-  const flocks = new Flocks();
+  const flocks = new Swallows();
   const now = (at: number) => scene(at, { rain: at > 1 && at < 25 ? 1 : 0 });
   const counts: number[] = [];
   play(flocks, [0, 45], now, (is, was, at) => {
@@ -519,13 +521,13 @@ it('comes down bird by bird as the light goes or the rain comes, and up again af
 });
 
 it('stands still while Life is held, and catches up without a jump', () => {
-  const flocks = new Flocks();
+  const flocks = new Swallows();
   const before = play(flocks, [0, 2], scene);
   expect(play(flocks, [2, 4], (at) => scene(at, { clock: 2 }))).toEqual(before);
   play(flocks, [4, 14], (at) => scene(at, { clock: at - 2 }), (is, was) =>
     expect(fastest(is, was)).toBeLessThan(44),
   ); // prettier-ignore
-  const now = seen(new Flocks(), scene(14));
+  const now = seen(new Swallows(), scene(14));
   for (const [bird, { x, y }] of seen(flocks, scene(14, { clock: 12 })))
     expect(Math.hypot(now.get(bird)!.x - x, now.get(bird)!.y - y)).toBeLessThan(0.5);
 });
@@ -540,7 +542,7 @@ it('has arrow heads that point the way they go, and lines across it', () => {
 });
 
 it('says what it is, keeps its order, and costs nothing by day', () => {
-  const flocks = new Flocks();
+  const flocks = new Swallows();
   const { added = [], fastest: speed } = flocks.update(scene(0));
   expect(new Set(added.map(({ fieldLabel }) => fieldLabel))).toEqual(new Set([FLOCK_LABEL]));
   expect(speed).toBeGreaterThan(FLOCK.speed);
@@ -551,5 +553,5 @@ it('says what it is, keeps its order, and costs nothing by day', () => {
   expect(later.map(({ drawSeed }) => drawSeed)).toEqual(seeds);
   const noon = scene(0, { sunAltitude: 60, minutes: 12 * 60 });
   Object.defineProperty(noon, 'tiles', { get: () => expect.unreachable() });
-  expect(new Flocks().update(noon)).toEqual({});
+  expect(new Swallows().update(noon)).toEqual({});
 });

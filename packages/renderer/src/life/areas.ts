@@ -76,6 +76,25 @@ export function areasOf(geo: LifeGeometry): readonly LifeArea[] | undefined {
   return geo.areas ?? (geo.packedAreas && unpack(geo.packedAreas));
 }
 
+/** A tile's areas as flat buffers, packed or not, with the kind of each and whether it is water. */
+export function flatAreasOf({ areas, packedAreas }: LifeGeometry): {
+  kinds: readonly LifeArea['kind'][];
+  wet: readonly boolean[];
+  rings: FlatPolygons;
+} {
+  if (areas || !packedAreas)
+    return {
+      kinds: (areas ?? []).map((a) => a.kind),
+      wet: (areas ?? []).map((a) => !!a.water),
+      rings: flattenPolygons((areas ?? []).map((a) => a.rings)),
+    };
+  return {
+    kinds: Array.from(packedAreas.kinds, (kind) => KINDS[kind]!),
+    wet: Array.from(packedAreas.flags, (flag) => !!(flag & Flag.water)),
+    rings: packedAreas.rings,
+  };
+}
+
 export const areaTransferables = ({ kinds, flags, rings, stripes }: PackedAreas): ArrayBuffer[] =>
   [kinds, flags, ...[rings, stripes].flatMap((p) => [p.coords, p.rings, p.polys])].map(
     (array) => array.buffer as ArrayBuffer,

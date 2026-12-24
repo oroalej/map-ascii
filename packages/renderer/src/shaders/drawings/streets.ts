@@ -13,11 +13,16 @@ import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
 import { showerGlsl } from '../../life/cloudburst';
 import { FixturePart as Part } from '../../life/fixtures';
+import { HEAP, RAKE } from '../../life/sweep';
 import { gustGlsl } from '../../life/gusts';
 import { BANKS, mistGlsl } from '../../life/mist';
+import { patchGlsl } from '../../life/patches';
+import { PALAY_STRIP } from '../../life/palay';
 import { puddleGlsl } from '../../life/puddles';
 import { DROPS, LEAPS, RINGS, ringGlsl } from '../../life/rings';
+import { BED_RISE_M, BROOK_GRAVEL, RiverPart, siltGlsl } from '../../life/river-look';
 import { skyNoiseGlsl } from '../../life/sky';
+import { DRIES, strawGlsl } from '../../life/year';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
@@ -43,11 +48,16 @@ export const Ground = {
   spot: 10,
   seat: 11,
   field: 12,
+  /** A river's, out of the water. */
+  bed: 13,
 } as const;
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 /** From how much ground a character covers, m, a street is a band of them between no kerbs. */
 export const BAND = FITS.kerbs;
+
+/** How large the plates are that mud dries into, m. */
+const PLATE = 2.4;
 
 /** How fast waves go, of a gust's speed. */
 const WAVES = 0.1;
@@ -110,13 +120,11 @@ vec3 clear(vec3 ink) { return ink * clamp(0.35 + light * 1.8, 0.45, 1.1); }
 /** What the cells show of the season and the harvest, over the ground and the fog. */
 export const hungGlsl = /* glsl */ `
 uniform sampler2D u_fixtures;  // what hangs over or lies on the ground (life/fixtures.ts)
-// The carnival, candles and drying rice are drawn cell by cell, in their own colors; -1: none here.
+// The carnival and candles are drawn cell by cell, in their own colors; -1: none here.
 int hung(vec2 at) {
   vec4 fixture = texelFetch(u_fixtures, ivec2((at + u_shift) / u_cell), 0);
   int part = int(fixture.g * 255.0 + 0.5) & 63;
   return fixture.a == 0.0 ? -1 :
-    part == ${Part.palay} ? ':' :
-    part == ${Part.palayCover} ? '=' :
     part == ${Part.candle} ? ''' :
     part == ${Part.carnivalGround} ? '.' :
     part == ${Part.carnivalLight} ? '*' :
@@ -135,9 +143,10 @@ uniform vec2 u_meterStep;
 uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
 uniform float u_wet;
 uniform bool u_fish;
+uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${cellHashGlsl}
-${skyNoiseGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl(BANKS)}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+${cellHashGlsl}${siltGlsl}
+${skyNoiseGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl(BANKS)}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
@@ -152,6 +161,10 @@ float drift(ivec2 at) {
 int bent(int blade, vec2 press, float push) {
   if (push < 0.16 || (blade == '.' && push < 0.62)) return blade;
   return abs(press.x) < 0.3 * abs(press.y) ? '|' : push > 0.62 ? '~' : press.x > 0.0 ? '/' : '\\';
+}
+// Dry grass is thinner and lies lower than green.
+int withered(int blade, float dice) {
+  return dice > 0.88 ? ' ' : blade == '"' && dice < 0.4 ? ''' : blade == 'v' ? ';' : blade == ';' && dice < 0.5 ? ':' : blade;
 }
 // The ring over this character, if any: how far from its middle, and how wide it has opened.
 vec3 opened = vec3(99.0);
@@ -180,6 +193,81 @@ float runAt(ivec2 at) {
   uint own = cellHash(ivec2(row, 77));
   float along = float(at.x) - carried.x * (0.7 + 0.2 * float(own & 3u)) + float((own >> 4) & 63u);
   return float(cellHash(ivec2(int(floor(along / 5.0)), row)) & 255u) / 255.0;
+}
+// Whether this is a river's water, and not a pond's or the sea's (shaders/cell.ts).
+bool riverAt(vec2 at) {
+  vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
+  return texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), textureSize(u_subClass, 0) - 1), 0).g > 0.5;
+}
+// Of the river's bed: how much sand is in it, and how far from the water it is, m.
+vec2 bedAt(vec2 at) {
+  vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
+  vec4 of = texelFetch(u_subAttr, clamp(ivec2(sub), ivec2(0), textureSize(u_subAttr, 0) - 1), 0);
+  return vec2(of.b, of.a * ${float(BED_RISE_M)});
+}
+// Mud dries into plates some two meters and a half across: the crack that is nearest, m, and the way over it.
+vec3 crackAt(vec2 meters) {
+  vec2 from = meters / ${float(PLATE)}, own = vec2(0.0), next = vec2(0.0);
+  float near = 9.0, second = 9.0;
+  for (int i = 0; i < 9; i++) {
+    ivec2 plate = ivec2(floor(from)) + ivec2(i % 3, i / 3) - 1;
+    uint h = cellHash(plate + 5000);
+    vec2 to = vec2(plate) + 0.15 + 0.7 * vec2(h & 255u, (h >> 8) & 255u) / 255.0 - from;
+    float far = dot(to, to);
+    if (far < near) { second = near; next = own; near = far; own = to; }
+    else if (far < second) { second = far; next = to; }
+  }
+  vec2 way = normalize(next - own);
+  return vec3(dot(0.5 * (own + next), way) * ${float(PLATE)}, way);
+}
+// A river's bed from above: sand in ripples or cracked mud, darker where it is still wet; the lines
+// the falling water has left along it, small pools, and here and there a branch it brought.
+int bedPart(vec2 mid, vec2 meters, float dice, float patchy, out vec3 ink) {
+  vec2 bed = bedAt(mid);
+  float sand = bed.x, away = bed.y, wide = u_box.x / u_perMeter;
+  float dry = smoothstep(0.4, 3.0, away);
+  ink = mix(vec3(0.68, 0.57, 0.46), vec3(0.94, 0.82, 0.59), sand) * (0.7 + 0.3 * dry);
+  if (wide < 0.8) {
+    ivec2 plot = ivec2(floor(meters / 14.0));
+    uint h = cellHash(plot + 9000);
+    if ((h & 3u) == 0u && away > 0.8) {
+      float turn = float((h >> 8) & 255u) * 0.0123;
+      vec2 along = vec2(cos(turn), sin(turn));
+      vec2 off = meters - (vec2(plot) + 0.3 + 0.4 * vec2((h >> 16) & 255u, h >> 24) / 255.0) * 14.0;
+      int branch = abs(dot(off, along)) < 0.8 + 0.4 * float((h >> 4) & 7u) ? stroke(dot(off, along.yx * vec2(-1.0, 1.0)) * u_perMeter, along.yx * vec2(-1.0, 1.0)) : -1;
+      if (branch >= 0) {
+        ink = vec3(0.8, 0.6, 0.42);
+        return branch;
+      }
+    }
+    float pool = puddleAt(meters, 1.0, 0.5);
+    if (pool > 0.0 && away > 0.5) {
+      ink = vec3(0.45, 0.62, 0.72);
+      return pool < 0.03 ? '-' : '~';
+    }
+    vec2 r = vec2(1.5 * u_box.x, 0.0);
+    vec2 up = vec2(bedAt(mid + r).y - bedAt(mid - r).y, bedAt(mid + r.yx).y - bedAt(mid - r.yx).y);
+    // Each line at its own height; none at the foot of the bank, where the heights end.
+    float line = floor(away / 2.6 + 0.5);
+    if (dot(up, up) > 0.0 && line > 0.0 && away < ${float(BED_RISE_M - 0.5)} && patchy > 0.55) {
+      int left = stroke((away - 2.6 * line) * u_perMeter, normalize(up));
+      if (left >= 0) {
+        ink *= 0.8;
+        return left;
+      }
+    }
+    if (sand < 0.4 && wide < 0.3 && away > 1.6 && patchy > 0.45) {
+      vec3 crack = crackAt(meters);
+      int part = stroke(crack.x * u_perMeter, crack.yz);
+      if (part >= 0) {
+        return part;
+      }
+    }
+  }
+  if (sand > 0.5) return dice < 0.34 ? '.' : dice < 0.56 ? ':' : dice < 0.62 ? ',' : dice < 0.66 ? ''' : dice > 0.985 ? 'o' : ' ';
+  // Closer together from farther away, where it lies beside soil that looks much like it.
+  dice *= 1.0 - 0.3 * smoothstep(0.3, 0.55, wide);
+  return dice < 0.3 ? ':' : dice < 0.55 ? '.' : dice < 0.65 ? ';' : dice < 0.68 ? '%' : ' ';
 }
 // Whether there is water within a character or two.
 bool ashore(vec2 at) {
@@ -267,6 +355,12 @@ void main() {
   bool blades = made == ${Ground.grass} || (soil && patchy > 0.56);
   vec2 press = blades || water ? pressAt(mid, meters) : vec2(0.0);
   float push = length(press);
+  // How dry the grass is here: least beside water.
+  float dry = 0.0;
+  if (u_straw > 0.0 && (blades || made == ${Ground.court})) {
+    dry = strawOn(meters, soil ? ${float(DRIES.weeds)} : driesHow(classAt(mid)));
+    if (dry > 0.0 && ashore(mid)) dry *= 0.3;
+  }
   int fish = water ? leaping(mid, at) : -1;
   if (u_rain > 0.0) {
     float shower = showerAt(mid), rain = max(u_rain, shower);
@@ -289,8 +383,9 @@ void main() {
   } else if (made == ${Ground.water}) {
     // Under a gust the waves crowd together, choppy and dark: a cat's paw.
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);
+    float turned = riverAt(mid) && silty(at, u_riverTone.a) ? 0.85 : 0.0;
     glyph = rough > 0.55 && dice < 0.5 ? '^' : run < 0.28 + rough ? '~' : run < 0.75 ? '-' : ' ';
-    ink = mix(clear(mix(vec3(0.2, 0.62, 1.0), own, 0.35)) * (glyph == '-' ? 0.7 : 1.1), vec3(0.1, 0.45, 0.95), 0.6 * rough);
+    ink = mix(clear(mix(mix(vec3(0.2, 0.62, 1.0), own, 0.35), u_riverTone.rgb, turned)) * (glyph == '-' ? 0.7 : 1.1), mix(vec3(0.1, 0.45, 0.95), 0.75 * u_riverTone.rgb, turned), 0.6 * rough);
   } else if (made == ${Ground.walk}) {
     glyph = ':';
     ink = quiet(vec3(0.78, 0.69, 0.55), 3.6) * (0.75 + 0.25 * tone);
@@ -308,27 +403,34 @@ void main() {
       glyph = '*';
       ink = clear((hash >> 27) % 3u == 0u ? vec3(0.95, 0.55, 0.7) : (hash >> 27) % 3u == 1u ? vec3(0.95, 0.85, 0.35) : vec3(0.9));
       blades = false;
+    } else if (dry > 0.0) {
+      if (dry > 0.5) glyph = withered(glyph, float(hash >> 20u & 255u) / 255.0);
+      ink = strawed(ink, dry);
     }
   } else if (made == ${Ground.field}) {
     // Rows of a crop, in the color of its stage.
     glyph = odd ? ' ' : (at.x & 1) == 1 ? '.' : dice < 0.7 ? 'i' : '"';
     ink = quiet(mix(vec3(0.6, 0.75, 0.25), own, 0.5), 4.0) * 0.75;
+  } else if (made == ${Ground.bed}) {
+    glyph = bedPart(mid, meters, dice, patchy, ink);
+    ink = quiet(ink, 3.0) * (0.9 + 0.1 * tone);
   } else if (made == ${Ground.seat}) {
     glyph = '=';
     ink = quiet(vec3(0.8, 0.62, 0.4), 2.5);
   } else if (made == ${Ground.court}) {
     glyph = stagger % 4 == 0 ? '.' : ' ';
-    ink = quiet(vec3(0.4, 0.6, 0.33), 5.0);
+    ink = strawed(quiet(vec3(0.4, 0.6, 0.33), 5.0), dry);
   } else if (made == ${Ground.parking}) {
     glyph = ((at.x + at.y) & 1) == 0 ? '.' : ' ';
     ink = quiet(vec3(0.42, 0.44, 0.52), 6.0) * (0.75 + 0.3 * patchy);
   } else if (blades) {
     // Between the houses the weeds come up in patches, on trodden earth.
     glyph = dice < 0.2 ? ',' : dice < 0.38 ? '"' : dice < 0.52 ? ''' : dice < 0.58 ? ';' : dice < 0.75 ? '.' : ' ';
-    ink = quiet(vec3(0.3, 0.42, 0.16), 6.0) * tone;
+    if (dry > 0.5) glyph = withered(glyph, float(hash >> 20u & 255u) / 255.0);
+    ink = strawed(quiet(vec3(0.3, 0.42, 0.16), 6.0) * tone, dry);
   } else {
     glyph = dice < 0.4 ? '.' : dice < 0.52 ? ',' : dice < 0.6 ? ':' : dice < 0.615 ? 'o' : ' ';
-    ink = quiet(vec3(0.5, 0.38, 0.25), 6.0) * tone * 0.85;
+    ink = quiet(mix(vec3(0.5, 0.38, 0.25), vec3(0.62, 0.49, 0.33), u_straw), 6.0) * tone * 0.85;
   }
   // Mist lies on the water, and where it is thick some of it spills over the shore.
   if (veil >= 0 && !water) veil = misted < ${BANKS.spill[0]} || !ashore(mid) ? -1 : misted < ${BANKS.spill[1]} ? '.' : '-';
@@ -369,6 +471,8 @@ export const Mark = {
   stamp: 12,
   wire: 13,
   string: 14,
+  /** A strip of palay on the roadside (life/gather.ts). */
+  palay: 15,
 } as const;
 /** What hangs from a string: the season's pennants, a feast's red and yellow, or bulbs. */
 export const Hung = { pennants: 0, feast: 1, warm: 2, christmas: 3 } as const;
@@ -385,6 +489,119 @@ export const NEAR = FITS.standing;
 const GAUGE = 0.53;
 /** A parking bay's width and depth, m. */
 const BAY = [2.6, 4.8] as const;
+
+/** Of a strip of palay (life/palay.ts), m: half its width, and how far from its middle anything of it is. */
+const PALAY = { half: PALAY_STRIP.width / 2, reach: 3 } as const;
+/**
+ * A strip of palay from above: a carpet of grain that is raked in rows, freshest behind the rake; the
+ * same drawn together from both ends into a heap; and the tarp that is pulled over that, with sacks
+ * beside it at the end of the day. Its shape is that of life/gather.ts, by which the people move.
+ */
+const palayGlsl = /* glsl */ `
+void mark(int glyph, vec3 ink);
+// Whether this character is the one with a place in it, m from the strip's middle.
+bool holds(float u, float v, float span, vec2 dir, vec2 n) {
+  return from(v_ends.xy + dir * (0.5 * span + u * u_perMeter) + n * v * u_perMeter) == ivec2(0);
+}
+void palay(float x, float y, float span, vec2 dir, vec2 n, float pace, float next) {
+  float far = span / u_perMeter, u = (x - 0.5 * span) / u_perMeter, v = y / u_perMeter;
+  // How much ground a character covers across the strip, and along it, m.
+  float row = pace / u_perMeter, col = next / u_perMeter;
+  uint h = cellHash(site());
+  float grain = float(h & 255u) / 255.0, speck = float(h >> 8u & 255u) / 255.0;
+  float sweep = v_half.x, tarp = mod(v_half.y, 2.0), sacks = floor(v_half.y * 0.5), own = v_paint.x;
+  float heap = max(${float(HEAP.least)}, ${float(HEAP.share)} * far), edge = mix(0.5 * far, heap, sweep);
+  // How much what faces the upper left has of the light, on a heap.
+  vec2 slope = n * v / ${float(HEAP.wide)} + dir * 0.6 * u / heap;
+  float lit = clamp(0.5 - 0.5 * dot(slope, vec2(0.5, 0.85)), 0.0, 1.0);
+
+  // The tarp, from the end it is pulled from up to its front.
+  float side = own < 0.5 ? -1.0 : 1.0, ends = heap + ${float(HEAP.tarp)}, wide = ${float(HEAP.wide + HEAP.tarp)};
+  float ahead = side * u, front = ends * (1.0 - 2.0 * tarp);
+  for (float i = 0.0; i < sacks; i++) {
+    float at = -0.8 * ends + i * max(1.2, 1.5 * col), beside = wide + max(0.8, 1.2 * row);
+    ivec2 by = from(v_ends.xy + dir * (0.5 * span + at * u_perMeter) + n * beside * u_perMeter);
+    if (by.y != 0 || abs(by.x) > (u_box.x < 0.6 * u_perMeter ? 1 : 0)) continue;
+    mark(by.x < 0 ? '(' : by.x > 0 ? ')' : '8', clear(vec3(0.94, 0.9, 0.8) * (by.x == 0 ? 0.85 : 1.0)));
+    return;
+  }
+  if (tarp > 0.0 && ahead >= front && ahead <= ends && abs(v) <= max(wide, 0.5 * row)) {
+    vec2 up = v < 0.0 ? -n : n;
+    int hem = stroke((abs(v) - wide + 0.5 * row) * u_perMeter, up);
+    if (hem < 0) hem = stroke((ahead - ends + 0.5 * col) * u_perMeter, side * dir);
+    if (hem < 0) hem = stroke((front + 0.5 * col - ahead) * u_perMeter, -side * dir);
+    if (tarp >= 1.0)
+      for (int i = 0; i < 6; i++)
+        if (holds(float(i / 2 - 1) * 0.75 * ends, i % 2 == 0 ? 0.5 * row - wide : wide - 0.5 * row, span, dir, n)) {
+          mark('o', clear(vec3(0.82, 0.8, 0.76)));
+          return;
+        }
+    // Its folds run slantwise over the heap.
+    vec2 crease = normalize(dir + 0.7 * n);
+    float fold = (fract((u + 0.7 * v) / 1.9 + own) - 0.5) * 1.9 / length(vec2(1.0, 0.7));
+    int line = hem < 0 ? stroke(fold * u_perMeter, crease) : hem;
+    vec3 blue = mix(vec3(0.08, 0.24, 0.72), vec3(0.22, 0.52, 1.0), lit);
+    mark(line >= 0 ? line : grain < 0.7 ? '#' : '%', clear(hem >= 0 ? vec3(0.5, 0.74, 1.0) : line >= 0 ? blue * 1.35 + 0.08 : blue));
+    return;
+  }
+
+  // The rim wavers, and one end of the strip is thinner than the other.
+  float along = own > 0.5 ? 0.5 + u / far : 0.5 - u / far;
+  float wave = 0.2 * sin(1.1 * u + 40.0 * own) + 0.12 * sin(2.9 * u + 90.0 * own);
+  float broad = mix(${float(PALAY.half)} + wave - 0.55 * smoothstep(0.6, 1.0, along), ${float(HEAP.wide)} + 0.4 * wave, sweep);
+  float bend = clamp((edge + wave - abs(u)) / 1.5, 0.0, 1.0);
+  broad = max(broad * sqrt(bend * (2.0 - bend)), 0.5 * row);
+  // Stones along it, for whoever drives by; from far up they would take too much of it.
+  if (sweep < 0.02 && row < 1.6) {
+    float cell = floor(u / 6.0);
+    uint dice = cellHash(ivec2(int(cell) + 512, int(own * 4096.0)));
+    float at = (cell + 0.2 + 0.6 * float(dice & 255u) / 255.0) * 6.0;
+    if (abs(at) < 0.5 * far - 1.0 && holds(at, (dice & 256u) == 0u ? -${float(PALAY.half)} : ${float(PALAY.half)} + 0.25, span, dir, n)) {
+      mark((dice & 512u) == 0u ? 'o' : '0', clear(vec3(0.78, 0.76, 0.74)));
+      return;
+    }
+  }
+  if (bend <= 0.0 || abs(v) > broad + (grain - 0.6) * min(0.5, row)) {
+    // A few grains stay behind where it lay.
+    if (sweep <= 0.0 || abs(v) > ${float(PALAY.half)} || abs(u) > 0.5 * far || grain > 0.09) discard;
+    mark(speck < 0.7 ? '.' : ''', quiet(vec3(0.85, 0.62, 0.24), 3.0) * 0.8);
+    return;
+  }
+
+  // Rows along it, as the rake left them: crests of grain, and between them what its teeth drew,
+  // crisp where it has just been and trodden later.
+  float pitch = max(0.45, 2.0 * row), off = abs(fract(v / pitch) - 0.5);
+  int groove = off > 0.25 ? stroke((fract(v / pitch + 0.5) - 0.5) * pitch * u_perMeter, n) : -1;
+  float fresh = 0.0;
+  if (v_paint.y >= 0.0) {
+    float run = far - ${float(2 * RAKE.inset)}, leg = run / ${float(RAKE.speed)} + ${float(RAKE.turn)};
+    float lane = v < ${float((RAKE.lanes[0] + RAKE.lanes[1]) / 2)} ? 0.0 : v < ${float((RAKE.lanes[1] + RAKE.lanes[2]) / 2)} ? 1.0 : 2.0;
+    float into = clamp(u + 0.5 * far - ${float(RAKE.inset)}, 0.0, run);
+    // The last time the rake came by here: every third leg, and there and back by turns.
+    for (float i = lane - 6.0; i < 6.0; i += 3.0) {
+      float since = v_paint.y - i * leg - ((mod(i, 2.0) > 0.5 ? run - into : into) + ${float(RAKE.behind)}) / ${float(RAKE.speed)};
+      if (since >= 0.0) fresh = max(fresh, 1.0 - since / 30.0);
+    }
+  }
+  float heaped = smoothstep(0.55, 1.0, sweep);
+  // What the brooms push along stands in a bank.
+  float bank = sweep > 0.0 && sweep < 1.0 ? (1.0 - smoothstep(0.3, 1.3, edge - abs(u))) : 0.0;
+  vec3 deep = vec3(0.8, 0.52, 0.13), gold = vec3(1.0, 0.76, 0.24), pale = vec3(1.0, 0.92, 0.55);
+  int glyph = grain < 0.55 ? '%' : grain < 0.75 ? '&' : grain < 0.9 ? '*' : ';';
+  vec3 ink = mix(gold, pale, 0.45 * speck + 0.35 * fresh);
+  if (off > 0.25) {
+    // From farther up a character is as wide as a row or two: there it is grain in two golds.
+    if (row > 0.95) glyph = grain < 0.45 ? '%' : grain < 0.8 ? '*' : '&';
+    else glyph = groove >= 0 && speck < 0.35 + 0.65 * fresh ? groove : grain < 0.6 ? ':' : grain < 0.85 ? ';' : '*';
+    ink = mix(deep, gold, 0.25 + 0.4 * speck);
+  }
+  if (max(heaped, bank) > 0.3 + 0.4 * speck) {
+    glyph = grain < 0.5 ? '%' : grain < 0.75 ? '&' : grain < 0.9 ? '8' : ';';
+    ink = mix(deep, pale, heaped > 0.5 ? 0.1 + 0.9 * lit * lit + 0.15 * speck : 0.5 + 0.4 * speck);
+  }
+  mark(glyph, clear(ink));
+}
+`;
 
 export const markVertex = (stamps: number) => /* glsl */ `#version 300 es
 precision highp float;
@@ -413,7 +630,7 @@ void main() {
   int code = int(a_shape.z + 0.5), kind = int(a_shape.x + 0.5), variant = int(a_shape.w + 0.5);
   int shape = code & 7;
   if (u_from == ${From.lines})
-    shape = kind == ${classId('barrier')} ? ${Mark.fence} : kind == ${classId('path')} ? ${Mark.path} : kind == ${classId('water_stream')} ? ${Mark.stream} : ${RoadShape.corner};
+    shape = kind == ${classId('barrier')} ? ${Mark.fence} : kind == ${classId('path')} ? ${Mark.path} : kind == ${classId('water_stream')} || (kind == ${classId('water_river')} && variant == ${RiverPart.brook}) ? ${Mark.stream} : ${RoadShape.corner};
   else if (u_from == ${From.points}) {
     // Statues are the first stamp, then the furniture by its variant, with gates in a gap of theirs.
     if (kind == ${classId('monument')}) variant = 0;
@@ -429,9 +646,9 @@ void main() {
   v_ends = vec4(a, b);
   v_half = shape == ${Mark.stamp} ? vec2(u_from == ${From.points} ? 0.0 : a_shape.y) : a_shape.xy * (shape > ${Mark.stamp} ? 1.0 : u_perMeter);
   v_paint = a_paint;
-  v_stamp = ivec3(0);
+  v_stamp = ivec3(shape == ${Mark.stream} ? variant : 0, 0, 0);
   v_press = vec2(0.0);
-  if (shape == ${RoadShape.corner} || (shape >= ${Mark.arm} && shape != ${Mark.stamp} && u_box.x > ${float(NEAR)} * u_perMeter)) return;
+  if (shape == ${RoadShape.corner} || (shape >= ${Mark.arm} && shape != ${Mark.stamp} && shape != ${Mark.palay} && u_box.x > ${float(NEAR)} * u_perMeter)) return;
   vec2 to;
   int moves = shape == ${Mark.stamp} ? int(a_paint.y + 0.5) : ${Moves.none}, look = 0;
   bool swings = moves == ${Moves.flies} || moves == ${Moves.glows} || (shape == ${Mark.string} && kind < ${Hung.warm});
@@ -453,6 +670,7 @@ void main() {
     float span = length(b - a), wide = 0.0, past = length(u_box);
     vec2 dir = span > 0.0 ? (b - a) / span : vec2(1.0, 0.0);
     if (shape <= ${RoadShape.arrow}) wide = max(v_half.x, v_half.y);
+    if (shape == ${Mark.palay}) wide = ${float(PALAY.reach)} * u_perMeter;
     if (shape == ${RoadShape.rail}) wide = ${float(GAUGE)} * u_perMeter + past;
     wide += past;
     if (shape == ${RoadShape.carriageway}) past = wide += ${float(BAY[1])} * u_perMeter;
@@ -476,10 +694,12 @@ in vec2 v_press;
 uniform float u_time;
 uniform sampler2D u_stamps;    // color, and which character; past 128, its own light
 uniform vec3 u_flags[3];       // the season's colors
-${cellHashGlsl}
+uniform float u_river;         // how high the rivers stand, and the color of their water
+uniform vec4 u_riverTone;
+${cellHashGlsl}${siltGlsl}
 // How many characters from the one that point is in, to this one.
 ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor((at + u_offset) / u_box)); }
-// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
+${palayGlsl}// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
 int drawn = -1;
 vec3 inked = vec3(0.0);
 void mark(int glyph, vec3 ink) {
@@ -502,7 +722,7 @@ void draw(vec2 mid) {
   }
   // Under roofs and trees there is nothing of the street to see.
   int made = madeAt(mid);
-  if (made == ${Ground.none} && (shape < ${Mark.wire} || v_half.y == 0.0)) discard;
+  if (made == ${Ground.none} && (shape < ${Mark.wire} || shape == ${Mark.palay} || v_half.y == 0.0)) discard;
   vec2 a = v_ends.xy, b = v_ends.zw;
   float span = length(b - a), meters = u_box.x / u_perMeter;
   vec2 dir = span > 0.0 ? (b - a) / span : vec2(1.0, 0.0), n = vec2(-dir.y, dir.x);
@@ -529,7 +749,11 @@ void draw(vec2 mid) {
   int other = stroke(
     beside ? abs(y) - (street ? lane : gauge) : bars || street ? (fract((bars ? y : s) / step_) - 0.5) * step_ : x - 0.5 * span,
     beside ? up : bars ? n : dir);
-  if (street) {
+  if (shape == ${Mark.palay}) {
+    // It keeps off the kerb beside it, and off the water.
+    if (d > -0.4 * pace || made == ${Ground.water}) discard;
+    palay(x, y, span, dir, n, pace, next);
+  } else if (street) {
     if (2.0 * wide < (steep ? 1.8 : 1.4) * pace) {
       // An alley as narrow as a character is one line, which its next stretch carries on.
       if (!along || side > wide + 0.7 * pace || d > wide + 2.0) discard;
@@ -604,7 +828,14 @@ void draw(vec2 mid) {
     // A post every fifth step.
     mark(fract(x * max(abs(dir.x) / u_box.x, abs(dir.y) / u_box.y) / 5.0) < 0.2 ? '+' : line, clear(vec3(0.66, 0.55, 0.4)));
   else if (shape == ${Mark.path}) mark(steep ? ':' : '.', quiet(vec3(0.72, 0.62, 0.48), 4.0));
-  else if (shape == ${Mark.stream}) mark('~', clear(vec3(0.3, 0.7, 0.95)));
+  else if (shape == ${Mark.stream}) {
+    // A river that is only a line on the map runs between its gravel when it is low, and under the
+    // streets that cross it. Where it stands at its banks it is water like any other, with no mark.
+    bool river = v_stamp.x == ${RiverPart.brook};
+    if (river && (u_river == 0.0 || d > 0.0 || made == ${Ground.street})) discard;
+    if (river && float(cellHash(site()) & 255u) < -${float(BROOK_GRAVEL * 255)} * u_river) mark(':', quiet(vec3(0.82, 0.7, 0.52), 3.0));
+    else mark('~', clear(mix(vec3(0.3, 0.7, 0.95), u_riverTone.rgb, river && silty(site(), u_riverTone.a) ? 0.85 : 0.0)));
+  }
   else if (shape == ${Mark.wire}) {
     // A wire gives way to the kerb it crosses, and to one it runs beside.
     vec2 on_ = dir * 4.0 * u_box.x;

@@ -1,30 +1,22 @@
 /**
- * The trees' CPU side: which looks a city's trees take, where they stand, and the pass that takes the
- * cells' crowns out of the scene again once trees draw themselves (drawings/trees.ts). Part of the
- * surfaces' module (surfaces.ts), so it is outside the startup download; until then, and from
- * afar, the cells draw the crowns.
+ * The trees' CPU side: where they stand, and the pass that takes the cells' crowns out of the scene
+ * again once trees draw themselves (drawings/trees.ts). Part of the surfaces' module (surfaces.ts),
+ * so it is outside the startup download; until then, and from afar, the cells draw the crowns.
  */
 import { bindFrame } from './scene';
-import { TREE_LOOKS, type TreeMix } from '@atlas/shared';
-import { classId, MAX_CLASSES } from './classes';
+import { Stuff, STUFFS } from './characters';
+import { classId, MAX_CLASSES, renderClasses } from './classes';
 import { setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 import type { Grid, GridPlacement, View } from './grid';
 import { optionalProgram } from './optional-programs';
-import { sunVector, type FrameLighting } from './passes';
+import { sunVector, type FrameLighting, type Weather } from './passes';
 import type { Sun } from './life/sun';
 import type { ProgramInfo } from './program-info';
 import { COVERS, groundFills, roadPlace, type RoadLayers } from './roads';
 import { ROAD_LOOK, RoadCover } from './shaders/roads';
 import { clearFragment, clearVertex, Grow } from './shaders/trees';
-
-/** How common each look is among trees the map gives no kind, unless the city's pack says. */
-export const TREE_MIX: TreeMix = {
-  dome: 5,
-  spreading: 3,
-  layered: 2,
-  flowering: 1.5,
-};
+import { speciesUniforms, type CityTrees } from './species';
 
 /**
  * Mapped woods have no trees of their own: how far apart to draw them, m and least
@@ -39,6 +31,19 @@ const WOODED = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
 export const BUSHES = { apart: 4, from: [7, 11] } as const;
 export const OPEN = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
   Number(id === 0 || ['grass', 'park', 'planting'].some((name) => id === classId(name))),
+);
+/** Where petals lie: on all ground that is not water. A roof is no ground (`crownOver`). */
+const FLOORS: readonly number[] = [
+  Stuff.earth,
+  Stuff.grass,
+  Stuff.road,
+  Stuff.lane,
+  Stuff.paving,
+  Stuff.crop,
+  Stuff.roof,
+];
+export const FLOOR = Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
+  Number(FLOORS.includes(STUFFS[renderClasses[id - 1]!] ?? Stuff.earth)),
 );
 
 /**
@@ -81,15 +86,6 @@ export function lattice(
 /** Trees are at least this many CSS px across from their trunk. */
 const LEAST = 2.5;
 
-/** A mix as the shader reads it: up to which share of the dice each look goes. */
-export function lookShares(mix: TreeMix = TREE_MIX): number[] {
-  const weights = TREE_LOOKS.map((look) => mix[look] ?? 0);
-  const total = weights.reduce((sum, w) => sum + w, 0);
-  if (!(total > 0)) return lookShares();
-  let sum = 0;
-  return weights.map((w) => (sum += w) / total);
-}
-
 /** What a crown goes under: buildings and markers, but not its own trunk's sign. */
 let over: Int32Array | undefined;
 export const crownOver = (): Int32Array =>
@@ -109,8 +105,9 @@ export type StandFrame = {
   grid: Grid;
   placement: GridPlacement;
   layers: RoadLayers;
-  /** `lookShares` of the city's mix. */
-  looks: readonly number[];
+  /** Which trees the city has (species.ts); and the time of its year, or as without one. */
+  species: CityTrees;
+  weather?: Pick<Weather, 'year'>;
   lighting: FrameLighting;
 };
 
@@ -123,7 +120,7 @@ export function treeStands(
   programs: Programs,
   program: ProgramInfo,
   targets: CellTargets,
-  { view, grid, placement, layers, looks, lighting }: StandFrame,
+  { view, grid, placement, layers, species, weather, lighting }: StandFrame,
 ) {
   const { u_meterOrigin: origin, u_meterStep: step } = lighting;
   const perMeter = step[0] > 0 ? view.cellDev.w / step[0] : 1;
@@ -159,7 +156,7 @@ export function treeStands(
   return {
     uniforms: {
       u_least: LEAST * view.dpr,
-      u_mix: looks,
+      ...speciesUniforms(species, weather?.year),
       u_perMeter: perMeter,
       u_baseClass: targets.subBase.classTex,
       u_shift: [grid.shiftX, grid.shiftY],

@@ -1,4 +1,4 @@
-import { placeLampSupports, type LitLine } from '@atlas/shared';
+import { localMetricProjection, placeLampSupports, type LitLine } from '@atlas/shared';
 /**
  * Night lights (SPEC.md §4 "Life layer"), packed into the light texture the glyph pass lights for
  * the time of day (shaders/glyph.ts):
@@ -12,7 +12,7 @@ import { placeLampSupports, type LitLine } from '@atlas/shared';
  * Pure, so it can be unit-tested.
  */
 import type { TilePoint } from '../raster/geometry';
-import { BEAM, BULB, CANDLE, FLOOD, SHOP, STREETLIGHT, TORCH } from './config';
+import { BEAM, BULB, CANDLE, FLOOD, LANTERN, SHOP, STREETLIGHT, TORCH } from './config';
 import { random } from './random';
 import type { VisibleAgent } from './simulate';
 import { VEHICLES, type CraftType } from './vehicles';
@@ -610,8 +610,9 @@ function packCone(
 /**
  * The candles people carry (config.ts `CANDLE`), each a small flickering pool, over the light
  * texels: a crowd of them runs together into a river of light. Vendors' carts carry a bulb
- * (config.ts `BULB`). `cellsPerMeter` sizes them (the view's scale at its center). Returns how
- * many were lit.
+ * (config.ts `BULB`), and a boat that fishes at night a lamp (config.ts `LANTERN`), whose light is
+ * white, lies on the water and holds still, as a floodlight's does. `cellsPerMeter` sizes them (the
+ * view's scale at its center). Returns how many were lit.
  */
 export function packCandles(
   out: Uint8Array,
@@ -625,6 +626,10 @@ export function packCandles(
   let lit = 0;
   const bulb = Math.max(1, BULB.radius * cellsPerMeter);
   agents.forEach((agent, i) => {
+    if (agent.lantern) {
+      if (packLantern(out, grid, agent, agent.lantern, clocks)) lit++;
+      return;
+    }
     const cart = agent.kind === 'person' && agent.vehicle === 'cart';
     const peddler = agent.kind === 'person' ? (agent.peddler?.lamp ?? 0) : 0;
     if (!agent.candle && !cart && !peddler) return;
@@ -660,6 +665,25 @@ export function packCandles(
     lit++;
   });
   return lit;
+}
+
+/** A boat's lamp, where it hangs, as round on the ground as it is; at least a cell and a half. */
+function packLantern(
+  out: Uint8Array,
+  grid: LightGrid,
+  { lng, lat, ahead = [lng, lat], drawSeed = 0 }: VisibleAgent,
+  { ahead: far, glow }: NonNullable<VisibleAgent['lantern']>,
+  clocks?: (cell: number, token: number) => void,
+): boolean {
+  if (glow <= 0) return false;
+  const at: [number, number] = [lng + (ahead[0] - lng) * far, lat + (ahead[1] - lat) * far];
+  const [cx, cy] = grid.toCell(...at);
+  const [ex, ny] = grid.toCell(...localMetricProjection(at).from([LANTERN.radius, LANTERN.radius]));
+  const [rx, ry] = [Math.max(1.5, Math.abs(ex - cx)), Math.max(1.5, Math.abs(ny - cy))];
+  if (cx < -rx || cy < -ry || cx > grid.cols + rx || cy > grid.rows + ry) return false;
+  const g = lightByte(LampState.flood, drawSeed);
+  pool(out, grid, cx, cy, rx, ry, LANTERN.strength * glow, g, clocks);
+  return true;
 }
 
 /**

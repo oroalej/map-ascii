@@ -1,5 +1,5 @@
 /**
- * Where the swallows gather at sunset (flock.ts), the round they fly there, and the shape of their
+ * Where the swallows gather at sunset (swallows.ts), the round they fly there, and the shape of their
  * flock. The place and the round follow from the tile alone and the shape from the shared time, so
  * all who look at a flock see it alike. Which of two homes close together has one may depend on the
  * way a visitor came (`homesIn`).

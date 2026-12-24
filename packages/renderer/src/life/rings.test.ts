@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { letters } from '../shaders/drawings';
-import { DROPS, dropAt, LEAPS, leapAt, ringGlsl, ringPart, RINGS } from './rings';
+import { DROPS, dropAt, eachOfRing, LEAPS, leapAt, ringGlsl, ringPart, RINGS } from './rings';
 
 /** A ring as it shows, row by row. */
 const drawn = (radius: number, columns: number, rows: number) =>
@@ -20,6 +20,18 @@ it('opens a ring from a dot through whole characters', () => {
   // Inside a narrow one is its own hollow, inside a wide one what it opened over.
   expect(ringPart(0, 0, 1)).toBe(' ');
   expect(ringPart(0, 0, 2)).toBeNull();
+});
+
+it('goes over all of a ring, as far on one side as on the other', () => {
+  for (const radius of [0.4, 1, 2, 3.6, 6]) {
+    const all = new Map<string, string>();
+    eachOfRing(radius, (part, dx, dy) => all.set(`${dx},${dy}`, part));
+    expect(all.size).toBeGreaterThan(0);
+    for (const at of all.keys()) {
+      const [dx, dy] = at.split(',').map(Number) as [number, number];
+      expect(all.has(`${-dx},${dy}`) && all.has(`${dx},${-dy}`), `${radius}: ${at}`).toBe(true);
+    }
+  }
 });
 
 it('lands drops here and there, more of them the harder it rains, and none in the dry', () => {

@@ -20,7 +20,14 @@ import {
   linkLines,
   linkMarks,
 } from './drawings/streets';
-import { drawBeds, drawLeaves, drawTrees, linkBeds, linkTrees } from './drawings/trees';
+import {
+  drawBeds,
+  drawFarPetals,
+  drawLeaves,
+  drawTrees,
+  linkBeds,
+  linkTrees,
+} from './drawings/trees';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { linking } from './optional-programs';
@@ -37,9 +44,11 @@ export { treesReady } from './drawings/trees';
 const GROUND: readonly Drawing[] = [
   drawStreets,
   drawBeds,
+  (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   drawFog,
   drawRoofs,
   drawFarStreets,
+  drawFarPetals,
   drawFurniture,
   drawLeaves,
 ];

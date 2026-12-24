@@ -13,6 +13,7 @@ import { headwear } from '../life/headwear';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
+import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import { themeUniforms } from '../theme-uniforms';
@@ -21,7 +22,7 @@ import type { LiveTouch, Pen } from '../touch/touches';
 import { drawMoving, linkAgents, printMoving } from './agents';
 import type { DrawingFrame } from './frame';
 import { GLIDES } from './glide';
-import { Role } from './stamps';
+import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
 
 const raster = vi.hoisted(() => ({
   current: null as null | { crowd: { cells: object[] } },
@@ -34,7 +35,17 @@ vi.mock('../gpu', async (load) => ({
 vi.mock('../passes', () => ({ lifeCellBits: [], lifeRaster: () => raster.current }));
 
 const STRIDE = 13;
-type Instance = { col: number; row: number; cols: number; rows: number; flags: number };
+/** `hidden`: some of its characters are behind somebody else. */
+type Instance = {
+  col: number;
+  row: number;
+  cols: number;
+  rows: number;
+  /** 0xRRGGBB each. */
+  colors: number[];
+  flags: number;
+  hidden: boolean;
+};
 let drawn: Instance[][];
 /** Where on the sheet the first one's drawing is. */
 let stampsAt: number[] = [];
@@ -51,8 +62,10 @@ const gl = new Proxy(
               stampsAt = [...data.subarray(2, 4)];
               drawn.push(
                 Array.from({ length: data.length / STRIDE }, (_, i) => {
-                  const [col, row, , , cols, rows, , , , flags] = data.subarray(i * STRIDE);
-                  return { col, row, cols, rows, flags } as Instance;
+                  const at = data.subarray(i * STRIDE);
+                  const [col, row, , , cols, rows, , , , flags, , , behind] = at;
+                  const colors = [...at.subarray(6, 9)];
+                  return { col, row, cols, rows, colors, flags, hidden: behind! >= 0 } as Instance;
                 }),
               );
             }
@@ -1206,6 +1219,47 @@ it('slides whoever is in the hand and the stars of the dizzy, and leaves what a 
   expect(all.map(({ flags }) => !!(flags & CellBit.bird))).toEqual([false, false, true]);
 });
 
+it('draws a small drawing of a touch in one piece, once for all that look the same', () => {
+  const leaf = { key: 'leaf', art: vi.fn((): Art => [['(#)', 'lpd']]) };
+  const touch = (x: number, bare?: boolean): LiveTouch => ({
+    ...{ id: 1, at: at(x, 0), age: 0, seconds: 1, layer: 'water' },
+    draw: ({ art }) => art(bare ? { ...leaf, bare } : leaf, 0, 0, [0x40a050]),
+  });
+  stamps.length = 0;
+  const shown = draw(frameOf([], {}, { touches: [touch(0), touch(4, true)] }));
+  expect(leaf.art).toHaveBeenCalledTimes(1);
+  expect(stamps).toHaveLength(1);
+  // With a margin all round, which one that is bare leaves to the ground.
+  expect(shown.map(({ cols, rows }) => [cols, rows])).toEqual([[5, 3], [5, 3]]); // prettier-ignore
+  expect(shown.map(({ flags }) => flags)).toEqual([CellBit.boat, CellBit.boat | Flag.bare]);
+});
+
+it('slides what drifts by itself, in one piece, and lets boats and people go over what lies low', () => {
+  glide();
+  const whole = ({ col, row }: Instance) => Number.isInteger(col) && Number.isInteger(row);
+  const touch = (over: Partial<LiveTouch>): LiveTouch => ({
+    ...{ id: 1, at: at(0.31, 0.13), age: 0, seconds: 1, layer: 'water', under: true },
+    draw({ mark }) {
+      mark('(', 0, 0, 0xffffff);
+      mark(')', 1, 0, 0xffffff);
+    },
+    ...over,
+  });
+  const boat = agent(0.31, 0.13, { kind: 'boat', vehicle: 'baroto', paint: 3 });
+  const isBoat = ({ cols }: Instance) => cols > 3;
+  const drifts = draw(frameOf([boat], {}, { touches: [touch({ glides: true })] }));
+  expect(drifts.map(isBoat)).toEqual([false, false, true]);
+  expect(drifts.map(whole)).toEqual([false, false, false]);
+  expect(drifts[1]!.col - drifts[0]!.col).toBe(1);
+  expect(drifts[1]!.row).toBe(drifts[0]!.row);
+  // What stays keeps to the ground's characters, under the boat or over it.
+  for (const under of [true, false]) {
+    const stays = draw(frameOf([boat], {}, { touches: [touch({ under })] }));
+    expect(stays.map(whole)).toEqual([true, true, false]);
+    expect(stays.map(({ hidden }) => hidden)).toEqual([false, false, !under]);
+  }
+});
+
 it('has whoever hangs in the hand kick, and a vehicle swing', () => {
   const swings = (over: Partial<VisibleAgent>) => {
     programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
@@ -1255,4 +1309,177 @@ it('has a cat and a dog that are petted lie and tremble', () => {
     expect(looks(pet, 1, 100)).toHaveLength(2);
     expect(looks(pet, 0)).not.toEqual(looks({ ...pet, rest: 'lie' }, 0));
   }
+});
+
+/** What a drawing on the sheet is made of: its characters, but for blank ones, and their roles. */
+const madeOf = (stamp: string) => {
+  const cells = stamp.split(',').map(Number);
+  return cells.flatMap((code, i) =>
+    i & 1 || cells[i + 1]! <= Role.clear ? [] : [[LETTERS[code]!, cells[i + 1]!] as const],
+  );
+};
+/** The same of a drawing by hand. */
+const artOf = (art: Art, turn = 0) =>
+  String(artStamp(art, turn).cells.map((code, i, cells) => (i & 1 || !cells[i + 1] ? code : letter(String.fromCharCode(code))))); // prettier-ignore
+const OWN = figuresOf<'pole' | 'crate'>(
+  'test',
+  `
+$ pole
+==== : pppp
+-
+= : p
+= : a
+-
+=  : p 
+ = :  c
+$ crate
+### : pac
+`,
+);
+
+it('draws whoever has figures of their own from those alone, each in its colors and its place', () => {
+  const drawn = [
+    { figure: OWN.crate, colors: [0x112233, 0x445566, 0x778899] },
+    { figure: OWN.pole, colors: [0xa0b0c0], at: [6, 2] },
+    { figure: OWN.crate, colors: [0x010203, 0x040506], at: [-4, -3], bare: true },
+  ] as const;
+  const meters = metersPerCssPx(camera);
+  for (const degrees of [0, 90, 200]) {
+    // People aboard, a paint and a load are all for those who have none.
+    const one = heads(degrees, { kind: 'person', vehicle: undefined, paint: 5, drawn, ...person() }); // prettier-ignore
+    const frame = frameOf([one]);
+    const drew = draw(frame);
+    // With nobody else beside them.
+    const shown = drawn.flatMap(({ colors }) => drew.filter((one) => one.colors[0] === colors[0]));
+    expect(shown).toHaveLength(drew.length);
+    expect(shown.map(({ colors }) => colors)).toEqual([
+      [0x112233, 0x445566, 0x778899],
+      [0xa0b0c0, 0xa0b0c0, 0xa0b0c0],
+      [0x010203, 0x040506, 0x010203],
+    ]);
+    expect(shown.map(({ flags }) => !!(flags & Flag.bare))).toEqual([false, false, true]);
+    expect(shown.every(({ flags }) => flags & Flag.whole)).toBe(true);
+    const [first, ...others] = shown.map(({ col, row, cols, rows }) => [col + cols / 2, row + rows / 2]); // prettier-ignore
+    const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180)) as [number, number]; // prettier-ignore
+    others.forEach((middle, i) => {
+      const [ahead, right] = [drawn[1], drawn[2]][i]!.at;
+      const off = [ahead * cos - right * sin, ahead * sin + right * cos];
+      // To the character.
+      off.forEach(
+        (m, axis) =>
+        expect(Math.abs(middle[axis]! - first![axis]! - m / meters / frame.box[axis]!)).toBeLessThanOrEqual(1), // prettier-ignore
+      );
+    });
+  }
+});
+
+it('draws the figures of one of them from the lowest to the top, where they lie on each other', () => {
+  const colors = [5, 3, 8, 1];
+  // A little further back each: enough of every one still shows.
+  const drawn = colors.map((color, i) => ({
+    figure: OWN.crate,
+    colors: [color] as const,
+    at: [-i * 0.6, 0] as const,
+    bare: true as const,
+  }));
+  const shown = draw(frameOf([agent(0, 0, { drawn })]));
+  expect(shown.map(({ colors: [paint] }) => paint)).toEqual(colors);
+});
+
+it('turns a figure that comes with a scene the way its owner heads, and takes its steps', () => {
+  const pole = (degrees: number, step?: number) => {
+    const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180));
+    const colors = [1] as const;
+    return looks({ ahead: at(cos!, sin!), side: at(-sin!, cos!), drawn: [{ figure: OWN.pole, colors, ...(step !== undefined && { step }) }] }, 0)[0]!; // prettier-ignore
+  };
+  const [arts] = OWN.pole.sizes as [Art[]];
+  expect([0, 270, 315].map((degrees) => pole(degrees))).toEqual(arts.map((art) => artOf(art)));
+  // The other way round it is mirrored, and further steps than there are start over.
+  expect(pole(180)).toBe(artOf(arts[0]!, 1));
+  expect(pole(90)).toBe(artOf(arts[1]!, 2));
+  expect(pole(0, 7)).toBe(pole(0));
+  // A bird in the fields is one too.
+  const bird = { kind: 'bird', bird: { species: 'maya', pose: 0 }, drawn: [{ figure: OWN.crate, colors: [7] }] } as const; // prettier-ignore
+  expect(above(frameOf([agent(0, 0, bird)])).map(({ colors }) => colors)).toEqual([[7, 7, 7]]);
+});
+
+it('lays what somebody carries for their work over them, walking and waiting', () => {
+  const { rake, wide } = figuresOf<'rake' | 'wide'>(
+    'test',
+    `
+$ rake
+;     : a    
+-
+  ;   :   a  
+      :      
+      :      
+-
+;     : a    
+$ wide
+^           ^ : a           a
+`,
+  );
+  const walks = (wears?: PersonLook['wears'], flap = 0) =>
+    looks({ ...person({ flap, ...(wears && { wears }) }), inspectionId: 73004 }, 0)[0]!;
+  const marks = (stamp: string, glyph: string) =>
+    madeOf(stamp).filter(([character]) => character === glyph).length;
+  const plain = walks();
+  expect(marks(plain, ';') + marks(plain, '^')).toBe(0);
+  for (const flap of [0, 1, 2, 3]) {
+    const [bare, over] = [walks(undefined, flap), walks([rake], flap)];
+    expect(marks(over, ';')).toBe(1);
+    // All else of them is as it was, but what it lies on.
+    expect(madeOf(bare).length - madeOf(over).length).toBeLessThanOrEqual(1);
+  }
+  // Two of them, one much wider than whoever has it on.
+  const both = walks([rake, wide]);
+  expect([marks(both, ';'), marks(both, '^')]).toEqual([1, 2]);
+  expect(draw(frameOf([agent(0, 0, person({ wears: [rake, wide] }))]))).toHaveLength(1);
+  // Whoever waits still has it, whatever their hands do.
+  const waits = looks({ ...person({ wears: [rake] }), inspectionId: 73005 }, 20, 100);
+  expect(waits.length).toBeGreaterThan(1);
+  for (const stamp of waits) expect(marks(stamp, ';')).toBe(1);
+  // From further away than there is a drawing of it, nothing of it is left.
+  const [near, far] = [21, 18].map((zoom) => {
+    programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
+    draw(frameOf([agent(0, 0, person({ wears: [rake] }))], { camera: { ...camera, zoom } }));
+    return marks(stamps.at(-1)!, ';');
+  });
+  expect([near, far]).toEqual([1, 0]);
+});
+
+it('has a farmer out in a straw hat always, and never with a bag, a backpack or a phone', () => {
+  const STRAW = 0xf0c040;
+  /** What of that is on any of so many, who walk or have waited a while. */
+  const on = (kind: PersonLook['kind']) => {
+    const seen = { hats: 0, bags: 0, packs: 0, phones: 0, all: 0 };
+    for (let i = 0; i < 60; i++) {
+      const one = { ...person({ kind }), inspectionId: 74000 + i };
+      const [{ colors }] = draw(frameOf([agent(0, 0, one)])) as [Instance];
+      const made = [...looks(one, 0), ...(i < 12 ? looks(one, 8, 100) : [])];
+      for (const stamp of made) {
+        const marks = madeOf(stamp);
+        const has = (glyph: string, role: number) => marks.some(([is, as]) => is === glyph && as === role); // prettier-ignore
+        seen.all++;
+        seen.hats += +(has('O', Role.crown) && colors[2] === STRAW);
+        seen.bags += +has('&', Role.accent);
+        seen.packs += +(has('[', Role.accent) || has(']', Role.accent));
+        seen.phones += +has('#', Role.glass);
+      }
+    }
+    return seen;
+  };
+  const [others, farmers] = [on(undefined), on('farmer')];
+  expect(farmers).toEqual({ hats: farmers.all, bags: 0, packs: 0, phones: 0, all: farmers.all });
+  // Of anyone else some have each.
+  for (const some of [others.hats, others.bags, others.packs, others.phones]) {
+    expect(some).toBeGreaterThan(0);
+    expect(some).toBeLessThan(others.all);
+  }
+  for (let who = 0; who < 500; who++)
+    for (const figure of ['adult', 'child', 'head-tray'] as const)
+      expect(headwear(figure, 'farmer', who)).toBe('straw');
+  // From above it is the hat that shows, round their head.
+  expect(ARTS.hat[0]![0]).toEqual([['O', 'c']]);
+  expect(layered([ARTS.adult[0]![0]!, ARTS.hat[0]![0]!])[1]![0][2]).toBe('O');
 });

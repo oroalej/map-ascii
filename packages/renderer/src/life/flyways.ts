@@ -1,8 +1,8 @@
 /**
  * Birds' daily commute (SPEC.md §4): skeins of egrets to their roost at dusk and out at dawn, bats out
- * at dusk and home before dawn. Like the harvest's actors (life/field-life.ts), they are stateless
- * functions of a shared time and a hash: no random stream advances for them, every visitor sees the
- * same at the same moment, and nothing here can move an existing agent.
+ * at dusk and home before dawn. They are stateless functions of a shared time and a hash: no random
+ * stream advances for them, every visitor sees the same at the same moment, and nothing here can move
+ * an existing agent.
  */
 import { minutesOf, type FlywayConfig, type FlywaySpecies } from '@atlas/shared';
 import { BIRD_SPECIES, BirdPose } from './birds';

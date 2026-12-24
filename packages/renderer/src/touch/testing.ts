@@ -7,6 +7,7 @@ import type { Pen, Touch, TouchScene } from './touches';
 const LETTERS: Record<string, readonly [GroundKind | undefined, RenderClass]> = {
   t: ['crown', 'tree_crown'],
   w: ['water', 'water_river'],
+  m: ['bed', 'river_bed'],
   g: ['grass', 'grass'],
   f: ['grass', 'farmland'],
   '#': ['building', 'building'],
@@ -14,7 +15,7 @@ const LETTERS: Record<string, readonly [GroundKind | undefined, RenderClass]> = 
 };
 
 /**
- * Ground from a drawing of it, a letter to a meter: `t`ree, `w`ater, `g`rass, `f`ield, `#` house, `.`
+ * Ground from a drawing of it, a letter to a meter: `t`ree, `w`ater, `m`ud, `g`rass, `f`ield, `#` house, `.`
  * street, read from its middle.
  */
 export function patchFrom(rows: readonly string[]): Patch {
@@ -40,6 +41,7 @@ export function groundFrom(rows: readonly string[], feature: Partial<FeatureInfo
     at: [123.19, 13.62],
     feature: { id: 'osm:way/1', class: classAt(0, 0)!, height: 4, ...feature },
     kindAt,
+    classAt,
     sameAt: (east, south) => kindAt(east, south) === kind,
     readAt,
   };
@@ -61,7 +63,7 @@ export const sceneOf = (more: Partial<TouchScene> = {}): TouchScene => ({
 });
 
 export type Mark = { glyph: string; across: number; down: number; color: number; glows: boolean };
-/** What of `touches` is drawn at an age; a bird is a `v`. */
+/** What of `touches` is drawn at an age, a character each; a bird is a `v`. */
 export function marksAt(touches: readonly Touch[], age: number, pen: Partial<Pen> = {}): Mark[] {
   const marks: Mark[] = [];
   for (const { draw, seconds } of touches)
@@ -81,6 +83,23 @@ export function marksAt(touches: readonly Touch[], age: number, pen: Partial<Pen
             color: 0,
             glows: false,
           }),
+        // As drawings/agents.ts lays it out: in its first color but for what is in another.
+        art({ art }, across, down, [paint, accent = paint, crown = paint]) {
+          const rows = art();
+          rows.forEach(([glyphs, roles], row) =>
+            [...roles].forEach((role, col) => {
+              if (role === ' ') return;
+              const color = 'au'.includes(role) ? accent : role === 'c' ? crown : paint;
+              marks.push({
+                glyph: glyphs[col]!,
+                across: Math.round(across + (1 - roles.length) / 2) + col,
+                down: Math.round(down + (1 - rows.length) / 2) + row,
+                color,
+                glows: false,
+              });
+            }),
+          );
+        },
         ...pen,
       });
   return marks;

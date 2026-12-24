@@ -1,0 +1,240 @@
+/**
+ * Which of a city's kinds of tree (the pack's `climate.trees.kinds`) each tree is, and how it stands
+ * today: in flower, bare or turned. All of it comes from the tree's seed, so whatever draws it, casts
+ * its shadow or shakes it agrees: in GLSL here for the shaders (`speciesGlsl`), and as functions for
+ * the legend (in-view.ts) and the taps (touch/tree.ts). Part of the surfaces' module.
+ */
+import { MOST_TREE_SPECIES, TREE_LOOKS, type ClimateConfig, type TreeMix } from '@atlas/shared';
+import type { LngLatBounds } from './life/procession';
+import { EVERGREEN, TURN, turned, turnedGlsl, type KindNow, type YearNow } from './life/year';
+import { lngLatToTile } from './raster/tile-space';
+import { TREE_STRIDE } from './raster/tree-records';
+import type { TileId } from './tiles';
+
+/** How common each look is among trees the map gives no kind, unless the city's pack says. */
+export const TREE_MIX: TreeMix = {
+  dome: 5,
+  spreading: 3,
+  layered: 2,
+  flowering: 1.5,
+};
+
+/** A mix as the shader reads it: up to which share of the dice each look goes. */
+export function lookShares(mix: TreeMix = TREE_MIX): number[] {
+  const weights = TREE_LOOKS.map((look) => mix[look] ?? 0);
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  if (!(total > 0)) return lookShares();
+  let sum = 0;
+  return weights.map((w) => (sum += w) / total);
+}
+
+export type TreeKind = {
+  name: string;
+  /** Its part of a look's dice: the number of the look, and how far into its own share, 0–1. */
+  from: number;
+  to: number;
+  /** Colors, 0xRRGGBB; and how thickly its petals lie, 0–1. */
+  flowers: number | undefined;
+  carpet: number;
+  turning: number | undefined;
+};
+/** Which looks a city's trees take (`lookShares`), and of which kinds they are. */
+export type CityTrees = { looks: readonly number[]; kinds: readonly TreeKind[] };
+
+export function cityTrees(trees?: ClimateConfig['trees']): CityTrees {
+  const taken = TREE_LOOKS.map(() => 0);
+  const hex = (color?: string) => (color ? parseInt(color.slice(1), 16) : undefined);
+  return {
+    looks: lookShares(trees?.mix),
+    kinds: (trees?.kinds ?? []).map(({ name, look, share, flowers, turning }) => {
+      const at = TREE_LOOKS.indexOf(look);
+      const from = at + taken[at]!;
+      taken[at]! += share;
+      return {
+        name,
+        from,
+        to: at + Math.min(1, taken[at]!),
+        flowers: hex(flowers?.color),
+        carpet: flowers?.carpet ?? 0,
+        turning: hex(turning?.color),
+      };
+    }),
+  };
+}
+
+/** How differently one kind's trees go through its year, and from how little left they are bare. */
+const APART = 4;
+export const BARE = 0.45;
+const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+
+/** For shaders: the looks and the kinds, and how each kind stands today (`speciesUniforms`). */
+export const speciesGlsl = /* glsl */ `
+uniform float u_mix[6];                // up to which share of the dice each look goes
+uniform vec4 u_species[${MOST_TREE_SPECIES}];             // each kind's part of its look's dice; how many are in flower; their leaves
+uniform vec4 u_dyes[${MOST_TREE_SPECIES}];                // its flowers' color, and what its leaves turn; how many have; its petals
+${turnedGlsl}
+// A tree's look and, or -1, its kind: by the low dice of its seed, unless the map says what it is.
+// Blossom and palms are rarer in the woods than in town, and so are the kinds. A mapped broadleaf
+// is any of the leafy looks; one whose dice say palm or conifer takes another, and is of no kind.
+ivec2 treeLook(uint seed, int mapped, bool wood) {
+  float dice = float(seed & 1023u) / 1024.0, from = 0.0;
+  int look = 0;
+  for (int i = 0; i < 5; i++)
+    if (dice >= u_mix[i]) { look = i + 1; from = u_mix[i]; }
+  float into = min((dice - from) / max(u_mix[look] - from, 0.0001), 0.9999);
+  if (wood && look > 2 && (seed >> 10u & 3u) > 0u) look = int(seed >> 12u & 1u);
+  if (mapped == 1) look = 4;
+  else if (mapped == 2) look = 5;
+  else if (mapped == 3 && look > 3) return ivec2(int(seed >> 10u & 1u), -1);
+  if (wood && (seed >> 14u & 3u) > 0u) return ivec2(look, -1);
+  float at = float(look) + into;
+  int kind = -1;
+  for (int i = 0; i < ${MOST_TREE_SPECIES}; i++) if (at >= u_species[i].x && at < u_species[i].y) kind = i;
+  return ivec2(look, kind);
+}
+float ownShare(float share, float dice) { return clamp(share + ${float(APART)} * (dice - 0.5) * share * (1.0 - share), 0.0, 1.0); }
+// How a tree of a kind stands today, 0-1 each: in flower, its leaves, those that have turned, and the
+// petals under it. Each has its own time.
+vec4 treeNow(int kind, uint seed) {
+  if (kind < 0) return vec4(0.0, 1.0, 0.0, 0.0);
+  float own = float(seed >> 14u & 1023u) / 1023.0;
+  float bloom = turned(u_species[kind].z, own);
+  return vec4(bloom, ownShare(u_species[kind].w, own), ownShare(u_dyes[kind].z, 1.0 - own), bloom * u_dyes[kind].w);
+}
+vec3 dyeOf(float hex) {
+  int c = int(hex);
+  return vec3(c >> 16, c >> 8 & 255, c & 255) / 255.0;
+}
+`;
+
+const nowOf = (year: YearNow, kind: number): KindNow =>
+  year.kinds[kind] ?? { flowers: 0, leaves: 1, turning: 0 };
+
+/** What `speciesGlsl` asks for. Slots without a kind match no tree. */
+export function speciesUniforms({ looks, kinds }: CityTrees, year: YearNow = EVERGREEN) {
+  const u_species: number[] = [],
+    u_dyes: number[] = [];
+  for (let i = 0; i < MOST_TREE_SPECIES; i++) {
+    const kind = kinds[i];
+    const { flowers, leaves, turning } = nowOf(year, i);
+    u_species.push(...(kind ? [kind.from, kind.to] : [-1, -1]), flowers, leaves);
+    u_dyes.push(kind?.flowers ?? 0, kind?.turning ?? 0, turning, kind?.carpet ?? 0);
+  }
+  return { u_mix: looks, u_species, u_dyes };
+}
+
+/** `treeLook`, for a tree that stands by itself. */
+export function treeLook({ looks, kinds }: CityTrees, seed: number, mapped: number) {
+  const dice = (seed & 1023) / 1024;
+  let look = 0,
+    from = 0;
+  for (let i = 0; i < 5; i++) if (dice >= looks[i]!) [look, from] = [i + 1, looks[i]!];
+  const into = Math.min((dice - from) / Math.max(looks[look]! - from, 0.0001), 0.9999);
+  if (mapped === 1) look = 4;
+  else if (mapped === 2) look = 5;
+  else if (mapped === 3 && look > 3) return { look: (seed >> 10) & 1, kind: -1 };
+  const at = look + into;
+  return { look, kind: kinds.findIndex(({ from, to }) => at >= from && at < to) };
+}
+
+const ownShare = (share: number, dice: number) =>
+  Math.min(1, Math.max(0, share + APART * (dice - 0.5) * share * (1 - share)));
+/** `treeNow`, but for its petals on the ground. */
+export function treeNow(year: YearNow, kind: number, seed: number): KindNow {
+  const { flowers, leaves, turning } = nowOf(year, kind);
+  const own = ((seed >> 14) & 1023) / 1023;
+  return {
+    flowers: turned(flowers, own),
+    leaves: ownShare(leaves, own),
+    turning: ownShare(turning, 1 - own),
+  };
+}
+
+/**
+ * The trees too bare to hide anyone, for the pass that says where the crowns are (shaders/cell.ts):
+ * for each kind, the part of all look dice that is its, and between which of its trees' own dice
+ * neither flowers nor leaves stand. Empty while no kind has any.
+ */
+export function bareTrees({ looks, kinds }: CityTrees, year: YearNow): number[] {
+  const out = kinds.flatMap(({ from, to }, i) => {
+    const { flowers, leaves } = nowOf(year, i);
+    const look = Math.floor(from);
+    const [first, last] = [looks[look - 1] ?? 0, looks[look]!];
+    // Where a tree's own share of leaves (`ownShare`) and of flowers (`turned`) pass `BARE`.
+    const least = flowers * (1 + TURN) - TURN * BARE;
+    const most =
+      leaves >= 1 ? 0 : leaves <= 0 ? 2 : 0.5 + (BARE - leaves) / (APART * leaves * (1 - leaves));
+    return [
+      first + (from - look) * (last - first),
+      first + (to - look) * (last - first),
+      least,
+      most,
+    ];
+  });
+  if (!out.some((most, i) => i % 4 === 3 && most > Math.max(0, out[i - 1]!))) return [];
+  return Array.from({ length: 4 * MOST_TREE_SPECIES }, (_, i) => out[i] ?? 0);
+}
+
+/** A tile with its trees' records, as they were uploaded (raster/tree-records.ts). */
+export type TreeTile = { tile: TileId; mesh: { trees?: { records?: Float32Array } } };
+
+/** From this share of its trees on, a kind is said to be in flower: some always are early or late. */
+const SEASON = 0.2;
+/** Which kinds are in flower somewhere within bounds. */
+export function bloomsWithin(
+  tiles: readonly TreeTile[],
+  [west, south, east, north]: LngLatBounds,
+  city: CityTrees,
+  year: YearNow,
+): TreeKind[] {
+  const left = new Set(city.kinds.keys());
+  for (const i of left)
+    if (city.kinds[i]!.flowers === undefined || nowOf(year, i).flowers < SEASON) left.delete(i);
+  const found = new Set<number>();
+  for (const { tile, mesh } of tiles) {
+    const records = mesh.trees?.records;
+    if (!records || !left.size) continue;
+    const from = lngLatToTile(tile, west, north),
+      to = lngLatToTile(tile, east, south);
+    for (let i = 0; i < records.length && left.size; i += TREE_STRIDE) {
+      const [x, y, r, seed] = [records[i]!, records[i + 1]!, records[i + 2]!, records[i + 4]!];
+      if (x + r < from.x || x - r > to.x || y + r < from.y || y - r > to.y) continue;
+      const { kind } = treeLook(city, seed, records[i + 5]!);
+      if (!left.has(kind) || treeNow(year, kind, seed).flowers < 0.5) continue;
+      left.delete(kind);
+      found.add(kind);
+    }
+  }
+  return city.kinds.filter((_, i) => found.has(i));
+}
+
+/**
+ * The tree over a place: its seed, and, if it is of one of the city's kinds, how that stands. The
+ * trees of a mapped wood have no records, so of those it only says whether the city names kinds.
+ */
+export type TreeThere = { seed: number; named: boolean; kind?: TreeKind; now: KindNow };
+export function treeAt(
+  tiles: readonly TreeTile[],
+  [lng, lat]: readonly [number, number],
+  city: CityTrees,
+  year: YearNow,
+): TreeThere {
+  let there: TreeThere | undefined;
+  for (const { tile, mesh } of tiles) {
+    const { records = [] } = mesh.trees ?? {};
+    const { x, y } = lngLatToTile(tile, lng, lat);
+    // The taller ones come last, and are over the others.
+    for (let i = records.length - TREE_STRIDE; i >= 0 && !there; i -= TREE_STRIDE) {
+      if (Math.hypot(records[i]! - x, records[i + 1]! - y) > 1.15 * records[i + 2]!) continue;
+      const seed = records[i + 4]!;
+      const { kind } = treeLook(city, seed, records[i + 5]!);
+      there = {
+        seed,
+        named: city.kinds.length > 0,
+        kind: city.kinds[kind],
+        now: treeNow(year, kind, seed),
+      };
+    }
+  }
+  return there ?? { seed: 0, named: city.kinds.length > 0, now: nowOf(year, -1) };
+}

@@ -3,8 +3,11 @@
  * in single characters over the picture (drawings/agents.ts), which nothing simulates.
  */
 import type { EmojiMood } from '@atlas/shared';
+import type { Art } from '../drawings/stamps';
 import type { FeatureInfo } from '../raster/geometry';
+import type { Dryness } from '../life/patches';
 import type { TapReply } from '../life/tap';
+import type { TreeThere } from '../species';
 import type { WindNow } from '../life/wind';
 import type { TouchedGround } from './ground';
 
@@ -21,7 +24,17 @@ export type Pen = {
   mark: (glyph: string, across: number, down: number, color: number, glows?: boolean) => void;
   /** A small brown bird on the wing, heading so far east and south; `wings` counts their beats. */
   bird: (across: number, down: number, heading: readonly [number, number], wings: number) => void;
+  /** A small drawing in one piece, its middle so far from its place. */
+  art: (drawing: Drawn, across: number, down: number, paints: Paints) => void;
 };
+/**
+ * What `Pen.art` draws. Everything that looks the same has the same `key`, under which it is made
+ * once and kept: a drawing that changes with the zoom says so there. `bare`: it lies right on the
+ * ground, which is not cleared round it.
+ */
+export type Drawn = { key: string; art: () => Art; bare?: boolean };
+/** The first, second and third color of a drawing (drawings/stamps.ts `Role`), 0xRRGGBB. */
+export type Paints = readonly [paint: number, accent?: number, crown?: number];
 
 /**
  * Where its characters show: on water only, on open ground only (both under the trees and whoever
@@ -41,6 +54,13 @@ export type Touch = {
   key?: string;
   /** An emoji bubble over `at`, between two ages, so many characters up. */
   bubble?: { mood: EmojiMood; from: number; to: number; up?: number };
+  /**
+   * It goes over the ground by itself, all in one piece: it slides between the ground's characters as
+   * whoever moves does (drawings/glide.ts), instead of from one to the next.
+   */
+  glides?: boolean;
+  /** It lies under whoever moves, boats too, where the rest of its layer goes over them. */
+  under?: boolean;
 };
 export type LiveTouch = Touch & { id: number; age: number };
 
@@ -53,10 +73,14 @@ export type TouchScene = {
   wind: WindNow | null;
   /** The map shows a year before today's. */
   past: boolean;
+  /** How dry the grass is there. */
+  straw?: Dryness;
   /** A click on it opens its facts. */
   factual: (feature: FeatureInfo) => boolean;
   /** It is one of the city's churches with a bell. */
   rings: (feature: FeatureInfo) => boolean;
+  /** The tree there, by what the map drew it from (species.ts). */
+  tree?: TreeThere | undefined;
   /** Whether a brownout has taken the power there (power/outage.ts). */
   dark: boolean;
   /** How many times the same thing was clicked just before this. */
@@ -67,7 +91,7 @@ export type TouchScene = {
 
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
-  | { kind: 'crown' | 'water' | 'grass' }
+  | { kind: 'crown' | 'water' | 'bed' | 'grass' }
   /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
   | { kind: 'gust'; trees: number; blades: number; again: number }
   /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */

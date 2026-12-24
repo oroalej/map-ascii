@@ -40,8 +40,9 @@ if (process.argv.includes('--interleaved'))
   throw new Error('--interleaved requires --baseline or --control');
 const pack = JSON.parse(
   await readFile(resolve(root, `packages/content/cities/${city}/city.json`), 'utf8'),
-) as { life?: { folklore?: unknown } };
+) as { life?: { folklore?: unknown }; climate?: { rivers?: unknown } };
 const folklore = !!pack.life?.folklore;
+const rivers = !!pack.climate?.rivers;
 const rounds = Number(arg('rounds', '5'));
 if (!Number.isInteger(rounds) || rounds < 1) throw new Error('Invalid round count');
 const sourceHash = await currentSourceHash(root);
@@ -98,7 +99,16 @@ try {
           const registry = createIdRegistry();
           const buildStart = performance.now();
           const tile = new VectorTile(new PbfReader(data));
-          buildTileGeometry(tile.layers, registry, { z, x, y }, header.maxZoom, false, folklore);
+          buildTileGeometry(
+            tile.layers,
+            registry,
+            { z, x, y },
+            header.maxZoom,
+            false,
+            folklore,
+            false,
+            rivers,
+          );
           build.push(performance.now() - buildStart);
         }
         tiles.push({

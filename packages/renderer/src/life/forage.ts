@@ -5,6 +5,7 @@ import { complete } from './cooperate';
 import { inTile, type LifeGeometry } from './geometry';
 import { PolygonIndex, segmentBody, type Point, type Polygon } from './occupancy';
 import { between } from './random';
+import { edgeShift } from './river-level';
 import { prepareRoadTerrainSteps, transformPolygon, type RoadAccess } from './terrain';
 
 export type ForageSpec = {
@@ -60,6 +61,8 @@ export type ForageTerrain = {
   shores: readonly Shore[];
   shoreIndex: ShoreIndex;
   roads: RoadAccess;
+  /** Of the rivers, whose edge goes with the year (`LifeGeometry.banks`). */
+  banks?: Float32Array;
 };
 type Segment = { a: Point; b: Point };
 type Shore = Segment & { wetLeft: boolean };
@@ -268,7 +271,7 @@ export function* prepareForageTerrainSteps(
   const shoreIndex = new ShoreIndex(shores);
   for (let i = 0; i < shores.length; i++) yield* shoreIndex.addSteps(i);
   const roads = (yield* prepareRoadTerrainSteps(geo, perMeter)).access;
-  const terrain = { blocked, water, membership, shores, shoreIndex, roads };
+  const terrain = { blocked, water, membership, shores, shoreIndex, roads, banks: geo.banks };
   variants.set(perMeter, terrain);
   return terrain;
 }
@@ -280,24 +283,60 @@ function nearestFraction(p: Point, a: Point, b: Point): number {
   return Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
 }
 
-/** Signed metres; Infinity outside the requested radius, including deep water. */
-export function shoreDistance(p: Point, terrain: ForageTerrain, radius = Infinity): number {
-  let squared = Infinity;
+/** The nearest place on a shore, and how far off it is squared. */
+function nearestShore(p: Point, terrain: ForageTerrain, radius: number) {
+  const nearest = { x: p.x, y: p.y, squared: Infinity };
   const ids = Number.isFinite(radius)
     ? terrain.shoreIndex.nearby(p.x - radius, p.y - radius, p.x + radius, p.y + radius)
     : terrain.shores.keys();
   for (const id of ids) {
     const { a, b } = terrain.shores[id]!;
     const t = nearestFraction(p, a, b);
-    const dx = p.x - (a.x + t * (b.x - a.x)),
-      dy = p.y - (a.y + t * (b.y - a.y));
-    squared = Math.min(squared, dx * dx + dy * dy);
+    const x = a.x + t * (b.x - a.x),
+      y = a.y + t * (b.y - a.y);
+    const squared = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (squared < nearest.squared) Object.assign(nearest, { x, y, squared });
   }
-  const distance = Math.sqrt(squared);
+  return nearest;
+}
+
+/** Signed metres; Infinity outside the requested radius, including deep water. */
+export function shoreDistance(p: Point, terrain: ForageTerrain, radius = Infinity): number {
+  const distance = Math.sqrt(nearestShore(p, terrain, radius).squared);
   if (!Number.isFinite(distance) || distance > radius) return Infinity;
   return terrain.membership.contains(p) ? -distance : distance;
 }
 
+/** How far from its mapped banks a river's edge can go, m, and how much of that along each meter. */
+const SHIFT = { most: 55, slope: 0.6 } as const;
+/** How far into the river the water's edge is from a place on its mapped bank or `off` it, m. */
+const shifted = (
+  { x, y }: Point,
+  { banks }: ForageTerrain,
+  perMeter: number,
+  river: number,
+  off = 0,
+) =>
+  river && banks
+    ? edgeShift(banks, x * perMeter, y * perMeter, river, (off + 1) * perMeter) / perMeter
+    : 0;
+/** `shoreDistance` from the water's edge as high as the rivers stand now (life/river-level.ts). */
+function edgeDistance(
+  p: Point,
+  terrain: ForageTerrain,
+  radius: number,
+  perMeter: number,
+  river: number,
+): number {
+  if (!river || !terrain.banks?.length) return shoreDistance(p, terrain, radius);
+  const mapped = shoreDistance(p, terrain, radius + SHIFT.most);
+  if (!Number.isFinite(mapped)) return mapped;
+  // A pond's shore stays where it is: only a bank as near as that shore is the river's own.
+  const distance = mapped + shifted(p, terrain, perMeter, river, Math.abs(mapped));
+  return Math.abs(distance) > radius ? Infinity : distance;
+}
+
+/** `river` is how high the rivers stand (life/year.ts): birds of the water's edge go with it. */
 export function forageable(
   species: BirdSpecies,
   habitat: Habitat,
@@ -305,9 +344,10 @@ export function forageable(
   y: number,
   terrain: ForageTerrain,
   perMeter: number,
+  river = 0,
 ): boolean {
   const p = { x, y };
-  return forageMovement(species, habitat, p, p, terrain, perMeter);
+  return forageMovement(species, habitat, p, p, terrain, perMeter, river);
 }
 
 /** Certify once at target selection; interpolation then needs no terrain queries. */
@@ -318,6 +358,7 @@ export function forageMovement(
   to: Point,
   terrain: ForageTerrain,
   perMeter: number,
+  river = 0,
 ): boolean {
   const spec = FORAGE_SPECIES[species];
   if (!spec || !inTile(from) || !inTile(to)) return false;
@@ -330,12 +371,14 @@ export function forageMovement(
   if (terrain.blocked.hits(bodies) || !terrain.roads.allows(bodies, false)) return false;
   if (habitat === Habitat.water && spec.edge) {
     const radius = Math.max(spec.edge.wet, spec.edge.dry);
-    const d0 = shoreDistance(a, terrain, radius),
-      d1 = length === 0 ? d0 : shoreDistance(b, terrain, radius);
+    const d0 = edgeDistance(a, terrain, radius, perMeter, river),
+      d1 = length === 0 ? d0 : edgeDistance(b, terrain, radius, perMeter, river);
     if (d0 < -spec.edge.wet || d0 > spec.edge.dry || d1 < -spec.edge.wet || d1 > spec.edge.dry)
       return false;
-    // Signed distance is 1-Lipschitz. These bounds certify the whole straight segment.
-    return (d0 + d1 - length) / 2 >= -spec.edge.wet && (d0 + d1 + length) / 2 <= spec.edge.dry;
+    // Signed distance is 1-Lipschitz, and from an edge that slants a little more. These bounds
+    // certify the whole straight segment.
+    const most = river ? length * (1 + SHIFT.slope) : length;
+    return (d0 + d1 - most) / 2 >= -spec.edge.wet && (d0 + d1 + most) / 2 <= spec.edge.dry;
   }
   return !terrain.water.hits(bodies);
 }
@@ -347,8 +390,9 @@ export function forageSpot(
   terrain: ForageTerrain,
   perMeter: number,
   rng: () => number,
-  ok = (p: Point) => forageable(species, habitat, p.x, p.y, terrain, perMeter),
+  ok = (p: Point) => forageable(species, habitat, p.x, p.y, terrain, perMeter, river),
   preferred?: Point,
+  river = 0,
 ): Point | undefined {
   const spec = FORAGE_SPECIES[species];
   if (!spec) return;
@@ -364,11 +408,11 @@ export function forageSpot(
           ),
         ]
           .map((id) => {
-            const { a, b } = terrain.shores[id]!;
+            const { a, b, wetLeft } = terrain.shores[id]!;
             const t = nearestFraction(p, a, b);
             const x = a.x + t * (b.x - a.x),
               y = a.y + t * (b.y - a.y);
-            return { id, x, y, a, b, distance: Math.hypot(x - p.x, y - p.y) };
+            return { id, x, y, a, b, wetLeft, distance: Math.hypot(x - p.x, y - p.y) };
           })
           .filter((bank) => bank.distance <= FORAGE.reach)
           .sort((a, b) => a.distance - b.distance || a.id - b.id)
@@ -382,7 +426,8 @@ export function forageSpot(
       const dx = bank.b.x - bank.a.x,
         dy = bank.b.y - bank.a.y,
         length = Math.hypot(dx, dy);
-      const nudge = i === 0 ? 0 : (rng() - 0.5) * 2 * spec.edge!.wet;
+      const into = shifted(bank, terrain, perMeter, river) * (bank.wetLeft ? 1 : -1);
+      const nudge = into + (i === 0 ? 0 : (rng() - 0.5) * 2 * spec.edge!.wet);
       candidate = {
         x: (bank.x - (dy / length) * nudge) * perMeter,
         y: (bank.y + (dx / length) * nudge) * perMeter,
@@ -407,6 +452,7 @@ export function forageOffsets(
   terrain: ForageTerrain,
   perMeter: number,
   rng: () => number,
+  river = 0,
 ): () => Point | undefined {
   const spec = FORAGE_SPECIES[species];
   if (!spec) return () => undefined;
@@ -416,7 +462,9 @@ export function forageOffsets(
       const radius = Math.sqrt(rng()) * spec.patch * perMeter;
       return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
     };
-  const p = metric(origin, perMeter);
+  // Where the water has drawn back, the mapped bank is some way off.
+  const centre = metric(origin, perMeter);
+  const p = river ? nearestShore(centre, terrain, SHIFT.most) : centre;
   const banks = [
     ...terrain.shoreIndex.nearby(
       p.x - spec.patch,
@@ -442,10 +490,14 @@ export function forageOffsets(
     if (!banks.length) return;
     const { bank, dx, dy, length, lo, hi } = banks[Math.floor(rng() * banks.length)]!;
     const t = lo + (hi - lo) * rng();
-    const nudge = between(rng, [-spec.edge!.dry, spec.edge!.wet]) * (bank.wetLeft ? 1 : -1);
+    const x = bank.a.x + dx * t,
+      y = bank.a.y + dy * t;
+    const into = shifted({ x, y }, terrain, perMeter, river);
+    const nudge =
+      (into + between(rng, [-spec.edge!.dry, spec.edge!.wet])) * (bank.wetLeft ? 1 : -1);
     return {
-      x: (bank.a.x + dx * t - (dy / length) * nudge) * perMeter - origin.x,
-      y: (bank.a.y + dy * t + (dx / length) * nudge) * perMeter - origin.y,
+      x: (x - (dy / length) * nudge) * perMeter - origin.x,
+      y: (y + (dx / length) * nudge) * perMeter - origin.y,
     };
   };
 }

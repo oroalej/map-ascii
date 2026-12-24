@@ -8,7 +8,7 @@ import { EXTENT } from './raster/tile-space';
 import { WALL_STRIDE, wallRecords } from './raster/wall-records';
 import type { RoadLayers } from './roads';
 import { castPass, shadowFall, SHADOWS, shadowPass, shadowStrength } from './shadows';
-import { lookShares } from './trees';
+import { cityTrees } from './species';
 
 const at = (x: number, y: number) => ({ x, y });
 const square = [at(100, 100), at(200, 100), at(200, 200), at(100, 200)];
@@ -97,7 +97,22 @@ const setup = () => {
       region: [],
       tiles: [{ tile: { z: 16, x: 55_247, y: 30_252 }, mesh }],
     }) as unknown as RoadLayers;
-  const frame = (v: View, l: RoadLayers, sun: Sun | null) => {
+  const species = cityTrees({
+    mix: { spreading: 1 },
+    source: 'test',
+    kinds: [
+      {
+        name: 'Fire tree',
+        source: 'test',
+        look: 'spreading',
+        share: 0.5,
+        leaves: [1, 1, 0.5, 0.1, 0.5, 1, 1, 1, 1, 1, 1, 1],
+      },
+    ],
+  });
+  const weather = (leaves = 1) =>
+    ({ rain: 0, year: { dry: 0, river: 0, kinds: [{ flowers: 0, leaves, turning: 0 }] } }) as unknown as Weather; // prettier-ignore
+  const frame = (v: View, l: RoadLayers, sun: Sun | null, leaves?: number) => {
     const placement = placeGrid(v, v.cellDev, targets.cols, targets.rows);
     const lighting = { u_meterOrigin: [0, 0], u_meterStep: [0.4, 0.7] } as unknown as FrameLighting;
     return {
@@ -105,7 +120,8 @@ const setup = () => {
       grid: placement.grid,
       placement,
       layers: l,
-      looks: lookShares(),
+      species,
+      weather: weather(leaves),
       sun,
       lighting,
     };
@@ -115,9 +131,9 @@ const setup = () => {
 
 it('draws what is cast again only when the view, the tiles, the size or the sun change', () => {
   const { spies, gl, leaves, programs, program, targets, layers, frame } = setup();
-  const pass = (v: View, l: RoadLayers, sun: Sun | null) => {
+  const pass = (v: View, l: RoadLayers, sun: Sun | null, leaves?: number) => {
     spies.draw.mockClear();
-    castPass(gl, programs, program, targets, frame(v, l, sun));
+    castPass(gl, programs, program, targets, frame(v, l, sun, leaves));
     return spies.draw.mock.calls.map((call) => call[3] as number);
   };
   const first = layers();
@@ -130,6 +146,8 @@ it('draws what is cast again only when the view, the tiles, the size or the sun 
   expect(pass(view(), first, { azimuth: 121, altitude: 30 })).toEqual([7, 3]);
   expect(pass(view(123.1901), first, { azimuth: 121, altitude: 30 })).toEqual([7, 3]);
   expect(pass(view(123.1901), layers(), { azimuth: 121, altitude: 30 })).toEqual([7, 3]);
+  // Trees that lose their leaves cast less.
+  expect(pass(view(123.1901), first, { azimuth: 121, altitude: 30 }, 0.3)).toEqual([7, 3]);
   // At night only the walls' feet are left.
   expect(pass(view(), first, null)).toEqual([7]);
   spies.freed.mockClear();
@@ -143,7 +161,6 @@ it('multiplies the frame, and draws nothing before it comes in', () => {
   const rest = {
     ...frame(view(), layers(), { azimuth: 120, altitude: 30 }),
     time: 0,
-    weather: { rain: 0 } as Weather,
     onDark: true,
     trees: true,
   };

@@ -41,6 +41,16 @@ export function ringPart(dx: number, dy: number, radius: number): string | null 
   return x < 0.5 * y ? '-' : dy < 0 ? '.' : "'";
 }
 
+/** Goes over the characters of a ring, by how many columns and rows from its middle each is. */
+export function eachOfRing(radius: number, mark: (part: string, dx: number, dy: number) => void) {
+  const [cols, rows] = [Math.ceil(radius), Math.ceil(radius / RINGS.aspect)];
+  for (let dy = -rows; dy <= rows; dy++)
+    for (let dx = -cols; dx <= cols; dx++) {
+      const part = ringPart(dx, dy, radius);
+      if (part) mark(part, dx, dy);
+    }
+}
+
 /** Where this character is from what happened last in its block, and how long ago that was, s. */
 export type Happened = { dx: number; dy: number; age: number; hash: number };
 
