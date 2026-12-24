@@ -168,6 +168,7 @@ import {
 import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
 import { stepWetness, type Wetness } from './life/rain';
+import { eventGroundAllows, groundForRoute } from './life/ground-events';
 import {
   showerAt,
   showerChance,
@@ -1603,6 +1604,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   ): WildScene => {
     const perPx = metersPerCssPx(camera) / dpr;
     const [wide, tall] = asciiBox(camera.zoom, dpr);
+    const crowd = drawnLife?.throngRun;
+    const event = crowd && processions.find(({ id }) => id === crowd.id);
+    const ground = event && groundForRoute(event);
     return {
       clock: lifePause.time,
       time: sharedTime(),
@@ -1620,7 +1624,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       minutes: cityMinutes,
       rain: wetness?.rain ?? currentRain(),
       wet: wetness?.wet ?? 0,
+      showers,
+      front: rollingGust(performance.now()),
+      crowded: ground && ((at) => eventGroundAllows(ground, [[...at]])),
       crowd: knobs.crowd,
+      past: inPast(),
+      quiet: !!playbill.story?.quiet,
     };
   };
   /** The frame's agents with those of the fields after them, and then the wild ones. */

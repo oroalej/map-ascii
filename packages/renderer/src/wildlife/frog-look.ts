@@ -3,7 +3,7 @@
  * body between two folded hind legs, `{&&}`, and in front two golden eyes. It stands clear of the
  * ground's own characters, as everyone does (drawings/stamps.ts), so nobody takes it for a plant.
  */
-import { ringPart, RINGS } from '../life/rings';
+import { eachOfRing, RINGS } from '../life/rings';
 import { easeOut, faded } from '../touch/ink';
 import type { Pen } from '../touch/touches';
 
@@ -168,12 +168,7 @@ export function drawRing(
   const [across, down] = [east / wide, south / tall];
   const radius = 0.7 + (reach - 0.7) * easeOut(t, 1.5);
   const color = faded(RIPPLE, Math.floor(t * 3));
-  const [cols, rows] = [Math.ceil(radius), Math.ceil(radius / RINGS.aspect)];
-  for (let dy = -rows; dy <= rows; dy++)
-    for (let dx = -cols; dx <= cols; dx++) {
-      const part = ringPart(dx, dy, radius);
-      if (part) mark(part, across + dx, down + dy, color);
-    }
+  eachOfRing(radius, (part, dx, dy) => mark(part, across + dx, down + dy, color));
   if (age >= RING.splash) return;
   // Drops fly off all round.
   const off = 1 + 6 * age;

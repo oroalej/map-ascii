@@ -228,6 +228,15 @@ it('swerves round the cursor and back on its way', () => {
   expect(shy.still).toBe(0);
 });
 
+it('is not shooed by a click from before it was cleared', () => {
+  const [calm, poked] = [new Bats(), new Bats()];
+  const [bat] = seen(calm, scene(12)).values();
+  poked.poke(from([bat!.x, bat!.y]));
+  for (const bats of [calm, poked]) bats.clear();
+  for (let at = 12; at < 13; at += 1 / 30)
+    expect(seen(poked, scene(at))).toEqual(seen(calm, scene(at)));
+});
+
 it('is shooed by a wave however quick it is, and by a click', () => {
   const i = Math.round((roost.wheel + 50) / ROOST.step) * 2;
   const [x, y] = [roost.way[i]!, roost.way[i + 1]!];

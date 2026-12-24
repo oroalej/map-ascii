@@ -204,12 +204,36 @@ const PET_RATES: Partial<Record<NonNullable<VisibleAgent['rest']>, number>> = {
 };
 /** Wings down, half way, up and half way again. */
 const WINGS = [0, 1, 2, 1];
+/**
+ * Bodies and heads of a flock that is fed (wildlife/flock.ts): blues and grays with a green or violet
+ * sheen on their necks, and a white or a brown one among them.
+ */
+const PLUMES = [
+  [0x6a8fe0, 0x48dca0],
+  [0x5877cc, 0xbd96ff],
+  [0x8aa6e4, 0x48dca0],
+  [0x6086d4, 0x5fd8d0],
+  [0x7c98d8, 0xbd96ff],
+  [0x6a8fe0, 0x5fd8d0],
+  [0xf4f4ec, 0xffe9d0],
+  [0xc07848, 0xf0c49c],
+] as const;
 /** Those that have a way of their own of standing around. */
 const SITS: Partial<Record<BirdSpecies, FigureName>> = {
   pigeon: 'pigeon-sits',
   egret: 'egret-sits',
   duck: 'duck-sits',
 };
+/**
+ * A carabao that lies in the water or the mud (figures/animals.ts `carabao-bath`): its wet coat, browner
+ * than that of one that walks, so it is not the light on the water, and its horns. And the steps in which
+ * it looks to its left and to its right: in a mirror each is the other.
+ */
+const BATH = {
+  coat: 0x6e665f,
+  horns: 0xcfc4a8,
+} as const;
+const LOOKS = [3, 4];
 const RIDER = { species: 'egret', pose: BirdPose.perched } as const;
 /** Steps a second of an egret that walks, and drawings of a bat, or a bird that beats its wings hard. */
 const STALK = 2.4,
@@ -706,6 +730,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   let spin = 0;
   /** In the visitor's gust (life/blown.ts): how far through its flight their hat is; they hold on. */
   let hatAt: number | undefined, braced: boolean | undefined;
+  /** What whoever fishes from a boat does (`VisibleAgent.fishes`). */
+  let fishes: number | undefined;
   /**
    * One drawn by hand, turned the way it heads, or as `turn` says; `step` picks among its steps, and
    * `worn` (`WORN`) goes over it.
@@ -808,13 +834,14 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       if (hat === 'straw' && load !== WORN['head-tray']) worn |= WORN.hat;
     }
     if (kind === 'worker') worn |= WORN.bag;
-    else if (!load && !seated && !aboard && kind !== 'farmer')
+    else if (!load && !seated && !aboard && fishes === undefined && kind !== 'farmer')
       worn |= pack < (child ? 0.3 : 0.1) ? WORN.backpack : !child && pack < 0.25 ? WORN.bag : 0;
 
     let drawn: FigureName = child ? 'child' : seated || aboard ? name : 'adult',
       step = aboard ? stroke : flap;
     const waits = rest > WAITS;
-    if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
+    if (fishes !== undefined) [drawn, step] = ['fisher', fishes];
+    else if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
     else if (braced) {
       drawn = child ? 'child-idle' : 'idle';
       step = load ? 0 : HOLDS_ON;
@@ -874,9 +901,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       const [px, py] = [x + rx * right - fx * back, y + ry * right - fy * back];
       hatAt = agent.hat?.of === i ? agent.hat.at : undefined;
       braced = agent.brace;
+      fishes = agent.fishes;
       person(look, px, py, whoIs(agent, look, i), rest, agent.stroke, false, agent.torch);
     });
-    hatAt = braced = undefined;
+    hatAt = braced = fishes = undefined;
   };
 
   /** What is drawn from figures of its own, from the lowest to the top. */
@@ -995,12 +1023,16 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const at = Math.max(0, BIRD_SPECIES_ORDER.indexOf(species)) * 6;
     const { flap } = BIRD_SPECIES[species];
     // Down to a mark, the margin round an egret would wipe out the animal it goes with, and that
-    // round a bat those it flies with.
-    const { flees, flutters, afoot } = agent.bird ?? {};
+    // round a bat, or a pigeon among others that peck, those it is with. That of an egret that flies
+    // off a back is wider, and would sooner.
+    const { flees, flutters, afoot, head } = agent.bird ?? {};
+    const leaves = species === 'egret' && (flees || flutters);
     const close =
       species === 'bat' ||
-      (species === 'egret' && (pose === BirdPose.perched || flees || flutters));
-    if (close && size > 1) flags |= Flag.bare;
+      head !== undefined ||
+      leaves ||
+      (species === 'egret' && pose === BirdPose.perched);
+    if (close && size > (head === undefined ? +!leaves : -1)) flags |= Flag.bare;
     let name: FigureName = species === 'duck' ? 'pigeon' : species;
     let step: number = pose;
     if (pose === BirdPose.perched) {
@@ -1011,13 +1043,19 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       // An egret draws in its neck at each step, but for one that is carried.
       if (species === 'egret' && !riding && time && restOf(agent, time) < HALT)
         step = beat(agent, STALK) & 1;
+      // From further away it is a mark, and another one with its head down.
+      if (head !== undefined) step = size > 1 ? +(head === 2) : head;
       if (afoot) flags = (flags & ~CellBit.bird) | CellBit.person;
     } else if (time && (species === 'bat' || flutters)) step = WINGS[beat(agent, FLUTTER) & 3]!;
     else if (time && idOf(agent) !== undefined)
       // Between beats it glides, the longer the slower its wings.
       step =
         whim(agent, 0.5) < 0.15 + 0.5 / flap ? 0 : WINGS[beat(agent, Math.min(6, flap * 1.5)) & 3]!;
-    figure(name, step, x, y, vivid(feathers, at), vivid(feathers, at + 3));
+    const [body, neck] =
+      head === undefined
+        ? [vivid(feathers, at), vivid(feathers, at + 3)]
+        : PLUMES[Math.floor(ownOf(idOf(agent), 30) * PLUMES.length)]!;
+    figure(name, step, x, y, body, neck);
   };
 
   const craft = (agent: VisibleAgent, name: CraftType, x: number, y: number) => {
@@ -1071,16 +1109,25 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       // It plods, or stands and swishes its tail.
       if (grazes) step = whim(agent, 1) < 0.4 ? (size ? 1 : 2) : 0;
       else if (name === 'carabao') step = beat(agent, 1.6) & 1;
+      if (agent.bathes !== undefined) {
+        const mirrored = +TURNS[FACINGS]![wayOf(8)]![1]! & 1;
+        const look = LOOKS.indexOf(agent.bathes);
+        step = look >= 0 && mirrored ? LOOKS[1 - look]! : agent.bathes;
+      }
       // Its drawing has a lamp in front only.
       if (size <= LAMPED && hasTurnSignals(name)) {
         flags &= ~(Flag.left | Flag.right);
         if (size <= TAILED) lit = { ...lit, tails: name === 'tricycle' ? 2 : 1 };
       }
       const at = count * STRIDE;
-      figure(byHand, step, x, y, paintOf(paint), accent, rider, crown, 0, size, lit);
-      // An egret on its back, unless it is a single character. One that steps is where the animal is
+      // The mud is right round it; the water stands off, but not so far away that one would clear another.
+      if (agent.bathes !== undefined && (agent.kind !== 'boat' || size > 1)) flags |= Flag.bare;
+      if (agent.bathes !== undefined)
+        figure('carabao-bath', step, x, y, BATH.coat, BATH.horns, 0, BATH.horns);
+      else figure(byHand, step, x, y, paintOf(paint), accent, rider, crown, 0, size, lit);
+      // An egret on its back, unless that is a character or two. One that steps is where the animal is
       // drawn, or the two would step at different times; one that glides keeps to its anchor.
-      if (agent.rider && size < 4 && count * STRIDE > at) {
+      if (agent.rider && size < (agent.bathes === undefined ? 4 : 3) && count * STRIDE > at) {
         const { lng, lat, flap } = agent;
         const { drawSeed, back } = agent.rider;
         const middle = glides
@@ -1166,9 +1213,11 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { vehicle, kind, peddler } = agent;
     flags = held(lifeFocusOf(agent)) | (aloft ? CellBit.bird : 0);
     body = false;
-    // A stall stays where it is as well, with its vendor.
+    // A stall stays where it is as well, with its vendor, and so does an animal in its mud.
+    const stuck = agent.bathes !== undefined && kind !== 'boat';
     standing =
-      !aloft && !!(agent.parked || agent.eventFootprint || agent.line?.layer || vehicle === 'cart');
+      !aloft &&
+      !!(agent.parked || agent.eventFootprint || agent.line?.layer || vehicle === 'cart' || stuck);
     glides = gliding && !standing && GLIDES[gliderOf(agent)];
     followed =
       agent.inspectionId !== undefined && agent.inspectionId === frame.followed?.inspectionId;

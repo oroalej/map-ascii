@@ -63,6 +63,41 @@ it('hears the vehicle that passes, never a street full of engines', () => {
   expect(together(jam)).toBeLessThan(1.05 * one);
 });
 
+it('paddles only where a boat makes way, and hears no steps aboard', () => {
+  const look = { figure: 'adult', paint: 0, lateral: 0, back: 0, flap: 1 } as const;
+  const names = (agents: SoundingAgent[]) => [...crowds(scene({ agents })).keys()].sort();
+  const boat = { ...agent('baroto'), kind: 'boat', known: 'net-fishing' } as const;
+  expect(names([{ ...boat, wake: 0.4 }])).toEqual(['paddle']);
+  for (const still of [boat, { ...boat, wake: 0 }]) expect(names([still])).toEqual([]);
+  const fisher = { ...person({ people: [look], aboard: true }), known: 'net-fishing' } as const;
+  expect(names([boat, fisher])).toEqual(['crowd']);
+});
+
+it('has a carabao that bathes moo now and then, less often than at work, and no more than that', () => {
+  const cow = (over: Partial<SoundingAgent>) =>
+    scene({ agents: [{ ...agent('carabao'), kind: 'person', ...over }] });
+  const moos = (s: Surroundings) => calls(s).find(({ name }) => name === 'moo')?.perMinute ?? 0;
+  for (const kind of ['person', 'boat'] as const) {
+    const bathes = cow({ kind, known: 'bathers' });
+    expect([...crowds(bathes).keys()]).toEqual(['moo']);
+    expect(moos(bathes)).toBeGreaterThan(0);
+    expect(moos(bathes)).toBeLessThan(0.5 * moos(cow({})));
+  }
+});
+
+it('leaves the cooing of a plaza to the pigeons that are seen to', () => {
+  const bird = (species: 'pigeon' | 'duck', over: Partial<SoundingAgent> = {}) =>
+    [
+      ...crowds(
+        scene({ agents: [person({ kind: 'bird', bird: { species, pose: 2 }, ...over })] }),
+      ).keys(),
+    ].join();
+  expect(bird('pigeon', { inspectionId: 3 })).toBe('coo');
+  expect(bird('pigeon', { drawSeed: -3 })).toBe('');
+  // The ducks of a harvested field have nobody else to quack for them.
+  expect(bird('duck', { drawSeed: -3 })).toBe('quack,gabble');
+});
+
 it('needs a crowd for a murmur', () => {
   const people = (n: number) =>
     scene({ agents: Array.from({ length: n }, () => ({ kind: 'person', lng: 0, lat: 0 })) });

@@ -19,7 +19,6 @@ it('flows the way its line runs, whichever side of it one is on', () => {
     [-20, 20],
     [20, -20],
   ] as const) {
-    // prettier-ignore
     const flow = rivers.flowAt(placeAt(60, south), 50)!;
     expect(flow.east).toBeCloseTo(-1, 2);
     expect(flow.south).toBeCloseTo(0, 2);

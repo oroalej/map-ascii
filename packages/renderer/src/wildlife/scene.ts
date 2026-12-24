@@ -4,7 +4,9 @@
  * may as well be someone they play.
  */
 import type { ClassRead, Seen } from '../in-view';
+import type { Cloudburst } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
+import type { CursorGust } from '../life/pointer';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
@@ -37,8 +39,17 @@ export type WildScene = {
   /** How hard it rains, and how wet the streets are, 0-1. */
   rain: number;
   wet: number;
+  /** The visitor's own little clouds, and the front of the gust they made, while there are any. */
+  showers?: readonly Cloudburst[];
+  front?: CursorGust | undefined;
+  /** Whether a place is of the ground that an event's crowd stands on, while there is one. */
+  crowded?: ((at: LngLat) => boolean) | undefined;
   /** The share of a crowd to show (quality.ts `crowd`). */
   crowd: number;
+  /** Whether the map shows a year before its own, which has an everyday life of its own (scenes/). */
+  past?: boolean;
+  /** Whether a story keeps today's city off the map (playbill.ts), and with it all of them. */
+  quiet?: boolean;
 };
 
 /** What one kind of animal adds to a frame. */
@@ -51,7 +62,7 @@ export type Wild = {
   added?: readonly VisibleAgent[];
   /** What is drawn in single characters, over the picture (touch/touches.ts). */
   touches?: readonly LiveTouch[];
-  /** How fast those in the air may go, m/s, if any are. */
+  /** How fast those in the air or on the run may go, m/s, if any are. */
   fastest?: number;
   /** What was heard of them in this frame, once each. */
   cues?: readonly WildCue[];
@@ -79,14 +90,25 @@ export type WildSound =
   | 'sickle'
   | 'quacks'
   | 'sweep';
-/** `id` is whose voice it is. */
-export type WildCue = { kind: WildSound; id: number; lng: number; lat: number };
+/**
+ * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
+ * wherever on the screen it is.
+ */
+export type WildCue = { kind: WildSound; id: number; lng: number; lat: number; asked?: true };
 export type Troop = {
+  /** It is of our own day: in a past year there is none of it. */
+  readonly today?: true;
   update(scene: WildScene): Wild;
   /** The visitor clicked there. */
   poke?(at: LngLat): void;
   clear(): void;
 };
+
+/** Whether the visitor has turned the hour since the last frame, minutes past midnight then and now. */
+export function hourTurned(before: number | undefined, now: number): boolean {
+  const by = Math.abs(now - (before ?? now));
+  return Math.min(by, 24 * 60 - by) > 4;
+}
 
 /** What a frog did, for sound: which one, where, and when (`WildScene.clock`). */
 export type FrogCue = { id: number; lng: number; lat: number; at: number };
