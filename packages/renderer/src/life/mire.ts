@@ -15,6 +15,8 @@ export const MIRE = {
   /** How much there is of that right by the water's edge, and how deep the water stood where it is all, m. */
   thin: 0.55,
   deep: 0.24,
+  /** How much less of it there is beside the streets. */
+  beside: 0.32,
   /** How long it takes to dry pale, s. */
   dries: 170,
   /** Rain at its hardest washes it off so many times faster than it dries. */
@@ -35,8 +37,9 @@ export function stepMire(
   dt: number,
 ): Mire | undefined {
   if (was && level < was.peak) {
-    const age = was.age + dt * (1 + MIRE.washes * rain);
-    if (age < was.peak * FLOOD.drain + MIRE.lasts) return { peak: was.peak, age };
+    const mire = { peak: was.peak, age: was.age + dt * (1 + MIRE.washes * rain) };
+    // The mud in the hollows goes last, or the litter where the water did not stand high.
+    if (bareAt(RISE, mire) < MIRE.lasts || bareAt(MIRE.tide, mire) < MIRE.litter) return mire;
   }
   if (level <= 0) return undefined;
   return was?.peak === level && !was.age ? was : { peak: level, age: 0 };

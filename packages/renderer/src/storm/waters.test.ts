@@ -39,6 +39,17 @@ describe('the water in the low streets', () => {
     waters.step(3600, dry);
     expect(waters.flood).toBeUndefined();
   });
+  it('goes on from what it was after a shorter pause, though the clock knows of no storm', () => {
+    const [waters, watched] = [new Waters(anchor, undefined), new Waters(anchor, undefined)];
+    for (const one of [waters, watched]) run(one, storm, 1);
+    waters.step(120, dry);
+    run(watched, dry, 120);
+    expect(waters.flood?.level).toBe(watched.flood!.level);
+    expect(waters.mire!.age).toBeCloseTo(watched.mire!.age, -1);
+    waters.step(300, dry);
+    expect(waters.flood).toBeUndefined();
+    expect(waters.mire!.peak).toBe(1);
+  });
   it('leaves mud for some minutes, that new rain washes off', () => {
     const waters = new Waters(anchor, undefined);
     run(waters, storm, 1);

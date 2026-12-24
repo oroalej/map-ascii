@@ -354,6 +354,10 @@ void main() {
   vec2 mid = middle();
   int made = madeAt(mid);
   if (made == ${Ground.spot}) made = madeAt(mid + 1.4 * u_cell);
+  // Before any character is left out, as nothing is known of the next one once that has gone: how
+  // deep the water is, and how much deeper it was a character on.
+  float d = inside(mid), puddle = -1.0, flood = floodOn(mid, made, d);
+  vec2 slope = vec2(dFdx(stood), dFdy(stood));
   if (made == ${Ground.none}) discard;
   look(mid);
   int glyph = hung(mid);
@@ -362,18 +366,14 @@ void main() {
     put(glyph, own / max(max(own.r, max(own.g, own.b)), 0.3), seen);
     return;
   }
-  float d = inside(mid);
   vec2 meters = metersAt(mid);
   // What rain stands on: not the soil, which drinks it.
   bool paved = d > 0.0 || made == ${Ground.street} || made == ${Ground.paving} || made == ${Ground.yard} || made == ${Ground.walk} || made == ${Ground.parking};
   bool band = u_box.x > ${float(BAND)} * u_perMeter;
-  // Fewer where a street is a band, which they would cut to pieces.
-  float puddle = -1.0, flood = floodOn(mid, made, d);
-  // How much deeper it was a character on.
-  vec2 slope = vec2(dFdx(stood), dFdy(stood));
   vec2 across = vec2(1.0, 0.0);
   if (flood <= 0.0 && paved && u_wet > 0.0) {
-    // Under a little cloud it stands higher, or a round between two hollows would stay dry.
+    // Under a little cloud it stands higher, or a round between two hollows would stay dry. There are
+    // fewer where a street is a band, which they would cut to pieces.
     float soaked = soakedAt(mid), wet = max(u_wet, soaked);
     if (wet > 0.001) puddle = puddleAt(meters, d > 0.0 ? d / u_perMeter : 1.0, wet) + 0.08 * soaked - (band ? 0.05 : 0.0);
   }
@@ -448,9 +448,11 @@ void main() {
     }
   }
   glyph = flood > 0.0 ? muddy(flood, d > 0.0 || made == ${Ground.street}, band, at, dice, ink) : -1;
-  if (glyph < 0 && u_mire.x > 0.0 && !(d <= 0.0 && made == ${Ground.water})) glyph = miry(stood, slope, d > 0.0 || made == ${Ground.street}, d, across, cellHash(at + 311), patchy, ink);
+  // Under water there is no mud to be seen, but right at its edge.
+  if (glyph < 0 && u_mire.x > 0.0 && flood < ${float(UNDER.shore)} && !(d <= 0.0 && made == ${Ground.water})) glyph = miry(stood, slope, d > 0.0 || made == ${Ground.street}, d, across, cellHash(at + 311), patchy, ink);
   if (glyph >= 0) {
     blades = false;
+    puddle = -1.0;
   } else if (puddle > 0.0) {
     glyph = puddle < 0.03 ? '-' : '~';
     ink = clear(vec3(0.45, 0.58, 0.7));

@@ -38,7 +38,9 @@ const TONES = {
 export const miryGlsl = /* glsl */ `
 // Where a street is a band of characters: -1, or what the mud makes of it, which is thinner in the middle.
 int miryBand(float deep, float d, uint hash, out vec3 ink) {
-  float much = mireAt(deep).x + 0.35 * (1.0 - smoothstep(1.2, 3.0, d / u_perMeter)), dice = float(hash & 255u) / 255.0;
+  float much = mireAt(deep).x, dice = float(hash & 255u) / 255.0;
+  if (much <= 0.0) return -1;
+  much += 0.35 * (1.0 - smoothstep(1.2, 3.0, d / u_perMeter));
   ink = ${TONES.wet} * (0.85 + 0.3 * float((hash >> 8) & 255u) / 255.0);
   return dice > 1.6 * much ? -1 : dice < 0.7 * much ? '%' : ':';
 }
@@ -73,7 +75,7 @@ int miry(float deep, vec2 slope, bool street, float d, vec2 n, uint hash, float 
     much += 0.35 * (1.0 - smoothstep(0.6, 1.5, d / u_perMeter));
     // The wheels take it with them, and leave a little of it between them.
     if (d > 0.0 && rutted(d, n) && dice < 1.1 * smoothstep(${RUTS.worn.map(float).join(', ')}, mire.y)) return -1;
-  } else much -= 0.32;
+  } else much -= ${float(MIRE.beside)};
   if (dice > 1.5 * much) return -1;
   float wet = max(1.0 - mire.y / ${float(MIRE.dries)}, u_wet);
   ink = quiet(mix(${TONES.dry}, ${TONES.wet}, wet), 4.4) * (0.72 + 0.5 * own) * beside;
