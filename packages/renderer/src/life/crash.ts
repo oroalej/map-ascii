@@ -249,6 +249,8 @@ export class Crash {
 
   // Two who bump ---------------------------------------------------------------------------------
 
+  /** How many pairs were sent somewhere by now. */
+  private sent = 0;
   /** Not here, or not now: another street then. */
   private giveUp(spent = false) {
     const { casting } = this;
@@ -303,7 +305,9 @@ export class Crash {
       for (const run of [lead, rear]) if (run) service.cancel(run.id);
       if (casting.pairs >= ACCIDENT.pairs) return this.giveUp(true);
       casting.time = ACCIDENT.casting * casting.pairs;
-      const k = casting.pairs++;
+      casting.pairs++;
+      // Those who were sent there before may still be about.
+      const k = this.sent++;
       const stop: ServiceStop = {
         ...{ at: fence.at, heading: fence.heading, through: true, seconds: 0 },
       };
@@ -329,7 +333,7 @@ export class Crash {
     const along = (run: ServiceRun) => run.mover && street.along(run.mover);
     const [first, second] = [along(lead), along(rear)];
     if (first !== undefined && first > -ACCIDENT.others && rear.mover)
-      casting.passersby ??= new Passersby(service, passages, fence.id, seed);
+      casting.passersby ??= new Passersby(service, passages, `${fence.id}/${this.sent}`, seed);
     // The first one takes its time until the other is right behind it.
     const [ahead, behind] = [service.wayLeft(lead), service.wayLeft(rear)],
       apart = second === undefined || first === undefined ? (behind ?? 0) - (ahead ?? 0) : first - second; // prettier-ignore

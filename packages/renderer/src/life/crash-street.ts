@@ -126,6 +126,11 @@ export class CrashStreet {
     };
   }
 
+  /** The street that way, as an exit (`Street.code`). */
+  code(way: 1 | -1 = 1): number {
+    const { line, dir } = this.place;
+    return line * 2 + (dir * way === 1 ? 0 : 1);
+  }
   /** Whether one drives along it the same way as they did, or against it, and how far on it is by its cursor, m. */
   along(m: Mover, way: 1 | -1 = 1): number | undefined {
     const { life, line, dir, at } = this.place;

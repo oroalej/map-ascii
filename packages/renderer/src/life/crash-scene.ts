@@ -47,6 +47,8 @@ export const SCENE = {
   shy: { waits: 10, goes: 40 },
   /** How long the police and the tow truck may take, s, before everyone helps themselves. */
   patience: { police: 120, truck: 130, other: 25 },
+  /** One that is in the line already gets so much more, and so does one sent after another that got lost. */
+  more: { line: 60, again: 60, times: 2 },
   /** The truck has no siren, m/s. */
   truckPace: 7,
   /**
@@ -576,31 +578,56 @@ export class CrashScene {
       [hx, hy] = fence.heading,
       { craft } = order,
       { length } = VEHICLES[craft],
-      { near, from, to } = SCENE.line,
+      { near: next, from, to } = SCENE.line,
       waved = SCENE.line[order.siren ? 'urgent' : 'waved'];
     const stop: ServiceStop = {
       ...{ at: fence.at, heading: [hx * way, hy * way], through: true, seconds: 0 },
     };
-    const run = world.service.send({
-      ...{ ...rest, id: `${fence.id}/${craft}`, seed },
-      next: ({ made }) => (made ? 'done' : stop),
-    });
-    if (pace !== undefined) run.pace = pace;
-    this.runs.push(run);
-    for (let left = within; left > 0 && !run.over; left -= this.dt) {
+    const { more } = SCENE,
+      stuck: { life?: TileLife | undefined; code?: number }[] = [];
+    const send = () => {
+      const before = [...stuck],
+        times = before.length;
+      const run = world.service.send({
+        ...{ ...rest, id: `${fence.id}/${craft}${times ? `/${times}` : ''}`, seed: seed + times },
+        next: ({ made }) => (made ? 'done' : stop),
+      });
+      if (pace !== undefined) run.pace = pace;
+      // Not past the place on the wrong side first, and not to where the one before it got stuck.
+      run.avoids = ({ life, code }) =>
+        (life === street.place.life && code === street.code(way === 1 ? -1 : 1)) ||
+        before.some((one) => one.life === life && one.code === code);
+      this.runs.push(run);
+      stuck.push({});
+      return run;
+    };
+    let run = send();
+    for (let left = within, waits = 0; left > 0; left -= this.dt) {
       yield;
+      if (run.over === 'lost' && stuck.length < more.times) {
+        left = Math.max(left, more.again);
+        run = send();
+      }
+      if (run.over) break;
       const { mover, life } = run,
         { state } = this;
-      if (!mover || !life || !state || life !== street.place.life) continue;
+      if (!mover || !life) continue;
+      Object.assign(stuck.at(-1)!, { life, code: mover.line * 2 + (mover.dir === 1 ? 0 : 1) });
+      if (!state || life !== street.place.life) continue;
       const place = street.along(mover, way);
       // Those before it in the line are let go first.
-      if (may() && (world.service.wayLeft(run) ?? Infinity) < waved) this.hold(craft, other); // prettier-ignore
+      const near = (world.service.wayLeft(run) ?? Infinity) < waved;
+      if (near && waits < more.line) {
+        waits += this.dt;
+        left += this.dt;
+      }
+      if (may() && near) this.hold(craft, other);
       if (place === undefined) continue;
       const along = place * way,
         stops = -state.stops[mine],
         short = stops - (along + length / 2);
-      const next = ![...this.traffic(way)].some((one) => one.along * way > along && one.along * way < stops); // prettier-ignore
-      if (short > near || !next) continue;
+      const first = ![...this.traffic(way)].some((one) => one.along * way > along && one.along * way < stops); // prettier-ignore
+      if (short > next || !first) continue;
       // It is the next one, and has it for itself then.
       this.hold(craft, may() ? other : side);
       if (!may() || short > from || short < to || state.turn === -way || state.inside[theirs]) continue; // prettier-ignore

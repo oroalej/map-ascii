@@ -83,6 +83,8 @@ export type ServiceRun = {
   pace?: number;
   /** The same: whether it won't go along a street, in the direction it has. */
   shuns?: (street: Street) => boolean;
+  /** The same: whether it goes along a street, in the direction it has, only if all else is far longer. */
+  avoids?: (street: Street) => boolean;
   /**
    * Nothing more comes of this order: it has left for good; it never found a way in, or none to
    * where it was to go; or it was left behind, as the view had moved on or the street was closed.
@@ -174,6 +176,8 @@ export const SERVICE = Object.freeze({
   unseen: 3,
   /** What one counts where somebody has been stuck for so many s: they would only join them. */
   jam: { cost: 8, after: 20 },
+  /** What a street that it would rather not take counts. */
+  avoided: 5,
   /**
    * Out of sight for so long it is gone, s: when it leaves, when it is so far off that nothing moves
    * there, when it drives, and when it stands.
@@ -542,7 +546,7 @@ export class ServiceVehicles {
     const place = search.places.pop();
     if (place && search.open.length < SERVICE.entry.ways) {
       const { life } = place.street,
-        mover = this.driverAt(job, place);
+        mover = this.driverBefore(job, place);
       if (!mover || !this.unseen(life, mover, view)) return;
       const trial: Driving = Object.assign(job, { life, mover });
       search.stop ??= job.order.next(trial);
@@ -590,6 +594,15 @@ export class ServiceVehicles {
     places.sort((a, b) => offs.get(b)! - offs.get(a)!);
   }
 
+  /** One on that place of a street, or a little before it if that is in a corner, where nobody can come in. */
+  private driverBefore(job: Job, { street, at }: Place): Mover | undefined {
+    const { junctionIndex } = street.life;
+    for (let from = at; from >= 0; from -= SERVICE_ROADS.look) {
+      const mover = this.driverAt(job, { street, at: from });
+      if (mover && junctionIndex.canSpawnVehicle(mover)) return mover;
+    }
+    return;
+  }
   /** One on that place of a street, before it is among the traffic. */
   private driverAt(job: Job, { street, at }: Place): Mover | undefined {
     const { craft, paint, id } = job.order,
@@ -938,12 +951,13 @@ export class ServiceVehicles {
     return jams;
   }
   /** Nothing moves far outside the view, so no way leads there; and what a way counts elsewhere. */
-  private near(view: LifeViewContext, { mover, shuns }: Driving) {
+  private near(view: LifeViewContext, { mover, shuns, avoids }: Driving) {
     const jams = this.jammed(mover);
     return ({ street, at }: Place) => {
       const out = this.outside(street.life, this.roads.pointAt(street, this.roads.endOf(street, at)), view); // prettier-ignore
       if (out > SERVICE.outside || shuns?.(street)) return Infinity;
-      return jams.has(street) ? SERVICE.jam.cost : out > 0 ? SERVICE.unseen : 1;
+      const cost = jams.has(street) ? SERVICE.jam.cost : out > 0 ? SERVICE.unseen : 1;
+      return avoids?.(street) ? cost * SERVICE.avoided : cost;
     };
   }
 

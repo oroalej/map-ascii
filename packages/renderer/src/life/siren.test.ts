@@ -81,3 +81,26 @@ it('gets past a car that drives the same way, which pulls aside, and not once it
   );
   expect(aside).toBeGreaterThan(0.3);
 });
+
+it('stays in line behind it where the street has no room for a third one', () => {
+  const t = serviceTown(grid(60, 540, 120, 6), VIEW),
+    run = t.world.service.send({
+      ...round('a', [{ at: at([240, 304]), seconds: Infinity }]),
+      ...{ craft: 'police', siren: true },
+    });
+  t.until(() => !!run.mover, 5);
+  t.until(() => (run.mover!.v ?? 0) > 3 * run.life!.perMeter, 60);
+  const { life, mover } = run as Required<typeof run>;
+  const along = life.alongLine(mover) / life.perMeter + 14 * mover.dir,
+    { line } = mover;
+  const lane = life['offsetOf'](mover),
+    car = t.car(line, along, mover.dir, 5);
+  let off = 0;
+  t.until(
+    () => mover.line !== line || car.line !== line || run.standing !== undefined,
+    60,
+    0.05,
+    () => (off = Math.max(off, Math.abs(life['offsetOf'](mover) - lane))),
+  );
+  expect(off).toBeLessThan(0.4);
+});

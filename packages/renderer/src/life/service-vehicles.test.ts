@@ -592,6 +592,24 @@ describe('one that only drives by', () => {
     expect(thought).toEqual([true, false]);
   });
 
+  it('would rather go another way than along a street that it avoids, but does if there is none', () => {
+    const drive = (streets?: Parameters<typeof town>[0], avoids?: ServiceRun['avoids']) => {
+      const t = town(streets),
+        run = passes(t, 'a');
+      if (avoids) run.avoids = avoids;
+      return { run, names: blocksOf(t, run, () => run.made === 1 || !!run.over) };
+    };
+    const before = drive().names.at(-2)!;
+    const named: ServiceRun['avoids'] = ({ life, code }) => {
+      const p = life.pointAt(code >> 1, life.lineLength(code >> 1) / 2);
+      return nameAt({ x: p.x / life.perMeter, y: p.y / life.perMeter }) === before;
+    };
+    const round = drive(undefined, named);
+    expect([round.run.made, round.names.includes(before)]).toEqual([1, false]);
+    const only = drive([{ id: 'lane', points: [[60, 300], [540, 300]] }], () => true); // prettier-ignore
+    expect(only.run.made).toBe(1);
+  });
+
   it('takes another street from the corner where it can’t get on', () => {
     const t = town(),
       run = passes(t, 'a');

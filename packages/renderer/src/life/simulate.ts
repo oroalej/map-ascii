@@ -1430,6 +1430,14 @@ export class TileLife {
     if (this.scenes.services.has(m)) this.scenes.cutShort(m);
     else if ((m.guardWait ?? 0) >= LANE.yieldAfter) m.roadBackoff ??= POKED.backM;
   }
+  /** Whether one that stops for a siren would do so half in the corner where that waits for it. */
+  private keepsIn(siren: Mover, m: Mover): boolean {
+    const { perMeter: pm } = this;
+    if (siren.line === m.line || (siren.v ?? siren.speed) > 0.3 * pm) return false;
+    const along = this.alongLine(m),
+      from = (m.dir === 1 ? along : this.lineLength(m.line) - along) / pm;
+    return from < VEHICLES[m.vehicle!].length / 2 + EMERGENCY.outOfCornerM;
+  }
   private aside?: StepAside;
   /** Someone standing about at a place steps aside for a while. */
   shoo(g: Gatherer) {
@@ -6513,6 +6521,10 @@ export class TileLife {
         if (m === source || isUrgent(m) || behind <= 0 || behind > EMERGENCY.yieldAheadM) return;
         // Aside is where the street is narrow: everyone goes on in line, and gets the turn at once.
         if (this.narrows?.ahead(source) || this.narrows?.ahead(m)) return;
+        // And so it is, for one that the city has sent, where whoever comes the other way would be in
+        // front of it as it goes by.
+        const { width } = VEHICLES[source.vehicle!];
+        if (source.service && this.roadWidth(m.line) < 2 * EMERGENCY.carM + width) return;
         const old = this.emergencyYielders.get(m);
         if (old && old.behind <= behind) return;
         const bounds = this.roadShiftBounds(m),
@@ -8032,7 +8044,8 @@ export class TileLife {
         speeds[i] = Math.min(speeds[i]!, EMERGENCY.yieldMps * pm);
         if (
           yielding.behind <= EMERGENCY.stopBehindM &&
-          this.emergencyPassFits(yielding.source, m)
+          this.emergencyPassFits(yielding.source, m) &&
+          !this.keepsIn(yielding.source, m)
         ) {
           speeds[i] = 0;
           caps[i] = 0;
