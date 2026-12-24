@@ -876,8 +876,9 @@ export class ServiceVehicles {
   ): { goal: Curb; way: Way } | undefined {
     const { life, mover: m } = job,
       from = this.roads.placeOf(life, m),
-      // What it needs to come over to the curb.
-      room = life.scenes.curbReach(m) + INTERACTIONS.stopPad;
+      // What it needs to come over to the curb, and a little more for one it isn't on its way to yet:
+      // or it would give that up right before it, where it looks again.
+      room = life.scenes.curbReach(m) + (job.goal ? 0 : INTERACTIONS.stopPad);
     const best = ({ street, at }: Place) => {
       const least =
         street === from.street && at === from.at ? Math.max(at, FILLET.maxM) + room : at;

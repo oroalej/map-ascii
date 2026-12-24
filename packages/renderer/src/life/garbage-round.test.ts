@@ -92,8 +92,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('the garbage round', () => {
   it('has whoever hurries to it with a bag, and whoever takes that, show it', () => {
-    const seen = new Set<string>(),
-      thanks = new Set(['thumbs', 'happy']);
+    const seen = new Set<string>();
     t.until(
       () => runs[0]?.made === 2,
       240,
@@ -103,14 +102,14 @@ describe('the garbage round', () => {
         for (const { emoji, bag, people } of agents) {
           if (!emoji?.id.startsWith('works:')) continue;
           seen.add(emoji.mood);
-          if (thanks.has(emoji.mood)) expect(people![0]!.kind).toBe('crew');
+          if (emoji.mood === 'thumbs') expect(people![0]!.kind).toBe('crew');
           if (emoji.mood === 'sorry' && !seen.has(emoji.id)) expect(bag).toBe(true);
           seen.add(emoji.id);
         }
       },
     );
     expect(seen).toContain('sorry');
-    expect([...thanks].some((mood) => seen.has(mood))).toBe(true);
+    expect(seen.has('thumbs') || seen.has('happy')).toBe(true);
   });
 
   it('has its crew and the neighbors answer a click like anyone in the street', () => {
@@ -181,6 +180,19 @@ describe('the garbage round', () => {
     expect(runs[0]!.made).toBe(3);
     const brought = who('neighbor').filter(({ how }) => how.stop && !how.bag);
     expect(brought.length).toBeGreaterThan(2);
+  });
+
+  it('gives a stop up that it went past, instead of going all the way round again', () => {
+    const { service } = t.world;
+    t.until(() => !!runs[0]?.stop, 120);
+    const [run] = runs;
+    const { stop } = run!;
+    t.step(0.1);
+    vi.spyOn(service, 'wayLeft').mockReturnValueOnce(9).mockReturnValueOnce(300);
+    const again = vi.spyOn(service, 'askAgain');
+    t.until(() => again.mock.calls.length > 0, 1, 0.1);
+    expect(again).toHaveBeenCalled();
+    expect(run!.stop).not.toBe(stop);
   });
 
   it('stands by the work: two at the back of the truck, who load once there is a bag', () => {

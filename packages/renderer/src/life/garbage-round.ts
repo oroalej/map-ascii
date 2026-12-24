@@ -34,6 +34,8 @@ export const ROUND = {
   aims: 3,
   onTheWay: 110,
   noWay: 7,
+  /** And once its way there is so much longer than it was, m: it went past. */
+  detour: 60,
   /** When the next one is farther off than this by road, m, it leaves, and comes in again nearer to
    * where it goes on. */
   far: 260,
@@ -159,6 +161,8 @@ type Stop = {
   aimed?: boolean;
   /** How long there has been no way to it, s. */
   noWay: number;
+  /** How near it has been to it on its way, m. */
+  nearest: number;
   neighbors?: Neighbor[] | undefined;
   /** How long they have been expecting it, s; and whether they no longer do. */
   expected: number;
@@ -295,9 +299,13 @@ export class GarbageRound {
     } else if (!stop.told) {
       if (stop.call.doors && !this.knock(stop) && !stop.aimed) truck.wait = ROUND.nobody;
     } else if (run.stop) {
-      stop.noWay = this.world.service.wayLeft(run) === undefined ? stop.noWay + dt : 0;
+      const left = this.world.service.wayLeft(run);
+      stop.noWay = left === undefined ? stop.noWay + dt : 0;
+      stop.nearest = Math.min(stop.nearest, left ?? Infinity);
+      // It went past, and would have to come all the way round again.
+      const past = left !== undefined && left > stop.nearest + ROUND.detour;
       // Nobody else comes out once it is past the hours.
-      if (stop.noWay > ROUND.noWay || !(this.open || stop.neighbors) || nobody(stop)) {
+      if (stop.noWay > ROUND.noWay || past || !(this.open || stop.neighbors) || nobody(stop)) {
         this.skip();
         this.world.service.askAgain(run);
         return;
@@ -320,7 +328,7 @@ export class GarbageRound {
     const corner = { x: x - spot.hx * back, y: y - spot.hy * back };
     return {
       ...{ spot, call: this.world.outings.callOut(spot.life, corner) },
-      ...{ noWay: 0, expected: 0, looks: { x, y }, crew: [], sacks: [] },
+      ...{ noWay: 0, nearest: Infinity, expected: 0, looks: { x, y }, crew: [], sacks: [] },
     };
   }
   /** Heads for a curb in view that isn't on its way as it is, if there is one left. */
