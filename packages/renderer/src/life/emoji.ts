@@ -170,12 +170,20 @@ type Weighted = { mood: EmojiMood; weight: number };
 function selectedSeason(env: Pick<LifeEnv, 'emojiSeasons' | 'season'>) {
   return env.emojiSeasons?.find((season) => season.id === env.season);
 }
+/** What of a season few have in mind while it rains, and how much of it is left then. */
+const DAMPENED: Partial<Record<EmojiMood, number>> = {
+  ...{ fireworks: 0.2, party: 0.3, balloon: 0.2, festive: 0.5, photo: 0.4, star: 0.5 },
+};
+/** The rain and the wind come to mind that much more to those who came out for a season. */
+const SOAKED = 2;
+const isWet = ({ rain }: LifeEnv) => rain >= EMOJI.rainThreshold;
 export function seasonalPool(
   o: Pick<EmojiObservation, 'subject' | 'figure'>,
   env: LifeEnv,
   entries: readonly SeasonEmojiEntry[],
 ): Weighted[] {
   const date = eveningDate(env);
+  const wet = isWet(env);
   return entries.flatMap((e) => {
     if (
       !e.subjects.includes(o.subject) ||
@@ -189,7 +197,8 @@ export function seasonalPool(
       (!date || !e.days.some((d) => d.month === date.month && d.day === date.day))
     )
       return [];
-    return [{ mood: e.mood, weight: e.weight * (e.days && env.date?.preview ? 0.5 : 1) }];
+    const left = (wet && DAMPENED[e.mood]) || 1;
+    return [{ mood: e.mood, weight: e.weight * left * (e.days && env.date?.preview ? 0.5 : 1) }];
   });
 }
 export function ambientPool(
@@ -223,6 +232,7 @@ export function ambientPool(
     return pool;
   }
   const pool = seasonalPool(o, env, entries);
+  const minds = pool.length ? 1.5 * SOAKED : 1.5;
   const add = (mood: EmojiMood, weight = 1.5) => pool.push({ mood, weight });
   const { subject, mover: m, gatherer: g } = o;
   const still = g ? g.pause > 0 || g.behavior === 'sit' : !!o.still;
@@ -249,9 +259,9 @@ export function ambientPool(
     ((subject === 'person' && o.visit?.state !== 'shelter') ||
       (subject === 'driver' && (m?.vehicle === 'motorcycle' || m?.vehicle === 'bicycle')))
   )
-    add('rained');
+    add('rained', minds);
   if (subject === 'person' && (env.windPreset === 'gusty' || env.windPreset === 'storm'))
-    add('windy');
+    add('windy', minds);
   // Of what they might show anyway: so there is no bubble more for it.
   const afoot = subject === 'person' ? (m ?? g) : undefined;
   if (afoot && o.wading && o.wading.afoot(afoot) >= EMOJI.knees) add('tired', 3);

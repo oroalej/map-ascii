@@ -7,11 +7,12 @@ import { isGone } from '../../scenes/people';
 import type { Stage } from '../../scenes/stage';
 import type { FestiveFrame, LngLat } from '../types';
 import type { Shot } from './bursts';
-import { jumpsFor, LANDS } from './family';
+import { cheer, CHEERS, joyOf, jumpsFor, LANDS } from './family';
 import { groundOf, placeOf } from './ground';
 import { litterOf, stall } from './morning';
 import { blank, isUp, one, roomFor } from './people';
 import { fountain, wheel } from './sparks';
+import { brolly, burnsIn, coatOf, isUnder, leaning, shine, steam } from './wet';
 import { rocketOf, ROCKET_LASTS, type Scene } from './street';
 
 /** Nobody is nearer to the middle than this share of the way out. */
@@ -87,7 +88,8 @@ export function rocketsOver({ season, time }: FestiveFrame, level: number, meter
 export function crowds(scene: Scene) {
   const { stage, frame, doings, onto, called } = scene;
   const { time, season, night } = frame;
-  const { crowd, streets, midnight } = doings;
+  const { crowd, streets, midnight, cover, gale } = doings;
+  const stays = crowd * (1 - 0.1 * cover - 0.2 * gale);
   const { meters } = groundOf(frame);
   for (const [own, { at, radius_m: radius }] of (season?.revels?.gathers ?? []).entries()) {
     const [px, py] = placeOf(at);
@@ -99,10 +101,11 @@ export function crowds(scene: Scene) {
     }
     // Their own ground, dark and empty, so that one can tell them from it.
     if (crowd > 0) blank(stage, x, y, radius * EMPTY);
+    if (crowd > 0 && night > 0.4) shine(stage, x, y, radius * EMPTY, doings.wet);
     if (night > 0.4) {
       // Lamps, and phones held up.
       stage.glow(x, y, radius * 1.9, 0xffd6a4, 0.95 * crowd);
-      fires(stage, own, x, y, radius, time, streets);
+      fires(scene, own, x, y, radius);
     }
     litterOf(scene, 90 + own, x, y, radius);
     // By day the middle has stalls instead, which all face outward.
@@ -114,9 +117,10 @@ export function crowds(scene: Scene) {
         stall(scene, { x: sx, y: sy, away, along: away + Math.PI / 2, seed: own * 5 + n });
       }
     // They put their hands up at each of the last seconds.
+    const roofs: { mine: number; mx: number; my: number; up: boolean }[] = [];
     const counts = midnight > -10.5 && midnight < 0 && -midnight % 1 > 0.55;
     for (const [dx, dy, mine] of spotsOf(stage, radius)) {
-      if (sample(mine, own, 354) > crowd) continue;
+      if (sample(mine, own, 354) > stays) continue;
       const [mx, my] = [x + dx, y + dy];
       if (!stage.sees(mx, my, 2)) continue;
       const angle = Math.atan2(-dy, -dx);
@@ -127,27 +131,38 @@ export function crowds(scene: Scene) {
       const since = jumpsFor(midnight, call);
       const holds = midnight > -1 && midnight < LANDS;
       const up = holds || (since > 0 ? isUp(since, sample(mine, 1, 354)) : counts || waves);
-      one(stage, mine, mx, my, angle, up, mine % 6 === 0);
+      if (cover > 0 && isUnder(mine, doings, 1.5) && hasRoom(stage, dx, dy)) roofs.push({ mine, mx, my, up });
+      else one(stage, mine, mx, my, angle, up, mine % 6 === 0, cover > 0 ? coatOf(mine, doings) : undefined); // prettier-ignore
     }
+    // Over all their heads.
+    for (const { mine, mx, my, up } of roofs) brolly(stage, mine, mx, my, up, doings);
+    const joy = joyOf(midnight) * cover;
+    if (joy > 0)
+      cheer(stage, x, y, Math.max(0, midnight) * CHEERS, radius * EMPTY + 1, radius * 1.9, joy);
   }
 }
 
+/** Whether one has room for an umbrella: of so many side by side, every other one. */
+const hasRoom = ({ wide, tall }: Stage, dx: number, dy: number) => {
+  const [across, down] = wide > 1.25 ? [3, 1] : [5, 2];
+  const row = Math.round(dy / Math.max(DOWN, tall));
+  if (row % down) return false;
+  const at = (((dx / wide + ((row / down) & 1) * across * 0.5) % across) + across) % across;
+  return at < roomFor({ wide }) / wide;
+};
+
 /** In the middle: one large fountain, and now and then a wheel. */
-function fires(
-  stage: Stage,
-  own: number,
-  x: number,
-  y: number,
-  radius: number,
-  time: number,
-  streets: number,
-) {
+function fires({ stage, frame, doings }: Scene, own: number, x: number, y: number, radius: number) {
+  const { time, wind } = frame;
+  const { streets, cover } = doings;
   const turns = time / TURN + own * 0.4;
   const [n, age] = [Math.floor(turns), (turns % 1) * TURN];
   if (sample(own, n, 355) > streets * 1.6) return;
-  const power = Math.min(1, age / 0.8, (TURN - 2 - age) / 1.6);
+  const id = own * 41 + n;
+  if (cover > 0) steam(stage, id, x, y, age, doings, wind);
+  const power = Math.min(1, age / 0.8, (TURN - 2 - age) / 1.6) * burnsIn(id, age, doings);
   if (power <= 0) return;
   const reach = Math.min(5, radius * 0.31);
   if (n % 3 === 1) wheel(stage, own + n, x, y, reach, power);
-  else fountain(stage, 0, x, y, reach, power);
+  else fountain(stage, 0, x, y, reach, power, leaning(wind, cover));
 }

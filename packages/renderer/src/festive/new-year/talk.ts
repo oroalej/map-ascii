@@ -20,6 +20,8 @@ import type { Visitor } from './visitor';
 /** How long each is up, s; and whoever is near to a click says something so long after it. */
 const UP = 3.6,
   AFTER = 0.9;
+/** When a rocket would have opened, s. */
+const OPENS = 1.5;
 /** How near they are, m. */
 const NEAR = 30;
 /** Somebody has something to say about every so many s: in a quiet hour, and in the liveliest. */
@@ -49,21 +51,26 @@ export function talk(
   const { time, night } = frame;
   const ground = groundOf(frame);
   const out: FestiveBubble[] = [];
-  const say = (id: string, at: LngLat, said: Said, first = false) => out.push({ id: `new-year/${id}`, at, first, ...said }); // prettier-ignore
+  const say = (id: string, at: LngLat, said: Said, first = false, own = false) => out.push({ id: `new-year/${id}`, at, first, own, ...said }); // prettier-ignore
   const here = speakers(frame, doings, sites, ground);
   const atPlace = (one: Speaker) => lngLatOf(one, frame, ground);
   const dark = night > 0.5 && doings.streets > 0.05;
+  const starry = dark && isClear(doings);
 
   // The latest click first.
-  for (const { what, x, y, own, age } of visitor.now(time).reverse()) {
+  for (const { what, x, y, own, age, dud } of visitor.now(time).reverse()) {
     if (age < UP) {
-      const called = what === 'horns' && { topic: 'new-year' as const, turn: dark ? own : 0 };
-      say(`${own}`, lngLatOf({ x, y }, frame, ground), called || { mood: FEELS[what] });
+      const called = what === 'horns' && { topic: 'new-year' as const, turn: starry ? own : 0 };
+      say(
+        `${own}`,
+        lngLatOf({ x, y }, frame, ground),
+        called || { mood: dud && what === 'rocket' && age > OPENS ? 'sorry' : FEELS[what] },
+      );
     }
     if (age < AFTER || age > AFTER + UP) continue;
     const by = nearest(here, x, y, NEAR / ground.meters);
     // Whoever blew a horn is answered by a horn.
-    if (by) say(`${own}/by`, atPlace(by), what === 'horns' ? { mood: 'music' } : { topic: 'new-year', turn: dark ? own : 0 }); // prettier-ignore
+    if (by) say(`${own}/by`, atPlace(by), what === 'horns' ? { mood: 'music' } : { topic: 'new-year', turn: starry ? own : 0 }); // prettier-ignore
   }
 
   const { midnight } = doings;
@@ -82,9 +89,12 @@ export function talk(
   const every = EVERY[doings.streets > 0.6 ? 1 : 0];
   const n = Math.floor(time / every);
   const one = time - n * every < UP && pick(here, n);
-  if (one) say(`${every}/${n}`, atPlace(one), saying(one, n, n * every, doings, dark), Math.abs(midnight) < OURS); // prettier-ignore
+  if (one) say(`${every}/${n}`, atPlace(one), saying(one, n, n * every, doings, dark), Math.abs(midnight) < OURS, true); // prettier-ignore
   return out;
 }
+
+/** In the rain there is no sky to praise. */
+const isClear = ({ cover }: Doings) => cover < 0.5;
 
 /** What one of them says of what goes on where they are. */
 function saying(
@@ -96,9 +106,9 @@ function saying(
 ): Said {
   // prettier-ignore
   const { midnight, swept, stalls } = doings;
-  const line = { topic: 'new-year' as const, turn: dark ? n : 0 };
+  const line = { topic: 'new-year' as const, turn: dark && isClear(doings) ? n : 0 };
   if (!site) return n % 2 ? line : { mood: dark ? 'party' : 'music' };
-  if (sweptAt(site, swept) % 1 > 0) return { mood: 'working' };
+  if (sweptAt(site, swept) % 1 > 0 && doings.cover < 0.5) return { mood: 'working' };
   if (stalls > 0.5 && isStall(site)) return { mood: n % 2 ? 'music' : 'gift' };
   if (!dark) return n % 2 ? line : { mood: 'happy' };
   const { act, own } = turnOf(site, began);

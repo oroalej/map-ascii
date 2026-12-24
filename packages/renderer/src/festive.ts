@@ -22,7 +22,13 @@ import type {
   Festivity,
 } from './festive/types';
 import { undas } from './festive/undas';
-import { coverAt, rainSounds, weathered, type FestiveWeather } from './festive/weather';
+import {
+  coverAt,
+  fireworksIn,
+  rainSounds,
+  weathered,
+  type FestiveWeather,
+} from './festive/weather';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { StreetFixture } from './life/fixtures';
@@ -89,6 +95,11 @@ export class Festive {
       this.stale = true;
     this.on = on;
     this.frame = frame;
+  }
+
+  /** How many of the season's fireworks the weather leaves, 0-1 (fireworks-pass.ts draws them). */
+  get fireworks() {
+    return this.frame ? fireworksIn(this.frame.weather) : 1;
   }
 
   /** Whether there is anything to draw. */

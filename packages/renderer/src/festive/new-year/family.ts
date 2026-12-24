@@ -7,6 +7,7 @@ import { noise } from '../../scenes/noise';
 import { dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { isUp, one } from './people';
 import { gleam } from './sparks';
+import { brolly, coatOf, isUnder, rimOf, type Weather } from './wet';
 
 /** How long they jump after midnight, s. */
 export const JUMPS = 50;
@@ -40,6 +41,39 @@ export function ring(
   for (let at = -spread; at < spread - 1e-3; at += step)
     stage.mark(x + Math.cos(angle + at) * radius, y + Math.sin(angle + at) * radius, arcOf(angle + at), color, On.lit); // prettier-ignore
 }
+
+/** A cheer of a group whose nearest are `from` m from a place: one ring after another, past all of them. */
+export function cheer(
+  stage: Stage,
+  x: number,
+  y: number,
+  /** How many there have been, and how far the last has got. */
+  turns: number,
+  from: number,
+  far: number,
+  joy: number,
+) {
+  const { wide, tall } = stage;
+  if (wide > 2) return;
+  const out = turns % 1;
+  const radius = from + (far - from) * out;
+  if (!stage.sees(x, y, radius)) return;
+  const [least, most] = [Math.max(0, radius - tall) ** 2, (radius + tall) ** 2];
+  // Bright round them, and so dim farther out that no place blinks where two of them meet.
+  const ink = dimmed(0xffd23c, 1 - joy * Math.max(0.62 * (1 - out * 0.4), 1 - 1.3 * out));
+  for (let row = Math.floor((y - radius) / tall); row <= (y + radius) / tall; row++)
+    for (let col = Math.floor((x - radius) / wide); col <= (x + radius) / wide; col++) {
+      const [dx, dy] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
+      const square = dx * dx + dy * dy;
+      if (square < least || square > most) continue;
+      const away = Math.sqrt(square) || 1;
+      // Each character has it once as it goes by, and only where nothing else is.
+      const thick = (Math.abs(dx) * wide + Math.abs(dy) * tall) / away / 2;
+      if (Math.abs(away - radius) < thick && stage.isFree(col, row)) stage.set(col, row, arcOf(Math.atan2(dy, dx)), ink, On.lit); // prettier-ignore
+    }
+}
+/** How many a second. */
+export const CHEERS = 0.4;
 
 /** How far the sound of a whole group goes, m, and in how many rings, so many a second. */
 const FAR = 6.5,
@@ -142,14 +176,20 @@ export function member(
   { x, y, angle, own, child }: Member,
   i: number,
   { loud, jumps }: Mood,
+  weather: Weather,
 ) {
   // prettier-ignore
   const up = isUp(jumps, stage.dice(own, 471));
-  one(stage, own, x, y, angle, up, child);
-  if (up) return;
+  const under = isUnder(own, weather);
+  if (under) brolly(stage, own, x, y, up, weather);
+  else one(stage, own, x, y, angle, up, child, coatOf(own, weather));
+  // Under an umbrella one can blow or jump.
+  if (up || (under && jumps > 0)) return;
+  // What they hold is seen beside their umbrella.
+  const [hx, hy] = under ? [x + Math.cos(angle) * rimOf(stage), y + Math.sin(angle) * 0.8 * stage.tall] : [x, y]; // prettier-ignore
   if (i === 0 && noise(stage.time * 0.45, own * 0.37, 6) < 0.3 + 0.3 * loud)
-    torotot(stage, own, x, y, angle, loud); // prettier-ignore
-  else if (i === 2 && loud > 0.6) pots(stage, own, x, y, angle);
+    torotot(stage, own, hx, hy, angle, loud); // prettier-ignore
+  else if (i === 2 && loud > 0.6) pots(stage, own, hx, hy, angle);
 }
 
 const FRUITS: readonly Ink[] = [0xf0a04c, 0xa8bc6c, 0xf0d060, 0xd8705c];

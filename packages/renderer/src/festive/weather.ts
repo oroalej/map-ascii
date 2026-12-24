@@ -59,6 +59,10 @@ export const umbrellasOf = (
 export const raincoatsOf = ({ cover, gale }: Pick<FestiveWeather, 'cover' | 'gale'>) =>
   cover * (0.3 + 0.45 * gale);
 
+/** How many of a night's fireworks still go up: fewer in rain, and none in a storm. */
+export const fireworksIn = ({ cover, gale }: Pick<FestiveWeather, 'cover' | 'gale'>) =>
+  (1 - 0.62 * cover) * (1 - gale);
+
 /**
  * The umbrella over a crowd by size (`scaleOf`): a round with its tip in the middle, each in a room of
  * its own with a dark gap beside the next one. The closest is as the map's own are (stamps.ts), and
