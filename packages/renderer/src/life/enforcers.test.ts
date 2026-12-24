@@ -3,7 +3,7 @@ import { hullGap } from './enforcer-spot';
 import type { Mover, VisibleAgent } from './simulate';
 import { signalLight, signalState } from './signals';
 import { junctionTile, signalJunction } from './testing/signal-junction';
-import { tileToLngLat } from '../raster/tile-space';
+import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 
 const HZ = 10,
   LOOK = 5;
@@ -73,6 +73,24 @@ describe('a traffic enforcer', () => {
     // Their lights stay dark all the while.
     const phase = signalState(f.light.seed, f.world.signalClock, false, f.world.signalOffsets);
     expect(signalLight(phase, 'a')).toBe('dark');
+  });
+
+  it('takes another corner where a car is parked on the one they would have stood at', () => {
+    const corner = (f: Fixture) => {
+      let at: { x: number; y: number } | undefined;
+      brownout(f, 30, (_, enforcer) => {
+        if (enforcer?.work) at ??= lngLatToTile(junctionTile, enforcer.lng, enforcer.lat);
+      });
+      return at!;
+    };
+    const first = corner(signalJunction([30])),
+      f = signalJunction([30]);
+    f.life.parked.push({ ...first, hx: 1, hy: 0, vehicle: 'car', paint: 0 });
+    const second = corner(f);
+    // Half a car, or the whole of it lengthwise, and some room.
+    expect(Math.hypot(second.x - first.x, second.y - first.y) / f.life.perMeter).toBeGreaterThan(
+      1.3,
+    );
   });
 
   it('leaves once the lights are back, which go on as if nobody had been there', () => {
