@@ -1,6 +1,6 @@
 import type { MountainFall } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
-import { FALLS, fallHeard, fallNear, fallsNow, fallsState } from './falls';
+import { FALLS, FallsTalk, fallClicked, fallHeard, fallNear, fallsNow, fallsState } from './falls';
 
 const fall: MountainFall = {
   name: { en: 'Fixture Falls' },
@@ -17,8 +17,8 @@ const flow = (river: number, seconds = 0, from?: number) =>
 describe('how much water comes down the falls', () => {
   it('goes by the month: a trickle while the rivers are low, never dry', () => {
     expect(flow(-1)).toBe(FALLS.least);
-    expect(fallsState(flow(-1))).toBe('trickle');
-    expect(fallsState(flow(0.6))).toBe('falls');
+    expect(fallsState(flow(-1))).toBe('trickling');
+    expect(fallsState(flow(0.6))).toBe('splashing');
     expect(flow(1)).toBeCloseTo(FALLS.most);
     // The rain in the city's river doesn't come from here.
     expect(flow(2)).toBeCloseTo(FALLS.most);
@@ -53,6 +53,26 @@ describe('who is near one', () => {
   it('finds it from its pool', () => {
     expect(fallNear([fall], [123.1, 13.6002], 30)?.off).toBeCloseTo(22, 0);
     expect(fallNear([fall], [123.1, 13.6004], 30)).toBeUndefined();
+  });
+
+  it('has them say how they do: to a click, on coming near, and when that changes', () => {
+    expect(fallClicked([fall], [123.1, 13.60002], 0.1)?.bubble).toMatchObject({
+      subject: 'water',
+      mood: 'trickling',
+    });
+    expect(fallClicked([fall], [123.1, 13.6002], 0.1)).toBeUndefined();
+    const talk = new FallsTalk();
+    const say = (flow: number, zoom = 20, east = 0) =>
+      talk.now([fall], flow, box(0.0004, east), camera(zoom))?.bubble?.mood;
+    expect(say(0.1, 16)).toBeUndefined();
+    expect([say(0.1), say(0.1), say(0.3), say(0.9), say(1)]).toEqual([
+      'trickling',
+      undefined,
+      'splashing',
+      'roaring',
+      undefined,
+    ]);
+    expect([say(1, 20, 0.004), say(1)]).toEqual([undefined, 'roaring']);
   });
 
   it('hears it close up, and not from high above or from the next valley', () => {

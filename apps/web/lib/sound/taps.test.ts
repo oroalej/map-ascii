@@ -386,3 +386,17 @@ it('hears whom the crowing wakes as they look out', () => {
   expect(names(woken('angry'))).toEqual(['grumble']);
   expect(woken('angry')[0]!.after).toBe(0.4);
 });
+
+it('lets the falls drip, splash or pour, by how much comes down', () => {
+  const names = (flow: number) => answer({ kind: 'falls', flow, ...at }).map(({ name }) => name);
+  expect(new Set(names(0.05))).toEqual(new Set(['drip']));
+  expect(names(0.4)[0]).toBe('splash');
+  expect(names(1)[0]).toBe('pour');
+});
+
+it('sounds thicker in muddy water', () => {
+  const [clear] = answer({ kind: 'water', ...at });
+  const muddy = answer({ kind: 'water', muddy: true, ...at });
+  expect(muddy[0]).toMatchObject({ name: clear!.name, rate: 0.8 });
+  expect(muddy[1]!.name).toBe('squelch');
+});

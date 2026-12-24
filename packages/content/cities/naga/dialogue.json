@@ -13815,6 +13815,77 @@
       "delivery": "utterance"
     },
     {
+      "id": "weather-mountain-rain-river-still-brown",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo tsokolate pa an salog.",
+          "en": "The river still looks like chocolate.",
+          "fil": "Parang tsokolate pa ang ilog."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Halat sana, maklaro giraray iyan.",
+            "en": "Just wait, it will clear up again.",
+            "fil": "Hintay lang, lilinaw ulit 'yan."
+          },
+          {
+            "bcl": "Dai pa mahiling an mga sira!",
+            "en": "You can't see the fish yet!",
+            "fil": "Hindi pa makita ang mga isda!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "weather": "daylight",
+        "mountainRain": ["sinking"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-mountain-rain-river-soil",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Tano ta garo kape an salog?",
+          "en": "Why does the river look like coffee?",
+          "fil": "Bakit parang kape ang ilog?"
+        },
+        {
+          "bcl": "Daga iyan, hali sa bukid.",
+          "en": "That's soil, from the mountain.",
+          "fil": "Lupa 'yan, galing sa bundok."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "anchor": "river",
+        "weather": "daylight",
+        "mountainRain": ["rising", "high", "sinking"]
+      },
+      "delivery": "exchange"
+    },
+    {
       "id": "weather-mountain-rain-river-boat",
       "kind": "talk",
       "lines": [

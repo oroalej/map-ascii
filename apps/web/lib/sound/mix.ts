@@ -523,6 +523,11 @@ const SLOPES = { zooms: [13.5, 16], level: 0.45, near: 0.6, takes: [2, 1], turn:
  * how fast it runs as it begins to rise and at its highest.
  */
 const SPATE = { zooms: [14, 17.5], inView: 0.5, lapping: 0.4, rate: [0.88, 1] } as const;
+/**
+ * A waterfall (mountain/falls.ts): how loud its little water is, from a trickle to all that a month
+ * brings; from where to where the roar takes over; and how much faster than a creek and a river both run.
+ */
+const FALLS = { trickle: [0.3, 0.9], roar: [0.45, 0.8], rate: [1.12, 1.06] } as const;
 /** The share of a view that a river's middle line takes, if one runs through it. */
 const RIVER_LINE = 0.003;
 
@@ -679,6 +684,20 @@ export function loopLevels(
     const [slow, fast] = SPATE.rate;
     const level = Math.sqrt(rise) * ramp(...SPATE.zooms, s.zoom) * close;
     set('torrent', level, bank.pan, 0.3 + 0.7 * close, slow + (fast - slow) * rise);
+  }
+  // A waterfall trickles like a small creek, and thunders like a river in spate, only brighter.
+  if (s.falls.near > 0) {
+    const { near, flow } = s.falls;
+    const [low, high] = FALLS.trickle;
+    const full = ramp(...FALLS.roar, flow);
+    // Beside a creek or a river whichever is louder is heard.
+    const over = (name: 'stream' | 'torrent', level: number, rate: number) => {
+      if (LOOP_GAIN[name] * level > (out.get(name)?.gain ?? 0))
+        set(name, level, 0, 0.3 + 0.7 * near, rate);
+    };
+    const little = low + (high - low) * ramp(0, FALLS.roar[0], flow);
+    over('stream', near * little * (1 - full), FALLS.rate[0]);
+    over('torrent', near * full, FALLS.rate[1]);
   }
   // The crowd of an event drowns out what goes on behind the walls.
   for (const [name, level, pan, near, turn] of groundLoops(s, local, air, seconds))

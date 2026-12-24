@@ -6,6 +6,7 @@ import {
   type CameraState,
   type ClimateConfig,
   type MountainConfig,
+  type MountainFall,
   type MountainRain,
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
@@ -748,11 +749,48 @@ describe('the mountain', () => {
       expect(document.activeElement).toBe(map);
     });
 
+    it('shows where the brown river runs into a clear one, while it is brown', async () => {
+      const meets = { name: { en: 'Clear River' }, view: { lat: 3, lng: 4, zoom: 17 } };
+      const rain = { ...wet.mountain.rain, meets };
+      await mount(DESKTOP, { mountain: { ...mountain, rain } });
+      for (const now of [null, 'raining'] as const) {
+        skyChanged({ rain: now });
+        expect(names()).not.toContain('See the rivers mix');
+      }
+      for (const now of ['rising', 'high', 'sinking'] as const) {
+        skyChanged({ rain: now });
+        click('See the rivers mix');
+        expect(flyTo).toHaveBeenLastCalledWith(meets.view);
+      }
+    });
+
     it('is left out for a mountain without it', async () => {
       await mount(DESKTOP, { mountain });
       expect(names()).toContain('Go there');
       expect(names()).not.toContain('Let it rain');
     });
+  });
+
+  it('shows its falls, by name if there is more than one', async () => {
+    const fall = (name: string, lat: number): MountainFall => ({
+      name: { en: name },
+      lip: [2.5, lat],
+      pool: [2.5, lat],
+      out: [2.5, lat],
+      half: [5, 5],
+      view: { lat, lng: 2.5, zoom: 20 },
+      source: 'Synthetic',
+    });
+    const [one, two] = [fall('Upper Falls', 1.4), fall('Lower Falls', 1.3)];
+    await mount(PHONE, { mountain: { ...mountain, falls: [one] } });
+    click('Menu');
+    click('See the falls');
+    expect(flyTo).toHaveBeenLastCalledWith(one.view);
+    expect(shown()).toBe(false);
+    await mount(DESKTOP, { mountain: { ...mountain, falls: [one, two] } });
+    expect(names()).toContain('See Upper Falls');
+    click('See Lower Falls');
+    expect(flyTo).toHaveBeenLastCalledWith(two.view);
   });
 
   it('has no line in a city without one, nor in the years before the map', async () => {

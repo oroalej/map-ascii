@@ -52,6 +52,7 @@ import {
   EMOJI_MOODS,
   DRINKING_MOODS,
   EMOJI_EVENING,
+  THINGS_MOODS,
   type SeasonEmojiEntry,
 } from './emoji';
 import { BuntingCorridorSchema, CarnivalComponentSchema } from './seasonal-schema';
@@ -1435,6 +1436,7 @@ const MountainSchema = z.strictObject({
   rain: z
     .strictObject({
       river: z.strictObject({ name: LocalizedText, view: MapView }),
+      meets: z.strictObject({ name: LocalizedText, view: MapView }).optional(),
       source: z.string().min(1),
       notes: z.string().optional(),
     })
@@ -1692,7 +1694,10 @@ export const SeasonEmojiEntrySchema = z
       .array(EmojiSubjectSchema)
       .min(1)
       .refine((subjects) => !subjects.includes('bird'), 'birds do not support seasonal emoji')
-      .refine((subjects) => !subjects.includes('cloud'), 'clouds do not support seasonal emoji')
+      .refine(
+        (subjects) => !subjects.some((subject) => THINGS_MOODS[subject]),
+        'clouds and water do not support seasonal emoji',
+      )
       .refine((subjects) => new Set(subjects).size === subjects.length, 'duplicate emoji subject'),
     hours: z
       .tuple([z.int().min(0).max(1439), z.int().min(0).max(1440)])

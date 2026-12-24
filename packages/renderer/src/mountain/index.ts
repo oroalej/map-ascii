@@ -4,6 +4,7 @@
  * city with a mountain, and its program only once some of its slopes are in view.
  */
 import {
+  SPEECH_ZOOM,
   cloudMood,
   reliefAt,
   slopeClouds,
@@ -26,7 +27,15 @@ import { MistTrail } from '../wildlife/mist-trail';
 import { coverAt, heapAt, HEAP, turnsAt, type Billows } from './billows';
 import { DRY, spellOf, Spells, wetAt, type Pour } from './rain';
 import { drawBillows, leftAt } from './drawing';
-import { drawFalls, FALLS, fallHeard, fallsNow, type FallsNow } from './falls';
+import {
+  drawFalls,
+  FALLS,
+  fallClicked,
+  fallHeard,
+  FallsTalk,
+  fallsNow,
+  type FallsNow,
+} from './falls';
 import { FallsLayer, type FallsPart } from './falls-shader';
 import { placeOf } from './ground';
 import { cloudLight, type CloudLight } from './light';
@@ -103,6 +112,7 @@ export class MountainClouds {
   /** How high the rivers stand for the month, and what comes down its falls. */
   private river = 0;
   private water: FallsNow = { flow: 0, mud: 0 };
+  private voice = new FallsTalk();
 
   constructor(
     private config: MountainConfig,
@@ -301,6 +311,15 @@ export class MountainClouds {
     };
   }
 
+  /** What its falls say to a click at a place, if that is on any. */
+  poured(at: LngLat, camera: CameraState): Touch | undefined {
+    if (camera.zoom < SPEECH_ZOOM) return undefined;
+    return fallClicked(this.config.falls ?? [], at, this.water.flow);
+  }
+  /** What they say by themselves in a view just now. */
+  speaking(bounds: LngLatBounds, camera: CameraState): Touch | undefined {
+    return this.voice.now(this.config.falls ?? [], this.water.flow, bounds, camera);
+  }
   /** How near a view is to one of its falls, 0–1, and how much comes down that. */
   fallsIn(bounds: LngLatBounds, camera: CameraState): { near: number; flow: number } {
     const near = fallHeard(this.config.falls ?? [], bounds, camera);

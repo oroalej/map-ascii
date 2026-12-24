@@ -85,6 +85,7 @@ describe('moodWords', () => {
       { moods: ['bark'], subjects: ['dog'], lines: [line('Aw! Aw!')] },
       { moods: ['cloudy'], subjects: ['cloud'], lines: [line('Pufff!')] },
       { moods: ['raining'], subjects: ['cloud'], lines: [line('Plip! Plop!')] },
+      { moods: ['roaring'], subjects: ['water'], lines: [line('Shaaa!')] },
     ])
       expect(schema.safeParse(file(patch)).success, JSON.stringify(patch)).toBe(true);
   });
@@ -95,9 +96,10 @@ describe('moodWords', () => {
     ['not declared', { lines: [{ ...line('Kainit!'), de: 'Heiß!' }] }],
     ['only people are adults or children', { subjects: ['person', 'dog'], figure: 'adult' }],
     ['only drivers have a ride', { rides: ['bus'] }],
-    ['a cloud has words of its own', { subjects: ['cloud'] }],
-    ['a cloud has words of its own', { moods: ['cloudy'], subjects: ['person', 'cloud'] }],
-    ['only cloudy or raining', { moods: ['raining', 'flooding'], subjects: ['cloud'] }],
+    ['words of their own', { subjects: ['cloud'] }],
+    ['words of their own', { moods: ['cloudy'], subjects: ['person', 'cloud'] }],
+    ['only their own moods', { moods: ['raining', 'flooding'], subjects: ['cloud'] }],
+    ['only their own moods', { moods: ['raining'], subjects: ['water'] }],
     ['Invalid', { subjects: ['driver'], rides: ['boat'] }],
     ['Invalid', { moods: ['sad'] }],
     ['Too small', { lines: [] }],

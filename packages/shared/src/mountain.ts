@@ -43,6 +43,8 @@ export type MountainConfig = {
   rain?: {
     /** Where the map goes to see that river rise. */
     river: { name: Record<string, string>; view: { lat: number; lng: number; zoom: number } };
+    /** The clearer river that it runs into, and where the two waters are seen to mix. */
+    meets?: { name: Record<string, string>; view: { lat: number; lng: number; zoom: number } };
     source: string;
     notes?: string;
   };

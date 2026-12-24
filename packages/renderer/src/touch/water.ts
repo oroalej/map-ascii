@@ -1,6 +1,7 @@
 /**
  * A click on water: a plop, three rings one after the other, and the fish that were there dart off,
- * each a few characters that swims to where there is water for it.
+ * each a few characters that swims to where there is water for it. In a river brown with mud nobody
+ * sees them, and the water says why.
  */
 import { eachOfRing, RINGS } from '../life/rings';
 import type { TouchedGround } from './ground';
@@ -31,6 +32,8 @@ const FISH = {
   orange: 0xff9a3c,
   wake: 0x86aed0,
 } as const;
+/** So muddy, 0–1, hides them; and how long the water speaks of it, s. */
+const MUDDY = { from: 0.35, says: 3 } as const;
 const SECONDS = Math.max(
   OPENING.apart * (OPENING.reach.length - 1) + OPENING.seconds,
   FISH.after + FISH.seconds,
@@ -142,8 +145,9 @@ function swim({ way: [x, y], swims, color }: Fish, which: number, { age, wide, t
   mark(x > 0 ? '>' : '<', across + ahead, down, paint);
 }
 
-export const splash = (ground: Pool, scene: Click): Reaction => {
-  const fish = shoal(ground, scene);
+export const splash = (ground: Pool, scene: Click & Partial<Pick<TouchScene, 'mud'>>): Reaction => {
+  const muddy = (scene.mud ?? 0) >= MUDDY.from;
+  const fish = muddy ? [] : shoal(ground, scene);
   return {
     touches: [
       {
@@ -158,7 +162,24 @@ export const splash = (ground: Pool, scene: Click): Reaction => {
           fish.forEach((one, i) => swim(one, i, pen));
         },
       },
+      ...(muddy
+        ? [
+            {
+              at: ground.at,
+              key: 'muddy',
+              layer: 'over' as const,
+              seconds: MUDDY.says,
+              bubble: {
+                subject: 'water' as const,
+                mood: 'muddy' as const,
+                from: 0.3,
+                to: MUDDY.says,
+                up: 2,
+              },
+            },
+          ]
+        : []),
     ],
-    reply: { kind: 'water' },
+    reply: { kind: 'water', ...(muddy && { muddy }) },
   };
 };

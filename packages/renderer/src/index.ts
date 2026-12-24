@@ -3027,6 +3027,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       seconds: sharedTime(),
     };
     if (mountain?.sky(slopes, reducedMotion)) drawDirty = true;
+    const spoken = !told && !flight && mountain?.speaking(viewBounds(), camera);
+    if (spoken) touches?.add([spoken], at);
     if (
       moved ||
       Math.abs(next - daylight) > 0.001 ||
@@ -3222,6 +3224,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     drawDirty = true;
     emit('interact', { kind: 'cloud', again, rains, lng, lat });
     emit('click', { featureId: null, feature: null, point: [...point], lngLat: [lng, lat] });
+    return true;
+  };
+  /** A click on the falls: they say how they do, and open their facts too. */
+  const splashFalls = (at: [number, number]): boolean => {
+    const said = !inPast() && mountain?.poured(at, camera);
+    if (!said) return false;
+    touches?.add([said], performance.now());
+    drawDirty = true;
+    const { flow } = mountain!.fallsIn(viewBounds(), camera);
+    emit('interact', { kind: 'falls', flow, lng: at[0], lat: at[1] });
     return true;
   };
   /** The cursor over what it is on: something with facts, a traffic light or a cloud. */
@@ -4856,6 +4868,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           past: inPast(),
           straw: { share: nature.dry, at: skyMeters(sky, tap.at) },
           dark: isDark(tap.at),
+          mud: mud?.at([lng, lat], sharedTime()) ?? 0,
           tree: surfaces?.treeAt(crownTiles, tap.at, species(), nature),
           factual,
           rings: ({ id, parentId }) =>
@@ -4955,10 +4968,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
       tapFollowed = tapFactual = false;
       if (blowCloud(point)) return;
+      const falls = splashFalls([at[0], at[1]]);
       wildlife?.poke(at);
       fields?.poke(at);
       if (!reducedMotion) mistTrail?.clearing(at, performance.now(), camera.zoom);
       picker.click(point);
+      // No fish leap where it comes down.
+      if (falls) return;
       if (!eligible || !target || !source || !shown) {
         // The light is no part of Life: it answers without it.
         if (lamp && target)
@@ -5174,6 +5190,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         ...(mountain?.rainIn(viewBounds()) ?? { dark: 0, rain: 0 }),
         rise: mountain?.pour.rise ?? 0,
       },
+      falls: mountain?.fallsIn(viewBounds(), camera) ?? { near: 0, flow: 0 },
       strike: thundering(),
       showers: showers.map(({ at: [lng, lat], rain }) => ({ lng, lat, rain })),
       agents: lifeActive() ? agentsShown() : [],

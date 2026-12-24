@@ -54,6 +54,7 @@ export const sceneOf = (more: Partial<TouchScene> = {}): TouchScene => ({
   minutes: 12 * 60,
   wind: null,
   past: false,
+  mud: 0,
   factual: () => false,
   rings: () => false,
   dark: false,

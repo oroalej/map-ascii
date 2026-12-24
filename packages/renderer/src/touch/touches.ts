@@ -95,6 +95,8 @@ export type TouchScene = {
   tree?: TreeThere | undefined;
   /** Whether a brownout has taken the power there (power/outage.ts). */
   dark: boolean;
+  /** How muddy the river is there, 0-1 (silt/). */
+  mud: number;
   /** How many times the same thing was clicked just before this. */
   again: number;
   /** New for each click, 0-1, another one for each `tag`. */
@@ -103,7 +105,9 @@ export type TouchScene = {
 
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
-  | { kind: 'crown' | 'water' | 'bed' | 'grass' }
+  | { kind: 'crown' | 'bed' | 'grass' }
+  /** `muddy`: a river brown with the mountain's soil. */
+  | { kind: 'water'; muddy?: boolean }
   /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
   | { kind: 'gust'; trees: number; blades: number; again: number }
   /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */

@@ -3,7 +3,7 @@
  * by the rain up there, and where they are. A trickle in the dry months, a white curtain in the wet
  * ones, and after rain a roar that boils up in the pool and goes over the trees as mist.
  */
-import type { CameraState, MountainFall } from '@atlas/shared';
+import { SPEECH_ZOOM, type CameraState, type MountainFall } from '@atlas/shared';
 import { characterMeters, ramp } from '../characters';
 import type { DrawingFrame } from '../drawings/frame';
 import { drawingUniforms } from '../drawings/frame';
@@ -13,6 +13,7 @@ import type { LngLatBounds } from '../life/procession';
 import { optionalProgram } from '../optional-programs';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { mudAt, type Fall } from '../silt/flow';
+import type { Touch } from '../touch/touches';
 import type { LngLat } from '../wildlife/scene';
 import { FallsLayer, fallsFragment, type FallsPart } from './falls-shader';
 import type { CloudLight } from './light';
@@ -27,9 +28,15 @@ export const FALLS = {
   /** From here on they thunder, white from bank to bank, and below that they only trickle. */
   roars: 0.6,
   trickles: 0.16,
-  /** How far off somebody hears them, m, at their loudest; and is still beside them. */
+  /**
+   * How far off somebody hears them, m; how near a view has to be, of that, for them to speak up; and
+   * how far beside the pool a click is still on them, m.
+   */
   heard: 220,
-  beside: 30,
+  speak: 0.4,
+  beside: 3,
+  /** How long they say it, s. */
+  says: 3.4,
   /** How much of the gloom under a rain cloud gets to white water, 0–1. */
   gloom: 0.1,
   /** So many m of ground to a character is too much to show the water, and the mist. */
@@ -37,7 +44,8 @@ export const FALLS = {
   mist: [9, 14],
 } as const;
 
-export type FallsState = 'trickle' | 'falls' | 'roaring';
+/** What the falls say they do, which is also how they feel in an emoji. */
+export type FallsState = 'trickling' | 'splashing' | 'roaring';
 export type FallsNow = { flow: number; mud: number };
 
 /** How much water comes down, 0–1, with the rivers so high for the month, and how muddy it is. */
@@ -55,7 +63,7 @@ export function fallsNow(river: number, falls: readonly Fall[], seconds: number)
   return { flow: own + (1 - own) * rain * rain * (3 - 2 * rain), mud: mudAt(falls, seconds, 0) };
 }
 export const fallsState = (flow: number): FallsState =>
-  flow >= FALLS.roars ? 'roaring' : flow <= FALLS.trickles ? 'trickle' : 'falls';
+  flow >= FALLS.roars ? 'roaring' : flow <= FALLS.trickles ? 'trickling' : 'splashing';
 
 const DEGREE = 111_320;
 /** Meters east and south of a place. */
@@ -76,14 +84,55 @@ export function fallNear(
     .sort((a, b) => a.off - b.off)[0];
 }
 
+/** What the falls at a place say. */
+const speech = ({ pool }: MountainFall, flow: number): Touch => ({
+  at: pool,
+  key: 'falls',
+  layer: 'over',
+  seconds: FALLS.says,
+  bubble: { subject: 'water', mood: fallsState(flow), from: 0, to: FALLS.says, up: 3 },
+});
+/** What those say that were clicked, if a place is on any. */
+export function fallClicked(
+  falls: readonly MountainFall[],
+  at: LngLat,
+  flow: number,
+): Touch | undefined {
+  const near = fallNear(falls, at, Infinity);
+  return near && near.off <= Math.max(...near.fall.half) + FALLS.beside
+    ? speech(near.fall, flow)
+    : undefined;
+}
+/** They speak up when somebody comes near, and again once they swell or shrink. */
+export class FallsTalk {
+  private said: FallsState | undefined;
+  now(
+    falls: readonly MountainFall[],
+    flow: number,
+    bounds: LngLatBounds,
+    camera: CameraState,
+  ): Touch | undefined {
+    const near = fallHeard(falls, bounds, camera) >= FALLS.speak && camera.zoom >= SPEECH_ZOOM;
+    const state = near ? fallsState(flow) : undefined;
+    const changed = state !== this.said;
+    this.said = state;
+    return state && changed
+      ? speech(fallNear(falls, middleOf(bounds), FALLS.heard)!.fall, flow)
+      : undefined;
+  }
+}
+
+const middleOf = ([west, south, east, north]: LngLatBounds): LngLat => [
+  (west + east) / 2,
+  (south + north) / 2,
+];
 /** How near one is to a view's middle, as far as it is heard, 0–1; from high up none is. */
 export function fallHeard(
   falls: readonly MountainFall[],
-  [west, south, east, north]: LngLatBounds,
+  bounds: LngLatBounds,
   camera: CameraState,
 ): number {
-  const middle: LngLat = [(west + east) / 2, (south + north) / 2];
-  const near = fallNear(falls, middle, FALLS.heard);
+  const near = fallNear(falls, middleOf(bounds), FALLS.heard);
   return near
     ? (1 - near.off / FALLS.heard) ** 2 * (1 - ramp(characterMeters(camera), FALLS.mist))
     : 0;

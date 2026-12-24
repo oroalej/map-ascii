@@ -89,6 +89,10 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   chilly: '🥶 🧣 🌫️ 🥶🥶 🧥 🥶💨 ☕',
   raining: '🌧️ 💧 🌧️🌧️ ⛰️🌧️ ☔ 💦',
   flooding: '🌊 👀 😮 🌊🌊 👀🌊 🤔 🚣',
+  trickling: '💧 💧💧 😴💧 🍂 ☀️💧',
+  splashing: '💦 🌿💦 💧💦 😌💦 🌈',
+  roaring: '🌊 💦💦 💨💦 🌊💨 📢🌊 💥',
+  muddy: '🟤 🍫 ☕ 🌊🟤 🐟❓ 🟤💦',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -152,6 +156,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'rushing',
     'hungry',
     'chilly',
+    'roaring',
   ]),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
   ...moving('drift', [
@@ -165,6 +170,8 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'cloudy',
     'raining',
     'flooding',
+    'trickling',
+    'muddy',
   ]),
   ...moving('nod', ['thumbs', 'gossip', 'curious', 'sideeye', 'bored', 'cool', 'tired', 'coffee']),
 };

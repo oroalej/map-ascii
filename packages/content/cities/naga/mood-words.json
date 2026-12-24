@@ -7478,6 +7478,140 @@
           "fil": "Hala, basa na ang lahat!"
         }
       ]
+    },
+    {
+      "moods": ["trickling"],
+      "subjects": ["water"],
+      "lines": [
+        {
+          "bcl": "Plip... plop...",
+          "en": "Plip... plop...",
+          "fil": "Plip... plop..."
+        },
+        {
+          "bcl": "Dikit na sana an tubig ko...",
+          "en": "Only a little water left...",
+          "fil": "Kaunti na lang ang tubig ko..."
+        },
+        {
+          "bcl": "Mainit pa. Halat sana!",
+          "en": "It's still hot. Just wait!",
+          "fil": "Mainit pa. Hintay lang!"
+        },
+        {
+          "bcl": "Dai pa nag-uuran sa itaas...",
+          "en": "No rain up there yet...",
+          "fil": "Wala pang ulan sa itaas..."
+        },
+        {
+          "bcl": "Nagtuturog pa ako...",
+          "en": "I'm still sleeping...",
+          "fil": "Natutulog pa ako..."
+        }
+      ]
+    },
+    {
+      "moods": ["splashing"],
+      "subjects": ["water"],
+      "lines": [
+        {
+          "bcl": "Swiiish...",
+          "en": "Swiiish...",
+          "fil": "Swiiish..."
+        },
+        {
+          "bcl": "Plip! Plop! Swiiish!",
+          "en": "Plip! Plop! Swiiish!",
+          "fil": "Plip! Plop! Swiiish!"
+        },
+        {
+          "bcl": "Kalipot an tubig ko!",
+          "en": "My water is so cold!",
+          "fil": "Ang lamig ng tubig ko!"
+        },
+        {
+          "bcl": "Dali, karigos na!",
+          "en": "Come on, take a bath!",
+          "fil": "Dali, maligo na!"
+        },
+        {
+          "bcl": "Hali pa ako sa itaas!",
+          "en": "I come from way up there!",
+          "fil": "Galing pa ako sa itaas!"
+        }
+      ]
+    },
+    {
+      "moods": ["roaring"],
+      "subjects": ["water"],
+      "lines": [
+        {
+          "bcl": "SHAAAAA!",
+          "en": "SHHHHAAA!",
+          "fil": "SHAAAAA!"
+        },
+        {
+          "bcl": "Bruuushhh!",
+          "en": "Brrrushhh!",
+          "fil": "Bruuushhh!"
+        },
+        {
+          "bcl": "Harayo nguna, ha!",
+          "en": "Stay back for now, okay!",
+          "fil": "Lumayo muna, ha!"
+        },
+        {
+          "bcl": "Dai nguna magkarigos!",
+          "en": "No bathing for now!",
+          "fil": "Huwag munang maligo!"
+        },
+        {
+          "bcl": "Nag-uuran sa itaas!",
+          "en": "It's raining up there!",
+          "fil": "Umuulan sa itaas!"
+        },
+        {
+          "bcl": "Makusog na an tubig ko!",
+          "en": "My water is strong now!",
+          "fil": "Malakas na ang tubig ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["muddy"],
+      "subjects": ["water"],
+      "lines": [
+        {
+          "bcl": "Blub... blub...",
+          "en": "Blub... blub...",
+          "fil": "Blub... blub..."
+        },
+        {
+          "bcl": "Garo na ako tsokolate!",
+          "en": "I look like chocolate now!",
+          "fil": "Para na akong tsokolate!"
+        },
+        {
+          "bcl": "Garo kape na may gatas!",
+          "en": "Like coffee with milk!",
+          "fil": "Parang kape na may gatas!"
+        },
+        {
+          "bcl": "Hali ini sa Isarog!",
+          "en": "This is from Isarog!",
+          "fil": "Galing ito sa Isarog!"
+        },
+        {
+          "bcl": "Hain na an mga sira?",
+          "en": "Where are the fish now?",
+          "fil": "Nasaan na ang mga isda?"
+        },
+        {
+          "bcl": "Dai ko mahiling an mga sira!",
+          "en": "I can't see the fish!",
+          "fil": "Hindi ko makita ang mga isda!"
+        }
+      ]
     }
   ]
 }

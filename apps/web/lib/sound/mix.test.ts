@@ -585,3 +585,18 @@ describe('the animals of the fields, which only the main thread knows', () => {
     expect(names({ kind: 'vehicle' })).toEqual(['moo']);
   });
 });
+
+it('has a waterfall babble in the dry months and thunder after rain, louder from close by', () => {
+  const at = (flow: number, near = 1) => {
+    const levels = loopLevels(scene({ zoom: 20, falls: { near, flow } }));
+    return [levels.get('stream')?.gain ?? 0, levels.get('torrent')?.gain ?? 0] as const;
+  };
+  const [trickle, flood] = [at(0.05), at(1)];
+  expect(trickle[0]).toBeGreaterThan(0);
+  expect(trickle[1]).toBe(0);
+  expect(at(0.4)[0]).toBeGreaterThan(trickle[0]);
+  expect(flood[0]).toBe(0);
+  expect(flood[1]).toBeGreaterThan(at(0.4)[0]);
+  expect(at(1, 0.3)[1]).toBeLessThan(flood[1]);
+  expect(at(1, 0)).toEqual([0, 0]);
+});
