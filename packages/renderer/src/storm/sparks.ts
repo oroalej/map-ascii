@@ -34,8 +34,8 @@ export const ARCS = {
   /** While the light is on they leap anew every so many ms, about, and then die away in so many. */
   leap: 55,
   dies: 110,
-  /** So much of a branch, from its root on, crackles on after that: each character for so long at most, ms. */
-  root: 0.34,
+  /** So many characters of a branch, from its root on, crackle on after that, each for so long at most, ms. */
+  root: 2,
   fades: 1000,
   /** No two bursts are as large; at two places at once one of them starts later, by such a share of the time that the light is on. */
   sizes: [0.75, 1.15],
@@ -189,7 +189,7 @@ type Shapes = { on: number; off: number; leapAt: (ms: number) => number; cells: 
  * between, or it would flash. They start `late` by such a share of that time.
  */
 function shapesOf(
-  { lit, size }: Pick<Burst, 'lit' | 'size'>,
+  { lit, size, kind, was, sway }: Pick<Burst, 'lit' | 'size'> & Partial<Burst>,
   seed: number,
   strike: number,
   late: number,
@@ -207,6 +207,8 @@ function shapesOf(
     return i;
   };
   const cells: Shapes['cells'] = new Map();
+  // Sparks, and a wire that is thrown, go over what would crackle on, and that would flash.
+  const still = (!kind || kind === 'strike') && was === sway;
   for (let i = 0, last = leapAt(off); i <= last; i++) {
     const own = strike * 16 + i;
     const long = far * (i ? 0.5 + 0.5 * sample(seed, own, 79) : 1);
@@ -222,7 +224,7 @@ function shapesOf(
         }
         cell.until = i;
         cell.share = (k + 1) / line.length;
-        cell.stays = cell.share > root ? 0 : fades * sample(seed, 8 * own + k, 96);
+        cell.stays = k >= root || !still ? 0 : fades * sample(seed, 8 * own + k, 96) ** 2;
         cell.glyphs.push([i, glyph]);
       });
     }
