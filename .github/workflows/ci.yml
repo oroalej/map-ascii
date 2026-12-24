@@ -130,6 +130,10 @@ jobs:
       ATLAS_REQUIRE_DETAILS: '1'
       # With this token, release assets download through the GitHub API (required for private repositories).
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Playwright splits the suite by number of tests, in file order, and an even split puts the
+      # slowest ones together in the second shard (up to 202 s of its 200 s, beside 53-75 s in the
+      # first). One weight a shard, so that each gets about a third of the time.
+      PWTEST_SHARD_WEIGHTS: '11:6:7'
     steps:
       - uses: actions/checkout@v7
 
