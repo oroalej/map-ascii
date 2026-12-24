@@ -84,7 +84,8 @@ export function hide(
   if (board.length < across * down) board = new Int32Array(across * down);
   board.fill(0);
   if (into.length < movers.length * 2) into = new Float64Array(movers.length * 4);
-  const [mostX, mostY] = [w - w * SLACK.movers, h - h * SLACK.movers];
+  const [mostX, mostY] = [w - w * SLACK.movers, h - h * SLACK.movers],
+    [nearX, nearY] = [w - w * SLACK.ground, h - h * SLACK.ground];
   let used = 0;
 
   /** Whether somebody already has a character that starts in these columns and rows. */
@@ -105,12 +106,14 @@ export function hide(
         const offX = Math.abs(dx * w + into[other * 2]! - into[one * 2]!),
           offY = Math.abs(dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!);
         // A margin hides what has its middle in it, but nobody beside a vehicle.
+        // A vehicle blanks what is under its characters (shaders/drawings/glide.ts `u_over`).
+        const blanks = movers[other]!.solid && !movers[other]!.stands;
         if (who & MARGIN) {
           if (offX * 2 < w && offY * 2 < h && (movers[one]!.solid || !movers[other]!.solid))
             return true;
         } else if (
-          offX < mostX &&
-          offY < mostY &&
+          offX < (blanks ? nearX : mostX) &&
+          offY < (blanks ? nearY : mostY) &&
           !(isFree(movers[one]!) && isFree(movers[other]!))
         )
           return true;

@@ -2215,8 +2215,9 @@ let bodies = new Uint32Array(0);
 const placeOf = (one: number) =>
   [Math.round(list[one * STRIDE]!), Math.round(list[one * STRIDE + 1]!)] as const;
 const flagsOf = (one: number) => list[one * STRIDE + 9]!;
-/** Whether it is a parked vehicle. */
-const isParked = (one: number) => !!(flagsOf(one) & Flag.off) && !!(flagsOf(one) & CellBit.vehicle);
+/** Whether it is a parked vehicle, or a train that waits. */
+const isParked = (one: number) =>
+  !!(flagsOf(one) & Flag.off) && !!(flagsOf(one) & (CellBit.vehicle | CellBit.train));
 /**
  * Who of the frame's instances shows, in the order to draw them; and the vehicles to draw once more
  * `over` the people who are partly under them. Whoever has their middle under one is not to be
@@ -2305,7 +2306,11 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   if (glide)
     for (const body of [false, true])
       groups.push(kept.filter((one) => !stands[one] && solid[one] === body && !flies(one)));
-  groups.push(birds);
+  // A vehicle that somebody has lifted is as high up as a bird, and as much over the names as others.
+  groups.push(
+    birds.filter((one) => !solid[one]),
+    birds.filter((one) => solid[one]),
+  );
   // Vehicles that are parked have their places already, but names lie over those.
   if (glide) groups.push(kept.filter((one) => stands[one] && isParked(one)));
   if (glide) seat(gl, sheet, groups, frame);
@@ -2379,7 +2384,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   };
 
   if (sheet.gliding.count) {
-    paint(3, true, 6);
+    paint(3, true, 7);
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame.framebuffer);
     gl.viewport(0, 0, ...frame.slots);
   }
@@ -2395,8 +2400,10 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   paint(1, false, 2);
   if (glide) clear(4);
   gl.disable(gl.STENCIL_TEST);
-  if (glide) clear(5);
-  else paint(3);
+  if (glide) {
+    clear(5);
+    clear(6);
+  } else paint(3, false, 4);
 };
 
 type Span = { from: number; end: number };
@@ -2417,15 +2424,15 @@ function drawFrom(gl: GL, from: number, count: number) {
 
 /** Gives those that glide their places on the tray, and finds who of them hides whom. */
 function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }: DrawingFrame) {
-  const [, still = [], , others = [], vehicles = [], birds = [], parked = []] = groups;
+  const [, still = [], , others = [], vehicles = [], birds = [], lifted = [], parked = []] = groups;
   const from = spanOf(groups, 3).from;
-  const all = [...others, ...vehicles, ...birds, ...parked];
+  const all = [...others, ...vehicles, ...birds, ...lifted, ...parked];
   sheet.gliding = { from, count: all.length };
-  const [people, over, flying, stood] = [3, 4, 5, 6].map((group) => spanOf(groups, group));
-  sheet.prints = { under: [people!, flying!], over: [over!], parked: [stood!] };
+  const spans = (...which: number[]) => which.map((group) => spanOf(groups, group));
+  sheet.prints = { under: spans(3, 5), over: spans(4, 6), parked: spans(7) };
   if (!all.length) return;
   // Front to back.
-  const front = [birds, vehicles, still, others].flatMap((group) => [...group].reverse());
+  const front = [lifted, birds, vehicles, still, others].flatMap((group) => [...group].reverse());
   const movers = front.map((one): Mover => {
     const at = one * STRIDE;
     return {

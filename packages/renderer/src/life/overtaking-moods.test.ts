@@ -3,14 +3,14 @@ import { OVERTAKING, OvertakingMoods, type Asked } from './overtaking-moods';
 import type { Mover } from './simulate';
 import { driver, placeOf, stepStreet, streetWorld } from './testing/narrow-street';
 
-const drivers = Array.from({ length: 400 }, (_, i) => ({ rank: (i + 0.5) / 400 }) as Mover);
+const crowd = () => Array.from({ length: 400 }, (_, i) => ({ rank: (i + 0.5) / 400 }) as Mover);
 /** What so many drivers show, each after the same thing. */
 const shown = (happens: (moods: OvertakingMoods, m: Mover) => void) => {
   const moods = new OvertakingMoods();
-  for (const m of drivers) happens(moods, m);
+  for (const m of crowd()) happens(moods, m);
   return moods.drain(0);
 };
-const share = (asked: readonly Asked[]) => asked.length / drivers.length;
+const share = (asked: readonly Asked[]) => asked.length / 400;
 
 it('has most of them sound their horn as they pull out, and few on a street with more lanes', () => {
   const middle = shown((moods, m) => moods.out(m)),
@@ -22,7 +22,7 @@ it('has most of them sound their horn as they pull out, and few on a street with
 
 it('leaves a driver who overtakes one after the other at one horn for a while', () => {
   const moods = new OvertakingMoods(),
-    m = drivers[7]!,
+    m = crowd()[7]!,
     horns: number[] = [];
   for (let clock = 0; clock < 300; clock += 3) {
     moods.out(m);

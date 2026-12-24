@@ -1057,7 +1057,7 @@ it('clears a committed turning jeepney past a curbside group with retained physi
   const table = (world as unknown as { junctions: JunctionTable }).junctions;
   const committed = snapshotMover(car);
   life.movers.push(car);
-  car.d = Math.max(0, car.d - 12 * pm);
+  car.d = Math.max(0, car.d - 9 * pm);
   (
     life as unknown as { advance: (m: Mover, distance: number, junctions: boolean) => number }
   ).advance(car, 0, false);

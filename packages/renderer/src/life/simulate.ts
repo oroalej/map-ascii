@@ -2805,7 +2805,9 @@ export class TileLife {
       total = this.lineLength(line) / this.perMeter,
       spec = this.laneSpec(vehicle, line, dir, m.chosenLane ?? m.lane);
     /** On how much of the way, m, it would touch something. */
+    const terrain = this.laneTerrain;
     const touches = (over: number) => {
+      if (!terrain) return 0;
       const bend = Float32Array.from({ length: Math.floor(total) + 1 }, (_, i) => {
         const u = (ahead ? total - i : i - turn.entry) / over;
         return (
@@ -2815,7 +2817,7 @@ export class TileLife {
       const from = ahead ? total - gentlest : turn.entry;
       let sum = 0;
       for (let s = from; s <= from + gentlest; s++)
-        if (!bendClears({ ...spec, base: lane }, bend, this.laneTerrain!, s, s)) sum++;
+        if (!bendClears({ ...spec, base: lane }, bend, terrain, s, s)) sum++;
       return sum;
     };
     length = gentlest;
@@ -7866,6 +7868,19 @@ export class TileLife {
               limit(i, j, remaining + progress[j]! - entry);
               break;
             }
+            // Whoever turns off elsewhere there has its tail in the way for a little longer.
+            if (m.kind === 'vehicle' && remaining < FOLLOW.footprint.near)
+              for (const arm of this.roadVertices.get(this.endKey(end)) ?? []) {
+                if (arm.code === code || arm.code >> 1 === m.line) continue;
+                const start = ((arm.code & 1 ? -1 : 1) * this.along[arm.vertex]!) / pm;
+                for (const j of this.trafficGroups.get(arm.code ^ 1) ?? []) {
+                  const out = progress[j]! - start;
+                  if (out < 0) continue;
+                  const apart = this.tailAhead(m, movers[j]!);
+                  if (apart !== undefined) limit(i, j, Math.min(remaining + out, apart));
+                  break;
+                }
+              }
           }
         }
         for (const { movement } of table.holds(m)) {
@@ -7873,6 +7888,21 @@ export class TileLife {
         }
       }
     return speeds;
+  }
+
+  /** How far `other`, who turns off ahead, is along the lane of `m` while its rear end is in it, m. */
+  private tailAhead(m: Mover, other: Mover): number | undefined {
+    const { length, width } = VEHICLES[other.vehicle!],
+      at = this.pose(m, this.followingPose),
+      ahead = this.pose(other, this.leaderPose);
+    const along = ahead.hx * m.hx + ahead.hy * m.hy,
+      across = Math.abs(ahead.hy * m.hx - ahead.hx * m.hy);
+    const x = (ahead.x - at.x) / this.perMeter - (ahead.hx * length) / 2,
+      y = (ahead.y - at.y) / this.perMeter - (ahead.hy * length) / 2;
+    const rear = x * m.hx + y * m.hy - (across * width) / 2;
+    if (rear <= 0 || along < 0.1) return;
+    const side = (VEHICLES[m.vehicle!].width + along * width) / 2 + FOLLOW.roadGap;
+    return Math.abs(y * m.hx - x * m.hy) < side ? rear + length / 2 : undefined;
   }
 
   private terminalLimits(speeds: Float64Array) {
@@ -9373,6 +9403,7 @@ export class TileLife {
           } else {
             m.waiting = 0;
             if (progress) this.blockedProgress.delete(m);
+            this.fixedStops.delete(m);
             if (m.roadSteering !== undefined) m.roadSteering = undefined;
           }
         } else m.waiting = before.waiting ?? 0;

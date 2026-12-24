@@ -33,9 +33,11 @@ type Happened =
   | { what: 'back'; m: Mover };
 export type Asked = { owner: Mover; mood: EmojiMood; after: number };
 
+/** How often each driver came into this, and when it last sounded its horn: also in the next tile. */
+const drivers = new WeakMap<Mover, { times: number; horn: number }>();
+
 export class OvertakingMoods {
   private happened: Happened[] = [];
-  private readonly drivers = new WeakMap<Mover, { times: number; horn: number }>();
 
   /** It pulls out: over the middle, or into the next `lane`. */
   out(m: Mover, lane = false): void {
@@ -59,8 +61,8 @@ export class OvertakingMoods {
     const asked: Asked[] = [];
     for (const one of this.happened) {
       const { m } = one;
-      const driver = this.drivers.get(m) ?? { times: 0, horn: -Infinity };
-      this.drivers.set(m, driver);
+      const driver = drivers.get(m) ?? { times: 0, horn: -Infinity };
+      drivers.set(m, driver);
       const at = driver.times++,
         chance = (tag: number) => sample(Math.floor(m.rank * 2 ** 32), at, tag),
         pick = (moods: readonly EmojiMood[]) => moods[Math.floor(chance(2) * moods.length)]!;
