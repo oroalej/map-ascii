@@ -14,6 +14,7 @@ import { banners, isFlag } from './street/flags';
 import { image, shine } from './street/image';
 import { altarOf, altarScene, during, keepsFree, MASS } from './street/mass';
 import { between, petalsAlong, petalsOf, throwIsOver, type Throw } from './street/petals';
+import { Voices } from './street/voices';
 import { imagesOf, shoved, wayOf, type OnWay } from './street/way';
 import type { FestiveFrame, FestiveSound, Festivity, LngLat } from './types';
 
@@ -68,6 +69,7 @@ type Set = { at: LngLat; from: number; does: Wave['does']; speed: number; reach:
 
 export function street(): Festivity {
   const crowd = new Crowd();
+  const voices = new Voices();
   let sets: Set[] = [];
   let throws: Throw[] = [];
   let own = 0;
@@ -203,12 +205,21 @@ export function street(): Festivity {
         if (hit) {
           sets.push({ at: hit.at, from: time, does: 'kerchief', ...CHEER, reach: 80 });
           throws.push({ at: hit.at, from: time, own: ++own });
+          voices.answer(hit.at, time, [
+            { says: { topic: 'procession' }, south: -6 },
+            { says: { mood: 'moved' }, after: 0.7, east: -9, south: 5 },
+            { says: { topic: 'procession' }, after: 1.4, east: 10, south: 8 },
+          ]);
           return 'street-viva';
         }
       }
       if (click.crowd || click.agent?.event) {
         const lights = route.kind === 'mass' && night > DUSK;
         set(lights ? 'candle' : 'kerchief');
+        voices.answer(at, time, [
+          { says: { mood: lights ? 'candle' : 'wave' } },
+          { says: { topic: route.kind }, after: 0.8, east: 8, south: -4 },
+        ]);
         return lights ? 'street-candles' : 'street-wave';
       }
       if (route.kind === 'procession' && click.ground === 'building') {
@@ -217,6 +228,8 @@ export function street(): Festivity {
         if (Math.abs(off) > ROOFS) return undefined;
         throws.push({ at, from: time, own: ++own, to: between(at, way.after(s).at) });
         if (throws.length > 8) throws.shift();
+        voices.answer(at, time, [{ says: { topic: 'procession' } }]);
+        voices.answer(way.after(s).at, time, [{ says: { mood: 'love' }, after: 2.2 }]);
         return 'street-petals';
       }
       return undefined;
@@ -249,9 +262,11 @@ export function street(): Festivity {
         heard.push({ of: 'street-peal', lng: east, lat: north, level });
       return heard;
     },
+    bubbles: (frame) => voices.now(frame),
     seen: () => seen,
     clear() {
       crowd.clear();
+      voices.clear();
       [sets, throws, seen] = [[], [], []];
     },
   };

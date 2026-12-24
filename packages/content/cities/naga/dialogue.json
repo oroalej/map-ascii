@@ -3401,6 +3401,52 @@
       },
       "delivery": "utterance",
       "speakers": [0]
+    },
+    {
+      "id": "cheer-ina-nin-kabikolan",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Ina nin Kabikolan!",
+          "en": "Mother of Bicolandia!",
+          "fil": "Ina ng Kabikolan!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Apo ni Handiong: Praise God, honor Ina, amplify Bikol music (2010)",
+          "url": "https://aponihandiong.blogspot.com/2010/09/priase-god-honor-ina-amplify-bikol.html",
+          "note": "\"Ina nin Kabikolan\", Mother of Bicolandia, is the title of the tercentenary hymn to Our Lady of Peñafrancia. That it is called out in the street, by whom and when, is composed and simulated."
+        }
+      ],
+      "conditions": {
+        "occasions": ["procession"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-kaheraki-kami",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Kagurangnan, kaheraki kami.",
+          "en": "Lord, have mercy.",
+          "fil": "Panginoon, kaawaan mo kami."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Apo ni Handiong: Praise God, honor Ina, amplify Bikol music (2010)",
+          "url": "https://aponihandiong.blogspot.com/2010/09/priase-god-honor-ina-amplify-bikol.html",
+          "note": "\"Kagurangnan, Kaheraki Kami (Lord, Have Mercy)\" is the congregation's response in the Bikol Mass. Who says it, and when, is simulated."
+        }
+      ],
+      "conditions": {
+        "occasions": ["mass"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
     }
   ]
 }

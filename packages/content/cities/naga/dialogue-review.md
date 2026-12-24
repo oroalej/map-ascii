@@ -96,3 +96,7 @@ The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utter
 | peddler-hover-1 | Bili na, suki! | selling trades only |
 | peddler-hover-2 | Madya digdi, suki! | all goods |
 | peddler-leaving | Puli na ako. | all goods |
+
+## Procession and Mass lines
+
+Two more sourced event cheers: `cheer-ina-nin-kabikolan` ("Ina nin Kabikolan!", the title of the tercentenary hymn) for the procession, and `cheer-kaheraki-kami` ("Kagurangnan, kaheraki kami.", the Kyrie of the Bikol Mass) for the open-air Masses. The words and their English are the source's; the Tagalog is ours. Who says them, and when, is simulated. Native-speaker review has not occurred.

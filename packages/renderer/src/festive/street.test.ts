@@ -8,7 +8,7 @@ import { drawn, frameOf, place, viewOf } from './stage.test-utils';
 import { street } from './street';
 import { altarOf } from './street/mass';
 import { imagesOf, wayOf } from './street/way';
-import type { FestiveEvent, LngLat } from './types';
+import type { FestiveEvent, FestiveFrame, LngLat } from './types';
 
 type Ring = [number, number][];
 const at = (east: number, south: number) => [...place(east, south)] as [number, number];
@@ -196,4 +196,21 @@ it('sets the images down at their church, where they wait for the Mass', () => {
     expect(past).toBeGreaterThan(0);
   }
   expect(Math.abs(images[0]!.at[1] - images[1]!.at[1]) * 111_320).toBeCloseTo(9, 0);
+});
+
+it('has those who are clicked call out, and somebody of the crowd now and then', () => {
+  const part = street();
+  const crowd = { cells: [{ agent: { lng: 0.0005, lat: -0.0004 } }], cap: 1 } as unknown as FestiveFrame['crowd']; // prettier-ignore
+  const frame = (time: number, over = {}) => frameOf({ time, crowd, event: event(procession, until(60)), ...over }); // prettier-ignore
+  const said = (time: number) => part.bubbles!(frame(time));
+  // By themselves, for a few seconds of every eight.
+  expect(said(8.1)).toEqual([{ id: 'street-by-1', at: [0.0005, -0.0004], topic: 'procession', turn: 1 }]); // prettier-ignore
+  expect(said(12)).toEqual([]);
+  part.tap!({ at: imagesOf(procession, until(60)).at(-1)!.at, crowd: true }, frame(12));
+  expect(said(12.1)).toMatchObject([{ topic: 'procession' }]);
+  expect(said(13.6)).toHaveLength(3);
+  expect(said(15.9)).toHaveLength(2);
+  part.clear!();
+  part.tap!({ at: place(30, 70), crowd: true }, frame(20, { night: 1, event: event(mass, 0.4) }));
+  expect(part.bubbles!(frame(20.1, { event: event(mass, 0.4) }))).toMatchObject([{ mood: 'candle' }]); // prettier-ignore
 });
