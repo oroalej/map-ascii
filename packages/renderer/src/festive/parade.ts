@@ -13,7 +13,9 @@ import { confetti, isOver, lane, stand, type Burst, type Cheer } from './parade/
 import { Talk } from './parade/talk';
 import { lineOf, tracker } from './parade/track';
 import { nearest, placeOn, viewOn } from './parade/where';
+import { isYoung } from './parade/schools';
 import type { FestiveFrame, FestiveSound, Festivity } from './types';
+import type { WeatherSeen } from './weather';
 
 export type ParadeSound = 'parade-cadence' | 'parade-flags' | 'parade-whistle' | 'parade-eyes';
 /** A band strikes up, a contingent salutes, the flags dip, the crowd cheers. */
@@ -33,6 +35,9 @@ type Part = 'band' | 'contingent' | 'colors';
 
 /** How long the call at the stand shows, s. */
 const CALLS = 3.4;
+/** Whether a contingent has gone home by now, from a storm. */
+const left = ({ event, weather }: FestiveFrame, index: number) =>
+  weather.gale > 0.5 && isYoung(index, formationLayout(event!.route as StreetRoute).bands);
 /** The contingent whose officers came last to the stand, where they call "eyes right" by themselves. */
 function atStand({
   route,
@@ -58,7 +63,7 @@ export function parade(): Festivity {
   const trackOf = tracker();
   let answers = new Map<string, number>();
   let cheers: Cheer[] = [];
-  let shown = new Set<ParadeSeen>();
+  let shown = new Set<ParadeSeen | WeatherSeen>();
   const talk = new Talk();
   const of = ({ event }: FestiveFrame) =>
     event?.route.kind === 'parade' ? { ...event, route: event.route as StreetRoute } : undefined;
@@ -76,7 +81,7 @@ export function parade(): Festivity {
 
     draw(stage, frame) {
       const { route, progress } = of(frame)!;
-      const { time, wind } = frame;
+      const { time, wind, weather } = frame;
       const track = trackOf(stage, route);
       const { layout } = track;
       const head = layout.head(progress);
@@ -84,29 +89,35 @@ export function parade(): Festivity {
       shown = new Set();
       const see = (name: ParadeSeen, seen: boolean) => seen && shown.add(name);
 
-      see('parade-spectators', lane(track, cheers));
-      see('parade-stand', stand(track, head));
-      const bursts: Burst[] = cheers.map(({ s, from }) => ({ s, reach: 20, thick: 0.16 * Math.max(0, 1 - (time - from) / 4) })); // prettier-ignore
+      see('parade-spectators', lane(track, cheers, weather));
+      see('parade-stand', stand(track, head, weather));
+      if (weather.cover > 0.5 && shown.has('parade-stand')) shown.add('tents');
+      // Nobody throws paper in the rain.
+      const dry = 1 - weather.cover;
+      const bursts: Burst[] = cheers.map(({ s, from }) => ({ s, reach: 20, thick: 0.16 * dry * Math.max(0, 1 - (time - from) / 4) })); // prettier-ignore
       /** Only what is on the route, and not all of it far from here. */
       const marches = ({ back, length }: { back: number; length: number }) =>
         head - back + 8 > 0 && head - back - length < route.length_m;
       for (const flag of layout.flags)
         if (marches(flag))
-          see('parade-colors', banner(track, flag, head - flag.back, ageOf('colors', 0, time, DIP.lasts))); // prettier-ignore
+          see('parade-colors', banner(track, flag, head - flag.back, ageOf('colors', 0, time, DIP.lasts), weather)); // prettier-ignore
       const told = (index: number) => ageOf('contingent', index, time, SALUTE.lasts);
       for (const { back, length, index } of layout.contingents)
         if (marches({ back, length }))
-          see('parade-contingents', officers(track, index, head - back, told(index)));
+          see(
+            'parade-contingents',
+            officers(track, index, head - back, told(index), weather, wind),
+          );
       for (const block of layout.blocks)
         if (marches(block))
-          see('parade-contingents', platoon(track, block, head - block.back, told(block.contingent))); // prettier-ignore
+          see('parade-contingents', platoon(track, block, head - block.back, told(block.contingent), weather)); // prettier-ignore
       for (const part of layout.bands) {
         if (!marches(part)) continue;
         const age = ageOf('band', part.index, time, FANFARE.lasts);
-        see('parade-bands', band(track, part, head - part.back, age));
-        bursts.push({ s: head - part.back - part.length / 2, reach: 18, thick: 0.02 });
+        see('parade-bands', band(track, part, head - part.back, age, weather));
+        bursts.push({ s: head - part.back - part.length / 2, reach: 18, thick: 0.02 * dry });
       }
-      see('parade-colors', guard(track, head, wind, ageOf('colors', 0, time, DIP.lasts)));
+      see('parade-colors', guard(track, head, wind, ageOf('colors', 0, time, DIP.lasts), weather));
       confetti(track, bursts, wind);
     },
 
@@ -127,7 +138,7 @@ export function parade(): Festivity {
       const within = (part: { back: number; length: number }, before = 1, after = 1) =>
         back > part.back - before && back < part.back + part.length + after;
       if (off < half) {
-        const played = layout.bands.find((part) => within(part));
+        const played = layout.bands.find((part) => within(part) && !left(frame, part.index));
         if (played) {
           answer('band', played.index);
           talk.say(at, time, { mood: 'music' });
@@ -139,7 +150,7 @@ export function parade(): Festivity {
           talk.say(beside(), time, { mood: 'moved' });
           return 'parade-colors';
         }
-        const told = layout.contingents.find((part) => within(part, 2));
+        const told = layout.contingents.find((part) => within(part, 2) && !left(frame, part.index));
         if (told) {
           answer('contingent', told.index);
           // Whoever leads those one clicked calls it.
@@ -166,6 +177,9 @@ export function parade(): Festivity {
       const line = lineOf(route);
       const end = line.along.at(-1)!;
       const out: FestiveSound[] = [];
+      // Drums with rain on their skins, and voices that carry less far.
+      const { cover, gale } = frame.weather;
+      const level = 1 - 0.3 * cover - 0.2 * gale;
       const add = (of: ParadeSound, back: number, more: Partial<FestiveSound> = {}) => {
         const s = front - back;
         if (s < 0 || s > end) return;
@@ -175,19 +189,21 @@ export function parade(): Festivity {
       const near = viewOn(route, frame.bounds).s;
       const far = ({ back }: { back: number }) => Math.abs(front - back - near);
       const here = bands
-        .filter(({ back }) => front > back && front - back < end)
+        .filter(({ back, index }) => front > back && front - back < end && !left(frame, index))
         .sort((a, b) => far(a) - far(b));
       // The drums of the nearest band that does not play as an agent's: more would be a din.
       const drummed = here.find(({ simulated }) => !simulated);
-      if (drummed) add('parade-cadence', drummed.back + drummed.length);
+      if (drummed) add('parade-cadence', drummed.back + drummed.length, { level });
       for (const { back, index } of here.slice(0, WHISTLERS)) {
         const turn = frame.time / WHISTLES + index * 0.37;
         const id = Math.floor(turn) * 128 + index;
-        add('parade-whistle', back + 9.6, { id, age: (turn % 1) * WHISTLES });
+        add('parade-whistle', back + 9.6, { id, age: (turn % 1) * WHISTLES, level });
       }
-      const saluting = atStand(event);
-      if (saluting) add('parade-eyes', front - saluting.s, saluting);
-      add('parade-flags', flags[0] ? flags[0].back : 0);
+      const calls = atStand(event);
+      const saluting = calls && !left(frame, calls.id) ? calls : undefined;
+      if (saluting) add('parade-eyes', front - saluting.s, { ...saluting, level });
+      // Wet flags hang, and hardly flap.
+      add('parade-flags', flags[0] ? flags[0].back : 0, { level: 1 - 0.8 * cover * (1 - gale) });
       return out;
     },
 
@@ -199,7 +215,7 @@ export function parade(): Festivity {
       const front = head(progress);
       const out = talk.bubbles(frame, route, front, front - tail);
       const saluting = atStand(event);
-      if (!saluting || saluting.age > CALLS) return out;
+      if (!saluting || saluting.age > CALLS || left(frame, saluting.id)) return out;
       const { id, s } = saluting;
       const { reach, s: middle } = viewOn(route, frame.bounds);
       if (Math.abs(s - middle) > reach) return out;

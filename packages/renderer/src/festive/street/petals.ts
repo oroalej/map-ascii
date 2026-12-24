@@ -15,6 +15,11 @@ const FALLS = 3.4,
 const HANDFULS = { times: 5, apart: 1.1, petals: 34 } as const;
 const COLORS: readonly Ink[] = [0xffa6c4, 0xfff4f0, 0xffdf72, 0xff86ac, 0xfff4f0];
 const FALLING = ["'", '*', '*', '~'];
+/** What the weather does to them: in the rain they fall sooner, and stick where they fall; a gale takes them along, m east and south. */
+export type Blown = { rain: number; east: number; south: number };
+const CALM: Blown = { rain: 0, east: 0, south: 0 };
+/** How far a gale carries one, m. */
+export const CARRIES = 5;
 
 /** One petal, `age` s after it was let go, from a place to another, in m; `over` those who stand there, it lies on them. */
 function petal(
@@ -23,24 +28,34 @@ function petal(
   age: number,
   from: readonly [number, number],
   to: readonly [number, number],
-  over = false,
+  over: boolean,
+  { rain, east, south }: Blown,
 ) {
   if (age < 0 || age > FALLS + LIES) return;
-  const share = clamp(age / (FALLS * (0.8 + 0.4 * stage.dice(n, 61))));
+  const falls = FALLS * (1 - 0.4 * rain);
+  const share = clamp(age / (falls * (0.8 + 0.4 * stage.dice(n, 61))));
   // It flies out at first, and then sinks and rocks.
   const gone = 1 - (1 - share) ** 1.8;
   const rocks = (1 - share) * 0.9;
   const own = stage.dice(n, 62) * 6;
-  const x = from[0] + (to[0] - from[0]) * gone + rocks * Math.sin(age * 3.1 + own);
-  const y = from[1] + (to[1] - from[1]) * gone + rocks * Math.cos(age * 2.3 + own);
+  // Not all of them as far, so a handful is drawn out into a trail.
+  const [far, taken] = [1 - 0.25 * rain, share * (0.4 + 0.6 * stage.dice(n, 66))];
+  const x = from[0] + (to[0] - from[0]) * gone * far + rocks * Math.sin(age * 3.1 + own) + east * taken; // prettier-ignore
+  const y = from[1] + (to[1] - from[1]) * gone * far + rocks * Math.cos(age * 2.3 + own) + south * taken; // prettier-ignore
   if (!stage.sees(x, y)) return;
   const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
   const color = COLORS[Math.floor(stage.dice(n, 63) * COLORS.length)]!;
   if (share < 1) {
     const turn = Math.floor(age * 5 + own);
     stage.set(col, row, FALLING[turn % FALLING.length]!, color, On.lit);
-  } else if (stage.dice(n, 64) * LIES > age - FALLS && (over || stage.isFree(col, row)))
-    stage.set(col, row, stage.dice(n, 65) < 0.5 ? ',' : "'", dimmed(color, 0.12), On.land);
+  } else if (stage.dice(n, 64) * LIES > age - falls && (over || stage.isFree(col, row)))
+    stage.set(
+      col,
+      row,
+      stage.dice(n, 65) < 0.5 ? ',' : "'",
+      dimmed(color, 0.12 + 0.2 * rain),
+      On.land,
+    );
 }
 
 /** Petals the visitor set off: from a roof onto the street, or up from an image all round it. */
@@ -48,7 +63,7 @@ export type Throw = { at: LngLat; from: number; own: number; to?: { east: number
 export const throwIsOver = ({ from }: Throw, time: number) =>
   time - from > FALLS + LIES + HANDFULS.times * HANDFULS.apart;
 
-export function petalsOf(stage: Stage, { at, from, own, to }: Throw) {
+export function petalsOf(stage: Stage, { at, from, own, to }: Throw, blown = CALM) {
   if (stage.wide > HEAPS) return;
   const age = stage.time - from;
   const [x, y] = stage.spot([at[0], at[1]]);
@@ -56,7 +71,7 @@ export function petalsOf(stage: Stage, { at, from, own, to }: Throw) {
     for (let i = 0; i < 46; i++) {
       const n = own * 977 + i;
       const [way, far] = [stage.dice(n, 56) * 2 * Math.PI, 2 + 8 * stage.dice(n, 57)];
-      petal(stage, n, age - 0.25 * stage.dice(n, 55), [x, y], [x + Math.cos(way) * far, y + Math.sin(way) * far], true); // prettier-ignore
+      petal(stage, n, age - 0.25 * stage.dice(n, 55), [x, y], [x + Math.cos(way) * far, y + Math.sin(way) * far], true, blown); // prettier-ignore
     }
     return;
   }
@@ -74,6 +89,7 @@ export function petalsOf(stage: Stage, { at, from, own, to }: Throw) {
         [x, y],
         [x + east * out - (south / far) * wide, y + south * out + (east / far) * wide],
         true,
+        blown,
       );
     }
   // Whoever throws them, up there: an arm goes out with each handful.

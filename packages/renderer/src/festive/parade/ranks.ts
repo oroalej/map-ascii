@@ -2,7 +2,9 @@
 import type { FormationBlock } from '../../life/formation-layout';
 import type { ReviewingStand } from '../../life/reviewing-stand';
 import { clamp, dimmed, ease, mix, On, type Ink } from '../../scenes/stage';
-import { cadetsOf, colorsOf, womenOf, type Uniform } from './schools';
+import type { WindNow } from '../../life/wind';
+import { DRY, type FestiveWeather } from '../weather';
+import { cadetsOf, caped, colorsOf, isYoung, womenOf, type Uniform } from './schools';
 import type { Track } from './track';
 
 /** Steps a second: quick time, as the drums beat it. */
@@ -14,7 +16,10 @@ const RANK = 2,
 /** Road between those who march. */
 export const BARE = [' ', 0] as const;
 const WHITE: Ink = 0xffffff,
-  STEEL: Ink = 0xe4ecf6;
+  STEEL: Ink = 0xe4ecf6,
+  SPLASH: Ink = 0x9cc8e4;
+/** How many of the places between two ranks a foot throws water up at, in a downpour. */
+const SPLASHES = 0.34;
 /** What is spun by hand, by eighths of a turn. */
 export const TURNS = '-\\|/';
 
@@ -48,11 +53,19 @@ export const looksUp = (at: ReviewingStand | undefined, s: number) => isIn(EYES,
  * One platoon whose first rank is `front` m along. `age`: how long ago it was told to salute, s.
  * Returns whether any of it is on the screen.
  */
-export function platoon(track: Track, block: FormationBlock, front: number, age?: number) {
+export function platoon(
+  track: Track,
+  block: FormationBlock,
+  front: number,
+  age?: number,
+  { rain, cover, gale }: FestiveWeather = DRY,
+) {
   const { stage, layout } = track;
   const first = track.sliceAt(front);
   const last = track.sliceAt(front - block.length);
-  const wears = (block.women ? womenOf : cadetsOf)(block.contingent);
+  const uniform = (block.women ? womenOf : cadetsOf)(block.contingent);
+  const cape = caped(block.contingent, uniform);
+  const young = gale > 0 && isYoung(block.contingent, layout.bands);
   const step = stage.beat(TEMPO);
   const stamps = age !== undefined && age > SALUTE.stamps && age < SALUTE.stamps + 0.35;
   let seen = false;
@@ -62,14 +75,19 @@ export function platoon(track: Track, block: FormationBlock, front: number, age?
     const rows = Math.max(1, Math.round(RANK / track.each(i)));
     const behind = first - i;
     const [rank, r] = [Math.floor(behind / rows), behind % rows];
+    // Capes go on, and the youngest go home, rank by rank.
+    const own = stage.dice(block.back * 3 + rank, 95);
+    if (young && own < gale) continue;
+    const wears = own < cover ? cape : uniform;
     // Nobody of a rank that has no room for its legs.
     if (r === 0 && rows > 2 && i - last < rows - 1) break;
     // At the stand they do it rank by rank as they come to it, without being asked.
     const s = track.s[i + r] ?? track.s[i]!;
     const hands = Math.max(+looksUp(layout.stand, s), saluted(age, behind / Math.max(1, first - last))); // prettier-ignore
     const drills = isIn(DRILL, layout.stand, s);
-    rankOf(track, i, { rank, r, rows, step, hands, drills, wears, stamps });
+    rankOf(track, i, { rank, r, rows, step, hands, drills, wears, stamps, rain });
   }
+  if (young && gale > 0.5) return seen;
   const raised = isRaised(track, front + LEADER, age);
   return officer(track, front + LEADER, 0, WHITE, raised) || seen;
 }
@@ -93,8 +111,16 @@ function officer(track: Track, s: number, off: number, cap: Ink, raised: boolean
 }
 
 /** Who leads a contingent, its front `front` m along: its flag, and three cadet officers behind it. */
-export function officers(track: Track, contingent: number, front: number, age?: number) {
+export function officers(
+  track: Track,
+  contingent: number,
+  front: number,
+  age?: number,
+  { cover, gale }: FestiveWeather = DRY,
+  wind?: WindNow,
+) {
   const { stage } = track;
+  if (gale > 0.5 && isYoung(contingent, track.layout.bands)) return false;
   const [color, other] = colorsOf(contingent);
   let seen = false;
   const s = front - 4.4;
@@ -107,11 +133,15 @@ export function officers(track: Track, contingent: number, front: number, age?: 
   const { x, y } = bearer;
   if (stage.wide < 2.6) stage.mark(x, y, '@', WHITE, On.land);
   // The school's colors fly back over whoever carries them, one above the other.
-  const long = Math.max(1, Math.round(2.8 / stage.wide));
+  // Wet through they hang from their pole, until a storm tears at them.
+  const hangs = cover * (1 - gale);
+  const long = Math.max(1, Math.round((2.8 * (1 - 0.55 * hangs + 0.3 * gale)) / stage.wide));
+  const side = gale > 0.5 && wind && wind.dir[0] < 0 ? -1 : 1;
+  const beats = hangs > 0.5 ? 1.6 : gale > 0.5 ? 10 : 6;
   for (const [row, ink] of (stage.wide < 0.9 ? [color, other] : [color]).entries())
     for (let n = 0; n < long; n++) {
-      const wave = Math.sin(stage.time * 6 - n * 1.1 + contingent);
-      stage.mark(x + stage.wide * (n + 1), y - stage.tall * (1 - row), wave > -0.5 ? '#' : '=', mix(ink, WHITE, clamp(0.15 + 0.25 * wave)), On.land); // prettier-ignore
+      const wave = Math.sin(stage.time * beats - n * 1.1 + contingent);
+      stage.mark(x + stage.wide * (n + 1) * side, y - stage.tall * (1 - row), wave > -0.5 ? '#' : '=', mix(ink, WHITE, clamp(0.15 + 0.25 * wave - 0.2 * hangs)), On.land); // prettier-ignore
     }
   return true;
 }
@@ -127,13 +157,14 @@ type Rank = {
   drills: boolean;
   wears: Uniform;
   stamps: boolean;
+  rain: number;
 };
 
 /** A slice of a block: caps, coats, or the legs and arms that swing between two ranks. */
 function rankOf(
   track: Track,
   i: number,
-  { rank, r, rows, step, hands, drills, wears, stamps }: Rank,
+  { rank, r, rows, step, hands, drills, wears, stamps, rain }: Rank,
 ) {
   const [cap, coat, swing] = wears;
   const [from, count] = track.ranks(i, FILES);
@@ -169,6 +200,13 @@ function rankOf(
     if (hands > 0.5 && dot && dot[0] !== '@') dot = [upright ? "'" : '"', WHITE];
     // Rifles turn before them all along a rank, each a little after the one beside it.
     if (drills && dot && dot[0] !== '@') dot = [TURNS[(track.stage.beat(8) + Math.floor(k / each) + rank) & 3]!, STEEL]; // prettier-ignore
+    // Water jumps up round their feet, on the beat.
+    if (
+      !dot &&
+      rain > 0.2 &&
+      track.stage.dice(rank * 61 + k * 7 + r * 3, step & 63) < SPLASHES * rain
+    )
+      dot = [(k + rank) & 1 ? "'" : ',', SPLASH];
     // Between them is bare road, whatever hangs over it.
     track.put(i, from + k, ...(dot ?? BARE));
   }

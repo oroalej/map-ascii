@@ -65,6 +65,6 @@ function atRope(
   const at = placeOn(route, s, (half + BEHIND) * (side === 'left' ? 1 : -1));
   const id = `parade/rope/${turn}`;
   return turn & 1
-    ? { id, at, topic: 'parade', turn: turn >> 1 }
-    : { id, at, mood: MOODS[Math.floor(sample(turn, 3, 81) * MOODS.length)]! };
+    ? { id, at, own: true, topic: 'parade', turn: turn >> 1 }
+    : { id, at, own: true, mood: MOODS[Math.floor(sample(turn, 3, 81) * MOODS.length)]! };
 }

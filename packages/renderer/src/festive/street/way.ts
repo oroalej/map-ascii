@@ -82,10 +82,13 @@ export function imagesOf(route: StreetRoute, progress: number): Carried[] {
 
 /** A push, s: they throw themselves forward, stand, and are pressed back; and how far, m. */
 const PUSH = { every: 7.5, rush: 1.3, stands: 3.2, far: 2.6 } as const;
-/** How the `n`th image is thrown about, m along and to the right of its way, and radians it is turned. */
-export function shoved(time: number, n: number) {
+/**
+ * How the `n`th image is thrown about, m along and to the right of its way, and radians it is turned;
+ * less in the rain, 0-1, on a wet street.
+ */
+export function shoved(time: number, n: number, rain = 0) {
   const at = (((time + n * 3.1) % PUSH.every) + PUSH.every) % PUSH.every;
-  const along = PUSH.far * (ease(0, PUSH.rush, at) - ease(PUSH.stands, PUSH.every, at)) - PUSH.far / 2; // prettier-ignore
+  const along = (1 - 0.35 * rain) * PUSH.far * (ease(0, PUSH.rush, at) - ease(PUSH.stands, PUSH.every, at)) - ((1 - 0.35 * rain) * PUSH.far) / 2; // prettier-ignore
   const aside = 0.75 * Math.sin(time * 0.83 + n * 2) + 0.35 * Math.sin(time * 1.9 + n);
   return { along, aside, turned: 0.13 * Math.sin(time * 0.83 + n * 2 + 0.9) };
 }

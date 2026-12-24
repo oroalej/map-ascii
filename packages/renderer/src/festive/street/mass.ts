@@ -10,7 +10,9 @@ import { bust, flame, isMark } from '../../scenes/people';
 import { closeOf } from '../../scenes/ranks';
 import { On, type Ink, type Stage } from '../../scenes/stage';
 import type { LngLat } from '../types';
+import { DRY, type FestiveWeather } from '../weather';
 import { block, from, placed, type Dressed, type Place } from './block';
+import { canvas } from './canvas';
 import { image } from './image';
 
 /** When what happens, as shares of it: peace is given, they walk up, and they wave farewell. */
@@ -99,6 +101,9 @@ function boards(out: number, aside: number, own: number): readonly [string, Ink]
   return ['=', 0xb8383e];
 }
 
+/** What is stretched over the altar, and over the choir. */
+const CANVAS: readonly Ink[] = [0xf4efe2, 0xe8c25a, 0xf4efe2],
+  SHEET: readonly Ink[] = [0x5a8fd8, 0x4f80c4];
 const SINGERS: Dressed = {
   coats: [0xf4f0fa, 0xf4f0fa, 0xd8404a, 0xe4dcf4],
   caps: [0x7a5c4c, 0x86665a, 0x6c5146],
@@ -111,6 +116,7 @@ export function altarScene(
   progress: number,
   night: number,
   { outside, follows }: { outside: boolean; follows: boolean },
+  { cover, gale }: FestiveWeather = DRY,
 ) {
   const place = onStage(stage, altar);
   const { x, y } = place;
@@ -139,19 +145,27 @@ export function altarScene(
   });
   if (follows && wide < 2) {
     const [px, py] = placed(place, -0.4, -PLATFORM.broad - 4.4);
-    image(stage, 'statue', px, py, altar.angle);
+    image(stage, 'statue', px, py, altar.angle, cover);
     stage.glow(px, py, 7, 0xffc65a, 0.3 + 0.5 * night);
   }
   // Rows of singers beside it, who sway together.
   block(stage, place, CHOIR.out, CHOIR.aside, SINGERS, Math.sin(time * 1.2) * 0.8);
+  // Once it rains canvas is drawn over the altar from behind, and over most of the singers; the priests are under it.
+  if (cover) {
+    const [back, front] = [-PLATFORM.deep, PLATFORM.deep - 1.4];
+    canvas(stage, place, [back, back + (front - back) * cover], [-PLATFORM.broad, PLATFORM.broad], CANVAS, gale); // prettier-ignore
+    canvas(stage, place, [CHOIR.out[0] - 0.8, CHOIR.out[0] + 4.4 * cover], [CHOIR.aside[0] - 0.8, CHOIR.aside[1] + 0.8], SHEET, gale); // prettier-ignore
+  }
   if (isMark(stage)) return;
   // The priests, in a short row behind the table.
   const [apart] = closeOf(stage);
   const step = Math.max(1.5, Math.abs(place.sin) * apart + Math.abs(place.cos) * tall);
-  const [half, bows] = [Math.min(3, Math.floor((PLATFORM.broad - 1) / step)), Math.sin(time * 0.35) > 0.8]; // prettier-ignore
-  for (let i = -half; i <= half; i++) {
-    const [px, py] = placed(place, -1.3 + (bows ? 0.4 : 0), i * step);
-    bust(stage, 'priest', i + 7, Math.floor(px / wide), Math.floor(py / tall), i || Math.sin(time * 0.6) < 0.2 ? '##' : '\\/', On.land); // prettier-ignore
+  if (cover < 0.5) {
+    const [half, bows] = [Math.min(3, Math.floor((PLATFORM.broad - 1) / step)), Math.sin(time * 0.35) > 0.8]; // prettier-ignore
+    for (let i = -half; i <= half; i++) {
+      const [px, py] = placed(place, -1.3 + (bows ? 0.4 : 0), i * step);
+      bust(stage, 'priest', i + 7, Math.floor(px / wide), Math.floor(py / tall), i || Math.sin(time * 0.6) < 0.2 ? '##' : '\\/', On.land); // prettier-ignore
+    }
   }
   if (during(progress, MASS.lines)) lines(stage, place);
 }

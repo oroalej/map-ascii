@@ -5,6 +5,7 @@
  * 2018). How many there are, and where, is illustrative.
  */
 import { ease, mix, On, scaleOf, type Ink, type Stage } from '../../scenes/stage';
+import { RAINCOATS } from '../weather';
 
 /** The colors of the groups: each wears one shirt. Yellow, white and orange are reported. */
 export const SHIRTS: readonly Ink[] = [0xffd23c, 0xf6f2ea, 0xff8a2c, 0xffd23c, 0xf6f2ea];
@@ -20,8 +21,8 @@ const UNIFORMS: readonly Ink[] = [0x6f8a52, 0x5f7a48, 0x6f8a52, 0x7c945c],
   HAIR: Ink = 0x7a5c4c,
   SKIN: Ink = 0xe69e70;
 
-/** Draws them round the place an image is at, as far as the street's `sides` let them; from farther up each is a character. */
-export function chain(stage: Stage, x: number, y: number, { angle, sides }: Street) {
+/** Draws them round the place an image is at, as far as the street's `sides` let them; from farther up each is a character. `cover`: how far they have put their capes on, 0-1. */
+export function chain(stage: Stage, x: number, y: number, { angle, sides }: Street, cover = 0) {
   if (!stage.sees(x, y, CHAIN.long + 2) || scaleOf(stage) > 3) return;
   const { wide, tall, time } = stage;
   const busts = scaleOf(stage) <= 2;
@@ -36,7 +37,8 @@ export function chain(stage: Stage, x: number, y: number, { angle, sides }: Stre
       Math.max(-sides[0] + 0.5, Math.min(sides[1] - 0.5, CHAIN.broad * gives * Math.sin(at))),
     ];
     const [col, row] = [Math.floor((x + u * cos - v * sin) / wide), Math.floor((y + u * sin + v * cos) / tall)]; // prettier-ignore
-    const coat = UNIFORMS[i & 3]!;
+    // In the rain all of them have the same thin capes over that.
+    const coat = mix(UNIFORMS[i & 3]!, RAINCOATS[0]!, stage.dice(i, 93) < cover ? 0.62 : 0);
     if (!busts) {
       stage.set(col, row, '#', coat, On.land);
       continue;
@@ -53,7 +55,15 @@ const CLIMB = { many: 3, from: 8.6, to: 2.5, takes: 17 } as const;
 const PARTS = [-0.75, 0, 0.75, 1.5] as const;
 
 /** Draws those on their way to the `n`th image, or back with a flower. */
-export function climbers(stage: Stage, x: number, y: number, { angle, sides }: Street, n: number) {
+export function climbers(
+  stage: Stage,
+  x: number,
+  y: number,
+  { angle, sides }: Street,
+  n: number,
+  cover = 0,
+) {
+  // prettier-ignore
   if (!stage.sees(x, y, CLIMB.from + 2) || scaleOf(stage) > 2) return;
   const { wide, tall, time } = stage;
   for (let i = 0; i < CLIMB.many; i++) {
@@ -77,7 +87,8 @@ export function climbers(stage: Stage, x: number, y: number, { angle, sides }: S
     const [cos, sin] = [Math.cos(way), Math.sin(way)];
     const put = (part: number, glyph: string, ink: Ink, on: number = On.land) =>
       stage.set(Math.floor((x + cos * (off + part)) / wide), Math.floor((y + sin * (off + part)) / tall), glyph, ink, on); // prettier-ignore
-    const shirt = SHIRTS[Math.floor(own * 97) % 3]!;
+    // Nobody climbs in a raincoat: their shirts are wet through.
+    const shirt = mix(SHIRTS[Math.floor(own * 97) % 3]!, 0, 0.3 * cover);
     const lies = Math.abs(sin) < 0.4 ? '=' : Math.abs(cos) < 0.4 ? '|' : cos * sin > 0 ? '\\' : '/';
     put(PARTS[3], lies, 0x6f7fa0);
     put(PARTS[2], '#', mix(shirt, 0, 0.2), On.land | On.lit);

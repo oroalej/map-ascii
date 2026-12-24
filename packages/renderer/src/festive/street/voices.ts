@@ -56,8 +56,10 @@ export class Voices {
       this.one = this.somebody(frame, which, sights);
     }
     const all = this.said.filter(shows);
-    if (this.one && shows(this.one)) all.push(this.one);
-    return all.map(({ id, at, turn, says }) => ({ id, at, ...('topic' in says ? { ...says, turn } : says) })); // prettier-ignore
+    const told = ({ id, at, turn, says }: Said): FestiveBubble => ({ id, at, ...('topic' in says ? { ...says, turn } : says) }); // prettier-ignore
+    const out = all.map(told);
+    if (this.one && shows(this.one)) out.push({ ...told(this.one), own: true });
+    return out;
   }
 
   /** One of those on the screen, whom the river's and the parade's own parts speak for elsewhere. */

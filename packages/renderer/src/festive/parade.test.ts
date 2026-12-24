@@ -261,4 +261,38 @@ describe('parade', () => {
     for (const { lng } of all) expect(lng).toBeLessThanOrEqual(place(head, 0)[0]);
     expect(part.sounds!(at(0))).toEqual([]);
   });
+
+  it('marches on in the rain in capes, and without its majorettes and its youngest in a storm', () => {
+    const rain = { rain: 1, wet: 1, storm: false, cover: 1, gale: 0 };
+    const storm = { ...rain, storm: true, gale: 1 };
+    const [west, cols] = [head - 700, 700];
+    const of = (weather: FestiveFrame['weather']) => {
+      const part = parade();
+      const frame = { ...now, weather };
+      const picture = drawn(part, frame, from(west, cols));
+      return { ...picture, part, frame };
+    };
+    const [dry, wet, gale] = [now.weather, rain, storm].map(of) as [ReturnType<typeof of>, ReturnType<typeof of>, ReturnType<typeof of>]; // prettier-ignore
+    /** How many march in a block, and where its middle is. */
+    const young = blocks.find(({ contingent }) => contingent === 8)!;
+    const other = blocks.find(({ contingent }) => contingent === 7)!;
+    const marching = ({ lines }: typeof dry, { back, length }: typeof young) =>
+      lines.map((line) => line.slice(head - back - length - west, head - back - west)).join('').replace(/[^#@]/g, '').length; // prettier-ignore
+    expect(marching(wet, young)).toBe(marching(dry, young));
+    expect(marching(gale, young)).toBe(0);
+    expect(marching(gale, other)).toBe(marching(dry, other));
+    // Water jumps round their feet, and one color of cape goes for all of a contingent.
+    expect(wet.count("',")).toBeGreaterThan(dry.count("',") + 20);
+    // Whoever has gone home answers no click.
+    const there = click(head - young.back - 5);
+    expect(dry.part.tap!(there, dry.frame)).toBe('parade-salute');
+    expect(gale.part.tap!(there, gale.frame)).toBeUndefined();
+    const batons = ({ lines }: typeof dry) =>
+      lines.map((line) => line.slice(head - bands[1]!.back - 7 - west, head - bands[1]!.back - west)).join('').replace(/[^@]/g, '').length; // prettier-ignore
+    expect(batons(dry)).toBeGreaterThan(4);
+    expect(batons(gale)).toBe(0);
+    const drums = ({ part, frame }: typeof dry) => part.sounds!(frame).find(({ of }) => of === 'parade-cadence')!.level!; // prettier-ignore
+    expect(drums(gale)).toBeLessThan(drums(wet));
+    expect(drums(wet)).toBeLessThan(drums(dry));
+  });
 });

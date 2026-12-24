@@ -9,6 +9,7 @@ import { street } from './street';
 import { altarOf } from './street/mass';
 import { imagesOf, wayOf } from './street/way';
 import type { FestiveEvent, FestiveFrame, LngLat } from './types';
+import { DRY } from './weather';
 
 type Ring = [number, number][];
 const at = (east: number, south: number) => [...place(east, south)] as [number, number];
@@ -261,7 +262,7 @@ it('has those who are clicked call out, and somebody of the crowd now and then',
   const frame = (time: number, over = {}) => frameOf({ time, crowd, event: event(procession, until(60)), ...over }); // prettier-ignore
   const said = (time: number) => part.bubbles!(frame(time));
   // By themselves, for a few seconds of every eight.
-  expect(said(8.1)).toEqual([{ id: 'street-by-1', at: [0.0005, -0.0004], topic: 'procession', turn: 1 }]); // prettier-ignore
+  expect(said(8.1)).toEqual([{ id: 'street-by-1', at: [0.0005, -0.0004], topic: 'procession', turn: 1, own: true }]); // prettier-ignore
   expect(said(12)).toEqual([]);
   part.tap!({ at: imagesOf(procession, until(60)).at(-1)!.at, crowd: true }, frame(12));
   expect(said(12.1)).toMatchObject([{ topic: 'procession' }]);
@@ -274,4 +275,62 @@ it('has those who are clicked call out, and somebody of the crowd now and then',
   part.clear!();
   part.tap!({ at: place(30, 70), crowd: true }, frame(20, { night: 1, event: event(mass, 0.4) }));
   expect(part.bubbles!(frame(20.1, { event: event(mass, 0.4) }))).toMatchObject([{ mood: 'candle' }]); // prettier-ignore
+});
+
+describe('in the rain', () => {
+  const rain = { rain: 0.6, wet: 1, storm: false, cover: 1, gale: 0 };
+  const storm = { rain: 1, wet: 1, storm: true, cover: 1, gale: 1 };
+  /** Whole umbrellas, as they are from here. */
+  const rounds = (lines: readonly string[]) => lines.join('\n').split('(@)').length - 1;
+  const service = (weather = DRY, route = mass, night = 0) =>
+    drawn(street(), frameOf({ time: 20, night, weather, event: event(route, 0.4) }));
+
+  it('a Mass is a sea of umbrellas, and opens them one by one', () => {
+    const [dry, begins, wet, blows] = [DRY, { ...rain, cover: 0.3 }, rain, storm].map((now) => rounds(service(now).lines)); // prettier-ignore
+    expect(dry).toBe(0);
+    expect(begins).toBeGreaterThan(20);
+    expect(wet).toBeGreaterThan(begins! * 2);
+    expect(blows).toBeLessThan(wet!);
+    expect(blows).toBeGreaterThan(begins!);
+  });
+
+  it('those at the back come closer, and candles burn on under umbrellas', () => {
+    const tight = { ...mass, site: { ...mass.site, radius_m: 80 } } as MassRoute;
+    prepare(tight);
+    const far = (weather = DRY) => filled(service(weather, tight).lines, [0, 36, 100, 48]);
+    expect(far(rain)).toBeLessThan(far() * 0.8);
+    /** Umbrellas with a warm light under them. */
+    const warm = ({ stage: { marks } }: ReturnType<typeof service>) => {
+      let some = 0;
+      for (let i = 0; i < marks.length; i += 4) some += +(marks[i]! > 200 && marks[i + 2]! < 130);
+      return some;
+    };
+    expect(warm(service(storm, mass, 1))).toBeGreaterThan(30);
+  });
+
+  it('the altar gets canvas over it, for the legend too', () => {
+    const part = street();
+    const frame = (weather = DRY) => frameOf({ time: 20, weather, event: event(outside, 0.4) });
+    drawn(part, frame());
+    expect(part.seen!(frame())).not.toContain('tents');
+    drawn(part, frame(rain));
+    expect(part.seen!(frame(rain))).toEqual(expect.arrayContaining(['tents', 'umbrellas']));
+  });
+
+  it('nobody opens an umbrella beside the image, which has clear plastic over it', () => {
+    const progress = until(60);
+    const of = (weather = DRY) => drawn(street(), frameOf({ time: 20, weather, event: event(procession, progress) })); // prettier-ignore
+    const [dry, wet] = [of(), of(rain)].map(({ lines }) => lines.slice(22, 28).map((line) => line.slice(55, 66))); // prettier-ignore
+    expect(rounds(wet!)).toBe(0);
+    expect(wet!.join('').split('=').length).toBeGreaterThan(dry!.join('').split('=').length + 3);
+    expect(rounds(of(rain).lines)).toBeGreaterThan(8);
+  });
+
+  it('the band plays on, but softer', () => {
+    const level = (weather = DRY) =>
+      street().sounds!(frameOf({ weather, event: event(procession, until(60)) })).filter(({ of }) => of !== 'street-peal').map(({ level = 1 }) => level); // prettier-ignore
+    const [dry, wet, gale] = [level(), level(rain), level(storm)];
+    dry.forEach((loud, i) => expect(wet[i]).toBeLessThan(loud));
+    expect(gale[0]).toBeLessThan(wet[0]!);
+  });
 });

@@ -3,6 +3,7 @@ import type { FormationPart } from '../../life/formation-layout';
 import { ProcessionGlyph } from '../../life/procession-glyphs';
 import { clamp, ease, mix, On, type Ink } from '../../scenes/stage';
 import type { WindNow } from '../../life/wind';
+import { DRY, type FestiveWeather } from '../weather';
 import type { Track } from './track';
 
 const BLUE: Ink = 0x3a6cf0,
@@ -29,9 +30,18 @@ const dipped = (age: number | undefined) =>
   age === undefined ? 0 : ease(0, DIP.down, age) * (1 - ease(0, DIP.up, age - DIP.down - DIP.stays)); // prettier-ignore
 
 /** Whoever carries the flags, `head` m along; `age`: how long ago they were told to dip them, s. */
-export function guard(track: Track, head: number, wind: WindNow, age?: number) {
+export function guard(
+  track: Track,
+  head: number,
+  wind: WindNow,
+  age?: number,
+  { cover, gale }: FestiveWeather = DRY,
+) {
   const { stage, layout } = track;
   const down = dipped(age);
+  // Heavy with rain they hang down; a storm tears them out to their full length, wherever it blows.
+  const hangs = cover * (1 - gale);
+  const pulls = 0.45 + 1.4 * gale;
   let seen = false;
   const heart = down ? track.place(head - 6, 0) : undefined;
   if (heart) stage.glow(heart.x, heart.y, 24, 0xffe2a0, 0.55 * down);
@@ -45,11 +55,11 @@ export function guard(track: Track, head: number, wind: WindNow, age?: number) {
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     // It streams back over their shoulder, as far to the side as the wind takes it.
     const [wx, wy] = wind.dir;
-    const flies = Math.atan2(-sin + 0.45 * wind.strength * wy, -cos + 0.45 * wind.strength * wx);
+    const flies = Math.atan2(-sin + pulls * wind.strength * wy, -cos + pulls * wind.strength * wx);
     // Dipped, the pole points ahead and the cloth hangs from it, before whoever carries it.
     const top = Math.max(stage.wide * Math.abs(cos), stage.tall * Math.abs(sin)) - DIPS * down;
     if (down > 0.3) stage.line([x, y], [x + cos * DIPS * down, y + sin * DIPS * down], GOLD, { on: On.land }); // prettier-ignore
-    pennon(track, x - cos * top, y - sin * top, flies, LONG * (1 - 0.2 * down), FLAGS[n % FLAGS.length]!, n, down); // prettier-ignore
+    pennon(track, x - cos * top, y - sin * top, flies, LONG * (1 - 0.2 * down - 0.5 * hangs + 0.25 * gale), FLAGS[n % FLAGS.length]!, n, down, hangs > 0.5 ? 1.5 : gale > 0.5 ? 10 : 5.5); // prettier-ignore
     stage.mark(x, y, '@', WHITE, On.land);
   });
   return seen;
@@ -65,6 +75,7 @@ function pennon(
   inks: readonly Ink[],
   own: number,
   shine: number,
+  beats: number,
 ) {
   const [cos, sin] = [Math.cos(way), Math.sin(way)];
   const step = Math.min(stage.wide / Math.max(0.3, Math.abs(cos)), stage.tall / Math.max(0.3, Math.abs(sin))); // prettier-ignore
@@ -72,7 +83,7 @@ function pennon(
   const broad = Math.max(1, Math.round(1.2 / across));
   stage.aloft = true;
   for (let out = 0; out <= long; out += step) {
-    const wave = Math.sin(stage.time * 5.5 - out * 1.5 + own);
+    const wave = Math.sin(stage.time * beats - out * 1.5 + own);
     const aside = wave * 0.35 * Math.min(1, out / 3);
     for (let row = 0; row < broad; row++) {
       const v = (row - (broad - 1) / 2) * across + aside;
@@ -85,12 +96,19 @@ function pennon(
 }
 
 /** The large flag, `front` m along, whom many hold by its edges: the wind runs under it in waves. */
-export function banner(track: Track, { length }: FormationPart, front: number, age?: number) {
+export function banner(
+  track: Track,
+  { length }: FormationPart,
+  front: number,
+  age?: number,
+  { cover, gale }: FestiveWeather = DRY,
+) {
   const { stage } = track;
   const [first, last] = [track.sliceAt(front), track.sliceAt(front - length)];
   const lift = age === undefined ? 0 : Math.sin(Math.PI * clamp(age / DIP.lasts));
   // Light runs along it, from who goes first to who goes last, and back as it rises.
   const shines = age === undefined ? -9 : (length + 6) * (1 - Math.abs(1 - (2 * age) / DIP.lasts)) - 3; // prettier-ignore
+  const runs = gale > 0.5 ? 6.5 : cover > 0.5 ? 1.8 : 3.4;
   let seen = false;
   for (let i = first; i > last; i--) {
     if (!track.sees(i, 12)) continue;
@@ -105,12 +123,18 @@ export function banner(track: Track, { length }: FormationPart, front: number, a
         track.put(i, from + k, '@', WHITE);
         continue;
       }
-      const wave = Math.sin(u * 0.85 - stage.time * 3.4 + v * 0.8) * (1 + lift);
+      const wave = Math.sin(u * 0.85 - stage.time * runs + v * 0.8) * (1 + lift + 0.4 * gale); // prettier-ignore
       const hoist = Math.abs(v) < 1 - u / (length * 0.52);
       const sun = hoist && Math.abs(v) < 0.34 && Math.abs(u - length * 0.17) < Math.max(0.7, track.each(i) * 0.55); // prettier-ignore
       const ink = sun ? GOLD : hoist ? WHITE : v > 0 || (v === 0 && (first - i) & 1) ? BLUE : RED;
       const glyph = sun ? '*' : wave > -0.2 ? '#' : wave > -0.85 ? '=' : '~';
       const lit = Math.abs(u - shines) < 1.6;
+      // Rain gathers in the middle of it, where it hangs lowest.
+      const pool = cover * (1 - gale) > ((u / length - 0.5) / 0.3) ** 2 + (v / 0.6) ** 2;
+      if (pool && !lit) {
+        track.put(i, from + k, wave > 0.2 ? '~' : '=', mix(ink, 0x9cc8e4, 0.45));
+        continue;
+      }
       track.put(i, from + k, lit ? '*' : glyph, mix(ink, lit || wave > 0 ? WHITE : 0, lit ? 0.75 : clamp(0.3 * Math.abs(wave), 0, 0.6))); // prettier-ignore
     }
   }
