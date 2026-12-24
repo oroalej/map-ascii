@@ -108,25 +108,25 @@
   },
   "traffic": {
     "road_major": {
-      "jeepney": 30,
-      "car": 25,
-      "motorcycle": 20,
-      "tricycle": 15,
-      "bus": 5,
+      "motorcycle": 40,
+      "jeepney": 22,
+      "car": 17,
+      "tricycle": 12,
+      "bus": 4,
       "truck": 5
     },
     "road_mid": {
-      "tricycle": 30,
-      "motorcycle": 25,
-      "jeepney": 20,
-      "car": 20,
-      "truck": 5,
+      "motorcycle": 45,
+      "tricycle": 22,
+      "jeepney": 15,
+      "car": 14,
+      "truck": 4,
       "bicycle": 4
     },
     "road_minor": {
-      "tricycle": 45,
-      "motorcycle": 40,
-      "car": 15,
+      "motorcycle": 55,
+      "tricycle": 32,
+      "car": 13,
       "bicycle": 8
     },
     "river": {
