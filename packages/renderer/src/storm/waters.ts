@@ -21,7 +21,7 @@ import { stepMire, type Mire } from '../life/mire';
 /** How hard it rains just now, 0-1, and how hard it did so many seconds ago; a storm pours. */
 export type Rainfall = { rain: number; storm: boolean; ago: (seconds: number) => number };
 
-/** After a pause as long as this, s, what fell meanwhile is told from the clock again. */
+/** After a pause as long as this, s, what fell meanwhile is told from the clock. */
 const AWAY = 20;
 /** So many steps from dry to the highest, or everybody who asks would work it out anew every frame. */
 const STEPS = 64;
@@ -47,11 +47,13 @@ export class Waters {
   /** `dt` seconds later. Whether the water is any higher or lower. */
   step(dt: number, { rain, storm, ago }: Rainfall): boolean {
     if (storm) this.pour(FLOOD.storm * rain, dt, FLOOD.full);
-    else if (this.soak === undefined || dt > AWAY) {
-      this.soak = 0;
-      this.mire = undefined;
-      for (let from = PAST.from; from > 0; from -= PAST.step) this.pour(ago(from), PAST.step);
-    } else this.pour(rain, dt);
+    else {
+      if (dt >= PAST.from) this.soak = this.mire = undefined;
+      const missed = this.soak === undefined ? PAST.from : dt > AWAY ? dt : 0;
+      for (let from = missed; from > 0; from -= PAST.step)
+        this.pour(ago(from), Math.min(from, PAST.step));
+      if (!missed) this.pour(rain, dt);
+    }
     return this.stand(this.level);
   }
   /** `dt` seconds of rain as hard as this, on what the ground holds already, or on `otherwise`. */
