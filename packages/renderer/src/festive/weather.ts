@@ -167,10 +167,18 @@ export function canopyAt(
   return found;
 }
 
-/** One umbrella that somebody by themselves holds, with its middle at a place, m, `n` for its color. */
-export function umbrella(stage: Stage, n: number, x: number, y: number, size: number, on = 0) {
+/** One umbrella that somebody by themselves holds, with its middle at a place, m, `n` for its color, or `ink`. */
+export function umbrella(
+  stage: Stage,
+  n: number,
+  x: number,
+  y: number,
+  size: number,
+  on = 0,
+  ink?: Ink,
+) {
   const steps = ARTS.umbrella[size];
-  const paint = UMBRELLAS[Math.floor(stage.dice(n, 26) * 8)]!;
+  const paint = ink ?? UMBRELLAS[Math.floor(stage.dice(n, 26) * 8)]!;
   stage.whole(x, y, () => {
     if (!steps)
       return stage.set(Math.floor(x / stage.wide), Math.floor(y / stage.tall), 'O', paint, on);

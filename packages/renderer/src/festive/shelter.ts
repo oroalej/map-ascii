@@ -8,6 +8,7 @@ import { sample } from '../life/exhaust';
 import { person, type Doing } from '../scenes/people';
 import { clamp, dimmed, mix, On, scaleOf, type Ink, type Stage } from '../scenes/stage';
 import { fill, outOf, type Mark, type Place } from './fiesta/place';
+import { round } from './round';
 import type { FestiveFrame } from './types';
 import { RAINCOATS, raincoatsOf, umbrella, UMBRELLAS, umbrellasOf } from './weather';
 
@@ -17,10 +18,6 @@ type Sky = Pick<FestiveFrame, 'weather' | 'night' | 'wind'>;
 export const yields = (n: number, tag: number, far: number) =>
   far > 0 && sample(n & 0xffff, tag, 41) < far;
 
-/** From where on a character is as broad as two people, and an umbrella only one, m. */
-const DOT = 1.6;
-/** Drawn by hand where the map's own is too small to be round (weather.ts has the same for a crowd). */
-const ROUND = ['/##\\', '\\##/'];
 /**
  * One umbrella, `n` for its color, with its middle at a place, m: under a storm's sky they are the brightest
  * of all. `lamp`: the color of a light carried under it, which comes through it by night.
@@ -34,26 +31,12 @@ export function brolly(
   on = 0,
   lamp = 0,
 ) {
+  const dark = night >= 0.3;
   const scale = scaleOf(stage);
-  const rule = on | On.lit;
-  if (scale < 2) return umbrella(stage, n, x, y, scale, night < 0.3 ? rule : on);
-  const own = dimmed(UMBRELLAS[Math.floor(stage.dice(n, 26) * 8)]!, night < 0.3 ? 0 : 0.12);
-  const paint = lamp && night > 0.3 ? mix(own, lamp, 0.55) : own;
-  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
-  stage.whole(x, y, () => {
-    if (stage.wide >= DOT) stage.set(col, row, 'O', paint, rule);
-    else if (scale > 2) {
-      // As a crowd's are at this size (weather.ts), its tip the brightest of it.
-      const tip = lamp && night > 0.3 ? mix(lamp, 0xffffff, 0.35) : mix(paint, 0xffffff, 0.3);
-      stage.set(col - 1, row, '(', paint, rule);
-      stage.set(col, row, '@', tip, rule);
-      stage.set(col + 1, row, ')', mix(paint, 0, 0.15), rule);
-    } else
-      ROUND.forEach((glyphs, down) => {
-        const ink = mix(paint, down ? 0 : 0xffffff, down ? 0.24 : 0.16);
-        for (let i = 0; i < 4; i++) stage.set(col + i - 1, row + down, glyphs[i]!, ink, rule);
-      });
-  });
+  if (scale < 2) return umbrella(stage, n, x, y, scale, dark ? on : on | On.lit);
+  const own = dimmed(UMBRELLAS[Math.floor(stage.dice(n, 26) * 8)]!, dark ? 0.12 : 0);
+  const lit = lamp && dark;
+  round(stage, n, x, y, on | On.lit, lit ? mix(own, lamp, 0.55) : own, lit ? lamp : undefined);
 }
 
 /**
