@@ -16,6 +16,7 @@ import { BIRD_SPECIES, BIRD_SPECIES_ORDER, BirdPose, type BirdSpecies } from '..
 import { hasTurnSignals } from '../life/turn-signals';
 import { PUFF_KINDS, PUFF_STRIDE, sample } from '../life/exhaust';
 import { headwear, whoIs } from '../life/headwear';
+import { flashLit, GLARE } from '../life/lamps';
 import { FIGURE_HEIGHT_M, FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../life/people';
 import { parasolsOn } from '../life/pointed';
 import { ProcessionGlyph } from '../life/procession-glyphs';
@@ -126,9 +127,12 @@ const ASIDE = [
  */
 const LAMPED = 3,
   TAILED = 2;
+/** How many ways the road before blinking headlights is drawn. */
+const GLARES = 32,
+  GLARING = [0xffffff, 0xffeecc] as const;
 const burning = (lamps?: Lamps) =>
   lamps
-    ? `/${+!!lamps.left}${+!!lamps.right}${lamps.ends ?? 2}${lamps.brake ? 'b' : (lamps.tails ?? 0)}`
+    ? `/${+!!lamps.left}${+!!lamps.right}${lamps.ends ?? 2}${lamps.brake ? 'b' : (lamps.tails ?? 0)}${lamps.flash ? 'f' : ''}`
     : '';
 /** Smoke, from fresh to thin: it swells as it goes, a thick puff up close to as much as a car is wide. */
 const SMOKE: readonly Art[] = [
@@ -1531,14 +1535,16 @@ function layOut(
         );
         if (left) flags |= Flag.left;
         if (right) flags |= Flag.right;
-        const brake = lamps?.kind === 'brake';
+        const brake = lamps?.kind === 'brake',
+          flash = !agent.parked && flashLit(agent.flash);
         // Seen from further away, its brakes are all it has room for.
         const near = size <= LAMPED;
-        if (brake || (near && (left || right)))
+        if (brake || flash || (near && (left || right)))
           lit = {
             left: near && left,
             right: near && right,
             brake,
+            ...(flash && { flash }),
             ...(size > TAILED && { ends: 1 }),
           };
       }
@@ -1778,6 +1784,28 @@ function layOut(
     [flags, standing, glides] = before;
     below = flat = false;
   };
+  /** The road in headlights that blink: it lies on the map's own characters as well. */
+  const glare = (name: CraftType, x: number, y: number) => {
+    const { length, width } = VEHICLES[name];
+    const way = Math.round(heading() * GLARES) % GLARES,
+      middle = (length + GLARE.length) / 2;
+    const before = [flags, standing, glides] as const;
+    flags = CellBit.vehicle | Flag.bare | (flags & Flag.held);
+    standing = below = flat = true;
+    glides = false;
+    add(
+      `glare${name}${way}`,
+      () => glareStamp((way / GLARES) * 2 * Math.PI, width, [wide, tall]),
+      x + fx * middle,
+      y + fy * middle,
+      GLARING[0],
+      GLARING[1],
+      GLARING[1],
+      wide + tall,
+    );
+    [flags, standing, glides] = before;
+    below = flat = false;
+  };
   /** What rises from a vendor's buckets or basket, and goes with the wind. */
   const steam = (agent: VisibleAgent, x: number, y: number) => {
     const { prop, stand } = agent.peddler!;
@@ -1928,6 +1956,8 @@ function layOut(
       flags = terrain;
       body = false;
       course = undefined;
+      if (count > before && !agent.parked && size <= LAMPED && flashLit(agent.flash))
+        glare(vehicle, x, y);
       if (agent.speed && kind === 'vehicle' && time) {
         flags = CellBit.vehicle | held('traffic');
         spray(agent, vehicle, x, y, agent.speed);
@@ -2301,6 +2331,35 @@ const pool = (cols: number, rows: number): Stamp =>
       ];
     }),
   );
+
+/** The same in a cone ahead of a vehicle `width` m wide, whose lamps are at the middle of its near end. */
+const glareStamp = (angle: number, width: number, [wide, tall]: readonly [number, number]) => {
+  const { length, spread } = GLARE;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const broad = width + 2 * spread * length;
+  const [cols, rows] = [
+    [cos, sin, wide],
+    [sin, cos, tall],
+  ].map(([a, b, size]) => Math.ceil((Math.abs(a!) * length + Math.abs(b!) * broad) / size!) | 1);
+  const near = (col: number, row: number) => {
+    const x = (col - (cols! - 1) / 2) * wide,
+      y = (row - (rows! - 1) / 2) * tall;
+    const along = (x * cos + y * sin) / length + 0.5,
+      across = (y * cos - x * sin) / (width / 2 + spread * length * along);
+    return along <= 0 || along >= 1 || Math.abs(across) >= 1
+      ? 0
+      : (1 - 0.8 * along) * (1 - across ** 2);
+  };
+  return artStamp(
+    Array.from({ length: rows! }, (_, row) => {
+      const line = Array.from({ length: cols! }, (_, col) => near(col, row));
+      return [
+        line.map((at) => LETTERS[Math.min(9, Math.floor(10 * at))]).join(''),
+        line.map((at) => (at > 0 ? 'o' : ' ')).join(''),
+      ];
+    }),
+  );
+};
 
 /**
  * A canopy hung with bunting and lights, a table with candles and flowers, or the boards of a stage,

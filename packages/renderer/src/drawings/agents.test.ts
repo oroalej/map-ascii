@@ -756,6 +756,18 @@ it('shows that it brakes, and which way it turns, from far and near', () => {
     );
 });
 
+it('blinks its headlights far and near, whatever else is lit, but not while it is parked', () => {
+  for (const vehicle of ['car', 'jeepney', 'bus', 'truck', 'tricycle', 'motorcycle'] as const)
+    for (const zoom of [18.5, 19.5, 21]) {
+      const look = (over: Partial<VisibleAgent>) => drawingOf({ vehicle, ...over }, zoom);
+      expect(look({ flash: 0.1 })).not.toBe(look({}));
+      expect(look({ flash: 0.3 })).toBe(look({}));
+      expect(look({ flash: 0.1, parked: true })).toBe(look({ parked: true }));
+      const turn = { turnSignal: { side: 'left', on: true } } as const;
+      expect(look({ flash: 0.1, ...turn })).not.toBe(look(turn));
+    }
+});
+
 it('throws up water behind it in the wet, and none while the clock stands', () => {
   const drops = (time: number, speed?: number) =>
     draw(frameOf([car(0, 0, { speed })], {}, { time })).length - 1;

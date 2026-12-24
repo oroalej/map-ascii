@@ -38,7 +38,7 @@ import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows'
 import { bornLane, homeLane, laneFlow, laneIndex, lanePatience, lanesWanted } from './lane-choice';
 import { NEWCOMERS, Newcomers, crossings, paceOn, type NewcomerWorld } from './newcomers';
 import { Oncoming } from './oncoming';
-import { OvertakingMoods } from './overtaking-moods';
+import { endFlash, flashOf, OvertakingMoods } from './overtaking-moods';
 import { Passing, PASSING } from './passing';
 import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
@@ -441,7 +441,7 @@ import {
 } from './vehicles';
 import { PROCESSION, ProcessionScene, type LngLatBounds } from './procession';
 import { hashString, random } from './random';
-import { hazard, visibleLamps, type VehicleLamps } from './lamps';
+import { hazard, headlightsOn, visibleLamps, type VehicleLamps } from './lamps';
 import { SPRAY, VehicleEffectTracker, vehicleEffects } from './vehicle-effects';
 import {
   PuffStore,
@@ -8731,10 +8731,17 @@ export class TileLife {
     const emojiEnv = env ?? { rain: 0, clock };
     const emojiZoom = momentView?.zoom ?? (!shows || shows('person') ? MOMENTS.zoom : 0);
     const observing = this.emoji.observes(emojiZoom);
+    if (this.inspected) endFlash(this.inspected);
+    // Headlights blink also where no bubbles show.
+    const night = headlightsOn(env?.sunAltitude) ? clock : undefined;
+    const overtaking =
+      observing || night !== undefined
+        ? this.overtakes.drain(emojiEnv.emojiTime?.clock ?? clock, night)
+        : [];
     if (observing) {
       for (const flock of this.startled) this.birdEmojiOwners.add(flock);
       const now = emojiEnv.emojiTime?.clock ?? clock;
-      for (const { owner, mood, after } of this.overtakes.drain(now))
+      for (const { owner, mood, after } of overtaking)
         this.requestEmoji(owner, 'driver', mood, now, EMOJI.duration, after);
       this.emoji.step(
         dt,
@@ -11656,6 +11663,8 @@ export type VisibleAgent = {
   /** Detailed motor vehicles only: local side and simulation-clock blink phase. */
   turnSignal?: TurnSignal;
   lamps?: VehicleLamps;
+  /** How long it has been blinking its headlights, s, as one that pulls out at night does (life/lamps.ts `flashLit`). */
+  flash?: number;
   /** People: holding a candle (lit at dusk and night). */
   candle?: boolean;
   /** People: holding a flashlight, given to them on the main thread only (power/people.ts). */
@@ -17540,6 +17549,13 @@ export class LifeWorld {
             if (wake !== undefined) agent.wake = wake;
           }
           if (lamps) agent.lamps = lamps;
+          // From where a car has a shape, whatever is smaller.
+          const blinks =
+            m.kind === 'vehicle' &&
+            VEHICLES.car.length >= STAMP_MIN_CELLS * this.effectCellMeters &&
+            inspection?.owner !== m;
+          const flash = blinks ? flashOf(m, this.clock) : undefined;
+          if (flash !== undefined) agent.flash = flash;
           const speed = (m.v ?? m.speed) / perMeter;
           if (
             motor &&

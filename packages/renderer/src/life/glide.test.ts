@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asAnswered, GLIDE, Glide, sameOrder } from './glide';
 import type { FrameView } from './host';
+import { flashLit } from './lamps';
 import type { VisibleAgent } from './simulate';
 
 const METER = 1 / 111_320;
@@ -236,6 +237,20 @@ describe('Glide', () => {
     expect(seen!.people![0]!.lateral).toBeCloseTo(0.5);
     expect(seen!.wake).toBeCloseTo(0.4);
     expect(from.people![0]!.lateral).toBe(1);
+  });
+
+  it('blinks by the clock between two answers, however far apart, and never in the pointer\u2019s hold', () => {
+    // The second blink ends, and is seen to, between two answers a quarter of a second apart.
+    const { glide, on } = between([agent(1, 0, { flash: 0.5 })], [agent(1, 2, { flash: 0.75 })], 0.25); // prettier-ignore
+    const [first] = on(0.2);
+    expect(first!.flash).toBeCloseTo(0.55);
+    expect(flashLit(first!.flash)).toBe(true);
+    expect(on(0.4).map(({ flash }) => [flash! > 0.6, flashLit(flash)])).toEqual([[true, false]]);
+    // What an answer said stays as it was.
+    expect(glide.view!.agents[0]!.flash).toBe(0.5);
+    glide.hold(1);
+    expect(glide.agents[0]!.flash).toBeUndefined();
+    expect(on(0.1)[0]!.flash).toBeUndefined();
   });
 
   it('takes and adds at once whoever a command does, and has the rest go on as they were', () => {
