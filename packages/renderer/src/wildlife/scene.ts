@@ -28,6 +28,8 @@ export type WildScene = {
   /** Where on the ground the visitor's cursor is, if anywhere. */
   cursor?: LngLat | undefined;
   tiles: readonly LifeTile[];
+  /** How high the rivers stand, −1 to 1 (life/river-level.ts): while they rise or fall, how they did before. */
+  river?: number;
   /** The classes on screen as last read (in-view.ts), if they have been. */
   read?: ClassRead | undefined;
   /** What stands in the streets, and whether the streetlights are on. */
@@ -98,6 +100,8 @@ export type WildCue = { kind: WildSound; id: number; lng: number; lat: number; a
 export type Troop = {
   /** It is of our own day: in a past year there is none of it. */
   readonly today?: true;
+  /** It keeps to where the rivers end: when they rise or fall, it is there anew (wildlife/index.ts). */
+  readonly afloat?: true;
   update(scene: WildScene): Wild;
   /** The visitor clicked there. */
   poke?(at: LngLat): void;

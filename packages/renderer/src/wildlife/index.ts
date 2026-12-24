@@ -5,7 +5,7 @@
  * drawn with whoever the simulation shows, which never hears of them: they come after everyone else in
  * the list, and draw none of its random numbers. Loaded by itself after the drawings.
  */
-import type { Seen } from '../in-view';
+import type { ClassRead, Seen } from '../in-view';
 import type { VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
 import { Bats } from './bats';
@@ -19,6 +19,9 @@ import { Wallow } from './wallow';
 
 export { MistTrail } from './mist-trail';
 
+/** How long those on the river wait at most for the screen to be read with its new banks, s. */
+const TURNS = 1;
+
 export class Wildlife {
   private frogs = new Frogs();
   /** What the last `update` draws besides agents. */
@@ -29,6 +32,9 @@ export class Wildlife {
   cues: readonly WildCue[] = [];
   seen: readonly Seen[] = [];
   private readonly troops: readonly Troop[];
+  /** How high the rivers stood in the last frame; and what had been read of the screen by then. */
+  private river: number | undefined;
+  private before: { read: ClassRead | undefined; since: number } | undefined;
   constructor(troops?: readonly Troop[]) {
     this.troops = troops ?? [
       new Egrets(),
@@ -56,7 +62,9 @@ export class Wildlife {
     const cues: WildCue[] = [];
     const seen: Seen[] = [];
     this.fastest = 0;
+    const turns = this.turns(scene);
     for (const troop of this.troops) {
+      if (turns && troop.afloat) continue;
       if (scene.past && troop.today) {
         troop.clear();
         continue;
@@ -76,6 +84,23 @@ export class Wildlife {
     this.cues = cues;
     this.seen = seen;
     return agents;
+  }
+  /**
+   * Whether the rivers have risen or fallen and are not yet known as they are on screen now. Whoever is
+   * on them goes with the water they were on, and is found anew where it ends now.
+   */
+  private turns({ river = 0, read, time }: WildScene): boolean {
+    if (river !== this.river) {
+      if (this.river !== undefined) {
+        for (const troop of this.troops) if (troop.afloat) troop.clear();
+        this.before = { read, since: time };
+      }
+      this.river = river;
+    }
+    const { before } = this;
+    if (before && (read !== before.read || Math.abs(time - before.since) > TURNS))
+      this.before = undefined;
+    return !!this.before;
   }
   get chorus(): Chorus {
     return this.frogs.chorus;
