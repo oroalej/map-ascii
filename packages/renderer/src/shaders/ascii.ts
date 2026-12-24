@@ -18,6 +18,7 @@ import { siltGlsl } from '../life/river-look';
 import { skyNoiseGlsl } from '../life/sky';
 import { RAIN } from '../life/wind';
 import { strawGlsl, TURN } from '../life/year';
+import { float } from './float';
 import { cellHashGlsl } from './hash';
 
 /** Any of these draws an edge. */
@@ -42,8 +43,6 @@ const BEAM = {
   lift: 0.4,
 } as const;
 
-/** A number as a shader writes it. */
-export const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 const ints = (list: readonly number[]) => `int[${list.length}](${list.join(', ')})`;
 
 export const pickFragment = /* glsl */ `#version 300 es

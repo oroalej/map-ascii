@@ -253,7 +253,7 @@ export function standsClear(geo: LifeGeometry, { x, y }: TilePoint): boolean {
 /**
  * Where whoever flies one comes from and goes back to: a `way` near by, which is a street or a path,
  * or else some way off. They go round a crop if they can, and if not they cross it as the people of
- * the farms do, along its rows rather than aslant.
+ * the farms do, rather along its rows than aslant.
  */
 export function homeOf(geo: LifeGeometry, spot: TilePoint): TilePoint & { way: boolean } {
   const ground = grounds.get(geo);
@@ -271,7 +271,8 @@ export function homeOf(geo: LifeGeometry, spot: TilePoint): TilePoint & { way: b
       const cell = cells[cellOf(p.x, p.y)];
       if (cell === undefined || cell & Cell.tall || (cell & Cell.barred && !(cell & Cell.way)))
         break;
-      if (cell & Cell.crop) trod = i % 4 ? aslant : across;
+      // A path or a street that is mapped over farmland is no crop.
+      if ((cell & (Cell.crop | Cell.way)) === Cell.crop) trod = i % 4 ? aslant : across;
       // A way near by, and without one as far off as there is room.
       const cost = cell & Cell.way ? trod + n : trod ? Infinity : lost - n;
       if (cost < best) [home, best] = [p, cost];

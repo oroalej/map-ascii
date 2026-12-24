@@ -136,12 +136,13 @@ export function configureLifeWorld(
 ): LifeStages {
   world.setProcessions(options.processions);
   world.setShopSchedule(options.shopSchedule);
+  // Before the first of them comes, or they would be somewhere else a moment later.
+  world.setFarmland(options.farmland);
   const stages = new LifeStages([
     () => world.setSeasons(options.seasons ?? []),
     () => {
       world.setPeddlers(options.peddlers);
       world.setFlyways(options.flyways);
-      world.setFarmland(options.farmland);
     },
     () => {
       world.setFolklore(options.folklore);

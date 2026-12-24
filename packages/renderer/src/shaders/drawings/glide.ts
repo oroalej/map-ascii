@@ -7,7 +7,8 @@
  * its edge would blink as it goes by.
  */
 import { LABEL_BOX } from '../../labels';
-import { float, overGlsl } from '../ascii';
+import { overGlsl } from '../ascii';
+import { float } from '../float';
 
 /** In the alpha of a pick: from here on it is a character of the drawings, and this one is blank. */
 const DRAWN = 128;

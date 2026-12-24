@@ -153,6 +153,25 @@ describe('where kites fly', () => {
     expect(lost.y).toBeGreaterThan(middle + 40 * perMeter);
   });
 
+  it('takes no path for a crop that is mapped over farmland', () => {
+    // One path is nearer, across a crop; the other over bare ground alone, with crops from there on.
+    const [near, far] = [middle - 40 * perMeter, middle + 60 * perMeter];
+    const crops: Standing = {
+      key: 'a day',
+      at: ([lng, lat]) => {
+        const { y } = lngLatToTile(tile, lng, lat);
+        return y < middle - 20 * perMeter || y > far - 3 * perMeter;
+      },
+    };
+    const geo = ground((b) => {
+      for (const y of [near, far]) b.line(across.map(({ x }) => ({ x, y })), LifeLine.path, 2); // prettier-ignore
+    });
+    kiteSpots(tile, geo, EAST, crops);
+    const home = homeOf(geo, { x: middle, y: middle });
+    expect(home.way).toBe(true);
+    expect(home.y).toBeGreaterThan(middle + 50 * perMeter);
+  });
+
   it('leaves room to run upwind, and leads home to a path near by', () => {
     const geo = ground((b) => b.line(across, LifeLine.path, 2));
     const spots = kiteSpots(tile, geo, EAST, BARE);
