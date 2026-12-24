@@ -7,6 +7,7 @@ import { characterMeters, ramp } from '../characters';
 import { Marked, windUniforms, type DrawingFrame, drawingUniforms } from '../drawings/frame';
 import { litWindows } from '../drawings/roofs';
 import { placeUniforms } from '../drawings/streets';
+import type { LngLatBounds } from '../life/procession';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
@@ -209,17 +210,36 @@ const fill = (gl: GL, { vao, buffer }: Records) => {
   gl.bufferData(gl.ARRAY_BUFFER, list.subarray(0, count), gl.DYNAMIC_DRAW);
 };
 
+export type RiverScene = {
+  /** Only asked for after dark. */
+  glints: () => readonly Glint[];
+  trails: Trails;
+  clock: number;
+  /** The box round the water in the view, if there is any (`Shore.around`). */
+  water: LngLatBounds | undefined;
+};
+
+/** That box in characters, for the scissors: first ones and how many. */
+function boxed(frame: DrawingFrame, [west, south, east, north]: LngLatBounds) {
+  const [a, b] = [slotOf(frame, west, north), slotOf(frame, east, south)];
+  const from = a.map((at) => Math.max(0, Math.floor(at)));
+  return [
+    ...from,
+    ...b.map((at, i) => Math.max(0, Math.min(frame.slots[i]!, Math.ceil(at) + 1) - from[i]!)),
+  ] as [number, number, number, number];
+}
+
 /** Draws the light on the water and the boats' waves. */
 export function drawRiver(
   gl: GL,
   programs: Programs,
   targets: CellTargets,
   frame: DrawingFrame,
-  { glints, trails, clock }: { glints: () => readonly Glint[]; trails: Trails; clock: number },
+  { glints, trails, clock, water }: RiverScene,
 ): void {
   const { box, slots, metersPerPx, framebuffer, weather, lighting } = frame;
   const near = waterLit(frame);
-  if (!near || !programs.roads) return;
+  if (!near || !programs.roads || !water) return;
   const banks = optionalProgram(gl, programs, 'river-banks', fullscreenVertex, banksFragment);
   if (!banks) return;
   const place = placeUniforms(programs.roads, targets, frame);
@@ -242,6 +262,7 @@ export function drawRiver(
     : undefined;
   if (!crest && !gleam) return;
 
+  const scissors = boxed(frame, water);
   gl.disable(gl.BLEND);
   gl.viewport(0, 0, ...slots);
   const drawing = drawingUniforms(targets, frame);
@@ -249,6 +270,9 @@ export function drawRiver(
   if (frame.fresh || !held.known) {
     held.known = true;
     gl.bindFramebuffer(gl.FRAMEBUFFER, held.banks.framebuffer);
+    gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(...scissors);
     gl.useProgram(banks.program);
     setChangedUniforms(
       banks,
@@ -267,6 +291,7 @@ export function drawRiver(
     );
     gl.bindVertexArray(programs.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
   }
   const waves = !!(wash && crest);
   if (waves) {
@@ -305,6 +330,8 @@ export function drawRiver(
   gl.stencilFunc(gl.EQUAL, 0, Marked.trees);
   const lit = { u_banks: held.banks.texture, u_glow: held.glow.texture, u_slots: slots };
   if (gleam) {
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(...scissors);
     gl.useProgram(gleam.program);
     setChangedUniforms(
       gleam,
@@ -323,6 +350,7 @@ export function drawRiver(
     );
     gl.bindVertexArray(programs.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
   }
   if (waves) {
     gl.useProgram(crest.program);

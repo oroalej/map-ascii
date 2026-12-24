@@ -58,8 +58,9 @@ export class River {
   readonly heaves = (at: LngLat): Heave | undefined => this.trails.heaveAt(at, this.apart);
   private readonly apart = (speed: number) => crestsApart(speed, this.tall);
 
-  /** `DrawingFrame.waterLit` */
-  readonly lit = waterLit;
+  /** `DrawingFrame.waterLit`: 0 where there is no water in the view, too. */
+  readonly lit = (frame: Parameters<typeof waterLit>[0]) =>
+    this.shore.around(this.bounds) ? waterLit(frame) : 0;
   readonly draw: Drawing = (gl, programs, targets, frame) => {
     const { fixtures, agents, daylight, time, clock } = frame;
     drawRiver(gl, programs, targets, frame, {
@@ -70,6 +71,7 @@ export class River {
         ),
       trails: this.trails,
       clock: this.clock,
+      water: this.shore.around(this.bounds),
     });
   };
 

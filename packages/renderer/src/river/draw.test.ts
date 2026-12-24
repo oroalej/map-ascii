@@ -13,7 +13,7 @@ import { themeUniforms } from '../theme-uniforms';
 import { riverOn } from '../wildlife/fishing-testing';
 import { placeAt } from '../wildlife/frog-testing';
 import { Shore } from '../wildlife/shore';
-import { crestsApart, drawRiver, RIVER, waterLit } from './draw';
+import { crestsApart, drawRiver, RIVER, waterLit, type RiverScene } from './draw';
 import type { Glint } from './glints';
 import { SWELL } from './swell';
 import { Trails } from './trails';
@@ -108,9 +108,20 @@ function wake() {
   return trails;
 }
 const still = () => new Trails(new Shore());
-const draw = (frame: DrawingFrame, trails = still(), glints = vi.fn(() => [lamp])) => {
+const AROUND = [LNG - 0.01, LAT - 0.01, LNG + 0.01, LAT + 0.01] as RiverScene['water'];
+const draw = (
+  frame: DrawingFrame,
+  trails = still(),
+  glints = vi.fn(() => [lamp]),
+  water: RiverScene['water'] | null = AROUND,
+) => {
   drawn.length = 0;
-  drawRiver(context, programs, targets, frame, { glints, trails, clock: 6 });
+  drawRiver(context, programs, targets, frame, {
+    glints,
+    trails,
+    clock: 6,
+    water: water ?? undefined,
+  });
   return drawn.map(([name]) => name);
 };
 beforeEach(() => {
@@ -171,6 +182,22 @@ it('leaves out the waves of a boat that is nowhere near', () => {
   Object.assign(far.view.camera, { lng, lat });
   const placement = placeGrid(far.view, far.view.cellDev, 200, 80);
   expect(draw({ ...far, placement, grid: placement.grid }, wake())).toEqual([]);
+});
+
+it('draws no further than the water goes, and nothing where there is none', () => {
+  const frame = frameAt(19);
+  const [cols, rows] = frame.slots;
+  draw(frame);
+  const { scissor } = calls as { scissor: ReturnType<typeof vi.fn> };
+  expect(scissor.mock.lastCall).toEqual([0, 0, cols, rows]);
+  // The half to the north and the east of the view's middle: the first row is the top one.
+  const { lng, lat } = frame.view.camera;
+  draw(frame, still(), undefined, [lng, lat, lng + 1, lat + 1]);
+  const [x, y, wide, tall] = scissor.mock.lastCall as number[];
+  expect([x! / cols, y, wide! / cols, tall! / rows]).toEqual(
+    [0.5, 0, 0.5, 0.5].map((at): unknown => expect.closeTo(at, 1)),
+  );
+  expect(draw(frame, wake(), undefined, null)).toEqual([]);
 });
 
 it('leaves the water alone from afar, in focus, and where water has no detail', () => {
