@@ -73,11 +73,11 @@ export class MistTrail {
     this.spots.push(spot);
     this.fit();
   }
-  /** A click there blows a round clear. */
-  clearing(at: LngLat, now: number, zoom: number) {
+  /** A click there blows a round clear, so many times as wide as the way. */
+  clearing(at: LngLat, now: number, zoom: number, wider: number = WAY.click) {
     this.pass(now);
     const wide = characterMeters({ lng: at[0], lat: at[1], zoom });
-    const reach = WAY.click * Math.max(WAY.reach, TRAIL.least * wide);
+    const reach = wider * Math.max(WAY.reach, TRAIL.least * wide);
     const { to } = localMetricProjection(at);
     const there = this.rounds.find((round) => Math.hypot(...to(round.at)) < reach / 2);
     if (there) {
@@ -88,6 +88,14 @@ export class MistTrail {
     this.rounds.push({ at, born: now, reach, first: true, stray: 0 });
     if (this.rounds.length > WAY.rounds) this.rounds.shift();
     this.fit();
+  }
+  /** Whether a place lies in a round that a click has cleared, and that has not closed yet. */
+  blown(at: LngLat, now: number): boolean {
+    const { to } = localMetricProjection(at);
+    const shut = (TRAIL.hold + TRAIL.back[1] * (TRAIL.gone - TRAIL.hold)) * 1000;
+    return this.rounds.some(
+      (round) => now - round.born < shut && Math.hypot(...to(round.at)) < round.reach,
+    );
   }
   /** Whether it changes from one frame to the next. */
   lively(now: number): boolean {

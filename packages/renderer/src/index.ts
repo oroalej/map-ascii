@@ -34,6 +34,8 @@ import type {
   ClimateConfig,
   RuntimeDialogueCatalog,
   ProcessionRoute,
+  MountainRain,
+  Relief,
   TrafficMix,
   EmergencyData,
   CropNow,
@@ -214,7 +216,7 @@ import {
 import { moonlight, moonShown } from './life/moon';
 import { roomSpell } from './life/rooms';
 import { createUtilityFixtureCache } from './life/utilities';
-import { RIVER_STEP, riverWhile } from './life/river-look';
+import { RAIN_LEVEL, RIVER_STEP, riverWhile } from './life/river-look';
 import { betweenYears, EVERGREEN, sameYear, yearAt, type YearNow } from './life/year';
 import {
   palayFixtures,
@@ -325,6 +327,7 @@ import type { Fields } from './fields';
 import type { MistTrail, Wildlife } from './wildlife';
 import type { WildCue, WildScene } from './wildlife/scene';
 import type { Calendar } from './fields/farms';
+import type { MountainClouds } from './mountain';
 
 const EMPTY_OWNERS = new Uint32Array(0);
 const EMPTY_LIFE_CELLS = new Uint8Array(0);
@@ -569,6 +572,8 @@ export type AtlasEventMap = {
   lightschange: boolean;
   /** It began or stopped to rain from a shower that passes by itself, on a live wind. */
   showerchange: boolean;
+  /** What rain on the pack's mountain has come to (null: none). */
+  mountainrainchange: MountainRain | null;
   /** It is dark enough for the flashlight now, or no longer. */
   darkchange: boolean;
   /** Hardware packed inside the viewport, independent of Life and illumination. */
@@ -637,6 +642,8 @@ export type Atlas = {
   /** Install optional event routes after map startup; replace active event playback. */
   setProcessions(routes: readonly ProcessionRoute[]): void;
   setEmergency(data?: EmergencyData): void;
+  /** How high the ground lies, for the clouds on the pack's mountain (`climate.mountain`). */
+  setRelief(relief?: Relief): void;
   /** Transient legend focus; null restores ordinary map colours. */
   setFocus(focus: LegendFocus | null): void;
   setSpeech(enabled: boolean): void;
@@ -691,6 +698,16 @@ export type Atlas = {
   getSeason(): SeasonState | null;
   /** Whether a shower that came by itself is raining on the map (`showerchange`). */
   isShowering(): boolean;
+  /**
+   * Have it rain on the pack's mountain: its clouds darken, it rains on the slopes, and a minute
+   * later the river in the city rises. Nothing without `climate.mountain.rain`, before its clouds
+   * have come, with reduced motion, or during a story or an event on the river.
+   */
+  rainOnMountain(): void;
+  /** Whether that can do anything now; `mountainrainchange` also comes when that changes. */
+  canRainOnMountain(): boolean;
+  /** What rain there has come to, by itself, asked for or in a storm (`mountainrainchange`). */
+  getMountainRain(): MountainRain | null;
   /** Whether it is dark enough on the map for the flashlight to shine (`darkchange`). */
   isDark(): boolean;
   /**
@@ -894,11 +911,25 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     return creptFog(reducedMotion ? cityDay * 86400 : now().getTime() / 1000, windFrom(from));
   };
   /**
-   * How hard it should rain now: in a storm (the chosen or the season's) or a passing shower, never
-   * with reduced motion.
+   * How hard it should rain on the city now: in a storm (the chosen or the season's) or a passing
+   * shower; never with reduced motion.
    */
-  const currentRain = (): number =>
+  const cityRain = (): number =>
     rainFor(prevailingWind(life.wind, options.climate, cityMonth), reducedMotion, shower);
+  /** The same where the view is: also on the mountain's slopes, once it is close up on them. */
+  const currentRain = (): number => Math.max(cityRain(), mountain?.rainCloseUp(camera) ?? 0);
+  /** `wetness` of the city and of the slopes: whoever flies from one to the other leaves it there. */
+  let cityWet: Wetness | undefined;
+  let slopesWet: Wetness | undefined;
+  const stepWet = (seconds: number): Wetness => {
+    cityWet = stepWetness(cityWet, cityRain(), seconds);
+    slopesWet = stepWetness(slopesWet, mountain?.pour.rain ?? 0, seconds);
+    const wet = slopesWet.wet * (mountain?.closeUp(camera) ?? 0);
+    return {
+      rain: Math.max(cityWet.rain, mountain?.rainCloseUp(camera) ?? 0),
+      wet: Math.max(cityWet.wet, wet),
+    };
+  };
   /** Whether it storms: the visitor chose it, or it is the season's wind. */
   const storming = (): boolean =>
     prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm';
@@ -1561,8 +1592,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cloudDetail: cloudDetail(),
         cloudSeed: sky.seed,
         cloudOffset,
+        cloudShadows: 1 - (mountain?.high(viewBounds()) ?? 0),
         daylight,
       },
+      mountainClouds: !!mountain?.shown(viewBounds(), camera),
       dry: nature.dry,
       streets: !!programs?.roads,
       tiles: crownTiles,
@@ -1698,6 +1731,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cursor,
       tiles: lifeInputs,
       river: restRiver,
+      rush: nature.rush,
       read: classRead,
       fixtures: shownFixtures(),
       lit: lampsShown,
@@ -1983,6 +2017,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               sunAltitude: emojiSunAltitude,
               windPreset: prevailing.strength,
               thunder: rollingIn(thundering()),
+              slopes: mountain?.talk([camera.lng, camera.lat]),
+              mountainRain: riverTold(),
             },
             cellMeters: metersPerCssPx(camera) * cssCell.width,
             effectCellMeters: (metersPerCssPx(camera) * Math.min(cellDev().w, cellDev().h)) / dpr,
@@ -2270,11 +2306,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const point = [Math.round(x), Math.round(y - up * asciiBox(camera.zoom, 1)[1])] as const;
       next.push({ ...cue, point: [...point] });
     };
-    if (emojiEnabled && !inPast() && camera.zoom >= EMOJI_ZOOM && drawnCamera) {
+    const near = camera.zoom >= EMOJI_ZOOM;
+    if (emojiEnabled && !inPast() && drawnCamera) {
       for (const { id, at, age, bubble } of touching)
-        if (bubble && age >= bubble.from && age < bubble.to)
-          add({ id: `touch/${id}`, subject: 'person', mood: bubble.mood }, at, bubble.up);
-      if (along) add(moodOf(along, along.emoji!), [along.lng, along.lat]);
+        if (bubble && (near || bubble.afar) && age >= bubble.from && age < bubble.to) {
+          const { subject = 'person', mood, up } = bubble;
+          add({ id: `touch/${id}`, subject, mood }, at, up);
+        }
+      if (along && near) add(moodOf(along, along.emoji!), [along.lng, along.lat]);
     }
     const same = (a: EmojiInView, b: EmojiInView | undefined) =>
       a.id === b?.id && a.mood === b.mood && a.point.join() === b.point.join();
@@ -2672,14 +2711,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** How high the rivers stand in the cells, and whether those are to be drawn again for them. */
   let cellRiver = 0;
   let riverDirty = false;
-  /** And where they came to rest last, in steps: those who keep to their edges go by that. */
+  /**
+   * And where they came to rest last, in steps: those who keep to their edges go by that. It is what
+   * the month makes of them, `monthRiver`: they ride out the few minutes that rain from the mountain
+   * is on its way through, rather than be found anew.
+   */
   let restRiver = 0;
+  let monthRiver = 0;
   let turning: { from: YearNow; to: YearNow; at: number } | undefined;
   let natureSet = false;
   /** Show the year so; `arrived` where it stays, and is not on its way. */
   const showNature = (next: YearNow, arrived: boolean) => {
     nature = next;
-    if (arrived) restRiver = Math.round(next.river / RIVER_STEP) * RIVER_STEP;
+    if (arrived) restRiver = Math.round(monthRiver / RIVER_STEP) * RIVER_STEP;
     // The rivers' banks are in the cells, which follow in steps and where there are any.
     const { region = [], tiles = [] } = roadLayers ?? {};
     if (
@@ -2694,7 +2738,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const first = !natureSet;
     natureSet = true;
     if (sameYear(next, turning?.to ?? nature)) return;
-    if (first || reducedMotion) {
+    // Rain on the mountain moves the rivers so little at a time that it needs no easing.
+    const { river, rush = 0 } = nature;
+    const come = Math.abs((next.rush ?? 0) - rush);
+    const risen =
+      !turning &&
+      come > 0 &&
+      come <= 1.5 * RIVER_STEP &&
+      sameYear({ ...next, river, rush }, nature);
+    if (first || reducedMotion || risen) {
       turning = undefined;
       showNature(next, true);
     } else turning = { from: nature, to: next, at };
@@ -2709,6 +2761,38 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (t === 1) turning = undefined;
   };
   let lastSun = -Infinity;
+  /** An event on the river needs it as it always is: until it is over it rains on no mountain. */
+  const onRiver = () => eventRun().route?.kind === 'fluvial';
+  const canRainOnMountain = (): boolean =>
+    !!mountain?.rains && !reducedMotion && !playbill.story && !onRiver();
+  let couldRain = false;
+  /** Lets it rain on the mountain, or stops it, and returns how far the river has risen from it, 0–1. */
+  const rainOverMountain = (storm: number | undefined, told: boolean): number => {
+    if (!mountain) return 0;
+    const was = mountain.pour.now;
+    // Like the showers it comes by itself on a live wind, by the real clock, and more often in the
+    // wet months; and the more clouds an hour of the day brings, the more often then.
+    const chance = (at: Date) => showerChanceAt(at) * mountain!.shareAt(cityTime(at, zone));
+    const { now: comes, rise } = mountain.rain(
+      told || !canRainOnMountain()
+        ? undefined
+        : {
+            seconds: sharedTime(),
+            storm,
+            seed: sky.seed,
+            chance: life.wind === 'live' ? chance : undefined,
+          },
+    );
+    const can = canRainOnMountain();
+    if (comes !== was || can !== couldRain) emit('mountainrainchange', comes ?? null);
+    couldRain = can;
+    return rise;
+  };
+  /** What people say of that rain: a river that has only begun to sink still stands high to them. */
+  const riverTold = (): MountainRain | undefined => {
+    const { now, rise } = mountain?.pour ?? {};
+    return now === 'sinking' && rise! > 0.35 ? 'high' : now;
+  };
   /** The event last started with `playProcession`, until stopped (its run may still be pending). */
   let played: string | undefined;
   const updateSeason = () => {
@@ -2837,8 +2921,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     cropCalendar = { crops: options.climate?.crops, year: real.year, dayOfYear: growing };
     crop = cropStageAt(cropCalendar.crops, real.year, growing);
     const grown = yearAt(options.climate, real.year, growing);
-    const river = riverWhile(grown.river, eventRun().route?.kind, !!told);
-    turnNature({ ...grown, river }, at);
+    const rush = rainOverMountain(stormSince, !!told);
+    monthRiver = riverWhile(grown.river, eventRun().route?.kind, !!told);
+    // As high in the dry months as in the wet ones: it has further to go then.
+    const river = monthRiver + (RAIN_LEVEL - monthRiver) * rush;
+    turnNature({ ...grown, river, rush }, at);
     const stage = crop ? CROP_STAGES.indexOf(crop.stage) : -1;
     // A field has no look between two, so it takes the next one halfway to a month that is picked.
     if (
@@ -2920,6 +3007,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       drawDirty = true;
     }
     windowSpell = reducedMotion ? 0 : roomSpell(now());
+    const slopes = {
+      month: cityMonth,
+      minutes: local.minutes,
+      sun: position,
+      daylight: next,
+      moon: nextMoon,
+      gathered: closed ? 1 : gathered,
+    };
+    if (mountain?.sky(slopes, reducedMotion)) drawDirty = true;
     if (
       moved ||
       Math.abs(next - daylight) > 0.001 ||
@@ -3089,7 +3185,35 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   // Picking: at most one id-buffer read per frame, after drawing (ARCHITECTURE.md §3 step 7).
   /** Whether the mouse is over the canvas; a hover answered after it left is dropped. */
   let pointerOver = false;
-  /** The cursor over what it is on: something with facts, or a traffic light. */
+  /** Whether a point on the screen is on one of the mountain's clouds, which hides what is below it. */
+  const cloudAt = (point: readonly [number, number]) =>
+    !!mountain &&
+    !reducedMotion &&
+    // The legend's focus hides them.
+    !isFocused(focus) &&
+    mountain.over(groundAt(point), camera, performance.now());
+  /** Lets it rain on the mountain; false where it can't, or already does. */
+  const rainOnMountain = (): boolean => {
+    const comes = mountain?.pour.now;
+    if (!canRainOnMountain() || (comes && comes !== 'sinking')) return false;
+    mountain!.ask(sharedTime());
+    lastSun = -Infinity;
+    return true;
+  };
+  /** A click on one blows it open, and is no click on what it hides. */
+  const blowCloud = (point: readonly [number, number]): boolean => {
+    if (!cloudAt(point)) return false;
+    const [lng, lat] = groundAt(point);
+    const at = performance.now();
+    const again = mountain!.tap([lng, lat], at, camera);
+    const rains = (mountain!.angry(again) && rainOnMountain()) || mountain!.pour.dark > 0;
+    touches?.add([mountain!.puffed([lng, lat], rains)], at);
+    drawDirty = true;
+    emit('interact', { kind: 'cloud', again, rains, lng, lat });
+    emit('click', { featureId: null, feature: null, point: [...point], lngLat: [lng, lat] });
+    return true;
+  };
+  /** The cursor over what it is on: something with facts, a traffic light or a cloud. */
   let hoverCursor = '';
   const picker = new Picker(
     readback,
@@ -3111,7 +3235,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         emit('hover', { featureId, feature, point });
       }
       if (click || !pointerOver) return;
-      const cursor = feature || signalAt(point, 'mouse') ? 'pointer' : '';
+      const cursor = feature || signalAt(point, 'mouse') || cloudAt(point) ? 'pointer' : '';
       if (cursor !== hoverCursor) canvas.style.cursor = hoverCursor = cursor;
     },
   );
@@ -3229,6 +3353,26 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         drawDirty = true;
       },
       // Farmland keeps its plain rows.
+      () => {},
+    );
+  };
+  /** The clouds on the pack's mountain, once its relief has come (mountain/). */
+  let mountain: MountainClouds | undefined;
+  let heights: Relief | undefined;
+  const loadMountain = (relief: Relief) => {
+    const config = options.climate?.mountain;
+    if (!config) return;
+    void import('./mountain').then(
+      (of) => {
+        // Another may have come by now, or none.
+        if (relief !== heights) return;
+        mountain = new of.MountainClouds(config, relief);
+        couldRain = canRainOnMountain();
+        emit('mountainrainchange', null);
+        lastSun = -Infinity;
+        drawDirty = true;
+      },
+      // Its slopes stay as clear as they were.
       () => {},
     );
   };
@@ -3714,7 +3858,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cloudOffset = driftClouds(cloudOffset, wind, (now - lastCloudAt) / 1000, false);
       if (watch.watched() && !reducedMotion)
         gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
-      wetness = stepWetness(wetness, currentRain(), Math.max(0, now - wetAt) / 1000);
+      wetness = stepWet(Math.max(0, now - wetAt) / 1000);
       wetAt = now;
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
       const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
@@ -3722,6 +3866,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (flash > 0) struck = strike!.id;
       if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
+      if (watch.watched() && !reducedMotion && mountain) {
+        mountain.step((now - lastCloudAt) / 1000, wind, sharedTime());
+        const parts = mouseAt && !flight && !ride && !isFocused(focus);
+        mountain.move(parts ? groundAt(mouseAt!) : undefined, now, camera);
+      }
       lastCloudAt = now;
       if (misty && !reducedMotion)
         mistTrail?.move(
@@ -3791,6 +3940,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cloudCover: cover,
         cloudSeed: sky.seed,
         cloudDetail: cloudDetail(),
+        // Where the mountain's own clouds stand, the ground is dark below those.
+        cloudShadows: 1 - (mountain?.high(viewBounds()) ?? 0),
         cloudOffset,
         ...(placement?.world ? skyGrid(sky, placement.world) : {}),
         // Off wherever clouds are, and without the world grid its patches are anchored to.
@@ -4113,8 +4264,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               drawings!.shadeGround(gl, programs!, targets!, { ...drawn, ...at }, ground, shake),
             drawMoving: (at) => {
               const all = { ...drawn, ...at };
+              mountain?.drawUnder(gl, programs!, targets!, all, now);
               drawings!.drawMoving(gl, programs!, targets!, all);
               if (playing) scenes!.drawScene(gl, programs!, targets!, all, playing, reducedMotion);
+              mountain?.drawTops(gl, programs!, targets!, all, now);
             },
             ...(playing && !reducedMotion && { shake: scenes!.shakeOf(playing.of, playing.time) }),
             printMoving: (at, given) =>
@@ -4742,11 +4895,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     },
     poking: (point, pointerType) =>
       poking(point, performance.now()) ||
+      cloudAt(point) ||
       (!tapFactual && !!(lampAt(point, pointerType) || signalAt(point, pointerType))),
     flick: blow,
     press: (point, pointerType) => {
       dropHold();
-      if (!touch || !handsOn()) return;
+      if (!touch || !handsOn() || cloudAt(point)) return;
       holdGeneration = drawnLife?.generation;
       return (hold = new touch.Hold(point, pointerType, holdMap));
     },
@@ -4772,6 +4926,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const lamp = light ? undefined : lampAt(point, pointerType);
       const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
       tapFollowed = tapFactual = false;
+      if (blowCloud(point)) return;
       wildlife?.poke(at);
       fields?.poke(at);
       if (!reducedMotion) mistTrail?.clearing(at, performance.now(), camera.zoom);
@@ -4910,7 +5065,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (reducedMotion === enabled) return;
       reducedMotion = enabled;
       // A still picture has no rain to end, and with motion again the map opens as it would be.
-      wetness = undefined;
+      wetness = cityWet = slopesWet = undefined;
       if (enabled) endRide();
       clearTaps();
       if (!enabled && life.enabled) host.start();
@@ -4986,6 +5141,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             { anchor: sky, offset: gustOffset },
             { dir: worldWind((performance.now() - start) / 1000).dir, strength: 1 },
           )(camera.lng, camera.lat),
+      cloud: mountain?.around(viewBounds(), camera) ?? 0,
+      mountainRain: {
+        ...(mountain?.rainIn(viewBounds()) ?? { dark: 0, rain: 0 }),
+        rise: mountain?.pour.rise ?? 0,
+      },
       strike: thundering(),
       showers: showers.map(({ at: [lng, lat], rain }) => ({ lng, lat, rain })),
       agents: lifeActive() ? agentsShown() : [],
@@ -5076,6 +5236,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     getLife: () => ({ ...life }),
     getSeason: () => seasonSnapshot,
     isShowering: () => !!shower?.rain,
+    rainOnMountain: () => void rainOnMountain(),
+    canRainOnMountain,
+    getMountainRain: () => mountain?.pour.now ?? null,
     isDark: nightCame,
     setEmergency(data) {
       emergency = data;
@@ -5085,6 +5248,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       cellDirty = true;
       cellsFor = null;
       drawDirty = true;
+    },
+    setRelief(relief) {
+      mountain = undefined;
+      heights = relief;
+      if (relief) loadMountain(relief);
+      else drawDirty = true;
     },
     setProcessions(routes) {
       clearFolklore();

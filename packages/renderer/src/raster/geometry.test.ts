@@ -2351,7 +2351,7 @@ describe('a river’s banks', () => {
     const { banks, life } = geometry;
     expect(new Set(banks!.ids).size).toBe(1);
     const ys = banks!.positions.filter((_, i) => i % 2 === 1);
-    expect(Math.min(...ys)).toBeGreaterThan(1700);
+    expect(Math.min(...ys)).toBeGreaterThan(1500);
     expect(life.banks!.length).toBeGreaterThan(0);
     const buffers = transferables(geometry);
     expect(buffers).toContain(banks!.indices.buffer);

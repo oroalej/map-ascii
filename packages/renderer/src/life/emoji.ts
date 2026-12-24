@@ -37,6 +37,11 @@ export const EMOJI = {
   gossipShare: 1 / 3,
   variantShare: 1 / 3,
   churchWeight: 0.15,
+  /** Who looks up at the clouds: now and then, as they are there for most of the day. */
+  cloudyWeight: 0.6,
+  /** Who looks at the river while it stands high, by how far off at most, m. */
+  floodingWeight: 0.6,
+  riverReach: 20,
   maxFollowups: 4,
   maxCats: 6,
   stoppedSpeed: 0.3,
@@ -139,12 +144,12 @@ export const TEMPERAMENT: Record<
   },
   shy: {
     chances: { angry: 0.2, happy: 0.3 },
-    up: ['sorry', 'relaxed', 'curious', 'confused'],
+    up: ['sorry', 'relaxed', 'curious', 'confused', 'cloudy'],
     down: ['party', 'karaoke', 'wave', 'laugh', 'gossip'],
   },
   grumbler: {
     chances: { impatient: 0.55, angry: 0.55, happy: 0.2 },
-    up: ['impatient', 'bored', 'hot', 'angry', 'sneeze', 'mosquito', 'tired'],
+    up: ['impatient', 'bored', 'hot', 'angry', 'sneeze', 'mosquito', 'tired', 'chilly'],
     down: ['happy', 'cool', 'playful', 'love'],
   },
   chatty: {
@@ -310,20 +315,24 @@ export function ambientPool(
   cruise = 0,
   graveVisitors = !!selectedSeason(env)?.visitors,
   stop = 0,
+  byRiver = false,
 ): Weighted[] {
+  // In a cloud on the mountain nobody is hot.
+  const inside = env.slopes === 'inside';
+  const hot = !inside && hotAt(env.minutes, env.rain, env.sunAltitude);
   if (o.peddler) {
     const p = o.peddler,
       pool: Weighted[] = [];
     const add = (mood: EmojiMood, weight = 1) => pool.push({ mood, weight });
     if (p.leaving || p.progress > 0.6) add('tired', p.leaving ? 3 : (p.progress - 0.6) * 5);
     if (p.cart) add('working');
-    if (hotAt(env.minutes, env.rain, env.sunAltitude) && !p.shade && !p.umbrella) {
+    if (hot && !p.shade && !p.umbrella) {
       if (p.heat === 'cool') add('cool', 2);
       else {
         add('hot', 2);
         add('melting', 0.5);
       }
-    } else if (hotAt(env.minutes, env.rain, env.sunAltitude) && p.heat === 'cool') add('cool', 2);
+    } else if (hot && p.heat === 'cool') add('cool', 2);
     if (env.rain >= EMOJI.rainThreshold && !p.umbrella && !p.shelter) {
       add('rained', 2);
       add('sneeze');
@@ -354,7 +363,7 @@ export function ambientPool(
     add('coffee');
   const open = m?.vehicle && ['motorcycle', 'bicycle', 'tricycle', 'jeepney'].includes(m.vehicle);
   if (
-    hotAt(env.minutes, env.rain, env.sunAltitude) &&
+    hot &&
     ((subject === 'person' && !o.cursorShaded && o.visit?.state !== 'shade') ||
       (subject === 'driver' && open) ||
       ((subject === 'dog' || subject === 'cat') && o.still))
@@ -371,6 +380,16 @@ export function ambientPool(
   if (subject === 'person' && (env.windPreset === 'gusty' || env.windPreset === 'storm'))
     add('windy');
   if (subject === 'person') {
+    if (inside) add('chilly');
+    else if (
+      env.slopes &&
+      env.slopes !== 'few' &&
+      (env.sunAltitude ?? -90) > 0 &&
+      env.rain < EMOJI.rainThreshold
+    )
+      add('cloudy', EMOJI.cloudyWeight);
+    if (byRiver && (env.mountainRain === 'rising' || env.mountainRain === 'high'))
+      add('flooding', EMOJI.floodingWeight);
     if (still && inHours(env.minutes, EMOJI.hours.mosquito)) add('mosquito');
     if (
       (env.rain >= EMOJI.rainThreshold && o.visit?.state !== 'shelter') ||
@@ -664,6 +683,8 @@ export type EmojiObserverOptions = {
   rng?: () => number;
   /** The end of the route that a driver calls out, if the city has any. */
   bound?: (m: Mover) => string | undefined;
+  /** Whether a river's bank is within `EMOJI.riverReach` of somebody; asked only while it rains up there. */
+  byRiver?: (at: { x: number; y: number }) => boolean;
 };
 export class EmojiObserver {
   readonly groups = new Set<Group>();
@@ -681,6 +702,7 @@ export class EmojiObserver {
   private graveVisitors = false;
   private pointerMosquito = new WeakMap<object, number>();
   private readonly bound?: EmojiObserverOptions['bound'];
+  private readonly byRiver?: EmojiObserverOptions['byRiver'];
   constructor(
     seed: number,
     readonly perMeter: number,
@@ -691,6 +713,7 @@ export class EmojiObserver {
     this.rng = options.rng ?? random(seed ^ 0x3b1d5e27);
     this.ownerRng = options.rng;
     this.bound = options.bound;
+    this.byRiver = options.byRiver;
   }
   /** What their words depend on. */
   private who(o: EmojiObservation | undefined, mood: EmojiMood) {
@@ -1301,7 +1324,8 @@ export class EmojiObserver {
       t.followups.length = 0;
       if (!o.eligible || t.attemptAt === undefined || this.clock + 1e-8 < t.attemptAt) continue;
       t.attemptAt = this.clock + this.memory.about(EMOJI.ambientWindow);
-      const pool = ambientPool(o, env, this.entries, t.cruise, this.graveVisitors, t.stop);
+      const byRiver = !!env.mountainRain && o.subject === 'person' && !!this.byRiver?.(o.owner);
+      const pool = ambientPool(o, env, this.entries, t.cruise, this.graveVisitors, t.stop, byRiver);
       const applicable = seasonalPool(o, env, this.entries).length > 0;
       if (t.rng() >= (applicable ? EMOJI.seasonalChance : EMOJI.ambientChance) || !pool.length)
         continue;

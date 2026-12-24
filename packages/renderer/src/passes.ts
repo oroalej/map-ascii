@@ -66,6 +66,7 @@ import {
   SUB,
   subcellAreas,
 } from './glyphs/select';
+import { risen } from './life/river-look';
 import type { Programs, ThemeResources } from './gpu-context';
 import { glyphProgram } from './gpu-context';
 import {
@@ -324,6 +325,7 @@ export function cellPass(
     u_crownClass: crownClass,
     u_wind: 0,
     u_river: river,
+    u_flood: risen(river),
     // Bind separate cached textures even during the base draw: no framebuffer feedback.
     u_crownBaseClass: targets.classTex,
     u_crownBaseAttr: targets.attrTex,
@@ -1048,6 +1050,8 @@ export type Weather = {
   cloudCover?: number;
   cloudSeed?: number;
   cloudDetail?: boolean;
+  /** How dark the clouds' shadows may be here, 0–1; as dark as they are if it doesn't say. */
+  cloudShadows?: number;
   meterOrigin?: readonly [number, number];
   meterStep?: readonly [number, number];
   cloudOffset?: readonly [number, number];

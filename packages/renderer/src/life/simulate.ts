@@ -79,7 +79,7 @@ import { showerOver, showersIn, type Cloudburst } from './cloudburst';
 import { Dazzle, type LifeLight } from './dazzle';
 import { Drenched } from './drenched';
 import { Thunder, THUNDER, thunderstruck } from './thunder';
-import type { EmojiSubject, EmojiMood } from '@atlas/shared';
+import type { CloudsHere, MountainRain, EmojiSubject, EmojiMood } from '@atlas/shared';
 import {
   EMOJI,
   EmojiObserver,
@@ -308,7 +308,7 @@ import {
   type GatherCircle,
   traitShare,
 } from './gatherer-motion';
-import { isBed, isFlooded } from './river-level';
+import { edgeShift, isBed, isFlooded } from './river-level';
 import { runPace } from './running';
 import { glanceAngle } from './glances';
 import { Overtaking } from './overtaking';
@@ -870,6 +870,10 @@ export type LifeEnv = {
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
+  /** The clouds on the pack's mountain, where the view is on its slopes. */
+  slopes?: CloudsHere | undefined;
+  /** What rain on that mountain has come to, for the whole city. */
+  mountainRain?: MountainRain | undefined;
   /** The strike whose thunder has just come (life/lightning.ts `rollingIn`). */
   thunder?: number;
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
@@ -2055,6 +2059,8 @@ export class TileLife {
     this.overtaking = new Overtaking(this.perMeter);
     this.emoji = new EmojiObserver(seed, this.perMeter, {
       ...emojiOptions,
+      byRiver: ({ x, y }) =>
+        edgeShift(this.geo.banks, x, y, 1, EMOJI.riverReach * this.perMeter) !== 0,
       bound: (m) =>
         m.vehicle &&
         emojiOptions?.routes?.()?.bound(
@@ -14476,6 +14482,8 @@ export class LifeWorld {
       | 'folkloreDate'
       | 'sunAltitude'
       | 'windPreset'
+      | 'slopes'
+      | 'mountainRain'
       | 'thunder'
     >,
     cellMeters = 0,
