@@ -30,6 +30,16 @@ describe('life preferences', () => {
     expect(loadLifePrefs('city').month).toBeUndefined();
   });
 
+  it('remembers a sunrise or sunset, but not that it was just picked, and has no hour for it', () => {
+    for (const time of ['sunrise', 'sunset'] as const) {
+      saveLifePrefs('city', { ...DEFAULTS, time, picked: 3 });
+      expect(loadLifePrefs('city')).toEqual({ ...DEFAULTS, time });
+      expect(lifeSettings({ ...DEFAULTS, time, picked: 3 })).toMatchObject({ time, picked: 3 });
+    }
+    expect(lifeSettings({ ...DEFAULTS, time: 'night' }).time).toBe(22 * 60);
+    expect(lifeSettings(DEFAULTS).time).toBe('live');
+  });
+
   it('moves a time of day saved as daylight to an hour', () => {
     window.localStorage.setItem(KEY, '{"enabled":true,"time":"day"}');
     expect(loadLifePrefs('city').time).toBe('noon');

@@ -191,6 +191,7 @@ import { CandleFlare } from './life/candle-flare';
 import type { Cloudburst } from './life/cloudburst';
 import { focusHighlights, isFocused, normalizeFocus, type LegendFocus } from './focus';
 import { atCityMinutes, cityTime, type ClockZone } from './life/clock';
+import { GOLDEN, goldenAltitude, goldenMinutes, type GoldenTime } from './life/golden';
 import {
   activityChanged,
   activityLevels,
@@ -381,10 +382,16 @@ export type LifeSettings = {
   enabled: boolean;
   /**
    * The time of day in the city: `'live'` for its clock now, else a fixed time, in minutes past
-   * local midnight (today, in the city). The sun lights the map for it, and the daily rhythm
-   * sets how much traffic is out (life/config.ts `activityLevels`).
+   * local midnight (today, in the city), or the day's sunrise or sunset (life/golden.ts). The sun
+   * lights the map for it, and the daily rhythm sets how much traffic is out (life/config.ts
+   * `activityLevels`).
    */
-  time: 'live' | number;
+  time: 'live' | GoldenTime | number;
+  /**
+   * How often the visitor has picked the time: with one more, a sunrise or sunset plays from its
+   * start. Without, the map shows it as it ends.
+   */
+  picked?: number | undefined;
   /**
    * How hard the wind blows over grass, trees, and water: `'live'` for the season's (the city's
    * `climate`), else a strength, from the season's direction.
@@ -2746,8 +2753,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** How likely a slot that starts then is to have a shower. */
   const showerChanceAt = (at: Date) =>
     showerChance(options.climate?.showers, cityTime(at, zone).month);
+  /** How long the sunrise or sunset has played, s. */
+  let sunPlayed: number = GOLDEN.seconds;
   const updateSun = (at: number) => {
-    if (at - lastSun < SUN_MS) return;
+    const golden = life.time === 'sunrise' || life.time === 'sunset' ? life.time : undefined;
+    if (reducedMotion) sunPlayed = GOLDEN.seconds;
+    const plays = golden && sunPlayed < GOLDEN.seconds;
+    // While it plays, as often as the ground can be drawn for it.
+    if (plays ? !stillDue(at, lastSun, stillCostMs) : at - lastSun < SUN_MS) return;
+    // What nobody saw, in a hidden tab, is still to come.
+    sunPlayed += Math.min(0.5, (at - lastSun) / 1000);
     lastSun = at;
     updateSeason();
     // A procession under way by its schedule, when the map follows the real clock.
@@ -2785,8 +2800,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // is nothing to another year: that has its day, and a story the day or the night it was.
     const playedTime = lifeActive() ? lifeView()?.procession?.time : undefined;
     const told = playbill.story;
-    const hour =
-      life.time !== 'live'
+    const sunAt = (altitude: number) =>
+      goldenMinutes(golden!, altitude, now(), zone, camera.lng, camera.lat);
+    const hour = golden
+      ? sunAt(GOLDEN[golden][1])
+      : typeof life.time === 'number'
         ? life.time
         : told || inPast()
           ? TOLD_AT[(told?.night ?? 0) > 0.5 ? 'night' : 'day']
@@ -2796,7 +2814,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       : hour === undefined
         ? now()
         : atCityMinutes(now(), zone, hour);
-    const position = solarPosition(moment, camera.lng, camera.lat);
+    // Only the sun moves as it plays: people, shops and the sky have the hour that it comes to.
+    const position = solarPosition(
+      plays && !playedTime
+        ? atCityMinutes(now(), zone, sunAt(goldenAltitude(golden, sunPlayed)))
+        : moment,
+      camera.lng,
+      camera.lat,
+    );
     const next = daylightAt(position.altitude);
     cityMonth = cityTime(now(), zone).month;
     const storm = storming();
@@ -5049,6 +5074,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       clearFolklore();
       host.invalidateFolklore();
       clearLifePointer();
+      if (next.picked !== life.picked) sunPlayed = 0;
       if (settings.time !== undefined && settings.time !== life.time) {
         livePause.reset();
         power?.end();

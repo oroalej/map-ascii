@@ -3,20 +3,24 @@ import { WIND_STRENGTHS } from '@atlas/shared';
 import { create } from 'zustand';
 
 /**
- * The menu's time-of-day choices: the city's clock now, or a fixed hour in the city today, lit by
- * the sun at that hour and with the traffic of that hour (the city's daily rhythm).
+ * The menu's time-of-day choices, in the order of the day: the city's clock now, or a fixed hour in
+ * the city today, lit by the sun at that hour and with the traffic of that hour (the city's daily
+ * rhythm). The renderer finds the hours of the sunrise and the sunset, and plays them.
  */
-export type TimeChoice = 'live' | 'dawn' | 'morning' | 'noon' | 'dusk' | 'night';
+export type TimeChoice =
+  'live' | 'dawn' | 'sunrise' | 'morning' | 'noon' | 'sunset' | 'dusk' | 'night';
 export const TIME_CHOICES: readonly TimeChoice[] = [
   'live',
   'dawn',
+  'sunrise',
   'morning',
   'noon',
+  'sunset',
   'dusk',
   'night',
 ];
 /** Each fixed choice's local time, in minutes past midnight. */
-export const TIME_MINUTES: Record<Exclude<TimeChoice, 'live'>, number> = {
+export const TIME_MINUTES: Record<Exclude<TimeChoice, 'live' | 'sunrise' | 'sunset'>, number> = {
   // Around sunrise all year, when the mist lies out: half an hour earlier winter has none yet.
   dawn: 6 * 60,
   morning: 8 * 60,
@@ -43,6 +47,8 @@ export const WIND_CHOICES: readonly WindChoice[] = ['live', ...WIND_STRENGTHS];
 export type LifePrefs = {
   enabled: boolean;
   time: TimeChoice;
+  /** How often a time was picked on this page: a sunrise or sunset plays for each. Not remembered. */
+  picked?: number;
   wind: WindChoice;
   season?: string;
   /** The month (1–12) whose trees, grass, rivers and fields show; without one, today's. */
@@ -111,9 +117,17 @@ export function saveLifePrefs(slug: string, prefs: LifePrefs) {
 }
 
 /** The renderer's settings for the preferences. */
-export const lifeSettings = ({ enabled, time, wind, season, month }: LifePrefs): LifeSettings => ({
+export const lifeSettings = ({
   enabled,
-  time: time === 'live' ? 'live' : TIME_MINUTES[time],
+  time,
+  picked,
+  wind,
+  season,
+  month,
+}: LifePrefs): LifeSettings => ({
+  enabled,
+  time: time === 'live' || time === 'sunrise' || time === 'sunset' ? time : TIME_MINUTES[time],
+  picked,
   wind,
   season: season ?? 'auto',
   month,

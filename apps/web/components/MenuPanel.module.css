@@ -204,6 +204,17 @@
   white-space: nowrap;
 }
 
+/* The morning, and below it the rest of the day. */
+.times {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.times .choice {
+  flex: 1;
+  justify-content: center;
+}
+
 /* Today, and beside it the two halves of the year. */
 .months {
   display: grid;
