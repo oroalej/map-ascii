@@ -234,8 +234,9 @@ export function firecrackers(
   stage.mark(hx, hy, '#', HOT, On.lit);
 }
 
-const REDS: readonly Ink[] = [0xe8443c, 0xc22c30, 0xf07a64, 0xd23a4a, 0xf2b0a0];
-const SCRAPS = ',\'"`~;';
+const REDS: readonly Ink[] = [0xff4a40, 0xe03238, 0xff7a62, 0xf04458, 0xffb4a4];
+/** Dense ones among them, or a paved plaza would show through. */
+const SCRAPS = ',%"~*;%\'';
 /**
  * Red paper that firecrackers leave, thick in the middle, `reach` m along the street and across it;
  * swept away as far as `clean` of its length. A little of it stirs in the wind.

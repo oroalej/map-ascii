@@ -89,8 +89,8 @@ describe("new year's eve", () => {
     expect(midnight.count('o')).toBeGreaterThan(60);
     expect(Math.max(...midnight.stage.light.filter((_, i) => i % 4 === 0))).toBeGreaterThan(60);
     const morning = drawn(newYear(), at(6), view);
-    expect(morning.count('*+')).toBeLessThan(10);
-    expect(morning.count(',\'"`~;')).toBeGreaterThan(30);
+    expect(morning.count('+')).toBeLessThan(10);
+    expect(morning.count(',\'"%~;')).toBeGreaterThan(30);
   });
 
   it('lights one thing after another where the visitor clicks, and all of them at once', () => {
