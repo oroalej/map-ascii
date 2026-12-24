@@ -38,12 +38,15 @@ export function brolly(
   const rule = on | On.lit;
   if (scale < 2) return umbrella(stage, n, x, y, scale, night < 0.3 ? rule : on);
   const own = dimmed(UMBRELLAS[Math.floor(stage.dice(n, 26) * 8)]!, night < 0.3 ? 0 : 0.12);
-  const paint = lamp && night > 0.3 ? mix(own, lamp, 0.4) : own;
+  const paint = lamp && night > 0.3 ? mix(own, lamp, 0.55) : own;
   const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
   stage.whole(x, y, () => {
     if (stage.wide >= DOT) stage.set(col, row, 'O', paint, rule);
     else if (scale > 2) {
-      stage.set(col, row, '(', mix(paint, 0xffffff, 0.2), rule);
+      // As a crowd's are at this size (weather.ts), its tip the brightest of it.
+      const tip = lamp && night > 0.3 ? mix(lamp, 0xffffff, 0.35) : mix(paint, 0xffffff, 0.3);
+      stage.set(col - 1, row, '(', paint, rule);
+      stage.set(col, row, '@', tip, rule);
       stage.set(col + 1, row, ')', mix(paint, 0, 0.15), rule);
     } else
       ROUND.forEach((glyphs, down) => {
