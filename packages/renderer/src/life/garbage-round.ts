@@ -5,6 +5,7 @@
  * the traffic is up to life/service-vehicles.ts, and how people get about to life/outings.ts.
  */
 import { lngLatToTile, tileToLngLat, type RuntimeStreetWorks } from '@atlas/shared';
+import { PARKED } from './config';
 import type { Point } from './occupancy';
 import type { Call, Outing, OutingState, Outings } from './outings';
 import { drawSeedOf, hashString, sample } from './random';
@@ -398,8 +399,12 @@ export class GarbageRound {
     if (!stop.stood) {
       // It had to stop somewhere else: nobody takes their bags that far.
       this.round!.been.push(spot.at);
-      const across = body.hx * spot.hx + body.hy * spot.hy <= 0;
-      if (run.life !== spot.life || across || dist(body, spot) > ROUND.off)
+      const across = body.hx * spot.hx + body.hy * spot.hy <= 0,
+        [dx, dy] = [body.x - spot.x, body.y - spot.y];
+      // Where cars are parked along the street it stands beside those.
+      const along = Math.abs(dx * spot.hx + dy * spot.hy),
+        beside = Math.abs(dy * spot.hx - dx * spot.hy) - PARKED.strip;
+      if (run.life !== spot.life || across || Math.max(along, beside) > ROUND.off)
         return this.release(run);
       stop.stood = true;
     }

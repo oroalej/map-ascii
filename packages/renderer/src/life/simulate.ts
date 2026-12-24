@@ -15730,14 +15730,16 @@ export class LifeWorld {
           ),
         );
       const [soonest, latest] = TRAIN.approach;
+      let comes = false;
       // It comes from out of sight and through the view, wherever the track runs through that.
       const arrived = view
         ? arrives((life, m) => {
             const seconds = secondsToView(lives, life, m, view, owns);
+            comes ||= seconds < Infinity;
             return seconds >= soonest && seconds <= latest;
           }) ||
           // Or whichever comes through it at all: nobody needs one that doesn't.
-          arrives((life, m) => secondsToView(lives, life, m, view, owns) < Infinity)
+          (comes && arrives((life, m) => secondsToView(lives, life, m, view, owns) < Infinity))
         : arrives();
       clock.left = arrived ? between(clock.rng, TRAIN.arrivals) : 10;
       clock.occupied = arrived;
