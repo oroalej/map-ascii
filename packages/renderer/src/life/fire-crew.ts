@@ -295,8 +295,8 @@ class Scene {
   private over: number | undefined;
   /** It is out. */
   private won = false;
-  /** Somebody has called for help, and they have cheered. */
-  private called = false;
+  /** For so many houses somebody has called for help, and they have cheered. */
+  private called = 0;
   private glad = false;
   private readonly seed: number;
   /** When one of each kind shows something next, and how often they have. */
@@ -879,8 +879,9 @@ class Scene {
     const pick = <T>(all: readonly T[], tag: number): T | undefined =>
       all[Math.floor(this.chance(this.turn++, tag) * all.length)];
     const caller = people[0]?.how;
-    if (caller?.state === 'there' && !this.called) {
-      this.called = true;
+    const burn = 1 + (call.more?.length ?? 0);
+    if (caller?.state === 'there' && this.called < burn) {
+      this.called = burn;
       voices.says(caller, { profile: 'fire', act: 'call' }, 'scared');
       due.watch = age + 3;
     }

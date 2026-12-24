@@ -319,12 +319,14 @@ describe('what they do when it goes otherwise', () => {
   let orders: ServiceOrder[], runs: Partial<ServiceRun>[], outs: Out[], crew: FireCrew;
   let room: boolean, here: 'here' | 'kept' | 'gone';
   const cancel = vi.fn<(id: string) => void>(),
-    remove = vi.fn<(id: string) => void>();
+    remove = vi.fn<(id: string) => void>(),
+    says = vi.fn<FireWorld['voices']['says']>();
   const life = { tile: home, perMeter: homePm } as TileLife;
   beforeEach(() => {
     [orders, runs, outs, room, here] = [[], [], [], true, 'here'];
     cancel.mockClear();
     remove.mockClear();
+    says.mockClear();
     const doors = [0, 1, 2, 3, 4].map((i) => ({ x: X - 20 + 9 * i, y: Y - 14, way: 15 }));
     const world: FireWorld = {
       ...{ open: () => true, owns: () => true, tiles: () => [life], state: () => here },
@@ -349,7 +351,7 @@ describe('what they do when it goes otherwise', () => {
         recall: (how) => void Object.assign(how, { state: 'over', out: false }),
         whoIs: () => undefined,
       },
-      voices: { says: vi.fn(), feels: vi.fn(), hush: vi.fn() },
+      voices: { says, feels: vi.fn(), hush: vi.fn() },
       passers: () => {},
     };
     crew = new FireCrew(world);
@@ -428,6 +430,19 @@ describe('what they do when it goes otherwise', () => {
     expect(crew.receipt!.state).toBe('called');
     expect(go(30, { out: true })).toEqual({ id: 1, state: 'gone', water: [0] });
     expect(outs.every(({ how }) => how.state === 'over')).toBe(true);
+  });
+
+  it('has them call for help, and again when the fire gets to the next house', () => {
+    const calls = () => says.mock.calls.filter(([, line]) => line.act === 'call').length;
+    go(8);
+    expect(calls()).toBe(1);
+    const more = [{ ...burning, heat: 0.1 }];
+    go(3, { more });
+    expect(calls()).toBe(2);
+    // Not once more when that one is out.
+    go(3);
+    go(3, { more });
+    expect(calls()).toBe(2);
   });
 
   it('does not wait for a truck forever', () => {
