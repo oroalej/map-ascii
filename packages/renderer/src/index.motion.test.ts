@@ -2002,8 +2002,8 @@ describe('live motion preference', () => {
       atlas.on('interact', heard);
       return heard;
     };
-    const run = (ms: number) => {
-      for (const end = at + ms; at < end;) draw((at += 40));
+    const run = (ms: number, frame = 40) => {
+      for (const end = at + ms; at < end;) draw((at += frame));
     };
     const past = () => {
       atlas.setHistory({ stops: [{ year: 1950 }, { year: 2026 }], mapFrom: 2016 } as never);
@@ -2158,16 +2158,18 @@ describe('live motion preference', () => {
         calls.push(call);
         this.receipt = call && { id: call.id, state: call.scout ? 'able' : state };
       });
-      const heard = await night({ life: { time: 1320, wind: 'storm' } });
+      // No line comes down while lightning lights the map, so the day's clock has to go on as well.
+      const now = () => new Date(Date.UTC(2026, 11, 24, 14) + (at ?? 0));
+      const heard = await night({ now, life: { time: 1320, wind: 'storm' } });
       const outages = () => heard.mock.calls.map(([what]) => what as Interaction).filter(({ kind }) => kind === 'outage'); // prettier-ignore
-      run(20_000);
+      run(20_000, 100);
       expect([outages(), lit()]).toEqual([[], 1]);
-      run(30_000);
+      run(30_000, 100);
       expect(outages()).toMatchObject([{ on: true, cause: 'storm' }]);
       expect([lit(), atlas.getSurroundings().dark]).toEqual([0, true]);
       // A click brings nothing back.
       tap();
-      run(15_000);
+      run(15_000, 100);
       expect(lit()).toBe(0);
       const call = calls.at(-1)!;
       atlas.project([...call.at]).forEach((px, i) => expect(px).toBeCloseTo(lamp[i]!, 1));
