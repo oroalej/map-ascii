@@ -263,3 +263,135 @@ describe('a street with one lane in the way', () => {
     expect(Math.min(through.east, through.west)).toBeGreaterThanOrEqual(3);
   });
 });
+
+/** Where the nose of one is, m from the middle, on its way east (1) or west. */
+const noseOf = (life: Parameters<typeof placeOf>[0], m: Mover) =>
+  m.dir * placeOf(life, m).x + VEHICLES[m.vehicle!].length / 2;
+
+describe('one that is not there yet', () => {
+  it('is worked out, but nobody minds it', () => {
+    const there = [false, true].map((asked) => {
+      const { world, life } = streetWorld();
+      if (asked) world.narrows.set('test', [inTheWay({ waits: true })]);
+      const cars = [driver(life, 'car', -70, 1), driver(life, 'jeepney', 70, -1)];
+      life.movers.push(...cars);
+      const path: number[][] = [];
+      for (let i = 0; i < 15 * 20; i++) {
+        stepStreet(world);
+        path.push(cars.flatMap((m) => [placeOf(life, m).x, placeOf(life, m).y, m.v!]));
+      }
+      if (asked)
+        expect(world.narrows.get('pit')).toMatchObject({
+          ...{ placed: false, fits: true, shared: true },
+          ...{ turn: 0, waiting: [0, 0], inside: [0, 0] },
+        });
+      return path;
+    });
+    expect(there[1]).toEqual(there[0]);
+    // They were where it is to be.
+    expect(there[0]!.at(-1)![0]).toBeGreaterThan(20);
+  });
+
+  it('is there as soon as it no longer waits and the street is empty', () => {
+    const { world, life } = streetWorld();
+    world.narrows.set('test', [inTheWay({ waits: true })]);
+    for (let i = 0; i < 20; i++) stepStreet(world);
+    const { stops } = world.narrows.get('pit')!;
+    const car = driver(life, 'car', 0, 1);
+    life.movers.push(car);
+    world.narrows.set('test', [inTheWay()]);
+    stepStreet(world);
+    expect(world.narrows.get('pit')).toMatchObject({ placed: false, stops });
+    for (let i = 0; i < 20 * 20 && !world.narrows.get('pit')!.placed; i++) stepStreet(world);
+    expect(world.narrows.get('pit')!.placed).toBe(true);
+    expect(noseOf(life, car) - VEHICLES.car.length).toBeGreaterThan(stops[1]);
+  });
+
+  it('lets only some of those by who come its way, and has all others wait before it', () => {
+    const { world, life } = streetWorld();
+    const [first, second, third, fourth] = [-40, -55, -75, -90].map((at) => driver(life, 'car', at, 1)); // prettier-ignore
+    const other = driver(life, 'car', 60, -1);
+    life.movers.push(first!, second!, third!, fourth!, other);
+    const lets = new Set([first!, second!]);
+    const pit = inTheWay({ waits: true, lets });
+    world.narrows.set('test', [pit]);
+    for (let i = 0; i < 20 * 20; i++) stepStreet(world);
+    const { stops, placed } = world.narrows.get('pit')!;
+    expect(placed).toBe(false);
+    // Not the two, nor whoever comes against them.
+    for (const m of [first!, second!, other]) expect(noseOf(life, m)).toBeGreaterThan(20);
+    expect(noseOf(life, third!)).toBeLessThanOrEqual(-stops[0] + 0.05);
+    expect(noseOf(life, third!)).toBeGreaterThan(-stops[0] - 2);
+    expect(noseOf(life, fourth!)).toBeLessThan(noseOf(life, third!) - VEHICLES.car.length);
+    // Once nobody is held for them any more the others go on.
+    world.narrows.set('test', [inTheWay({ waits: true })]);
+    for (let i = 0; i < 10 * 20; i++) stepStreet(world);
+    expect(noseOf(life, third!)).toBeGreaterThan(0);
+  });
+});
+
+describe('one where somebody else moves about', () => {
+  const held = (own?: number, against?: number) =>
+    inTheWay({ held: [own, against], turns: { least: 4, most: 10 } });
+
+  it.each([
+    [1, 0],
+    [-1, 1],
+  ] as const)('has one way wait as far before its stop as it is told to (%i)', (dir, side) => {
+    const { world, life } = streetWorld();
+    world.narrows.set('test', [dir === 1 ? held(6) : held(undefined, 6)]);
+    const waits = driver(life, 'car', -80 * dir, dir),
+      goes = [70, 95].map((at) => driver(life, 'car', at * dir, -dir as 1 | -1));
+    life.movers.push(waits, ...goes);
+    for (let i = 0; i < 30 * 20; i++) {
+      stepStreet(world);
+      const { turn, inside, placed } = world.narrows.get('pit')!;
+      if (placed) expect([turn === dir, inside[side]]).toEqual([false, 0]);
+    }
+    const { stops, waiting } = world.narrows.get('pit')!;
+    expect(Math.abs(noseOf(life, waits) + stops[side] + 6)).toBeLessThan(1);
+    expect(waiting[side]).toBe(1);
+    for (const m of goes) expect(noseOf(life, m)).toBeGreaterThan(20);
+    // Up to its stop, and through, once it may.
+    world.narrows.set('test', [held()]);
+    for (let i = 0; i < 25 * 20; i++) stepStreet(world);
+    expect(noseOf(life, waits)).toBeGreaterThan(20);
+  });
+
+  it('has neither go while both are held, not even an ambulance, and stays where it is', () => {
+    const { world, life } = streetWorld();
+    world.narrows.set('test', [inTheWay()]);
+    stepStreet(world);
+    const { version } = world.narrows;
+    world.narrows.set('test', [held(0, 0)]);
+    const emergency = { id: 'a', kind: 'ambulance', phase: 'responding', lights: true, baseSpeedMps: 8, remaining: 0, offscreen: 0, run: 1 } as const; // prettier-ignore
+    const all = [driver(life, 'ambulance', -70, 1, 8, { emergency }), driver(life, 'car', 70, -1)];
+    life.movers.push(...all);
+    for (let i = 0; i < 25 * 20; i++) {
+      stepStreet(world);
+      expect(world.narrows.get('pit')).toMatchObject({ placed: true, turn: 0, inside: [0, 0] });
+    }
+    const { stops } = world.narrows.get('pit')!;
+    all.forEach((m, way) => expect(noseOf(life, m)).toBeLessThanOrEqual(-stops[way]! + 0.05));
+    expect(world.narrows.version).toBe(version);
+  });
+
+  it('lets those who are in there already out first', () => {
+    const { world, life } = streetWorld();
+    world.narrows.set('test', [inTheWay()]);
+    stepStreet(world);
+    const { stops } = world.narrows.get('pit')!;
+    const inside = driver(life, 'car', -stops[0] + 4, 1, 4),
+      next = driver(life, 'car', 45, -1);
+    life.movers.push(inside, next);
+    stepStreet(world);
+    world.narrows.set('test', [held(0)]);
+    for (let i = 0; i < 25 * 20; i++) {
+      stepStreet(world);
+      const [own, against] = world.narrows.get('pit')!.inside;
+      expect(Math.min(own, against)).toBe(0);
+    }
+    expect(noseOf(life, inside)).toBeGreaterThan(20);
+    expect(noseOf(life, next)).toBeGreaterThan(20);
+  });
+});
