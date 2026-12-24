@@ -17,18 +17,33 @@ import type { ParadeSeen, ParadeSound, ParadeTap } from './parade';
 import type { RiverSeen, RiverSound, RiverTap } from './river';
 import type { StreetSeen, StreetSound, StreetTap } from './street';
 import type { UndasSeen, UndasSound, UndasTap } from './undas';
+import type { FestiveWeather, WeatherSeen, WeatherSound } from './weather';
 
 export type LngLat = readonly [lng: number, lat: number];
 
 /** What is heard of them (`Surroundings.festive`). */
 export type FestiveSoundKind =
-  ChristmasSound | FiestaSound | NewYearSound | ParadeSound | RiverSound | StreetSound | UndasSound;
+  | ChristmasSound
+  | FiestaSound
+  | NewYearSound
+  | ParadeSound
+  | RiverSound
+  | StreetSound
+  | UndasSound
+  | WeatherSound;
 /** What a click on them did (`Interaction`). */
 export type FestiveTapKind =
   ChristmasTap | FiestaTap | NewYearTap | ParadeTap | RiverTap | StreetTap | UndasTap;
 /** What the legend lists of them (in-view.ts `Seen`). */
 export type FestiveSeen =
-  ChristmasSeen | FiestaSeen | NewYearSeen | ParadeSeen | RiverSeen | StreetSeen | UndasSeen;
+  | ChristmasSeen
+  | FiestaSeen
+  | NewYearSeen
+  | ParadeSeen
+  | RiverSeen
+  | StreetSeen
+  | UndasSeen
+  | WeatherSeen;
 
 /** Something to hear, and where. */
 export type FestiveSound = {
@@ -61,8 +76,7 @@ export type FestiveFrame = {
   /** The visitor picked the season, which is not that of the day. */
   preview: boolean;
   wind: WindNow;
-  /** How hard it rains, 0-1. */
-  rain: number;
+  weather: FestiveWeather;
   season?: RuntimeSeasonConfig | undefined;
   event?: FestiveEvent | undefined;
   /** Everybody the simulation has out, an event's people (`event`) among them. */

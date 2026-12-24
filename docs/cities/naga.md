@@ -581,7 +581,7 @@ Clicked, all of them call. The taho, balut, sorbetes and fishball vendors also s
 
 Balut and fishball carry night lamps. Taho and balut steam. Sorbetes rings a bell, has its parasol up in the sun (`parasol`; its colors are illustrative) and uses the pack’s cool mood override. Takatak stays within 160 m of decoded jeepney terminals and sells candy only as a conservative simulation choice: [Ordinance 2021-004](https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2021-004/) regulates tobacco retail permits and locations; no blanket ban on all ambulant tobacco sale is claimed. Its mapped terminal walking coverage is available in the pinned archive.
 
-The [dialogue review](../../packages/content/cities/naga/dialogue-review.md) lists 21 new original utterances (14 plain, four weather, two hover, one leaving) with Bikol, English and Tagalog. The full catalog has 185 of at most 200 entries (2026-12-24): 47 cheers for events and seasons, eight lines for the street works and the trains (`works-*`) and five for a storm among them. Native-speaker review has not occurred.
+The [dialogue review](../../packages/content/cities/naga/dialogue-review.md) lists 21 new original utterances (14 plain, four weather, two hover, one leaving) with Bikol, English and Tagalog. The full catalog has 191 of at most 200 entries (2026-12-24): 53 cheers for events and seasons, eight lines for the street works and the trains (`works-*`) and five for a storm among them. Native-speaker review has not occurred.
 
 Trade sources:
 

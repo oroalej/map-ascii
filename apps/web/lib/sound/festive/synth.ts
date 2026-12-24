@@ -8,6 +8,7 @@ import { PARADE_LOOP_BUILDS, PARADE_SHOT_BUILDS } from './parade-synth';
 import { RIVER_LOOP_BUILDS, RIVER_SHOT_BUILDS } from './river-synth';
 import { STREET_LOOP_BUILDS, STREET_SHOT_BUILDS } from './street-synth';
 import { UNDAS_LOOP_BUILDS, UNDAS_SHOT_BUILDS } from './undas-synth';
+import { WEATHER_LOOP_BUILDS, WEATHER_SHOT_BUILDS } from './weather-synth';
 
 export const FESTIVE_LOOP_BUILDS: Record<FestiveLoop, Build> = {
   ...CHRISTMAS_LOOP_BUILDS,
@@ -17,6 +18,7 @@ export const FESTIVE_LOOP_BUILDS: Record<FestiveLoop, Build> = {
   ...RIVER_LOOP_BUILDS,
   ...STREET_LOOP_BUILDS,
   ...UNDAS_LOOP_BUILDS,
+  ...WEATHER_LOOP_BUILDS,
 };
 export const FESTIVE_SHOT_BUILDS: Record<FestiveShot, Build> = {
   ...CHRISTMAS_SHOT_BUILDS,
@@ -26,4 +28,5 @@ export const FESTIVE_SHOT_BUILDS: Record<FestiveShot, Build> = {
   ...RIVER_SHOT_BUILDS,
   ...STREET_SHOT_BUILDS,
   ...UNDAS_SHOT_BUILDS,
+  ...WEATHER_SHOT_BUILDS,
 };

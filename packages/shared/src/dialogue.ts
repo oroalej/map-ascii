@@ -26,6 +26,9 @@ export const FestiveTopic = z.enum([
   // Whoever sets a candle on the river, and those who paddle in its procession.
   'river-candle',
   'paddlers',
+  // Whatever the event, in the rain and in a storm.
+  'rain',
+  'gale',
 ]);
 export type FestiveTopic = z.infer<typeof FestiveTopic>;
 /** The moments of the street works that somebody says something at. `truck-here`: whoever hurries out

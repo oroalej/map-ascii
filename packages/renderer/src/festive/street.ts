@@ -14,6 +14,7 @@ import { block, type Dressed } from './street/block';
 import { image, shine } from './street/image';
 import { altarOf, altarScene, during, keepsFree, MASS } from './street/mass';
 import { between, petalsOf, throwIsOver, type Throw } from './street/petals';
+import type { WeatherSeen } from './weather';
 import { Voices } from './street/voices';
 import { chain, climbers } from './street/voyadores';
 import { imagesOf, shoved, wayOf, type OnWay } from './street/way';
@@ -79,6 +80,9 @@ const staysTo = ({ site }: MassRoute, progress: number) => {
     : Infinity;
 };
 
+/** Fewer characters of umbrellas than this are not worth a line in the legend. */
+const UMBRELLAS = 12;
+
 /** Once it has been set down at its church. */
 const STILL = { along: 0, aside: 0, turned: 0 } as const;
 
@@ -91,7 +95,7 @@ export function street(): Festivity {
   let throws: Throw[] = [];
   let own = 0;
   /** What was in the last picture. */
-  let seen: StreetSeen[] = [];
+  let seen: (StreetSeen | WeatherSeen)[] = [];
 
   /** What the crowd has come for, on the ground. */
   const sightsOf = ({ event, agents }: FestiveFrame): LngLat[] => {
@@ -191,6 +195,7 @@ export function street(): Festivity {
       const candles = night > DUSK ? held(route, progress) : 0;
       crowd.draw(stage, frame, { mood: route.kind, sights, waves, candles, ...look });
       if (crowd.drawn) seen.push('street-crowd');
+      if (crowd.covered > UMBRELLAS) seen.push('umbrellas');
       if (crowd.drawn && candles) seen.push('street-candles');
       if (crowd.drawn && waves.some(({ does, from }) => does === 'kerchief' && time >= from))
         seen.push('street-kerchiefs');

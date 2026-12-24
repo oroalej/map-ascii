@@ -22,6 +22,7 @@ import type {
   Festivity,
 } from './festive/types';
 import { undas } from './festive/undas';
+import { coverAt, rainSounds, weathered, type FestiveWeather } from './festive/weather';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { StreetFixture } from './life/fixtures';
@@ -42,6 +43,11 @@ const PARTS: readonly (() => Festivity)[] = [
   parade,
   street,
 ];
+
+/** What the map tells of a frame: how far people have taken cover from the weather is worked out here. */
+export type ToldFrame = Omit<FestiveFrame, 'weather'> & {
+  weather: Omit<FestiveWeather, 'cover' | 'gale'>;
+};
 
 export class Festive {
   private readonly parts: readonly Festivity[];
@@ -66,7 +72,12 @@ export class Festive {
   }
 
   /** What this frame shows, or nothing at all: then all of it is over. */
-  update(frame: FestiveFrame | undefined) {
+  update(told: ToldFrame | undefined) {
+    const was = this.frame;
+    // While its clock stands still nobody opens an umbrella; far ahead or back they have long done so.
+    const dt = told && was ? told.time - was.time : NaN;
+    const cover = told && coverAt(dt >= 0 && dt < 5 ? was!.weather : undefined, told.weather, dt);
+    const frame = told && { ...told, weather: { ...told.weather, ...cover! } };
     const what = frame && [frame.event?.route.id, frame.season?.id].join();
     if (what !== this.what) {
       for (const part of this.parts) part.clear?.();
@@ -168,7 +179,9 @@ export class Festive {
   /** Heard from off the screen, and from farther up than it is drawn, so each part says for itself. */
   get sounds(): FestiveSound[] {
     const { frame } = this;
-    return frame ? this.parts.flatMap((part) => part.sounds?.(frame) ?? []) : [];
+    if (!frame) return [];
+    const sounds = this.parts.flatMap((part) => part.sounds?.(frame) ?? []);
+    return sounds.concat(rainSounds(frame, this.seen));
   }
 
   /** What is said, in the lines the pack has, and felt on the screen. */
@@ -180,7 +193,7 @@ export class Festive {
       this.lines = linesByTopic(choices);
     }
     const all = this.on.flatMap((part) => part.bubbles?.(frame) ?? []);
-    return tellBubbles(all, this.lines, frame.bounds);
+    return tellBubbles(weathered(all, frame.weather), this.lines, frame.bounds);
   }
 
   get seen(): FestiveSeen[] {

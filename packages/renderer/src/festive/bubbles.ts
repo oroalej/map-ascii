@@ -11,6 +11,8 @@ export type FestiveBubble = {
   at: LngLat;
   /** While there is one of these, the others wait: all of a town counts the last seconds. */
   first?: boolean;
+  /** Nobody asked them: they speak up by themselves, and in the rain now and then of that (weather.ts). */
+  own?: boolean;
 } & ({ topic: BubbleTopic; turn: number } | { mood: EmojiMood });
 
 /** The same, as it goes to the app: over a place, with a line's `exchangeId` or a mood. */

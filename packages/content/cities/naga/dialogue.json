@@ -4742,6 +4742,144 @@
       },
       "delivery": "utterance",
       "speakers": [0]
+    },
+    {
+      "id": "rain-begins",
+      "kind": "cheer",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Nag-uuran na!",
+          "en": "It's raining!",
+          "fil": "Umuulan na!"
+        }
+      ],
+      "conditions": {
+        "festive": ["rain"]
+      },
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b87b856c-ba67-4eca-a326-7cc77b3cc621",
+          "note": "URÁN: rain, with nag- and a repeated syllable for what goes on now. Composed from attested words, simulated, and not reviewed by a native speaker."
+        }
+      ]
+    },
+    {
+      "id": "rain-umbrella",
+      "kind": "cheer",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Payong! Payong!",
+          "en": "Umbrellas!",
+          "fil": "Payong! Payong!"
+        }
+      ],
+      "conditions": {
+        "festive": ["rain"]
+      },
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
+          "note": "PÁYONG: an umbrella. Composed from attested words, simulated, and not reviewed by a native speaker."
+        }
+      ]
+    },
+    {
+      "id": "rain-shelter",
+      "kind": "cheer",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Magsirong kita!",
+          "en": "Let's take shelter!",
+          "fil": "Sumilong tayo!"
+        }
+      ],
+      "conditions": {
+        "festive": ["rain"]
+      },
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/059b63d8-9669-4b9f-a3c7-73fd7cec8f83",
+          "note": "SÍRONG, MAG-: to take shelter, as from sun or rain; kita is all of us. Composed from attested words, simulated, and not reviewed by a native speaker."
+        }
+      ]
+    },
+    {
+      "id": "rain-wet",
+      "kind": "cheer",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Basa na kita!",
+          "en": "We're wet!",
+          "fil": "Basa na tayo!"
+        }
+      ],
+      "conditions": {
+        "festive": ["rain"]
+      },
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/588542b2-1072-424f-a6c7-f44842fd3f90",
+          "note": "BASÁ': wet. Composed from attested words, simulated, and not reviewed by a native speaker."
+        }
+      ]
+    },
+    {
+      "id": "rain-onward",
+      "kind": "cheer",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Dagos sana, dawa nag-uuran!",
+          "en": "Go on, even in the rain!",
+          "fil": "Tuloy lang, kahit umuulan!"
+        }
+      ],
+      "conditions": {
+        "festive": ["rain"]
+      },
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DÁGOS: carry on; DÁWA: even if. Composed from attested words, simulated, and not reviewed by a native speaker."
+        }
+      ]
+    },
+    {
+      "id": "gale-wind",
+      "kind": "cheer",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Makusog an duros!",
+          "en": "The wind is strong!",
+          "fil": "Malakas ang hangin!"
+        }
+      ],
+      "conditions": {
+        "festive": ["gale"]
+      },
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DÚROS: wind; KUSÓG, MA-: strong. Composed from attested words, simulated, and not reviewed by a native speaker."
+        }
+      ]
     }
   ]
 }

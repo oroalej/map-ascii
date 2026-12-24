@@ -12,6 +12,7 @@ import { crowdGround, movingDensity, type CrowdSpot } from '../life/throng';
 import { clamp, ease, mix, NUMBERS, On, scaleOf, type Ink, type Stage } from '../scenes/stage';
 import { pushers, SHIRTS } from './street/voyadores';
 import type { FestiveFrame } from './types';
+import { canopyAt, RAINCOATS, raincoatsOf, umbrellasOf } from './weather';
 
 export type Mood = ProcessionRoute['kind'];
 
@@ -44,6 +45,21 @@ export type CrowdLook = {
   /** Leaves an aisle or a platform free: whether nobody stands at a place, for as long as the event goes on. */
   clear?: ((x: number, y: number) => boolean) | undefined;
 };
+
+/** What share of them opens an umbrella in the rain: fewer where they walk close together, or need their hands. */
+const COVERS: Readonly<Record<Mood, number>> = {
+  procession: 0.4,
+  mass: 0.72,
+  fluvial: 0.6,
+  parade: 0.72,
+};
+/** How many of them stay home in the rain, and how many more in a storm. */
+const HOME = { rain: 0.14, storm: 0.26 } as const;
+/** Nobody holds an umbrella so near the image, m: it would hide that from those behind, and the hands are full. */
+const BARE = 9;
+/** Umbrellas turn on their shoulders so many times a second, and much faster as they are waved. */
+const TURNS = 0.5,
+  WHIRLS = 4;
 
 /** How many of 16 wear what: calm, and of the event, which the first eleven of them are the most. */
 const CLOTHES: Readonly<Record<Mood, readonly Ink[]>> = {
@@ -169,6 +185,8 @@ const COSINES = Float32Array.from({ length: 256 }, (_, i) => Math.cos((i / 128) 
 export class Crowd {
   /** How many characters of them there were in the last picture. */
   drawn = 0;
+  /** And how many of an umbrella or a raincoat. */
+  covered = 0;
   private blocks = new Map<number, Block>();
   private key: readonly number[] = [];
   private of: ProcessionRoute | undefined;
@@ -185,7 +203,7 @@ export class Crowd {
 
   /** Puts them on the stage, wherever nothing else is yet. */
   draw(stage: Stage, frame: FestiveFrame, look: CrowdLook) {
-    this.drawn = 0;
+    this.drawn = this.covered = 0;
     const event = frame.event?.route;
     const ground = event && crowdGround(event);
     if (!event || !ground) return;
@@ -218,14 +236,17 @@ export class Crowd {
           block = blockAt(ground, spot, bx, by, start, [perCol, perRow], [wide, tall], clear);
           this.blocks.set(key, block);
         }
-        if (block.count) this.drawn += paint(block, bx * WIDE - left, by * TALL - top);
+        if (!block.count) continue;
+        const [drawn, covered] = paint(block, bx * WIDE - left, by * TALL - top);
+        this.drawn += drawn;
+        this.covered += covered;
       }
   }
 
   clear() {
     this.blocks.clear();
     this.of = undefined;
-    this.drawn = 0;
+    this.drawn = this.covered = 0;
   }
 }
 
@@ -328,10 +349,17 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
   const grain = bright ? On.land | On.lit : On.land;
   // One of several holds one sooner than each of them does.
   const several = size === 3 ? 1.5 : size > 3 ? 2.2 : 1;
+  const { cover, gale } = frame.weather;
+  const umbrellas = umbrellasOf(COVERS[mood], frame.weather),
+    coats = raincoatsOf(frame.weather);
+  const stays = 1 - HOME.rain * cover - HOME.storm * gale;
+  // Rain and wind put out what no umbrella or hand is held over.
+  const burns = candles * (1 - 0.35 * cover) * (1 - 0.55 * gale);
   const [wr, wg, wb] = [WARM >> 16, (WARM >> 8) & 255, WARM & 255];
 
   return (block: Block, col0: number, row0: number) => {
-    let drawn = 0;
+    let drawn = 0,
+      covered = 0;
     for (let n = 0; n < block.count; n++) {
       const place = block.at[n]!;
       const col = col0 + (place % WIDE),
@@ -364,7 +392,7 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       if (!density) continue;
       // Thick round the image and ragged elsewhere.
       if (near < ARMS * 1.5) density = 0.98;
-      else density *= 1.04 - thins * (1 - block.clump[n]! / 255);
+      else density *= (1.04 - thins * (1 - block.clump[n]! / 255)) * stays;
       // Of the several that a character stands for there is nearly always one.
       if (!busts) density = Math.sqrt(density);
 
@@ -385,7 +413,13 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
         part = PARTS[kind]![along & 7]!;
         who = hash(run * 8 + WHOSE[kind]![along & 7]!, r);
       } else who = hash(c, r);
-      if ((who & 0xffff) / 65536 >= density) continue;
+      // An umbrella is whole wherever they stand, and doesn't sway.
+      const canopy = (rate: number) =>
+        umbrellas > 0 && near > BARE && density > 0.3
+          ? canopyAt(size, c + shift, r, umbrellas, Math.floor(time * rate))
+          : undefined;
+      let over = canopy(TURNS);
+      if (!over && (who & 0xffff) / 65536 >= density) continue;
       const dice = who >>> 16;
       const carries = near < BEARERS && mood === 'procession';
       let shirt = clothes[size < 4 ? dice & 15 : ((dice & 15) * 11) >> 4]!;
@@ -399,7 +433,8 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
 
       // Whose hands are up, and with what.
       let cloth = near < 40 && near > ARMS && mood !== 'mass' ? 0.2 * (1 - near / 40) : 0;
-      let flame = candles;
+      let flame = burns,
+        whirls = false;
       for (const wave of waves) {
         const [dx, dy] = [wave.x - x, wave.y - y];
         const off = Math.sqrt(dx * dx + dy * dy);
@@ -407,10 +442,12 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
         if (off > wave.reach || age < 0 || age > wave.lasts) continue;
         if (carries && wave.does === 'kerchief') continue;
         const share = 1 - 0.6 * (off / wave.reach) ** 2;
+        whirls ||= share > 0.4;
         if (wave.does === 'kerchief') cloth = Math.max(cloth, share);
         else flame = Math.max(flame, share * Math.min(1, (wave.lasts - age) / 4));
       }
       const own = ((dice >> 4) & 0xff) / 256;
+      if (own < coats) shirt = RAINCOATS[dice & 3]!;
       // Not all of them all the time.
       const wields = cloth > 0 && (own * 7 + flutter * 0.11 + (dice & 7) * 0.31) % 1 < cloth;
       const holds =
@@ -422,7 +459,13 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       let glyph: string,
         ink: Ink,
         rule: number = grain;
-      if (part === Part.none) {
+      if (over && whirls) over = canopy(WHIRLS) ?? over;
+      if (over) {
+        ({ glyph, ink } = over);
+        // Whoever has a candle under it lights it up from below.
+        if (lit && own < flame) ink = mix(ink, WARM, 0.45 * lit);
+        covered++;
+      } else if (part === Part.none) {
         if (!wields) continue;
         glyph = FLUTTERS[(flutter + dice) & 3]!;
         ink = CLOTH;
@@ -473,6 +516,6 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
         light[m + 2] = light[m + 2]! + wb * warm;
       }
     }
-    return drawn;
+    return [drawn, covered] as const;
   };
 }

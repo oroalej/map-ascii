@@ -3,6 +3,7 @@ import { stillWind } from '../life/wind';
 import { Stage, type StageView } from '../scenes/stage';
 import { LETTERS } from '../shaders/ascii';
 import type { FestiveFrame, Festivity } from './types';
+import { DRY } from './weather';
 
 /** A place so many meters east and south of the top left corner of the stages below. */
 const DEGREE = 111_320;
@@ -27,7 +28,7 @@ export function frameOf(over: Partial<FestiveFrame> = {}): FestiveFrame {
       date: 21_063,
       preview: false,
       wind: stillWind({ from: 45, strength: 'breeze' }),
-      rain: 0,
+      weather: DRY,
     },
     ...{ agents: [], fixtures: [], tiles: [], dark: () => false },
     ...over,

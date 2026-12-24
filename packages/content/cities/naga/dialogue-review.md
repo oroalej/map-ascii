@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 185 entries: 104 short, fictional ordinary scenes in 15 categories (42 one-speaker utterances and 62 exchanges), 47 cheers for events and seasons, 21 peddler calls, eight lines for the street works and five for a storm. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 191 entries: 104 short, fictional ordinary scenes in 15 categories (42 one-speaker utterances and 62 exchanges), 53 cheers for events and seasons, 21 peddler calls, eight lines for the street works and five for a storm. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -152,7 +152,7 @@ Eight one-speaker lines, one for each moment that has any (`conditions.works`). 
 
 ## Lines for a storm (2026-12-24)
 
-Five one-speaker utterances are for a storm; the catalog has 185 of 200. They belong to scenes (`heave`, `rescue`, `power`) that ask for them, so nobody ever says one of them in passing. All are original, fictional simulated speech with English and Tagalog. Native-speaker review has not occurred.
+Five one-speaker utterances are for a storm; the catalog has 191 of 200. They belong to scenes (`heave`, `rescue`, `power`) that ask for them, so nobody ever says one of them in passing. All are original, fictional simulated speech with English and Tagalog. Native-speaker review has not occurred.
 
 | ID | Bikol | English | Who says it |
 | --- | --- | --- | --- |
@@ -207,3 +207,16 @@ The Christmas greetings are from Omniglot; the phrases with magayon and na are b
 | cheer-noche-buena | Noche Buena na! | It's time for the Christmas Eve feast! | noche-buena |
 | cheer-pastores-a-belen | Pastores a Belen! | Shepherds, to Bethlehem! | pastoras |
 | cheer-magayon-pastoras | Magayon an mga pastoras! | What lovely pastoras! | pastoras |
+
+## Rain and storm at events (2026-12-24)
+
+Six one-speaker lines for people at any event or season while it rains (`conditions.festive`: `rain`, `gale`). The words were read on the dictionary's own pages (Mintz, 1971); the lines are composed and simulated, and **no native speaker has checked them**.
+
+| ID | Bikol | Context |
+| --- | --- | --- |
+| rain-begins | Nag-uuran na! | rain |
+| rain-umbrella | Payong! Payong! | rain |
+| rain-shelter | Magsirong kita! | rain |
+| rain-wet | Basa na kita! | rain |
+| rain-onward | Dagos sana, dawa nag-uuran! | rain |
+| gale-wind | Makusog an duros! | gale |

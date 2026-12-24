@@ -4,6 +4,10 @@ import type { FestiveSeen } from './types';
 export type FestiveRow = readonly [name: FestiveSeen, label: string, glyphs: string, color: number];
 
 export const FESTIVE: readonly FestiveRow[] = [
+  // Any of them in the rain.
+  ['umbrellas', 'Umbrellas and raincoats over a crowd (simulated)', '(*)', 0x6f94d0],
+  ['tents', 'Canvas stretched against the rain (simulated)', '=#=', 0x5a8fd8],
+
   // The streets' processions and their Masses.
   ['street-crowd', 'Crowd at an event (simulated)', '@#@', 0xe4ded4],
   ['street-kerchiefs', 'Handkerchiefs waved (simulated)', '"*%', 0xffffff],

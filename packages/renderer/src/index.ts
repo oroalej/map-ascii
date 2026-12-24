@@ -364,6 +364,7 @@ export type { ParadeSound, ParadeTap } from './festive/parade';
 export type { RiverSound, RiverTap } from './festive/river';
 export type { StreetSound, StreetTap } from './festive/street';
 export type { UndasSound, UndasTap } from './festive/undas';
+export type { WeatherSound } from './festive/weather';
 export type { FollowState } from './follow';
 export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
@@ -3317,7 +3318,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       date: folkloreDate.epochDay,
       preview: emojiDate.preview,
       wind,
-      rain: rainOnLife(),
+      weather: { rain: wetness?.rain ?? currentRain(), wet: wetness?.wet ?? 0, storm: storming() },
       season,
       event: run && route && { route, progress: run.progress, replay: !run.live },
       agents: lifeAgents,
