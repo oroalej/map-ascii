@@ -245,13 +245,13 @@ describe('a neighbor with a bag', () => {
   });
 
   it('turns to step round someone, not all at once', () => {
-    // From two sides, and to the doors of each other.
-    const [a, b] = [DOOR, { x: DOOR.x, y: CURB + 1 }];
-    const both = [a, b].map((from, seed) =>
-      world.outings.send(
-        neighbor({ seed, from, stops: [{ to: seed ? a : b, pace: 1.6, stay: 1 }] }),
-      ),
-    );
+    // One out to the curb and one in from there, a shoulder's width to the side.
+    const both = [DOOR.y, CURB + 1].map((y, seed, [door, curb]) => {
+      const x = DOOR.x + 0.4 * seed,
+        to = { x, y: (seed ? door : curb)! };
+      const stops = [{ to, pace: 1.6, stay: 1 }];
+      return world.outings.send(neighbor({ seed, from: { x, y }, stops }));
+    });
     let most = 0;
     const was = new Map<object, Point>();
     run(40, () => {
