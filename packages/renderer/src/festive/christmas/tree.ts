@@ -8,7 +8,7 @@ import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes
 import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 
 const NEEDLES: readonly Ink[] = [0x1f8a40, 0x34bc58, 0x6af08a];
-const BULBS: readonly Ink[] = [RED, GOLD, 0x6ab8ff, WHITE, RED, GOLD];
+const BULBS: readonly Ink[] = [RED, GOLD, WARM, WHITE, RED, GOLD];
 const PRESENTS: readonly Ink[] = [RED, 0x58a8ff, GOLD, 0xf080c0, GREEN];
 /** What its light makes of the ground, dimmer farther out. */
 const LIT = [WARM, GREEN, GOLD, WARM].map((ink) => [0.35, 0.5, 0.62, 0.72].map((share) => dimmed(ink, share))); // prettier-ignore
@@ -35,6 +35,8 @@ export type Tree = {
   since?: number | undefined;
   /** Round it so far out somebody dances, m from its middle: the strings are seen only beyond them. */
   dances?: number;
+  /** Without the strings and the poles round it. */
+  plain?: boolean;
 };
 
 export function drawTree(stage: Stage, tree: Tree) {
@@ -47,7 +49,7 @@ export function drawTree(stage: Stage, tree: Tree) {
     stage.glow(x, y, radius * 3.4 + 2, WARM, 0.5 * night * breath);
     stage.glow(x, y, radius * 1.7, GREEN, 0.25 * night);
   }
-  if (radius >= LARGE) strings(stage, tree, lit);
+  if (radius >= LARGE && !tree.plain) strings(stage, tree, lit);
   if (wide < 0.8) presents(stage, tree);
 
   const on = lit ? On.lit : 0;

@@ -4,17 +4,17 @@
  * really is, so from afar it is a single light.
  */
 import { clamp, dimmed, mix, On, type Ink, type Stage } from '../../scenes/stage';
-import { GOLD, GREEN, RED, shine, WHITE } from './light';
+import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 
-/** What each is made in: three colors that its light runs through. */
+/** What each is made in: colors close to each other that its light runs through. */
 const MAKES: readonly (readonly [Ink, Ink, Ink])[] = [
-  [RED, GOLD, GREEN],
-  [GOLD, RED, WHITE],
-  [GREEN, WHITE, RED],
-  [RED, WHITE, GOLD],
-  [WHITE, GREEN, GOLD],
-  [GOLD, 0xff5ab8, 0x58a8ff],
+  [GOLD, WHITE, WARM],
+  [RED, GOLD, WARM],
+  [GOLD, WARM, RED],
+  [GREEN, GOLD, WARM],
 ];
+/** Most are of gold and of red. */
+const CHOICE = [0, 1, 2, 0, 1, 2, 3];
 /** Each make's colors, one going over into the next, so that no lamp ever flashes. */
 const TURN = 48;
 const TURNS = MAKES.map((make) =>
@@ -79,8 +79,9 @@ const SPOTS = STARS.map(([, rows]) => {
     }),
   );
 });
+const FAINT = dimmed(GOLD, 0.4);
 /** A single light, as it turns in the wind. */
-const TWINKLES = 'x*xx';
+const TWINKLES = '*.**';
 
 export type Glow = {
   /** 0 by day, 1 in the dark. */
@@ -106,7 +107,7 @@ export function parol(
   { night, out, shows = 0, late = 0, on = 0, reach = 2.2 + 1.5 * size }: Glow,
 ) {
   if (!stage.sees(x, y, reach + size)) return;
-  const make = own % (own % 11 ? 5 : MAKES.length);
+  const make = CHOICE[own % CHOICE.length]!;
   const lit = !out && night > 0.3;
   const time = stage.time * (1 + 0.9 * shows);
   // Which of its colors it is at, and how bright: slowly, and each in its own time.
@@ -127,8 +128,9 @@ export function parol(
   const rows = STARS[which]?.[1];
   if (!rows) {
     if (lit) {
+      // All of them in gold: many colors would only be confetti.
       const glyph = shows > 0.25 ? '@' : TWINKLES[(Math.floor(time * 0.9) + own) & 3]!;
-      stage.set(col, row, glyph, breath < 0.7 ? DIM[make]![first]! : TURNS[make]![first]!, by);
+      stage.set(col, row, glyph, breath < 0.7 ? FAINT : own % 9 ? GOLD : RED, by);
     } else stage.set(col, row, out ? '+' : '*', out ? 0x6a6f7a : PAPER[make]![own % 3]!, by);
     return;
   }
@@ -167,7 +169,9 @@ export function parol(
       const color = (heart ? HEARTS : TURNS)[make]![turn]!;
       stage.set(left + along, top + down, glyph, color, by);
     }
-  if (lit && size > 2.5) pool(stage, col, row, reach * (shows > 0.25 ? 1.1 : 0.75), make, first);
+  // Its flecks on the ground only where they leave the street to be seen, or for whoever clicked.
+  if (lit && (wide > 5 || shows > 0.25))
+    pool(stage, col, row, reach * (shows > 0.25 ? 1.1 : 0.75), make, first);
   if (wide < 7 || !lit) return;
   // The hoop round it, whose bulbs run after each other.
   const bulbs = Math.round(wide * 1.7);

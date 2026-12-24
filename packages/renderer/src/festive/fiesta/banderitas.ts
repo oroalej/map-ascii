@@ -14,7 +14,7 @@ import { STAYS } from './says';
 /** A feast's own red and yellow, what else a fiesta hangs up, and Christmas. */
 const FEAST: readonly Ink[] = [0xff4b3e, 0xffd23f],
   FIESTA: readonly Ink[] = [0xff4b3e, 0xffd23f, 0x4b9bff, 0xfff4e0],
-  CHRISTMAS: readonly Ink[] = [0xff4b3e, 0x4fd66a, 0xffd23f, 0xfff4e0];
+  CHRISTMAS: readonly (readonly Ink[])[] = [[0xff4b3e, 0xfff4e0], [0xffd23f, 0xfff4e0], [0x4fd66a, 0xfff4e0], [0xffd23f, 0xfff4e0]]; // prettier-ignore
 const STRING: Ink = 0x8d8672;
 /** Rows are left out where they would be closer than so many characters down, and across. */
 const ROOM = [1.9, 3.4] as const;
@@ -78,6 +78,9 @@ function rowsIn(fixtures: readonly StreetFixture[]): readonly Row[] {
   return rows;
 }
 
+/** A feast's flags hang in the lamps' light; by night Christmas has its garlands instead. */
+const isBare = ({ season, night }: FestiveFrame) => !season?.bunting?.corridors && night > 0.5;
+
 export class Banderitas {
   private gusts: { at: LngLat; from: number; own: number }[] = [];
   private own = 0;
@@ -85,7 +88,8 @@ export class Banderitas {
   draw(stage: Stage, frame: FestiveFrame) {
     const { time, night, wind, bounds, season, fixtures } = frame;
     this.gusts = this.gusts.filter(({ from }) => time - from < GUST.far / GUST.fast + GUST.falls);
-    const inks = season?.bunting?.corridors ? FIESTA : CHRISTMAS;
+    const feast = !!season?.bunting?.corridors;
+    if (isBare(frame)) return;
     const [west, south, east, north] = bounds;
     const [px, py] = [20 / (UNIT * Math.cos((north * Math.PI) / 180)), 20 / UNIT];
     const arches: (readonly [number, number])[][] = [];
@@ -113,10 +117,10 @@ export class Banderitas {
         gust = Math.max(gust, ease(0, 0.25, age) * (1 - ease(GUST.lasts * 0.6, GUST.lasts, age)));
         if (age < GUST.falls) this.scraps(stage, a, b, age, row, wind.dir);
       }
-      const rows = row.apart || 3 * stage.tall > THREE * 6 ? [0] : [-THREE, 0, THREE];
+      const rows = !feast || row.apart || 3 * stage.tall > THREE * 6 ? [0] : [-THREE, 0, THREE];
       for (const off of rows) {
         const [ox, oy] = [-dy * off, dx * off];
-        hang(stage, [a[0] + ox, a[1] + oy], [b[0] + ox, b[1] + oy], row.feast ? FEAST : inks, row.apart ? row.k / every : row.k + row.seed + off, frame, gust); // prettier-ignore
+        hang(stage, [a[0] + ox, a[1] + oy], [b[0] + ox, b[1] + oy], row.feast ? FEAST : feast ? FIESTA : CHRISTMAS[(row.k + row.seed) & 3]!, row.apart ? row.k / every : row.k + row.seed + off, frame, gust); // prettier-ignore
       }
     }
     for (const [a, b] of arches) arch(stage, a!, b!, time, night);
@@ -149,8 +153,9 @@ export class Banderitas {
   }
 
   /** Whether a click is on a street that has flags over it: then the wind takes them. */
-  tap({ at, agent, crowd, ground }: FestiveClick, { fixtures, time }: FestiveFrame) {
-    if (agent || crowd || ground === 'building') return false;
+  tap({ at, agent, crowd, ground }: FestiveClick, frame: FestiveFrame) {
+    const { fixtures, time } = frame;
+    if (agent || crowd || isBare(frame) || ground === 'building') return false;
     const under = rowsIn(fixtures).some(({ from, to, middle }) => {
       if (metersFrom(middle, at) > 14) return false;
       const [x, y] = groundOf({ at: from, angle: 0 } as Parameters<typeof groundOf>[0], at),

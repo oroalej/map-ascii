@@ -90,7 +90,9 @@ it('knows at which hours of which days each custom is kept', () => {
 
 it('hangs lanterns that shine by night, and only their paper by day', () => {
   const dark = drawn(christmas(), night(), wide);
-  expect(dark.count('*')).toBeGreaterThan(30);
+  expect(dark.count('*o@<>')).toBeGreaterThan(20);
+  // Yet most of the streets is left to be seen.
+  expect(dark.count('*o@<>=.')).toBeLessThan(400);
   expect(Math.max(...dark.stage.light.filter((_, i) => i % 4 === 0))).toBeGreaterThan(80);
   const day = drawn(christmas(), night({ night: 0, minutes: 720 }), wide);
   expect(day.count('*<>')).toBeGreaterThan(5);
@@ -109,9 +111,9 @@ it('has bulbs round the roofs of some houses, by night and with power', () => {
   }
   const houses = [{ key: 'h', tile, life: life.finish() }];
   const lit = drawn(christmas(), night({ tiles: houses }), wide).count('*o');
-  // Each has some 24 characters round it.
-  expect(lit).toBeGreaterThan(6 * 20);
-  expect(lit).toBeLessThan(26 * 28);
+  // Each has a bulb at every other of some 24 characters round it.
+  expect(lit).toBeGreaterThan(2 * 11);
+  expect(lit).toBeLessThan(12 * 14);
   expect(drawn(christmas(), night({ tiles: houses, night: 0 }), wide).count('*o')).toBe(0);
   expect(drawn(christmas(), night({ tiles: houses, dark: () => true }), wide).count('*o')).toBe(0);
 });
@@ -163,7 +165,7 @@ it('has pastoras dance round a large tree, who answer a click on their ring', ()
 
 it('sends light through the street from a lantern that is clicked, one after the other', () => {
   const part = christmas();
-  const lantern = { kind: 'season-lantern', lamp: { forward: place(20, 60), seed: 3 } } as unknown as StreetFixture; // prettier-ignore
+  const lantern = { kind: 'season-lantern', lamp: { forward: place(20, 60), seed: 4 } } as unknown as StreetFixture; // prettier-ignore
   const frame = (time: number) => night({ time, minutes: 22 * 60, day: 10, fixtures: [lantern] });
   const lit = (time: number, from: number) => {
     const { stage } = drawn(part, frame(time), wide);
@@ -261,6 +263,25 @@ it('has whoever is clicked say something, and now and then somebody by himself',
   expect(lone(65.2)).toMatchObject([{ topic: 'carols', turn: 0 }]);
   expect(lone(74)).toMatchObject([{ mood: 'gift' }]);
   expect(lone(75.2)).toMatchObject([{ topic: 'carols', turn: 1 }, { mood: 'gift' }]);
+});
+
+it("leaves New Year's night to the fireworks but for the trees and a glitter", () => {
+  const year = seasonOf('new-year', {
+    christmas: customs,
+    revels: { eve: { month: 12, day: 31 }, hours: [[0, 1], [2, 0], [19, 0], [21, 1], [24, 1]] },
+  }); // prettier-ignore
+  const inks = (day: number) => {
+    const part = christmas();
+    const frame = night({ day, minutes: 21 * 60 - 15, season: year, fixtures: [tree()] });
+    const count = drawn(part, frame, wide).count('*o@<>=.');
+    return { count, seen: part.seen!(frame) };
+  };
+  const [before, revels] = [inks(30), inks(31)];
+  expect(before.seen).toEqual(expect.arrayContaining(['christmas-tree', 'carolers', 'pastoras']));
+  expect(revels.seen).toContain('christmas-tree');
+  expect(revels.seen).not.toContain('carolers');
+  expect(revels.seen).not.toContain('pastoras');
+  expect(revels.count).toBeLessThan(before.count / 3);
 });
 
 it('leaves to the map only what it has not hung up itself', () => {

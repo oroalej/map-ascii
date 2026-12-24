@@ -1,35 +1,38 @@
 /**
  * Strings of bulbs: across the streets, along the eaves, on the plazas' paths and over the crowns of
- * their trees. Some are warm white and breathe; on the others the colors run after each other.
+ * their trees. Nearly all are of a warm gold, and the light runs along them.
  */
-import { dimmed, leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
-import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
+import { dimmed, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { GOLD, GREEN, RED, shine, WARM } from './light';
 
-/** What colors come after each other on a string: warm white, all of them, or two. */
+/** What colors come after each other on a string: warm gold, on some with a red or a green one now and then. */
 const MAKES: readonly (readonly Ink[])[] = [
   [WARM, WARM, WARM, WARM],
-  [RED, GOLD, GREEN, WARM],
-  [RED, WHITE, RED, GOLD],
-  [GREEN, GOLD, GREEN, RED],
+  [GOLD, WARM, GOLD, RED],
+  [GOLD, WARM, GOLD, GREEN],
+  [GOLD, WARM, GOLD, WARM],
 ];
+/** Most have the gold alone. */
+const CHOICE = [0, 3, 1, 0, 3, 0, 2, 3];
+/** Which of the makes hangs at a house, on a street or in a crown, by its own number. */
+export const makeOf = (own: number) => CHOICE[own & 7]!;
 /** Each bulb's brightness as the light runs past it, its own white in the middle. */
-const steps = (ink: Ink) => [dimmed(ink, 0.45), dimmed(ink, 0.12), mix(ink, 0xffffff, 0.12), mix(ink, 0xffffff, 0.5)]; // prettier-ignore
+const steps = (ink: Ink) => [dimmed(ink, 0.45), dimmed(ink, 0.12), ink, mix(ink, 0xffffff, 0.35)]; // prettier-ignore
 const RUNS = MAKES.map((make) => make.map(steps));
 /** What a bulb looks like, by how bright it is. */
 const BULB = '**oo';
-/** Its cord by night, in the light of the bulb beside it. */
-const CORDS = MAKES.map((make) => make.map((ink) => dimmed(ink, 0.5)));
-const CORD: Ink = 0x6a6450,
-  DARK: Ink = 0x7a7f88;
+/** The small ones between two of those. */
+const SMALL = MAKES.map((make) => make.map((ink) => dimmed(ink, 0.35)));
+const DARK: Ink = 0x7a7f88;
 
-/** From where on a character covers too much for the cord between two bulbs, m. */
+/** From where on a character covers too much for more than a glitter along the streets, m. */
 export const FAR = 2.4;
 
 export type Bulbs = {
   night: number;
   own: number;
   out?: boolean;
-  /** Which colors it has: 0 is warm white, and 1-3 are colored. */
+  /** Which of the makes it is. */
   make?: number;
   /** 0-1: brighter and quicker, since somebody clicked. */
   shows?: number;
@@ -42,7 +45,7 @@ export type Bulbs = {
 const LIGHTS = 8;
 const eachOf = (apart: number) => 2 * Math.max(2, Math.round(LIGHTS / apart / 2));
 
-/** One string from here to there, a bulb every other character. */
+/** One string from here to there: a thin row of dots, every third of them a bulb. */
 export function string(
   stage: Stage,
   x: number,
@@ -58,20 +61,21 @@ export function string(
   const count = Math.max(1, Math.round(Math.max(Math.abs(dx) / wide, Math.abs(dy) / tall)));
   const lit = !out && night > 0.3;
   const rule = lit ? on | On.lit : on;
-  const lean = leanOf(dx, dy);
   // A light on the ground for every few m of it.
   const each = eachOf(Math.hypot(dx, dy) / count);
   for (let i = 0; i <= count; i++) {
     const px = x + (dx * i) / count,
       py = y + (dy * i) / count;
-    const k = i >> 1;
-    if (i & 1) {
-      if (wide < FAR) stage.mark(px, py, lean, lit ? CORDS[make]![k & 3]! : CORD, rule);
-      continue;
-    }
+    // What is under it shows between them.
+    if (i & 1) continue;
+    const k = Math.floor(i / 6);
     const bright = shows > 0.3 ? 3 : brightOf(time, make, own, k);
-    const color = out ? DARK : lit ? RUNS[make]![k & 3]![bright]! : MAKES[make]![k & 3]!;
-    stage.mark(px, py, lit ? BULB[bright]! : k % 3 ? '.' : 'o', color, rule);
+    if (i % 6)
+      stage.mark(px, py, '.', out ? DARK : lit && bright < 3 ? SMALL[make]![k & 3]! : MAKES[make]![k & 3]!, rule); // prettier-ignore
+    else {
+      const color = out ? DARK : lit ? RUNS[make]![k & 3]![bright]! : MAKES[make]![k & 3]!;
+      stage.mark(px, py, lit ? BULB[bright]! : 'o', color, rule);
+    }
     if (lit && reach && i % each === 2)
       shine(stage, px, py, reach, MAKES[make]![k & 3]!, (0.6 + 0.4 * shows) * night);
   }
@@ -83,13 +87,7 @@ function brightOf(time: number, make: number, own: number, k: number) {
   if (make) return turn === 3 ? 1 : 2;
   return Math.sin(time * 1.2 + own) > -0.3 ? 2 : 1;
 }
-/** One bulb for all of a string, from so far that it takes a character or two. */
-export function bulb(stage: Stage, x: number, y: number, make: number, own: number, shows: number) {
-  const bright = shows > 0.3 ? 3 : brightOf(stage.time, make, own, own >> 1);
-  stage.mark(x, y, BULB[bright]!, RUNS[make]![own & 3]![bright]!, On.lit);
-}
-
-/** Bulbs all along the edge of a roof, whose corners `path` has: x and y of each. */
+/** Bulbs along the edge of a roof, at every other character of it, whose corners `path` has: x and y of each. */
 export function round(
   stage: Stage,
   path: readonly number[],
@@ -98,7 +96,7 @@ export function round(
   night: number,
 ) {
   const { wide, tall, time } = stage;
-  const make = own & 3;
+  const make = makeOf(own);
   const corners = path.length / 2;
   let k = 0;
   for (let v = 0; v < corners; v++) {
@@ -109,21 +107,23 @@ export function round(
     const count = Math.max(1, Math.round(Math.max(Math.abs(dx) / wide, Math.abs(dy) / tall)));
     const each = eachOf(Math.hypot(dx, dy) / count);
     for (let i = 0; i < count; i++, k++) {
-      const bright = shows > 0.3 ? 3 : brightOf(time, make, own, k);
+      if (k & 1) continue;
+      const which = k >> 1;
+      const bright = shows > 0.3 ? 3 : brightOf(time, make, own, which);
       stage.mark(
         x + (dx * i) / count,
         y + (dy * i) / count,
         BULB[bright]!,
-        RUNS[make]![k & 3]![bright]!,
+        RUNS[make]![which & 3]![bright]!,
         On.lit,
       );
-      if (k % each === 2) shine(stage, x + (dx * i) / count, y + (dy * i) / count, 3.5 + wide / 2, MAKES[make]![k & 3]!, (0.5 + 0.4 * shows) * night); // prettier-ignore
+      if (k % each === 2) shine(stage, x + (dx * i) / count, y + (dy * i) / count, 3.5 + wide / 2, MAKES[make]![which & 3]!, (0.5 + 0.4 * shows) * night); // prettier-ignore
     }
   }
 }
 
 const GOLDEN = 2.399963;
-/** A crown of a plaza's tree with bulbs all over it, which twinkle, and a ring of them at its edge. */
+/** A crown of a plaza's tree with some bulbs in it, which twinkle. */
 export function canopy(
   stage: Stage,
   x: number,
@@ -134,16 +134,17 @@ export function canopy(
   if (!stage.sees(x, y, radius + 6)) return;
   const { wide, tall, time } = stage;
   const lit = !out && night > 0.3;
+  const make = makeOf(own);
   const on = lit ? On.over | On.lit : On.over;
   if (lit) shine(stage, x, y, radius + 5, own % 2 ? WARM : GOLD, (0.4 + 0.3 * shows) * night);
   // As many as leave the leaves between them to be seen.
-  const count = Math.min(90, Math.floor((Math.PI * radius * radius) / (5.5 * wide * tall)));
+  const count = Math.min(90, Math.floor((Math.PI * radius * radius) / (15 * wide * tall)));
   for (let i = 0; i < count; i++) {
     const far = Math.sqrt((i + 0.5) / count) * radius * 0.97;
     const turn = i * GOLDEN + own;
     const twinkle = stage.dice(own * 128 + i, Math.floor(time * 0.9 + stage.dice(i, 14)));
     const bright = shows > 0.3 ? 3 : twinkle < 0.3 ? 0 : twinkle < 0.75 ? 2 : 3;
-    const color = out ? DARK : lit ? RUNS[own & 3]![i & 3]![bright]! : MAKES[own & 3]![i & 3]!;
+    const color = out ? DARK : lit ? RUNS[make]![i & 3]![bright]! : MAKES[make]![i & 3]!;
     stage.mark(x + Math.cos(turn) * far, y + Math.sin(turn) * far, lit ? BULB[bright]! : i % 3 ? '.' : 'o', color, on); // prettier-ignore
   }
 }
