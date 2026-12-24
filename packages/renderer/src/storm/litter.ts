@@ -4,6 +4,7 @@
  * (life/gusts.ts, the same gusts that bend the crowns), tumbles along with it, and lies where it is
  * once the gust is past, until the next one takes it or it is gone. So one sees the wind go by.
  */
+import { ramp } from '../characters';
 import { sample } from '../life/exhaust';
 import { gustAt } from '../life/gusts';
 import { LampState } from '../life/lights';
@@ -23,9 +24,10 @@ export const LITTER = {
   winds: [0.95, 1.2],
   /** From how close there is some, and all of it, zoom. */
   zooms: [17.4, 18.3],
-  /** How many places are looked at in a second for something to fly from, and how far apart they are, m. */
+  /** How many places are looked at in a second for something to fly from; how far apart they are, m, and at most how many. */
   looks: 170,
   apart: 3,
+  places: 6000,
   /** How hard a gust has to blow to take something along, 0-1, and when it lets go of it. */
   lifts: [0.25, 0.55],
   drops: 0.12,
@@ -54,9 +56,10 @@ export const EDDY = {
   seconds: [3.5, 6],
   radius: [0.7, 1.6],
   round: 1.25,
-  /** How hard the gust has to be for one; how long until the next; how far off a wall may be, m. */
+  /** How hard the gust has to be for one; how long until the next, s; how far apart two are, and how far off a wall may be, m. */
   gust: 0.45,
   every: 3,
+  apart: 15,
   wall: 4.5,
   /** It is dragged along a little, m/s. */
   drifts: 0.35,
@@ -101,8 +104,6 @@ type Piece = LiveTouch & {
 };
 type Eddy = { x: number; y: number; until: number; turns: 1 | -1 };
 
-const ramp = (at: number, [from, to]: readonly [number, number]) =>
-  Math.min(1, Math.max(0, (at - from) / (to - from)));
 const pick = <T>(of: readonly T[], share: number) => of[Math.floor(share * of.length)]!;
 function kindFrom(from: keyof typeof FROM, share: number): Kind {
   let left = share;
@@ -142,12 +143,12 @@ export class Litter implements Sight {
   ) {}
 
   step(scene: SightScene): readonly LiveTouch[] {
-    const { wind, gustOffset, night, now } = scene;
+    const { wind, gustOffset, night, now, lively } = scene;
     const dt = Math.min(0.25, Math.max(0, scene.dt));
     this.time += dt;
     const { lie } = this.below;
-    const share = lie && wind ? shareOf(scene) : 0;
-    if (!lie || !wind || (!share && !this.pieces.length)) {
+    const share = shareOf(scene);
+    if (!lively || !lie || !wind || (!share && !this.pieces.length)) {
       if (this.pieces.length) this.clear();
       return this.pieces;
     }
@@ -172,7 +173,7 @@ export class Litter implements Sight {
     const { patch, at, reach } = this.below.lie!;
     this.sources = [];
     const corners: Meters[] = [];
-    const { apart } = LITTER;
+    const apart = Math.max(LITTER.apart, Math.sqrt((4 * reach[0] * reach[1]) / LITTER.places));
     const roof = (x: number, y: number) => patch.kindAt(x, y) === 'building';
     for (let i = 0, y = -reach[1]; y < reach[1]; y += apart)
       for (let x = -reach[0]; x < reach[0]; x += apart, i++) {
@@ -199,11 +200,13 @@ export class Litter implements Sight {
 
   private light({ fixtures, anchor, now }: SightScene) {
     this.lampsAt = now;
-    this.lamps = fixtures().flatMap((fixture) =>
-      fixture.kind === 'streetlight' && !fixture.out && fixture.state !== LampState.dead
-        ? [metersOf(anchor, fixture.tip)]
-        : [],
-    );
+    this.lamps = fixtures().flatMap((fixture) => {
+      if (fixture.kind !== 'streetlight' || fixture.out || fixture.state === LampState.dead)
+        return [];
+      const at = metersOf(anchor, fixture.tip);
+      // Only those that light any of it: there are hundreds beyond the view.
+      return inWindow(this.below.window, at, -2 * LITTER.lamp) ? [at] : [];
+    });
   }
   private lit({ x, y }: Piece) {
     return this.lamps.some(([lx, ly]) => (lx - x) ** 2 + (ly - y) ** 2 < LITTER.lamp ** 2);
@@ -262,7 +265,7 @@ export class Litter implements Sight {
     this.serial++;
     const at = pick(this.corners, this.dice(13));
     if (!inWindow(this.below.window, at, 3) || gust(at) < EDDY.gust) return;
-    if (this.eddies.some(({ x, y }) => Math.hypot(x - at[0], y - at[1]) < 15)) return;
+    if (this.eddies.some(({ x, y }) => Math.hypot(x - at[0], y - at[1]) < EDDY.apart)) return;
     this.eddied = this.time;
     const eddy: Eddy = {
       ...{ x: at[0], y: at[1] },

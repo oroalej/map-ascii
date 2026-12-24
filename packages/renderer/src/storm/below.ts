@@ -15,9 +15,9 @@ export const BELOW = {
   /** The view has to be at rest for so long, ms, or have moved on by so much of itself. */
   rest: 350,
   moved: 0.3,
-  /** It is read again after so long, as more of the map may have come in; and asked for again, ms. */
+  /** It is read again after so long, as more of the map may have come in; and sooner if the read was dropped, ms. */
   again: 15_000,
-  lost: 3000,
+  dropped: 3000,
   /** The most samples each way from its middle. */
   most: 420,
 } as const;
@@ -35,7 +35,7 @@ export const placeOf = ({ point, meters }: SightScene['anchor'], [east, south]: 
 
 /** The middle of the view and how far it goes each way from there, m. */
 export type Window = { at: Meters; reach: Meters };
-export function windowOf({ anchor, bounds }: Pick<SightScene, 'anchor' | 'bounds'>): Window {
+function windowOf({ anchor, bounds }: Pick<SightScene, 'anchor' | 'bounds'>): Window {
   const [west, south, east, north] = bounds;
   const [left, top] = metersOf(anchor, [west, north]),
     [right, bottom] = metersOf(anchor, [east, south]);
@@ -57,13 +57,14 @@ export class Below implements Sight {
   window: Window = { at: [0, 0], reach: [0, 0] };
   private serial = 0;
   private read: (Window & { camera: SightScene['camera']; since: number }) | undefined;
-  private asked: { since: number } | undefined;
+  /** What it waits for, however long a slow machine takes: every read ends one way or the other (readback.ts). */
+  private asked: { since: number; dropped: boolean } | undefined;
   private last: SightScene['camera'] | undefined;
   private rests = 0;
 
   /** Whether anything flies, in this wind and from here. */
-  static blows = ({ storm, wind, camera }: SightScene) =>
-    !!wind && (storm || wind.strength >= BELOW.wind) && camera.zoom >= BELOW.zoom;
+  static blows = ({ lively, storm, wind, camera }: SightScene) =>
+    lively && !!wind && (storm || wind.strength >= BELOW.wind) && camera.zoom >= BELOW.zoom;
 
   step(scene: SightScene) {
     const { camera, now, anchor } = scene;
@@ -75,13 +76,16 @@ export class Below implements Sight {
     const ground = scene.ground([camera.lng, camera.lat]);
     if (!ground) return [];
     const { window } = this;
-    const asked = (this.asked = { since: now });
+    const asked = { since: now, dropped: false };
+    this.asked = asked;
     const done = (patch: Patch | undefined) => {
       if (this.asked !== asked) return;
+      asked.dropped = !patch;
+      if (!patch) return;
       this.asked = undefined;
       this.read = { ...window, camera, since: now };
       const at = metersOf(anchor, [camera.lng, camera.lat]);
-      if (patch) this.lie = { at, reach: window.reach, patch, serial: ++this.serial };
+      this.lie = { at, reach: window.reach, patch, serial: ++this.serial };
     };
     const at = [camera.lng, camera.lat] as const;
     readPatch(ground.reads, at, ground.frame, window.reach, done, BELOW.most);
@@ -91,7 +95,7 @@ export class Below implements Sight {
   /** Whether the view shows what was not read yet, or not lately. */
   private due(camera: SightScene['camera'], now: number): boolean {
     const { read, asked, window } = this;
-    if (asked) return now - asked.since >= BELOW.lost;
+    if (asked) return asked.dropped && now - asked.since >= BELOW.dropped;
     if (!read || now - read.since >= BELOW.again) return true;
     if (read.camera === camera) return false;
     return (

@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { carryGusts, gustAt } from '../life/gusts';
 import { LampState } from '../life/lights';
 import { skyAnchor, type Meters } from '../life/sky';
@@ -110,4 +110,19 @@ it('has fewer in a gusty wind, none in a breeze or from afar, and stops with the
   let left: readonly LiveTouch[] = [];
   for (let i = 0; i < 20 * 40; i++) left = step({ storm: false, wind: { ...wind, strength: 0.7 } });
   expect(left).toEqual([]);
+  // With Life off it is gone at once.
+  run(20, (shown) => (left = shown));
+  expect(left.length).toBeGreaterThan(0);
+  expect(step({ lively: false })).toEqual([]);
+});
+
+it('looks at no more places from farther up than close by', () => {
+  const kindAt = vi.fn(() => 'grass' as const);
+  const wide = { at: window.at, reach: [450, 400] as Meters };
+  const lie = { ...wide, patch: { ...ground('g'), kindAt }, serial: 1 };
+  litter = new Litter({ window: wide, lie }, 3);
+  step();
+  const looks = kindAt.mock.calls.length / LITTER.places;
+  expect(looks).toBeGreaterThan(0.9);
+  expect(looks).toBeLessThan(1.1);
 });
