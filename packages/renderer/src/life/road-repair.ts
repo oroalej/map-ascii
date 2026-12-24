@@ -26,6 +26,7 @@ import {
   type Spot,
   type Task,
 } from './crew-hands';
+import { homely } from './errands';
 import { NARROWS, type Narrow, type Narrows, type NarrowState } from './narrows';
 import { walkFlap, type PersonLook } from './people';
 import type { LngLatBounds } from './procession';
@@ -302,15 +303,21 @@ class Crew {
   private home(hand: Hand) {
     return hand === this.driver || apart(hand.at, this.door) < 0.05;
   }
-  /** Where the nearest house on their side comes nearest to them, or else where they come from. */
+  /**
+   * Where the nearest house on their side comes nearest to them; or if there is none, or something
+   * else before it, a place along the curb.
+   */
   private house(): Spot {
     const { site, life, curb } = this;
     const middle: Spot = [PIT, curb];
-    let door: Spot = [PIT - REPAIR.afar, curb + 0.8],
+    const afar: Spot = [PIT - REPAIR.afar, curb + 0.8];
+    let door = afar,
       nearest: number = REPAIR.house;
-    for (const { kind, water, rings } of life.geo.areas ?? []) {
-      if (kind !== 'blocked' || water) continue;
-      const ring = (rings[0] ?? []).map((p): Spot => {
+    for (const { kind, water, seating, rings } of life.geo.areas ?? []) {
+      const [walls] = rings;
+      if (kind !== 'blocked' || water || !walls) continue;
+      const home = !seating && homely(walls, life.perMeter, Infinity);
+      const ring = walls.map((p): Spot => {
         const [x, y] = [(p.x - site.x) / life.perMeter, (p.y - site.y) / life.perMeter];
         return [x * site.hx + y * site.hy, y * site.hx - x * site.hy];
       });
@@ -322,7 +329,7 @@ class Crew {
         const at: Spot = [ax + x * share, ay + y * share];
         const far = apart(at, middle);
         // Some stand right at the curb.
-        if (at[1] > curb - 0.5 && far < nearest) [nearest, door] = [far, at];
+        if (at[1] > curb - 0.5 && far < nearest) [nearest, door] = [far, home ? at : afar];
       });
     }
     return door;
@@ -347,16 +354,18 @@ class Crew {
       !this.leg &&
       this.hands.some((hand, i) => i >= WHO.flaggers[0] && (hand.walks || !hand.task.work));
     if (part === 'closes') return [alone ? waits[0]! : cones, waits[1]!, waits[2]!];
+    const aside: Spot = [from - 0.8, curb + 0.4];
     if (rains && part === 'works')
       return [-1.6, 1.6, 0].map((by, i) => ({
-        ...{ at: [pit.middle + by, curb], faces: [0, -1] },
+        // Whoever only looks on is out of the way there already.
+        ...{ at: !i && stage === 'roll' ? aside : [pit.middle + by, curb], faces: [0, -1] },
         carries: i < 2 ? 'dig' : this.tool,
       }));
     if (stage === 'roll' || stage === 'open') {
       // Out of the roller's way, and so is the rake while it comes near.
       const reach = this.roller.at - from > 2.6;
       return [
-        part === 'opens' ? cones : { at: [from - 0.8, curb + 0.4], faces: [1, -0.6], work: 'lean' },
+        part === 'opens' ? cones : { at: aside, faces: [1, -0.6], work: 'lean' },
         { at: this.beside, faces: [0, -1], carries: 'dig' },
         // Whoever takes the cones away comes by here.
         part === 'opens'
@@ -448,10 +457,11 @@ class Crew {
       // Whoever waits furthest along the street comes first, and the flaggers go last.
       const inside =
         part === 'goes'
-          ? age > i * REPAIR.follows && !(placed && i >= WHO.flaggers[0])
+          ? // Whoever has no shovel went when the roller did.
+            i === 2 || (age > i * REPAIR.follows && !(placed && i >= WHO.flaggers[0]))
           : part === 'opens'
             ? i === 2 && this.roller.at >= this.yard
-            : part !== 'works' && age < [2, 2, 1, 3, 0][i]! * REPAIR.follows;
+            : part !== 'works' && age <= [2, 2, 1, 3, 0][i]! * REPAIR.follows;
       return inside
         ? { ...task, work: undefined, carries: this.onCurb(i).carries, at: this.door }
         : task;
