@@ -11993,10 +11993,10 @@ export class LifeWorld {
       this.emojiMemory,
       this.emojiObserver,
     );
-    const waiting = greeting?.waiting();
+    const wavers = greeting?.wavers();
     const flying = !!works?.flying;
     this.worksCues.show(
-      { agents, from, owners, waiting, flying, bounds, clock, env },
+      { agents, from, owners, wavers, flying, bounds, clock, env },
       this.tapSources,
     );
   }
