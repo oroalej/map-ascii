@@ -16,10 +16,13 @@ import { FixturePart as Part } from '../../life/fixtures';
 import { HEAP, RAKE } from '../../life/sweep';
 import { gustGlsl } from '../../life/gusts';
 import { BANKS, mistGlsl } from '../../life/mist';
+import { patchGlsl } from '../../life/patches';
 import { PALAY_STRIP } from '../../life/palay';
 import { puddleGlsl } from '../../life/puddles';
 import { DROPS, LEAPS, RINGS, ringGlsl } from '../../life/rings';
+import { BED_RISE_M, BROOK_GRAVEL, RiverPart, siltGlsl } from '../../life/river-look';
 import { skyNoiseGlsl } from '../../life/sky';
+import { DRIES, strawGlsl } from '../../life/year';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
@@ -45,11 +48,16 @@ export const Ground = {
   spot: 10,
   seat: 11,
   field: 12,
+  /** A river's, out of the water. */
+  bed: 13,
 } as const;
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 /** From how much ground a character covers, m, a street is a band of them between no kerbs. */
 const BAND = FITS.kerbs;
+
+/** How large the plates are that mud dries into, m. */
+const PLATE = 2.4;
 
 /** How fast waves go, of a gust's speed. */
 const WAVES = 0.1;
@@ -120,9 +128,10 @@ uniform vec2 u_meterStep;
 uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
 uniform float u_wet;
 uniform bool u_fish;
+uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${cellHashGlsl}
-${skyNoiseGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+${cellHashGlsl}${siltGlsl}
+${skyNoiseGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 // The carnival and candles are drawn cell by cell, in their own colors; -1: none here.
 int hung(vec2 at) {
   vec4 fixture = texelFetch(u_fixtures, ivec2((at + u_shift) / u_cell), 0);
@@ -147,6 +156,10 @@ float drift(ivec2 at) {
 int bent(int blade, vec2 press, float push) {
   if (push < 0.16 || (blade == '.' && push < 0.62)) return blade;
   return abs(press.x) < 0.3 * abs(press.y) ? '|' : push > 0.62 ? '~' : press.x > 0.0 ? '/' : '\\';
+}
+// Dry grass is thinner and lies lower than green.
+int withered(int blade, float dice) {
+  return dice > 0.88 ? ' ' : blade == '"' && dice < 0.4 ? ''' : blade == 'v' ? ';' : blade == ';' && dice < 0.5 ? ':' : blade;
 }
 // The ring over this character, if any: how far from its middle, and how wide it has opened.
 vec3 opened = vec3(99.0);
@@ -175,6 +188,81 @@ float runAt(ivec2 at) {
   uint own = cellHash(ivec2(row, 77));
   float along = float(at.x) - carried.x * (0.7 + 0.2 * float(own & 3u)) + float((own >> 4) & 63u);
   return float(cellHash(ivec2(int(floor(along / 5.0)), row)) & 255u) / 255.0;
+}
+// Whether this is a river's water, and not a pond's or the sea's (shaders/cell.ts).
+bool riverAt(vec2 at) {
+  vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
+  return texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), textureSize(u_subClass, 0) - 1), 0).g > 0.5;
+}
+// Of the river's bed: how much sand is in it, and how far from the water it is, m.
+vec2 bedAt(vec2 at) {
+  vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
+  vec4 of = texelFetch(u_subAttr, clamp(ivec2(sub), ivec2(0), textureSize(u_subAttr, 0) - 1), 0);
+  return vec2(of.b, of.a * ${float(BED_RISE_M)});
+}
+// Mud dries into plates some two meters and a half across: the crack that is nearest, m, and the way over it.
+vec3 crackAt(vec2 meters) {
+  vec2 from = meters / ${float(PLATE)}, own = vec2(0.0), next = vec2(0.0);
+  float near = 9.0, second = 9.0;
+  for (int i = 0; i < 9; i++) {
+    ivec2 plate = ivec2(floor(from)) + ivec2(i % 3, i / 3) - 1;
+    uint h = cellHash(plate + 5000);
+    vec2 to = vec2(plate) + 0.15 + 0.7 * vec2(h & 255u, (h >> 8) & 255u) / 255.0 - from;
+    float far = dot(to, to);
+    if (far < near) { second = near; next = own; near = far; own = to; }
+    else if (far < second) { second = far; next = to; }
+  }
+  vec2 way = normalize(next - own);
+  return vec3(dot(0.5 * (own + next), way) * ${float(PLATE)}, way);
+}
+// A river's bed from above: sand in ripples or cracked mud, darker where it is still wet; the lines
+// the falling water has left along it, small pools, and here and there a branch it brought.
+int bedPart(vec2 mid, vec2 meters, float dice, float patchy, out vec3 ink) {
+  vec2 bed = bedAt(mid);
+  float sand = bed.x, away = bed.y, wide = u_box.x / u_perMeter;
+  float dry = smoothstep(0.4, 3.0, away);
+  ink = mix(vec3(0.68, 0.57, 0.46), vec3(0.94, 0.82, 0.59), sand) * (0.7 + 0.3 * dry);
+  if (wide < 0.8) {
+    ivec2 plot = ivec2(floor(meters / 14.0));
+    uint h = cellHash(plot + 9000);
+    if ((h & 3u) == 0u && away > 0.8) {
+      float turn = float((h >> 8) & 255u) * 0.0123;
+      vec2 along = vec2(cos(turn), sin(turn));
+      vec2 off = meters - (vec2(plot) + 0.3 + 0.4 * vec2((h >> 16) & 255u, h >> 24) / 255.0) * 14.0;
+      int branch = abs(dot(off, along)) < 0.8 + 0.4 * float((h >> 4) & 7u) ? stroke(dot(off, along.yx * vec2(-1.0, 1.0)) * u_perMeter, along.yx * vec2(-1.0, 1.0)) : -1;
+      if (branch >= 0) {
+        ink = vec3(0.8, 0.6, 0.42);
+        return branch;
+      }
+    }
+    float pool = puddleAt(meters, 1.0, 0.5);
+    if (pool > 0.0 && away > 0.5) {
+      ink = vec3(0.45, 0.62, 0.72);
+      return pool < 0.03 ? '-' : '~';
+    }
+    vec2 r = vec2(1.5 * u_box.x, 0.0);
+    vec2 up = vec2(bedAt(mid + r).y - bedAt(mid - r).y, bedAt(mid + r.yx).y - bedAt(mid - r.yx).y);
+    // Each line at its own height; none at the foot of the bank, where the heights end.
+    float line = floor(away / 2.6 + 0.5);
+    if (dot(up, up) > 0.0 && line > 0.0 && away < ${float(BED_RISE_M - 0.5)} && patchy > 0.55) {
+      int left = stroke((away - 2.6 * line) * u_perMeter, normalize(up));
+      if (left >= 0) {
+        ink *= 0.8;
+        return left;
+      }
+    }
+    if (sand < 0.4 && wide < 0.3 && away > 1.6 && patchy > 0.45) {
+      vec3 crack = crackAt(meters);
+      int part = stroke(crack.x * u_perMeter, crack.yz);
+      if (part >= 0) {
+        return part;
+      }
+    }
+  }
+  if (sand > 0.5) return dice < 0.34 ? '.' : dice < 0.56 ? ':' : dice < 0.62 ? ',' : dice < 0.66 ? ''' : dice > 0.985 ? 'o' : ' ';
+  // Closer together from farther away, where it lies beside soil that looks much like it.
+  dice *= 1.0 - 0.3 * smoothstep(0.3, 0.55, wide);
+  return dice < 0.3 ? ':' : dice < 0.55 ? '.' : dice < 0.65 ? ';' : dice < 0.68 ? '%' : ' ';
 }
 // Whether there is water within a character or two.
 bool ashore(vec2 at) {
@@ -262,6 +350,12 @@ void main() {
   bool blades = made == ${Ground.grass} || (soil && patchy > 0.56);
   vec2 press = blades || water ? pressAt(mid, meters) : vec2(0.0);
   float push = length(press);
+  // How dry the grass is here: least beside water.
+  float dry = 0.0;
+  if (u_straw > 0.0 && (blades || made == ${Ground.court})) {
+    dry = strawOn(meters, soil ? ${float(DRIES.weeds)} : driesHow(classAt(mid)));
+    if (dry > 0.0 && ashore(mid)) dry *= 0.3;
+  }
   int fish = water ? leaping(mid, at) : -1;
   if (u_rain > 0.0) {
     float shower = showerAt(mid), rain = max(u_rain, shower);
@@ -284,8 +378,9 @@ void main() {
   } else if (made == ${Ground.water}) {
     // Under a gust the waves crowd together, choppy and dark: a cat's paw.
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);
+    float turned = riverAt(mid) && silty(at, u_riverTone.a) ? 0.85 : 0.0;
     glyph = rough > 0.55 && dice < 0.5 ? '^' : run < 0.28 + rough ? '~' : run < 0.75 ? '-' : ' ';
-    ink = mix(clear(mix(vec3(0.2, 0.62, 1.0), own, 0.35)) * (glyph == '-' ? 0.7 : 1.1), vec3(0.1, 0.45, 0.95), 0.6 * rough);
+    ink = mix(clear(mix(mix(vec3(0.2, 0.62, 1.0), own, 0.35), u_riverTone.rgb, turned)) * (glyph == '-' ? 0.7 : 1.1), mix(vec3(0.1, 0.45, 0.95), 0.75 * u_riverTone.rgb, turned), 0.6 * rough);
   } else if (made == ${Ground.walk}) {
     glyph = ':';
     ink = quiet(vec3(0.78, 0.69, 0.55), 3.6) * (0.75 + 0.25 * tone);
@@ -303,27 +398,34 @@ void main() {
       glyph = '*';
       ink = clear((hash >> 27) % 3u == 0u ? vec3(0.95, 0.55, 0.7) : (hash >> 27) % 3u == 1u ? vec3(0.95, 0.85, 0.35) : vec3(0.9));
       blades = false;
+    } else if (dry > 0.0) {
+      if (dry > 0.5) glyph = withered(glyph, float(hash >> 20u & 255u) / 255.0);
+      ink = strawed(ink, dry);
     }
   } else if (made == ${Ground.field}) {
     // Rows of a crop, in the color of its stage.
     glyph = odd ? ' ' : (at.x & 1) == 1 ? '.' : dice < 0.7 ? 'i' : '"';
     ink = quiet(mix(vec3(0.6, 0.75, 0.25), own, 0.5), 4.0) * 0.75;
+  } else if (made == ${Ground.bed}) {
+    glyph = bedPart(mid, meters, dice, patchy, ink);
+    ink = quiet(ink, 3.0) * (0.9 + 0.1 * tone);
   } else if (made == ${Ground.seat}) {
     glyph = '=';
     ink = quiet(vec3(0.8, 0.62, 0.4), 2.5);
   } else if (made == ${Ground.court}) {
     glyph = stagger % 4 == 0 ? '.' : ' ';
-    ink = quiet(vec3(0.4, 0.6, 0.33), 5.0);
+    ink = strawed(quiet(vec3(0.4, 0.6, 0.33), 5.0), dry);
   } else if (made == ${Ground.parking}) {
     glyph = ((at.x + at.y) & 1) == 0 ? '.' : ' ';
     ink = quiet(vec3(0.42, 0.44, 0.52), 6.0) * (0.75 + 0.3 * patchy);
   } else if (blades) {
     // Between the houses the weeds come up in patches, on trodden earth.
     glyph = dice < 0.2 ? ',' : dice < 0.38 ? '"' : dice < 0.52 ? ''' : dice < 0.58 ? ';' : dice < 0.75 ? '.' : ' ';
-    ink = quiet(vec3(0.3, 0.42, 0.16), 6.0) * tone;
+    if (dry > 0.5) glyph = withered(glyph, float(hash >> 20u & 255u) / 255.0);
+    ink = strawed(quiet(vec3(0.3, 0.42, 0.16), 6.0) * tone, dry);
   } else {
     glyph = dice < 0.4 ? '.' : dice < 0.52 ? ',' : dice < 0.6 ? ':' : dice < 0.615 ? 'o' : ' ';
-    ink = quiet(vec3(0.5, 0.38, 0.25), 6.0) * tone * 0.85;
+    ink = quiet(mix(vec3(0.5, 0.38, 0.25), vec3(0.62, 0.49, 0.33), u_straw), 6.0) * tone * 0.85;
   }
   // Mist lies on the water, and where it is thick some of it spills over the shore.
   if (veil >= 0 && !water) veil = misted < ${BANKS.spill[0]} || !ashore(mid) ? -1 : misted < ${BANKS.spill[1]} ? '.' : '-';
@@ -523,7 +625,7 @@ void main() {
   int code = int(a_shape.z + 0.5), kind = int(a_shape.x + 0.5), variant = int(a_shape.w + 0.5);
   int shape = code & 7;
   if (u_from == ${From.lines})
-    shape = kind == ${classId('barrier')} ? ${Mark.fence} : kind == ${classId('path')} ? ${Mark.path} : kind == ${classId('water_stream')} ? ${Mark.stream} : ${RoadShape.corner};
+    shape = kind == ${classId('barrier')} ? ${Mark.fence} : kind == ${classId('path')} ? ${Mark.path} : kind == ${classId('water_stream')} || (kind == ${classId('water_river')} && variant == ${RiverPart.brook}) ? ${Mark.stream} : ${RoadShape.corner};
   else if (u_from == ${From.points}) {
     // Statues are the first stamp, then the furniture by its variant, with gates in a gap of theirs.
     if (kind == ${classId('monument')}) variant = 0;
@@ -539,7 +641,7 @@ void main() {
   v_ends = vec4(a, b);
   v_half = shape == ${Mark.stamp} ? vec2(u_from == ${From.points} ? 0.0 : a_shape.y) : a_shape.xy * (shape > ${Mark.stamp} ? 1.0 : u_perMeter);
   v_paint = a_paint;
-  v_stamp = ivec3(0);
+  v_stamp = ivec3(shape == ${Mark.stream} ? variant : 0, 0, 0);
   v_press = vec2(0.0);
   if (shape == ${RoadShape.corner} || (shape >= ${Mark.arm} && shape != ${Mark.stamp} && shape != ${Mark.palay} && u_box.x > ${float(NEAR)} * u_perMeter)) return;
   vec2 to;
@@ -587,7 +689,9 @@ in vec2 v_press;
 uniform float u_time;
 uniform sampler2D u_stamps;    // color, and which character; past 128, its own light
 uniform vec3 u_flags[3];       // the season's colors
-${cellHashGlsl}
+uniform float u_river;         // how high the rivers stand, and the color of their water
+uniform vec4 u_riverTone;
+${cellHashGlsl}${siltGlsl}
 // How many characters from the one that point is in, to this one.
 ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor((at + u_offset) / u_box)); }
 ${palayGlsl}// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
@@ -719,7 +823,14 @@ void draw(vec2 mid) {
     // A post every fifth step.
     mark(fract(x * max(abs(dir.x) / u_box.x, abs(dir.y) / u_box.y) / 5.0) < 0.2 ? '+' : line, clear(vec3(0.66, 0.55, 0.4)));
   else if (shape == ${Mark.path}) mark(steep ? ':' : '.', quiet(vec3(0.72, 0.62, 0.48), 4.0));
-  else if (shape == ${Mark.stream}) mark('~', clear(vec3(0.3, 0.7, 0.95)));
+  else if (shape == ${Mark.stream}) {
+    // A river that is only a line on the map runs between its gravel when it is low, and under the
+    // streets that cross it. Where it stands at its banks it is water like any other, with no mark.
+    bool river = v_stamp.x == ${RiverPart.brook};
+    if (river && (u_river == 0.0 || d > 0.0 || made == ${Ground.street})) discard;
+    if (river && float(cellHash(site()) & 255u) < -${float(BROOK_GRAVEL * 255)} * u_river) mark(':', quiet(vec3(0.82, 0.7, 0.52), 3.0));
+    else mark('~', clear(mix(vec3(0.3, 0.7, 0.95), u_riverTone.rgb, river && silty(site(), u_riverTone.a) ? 0.85 : 0.0)));
+  }
   else if (shape == ${Mark.wire}) {
     // A wire gives way to the kerb it crosses, and to one it runs beside.
     vec2 on_ = dir * 4.0 * u_box.x;

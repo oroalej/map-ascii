@@ -30,6 +30,7 @@ let fireworksActive = false;
 let memorials = false;
 let folklore = false;
 let harvest = false;
+let rivers = false;
 let eras: EraTiles | undefined;
 const registry = createIdRegistry();
 
@@ -55,6 +56,10 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'fireworks') {
     fireworksActive = fireworks && request.active;
+    return;
+  }
+  if (request.type === 'rivers') {
+    rivers = true;
     return;
   }
   if (request.type === 'history') {
@@ -98,6 +103,7 @@ async function handle(request: WorkerRequest) {
     fireworksActive,
     folklore,
     harvest,
+    rivers,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   packAreas(geometry.life);

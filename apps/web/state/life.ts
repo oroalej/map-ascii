@@ -37,9 +37,17 @@ export const WIND_CHOICES: readonly WindChoice[] = ['live', ...WIND_STRENGTHS];
 
 /**
  * The life layer's settings (SPEC.md §4 "Life layer"): a viewer preference, not view state, so
- * it is remembered in this browser rather than mirrored in the URL.
+ * it is remembered in this browser rather than mirrored in the URL. Only the month is the other way
+ * round: a link can show the city in April, and whoever comes back sees today.
  */
-export type LifePrefs = { enabled: boolean; time: TimeChoice; wind: WindChoice; season?: string };
+export type LifePrefs = {
+  enabled: boolean;
+  time: TimeChoice;
+  wind: WindChoice;
+  season?: string;
+  /** The month (1–12) whose trees, grass, rivers and fields show; without one, today's. */
+  month?: number | undefined;
+};
 
 const DEFAULTS: LifePrefs = { enabled: true, time: 'live', wind: 'live', season: 'auto' };
 
@@ -103,9 +111,10 @@ export function saveLifePrefs(slug: string, prefs: LifePrefs) {
 }
 
 /** The renderer's settings for the preferences. */
-export const lifeSettings = ({ enabled, time, wind, season }: LifePrefs): LifeSettings => ({
+export const lifeSettings = ({ enabled, time, wind, season, month }: LifePrefs): LifeSettings => ({
   enabled,
   time: time === 'live' ? 'live' : TIME_MINUTES[time],
   wind,
   season: season ?? 'auto',
+  month,
 });

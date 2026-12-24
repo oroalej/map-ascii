@@ -12,6 +12,7 @@ import {
   SKY,
   skyAnchor,
   skyGrid,
+  skyMeters,
   skyNoise,
 } from './sky';
 
@@ -127,6 +128,12 @@ it('anchors the same ground point across pan, zoom, density and DPR', () => {
     (projected[0] - anchor.point[0]) * anchor.meters,
     (projected[1] - anchor.point[1]) * anchor.meters,
   ] as const;
+  // The same place for what asks without a grid.
+  const [east, south] = skyMeters(anchor, point);
+  expect(skyNoise([east, south], SKY.fineCells, 1)).toBeCloseTo(
+    skyNoise(ground, SKY.fineCells, 1),
+    8,
+  );
   for (const zoom of [14, 18])
     for (const w of [8, 5])
       for (const dpr of [1, 2]) {

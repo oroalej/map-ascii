@@ -20,6 +20,8 @@ import {
   type FieldCropConfig,
   type CropCalendar,
   type ClimateConfig,
+  type TreeSpecies,
+  MOST_TREE_SPECIES,
   TREE_LOOKS,
 } from './climate';
 import {
@@ -1404,6 +1406,46 @@ const MistSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const share = z.number().min(0).max(1);
+/** A value for the middle of each month (climate.ts `monthlyAt`). */
+const monthly = (value = share) => z.array(value).length(12);
+const dye = z.string().regex(/^#[0-9a-f]{6}$/i, 'expected a color as #rrggbb');
+
+const TreeSpeciesSchema = z
+  .strictObject({
+    name: z.string().min(1),
+    look: z.enum(TREE_LOOKS),
+    share: z.number().gt(0).max(1),
+    flowers: z.strictObject({ color: dye, months: monthly(), carpet: share }).optional(),
+    leaves: monthly().optional(),
+    turning: z.strictObject({ color: dye, months: monthly() }).optional(),
+    source: z.string().min(1),
+  })
+  .superRefine((kind, ctx) => {
+    if (kind.look !== 'palm' && kind.look !== 'needle') return;
+    for (const field of ['flowers', 'leaves', 'turning'] as const)
+      if (kind[field])
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: 'palms and conifers are drawn the same all year',
+        });
+  }) satisfies z.ZodType<TreeSpecies>;
+
+const SpeciesListSchema = z
+  .array(TreeSpeciesSchema)
+  .max(MOST_TREE_SPECIES)
+  .superRefine((kinds, ctx) => {
+    for (const look of TREE_LOOKS) {
+      const shares = kinds.filter((kind) => kind.look === look).map((kind) => kind.share);
+      if (shares.reduce((sum, own) => sum + own, 0) > 1 + 1e-9)
+        ctx.addIssue({
+          code: 'custom',
+          message: `the kinds that look ${look} have shares above 1`,
+        });
+    }
+  });
+
 const ShowersSchema = z.strictObject({
   rainyDays: z.array(z.number().min(0).max(31)).length(12),
   source: z.string().min(1),
@@ -1500,8 +1542,13 @@ export const Climate = z
           .refine((mix) => Object.values(mix).some((weight) => weight > 0), {
             message: 'needs a look with a weight above 0',
           }),
+        kinds: SpeciesListSchema.optional(),
         source: z.string().min(1),
       })
+      .optional(),
+    grass: z.strictObject({ dry: monthly(), source: z.string().min(1) }).optional(),
+    rivers: z
+      .strictObject({ level: monthly(z.number().min(-1).max(1)), source: z.string().min(1) })
       .optional(),
   })
   .superRefine((climate, ctx) => {

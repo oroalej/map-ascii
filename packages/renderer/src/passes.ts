@@ -39,7 +39,14 @@ import { isFocused, normalizeFocus } from './focus';
 import type { GridPlacement as PickingGrid } from './picking';
 export { placeGrid, metersPerCssPx, type View, type Grid, type GridPlacement } from './grid';
 import { setUniforms } from './program-info';
-import { bandVisibility, CLASS_ZOOM, SEASON_ZOOM, windowShares, ZOOM_FADE } from '@atlas/shared';
+import {
+  bandVisibility,
+  CLASS_ZOOM,
+  MOST_TREE_SPECIES,
+  SEASON_ZOOM,
+  windowShares,
+  ZOOM_FADE,
+} from '@atlas/shared';
 import {
   classDepths,
   classId,
@@ -62,6 +69,7 @@ import { glyphProgram } from './gpu-context';
 import {
   copyRaster,
   drawCrowns,
+  drawBanks,
   drawGround,
   uploadLife,
   uploadEffectClocks,
@@ -107,6 +115,7 @@ import type { TrailPoint } from './life/mist';
 import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
+import type { YearNow } from './life/year';
 import type { Theme } from './theme';
 import {
   packFixtures,
@@ -128,6 +137,8 @@ const grounds = groundFlags();
 const groundsDepth = groundDepth();
 const crownClass = classId('tree_crown');
 const crownSurfaceClasses = crownSurfaces();
+/** For a year in which every tree has its leaves. */
+const NONE_BARE = new Array<number>(4 * MOST_TREE_SPECIES).fill(0);
 const crownOverDepth = depths[classId('road_major')]! - TIER_STEP * 0.05;
 /** The water fish swim in: rivers and ponds. */
 const fishWater = [classId('water_river'), classId('water_area')];
@@ -290,6 +301,8 @@ export function cellPass(
   view: View,
   placement: GridPlacement,
   layers: { region: readonly TileDraw[]; tiles: readonly TileDraw[] },
+  /** How high the rivers stand (life/year.ts `YearNow.river`). */
+  river = 0,
 ) {
   const { cols, rows } = targets;
   const { camera } = view;
@@ -307,6 +320,7 @@ export function cellPass(
     u_origin: [placement.grid.originCol, placement.grid.originRow],
     u_crownClass: crownClass,
     u_wind: 0,
+    u_river: river,
     // Bind separate cached textures even during the base draw: no framebuffer feedback.
     u_crownBaseClass: targets.classTex,
     u_crownBaseAttr: targets.attrTex,
@@ -331,6 +345,10 @@ export function cellPass(
           mesh.fills.surfaceScale !== undefined ? [mesh.fills.surfaceScale, 1 / 32767] : [1, 1],
       });
       drawGround(gl, mesh);
+      if (river !== 0 && mesh.banks) {
+        setUniforms(program, { u_surfaceScale: [1, 1] });
+        drawBanks(gl, mesh, river);
+      }
     });
   };
   const begin = (fbo: WebGLFramebuffer, width: number, height: number, sub: [number, number]) => {
@@ -357,7 +375,8 @@ export function cellPass(
  * copy the base into the live targets and draw each tile's crowns on top, swaying in the wind
  * at `time` in the `wind` (the cell shader; its strength is 0 with reduced motion). It runs after every cell pass
  * and, while the wind blows through crowns on screen, every animated frame; where a crown has
- * swung away, the base shows what is under it.
+ * swung away, the base shows what is under it. The `bare` ones are left out: whoever is under them
+ * is seen (species.ts `bareTrees`).
  */
 export function crownPass(
   gl: GL,
@@ -369,6 +388,7 @@ export function crownPass(
   time: number,
   wind: WindNow,
   cursor?: CursorWind,
+  bare?: readonly number[],
 ) {
   const { cols, rows, base, subBase, sub } = targets;
   const program = programs.cell;
@@ -393,6 +413,7 @@ export function crownPass(
     u_windDir: wind.dir,
     ...cursorUniforms(cursor),
     u_grid: [cols, rows],
+    u_bare: bare?.length ? bare : NONE_BARE,
   });
   // Only the tiles with crowns are drawn, and their matrices are worked out once for both grids.
   const drawn = prepareCrowns(tiles, view, placement, cols, rows);
@@ -1014,6 +1035,8 @@ export type Weather = {
   wet?: number;
   /** Where the visitor's little clouds rain, besides (life/cloudburst.ts). */
   bursts?: readonly Cloudburst[];
+  /** What has dried, flowers or is bare, and how high the rivers stand (life/year.ts). */
+  year?: YearNow;
   wind: WindNow | null;
   /** How far the wind has carried its gusts, m (life/gusts.ts). */
   gustOffset?: readonly [number, number];

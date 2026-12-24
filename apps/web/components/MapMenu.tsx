@@ -201,7 +201,7 @@ export function MapMenu({
             )}
           </div>
         )}
-        {hasCamera && !shown && <MenuStatus seasons={settings.seasons} />}
+        {hasCamera && !shown && <MenuStatus {...settings} />}
       </div>
       {tours && <TourList id={toursId} tourGroups={tourGroups} />}
       {shown && <MenuPanel id={menuId} {...settings} />}

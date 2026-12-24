@@ -1,0 +1,240 @@
+import { MOST_TREE_SPECIES, TREE_LOOKS, type ClimateConfig } from '@atlas/shared';
+import { describe, expect, it } from 'vitest';
+import { EVERGREEN, type YearNow } from './life/year';
+import { tileToLngLat } from './raster/tile-space';
+import { crownTree, packTrees } from './raster/tree-records';
+import { castVertex } from './shaders/shadows';
+import { inkTreeVertex, leafVertex } from './shaders/drawings/trees';
+import {
+  BARE,
+  bareTrees,
+  bloomsWithin,
+  cityTrees,
+  lookShares,
+  speciesGlsl,
+  speciesUniforms,
+  treeAt,
+  treeLook,
+  treeNow,
+} from './species';
+
+const flat = (share: number) => new Array<number>(12).fill(share);
+const TREES: NonNullable<ClimateConfig['trees']> = {
+  mix: { dome: 5, spreading: 3, flowering: 2 },
+  source: 'test',
+  kinds: [
+    { name: 'Fire tree', source: 'test', look: 'spreading', share: 0.4, flowers: { months: flat(1), color: '#ff4a1f', carpet: 0.5 } }, // prettier-ignore
+    { name: 'Acacia', source: 'test', look: 'spreading', share: 0.5 },
+    { name: 'Narra', source: 'test', look: 'dome', share: 0.4, flowers: { months: flat(1), color: '#ffd21f', carpet: 1 }, leaves: flat(1) }, // prettier-ignore
+    {
+      name: 'Talisay',
+      source: 'test',
+      look: 'layered',
+      share: 1,
+      turning: { months: flat(1), color: '#e8532a' },
+    },
+  ],
+};
+const city = cityTrees(TREES);
+const [FIRE, ACACIA, NARRA] = [0, 1, 2];
+/** A year in which the kinds stand like this: in flower, in leaf, turned. */
+const year = (...kinds: [number, number, number][]): YearNow => ({
+  ...EVERGREEN,
+  kinds: kinds.map(([flowers, leaves, turning]) => ({ flowers, leaves, turning })),
+});
+/** Every seed that says something else: the dice for its look, and its own. */
+const SEEDS = Array.from({ length: 4096 }, (_, i) => (i % 1024) | (((i * 397) & 1023) << 14));
+
+describe('looks', () => {
+  it('share the dice by weight, and leave out what a mix leaves out', () => {
+    const shares = lookShares({ dome: 3, palm: 1 });
+    expect(shares).toHaveLength(TREE_LOOKS.length);
+    expect(shares).toEqual([0.75, 0.75, 0.75, 0.75, 1, 1]);
+  });
+
+  it('fall back to the engine’s own mix', () => {
+    expect(lookShares({ palm: 0 })).toEqual(lookShares());
+    expect(lookShares().at(-1)).toBeCloseTo(1);
+  });
+});
+
+describe('kinds', () => {
+  const shareOf = (kind: number, mapped = 0) =>
+    SEEDS.filter((seed) => treeLook(city, seed, mapped).kind === kind).length / SEEDS.length;
+
+  it('are as common as the pack says, among the trees of their look', () => {
+    expect(shareOf(FIRE)).toBeCloseTo(0.3 * 0.4, 1);
+    expect(shareOf(ACACIA)).toBeCloseTo(0.3 * 0.5, 1);
+    expect(shareOf(NARRA)).toBeCloseTo(0.5 * 0.4, 1);
+    for (const seed of SEEDS) {
+      const { look, kind } = treeLook(city, seed, 0);
+      if (kind >= 0) expect(TREE_LOOKS[look]).toBe(TREES.kinds![kind]!.look);
+    }
+  });
+
+  it('are none of what the map says is a palm or a pine, nor of a city that names none', () => {
+    for (let kind = 0; kind < 3; kind++) {
+      expect(shareOf(kind, 1)).toBe(0);
+      expect(shareOf(kind, 2)).toBe(0);
+    }
+    for (const seed of SEEDS.slice(0, 1024)) expect(treeLook(cityTrees(), seed, 0).kind).toBe(-1);
+  });
+
+  it('are found among mapped broadleaves too, but for those whose dice say palm or conifer', () => {
+    const palmy = cityTrees({ ...TREES, mix: { dome: 1, spreading: 1, palm: 1, needle: 1 } });
+    for (const seed of SEEDS) {
+      const own = treeLook(palmy, seed, 0);
+      const [mapped, turned] = [0, 1024].map((bit) => treeLook(palmy, seed | bit, 3));
+      if (own.look < 4) expect([mapped, turned]).toEqual([own, own]);
+      else expect([mapped, turned]).toEqual([0, 1].map((look) => ({ look, kind: -1 })));
+    }
+  });
+
+  it('turn one tree after the other, and all of them in full bloom', () => {
+    const trees = SEEDS.filter((seed) => treeLook(city, seed, 0).kind === FIRE);
+    const inFlower = (share: number) =>
+      trees.filter((seed) => treeNow(year([share, 1, 0]), FIRE, seed).flowers > 0.5).length /
+      trees.length;
+    expect(inFlower(0)).toBe(0);
+    expect(inFlower(0.5)).toBeGreaterThan(0.35);
+    expect(inFlower(0.5)).toBeLessThan(0.65);
+    expect(inFlower(1)).toBe(1);
+    const leaves = trees.map((seed) => treeNow(year([0, 0.5, 0]), FIRE, seed).leaves);
+    expect(Math.min(...leaves)).toBeLessThan(0.25);
+    expect(Math.max(...leaves)).toBeGreaterThan(0.75);
+    expect(treeNow(year([0, 1, 0]), FIRE, trees[0]!)).toMatchObject({ leaves: 1, turning: 0 });
+    // One of no kind stands in leaf all year.
+    expect(treeNow(year([1, 0, 1]), -1, 5)).toEqual({ flowers: 0, leaves: 1, turning: 0 });
+  });
+});
+
+describe('the shaders', () => {
+  it('are given a slot for every kind there may be, and none matches where there is no kind', () => {
+    const { u_mix, u_species, u_dyes } = speciesUniforms(city, year([0.3, 0.6, 0]));
+    expect(u_mix).toHaveLength(6);
+    expect(u_species).toHaveLength(4 * MOST_TREE_SPECIES);
+    expect(u_dyes).toHaveLength(4 * MOST_TREE_SPECIES);
+    expect(u_species.slice(0, 4)).toEqual([1, 1.4, 0.3, 0.6]);
+    expect(u_dyes.slice(0, 4)).toEqual([0xff4a1f, 0, 0, 0.5]);
+    expect(u_species.slice(-4)).toEqual([-1, -1, 0, 1]);
+  });
+
+  it('pick a tree’s kind and its time as the functions here do', () => {
+    const body = (name: string, end: string) =>
+      speciesGlsl.slice(speciesGlsl.indexOf(name)).split(end)[0]!;
+    const [, apart] =
+      /clamp\(share \+ ([\d.]+) \* \(dice - 0\.5\) \* share \* \(1\.0 - share\), 0\.0, 1\.0\)/.exec(
+        body('float ownShare', '\n'),
+      )!;
+    const ownShare = (share: number, dice: number) =>
+      Math.min(1, Math.max(0, share + Number(apart) * (dice - 0.5) * share * (1 - share)));
+    for (const seed of SEEDS.slice(0, 200)) {
+      const dice = ((seed >> 14) & 1023) / 1023;
+      const now = treeNow(year([0.4, 0.35, 0.7]), FIRE, seed);
+      expect(ownShare(0.35, dice)).toBeCloseTo(now.leaves);
+      expect(ownShare(0.7, 1 - dice)).toBeCloseTo(now.turning);
+    }
+    const look = body('ivec2 treeLook', '\n}');
+    expect(look).toContain('float(seed & 1023u) / 1024.0');
+    expect(look).toContain('if (dice >= u_mix[i]) { look = i + 1; from = u_mix[i]; }');
+    expect(look).toContain('if (at >= u_species[i].x && at < u_species[i].y) kind = i;');
+    expect(look).toContain('mapped == 3 && look > 3) return ivec2(int(seed >> 10u & 1u), -1);');
+    expect(body('vec4 treeNow', '\n}')).toContain('float(seed >> 14u & 1023u) / 1023.0');
+  });
+
+  it('read a seed as it is, since a half added to a large one makes it the next', () => {
+    expect(Math.fround(0xabcdef + 0.5)).toBe(0xabcdf0);
+    for (const shader of [inkTreeVertex, leafVertex, castVertex]) {
+      expect(shader).toMatch(/uint seed = uint\(a_(kind|more)\.x\);/);
+      expect(shader).not.toMatch(/a_(kind|more)\.x \+ 0\.5/);
+    }
+  });
+
+  it('make bananas and bamboo of what is left of a look only where the city has kinds of it', () => {
+    const { u_species } = speciesUniforms(city);
+    const looks = u_species.filter((_, i) => i % 4 === 0).map(Math.trunc);
+    expect(looks).toEqual([1, 1, 0, 2, -1, -1, -1, -1]);
+    expect(inkTreeVertex).toContain('rest = rest || int(u_species[i].x) == tree.look;');
+  });
+});
+
+describe('bare trees', () => {
+  /** Whether the cells leave a crown out (shaders/cell.ts), by what they know of its tree. */
+  const leftOut = (seed: number, now: YearNow, mapped = 0, trees = city) => {
+    const tree = crownTree(0, seed, mapped);
+    const [look, own] = [((tree >> 2) & 2047) / 1024, (tree >> 13) / 1023];
+    const bare = bareTrees(trees, now);
+    return Array.from({ length: bare.length / 4 }, (_, i) => bare.slice(4 * i, 4 * i + 4)).some(
+      ([from, to, least, most]) => look >= from! && look < to! && own > least! && own < most!,
+    );
+  };
+
+  it('are those with neither leaves nor flowers to hide anyone', () => {
+    const now = year([0.3, 0.4, 0], [0, 0.45, 0], [0.9, 0.1, 0], [0, 1, 0]);
+    // With palms among its looks, some mapped broadleaves have dice that say palm.
+    const palmy = cityTrees({ ...TREES, mix: { ...TREES.mix, layered: 2, palm: 3 } });
+    for (const mapped of [0, 3]) {
+      let some = 0;
+      for (const seed of SEEDS) {
+        const { kind } = treeLook(palmy, seed, mapped);
+        const { flowers, leaves } = treeNow(now, kind, seed);
+        // Right at the edge, rounding may go either way.
+        if ([flowers, leaves].some((share) => Math.abs(share - BARE) < 0.01)) continue;
+        const bare = kind >= 0 && flowers < BARE && leaves < BARE;
+        expect(leftOut(seed, now, mapped, palmy), `${mapped} ${seed}`).toBe(bare);
+        some += Number(bare);
+      }
+      expect(some).toBeGreaterThan(100);
+    }
+    // What the map says is a palm or a conifer keeps its fronds.
+    for (const mapped of [1, 2])
+      for (const seed of SEEDS.slice(0, 1024)) expect(leftOut(seed, now, mapped)).toBe(false);
+  });
+
+  it('are none while all have their leaves', () => {
+    expect(bareTrees(city, EVERGREEN)).toEqual([]);
+    expect(bareTrees(city, year([1, 0.9, 0]))).toEqual([]);
+    expect(bareTrees(cityTrees(), EVERGREEN)).toEqual([]);
+  });
+});
+
+describe('on the map', () => {
+  const tile = { z: 16, x: 55_247, y: 30_252 };
+  const seedOf = (kind: number) => SEEDS.find((seed) => treeLook(city, seed, 0).kind === kind)!;
+  const records = packTrees([
+    [1000, 1000, 30, 8, seedOf(NARRA), 0],
+    [1020, 1000, 30, 12, seedOf(FIRE), 0],
+    [3000, 3000, 30, 9, seedOf(ACACIA), 0],
+  ]);
+  const tiles = [
+    { tile, mesh: {} },
+    { tile, mesh: { trees: { records } } },
+  ];
+  const at = (x: number, y: number) => tileToLngLat(tile, { x, y });
+  const now = year([1, 1, 0], [0, 0.6, 0], [1, 1, 0], [0, 1, 0]);
+
+  it('finds the tree over a place, the tallest first', () => {
+    expect(treeAt(tiles, at(1010, 1000), city, now).kind?.name).toBe('Fire tree');
+    expect(treeAt(tiles, at(975, 1000), city, now).kind?.name).toBe('Narra');
+    expect(treeAt(tiles, at(3010, 3000), city, now)).toMatchObject({
+      named: true,
+      seed: seedOf(ACACIA),
+      kind: { name: 'Acacia', flowers: undefined },
+    });
+    // Those of a wood have no records: in leaf, and in no flower that nobody can name.
+    const wood = { seed: 0, named: true, now: { flowers: 0, leaves: 1, turning: 0 } };
+    expect(treeAt(tiles, at(2000, 2000), city, now)).toEqual(wood);
+    expect(treeAt(tiles, at(2000, 2000), cityTrees(), now)).toEqual({ ...wood, named: false });
+  });
+
+  it('tells which kinds are in flower on screen', () => {
+    const within = (from: number, to: number, when = now) => {
+      const [[west, north], [east, south]] = [at(from, from), at(to, to)];
+      return bloomsWithin(tiles, [west, south, east, north], city, when).map(({ name }) => name);
+    };
+    expect(within(0, 4000)).toEqual(['Fire tree', 'Narra']);
+    expect(within(2000, 4000)).toEqual([]);
+    expect(within(0, 4000, year([0, 1, 0], [0, 1, 0], [1, 1, 0]))).toEqual(['Narra']);
+    expect(within(0, 4000, EVERGREEN)).toEqual([]);
+  });
+});

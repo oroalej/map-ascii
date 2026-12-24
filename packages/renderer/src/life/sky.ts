@@ -137,6 +137,15 @@ export function skyGrid(
   };
 }
 
+/** Where a place is on the ground its patches are anchored to, m (`skyGrid`). */
+export function skyMeters(
+  { point: [x, y], meters }: ReturnType<typeof skyAnchor>,
+  [lng, lat]: readonly [number, number],
+): Meters {
+  const at = project(lng, lat, 0);
+  return [wrap((at[0] - x) * meters), wrap((at[1] - y) * meters)];
+}
+
 /** Periodic float-coordinate value noise; scale is the number of lattice cells per wrap. */
 export function skyNoise(meters: Meters, scale: number, seed: number): number {
   const x = (wrap(meters[0]) / SKY.wrap) * scale,

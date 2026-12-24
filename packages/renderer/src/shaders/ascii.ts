@@ -13,7 +13,11 @@ import { MAX_CLASSES } from '../classes';
 import { LABEL_BOX } from '../labels';
 import { SCENE } from '../scene';
 import { SUB } from '../glyphs/select';
+import { patchGlsl } from '../life/patches';
+import { siltGlsl } from '../life/river-look';
+import { skyNoiseGlsl } from '../life/sky';
 import { RAIN } from '../life/wind';
+import { strawGlsl, TURN } from '../life/year';
 import { cellHashGlsl } from './hash';
 
 /** Any of these draws an edge. */
@@ -49,15 +53,21 @@ uniform vec3 u_accent;
 uniform int u_stuff[${MAX_CLASSES}];
 uniform vec3 u_tone[${RAMPS.length}]; // each stuff's gain, gamma, and how colorful it is
 uniform vec4 u_tint[${RAMPS.length}]; // the color each stuff leans to, and how far
+uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
+uniform vec2 u_meterStep;
+uniform float u_weeds;         // 0-1: how late the weeds on open ground may dry and be straw by now
+uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 out vec4 o_pick;               // color, and which character
-${cellHashGlsl}
+${cellHashGlsl}${skyNoiseGlsl}${strawGlsl}${patchGlsl}${siltGlsl}
 // Streets and lanes run into each other without a line between them.
 int ground(int stuff) { return stuff == ${Stuff.lane} ? ${Stuff.road} : stuff; }
-int stuffAt(vec2 at) {
+vec4 cellAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   ivec2 subs = textureSize(u_subClass, 0) - 1;
-  return u_stuff[int(texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), subs), 0).r * 255.0 + 0.5)];
+  return texelFetch(u_subClass, clamp(ivec2(sub), ivec2(0), subs), 0);
 }
+int classAt(vec2 at) { return int(cellAt(at).r * 255.0 + 0.5); }
+int stuffAt(vec2 at) { return u_stuff[classAt(at)]; }
 void main() {
   ivec2 slot = ivec2(gl_FragCoord.xy);
   vec2 corner = vec2(slot) * u_box - u_offset;
@@ -90,6 +100,21 @@ void main() {
     }
   // Farther still, a character is a whole block: its houses, not the lanes between them.
   if (stuff == ${Stuff.lane} && u_wide >= 0.5) stuff = ${Stuff.roof};
+  ivec2 site = (u_base + slot) & 4095;
+  uint hash = cellHash(site);
+  // Dry grass, in its patches. Of the weeds on open ground only the dry ones show from here, and none
+  // where it is no more than a gap between houses.
+  int cls = classAt(mid);
+  bool lawn = stuff == ${Stuff.grass} && u_straw > 0.0, weeds = stuff == ${Stuff.earth} && cls == 0 && u_weeds > 0.0;
+  if (lawn || weeds) {
+    vec2 x = vec2(2.0 * u_box.x, 0.0), y = vec2(0.0, 1.3 * u_box.y);
+    ivec4 beside = ivec4(stuffAt(mid + x), stuffAt(mid - x), stuffAt(mid + y), stuffAt(mid - y));
+    float late = driesAt(u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep), own = 0.1 + 0.8 * float(hash >> 16u & 255u) / 255.0;
+    // Water keeps its banks green.
+    float dries = driesHow(cls) * (any(equal(beside, ivec4(${Stuff.water}))) ? 0.5 : 1.0);
+    weeds = weeds && beside == ivec4(${Stuff.earth}) && late + ${float(TURN)} * own < u_weeds;
+    if (weeds || (lawn && strawOf(late, dries) > own)) stuff = ${Stuff.straw};
+  }
   bool narrow = stuff == ${Stuff.lane};
   int here = ground(stuff);
   // Which way out of this stuff is, for the lines round roads and roofs.
@@ -106,14 +131,16 @@ void main() {
     }
   vec3 tone = u_tone[stuff];
   vec3 color = sum / weight;
-  ivec2 site = (u_base + slot) & 4095;
-  float die = float(cellHash(site) & 255u) / 255.0;
+  float die = float(hash & 255u) / 255.0;
   float light = pow(clamp(mean * tone.x, 0.0, 1.0), tone.y);
   // From afar the main streets, the water and the colors of the roofs carry the picture.
   if (here == ${Stuff.roof}) light = mix(light, 0.3 + 0.55 * light, u_far);
   if (here == ${Stuff.earth}) light *= 1.0 - 0.2 * u_far;
   if (here == ${Stuff.grass} || here == ${Stuff.tree}) light = mix(light, max(light, 0.5), u_far);
+  if (here == ${Stuff.straw}) light = clamp(1.3 * light, 0.75 * u_far, 1.0);
+  if (weeds) light *= 0.75;
   if (here == ${Stuff.water}) light = mix(light, max(light, 0.75), u_far);
+  if (here == ${Stuff.bed}) light = mix(light, max(light, 0.8), u_far);
   if (here == ${Stuff.road}) light = mix(light, max(light, narrow ? 0.55 : 0.95), u_far);
   int glyph = 0;
   float gap = (high - low) * tone.x;
@@ -158,7 +185,7 @@ void main() {
     )};
     // Paving is laid, so its characters repeat; everything else is scattered.
     float grain = stuff == ${Stuff.paving} ? ((site.x % 4 == 0) != (site.y % 2 == 0) ? 0.8 : 0.2) : die;
-    float level = light * ${LONGEST}.0 + (grain - 0.5) * 1.6;
+    float level = light * ${LONGEST}.0 + (grain - 0.5) * (stuff == ${Stuff.straw} ? 5.0 : 1.6);
     if (here == ${Stuff.road} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.road)};
     // A house is a block of its roof's color, all alike, so the streets show between them.
     else if (here == ${Stuff.roof} && u_far > ${FAR.from}) glyph = ${LETTERS.indexOf(FAR.roof)};
@@ -169,7 +196,9 @@ void main() {
   float peak = max(color.r, max(color.g, color.b));
   vec3 hue = color / max(peak, 0.001);
   hue = clamp(mix(vec3(dot(hue, vec3(0.33))), hue, tone.z), 0.0, 1.0);
-  hue = mix(hue, u_tint[stuff].rgb, u_tint[stuff].a);
+  vec4 tint = u_tint[stuff];
+  if (stuff == ${Stuff.water} && cellAt(mid).g > 0.5 && silty(site, u_riverTone.a)) tint = vec4(u_riverTone.rgb, 0.85);
+  hue = mix(hue, tint.rgb, tint.a);
   // Only a firework's sparks leave the scene see-through, the less the more they have burnt out.
   if (u_focus) {
     if (held > 0.4) hue = u_accent;

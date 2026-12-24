@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { sample } from '../life/exhaust';
+import { EVERGREEN } from '../life/year';
 import { letter } from '../shaders/drawings';
+import { cityTrees, treeAt } from '../species';
 import { groundFrom, marksAt, sceneOf } from './testing';
 import type { Touch, TouchScene } from './touches';
 import { shakeTree } from './tree';
@@ -96,4 +98,32 @@ it('is over in its time, in characters the map can print', () => {
     const falling = touches[1]!;
     expect(marksAt([{ ...falling, seconds: 99 }], falling.seconds + 0.001)).toEqual([]);
   }
+});
+
+it('throws the petals or the leaves the tree has just then', () => {
+  const [RED, RUST] = [0xff4a1f, 0xe8532a];
+  const kind = { name: 'Fire tree', from: 1, to: 1.4, flowers: RED, carpet: 0.5, turning: RUST };
+  const tree = (flowers: number, leaves: number, turning: number, more = {}) => ({
+    tree: { seed: 77, named: true, kind, now: { flowers, leaves, turning }, ...more },
+  });
+  /** How many of the falling ones are of a color, and how many fall at all. */
+  const falling = (more: Partial<TouchScene>, color: number) => {
+    const marks = SEEDS.flatMap((seed) => marksAt(click(4, seed, more), 0.9)).filter(({ glyph }) => glyph !== 'v'); // prettier-ignore
+    return [marks.filter((mark) => mark.color === color).length / marks.length, marks.length];
+  };
+  expect(falling(tree(1, 1, 0), RED)[0]).toBeGreaterThan(0.6);
+  expect(falling(tree(0, 1, 0), RED)[0]).toBe(0);
+  expect(falling(tree(0, 1, 0.9), RUST)[0]).toBeGreaterThan(0.6);
+  expect(falling(tree(0, 0.1, 0), RED)[1]).toBeLessThan(0.6 * falling(tree(0, 1, 0), RED)[1]!);
+  // One of no kind in a city that names some never flowers; where none are named, some do.
+  const petals = (more: Partial<TouchScene>) =>
+    SEEDS.flatMap((seed) => marksAt(click(4, seed, more), 0.9)).filter(({ glyph }) => glyph === '+').length; // prettier-ignore
+  expect(petals(tree(0, 1, 0, { kind: undefined }))).toBe(0);
+  expect(petals(tree(0, 1, 0, { kind: undefined, named: false }))).toBeGreaterThan(0);
+  // A wood has no tree of its own to ask (species.ts `treeAt`).
+  const wood = (city: ReturnType<typeof cityTrees>) => ({ tree: treeAt([], [0, 0], city, EVERGREEN) }); // prettier-ignore
+  const narra = { name: 'Narra', source: 'test', look: 'dome', share: 0.5 } as const;
+  expect(petals(wood(cityTrees({ mix: {}, source: 'test', kinds: [narra] })))).toBe(0);
+  expect(petals(wood(cityTrees()))).toBeGreaterThan(0);
+  expect(petals({})).toBeGreaterThan(0);
 });

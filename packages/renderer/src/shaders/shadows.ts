@@ -16,6 +16,7 @@ import { SKY, skyNoiseGlsl } from '../life/sky';
 import { cloudGlsl, cloudUniformsGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
 import { RoadCover } from './roads';
+import { speciesGlsl } from '../species';
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
@@ -30,6 +31,8 @@ export const CAST = {
   crown: [0.68, 0.24, 0.88],
   /** A leaf's blur where the shadow starts, and for each m from it, m. */
   blur: [0.05, 0.012],
+  /** What a crown without a leaf still shades. */
+  bare: 0.14,
   /** How much of a shadow a cloud leaves. */
   cloud: 0.6,
   /** The shadow heights' scale, m: finest near the ground. */
@@ -53,7 +56,6 @@ uniform float u_perMeter;              // device px
 uniform vec3 u_fall;                   // the way shadows fall (east, south), and m of it to a m of height
 uniform float u_reach;                 // the longest, m
 uniform float u_least;                 // a tree's smallest radius, m
-uniform float u_mix[6];                // as the crowns' own (shaders/trees.ts)
 uniform ivec3 u_lattice;
 uniform float u_apart;
 uniform float u_come;
@@ -67,8 +69,9 @@ out vec2 v_at;                         // m along the fall and across it, from t
 flat out vec2 v_wall;                  // its other end
 flat out vec4 v_long;                  // a wall's shadow, height, foot; a crown's middle, half length, radius
 flat out vec2 v_turn;
-flat out vec3 v_leaf;                  // the stamp's slot; its texels to a m; 1 for a palm
+flat out vec4 v_leaf;                  // the stamp's slot; its texels to a m; 1 for a palm; its leaves
 ${cellHashGlsl}
+${speciesGlsl}
 bool wooded(vec2 at) {
   ivec2 size = textureSize(u_baseClass, 0);
   ivec2 sub = ivec2(floor((at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0)));
@@ -97,11 +100,11 @@ void main() {
     float edge = max(foot, ${float(CAST.soft[0])} + ${float(CAST.soft[1])} * long_ + 1.0 / u_perMeter);
     box = vec4(min(0.0, v_wall.x) - edge, -edge, max(0.0, v_wall.x) + long_ + edge, v_wall.y + edge);
     v_turn = vec2(1.0, 0.0);
-    v_leaf = vec3(0.0);
+    v_leaf = vec4(0.0);
   } else {
     float radius = max(a_who.z * u_place.x / u_perMeter, u_least);
     float high = a_who.w;
-    uint seed = uint(a_more.x + 0.5);
+    uint seed = uint(a_more.x);
     int kind = int(a_more.y + 0.5);
     if (u_cast == 2) {
       // The same trees as the crowns' (shaders/trees.ts).
@@ -118,13 +121,12 @@ void main() {
       seed = h & 0xffffffu;
       kind = 0;
     }
-    float dice = float(seed & 1023u) / 1024.0;
-    int look = 0;
-    for (int i = 0; i < 5; i++) if (dice >= u_mix[i]) look = i + 1;
-    if (kind == 1) look = 4;
-    else if (kind == 2) look = 5;
-    else if ((kind == 3 && look > 3) || (u_cast == 2 && look > 2)) look = 0;
+    ivec2 is = treeLook(seed, kind, u_cast == 2);
+    int look = is.x;
     bool palm = look == 4;
+    // The barer it is, the more of the sun comes through.
+    vec4 now = treeNow(is.y, seed);
+    float leaves = max(now.y, now.x);
     float ratio = min(u_fall.z, u_reach / high);
     float mid = high * (palm ? ${float(CAST.crown[2])} : ${float(CAST.crown[0])}) * ratio;
     // A round crown's shadow is as much longer as the sun is low; a palm's fronds lie flat.
@@ -133,7 +135,7 @@ void main() {
     float turn = float(seed >> 10u & 255u) * 0.0245437;
     v_turn = vec2(cos(turn), sin(turn));
     int slot = look < 4 ? int(seed >> 18u) % ${LEAF.leafy} : palm ? ${LEAF.leafy} + int(seed >> 18u) % ${LEAF.palms} : ${LEAF.leafy + LEAF.palms};
-    v_leaf = vec3(float(slot), ${float((LEAF.size * LEAF.reach) / 2)} / max(radius, 0.01), palm ? 1.0 : 0.0);
+    v_leaf = vec4(float(slot), ${float((LEAF.size * LEAF.reach) / 2)} / max(radius, 0.01), palm ? 1.0 : 0.0, leaves);
     float edge = 1.0 / ${float(LEAF.reach)};
     box = vec4(min(-0.3, mid - half_ * edge), -radius * edge, mid + half_ * edge, radius * edge);
     if (radius <= 0.0) box = vec4(0.0);
@@ -153,7 +155,7 @@ in vec2 v_at;
 flat in vec2 v_wall;
 flat in vec4 v_long;
 flat in vec2 v_turn;
-flat in vec3 v_leaf;
+flat in vec4 v_leaf;
 uniform int u_cast;
 uniform float u_perMeter;
 uniform float u_back;          // how far under its own roof a shadow starts, m: the cells' edges are coarse
@@ -195,9 +197,9 @@ void main() {
   vec2 slot = vec2(mod(v_leaf.x, ${LEAF.columns}.0), floor(v_leaf.x / ${LEAF.columns}.0));
   vec2 uv = (slot + 0.5 + 0.5 * q) / vec2(${LEAF.columns}.0, ${LEAF.rows}.0);
   bool on = all(lessThan(abs(q), vec2(1.0)));
-  float leaves = on ? textureLod(u_leaves, uv, clamp(log2(blur * v_leaf.y), 0.0, 5.0)).r : 0.0;
+  float leaves = on ? textureLod(u_leaves, uv, clamp(log2(blur * v_leaf.y), 0.0, 5.0)).r * mix(${float(CAST.bare)}, 1.0, v_leaf.w) : 0.0;
   // The crown without its gaps: the ground there still has a height of shade, for the sun's flecks.
-  bool within = on && textureLod(u_leaves, uv, 5.0).r > 0.62;
+  bool within = on && v_leaf.w > 0.6 && textureLod(u_leaves, uv, 5.0).r > 0.62;
   // The trunk's, from its foot to the leaves.
   float thick = (v_leaf.z > 0.5 ? 0.16 : 0.1 + 0.03 * v_long.z) * (1.0 - 0.4 * far / max(v_long.x, 0.1));
   float soft = max(0.5 * blur, 0.5 * px);
