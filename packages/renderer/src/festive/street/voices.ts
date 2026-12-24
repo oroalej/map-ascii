@@ -7,6 +7,9 @@ import { during, MASS } from './mass';
 /** How long one shows, s, and how often one comes up by itself. */
 const SHOWS = 3.6,
   EVERY = 8;
+/** What a bubble above somebody covers, to either side of them and up from them, m: not what all came to see. */
+const COVERS = { aside: 15, up: 13 } as const;
+const TRIES = 8;
 /** Those the visitor's last clicks were answered with. */
 const KEPT = 6;
 
@@ -40,14 +43,15 @@ export class Voices {
     this.said.length = Math.min(this.said.length, KEPT);
   }
 
-  now(frame: FestiveFrame): FestiveBubble[] {
+  /** Those on the screen now; nobody speaks up by themselves in front of the `sights`. */
+  now(frame: FestiveFrame, sights: readonly LngLat[] = []): FestiveBubble[] {
     const { time } = frame;
     const shows = ({ from }: Said) => time >= from && time < from + SHOWS;
     this.said = this.said.filter(({ from }) => time < from + SHOWS);
     const which = Math.floor(time / EVERY);
     if (which !== this.which) {
       this.which = which;
-      this.one = this.somebody(frame, which);
+      this.one = this.somebody(frame, which, sights);
     }
     const all = this.said.filter(shows);
     if (this.one && shows(this.one)) all.push(this.one);
@@ -55,18 +59,34 @@ export class Voices {
   }
 
   /** One of those on the screen, whom the river's and the parade's own parts speak for elsewhere. */
-  private somebody({ event, crowd, night }: FestiveFrame, which: number): Said | undefined {
+  private somebody(
+    { event, crowd, night }: FestiveFrame,
+    which: number,
+    sights: readonly LngLat[],
+  ): Said | undefined {
     const kind = event?.route.kind;
     const cells = crowd?.cells;
     if ((kind !== 'procession' && kind !== 'mass') || !cells?.length) return undefined;
-    const { lng, lat } = cells[(which * 7919 + 13) % cells.length]!.agent;
+    const free = (at: LngLat) => {
+      const to = localMetricProjection([at[0], at[1]]);
+      return sights.every((sight) => {
+        const [east, north] = to.to([sight[0], sight[1]]);
+        return Math.abs(east) > COVERS.aside || north < -3 || north > COVERS.up;
+      });
+    };
+    let at: LngLat | undefined;
+    for (let n = 0; n < TRIES && !at; n++) {
+      const { lng, lat } = cells[(which * 7919 + n * 613 + 13) % cells.length]!.agent;
+      if (free([lng, lat])) at = [lng, lat];
+    }
+    if (!at) return undefined;
     const mood = FEELS[kind][which % FEELS[kind].length];
     // At the peace they turn to each other.
     const peace = kind === 'mass' && during(event!.progress, MASS.peace);
     const feels = peace ? 'love' : mood === 'photo' && night > 0.6 ? 'candle' : mood;
     return {
       id: `street-by-${which}`,
-      at: [lng, lat],
+      at,
       from: which * EVERY,
       turn: which,
       says: feels ? { mood: feels } : { topic: kind },

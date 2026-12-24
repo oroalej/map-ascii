@@ -210,6 +210,10 @@ it('has those who are clicked call out, and somebody of the crowd now and then',
   expect(said(12.1)).toMatchObject([{ topic: 'procession' }]);
   expect(said(13.6)).toHaveLength(3);
   expect(said(15.9)).toHaveLength(2);
+  // Nobody whose words would cover the image itself.
+  const [lng, lat] = imagesOf(procession, until(60)).at(-1)!.at;
+  const before = { cells: [{ agent: { lng, lat: lat - 0.00005 } }], cap: 1 };
+  expect(part.bubbles!(frame(24.1, { crowd: before }))).toEqual([]);
   part.clear!();
   part.tap!({ at: place(30, 70), crowd: true }, frame(20, { night: 1, event: event(mass, 0.4) }));
   expect(part.bubbles!(frame(20.1, { event: event(mass, 0.4) }))).toMatchObject([{ mood: 'candle' }]); // prettier-ignore

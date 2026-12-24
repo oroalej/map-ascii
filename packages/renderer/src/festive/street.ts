@@ -262,7 +262,10 @@ export function street(): Festivity {
         heard.push({ of: 'street-peal', lng: east, lat: north, level });
       return heard;
     },
-    bubbles: (frame) => voices.now(frame),
+    bubbles(frame) {
+      const route = frame.event?.route;
+      return voices.now(frame, route?.kind === 'mass' ? [altarOf(route).at] : sightsOf(frame));
+    },
     seen: () => seen,
     clear() {
       crowd.clear();
