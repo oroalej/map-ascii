@@ -23,6 +23,7 @@ import {
   markFragment,
   Moves,
 } from '../shaders/drawings/streets';
+import { withoutCandles } from '../life/seasonal-candles';
 import type { DrawingFrame } from './frame';
 import { LOOKS, SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
 import {
@@ -206,6 +207,18 @@ it('hangs wires and strings under the lamps, each string with what the season pu
     [Mark.string, Hung.christmas, 1],
   ]);
   expect(rows[1]!.to[0]! - rows[1]!.from[0]!).toBeGreaterThan(10);
+});
+
+it('stands a candle on its grave, unless livelier ones burn there', () => {
+  const candle = { kind: 'season-candle', at: body.base, seed: 3 };
+  const fixtures = [candle, lamp()] as unknown as StreetFixture[];
+  const rest = withoutCandles(fixtures);
+  expect(rest).toEqual([fixtures[1]]);
+  // The same list for the same fixtures, or they would be sent again with every picture.
+  expect(withoutCandles(fixtures)).toBe(rest);
+  expect(withoutCandles(rest)).toBe(rest);
+  const [all, less] = [fixtures, rest].map((some) => standing(some, tile).length / ROAD_STRIDE);
+  expect(all).toBe(less! + 1);
 });
 
 it('gives what the wind or the night moves its looks, and a time of its own', () => {

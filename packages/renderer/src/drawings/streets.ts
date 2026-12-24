@@ -145,6 +145,7 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
     else if (fixture.kind === 'season-lantern')
       if (fixture.out) stand('parol', fixture.lamp.forward, -1);
       else move('parol', fixture.lamp.forward, Moves.glows, fixture.lamp.seed);
+    else if (fixture.kind === 'season-candle') stand('candle', fixture.at);
     else if (fixture.kind === 'season-installation') {
       const { record } = fixture;
       if (record.kind === 'christmas-tree')

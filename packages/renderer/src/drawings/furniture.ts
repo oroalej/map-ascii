@@ -135,6 +135,8 @@ export const STAMPS = {
   wait: walker('R'),
   parol: PAROLS[0]!,
   fir: FIRS[0]!,
+  // On a grave, which the ground's own pass is under.
+  candle: ['L', '', "'", "'", "'", "'"],
 } satisfies Record<string, Stamp>;
 export type StampKind = keyof typeof STAMPS;
 const KINDS = Object.keys(STAMPS);

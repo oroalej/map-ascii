@@ -230,7 +230,7 @@ import {
 } from './life/fixtures';
 import { createSeasonalFixtureCache, type SeasonalTile } from './life/seasonal';
 import { installationLamps, type InstallationFixture } from './life/seasonal-installations';
-import { candleLamps } from './life/seasonal-candles';
+import { candleLamps, withoutCandles } from './life/seasonal-candles';
 import { liveProgress, type LngLatBounds } from './life/procession';
 import type { LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
 import type { FolklorePacket, FolkloreCalendar } from './life/folklore';
@@ -4234,7 +4234,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             paddies: inPast() ? undefined : fields?.draw,
             light: flashlight?.beam,
             carried,
-            fixtures: shownFixtures(),
+            // While the festive stage has the candles burn, the fixtures' own stay away.
+            fixtures:
+              festive?.busy && season?.candles ? withoutCandles(shownFixtures()) : shownFixtures(),
             clock: {
               at: drawnLife?.signalClock ?? 0,
               offsets: drawnLife?.signalOffsets,
