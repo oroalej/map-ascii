@@ -1589,6 +1589,22 @@ it('turns a long strip of new asphalt with its street, so that its ends stay in 
       expect(Math.abs(over(degrees)[i] - level[i]), `${degrees}`).toBeLessThan(1.6);
 });
 
+it('has nothing go missing while the days fly by and all of it is drawn anew', () => {
+  const thing = (i: number, works: Partial<WorksThing>) =>
+    agent(i * 24 - 48, 0, { drawSeed: -i, prop: 'works', works: { kind: 'patch', length: 40, width: 40, ...works } }); // prettier-ignore
+  const day = (at: number) => [
+    ...[1, 2].map((i) => thing(i, { length: 40 + at })),
+    thing(3, { kind: 'building', length: 22, width: 14, stage: 'deck', high: 6.4, amount: at / 9 }), // prettier-ignore
+  ];
+  for (let i = 0; i < 4; i++) draw(frameOf(day(0)));
+  for (let at = 1; at < 9; at++) {
+    const made = stamps.length;
+    expect(draw(frameOf(day(at))).length, `${at}`).toBe(3);
+    // The first of the strips, and the building.
+    expect(stamps.length - made).toBe(2);
+  }
+});
+
 it('draws a heap anew only now and then while it grows', () => {
   const heap = (size: number) =>
     agent(0, 0, { prop: 'works', works: { kind: 'soil', length: 3 * size, width: size, amount: size } }); // prettier-ignore

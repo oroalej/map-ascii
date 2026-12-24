@@ -811,6 +811,8 @@ function layOut(
     crown: number,
     /** For drawings that are made for the size of the characters. */
     scale = 0,
+    /** Whose it is, if it is drawn anew as it gets on: it is as it was until there is time for that. */
+    whose = '',
   ) => {
     const casts = casting;
     casting = undefined;
@@ -818,12 +820,14 @@ function layOut(
     if (slot?.scale !== scale) {
       if (scale && fresh <= 0) {
         late = true;
+        slot ??= sheet.slots.get(whose);
         if (!slot || Math.abs(Math.log2(slot.scale / scale)) > 0.4) return;
       } else {
         sheet.slots.set(key, (slot = place(gl, sheet, draw(), scale)));
         if (scale) fresh -= slot.cells.length / 2;
       }
     }
+    if (whose) sheet.slots.set(whose, slot);
     const { cols, rows } = slot;
     // Up in the hand it stands clear of its shadow, however tall it is.
     const up = aloft ? aloft.up * ((rows + 1) / 2 + (aloft.clear * view.dpr) / box[1]) : 0;
@@ -1584,7 +1588,7 @@ function layOut(
   };
 
   /** What lies where the city works: on the ground's own characters, under all who move. */
-  const works = (thing: WorksThing, x: number, y: number) => {
+  const works = (thing: WorksThing, x: number, y: number, id?: number) => {
     const { kind, amount = 1, stage, high = 0, gate } = thing;
     const site = kind === 'lot' || kind === 'building';
     const lies = !['cone', 'sack', 'mixer'].includes(kind);
@@ -1611,10 +1615,13 @@ function layOut(
     // A building's is as those of the mapped ones are.
     if (height > 0.1)
       casting = { height, length: thing.length, width: thing.width, dims: kind === 'building' };
+    const key = lies
+      ? `${kind}${way}/${length}/${width}/${site ? amount : much}/${stage}${high}${gate}`
+      : `${kind}${size}`;
+    // On the way to another month it gets on with each frame, however much else is drawn anew.
+    if (kind === 'building' && !sheet.slots.has(key)) fresh = Math.max(fresh, 1);
     add(
-      lies
-        ? `${kind}${way}/${length}/${width}/${site ? amount : much}/${stage}${high}${gate}`
-        : `${kind}${size}`,
+      key,
       () =>
         worksStamp(
           { ...thing, length, width, amount: site ? amount : much },
@@ -1628,6 +1635,7 @@ function layOut(
       accent!,
       crown!,
       lies ? wide + tall : 0,
+      lies && id !== undefined ? `${kind}${id}` : '',
     );
     below = false;
   };
@@ -1803,7 +1811,7 @@ function layOut(
     face(agent);
     if (agent.works) {
       glides = false;
-      works(agent.works, x, y);
+      works(agent.works, x, y, idOf(agent));
       return;
     }
     const paint = paintOf(agent.paint);
