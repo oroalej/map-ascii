@@ -7,13 +7,14 @@ import { cellHash } from '../glyphs/select';
 import { sample } from '../life/exhaust';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
+import { pedestrianState } from '../life/signals';
 import type { VisibleAgent } from '../life/simulate';
 import { VEHICLES } from '../life/vehicles';
 import { EXTENT, lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import { TREE_STRIDE } from '../raster/tree-records';
 import type { TreeTile } from '../species';
 import type { Beam } from '../touch/flashlight';
-import type { PickGrid } from './frame';
+import type { DrawingFrame, PickGrid } from './frame';
 import { Role, type Stamp } from './stamps';
 
 type Characters = Pick<PickGrid, 'box' | 'offset' | 'base' | 'slots'>;
@@ -35,8 +36,11 @@ const HELD = { high: 2.5, most: 0.9 } as const;
 const longOf = (high: number) => Math.min(HELD.most, high / HELD.high);
 /** The poles in the street, higher than the light, and how thick, m. */
 export const POLE = { long: HELD.most, thick: 0.25 } as const;
-/** Where they stand: those that are drawn (streets.ts `standing`), so not a dead lamp on its arm. */
-export function footOf(fixture: StreetFixture) {
+/**
+ * Where they stand: those that are drawn (streets.ts `standing`, `signaling`), so not a dead lamp on
+ * its arm, nor the lights of a broken crossing.
+ */
+export function footOf(fixture: StreetFixture, { at, offsets }: DrawingFrame['clock']) {
   if (fixture.kind === 'utility-pole') return fixture.pole.at;
   if (
     fixture.kind === 'streetlight' &&
@@ -44,6 +48,10 @@ export function footOf(fixture: StreetFixture) {
     fixture.state === LampState.dead
   )
     return undefined;
+  if (fixture.kind === 'pedestrian-signal') {
+    const { seed, midBlock, group, base } = fixture;
+    return pedestrianState(seed, at, midBlock, group, offsets) === 'dark' ? undefined : base;
+  }
   return 'base' in fixture ? fixture.base : undefined;
 }
 /** How long whoever this is has it, by about how high they are. */
@@ -94,15 +102,15 @@ export function treesNear(
   }
 }
 
-/** Every way round, in eights: a thing is about as large as what lies within its reach in all of them. */
-const WAYS = Array.from({ length: 8 }, (_, i): Px => [
-  Math.cos((i * Math.PI) / 4),
-  Math.sin((i * Math.PI) / 4),
+/** All the ways a long vehicle is drawn in: a thing lies within its reach in every one of them. */
+const WAYS = Array.from({ length: 64 }, (_, i): Px => [
+  Math.cos((i * Math.PI) / 32),
+  Math.sin((i * Math.PI) / 32),
 ]);
 /**
  * The shadow of what stands in the light, row by row: from which character on, and how many. It gets
  * wider on its way, the less so the nearer the light is, is never so thin that it has gaps, and ends
- * where the light does. With the light over the thing there is none.
+ * where the light does. With the light over the thing there is none, and it grows as the light leaves.
  */
 export function shade(
   { at: [lx, ly], reach }: Beam,
@@ -112,13 +120,18 @@ export function shade(
 ) {
   const far = Math.hypot(x - lx, y - ly);
   if (far > reach) return;
-  const off = Math.max(...WAYS.map(([dx, dy]) => (lx - x) * dx + (ly - y) * dy - reaches(dx, dy)));
-  if (off <= 0) return;
-  const [ux, uy] = [(x - lx) / far, (y - ly) / far];
+  const [ux, uy] = far ? [(x - lx) / far, (y - ly) / far] : [1, 0];
   const thin = Math.max(Math.abs(uy) * wide, Math.abs(ux) * tall) / 2;
   const [left, right] = [Math.max(thin, reaches(uy, -ux)), Math.max(thin, reaches(-uy, ux))];
+  // How far beside it the light is: from further off only that it is far enough matters.
+  let off = far - reaches(-ux, -uy);
+  if (off < Math.max(left, right, far / 2))
+    for (const [dx, dy] of WAYS)
+      off = Math.max(off, (lx - x) * dx + (ly - y) * dy - reaches(dx, dy));
+  if (off <= 0) return;
   // Past the ground that is kept clear round it.
-  const end = reaches(ux, uy) + Math.abs(ux) * wide + Math.abs(uy) * tall + long * far;
+  const end =
+    reaches(ux, uy) + Math.abs(ux) * wide + Math.abs(uy) * tall + long * Math.min(far, 2 * off);
   const opens = Math.min(1, off / Math.max(left, right));
   const wider = 1 + opens * Math.min(1, end / far);
   const corners = [0, end].flatMap((along) =>

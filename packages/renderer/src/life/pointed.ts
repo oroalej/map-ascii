@@ -55,8 +55,15 @@ export function pointedAgent(
     );
     if (Math.hypot(across!, down!) >= 1) continue;
     const index = agents.findIndex(({ inspectionId }) => inspectionId === id);
-    const cell = index < 0 ? -1 : owners.indexOf(index + 1);
-    if (cell >= 0) return at(cell % targets.cols, Math.floor(cell / targets.cols));
+    // The nearest of their cells, or a tree over the first one would hide them all.
+    let [beside, least] = [own, Infinity];
+    owners.forEach((owner, i) => {
+      if (index < 0 || owner !== index + 1) return;
+      const [col, row] = [i % targets.cols, Math.floor(i / targets.cols)];
+      const off = Math.hypot(col + 0.5 - x, row + 0.5 - y);
+      if (off < least) [beside, least] = [at(col, row), off];
+    });
+    if (beside.agent) return beside;
   }
   let nearest = own,
     least = 1;

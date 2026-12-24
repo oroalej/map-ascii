@@ -230,11 +230,11 @@ void main() {
     vec4 was = texelFetch(u_ground, ivec2(gl_FragCoord.xy + v_place), 0);
     int there = int(was.a * 255.0 + 0.5) & 127;
     color = mix(v_accent, v_paint, near) * lamps;
-    // Kerbs, lines, grass and all that stands there are only warmed. On bare ground each character
-    // keeps its own as the light goes by, and some of them none.
-    if (there > ${letter(';')}) {
+    // Kerbs, lines, grass and all that stands there are only warmed, the less the farther off. On bare
+    // ground each character keeps its own as the light goes by, and some of them none.
+    if (there != ${letter(' ')} && there != ${letter('.')} && there != ${letter(':')}) {
       glyph = there;
-      color = max(was.rgb, color);
+      color = mix(was.rgb, max(was.rgb, color), near);
     } else if (at > 0.5 + 0.6 * near) discard;
     else glyph = at < 0.45 * near ? ${letter('+')} : at < 0.95 * near ? ${letter(':')} : ${letter('.')};
     glow = color;

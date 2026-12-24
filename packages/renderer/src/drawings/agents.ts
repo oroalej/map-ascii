@@ -1777,7 +1777,7 @@ function layOut(
     );
     if (poles && wide <= FITS.standing)
       for (const fixture of frame.fixtures) {
-        const foot = footOf(fixture);
+        const foot = footOf(fixture, frame.clock);
         if (foot)
           casts({ at: pxOf(...foot), reach: () => POLE.thick / metersPerPx, long: POLE.long });
       }

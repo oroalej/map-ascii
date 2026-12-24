@@ -120,6 +120,7 @@ const frameOf = (
     moon: 0,
     weather: { rain: 0, wind: null },
     focused: false,
+    clock: { at: 0 },
     heldLife: new Set(),
     ...more,
   } as unknown as DrawingFrame;

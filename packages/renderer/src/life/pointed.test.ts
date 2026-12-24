@@ -54,6 +54,10 @@ it('finds whose parasol the pointer is on, however far from their cells', () => 
   parasolsOn(shown.targets).set(7, { at: [8, 12], reach: [10, 7] });
   expect(on([8, 12])).toMatchObject({ agent: vendor, col: 8, row: 3 });
   expect(on([16, 12]).agent).toBe(vendor);
+  // Of several cells of theirs it is the nearest: a tree may hide another.
+  shown.owners[3 * cols + 2] = 2;
+  expect(on([8, 12])).toMatchObject({ agent: vendor, col: 2, row: 3 });
+  shown.owners[3 * cols + 2] = 0;
   // Beyond its rim, for a pointer that is on cells alone, and once its vendor is gone.
   expect(on([16, 17]).agent).toBeNull();
   expect(on([8, 12], { reach: undefined }).agent).toBeNull();

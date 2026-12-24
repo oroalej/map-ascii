@@ -180,6 +180,37 @@ it('answers a click once, and sounds the horn when its bubble shows on another',
   expect(handlers.size).toBe(0);
 });
 
+it('sounds each loop of a kite in turn, until it comes down or nobody watches', async () => {
+  const kite = { kind: 'bird' as const, kite: { pull: 1 }, drawSeed: -5, lng: 0, lat: 0 };
+  s = { ...s, rain: 0, agents: [kite] };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const clicks = async (...begins: number[]) => {
+    const before = context.sources.length;
+    for (const loops of begins) {
+      const reply = { mood: 'wave' as const, temper: 0, loops };
+      emit('interact', { kind: 'agent', agent: kite, reply, lng: 0, lat: 0 } satisfies Interaction);
+    }
+    await vi.advanceTimersByTimeAsync(1000);
+    const heard = context.sources.slice(before).filter(({ loop }) => !loop);
+    expect(heard).toHaveLength(begins.length);
+    return () => heard.filter(({ stop }) => stop.mock.calls.length).length;
+  };
+  const stopped = await clicks(0, 2.5, 5);
+  // One more click ends none of them.
+  expect(stopped()).toBe(0);
+  s = { ...s, agents: [{ ...kite, kite: { pull: 0, held: true } }] };
+  await vi.advanceTimersByTimeAsync(500);
+  expect(stopped()).toBe(3);
+  s = { ...s, agents: [kite] };
+  const left = await clicks(0, 2.5);
+  expect(left()).toBe(0);
+  s = { ...s, watched: false };
+  await vi.advanceTimersByTimeAsync(500);
+  expect(left()).toBe(2);
+  stop();
+});
+
 it('rings a listed church when it is clicked', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';

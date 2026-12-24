@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
+import { signalIdentity, type SignalOffsets } from '../life/signals';
 import type { VisibleAgent } from '../life/simulate';
 import { footOf, glints, reachOf, shade, shadowOf, treesNear, type Stander } from './flashlight';
 import { artStamp, craftStamp } from './stamps';
@@ -113,10 +114,36 @@ it('throws none of what the light is over, and one hardly wider than a thing it 
   expect(shadow(light(50, 27), [60, 30], bus).length).toBeGreaterThan(0);
 });
 
+it('grows out of a vehicle on a slanted street as the light leaves it', () => {
+  const box = [8, 13] as const;
+  const turn = Math.PI / 8;
+  const stamp = craftStamp('bus', 0, 0, [Math.cos(turn), Math.sin(turn)], false);
+  const bus = { reach: reachOf(stamp, box), long: 0.75 };
+  // Straight sideways from its middle, and how far any of it lies that way.
+  const counts = Array.from({ length: 30 }, (_, i) => {
+    const [x, y] = middle(60, 30);
+    const at = [x - 6 * i * Math.sin(turn), y + 6 * i * Math.cos(turn)] as const;
+    return shadow({ ...light(60, 30, 400), at }, [60, 30], bus).length;
+  });
+  const first = counts.findIndex((count) => count > 0);
+  const side = bus.reach(-Math.sin(turn), Math.cos(turn));
+  expect(counts[0]).toBe(0);
+  expect(6 * first).toBeGreaterThan(0.7 * side);
+  expect(6 * first).toBeLessThan(side + 13);
+  expect(counts.slice(first)).toEqual(counts.slice(first).sort((a, b) => a - b));
+  expect(counts[first]!).toBeLessThan(counts.at(-1)! / 2);
+});
+
 it('stands lamps and signals in the street, but not a dead lamp, of which nothing is drawn', () => {
   const base = [123.19, 13.62] as const;
-  const foot = (over: object) => footOf({ kind: 'streetlight', base, ...over } as StreetFixture);
+  const foot = (over: object, offsets?: SignalOffsets) =>
+    footOf({ kind: 'streetlight', base, ...over } as StreetFixture, { at: 100, offsets });
+  const crossing = { kind: 'pedestrian-signal', seed: 7, group: 'a', midBlock: false };
   expect(foot({ state: LampState.dead })).toBeUndefined();
+  expect(foot(crossing)).toBe(base);
+  // Broken: nothing of it is drawn either.
+  const broken = { [signalIdentity(7, false)]: { ahead: 0, broken: 110 } };
+  expect(foot(crossing, broken)).toBeUndefined();
   for (const over of [
     { state: LampState.working },
     { state: LampState.working, out: true },
