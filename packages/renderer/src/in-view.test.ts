@@ -547,14 +547,18 @@ it('sees a flood in the streets and beside them, instead of puddles, and from af
   expect(seen(frame('road_minor', wet, [], 14))).toEqual([]);
 });
 
-it('sees the mud in the streets once the water has gone, near by, for as long as it lies', () => {
+it('sees the mud in the streets and beside them once the water has gone, near by, for as long as it lies', () => {
   const lowlands = [{ at: [4060, 4060] as [number, number], radius: 1e4 }];
   const after = (level: number, age: number) => ({
     flood: { level, lowlands, mire: { peak: 1, age } },
   });
   expect(seen(frame('road_mid', after(1, 0)))).toEqual(['flood']);
   expect(seen(frame('road_mid', after(0, 270)))).toEqual(['mud']);
-  expect(seen(frame('park', after(0, 270)))).toEqual([]);
+  expect(seen(frame('park', after(0, 270)))).toEqual(['mud']);
+  // It is thinner there, and goes sooner.
+  expect(seen(frame('road_mid', after(0, 480)))).toEqual(['mud']);
+  expect(seen(frame('park', after(0, 480)))).toEqual([]);
+  expect(seen(frame('building_part', after(0, 270)))).toEqual([]);
   expect(seen(frame('road_mid', after(0, 270), [], 15))).toEqual([]);
   // The same ground, as it dries, and as another flood goes down.
   const street = frame('road_mid', after(0, 690));

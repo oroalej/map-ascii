@@ -17,11 +17,15 @@ describe('how high the water stood', () => {
     expect(stepMire(risen, 0.4, 0, 2)).toEqual({ peak: 0.5, age: 2 });
     expect(stepMire({ peak: 0.5, age: 60 }, 0.5, 1, 1)).toEqual({ peak: 0.5, age: 0 });
   });
-  it('is forgotten once all of it has dried, sooner where it was not as high', () => {
+  it('is forgotten once all of it has dried, and nothing of its litter is left either', () => {
     const full = { peak: 1, age: 0 };
     expect(later(full, 0, FLOOD.drain + MIRE.lasts - 5)).toBeDefined();
     expect(later(full, 0, FLOOD.drain + MIRE.lasts + 5)).toBeUndefined();
-    expect(later({ peak: 0.25, age: 0 }, 0, 0.25 * FLOOD.drain + MIRE.lasts + 5)).toBeUndefined();
+    // Where it was not as high the mud goes sooner, and the litter last.
+    const low = { peak: 0.25, age: 0 };
+    expect(mireAt(1, later(low, 0, 0.25 * FLOOD.drain + MIRE.lasts + 5))).toBeLessThanOrEqual(0);
+    expect(later(low, 0, MIRE.litter - 5)).toBeDefined();
+    expect(later(low, 0, MIRE.litter + 50)).toBeUndefined();
   });
   it('is washed off by new rain, within two minutes', () => {
     expect(later({ peak: 1, age: FLOOD.drain }, 0, 100, 1)).toBeUndefined();
