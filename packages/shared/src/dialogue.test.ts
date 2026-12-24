@@ -131,6 +131,29 @@ describe('curated dialogue', () => {
         false,
       );
   });
+  it('has the lines of a scene say what for, and only by one alone', () => {
+    const line = {
+      ...{ id: 'heave', kind: 'talk', profile: 'heave', delivery: 'utterance', speakers: [0] },
+      ...{ lines: [catalog.exchanges[0]!.lines[0]], sources: [{ title: 'Original' }] },
+      conditions: { act: 'push' },
+    };
+    const valid = (patch: object) =>
+      schema.safeParse({ ...catalog, exchanges: [{ ...line, ...patch }] }).success;
+    expect(valid({})).toBe(true);
+    expect(valid({ profile: 'rescue', conditions: { act: 'thanks' } })).toBe(true);
+    expect(valid({ profile: 'power', conditions: undefined })).toBe(true);
+    for (const wrong of [
+      { conditions: undefined },
+      { conditions: { act: 'thanks' } },
+      { conditions: { act: 'sing' } },
+      { profile: 'power' },
+      { profile: 'courtesy' },
+      { delivery: 'exchange', lines: [line.lines[0], line.lines[0]], speakers: [0, 1] },
+    ])
+      expect(valid(wrong), JSON.stringify(wrong)).toBe(false);
+    const choice = dialogueChoices(schema.parse({ ...catalog, exchanges: [line] }))[0]!;
+    expect(choice.conditions).toEqual({ act: 'push' });
+  });
   it('supports ordered city-local greeting boundaries and rejects malformed schedules', () => {
     const periods = { morningStart: 360, afternoonStart: 780, eveningStart: 1140 };
     expect(schema.parse({ ...catalog, periods }).periods).toEqual(periods);
