@@ -96,3 +96,15 @@ The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utter
 | peddler-hover-1 | Bili na, suki! | selling trades only |
 | peddler-hover-2 | Madya digdi, suki! | all goods |
 | peddler-leaving | Puli na ako. | all goods |
+
+## On the river during the fluvial procession (2026-12-24)
+
+Five short utterances, all composed and simulated, that answer a visitor's click or are heard now and then (`conditions.festive`). The words are those of lines above (saimo, salamat, madagos, kita); native-speaker review has not occurred.
+
+| ID | Bikol | Context |
+| --- | --- | --- |
+| river-candle-for-you | Para saimo, Ina. | river-candle: a candle is set on the water |
+| river-candle-thanks | Salamat, Ina. | river-candle |
+| paddlers-stroke | Hoy! Hoy! | paddlers: a call without words that keeps the stroke |
+| paddlers-onward | Madagos kita! | paddlers |
+| paddlers-viva | Viva! | paddlers: they answer the barge |

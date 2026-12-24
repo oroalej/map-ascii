@@ -21,6 +21,9 @@ export const FestiveTopic = z.enum([
   'fiesta',
   'carnival',
   'salute',
+  // Whoever sets a candle on the river, and those who paddle in its procession.
+  'river-candle',
+  'paddlers',
 ]);
 export type FestiveTopic = z.infer<typeof FestiveTopic>;
 export const DialogueDelivery = z.enum(['exchange', 'utterance']);

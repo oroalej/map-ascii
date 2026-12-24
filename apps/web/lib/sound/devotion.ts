@@ -32,10 +32,10 @@ const VOWELS = {
 type Vowel = keyof typeof VOWELS;
 
 /** A vowel ("-" is a rest), semitones from the speaker's own pitch, seconds, and how loud. */
-type Syllable = readonly [vowel: Vowel | '-', note: number, seconds: number, loud?: number];
+export type Syllable = readonly [vowel: Vowel | '-', note: number, seconds: number, loud?: number];
 
 /** The bare throat of a man and of a woman, a cycle each: the higher voice needs fewer harmonics. */
-const throats = () =>
+export const throats = () =>
   [44, 24].map((top) => cycle(Array.from({ length: top }, (_, h) => (h + 1) ** -1.05))) as [
     Float32Array,
     Float32Array,
@@ -53,7 +53,7 @@ interface Speaker {
 }
 
 /** Adds one person saying `words`: the bare throat, without the mouth. */
-function recite(
+export function recite(
   out: Float32Array,
   throat: Float32Array,
   words: readonly Syllable[],
@@ -117,7 +117,7 @@ function recite(
 }
 
 /** Voices that say the same `words`, from the start of `x`, through a mouth `size` times a man's. */
-function speak(
+export function speak(
   x: Float32Array,
   words: readonly Syllable[],
   size: number,
@@ -155,7 +155,7 @@ function speak(
  * Turns a handful of voices into a multitude: adds `copies` of `x`, each up to `late` seconds behind
  * and drifting in time, so that it is never quite in tune or in step with the rest.
  */
-function many(
+export function many(
   x: Float32Array,
   copies: number,
   late: number,
@@ -419,10 +419,12 @@ export const DEVOTION_LOOPS = {
   },
 
   // Three long boats, twenty paddles each: the blades go in together, the men grunt on the pull, the
-  // water boils past and drips off. The boats keep one stroke, but not to the instant.
+  // water boils past and drips off. The boats keep one stroke, but not to the instant: a
+  // caller gives it every other time, "ho-oy", as the paddles come forward.
   paddles(rand) {
     const stroke = 1.4;
-    const out = buffer(5 * stroke);
+    const strokes = 6;
+    const out = buffer(strokes * stroke);
     const n = out.length;
     const [deep] = throats();
     const spray = filter(noise(16384, rand), 'band', 950, 0.5);
@@ -453,7 +455,7 @@ export const DEVOTION_LOOPS = {
       const grunt = many(speak(throatful, words, 1, 0.05, false), 4, 0.07, 800, rand, false);
       return mix(clip, grunt, 0.34);
     });
-    for (let k = 0; k < 5; k++)
+    for (let k = 0; k < strokes; k++)
       for (const [boat, behind, gain] of [
         [0, 0.02, 1],
         [1, 0.13, 0.6],
@@ -462,12 +464,21 @@ export const DEVOTION_LOOPS = {
         const time = k * stroke + behind + 0.03 * rand();
         mix(out, pull[(k + boat) % 3]!, gain * between(rand, 0.85, 1.1), time * SOUND_RATE);
       }
+    const calls: Syllable[] = [0, 1, 2].flatMap((k): Syllable[] => [
+      ['-', 0, 0.72],
+      ['o', k === 1 ? 4 : 2, 0.52],
+      ['i', k === 1 ? 1 : -1, 0.2, 0.7],
+      ['-', 0, 2 * stroke - 1.44],
+    ]);
+    const caller = new Float32Array(n);
+    recite(caller, deep, calls, 147, 1, rand, { breath: 0.2, legato: 0.8 });
+    mix(out, filter(echo(speak(caller, calls, 1, 0.3), [[0.12, 0.2]], 1100), 'low', 1700), 0.75);
     const river = filter(noise(n, rand), 'band', 520, 0.6);
     const eddy = swell(n, 70, rand);
     const calm = swell(n, 5, rand);
     for (let i = 0; i < n; i++) out[i]! += river[i]! * (0.05 + 0.13 * eddy[i]! * calm[i]!);
     for (let k = 0; k < 60; k++)
-      bubble(out, 5 * stroke * rand(), between(rand, 380, 1500), 0.07 * rand());
+      bubble(out, strokes * stroke * rand(), between(rand, 380, 1500), 0.07 * rand());
     return filter(filter(out, 'low', 3200, 0.6), 'high', 85);
   },
 

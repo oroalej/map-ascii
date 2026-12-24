@@ -3493,6 +3493,136 @@
       },
       "delivery": "utterance",
       "speakers": [0]
+    },
+    {
+      "id": "river-candle-for-you",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Para saimo, Ina.",
+          "en": "For you, Ina.",
+          "fil": "Para sa iyo, Ina."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "saimo (to you, for you). A short original line, composed and simulated."
+        },
+        {
+          "title": "Inquirer: Naga River comes alive with faith of Bicol folk (2012)",
+          "url": "https://newsinfo.inquirer.net/271814/naga-river-comes-alive-with-faith-of-bicol-folk",
+          "note": "On the riverbanks thousands light candles, wave white handkerchiefs and shout \"Viva La Virgen\" as the pagoda passes. That a candle is set on the water, and who does it, is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["river-candle"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "river-candle-thanks",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Salamat, Ina.",
+          "en": "Thank you, Ina.",
+          "fil": "Salamat, Ina."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "salamat (thanks). A short original line, composed and simulated."
+        },
+        {
+          "title": "Inquirer: Naga River comes alive with faith of Bicol folk (2012)",
+          "url": "https://newsinfo.inquirer.net/271814/naga-river-comes-alive-with-faith-of-bicol-folk",
+          "note": "On the riverbanks thousands light candles, wave white handkerchiefs and shout \"Viva La Virgen\" as the pagoda passes. That a candle is set on the water, and who does it, is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["river-candle"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "paddlers-stroke",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Hoy! Hoy!",
+          "en": "Hoy! Hoy!",
+          "fil": "Hoy! Hoy!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Inquirer: Naga River comes alive with faith of Bicol folk (2012)",
+          "url": "https://newsinfo.inquirer.net/271814/naga-river-comes-alive-with-faith-of-bicol-folk",
+          "note": "Voyadores paddle the boats that bring the pagoda up the river. The call without words that keeps their stroke is composed and simulated, not a quotation of theirs."
+        }
+      ],
+      "conditions": {
+        "festive": ["paddlers"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "paddlers-onward",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Madagos kita!",
+          "en": "We keep going!",
+          "fil": "Tuloy tayo!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "madagos (will go on) and kita (we, you too). A short original line, composed and simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["paddlers"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "paddlers-viva",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Viva!",
+          "en": "Viva!",
+          "fil": "Viva!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Cbanga360: Live blogging Peñafrancia fluvial (2010)",
+          "url": "https://cbanga360.net/2010/09/18/live-blogging-penafrancia-fluvial/",
+          "note": "The pagoda has no motor: more than a hundred hand-paddled boats, tied to each other by ropes, pull it."
+        },
+        {
+          "title": "Inquirer: Naga River comes alive with faith of Bicol folk (2012)",
+          "url": "https://newsinfo.inquirer.net/271814/naga-river-comes-alive-with-faith-of-bicol-folk",
+          "note": "On the riverbanks thousands light candles, wave white handkerchiefs and shout \"Viva La Virgen\" as the pagoda passes. That a candle is set on the water, and who does it, is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["paddlers"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
     }
   ]
 }

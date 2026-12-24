@@ -179,8 +179,8 @@ export class Stage {
     this.marks.fill(0);
     this.rules.fill(0);
     this.hearts.fill(MIDDLE);
-    const keep = [0, 0, 0, 255 * (1 - 0.6 * night)];
-    for (let i = 0; i < size * 4; i++) this.light[i] = keep[i & 3]!;
+    this.light.fill(0);
+    for (let i = 3; i < size * 4; i += 4) this.light[i] = 255 * (1 - 0.6 * night);
   }
 
   /** How large the stage is, m. */
@@ -307,9 +307,10 @@ export class Stage {
     const [top, bottom] = [Math.floor((y - reach) / tall), Math.ceil((y + reach) / tall)];
     for (let row = Math.max(0, top); row < Math.min(rows, bottom); row++)
       for (let col = Math.max(0, left); col < Math.min(cols, right); col++) {
-        const off = Math.hypot((col + 0.5) * wide - x, (row + 0.5) * tall - y) / reach;
+        // Not `Math.hypot`: there are thousands of these in a picture.
+        const off = (((col + 0.5) * wide - x) ** 2 + ((row + 0.5) * tall - y) ** 2) / reach ** 2;
         if (off >= 1) continue;
-        const share = (1 - off) ** 2;
+        const share = (1 - Math.sqrt(off)) ** 2;
         const i = (row * cols + col) * 4;
         light[i] = light[i]! + r * share;
         light[i + 1] = light[i + 1]! + g * share;

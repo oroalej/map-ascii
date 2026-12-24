@@ -48,6 +48,8 @@ export class Festive {
   private frame: FestiveFrame | undefined;
   private on: readonly Festivity[] = [];
   private drawn = '';
+  /** Whether its picture lies on the map by now: the shaders for it take a moment. */
+  private laid = false;
   private choices: readonly DialogueChoice[] | undefined;
   private lines: ReturnType<typeof linesByTopic> | undefined;
   /** Which event, and which season. */
@@ -94,17 +96,19 @@ export class Festive {
   draw(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) {
     if (!this.busy) {
       this.drawn = '';
+      this.laid = false;
       return;
     }
-    if (!stageReady(gl, programs)) return;
+    this.laid = stageReady(gl, programs);
+    if (!this.laid) return;
     const changed = this.compose(stageView(frame));
     layStage(gl, programs, targets, frame, this.stage, !changed);
   }
 
-  /** Whether the stage has somebody of the simulation already (drawings/agents.ts). */
+  /** Whether the stage has somebody of the simulation already, once its picture is on the map (drawings/agents.ts). */
   readonly draws = (agent: VisibleAgent) => {
-    const { frame } = this;
-    return !!frame && this.on.some((part) => part.draws?.(agent, frame));
+    const { frame, laid } = this;
+    return laid && !!frame && this.on.some((part) => part.draws?.(agent, frame));
   };
 
   /** The one that answers a click, if any: whatever lies on top comes first. */

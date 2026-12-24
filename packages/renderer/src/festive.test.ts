@@ -4,12 +4,20 @@ import { Festive, FESTIVE } from './festive';
 import { BUBBLES, type BubbleTopic } from './festive/bubbles';
 import { eventOf, frameOf, place, seasonOf, viewOf } from './festive/stage.test-utils';
 import type { FestiveTapKind, Festivity } from './festive/types';
+import type { VisibleAgent } from './life/simulate';
 
 function part(over: Partial<Festivity> = {}) {
   const clear = vi.fn<() => void>();
   const of = { on: () => true, draw: vi.fn(), clear, ...over };
   return { of, clear, make: () => of };
 }
+/** The shaders that lay the picture on the map take a moment to be ready. */
+const ready = vi.hoisted(() => ({ now: false }));
+vi.mock('./stage-pass', () => ({
+  stageReady: () => ready.now,
+  stageView: () => viewOf(),
+  layStage: () => {},
+}));
 const candle = 'river-candle' as FestiveTapKind;
 
 describe('Festive', () => {
@@ -56,6 +64,21 @@ describe('Festive', () => {
     expect(festive.tap(click)).toBe(candle);
     expect(over.of.tap).toHaveBeenCalledTimes(1);
     expect(off.of.tap).not.toHaveBeenCalled();
+  });
+
+  it('takes over whoever a part draws itself, once its picture is on the map', () => {
+    const [ours, theirs] = [{ event: true }, {}] as unknown as VisibleAgent[];
+    const festive = new Festive([part({ draws: ({ event }) => !!event }).make, part().make]);
+    const draw = () => festive.draw(...([] as unknown as Parameters<Festive['draw']>));
+    const left = () => [ours!, theirs!].filter((agent) => !festive.draws(agent));
+    festive.update(frameOf());
+    draw();
+    expect(left()).toEqual([ours, theirs]);
+    ready.now = true;
+    draw();
+    expect(left()).toEqual([theirs]);
+    festive.update(undefined);
+    expect(left()).toEqual([ours, theirs]);
   });
 
   it('has the people on the screen say what the pack has on it, a few at a time', () => {
