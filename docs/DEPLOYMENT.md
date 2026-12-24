@@ -24,7 +24,7 @@ The repository and its release assets are public, so no GitHub token is required
 
 `NEXT_PUBLIC_LIFE_HOVER_PAUSE` is optional. Unset/empty or `item` uses normal item inspection; `all` restores the global hover pause. Changing it requires rebuilding the deployment.
 
-The repository-root `vercel.json` retains equivalent tile headers for other tooling. The supported project setup above uses `apps/web/vercel.json`. Keep the two files' header rules synchronized.
+The repository-root `vercel.json` retains equivalent tile and sound headers for other tooling. The supported project setup above uses `apps/web/vercel.json`. Keep the two files' header rules synchronized.
 
 References: [Vercel build settings](https://vercel.com/docs/builds/configure-a-build), [monorepos](https://vercel.com/docs/monorepos), [Node versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions).
 

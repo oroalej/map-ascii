@@ -66,18 +66,18 @@ export const SWITCH_SHOTS = {
     return filter(out, 'low', 1200, 0.6, false);
   },
 
-  // The flashlight's plastic button: pressed in until it latches, or let out again.
+  // The flashlight's plastic button: let out again, or pressed in until it latches.
   torch(rand, take) {
     const out = buffer(0.17);
     const parts = nth(
       [
         [
-          [0.01, 620, 0.5],
-          [0.052, 880, 1],
-        ],
-        [
           [0.01, 700, 1],
           [0.04, 480, 0.45],
+        ],
+        [
+          [0.01, 620, 0.5],
+          [0.052, 880, 1],
         ],
       ] as const,
       take,

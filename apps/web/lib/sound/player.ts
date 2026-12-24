@@ -9,7 +9,7 @@ import {
   type SoundName,
   type Worded,
 } from './synth';
-import { KEPT, PARTS, SUNG, takesOf } from './takes';
+import { GRUMBLERS, KEPT, PARTS, SUNG, takesOf } from './takes';
 import { clamp } from './view';
 
 const MASTER_GAIN = 1.6;
@@ -19,6 +19,10 @@ const FOLLOW = 0.4;
 const FADE = 0.02;
 /** What is kept of the sounds that were made, in samples (40 MB). The ones not used for longest go. */
 const KEEP = 10_000_000;
+/** Before a recording that didn't load is tried again. */
+const RETRY_MS = 30_000;
+/** What is sung once through fades from this long before its end, s, this fast. */
+const LAST_BREATH = { from: 0.6, ease: 0.15 } as const;
 /** A silent loop is let go after this long. */
 const LET_GO_MS = 4000;
 /** A sound that was still being made when it was due plays if it is no later than this. */
@@ -68,7 +72,13 @@ const OPEN: ReadonlySet<SoundName> = new Set([
 
 type Samples = Float32Array<ArrayBuffer>;
 /** One take, ready to play. A lap of it, if it is a loop, begins at `from` and lasts `lap` seconds. */
-type Take = { buffer: AudioBuffer; from: number; lap: number };
+type Take = {
+  buffer: AudioBuffer;
+  from: number;
+  lap: number;
+  /** Made in the place of a recording that didn't load: when to try that again, ms. */
+  retry?: number | undefined;
+};
 type Ready = (made: Take) => void;
 /** How many takes there are to choose from: recordings, or else the ones that are made. */
 const countOf = (name: SoundName) => recordingsOf(name)?.length ?? takesOf(name);
@@ -127,10 +137,13 @@ class SoundBank {
     const key = `${name}/${take}`;
     const made = this.buffers.get(key);
     if (made) {
-      // To the end of the line.
       this.buffers.delete(key);
-      this.buffers.set(key, made);
-      return made;
+      if (made.retry === undefined || performance.now() < made.retry) {
+        // To the end of the line.
+        this.buffers.set(key, made);
+        return made;
+      }
+      this.kept -= made.buffer.length;
     }
     const waiting = this.waiting.get(key);
     if (waiting) {
@@ -161,15 +174,23 @@ class SoundBank {
     this.making.delete(`${name}/${take}`);
     const buffer = this.context.createBuffer(1, samples.length, SOUND_RATE);
     buffer.copyToChannel(samples, 0);
-    this.made(name, take, buffer);
+    const missed = recordingsOf(name)?.[take] !== undefined;
+    this.made(name, take, buffer, 0, undefined, missed ? performance.now() + RETRY_MS : undefined);
   }
 
-  private made(name: SoundName, take: number, buffer: AudioBuffer, from = 0, lap?: number) {
+  private made(
+    name: SoundName,
+    take: number,
+    buffer: AudioBuffer,
+    from = 0,
+    lap?: number,
+    retry?: number,
+  ) {
     const key = `${name}/${take}`;
     const waiting = this.waiting.get(key);
     if (!waiting) return;
     this.waiting.delete(key);
-    const made = { buffer, from, lap: lap ?? buffer.duration };
+    const made = { buffer, from, lap: lap ?? buffer.duration, retry };
     this.buffers.set(key, made);
     this.kept += buffer.length;
     for (const [oldest, { buffer: old }] of this.buffers) {
@@ -276,6 +297,11 @@ export class Player {
     for (let i = 0; i < (all ? count : 1); i++) this.bank.get(name, (first + i) % count);
   }
 
+  /** Have the one that is always `who`'s made ahead of time. */
+  prepareFor(name: SoundName, who: number) {
+    this.bank.get(name, who % countOf(name));
+  }
+
   /** The take that is up: any at first, and then any but the last one. */
   private next(name: SoundName): number {
     let take = this.takes.get(name);
@@ -380,8 +406,10 @@ export class Player {
         if (made) loop.turn = this.turn(name, made, loop.far, loop.turn);
       }
       if (ending && loop.turn.over === undefined) {
-        const { from, lap, source } = loop.turn;
+        const { from, lap, source, ease } = loop.turn;
         loop.turn.over = from + Math.ceil((time - from) / lap) * lap;
+        const last = Math.max(time, loop.turn.over - LAST_BREATH.from);
+        ease.gain.setTargetAtTime(0, last, LAST_BREATH.ease);
         source.stop(loop.turn.over);
       }
       loop.quietSince = null;
@@ -423,6 +451,7 @@ export class Player {
     seconds?: number,
     ended?: AbortSignal,
   ) {
+    if (who !== undefined && name === 'grumble') who = GRUMBLERS[who % GRUMBLERS.length]!;
     const take = who === undefined ? this.next(name) : who % countOf(name);
     // The context's own clock stands still until the browser lets it run.
     const asked = performance.now();

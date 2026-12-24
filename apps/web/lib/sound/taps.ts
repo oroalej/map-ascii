@@ -168,7 +168,7 @@ export function answer(
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
   if (tap.kind === 'tree') return [];
   if (tap.kind === 'signal') return past ? [] : signalOf(tap.went);
-  if (tap.kind === 'flashlight') return [{ name: 'torch', who: tap.on ? 0 : 1 }];
+  if (tap.kind === 'flashlight') return [{ name: 'torch', who: tap.on ? 1 : 0 }];
   if (tap.kind === 'crow') {
     const { woken, seed } = tap;
     const said = woken
@@ -197,7 +197,7 @@ export function answer(
     const who = numberOf(buildingOf(feature));
     return [
       // They come sooner each time, which ends the knocking.
-      { name: 'knock', ...(temper > 0 && { who: QUICK, seconds: comes }) },
+      { name: 'knock', ...(temper > 0 && { who: QUICK, rate: 1.25, seconds: comes }) },
       ...atWindow(mood, temper, comes, who),
     ];
   }

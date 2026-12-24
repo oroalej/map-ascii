@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { RECORDING_NAMES, recordingsOf } from './recordings';
 import { LOOP_NAMES, SHOT_NAMES } from './synth';
-import { SUNG } from './takes';
+import { GRUMBLERS, SUNG } from './takes';
 
 const DIR = fileURLToPath(new URL('../../public/sounds/', import.meta.url));
 type Credit = { sounds: string[]; by: string; title: string; url: string; license: string };
@@ -33,11 +33,18 @@ it('knows the lap of every loop, and only of loops', () => {
   }
 });
 
+it('has a grumble for every one who greets', () => {
+  expect(GRUMBLERS).toHaveLength(recordingsOf('greeting')!.length);
+  expect(Math.max(...GRUMBLERS)).toBeLessThan(recordingsOf('grumble')!.length);
+});
+
 it('credits every recording, each under a license that allows it', () => {
   const credited = new Set(credits.flatMap(({ sounds }) => sounds));
   expect(credited).toEqual(new Set(listed.map(({ id }) => id)));
   for (const { by, title, url, license } of credits) {
     expect(by && title, url).toBeTruthy();
+    // No letters left spelled out as codes.
+    expect(title).not.toContain('\\');
     expect(url).toMatch(/^https:\/\//);
     expect(license).toMatch(/^(CC0|CC BY( [34]\.0)?|Public domain|MIT)$/);
   }

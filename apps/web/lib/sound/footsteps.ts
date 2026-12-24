@@ -41,8 +41,6 @@ const WORN: Record<(typeof SHOES)[number], Shoe> = {
     scuff: 1,
     slap: 0.12,
   },
-  // Work shoes have rubber soles too: heavier, with no heel to click.
-  shoes: { roll: 0.11, ball: 0.75, rise: 0.003, fall: 0.006, bright: 800, scuff: 0.8 },
   // Rubber rolls from one to the other.
   sneakers: { roll: 0.08, ball: 0.8, rise: 0.003, fall: 0.006, bright: 1000, scuff: 0.8 },
 };

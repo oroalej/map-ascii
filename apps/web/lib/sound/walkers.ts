@@ -89,9 +89,9 @@ const trait = (id: string, salt: number) => {
   return ((hash ^ (hash >>> 15)) >>> 0) / 4294967296;
 };
 type Look = NonNullable<SoundingAgent['people']>[number];
-/** Whoever is off to work wears shoes. The others are in slippers or sneakers. */
+/** Most are in slippers, the others in sneakers, like whoever is off to work. */
 const shoesOf = (id: string, { kind, figure }: Look): (typeof SHOES)[number] => {
-  if (kind === 'worker') return 'shoes';
+  if (kind === 'worker') return 'sneakers';
   return trait(id, 7) < (kind === 'elder' || figure === 'child' ? 0.85 : 0.7)
     ? 'slippers'
     : 'sneakers';

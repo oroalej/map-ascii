@@ -83,7 +83,7 @@ export function Attribution() {
           id={sourcesId}
           className={styles.sources}
           role="region"
-          aria-label="Additional map sources"
+          aria-label="Map and sound sources"
           tabIndex={0}
         >
           {extra.map((credit) => (

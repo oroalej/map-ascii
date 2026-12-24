@@ -49,7 +49,7 @@ it('keeps everyone in their own shoes, one foot after the other', () => {
     });
   // Slippers or sneakers, never a hard sole.
   expect(new Set(worn({}).map((shoe) => SHOES[shoe]))).toEqual(new Set(['slippers', 'sneakers']));
-  expect(new Set(worn({ kind: 'worker' }))).toEqual(new Set([SHOES.indexOf('shoes')]));
+  expect(new Set(worn({ kind: 'worker' }))).toEqual(new Set([SHOES.indexOf('sneakers')]));
 });
 
 it('changes with the ground on the way', () => {

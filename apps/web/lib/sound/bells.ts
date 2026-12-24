@@ -48,6 +48,8 @@ export class Bells {
   private rung: string | undefined;
   /** The church the visitor is at. */
   private at: string | undefined;
+  /** Whose bell would be heard, if it rang now. */
+  nearest: number | undefined;
   private readonly greeted = new Map<string, number>();
 
   constructor(private readonly plan: BellPlan) {}
@@ -82,6 +84,7 @@ export class Bells {
     const nearest = this.plan.towers
       .map((tower) => ({ tower, ...this.hear(s, tower) }))
       .sort((a, b) => b.gain - a.gain || a.distance - b.distance)[0];
+    this.nearest = nearest && nearest.gain > 0.01 ? numberOf(nearest.tower.id) : undefined;
     const due = this.due(s);
     const time = due && `${s.weekday}/${due.time}`;
     if (time !== this.rung) this.rung = undefined;

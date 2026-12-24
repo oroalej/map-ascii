@@ -13,7 +13,7 @@ import {
 import type { Air } from './air';
 import type { LoopName, ShotName } from './synth';
 import { carryOf } from './carry';
-import { riteAt, sinceService, type Rite } from './mass';
+import { bellsAt, Mass, sinceService, type Rite } from './mass';
 import { around, clamp, closeness, fade, hearFrom, inHours, ramp, share, spread } from './view';
 
 /** A place from the city pack, found on the map. */
@@ -23,6 +23,8 @@ export type LocalGrounds = Pick<RuntimeLifeSounds, 'videoke'> &
   Pick<RuntimeCityLife, 'rhythm' | 'rhythm_days'> & {
     schedules?: LifeSchedules | undefined;
     churches?: readonly Site[];
+    /** The service that is listened to, from one look at the map to the next. */
+    mass?: Mass;
     markets?: { sites: readonly Site[]; hours: { from: number; to: number } };
   };
 
@@ -76,11 +78,10 @@ export function schoolDay(
   return { yard: Math.max(gates, breaks, 0.12 * inside), lesson: inside * (1 - breaks) };
 }
 
-/** The nearest listed church, and what is heard there if a service is on: never in a replay. */
-function atChurch(s: Surroundings, { churches, schedules }: LocalGrounds, seconds: number) {
+/** The nearest listed church, and for how long a service has been on there: never in a replay. */
+function atChurch(s: Surroundings, { churches, schedules }: LocalGrounds) {
   const church = nearest(s, carryOf('hymn'), churches);
-  const since = church.level && !s.replay ? sinceService(s, schedules) : undefined;
-  return { church, rite: since === undefined ? undefined : riteAt(since, s.month, seconds) };
+  return { church, since: church.level && !s.replay ? sinceService(s, schedules) : undefined };
 }
 
 const open = ({ from, to }: { from: number; to: number }, hour: number) =>
@@ -108,10 +109,13 @@ export function groundLoops(
   const school = spread(s, ['building_school']);
   const campus = close * Math.sqrt(clamp(6 * school.share));
   const { yard, lesson } = schoolDay(s, schedules?.school);
-  const { church, rite } = atChurch(s, local, seconds);
+  const { church, since } = atChurch(s, local);
+  const { mass = new Mass() } = local;
+  if (since === undefined) mass.leave();
+  const rite = since === undefined ? undefined : mass.step(since, s.month, seconds);
   const market = nearest(s, carryOf('market'), local.markets?.sites);
   const mall = spread(s, ['building_market']);
-  const service: ReturnType<typeof groundLoops> = rite?.name
+  const service: ReturnType<typeof groundLoops> = rite
     ? [[rite.name, close * fade(church.level), church.pan, church.level, rite.turn]]
     : [];
   const indoors = s.dark ? 0 : Math.sqrt(clamp(4 * mall.share)) * (1 - market.level);
@@ -122,7 +126,9 @@ export function groundLoops(
     // next singer is on the other side.
     [
       'videoke',
-      videoke && inHours(videoke.hours, hour) && !rite ? homes * singing(SONGS, seconds) : 0,
+      videoke && inHours(videoke.hours, hour) && since === undefined
+        ? homes * singing(SONGS, seconds)
+        : 0,
       Math.floor(seconds / (SONGS[0] + SONGS[1])) % 2 ? 0.5 : -0.6,
     ],
     ['schoolyard', campus * yard * (1 - 0.85 * air.rain), school.pan],
@@ -162,7 +168,7 @@ export function groundCalls(
   const power = s.dark ? 0 : 1;
   const station = spread(s, ['building_station']);
   const mall = spread(s, ['building_market']);
-  const { church, rite } = atChurch(s, local, 0);
+  const { church, since } = atChurch(s, local);
   const home: ReturnType<typeof groundCalls> = [
     {
       name: 'broom',
@@ -197,7 +203,7 @@ export function groundCalls(
     },
     {
       name: 'handbells',
-      perMinute: rite?.bells ? ALTAR_BELLS_A_MINUTE : 0,
+      perMinute: since !== undefined && bellsAt(since) ? ALTAR_BELLS_A_MINUTE : 0,
       level: close * fade(church.level),
       pan: church.pan,
     },

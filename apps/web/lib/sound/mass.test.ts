@@ -2,20 +2,18 @@
 import { expect, it } from 'vitest';
 import { groundCalls, groundLoops } from './grounds';
 import { airOf } from './air';
-import { riteAt, sinceService } from './mass';
+import { Mass, sinceService } from './mass';
 import { HALF, scene } from './scene.test-utils';
 
 const schedules = { worship: [{ weekdays: [0], times: ['06:00', '09:00'] }] };
-/** Everything that is heard in the part of the service at this minute, in its order. */
-const heardAt = (since: number, month = 6) => {
-  const names: string[] = [];
-  for (let t = 0; t < 240; t++) {
-    const { name, turn } = riteAt(since, month, t);
-    const heard = name && `${name}${turn?.take ?? ''}`;
-    if (heard && !turn!.ending && names.at(-1) !== heard) names.push(heard);
-  }
-  return new Set(names);
-};
+/** What is heard from this minute on, second by second, on a map whose clock stands still. */
+const listen = (since: number, seconds: number, month = 6, mass = new Mass()) =>
+  Array.from({ length: seconds }, (_, t) => mass.step(since, month, t));
+/** Everything that is heard in the part of the service at this minute. */
+const heardAt = (since: number, month = 6) =>
+  new Set(
+    listen(since, 240, month).flatMap((rite) => rite && `${rite.name}${rite.turn.take ?? ''}`),
+  );
 
 it('knows how long the service has been on', () => {
   expect(sinceService({ minutes: 9 * 60 + 12, weekday: 0 }, schedules)).toBe(12);
@@ -29,12 +27,12 @@ it('goes through the parts of the Mass in their order', () => {
   expect(heardAt(5)).toContain('chant0');
   expect(heardAt(8)).toContain('chant1');
   expect(heardAt(12)).toEqual(new Set(['reading', 'response', 'hymn']));
-  expect(heardAt(24)).toEqual(new Set(['reading']));
+  expect(heardAt(24)).toEqual(new Set([undefined, 'reading']));
   expect(heardAt(37)).toContain('chant2');
   expect(heardAt(44)).toContain('peace');
   expect(heardAt(46)).toContain('chant3');
   expect(heardAt(50)).toEqual(new Set(['hymn', 'organ']));
-  expect(heardAt(54.9)).toContain('hymn');
+  expect(heardAt(54)).toContain('hymn');
   // No part is one sound over and over, but for the homily.
   for (let since = 0; since < 55; since++)
     if (since < 19 || since > 40) expect(heardAt(since).size).toBeGreaterThan(1);
@@ -46,10 +44,32 @@ it('sings carols in December, and hymns in every other month', () => {
 });
 
 it('starts each song once, and lets nobody in who comes late', () => {
-  const turns = Array.from({ length: 80 }, (_, t) => riteAt(1, 6, t));
-  const begins = turns.filter(({ name, turn }) => name === 'hymn' && !turn!.ending);
-  expect(begins).toHaveLength(8);
-  expect(turns.filter(({ name }) => name === 'hymn')).toHaveLength(42);
+  const song = listen(1, 42).map((rite) => rite!);
+  expect(new Set(song.map(({ name }) => name))).toEqual(new Set(['hymn']));
+  expect(song.map(({ turn }) => turn.ending)).toEqual(song.map((_, t) => t >= 8));
+  expect(listen(1, 43).at(-1)!.name).toBe('organ');
+});
+
+it('sings to its end what has begun, also when the next part is due or the service over', () => {
+  for (const [until, next] of [
+    [4, 'chant'],
+    [55, undefined],
+  ] as const) {
+    const mass = new Mass();
+    // It begins a few seconds before the part is over.
+    const heard = Array.from({ length: 50 }, (_, t) => mass.step(until + (t - 5) / 60, 6, t)?.name);
+    const first = heard[0];
+    const slot = first === 'hymn' ? 42 : 22;
+    expect(new Set(heard.slice(0, slot))).toEqual(new Set([first]));
+    expect(heard[slot]).toBe(next);
+  }
+});
+
+it('begins with a song for whoever comes, at any second', () => {
+  const mass = new Mass();
+  listen(1, 20, 6, mass);
+  mass.leave();
+  expect(mass.step(1, 6, 20)).toEqual({ name: 'hymn', turn: { ending: false } });
 });
 
 it('rings the small bells at the consecration, and only then', () => {

@@ -19,12 +19,17 @@ export const RECORDING_RATE = 32_000;
  */
 export const PAD = 0.15;
 
+/** What hasn't come by then is made instead: a load that stalls would keep the sound out for good. */
+const PATIENCE_MS = 20_000;
+
 export const recordingsOf = (name: SoundName) => RECORDINGS[name];
 export const RECORDING_NAMES = Object.keys(RECORDINGS) as SoundName[];
 
 export async function load(name: SoundName, take: number): Promise<AudioBuffer> {
   const [hash] = RECORDINGS[name]![take]!;
-  const response = await fetch(`/sounds/${name}-${take + 1}.mp3?v=${hash}`);
+  const response = await fetch(`/sounds/${name}-${take + 1}.mp3?v=${hash}`, {
+    signal: AbortSignal.timeout(PATIENCE_MS),
+  });
   if (!response.ok) throw new Error(`no recording ${take + 1} of ${name}`);
   // Unpacked by a context of the file's own rate: the player's may need half as much memory again.
   const unpacker = new OfflineAudioContext(1, 1, RECORDING_RATE);

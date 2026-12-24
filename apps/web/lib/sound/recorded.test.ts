@@ -3,11 +3,17 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Level } from './mix';
 import { Player } from './player';
 import type { LoopName } from './synth';
+import { GRUMBLERS } from './takes';
 
 vi.mock('./recordings.json', () => ({
   default: {
     bark: [['aa'], ['bb'], ['cc']],
     rain: [['dd', 9]],
+    siren: [
+      ['gg', 5],
+      ['hh', 6],
+    ],
+    grumble: [['1'], ['2'], ['3'], ['4'], ['5']],
     hymn: [
       ['ee', 20],
       ['ff', 30],
@@ -21,7 +27,10 @@ const node = (extra: object = {}) => ({
   disconnect: vi.fn(),
   ...extra,
 });
+type Param = ReturnType<typeof param>;
 type Source = {
+  /** The gain it goes through. */
+  ease: { gain: Param };
   buffer: { name: string };
   loop: boolean;
   loopStart: number;
@@ -39,14 +48,19 @@ const context = {
   createDynamicsCompressor: () => node({ threshold: param(), knee: param(), ratio: param() }),
   createBuffer: () => ({ name: 'made', duration: 4, length: 4, copyToChannel: vi.fn() }),
   createBufferSource: () => {
-    const source = node({ playbackRate: param(), start: vi.fn(), stop: vi.fn() });
-    sources.push(source as unknown as Source);
+    const source: object = node({
+      playbackRate: param(),
+      start: vi.fn(),
+      stop: vi.fn(),
+      connect: (to: Source['ease']) => Object.assign(source, { ease: to }) && to,
+    });
+    sources.push(source as Source);
     return source;
   },
 };
 /** What the server has: an empty answer is a file that is gone. */
 let served: (url: string) => boolean;
-const asked = vi.fn();
+const asked = vi.fn<(url: string, how: RequestInit) => void>();
 const made = vi.fn();
 let player: Player;
 beforeEach(() => {
@@ -66,8 +80,8 @@ beforeEach(() => {
       terminate = vi.fn();
     },
   );
-  vi.stubGlobal('fetch', (url: string) => {
-    asked(url);
+  vi.stubGlobal('fetch', (url: string, how: RequestInit) => {
+    asked(url, how);
     return Promise.resolve({ ok: served(url), arrayBuffer: () => Promise.resolve(url) });
   });
   vi.stubGlobal(
@@ -95,7 +109,7 @@ it('loads nothing until it is wanted, and then plays the recording', async () =>
   expect(asked).not.toHaveBeenCalled();
   player.play('bark', LEVEL, 0, 1, 1);
   await loaded();
-  expect(asked.mock.calls).toEqual([['/sounds/bark-2.mp3?v=bb']]);
+  expect(asked.mock.calls.map(([url]) => url)).toEqual(['/sounds/bark-2.mp3?v=bb']);
   expect(sources.map(({ buffer }) => buffer.name)).toEqual(['/sounds/bark-2.mp3?v=bb']);
   expect(made).not.toHaveBeenCalled();
   // Everyone has one of the takes there are.
@@ -110,6 +124,43 @@ it('makes the sound itself where the recording can’t be had', async () => {
   await loaded();
   expect(made).toHaveBeenCalledWith({ name: 'bark', take: 2 });
   expect(sources.map(({ buffer }) => buffer.name)).toEqual(['made']);
+});
+
+it('gives up on a recording that never comes, and tries again later', async () => {
+  vi.useFakeTimers();
+  try {
+    served = () => false;
+    const hear = async () => {
+      player.setLoops(new Map([['rain', LEVEL]]), performance.now());
+      await vi.advanceTimersByTimeAsync(1);
+    };
+    await hear();
+    await hear();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(asked.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
+    expect(sources.map(({ buffer }) => buffer.name)).toEqual(['made']);
+    served = () => true;
+    player.prepare('rain');
+    expect(asked).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(31_000);
+    player.prepare('rain');
+    expect(asked).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('keeps to one siren while it passes', async () => {
+  await listen('siren', 0, 90);
+  expect(sources).toHaveLength(1);
+});
+
+it('has everyone grumble in the voice they greet in', async () => {
+  for (const [who, grumble] of GRUMBLERS.entries()) {
+    player.play('grumble', LEVEL, 0, 1, who + 8);
+    await loaded();
+    expect(sources.at(-1)!.buffer.name).toMatch(new RegExp(`grumble-${grumble + 1}`));
+  }
 });
 
 it('goes round inside the file, where the lap is whole', async () => {
@@ -131,6 +182,10 @@ it('sings a song from its beginning to its end, once, and another one after it',
   const began = first.start.mock.calls[0]![0] as number;
   const lap = first.loopEnd - first.loopStart;
   expect(first.stop.mock.calls).toEqual([[began + lap]]);
+  // It fades with the last breath: nothing is cut off at full voice.
+  const [silent, fades] = first.ease.gain.setTargetAtTime.mock.calls.at(-1) as number[];
+  expect(silent).toBe(0);
+  expect(fades).toBeCloseTo(began + lap - 0.6);
   await listen('hymn', 42, 50);
   expect(sources).toHaveLength(2);
   expect(sources[1]!.buffer.name).not.toBe(first.buffer.name);

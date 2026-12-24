@@ -89,7 +89,7 @@ it('opens every additional credit and link above a separately measured OSM row',
   act(() => button().click());
   expect(button().getAttribute('aria-expanded')).toBe('true');
   expect(button().getAttribute('aria-controls')).toBe(region()!.id);
-  expect(region()!.getAttribute('aria-label')).toBe('Additional map sources');
+  expect(region()!.getAttribute('aria-label')).toBe('Map and sound sources');
   expect(region()!.tabIndex).toBe(0);
   expect([...region()!.querySelectorAll('a')].map((a) => a.href)).toEqual([
     'https://example.com/dem',
