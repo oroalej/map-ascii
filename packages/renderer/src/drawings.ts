@@ -40,6 +40,7 @@ export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
 export { sunShade } from './drawings/shade';
+export { takeSplashes } from './drawings/spray';
 export { treesReady } from './drawings/trees';
 
 /** In the order they lie over each other. */

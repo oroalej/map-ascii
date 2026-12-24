@@ -645,13 +645,39 @@ it('shows that it brakes, and which way it turns, from far and near', () => {
     );
 });
 
-it('throws up water behind it in the wet, and none while the clock stands', () => {
+it('throws up a drop or two in the wet on a plain screen, and none while the clock stands', () => {
   const drops = (time: number, speed?: number) =>
     draw(frameOf([car(0, 0, { speed })], {}, { time })).length - 1;
   const seen = Array.from({ length: 20 }, (_, i) => drops(100 + i / 10, 8));
   expect(Math.max(...seen)).toBeLessThanOrEqual(4);
   expect(new Set(seen).size).toBeGreaterThan(1);
   expect([drops(0, 8), drops(100)]).toEqual([0, 0]);
+});
+
+it('leaves what a wheel throws up on the characters of the ground, under everybody', () => {
+  glide();
+  const wet = { rain: 1, wet: 1, wind: null, waterFeatures: true };
+  const more = { weather: wet, lighting: { u_meterOrigin: [0, 0], u_meterStep: [0.5, 0.8] } };
+  const street = (time: number, over: Partial<VisibleAgent> = {}) => {
+    const mover = car(((time % 100) - 1) * 9, 0.13, { inspectionId: 8600, speed: 9, ...over });
+    const frame = { ...more, time } as unknown as Partial<DrawingFrame>;
+    return draw(frameOf([mover], {}, frame));
+  };
+  let shown: Instance[] = [];
+  for (let i = 0; i <= 20; i++) shown = street(100 + i / 20);
+  const [drops, body] = [shown.slice(0, -1), shown.at(-1)!];
+  expect(drops.length).toBeGreaterThan(20);
+  for (const { col, row, flags } of drops) {
+    expect([col, row].map(Number.isInteger)).toEqual([true, true]);
+    expect(flags & Flag.bare).toBeTruthy();
+    // Behind it, and none has gone to its other end.
+    expect(col).toBeLessThan(body.col + body.cols / 2);
+  }
+  expect(body.flags & Flag.bare).toBe(0);
+  // Without a clock nothing is thrown up, nor by whoever is slow.
+  expect(street(0)).toHaveLength(1);
+  for (let i = 0; i <= 20; i++) shown = street(200 + i / 20, { speed: undefined as never });
+  expect(shown).toHaveLength(1);
 });
 
 it('has a locomotive smoke, the way the wind blows', () => {

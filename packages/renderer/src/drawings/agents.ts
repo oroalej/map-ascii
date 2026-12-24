@@ -65,6 +65,7 @@ import {
 } from './glide';
 import { KITE_FORMS, kiteTail, stringMarks } from './kites';
 import { casters, feetUniforms, sunShade } from './shade';
+import { layTrails } from './spray';
 import {
   artStamp,
   craftStamp,
@@ -154,7 +155,10 @@ const CLOUD: readonly Art[] = [
   [['.', 'd']],
 ];
 const WISP: readonly Art[] = [[['.', 'p']], [['~', 'p']], ...CLOUD.slice(2)];
-/** Water off a wheel, as it leaves it and as it falls, s and m/s; and how many a second. */
+/**
+ * Water off a wheel, as it leaves it and as it falls, s and m/s; and how many a second. That is all there
+ * is of it where a screen goes without the tails (spray.ts).
+ */
 const SPRAY = { drops: [':', "'", '.'], color: 0xa9c0d4, rate: 1.8, share: 0.75, reach: 0.3 };
 /**
  * A locomotive's smoke: how many puffs, for how long, s, where along its hood they leave, m, how
@@ -1673,7 +1677,7 @@ function layOut(
       flags = terrain;
       body = false;
       course = undefined;
-      if (agent.speed && kind === 'vehicle' && time) {
+      if (agent.speed && kind === 'vehicle' && time && !frame.weather.waterFeatures) {
         flags = CellBit.vehicle | held('traffic');
         spray(agent, vehicle, x, y, agent.speed);
         flags = terrain;
@@ -1913,6 +1917,16 @@ function layOut(
       !isCarried(agent)
     )
       one(agent);
+
+  if (time && frame.weather.waterFeatures) {
+    // It lies on the ground, under everybody, and beside the road where a puddle was thrown there.
+    long = 0;
+    body = glides = followed = false;
+    below = flat = standing = true;
+    flags = CellBit.vehicle | CellBit.person | held('traffic');
+    layTrails(frame, { lng: lng0, lat: lat0, x: origin[0], y: origin[1], east, south }, mark);
+    below = flat = standing = false;
+  }
 
   // The smoke of what is close enough to have a tailpipe, and of fires in the fields.
   for (let at = 0; at + PUFF_STRIDE <= puffs.length; at += PUFF_STRIDE) {
