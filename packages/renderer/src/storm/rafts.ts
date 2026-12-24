@@ -50,9 +50,9 @@ export const RAFTS = {
   kerb: 0.9,
   lies: [9, 20],
   frees: [14, 30],
-  /** How fast they turn, a turn in so many s, and in how many steps. */
+  /** How fast they turn, a turn in so many s, and in how many steps: in few, most of one changes at once. */
   turn: [70, 130],
-  steps: 24,
+  steps: 96,
   /** How long one takes to gather, and to come apart, s; and how fast a whirlpool draws it in, m/s. */
   grows: 5,
   sucks: 0.5,

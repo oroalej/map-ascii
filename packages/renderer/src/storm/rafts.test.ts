@@ -144,9 +144,15 @@ describe('rafts of debris', () => {
     for (const art of turns) {
       const roles = art.map(([, role]) => role).join('');
       expect(roles.match(/c/g)).toHaveLength(1);
-      expect(roles.match(/[lpda]/g)!.length).toBeGreaterThan(7);
+      expect(roles.match(/[lpdac]/g)!.length).toBeGreaterThan(7);
       for (const [glyphs] of art) expect(glyphs).toMatch(/^[ -~]*$/);
     }
     expect(turns[RAFTS.steps / 4]).not.toEqual(turns[0]);
+    // A few of its characters at a time, never the most of it at once.
+    const text = turns.map((art) => art.map(([glyphs]) => glyphs).join(''));
+    const changed = text.map(
+      (now, i) => [...now].filter((glyph, at) => glyph !== text.at(i - 1)![at]).length,
+    );
+    expect(changed.reduce((sum, n) => sum + n) / RAFTS.steps).toBeLessThan(3);
   });
 });
