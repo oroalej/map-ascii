@@ -2680,7 +2680,7 @@ export class TileLife {
   }
 
   /** Metres a mover has travelled along its line. */
-  private travelled(m: Mover): number {
+  travelled(m: Mover): number {
     const progress = this.along[m.from]! + m.dir * m.d;
     return (m.dir === 1 ? progress : this.lineLength(m.line) - progress) / this.perMeter;
   }
@@ -14592,7 +14592,7 @@ export class LifeWorld {
       cellMeters,
       undefined,
       bounds,
-      !!this.emergencyDispatch,
+      false,
       undefined,
       true,
       groundEvent ? eventGroundBounds(eventScene.ground) : undefined,
