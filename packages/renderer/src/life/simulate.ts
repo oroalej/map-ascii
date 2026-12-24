@@ -382,6 +382,7 @@ import { swingFrom, swingPose, type Swing } from './swing';
 import { steerLength, steerLimits, steerStep, steerStraight } from './lane-steer';
 import {
   bendAt,
+  bendClears,
   bendSlope,
   giveRoom,
   laneBend,
@@ -692,6 +693,13 @@ const carryLength = (delta: number, room: number) =>
     LANE_BEND.handoffMaxM,
     Math.max(LANE_BEND.smoothM, (1.5 * Math.abs(delta)) / LANE_BEND.handoff),
   );
+
+/** Where even that touches something, it gets shorter by this until it is this steep. */
+const CARRY = { shorter: 0.8, slope: 0.4 } as const;
+
+/** What is left of a carried bend `u` of its length on: `carry` at first, and at a slope of `run`. */
+const easedCarry = (carry: number, run: number, u: number) =>
+  (carry * (1 + 2 * u) + run * u) * (1 - u) ** 2;
 
 /** Where a road turns: the two legs that meet there, tile units, and the way the road takes. */
 type RoadTurn = {
@@ -2507,6 +2515,7 @@ export class TileLife {
     if (terrain === this.laneTerrain) return;
     this.laneTerrain = terrain;
     this.laneBends.clear();
+    this.carries.clear();
     this.sweeps.clear();
     this.oncoming.reground();
     this.narrows?.reground();
@@ -2746,9 +2755,69 @@ export class TileLife {
       const run = (theirs ? bendSlope(theirs, there) : 0) - (own ? bendSlope(own, at) : 0);
       // Away from the vertex, whichever way that is.
       out.run = ahead ? -run : run;
-      out.length = carryLength(out.carry, length);
+      out.length = this.carriedOver(m, line, dir, turn, ahead, lane, own, carryLength(out.carry, length)); // prettier-ignore
     }
     return out;
+  }
+
+  /** How far bends are carried on by line, craft and lane, then by the turn they come from, m. */
+  private readonly carries = new Map<number, Map<number, number>>();
+  /**
+   * The length over which a line eases off its neighbour's bend (`joined`): as gentle as `gentlest`,
+   * m, unless that runs into something beside the road there and a shorter one doesn't.
+   */
+  private carriedOver(
+    m: Mover,
+    line: number,
+    dir: 1 | -1,
+    turn: RoadTurn,
+    ahead: boolean,
+    lane: number,
+    own: Float32Array | undefined,
+    gentlest: number,
+  ): number {
+    const vehicle = m.vehicle!,
+      lanes = (l: number) => (VEHICLES[vehicle].curb ? 1 : this.directionalLanes(l).count),
+      other = ahead ? turn.outLine : turn.inLine,
+      index = (l: number) =>
+        Math.min(lanes(l) - 1, Math.floor((m.chosenLane ?? m.lane) * lanes(l)));
+    const key =
+      ((line * 2 + (dir === 1 ? 1 : 0)) * VEHICLE_KINDS.length + VEHICLE_KINDS.indexOf(vehicle)) *
+        8 +
+      index(line);
+    let known = this.carries.get(key);
+    if (!known) this.carries.set(key, (known = new Map<number, number>()));
+    const from = (turn.id * 8 + index(other)) * 2 + Number(ahead);
+    let length = known.get(from);
+    if (length !== undefined) return length;
+    const { carry, run } = this.joined,
+      total = this.lineLength(line) / this.perMeter,
+      spec = this.laneSpec(vehicle, line, dir, m.chosenLane ?? m.lane);
+    /** On how much of the way, m, it would touch something. */
+    const touches = (over: number) => {
+      const bend = Float32Array.from({ length: Math.floor(total) + 1 }, (_, i) => {
+        const u = (ahead ? total - i : i - turn.entry) / over;
+        return (
+          (own ? bendAt(own, i) : 0) + (u >= 1 ? 0 : easedCarry(carry, run * over, Math.max(0, u)))
+        );
+      });
+      const from = ahead ? total - gentlest : turn.entry;
+      let sum = 0;
+      for (let s = from; s <= from + gentlest; s++)
+        if (!bendClears({ ...spec, base: lane }, bend, this.laneTerrain!, s, s)) sum++;
+      return sum;
+    };
+    length = gentlest;
+    const steepest = (1.5 * Math.abs(carry)) / CARRY.slope;
+    let least = touches(gentlest);
+    for (let over = gentlest * CARRY.shorter; least && over >= steepest; over *= CARRY.shorter) {
+      const sum = touches(over);
+      if (sum >= least) continue;
+      least = sum;
+      length = over;
+    }
+    known.set(from, length);
+    return length;
   }
 
   /**
@@ -2776,7 +2845,7 @@ export class TileLife {
       const { carry, run: slope, length } = this.joined;
       if (!length || distance >= length) return;
       const u = Math.max(0, distance) / length;
-      at += carry * (1 + 2 * u) * (1 - u) ** 2 + slope * length * u * (1 - u) ** 2;
+      at += easedCarry(carry, slope * length, u);
       run += way * ((carry * 6 * u * (u - 1)) / length + slope * (1 - u) * (1 - 3 * u));
     };
     if (next !== undefined && next >= 0) {
@@ -7565,10 +7634,13 @@ export class TileLife {
       )
         gap = Math.min(gap, separation - envelope(i).length - envelope(j).length);
       if (
-        m.roadShift !== undefined ||
-        leader.roadShift !== undefined ||
-        m.latYaw ||
-        leader.latYaw
+        (m.roadShift !== undefined ||
+          leader.roadShift !== undefined ||
+          m.latYaw ||
+          leader.latYaw) &&
+        // Only where they are close and head the same way: round a corner it says nothing.
+        gap < FOLLOW.footprint.near &&
+        m.hx * leader.hx + m.hy * leader.hy > FOLLOW.footprint.along
       ) {
         // Offset turns compress centreline progress. Leave room behind the actual rear
         // footprint so a following vehicle cannot pin a terrain recovery against its curb.

@@ -149,6 +149,8 @@ export const FOLLOW = {
   lateralPad: 0.3,
   /** Where a lane moves sideways, following compares lanes this far ahead too, m. */
   laneAheadM: 10,
+  /** Nearer than this, m, and so much along (cosine), the gap goes by how two really stand. */
+  footprint: { near: 15, along: 0.94 },
 } as const;
 /** Road cruising factors; wet following targets leave the physical safety gap unchanged. */
 export const DRIVE = {
