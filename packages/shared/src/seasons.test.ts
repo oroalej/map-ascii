@@ -12,7 +12,6 @@ import {
   seasonMoment,
   validMonthDay,
   type RuntimeSeasonShow,
-  type SeasonConfig,
   type SeasonWindow,
 } from './seasons';
 
@@ -63,7 +62,7 @@ describe('annual season calendars', () => {
   it('takes the moment of the season under way, else of the next one to come', () => {
     const season = (id: string) => cityPack.life.seasons.find((s) => s.id === id)!;
     const on = (id: string, [year, month, day]: readonly [number, number, number]) => {
-      const shown = seasonMoment(season(id) as SeasonConfig, epochDay(year, month, day))!;
+      const shown = seasonMoment(season(id), epochDay(year, month, day))!;
       return new Date(shown * 86_400_000).toISOString().slice(0, 10);
     };
     for (const [id, now, day] of [
