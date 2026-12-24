@@ -251,6 +251,36 @@ describe('a narrow that comes and goes', () => {
     expect(world.narrows.get('nothing')).toBeUndefined();
   });
 
+  it('is no trap by the edge of what moves, neither while the view ends near by nor when it is back', () => {
+    const { world, life } = street({ width: 7, ends: [-290, 290] });
+    const [all, near] = [view(-290, 200), view(-290, -105)];
+    world.updateView(all);
+    world.narrows.set('test', [inTheWay()]);
+    stepStreet(world);
+    // From 100 m out of view on, 5 m before the middle, everyone stands still.
+    const stuck = driver(life, 'car', -2, 1),
+      across = driver(life, 'jeepney', 40, -1),
+      queue = [-50, -65].map((at) => driver(life, 'car', at, 1));
+    life.movers.push(stuck, across, ...queue);
+    world.updateView(near);
+    for (let i = 0; i < 20 * 12; i++) stepStreet(world, 1 / 12, near.bounds);
+    expect(placeOf(life, across).x).toBeCloseTo(40);
+    expect(life.movers).toEqual([across]);
+    // Someone is in there as the visitor comes back.
+    const next = driver(life, 'car', -35, 1);
+    life.movers.push(next);
+    for (let i = 0; i < 20 * 12 && placeOf(life, next).x < -12; i++)
+      stepStreet(world, 1 / 12, near.bounds);
+    expect(life.narrows!.inside(next)).toBe(true);
+    world.updateView(all);
+    for (let i = 0; i < 30 * 12; i++) {
+      stepStreet(world, 1 / 12, all.bounds);
+      expect(life.movers.filter((m) => life.narrows!.inside(m)).length).toBeLessThan(2);
+    }
+    expect(placeOf(life, next).x).toBeGreaterThan(22);
+    expect(placeOf(life, across).x).toBeLessThan(-22);
+  });
+
   it('stays while the tiles change under it, and so does everyone by it', () => {
     const { world } = street({});
     world.updateView(view(-200, 200));

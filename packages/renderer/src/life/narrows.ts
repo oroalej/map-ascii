@@ -75,7 +75,10 @@ export const NARROWS = {
   turns: { least: 8, most: 25 },
   /** A street is the one meant if its center line runs this near, m, and so much the same way (cosine). */
   match: { metres: 2, heading: 0.966 },
-  /** So far before a stop, m, a vehicle looks out for whose turn it is, and is reckoned with. */
+  /**
+   * So far before a stop, m, a vehicle looks out for whose turn it is, and is reckoned with. So near
+   * a stop, before or after, no vehicle stays that is in the way without showing.
+   */
   look: 60,
   /** A turn ends early once nobody of that way is this near the stop, m, and someone waits opposite. */
   gap: 30,
@@ -192,6 +195,8 @@ export type NarrowWorld = {
   /** Whether vehicles show at all now, and whether this one is among those out and about. */
   shown: boolean;
   out(life: TileLife, m: Mover): boolean;
+  /** Whether whoever is where it is moves now: far out of view everyone stands still. */
+  moves(life: TileLife, m: Mover): boolean;
   /** Whether a body, in tile metres, is out of everyone's sight. */
   unseen(life: TileLife, body: Body): boolean;
   /** Take a vehicle that nobody sees off the street, unless something keeps it there. */
@@ -1002,7 +1007,10 @@ export class Narrows {
     for (const { m } of [...inside[0], ...inside[1]]) world.drop(site.life, m);
   }
 
-  /** Where all vehicles by it are, nearest its middle first. With `all`, even those not out now. */
+  /**
+   * Where all vehicles by it are, nearest its middle first. With `all`, even those not out now or
+   * too far out of view to move. Else some of these go, as nobody sees them.
+   */
   private survey(site: Site, { stops }: Shape, world: NarrowWorld, all = false): Traffic {
     const { life, line, sign } = site,
       { perMeter: pm } = life;
@@ -1032,9 +1040,13 @@ export class Narrows {
         ahead >= -NARROWS.past ? 'coming' : t - half < stops[1 - way]! ? 'inside' : 'past';
       if (where === 'coming' && ahead > NARROWS.look) continue;
       if (!world.owns(life, m)) continue;
-      if (!all && !world.out(life, m)) {
-        // One that shows again later might then face someone in there.
-        if (where === 'inside' && world.shown) hidden.push(m);
+      const out = all || world.out(life, m);
+      if (!out || (!all && !world.moves(life, m))) {
+        // In there it might face someone once it moves again. One that isn't out at all goes from
+        // near the stops too: whoever is behind it would stand there for no reason to be seen.
+        const near =
+          m.line === line && (where !== 'past' || t - half < stops[1 - way]! + NARROWS.look);
+        if (world.shown && (where === 'inside' || (!out && near))) hidden.push(m);
         continue;
       }
       traffic[where][way].push({ m, t, half, v, ahead });

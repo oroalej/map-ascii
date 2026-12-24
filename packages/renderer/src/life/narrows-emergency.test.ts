@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { EmergencyTarget } from '@atlas/shared';
+import { activityLevels } from './config';
 import { EMERGENCY, type EmergencyState } from './emergency';
 import { NARROWS } from './narrows';
 import { hashString } from './random';
 import type { Mover, TileLife } from './simulate';
+import { emergencyConfig, emergencyFixture } from './testing/emergency';
 import {
   driver,
   inTheWay,
@@ -70,6 +72,30 @@ describe('a fire truck called to a house by a dug-up lane', () => {
     truck.emergency = { ...truck.emergency!, phase: 'onscene' };
     for (let t = 0; t < 40 && placeOf(life, other).x > -stops[0]; t += 0.05) stepStreet(world);
     expect(placeOf(life, other).x).toBeLessThanOrEqual(-stops[0]);
+  });
+});
+
+describe('a vehicle that is not out at this hour', () => {
+  it.each([
+    ['before', -42],
+    ['after', 34],
+  ] as const)('closes a dug-up lane to nobody from just %s it', (_, at) => {
+    const { world, life, center } = street([-290, 290]);
+    // With emergency crews about, everyone takes their place in the street, seen or not.
+    world.configureEmergency({ ...emergencyConfig }, emergencyFixture().data);
+    world.visible(18, { ...activityLevels(1), vehicle: 0.7 }, center);
+    world.narrows.set('test', [pit]);
+    stepStreet(world);
+    const [hidden, further] = [at, 200].map((x) => driver(life, 'jeepney', x, 1, 8, { rank: 0.9 })),
+      out = [-60, 65].map((x) => driver(life, 'car', x, x < 0 ? 1 : -1));
+    life.movers.push(hidden!, further!, ...out);
+    const past = Math.max(...world.narrows.get('pit')!.stops),
+      waits = () => out.filter((m) => m.dir * placeOf(life, m).x < past);
+    for (let i = 0; i < 40 * 10 && waits().length; i++) stepStreet(world, 0.1);
+    expect(waits()).toEqual([]);
+    // Only where someone has to get by.
+    expect(life.movers).not.toContain(hidden);
+    expect(life.movers).toContain(further);
   });
 });
 
