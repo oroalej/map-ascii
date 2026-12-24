@@ -475,7 +475,11 @@ it('asks for nothing in the ground shader that it is not given', () => {
 });
 
 it('tells the ground, the marks and the far lines how high the flood stands, or that there is none', () => {
-  const flood = { level: 0.75, lowlands: [{ at: [100, 200] as [number, number], radius: 300 }] };
+  const flood = {
+    level: 0.75,
+    lowlands: [{ at: [100, 200] as [number, number], radius: 300 }],
+    mire: { peak: 0.9, age: 40 },
+  };
   // The first uniforms each program is given are what it asks for once a frame.
   const given = (zoom: number, over: Partial<DrawingFrame> = {}) => {
     vi.mocked(setChangedUniforms).mockClear();
@@ -491,17 +495,18 @@ it('tells the ground, the marks and the far lines how high the flood stands, or 
     const flooded = given(zoom, { weather });
     expect(flooded).toHaveLength(times);
     for (const [, values] of flooded) {
-      expect(values).toMatchObject({ u_flood: 0.75, u_lowlandCount: 1 });
+      expect(values).toMatchObject({ u_flood: 0.75, u_mire: [0.9, 40], u_lowlandCount: 1 });
       expect((values.u_lowlands as number[]).slice(0, 4)).toEqual([100, 200, 300, 0]);
       expect(values).toMatchObject({ u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] });
     }
-    for (const [, values] of given(zoom)) expect(values).toMatchObject({ u_flood: 0 });
+    for (const [, values] of given(zoom))
+      expect(values).toMatchObject({ u_flood: 0, u_mire: [0, 0] });
   }
 });
 
 it('looks up the depth of a flood once for each character', () => {
   for (const source of [groundFragment, markFragment, farFragment])
-    expect(source.match(/(?<!float )floodAt\(/g)).toHaveLength(1);
+    expect(source.match(/(?<!vec2 )floodAt\(/g)).toHaveLength(1);
   for (const source of [groundFragment, markFragment])
     expect(source.match(/(?<!float )floodOn\(/g)).toHaveLength(1);
 });

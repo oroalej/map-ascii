@@ -39,6 +39,39 @@ describe('the water in the low streets', () => {
     waters.step(3600, dry);
     expect(waters.flood).toBeUndefined();
   });
+  it('leaves mud for some minutes, that new rain washes off', () => {
+    const waters = new Waters(anchor, undefined);
+    run(waters, storm, 1);
+    expect(waters.mire).toEqual({ peak: 1, age: 0 });
+    run(waters, dry, 270);
+    expect(waters.flood).toBeUndefined();
+    expect(waters.mire!.peak).toBe(1);
+    // It counts from the first step down.
+    expect(waters.mire!.age).toBeGreaterThan(260);
+    // The shaders are told of it, though there is no water.
+    const view = waters.view([2 ** 19 / 10, 2 ** 19 / 16, 0, 0], [100, 100])!;
+    expect(view).toMatchObject({ level: 0, mire: waters.mire });
+    run(waters, dry, 300);
+    expect(waters.mire).toBeDefined();
+    run(waters, dry, 200);
+    expect(waters.mire).toBeUndefined();
+    expect(waters.view([2 ** 19 / 10, 2 ** 19 / 16, 0, 0], [100, 100])).toBeUndefined();
+
+    run(waters, storm, 160);
+    run(waters, dry, 370);
+    expect(waters.mire).toBeDefined();
+    // A hard shower, too short for any water to stand.
+    run(waters, { ...dry, rain: 1 }, 70);
+    expect(waters.mire).toBeUndefined();
+  });
+  it('lies there for whoever opens the map a while after the rain', () => {
+    const after = { ...dry, ago: (s: number) => (s > 400 && s < 1000 ? 1 : 0) };
+    const waters = new Waters(anchor, undefined);
+    expect(run(waters, after, 1)).toBe(0);
+    expect(waters.mire!.peak).toBe(1);
+    expect(waters.mire!.age).toBeGreaterThan(380);
+    expect(waters.mire!.age).toBeLessThan(420);
+  });
   it('tells only when it is another height', () => {
     const waters = new Waters(anchor, undefined);
     expect(waters.step(1, storm)).toBe(true);

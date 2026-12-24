@@ -16,6 +16,7 @@ import { FixturePart as Part } from '../../life/fixtures';
 import { FLOOD, floodGlsl } from '../../life/flood';
 import { HEAP, RAKE } from '../../life/sweep';
 import { gustGlsl } from '../../life/gusts';
+import { mireGlsl } from '../../life/mire';
 import { BANKS, mistGlsl } from '../../life/mist';
 import { patchGlsl } from '../../life/patches';
 import { PALAY_STRIP } from '../../life/palay';
@@ -31,6 +32,7 @@ import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { flagGlsl } from './flags';
+import { COVERED, miryGlsl } from './mire';
 
 /** What open ground is made of; 0 is left to the ground's own characters (shaders/ascii.ts). */
 export const Ground = {
@@ -143,15 +145,18 @@ vec3 quiet(vec3 ink, float gain) { return moonlit(ink * clamp(light * gain, 0.35
 vec3 clear(vec3 ink) { return ink * clamp(0.35 + light * 1.8, 0.45, 1.1); }
 `;
 
-/** The water in the streets, over `placeGlsl`. */
-const floodedGlsl = /* glsl */ `${wetGlsl}// How deep the water stands here, m, d px inside a street or outside: the ground is higher there.
+/** The water in the streets, and the mud it leaves, over `placeGlsl`. */
+const floodedGlsl = /* glsl */ `${wetGlsl}${mireGlsl}// How deep the water stands here, m, d px inside a street or outside: the ground is higher there.
 // Rivers and fields have their own.
 float under = -1.0;            // how deep it would be on the street
+float stood = -1.0;            // and how deep it was here at its highest
 float floodOn(vec2 at, int made, float d) {
-  if (u_flood <= 0.0 || (d <= 0.0 && (made == ${Ground.water} || made == ${Ground.field}))) return -1.0;
-  under = floodAt(metersAt(at));
+  if ((u_flood <= 0.0 && u_mire.x <= 0.0) || (d <= 0.0 && (made == ${Ground.water} || made == ${Ground.field}))) return -1.0;
+  vec2 deep = floodAt(metersAt(at));
+  under = deep.x;
   // The strips know no farther than u_outside how far the street is.
   float kerb = made == ${Ground.street} ? 0.0 : clamp(-d / min(0.6 * u_perMeter, ${SCENE - 0.5} * u_outside), 0.0, 1.0);
+  stood = deep.y - ${float(FLOOD.kerb)} * kerb;
   return under - ${float(FLOOD.kerb)} * kerb;
 }
 `;
@@ -183,7 +188,7 @@ uniform float u_wet;
 uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${siltGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl(BANKS)}
+${miryGlsl}${siltGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl(BANKS)}
 // Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
@@ -364,6 +369,9 @@ void main() {
   bool band = u_box.x > ${float(BAND)} * u_perMeter;
   // Fewer where a street is a band, which they would cut to pieces.
   float puddle = -1.0, flood = floodOn(mid, made, d);
+  // How much deeper it was a character on.
+  vec2 slope = vec2(dFdx(stood), dFdy(stood));
+  vec2 across = vec2(1.0, 0.0);
   if (flood <= 0.0 && paved && u_wet > 0.0) {
     // Under a little cloud it stands higher, or a round between two hollows would stay dry.
     float soaked = soakedAt(mid), wet = max(u_wet, soaked);
@@ -373,13 +381,16 @@ void main() {
     // Too small for two kerbs: a street is a band, the lighter the larger it is.
     if (d > -0.2 * u_box.x && puddle <= 0.0 && flood <= 0.0) {
       float rank = clamp(floor(strip(mid).a * 4.0 - 0.5), 0.0, 3.0);
-      put(':', max(quiet(vec3(0.62, 0.68, 0.8), 4.0), 0.34) * (0.76 + 0.14 * rank), seen);
+      vec3 mud;
+      int part = u_mire.x > 0.0 ? miryBand(stood, d, cellHash(site() + 311), mud) : -1;
+      put(part < 0 ? ':' : part, max(quiet(part < 0 ? vec3(0.62, 0.68, 0.8) : mud, 4.0), part < 0 ? 0.34 : 0.0) * (0.76 + 0.14 * rank), seen);
       return;
     }
   } else if (d > -1.5 * u_box.y) {
     vec2 r = vec2(0.6 * u_box.x, 0.0);
     vec2 n = vec2(inside(mid + r) - inside(mid - r), inside(mid + r.yx) - inside(mid - r.yx));
     n /= max(length(n), 0.001);
+    across = n;
     glyph = stroke(d, n);
     if (glyph >= 0) {
       // Under water it is dimmer, but still says where the street is.
@@ -437,6 +448,7 @@ void main() {
     }
   }
   glyph = flood > 0.0 ? muddy(flood, d > 0.0 || made == ${Ground.street}, band, at, dice, ink) : -1;
+  if (glyph < 0 && u_mire.x > 0.0 && !(d <= 0.0 && made == ${Ground.water})) glyph = miry(stood, slope, d > 0.0 || made == ${Ground.street}, d, across, cellHash(at + 311), patchy, ink);
   if (glyph >= 0) {
     blades = false;
   } else if (puddle > 0.0) {
@@ -795,6 +807,8 @@ void draw(vec2 mid) {
   float d = inside(mid);
   // Nor is there of what is painted or lies on it, under water.
   if ((shape <= ${RoadShape.arrow} || shape == ${Mark.path}) && floodOn(mid, made, d) > ${float(UNDER.covers)}) discard;
+  // Mud covers it where it is thick.
+  if (stood > 0.0 && mireAt(stood).x > mix(${COVERED.map(float).join(', ')}, float(cellHash(site()) & 255u) / 255.0)) discard;
   vec2 a = v_ends.xy, b = v_ends.zw;
   float span = length(b - a), meters = u_box.x / u_perMeter;
   vec2 dir = span > 0.0 ? (b - a) / span : vec2(1.0, 0.0), n = vec2(-dir.y, dir.x);
@@ -1001,7 +1015,7 @@ void main() {
   bool wide = u_flood > 0.0 && steep && abs(off) < 1.5 * abs(n.x) * u_box.x;
   if ((glyph < 0 && !wide) || sparked(seen)) discard;
   vec3 ink = v_rank == ${RoadRank.major} ? vec3(1.0, 0.8, 0.38) : v_rank == ${RoadRank.mid} ? vec3(0.9, 0.92, 1.0) : vec3(0.5, 0.55, 0.68);
-  if (floodAt(metersAt(mid)) > ${float(UNDER.line)}) {
+  if (floodAt(metersAt(mid)).x > ${float(UNDER.line)}) {
     glyph = '~';
     ink = ${MUD.line};
   } else if (glyph < 0) discard;

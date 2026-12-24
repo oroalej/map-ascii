@@ -55,7 +55,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'flood' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'flood' | 'mud' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -83,6 +83,7 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     WILD.some(([what]) => entry.id === `info:${what}`) ||
     entry.id === 'info:puddles' ||
     entry.id === 'info:flood' ||
+    entry.id === 'info:mud' ||
     entry.id === 'info:fireflies' ||
     entry.id === 'info:servings' ||
     entry.id === 'info:mist' ||
@@ -220,6 +221,8 @@ const CROPS = [
 const PUDDLE = '#7394b3';
 /** The muddy water of a flood there, where it is not deep. */
 const FLOOD = '#cca878';
+/** The mud that it leaves, before that has dried. */
+const MUD = '#9c6a44';
 /** The leaves of a branch that a storm broke off (drawings/branch.ts). */
 const LEAVES = '#7fc24b';
 /** Fireflies, as they are drawn (touch/fireflies.ts). */
@@ -564,6 +567,14 @@ export function legendEntries(
       label: 'Flooded streets (simulated)',
       glyphs: '~~-~',
       color: FLOOD,
+    });
+  if (inView && has('mud'))
+    simulated({
+      id: 'info:mud',
+      classes: [],
+      label: 'Mud after the flood (simulated)',
+      glyphs: '%:;%',
+      color: MUD,
     });
   if (inView && has('mist'))
     simulated({

@@ -3,6 +3,7 @@
  * like whatever answers a click (touch/touches.ts) and simulated by nobody. Each sight keeps count of
  * its own things, and says at every frame what of them is to be drawn.
  */
+import type { LifeGeometry } from '../life/geometry';
 import type { LngLatBounds } from '../life/procession';
 import type { Meters, skyAnchor } from '../life/sky';
 import type { WindNow } from '../life/wind';
@@ -10,6 +11,7 @@ import type { StreetTile } from '../power/block';
 import type { Outage } from '../power/outage';
 import type { LiveTouch } from '../touch/touches';
 
+export type WideStreets = StreetTile & { life: Pick<LifeGeometry, 'widths'> };
 /** What the map is like in this frame, for whatever a storm shows there. */
 export type SightScene = {
   /** `performance.now()`, ms; Life's clock, s; and how long the last frame was ago, s. */
@@ -30,8 +32,8 @@ export type SightScene = {
   wind: WindNow | null;
   gustOffset: Meters;
   anchor: ReturnType<typeof skyAnchor>;
-  /** The streets of the whole window. */
-  streets: () => readonly StreetTile[];
+  /** The streets of the whole window, and how wide they are. */
+  streets: () => readonly WideStreets[];
   /** The block that has no power, if one hasn't. */
   outage?: Outage | undefined;
 };
