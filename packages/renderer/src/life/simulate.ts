@@ -11564,6 +11564,8 @@ export type VisibleAgent = {
   hails?: true;
   /** One of a crew at work on the street: what they do there, and what a flagger shows. */
   work?: StreetWork;
+  /** Whoever directs traffic has a lit wand in the dark. */
+  wand?: true;
   /** What lies or stands about where the street is dug up, with `prop: 'works'`. */
   works?: WorksThing;
   /** Whoever and whatever belongs to a construction site. */

@@ -19,6 +19,7 @@ export const SCENE_PROFILES: readonly DialogueProfile[] = [
   'heave',
   'rescue',
   'power',
+  'junction',
   'noticed',
 ];
 export const LOOK_ANCHORS: readonly DialogueAnchor[] = [
