@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { packAgents, unpackAgents } from './agent-frame';
 import { FLASH, flashLit } from './lamps';
-import { endFlash, flashOf, OVERTAKING, OvertakingMoods, type Asked } from './overtaking-moods';
+import { flashOf, OVERTAKING, OvertakingMoods, type Asked } from './overtaking-moods';
 import type { Mover } from './simulate';
 import {
   driver,

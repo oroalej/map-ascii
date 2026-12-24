@@ -105,8 +105,7 @@ describe('parking through the day', () => {
       ];
       if (streets) b.line(across, LifeLine.roadMinor, width, 1);
       // A row across the street, a little further along it each time.
-      for (let i = 0; i < 40; i++)
-        b.spot({ x: 200 + i * 90, y: y + (i / 4 - 5) * perMeter }, 1, 0);
+      for (let i = 0; i < 40; i++) b.spot({ x: 200 + i * 90, y: y + (i / 4 - 5) * perMeter }, 1, 0);
       return new TileLife(tile, b.finish(), 5).parked;
     };
     const reach = (p: Parked) =>
