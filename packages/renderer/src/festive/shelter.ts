@@ -21,12 +21,24 @@ export const yields = (n: number, tag: number, far: number) =>
 const DOT = 1.6;
 /** Drawn by hand where the map's own is too small to be round (weather.ts has the same for a crowd). */
 const ROUND = ['/##\\', '\\##/'];
-/** One umbrella, `n` for its color, with its middle at a place, m: under a storm's sky they are the brightest of all. */
-export function brolly(stage: Stage, n: number, x: number, y: number, night: number, on = 0) {
+/**
+ * One umbrella, `n` for its color, with its middle at a place, m: under a storm's sky they are the brightest
+ * of all. `lamp`: the color of a light carried under it, which comes through it by night.
+ */
+export function brolly(
+  stage: Stage,
+  n: number,
+  x: number,
+  y: number,
+  night: number,
+  on = 0,
+  lamp = 0,
+) {
   const scale = scaleOf(stage);
   const rule = on | On.lit;
   if (scale < 2) return umbrella(stage, n, x, y, scale, night < 0.3 ? rule : on);
-  const paint = dimmed(UMBRELLAS[Math.floor(stage.dice(n, 26) * 8)]!, night < 0.3 ? 0 : 0.12);
+  const own = dimmed(UMBRELLAS[Math.floor(stage.dice(n, 26) * 8)]!, night < 0.3 ? 0 : 0.12);
+  const paint = lamp && night > 0.3 ? mix(own, lamp, 0.4) : own;
   const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
   stage.whole(x, y, () => {
     if (stage.wide >= DOT) stage.set(col, row, 'O', paint, rule);
