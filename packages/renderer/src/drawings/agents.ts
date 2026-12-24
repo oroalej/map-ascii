@@ -97,7 +97,7 @@ import {
 } from './stamps';
 import { marksDrawn } from './streets';
 import { CREW, WORK, WORKS_TALL, worksStamp } from './works';
-import { deepIn, lapsOver, ripplesOf, wades, WADING, wakeOf, type Ripple } from './wading';
+import { deepIn, wades, WADING, Wash, type Ripple } from './wading';
 
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
@@ -514,6 +514,8 @@ function forget() {
   for (const known of [rests, courses])
     for (const [id, { frame }] of known) if (frame < frames - 256) known.delete(id);
 }
+/** What all who go through the flood have stirred up in it. */
+const wash = new Wash();
 /** Something of an agent's own that never changes, 0-1: `tag` says what it is for. */
 const ownOf = (id: number | undefined, tag: number) => (id === undefined ? 0 : sample(id, tag, 11));
 
@@ -766,9 +768,8 @@ function layOut(
     alarmed = false,
     /** The one the visitor carries, while they are laid out. */
     aloft: CarriedLook | undefined,
-    /** Whether somebody is laid out only for their size, and how many marks the flood has so far. */
+    /** Whether somebody is laid out only for their size. */
     measured = false,
-    stirred = 0,
     /** What the next drawing casts a shadow as (shade.ts), if it does. */
     casting: Casting | undefined;
 
@@ -1175,31 +1176,33 @@ function layOut(
     time && frame.flooded && !measured && !aloft
       ? deepIn(frame.flooded(lng, lat), kind === 'vehicle' || speed !== undefined)
       : 0;
-  /** What somebody at a place does to the water round them. */
-  const stir = (marks: readonly Ripple[], x: number, y: number, glows = false) => {
-    stirred += marks.length;
-    if (stirred > WADING.most) return;
+  /** Marks on the water round somebody at a place, under everyone. */
+  const float = (marks: readonly Ripple[], x: number, y: number, glows = false) => {
     const before = flags;
+    below = true;
     for (const { glyph, across, down, color } of marks)
       mark(glyph, x + across * box[0], y + down * box[1], color, glows);
+    below = false;
     flags = before;
   };
-  /** The rings round the legs of whoever is drawn as the one instance `at`, if they show. */
+  /** The way it looks, a meter long, m east and south. */
+  const looks = () => [fx * metersPerPx, fy * metersPerPx] as const;
+  /** The water round the legs of whoever is drawn there as the one instance `at`, if that shows. */
   const ripple = (
     agent: VisibleAgent,
+    id: number | undefined,
     at: number,
     x: number,
     y: number,
-    own: number,
     flap: number,
   ) => {
-    if (size > WADING.whole || at >= count || agent.aboard || !wades(depthOf(agent))) return;
-    const walks = restOf(agent, time) < WAITS;
-    const steps = { heading: heading(), own, time, ...(walks && { flap }) };
-    // They open over the kerb as well.
-    flags |= CellBit.vehicle;
-    stir(ripplesOf(drawn[at]!, steps), x, y);
-    flags &= ~CellBit.vehicle;
+    if (size > WADING.whole || at >= count || id === undefined || agent.aboard) return;
+    const deep = depthOf(agent);
+    if (!wades(deep)) return;
+    const [ax, ay] = pxOf(agent.lng, agent.lat);
+    const place = { lng: agent.lng + (x - ax) / east, lat: agent.lat + (y - ay) / south };
+    const walks = agent.speed === undefined ? restOf(agent, time) < WAITS : agent.speed > 0;
+    wash.treads({ id, ...place, deep, ahead: looks() }, drawn[at]!, walks ? flap : undefined, ownOf(id, 27)); // prettier-ignore
   };
   const people = (agent: VisibleAgent, x: number, y: number, beside = false) => {
     flags |= Flag.whole;
@@ -1232,7 +1235,7 @@ function layOut(
       fishes = agent.fishes;
       const [who, first] = [whoIs(agent, look, i), count];
       person(look, px, py, who, rest, agent.stroke, false, handOf(agent), agent.work);
-      ripple(agent, first, px, py, ownOf(who, 27), look.flap);
+      ripple(agent, who, first, px, py, look.flap);
     });
     hatAt = braced = fishes = undefined;
   };
@@ -1436,7 +1439,7 @@ function layOut(
     casting = { height: TALL[name] };
     figure(pose, step, x, y, paint, accent, pose === name ? 0 : left, crown);
     eyes = undefined;
-    ripple(agent, first, x, y, own, flap);
+    ripple(agent, id, first, x, y, flap);
     if (shake === undefined) return;
     // The rain flies off to one side and then the other.
     for (let i = 0; i < 4; i++) {
@@ -1845,33 +1848,16 @@ function layOut(
       mark(drop, x - fx * back + rx * out, y - fy * back + ry * out, SPRAY.color);
     }
   };
-  /** Its bow wave and its wake in the flood, and the water over the edges of its drawing, the instance `at`. */
-  const wade = (
-    agent: VisibleAgent,
-    name: CraftType,
-    deep: number,
-    at: number,
-    x: number,
-    y: number,
-  ) => {
-    const { length, width } = agent.rescue
-      ? hullOf(Math.atan2(fy, fx), [wide, tall])
-      : VEHICLES[name];
-    const own = ownOf(idOf(agent), 23);
-    const goes = !agent.parked && restOf(agent, time) < HALT;
-    const speed = agent.speed ?? (goes ? WADING.unknown : 0);
+  /** What it does to the flood it goes or stands in. */
+  const wade = (agent: VisibleAgent, name: CraftType, deep: number, x: number, y: number) => {
+    const id = idOf(agent);
+    const { lng, lat, lamps } = agent;
+    const hull = agent.rescue ? hullOf(Math.atan2(fy, fx), [wide, tall]) : VEHICLES[name];
+    if (size <= WADING.hint && id !== undefined)
+      float(wash.drives({ id, lng, lat, deep, ahead: looks() }, hull, size > WADING.whole), x, y);
+    if (lamps?.kind !== 'hazard' || !lamps.on) return;
     const [ahead, right] = [[fx / box[0], fy / box[1]] as const, [rx / box[0], ry / box[1]] as const]; // prettier-ignore
-    stir(wakeOf({ length, width, speed, deep, own, time }, ahead, right, size), x, y);
-    const { lamps } = agent;
-    if (lamps?.kind === 'hazard' && lamps.on)
-      stir(hazardGlints(VEHICLES[name], ahead, right, { size, night: frame.daylight < 0.5, time }), x, y, true); // prettier-ignore
-    // No water gets into a boat.
-    if (size > WADING.whole || at >= count || agent.rescue) return;
-    // It takes the place of the vehicle's own characters, wherever those have been put.
-    body = true;
-    const over = lapsOver(drawn[at]!, deep, Math.floor(own * 2 ** 31), time);
-    stir(over, ...(glides ? ([x, y] as const) : centerOf(at)));
-    body = false;
+    float(hazardGlints(VEHICLES[name], ahead, right, { size, night: frame.daylight < 0.5, time }), x, y, true); // prettier-ignore
   };
   /** The smoke a locomotive leaves over its train, which the wind takes with it. */
   const plume = (agent: VisibleAgent) => {
@@ -2063,7 +2049,7 @@ function layOut(
       if (kind === 'vehicle' && time) {
         const deep = depthOf(agent);
         flags = CellBit.vehicle | held('traffic') | (flags & Flag.still);
-        if (wades(deep)) wade(agent, vehicle, deep, before, x, y);
+        if (wades(deep)) wade(agent, vehicle, deep, x, y);
         else if (agent.speed) spray(agent, vehicle, x, y, agent.speed);
         flags = terrain;
       }
@@ -2290,6 +2276,25 @@ function layOut(
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   forget();
   taken.fill(0);
+  if (time && frame.flooded) {
+    wash.begin(time, {
+      degrees: [1 / (east * metersPerPx), 1 / (south * metersPerPx)],
+      cell: [box[0] * metersPerPx, box[1] * metersPerPx],
+    });
+    // First, so that whatever goes, stands or floats there is over them.
+    glides = gliding && GLIDES.touches;
+    below = true;
+    const { flooded } = frame;
+    wash.each((glyph, lng, lat, color) => {
+      // It runs up no shore, and over no kerb that is out of the water.
+      const deep = flooded(lng, lat);
+      if (deep <= 0) return;
+      flags = deep > FLOOD.kerb ? LAID.flood : CellBit.vehicle;
+      anchor = undefined;
+      mark(glyph, ...pxOf(lng, lat), color);
+    });
+    glides = below = false;
+  } else wash.clear();
   // Always in the same order, or who gives way to whom would change as the map pans.
   frame.agents
     .filter((agent) => agent.parked && wide <= TINY.parked)

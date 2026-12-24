@@ -24,7 +24,10 @@ export type Rainfall = { rain: number; storm: boolean; ago: (seconds: number) =>
 
 /** After a pause as long as this, s, what fell meanwhile is told from the clock. */
 const AWAY = 20;
-/** So many steps from dry to the highest, or everybody who asks would work it out anew every frame. */
+/**
+ * So many steps from dry to the highest, or everybody who asks would work it out anew every frame.
+ * Only what is drawn goes by the water as it is, so that its edge creeps.
+ */
 const STEPS = 64;
 /** How long ago the rain no longer matters, and how finely it is told until then, s. */
 const PAST = { from: 24 * 60, step: 5 } as const;
@@ -55,15 +58,15 @@ export class Waters {
         this.pour(ago(from), Math.min(from, PAST.step));
       if (!missed) this.pour(rain, dt);
     }
-    return this.stand(this.level);
+    return this.stand(Math.ceil(this.height * STEPS) / STEPS);
   }
   /** `dt` seconds of rain as hard as this, on what the ground holds already, or on `otherwise`. */
   private pour(rain: number, dt: number, otherwise = 0) {
     this.soak = stepSoak(this.soak ?? otherwise, rain, dt);
-    this.mire = stepMire(this.mire, this.level, rain, dt);
+    this.mire = stepMire(this.mire, this.height, rain, dt);
   }
-  private get level() {
-    return Math.ceil(floodLevel(this.soak ?? 0) * STEPS) / STEPS;
+  private get height() {
+    return floodLevel(this.soak ?? 0);
   }
   private stand(level: number): boolean {
     if (level === (this.flood?.level ?? 0)) return false;
@@ -84,7 +87,7 @@ export class Waters {
   muddy(lng: number, lat: number, beside: boolean): boolean {
     const { mire, anchor, lowlands } = this;
     // While the water stands at its highest it has left nothing yet.
-    if (!mire || mire.peak <= (this.flood?.level ?? 0)) return false;
+    if (!mire || mire.peak <= this.height) return false;
     return muddyAt(metersFrom(anchor, lng, lat), beside, mire, lowlands);
   }
   /** For the shaders: the water, and its mud, for longer than there is any water. */
@@ -93,6 +96,6 @@ export class Waters {
   ): FloodView | undefined {
     const { flood, mire, anchor, lowlands } = this;
     if (!flood && !mire) return undefined;
-    return { ...floodInView(flood ?? { level: 0, anchor, lowlands }, ...grid), mire };
+    return { ...floodInView({ level: this.height, anchor, lowlands }, ...grid), mire };
   }
 }

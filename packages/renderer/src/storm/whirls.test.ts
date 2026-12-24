@@ -4,7 +4,7 @@ import { EXTENT, lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/til
 import type { LiveTouch } from '../touch/touches';
 import { beside, placeBy, placeOn, streetsOf } from './kerbs';
 import type { SightScene, WideStreets } from './sights';
-import { drainsOf, drawWhirl, whirlArt, WHIRLS, Whirls } from './whirls';
+import { drainsOf, drawLeaf, drawWhirl, whirlArt, WHIRLS, Whirls } from './whirls';
 
 const tile = { z: 16, x: 55188, y: 30275 };
 const scale = metersPerUnit(tile);
@@ -103,7 +103,8 @@ describe('a whirlpool', () => {
   });
   it('is told of to be heard, by how strong it turns, for as long as there is one to be seen', () => {
     const whirls = new Whirls();
-    const drawnAt = whirls.step(scene()).map(({ at: [lng, lat] }) => ({ lng, lat }));
+    const whole = whirls.step(scene()).filter(({ glides }) => !glides);
+    const drawnAt = whole.map(({ at: [lng, lat] }) => ({ lng, lat }));
     expect(whirls.places).toMatchObject(drawnAt);
     const [{ kind, force }] = whirls.places as [(typeof whirls.places)[number]];
     expect(kind).toBe('whirl');
@@ -137,30 +138,59 @@ describe('a whirlpool', () => {
     expect(at([1, 0.98, 0.96, 0.94])).toBe(1);
     expect(at([0.5, 0.52, 0.54, 0.56])).toBe(0);
   });
-  it('goes round once in under two seconds, and takes leaves down with it', () => {
-    const looks = (time: number) => {
-      let whole = '';
-      const marks: [number, number][] = [];
-      drawWhirl(
-        {
-          ...{ age: 0, wide: 0.55, tall: 0.91, night: 0, bird: () => {} },
-          mark: (_, x, y) => marks.push([x, y]),
-          art: ({ key }) => (whole = key),
-        },
-        7,
-        1,
-        time,
-      );
-      return { whole, marks };
+  const pen = { age: 0, wide: 0.55, tall: 0.91, night: 0, bird: () => {}, mark: () => {} };
+  it('turns at an even pace, slowly enough to be water, and in small steps', () => {
+    const look = (time: number) => {
+      let key = '';
+      drawWhirl({ ...pen, art: (drawing) => (key = drawing.key) }, 7, 1, time);
+      return key;
     };
     // Its two arms look the same.
-    expect(looks(WHIRLS.turn / 2 + 0.01).whole).toBe(looks(0.01).whole);
-    const turn = Array.from({ length: 24 }, (_, i) => looks((i * WHIRLS.turn) / 48).whole);
-    expect(new Set(turn).size).toBeGreaterThan(9);
-    for (let i = 0; i < 20; i++) {
-      const { marks } = looks(i / 3);
-      expect(marks.length).toBeLessThanOrEqual(WHIRLS.leaves);
-      for (const [x, y] of marks) expect(Math.hypot(x / 4.5, y / 2.5)).toBeLessThan(1.1);
+    expect(look(WHIRLS.turn / 2 + 0.01)).toBe(look(0.01));
+    const looks = Array.from({ length: 48 }, (_, i) => look((i * WHIRLS.turn) / 96));
+    expect(new Set(looks).size).toBeGreaterThan(20);
+    // What of the rim comes by in a second, m.
+    expect((2 * Math.PI * WHIRLS.reach[1]) / WHIRLS.turn).toBeLessThan(3);
+    const changed = (a: number, b: number) => {
+      const [one, other] = [a, b].map((step) => whirlArt(3, 2, 1, step, true).map(([glyphs, roles]) => glyphs + roles).join('')); // prettier-ignore
+      return [...one!].filter((glyph, i) => glyph !== other![i]).length;
+    };
+    for (let i = 0; i < 23; i++) expect(changed(i, i + 1)).toBeLessThan(17);
+  });
+  it('opens from a dimple over its drain, a character at a time, and never at once', () => {
+    let was = 0;
+    for (let force = 0.05; force < 1; force += 0.01) {
+      let cols = 0;
+      drawWhirl({ ...pen, art: ({ key }) => (cols = Number(key.split('/')[1])) }, 7, force, 0);
+      if (!was) expect(cols).toBe(1);
+      else expect([0, 1]).toContain(cols - was);
+      was = cols;
+    }
+    expect(was).toBeGreaterThan(2);
+  });
+  it('draws leaves in from its rim, faster and faster round, without a jump', () => {
+    /** How far from its middle, where 1 is its rim. */
+    const away = ({ x, y }: { x: number; y: number }) =>
+      Math.hypot(x * pen.wide, y * pen.tall) / WHIRLS.reach[1];
+    for (let i = 0; i < WHIRLS.leaves; i++) {
+      let before: { x: number; y: number } | undefined;
+      let sunk = 0;
+      for (let time = 0; time < 30; time += 1 / 30) {
+        let now: typeof before;
+        drawLeaf({ ...pen, art: () => {}, mark: (_, x, y) => (now = { x, y }) }, 7, 1, time, i);
+        if (now) {
+          const out = away(now);
+          expect(out).toBeLessThan(WHIRLS.from * (1 + WHIRLS.uneven));
+          // Each comes from outside; and it goes by less than a character from one frame to the next.
+          if (!before) expect(out).toBeGreaterThan(time ? 1.3 : 0);
+          else expect(Math.hypot(now.x - before.x, now.y - before.y)).toBeLessThan(0.7);
+        } else if (before) {
+          sunk++;
+          expect(away(before)).toBeLessThan(0.5);
+        }
+        before = now;
+      }
+      expect(sunk).toBeGreaterThan(2);
     }
   });
   it('is a round of water with the drain in its middle, in printable characters', () => {

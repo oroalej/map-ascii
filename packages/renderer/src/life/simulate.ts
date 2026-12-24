@@ -8816,6 +8816,8 @@ export class TileLife {
           ];
           if (m.kind === 'vehicle' && before.roadShift !== undefined) tries.unshift([0, 1]);
           let limit = 0;
+          /** How fast somebody blocked steps aside, m/s: slower in water. */
+          let aside = 1.5;
           const steeringSpeed = Math.min(ROAD_AVOID.steer, m.speed / this.perMeter / Math.SQRT2);
           if (
             m.kind === 'vehicle' &&
@@ -8915,6 +8917,7 @@ export class TileLife {
             ];
             // Refused only the way back to their own place: walk on at full pace beside it.
             if (drift) tries.unshift([0, 1]);
+            aside = Math.min(aside, this.stride(m) / this.perMeter);
           } else if (
             m.kind === 'vehicle' &&
             (!before.maneuver || backing) &&
@@ -8936,7 +8939,7 @@ export class TileLife {
               const was = before.avoid ?? 0;
               m.avoid = Math.max(
                 Math.min(was, -limit),
-                Math.min(Math.max(was, limit), was + side! * dt * 1.5),
+                Math.min(Math.max(was, limit), was + side! * dt * aside),
               );
               drift = m.avoid - was;
               if (share === 0 && !drift) continue;
@@ -9008,6 +9011,8 @@ export class TileLife {
         if (m.kind === 'vehicle') this.finishLateral(m, before);
         if (walking && fits) {
           m.walked = (before.walked ?? 0) + Math.max(0, moved) / this.perMeter;
+          // Nobody is carried sideways through the water: that takes steps as well.
+          if (drift && moved <= 0 && this.wades(m)) m.walked += Math.abs(drift);
           const rest = elderRest(m, before.walked ?? 0, m.walked);
           if (rest && this.canIdle(m)) m.pause = Math.max(m.pause, rest);
         }

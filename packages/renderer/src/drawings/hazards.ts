@@ -18,6 +18,8 @@ export const HAZARD_LIGHT = {
   ],
   /** How far from its middle to its end a lamp is. */
   lamp: 0.88,
+  /** How long a wave takes to come by under one of them, s. */
+  wave: 0.7,
 } as const;
 
 /** Columns to the right and rows down, for a meter. */
@@ -36,16 +38,16 @@ export function hazardGlints(
   const [step, aside] = [ahead, right].map(
     (way) => 1 / Math.max(Math.abs(way[0]), Math.abs(way[1])),
   ) as [number, number];
-  // The water under them never lies still.
-  const flow = Math.floor(time * WADING.crests);
   return [-1, 1].flatMap((end) =>
     [-1, 1].flatMap((side) =>
       colors.map((color, i) => {
         const [out, on] = HAZARD_LIGHT.glints[i]!;
         const along = end * ((HAZARD_LIGHT.lamp * length) / 2 + on * step),
           across = side * (width / 2 + (1 + out) * aside);
+        // The water under them never lies still, and moves under each at a time of its own.
+        const flow = time / HAZARD_LIGHT.wave + 0.38 * (i + 5 * end + 2 * side);
         return {
-          glyph: (flow + i + (end + side) / 2) & 1 ? '~' : '-',
+          glyph: flow - Math.floor(flow) < 0.5 ? '~' : '-',
           across: ahead[0] * along + right[0] * across,
           down: ahead[1] * along + right[1] * across,
           color,

@@ -34,12 +34,19 @@ const WADING = {
   square: 1.5,
   /** So far along the next street a light vehicle's driver sees deep water before turning in, m. */
   sight: 90,
+  /** Seen from afar, water is braked for with only so much of what the brakes can do. */
+  gently: 0.6,
   /** What it leaves between its nose and the deep, m. */
   short: 0.8,
   /** How long it looks, s, and how much longer it tries to turn before it goes through. */
   look: [1, 2],
   lookSalt: 2741.337,
   patience: 2.5,
+  /**
+   * Turning round takes it so many times as long as where a street ends (life/swing.ts). It goes at
+   * this pace meanwhile, m/s, at first and by the end, so that it comes out of its turn on the move.
+   */
+  round: { slower: 2.2, pace: [0.3, 2.8] },
   /** Nose to nose with somebody in a narrow street under water, a light one soon gives way, s. */
   giveUp: 8,
   /** After so many turns no further than this from each other, m, it is shut in, and goes through. */
@@ -221,7 +228,7 @@ export class Wading {
   drive(m: Mover, speed: number): number {
     if (m.kind !== 'vehicle' || !m.vehicle) return speed;
     const pm = this.life.perMeter,
-      brake = kinematicsOf(m.vehicle).brake,
+      brake = kinematicsOf(m.vehicle).brake * WADING.gently,
       half = VEHICLES[m.vehicle].length / 2;
     const at = this.progress(m),
       left = this.left({ line: m.line, dir: m.dir, along: at });
@@ -229,7 +236,9 @@ export class Wading {
     const next = reach * pm > left ? this.next(m) : undefined;
     // Nobody rushes through water.
     const own = Math.min(speed, m.speed);
-    let pace = speed;
+    const [from, to] = WADING.round.pace;
+    const turned = m.swing ? 1 - m.swing.left / m.swing.seconds : 1;
+    let pace = m.swing ? Math.min(speed, (from + (to - from) * turned ** 2) * pm) : speed;
     for (let s = 0; s <= reach; s += WADING.station) {
       const over = s * pm - left;
       if (over > 0 && !next) break;
@@ -322,7 +331,7 @@ export class Wading {
   halt(m: Mover, dt: number, out: { target: number }): boolean {
     if (!LIGHT.has(m.vehicle)) return false;
     const pm = this.life.perMeter,
-      brake = kinematicsOf(m.vehicle).brake,
+      brake = kinematicsOf(m.vehicle).brake * WADING.gently,
       { length } = VEHICLES[m.vehicle!];
     const deep = this.deepAhead(
       { line: m.line, dir: m.dir, along: this.progress(m) },
@@ -359,8 +368,9 @@ export class Wading {
       ? WADING.giveUp
       : JUNCTION.giveUp;
   }
-  /** It has turned round. */
+  /** It has turned round: seen to do so with care, and not as if it flipped. */
   turned(m: Mover) {
+    if (m.swing) m.swing.left = m.swing.seconds *= WADING.round.slower;
     const look = this.looks.get(m);
     if (look) Object.assign(look, { waited: 0, turned: look.turned + 1, x: m.x, y: m.y });
   }

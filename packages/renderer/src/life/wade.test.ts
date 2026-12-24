@@ -323,6 +323,28 @@ describe('people and animals in the water', () => {
     expect(fastest.deep).toBeLessThan(0.55);
     expect(fastest.deep).toBeGreaterThan(0.3);
   });
+
+  it('step aside no faster than they wade, on their feet', () => {
+    const { add, step, depth } = path();
+    const dog: Partial<Mover> = { ...person, kind: 'dog', group: undefined };
+    const both = [
+      add(point(-6), { ...dog, d: 194 * pm, rank: 0.04 }),
+      add(point(6), { ...dog, d: 194 * pm, dir: -1, from: 1, hx: -1, rank: 0.6 }),
+    ];
+    let aside = 0;
+    for (let i = 0; i < 300; i++) {
+      const before = both.map(({ avoid = 0, walked = 0 }) => ({ avoid, walked }));
+      step();
+      both.forEach((m, k) => {
+        expect(depth(m)).toBeGreaterThan(0.4);
+        const over = Math.abs((m.avoid ?? 0) - before[k]!.avoid);
+        aside = Math.max(aside, over / 0.1);
+        expect((m.walked ?? 0) - before[k]!.walked).toBeGreaterThanOrEqual(over - 1e-9);
+      });
+    }
+    expect(aside).toBeGreaterThan(0.3);
+    expect(aside).toBeLessThan(0.6);
+  });
 });
 
 it('nobody runs for cover through deep water', () => {
