@@ -117,7 +117,7 @@ describe('signal light lookup', () => {
 
   it('reaches as far as its pool, which goes ahead of it, and leaves each cell to the nearer light', () => {
     const lookup = new Uint8Array(grid.cols * grid.rows * 4);
-    const reach = (fixtures: StreetFixture[]) => {
+    const reach = (fixtures: (typeof signal)[]) => {
       packSignalLights(lookup, pack(fixtures), { ...grid, dpr: 1, pool: [45, 27] });
       return (col: number, row: number) => sourceAt(lookup, col, row);
     };

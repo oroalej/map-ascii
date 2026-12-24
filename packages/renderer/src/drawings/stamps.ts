@@ -398,7 +398,9 @@ export type Worn =
   | 'buckets'
   | CarrierFigure;
 type FowlFigure =
-  `rooster${'' | '-pecks' | '-crows' | '-sleeps'}` | `hen${'' | '-pecks' | '-sleeps'}` | 'chick';
+  | `rooster${'' | '-pecks' | '-crows' | '-sleeps'}`
+  | `hen${'' | '-pecks' | '-sleeps' | '-flaps'}`
+  | 'chick';
 export type FigureName =
   | PersonFigure
   | 'idle'

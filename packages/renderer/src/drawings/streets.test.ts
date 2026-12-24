@@ -569,7 +569,7 @@ it('sends the street hardware again only when it or a signal may have changed', 
     drawFurniture(gl, set, targets, frame(20, { fixtures, clock: pressed(clock) }));
   expect(calls.bufferData).toHaveBeenCalledTimes(5);
   // Its seconds come with the zoom that has room for them, while the clock runs.
-  const last = () => calls.bufferData.mock.lastCall![1].length / ROAD_STRIDE;
+  const last = () => (calls.bufferData!.mock.lastCall![1] as Float32Array).length / ROAD_STRIDE;
   for (const [zoom, runs] of [
     [20, true],
     [19, true],

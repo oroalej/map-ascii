@@ -92,6 +92,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
   rooster: 0.3,
   cluck: 0.22,
+  cackle: 0.2,
   peep: 0.1,
   bark: 0.3,
   meow: 0.2,

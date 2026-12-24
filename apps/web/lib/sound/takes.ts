@@ -22,6 +22,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   twitter: 2,
   rooster: 3,
   cluck: 3,
+  cackle: 2,
   moo: 2,
   gecko: 2,
   yawn: 2,

@@ -426,8 +426,8 @@ describe('synthesize', () => {
   });
 
   it('keeps hens and chicks to round notes, without a hiss', () => {
-    for (const [name, take] of all(['cluck']))
-      expect(pitchOfEnergy(sound(name, take)), `take ${take}`).toBeLessThan(900);
+    for (const [name, take] of all(['cluck', 'cackle']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
     // Most of a chick's note is the note itself, as it falls.
     expect(pitchOfEnergy(sound('peep'))).toBeLessThan(2600);
     const note = (f: number) => level(sound('peep'), f, 0.14, 0.07);

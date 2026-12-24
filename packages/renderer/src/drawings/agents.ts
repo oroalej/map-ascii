@@ -35,7 +35,7 @@ import { lifeCellBits, lifeRaster } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
-import type { Fowl } from '../touch/brood';
+import { coatOf, type Fowl } from '../touch/brood';
 import { cloudUniforms } from './clouds';
 import { drawingUniforms, type Drawing, type DrawingFrame, type Printing } from './frame';
 import {
@@ -258,14 +258,8 @@ const BATH = {
 } as const;
 const LOOKS = [3, 4];
 const RIDER = { species: 'egret', pose: BirdPose.perched } as const;
-/** Roosters are russet with golden hackles, hens brown, reddish or white, and chicks yellow. */
-const FOWL = {
-  rooster: [0xc05a2c, 0xa8442a, 0x8c5a3a],
-  hen: [0xb07a48, 0x9c5a34, 0xf0e8da, 0xc89a5c],
-  chick: [0xffdc4c],
-  hackles: 0xf0b040,
-  comb: 0xff4436,
-} as const;
+/** A rooster's golden hackles, and every chicken's comb. */
+const FOWL = { hackles: 0xf0b040, comb: 0xff4436 } as const;
 /** Steps a second of an egret that walks, and drawings of a bat, or a bird that beats its wings hard. */
 const STALK = 2.4,
   FLUTTER = 10;
@@ -1201,8 +1195,6 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
 
   /** A chicken beside a house (touch/chickens.ts), turned the way it faces. */
   const fowlLook = (agent: VisibleAgent, { who, does }: Fowl, x: number, y: number) => {
-    const coats = FOWL[who];
-    const coat = coats[Math.floor(ownOf(idOf(agent), 26) * coats.length)]!;
     let name: FigureName = who,
       step = 0;
     if (who === 'chick') {
@@ -1218,11 +1210,15 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       name = `${who}-sleeps`;
     else if (does === 'crows' && who === 'rooster')
       [name, step] = ['rooster-crows', beat(agent, 6)];
+    else if (does === 'bathes')
+      [name, step] = beat(agent, 3) & 1 ? ['hen-flaps', 1] : ['hen-sleeps', 0]; // prettier-ignore
+    else if (does === 'flaps' && who === 'hen') [name, step] = ['hen-flaps', beat(agent, FLUTTER)];
     // A rooster is never under his hens, nor a chick under hers from close by: it clears no ground
     // round itself, so she stays whole. Further apart than so many rows, none of them touch.
-    nearer = who === 'rooster' ? 10 : who === 'chick' && size < 2 ? 6 : 0;
+    // Up in the air she is over him.
+    nearer = who === 'rooster' ? 10 : does === 'flaps' ? 20 : who === 'chick' && size < 2 ? 6 : 0; // prettier-ignore
     if (who === 'chick') flags |= Flag.bare;
-    figure(name, step, x, y, coat, FOWL.hackles, 0, FOWL.comb);
+    figure(name, step, x, y, coatOf(who, idOf(agent)), FOWL.hackles, 0, FOWL.comb);
     nearer = 0;
   };
 

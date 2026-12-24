@@ -343,6 +343,8 @@ it('has the clicked rooster crow, and each that answers from its own place', () 
     names(answer({ ...crow, who, answers: [], ...(after !== undefined && { after }) }));
   expect(heard('hen', 0.7)).toEqual(['cluck', 'rooster']);
   expect(heard('chick', 0.7)).toEqual(['peep', 'rooster']);
+  // She is proud of an egg.
+  expect(names(answer({ ...crow, who: 'hen', laid: true, answers: [] }))).toEqual(['cackle']);
   // They need a rest.
   expect([heard('rooster'), heard('hen')]).toEqual([['cluck'], ['cluck']]);
 });

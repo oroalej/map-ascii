@@ -1018,8 +1018,12 @@ it('draws chickens each in its own shape and pose, turned the way it faces', () 
   for (const who of whos)
     for (const pose of does)
       expect(new Set(ways.map((way) => fowl(who, pose, way))).size, `${who} ${pose}`).toBe(4);
-  const scratches = looks({ kind: 'bird', fowl: { who: 'hen', does: 'scratches' }, drawSeed: 5 }, 9, 100); // prettier-ignore
-  expect(new Set(scratches).size).toBe(3);
+  const steps = (does: Fowl['does']) =>
+    new Set(looks({ kind: 'bird', fowl: { who: 'hen', does }, drawSeed: 5 }, 9, 100)).size;
+  expect(steps('scratches')).toBe(3);
+  // Her wings are out, and half in; in the dust she lies down between.
+  expect(steps('flaps')).toBe(2);
+  expect(steps('bathes')).toBe(2);
 });
 
 it('has a chicken on the ground, under crowns and roofs and beside people, as a dog is', () => {

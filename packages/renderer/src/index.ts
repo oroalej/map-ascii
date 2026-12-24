@@ -2142,6 +2142,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           tiles: lifeInputs,
           daylight,
           rain: rainOnLife(),
+          wet: wetness?.wet ?? 0,
           crowd: knobs.crowd,
         });
         agents = chickens.pack(agents);
@@ -3656,6 +3657,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const lively = lifeActive() && !lost;
       const moths = lively && flashlight?.moths(now, asciiBox(camera.zoom, dpr));
       if (moths) touching = [...touching, moths];
+      const nests = lively && chickens?.around(now);
+      if (nests && nests.length) touching = [...touching, ...nests];
       if (lively && fireflies && !fireflies.idle(1 - daylight, camera.zoom))
         touching = [...touching, ...fireflies.drawn(now, fireflyScene(rolling))];
       const misty = mist > 0 || fog > 0;

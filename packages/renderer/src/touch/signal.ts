@@ -23,15 +23,18 @@ const PRESSED = { seconds: 0.3, color: 0xffffff } as const;
 /** What jumps from one that breaks, and now and then from one that is broken. */
 export const SPARKS = {
   /** So many at once, the last so long after the first, s; and of the odd ones. */
-  burst: [14, 0.8],
+  burst: [16, 0.8],
   odd: [5, 0.3],
   /** How long each flies, s, and how far, m; from far out as if a character covered this much. */
   flies: [0.5, 1.1],
   far: [1.2, 4],
   least: 0.9,
-  /** One goes from the first of these to the last, and dies on the road. */
-  turns: "**''..",
-  colors: [0xffffff, 0xfff0a0, 0xffd24a, 0xff9a3c, 0xe06a2c, 0xa8482a],
+  /**
+   * One goes from the first of these to the last, and dies on the road: an electric blue, which
+   * nothing in the visitor's flashlight has, and then the glow of hot metal.
+   */
+  turns: "***''.",
+  colors: [0xe4f6ff, 0x8fdcff, 0x5cb8ff, 0xffa030, 0xff6a24, 0xc84420],
   /** Every so many s, by the shared clock, a broken one may have an odd one; how often it does. */
   every: 2.5,
   often: 0.7,
