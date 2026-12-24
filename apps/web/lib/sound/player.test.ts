@@ -49,6 +49,8 @@ beforeEach(() => {
   player = new Player(context as unknown as AudioContext);
 });
 afterEach(() => void vi.unstubAllGlobals());
+// What is made here has no recording: see recordings.test.ts for what has.
+vi.mock('./recordings.json', () => ({ default: {} }));
 
 const LEVEL = { gain: 1, pan: 0 };
 /** Every take of a loop heard over `seconds`, in turn. */

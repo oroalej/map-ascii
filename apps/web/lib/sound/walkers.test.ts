@@ -47,9 +47,10 @@ it('keeps everyone in their own shoes, one foot after the other', () => {
         person(id, 1.4 * t - 5, { people: [{ ...look, ...over }] as SoundingAgent['people'] });
       return Math.floor(listen((t) => ({ agents: [agent(t)] }), 3)[0]!.take / FEET);
     });
-  expect(new Set(worn({})).size).toBe(SHOES.length);
+  // Slippers or sneakers, never a hard sole.
+  expect(new Set(worn({}).map((shoe) => SHOES[shoe]))).toEqual(new Set(['slippers', 'sneakers']));
   for (const kind of ['worker', 'crew'])
-    expect(new Set(worn({ kind }))).toEqual(new Set([SHOES.indexOf('shoes')]));
+    expect(new Set(worn({ kind }))).toEqual(new Set([SHOES.indexOf('sneakers')]));
 });
 
 it('changes with the ground on the way', () => {
@@ -64,16 +65,16 @@ it('changes with the ground on the way', () => {
   expect(listen((t) => ({ ...strolling(1.4)(t), underfoot: () => undefined }))).toEqual([]);
 });
 
-it('hears the nearest few, the closer the louder, and from their side', () => {
+it('hears the nearest two, the closer the louder, and from their side', () => {
   const agents = (t: number) =>
     Array.from({ length: 9 }, (_, i) => person(i, 1.4 * t, { lng: (6 * i - 8) * METER }));
   const feet = listen((t) => ({ agents: agents(t) }), 4);
-  expect(new Set(feet.map(({ level }) => Math.round(level.pan * 50))).size).toBe(4);
+  expect(new Set(feet.map(({ level }) => Math.round(level.pan * 50))).size).toBe(2);
   const loudness = (meters: number) => {
     const heard = listen((t) => ({ agents: [person(1, 1.4 * t, { lng: meters * METER })] }), 4);
     return heard.reduce((sum, { level }) => sum + level.gain, 0) / heard.length;
   };
-  expect(loudness(0)).toBeGreaterThan(2 * loudness(35));
+  expect(loudness(0)).toBeGreaterThan(2 * loudness(20));
   expect(listen((t) => ({ ...strolling(1.4)(t), zoom: 16 }))).toEqual([]);
 });
 

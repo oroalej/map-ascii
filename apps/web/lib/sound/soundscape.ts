@@ -14,6 +14,7 @@ import { Crews } from './crews';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
 import { Stranded } from './stranded';
+import { Mass } from './mass';
 import { Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
 import { Vendors } from './vendors';
@@ -82,6 +83,7 @@ export function startSoundscape(
     ...(life?.rhythm && { rhythm: life.rhythm }),
     ...(life?.rhythm_days && { rhythm_days: life.rhythm_days }),
     schedules: life?.schedules,
+    mass: new Mass(),
     bellRingers: new Set(life?.peddlers?.filter((p) => p.call === 'bell').map((p) => p.id)),
     shouts: new Map(
       life?.peddlers?.flatMap(({ id, shout }) => (shout ? [[id, shout.join('-')]] : [])),
@@ -103,7 +105,6 @@ export function startSoundscape(
           angelus: ringing?.angelus ?? [],
           worship: life?.schedules?.worship ?? [],
         });
-        player.prepare('bell');
       })
       .catch(() => {});
 
@@ -357,11 +358,13 @@ export function startSoundscape(
     playBursts(s, now);
     playMoods(s, now);
     playSchoolBell(s);
-    for (const { delay, rate, ...level } of (!s.past &&
+    for (const { delay, rate, who, ...level } of (!s.past &&
       !s.replay &&
       bells?.step(s, now, TICK_MS)) ||
       [])
-      player.play('bell', level, delay, rate);
+      player.play('bell', level, delay, rate, who);
+    // Its first stroke would come late otherwise.
+    if (bells?.nearest !== undefined) player.prepareFor('bell', bells.nearest);
     for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
       if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;

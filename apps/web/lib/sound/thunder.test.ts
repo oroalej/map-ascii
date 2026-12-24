@@ -36,7 +36,11 @@ it('has no thunder without a storm, or for a strike nobody was there to see', ()
 it('cracks close by, and mutters softly from beyond', () => {
   const [near, middle, far] = [0, 0.5, 1].map((at, id) => thunder.step(storm({ id, far: at }))[0]!);
   // The takes of shots.ts: closer, a few kilometers off, beyond the mountain.
-  expect([near, middle, far].map((peal) => peal!.take)).toEqual([1, 0, 2]);
+  expect([near, middle, far].map((peal) => peal!.take! % 3)).toEqual([1, 0, 2]);
+  // The next strike as close by cracks in another way.
+  const [one, two] = [6, 7].map((id) => new Thunder().step(storm({ id, far: 0 }))[0]!.take);
+  expect([one, two].map((take) => take! % 3)).toEqual([1, 1]);
+  expect(one).not.toBe(two);
   expect(near!.level.gain).toBeGreaterThan(middle!.level.gain);
   expect(middle!.level.gain).toBeGreaterThan(far!.level.gain);
   expect(near!.level.near).toBeGreaterThan(far!.level.near!);
