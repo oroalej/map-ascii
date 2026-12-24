@@ -273,7 +273,7 @@ it('has a clicked kite flap, not greet', () => {
   expect(loops({ kite: { pull: 1 } })).toEqual([{ name: 'kiteLoop' }]);
   expect(names(loops({}))).toEqual(['greeting', 'kiteLoop']);
   // A click on its string counts, and one more waits for the loop before.
-  expect(loops({ line: { points: [] } }, 1.5)).toEqual([{ name: 'kiteLoop', after: 1.5 }]);
+  expect(loops({ line: { points: [], paints: [] } }, 1.5)).toEqual([{ name: 'kiteLoop', after: 1.5 }]);
 });
 
 it('has a cat wonder at the light, and no other cat', () => {

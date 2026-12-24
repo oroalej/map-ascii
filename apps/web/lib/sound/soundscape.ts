@@ -182,16 +182,12 @@ export function startSoundscape(
     const struckAlready = tap.kind === 'bell' && alreadyStruck('interact');
     if (struckAlready) sounds.shift();
     // Pressed again before it could change, it still changes.
-    const goesOn =
-      struckAlready ||
-      (tap.kind === 'signal' && tap.went === 'busy') ||
-      // A kite is still in the loop before.
-      (tap.kind === 'agent' && !!(tap.agent.kite || tap.agent.line) && !!tap.reply?.loops);
+    const goesOn = struckAlready || (tap.kind === 'signal' && tap.went === 'busy');
     let who: number | undefined;
     let whom: string | number | undefined;
     if (tap.kind === 'agent') {
-      const { kind, kite, inspectionId: id, drawSeed } = tap.agent;
-      if (kind === 'bird' && !kite && !flights.answers(performance.now() / 1000)) return;
+      const { kind, kite, line, inspectionId: id, drawSeed } = tap.agent;
+      if (kind === 'bird' && !kite && !line && !flights.answers(performance.now() / 1000)) return;
       if (id !== undefined) answered.set(id, performance.now());
       // Birds, kites and their children go by the seed they are drawn by, which is below zero.
       const drawn = drawSeed === undefined ? undefined : Math.abs(drawSeed);
@@ -211,7 +207,9 @@ export function startSoundscape(
       const { from, who: its = who, by = from && `crow/${its}` } = sound;
       // An answer counts as the last of its kind, so no other follows right after it.
       cues.spaced(sound.name, performance.now() / 1000);
-      reply(sound, tap, s, its, by ? player.answerOf(by) : ended);
+      // A kite still flies the loop before, which one more click doesn't end.
+      const until = by ? player.answerOf(by) : sound.name === 'kiteLoop' ? undefined : ended;
+      reply(sound, tap, s, its, until);
     }
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {

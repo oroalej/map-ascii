@@ -343,6 +343,8 @@ describe('a click', () => {
     expect(eggs(LAYS.after - 0.1)).toEqual([]);
     const [egg] = eggs(LAYS.after + 1);
     expect(egg!.age).toBeCloseTo(1);
+    // It lies still, and asks for no frames of its own.
+    expect(egg!.seconds).toBe(Infinity);
     const place = to(egg!.at);
     expect(Math.hypot(place[0] - stood[0], place[1] - stood[1])).toBeCloseTo(LAYS.behind, 1);
     // She lands ahead of it, and nowhere outside of what her brood has for itself.

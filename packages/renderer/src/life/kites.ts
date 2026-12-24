@@ -420,7 +420,9 @@ export class Kites {
               ? { ...last, count: Math.min(last.count + 1, Math.ceil(at) + most) }
               : { since: time, count: 1, side: last ? -last.side : sample(seed, i, 37) < 0.5 ? 1 : -1 }); // prettier-ignore
           until = Math.max(until, since + count * takes);
-          begins = Math.max(0, since + (count - 1) * takes - time);
+          // None is added to too many.
+          if (last?.count !== count || last.since !== since)
+            begins = Math.max(0, since + (count - 1) * takes - time);
         }
         party.waves = { until, times: (waves?.times ?? 0) + 1 };
         return { ...takesIt('child', 0), ...(begins !== undefined && { loops: begins }) };

@@ -340,7 +340,7 @@ export class Chickens {
   /** Up she goes, wherever there is room; what she leaves behind, and whether an egg is part of it. */
   private flutters({ yard, i, perch }: { yard: Yard; i: number; perch: Perch }, now: number) {
     const { x, y } = perch;
-    const { hop, behind, after, lies } = LAYS;
+    const { hop, behind, after } = LAYS;
     let [east, south] = perch.faces;
     const off = Math.hypot(x, y);
     if (Math.hypot(x + east * hop, y + south * hop) > BROOD.roam)
@@ -361,14 +361,15 @@ export class Chickens {
         draw: feathers(falling, coatOf('hen', id)),
       },
     ]);
-    if (this.eggs.some((egg) => egg.id === id && now < egg.born + 1000 * lies)) return false;
+    if (this.eggs.some((egg) => egg.id === id && now < egg.born + 1000 * LAYS.lies)) return false;
     const at = yard.ground.from([x - east * behind, south * behind - y]);
-    this.eggs.push({ id, at, born: now + 1000 * after, seconds: lies, layer: 'ground', draw: egg });
+    // It lies still, and needs no more frames than the map has anyway.
+    this.eggs.push({ id, at, born: now + 1000 * after, seconds: Infinity, layer: 'ground', draw: egg }); // prettier-ignore
     return true;
   }
   /** What lies or flies around them at `now`, ms: dust, and eggs, longer than any other answer to a click. */
   around(now: number): LiveTouch[] {
-    this.eggs = this.eggs.filter(({ born, seconds }) => now < born + 1000 * seconds);
+    this.eggs = this.eggs.filter(({ born }) => now < born + 1000 * LAYS.lies);
     const eggs = this.eggs.filter(({ born }) => now >= born);
     return [...this.baths, ...eggs.map(({ born, ...egg }) => ({ ...egg, age: (now - born) / 1000 }))]; // prettier-ignore
   }
