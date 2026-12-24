@@ -2,7 +2,7 @@ import { TREE_STRIDE } from './tree-records';
 import { WALL_STRIDE } from './wall-records';
 import { ROAD_STRIDE } from './road-records';
 import { describe, expect, it } from 'vitest';
-import { classId, Flags, Marking, markingOf, variantCode } from '../classes';
+import { classId, Flags, Marking, markingOf, TREE_KINDS, variantCode } from '../classes';
 import { graveSeed, lifeTransferables, unpackFootprints } from '../life/geometry';
 import { LabelRank } from '../labels';
 import { LifeLine, PLACE_CODES, PLACE_STRIDE } from '../life/geometry';
@@ -2598,4 +2598,40 @@ describe('early shops', () => {
     expect(lifeTransferables(bakery)).toContain(bakery.shops.buffer);
     expect(build('shop=convenience').shops[3]).toBe(0);
   });
+});
+
+it('plants bamboo along the rivers of a city that has it, in the finest tiles alone', () => {
+  const tile = { z: 16, x: 55200, y: 30180 };
+  const river = square(-100, 1500, 4400).map(
+    ([x, y]) => [x, Math.min(y, 1720)] as [number, number],
+  );
+  const water = (className: string) => ({
+    map: layer([
+      feature(3, { id: 'osm:way/1', class: className, height: 0 }, [river]),
+      feature(2, { id: 'osm:way/2', class: 'water_river', width: 20 }, [[[-100, 1600], [4200, 1610]]]), // prettier-ignore
+      feature(1, { id: 'osm:node/3', class: 'tree', height: 10, crown: 8 }, [[[3000, 300]]]),
+    ]),
+  });
+  const kinds = (layers: ReturnType<typeof water>, maxZoom: number, share?: number) => {
+    const records = [
+      ...(buildTileGeometry(
+        layers,
+        createIdRegistry(),
+        tile,
+        maxZoom,
+        true,
+        false,
+        false,
+        false,
+        share,
+      ).trees ?? []),
+    ];
+    return records.filter((_, i) => i % TREE_STRIDE === 5);
+  };
+  const bamboo = 1 + TREE_KINDS.indexOf('bamboo');
+  const planted = kinds(water('water_area'), 16, 0.6);
+  expect(planted.filter((kind) => kind === bamboo).length).toBeGreaterThan(8);
+  expect(planted.filter((kind) => kind !== bamboo)).toHaveLength(1);
+  expect(kinds(water('water_area'), 16)).toHaveLength(1);
+  expect(kinds(water('water_area'), 17, 0.6)).not.toContain(bamboo);
 });

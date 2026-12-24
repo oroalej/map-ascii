@@ -395,6 +395,15 @@ describe('the year in a pack', () => {
       false,
     );
   });
+  it('takes the bamboo along its rivers, with a source for it', () => {
+    const banks = { name: 'Bamboo', look: 'bamboo', share: 0.4, source: 'Synthetic' };
+    const along = (more: object) => ({
+      trees: { ...trees(kind).trees, banks: { ...banks, ...more } },
+    });
+    expect(parses(along({}))).toBe(true);
+    for (const wrong of [{ share: 0 }, { share: 1.2 }, { look: 'dome' }, { source: undefined }])
+      expect(parses(along(wrong)), JSON.stringify(wrong)).toBe(false);
+  });
   it('gives palms and conifers no year, which their drawings have no room for', () => {
     const turning = { color: '#e8532a', months };
     const flowers = { ...turning, carpet: 0.5 };

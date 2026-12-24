@@ -176,6 +176,25 @@ it('breaks the light up by the waves, before it is drawn', () => {
   expect(uniforms.some(({ u_waves }) => u_waves === true)).toBe(true);
 });
 
+it('lets the rain fall on it last, by day too, and only while time goes by', () => {
+  const rainy = { rain: 0.5, wind: null, waterFeatures: true };
+  expect(draw(frameAt(19, { daylight: 1, weather: rainy }))).toEqual(['river-banks', 'river-rain']);
+  expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({
+    ...{ u_rain: 0.5, u_showerCount: 0, u_near: 1, u_time: 12 },
+  });
+  expect(draw(frameAt(19, { weather: rainy }), wake()).at(-1)).toBe('river-rain');
+  expect(draw(frameAt(19, { daylight: 1, weather: rainy, time: 0 }))).toEqual([]);
+  // The visitor's own little cloud, where it rains nowhere else.
+  const [lng, lat] = placeAt(0, 0);
+  const bursts = [{ at: [lng, lat], radiusM: 20, rain: 0.8, wet: 0 }];
+  const showered = { ...rainy, rain: 0, bursts } as unknown as DrawingFrame['weather'];
+  expect(draw(frameAt(19, { daylight: 1, weather: showered }))).toEqual([
+    'river-banks',
+    'river-rain',
+  ]);
+  expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({ u_showerCount: 1 });
+});
+
 it('leaves out the waves of a boat that is nowhere near', () => {
   const far = frameAt(19, { daylight: 1 });
   const [lng, lat] = placeAt(900, 0);

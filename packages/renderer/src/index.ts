@@ -1738,7 +1738,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // The waves of the boats, before what floats is rocked by them.
     if (watered()) water!.update(wildScene(all, cursor));
     else water?.clear();
-    if (wildlife) all = wildlife.update({ ...wildScene(all, cursor), wind, gust, trees: crownTiles });
+    if (wildlife)
+      all = wildlife.update({ ...wildScene(all, cursor), wind, gust, trees: crownTiles });
     for (const cues of [fields?.cues, water?.cues, wildlife?.cues])
       for (const cue of cues ?? []) emit('cue', cue);
     return all;

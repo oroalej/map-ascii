@@ -7,6 +7,7 @@ import { characterMeters, ramp } from '../characters';
 import { Marked, windUniforms, type DrawingFrame, drawingUniforms } from '../drawings/frame';
 import { litWindows } from '../drawings/roofs';
 import { placeUniforms } from '../drawings/streets';
+import { showerUniforms } from '../life/cloudburst';
 import type { LngLatBounds } from '../life/procession';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -14,6 +15,7 @@ import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import type { Glint } from './glints';
+import { rainFragment } from './rain';
 import {
   banksFragment,
   crestFragment,
@@ -260,7 +262,11 @@ export function drawRiver(
   const gleam = shines
     ? optionalProgram(gl, programs, 'river-gleam', fullscreenVertex, gleamFragment)
     : undefined;
-  if (!crest && !gleam) return;
+  const rain =
+    frame.time && (weather.rain > 0 || weather.bursts?.length)
+      ? optionalProgram(gl, programs, 'river-rain', fullscreenVertex, rainFragment)
+      : undefined;
+  if (!crest && !gleam && !rain) return;
 
   const scissors = boxed(frame, water);
   gl.disable(gl.BLEND);
@@ -361,6 +367,27 @@ export function drawRiver(
     );
     gl.bindVertexArray(held.strips.vao);
     for (const strip of strips) gl.drawArrays(gl.TRIANGLE_STRIP, ...strip);
+  }
+  if (rain) {
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(...scissors);
+    gl.useProgram(rain.program);
+    setChangedUniforms(
+      rain,
+      {
+        ...place,
+        ...lit,
+        u_ground: frame.groundPicks,
+        u_time: frame.time,
+        u_near: near,
+        u_rain: weather.rain,
+        ...showerUniforms(frame),
+      },
+      programs.fullUniforms,
+    );
+    gl.bindVertexArray(programs.emptyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
   }
   gl.disable(gl.STENCIL_TEST);
   gl.bindVertexArray(null);

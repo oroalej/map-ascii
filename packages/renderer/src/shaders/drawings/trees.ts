@@ -68,7 +68,7 @@ const SWAY: Record<keyof typeof KINDS | 'low', readonly [number, number, number,
   low: [1.5, -0.3, 0.2, 1],
 };
 /** A clump of bamboo bends over as a whole, its foot staying where it is: up to how far its tips go, radii. */
-const BENDS = 0.68;
+const BENDS = 0.76;
 const Is = Object.fromEntries(NAMES.map((kind, i) => [kind, i])) as Record<keyof typeof KINDS, number>; // prettier-ignore
 /** What grows by itself on open ground, and by a house. */
 export const WILD = ['grass', 'tuft', 'weed', 'tuft', 'shrub', 'bush', 'shrub', 'flowers', 'daisies', 'fern', 'taro', 'bush', 'weed', 'tuft', 'grass', 'fern']; // prettier-ignore

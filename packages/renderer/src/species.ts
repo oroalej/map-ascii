@@ -225,6 +225,8 @@ export type TreeThere = {
   named: boolean;
   kind?: TreeKind;
   now: KindNow;
+  /** It is bamboo, which has neither fruit nor flowers to drop. */
+  bamboo?: true;
   /** Its trunk, how far it reaches and how high it is, m, and whether it is a palm. */
   stands?: { at: readonly [number, number]; radius: number; high: number; palm: boolean };
 };
@@ -248,6 +250,7 @@ export function treeAt(
         named: city.kinds.length > 0,
         kind: city.kinds[kind],
         now: treeNow(year, kind, seed),
+        ...(look === BAMBOO && { bamboo: true }),
         stands: {
           at: tileToLngLat(tile, { x: records[i]!, y: records[i + 1]! }),
           radius: records[i + 2]! * metersPerUnit(tile),

@@ -46,6 +46,17 @@ it('shakes the tree back and forth, less and less, and then lets it be', () => {
   expect(Math.abs(shake!(seconds))).toBe(0);
 });
 
+it('drops a fruit off some trees, and none off bamboo', () => {
+  const fruits = (tree: TouchScene['tree']) =>
+    SEEDS.filter((seed) =>
+      marksAt(click(4, seed, { tree }), 2.2).some(({ glyph }) => glyph === 'o'),
+    ).length;
+  const tree = { seed: 1, named: true, now: { flowers: 0, leaves: 1, turning: 0 } };
+  expect(fruits(tree)).toBeGreaterThan(0);
+  expect(fruits(tree)).toBeLessThan(0.3 * SEEDS.length);
+  expect(fruits({ ...tree, bamboo: true })).toBe(0);
+});
+
 it('lets leaves flutter down to the rim: fewer from a small crown, and with each click', () => {
   const leaves = (radius: number, again = 0) =>
     mean(SEEDS.map((seed) => most(click(radius, seed, { again }))));

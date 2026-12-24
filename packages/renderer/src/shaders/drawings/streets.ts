@@ -171,7 +171,7 @@ uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell
 uniform vec2 u_meterStep;
 uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
 uniform float u_wet;
-uniform float u_mirrors;       // 0-1: less where the lamps' light on the water is drawn over this (river/)
+uniform float u_mirrors;       // 0-1: less where the lamps' light and the rain on the water are drawn over this (river/)
 uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
@@ -396,6 +396,7 @@ void main() {
   if (u_rain > 0.0) {
     float shower = showerAt(mid), rain = max(u_rain, shower);
     light *= 1.0 - 0.25 * shower;
+    if (water) rain *= u_mirrors;
     if (rain > 0.001 && (water || paved)) {
       // A drop opens its ring on water, and only splashes on a street.
       vec3 drop = dropAt(at, rain);

@@ -23,10 +23,10 @@ export const LEAVES = {
   /** Where a character covers more ground than this, m, a leaf is no longer drawn: from zoom 18 on. */
   far: 1.95,
   /** How many there are at most. */
-  most: 44,
+  most: 80,
   /** How many a clump lets go in a second: in still air, and more by the square of how hard it blows. */
-  still: 0.045,
-  blown: 1.5,
+  still: 0.06,
+  blown: 3.2,
   /** From where in its crown, in radii, and how far around it the wind takes them, m/s in a wind of 1. */
   from: [0.35, 1.02],
   drift: 1.7,
@@ -45,7 +45,7 @@ export const LEAVES = {
   ring: 0.9,
   widens: 1.9,
   /** Straw yellow and pale green. */
-  colors: [0xf0dc6e, 0xd9e070, 0xe8c85a, 0xb8dc6a],
+  colors: [0xffe978, 0xf4f08a, 0xffd45c, 0xd2f07a],
 } as const;
 export const CREAKS = {
   /** From how hard a gust presses on a clump it creaks, and down to where it has to ease off first. */
@@ -158,9 +158,10 @@ export class Bamboo implements Troop {
     const was = this.creaked.get(id) ?? { at: -Infinity, bent: false };
     if (press < CREAKS.eased) was.bent = false;
     else if (press > CREAKS.from && !was.bent) {
-      was.bent = true;
+      // Those that bend at the same moment are heard one after the other.
       if (clock - was.at > CREAKS.own && clock - this.last > CREAKS.apart) {
         was.at = this.last = clock;
+        was.bent = true;
         cues.push({ kind: 'creak', id, lng, lat });
       }
     }
