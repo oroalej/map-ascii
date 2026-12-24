@@ -43,7 +43,7 @@ import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
 import { coatOf, type Fowl } from '../touch/brood';
 import { blackoutUniforms } from './blackout';
 import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from './boom';
-import { BRANCH, branchColors, branchStamp } from './branch';
+import { branchColors, branchStamp, witheredIn } from './branch';
 import { cloudUniforms } from './clouds';
 import { buildingColors } from './construction';
 import { coverUniforms } from './cover';
@@ -1775,7 +1775,7 @@ function layOut(
   /** What a storm broke off a tree, drier by and by; its crown hides what hasn't come out from under it. */
   const limb = (agent: VisibleAgent, branch: FallenBranch, x: number, y: number) => {
     const { seed, withered } = branch;
-    const dried = Math.floor(withered * BRANCH.steps) / BRANCH.steps;
+    const dried = witheredIn(withered);
     course = courseOf(agent);
     const way = wayOf(32);
     course = undefined;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRANCH, branchColors, branchPlan, branchStamp } from './branch';
+import { BRANCH, branchColors, branchPlan, branchStamp, witheredIn } from './branch';
 import { Role, type Stamp } from './stamps';
 
 const SEEDS = Array.from({ length: 12 }, (_, i) => 1 + 7919 * i);
@@ -75,7 +75,7 @@ describe('a branch on the ground', () => {
 
   it('dries: its leaves turn and go, and the wood stays', () => {
     for (const seed of SEEDS) {
-      const [fresh, half, dry] = [0, 0.6, 0.95].map((withered) =>
+      const [fresh, half, dry] = [0, 0.6, 0.9].map((withered) =>
         branchStamp({ ...LIMB, seed }, 0.4, NEAR, withered),
       ) as [Stamp, Stamp, Stamp];
       const thick = [fresh, half, dry].map((stamp) => count(stamp, /[%&]/g));
@@ -87,9 +87,23 @@ describe('a branch on the ground', () => {
     const [leaves, bark, young] = branchColors(0);
     expect([leaves, bark, young]).toEqual([BRANCH.leaves, BRANCH.bark, BRANCH.young]);
     expect(branchColors(BRANCH.fades)).toEqual([BRANCH.dry, BRANCH.bark, BRANCH.dead]);
-    // In the end it fades, down to where it broke, and is not gone all at once.
-    expect(branchColors(1)).toEqual([0, 0, 0]);
-    const last = branchStamp(LIMB, 0, NEAR, 1);
+  });
+
+  it('goes bit by bit in the end, and grows paler, so that nobody sees it vanish', () => {
+    // A frame at a time, for as long as that takes.
+    const frames = Array.from({ length: 240 }, (_, i) => witheredIn(0.9 + (0.1 * i) / 240));
+    for (const seed of SEEDS) {
+      const left = frames.map((withered) =>
+        count(branchStamp({ ...LIMB, seed }, 0.4, [0.6, 1.2], withered), /\S/g),
+      );
+      const most = Math.max(...left.slice(1).map((now, i) => left[i]! - now));
+      expect(Math.min(...left.slice(1).map((now, i) => left[i]! - now))).toBe(0);
+      expect(most).toBeLessThanOrEqual(0.4 * left[0]!);
+      expect(left.at(-1)).toBeLessThanOrEqual(0.3 * left[0]!);
+    }
+    const [, bark] = branchColors(0.999);
+    expect(bark >> 16).toBeLessThan(0.5 * (BRANCH.bark >> 16));
+    const last = branchStamp(LIMB, 0, NEAR, BRANCH.fades);
     expect(last.cells.filter((role, i) => i % 2 && role === Role.pale)).toHaveLength(0);
   });
 
