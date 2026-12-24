@@ -27206,6 +27206,222 @@
           "note": "ATRAS, MAG- (to back up). Native-speaker review pending."
         }
       ]
+    },
+    {
+      "id": "parking-in-found",
+      "kind": "talk",
+      "profile": "parking-in",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Hay salamat, may bakante palan!",
+          "en": "At last, a free spot!",
+          "fil": "Hay salamat, may bakante pala!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Marhay ta may bakante pa digdi!",
+            "en": "Good thing there was still a spot here!",
+            "fil": "Buti may bakante pa rito!"
+          },
+          {
+            "bcl": "Hay salamat, nakaparada na kita!",
+            "en": "Parked at last!",
+            "fil": "Hay salamat, nakaparada na tayo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-in-remember",
+      "kind": "talk",
+      "profile": "parking-in",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Dai ta paglingawan, digdi an awto!",
+          "en": "Let's not forget, the car's right here!",
+          "fil": "Huwag nating kalimutan, dito ang kotse!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Digdi kita nagparada, ha? Dai paglingawan!",
+            "en": "We parked here, okay? Don't forget!",
+            "fil": "Dito tayo pumarada, ha? Huwag kalimutan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-in-forgot",
+      "kind": "talk",
+      "profile": "parking-in",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Nalingawan ko an listahan sa awto!",
+          "en": "I left the list in the car!",
+          "fil": "Naiwan ko ang listahan sa kotse!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Halat, nalingawan ko an eco bag!",
+            "en": "Wait, I forgot the shopping bag!",
+            "fil": "Sandali, nakalimutan ko ang eco bag!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-out-where",
+      "kind": "talk",
+      "profile": "parking-out",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Hain na daw an awto ta?",
+          "en": "Now where's our car?",
+          "fil": "Nasaan na kaya ang kotse natin?"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Garo yaon duman an awto ta...",
+            "en": "I think our car's over there...",
+            "fil": "Parang nandoon ang kotse natin..."
+          },
+          {
+            "bcl": "Digdi daw kita nagparada?",
+            "en": "Is this where we parked?",
+            "fil": "Dito ba tayo pumarada?"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-out-there",
+      "kind": "talk",
+      "profile": "parking-out",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Uy, yaon palan duman an awto ta!",
+          "en": "Hey, there's our car!",
+          "fil": "Uy, nandoon pala ang kotse natin!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-out-home",
+      "kind": "talk",
+      "profile": "parking-out",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Puli na kita, pagal na ako!",
+          "en": "Let's go home, I'm tired!",
+          "fil": "Uwi na tayo, pagod na ako!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Lunad na kita, puli na!",
+            "en": "Hop in, home we go!",
+            "fil": "Sakay na tayo, uwi na!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-bags-heavy",
+      "kind": "talk",
+      "profile": "parking-bags",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Kagabat kan mga binakal ta!",
+          "en": "What we bought is so heavy!",
+          "fil": "Ang bigat ng mga pinamili natin!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kadakul kan binakal ta!",
+            "en": "We bought so much!",
+            "fil": "Ang dami nating pinamili!"
+          },
+          {
+            "bcl": "Saro sana an yaon sa listahan ta!",
+            "en": "There was only one thing on our list!",
+            "fil": "Isa lang ang nasa listahan natin!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
     }
   ]
 }

@@ -17,8 +17,12 @@ export const LOT_BUBBLES = {
   words: { between: 4, again: 12 },
 } as const;
 
-/** What is said at a lot (the pack's dialogue): there is no room, or a car backs up. */
-export type LotLine = 'parking-full' | 'parking-guide';
+/**
+ * What is said at a lot (the pack's dialogue): there is no room, or a car backs up; and by those who
+ * came in one as they walk away from it, back to it, and back with what they bought.
+ */
+export type LotLine =
+  'parking-full' | 'parking-guide' | 'parking-in' | 'parking-out' | 'parking-bags';
 
 const SEED = hashString('parking-lots');
 type Shows<Cue> = { cue: Cue; until: number };
@@ -37,7 +41,7 @@ export class LotBubbles {
 
   constructor(private readonly world?: Pick<LotWorld, 'talk'>) {}
 
-  /** Someone at the wheel feels something; most of the time nobody sees. */
+  /** Someone at the wheel, or on foot, feels something; most of the time nobody sees. */
   feels(driver: object, mood: EmojiMood, clock: number, subject: EmojiSubject = 'driver'): void {
     if (this.world?.talk?.().emoji === false) return;
     if (clock < this.latest + LOT_BUBBLES.between) return;

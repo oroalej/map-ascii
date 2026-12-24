@@ -1,9 +1,11 @@
+import type { DialogueChoice } from '@atlas/shared';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { tileToLngLat } from '../../raster/tile-space';
 import type { MotionLimit } from '../motion';
 import type { LngLatBounds } from '../procession';
 import type { LifeWeather } from '../simulate';
 import { Stroll } from './afoot';
+import type { LotLine } from './bubbles';
 import { LOT_LABELS, LOT_PEOPLE, LotPeople } from './people';
 import { at, drive, mall, outOf, parkIn, perMeter, worldOf } from './on-foot.test-utils';
 import type { Lot, LotCar, TileLife } from './types';
@@ -316,6 +318,36 @@ describe('LotPeople', () => {
       expect(walked).toBeGreaterThan(200);
       expect(met).toBeGreaterThan(0);
     });
+  });
+
+  it('tell on the way what they think, aloud only to those who are with them', () => {
+    const { life, lot } = mall();
+    const cars = lot.bays.filter(({ share }) => share < 0.7).map((bay) => parkIn(life, bay));
+    const line = (profile: LotLine): DialogueChoice => ({
+      ...{ id: profile, kind: 'talk', turns: 1, profile, delivery: 'utterance' },
+    });
+    const world = worldOf(life, (['parking-in', 'parking-out', 'parking-bags'] as const).map(line));
+    const people = new LotPeople(world);
+    const told = { in: new Set<string>(), out: new Set<string>() };
+    const none: ReadonlySet<Lot> = new Set();
+    for (const goes of ['in', 'out'] as const)
+      for (const car of cars.slice(0, 24)) {
+        if (goes === 'in') people.getOut(life, lot, car);
+        else people.fetch(life, lot, car);
+        for (let t = 0; t < 90 && (t < 1 || people.show(dry, undefined, 9).length); t += DT) {
+          world.now += DT;
+          people.step(DT, 19, undefined, 720, none);
+          const shown = people.show(dry, undefined, 9).map(({ agent }) => agent);
+          for (const { speech, emoji } of shown) {
+            if (speech) expect(shown.length).toBeGreaterThan(1);
+            if (speech) told[goes].add(speech.exchangeId);
+            if (emoji) told[goes].add(emoji.mood);
+          }
+        }
+      }
+    expect([...told.in]).toEqual(expect.arrayContaining(['parking-in', 'happy']));
+    expect([...told.out]).toEqual(expect.arrayContaining(['parking-out', 'parking-bags', 'tired']));
+    expect(told.in).not.toContain('parking-out');
   });
 
   it('answer whoever clicks them, for as long as they are there', () => {

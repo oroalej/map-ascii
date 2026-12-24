@@ -1,4 +1,4 @@
-import type { ParkingAttendant } from '@atlas/shared';
+import type { EmojiMood, ParkingAttendant } from '@atlas/shared';
 import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { inHours, LIFE_ZOOM, UMBRELLA_MOTION, umbrellaShare, underUmbrella } from '../config';
 import type { Pose } from '../curves';
@@ -65,6 +65,11 @@ export const LOT_PEOPLE = {
   /** A car stops so far before someone, m, and looks out for them from so far. */
   stop: 0.9,
   sees: 18,
+  /** So many of those who come in a car tell on the way what they think, so long after they set out,
+   * s; and so many of them who aren't alone say it, the others show it. */
+  tells: 0.6,
+  after: [3, 9],
+  words: 0.6,
   /** How long whoever was clicked waves, s. */
   waves: 2.5,
 } as const;
@@ -75,6 +80,13 @@ export const LOT_LABELS = {
 } as const;
 
 const SEED = hashString('parking-lot-people');
+
+/** How they feel on the way to the door, back to the car, and back with what they bought. */
+const MOODS = {
+  in: ['happy', 'cool', 'relaxed'],
+  out: ['confused', 'happy', 'tired'],
+  bags: ['gift', 'happy', 'tired'],
+} as const satisfies Record<string, readonly EmojiMood[]>;
 
 /** One of those who came in a car. */
 class Member {
@@ -103,6 +115,8 @@ type Party = {
   limit: number;
   /** Whether it has waited longer already, as they were nearly there. */
   waited?: true;
+  /** After so long one of them tells what they think, s; once. */
+  tells: number;
 };
 /** Where people walk at a lot, and where to; ways are the same for every car of a bay. */
 type Site = {
@@ -249,6 +263,7 @@ export class LotPeople {
         // Whoever the visitor looks at keeps still, and so do those with them.
         if (party.members.some((member) => world.held(member))) continue;
         if (!this.walk(party, dt, about(party.life, party.lot))) this.parties.delete(car);
+        else if (party.since > party.tells) this.tell(party, minutes);
       }
       for (const [lot, one] of this.attendants) {
         if (world.held(one)) continue;
@@ -464,7 +479,10 @@ export class LotPeople {
     }
     if (!members.length) return;
     const limit = Math.max(waits, longest / speed + spare);
-    this.parties.set(car, { life, lot, car, goes, members, pace: speed, since: 0, limit });
+    const [soon, late] = LOT_PEOPLE.after;
+    const back = goes === 'out' ? 20 : 0;
+    const tells = own(9 + back) < LOT_PEOPLE.tells ? soon + (late - soon) * own(10 + back) : Infinity; // prettier-ignore
+    this.parties.set(car, { life, lot, car, goes, members, pace: speed, since: 0, limit, tells });
   }
 
   /** From the doors on a side of a car, out behind it and to where they all go. */
@@ -551,6 +569,22 @@ export class LotPeople {
       if (walk.there) member.gone = true;
     }
     return members.some(({ gone }) => !gone);
+  }
+
+  /** One of them says what they think as they walk, or shows it. */
+  private tell(party: Party, minutes: number | undefined) {
+    party.tells = Infinity;
+    const { goes, members } = party;
+    const [first] = members;
+    if (!first || first.gone || first.wait > 0) return;
+    const own = (tag: number) => sample(first.seed, goes === 'out' ? 1 : 0, tag);
+    const what = goes === 'out' && members.some(({ carries }) => carries) && own(11) < 0.6 ? 'bags' : goes; // prettier-ignore
+    const clock = this.world.emojiClock();
+    const talks = members.length > 1 && first.look.figure === 'adult' && own(12) < LOT_PEOPLE.words;
+    if (talks && this.bubbles.says(first, `parking-${what}`, clock, minutes)) return;
+    const moods = MOODS[what];
+    const mood = this.wet === undefined ? moods[Math.floor(own(13) * moods.length)]! : 'rained';
+    this.bubbles.feels(first, mood, clock, 'person');
   }
 
   /** What stands and drives about a lot now. */
