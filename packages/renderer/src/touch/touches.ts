@@ -2,7 +2,7 @@
  * What the map does where the visitor clicks it (SPEC.md §4 "Taps"): short things of their own, drawn
  * in single characters over the picture (drawings/agents.ts), which nothing simulates.
  */
-import type { EmojiMood, EmojiSubject } from '@atlas/shared';
+import type { DialogueProfile, EmojiMood, EmojiSubject } from '@atlas/shared';
 import type { Art } from '../drawings/stamps';
 import type { FeatureInfo } from '../raster/geometry';
 import type { Dryness } from '../life/patches';
@@ -57,7 +57,8 @@ export type Touch = {
   /**
    * An emoji bubble over `at`, between two ages, so many characters up: somebody's, unless it says
    * whose, and only close up. A `sign` shows from farther out, one with `afar` from anywhere, and a
-   * `wordless` one where the words for such a mood make no sense.
+   * `wordless` one where the words for such a mood make no sense. Those of one that `says` something
+   * are a line of that scene.
    */
   bubble?: {
     mood: EmojiMood;
@@ -68,6 +69,7 @@ export type Touch = {
     sign?: true;
     afar?: boolean;
     wordless?: true;
+    says?: DialogueProfile;
   };
   /**
    * It goes over the ground by itself, all in one piece: it slides between the ground's characters as
