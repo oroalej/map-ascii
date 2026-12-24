@@ -222,7 +222,8 @@ export class WorksCues {
         if (builds)
           yield { ...person, crew: 'site', busy, ...(work === 'rake' && { moment: 'pouring' }) };
         else {
-          const rolled = rolls.some((roller) => near(roller, agent, WORKS_CUES.crew));
+          // It also runs as it comes in, before anyone has begun.
+          const rolled = work && rolls.some((roller) => near(roller, agent, WORKS_CUES.crew));
           yield { ...person, crew: 'repair', busy, ...(rolled && { moment: 'nearly-done' }) };
         }
       }
