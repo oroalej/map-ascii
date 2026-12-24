@@ -198,8 +198,13 @@ export type TreeSpecies = {
   /** The share of its trees in flower by month, their color (`#rrggbb`), and how thickly the petals
    * lie on the ground under them, 0–1. */
   flowers?: { color: string; months: Monthly; carpet: number };
-  /** The share of its leaves on the trees, 0–1; absent means evergreen. */
+  /**
+   * The share of its leaves on the trees, 0–1; absent means evergreen. Leaves that come back are new:
+   * bright, and darker by the week.
+   */
   leaves?: Monthly;
+  /** The color its new leaves come out in; absent means a bright green. */
+  young?: string;
   /** The share of its leaves that have turned, before they fall, and to what color. */
   turning?: { color: string; months: Monthly };
   source: string;
@@ -234,6 +239,8 @@ export const yearlyThings = (climate: ClimateConfig | undefined): string[] =>
     grass: climate?.grass,
     rivers: climate?.rivers,
     fields: climate?.crops?.rice,
+    wind: climate?.wind.length,
+    showers: climate?.showers,
   }).flatMap(([thing, told]) => (told ? [thing] : []));
 
 /** "a, b and c". */
@@ -245,6 +252,7 @@ const HINT = {
   flowers: 0.3,
   turning: 0.4,
   bare: 0.4,
+  young: 0.25,
   patchy: 0.25,
   dry: 0.7,
   low: -0.3,
@@ -253,12 +261,17 @@ const HINT = {
 /** The most kinds of tree one hint names, the fullest first. */
 const MOST_NAMED = 3;
 
+/** A name in a pack without what it adds in brackets: "Acacia (rain tree)" is "Acacia". */
+const plainly = (name: string) => name.replace(/ \(.*\)$/, '');
+
+const lowered = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+
 /** Kinds of tree in a sentence: "Fire trees, narra and golden shower". */
 const kindNames = (kinds: readonly TreeSpecies[]) =>
   listed(
     kinds.slice(0, MOST_NAMED).map(({ name }, i) => {
-      const plain = name.replace(/ \(.*\)$/, '').replace(/tree$/, 'trees');
-      return i ? plain.charAt(0).toLowerCase() + plain.slice(1) : plain;
+      const plain = plainly(name).replace(/tree$/, 'trees');
+      return i ? lowered(plain) : plain;
     }),
   );
 
@@ -277,16 +290,24 @@ export function monthHint(climate: ClimateConfig | undefined, month: number): st
   const bare = most((kind) => 1 - at(kind.leaves, 1), 1 - HINT.bare).filter(
     (kind) => !flowers.includes(kind),
   );
+  // What came back since the month before last.
+  const young = most(
+    ({ leaves }) => at(leaves, 1) - (leaves?.[(month + 9) % 12] ?? 1),
+    HINT.young,
+  ).filter((kind) => !flowers.includes(kind));
   const dry = at(climate?.grass?.dry);
   const river = at(climate?.rivers?.level);
   const told = [
     flowers.length && `${kindNames(flowers)} in flower`,
+    young.length && `New leaves on ${lowered(kindNames(young))}`,
     turning.length && `${kindNames(turning)} changing color`,
     bare.length && `${kindNames(bare)} mostly bare`,
     dry >= HINT.patchy && (dry < HINT.dry ? 'Grass dry in patches' : 'Grass dry'),
     river <= HINT.low ? 'Rivers low' : river >= HINT.full && 'Rivers full',
   ].filter(Boolean);
   if (!told.length && kinds.length && climate?.grass) told.push('Trees and grass green');
+  const wind = windTold(climate, month);
+  if (wind) told.push(wind);
   return told.length ? `${told.join('. ')}.` : undefined;
 }
 
@@ -294,11 +315,23 @@ export function monthHint(climate: ClimateConfig | undefined, month: number): st
 export const WIND_STRENGTHS = ['calm', 'breeze', 'gusty', 'storm'] as const;
 export type WindStrength = (typeof WIND_STRENGTHS)[number];
 
+/**
+ * How a season's wind blows: steady, from one side and in long swells; or squally, all about its side,
+ * with lulls between hard bursts. Without a manner it only veers and breathes a little.
+ */
+export const WIND_MANNERS = ['steady', 'squally'] as const;
+export type WindManner = (typeof WIND_MANNERS)[number];
+
 /** A prevailing wind: where it blows from (compass degrees, 0 north, 90 east) and how hard. */
-export type PrevailingWind = { from: number; strength: WindStrength };
+export type PrevailingWind = { from: number; strength: WindStrength; manner?: WindManner };
 
 /** A season's wind, in the months (1–12) it blows. */
-export type WindSeason = PrevailingWind & { name?: string; months: number[] };
+export type WindSeason = PrevailingWind & {
+  name?: string;
+  months: number[];
+  /** The air it brings is cool: people out in it early, late or in the rain feel the cold. */
+  cool?: boolean;
+};
 
 export type ClimateConfig = {
   /** The seasons' winds; a month in none of them gets `default`. */
@@ -344,15 +377,36 @@ export type ShowersConfig = {
 /** The wind when a city has no climate: a breeze from the east. */
 export const DEFAULT_WIND: PrevailingWind = { from: 90, strength: 'breeze' };
 
+/** The season whose wind blows in `month` (1–12), if the pack has one. */
+export const windSeason = (climate: ClimateConfig | undefined, month: number) =>
+  climate?.wind.find((s) => s.months.includes(month));
+
 /** The prevailing wind in `month` (1–12). */
 export function seasonalWind(climate: ClimateConfig | undefined, month: number): PrevailingWind {
   if (!climate) return DEFAULT_WIND;
-  const season = climate.wind.find((s) => s.months.includes(month));
-  return season ? { from: season.from, strength: season.strength } : climate.default;
+  const season = windSeason(climate, month);
+  if (!season) return climate.default;
+  const { from, strength, manner } = season;
+  return { from, strength, ...(manner && { manner }) };
+}
+
+/** What the season's wind is called in the city, if it has a name: "Amihan". */
+export function windName(climate: ClimateConfig | undefined, month: number): string | undefined {
+  const name = windSeason(climate, month)?.name;
+  return name && plainly(name);
+}
+
+/** The eight sides that a wind comes from, clockwise from the north. */
+const SIDES = 'north northeast east southeast south southwest west northwest'.split(' ');
+const eighth = (from: number) => Math.round((((from % 360) + 360) % 360) / 45) % 8;
+/** The season's wind in a few words: "Amihan wind from the northeast"; nothing where none has a name. */
+export function windTold(climate: ClimateConfig | undefined, month: number): string | undefined {
+  const name = windName(climate, month);
+  return name && `${name} wind from the ${SIDES[eighth(seasonalWind(climate, month).from)]}`;
 }
 
 /** An arrow pointing the way a wind from `from` degrees blows (for the HUD). */
 export function windArrow(from: number): string {
   const arrows = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'];
-  return arrows[Math.round((((from % 360) + 360) % 360) / 45) % 8]!;
+  return arrows[eighth(from)]!;
 }

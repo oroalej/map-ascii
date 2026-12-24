@@ -181,7 +181,10 @@ City {                           // cities/<slug>/city.json
   // season), where the wind blows from (compass degrees) and how hard; `default` for the other
   // months; `source` for where the seasons come from. Without it: a breeze from the east.
   climate?: {
-    wind: { name?: string; months: number[]; from: number; strength: WindStrength }[];
+    // `manner`: 'steady' (one side, long swells) or 'squally' (lulls and bursts, all about its side); without
+    // it the wind only veers and breathes a little. `cool`: people out in it early, late or in rain are cold.
+    // The menu says `name` without what stands in brackets.
+    wind: { name?: string; months: number[]; from: number; strength: WindStrength; manner?: 'steady' | 'squally'; cool?: boolean }[];
     default: { from: number; strength: WindStrength };
     source: string;
     crops?: { rice?: {
@@ -295,6 +298,7 @@ TreeSpecies {                    // climate.trees.kinds
   share: number;                 // its share of the trees that take that look, in (0, 1]
   flowers?: { color: "#rrggbb"; months: Monthly; carpet: number };  // carpet 0–1
   leaves?: Monthly;              // absent: evergreen
+  young?: "#rrggbb";             // the color of its new leaves, only with `leaves`; absent: bright green
   turning?: { color: "#rrggbb"; months: Monthly };
   source: string;
 }
@@ -337,14 +341,14 @@ LandmarkFact {
 | `kinds[].share` | 0–1 | How many of the trees with that `look` are of this kind. The shares of one look add up to at most 1, and what they leave over stays green all year |
 | `kinds[].flowers.months` | 0–1 | The share of its trees that are in flower |
 | `kinds[].flowers.carpet` | 0–1 | How thickly its petals lie on the ground under a tree in full flower |
-| `kinds[].leaves` | 0–1 | The share of its leaves that are on its trees. Leave it out for an evergreen |
+| `kinds[].leaves` | 0–1 | The share of its leaves that are on its trees. Leave it out for an evergreen. Where it rises, the leaves that come are new ones and drawn bright: nothing else says when |
 | `kinds[].turning.months` | 0–1 | The share of its leaves that have changed color before they fall |
 
 - **A pack names at most eight kinds** (`MOST_TREE_SPECIES`: the trees' shader has room for these). They divide the looks of `trees.mix`, which stays the mix of shapes. The validator refuses shares above 1 for one look, a list that is not twelve long, values out of range, and a year for palms and conifers. Colors are `#rrggbb`.
 - **What needs a source:** when a kind flowers, sheds and turns, that the city or its country has it, and when the rains and the rivers are low and high. Prefer local sources, and say in `source` when one is from elsewhere.
 - **What may be illustrative**, if the `source` says so: which tree on the map is of which kind (OpenStreetMap seldom records species), the shares, and the twelve numbers themselves where a source has only words ("from April to June"). Where a survey contradicts the shares, the `source` says that too.
 - **Names** are common nouns with a capital, such as "Fire tree". The menu's hints make "Fire trees and narra" of them: anything in brackets at the end is left out, "tree" becomes "trees", and all but the first start with a small letter.
-- **Words for the numbers** (`monthHint`, beside `monthlyAt`): a kind is "in flower" from 0.3 (the three fullest are named), "changing color" from 0.4 and "mostly bare" with 0.4 of its leaves or fewer; grass is "dry in patches" from 0.25 and "dry" from 0.7; rivers are "low" from −0.3 down and "full" from 0.5 up. Check a new pack's twelve hints for sense.
+- **Words for the numbers** (`monthHint`, beside `monthlyAt`): a kind is "in flower" from 0.3 (the three fullest are named), "changing color" from 0.4 and "mostly bare" with 0.4 of its leaves or fewer; it has "new leaves" when at least 0.25 more of them are on than two months before, unless it is in flower; grass is "dry in patches" from 0.25 and "dry" from 0.7; rivers are "low" from −0.3 down and "full" from 0.5 up. The season's wind comes last, if it has a name. Check a new pack's twelve hints for sense.
 - The sources stay in the pack: the page carries the climate without them (`runtimeClimate`), since they are most of its size.
 
 Every fact source index must be less than the landmark’s sources length. Invalid references identify the fact index and `facts[index].source`. Facts may be undated without certainty, or dated with certainty omitted, exact or circa. These constraints are separate from landmark-level certainty, which still permits unknown. Fact dates do not establish a construction date for the current mapped footprint.

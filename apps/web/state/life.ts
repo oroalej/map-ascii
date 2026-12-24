@@ -45,7 +45,7 @@ export type LifePrefs = {
   time: TimeChoice;
   wind: WindChoice;
   season?: string;
-  /** The month (1–12) whose trees, grass, rivers and fields show; without one, today's. */
+  /** The month (1–12) whose trees, grass, rivers, fields, wind and showers show; without one, today's. */
   month?: number | undefined;
 };
 

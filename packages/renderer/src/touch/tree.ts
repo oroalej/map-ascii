@@ -36,8 +36,15 @@ const LEAVES = {
 const [RED, YELLOW, PINK, VIOLET] = [0xff5733, 0xffd140, 0xff6bb8, 0xcc99ff];
 const PETALS = [RED, RED, RED, YELLOW, YELLOW, PINK, PINK, VIOLET];
 
-/** What a tree has to lose: its petals and the leaves that have turned, and how much of what falls each is. */
-type Loose = { petals: number; petal: number; turned: number; turning: number };
+/** What a tree has to lose: petals, leaves that have turned and new ones, and how much of what falls each is. */
+type Loose = {
+  petals: number;
+  petal: number;
+  turned: number;
+  turning: number;
+  fresh: number;
+  young: number;
+};
 function looseOf({ tree, chance }: TouchScene): Loose {
   const { kind, now, named, seed } = tree ?? { seed: 0, named: false };
   const wild = !named && chance(2) < LEAVES.petals[0];
@@ -46,6 +53,8 @@ function looseOf({ tree, chance }: TouchScene): Loose {
     petal: kind?.flowers ?? PETALS[(cellHash(seed, 5) >>> 9) & 7]!,
     turned: kind?.turning === undefined ? 0 : now!.turning,
     turning: kind?.turning ?? 0,
+    fresh: kind ? Math.max(0, now!.leaves - now!.lately) : 0,
+    young: kind?.young ?? 0,
   };
 }
 /** Every way a leaf turns as it falls, one after the other; the last is how it lies. */
@@ -94,7 +103,7 @@ function leaf(
   { wind }: TouchScene,
   wide: number,
   side: number,
-  { petals, petal, turned, turning }: Loose,
+  { petals, petal, turned, turning, fresh, young }: Loose,
   dice: (k: number) => number,
 ): Part {
   const turn = Math.PI * (1.25 * side - 0.125);
@@ -111,7 +120,13 @@ function leaf(
   const [after, falls] = [LEAVES.after * dice(4) ** 1.5, between(LEAVES.falls, dice(5))];
   const flower = dice(6) < petals;
   const turns = flower ? PETAL_TURNS : one(TURNS, dice(7));
-  const color = flower ? petal : dice(10) < turned ? turning : one(LEAVES.greens, dice(6));
+  const color = flower
+    ? petal
+    : dice(10) < turned
+      ? turning
+      : dice(11) < fresh
+        ? young
+        : one(LEAVES.greens, dice(6));
   return {
     until: after + falls + 2 * LEAVES.rests,
     draw({ age, wide, tall, mark }) {

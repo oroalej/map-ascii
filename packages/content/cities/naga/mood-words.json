@@ -1314,6 +1314,68 @@
       ]
     },
     {
+      "moods": ["cold"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kalipot!",
+          "en": "So cold!",
+          "fil": "Ang lamig!"
+        },
+        {
+          "bcl": "Malipot an duros!",
+          "en": "The wind is cold!",
+          "fil": "Malamig ang hangin!"
+        },
+        {
+          "bcl": "Brrr!",
+          "en": "Brrr!",
+          "fil": "Brrr!"
+        },
+        {
+          "bcl": "Hain an jacket ko?",
+          "en": "Where's my jacket?",
+          "fil": "Nasaan ang jacket ko?"
+        },
+        {
+          "bcl": "Amihan na baga!",
+          "en": "The amihan is here!",
+          "fil": "Amihan na nga!"
+        },
+        {
+          "bcl": "Gusto ko nin mainit na kape.",
+          "en": "I want hot coffee.",
+          "fil": "Gusto ko ng mainit na kape."
+        },
+        {
+          "bcl": "Mapuli na ako sa tamong ko.",
+          "en": "I'm going home to my blanket.",
+          "fil": "Uuwi na ako sa kumot ko."
+        }
+      ]
+    },
+    {
+      "moods": ["cold"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Kalipot kan duros!",
+          "en": "The wind is freezing!",
+          "fil": "Ang lamig ng hangin!"
+        },
+        {
+          "bcl": "Brrr! An mga kamot ko!",
+          "en": "Brrr! My hands!",
+          "fil": "Brrr! Ang mga kamay ko!"
+        },
+        {
+          "bcl": "Dapat nag-jacket ako.",
+          "en": "I should've worn a jacket.",
+          "fil": "Dapat nag-jacket ako."
+        }
+      ]
+    },
+    {
       "moods": ["hot"],
       "subjects": ["person"],
       "lines": [
@@ -5369,6 +5431,28 @@
           "bcl": "Dalagan na kita!",
           "en": "Let's run!",
           "fil": "Takbo na tayo!"
+        }
+      ]
+    },
+    {
+      "moods": ["cold", "coffee"],
+      "subjects": ["person"],
+      "to": ["cold"],
+      "lines": [
+        {
+          "bcl": "Malipot man an mga kamot ko.",
+          "en": "My hands are cold too.",
+          "fil": "Malamig din ang mga kamay ko."
+        },
+        {
+          "bcl": "Magkape nguna kita!",
+          "en": "Let's have coffee first!",
+          "fil": "Magkape muna tayo!"
+        },
+        {
+          "bcl": "Magsulot ka nin jacket.",
+          "en": "Put on a jacket.",
+          "fil": "Magsuot ka ng jacket."
         }
       ]
     },

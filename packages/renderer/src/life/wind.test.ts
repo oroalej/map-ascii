@@ -10,8 +10,11 @@ import {
   stillWind,
   WIND_PRESETS,
   WIND_VARIATION,
+  WIND_MANNER,
+  WIND_TURN,
   windAt,
   windStrength,
+  windVane,
 } from './wind';
 
 const climate: ClimateConfig = {
@@ -28,6 +31,16 @@ describe('prevailingWind', () => {
     expect(prevailingWind('live', climate, 1)).toEqual({ from: 45, strength: 'breeze' });
     expect(prevailingWind('live', climate, 7)).toEqual({ from: 225, strength: 'gusty' });
     expect(prevailingWind('live', climate, 5)).toEqual({ from: 90, strength: 'calm' });
+  });
+
+  it('blows in its season’s manner, unless the visitor picks a strength', () => {
+    const steady: ClimateConfig = {
+      ...climate,
+      wind: [{ months: [1], from: 45, strength: 'breeze', manner: 'steady', cool: true }],
+    };
+    const own = { from: 45, strength: 'breeze', manner: 'steady' };
+    expect(prevailingWind('live', steady, 1)).toEqual(own);
+    expect(prevailingWind('gusty', steady, 1)).toEqual({ from: 45, strength: 'gusty' });
   });
 
   it("keeps the season's direction when the visitor picks a strength", () => {
@@ -65,6 +78,86 @@ describe('windAt', () => {
   it('stills the wind for reduced motion, keeping its direction', () => {
     expect(stillWind(base).strength).toBe(0);
     expect(stillWind(base).dir).toEqual(windFrom(45));
+  });
+});
+
+describe('the manner of a season', () => {
+  const blown = (manner: 'steady' | 'squally') => {
+    const winds = Array.from({ length: 3600 }, (_, t) =>
+      windAt(t, { from: 45, strength: 'breeze', manner }),
+    );
+    const by = winds.map(({ strength }) => strength / WIND_PRESETS.breeze);
+    return { off: Math.max(...winds.map(({ from }) => Math.abs(from - 45))), by };
+  };
+  const mean = (of: number[]) => of.reduce((sum, one) => sum + one, 0) / of.length;
+
+  it('is steady from one side, with a swell now and then', () => {
+    const { off, by } = blown('steady');
+    expect(off).toBeLessThanOrEqual(WIND_MANNER.steady.veer);
+    expect(Math.min(...by)).toBeGreaterThan(0.9);
+    expect(Math.max(...by)).toBeGreaterThan(1.25);
+    expect(mean(by)).toBeGreaterThan(1);
+  });
+
+  it('is squally about its side: lulls, and bursts out of them that soon pass', () => {
+    const { off, by } = blown('squally');
+    expect(off).toBeGreaterThan(25);
+    expect(by.filter((one) => one < 0.45).length).toBeGreaterThan(by.length / 4);
+    const bursts = by.filter((one, t) => one > 1.3 && by[t - 1]! <= 1.3).length;
+    expect(bursts / 60).toBeGreaterThan(1);
+    // It blows less than the steady one, all in all.
+    expect(mean(by)).toBeLessThan(mean(blown('steady').by));
+  });
+
+  it('never blows harder than there is room for in what is drawn', () => {
+    const most = WIND_PRESETS.storm * (1 + WIND_VARIATION.breathe);
+    for (let t = 0; t < 900; t++)
+      expect(
+        windAt(t, { from: 45, strength: 'storm', manner: 'squally' }).strength,
+      ).toBeLessThanOrEqual(most);
+  });
+});
+
+describe('a wind that goes to another side', () => {
+  const [amihan, habagat] = [
+    { from: 45, strength: 'breeze' },
+    { from: 225, strength: 'breeze' },
+  ] as const;
+
+  it('dies down where it was and comes up from there', () => {
+    const vane = windVane();
+    expect(vane(amihan, 0)).toEqual({ base: amihan, share: 1 });
+    expect(vane(amihan, 50)).toEqual({ base: amihan, share: 1 });
+    expect(vane(habagat, 100)).toEqual({ base: amihan, share: 1 });
+    let last = 1;
+    for (let t = 0; t <= WIND_TURN; t += 0.1) {
+      const { base, share } = vane(habagat, 100 + t);
+      expect(base).toBe(t < WIND_TURN / 2 ? amihan : habagat);
+      expect(Math.abs(share - last)).toBeLessThan(0.1);
+      last = share;
+    }
+    expect(vane(habagat, 101 + WIND_TURN)).toEqual({ base: habagat, share: 1 });
+  });
+
+  it('goes back from where it has come to, without a jump', () => {
+    for (const back of [0.2, 0.4, 0.6, 0.9]) {
+      const vane = windVane();
+      vane(amihan, 0);
+      vane(habagat, 10);
+      const at = 10 + back * WIND_TURN;
+      const before = vane(habagat, at);
+      const after = vane(amihan, at + 0.01);
+      expect(after.share).toBeCloseTo(before.share, 1);
+      expect(after.base).toEqual(before.base);
+      expect(vane(amihan, at + WIND_TURN + 1)).toEqual({ base: amihan, share: 1 });
+    }
+  });
+
+  it('is as strong as is asked at once where its side stays', () => {
+    const vane = windVane();
+    vane(amihan, 0);
+    const gusty = { from: 45, strength: 'gusty' } as const;
+    expect(vane(gusty, 1)).toEqual({ base: gusty, share: 1 });
   });
 });
 

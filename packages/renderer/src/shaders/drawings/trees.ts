@@ -23,6 +23,7 @@ import { DRIES, strawGlsl } from '../../life/year';
 import { CellState } from '../../picking';
 import { cutGlsl } from '../../power/mark';
 import { HEDGE } from '../../raster/tile-marks';
+import { dyeGlsl, sproutGlsl } from '../../species';
 import { drawingGlsl, letter } from '../drawings';
 import { ambientGlsl, closedSkyGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
@@ -93,6 +94,10 @@ export const SHAKEN = 3;
  */
 export const BOUGHS = { count: 5, wide: 0.3 } as const;
 
+/** How bright a leaf still is a month after it came out, of 1. */
+const LEAF_FADES = 0.55;
+/** How many of a crown's leaves are new for each that was off: the old ones go when the new ones come. */
+const LEAVES_CHANGE = 3;
 /** How much of a crown in full flower is flowers: a few leaves show between them. */
 const BLAZE = 0.93;
 /** How far petals lie, crown radii, and at least characters past its rim. */
@@ -127,6 +132,7 @@ flat out vec2 v_trunk;                 // the character it stands in; where a ro
 flat out vec3 v_tree;                  // its radius, canvas px; height, m; how much of it is in flower, or, below 0, of its sunny side
 flat out vec3 v_year;                  // its leaves that are on, those that have turned, and its petals on the ground
 flat out vec3 v_turned;                // what they turn
+flat out vec3 v_sprout;                // its leaves lately, and before that; the color of its new ones, 0xRRGGBB
 flat out ivec4 v_form;                 // its way; its form or stamp; its leaves; its seed
 flat out vec4 v_turn;                  // its form's turn; a row's direction, and length, canvas px
 out vec2 v_lean;                       // how far the wind bends its rim, canvas px
@@ -143,6 +149,7 @@ ${patchGlsl}
 ${ambientGlsl}
 ${gustGlsl}
 ${petalGlsl}
+${sproutGlsl}
 
 void main() {
   Tree tree = placeTree();
@@ -234,6 +241,8 @@ void main() {
   v_bloom = (own ? dyeOf(u_dyes[tree.kind].x) : petals(more)) * day;
   v_turned = own ? dyeOf(u_dyes[tree.kind].y) * day : v_mid;
   v_year = now.yzw;
+  uvec3 young = uvec3(min((own ? dyeOf(u_sprouts[tree.kind].z) : vec3(0.0)) * day, 1.0) * 255.0);
+  v_sprout = vec3(leavesPast(tree.kind, tree.seed), float(young.r << 16u | young.g << 8u | young.b));
   if (grassy) {
     float dry = 0.9 * strawOn(u_meterOrigin + (trunk + u_shift) / u_cell * u_meterStep, ${float(DRIES.weeds)});
     v_lit = strawed(v_lit * (1.0 - 0.3 * dry), dry);
@@ -280,6 +289,7 @@ flat in vec2 v_trunk;
 flat in vec3 v_tree;
 flat in vec3 v_year;
 flat in vec3 v_turned;
+flat in vec3 v_sprout;
 flat in ivec4 v_form;
 flat in vec4 v_turn;
 in vec2 v_lean;
@@ -305,6 +315,7 @@ uniform sampler2D u_picks;             // the ground's characters under those
 uniform bool u_held;                   // the legend has the trees in focus
 uniform float u_time;
 ${cellHashGlsl}
+${dyeGlsl}
 // A form there, p in radii from the trunk: past its texels, nothing.
 vec4 formAt(int form, vec2 p) {
   vec2 at = (vec2(dot(p, v_turn.xy), dot(p, v_turn.zw)) * ${float(0.5 / FORMS.reach)} + 0.5) * ${FORMS.size}.0;
@@ -341,6 +352,20 @@ vec3 lamplit(vec2 inCells, ivec2 cell) {
   int lamp = int(texelFetch(u_light, cell, 0).g * 255.0 + 0.5) & 7;
   if (u_lamps <= 0.0 || lamp == ${LampState.beam} || lamp == ${LampState.dead}) return vec3(1.0);
   return 1.0 + vec3(2.4, 1.7, 0.9) * textureLod(u_light, inCells / vec2(textureSize(u_light, 0)), 0.0).r * u_lamps;
+}
+// Which of its leaves are off when so many are on: those that rank below it (\`stays\`).
+float bareTo(float leaves) { return mix(0.94, 0.12, leaves); }
+// How new a leaf is that is on: 1 when it has just come out, ${float(LEAF_FADES)} when it was a month ago, and 0 once it is
+// as dark as the others. Those that were off are; and of the others as many as \`dice\` says, for a tree
+// that fills in changes its old leaves too.
+float freshness(float stays, float dice) {
+  vec3 bare = vec3(bareTo(v_year.x), bareTo(v_sprout.x), bareTo(v_sprout.y));
+  // The last of all come with the last that a full crown still lacks.
+  stays = max(stays, bareTo(0.99));
+  vec2 most = max(bare.yz - bare.xy, 0.0) * ${float(LEAVES_CHANGE)} + 0.001;
+  float age = min(stays < bare.y ? (stays - bare.x) / most.x * ${float(LEAVES_CHANGE)} : 1.0 + (stays - bare.y) / most.y * ${float(LEAVES_CHANGE)},
+    dice < most.x ? dice / most.x : 1.0 + (dice - most.x) / most.y);
+  return age < 1.0 ? mix(1.0, ${float(LEAF_FADES)}, age) : ${float(LEAF_FADES)} * max(2.0 - age, 0.0);
 }
 float patchAt(ivec2 site) { return float(cellHash(site & 1023) >> 8u & 255u) / 255.0; }
 // Petals about a tree in flower: thick at its rim, thinner outward and in patches. The bright lines
@@ -529,13 +554,17 @@ void main() {
   bool turned = (leaves || way >= ${Way.fronds}) && wood == 0.0 && 0.1 + 1.05 * float(speck >> 18u & 255u) / 255.0 < min(v_stir, 0.75);
   if (turned) tone = min(tone + 1, 2);
   float flower = float(speck >> 10u & 255u) / 255.0;
-  bool gone = foliage && v_year.x < 0.99 && stays < mix(0.94, 0.12, v_year.x);
-  if (foliage && flower < v_tree.z) {
-    // A small one is all in the sun, so that it shows from afar.
-    if (way == ${Way.small}) {
-      tone = max(tone, 1) + int(grain > 0.6 && tone < 2);
-      leaves = leaves || (glyph != '(' && glyph != ')' && (fate >> 18u & 3u) > 0u);
-    }
+  bool gone = foliage && v_year.x < 0.99 && stays < bareTo(v_year.x);
+  float fresh = foliage && !gone && v_sprout.y < 0.99 ? freshness(stays, float(fate >> 8u & 255u) / 255.0) : 0.0;
+  // New leaves let the light through: no deep shade between them.
+  bool flowers = foliage && flower < v_tree.z;
+  if (fresh > 0.4) tone = max(tone, 1);
+  // A small one is all in the sun, so that its flowers and new leaves show from afar.
+  if (way == ${Way.small} && (flowers || fresh > 0.4)) {
+    tone = max(tone, 1) + int(grain > 0.6 && tone < 2);
+    leaves = leaves || (glyph != '(' && glyph != ')' && (fate >> 18u & 3u) > 0u);
+  }
+  if (flowers) {
     if (leaves) glyph = glyphOf(bottom(${BLOSSOM * 12} + tone * 4 + int(speck >> 8u & 3u), 0));
     bloom = 1.0;
   } else if (gone && shine.r <= 0.0) {
@@ -554,6 +583,7 @@ void main() {
   vec3 color = tone == 0 ? v_deep : tone == 1 ? v_mid : v_lit;
   if (turned) color = mix(color, v_lit.g * vec3(0.86, 1.0, 0.92), 0.75);
   if (foliage && float(fate >> 24u) / 255.0 < v_year.y) color = v_turned * (0.5 + 0.25 * float(tone));
+  color = mix(color, dyeOf(v_sprout.z) * (0.7 + 0.15 * float(tone)), fresh);
   color = mix(color, v_bloom * (0.6 + 0.2 * float(tone)), bloom);
   color = mix(color, dot(v_mid, vec3(1.0)) * (gone ? vec3(0.37, 0.32, 0.28) : vec3(0.42, 0.31, 0.22)) * (0.6 + 0.4 * float(tone)), wood);
   color *= lamplit(inCells, cell);

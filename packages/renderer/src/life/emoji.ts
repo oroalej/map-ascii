@@ -43,6 +43,8 @@ export const EMOJI = {
   cruiseFraction: 0.85,
   hotAltitude: HEAT.altitude,
   rainThreshold: 0.5,
+  /** From this strength on the wind is worth a bubble: a breeze's surges are not, a squall's are. */
+  windy: 0.95,
   driver: {
     angryWait: 6,
     angryStop: 25,
@@ -64,6 +66,7 @@ export const EMOJI = {
   talkReach: 10,
   hours: {
     night: [1320, 390],
+    chilly: [1200, 480],
     coffee: [330, 540],
     hot: HEAT.hours,
     mosquito: [1050, 1170],
@@ -144,7 +147,7 @@ export const TEMPERAMENT: Record<
   },
   grumbler: {
     chances: { impatient: 0.55, angry: 0.55, happy: 0.2 },
-    up: ['impatient', 'bored', 'hot', 'angry', 'sneeze', 'mosquito', 'tired'],
+    up: ['impatient', 'bored', 'hot', 'cold', 'angry', 'sneeze', 'mosquito', 'tired'],
     down: ['happy', 'cool', 'playful', 'love'],
   },
   chatty: {
@@ -303,6 +306,8 @@ export function seasonalPool(
     return [{ mood: e.mood, weight: e.weight * (e.days && env.date?.preview ? 0.5 : 1) }];
   });
 }
+const blowing = ({ windPreset, wind }: Pick<LifeEnv, 'windPreset' | 'wind'>) =>
+  windPreset === 'gusty' || windPreset === 'storm' || (wind?.strength ?? 0) >= EMOJI.windy;
 export function ambientPool(
   o: EmojiObservation,
   env: LifeEnv,
@@ -328,7 +333,7 @@ export function ambientPool(
       add('rained', 2);
       add('sneeze');
     }
-    if (env.windPreset === 'gusty' || env.windPreset === 'storm') add('windy', 2);
+    if (blowing(env)) add('windy', 2);
     if (p.dawn && p.elapsed < 60) add('yawn');
     if (p.wrappingNight) add('sleepy');
     if (p.waitingNear || p.sinceCall > 90) add('bored');
@@ -368,8 +373,14 @@ export function ambientPool(
       (subject === 'driver' && (m?.vehicle === 'motorcycle' || m?.vehicle === 'bicycle')))
   )
     add('rained');
-  if (subject === 'person' && (env.windPreset === 'gusty' || env.windPreset === 'storm'))
-    add('windy');
+  if (subject === 'person' && blowing(env)) add('windy');
+  if (
+    env.chill &&
+    (inHours(env.minutes, EMOJI.hours.chilly) || env.rain >= EMOJI.rainThreshold) &&
+    ((subject === 'person' && o.visit?.state !== 'shelter') ||
+      (subject === 'driver' && (m?.vehicle === 'motorcycle' || m?.vehicle === 'bicycle')))
+  )
+    add('cold');
   if (subject === 'person') {
     if (still && inHours(env.minutes, EMOJI.hours.mosquito)) add('mosquito');
     if (

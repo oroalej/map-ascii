@@ -661,7 +661,7 @@ it('names the kinds of tree in flower on screen, from afar as well', () => {
     ],
   }); // prettier-ignore
   const trees = (x: number) => ({ records: packTrees([[x, 2048, 20, 8, 3, 0]]) });
-  const year = (flowers: number) => ({ dry: 0, river: 0, kinds: [{ flowers, leaves: 1, turning: 0 }] }); // prettier-ignore
+  const year = (flowers: number, lately = 1) => ({ dry: 0, river: 0, kinds: [{ flowers, leaves: 1, turning: 0, lately, before: lately }] }); // prettier-ignore
   const blooms = (x: number, flowers: number, zoom = 20) =>
     lookAround(
       frame('park', { species, year: year(flowers), tiles: [{ tile: TILE, mesh: { trees: trees(x) } }] }, [], zoom), // prettier-ignore
@@ -672,6 +672,14 @@ it('names the kinds of tree in flower on screen, from afar as well', () => {
   expect(blooms(2048, 1, 15.5)).toBeUndefined();
   expect(blooms(2048, 0)).toBeUndefined();
   expect(blooms(100, 1)).toBeUndefined();
+  // And those that have come into new leaves.
+  const sprouts = (x: number, lately: number) =>
+    lookAround(
+      frame('park', { species, year: year(0, lately), tiles: [{ tile: TILE, mesh: { trees: trees(x) } }] }, [], 20), // prettier-ignore
+    ).sprouts;
+  expect(sprouts(2048, 0.3)).toEqual([{ name: 'Narra', color: 0x74ff24 }]);
+  expect(sprouts(2048, 0.95)).toBeUndefined();
+  expect(sprouts(100, 0.3)).toBeUndefined();
 });
 
 it('sees dry weeds on open ground in the dry months, from where the houses are drawn', () => {

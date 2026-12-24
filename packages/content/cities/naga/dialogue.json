@@ -22259,7 +22259,7 @@
       "speakers": [0],
       "conditions": {
         "hours": [1320, 240],
-        "months": [11, 12]
+        "months": [11, 12, 1, 2]
       }
     },
     {

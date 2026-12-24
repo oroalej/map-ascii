@@ -54,7 +54,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'blooms' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -392,6 +392,14 @@ export function legendEntries(
       label: `In flower: ${inView.blooms.map(({ name }) => name).join(', ')} (illustrative)`,
       glyphs: '*%&@',
       color: thing(inView.blooms[0]!.color),
+    });
+  if (inView?.sprouts?.length)
+    entries.push({
+      id: 'info:sprouts',
+      classes: [],
+      label: `New leaves: ${inView.sprouts.map(({ name }) => name).join(', ')} (illustrative)`,
+      glyphs: '":%',
+      color: thing(inView.sprouts[0]!.color),
     });
   if (inView && has('weeds'))
     entries.push({

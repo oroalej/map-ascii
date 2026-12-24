@@ -139,3 +139,7 @@ The owner chose six improvements: longer talks, people who answer each other, li
 - Also not confirmed: "uring" (charcoal), "maasgad" (salty), "natok" (coconut milk), "gamgam" (bird), "orog na" (especially), "tig-init" (hot season), "inulakitan" (caught it from you), "tukdoan" (teach), "ipapabakal" (will sell), "tinubigan" (watered).
 - "Daa" is what others say, "daw" is only for wondering or for asking gently.
 - The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.
+
+## Cold mornings and nights (2026-12-24)
+
+The amihan brings a mood of its own, cold: 7 short lines for people, 3 for motorcycle and bicycle drivers, and 3 answers to someone who is cold. The talk about a cold night is now said from November to February, not only in November and December. All of it is original and fictional. "Malipot" (cold), "duros" (wind) and "tamong" (blanket) are Bikol; "jacket" is what people say. Not confirmed with a Naga speaker: "Kalipot!" and "Magsulot ka nin jacket."

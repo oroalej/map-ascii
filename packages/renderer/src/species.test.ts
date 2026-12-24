@@ -37,10 +37,18 @@ const TREES: NonNullable<ClimateConfig['trees']> = {
 };
 const city = cityTrees(TREES);
 const [FIRE, ACACIA, NARRA] = [0, 1, 2];
-/** A year in which the kinds stand like this: in flower, in leaf, turned. */
-const year = (...kinds: [number, number, number][]): YearNow => ({
+/** A year in which the kinds stand like this: in flower, in leaf, turned; and in leaf before now. */
+const year = (
+  ...kinds: [flowers: number, leaves: number, turning: number, lately?: number, before?: number][]
+): YearNow => ({
   ...EVERGREEN,
-  kinds: kinds.map(([flowers, leaves, turning]) => ({ flowers, leaves, turning })),
+  kinds: kinds.map(([flowers, leaves, turning, lately = leaves, before = lately]) => ({
+    flowers,
+    leaves,
+    turning,
+    lately,
+    before,
+  })),
 });
 /** Every seed that says something else: the dice for its look, and its own. */
 const SEEDS = Array.from({ length: 4096 }, (_, i) => (i % 1024) | (((i * 397) & 1023) << 14));
@@ -104,19 +112,25 @@ describe('kinds', () => {
     expect(Math.max(...leaves)).toBeGreaterThan(0.75);
     expect(treeNow(year([0, 1, 0]), FIRE, trees[0]!)).toMatchObject({ leaves: 1, turning: 0 });
     // One of no kind stands in leaf all year.
-    expect(treeNow(year([1, 0, 1]), -1, 5)).toEqual({ flowers: 0, leaves: 1, turning: 0 });
+    expect(treeNow(year([1, 0, 1]), -1, 5)).toEqual({ flowers: 0, leaves: 1, turning: 0, lately: 1, before: 1 }); // prettier-ignore
   });
 });
 
 describe('the shaders', () => {
   it('are given a slot for every kind there may be, and none matches where there is no kind', () => {
-    const { u_mix, u_species, u_dyes } = speciesUniforms(city, year([0.3, 0.6, 0]));
+    const { u_mix, u_species, u_dyes, u_sprouts } = speciesUniforms(
+      cityTrees({ ...TREES, kinds: [{ ...TREES.kinds![0]!, young: '#e2745c' }] }),
+      year([0.3, 0.6, 0, 0.2, 0.5]),
+    );
     expect(u_mix).toHaveLength(6);
     expect(u_species).toHaveLength(4 * MOST_TREE_SPECIES);
     expect(u_dyes).toHaveLength(4 * MOST_TREE_SPECIES);
     expect(u_species.slice(0, 4)).toEqual([1, 1.4, 0.3, 0.6]);
     expect(u_dyes.slice(0, 4)).toEqual([0xff4a1f, 0, 0, 0.5]);
     expect(u_species.slice(-4)).toEqual([-1, -1, 0, 1]);
+    expect(u_sprouts).toHaveLength(4 * MOST_TREE_SPECIES);
+    expect(u_sprouts.slice(0, 4)).toEqual([0.2, 0.5, 0xe2745c, 0]);
+    expect(u_sprouts.slice(-4)).toEqual([1, 1, 0, 0]);
   });
 
   it('pick a tree’s kind and its time as the functions here do', () => {
@@ -133,6 +147,9 @@ describe('the shaders', () => {
       const now = treeNow(year([0.4, 0.35, 0.7]), FIRE, seed);
       expect(ownShare(0.35, dice)).toBeCloseTo(now.leaves);
       expect(ownShare(0.7, 1 - dice)).toBeCloseTo(now.turning);
+      const past = treeNow(year([0, 1, 0, 0.6, 0.35]), FIRE, seed);
+      expect(ownShare(0.6, dice)).toBeCloseTo(past.lately);
+      expect(ownShare(0.35, dice)).toBeCloseTo(past.before);
     }
     const look = body('ivec2 treeLook', '\n}');
     expect(look).toContain('float(seed & 1023u) / 1024.0');
@@ -227,7 +244,7 @@ describe('on the map', () => {
     expect(stands!.at[0]).toBeCloseTo(at(3000, 3000)[0], 6);
     expect(stands!.radius).toBeCloseTo(30 * metersPerUnit(tile), 1);
     // Those of a wood have no records: in leaf, and in no flower that nobody can name.
-    const wood = { seed: 0, named: true, now: { flowers: 0, leaves: 1, turning: 0 } };
+    const wood = { seed: 0, named: true, now: treeNow(EVERGREEN, -1, 0) };
     expect(treeAt(tiles, at(2000, 2000), city, now)).toEqual(wood);
     expect(treeAt(tiles, at(2000, 2000), cityTrees(), now)).toEqual({ ...wood, named: false });
   });

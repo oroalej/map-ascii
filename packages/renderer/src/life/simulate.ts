@@ -864,12 +864,14 @@ export type LifeEnv = {
   emojiSeasons?: readonly SimulationSeason[];
   /** How high the rivers stand (life/year.ts `YearNow.river`). */
   river?: number;
-  /** Observer-only city calendar and same-frame lighting/weather choice. */
-  date?: { epochDay: number; weekday: number; preview: boolean };
+  /** Observer-only city calendar and same-frame lighting/weather choice; `month` is one that is picked. */
+  date?: { epochDay: number; weekday: number; preview: boolean; month?: number };
   folkloreDate?: FolkloreCalendar;
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
+  /** The season's wind brings cool air (`climate.wind[].cool`). */
+  chill?: boolean;
   /** The strike whose thunder has just come (life/lightning.ts `rollingIn`). */
   thunder?: number;
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
@@ -14476,6 +14478,7 @@ export class LifeWorld {
       | 'folkloreDate'
       | 'sunAltitude'
       | 'windPreset'
+      | 'chill'
       | 'thunder'
     >,
     cellMeters = 0,

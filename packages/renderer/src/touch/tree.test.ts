@@ -101,10 +101,18 @@ it('is over in its time, in characters the map can print', () => {
 });
 
 it('throws the petals or the leaves the tree has just then', () => {
-  const [RED, RUST] = [0xff4a1f, 0xe8532a];
-  const kind = { name: 'Fire tree', from: 1, to: 1.4, flowers: RED, carpet: 0.5, turning: RUST };
-  const tree = (flowers: number, leaves: number, turning: number, more = {}) => ({
-    tree: { seed: 77, named: true, kind, now: { flowers, leaves, turning }, ...more },
+  const [RED, RUST, LIME] = [0xff4a1f, 0xe8532a, 0x74ff24];
+  const kind = {
+    name: 'Fire tree',
+    from: 1,
+    to: 1.4,
+    flowers: RED,
+    carpet: 0.5,
+    turning: RUST,
+    young: LIME,
+  };
+  const tree = (flowers: number, leaves: number, turning: number, more = {}, lately = leaves) => ({
+    tree: { seed: 77, named: true, kind, now: { flowers, leaves, turning, lately, before: 1 }, ...more }, // prettier-ignore
   });
   /** How many of the falling ones are of a color, and how many fall at all. */
   const falling = (more: Partial<TouchScene>, color: number) => {
@@ -114,6 +122,9 @@ it('throws the petals or the leaves the tree has just then', () => {
   expect(falling(tree(1, 1, 0), RED)[0]).toBeGreaterThan(0.6);
   expect(falling(tree(0, 1, 0), RED)[0]).toBe(0);
   expect(falling(tree(0, 1, 0.9), RUST)[0]).toBeGreaterThan(0.6);
+  // New leaves are as bright as they were on it.
+  expect(falling(tree(0, 1, 0, {}, 0.2), LIME)[0]).toBeGreaterThan(0.6);
+  expect(falling(tree(0, 1, 0), LIME)[0]).toBe(0);
   expect(falling(tree(0, 0.1, 0), RED)[1]).toBeLessThan(0.6 * falling(tree(0, 1, 0), RED)[1]!);
   // One of no kind in a city that names some never flowers; where none are named, some do.
   const petals = (more: Partial<TouchScene>) =>
