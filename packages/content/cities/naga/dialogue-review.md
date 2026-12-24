@@ -160,7 +160,7 @@ Lines for bubbles at events and in the seasons (`conditions.occasions`, `conditi
 | cheer-fiesta-banderitas | Hilinga an mga banderitas! | Look at all the flags! | fiesta |
 | cheer-carnival-saro-pa | Saro pa! Saro pa! | Again! Again! | carnival |
 | cheer-carnival-hilinga | Hilinga ako! | Look at me! | carnival |
-| cheer-carnival-sakay | Madya, sakay na kita! | Come on, let's ride! | carnival |
+| cheer-carnival-sakay | Madya, lunad na kita! | Come on, let's ride! | carnival |
 | cheer-carnival-maogma | Maogma digdi! | It's fun here! | carnival |
 | undas-pray-for-you | Namimibi kami para saimo. | We are praying for you. | undas |
 | undas-this-candle | Ini an kandila para saimo. | This candle is for you. | undas |
@@ -173,7 +173,7 @@ The Christmas greetings are from Omniglot; the phrases with magayon and na are b
 | cheer-namamasko | Namamasko po! | We've come caroling! | carols |
 | cheer-babait-ninyo | Thank you, thank you, ang babait ninyo! | Thank you, thank you, you are so kind! | carols |
 | cheer-maogmang-pasko | Maogmang Pasko! | Merry Christmas! | carols, christmas, noche-buena |
-| cheer-dios-mabalos-pasko | Dios mabalos po! | Thank you very much! | carols |
+| cheer-dios-mabalos-pasko | Dios mabalos tabi! | Thank you very much! | carols |
 | cheer-pasko-bagong-taon | Maogmang Pasko asin Mauswag na Bagong Taon! | Merry Christmas and a prosperous New Year! | christmas |
 | cheer-magayon-parol | Magayon an parol! | What a lovely star lantern! | christmas |
 | cheer-magayon-mga-ilaw | Magayon an mga ilaw! | The lights are lovely! | christmas |
