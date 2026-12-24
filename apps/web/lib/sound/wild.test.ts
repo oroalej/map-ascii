@@ -3,7 +3,7 @@ import type { SoundingAgent, Surroundings, WildCue } from '@atlas/renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calls, loopLevels, SHOT_GAIN } from './mix';
 import { ground, scene } from './scene.test-utils';
-import { Bats, Cues, frogVoice, Frogs, Hush, Swarms, type Cry } from './wild';
+import { awaited, Bats, Cues, frogVoice, Frogs, Hush, Swarms, type Cry } from './wild';
 
 const METER = 1 / 111_200;
 type Chorus = Surroundings['frogs'];
@@ -295,5 +295,64 @@ describe('the rice fields', () => {
     // Whoever scatters a flock of ducks hears it, off to the side too.
     expect(hear('quacks', 85)!.level.gain).toBeGreaterThan(0.3 * hear('quacks')!.level.gain);
     expect(hear('quacks', 85)!.level.gain).toBeLessThan(hear('quacks')!.level.gain);
+  });
+});
+
+describe('holes and leaves in the street', () => {
+  const cueAt = (kind: WildCue['kind'], east = 0, id = -7) =>
+    ({ kind, id, lng: east * METER, lat: 0 }) as const;
+  const hear = (kind: WildCue['kind'], east = 0, zoom = 19.5) =>
+    new Cues().hear(scene({ zoom }), cueAt(kind, east), 0);
+  const kinds = ['puddle', 'jolt', 'scatter'] as const;
+
+  it('have a sound each, softer than an oar’s slap and only from close by', () => {
+    for (const kind of kinds) {
+      const { name, rate, level } = hear(kind)!;
+      expect(name).toBe(kind);
+      expect(rate).toBeGreaterThan(0.85);
+      expect(rate).toBeLessThan(1.15);
+      expect(level.gain).toBe(SHOT_GAIN[kind]);
+      expect(level.gain).toBeLessThan(SHOT_GAIN.splash);
+      expect(hear(kind, 20)!.level.gain, kind).toBeLessThan(0.55 * level.gain);
+      expect(hear(kind, 20)!.level.pan, kind).toBeGreaterThan(0);
+      expect(hear(kind, 60), kind).toBeUndefined();
+    }
+  });
+
+  it('have leaves that go round in the wind rustle more softly than under wheels', () => {
+    const { name, rate, level } = hear('rustle')!;
+    expect(name).toBe('scatter');
+    expect(rate).toBeLessThan(0.9);
+    expect(level.gain).toBeLessThan(0.5 * SHOT_GAIN.scatter);
+  });
+
+  it('are heard from where footsteps are, not over the whole city', () => {
+    for (const kind of kinds) {
+      expect(hear(kind, 0, 17), kind).toBeUndefined();
+      expect(hear(kind, 0, 18.4)!.level.gain, kind).toBeLessThan(0.6 * SHOT_GAIN[kind]);
+    }
+  });
+
+  it('are no drum roll where there is a lot of traffic, and hush nobody else', () => {
+    /** How often each is heard in a minute in which wheels do it four times a second. */
+    const minute = kinds.map((kind) => {
+      const cues = new Cues();
+      const times = Array.from({ length: 240 }, (_, i) => i / 4);
+      return times.filter((now) => cues.hear(scene({ zoom: 20 }), cueAt(kind, 0, now), now)).length;
+    });
+    expect(minute).toEqual([30, 15, 20]);
+    const cues = new Cues();
+    const s = scene({ zoom: 20 });
+    const splashes = [0, 1, 2, 3].map((id) => cues.hear(s, cueAt('puddle', 0, id), 0));
+    expect(splashes.filter(Boolean)).toHaveLength(1);
+    // Those that had to wait took nobody's place among the few that are heard at once.
+    expect(cues.hear(s, cueAt('net'), 0.1)?.name).toBe('castNet');
+  });
+
+  it('are loaded as soon as there is a hole in sight', () => {
+    const lies = (kind: 'pothole' | 'cone') =>
+      ({ kind: 'person', lng: 0, lat: 0, works: { kind } }) as SoundingAgent;
+    expect(awaited(scene({ agents: [lies('cone')] }))).toEqual([]);
+    expect(awaited(scene({ agents: [lies('cone'), lies('pothole')] }))).toEqual(['puddle', 'jolt']);
   });
 });

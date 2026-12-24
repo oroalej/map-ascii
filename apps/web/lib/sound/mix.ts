@@ -173,6 +173,10 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   alarm: 0.08,
   hiss: 0.18,
   skitter: 0.2,
+  // What wheels do to the holes and the leaves in the street (wild.ts `CUES`): under every voice there.
+  puddle: 0.2,
+  jolt: 0.17,
+  scatter: 0.11,
   // Evened out by how loud each is measured to be: soft ground a little under a sidewalk.
   stepConcrete: 0.45,
   stepAsphalt: 0.48,

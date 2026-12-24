@@ -31,6 +31,7 @@ import { HAWKER_SHOTS } from './hawkers';
 import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
 import { RIVER_SHOTS } from './river';
+import { ROAD_SHOTS } from './roads';
 import { SWITCH_SHOTS } from './switches';
 import type { MadeShot } from './synth';
 import { TOUCH_SHOTS } from './touch';
@@ -1675,6 +1676,7 @@ export const SHOTS: Record<MadeShot, Build> = {
   ...CRITTER_SHOTS,
   ...WORK_SHOTS,
   ...RIVER_SHOTS,
+  ...ROAD_SHOTS,
   ...DUCK_SHOTS,
   ...FIELD_SHOTS,
 };

@@ -17,7 +17,7 @@ import { Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
 import { Vendors } from './vendors';
 import { Walkers } from './walkers';
-import { Bats, Cues, Frogs, Hush, Swarms, type Cry } from './wild';
+import { awaited, Bats, Cues, Frogs, Hush, Swarms, type Cry } from './wild';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
@@ -347,6 +347,7 @@ export function startSoundscape(
     bats.step(s, now / 1000).forEach(cry);
     // Made ahead of time, or a half of the first split would be heard late.
     if (s.swarms.length) player.prepare('flockRush', true);
+    for (const name of awaited(s)) player.prepare(name);
     swarms.step(s, now / 1000).forEach(cry);
     playBursts(s, now);
     playMoods(s, now);

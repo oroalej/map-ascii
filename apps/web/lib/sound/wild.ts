@@ -141,7 +141,11 @@ type CueSound = {
   gain?: number;
   /** The visitor did it, and hears it wherever it is on the screen (view.ts `atHand`). */
   hand?: true;
+  /** The zooms at which it begins to be heard and is at its loudest; else as anything is (`nearness`). */
+  from?: readonly [number, number];
 };
+/** What wheels do is heard from as close by as footsteps are (walkers.ts). */
+const STREETS_FROM = [17, 19.5] as const;
 /**
  * What everything else that lives by the water, in the plaza and in the fields sounds like, as it
  * happens (`AtlasEventMap.cue`): how low or high, and how loud beside the sound's usual 1.
@@ -162,33 +166,47 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   sickle: { name: 'sickle', rate: [0.92, 1.1] },
   quacks: { name: 'quacks', rate: [0.95, 1.06], hand: true },
   sweep: { name: 'sweep', rate: [0.94, 1.06] },
-  puddle: { name: 'splash', rate: [0.7, 0.85] },
-  jolt: { name: 'thump', rate: [0.9, 1.1] },
-  scatter: { name: 'skitter', rate: [0.9, 1.1], gain: 0.6 },
+  puddle: { name: 'puddle', rate: [0.88, 1.08], from: STREETS_FROM },
+  jolt: { name: 'jolt', rate: [0.88, 1.1], from: STREETS_FROM },
+  scatter: { name: 'scatter', rate: [0.9, 1.1], from: STREETS_FROM },
+  // The same leaves, slower and softer: nobody drives through them.
+  rustle: { name: 'scatter', rate: [0.72, 0.86], gain: 0.4, from: STREETS_FROM },
 };
-/** Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time. */
-const GAP: Partial<Record<ShotName, number>> = { coo: 5 };
+/**
+ * Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time,
+ * and traffic goes over the same holes and leaves one after the other.
+ */
+const GAP: Partial<Record<ShotName, number>> = { coo: 5, puddle: 2, jolt: 4, scatter: 3 };
+
+/** What wheels will do to the holes in sight: loaded before they get there, or it is heard too late. */
+export const awaited = ({ agents }: Pick<Surroundings, 'agents'>): readonly ShotName[] =>
+  agents.some(({ works }) => works?.kind === 'pothole') ? ['puddle', 'jolt'] : [];
 
 /** One such sound at a time, or two; the rest are only seen. */
 export class Cues {
   private few = new Few();
   private last = new Map<ShotName, number>();
 
+  /** Whether the last of these is too short ago for another at `now` (s). */
+  private waits(name: ShotName, now: number) {
+    return now - (this.last.get(name) ?? -Infinity) < (GAP[name] ?? 0);
+  }
   /** Whether the last of these is long enough ago for another at `now` (s), which then counts. */
   spaced(name: ShotName, now: number) {
-    const gap = GAP[name];
-    if (gap === undefined) return true;
-    if (now - (this.last.get(name) ?? -Infinity) < gap) return false;
-    this.last.set(name, now);
+    if (this.waits(name, now)) return false;
+    if (GAP[name] !== undefined) this.last.set(name, now);
     return true;
   }
 
   hear(s: Surroundings, cue: WildCue, now: number): Cry | undefined {
-    const { name, rate, gain: loud = 1, hand } = CUES[cue.kind];
+    const { name, rate, gain: loud = 1, hand, from: zooms } = CUES[cue.kind];
     const from = hearFrom(s, cue);
     const near = (cue.asked || hand ? atHand : closeness)(from, carryOf(name));
-    const gain = SHOT_GAIN[name] * loud * nearness(s.zoom) * fade(near);
-    if (gain < FAINT || !this.few.admit(near, now, cue.asked) || !this.spaced(name, now)) return;
+    const close = zooms ? ramp(...zooms, s.zoom) : nearness(s.zoom);
+    const gain = SHOT_GAIN[name] * loud * close * fade(near);
+    // One that has to wait takes nobody's place among the few that are heard at once.
+    if (gain < FAINT || this.waits(name, now) || !this.few.admit(near, now, cue.asked)) return;
+    this.spaced(name, now);
     const pitch = rate[0] + (rate[1] - rate[0]) * trait(cue.id, 4);
     return {
       name,
