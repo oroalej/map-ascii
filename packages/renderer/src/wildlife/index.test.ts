@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import type { VisibleAgent } from '../life/simulate';
 import { sceneOn } from './frog-testing';
 import { Wildlife } from './index';
+import type { Troop, Wild, WildScene } from './scene';
 
 it('gives back the very list it was given while there are no wild animals to add', () => {
   const someone = { kind: 'person', inspectionId: 1, lng: 123.2, lat: 13.62, flap: 0 } as const;
@@ -43,4 +44,64 @@ it('says how fast its birds go only while some are in the air', () => {
   expect(wild.fastest).toBeGreaterThan(5);
   wild.clear();
   expect(wild.fastest).toBe(0);
+});
+
+it('has each kind know those before it, and passes on what is heard and what the legend lists', () => {
+  const [lng, lat] = [123.2, 13.62];
+  const someone: VisibleAgent = { kind: 'person', lng, lat, flap: 0 };
+  const boat: VisibleAgent = { kind: 'boat', lng, lat, flap: 0 };
+  const cue = { kind: 'net', id: 4, lng, lat } as const;
+  const met: number[] = [];
+  const troop = (wild: Wild): Troop => ({
+    update: ({ agents }: WildScene) => (met.push(agents.length), wild),
+    clear: () => {},
+  });
+  const wild = new Wildlife([
+    troop({}),
+    troop({ added: [boat], cues: [cue], seen: ['net-fishing'] }),
+    troop({ changed: new Map([[0, { ...someone, flap: 1 }]]) }),
+    troop({ added: [boat], seen: ['hyacinths'] }),
+  ]);
+  const agents = [someone];
+  const all = wild.update(sceneOn(() => 'water_river', { agents }));
+  expect(met).toEqual([1, 1, 2, 2]);
+  expect(all).toEqual([{ ...someone, flap: 1 }, boat, boat]);
+  expect(agents).toEqual([someone]);
+  expect(wild.cues).toEqual([cue]);
+  expect(wild.seen).toEqual(['net-fishing', 'hyacinths']);
+  wild.clear();
+  expect([wild.cues, wild.seen]).toEqual([[], []]);
+});
+
+it('leaves whoever is of our own day out of a past year', () => {
+  const [lng, lat] = [123.2, 13.62];
+  const boat: VisibleAgent = { kind: 'boat', lng, lat, flap: 0 };
+  let cleared = 0;
+  const troop = (today?: true): Troop => ({
+    ...(today && { today }),
+    update: () => ({ added: [boat], seen: ['hyacinths'] }),
+    clear: () => void cleared++,
+  });
+  const wild = new Wildlife([troop(), troop(true)]);
+  expect(wild.update(sceneOn(() => 'water_river'))).toEqual([boat, boat]);
+  expect(wild.update(sceneOn(() => 'water_river', { past: true }))).toEqual([boat]);
+  expect(cleared).toBe(1);
+  expect(wild.seen).toEqual(['hyacinths']);
+});
+
+it('keeps all of them out of a story that keeps today off the map', () => {
+  const [lng, lat] = [123.2, 13.62];
+  const boat: VisibleAgent = { kind: 'boat', lng, lat, flap: 0 };
+  const cue = { kind: 'net', id: 4, lng, lat } as const;
+  let cleared = 0;
+  const wild = new Wildlife([
+    { update: () => ({ added: [boat], cues: [cue] }), clear: () => void cleared++ },
+  ]);
+  const agents: VisibleAgent[] = [];
+  const scene = sceneOn(() => 'water_river', { agents });
+  expect(wild.update(scene)).toEqual([boat]);
+  expect(wild.update({ ...scene, quiet: true })).toBe(agents);
+  expect(wild.cues).toEqual([]);
+  // With what was clicked on in the meantime.
+  expect(cleared).toBe(1);
 });

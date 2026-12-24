@@ -69,13 +69,18 @@ export class Underfoot {
     this.from = [col, row];
     this.per = [(right - col) / 100, (down - row) / 100];
   }
-  /** Undefined off the screen, where nothing is known. */
-  at(east: number, south: number): Ground | undefined {
+  /** The class there (classes.ts): undefined off the screen, where nothing is known. */
+  classAt(east: number, south: number): number | undefined {
     const { texels, left, top, width, height } = this.read;
     const x = Math.floor(this.from[0] + east * this.per[0]) - left,
       y = Math.floor(this.from[1] + south * this.per[1]) - top;
     if (x < 0 || y < 0 || x >= width || y >= height) return undefined;
-    return grounds.get(texels[4 * (y * width + x)]!) ?? 'none';
+    return texels[4 * (y * width + x)];
+  }
+  /** What a frog makes of that. */
+  at(east: number, south: number): Ground | undefined {
+    const cls = this.classAt(east, south);
+    return cls === undefined ? undefined : (grounds.get(cls) ?? 'none');
   }
   /** Whether some of what lies `far` meters round there is like that. */
   near(east: number, south: number, far: number, is: (ground: Ground) => boolean): boolean {

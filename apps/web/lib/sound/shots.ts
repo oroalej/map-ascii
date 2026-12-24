@@ -24,10 +24,13 @@ import { CRITTER_SHOTS } from './critters';
 import { STEP_SHOTS } from './footsteps';
 import { DEVOTION_SHOTS } from './devotion';
 import { CHICKEN_SHOTS } from './chickens';
+import { DUCK_SHOTS } from './ducks';
+import { FIELD_SHOTS } from './fields';
 import { HAND_SHOTS } from './hands';
 import { HAWKER_SHOTS } from './hawkers';
 import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
+import { RIVER_SHOTS } from './river';
 import { SWITCH_SHOTS } from './switches';
 import type { ShotName } from './synth';
 import { TOUCH_SHOTS } from './touch';
@@ -439,55 +442,6 @@ export const SHOTS: Record<ShotName, Build> = {
       air.map((v, i) => v * loud[i]!),
       0.35,
     );
-  },
-
-  // A duck: three falling quacks, a reedy buzz squeezed through a nasal bill.
-  quack(rand, take) {
-    const { seconds, size, quacks } = nth(
-      [
-        {
-          seconds: 0.95,
-          size: 1,
-          quacks: [
-            [0.01, 0.2, 265, 1],
-            [0.3, 0.17, 250, 0.8],
-            [0.56, 0.16, 236, 0.6],
-          ],
-        },
-        // A hen laughs at something: one long quack, then a string that runs down.
-        {
-          seconds: 1.3,
-          size: 0.87,
-          quacks: [
-            [0.01, 0.36, 318, 1],
-            [0.43, 0.13, 292, 0.9],
-            [0.59, 0.12, 276, 0.75],
-            [0.74, 0.115, 258, 0.6],
-            [0.885, 0.11, 240, 0.45],
-            [1.03, 0.11, 222, 0.32],
-          ],
-        },
-      ] as const,
-      take,
-    );
-    const out = buffer(seconds);
-    const formants = sized(
-      [
-        [[0, 900, 0.3, 1350, 1, 1050], 6, 1],
-        [[0, 2100, 0.3, 2600, 1, 2300], 7, 0.8],
-        [600, 3, 0.15],
-      ],
-      size,
-    );
-    for (const [time, length, f, level] of quacks)
-      voice(out, time, length, rand, {
-        pitch: [0, f * 0.92, 0.3, f * 1.08, 1, f * 0.8],
-        amp: [0, 0, 0.15, level, 0.6, level * 0.8, 1, 0],
-        formants,
-        breath: 0.2,
-        rasp: 0.45,
-      });
-    return out;
   },
 
   // A jeepney's paired horns, a third apart: a short toot, then a longer one a fourth higher.
@@ -1720,6 +1674,9 @@ export const SHOTS: Record<ShotName, Build> = {
   ...WING_SHOTS,
   ...CRITTER_SHOTS,
   ...WORK_SHOTS,
+  ...RIVER_SHOTS,
+  ...DUCK_SHOTS,
+  ...FIELD_SHOTS,
 };
 
 /** One sound of a word: when, how long, and the voice that makes it. */

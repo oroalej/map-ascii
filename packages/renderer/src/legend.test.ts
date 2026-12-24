@@ -615,6 +615,40 @@ describe('legendEntries life', () => {
     expect(legendEntries('dark', 20, [], { life: true }).map(({ id }) => id)).not.toContain('info:servings'); // prettier-ignore
   });
 
+  it('lists who bathes, fishes and drifts by on the river while they are there, among the simulated', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 20, ['water_river'], { life, inView: looking(...seen) })
+        .filter((e) => legendGroup(e) === 'Simulated')
+        .map(({ label }) => label);
+    expect(of(true, 'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths')).toEqual([
+      'Bathing carabaos (simulated)',
+      'Net fishing (simulated)',
+      'Lamp fishing (simulated)',
+      'Water hyacinths (simulated)',
+    ]);
+    expect(of(true)).toEqual([]);
+    expect(of(false, 'hyacinths')).toEqual([]);
+  });
+
+  it('lists what is out in the fields, and what grows there beside the rice with Life or without', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 20, ['farmland'], { life, inView: looking(...seen) })
+        .map((entry) => [legendGroup(entry), entry.label])
+        .slice(1);
+    const [corn, cane] = [
+      ['Map', 'Corn (illustrative)'],
+      ['Map', 'Sugarcane (illustrative)'],
+    ];
+    expect(of(true, 'scarecrows', 'straw-fires', 'corn', 'sugarcane')).toEqual([
+      corn,
+      cane,
+      ['Simulated', 'Scarecrows (simulated)'],
+      ['Simulated', 'Straw fires (simulated)'],
+    ]);
+    expect(of(false, 'scarecrows', 'straw-fires', 'corn', 'sugarcane')).toEqual([corn, cane]);
+    expect(of(true)).toEqual([]);
+  });
+
   it('lists the mist while it lies on the water, with Life or without', () => {
     const of = (life: boolean, inView?: InView) =>
       legendEntries('dark', 19, ['water_river'], { life, ...(inView && { inView }) }).find(

@@ -122,7 +122,7 @@ describe('flyways', () => {
     const weather = (rain = 0) => ({
       rain,
       sunAltitude: 2,
-      field: { time, wind: [1, 0] as const, minutes: 17 * 60 + 30 },
+      field: { time, minutes: 17 * 60 + 30 },
     });
     const flyers = (world: LifeWorld, zoom: number, rain = 0) =>
       world
@@ -151,7 +151,7 @@ describe('flyways', () => {
       15,
       activityLevels(0.5),
       [123.2, 13.627],
-      { rain: 0, sunAltitude: 2, field: { time, wind: [1, 0], minutes: 17 * 60 + 30 } },
+      { rain: 0, sunAltitude: 2, field: { time, minutes: 17 * 60 + 30 } },
       undefined,
       1,
       2,

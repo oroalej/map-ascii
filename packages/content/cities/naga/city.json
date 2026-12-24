@@ -2011,15 +2011,122 @@
           }
         ],
         "source": "DA RFO 5, 13 April 2026: Bicol wet-season planting advanced from July to June for September harvest, and dry-season harvest underway by March 31. https://bicol.da.gov.ph/da-bicol-tiniyak-na-sapat-ang-bigas-sa-rehiyon-at-patuloy-ang-mga-interbensyon-para-sa-mga-magsasaka-ngayong-wet-cropping-season/ ; DA RFO 5 Regional Seasonal Climate Outlook September 2024-February 2025: December conducive for dry-season planting. https://bicol.da.gov.ph/wp-content/uploads/2024/09/v2RSCOA_Sept2024-to-feb2025.pdf ; PhilRice, Competitiveness of Philippine Rice in Asia: illustrative Philippine dry December-April and wet June-October cropping seasons. https://www.philrice.gov.ph/competitiveness-philippine-rice-asia/",
-        "notes": "Illustrative citywide stage dates inferred from regional planting/harvest windows; verify land preparation, transplanting dates, varieties, irrigation and actual Naga crop types with farmers. Applies to every mapped farmland area; Naga's mapped and owner-marked fields carry no crop tag and are assumed to be irrigated rice. Sentinel-derived eastern fields are draft agricultural geometry; neither imagery nor the owner statement verifies rice cultivation.",
+        "notes": "Illustrative citywide stage dates inferred from regional planting/harvest windows; verify land preparation, transplanting dates, varieties, irrigation and actual Naga crop types with farmers. Applies to mapped farmland except the share that `others` gives to corn or sugarcane; Naga's mapped and owner-marked fields carry no crop tag, and the rest is assumed to be irrigated rice. Sentinel-derived eastern fields are draft agricultural geometry; neither imagery nor the owner statement verifies rice cultivation.",
+        "stagger": {
+          "days": 25,
+          "offSeason": 0.65,
+          "source": "Palay is harvested in every quarter of the year in Camarines Sur, about 22/22/19/37 percent of the area by quarter (worked out from PSA reports of Q4 2022 to Q2 2024, https://rsso05.psa.gov.ph/statistics/palay-and-corn/node/1684057553 , https://psa.gov.ph/content/palay-situation-report-april-june-2024 and https://rsso05.psa.gov.ph/statistics/palay-and-corn/node/1684057543), and planting is staggered (PhilRice Bicol, https://www.philrice.gov.ph/wp-content/uploads/2021/08/PhilRice-Bicol.pdf). The share of farms off the main calendar and the spread in days are illustrative, not measured."
+        },
         "harvest": {
           "dryingHours": [8, 16],
-          "burningHours": [15, 18],
+          "burningHours": [8, 18],
           "tractors": true,
           "ducks": true,
           "source": "Road drying with covering at night (Philippine Star 2010, 2013; DPWH via GMA News 2018; PalayCheck, DA/PhilRice; FAO, Natural and solar drying), hand tractors for tilling and hauling (DOST 2026; PIDS), ducks herded on newly harvested paddies (UPLB, Half a century of progress in breeding and management of ducks) and straw burning, illegal under RA 9003 Sec. 48(3) (PhilRice 2016) are documented for the Philippines, not for Naga. All hours, shares and locations here are illustrative."
         }
-      }
+      },
+      "others": [
+        {
+          "plant": "corn",
+          "areas": [
+            {
+              "share": 1,
+              "bounds": [123.3045, 13.64, 123.335, 13.69]
+            },
+            {
+              "share": 0.62,
+              "bounds": [123.2725, 13.6433, 123.3045, 13.69]
+            },
+            {
+              "share": 0.35,
+              "bounds": [123.2263, 13.615, 123.3045, 13.665]
+            }
+          ],
+          "calendar": [
+            {
+              "from": "05-05",
+              "stage": "sprouting"
+            },
+            {
+              "from": "06-02",
+              "stage": "growing"
+            },
+            {
+              "from": "08-03",
+              "stage": "ripe"
+            },
+            {
+              "from": "08-28",
+              "stage": "cut"
+            },
+            {
+              "from": "10-05",
+              "stage": "bare"
+            },
+            {
+              "from": "11-05",
+              "stage": "sprouting"
+            },
+            {
+              "from": "12-03",
+              "stage": "growing"
+            },
+            {
+              "from": "02-03",
+              "stage": "ripe"
+            },
+            {
+              "from": "02-28",
+              "stage": "cut"
+            },
+            {
+              "from": "04-01",
+              "stage": "bare"
+            }
+          ],
+          "source": "Where: Naga City, Comprehensive Land Use Plan 2016-2030, Table 1.13, agricultural crops by area in 2016 (corn against rice, ha: Panicuason 240 / none, Carolina 381 / 237.25, San Isidro 145.5 / 230, Cararayan 175 / 322, Pacol 183 / 377; nearly none elsewhere). https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Naga-City.pdf ; When: FAO, planting from May and from November on Bicol's rainfed and upland farms. https://www.fao.org/4/ap562e/ap562e.pdf ; DA Bicol, two crops a year at Calabanga. https://bicol.da.gov.ph/?p=10684 ; DA, corn is ripe 95-120 days after planting. https://cagayanvalley.da.gov.ph/wp-content/uploads/2018/02/corn_techno_guide_final.pdf",
+          "notes": "Boxes around the barangays, with the share of corn among corn and rice there. Which field grows it is made up, and so are the days, which no source gives for Naga itself.",
+          "stagger": {
+            "days": 30,
+            "offSeason": 0.8,
+            "source": "Corn is harvested in every quarter of the year in Camarines Sur, about 20/31/29/20 percent of the area by quarter (worked out from PSA and DA reports of 2018 to 2023, https://rsso05.psa.gov.ph/statistics/palay-and-corn/node/1684057553 , https://rsso05.psa.gov.ph/system/files/attachment-dir/Special%20Release%203q%2023.pdf and https://bicol.da.gov.ph/bicol-palay-and-corn-production-up-by-11-and-24-respectively-in-the-1st-half-of-2020/). The share of farms off the main calendar and the spread in days are illustrative, not measured."
+          }
+        },
+        {
+          "plant": "sugarcane",
+          "areas": [
+            {
+              "share": 0.07,
+              "bounds": [123.2263, 13.615, 123.335, 13.69]
+            }
+          ],
+          "calendar": [
+            {
+              "from": "02-28",
+              "stage": "cut"
+            },
+            {
+              "from": "04-05",
+              "stage": "sprouting"
+            },
+            {
+              "from": "06-20",
+              "stage": "growing"
+            },
+            {
+              "from": "11-01",
+              "stage": "ripe"
+            }
+          ],
+          "source": "Naga City, City Development Plan 2011-2020: sugarcane is 7 percent of local farming, without a unit or a year. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CDP-2011-20-Chapter-1-Quick-Facts-About-Naga-City.pdf ; When it is cut: Sugar Regulatory Administration, weekly comparative production, the Pensumil mill in Pili (January 24 to March 31, 2024; from about February 10 to at least April 20, 2025). https://www.sra.gov.ph/view_file/weekly_comparative_production/w2FtAaPLm5ph7Ot ; https://www.sra.gov.ph/view_file/weekly_comparative_production/0fQV0e4jIvCWAP2 ; FAO, it grows again from the stubble. https://www.fao.org/land-water/databases-software/crop-information/sugarcane/en/",
+          "notes": "No source names a barangay with cane, and the crop table of 2016 has none, so which blocks of the eastern uplands grow it is made up. The mill in 2026 is unconfirmed. Plumes from November are inferred from a variety in Vietnam at a similar latitude, and only some fields have them.",
+          "stagger": {
+            "days": 30,
+            "offSeason": 0,
+            "source": "Cut while the mill grinds, about late January to April. The spread in days is illustrative."
+          }
+        }
+      ]
     },
     "mist": {
       "months": [0.7, 0.7, 0.55, 0.35, 0.25, 0.35, 0.5, 0.45, 0.6, 0.6, 0.65, 0.75],

@@ -27,7 +27,7 @@ import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
 import { mistAt } from './life/mist';
 import type { LngLatBounds } from './life/procession';
-import type { VisibleAgent } from './life/simulate';
+import type { Known, VisibleAgent } from './life/simulate';
 import { puddleAt } from './life/puddles';
 import { leapAt, LEAPS } from './life/rings';
 import { SKY, type Meters } from './life/sky';
@@ -64,6 +64,9 @@ export type Seen =
   | 'puddles'
   | 'fireflies'
   | 'frogs'
+  | Known
+  | 'corn'
+  | 'sugarcane'
   | 'mist'
   | 'fireworks'
   | 'details'
@@ -125,6 +128,10 @@ export type LookFrame = {
   fireflies?: readonly Point[] | undefined;
   /** Whether frogs sit and call somewhere (wildlife/frogs.ts). */
   frogs?: boolean;
+  /** What else of the main thread's own is there without being an agent (wildlife/index.ts). */
+  wild?: readonly Seen[];
+  /** What stands in the fields that is not rice (fields/index.ts), also from afar. */
+  crops?: readonly Seen[];
   /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
   mist?: number;
   mistOffset?: Meters;
@@ -174,6 +181,7 @@ function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
   // A bag at the curb is no work site, nor is a patch, which stays after it.
   if (agent.works && ['sack', 'patch'].includes(agent.works.kind)) return [];
   if (agent.works) return [lifeFocusOf(agent)];
+  if (agent.known) return [agent.known];
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
   if (agent.season === 'stalls') return ['stalls'];
   if (agent.holds && meters <= FITS.standing) return ['people', agent.holds];
@@ -514,6 +522,7 @@ export function lookAround(frame: LookFrame): InView {
         seen.add('fireworks');
     }
   }
+  for (const crop of frame.crops ?? []) seen.add(crop);
   // From afar a street is a line, and nothing small has a drawing.
   if (isFar(camera)) return { seen: [...seen], installations: [] };
   if (streets) seen.add('details');
@@ -523,6 +532,7 @@ export function lookAround(frame: LookFrame): InView {
   if (plantsShow(frame)) seen.add('plants');
   if (streets && fishShow(frame)) seen.add('fish');
   if (frame.frogs) seen.add('frogs');
+  for (const name of frame.wild ?? []) seen.add(name);
   if (puddlesShow(frame, meters)) seen.add('puddles');
   if (mistShows(frame)) seen.add('mist');
   findMarks(frame, meters, seen);
@@ -539,6 +549,7 @@ const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
   'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
+  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */

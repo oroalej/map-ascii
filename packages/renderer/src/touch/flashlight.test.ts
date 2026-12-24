@@ -165,7 +165,15 @@ it('draws a few moths once it has been still for a while, each a single characte
     const marks: { glyph: string; across: number; down: number }[] = [];
     const mark = (glyph: string, across: number, down: number) =>
       void marks.push({ glyph, across, down });
-    touch.draw!({ age: touch.age, wide: 1, tall: 1.6, night: 1, mark, bird: () => {} });
+    touch.draw!({
+      age: touch.age,
+      wide: 1,
+      tall: 1.6,
+      night: 1,
+      mark,
+      bird: () => {},
+      art: () => {},
+    });
     return marks;
   };
   const [some, later] = [seen(now), seen(now + 300)];

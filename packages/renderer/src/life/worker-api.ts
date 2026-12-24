@@ -98,6 +98,7 @@ export type LifeInit = {
   flyways?: readonly FlywayConfig[];
   works?: RuntimeStreetWorks;
   waving?: RuntimeWaving;
+  farmland?: Parameters<LifeWorld['setFarmland']>[0];
   folklore?: RuntimeFolklore;
   emergencyConfig?: EmergencyConfig;
   emergency?: EmergencyData;
@@ -135,6 +136,7 @@ export function configureLifeWorld(
     | 'flyways'
     | 'works'
     | 'waving'
+    | 'farmland'
     | 'staged'
   >,
 ): LifeStages {
@@ -147,6 +149,7 @@ export function configureLifeWorld(
     () => {
       world.setPeddlers(options.peddlers);
       world.setFlyways(options.flyways);
+      world.setFarmland(options.farmland);
     },
     () => {
       world.setFolklore(options.folklore);

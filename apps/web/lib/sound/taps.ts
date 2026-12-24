@@ -209,7 +209,8 @@ export function answer(
   if (kind === 'boat' && vehicle === 'motorboat' && !agent.event)
     return inTemper({ name: 'carHorn', rate: 0.8 }, HONKS, reply?.temper);
   if (kind !== 'person' && kind !== 'boat' && vehicle !== 'cart') return callOf(tap);
-  if (vehicle === 'carabao') return [{ name: 'moo' }];
+  // One that bathes heaves itself over, and is heard as it does (wild.ts `Cues`).
+  if (vehicle === 'carabao') return agent.known === 'bathers' ? [] : [{ name: 'moo' }];
   // A child's voice is higher.
   const rate = agent.people?.[0]?.figure === 'child' ? 1.4 : 1;
   if (reply?.temper) return inTemper({ name: 'grumble', rate }, GRUMBLES, reply.temper);
@@ -217,6 +218,10 @@ export function answer(
   const sale: Answer[] = (rain ?? 0) < 0.5 ? [{ name: 'coins' }] : [];
   if (vehicle === 'cart') return sale;
   if (agent.event) return [{ name: cheerOf(event) }];
+  // An oar's slap would pass for the net: a boat that fishes only rocks, and whoever fishes keeps
+  // their voice down.
+  if (agent.known === 'net-fishing' || agent.known === 'lamp-fishing')
+    return [kind === 'boat' ? { name: 'haul' } : { name: 'greeting', rate, gain: 0.7 }];
   if (kind === 'boat') return [{ name: 'splash' }];
   if (peddler) {
     const call = calledOut(agent, local);

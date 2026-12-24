@@ -17,6 +17,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   chirp: 3,
   coo: 2,
   quack: 2,
+  quacks: 3,
+  gabble: 2,
   twitter: 2,
   rooster: 3,
   cluck: 3,
@@ -24,6 +26,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   gecko: 2,
   yawn: 2,
   wingsSmall: 4,
+  wingsFlock: 3,
   wingsPigeon: 4,
   wingsBroad: 3,
   wingsBat: 3,
@@ -34,6 +37,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   batChirp: 2,
   batFlurry: 3,
   batScold: 3,
+  wallow: 3,
+  snort: 3,
   // Horns and bells.
   jeepHorn: 4,
   tricycleHorn: 4,
@@ -67,6 +72,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   compactor: 2,
   jackhammer: 3,
   shovel: 3,
+  castNet: 3,
+  haul: 3,
+  grains: 3,
   // Weather, fireworks and what walks at night.
   thunder: 3,
   burst: 3,
@@ -75,6 +83,12 @@ const TAKES: Partial<Record<SoundName, number>> = {
   rattle: 3,
   ghost: 2,
   screech: 2,
+  // Work in the rice fields.
+  gate: 3,
+  squelch: 4,
+  seedling: 4,
+  sickle: 3,
+  sweep: 3,
   // What answers a touch.
   plop: 3,
   shake: 3,
