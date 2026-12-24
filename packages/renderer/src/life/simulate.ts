@@ -36,6 +36,7 @@ import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
 import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
 import { bornLane, homeLane, laneFlow, laneIndex, lanePatience, lanesWanted } from './lane-choice';
+import { NEWCOMERS, Newcomers, crossings, paceOn, type NewcomerWorld } from './newcomers';
 import { Oncoming } from './oncoming';
 import { OvertakingMoods } from './overtaking-moods';
 import { Passing, PASSING } from './passing';
@@ -136,6 +137,7 @@ import {
   birthFits,
   entryDistances,
   outsideView,
+  viewRect,
   BIRTHS,
   type LifeViewContext,
   type PendingSeed,
@@ -620,8 +622,13 @@ const VIEW_MARGIN_M = 30;
 
 /** Agents this far outside the view's bounds still move, m, so those panned into view are. */
 const STEP_MARGIN_M = 100;
-/** Vehicles this close to that margin may be past it a step later; there they keep `gap`, m. */
+/**
+ * Vehicles this close to that margin may be past it a step later, m; those who drive in start a `gap`
+ * further in. Nobody `near` the view leaves the map or drives in.
+ */
 const RIM = { band: 10, near: 30, gap: 1 };
+/** Whose places on the street are looked at as they come out (`comeOut`). */
+const COMING_OUT: readonly AgentKind[] = ['vehicle', 'person', 'dog', 'cat'];
 
 /**
  * Whether a point in `tile`'s units is inside `bounds` (none: everywhere), `margin` tile units
@@ -4630,6 +4637,46 @@ export class TileLife {
     return candidate;
   }
 
+  /** Somebody new who drives along `line` there, already at the pace of that street. */
+  newcomer(
+    line: number,
+    distance: number,
+    dir: 1 | -1,
+    rank: number,
+    rng: () => number,
+  ): Mover | undefined {
+    const kind = this.geo.kinds[line]! as LifeLine,
+      road = trafficRoadFor[kind];
+    if (!road) return;
+    const vehicle = pickVehicle(this.traffic[road], rng()),
+      spec = VEHICLES[vehicle],
+      speed = Math.min(paceOn(kind, rng) * spec.speed, spec.maxSpeed ?? Infinity) * this.perMeter;
+    const m = this.placeSeed(
+      {
+        kind: 'vehicle',
+        vehicle,
+        line,
+        from: 0,
+        dir,
+        d: 0,
+        speed,
+        paint: spec.paints[Math.floor(rng() * spec.paints.length)]!,
+        lane: bornLane(vehicle, rng()),
+        pause: 0,
+        rank,
+        x: 0,
+        y: 0,
+        hx: 1,
+        hy: 0,
+      },
+      distance,
+    );
+    if (!m) return;
+    m.v = speed;
+    if (hasTurnSignals(vehicle)) m.routing = { seed: Math.floor(rng() * 2 ** 32), turns: 0 };
+    return m;
+  }
+
   birthBodies(m: Mover): Body[] {
     if (!m.train) return this.groundBodies(m);
     const trail = [m.x, m.y, ...m.train.trail],
@@ -8511,7 +8558,8 @@ export class TileLife {
           (pass?.owns && !pass.owns(owner))
         )
           continue;
-        this.crossingWaits.tick(owner, dt, clock, minimum, guard);
+        if (env?.levels && !isOut(owner, env.levels)) this.crossingWaits.stepAside(owner);
+        else this.crossingWaits.tick(owner, dt, clock, minimum, guard);
       }
       for (const owner of this.gatherers) {
         if (
@@ -12579,8 +12627,7 @@ export class LifeWorld {
       tiles,
       owns: (life, p) => this.owns(life, p),
       shown,
-      out: (life, m) =>
-        (!this.outLevels || m.rank < moverShare(m, this.outLevels)) && !life.scenes.hidden(m),
+      out: (life, m) => this.onFoot.out(life, m),
       moves: (life, m) => near.get(life)!(m.x, m.y),
       unseen: (life, body) =>
         life.present < NARROWS.unseen ||
@@ -12780,6 +12827,7 @@ export class LifeWorld {
       }),
       ...[...life.allStalls()].flatMap((stall) => life.groundBodies(stall)),
     ],
+    out: (life, m) => (!this.outLevels || isOut(m, this.outLevels)) && !life.scenes.hidden(m),
     held: (owner) => !!this.inspection?.held(owner),
     state: (life) => {
       if ([...this.tiles.values()].includes(life)) return 'here';
@@ -12941,11 +12989,17 @@ export class LifeWorld {
         }
     return owners;
   }
-  private activityNear(life: TileLife, bounds: LngLatBounds | undefined, margin: number) {
+  /** Where things move: within `margin` tile units of the view, and `inset` less than 120 m of help. */
+  private activityNear(
+    life: TileLife,
+    bounds: LngLatBounds | undefined,
+    margin: number,
+    inset = 0,
+  ) {
     const ordinary = viewIn(life.tile, bounds, margin);
     if (!this.emergencyDispatch || !this.emergencyRegions?.length) return ordinary;
     const centers = this.emergencyRegions.map((p) => lngLatToTile(life.tile, ...p)),
-      radius = 120 * life.perMeter;
+      radius = 120 * life.perMeter - inset;
     return (x: number, y: number) =>
       ordinary(x, y) || centers.some((p) => Math.hypot(x - p.x, y - p.y) <= radius);
   }
@@ -13533,58 +13587,83 @@ export class LifeWorld {
       };
     return this.thinned.levels;
   }
-  /** The levels of the last step, to tell who has come out since. */
-  private wasOut?: Activity;
+  /** Who was out on each tile, and what of them showed, when it was last looked at. */
+  private wasOut = new WeakMap<TileLife, { levels: Activity; shown: number }>();
   /**
-   * More are out than a step ago: the hour changed, or the quality went up. Whoever isn't out
-   * stands still while others drive through, so one who would show up on top of a vehicle leaves
-   * the map instead.
+   * More are to be seen than the last time: the hour changed, the quality went up, or the map was
+   * zoomed in to where they show. Whoever isn't seen stands still while others go through, so one who
+   * would show up on top of a vehicle, or a vehicle on top of somebody, leaves the map instead.
    */
-  private comeOut() {
-    const now = this.outLevels,
-      was = this.wasOut;
-    this.wasOut = now;
-    if (!now || !was || now === was) return;
+  private comeOut(zoom: number) {
+    const levels = this.outLevels;
+    if (!levels) return;
+    let shown = 0;
+    COMING_OUT.forEach((kind, i) => {
+      if (bandVisibility(LIFE_ZOOM[kind], zoom) >= 1) shown |= 1 << i;
+    });
+    const fresh: { life: TileLife; m: Mover }[] = [];
     for (const life of this.tiles.values()) {
-      let fresh: Mover[] | undefined;
-      for (const m of life.movers)
+      const was = this.wasOut.get(life);
+      this.wasOut.set(life, { levels, shown });
+      if (!was || !shown || (was.levels === levels && was.shown === shown)) continue;
+      for (const m of life.movers) {
+        const kind = 1 << COMING_OUT.indexOf(m.kind);
         if (
-          (m.kind === 'vehicle' || isWalker(m.kind)) &&
-          isOut(m, now) &&
-          !isOut(m, was) &&
+          shown & kind &&
+          isOut(m, levels) &&
+          !(was.shown & kind && isOut(m, was.levels)) &&
           this.owns(life, m) &&
-          !life.scenes.hidden(m)
+          // Whoever is about to get on or off is right beside one, and knows what to do.
+          life.scenes.transferable(m) &&
+          !this.inspection?.held(m) &&
+          !this.inspection?.follows(m)
         )
-          (fresh ??= []).push(m);
-      if (!fresh) continue;
-      const waiting = new Set(fresh);
-      for (const m of fresh) {
-        waiting.delete(m);
-        if (this.onTop(life, m, now, waiting)) this.takeAway(life, m);
+          fresh.push({ life, m });
       }
     }
+    if (!fresh.length) return;
+    const waiting = new Set(fresh.map(({ m }) => m));
+    for (const { life, m } of fresh) {
+      waiting.delete(m);
+      if (this.onTop(life, m, levels, waiting)) this.takeAway(life, m);
+    }
   }
-  /** Whether `m` stands on a vehicle of its tile that is out, but for those in `without`. */
-  private onTop(
-    life: TileLife,
-    m: Mover,
-    levels: Activity | undefined,
-    without?: ReadonlySet<Mover>,
-    gap?: number,
-  ): boolean {
-    const [body] = life.groundBodies(m),
-      reach = RIM.near * life.perMeter;
-    return life.movers.some(
-      (o) =>
-        o !== m &&
-        o.kind === 'vehicle' &&
-        Math.abs(o.x - m.x) < reach &&
-        Math.abs(o.y - m.y) < reach &&
-        (!levels || isOut(o, levels)) &&
-        !without?.has(o) &&
-        !life.scenes.hidden(o) &&
-        life.groundBodies(o).some((b) => bodiesOverlap(body!, b, gap)),
-    );
+  /**
+   * Whether `m` stands on a vehicle that is out, or as a vehicle on whoever else is on wheels or on
+   * foot, but for those in `without`: also on the next tile.
+   */
+  private onTop(life: TileLife, m: Mover, levels: Activity, without: ReadonlySet<Mover>): boolean {
+    const [body] = life.groundBodies(m);
+    if (!body) return false;
+    for (const next of this.tiles.values()) {
+      const { x, y, scale } = frameBetween(life.tile, next.tile),
+        at = { x: x + m.x * scale, y: y + m.y * scale },
+        reach = RIM.near * next.perMeter;
+      if (at.x < -reach || at.y < -reach || at.x > EXTENT + reach || at.y > EXTENT + reach)
+        continue;
+      const there =
+        next === life
+          ? body
+          : {
+              ...body,
+              x: (x + body.x * life.perMeter * scale) / next.perMeter,
+              y: (y + body.y * life.perMeter * scale) / next.perMeter,
+            };
+      for (const o of next.movers)
+        if (
+          o !== m &&
+          (o.kind === 'vehicle' || (m.kind === 'vehicle' && isWalker(o.kind))) &&
+          Math.abs(o.x - at.x) < reach &&
+          Math.abs(o.y - at.y) < reach &&
+          isOut(o, levels) &&
+          !without.has(o) &&
+          this.owns(next, o) &&
+          !next.scenes.hidden(o) &&
+          next.groundBodies(o).some((b) => bodiesOverlap(there, b))
+        )
+          return true;
+    }
+    return false;
   }
   private lastRain = 0;
   private river = 0;
@@ -13656,6 +13735,7 @@ export class LifeWorld {
     this.peddlerWeather = undefined;
     this.buyers.clear();
     this.outings.clear();
+    this.newcomers.clear();
     this.folklore.clear();
     this.emergencyDispatch?.clear();
     this.emergencyRegions = undefined;
@@ -15868,7 +15948,6 @@ export class LifeWorld {
     const event = this.procession();
     const eventScene = event && this.scenes.get(event.id);
     const groundEvent = eventScene instanceof GroundProcessionScene;
-    this.comeOut();
     // Global event admission needs every body rank; ordinary movement retains its normal
     // activity, view and query-only attendant rules while replaying those reservations. Whoever
     // isn't out at this hour is in nobody's way: nobody sees what a car would stop for.
@@ -16010,13 +16089,17 @@ export class LifeWorld {
     for (const tile of this.tiles.values()) tile.prepareTraffic(eligibility.get(tile)!);
     this.junctionTraffic.begin(this.tiles.values().next().value!);
     /** Who may drive out of the part of the map that moves in this step. */
-    const rim: { life: TileLife; m: Mover }[] = [];
+    const rim: { life: TileLife; m: Mover; near: boolean }[] = [];
     for (const tile of this.tiles.values()) {
-      const within = this.activityNear(tile, bounds, (STEP_MARGIN_M - RIM.band) * tile.perMeter);
+      const band = RIM.band * tile.perMeter,
+        margin = STEP_MARGIN_M * tile.perMeter,
+        within = this.activityNear(tile, bounds, margin - band, band),
+        near = viewIn(tile.tile, bounds, margin);
       for (const m of tile.movers)
         if (eligibility.get(tile)!(m)) {
           this.junctionTraffic.add(tile, m);
-          if (bounds && m.kind === 'vehicle' && !within(m.x, m.y)) rim.push({ life: tile, m });
+          if (bounds && m.kind === 'vehicle' && !within(m.x, m.y))
+            rim.push({ life: tile, m, near: near(m.x, m.y) });
         }
     }
     const crossingGeometryChanged = this.preparedCrossingVersion !== this.crossingGeometryVersion;
@@ -16322,7 +16405,10 @@ export class LifeWorld {
     section('stepTransfers');
     if (!shows || shows('train')) this.stepArrivals(clamped);
     this.retireStalled();
-    for (const { life, m } of rim) if (!eligibility.get(life)!(m)) this.leaveRim(life, m);
+    for (const { life, m, near } of rim)
+      if (!eligibility.get(life)!(m)) this.leaveRim(life, m, near);
+    if (bounds && (!shows || shows('vehicle')))
+      this.newcomers.step(clamped, () => this.newcomerWorld(bounds, guard));
     if (this.lifted.size) this.setDown(guard);
     this.admitBirths(clamped);
     if (this.emergencyDispatch && (!shows || shows('vehicle')) && this.viewContext) {
@@ -16501,20 +16587,74 @@ export class LifeWorld {
           outsideView(life, life.groundBodies(m), view, 0)
         ) {
           if (m.emergency) this.releaseEmergency({ life, mover: m });
-          else life.release(m);
+          else {
+            life.release(m);
+            if (!m.service) this.newcomers.owe(m.rank);
+          }
         }
       }
   }
 
+  /** Who drives into the part of the map that moves, for those who drove out of it. */
+  readonly newcomers = new Newcomers<TileLife>();
   /**
-   * Past the rim (`STEP_MARGIN_M`) a vehicle stands until the view comes nearer. Where one stands
-   * already the next would end up on top of it, and the pile would show as the map is dragged
-   * there: it leaves instead, as nobody can see it go.
+   * Past the rim (`STEP_MARGIN_M`) nothing moves. A vehicle that gets there would stand until the
+   * view comes nearer, and the next one on top of it: it leaves instead, as nobody can see it go,
+   * and somebody else drives in, but for one that only drove away from somebody who helps.
    */
-  private leaveRim(life: TileLife, m: Mover) {
+  private leaveRim(life: TileLife, m: Mover, near: boolean) {
     if (onDuty(m) || m.train || this.inspection?.held(m) || this.inspection?.follows(m)) return;
     if (!this.owns(life, m) || !life.movers.includes(m)) return;
-    if (this.onTop(life, m, this.outLevels, undefined, RIM.gap)) this.dropVehicle(life, m);
+    this.dropVehicle(life, m);
+    if (near) this.newcomers.owe(m.rank);
+  }
+  private newcomerWorld(bounds: LngLatBounds, guard: WorldGroundGuard): NewcomerWorld<TileLife> {
+    const tiles = [...this.tiles.values()],
+      margin = STEP_MARGIN_M - RIM.band - RIM.gap;
+    return {
+      part: `${bounds.join()}/${[...this.tiles.keys()].join()}`,
+      ways: () =>
+        tiles.flatMap((life) => {
+          const rect = viewRect(life, { bounds, spawnMarginM: 0 }, margin),
+            pm = life.perMeter,
+            { geo } = life;
+          const box = { x0: rect.x0 * pm, y0: rect.y0 * pm, x1: rect.x1 * pm, y1: rect.y1 * pm };
+          return [...geo.kinds].flatMap((kind, line) =>
+            kind > LifeLine.roadMinor || geo.navigationOnly?.[line]
+              ? []
+              : crossings(
+                  {
+                    points: geo.coords,
+                    first: geo.starts[line]!,
+                    last: geo.starts[line + 1]! - 1,
+                    oneway: geo.oneway?.[line] ?? 0,
+                    kind: kind as LifeLine,
+                  },
+                  box,
+                ).map((way) => ({ ...way, life, line })),
+          );
+        }),
+      enter: ({ life, line, distance, dir }, rank, rng) => {
+        if (life.movers.length >= MAX_TILE_AGENTS) return false;
+        const m = life.newcomer(line, distance, dir, rank, rng),
+          room = NEWCOMERS.room * life.perMeter;
+        if (
+          !m ||
+          !inTile(m) ||
+          !this.owns(life, m) ||
+          !life.junctionIndex.canSpawnVehicle(m) ||
+          life.narrows?.inside(m) ||
+          !outsideView(life, life.groundBodies(m), { bounds, spawnMarginM: 0 }, RIM.near) ||
+          life.movers.some(
+            (o) => o.kind === 'vehicle' && Math.abs(o.x - m.x) < room && Math.abs(o.y - m.y) < room,
+          ) ||
+          !guard(life, m)
+        )
+          return false;
+        life.movers.push(m);
+        return true;
+      },
+    };
   }
 
   private admitBirths(dt: number) {
@@ -17058,6 +17198,7 @@ export class LifeWorld {
       typeof levelsOrDaylight === 'number' ? activityLevels(levelsOrDaylight) : levelsOrDaylight;
     this.lastLevels = levels;
     this.lastCrowd = crowd;
+    this.comeOut(zoom);
     this.lastRain = weather.rain;
     const soaked = (weather.wet ?? weather.rain) > SPRAY.wet;
     const shows = (kind: AgentKind) => bandVisibility(LIFE_ZOOM[kind], zoom) >= 1;
