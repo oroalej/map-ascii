@@ -60,6 +60,8 @@ export const BUILDING = {
   keeps: [8, 26],
   /** The same where there is nothing for them to do but take something, or have a look. */
   looks: [3, 7],
+  /** Those round the building keep at what there is to do so many times as long. */
+  longer: 2.5,
   stops: 7,
   /** On their way to the next: how fast they walk, m/s, gain speed, and turn, a second. */
   walk: [0.95, 1.25],
@@ -158,10 +160,15 @@ const JOBS: Record<BuildingStage, readonly StreetWork[]> = {
   sheets: ['hammer', 'hammer', 'lean'],
   done: [],
 };
-/** Until they build, and once there is only the roof left, no heaps lie about but the blocks. */
+/**
+ * Until they build, and once there is only the roof left, no heaps lie about but the blocks, and what
+ * steel there is for the roof.
+ */
 const BARE: readonly BuildingStage[] = ['clear', 'rafters', 'sheets', 'done'];
 const lies = (kind: BuildingThing, stage: BuildingStage) =>
-  kind === 'blocks' ? stage !== 'clear' : !BARE.includes(stage);
+  kind === 'blocks' || kind === 'bars'
+    ? stage !== 'clear' && stage !== 'done'
+    : !BARE.includes(stage);
 
 /** Whether the crane stands yet. */
 const craned = (stage: BuildingStage) => stage !== 'clear' && stage !== 'pit';
@@ -186,12 +193,12 @@ const YARD: readonly Place[] = [
 ];
 /** The same where nothing lies. */
 const OPEN: readonly Place[] = [
-  [[-4.6, -8.4], [0.2, 1], 'lean'],
+  [[-4.6, -8.4], [0.2, 1], 'rake'],
   [
     [-1.4, -9.6],
     [0.4, 1],
   ],
-  [[4.4, -8.8], [-0.4, 1], 'lean'],
+  [[4.4, -8.8], [-0.4, 1], 'dig'],
   [[BESIDE, 1], [1, 0.3], 'lean'],
 ];
 
@@ -244,6 +251,7 @@ class Site {
   private load?: BuildingThing | undefined;
   /** What was being done, whether they were at work, and the day that its heaps are of. */
   private stage?: BuildingStage;
+  private high = 0;
   private works = false;
   private stocked: number;
   private truck?: Unloads | undefined;
@@ -310,7 +318,7 @@ class Site {
   private lift(stage?: BuildingStage) {
     const { lifts, mast, truck, site } = this;
     const heaps = (['bars', 'blocks', 'sand', 'gravel'] as const).filter(
-        (kind) => stage && lies(kind, stage),
+        (kind) => stage && lies(kind, stage) && (kind === 'bars' || !BARE.includes(stage)),
       ),
       kind = heaps[Math.floor(this.own(lifts, 31) * heaps.length)]!;
     const [x, y] = !stage
@@ -349,7 +357,7 @@ class Site {
     // There it lets its hook down, and up again.
     const long = this.between(holds, this.lifts, 34);
     this.holds += dt;
-    if (this.holds > long / 2) this.load = this.lifts & 1 ? aim.load : undefined;
+    if (this.holds > long / 2) this.load = this.lifts & 1 && (this.load || !aim.truck || this.truck) ? aim.load : undefined; // prettier-ignore
     if (this.holds < long) return;
     this.lifts++;
     this.holds = 0;
@@ -399,7 +407,8 @@ class Site {
       u = Math.min(long / 2 - 0.8, Math.max(0.8 - long / 2, u));
       // Side by side, each with a part of it.
       v = ((i + 0.15 + 0.7 * dice(43)) / many) * (stairs(u) ? deep - 4.5 : deep) - deep / 2;
-      faces = (u < edge ? 0 : Math.PI) + (dice(44) - 0.5) * 0.7;
+      // Towards where they go on, or back over it where there is nothing beyond.
+      faces = (u < edge && edge < long / 2 - 1.5 ? 0 : Math.PI) + (dice(44) - 0.5) * 0.7;
     }
     v = Math.min(deep / 2 - 0.8, Math.max(0.8 - deep / 2, v));
     if (stairs(u) && v > deep / 2 - 4.5) v = deep / 2 - 5;
@@ -454,6 +463,7 @@ class Site {
       const [at, [x, y], work] = place;
       goal = { at, faces: Math.atan2(y, x), work };
       if (!work) hand.left = this.between(has || more ? takes : BUILDING.looks, ordinal, 41);
+      else if (work !== 'lean') hand.left *= BUILDING.longer;
     }
     hand.been++;
     this.go(hand, goal.at, progress);
@@ -522,7 +532,16 @@ class Site {
   private move(hand: Hand, i: number, dt: number, hands: readonly Hand[]) {
     const { walk, gains, turns, there, corner, apart: room } = BUILDING;
     const { at, way } = hand;
-    while (way.length > 1 && apart(at, way[0]!) < corner) way.shift();
+    // Out from under the floors nobody comes while another who is on the way is right before them.
+    const taken = () =>
+      way[0]![2] &&
+      hands.some(
+        (o) => o !== hand && !o.inside && o.way[0] && !o.way[0][2] && apart(at, o.at) < room,
+      );
+    while (way.length > 1 && apart(at, way[0]!) < corner) {
+      if (taken()) return;
+      way.shift();
+    }
     const [next] = way,
       last = way.length === 1;
     let [goes, far] = [hand.faces, 0];
@@ -559,13 +578,17 @@ class Site {
   step(dt: number, progress: BuildingProgress, works: boolean, flying: boolean, truck?: Unloads) {
     // Coming and going with every day that flies by they would only flicker.
     if (!flying) this.stocked = this.age;
-    const { stage } = progress;
+    const { stage, high } = progress;
     if (stage === 'done') {
       delete this.hands;
       return;
     }
     if (craned(stage)) this.swing(dt, stage, works);
-    this.hands ??= ((this.works = works), (this.stage = stage), this.comeIn(progress, works));
+    this.hands ??=
+      ((this.works = works),
+      (this.stage = stage),
+      (this.high = high),
+      this.comeIn(progress, works));
     const hands = this.hands;
     // The next part of the work is another for them, a truck has those in the yard come, and all go
     // when their hours are over; but nobody drops what they do at once.
@@ -575,11 +598,19 @@ class Site {
         if (some(hand)) hand.left = Math.min(hand.left, BUILDING.stops * this.own(hand.been * 16 + i, tag)); // prettier-ignore
     };
     if (!flying) {
-      calls(stage !== this.stage, ({ inside }) => !inside, 52);
-      this.stage = stage;
+      calls(stage !== this.stage || high !== this.high, ({ inside }) => !inside, 52);
+      [this.stage, this.high] = [stage, high];
     }
     calls(!!truck && !this.truck, ({ top }) => !top, 53);
     calls(works !== this.works, ({ inside }) => !inside, 54);
+    // Whoever is only on the way to something turns back at once.
+    if (this.works && !works)
+      for (const hand of hands) {
+        const { way, at, bag } = hand;
+        const yard = at[1] < this.front - 0.6 && !way[0]?.[2];
+        if (way.length && !bag && (yard || !way.some(([, , under]) => under)))
+          this.go(hand, PLACE.hut.door, progress);
+      }
     this.works = works;
     const gone = !truck && this.truck?.at;
     this.truck = truck && (this.truck ?? truck);
