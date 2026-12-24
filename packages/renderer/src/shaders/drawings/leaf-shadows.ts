@@ -22,8 +22,8 @@ export const SHAKEN = 3;
 
 const LEAF = {
   /** How far apart the leaves are up in the crown, m, and on the ground at least, characters. */
-  apart: 0.62,
-  least: 4.3,
+  apart: 0.85,
+  least: 6.4,
   /** Half as long and as wide as they are, of that. */
   long: 0.66,
   wide: 0.46,
@@ -41,7 +41,7 @@ const LIMBS = { fronds: 9, boughs: 6 } as const;
 const LEAN = { far: 1.9, most: 0.42 } as const;
 /** The light between the leaves, and the leaves' shadows. */
 const LIGHT = [1, 0.8, 0.46] as const;
-const INK = [0.24, 0.28, 0.43] as const;
+const INK = [0.13, 0.15, 0.24] as const;
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
@@ -57,7 +57,7 @@ precision highp int;
 precision highp sampler2D;
 layout(location = 0) in vec4 a_lamp;   // where its head is, its byte (life/lights.ts), how far it throws the shadow, m
 layout(location = 1) in vec4 a_tree;   // its trunk; its radius, m; its seed
-layout(location = 2) in vec2 a_kind;   // whether it is a palm, and how many of its leaves it has
+layout(location = 2) in vec4 a_kind;   // whether it is a palm, how many of its leaves it has, and how far from its trunk these boughs are, m
 uniform vec4 u_place;                  // those places to canvas px
 uniform vec2 u_slots;
 uniform vec2 u_box;
@@ -106,14 +106,14 @@ void main() {
   float radius = a_tree.z, far = length(stem), times = a_lamp.w / ((far + radius) * (1.0 + a_lamp.w * GROWS));
   v_reach = a_lamp.w + ${float(LIT.past)};
   v_at = vec4(lamp, trunk);
-  v_crown = vec4(radius, times, a_kind);
+  v_crown = vec4(radius, times, a_kind.xy);
   v_seed = ivec2(int(a_tree.w), byte_);
   vec2 ground = u_meterOrigin + (trunk + u_shift) / u_cell * u_meterStep, rim = u_windDir * radius;
   v_air = vec4(pressAt(trunk, ground), u_wind * gustOver(ground + u_windDir * u_wind * ${float(GUST.speed * 0.8)}) * u_windDir);
   v_ends = vec4(pressAt(trunk - rim * u_perMeter, ground - rim), pressAt(trunk + rim * u_perMeter, ground + rim));
   v_swing = vec2(0.0);
   for (int i = 0; i < ${SHAKEN}; i++)
-    if (distance(u_shaken[i].xy, trunk) < u_perMeter) v_swing += u_shaken[i].zw;
+    if (distance(u_shaken[i].xy, trunk + a_kind.zw * u_perMeter) < u_perMeter) v_swing += u_shaken[i].zw;
   // All that is within the light and within what the crown shades, with room to lean.
   float wide = 1.6 * radius, reach = v_reach * u_perMeter;
   vec2 way = far > 0.0 ? stem / far : vec2(0.0);
@@ -263,9 +263,11 @@ void main() {
   float round_ = 1.0 - smoothstep(0.95, 1.3, length(q) / radius);
   if (dice.x > (bare ? 0.8 : 1.5) * lit * round_) discard;
   bool spot = gap < 0.42 && !bare;
-  vec3 color = max(was.rgb, ${asVec3(LIGHT)} * (spot ? 1.0 : 0.72) * (0.5 + 0.5 * lit));
+  vec3 color = max(was.rgb, ${asVec3(LIGHT)} * (spot ? 1.0 : 0.8) * (0.45 + 0.55 * lit));
   if (spot && gap < 0.12) kept = dice.y < 0.5 ? '*' : '+';
-  else if (kept == ' ' || (spot && kept == '.')) kept = dice.y < 0.5 || spot ? ':' : '.';
+  // A pebble as bright as this would be somebody.
+  else if (kept == ' ' || kept == '.' || kept == 'o') kept = spot || dice.y < lit ? ':' : '.';
+  else if (kept == ',' && dice.y < lit) kept = ';';
   put(kept, color, seen);
 }
 `);

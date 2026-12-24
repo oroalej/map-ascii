@@ -36,14 +36,20 @@ export const PAIR = {
   past: { streetlight: 0.48, lantern: 0.62 },
   tall: 5,
 } as const;
+/**
+ * The boughs of a tree whose rim is no more than so far from a head, m, hang about it, and throw their
+ * leaves over the road too: how far round it they reach, m, how far the light throws them, and how
+ * many leaves they have to the crown's.
+ */
+export const BOUGHS = { rim: 3.5, radius: 2.9, reach: 9.5, leaves: 0.8 } as const;
 /** From how large a character is, m, the shadows go, to where they would be specks. */
 const FAR = [1.36, 1.6] as const;
 /** How far the leaves of a shaken tree swing, m, and how much later some boughs do, s. */
 const SWING = { far: 1.4, late: 0.07 } as const;
 
 /** Numbers a pair: the lamp, its byte and how far it throws the shadow, m; the tree; how it is. */
-const PARTS = [4, 4, 2] as const;
-export const STRIDE = 10;
+const PARTS = [4, 4, 4] as const;
+export const STRIDE = 12;
 
 /** The pairs as the shader reads them (`leafShadowVertex`), with places in the units of the tile `on`. */
 export function leafPairs(
@@ -81,9 +87,16 @@ export function leafPairs(
           lit.set(seed, [...others, lamp]);
           const { look, kind } = treeLook(city, seed, records[i + 5]!);
           const past = 1 + lamp.past * Math.min(1, tall / PAIR.tall);
+          const palm = Number(TREE_LOOKS[look] === 'palm');
+          const leaves = year ? treeNow(year, kind, seed).leaves : 1;
           out.push(lamp.x, lamp.y, lamp.byte, (far + radius) * past, x, y, radius, seed);
-          out.push(Number(TREE_LOOKS[look] === 'palm'));
-          out.push(year ? treeNow(year, kind, seed).leaves : 1);
+          out.push(palm, leaves, 0, 0);
+          if (palm || far - radius > BOUGHS.rim) continue;
+          // They grow from its side of the head.
+          const [east, south] = [x - lamp.x, y - lamp.y].map((way) => (way * unit) / (far || 1));
+          const [bx, by] = [lamp.x + east! / unit, lamp.y + south! / unit];
+          out.push(lamp.x, lamp.y, lamp.byte, BOUGHS.reach, bx, by, BOUGHS.radius, seed ^ 0x5a5a5a);
+          out.push(0, leaves * BOUGHS.leaves, (x - bx) * unit, (y - by) * unit);
         }
       }
     }

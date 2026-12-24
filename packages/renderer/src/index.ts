@@ -2803,10 +2803,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // is nothing to another year: that has its day, and a story the day or the night it was.
     const playedTime = lifeActive() ? lifeView()?.procession?.time : undefined;
     const told = playbill.story;
-    const sunAt = (altitude: number) =>
+    const goldenAt = (altitude: number) =>
       goldenMinutes(golden!, altitude, now(), zone, camera.lng, camera.lat);
     const hour = golden
-      ? sunAt(GOLDEN[golden][1])
+      ? goldenAt(GOLDEN[golden][1])
       : typeof life.time === 'number'
         ? life.time
         : told || inPast()
@@ -2820,7 +2820,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // Only the sun moves as it plays: people, shops and the sky have the hour that it comes to.
     const position = solarPosition(
       plays && !playedTime
-        ? atCityMinutes(now(), zone, sunAt(goldenAltitude(golden, sunPlayed)))
+        ? atCityMinutes(now(), zone, goldenAt(goldenAltitude(golden, sunPlayed)))
         : moment,
       camera.lng,
       camera.lat,

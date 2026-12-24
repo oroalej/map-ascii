@@ -8,7 +8,7 @@ import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space'
 import { leafShadowFragment, leafShadowVertex } from '../shaders/drawings/leaf-shadows';
 import { cityTrees, type TreeTile } from '../species';
 import type { DrawingFrame } from './frame';
-import { drawLeafShadows, leafPairs, leafShade, PAIR, STRIDE } from './leaf-shadows';
+import { BOUGHS, drawLeafShadows, leafPairs, leafShade, PAIR, STRIDE } from './leaf-shadows';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -51,11 +51,11 @@ const city = cityTrees({
 const pairs = (fixtures: StreetFixture[], tiles: TreeTile[], year?: object) => {
   const records = leafPairs(fixtures, tiles, tile, city, year as never);
   return Array.from({ length: records.length / STRIDE }, (_, i) => {
-    const [x, , byte, far, east, , radius, seed, palm, leaves] = records.slice(i * STRIDE);
+    const [x, , byte, far, east, , radius, seed, palm, leaves, trunk] = records.slice(i * STRIDE);
     return {
       lamp: Math.round((x! - 2048) * unit),
       tree: Math.round((east! - 2048) * unit),
-      ...{ byte, far: far!, radius: radius!, seed, palm, leaves },
+      ...{ byte, far: far!, radius: radius!, seed, palm, leaves, trunk: trunk! },
     };
   });
 };
@@ -80,8 +80,20 @@ it('throws one shadow of a tree that two tiles have, and by lamps that hang toge
   expect(pairs([lamp(0)], both)).toHaveLength(1);
   expect(pairs([lamp(0), lamp(1), lamp(2)], both)).toHaveLength(1);
   // When the first of them goes out, the next one's is there.
-  expect(pairs([lamp(0, { out: true }), lamp(1)], both).map(({ lamp }) => lamp)).toEqual([1]);
+  expect(pairs([lamp(0, { out: true }), lamp(-1)], both).map(({ lamp }) => lamp)).toEqual([-1]);
   expect(pairs([lamp(0), lamp(16)], both).map(({ lamp }) => lamp)).toEqual([0, 16]);
+});
+
+it('hangs the boughs of a crown close by about the lamp, but not a palm’s', () => {
+  const [crown, boughs, ...rest] = pairs([lamp(0)], [grove(tree(6, 4))]);
+  expect(rest).toEqual([]);
+  expect(crown).toMatchObject({ tree: 6, trunk: 0, leaves: 1 });
+  expect(boughs).toMatchObject({ lamp: 0, tree: 1, radius: BOUGHS.radius, far: BOUGHS.reach });
+  expect(boughs!.leaves).toBeLessThan(1);
+  expect(boughs!.seed).not.toBe(crown!.seed);
+  // They are shaken with the trunk that they belong to.
+  expect(boughs!.trunk).toBeCloseTo(5, 1);
+  expect(pairs([lamp(0)], [grove(tree(6, 4, { kind: 1 }))])).toHaveLength(1);
 });
 
 it('throws it past the crown, farther from a lantern, and less far off a low tree', () => {

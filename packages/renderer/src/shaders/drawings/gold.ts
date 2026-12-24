@@ -237,7 +237,8 @@ void main() {
     ink = mix(pick.rgb, ink, u_strong.x);
   } else {
     // The sky's light is all it has: cold, and dim, but what is a line stays to be read.
-    vec3 cold = mix(hue, vec3(0.56, 0.52, 1.0), 0.5) * vec3(0.76, 0.78, 1.0);
+    // Leaves stay green in it.
+    vec3 cold = mix(hue, vec3(0.56, 0.52, 1.0), tree ? 0.28 : 0.5) * vec3(0.76, tree ? 0.92 : 0.78, 1.0);
     ink = mix(pick.rgb, cold * peak * (own > 2.0 ? 0.66 : 0.85), u_strong.y);
   }
   o_pick = vec4(mix(ink, pick.rgb, keeps), float(glyph + drawn) / 255.0);
