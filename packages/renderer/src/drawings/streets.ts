@@ -22,7 +22,14 @@ import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';
 import { riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
-import { pedestrianState, signalLight, signalState } from '../life/signals';
+import {
+  isBroken,
+  pedestrianState,
+  signalIdentity,
+  signalLeft,
+  signalLight,
+  signalState,
+} from '../life/signals';
 import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
@@ -41,7 +48,7 @@ import {
   markVertex,
   Moves,
 } from '../shaders/drawings/streets';
-import { rippleUniforms } from '../passes';
+import { rippleUniforms, signalPool } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
@@ -88,6 +95,14 @@ export function placeUniforms(
   };
 }
 
+/** What `signalPoolGlsl` asks for: which light each cell has, and their colors. */
+const poolUniforms = (targets: CellTargets, { view, theme }: DrawingFrame) => ({
+  u_fixtures: targets.fixtureTex,
+  u_signalLight: targets.signalLightTex,
+  u_signals: theme.uniforms.fixtures.slice(3 * 3, 6 * 3),
+  u_pool: signalPool(view),
+});
+
 type Records = { vao: WebGLVertexArrayObject | null; count: number };
 /** What the marks keep on the GPU: the stamps' pictures, and the street hardware's records. */
 type Held = Records & {
@@ -95,9 +110,10 @@ type Held = Records & {
   buffer: WebGLBuffer | null;
   tile?: TileId;
   fixtures?: readonly StreetFixture[];
-  /** The records of all but the signals, and when these were last sent. */
+  /** The records of all but the signals, and when these were last sent, counting or not. */
   still: number[];
   clock?: number;
+  counting?: boolean;
   /** The palay's own, which changes with every picture while somebody is at it. */
   grain?: Records & { buffer: WebGLBuffer | null; sent: readonly number[] };
 };
@@ -180,17 +196,31 @@ export function drying(fixtures: readonly StreetFixture[], tile: TileId): number
   return records;
 }
 
-/** The records of the signals as they are at `at` on their clock. */
+/** What counts down beside each color. */
+const COUNTS = { red: 'stops', amber: 'slows', green: 'goes' } as const;
+/**
+ * The records of the signals as they are at `at` on their clock; `counting`, with the seconds until
+ * each changes at the foot of its pole, on the side away from the street and the junction.
+ */
 export function signaling(
   fixtures: readonly StreetFixture[],
   tile: TileId,
   { at, offsets }: DrawingFrame['clock'],
+  counting = false,
 ): number[] {
-  const { stand, records } = recorder(tile);
+  const { place, stand, count, records } = recorder(tile);
   for (const fixture of fixtures)
     if (fixture.kind === 'signal') {
-      const { seed, group, midBlock } = fixture;
-      stand(signalLight(signalState(seed, at, midBlock, offsets), group), fixture.base, 1);
+      const { seed, group, midBlock, base, forward, right } = fixture;
+      const light = signalLight(signalState(seed, at, midBlock, offsets), group);
+      stand(light, base, 1);
+      if (!counting || light === 'dark' || isBroken(offsets?.[signalIdentity(seed, midBlock)], at))
+        continue;
+      const left = signalLeft(seed, at, midBlock, group, offsets);
+      if (left === Infinity) continue;
+      const digits = `${Math.min(99, Math.ceil(left))}`;
+      const aside = place(right)[0] > place(forward)[0] ? 1 : -digits.length;
+      [...digits].forEach((digit, i) => count(COUNTS[light], base, Number(digit), aside + i));
     } else if (fixture.kind === 'pedestrian-signal') {
       const { seed, group, midBlock } = fixture;
       const state = pedestrianState(seed, at, midBlock, group, offsets);
@@ -222,7 +252,9 @@ function recorder(tile: TileId) {
     line(Mark.stamp, at, at, stampIndex(kind), on);
   const move = (kind: keyof typeof LOOKS, at: Point, moves: number, seed: number) =>
     line(Mark.stamp, at, at, stampIndex(kind), 0, seed & 31, moves, LOOKS[kind].length);
-  return { records, place, line, stand, move };
+  const count = (kind: StampKind, at: Point, digit: number, aside: number) =>
+    line(Mark.stamp, at, at, stampIndex(kind), 1, digit, Moves.counts, aside);
+  return { records, place, line, stand, move, count };
 }
 
 /** A mesh's lines or points an instance each: where, and its class, height, flags and variant. */
@@ -263,6 +295,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
     {
       ...placeUniforms(programs.roads, targets, frame),
       ...windUniforms(frame),
+      ...poolUniforms(targets, frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
       u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
@@ -293,7 +326,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
     {
       ...placeUniforms(programs.roads, targets, frame),
       ...windUniforms(frame),
-      u_fixtures: targets.fixtureTex,
+      ...poolUniforms(targets, frame),
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
       u_riverTone: riverTone(weather.year?.river ?? 0),
@@ -328,17 +361,18 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
   const hardware = held(gl, programs);
   // Signals change by the half second at most, unless a click has set them to another time.
   const at = Math.floor(clock.at * (clock.offsets ? 10 : 2));
+  const counting = clock.runs && stampSize(frame.metersPerPx * frame.box[0]) < 2;
   const anew = !hardware.tile || hardware.fixtures !== fixtures;
   if (anew) {
     const world = lngLatToTile({ z: 16, x: 0, y: 0 }, view.camera.lng, view.camera.lat);
     const tile = { z: 16, x: Math.floor(world.x / EXTENT), y: Math.floor(world.y / EXTENT) };
     Object.assign(hardware, { fixtures, tile, still: standing(fixtures, tile) });
   }
-  if (anew || hardware.clock !== at) {
-    const records = hardware.still.concat(signaling(fixtures, hardware.tile!, clock));
+  if (anew || hardware.clock !== at || hardware.counting !== counting) {
+    const records = hardware.still.concat(signaling(fixtures, hardware.tile!, clock, counting));
     gl.bindBuffer(gl.ARRAY_BUFFER, hardware.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(records), gl.DYNAMIC_DRAW);
-    Object.assign(hardware, { clock: at, count: records.length / ROAD_STRIDE });
+    Object.assign(hardware, { clock: at, counting, count: records.length / ROAD_STRIDE });
   }
   // The palay lies on the ground, under all that stands there.
   const strips = drying(fixtures, hardware.tile!);

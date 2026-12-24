@@ -6,9 +6,11 @@ import {
   isBroken,
   pedestrianState,
   signalIdentity,
+  signalLeft,
   signalLight,
   SignalPresses,
   signalState,
+  type SignalOffsets,
 } from './signals';
 import { SIGNAL } from './config';
 import { TileLife, LifeWorld, type Mover } from './simulate';
@@ -237,6 +239,34 @@ describe('signals', () => {
       ),
     ).toBe(true);
   });
+  it('knows for how long yet each head shows its color, through clicks and a fault', () => {
+    const presses = new SignalPresses();
+    const seed = 7;
+    const counted = (offsets?: SignalOffsets, from = 0, until = 100) => {
+      for (const group of ['a', 'b'] as const)
+        for (let clock = from; clock < until; clock += 0.5) {
+          const color = signalState(seed, clock, false, offsets)[group];
+          let left = 0;
+          while (signalState(seed, clock + left, false, offsets)[group] === color) left += 0.5;
+          expect(signalLeft(seed, clock, false, group, offsets), `${group} ${clock}`).toBe(left);
+        }
+    };
+    counted();
+    // What is left of a green is gone with a click, but for the amber.
+    const green = Array.from({ length: 100 }, (_, i) => i).find(
+      (clock) => signalState(seed, clock).a === 'green',
+    )!;
+    expect(presses.press(seed, false, green)).toBe('changed');
+    expect(signalLeft(seed, green, false, 'a', presses.offsets)).toBe(SIGNAL.amber);
+    counted(presses.snapshot(), green, green + 90);
+    for (let i = 1; i < FAULT.clicks; i++) presses.press(seed, false, green);
+    expect(signalLeft(seed, green, false, 'a', presses.offsets)).toBe(FAULT.seconds);
+    counted(presses.snapshot(), green, green + 90);
+    // In mid-block the second group never has a turn.
+    expect(signalLeft(seed, 3, true, 'b')).toBe(Infinity);
+    expect(signalLeft(seed, 3, true, 'a')).toBeLessThan(60);
+  });
+
   it('stops before a red line, proceeds on green, and leaves existing spawns unchanged', () => {
     const life = new TileLife(tile, geography(), 1),
       baseline = new TileLife(tile, geography(false), 1);

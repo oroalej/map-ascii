@@ -132,10 +132,39 @@ int hung(vec2 at) {
 }
 `;
 
+/**
+ * What a traffic light throws on the ground round it by night (life/fixtures.ts `SIGNAL_POOL`): its
+ * color, and in alpha how much of it is here. Every cell knows the light that has it.
+ */
+const signalPoolGlsl = /* glsl */ `
+uniform sampler2D u_signalLight;
+uniform vec3 u_signals[3];     // red, amber, green
+uniform vec2 u_pool;           // how far it goes, and from how far ahead of the light, canvas px
+vec4 poolAt(vec2 at) {
+  vec2 cells = (at + u_shift) / u_cell;
+  vec4 from = u_lamps > 0.0 ? texelFetch(u_signalLight, ivec2(cells), 0) : vec4(0.0);
+  if (from.a == 0.0) return vec4(0.0);
+  ivec2 source = ivec2(cells) + ivec2(from.rg * 255.0 + 0.5) - 128;
+  vec4 head = texelFetch(u_fixtures, source, 0);
+  int phase = int(head.b * 255.0 + 0.5);
+  // Between two blinks of a broken one there is none.
+  if ((int(head.g * 255.0 + 0.5) & 63) != ${Part.signal} || phase > 2) return vec4(0.0);
+  float turn = from.b * 6.2586;
+  vec2 way = vec2(cos(turn), sin(turn)), off = (cells - vec2(source) - 0.5) * u_cell;
+  off -= way * clamp(dot(off, way), 0.0, u_pool.y);
+  return vec4(u_signals[phase], u_lamps * head.a * (1.0 - smoothstep(0.15, 1.0, length(off) / u_pool.x)));
+}
+// The ground's own characters take on the color, and shine the more of it they have.
+vec3 pooled(vec3 ink, vec4 pool) {
+  return mix(ink, pool.rgb * max(max(ink.r, max(ink.g, ink.b)), sqrt(pool.a)), min(1.6 * pool.a, 0.95));
+}
+`;
+
 export const groundFragment = letters(
   drawingGlsl +
     placeGlsl +
     hungGlsl +
+    signalPoolGlsl +
     /* glsl */ `
 uniform float u_time;
 uniform vec2 u_meterOrigin;    // the cells' corner on the ground, m, and a cell's size
@@ -296,6 +325,7 @@ void main() {
   }
   float d = inside(mid);
   vec2 meters = metersAt(mid);
+  vec4 pool = poolAt(mid);
   // What rain stands on: not the soil, which drinks it.
   bool paved = d > 0.0 || made == ${Ground.street} || made == ${Ground.paving} || made == ${Ground.yard} || made == ${Ground.walk} || made == ${Ground.parking};
   bool band = u_box.x > ${float(BAND)} * u_perMeter;
@@ -310,7 +340,7 @@ void main() {
     // Too small for two kerbs: a street is a band, the lighter the larger it is.
     if (d > -0.2 * u_box.x && puddle <= 0.0) {
       float rank = clamp(floor(strip(mid).a * 4.0 - 0.5), 0.0, 3.0);
-      put(':', max(quiet(vec3(0.62, 0.68, 0.8), 4.0), 0.34) * (0.76 + 0.14 * rank), seen);
+      put(':', pooled(max(quiet(vec3(0.62, 0.68, 0.8), 4.0), 0.34) * (0.76 + 0.14 * rank), pool), seen);
       return;
     }
   } else if (d > -1.5 * u_box.y) {
@@ -320,7 +350,7 @@ void main() {
     glyph = stroke(d, n);
     if (glyph >= 0) {
       // Between parking bays there is no kerb, but the end of their lines.
-      put(glyph, max(quiet(vec3(0.9, 0.87, 0.8), 3.4), 0.45) * (madeAt(mid - n * 1.4 * u_box) == ${Ground.parking} ? 0.6 : 1.0), seen);
+      put(glyph, pooled(max(quiet(vec3(0.9, 0.87, 0.8), 3.4), 0.45) * (madeAt(mid - n * 1.4 * u_box) == ${Ground.parking} ? 0.6 : 1.0), pool), seen);
       return;
     }
   }
@@ -377,7 +407,7 @@ void main() {
     ink = clear(vec3(0.45, 0.58, 0.7));
   } else if (d > 0.0 || made == ${Ground.street}) {
     // Asphalt is an even grain, so a street is a gray band; a lamp lights it up.
-    float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps));
+    float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps)) + 1.4 * pool.a;
     glyph = dice < lit - 1.3 || dice > 1.02 - 0.2 * patchy ? ':' : ((at.x + at.y) & 1) == 0 ? '.' : dice < 0.06 ? ''' : ' ';
     ink = moonlit(mix(vec3(0.5, 0.55, 0.68), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy), light);
   } else if (made == ${Ground.water}) {
@@ -455,7 +485,7 @@ void main() {
     glyph = part;
     ink = clear(vec3(0.75, 0.88, 1.0)) * (fish < 0 ? 1.1 - 0.15 * opened.z : 1.2);
   }
-  put(glyph, ink, seen);
+  put(glyph, pooled(ink, pool), seen);
 }
 `,
 );
@@ -479,9 +509,9 @@ export const Hung = { pennants: 0, feast: 1, warm: 2, christmas: 3 } as const;
 /**
  * What a stamp does with its looks (drawings/furniture.ts `LOOKS`): a flag takes the wind's, a
  * tree's lights run through them by night, and a star that hangs in the wind glows from one to the
- * next.
+ * next. A digit is the look its seed says, so many characters aside as it has `looks`.
  */
-export const Moves = { none: 0, flies: 1, runs: 2, glows: 3 } as const;
+export const Moves = { none: 0, flies: 1, runs: 2, glows: 3, counts: 4 } as const;
 
 /** Up to how much ground a character covers, m, there is more to see of what stands than its light. */
 export const NEAR = FITS.standing;
@@ -659,8 +689,11 @@ void main() {
     if (size.x == 0.0) return;
     vec2 first = floor((a + u_offset) / u_box) - vec2(floor(size.x * 0.5), size.y - 1.0);
     if (moves == ${Moves.flies}) look = flagLook(v_press, int(a_paint.x));
-    else if (moves != ${Moves.none}) v_half = vec2(u_lamps);
-    if (moves > ${Moves.flies} && u_lamps > 0.0)
+    else if (moves == ${Moves.counts}) {
+      look = int(a_paint.x + 0.5);
+      first.x += a_paint.z;
+    } else if (moves != ${Moves.none}) v_half = vec2(u_lamps);
+    if ((moves == ${Moves.runs} || moves == ${Moves.glows}) && u_lamps > 0.0)
       look = int(u_time * (moves == ${Moves.runs} ? 1.6 : 0.7) + 0.3 * a_paint.x) % int(a_paint.z + 0.5);
     // A star swings a character over at the crest of a gust.
     if (moves == ${Moves.glows} && abs(v_press.x) > 0.4) first.x += sign(v_press.x);
@@ -684,6 +717,8 @@ void main() {
 export const markFragment = letters(
   drawingGlsl +
     placeGlsl +
+    'uniform sampler2D u_fixtures;' +
+    signalPoolGlsl +
     /* glsl */ `
 flat in ivec2 v_code;
 flat in vec4 v_ends;
@@ -874,7 +909,8 @@ void main() {
   look(mid);
   draw(mid);
   if (drawn < 0) discard;
-  put(drawn, inked, seen);
+  // What stands there keeps its own colors.
+  put(drawn, v_code.x == ${Mark.stamp} ? inked : pooled(inked, poolAt(mid)), seen);
 }
 `,
 );

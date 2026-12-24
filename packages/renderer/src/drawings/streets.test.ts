@@ -8,7 +8,14 @@ import { rakeAt } from '../life/gather';
 import { SWEPT } from '../life/sweep';
 import { legendEntries } from '../legend';
 import { LampState } from '../life/lights';
-import { pedestrianState, signalIdentity, signalLight, signalState } from '../life/signals';
+import {
+  pedestrianState,
+  signalIdentity,
+  signalLeft,
+  signalLight,
+  signalState,
+  type SignalOffsets,
+} from '../life/signals';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile } from '../raster/tile-space';
@@ -282,6 +289,43 @@ it("shows a signal's color and its crossing's figure by the shared clock", () =>
   );
 });
 
+it('counts down beside a signal, away from its street, and not while it is broken', () => {
+  // It stands east of its street, which it looks down.
+  const east = {
+    ...signal,
+    forward: [123.18999, 13.62],
+    right: [123.19, 13.61999],
+  } as StreetFixture;
+  const west = { ...east, forward: [123.19001, 13.62] } as StreetFixture;
+  const counted = (fixture: StreetFixture, at: number, offsets?: SignalOffsets) => {
+    const all = signaling([fixture], tile, { at, offsets }, true);
+    return Array.from({ length: all.length / ROAD_STRIDE - 1 }, (_, i) => {
+      const record = all.slice((i + 1) * ROAD_STRIDE, (i + 2) * ROAD_STRIDE);
+      expect(record[8]).toBe(Moves.counts);
+      return { stamp: record[4], digit: record[7], aside: record[9] };
+    });
+  };
+  const kinds = { red: 'stops', amber: 'slows', green: 'goes' } as const;
+  for (let clock = 0; clock < 60; clock += 0.5) {
+    const digits = [...`${Math.ceil(signalLeft(body.seed, clock, false, 'a'))}`].map(Number);
+    const light = signalLight(signalState(body.seed, clock), 'a') as keyof typeof kinds;
+    const stamp = stampIndex(kinds[light]);
+    expect(counted(east, clock)).toEqual(
+      digits.map((digit, i) => ({ stamp, digit, aside: 1 + i })),
+    );
+    // They end right before the pole.
+    expect(counted(west, clock).map(({ aside }) => aside)).toEqual(
+      digits.map((_, i) => i - digits.length),
+    );
+  }
+  const broken = { [signalIdentity(body.seed, false)]: { ahead: 0, broken: 10 } };
+  expect([5, 5.5].map((clock) => counted(east, clock, broken))).toEqual([[], []]);
+  // For drivers only, and only where asked.
+  const walker = { ...signal, kind: 'pedestrian-signal', crossing: '', side: 0 } as StreetFixture;
+  expect(signaling([walker], tile, { at: 0 }, true)).toEqual(signaling([walker], tile, { at: 0 }));
+  expect(signaling([east], tile, { at: 0 })).toHaveLength(ROAD_STRIDE);
+});
+
 it("blinks a broken signal, and puts its crossing's figure out", () => {
   const walker = { ...signal, kind: 'pedestrian-signal', crossing: '', side: 0 } as StreetFixture;
   const offsets = { [signalIdentity(body.seed, false)]: { ahead: 0, broken: 10 } };
@@ -524,6 +568,16 @@ it('sends the street hardware again only when it or a signal may have changed', 
   for (const clock of [0.6, 0.65, 0.71])
     drawFurniture(gl, set, targets, frame(20, { fixtures, clock: pressed(clock) }));
   expect(calls.bufferData).toHaveBeenCalledTimes(5);
+  // Its seconds come with the zoom that has room for them, while the clock runs.
+  const last = () => (calls.bufferData!.mock.lastCall![1] as Float32Array).length / ROAD_STRIDE;
+  for (const [zoom, runs] of [
+    [20, true],
+    [19, true],
+    [20, false],
+  ] as const) {
+    drawFurniture(gl, set, targets, frame(zoom, { fixtures, clock: { at: 0.6, runs } }));
+    expect(last()).toBe(zoom === 20 && runs ? 5 : 3);
+  }
 });
 
 /** A strip of palay that is this far gathered, or nobody's. */
