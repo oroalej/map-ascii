@@ -15157,12 +15157,14 @@ export class LifeWorld {
     const eventScene = event && this.scenes.get(event.id);
     const groundEvent = eventScene instanceof GroundProcessionScene;
     // Global event admission needs every body rank; ordinary movement retains its normal
-    // activity, view and query-only attendant rules while replaying those reservations.
+    // activity, view and query-only attendant rules while replaying those reservations. With every
+    // rank in it, whoever isn't out at this hour still stands in everybody's way: not in a storm, nor
+    // in the way of the line crew.
     const guard = this.groundGuard(
       cellMeters,
       undefined,
       bounds,
-      !!this.emergencyDispatch,
+      !!this.emergencyDispatch && env.windPreset !== 'storm' && !this.service.urgent,
       undefined,
       true,
       groundEvent ? eventGroundBounds(eventScene.ground) : undefined,
@@ -15247,11 +15249,6 @@ export class LifeWorld {
           guard.remove(m);
           this.takeAway(tile, m);
         }
-    if (env.levels && !this.service.idle)
-      for (const [life, m] of this.service.unseenBefore(env.levels)) {
-        guard.remove(m);
-        this.takeAway(life, m);
-      }
     if (this.narrows.size)
       this.narrows.step(
         this.narrowWorld(

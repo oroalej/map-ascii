@@ -5,9 +5,8 @@
  * whoever sent it (life/garbage-round.ts).
  */
 import { BIRTHS, outsideView, viewRect, type LifeViewContext } from './births';
-import { FILLET, MAX_TILE_AGENTS, type Activity } from './config';
+import { FILLET, MAX_TILE_AGENTS } from './config';
 import { inTile } from './geometry';
-import { moverShare } from './mover-share';
 import type { Narrow } from './narrows';
 import type { Point } from './occupancy';
 import { INTERACTIONS } from './interactions';
@@ -128,8 +127,6 @@ export const SERVICE = Object.freeze({
    * corner it comes in so many m farther out.
    */
   entry: { every: 0.5, ways: 16, within: 30, longer: 1.6, soon: 15, farther: [15, 30] },
-  /** So near to one that is to come soon, m, nobody is left standing whom one can't see. */
-  clears: 12,
   /** So far outside the view, m, nothing moves any more (`STEP_MARGIN_M`, life/simulate.ts). */
   still: 100,
   /** It keeps well within that, m, where it comes in and on its ways. */
@@ -247,6 +244,11 @@ export class ServiceVehicles {
   get idle(): boolean {
     return !this.jobs.size;
   }
+  /** Whether one of them is to come soon, or was and isn't gone yet. */
+  get urgent(): boolean {
+    for (const { order } of this.jobs.values()) if (order.soon) return true;
+    return false;
+  }
 
   /** Sends one out. With an id that is still at its job, that one is meant. */
   send(order: ServiceOrder): ServiceRun {
@@ -289,29 +291,6 @@ export class ServiceVehicles {
   }
   clear() {
     for (const job of this.jobs.values()) this.end(job, 'lost');
-  }
-
-  /**
-   * Whoever isn't out at this hour keeps their place in the street, where one that is to come soon
-   * would wait behind somebody whom nobody sees: those who are that near to it.
-   */
-  unseenBefore(levels: Activity): [TileLife, Mover][] {
-    const found: [TileLife, Mover][] = [];
-    for (const job of this.jobs.values()) {
-      if (!job.order.soon || !driving(job)) continue;
-      const [lng, lat] = tileToLngLat(job.life.tile, job.mover);
-      for (const life of this.world.lives()) {
-        const { x, y } = lngLatToTile(life.tile, lng, lat);
-        for (const m of life.movers)
-          if (
-            !m.train &&
-            m.rank >= moverShare(m, levels) &&
-            Math.hypot(m.x - x, m.y - y) < SERVICE.clears * life.perMeter
-          )
-            found.push([life, m]);
-      }
-    }
-    return found;
   }
 
   /** Where its body is by now, once it has come in. */

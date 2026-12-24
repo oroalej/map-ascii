@@ -144,29 +144,6 @@ describe('one that is sent to a place', () => {
     expect(away(goes)).toBeGreaterThan(20);
   });
 
-  it('has nobody near it whose hour it is not, if it is to come soon', () => {
-    const left = (soon: boolean) => {
-      const t = town();
-      const { perMeter, movers } = t.lives()[0]!;
-      const car = (x: number, rank: number) =>
-        Object.assign(t.car(0, 10, 1, 0), { rank, x: x * perMeter, y: 298 * perMeter });
-      const [asleep, farOff, out] = [car(246, 1), car(420, 1), car(234, 0)];
-      const order = round('a', [{ at: at([240, 304]), seconds: 3 }], soon ? { soon } : {});
-      const run = t.world.service.send(order);
-      const night = activityLevels(0);
-      t.until(
-        () => run.standing !== undefined,
-        200,
-        0.05,
-        () => void t.world.visible(18, night, at([300, 300])),
-      );
-      expect([out, farOff].every((car) => movers.includes(car))).toBe(true);
-      return movers.includes(asleep);
-    };
-    expect(left(false)).toBe(true);
-    expect(left(true)).toBe(false);
-  });
-
   it('starts farther out where all ways in begin at corners, if it is to come soon', () => {
     // The corners at 180 and 420 are just so far outside this view that they would come in there.
     const off = BIRTHS.margin + VEHICLES.garbagetruck.length / 2 + 1;
