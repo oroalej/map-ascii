@@ -96,7 +96,7 @@ import {
   type Worn,
 } from './stamps';
 import { marksDrawn } from './streets';
-import { CREW, WORK, WORKS_TALL, worksStamp } from './works';
+import { BUCKET, CREW, FIRE_CREW, WORK, WORKS_TALL, worksStamp } from './works';
 import { deepIn, lapsOver, ripplesOf, wades, WADING, wakeOf, type Ripple } from './wading';
 
 /** Whether an agent is a kite or its string. */
@@ -547,6 +547,8 @@ const WORN = {
   buckets: 8192,
   egg: 16384,
   sack: 32768,
+  /** Round a firefighter's coat. */
+  bands: 65536,
 } as const satisfies Record<Worn, number>;
 /** What can still be told from further away. */
 const TELLING = ~(WORN.candle - 1);
@@ -873,7 +875,8 @@ function layOut(
       // A lot full of cars would be one clump: they step aside, and from afar the ones that find no
       // room are left out.
       const by = ASIDE.find(([dx, dy]) => !covered(slot, col + dx, row + dy, slots, true));
-      if (!by && wide > 0.4) return;
+      // Never one with its beacon on.
+      if (!by && wide > 0.4 && !((flags >> Flag.beacon) & 15)) return;
       col += by?.[0] ?? 0;
       row += by?.[1] ?? 0;
       covered(slot, col, row, slots);
@@ -1026,7 +1029,8 @@ function layOut(
     if (!(flags & CellBit.boat)) casting = { height: FIGURE_HEIGHT_M[look.figure] };
     // An umbrella hardly open yet is still whoever carries it, and half open it is a small one.
     const open = canopy?.open ?? 1;
-    const crew = kind === 'crew';
+    const crew = kind === 'crew',
+      fights = kind === 'firefighter';
     const { figure: name, paint } = canopy && (aloft || open < 0.35) ? canopy : look;
     if (name === 'umbrella' && !aloft) {
       const spun = Math.floor(time / 2.4 + 8 * ownOf(who, 7));
@@ -1039,7 +1043,7 @@ function layOut(
     const load = name in WORN && hand !== 'buckets' ? WORN[name as Worn] : 0;
     let worn: number = load | (flags & Flag.candle ? WORN.candle : 0) | (hand ? WORN[hand] : 0);
     let crown = HAIRS[Math.floor(ownOf(who, 1) * HAIRS.length)]!;
-    const legs = LEGS[Math.floor(ownOf(who, 5) * LEGS.length)];
+    const legs = fights ? FIRE_CREW.band : LEGS[Math.floor(ownOf(who, 5) * LEGS.length)];
     if (aloft) {
       const kicks = Math.floor(aloft.age * SWING + 2 * ownOf(who, 7));
       figure('hang', kicks, x, y, paintOf(paint), legs, 0, crown, 0, size + +child);
@@ -1059,6 +1063,7 @@ function layOut(
       if (hat === 'straw' && load !== WORN['head-tray']) worn |= WORN.hat;
     }
     if (crew) crown = CREW.hat;
+    else if (fights) [crown, worn] = [FIRE_CREW.helmet, worn | WORN.bands];
     else if (kind === 'worker') worn |= WORN.bag;
     else if (
       !load &&
@@ -1106,17 +1111,20 @@ function layOut(
     if (colors.length)
       flags |=
         SERVED_COLORS.indexOf(colors[Math.floor(ownOf(who, 8) * colors.length)]!) << Flag.beacon;
-    // Down to a character, a hard hat is all there is to see of one of a crew.
+    // Down to a character, a hard hat is all there is to see of one of a crew, and so is a helmet.
     const shirt = crew
       ? size > 2
         ? CREW.hat
         : CREW.vests[+(ownOf(who, 9) > 0.7)]!
-      : paintOf(paint);
+      : fights
+        ? FIRE_CREW[size > 2 ? 'helmet' : 'coat']
+        : paintOf(paint);
     // A margin round each of a crew would wipe out the pit they stand in; and none is left out for
     // being close to another, or to the roller.
-    // Who pushes something is right up against it.
-    if (crew || work === 'push') flags |= Flag.bare;
-    const does = work && work !== 'haul' && work !== 'push' ? labor(work, who, x, y) : undefined;
+    // Who pushes something is right up against it, and a hose runs on into the hands of who holds it.
+    if (crew || work === 'push' || work === 'hose') flags |= Flag.bare;
+    const does =
+      work && work !== 'haul' && work !== 'push' ? labor(work, who, x, y, rest) : undefined;
     figure(drawn, step, x, y, shirt, legs, 0, crown, worn, as, undefined, wears);
     does?.();
     aside = 0;
@@ -1135,10 +1143,10 @@ function layOut(
    * Turns whoever works on the street to what they do just now, and returns what draws the tool in
    * their hands over them, in the same characters.
    */
-  const labor = (work: keyof typeof WORK, who: number, x: number, y: number) => {
-    const { rate, pose, does } = WORK[work];
-    const at = time ? Math.floor(time * rate + ownOf(who, 20) * 97) : 0;
-    const [turned, reach, end, color = CREW.steel] = does[at % does.length]!;
+  const labor = (work: keyof typeof WORK, who: number, x: number, y: number, rest: number) => {
+    const { rate, pose, does, starts } = WORK[work];
+    const at = time ? Math.floor(starts ? rest * rate : time * rate + ownOf(who, 20) * 97) : 0;
+    const [turned, reach, end, color = CREW.steel, flies = []] = does[at % does.length]!;
     /** Eighths of a turn from facing right. */
     const eighths = (dx: number, dy: number) => Math.round((Math.atan2(dy, dx) * 4) / Math.PI);
     const way = eighths(fx, fy);
@@ -1170,6 +1178,19 @@ function layOut(
           put(glyph === 'T' ? LEAN[(to + 2) & 3]! : glyph, by, color, dx < 0 ? -i : i),
         );
       nearer = 0;
+      flags = CellBit.bird | (before & Flag.held);
+      for (const [far, drops] of flies)
+        [...drops].forEach((drop, i) => {
+          const out = i - (drops.length - 1) / 2;
+          if (out && size > 2) return;
+          // Its middle is ahead of its ends.
+          const on = Math.max(
+            by + 1,
+            Math.round((far - Math.abs(out) * 0.2) / Math.hypot(dx * wide, dy * tall)),
+          );
+          const [col, row] = [dx * on - dy * out, dy * on + dx * out];
+          mark(drop, x + col * box[0], y + row * box[1], BUCKET.water);
+        });
       flags = before;
     };
   };
@@ -1593,7 +1614,10 @@ function layOut(
     if (size === 4 && agent.kind !== 'train') flags |= Flag.whole;
     body = agent.kind !== 'boat';
     const { height, length, width, fine } = VEHICLES[name];
-    const accent = paintOf(ACCENTS[name] ?? (paint + 3) % PAINT_COUNT);
+    // From afar a fire truck is red all over, but for its ladder: so are its lamps while they are dark.
+    const accent = paintOf(
+      name === 'firetruck' && size > 2 ? paint : (ACCENTS[name] ?? (paint + 3) % PAINT_COUNT),
+    );
     const byHand = BY_HAND[name];
     const own = ownOf(id, 22);
     if (byHand && (size < 4 || agent.kind !== 'vehicle')) {
@@ -1667,7 +1691,9 @@ function layOut(
     const load =
       name === 'garbagetruck' || name === 'roller'
         ? CREW[agent.loading ? 'bag' : 'hat']
-        : LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
+        : name === 'firetruck'
+          ? FIRE_CREW.reels
+          : LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
     add(
       `${name}/${(way / ways) * 64}/${look}/${wake}/${stroke}${burning(lit)}`,
       () => {
@@ -1955,7 +1981,8 @@ function layOut(
     const { vehicle, kind, peddler } = agent;
     long = shadowOf(agent);
     flags = held(lifeFocusOf(agent)) | (aloft ? CellBit.bird : 0);
-    if (agent.works || agent.branch || agent.parked) flags |= Flag.still;
+    // One with its beacon on only stands there: its crew is at work, and its lamps are its own.
+    if (agent.works || agent.branch || (agent.parked && !agent.beacon)) flags |= Flag.still;
     body = false;
     // A stall stays where it is as well, with its vendor, and so does an animal in its mud.
     const stuck = agent.bathes !== undefined && kind !== 'boat';
@@ -2293,10 +2320,11 @@ function layOut(
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   forget();
   taken.fill(0);
-  // Always in the same order, or who gives way to whom would change as the map pans.
+  // Always in the same order, or who gives way to whom would change as the map pans. One with its
+  // beacon on gives way to nobody.
   frame.agents
     .filter((agent) => agent.parked && wide <= TINY.parked)
-    .sort((a, b) => (a.inspectionId ?? 0) - (b.inspectionId ?? 0))
+    .sort((a, b) => +!!b.beacon - +!!a.beacon || (a.inspectionId ?? 0) - (b.inspectionId ?? 0))
     .forEach(one);
   const afoot = (agent: VisibleAgent) => !['vehicle', 'boat', 'train'].includes(agent.kind);
   for (const agent of frame.agents)
@@ -2440,8 +2468,8 @@ const isParked = (one: number) =>
   !!(flagsOf(one) & Flag.off) && !!(flagsOf(one) & (CellBit.vehicle | CellBit.train));
 /**
  * Who of the frame's instances shows, in the order to draw them; and the vehicles to draw once more
- * `over` the people who are partly under them. Whoever has their middle under one is not to be
- * seen, and nor is who would be only scraps between others.
+ * `over` the people who are partly under them, or who crowd round one with its beacon on. Whoever has
+ * their middle under one is not to be seen, and nor is who would be only scraps between others.
  */
 function shown(slots: readonly [number, number]) {
   const [wide, tall] = slots;
@@ -2483,7 +2511,10 @@ function shown(slots: readonly [number, number]) {
     }
   }
   const kept = front.filter((one) => !gone.has(one)).reverse();
-  return { gone, kept, over: kept.filter((one) => over.has(one) || over.has(rides[one]!)) };
+  // From afar the margins of the people around it would leave little of one with its beacon on.
+  const lit = (one: number) => solid[one] && !!((flagsOf(one) >> Flag.beacon) & 15);
+  const twice = (one: number) => over.has(one) || over.has(rides[one]!) || lit(one);
+  return { gone, kept, over: kept.filter(twice) };
 }
 
 /** Who of the frame's own shows, once they are laid out: what they shade is drawn before them. */

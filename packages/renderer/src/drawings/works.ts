@@ -17,6 +17,17 @@ export const CREW = {
   stop: 0xff4438,
   go: 0x46e06c,
 } as const;
+/**
+ * What a firefighter wears: a yellow helmet and a dark coat with bright bands, never the orange or the
+ * lime of a road crew. And their nozzle, and the hoses on the reels of their truck.
+ */
+export const FIRE_CREW = {
+  helmet: 0xffe04a,
+  coat: 0x5f6a8c,
+  band: 0xe4ff6a,
+  nozzle: 0xff7a4a,
+  reels: 0xf0d27a,
+} as const;
 /** What is as small as a person, for each of `SIZES` (characters.ts). */
 const SMALL: Partial<Record<WorksThing['kind'], readonly Art[]>> = {
   cone: [[['(o)', 'php']], [['o', 'p']], [['o', 'p']], [['*', 'p']]],
@@ -105,17 +116,28 @@ export function worksStamp(
   });
 }
 
-type Step = readonly [turned: number, reach: number, end: string, color?: number];
+type Step = readonly [
+  turned: number,
+  reach: number,
+  end: string,
+  color?: number,
+  /** Water on its way from there: how many m off, and what is seen of it there, side by side. */
+  flies?: readonly (readonly [far: number, drops: string])[],
+];
+/** A bucket from above, full and empty, and the water that flies out of it. */
+export const BUCKET = { water: 0x9fd8ff, empty: 0xff9a5c } as const;
+const thrown = (...flies: NonNullable<Step[4]>): Step => [0, 1.1, 'O', BUCKET.empty, flies];
 /**
  * What each work looks like from above: so many steps a second, as which step of `idle`
  * (figures/people.ts) whoever does it is drawn, and step by step how many eighths they have turned to
  * their right, or their arm if they are at rest, how many m that reaches, and what is at its end:
- * `T` is a bar across it. Who hauls has a figure of their own.
+ * `T` is a bar across it. Who hauls has a figure of their own. What they throw flies on over whatever
+ * is before them. One that `starts` does so when they have come to a stop, and others at any step.
  */
 export const WORK: Readonly<
   Record<
     Exclude<StreetWork, 'haul' | 'push'>,
-    { rate: number; pose: number; does: readonly Step[] }
+    { rate: number; pose: number; does: readonly Step[]; starts?: true }
   >
 > = {
   dig: {
@@ -150,17 +172,27 @@ export const WORK: Readonly<
   // A flag out to their right, still, or waved.
   stop: { rate: 0, pose: 0, does: [[2, 1.4, '##', CREW.stop]] },
   go: { rate: 1.6, pose: 0, does: [2, 1].map((way): Step => [way, 1.4, '##', CREW.go]) },
-  // The nozzle in both hands.
-  hose: { rate: 0, pose: 10, does: [[0, 0.9, '#']] },
-  // Back, and out it goes.
-  bucket: {
-    rate: 1.5,
+  // The nozzle in both hands, right ahead of them, and it pushes back.
+  hose: {
+    rate: 1.6,
     pose: 10,
+    does: [1, 1.15].map((reach): Step => [0, reach, '#', FIRE_CREW.nozzle]),
+  },
+  // Full before them, far back to their left, and out it goes: the water flies on in a widening bow
+  // while they stand there with the empty bucket. All of that within the 1.5 s they stop for
+  // (life/fire-crew.ts), so it begins as they get there, and until then they only hold it.
+  bucket: {
+    rate: 4,
+    pose: 10,
+    starts: true,
     does: [
-      [-2, 0.7, 'U'],
-      [0, 1, 'U'],
-      [0, 1, 'U'],
-      [0, 0.6, 'u'],
+      [0, 0.8, '0', BUCKET.water],
+      [-3, 0.9, '0', BUCKET.water],
+      [-3, 0.9, '0', BUCKET.water],
+      thrown([1.9, ':~:']),
+      thrown([2, '~'], [2.6, ':~:']),
+      thrown([2.6, ':'], [3.2, "'.'"]),
+      [0, 0.8, 'O', BUCKET.empty],
     ],
   },
 };

@@ -225,6 +225,8 @@ const FLOOD = '#cca878';
 const MUD = '#9c6a44';
 /** The leaves of a branch that a storm broke off (drawings/branch.ts). */
 const LEAVES = '#7fc24b';
+/** A fire truck's ladder and its lamps, and a firefighter's helmet (drawings/works.ts `FIRE_CREW`). */
+const FIRE = { ladder: 0xe6ede6, lamp: 0xff9a8a, helmet: 0xffe04a } as const;
 /** Fireflies, as they are drawn (touch/fireflies.ts). */
 const FIREFLIES = '#e2f56a';
 /** The dawn's mist and fog, half way from night to day (life/mist.ts `mistInk`). */
@@ -477,6 +479,18 @@ export function legendEntries(
       color: thing(WORKS.crane),
       colors: [WORKS.crane, WORKS.building, WORKS.hut].map(thing),
     });
+  if (life && inView && has('firefighters')) {
+    const red = theme.vehiclePaints[Paint.red]!;
+    simulated({
+      id: 'life:firefighters',
+      classes: [],
+      label: 'Fire truck and firefighters (simulated)',
+      // The truck, its ladder, its lamps and a helmet.
+      glyphs: '#|*@',
+      color: thing(red),
+      colors: [red, FIRE.ladder, FIRE.lamp, FIRE.helmet].map(thing),
+    });
+  }
   if (life && inView && has('kites'))
     simulated({
       id: 'life:kites',
@@ -752,6 +766,7 @@ export function legendEntries(
     if (entry.id === 'life:works') life.push('works');
     if (entry.id === 'life:branches') life.push('branches');
     if (entry.id === 'life:construction') life.push('construction');
+    if (entry.id === 'life:firefighters') life.push('firefighters');
     if (classes.length || life.length) entry.focus = { classes, life };
     if (entry.id === 'info:folklore') entry.focus = { classes: [], life: [], folklore: true };
   }

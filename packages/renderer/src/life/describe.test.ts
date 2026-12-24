@@ -85,6 +85,20 @@ it('names who brings out their garbage, and leaves the names of a crew and its t
   const works = { kind: 'pit', length: 1, width: 1 } as const;
   expect(describeAgent({ ...person, prop: 'works', works, fieldLabel: 'Mine' })).toBe('Mine');
 });
+it('names who puts out a fire, and never calls a truck parked while its lights are on', () => {
+  const look = { figure: 'adult', paint: 0, flap: 0, lateral: 0, back: 0 } as const;
+  const people = [{ ...look, kind: 'firefighter' } as const];
+  expect(describeAgent({ ...person, people })).toBe('Firefighter (simulated)');
+  expect(describeAgent({ ...person, people, work: 'hose' })).toBe('Firefighter (simulated)');
+  expect(describeAgent({ ...person, people: [look], work: 'bucket' })).toBe(
+    'Neighbor with a bucket (simulated)',
+  );
+  const truck = { ...person, kind: 'vehicle', vehicle: 'firetruck', parked: true } as const;
+  expect(describeAgent(truck)).toBe('Parked fire truck (simulated)');
+  expect(describeAgent({ ...truck, beacon: { half: 0, colors: [0, 2] } })).toBe(
+    'Fire truck (simulated)',
+  );
+});
 it('omits airborne props from independent inspection', () => {
   expect(describeAgent({ ...person, prop: 'ball' })).toBeNull();
 });

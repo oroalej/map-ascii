@@ -166,6 +166,8 @@ const HULLS: Partial<Record<CraftType, number>> = {
   sailboat: 1,
   banca: 0.36,
 };
+/** How far apart the rungs of a fire truck's ladder (`J` in a plan) are drawn, m, if there is room. */
+const LADDER = 0.8;
 /** A line as steep as this on the screen, `dx` and `dy` in meters. */
 const leanOf = (dx: number, dy: number) =>
   LEANS[Math.abs(dy) < 0.35 * Math.hypot(dx, dy) ? 0 : Math.abs(dx) < 0.25 * Math.hypot(dx, dy) ? 1 : dx * dy < 0 ? 2 : 3]!; // prettier-ignore
@@ -277,7 +279,22 @@ export function craftStamp(
       for (at = Math.max(0, Math.ceil(first!)); at < last!; at++)
         if (strip[at]! > 'Z') letter = strip[at]!;
     }
+    if (craft === 'firetruck' && strip.includes('L')) {
+      // Its light bar never falls between two characters. And right in its middle, which from afar is
+      // all of it, the two halves of that are one behind the other, so that both are to be seen.
+      const ahead = u - (strip.indexOf('L') + strip.lastIndexOf('L') + 1) / 2 / strip.length;
+      if (letter === 'L' || Math.abs(ahead) * length <= thin)
+        return [Role.beacon + +((Math.abs(v - 0.5) < 0.05 ? ahead : v - 0.5) > 0), '*'];
+    }
     if (letter === 'L' && lit) return [Role.beacon + (v > 0.5 ? 1 : 0), '*'];
+    if (letter === 'J') {
+      // The rungs of a ladder are evenly apart at any size. Close up its rails show between them, and
+      // further away what it lies on, so that it stays a ladder and not a stripe.
+      const apart = Math.max(2, Math.round(LADDER / along));
+      const rung = Math.floor((u * (length + more)) / along) % apart === 1;
+      const glyph = way > 1 ? '#' : rung ? (way ? 'H' : '|') : way ? '|' : '=';
+      return [rung || outlined ? Role.pale : Role.paint, glyph];
+    }
     // A windshield bulges ahead.
     if (letter === 'V' && way < 2) return [Role.glass, v < 0.5 === !way ? '\\' : '/'];
     const part = PARTS[letter] ?? (beam ? PARTS.B : undefined);
@@ -370,6 +387,9 @@ export function craftStamp(
           role = Role.lit;
       }
     } else if (role === Role.glass && edge && plan === coarse) role = Role.paint;
+    // Whatever is on it, the end of a small one is its paint.
+    else if (role === Role.pale && plan === coarse && (way === 1 ? up !== down : side))
+      role = Role.paint;
     return [lamp ?? role, glyph];
   });
 }
@@ -420,6 +440,7 @@ export type Worn =
   | 'sack'
   | PeddlerServing
   | 'buckets'
+  | 'bands'
   | CarrierFigure;
 type FowlFigure =
   | `rooster${'' | '-pecks' | '-crows' | '-sleeps'}`

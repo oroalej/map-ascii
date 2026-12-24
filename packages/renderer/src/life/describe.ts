@@ -74,7 +74,9 @@ export function describeAgent(agent: VisibleAgent): string | null {
   let name = kinds[agent.kind];
   if (agent.vehicle && ['vehicle', 'boat', 'train'].includes(agent.kind)) {
     name = crafts[agent.vehicle];
-    if (agent.parked && agent.kind === 'vehicle') name = `Parked ${name.toLowerCase()}`;
+    // One that stands there with its lights on is at work.
+    if (agent.parked && agent.kind === 'vehicle' && !agent.beacon)
+      name = `Parked ${name.toLowerCase()}`;
   } else if (agent.kind === 'person') {
     const group = (agent.people?.length ?? 0) > 1;
     if (agent.vehicle === 'cart') name = 'Street vendor';
@@ -84,6 +86,8 @@ export function describeAgent(agent: VisibleAgent): string | null {
     else if (agent.candle) name = group ? 'People with candles' : 'Person with a candle';
     else if (group) name = 'People together';
     else if (agent.bag) name = 'Person with a bag of garbage';
+    else if (agent.people?.[0]?.kind === 'firefighter') name = 'Firefighter';
+    else if (agent.work === 'bucket') name = 'Neighbor with a bucket';
     else name = figures[agent.people?.[0]?.figure ?? 'adult'];
   } else if (agent.kind === 'bird' && agent.bird) name = birds[agent.bird.species];
   return `${name} (simulated)`;

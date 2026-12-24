@@ -3,6 +3,7 @@ import type { InView, Seen } from './in-view';
 import { legendEntries, legendGroup, type LegendEntryId } from './legend';
 import { FAR, inked, LINES, RAMPS, SERVED, Stuff, STUFFS } from './characters';
 import { classId, type RenderClass } from './classes';
+import { FIRE_CREW } from './drawings/works';
 import { normalizeFocus } from './focus';
 import { LETTERS } from './shaders/ascii';
 import { themes } from './theme';
@@ -629,10 +630,11 @@ describe('legendEntries life', () => {
     expect(ids).not.toContain('life:chickens');
   });
 
-  it('lists road works and construction with a color for each character, once some are in view', () => {
+  it('lists road works, construction and firefighters with a color for each character, once some are in view', () => {
     for (const [name, label] of [
       ['works', 'Road works (simulated)'],
       ['construction', 'Construction site (simulated)'],
+      ['firefighters', 'Fire truck and firefighters (simulated)'],
     ] as const) {
       const of = (life: boolean, ...seen: Seen[]) =>
         legendEntries('dark', 20, ['road_mid'], { life, inView: looking(...seen) }).find(
@@ -645,6 +647,9 @@ describe('legendEntries life', () => {
       expect(legendGroup(entry)).toBe('Simulated');
       expect(of(true, 'traffic')).toBeUndefined();
       expect(of(false, name)).toBeUndefined();
+      // A helmet as yellow as it is drawn.
+      if (name === 'firefighters')
+        expect(entry.colors!.at(-1)).toBe(css(Stuff.thing, FIRE_CREW.helmet));
     }
   });
 
