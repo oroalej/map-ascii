@@ -580,7 +580,7 @@ export class Bats implements Troop {
     this.poked = at;
   }
   clear() {
-    this.sweep = this.rest = undefined;
+    this.sweep = this.rest = this.poked = undefined;
     this.roosts = [];
     this.crowd = 0;
     this.streams.clear();

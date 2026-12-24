@@ -1,7 +1,8 @@
+import { localMetricProjection } from '@atlas/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { gridArraysBuilt } from './testing/allocations';
 import type { TilePoint } from '../raster/geometry';
-import { BEAM, BULB, CANDLE, FLOOD, SHOP, STREETLIGHT } from './config';
+import { BEAM, BULB, CANDLE, FLOOD, LANTERN, SHOP, STREETLIGHT } from './config';
 import {
   lampCondition,
   LAMP_STRIDE,
@@ -400,6 +401,54 @@ describe('packCandles', () => {
     expect(clocks[(5 * grid.cols + 15) * 2 + 1]).toBe(3);
     expect(clocks[(5 * grid.cols + 6) * 2 + 1]).toBe(-1);
     expect(clocks[0]).toBe(-1); // Pool metadata never changes the Life-ink channel.
+  });
+});
+
+describe('packCandles lanterns', () => {
+  const water: LightGrid = {
+    ...{ cols: 60, rows: 40 },
+    // Two characters to a meter, and north is up.
+    toCell: (lng, lat) => {
+      const [east, north] = localMetricProjection([123, 13]).to([lng, lat]);
+      return [30.5 + 2 * east, 20.5 - north];
+    },
+  };
+  const { from } = localMetricProjection([123, 13]);
+  const boat = (glow: number): VisibleAgent => ({
+    ...{ kind: 'boat', vehicle: 'baroto', lng: 123, lat: 13, flap: 0, drawSeed: -7 },
+    ...{ ahead: from([1, 0]), lantern: { ahead: 3, glow } },
+  });
+  const poolOf = (glow: number) => {
+    const out = new Uint8Array(water.cols * water.rows * 4);
+    const lit = packCandles(out, water, [boat(glow)], 1);
+    return { lit, at: (col: number, row: number) => out[(row * water.cols + col) * 4]!, out };
+  };
+
+  it('lies round the lamp ahead of the boat, brightest there, and as round as the ground', () => {
+    const { lit, at, out } = poolOf(1);
+    expect(lit).toBe(1);
+    // 3 m ahead of the boat, to the east.
+    const [col, row] = [36, 20];
+    expect(at(col, row)).toBeGreaterThan(240);
+    const across = [2, 6, 10, 14].map((off) => at(col + off, row));
+    const down = [1, 3, 5, 7].map((off) => at(col, row + off));
+    expect(across).toEqual([...across].sort((a, b) => b - a));
+    expect(across[3]).toBeGreaterThan(0);
+    across.forEach((light, i) => expect(Math.abs(light - down[i]!)).toBeLessThan(4));
+    expect(at(col + 2 * LANTERN.radius + 1, row)).toBe(0);
+    // Steady, unlike a candle's.
+    expect(out[(row * water.cols + col) * 4 + 1]! & 7).toBe(LampState.flood);
+  });
+
+  it('burns up with its glow, and is nothing before it is lit or off the screen', () => {
+    const [low, high] = [poolOf(0.3).at(36, 20), poolOf(0.8).at(36, 20)];
+    expect(low).toBeGreaterThan(0);
+    expect(high).toBeGreaterThan(2 * low);
+    expect(poolOf(0).lit).toBe(0);
+    const [lng, lat] = from([500, 0]);
+    const out = new Uint8Array(water.cols * water.rows * 4);
+    expect(packCandles(out, water, [{ ...boat(1), lng, lat, ahead: [lng, lat] }], 1)).toBe(0);
+    expect(out.some(Boolean)).toBe(false);
   });
 });
 

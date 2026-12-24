@@ -1,4 +1,4 @@
-import type { Atlas, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
+import type { Atlas, Interaction, SoundingAgent, Surroundings, WildCue } from '@atlas/renderer';
 import { minutesOf, type RuntimeCityLife } from '@atlas/shared';
 import { useEmojiStore } from '@/state/emoji';
 import { isSearchIndexFile } from '../guards';
@@ -204,6 +204,8 @@ export function startSoundscape(
     const ended = whom === undefined ? undefined : player.answerOf(whom, goesOn);
     for (const sound of sounds) {
       const { from, who: its = who, by = from && `crow/${its}` } = sound;
+      // An answer counts as the last of its kind, so no other follows right after it.
+      cues.spaced(sound.name, performance.now() / 1000);
       reply(sound, tap, s, its, by ? player.answerOf(by) : ended);
     }
   });
@@ -230,10 +232,14 @@ export function startSoundscape(
     frogs.step(atlas.getSurroundings(), performance.now() / 1000).forEach(cry);
   };
   const cues = new Cues();
-  const offCue = atlas.on('cue', (cue) => {
-    if (!player.running) return;
+  const offCue = atlas.on('cue', (cue: WildCue) => {
+    if (!player.running && !cue.asked) return;
     const heard = cues.hear(atlas.getSurroundings(), cue, performance.now() / 1000);
-    if (heard) cry(heard);
+    if (!heard) return;
+    if (!cue.asked) return cry(heard);
+    // As any answer to a click, which may be the very one that lets the page make sound.
+    const { name, level, rate } = heard;
+    void player.answer(name, { ...level, gain: level.gain * TAP_GAIN }, 0, rate);
   });
   let lastHonk = -Infinity;
   const playMoods = (s: Surroundings, now: number) => {
@@ -321,6 +327,7 @@ export function startSoundscape(
     for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
       if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;
+      if (!cues.spaced(name, now / 1000)) continue;
       lastCall = now;
       player.play(
         name,

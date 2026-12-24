@@ -37,6 +37,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   batChirp: 2,
   batFlurry: 3,
   batScold: 3,
+  wallow: 3,
+  snort: 3,
   // Horns and bells.
   jeepHorn: 4,
   tricycleHorn: 4,
@@ -64,6 +66,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   whistle: 3,
   bounce: 3,
   splash: 3,
+  castNet: 3,
+  haul: 3,
+  grains: 3,
   // Weather, fireworks and what walks at night.
   thunder: 3,
   burst: 3,
