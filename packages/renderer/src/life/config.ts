@@ -289,7 +289,7 @@ export const LANE = {
   sure: 0.8,
   /** And if they go hardly faster than that, by this, they don't brake for it. */
   near: 1.1,
-  /** Settling in its lane by less than this it doesn't signal the other way. */
+  /** Less than this from its lane it is as good as there: it settles, and signals no other way. */
   settles: 0.3,
   /** One this long swings its tail out over the next lane in a bend, by this much of its length. */
   long: 4,

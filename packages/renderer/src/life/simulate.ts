@@ -7747,7 +7747,9 @@ export class TileLife {
         leader && state.kind === 'lane' && this.clearsLeader(m, leader, target, LANE.near)
           ? leader
           : undefined;
-      if (across && this.roadGapSafe(m, target, true, cleared)) {
+      // Hardly any of the way left, there is nothing to go back for.
+      const there = Math.abs(target - at) < LANE.settles;
+      if (across && (there || this.roadGapSafe(m, target, true, cleared))) {
         if (state.returning) {
           m.maneuver = { ...state, returning: undefined };
           if (Math.abs(target - at) > LANE.settles) m.laneSignal = target < at ? 'left' : 'right';
