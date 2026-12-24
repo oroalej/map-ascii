@@ -58,6 +58,9 @@ const TAGALOG: Record<string, string> = {
   wala: 'mayo',
 };
 
+/** Calls that people really make in Tagalog, kept as their sources have them. */
+const QUOTED = new Set(['Namamasko po!', 'Thank you, thank you, ang babait ninyo!']);
+
 const said = [
   ...dialogue.exchanges.flatMap((exchange) => [
     ...exchange.lines,
@@ -68,7 +71,8 @@ const said = [
 
 describe('Bikol lines of the Naga pack', () => {
   it('have no Tagalog word that Bikol has its own word for', () => {
-    const wrong = said.flatMap((line) =>
+    const own = said.filter((line) => !QUOTED.has(line));
+    const wrong = own.flatMap((line) =>
       (line.toLowerCase().match(/[\p{L}'-]+/gu) ?? [])
         .filter((word) => Object.hasOwn(TAGALOG, word))
         .map((word) => `${line} (${word}: ${TAGALOG[word]})`),
