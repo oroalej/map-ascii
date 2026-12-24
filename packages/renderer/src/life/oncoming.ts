@@ -53,6 +53,8 @@ type Driver = {
   knocks: boolean;
   /** It stays where it is for a while and wants nothing. */
   stands: boolean;
+  /** It is out to overtake, and looked itself whether there is time before anyone comes. */
+  passes: boolean;
 };
 
 /** A stretch between two who come at each other where they don't fit side by side. */
@@ -168,6 +170,7 @@ export class Oncoming {
       committed: false,
       knocks: false,
       stands: false,
+      passes: false,
     };
     const taken = street.drivers.some((other) => {
       if (other.side === side || other.m === m) return false;
@@ -243,6 +246,7 @@ export class Oncoming {
         outside: false,
         committed: false,
         knocks: false,
+        passes: false,
         stands: m === life.inspected || emergencyParked(m) || life.scenes.held(m),
         ...more,
       });
@@ -307,6 +311,7 @@ export class Oncoming {
     const back = life.passing.back(m);
     if (back !== undefined) {
       const shift = m.maneuver?.kind === 'pass' ? (m.maneuver.shift ?? 0) : 0;
+      driver.passes = true;
       driver.aside = Math.min(aside, shift);
       driver.still = Math.max(0, back - own - driver.half);
     } else if (Math.abs(aside) > MEET.noise) {
@@ -400,7 +405,9 @@ export class Oncoming {
     if (!stretches.length) return;
     this.keepRights(street, now);
     // Two that are in there from both ends: one goes back out.
-    const facing = stretches.filter((s) => this.inside(s.a, s) && this.inside(s.b, s));
+    const facing = stretches.filter(
+      (s) => !s.a.passes && !s.b.passes && this.inside(s.a, s) && this.inside(s.b, s),
+    );
     if (facing.length) this.partWays(street, facing, sides, now);
 
     /** What a driver has to have for itself next, all of it that it can't wait in. */
@@ -512,7 +519,7 @@ export class Oncoming {
       }
     }
     for (const [d, list] of own) {
-      if ((this.free.get(d.m) ?? 0) > now || this.retreats.has(d.m)) continue;
+      if (d.passes || (this.free.get(d.m) ?? 0) > now || this.retreats.has(d.m)) continue;
       const right = this.rights.get(d.m);
       for (const s of list) {
         if (this.inside(d, s) || (right?.line === street.line && overlap(right, s))) continue;

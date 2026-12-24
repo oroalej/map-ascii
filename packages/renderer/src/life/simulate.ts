@@ -2868,7 +2868,7 @@ export class TileLife {
     return this.shiftedOffset(m, offset) + (m.lat ?? 0);
   }
 
-  private vehicleLane(m: Mover, line: number) {
+  vehicleLane(m: Mover, line: number) {
     const spec = VEHICLES[m.vehicle!],
       road = this.roadWidth(line);
     const normal = laneOffset(
@@ -5267,12 +5267,20 @@ export class TileLife {
     return Math.max(0, distance - frontClearance(length) * this.perMeter);
   }
 
+  /** Whether one goes along beside the others: past a queue, or not in the lane by the curb. */
+  private besideOthers(m: Mover): boolean {
+    if (m.kind !== 'vehicle' || !m.vehicle) return false;
+    if (m.maneuver) return m.maneuver.corridor !== undefined;
+    if (VEHICLES[m.vehicle].curb) return false;
+    const { count } = this.directionalLanes(m.line);
+    return count > 1 && laneIndex(m.chosenLane ?? m.lane, count) < count - 1;
+  }
   /**
    * How far a rider beside a queue may go, tile units, before it is in the way of a vehicle
    * turning round at a dead end; no limit for anyone else, or where the road goes on.
    */
   private deadEndRoom(m: Mover): number {
-    if (m.kind !== 'vehicle' || m.maneuver?.corridor === undefined) return Infinity;
+    if (!this.besideOthers(m)) return Infinity;
     const room = this.endpointRoom(m);
     return room === undefined
       ? Infinity
@@ -7697,11 +7705,11 @@ export class TileLife {
         speeds[i] = Math.min(speeds[i]!, this.curveTarget(m));
         // Beside a queue, a rider waits short of a dead end while anyone is ahead of it: whoever
         // is at the front turns there, and neither could with the other alongside.
-        if (m.maneuver?.corridor !== undefined) {
+        if (this.besideOthers(m)) {
           const room = this.deadEndRoom(m);
           if (room < FILTER.clear * pm)
             for (let n = k + 1; n < group.length; n++) {
-              if (movers[group[n]!]!.maneuver?.corridor !== undefined) continue;
+              if (this.besideOthers(movers[group[n]!]!)) continue;
               const brake = kinematicsOf(m.vehicle).brake * pm;
               speeds[i] = Math.min(speeds[i], approach(room, 0, brake));
               caps[i] = Math.min(caps[i]!, room / dt);
