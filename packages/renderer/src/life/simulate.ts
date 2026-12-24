@@ -888,7 +888,10 @@ export type LifeEnv = {
   /** Observer-only city calendar and same-frame lighting/weather choice. */
   date?: { epochDay: number; weekday: number; preview: boolean };
   folkloreDate?: FolkloreCalendar;
-  /** The city's day, where the map shows today's city; absent in a year of the past. */
+  /**
+   * The city's day, only at the last stop of the timeline, which is today's city. No other stop has
+   * street works, nor those of the last few years, whose people and traffic are today's.
+   */
   today?: number;
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
@@ -16607,7 +16610,7 @@ export class LifeWorld {
       this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
-      this.works?.show(result, zoom, bounds, maxAgents);
+      this.works?.show(result, zoom, bounds);
       const admitted = inspection?.finish(result) ?? result;
       diagnostics?.admitted(admitted);
       tapOwners?.finish(admitted);
@@ -16649,7 +16652,7 @@ export class LifeWorld {
     this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
-    this.works?.show(result, zoom, bounds, maxAgents);
+    this.works?.show(result, zoom, bounds);
     const admitted = inspection?.finish(result, true) ?? result;
     diagnostics?.admitted(admitted);
     tapOwners?.finish(admitted);
@@ -16748,6 +16751,13 @@ export class LifeWorld {
       ...(this.mixedZoom && {
         owns: ({ geo }, p) => {
           for (const life of this.tiles.values()) if (life.geo === geo) return this.owns(life, p);
+          return false;
+        },
+      }),
+      ...(this.works && {
+        fenced: ({ geo }, from, to, room) => {
+          for (const life of this.tiles.values())
+            if (life.geo === geo) return this.works!.crossed(life, from, to, room);
           return false;
         },
       }),

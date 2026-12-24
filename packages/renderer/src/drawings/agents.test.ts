@@ -15,6 +15,8 @@ import { headwear } from '../life/headwear';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
+import { ROUND } from '../life/garbage-round';
+import { REPAIR } from '../life/road-repair';
 import type { StreetWork, WorksThing } from '../life/street-works';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
@@ -104,7 +106,7 @@ const frameOf = (
   return {
     ...asciiGrid(view, placement.grid),
     scene: {},
-    metersPerPx: metersPerCssPx(view.camera),
+    metersPerPx: metersPerCssPx(view.camera) / view.dpr,
     view,
     grid: placement.grid,
     placement,
@@ -918,6 +920,21 @@ it('flies a kite and its string over the trees and roofs, with the child under t
   expect([lit('kites'), lit('traffic'), lit('birds')]).toEqual([true, false, false]);
 });
 
+it('lights a crane, up in the air, with the rest of its construction site', () => {
+  const crane = agent(0, 0, { prop: 'works', builds: true, works: { kind: 'crane', length: 30, width: 1.5 } }); // prettier-ignore
+  for (const zoom of [17, 19, 21])
+    for (const group of ['construction', 'traffic'] as const) {
+      const heldLife = new Set([group]);
+      const shown = draw(
+        frameOf([crane], { camera: { ...camera, zoom } }, { focused: true, heldLife }),
+      );
+      expect(shown.length).toBeGreaterThan(5);
+      const lit = shown.map(({ flags }) => !!(flags & Flag.held));
+      expect(new Set(lit), `${zoom} ${group}`).toEqual(new Set([group === 'construction']));
+      expect(shown.every(({ flags }) => flags & CellBit.bird)).toBe(true);
+    }
+});
+
 it('has a kite in the hand, or hardly off it, beside the child and never on top of them', () => {
   /** What is drawn of one, within the margin that a bare one doesn't clear. */
   const inked = ({ col, row, cols, rows }: Instance, margin = 1) =>
@@ -1285,9 +1302,14 @@ it('lays what is dug up under whoever is there, and on the characters of the gro
   const [still] = draw(frameOf([thing('cone', 0.13)]));
   expect([still!.col % 1, still!.row % 1]).toEqual([0, 0]);
   // From afar there are only the pit and the patch.
-  const far = (kind: WorksThing['kind']) =>
-    draw(frameOf([thing(kind)], { camera: { ...camera, zoom: 17 } })).length;
-  expect((['pit', 'patch', 'soil', 'gravel', 'cone', 'sack'] as const).map(far)).toEqual([1, 1, 0, 0, 0, 0]); // prettier-ignore
+  const kinds = ['pit', 'patch', 'soil', 'gravel', 'cone', 'sack'] as const;
+  const from = (zoom: number, dpr = 1) =>
+    kinds.map((kind) => draw(frameOf([thing(kind)], { camera: { ...camera, zoom }, dpr })).length);
+  expect(from(17)).toEqual([1, 1, 0, 0, 0, 0]);
+  // From where the rest has its name in the tooltip it is drawn, on any screen.
+  expect(ROUND.sacks).toBe(REPAIR.near);
+  for (const dpr of [0.75, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.625, 3])
+    expect(from(REPAIR.near, dpr), `${dpr}`).toEqual([1, 1, 1, 1, 1, 1]);
 });
 
 it('draws a heap anew only now and then while it grows', () => {

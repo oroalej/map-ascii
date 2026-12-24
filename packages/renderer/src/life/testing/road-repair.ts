@@ -1,4 +1,6 @@
 /** A few plain streets and a stand-in for whoever leads the traffic, for the tests of road repairs. */
+import type { ProcessionRoute } from '@atlas/shared';
+import { tileToLngLat } from '../../raster/tile-space';
 import { LifeBuilder, LifeLine } from '../geometry';
 import type { Narrow, NarrowState } from '../narrows';
 import type { ConstructionWorld } from '../construction';
@@ -47,6 +49,15 @@ export function town({
   more?.(b);
   return new TileLife(tile, b.finish(), 1);
 }
+
+/** An event along one of the streets, by its y. */
+export const eventAlong = (y: number) =>
+  ({
+    id: 'procession/x',
+    kind: 'procession',
+    route: [0, 4096].map((x) => tileToLngLat(TILE, { x, y })),
+    segments: [{ width_m: 30, sidewalk_m: 0 }],
+  }) as unknown as ProcessionRoute;
 
 /** It stands for life/narrows.ts: `placed` and `turn` are as a test wants them. */
 export class Lanes {
