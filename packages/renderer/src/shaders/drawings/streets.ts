@@ -410,7 +410,8 @@ void main() {
   bool paved = d > 0.0 || made == ${Ground.street} || made == ${Ground.paving} || made == ${Ground.yard} || made == ${Ground.walk} || made == ${Ground.parking};
   bool band = u_box.x > ${float(BAND)} * u_perMeter;
   vec2 across = vec2(1.0, 0.0);
-  if (flood <= 0.0 && paved && u_wet > 0.0) {
+  // Where the edge of a flood is broken up they show too: they are there before it and after it.
+  if (flood < ${float(UNDER.shore)} && paved && u_wet > 0.0) {
     // Under a little cloud it stands higher, or a round between two hollows would stay dry. There are
     // fewer where a street is a band, which they would cut to pieces.
     float soaked = soakedAt(mid), wet = max(u_wet, soaked);
@@ -487,8 +488,8 @@ void main() {
     }
   }
   glyph = flood > 0.0 ? muddy(flood, d > 0.0 || made == ${Ground.street}, band, at, dice, ink) : -1;
-  // Under water there is no mud to be seen, but right at its edge.
-  if (glyph < 0 && u_mire.x > 0.0 && flood < ${float(UNDER.shore)} && !(d <= 0.0 && made == ${Ground.water})) glyph = miry(stood, slope, d > 0.0 || made == ${Ground.street}, d, across, cellHash(at + 311), patchy, ink);
+  // Under water there is no mud to be seen, but right at its edge, nor in a puddle until that has dried.
+  if (glyph < 0 && puddle <= 0.0 && u_mire.x > 0.0 && flood < ${float(UNDER.shore)} && !(d <= 0.0 && made == ${Ground.water})) glyph = miry(stood, slope, d > 0.0 || made == ${Ground.street}, d, across, cellHash(at + 311), patchy, ink);
   if (glyph >= 0) {
     blades = false;
     puddle = -1.0;
