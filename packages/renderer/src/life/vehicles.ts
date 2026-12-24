@@ -54,6 +54,9 @@ const planLetters: Readonly<Record<string, VehiclePart>> = {
   D: VehiclePart.trim,
   A: VehiclePart.accent,
   L: VehiclePart.trim,
+  // A fire truck's ladder and its white cab.
+  J: VehiclePart.trim,
+  F: VehiclePart.roof,
 };
 
 /**
@@ -410,7 +413,8 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     speed: 0.85,
     paints: [P.red],
     mini: BAR,
-    plan: ['TBBDRRLLGBBH', 'BBBDRRLLGBBB', 'BBBDRRLLGBBB', 'TBBDRRLLGBBH'],
+    // Its ladder, the light bar, which is all there is on its paint from afar, and a white cab.
+    plan: ['TBJJJJLLLFGH', 'BBJJJJLLLFGB', 'BBJJJJLLLFGB', 'TBJJJJLLLFGH'],
   },
   'box-cart': {
     fine: FINE_PLANS['box-cart'],
