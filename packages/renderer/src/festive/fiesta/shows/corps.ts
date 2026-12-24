@@ -1,5 +1,5 @@
 /** A drum and xylophone corps on the day of the scouts' parade, its majorettes, and the scouts behind it. */
-import { isGone, isMark, person, roomOf } from '../../../scenes/people';
+import { isGone, isMark, roomOf } from '../../../scenes/people';
 import { instrument } from '../../../scenes/acts/band';
 import { handsOf } from '../../../scenes/ranks';
 import { On, type Stage } from '../../../scenes/stage';
