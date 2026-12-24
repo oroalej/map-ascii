@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { PeddlerConfig } from '@atlas/shared';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { BUYERS } from './buyers';
@@ -7,7 +7,8 @@ import type { FreeGround } from './free-ground';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { LifeHold } from './hold';
 import { bodiesOverlap, type Point } from './occupancy';
-import { peddlerBodies, type PeddlerOwner, type PeddlerPopulation } from './peddlers';
+import { parasolBody, peddlerBodies, type PeddlerOwner, type PeddlerPopulation } from './peddlers';
+import { sample } from './random';
 import {
   LifeWorld,
   type Gatherer,
@@ -406,6 +407,64 @@ describe('who comes, and when', () => {
     expect(Math.max(...counts(came))).toBe(1);
     expect(Math.min(...counts(came))).toBe(0);
     expect(came.flat().every(({ child }) => child)).toBe(true);
+  });
+
+  /** A call on a hot afternoon that is the vendor's `token`th. */
+  const ice = (token: number, config: Partial<PeddlerConfig> = {}) => {
+    town(NEAR, { ...vendor, ...ices, hours: { from: 0, to: 24 }, ...config });
+    Object.assign(minutes, { now: 800, sun: 60 });
+    const one = vendorAt(300);
+    one.callToken = token;
+    click();
+    return one;
+  };
+
+  it('gives a child who drops the ice cream another one, before anybody else', () => {
+    const { seed } = ice(0);
+    // The call after the token's is the one that counts.
+    const drops = (token: number, arrived: number) =>
+      sample(seed ^ (token + 1), arrived, 41) < BUYERS.drop.share;
+    const tokens = Array.from({ length: 400 }, (_, token) => token);
+    const share = tokens.filter((token) => drops(token, 1)).length / tokens.length;
+    expect(Math.abs(share - BUYERS.drop.share)).toBeLessThan(0.05);
+
+    ice(tokens.find((token) => drops(token, 1))!);
+    const feel = vi.spyOn(life, 'requestEmoji');
+    const dropper = () => guests().find((g) => g.buys!.dropped);
+    expect(run(60, () => !!dropper())).toBeLessThan(60);
+    const child = dropper()!;
+    expect(child.walker.figure).toBe('child');
+    expect(child.buys!.holds).toBeUndefined();
+    expect(feel).toHaveBeenCalledWith(child, 'person', 'crying', expect.any(Number));
+    const lies = { ...child.buys!.dropped! };
+    expect(drawn().filter((agent) => agent.dropped)).toHaveLength(1);
+    const had = guests().filter((g) => g.buys!.holds).length;
+    expect(run(20, () => !!child.buys!.holds)).toBeLessThan(2 * BUYERS.serve[1]);
+    expect(guests().filter((g) => g.buys!.holds).length).toBeLessThanOrEqual(had + 2);
+    // It stays where it fell, and nobody else in the round drops theirs.
+    expect(child.buys!.dropped).toEqual(lies);
+    const others = new Set<Gatherer>();
+    run(60, () => {
+      for (const g of guests()) if (g.buys!.dropped && g !== child) others.add(g);
+      return !guests().length;
+    });
+    expect(others.size).toBe(0);
+    expect(guests()).toEqual([]);
+  });
+
+  it('has nobody stand under a big parasol, where they would not be seen', () => {
+    const one = ice(3, { prop: 'box-cart', parasol: true });
+    let stood = 0;
+    run(40, () => {
+      const over = parasolBody(one, one.hx, one.hy);
+      for (const g of guests()) {
+        if (!g.pause) continue;
+        stood++;
+        const body = { ...metric(g), hx: 1, hy: 0, length: 0.5, width: 0.5 };
+        expect(bodiesOverlap(body, over)).toBe(false);
+      }
+    });
+    expect(stood).toBeGreaterThan(20);
   });
 
   it('is nobody in the rain', () => {

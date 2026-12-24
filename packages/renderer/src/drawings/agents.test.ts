@@ -1117,7 +1117,7 @@ it('puts something in the hand of whoever has a flashlight, walking or not', () 
 const count = (glyph: string, over: Partial<VisibleAgent>, zoom = 21, inspectionId = 72300) => {
   const made = stamps.length;
   draw(frameOf([agent(0, 0, { ...person(), inspectionId, ...over })], { camera: { ...camera, zoom } })); // prettier-ignore
-  const cells = stamps[made]!.split(',').filter((_, i) => !(i & 1));
+  const cells = stamps.slice(made).flatMap((one) => one.split(',').filter((_, i) => !(i & 1)));
   return cells.filter((cell) => cell === String(letter(glyph))).length;
 };
 
@@ -1160,6 +1160,113 @@ it('has a vendor on foot carry the lamp that is lit, and none by day', () => {
   });
   expect(count('*', vendor(1))).toBe(1);
   expect(count('*', vendor(0))).toBe(0);
+});
+
+/** A vendor who heads so many degrees round from the right, clockwise. */
+const vendorAt = (degrees: number, over: Partial<VisibleAgent> & Pick<VisibleAgent, 'peddler'>) => {
+  const [x, y] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+  return agent(0, 0, { inspectionId: 72500, ahead: at(x, y), side: at(-y, x), ...over });
+};
+const sorbetes = (parasol: number) =>
+  ({ id: 'x', label: 'X', prop: 'box-cart', parasol, lamp: 0 }) as const;
+
+it('opens a wheel of two colors over a cart that hides neither its vendor nor the way back', () => {
+  glide();
+  for (const zoom of [21.5, 21, 20.5, 19.5, 18.5])
+    for (let turn = 0; turn < 360; turn += 45) {
+      const shown = draw(frameOf([vendorAt(turn, { peddler: sorbetes(1) })], { camera: { ...camera, zoom } })); // prettier-ignore
+      // Bodies after people.
+      const [vendor, cart, parasol] = shown as [Instance, Instance, Instance];
+      expect(shown, `${zoom} ${turn}`).toHaveLength(3);
+      expect(parasol.colors[0]).not.toBe(parasol.colors[1]);
+      expect(parasol.flags & Flag.high).toBeTruthy();
+      expect((cart.flags | vendor.flags) & Flag.high).toBe(0);
+      // Its middle is further off than the cart's, and never over the vendor's.
+      const off = ({ col, row, cols, rows }: Instance) => [
+        Math.abs(col + cols / 2 - vendor.col - vendor.cols / 2),
+        Math.abs(row + rows / 2 - vendor.row - vendor.rows / 2),
+      ];
+      const [across, down] = off(parasol) as [number, number];
+      expect(across > parasol.cols / 2 - 1 || down > parasol.rows / 2 - 1).toBe(true);
+      expect(Math.hypot(across, down)).toBeGreaterThan(Math.hypot(...off(cart)));
+    }
+});
+
+it('shows three lids on a folded cart: purple yam, mango and cheese', () => {
+  for (const size of [0, 1, 2])
+    for (const art of ARTS['box-cart'][size]!) {
+      const lids = art.flatMap(([glyphs, roles]) => [...glyphs].flatMap((glyph, i) => (glyph === 'O' ? [roles[i]] : []))); // prettier-ignore
+      expect(lids.sort()).toEqual(['a', 'c', 'h']);
+    }
+});
+
+it('lights the ground round a vendor’s lamp, under everybody, down to z18.5', () => {
+  const balut = (lamp: number, over = {}) =>
+    ({ id: 'x', label: 'X', prop: 'basket', parasol: 0, lamp, ...over }) as const;
+  const lit = (lamp: number, zoom: number, over = {}) =>
+    draw(frameOf([vendorAt(0, { ...person({ figure: 'basket' }), peddler: balut(lamp, over) })], { camera: { ...camera, zoom } })); // prettier-ignore
+  for (const zoom of [21, 20, 19.2, 18.5]) {
+    const [pool, vendor, ...more] = lit(1, zoom) as [Instance, Instance];
+    expect(more).toEqual([]);
+    expect(pool.cols).toBeGreaterThanOrEqual(13);
+    expect(pool.cols).toBeGreaterThan(vendor.cols);
+    expect(pool.flags & Flag.bare).toBeTruthy();
+    // It is a place on the ground, whichever way the vendor turns.
+    expect(pool.col).toBe(Math.round(pool.col));
+    expect(lit(0, zoom)).toHaveLength(1);
+  }
+  expect(lit(1, 17.5)).toHaveLength(1);
+  // A gust makes it flicker.
+  const [bright, dim] = [1, 0.5].map((lamp) => lit(lamp, 20)[0]!.colors[0]!);
+  expect(dim! >> 16).toBeLessThan(bright! >> 16);
+});
+
+it('has steam rise from hot goods and go with the wind, more of it while they are served', () => {
+  const steam = (over: object, more: object = {}, zoom = 21) => {
+    const peddler = { id: 'x', label: 'X', prop: 'pole-buckets', parasol: 0, lamp: 0, steams: true, ...over } as const; // prettier-ignore
+    const seller = vendorAt(0, { ...person({ figure: 'pole-buckets' }), peddler });
+    const shown = draw(frameOf([seller], { camera: { ...camera, zoom } }, { time: 100, ...more }));
+    const wisps = shown.filter(({ cols }) => cols === 3);
+    expect(wisps).toHaveLength(shown.length - 1);
+    return wisps.map(({ col }) => col);
+  };
+  const stand = { ready: true, served: 0 };
+  expect(steam({})).toHaveLength(6);
+  expect(steam({ stand })).toHaveLength(10);
+  expect(steam({ prop: 'basket' })).toHaveLength(3);
+  expect(steam({ steams: undefined })).toEqual([]);
+  // Where nothing may move by itself, and from too far to tell.
+  expect(steam({}, { time: 0 })).toEqual([]);
+  expect(steam({}, {}, 18.5)).toEqual([]);
+  const blown = (east: number) =>
+    steam({}, { weather: { rain: 0, wind: { dir: [east, 0], strength: 1 } } });
+  expect(Math.max(...blown(1))).toBeGreaterThan(Math.max(...blown(-1)) + 3);
+});
+
+it('keeps the brackets round a vendor whom the camera follows clear of light and steam', () => {
+  const vendor = (over: object) =>
+    vendorAt(0, {
+      ...person({ figure: 'basket' }),
+      peddler: { id: 'x', label: 'X', prop: 'basket', parasol: 0, lamp: 0, ...over },
+    });
+  const brackets = (one: VisibleAgent) =>
+    draw(frameOf([one], {}, { time: 100, followed: one }))
+      .filter(({ colors }) => colors[0] === 0xffd35c)
+      .map(({ col }) => col);
+  const plain = brackets(vendor({}));
+  expect(plain).toHaveLength(2);
+  expect(brackets(vendor({ lamp: 1, steams: true }))).toEqual(plain);
+});
+
+it('leaves the scoop a child dropped where it fell, in the color it had in their hand', () => {
+  for (let inspectionId = 72600; inspectionId < 72620; inspectionId++) {
+    const child = { ...person({ figure: 'child' }), inspectionId };
+    const [held] = draw(frameOf([agent(0, 0, { ...child, holds: 'cone' })]));
+    const shown = draw(frameOf([agent(0, 0, { ...child, dropped: at(1.5, 0) })]));
+    const [scoop, ...more] = shown.filter(({ cols }) => cols === 3);
+    expect(more).toEqual([]);
+    expect(scoop!.colors[0]).toBe(SERVED_COLORS[(held!.flags >> Flag.beacon) & 15]);
+  }
 });
 
 it('sets the buckets of a vendor who sells down before them, without their pole', () => {

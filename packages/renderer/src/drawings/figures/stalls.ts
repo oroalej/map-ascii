@@ -98,27 +98,29 @@ $ cart
 =
 # : p
 $ box-cart
- .o---o. :  lwlllwl
-=|(O)O8| : wpdbdchp
- 'o---o' :  pwpppwp
+ .o=-=o. :  lwapawl
+=|O:O:O| : wpcpaphp
+ 'o=-=o' :  pwapawp
 -
-.---. : lllll
-o(O)o : wdbdw
-|8oO| : phhcp
+.-=-. : lpapl
+o(O)o : wcccw
+|O:O| : paphp
 o-=-o : wpdpw
 -
-   .---. :    lllll
-  o(O)o  :   wdbdw 
- /O8o/   :  pchhp  
+   .-=-. :    lpapl
+  o(O)o  :   wcccw 
+ /O:O/   :  paphp  
 =o--o    : wwppw   
 =
-=[oO] : wpbcp
+=[OOO] : wpcahp
 -
-[oO] : pbcp
- ==  :  ww 
+[OOO] : pcahp
+ ===  :  www 
 -
- /oO] :  pbcp
-==    : ww   
+ /OOO] :  pcahp
+===    : www   
+=
+OOO : cah
 =
 # : p
 $ fry-cart
@@ -171,19 +173,41 @@ o-=-o : wpdpw
 =
 # : p
 $ parasol
- .---.  :  lllll 
-(\##/=) : appppaa
-(=/##\) : aappppa
- '---'  :  ddddd 
+   |||||    :    aaaaa   
+ ###|||###  :  pppaaappp 
+==###|###== : aapppapppaa
+====(@)==== : aaaahhhaaaa
+==###|###== : aapppapppaa
+ ###|||###  :  pppaaappp 
+   |||||    :    aaaaa   
 -
- .-|-.  :  lllll 
-(##|==) : ppppaaa
-(==|##) : aaapppp
- '-|-'  :  ddddd 
+   |||##    :    aaapp   
+ #\\||###/  :  paaaapppa 
+####\|#//== : ppppaapaaaa
+====(@)==== : aaaahhhaaaa
+==//#|\#### : aaaapaapppp
+ /###||\\#  :  apppaaaap 
+   ##|||    :    ppaaa   
 =
-(#=#) : papap
+  |||   :   aaa  
+ ##|##  :  ppapp 
+===O=== : aaahaaa
+ ##|##  :  ppapp 
+  |||   :   aaa  
 -
-(=#=) : apapa
+  ||#   :   aap  
+ #\|#/  :  paapa 
+===O=== : aaahaaa
+ /#|\#  :  apaap 
+  #||   :   paa  
+=
+ #%#  :  pap 
+%%O%% : aahaa
+ #%#  :  pap 
+-
+ %%#  :  aap 
+##O## : pphpp
+ #%%  :  paa 
 =
 % : p
 $ andas

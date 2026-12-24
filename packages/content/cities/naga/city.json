@@ -151,6 +151,7 @@
         "perTile": 2,
         "shout": ["ta", "ho"],
         "serves": "cup",
+        "steam": true,
         "weather": { "rain": 0.5, "heat": 0.6, "wind": 0.5 },
         "source": [
           {
@@ -171,6 +172,7 @@
         "serves": "egg",
         "buyers": { "who": "adults", "most": 3, "pace": "walk" },
         "lamp": true,
+        "steam": true,
         "weather": { "rain": 0.5, "heat": 0.7, "wind": 0.5 },
         "source": [
           {
@@ -191,6 +193,7 @@
         "call": "bell",
         "serves": "cone",
         "buyers": { "who": "children", "pace": "run", "when": "hot-afternoon" },
+        "parasol": true,
         "weather": { "rain": 0, "heat": 1, "wind": 0.3 },
         "emoji": { "heat": "cool" },
         "source": [
