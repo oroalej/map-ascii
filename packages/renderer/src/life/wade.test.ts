@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { birthFits, type BirthContext } from './births';
 import { activityLevels } from './config';
@@ -10,6 +10,7 @@ import { hollowAt } from './testing/hollow';
 import { worldTiles } from './testing/scenarios';
 import { makeTown } from './testing/town';
 import { drivingShare, Wading, wadingPace } from './wade';
+import { turnedBy } from './waders';
 
 const tile = { z: 16, x: 55192, y: 30266 };
 const pm = 1 / metersPerUnit(tile);
@@ -157,6 +158,23 @@ describe('vehicles and deep water', () => {
     expect(stood).toBeGreaterThan(5);
     expect(stood).toBeLessThan(50);
     expect(life.movers).toEqual([m]);
+  });
+
+  it('some of those who drive one show that they mind, and nobody says a word', () => {
+    const shown = [0.05, 0.4, 0.7, 0.9].map((rank) => {
+      const { add, step, life } = road();
+      const m = add(point(-120), { d: 80 * pm, rank });
+      const asked = vi.spyOn(life, 'requestEmoji');
+      for (let i = 0; i < 400; i++) step();
+      expect(m.dir).toBe(-1);
+      expect(asked.mock.calls.every(([who, subject]) => who === m && subject === 'driver')).toBe(
+        true,
+      );
+      expect(asked.mock.calls.length).toBeLessThan(2);
+      return asked.mock.calls[0]?.[2];
+    });
+    expect(shown).toEqual([0.05, 0.4, 0.7, 0.9].map((rank) => turnedBy({ rank } as Mover)));
+    expect(new Set(shown).size).toBeGreaterThan(1);
   });
 
   it.each([

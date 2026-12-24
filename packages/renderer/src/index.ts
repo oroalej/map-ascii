@@ -3302,8 +3302,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           new storm.Generators(),
           new storm.Sparks(),
           new storm.CrewLight(),
-          ...storm.windSights(sky.seed, (did, [lng, lat]) => {
+          ...storm.windSights(sky.seed, (did, [lng, lat], mood) => {
             emit('interact', { kind: 'roofing', did, lng, lat });
+            if (mood) touches!.add([storm.bubbleOver([lng, lat], mood, [0, 3], 'tarp')], performance.now()); // prettier-ignore
             // It comes down where nobody is, so those next to it are a few steps off.
             if (did === 'lands') feelAt([lng, lat], ['scared'], 16, 3);
           }),

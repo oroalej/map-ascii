@@ -1,4 +1,5 @@
 /** What a storm does to the city, on the main thread. Loaded after the first frame, like the drawings. */
+export { bubbleOver } from './bubble';
 export { CrewLight } from './crew';
 export { Cuts } from './cuts';
 export { Generators } from './generators';

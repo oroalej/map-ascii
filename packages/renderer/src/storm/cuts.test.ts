@@ -2,7 +2,7 @@ import { localMetricProjection, type UtilityPole } from '@atlas/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
-import type { RepairReceipt } from '../life/line-repair';
+import { type RepairReceipt, SHIFT } from '../life/line-repair';
 import { Power, type LampFixture } from '../power';
 import { HOLDS_MS, type Generator } from '../power/generators';
 import type { Touch } from '../touch/touches';
@@ -399,13 +399,24 @@ describe('until it is mended', () => {
     expect(bursts()).toBeGreaterThan(burst);
   });
 
+  it('is hard work for the crew, who show it once, once they are up there', () => {
+    run(30);
+    receipt('working');
+    const before = touches.length;
+    run(20);
+    const theirs = touches.slice(before).filter(({ bubble }) => bubble);
+    expect(theirs).toMatchObject([{ key: 'sign', bubble: { mood: 'working' } }]);
+    expect(theirs[0]!.bubble!.from).toBeGreaterThan(SHIFT.up);
+    expect(theirs[0]!.bubble!.to).toBeLessThan(SHIFT.folds);
+  });
+
   it('comes back when they are done, and leaves the city in peace for a while', () => {
     run(30);
     receipt('done');
     run(1);
     expect([report.mock.lastCall, cuts.call]).toEqual([[false], undefined]);
-    // Its sign goes with it.
-    expect(touches.at(-1)).toMatchObject({ key: 'sign', seconds: 0 });
+    // Its sign goes with it, and the crew is pleased.
+    expect(touches.at(-1)).toMatchObject({ key: 'sign', bubble: { mood: 'thumbs' } });
     run(20);
     expect(power.outage).toBeUndefined();
     const over = time;
@@ -422,6 +433,8 @@ describe('until it is mended', () => {
     run(60, () => report.mock.calls.length > 1);
     expect(time - start).toBeGreaterThan(CUTS.alone[0] - 0.5);
     expect(time - start).toBeLessThan(CUTS.alone[1] + 1);
+    // Nobody has mended it, so nobody is pleased.
+    expect(touches.at(-1)).toMatchObject({ key: 'sign', seconds: 0 });
   });
 
   it('comes back in any case, but not over those who are at it', () => {

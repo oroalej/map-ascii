@@ -19,6 +19,7 @@ import { ARC_LIGHT } from '../power/mark';
 import { backAfter, orderAt, type Outage } from '../power/outage';
 import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
+import { bubbleOver } from './bubble';
 import { generatorsIn, holdBack } from './generators';
 import { ARCS, bang, burstOf } from './sparks';
 import { fallen, WIRE } from './wire';
@@ -60,6 +61,8 @@ export const CUTS = {
   hushes: 1.6,
   /** The sign over it comes once the bang is over, shows for so long, and again so long after that, until they are there. */
   sign: { first: 1.4, shows: 4.5, again: [10, 15] },
+  /** How long after they stopped there the crew shows how hard it is, and after the light is back how pleased they are, from and until, s. */
+  crew: { works: [12, 15.5], pleased: [0.8, 4] },
   /** How much of the view at each edge is left out, as there may be a menu over it; and if there is nothing within that. */
   edges: [0.32, 0.18],
   /** How far from its lamp a pole may be, and how far beside the middle of its street, m. */
@@ -130,6 +133,8 @@ type Fault = {
   /** When its arcs leap next, ms, and when there is next a sign over it. */
   bursts: number;
   signs: number;
+  /** The crew's bubble while they work has been up. */
+  sighs?: true;
 };
 
 /** Where a generator's light and that of the arcs may fall on one place, m from the pole, wherever the wire's end is. */
@@ -347,14 +352,18 @@ export class Cuts {
       if (bright) return;
       power.tend(false);
       this.calm = now + backAfter(outage.block, 255) + 1000;
-      // Nor does its sign stay.
-      stir({ at: fault.call.at, seconds: 0, layer: 'over', key: 'sign' });
+      // Nor does its sign stay; those who have mended it are pleased.
+      stir(crew === 'done' ? bubbleOver(fault.call.at, 'thumbs', CUTS.crew.pleased, 'sign') : { at: fault.call.at, seconds: 0, layer: 'over', key: 'sign' }); // prettier-ignore
       if (power.repaired(now, false)) report(false);
       return this.rest(time);
     }
     this.call = time >= fault.sends && fault.alone === undefined ? fault.call : undefined;
     // Their light waits for the last burst too.
     const works = crew === 'working';
+    if (works && !fault.sighs) {
+      fault.sighs = true;
+      stir(bubbleOver(fault.call.at, 'working', CUTS.crew.works, 'sign'));
+    }
     power.tend(works && (!!outage.fault!.tended || now >= fault.bursts));
     // Looking for the buildings takes a moment, so it waits until all is dark.
     if (!outage.generators && time >= fault.since + CUTS.sought)

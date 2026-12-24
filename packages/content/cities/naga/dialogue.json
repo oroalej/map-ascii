@@ -12359,7 +12359,8 @@
       "speakers": [0],
       "delivery": "utterance",
       "conditions": {
-        "weather": "heavy-rain"
+        "weather": "heavy-rain",
+        "dry": true
       }
     },
     {
@@ -27692,6 +27693,61 @@
           "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
           "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
           "note": "Entries MAY (there is), ILAW (light, lamp, bulb) and NA (now); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
+    },
+    {
+      "id": "flood-wade",
+      "kind": "talk",
+      "profile": "flood",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Baha na naman!",
+          "en": "Flooded again!",
+          "fil": "Baha na naman!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Garo na salog an dalan!",
+            "en": "The road is a river now!",
+            "fil": "Parang ilog na ang daan!"
+          },
+          {
+            "bcl": "Hain na an dalan?",
+            "en": "Where did the road go?",
+            "fil": "Nasaan na ang daan?"
+          },
+          {
+            "bcl": "Nawara an tsinelas ko!",
+            "en": "I lost my slipper!",
+            "fil": "Nawala ang tsinelas ko!"
+          },
+          {
+            "bcl": "Hala, basa na an gabos!",
+            "en": "Oh no, everything is wet!",
+            "fil": "Hala, basa na ang lahat!"
+          },
+          {
+            "bcl": "Kadakul nin tubig digdi!",
+            "en": "So much water here!",
+            "fil": "Ang daming tubig dito!"
+          },
+          {
+            "bcl": "Luway-luway, dai nahihiling an dalan!",
+            "en": "Slowly, you can't see the road!",
+            "fil": "Dahan-dahan, hindi makita ang daan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Every word is in other lines of this catalog: BAHA (flood, in MAGBAHA), SALOG (river), DALAN (road), NAWARA (lost), BASA (wet) and TUBIG (water). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
         }
       ]
     }

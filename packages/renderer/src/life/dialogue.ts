@@ -51,6 +51,8 @@ export type DialogueContext = {
   shaded?: boolean;
   clearing?: boolean;
   arrival?: boolean;
+  /** Streets are under water. */
+  flooded?: boolean;
   place?: string;
   anchors?: readonly DialogueAnchor[];
   figures: readonly string[];
@@ -270,6 +272,7 @@ export function dialogueEligible(
   )
     return false;
   if (q.event === 'arrival' && !c.arrival) return false;
+  if (q.dry && c.flooded) return false;
   switch (q.weather) {
     case 'heat':
       return !!c.shaded && hotAt(c.minutes, c.rain, c.sunAltitude);

@@ -165,6 +165,7 @@ export class SceneSpeechHost {
         }).context,
         easing: (env?.rain ?? 0) < this.previousRain - 0.001,
         sunAltitude: env?.sunAltitude,
+        flooded: !!env?.flood,
         day,
       });
       /** Two on the same bench talk to each other; whether these are two of them. */

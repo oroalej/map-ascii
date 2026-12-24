@@ -45,6 +45,7 @@ import { StalledCars, type Engine } from './stalled';
 import { groundFor } from './branch-spots';
 import { LineRepair, type Boom } from './line-repair';
 import { WADE, type Flood } from './flood';
+import { turnedBy, Waders } from './waders';
 import { onCall, Wading } from './wade';
 import { WorksCues } from './works-cues';
 import {
@@ -8603,6 +8604,10 @@ export class TileLife {
             pass?.recovered?.(m);
             env?.diagnostics?.recovery(m, 'vehicle');
             this.wading?.turned(m);
+            // A driver minds it who has to turn round for the water.
+            const mood = turnsBack && turnedBy(m);
+            if (mood && env?.emojiTime)
+              this.requestEmoji(m, 'driver', mood, env.emojiTime.clock, 2.5, 0, 5, true);
           }
         }
         m.v = 0;
@@ -12239,6 +12244,12 @@ export class LifeWorld {
     outings: this.outings,
     voices: this.voices,
   });
+  /** What people say to the water they wade through. */
+  private readonly waders = new Waders({
+    tiles: () => this.tiles.values(),
+    free: (life, m) => this.standsFree(life, m) && !life.scenes.hidden(m) && !life.engaged(m),
+    clock: () => this.emojiClock,
+  });
   /** Whoever comes to a vendor the visitor asked to call. */
   private readonly buyers = new Buyers({
     ...this.onFoot,
@@ -15718,6 +15729,7 @@ export class LifeWorld {
     this.branches.step(clamped, env, zoom, gustAt);
     this.rescue.step(clamped, env, zoom);
     this.stalled.step(clamped, env, zoom, bounds);
+    this.waders.step(env, zoom, bounds);
     this.worksEnv = env;
     section('stepPeddlers');
     if (this.profiler)

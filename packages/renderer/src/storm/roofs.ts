@@ -4,6 +4,7 @@
  * where nobody is, on a roof if need be. A while later somebody climbs up and unrolls a blue tarp over the hole. Nobody
  * simulates it: which house, where to and when is hashed, and all else follows from how long ago it was.
  */
+import type { EmojiMood } from '@atlas/shared';
 import { SIZES } from '../characters';
 import { slabPaints } from '../drawings/roofs';
 import { sizesOf } from '../drawings/stamps';
@@ -87,6 +88,10 @@ const DUST = 0xd8d2c0;
 
 /** What is heard of it, and of each stone on the tarp. */
 export type RoofSound = 'flaps' | 'tears' | 'lands' | 'weighs';
+/** With how whoever is at it takes it, if they show it. */
+export type RoofHeard = (sound: RoofSound, at: readonly [number, number], mood?: EmojiMood) => void;
+/** It is work as they put down the first stone, and done with the last. */
+const MOODS: readonly (EmojiMood | undefined)[] = ['working', undefined, undefined, 'thumbs'];
 type Flight = House &
   Landing & {
     id: number;
@@ -183,7 +188,7 @@ export class Roofs implements Sight {
   constructor(
     private readonly below: Pick<Below, 'lie' | 'window'>,
     private readonly seed: number,
-    private readonly heard: (sound: RoofSound, at: readonly [number, number]) => void,
+    private readonly heard: RoofHeard,
   ) {}
 
   step(scene: SightScene): readonly LiveTouch[] {
@@ -293,16 +298,16 @@ export class Roofs implements Sight {
     }
     const { at, dir, distance } = flight;
     const there: Meters = [at[0] + dir[0] * distance, at[1] + dir[1] * distance];
-    const sounds: readonly (readonly [number, RoofSound, Meters])[] = [
+    const sounds: readonly (readonly [number, RoofSound, Meters, EmojiMood?])[] = [
       ...LOOSE.flaps.map((after) => [after, 'flaps', at] as const),
       [LOOSE.tears, 'tears', at],
       [LOOSE.tears + airborne(distance), 'lands', there],
-      ...stonesOf(flight).map((on) => [flight.climbs - flight.since + on, 'weighs', at] as const),
+      ...stonesOf(flight).map((on, n) => [flight.climbs - flight.since + on, 'weighs', at, MOODS[n]] as const), // prettier-ignore
     ];
-    for (const [after, sound, place] of sounds.slice(flight.heard)) {
+    for (const [after, sound, place, mood] of sounds.slice(flight.heard)) {
       if (age < after) break;
       flight.heard++;
-      this.heard(sound, placeOf(scene.anchor, place));
+      this.heard(sound, placeOf(scene.anchor, place), mood);
     }
   }
 

@@ -48,6 +48,7 @@ export const DialogueProfile = z.enum([
   'heave',
   'rescue',
   'power',
+  'flood',
   'noticed',
   'chat',
   'times',
@@ -62,6 +63,7 @@ const SOLO_SCENES: Partial<Record<DialogueProfile, readonly DialogueAct[]>> = {
   heave: ['push', 'pull'],
   rescue: ['call', 'thanks'],
   power: [],
+  flood: [],
 };
 export const DialogueAnchor = z.enum([
   'monument',
@@ -114,6 +116,8 @@ export const DialogueConditions = z
     weekdays: z.array(z.int().min(0).max(6)).min(1).optional(),
     /** Only where participant 0 is like that. */
     trait: z.enum(TRAITS).optional(),
+    /** Only while no street is under water. */
+    dry: z.literal(true).optional(),
     /** The moment of the street works a cheer belongs to. */
     works: DialogueWork.optional(),
   })
