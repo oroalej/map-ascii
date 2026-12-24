@@ -15,7 +15,7 @@ const LITTERED = 0.7;
 /** How long the sweeping of one place takes, of the whole morning. */
 const SWEEPS = 0.24;
 /** How many have a stall by day: more where people meet. */
-const STALLS = [0.08, 0.4] as const;
+const STALLS = [0.08, 0.24] as const;
 
 /** From farther up than this, m a character, paper is only a trace of red. */
 const FAR = 2.6;

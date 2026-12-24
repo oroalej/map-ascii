@@ -32,8 +32,9 @@ const PAST = 40;
 const DIMS = 0.5;
 /** From where on one can tell them. */
 const CLOSE = { fires: 15.6, horns: 18.6, fruits: 17.5 } as const;
-/** How long a picture may look for more of them, ms. */
-const SEARCH = 3;
+/** What share of the time goes to looking for more of them, and how long a picture may at most, ms. */
+const SEARCH = 0.036,
+  LONGEST = 15;
 
 export function newYear(): Festivity {
   const sky = new Sky();
@@ -42,11 +43,15 @@ export function newYear(): Festivity {
   const hearing = new Hearing();
   let near: Site[] = [];
   let viewed = '';
+  let looked = 0;
 
   /** The places in view; those of tiles that have just come are found over the next few pictures. */
   const gather = ({ tiles }: FestiveFrame, { left, top, right, bottom, meters }: Ground) => {
     const past = PAST / meters;
-    const late = performance.now() + SEARCH;
+    // Where pictures are few, each looks for longer.
+    const now = performance.now();
+    const late = now + Math.min(LONGEST, Math.max(3, (now - looked) * SEARCH));
+    looked = now;
     // From the middle of the view outward.
     const off = ({ tile }: LifeTile) => {
       const [x, y] = placeOf(tileToLngLat(tile, { x: EXTENT / 2, y: EXTENT / 2 }));
