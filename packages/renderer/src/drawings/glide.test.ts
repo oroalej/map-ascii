@@ -1,9 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import type { GL } from '../gpu';
-import { letter } from '../shaders/drawings';
 import { DIMS, SLACK } from '../shaders/drawings/glide';
 import { hide, pack, readyTray, TRAY, type Mover } from './glide';
-import { artStamp, isBlinker, lamped, Role } from './stamps';
+import { artStamp, isBlinker, lamped, Role, toLetters } from './stamps';
 
 const box = [7, 12] as const;
 const slots = [40, 20] as const;
@@ -88,7 +87,8 @@ it('has the blinker of a vehicle give way to whoever is beside it, never the oth
   ]);
   const cells = stamp.cells.slice();
   const blinker = cells.findIndex((glyph, i) => !(i & 1) && glyph === 42 && !!cells[i + 1]);
-  [cells[blinker], cells[blinker + 1]] = [letter('*'), Role.signal];
+  cells[blinker + 1] = Role.signal;
+  toLetters(cells);
   const blinks = (y: number) =>
     seen(mover(50, 40, { stamp: { ...stamp, cells }, solid: true }), mover(50, y, { solid: true })).map(({ length }) => length); // prettier-ignore
   // Its blinker is where the other one is, or just clear of it.
@@ -96,19 +96,14 @@ it('has the blinker of a vehicle give way to whoever is beside it, never the oth
   expect(blinks(40 + 2 * box[1])).toEqual([4, 6]);
   // The ones a turning vehicle really has are told apart from the rest of it, once it is on the sheet.
   const lit = lamped(stamp, 0, box[1] / box[0], { left: true, right: true });
-  const { length } = lit.cells;
-  for (let i = 0; i < length; i += 2)
-    if (lit.cells[i + 1]) lit.cells[i] = letter(String.fromCharCode(lit.cells[i]!));
-  expect(Array.from({ length: length / 2 }, (_, at) => isBlinker(lit, at)).filter(Boolean)).toHaveLength(4); // prettier-ignore
+  toLetters(lit.cells);
+  const count = lit.cells.length / 2;
+  expect(Array.from({ length: count }, (_, at) => isBlinker(lit, at)).filter(Boolean)).toHaveLength(4); // prettier-ignore
 });
 
 it('has whoever stands beside a car over its blinkers, which are over any ripple', () => {
-  const made = lamped(block, 0, box[1] / box[0], { left: true, right: true, ends: 2 });
-  // As it is on the sheet.
-  const stamp = {
-    ...made,
-    cells: made.cells.map((v, i) => (i & 1 || !v ? v : letter(String.fromCharCode(v)))),
-  };
+  const stamp = lamped(block, 0, box[1] / box[0], { left: true, right: true, ends: 2 });
+  toLetters(stamp.cells);
   const lit = Array.from({ length: stamp.cols * stamp.rows }, (_, at) => at).filter((at) => isBlinker(stamp, at)); // prettier-ignore
   expect(lit).toHaveLength(4);
   const car = mover(140, 120, { stamp, solid: true });

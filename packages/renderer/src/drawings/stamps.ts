@@ -603,11 +603,15 @@ export type Lamps = {
   brake?: boolean;
   flash?: boolean;
 };
-/** What a blinker beside a vehicle is drawn with. */
-const BLINKER = '*';
-/** Whether a character of a stamp is one, once it is on the sheet: its characters are `letter`s there. */
+/** Turns the characters of a stamp into their places among the map's, as the sheet has them. */
+export function toLetters(cells: Uint8Array): void {
+  for (let i = 0; i < cells.length; i += 2)
+    if (cells[i + 1]) cells[i] = letter(String.fromCharCode(cells[i]!));
+}
+/** What a blinker beside a vehicle is drawn with, and whether a character on the sheet is one. */
+const BLINKER = letter('*');
 export const isBlinker = ({ cells }: Stamp, at: number) =>
-  cells[at * 2] === letter(BLINKER) && cells[at * 2 + 1] === Role.signal;
+  cells[at * 2] === BLINKER && cells[at * 2 + 1] === Role.signal;
 /**
  * `stamp` with its `lamps`, for a vehicle heading `angle` radians clockwise from facing right, in
  * characters `tall` times as high as they are wide. A blinker stands right beside it, front and rear:
@@ -716,7 +720,7 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       cells[nearest(body, front, side < 0 ? left : right) * 2 + 1] = Role.signal;
     for (const u of [front - inset, rear + inset].slice(0, lamps.ends)) {
       const at = nearest(beside, u, side < 0 ? left - step : right + step);
-      cells[at * 2] = BLINKER.charCodeAt(0);
+      cells[at * 2] = 42;
       cells[at * 2 + 1] = Role.signal;
       for (let dy = -1; dy <= 1; dy++)
         for (let dx = -1; dx <= 1; dx++) {
