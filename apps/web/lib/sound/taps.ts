@@ -125,6 +125,9 @@ const QUICK = 1;
 export const buildingOf = ({ id, parentId }: Pick<FeatureInfo, 'id' | 'parentId'>) =>
   parentId ?? id;
 
+/** A church's bell is always the same one, on the same note. */
+const ownBell = (id: string) => ({ who: numberOf(id), rate: castOf(id) });
+
 /** What a vehicle, a train or an animal says for itself; nothing while parked. */
 export function voiceOf(agent: SoundingAgent): Answer | undefined {
   const { kind, vehicle } = agent;
@@ -184,7 +187,7 @@ export function answer(
     ];
   }
   if (tap.kind === 'bell') {
-    const bell: Answer = { name: 'bell', rate: castOf(buildingOf(tap.feature)) };
+    const bell: Answer = { name: 'bell', ...ownBell(buildingOf(tap.feature)) };
     return past ? [] : STROKES.map(([after, gain]) => ({ ...bell, after, gain }));
   }
   if (tap.kind === 'knock') {
@@ -308,7 +311,7 @@ export function landmarkSound(
   { id, class: cls }: Pick<FeatureInfo, 'id' | 'class'>,
   { bells, market }: RuntimeLifeSounds = {},
 ): Answer | undefined {
-  if (bells?.places.includes(id)) return { name: 'bell', rate: castOf(id) };
+  if (bells?.places.includes(id)) return { name: 'bell', ...ownBell(id) };
   if (market?.places.includes(id)) return { name: 'vendorCall' };
   if (cls === 'building_school') return { name: 'schoolBell' };
   if (cls === 'building_market' || cls === 'building_station') return { name: 'chime' };

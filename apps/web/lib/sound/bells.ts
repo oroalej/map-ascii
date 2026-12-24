@@ -37,6 +37,8 @@ export const numberOf = (id: string) =>
 /** How fast the bell of this church is played, for its note. */
 export const castOf = (id: string) => 2 ** (CASTS[numberOf(id) % CASTS.length]! / 12);
 
+/** A stroke as it is heard, and `who`se bell it is. */
+type Ring = Level & { delay: number; rate: number; who: number };
 type Stroke = { at: number; tower: Site; gain: number };
 
 /** The strokes of the nearest church's bell, by the clock and by where the visitor looks. */
@@ -76,7 +78,7 @@ export class Bells {
   }
 
   /** The strokes that fall before `now + ahead` ms, `delay` seconds from now, at each bell's `rate`. */
-  step(s: Surroundings, now: number, ahead: number): (Level & { delay: number; rate: number })[] {
+  step(s: Surroundings, now: number, ahead: number): Ring[] {
     const nearest = this.plan.towers
       .map((tower) => ({ tower, ...this.hear(s, tower) }))
       .sort((a, b) => b.gain - a.gain || a.distance - b.distance)[0];
@@ -101,7 +103,7 @@ export class Bells {
       this.greeted.set(here.id, now);
       this.ring(here, now, GREETING, GREETING_GAIN);
     }
-    const out: (Level & { delay: number; rate: number })[] = [];
+    const out: Ring[] = [];
     while (this.strokes[0] && this.strokes[0].at < now + ahead) {
       const { at, tower, gain } = this.strokes.shift()!;
       if (at < now - LATE_MS) continue;
@@ -112,6 +114,7 @@ export class Bells {
           pan: level.pan,
           near: level.near,
           rate: castOf(tower.id),
+          who: numberOf(tower.id),
           delay: Math.max(0, at - now) / 1000,
         });
     }

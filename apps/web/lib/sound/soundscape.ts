@@ -100,7 +100,6 @@ export function startSoundscape(
           angelus: ringing?.angelus ?? [],
           worship: life?.schedules?.worship ?? [],
         });
-        player.prepare('bell');
       })
       .catch(() => {});
 
@@ -347,11 +346,11 @@ export function startSoundscape(
     playBursts(s, now);
     playMoods(s, now);
     playSchoolBell(s);
-    for (const { delay, rate, ...level } of (!s.past &&
+    for (const { delay, rate, who, ...level } of (!s.past &&
       !s.replay &&
       bells?.step(s, now, TICK_MS)) ||
       [])
-      player.play('bell', level, delay, rate);
+      player.play('bell', level, delay, rate, who);
     for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
       if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;

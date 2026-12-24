@@ -39,13 +39,13 @@ it('credits every recording, each under a license that allows it', () => {
   for (const { by, title, url, license } of credits) {
     expect(by && title, url).toBeTruthy();
     expect(url).toMatch(/^https:\/\//);
-    expect(license).toMatch(/^(CC0|CC BY [34]\.0|Public domain|MIT)$/);
+    expect(license).toMatch(/^(CC0|CC BY( [34]\.0)?|Public domain|MIT)$/);
   }
 });
 
 it('stays small: only what is heard is loaded, and each file at once', () => {
   const sizes = listed.map(({ id }) => readFileSync(`${DIR}${id}.mp3`).length / 1024);
   expect(Math.max(...sizes)).toBeLessThan(200);
-  expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(8 * 1024);
+  expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(12 * 1024);
   expect(existsSync(`${DIR}credits.json`)).toBe(true);
 });

@@ -330,7 +330,7 @@ export class Player {
       at = last.from + Math.ceil((time + 0.1 - last.from) / last.lap) * last.lap;
       offset = 0;
     } else if (IN_STEP.has(name)) offset = time % lap;
-    else if (KEPT.has(name) || SUNG.has(name)) offset = 0;
+    else if (part || KEPT.has(name) || SUNG.has(name)) offset = 0;
     if (last) {
       last.ease.gain.setTargetAtTime(0, at, seconds);
       last.source.stop(at + 8 * seconds);

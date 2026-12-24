@@ -1,7 +1,7 @@
 import type { LoopName, SoundName } from './synth';
 
 /** What people wear, and the footfalls each makes: no two of someone's steps are quite the same. */
-export const SHOES = ['slippers', 'shoes', 'sneakers'] as const;
+export const SHOES = ['slippers', 'sneakers', 'shoes'] as const;
 export const FEET = 4;
 const FOOTFALLS = SHOES.length * FEET;
 
