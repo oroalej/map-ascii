@@ -3957,6 +3957,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         bursts: showers,
         year: nature,
         shed: sights?.shed,
+        littered: stormy && !!sights?.shed,
         wind,
         gustOffset,
         ripples: lifeRunning() && placement ? cursorEffects.project(placement, now) : [],

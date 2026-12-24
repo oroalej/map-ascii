@@ -59,8 +59,12 @@ export const LITTER = {
 /** Where the wind goes round in a corner between houses, and takes some of it round with it. */
 export const EDDY = {
   most: 2,
-  /** How many go round, for how long, s, how far from the middle, m, and how long once round takes, s. */
+  /**
+   * How many go round, one more every so many s; for how long, s, how far from the middle, m, and how
+   * long once round takes, s.
+   */
   leaves: [7, 10],
+  joins: 0.13,
   seconds: [3.5, 6],
   radius: [0.7, 1.6],
   round: 1.25,
@@ -106,13 +110,23 @@ type Piece = LiveTouch & {
   /** Since when it has lain there, and until when, s; it flies as long as there is none. */
   lain: number | undefined;
   lies: number;
+  /** It came down in a crown, and not on the ground. */
+  caught: boolean;
   /** How often it has turned over. */
   turned: number;
   glyph: string;
   ink: number;
   eddy: Eddy | undefined;
 };
-type Eddy = { x: number; y: number; until: number; turns: 1 | -1 };
+type Eddy = {
+  x: number;
+  y: number;
+  until: number;
+  turns: 1 | -1;
+  /** How many more it will take up, and when the next one, s. */
+  left: number;
+  next: number;
+};
 
 const pick = <T>(of: readonly T[], share: number) => of[Math.floor(share * of.length)]!;
 function kindFrom(from: keyof typeof FROM, share: number): Kind {
@@ -238,6 +252,7 @@ export class Litter implements Sight {
       high: from === 'crown' && this.dice(6) < 0.5,
       lain: undefined,
       lies: between(LITTER.lies, this.dice(7)),
+      caught: false,
       turned: 9 * this.dice(17),
       glyph: ' ',
       ink: 0,
@@ -269,6 +284,11 @@ export class Litter implements Sight {
     this.eddies = this.eddies.filter((eddy) => {
       eddy.x += EDDY.drifts * dir[0] * dt;
       eddy.y += EDDY.drifts * dir[1] * dt;
+      if (eddy.left && this.time >= eddy.next) {
+        eddy.next += EDDY.joins;
+        const piece = this.piece(eddy.x, eddy.y, eddy.left-- % 3 ? 'crown' : 'street');
+        this.pieces.push(Object.assign(piece, { eddy, high: false }));
+      }
       return this.time < eddy.until;
     });
     if (this.eddies.length >= EDDY.most || this.time - this.eddied < EDDY.every) return;
@@ -278,17 +298,13 @@ export class Litter implements Sight {
     if (!inWindow(this.below.window, at, 3) || gust(at) < EDDY.gust) return;
     if (this.eddies.some(({ x, y }) => Math.hypot(x - at[0], y - at[1]) < EDDY.apart)) return;
     this.eddied = this.time;
-    const eddy: Eddy = {
+    this.eddies.push({
       ...{ x: at[0], y: at[1] },
       until: this.time + between(EDDY.seconds, this.dice(14)),
       turns: this.dice(15) < 0.5 ? 1 : -1,
-    };
-    this.eddies.push(eddy);
-    const count = Math.round(between(EDDY.leaves, this.dice(16)));
-    for (let i = 0; i < count; i++) {
-      const piece = this.piece(eddy.x, eddy.y, i % 3 ? 'crown' : 'street');
-      this.pieces.push(Object.assign(piece, { eddy, high: false }));
-    }
+      left: Math.round(between(EDDY.leaves, this.dice(16))),
+      next: this.time,
+    });
   }
 
   /** `dt` seconds on. False once it is gone. */
@@ -351,8 +367,10 @@ export class Litter implements Sight {
     if (calm && Math.hypot(piece.vx, piece.vy) < 0.7) {
       piece.lain = piece.age;
       piece.high = false;
-      // What comes down on the water is soon gone with it.
-      if (kindAt(piece.x, piece.y) === 'water') piece.lies = LITTER.fades;
+      const on = kindAt(piece.x, piece.y);
+      // What comes down on the water is soon gone with it, and in a crown among its leaves.
+      piece.caught = on === 'crown';
+      if (piece.caught || on === 'water') piece.lies = LITTER.fades;
     }
     return inWindow(this.below.window, [piece.x, piece.y], -LITTER.past);
   }
@@ -362,9 +380,9 @@ export class Litter implements Sight {
     const { turns } = KINDS[piece.kind];
     const { lain } = piece;
     piece.at = placeOf(anchor, [piece.x, piece.y]);
-    piece.glides = lain === undefined;
+    piece.glides = lain === undefined || piece.caught;
     piece.under = !piece.glides;
-    piece.layer = lain === undefined ? 'over' : 'flood';
+    piece.layer = piece.glides ? 'over' : 'flood';
     piece.glyph =
       lain !== undefined ? turns.at(-1)! : turns[Math.floor(piece.turned) % (turns.length - 1)]!;
     // It comes into sight and goes from it step by step.
