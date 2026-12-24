@@ -1,8 +1,17 @@
 'use client';
 
-import { listed, monthHint, yearlyThings, type ClimateConfig } from '@atlas/shared';
+import {
+  listed,
+  monthHint,
+  monthlyWorks,
+  yearlyThings,
+  type ClimateConfig,
+  type RuntimeStreetWorks,
+} from '@atlas/shared';
 import { useLifeStore } from '@/state/life';
-import { Choices } from './MenuControls';
+import { useTodayShown } from '@/state/timeline';
+import { useUiStore } from '@/state/ui';
+import { capitalize, Choices } from './MenuControls';
 import { useCityToday } from './SeasonControl';
 import styles from './MenuPanel.module.css';
 
@@ -11,21 +20,47 @@ export const MONTHS =
     ' ',
   );
 
+/** What a month changes on the map: what grows, and in today's city how far its street works are. */
+export function useMonthly(
+  climate: ClimateConfig | undefined,
+  streetWorks: RuntimeStreetWorks | undefined,
+) {
+  const things = yearlyThings(climate),
+    works = useTodayShown() ? monthlyWorks(streetWorks) : [];
+  return { things, works, any: things.length + works.length > 0 };
+}
+
 /**
  * The month whose trees, grass, rivers and fields the map shows, for packs that say what these do
- * through the year. The clock, the weather and the festivals keep to today.
+ * through the year, and by when it shows the building sites and road repairs of those that have any.
+ * The clock, the weather and the festivals keep to today.
  */
 export function MonthControl({
   climate,
+  streetWorks,
   timezone,
 }: {
   climate: ClimateConfig | undefined;
+  streetWorks: RuntimeStreetWorks | undefined;
   timezone: string | undefined;
 }) {
   const month = useLifeStore((s) => s.month);
   const today = useCityToday(timezone).month;
-  const things = yearlyThings(climate);
-  if (!things.length) return null;
+  const { things, works, any } = useMonthly(climate, streetWorks);
+  // An event that is played again has the street works of its own day.
+  const replaying = useUiStore((s) => s.procession?.live === false);
+  if (!any) return null;
+  const invites = [
+    things.length && `its ${listed(things)}`,
+    works.length && `how far ${listed(works)} are by then`,
+  ].filter(Boolean);
+  const hints = month && [
+    monthHint(climate, month),
+    month !== today &&
+      !replaying &&
+      works.length &&
+      `${capitalize(listed(works))} as far as they are by ${MONTHS[month - 1]}.`,
+  ];
   return (
     <Choices
       label="Month"
@@ -41,9 +76,9 @@ export function MonthControl({
         })),
       ]}
       note={
-        month
-          ? monthHint(climate, month)
-          : `Pick a month to see its ${listed(things)}. Nothing else changes.`
+        hints
+          ? hints.filter(Boolean).join(' ') || undefined
+          : `Pick a month to see ${invites.join(', and ')}.${works.length ? '' : ' Nothing else changes.'}`
       }
       onChoose={(next) => useLifeStore.setState({ month: Number(next) || undefined })}
     />
