@@ -106,3 +106,26 @@ describe('Festive', () => {
     expect(festive.bubbles(undefined).every((bubble) => 'mood' in bubble)).toBe(true);
   });
 });
+
+it("leaves a procession's boats and a parade's bands to their own parts, and the crowd to the crowd", () => {
+  const festive = new Festive();
+  const boat = { kind: 'boat', event: true, vehicle: 'voyador', lng: place(75, 50)[0], lat: place(75, 50)[1], ahead: place(76, 50) } as unknown as VisibleAgent; // prettier-ignore
+  const event = eventOf('fluvial', 0.5, {
+    ...{ route: [place(0, 50), place(100, 50)], banks: [[20, 20], [20, 20]] }, // prettier-ignore
+    ...{ length_m: 100, width_m: 20, departure_m: 0, landing_m: 100 },
+  });
+  festive.update(frameOf({ event, agents: [boat], zoom: 19 }));
+  expect(festive.tap({ at: place(75, 50), agent: boat, ground: 'water' })).toBe('river-boat');
+  expect(festive.tap({ at: place(75, 20), crowd: true })).toBe('street-wave');
+});
+
+it('draws anew what a click or another hour changes while its clock stands still', () => {
+  const festive = new Festive([part({ tap: () => candle }).make]);
+  const compose = () => festive.compose(viewOf());
+  festive.update(frameOf());
+  expect([compose(), compose()]).toEqual([true, false]);
+  festive.tap({ at: place(1, 1) });
+  expect([compose(), compose()]).toEqual([true, false]);
+  festive.update(frameOf({ minutes: 22 * 60 }));
+  expect(compose()).toBe(true);
+});

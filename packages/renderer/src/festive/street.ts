@@ -190,6 +190,7 @@ export function street(): Festivity {
       if (of === 'procession') return plain || isImage({ glyph }) || glyph === ProcessionGlyph.flag;
       return of === 'mass' ? plain || eventRole === 'altar' : of === 'fluvial' && plain;
     },
+    fills: true,
     tap(click, frame) {
       const { event, time, night } = frame;
       if (!event) return undefined;

@@ -94,6 +94,7 @@ export function undas(): Festivity {
 
   return {
     on: (frame) => observed(frame) && grounds(frame).length > 0,
+    hangs: ({ kind }) => kind === 'season-candle',
     draw(stage, frame) {
       const hour = hourOf(frame);
       wide = stage.wide;

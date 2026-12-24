@@ -49,6 +49,8 @@ export class Festive {
   private frame: FestiveFrame | undefined;
   private on: readonly Festivity[] = [];
   private drawn = '';
+  /** Whether a new picture is due though its clock stands still, as while somebody is looked at closely. */
+  private stale = false;
   /** Whether its picture lies on the map by now: the shaders for it take a moment. */
   private laid = false;
   /** `others`, for as long as it is asked for the same ones: what is drawn of them is kept (drawings/streets.ts). */
@@ -66,9 +68,15 @@ export class Festive {
   /** What this frame shows, or nothing at all: then all of it is over. */
   update(frame: FestiveFrame | undefined) {
     const what = frame && [frame.event?.route.id, frame.season?.id].join();
-    if (what !== this.what) for (const part of this.parts) part.clear?.();
+    if (what !== this.what) {
+      for (const part of this.parts) part.clear?.();
+      this.stale = true;
+    }
     this.what = what;
-    this.on = frame ? this.parts.filter((part) => part.on(frame)) : [];
+    const on = frame ? this.parts.filter((part) => part.on(frame)) : [];
+    if (on.length !== this.on.length || on.some((part, i) => part !== this.on[i]))
+      this.stale = true;
+    this.on = on;
     this.frame = frame;
   }
 
@@ -106,9 +114,19 @@ export class Festive {
     const { cols, rows, wide, tall, base, project } = view;
     const [west, , , north] = frame.bounds;
     const turn = Math.floor(frame.time * FESTIVE.rate);
-    const drawn = [cols, rows, wide, tall, ...base, ...project(west, north), turn].join();
-    if (drawn === this.drawn) return false;
+    const drawn = [
+      cols,
+      rows,
+      wide,
+      tall,
+      ...base,
+      ...project(west, north),
+      turn,
+      Math.floor(frame.minutes),
+    ].join();
+    if (drawn === this.drawn && !this.stale) return false;
     this.drawn = drawn;
+    this.stale = false;
     // The map has made its own night already.
     stage.open(view, frame.time);
     for (const part of this.on) {
@@ -137,9 +155,12 @@ export class Festive {
   tap(click: FestiveClick): FestiveTapKind | undefined {
     const { frame } = this;
     if (!frame) return undefined;
-    for (let i = this.on.length - 1; i >= 0; i--) {
-      const of = this.on[i]!.tap?.(click, frame);
-      if (of) return of;
+    const asked = [...this.on].reverse().sort((a, b) => +!!a.fills - +!!b.fills);
+    for (const part of asked) {
+      const of = part.tap?.(click, frame);
+      if (!of) continue;
+      this.stale = true;
+      return of;
     }
     return undefined;
   }

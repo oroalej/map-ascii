@@ -232,7 +232,7 @@ import {
 } from './life/fixtures';
 import { createSeasonalFixtureCache, type SeasonalTile } from './life/seasonal';
 import { installationLamps, type InstallationFixture } from './life/seasonal-installations';
-import { candleLamps, withoutCandles } from './life/seasonal-candles';
+import { candleLamps } from './life/seasonal-candles';
 import { liveProgress, type LngLatBounds } from './life/procession';
 import type { LifeTile, ProcessionRun, VisibleAgent } from './life/simulate';
 import type { FolklorePacket, FolkloreCalendar } from './life/folklore';
@@ -4315,6 +4315,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             placement: placement,
             layers: layersShown()!,
             agents: agentsShown(),
+            // Known before anything is drawn: whoever is left out has no shadow either.
+            staged: festive?.draws,
             followed: ride?.find(lifeAgents)?.agent,
             puffs:
               lifeActive() && !playing?.of.quiet
@@ -4334,9 +4336,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             paddies: inPast() ? undefined : fields?.draw,
             light: flashlight?.beam,
             carried,
-            // While the festive stage has the candles burn, the fixtures' own stay away.
-            fixtures:
-              festive?.busy && season?.candles ? withoutCandles(shownFixtures()) : shownFixtures(),
+            // Without those the festive stage has livelier ones of.
+            fixtures: festive?.others(shownFixtures()) ?? shownFixtures(),
             clock: {
               at: drawnLife?.signalClock ?? 0,
               runs: !!drawnLife && lifeActive(),
@@ -4387,10 +4388,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             drawMoving: (at) => {
               const all = { ...drawn, ...at };
               festive?.draw(gl, programs!, targets!, all);
-              drawings!.drawMoving(gl, programs!, targets!, {
-                ...all,
-                staged: isFocused(focus) ? undefined : festive?.draws,
-              });
+              drawings!.drawMoving(gl, programs!, targets!, all);
               if (playing) scenes!.drawScene(gl, programs!, targets!, all, playing, reducedMotion);
             },
             ...(playing && !reducedMotion && { shake: scenes!.shakeOf(playing.of, playing.time) }),
