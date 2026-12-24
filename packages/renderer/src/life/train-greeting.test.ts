@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import { lngLatToTile } from '../raster/tile-space';
 import { activityLevels } from './config';
 import { LifeLine } from './geometry';
 import type { Point } from './occupancy';
 import type { Outing, OutingState } from './outings';
 import { trainLength, type Mover } from './simulate';
-import { at, homePm, serviceTown, type House, type Streets } from './testing/service';
+import { at, home, homePm, serviceTown, type House, type Streets } from './testing/service';
 import { TrainGreeting, WAVING } from './train-greeting';
 import { trainIn } from './train-motion';
 
@@ -102,6 +103,28 @@ describe('those who wave at a train', () => {
     until(one, () => people.every(({ how }) => how.state === 'over'));
     expect(people.map(({ how }) => how.state)).toEqual(people.map(() => 'over'));
     expect(life.gatherers.filter((g) => g.sent)).toEqual([]);
+  });
+
+  it('show that they are glad before it is there, and wave to it then, one at a time', () => {
+    const one = town();
+    const { t, m, passed } = one;
+    const seen = new Map<string, { mood: string; far: number }>();
+    until(one, passed, 90, () => {
+      const shown = t.world
+        .visible(19, activityLevels(1), at([300, 300]))
+        .filter(({ emoji }) => emoji?.id.startsWith('works:'));
+      expect(shown.length).toBeLessThan(2);
+      for (const { emoji, lng } of shown) {
+        const far = lngLatToTile(home, lng, 0).x - m.x;
+        seen.set(emoji!.id, { mood: emoji!.mood, far: far / homePm, ...seen.get(emoji!.id) });
+      }
+    });
+    const all = [...seen.values()];
+    const early = all.filter(({ far }) => far >= WAVING.waves);
+    expect(early.length).toBeGreaterThan(0);
+    for (const { mood } of early) expect(['happy', 'playful']).toContain(mood);
+    expect(all.map(({ mood }) => mood)).toContain('wave');
+    for (const { mood, far } of all) if (mood === 'wave') expect(far).toBeLessThan(WAVING.waves);
   });
 
   it('are few, most of them children, side by side at one place or two', () => {

@@ -62,6 +62,10 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   bounce: 70,
   // A racket, but only for those who stand beside it.
   jackhammer: 70,
+  mixer: 60,
+  clank: 80,
+  hammering: 90,
+  flagWhistle: 90,
   bagThud: 80,
   ghost: 80,
   twitter: 90,

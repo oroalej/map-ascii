@@ -73,7 +73,7 @@ import {
 import { hazardGlints } from './hazards';
 import { KITE_FORMS, kiteTail, stringMarks } from './kites';
 import { aboardMarks, hullOf, hullStamp, isSmall, RESCUE_COLORS, smallMarks } from './rescue-boat';
-import { casters, feetUniforms, sunShade } from './shade';
+import { casters, DIMS, feetUniforms, sunShade } from './shade';
 import {
   artStamp,
   craftStamp,
@@ -94,7 +94,7 @@ import {
   type Worn,
 } from './stamps';
 import { marksDrawn } from './streets';
-import { CREW, WORK, worksStamp } from './works';
+import { CREW, WORK, WORKS_TALL, worksStamp } from './works';
 import { deepIn, lapsOver, ripplesOf, wades, WADING, wakeOf, type Ripple } from './wading';
 
 /** Whether an agent is a kite or its string. */
@@ -602,10 +602,13 @@ const HAT = { farM: 3, far: 2.5, hops: 3, high: 1 } as const;
 /** How far from its middle someone's drawing shades the ground, as a share of how large it is. */
 const SHADES = 0.4;
 /**
- * How tall what is drawn is, m, how long and wide unless that is as its drawing, how far up it is, and
- * how many characters its drawing keeps clear all round.
+ * How tall what is drawn is, m, how long and wide unless that is as its drawing, how far up it is, how
+ * many characters its drawing keeps clear all round, and whether it only dims the ground.
  */
-type Casting = { height: number; length?: number; width?: number; up?: number; rim?: number };
+type Casting = Partial<Record<'length' | 'width' | 'up' | 'rim', number>> & {
+  height: number;
+  dims?: boolean;
+};
 /** How tall whoever has no height of their own is, m, and how high up birds fly. */
 const TALL = {
   dog: 0.6,
@@ -799,14 +802,14 @@ function layOut(
   let shines = sunShade(view.camera, frame) > 0;
   /** What a drawing there shades, and which of the instances it is, if it is on the screen. */
   const cast = (casts: Casting, col: number, row: number, cols: number, rows: number, one = -1) => {
-    const { height, length, width = 0, up = 0, rim = 1 } = casts;
+    const { height, length, width = 0, up = 0, rim = 1, dims } = casts;
     // Whoever rides is in the shadow of what they ride on, but for what is up over it.
     if (!shines || aloft || alarmed || (riding && !up)) return;
     const [ahead, side] = [(length ?? 0) / 2, width / 2];
     const plain = length === undefined;
     casters.add(
       one,
-      flags & Flag.whole ? flags : 0,
+      dims ? DIMS : flags & Flag.whole ? flags : 0,
       col + cols / 2,
       row + rows / 2,
       plain ? Math.max(cols - 2 * rim, 1) * SHADES : (fx * ahead) / box[0],
@@ -1684,6 +1687,7 @@ function layOut(
     // From afar only what fills some of the street; from z17.5 on, all of it.
     if (wide > 2.85 && kind !== 'pit' && kind !== 'patch' && kind !== 'crane' && !site) return;
     flags |= CellBit.vehicle | CellBit.person | Flag.bare;
+    if (kind === 'patch' || kind === 'lot' || kind === 'pit') flags |= Flag.lies;
     if (kind === 'crane') {
       crane(thing, x, y);
       return;
@@ -1694,10 +1698,15 @@ function layOut(
     ) as [number, number, number];
     const [paint, accent, crown] =
       kind === 'building' ? buildingColors(thing) : [WORKS[kind], WORKS.hut, CREAM];
-    // What is large has more ways to lie; the rest look the same from both ends.
-    const ways = site ? 128 : 32;
-    const way = lies ? wayOf(ways) % (site ? 128 : 16) : 0;
+    // What is large has more ways to lie, and a long strip most of all, or its ends would leave the
+    // lane. All but a site look the same from both ends.
+    const ways = site ? 128 : length > 12 ? 256 : 32;
+    const way = lies ? wayOf(ways) % (site ? ways : ways / 2) : 0;
     below = lies;
+    const height = kind === 'building' ? high : (WORKS_TALL[kind] ?? 0) * amount;
+    // A building's is as those of the mapped ones are.
+    if (height > 0.1)
+      casting = { height, length: thing.length, width: thing.width, dims: kind === 'building' };
     add(
       lies
         ? `${kind}${way}/${length}/${width}/${site ? amount : much}/${stage}${high}${gate}`
@@ -1724,6 +1733,15 @@ function layOut(
     const [cols, rows] = [Math.abs(fx) / box[0], Math.abs(fy) / box[1]];
     const step = 1 / Math.max(cols, rows),
       level = cols >= rows;
+    // Its shadow goes round over the ground with it.
+    const middle = (JIB.out - JIB.back) / 2;
+    cast(
+      { height: JIB.thick, length: JIB.back + JIB.out, width: JIB.thick, up: JIB.up },
+      (x + fx * middle + offset[0]!) / box[0],
+      (y + fy * middle + offset[1]!) / box[1],
+      0,
+      0,
+    );
     const rail = level ? '=' : cols < rows * 0.4 ? '|' : fx * fy < 0 ? '/' : '\\'; // prettier-ignore
     /** `far` m along the jib from its mast, and characters beside it. */
     const put = (glyph: string, far: number, color: number, beside = 0, glows = false) => {

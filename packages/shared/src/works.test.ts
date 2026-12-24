@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CityLife } from './schemas';
-import { runtimeStreetWorks } from './works';
+import { daysAhead, monthlyWorks, runtimeStreetWorks } from './works';
 
 const source = [{ title: 'Practice' }];
 const collection = { hours: { from: 5, to: 11 }, source };
@@ -59,5 +59,21 @@ describe('street works in a city pack', () => {
       repairs: { hours: { from: 7, to: 17 }, share: 0.4 },
     });
     expect(runtimeStreetWorks({ repairs })).not.toHaveProperty('collection');
+  });
+});
+
+describe('a month that is picked', () => {
+  it('is the next one of that name to come, a month being 30 days, and this one is now', () => {
+    const picks = (now: number) => Array.from({ length: 12 }, (_, i) => daysAhead(i + 1, now));
+    expect(picks(12)).toEqual([30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 0]);
+    expect(picks(5)).toEqual([240, 270, 300, 330, 0, 30, 60, 90, 120, 150, 180, 210]);
+  });
+
+  it('moves on what is built and repaired, not the garbage round', () => {
+    const hours = { from: 7, to: 17 };
+    expect(monthlyWorks(undefined)).toEqual([]);
+    expect(monthlyWorks({ collection: { hours } })).toEqual([]);
+    expect(monthlyWorks({ repairs: { hours, share: 1 } })).toEqual(['road repairs']);
+    expect(monthlyWorks({ collection: { hours }, repairs: { hours, share: 1 }, construction })).toEqual(['building sites', 'road repairs']); // prettier-ignore
   });
 });

@@ -23,9 +23,9 @@ const catalog = {
 };
 describe('curated dialogue', () => {
   const schema = dialogueCatalog(['bcl', 'fil']);
-  it('accepts heat and clearing conditions and pins both catalog caps at 140', () => {
+  it('accepts heat and clearing conditions and pins both catalog caps at 160', () => {
     for (const weather of ['heat', 'clearing']) {
-      const exchanges = Array.from({ length: 140 }, (_, i) => ({
+      const exchanges = Array.from({ length: 160 }, (_, i) => ({
         ...catalog.exchanges[0]!,
         id: `weather-${i}`,
         conditions: { weather },
@@ -74,6 +74,39 @@ describe('curated dialogue', () => {
     expect(schema.safeParse(runtime).success).toBe(false);
     expect(full.exchanges[0]!.sources).toHaveLength(1);
     expect(runtimeDialogueCatalog(undefined)).toBeUndefined();
+  });
+  it('gives a cheer either its events or its moment of the street works', () => {
+    const cheer = (conditions: object, patch: object = {}) => ({
+      ...catalog,
+      exchanges: [
+        {
+          ...catalog.exchanges[0]!,
+          period: undefined,
+          kind: 'cheer',
+          delivery: 'utterance',
+          lines: [catalog.exchanges[0]!.lines[0]],
+          speakers: [0],
+          conditions,
+          ...patch,
+        },
+      ],
+    });
+    const said = schema.parse(cheer({ works: 'flag-stop' }));
+    expect(dialogueChoices(runtimeDialogueCatalog(said)!)).toEqual([
+      expect.objectContaining({ kind: 'cheer', turns: 1, conditions: { works: 'flag-stop' } }),
+    ]);
+    expect(RuntimeDialogueCatalog.safeParse(runtimeDialogueCatalog(said)).success).toBe(true);
+    expect(schema.safeParse(cheer({ occasions: ['parade'] })).success).toBe(true);
+    for (const wrong of [
+      cheer({}),
+      cheer({ works: 'lunch' }),
+      cheer({ works: ['flag-stop'] }),
+      cheer({ works: 'flag-stop', occasions: ['parade'] }),
+      cheer({ works: 'flag-stop', weather: 'heat' }),
+      cheer({ works: 'flag-stop' }, { profile: 'courtesy' }),
+      cheer({ works: 'flag-stop' }, { kind: 'talk' }),
+    ])
+      expect(schema.safeParse(wrong).success).toBe(false);
   });
   it('separates one speaking turn from the actual participant slot', () => {
     const base = {
