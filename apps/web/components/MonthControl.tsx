@@ -6,14 +6,15 @@ import {
   monthlyWorks,
   yearlyThings,
   type ClimateConfig,
+  type RuntimeSeasonConfig,
   type RuntimeStreetWorks,
 } from '@atlas/shared';
 import { useReducedMotion } from '@/lib/motion';
 import { useLifeStore } from '@/state/life';
-import { useTodayShown } from '@/state/timeline';
+import { useMoment, useTodayShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { capitalize, Choices } from './MenuControls';
-import { monthOf, useCityToday } from './SeasonControl';
+import { monthOf, useShownDay } from './SeasonControl';
 import styles from './MenuPanel.module.css';
 
 export const MONTHS =
@@ -48,13 +49,16 @@ export function MonthControl({
   climate,
   streetWorks,
   timezone,
+  seasons,
 }: {
   climate: ClimateConfig | undefined;
   streetWorks: RuntimeStreetWorks | undefined;
   timezone: string | undefined;
+  seasons?: readonly RuntimeSeasonConfig[] | undefined;
 }) {
-  const chosen = useLifeStore((s) => s.month);
-  const today = useCityToday(timezone).month;
+  const { month: chosen, set } = useMoment();
+  const { today: now, day, month: shown } = useShownDay({ seasons, timezone });
+  const today = now.month;
   const { things, works, any } = useMonthly(climate, streetWorks);
   // An event that is played again has the month of its own day, and the street works are of that too.
   const replaying = useUiStore((s) => s.procession?.live === false);
@@ -69,6 +73,8 @@ export function MonthControl({
   const hints = month && [
     monthHint(climate, month),
     month !== today &&
+      // They are as they are today on a season's day that has just gone by.
+      !(!replaying && day < now.day && month === shown) &&
       works.length &&
       `${capitalize(listed(works))} as far as they are by ${MONTHS[month - 1]}.`,
   ];
@@ -93,7 +99,7 @@ export function MonthControl({
           ? hints.filter(Boolean).join(' ') || undefined
           : `Pick a month to see ${invites.join(', and ')}.${works.length ? '' : ' Nothing else changes.'}`
       }
-      onChoose={(next) => useLifeStore.setState({ month: Number(next) || undefined })}
+      onChoose={(next) => set({ month: Number(next) || undefined })}
     />
   );
 }

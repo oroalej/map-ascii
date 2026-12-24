@@ -9,12 +9,13 @@ import type { Site } from './sites';
 import { burning, firecrackers, fountain, scraps, stringLasts, wheel } from './sparks';
 import { rocketOf, ROCKET_LASTS, type Scene } from './street';
 import { DRY } from '../weather';
-import { burnsIn, isDud, leaning, steam, stopsAt } from './wet';
+import { burnsIn, isDud, leaning, steam, stopsAt, type Weather } from './wet';
 
 /** What the next click on the ground sets off, one after the other. */
 const SETS = ['fountain', 'wheel', 'rocket', 'string'] as const;
 export type Lit = (typeof SETS)[number];
-type Thing = { what: Lit | 'horns' | 'pots'; x: number; y: number; from: number; own: number; along: number; dud: boolean }; // prettier-ignore
+/** `lit`: the weather it was lit in. That says how it ends, as nothing burns twice. */
+type Thing = { what: Lit | 'horns' | 'pots'; x: number; y: number; from: number; own: number; along: number; dud: boolean; lit: Weather }; // prettier-ignore
 /** How long each is there, s: the paper of a string stays a while. */
 const STRING = 16;
 const LASTS: Record<Thing['what'], number> = {
@@ -35,7 +36,16 @@ export class Visitor {
   private add(what: Thing['what'], at: LngLat, time: number, along = 0, weather = DRY) {
     const [x, y] = placeOf(at);
     const own = 900 + ++this.count * 37;
-    this.things.push({ what, x, y, from: time, own, along, dud: isDud(own, weather) });
+    this.things.push({
+      what,
+      x,
+      y,
+      from: time,
+      own,
+      along,
+      dud: isDud(own, weather),
+      lit: { cover: weather.cover, gale: weather.gale },
+    });
     if (this.things.length > MOST) this.things.shift();
   }
   /** The next of them, laid the way the street runs there. */
@@ -81,17 +91,17 @@ export class Visitor {
     const { stage, frame, onto, doings } = scene;
     const { wind } = frame;
     const { meters } = groundOf(frame);
-    for (const { what, x: px, y: py, age, own, along } of this.now(frame.time)) {
+    for (const { what, x: px, y: py, age, own, along, lit } of this.now(frame.time)) {
       const [x, y] = onto(px, py);
       if (!stage.sees(x, y, 60)) continue;
-      const left = burnsIn(own, age, doings);
-      if (what === 'fountain' || what === 'wheel') steam(stage, own, x, y, age, doings, wind);
+      const left = burnsIn(own, age, lit);
+      if (what === 'fountain' || what === 'wheel') steam(stage, own, x, y, age, lit, wind);
       if (what === 'fountain')
         fountain(stage, own, x, y, 3.4, left * burning(age, LASTS.fountain), leaning(wind, doings.cover)); // prettier-ignore
       else if (what === 'wheel') wheel(stage, own, x, y, 3, left * burning(age, LASTS.wheel));
       else if (what === 'string') {
         const left = 1 - ease(stringLasts(STRING) + 30, LASTS.string, age);
-        const stops = stopsAt(own, STRING, doings);
+        const stops = stopsAt(own, STRING, lit);
         const [px, py] = [x + (Math.cos(along) * (stops - STRING)) / 2, y + (Math.sin(along) * (stops - STRING)) / 2]; // prettier-ignore
         scraps(stage, own, px, py, along, [stops / 2 + 1.5, 2.6], 0.85 * left * ease(0, 7, age), 0, doings.cover); // prettier-ignore
         // Where it stops, the rest of it stays.

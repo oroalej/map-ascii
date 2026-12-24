@@ -282,7 +282,11 @@ export function river(): Festivity {
       const { hulls } = boatsOf(frame, courseOf(route));
       // A click on a boat comes with whoever it is, but the barge is broader here than the simulation
       // has it, and it knows nothing of the outer files.
-      const boat = agent
+      // In a storm none of them is where the simulation has it, so only what is drawn there counts.
+      const blown = frame.weather.gale > 0 && (agent ? isOurs(agent) : ground === 'water');
+      const boat = blown
+        ? hullAt(at, hulls, 0)
+        : agent
         ? isOurs(agent) && hullAt([agent.lng, agent.lat], hulls, 2)
         : ground === 'water' && hullAt(at, hulls.filter((hull) => hull.of === 'barge' || isOuter(hull)), 0); // prettier-ignore
       if (boat) {
@@ -295,7 +299,7 @@ export function river(): Festivity {
         done = { cheer: { from: frame.time, own: ++cheers } };
         return 'river-barge';
       }
-      if (agent || ground !== 'water') return undefined;
+      if (!blown && (agent || ground !== 'water')) return undefined;
       const [s, off] = courseOf(route).find(at);
       candle.push({ s, off, at, from: frame.time, own: ++set, worn: 0 });
       if (candle.length > MOST) candle.shift();

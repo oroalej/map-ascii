@@ -19,7 +19,7 @@ import { minutesOf, TIME_CHOICES, useLifeStore, WIND_CHOICES, type TimeChoice } 
 import { useMenuStore } from '@/state/menu';
 import { QUALITY_CHOICES, useQualityStore } from '@/state/quality';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
-import { usePastShown } from '@/state/timeline';
+import { useMoment, usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
 import { EventStatus } from './EventStatus';
@@ -55,7 +55,7 @@ const WIND_TITLES: Record<WindChoice, string> = {
  * where it moves none of the others as it runs.
  */
 function TimeControl() {
-  const time = useLifeStore((s) => s.time);
+  const { time, set } = useMoment();
   const replaying = useUiStore((s) => s.procession?.live === false);
   const clock = useUiStore((s) => (s.procession?.live === false ? s.procession.time?.time : null));
   // Not a note: its line would move the events from under the pointer that starts one.
@@ -77,9 +77,7 @@ function TimeControl() {
       title={why}
       options={options}
       disabled={replaying}
-      onChoose={(next) =>
-        useLifeStore.setState({ time: times.find((choice) => String(choice) === next)! })
-      }
+      onChoose={(next) => set({ time: times.find((choice) => String(choice) === next)! })}
     />
   );
 }
@@ -270,7 +268,7 @@ export function MenuPanel({
       <MenuSection title="Sky and season">
         <TimeControl />
         <WindControl climate={climate} seasons={seasons} timezone={timezone} />
-        <MonthControl climate={climate} streetWorks={streetWorks} timezone={timezone} />
+        <MonthControl {...{ climate, streetWorks, timezone, seasons }} />
         {past ? (
           <p className={styles.note}>Seasons, events, speech and emoji belong to the city today.</p>
         ) : (

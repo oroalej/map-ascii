@@ -221,7 +221,7 @@ export function rainSounds(
   { bounds: [west, south, east, north], weather, wind, time }: FestiveFrame,
   seen: readonly FestiveSeen[],
 ): FestiveSound[] {
-  const { rain, cover } = weather;
+  const { rain, cover, gale } = weather;
   const at = { lng: (west + east) / 2, lat: (south + north) / 2 };
   const level = rain * cover;
   const out: FestiveSound[] = [];
@@ -231,6 +231,7 @@ export function rainSounds(
   const id = Math.floor(time / SNAPS);
   // Not at the same moment of each spell.
   const age = time - (id + 0.8 * ((id * 0.618) % 1)) * SNAPS;
-  if (wind.strength > GUSTS && age >= 0) out.push({ of: 'tarp-flap', ...at, id, age });
+  if (gale > 0.5 && wind.strength > GUSTS && age >= 0)
+    out.push({ of: 'tarp-flap', ...at, id, age });
   return out;
 }

@@ -177,6 +177,14 @@ it('sets the time and the month of a season that has a moment, and puts them bac
   expect(set()).toEqual(['plain', 'noon', undefined]);
   expect(note()).toBeUndefined();
 });
+it('says nothing of another day while an event of today goes on', () => {
+  const winter = { ...season('winter', 'Winter', 12), moment: { day: -6, at: 1430 } };
+  act(() => root.render(createElement(SeasonControl, { seasons: [winter] })));
+  choose('Winter');
+  expect(container.querySelector('p')).not.toBeNull();
+  act(() => useUiStore.setState({ procession: { id: 'boats', live: true, progress: 0.5 } }));
+  expect(container.querySelector('p')).toBeNull();
+});
 it('shows the season of the event that plays again, and ends that for another', () => {
   const stopProcession = vi.fn();
   useAtlasInstance.setState({ atlas: { stopProcession } as unknown as Atlas });

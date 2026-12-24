@@ -2933,7 +2933,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     host.setLive(live?.id, live?.progress, occurrence);
     // The moment the map shows: now, or today at the fixed time in the city. What the clock says now
     // is nothing to another year: that has its day, and a story the day or the night it was. A season
-    // that is picked has its best day, and an event that plays again its own.
+    // that is picked has its best day, but for what goes on just now, and an event that plays again its own.
     const real = cityTime(now(), zone);
     const playedTime = eventRun().run?.time;
     const told = playbill.story;
@@ -2944,7 +2944,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           ? TOLD_AT[(told?.night ?? 0) > 0.5 ? 'night' : 'day']
           : undefined;
     const pickedDay =
-      season && season.id === life.season && !told ? seasonMoment(season, real.day) : undefined;
+      season && season.id === life.season && !told && !live
+        ? seasonMoment(season, real.day)
+        : undefined;
     const daysAway = pickedDay === undefined ? 0 : pickedDay - real.day;
     const moment = playedTime
       ? new Date(playedTime.instantMs)
@@ -2997,7 +2999,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const grown = yearAt(options.climate, growingYear, growing);
     const river = riverWhile(grown.river, eventRun().route?.kind, !!told);
     // An event that is played again has a day of its own, and its street works are of that.
-    const ahead = life.month && !playedTime ? daysAhead(life.month, real.month) : 0;
+    // A season's day that has just gone by is no year ahead.
+    const over = daysAway < 0 && life.month === local.month;
+    const ahead = life.month && !playedTime && !over ? daysAhead(life.month, real.month) : 0;
     worksDay = playedTime ? local.day : real.day;
     if (ahead !== leap.to) {
       const flies = natureSet && !reducedMotion && !playedTime;
@@ -3395,13 +3399,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     return left * (emojiDate.preview ? 1 : revelsAt(revels, cityClock()));
   };
   /** Whether a click is on something of theirs; then it is told of. */
-  const tapFestive = (click: FestiveClick): boolean => {
+  const tapFestive = (click: FestiveClick) => {
     const of = festive?.tap(click);
-    if (!of) return false;
+    if (!of) return undefined;
     const [lng, lat] = click.at;
     drawDirty = true;
     emit('interact', { kind: 'festive', of, lng, lat });
-    return true;
+    return of;
   };
   /** The scene at this frame, once it can be drawn: only then its time runs, and only in view. */
   const sceneNow = (now: number) =>
@@ -5206,15 +5210,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           const agent = who === undefined ? undefined : agents[who];
           const id = agent && pokedAs(agent);
           poked = id === undefined ? undefined : { id, point, at };
-          if (agent || placed)
-            tapFestive({
-              at: tap.at,
-              agent,
-              crowd: !!tap.crowd,
-              placed: tap.candle ? 'candle' : tap.carnival ? 'carnival' : undefined,
-            });
+          const of =
+            agent || placed
+              ? tapFestive({
+                  at: tap.at,
+                  agent,
+                  crowd: !!tap.crowd,
+                  placed: tap.candle ? 'candle' : tap.carnival ? 'carnival' : undefined,
+                })
+              : undefined;
           if (!agent) {
             const lit = tap.crowd || tap.folklore ? undefined : light;
+            // A ride that stands still in the rain only rocks: it is not told to go faster.
+            if (!lit && (of === 'ride-rocks' || of === 'canvas')) return;
             // What is drawn there says whether it is the light's.
             const open = { ...tap, signal: undefined };
             if ((placed && !lit) || !tapGround(open, target, standing, lamp, lit)) taps.add(tap);

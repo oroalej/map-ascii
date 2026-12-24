@@ -6,6 +6,7 @@ import {
   pickSeason,
   restoreLife,
   saveLifePrefs,
+  setMoment,
   useLifeStore,
   type LifePrefs,
 } from './life';
@@ -71,6 +72,18 @@ describe('life preferences', () => {
     expect(open(4).month).toBe(4);
     expect(pickSeason(open(4), undefined, april)).toMatchObject({ ...back, month: 4 });
     useLifeStore.setState({ ...DEFAULTS, month: undefined, picked: undefined });
+  });
+
+  it('leaves what a season has set out of the years before today’s map', () => {
+    const before = { time: 'noon', month: undefined } as const;
+    const prefs: LifePrefs = { ...DEFAULTS, season: 'winter', time: 1430, month: 12, picked: { time: 1430, month: 12, before } }; // prettier-ignore
+    expect(lifeSettings(prefs)).toMatchObject({ time: 1430, month: 12 });
+    expect(lifeSettings(prefs, true)).toMatchObject({ time: 720, month: undefined });
+    expect(lifeSettings({ ...prefs, time: 'dusk' }, true)).toMatchObject({ time: 1080 });
+    // A month that is picked there shows, also the one that the season has.
+    const picked = { ...prefs, ...setMoment(prefs, true, { month: 12 }) };
+    expect(lifeSettings(picked, true)).toMatchObject({ time: 720, month: 12 });
+    expect(setMoment(prefs, false, { month: 3 })).toEqual({ month: 3 });
   });
 
   it('moves a time of day saved as daylight to an hour', () => {

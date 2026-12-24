@@ -129,11 +129,15 @@ it('takes the month from the URL, writes each new one into it, and drops today',
   expect(month()).toBeUndefined();
   // A season that is picked keeps its own where the URL has none.
   const before = { time: 'live', month: undefined } as const;
-  useLifeStore.setState({ picked: { time: 1140, month: 12, before } });
+  useLifeStore.setState({ month: 12, picked: { time: 1140, month: 12, before } });
   history('lat=1&lng=2&z=15');
   expect(month()).toBe(12);
   history('lat=1&lng=2&z=15&month=4');
   expect(month()).toBe(4);
+  // But not once the visitor has gone back to today's.
+  useLifeStore.setState({ month: undefined });
+  history('lat=1&lng=2&z=15');
+  expect(month()).toBeUndefined();
 });
 
 it('leaves the life of the map alone on Back and Forward, but for another month', () => {

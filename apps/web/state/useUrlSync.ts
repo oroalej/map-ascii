@@ -2,9 +2,9 @@
 
 import { useEffect } from 'react';
 import { isPastId, PRESENT_YEAR } from '@/lib/timeline';
-import { useLifeStore } from './life';
+import { momentShown, useLifeStore } from './life';
 import { useAtlasInstance, useAtlasStore } from './store';
-import { timelineControls } from './timeline';
+import { isPastShown, timelineControls } from './timeline';
 import { tourControls, useTourStore } from './tour';
 import { parseViewParams, serializeViewParams } from './url';
 import { selectPlace } from './selection';
@@ -20,7 +20,7 @@ export function currentUrl(): string | null {
     camera: s.camera,
     year: s.year,
     defaultYear: PRESENT_YEAR,
-    month: useLifeStore.getState().month,
+    month: momentShown(useLifeStore.getState(), isPastShown()).month,
     sel: s.selectedId,
     tour:
       s.tour ??
@@ -37,12 +37,13 @@ function restoreSelection(sel: string | null = null) {
 }
 
 /**
- * The month of the URL, or without one that of the season that is picked, if any. Only one that differs:
- * whatever is set in the life store ends the people's talk (`setLife`).
+ * The month of the URL, or without one that of the season that is picked, unless the visitor has set
+ * another since. Only one that differs: whatever is set in the life store ends the people's talk (`setLife`).
  */
 function showMonth(inUrl: number | undefined) {
-  const month = inUrl ?? useLifeStore.getState().picked?.month;
-  if (useLifeStore.getState().month !== month) useLifeStore.setState({ month });
+  const { month: now, picked } = useLifeStore.getState();
+  const month = inUrl ?? (picked?.month === now ? now : undefined);
+  if (now !== month) useLifeStore.setState({ month });
 }
 
 const here = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;

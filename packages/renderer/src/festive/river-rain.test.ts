@@ -50,6 +50,23 @@ it('has fewer escorts in a storm, closer to the barge, and all of them off their
   expect(lines(10)).not.toEqual(lines(12));
 });
 
+it('answers a click on a boat where it is drawn in a storm, and takes any other for one on the water', () => {
+  const answers = (weather: typeof DRY) => {
+    const part = river();
+    const shown = flowing(weather);
+    drawn(part, shown);
+    return escorts.map((agent, i) => part.tap!({ at: [agent.lng, agent.lat], agent }, flowing(weather, { time: 10 + i / 10 }))); // prettier-ignore
+  };
+  expect(new Set(answers(DRY))).toEqual(new Set(['river-boat']));
+  const storm = answers(STORM);
+  expect(storm).not.toContain(undefined);
+  expect(storm).toContain('river-candle');
+  // Without anybody of the simulation's under the click, as they are elsewhere now.
+  const part = river();
+  const found = Array.from({ length: 41 * 21 }, (_, i) => part.tap!(clickOn(5 + (i % 41), 40 + Math.floor(i / 41)), flowing(STORM, { time: 10 }))); // prettier-ignore
+  expect(found.filter((of) => of === 'river-boat').length).toBeGreaterThan(20);
+});
+
 it('has the wind blow out a visitor’s candle, who is told so, and the rain much later', () => {
   const lasts = (weather: typeof DRY) => {
     const part = river();

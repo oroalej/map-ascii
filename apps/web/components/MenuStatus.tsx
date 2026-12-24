@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { mapCanvas, useFocusReturn } from '@/lib/focus';
 import { useReducedMotion } from '@/lib/motion';
 import { useLifeStore, type LifePrefs } from '@/state/life';
-import { usePastShown } from '@/state/timeline';
+import { useMoment, usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { EventStatus } from './EventStatus';
 import { timeLabel, type MenuPanelProps } from './MenuPanel';
@@ -15,9 +15,8 @@ type StatusProps = Pick<MenuPanelProps, 'seasons' | 'climate' | 'streetWorks'>;
 
 /** What the menu was left at that isn't the city now, and the way back. */
 function ChangedStatus({ seasons, climate, streetWorks }: StatusProps) {
-  const time = useLifeStore((s) => s.time);
+  const { time, month } = useMoment();
   const wind = useLifeStore((s) => s.wind);
-  const month = useLifeStore((s) => s.month);
   const season = useLifeStore((s) => s.season);
   const monthly = useMonthly(climate, streetWorks);
   const past = usePastShown();

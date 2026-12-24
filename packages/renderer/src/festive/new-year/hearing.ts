@@ -85,10 +85,10 @@ export class Hearing {
         tell('new-year-burst', shot, { id: shot.id, age: shot.age - shot.rise, level: Math.min(1, 0.35 + shot.radius / 160) * (1 - 0.35 * (shot.veil ?? 0)) }); // prettier-ignore
 
     this.street(frame, doings, near, off, tell);
-    for (const { what, x, y, age, own } of visitor.now(time)) {
-      const level = burnsIn(own, age, doings);
+    for (const { what, x, y, age, own, lit } of visitor.now(time)) {
+      const level = burnsIn(own, age, lit);
       if ((what === 'fountain' || what === 'wheel') && level > 0.05) tell('new-year-fizz', { x, y }, { level }); // prettier-ignore
-      if (what === 'string' && age < stringLasts(stopsAt(own, 16, doings))) tell('new-year-string', { x, y }); // prettier-ignore
+      if (what === 'string' && age < stringLasts(stopsAt(own, 16, lit))) tell('new-year-string', { x, y }); // prettier-ignore
     }
     this.midnight(
       frame,

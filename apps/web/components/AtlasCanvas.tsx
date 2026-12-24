@@ -32,6 +32,7 @@ import {
 } from '@/state/quality';
 import { loadSpeechPrefs, saveSpeechPrefs, useSpeechStore } from '@/state/speech';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
+import { isPastShown, useTimelineStore } from '@/state/timeline';
 import { isPickable, useUiStore } from '@/state/ui';
 import { parseViewParams } from '@/state/url';
 import { scheduleAutomaticJson } from '@/lib/startup';
@@ -188,6 +189,7 @@ export function AtlasCanvas({
     const quality = loadQualityPref();
     useQualityStore.setState({ choice: quality });
     let atlas: Atlas;
+    let past = isPastShown();
     delete canvas.dataset.detail;
     try {
       atlas = createAtlas(canvas, {
@@ -212,7 +214,7 @@ export function AtlasCanvas({
           if (feature?.landmarkId) landmarkRequest.current?.();
           return isPickable(feature, useUiStore.getState());
         },
-        life: lifeSettings(useLifeStore.getState()),
+        life: lifeSettings(useLifeStore.getState(), past),
         traffic,
         climate,
         timezone,
@@ -238,6 +240,13 @@ export function AtlasCanvas({
     const markReady = () => {
       if (useAtlasInstance.getState().atlas === atlas)
         useUiStore.setState({ startup: { city: slug, atlas, status: 'ready' } });
+    };
+    /** What a season has set is not for the years before today's map. */
+    const turnYear = () => {
+      if (past === isPastShown()) return;
+      past = !past;
+      const prefs = useLifeStore.getState();
+      if (prefs.picked) atlas.setLife(lifeSettings(prefs, past));
     };
     const offs = [
       useQualityStore.subscribe(({ choice }) => {
@@ -275,9 +284,11 @@ export function AtlasCanvas({
       }),
       atlas.on('procession', (run) => useUiStore.setState({ procession: run })),
       useLifeStore.subscribe((prefs) => {
-        atlas.setLife(lifeSettings(prefs));
+        atlas.setLife(lifeSettings(prefs, past));
         saveLifePrefs(slug, prefs);
       }),
+      useAtlasStore.subscribe(turnYear),
+      useTimelineStore.subscribe(turnYear),
     ];
     // Subscribe first, then recover readiness emitted before the React effect.
     if (atlas.getStats().readyMs !== null) markReady();

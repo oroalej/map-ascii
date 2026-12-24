@@ -62,6 +62,14 @@ describe('the weather at events', () => {
     expect(rainSounds(frameOf(), ['umbrellas', 'tents'])).toEqual([]);
   });
 
+  it('has canvas snap in the gusts of a storm, not on a windy day', () => {
+    const wind = { from: 270, dir: [1, 0] as const, strength: 0.9 };
+    const snaps = (weather: typeof DRY) =>
+      [0, 1, 2, 3, 4, 5, 6].flatMap((time) => rainSounds(frameOf({ weather, wind, time }), ['undas-tents'])).filter(({ of }) => of === 'tarp-flap').length; // prettier-ignore
+    expect([snaps(DRY), snaps(rain)]).toEqual([0, 0]);
+    expect(snaps(storm)).toBeGreaterThan(0);
+  });
+
   it('makes some of those who speak up speak of the rain, and nobody who was clicked', () => {
     const own = Array.from({ length: 40 }, (_, i) => ({ id: `a-${i}`, at: [0, 0] as const, topic: 'fiesta' as const, turn: i, own: true })); // prettier-ignore
     const told = weathered(own, rain);

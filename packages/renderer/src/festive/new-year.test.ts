@@ -16,6 +16,7 @@ import { tellBubbles } from './bubbles';
 import { Flashes } from './flashes.test-utils';
 import { drawn, frameOf, place, seasonOf, viewOf } from './stage.test-utils';
 import type { FestiveClick } from './types';
+import { DRY } from './weather';
 
 const season = seasonOf('new-year', {
   fireworks: { label: 'Fireworks', variants: ['peony', 'ring'] },
@@ -232,6 +233,17 @@ describe("new year's eve", () => {
     const [early, late] = [told(42), told(50)];
     expect(early.moods).toEqual(expect.arrayContaining(['fireworks', 'sorry']));
     expect(late.fizz).toBeLessThan(early.fizz);
+  });
+
+  it('leaves what is burnt out as it is when the rain begins', () => {
+    const heard = (weather: typeof storm, from = weather) => {
+      const part = newYear();
+      drawn(part, at(21, 0), view);
+      for (let i = 0; i < 24; i++) part.tap!(click(20 + 3 * i, 78), at(21, 0, { time: 40 + i / 100, weather: from })); // prettier-ignore
+      return part.sounds!(at(21, 0, { time: 50, weather })).filter(({ of, lat }) => /fizz|string/.test(of) && Math.abs(lat - place(0, 78)[1]) < 1e-9); // prettier-ignore
+    };
+    expect(heard(storm, DRY)).toEqual(heard(DRY));
+    expect(heard(storm).length).toBeLessThan(heard(DRY).length);
   });
 
   it('lights one thing after another where the visitor clicks, and all of them at once', () => {

@@ -66,7 +66,9 @@ export function useShownDay({ seasons, timezone }: SeasonProps) {
       : undefined,
   );
   const picked = past ? undefined : seasons?.find((s) => s.id === choice);
-  const moved = played ?? (picked && seasonMoment(picked, today.day));
+  // What goes on just now keeps its own day.
+  const live = useUiStore((s) => s.procession?.live === true);
+  const moved = played ?? (picked && !live ? seasonMoment(picked, today.day) : undefined);
   const day = moved ?? today.day;
   const shown =
     seasons?.find((s) => s.id === eventSeason) ??

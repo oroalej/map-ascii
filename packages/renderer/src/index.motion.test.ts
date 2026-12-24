@@ -2570,6 +2570,11 @@ describe('live motion preference', () => {
           seasons: [
             { ...season('winter', 12, 1, 31), moment: { day: -7, at: 1140 } },
             season('fiesta', 9, 1, 30),
+            {
+              ...season('new-year', 12, 1, 31),
+              window: { from: { month: 12, day: 1 }, to: { month: 1, day: 6 } },
+              moment: { day: -13, at: 1140 },
+            },
           ],
         },
       });
@@ -2621,6 +2626,24 @@ describe('live motion preference', () => {
       expect(show()).toMatchObject({ season: 'fiesta', month: 4, date: { epochDay: today } });
       atlas.setLife({ season: 'auto' });
       expect(show()).toEqual(before);
+    });
+
+    it('leaves the street works be for a day that has just gone by, and what goes on now its own day', async () => {
+      // Its best day was December 24, and it is still going on.
+      const january = new Date('2027-01-03T02:00:00Z');
+      const { day } = cityTime(january, zone);
+      const show = await open({ season: 'new-year', time: 1140, month: 12 }, january);
+      expect(show()).toMatchObject({ date: { epochDay: day - 10 }, month: 12, works: [day, 0] });
+      // A month by hand is the next one of that name.
+      atlas.setLife({ season: 'auto' });
+      expect(show()).toMatchObject({ works: [day, 330] });
+
+      const saturday = new Date('2027-09-18T10:00:00Z');
+      const now = await open({ season: 'new-year', time: 1140, month: 12 }, saturday);
+      const its = cityTime(saturday, zone).day;
+      expect(now().date!.epochDay).not.toBe(its);
+      atlas.setLife({ time: 'live' });
+      expect(now()).toMatchObject({ date: { epochDay: its }, folklore: { epochDay: its } });
     });
 
     it('is looked at, not lived, on its own days too, while its clock stands still', async () => {

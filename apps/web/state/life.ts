@@ -74,19 +74,31 @@ function momentOf(season: PickedSeason | undefined, day: number) {
   return { time: timeAt(season!.moment!.at), month };
 }
 
+/** The time and the month without what picking a season has set. */
+const unpicked = ({ time, month, picked }: LifePrefs): Moment => ({
+  time: picked && picked.time === time ? picked.before.time : time,
+  month: picked && picked.month === month ? picked.before.month : month,
+});
+/** The time and the month that show. The years before today's map have no seasons (`past`). */
+export const momentShown = (prefs: LifePrefs, past: boolean): Moment =>
+  past ? unpicked(prefs) : prefs;
+/** What changes with a time or a month that the visitor sets. */
+export const setMoment = (
+  prefs: LifePrefs,
+  past: boolean,
+  moment: Partial<Moment>,
+): Partial<LifePrefs> => (past ? { ...unpicked(prefs), picked: undefined, ...moment } : moment);
+
 /**
  * What picking a season changes (none: today's): the time and the month go along with one that has a
  * moment, and are back as they were with any other. What the visitor has set by hand since then stays.
  */
 export function pickSeason(
-  { time, month, picked }: LifePrefs,
+  prefs: LifePrefs,
   season: PickedSeason | undefined,
   day: number,
 ): Partial<LifePrefs> {
-  const before = {
-    time: picked && picked.time === time ? picked.before.time : time,
-    month: picked && picked.month === month ? picked.before.month : month,
-  };
+  const before = unpicked(prefs);
   const moment = momentOf(season, day);
   return {
     season: season?.id ?? 'auto',
@@ -178,11 +190,15 @@ export function saveLifePrefs(slug: string, prefs: LifePrefs) {
   }
 }
 
-/** The renderer's settings for the preferences. */
-export const lifeSettings = ({ enabled, time, wind, season, month }: LifePrefs): LifeSettings => ({
-  enabled,
-  time: time === 'live' ? 'live' : minutesOf(time),
-  wind,
-  season: season ?? 'auto',
-  month,
-});
+/** The renderer's settings for the preferences, in a year before today's map or not. */
+export const lifeSettings = (prefs: LifePrefs, past = false): LifeSettings => {
+  const { enabled, wind, season } = prefs;
+  const { time, month } = momentShown(prefs, past);
+  return {
+    enabled,
+    time: time === 'live' ? 'live' : minutesOf(time),
+    wind,
+    season: season ?? 'auto',
+    month,
+  };
+};
