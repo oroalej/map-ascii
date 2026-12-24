@@ -3,7 +3,6 @@
  * farther from it, as a camera over the city sees it. The ground stays where it is, and what stands on
  * it leans away from the middle with its height: shaders/tilt.ts, and `liftOf` for the CPU.
  */
-import type { CameraState } from '@atlas/shared';
 import { characterMeters, ramp } from './characters';
 import { metersPerCssPx, type View } from './grid';
 

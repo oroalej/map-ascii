@@ -29,13 +29,14 @@ vi.mock('../gpu', async (load) => ({
   createTexture: () => 'texture',
 }));
 
+const useProgram = vi.fn();
 const drawArrays = vi.fn();
 const drawArraysInstanced = vi.fn();
 const gl = {
   TRIANGLES: 'triangles',
   TRIANGLE_STRIP: 'strip',
   POINTS: 'points',
-  useProgram: vi.fn(),
+  useProgram,
   bindVertexArray: vi.fn(),
   drawArrays,
   drawArraysInstanced,
@@ -127,6 +128,24 @@ it('swings the washing in the wind and leaves the line it hangs from, with the c
   expect(bare!.slice(1).join('').trim()).toBe('');
   const hems = blown.map((rows) => rows[2]!.search(/\S/) - still![2]!.search(/\S/));
   expect(hems).toEqual([1, 1, -1, -1]);
+});
+
+it('draws with the programs that lean where a frame shows what does, and the others elsewhere', () => {
+  const tilt = { middle: [400, 390], each: 0.01 } as const;
+  const linked = programs([...BOTH, 'ascii-roofs-tilted', 'ascii-walls-tilted']);
+  const drawn = (over: object) => {
+    vi.clearAllMocks();
+    drawRoofs(gl, linked, targets, { ...frame(20, 0.5), ...over });
+    const { u_tilt } = vi.mocked(setChangedUniforms).mock.calls[0]![1];
+    return [useProgram.mock.calls.flat(), u_tilt];
+  };
+  expect(drawn({})).toEqual([BOTH, undefined]);
+  // Not yet: something it takes has still to link (drawings.ts).
+  expect(drawn({ tilt })).toEqual([BOTH, undefined]);
+  expect(drawn({ tilt, shown: 'shown' })).toEqual([
+    ['ascii-roofs-tilted', 'ascii-walls-tilted'],
+    [400, 390, 0.01],
+  ]);
 });
 
 it('takes the washing in for the night and with the first drops, and out again as it dries', () => {

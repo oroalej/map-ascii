@@ -8,9 +8,11 @@ import { shownOf } from './drawings/tilt';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { View } from './grid';
+import type { NameLift } from './label-controller';
+import type { FeatureInfo } from './raster/geometry';
 import type { Readback } from './readback';
 import { HIGH, Shown, SHOWN } from './shaders/tilt';
-import type { Tilt } from './tilt';
+import { liftOf, type Tilt } from './tilt';
 
 type Point = readonly [number, number];
 type Picture = Pick<PickGrid, 'box' | 'slots' | 'base' | 'offset'> & {
@@ -27,20 +29,27 @@ export class TiltRead {
   private copy: (Picture & { texels: Uint8Array }) | undefined;
   private stale = false;
   private readAt = -Infinity;
+  /** The zoom is the last picture's too. */
+  private rests = false;
+  /** Whether all that leaning takes has linked: until then the map is drawn flat. */
+  leans = false;
 
   /** Of every picture of what stands still, with what else may have changed in it as `cells`. */
   drew(
+    programs: Programs,
     { box, slots, base, offset }: PickGrid,
     { camera: { zoom }, dpr }: View,
     tilt: Tilt | undefined,
     cells: number,
   ) {
+    this.leans = !!shownOf(programs);
     if (!tilt) {
       this.drawn = this.copy = undefined;
       return;
     }
     const key = [...slots, ...base, ...offset, zoom, dpr, tilt.each, cells].join();
     this.stale ||= this.drawn?.key !== key;
+    this.rests = this.drawn?.zoom === zoom;
     this.drawn = { box, slots, base, offset, zoom, dpr, key };
   }
 
@@ -48,7 +57,9 @@ export class TiltRead {
   read(gl: GL, programs: Programs, readback: Pick<Readback, 'request'>, now: number) {
     const { drawn } = this;
     const shown = drawn && shownOf(programs);
-    if (!this.stale || !shown || now - this.readAt < READ_MS) return;
+    // After a zoom nothing is known, so that is not left waiting.
+    const soon = this.current || !this.rests;
+    if (!this.stale || !shown || (soon && now - this.readAt < READ_MS)) return;
     this.stale = false;
     this.readAt = now;
     const [width, height] = drawn.slots;
@@ -73,8 +84,8 @@ export class TiltRead {
   }
 
   /**
-   * What is seen at a point of the canvas, CSS px: a roof or a wall, and how high up on it, m; leaves;
-   * and the point under it, on the ground that the building stands on. Undefined where that isn't known, as before the first read.
+   * What is seen at a point of the canvas, CSS px: a roof or a wall, or leaves, how high up that is, m,
+   * and the point on the ground where the building or the tree stands. Undefined where that isn't known, as before the first read.
    */
   at(point: Point): { built: boolean; leaves: boolean; foot: Point; high: number } | undefined {
     const { drawn, current } = this;
@@ -85,14 +96,15 @@ export class TiltRead {
     const [col, row] = slot.map((at, i) => at + base[i]! - current.base[i]!) as [number, number];
     if (col < 0 || row < 0 || col >= slots[0] || row >= slots[1]) return undefined;
     const [across, down, up, code] = texels.subarray((row * slots[0] + col) * 4);
-    const built = (code! & 3) !== Shown.ground;
+    const built = (code! & 3) !== Shown.ground,
+      leaves = code! >= SHOWN.leaves;
     const footOf = (i: 0 | 1, by: number) =>
       ((slot[i]! + 0.5 - (by - 128)) * box[i] - offset[i]!) / dpr;
     return {
       built,
-      leaves: code! >= SHOWN.leaves,
-      foot: built ? [footOf(0, across!), footOf(1, down!)] : point,
-      high: built ? up! / HIGH : 0,
+      leaves,
+      foot: built || leaves ? [footOf(0, across!), footOf(1, down!)] : point,
+      high: up! / HIGH,
     };
   }
 
@@ -102,6 +114,20 @@ export class TiltRead {
     return (point) => {
       const seen = this.at(point);
       return !!seen && (seen.built || seen.leaves);
+    };
+  }
+
+  /** Where the names of a view go: a building's is on its roof, and all others are of the ground. */
+  nameLift(
+    tilt: Tilt | undefined,
+    featureOf: (id: number) => FeatureInfo | undefined,
+  ): NameLift | undefined {
+    if (!tilt || !this.leans) return undefined;
+    return (id, at) => {
+      const on = featureOf(id);
+      return on?.height && on.class.startsWith('building')
+        ? liftOf(tilt, at, on.height)
+        : undefined;
     };
   }
 }

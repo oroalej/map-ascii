@@ -397,6 +397,8 @@ bool trunkAt(vec4 seen, vec3 lamps) {
   way /= long_;
   int glyph = stroke(vec2(-way.y, way.x), dot(from, vec2(-way.y, way.x)), false);
   if (glyph < 0 || behindHouse(ivec2(gl_FragCoord.xy), v_tree.y * ${CROWN} * x / long_)) return false;
+  // As its crown is, in the legend's focus.
+  if (u_grow == ${Grow.mapped}) seen.a = float(u_held);
   put(glyph, dot(v_mid, vec3(1.0)) * vec3(0.5, 0.37, 0.26) * lamps, seen);
   return true;
 }
@@ -405,8 +407,9 @@ void main() {
   vec2 at = middle();
   vec4 seen = sceneAt(at, 1.0);
   if (sparked(seen)) discard;
-  int above = int(texelFetch(u_glyphs, ivec2((at + u_shift) / u_cell), 0).g * 255.0 + 0.5) & 63;
+  int above = -1;
   if (v_rise != ivec2(0)) {
+    above = int(texelFetch(u_glyphs, ivec2((at + u_shift) / u_cell), 0).g * 255.0 + 0.5) & 63;
     at -= vec2(v_rise) * u_box;
     seen = sceneAt(at, 1.0);
   }
@@ -425,8 +428,8 @@ void main() {
   if (u_litter || u_grow >= ${Grow.bushes}) { if (!u_wooded[ground]) discard; }
   else {
     float roof = texelFetch(u_baseAttr, sub, 0).r * 255.0;
-    if (u_over[above] == 2) discard;
-    if (u_tilt.z > 0.0 ? behindHouse(ivec2(gl_FragCoord.xy), v_tree.y * ${CROWN}) : u_over[ground] == 1 && roof > 0.0 && v_tree.y <= roof + 0.01) discard;
+    if (u_over[above < 0 ? sign_ : above] == 2) discard;
+    if (u_tilt.z > 0.0 ? behindHouse(ivec2(gl_FragCoord.xy), v_tree.y) : u_over[ground] == 1 && roof > 0.0 && v_tree.y <= roof + 0.01) discard;
     if (v_rise != ivec2(0) && trunkAt(seen, lamplit(inCells, cell))) return;
   }
 

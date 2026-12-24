@@ -1,6 +1,6 @@
 import { CursorEffects, cursorWindOf } from './life/cursor-effects';
 import { asciiBox, asciiGrid, asciiPass } from './ascii';
-import { liftOf, seenAt, tiltOf, type TiltChoice } from './tilt';
+import { seenAt, tiltOf, type TiltChoice } from './tilt';
 import type { TiltRead } from './tilt-read';
 import { coarseView, sceneGrid, sceneTarget, sceneView, type SceneTarget } from './scene';
 export type { EmojiCue } from './life/emoji';
@@ -1224,19 +1224,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const { source } = tileCache;
   if (options.climate?.rivers) source.setRivers();
 
-  const names = new AtlasLabels((v) => {
-    const leans = tiltOf(tilt, v);
-    // The name of a building is on its roof; all others are of the ground.
-    return (
-      leans &&
-      ((id, at) => {
-        const on = source.feature(id);
-        return on?.height && on.class.startsWith('building')
-          ? liftOf(leans, at, on.height)
-          : undefined;
-      })
-    );
-  });
+  const names = new AtlasLabels((v) =>
+    tiltRead?.nameLift(tiltOf(tilt, v), (id) => source.feature(id)),
+  );
   let labelsForReport: TileLabel[] | undefined;
   let labelVisibilityDirty = false;
 
@@ -3209,6 +3199,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let drawings: typeof DrawingsModule | undefined;
   /** What each character shows, once buildings have leaned. */
   let tiltRead: TiltRead | undefined;
+  type Seen = ReturnType<TiltRead['at']>;
+  /** Names move with their roofs, and are placed with the cells. */
+  const placeNames = () => {
+    cellsFor = null;
+    cellDirty = drawDirty = true;
+  };
   /** Where what is seen at a point of the canvas stands: with nothing that leans, there. */
   const footOf = (point: readonly [number, number]) => tiltRead?.at(point)?.foot ?? point;
   /** What answers a click on the map itself (touch.ts), and what of it is under way. */
@@ -4140,12 +4136,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             drawGround: (at) => {
               drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at });
               if (drawn.tilt) tiltRead ??= new drawings!.TiltRead();
-              tiltRead?.drew(at, v, drawn.tilt, speechGeometry);
+              const before = tiltRead?.leans;
+              tiltRead?.drew(programs!, at, v, drawn.tilt, speechGeometry);
+              // Names move once their roofs have.
+              if (tiltRead?.leans !== before) placeNames();
             },
             shadeGround: (at, ground, shake) =>
               drawings!.shadeGround(gl, programs!, targets!, { ...drawn, ...at }, ground, shake),
             drawMoving: (at) => {
-              const all = { ...drawn, ...at };
+              const all = drawings!.leaning(programs!, { ...drawn, ...at });
               drawings!.drawMoving(gl, programs!, targets!, all);
               if (playing) scenes!.drawScene(gl, programs!, targets!, all, playing, reducedMotion);
             },
@@ -4602,7 +4601,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   };
 
   /** The picture round a place, to be read back from these cells (touch/ground.ts). */
-  const groundFrame = (at: readonly [number, number], cells: CellTargets): GroundFrame => {
+  const groundFrame = (
+    at: readonly [number, number],
+    cells: GroundFrame['targets'],
+  ): GroundFrame => {
     const perPx = metersPerCssPx(camera) / dpr;
     return {
       targets: cells,
@@ -4661,7 +4663,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     at: readonly [number, number],
     target: CellTargets,
     done: Parameters<typeof TouchModule.readGround>[3],
-  ) => touch!.readGround(readback, at, groundFrame(at, target), done);
+    seen?: Seen,
+  ) => {
+    // Where no leaves are seen, the crown that the cells have there leans elsewhere, or behind a house.
+    const bare = seen && (seen.built || !seen.leaves);
+    touch!.readGround(readback, at, groundFrame(at, bare ? { sub: target.subBase } : target), done);
+  };
   /** A part of a landmark opens the landmark's facts, as it does for the picker. */
   const factual = (feature: FeatureInfo) =>
     interactive((feature.parentId && source.featureById(feature.parentId)) || feature);
@@ -4674,7 +4681,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
 
   /**
    * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back, or the
-   * light it is for, `high` up where that is a building, m. False where nothing can be read, and the
+   * light it is for, at what was `seen` there. False where nothing can be read, and the
    * tap is only the simulation's.
    */
   const tapGround = (
@@ -4683,7 +4690,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     standing: () => boolean,
     lamp: LampFixture | undefined,
     light: ReturnType<typeof signalAt>,
-    high?: number,
+    seen?: Seen,
   ): boolean => {
     if (!touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return false;
     readTapped(tap.at, target, (ground, feature) => {
@@ -4729,7 +4736,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         return;
       }
       touches!.add(
-        reaction.touches.map((one) => (one.layer === 'over' ? { ...one, high } : one)),
+        reaction.touches.map((one) => (one.layer === 'over' ? { ...one, high: seen?.high } : one)),
         at,
       );
       if (ground.kind === 'crown') fireflies?.scatter({ at: tap.at, radius: 2 }, at);
@@ -4882,7 +4889,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             const lit = tap.crowd || tap.folklore ? undefined : light;
             // What is drawn there says whether it is the light's.
             const open = { ...tap, signal: undefined };
-            if ((placed && !lit) || !tapGround(open, target, standing, lamp, lit, seen?.high))
+            if ((placed && !lit) || !tapGround(open, target, standing, lamp, lit, seen))
               taps.add(tap);
             return;
           }
@@ -4939,9 +4946,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     setTilt(choice) {
       if (tilt === choice) return;
       tilt = choice;
-      // Names move with their roofs, and are placed with the cells.
-      cellsFor = null;
-      cellDirty = drawDirty = true;
+      placeNames();
     },
     setCamera(partial, opts) {
       if (opts?.animate) {

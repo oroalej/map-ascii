@@ -283,8 +283,9 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_glyphs: targets.glyphTex,
     u_stamps: sheetOf(gl, programs),
     u_look: looksOf(theme.map.tables.colors),
-    ...(shown && { ...tiltUniforms(targets, frame), u_awnings: theme.uniforms.awnings }),
+    ...(shown && tiltUniforms(targets, frame)),
     u_roofs: theme.uniforms.roofs,
+    u_awnings: theme.uniforms.awnings,
     u_sun: sunward(frame.sun),
     u_air: airOf(frame.daylight),
     u_night: nightAt(frame.daylight),
@@ -315,7 +316,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   gl.useProgram(wall.program);
   setChangedUniforms(
     wall,
-    { ...shared, u_slots: frame.slots, u_sizes: sizes, u_awnings: theme.uniforms.awnings },
+    { ...shared, u_slots: frame.slots, u_sizes: sizes },
     programs.fullUniforms,
   );
   // The domes, then the walls round them, then what stands at the buildings' middles.

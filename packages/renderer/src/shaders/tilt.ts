@@ -28,10 +28,11 @@ ivec2 liftAt(vec2 foot, float high) {
 /** What each character shows, from drawings/tilt.ts, where `u_tilt` says that anything leans. */
 export const leaningGlsl = /* glsl */ `
 uniform sampler2D u_shown;     // how far off what is seen stands, and how high; and what it is
-struct Seen { ivec2 by; float high; int what; int turn; bool leaves; };
+struct Seen { ivec2 by; float high; int what; int turn; bool leaves; }; // the first two of a building
 Seen seenIn(ivec2 slot) {
   ivec4 at = ivec4(texelFetch(u_shown, clamp(slot, ivec2(0), textureSize(u_shown, 0) - 1), 0) * 255.0 + 0.5);
-  return Seen(at.xy - 128, float(at.z) / ${HIGH}.0, at.w & 3, at.w >> 2 & ${SHOWN.turns - 1}, at.w >= ${SHOWN.leaves});
+  bool built = (at.w & 3) != ${Shown.ground};
+  return Seen(built ? at.xy - 128 : ivec2(0), built ? float(at.z) / ${HIGH}.0 : 0.0, at.w & 3, at.w >> 2 & ${SHOWN.turns - 1}, at.w >= ${SHOWN.leaves});
 }
 // Whether a building leans over what is so high there.
 bool behindHouse(ivec2 slot, float high) {

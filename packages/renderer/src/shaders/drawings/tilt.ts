@@ -42,14 +42,13 @@ void main() {
   int steps = min(int(ceil(2.0 * max(out_.x, out_.y) * leanOf(${TILT.tallest}.0))), ${STEPS});
   float each = steps > 0 ? ${TILT.tallest}.0 / float(steps) : 0.0;
   int what = ${Shown.ground};
-  float seen = 0.0, turn = 0.0;
-  bool leaves = false;
+  float seen = 0.0, turn = 0.0, leaves = 0.0;
   ivec2 by = ivec2(0);
   for (int i = steps; i >= 0 && what == ${Shown.ground}; i--) {
     float eye = float(i) * each, below = i > 0 ? eye - each : -1.0;
     vec2 at = from(mid, eye);
     float crown = crownAt(at);
-    if (crown > below && crown > 0.0 && (crown <= eye || i == steps) && crownAt(from(mid, crown)) > 0.0) leaves = true;
+    if (crown > below && crown > 0.0 && (crown <= eye || i == steps) && crownAt(from(mid, crown)) > 0.0) leaves = max(leaves, crown);
     float high = highAt(subOf(at));
     if (high <= max(below, 0.0)) continue;
     if (stands(from(mid, high), high)) {
@@ -63,7 +62,12 @@ void main() {
       turn = turnOf(at, high);
     }
   }
-  int code = what | int(turn * ${SHOWN.turns}.0 + 0.5) % ${SHOWN.turns} << 2 | (leaves ? ${SHOWN.leaves} : 0);
+  // Of leaves over the ground, where their tree stands, for the pointer (tilt-read.ts).
+  if (what == ${Shown.ground} && leaves > 0.0) {
+    seen = min(leaves, ${TILT.tallest}.0);
+    by = riseAt(mid, leaves);
+  }
+  int code = what | int(turn * ${SHOWN.turns}.0 + 0.5) % ${SHOWN.turns} << 2 | (leaves > 0.0 ? ${SHOWN.leaves} : 0);
   o_pick = vec4(vec2(by + 128), floor(seen * ${HIGH}.0 + 0.5), code) / 255.0;
 }
 `;

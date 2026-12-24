@@ -8,6 +8,7 @@ import { Stuff, STUFFS } from './characters';
 import { classId, MAX_CLASSES } from './classes';
 import { cloudUniforms } from './drawings/clouds';
 import { drawingUniforms, Marked, type DrawingFrame } from './drawings/frame';
+import { tiltUniforms } from './drawings/tilt';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { optionalProgram } from './optional-programs';
@@ -104,6 +105,7 @@ export function drawScene(
       {
         ...drawingUniforms(targets, frame),
         ...cloudUniforms(frame),
+        ...tiltUniforms(targets, frame),
         u_marks: sheet.marks,
         u_rules: sheet.rules,
         u_hearts: sheet.hearts,

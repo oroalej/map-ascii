@@ -125,6 +125,8 @@ export function attachUrlSync() {
     } finally {
       fromHistory = false;
     }
+    // The tilt stays as it is, and the address says so.
+    if ((params.tilt ?? 0) !== useTiltStore.getState().choice) replaceSoon();
   };
   window.addEventListener('popstate', onPopState);
 

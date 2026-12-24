@@ -71,7 +71,7 @@ describe('what is seen where buildings lean', () => {
     const texels = new Uint8Array(8 * 4 * 4).fill(128).map((of, i) => (i % 4 < 2 ? of : 0));
     texels.set([130, 127, 60, Shown.roof], (1 * 8 + 5) * 4);
     texels.set([129, 128, 20, Shown.wall | (9 << 2)], (1 * 8 + 4) * 4);
-    texels.set([128, 128, 0, SHOWN.leaves], 0);
+    texels.set([128, 129, 18, SHOWN.leaves], 0);
     return texels;
   };
   type Request = Parameters<Readback['request']>;
@@ -93,7 +93,7 @@ describe('what is seen where buildings lean', () => {
   it('gives the place a roof or a wall stands on, and the point itself on the ground', () => {
     const { seen, asked, read, answer } = reader();
     expect(seen.hidden).toBeUndefined();
-    seen.drew(grid(), near, tilt, 1);
+    seen.drew({} as Programs, grid(), near, tilt, 1);
     read(0);
     expect(asked[0]!.slice(0, 3)).toEqual([
       texture.framebuffer,
@@ -107,6 +107,8 @@ describe('what is seen where buildings lean', () => {
     const open = [px(2, 2)[0] + 0.7, px(2, 2)[1] - 2] as const;
     expect(seen.at(open)).toMatchObject({ foot: open, high: 0 });
     expect(seen.at([500, 10])).toBeUndefined();
+    // A crown stands where its trunk does.
+    expect(seen.at(px(0, 0))).toEqual({ built: false, leaves: true, foot: px(0, -1), high: 3 });
     expect([px(5, 1), px(4, 1), px(0, 0), open].map(seen.hidden!)).toEqual([
       true,
       true,
@@ -117,11 +119,11 @@ describe('what is seen where buildings lean', () => {
 
   it('finds a roof where a pan has moved it before the next read', () => {
     const { seen, asked, read, answer } = reader();
-    seen.drew(grid(), near, tilt, 1);
+    seen.drew({} as Programs, grid(), near, tilt, 1);
     read(0);
     answer(picture());
     // Two characters and 3 px to the right.
-    seen.drew(grid([102, 200], [7, 6]), near, tilt, 1);
+    seen.drew({} as Programs, grid([102, 200], [7, 6]), near, tilt, 1);
     expect(seen.at([px(3, 1)[0] - 1.5, px(3, 1)[1]])).toMatchObject({ built: true });
     expect(seen.at(px(5, 1))).toMatchObject({ built: false });
     // Past its edge nothing is known.
@@ -131,15 +133,21 @@ describe('what is seen where buildings lean', () => {
     read(250);
     expect(asked).toHaveLength(1);
     // The characters of another zoom are other places.
-    seen.drew(grid(), { ...near, camera: { ...near.camera, zoom: 18.9 } }, tilt, 1);
+    seen.drew({} as Programs, grid(), { ...near, camera: { ...near.camera, zoom: 18.9 } }, tilt, 1);
     expect(seen.at(px(5, 1))).toBeUndefined();
     expect(seen.hidden).toBeUndefined();
+    // Not while it still goes on, but as soon as it rests.
+    read(260);
+    expect(asked).toHaveLength(1);
+    seen.drew({} as Programs, grid(), { ...near, camera: { ...near.camera, zoom: 18.9 } }, tilt, 1);
+    read(270);
+    expect(asked).toHaveLength(2);
   });
 
   it('reads again after a change or a dropped read, and otherwise not', () => {
     const { seen, asked, read, answer } = reader();
     texture.there = false;
-    seen.drew(grid(), near, tilt, 1);
+    seen.drew({} as Programs, grid(), near, tilt, 1);
     read(0);
     expect(asked).toHaveLength(0);
     texture.there = true;
@@ -147,19 +155,39 @@ describe('what is seen where buildings lean', () => {
     answer();
     read(300);
     answer(picture());
-    seen.drew(grid(), near, tilt, 1);
+    seen.drew({} as Programs, grid(), near, tilt, 1);
     read(600);
     expect(asked).toHaveLength(0);
-    seen.drew(grid(), near, tilt, 2);
+    seen.drew({} as Programs, grid(), near, tilt, 2);
     read(900);
     expect(asked).toHaveLength(1);
   });
 
+  it('moves the names of buildings only, and only once the map is drawn leaning', () => {
+    const { seen } = reader();
+    const of: Record<number, object> = {
+      1: { class: 'building_commercial', height: 9 },
+      2: { class: 'building' },
+      3: { class: 'park', height: 9 },
+    };
+    const lift = () => seen.nameLift(tilt, (id) => of[id] as never);
+    texture.there = false;
+    seen.drew({} as Programs, grid(), near, tilt, 1);
+    expect(lift()).toBeUndefined();
+    texture.there = true;
+    seen.drew({} as Programs, grid(), near, tilt, 1);
+    expect([1, 2, 3, 4].map((id) => lift()!(id, [90, 40]))).toEqual([
+      liftOf(tilt, [90, 40], 9),
+      ...[undefined, undefined, undefined],
+    ]);
+    expect(seen.nameLift(undefined, () => undefined)).toBeUndefined();
+  });
+
   it('knows nothing once nothing leans, whatever still arrives', () => {
     const { seen, asked, read, answer } = reader();
-    seen.drew(grid(), near, tilt, 1);
+    seen.drew({} as Programs, grid(), near, tilt, 1);
     read(0);
-    seen.drew(grid(), near, undefined, 1);
+    seen.drew({} as Programs, grid(), near, undefined, 1);
     answer(picture());
     expect(seen.at(px(5, 1))).toBeUndefined();
     expect(seen.hidden).toBeUndefined();

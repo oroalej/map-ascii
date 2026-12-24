@@ -168,7 +168,10 @@ vi.mock('./scene', async (load) => {
   };
 });
 vi.mock('./ascii', async (load) => ({ ...(await load<object>()), asciiPass: vi.fn() }));
-vi.mock('./drawings', () => ({
+const leaning = vi.hoisted(() => ({ shown: undefined as object | undefined }));
+vi.mock('./drawings/tilt', () => ({ shownOf: () => leaning.shown }));
+vi.mock('./drawings', async () => ({
+  TiltRead: (await import('./tilt-read')).TiltRead,
   linkDrawings: () => 0,
   treesReady: () => false,
   streetsLined: () => false,
@@ -179,6 +182,7 @@ vi.mock('./drawings', () => ({
   },
   sunShade: () => 0,
   drawGround: vi.fn(),
+  leaning: (_programs: unknown, frame: object) => frame,
   drawMoving: vi.fn(),
 }));
 // Without a program for them, as while they compile: a case that has one draws the streets' strips.
@@ -4656,7 +4660,7 @@ describe('label focus in the renderer frame', () => {
     expect(vi.mocked(overlayPass).mock.results.at(-1)?.value).toHaveLength(1);
   });
 
-  it('moves the name of a building with its roof as soon as the map is tilted, and back', () => {
+  it('moves the name of a building with its roof, once that leans, and back', async () => {
     labelFixture.built = 7;
     const { loaded } = labelFixture;
     const labels = loaded!.labels.map((label) => ({ ...label, lng: 0.0004, lat: 0.0001 }));
@@ -4666,9 +4670,20 @@ describe('label focus in the renderer frame', () => {
         vi.mocked(overlayPass).mock.lastCall![5].map(({ id, col, row }) => [id, [col, row]]),
       );
     draw(10);
+    await vi.dynamicImportSettled();
+    draw(15);
     const flat = places();
+    /** Draws the ground, whose roofs lean only once all that takes has linked. */
+    const ground = () =>
+      vi.mocked(asciiPass).mock.lastCall![4].drawGround!({ box: [5, 9], slots: [4, 4], base: [0, 0], offset: [0, 0] } as never); // prettier-ignore
     atlas.setTilt(30);
     draw(20);
+    ground();
+    draw(25);
+    expect(places()).toEqual(flat);
+    leaning.shown = { framebuffer: 'shown' };
+    ground();
+    draw(28);
     const { 7: roof, ...others } = places();
     expect(others).toEqual({ 1: flat[1], 9: flat[9] });
     expect(roof![0]).toBeGreaterThan(flat[7]![0]!);
@@ -4676,6 +4691,7 @@ describe('label focus in the renderer frame', () => {
     draw(30);
     expect(places()).toEqual(flat);
     labelFixture.built = 0;
+    leaning.shown = undefined;
   });
 
   it('keeps the accessible list unchanged through focus and pans while layout priorities change', () => {

@@ -7,7 +7,7 @@
  */
 import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
-import { drawMoving as drawMovers, layMoving, linkAgents } from './drawings/agents';
+import { layMoving, linkAgents } from './drawings/agents';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawFog } from './drawings/fog';
 import { Marked, type Drawing, type DrawingFrame } from './drawings/frame';
@@ -43,7 +43,7 @@ import type { Programs } from './gpu-context';
 import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
-export { printMoving } from './drawings/agents';
+export { drawMoving, printMoving } from './drawings/agents';
 export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
@@ -90,8 +90,11 @@ export const drawGround: Drawing = (gl, programs, targets, given) => {
   gl.disable(gl.STENCIL_TEST);
 };
 
-/** The frame with what the ground last drawn shows, which may be an earlier frame's (ascii.ts). */
-const leaning = (programs: Programs, frame: DrawingFrame): DrawingFrame => ({
+/**
+ * The frame with what the ground last drawn shows, which may be an earlier frame's (ascii.ts), for
+ * `drawMoving` and the scenes.
+ */
+export const leaning = (programs: Programs, frame: DrawingFrame): DrawingFrame => ({
   ...frame,
   shown: frame.tilt && shownOf(programs)?.texture,
 });
@@ -102,9 +105,6 @@ export const shadeGround: typeof shadeCharacters = (gl, programs, targets, given
   layMoving(gl, programs, targets, frame);
   return shadeCharacters(gl, programs, targets, frame, ...rest);
 };
-
-export const drawMoving: Drawing = (gl, programs, targets, frame) =>
-  drawMovers(gl, programs, targets, leaning(programs, frame));
 
 /**
  * What there is to link, in the order it should come onto the map. Loose leaves ask for theirs once

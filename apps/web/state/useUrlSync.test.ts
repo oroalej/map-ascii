@@ -161,3 +161,10 @@ it('leaves the life of the map alone on Back and Forward, but for another month'
   expect(heard).toHaveBeenCalledTimes(2);
   off();
 });
+
+it('keeps the tilt through Back and Forward, and says so in the address', () => {
+  history('lat=1&lng=2&z=15&tilt=30');
+  expect(useTiltStore.getState().choice).toBe(0);
+  vi.advanceTimersByTime(250);
+  expect(window.location.search).not.toContain('tilt');
+});
