@@ -19,7 +19,7 @@ export function traitShare(trait: number, k: number): number {
 }
 
 /** Turn a unit heading toward (`dx`, `dy`) by at most `limit` radians. */
-function turnToward(g: Gatherer, dx: number, dy: number, limit: number) {
+export function turnToward(g: Gatherer, dx: number, dy: number, limit: number) {
   const angle = Math.atan2(g.hx * dy - g.hy * dx, g.hx * dx + g.hy * dy);
   const by = Math.max(-limit, Math.min(limit, angle));
   const c = Math.cos(by),

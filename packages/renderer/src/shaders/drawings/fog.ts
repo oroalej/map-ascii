@@ -5,8 +5,8 @@
  */
 import { FOG_BANKS, LOW, LOW_RING, mistGlsl } from '../../life/mist';
 import { skyNoiseGlsl } from '../../life/sky';
-import { float } from '../ascii';
 import { drawingGlsl, letters } from '../drawings';
+import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { BAND, Ground, hungGlsl, placeGlsl } from './streets';
 

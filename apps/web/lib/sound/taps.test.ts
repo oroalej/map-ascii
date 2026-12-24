@@ -10,7 +10,13 @@ const agent = (over: Partial<SoundingAgent>): SoundingAgent => ({ kind: 'person'
 const click = (over: Partial<SoundingAgent>, rain = 0) =>
   answer(
     { kind: 'agent', agent: agent(over), ...at },
-    { bellRingers: new Set(['ice']) },
+    {
+      bellRingers: new Set(['ice']),
+      shouts: new Map([
+        ['ice', 'a'],
+        ['broth', 'he-yo'],
+      ]),
+    },
     { rain },
   )[0]?.name;
 /** What is heard of someone who took the click like this. */
@@ -39,7 +45,7 @@ it('gives every moving vehicle a horn or bell of its own, and parked ones none',
 
 it('answers as whoever was clicked', () => {
   const look = { figure: 'child', paint: 0, lateral: 0, back: 0, flap: 0 } as const;
-  const peddler = (id: string, prop: 'box-cart' | 'chest-tray') => ({
+  const peddler = (id: string, prop: 'box-cart' | 'chest-tray' | 'pole-buckets') => ({
     peddler: { id, label: id, prop, parasol: 0, lamp: 0 },
   });
   expect(click({ kind: 'dog' })).toBe('bark');
@@ -50,7 +56,16 @@ it('answers as whoever was clicked', () => {
   expect(click({ vehicle: 'cart' })).toBe('coins');
   expect(click({ vehicle: 'cart' }, 1)).toBeUndefined();
   expect(click(peddler('ice', 'box-cart'))).toBe('vendorBell');
+  // Two or three swings of their own bell: always the same.
+  for (const inspectionId of [6, 7]) {
+    const rings = { kind: 'agent', agent: agent({ ...peddler('ice', 'box-cart'), inspectionId }), ...at } as const; // prettier-ignore
+    expect(answer(rings, { bellRingers: new Set(['ice']) })).toEqual([
+      { name: 'vendorBell', who: inspectionId - 4 },
+    ]);
+  }
   expect(click(peddler('smokes', 'chest-tray'))).toBe('takatak');
+  expect(click(peddler('broth', 'pole-buckets'))).toBe('shout');
+  expect(click(peddler('rags', 'pole-buckets'))).toBe('greeting');
   expect(click({ kind: 'boat', vehicle: 'banca' })).toBe('splash');
   expect(click({ prop: 'ball' })).toBeUndefined();
   const child: Interaction = { kind: 'agent', agent: agent({ people: [look] }), ...at };
@@ -225,6 +240,55 @@ it('switches a streetlight, and a block with its neighbors, but nothing in the p
     expect([lamp(on, true), outage(on, true, true)]).toEqual([[], []]);
 });
 
+it('presses a traffic light: its relay follows, unless it is still clearing or breaks', () => {
+  const press = (went: 'changed' | 'busy' | 'broke' | 'dead' | 'mended', past = false) =>
+    answer({ kind: 'signal', went, ...at }, {}, { past });
+  const [button, relay] = press('changed');
+  expect([button!.name, relay!.name]).toEqual(['button', 'relay']);
+  expect(relay!.after).toBeGreaterThan(0.3);
+  expect(names(press('busy'))).toEqual(['button']);
+  expect(press('busy')[0]!.gain).toBeLessThan(button!.gain ?? 1);
+  // A dead button doesn't beep.
+  expect(names(press('broke'))).toEqual(['falter']);
+  expect(press('dead')).toEqual([]);
+  expect(names(press('mended'))).toEqual(['relay', 'hum']);
+  expect(press('mended')[1]!.gain).toBeLessThan(1);
+  expect(press('changed', true)).toEqual([]);
+});
+
+it('clicks the flashlight on and off, each in its own way, in any year', () => {
+  const flick = (on: boolean, past = false) =>
+    answer({ kind: 'flashlight', on, ...at }, {}, { past });
+  const [on, off] = [flick(true), flick(false)];
+  expect([names(on), names(off)]).toEqual([['torch'], ['torch']]);
+  expect(on[0]!.who).not.toBe(off[0]!.who);
+  expect(flick(true, true)).toEqual(on);
+});
+
+it('has a clicked kite flap, not greet', () => {
+  expect(names(poke({ kite: { pull: 1 } }, 0, 'wave'))).toEqual(['wingsBroad']);
+  // Up in the air it flies a loop, also for a click on the child, who greets as well.
+  const loops = (over: Partial<SoundingAgent>, loops = 0) =>
+    answer({ kind: 'agent', agent: agent(over), reply: { mood: 'wave', temper: 0, loops }, ...at }); // prettier-ignore
+  expect(loops({ kite: { pull: 1 } })).toEqual([{ name: 'kiteLoop' }]);
+  expect(names(loops({}))).toEqual(['greeting', 'kiteLoop']);
+  // A click on its string counts, and one more waits for the loop before.
+  expect(loops({ line: { points: [], paints: [] } }, 1.5)).toEqual([
+    { name: 'kiteLoop', after: 1.5 },
+  ]);
+});
+
+it('has a cat wonder at the light, and no other cat', () => {
+  const mood = (kind: 'cat' | 'dog' | 'person', mood: EmojiMood, rest?: SoundingAgent['rest']) =>
+    moodSound(agent({ kind, emoji: { id: 'm', subject: 'cat', mood }, ...(rest && { rest }) }))
+      ?.name;
+  for (const caught of ['hop', 'stare'] as const) expect(mood('cat', 'scared', caught)).toBe('mrr');
+  expect(mood('cat', 'scared')).toBe('meow');
+  expect(mood('person', 'scared')).toBeUndefined();
+  for (const quiet of ['happy', 'sleepy', 'angry', 'sideeye', 'love', 'hot', 'dizzy'] as const)
+    expect(mood('cat', quiet)).toBeUndefined();
+});
+
 it('sounds only the bubbles that make a noise', () => {
   const mood = (over: Partial<SoundingAgent>, mood: string) =>
     moodSound(agent({ ...over, emoji: { id: 'm', subject: 'driver', mood: mood as never } }))?.name;
@@ -270,4 +334,34 @@ it('hears whoever is petted, picked up and set down, lower the heavier they are'
   const [plop, ...more] = hear('land', {}, true);
   expect([plop!.name, more]).toEqual(['plop', []]);
   expect(plop!.after).toBeGreaterThan(0);
+});
+
+it('has the clicked rooster crow, and each that answers from its own place', () => {
+  const answers = [
+    { seed: 8, lng: 0.001, lat: 0, after: 1.2 },
+    { seed: 9, lng: 0, lat: 0.002, after: 2.5 },
+  ];
+  const crow = { kind: 'crow', seed: 7, answers, ...at } as const;
+  const [own, ...others] = answer({ ...crow, who: 'rooster', after: 0 });
+  expect(own).toEqual({ name: 'rooster', after: 0, who: 7 });
+  expect(names(others)).toEqual(['rooster', 'rooster']);
+  expect(others.map(({ who, after, from }) => ({ seed: who, ...from, after }))).toEqual(answers);
+  // The one at hand is the loudest.
+  for (const { gain } of others) expect(gain).toBeLessThan(1);
+  const heard = (who: 'rooster' | 'hen' | 'chick', after?: number) =>
+    names(answer({ ...crow, who, answers: [], ...(after !== undefined && { after }) }));
+  expect(heard('hen', 0.7)).toEqual(['cluck', 'rooster']);
+  expect(heard('chick', 0.7)).toEqual(['peep', 'rooster']);
+  // She is proud of an egg.
+  expect(names(answer({ ...crow, who: 'hen', laid: true, answers: [] }))).toEqual(['cackle']);
+  // They need a rest.
+  expect([heard('rooster'), heard('hen')]).toEqual([['cluck'], ['cluck']]);
+});
+
+it('hears whom the crowing wakes as they look out', () => {
+  const woken = (mood: EmojiMood) =>
+    answer({ kind: 'crow', who: 'rooster', seed: 7, after: 0, answers: [], woken: { mood, comes: 0.4 }, ...at }).slice(1); // prettier-ignore
+  expect(woken('sleepy')).toEqual([{ name: 'yawn', rate: 0.6, after: 0.4, who: 7, by: 'yard/7' }]);
+  expect(names(woken('angry'))).toEqual(['grumble']);
+  expect(woken('angry')[0]!.after).toBe(0.4);
 });

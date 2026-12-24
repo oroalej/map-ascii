@@ -23,7 +23,7 @@ import {
 const TAU = 2 * Math.PI;
 
 /** The two resonances that make each vowel, in Hz, in a grown man's mouth. */
-const VOWELS = {
+export const VOWELS = {
   a: [740, 1200],
   e: [530, 1840],
   i: [320, 2250],
@@ -49,6 +49,18 @@ interface Speaker {
 
 /** A mouth that suits a voice of this pitch: a child's, a woman's or a man's. */
 const mouthOf = (pitch: number) => (pitch > 300 ? 1.32 : pitch > 165 ? 1.17 : 1);
+
+/** No throat holds a note still: it trembles about five times a second and drifts. */
+export function tremble(rand: Rand, seconds: number, melody: Curve): number[] {
+  const steps = Math.ceil(seconds * 28);
+  const phase = TAU * rand();
+  const live: number[] = [];
+  for (let k = 0; k <= steps; k++) {
+    const waver = 0.012 * Math.sin((TAU * 5.3 * seconds * k) / steps + phase);
+    live.push(k / steps, at(melody, k / steps) * (1 + waver + 0.02 * (rand() - 0.5)));
+  }
+  return live;
+}
 
 /** One phrase as a clip of its own: wordless syllables, closed off by lips and tongue. */
 export function say(
@@ -84,14 +96,7 @@ export function say(
     t += d;
   }
   amp.push(1, 0);
-  // No throat holds a note still: it trembles about five times a second and drifts.
-  const steps = Math.ceil(seconds * 28);
-  const phase = TAU * rand();
-  const live: number[] = [];
-  for (let k = 0; k <= steps; k++) {
-    const waver = 0.012 * Math.sin((TAU * 5.3 * seconds * k) / steps + phase);
-    live.push(k / steps, at(melody, k / steps) * (1 + waver + 0.02 * (rand() - 0.5)));
-  }
+  const live = tremble(rand, seconds, melody);
   voice(out, 0, seconds, rand, {
     pitch: live,
     amp,

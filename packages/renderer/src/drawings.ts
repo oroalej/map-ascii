@@ -9,7 +9,7 @@ import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
 import { linkAgents } from './drawings/agents';
 import { drawFog } from './drawings/fog';
-import type { Drawing } from './drawings/frame';
+import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
 import {
@@ -60,7 +60,7 @@ const GROUND: readonly Drawing[] = [
 export const drawGround: Drawing = (gl, programs, targets, frame) => {
   for (const draw of GROUND) draw(gl, programs, targets, frame);
   gl.enable(gl.STENCIL_TEST);
-  gl.stencilFunc(gl.ALWAYS, 1, 1);
+  gl.stencilFunc(gl.ALWAYS, Marked.trees, Marked.trees);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);

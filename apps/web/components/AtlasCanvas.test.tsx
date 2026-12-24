@@ -2,6 +2,7 @@ import type { CityMeta } from '@atlas/shared';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
+import { useFlashlightStore } from '@/state/flashlight';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { useUiStore } from '@/state/ui';
 import { AtlasCanvas } from './AtlasCanvas';
@@ -104,6 +105,7 @@ it.each([
       destroy: vi.fn(),
       setQuality: vi.fn(),
       setSpeech: vi.fn(),
+      setFlashlight: vi.fn(),
       setLife: vi.fn(),
       setReducedMotion: vi.fn(),
     };
@@ -117,6 +119,7 @@ it.each([
       detachUrlSync = attachUrlSync();
     }
     window.localStorage.setItem('atlas.quality.tier', '2');
+    window.localStorage.setItem('atlas.flashlight', 'false');
     const container = document.createElement('div'),
       root = createRoot(container);
     document.body.append(container);
@@ -143,8 +146,12 @@ it.each([
       expect(mock.createAtlas.mock.calls[0]![1]).toMatchObject({
         tilesVersion: '1234abcd',
         qualityTier: 2,
+        flashlight: false,
       });
       expect(mock.createAtlas).toHaveBeenCalledTimes(1);
+      act(() => useFlashlightStore.setState({ enabled: true }));
+      expect(atlas.setFlashlight.mock.calls).toEqual([[true]]);
+      expect(window.localStorage.getItem('atlas.flashlight')).toBe('true');
       const element = container.querySelector('canvas')!;
       expect(element.dataset.detail).toBeUndefined();
       handlers.get('detailready')!();

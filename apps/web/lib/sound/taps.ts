@@ -1,6 +1,7 @@
 import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
-import type { RuntimeLifeSounds } from '@atlas/shared';
+import type { EmojiMood, RuntimeLifeSounds } from '@atlas/shared';
 import { castOf, numberOf } from './bells';
+import { crowed } from './chickens';
 import { cheerOf } from './events';
 import type { LocalSounds } from './mix';
 import type { ShotName } from './synth';
@@ -8,6 +9,8 @@ import type { ShotName } from './synth';
 /** A sound that answers a click, and how fast to play it: faster is higher and smaller. */
 export type Answer = {
   name: ShotName;
+  /** The syllables of a `shout`. */
+  words?: string;
   rate?: number;
   /** How loud, beside the usual 1. */
   gain?: number;
@@ -17,6 +20,10 @@ export type Answer = {
   seconds?: number;
   /** Whose voice it is, if not that of whoever was clicked: always the same take at the same pitch. */
   who?: number;
+  /** Whose answer it is, if not that of whoever was clicked: only their own next one ends it. */
+  by?: string;
+  /** Where it comes from, if not from what was clicked: then it is heard as from so far off. */
+  from?: { lng: number; lat: number };
 };
 /** A sound as it is played at some temper, in one or more parts. */
 type Way = readonly Omit<Answer, 'name'>[];
@@ -57,10 +64,12 @@ const PLACES: Record<
     | 'lift'
     | 'land'
     | 'gust'
+    | 'signal'
+    | 'flashlight'
+    | 'crow'
   >,
   Answer
 > = {
-  signal: { name: 'button' },
   carnival: { name: 'rideBell' },
   candle: { name: 'flame' },
   firework: { name: 'launch' },
@@ -127,15 +136,43 @@ export function voiceOf(agent: SoundingAgent): Answer | undefined {
   if (kind === 'vehicle') return vehicle && HORNS[vehicle];
 }
 
+/** What a street vendor calls with: a few swings of their own bell, or the words of the pack. */
+export function calledOut(
+  { peddler, inspectionId = 0 }: SoundingAgent,
+  { bellRingers, shouts }: LocalSounds,
+): Answer | undefined {
+  if (bellRingers?.has(peddler!.id)) return { name: 'vendorBell', who: 2 + (inspectionId & 1) };
+  const words = shouts?.get(peddler!.id);
+  return words ? { name: 'shout', words } : undefined;
+}
+
+/** What whoever comes to a window has to say, `after` so many s. */
+function atWindow(mood: EmojiMood, temper: number, after: number, who: number): Answer[] {
+  // A dog's yawn, slowed down, is a sleepy neighbor's.
+  const said: Answer[] = temper
+    ? inTemper({ name: 'grumble' }, GRUMBLES, temper)
+    : [mood === 'sleepy' || mood === 'yawn' ? { name: 'yawn', rate: 0.6 } : { name: 'greeting' }];
+  return said.map((sound) => ({ ...sound, after, who }));
+}
+
 /** What answers a click, if anything on the map did: one sound, or several in turn. */
 export function answer(
   tap: Interaction,
-  { bellRingers }: LocalSounds = {},
+  local: LocalSounds = {},
   { rain, event, past }: Partial<Pick<Surroundings, 'rain' | 'event' | 'past'>> = {},
 ): Answer[] {
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
   if (tap.kind === 'tree') return [];
+  if (tap.kind === 'signal') return past ? [] : signalOf(tap.went);
+  if (tap.kind === 'flashlight') return [{ name: 'torch', who: tap.on ? 0 : 1 }];
+  if (tap.kind === 'crow') {
+    const { woken, seed } = tap;
+    const said = woken
+      ? atWindow(woken.mood, woken.mood === 'angry' ? 2 : 0, woken.comes, seed)
+      : [];
+    return [...crowed(tap), ...said.map((sound) => ({ ...sound, by: `yard/${seed}` }))];
+  }
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;
@@ -155,21 +192,22 @@ export function answer(
     if (!visitor) return [{ name: 'knock' }];
     const { mood, temper, comes } = visitor;
     const who = numberOf(buildingOf(feature));
-    // A dog's yawn, slowed down, is a sleepy neighbor's.
-    const woken: Answer[] = temper
-      ? inTemper({ name: 'grumble' }, GRUMBLES, temper)
-      : [mood === 'sleepy' || mood === 'yawn' ? { name: 'yawn', rate: 0.6 } : { name: 'greeting' }];
     return [
       // They come sooner each time, which ends the knocking.
       { name: 'knock', ...(temper > 0 && { who: QUICK, seconds: comes }) },
-      ...woken.map((sound) => ({ ...sound, after: comes, who })),
+      ...atWindow(mood, temper, comes, who),
     ];
   }
   if (tap.kind === 'pet' || tap.kind === 'lift' || tap.kind === 'land') return handled(tap);
   if (tap.kind !== 'agent') return [PLACES[tap.kind]];
   const { agent, reply } = tap;
   const { kind, vehicle, peddler } = agent;
-  if (agent.line || (agent.prop && agent.prop !== 'event')) return [];
+  // A kite flaps, as slowly as a large bird, unless it flies a loop for it.
+  const { loops } = reply ?? {};
+  const loop: Answer[] =
+    loops === undefined ? [] : [{ name: 'kiteLoop', ...(loops && { after: loops }) }];
+  if (agent.kite) return loop.length ? loop : [{ name: 'wingsBroad', rate: 0.75, gain: 0.5 }];
+  if (agent.line || (agent.prop && agent.prop !== 'event')) return loop;
   if (kind === 'boat' && vehicle === 'motorboat' && !agent.event)
     return inTemper({ name: 'carHorn', rate: 0.8 }, HONKS, reply?.temper);
   if (kind !== 'person' && kind !== 'boat' && vehicle !== 'cart') return callOf(tap);
@@ -188,11 +226,12 @@ export function answer(
     return [kind === 'boat' ? { name: 'haul' } : { name: 'greeting', rate, gain: 0.7 }];
   if (kind === 'boat') return [{ name: 'splash' }];
   if (peddler) {
-    if (bellRingers?.has(peddler.id)) return [{ name: 'vendorBell' }];
+    const call = calledOut(agent, local);
+    if (call) return [call];
     if (peddler.prop === 'chest-tray') return [{ name: 'takatak' }];
     if (peddler.prop === 'fry-cart' || peddler.prop === 'flatbed-cart') return sale;
   }
-  return [{ name: 'greeting', rate }];
+  return [{ name: 'greeting', rate }, ...loop];
 }
 
 /** What is heard of whoever is petted, picked up or set down; a cat's purr goes on by itself (mix.ts). */
@@ -220,6 +259,23 @@ function powerOf(tap: Extract<Interaction, { kind: 'lamp' | 'outage' }>): Answer
   return [{ name: tap.on ? 'clunk' : 'hum' }, ...(tap.crowd ? [voices] : [])];
 }
 
+/** A traffic light that is pressed, and what its controller makes of it (life/signals.ts). */
+function signalOf(went: Extract<Interaction, { kind: 'signal' }>['went']): Answer[] {
+  switch (went) {
+    case 'changed':
+      return [{ name: 'button' }, { name: 'relay', after: 0.45 }];
+    case 'busy':
+      return [{ name: 'button', gain: 0.7 }];
+    // Its button is dead at once, and stays so.
+    case 'broke':
+      return [{ name: 'falter' }];
+    case 'dead':
+      return [];
+    case 'mended':
+      return [{ name: 'relay' }, { name: 'hum', rate: 1.3, gain: 0.5, after: 0.08 }];
+  }
+}
+
 /** How a vehicle, a train or an animal answers, by how it took the click. */
 function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answer[] {
   const { kind, vehicle } = agent;
@@ -241,6 +297,8 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
 /** What is heard when a mood shows over an agent's head (its bubble), clicked or not. */
 export function moodSound(agent: SoundingAgent): Answer | undefined {
   const mood = agent.emoji?.mood;
+  // The visitor's flashlight has found it, and it wonders.
+  if (mood === 'scared' && (agent.rest === 'hop' || agent.rest === 'stare')) return { name: 'mrr' };
   if (mood === 'honk' || mood === 'bark' || (mood === 'scared' && agent.kind === 'cat'))
     return voiceOf(agent);
 }

@@ -15,6 +15,7 @@ import {
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
 import { prepareMemorialSites } from './life/seasonal-candles';
 import { packAreas } from './life/areas';
+import { placeChickens } from './life/chicken-yards';
 import { createEraTiles, type EraTiles } from './history/era';
 
 // The package compiles with the DOM lib, where `self` is a Window; this file runs in a worker.
@@ -30,6 +31,7 @@ let fireworksActive = false;
 let memorials = false;
 let folklore = false;
 let harvest = false;
+let roosters = false;
 let rivers = false;
 let eras: EraTiles | undefined;
 const registry = createIdRegistry();
@@ -40,6 +42,7 @@ async function handle(request: WorkerRequest) {
     memorials = request.memorials === true;
     folklore = request.folklore === true;
     harvest = request.harvest === true;
+    roosters = request.roosters === true;
     fireworksActive = fireworks && request.fireworksActive === true;
     archive = new PMTiles(archiveSource(request.url));
     const h = await archive.getHeader();
@@ -106,6 +109,7 @@ async function handle(request: WorkerRequest) {
     rivers,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
+  if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);
   packAreas(geometry.life);
   const decodeMs = performance.now() - start;
   scope.postMessage(

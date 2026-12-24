@@ -71,7 +71,7 @@ it('transports pressed canonical signal phases equally and retains them through 
   const result = runLifeFrame(direct, input),
     remote = deliver(api.frame(input));
   expect(remote.signalOffsets).toEqual(result.signalOffsets);
-  expect(remote.tapReceipts).toEqual([{ id: 1, action: 'signal' }]);
+  expect(remote.tapReceipts).toEqual([{ id: 1, action: 'signal', went: 'changed' }]);
   expect(signalState(0, remote.signalClock, false, remote.signalOffsets).a).toBe('amber');
   input.step.taps = undefined;
   const replacement = { ...entry, key: 'replacement' };

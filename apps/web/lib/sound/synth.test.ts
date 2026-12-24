@@ -372,8 +372,84 @@ describe('synthesize', () => {
       level(sound(name), 60, from, 0.15) > level(sound(name), 118, from, 0.15);
     expect([lower('clunk', 0.35), lower('clunk', 0.75)]).toEqual([false, true]);
     expect([lower('hum', 0.05), lower('hum', 0.6)]).toEqual([true, false]);
-    for (const [name, take] of all(['ballast', 'clunk', 'hum', 'aww']))
+    for (const [name, take] of all([
+      'ballast',
+      'clunk',
+      'hum',
+      'aww',
+      'shout',
+      'scoop',
+      'mm',
+      'crack',
+    ]))
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
+  });
+
+  it('keeps relays, a flasher, a flashlight, a kite and a surprised cat soft and low', () => {
+    /** The share of its energy over 2.5 kHz, where hiss and rattle are. */
+    const top = (x: Float32Array) => {
+      const over = (y: Float32Array) => filter(y, 'high', 2500, 0.7, false);
+      const high = over(over(x.slice()));
+      return (rms(high) / rms(x)) ** 2;
+    };
+    for (const [name, take] of all([
+      'relay',
+      'falter',
+      'flasher',
+      'torch',
+      'kite',
+      'kiteLoop',
+      'mrr',
+    ])) {
+      // prettier-ignore
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `${name} ${take}`).toBeLessThan(900);
+      expect(top(x), `${name} ${take}`).toBeLessThan(0.005);
+    }
+    for (const [name, take] of all(['kite']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(400);
+  });
+
+  it('swoops once as a kite flies its loop, loudest in the dive', () => {
+    for (const [name, take] of all(['kiteLoop'])) {
+      const x = sound(name, take);
+      const part = (from: number, to: number) => rms(x.slice(from * x.length, to * x.length));
+      expect(part(0.25, 0.55), `take ${take}`).toBeGreaterThan(1.7 * part(0, 0.15));
+      expect(part(0.25, 0.55), `take ${take}`).toBeGreaterThan(1.7 * part(0.75, 1));
+    }
+  });
+
+  it('has a relay give up after two or three tries, and the hum run down', () => {
+    /** How many times it lands: a sudden rise over the 20 ms before. */
+    const lands = (x: Float32Array) => {
+      const n = Math.round(0.01 * SOUND_RATE);
+      const loud = Array.from({ length: 40 }, (_, i) => rms(x.slice(i * n, (i + 1) * n)));
+      const over = loud.map((v, i) => v > 0.12 && v > 2 * (loud[i - 1] ?? 0));
+      return over.filter((is, i) => is && !over[i - 1]).length;
+    };
+    expect([lands(sound('falter')), lands(sound('falter', 1))]).toEqual([3, 2]);
+    for (const x of sounds.get('falter')!) {
+      expect(level(x, 116, 0.4, 0.15)).toBeGreaterThan(2 * level(x, 60, 0.4, 0.15));
+      expect(level(x, 60, 0.95, 0.15)).toBeGreaterThan(level(x, 116, 0.95, 0.15));
+    }
+  });
+
+  it('tocks lower than it ticks, and turns the mrr up at its end', () => {
+    expect(pitchOfEnergy(sound('flasher', 1))).toBeLessThan(0.9 * pitchOfEnergy(sound('flasher')));
+    const [first, last] = [
+      level(sound('mrr'), 320, 0.1, 0.12),
+      level(sound('mrr'), 320, 0.3, 0.12),
+    ];
+    expect(first).toBeGreaterThan(3 * last);
+  });
+
+  it('keeps hens and chicks to round notes, without a hiss', () => {
+    for (const [name, take] of all(['cluck', 'cackle']))
+      expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
+    // Most of a chick's note is the note itself, as it falls.
+    expect(pitchOfEnergy(sound('peep'))).toBeLessThan(2600);
+    const note = (f: number) => level(sound('peep'), f, 0.14, 0.07);
+    expect(note(2200)).toBeGreaterThan(5 * note(4400));
   });
 
   it('rings the basketball at the note of the air inside it', () => {

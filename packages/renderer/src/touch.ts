@@ -16,13 +16,18 @@ import { shakeTree } from './touch/tree';
 import { splash } from './touch/water';
 
 export { bubbleOf } from './carry';
+export { asAnswered, Glide, sameOrder } from './life/glide';
+export { Flashlight, mightOf } from './touch/flashlight';
 export { readWay } from './touch/flying';
 export { OutageCrowd } from './power/people';
+export { CHICKEN_ZOOM, Chickens } from './touch/chickens';
 export { LittleClouds } from './touch/cloud';
+export { Fireflies } from './touch/fireflies';
 export { readGround } from './touch/ground';
 export { middleOf, RollingGust } from './touch/gust';
 export { Hand } from './touch/hand';
 export { Hold } from './touch/hold';
+export { pressed, sparks, TrafficLights } from './touch/signal';
 export { Touches } from './touch/touches';
 
 const REACT: Record<GroundKind, React> = {
@@ -32,7 +37,7 @@ const REACT: Record<GroundKind, React> = {
   grass: brush,
   building: knock,
 };
-const chances = () => {
+export const chances = () => {
   const seed = Math.random() * 2 ** 32;
   return (tag: number) => sample(seed, tag, 0);
 };

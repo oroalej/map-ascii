@@ -20,6 +20,7 @@ export class JunctionCrossings {
   constructor(private readonly life: TileLife) {}
   /** Controller geometry belongs to this tile; copied carried arms share its cached answer. */
   controlled(p: Movement): boolean {
+    if (this.life.signals.junctionOut(p)) return false;
     const j = p.junction;
     if (j.controlled === true) return true;
     const entry = p.entry;
@@ -226,7 +227,8 @@ export class JunctionCrossings {
   /** A denied car must leave the entrance stripes usable by the people it is yielding to. */
   holdAhead(p: Movement, controlled: boolean): void {
     p.boxAhead ??= p.ahead;
-    if (controlled || !p.entry) return;
+    // Before lights that are out they stop at the painted line, which is short of the stripes.
+    if (controlled || !p.entry || p.entry.stopAlong !== undefined) return;
     const pm = this.life.perMeter,
       x = (p.entry.x ?? p.junction.x) / pm,
       y = (p.entry.y ?? p.junction.y) / pm;

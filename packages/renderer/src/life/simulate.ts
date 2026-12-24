@@ -20,8 +20,10 @@ import {
   type FlywayConfig,
   type ParkingSlot,
 } from '@atlas/shared';
-import type { PeddlerConfig, PeddlerProp } from '@atlas/shared';
+import type { PeddlerConfig, PeddlerProp, PeddlerServing } from '@atlas/shared';
+import { Buyers, type Buying } from './buyers';
 import {
+  peddlerBodies,
   PEDDLER_ROUTE_WORK,
   PeddlerPopulation,
   type BodyBox,
@@ -62,10 +64,11 @@ import {
   type TapReply,
   type TapTarget,
 } from './tap';
-import { Patience, POKED, takesIt } from './pokes';
+import { HAILED, Patience, POKED, takesIt } from './pokes';
 import { StepAside } from './step-aside';
 import { burst, CalledDogs, STARTLE, type Bolt } from './startle';
 import { showerOver, showersIn, type Cloudburst } from './cloudburst';
+import { Dazzle, type LifeLight } from './dazzle';
 import { Drenched } from './drenched';
 import { Thunder, THUNDER, thunderstruck } from './thunder';
 import type { EmojiSubject, EmojiMood } from '@atlas/shared';
@@ -250,6 +253,7 @@ import {
 import { CAT_PAINTS } from './cats';
 import type { CurbSpot, RoadAhead } from './hailing';
 import type { HoldReceipt, LifeHold, VisitorActs } from './hold';
+import type { Fowl } from '../touch/brood';
 import { LocalScenes, type YieldHooks } from './interactions';
 import {
   faceGroup,
@@ -274,6 +278,7 @@ import { isPet, leadPace, PETTING, Petting } from './petting';
 import {
   liftable,
   LIFTING,
+  nearTracks,
   onTracks,
   overWater,
   passerBy,
@@ -333,18 +338,23 @@ import {
   paceDrift,
 } from './temperament';
 import { LifeInspection } from './inspection';
+import type { KiteForm } from '../drawings/kites';
 import type { Drawn } from '../drawings/stamps';
 import type { LifeClass } from '../classes';
 import { dismissalLife } from './dismissal';
 import { workAnimal } from './field-life';
 import { flywayBirds } from './flyways';
+import type { KiteDay } from './kite-day';
+import { BareLand } from '../fields/bare';
+import { Kites, KITES } from './kites';
 import { placeSeed } from './lights';
 import { UmbrellaMotion } from './umbrellas';
 import { MomentHost, type MomentOptions } from './moments-host';
 import { assignEventCues, eventCheers } from './event-cues';
 import { DialogueMemory } from './dialogue';
 import { crossingBarriers, RAIL_CROSSING, RailCrossings } from './rail-crossings';
-import { SignalControl, SignalPresses, signalState, type SignalOffsets } from './signals';
+import { SignalControl, type SignalOffsets, type SignalWent } from './signals';
+import { SignalTaps, type SignalStreets } from './signal-taps';
 import { approach, nextSpeed, settle, stopBefore, stoppingReach } from './motion';
 import {
   bendReaches,
@@ -827,8 +837,8 @@ export type LifeEnv = {
   gust?: CursorGust;
   pointerPeople?: ReadonlySet<object>;
   pointerDogs?: ReadonlySet<Mover>;
-  /** Who keeps still, and until when: pets under a hand, and whoever was just set down. */
-  still?: ReadonlyMap<Mover, number>;
+  /** Who keeps still: pets under a hand, whoever was just set down, and cats that stare into a light. */
+  still?: { has(m: Mover): boolean };
   /** Cats that don't mind the mouse (life/petting.ts). */
   fond?: ReadonlyMap<Mover, unknown>;
   diagnostics?: LifeDiagnostics;
@@ -948,6 +958,8 @@ export type Gatherer = {
   slot?: number;
   /** When a refused turn on the spot may be tried again, in the tile's time. */
   gazeAt?: number;
+  /** Came to a vendor who called: `Buyers` moves them. */
+  buys?: Buying;
 };
 
 /**
@@ -1231,7 +1243,7 @@ export class TileLife {
         : gustStrength(metricGust(gust, this.tile, this.perMeter), cat.x, cat.y);
     return strength > PETTING.startles;
   }
-  private fleeing(m: Mover) {
+  fleeing(m: Mover) {
     return this.bolts.has(m) || (this.catPointer?.get(m)?.left ?? 0) > 0;
   }
   /** The answer to a poke: it takes the place of whatever they show or were just asked to say. */
@@ -1255,7 +1267,10 @@ export class TileLife {
     if (this.momentHost.moments.busy(person) || person.crossingWait?.waiting) return true;
     if ('kind' in person) return this.scenes.visits.has(person);
     return (
-      ['sit', 'work'].includes(person.behavior) || person.place === 'worship' || !!person.seasonal
+      !!person.buys ||
+      ['sit', 'work'].includes(person.behavior) ||
+      person.place === 'worship' ||
+      !!person.seasonal
     );
   }
   hurry(m: Mover, clock: number, seconds: number = POKED.hurryS) {
@@ -1520,6 +1535,10 @@ export class TileLife {
     return (
       this.movers.length + (this.suppressedGround?.movers.hidden.length ?? 0) + this.eventPopulation
     );
+  }
+  /** Whether someone who stands about here is off the ground for as long as an event has it. */
+  hides(g: Gatherer) {
+    return !!this.suppressedGround?.gatherers.hidden.includes(g);
   }
   get hasSuppressedActors() {
     return (
@@ -4565,6 +4584,7 @@ export class TileLife {
   /** People at places walk to their next spot, and stand there a while (`PLACES` `pause`). */
   private stepGatherers(dt: number, near?: (x: number, y: number) => boolean, guard?: GroundGuard) {
     for (const g of this.gatherers) {
+      if (g.buys) continue;
       const rng = this.gathererRng(g);
       if (this.inspected === g) continue;
       if (this.ownership && !this.ownership(g)) continue;
@@ -6085,6 +6105,13 @@ export class TileLife {
     const m = this.junctionMover;
     this.junctionCrossings.holdAhead(movement, this.junctionControlled(movement));
     this.junctionRoom = availableRoom ?? this.junctionTraffic.room(m, movement, this);
+    // Without lights whoever is first at each line takes turns, and nobody behind them books theirs.
+    if (
+      this.signals.junctionOut(movement) &&
+      !isUrgent(m) &&
+      !this.junctionTraffic.atLine(m, movement, this, this.junctionTable)
+    )
+      return false;
     return (
       this.junctionRoom >= VEHICLES[m.vehicle!].length + JUNCTION.gap &&
       !this.railCrossings.entryBlocked(
@@ -10396,7 +10423,21 @@ export function trainCars(life: TileLife, m: Mover): VisibleAgent[] {
 
 /** An agent to draw. */
 export type VisibleAgent = {
-  peddler?: { id: string; label: string; prop: PeddlerProp; parasol: number; lamp: number };
+  peddler?: {
+    id: string;
+    label: string;
+    prop: PeddlerProp;
+    parasol: number;
+    lamp: number;
+    steams?: true;
+    /** How often they have called so far, and while they sell in one place, to how many. */
+    calls?: number;
+    stand?: { ready: boolean; served: number; serves?: PeddlerServing };
+  };
+  /** What someone who bought from a vendor has in their hand. */
+  holds?: PeddlerServing;
+  /** Where the ice cream lies that they dropped. */
+  dropped?: [number, number];
   beacon?: Beacon;
   /** Source provenance, stable through holds; only ordinary mapped person movers set this. */
   mappedPersonMover?: boolean;
@@ -10475,15 +10516,21 @@ export type VisibleAgent = {
    * [lng, lat] points, its cells painted in turn from `paints`, and a glyph at its tip.
    */
   line?: LifeLineShape;
-  /** Dogs and cats: how one that keeps still holds itself (life/pet-motion.ts `petRest`). */
-  rest?: 'sit' | 'lie' | 'groom' | 'sniff' | 'purr';
+  /**
+   * Dogs and cats: how one that keeps still holds itself (life/pet-motion.ts `petRest`). In the
+   * visitor's flashlight a cat hops, and stares into it (life/dazzle.ts).
+   */
+  rest?: 'sit' | 'lie' | 'groom' | 'sniff' | 'purr' | 'hop' | 'stare';
   /** Dogs and cats: lying down or pausing, so a tap wakes them. */
   resting?: boolean;
   /** People nobody picks up, though they look like the rest (life/lifting.ts `liftable`). */
   stays?: true;
   /** Just set down by the visitor, and still seeing stars. */
   dizzy?: true;
-  /** People in the visitor's gust (life/blown.ts): whose hat flies, 0-1 of the way through; or all hold on. */
+  /**
+   * People in the visitor's gust (life/blown.ts): whose hat flies, 0-1 of the way through; or all hold
+   * on, as those do whom the flashlight dazzles.
+   */
   hat?: { of: number; at: number };
   brace?: true;
   /** Birds: which wing glyph (0 or 1). */
@@ -10509,6 +10556,27 @@ export type VisibleAgent = {
      */
     head?: 0 | 1 | 2 | 3;
   };
+  /**
+   * A kite (life/kites.ts): how hard the wind pulls at it, 0-1, and how many meters behind it the hand
+   * is. `held`: with no string out it is carried, down among people.
+   */
+  kite?: {
+    pull: number;
+    off?: number;
+    held?: true;
+    /** Its kind, and the paint of its pattern: a diamond's spars are cream unless it says so. */
+    form?: KiteForm;
+    trim?: number;
+    /** How high up it is, as a share of the usual, and how far its tail bends, radians a meter. */
+    high?: number;
+    bend?: number;
+    /** Its string has snapped: it tumbles down, or lies on the ground, `held` there. */
+    loose?: 'falls' | 'lies';
+  };
+  /** One of those who are out with a kite: found from as far as the kite is. */
+  kiting?: true;
+  /** A chicken beside a house (touch/chickens.ts), and what it does. */
+  fowl?: Fowl;
   /**
    * Carabaos: the egret that sits on its back, so many m behind its middle, set on the main thread
    * only (wildlife/egrets.ts).
@@ -10546,13 +10614,17 @@ export type LifeWeather = {
   /** How wet the streets are, 0–1 (life/rain.ts), if not as wet as it rains. */
   wet?: number;
   sunAltitude: number;
-  /** Shared time for stateless actors (life/dismissal.ts, life/flyways.ts). */
+  /** Shared time for stateless actors (life/dismissal.ts, life/flyways.ts, life/kites.ts). */
   field?: {
     time: number;
+    /** The way the season's wind blows. */
+    wind?: readonly [number, number];
     /** Local minutes past midnight, for those that keep to the clock. */
     minutes?: number;
     /** Minutes since classes ended, while school is letting out (rhythm.ts `dismissalNow`). */
     dismissal?: number;
+    /** For the kites over the fields (life/kites.ts), which need the `minutes` too. */
+    kites?: KiteDay;
   };
 };
 
@@ -10562,8 +10634,11 @@ export type LifeLineShape = {
   points: readonly [number, number][];
   paints: readonly number[];
   tip?: { glyph: string; paint: number };
-  /** Which class and allowed bit its cells take; a boat's when absent, so it stays on water. */
-  layer?: { cls: LifeClass; bit: number };
+  /**
+   * Which class and allowed bit its cells take; a boat's when absent, so it stays on water.
+   * `string`: it holds a kite (life/kites.ts), always by as many points.
+   */
+  layer?: { cls: LifeClass; bit: number; string?: true };
   /** Draw it even when it falls within a single cell, as a crossing's barrier on a narrow road. */
   short?: boolean;
 };
@@ -10585,41 +10660,33 @@ type GroundTerrain = {
   ref?: TileLife;
 };
 export class LifeWorld {
-  private signalPresses?: SignalPresses;
+  /** The traffic lights visitors have clicked (life/signal-taps.ts). */
+  private signalTaps?: SignalTaps;
   get signalOffsets(): SignalOffsets | undefined {
-    return this.signalPresses?.snapshot();
+    return this.signalTaps?.offsets;
   }
-  private tapSignal(tap: LifeTap) {
-    if (!tap.signal) return false;
-    for (const life of this.tiles.values()) {
-      const signal = life.signals.signals.find(
-        (s) => s.seed === tap.signal!.seed && s.a < 0 === tap.signal!.midBlock,
-      );
-      if (!signal) continue;
-      const midBlock = signal.a < 0;
-      const presses = (this.signalPresses ??= new SignalPresses());
-      const before = signalState(signal.seed, this.clock, midBlock, presses.offsets);
-      if (presses.press(signal.seed, midBlock, this.clock)) {
-        let count = 0;
-        for (const tile of this.tiles.values()) {
-          tile.signals.offsets = presses.offsets;
-          tile.crossingWaits.signalOffsets = presses.offsets;
-          for (const m of tile.movers)
-            if (
-              (before.a === 'green' || before.b === 'green') &&
-              count < 4 &&
-              m.kind === 'vehicle' &&
-              this.owns(tile, m) &&
-              tile.signals.caught(m, signal.seed, midBlock, this.clock)
-            ) {
-              tile.requestEmoji(m, 'driver', 'angry', this.emojiClock);
-              count++;
-            }
-        }
-      }
-      return true;
-    }
-    return false;
+  private signalStreets(): SignalStreets {
+    const { clock, emojiClock } = this;
+    return {
+      clock,
+      emojiClock,
+      tiles: () => this.tiles.values(),
+      shown: (life, owner) => this.standsFree(life, owner),
+      temper: (owner, from) => this.patience.poke(owner, emojiClock, from),
+      people: (at, reach, moods) => this.tapPeople({ at }, reach, moods.length, moods),
+    };
+  }
+  private tapSignal({ signal }: LifeTap): SignalWent | undefined {
+    return signal && (this.signalTaps ??= new SignalTaps()).tap(signal, this.signalStreets());
+  }
+  /** Whether someone is there to be seen, and nobody has a hand on them. */
+  private standsFree(life: TileLife, owner: Mover | Gatherer | Flock) {
+    return (
+      this.owns(life, owner) &&
+      !this.inspection?.held(owner) &&
+      !this.keepsStill(owner) &&
+      (!('kind' in owner) || life.visibleMover(owner, this.lastLevels, this.lastCrowd))
+    );
   }
   private barkUntil?: WeakMap<Mover, number>;
   tapSources?: TapSources;
@@ -10846,10 +10913,30 @@ export class LifeWorld {
       else life.requestEmoji(dog, 'dog', 'bark', clock, 2.5, delay);
     });
   }
+  /** The dogs around a place take up the noise there, the nearest first. */
+  private barkAt({ at: [lng, lat] }: Pick<LifeTap, 'at'>, reach: number) {
+    const first = this.dogNear({ lng, lat }, reach);
+    if (first) this.barkBack(first.life, first.dog);
+  }
+  /** The dog nearest to a place, no more than so many m off. */
+  private dogNear({ lng, lat }: { lng: number; lat: number }, reach: number) {
+    let first: { life: TileLife; dog: Mover; far: number } | undefined;
+    for (const life of this.tiles.values()) {
+      const from = lngLatToTile(life.tile, lng, lat);
+      for (const dog of life.movers) {
+        if (dog.kind !== 'dog' || !this.owns(life, dog)) continue;
+        const far = Math.hypot(dog.x - from.x, dog.y - from.y) / life.perMeter;
+        if (far <= (first?.far ?? reach)) first = { life, dog, far };
+      }
+    }
+    return first;
+  }
   private readonly thunder = new Thunder();
   /** The dogs bark at the thunder that has just come. One that shelters or rests by a stall stays there. */
   private barkAtThunder(view: LngLatBounds) {
-    const dogs = thunderstruck(this.tiles.values(), view, (life, dog) => this.free(life, dog));
+    const dogs = thunderstruck(this.tiles.values(), view, (life, dog) =>
+      this.standsFree(life, dog),
+    );
     for (const { life, dog } of dogs) if (!life.engaged(dog)) life.wake(dog, this.clock);
     this.barkInTurn(dogs, undefined, THUNDER.after);
   }
@@ -10940,24 +11027,28 @@ export class LifeWorld {
       if (life.scenes.hidden(someone)) return false;
       mover = someone;
       pose = life.pose(mover);
-      this.junctions.release(mover);
-      this.clearSeamRecovery(mover);
-      this.seamWait.delete(mover);
-      this.yieldingActors.delete(mover);
-      this.passingActors.delete(mover);
-      life.release(mover);
+      this.takeOff(life, mover);
       pickUp(mover);
     } else {
       mover = passerBy(life, someone);
       if (!mover) return false;
       life.releaseGatherer(someone);
       this.inspection!.handOver(someone, mover);
+      this.buyers.lifted(someone, mover);
     }
     const from = { at: tileToLngLat(life.tile, pose), hx: pose.hx, hy: pose.hy };
     this.lifted.add({ id, mover, pace: mover.speed / life.perMeter, life, from });
     const { reach, most } = LIFTING.stare;
     this.tapPeople(from, reach, most, 'gossip', undefined, (target) => target.owner !== owner);
     return true;
+  }
+  private takeOff(life: TileLife, mover: Mover) {
+    this.junctions.release(mover);
+    this.clearSeamRecovery(mover);
+    this.seamWait.delete(mover);
+    this.yieldingActors.delete(mover);
+    this.passingActors.delete(mover);
+    life.release(mover);
   }
   private letGo(lifted: Lifted, done: 'down' | 'back', at = lifted.from.at) {
     const back = done === 'back';
@@ -11138,11 +11229,19 @@ export class LifeWorld {
   private tapAgent(target: TapTarget, minutes = 720, zoom = 19, rain = 0): TapReply | undefined {
     const clock = this.emojiClock;
     if (target.agent.peddler) {
-      for (const population of this.peddlers.values()) {
+      for (const [life, population] of this.peddlers) {
         const owner = population.owners.find((o) => o === target.owner);
         if (!owner) continue;
-        const reply = takesIt('adult', this.patience.poke(owner, clock));
-        return population.emoji.poke(owner, reply.mood) ? reply : undefined;
+        // They call for whoever asks, and only find it funny.
+        const mood = HAILED[this.patience.poke(owner, clock)]!;
+        owner.hailed = mood;
+        if (!life.scenes.raining && this.buyers.call(life, owner)) {
+          // In the dark a dog has something to say about it, once the call has died away.
+          const dark = (this.peddlerWeather?.sunAltitude ?? 0) < 0;
+          const near = dark && this.dogNear(target.agent, 120);
+          if (near) near.life.requestEmoji(near.dog, 'dog', 'bark', clock, 2.5, 3.5);
+        }
+        return { mood, temper: 0 };
       }
       return;
     }
@@ -11264,7 +11363,9 @@ export class LifeWorld {
                 return true;
               },
               agent: (target, tap) =>
-                this.tapAnimal(target, tap, zoom) ?? this.tapAgent(target, minutes, zoom, rain),
+                this.kites.wave(target.owner, target.agent) ??
+                this.tapAnimal(target, tap, zoom) ??
+                this.tapAgent(target, minutes, zoom, rain),
               signal: (tap) => this.tapSignal(tap),
               procession: (tap) => this.tapProcession(tap, minutes, zoom),
               carnival: (tap) => this.tapPeople({ ...tap, at: tap.carnival!.at }, 15, 8, 'party'),
@@ -11277,19 +11378,13 @@ export class LifeWorld {
               },
               tree: (tap) => this.tapTree(tap, zoom),
               rice: (tap) => this.tapRice(tap),
-              feel: (tap, { moods, reach, cap }) => this.tapPeople(tap, reach, cap, moods),
+              feel: (tap, { moods, reach, cap }) =>
+                moods[0] === 'bark'
+                  ? this.barkAt(tap, reach)
+                  : this.tapPeople(tap, reach, cap, moods),
             }),
           )
         : undefined;
-  }
-  /** Whether it is there to be seen, and nobody has a hand on it. */
-  private free(life: TileLife, owner: Mover | Flock) {
-    return (
-      this.owns(life, owner) &&
-      !this.inspection?.held(owner) &&
-      !this.keepsStill(owner) &&
-      (!('kind' in owner) || life.visibleMover(owner, this.lastLevels, this.lastCrowd))
-    );
   }
   private drenched?: Drenched;
   /** The visitor's little clouds rain on whoever is under them, until the ground is dry again. */
@@ -11304,9 +11399,33 @@ export class LifeWorld {
         emojiClock: this.emojiClock,
         zoom,
         cellMeters,
-        free: (owner) => this.free(life, owner),
+        free: (owner) => this.standsFree(life, owner),
       });
     }
+  }
+  private dazzle?: Dazzle;
+  /** The visitor's flashlight falls on whoever is in it, until the last has got over it. */
+  private shine(light: LifeLight | undefined, minutes = 720) {
+    if (!light && !this.dazzle) return;
+    this.dazzle ??= new Dazzle();
+    const along = light ? this.called.coming(this.emojiClock) : [];
+    this.dazzle.step(light, this.tiles.values(), {
+      clock: this.clock,
+      emojiClock: this.emojiClock,
+      minutes,
+      free: (life, m) =>
+        this.owns(life, m) &&
+        !this.inspection?.held(m) &&
+        !this.keepsStill(m) &&
+        life.visibleMover(m, this.lastLevels, this.lastCrowd) &&
+        (m.kind === 'cat'
+          ? !life.fleeing(m) && !this.petting.fond.has(m) && !along.includes(m)
+          : !m.vehicle &&
+            !m.crossingWait?.commitments.length &&
+            !life.engaged(m) &&
+            !life.scenes.held(m)),
+    });
+    if (!light && this.dazzle.over(this.clock)) this.dazzle = undefined;
   }
   private peddlerConfig: readonly PeddlerConfig[] = [];
   private readonly peddlers = new Map<TileLife, PeddlerPopulation>();
@@ -11415,6 +11534,11 @@ export class LifeWorld {
     }
     return bodies;
   }
+  private kites = new Kites();
+  /** Which crops the city's farms grow, and the city's bounds: where kites have room (fields/). */
+  setFarmland(farmland: ConstructorParameters<typeof BareLand> | undefined) {
+    this.kites = new Kites(farmland && new BareLand(...farmland));
+  }
   private flyways: readonly FlywayConfig[] = [];
   setFlyways(config: readonly FlywayConfig[] | undefined) {
     this.flyways = config ?? [];
@@ -11501,6 +11625,75 @@ export class LifeWorld {
       population.step(dt, { ...env, zoom, wet: life.scenes.raining }, life.population);
     }
     this.peddlerOrdinarySnapshot = undefined;
+  }
+  /** Whoever comes to a vendor the visitor asked to call. */
+  private readonly buyers = new Buyers({
+    open: (life, at) => this.openGround(life, at),
+    fixed: (life, caller) => [
+      ...(this.peddlers.get(life)?.owners ?? [])
+        .filter((other) => other !== caller)
+        .flatMap((other) => peddlerBodies(other.config.prop, other, other.hx, other.hy)),
+      ...life.parked.map((p) => {
+        const { length, width } = VEHICLES[p.vehicle];
+        return { ...p, x: p.x / life.perMeter, y: p.y / life.perMeter, length, width };
+      }),
+      ...[...life.allStalls()].flatMap((stall) => life.groundBodies(stall)),
+    ],
+    free: (life, m) =>
+      m.group?.length === 1 &&
+      !m.vehicle &&
+      !m.pause &&
+      life.movers.includes(m) &&
+      inTile(m) &&
+      this.owns(life, m) &&
+      life.visibleMover(m, this.lastLevels, this.lastCrowd) &&
+      !life.engaged(m) &&
+      !this.keepsStill(m) &&
+      !this.inspection?.held(m) &&
+      life.canIdle(m),
+    now: () => this.peddlerWeather!,
+    held: (owner) => !!this.inspection?.held(owner),
+    handOver: (life, from, to) => {
+      if ('kind' in from) this.takeOff(life, from);
+      this.inspection?.handOver(from, to);
+    },
+    feel: (life, person, mood) => life.requestEmoji(person, 'person', mood, this.emojiClock),
+    shrug: (owner) => {
+      for (const { emoji } of this.peddlers.values()) emoji.poke(owner, 'confused');
+    },
+    state: (life) => {
+      if ([...this.tiles.values()].includes(life)) return 'here';
+      return [...this.retired.values()].some((one) => one.life === life) ? 'kept' : 'gone';
+    },
+    dismiss: (m) => this.dismiss(m),
+  });
+  /** Where in a tile, in its meters, someone could stand: on no street, track, wall or water. */
+  private openGround(life: TileLife, at: Point): boolean {
+    const terrain = this.groundTerrain,
+      frame = terrain?.origins.get(life);
+    const p = { x: at.x * life.perMeter, y: at.y * life.perMeter };
+    if (!terrain || !frame || !inTile(p) || !this.owns(life, p)) return false;
+    const side = 1.05 * frame.scale;
+    const { x, y } = { x: frame.x + at.x * frame.scale, y: frame.y + at.y * frame.scale };
+    const body = [{ x, y, hx: 1, hy: 0, length: side, width: side }];
+    const { blocked, water, seasonal, roadAccess } = terrain;
+    return (
+      ![blocked, water, seasonal, roadAccess.roads].some((index) => index.hits(body)) &&
+      !nearTracks(life, at)
+    );
+  }
+  /** Takes someone off the map once nobody sees them; true when they are gone. */
+  private dismiss(m: Mover): boolean {
+    for (const life of [...this.tiles.values(), ...[...this.retired.values()].map((r) => r.life)]) {
+      const waits = life.pending.findIndex(({ mover }) => mover === m);
+      if (waits >= 0) life.pending.splice(waits, 1);
+      if (!life.movers.includes(m)) continue;
+      const view = this.viewContext;
+      if (!view || !outsideView(life, life.groundBodies(m), view, 0)) return false;
+      this.takeOff(life, m);
+      return true;
+    }
+    return ![...this.lifted].some(({ mover }) => mover === m);
   }
   private readonly folklore: FolkloreObserver;
   setFolklore(config: RuntimeFolklore | undefined) {
@@ -12198,11 +12391,12 @@ export class LifeWorld {
   clearTiles() {
     this.eventTaps?.clear();
     this.eventTaps = undefined;
-    this.signalPresses = undefined;
+    this.signalTaps = undefined;
     this.barkUntil = undefined;
     this.called.clear();
     this.petting.clear();
     this.still.clear();
+    this.dazzle = undefined;
     this.lifted.clear();
     this.holdReceipt = undefined;
     this.tapSources?.clear();
@@ -12211,6 +12405,7 @@ export class LifeWorld {
     for (const population of this.peddlers.values()) population.clear();
     this.peddlers.clear();
     this.peddlerWeather = undefined;
+    this.buyers.clear();
     this.folklore.clear();
     this.emergencyDispatch?.clear();
     this.emergencyRegions = undefined;
@@ -12344,10 +12539,7 @@ export class LifeWorld {
           if (this.emergencyRouter) fresh.emergencyRouter = this.emergencyRouter;
           fresh.crossingWaits.registry = this.crossingReservations;
           fresh.crossingWaits.shared = true;
-          if (this.signalPresses) {
-            fresh.signals.offsets = this.signalPresses.offsets;
-            fresh.crossingWaits.signalOffsets = this.signalPresses.offsets;
-          }
+          this.signalTaps?.adopt(fresh);
           this.tiles.set(key, fresh);
           if (saved)
             for (const m of fresh.movers)
@@ -14256,6 +14448,7 @@ export class LifeWorld {
     acts?: VisitorActs,
   ) {
     this.tapReceipts = undefined;
+    this.kites.blow({ gustAt, wind, showers: acts?.showers });
     this.river = weather?.river ?? 0;
     this.syncSeason(weather?.season);
     if (this.seasonalConfig) for (const tile of this.tiles.values()) this.trimSeasonalStalls(tile);
@@ -14285,16 +14478,19 @@ export class LifeWorld {
     this.clock += clamped;
     this.emojiClock += Math.max(0, dt);
     this.resolveTaps(taps, weather?.minutes, zoom, weather?.rain ?? this.lastRain);
+    if (this.signalTaps?.busy) this.signalTaps.step(this.signalStreets());
     if (gust?.roll !== undefined) this.blow(gust, gust.roll);
     else if (this.blown?.over(this.clock)) this.blown = undefined;
     this.resolveHold(acts?.hold);
     if (this.still.size || this.petting.fond.size) this.rouse();
     this.stepEventTaps(Math.max(0, dt), zoom);
     this.shower(acts?.showers, zoom, cellMeters);
+    this.shine(acts?.light, weather?.minutes);
     this.pruneRetired();
     if (!this.tiles.size) {
       this.folklore.clear(true);
       this.arrivals.clear();
+      if (!this.retired.size) this.buyers.clear();
       return;
     }
     if (this.emergencyDispatch) {
@@ -14342,7 +14538,9 @@ export class LifeWorld {
     this.sampleFolklore(weather, Math.max(0, dt), pointer, cellMeters);
     const folklore = this.folklore.manananggal;
     if (folklore && folklore.alpha > 0.001) env.folkloreDisturber = folklore;
-    if (this.still.size) env.still = this.still;
+    const staring = this.dazzle?.staring;
+    if (staring?.size) env.still = { has: (m) => this.still.has(m) || staring.has(m) };
+    else if (this.still.size) env.still = this.still;
     if (this.petting.fond.size) env.fond = this.petting.fond;
     const event = this.procession();
     const eventScene = event && this.scenes.get(event.id);
@@ -14810,6 +15008,8 @@ export class LifeWorld {
     if (this.seasonalConfig) for (const tile of this.tiles.values()) this.trimSeasonalStalls(tile);
     section('stepTail');
     this.stepPeddlers(clamped, zoom, env);
+    const near = zoom === undefined || zoom >= LIFE_ZOOM.person.min;
+    if (!this.buyers.idle && near) this.buyers.step(clamped, guard);
     section('stepPeddlers');
     if (this.profiler)
       for (const [key, life] of this.tiles)
@@ -15753,6 +15953,7 @@ export class LifeWorld {
                 ? true
                 : undefined,
             ...this.blown?.look(m, this.clock),
+            ...(this.dazzle?.shades(m, this.clock) && { brace: true }),
           };
           if (this.still.has(m)) agent.dizzy = true;
           push(m, agent);
@@ -15760,7 +15961,8 @@ export class LifeWorld {
         } else if (m.kind === 'dog' || m.kind === 'cat') {
           // Standing, sniffing, or lying down, it keeps still.
           const purrs = this.still.has(m);
-          const still = purrs || m.pause > 0 || life.scenes.still(m);
+          const gaze = this.dazzle?.look(m, this.clock);
+          const still = purrs || !!gaze || m.pause > 0 || life.scenes.still(m);
           const cat = m.kind === 'cat';
           // Cats sit (2) or groom (3); lying dogs use their resting silhouette (2).
           const stillFlap = cat ? (m.grooming ? 3 : 2) : m.lying ? 2 : 0;
@@ -15773,7 +15975,7 @@ export class LifeWorld {
             ahead,
             paint: m.paint,
             flap,
-            ...(still && { rest: purrs ? 'purr' : petRest(m, life.scenes.still(m)) }),
+            ...(still && { rest: purrs ? 'purr' : (gaze ?? petRest(m, life.scenes.still(m))) }),
             ...((m.lying || m.pause > 0) && !m.pointerDog && { resting: true }),
             ...(this.drenched?.shakes(m, this.clock) && { shakes: true }),
           });
@@ -15877,6 +16079,8 @@ export class LifeWorld {
               flap: 0,
               ...(g.seasonal && { season: g.seasonal }),
               people: [look],
+              ...(g.buys?.holds && { holds: g.buys.holds }),
+              ...(g.buys?.dropped && { dropped: at(g.buys.dropped.x, g.buys.dropped.y) }),
               ...(!liftable(g) && { stays: true }),
               ...this.blown?.look(g, this.clock),
             };
@@ -16101,6 +16305,7 @@ export class LifeWorld {
       );
       this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
+      this.withKites(result, zoom, weather, bounds, maxAgents);
       const admitted = inspection?.finish(result) ?? result;
       diagnostics?.admitted(admitted);
       tapOwners?.finish(admitted);
@@ -16141,6 +16346,7 @@ export class LifeWorld {
     );
     this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
+    this.withKites(result, zoom, weather, bounds, maxAgents);
     const admitted = inspection?.finish(result, true) ?? result;
     diagnostics?.admitted(admitted);
     tapOwners?.finish(admitted);
@@ -16211,6 +16417,39 @@ export class LifeWorld {
       admitted.push(bird);
     }
     return admitted;
+  }
+
+  /** Children who fly kites over the fields while the wind and the weather are fair for it. */
+  private withKites(
+    admitted: VisibleAgent[],
+    zoom: number,
+    weather: LifeWeather,
+    bounds: LngLatBounds | undefined,
+    maxAgents: number,
+  ) {
+    const { kites: day, minutes, time, wind } = weather.field ?? {};
+    if (!day || minutes === undefined || time === undefined || !wind) return;
+    const fair = day.windy && weather.rain === 0 && weather.sunAltitude > KITES.sun;
+    this.kites.watch(time, minutes, fair, day.gusty);
+    if (bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
+    const shown = this.kites.show({
+      tiles: [...this.tiles.values()],
+      time,
+      wind,
+      day,
+      bounds,
+      room: maxAgents - admitted.length,
+      ...(this.mixedZoom && {
+        owns: ({ geo }, p) => {
+          for (const life of this.tiles.values()) if (life.geo === geo) return this.owns(life, p);
+          return false;
+        },
+      }),
+    });
+    for (const { owner, agent } of shown) {
+      this.tapSources?.present(owner, agent);
+      admitted.push(agent);
+    }
   }
 
   /** The barriers at closed crossings: after the movers they hold, within the cap. */

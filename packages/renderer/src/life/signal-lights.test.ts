@@ -115,6 +115,22 @@ describe('signal light lookup', () => {
     }
   });
 
+  it('reaches as far as its pool, which goes ahead of it, and leaves each cell to the nearer light', () => {
+    const lookup = new Uint8Array(grid.cols * grid.rows * 4);
+    const reach = (fixtures: (typeof signal)[]) => {
+      packSignalLights(lookup, pack(fixtures), { ...grid, dpr: 1, pool: [45, 27] });
+      return (col: number, row: number) => sourceAt(lookup, col, row);
+    };
+    const own = (col: number, row: number) => (row * grid.cols + col) * 4;
+    // It faces down the screen: five rows round it, and three more that way.
+    const one = reach([signal]);
+    expect([12, 28].map((col) => one(col, 20))).toEqual([own(20, 20), own(20, 20)]);
+    expect([10, 30].map((col) => one(col, 20))).toEqual([-1, -1]);
+    expect([14, 16, 27, 29].map((row) => one(20, row) >= 0)).toEqual([false, true, true, false]);
+    const both = reach([signal, { ...signal, base: [30.5, 20.5], right: [30.5, 21.5] }]);
+    expect([24, 26].map((col) => both(col, 20))).toEqual([own(20, 20), own(30, 20)]);
+  });
+
   it('clips lookup sources to the grid and clears stale footprints when signals disappear', () => {
     const edge: StreetFixture = {
       ...signal,

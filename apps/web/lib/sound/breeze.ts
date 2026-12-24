@@ -410,6 +410,30 @@ export const BREEZE_LOOPS = {
 
   // Shrubs and garden plants, near enough to hear their single leaves.
   hedge: (rand, take) => foliage(nth(SHRUBS, take), rand),
+  // A kite far up: thin paper that ripples on its frame, fold after fold and never evenly, in pulls
+  // that come and go. All of it is soft and low, or it would hiss and rattle.
+  kite(rand, take) {
+    const { seconds, folds } = nth(
+      [
+        { seconds: 5.8, folds: 31 },
+        { seconds: 5.2, folds: 26 },
+      ],
+      take,
+    );
+    const out = buffer(seconds);
+    const [cloth, crease] = [230, 460].map((f) =>
+      filter(filter(noise(32768, rand), 'band', f, 0.9), 'low', 700),
+    );
+    const pulls = swell(folds, 4, rand);
+    for (let k = 0; k < folds; k++) {
+      const time = ((k + between(rand, 0, 0.35)) / folds) * seconds;
+      // Over, and more weakly back; one fold runs into the next.
+      const g = (0.35 + 0.65 * pulls[k]!) * (k % 2 ? 0.7 : 1) * between(rand, 0.8, 1);
+      puff(out, cloth!, time, 0.1, 0.075, g, rand);
+      puff(out, crease!, time + 0.03, 0.075, 0.05, 0.5 * g, rand);
+    }
+    return filter(out, 'low', 900, 0.6);
+  },
 } satisfies Record<string, Build>;
 
 interface Branch {
@@ -544,6 +568,37 @@ const DASHES: readonly { seconds: number; dashes: readonly Dash[] }[] = [
 ];
 
 export const BREEZE_SHOTS = {
+  // A kite flies a loop: its paper flutters faster and faster as it dives, the air goes by in one soft
+  // swoop, and the folds come apart again as it climbs.
+  kiteLoop(rand, take) {
+    const { seconds, dive } = nth(
+      [
+        { seconds: 2.3, dive: 0.5 },
+        { seconds: 2.1, dive: 0.52 },
+      ],
+      take,
+    );
+    const out = buffer(seconds);
+    const n = out.length;
+    const rush = [0, 0, 0.6 * dive, 0.35, dive, 1, 0.8, 0.25, 1, 0];
+    const air = filter(noise(n, rand), 'band', [0, 210, dive, 520, 1, 190], 0.8, false);
+    mix(
+      out,
+      air.map((v, i) => 0.6 * v * at(rush, i / n)),
+    );
+    const [cloth, crease] = [250, 480].map((f) =>
+      filter(filter(noise(16384, rand), 'band', f, 0.9), 'low', 700),
+    );
+    for (let time = 0.02, k = 0; time < 0.92 * seconds; k++) {
+      const pull = at(rush, time / seconds);
+      const g = (0.3 + 0.7 * pull) * (k % 2 ? 0.7 : 1) * between(rand, 0.8, 1);
+      puff(out, cloth!, time, 0.03, 0.045, g, rand);
+      puff(out, crease!, time + 0.015, 0.025, 0.03, 0.5 * g, rand);
+      time += between(rand, 0.9, 1.1) / (6 + 9 * pull);
+    }
+    return filter(filter(out, 'low', 900, 0.6, false), 'low', 1100, 0.6, false);
+  },
+
   // Wood under strain: the stems stick, slip and stick again, in jolts that crowd together as the
   // bend speeds up, and the hollow wood gives them its note.
   creak(rand, take) {

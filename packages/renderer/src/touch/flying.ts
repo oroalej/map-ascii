@@ -3,6 +3,7 @@
  * straw, dust, paper and drops of water, each from where it is on the ground; and now and then a loose
  * kite that was lying on a lawn.
  */
+import { KITE_FORMS } from '../drawings/kites';
 import { strawAround } from '../life/patches';
 import { print } from './art';
 import { readPatch, type GroundFrame, type Patch } from './ground';
@@ -51,7 +52,7 @@ const KITE = {
   tail: "~~''.",
 } as const;
 /** What it looks like as it comes up: a speck, folded, and open. */
-const KITES = [['.'], ['<>'], ['/^\\', '<+>', '\\v/']] as const;
+const KITES = [['.'], ...[3, 2].map((size) => KITE_FORMS.diamond.sizes[size]![0]!.map(([row]) => row))]; // prettier-ignore
 
 export type GustScene = Pick<TouchScene, 'zoom' | 'night' | 'past' | 'chance' | 'straw'> & {
   dry: boolean;
@@ -156,7 +157,7 @@ function kite(roll: Roll, along: number, aside: number, color: number): Touch {
         const [tx, ty] = placeAt(then, wide, tall);
         mark(KITE.tail[k]!, tx, ty + 1 + 0.6 * k, faded(color, 1));
       }
-      print(pen, KITES[open], color, { across: x, down: y });
+      print(pen, KITES[open]!, color, { across: x, down: y });
     },
   };
 }

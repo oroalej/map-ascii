@@ -64,6 +64,7 @@ export const LOOP_NAMES = [
   'rice',
   'hedge',
   'purr',
+  'kite',
   'flock',
   'gabble',
 ] as const;
@@ -124,6 +125,7 @@ export const SHOT_NAMES = [
   'shake',
   'swish',
   'whoosh',
+  'kiteLoop',
   'knock',
   'grumble',
   'alarm',
@@ -140,12 +142,24 @@ export const SHOT_NAMES = [
   'stepMud',
   'stepWet',
   'lift',
+  'cluck',
+  'cackle',
+  'peep',
   'thump',
   'lampSwitch',
   'ballast',
   'clunk',
   'aww',
   'hum',
+  'relay',
+  'falter',
+  'flasher',
+  'torch',
+  'mrr',
+  'shout',
+  'scoop',
+  'mm',
+  'crack',
   'frogCroak',
   'frogPip',
   'frogHop',
@@ -170,7 +184,9 @@ export const SHOT_NAMES = [
 
 export type LoopName = (typeof LOOP_NAMES)[number];
 export type ShotName = (typeof SHOT_NAMES)[number];
-export type SoundName = LoopName | ShotName;
+/** A shout with the syllables that a city's pack gives it, as in `shout:he-yo`. */
+export type Worded = `shout:${string}`;
+export type SoundName = LoopName | ShotName | Worded;
 
 /** Centers a loop and brings it to a common loudness, rounding off peaks near full scale. */
 function finishLoop(x: Float32Array): Float32Array {
@@ -200,9 +216,10 @@ function finishShot(x: Float32Array): Float32Array {
 
 /** Builds one take of a sound: mono samples at `SOUND_RATE`, the same on every call. */
 export function synthesize(name: SoundName, take = 0): Float32Array {
+  const [sound, words] = name.split(':') as [LoopName | ShotName, string?];
   // Any seed works; the name's letters give each sound a different one.
-  const rand = seeded([...name].reduce((seed, c) => seed * 31 + c.charCodeAt(0), 7) + take);
-  return name in LOOPS
-    ? finishLoop(LOOPS[name as LoopName](rand, take))
-    : finishShot(SHOTS[name as ShotName](rand, take));
+  const rand = seeded([...sound].reduce((seed, c) => seed * 31 + c.charCodeAt(0), 7) + take);
+  return sound in LOOPS
+    ? finishLoop(LOOPS[sound as LoopName](rand, take))
+    : finishShot(SHOTS[sound as ShotName](rand, take, words));
 }

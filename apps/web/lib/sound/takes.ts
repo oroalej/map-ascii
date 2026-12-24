@@ -21,6 +21,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   gabble: 2,
   twitter: 2,
   rooster: 3,
+  cluck: 3,
+  cackle: 2,
   moo: 2,
   gecko: 2,
   yawn: 2,
@@ -58,7 +60,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   cheer: 3,
   viva: 3,
   amen: 2,
-  vendorBell: 2,
+  // Two of a call, and two of the few swings that a click gets (taps.ts).
+  vendorBell: 4,
   takatak: 2,
   coins: 3,
   broom: 2,
@@ -88,11 +91,22 @@ const TAKES: Partial<Record<SoundName, number>> = {
   shake: 3,
   swish: 2,
   whoosh: 2,
+  kiteLoop: 2,
   knock: 3,
   grumble: 4,
   alarm: 2,
   hiss: 2,
   aww: 2,
+  relay: 2,
+  falter: 2,
+  mrr: 2,
+  // Two halves each: a flasher's on and off, and a flashlight's.
+  flasher: 2,
+  torch: 2,
+  shout: 3,
+  scoop: 3,
+  mm: 2,
+  crack: 2,
   // Engines.
   tricycle: 3,
   motorcycle: 3,
@@ -127,6 +141,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   grass: 3,
   rice: 2,
   hedge: 2,
+  kite: 2,
   skitter: 3,
   water: 2,
   crickets: 2,
@@ -142,7 +157,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   march: 2,
   drums: 2,
 };
-export const takesOf = (name: SoundName) => TAKES[name] ?? 1;
+/** The words of a shout make no difference to that. */
+export const takesOf = (name: SoundName) => TAKES[name.split(':')[0] as SoundName] ?? 1;
 
 /** Tunes whose takes are parts of one piece, or go well together: the next follows on the beat. */
 export const PARTS: ReadonlySet<SoundName> = new Set([

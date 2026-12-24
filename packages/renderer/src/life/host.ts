@@ -12,7 +12,7 @@ import {
 import type { MomentOptions } from './moments-host';
 import type { FrameProfiler } from '../profile';
 import type { LifeWorld, LifeTile, ProcessionRun, VisibleAgent } from './simulate';
-import type { FrameInput, LifeWorkerApi } from './worker-api';
+import type { FrameInput, LifeInit, LifeWorkerApi } from './worker-api';
 import { unpackAgents } from './agent-frame';
 import { RecentKeys } from './recent-keys';
 import { cellTerrainFrom } from './terrain-snapshot';
@@ -22,8 +22,8 @@ import { EMPTY_PUFFS } from './exhaust';
 import { groundsForRoutes, trafficRings } from './ground-events';
 import { PolygonIndex } from './occupancy';
 import { eventBodySize } from './event-actors';
-import { runtimeFolklore } from './folklore-config';
-import { EMPTY_FOLKLORE, type FolklorePacket } from './folklore';
+import { EMPTY_FOLKLORE, runtimeFolklore } from './folklore-config';
+import type { FolklorePacket } from './folklore';
 import { isEmergencyCraft } from './emergency';
 import type { HoldReceipt } from './hold';
 import type { TapReceipt } from './tap';
@@ -231,6 +231,7 @@ export function createInlineHostLazy(
 export type LifeHostOptions = {
   traffic?: TrafficMix;
   cityLife?: RuntimeCityLife;
+  farmland?: LifeInit['farmland'];
   emergency?: EmergencyData;
   itemInspection?: boolean;
   emojiObserver?: boolean;
@@ -304,6 +305,7 @@ export function createWorkerHost(
       seasons,
       shopSchedule: options.cityLife?.schedules?.shops,
       flyways: options.cityLife?.flyways,
+      farmland: options.farmland,
       peddlers: options.cityLife?.peddlers,
       folklore: runtimeFolklore(options.cityLife),
       itemInspection: options.itemInspection,

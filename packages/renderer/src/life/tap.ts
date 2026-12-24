@@ -2,6 +2,7 @@ import type { VisibleAgent } from './simulate';
 import type { EmojiRequest } from './emoji';
 import type { EmojiMood, SeasonalCarnivalRecord } from '@atlas/shared';
 import type { GroundKind } from '../touch/ground';
+import type { SignalWent } from './signals';
 
 export type TapAction =
   | 'folklore'
@@ -33,11 +34,23 @@ export type LifeTap = {
   /** Not a click: something happened at `at`, and whoever is near shows what they make of it. */
   feel?: Feel;
 };
-/** The moods, dealt out in turn from the nearest one on: within `reach` m, to `cap` of them. */
+/**
+ * The moods, dealt out in turn from the nearest one on: within `reach` m, to `cap` of them. `bark` is
+ * for the dogs, any other for people.
+ */
 export type Feel = { moods: readonly EmojiMood[]; reach: number; cap: number };
-/** How whoever was tapped takes it: `temper` is 0 friendly, 1 annoyed, 2 angry, 3 furious. */
-export type TapReply = { mood: EmojiMood; temper: number };
-export type TapReceipt = { id: number; action?: TapAction; reply?: TapReply };
+/**
+ * How whoever was tapped takes it: `temper` is 0 friendly, 1 annoyed, 2 angry, 3 furious. `loops`: the
+ * kite that they fly goes round for it (life/kites.ts), in so many seconds.
+ */
+export type TapReply = { mood: EmojiMood; temper: number; loops?: number };
+export type TapReceipt = {
+  id: number;
+  action?: TapAction;
+  reply?: TapReply;
+  /** What came of a click on a traffic light. */
+  went?: SignalWent;
+};
 export type TapTarget = { owner: object; agent: VisibleAgent };
 
 /** Source-frame lookups do not select, hold, or change a drawable's identity fields. */
@@ -93,7 +106,7 @@ export class TapSources {
 export type TapHandlers = {
   folklore: (id: string, tap: LifeTap) => boolean;
   agent: (target: TapTarget, tap: LifeTap) => TapReply | undefined;
-  signal: (tap: LifeTap) => boolean;
+  signal: (tap: LifeTap) => SignalWent | undefined;
   procession: (tap: LifeTap) => boolean;
   carnival: (tap: LifeTap) => void;
   candle: (tap: LifeTap) => void;
@@ -110,14 +123,14 @@ export function resolveTap(tap: LifeTap, sources: TapSources, h: TapHandlers): T
     h.feel(tap, tap.feel);
     return { id: tap.id };
   }
-  let action: TapAction | undefined, reply: TapReply | undefined;
+  let action: TapAction | undefined, reply: TapReply | undefined, went: SignalWent | undefined;
   if (tap.folklore && h.folklore(tap.folklore, tap)) action = 'folklore';
   else if (source.target) {
     reply = h.agent(source.target, tap);
     action = 'agent';
   } else if (tap.crowd) {
     if (h.procession(tap)) action = 'procession';
-  } else if (h.signal(tap)) action = 'signal';
+  } else if ((went = h.signal(tap))) action = 'signal';
   else if (h.procession(tap)) action = 'procession';
   else if (tap.carnival) {
     h.carnival(tap);
@@ -130,13 +143,20 @@ export function resolveTap(tap: LifeTap, sources: TapSources, h: TapHandlers): T
   else if (tap.ground && tap.ground !== 'grass') action = undefined;
   else if (tap.firework) action = 'firework';
   else if (h.rice(tap)) action = 'rice';
-  return { id: tap.id, ...(action && { action }), ...(reply && { reply }) };
+  return {
+    id: tap.id,
+    ...(action && { action }),
+    ...(reply && { reply }),
+    ...(went && { went }),
+  };
 }
 
 /** What the page keeps of a tap while the simulation answers it. */
 export type TapNote = {
   /** Who was tapped, as they were drawn. */
   agent?: VisibleAgent;
+  /** Where the thing that was tapped is, if the click only came near it. */
+  at?: readonly [number, number];
   /** Runs if nothing simulated answered. */
   otherwise?: () => void;
 };

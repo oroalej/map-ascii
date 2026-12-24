@@ -22,7 +22,8 @@ import type { WindNow } from './wind';
 import { snapshotOf, type TerrainSnapshot } from './terrain-snapshot';
 import { packAgents, packedTransferables, unpackAgents, type PackedAgents } from './agent-frame';
 import { RecentKeys } from './recent-keys';
-import { spawnMargin, type LifeViewContext } from './births';
+import type { LifeViewContext } from './births';
+import { spawnMargin } from './config';
 import { LifePreparation } from './preparation';
 import type { HoldReceipt, VisitorActs } from './hold';
 import type { InspectionCommand } from './inspection';
@@ -93,6 +94,7 @@ export function frameFromReply({ packed, ...rest }: FrameReply): FrameResult {
 export type LifeInit = {
   peddlers?: readonly PeddlerConfig[];
   flyways?: readonly FlywayConfig[];
+  farmland?: Parameters<LifeWorld['setFarmland']>[0];
   folklore?: RuntimeFolklore;
   emergencyConfig?: EmergencyConfig;
   emergency?: EmergencyData;
@@ -128,11 +130,14 @@ export function configureLifeWorld(
     | 'emergency'
     | 'peddlers'
     | 'flyways'
+    | 'farmland'
     | 'staged'
   >,
 ): LifeStages {
   world.setProcessions(options.processions);
   world.setShopSchedule(options.shopSchedule);
+  // Before the first of them comes, or they would be somewhere else a moment later.
+  world.setFarmland(options.farmland);
   const stages = new LifeStages([
     () => world.setSeasons(options.seasons ?? []),
     () => {

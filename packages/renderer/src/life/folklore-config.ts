@@ -1,4 +1,6 @@
 import type { FolkloreConfig, RuntimeCityLife, SeasonWindow } from '@atlas/shared';
+import { LIFE_ZOOM } from './config';
+import type { FolklorePacket, FolkloreSprite } from './folklore';
 
 export type RuntimeFolklore = Omit<FolkloreConfig, 'sources'> & { undasWindow: SeasonWindow };
 
@@ -13,6 +15,11 @@ export function runtimeFolklore(life: RuntimeCityLife | undefined): RuntimeFolkl
   const { hours, ghosts, manananggal } = config;
   return { hours, ghosts, manananggal, undasWindow };
 }
+
+// Here for the canvas, which starts without the simulation's modules.
+export const EMPTY_FOLKLORE: FolklorePacket = { sprites: [], haunts: [] };
+export const folkloreMinimumZoom = (sprite: Pick<FolkloreSprite, 'kind'>) =>
+  sprite.kind === 'ghost' ? LIFE_ZOOM.person.min : 15;
 
 export const FOLKLORE = {
   seed: 0x5f356495,

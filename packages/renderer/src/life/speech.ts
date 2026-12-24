@@ -23,6 +23,8 @@ export class SpeechController extends CueController<SpeechCue> {
         pick: (a) => (a.kind === 'person' && !a.prop && !a.aboard ? a.speech : undefined),
         key: (c) => `${c.id}/${c.exchangeId}/${c.line}/${c.member ?? 0}`,
         member: (_a, c) => c.member ?? 0,
+        // Whoever has something to sell drowns out the talk around them.
+        first: ({ id }) => id.startsWith('peddler:'),
         requiresSpeakers: (a, c) => !!a.vehicle || c.member !== undefined,
       },
       clock,

@@ -34,6 +34,33 @@ it('distinguishes new mouse hover and leave from a press clearing hover, retaini
   detach();
 });
 
+it('knows where the mouse is while it drags too, until it leaves or a finger comes', () => {
+  const canvas = document.createElement('canvas');
+  canvas.setPointerCapture = vi.fn();
+  canvas.hasPointerCapture = () => false;
+  const mouse = vi.fn();
+  const detach = attachInput(canvas, {
+    ...{ pan: vi.fn(), zoom: vi.fn(), hover: vi.fn(), tap: vi.fn() },
+    mouse,
+  });
+  const send = (type: string, clientX: number, pointerType = 'mouse', pointerId = 1) => {
+    const event = new Event(type);
+    Object.assign(event, { pointerId, pointerType, button: 0, clientX, clientY: 6 });
+    canvas.dispatchEvent(event);
+    return mouse.mock.lastCall?.[0] as unknown;
+  };
+  expect(send('pointermove', 5)).toEqual([5, 6]);
+  expect(send('pointerdown', 5)).toEqual([5, 6]);
+  expect(send('pointermove', 40)).toEqual([40, 6]);
+  send('pointerup', 40);
+  expect(send('pointerleave', 40)).toBeNull();
+  send('pointermove', 7);
+  expect(send('pointerdown', 90, 'touch', 2)).toBeNull();
+  // A finger carries no light.
+  expect(send('pointermove', 99, 'touch', 2)).toBeNull();
+  detach();
+});
+
 it('tells the pan of a pinch from a drag', () => {
   const canvas = document.createElement('canvas');
   canvas.setPointerCapture = vi.fn();

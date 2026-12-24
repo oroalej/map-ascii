@@ -5,6 +5,7 @@ import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { typingInField } from '@/lib/dom';
 import { isMomentId } from '@/lib/timeline';
 import { useLowScreen, useSmallScreen, useWideScreen } from '@/lib/screen';
+import { toggleFlashlight } from '@/state/flashlight';
 import { menuControls, useMenuStore } from '@/state/menu';
 import { useAtlasStore } from '@/state/store';
 import { timelineControls, useTimelineStore } from '@/state/timeline';
@@ -36,6 +37,7 @@ function useMakeWay(crowded: boolean, sheet: string | boolean | undefined) {
  * The top left corner (SPEC.md §5): the menu with the map's settings (`M`), the search (`/`), the
  * tours (`T`) and the year timeline (`Y`). The menu stays open while the map is used, except on
  * phones, where it closes for the map and for whatever else opens. The tours list takes its place.
+ * `F` switches the flashlight, open or not.
  */
 export function MapMenu({
   city,
@@ -70,11 +72,13 @@ export function MapMenu({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'm' && e.key !== 'M') return;
+      const key = e.key.toLowerCase();
+      if (key !== 'm' && key !== 'f') return;
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || typingInField()) return;
       if (!useAtlasStore.getState().camera) return;
       e.preventDefault();
-      menuControls.toggle();
+      if (key === 'm') menuControls.toggle();
+      else toggleFlashlight();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);

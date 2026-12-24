@@ -1,6 +1,13 @@
 import { brightness } from './air';
 import type { Level } from './mix';
-import { SOUND_RATE, synthesize, type LoopName, type ShotName, type SoundName } from './synth';
+import {
+  SOUND_RATE,
+  synthesize,
+  type LoopName,
+  type ShotName,
+  type SoundName,
+  type Worded,
+} from './synth';
 import { PARTS, takesOf, KEPT } from './takes';
 import { clamp } from './view';
 
@@ -323,7 +330,7 @@ export class Player {
     const time = this.context.currentTime;
     const heard = new Set<string>();
     for (const [name, level, side] of sides(levels)) {
-      const { gain, pan, near } = level;
+      const { gain, pan, near, rate = 1 } = level;
       const key = `${name}${side}`;
       heard.add(key);
       let loop = this.loops.get(key);
@@ -343,7 +350,11 @@ export class Player {
       loop.far.frequency.setTargetAtTime(brightness(near), time, FOLLOW);
       // A slow drift in pitch keeps the ear from finding the loop.
       if (!STEADY.has(name))
-        loop.turn.source.playbackRate.setTargetAtTime(0.96 + 0.08 * Math.random(), time, 3);
+        loop.turn.source.playbackRate.setTargetAtTime(
+          rate * (0.96 + 0.08 * Math.random()),
+          time,
+          level.rate === undefined ? 3 : 1,
+        );
     }
     for (const [key, loop] of this.loops) {
       if (heard.has(key)) continue;
@@ -364,7 +375,7 @@ export class Player {
    * it is once `ended`, and then it doesn't start any more either.
    */
   play(
-    name: ShotName,
+    name: ShotName | Worded,
     level: Level,
     delay = 0,
     rate = 1,

@@ -434,6 +434,22 @@ it('hears a cat purr while it is petted, and no dog bark that is', () => {
   expect(cat(5)).toBeUndefined();
 });
 
+it('has the roosters of the neighborhood crow from the side of the one that is drawn', () => {
+  const local = { roosters: { hours: { from: 4, to: 7 } } };
+  const pan = (...agents: SoundingAgent[]) =>
+    calls(scene({ ...ground({ building: 0.4 }), agents }), local).find((c) => c.name === 'rooster')!
+      .pan;
+  const fowl = (who: 'rooster' | 'hen', x: number): SoundingAgent => ({
+    kind: 'bird',
+    fowl: { who, does: 'stands' },
+    lng: x * HALF,
+    lat: 0,
+  });
+  expect(pan()).toBeNull();
+  expect(pan(fowl('hen', 0.5))).toBeNull();
+  expect(pan(fowl('rooster', 0.9), fowl('rooster', -0.5))).toBeCloseTo(-0.5);
+});
+
 describe('the animals of the fields, which only the main thread knows', () => {
   /** So many ducks close together, `meters` east of the middle. */
   const ducks = (count: number, meters = 0): SoundingAgent[] =>

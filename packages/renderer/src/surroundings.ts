@@ -1,5 +1,6 @@
 import { lifeClasses, markerClasses, renderClasses, type RenderClass } from './classes';
 import type {
+  EmojiMood,
   HistoryPosition,
   HistoryScene,
   ProcessionRoute,
@@ -16,6 +17,7 @@ import type { VisibleAgent } from './life/simulate';
 import type { TapAction, TapReply } from './life/tap';
 import type { Playing } from './playbill';
 import { isShown, since } from './scenes/when';
+import type { Fowl } from './touch/brood';
 import type { GroundReply } from './touch/touches';
 import type { Chorus, Swarm } from './wildlife/scene';
 
@@ -44,6 +46,8 @@ export type Surroundings = {
   strike?: Strike | undefined;
   /** Where it rains from the visitor's little clouds, and how hard, 0-1 (touch/cloud.ts). */
   showers: readonly { lng: number; lat: number; rain: number }[];
+  /** Traffic lights in view that have broken down, and blink amber; how long ago one lit up, s. */
+  faults: readonly { lng: number; lat: number; lit: number }[];
   /** The agents last drawn; none with Life off. */
   agents: readonly SoundingAgent[];
   /** What an event under way is, wherever it is. */
@@ -95,6 +99,8 @@ export type SoundingAgent = Pick<
   | 'beacon'
   | 'peddler'
   | 'fieldLabel'
+  | 'kite'
+  | 'fowl'
   | 'emoji'
   | 'rider'
   | 'inspectionId'
@@ -115,9 +121,31 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'lamp'; on: boolean }
     /** The power of a block went out, or came back; `crowd`: with anyone near to say so. */
     | { kind: 'outage'; on: boolean; crowd: boolean }
+    /**
+     * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
+     * and nothing changes; or its controller breaks down, is dead to more clicks, and later works
+     * again without one.
+     */
+    | { kind: 'signal'; went: 'changed' | 'busy' | 'broke' | 'dead' | 'mended' }
+    /** The visitor's flashlight was switched, where it shines (touch/flashlight.ts). */
+    | { kind: 'flashlight'; on: boolean }
+    /**
+     * A chicken was clicked (touch/chickens.ts): the rooster of its yard crows so many s after, unless
+     * they need a rest, and then the others that answer him, each with its own voice, its `seed`.
+     * `laid`: a hen has left an egg. `woken`: who looks out of a window because of it, and when.
+     */
+    | {
+        kind: 'crow';
+        who: Fowl['who'];
+        seed: number;
+        laid?: boolean;
+        after?: number;
+        answers: readonly { seed: number; lng: number; lat: number; after: number }[];
+        woken?: { mood: EmojiMood; comes: number };
+      }
     /** Someone is petted, picked up, or down again; `water`: they fell into it. */
     | { kind: 'pet' | 'lift' | 'land'; agent: SoundingAgent; water?: true }
-    | { kind: Exclude<TapAction, 'agent' | 'folklore'> }
+    | { kind: Exclude<TapAction, 'agent' | 'folklore' | 'signal'> }
   );
 export type SoundingPlace = {
   kind: 'carnival' | 'christmas-tree' | 'ghost';

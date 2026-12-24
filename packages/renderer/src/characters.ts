@@ -3,7 +3,7 @@
  * print the map (ascii.ts, shaders/ascii.ts) and the legend (legend.ts) both read them here, so the
  * legend shows the map's own. The legend loads before the canvas: nothing here brings in a shader.
  */
-import type { CameraState } from '@atlas/shared';
+import type { CameraState, PeddlerServing } from '@atlas/shared';
 import { markerClasses, type RenderClass } from './classes';
 import { metersPerCssPx } from './grid';
 
@@ -49,13 +49,29 @@ export const LINES = { upright: '|', under: '_', over: '-', rising: '/', falling
 export const FAR = { from: 0.4, road: '+', roof: '#', agent: 'o' } as const;
 
 /**
+ * What people walk off with from a vendor, from straight above: a cup and what is in it, a ball of ice
+ * cream, an egg, and a stick along the way they face. Each as it is for whoever faces right, up, and
+ * between the two, and its colors, one a person.
+ */
+export const SERVED: Readonly<Record<PeddlerServing, readonly [string, ...number[]]>> = {
+  cup: ['OOO', 0xf6e6c0],
+  // Purple yam, mango and cheese.
+  cone: ['%%%', 0xb58ae0, 0xffb43c, 0xffe97a],
+  stick: ['-|/', 0xd08c3c],
+  egg: ['000', 0xc4e8dc],
+};
+/** All of those colors (shaders/drawings/agents.ts). */
+export const SERVED_COLORS = Object.values(SERVED).flatMap(([, ...colors]) => colors);
+
+/**
  * From how many meters a character on whoever moves is drawn with less in it, smaller, as a mark of
  * a character or two, and as one: what the drawings by hand (drawings/stamps.ts `ARTS`) have in turn.
  */
 export const SIZES = [0.34, 0.55, 0.9, 1.6] as const;
 /**
  * From how many meters a character those on foot are left out, and what is parked: a mark each would
- * hide the houses and streets they stand between. Whoever is part of an event stays.
+ * hide the houses and streets they stand between. Whoever is part of an event stays. A kite goes with
+ * the child who flies it.
  */
 export const TINY = { foot: 5, parked: 9 };
 

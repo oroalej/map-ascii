@@ -1,6 +1,7 @@
 import { tileToLngLat } from '../../raster/geometry';
 import { LifeLine } from '../geometry';
 import { LifeWorld, type Mover } from '../simulate';
+import type { LifeLight } from '../dazzle';
 import type { LifeHold } from '../hold';
 import type { CursorGust } from '../pointer';
 import type { Visit } from '../interactions';
@@ -32,6 +33,7 @@ export function petPointer(kind: 'cat' | 'dog', observer = true, end = 4196) {
     /** How hard the mouse stirs up the air (life/pointer.ts), 0–1, or another gust instead. */
     wind: number | CursorGust = 0,
     hold?: LifeHold,
+    light?: LifeLight,
   ) => {
     world.setEmojiView([19, 1, at()]);
     world.step(
@@ -53,7 +55,7 @@ export function petPointer(kind: 'cat' | 'dog', observer = true, end = 4196) {
           : undefined,
       taps,
       undefined,
-      hold && { hold },
+      (hold || light) && { ...(hold && { hold }), ...(light && { light }) },
     );
   };
   /** A click on the pet as it is drawn now, `off` m further along its path. */

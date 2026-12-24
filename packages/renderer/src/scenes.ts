@@ -7,7 +7,7 @@
 import { Stuff, STUFFS } from './characters';
 import { classId, MAX_CLASSES } from './classes';
 import { cloudUniforms } from './drawings/clouds';
-import { drawingUniforms, type DrawingFrame } from './drawings/frame';
+import { drawingUniforms, Marked, type DrawingFrame } from './drawings/frame';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { optionalProgram } from './optional-programs';
@@ -126,7 +126,7 @@ export function drawScene(
   }
   // What stands on the ground keeps off the trees' characters (drawings.ts `drawGround`).
   gl.enable(gl.STENCIL_TEST);
-  gl.stencilFunc(gl.EQUAL, 0, 1);
+  gl.stencilFunc(gl.EQUAL, 0, Marked.trees);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
   draw(Pass.under);
   gl.disable(gl.STENCIL_TEST);

@@ -144,6 +144,20 @@ it('brings in another take of a loop after a while', () => {
   expect(first!.stop.mock.calls[0]![0]).toBeGreaterThan(second!.start.mock.calls[0]![0] as number);
 });
 
+it('runs a loop as fast as it is told, and every other at about its own pace', () => {
+  const rates = (level: object, name: LoopName) => {
+    sources = [];
+    for (let t = 0; t < 5; t += 0.25)
+      player.setLoops(new Map([[name, { ...LEVEL, ...level }]]), t * 1000);
+    const [{ playbackRate }] = sources as unknown as [{ playbackRate: ReturnType<typeof param> }];
+    return playbackRate.setTargetAtTime.mock.calls.map(([rate]) => rate as number);
+  };
+  for (const rate of rates({}, 'purr')) expect(Math.abs(rate - 1)).toBeLessThanOrEqual(0.041);
+  const quick = rates({ rate: 1.15 }, 'kite');
+  expect(quick.length).toBeGreaterThan(10);
+  for (const rate of quick) expect(Math.abs(rate / 1.15 - 1)).toBeLessThanOrEqual(0.041);
+});
+
 it('puts another tree on each side, both gone when the wind drops', () => {
   const [left, right, ...rest] = listen('leaves', 5);
   expect(rest).toEqual([]);

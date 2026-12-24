@@ -5,11 +5,18 @@
  * class buffer says what hides it. Part of the drawings' module: before that is loaded, nobody who
  * moves is drawn, and the legend leaves out the street paint and furniture the cells make.
  */
-import { carnivalRing, offsetUtility, pointInPolygon, type CameraState } from '@atlas/shared';
+import {
+  carnivalRing,
+  offsetUtility,
+  PEDDLER_SERVINGS,
+  pointInPolygon,
+  type CameraState,
+  type PeddlerServing,
+} from '@atlas/shared';
 import { asciiBox } from './ascii';
 import { ASCII, characterMeters, FITS, isFar, TINY, treesShow } from './characters';
 import { classId } from './classes';
-import { groundBits } from './drawings/agents';
+import { groundBits, isAloft, isKite } from './drawings/agents';
 import { cloudDepth } from './drawings/clouds';
 import { made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
@@ -43,6 +50,7 @@ import { BUSHES, crownOver, lattice, OPEN } from './trees';
 
 /**
  * What the legend asks after: whoever moves, by group, the season's own of them, and the rest.
+ * What is sold on foot (`cup`) counts while someone has it in their hand.
  * `details`: that what only has a drawing of its own shows at all, which a low tier goes without:
  * there the map's cells still make lamps, signals and paint, but no poles or pennants. `standing` and
  * `kerbs`: that a character covers little enough ground for what stands in the streets, and for their
@@ -55,9 +63,11 @@ export type Seen =
   | 'stalls'
   | 'visitors'
   | 'congregations'
+  | PeddlerServing
   | 'moods'
   | 'fish'
   | 'puddles'
+  | 'fireflies'
   | 'frogs'
   | Known
   | 'corn'
@@ -130,6 +140,8 @@ export type LookFrame = {
   wet: number | undefined;
   /** The visitor's little clouds (touch/cloud.ts), under which they are wetter. */
   showers?: readonly Cloudburst[];
+  /** The trees where fireflies are out (touch/fireflies.ts). */
+  fireflies?: readonly Point[] | undefined;
   /** Whether frogs sit and call somewhere (wildlife/frogs.ts). */
   frogs?: boolean;
   /** What else of the main thread's own is there without being an agent (wildlife/index.ts). */
@@ -189,11 +201,15 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
   return [2 * west - lng, 2 * south - lat, east + lng - west, north + lat - south];
 }
 
-/** What the legend calls an agent: nothing for a rope, a barrier, a stage or a ball. */
-function namesOf(agent: VisibleAgent): readonly Seen[] {
+/**
+ * What the legend calls an agent, and what they have in their hand where a character covers no more
+ * than `meters`: nothing for a rope, a barrier, a stage or a ball.
+ */
+function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
   if (agent.known) return [agent.known];
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
   if (agent.season === 'stalls') return ['stalls'];
+  if (agent.holds && meters <= FITS.standing) return ['people', agent.holds];
   return agent.season ? ['people', agent.season] : [lifeFocusOf(agent)];
 }
 /** An agent's middle, and the ends of a long one. */
@@ -566,17 +582,18 @@ export function lookAround(frame: LookFrame): InView {
     within(bounds, [lng, lat]) && !covered(classAt(read, ...read.toCell(lng, lat)));
   for (const group of frame.everyday ?? []) seen.add(group);
   if (frame.crowd?.some(({ agent }) => onGround(agent))) seen.add('people');
-  if (frame.carried) for (const name of namesOf(frame.carried)) seen.add(name);
+  if (frame.carried) for (const name of namesOf(frame.carried, meters)) seen.add(name);
   for (const agent of agents) {
-    const names = namesOf(agent);
+    const names = namesOf(agent, meters);
     if (names.every((name) => seen.has(name)) || (agent.parked && meters > TINY.parked)) continue;
+    if (meters > TINY.foot && isKite(agent)) continue;
     const hidden = agent.kind === 'boat' || agent.aboard ? ashore : covered;
     const shows = (at: Point) =>
-      within(bounds, at) &&
-      (agent.kind === 'bird' || !hidden(classAt(read, ...read.toCell(...at))));
+      within(bounds, at) && (isAloft(agent) || !hidden(classAt(read, ...read.toCell(...at))));
     if (reaches(agent).some(shows)) for (const name of names) seen.add(name);
   }
   if (frame.moods) seen.add('moods');
+  if (frame.fireflies?.some((at) => within(bounds, at))) seen.add('fireflies');
   if (fireworks) {
     const { shells, width, height } = fireworks;
     for (let i = 0; i < shells.length; i += 4) {
@@ -618,8 +635,9 @@ export function lookAround(frame: LookFrame): InView {
  */
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
-  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'stalls', 'visitors',
-  'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks',
+  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'stalls',
+  'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
+  ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
 ]; // prettier-ignore
 

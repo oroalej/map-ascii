@@ -32,6 +32,7 @@ import {
   atWork,
   Farms,
   isToil,
+  liesOn,
   Look,
   middleOf,
   plotLook,
@@ -124,13 +125,7 @@ export class Fields {
     crews: readonly Crew[] = everybody(),
   ) {
     this.ground = new Ground(anchor);
-    this.farms = new Farms(
-      () => undefined,
-      (farm, [west, south, east, north]) => {
-        const [lng, lat] = this.ground.map(middleOf(farm));
-        return lng >= west! && lng <= east! && lat >= south! && lat <= north!;
-      },
-    );
+    this.farms = new Farms(() => undefined, liesOn(this.ground));
     this.crews = crews;
   }
 

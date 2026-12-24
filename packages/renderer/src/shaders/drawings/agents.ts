@@ -4,6 +4,7 @@
  * is. What stands goes right into the picks; whoever glides goes onto a sheet of their own, `u_apart`,
  * from which they are printed between the ground's characters (shaders/drawings/glide.ts).
  */
+import { SERVED_COLORS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
 import { Role } from '../../drawings/stamps';
 import { SUB } from '../../glyphs/select';
@@ -28,7 +29,12 @@ export const Flag = {
   candle: 1 << 13,
   /** The ground is not cleared around it. */
   bare: 1 << 18,
-  /** The color of its beacon's two halves, two bits each: dark, red, blue or white. */
+  /** It is up where the eaves are: of what covers the ground, only leaves are over it. */
+  high: 1 << 19,
+  /**
+   * The color of its beacon's two halves, two bits each: dark, red, blue or white. Of a person, which
+   * of `SERVED_COLORS` what they hold has.
+   */
   beacon: 14,
 } as const;
 
@@ -119,7 +125,7 @@ void main() {
   if ((v_flags & ${Flag.whole}) != 0) {
     // Its middle, or either side of it where that is between two characters.
     vec2 e = vec2(0.4 * u_box.x, 0.0);
-    gone = (v_flags & ${CellBit.bird}) == 0 && (shaded(stands - e) || shaded(stands + e) || !shown(${subAt('stands')}, v_flags & ${bits}));
+    gone = (v_flags & ${CellBit.bird}) == 0 && (shaded(stands - e) || shaded(stands + e) || ((v_flags & ${Flag.high}) == 0 && !shown(${subAt('stands')}, v_flags & ${bits})));
   }
   vec2 at = to + vec2(gl_VertexID & 1, gl_VertexID >> 1) * a_stamp.zw;
   gl_Position = gone ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
@@ -134,6 +140,7 @@ uniform float u_time;
 // The moon's phase passes over them unnoticed, and a cloud's shadow is v_clouded.
 const float cloudShade = 1.0;
 const float u_moon = 0.5;
+uniform sampler2D u_ground;    // the picks of what stands still
 uniform sampler2D u_hidden;    // which characters are behind somebody else's
 flat in ivec2 v_from;
 flat in vec2 v_place;          // where it is on the map, from where it is drawn, in characters
@@ -147,6 +154,7 @@ flat in float v_clouded;
 ${shownGlsl}
 ${ambientGlsl}
 ${cellHashGlsl}
+const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => asVec3([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
 vec3 beacon(int color) {
   return color == 0 ? v_accent * 0.4 : color == 1 ? vec3(1.0, 0.25, 0.2) : color == 2 ? vec3(0.35, 0.5, 1.0) : vec3(1.0);
 }
@@ -171,7 +179,7 @@ void main() {
   vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;
   if ((v_flags & ${CellBit.bird}) == 0) {
-    if (shaded(at) || ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits}))) discard;
+    if (shaded(at) || ((v_flags & ${Flag.high}) == 0 && ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits})))) discard;
   }
   float night = darkness();
   // Lamps come on with the dusk, and in the rain.
@@ -214,10 +222,28 @@ void main() {
   else if (role == ${Role.signal}) glow = color = ${asVec3(TURN_SIGNAL_COLOR)};
   else if (role == ${Role.brake}) glow = color = ${asVec3(BRAKE_COLOR.lamp)};
   else if (role == ${Role.glow}) glow = color;
+  else if (role == ${Role.eyes}) glow = color = v_accent;
+  else if (role == ${Role.pool}) {
+    if (lamps < 0.05) discard;
+    // It is bright for most of the way, and falls off at its rim.
+    float at = restless(0.0), near = sqrt(float(glyph) / 9.0);
+    vec4 was = texelFetch(u_ground, ivec2(gl_FragCoord.xy + v_place), 0);
+    int there = int(was.a * 255.0 + 0.5) & 127;
+    color = mix(v_accent, v_paint, near) * lamps;
+    // Kerbs, lines, grass and all that stands there are only warmed, the less the farther off. On bare
+    // ground each character keeps its own as the light goes by, and some of them none.
+    if (there != ${letter(' ')} && there != ${letter('.')} && there != ${letter(':')}) {
+      glyph = there;
+      color = mix(was.rgb, max(was.rgb, color), near);
+    } else if (at > 0.5 + 0.6 * near) discard;
+    else glyph = at < 0.45 * near ? ${letter('+')} : at < 0.95 * near ? ${letter(':')} : ${letter('.')};
+    glow = color;
+  }
+  else if (role == ${Role.food}) color = served[(v_flags >> ${Flag.beacon}) & 15];
   else if (role == ${Role.clear}) {
     // The road behind a brake lamp, red in the dark.
     if (lamps < 0.4) glyph = ${letter(' ')};
-    color = glow = ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
+    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
   }
   else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {

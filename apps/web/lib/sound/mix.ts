@@ -2,6 +2,7 @@ import type { SoundingAgent, Surroundings } from '@atlas/renderer';
 import type { RuntimeLifeSounds } from '@atlas/shared';
 import { airOf, habit } from './air';
 import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
+import { kiteHeard } from './kites';
 import { carryOf, FARTHEST } from './carry';
 import { EVENTS, TURNS, turnAt } from './events';
 import {
@@ -21,9 +22,10 @@ import type { LoopName, ShotName } from './synth';
 
 /**
  * How loud, 0-1, and where from: -1 (left) to 1 (right). `near` is how close it is, 1 right here
- * (the default) to 0 at the end of its reach: far sounds lose their bright end.
+ * (the default) to 0 at the end of its reach: far sounds lose their bright end. `rate` is how fast
+ * a loop runs, where that isn't always the same.
  */
-export type Level = { gain: number; pan: number; near?: number };
+export type Level = { gain: number; pan: number; near?: number; rate?: number };
 /** What a set of agents adds up to: `power` grows with how many there are and how near. */
 type Crowd = { power: number; pan: number; near: number };
 type Heard = LoopName | ShotName;
@@ -82,12 +84,16 @@ const LOOP_GAIN: Record<LoopName, number> = {
   paddles: 0.36,
   openMass: 0.36,
   purr: 0.16,
+  kite: 0.18,
   flock: 0.5,
   gabble: 0.14,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
   rooster: 0.3,
+  cluck: 0.22,
+  cackle: 0.2,
+  peep: 0.1,
   bark: 0.3,
   meow: 0.2,
   chirp: 0.12,
@@ -142,6 +148,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   shake: 0.2,
   swish: 0.14,
   whoosh: 0.16,
+  kiteLoop: 0.3,
   knock: 0.4,
   grumble: 0.2,
   alarm: 0.08,
@@ -165,6 +172,15 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   clunk: 0.2,
   aww: 0.14,
   hum: 0.12,
+  relay: 0.25,
+  falter: 0.24,
+  flasher: 0.14,
+  torch: 0.1,
+  mrr: 0.14,
+  shout: 0.2,
+  scoop: 0.12,
+  mm: 0.08,
+  crack: 0.07,
   // The wild ones are soft (wild.ts), and nobody is softer than a bat, unless it is shooed.
   frogCroak: 0.15,
   frogPip: 0.07,
@@ -208,6 +224,14 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   baroto: 'paddle',
   voyador: 'paddle',
 };
+/** The side of the nearest rooster that is drawn, if one is: whoever sees it expects that one to crow. */
+function sideOfRooster(s: Surroundings): number | null {
+  const near = s.agents
+    .filter(({ fowl }) => fowl?.who === 'rooster')
+    .map((agent) => hearFrom(s, agent))
+    .sort((a, b) => a.meters - b.meters)[0];
+  return near ? near.pan : null;
+}
 /** The siren of each vehicle that has one, with its lights on. */
 const SIRENS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopName>> = {
   ambulance: 'siren',
@@ -263,6 +287,8 @@ const LEAF_BIRDS_A_MINUTE = 5;
 const GECKOS_A_MINUTE = 1.5;
 /** How many of a field's frogs call on a dry night, and after rain in the light of day, 0-1. */
 const FROGS = { dry: 0.65, day: 0.18 } as const;
+/** Of the children under a kite. */
+const KITE_KIDS_A_MINUTE = 1.2;
 const PLACE_SOUNDS = {
   carnival: 'carnival',
   'christmas-tree': 'musicBox',
@@ -323,9 +349,13 @@ export const houses = (s: Surroundings) => clamp(4 * share(s, ['building']));
 export const gathering = (heard: ReadonlyMap<Heard, Crowd>) =>
   ramp(4, 90, heard.get('throng')?.power ?? 0);
 
-/** The sounds the city pack times, and its peddlers who ring a bell. */
+/** The sounds the city pack times, its peddlers who ring a bell, and what the others call out. */
 export type LocalSounds = Omit<RuntimeLifeSounds, 'bells' | 'market'> &
-  LocalGrounds & { bellRingers?: ReadonlySet<string> };
+  LocalGrounds & {
+    bellRingers?: ReadonlySet<string>;
+    /** The syllables of each peddler's call, as in `he-yo`. */
+    shouts?: ReadonlyMap<string, string>;
+  };
 
 /** Tell `hear` each sound an agent makes, and how many times over. */
 function listen(
@@ -335,11 +365,13 @@ function listen(
   hear: (name: Heard, times?: number) => void,
 ) {
   const { kind, vehicle, peddler } = agent;
+  // Only the nearest is heard, by how hard it pulls (kites.ts).
+  if (agent.kite) return;
   // Up to its back in the river it is content, and mostly heard as it flops over (wild.ts).
   if (vehicle === 'carabao' && agent.known === 'bathers') return hear('moo', BATHES);
-  // A closed crossing's barrier: the one line that is drawn however short.
+  // A closed crossing's barrier: the one line that is drawn however short, but for a kite's string.
   if (agent.line) {
-    if (agent.line.short) hear('crossingBell');
+    if (agent.line.short && !agent.line.layer?.string) hear('crossingBell');
     return;
   }
   if (kind === 'person') {
@@ -463,10 +495,14 @@ export function loopLevels(
 ): Map<LoopName, Level> {
   const out = new Map<LoopName, Level>();
   const air = airOf(s, local);
-  const set = (name: LoopName, level: number, pan = 0, close?: number) => {
+  const set = (name: LoopName, level: number, pan = 0, close?: number, rate?: number) => {
     const gain = LOOP_GAIN[name] * clamp(level * habit(name, air));
     if (gain > AUDIBLE)
-      out.set(name, { gain, pan: pan * 0.7, ...(close !== undefined && { near: close }) });
+      out.set(name, {
+        ...{ gain, pan: pan * 0.7 },
+        ...(close !== undefined && { near: close }),
+        ...(rate !== undefined && { rate }),
+      });
   };
   const near = nearness(s.zoom);
   const event = gathering(heard);
@@ -495,6 +531,18 @@ export function loopLevels(
     const gain = level.gain ** 2 / total;
     if (gain > AUDIBLE) out.set(name, { ...level, gain });
     else out.delete(name);
+  }
+  const kite = kiteHeard(s);
+  if (kite) {
+    // In a lull it hangs almost silent.
+    const { pull } = kite;
+    set(
+      'kite',
+      near * fade(kite.near) * (0.06 + 0.94 * pull),
+      kite.pan,
+      kite.near,
+      0.85 + 0.3 * pull,
+    );
   }
   const green = share(s, GREEN);
   const night = ramp(-3, -9, s.sunAltitude);
@@ -606,6 +654,15 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
         perMinute: perMinute * habit(name, air) * (1 - event),
         gain: SHOT_GAIN[name] * level,
       });
+  const flier = kiteHeard(s)?.child;
+  if (flier)
+    out.push({
+      name: 'kids',
+      perMinute: KITE_KIDS_A_MINUTE * (1 - s.rain) * habit('kids', air) * (1 - event),
+      pan: flier.pan,
+      gain: SHOT_GAIN.kids * near * fade(flier.near),
+      near: flier.near,
+    });
   const day = ramp(-4, 2, s.sunAltitude);
   const green = share(s, GREEN);
   const close = ramp(15, 18, s.zoom);
@@ -635,7 +692,7 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
       out.push({
         name: 'rooster',
         perMinute: homes * (dawn ? ROOSTERS_A_MINUTE.dawn : ROOSTERS_A_MINUTE.day),
-        pan: null,
+        pan: sideOfRooster(s),
         gain: SHOT_GAIN.rooster * (0.3 + 0.7 * close),
       });
     // Geckos keep to walls and the trees by them.

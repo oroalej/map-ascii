@@ -167,6 +167,15 @@
   cursor: pointer;
 }
 
+.toggle kbd {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid #2a2c36;
+  color: var(--fg-dim);
+  font: inherit;
+  font-size: 11px;
+}
+
 .toggle[aria-pressed='false'] {
   color: var(--fg-dim);
 }

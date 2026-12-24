@@ -116,6 +116,7 @@ import {
 import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } from './banks';
 import { tileMarks } from './tile-marks';
 import { plantedSeed } from './groves';
+import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
 import { crownTree, packTrees, type TreeRecord } from './tree-records';
 import {
   hashString,
@@ -138,6 +139,10 @@ const CROWN_SWEEP_FACTOR =
     Math.hypot(SWAY.bend, SWAY.flutter * 0.8);
 
 export * from './tile-space';
+
+/** What a crown can stand by (raster/shore-trees.ts), and what of it is no pond. */
+const SHORES: ReadonlySet<string> = new Set(['water_river', 'water_stream', 'water_area']);
+const POOL_KIND = 'leisure=swimming_pool';
 
 /** Layers the renderer doesn't draw yet: event pins arrive with the timeline (Phase 4). */
 export const skippedLayers: ReadonlySet<string> = new Set(['events']);
@@ -288,6 +293,8 @@ export type TileGeometry = GroundGeometry & {
   banks?: BankMesh;
   /** Whether any of it is mapped woods, which the tree layer fills. */
   woods?: true;
+  /** Its crowns beside water (raster/shore-trees.ts), in the archive's finest tiles only. */
+  shoreTrees?: Float32Array;
   /**
    * Region-only features (the pipeline's `region` flag), kept apart: they are tiled only to
    * `REGION_TILE_MAX_ZOOM`, and deeper views draw them from that zoom's tile under the
@@ -840,6 +847,19 @@ const standing = (features: readonly TileFeature[]) =>
     )
     .map(({ rings }) => rings);
 
+/** Where it is quiet in a tile (raster/shore-trees.ts). */
+const quietIn = (features: readonly TileFeature[], unitMeters: number) =>
+  quietPlaces(
+    standing(features)
+      .map(([outer]) => ringCentroid(outer!))
+      .filter(({ x, y }) => x >= 0 && y >= 0 && x < EXTENT && y < EXTENT),
+    features.flatMap(({ feature: { type, properties: p }, rings }) =>
+      type === 2 && String(p.class).startsWith('road_') && p.region !== true ? rings : [],
+    ),
+    unitMeters,
+    EXTENT,
+  );
+
 /**
  * A tile's streets, by feature: all of them at once, as each is drawn by how it meets the others.
  * The region's are apart, as they are drawn under the city's.
@@ -1002,7 +1022,7 @@ export function buildTileGeometry(
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
   // Palay dries beside farmland, so a city that grows rice needs those footprints without folklore.
   const harvestSidecars = harvest && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
-  const memorials = !!tile && tile.z === maxZoom;
+  const finest = !!tile && tile.z === maxZoom;
   const drawnAt = (zoom: number) =>
     !tile || maxZoom === undefined || tile.z >= Math.min(zoom, maxZoom) - 1;
   const strips = drawnAt(ROAD_AREA_ZOOM);
@@ -1023,6 +1043,8 @@ export function buildTileGeometry(
   const trees: TreeRecord[] = [];
   const walls: number[] = [];
   let woods = false;
+  const shores: Shore[] = [];
+  const groves: TilePoint[][][] = [];
   const labels: TileLabel[] = [];
   const life = new LifeBuilder();
   life.peddlerStreet();
@@ -1292,6 +1314,18 @@ export function buildTileGeometry(
         crowns.indices.push(...base);
       };
       const isTree = className === 'tree' && !isRegion;
+
+      if (
+        finest &&
+        !isRegion &&
+        SHORES.has(className) &&
+        feature.type !== 1 &&
+        feature.properties.kind !== POOL_KIND
+      )
+        for (const line of rings)
+          shores.push(
+            feature.type === 2 ? { line, half: width / 2 } : { line, half: 0, area: rings },
+          );
 
       if (!isRegion && feature.properties.detail_route) {
         if (vendorRestricted) life.restrictVendors(id);
@@ -1754,6 +1788,7 @@ export function buildTileGeometry(
             const site = residentialSite(id, points, triangles, EXTENT);
             if (site) compactRoofs.push(site);
           }
+          if (finest && !isRegion && className === 'trees') groves.push(polygon);
           if (!isRegion) {
             // Compound grounds stay walkable for their own population, but never host peddlers.
             if (
@@ -1870,7 +1905,7 @@ export function buildTileGeometry(
               }
             if (insidePolygon(polygon, anchor)) life.roof(featureId, polygon, anchor);
           }
-          if (!isRegion && memorials) {
+          if (!isRegion && finest) {
             if (
               className === 'grass' &&
               ['landuse=cemetery', 'amenity=grave_yard'].includes(String(feature.properties.kind))
@@ -2050,6 +2085,10 @@ export function buildTileGeometry(
     ...(walls.length ? { walls: Int16Array.from(walls) } : {}),
   };
   const marks = tileMarks(own);
+  const byWater =
+    finest &&
+    shores.length > 0 &&
+    shoreTrees(trees, groves, shores, quietIn(features, unitMeters!), unitMeters!, EXTENT);
   const banks =
     tile && unitMeters && ribbons && rivers.length
       ? riverBanks(rivers, riverLines, tile, unitMeters)
@@ -2067,6 +2106,7 @@ export function buildTileGeometry(
     },
     ...(trees.length ? { trees: packTrees(trees) } : {}),
     ...(woods ? { woods } : {}),
+    ...(byWater ? { shoreTrees: byWater } : {}),
     region: finish(regional),
     labels,
     life: {
@@ -2114,6 +2154,7 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
   if (geometry.trees) out.push(geometry.trees.buffer as ArrayBuffer);
   if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);
   if (geometry.marks) out.push(geometry.marks.buffer as ArrayBuffer);
+  if (geometry.shoreTrees) out.push(geometry.shoreTrees.buffer as ArrayBuffer);
   if (geometry.residential) out.push(geometry.residential.buffer as ArrayBuffer);
   return out;
 }

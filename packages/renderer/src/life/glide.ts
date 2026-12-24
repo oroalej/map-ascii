@@ -297,7 +297,8 @@ export class Glide {
       if (!next) continue;
       if (next.kind !== agent.kind || next.vehicle !== agent.vehicle) continue;
       const far = Math.hypot((next.lng - agent.lng) * this.wide, next.lat - agent.lat);
-      if (far > reach) continue;
+      // A kite that dives in a gust is as fast as that, and stays on its string.
+      if (far > reach && !agent.kite) continue;
       most = Math.max(most, far);
       this.shown[i] = this.set(agent, next) ?? agent;
     }
@@ -336,14 +337,22 @@ export class Glide {
     return moved;
   }
 
-  /** What else of `moved` is somewhere: its speed and wake, those who walk in it, a rope's points. */
+  /**
+   * What else of `moved` is somewhere: its speed and wake, a kite's hand, those who walk in it, a
+   * rope's points.
+   */
   private along(moved: Eased, next: VisibleAgent) {
     for (const key of ['speed', 'wake'] as const) {
       const [from, to] = [moved[key], next[key]];
       if (from !== undefined && to !== undefined && from !== to)
         this.parts.push((share) => (moved[key] = between(from, to, share)));
     }
-    const { people, line } = moved;
+    const { people, line, kite } = moved;
+    const [near, far] = [kite?.off, next.kite?.off];
+    if (near !== undefined && far !== undefined && near !== far) {
+      const flown = (moved.kite = { ...kite! });
+      this.parts.push((share) => (flown.off = between(near, far, share)));
+    }
     if (people && next.people?.length === people.length)
       people.forEach(({ lateral, back }, i) => {
         const to = next.people![i]!;

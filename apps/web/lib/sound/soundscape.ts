@@ -9,9 +9,11 @@ import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } fr
 import { Player } from './player';
 import { answer, buildingOf, landmarkSound, moodSound, type Answer } from './taps';
 import { carryOf } from './carry';
+import { Flasher } from './flasher';
 import { Flights } from './flights';
 import { Thunder } from './thunder';
-import { closeness, fade, hearFrom, nearness } from './view';
+import { clamp, closeness, fade, hearFrom, nearness } from './view';
+import { Vendors } from './vendors';
 import { Walkers } from './walkers';
 import { Bats, Cues, Frogs, Hush, Swarms, type Cry } from './wild';
 
@@ -78,6 +80,9 @@ export function startSoundscape(
     ...(life?.rhythm_days && { rhythm_days: life.rhythm_days }),
     schedules: life?.schedules,
     bellRingers: new Set(life?.peddlers?.filter((p) => p.call === 'bell').map((p) => p.id)),
+    shouts: new Map(
+      life?.peddlers?.flatMap(({ id, shout }) => (shout ? [[id, shout.join('-')]] : [])),
+    ),
   };
   let bells: Bells | undefined;
   let stopped = false;
@@ -119,21 +124,26 @@ export function startSoundscape(
     }
     burst = new Set(s.bursts.map(({ id }) => id));
   };
+  const worded = (name: Answer['name'], words?: string) =>
+    words ? (`shout:${words}` as const) : name;
   /** Every vehicle keeps its own horn, and its pitch. Whoever has a throat is never quite the same. */
   const hornOf = (agent: SoundingAgent) =>
     agent.kind === 'vehicle' ? agent.inspectionId : undefined;
   const vary = (rate: number, who?: number) =>
     rate * (0.95 + 0.1 * (who === undefined ? Math.random() : (who * 0.618) % 1));
   const reply = (
-    { name, rate = 1, gain = 1, after, seconds }: Answer,
+    { name, words, rate = 1, gain = 1, after, seconds, from }: Answer,
     at: { lng: number; lat: number },
     s: Surroundings,
     who?: number,
     ended?: AbortSignal,
-  ) =>
+  ) => {
+    // One that answers from off the screen is heard all the same.
+    const near = from ? clamp(1 - hearFrom(s, from).meters / carryOf(name)) : 1;
+    if (!near) return;
     void player.answer(
-      name,
-      { gain: SHOT_GAIN[name] * TAP_GAIN * gain, pan: panOf(s, at) },
+      worded(name, words),
+      { gain: SHOT_GAIN[name] * TAP_GAIN * gain * near, pan: panOf(s, from ?? at), near },
       after,
       // A bell is cast to its note.
       name === 'bell' ? rate : vary(rate, who),
@@ -141,8 +151,11 @@ export function startSoundscape(
       seconds,
       ended,
     );
-  const say = ({ name, rate = 1 }: Answer, level: Level, who?: number) =>
-    player.play(name, { ...level, gain: SHOT_GAIN[name] * level.gain }, 0, vary(rate, who), who);
+  };
+  const say = ({ name, words, rate = 1, gain = 1, after }: Answer, level: Level, who?: number) => {
+    const loud = SHOT_GAIN[name] * gain * level.gain;
+    player.play(worded(name, words), { ...level, gain: loud }, after, vary(rate, who), who);
+  };
   const panOf = (s: Surroundings, { lng, lat }: { lng: number; lat: number }) =>
     0.7 * hearFrom(s, { lng, lat }).pan;
   /** A click on a church rings its bell and opens its facts too, whichever is reported first. */
@@ -154,31 +167,53 @@ export function startSoundscape(
     return already;
   };
   const answered = new Map<number, number>();
+  /** Whether a kite flies loops that are heard (Interaction `reply.loops`). */
+  let looping = false;
   const offInteract = atlas.on('interact', (tap: Interaction) => {
     const s = atlas.getSurroundings();
     const sounds = answer(tap, local, s);
     if (!sounds.length) return;
+    if (tap.kind === 'signal' && tap.went === 'mended') {
+      // Nobody clicked: it is heard from where it stands, like the flasher that stops.
+      const near = closeness(hearFrom(s, tap), carryOf('flasher'));
+      const gain = nearness(s.zoom) * fade(near);
+      if (gain > 0) for (const sound of sounds) say(sound, { gain, near, pan: panOf(s, tap) });
+      return;
+    }
     // Its first stroke may have been heard, and rings on.
-    const goesOn = tap.kind === 'bell' && alreadyStruck('interact');
-    if (goesOn) sounds.shift();
+    const struckAlready = tap.kind === 'bell' && alreadyStruck('interact');
+    if (struckAlready) sounds.shift();
+    // Pressed again before it could change, it still changes.
+    const goesOn = struckAlready || (tap.kind === 'signal' && tap.went === 'busy');
     let who: number | undefined;
     let whom: string | number | undefined;
     if (tap.kind === 'agent') {
-      const { kind, inspectionId: id, drawSeed } = tap.agent;
-      if (kind === 'bird' && !flights.answers(performance.now() / 1000)) return;
-      whom = id ?? drawSeed;
-      if (whom !== undefined) answered.set(whom, performance.now());
+      const { kind, kite, line, inspectionId: id, drawSeed } = tap.agent;
+      if (kind === 'bird' && !kite && !line && !flights.answers(performance.now() / 1000)) return;
+      if (id !== undefined) answered.set(id, performance.now());
+      // Birds, kites and their children go by the seed they are drawn by, which is below zero.
+      const drawn = drawSeed === undefined ? undefined : Math.abs(drawSeed);
+      whom = id ?? (drawn && `drawn/${drawn}`);
       // Whoever may be poked again has one voice, too.
-      who = tap.reply ? id : hornOf(tap.agent);
+      who = tap.reply ? (id ?? drawn) : hornOf(tap.agent);
     } else if ('feature' in tap) whom = buildingOf(tap.feature);
     // A lamp that is off doesn't hum on, nor one on a block that has just gone dark.
     else if (tap.kind === 'lamp' || tap.kind === 'outage') whom = 'power';
+    else if (tap.kind === 'signal') whom = 'signal';
+    // While they rest a hen only clucks, and leaves alone the rooster she has just woken.
+    else if (tap.kind === 'crow')
+      whom = `${tap.after === undefined && tap.who !== 'rooster' ? 'cluck' : 'crow'}/${tap.seed}`;
     // Nobody speaks over themselves.
     const ended = whom === undefined ? undefined : player.answerOf(whom, goesOn);
     for (const sound of sounds) {
+      const { from, who: its = who, by = from && `crow/${its}` } = sound;
       // An answer counts as the last of its kind, so no other follows right after it.
       cues.spaced(sound.name, performance.now() / 1000);
-      reply(sound, tap, s, sound.who ?? who, ended);
+      const loops = sound.name === 'kiteLoop';
+      looping ||= loops;
+      // A kite still flies the loop before, which one more click doesn't end.
+      const until = by ? player.answerOf(by) : loops ? player.answerOf('kiteLoop', true) : ended;
+      reply(sound, tap, s, its, until);
     }
   });
   const offClick = atlas.on('click', ({ feature, lngLat: [lng, lat] }) => {
@@ -192,6 +227,8 @@ export function startSoundscape(
   let moods: ReadonlySet<string> = new Set();
   const walkers = new Walkers();
   const flights = new Flights();
+  const flasher = new Flasher();
+  const vendors = new Vendors();
   const thunder = new Thunder();
   const bats = new Bats();
   const swarms = new Swarms();
@@ -269,6 +306,11 @@ export function startSoundscape(
       if (navigator.userActivation?.hasBeenActive) void player.resume();
       return;
     }
+    // Whatever loops a kite had yet to fly end as it comes down.
+    if (looping && !s.agents.some(({ kite }) => kite && !kite.held && !kite.loose)) {
+      player.answerOf('kiteLoop');
+      looping = false;
+    }
     const now = performance.now();
     const heard = crowds(s, local);
     const hushed = hush.step(s.frogs.hush, now / 1000);
@@ -283,6 +325,10 @@ export function startSoundscape(
       player.play(name, level, delay, rate, take);
     for (const { name, level, delay, rate } of flights.step(s, now / 1000))
       player.play(name, level, delay, rate);
+    for (const { take, delay, level } of flasher.step(s, now / 1000, TICK_MS / 1000))
+      player.play('flasher', level, delay, 1, take);
+    for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
+      say(sound, level, who);
     // Whoever looks away before it comes doesn't hear it later.
     for (const { name, level, delay, rate, take } of thunder.step(s))
       player.play(

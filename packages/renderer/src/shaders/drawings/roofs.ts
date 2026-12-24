@@ -353,7 +353,8 @@ void draw(vec2 mid, vec4 seen) {
   if (lean < 0.62) glyph = sunny ? '=' : '-';
   else if (!sunny && ((lean < 2.4 ? at.x + at.y : at.x) & 1) == 1) glyph = ' ';
   else glyph = lean > 2.4 ? '|' : run.x * run.y > 0.0 ? '\\' : '/';
-  ink = paint.rgb * light;
+  // Black keeps a gap between two sheets clear in the flashlight too.
+  ink = glyph == ' ' ? vec3(0.0) : paint.rgb * light;
 }
 void main() {
   vec2 mid = middle();

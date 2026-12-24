@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { CameraState } from '@atlas/shared';
 import { classId, type RenderClass } from './classes';
 import { createLookout, lookAround, type LookFrame, type Seen } from './in-view';
+import { CellBit } from './life/config';
 import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
 import { leapAt, LEAPS } from './life/rings';
@@ -138,6 +139,25 @@ it('leaves out who is under a crown or a roof, and keeps a bird over them', () =
   expect(seen(frame('park', { agents }, [[30, 30, 'tree_crown']]))).toEqual(['birds']);
 });
 
+it('sees a chicken as it does a dog: not under a crown, nor under a roof', () => {
+  const agents = [agent(30, 30, 'bird', { fowl: { who: 'rooster', does: 'stands' } })];
+  expect(seen(frame('park', { agents }))).toEqual(['chickens']);
+  for (const cls of ['tree_crown', 'building_part'] as const)
+    expect(seen(frame(cls, { agents })), cls).toEqual([]);
+});
+
+it('sees a kite over the trees, but not by its string alone', () => {
+  const layer = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
+  const string = agent(30, 30, 'bird', { line: { points: [], paints: [], layer } });
+  const kite = agent(30, 30, 'bird', { kite: { pull: 1 } });
+  expect(seen(frame('tree_crown', { agents: [string, kite] }))).toEqual(['kites']);
+  expect(seen(frame('farmland', { agents: [string] }))).toEqual([]);
+  // In the hand it is under them, with the child.
+  const held = { ...kite, kite: { pull: 0, held: true } as const };
+  expect(seen(frame('farmland', { agents: [held] }))).toEqual(['kites']);
+  expect(seen(frame('tree_crown', { agents: [held] }))).toEqual([]);
+});
+
 it('sees a long vehicle by its nose, over the edge of the screen or out of a tree', () => {
   const bus = agent(-1, 30, 'vehicle', { vehicle: 'bus' });
   expect(seen(frame('road_mid', { agents: [bus] }))).toEqual(['traffic']);
@@ -164,6 +184,20 @@ it('tells the season from the rest of the year, and lines and props from anyone'
     { eventScenery: true },
   ] as const)
     expect(of(thing)).toEqual([]);
+});
+
+it('sees what someone has from a vendor, up close, for a while after it was last there', () => {
+  const buyer = { agents: [agent(30, 30, 'person', { holds: 'cup' })] };
+  expect(seen(frame('path', buyer, [], 19.5))).toEqual(['people', 'cup']);
+  expect(seen(frame('path', buyer, [], 18))).toEqual(['people']);
+  expect(seen(frame('tree_crown', buyer, [], 19.5))).toEqual([]);
+  const report = vi.fn<Parameters<typeof createLookout>[0]>();
+  const look = createLookout(report);
+  look(0, frame('path', buyer));
+  look(1000, frame('path'));
+  expect(report).toHaveBeenCalledTimes(1);
+  look(4000, frame('path'));
+  expect(report.mock.lastCall![0].seen).not.toContain('cup');
 });
 
 it('counts a parked car only from where it is drawn', () => {
@@ -426,6 +460,12 @@ it('sees a fish where one breaks the water, and the ring it leaves, but none on 
   expect(seen(frame('water_river', { fish: { ...fish, time: at }, streets: false }))).toEqual([]);
 });
 
+it('sees fireflies where their trees are on the screen', () => {
+  const [here, away] = [at(20, 20), at(-20, 20)];
+  expect(seen(frame('grass', { fireflies: [away, here] }))).toEqual(['fireflies']);
+  expect(seen(frame('grass', { fireflies: [away] }))).toEqual([]);
+});
+
 it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass or soil', () => {
   for (const cls of ['road_mid', 'paving', 'path', 'parking'] as const) {
     expect(seen(frame(cls, { wet: 1 })), cls).toContain('puddles');
@@ -553,6 +593,7 @@ it('sees moods, and a shell only while some of it is over the canvas', () => {
 it.each([
   ['boats', { agents: [agent(30, 30, 'boat')] }],
   ['birds', { agents: [agent(30, 30, 'bird')] }],
+  ['chickens', { agents: [agent(30, 30, 'bird', { fowl: { who: 'hen', does: 'pecks' } })] }],
   ['traffic', { agents: [agent(30, 30, 'vehicle', { vehicle: 'car' })] }],
   ['moods', { moods: true }],
   ['lamps', { fixtures: [{ kind: 'streetlight', base: at(30, 30), tip: at(30, 30) }] }, 'at once'],
