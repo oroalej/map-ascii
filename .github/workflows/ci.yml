@@ -115,7 +115,7 @@ jobs:
 
   # Builds the static export with the published tiles (DATA.md §9), then runs the Playwright
   # smoke suite against it and checks the size budgets (ARCHITECTURE.md §8). The suite is split
-  # across three runners, gated on `check`, leaving room for setup, export and cleanup
+  # across four runners, gated on `check`, leaving room for setup, export and cleanup
   # within six minutes without spending browser runners on a failed check.
   e2e:
     needs: check
@@ -125,7 +125,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
       ATLAS_REQUIRE_DETAILS: '1'
       # With this token, release assets download through the GitHub API (required for private repositories).
