@@ -2101,7 +2101,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         const now = [fixtures, signalOffsets, signalClock, viewBounds()] as const;
         for (const [lng, lat] of lights.mended(...now))
           emit('interact', { kind: 'signal', went: 'mended', lng, lat });
-        touches!.add(lights.crackles(...now), at);
+        // From further off the lights aren't drawn.
+        if (camera.zoom >= touch!.TOUCH_ZOOM) touches!.add(lights.crackles(...now), at);
       }
       if (inspected && drawnLife?.generation !== inspected.generation) lifeHover.clear();
       if (hold && drawnLife?.generation !== holdGeneration) dropHold();
@@ -3419,6 +3420,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     wildlife?.clear();
     clouds?.clear();
     fireflies?.clear();
+    chickens?.clear();
     cellDirty = true;
     cellsFor = null;
     drawDirty = true;
@@ -3657,7 +3659,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const lively = lifeActive() && !lost;
       const moths = lively && flashlight?.moths(now, asciiBox(camera.zoom, dpr));
       if (moths) touching = [...touching, moths];
-      const nests = lively && chickens?.around(now);
+      const nests = lively && !playbill.story?.quiet && chickens?.around(now);
       if (nests && nests.length) touching = [...touching, ...nests];
       if (lively && fireflies && !fireflies.idle(1 - daylight, camera.zoom))
         touching = [...touching, ...fireflies.drawn(now, fireflyScene(rolling))];

@@ -909,8 +909,8 @@ void main() {
   look(mid);
   draw(mid);
   if (drawn < 0) discard;
-  // What stands there keeps its own colors.
-  put(drawn, v_code.x == ${Mark.stamp} ? inked : pooled(inked, poolAt(mid)), seen);
+  // What stands there or hangs over it keeps its own colors.
+  put(drawn, v_code.x >= ${Mark.arm} && v_code.x <= ${Mark.string} ? inked : pooled(inked, poolAt(mid)), seen);
 }
 `,
 );
