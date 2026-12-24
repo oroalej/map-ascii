@@ -38,6 +38,8 @@ const LONG: Partial<Record<SoundName, number>> = {
   devotees: 10,
   paddles: 10,
   openMass: 10,
+  caroling: 10,
+  carolVerse: 7,
   leaves: 9,
   rice: 9,
   grass: 8,
