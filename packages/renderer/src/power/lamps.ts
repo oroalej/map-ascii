@@ -7,7 +7,8 @@ export type LampFixture = Extract<StreetFixture, { kind: 'streetlight' }>;
 /** How dark it is, 0-1, when the first streetlight comes on: `switchedOn` in shaders/glyph.ts. */
 export const DUSK = 0.3;
 /** Whether a streetlight burns at this hour, each from its own moment on: `switchedOn` too. */
-const lampLit = (daylight: number, seed: number) => 1 - daylight >= DUSK + 0.04 + (0.3 * seed) / 31;
+export const lampLit = (daylight: number, seed: number) =>
+  1 - daylight >= DUSK + 0.04 + (0.3 * seed) / 31;
 
 /** The streetlight nearest to a point, within `reach` cells across and down, if it burns by now. */
 export function lampUnder(

@@ -116,6 +116,7 @@ import {
 import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } from './banks';
 import { tileMarks } from './tile-marks';
 import { plantedSeed } from './groves';
+import { isHome } from './homes';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
 import { crownTree, packTrees, type TreeRecord } from './tree-records';
 import {
@@ -295,6 +296,8 @@ export type TileGeometry = GroundGeometry & {
   woods?: true;
   /** Its crowns beside water (raster/shore-trees.ts), in the archive's finest tiles only. */
   shoreTrees?: Float32Array;
+  /** Its homes (raster/homes.ts), for the lights in their windows. */
+  homes?: Float32Array;
   /**
    * Region-only features (the pipeline's `region` flag), kept apart: they are tiled only to
    * `REGION_TILE_MAX_ZOOM`, and deeper views draw them from that zoom's tile under the
@@ -1042,6 +1045,7 @@ export function buildTileGeometry(
   const crownSurface: number[] = [];
   const trees: TreeRecord[] = [];
   const walls: number[] = [];
+  const homes: number[] = [];
   let woods = false;
   const shores: Shore[] = [];
   const groves: TilePoint[][][] = [];
@@ -1943,6 +1947,14 @@ export function buildTileGeometry(
             life.cemetery(center, Math.sqrt(largest.area / 2 / Math.PI));
           }
           if (isBuilding(className)) addPoint(center, cls);
+          // `signedArea` is twice the area.
+          if (
+            !isRegion &&
+            inTileAt(center) &&
+            isHome(className, height, (largest.area / 2) * (unitMeters ?? 0) ** 2)
+          )
+            // prettier-ignore
+            homes.push(id, center.x, center.y, hashString(featureId) & 0xffffff);
           // One mark to a building, on its roof: where its name or its shop is, in the tile that holds
           // that, or else in the middle of its first piece, if neighboring tiles have others.
           const { label_lng, label_lat } = feature.properties;
@@ -2107,6 +2119,7 @@ export function buildTileGeometry(
     ...(trees.length ? { trees: packTrees(trees) } : {}),
     ...(woods ? { woods } : {}),
     ...(byWater ? { shoreTrees: byWater } : {}),
+    ...(homes.length ? { homes: Float32Array.from(homes) } : {}),
     region: finish(regional),
     labels,
     life: {
@@ -2155,6 +2168,7 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
   if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);
   if (geometry.marks) out.push(geometry.marks.buffer as ArrayBuffer);
   if (geometry.shoreTrees) out.push(geometry.shoreTrees.buffer as ArrayBuffer);
+  if (geometry.homes) out.push(geometry.homes.buffer as ArrayBuffer);
   if (geometry.residential) out.push(geometry.residential.buffer as ArrayBuffer);
   return out;
 }

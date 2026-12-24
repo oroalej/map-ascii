@@ -481,6 +481,8 @@ export type TileMesh = GroundMesh & {
   marks?: Float32Array;
   /** Its crowns beside water (raster/shore-trees.ts), where fireflies gather. */
   shoreTrees?: Float32Array;
+  /** Its homes (raster/homes.ts). */
+  homes?: Float32Array;
 };
 
 /** A tile's trees or walls, an instance each (shaders/trees.ts, shaders/shadows.ts). */
@@ -628,6 +630,7 @@ export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
     ...(geometry.woods && { woods: geometry.woods }),
     ...(geometry.marks && { marks: geometry.marks }),
     ...(geometry.shoreTrees && { shoreTrees: geometry.shoreTrees }),
+    ...(geometry.homes && { homes: geometry.homes }),
   };
 }
 

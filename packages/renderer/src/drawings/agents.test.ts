@@ -1746,6 +1746,24 @@ it('slides what drifts by itself, in one piece, and lets boats and people go ove
   }
 });
 
+it('slides each mark of a swarm by itself', () => {
+  glide();
+  const swarm = (loose?: boolean): LiveTouch => ({
+    ...{ id: 1, at: at(0.31, 0.13), age: 0, seconds: 1, layer: 'over', glides: true },
+    ...(loose && { loose }),
+    draw({ mark }) {
+      for (let i = 0; i < 8; i++) mark("'", 2.13 * i, 0.4 * i, 0xffffff, true);
+    },
+  });
+  const offsets = (loose?: boolean) =>
+    new Set(
+      draw(frameOf([], {}, { touches: [swarm(loose)] })).map(({ col }) => (col % 1).toFixed(3)),
+    ).size;
+  // In one piece they are whole characters apart.
+  expect(offsets()).toBe(1);
+  expect(offsets(true)).toBeGreaterThan(4);
+});
+
 it('has whoever hangs in the hand kick, and a vehicle swing', () => {
   const swings = (over: Partial<VisibleAgent>) => {
     programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });

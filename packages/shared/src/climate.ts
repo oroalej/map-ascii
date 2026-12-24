@@ -234,6 +234,7 @@ export const yearlyThings = (climate: ClimateConfig | undefined): string[] =>
     grass: climate?.grass,
     rivers: climate?.rivers,
     fields: climate?.crops?.rice,
+    'winged termites': climate?.termites,
   }).flatMap(([thing, told]) => (told ? [thing] : []));
 
 /** "a, b and c". */
@@ -249,6 +250,7 @@ const HINT = {
   dry: 0.7,
   low: -0.3,
   full: 0.5,
+  flying: 0.25,
 };
 /** The most kinds of tree one hint names, the fullest first. */
 const MOST_NAMED = 3;
@@ -287,6 +289,7 @@ export function monthHint(climate: ClimateConfig | undefined, month: number): st
     river <= HINT.low ? 'Rivers low' : river >= HINT.full && 'Rivers full',
   ].filter(Boolean);
   if (!told.length && kinds.length && climate?.grass) told.push('Trees and grass green');
+  if (at(climate?.termites?.months) >= HINT.flying) told.push('Winged termites at the lamps');
   return told.length ? `${told.join('. ')}.` : undefined;
 }
 
@@ -317,6 +320,8 @@ export type ClimateConfig = {
   grass?: GrassConfig;
   /** When its rivers are low and full; absent means they keep to their mapped banks. */
   rivers?: RiversConfig;
+  /** The share of its evenings by month on which winged termites fly to the lamps; absent means none do. */
+  termites?: { months: Monthly; source: string };
 };
 
 /** The climate as a page carries it: what its sources say stays in the pack, out of every visit. */

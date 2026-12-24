@@ -70,6 +70,7 @@ export type Seen =
   | 'puddles'
   | 'fireflies'
   | 'frogs'
+  | 'termites'
   | Known
   | 'corn'
   | 'sugarcane'
@@ -639,7 +640,7 @@ const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'stalls',
   'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
-  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
+  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'termites',
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */

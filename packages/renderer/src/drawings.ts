@@ -36,6 +36,7 @@ import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
 export { drawMoving, printMoving } from './drawings/agents';
+export { Homes } from './drawings/homes';
 export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';

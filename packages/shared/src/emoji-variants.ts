@@ -84,6 +84,9 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   laugh: '😂 🤣 😂😂 😆 🤣🤣 😂👏 🤭',
   curious: '🧐 👀 🤔 🔍 😮 ❔ 💡 🤨',
   calling: '📣 🙋 📣📣 ☝️ 👋 🚏',
+  home: '🏠 🏠😌 🏡 👋🏠 😊 🍚 🛋️',
+  lightsout: '💡 💡❌ 🤚💡 🙈 😖💡 🤫',
+  swarmed: '😖 🙈 ✋😖 😵 🏃💨 😫',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -132,9 +135,27 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
 
 export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   ...moving('shake', ['angry', 'furious', 'impatient', 'honk', 'bark', 'bell', 'sneeze', 'laugh']),
-  ...moving('hop', ['happy', 'playful', 'party', 'festive', 'basketball', 'calling', 'yummy']),
+  ...moving('hop', [
+    'happy',
+    'playful',
+    'party',
+    'festive',
+    'basketball',
+    'calling',
+    'yummy',
+    'home',
+  ]),
   ...moving('sway', ['wave', 'music', 'karaoke', 'silly', 'dizzy', 'confused', 'cheers', 'beer']),
-  ...moving('tremble', ['scared', 'crying', 'hot', 'melting', 'mosquito', 'rushing', 'hungry']),
+  ...moving('tremble', [
+    'scared',
+    'crying',
+    'hot',
+    'melting',
+    'mosquito',
+    'rushing',
+    'hungry',
+    'swarmed',
+  ]),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
   ...moving('drift', ['sleeping', 'sleepy', 'yawn', 'relaxed', 'smoke', 'windy', 'balloon']),
   ...moving('nod', ['thumbs', 'gossip', 'curious', 'sideeye', 'bored', 'cool', 'tired', 'coffee']),

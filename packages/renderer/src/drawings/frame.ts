@@ -16,6 +16,7 @@ import type { SceneTarget } from '../scene';
 import type { CityTrees } from '../species';
 import type { Beam } from '../touch/flashlight';
 import type { LiveTouch } from '../touch/touches';
+import type { Homes } from './homes';
 
 /** The characters of a frame: how large, how many, and where on the ground (ascii.ts). */
 export type PickGrid = {
@@ -74,6 +75,8 @@ export type DrawingFrame = PickGrid & {
   moon: number;
   /** How bright each class's roofs are (`awakeRoofs`); without it, as they are with all awake. */
   awake?: Float32Array | undefined;
+  /** What the homes have on (drawings/homes.ts), in a city that says how its evenings go. */
+  homes?: Homes | undefined;
   /** Which trees the city has (species.ts). */
   species: CityTrees;
   time: number;

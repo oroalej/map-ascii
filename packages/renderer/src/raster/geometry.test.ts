@@ -1237,6 +1237,29 @@ describe('buildTileGeometry', () => {
     expect(built(13).marks).toBeUndefined();
   });
 
+  it('knows the homes by their size, each in the tile that has its middle', () => {
+    const tile = { z: 16, x: 55192, y: 30266 };
+    const meters = metersPerUnit(tile);
+    const side = (m: number) => Math.round(m / meters);
+    const house = (id: string, x: number, m: number, more: TileFeatureLike['properties'] = {}) =>
+      feature(3, { id, class: 'building', height: 4, ...more }, [square(x, 500, side(m))]);
+    const built = (roofs: TileFeatureLike[]) =>
+      buildTileGeometry({ map: layer(roofs) }, createIdRegistry(), tile, 16);
+    const near = built([
+      house('hall', 100, 40),
+      house('home', 1000, 9),
+      house('shed', 1500, 2),
+      house('school', 1800, 9, { class: 'building_school' }),
+      house('ground', 2100, 9, { height: 0 }),
+      house('next', 4095, 9),
+    ]);
+    const half = side(9) / 2;
+    // Its index is the one in the id buffer, which goes by what came first; its seed goes by its name.
+    expect([...near.homes!]).toEqual([2, 1000 + half, 500 + half, hashString('home') & 0xffffff]);
+    expect(transferables(near)).toContain(near.homes!.buffer);
+    expect(built([house('hall', 100, 40)]).homes).toBeUndefined();
+  });
+
   it('tells which crowns stand by a river or a pond, in the finest tiles, but not by a pool', () => {
     const tree = feature(1, { id: 'osm:node/1', class: 'tree', crown: 8, height: 8 }, [
       [[1000, 1000]],

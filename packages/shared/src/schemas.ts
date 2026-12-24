@@ -1550,6 +1550,7 @@ export const Climate = z
     rivers: z
       .strictObject({ level: monthly(z.number().min(-1).max(1)), source: z.string().min(1) })
       .optional(),
+    termites: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
   })
   .superRefine((climate, ctx) => {
     const seen = new Set<number>();
@@ -1574,6 +1575,21 @@ const RhythmCurve = z
   .refine((points) => points.every(([hour], i) => i === 0 || hour > points[i - 1]![0]), {
     message: 'hours must be ascending',
   });
+
+/**
+ * How many homes have come so far in an evening (rhythm.ts `EveningConfig`): [hour 12–36, share]
+ * points, both ascending.
+ */
+const EveningCurve = z
+  .array(z.tuple([z.number().min(12).max(36), z.number().min(0).max(1)]))
+  .min(2)
+  .refine((points) => points.every(([hour], i) => i === 0 || hour > points[i - 1]![0]), {
+    message: 'hours must be ascending',
+  });
+const RisingCurve = EveningCurve.refine(
+  (points) => points.every(([, share], i) => i === 0 || share >= points[i - 1]![1]),
+  { message: 'shares must not fall' },
+);
 
 /** Curves by agent kind, and by district as factors on the people out (rhythm.ts). */
 const CityRhythm = z.partialRecord(z.enum([...RHYTHM_KINDS, ...RHYTHM_DISTRICTS]), RhythmCurve);
@@ -2278,6 +2294,19 @@ export const CityLife = z
         worship: RhythmCurve,
         hospital: RhythmCurve,
         station: RhythmCurve,
+        source: z.string().min(1),
+      })
+      .optional(),
+    /** What the houses do in the evening, which lights their windows one by one (rhythm.ts). */
+    evening: z
+      .strictObject({
+        home: RisingCurve,
+        bed: RisingCurve,
+        rise: RisingCurve,
+        dinner: z
+          .tuple([z.number().min(12).max(36), z.number().min(12).max(36)])
+          .refine(([from, to]) => from < to, { message: 'dinner must end after it starts' }),
+        tv: EveningCurve,
         source: z.string().min(1),
       })
       .optional(),

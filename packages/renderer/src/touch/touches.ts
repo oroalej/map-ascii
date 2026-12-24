@@ -61,6 +61,8 @@ export type Touch = {
    * whoever moves does (drawings/glide.ts), instead of from one to the next.
    */
   glides?: boolean;
+  /** Each of its marks does so by itself, as those of a swarm do. */
+  loose?: boolean;
   /** It lies under whoever moves, boats too, where the rest of its layer goes over them. */
   under?: boolean;
 };

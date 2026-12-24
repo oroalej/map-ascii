@@ -621,6 +621,7 @@ describe('legendEntries life', () => {
       'Lamp fishing (simulated)',
       'Water hyacinths (simulated)',
     ]);
+    expect(of(true, 'termites')).toEqual(['Winged termites (simulated)']);
     expect(of(true)).toEqual([]);
     expect(of(false, 'hyacinths')).toEqual([]);
   });

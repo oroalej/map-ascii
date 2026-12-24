@@ -1780,6 +1780,7 @@ function layOut(
         night: 1 - frame.daylight,
         mark(glyph, across, down, color, glows) {
           lie();
+          if (touch.loose) anchor = undefined;
           mark(glyph, ...at(across, down), color, glows);
         },
         art({ key, art, bare }, across, down, [paint, accent = paint, crown = paint]) {

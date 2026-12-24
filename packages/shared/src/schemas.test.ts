@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { runtimeCityLife } from './rhythm';
 import {
   ART_CHARACTERS,
   CameraState,
@@ -753,6 +754,30 @@ describe('City', () => {
     expect(ok({ ...windows, home: [[19, 1.5]] })).toBe(false);
     expect(ok({ ...windows, home: [] })).toBe(false);
     expect(ok({ ...windows, shed: [[0, 0.1]] })).toBe(false);
+  });
+
+  it('takes an evening whose homes come and go one after another, and leaves out what it says of it', () => {
+    const curve = [
+      [17, 0.1],
+      [22, 0.9],
+    ] as [number, number][];
+    const evening = { home: curve, bed: curve, rise: curve, tv: curve, dinner: [18, 19.5] as [number, number], source: 'illustrative' }; // prettier-ignore
+    const ok = (value: unknown) =>
+      City.safeParse({ ...city, life: { evening: value, source: 'x' } }).success;
+    expect(ok(evening)).toBe(true);
+    expect(ok({ ...evening, source: undefined })).toBe(false);
+    expect(ok({ ...evening, bed: undefined })).toBe(false);
+    expect(ok({ ...evening, dinner: [19.5, 18] })).toBe(false);
+    expect(ok({ ...evening, home: [...curve].reverse() })).toBe(false);
+    // It is one night, from noon to noon.
+    expect(ok({ ...evening, bed: [...curve, [1, 1]] })).toBe(false);
+    expect(ok({ ...evening, bed: [...curve, [25, 1]] })).toBe(true);
+    // Nobody leaves home again, but a television goes off.
+    const falls = [...curve, [23, 0.2]];
+    expect(ok({ ...evening, home: falls })).toBe(false);
+    expect(ok({ ...evening, tv: falls })).toBe(true);
+    const { source: _, ...told } = evening;
+    expect(runtimeCityLife({ evening, source: 'x' }).evening).toEqual(told);
   });
 
   it('rejects an inverted bbox', () => {

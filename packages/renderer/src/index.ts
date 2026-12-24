@@ -238,6 +238,9 @@ import type { CityTrees } from './species';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
 import type * as DrawingsModule from './drawings';
+import type { Homes } from './drawings/homes';
+import type { Homecoming } from './touch/homecoming';
+import type { LightsOut } from './touch/lights-out';
 import { characterMeters, characterWidth } from './characters';
 import { Playbill } from './playbill';
 import type * as ScenesModule from './scenes';
@@ -269,7 +272,7 @@ import type { Hold, HoldMap, HoldThing } from './touch/hold';
 import type { LittleClouds } from './touch/cloud';
 import type { Fireflies, FireflyScene } from './touch/fireflies';
 import type { GroundFrame } from './touch/ground';
-import type { LiveTouch, Touches } from './touch/touches';
+import type { LiveTouch, Touch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
 export type { EmojiInView } from './life/emoji-view';
 import { daylight as daylightAt, solarPosition, sunGlint, type Sun } from './life/sun';
@@ -1662,12 +1665,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const feel = { moods, reach, cap };
     taps.add({ generation, frame, at, pointer: 'feel', cellMeters: 1, feel });
   };
+  /** It lasts from now, not from when whoever shows it was made. */
+  const showBubble = (bubble: Touch) => touches!.add([bubble], performance.now());
   /** The people of the brownout there is, or was until a moment ago. */
   let outageCrowd: OutageCrowd | undefined;
   const inOutage = (agents: VisibleAgent[], now: number): VisibleAgent[] => {
     const outage = currentOutage();
     if (touch && outage && outageCrowd?.id !== outage.id)
-      outageCrowd = new touch.OutageCrowd(outage, feelAt, (bubble) => touches!.add([bubble], now));
+      outageCrowd = new touch.OutageCrowd(outage, feelAt, showBubble);
     const scene = { now, rain: rainOnLife(), minutes: cityMinutes, tiles: lifeInputs };
     const joined = outageCrowd?.join(agents, outage, scene);
     if (!joined) outageCrowd = undefined;
@@ -1677,6 +1682,27 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let chickens: Chickens | undefined;
   /** Real seconds, the same for every visitor. */
   const sharedTime = () => now().getTime() / 1000;
+  /** What the houses have on in the evening, in a city that says how its evenings go. */
+  let homes: Homes | undefined;
+  let homecoming: Homecoming | undefined;
+  let lightsOut: LightsOut | undefined;
+  const tellHomes = (at: number) => {
+    const evening = options.cityLife?.evening;
+    if (evening && (homes ??= new drawings!.Homes(evening)))
+      homes.update({
+        now: at,
+        shared: sharedTime(),
+        minutes: cityMinutes,
+        day: cityDay,
+        fixed: midnight === undefined,
+        still: reducedMotion,
+        daylight,
+        camera,
+        tiles: roadLayers!.tiles,
+        swarms: wildlife?.lampSwarms,
+      });
+    return homes;
+  };
   /** What the wild animals and the rice fields go by, for a cursor there (wildlife/scene.ts). */
   const wildScene = (
     agents: VisibleAgent[],
@@ -1701,6 +1727,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       read: classRead,
       fixtures: shownFixtures(),
       lit: lampsShown,
+      burns: (lamp) => !!power?.burning(lamp, daylight),
+      flights: {
+        months: options.climate?.termites?.months,
+        month: life.month ?? cityMonth,
+        chosen: !!life.month,
+        day: cityDay,
+        seed: sky.seed,
+      },
       sunAltitude: emojiSunAltitude ?? 90,
       minutes: cityMinutes,
       rain: wetness?.rain ?? currentRain(),
@@ -1750,6 +1784,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       gusts?.clear();
       lights?.clear();
       chickens?.clear();
+      homecoming?.clear();
       wildlife?.clear();
       fields?.clear();
       touching = [];
@@ -2115,11 +2150,37 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         agents = agents.filter(others);
         eased = eased.filter(others);
       }
+      // So are those who turn off to their houses in the evening, and they are drawn on their way there.
+      let homeward: VisibleAgent[] = [];
+      if (homes && !inPast()) {
+        const click = ([lng, lat]: readonly [number, number], id: number) =>
+          emit('cue', { kind: 'lampswitch', id, lng, lat });
+        lightsOut ??= new touch!.LightsOut(showBubble, click, feelAt);
+        lightsOut.update({
+          now: at / 1000,
+          bounds: viewBounds(),
+          switched: homes.switched,
+          swarms: wildlife?.lampSwarms ?? [],
+        });
+        homecoming ??= new touch!.Homecoming(showBubble, click);
+        homeward = homecoming.update(eased, {
+          now: at,
+          zoom: camera.zoom,
+          bounds: viewBounds(),
+          tiles: lifeInputs,
+          homes,
+          drawn: roadLayers?.tiles ?? [],
+          busy: [inspected?.id, hold?.still, inHand, ride?.id],
+        });
+        agents = homecoming.others(agents, true);
+        eased = homecoming.others(eased);
+      }
       // Whoever comes to their door and the wild animals are in no answer: the cells take them on with
       // the next one, or once one of them comes or goes.
       const answered = agents;
       let joined = eased;
       if (outageCrowd || currentOutage()) joined = inOutage(joined, at);
+      if (homeward.length) joined = [...joined, ...homeward];
       if (drawnLife) joined = withWildlife(joined, pointer, wind);
       if (joined !== eased) {
         eased = joined;
@@ -4083,6 +4144,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               fresh && !isFocused(focus)
                 ? drawings.awakeRoofs(daylight, cityMinutes, options.cityLife)
                 : undefined,
+            homes: tellHomes(now),
             species: species(),
             time: reducedMotion ? 0 : time,
             focused: isFocused(focus),
@@ -5027,6 +5089,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       ),
       frogs: wildlife?.chorus ?? { calls: [], hops: [], hush: 0, count: 0 },
       swarms: wildlife?.swarms ?? [],
+      lampSwarms: wildlife?.lampSwarms,
+      televisions: isDark() || inPast() ? undefined : homes?.televisions,
     }),
     getProfile: () => profiler?.snapshot(gpuRenderer) ?? null,
     resetProfile: () => profiler?.reset(),

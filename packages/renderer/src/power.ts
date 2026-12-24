@@ -9,7 +9,15 @@ import type { StreetFixture } from './life/fixtures';
 import type { VisibleAgent } from './life/simulate';
 import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
 import { blockAround, type StreetTile } from './power/block';
-import { BLINK_MS, blinks, blinksDark, DUSK, lampUnder, type LampFixture } from './power/lamps';
+import {
+  BLINK_MS,
+  blinks,
+  blinksDark,
+  DUSK,
+  lampLit,
+  lampUnder,
+  type LampFixture,
+} from './power/lamps';
 import { markOf } from './power/mark';
 import { backAfter, orderAt, outAt, OUTAGE, outNow, type Outage } from './power/outage';
 import { packOutage } from './power/pack';
@@ -259,6 +267,9 @@ export class Power {
   }
 
   readonly lampAt = lampUnder;
+  /** Whether one of the `fixtures` given out burns by now; one that flickers does. */
+  readonly burning = ({ out, state, seed }: LampFixture, daylight: number) =>
+    !out && state !== LampState.dead && lampLit(daylight, seed);
 
   /** Whether anyone on foot is close enough to the lamp a brownout began at to say what they think. */
   crowd(agents: readonly VisibleAgent[]) {

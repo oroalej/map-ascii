@@ -78,6 +78,10 @@ export type Surroundings = {
   frogs: Chorus;
   /** The flocks at sunset that are in the air (wildlife/swallows.ts), in view or close to it. */
   swarms: readonly Swarm[];
+  /** The streetlights that winged termites whirl around (wildlife/termites.ts), and how many do, 0-1. */
+  lampSwarms?: readonly { at: readonly [number, number]; strength: number }[] | undefined;
+  /** Homes in view where a television is on now, the nearest first and only a few (drawings/homes.ts). */
+  televisions?: readonly (readonly [number, number])[] | undefined;
 };
 /** Each class's share (0-1), and where it lies across the view on average, -1 (left) to 1 (right). */
 export type Nearby = Readonly<Partial<Record<RenderClass, { share: number; side: number }>>>;
