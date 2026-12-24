@@ -1245,7 +1245,10 @@ function layOut(
       const to = pxOf(...point);
       const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
       const [ax, ay] = [Math.abs(dx) / box[0], Math.abs(dy) / box[1]];
-      const steps = Math.max(1, Math.round(Math.max(ax, ay)));
+      const long = Math.max(ax, ay);
+      const steps = short ? Math.round(long) : Math.max(1, Math.round(long));
+      // Those of a barrier keep their places while it comes down.
+      const by = short ? 1 / Math.max(1, long) : 1 / steps;
       // The barrier of a crossing is a bar.
       const lean = short
         ? '#'
@@ -1258,7 +1261,7 @@ function layOut(
               : '\\';
       for (let i = n ? 1 : 0; i <= steps; i++) {
         const paint = paintOf(along[n++ % along.length]);
-        const [x, y] = [from[0] + (dx * i) / steps, from[1] + (dy * i) / steps];
+        const [x, y] = [from[0] + dx * i * by, from[1] + dy * i * by];
         // Each where the rope is, whoever pulls at its ends.
         anchor = undefined;
         mark(lean, x, y, paint);
