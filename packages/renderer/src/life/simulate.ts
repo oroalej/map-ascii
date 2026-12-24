@@ -510,7 +510,11 @@ export type GroundGuard = ((
   reserve?: boolean,
   reject?: (reason: ContinuityRejection) => void,
 ) => boolean) &
-  YieldHooks & { eventDenied?: (owner: object) => boolean };
+  YieldHooks & {
+    eventDenied?: (owner: object) => boolean;
+    /** Whether a parked vehicle is in the way of that pose: as fixed as any wall. */
+    parkedAhead?: (trial: Mover) => boolean;
+  };
 type SuppressedActors<T extends object> = {
   hidden: T[];
   order: WeakMap<T, number>;
@@ -558,6 +562,7 @@ export type WorldGroundGuard = ((
 ) => boolean) &
   Required<YieldHooks<[life: TileLife]>> & {
     eventDenied(owner: object): boolean;
+    parkedAhead(life: TileLife, trial: Mover): boolean;
     remove(owner: object): void;
     reserveSeam(life: TileLife, preview: Mover, identity: Mover): void;
     clearSeam(
@@ -8998,6 +9003,8 @@ export class TileLife {
         let fits =
           !backing &&
           this.motionFits(m, before, distance, dt, !!guard, fitsGround, rejected, motionTrial);
+        // A parked vehicle won't go away either.
+        terrainRejected ||= !fits && !backing && !walking && !!guard?.parkedAhead?.(m);
         const forwardTerrainRejected = terrainRejected;
         if (!fits && m.kind === 'vehicle' && guard?.eventDenied?.(m)) {
           // A live street closure is deliberate. Stop at its checked edge
@@ -9209,7 +9216,14 @@ export class TileLife {
               if (steering) this.steerMoved(m, before, moved);
             }
             this.trialYaw(m, before, moved, drift);
-            if (!walking && (side || share! < 0) && !this.bodyCentresOwned(m, pass?.owns)) continue;
+            // One whose middle is past the tile's edge already may still get out of someone's way.
+            if (
+              !walking &&
+              (side || share! < 0) &&
+              !this.bodyCentresOwned(m, pass?.owns) &&
+              (side || this.bodyCentresOwned(before, pass?.owns))
+            )
+              continue;
             if (
               (fits = this.motionFits(
                 m,
@@ -9237,6 +9251,7 @@ export class TileLife {
           if (backing) {
             m.roadBackoff = undefined;
             this.cornered.set(m, this.time);
+            this.turnsAfter.delete(m);
             this.makeRoomBehind(i);
           }
         } else if (m.kind === 'vehicle') this.clearPastCurve(m);
@@ -9463,23 +9478,37 @@ export class TileLife {
           markTurn(m);
           if (!this.turnAnimal(m, fitsGround)) this.turnBack(m);
         }
+        const fixedAhead =
+          m.kind === 'vehicle' && forwardTerrainRejected && this.stoppedForGood(before, m);
         if (
           m.kind === 'vehicle' &&
           // An unsafe lateral return holds its accepted body until the sweep opens;
           // ordinary give-up recovery would abandon that reserved pose mid-maneuver.
           !m.maneuver &&
-          m.waiting >= JUNCTION.giveUp &&
+          (this.turnsAfter.has(m)
+            ? m.roadBackoff === undefined
+            : m.waiting >= JUNCTION.giveUp || fixedAhead) &&
           !intentionalHold &&
           !pass?.recoveryAttempts?.has(m) &&
           distance > 1e-8 * this.perMeter
         ) {
           recoveredLines ??= new Set();
+          if (this.turnsAfter.delete(m)) {
+            // It has backed up to where it can turn: from there, not from a step further on again.
+            restoreMover(m, before);
+            m.roadBackoff = undefined;
+            m.waiting = JUNCTION.giveUp;
+            moved = curveForward = 0;
+            fitsGround(m, m);
+          }
           if (this.recoverVehicle(m, fitsGround, table, recoveredLines, pass?.owns, dt)) {
             moved = 0;
             curveForward = 0;
             pass?.recovered?.(m);
             env?.diagnostics?.recovery(m, 'vehicle');
-          }
+          } else if (this.recoverySearchRetry.get(m) === RECOVERY.contactRetrySeconds)
+            // It has just looked for room to turn close by, and found none.
+            this.backUpToTurn(m, fitsGround, pass?.owns);
         }
       }
       if (m.vehicle) {
@@ -9713,6 +9742,97 @@ export class TileLife {
     return true;
   }
 
+  /** Where fixed ground last stopped a vehicle, m along its line, and since when. */
+  private readonly fixedStops = new WeakMap<
+    Mover,
+    { line: number; dir: 1 | -1; at: number; since: number }
+  >();
+
+  /** Whether one that fixed ground stops now has tried to get past there for long enough. */
+  private stoppedForGood(m: Mover, owner: Mover): boolean {
+    const at = this.travelled(m);
+    const stop = this.fixedStops.get(owner);
+    if (
+      !stop ||
+      stop.line !== m.line ||
+      stop.dir !== m.dir ||
+      Math.abs(at - stop.at) > RECOVERY.sameStopM
+    ) {
+      this.fixedStops.set(owner, { line: m.line, dir: m.dir, at, since: this.time });
+      return false;
+    }
+    return this.time - stop.since >= RECOVERY.fixedSeconds;
+  }
+
+  /** Whoever backs up to where there is room to turn round. */
+  private readonly turnsAfter = new WeakSet<Mover>();
+
+  /** Whether no body reaches a junction on its way from `before`. */
+  private offJunctions(bodies: readonly Body[], before: readonly Body[]): boolean {
+    const pm = this.perMeter;
+    return bodies.every((b, index) => {
+      const old = before[index]!;
+      const radius = (Math.hypot(b.length, b.width) * pm) / 2;
+      return !this.junctionIndex.junctions.some(
+        (j) =>
+          Math.min(old.x, b.x) * pm - radius <= j.x + j.radius &&
+          Math.max(old.x, b.x) * pm + radius >= j.x - j.radius &&
+          Math.min(old.y, b.y) * pm - radius <= j.y + j.radius &&
+          Math.max(old.y, b.y) * pm + radius >= j.y - j.radius,
+      );
+    });
+  }
+
+  /** Turns a vehicle round where it is, and has it forget where it was going. */
+  private turnRound(m: Mover) {
+    this.turnBack(m);
+    m.curveLengthM = undefined;
+    m.curveCorner = undefined;
+    delete m.next;
+    delete m.came;
+    delete m.entered;
+    delete m.junctionRoute;
+    if (m.routing) m.routing = { seed: m.routing.seed, turns: m.routing.turns };
+    this.advance(m, 0, false);
+  }
+
+  /**
+   * Has a vehicle that nothing lets past, and that can't turn round there, back up along its street
+   * to where it can (`turnsAfter`).
+   */
+  private backUpToTurn(m: Mover, guard: GroundGuard, owns: StepPass['owns']) {
+    // Not again right after something behind it was in the way: steering out may do meanwhile.
+    if (this.time - (this.cornered.get(m) ?? -Infinity) < MEET.retry) return;
+    const before = snapshotMover(m);
+    // Each place is compared only with itself: the way there is checked as it goes.
+    const fits = () => {
+      const bodies = this.groundBodies(m);
+      return (
+        inTile(m) &&
+        (!owns || owns(m)) &&
+        this.bodyCentresOwned(m, owns, bodies) &&
+        this.offJunctions(bodies, bodies) &&
+        guard(m, undefined, false)
+      );
+    };
+    let found: number | undefined;
+    for (const metres of RECOVERY.longRetreats) {
+      restoreMover(m, before);
+      m.roadShift = undefined;
+      if (this.reverseOnLine(m, metres * this.perMeter) < metres * this.perMeter - 1e-6) break;
+      this.advance(m, 0, false);
+      if (!fits()) continue;
+      this.turnRound(m);
+      if (!fits()) continue;
+      found = metres;
+      break;
+    }
+    restoreMover(m, before);
+    if (found === undefined) return;
+    m.roadBackoff = found;
+    this.turnsAfter.add(m);
+  }
+
   /** A recovery reverses a two-way road vehicle only through checked, source-owned space. */
   recoverVehicle(
     m: Mover,
@@ -9735,36 +9855,13 @@ export class TileLife {
     if (this.junctionFootprint(m) || this.narrows?.keeps(m)) return false;
     const before = { ...m };
     const sourceOwned = (previous = m) => {
-      const bodies = this.groundBodies(m),
-        oldBodies = this.groundBodies(previous);
+      const bodies = this.groundBodies(m);
       return (
         inTile(m) &&
         (!owns || owns(m)) &&
         this.bodyCentresOwned(m, owns, bodies) &&
-        bodies.every((b, index) => {
-          const old = oldBodies[index]!;
-          const p = { x: b.x * this.perMeter, y: b.y * this.perMeter };
-          const radius = (Math.hypot(b.length, b.width) * this.perMeter) / 2;
-          return !this.junctionIndex.junctions.some(
-            (j) =>
-              Math.min(old.x * this.perMeter, p.x) - radius <= j.x + j.radius &&
-              Math.max(old.x * this.perMeter, p.x) + radius >= j.x - j.radius &&
-              Math.min(old.y * this.perMeter, p.y) - radius <= j.y + j.radius &&
-              Math.max(old.y * this.perMeter, p.y) + radius >= j.y - j.radius,
-          );
-        })
+        this.offJunctions(bodies, this.groundBodies(previous))
       );
-    };
-    const reverse = () => {
-      this.turnBack(m);
-      m.curveLengthM = undefined;
-      m.curveCorner = undefined;
-      delete m.next;
-      delete m.came;
-      delete m.entered;
-      delete m.junctionRoute;
-      if (m.routing) m.routing = { seed: m.routing.seed, turns: m.routing.turns };
-      this.advance(m, 0, false);
     };
     let candidate = this.recoveryApproaches.get(m);
     if (
@@ -9789,13 +9886,15 @@ export class TileLife {
           this.advance(m, 0, false);
           if (!sourceOwned(before) || !guard(m, before, false)) continue;
           const approach = { ...m };
-          reverse();
+          this.turnRound(m);
           if (!sourceOwned(approach) || !guard(m, approach, false)) continue;
           const reversed = { ...m };
-          const departure = VEHICLES[m.vehicle].length * this.perMeter;
-          if (this.segment(m.from, m.from + m.dir) - m.d < departure) continue;
-          this.advance(m, departure, false);
-          if (!sourceOwned(reversed) || !guard(m, reversed, false)) continue;
+          const { length } = VEHICLES[m.vehicle];
+          if (this.lineLength(m.line) / this.perMeter - this.travelled(m) < length) continue;
+          this.advance(m, length * this.perMeter, false);
+          // It may drive on over the edge of the tile, like anyone.
+          if (!this.offJunctions(this.groundBodies(m), this.groundBodies(reversed))) continue;
+          if (!guard(m, reversed, false)) continue;
           candidate = {
             line: before.line,
             from: before.from,
@@ -9846,13 +9945,14 @@ export class TileLife {
       return false;
     }
     const approached = { ...m };
-    reverse();
+    this.turnRound(m);
     if (!sourceOwned(approached) || !guard(m, approached)) {
       return rejected();
     }
     this.recoveryApproaches.delete(m);
     this.recoveryLeaders.delete(m.line);
     m.roadSteering = undefined;
+    m.roadBackoff = undefined;
     m.guardWait = undefined;
     m.terrainWait = undefined;
     table.release(m);
@@ -14798,6 +14898,11 @@ export class LifeWorld {
         0
       );
     };
+    const parkedAhead = (life: TileLife, trial: Mover) => {
+      const physical = life.groundBodies(trial).map((b) => toRef(origin(life), b));
+      const blocker = occupied.firstConflict(trial, physical);
+      return !!blocker && !('kind' in blocker) && 'vehicle' in blocker && 'paint' in blocker;
+    };
     const contact = (life: TileLife, m: Mover, trial = m) => {
       if (this.inspection?.owner === m || m.speed <= 0) return;
       if (this.clock - (this.failedYield.get(m) ?? -Infinity) < RECOVERY.contactRetrySeconds)
@@ -15104,6 +15209,7 @@ export class LifeWorld {
         return found;
       },
       eventDenied: (owner: object) => eventDenials.has(owner),
+      parkedAhead,
       remove,
       reserveSeam,
       clearSeam,
@@ -15608,6 +15714,7 @@ export class LifeWorld {
           ) => guard(tile, owner, before, undefined, reserve, owner, reject),
           {
             eventDenied: (owner: object) => guard.eventDenied(owner),
+            parkedAhead: (trial: Mover) => guard.parkedAhead(tile, trial),
             pedestrians: guard.pedestrians(tile),
             contact: (mover: Mover, trial?: Mover) => guard.contact(tile, mover, trial),
             holding: (mover: Mover, changedOnly?: boolean) =>
