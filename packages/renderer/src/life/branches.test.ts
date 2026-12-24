@@ -76,10 +76,10 @@ type Wind = { gust: number; strength?: number; dir?: [number, number]; own?: boo
 >;
 const DT = 0.1;
 /** A step of the wind that breaks branches: it blows north, over the street. */
-function step({ gust, strength = 1.6, dir = [0.3, -0.95], own, ...storm }: Wind) {
+function step({ gust, strength = 1.6, dir = [0.3, -0.95], own, ...storm }: Wind, dt = DT) {
   const weather = { rain: 1, minutes: 600, windPreset: 'storm', storms: true, ...storm } as const;
   const stir = { lngLat: [0, 0], dir: [1, 0], strength: 1, radiusM: 5 } as never;
-  world.step(DT, () => gust, 19, undefined, { dir, strength }, weather, 0.5, 1.6, 0.5, undefined, undefined, own ? stir : undefined); // prettier-ignore
+  world.step(dt, () => gust, 19, undefined, { dir, strength }, weather, 0.5, 1.6, 0.5, undefined, undefined, own ? stir : undefined); // prettier-ignore
 }
 const branches = (): VisibleAgent[] => see().filter(({ prop }) => prop === 'branch');
 /** What there is to be seen, all over or within some bounds. */
@@ -202,6 +202,24 @@ describe('where it lands', () => {
     expect(turned.land.hx).toBeGreaterThan(0);
   });
 
+  it('is beside its crown, but for as far as the wind carries it', () => {
+    let some = 0;
+    for (let turn = 0; turn < 16; turn++)
+      for (const room of [0, 3, 6, 10]) {
+        const wind = { x: Math.cos((turn * Math.PI) / 8), y: Math.sin((turn * Math.PI) / 8) };
+        const tree = one({ at: { x: 100, y: 208 }, radius: 4 });
+        const lies: SpotGround['lies'] = ({ x }, beside) => beside || Math.abs(x - 100) >= room;
+        const spot = spotFor(tree, wind, { ...free, lies });
+        if (!spot) continue;
+        some++;
+        const { x, y } = { x: spot.land.x - 100, y: spot.land.y - 208 };
+        const [far, blown] = [Math.hypot(x, y) - 4, x * wind.x + y * wind.y];
+        expect(blown).toBeGreaterThanOrEqual(0);
+        expect(far).toBeLessThanOrEqual(Math.min(spot.length / 2 + blown, SPOT.flies));
+      }
+    expect(some).toBeGreaterThan(20);
+  });
+
   it('is nowhere if there is no room, on the street or beside it', () => {
     expect(spotFor(one({ half: 2 }), north, free)).toBeUndefined();
     expect(spotFor(one(), north, { ...free, quiet: () => false })).toBeUndefined();
@@ -213,7 +231,12 @@ describe('where it lands', () => {
     // Not against the wind, unless it hangs over the street anyway.
     const far = one({ at: { x: 100, y: 214 } });
     expect(spotFor(far, { x: 0, y: 1 }, free)).toBeUndefined();
-    expect(spotFor(one({ at: { x: 100, y: 206 } }), { x: 0, y: 1 }, free)).toBeDefined();
+    const [over, wind] = [
+      { x: 100, y: 206 },
+      { x: 0.6, y: 0.8 },
+    ];
+    const { land } = spotFor(one({ at: over }), wind, free)!;
+    expect((land.x - over.x) * wind.x + (land.y - over.y) * wind.y).toBeGreaterThan(0);
   });
 
   it('keeps clear of junctions, crowns, parked cars and walls', () => {
@@ -267,10 +290,16 @@ describe('a branch', () => {
     expect(branches()).toHaveLength(0);
     placed = true;
     blow(0.5, still);
+    // Its tree shakes first, with the branch still under the crown but for its twigs.
+    const [cracks] = branches();
+    expect(cracks!.branch!.fallen).toBe(0);
+    const { x, y } = placeOf(cracks!);
+    expect(Math.hypot(x - 100, y - 212)).toBeLessThan(5);
+    blow(BRANCHES.cracks, still);
     const [falling] = branches();
     expect(falling!.branch!.fallen).toBeGreaterThan(0);
     expect(falling!.branch!.fallen).toBeLessThan(1);
-    blow(1, still);
+    blow(BRANCHES.falls, still);
     const lying = branches()[0]!;
     expect(lying.branch).toMatchObject({ fallen: 1, withered: 0 });
     const from = placeOf(lying);
@@ -293,9 +322,11 @@ describe('a branch', () => {
     // They pull it, slowly, and it comes after them; the street is free before they let go.
     let last = from;
     let freed: OutingState | undefined;
+    const hauls = new Set<number | undefined>();
     blow(60, still, () => {
       const [one] = branches();
       const now = placeOf(one!);
+      if (state.stop < 3) hauls.add(one!.branch!.hauled);
       expect(Math.hypot(now.x - last.x, now.y - last.y)).toBeLessThan(
         3 * BRANCHES.drag * DT + 0.01,
       );
@@ -311,6 +342,9 @@ describe('a branch', () => {
       return state.stop > 2;
     });
     expect(freed!.stop).toBeLessThan(3);
+    // Pull after pull, without a break where they turn along the road.
+    expect(hauls.size).toBeGreaterThan(6);
+    expect([...hauls]).toEqual(Array.from(hauls, (_, i) => i + 1));
     step(still);
     const rests = branches()[0]!;
     expect(placeOf(rests).y - STREET - 0.3 * rests.branch!.width).toBeGreaterThan(4);
@@ -328,6 +362,49 @@ describe('a branch', () => {
     // The tree has done with it.
     blow(60, storm);
     expect(narrows).toHaveLength(0);
+  });
+
+  it('comes out of its crown and down in one move, and turns as it goes', () => {
+    breaks();
+    const poses: { at: Point; heading: Point }[] = [];
+    const { cracks, falls, rocks } = BRANCHES;
+    blow(cracks + falls + rocks + 1, still, () => {
+      for (const one of branches()) poses.push({ at: placeOf(one), heading: headingOf(one) });
+      return false;
+    });
+    expect(poses.length).toBeGreaterThan(20);
+    const steps = poses.slice(1).map(({ at, heading }, i) => ({
+      far: Math.hypot(at.x - poses[i]!.at.x, at.y - poses[i]!.at.y),
+      turn: Math.hypot(heading.x - poses[i]!.heading.x, heading.y - poses[i]!.heading.y),
+    }));
+    for (const { far, turn } of steps) {
+      expect(far).toBeLessThan(12 * DT);
+      expect(turn).toBeLessThan(5 * DT);
+    }
+    // It starts and ends slowly, and has come to rest.
+    expect(steps[0]!.far).toBeLessThan(0.1);
+    expect(steps.slice(-3).every(({ far, turn }) => far + turn < 1e-6)).toBe(true);
+  });
+
+  it('hangs by a strip before it falls, and slides to a stop where it lands', () => {
+    breaks();
+    const dt = 1 / 30;
+    const { cracks, falls, rocks } = BRANCHES;
+    const poses: { at: Point; fallen: number }[] = [];
+    for (let s = 0; s < cracks + falls + rocks + 1; s += dt) {
+      step(still, dt);
+      for (const one of branches()) poses.push({ at: placeOf(one), fallen: one.branch!.fallen });
+    }
+    const pace = poses.slice(1).map(({ at }, i) => Math.hypot(at.x - poses[i]!.at.x, at.y - poses[i]!.at.y) / dt); // prettier-ignore
+    // It never stops or sets off at once, and has all but stopped just before it breaks off.
+    for (const [i, v] of pace.slice(1).entries()) expect(Math.abs(v - pace[i]!)).toBeLessThan(1.6);
+    const off = poses.findIndex(({ fallen }) => fallen > 0);
+    expect(Math.max(...pace.slice(0, off))).toBeGreaterThan(1.5);
+    expect(pace[off - 2]).toBeLessThan(0.5);
+    const lands = poses.findIndex(({ fallen }) => fallen === 1);
+    const slid = Math.hypot(poses.at(-1)!.at.x - poses[lands]!.at.x, poses.at(-1)!.at.y - poses[lands]!.at.y); // prettier-ignore
+    expect(slid).toBeGreaterThan(0.3);
+    expect(slid).toBeLessThan(0.6);
   });
 
   it('comes to nothing while the street under it is never clear', () => {
@@ -431,7 +508,7 @@ describe('a branch', () => {
 
   it.each([
     ['one of them counts off for the first pull', { dialogue: STORM_LINES }, 'pull'],
-    ['one of them frowns at it in a city without the words', {}, 'impatient'],
+    ['one of them gets to work on it in a city without the words', {}, 'working'],
   ])('%s, and is content once it is off the street', (_, speech, first) => {
     town([tree(100)], undefined, speech);
     breaks();

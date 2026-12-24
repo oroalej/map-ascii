@@ -29,27 +29,43 @@ export type RepairCall = {
 export type RepairReceipt = {
   id: number;
   /**
-   * `refused`: nobody can come. `done`: the line is up again, and they pack up. `able`: they could
-   * come, for all that is known before they set out.
+   * `refused`: nobody can come. `done`: the line is up again, and they pack up. `able`: there is a
+   * way there, as long as nobody is in it. Nothing is said until that is known.
    */
   state: 'able' | 'coming' | 'working' | 'done' | 'refused';
 };
 /** A line truck's arm, as it is seen from above: where its basket is, [lng, lat], and whether they work on the line. */
 export type Boom = { to: [number, number]; works: boolean };
 
-/** What they do once the truck stands at the pole, s from then: the boom swings out, is there, is folded back, lies on the truck again, and off they go. */
-export const SHIFT = { swings: 1.2, up: 4.4, folds: 18.4, folded: 21.6, leaves: 24.5 } as const;
+/** What they do once the truck stands at the pole, s from then: one gets in the basket, the boom swings out, is there, is folded back, lies on the truck again, and off they go. */
+export const SHIFT = {
+  ...{ boards: 5.2, swings: 5.5, up: 8.7 },
+  ...{ folds: 22.5, folded: 25.7, leaves: 31.2 },
+} as const;
 /**
- * The boom, m: how far ahead of the truck's middle it turns, how long it is folded back over its tail,
+ * The boom, m: how far ahead of the truck's middle it turns, and the light on the cab's roof is, how long it is folded back over its tail,
  * how far it reaches at most, and how short of the pole the basket stays. The truck stops about so
  * far `before` the pole, and no nearer to it than `least`, or it would hide under its own boom.
  */
 export const BOOM = {
-  ...{ turns: 1, folded: 3.9, reach: 14, short: 0.8 },
+  ...{ turns: 1, lamp: 1.6, folded: 3.9, reach: 14, short: 0.8 },
   ...{ before: 7, least: 4.5 },
 } as const;
-/** The one who stays below, m ahead of the truck's middle and to its right: from the cab's door to near the pole. */
-const BELOW = { door: [2.2, 1.7], stands: [5, 2.3], pace: 1.1 } as const;
+/**
+ * Who gets out at the cab's door, m ahead of the truck's middle and to its right, and where they go,
+ * each a moment `after` the truck stopped, s: one to near the pole, where they stay below, and one to
+ * the basket at its tail. Each puts out a cone there (drawings/boom.ts), and takes it in again.
+ */
+const CREW = {
+  door: [2.2, 1.7],
+  pace: 1.5,
+  posts: [
+    { at: [5, 2.3], after: 0.5 },
+    { at: [-3.7, 1.7], after: 1.1 },
+  ],
+} as const;
+const wayTo = ({ at }: Post) => Math.hypot(at[0] - CREW.door[0], at[1] - CREW.door[1]);
+type Post = (typeof CREW.posts)[number];
 
 /** How far out the boom is, 0-1, so many seconds after the truck stopped. */
 function outAt(standing: number) {
@@ -72,6 +88,18 @@ function stopFor({ at, street }: RepairCall): Omit<ServiceStop, 'seconds'> {
     off: { of: at, from: BOOM.least, to: BOOM.reach - BOOM.turns },
   };
 }
+const orderFor = (call: RepairCall) => {
+  const id = `line/${call.id}`;
+  const next = (): ServiceStop => ({ ...stopFor(call), seconds: Infinity });
+  return {
+    id,
+    craft: 'linetruck',
+    paint: Paint.white,
+    seed: hashString(id),
+    next,
+    soon: true,
+  } as const;
+};
 /** Places on and round the truck, m ahead of its middle and to its right. */
 function aboutTruck({ lng, lat, ahead, side }: VisibleAgent) {
   const { to, from } = localMetricProjection([lng, lat]);
@@ -110,7 +138,8 @@ type Job = {
 export class LineRepair {
   receipt: RepairReceipt | undefined;
   private job: Job | undefined;
-  private scouted: RepairReceipt | undefined;
+  /** The line that they were last asked about, and who looks for a way there, if it has a curb at all. */
+  private scouted: { call: RepairCall; run: ServiceRun | undefined } | undefined;
 
   constructor(private readonly world: LifeWorld) {}
 
@@ -122,12 +151,10 @@ export class LineRepair {
     if (job && job.call.id !== call?.id && (call || !job.done || job.released)) this.drop(job);
     if (!call) return;
     if (call.scout) {
-      if (this.scouted?.id !== call.id)
-        this.scouted = {
-          id: call.id,
-          state: this.world.service.couldStop(stopFor(call), 'linetruck') ? 'able' : 'refused',
-        };
-      this.receipt = this.scouted;
+      if (this.scouted?.call.id !== call.id) this.scouted = { call, run: this.scout(call) };
+      const { run } = this.scouted;
+      if (!run || run.over)
+        this.receipt = { id: call.id, state: run?.over === 'done' ? 'able' : 'refused' };
       return;
     }
     this.job ??= this.send(call);
@@ -138,17 +165,16 @@ export class LineRepair {
     else if (!released) this.world.service.release(id);
     this.job = undefined;
   }
+  private scout(call: RepairCall): ServiceRun | undefined {
+    const { service } = this.world;
+    if (!service.couldStop(stopFor(call), 'linetruck')) return;
+    return service.send({ ...orderFor(call), scout: true });
+  }
   private send(call: RepairCall): Job {
-    const id = `line/${call.id}`;
-    const job: Omit<Job, 'run'> = { call, id, done: false, released: false };
-    const run = this.world.service.send({
-      id,
-      craft: 'linetruck',
-      paint: Paint.white,
-      seed: hashString(id),
-      next: () => (job.done ? 'done' : { ...stopFor(call), seconds: Infinity }),
-    });
-    return Object.assign(job, { run });
+    const order = orderFor(call);
+    const job: Omit<Job, 'run'> = { call, id: order.id, done: false, released: false };
+    const next = () => (job.done ? 'done' : order.next());
+    return Object.assign(job, { run: this.world.service.send({ ...order, next }) });
   }
 
   step() {
@@ -160,7 +186,7 @@ export class LineRepair {
     job.released = true;
   }
 
-  /** The boom on the truck that is at it, and whoever stays below. */
+  /** The boom on the truck that is at it, and whoever is on foot. */
   show(
     admitted: VisibleAgent[],
     zoom: number,
@@ -168,8 +194,7 @@ export class LineRepair {
     maxAgents: number,
   ) {
     const { job } = this;
-    const standing = job?.run.standing;
-    if (!job || standing === undefined || job.released) return;
+    if (!job || job.released) return;
     const { life, mover } = job.run;
     if (!life || !mover) return;
     // Another one may still be on its way home.
@@ -178,15 +203,24 @@ export class LineRepair {
       ({ vehicle, lng, lat }) => vehicle === 'linetruck' && Math.hypot(...to([lng, lat])) < 5,
     );
     if (!truck?.ahead || !truck.side) return;
-    const out = outAt(standing);
-    if (out > 0)
+    const { pace, posts } = CREW;
+    const { standing = -Infinity } = job.run;
+    truck.cones = posts.map(
+      (post) => standing >= post.after + wayTo(post) / pace && standing < SHIFT.folded + post.after,
+    );
+    if (standing < 0) return;
+    const aboard = standing >= SHIFT.boards && standing < SHIFT.folded;
+    if (aboard)
       truck.boom = {
-        to: basketAt(truck, job.call.at, out),
+        to: basketAt(truck, job.call.at, outAt(standing)),
         works: standing >= SHIFT.up + 0.6 && standing < SHIFT.folds - 0.6,
       };
-    if (zoom < LIFE_ZOOM.person.min || admitted.length >= maxAgents) return;
-    const helper = below(truck, job, standing);
-    if (helper && (!bounds || within(bounds, helper))) admitted.push(helper);
+    if (zoom < LIFE_ZOOM.person.min) return;
+    for (const post of aboard ? [posts[0]] : posts) {
+      const worker = onFoot(truck, job, standing, post);
+      if (worker && admitted.length < maxAgents && (!bounds || within(bounds, worker)))
+        admitted.push(worker);
+    }
   }
   clear() {
     if (this.job) this.drop(this.job);
@@ -202,34 +236,42 @@ function stateOf({ done, run }: Job): RepairReceipt['state'] {
   return run.standing === undefined ? 'coming' : 'working';
 }
 
-/** The one who stays below, on their way from the cab, looking up, or on their way back. */
-function below(truck: VisibleAgent, { id }: Job, standing: number): VisibleAgent | undefined {
-  const { door, stands, pace } = BELOW;
-  const way = Math.hypot(stands[0] - door[0], stands[1] - door[1]);
-  const gone = Math.max(0, standing - SHIFT.folded) * pace;
-  const walked = Math.min(way, standing * pace) - gone;
+/** One of them on their way from the cab, at their post, or on their way back. */
+function onFoot(
+  truck: VisibleAgent,
+  { id }: Job,
+  standing: number,
+  post: Post,
+): VisibleAgent | undefined {
+  const { door, pace, posts } = CREW;
+  const way = wayTo(post);
+  const [came, goes] = [standing - post.after, standing - SHIFT.folded - post.after];
+  const walked = Math.min(way, came * pace) - Math.max(0, goes) * pace;
   if (walked <= 0) return undefined;
   const { at, of } = aboutTruck(truck);
-  const [along, across] = [(stands[0] - door[0]) / way, (stands[1] - door[1]) / way];
+  const [along, across] = [(post.at[0] - door[0]) / way, (post.at[1] - door[1]) / way];
   const [x, y] = [door[0] + along * walked, door[1] + across * walked];
   const [lng, lat] = at(x, y);
   const there = walked === way;
   const flap = there ? 0 : walkFlap(walked, PEOPLE.stride);
-  let [fx, fy]: readonly [number, number] = gone ? [-along, -across] : [along, across];
-  if (there && truck.boom) {
-    // They keep an eye on the basket.
-    const [bx, by] = of(truck.boom.to);
-    const far = Math.max(1e-6, Math.hypot(bx - x, by - y));
-    [fx, fy] = [(bx - x) / far, (by - y) / far];
+  let facing = Math.atan2(across, along);
+  if (goes > 0) facing += Math.PI;
+  else if (there) {
+    // They turn to the basket, wherever it is, and away from it as they are about to go.
+    const [bx, by] = truck.boom ? of(truck.boom.to) : [BOOM.turns - BOOM.folded, 0];
+    const turn = Math.atan2(by - y, bx - x) - facing;
+    const round = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const left = Math.max(0, goes / post.after + 1);
+    facing += left ? round + (Math.sign(round || 1) * Math.PI - round) * left : round * Math.min(1, 2 * (came - way / pace)); // prettier-ignore
   }
   return {
     kind: 'person',
     lng,
     lat,
-    ahead: at(x + fx, y + fy),
+    ahead: at(x + Math.cos(facing), y + Math.sin(facing)),
     fieldLabel: 'Line worker (simulated)',
     flap,
     people: [{ figure: 'adult', kind: 'crew', paint: Paint.orange, lateral: 0, back: 0, flap }],
-    drawSeed: drawSeedOf(hashString(id), 0),
+    drawSeed: drawSeedOf(hashString(id), posts.indexOf(post)),
   };
 }

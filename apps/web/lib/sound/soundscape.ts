@@ -336,7 +336,7 @@ export function startSoundscape(
       player.play(name, level, delay, rate, take);
     for (const { name, level, delay, rate } of flights.step(s, now / 1000))
       player.play(name, level, delay, rate);
-    branches.step(s, now / 1000).forEach(cry);
+    branches.step(s).forEach(cry);
     stranded.step(s, now / 1000).forEach(cry);
     for (const { take, delay, level } of flasher.step(s, now / 1000, TICK_MS / 1000))
       player.play('flasher', level, delay, 1, take);

@@ -58,9 +58,10 @@ export type Touch = {
   bubble?: { mood: EmojiMood; from: number; to: number; up?: number; sign?: true };
   /**
    * It goes over the ground by itself, all in one piece: it slides between the ground's characters as
-   * whoever moves does (drawings/glide.ts), instead of from one to the next.
+   * whoever moves does (drawings/glide.ts), instead of from one to the next. `apart`: each of its
+   * characters does so by itself.
    */
-  glides?: boolean;
+  glides?: boolean | 'apart';
   /** It lies under whoever moves, boats too, where the rest of its layer goes over them. */
   under?: boolean;
 };

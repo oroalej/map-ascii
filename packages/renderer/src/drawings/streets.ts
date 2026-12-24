@@ -423,6 +423,7 @@ export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
     {
       ...drawingUniforms(targets, frame),
       ...floodUniforms(weather.flood),
+      u_gustOffset: weather.gustOffset ?? [0, 0],
       u_slots: slots,
       u_meterOrigin: lighting.u_meterOrigin,
       u_meterStep: lighting.u_meterStep,

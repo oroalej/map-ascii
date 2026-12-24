@@ -302,7 +302,7 @@ describe('a storm took the power', () => {
       north: block.north - off,
     };
     const houses = Array.from({ length: 400 }, (_, i) =>
-      box(-240 + 24 * (i % 20), -240 + 24 * Math.floor(i / 20), 8, 8),
+      box(-232 + 24 * (i % 20), -232 + 24 * Math.floor(i / 20), 8, 8),
     );
     const doors = (minutes: number, of = dark) =>
       neighborsOf(of, town(houses), minutes).map(({ door }) => metersOf(door));
@@ -321,6 +321,20 @@ describe('a storm took the power', () => {
     expect(doors(2 * 60)).toHaveLength(7);
     // A visitor's own brownout has only those beside the lamp.
     expect(doors(20 * 60, { ...dark, fault: undefined })).toEqual(near);
+  });
+
+  it('has nobody come out right beside the wire that is down', () => {
+    const dark = outage(undefined, true);
+    const street = town(Array.from({ length: 6 }, (_, i) => box(-28 + 9 * i, 4, 8, 5)));
+    const doors = () => neighborsOf(dark, street, 1200).map(({ door, out }) => metersOf([door[0] + 1.6 * out[0], door[1] + 1.6 * out[1]])); // prettier-ignore
+    const reach = ({ x, y }: TilePoint, from: number, to: number) =>
+      Math.hypot(x - Math.min(to, Math.max(from, x)), y);
+    expect(doors().some((spot) => reach(spot, 2, 14) < 5)).toBe(true);
+    // It lies to the east.
+    const way = Array.from({ length: 13 }, (_, i) => [2 + i, 0] as const);
+    dark.fault!.wire = { toward: [1, 0], way, length: 12, street: 3 };
+    expect(doors().length).toBeGreaterThan(3);
+    for (const spot of doors()) expect(reach(spot, 0, 14)).toBeGreaterThan(5.9);
   });
 
   it('gives nobody a light by day', () => {

@@ -17,7 +17,6 @@ const JOBS = {
   shovel: { first: [0.5, 4], every: [4, 9], apart: 1.8 },
   hammering: { first: [0.5, 6], every: [7, 15], apart: 4 },
   clank: { first: [1, 8], every: [10, 22], apart: 7 },
-  bagThud: { first: [1, 3], every: [2.5, 7], apart: 0.8 },
   compactor: { first: [8, 15], every: [25, 45], apart: 10 },
   kids: { first: [0, 2], every: [4, 8], apart: 2.5 },
 } as const satisfies Partial<Record<ShotName, { first: Span; every: Span; apart: number }>>;
@@ -32,8 +31,9 @@ const TURN: Span = [0.2, 1.6];
 const BELL = { still: 0.5, slow: 5.5, every: [15, 28], again: 10 } as const;
 /** Nobody drives faster than this, m/s: it was put there. */
 const FASTEST = 25;
-/** A bag that was let go of this close to a truck, m, has gone into it. */
-const THROW_M = 14;
+/** So long after a collector began to swing a bag, s, it lands in the truck (`TOSS`,
+ * drawings/works.ts). */
+const LANDS = 1.2;
 /** Nothing quieter than this is worth a voice. */
 const FAINT = 0.004;
 /** Whoever wasn't looked at for this long, s, may have done anything since. */
@@ -49,8 +49,8 @@ type Truck = { lng: number; lat: number; at: number; speed: number | undefined }
 export class Crews {
   private looked = -Infinity;
   private trucks = new Map<number, Truck>();
-  /** Who has a bag. */
-  private laden = new Set<number>();
+  /** Whose bag has landed. */
+  private threw = new Set<number>();
   /** When each of them is heard next, by what they do and who they are, s. */
   private due = new Map<string, number>();
   private last = new Map<Job, number>();
@@ -61,15 +61,14 @@ export class Crews {
   step(s: Surroundings, now: number): Cry[] {
     if (now - this.looked > STALE) {
       this.trucks.clear();
-      this.laden.clear();
+      this.threw.clear();
       this.due.clear();
     }
     this.looked = now;
     const out: Cry[] = [];
     const trucks: typeof this.trucks = new Map();
-    const laden: typeof this.laden = new Set();
+    const threw: typeof this.threw = new Set();
     const due: typeof this.due = new Map();
-    const thrown: SoundingAgent[] = [];
 
     const hear = (agent: SoundingAgent, name: ShotName, rate: number) => {
       const from = hearFrom(s, agent);
@@ -82,10 +81,10 @@ export class Crews {
       out.push({ name, rate, level });
       return true;
     };
-    const goesOn = (agent: SoundingAgent, id: number, job: Job, atOnce = false) => {
+    const goesOn = (agent: SoundingAgent, id: number, job: Job) => {
       const { first, every, apart } = JOBS[job];
       const key = `${job}/${id}`;
-      let at = atOnce ? now : (this.due.get(key) ?? now + within(first));
+      let at = this.due.get(key) ?? now + within(first);
       if (now >= at) {
         const free = (this.last.get(job) ?? -Infinity) + apart;
         if (now < free) at = free + within(TURN);
@@ -100,12 +99,14 @@ export class Crews {
     for (const agent of s.agents) {
       const id = agent.inspectionId ?? agent.drawSeed;
       if (id === undefined || agent.prop) continue;
-      if (agent.bag) laden.add(id);
-      else if (this.laden.has(id)) thrown.push(agent);
       if (agent.work === 'drill') goesOn(agent, id, 'jackhammer');
       if (agent.work === 'dig') goesOn(agent, id, 'shovel');
       if (agent.work === 'hammer')
         goesOn(agent, id, stageBy(agent, s.agents) === 'steel' ? 'clank' : 'hammering');
+      if (agent.work === 'load' && (agent.worked ?? 0) >= LANDS) {
+        threw.add(id);
+        if (!this.threw.has(id)) hear(agent, 'bagThud', 0.93 + 0.14 * Math.random());
+      }
       if (agent.people?.some(({ pose, figure }) => pose === 'wave' && figure === 'child'))
         goesOn(agent, id, 'kids');
     }
@@ -126,13 +127,10 @@ export class Crews {
         this.rang = now;
         this.rings = now + within(every);
       }
-      if (!agent.loading) continue;
-      const lands = thrown.some((who) => metersBetween(who, agent) < THROW_M);
-      goesOn(agent, id, 'bagThud', lands);
-      goesOn(agent, id, 'compactor');
+      if (agent.loading) goesOn(agent, id, 'compactor');
     }
     this.trucks = trucks;
-    this.laden = laden;
+    this.threw = threw;
     this.due = due;
     return out;
   }

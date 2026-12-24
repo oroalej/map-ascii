@@ -56,12 +56,24 @@ export type Burst = {
   /** Where it is, at the pole or the loose end of the wire or both, and when it lights the ground there and no more, ms after it began. */
   at: readonly LngLat[];
   lit: readonly number[];
-  /** How far off its way the wire lies from then on, m at its end. */
+  /** How large it is, 0-1, its arcs and its light. */
+  size: number;
+  /** How far off its way the wire lay before it, m at its end, and from then on. */
+  was: number;
   sway: number;
 };
 /** How often the light of a burst has gone on and off by now. */
 export const turnsIn = ({ lit, since }: Burst, now: number) =>
   lit.filter((at) => now >= since + at).length;
+/** It dies down from the moment it strikes, in so many steps, one every so many ms: that dims a place, and never lights one up again. */
+const DIES = { shares: [1, 0.86, 0.72], every: 80 } as const;
+/** In which of them its light is, if it is on; and how bright that is, 0-1. */
+export function diedIn(burst: Burst, now: number) {
+  const since = now - burst.since - burst.lit[turnsIn(burst, now) - 1]!;
+  return Math.min(DIES.shares.length - 1, Math.floor(since / DIES.every));
+}
+export const glareOf = (burst: Burst, now: number) =>
+  turnsIn(burst, now) % 2 ? burst.size * DIES.shares[diedIn(burst, now)]! : 0;
 
 export const OUTAGE = {
   /** The dark is over the whole block this soon, ms. */

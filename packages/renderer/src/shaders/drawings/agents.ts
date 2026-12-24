@@ -8,7 +8,7 @@ import { SERVED_COLORS } from '../../characters';
 import { Role } from '../../drawings/stamps';
 import { showerGlsl } from '../../life/cloudburst';
 import { CellBit } from '../../life/config';
-import { BRAKE_COLOR } from '../../life/lamps';
+import { BRAKE_COLOR, FLASH_COLOR } from '../../life/lamps';
 import { mireGlsl } from '../../life/mire';
 import { skyNoiseGlsl } from '../../life/sky';
 import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
@@ -216,6 +216,7 @@ void main() {
   } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(spot().x + spot().y) * 1.3));
   else if (role == ${Role.signal}) glow = color = ${asVec3(TURN_SIGNAL_COLOR)};
   else if (role == ${Role.brake}) glow = color = ${asVec3(BRAKE_COLOR.lamp)};
+  else if (role == ${Role.flash}) glow = color = ${asVec3(FLASH_COLOR.lamp)};
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.eyes}) glow = color = v_accent;
   else if (role == ${Role.wall}) color = v_accent * 0.38;
@@ -237,9 +238,9 @@ void main() {
   }
   else if (role == ${Role.food}) color = served[(v_flags >> ${Flag.beacon}) & 15];
   else if (role == ${Role.clear}) {
-    // The road behind a brake lamp, red in the dark.
+    // The road behind a brake lamp, red in the dark, and before headlights that blink.
     if (lamps < 0.4) glyph = ${letter(' ')};
-    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
+    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : glyph == ${letter('+')} ? ${asVec3(FLASH_COLOR.road)} : ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
   }
   else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {

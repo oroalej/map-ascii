@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { asAnswered, GLIDE, Glide, sameOrder } from './glide';
 import type { FrameView } from './host';
+import { flashLit } from './lamps';
 import type { VisibleAgent } from './simulate';
 
 const METER = 1 / 111_320;
@@ -223,19 +224,48 @@ describe('Glide', () => {
     }
   });
 
-  it('keeps those in a turning group where they stand, and eases a speed and a wake', () => {
-    const group = (lateral: number, wake: number) =>
+  it('swings a boom evenly while its truck stands', () => {
+    const truck = (at: number) => agent(1, 0, { boom: { to: [at * METER, 0], works: false } });
+    const from = truck(1);
+    const { on } = between([from], [truck(2)]);
+    expect([0.25, 0.25].map((share) => on(share)[0]!.boom!.to[0] / METER)).toEqual([
+      expect.closeTo(1.25),
+      expect.closeTo(1.5),
+    ]);
+    expect(from.boom!.to[0] / METER).toBeCloseTo(1);
+  });
+
+  it('keeps those in a turning group where they stand, and eases a speed, a wake and a stroke', () => {
+    const group = (lateral: number, wake: number, work: 'dig' | 'rake' = 'dig') =>
       agent(1, 0, {
         kind: 'person',
         vehicle: undefined,
         wake,
+        ...{ work, worked: 10 * wake },
         people: [{ figure: 'adult', paint: 1, lateral, back: 0, flap: 0 }],
       });
     const from = group(1, 0.2);
     const [seen] = between([from], [group(0, 0.6)]).on(0.5);
     expect(seen!.people![0]!.lateral).toBeCloseTo(0.5);
     expect(seen!.wake).toBeCloseTo(0.4);
+    expect(seen!.worked).toBeCloseTo(4);
+    // Not from one work into the next.
+    expect(between([from], [group(0, 0.6, 'rake')]).on(0.5)[0]!.worked).toBe(2);
     expect(from.people![0]!.lateral).toBe(1);
+  });
+
+  it('blinks by the clock between two answers, however far apart, and never in the pointer\u2019s hold', () => {
+    // The second blink ends, and is seen to, between two answers a quarter of a second apart.
+    const { glide, on } = between([agent(1, 0, { flash: 0.5 })], [agent(1, 2, { flash: 0.75 })], 0.25); // prettier-ignore
+    const [first] = on(0.2);
+    expect(first!.flash).toBeCloseTo(0.55);
+    expect(flashLit(first!.flash)).toBe(true);
+    expect(on(0.4).map(({ flash }) => [flash! > 0.6, flashLit(flash)])).toEqual([[true, false]]);
+    // What an answer said stays as it was.
+    expect(glide.view!.agents[0]!.flash).toBe(0.5);
+    glide.hold(1);
+    expect(glide.agents[0]!.flash).toBeUndefined();
+    expect(on(0.1)[0]!.flash).toBeUndefined();
   });
 
   it('takes and adds at once whoever a command does, and has the rest go on as they were', () => {

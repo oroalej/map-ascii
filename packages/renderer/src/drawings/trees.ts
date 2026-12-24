@@ -31,6 +31,8 @@ const TREE = classId('tree');
 /** How much petals color a line of the street they lie on, near and from afar. */
 const TINT = { near: 0.4, far: 0.85 } as const;
 const NO_LEAVES = [0, 0, 0, 0] as const;
+/** From how close a storm has enough leaves of its own (storm/litter.ts `zooms`), zoom. */
+const STORM_LEAVES = 18.2;
 /** How many shapes a frame paints. */
 const PAINTED = 6;
 
@@ -211,6 +213,8 @@ export const drawTrees: Drawing = (gl, programs, targets, frame) => {
 export const drawLeaves: Drawing = (gl, programs, targets, frame) => {
   const { weather, time, crowned, view, theme, lighting } = frame;
   if (crowned || !time || (weather.wind?.strength ?? 0) < LEAF_WIND || isFar(view.camera)) return;
+  // Those of a storm glide; these go from one character to the next, and would look stiff beside them.
+  if (weather.littered && view.camera.zoom > STORM_LEAVES) return;
   const program = linkLeaves(gl, programs);
   if (!program) return;
   const stands = treeStands(gl, programs, program, targets, frame);

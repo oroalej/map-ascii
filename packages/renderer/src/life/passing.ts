@@ -333,8 +333,6 @@ export class Passing {
       temper = m.vehicle && PASSING.kinds[m.vehicle],
       j = life.followLeaders[index]!,
       leader = j >= 0 ? life.movers[j]! : undefined;
-    const pm = life.perMeter,
-      own = this.own(m);
     if (
       !temper ||
       !leader ||
@@ -356,7 +354,9 @@ export class Passing {
       this.wishes.delete(m);
       return;
     }
-    const stands = this.stands(leader),
+    const pm = life.perMeter,
+      own = this.own(m),
+      stands = this.stands(leader),
       theirs = this.paceOf(j);
     if (!stands && own - theirs < temper.gain) {
       this.wishes.delete(m);
@@ -429,7 +429,8 @@ export class Passing {
     const passed: Mover[] = [],
       own = this.own(m);
     let why: Why = 'place',
-      fastest = 0;
+      fastest = 0,
+      comers: Oncomer[] | undefined;
     for (let k = group.indexOf(index) + 1; k < group.length; k++) {
       const other = life.movers[group[k]!]!;
       if (passed.length === PASSING.most || !this.plain(other) || this.passer(other)) break;
@@ -459,9 +460,10 @@ export class Passing {
           scan: PASSING.watch,
         };
       const next = group[k + 1] === undefined ? undefined : life.movers[group[k + 1]!]!;
-      let failed = this.foresee(m, plan, next, room, false, PASSING.wide);
+      comers ??= this.oncomers(m, at);
+      let failed = this.foresee(m, plan, next, room, comers, false, PASSING.wide);
       // Where that is too far over it goes past them more closely.
-      if (failed && failed !== 'road') failed = this.foresee(m, plan, next, room, false);
+      if (failed && failed !== 'road') failed = this.foresee(m, plan, next, room, comers, false);
       if (!failed) return plan;
       why = failed;
       // Where there is no place behind the next one, it may go round both.
@@ -471,7 +473,8 @@ export class Passing {
   }
 
   /**
-   * Run a pass ahead from where a vehicle is now, `committed` if it is out already. Fills in where
+   * Run a pass ahead from where a vehicle is now, `committed` if it is out already, with `comers`
+   * coming the other way. Fills in where
    * the plan ends and how far over it goes, or says why it won't do. It leaves `wish` m beside them
    * if the road is as wide.
    */
@@ -480,6 +483,7 @@ export class Passing {
     plan: Plan,
     next: Mover | undefined,
     room: number,
+    comers: readonly Oncomer[],
     committed: boolean,
     wish = 0,
   ): Why | undefined {
@@ -490,14 +494,13 @@ export class Passing {
       nose = length / 2,
       k = kinematicsOf(m.vehicle),
       preference = m.maneuver?.target ?? m.chosenLane ?? m.lane;
-    const { lane, bend, terrain } = life.laneOn(m.vehicle!, m.line, m.dir, preference);
-    const own = (s: number) => lane.base + (bend ? bendAt(bend, s) : 0);
+    const { base, bend } = life.laneCourse(m.vehicle!, m.line, m.dir, preference);
+    const own = (s: number) => base + (bend ? bendAt(bend, s) : 0);
     const from = life.travelled(m),
       far = life.roadWidth(m.line) / 2 - width / 2 - PASSING.edge;
     const others = plan.passed.map((other) => this.other(other)),
       last = others.reduce((a, b) => (b.s + b.half > a.s + a.half ? b : a)),
-      beyond = next && this.other(next),
-      comers = this.oncomers(m, from);
+      beyond = next && this.other(next);
     const care = (life.scenes.raining ? PASSING.rain : 1) * (committed ? PASSING.committed : 1);
     const comfort = 0.85 * k.brake,
       accel = k.accel * accelShare(m),
@@ -508,6 +511,14 @@ export class Passing {
       : Math.min(0, ...others.map((o) => o.at(o.s) - o.width / 2 - side - width / 2 - own(o.s))); // prettier-ignore
     if (wish > side)
       shift = Math.min(shift, Math.max(shift - wish + side, 0.02 - far - own(last.s)));
+    /** Where one of them is after `t` s. */
+    const place = (o: Other, t: number) => {
+      if (o.stands) return o.s;
+      const change = plan.theirs - o.v,
+        rate = change < 0 ? -DRIVER.coast : PASSING.gathers,
+        time = Math.min(t, change / rate);
+      return o.s + o.v * t + rate * time * (t - time / 2);
+    };
     for (let attempt = 0; attempt < 3; attempt++) {
       let s = from,
         v = (m.v ?? m.speed) / pm,
@@ -518,14 +529,7 @@ export class Passing {
         needed = shift;
       const path: number[] = [s, lat];
       for (let t = 0; t < PASSING.seconds; t += STEP) {
-        const place = (o: Other) => {
-          if (o.stands) return o.s;
-          const change = plan.theirs - o.v,
-            rate = change < 0 ? -DRIVER.coast : PASSING.gathers,
-            time = Math.min(t, change / rate);
-          return o.s + o.v * t + rate * time * (t - time / 2);
-        };
-        back ||= s - nose >= place(last) + last.half + PASSING.clear;
+        back ||= s - nose >= place(last, t) + last.half + PASSING.clear;
         let target = Math.min(plan.pace, approach(room - s - nose, 0, comfort));
         if (beyond)
           target = Math.min(
@@ -537,12 +541,13 @@ export class Passing {
             ),
           );
         for (const o of others) {
-          const gap = place(o) - o.half - s - nose;
+          const there = place(o, t),
+            gap = there - o.half - s - nose;
           if (gap < -length - 2 * o.half) continue;
           const over = own(s) + lat,
             corner = over + (width / 2 + slope * nose) / Math.hypot(1, slope);
           // Beside them it has to be over far enough; until it is, it stays behind.
-          const free = o.at(place(o)) - o.width / 2 - FOLLOW.roadGap;
+          const free = o.at(there) - o.width / 2 - FOLLOW.roadGap;
           if (gap > 0 && corner > free) {
             const lead = o.stands
                 ? 0
@@ -556,7 +561,7 @@ export class Passing {
               pullOutPace(v, lead, room, out, approach(room, lead, k.brake)),
             );
           } else if (gap < 1)
-            needed = Math.min(needed, o.at(place(o)) - o.width / 2 - side - width / 2 - own(s));
+            needed = Math.min(needed, o.at(there) - o.width / 2 - side - width / 2 - own(s));
         }
         v = target >= v ? Math.min(target, v + accel * STEP) : Math.max(target, v - k.maxBrake * STEP); // prettier-ignore
         const dx = (v * STEP) / Math.hypot(1, slope),
@@ -601,8 +606,9 @@ export class Passing {
       for (let i = 0; i < path.length; i += 2)
         if (own(path[i]!) + path[i + 1]! < -far) return 'side';
       if (s + nose + PASSING.before > room) return 'road';
-      const profile = this.profile(m, bend, path);
-      if (terrain && !bendClears(lane, profile, terrain, from, s)) return 'side';
+      const { lane, terrain } = life.laneOn(m.vehicle!, m.line, m.dir, preference);
+      if (terrain && !bendClears(lane, this.profile(m, bend, path), terrain, from, s))
+        return 'side';
       if (!this.straight(m, s)) return 'road';
       if (!life.roadGapSafe(m, life.offsetOf(m) + shift, true)) return 'side';
       plan.shift = shift;
@@ -674,8 +680,8 @@ export class Passing {
 
   /** How far right of the middle someone drives along its line. */
   private laneOf(m: Mover): (s: number) => number {
-    const { lane, bend } = this.life.laneOn(m.vehicle!, m.line, m.dir, m.chosenLane ?? m.lane);
-    return (s) => lane.base + (bend ? bendAt(bend, s) : 0);
+    const { base, bend } = this.life.laneCourse(m.vehicle!, m.line, m.dir, m.chosenLane ?? m.lane);
+    return (s) => base + (bend ? bendAt(bend, s) : 0);
   }
 
   /** Whoever comes the other way, or may, from the nearest end of what can be seen. */
@@ -771,13 +777,9 @@ export class Passing {
       return this.goBack(m);
     if ((plan.scan -= dt) > 0) return;
     plan.scan = PASSING.watch;
-    const why = this.foresee(
-      m,
-      plan,
-      this.beyond(m, last),
-      life.travelled(m) + life.roadProtectedRoom(m, table),
-      true,
-    );
+    const at = life.travelled(m),
+      room = at + life.roadProtectedRoom(m, table);
+    const why = this.foresee(m, plan, this.beyond(m, last), room, this.oncomers(m, at), true);
     plan.doubts = why ? plan.doubts + 1 : 0;
     if (why && plan.doubts < PASSING.sure) return;
     // Not beside them yet it falls back in; nearly past them it goes on, and they let it in.

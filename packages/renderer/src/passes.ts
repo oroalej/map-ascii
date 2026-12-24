@@ -1048,6 +1048,8 @@ export type Weather = {
   year?: YearNow;
   /** The leaves on the ground that a storm took off the trees (storm/carpet.ts). */
   shed?: Shed | undefined;
+  /** A storm carries leaves of its own over the map (storm/litter.ts). */
+  littered?: boolean;
   wind: WindNow | null;
   /** How far the wind has carried its gusts, m (life/gusts.ts). */
   gustOffset?: readonly [number, number];

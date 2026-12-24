@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAKE, brakeHold, visibleLamps } from './lamps';
+import { BRAKE, brakeHold, FLASH, flashAt, flashLit, headlightsOn, visibleLamps } from './lamps';
 import { visibleTurnSignal } from './turn-signals';
 
 describe('vehicle lamps', () => {
@@ -51,5 +51,30 @@ describe('vehicle lamps', () => {
     expect(visibleLamps('bus', 0.3, false, undefined, 0)).toBe(
       visibleLamps('car', 0.3, false, undefined, 1),
     );
+  });
+});
+
+describe('blinking headlights', () => {
+  // As for lightning (lightning.test.ts): flashing light can harm people, so do not loosen it.
+  it.each([120, 60, 30])('blinks twice, never more in any second, at %i frames a second', (fps) => {
+    const lit = Array.from({ length: 3 * fps }, (_, i) => flashLit(flashAt(1, i / fps + 1e-6)));
+    const rises = lit.flatMap((on, i) => (on && !lit[i - 1] ? [i / fps] : []));
+    expect(rises).toHaveLength(2);
+    expect(rises[0]).toBeCloseTo(1, 1);
+    expect(rises[1]! - rises[0]!).toBeCloseTo(FLASH.every, 1);
+    const each = lit.filter(Boolean).length / fps / 2;
+    expect(each).toBeGreaterThan(0.14);
+    expect(each).toBeLessThan(0.26);
+  });
+  it('says so for a while after, but no longer', () => {
+    const over = FLASH.times * FLASH.every;
+    expect([undefined, 1.1].map((from) => flashAt(from, 1))).toEqual([undefined, undefined]);
+    expect(flashAt(0, over + 0.1)).toBeCloseTo(over + 0.1);
+    expect(flashLit(over + 0.1)).toBe(false);
+    expect(flashAt(0, over + FLASH.tail)).toBeUndefined();
+  });
+  it('has them on from the middle of dusk to the middle of dawn', () => {
+    expect([undefined, 60, 5].map(headlightsOn)).toEqual([false, false, false]);
+    expect([0, -5, -60].map(headlightsOn)).toEqual([true, true, true]);
   });
 });

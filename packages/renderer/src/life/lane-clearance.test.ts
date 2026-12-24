@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { laneOffset } from './config';
 import {
   bendAt,
+  bendClears,
   bendSlope,
   giveRoom,
   laneBend,
@@ -137,6 +138,26 @@ describe('lane bends', () => {
         expect(profile[20 + gap]).toBeGreaterThanOrEqual(1.5 - LANE_BEND.slope);
       }
     }
+  });
+
+  it('finds its way between things on both sides instead of keeping to one', () => {
+    // Two cars parked on the right close enough to stay out between them, and one across from there.
+    const parked = [
+      boxTerrain(40, 44, -0.5, 4),
+      boxTerrain(53, 55, -4, -2.2),
+      boxTerrain(64, 68, -0.5, 4),
+    ];
+    const terrain: LaneTerrain = {
+      near: (...bounds) => parked.some((box) => box.near(...bounds)),
+      hits: (body) => parked.some((box) => box.hits(body)),
+    };
+    const bend = laneBend({ ...car, shared: true }, terrain)!;
+    expect(bendClears(car, bend, terrain, 0, 160)).toBe(true);
+    for (let i = 1; i < bend.length; i++)
+      expect(Math.abs(bend[i]! - bend[i - 1]!)).toBeLessThanOrEqual(LANE_BEND.slope + 1e-6);
+    // In its lane well before and well after them.
+    expect(bendAt(bend, 10)).toBeCloseTo(0);
+    expect(bendAt(bend, 100)).toBeCloseTo(0);
   });
 
   it('turns the nose a little at a time along a bend', () => {

@@ -14,10 +14,11 @@ import { RoadRepair } from './road-repair';
 import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
 
 /**
- * What someone at work on the street is doing; a flagger holds out red or green. Who hauls has both
- * hands on something and pulls it along, walking backward (life/branches.ts); who pushes leans on it
- * and walks on (life/stalled.ts). A traffic enforcer (life/enforcers.ts) faces a street and halts it
- * with the palm of a hand, beckons it on with one arm, or both of its ways with two.
+ * What someone at work on the street is doing: `lift` and `load`, once, pick a bag up from the ground
+ * and throw it into the truck; a flagger holds out red or green. Who hauls has both hands on something
+ * and pulls it along, walking backward (life/branches.ts); who pushes leans on it and walks on
+ * (life/stalled.ts). A traffic enforcer (life/enforcers.ts) faces a street and halts it with the palm
+ * of a hand, beckons it on with one arm, or both of its ways with two.
  */
 export type StreetWork =
   | 'dig'
@@ -25,6 +26,7 @@ export type StreetWork =
   | 'rake'
   | 'hammer'
   | 'lean'
+  | 'lift'
   | 'load'
   | 'stop'
   | 'go'
@@ -33,6 +35,8 @@ export type StreetWork =
   | 'halt'
   | 'beckon'
   | 'beckon-both';
+/** What of that is done with something in their hands; the others have a figure of their own. */
+export type Tool = Exclude<StreetWork, 'haul' | 'push' | 'halt' | 'beckon' | 'beckon-both'>;
 
 /**
  * What lies or stands where the street is dug up. Its place is its middle, `ahead` its length and
@@ -48,6 +52,8 @@ export type WorksThing = {
   stage?: BuildingStage;
   high?: number;
   look?: number;
+  /** Of a crane: how high up its hook is, m (`high`), and what hangs from it. */
+  load?: BuildingThing;
   /** Of what is fenced off: how far along the street from its middle its gate is, m. */
   gate?: number;
 };

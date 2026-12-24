@@ -6,7 +6,7 @@
  * they add nothing to the cold compile. Off by day and on the lower quality tiers.
  */
 import { bindFrame } from './scene';
-import { BRAKE_COLOR, BRAKE_GLOW } from './life/lamps';
+import { BRAKE_COLOR, BRAKE_GLOW, FLASH_BEAM, FLASH_COLOR } from './life/lamps';
 import { LampState, lightByte, TORCH_LIGHT } from './life/lights';
 import { createTexture, setChangedUniforms, type GL } from './gpu';
 import type { Programs } from './gpu-context';
@@ -101,6 +101,7 @@ void main() {
   if (on <= 0.0) return;
   vec3 color = state == ${LampState.flood} ? vec3(1.0, 0.9, 0.7)
     : state == ${LampState.shop} ? vec3(1.0, 0.74, 0.42)
+    : g == ${lightByte(LampState.beam, FLASH_BEAM.seed)} ? vec3(${FLASH_COLOR.road.map(float).join(', ')})
     : g == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')})
     : g == ${lightByte(LampState.beam, ARC_LIGHT.seed)} ? vec3(${ARC_LIGHT.color.join(', ')})
     : g == ${lightByte(LampState.beam, BEACON_LIGHT.seed)} ? vec3(${BEACON_LIGHT.color.join(', ')}) : vec3(1.0, 0.78, 0.45);

@@ -13,11 +13,11 @@ import type { TileLife } from './simulate';
 
 export const SPOT = {
   /** How long a branch is, m: that much of its crown's radius, in between these. */
-  length: [3.8, 5.5],
-  share: [0.85, 1.2],
+  length: [5.2, 7],
+  share: [1.2, 1.5],
   /** How wide its leaves are, as a share of its length, and in between these, m. */
   leafy: 0.45,
-  width: [2, 2.6],
+  width: [2.3, 3],
   /** How far it is turned out of the way of the street, rad. */
   slant: [0.2, 0.6],
   /** So much of the street stays free beside it, and so much of it is in the way, m. */
@@ -33,13 +33,16 @@ export const SPOT = {
   firm: 0.6,
   /** So much of its length is out from under the crowns. */
   bare: 0.6,
-  /** Against the wind none gets further than so many m from under its crown. */
+  /** Against the wind none gets further than so many m from under its crown, and with it than so many. */
   upwind: 2,
+  flies: 8,
+  /** And at most so much further so that those who come for it are to be seen, m. */
+  further: 2.5,
   /** How far beside the street it is laid, from the curb to its leaves, and how far on along it, m. */
   beside: [0.7, 1.4, 0.2, 2.2],
-  on: [6, 7.5, 9, 5, 11, 13],
+  on: [7, 8.5, 10, 6, 11.5, 13],
   /** Those who drag it have so much room between them and its middle, besides half of its length, m. */
-  arm: 0.5,
+  arm: 0.8,
 } as const;
 
 /** A tree beside a street, and the street there, which has the tree on its right. */
@@ -132,15 +135,20 @@ export function spotFor(tree: RoadTree, wind: Point, ground: SpotGround): Spot |
   if (least > most) return;
   const near = clamp(half - 1.4, [least, most]);
   const takes = length * cos + width * Math.abs(sin) + 0.6;
+  let spare: Spot | undefined,
+    flies = Infinity;
   for (const along of SPOT.along) {
     const street = beside(tree.street, way, along, 0);
     if (!ground.quiet(street, heading, SPOT.clear)) continue;
     // Rather by the curb, and out in the lane where crowns hang over that.
     for (const right of [near, (near + most) / 2, most, (near + least) / 2, least]) {
       const land = { ...beside(street, heading, 0, right), hx: twigs.x, hy: twigs.y };
+      // It comes down beside the crown: only the wind carries it on from there, and never the other way.
+      const far = Math.hypot(land.x - tree.at.x, land.y - tree.at.y);
+      const blown = (land.x - tree.at.x) * wind.x + (land.y - tree.at.y) * wind.y;
+      if (blown < 0 || far - tree.radius > Math.min(length / 2 + blown, SPOT.flies)) continue;
       if (!ground.lies({ ...land, length, width: width * SPOT.firm }, false)) continue;
       // It cannot fall through the house the tree is behind.
-      const far = Math.hypot(land.x - tree.at.x, land.y - tree.at.y);
       const out = Math.min(1, tree.radius / far);
       const edge = {
         x: tree.at.x + out * (land.x - tree.at.x),
@@ -151,10 +159,21 @@ export function spotFor(tree: RoadTree, wind: Point, ground: SpotGround): Spot |
       const across = [right - reach, Math.min(half + 0.5, right + reach)] as const;
       if (!ground.passes(street, heading, takes, across)) continue;
       const laid = besideRoad(spot, way, down, ground);
-      if (laid) return { ...spot, ...laid, across, along: takes };
+      if (!laid) continue;
+      const found = { ...spot, ...laid, across, along: takes };
+      // Rather where those who take hold of it, side by side, are not under a crown.
+      const pair = { ...handsOf(spot), hx: -land.hy, hy: land.hx, length: 2, width: 0.7 };
+      if (far < flies + SPOT.further && ground.lies(pair, false)) return found;
+      if (!spare) [spare, flies] = [found, far];
     }
   }
+  return spare;
 }
+/** Where those stand who take hold of a branch where it fell. */
+export const handsOf = ({ land, length }: Pick<Spot, 'land' | 'length'>): Point => {
+  const arm = length / 2 + SPOT.arm;
+  return { x: land.x - land.hx * arm, y: land.y - land.hy * arm };
+};
 
 /** Where it can lie beside the street, and the way there: back toward its butt, and over the curb. */
 function besideRoad(

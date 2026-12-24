@@ -43,7 +43,7 @@ export const BOUGH_SHOTS = {
   // The wood cracks and tears through, the leaves rush down, and all of it lands on the road and
   // settles, twig by twig.
   limbFall(rand, take) {
-    const out = buffer(1.7);
+    const out = buffer(2.1);
     const cracks = nth<readonly Hit[]>(
       [
         [
@@ -72,8 +72,9 @@ export const BOUGH_SHOTS = {
       crackle(out, time, 0.09, 16, [700, 2300], 0.5 * level, rand);
     }
     const last = cracks.at(-1)![0];
-    brush(out, [last + 0.04, 0.62, 1100], [0, 0, 0.75, 0.75, 1, 0], rand);
-    const lands = last + 0.55;
+    brush(out, [last + 0.04, 1.05, 1100], [0, 0, 0.75, 0.75, 1, 0], rand);
+    // As it is seen to (life/branches.ts `falls`).
+    const lands = last + 0.98;
     strike(out, lands, 88, 0.035, 0.7, false);
     knock(out, lands + 0.01, 0.3, WOOD, rand, false);
     brush(out, [lands - 0.02, 0.75, 950], [0, 0, 0.07, 1.25, 0.35, 0.4, 1, 0], rand);

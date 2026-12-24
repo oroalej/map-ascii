@@ -1,18 +1,26 @@
 /**
  * What drivers show and sound while one overtakes another (SPEC.md §4 "Overtaking"): often a short
  * horn as it pulls out, and now and then what either of them thinks of it. A horn is the `honk` mood,
- * whose bubble is heard as the vehicle's own horn. Nothing here draws from a random stream of the
+ * whose bubble is heard as the vehicle's own horn; at night most blink their headlights instead
+ * (lamps.ts `FLASH`). Nothing here draws from a random stream of the
  * traffic, so who overtakes is the same whether anybody looks or not.
  */
 import type { EmojiMood } from '@atlas/shared';
+import { flashAt } from './lamps';
 import { sample } from './random';
 import type { Mover } from './simulate';
+import { hasTurnSignals } from './turn-signals';
 
 export const OVERTAKING = {
   /** How many sound their horn as they pull out over the middle, and into the next lane. */
   horn: { middle: 0.6, lane: 0.2 },
   /** The same driver does so again only after this long, s. */
   every: 25,
+  /**
+   * How many of them still sound it while the headlights are on. The rest blink those, but no two on
+   * a tile within so many seconds, so that a street never flickers.
+   */
+  night: { horn: 0.1, apart: 1.5 },
   /** How often the one who is past shows something, and whom it passed; never both at once. */
   past: 0.3,
   passed: 0.35,
@@ -33,11 +41,24 @@ type Happened =
   | { what: 'back'; m: Mover };
 export type Asked = { owner: Mover; mood: EmojiMood; after: number };
 
-/** How often each driver came into this, and when it last sounded its horn: also in the next tile. */
-const drivers = new WeakMap<Mover, { times: number; horn: number }>();
+/**
+ * How often each driver came into this, when it last sounded its horn or blinked, and when its lights
+ * began to: also in the next tile.
+ */
+const drivers = new WeakMap<Mover, { times: number; horn: number; flash?: number }>();
+
+/** How long a driver's headlights have been blinking, s (`VisibleAgent.flash`). */
+export const flashOf = (m: Mover, clock: number) => flashAt(drivers.get(m)?.flash, clock);
+/** One that is held stops blinking, and doesn't go on once it is let go. */
+export const endFlash = (m: object) => {
+  const driver = drivers.get(m as Mover);
+  if (driver) driver.flash = undefined;
+};
 
 export class OvertakingMoods {
   private happened: Happened[] = [];
+  /** When the last one here began to blink. */
+  private flashed = -Infinity;
 
   /** It pulls out: over the middle, or into the next `lane`. */
   out(m: Mover, lane = false): void {
@@ -55,8 +76,11 @@ export class OvertakingMoods {
     this.happened.length = 0;
   }
 
-  /** What to show of the last step. */
-  drain(clock: number): Asked[] {
+  /**
+   * What to show of the last step, by the bubbles' `clock`. While the headlights are on, `night` is the
+   * traffic's own clock, which is what they blink by.
+   */
+  drain(clock: number, night?: number): Asked[] {
     if (!this.happened.length) return [];
     const asked: Asked[] = [];
     for (const one of this.happened) {
@@ -70,6 +94,14 @@ export class OvertakingMoods {
       if (one.what === 'out') {
         if (show >= OVERTAKING.horn[one.lane ? 'lane' : 'middle']) continue;
         if (clock - driver.horn < OVERTAKING.every) continue;
+        // A bicycle has none to blink, and an ambulance has its beacon.
+        const blinks = night !== undefined && hasTurnSignals(m.vehicle) && !m.emergency;
+        if (blinks && chance(3) >= OVERTAKING.night.horn) {
+          if (Math.abs(night - this.flashed) < OVERTAKING.night.apart) continue;
+          driver.horn = clock;
+          driver.flash = this.flashed = night;
+          continue;
+        }
         driver.horn = clock;
         asked.push({ owner: m, mood: 'honk', after: 0 });
       } else if (one.what === 'back') {

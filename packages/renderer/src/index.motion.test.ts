@@ -4615,7 +4615,8 @@ describe('live motion preference', () => {
       ...vehicleBuffers(),
     });
     vi.spyOn(LifeWorld.prototype, 'visible').mockReturnValue([
-      { kind: 'vehicle', vehicle: 'car', lng: 0, lat: 0, ahead: [0.01, 0], flap: 0 },
+      // This one is about to blink its headlights as well.
+      { kind: 'vehicle', vehicle: 'car', lng: 0, lat: 0, ahead: [0.01, 0], flap: 0, flash: 0 },
     ]);
     draw(100);
     expect(vi.mocked(lightPass).mock.calls.at(-1)![5]).toHaveLength(1);
