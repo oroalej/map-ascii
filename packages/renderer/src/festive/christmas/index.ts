@@ -7,20 +7,28 @@
 import type { StreetFixture } from '../../life/fixtures';
 import { ease, On, type Stage } from '../../scenes/stage';
 import type { FestiveClick, FestiveFrame, FestiveSound, Festivity, LngLat } from '../types';
-import { called, CALLS, carol, groupsIn, type Group } from './carolers';
-import { crib, cribAt, faithful, stallAt, STALLS, stalls, STEAMS, stream } from './church';
+import { called, CALLS, carol, COMES, GIVES, groupsIn, type Group } from './carolers';
+import { before, crib, cribAt, faithful, stallAt, STALLS, stalls, STEAMS, stream } from './church';
 import { feast } from './feast';
 import { hoursOf, type Hours } from './hours';
 import { houses } from './houses';
 import { parol } from './parol';
-import { churchesIn, gatesOf, ontoStage, placeOf, type Church } from './places';
+import { churchesIn, gatesOf, ontoStage, placeAt, placeOf, type Church } from './places';
 import { streets, VERGE, type Shows, type Star } from './streets';
 import { canopy, FAR, string } from './strings';
 import { admirers, drawTree, SHOWS, type Tree } from './tree';
+import { Voices, type Mind } from './voices';
 
 /** `house-parol`: a house that somebody knocked at lights its own. */
 export type ChristmasSound =
-  'carolers' | 'christmas-tree' | 'parols' | 'rice-cakes' | 'dawn-bell' | 'house-parol';
+  | 'carolers'
+  | 'christmas-tree'
+  | 'parols'
+  | 'rice-cakes'
+  | 'dawn-bell'
+  | 'dawn-mass'
+  | 'christmas-feast'
+  | 'house-parol';
 export type ChristmasTap =
   'parol' | 'christmas-tree' | 'carolers' | 'rice-cakes' | 'crib' | 'christmas-feast';
 export type ChristmasSeen =
@@ -64,6 +72,7 @@ class Christmas implements Festivity {
   private stars: Star[] = [];
   private readonly shown = new Set<ChristmasSeen>();
   private heard: FestiveSound[] = [];
+  private readonly voices = new Voices();
   private frame: FestiveFrame | undefined;
 
   on(frame: FestiveFrame) {
@@ -76,15 +85,34 @@ class Christmas implements Festivity {
     const gone = at === undefined ? -1 : this.frame!.time - at;
     return gone >= 0 && gone < lasts ? gone : undefined;
   }
-  private target(x: number, y: number, reach: number, name: string, of: ChristmasTap) {
+  /** `minds`: what those there say to a click. */
+  private target(
+    x: number,
+    y: number,
+    reach: number,
+    name: string,
+    of: ChristmasTap,
+    minds: readonly Mind[],
+  ) {
+    // prettier-ignore
     const tap = () => {
       this.clicked.set(name, this.frame!.time);
+      this.answer(x, y, reach, minds);
       return of;
     };
     this.targets.push({ x, y, reach, tap });
   }
 
+  /** The first of them over whoever is there, the next beside them a moment later. */
+  private answer(x: number, y: number, reach: number, minds: readonly Mind[]) {
+    minds.forEach((mind, i) => {
+      const at = placeAt(this.stage!, this.clickAt!, x + (i ? 1.2 * reach + 3 : 0), y - reach);
+      this.voices.say(at, mind, this.frame!.time + 0.5 * i);
+    });
+  }
+
   draw(stage: Stage, frame: FestiveFrame) {
+    this.voices.open();
     this.stage = stage;
     this.frame = frame;
     this.targets = [];
@@ -189,9 +217,10 @@ class Christmas implements Festivity {
           const [x, y] = stage.spot([...record.at]);
           const { radius_m: radius, id, at } = record;
           trees.push({ x, y, radius, own: record.seed & 1023, night, out, since: this.since(id, SHOWS) }); // prettier-ignore
-          this.target(x, y, radius + 0.8, id, 'christmas-tree');
+          this.target(x, y, radius + 0.8, id, 'christmas-tree', ['christmas', { mood: 'photo' }]);
           this.heard.push({ of: 'christmas-tree', lng: at[0], lat: at[1], level: Math.min(1, radius / 3) }); // prettier-ignore
           if (stage.sees(x, y, radius)) this.shown.add('christmas-tree');
+          if (stage.sees(x, y) && radius > 2) this.voices.add(at, 'christmas', { mood: 'photo' }, 'christmas', { mood: 'star' }); // prettier-ignore
         }
       }
     }
@@ -212,8 +241,10 @@ class Christmas implements Festivity {
     this.shown.add('carolers');
     if (sings !== undefined && since === undefined)
       this.heard.push({ of: 'carolers', lng: at[0], lat: at[1] });
+    if (sings !== undefined) this.voices.add(at, 'carols', { mood: 'music' }, 'carols');
     const tap = () => {
       this.cheered.set(id, this.frame!.time);
+      this.answer(x, y, 2, ['carols', { mood: 'music' }]);
       return 'carolers' as const;
     };
     this.targets.push({ x, y, reach: 3.2, tap });
@@ -227,16 +258,27 @@ class Christmas implements Festivity {
     else this.group(stage, called(stage, call, since), night);
   }
 
-  private feasts(stage: Stage, { tiles, night, time }: FestiveFrame) {
+  private feasts(stage: Stage, { tiles, night, time, bounds }: FestiveFrame) {
+    const near = [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2] as const;
+    const [midX, midY] = stage.spot([...near]);
+    // Of all the tables the one nearest to the middle of the screen is heard.
+    let least = Infinity,
+      heard: LngLat | undefined;
     const seat = (x: number, y: number) => {
       const tap = () => {
         this.waves.push({ at: this.clickAt!, since: time });
+        this.answer(x, y, 1.5, ['noche-buena', { mood: 'feast' }]);
         return 'christmas-feast' as const;
       };
       this.targets.push({ x, y, reach: 1.8, tap });
       this.shown.add('christmas-feast');
+      const at = placeAt(stage, near, x, y - 1.5);
+      const far = Math.hypot(x - midX, y - midY);
+      if (far < least) [least, heard] = [far, at];
+      if (stage.sees(x, y)) this.voices.add(at, 'noche-buena', { mood: 'love' }, 'noche-buena', { mood: 'feast' }); // prettier-ignore
     };
     feast(stage, tiles, night, seat);
+    if (heard) this.heard.push({ of: 'christmas-feast', lng: heard[0], lat: heard[1] });
   }
   private clickAt: LngLat | undefined;
 
@@ -255,10 +297,16 @@ class Christmas implements Festivity {
       }
     }
     faithful(stage, church, hours, night);
+    if (dawn?.part === 'prays') this.heard.push({ of: 'dawn-mass', lng: at[0], lat: at[1] });
+    if (dawn) {
+      const [fx, fy] = before(stage, church, Math.max(8, church.far - church.half - 9), 0);
+      const pray = { mood: 'pray' } as const;
+      if (stage.sees(fx, fy)) this.voices.add(placeAt(stage, at, fx, fy), dawn.part === 'prays' ? pray : 'dawn-mass', pray); // prettier-ignore
+    }
     if (stage.wide > CLOSE) return;
     crib(stage, church, night, 1 - (this.since(`${id}/crib`, 4) ?? 4) / 4);
     const [cx, cy] = cribAt(stage, church);
-    this.target(cx, cy, 2.6, `${id}/crib`, 'crib');
+    this.target(cx, cy, 2.6, `${id}/crib`, 'crib', [{ mood: 'pray' }, 'christmas']);
     if (stage.sees(cx, cy)) this.shown.add('crib');
     // They pack up for the night, but for the hours around the dawn Mass.
     if (minutes < 5 * 60 && !dawn && !hours.feast) return;
@@ -266,8 +314,9 @@ class Christmas implements Festivity {
     stalls(stage, church, { night, wind, busy, steams: (n) => this.since(`${id}/${n}`, STEAMS) });
     for (let n = 0; n < STALLS; n++) {
       const [sx, sy] = stallAt(stage, church, n);
-      this.target(sx, sy, 2, `${id}/${n}`, 'rice-cakes');
+      this.target(sx, sy, 2, `${id}/${n}`, 'rice-cakes', dawn ? ['dawn-mass', { mood: 'yummy' }] : [{ mood: 'yummy' }]); // prettier-ignore
       if (stage.sees(sx, sy)) this.shown.add('rice-cakes');
+      if (stage.sees(sx, sy) && !n) this.voices.add(placeAt(stage, at, sx, sy), { mood: 'yummy' });
     }
     this.heard.push({ of: 'rice-cakes', lng: church.front[0], lat: church.front[1] });
   }
@@ -296,6 +345,7 @@ class Christmas implements Festivity {
     for (let i = 0; i < this.parols.length; i += 3)
       if (near(this.parols[i]!, this.parols[i + 1]!, 0.7 * this.parols[i + 2]!) < 1) {
         this.waves.push({ at, since: time });
+        this.voices.say(at, 'christmas', time);
         return 'parol' as const;
       }
     if (!lamp && ground === 'building' && frame.night > 0.3 && !frame.dark(at))
@@ -322,7 +372,13 @@ class Christmas implements Festivity {
     if (!gate) return;
     this.waves.push({ at: gate.gate, since: time });
     // Those who are on their way already go on to it.
-    if (!this.call || time - this.call.since > CALLS / 2) this.call = gate;
+    if (!this.call || time - this.call.since > CALLS / 2) {
+      this.call = gate;
+      // The pack's first line is what they call out at a gate, and its second how they thank for coins.
+      this.voices.say(gate.gate, 'carols', time + COMES, 0);
+      this.voices.say(gate.gate, { mood: 'gift' }, time + COMES + GIVES, 0);
+      this.voices.say(gate.gate, 'carols', time + COMES + GIVES + 1.5, 1);
+    }
     this.knocked = { at: gate.gate, since: time, id: Math.floor(time * 10) };
   }
   private knocked: { at: LngLat; since: number; id: number } | undefined;
@@ -336,6 +392,10 @@ class Christmas implements Festivity {
     return [...this.heard, chime];
   }
 
+  bubbles({ time }: FestiveFrame) {
+    return this.voices.tell(time);
+  }
+
   seen() {
     return [...this.shown];
   }
@@ -344,6 +404,7 @@ class Christmas implements Festivity {
     this.waves = [];
     this.clicked.clear();
     this.cheered.clear();
+    this.voices.clear();
     this.call = this.knocked = undefined;
   }
 }

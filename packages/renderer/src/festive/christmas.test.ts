@@ -184,6 +184,30 @@ it("lays the families' tables on Christmas Eve", () => {
   expect(part.seen!(night())).not.toContain('christmas-feast');
 });
 
+it('has whoever is clicked say something, and now and then somebody by himself', () => {
+  const part = christmas();
+  const lone = (time: number) => {
+    const frame = night({ time });
+    drawn(part, frame, wide);
+    return part.bubbles!(frame);
+  };
+  // Carolers sing somewhere along these streets, and one of them speaks up for a few seconds.
+  const own = lone(40);
+  expect(own).toHaveLength(1);
+  expect(lone(41)).toEqual(own);
+  expect(lone(44)).toEqual([]);
+  expect(lone(48.1)[0]!.id).not.toBe(own[0]!.id);
+  // Whoever knocks at a house has carolers call at its gate a few seconds later, and thank for coins.
+  const knock = night({ time: 60, tiles: [], fixtures: [] });
+  part.clear!();
+  drawn(part, night({ time: 60 }), wide);
+  part.tap!(click(40, 40, { ground: 'building' }), { ...knock, tiles });
+  expect(lone(64)).toEqual([]);
+  expect(lone(65.2)).toMatchObject([{ topic: 'carols', turn: 0 }]);
+  expect(lone(74)).toMatchObject([{ mood: 'gift' }]);
+  expect(lone(75.2)).toMatchObject([{ topic: 'carols', turn: 1 }, { mood: 'gift' }]);
+});
+
 it('leaves to the map only what it has not hung up itself', () => {
   const festive = new Festive([christmas]);
   const lamp = { kind: 'streetlight' } as unknown as StreetFixture;

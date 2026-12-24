@@ -21,6 +21,10 @@ export const CHRISTMAS_HEARD: FestiveVoices<ChristmasSound> = {
   'christmas-tree': { loop: 'sleighBells' },
   parols: { loop: 'capiz' },
   'rice-cakes': { loop: 'sizzle', gain: 0.6 },
+  // From the open doors, before day.
+  'dawn-mass': { loop: 'openMass', gain: 0.6 },
+  // Families who talk and laugh at their tables.
+  'christmas-feast': { loop: 'crowd', gain: 0.7 },
   'dawn-bell': { shot: 'bell', gain: 0.6 },
   'house-parol': { shot: 'parolChime' },
 };

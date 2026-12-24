@@ -112,6 +112,18 @@ export function ontoStage(stage: Stage, { tile }: LifeTile): Onto {
   return { x, y, by: (east - x) / EXTENT, down: (south - y) / EXTENT };
 }
 
+/** What place is at so many m on the stage, not too far from one that is known. */
+export function placeAt(stage: Stage, near: LngLat, x: number, y: number): LngLat {
+  const STEP = 1e-3;
+  const [nx, ny] = stage.spot([...near]);
+  const [east] = stage.spot([near[0] + STEP, near[1]]);
+  const [, north] = stage.spot([near[0], near[1] + STEP]);
+  return [
+    near[0] + (STEP * (x - nx)) / (east - nx || 1),
+    near[1] + (STEP * (y - ny)) / (north - ny || 1),
+  ];
+}
+
 /** One of the pack's churches: where it is, which way its front looks, and the streets that lead there. */
 export type Church = {
   id: string;

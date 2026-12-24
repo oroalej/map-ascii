@@ -3401,6 +3401,264 @@
       },
       "delivery": "utterance",
       "speakers": [0]
+    },
+    {
+      "id": "cheer-namamasko",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Namamasko po!",
+          "en": "We've come caroling!",
+          "fil": "Namamasko po!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Expat's Guide to Christmas Caroling in the Philippines — Primer (2016)",
+          "url": "https://primer.com.ph/tips-guides/2016/12/17/expats-guide-to-christmas-caroling-in-the-philippines/",
+          "note": "\"Namamasko po!\" is what children call out at the gate. It is Tagalog and used as it is; who calls it, and where, is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["carols"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-babait-ninyo",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Thank you, thank you, ang babait ninyo!",
+          "en": "Thank you, thank you, you are so kind!",
+          "fil": "Thank you, thank you, ang babait ninyo!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Daily Tribune: Xmas caroling in Phl through the years (2023)",
+          "url": "https://tribune.net.ph/2023/12/23/xmas-caroling-in-phl-through-the-years",
+          "note": "What carolers end with once they have been given something, sung in Tagalog all over the country; who sings it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["carols"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-maogmang-pasko",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maogmang Pasko!",
+          "en": "Merry Christmas!",
+          "fil": "Maligayang Pasko!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Lists \"Maogmáng Pasko\" for Merry Christmas; written without its accents, as the rest of these lines."
+        }
+      ],
+      "conditions": {
+        "festive": ["carols", "christmas", "noche-buena"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-dios-mabalos-pasko",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Dios mabalos po!",
+          "en": "Thank you very much!",
+          "fil": "Maraming salamat po!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Lists \"Dios mábalos\" for thank you; the polite \"po\" is common usage, and who says it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["carols"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-pasko-bagong-taon",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maogmang Pasko asin Mauswag na Bagong Taon!",
+          "en": "Merry Christmas and a prosperous New Year!",
+          "fil": "Maligayang Pasko at Manigong Bagong Taon!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Lists \"Maogmáng Pasko asin Mauswág na Bâgong Taón\"; written without its accents."
+        }
+      ],
+      "conditions": {
+        "festive": ["christmas"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-magayon-parol",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Magayon an parol!",
+          "en": "What a lovely star lantern!",
+          "fil": "Ang ganda ng parol!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: magayon (beautiful), an (topic marker). Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["christmas"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-magayon-mga-ilaw",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Magayon an mga ilaw!",
+          "en": "The lights are lovely!",
+          "fil": "Ang ganda ng mga ilaw!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: magayon (beautiful), an mga (plural topic marker). Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["christmas"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-simbang-gabi",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Marhay na aga! Simbang Gabi na.",
+          "en": "Good morning! It's time for the dawn Mass.",
+          "fil": "Magandang umaga! Simbang Gabi na."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Lists \"Marhay na aga\" for good morning; Simbang Gabi is what the Masses before dawn are called everywhere. Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["dawn-mass"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-bibingka-mainit",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Bibingka! Mainit pa!",
+          "en": "Rice cakes! Still hot!",
+          "fil": "Bibingka! Mainit pa!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "After the vendors' \"Mainit pa!\" in this catalog; bibingka is sold outside churches at the dawn Masses. Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["dawn-mass"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-pasko-saindo-gabos",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maogmang Pasko saindo gabos!",
+          "en": "Merry Christmas to you all!",
+          "fil": "Maligayang Pasko sa inyong lahat!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Lists \"Maogmáng Pasko\" for Merry Christmas."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: saindo (to you, plural), gabos (all). Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["noche-buena"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-noche-buena",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Noche Buena na!",
+          "en": "It's time for the Christmas Eve feast!",
+          "fil": "Noche Buena na!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: na (already, now). Noche Buena is what the feast at midnight is called everywhere. Composed from everyday vocabulary, very simple on purpose; no native speaker has reviewed it, and who says it is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["noche-buena"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
     }
   ]
 }

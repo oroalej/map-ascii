@@ -112,8 +112,10 @@ function groupAt(
 }
 
 /** How long those take who are called to a gate: they come, they sing, and they go on, s. */
-const COMES = 5,
-  STAYS = 13;
+export const COMES = 5;
+const STAYS = 13;
+/** How long after they have begun to sing somebody gives them something, s. */
+export const GIVES = 8.5;
 export const CALLS = COMES + STAYS + 6;
 /** Those that somebody's knock has called to a gate, `since` s ago. */
 export function called(

@@ -212,13 +212,18 @@ describe('loadCityPacks', () => {
     expect(
       speech!.exchanges.filter((e) => ['transit-call', 'procession-cheer'].includes(e.profile!)),
     ).toEqual([]);
-    const legacy = speech!.exchanges.filter((e) => e.profile !== 'peddler-call');
+    // What is called out in the seasons is counted by none of these: each season has a few of its own.
+    const festive = speech!.exchanges.filter((e) => e.conditions?.festive);
+    for (const topic of ['carols', 'christmas', 'dawn-mass', 'noche-buena'] as const)
+      expect(festive.filter((e) => e.conditions!.festive!.includes(topic)).length).toBeGreaterThan(1); // prettier-ignore
+    const everyday = speech!.exchanges.filter((e) => !e.conditions?.festive);
+    const legacy = everyday.filter((e) => e.profile !== 'peddler-call');
     const peddlers = speech!.exchanges.filter((e) => e.profile === 'peddler-call');
     expect(legacy).toHaveLength(110);
     expect(legacy.filter((e) => e.delivery === 'utterance')).toHaveLength(48);
     expect(legacy.filter((e) => e.delivery === 'exchange')).toHaveLength(62);
     expect(peddlers).toHaveLength(21);
-    expect(speech!.exchanges.length).toBeLessThanOrEqual(140);
+    expect(everyday.length).toBeLessThanOrEqual(140);
     expect(peddlers.filter((e) => !e.conditions?.weather && !e.conditions?.event)).toHaveLength(14);
     expect(peddlers.filter((e) => e.conditions?.weather)).toHaveLength(4);
     expect(peddlers.filter((e) => e.conditions?.event === 'hover')).toHaveLength(2);
@@ -239,7 +244,7 @@ describe('loadCityPacks', () => {
         ),
       ).toHaveLength(2);
     expect(legacy.filter((e) => e.kind === 'cheer')).toHaveLength(6);
-    expect(speech!.exchanges).toHaveLength(131);
+    expect(everyday).toHaveLength(131);
     expect(
       legacy
         .filter((e) => ['heat', 'clearing'].includes(e.conditions?.weather ?? ''))
