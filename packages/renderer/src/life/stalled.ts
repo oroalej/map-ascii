@@ -17,9 +17,10 @@ import type { LifeEnv, Mover, Parked, TileLife } from './simulate';
 import { VEHICLES } from './vehicles';
 
 export const STALLED = {
-  /** Which vehicles it happens to, and in water how deep, m. */
+  /** Which vehicles it happens to, and in water how deep, m; `thin` for want of a better one. */
   crafts: ['car', 'tricycle'],
   deep: [0.12, 0.5],
+  thin: 0.08,
   /** From which zoom on, how far inside the view, and how far outside of it it still goes on, m. */
   zoom: 17.5,
   inside: 9,
@@ -56,7 +57,8 @@ export const STALLED = {
   fastest: 0.6,
   /**
    * How shallow the water is where it starts again, m; how far it is pushed for that at least and at
-   * most, m; and how far where there is no such place, which it has to be for want of a better one, s.
+   * most, m; and how far where there is no such place. That one, or one in `thin` water, will do once
+   * it has been due for so long, s.
    */
   shallow: 0.07,
   way: [5, 26],
@@ -250,6 +252,7 @@ export class StalledCars {
   /** The one that stalls: in water, where the way out of it is not too long. */
   private look(): Stall | undefined {
     const [least, most] = STALLED.way;
+    const wanted = this.clock >= this.next! + STALLED.want;
     let best: { life: TileLife; mover: Mover; way: number; cost: number } | undefined;
     for (const life of this.world.tiles()) {
       const { wading, perMeter } = life;
@@ -259,11 +262,11 @@ export class StalledCars {
         if (mover.kind !== 'vehicle' || !crafts.has(mover.vehicle) || !inView(mover)) continue;
         if ((mover.v ?? 0) < STALLED.moving * perMeter) continue;
         const depth = wading.depth(mover.x, mover.y);
-        if (depth < STALLED.deep[0] || depth > STALLED.deep[1]) continue;
+        if (depth < (wanted ? STALLED.thin : STALLED.deep[0]) || depth > STALLED.deep[1]) continue;
         const { shore, room } = wading.ahead(mover, STALLED.shallow, most, STALLED.clear);
         const way = Math.max(least, shore ?? STALLED.otherwise);
         if (shore === undefined) {
-          if (this.clock < this.next! + STALLED.want) continue;
+          if (!wanted) continue;
           // Nobody pushes it to where the water is even deeper.
           const { x, y } = beside(poseOf(life, mover), way, 0);
           if (wading.depth(x * perMeter, y * perMeter) > depth) continue;
