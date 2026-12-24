@@ -12,7 +12,7 @@ import { blindIn, type FogLies } from './street-fog';
 import { hasTurnSignals } from './turn-signals';
 
 export const FOG_MOODS = {
-  /** From how blind on (fog-sight.ts), 0-1. */
+  /** From how blind on (sight.ts), 0-1. */
   thick: 0.6,
   /** How long until the next horn, and until somebody shows what they make of it, s. */
   horns: [15, 30],
@@ -65,7 +65,7 @@ export class FogMoods {
     for (const life of tiles())
       for (const m of life.movers)
         if (
-          life.fogSight.of(m) >= FOG_MOODS.thick &&
+          life.sight.of(m) >= FOG_MOODS.thick &&
           hasTurnSignals(m.vehicle) &&
           !m.emergency &&
           (!also || also(life, m)) &&

@@ -11,7 +11,7 @@ export function share(m: Mover, range: readonly [number, number], salt: number):
   return range[0] + (range[1] - range[0]) * (value - Math.floor(value));
 }
 
-/** How much of its pace a driver keeps who is this blind, 0-1 (fog-sight.ts). */
+/** How much of its pace a driver keeps who is this blind, 0-1 (sight.ts). */
 const foggyPace = (m: Mover, blind: number): number => {
   const { pace, pedalled } = DRIVE.fog;
   return 1 - blind * (1 - share(m, m.vehicle === 'bicycle' ? pedalled : pace, FOG_PACE_SALT));
@@ -21,7 +21,7 @@ const foggyPace = (m: Mover, blind: number): number => {
 export const foggyHeadway = (headway: number, blind: number): number =>
   headway / (1 - blind * (1 - headway / DRIVE.fog.headway));
 
-/** Cruise target in the mover's existing tile units per second; `blind` is `FogSight.of`. */
+/** Cruise target in the mover's existing tile units per second; `blind` is `DriverSight.of`. */
 export function cruise(m: Mover, wet: boolean, blind = 0): number {
   if (m.kind !== 'vehicle' || !m.vehicle) return m.speed;
   const pace = wet

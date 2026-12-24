@@ -59,7 +59,7 @@ it('has drivers slow down gently when the fog comes, and speed up again when it 
     }
   expect(slowest / 11).toBeLessThan(DRIVE.fog.pace[1]);
   expect(slowest / 11).toBeGreaterThan(DRIVE.fog.pace[0] - 0.05);
-  expect(life.fogSight.of(m)).toBe(0);
+  expect(life.sight.of(m)).toBe(0);
   expectCruising(m.v!, m.speed);
   expect(life.motionStats.hardCaps).toBe(0);
 });
@@ -69,7 +69,7 @@ it('slows only those the fog lies over', () => {
     const life = quiet(driveRoad()),
       m = driveMover(life, x);
     for (let frame = 0; frame < 50; frame++) driveStep(life, 0, { fog: BANKS });
-    return { blind: life.fogSight.of(m), share: m.v! / m.speed };
+    return { blind: life.sight.of(m), share: m.v! / m.speed };
   });
   expect(outside!.blind).toBe(0);
   expect(outside!.share).toBeGreaterThan(0.92);
@@ -82,7 +82,7 @@ it('knows whoever is there from the start as slowed down already', () => {
     m = driveMover(life, 1500);
   delete m.v;
   driveStep(life, 0, { fog: THICK });
-  expect(life.fogSight.of(m)).toBeGreaterThan(0.9);
+  expect(life.sight.of(m)).toBeGreaterThan(0.9);
 });
 
 it('keeps further behind, though everybody is slower, and eases off to it', () => {
@@ -189,7 +189,7 @@ function crossing() {
 
 it('sounds a horn before a crossing now and then, one at a time, and says what it is like', () => {
   const { life, cars } = crossing();
-  life.fogSight.step(life, THICK, 10);
+  life.sight.step(life, { fog: THICK }, 10);
   const asked = vi.spyOn(life, 'requestEmoji').mockImplementation(() => {});
   const moods = new FogMoods();
   const minutes = 20;
@@ -222,4 +222,26 @@ it('shows that horn to the visitor, and none in clear air', () => {
   };
   expect(heard(THICK)).toContain('honk');
   expect(heard()).not.toContain('honk');
+});
+
+it('drives in a downpour as if half blind, and in plain rain as it always did', () => {
+  const run = (downpour?: number) => {
+    const life = quiet(driveRoad());
+    life.geo.widths[0] = 6;
+    const follower = driveMover(life, 1400, 10),
+      leader = driveMover(life, 1500, 7);
+    for (let frame = 0; frame < 200; frame++) driveStep(life, 1, downpour ? { downpour } : {});
+    expect(life.motionStats.hardCaps).toBe(0);
+    return {
+      pace: leader.v! / leader.speed,
+      gap: (leader.x - follower.x) / life.perMeter - VEHICLES.car.length,
+      blind: life.blind(leader),
+    };
+  };
+  const [rain, light, heavy] = [run(), run(0.55), run(1)] as const;
+  expect(light).toEqual(rain);
+  expect(rain.blind).toBe(false);
+  expect(heavy.pace).toBeLessThan(rain.pace * 0.92);
+  expect(heavy.gap).toBeGreaterThan(rain.gap * 1.2);
+  expect(heavy.blind).toBe(true);
 });

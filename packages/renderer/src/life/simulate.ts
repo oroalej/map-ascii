@@ -75,7 +75,7 @@ import {
 import { HAILED, Patience, POKED, takesIt } from './pokes';
 import { StepAside } from './step-aside';
 import type { FogLies } from './street-fog';
-import { FogSight } from './fog-sight';
+import { DriverSight } from './sight';
 import { FogMoods } from './fog-moods';
 import { burst, CalledDogs, STARTLE, type Bolt } from './startle';
 import { showerOver, showersIn, type Cloudburst } from './cloudburst';
@@ -878,6 +878,8 @@ export type LifeEnv = {
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
   levels?: Activity;
   rain: number;
+  /** How hard it rains, 0-1: `rain` only says whether it does. */
+  downpour?: number;
   /** The morning's fog on the streets, as long as there is any. */
   fog?: FogLies | undefined;
   wind?: { dir: readonly [number, number]; strength: number };
@@ -3352,16 +3354,16 @@ export class TileLife {
     m.curveCorner = undefined;
   }
 
-  /** How little each driver sees in the fog. */
-  readonly fogSight = new FogSight();
+  /** How little each driver sees in fog and in a downpour. */
+  readonly sight = new DriverSight();
   /** Whether a driver sees too little to pass anyone who drives, or to hurry. */
   blind(m: Mover): boolean {
-    return this.fogSight.of(m) >= DRIVE.fog.blind;
+    return this.sight.of(m) >= DRIVE.fog.blind;
   }
 
   /** The pace a mover wants now. The drift eases a vehicle down; it never makes one brake. */
   private cruise(m: Mover): number {
-    const speed = cruise(m, this.scenes.raining, this.fogSight.of(m));
+    const speed = cruise(m, this.scenes.raining, this.sight.of(m));
     if (m.kind !== 'boat' && !hasTemperament(m)) return speed;
     const eased = speed * paceDrift(m, this.crossingClock),
       v = m.v ?? m.speed;
@@ -6809,7 +6811,7 @@ export class TileLife {
     if (
       !state &&
       (this.followLeaders[index]! < 0 ||
-        // In fog it only goes round whoever has stopped at the roadside.
+        // Blind, it only goes round whoever has stopped at the roadside.
         (this.blind(m) && !this.scenes.held(this.movers[this.followLeaders[index]!]!)) ||
         (m.filterRetry ?? 0) > 0 ||
         (m.roadScan ?? 0) > 0 ||
@@ -7224,7 +7226,7 @@ export class TileLife {
       const wetRoad = this.scenes.raining && m.kind === 'vehicle' && !!m.vehicle;
       let targetGap = wetRoad ? DRIVE.rain.gap : FOLLOW.minGap;
       let headway: number = wetRoad ? DRIVE.rain.headway : FOLLOW.headway;
-      const blind = this.fogSight.of(m);
+      const blind = this.sight.of(m);
       if (blind) {
         targetGap += blind * (DRIVE.fog.gap - targetGap);
         headway = foggyHeadway(headway, blind);
@@ -7632,7 +7634,7 @@ export class TileLife {
     const { rng } = this;
     const clock = env?.clock ?? this.time;
     this.crossingClock = clock;
-    this.fogSight.step(this, env?.fog, dt);
+    this.sight.step(this, env ?? {}, dt);
     const minimum = pass?.momentView?.cellWidth ?? 0;
     this.crossingMinimum = minimum;
     this.crossingWaits.beginStep();
@@ -9371,7 +9373,7 @@ export class TileLife {
           (speed * speed) / (2 * kinematicsOf(v.vehicle).brake) +
           length / 2 +
           WALK_GAP.marginM +
-          WALK_GAP.fogM * this.fogSight.of(v);
+          WALK_GAP.fogM * this.sight.of(v);
         if (ahead > -length / 2 - c.body.length / 2 && ahead < stopping) return true;
       }
     return false;
@@ -14507,6 +14509,7 @@ export class LifeWorld {
     weather?: Pick<
       LifeEnv,
       | 'rain'
+      | 'downpour'
       | 'fog'
       | 'river'
       | 'minutes'

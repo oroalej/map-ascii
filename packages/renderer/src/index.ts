@@ -1977,6 +1977,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             wind: worldWind(time),
             weather: {
               rain: rainOnLife(),
+              downpour: wetness?.rain ?? currentRain(),
               fog: fogLies(),
               river: nature.river,
               minutes: cityMinutes,
