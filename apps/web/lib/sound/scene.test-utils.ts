@@ -6,10 +6,15 @@ type RenderClass = keyof Surroundings['cover'];
 type Ground = Partial<Record<RenderClass, number>>;
 
 /** Ground within earshot, by the share of it each class covers, all on one side. */
-export const ground = (shares: Ground, side = 0): Pick<Surroundings, 'cover' | 'nearby'> => ({
-  cover: shares,
-  nearby: Object.fromEntries(Object.entries(shares).map(([cls, share]) => [cls, { share, side }])),
-});
+export const ground = (
+  shares: Ground,
+  side = 0,
+): Pick<Surroundings, 'cover' | 'nearby' | 'below'> => {
+  const nearby = Object.fromEntries(
+    Object.entries(shares).map(([cls, share]) => [cls, { share, side }]),
+  );
+  return { cover: shares, nearby, below: nearby };
+};
 
 /** A still, dry Monday noon in June, close to the ground, with nothing in view. */
 export const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
@@ -36,6 +41,7 @@ export const scene = (over: Partial<Surroundings> = {}): Surroundings => ({
   formation: [],
   cover: {},
   nearby: {},
+  below: {},
   shops: 0,
   underfoot: () => undefined,
   frogs: { calls: [], hops: [], hush: 0, count: 0 },

@@ -72,6 +72,8 @@ export type Surroundings = {
   shops: number;
   /** What covers the ground within `EARSHOT_M` of the view's middle, the nearer the more of it. */
   nearby: Nearby;
+  /** The same of the ground right below the visitor, within `BELOW_M`. */
+  below: Nearby;
   /** What is underfoot at a place on the ground; nothing outside the view. */
   underfoot: (lng: number, lat: number) => Underfoot | undefined;
   /** The frogs drawn after rain (wildlife/frogs.ts): who has called, and how far they are hushed. */
@@ -299,16 +301,19 @@ export function classCover(tally: Uint32Array): Surroundings['cover'] {
 
 /** How far from the middle of the view the ground itself is heard: water, leaves, homes. */
 export const EARSHOT_M = 120;
+/** The same for what they are right above, and hear the rain fall on. */
+export const BELOW_M = 35;
 
 /** What lies around the middle of a class-buffer read `width` cells wide, `cell` meters each. */
 export function classesNearby(
   texels: Uint8Array,
   width: number,
   cell: { w: number; h: number },
+  reach = EARSHOT_M,
 ): Nearby {
   const height = texels.length / 4 / width;
   const [midX, midY] = [(width - 1) / 2, (height - 1) / 2];
-  const [reachX, reachY] = [EARSHOT_M / cell.w, EARSHOT_M / cell.h];
+  const [reachX, reachY] = [reach / cell.w, reach / cell.h];
   const weights = new Float64Array(256);
   const sides = new Float64Array(256);
   let total = 0;

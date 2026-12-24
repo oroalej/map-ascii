@@ -52,6 +52,7 @@ import {
 import { classesIn, classTally, type RenderClass } from './classes';
 import {
   classCover,
+  BELOW_M,
   classesNearby,
   density,
   fireworkBursts,
@@ -1466,7 +1467,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lookout: ReturnType<typeof DrawingsModule.createLookout> | undefined;
   let lastLook = -Infinity;
   /** What lies around the middle of the last read, worked out when it is first asked for. */
-  let classesAround: () => Surroundings['nearby'] = () => ({});
+  let classesAround: () => Pick<Surroundings, 'nearby' | 'below'> = () => ({
+    nearby: {},
+    below: {},
+  });
   let underfoot: Surroundings['underfoot'] = () => undefined;
 
   const readClasses = (now: number) => {
@@ -1498,8 +1502,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         const tally = classTally(texels);
         classShares = classCover(tally);
         lowSeen ||= LOW_CLASSES.some((name) => classShares[name]);
-        let around: Surroundings['nearby'] | undefined;
-        classesAround = () => (around ??= classesNearby(texels, width, cellMeters));
+        let around: ReturnType<typeof classesAround> | undefined;
+        classesAround = () =>
+          (around ??= {
+            nearby: classesNearby(texels, width, cellMeters),
+            below: classesNearby(texels, width, cellMeters, BELOW_M),
+          });
         underfoot = (lng, lat) => {
           const [col, row] = toCell(lng, lat);
           return groundUnder(texels, width, cellMeters, [col - left, row - top]);
@@ -5017,7 +5025,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
       ],
       cover: classShares,
-      nearby: classesAround(),
+      ...classesAround(),
       underfoot,
       past: inPast(),
       dark: isDark(),

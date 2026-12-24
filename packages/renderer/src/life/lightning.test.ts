@@ -38,10 +38,13 @@ it('strikes about twice a minute, near and far, on either side', () => {
     expect(Math.abs(side)).toBeLessThanOrEqual(1);
     // The farther, the later.
     expect(thunder).toBeCloseTo((nearest + far * (farthest - nearest)) / 343);
-    expect(thunder).toBeGreaterThan(1.4);
-    expect(thunder).toBeLessThan(8.8);
+    expect(thunder).toBeGreaterThan(0.1);
+    expect(thunder).toBeLessThan(11.8);
   }
   const share = (test: (strike: Strike) => boolean) => day.filter(test).length / day.length;
+  // Some crack at once, and some rumble on their way for seconds.
+  expect(share(({ thunder }) => thunder < 0.75)).toBeGreaterThan(0.08);
+  expect(share(({ thunder }) => thunder > 6)).toBeGreaterThan(0.25);
   expect(share(({ side }) => side < 0)).toBeCloseTo(0.5, 1);
   expect(share(({ twice }) => twice)).toBeCloseTo(LIGHTNING.twice, 1);
 });

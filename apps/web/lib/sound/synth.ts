@@ -194,6 +194,10 @@ const LOOP_STAND_INS = {
   reading: 'openMass',
   response: 'rosary',
   peace: 'crowd',
+  tinDrops: 'tinRoof',
+  rainLeaves: 'rain',
+  rainWater: 'rain',
+  rainStreet: 'rain',
 } as const satisfies Record<string, MadeLoop>;
 const SHOT_STAND_INS = {
   applause: 'cheer',
@@ -204,12 +208,15 @@ const SHOT_STAND_INS = {
   saw: 'broom',
   drip: 'plop',
   dogYawn: 'yawn',
+  thunderclap: 'thunder',
+  farThunder: 'thunder',
+  thunderTail: 'thunder',
 } as const satisfies Record<string, MadeShot>;
 const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,
   ...SHOT_STAND_INS,
 };
-export type RecordedLoop = keyof typeof LOOP_STAND_INS;
+type RecordedLoop = keyof typeof LOOP_STAND_INS;
 type RecordedShot = keyof typeof SHOT_STAND_INS;
 export const RECORDED_LOOPS = Object.keys(LOOP_STAND_INS) as RecordedLoop[];
 export const RECORDED_SHOTS = Object.keys(SHOT_STAND_INS) as RecordedShot[];

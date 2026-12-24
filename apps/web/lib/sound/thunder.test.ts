@@ -20,10 +20,12 @@ const storm = (over: Partial<typeof strike> = {}, more: Partial<Surroundings> = 
 
 it('thunders once a strike, as late as it is far, from its side', () => {
   const [peal, ...others] = thunder.step(storm());
-  expect(others).toEqual([]);
+  // It rolls on to the other side.
+  expect(others).toMatchObject([{ name: 'thunderTail', level: { pan: 0.7 } }]);
+  expect(others[0]!.delay).toBeGreaterThan(peal!.delay);
   expect(peal).toMatchObject({ name: 'thunder', delay: 4.8, level: { pan: -0.7 } });
   for (const since of [0.45, 0.7, 3, 4.9]) expect(thunder.step(storm({ since }))).toEqual([]);
-  expect(thunder.step(storm({ id: 8, since: 0.1 }))).toMatchObject([{ name: 'thunder' }]);
+  expect(thunder.step(storm({ id: 8, since: 0.1 }))[0]).toMatchObject({ name: 'thunder' });
   // It doesn't wait for the rain, which takes a few seconds to get going.
   expect(new Thunder().step(storm({}, { rain: 0 }))[0]!.level).toEqual(peal!.level);
 });
@@ -34,7 +36,9 @@ it('has no thunder without a storm, or for a strike nobody was there to see', ()
 });
 
 it('cracks close by, and mutters softly from beyond', () => {
-  const [near, middle, far] = [0, 0.5, 1].map((at, id) => thunder.step(storm({ id, far: at }))[0]!);
+  const [near, middle, far] = [0, 0.3, 0.6].map(
+    (at, id) => thunder.step(storm({ id, far: at }))[0]!,
+  );
   // The takes of shots.ts: closer, a few kilometers off, beyond the mountain.
   expect([near, middle, far].map((peal) => peal!.take! % 3)).toEqual([1, 0, 2]);
   // The next strike as close by cracks in another way.
@@ -44,6 +48,25 @@ it('cracks close by, and mutters softly from beyond', () => {
   expect(near!.level.gain).toBeGreaterThan(middle!.level.gain);
   expect(middle!.level.gain).toBeGreaterThan(far!.level.gain);
   expect(near!.level.near).toBeGreaterThan(far!.level.near!);
+});
+
+it('cracks at once right here, and is late, low and dull from kilometers away', () => {
+  const [here, ...onward] = thunder.step(
+    storm({ id: 1, far: 0, side: 1, since: 0.1, thunder: 0.17 }),
+  );
+  expect(here).toMatchObject({ name: 'thunderclap', level: { near: 1, pan: 0.7 } });
+  expect(here!.delay).toBeCloseTo(0.07);
+  // Noticed a moment late it doesn't wait, and it passes overhead to the other side, ever farther off.
+  const late = new Thunder().step(storm({ far: 0, since: 0.3, thunder: 0.17 }));
+  expect(late[0]!.delay).toBe(0);
+  const path = [here!, ...onward];
+  expect(path.map(({ level }) => level.pan)).toEqual([0.7, -0.35, -0.7]);
+  expect(path.map(({ level }) => level.near)).toEqual([1, 0.7, 0.4]);
+  const [far] = thunder.step(storm({ id: 2, far: 1, thunder: 11.7 }));
+  expect(far).toMatchObject({ name: 'farThunder', delay: 11.5 });
+  expect(far!.rate).toBeLessThan(here!.rate - 0.05);
+  expect(far!.level.near).toBeLessThan(0.4);
+  expect(far!.level.gain).toBeLessThan(here!.level.gain / 2);
 });
 
 it('sets off the dogs in the yards around once it has rolled in', () => {
@@ -70,6 +93,6 @@ it('sets off the dogs in the yards around once it has rolled in', () => {
 });
 
 it('lets no dog bark at a thunder that came long ago, while the map or the storm was away', () => {
-  expect(thunder.step(storm())).toHaveLength(1);
+  expect(thunder.step(storm())[0]!.name).toBe('thunder');
   for (const since of [30, 30.25]) expect(thunder.step(storm({ since }))).toEqual([]);
 });

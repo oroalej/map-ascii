@@ -19,15 +19,34 @@ const TAKES = { crack: 1, roll: 0, mutter: 2 } as const;
 const KINDS = Object.keys(TAKES).length;
 /** Of each kind there is another to each of so many strikes in a row. */
 const EACH = 3;
-const CRACKS = 0.25;
-const MUTTERS = 0.7;
+const CRACKS = 0.2;
+const MUTTERS = 0.45;
+/** Closer than this, in seconds to its thunder (about 250 m), the bolt is right here (`thunderclap`). */
+const HERE = 0.75;
+/** From so far away only its low end arrives, which swells and rolls on (`farThunder`). */
+const LOW = 0.7;
+/** The farther it is, the lower it sounds: by so much at the most. */
+const DEEPER = 0.16;
+/**
+ * It travels on over the city, to the other side (`thunderTail`): how long after it began, s, how far
+ * over, and how loud and near by then. Close by it goes twice, first past the visitor.
+ */
+const TRAVELS = [
+  { after: 0.7, over: -0.5, loud: 1, near: 0.7 },
+  { after: 2.4, over: -1, loud: 0.6, near: 0.4 },
+] as const;
+/** What must be there before a bolt strikes right here. */
+export const CLOSE = ['thunderclap', 'thunderTail'] as const satisfies readonly ShotName[];
 /** Dogs answer it: so many, and so long after it, s. */
 const DOGS = [2, 4] as const;
 const ANSWER = [0.5, 3.5] as const;
 
 const between = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
 
-/** The thunder that follows the lightning on the map, as late as it is far, and who barks at it. */
+/**
+ * The thunder that follows the lightning on the map, as late as it is far and as much lower, and who
+ * barks at it.
+ */
 export class Thunder {
   /** The last strike whose thunder was heard, and whether the dogs have yet to answer it. */
   private heard: number | undefined;
@@ -42,21 +61,29 @@ export class Thunder {
       this.rolling = since < SEEN;
       this.heard = id;
       if (!this.rolling) return [];
-      return [
-        {
-          name: 'thunder',
-          delay: thunder - since,
-          rate: 0.93 + 0.14 * ((id * 0.618) % 1),
-          level: {
-            gain: SHOT_GAIN.thunder * (1 - 0.45 * far),
-            pan: 0.7 * side,
-            near: 1 - 0.6 * far,
-          },
-          take:
-            (far < CRACKS ? TAKES.crack : far > MUTTERS ? TAKES.mutter : TAKES.roll) +
-            KINDS * (id % EACH),
+      const name = thunder < HERE ? 'thunderclap' : far > LOW ? 'farThunder' : 'thunder';
+      const rate = (1.04 - DEEPER * far) * (0.96 + 0.08 * ((id * 0.618) % 1));
+      const near = 1 - 0.65 * far ** 0.7;
+      const delay = Math.max(0, thunder - since);
+      const loud = 1 - 0.5 * far;
+      const kind = far < CRACKS ? TAKES.crack : far > MUTTERS ? TAKES.mutter : TAKES.roll;
+      const first: Peal = {
+        ...{ name, delay, rate },
+        level: { gain: SHOT_GAIN[name] * loud, pan: 0.7 * side, near },
+        ...(name === 'thunder' ? { take: kind + KINDS * (id % EACH) } : { take: id }),
+      };
+      const onward = TRAVELS.slice(name === 'thunderclap' ? 0 : 1).map((on, i): Peal => ({
+        name: 'thunderTail',
+        delay: delay + on.after,
+        rate: rate * (i ? 0.94 : 1),
+        level: {
+          gain: SHOT_GAIN.thunderTail * loud * on.loud,
+          pan: 0.7 * side * on.over,
+          near: near * on.near,
         },
-      ];
+        take: id + i,
+      }));
+      return [first, ...onward];
     }
     if (!this.rolling || since < thunder) return [];
     this.rolling = false;
