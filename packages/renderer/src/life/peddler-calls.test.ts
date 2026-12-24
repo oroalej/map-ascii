@@ -112,3 +112,44 @@ it('bell voice frequency is near one in three without simulation RNG draws', () 
   expect(voiced).toBeLessThan(130);
   expect(p.rng).toBe(physical);
 });
+
+it('shouts as it goes, soon after it came into view and then every few seconds', () => {
+  const p = owner();
+  // A bell vendor too: it is the phrase that tells them from afar.
+  p.config = { ...p.config, call: 'bell' };
+  const caller = new PeddlerCaller(choices);
+  const starts: number[] = [];
+  let last: string | undefined;
+  for (let i = 0; i < 600; i++) {
+    caller.step(p, 0.1, peddlerWeather, true, false);
+    const cue = caller.cue(p);
+    if (cue && cue.id !== last) starts.push(i / 10);
+    last = cue?.id;
+    if (cue) expect(cue.exchangeId).toBe('plain');
+  }
+  expect(starts[0]).toBeLessThan(3);
+  expect(starts.length).toBeGreaterThanOrEqual(5);
+  for (const [i, at] of starts.slice(1).entries()) {
+    // 3 s of a bubble, then 4 to 8 s of peace.
+    expect(at - starts[i]!).toBeGreaterThan(6.8);
+    expect(at - starts[i]!).toBeLessThan(11.3);
+  }
+  // They are heard with it, but no stop and no emoji comes of it.
+  const { shouts, serial } = caller.state(p);
+  expect([shouts, serial, p.callToken]).toEqual([starts.length, 0, 0]);
+});
+it('does not shout out of view, in the rain without cover, while serving, or on the way home', () => {
+  const shouts = (change: (p: ReturnType<typeof owner>) => void, more = {}, seen = true) => {
+    const p = owner(),
+      caller = new PeddlerCaller(choices);
+    change(p);
+    for (let i = 0; i < 200; i++) caller.step(p, 0.1, { ...peddlerWeather, ...more }, seen, false);
+    return caller.state(p).shouts;
+  };
+  const same = () => {};
+  expect(shouts(same)).toBeGreaterThan(1);
+  expect(shouts(same, {}, false)).toBe(0);
+  expect(shouts(same, { wet: true, rain: 0.5 })).toBe(0);
+  expect(shouts((p) => (p.stand = {} as typeof p.stand))).toBe(0);
+  expect(shouts((p) => (p.leaving = true))).toBe(0);
+});

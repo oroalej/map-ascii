@@ -326,10 +326,11 @@ float litAt(ivec2 slot) {
 // A color in that light: as by day, and all the brighter the darker it is. What shines by itself
 // keeps its own.
 vec3 relit(vec3 color, float lit) {
-  if (lit <= 0.0) return color * (1.0 + lit * (1.0 - smoothstep(${float(BEAM.lamps[0])}, ${float(BEAM.lamps[1])}, peakOf(color))));
+  float own = smoothstep(${float(BEAM.lamps[0])}, ${float(BEAM.lamps[1])}, peakOf(color));
+  if (lit <= 0.0) return color * (1.0 + lit * (1.0 - own));
   vec3 day = color * mix(u_lightDay, vec3(1.0), smoothstep(${float(BEAM.shines[0])}, ${float(BEAM.shines[1])}, peakOf(color)));
   float peak = max(peakOf(day), 0.001);
-  vec3 full = mix(day / peak, vec3(${BEAM.tint.map(float).join(', ')}), ${float(BEAM.tints)} * lit * lit * lit);
+  vec3 full = mix(day / peak, vec3(${BEAM.tint.map(float).join(', ')}), ${float(BEAM.tints)} * lit * lit * lit * (1.0 - own));
   return mix(color, full * pow(min(peak, 1.0), ${float(BEAM.lift)}), lit);
 }
 // A character's color in lightning: a pale blue, the brighter the brighter it is itself. The paper and

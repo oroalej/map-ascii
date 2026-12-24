@@ -9,10 +9,15 @@ import type { CropDay } from '../fields/bare';
 
 /**
  * What the main thread knows of a day for kites: whether the wind, the visitor's or the season's, is
- * one to fly them in; whether there is no school; and the crop in the fields: one in all of them, or
- * on every farm its own by the city's date (fields/).
+ * one to fly them in, and so `gusty` that a string may snap; whether there is no school; and the crop
+ * in the fields: one in all of them, or on every farm its own by the city's date (fields/).
  */
-export type KiteDay = { windy: boolean; free: boolean; crop?: CropStage | CropDay | undefined };
+export type KiteDay = {
+  windy: boolean;
+  gusty?: boolean;
+  free: boolean;
+  crop?: CropStage | CropDay | undefined;
+};
 export const kiteDay = (
   wind: WindStrength,
   weekday: number,
@@ -20,6 +25,7 @@ export const kiteDay = (
   crop: KiteDay['crop'],
 ): KiteDay => ({
   windy: wind === 'breeze' || wind === 'gusty',
+  gusty: wind === 'gusty',
   free: !(life?.schedules?.school ?? DEFAULT_SCHOOL).weekdays.includes(weekday),
   crop,
 });
@@ -27,9 +33,7 @@ export const kiteDay = (
 export const cropStands = (crop: CropStage | undefined) =>
   crop !== 'fallow' && crop !== 'harvested';
 
-/** How many of the places have one, by when they come: most from mid-afternoon on, fewest in class. */
+/** How many of the places have one, by when they come: nearly all, but for fewer in class. */
 export function kiteShare(minutes: number, free: boolean): number {
-  if (minutes >= 15 * 60) return free ? 0.9 : 0.75;
-  if (!free) return 0.3;
-  return minutes < 11 * 60 ? 0.5 : 0.4;
+  return free || minutes >= 15 * 60 ? 0.95 : 0.85;
 }

@@ -40,6 +40,36 @@ it('opens carriers and cart parasols in light rain, folds in gusts, and forbids 
     expect(population.owners).toHaveLength(0);
   }
 });
+it('opens the big parasol of a cart that has one against a high sun, and needs no tree then', () => {
+  const sunny = (sunAltitude: number, over = {}) => {
+    const { population, owner } = fixture('shade', 'box-cart');
+    // Nobody else has theirs open.
+    expect(owner.umbrellaRank).toBe(1);
+    owner.config = { ...owner.config, parasol: true };
+    const env = { ...peddlerWeather, minutes: 780, sunAltitude, ...over };
+    let shaded = false;
+    for (let i = 0; i < 90; i++) {
+      population.step(1, env, 0);
+      shaded ||= owner.shaded;
+    }
+    return { shaded, parasol: population.visible(owner, env).peddler!.parasol };
+  };
+  expect(sunny(60)).toEqual({ shaded: false, parasol: 1 });
+  expect(sunny(20)).toEqual({ shaded: false, parasol: 0 });
+  expect(sunny(60, { windPreset: 'gusty' })).toEqual({ shaded: true, parasol: 0 });
+});
+it('keeps a parasol that is up against the sun open as it starts to rain', () => {
+  const { population, owner } = fixture('none', 'box-cart');
+  owner.config = { ...owner.config, parasol: true };
+  const sunny = { ...peddlerWeather, sunAltitude: 60 };
+  for (const rain of [{}, { rain: 0.05 }, { rain: 0.5, wet: true }])
+    for (let i = 0; i < 3; i++) {
+      population.step(1, { ...sunny, ...rain }, 0);
+      expect(owner.canopy).toBe(1);
+    }
+  population.step(1, { ...sunny, rain: 0.5, wet: true, windPreset: 'gusty' }, 0);
+  expect(owner.canopy).toBe(0);
+});
 it('takes a separate mapped shelter visit, then releases once with a clearing token', () => {
   const { population, owner } = fixture('shelter');
   for (let i = 0; i < 60; i++) population.step(1, { ...peddlerWeather, rain: 0.7, wet: true }, 0);

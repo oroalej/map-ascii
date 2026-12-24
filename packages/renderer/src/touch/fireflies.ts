@@ -12,6 +12,7 @@ import type { LngLatBounds } from '../life/procession';
 import { SHORE_STRIDE } from '../raster/shore-trees';
 import { EXTENT, tileToLngLat } from '../raster/tile-space';
 import type { TileId } from '../tiles';
+import { Guests } from './firefly-guests';
 import { between, easeOut, faded } from './ink';
 import type { LiveTouch, Pen } from './touches';
 
@@ -69,8 +70,11 @@ const BEAT = {
   stray: [0.58, 0.93],
   strays: 0.85,
 } as const;
-/** How far from its bank a tree still shows in the water, m, and how much of that way into it. */
-const MIRROR = { bank: 16, deep: 0.5 } as const;
+/**
+ * How far from its bank a tree still shows in the water, m, how much of that way into it, and how far
+ * from a firefly its glint is at least, characters.
+ */
+const MIRROR = { bank: 16, deep: 0.5, apart: 2.5 } as const;
 /** How they take fright. */
 const FLIGHT = {
   /** How soon all are dark, and how long they flee then, s. */
@@ -194,6 +198,12 @@ export function firefliesOut({
 
 /** What of a flash there is so far into it, 0-1: it comes, stays a while and goes. */
 const flash = (t: number) => (t <= 0 || t >= 1 ? 0 : Math.min(1, 1.7 * (1 - Math.abs(2 * t - 1))));
+
+/** One as bright as `light`, so many m from its tree. */
+function shine(pen: Pen, [x, y]: Meters, light: number) {
+  const [glyph, dimmer] = glow(light);
+  pen.mark(glyph, x / pen.wide, y / pen.tall, faded(FIREFLY, dimmer), true);
+}
 
 /** One of a tree's: where over it, how it strays, how far behind the beat, and how it takes fright. */
 function fly(seed: number, i: number) {
@@ -363,23 +373,23 @@ class Swarm {
   }
 
   private draw(pen: Pen) {
-    for (const [[x, y], light] of this.lit(pen.age, pen)) {
-      const [glyph, dimmer] = glow(light);
-      pen.mark(glyph, x / pen.wide, y / pen.tall, faded(FIREFLY, dimmer), true);
-    }
+    for (const [at, light] of this.lit(pen.age, pen)) shine(pen, at, light);
   }
   /** As they show in the water below their tree, over the bank from it. */
   private mirror(pen: Pen, bank: number) {
     const [east, south] = this.tree.water.map((m) => m / bank) as [number, number];
     for (const [[x, y], light] of this.lit(pen.age, pen)) {
       if (light < 0.34) continue;
-      const over = (1 + MIRROR.deep) * (bank - x * east - y * south);
+      const over = Math.max(
+        MIRROR.apart * pen.wide,
+        (1 + MIRROR.deep) * (bank - x * east - y * south),
+      );
       const sways = 0.5 * Math.sin(2 * pen.age + x);
       pen.mark(
-        light < 0.67 ? '.' : '-',
+        light < 0.67 ? "'" : '+',
         (x + over * east) / pen.wide + sways,
         (y + over * south) / pen.tall,
-        faded(FIREFLY, 2),
+        faded(FIREFLY, light < 0.67 ? 2 : 1),
         true,
       );
     }
@@ -400,6 +410,8 @@ export type FireflyScene = {
   wind: number;
   /** Light that the visitor shines on the ground, which they flee. */
   light?: Fright | undefined;
+  /** Where the mouse is on the ground while it carries no light: some come to it (firefly-guests.ts). */
+  mouse?: LngLat | undefined;
   /** The gust of a quick drag (touch/gust.ts), which takes them along. */
   gust?: { lngLat: LngLat; radiusM: number; dir: Meters } | undefined;
 };
@@ -417,6 +429,10 @@ export class Fireflies {
   private within: LngLatBounds | undefined;
   /** When they were last drawn, s. */
   private last = Infinity;
+  private guests = new Guests((pen, at, t) => {
+    const light = flash(t);
+    if (light) shine(pen, at, light);
+  });
 
   /** Whether there is nothing to draw, nor will be soon: all that is asked by day. */
   idle(night: number, zoom: number) {
@@ -448,7 +464,11 @@ export class Fireflies {
       swarm.meet(at, light, blows);
       for (const touch of swarm.touches) touch.age = at;
     }
-    return this.live;
+    const home = [...this.swarms.values()].flatMap((swarm) =>
+      swarm.shows(at) ? [swarm.tree] : [],
+    );
+    const guests = this.guests.drawn(at, home, blows ? undefined : scene.mouse, scene.zoom);
+    return guests ? [...this.live, guests] : this.live;
   }
 
   /** Finds their trees again if the map has moved, or anything about them has changed. */
@@ -503,6 +523,7 @@ export class Fireflies {
   clear() {
     this.swarms.clear();
     this.live = NONE;
+    this.guests.clear();
     this.of = this.within = undefined;
   }
 }

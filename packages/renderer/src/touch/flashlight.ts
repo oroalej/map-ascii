@@ -36,9 +36,8 @@ export const FLASHLIGHT = {
 const [NEAR_DARK, DARK] = [NIGHT.from, 1];
 const MOTH = 0xe8dcc0;
 
-/** Where the light points: at a place on the canvas, CSS px from its top left, or on the ground. */
-export type Aim =
-  { readonly px: readonly [number, number] } | { readonly at: readonly [number, number] };
+/** Where the light points: at a place on the canvas, CSS px from its top left. */
+export type Aim = readonly [number, number];
 
 /** What the print pass lights: canvas px, and what takes the night off a color. */
 export type Beam = {
@@ -143,26 +142,18 @@ export class Flashlight {
   private follow(now: number, ms: number, aim: Aim | null, view: FlashlightView) {
     const from = this.place;
     const { camera } = view;
-    let port: ReturnType<typeof viewportFor> | undefined;
     if (aim) {
-      const goal =
-        'px' in aim
-          ? aim.px
-          : ((port = viewportFor(camera, view.size)).project([...aim.at]) as [number, number]);
-      const share = from && view.lively && 'px' in aim ? 1 - Math.exp(-ms / FLASHLIGHT.lag) : 1;
-      const [dx, dy] = from ? [goal[0] - from[0], goal[1] - from[1]] : [0, 0];
+      const share = from && view.lively ? 1 - Math.exp(-ms / FLASHLIGHT.lag) : 1;
+      const [dx, dy] = from ? [aim[0] - from[0], aim[1] - from[1]] : [0, 0];
       this.place =
         !from || share === 1 || Math.hypot(dx, dy) < 0.3
-          ? goal
+          ? aim
           : [from[0] + dx * share, from[1] + dy * share];
     }
     let went = 0;
     if (this.place !== from || camera !== this.camera) {
       const was = from && this.at;
-      this.at = (port ?? viewportFor(camera, view.size)).unproject([...this.place!]) as [
-        number,
-        number,
-      ];
+      this.at = viewportFor(camera, view.size).unproject([...this.place!]) as [number, number];
       this.camera = camera;
       if (was) {
         const degree = 111_320 / metersPerCssPx(camera);

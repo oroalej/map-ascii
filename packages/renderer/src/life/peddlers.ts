@@ -17,6 +17,7 @@ import {
   inHours,
   MAX_TILE_AGENTS,
   umbrellaShare,
+  UMBRELLA,
   RUN,
   HEAT,
   SHELTER_DEPARTURE,
@@ -67,6 +68,11 @@ export function peddlerShare(config: PeddlerConfig, env: PeddlerSignals) {
   if (env.windPreset === 'gusty') shares.push(config.weather?.wind ?? config.share ?? 1);
   return shares.length ? Math.min(...shares) : (config.share ?? 1);
 }
+/** No canopy stays open in such a wind. */
+const blows = ({ windPreset }: PeddlerSignals) => windPreset === 'gusty' || windPreset === 'storm';
+/** Whether the parasol of a cart that has one for the sun is up: against that, and in the rain. */
+const parasolUp = ({ parasol }: PeddlerConfig, env: PeddlerSignals) =>
+  !!parasol && !blows(env) && (env.rain > 0 || (env.sunAltitude ?? -90) >= UMBRELLA.sunFrom);
 export function peddlerBodies(prop: PeddlerProp, p: Point, hx: number, hy: number): Body[] {
   const body = { ...p, hx, hy, length: 1, width: 1 };
   if (!isPeddlerCart(prop)) {
@@ -86,6 +92,11 @@ export function peddlerBodies(prop: PeddlerProp, p: Point, hx: number, hy: numbe
     },
   ];
 }
+/** Where a cart's parasol is, about as large as it is drawn (drawings/agents.ts `PARASOL`). */
+export const parasolBody = (p: Point, hx: number, hy: number): Body => ({
+  ...{ x: p.x + hx * 2.2, y: p.y + hy * 2.2, hx, hy },
+  ...{ length: 3, width: 3 },
+});
 function turnaroundBody(prop: PeddlerProp, p: Point): Body {
   const radial = Math.max(
     ...peddlerBodies(prop, p, 1, 0)
@@ -874,9 +885,9 @@ export class PeddlerPopulation {
       owner.window = window?.window ?? owner.window;
       const open =
         (!isPeddlerCart(owner.config.prop) || owner.config.prop === 'box-cart') &&
-        env.windPreset !== 'gusty' &&
-        env.windPreset !== 'storm' &&
-        owner.umbrellaRank < umbrellaShare(env.rain, env.sunAltitude ?? -90);
+        !blows(env) &&
+        (parasolUp(owner.config, env) ||
+          owner.umbrellaRank < umbrellaShare(env.rain, env.sunAltitude ?? -90));
       owner.canopy = Math.max(0, Math.min(1, owner.canopy + (open ? 1 : -1) * dt));
       if (owner.leaving || owner.stand) {
         owner.visit = undefined;
@@ -902,7 +913,11 @@ export class PeddlerPopulation {
       }
       owner.nextCall -= dt;
       if (owner.nextCall <= 0 && !owner.leaving) {
-        if (hotAt(env.minutes, env.rain, env.sunAltitude) && this.beginVisit(owner, 'shade'))
+        if (
+          hotAt(env.minutes, env.rain, env.sunAltitude) &&
+          !parasolUp(owner.config, env) &&
+          this.beginVisit(owner, 'shade')
+        )
           continue;
         this.call(owner, env, eligible(owner), hovered(owner));
         continue;
@@ -1064,7 +1079,8 @@ export class PeddlerPopulation {
         prop,
         parasol: prop === 'box-cart' ? owner.canopy : 0,
         lamp: owner.config.lamp && (env.sunAltitude ?? 0) < 0 ? flicker : 0,
-        calls: owner.callToken,
+        calls: owner.callToken + this.caller.state(owner).shouts,
+        ...(owner.config.steam && { steams: true }),
         ...(owner.stand && {
           stand: {
             ready: owner.stand.ready,
