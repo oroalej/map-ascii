@@ -1,6 +1,7 @@
 import type { SoundingAgent, Surroundings } from '@atlas/renderer';
 import { carryOf } from './carry';
 import { SHOT_GAIN } from './mix';
+import { stageBy } from './sites';
 import type { ShotName } from './synth';
 import { closeness, fade, hearFrom, metersBetween, nearness } from './view';
 import { type Cry, within } from './wild';
@@ -14,6 +15,8 @@ type Span = readonly [from: number, to: number];
 const JOBS = {
   jackhammer: { first: [0.5, 5], every: [8, 16], apart: 6 },
   shovel: { first: [0.5, 4], every: [4, 9], apart: 1.8 },
+  hammering: { first: [0.5, 6], every: [7, 15], apart: 4 },
+  clank: { first: [1, 8], every: [10, 22], apart: 7 },
   bagThud: { first: [1, 3], every: [2.5, 7], apart: 0.8 },
   compactor: { first: [8, 15], every: [25, 45], apart: 10 },
   kids: { first: [0, 2], every: [4, 8], apart: 2.5 },
@@ -27,6 +30,11 @@ const TURN: Span = [0.2, 1.6];
  * (below `still`), if it hasn't rung for `again` s.
  */
 const BELL = { still: 0.5, slow: 5.5, every: [15, 28], again: 10 } as const;
+/**
+ * A flagger whistles as the sign turns to stop: softly, only so long after the last whistle, s, and
+ * always the one short blast (places.ts `WHISTLES`).
+ */
+const WHISTLE = { apart: 45, softly: 0.6, who: 3 } as const;
 /** Nobody drives faster than this, m/s: it was put there. */
 const FASTEST = 25;
 /** A bag that was let go of this close to a truck, m, has gone into it. */
@@ -40,17 +48,20 @@ const STALE = 1;
 type Truck = { lng: number; lat: number; at: number; speed: number | undefined };
 
 /**
- * Those at work on the streets: the garbage truck and its crew, and those who mend the road. And
- * the children who cheer at a train.
+ * Those at work on the streets: the garbage truck and its crew, those who mend the road, and those
+ * who build a house. And the children who cheer at a train.
  */
 export class Crews {
   private looked = -Infinity;
   private trucks = new Map<number, Truck>();
   /** Who has a bag. */
   private laden = new Set<number>();
+  /** Whose sign lets the traffic go. */
+  private waving = new Set<number>();
   /** When each of them is heard next, by what they do and who they are, s. */
   private due = new Map<string, number>();
   private last = new Map<Job, number>();
+  private whistled = -Infinity;
   private rang = -Infinity;
   private rings = -Infinity;
 
@@ -59,23 +70,26 @@ export class Crews {
     if (now - this.looked > STALE) {
       this.trucks.clear();
       this.laden.clear();
+      this.waving.clear();
       this.due.clear();
     }
     this.looked = now;
     const out: Cry[] = [];
     const trucks: typeof this.trucks = new Map();
     const laden: typeof this.laden = new Set();
+    const waving: typeof this.waving = new Set();
     const due: typeof this.due = new Map();
     const thrown: SoundingAgent[] = [];
 
-    const hear = (agent: SoundingAgent, name: ShotName, rate: number) => {
+    const hear = (agent: SoundingAgent, name: ShotName, rate: number, softly = 1, who?: number) => {
       const from = hearFrom(s, agent);
       const close = closeness(from, carryOf(name));
-      const gain = SHOT_GAIN[name] * nearness(s.zoom) * fade(close);
+      const gain = SHOT_GAIN[name] * softly * nearness(s.zoom) * fade(close);
       if (gain < FAINT) return false;
       // The rattle of a jackhammer is the first thing that distance takes away.
       const near = name === 'jackhammer' ? fade(close) : close;
-      out.push({ name, rate, level: { gain, pan: 0.7 * from.pan, near } });
+      const level = { gain, pan: 0.7 * from.pan, near };
+      out.push({ name, rate, level, ...(who !== undefined && { who }) });
       return true;
     };
     const goesOn = (agent: SoundingAgent, id: number, job: Job, atOnce = false) => {
@@ -100,6 +114,11 @@ export class Crews {
       else if (this.laden.has(id)) thrown.push(agent);
       if (agent.work === 'drill') goesOn(agent, id, 'jackhammer');
       if (agent.work === 'dig') goesOn(agent, id, 'shovel');
+      if (agent.work === 'hammer')
+        goesOn(agent, id, stageBy(agent, s.agents) === 'steel' ? 'clank' : 'hammering');
+      if (agent.work === 'go') waving.add(id);
+      if (agent.work === 'stop' && this.waving.has(id) && now - this.whistled > WHISTLE.apart)
+        if (hear(agent, 'whistle', 1, WHISTLE.softly, WHISTLE.who)) this.whistled = now;
       if (agent.people?.some(({ pose, figure }) => pose === 'wave' && figure === 'child'))
         goesOn(agent, id, 'kids');
     }
@@ -127,6 +146,7 @@ export class Crews {
     }
     this.trucks = trucks;
     this.laden = laden;
+    this.waving = waving;
     this.due = due;
     return out;
   }

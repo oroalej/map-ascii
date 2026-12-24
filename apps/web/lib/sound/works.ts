@@ -1,4 +1,7 @@
-/** What is heard of those who work on the streets: a garbage truck, and a road that is mended. */
+/**
+ * What is heard of those who work on the streets: a garbage truck, a road that is mended, and a new
+ * building beside it.
+ */
 import {
   at,
   between,
@@ -53,6 +56,30 @@ const HOPPER = [
 
 /** Blows a second of a jackhammer. */
 const BLOWS = 19;
+
+/** Boards on their beams, as the next floor is cast on them. */
+const BOARDS = [
+  [172, 0.034, 0.6],
+  [305, 0.026, 1],
+  [560, 0.016, 0.9],
+  [1010, 0.008, 0.55],
+] as const;
+/** The head of a nail, Hz: the deeper it sits, the higher it rings. */
+const NAIL = [1100, 1700] as const;
+/** A steel bar that lies on others: it rings as any free bar does, but not for long. */
+const BAR = [
+  [330, 0.1, 0.55],
+  [330 * 2.756, 0.075, 1],
+  [330 * 5.404, 0.03, 0.35],
+] as const;
+
+/**
+ * A small drum mixer. Its drum goes round 25 times a minute, as makers of small ones say, and has two
+ * blades, each of which lifts some of the wet gravel and lets it slump back.
+ */
+const DRUM = { turn: 60 / 25, turns: 2, blades: 2 } as const;
+/** How loud the load is, from one blade to the next: it creeps up, and falls. */
+const LOAD: Curve = [0, 0.25, 0.2, 0.08, 0.55, 0.35, 0.72, 1, 1, 0.25];
 
 /** One burst: it stumbles as the point bites, runs evenly, and dies as the trigger is let go. */
 function hammer(
@@ -118,6 +145,26 @@ export const WORK_LOOPS = {
       ground.map((v, i) => v * (0.35 + 0.65 * stones[i]!)),
       2.4,
     );
+  },
+
+  // A concrete mixer: a soft low motor, and gravel that tumbles over and over in the drum. Or a
+  // larger one, slower and duller.
+  mixer(rand, take) {
+    const size = nth([1, 0.88], take);
+    const seconds = (DRUM.turn * DRUM.turns) / size;
+    const slumps = DRUM.turns * DRUM.blades;
+    const motor = engine(rand, {
+      ...{ seconds, hum: 58 * size, harmonics: [0.7, 1, 0.45, 0.2, 0.08] },
+      ...{ putter: 0.1, air: 0.15 },
+    });
+    const n = motor.length;
+    const wet = filter(noise(n, rand), 'low', 430 * size, 0.7);
+    const out = motor.map((v, i) => 0.17 * v + 2.4 * wet[i]! * at(LOAD, ((i / n) * slumps) % 1));
+    for (let k = 0; k < slumps; k++) {
+      const time = ((k + 0.55 + between(rand, -0.05, 0.05)) * seconds) / slumps;
+      crackle(out, time, 0.6, 50, [320 * size, 1300 * size], 1.6, rand);
+    }
+    return filter(out, 'low', 900, 0.6);
   },
 } satisfies Record<string, Build>;
 
@@ -269,5 +316,108 @@ export const WORK_SHOTS = {
     for (const push of scrapes) scrape(out, push, rand);
     heap(out, falls, rand);
     return filter(out, 'low', 2000, 0.6, false);
+  },
+
+  // A nail is driven into the boards for the next floor: a tap or two to set it, and then home. Or a
+  // heavy hand that needs no tap, a quick one, or one who stops to look.
+  hammering(rand, take) {
+    const { size, blows } = nth<{ size: number; blows: readonly (readonly [number, number])[] }>(
+      [
+        {
+          size: 1,
+          blows: [
+            [0.01, 0.35],
+            [0.33, 0.42],
+            [0.79, 0.85],
+            [1.21, 1],
+            [1.6, 0.92],
+          ],
+        },
+        {
+          size: 0.88,
+          blows: [
+            [0.01, 0.85],
+            [0.52, 1],
+            [0.98, 0.8],
+          ],
+        },
+        {
+          size: 1.12,
+          blows: [
+            [0.01, 0.3],
+            [0.22, 0.36],
+            [0.47, 0.33],
+            [0.87, 0.85],
+            [1.2, 1],
+          ],
+        },
+        {
+          size: 0.95,
+          blows: [
+            [0.01, 0.75],
+            [0.4, 1],
+            [1.13, 0.65],
+            [1.48, 0.9],
+          ],
+        },
+      ],
+      take,
+    );
+    const out = buffer(blows.at(-1)![0] + 0.5);
+    const boards = BOARDS.map(([f, decay, share]) => [f * size, decay / size, share] as const);
+    const slap = filter(noise(8192, rand), 'band', 900 * size, 0.8);
+    blows.forEach(([due, level], k) => {
+      const time = due + (k && between(rand, -0.02, 0.02));
+      knock(out, time, level, boards, rand, false);
+      const deep = k / (blows.length - 1);
+      strike(out, time, size * (NAIL[0] + (NAIL[1] - NAIL[0]) * deep), 0.012, 0.3 * level, false);
+      puff(out, slap, time, 0.0008, 0.005, 0.8 * level, rand);
+    });
+    return echo(filter(out, 'low', 2300, 0.6, false), STREET, 800, false);
+  },
+
+  // A steel bar is laid down on the others, and bounces until it lies. Or two of them, or one that is
+  // knocked into its place.
+  clank(rand, take) {
+    const { size, hits } = nth(
+      [
+        {
+          size: 1,
+          hits: [
+            [0.01, 1],
+            [0.15, 0.5],
+            [0.235, 0.3],
+            [0.285, 0.18],
+          ],
+        },
+        {
+          size: 0.86,
+          hits: [
+            [0.01, 0.6],
+            [0.31, 1],
+            [0.44, 0.45],
+            [0.52, 0.25],
+          ],
+        },
+        {
+          size: 1.15,
+          hits: [
+            [0.01, 0.6],
+            [0.43, 0.9],
+          ],
+        },
+      ] as const,
+      take,
+    );
+    const out = buffer(hits.at(-1)![0] + 0.9);
+    const bar = BAR.map(([f, decay, share]) => [f * size, decay, share] as const);
+    const dull = filter(noise(8192, rand), 'band', 700, 0.8);
+    for (const [time, level] of hits) {
+      knock(out, time, 0.7 * level, bar, rand, false);
+      // What it lies on.
+      strike(out, time, 148, 0.03, 0.6 * level, false);
+      puff(out, dull, time, 0.0008, 0.005, 0.5 * level, rand);
+    }
+    return echo(filter(out, 'low', 2000, 0.6, false), STREET, 1100, false);
   },
 } satisfies Record<string, Build>;

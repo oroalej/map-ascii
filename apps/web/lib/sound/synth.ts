@@ -66,6 +66,7 @@ export const LOOP_NAMES = [
   'purr',
   'kite',
   'roller',
+  'mixer',
   'flock',
   'gabble',
 ] as const;
@@ -174,6 +175,8 @@ export const SHOT_NAMES = [
   'compactor',
   'jackhammer',
   'shovel',
+  'hammering',
+  'clank',
   'flockRush',
   'wallow',
   'snort',
