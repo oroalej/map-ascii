@@ -11,6 +11,8 @@ export * from './history';
 export * from './history-scene';
 export * from './detail-selection';
 export * from './life-sites';
+export * from './mountain';
+export * from './relief';
 export * from './rhythm';
 export * from './peddlers';
 export * from './routes';

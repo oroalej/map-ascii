@@ -62,6 +62,8 @@ export {
   SeasonalTileRecordSchema,
 } from './seasonal-schema';
 import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-sites';
+import type { MountainConfig } from './mountain';
+import { isRelief, type Relief } from './relief';
 import {
   artChars,
   ART_CHARACTERS,
@@ -1406,6 +1408,43 @@ const MistSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const MapView = z.strictObject({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  zoom: z.number().min(0).max(22),
+});
+/** The mountain that makes its own clouds (mountain.ts). */
+const MountainSchema = z.strictObject({
+  name: LocalizedText,
+  altNames: z.array(z.string().min(1)).min(1).optional(),
+  view: MapView,
+  foot: z.number().min(0).max(9000),
+  clouds: z.strictObject({
+    hours: z
+      .array(
+        z.tuple([z.number().min(0).lt(24), z.number().min(0).max(1), z.number().min(0).max(9000)]),
+      )
+      .min(2)
+      .refine((points) => points.every(([hour], i) => i === 0 || hour > points[i - 1]![0]), {
+        message: 'hours must be ascending',
+      }),
+    months: z.array(z.number().min(0).max(1)).length(12),
+    cap: z.array(z.number().min(0).max(1)).length(12),
+  }),
+  rain: z
+    .strictObject({
+      river: z.strictObject({ name: LocalizedText, view: MapView }),
+      source: z.string().min(1),
+      notes: z.string().optional(),
+    })
+    .optional(),
+  source: z.string().min(1),
+  notes: z.string().optional(),
+}) satisfies z.ZodType<MountainConfig>;
+
+/** `<city>.relief.json`: how high the ground lies (relief.ts). */
+export const CityRelief = z.custom<Relief>(isRelief, 'invalid relief');
+
 const share = z.number().min(0).max(1);
 /** A value for the middle of each month (climate.ts `monthlyAt`). */
 const monthly = (value = share) => z.array(value).length(12);
@@ -1535,6 +1574,7 @@ export const Climate = z
       .optional(),
     mist: MistSchema.optional(),
     showers: ShowersSchema.optional(),
+    mountain: MountainSchema.optional(),
     trees: z
       .strictObject({
         mix: z
@@ -1552,6 +1592,12 @@ export const Climate = z
       .optional(),
   })
   .superRefine((climate, ctx) => {
+    if (climate.mountain?.rain && !climate.rivers)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['mountain', 'rain'],
+        message: 'rain on the mountain raises the rivers: climate.rivers is missing',
+      });
     const seen = new Set<number>();
     climate.wind.forEach((season, i) => {
       for (const month of season.months) {
@@ -1627,6 +1673,7 @@ export const SeasonEmojiEntrySchema = z
       .array(EmojiSubjectSchema)
       .min(1)
       .refine((subjects) => !subjects.includes('bird'), 'birds do not support seasonal emoji')
+      .refine((subjects) => !subjects.includes('cloud'), 'clouds do not support seasonal emoji')
       .refine((subjects) => new Set(subjects).size === subjects.length, 'duplicate emoji subject'),
     hours: z
       .tuple([z.int().min(0).max(1439), z.int().min(0).max(1440)])
@@ -2491,6 +2538,17 @@ export const City = z
     const fields = [
       [['name'], city.name],
       [['subdivision', 'label'], city.subdivision.label],
+      ...(city.climate?.mountain
+        ? ([[['climate', 'mountain', 'name'], city.climate.mountain.name]] as const)
+        : []),
+      ...(city.climate?.mountain?.rain
+        ? ([
+            [
+              ['climate', 'mountain', 'rain', 'river', 'name'],
+              city.climate.mountain.rain.river.name,
+            ],
+          ] as const)
+        : []),
     ] as const;
     for (const [path, value] of fields) {
       for (const issue of text.safeParse(value).error?.issues ?? []) {
