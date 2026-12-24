@@ -1085,7 +1085,7 @@ it('flies a kite and its string over the trees and roofs, with the child under t
   expect([lit('kites'), lit('traffic'), lit('birds')]).toEqual([true, false, false]);
 });
 
-it('has a branch fall over everybody, and lie under them, lit up by itself', () => {
+it('has a branch keep its size as it falls, and lie under everybody, lit up by itself', () => {
   const branch = (over: Partial<NonNullable<VisibleAgent['branch']>> = {}) =>
     agent(0, 0, {
       ...{ kind: 'vehicle', prop: 'branch', drawSeed: 7 },
@@ -1099,15 +1099,16 @@ it('has a branch fall over everybody, and lie under them, lit up by itself', () 
     const frame = (it: VisibleAgent) => frameOf([it, people], { camera: { ...camera, zoom } });
     const [lies, walks, ...rest] = draw(frame(branch()));
     expect(rest).toEqual([]);
-    expect(lies!.flags & CellBit.bird, `${zoom}`).toBe(0);
+    // Seen wherever people are; only what drives has bright edges that shine as it goes.
+    const bits = CellBit.bird | CellBit.vehicle | CellBit.person;
+    expect(lies!.flags & bits, `${zoom}`).toBe(CellBit.person);
     const px = 1 / metersPerCssPx({ ...camera, zoom });
     expect(lies!.cols * 7).toBeGreaterThan(4.5 * px);
     expect(walks!.cols).toBeLessThan(lies!.cols);
-    // On its way down it is smaller, over the crowns, and over whoever is under it.
-    const [below, falls] = draw(frame(branch({ fallen: 0.2 })));
-    expect(below).toMatchObject({ cols: walks!.cols, rows: walks!.rows });
-    expect(falls!.flags & CellBit.bird).toBeTruthy();
-    expect(falls!.cols).toBeLessThan(lies!.cols);
+    // On its way down it is as large: the crown it comes from hides what of it is still under that.
+    const [falls] = draw(frame(branch({ fallen: 0.2 })));
+    expect(falls).toMatchObject({ cols: lies!.cols, rows: lies!.rows });
+    expect(falls!.flags & CellBit.bird).toBe(0);
   }
   const lit = (group: 'branches' | 'traffic' | 'people') =>
     draw(frameOf([branch()], {}, { focused: true, heldLife: new Set([group]) })).every(
@@ -1130,11 +1131,11 @@ it('has those who haul something hold on to it with both hands', () => {
   const [walks, hauls] = [drawnAs(), drawnAs('haul')];
   expect(hauls.length).toBeGreaterThan(0);
   expect(hauls).not.toEqual(walks);
-  // Who pushes it is right up against it, with no dark margin between them.
+  // They are right up against it: no dark margin puts it out between them, and nobody is left out.
   const bare = (work: 'haul' | 'push') =>
     draw(frameOf([pair(work)])).map(({ flags }) => !!(flags & Flag.bare));
   expect([bare('haul'), bare('push')]).toEqual([
-    [false, false],
+    [true, true],
     [true, true],
   ]);
 });

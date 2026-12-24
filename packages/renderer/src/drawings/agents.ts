@@ -43,7 +43,7 @@ import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
 import { coatOf, type Fowl } from '../touch/brood';
 import { blackoutUniforms } from './blackout';
 import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from './boom';
-import { BRANCH, branchColors, branchStamp } from './branch';
+import { branchColors, branchStamp, witheredIn } from './branch';
 import { cloudUniforms } from './clouds';
 import { buildingColors } from './construction';
 import { coverUniforms } from './cover';
@@ -102,11 +102,11 @@ import { deepIn, wades, WADING, Wash, type Ripple } from './wading';
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
 /**
- * Whether an agent is over the trees and everybody: a bird or a kite, or a branch on its way down. A
- * chicken keeps to the ground, and a kite in someone's hand is down there with them.
+ * Whether an agent is over the trees and everybody: a bird or a kite. A chicken keeps to the ground,
+ * and a kite in someone's hand is down there with them.
  */
-export const isAloft = ({ kind, fowl, kite, branch }: VisibleAgent) =>
-  branch ? branch.fallen < 1 : kind === 'bird' && !fowl && !kite?.held;
+export const isAloft = ({ kind, fowl, kite }: VisibleAgent) =>
+  kind === 'bird' && !fowl && !kite?.held;
 /**
  * Numbers an instance: its place (2), its stamp (4), its three paints and its flags, and its place on
  * the tray (2) and what of it is hidden (glide.ts).
@@ -1112,8 +1112,8 @@ function layOut(
       : paintOf(paint);
     // A margin round each of a crew would wipe out the pit they stand in; and none is left out for
     // being close to another, or to the roller.
-    // Who pushes something is right up against it.
-    if (crew || work === 'push') flags |= Flag.bare;
+    // Who pushes or drags something is right up against it.
+    if (crew || work === 'push' || work === 'haul') flags |= Flag.bare;
     const does = work && work !== 'haul' && work !== 'push' ? labor(work, who, x, y) : undefined;
     figure(drawn, step, x, y, shirt, legs, 0, crown, worn, as, undefined, wears);
     does?.();
@@ -1775,22 +1775,18 @@ function layOut(
     put('*', 0, 0xffe0a0, 0, true);
   };
 
-  /** What a storm broke off a tree: smaller while it comes out of the crown, and drier by and by. */
+  /** What a storm broke off a tree, drier by and by; its crown hides what hasn't come out from under it. */
   const limb = (agent: VisibleAgent, branch: FallenBranch, x: number, y: number) => {
-    const { seed, length, width, fallen, withered } = branch;
-    const grown = fallen < 1 ? 0.55 + 0.15 * Math.floor(fallen * 3) : 1;
-    const dried = Math.floor(withered * BRANCH.steps) / BRANCH.steps;
+    const { seed, withered } = branch;
+    const dried = witheredIn(withered);
     course = courseOf(agent);
     const way = wayOf(32);
     course = undefined;
     // Everybody else goes over it.
     below = true;
     add(
-      `branch${seed}/${way}/${grown}/${dried}`,
-      () => {
-        const whole = { seed, length: length * grown, width: width * grown };
-        return branchStamp(whole, (way / 32) * 2 * Math.PI, [wide, tall], dried);
-      },
+      `branch${seed}/${way}/${dried}`,
+      () => branchStamp(branch, (way / 32) * 2 * Math.PI, [wide, tall], dried),
       x,
       y,
       ...branchColors(withered),
@@ -1947,7 +1943,6 @@ function layOut(
       !!(
         agent.parked ||
         agent.eventFootprint ||
-        (agent.branch && !agent.branch.hauled && !isAloft(agent)) ||
         (agent.line?.layer && !agent.line.layer.string) ||
         vehicle === 'cart' ||
         stuck
@@ -1982,15 +1977,15 @@ function layOut(
     if (isAloft(agent)) {
       const { afoot, pose } = agent.bird ?? {};
       flags |= agent.drawn && afoot && pose === BirdPose.perched ? CellBit.person : CellBit.bird;
-      if (agent.branch) limb(agent, agent.branch, x, y);
-      else if (agent.kite) kite(agent.kite, x, y, paint);
+      if (agent.kite) kite(agent.kite, x, y, paint);
       else if (agent.drawn) parts(agent, agent.drawn, x, y);
       else birdLook(agent, x, y);
       return;
     }
     if (agent.branch) {
-      // On the road or beside it; a crown hides only what is under it.
-      flags |= CellBit.vehicle | CellBit.person;
+      // On the road or beside it, as people are; a crown hides only what is under it. Not a
+      // vehicle's bit: its leaves don't shine like glass.
+      flags |= CellBit.person;
       limb(agent, agent.branch, x, y);
       return;
     }
@@ -2157,6 +2152,7 @@ function layOut(
         night: 1 - frame.daylight,
         mark(glyph, across, down, color, glows) {
           lie();
+          if (touch.glides === 'apart') anchor = undefined;
           mark(glyph, ...at(across, down), color, glows);
         },
         art({ key, art, bare }, across, down, [paint, accent = paint, crown = paint]) {
