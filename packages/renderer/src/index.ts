@@ -273,6 +273,7 @@ import type { LiveTouch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
 export type { EmojiInView } from './life/emoji-view';
 import { lampDayOf } from './life/lamp-day';
+import type { FogLies } from './life/street-fog';
 import { daylight as daylightAt, solarPosition, sunGlint, type Sun } from './life/sun';
 import {
   prevailingWind,
@@ -1976,6 +1977,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             wind: worldWind(time),
             weather: {
               rain: rainOnLife(),
+              fog: fogLies(),
               river: nature.river,
               minutes: cityMinutes,
               season: season?.id ?? null,
@@ -2659,6 +2661,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The fields' fog, and how much there was when it last had the map drawn anew. */
   let fog = 0;
   let fogDrawn = 0;
+  /** Where it lies on the streets now, for the drivers and their headlights: as thick as it is drawn. */
+  const fogLies = (): FogLies | undefined =>
+    knobs.clouds && fog > 0
+      ? { amount: fog, point: sky.point, meters: sky.meters, offset: fogOffset() }
+      : undefined;
   let activity: Activity = activityLevels(1);
   /** The sun the map's shadows fall from (none at night). */
   let sun: Sun | null = null;
@@ -3804,6 +3811,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         mistOffset,
         fog: lowSeen && knobs.clouds && placement?.world ? fog : 0,
         fogOffset: fogOffset(),
+        fogLies: fogLies(),
         mistTrail: misty && placement && mistTrail ? mistTrail.project(placement, now) : [],
         mistDetail:
           knobs.clouds &&

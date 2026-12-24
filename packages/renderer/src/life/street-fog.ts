@@ -5,7 +5,7 @@
  * thick it is at a place, so that whoever slows down does it where the fog is seen.
  */
 import { FOG_BANKS, mistAt } from './mist';
-import { ramp, type Meters } from './sky';
+import { ramp, skyMeters, type Meters, type skyAnchor } from './sky';
 
 export const STREET_FOG = {
   /** A street and what lies beside it count as this low, 0-1, however far off fields and water are. */
@@ -24,10 +24,8 @@ export const STREET_BANKS = { ...FOG_BANKS, share: STREET_FOG.share } as const;
  * its banks are laid out from (`skyAnchor`), how many m a unit there is, and how far it has crept, m.
  * All of it can go to a worker.
  */
-export type FogLies = {
+export type FogLies = Pick<ReturnType<typeof skyAnchor>, 'point' | 'meters'> & {
   amount: number;
-  point: readonly [number, number];
-  meters: number;
   offset: Meters;
 };
 
@@ -36,3 +34,7 @@ export const blindAt = (meters: Meters, { amount, offset }: Pick<FogLies, 'amoun
   amount > 0
     ? ramp(mistAt(meters, offset, amount, STREET_BANKS, STREET_FOG.low), ...STREET_FOG.blind)
     : 0;
+
+/** The same for someone whose place is known in degrees. */
+export const blindIn = (lies: FogLies | undefined, at: readonly [number, number]): number =>
+  lies ? blindAt(skyMeters(lies, at), lies) : 0;

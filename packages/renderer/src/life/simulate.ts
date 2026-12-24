@@ -74,6 +74,7 @@ import {
 } from './tap';
 import { HAILED, Patience, POKED, takesIt } from './pokes';
 import { StepAside } from './step-aside';
+import type { FogLies } from './street-fog';
 import { burst, CalledDogs, STARTLE, type Bolt } from './startle';
 import { showerOver, showersIn, type Cloudburst } from './cloudburst';
 import { Dazzle, type LifeLight } from './dazzle';
@@ -875,6 +876,8 @@ export type LifeEnv = {
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
   levels?: Activity;
   rain: number;
+  /** The morning's fog on the streets, as long as there is any. */
+  fog?: FogLies | undefined;
   wind?: { dir: readonly [number, number]; strength: number };
 };
 
@@ -14469,6 +14472,7 @@ export class LifeWorld {
     weather?: Pick<
       LifeEnv,
       | 'rain'
+      | 'fog'
       | 'river'
       | 'minutes'
       | 'season'

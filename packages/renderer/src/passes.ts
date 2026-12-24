@@ -17,6 +17,7 @@ import { EMPTY_FOLKLORE } from './life/folklore-config';
 import type { CarnivalUniforms } from './life/carnival-boost';
 import type { CandleFlareUniforms } from './life/candle-flare';
 import type { SignalOffsets } from './life/signals';
+import type { FogLies } from './life/street-fog';
 import type { cropTint } from './glyphs/select';
 
 export type CropPass = { stage: number; progress: number } & ReturnType<typeof cropTint>;
@@ -1060,6 +1061,8 @@ export type Weather = {
   /** The same morning's fog over the fields (drawings/fog.ts), and how far it has crept, m. */
   fog?: number;
   fogOffset?: readonly [number, number];
+  /** Where it lies, for whoever only knows places (life/street-fog.ts); none while there is no fog. */
+  fogLies?: FogLies | undefined;
   /** Where the visitor's cursor has cleared them (wildlife/mist-trail.ts). */
   mistTrail?: readonly TrailPoint[];
   /** Water depth, sun glints and wakes (quality.ts `waterDetail`). */
