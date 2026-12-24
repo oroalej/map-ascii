@@ -28,8 +28,9 @@ export function streets(
   const { wide } = stage;
   const lit = night > 0.3;
   // From afar only some of them, or it would be all lights and no city.
-  const share = clamp(1.05 - wide / 9, 0.2, 0.75);
-  const far = wide >= FAR;
+  const far = wide >= FAR,
+    farthest = wide >= 2 * FAR;
+  const share = farthest ? 0.45 : clamp(1.05 - wide / 9, 0.2, 0.75);
   // There are thousands of them, so they all share these.
   const bulbs: Bulbs = { night, own: 0, reach: 4 };
   const look: Glow = { night };
@@ -47,6 +48,8 @@ export function streets(
     let out = false,
       asked = -1;
     for (let i = 0; i < gates.count; i++) {
+      // Only every other pair of them, once they are within a character or two.
+      if (farthest && !(gates.row[i]! & 1)) continue;
       const mx = onto.x + gates.x[i]! * onto.by,
         my = onto.y + gates.y[i]! * onto.down;
       if (!stage.sees(mx, my, 16)) continue;
@@ -70,11 +73,7 @@ export function streets(
 
       // On some streets it has one color, and on others all.
       const street = gates.street[i]! + gates.right[i]!;
-      if (
-        gates.goes[i] &&
-        street % 7 < GARLANDS &&
-        (far ? lit && (wide < 2 * FAR || row & 1) : true)
-      ) {
+      if (gates.goes[i] && street % 7 < GARLANDS && (lit || !far)) {
         const j = i + 2,
           off = gates.half[j]! + VERGE;
         const toX = onto.x + gates.x[j]! * onto.by + gates.nx[j]! * off,
@@ -84,7 +83,7 @@ export function streets(
         if (!far) string(stage, x, y, toX, toY, bulbs);
         else if (!out) {
           bulb(stage, x + (toX - x) * 0.35, y + (toY - y) * 0.35, street & 3, row * 2, now);
-          if (wide < 2 * FAR)
+          if (!farthest)
             bulb(stage, x + (toX - x) * 0.7, y + (toY - y) * 0.7, street & 3, row * 2 + 1, now);
         }
       }

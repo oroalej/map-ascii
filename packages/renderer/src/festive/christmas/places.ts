@@ -35,6 +35,8 @@ export type Gates = {
   goes: Uint8Array;
   /** A number of the street's own. */
   street: Uint16Array;
+  /** `placeOf` them, as far as anybody has asked. */
+  places: (LngLat | undefined)[];
 };
 
 const found = new WeakMap<LifeGeometry, Gates>();
@@ -82,7 +84,7 @@ export function gatesOf({ tile, life }: LifeTile): Gates {
   }
   const [x, y, nx, ny, half] = out.slice(0, 5).map((list) => Float32Array.from(list)) as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array]; // prettier-ignore
   gates = {
-    ...{ count: x.length, x, y, nx, ny, half },
+    ...{ count: x.length, x, y, nx, ny, half, places: [] },
     own: Uint32Array.from(out[5]!),
     row: Int32Array.from(out[6]!),
     right: Uint8Array.from(out[7]!),
@@ -101,8 +103,8 @@ export function gatesOf({ tile, life }: LifeTile): Gates {
 }
 
 /** Where the `i`th of a tile's gates has the middle of its street. */
-export const placeOf = ({ tile }: LifeTile, { x, y }: Gates, i: number): LngLat =>
-  tileToLngLat(tile, { x: x[i]!, y: y[i]! });
+export const placeOf = ({ tile }: LifeTile, { x, y, places }: Gates, i: number): LngLat =>
+  (places[i] ??= tileToLngLat(tile, { x: x[i]!, y: y[i]! }));
 
 /** From a tile's units to m on the stage. */
 export type Onto = { x: number; y: number; by: number; down: number };
