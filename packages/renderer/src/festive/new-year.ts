@@ -9,7 +9,7 @@ import { Hearing } from './new-year/hearing';
 import { groundOf, ontoStage, placeOf, type Ground } from './new-year/ground';
 import { isStall, litter, stall } from './new-year/morning';
 import { sitesOf, type Site } from './new-year/sites';
-import { drawFlying, lightsOf, Sky } from './new-year/sky';
+import { AMONG, drawFlying, lightsOf, Sky } from './new-year/sky';
 import { family, isOut, ROCKETS_TO, rocketsOf, STREETS_TO, type Scene } from './new-year/street';
 import { talk } from './new-year/talk';
 import { Visitor, type Lit } from './new-year/visitor';
@@ -28,8 +28,8 @@ const MEANT = 5,
   BY_STREET = 40;
 /** How far off the screen a place still shows something on it, m. */
 const PAST = 40;
-/** How much darker the map is under a sky full of fireworks. */
-const DIMS = 0.42;
+/** How much darker the map is under a sky full of fireworks: among people, and from over the town. */
+const DIMS = [0.42, 0.21] as const;
 /** From where on one can tell them. */
 const CLOSE = { fires: 15.6, horns: 18.6, fruits: 17.5 } as const;
 /** What share of the time goes to looking for more of them, and how long a picture may at most, ms. */
@@ -99,12 +99,16 @@ export function newYear(): Festivity {
       const sites = stage.wide < STREETS_TO ? gather(frame, ground) : [];
       const { time } = frame;
       const rockets = stage.wide < ROCKETS_TO ? [...rocketsOver(frame, doings.streets, ground.meters), ...sites.flatMap((site) => rocketsOf(site, doings, time))] : []; // prettier-ignore
-      const shots = sky.shots(frame, doings.sky, ground, stage, rockets, visitor.rockets(time));
+      const shots = sky.shots(frame, doings, ground, stage, rockets, visitor.rockets(time));
       const flying = shots.map((shot) => {
         const [x, y] = onto(shot.x, shot.y);
         return { shot, x, y };
       });
-      wash.lay(stage, DIMS * doings.sky * frame.night, lightsOf(stage, flying));
+      wash.lay(
+        stage,
+        DIMS[stage.wide < AMONG ? 0 : 1] * doings.sky * frame.night,
+        lightsOf(stage, flying),
+      );
       const scene: Scene = { stage, frame, doings, onto, called };
       inStreets(scene, sites);
       visitor.draw(scene, sites);

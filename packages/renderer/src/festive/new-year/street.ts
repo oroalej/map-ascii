@@ -5,7 +5,7 @@ import type { Stage } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
 import { HUES, type Shot } from './bursts';
 import type { Doings } from './clock';
-import { fruitTable, gathered, joyOf, member, rings, type Mood } from './family';
+import { fruitTable, gathered, joyOf, jumpsFor, loudOf, member, rings, type Mood } from './family';
 import type { OnStage } from './ground';
 import type { Site } from './sites';
 import { blank, one } from './people';
@@ -32,7 +32,7 @@ export type Scene = {
   frame: FestiveFrame;
   doings: Doings;
   onto: OnStage;
-  /** How loud whoever is at a place answers a horn that was blown near them, 0-1 (visitor.ts). */
+  /** For how long whoever is at a place has heard a horn blown near them, s (visitor.ts). */
   called: (x: number, y: number) => number;
 };
 
@@ -80,8 +80,9 @@ export function family({ stage, doings, frame, onto, called }: Scene, site: Site
   const { act, own, age } = turnOf(site, frame.time);
   const lit = isLitAt(own, doings);
   const joy = joyOf(midnight);
-  const call = called(px, py);
-  const mood: Mood = { loud: Math.min(1, 0.25 + streets + joy + call), jumps: joy > 0.5 || call > 0.3 }; // prettier-ignore
+  const heard = called(px, py);
+  const call = loudOf(heard);
+  const mood: Mood = { loud: Math.min(1, 0.25 + streets + joy + call), jumps: jumpsFor(midnight, heard) }; // prettier-ignore
   const sparkles = streets >= 0.05 && frame.night >= 0.4;
   if (isGone(stage)) return;
   if (stage.wide > DOTS) return dots(stage, own, x, y, sparkles && lit && act !== 'table');

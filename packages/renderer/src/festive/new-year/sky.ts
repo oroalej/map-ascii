@@ -8,6 +8,7 @@ import { cellHash } from '../../glyphs/select';
 import { random, sample } from '../../life/random';
 import type { Stage } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
+import type { Doings } from './clock';
 import { burst, haze, HUES, isLit, shadeOf, shineOf, SMOKE, type Shot } from './bursts';
 import { placeOf, type Ground } from './ground';
 import type { Light } from './wash';
@@ -29,20 +30,29 @@ type Size = {
  * There are many more than are let in, so that the sky is never empty for long.
  */
 const SIZES: readonly Size[] = [
-  { apart: 340, places: 7, every: 7, radius: [80, 140], from: 2.4, to: Infinity, tag: 1 },
+  { apart: 340, places: 14, every: 6, radius: [48, 140], from: 2.4, to: Infinity, tag: 1 },
   { apart: 200, places: 5, every: 7, radius: [36, 58], from: 1.4, to: 2.4, tag: 2 },
   { apart: 110, places: 4, every: 7, radius: [17, 27], from: 0, to: 1.4, tag: 3 },
 ];
 /** Nearer than this one stands among people: one of them is up, the others are but light on the roofs. */
-const AMONG = 1.4,
-  NEAR = 2.4;
-/** From so far up, m a character, only those are seen that are at least so large, m. */
+export const AMONG = 1.4;
+const NEAR = 2.4;
+/** From so far up, m a character, only those are seen that are at least so large, m; nearer than that, at most. */
 const AFAR = 9,
-  LARGE = 110;
-/** How many are up at once: so many, and one more for so many characters of the view. */
-const FEW = 4,
-  ONE_MORE = 26000,
+  LARGE = 90,
+  CLOSER = 4.5,
+  SMALLER = 80;
+/**
+ * How many are up at once over a town: at midnight, s before and after it, and in the hours round it;
+ * and one more where the view is so many characters large.
+ */
+const VOLLEY = 5,
+  LASTS = [-10, 300] as const,
+  FEW = 3,
+  LARGER = 26000,
   HIDDEN = 2;
+/** So long after another goes up, s, that each of them is in another state, and none flash together. */
+const AFTER = 0.55;
 /** How large one is that leaves smoke, m. */
 const SMOKES = 100;
 /** How far apart they stay, in how far both their sparks fly, and in the room each has of the view. */
@@ -53,7 +63,7 @@ const SHINES = 2.2,
   STRONG = 1.25;
 /** One is let in until so long after it was fired, s; into a view that has just been moved, a while longer. */
 const SOON = 0.7,
-  LATE = 2;
+  LATE = 4;
 /** Whoever chooses a home may choose any. */
 const NOBODY: ReadonlySet<number> = new Set();
 /** Places over homes that are remembered. */
@@ -75,7 +85,7 @@ export class Sky {
    */
   shots(
     frame: FestiveFrame,
-    level: number,
+    { sky: level, midnight }: Pick<Doings, 'sky' | 'midnight'>,
     ground: Ground,
     stage: Pick<Stage, 'wide' | 'cols' | 'rows'>,
     more: readonly Shot[] = [],
@@ -101,17 +111,19 @@ export class Sky {
     for (const shot of own) this.up.set(shot.id, { ...shot });
 
     if (level <= 0 || !variants?.length) return [...this.up.values()];
-    const most = Math.max(1, Math.round(Math.sqrt(level) * (wide < AMONG ? 1 : wide < NEAR ? 2 : FEW + (cols * rows) / ONE_MORE))); // prettier-ignore
+    const over =
+      midnight > LASTS[0] && midnight < LASTS[1] ? VOLLEY + (cols * rows > LARGER ? 1 : 0) : FEW;
+    const most = Math.max(1, Math.round(Math.sqrt(level) * (wide < AMONG ? 1 : wide < NEAR ? 2 : over))); // prettier-ignore
     const waiting: Shot[] = [];
-    for (const size of SIZES) if (wide >= size.from && wide < size.to) this.gather(waiting, wide > AFAR ? { ...size, radius: [LARGE, size.radius[1]] } : size, frame, level, ground, variants); // prettier-ignore
+    for (const size of SIZES) if (wide >= size.from && wide < size.to) this.gather(waiting, fitted(size, wide), frame, level, ground, variants); // prettier-ignore
     // By chance, or the first in line would always be those at the top of the view.
     waiting.sort((one, other) => one.id - other.id);
     waiting.unshift(...more);
-    const crowds = wide < AMONG ? (season?.revels?.gathers ?? []).map(({ at, radius_m }) => ({ at: placeOf(at), radius_m })) : []; // prettier-ignore
+    const crowds = wide < NEAR ? (season?.revels?.gathers ?? []).map(({ at, radius_m }) => ({ at: placeOf(at), radius_m })) : []; // prettier-ignore
     for (const shot of waiting) {
-      // Up close none hides a crowd.
-      const over = crowds.some(({ at: [x, y], radius_m }) => Math.hypot(x - shot.x, y - shot.y) * ground.meters < radius_m + shot.radius); // prettier-ignore
-      this.let(shot, ground, over ? 0 : most, wide < AMONG, fresh ? LATE : SOON);
+      // None hides a crowd one can make out.
+      const hides = crowds.some(({ at: [x, y], radius_m }) => Math.hypot(x - shot.x, y - shot.y) * ground.meters < radius_m + shot.radius); // prettier-ignore
+      this.let(shot, ground, hides ? 0 : most, wide < AMONG, fresh ? LATE : SOON);
     }
     return [...this.up.values()];
   }
@@ -141,6 +153,7 @@ export class Sky {
         continue;
       }
       others++;
+      if (Math.abs(other.age - age) < AFTER) free = false;
       if (Math.hypot(other.x - x, other.y - y) * meters < Math.max(room, (other.radius + radius) * CLEAR)) free = false; // prettier-ignore
     }
     if (free && others < most) this.up.set(id, { ...shot });
@@ -202,6 +215,14 @@ export class Sky {
     return at;
   }
 }
+
+/** Those of a size that suit the view: from far up only large ones, and nearer none that fill it. */
+const fitted = (size: Size, wide: number): Size => {
+  if (wide > AFAR) return { ...size, radius: [LARGE, size.radius[1]] };
+  return wide < CLOSER
+    ? { ...size, radius: [size.radius[0], Math.min(SMALLER, size.radius[1])] }
+    : size;
+};
 
 /** Whether one belongs to the view from as far up. */
 const sized = ({ radius }: Shot, wide: number) => radius > wide * 6 && radius < wide * 60;

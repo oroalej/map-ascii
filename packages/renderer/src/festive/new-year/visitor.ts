@@ -3,7 +3,7 @@ import { isGone } from '../../scenes/people';
 import { dimmed, ease, On } from '../../scenes/stage';
 import type { FestiveFrame, LngLat } from '../types';
 import type { Shot } from './bursts';
-import { pots, ring, rings } from './family';
+import { ANSWERS, loudOf, pots, ring, rings } from './family';
 import { groundOf, placeOf } from './ground';
 import type { Site } from './sites';
 import { burning, firecrackers, fountain, scraps, stringLasts, wheel } from './sparks';
@@ -59,18 +59,18 @@ export class Visitor {
       what === 'rocket' ? [rocketOf(own, age, x, y, 26)] : [],
     );
 
-  /** How loud whoever is at a place answers a horn blown near them, 0-1. */
+  /** For how long whoever is at a place has heard a horn blown near them, s; less than 0 if not at all. */
   called({ time }: FestiveFrame, meters: number): Scene['called'] {
     const horns = this.things.filter(({ what }) => what === 'horns');
-    if (!horns.length) return () => 0;
+    if (!horns.length) return () => -1;
     return (x, y) => {
-      let loud = 0;
+      let longest = -1;
       for (const { x: hx, y: hy, from } of horns) {
         const off = Math.hypot(hx - x, hy - y) * meters;
         const age = time - from - off / SPREADS;
-        if (off < JOIN) loud = Math.max(loud, ease(0, 0.2, age) * (1 - ease(5, 6, age)));
+        if (off < JOIN && age < ANSWERS) longest = Math.max(longest, age);
       }
-      return loud;
+      return longest;
     };
   }
 
@@ -97,7 +97,7 @@ export class Visitor {
     if (isGone(stage)) return;
     for (const { kind, lng, lat } of frame.agents) {
       if (kind !== 'person') continue;
-      const loud = called(...placeOf([lng, lat]));
+      const loud = loudOf(called(...placeOf([lng, lat])));
       if (loud > 0)
         rings(stage, ...stage.spot([lng, lat]), age + ((lng * 1e6) % 1), loud, 0xff8a5c);
     }

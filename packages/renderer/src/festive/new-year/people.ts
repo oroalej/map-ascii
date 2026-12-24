@@ -18,6 +18,11 @@ const BUSTS = 1.25,
 /** How much room one takes across, m. */
 export const roomFor = ({ wide }: Pick<Stage, 'wide'>) => (wide > BUSTS ? 1.6 * wide : Math.max(1.6, 3 * wide)); // prettier-ignore
 
+/** Whether one who jumps is in the air, `time` s after all began to: some 1.4 times a second. */
+const HOPS = 1.4;
+export const isUp = (time: number, late: number) =>
+  time > 0 && (((time * HOPS + 0.4 * late) % 1) + 1) % 1 > 0.45;
+
 /** One of them, whose arms may be up. */
 export function one(
   stage: Stage,
@@ -33,7 +38,8 @@ export function one(
   if (wide < BODIES) return person(stage, child ? 'child' : 'townsfolk', own, x, y, angle, { stands: stage.beat(0.5, stage.dice(own, 354)) % 3, on: On.land }); // prettier-ignore
   const [col, row] = [Math.floor(x / wide), Math.floor(y / tall)];
   const shirt = CLOTHES[own % CLOTHES.length]!;
-  if (wide > BUSTS) return stage.set(col, row, up ? 'Y' : 'o', up ? RAISED : shirt, On.land | On.lit); // prettier-ignore
+  // So small they hardly get brighter as they jump, or one under a burst would flash.
+  if (wide > BUSTS) return stage.set(col, row, up ? 'Y' : 'o', up ? mix(shirt, RAISED, 0.2) : shirt, On.land | On.lit); // prettier-ignore
   stage.whole(x, y, () => {
     // Their own fire lights them (street.ts): one sees people, not shades.
     const on = On.land | On.lit;

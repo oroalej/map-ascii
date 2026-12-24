@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LifeGeometry } from '../life/geometry';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { FeatureInfo } from '../raster/geometry';
+import { Stage } from '../scenes/stage';
 import { newYear } from './new-year';
 import { Festive } from '../festive';
 import type { StreetFixture } from '../life/fixtures';
@@ -12,6 +13,7 @@ import { groundOf, placeOf } from './new-year/ground';
 import { sitesOf } from './new-year/sites';
 import { Sky } from './new-year/sky';
 import { tellBubbles } from './bubbles';
+import { Flashes } from './flashes.test-utils';
 import { drawn, frameOf, place, seasonOf, viewOf } from './stage.test-utils';
 import type { FestiveClick } from './types';
 
@@ -101,27 +103,55 @@ describe("new year's eve", () => {
     expect(morning.count(',\'"%~;')).toBeGreaterThan(30);
   });
 
-  it('has only a few fireworks up at once, each of them whole', () => {
+  it('has some fireworks up at midnight and fewer later, each of them whole and in a state of its own', () => {
     // From far up, and from among the people.
-    for (const [wide, zoom, most] of [
-      [6.5, 16, 9],
-      [1, 19, 1],
+    for (const [wide, zoom, midnight, least, most] of [
+      [6.5, 16, 60, 4, 6],
+      [6.5, 16, 900, 2, 3],
+      [1, 19, 60, 1, 1],
     ] as const) {
-      const [sky, stage] = [new Sky(), { wide, cols: 300, rows: 160 }];
-      const [east, south] = place(300 * wide, 160 * 1.65 * wide);
-      const bounds = [0, south, east, 0];
-      let seen = 0;
+      const [sky, stage] = [new Sky(), { wide, cols: 200, rows: 100 }];
+      const [east, south] = place(200 * wide, 100 * 1.65 * wide);
+      const bounds = [0, south, east, 0] as const;
+      const counts: number[] = [];
       for (let time = 40; time < 70; time += 0.25) {
         const frame = at(0, 1, { time, zoom, bounds });
-        const up = sky.shots(frame, 1, groundOf(frame), stage).filter((shot) => isLit(shot) && !shot.hidden); // prettier-ignore
-        seen = Math.max(seen, up.length);
-        for (const one of up)
-          for (const other of up)
-            if (one !== other) expect(Math.hypot(one.x - other.x, one.y - other.y) * groundOf(frame).meters).toBeGreaterThan(one.radius + other.radius); // prettier-ignore
+        const { meters } = groundOf(frame);
+        const up = sky.shots(frame, { sky: 1, midnight }, groundOf(frame), stage).filter((shot) => isLit(shot) && !shot.hidden); // prettier-ignore
+        counts.push(up.length);
+        for (const [i, one] of up.entries())
+          for (const other of up.slice(i + 1)) {
+            expect(Math.hypot(one.x - other.x, one.y - other.y) * meters).toBeGreaterThan(one.radius + other.radius); // prettier-ignore
+            expect(Math.abs(one.age - other.age)).toBeGreaterThan(0.5);
+          }
       }
-      expect(seen).toBeGreaterThan(0);
-      expect(seen).toBeLessThanOrEqual(most);
+      expect(Math.max(...counts)).toBeLessThanOrEqual(most);
+      expect(counts.sort((a, b) => a - b)[60]).toBeGreaterThanOrEqual(least);
     }
+  });
+
+  // From 23:59:30 to 00:00:30, with what a visitor lights in between.
+  it.each([
+    [16, 6.5],
+    [17, 3.5],
+    [18, 1.86],
+    [19, 1],
+  ])('lights up no place more than twice a second at z%s', (zoom, wide) => {
+    const [cols, rows] = [110, 64];
+    const [east, south] = place(cols * wide, rows * wide * 1.65);
+    const bounds = [0, south, east, 0] as const;
+    const [part, stage, flashes] = [newYear(), new Stage(), new Flashes(cols * rows)];
+    let lit = 0;
+    for (let n = 0; n < 60 * 12; n++) {
+      const [time, since] = [n / 12, n / 12 - 30];
+      const frame = at(since < 0 ? 23 : 0, since < 0 ? 60 + since / 60 : since / 60, { time, zoom, bounds }); // prettier-ignore
+      if (n % 12 === 0 && n >= 60 && lit < 4) part.tap!(click(24 + 13 * lit++, 78), frame);
+      stage.open(viewOf(cols, rows, wide, 1.65 * wide), time, 1);
+      part.draw(stage, frame);
+      flashes.look(stage, time);
+    }
+    expect(flashes.rises).toBeGreaterThan(500);
+    expect(flashes.found).toEqual([]);
   });
 
   it('lights one thing after another where the visitor clicks, and all of them at once', () => {
