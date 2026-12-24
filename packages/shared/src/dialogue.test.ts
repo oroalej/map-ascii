@@ -65,6 +65,45 @@ describe('curated dialogue', () => {
       }).success,
     ).toBe(false);
   });
+  it('takes the clouds and the rain on the mountain for the weather of a line, and for no call or cheer', () => {
+    const line = {
+      ...catalog.exchanges[0]!,
+      kind: 'talk',
+      period: undefined,
+      profile: 'weather',
+      delivery: 'utterance',
+      lines: [catalog.exchanges[0]!.lines[0]],
+      speakers: [0],
+    };
+    const fits = (patch: object) =>
+      schema.safeParse({ ...catalog, exchanges: [{ ...line, ...patch }] }).success;
+    expect(fits({})).toBe(false);
+    for (const conditions of [
+      { clouds: ['gathering'] },
+      { clouds: ['covered', 'inside'] },
+      { clouds: ['few'], weather: 'daylight' },
+      { mountainRain: ['darkening'] },
+      { mountainRain: ['rising', 'high'], anchor: 'river', weather: 'daylight' },
+    ])
+      expect(fits({ conditions }), JSON.stringify(conditions)).toBe(true);
+    for (const conditions of [
+      { clouds: [] },
+      { clouds: ['foggy'] },
+      { clouds: 'few' },
+      { mountainRain: [] },
+      { mountainRain: ['flooded'] },
+      { mountainRain: 'high' },
+    ])
+      expect(fits({ conditions }), JSON.stringify(conditions)).toBe(false);
+    expect(fits({ profile: 'peddler-call' })).toBe(true);
+    const mountain = [{ clouds: ['few'] }, { mountainRain: ['high'] }];
+    for (const conditions of mountain)
+      expect(fits({ profile: 'peddler-call', conditions })).toBe(false);
+    const cheer = { kind: 'cheer', profile: undefined };
+    expect(fits({ ...cheer, conditions: { occasions: ['mass'] } })).toBe(true);
+    for (const conditions of mountain)
+      expect(fits({ ...cheer, conditions: { occasions: ['mass'], ...conditions } })).toBe(false);
+  });
   it('gives the page the choices without words or sources, without weakening pack validation', () => {
     const full = schema.parse({
       ...catalog,

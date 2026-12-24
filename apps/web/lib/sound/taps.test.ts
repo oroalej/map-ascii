@@ -201,6 +201,22 @@ it('blows softly, through leaves and grass where there are any, and quieter gust
   expect(loud[3]).toBeGreaterThan(0.2);
 });
 
+it('opens a cloud with a breath of air, softer puff upon puff', () => {
+  const puff = (again: number) => answer({ kind: 'cloud', again, rains: false, ...at });
+  expect(names(puff(0))).toEqual(['waft']);
+  expect(puff(1)[0]!.gain).toBeLessThan(puff(0)[0]!.gain!);
+  expect(puff(9)[0]!.gain).toBeGreaterThan(0.2);
+});
+
+it('lets a few drops fall out of a cloud that rains, after its puff', () => {
+  const [puff, ...drops] = answer({ kind: 'cloud', again: 2, rains: true, ...at });
+  expect(puff).toEqual(answer({ kind: 'cloud', again: 2, rains: false, ...at })[0]);
+  expect(names(drops)).toEqual(['drip', 'drip']);
+  for (const { after } of drops) expect(after).toBeGreaterThan(0.6);
+  const [first] = answer({ kind: 'cloud', again: 0, rains: true, ...at }).slice(1);
+  expect(first!.gain).toBeGreaterThan(drops[0]!.gain!);
+});
+
 it('hears who comes to the window as they look, when they are there', () => {
   const house = (id: string, parentId?: string) =>
     ({ id, class: 'building', ...(parentId && { parentId }) }) as FeatureInfo;

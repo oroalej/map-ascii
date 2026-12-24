@@ -4,6 +4,7 @@
  * can use it; the `Climate` schema in `schemas.ts` validates it.
  */
 
+import type { MountainConfig } from './mountain';
 import { epochDay, occurrence, validMonthDay } from './seasons';
 
 export const CROP_STAGES = [
@@ -311,6 +312,8 @@ export type ClimateConfig = {
   mist?: MistConfig;
   /** Showers that pass by themselves; absent means it rains only in a storm. */
   showers?: ShowersConfig;
+  /** The mountain that clouds gather on; it needs the city's relief. Absent means none. */
+  mountain?: MountainConfig;
   /** Which trees the city grows; absent means the engine's own mix. */
   trees?: { mix: TreeMix; kinds?: TreeSpecies[]; source: string };
   /** When its grass browns; absent means it is green all year. */

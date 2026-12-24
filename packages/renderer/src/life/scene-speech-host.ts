@@ -11,7 +11,11 @@ import { dialogueDay, makeDialogueContext } from './dialogue';
 import { hotAt } from './config';
 import type { LocalScenes } from './interactions';
 
-/** What somebody says whom the visitor clicks: a greeting, or whatever that makes them think. */
+/**
+ * What somebody says whom the visitor clicks: a greeting, or whatever that makes them think. Here and
+ * below, with `times` comes the mountain: its clouds, for those who are on its slopes, and for all the
+ * rain there (dialogue.ts).
+ */
 export const ASKED: readonly DialogueProfile[] = ['greeting', 'noticed', 'character', 'times'];
 /** What two who walk or sit together talk about. */
 const TOGETHER: readonly DialogueProfile[] = ['companion', 'chat', 'times', 'place-reaction'];
@@ -53,6 +57,7 @@ export class SceneSpeechHost {
   private previousRain = 0;
   private sceneEnv: LifeEnv | undefined;
   private sceneNear?: (x: number, y: number) => boolean;
+  private sceneAnchors: readonly MomentAnchor[] = [];
   private sceneKeys = new WeakMap<object, { state: string; key: object }>();
   private requestedAt = new WeakMap<object, number>();
   /** Tapped people can speak independently of group size, seasonal status and ambient rolls. */
@@ -79,8 +84,14 @@ export class SceneSpeechHost {
         profiles: [profile].flat(),
         context: {
           minutes,
-          rain: 0,
+          rain: this.sceneEnv?.rain ?? 0,
           wind: 0,
+          clouds: this.sceneEnv?.slopes,
+          mountainRain: this.sceneEnv?.mountainRain,
+          anchors: makeDialogueContext([owner], this.sceneAnchors, {
+            perMeter: tile.perMeter,
+            reach: MOMENTS.look.reach,
+          }).context.anchors,
           figures: [walker.figure],
           delivery: 'utterance',
           day: dialogueDay(this.sceneEnv),
@@ -120,6 +131,7 @@ export class SceneSpeechHost {
     const { tile } = this;
     this.sceneEnv = env;
     this.sceneNear = near;
+    this.sceneAnchors = anchors;
     this.sceneTime += dt;
     this.speech.step(dt, this.enabled && zoom >= MOMENTS.zoom, env?.clock);
     let sceneChecks = 0;
@@ -159,6 +171,8 @@ export class SceneSpeechHost {
         }).context,
         easing: (env?.rain ?? 0) < this.previousRain - 0.001,
         sunAltitude: env?.sunAltitude,
+        clouds: env?.slopes,
+        mountainRain: env?.mountainRain,
         day,
       });
       /** Two on the same bench talk to each other; whether these are two of them. */

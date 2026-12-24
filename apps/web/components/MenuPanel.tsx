@@ -22,10 +22,12 @@ import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
+import { useShowering } from '@/state/weather';
 import { EventStatus } from './EventStatus';
 import { LifeControls } from './LifeControls';
 import { capitalize, Choices, MenuSection, Toggle } from './MenuControls';
 import { MonthControl } from './MonthControl';
+import { MountainRow } from './MountainRow';
 import { SeasonControl, SeasonEvents, useCityToday } from './SeasonControl';
 import styles from './MenuPanel.module.css';
 
@@ -34,6 +36,7 @@ export const TIME_LABELS: Record<TimeChoice, string> = {
   dawn: '06:00',
   morning: '08:00',
   noon: '12:00',
+  afternoon: '15:00',
   dusk: '18:00',
   night: '22:00',
 };
@@ -60,6 +63,7 @@ function TimeControl() {
   return (
     <Choices
       label="Time"
+      layout={styles.times}
       value={time}
       title={why}
       options={TIME_CHOICES.map((value) => ({
@@ -70,16 +74,6 @@ function TimeControl() {
       disabled={replaying}
       onChoose={(next) => useLifeStore.setState({ time: next })}
     />
-  );
-}
-
-/** Whether a shower that came by itself is raining on the map. */
-function useShowering() {
-  const atlas = useAtlasInstance((s) => s.atlas);
-  return useSyncExternalStore(
-    (change) => atlas?.on('showerchange', change) ?? (() => {}),
-    () => atlas?.isShowering() ?? false,
-    () => false,
   );
 }
 
@@ -261,6 +255,9 @@ export function MenuPanel({
       <MenuSection title="Sky and season">
         <TimeControl />
         <WindControl climate={climate} timezone={timezone} />
+        {!past && climate?.mountain && (
+          <MountainRow mountain={climate.mountain} climate={climate} timezone={timezone} />
+        )}
         <MonthControl climate={climate} streetWorks={streetWorks} timezone={timezone} />
         {past ? (
           <p className={styles.note}>Seasons, events, speech and emoji belong to the city today.</p>

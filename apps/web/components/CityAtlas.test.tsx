@@ -197,13 +197,26 @@ it('loads delayed selected facts before readiness, gates cues/agent tooltips, an
     expect(container.querySelector('[data-lazy=HoverTooltip]')).not.toBeNull();
     expect(container.querySelector('[data-lazy=CueBubbles]')).not.toBeNull();
     expect(container.querySelector('[data-lazy=FollowChip]')).toBeNull();
+    // Farther out only a cloud on the pack's mountain has any.
+    let look: ((view: { seen: string[] }) => void) | undefined;
+    const atlas = {
+      on: (event: string, told: typeof look) => {
+        if (event === 'inviewchange') look = told;
+        return () => {};
+      },
+    } as unknown as Atlas;
+    act(() => {
+      useAtlasStore.getState().setCamera({ zoom: 15 });
+      useAtlasInstance.setState({ atlas });
+    });
+    expect(container.querySelector('[data-lazy=CueBubbles]')).toBeNull();
+    act(() => look!({ seen: ['mountain-clouds'] }));
+    expect(container.querySelector('[data-lazy=CueBubbles]')).not.toBeNull();
+    act(() => look!({ seen: ['clouds'] }));
+    expect(container.querySelector('[data-lazy=CueBubbles]')).toBeNull();
     act(() => useUiStore.setState({ following: { label: 'Person (simulated)' } }));
     expect(container.querySelector('[data-lazy=FollowChip]')).not.toBeNull();
-    const atlas = {} as Atlas;
-    act(() => {
-      useAtlasInstance.setState({ atlas });
-      useUiStore.setState({ startup: { city: 'fixture', atlas, status: 'ready' } });
-    });
+    act(() => useUiStore.setState({ startup: { city: 'fixture', atlas, status: 'ready' } }));
     expect(container.textContent).not.toContain('Drawing');
     act(() => useUiStore.setState({ startup: { city: 'fixture', atlas, status: 'restoring' } }));
     expect(container.textContent).toContain('Restoring the map');

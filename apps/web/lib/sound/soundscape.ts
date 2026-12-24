@@ -202,6 +202,8 @@ export function startSoundscape(
     // A lamp that is off doesn't hum on, nor one on a block that has just gone dark.
     else if (tap.kind === 'lamp' || tap.kind === 'outage') whom = 'power';
     else if (tap.kind === 'signal') whom = 'signal';
+    // Another cloud opens while the air of the last still moves.
+    else if (tap.kind === 'cloud') whom = 'cloud';
     // While they rest a hen only clucks, and leaves alone the rooster she has just woken.
     else if (tap.kind === 'crow')
       whom = `${tap.after === undefined && tap.who !== 'rooster' ? 'cluck' : 'crow'}/${tap.seed}`;
@@ -233,6 +235,7 @@ export function startSoundscape(
   const vendors = new Vendors();
   const crews = new Crews();
   const thunder = new Thunder();
+  const offRain = atlas.on('mountainrainchange', (now) => thunder.rainOnMountain(now));
   const bats = new Bats();
   const swarms = new Swarms();
   const frogs = new Frogs();
@@ -342,7 +345,7 @@ export function startSoundscape(
         rate,
         take,
         undefined,
-        player.answerOf(`strike ${s.strike!.id}`, true),
+        player.answerOf(s.strike ? `strike ${s.strike.id}` : 'mountain', true),
       );
     bats.step(s, now / 1000).forEach(cry);
     // Made ahead of time, or a half of the first split would be heard late.
@@ -385,6 +388,7 @@ export function startSoundscape(
     offInteract();
     offClick();
     offCue();
+    offRain();
     for (const timer of timers) window.clearInterval(timer);
     for (const gesture of gestures) window.removeEventListener(gesture, unlock);
     player.close();

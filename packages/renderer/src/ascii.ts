@@ -260,7 +260,7 @@ export function asciiPass(
         u_meterStep: weather.meterStep ?? [0, 0],
         ...strawUniforms(weather.year),
         u_weeds: weedsDry(weather.year?.dry ?? 0, view.camera.zoom),
-        u_riverTone: riverTone(weather.year?.river ?? 0),
+        u_riverTone: riverTone(weather.year?.river ?? 0, weather.year?.rush),
       },
       programs.fullUniforms,
     );

@@ -5,6 +5,7 @@
  */
 import {
   isEmergencyShape,
+  isRelief,
   CAMERA_RANGES,
   PROCESSION_LIMITS,
   processionActorCount,
@@ -30,6 +31,8 @@ import {
 } from '@atlas/shared';
 /** Decoding it costs the page a long task, so that check is the Life worker's. */
 export const isCityEmergency = isEmergencyShape;
+/** The schema of step 09 is this very check. */
+export const isCityRelief = isRelief;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

@@ -305,7 +305,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
       u_flags: frame.theme.uniforms.fixtures.slice(8 * 3, 11 * 3),
       u_river: river,
-      u_riverTone: riverTone(river),
+      u_riverTone: riverTone(river, frame.weather.year?.rush),
     },
     programs.fullUniforms,
   );
@@ -333,7 +333,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       ...poolUniforms(targets, frame),
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
-      u_riverTone: riverTone(weather.year?.river ?? 0),
+      u_riverTone: riverTone(weather.year?.river ?? 0, weather.year?.rush),
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),
       u_ripples: rippleUniforms(weather.ripples),

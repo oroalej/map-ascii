@@ -423,6 +423,30 @@ it('ends the hum of a lamp that is switched off again, or whose block goes dark'
   stop();
 });
 
+it('lets the breath of one cloud go as the next is blown open', async () => {
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const cut = () => context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  for (const again of [0, 1]) {
+    const at = { lng: again, lat: 0 };
+    emit('interact', { kind: 'cloud', again, rains: false, ...at } satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+  }
+  expect(cut()).toEqual([true, false]);
+  stop();
+});
+
+it('hears the mountain as rain begins on it', async () => {
+  context.state = 'running';
+  s = scene({ zoom: 15, mountainRain: { dark: 0.6, rain: 0, rise: 0 } });
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  for (const now of ['darkening', 'raining', 'rising', 'high', 'sinking', null] as const) {
+    emit('mountainrainchange', now);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(played()).toBe(now === 'darkening' ? 0 : 1);
+  }
+  stop();
+});
+
 it('answers the click that first lets the page make sound', async () => {
   const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
   s = { ...s, rain: 0 };
