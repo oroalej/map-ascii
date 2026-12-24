@@ -7,6 +7,7 @@
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import { ROAD_TREE_STRIDE } from '../raster/road-trees';
 import {
+  handsOf,
   roadTreeOf,
   spotFor,
   SPOT,
@@ -44,11 +45,12 @@ export const BRANCHES = {
   /** How long it hangs on until the street under it is clear, s. */
   hangs: 30,
   /** For how long it cracks, and how much of its length sags out of the crown by then; how long it
-   * falls; and for how long it still rocks where it has hit the street, s. */
+   * falls; and how far it slides on where it hits the street, m, and for how long it rocks there, s. */
   cracks: 1.3,
   sags: 0.4,
   falls: 1.15,
-  rocks: 0.6,
+  slides: 0.5,
+  rocks: 0.8,
   /** Whom it startles as it comes down: those within so many m, and so many of them. */
   startles: [8, 3],
   /** After so many s the neighbors come, from so far, m; how fast, and how fast they drag, m/s. */
@@ -82,8 +84,8 @@ export type FallenBranch = {
   /** The tree it comes from, [lng, lat], and the radius of its crown, m. */
   tree: readonly [number, number];
   crown: number;
-  /** People are dragging it. */
-  hauled?: true;
+  /** Which of their pulls at it people are at, from 1 on, while they drag it. */
+  hauled?: number;
 };
 
 /** What branches ask of the world. */
@@ -132,28 +134,37 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const between = ([from, to]: readonly [number, number], share: number) =>
   from + (to - from) * share;
 
+const smooth = (share: number) => (share < 1 ? share * share * (3 - 2 * share) : 1);
+
 /** Where it is just now, and how it lies there. */
-function poseOf({ phase, since, spot: { land, length }, x, y, hx, hy }: Branch): Lying {
+function poseOf({ phase, since, tree, spot: { land, length }, x, y, hx, hy }: Branch): Lying {
   const turned = (by: number) => {
     const [cos, sin] = [Math.cos(by), Math.sin(by)];
     return { hx: hx * cos - hy * sin, hy: hy * cos + hx * sin };
   };
   if (phase === 'cracks') {
-    // Its twigs sag out of the crown, and it shakes the more, the less it holds.
-    const gone = Math.min(1, since / BRANCHES.cracks) ** 2;
+    // Its twigs sag out of the crown until it hangs by a strip, and it shakes the more, the less it holds.
+    const gone = smooth(since / BRANCHES.cracks);
     const out = BRANCHES.sags * length * gone;
     return { x: x + hx * out, y: y + hy * out, ...turned(0.16 * gone * Math.sin(21 * since)) };
   }
+  const lain = phase === 'falls' ? 0 : phase === 'lies' ? since : Infinity;
+  if (lain > BRANCHES.rocks) return { x, y, hx, hy };
+  // It comes down from its tree, and slides on that way until the street has stopped it.
+  const far = dist(tree, land) || 1;
+  const [wayX, wayY] = [(land.x - tree.x) / far, (land.y - tree.y) / far];
+  const left = BRANCHES.slides * Math.exp(-7 * lain);
+  const [toX, toY] = [land.x - wayX * left, land.y - wayY * left];
   if (phase === 'falls') {
     // It gathers speed, until its leaves brake it, and swings round with the wind.
     const down = since / BRANCHES.falls;
     const share = down * down * (2 - down);
     const turn = Math.atan2(hx * land.hy - hy * land.hx, hx * land.hx + hy * land.hy);
-    return { x: x + (land.x - x) * share, y: y + (land.y - y) * share, ...turned(turn * share) };
+    return { x: x + (toX - x) * share, y: y + (toY - y) * share, ...turned(turn * share) };
   }
-  // Its twigs give as they hit the street, and swing back.
-  const rocks = phase === 'lies' && since < BRANCHES.rocks;
-  return { x, y, ...turned(rocks ? 0.4 * Math.exp(-6 * since) * Math.sin(14 * since) : 0) };
+  // Its twigs give as they hit the street, on the way it was turning, and swing back.
+  const on = wayX * land.hy < wayY * land.hx ? -1 : 1;
+  return { x: toX, y: toY, ...turned(0.2 * on * Math.exp(-5 * lain) * Math.sin(10 * lain)) };
 }
 
 export class Branches {
@@ -303,9 +314,9 @@ export class Branches {
   private lngLat(life: TileLife, { x, y }: Point): [number, number] {
     return tileToLngLat(life.tile, { x: x * life.perMeter, y: y * life.perMeter });
   }
-  private becomes(branch: Branch, phase: Branch['phase']) {
+  private becomes(branch: Branch, phase: Branch['phase'], since = 0) {
     branch.phase = phase;
-    branch.since = 0;
+    branch.since = since;
   }
 
   /** One of them, `dt` seconds later; false once there is nothing left of it. */
@@ -344,7 +355,7 @@ export class Branches {
         this.world.startle(life, spot.land, ...BRANCHES.startles);
         // Those come who live on its side of the street.
         branch.call = this.world.outings.callOut(life, spot.way[0], BRANCHES.reach);
-        this.becomes(branch, 'lies');
+        this.becomes(branch, 'lies', branch.since - BRANCHES.falls);
         return true;
       case 'lies': {
         const doors = branch.call!.doors;
@@ -364,12 +375,6 @@ export class Branches {
     }
   }
 
-  /** Where those stand who take hold of it, and drag it from there. */
-  private hands({ spot }: Branch): Point {
-    const { land, length } = spot;
-    const arm = length / 2 + SPOT.arm;
-    return { x: land.x - land.hx * arm, y: land.y - land.hy * arm };
-  }
   /** Two or three come out of the nearest door; false if nobody can. */
   private send(branch: Branch, door: Point | undefined, rain: number): boolean {
     if (!door) return false;
@@ -396,7 +401,7 @@ export class Branches {
       label: 'Neighbors clearing a branch (simulated)',
       stops: [
         {
-          ...{ to: this.hands(branch), facing: { x: land.x, y: land.y } },
+          ...{ to: handsOf(spot), facing: { x: land.x, y: land.y } },
           ...{ pace: BRANCHES.walk, stay: Infinity, work: 'haul' },
         },
         { ...drags, to: way[0], facing: { x: land.x, y: land.y }, stay: 0 },
@@ -484,7 +489,7 @@ export class Branches {
         admitted.push(this.agentOf(branch));
   }
   private agentOf(branch: Branch): VisibleAgent {
-    const { life, seed, spot, phase, since, withered, tree, crown } = branch;
+    const { life, seed, spot, phase, since, withered, tree, crown, outing } = branch;
     const fallen = phase === 'cracks' ? 0 : phase === 'falls' ? since / BRANCHES.falls : 1;
     const { hx, hy, ...at } = poseOf(branch);
     const [lng, lat] = this.lngLat(life, at);
@@ -496,7 +501,7 @@ export class Branches {
         length: spot.length,
         width: spot.width,
         ...{ seed, fallen, withered, crown, tree: this.lngLat(life, tree) },
-        ...(phase === 'haul' && { hauled: true }),
+        ...(phase === 'haul' && { hauled: 1 + Math.floor(outing!.pulls) }),
       },
     };
   }

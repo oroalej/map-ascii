@@ -36,6 +36,8 @@ export const SPOT = {
   /** Against the wind none gets further than so many m from under its crown, and with it than so many. */
   upwind: 2,
   flies: 8,
+  /** And at most so much further so that those who come for it are to be seen, m. */
+  further: 2.5,
   /** How far beside the street it is laid, from the curb to its leaves, and how far on along it, m. */
   beside: [0.7, 1.4, 0.2, 2.2],
   on: [7, 8.5, 10, 6, 11.5, 13],
@@ -133,6 +135,8 @@ export function spotFor(tree: RoadTree, wind: Point, ground: SpotGround): Spot |
   if (least > most) return;
   const near = clamp(half - 1.4, [least, most]);
   const takes = length * cos + width * Math.abs(sin) + 0.6;
+  let spare: Spot | undefined,
+    flies = Infinity;
   for (const along of SPOT.along) {
     const street = beside(tree.street, way, along, 0);
     if (!ground.quiet(street, heading, SPOT.clear)) continue;
@@ -155,10 +159,21 @@ export function spotFor(tree: RoadTree, wind: Point, ground: SpotGround): Spot |
       const across = [right - reach, Math.min(half + 0.5, right + reach)] as const;
       if (!ground.passes(street, heading, takes, across)) continue;
       const laid = besideRoad(spot, way, down, ground);
-      if (laid) return { ...spot, ...laid, across, along: takes };
+      if (!laid) continue;
+      const found = { ...spot, ...laid, across, along: takes };
+      // Rather where those who take hold of it, side by side, are not under a crown.
+      const pair = { ...handsOf(spot), hx: -land.hy, hy: land.hx, length: 2, width: 0.7 };
+      if (far < flies + SPOT.further && ground.lies(pair, false)) return found;
+      if (!spare) [spare, flies] = [found, far];
     }
   }
+  return spare;
 }
+/** Where those stand who take hold of a branch where it fell. */
+export const handsOf = ({ land, length }: Pick<Spot, 'land' | 'length'>): Point => {
+  const arm = length / 2 + SPOT.arm;
+  return { x: land.x - land.hx * arm, y: land.y - land.hy * arm };
+};
 
 /** Where it can lie beside the street, and the way there: back toward its butt, and over the curb. */
 function besideRoad(

@@ -39,6 +39,7 @@ export class Breaking {
           at,
           seconds: Math.max(...parts.map(({ until }) => until)),
           layer: 'over',
+          glides: 'apart',
           draw(pen) {
             for (const part of parts) part.draw(pen);
           },

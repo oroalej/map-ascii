@@ -76,10 +76,10 @@ type Wind = { gust: number; strength?: number; dir?: [number, number]; own?: boo
 >;
 const DT = 0.1;
 /** A step of the wind that breaks branches: it blows north, over the street. */
-function step({ gust, strength = 1.6, dir = [0.3, -0.95], own, ...storm }: Wind) {
+function step({ gust, strength = 1.6, dir = [0.3, -0.95], own, ...storm }: Wind, dt = DT) {
   const weather = { rain: 1, minutes: 600, windPreset: 'storm', storms: true, ...storm } as const;
   const stir = { lngLat: [0, 0], dir: [1, 0], strength: 1, radiusM: 5 } as never;
-  world.step(DT, () => gust, 19, undefined, { dir, strength }, weather, 0.5, 1.6, 0.5, undefined, undefined, own ? stir : undefined); // prettier-ignore
+  world.step(dt, () => gust, 19, undefined, { dir, strength }, weather, 0.5, 1.6, 0.5, undefined, undefined, own ? stir : undefined); // prettier-ignore
 }
 const branches = (): VisibleAgent[] => see().filter(({ prop }) => prop === 'branch');
 /** What there is to be seen, all over or within some bounds. */
@@ -322,9 +322,11 @@ describe('a branch', () => {
     // They pull it, slowly, and it comes after them; the street is free before they let go.
     let last = from;
     let freed: OutingState | undefined;
+    const hauls = new Set<number | undefined>();
     blow(60, still, () => {
       const [one] = branches();
       const now = placeOf(one!);
+      if (state.stop < 3) hauls.add(one!.branch!.hauled);
       expect(Math.hypot(now.x - last.x, now.y - last.y)).toBeLessThan(
         3 * BRANCHES.drag * DT + 0.01,
       );
@@ -340,6 +342,9 @@ describe('a branch', () => {
       return state.stop > 2;
     });
     expect(freed!.stop).toBeLessThan(3);
+    // Pull after pull, without a break where they turn along the road.
+    expect(hauls.size).toBeGreaterThan(6);
+    expect([...hauls]).toEqual(Array.from(hauls, (_, i) => i + 1));
     step(still);
     const rests = branches()[0]!;
     expect(placeOf(rests).y - STREET - 0.3 * rests.branch!.width).toBeGreaterThan(4);
@@ -379,6 +384,27 @@ describe('a branch', () => {
     // It starts and ends slowly, and has come to rest.
     expect(steps[0]!.far).toBeLessThan(0.1);
     expect(steps.slice(-3).every(({ far, turn }) => far + turn < 1e-6)).toBe(true);
+  });
+
+  it('hangs by a strip before it falls, and slides to a stop where it lands', () => {
+    breaks();
+    const dt = 1 / 30;
+    const { cracks, falls, rocks } = BRANCHES;
+    const poses: { at: Point; fallen: number }[] = [];
+    for (let s = 0; s < cracks + falls + rocks + 1; s += dt) {
+      step(still, dt);
+      for (const one of branches()) poses.push({ at: placeOf(one), fallen: one.branch!.fallen });
+    }
+    const pace = poses.slice(1).map(({ at }, i) => Math.hypot(at.x - poses[i]!.at.x, at.y - poses[i]!.at.y) / dt); // prettier-ignore
+    // It never stops or sets off at once, and has all but stopped just before it breaks off.
+    for (const [i, v] of pace.slice(1).entries()) expect(Math.abs(v - pace[i]!)).toBeLessThan(1.6);
+    const off = poses.findIndex(({ fallen }) => fallen > 0);
+    expect(Math.max(...pace.slice(0, off))).toBeGreaterThan(1.5);
+    expect(pace[off - 2]).toBeLessThan(0.5);
+    const lands = poses.findIndex(({ fallen }) => fallen === 1);
+    const slid = Math.hypot(poses.at(-1)!.at.x - poses[lands]!.at.x, poses.at(-1)!.at.y - poses[lands]!.at.y); // prettier-ignore
+    expect(slid).toBeGreaterThan(0.3);
+    expect(slid).toBeLessThan(0.6);
   });
 
   it('comes to nothing while the street under it is never clear', () => {

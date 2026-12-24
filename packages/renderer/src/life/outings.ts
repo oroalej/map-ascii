@@ -108,6 +108,8 @@ export type OutingState = {
    * not once they are back in. */
   bag: boolean;
   out: boolean;
+  /** How many pulls they have given what they drag (`OutingStop.tugs`), and how much of the next one. */
+  pulls: number;
   /** The visitor holds them where they are (`FootWorld.held`). */
   held?: boolean;
 };
@@ -243,7 +245,7 @@ export class Outings {
       ...{ state: 'going', stop: 0, x: from.x, y: from.y },
       hx: first ? (first.to.x - from.x) / far : 1,
       hy: first ? (first.to.y - from.y) / far : 0,
-      ...{ bag: !!first?.bag, out: false },
+      ...{ bag: !!first?.bag, out: false, pulls: 0 },
     };
     if (first && looks.length && looks.length <= this.room)
       this.trips.set(how, {
@@ -497,7 +499,7 @@ export class Outings {
         corner = walk.next,
         was = { ...person };
       // Through deep water it takes them longer, and that counts for less.
-      const wanted = goes ? stop.pace * (stop.tugs ? tug(trip.spent / stop.tugs) : 1) : outing.pace,
+      const wanted = goes ? stop.pace * (stop.tugs ? tug(how.pulls) : 1) : outing.pace,
         pace = Math.min(wanted, life.stride(person) / perMeter);
       const another = () => void this.findWay(trip, walk);
       const went = walkOn(walk, perMeter, pace, dt, stands, another, !several);
@@ -515,6 +517,7 @@ export class Outings {
       // Near enough: beside whoever got there first, or a step from the truck.
       const there = went === 'there' || (went === 'beside' && (goes || crew));
       trip.spent += dt * (pace / wanted);
+      if (goes && stop.tugs) how.pulls += (dt * (pace / wanted)) / stop.tugs;
       if (goes) {
         if (there) this.arrive(trip, stop);
         else if (trip.spent > trip.limit) this.turn(trip, 'lost');

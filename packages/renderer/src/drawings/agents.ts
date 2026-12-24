@@ -1957,7 +1957,6 @@ function layOut(
       !!(
         agent.parked ||
         agent.eventFootprint ||
-        (agent.branch && !agent.branch.hauled && agent.branch.fallen >= 1) ||
         (agent.line?.layer && !agent.line.layer.string) ||
         vehicle === 'cart' ||
         stuck
@@ -2167,6 +2166,7 @@ function layOut(
         night: 1 - frame.daylight,
         mark(glyph, across, down, color, glows) {
           lie();
+          if (touch.glides === 'apart') anchor = undefined;
           mark(glyph, ...at(across, down), color, glows);
         },
         art({ key, art, bare }, across, down, [paint, accent = paint, crown = paint]) {
