@@ -275,7 +275,7 @@ it('is rained off by a little cloud over it, and flies up in a gust that comes b
     showers: [{ id: 1, at: placeAt(x, middle[1]), radiusM: 14, rain: 0.8, wet: 0.5 }],
   });
   const gustAt = (x: number): Over => ({
-    gust: { lngLat: placeAt(x, middle[1]), dir: [1, 0], strength: 1.2, radiusM: 6, roll: 1 },
+    front: { lngLat: placeAt(x, middle[1]), dir: [1, 0], strength: 1.2, radiusM: 6, roll: 1 },
   });
   for (const other of [cloudAt(middle[0] + 30), gustAt(middle[0] + 30)])
     expect(film.play(1, other).some(flown)).toBe(false);

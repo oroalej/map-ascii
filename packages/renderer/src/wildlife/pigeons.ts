@@ -116,7 +116,7 @@ export class Pigeons implements Troop {
 
   update(scene: WildScene): Wild {
     const { clock, zoom, wide, tall, bounds, read, tiles, cursor } = scene;
-    const { minutes, rain, sunAltitude, gust } = scene;
+    const { minutes, rain, sunAltitude, front } = scene;
     const { parties, poked } = this;
     const gone = clock - this.clock;
     const jumps = Math.abs(minutes - this.minutes) > JUMP;
@@ -182,12 +182,12 @@ export class Pigeons implements Troop {
       const reaches = (at: Spot, far: number) =>
         flock.birds.some((bird) => stands(bird) && apart(bird, at) < far);
       const click = poked && spotOf(to(poked));
-      const front = gust && spotOf(to([...gust.lngLat]));
+      const blown = front && spotOf(to([...front.lngLat]));
       const again = clock > flock.up + SHY.again;
       if (click && reaches(click, within(SHY.click, wide)))
         startle(flock, clock, click, bearing(click, flock.middle));
-      else if (front && again && reaches(front, gust.radiusM))
-        startle(flock, clock, front, Math.atan2(-gust.dir[1], gust.dir[0]));
+      else if (blown && again && reaches(blown, front.radiusM))
+        startle(flock, clock, blown, Math.atan2(-front.dir[1], front.dir[0]));
       else if (swept && again) {
         const [from, by] = swept.map((at) => spotOf(to(at))) as [Spot, Spot];
         const quick = gone > 0 && apart(from, by) > SHY.moves * gone;

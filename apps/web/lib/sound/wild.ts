@@ -137,13 +137,18 @@ const SQUEAK_GAP = [9, 24] as const;
 
 const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
 
+type CueSound = {
+  name: ShotName;
+  rate: readonly [number, number];
+  gain?: number;
+  /** The visitor did it, and hears it wherever it is on the screen (view.ts `atHand`). */
+  hand?: true;
+};
 /**
- * What everything else that lives by the water and in the plaza sounds like, as it happens
- * (`AtlasEventMap.cue`): how low or high, and how loud beside the sound's usual 1.
+ * What everything else that lives by the water, in the plaza and in the fields sounds like, as it
+ * happens (`AtlasEventMap.cue`): how low or high, and how loud beside the sound's usual 1.
  */
-const CUES: Readonly<
-  Record<WildCue['kind'], { name: ShotName; rate: readonly [number, number]; gain?: number }>
-> = {
+const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   flop: { name: 'wallow', rate: [0.9, 1.06] },
   snort: { name: 'snort', rate: [0.9, 1.1] },
   net: { name: 'castNet', rate: [0.92, 1.08] },
@@ -153,6 +158,12 @@ const CUES: Readonly<
   // Lower than rice on open ground, or a handful every few seconds would be a hiss.
   grain: { name: 'grains', rate: [0.68, 0.8], gain: 0.45 },
   coo: { name: 'coo', rate: [0.92, 1.08], gain: 0.7 },
+  gate: { name: 'gate', rate: [0.94, 1.08] },
+  squelch: { name: 'squelch', rate: [0.88, 1.12] },
+  seedling: { name: 'seedling', rate: [0.9, 1.15] },
+  sickle: { name: 'sickle', rate: [0.92, 1.1] },
+  quacks: { name: 'quacks', rate: [0.95, 1.06], hand: true },
+  sweep: { name: 'sweep', rate: [0.94, 1.06] },
 };
 /** Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time. */
 const GAP: Partial<Record<ShotName, number>> = { coo: 5 };
@@ -172,9 +183,9 @@ export class Cues {
   }
 
   hear(s: Surroundings, cue: WildCue, now: number): Cry | undefined {
-    const { name, rate, gain: loud = 1 } = CUES[cue.kind];
+    const { name, rate, gain: loud = 1, hand } = CUES[cue.kind];
     const from = hearFrom(s, cue);
-    const near = (cue.asked ? atHand : closeness)(from, carryOf(name));
+    const near = (cue.asked || hand ? atHand : closeness)(from, carryOf(name));
     const gain = SHOT_GAIN[name] * loud * nearness(s.zoom) * fade(near);
     if (gain < FAINT || !this.few.admit(near, now, cue.asked) || !this.spaced(name, now)) return;
     const pitch = rate[0] + (rate[1] - rate[0]) * trait(cue.id, 4);

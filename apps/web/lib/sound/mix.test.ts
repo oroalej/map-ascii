@@ -1,6 +1,6 @@
 // @vitest-environment node
 import type { SoundingAgent, Surroundings } from '@atlas/renderer';
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { calls, crowds, loopLevels } from './mix';
 import { ground, HALF, scene } from './scene.test-utils';
 
@@ -95,7 +95,7 @@ it('leaves the cooing of a plaza to the pigeons that are seen to', () => {
   expect(bird('pigeon', { inspectionId: 3 })).toBe('coo');
   expect(bird('pigeon', { drawSeed: -3 })).toBe('');
   // The ducks of a harvested field have nobody else to quack for them.
-  expect(bird('duck', { drawSeed: -3 })).toBe('quack');
+  expect(bird('duck', { drawSeed: -3 })).toBe('quack,gabble');
 });
 
 it('needs a crowd for a murmur', () => {
@@ -432,4 +432,43 @@ it('hears a cat purr while it is petted, and no dog bark that is', () => {
   expect(aside.gain).toBeGreaterThan(0.4 * here.gain);
   expect(aside.pan).toBeGreaterThan(0.5);
   expect(cat(5)).toBeUndefined();
+});
+
+describe('the animals of the fields, which only the main thread knows', () => {
+  /** So many ducks close together, `meters` east of the middle. */
+  const ducks = (count: number, meters = 0): SoundingAgent[] =>
+    Array.from({ length: count }, (_, i) => ({
+      ...{ kind: 'bird', drawSeed: -1 - i, fieldLabel: 'Duck' },
+      bird: { species: 'duck', pose: 2, afoot: true },
+      lng: (meters + (i % 7)) / 111_200,
+      lat: Math.floor(i / 7) / 111_200,
+    }));
+  const quacks = (agents: SoundingAgent[]) =>
+    calls(scene({ agents })).find(({ name }) => name === 'quack')?.perMinute ?? 0;
+
+  it('murmur as a flock, out of which a few ducks quack', () => {
+    const murmur = (count: number, meters?: number) =>
+      gain('gabble', scene({ agents: ducks(count, meters) }));
+    expect(murmur(2)).toBe(0);
+    expect(murmur(50)).toBeGreaterThan(murmur(12));
+    expect(murmur(12)).toBeGreaterThan(0);
+    expect(murmur(50)).toBeGreaterThan(1.8 * murmur(50, 45));
+    expect(murmur(50, 95)).toBe(0);
+    // Fifty are no more of a racket than two.
+    expect(quacks(ducks(1))).toBeGreaterThan(2);
+    expect(quacks(ducks(50))).toBeLessThan(2 * quacks(ducks(1)));
+    // In the evening they settle down.
+    const night = scene({ agents: ducks(50), minutes: 23.5 * 60, sunAltitude: -50 });
+    expect(gain('gabble', night)).toBeLessThan(0.4 * murmur(50));
+  });
+
+  it('low if they are carabaos, with a farmer or without', () => {
+    const look = { figure: 'adult', paint: 0, lateral: 0, back: 0, flap: 1 } as const;
+    const carabao = { vehicle: 'carabao', drawSeed: -9, fieldLabel: 'Carabao' } as const;
+    const names = (over: Partial<SoundingAgent>) =>
+      [...crowds(scene({ agents: [person({ ...carabao, ...over })] })).keys()].sort();
+    expect(names({ people: [look] })).toEqual(['crowd', 'moo', 'steps']);
+    expect(names({})).toEqual(['moo']);
+    expect(names({ kind: 'vehicle' })).toEqual(['moo']);
+  });
 });

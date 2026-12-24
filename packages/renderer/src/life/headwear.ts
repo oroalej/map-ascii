@@ -24,6 +24,7 @@ export function headwear(
   who: number,
 ): 'straw' | 'cap' | undefined {
   if (kind === 'elder') return;
+  if (kind === 'farmer') return 'straw';
   const head = sample(who, 2, 11);
   if (figure !== 'child' && head < (LOADED.has(figure) ? 0.4 : 0.08)) return 'straw';
   return kind === 'worker' || head < 0.25 ? 'cap' : undefined;

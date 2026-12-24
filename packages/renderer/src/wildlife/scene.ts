@@ -41,7 +41,7 @@ export type WildScene = {
   wet: number;
   /** The visitor's own little clouds, and the front of the gust they made, while there are any. */
   showers?: readonly Cloudburst[];
-  gust?: CursorGust | undefined;
+  front?: CursorGust | undefined;
   /** Whether a place is of the ground that an event's crowd stands on, while there is one. */
   crowded?: ((at: LngLat) => boolean) | undefined;
   /** The share of a crowd to show (quality.ts `crowd`). */
@@ -74,7 +74,22 @@ export type Wild = {
  * flops over in the water or the mud, or blows through its nose; a net that lands on the water and is
  * drawn in; a fish that jumps; grain thrown to the birds, and their cooing.
  */
-export type WildSound = 'flop' | 'snort' | 'net' | 'haul' | 'fish' | 'grain' | 'coo';
+export type WildSound =
+  | 'flop'
+  | 'snort'
+  | 'net'
+  | 'haul'
+  | 'fish'
+  | 'grain'
+  | 'coo'
+  // In the rice fields (fields/): water let in through a gate; a step in the mud; seedlings set in the
+  // water; a sickle through the rice; ducks that run from the visitor; palay drawn together.
+  | 'gate'
+  | 'squelch'
+  | 'seedling'
+  | 'sickle'
+  | 'quacks'
+  | 'sweep';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

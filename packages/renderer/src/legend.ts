@@ -51,7 +51,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay'}`;
+  | `info:${'shops' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -175,13 +175,20 @@ const LAMP = 0xffc773;
 const POOL = ':(*):';
 /** A frog's green (wildlife/frog-look.ts). */
 const FROG = 0x8fdc4c;
-/** The rest of what lives by the water (wildlife/): its name, what it is drawn with, and its color. */
+/** The rest of what lives by the water (wildlife/) or is out in the fields (fields/): its name, what it is drawn with, and its color. */
 const WILD: readonly (readonly [Known, string, string, number])[] = [
   ['bathers', 'Bathing carabaos (simulated)', '(##)~', 0x9a8f86],
   ['net-fishing', 'Net fishing (simulated)', '.:*:.', 0xdfe8ee],
   ['lamp-fishing', 'Lamp fishing (simulated)', '=(*)=', 0xffd58a],
   ['hyacinths', 'Water hyacinths (simulated)', '&%*&', 0x6fbf4a],
+  ['scarecrows', 'Scarecrows (simulated)', '-/#\\-', 0xd8a860],
+  ['straw-fires', 'Straw fires (simulated)', '~+*^~', 0xff8c3a],
 ];
+/** What else grows on the farmland (fields/shader.ts), the same way. */
+const CROPS = [
+  ['corn', 'Corn (illustrative)', 'x*x*', 0x58d862],
+  ['sugarcane', 'Sugarcane (illustrative)', '/|\\|', 0x8fd070],
+] as const;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
 /** The dawn's mist on the water, half way from night to day (life/mist.ts `mistInk`). */
@@ -368,6 +375,16 @@ export function legendEntries(
       glyphs: movingGlyphs('pets', far),
       color: thing(theme.vehiclePaints[Paint.orange]!),
     });
+  if (inView)
+    for (const [what, label, glyphs, hex] of CROPS)
+      if (has(what))
+        entries.push({
+          id: `info:${what}`,
+          classes: [],
+          label,
+          glyphs,
+          color: css(Stuff.grass, hex),
+        });
   /** Adds an entry after everyone who moves. */
   const simulated = (entry: LegendEntry) => {
     const last = entries.map(legendGroup).lastIndexOf('Simulated');
