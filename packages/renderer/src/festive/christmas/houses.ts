@@ -1,6 +1,6 @@
 /**
- * Houses whose owners have run bulbs all round the edge of their roof: from above, a frame of colors
- * that chase each other. They are the map's own roofs, and the same ones each year.
+ * Houses whose owners have run bulbs all round the edge of their roof: from above, a frame of dots of
+ * light. They are the map's own roofs, and the same ones each year.
  */
 import { sample } from '../../life/exhaust';
 import type { LifeGeometry } from '../../life/geometry';
@@ -17,11 +17,11 @@ const SMALLEST = 18,
   LARGEST = 130;
 /** How many of them have any, of all, at so many m a character: fewer from afar, or they would cover the city. */
 const SHARES = [
-  [1.3, 0.42],
-  [2, 0.22],
-  [3.4, 0.09],
-  [5, 0.05],
-  [7, 0],
+  [0.75, 0.24],
+  [1, 0.17],
+  [2, 0.15],
+  [2.8, 0.05],
+  [3.4, 0],
 ] as const;
 const MOST = SHARES[0][1];
 function shareAt(wide: number) {

@@ -1,36 +1,44 @@
 /**
- * What hangs along the streets: a lantern at most gates, a garland from one gate to the next, others
- * across the street with a large star in their middle.
+ * What hangs along the streets: a star lantern at a gate here and there, and garlands across the
+ * street with a large one in their middle, each with room round it. From afar it is a sparse glitter.
  */
 import { clamp, type Stage } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
 import type { Glow } from './parol';
 import { gatesOf, ontoStage, placeOf } from './places';
-import { bulb, FAR, string, type Bulbs } from './strings';
+import { FAR, makeOf, string, type Bulbs } from './strings';
 
 /** What lies between a street and the gates, m. */
 export const VERGE = 1.4;
-/** Of so many streets in seven a side has a garland. */
-const GARLANDS = 5;
+/** A garland for every so many gates along a street, those of the larger ones and of the others. */
+const LARGER = 6,
+  SMALLER = 9;
+/** What share of the gates has a lantern: as many as one can tell apart, and by fours fewer from afar. */
+const NEAR = 0.16,
+  GLITTER = 0.2;
+/** So many characters across at the least, or it would not be a star. */
+const STAR = 2.75;
 
 /** A lantern to be drawn: which it is, where, and how large. */
 export type Star = { own: number; x: number; y: number; size: number; look: Glow };
 /** How much a lantern at a place plays for a click, 0-1. */
 export type Shows = (x: number, y: number) => number;
 
-/** Draws the strings, and tells `hang` of the lanterns, which are over all of those. */
+/** Draws the garlands, and tells `hang` of the lanterns, which are over all of those; `quiet` has only glitter. */
 export function streets(
   stage: Stage,
   { night, tiles, dark }: FestiveFrame,
   shows: Shows,
   hang: (star: Star) => void,
+  quiet = false,
 ) {
   const { wide } = stage;
   const lit = night > 0.3;
-  // From afar only some of them, or it would be all lights and no city.
-  const far = wide >= FAR,
-    farthest = wide >= 2 * FAR;
-  const share = farthest ? 0.45 : clamp(1.15 - wide / 3.2, 0.42, 0.75);
+  // From afar only a few of them, or it would be all lights and no city.
+  const far = quiet || wide >= FAR;
+  const share = far
+    ? GLITTER / (quiet ? 4 : 1) / Math.max(1, wide / 4)
+    : NEAR * clamp(1.5 - wide / 2, 0.45, 1);
   // There are thousands of them, so they all share these.
   const bulbs: Bulbs = { night, own: 0, reach: 4 };
   const look: Glow = { night };
@@ -48,13 +56,13 @@ export function streets(
     let out = false,
       asked = -1;
     for (let i = 0; i < gates.count; i++) {
-      // Only every other pair of them, once they are within a character or two.
-      if (farthest && !(gates.row[i]! & 1)) continue;
+      const own = gates.own[i]!,
+        dice = (own % 1009) / 1009;
+      if (far && dice > share) continue;
       const mx = onto.x + gates.x[i]! * onto.by,
         my = onto.y + gates.y[i]! * onto.down;
       if (!stage.sees(mx, my, 16)) continue;
-      const own = gates.own[i]!,
-        row = gates.row[i]!,
+      const row = gates.row[i]!,
         large = gates.large[i]!,
         half = gates.half[i]! + VERGE,
         nx = gates.nx[i]!,
@@ -71,40 +79,27 @@ export function streets(
       look.shows = bulbs.shows = now;
       look.late = row * 0.09;
 
-      // On some streets it has one color, and on others all.
-      const street = gates.street[i]! + gates.right[i]!;
-      if (gates.goes[i] && street % 7 < GARLANDS && (lit || !far)) {
-        const j = i + 2,
-          off = gates.half[j]! + VERGE;
-        const toX = onto.x + gates.x[j]! * onto.by + gates.nx[j]! * off,
-          toY = onto.y + gates.y[j]! * onto.down + gates.ny[j]! * off;
-        bulbs.own = row * 3;
-        bulbs.make = street & 3;
-        if (!far) string(stage, x, y, toX, toY, bulbs);
-        else if (!out) {
-          bulb(stage, x + (toX - x) * 0.35, y + (toY - y) * 0.35, street & 3, row * 2, now);
-          if (!farthest)
-            bulb(stage, x + (toX - x) * 0.7, y + (toY - y) * 0.7, street & 3, row * 2 + 1, now);
-        }
+      if (far) {
+        if (lit) put(own, x, y, 0);
+        continue;
       }
       if (gates.right[i]) {
-        const over = ((row % 6) + 6) % 6;
-        if (!far && (large ? over === 0 : over === 1 || over === 4)) {
+        const each = large ? LARGER : SMALLER;
+        if (((row % each) + each) % each === gates.street[i]! % each) {
           bulbs.own = row;
-          bulbs.make = row & 3;
+          bulbs.make = makeOf(gates.street[i]!);
           string(stage, x, y, mx - nx * half, my - ny * half, bulbs);
-        }
-        if (large ? over === 0 || over === 3 : over === 1 || over === 4) {
-          look.reach = large ? 11 : 7;
-          put(own >> 1, mx, my, large ? 4.6 : 3);
+          if (large) {
+            look.reach = 8;
+            put(own >> 1, mx, my, Math.max(4, STAR * wide));
+          }
         }
       }
-      const dice = (own % 1009) / 1009;
-      const size = 1.1 + 1.1 * (((own >> 3) % 89) / 89);
-      // By day a star of paper of a meter is not to be seen from afar.
-      if (dice > share || (!lit && size / wide < 0.4)) continue;
-      look.reach = 2.4 + 1.8 * size;
-      put(own, x, y, size);
+      // One of a meter or two is not to be seen by day from where it takes no three characters.
+      if (dice > share || (!lit && wide > 1.6)) continue;
+      const size = 1.8 + (((own >> 3) % 89) / 89) * 0.9;
+      look.reach = 2 + size;
+      put(own, x, y, wide > 1.6 ? 0 : Math.max(size, STAR * wide));
     }
   }
 }
