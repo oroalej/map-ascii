@@ -62,6 +62,7 @@ import { BUSHES, crownOver, lattice, OPEN } from './trees';
 export type Seen =
   | LifeFocus
   | 'stalls'
+  | 'tarps'
   | 'visitors'
   | 'congregations'
   | PeddlerServing
@@ -209,7 +210,9 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
 function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
   if (agent.known) return [agent.known];
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
-  if (agent.season === 'stalls') return ['stalls'];
+  const stall = agent.season === 'stalls' ? 'stalls' : lifeFocusOf(agent);
+  if (agent.tarp) return [stall, 'tarps'];
+  if (agent.season === 'stalls') return [stall];
   if (agent.holds && meters <= FITS.standing) return ['people', agent.holds];
   return agent.season ? ['people', agent.season] : [lifeFocusOf(agent)];
 }
@@ -637,6 +640,7 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'stalls',
+  'tarps',
   'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',

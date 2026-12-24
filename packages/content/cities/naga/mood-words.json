@@ -1181,6 +1181,73 @@
       ]
     },
     {
+      "moods": ["tarp"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Uran na! An trapal!",
+          "en": "It's raining! The tarp!",
+          "fil": "Umuulan na! Ang trapal!"
+        },
+        {
+          "bcl": "Dali, an trapal!",
+          "en": "Quick, the tarp!",
+          "fil": "Dali, ang trapal!"
+        },
+        {
+          "bcl": "An tinda ko, basa na!",
+          "en": "My goods are getting wet!",
+          "fil": "Ang tinda ko, basa na!"
+        },
+        {
+          "bcl": "Kapot nin marhay sa trapal!",
+          "en": "Hold on tight to the tarp!",
+          "fil": "Kapit nang mabuti sa trapal!"
+        },
+        {
+          "bcl": "Uran na naman, trapal na naman!",
+          "en": "Rain again, tarp again!",
+          "fil": "Ulan na naman, trapal na naman!"
+        },
+        {
+          "bcl": "Halat, suki, trapal nguna!",
+          "en": "Wait, suki, the tarp first!",
+          "fil": "Sandali, suki, trapal muna!"
+        }
+      ]
+    },
+    {
+      "moods": ["cleared"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Tapos na an uran!",
+          "en": "The rain is over!",
+          "fil": "Tapos na ang ulan!"
+        },
+        {
+          "bcl": "Makakatinda na giraray!",
+          "en": "I can sell again!",
+          "fil": "Makakapagtinda na ulit!"
+        },
+        {
+          "bcl": "Mayo na nin uran, bakal na!",
+          "en": "No more rain, come and buy!",
+          "fil": "Wala nang ulan, bili na!"
+        },
+        {
+          "bcl": "Basang-basa an trapal!",
+          "en": "The tarp is soaked!",
+          "fil": "Basang-basa ang trapal!"
+        },
+        {
+          "bcl": "Sige, tinda giraray!",
+          "en": "Right, back to selling!",
+          "fil": "Sige, tinda ulit!"
+        }
+      ]
+    },
+    {
       "moods": ["rained"],
       "subjects": ["person"],
       "lines": [

@@ -1,0 +1,34 @@
+import { expect, it } from 'vitest';
+import { CityLife, RuntimeCityLifeSchema } from './schemas';
+
+const row = {
+  id: 'fish-street',
+  roads: ['osm:way/12', 'osm:way/13'],
+  hours: { from: 5, to: 19 },
+  spacing_m: 7,
+  source: { title: 'Market ordinance' },
+};
+const accepts = (stalls: unknown) => CityLife.safeParse({ source: 'Illustrative', stalls }).success;
+
+it('takes streets with stalls, each with a source', () => {
+  expect(accepts([row])).toBe(true);
+  const { source, ...unsourced } = row;
+  for (const wrong of [
+    unsourced,
+    { ...row, source: [] },
+    { ...row, roads: [] },
+    { ...row, roads: ['osm:way/12', 'osm:way/12'] },
+    { ...row, roads: ['Fish Street'] },
+    { ...row, spacing_m: 1 },
+  ])
+    expect(accepts([wrong]), JSON.stringify(wrong)).toBe(false);
+  expect(accepts([row, row])).toBe(false);
+  expect(source.title).toBeTruthy();
+});
+
+it('sends the browser what it draws from, without the sources', () => {
+  const { source: _source, ...drawn } = row;
+  const life = RuntimeCityLifeSchema.parse({ source: 'Illustrative', stalls: [row] });
+  expect(life?.stalls).toEqual([drawn]);
+  expect(RuntimeCityLifeSchema.parse({ source: 'Illustrative' })?.stalls).toBeUndefined();
+});

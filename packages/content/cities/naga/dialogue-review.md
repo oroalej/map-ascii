@@ -139,3 +139,7 @@ The owner chose six improvements: longer talks, people who answer each other, li
 - Also not confirmed: "uring" (charcoal), "maasgad" (salty), "natok" (coconut milk), "gamgam" (bird), "orog na" (especially), "tig-init" (hot season), "inulakitan" (caught it from you), "tukdoan" (teach), "ipapabakal" (will sell), "tinubigan" (watered).
 - "Daa" is what others say, "daw" is only for wondering or for asking gently.
 - The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.
+
+## Vendors and their tarps (2026-12-24)
+
+Eleven short lines for vendors who pull a tarp over their stall in the rain (`tarp`) or fold it away (`cleared`) were added to [mood-words.json](mood-words.json). They are original and fictional and follow the rules above ("nguna", "bakal", "tinda"). "Trapal" is the same word in both languages. Nobody who speaks Naga's Bikol has read them. Least certain: "Kapot nin marhay" (hold on tight) and "Mayo na nin uran".

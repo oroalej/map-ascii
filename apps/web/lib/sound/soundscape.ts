@@ -14,6 +14,7 @@ import { Flights } from './flights';
 import { Mass } from './mass';
 import { Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
+import { Tarps } from './tarps';
 import { Vendors } from './vendors';
 import { Walkers } from './walkers';
 import { Bats, Cues, Frogs, Hush, Swarms, type Cry } from './wild';
@@ -230,6 +231,7 @@ export function startSoundscape(
   const flights = new Flights();
   const flasher = new Flasher();
   const vendors = new Vendors();
+  const tarps = new Tarps();
   const thunder = new Thunder();
   const bats = new Bats();
   const swarms = new Swarms();
@@ -330,6 +332,8 @@ export function startSoundscape(
       player.play('flasher', level, delay, 1, take);
     for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
       say(sound, level, who);
+    for (const { name, level, rate } of tarps.step(s, now / 1000, TICK_MS / 1000))
+      player.play(name, { ...level, gain: level.gain * SHOT_GAIN[name] }, 0, rate);
     // Whoever looks away before it comes doesn't hear it later.
     for (const { name, level, delay, rate, take } of thunder.step(s))
       player.play(

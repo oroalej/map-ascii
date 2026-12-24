@@ -44,6 +44,7 @@ import type { SeasonState } from './index';
 import type { Known } from './life/simulate';
 import { fireworkShellCount } from './fireworks-layout';
 import { Paint } from './life/vehicles';
+import { TARP_SIDES } from './life/tarps';
 import { driesHow } from './life/year';
 import { CLASS_LABELS, themes, type ClassStyle, type Theme, type ThemeName } from './theme';
 
@@ -54,7 +55,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -385,6 +386,14 @@ export function legendEntries(
     const people = entries.findIndex((e) => e.id === 'life:people');
     entries.splice(people < 0 ? entries.length : people + 1, 0, vendorsEntry(theme, far));
   }
+  if (life && visibleAt('life_person', zoom) && has('tarps'))
+    entries.push({
+      id: 'info:tarps',
+      classes: [],
+      label: 'Tarps over market stalls (simulated)',
+      glyphs: far ? '###' : '|%#%|',
+      color: thing(TARP_SIDES.blue),
+    });
   if (inView?.blooms?.length)
     entries.push({
       id: 'info:blooms',

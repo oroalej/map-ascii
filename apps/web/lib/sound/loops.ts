@@ -29,6 +29,7 @@ import { ENGINE_LOOPS } from './engines';
 import { HAND_LOOPS } from './hands';
 import { PARADE_LOOPS } from './parade';
 import { PLACE_LOOPS } from './places';
+import { TARP_LOOPS } from './tarps';
 import { VEHICLE_LOOPS } from './vehicles';
 import { WATER } from './water';
 import { WING_LOOPS } from './wings';
@@ -524,4 +525,5 @@ export const LOOPS: Record<MadeLoop, Build> = {
   ...HAND_LOOPS,
   ...WING_LOOPS,
   ...DUCK_LOOPS,
+  ...TARP_LOOPS,
 };

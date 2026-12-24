@@ -20,6 +20,7 @@ import { FIGURE_HEIGHT_M, FIGURE_SIZE_M, PAINT_NONE, type PersonLook } from '../
 import { parasolsOn } from '../life/pointed';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { VisibleAgent } from '../life/simulate';
+import { TARP_SIDES, type TarpLook } from '../life/tarps';
 import { lookOf } from '../life/vehicle-plans';
 import {
   isPeddlerCart,
@@ -85,6 +86,7 @@ import {
   type Worn,
 } from './stamps';
 import { marksDrawn } from './streets';
+import { tarpDraw } from './tarps';
 
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
@@ -577,6 +579,9 @@ const IDLE = {
 };
 /** Which of them has a hand to their head. */
 const HOLDS_ON = 3;
+/** And in which they reach out with both arms, one and then the other, and how often a second. */
+const HAULS = [4, 5] as const,
+  HAUL_RATE = 3;
 /**
  * A hat on the wind: how far ahead of whoever runs after it it gets, m and at least so many
  * characters, how many times it hops on its way, and how high, characters.
@@ -604,6 +609,7 @@ const TALL = {
   /** Up over a cart, and in a hand. */
   parasol: 2,
   hand: 1,
+  tarp: 2.2,
   flutters: 0.5,
 } as const;
 /** What a step goes back and forth with: hands that clap, wave or fan. */
@@ -910,6 +916,8 @@ function layOut(
   let eyes: string | undefined;
   /** What whoever fishes from a boat does (`VisibleAgent.fishes`). */
   let fishes: number | undefined;
+  /** A vendor's arms, one step and the other, while they are at their tarp. */
+  let hauls: number | undefined;
   /**
    * One drawn by hand, turned the way it heads, or as `turn` says; `step` picks among its steps, and
    * `worn` (`WORN`) goes over it.
@@ -1034,7 +1042,8 @@ function layOut(
     else if (braced) {
       drawn = child ? 'child-idle' : 'idle';
       step = load ? 0 : HOLDS_ON;
-    } else if (!aboard && (pose || crowd || waits)) {
+    } else if (hauls !== undefined) [drawn, step] = ['idle', HAULS[hauls]!];
+    else if (!aboard && (pose || crowd || waits)) {
       drawn = child ? 'child-idle' : 'idle';
       step = actOf(who, time, crowd ? IDLE.crowd : IDLE[pose ?? 'alone']);
       if (load) step = step > 2 ? 0 : step;
@@ -1095,9 +1104,45 @@ function layOut(
       hatAt = agent.hat?.of === i ? agent.hat.at : undefined;
       braced = agent.brace;
       fishes = agent.fishes;
+      if (beside && agent.tarp && agent.tarp.open < 1 && size < 3) {
+        hauls = beat(agent, HAUL_RATE) & 1;
+        // To the street and its goods.
+        aside = -2 * Math.sign(look.lateral);
+      }
       person(look, px, py, whoIs(agent, look, i), rest, agent.stroke, false, handOf(agent));
     });
-    hatAt = braced = fishes = undefined;
+    hatAt = braced = fishes = hauls = undefined;
+  };
+
+  /** What is over a stall in the rain, and its vendor under it. */
+  const tarp = (agent: VisibleAgent, look: TarpLook, x: number, y: number, over: boolean) => {
+    const { strength = 0 } = frame.weather.wind ?? {};
+    const id = idOf(agent);
+    const side = Math.sign(agent.people?.[0]?.lateral ?? 0) || 1;
+    const sheet = tarpDraw(
+      look,
+      size,
+      [rx * side, ry * side],
+      STALL_ROOM[size]!,
+      box[1] / box[0],
+      time
+        ? {
+            ripple: time * (0.35 + 0.8 * Math.min(1, strength)) + ownOf(id, 31),
+            wind: strength,
+            // Now and then what has gathered on it is pushed off from below.
+            gush: whim(agent, 1.4) < 0.07,
+            night: frame.daylight < 0.4,
+          }
+        : { night: frame.daylight < 0.4 },
+    );
+    const { blue, orange, blueUp } = TARP_SIDES;
+    const [top, under] = ownOf(id, 32) < blueUp ? [blue, orange] : [orange, blue];
+    body = true;
+    riding = over;
+    const { off, length, depth } = sheet;
+    casting = { height: TALL.thin, up: TALL.tarp, length: length * wide, width: depth * wide };
+    add(sheet.key, sheet.draw, x + off[0] * box[0], y + off[1] * box[0], top, under, SPRAY.color);
+    body = riding = false;
   };
 
   /** What is drawn from figures of its own, from the lowest to the top. */
@@ -1415,7 +1460,7 @@ function layOut(
       let [step, crown] = [0, HAIR];
       if (name === 'cart') {
         const stock = Math.floor(own * 4);
-        step = agent.covered ? 8 : stock * 2 + (beat(agent, RATES.cart) & 1);
+        step = stock * 2 + (beat(agent, RATES.cart) & 1);
         crown = STOCKS[stock]!;
       }
       const grazes = name === 'carabao' && (!time || restOf(agent, time) > HALT);
@@ -1663,7 +1708,9 @@ function layOut(
       const alarm = agent.parked && size <= LAMPED && lamps?.kind === 'hazard' && lamps.on;
       // It finds its room as if its lamps were off, or it and its neighbors would move each time they
       // go on; and then they shine over all of them.
-      craft(alarm ? { ...agent, lamps: undefined } : agent, vehicle, x, y);
+      // All of a stall is under its tarp, once that is out.
+      if (agent.tarp?.open !== 1)
+        craft(alarm ? { ...agent, lamps: undefined } : agent, vehicle, x, y);
       if (alarm && count > before) {
         flags = terrain | Flag.bare;
         alarmed = true;
@@ -1678,6 +1725,7 @@ function layOut(
         spray(agent, vehicle, x, y, agent.speed);
         flags = terrain;
       }
+      if (agent.tarp) tarp(agent, agent.tarp, x, y, count > before);
       if (agent.people) people(agent, x, y, true);
       return;
     }

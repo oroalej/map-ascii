@@ -69,6 +69,7 @@ export const LOOP_NAMES = [
   'kite',
   'flock',
   'gabble',
+  'tarpRain',
 ] as const;
 export const SHOT_NAMES = [
   'bell',
@@ -182,6 +183,8 @@ export const SHOT_NAMES = [
   'sickle',
   'quacks',
   'sweep',
+  'tarpPull',
+  'tarpFlap',
 ] as const;
 
 export type MadeLoop = (typeof LOOP_NAMES)[number];

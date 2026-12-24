@@ -79,7 +79,7 @@ import { showerOver, showersIn, type Cloudburst } from './cloudburst';
 import { Dazzle, type LifeLight } from './dazzle';
 import { Drenched } from './drenched';
 import { Thunder, THUNDER, thunderstruck } from './thunder';
-import type { EmojiSubject, EmojiMood } from '@atlas/shared';
+import type { EmojiSubject, EmojiMood, StallRow } from '@atlas/shared';
 import {
   EMOJI,
   EmojiObserver,
@@ -147,6 +147,7 @@ import {
   tileToLngLat,
 } from '../raster/tile-space';
 import type { TileId } from '../tiles';
+import { speaksUp, type Tarp, type TarpLook } from './tarps';
 import {
   activityLevels,
   type Activity,
@@ -218,6 +219,7 @@ import {
   underUmbrella,
   UMBRELLA_MOTION,
   usableLines,
+  STALL_ROWS,
   VENDORS,
   COMMERCE,
   boatWake,
@@ -910,6 +912,10 @@ const GROUP_SLOTS: readonly (readonly [number, number])[] = [
  */
 export type Stall = {
   covered?: boolean;
+  /** What its vendor does about the rain (life/tarps.ts); none before the first of it. */
+  tarp?: Tarp;
+  /** When it is open, minutes of the day; without them it keeps a shop's hours. */
+  hours?: readonly [number, number];
   open?: boolean;
   x: number;
   y: number;
@@ -2028,6 +2034,8 @@ export class TileLife {
     momentOptions?: MomentOptions,
     private readonly forageMode: ForageMode = 'standalone',
     emojiOptions?: TileEmojiOptions,
+    /** Streets that are lined with stalls (the pack's `life.stalls`). */
+    private readonly stallRows: readonly StallRow[] = [],
   ) {
     this.perMeter = 1 / metersPerUnit(tile);
     this.rng = random(seed);
@@ -2155,6 +2163,7 @@ export class TileLife {
       line = end;
     }
     yield* this.spawnStalls();
+    yield* this.spawnStallRows();
     yield* this.spawnGatherers();
     yield* this.spawnFlocks();
     this.scenes = new LocalScenes(
@@ -4367,6 +4376,55 @@ export class TileLife {
         ) {
           this.placeInDistrict(stall);
           this.stalls.push(stall);
+        }
+      }
+    }
+  }
+
+  /**
+   * The stalls that line a street on both sides, just off its curbs, with their goods to the street
+   * and the vendor behind them. Each row has a stream of its own: nobody else changes for it.
+   */
+  private *spawnStallRows(): Generator<void, void, void> {
+    const { geo, perMeter } = this;
+    const paints = VEHICLES.cart.paints;
+    for (const row of this.stallRows) {
+      const rng = random(this.routingSeed ^ hashString(row.id));
+      const roads = new Set(row.roads.map(hashString));
+      const hours = [row.hours.from * 60, row.hours.to * 60] as const;
+      const spacing = row.spacing_m * perMeter;
+      const pick = <T>(among: readonly T[]) => among[Math.floor(rng() * among.length)]!;
+      for (const side of [1, -1] as const) {
+        /** How far on along the road the next one stands: it goes on over the road's next piece. */
+        let ahead = rng() * spacing;
+        for (let line = 0; line < geo.kinds.length; line++) {
+          if (!roads.has(geo.lineIds?.[line] ?? -1) || geo.navigationOnly?.[line]) continue;
+          const length = this.along[this.last(line)]!;
+          for (; ahead < length; ahead += spacing * (0.9 + 0.2 * rng())) {
+            if (this.stalls.length >= STALL_ROWS.maxPerTile) return;
+            yield;
+            const p = this.pointAt(line, ahead);
+            const out = (geo.widths[line]! / 2 + STALL_ROWS.curb) * perMeter * side;
+            const stall: Stall = {
+              x: p.x - p.hy * out,
+              y: p.y + p.hx * out,
+              hx: p.hx,
+              hy: p.hy,
+              side,
+              paint: pick(paints),
+              shirt: pick(SHIRT_PAINTS),
+              rank: STALL_ROWS.rank * rng(),
+              district: 'city',
+              hours,
+            };
+            if (
+              inTile(stall) &&
+              this.roadTerrain.access.allows(this.groundBodies(stall), false) &&
+              this.stalls.every((s) => Math.hypot(s.x - stall.x, s.y - stall.y) > 0.8 * spacing)
+            )
+              this.stalls.push(stall);
+          }
+          ahead -= length;
         }
       }
     }
@@ -7706,6 +7764,14 @@ export class TileLife {
     const momentView = pass?.momentView;
     for (const m of this.scenes.cursorAdmissions)
       this.pointerEvents.push({ owner: m, mood: 'relaxed' });
+    for (const stall of this.scenes.tarpsMoved)
+      if (speaksUp(stall.rank, stall.tarp!.out))
+        this.requestEmoji(
+          stall,
+          'person',
+          stall.tarp!.out ? 'tarp' : 'cleared',
+          env?.emojiTime?.clock ?? clock,
+        );
     this.momentHost.step(
       dt,
       momentView?.zoom ?? (!shows || shows('person') ? MOMENTS.zoom : 0),
@@ -10621,6 +10687,8 @@ export type VisibleAgent = {
   fieldLabel?: string;
   /** Out only for the season, as whom its legend names: at the graves, at Mass, or at a stall. */
   season?: 'visitors' | 'congregations' | 'stalls';
+  /** A stall's tarp, while any of it is out. */
+  tarp?: TarpLook;
   /** What the legend lists it as, instead of by its kind (in-view.ts); the main thread's own only. */
   known?: Known;
 };
@@ -12199,6 +12267,7 @@ export class LifeWorld {
       this.momentOptions,
       'world',
       this.emojiOptions,
+      this.stallRows,
     ).prepare();
     if (this.emergencyRouter) life.emergencyRouter = this.emergencyRouter;
     if (this.profiler) {
@@ -12391,6 +12460,11 @@ export class LifeWorld {
   setRoutes(routes: RuntimeRoutes | undefined) {
     this.routeCalls = routes && new RouteCalls(routes);
   }
+  private stallRows: readonly StallRow[] = [];
+  /** Which streets are lined with stalls; before the tiles come, which get theirs as they are made. */
+  setStallRows(rows: readonly StallRow[] = []) {
+    this.stallRows = rows;
+  }
   private get emojiOptions(): TileEmojiOptions {
     return {
       memory: this.emojiMemory,
@@ -12575,6 +12649,7 @@ export class LifeWorld {
               this.momentOptions,
               'world',
               this.emojiOptions,
+              this.stallRows,
             );
           this.retired.delete(key);
           if (this.emergencyRouter) fresh.emergencyRouter = this.emergencyRouter;
@@ -16051,6 +16126,9 @@ export class LifeWorld {
             side: tileToLngLat(tile, { x: s.x - s.hy * perMeter, y: s.y + s.hx * perMeter }),
             vehicle: 'cart',
             covered: s.covered,
+            ...(s.tarp?.open && {
+              tarp: { open: s.tarp.open, ...(!s.tarp.out && { folds: true }) },
+            }),
             paint: s.paint,
             flap: 0,
             ...(life.seasonalStalls.includes(s) && { season: 'stalls' }),

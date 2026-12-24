@@ -14,6 +14,7 @@ export * from './life-sites';
 export * from './rhythm';
 export * from './peddlers';
 export * from './routes';
+export * from './stall-rows';
 export * from './traits';
 export * from './seasons';
 export * from './carnival';

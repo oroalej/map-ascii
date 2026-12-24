@@ -41,6 +41,7 @@ type Heard = LoopName | ShotName;
 /** Gains that make the sounds equally loud to the ear, then set how far each stands out. */
 const LOOP_GAIN: Record<LoopName, number> = {
   rain: 0.55,
+  tarpRain: 0.22,
   wind: 0.6,
   gale: 0.42,
   leaves: 0.6,
@@ -194,6 +195,8 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   mrr: 0.14,
   shout: 0.2,
   scoop: 0.12,
+  tarpPull: 0.3,
+  tarpFlap: 0.17,
   mm: 0.08,
   crack: 0.07,
   // The wild ones are soft (wild.ts), and nobody is softer than a bat, unless it is shooed.
@@ -408,6 +411,7 @@ function listen(
     if (vehicle === 'hand-tractor') hear('motorboat');
     // A carabao by itself is nobody to talk to.
     if (vehicle === 'carabao' && !agent.people) return;
+    if (agent.tarp && !agent.tarp.folds) hear('tarpRain', agent.tarp.open);
     const people = agent.people?.length ?? 1;
     if (agent.event) {
       hear('throng', people * THRONG);

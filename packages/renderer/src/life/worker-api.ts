@@ -11,7 +11,7 @@ import type {
   FlywayConfig,
   PeddlerConfig,
 } from '@atlas/shared';
-import type { DialogueChoice, GreetingPeriods, RuntimeRoutes } from '@atlas/shared';
+import type { DialogueChoice, GreetingPeriods, RuntimeRoutes, StallRow } from '@atlas/shared';
 import { FrameProfiler, type ProfileSample } from '../profile';
 import { placeGrid, metersPerCssPx } from '../grid';
 import { gustOverMap, type CarriedGusts } from './gusts';
@@ -109,6 +109,7 @@ export type LifeInit = {
   dialogue?: readonly DialogueChoice[];
   periods?: Readonly<GreetingPeriods>;
   routes?: RuntimeRoutes;
+  stallRows?: readonly StallRow[];
   traffic?: TrafficMix;
   processions: readonly ProcessionRoute[];
   profiling?: boolean;
@@ -127,6 +128,7 @@ export function configureLifeWorld(
     | 'seasons'
     | 'shopSchedule'
     | 'routes'
+    | 'stallRows'
     | 'folklore'
     | 'emergencyConfig'
     | 'emergency'
@@ -139,6 +141,7 @@ export function configureLifeWorld(
   world.setProcessions(options.processions);
   world.setShopSchedule(options.shopSchedule);
   world.setRoutes(options.routes);
+  world.setStallRows(options.stallRows);
   // Before the first of them comes, or they would be somewhere else a moment later.
   world.setFarmland(options.farmland);
   const stages = new LifeStages([

@@ -37,6 +37,7 @@ export function createConfiguredInlineHost(
     seasons: simulationSeasons(options.cityLife?.seasons),
     shopSchedule: options.cityLife?.schedules?.shops,
     routes: options.cityLife?.routes,
+    stallRows: options.cityLife?.stalls,
     flyways: options.cityLife?.flyways,
     farmland: options.farmland,
     peddlers: options.cityLife?.peddlers,
