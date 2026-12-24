@@ -133,7 +133,7 @@ export function siltOf(
   rises: (at: LngLat) => number | undefined,
 ): Silt {
   const { toMeters, toLngLat } = localFrame(center);
-  const meters = (line: readonly Position[]) => line.map((p) => toMeters(p) as Point);
+  const meters = (line: readonly Position[]) => line.map((p) => toMeters(p));
   const water = banks(
     features.flatMap(({ geometry, properties }) => {
       if (properties?.['natural'] !== 'water' && properties?.['waterway'] !== 'riverbank')
@@ -208,10 +208,7 @@ export function siltOf(
       const next = out.get(piece.to)?.map(wide) ?? [];
       const shore = Math.max(0, ...next.filter((half) => half > 1.5 * wide(piece)));
       const end = piece.at.at(-1)!;
-      const to = Math.max(
-        from + 1,
-        piece.at.findLastIndex((p) => apart(p, end) >= shore),
-      );
+      const to = Math.max(from + 1, piece.at.map((p) => apart(p, end) >= shore).lastIndexOf(true));
       const shown = kept(piece.at.slice(from, to + 1), piece.half.slice(from, to + 1)).map(
         (i) => from + i,
       );
