@@ -137,3 +137,31 @@ export function inTheWay(
   }
   return found;
 }
+
+export const GLARE = {
+  /** Someone on foot minds a light so near, m, that is so bright, 0-1, if they face it so much (a cosine). */
+  near: 10,
+  strength: 0.6,
+  facing: 0.5,
+  /** One of them at most every so many s; while nobody does, it is looked at again after so long. */
+  apart: [14, 30],
+  look: 0.5,
+} as const;
+
+/** Whether lamps at `x`, `y` that shine `way` are in the eyes of `other`. */
+export function inTheEyes(
+  { x, y, way: [fx, fy] }: Pick<Stander, 'x' | 'y' | 'way'>,
+  { off, spread, strength }: Pick<Headlights, 'off' | 'spread' | 'strength'>,
+  other: Pick<Stander, 'x' | 'y' | 'way'>,
+): boolean {
+  const dx = other.x - x,
+    dy = other.y - y;
+  const ahead = dx * fx + dy * fy;
+  return (
+    strength >= GLARE.strength &&
+    ahead > 0.3 &&
+    ahead < GLARE.near &&
+    Math.abs(dy * fx - dx * fy) < off + ahead * spread &&
+    other.way[0] * fx + other.way[1] * fy < -GLARE.facing
+  );
+}

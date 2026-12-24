@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi, type Mock } from 'vitest';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { GLARE } from '../life/headlights';
 import type { VisibleAgent } from '../life/simulate';
 import { optionalProgram } from '../optional-programs';
 import {
@@ -12,7 +13,7 @@ import {
 } from '../shaders/drawings/headlights';
 import { glideFragment } from '../shaders/drawings/glide';
 import type { DrawingFrame } from './frame';
-import { beamUniforms, drawHeadlights, MOST, packHeadlights } from './headlights';
+import { beamUniforms, drawHeadlights, MOST, packHeadlights, tellGlare } from './headlights';
 
 vi.mock('../gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -191,4 +192,23 @@ it('gives its shaders all they ask for', () => {
   expect(glideFragment()).toContain(beamGlsl);
   // Every character in it is one of the map's by now.
   expect(litFragment.replace(/\/\/.*/g, '')).not.toMatch(/['"`\\]/);
+});
+
+it('has someone who gets it in their eyes mind it, one now and then', () => {
+  const walker = (lng: number, on: number) =>
+    ({ kind: 'person', lng, lat: 0, flap: 0, ahead: [lng + on, 0] }) as unknown as VisibleAgent;
+  const told = (agents: VisibleAgent[], from: number, to: number) => {
+    const feel = vi.fn();
+    for (let time = from; time < to; time += 0.1) {
+      packed(agents, { time });
+      tellGlare(feel);
+    }
+    return feel.mock.calls;
+  };
+  expect(told([car(0, 0), walker(8, 1)], 0, 60)).toEqual([]);
+  const minded = told([car(0, 0), walker(8, -1), walker(8.5, -1), walker(30, -1)], 60, 360);
+  expect(minded.length).toBeGreaterThan(300 / GLARE.apart[1] - 1);
+  expect(minded.length).toBeLessThan(300 / GLARE.apart[0] + 2);
+  expect(new Set(minded.map(([at]) => (at as readonly number[])[0]))).toEqual(new Set([8, 8.5]));
+  expect(minded[0]!.slice(1)).toEqual([['dazzled'], 0.5, 1]);
 });

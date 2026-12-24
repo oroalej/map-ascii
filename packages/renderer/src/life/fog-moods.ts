@@ -1,7 +1,8 @@
 /**
- * What thick fog makes people do (SPEC.md §4 "Fog in low places"): now and then a driver who comes to
- * a crossing without lights sounds the horn before going into it, and somebody shows that they can't
- * see a thing. Never more than one of each at a time: a foggy morning is a quiet one.
+ * What it makes people do that they can't see far (SPEC.md §4 "Fog in low places"): in thick fog now
+ * and then a driver who comes to a crossing without lights sounds the horn before going into it, and
+ * somebody shows that they can't see a thing; in a downpour a driver does. Never more than one of each
+ * at a time: a foggy morning is a quiet one.
  */
 import { tileToLngLat } from '@atlas/shared';
 import { LANE } from './config';
@@ -12,8 +13,9 @@ import { blindIn, type FogLies } from './street-fog';
 import { hasTurnSignals } from './turn-signals';
 
 export const FOG_MOODS = {
-  /** From how blind on (sight.ts), 0-1. */
+  /** From how blind on (sight.ts), 0-1, in fog and in a downpour, which never blinds as much. */
   thick: 0.6,
+  pouring: 0.35,
   /** How long until the next horn, and until somebody shows what they make of it, s. */
   horns: [15, 30],
   feels: [20, 45],
@@ -30,6 +32,8 @@ const REACH = 60;
 
 type Streets = Pick<SignalStreets, 'emojiClock' | 'tiles' | 'shown'>;
 type Found = { life: TileLife; m: Mover };
+const foggyAt = (lies: FogLies | undefined, { life, m }: Found) =>
+  blindIn(lies, tileToLngLat(life.tile, m)) >= FOG_MOODS.thick;
 
 export class FogMoods {
   private horn?: number;
@@ -37,20 +41,21 @@ export class FogMoods {
   /** Counts them, for the hash that says who and when: no random stream of the simulation's. */
   private count = 0;
 
-  /** Once per step while there is fog. */
-  step(lies: FogLies, streets: Streets) {
+  /** Once per step while there is fog or a downpour. */
+  step(lies: FogLies | undefined, streets: Streets) {
     const { emojiClock: clock } = streets;
     this.horn ??= clock + this.within(FOG_MOODS.horns);
     this.feel ??= clock + this.within(FOG_MOODS.feels);
-    if (clock >= this.horn) {
-      const one = this.pick(this.crossing(streets));
+    if (lies && clock >= this.horn) {
+      const one = this.pick(this.crossing(lies, streets));
       one?.life.requestEmoji(one.m, 'driver', 'honk', clock);
       this.horn = clock + (one ? this.within(FOG_MOODS.horns) : FOG_MOODS.look);
     }
     if (clock >= this.feel) {
-      const afoot = this.draw() < FOG_MOODS.afoot;
-      const one = this.pick(afoot ? this.walking(lies, streets) : this.driving(streets));
-      one?.life.requestEmoji(one.m, afoot ? 'person' : 'driver', 'foggy', clock);
+      const afoot = lies && this.draw() < FOG_MOODS.afoot;
+      const one = this.pick(afoot ? this.walking(lies, streets) : this.driving(lies, streets));
+      const mood = one && foggyAt(lies, one) ? 'foggy' : 'rained';
+      one?.life.requestEmoji(one.m, afoot ? 'person' : 'driver', mood, clock);
       this.feel = clock + (one ? this.within(FOG_MOODS.feels) : FOG_MOODS.look);
     }
   }
@@ -59,13 +64,18 @@ export class FogMoods {
   private within = (seconds: readonly [number, number]) => between(this.draw, seconds);
   private pick = (found: readonly Found[]) => found[Math.floor(this.draw() * found.length)];
 
-  /** Drivers in thick fog who can be seen from above. */
-  private driving({ tiles, shown }: Streets, also?: (life: TileLife, m: Mover) => boolean) {
+  /** Drivers in thick fog or a downpour who can be seen from above. */
+  private driving(
+    lies: FogLies | undefined,
+    { tiles, shown }: Streets,
+    also?: (life: TileLife, m: Mover) => boolean,
+  ) {
     const found: Found[] = [];
+    const blind = lies ? FOG_MOODS.thick : FOG_MOODS.pouring;
     for (const life of tiles())
       for (const m of life.movers)
         if (
-          life.sight.of(m) >= FOG_MOODS.thick &&
+          life.sight.of(m) >= blind &&
           hasTurnSignals(m.vehicle) &&
           !m.emergency &&
           (!also || also(life, m)) &&
@@ -75,8 +85,8 @@ export class FogMoods {
     return found;
   }
   /** Those of them about to go into a crossing where no light tells anyone to wait. */
-  private crossing = (streets: Streets) =>
-    this.driving(streets, (life, m) => {
+  private crossing = (lies: FogLies, streets: Streets) =>
+    this.driving(lies, streets, (life, m) => {
       const { perMeter: pm } = life,
         v = m.v ?? 0,
         next = v > LANE.rolling * pm && life.junctionIndex.movement(m, REACH * pm);
@@ -92,12 +102,7 @@ export class FogMoods {
     const found: Found[] = [];
     for (const life of tiles())
       for (const m of life.movers)
-        if (
-          m.group &&
-          shown(life, m) &&
-          blindIn(lies, tileToLngLat(life.tile, m)) >= FOG_MOODS.thick
-        )
-          found.push({ life, m });
+        if (m.group && shown(life, m) && foggyAt(lies, { life, m })) found.push({ life, m });
     return found;
   }
 }

@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
 import {
   driversDay,
+  GLARE,
   hasHeadlights,
   headlightsOf,
   HEADLIGHTS,
   IN_WAY,
+  inTheEyes,
   inTheWay,
   type Stander,
 } from './headlights';
@@ -116,4 +118,20 @@ it('keeps to the nearest few, nearest first', () => {
   const found = inTheWay(east, light, crowd);
   expect(found).toHaveLength(IN_WAY);
   expect(found.map(([from]) => Math.round(from - 0.35))).toEqual([3, 6, 9, 12]);
+});
+
+it('is in the eyes of whoever faces it, near and in the beam', () => {
+  const lamps = { x: 0, y: 0, way: [1, 0] } as const;
+  const light = headlightsOf(vehicle('car'), 0, 0, 0)!;
+  const minds = (x: number, y: number, way: Stander['way'] = [-1, 0], strength = 1) =>
+    inTheEyes(lamps, { ...light, strength }, { x, y, way });
+  expect(minds(6, 0)).toBe(true);
+  expect(minds(6, 1.5, [-0.8, 0.6])).toBe(true);
+  // With their back to it, across it, beside it, behind it, too far off, and at dusk.
+  expect(minds(6, 0, [1, 0])).toBe(false);
+  expect(minds(6, 0, [0, 1])).toBe(false);
+  expect(minds(6, 4)).toBe(false);
+  expect(minds(-6, 0)).toBe(false);
+  expect(minds(GLARE.near + 1, 0)).toBe(false);
+  expect(minds(6, 0, [-1, 0], GLARE.strength / 2)).toBe(false);
 });

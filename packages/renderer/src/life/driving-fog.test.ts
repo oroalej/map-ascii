@@ -224,6 +224,22 @@ it('shows that horn to the visitor, and none in clear air', () => {
   expect(heard()).not.toContain('honk');
 });
 
+it('has a driver mind a downpour, and sound no horn for it', () => {
+  const { life } = crossing();
+  const asked = vi.spyOn(life, 'requestEmoji').mockImplementation(() => {});
+  const moods = (downpour: number) => {
+    asked.mockClear();
+    life.sight.step(life, { downpour }, 10);
+    const rainy = new FogMoods();
+    for (let clock = 0; clock < 300; clock += 0.1)
+      rainy.step(undefined, { emojiClock: clock, tiles: () => [life], shown: () => true });
+    return asked.mock.calls.map(([, subject, mood]) => `${subject} ${mood}`);
+  };
+  expect(new Set(moods(1))).toEqual(new Set(['driver rained']));
+  expect(moods(1).length).toBeLessThan(300 / FOG_MOODS.feels[0] + 1);
+  expect(moods(0.65)).toEqual([]);
+});
+
 it('drives in a downpour as if half blind, and in plain rain as it always did', () => {
   const run = (downpour?: number) => {
     const life = quiet(driveRoad());

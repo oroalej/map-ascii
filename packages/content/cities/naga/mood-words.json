@@ -1370,6 +1370,69 @@
       ]
     },
     {
+      "moods": ["dazzled"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Ay, an mata ko!",
+          "en": "Ow, my eyes!",
+          "fil": "Aray, ang mata ko!"
+        },
+        {
+          "bcl": "Kaliwanag!",
+          "en": "So bright!",
+          "fil": "Ang liwanag!"
+        },
+        {
+          "bcl": "Dim, boss! Dim!",
+          "en": "Dim them, boss! Dim!",
+          "fil": "Dim, boss! Dim!"
+        },
+        {
+          "bcl": "Dai ako makahiling!",
+          "en": "I can't see!",
+          "fil": "Wala akong makita!"
+        },
+        {
+          "bcl": "Siisay iyan?",
+          "en": "Who's that?",
+          "fil": "Sino 'yan?"
+        },
+        {
+          "bcl": "Garo artista ako!",
+          "en": "Like I'm a movie star!",
+          "fil": "Para akong artista!"
+        },
+        {
+          "bcl": "An ilaw mo, boss!",
+          "en": "Your lights, boss!",
+          "fil": "Ang ilaw mo, boss!"
+        },
+        {
+          "bcl": "Garo aldaw!",
+          "en": "Like the sun!",
+          "fil": "Parang araw!"
+        }
+      ]
+    },
+    {
+      "moods": ["dazzled"],
+      "subjects": ["person"],
+      "figure": "child",
+      "lines": [
+        {
+          "bcl": "Wow, spotlight!",
+          "en": "Wow, a spotlight!",
+          "fil": "Wow, spotlight!"
+        },
+        {
+          "bcl": "Hilinga, an anino ko!",
+          "en": "Look, my shadow!",
+          "fil": "Tingnan mo, ang anino ko!"
+        }
+      ]
+    },
+    {
       "moods": ["lit"],
       "subjects": ["person"],
       "lines": [
@@ -3906,6 +3969,53 @@
           "bcl": "Matutunaw na an byahe!",
           "en": "This trip is melting!",
           "fil": "Matutunaw na ang biyahe!"
+        }
+      ]
+    },
+    {
+      "moods": ["rained"],
+      "subjects": ["driver"],
+      "rides": ["car", "tricycle", "jeepney", "bus", "truck"],
+      "lines": [
+        {
+          "bcl": "Kakusog kan uran!",
+          "en": "The rain's so hard!",
+          "fil": "Ang lakas ng ulan!"
+        },
+        {
+          "bcl": "Luway-luway sana!",
+          "en": "Nice and slow!",
+          "fil": "Dahan-dahan lang!"
+        },
+        {
+          "bcl": "Mahalnas an tinampo!",
+          "en": "The road's slippery!",
+          "fil": "Madulas ang kalsada!"
+        },
+        {
+          "bcl": "Dai ako makahiling!",
+          "en": "I can't see!",
+          "fil": "Wala akong makita!"
+        },
+        {
+          "bcl": "Kusogan mo, wiper!",
+          "en": "Harder, wiper!",
+          "fil": "Lakasan mo, wiper!"
+        },
+        {
+          "bcl": "Ilaw, boss! Ilaw!",
+          "en": "Lights, boss! Lights!",
+          "fil": "Ilaw, boss! Ilaw!"
+        },
+        {
+          "bcl": "Distansya, boss!",
+          "en": "Keep your distance, boss!",
+          "fil": "Distansya, boss!"
+        },
+        {
+          "bcl": "Garo salog an tinampo!",
+          "en": "The road's like a river!",
+          "fil": "Parang ilog ang kalsada!"
         }
       ]
     },

@@ -180,6 +180,7 @@ vi.mock('./drawings', () => ({
   drawGround: vi.fn(),
   drawMoving: vi.fn(),
   tellSplashes: vi.fn(),
+  tellGlare: vi.fn(),
   beamUniforms: vi.fn(),
 }));
 // Without a program for them, as while they compile: a case that has one draws the streets' strips.

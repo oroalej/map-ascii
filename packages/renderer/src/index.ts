@@ -4160,6 +4160,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 cue: (cue) => emit('cue', cue),
                 feel: feelAt,
               });
+              drawings!.tellGlare(feelAt);
               if (playing) scenes!.drawScene(gl, programs!, targets!, all, playing, reducedMotion);
             },
             ...(playing && !reducedMotion && { shake: scenes!.shakeOf(playing.of, playing.time) }),

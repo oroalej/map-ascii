@@ -5,17 +5,21 @@
  * short cone that shows by day too. Over the light of the cells' own beams (life/lights.ts), which
  * is all there is from afar. Without a beam there is no program and no target.
  */
+import type { EmojiMood } from '@atlas/shared';
 import { characterMeters, ramp } from '../characters';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import {
   driversDay,
+  GLARE,
   hasHeadlights,
   headlightsOf,
   IN_WAY,
+  inTheEyes,
   inTheWay,
   type Headlights,
   type Stander,
 } from '../life/headlights';
+import { between, sample } from '../life/random';
 import type { VisibleAgent } from '../life/simulate';
 import { blindIn } from '../life/street-fog';
 import { VEHICLES } from '../life/vehicles';
@@ -43,6 +47,21 @@ const sizeOf = ({ kind, vehicle, people }: VisibleAgent): Stander['half'] | unde
   return kind === 'dog' || kind === 'cat' ? [0.4, 0.3] : undefined;
 };
 
+/** Where someone has a light in their eyes that nobody has been told of yet, and when it is looked at again, s. */
+const glare = { at: undefined as readonly [number, number] | undefined, due: -Infinity, count: 0 };
+/** Lets whoever has just had one in their eyes mind it, one now and then. */
+export function tellGlare(
+  feel: (
+    at: readonly [number, number],
+    moods: readonly EmojiMood[],
+    reach: number,
+    cap: number,
+  ) => void,
+) {
+  if (glare.at) feel(glare.at, ['dazzled'], 0.5, 1);
+  glare.at = undefined;
+}
+
 /** Packs the frame's beams into `out`; returns how many. Places are m from the canvas's corner. */
 export function packHeadlights(out: Float32Array, frame: DrawingFrame): number {
   const { view, grid, placement, metersPerPx, daylight, weather, focused, agents } = frame;
@@ -58,6 +77,9 @@ export function packHeadlights(out: Float32Array, frame: DrawingFrame): number {
   };
   const [wide, tall] = [view.width * metersPerPx, view.height * metersPerPx];
   const standing: Stander[] = [];
+  const looks = frame.time >= glare.due || frame.time < glare.due - GLARE.apart[1];
+  const afoot: { at: Stander; place: readonly [number, number] }[] = [],
+    minding: typeof afoot = [];
   const beams: { at: Stander; light: Headlights; off: number }[] = [];
   for (const agent of agents) {
     const half = sizeOf(agent);
@@ -72,6 +94,8 @@ export function packHeadlights(out: Float32Array, frame: DrawingFrame): number {
     }
     const at = { x, y, half, way };
     standing.push(at);
+    if (looks && agent.kind === 'person' && !agent.vehicle && agent.ahead)
+      afoot.push({ at, place: [agent.lng, agent.lat] });
     if (!hasHeadlights(agent)) continue;
     const light = headlightsOf(agent, lampDay, daylight, blindIn(fogLies, [agent.lng, agent.lat]));
     if (light) beams.push({ at, light, off: Math.hypot(x - wide / 2, y - tall / 2) });
@@ -89,7 +113,13 @@ export function packHeadlights(out: Float32Array, frame: DrawingFrame): number {
     out.set([light.off, light.reach, light.spread, light.strength * (1 - near)], from + 4);
     out.set([light.cone, light.fog * (1 - near), light.tail * (1 - near), 2 * half[0]], from + 8);
     inTheWay(front, light, standing).forEach((one, k) => out.set(one, from + 12 + 4 * k));
+    for (const one of afoot) if (inTheEyes(front, light, one.at)) minding.push(one);
   });
+  if (looks) {
+    const draw = () => sample(glare.count++, 0, 59);
+    glare.at = minding[Math.floor(draw() * minding.length)]?.place;
+    glare.due = frame.time + (glare.at ? between(draw, GLARE.apart) : GLARE.look);
+  }
   return beams.length;
 }
 

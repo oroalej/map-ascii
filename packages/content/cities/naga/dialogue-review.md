@@ -140,11 +140,13 @@ The owner chose six improvements: longer talks, people who answer each other, li
 - "Daa" is what others say, "daw" is only for wondering or for asking gently.
 - The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.
 
-## Fog and streetlights (2026-12-24)
+## Fog, streetlights, headlights and hard rain (2026-12-24)
 
 Two new moods got words: `foggy` (10 lines for people, 9 for drivers) and `lit`, for whoever sees a streetlight come on (10 lines, and 2 for children). Three entries talk about the lamps: `chat-time-lamps-on`, `chat-time-lamps-who` and `chat-time-lamps-home`. They are only said from 18:00 to 18:30 in September to March, when it is dark enough by then for every lamp to be on.
+
+On 2026-12-25 `dazzled` was added, for whoever gets headlights in their eyes (8 lines, and 2 for children), and 8 lines for drivers under a roof who can hardly see in a downpour (`rained`; motorcycles and bicycles had their own).
 
 - All of it is original and fictional. **No native speaker has reviewed it.**
 - There is no conversation about fog, because no condition says that there is any.
 - "Fog" is a loan: we could not confirm a Bikol word. "Dampog" and "alopoop" are the ones to ask a Naga speaker about.
-- Also not confirmed: "mahibog/kahibog" (thick) said of fog, "panganuron" (cloud), "maliwanag" (bright), "Distansya, boss!" and "nagbubukas kan mga ilaw" (turns on the lights).
+- Also not confirmed: "mahibog/kahibog" (thick) said of fog, "panganuron" (cloud), "maliwanag" (bright), "Distansya, boss!", "nagbubukas kan mga ilaw" (turns on the lights), "Kaliwanag!" (so bright), "anino" (shadow) and "Kusogan mo" said to a wiper. The word for being dazzled ("silaw"?) is left out, as we could not confirm it.
