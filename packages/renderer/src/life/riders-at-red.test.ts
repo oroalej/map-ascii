@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FILTER } from './config';
+import { OvertakingMoods } from './overtaking-moods';
 import type { Mover } from './simulate';
 import { riderQueue, type Queued, type Street } from './testing/rider-queue';
 
@@ -39,7 +40,12 @@ function wait(street: Street, queue: readonly Queued[], after = 4) {
 
 describe('riders at a red light', () => {
   it('slip between two rows to the front, two abreast, and are off first', () => {
+    const front = vi.spyOn(OvertakingMoods.prototype, 'front');
     const { riders, over, before } = wait({ width: 8, oneway: true }, standing(2, 2));
+    // Each of them, and a driver beside it, may have something to say about that.
+    expect(new Set(front.mock.calls.map(([m]) => m))).toEqual(new Set(riders));
+    for (const [, passed] of front.mock.calls) expect(passed?.vehicle).toBe('car');
+    front.mockRestore();
     for (const back of before) {
       // Past the line and the noses of the cars, but not in the junction.
       expect(back).toBeLessThan(-1);

@@ -7863,6 +7863,9 @@ export class TileLife {
         state = { ...state, queueSpeed: velocity };
         m.maneuver = state;
       }
+      // Before a red light it is as far as it gets.
+      if (refresh && state.front !== undefined && (m.v ?? 0) < DRIVER.standing * this.perMeter)
+        this.overtakes.front(m, queue);
       const transit = this.scenes.services.get(m)?.site;
       const request =
         state.returning ||

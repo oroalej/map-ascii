@@ -45,6 +45,8 @@ export const UNLIT = {
 const OVER = 0.25;
 /** Slower than this, m/s, someone stands. */
 const STANDS = 0.1;
+/** Who has stood at a blinking amber for so long, s, is letting others go first. */
+const YIELDS = 0.6;
 const TAG = {
   pause: 0x51d3a1,
   along: 0x51d3a2,
@@ -108,7 +110,14 @@ export class UnlitJunctions {
     }
     // Whoever is first at each line takes turns, and nobody behind them books theirs.
     if (!atLine) return true;
-    if (dark === undefined) return false;
+    if (dark === undefined) {
+      if (
+        (m.v ?? 0) < STANDS * life.perMeter &&
+        life.junctionTable.waited(m, movement.key) > YIELDS
+      )
+        life.overtakes.yields(m);
+      return false;
+    }
     const turns = this.at(dark, movement.key);
     if (clock - turns.busy < OVER && turns.count) {
       return !(

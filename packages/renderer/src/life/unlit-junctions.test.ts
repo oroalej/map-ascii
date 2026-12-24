@@ -77,5 +77,7 @@ describe('a junction whose lights tell nobody who goes', () => {
     expect(through).toBeGreaterThanOrEqual(6);
     expect(moods).not.toContain('honk');
     expect(moods).not.toContain('confused');
+    // Somebody waves another on.
+    expect(moods).toContain('wave');
   });
 });
