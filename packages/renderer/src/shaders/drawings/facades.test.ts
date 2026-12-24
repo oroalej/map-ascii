@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { LETTERS } from '../ascii';
-import { BAYS, facadeFragment, SIGNS } from './facades';
+import { BAYS, facadeFragment, POSTERS, SIGNS } from './facades';
 
 const shader = facadeFragment();
 /** An array of the shader's, its numbers in order. */
@@ -16,7 +16,7 @@ it('draws every bay as it is written, five characters to a row and five bits to 
   const bricks = read('BRICKS');
   expect(bricks.length / 3).toBeLessThanOrEqual(32);
   // What isn't drawn with the character it is written with.
-  const meant: Record<string, string> = { $: '#', _: '-', '~': '=', '{': '|', A: '^', '(': '|', ')': '|', D: '#', '.': ':', '>': '=', '&': '%' }; // prettier-ignore
+  const meant: Record<string, string> = { $: '#', _: '-', '~': '=', '{': '|', A: '^', '(': '|', ')': '|', D: '#', '.': ':', '>': '=', '&': '%', '!': '|', ';': 'o', m: '8' }; // prettier-ignore
   words.forEach((word, i) => {
     const shown = Array.from({ length: 5 }, (_, k) => LETTERS[bricks[((word >> (5 * k)) & 31) * 3]!]); // prettier-ignore
     expect(shown.join('')).toBe([...drawn[i]!].map((of) => meant[of] ?? of).join(''));
@@ -33,6 +33,7 @@ it('has wall and opening in every bay, and stands doors and shops in bays of the
     ['gate', 'block'],
     ['balcony', 'block'],
     ['shut', 'shop'],
+    ['stairs', 'block'],
   ] as const)
     expect(BAYS[one].slice(0, 2)).toEqual(BAYS[other].slice(0, 2));
   // The third row is the one a storey of one character shows.
@@ -54,10 +55,11 @@ it('has wall and opening in every bay, and stands doors and shops in bays of the
 it('writes whole words on the boards of shops, eight to a trade and the shortest first', () => {
   const letters = read('LETTERS').map((of) => LETTERS[of]);
   expect(letters.join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
-  const words = read('SIGNS').map((word) =>
-    [0, 1, 2, 3, 4, 5].map((k) => letters[((word >> (5 * k)) & 31) - 1] ?? '').join(''),
-  );
+  const wordOf = (word: number) =>
+    [0, 1, 2, 3, 4, 5].map((k) => letters[((word >> (5 * k)) & 31) - 1] ?? '').join('');
+  const words = read('SIGNS').map(wordOf);
   expect(words).toEqual(SIGNS.flat());
+  expect(read('POSTERS').map(wordOf)).toEqual(POSTERS);
   for (const [first, ...others] of SIGNS) {
     expect(others).toHaveLength(7);
     expect(first.length).toBeLessThanOrEqual(4);

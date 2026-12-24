@@ -163,7 +163,7 @@ it('draws the walls that lean into view tile by tile, over the roofs and under t
   const drawn = (over: object) => {
     vi.clearAllMocks();
     drawRoofs(gl, programs([...BOTH, ...names]), targets, { ...frame(20, 0.5), ...over });
-    return useProgram.mock.calls.flat();
+    return useProgram.mock.calls.flat() as unknown[];
   };
   expect(drawn({ tilt })).toEqual(BOTH);
   expect(drawn({ tilt, shown: 'shown', facades, indexOf: () => 5 })).toEqual(names);

@@ -65,7 +65,7 @@
       "source": {
         "title": "Peñafrancia Basilica, The Old Churches",
         "url": "https://theoldchurches.com/?p=1028",
-        "note": "\"Color palette of white, canary yellow, and green (for its roof)\", with arches all over. The shades are ours."
+        "note": "\"Color palette of white, canary yellow, and green (for its roof)\", with arches all over. The shades are ours, and so are the two tiers they are drawn in."
       }
     },
     {
@@ -90,7 +90,7 @@
       "source": {
         "title": "Universidad de Santa Isabel, Naga City, Apr 2024, Wikimedia Commons",
         "url": "https://commons.wikimedia.org/wiki/File:Universidad_de_Santa_Isabel%2C_Naga_City%2C_Apr_2024.jpg",
-        "note": "Photograph: a long colonial building of two storeys, with a balcony to each window."
+        "note": "Photograph of the campus's street front: a long colonial building of two storeys, with a balcony to each window. That it is this building is our reading."
       }
     },
     {
@@ -125,13 +125,14 @@
     {
       "building": "osm:way/23668511",
       "name": "Roco Ancestral House",
+      "color": "#6fae7c",
       "material": "wood",
       "style": "house",
       "storeys": 2,
       "source": {
         "title": "Old Houses in Naga, Planet Naga",
         "url": "https://planetnaga.wordpress.com/2009/01/05/old-houses-in-naga/",
-        "note": "\"Made entirely of Wood\". Its photograph shows level wooden siding."
+        "note": "\"Made entirely of Wood\". Its photograph shows level wooden siding. Green as in landmarks/roco-ancestral-house.json; the shade is ours."
       }
     },
     {
@@ -257,12 +258,13 @@
     {
       "building": "osm:way/23671790",
       "name": "PNB",
+      "style": "block",
       "storeys": 10,
       "sign": "PNB",
       "source": {
         "title": "PNB, OpenStreetMap",
         "url": "https://www.openstreetmap.org/way/23671790",
-        "note": "Its name and its levels; its walls go by its class and height."
+        "note": "Its name and its levels. Its windows are ours."
       }
     },
     {
@@ -301,9 +303,9 @@
       "name": "LCC Mall Sabang",
       "sign": "LCC MALL",
       "source": {
-        "title": "LCC Mall Sabang, OpenStreetMap",
-        "url": "https://www.openstreetmap.org/way/839260813",
-        "note": "Its name; its walls go by its class and height."
+        "title": "LCC Mall Naga, OpenStreetMap",
+        "url": "https://www.openstreetmap.org/way/23665048",
+        "note": "The name of the mall, of which this is the building; its walls go by its class and height."
       }
     },
     {
@@ -372,8 +374,8 @@
       "sign": "PUREGOLD",
       "source": {
         "title": "Puregold, OpenStreetMap",
-        "url": "https://www.openstreetmap.org/way/23664298",
-        "note": "Its name; its walls go by its class and height."
+        "url": "https://www.openstreetmap.org/node/2502669538",
+        "note": "The name of the shop in this building; its walls go by its class and height."
       }
     },
     {

@@ -1653,7 +1653,7 @@ export function buildTileGeometry(
         const usePlan = !!plan && polygons.every((p) => p.pieces !== undefined);
         for (const { polygon, points, triangles, pieces: partition } of polygons) {
           if (ribbons && !isRegion && isBuilding(className) && height > 0)
-            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0)) walls.push(n);
+            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0, hashString(featureId) >>> 5)) walls.push(n); // prettier-ignore
           if (
             fireworks &&
             !isRegion &&

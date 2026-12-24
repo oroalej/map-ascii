@@ -1378,10 +1378,12 @@ describe('buildTileGeometry', () => {
     expect(house.walls![4]).toBe(7);
     expect(transferables(house)).toContain(house.walls!.buffer);
     // A shop's are told from the others, for its awnings in the legend.
-    const shops = (walls?: Int16Array) => walls!.filter((_, i) => i % WALL_STRIDE === 5);
-    expect([...shops(house.walls)]).toEqual([0, 0, 0, 0]);
+    const shops = (walls?: Int16Array) => [...walls!.filter((_, i) => i % WALL_STRIDE === 5)];
+    expect(shops(house.walls).map((of) => of & 1)).toEqual([0, 0, 0, 0]);
+    // And over that are a building's dice, the same on all its walls and in every tile.
+    expect(new Set(shops(house.walls)).size).toBe(1);
     const shop = build({ class: 'building', height: 7.4, frontage: 'food' });
-    expect([...shops(shop.walls)]).toEqual([1, 1, 1, 1]);
+    expect(shops(shop.walls)).toEqual(shops(house.walls).map((of) => of | 1));
     expect(build({ class: 'building_school', height: 0 }).walls).toBeUndefined();
     expect(build({ class: 'grass' }).walls).toBeUndefined();
     expect(build({ class: 'building', height: 7 }, 12).walls).toBeUndefined();

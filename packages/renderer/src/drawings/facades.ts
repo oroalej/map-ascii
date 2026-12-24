@@ -18,6 +18,10 @@ const packed = (letters: string) =>
     0,
   );
 
+/** What is written on a building, as the shader reads it: twelve letters at most, and how many. */
+export const packSign = (sign: string) =>
+  [packed(sign.slice(0, 6)), packed(sign.slice(6)), sign.length] as const;
+
 /** Those with a feature on the map, by its index in the cells' record; the rest are zeros. */
 export function knownFacades(
   looks: readonly FacadeLook[],
@@ -38,9 +42,7 @@ export function knownFacades(
         (look.style ? FACADE_STYLES.indexOf(look.style) + 1 : 0) |
           ((look.material ? FACADE_MATERIALS.indexOf(look.material) + 1 : 0) << 5) |
           ((look.storeys ?? 0) << 8),
-        packed(sign.slice(0, 6)),
-        packed(sign.slice(6)),
-        sign.length,
+        ...packSign(sign),
         0,
       ],
       at,

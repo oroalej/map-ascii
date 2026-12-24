@@ -11,7 +11,7 @@
  */
 import { RoofShape } from '@atlas/shared';
 import { FITS } from '../../characters';
-import { classId, Flags, MAX_CLASSES, PAINT_MASK, PastBit, ROOF_PAINT_COUNT } from '../../classes';
+import { Flags, MAX_CLASSES, PAINT_MASK, PastBit, ROOF_PAINT_COUNT } from '../../classes';
 import { ROOF_HALF, RoofBit } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
 import { gustGlsl } from '../../life/gusts';
@@ -21,9 +21,9 @@ import { SKY, skyNoiseGlsl } from '../../life/sky';
 import { CellState } from '../../picking';
 import { candlesGlsl, cutGlsl } from '../../power/mark';
 import { AWNING } from '../../raster/tile-marks';
-import { asVec3, drawingGlsl, letter, letters } from '../drawings';
+import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
-import { Shown, leaningGlsl, tiltGlsl, SHOWN } from '../tilt';
+import { Shown, leaningGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
 
 /**

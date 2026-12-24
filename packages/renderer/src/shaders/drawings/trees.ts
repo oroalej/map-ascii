@@ -445,7 +445,7 @@ void main() {
   else {
     float roof = texelFetch(u_baseAttr, sub, 0).r * 255.0;
     if (u_over[above < 0 ? sign_ : above] == 2) discard;
-    if (u_tilt.z > 0.0 ? behindHouse(ivec2(gl_FragCoord.xy), raisedTree(v_tree.y)) : u_over[ground] == 1 && roof > 0.0 && v_tree.y <= roof + 0.01) discard;
+    if (u_tilt.z > 0.0 ? behindHouse(ivec2(gl_FragCoord.xy), raisedOf(v_tree.y)) : u_over[ground] == 1 && roof > 0.0 && v_tree.y <= roof + 0.01) discard;
     if (v_rise != ivec2(0) && trunkAt(seen, lamplit(inCells, cell))) return;
   }
 
