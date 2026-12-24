@@ -57,6 +57,9 @@ const signals = (path: Seen[]) =>
   path.map((p) => p.signal).filter((s, i, all) => s && s !== all[i - 1]);
 const routing = (seed: number) => ({ routing: { seed, turns: 0 } });
 
+const oneway = (more: Parameters<typeof streetGeometry>[0] = {}) =>
+  streetWorld(streetGeometry({ width: 8, oneway: 1, ...more }));
+
 describe('which lane a driver wants', () => {
   it('has the big and slow ones on the right, and the others mostly', () => {
     for (const kind of ['tricycle', 'jeepney', 'bus', 'truck', 'bicycle'] as CraftType[])
@@ -98,8 +101,6 @@ describe('which lane a driver wants', () => {
 });
 
 describe('a one-way street of two lanes', () => {
-  const oneway = () => streetWorld(streetGeometry({ width: 8, oneway: 1 }));
-
   it.each(['motorcycle', 'tricycle', 'car'] as const)(
     'has a %s pass two slow jeepneys on the left and come back to the right',
     (kind) => {
@@ -162,6 +163,38 @@ describe('a one-way street of two lanes', () => {
     const m = driver(life, 'car', -120, 1, 8, { lane: 0.9, ...routing(1) });
     life.movers.push(m, driver(life, 'car', -80, 1, 8, { lane: 0.9 }));
     expect(signals(watch(street, m, 20))).toEqual([]);
+  });
+});
+
+describe('someone alongside', () => {
+  /** The hardest a driver brakes on the way, m/s². */
+  const hardest = (path: Seen[]) =>
+    Math.max(...path.slice(1).map(({ v }, i) => (path[i]!.v - v) * HZ));
+
+  it('has nobody move over into them where the street is mapped in two pieces', () => {
+    for (const ahead of [3, 5, 6]) {
+      const street = oneway({
+          ends: [-160, 0],
+          more: (b) => b.line([spot(0), spot(160)], LifeLine.roadMajor, 8, 7, 1),
+        }),
+        { life } = street;
+      const beside = driver(life, 'car', -24, 1, 6, { lane: 0.9, ...routing(1) }),
+        m = driver(life, 'car', -24 - ahead, 1, 6, { lane: 0.9, chosenLane: 0.25, ...routing(1) });
+      life.movers.push(beside, m);
+      expect(hardest(watch(street, m, 12, ({ x }) => x > 40))).toBeLessThan(6);
+    }
+  });
+
+  it('has nobody back on the right before a bicycle there is behind them', () => {
+    const street = oneway(),
+      { life } = street;
+    const bicycle = driver(life, 'bicycle', -80, 1, 8, { lane: 0.9, ...routing(1) }),
+      slow = driver(life, 'jeepney', -95, 1, 4.5, { lane: 0.9, ...routing(1) }),
+      m = driver(life, 'car', -112, 1, 8, { lane: 0.9, ...routing(1) });
+    life.movers.push(bicycle, slow, m);
+    const path = watch(street, m, 40, ({ x }) => x > 90);
+    expect(path.at(-1)!.x).toBeGreaterThan(90);
+    expect(hardest(path)).toBeLessThan(6);
   });
 });
 

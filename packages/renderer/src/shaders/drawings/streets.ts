@@ -504,6 +504,8 @@ export const Mark = {
   /** A strip of palay on the roadside (life/gather.ts). */
   palay: 15,
 } as const;
+/** From here on a record's code is a mark's, with its shape in the high byte; a road's stays below. */
+export const MARK_CODE = Mark.fence << 8;
 /** What hangs from a string: the season's pennants, a feast's red and yellow, or bulbs. */
 export const Hung = { pennants: 0, feast: 1, warm: 2, christmas: 3 } as const;
 /**
@@ -668,7 +670,7 @@ void main() {
     else if (kind != ${classId('furniture')} || variant == 0 || variant == 3) variant = 9;
     shape = variant < 7 ? ${Mark.stamp} : ${RoadShape.corner};
     kind = variant > 4 ? variant - 1 : variant;
-  } else if (code > 255) shape = code >> 8;
+  } else if (code >= ${MARK_CODE}) shape = code >> 8;
   vec2 a = a_ends.xy * u_place.xy + u_place.zw, b = a_ends.zw * u_place.xy + u_place.zw;
   gl_Position = vec4(-9.0, -9.0, 0.0, 1.0);
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);

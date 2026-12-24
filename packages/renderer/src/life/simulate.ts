@@ -1501,6 +1501,7 @@ export class TileLife {
   private junctionMover!: Mover;
   junctionTable!: JunctionTable;
   private junctionTraffic!: JunctionTraffic;
+  private junctionFar = false;
   private junctionPedestrians: PedestrianView = EMPTY_PEDESTRIANS;
   private junctionClock = 0;
   private junctionTileKey = '';
@@ -6310,6 +6311,12 @@ export class TileLife {
       );
       const requests = this.junctionRequests;
       requests.length = 0;
+      // Whoever stands well short of the next one takes no turn yet: nobody else could have it, and
+      // it may itself be waiting for whoever wants that.
+      this.junctionFar =
+        (m.v ?? m.speed) < JUNCTION.standing * pm &&
+        movements.every((p) => p.ahead > JUNCTION.near * pm) &&
+        ![...table.holds(m)].some((r) => r.inside);
       for (const r of table.holds(m)) {
         const previous = r.movement,
           j = previous.junction;
@@ -6449,7 +6456,7 @@ export class TileLife {
   }
   private submitJunction(movement: Movement, inside: boolean): void {
     const m = this.junctionMover;
-    const ready = this.junctionAllowed(movement);
+    const ready = (inside || !this.junctionFar) && this.junctionAllowed(movement);
     const request: JunctionRequest = {
       m,
       life: this,
@@ -6799,9 +6806,10 @@ export class TileLife {
 
   /** Metres from a vehicle's nose to its minimum following gap behind `leader`, straight. */
   private followGap(m: Mover, leader: Mover): number {
+    const next = leader.line === m.line ? undefined : this.plainJoint(m);
     return (
-      (leader.dir * this.along[leader.from]! + leader.d - m.dir * this.along[m.from]! - m.d) /
-        this.perMeter -
+      (leader.dir * this.along[leader.from]! + leader.d) / this.perMeter +
+      (next ? next.left - next.entry : (-m.dir * this.along[m.from]! - m.d) / this.perMeter) -
       (VEHICLES[m.vehicle!].length + VEHICLES[leader.vehicle!].length) / 2 -
       FOLLOW.minGap
     );
@@ -6928,19 +6936,30 @@ export class TileLife {
     continuing = false,
     /** Someone ahead whose side it is past by the time it gets there (`clearsLeader`). */
     cleared?: Mover,
+    /** It isn't turned yet, but would be all the way over. */
+    turned = false,
   ): boolean {
     const at = this.offsetOf(m),
-      body = this.roadEnvelope(m);
+      body = this.roadEnvelope(m, undefined, turned ? target : undefined);
     const progress = (m.dir * this.along[m.from]! + m.d) / this.perMeter;
     const velocity = Math.max(0, (m.v ?? m.speed) / this.perMeter);
-    for (const index of this.trafficGroups.get(m.line * 2 + (m.dir === 1 ? 1 : 0)) ?? []) {
-      const other = this.movers[index]!;
-      if (other === m || other === cleared || other.line !== m.line || other.dir !== m.dir)
-        continue;
-      const separation = (other.dir * this.along[other.from]! + other.d) / this.perMeter - progress;
-      if (!this.roadGapClear(m, other, separation, at, target, body, velocity, continuing))
-        return false;
-    }
+    // The groups are this step's from its start, and whoever leads may have gone over since.
+    const next = this.plainJoint(m);
+    for (const code of next
+      ? [m.line * 2 + (m.dir === 1 ? 1 : 0), next.line * 2 + (next.dir === 1 ? 1 : 0)]
+      : [m.line * 2 + (m.dir === 1 ? 1 : 0)])
+      for (const index of this.trafficGroups.get(code) ?? []) {
+        const other = this.movers[index]!;
+        if (other === m || other === cleared) continue;
+        const along = (other.dir * this.along[other.from]! + other.d) / this.perMeter;
+        let separation;
+        if (other.line === m.line && other.dir === m.dir) separation = along - progress;
+        else if (next && other.line === next.line && other.dir === next.dir)
+          separation = next.left + along - next.entry;
+        else continue;
+        if (!this.roadGapClear(m, other, separation, at, target, body, velocity, continuing))
+          return false;
+      }
     // All passed junctions matter, including interior vertices and routes the mover did not take.
     // The road population's stopping/body bound excludes distant approaches before pose queries.
     const exit = m.line * 2 + (m.dir === 1 ? 0 : 1);
@@ -7271,16 +7290,33 @@ export class TileLife {
 
   /** Road left to change lanes in, m: on past a plain joint too, where as many go on straight. */
   private laneRoom(m: Mover, table: JunctionTable): number {
-    const room = this.roadProtectedRoom(m, table),
-      exit = m.routing?.plan?.exit ?? m.next;
-    if (exit === undefined || exit < 0) return room;
+    const room = this.roadProtectedRoom(m, table);
     if (room + 1e-6 < this.lineLength(m.line) / this.perMeter - this.travelled(m)) return room;
-    const line = exit >> 1;
-    return (this.roadVertices.get(this.endKey(this.endOf(m)))?.length ?? 0) === 2 &&
-      this.directionalLanes(line).count === this.directionalLanes(m.line).count &&
-      this.straightOn(m.line, m.dir, line, exit & 1 ? -1 : 1)
-      ? room + this.lineLength(line) / this.perMeter
-      : room;
+    const next = this.plainJoint(m);
+    return next ? room + this.lineLength(next.line) / this.perMeter : room;
+  }
+  /**
+   * The street that a vehicle's own goes on in, near the end of it: straight, with as many lanes and
+   * no other to turn into. `left` is the road up to there, `entry` where it comes in, m.
+   */
+  private plainJoint(
+    m: Mover,
+  ): { line: number; dir: 1 | -1; left: number; entry: number } | undefined {
+    const exit = m.routing?.plan?.exit ?? m.next;
+    if (exit === undefined || exit < 0) return;
+    const left = this.lineLength(m.line) / this.perMeter - this.travelled(m);
+    if (left > LANE.look) return;
+    const line = exit >> 1,
+      dir = exit & 1 ? -1 : 1,
+      end = this.endOf(m);
+    if (
+      (this.roadVertices.get(this.endKey(end))?.length ?? 0) !== 2 ||
+      this.directionalLanes(line).count !== this.directionalLanes(m.line).count ||
+      !this.straightOn(m.line, m.dir, line, dir)
+    )
+      return;
+    const entry = (dir * this.directedExit(exit, end).along) / this.perMeter;
+    return { line, dir, left, entry };
   }
   private endOf(m: Mover): number {
     return m.dir === 1 ? this.last(m.line) : this.first(m.line);
@@ -7427,14 +7463,18 @@ export class TileLife {
     m.lanePatience = waited;
     m.laneSignal = reachable[0]!.to < lane ? 'left' : 'right';
     const j = this.followLeaders[index]!,
-      leader = j >= 0 && this.movers[j]!.line === m.line ? this.movers[j]! : undefined;
+      line = j >= 0 ? this.movers[j]!.line : undefined,
+      leader =
+        line === m.line || (line !== undefined && line === this.plainJoint(m)?.line)
+          ? this.movers[j]!
+          : undefined;
     // Pulling out takes road, so there is no waiting for someone who stands.
     const stands = leader && Math.abs(leader.v ?? leader.speed) < LANE.rolling * this.perMeter;
     if (!stands && waited + 1e-8 < lanePatience(m.vehicle)) return;
     for (const { to, preference, target } of reachable) {
       const clears = leader && this.clearsLeader(m, leader, target);
       if (leader && !clears && this.sharesWay(m, leader, target)) continue;
-      if (!this.roadGapSafe(m, target, false, clears ? leader : undefined)) continue;
+      if (!this.roadGapSafe(m, target, false, clears ? leader : undefined, true)) continue;
       m.maneuver = { kind: 'lane', target: preference };
       m.laneSignal = to < lane ? 'left' : 'right';
       m.lanePatience = undefined;
@@ -8341,7 +8381,6 @@ export class TileLife {
         continue;
       }
       let intentionalHold = false;
-      let otherRoadLimit = false;
       if (m.kind === 'vehicle') {
         if (!this.scenes.held(m)) this.updateFilter(i, table);
         if (m.vehicle) {
@@ -8747,7 +8786,6 @@ export class TileLife {
           if (decision.held) env?.diagnostics?.hold(m, 'signal');
         }
 
-        otherRoadLimit = intentionalHold || speeds[i]! + 1e-9 < this.followTargets[i]!;
         if (m.v === undefined && (guard || pedestrianTarget || this.scenes.hasCurbScenes))
           m.v = Math.min(m.speed, speeds[i]!, this.caps[i]!);
         if (m.kind === 'vehicle') {

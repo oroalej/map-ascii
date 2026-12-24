@@ -564,6 +564,9 @@ export const FILLET_RUN_ON_M = 2 * FILLET.maxM;
 export const JUNCTION = {
   insideToleranceM: 0.05,
   atLine: 3,
+  /** Nobody slower than this, m/s, and further off than that, m, takes a turn. */
+  standing: 0.3,
+  near: 12,
   linkedLookaheadM: 60,
   gap: 1.5,
   margin: 1,

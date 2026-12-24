@@ -3,12 +3,14 @@ import {
   ROAD_CODE,
   ROAD_DESIGN,
   ROAD_STRIDE,
+  roadCode,
   RoadLine,
   RoadRank,
   RoadShape,
   type RoadMesh,
 } from './road-records';
 import { FILLET, laneLayout } from '../life/config';
+import { MARK_CODE } from '../shaders/drawings/streets';
 import { curvePose, fillet } from '../life/curves';
 import { bendRoads, buildingsNear, onSegment, restoreJoints } from './road-lines';
 import { RoadBuilder, roadPaint, roadRank, roundStrip, type RoadLineInput } from './roads';
@@ -253,6 +255,13 @@ describe('road records', () => {
     expect(mesh(true)).toMatchObject(
       painted ? { line: RoadLine.dashed, lanes: all } : { line: RoadLine.none },
     );
+  });
+
+  it('never takes a street for one of the marks that share its shader', () => {
+    const [longest] = [...Array(32).keys()].map((lanes) =>
+      roadCode(RoadShape.rail, RoadRank.major, RoadLine.solid, true, 32 - lanes),
+    );
+    expect(longest).toBeLessThan(MARK_CODE);
   });
 });
 
