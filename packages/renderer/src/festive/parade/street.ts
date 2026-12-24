@@ -172,7 +172,7 @@ export function stand(track: Track, head: number) {
         const stripe = CANOPY[(n >> (stage.wide > 1.5 ? 0 : 1)) % CANOPY.length]!;
         const billow = Math.sin(stage.time * 1.1 + n * 0.5 + k);
         const rim = end || row === count - 1;
-        put(rim ? '#' : '=', mix(stripe, billow > 0 ? WHITE : 0, 0.18 * clamp(Math.abs(billow)) + (rim ? 0.1 : 0))); // prettier-ignore
+        put(rim || billow > -0.6 ? '#' : '=', mix(stripe, billow > 0 ? WHITE : 0, 0.18 * clamp(Math.abs(billow)) + (rim ? 0.1 : 0))); // prettier-ignore
       }
     }
   }

@@ -78,6 +78,18 @@ describe('parade', () => {
     expect(part.seen!(now)).toEqual([]);
   });
 
+  it('marches out of sight at the end of its route', () => {
+    const last = blocks.at(-1)!;
+    const gone = (s: number) => at(progressAt(s), { time: 10 });
+    const part = parade();
+    drawn(part, gone(LONG + last.back + 4), from(LONG - 60, 60));
+    expect(part.seen!(now)).toContain('parade-contingents');
+    // Nobody piles up there: the colors that went first are gone.
+    expect(part.seen!(now)).not.toContain('parade-colors');
+    drawn(part, gone(LONG + layout.tail), from(LONG - 60, 60));
+    expect(part.seen!(now)).toEqual(['parade-spectators', 'parade-stand']);
+  });
+
   it('is on only while there is a parade, and near enough to tell what it is', () => {
     expect(parade().on(now)).toBe(true);
     expect(parade().on({ ...now, zoom: 13 })).toBe(false);
@@ -124,27 +136,27 @@ describe('parade', () => {
   });
 
   it('leaves other clicks to whoever answers them', () => {
-    const { tap } = parade();
+    const part = parade();
     const walker = { kind: 'person' } as unknown as VisibleAgent;
-    expect(tap!(click(head - 60, 30), now)).toBeUndefined();
-    expect(tap!(click(head - 60, 0, { agent: walker }), now)).toBeUndefined();
-    expect(tap!(click(head - 60, 8, { ground: 'building' as never }), now)).toBeUndefined();
+    expect(part.tap!(click(head - 60, 30), now)).toBeUndefined();
+    expect(part.tap!(click(head - 60, 0, { agent: walker }), now)).toBeUndefined();
+    expect(part.tap!(click(head - 60, 8, { ground: 'building' as never }), now)).toBeUndefined();
     // Its own people are of its bands and colors.
     const player = { ...walker, eventGround: route.id } as VisibleAgent;
-    expect(tap!(click(head - 3, 0, { agent: player }), now)).toBe('parade-colors');
-    expect(parade().draws!(player, now)).toBe(true);
-    expect(parade().draws!(walker, now)).toBe(false);
+    expect(part.tap!(click(head - 3, 0, { agent: player }), now)).toBe('parade-colors');
+    expect(part.draws!(player, now)).toBe(true);
+    expect(part.draws!(walker, now)).toBe(false);
   });
 
   it('is heard where it goes: one drummed cadence, the large flag, and a whistle to each band', () => {
-    const { sounds } = parade();
-    const all = sounds!(now);
+    const part = parade();
+    const all = part.sounds!(now);
     expect(all.length).toBeLessThanOrEqual(2 + bands.length);
     expect(all.filter(({ of }) => of === 'parade-cadence')).toHaveLength(1);
     expect(all.filter(({ of }) => of === 'parade-flags')).toHaveLength(1);
     const ids = all.flatMap(({ of, id }) => (of === 'parade-whistle' ? [id] : []));
     expect(new Set(ids).size).toBe(bands.length);
     for (const { lng } of all) expect(lng).toBeLessThanOrEqual(place(head, 0)[0]);
-    expect(sounds!(at(0))).toEqual([]);
+    expect(part.sounds!(at(0))).toEqual([]);
   });
 });

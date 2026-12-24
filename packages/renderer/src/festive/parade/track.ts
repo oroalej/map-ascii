@@ -79,9 +79,15 @@ export class Track {
     return this.route.segments[this.of[i]!]!;
   }
 
-  /** The last slice no farther than `s` m along, or -1. */
+  /**
+   * The last slice no farther than `s` m along, or -1. Whoever has come to the end marches on out of
+   * sight, as if there were more slices.
+   */
   sliceAt(s: number) {
-    if (!this.s.length || s < this.s[0]!) return -1;
+    const last = this.s.length - 1;
+    if (last < 0 || s < this.s[0]!) return -1;
+    const past = s - this.s[last]!;
+    if (past >= 0) return last + Math.floor(past / this.each(last));
     const next = segmentIndex(this.s, s);
     return this.s[next]! > s ? next - 1 : next;
   }
@@ -95,6 +101,7 @@ export class Track {
 
   /** Whether any of `across` characters round a slice's middle are on the screen. */
   sees(i: number, across = 0) {
+    if (i >= this.length) return false;
     const { cols, rows } = this.stage;
     const [on, mid] = [this.on[i]!, this.mid[i]!];
     return this.upright[i]
@@ -133,7 +140,7 @@ export class Track {
   /** The place `off` m left of the route's line, `s` m along it, on the stage. */
   place(s: number, off: number): { x: number; y: number; angle: number } | undefined {
     const i = this.sliceAt(s);
-    if (i < 0) return undefined;
+    if (i < 0 || i >= this.length) return undefined;
     const { wide, tall } = this.stage;
     const [on, mid] = [this.on[i]! + 0.5, this.mid[i]! + off * this.out[i]!];
     const [x, y] = this.upright[i] ? [mid * wide, on * tall] : [on * wide, mid * tall];

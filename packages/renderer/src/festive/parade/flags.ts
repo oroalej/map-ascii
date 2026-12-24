@@ -3,7 +3,6 @@ import type { FormationPart } from '../../life/formation-layout';
 import { ProcessionGlyph } from '../../life/procession-glyphs';
 import { clamp, ease, mix, On, type Ink } from '../../scenes/stage';
 import type { WindNow } from '../../life/wind';
-import { TEMPO } from './ranks';
 import type { Track } from './track';
 
 const BLUE: Ink = 0x3a6cf0,
@@ -96,7 +95,7 @@ export function banner(track: Track, { length }: FormationPart, front: number, a
   for (let i = first; i > last; i--) {
     if (!track.sees(i, 12)) continue;
     seen = true;
-    const u = track.s[first]! - track.s[i]!;
+    const u = front - track.s[i]!;
     const [from, count] = track.ranks(i, 2);
     const flip = track.out[i]! < 0;
     for (let k = 0; k < count; k++) {
