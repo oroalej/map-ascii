@@ -93,6 +93,8 @@ export type EmojiCue = {
   to?: EmojiMood;
   /** The end of their route they call out (route-calls.ts). */
   bound?: string;
+  /** It is about something that the words for such a mood know nothing of (works-cues.ts). */
+  wordless?: true;
 };
 export type EmojiRequest = {
   owner: object;
@@ -104,6 +106,8 @@ export type EmojiRequest = {
   expires: number;
   /** `EmojiCue.poke`: at once, in the place of whatever shows. */
   poke?: true;
+  /** `EmojiCue.wordless`. */
+  wordless?: true;
 };
 export type PointerEvent = { owner: object; mood: 'scared' | 'happy' | 'relaxed' | 'mosquito' };
 /** How somebody finished a talk (`DialogueChoice.ends`), and whoever they had it with. */
@@ -193,6 +197,8 @@ export type EmojiObservation = {
   still?: boolean;
   vendor?: boolean;
   cursorShaded?: boolean;
+  /** At work on the street, with their mind on that (works-cues.ts). */
+  busy?: boolean;
   peddler?: PeddlerObservation;
 };
 export type PeddlerObservation = {
@@ -250,7 +256,7 @@ const PETS: Record<'dog' | 'cat', { still: readonly Small[]; about: readonly Sma
  * than what the place, the hour or the weather puts there, but there are many of them.
  */
 function* smallThings(
-  { subject, figure, busy, mover: m, gatherer: g }: Omit<EmojiObservation, 'owner'>,
+  { subject, figure, mover: m, gatherer: g, busy }: Omit<EmojiObservation, 'owner'>,
   env: LifeEnv,
   still: boolean,
   stop: number,
@@ -262,7 +268,7 @@ function* smallThings(
     return;
   }
   // At worship and at work they have their minds on that, and nobody dawdles in the rain.
-  if (busy || g?.place === 'worship' || g?.behavior === 'work' || env.rain >= EMOJI.rainThreshold)
+  if (g?.place === 'worship' || g?.behavior === 'work' || busy || env.rain >= EMOJI.rainThreshold)
     return;
   if (subject !== 'person' && subject !== 'driver') return;
   yield ['music', subject === 'driver' ? 0.7 : 0.4];
@@ -798,6 +804,7 @@ export class EmojiObserver {
               mood: r.mood,
               order: 0,
               ...(r.poke && { poke: true }),
+              ...(r.wordless && { wordless: true }),
               ...this.who(o, r.mood),
             },
           },

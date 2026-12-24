@@ -28013,22 +28013,22 @@
       "kind": "cheer",
       "lines": [
         {
-          "bcl": "Dios mabalos tabi!",
-          "en": "Thank you very much!",
-          "fil": "Maraming salamat po!"
+          "bcl": "Dios mabalos! Maogmang Pasko!",
+          "en": "Thank you! Merry Christmas!",
+          "fil": "Salamat po! Maligayang Pasko!"
         }
       ],
       "also": [
         [
           {
-            "bcl": "Salamat tabi!",
+            "bcl": "Dios mabalos tabi!",
             "en": "Thank you!",
             "fil": "Salamat po!"
           },
           {
-            "bcl": "Dios mabalos! Maogmang Pasko!",
-            "en": "Thank you! Merry Christmas!",
-            "fil": "Salamat po! Maligayang Pasko!"
+            "bcl": "Salamat tabi!",
+            "en": "Thank you!",
+            "fil": "Salamat po!"
           }
         ]
       ],
@@ -28414,14 +28414,24 @@
       "also": [
         [
           {
-            "bcl": "Hoy, an trak!",
-            "en": "Hey, the truck!",
-            "fil": "Hoy, ang trak!"
+            "bcl": "Dali, yaon na an trak!",
+            "en": "Hurry, the truck is here!",
+            "fil": "Dali, nandiyan na ang trak!"
           },
           {
-            "bcl": "Halat nguna! Digdi pa!",
-            "en": "Wait! Here too!",
-            "fil": "Sandali lang! Dito pa!"
+            "bcl": "Halat, boss! Saro pa!!",
+            "en": "Wait, boss! One more!!",
+            "fil": "Teka, boss! Isa pa!!"
+          },
+          {
+            "bcl": "Boss, halat nguna!!",
+            "en": "Boss, wait a bit!!",
+            "fil": "Boss, sandali lang!!"
+          },
+          {
+            "bcl": "Uy, an trak! An basura ta!",
+            "en": "Hey, the truck! Our garbage!",
+            "fil": "Uy, ang trak! Ang basura natin!"
           }
         ]
       ],
@@ -28448,22 +28458,32 @@
       "kind": "cheer",
       "lines": [
         {
-          "bcl": "Sige, Dios mabalos!",
-          "en": "All right, thank you!",
-          "fil": "Sige, salamat po!"
+          "bcl": "Dios mabalos tabi!",
+          "en": "Thank you!",
+          "fil": "Salamat po!"
         }
       ],
       "also": [
         [
           {
-            "bcl": "Salamat tabi!",
-            "en": "Thank you!",
-            "fil": "Salamat po!"
+            "bcl": "Salamat, boss!",
+            "en": "Thanks, boss!",
+            "fil": "Salamat, boss!"
           },
           {
-            "bcl": "Dios mabalos!",
-            "en": "Thank you!",
-            "fil": "Salamat!"
+            "bcl": "Sige, ako na!",
+            "en": "Okay, I've got it!",
+            "fil": "Sige, ako na!"
+          },
+          {
+            "bcl": "Kagabat!",
+            "en": "So heavy!",
+            "fil": "Ang bigat!"
+          },
+          {
+            "bcl": "Iyo, salamat tabi!",
+            "en": "Yes, thank you!",
+            "fil": "Oo, salamat po!"
           }
         ]
       ],
@@ -28493,14 +28513,24 @@
       "also": [
         [
           {
-            "bcl": "Halat! Halat nguna!",
-            "en": "Wait! Wait a moment!",
-            "fil": "Sandali! Sandali lang!"
+            "bcl": "Halat nguna!",
+            "en": "Hold on!",
+            "fil": "Sandali lang!"
           },
           {
-            "bcl": "Hoy, halat nguna!",
-            "en": "Hey, wait a moment!",
-            "fil": "Hoy, sandali lang!"
+            "bcl": "Kadikit sana tabi, ha.",
+            "en": "Just a moment please, okay?",
+            "fil": "Sandali lang po, ha."
+          },
+          {
+            "bcl": "Halat nguna, boss!",
+            "en": "Wait a bit, boss!",
+            "fil": "Sandali lang, boss!"
+          },
+          {
+            "bcl": "Digdi nguna kamo tabi!",
+            "en": "Stay here for now, please!",
+            "fil": "Dito muna po kayo!"
           }
         ]
       ],
@@ -28535,14 +28565,29 @@
       "also": [
         [
           {
-            "bcl": "Sige na, dagos!",
-            "en": "Go on now, go ahead!",
-            "fil": "Sige na, tuloy!"
+            "bcl": "Dagos na tabi!",
+            "en": "Go on, please!",
+            "fil": "Tuloy na po!"
           },
           {
-            "bcl": "Dagos na tabi!",
-            "en": "Please go ahead now!",
-            "fil": "Tuloy na po!"
+            "bcl": "Sige, dagos!",
+            "en": "Okay, go!",
+            "fil": "Sige, tuloy!"
+          },
+          {
+            "bcl": "Luway sana tabi!",
+            "en": "Slowly, please!",
+            "fil": "Dahan-dahan lang po!"
+          },
+          {
+            "bcl": "Sige na, ingat!",
+            "en": "Go on, take care!",
+            "fil": "Sige na, ingat!"
+          },
+          {
+            "bcl": "Salamat sa paghalat!",
+            "en": "Thanks for waiting!",
+            "fil": "Salamat sa paghihintay!"
           }
         ]
       ],
@@ -28573,6 +28618,30 @@
           "en": "Just a little left!",
           "fil": "Kaunti na lang!"
         }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige pa, kadikit na!",
+            "en": "Go on, almost there!",
+            "fil": "Sige pa, kaunti na lang!"
+          },
+          {
+            "bcl": "Matatapos na ini!",
+            "en": "This is nearly done!",
+            "fil": "Matatapos na ito!"
+          },
+          {
+            "bcl": "Kadikit pa, dangan pahingalo!",
+            "en": "A little more, then rest!",
+            "fil": "Kaunti pa, saka pahinga!"
+          },
+          {
+            "bcl": "Hay, matatapos na man!",
+            "en": "Whew, nearly done at last!",
+            "fil": "Hay, matatapos na rin!"
+          }
+        ]
       ],
       "sources": [
         {
@@ -28605,9 +28674,24 @@
       "also": [
         [
           {
-            "bcl": "Saro pa! Semento!",
-            "en": "One more! Cement!",
-            "fil": "Isa pa! Semento!"
+            "bcl": "Semento pa digdi!!",
+            "en": "More cement here!!",
+            "fil": "Semento pa dito!!"
+          },
+          {
+            "bcl": "Saro pa! Sige!",
+            "en": "One more! Go!",
+            "fil": "Isa pa! Sige!"
+          },
+          {
+            "bcl": "Dugangi pa nin kadikit!",
+            "en": "Add a little more!",
+            "fil": "Dagdagan mo pa nang kaunti!"
+          },
+          {
+            "bcl": "Sige pa, sige pa!",
+            "en": "Keep going, keep going!",
+            "fil": "Sige pa, sige pa!"
           }
         ]
       ],
@@ -28642,14 +28726,19 @@
       "also": [
         [
           {
+            "bcl": "An tren, an tren!!",
+            "en": "The train, the train!!",
+            "fil": "Ang tren, ang tren!!"
+          },
+          {
+            "bcl": "Dali, yaon na an tren!",
+            "en": "Hurry, the train is coming!",
+            "fil": "Dali, nandiyan na ang tren!"
+          },
+          {
             "bcl": "Hilinga, an tren!",
             "en": "Look, the train!",
             "fil": "Tingnan mo, ang tren!"
-          },
-          {
-            "bcl": "An tren! Yaon na!",
-            "en": "The train! Here it comes!",
-            "fil": "Ang tren! Nandiyan na!"
           }
         ]
       ],
@@ -28685,8 +28774,18 @@
         [
           {
             "bcl": "Ingat kamo!",
-            "en": "Take care!",
+            "en": "Safe trip!",
             "fil": "Ingat kayo!"
+          },
+          {
+            "bcl": "Hello diyan!!",
+            "en": "Hello there!!",
+            "fil": "Hello diyan!!"
+          },
+          {
+            "bcl": "Hello, kumusta kamo!",
+            "en": "Hello, how are you all!",
+            "fil": "Hello, kumusta kayo!"
           }
         ]
       ],
@@ -28724,14 +28823,19 @@
       "also": [
         [
           {
-            "bcl": "Sige! Tulod!",
-            "en": "Go! Push!",
-            "fil": "Sige! Tulak!"
+            "bcl": "Sige pa, tulod!",
+            "en": "Keep going, push!",
+            "fil": "Sige pa, tulak!"
           },
           {
-            "bcl": "Tulod! Saro pa!",
-            "en": "Push! Once more!",
-            "fil": "Tulak! Isa pa!"
+            "bcl": "Kadikit pa, tulod!",
+            "en": "A little more, push!",
+            "fil": "Kaunti pa, tulak!"
+          },
+          {
+            "bcl": "Tulod! Sige, tulod!",
+            "en": "Push! Come on, push!",
+            "fil": "Tulak! Sige, tulak!"
           }
         ]
       ],
@@ -28762,14 +28866,19 @@
       "also": [
         [
           {
-            "bcl": "Sige! Guyod!",
-            "en": "Go! Pull!",
-            "fil": "Sige! Hila!"
+            "bcl": "Sige pa, guyod!",
+            "en": "Keep going, pull!",
+            "fil": "Sige pa, hila!"
           },
           {
-            "bcl": "Guyod! Saro pa!",
-            "en": "Pull! Once more!",
-            "fil": "Hila! Isa pa!"
+            "bcl": "Kadikit pa, guyod!",
+            "en": "A little more, pull!",
+            "fil": "Kaunti pa, hila!"
+          },
+          {
+            "bcl": "Guyod! Sige, guyod!",
+            "en": "Pull! Come on, pull!",
+            "fil": "Hila! Sige, hila!"
           }
         ]
       ],
@@ -28805,14 +28914,19 @@
       "also": [
         [
           {
-            "bcl": "Hoy! Digdi kami!",
-            "en": "Hey! We're over here!",
-            "fil": "Hoy! Nandito kami!"
+            "bcl": "Digdi tabi! Digdi!!",
+            "en": "Over here, please! Here!!",
+            "fil": "Dito po! Dito!!"
           },
           {
-            "bcl": "Tabang! Digdi tabi!",
-            "en": "Help! Over here, please!",
-            "fil": "Tulong! Dito po!"
+            "bcl": "Boss, digdi kami!!",
+            "en": "Boss, we are over here!!",
+            "fil": "Boss, nandito kami!!"
+          },
+          {
+            "bcl": "Halat tabi! Digdi pa!",
+            "en": "Wait, please! Here too!",
+            "fil": "Teka po! Dito pa!"
           }
         ]
       ],
@@ -28848,14 +28962,19 @@
       "also": [
         [
           {
-            "bcl": "Salamat saindo gabos!",
-            "en": "Thanks to all of you!",
-            "fil": "Salamat sa inyong lahat!"
+            "bcl": "Dios mabalos nanggad!",
+            "en": "Thank you so much!",
+            "fil": "Maraming salamat talaga!"
           },
           {
-            "bcl": "Dios mabalos! Ingat kamo!",
+            "bcl": "Salamat tabi! Ingat kamo!",
             "en": "Thank you! Take care!",
-            "fil": "Salamat! Ingat kayo!"
+            "fil": "Salamat po! Ingat kayo!"
+          },
+          {
+            "bcl": "Salamat, boss!",
+            "en": "Thanks, boss!",
+            "fil": "Salamat, boss!"
           }
         ]
       ],
@@ -28891,14 +29010,19 @@
       "also": [
         [
           {
-            "bcl": "Uy, may ilaw na!",
-            "en": "Oh, the light is back!",
-            "fil": "Uy, may ilaw na!"
+            "bcl": "Uy, may kuryente na!",
+            "en": "Hey, the power is back!",
+            "fil": "Uy, may kuryente na!"
           },
           {
-            "bcl": "Hay salamat, may ilaw na!",
-            "en": "At last, the light is back!",
-            "fil": "Sa wakas, may ilaw na!"
+            "bcl": "Salamat, may ilaw na!",
+            "en": "Thank goodness, there's light!",
+            "fil": "Salamat, may ilaw na!"
+          },
+          {
+            "bcl": "Hay, may ilaw na naman!",
+            "en": "Whew, there's light again!",
+            "fil": "Hay, may ilaw na naman!"
           }
         ]
       ],

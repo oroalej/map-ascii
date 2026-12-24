@@ -146,9 +146,9 @@ export function configureLifeWorld(
 ): LifeStages {
   world.setProcessions(options.processions);
   world.setShopSchedule(options.shopSchedule);
+  world.setRoutes(options.routes);
   // A street that is dug up is so from the start; nobody is to see it happen.
   world.setWorks(options.works);
-  world.setRoutes(options.routes);
   // Before the first of them comes, or they would be somewhere else a moment later.
   world.setFarmland(options.farmland);
   const stages = new LifeStages([

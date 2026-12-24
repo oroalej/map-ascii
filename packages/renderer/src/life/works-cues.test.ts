@@ -62,6 +62,17 @@ describe('what people at the street works say', () => {
     const faces = bubbles(cuesOf([]), WORKS_MOMENTS[moment]);
     expect(faces.length).toBeGreaterThan(0);
     expect(faces.every(({ who }) => who.emoji)).toBe(true);
+    // Words for just any 👍 would not fit what they remark on.
+    const fits = ['halt', 'thumbs', 'sorry', 'wave'];
+    for (const { what, who } of faces) if (fits.includes(what)) expect(who.emoji!.wordless).toBe(true); // prettier-ignore
+    if (moment === 'pouring') expect(faces.some(({ who }) => !who.emoji!.wordless)).toBe(true);
+  });
+
+  it('shows words for as long as they take to read', () => {
+    const slow = cuesOf([{ id: 'slow', kind: 'cheer', turns: 1, seconds: 4, conditions: { works: 'train-coming' } }]); // prettier-ignore
+    const said = bubbles(slow, WORKS_MOMENTS['train-coming']).filter(({ what }) => what === 'slow');
+    expect(said.length).toBeGreaterThan(0);
+    for (const { from, to } of said) expect(to - from).toBeGreaterThan(3.8);
   });
 
   it.each(MOMENTS)('is one bubble at a time, with quiet in between: %s', (moment) => {
@@ -146,10 +157,10 @@ describe('what people at the street works say', () => {
     const faces = bubbles(cuesOf([]), (clock) => frameOf(clock, [worker(1, 'dig')]), 900);
     for (const [i, { from }] of faces.entries())
       if (i) expect(from - faces[i - 1]!.from).toBeGreaterThan(WORKS_CUES.still - 0.05);
-    // Whoever only stands there has the small moods of anybody, and none of work.
-    const idle = whats(bubbles(cuesOf([]), (clock) => frameOf(clock, [worker(1, 'lean')]), 900));
-    expect(idle).toContain('phone');
-    expect(idle).not.toContain('working');
+    // Whoever only stands there has time for the small things of an ordinary day.
+    const leans = whats(bubbles(cuesOf(), (clock) => frameOf(clock, [worker(1, 'lean')]), 900));
+    expect(leans).toContain('phone');
+    expect(leans).not.toContain('working');
   });
 });
 

@@ -142,6 +142,8 @@ export const DialogueConditions = z
     weekdays: z.array(z.int().min(0).max(6)).min(1).optional(),
     /** Only where participant 0 is like that. */
     trait: z.enum(TRAITS).optional(),
+    /** The moment of the street works a cheer belongs to. */
+    works: DialogueWork.optional(),
   })
   .strict();
 export type DialogueConditions = z.infer<typeof DialogueConditions>;

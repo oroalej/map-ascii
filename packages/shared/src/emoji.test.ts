@@ -27,7 +27,7 @@ it('resolves every mood to an allowed single-code-point system emoji', () => {
   expect(new Set(EMOJI_MOODS).size).toBe(EMOJI_MOODS.length);
   expect(EMOJI_MOODS).toHaveLength(69);
   expect(emojiGlyph('dog', 'bark')).toBe('💢');
-  expect(EMOJI_MOODS.slice(-5)).toEqual(['hungry', 'phone', 'laugh', 'curious', 'calling']);
+  expect(EMOJI_MOODS.slice(-7)).toEqual(['zap', 'halt', 'hungry', 'phone', 'laugh', 'curious', 'calling']); // prettier-ignore
   expect(emojiGlyph('person', 'zap')).toBe('⚡');
   expect(emojiGlyph('dog', 'hungry')).toBe('🦴');
   expect(emojiGlyph('person', 'candle')).toBe('🕯️');

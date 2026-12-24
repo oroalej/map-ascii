@@ -126,44 +126,6 @@ Six one-speaker lines for the season's bubbles (`conditions.festive`). Their ord
 
 Two more sourced event cheers: `cheer-ina-nin-kabikolan` ("Ina nin Kabikolan!", the title of the tercentenary hymn) for the procession, and `cheer-kaheraki-kami` ("Kagurangnan, kaheraki kami.", the Kyrie of the Bikol Mass) for the open-air Masses. The words and their English are the source's; the Tagalog is ours. Who says them, and when, is simulated. Native-speaker review has not occurred.
 
-## Street works and trains (2026-12-24)
-
-Eight one-speaker lines, one for each moment that has any (`conditions.works`). All are original compositions from attested words, not quotations, and **no native speaker has checked them**. The dictionary entries (Mintz, 1971) were read on their own Manifold pages, which each line links to.
-
-| ID | Bikol | Said by |
-| --- | --- | --- |
-| works-truck-here | Yaon na an trak! | a neighbor who hurries out with a bag |
-| works-bag-taken | Sige, Dios mabalos! | the collector who takes it |
-| works-flag-stop | Halat nguna tabi! | a flagger whose sign turns to stop |
-| works-flag-go | Sige tabi, dagos na! | a flagger whose sign turns to go |
-| works-nearly-done | Kadikit na sana! | a road crew while the roller runs |
-| works-more-cement | Semento pa! | whoever pours concrete |
-| works-train-coming | Yaon na an tren! | whoever waits for the train |
-| works-train-passing | Mag-ingat kamo! | a grown-up, to the people on it |
-
-- `trak` is only in a travel phrasebook; the 1971 dictionary has the English word. No text from Naga about its garbage trucks was found.
-- The owner wants no Tagalog word in a Bikol line when Bikol has its own, even one that is heard in Naga. So it is `nguna` and not `muna` (the dictionary has HALÁT MÚ'NA for "wait a minute", and NGU'NÁ as the same as MÚ'NA), and `tabi` or nothing, not `po`. `Halat` keeps to the owner's Halaton spelling family.
-- `Kadikit na sana` is the least certain: DIKÍT (little) and SANÁ (only) are attested, and `kadikit pa sana` is in the catalog already, but whether a crew would say it of its work is a guess. The English says "Just a little left!", not "Almost done!".
-- Left out for want of a source: "Bye-bye!" (`Babay` was found in Tagalog and Cebuano texts only, and `Paaram` is a formal farewell), so those who wave say take care, and children only wave. "Careful!" would have been the same verb once more. For these there are emoji.
-
-## Lines for a storm (2026-12-24)
-
-Five one-speaker utterances are for a storm. They belong to scenes (`heave`, `rescue`, `power`) that ask for them, so nobody ever says one of them in passing. All are original, fictional simulated speech with English and Tagalog. Native-speaker review has not occurred.
-
-| ID | Bikol | English | Who says it |
-| --- | --- | --- | --- |
-| heave-push | Saro, duwa, tulod! | One, two, push! | one of those who push a stalled car |
-| heave-pull | Saro, duwa, guyod! | One, two, pull! | those who drag a fallen branch off the street |
-| rescue-call | Digdi! Tabang! | Over here! Help! | whoever waits at the curb for the rescue boat |
-| rescue-thanks | Dios mabalos saindo gabos! | Thank you, all of you! | the last who get off it, to its crew |
-| power-back | May ilaw na! | The light is back! | one person near the lamp when the power returns |
-
-Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULOD (to push something), GUYOD (to drag), DIGDI (here), TABANG (to help), MABALOS (thank you), MAY (there is) and ILAW (light, lamp, bulb). NA (now) had been checked for the clearing lines. Omniglot's Bikol phrases give "Tabang!" for "Help!". The Bikol phrasebook of Sygic Travel, a copy of Wikivoyage's, gives "Dyos mábalos" for "Thank you" and "saindo gabos" for "to you all"; the two are put together here, since the collector of the garbage round says the shorter one. Stress marks are omitted, as everywhere in the catalog.
-
-- "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".
-- "May kuryente na!" would do for the power as well. Mintz has only the spelling KORIENTE, for electric current, so the line stays with "ilaw", which he has for a lamp and its light.
-- Counting off to a bare root (tulod, guyod) follows how such calls work in Tagalog ("Isa, dalawa, tulak!"). No source attests it for Bikol; it is the first thing to ask a native speaker about.
-
 ## Parade, fiesta days, Christmas and Undas (2026-12-24)
 
 Lines for bubbles at events and in the seasons (`conditions.occasions`, `conditions.festive`). Who says them, and when, is simulated. Native-speaker review has not occurred. `cheer-amen` of the Mass is said at the graves too.
@@ -193,7 +155,7 @@ The Christmas greetings are from Omniglot; the phrases with magayon and na are b
 | cheer-namamasko | Namamasko po! | We've come caroling! | carols |
 | cheer-babait-ninyo | Thank you, thank you, ang babait ninyo! | Thank you, thank you, you are so kind! | carols |
 | cheer-maogmang-pasko | Maogmang Pasko! | Merry Christmas! | carols, christmas, noche-buena |
-| cheer-dios-mabalos-pasko | Dios mabalos tabi! | Thank you very much! | carols |
+| cheer-dios-mabalos-pasko | Dios mabalos! Maogmang Pasko! | Thank you! Merry Christmas! | carols |
 | cheer-pasko-bagong-taon | Maogmang Pasko asin Mauswag na Bagong Taon! | Merry Christmas and a prosperous New Year! | christmas |
 | cheer-magayon-parol | Magayon an parol! | What a lovely star lantern! | christmas |
 | cheer-magayon-mga-ilaw | Magayon an mga ilaw! | The lights are lovely! | christmas |
@@ -216,9 +178,10 @@ Six one-speaker lines for people at any event or season while it rains (`conditi
 | rain-wet | Basa na kita! | rain |
 | rain-onward | Dagos sana, dawa nag-uuran! | rain |
 | gale-wind | Makusog an duros! | gale |
-## Other wordings for events, works and storms (2026-12-24)
 
-The lines above that are heard at events, in the seasons, at the street works and in a storm got 91 other wordings (`also`), so that a crowd doesn't call out one line over and over. They are put together from words that were in the catalog already, in the same patterns ("Kagayon kan …", "Hilinga an …", "… saindo gabos"). The one new word is "kaogma" (what fun), formed like "kagayon" and "kakusog" from OGMA. The cries that name somebody holy keep their one wording, except those for Ina. All are simulated, and no native speaker has reviewed them.
+## Other wordings for events and seasons (2026-12-24)
+
+The lines above that are heard at events and in the seasons got 69 other wordings (`also`), so that a crowd doesn't call out one line over and over. They are put together from words that were in the catalog already, in the same patterns ("Kagayon kan …", "Hilinga an …", "… saindo gabos"). The one new word is "kaogma" (what fun), formed like "kagayon" and "kakusog" from OGMA. The cries that name somebody holy keep their one wording, except those for Ina. All are simulated, and no native speaker has reviewed them.
 
 ## More to say (2026-12-24)
 
@@ -262,3 +225,43 @@ The owner chose six improvements: longer talks, people who answer each other, li
 - Also not confirmed: "uring" (charcoal), "maasgad" (salty), "natok" (coconut milk), "gamgam" (bird), "orog na" (especially), "tig-init" (hot season), "inulakitan" (caught it from you), "tukdoan" (teach), "ipapabakal" (will sell), "tinubigan" (watered).
 - "Daa" is what others say, "daw" is only for wondering or for asking gently.
 - The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.
+
+## Street works and trains (2026-12-24)
+
+Eight one-speaker lines, one for each moment that has any (`conditions.works`), each with three to five other wordings (`also`). All are original compositions from attested words, not quotations, and **no native speaker has checked them**. The dictionary entries (Mintz, 1971) were read on their own Manifold pages, which each line links to.
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| works-truck-here | Yaon na an trak! | a neighbor who hurries out with a bag |
+| works-bag-taken | Dios mabalos tabi! | the collector who takes it |
+| works-flag-stop | Halat nguna tabi! | a flagger whose sign turns to stop |
+| works-flag-go | Sige tabi, dagos na! | a flagger whose sign turns to go |
+| works-nearly-done | Kadikit na sana! | a road crew while the roller runs |
+| works-more-cement | Semento pa! | whoever pours concrete |
+| works-train-coming | Yaon na an tren! | whoever waits for the train |
+| works-train-passing | Mag-ingat kamo! | a grown-up, to the people on it |
+
+- `trak` is only in a travel phrasebook; the 1971 dictionary has the English word. No text from Naga about its garbage trucks was found.
+- The owner wants no Tagalog word in a Bikol line when Bikol has its own, even one that is heard in Naga. So it is `nguna` and not `muna` (the dictionary has HALÁT MÚ'NA for "wait a minute", and NGU'NÁ as the same as MÚ'NA), and `tabi` or nothing, not `po`. `Halat` keeps to the owner's Halaton spelling family.
+- `Kadikit na sana` is the least certain: DIKÍT (little) and SANÁ (only) are attested, and `kadikit pa sana` is in the catalog already, but whether a crew would say it of its work is a guess. The English says "Just a little left!", not "Almost done!".
+- The other wordings use words that are in the catalog already, but for `basura` and `paghalat` ("Salamat sa paghalat!", from `halat`). What is shouted across the street ends in `!!`, which shows larger.
+- Left out for want of a source: "Bye-bye!" (`Babay` was found in Tagalog and Cebuano texts only, and `Paaram` is a formal farewell), so those who wave say take care, and children only wave. "Careful!" would have been the same verb once more. For these there are emoji.
+
+## Lines for a storm (2026-12-24)
+
+Five one-speaker utterances, each with three other wordings (`also`). They belong to scenes (`heave`, `rescue`, `power`) that ask for them, so nobody ever says one of them in passing. All are original, fictional simulated speech with English and Tagalog. Native-speaker review has not occurred.
+
+| ID | Bikol | English | Who says it |
+| --- | --- | --- | --- |
+| heave-push | Saro, duwa, tulod! | One, two, push! | one of those who push a stalled car |
+| heave-pull | Saro, duwa, guyod! | One, two, pull! | those who drag a fallen branch off the street |
+| rescue-call | Digdi! Tabang! | Over here! Help! | whoever waits at the curb for the rescue boat |
+| rescue-thanks | Dios mabalos saindo gabos! | Thank you, all of you! | the last who get off it, to its crew |
+| power-back | May ilaw na! | The light is back! | one person near the lamp when the power returns |
+
+Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULOD (to push something), GUYOD (to drag), DIGDI (here), TABANG (to help), MABALOS (thank you), MAY (there is) and ILAW (light, lamp, bulb). NA (now) had been checked for the clearing lines. Omniglot's Bikol phrases give "Tabang!" for "Help!". The Bikol phrasebook of Sygic Travel, a copy of Wikivoyage's, gives "Dyos mábalos" for "Thank you" and "saindo gabos" for "to you all"; the two are put together here, since the collector of the garbage round says the shorter one. Stress marks are omitted, as everywhere in the catalog.
+
+- The other wordings use words that are in the catalog already: `sige pa`, `kadikit pa`, `halat`, `nanggad`, `ingat kamo`, `kuryente`. What is called to the boat ends in `!!`, which shows larger.
+- "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".
+- "May kuryente na!" would do for the power as well. Mintz has only the spelling KORIENTE, for electric current, so the line stays with "ilaw", which he has for a lamp and its light.
+- Counting off to a bare root (tulod, guyod) follows how such calls work in Tagalog ("Isa, dalawa, tulak!"). No source attests it for Bikol; it is the first thing to ask a native speaker about.

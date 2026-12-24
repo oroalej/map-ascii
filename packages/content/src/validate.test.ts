@@ -351,6 +351,17 @@ describe('what the people of Naga say', async () => {
         weather,
       ).toBeGreaterThanOrEqual(4);
   });
+  it('has something to call out for whoever is at it in a storm, in more than one way', () => {
+    const storm = exchanges.filter((e) => ['heave', 'rescue', 'power'].includes(e.profile!));
+    expect(storm.map((e) => [e.profile, e.conditions?.act, e.delivery])).toEqual([
+      ['heave', 'push', 'utterance'],
+      ['heave', 'pull', 'utterance'],
+      ['rescue', 'call', 'utterance'],
+      ['rescue', 'thanks', 'utterance'],
+      ['power', undefined, 'utterance'],
+    ]);
+    for (const e of storm) expect(turns(e)[0]!.length, e.id).toBeGreaterThan(2);
+  });
   it('gives every peddler calls of their own, and none that sells to the one who buys', () => {
     const calls = exchanges.filter((e) => e.profile === 'peddler-call');
     const goods = naga.city.life!.peddlers!.map((peddler) => peddler.id);

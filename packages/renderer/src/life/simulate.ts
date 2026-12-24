@@ -1273,6 +1273,7 @@ export class TileLife {
     duration = 2.5,
     delay = 0,
     lifetime = 5,
+    wordless = false,
   ) {
     (this.tapRequests ??= new TapReactions()).add(
       {
@@ -1283,6 +1284,7 @@ export class TileLife {
         speaking: false,
         duration,
         expires: clock + delay + lifetime,
+        ...(wordless && { wordless: true }),
       },
       clock + delay,
     );
