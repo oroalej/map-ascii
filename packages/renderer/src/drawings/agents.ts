@@ -2284,11 +2284,14 @@ function layOut(
     // First, so that whatever goes, stands or floats there is over them.
     glides = gliding && GLIDES.touches;
     below = true;
-    wash.each((glyph, { lng, lat }, aside, down, color) => {
-      const [x, y] = pxOf(lng, lat);
-      flags = LAID.flood;
+    const { flooded } = frame;
+    wash.each((glyph, lng, lat, color) => {
+      // It runs up no shore, and over no kerb that is out of the water.
+      const deep = flooded(lng, lat);
+      if (deep <= 0) return;
+      flags = deep > FLOOD.kerb ? LAID.flood : CellBit.vehicle;
       anchor = undefined;
-      mark(glyph, x + aside / metersPerPx, y + down / metersPerPx, color);
+      mark(glyph, ...pxOf(lng, lat), color);
     });
     glides = below = false;
   } else wash.clear();

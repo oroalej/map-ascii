@@ -674,7 +674,11 @@ describe('in the flood', () => {
     draw(frameOf([who], { camera: { ...camera, zoom } }, deep(depth, time)));
 
   /** After three seconds of going east at `speed`, m/s. */
-  const going = (depth: number, speed: number, zoom?: number, time = 100, many = 1) => {
+  const going = (
+    depth: number | ((lng: number, lat: number) => number),
+    speed: number,
+    ...[zoom, time = 100, many = 1]: (number | undefined)[]
+  ) => {
     let seen: ReturnType<typeof draw> = [];
     for (let i = 0; i <= 30; i++) {
       const cars = Array.from(
@@ -683,7 +687,7 @@ describe('in the flood', () => {
         car((i / 10 - 3) * speed + (k % 20) * 1.5, Math.floor(k / 20) * 2, { speed, inspectionId: k + 1 }), // prettier-ignore
       );
       const now = time && time + i / 10;
-      seen = draw(frameOf(cars, zoom ? { camera: { ...camera, zoom } } : {}, deep(depth, now)));
+      seen = draw(frameOf(cars, zoom ? { camera: { ...camera, zoom } } : {}, { time: now, flooded: typeof depth === 'number' ? () => depth : depth })); // prettier-ignore
     }
     return seen;
   };
@@ -710,6 +714,22 @@ describe('in the flood', () => {
     const first = seen.findIndex(({ cols }) => cols > 3);
     expect(first).toBeGreaterThan(12);
     expect(seen.slice(first).every(({ cols }) => cols > 3)).toBe(true);
+  });
+
+  it('sends the wake up no dry ground, and over a kerb only where that is under water', () => {
+    const sides = (north: number, south: number) => {
+      const off = (lat: number) => (lat - camera.lat) * 111_320;
+      const seen = going((_, lat) => (off(lat) > 1 ? north : off(lat) < -1 ? south : 0.3), 2, 21);
+      const middle = seen.find(({ cols }) => cols > 3)!;
+      const crests = seen.filter(({ cols }) => cols <= 3);
+      const down = ({ row, rows }: (typeof seen)[number]) => row + rows / 2;
+      return [-1, 1].map((side) => crests.filter((one) => (down(one) - down(middle)) * side > 1.5));
+    };
+    const [dry, wet] = sides(0, 0.3);
+    expect(dry!.length).toBe(0);
+    expect(wet!.length).toBeGreaterThan(2);
+    const beyond = (marks: typeof dry) => marks!.some(({ flags }) => flags & CellBit.person);
+    expect(sides(0.3, 0.1).map(beyond)).toEqual([true, false]);
   });
 
   it('shines amber round a car while its hazard lamps are on', () => {

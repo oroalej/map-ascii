@@ -204,17 +204,17 @@ export class Wash {
         round(heading + (flap ? 1 : -1) * turn * 2 * Math.PI, step.out, step.lasts, 0.1);
   }
 
-  /** What each crest looks like now, and where: `lng` and `lat`, and so many m east and south of that. */
-  each(draw: (glyph: string, from: LngLat, east: number, south: number, color: number) => void) {
-    for (const crest of this.crests) {
-      const { glyph, out, born, lasts, worn } = crest;
+  /** What each crest looks like now, and where. */
+  each(draw: (glyph: string, lng: number, lat: number, color: number) => void) {
+    const { degrees } = this.scale;
+    for (const { lng, lat, glyph, out, born, lasts, worn } of this.crests) {
       const age = this.time - born,
         at = age / lasts;
       // It is as fast as it was at first, and then slower and slower.
       const far = age * (1 - 0.4 * at);
       // It gets smaller before it is gone.
       const now = at > 0.75 ? (out[1] < 0 ? "'" : '.') : glyph === '~' && at > 0.45 ? '-' : glyph;
-      draw(now, crest, out[0] * far, out[1] * far, fade(worn + (1 - worn) * at));
+      draw(now, lng + out[0] * far * degrees[0], lat + out[1] * far * degrees[1], fade(worn + (1 - worn) * at)); // prettier-ignore
     }
   }
 }

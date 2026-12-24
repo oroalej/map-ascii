@@ -16,7 +16,7 @@ function film(wash: Wash, seconds: number, each: (time: number) => void, from = 
     wash.begin(time, scale);
     each(time);
     const seen: Seen[] = [];
-    wash.each((glyph, { lng, lat }, x, y) => seen.push({ glyph, x: lng + x, y: lat + y }));
+    wash.each((glyph, x, y) => seen.push({ glyph, x, y }));
     return seen;
   });
 }
