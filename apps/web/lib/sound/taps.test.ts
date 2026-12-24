@@ -268,10 +268,12 @@ it('clicks the flashlight on and off, each in its own way, in any year', () => {
 it('has a clicked kite flap, not greet', () => {
   expect(names(poke({ kite: { pull: 1 } }, 0, 'wave'))).toEqual(['wingsBroad']);
   // Up in the air it flies a loop, also for a click on the child, who greets as well.
-  const loops = (over: Partial<SoundingAgent>) =>
-    names(answer({ kind: 'agent', agent: agent(over), reply: { mood: 'wave', temper: 0, loops: true }, ...at })); // prettier-ignore
-  expect(loops({ kite: { pull: 1 } })).toEqual(['kiteLoop']);
-  expect(loops({})).toEqual(['greeting', 'kiteLoop']);
+  const loops = (over: Partial<SoundingAgent>, loops = 0) =>
+    answer({ kind: 'agent', agent: agent(over), reply: { mood: 'wave', temper: 0, loops }, ...at }); // prettier-ignore
+  expect(loops({ kite: { pull: 1 } })).toEqual([{ name: 'kiteLoop' }]);
+  expect(names(loops({}))).toEqual(['greeting', 'kiteLoop']);
+  // A click on its string counts, and one more waits for the loop before.
+  expect(loops({ line: { points: [] } }, 1.5)).toEqual([{ name: 'kiteLoop', after: 1.5 }]);
 });
 
 it('has a cat wonder at the light, and no other cat', () => {

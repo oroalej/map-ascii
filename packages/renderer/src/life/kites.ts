@@ -65,9 +65,10 @@ export const KITES = {
   /**
    * A click has a kite fly a loop: how long that takes, s, how wide it is, m, but no more than this
    * share of the string, and how much of its height it dives; how late the string follows by the hand,
-   * s, and how many it flies in a row at most.
+   * s, and how many it flies in a row at most. Slower than `GLIDE.hopMps` all the way round, or it
+   * jumps from one answer to the next.
    */
-  loop: { takes: 2, wide: 9, share: 0.3, dives: 0.6, late: 0.35, most: 6 },
+  loop: { takes: 2.5, wide: 8, share: 0.3, dives: 0.6, late: 0.35, most: 6 },
   /**
    * A gusty wind snaps the string of one kite once in its stay, so long after they came or before they
    * go, s. It tumbles so far on, m, at so many m/s, straight downwind or aside, radians. Whoever
@@ -213,7 +214,7 @@ function roundOf(loops: Loops | undefined, time: number): [turn: number, looping
   const at = Math.min(loops.count, Math.max(0, (time - loops.since) / KITES.loop.takes));
   // Quick as it dives, slow as it climbs out.
   const turn = 2 * Math.PI * at;
-  return [turn - 0.8 * Math.sin(turn), smooth(Math.min(at, loops.count - at) / 0.15)];
+  return [turn - 0.5 * Math.sin(turn), smooth(Math.min(at, loops.count - at) / 0.15)];
 }
 
 /** When whoever runs after a kite is there, has it, is back, and flies it again: s after it broke loose. */
@@ -368,7 +369,7 @@ export class Kites {
         if (since > leg.since) leg.since = since + between(KITES.comes, sample(seed, 0, 20));
         if (leg.since > party.leaves - party.walk - KITES.worth) leg.go = false;
       }
-      this.breakLoose(party, time);
+      this.breakLoose(party, time, fair);
       if (!party.loose) this.turnRound(party, time, fair);
       const { there } = poseAt(party, time);
       if (!fair && !there) continue;
@@ -408,9 +409,9 @@ export class Kites {
         const { takes, most } = KITES.loop;
         const time = this.drawn;
         let until = time + KITES.wave;
-        const up = leg.go && !party.loose && poseAt(party, time).out > 0.5;
-        if (up) {
-          const second = [1, 11].some((n) => agent?.drawSeed === drawSeedOf(seed, n));
+        let begins: number | undefined;
+        if (leg.go && !party.loose && poseAt(party, time).out > 0.5) {
+          const second = [1, 11, 21].some((n) => agent?.drawSeed === drawSeedOf(seed, n));
           const i = kites > 1 && second ? 1 : 0;
           const last = loops[i];
           const at = last ? (time - last.since) / takes : 0;
@@ -419,15 +420,16 @@ export class Kites {
               ? { ...last, count: Math.min(last.count + 1, Math.ceil(at) + most) }
               : { since: time, count: 1, side: last ? -last.side : sample(seed, i, 37) < 0.5 ? 1 : -1 }); // prettier-ignore
           until = Math.max(until, since + count * takes);
+          begins = Math.max(0, since + (count - 1) * takes - time);
         }
         party.waves = { until, times: (waves?.times ?? 0) + 1 };
-        return { ...takesIt('child', 0), ...(up && { loops: true as const }) };
+        return { ...takesIt('child', 0), ...(begins !== undefined && { loops: begins }) };
       }
     return;
   }
 
   /** In a gusty wind a string snaps at its time, and whoever flew the kite gets it back. */
-  private breakLoose(party: Party, time: number) {
+  private breakLoose(party: Party, time: number, fair: boolean) {
     const { snaps, leg } = party;
     if (snaps && time >= snaps.at) {
       party.snaps = undefined;
@@ -442,21 +444,27 @@ export class Kites {
     if (!loose) return;
     const since = loose.since + chaseOf(party, loose.to).again;
     if (time < since) return;
-    // Where they run from with it, as at first.
-    party.leg = { go: true, since, from: { there: 1, ran: 0, out: 0 } };
+    // Where they run from with it, as at first, unless the weather has turned meanwhile.
+    party.leg = { go: fair && this.dry(party, time), since, from: { there: 1, ran: 0, out: 0 } };
     party.loose = undefined;
+  }
+
+  /** Whether no little cloud of the visitor's rains on them or their kite. */
+  private dry(party: Party, time: number) {
+    const { showers } = this.air;
+    return (
+      !showers?.length ||
+      (!rainedOn(tileToLngLat(party.tile, party.spot), showers) &&
+        !rainedOn(lngLatOf(party, this.kiteAt(party, 0, time).at), showers))
+    );
   }
 
   /** They come or pack up as the weather and their time have it, a moment after it turns. */
   private turnRound(party: Party, time: number, fair: boolean) {
     const { leg, leaves, walk, seed } = party;
     const over = time >= leaves;
-    const { showers } = this.air;
-    const dry = () =>
-      !showers?.length ||
-      (!rainedOn(tileToLngLat(party.tile, party.spot), showers) &&
-        !rainedOn(lngLatOf(party, this.kiteAt(party, 0, time).at), showers));
-    const go = fair && !over && (leg.go || time < leaves - walk - KITES.worth) && dry();
+    const go =
+      fair && !over && (leg.go || time < leaves - walk - KITES.worth) && this.dry(party, time);
     if (go === leg.go) {
       party.due = undefined;
       return;

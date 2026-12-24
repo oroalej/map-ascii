@@ -203,9 +203,11 @@ export function answer(
   const { agent, reply } = tap;
   const { kind, vehicle, peddler } = agent;
   // A kite flaps, as slowly as a large bird, unless it flies a loop for it.
-  const loop: Answer[] = reply?.loops ? [{ name: 'kiteLoop' }] : [];
+  const { loops } = reply ?? {};
+  const loop: Answer[] =
+    loops === undefined ? [] : [{ name: 'kiteLoop', ...(loops && { after: loops }) }];
   if (agent.kite) return loop.length ? loop : [{ name: 'wingsBroad', rate: 0.75, gain: 0.5 }];
-  if (agent.line || (agent.prop && agent.prop !== 'event')) return [];
+  if (agent.line || (agent.prop && agent.prop !== 'event')) return loop;
   if (kind === 'boat' && vehicle === 'motorboat' && !agent.event)
     return inTemper({ name: 'carHorn', rate: 0.8 }, HONKS, reply?.temper);
   if (kind !== 'person' && kind !== 'boat' && vehicle !== 'cart') return callOf(tap);

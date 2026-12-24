@@ -573,8 +573,8 @@ export const BREEZE_SHOTS = {
   kiteLoop(rand, take) {
     const { seconds, dive } = nth(
       [
-        { seconds: 1.7, dive: 0.42 },
-        { seconds: 1.5, dive: 0.36 },
+        { seconds: 2.3, dive: 0.5 },
+        { seconds: 2.1, dive: 0.52 },
       ],
       take,
     );

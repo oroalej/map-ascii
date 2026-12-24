@@ -182,7 +182,11 @@ export function startSoundscape(
     const struckAlready = tap.kind === 'bell' && alreadyStruck('interact');
     if (struckAlready) sounds.shift();
     // Pressed again before it could change, it still changes.
-    const goesOn = struckAlready || (tap.kind === 'signal' && tap.went === 'busy');
+    const goesOn =
+      struckAlready ||
+      (tap.kind === 'signal' && tap.went === 'busy') ||
+      // A kite is still in the loop before.
+      (tap.kind === 'agent' && !!(tap.agent.kite || tap.agent.line) && !!tap.reply?.loops);
     let who: number | undefined;
     let whom: string | number | undefined;
     if (tap.kind === 'agent') {

@@ -10,10 +10,12 @@ import { BareLand } from '../fields/bare';
 import { CROPS } from '../fields/testing';
 import { activityLevels, LIFE_ZOOM } from './config';
 import { LifeBuilder, LifeLine, type LifeGeometry } from './geometry';
+import { GLIDE } from './glide';
 import { kiteDay, kiteShare } from './kite-day';
 import { standsClear } from './kite-ground';
 import { KITE_LABELS, KITES, Kites, type KiteInput } from './kites';
 import { LifeWorld, type VisibleAgent } from './simulate';
+import type { TapReply } from './tap';
 
 const TILE: TileAddress = { z: 16, x: 55_800, y: 30_200 };
 const EAST = [1, 0] as const;
@@ -398,12 +400,11 @@ describe('a loop', () => {
 
   it('is flown at once for a click, down and round and back up, its tail behind it', () => {
     const run = clicked(0);
-    expect(run.replies).toEqual([{ mood: 'wave', temper: 0, loops: true }]);
+    expect(run.replies).toEqual([{ mood: 'wave', temper: 0, loops: 0 }]);
     const { path } = run;
     expect(path.find(({ t }) => t > 0.2)!.from).toBeGreaterThan(0.5);
     const lowest = path.reduce((a, b) => (b.kite.kite!.high! < a.kite.kite!.high! ? b : a), path[1]!); // prettier-ignore
-    expect(lowest.t).toBeGreaterThan(0.7);
-    expect(lowest.t).toBeLessThan(1.3);
+    expect(lowest.t).toBeCloseTo(KITES.loop.takes / 2, 0);
     expect(lowest.kite.kite!.high).toBeLessThan(0.5);
     // Toward the child, and never on top of them.
     expect(lowest.from).toBeGreaterThan(12);
@@ -413,7 +414,8 @@ describe('a loop', () => {
     path.slice(1).forEach(({ heads, kite, agents }, i) => {
       const by = heads - path[i]!.heads;
       round += by - 2 * Math.PI * Math.round(by / (2 * Math.PI));
-      expect(meters(kite, path[i]!.kite) / 0.05).toBeLessThan(65);
+      // Any faster and it hops from answer to answer (life/glide.ts).
+      expect(meters(kite, path[i]!.kite) / 0.05).toBeLessThan(0.95 * GLIDE.hopMps);
       const string = agents.find(({ line }) => line)!.line!.points;
       expect(string).toHaveLength(5);
       expect(string.at(-1)).toEqual([kite.lng, kite.lat]);
@@ -423,13 +425,37 @@ describe('a loop', () => {
   });
 
   it('follows another for each quick click, up to some, and turns the other way the next time', () => {
-    expect(lasts(clicked(0, 0.3, 0.6))).toBeCloseTo(3 * KITES.loop.takes, 0);
+    const three = clicked(0, 0.3, 0.6);
+    expect(lasts(three)).toBeCloseTo(3 * KITES.loop.takes, 0);
+    // Each is told when its own begins.
+    const begins = three.replies.map((reply) => (reply as TapReply).loops!);
+    [0, 1, 2].forEach((n) => expect(begins[n]).toBeCloseTo(n * (KITES.loop.takes - 0.3), 0));
     const many = lasts(clicked(...Array.from({ length: 30 }, (_, i) => 0.03 * i)));
     expect(many).toBeGreaterThan(4 * KITES.loop.takes);
     expect(many).toBeLessThanOrEqual((KITES.loop.most + 1) * KITES.loop.takes);
     const { path } = clicked(0, 4);
     const bends = [1, 5].map((s) => Math.sign(path.find(({ t }) => t > s)!.kite.kite!.bend!));
     expect(bends[0]).toBe(-bends[1]!);
+  });
+
+  it('is flown by the kite whose string is clicked, where a party has two', () => {
+    const kites = new Kites();
+    for (let time = START; time < START + 7200; time += 60)
+      for (const entry of FOUR) {
+        const more = { tiles: [entry] };
+        if (look(kites, at(time, more)).filter(({ line }) => line).length < 2) continue;
+        for (const second of [false, true]) {
+          const again = new Kites();
+          look(again, at(time, more));
+          const strings = again.show(at(time, more)).filter(({ agent }) => agent.line);
+          const { owner, agent } = strings[+second]!;
+          expect(again.wave(owner, agent)?.loops).toBe(0);
+          const bends = look(again, at(time + 1, more)).filter(isKite).map(({ kite }) => !!kite!.bend); // prettier-ignore
+          expect(bends).toEqual([!second, second]);
+        }
+        return;
+      }
+    throw new Error('never two');
   });
 
   it('waits until there is a string out', () => {
@@ -528,6 +554,20 @@ describe('a string that snaps', () => {
     }
   });
 
+  it('ends with the kite carried home where the wind has died meanwhile', () => {
+    const { frames, more } = story;
+    const kites = new Kites();
+    const labels = new Set<string | undefined>();
+    for (const { t } of [...frames, ...frames.slice(-20).map(({ t }) => ({ t: t + 20 * step }))]) {
+      const agents = look(kites, at(t, more), t < frames[lost + 3]!.t);
+      if (t < frames[lost + 3]!.t) continue;
+      agents.filter(isChild).forEach(({ fieldLabel }) => labels.add(fieldLabel));
+      if (t > frames[lost]!.t + 2) expect(agents.some(({ line }) => line)).toBe(false);
+    }
+    expect(labels).toContain(KITE_LABELS.carries);
+    expect(labels).not.toContain(KITE_LABELS.flies);
+  });
+
   it('happens once in a stay, and not to every party', () => {
     let [parties, snaps] = [0, 0];
     for (const entry of FOUR.slice(0, 6)) {
@@ -598,6 +638,6 @@ describe('in the world', () => {
     const agent = w.tapSources!.latest().findIndex((target) => target?.agent === kite);
     const tap = { id: 1, generation: 0, frame: w.tapSources!.frame, at: [kite.lng, kite.lat], pointer: 'mouse', cellMeters: 1, agent } as const; // prettier-ignore
     w.step(0.1, () => 1, 19, undefined, undefined, undefined, 1, undefined, 1, undefined, undefined, undefined, [tap]); // prettier-ignore
-    expect(w.tapReceipts).toEqual([{ id: 1, action: 'agent', reply: { mood: 'wave', temper: 0, loops: true } }]); // prettier-ignore
+    expect(w.tapReceipts).toEqual([{ id: 1, action: 'agent', reply: { mood: 'wave', temper: 0, loops: 0 } }]); // prettier-ignore
   });
 });

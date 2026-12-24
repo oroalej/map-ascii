@@ -41,9 +41,9 @@ export type LifeTap = {
 export type Feel = { moods: readonly EmojiMood[]; reach: number; cap: number };
 /**
  * How whoever was tapped takes it: `temper` is 0 friendly, 1 annoyed, 2 angry, 3 furious. `loops`: the
- * kite that they fly goes round for it (life/kites.ts).
+ * kite that they fly goes round for it (life/kites.ts), in so many seconds.
  */
-export type TapReply = { mood: EmojiMood; temper: number; loops?: true };
+export type TapReply = { mood: EmojiMood; temper: number; loops?: number };
 export type TapReceipt = {
   id: number;
   action?: TapAction;
