@@ -48,9 +48,12 @@ type Guest = {
 type Party = {
   readonly tree: FireflyTree;
   readonly to: (at: LngLat) => Meters;
+  readonly from: (at: Meters) => LngLat;
   guests: Guest[];
   /** What scattered them: when, s, and where the mouse was. */
   fright?: { at: number; from: Meters };
+  /** The middle of them. */
+  middle: Meters;
   touch: LiveTouch;
 };
 
@@ -63,7 +66,7 @@ export class Guests {
   private speed = 0;
   private last = 0;
 
-  /** `flash`: draws one of them, so many m from its tree, so far into a flash, 0-1. */
+  /** `flash`: draws one of them, so many m from the touch's place, so far into a flash, 0-1. */
   constructor(private readonly flash: (pen: Pen, at: Meters, t: number) => void) {}
 
   /** Those out at `now`, s, if any. The mouse is over `mouse` on the ground, if it is there and dark. */
@@ -83,9 +86,19 @@ export class Guests {
     if (!party.fright && (!mouse || this.speed > GUESTS.quick || !trees.includes(party.tree)))
       party.fright = { at: now, from: party.to(this.mouse ?? party.tree.at) };
     this.fly(party, now, dt, mouse && party.to(mouse), zoom);
+    const { guests } = party;
+    if (!guests.length) {
+      this.party = undefined;
+      return;
+    }
+    // Drawn from their own middle: a pen's size is rounded, and all the way from their tree that would
+    // add up.
+    const mean = (of: (one: Guest) => number) =>
+      guests.reduce((sum, one) => sum + of(one), 0) / guests.length;
+    party.middle = [mean(({ x }) => x), mean(({ y }) => y)];
     party.touch.age = now;
-    if (!party.guests.length) this.party = undefined;
-    return this.party?.touch;
+    party.touch.at = party.from(party.middle);
+    return party.touch;
   }
   clear() {
     this.party = this.rested = undefined;
@@ -122,7 +135,7 @@ export class Guests {
     );
     if (!tree || far >= GUESTS.near) return;
     const { at, seed, radius } = tree;
-    const project = localMetricProjection(at).to;
+    const project = localMetricProjection(at);
     const [least, most] = GUESTS.count;
     const count = least + Math.floor(sample(seed, 0, 61) * (most - least + 1));
     const guests = Array.from({ length: count }, (_, i): Guest => {
@@ -134,10 +147,12 @@ export class Guests {
     const party: Party = {
       tree,
       to: (place) => {
-        const [east, north] = project(place);
+        const [east, north] = project.to(place);
         return [east, -north];
       },
+      from: ([east, south]) => project.from([east, -south]),
       guests,
+      middle: [0, 0],
       touch: {
         id: -1e6,
         age: now,
@@ -178,11 +193,11 @@ export class Guests {
     });
   }
   /** Each flashes in its own time, and all are dark for a moment when they take fright. */
-  private draw({ guests, fright }: Party, pen: Pen) {
+  private draw({ guests, fright, middle }: Party, pen: Pen) {
     if (fright && pen.age - fright.at < GUESTS.dark) return;
     for (const { x, y, dice } of guests) {
       const beat = (pen.age * between(GUESTS.rate, dice(5)) + dice(6)) % 1;
-      this.flash(pen, [x, y], beat / GUESTS.lit);
+      this.flash(pen, [x - middle[0], y - middle[1]], beat / GUESTS.lit);
     }
   }
 }

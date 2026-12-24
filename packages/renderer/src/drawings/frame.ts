@@ -35,6 +35,9 @@ export type PickGrid = {
   ground: WebGLFramebuffer;
 };
 
+/** What has marked its characters in the stencil, for those drawn later to keep off, a bit each. */
+export const Marked = { trees: 1, stands: 2 } as const;
+
 export type DrawingFrame = PickGrid & {
   /** The canvas's own, not the scene's. */
   view: View;

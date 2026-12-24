@@ -277,7 +277,11 @@ it('comes to a mouse that rests in the dark, circles it, and goes home from a fa
       const live = flies.drawn(i * 50, { ...scene, mouse });
       const come = live.filter(({ id, layer }) => layer === 'over' && id < -1000);
       frames.push(
-        marksAt(come, i / 20, { wide, tall, night: 1 }).map(({ across, down }) => [across * wide, down * tall]), // prettier-ignore
+        come.flatMap((touch) => {
+          const [east, north] = to(touch.at);
+          const marks = marksAt([touch], i / 20, { wide, tall, night: 1 });
+          return marks.map(({ across, down }) => [east + across * wide, down * tall - north]);
+        }),
       );
     }
     return frames;
@@ -309,4 +313,24 @@ it('comes to a mouse that rests in the dark, circles it, and goes home from a fa
   // With the light on the mouse is nowhere, and they leave it too.
   expect(guests(40, 50, () => 25).at(-1)!.length + guests(50, 51, () => 25).flat().length).toBeGreaterThan(0); // prettier-ignore
   expect(guests(51, 57, () => undefined).at(-1)).toEqual([]);
+});
+
+it('has them circle the mouse itself however a pen is rounded, far from their tree too', () => {
+  const flies = settled();
+  const { from, to } = localMetricProjection(flies.shown(6000)[0]!);
+  const [mouse, scene] = [from([30, 0]), sceneOf({ zoom: 21 })];
+  const [wide, tall] = characterMeters({ at: mouse }, scene);
+  // drawings/agents.ts places a touch exactly, and what it draws by the size of its pen.
+  const off: [number, number][] = [];
+  for (let i = 120; i < 600; i++)
+    for (const touch of flies.drawn(i * 50, { ...scene, mouse })) {
+      if (touch.id > -1000 || i < 300) continue;
+      const [east, north] = to(touch.at);
+      const pen = { wide: wide * 1.029, tall: tall * 1.029, night: 1 };
+      for (const { across, down } of marksAt([touch], i / 20, pen))
+        off.push([(east - 30) / wide + across, -north / tall + down]);
+    }
+  expect(off.length).toBeGreaterThan(300);
+  for (const axis of [0, 1] as const)
+    expect(Math.abs(off.reduce((sum, at) => sum + at[axis], 0) / off.length)).toBeLessThan(1);
 });
