@@ -100,6 +100,34 @@ describe('rafts of debris', () => {
     expect(longest({ depth: calm })).toBeGreaterThan(8);
     expect(longest({})).toBeLessThanOrEqual(Math.ceil(RAFTS.grows));
   });
+  it('are pushed aside by who drives by, and not run over', () => {
+    const rafts = new Rafts();
+    const still = { depth: calm, wind: { from: 270, dir: [1, 0] as const, strength: 0 } };
+    const id = run(rafts, 0, 1, still)[0]!.id;
+    const m = 1 / scale;
+    let nearest = Infinity;
+    // From the west at 3 m/s, along the line it lies on.
+    const lies = placeOf(run(rafts, 1, 0.2, still).find((raft) => raft.id === id)!);
+    for (let i = 0; i < 50; i++) {
+      const car = { x: lies.x - 15 + 0.6 * i, y: 300 + lies.y };
+      const lngLat = (x: number) => tileToLngLat(tile, { x: x * m, y: car.y * m });
+      const [at, ahead] = [lngLat(car.x), lngLat(car.x + 1)];
+      const driver = {
+        kind: 'vehicle',
+        vehicle: 'car',
+        lng: at[0],
+        lat: at[1],
+        ahead,
+        flap: 0,
+      } as const;
+      const raft = rafts
+        .step(scene(1.4 + i / 5, { ...still, agents: [driver] }))
+        .find((one) => one.id === id)!;
+      const place = placeOf(raft);
+      nearest = Math.min(nearest, Math.hypot(place.x - car.x, place.y + 300 - car.y));
+    }
+    expect(nearest).toBeGreaterThan(1.3);
+  });
   it('come apart where the water has gone, and are not there after a pause elsewhere', () => {
     const rafts = new Rafts();
     expect(run(rafts, 0, 3).length).toBeGreaterThan(0);
