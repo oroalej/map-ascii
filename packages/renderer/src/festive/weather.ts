@@ -54,7 +54,7 @@ export const RAINCOATS: readonly Ink[] = [0xcfe2ee, 0xcfe2ee, 0xa8c8e0, 0xf0d460
 export const umbrellasOf = (
   share: number,
   { cover, gale }: Pick<FestiveWeather, 'cover' | 'gale'>,
-) => share * cover * (1 - 0.65 * gale);
+) => share * cover * (1 - 0.3 * gale);
 /** And in a raincoat, of those without. */
 export const raincoatsOf = ({ cover, gale }: Pick<FestiveWeather, 'cover' | 'gale'>) =>
   cover * (0.3 + 0.45 * gale);
@@ -63,8 +63,12 @@ export const raincoatsOf = ({ cover, gale }: Pick<FestiveWeather, 'cover' | 'gal
 const ROOMS = [
   [8, 5],
   [6, 3],
-  [4, 1],
+  [4, 2],
 ] as const;
+/** The size at which one is but a round of its color, twice as wide as whoever is under it; and that, turned inside out. */
+const ROUND_AT = 2,
+  ROUND = ['/##\\', '\\##/'],
+  BLOWN = ['\\==/', '/==\\'];
 
 const hash = (x: number, y: number) => {
   let h = Math.imul(x, 0x2c1b3c6d) ^ Math.imul(y, 0x297a2d39);
@@ -85,6 +89,7 @@ export function canopyAt(
   /** `umbrellasOf` */
   share: number,
   turned = 0,
+  gale = 0,
 ): typeof found | undefined {
   if (share <= 0) return undefined;
   const [wide, tall] = ROOMS[size] ?? [1, 1];
@@ -94,6 +99,14 @@ export function canopyAt(
   const dice = hash(u, v);
   if ((dice & 0xffff) / 65536 >= share) return undefined;
   const paint = UMBRELLAS[(dice >>> 16) & 7]!;
+  if (size === ROUND_AT) {
+    // In a storm now and then one is blown inside out, for a moment.
+    const blown = gale > 0.5 && ((turned + (dice >>> 20)) & 7) === 0;
+    const row = r - v * tall;
+    found.glyph = (blown ? BLOWN : ROUND)[row]![along - u * wide]!;
+    found.ink = blown ? mix(paint, 0, 0.35) : mix(paint, row ? 0 : 0xffffff, row ? 0.24 : 0.16);
+    return found;
+  }
   if (size >= ROOMS.length) {
     found.glyph = 'O';
     found.ink = paint;

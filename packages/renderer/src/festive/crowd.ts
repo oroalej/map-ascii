@@ -416,7 +416,7 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       // An umbrella is whole wherever they stand, and doesn't sway.
       const canopy = (rate: number) =>
         umbrellas > 0 && near > BARE && density > 0.3
-          ? canopyAt(size, c + shift, r, umbrellas, Math.floor(time * rate))
+          ? canopyAt(size, c + shift, r, umbrellas, Math.floor(time * rate), gale)
           : undefined;
       let over = canopy(TURNS);
       if (!over && (who & 0xffff) / 65536 >= density) continue;
@@ -464,6 +464,8 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
         ({ glyph, ink } = over);
         // Whoever has a candle under it lights it up from below.
         if (lit && own < flame) ink = mix(ink, WARM, 0.45 * lit);
+        // By day they are the brightest of all under a dark sky.
+        if (!lit) rule |= On.lit;
         covered++;
       } else if (part === Part.none) {
         if (!wields) continue;
