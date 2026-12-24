@@ -104,15 +104,15 @@ Eight one-speaker lines, one for each moment that has any (`conditions.works`): 
 | ID | Bikol | Said by |
 | --- | --- | --- |
 | works-truck-here | Yaon na an trak! | a neighbor who hurries out with a bag |
-| works-bag-taken | Dios mabalos po! | the collector who takes it |
-| works-flag-stop | Halat muna po! | a flagger whose sign turns to stop |
-| works-flag-go | Sige po, dagos na! | a flagger whose sign turns to go |
+| works-bag-taken | Dios mabalos! | the collector who takes it |
+| works-flag-stop | Halat nguna tabi! | a flagger whose sign turns to stop |
+| works-flag-go | Sige tabi, dagos na! | a flagger whose sign turns to go |
 | works-nearly-done | Kadikit na sana! | a road crew while the roller runs |
 | works-more-cement | Semento pa! | whoever pours concrete |
 | works-train-coming | Yaon na an tren! | whoever waits for the train |
 | works-train-passing | Mag-ingat kamo! | a grown-up, to the people on it |
 
 - `trak` is only in a travel phrasebook; the 1971 dictionary has the English word. No text from Naga about its garbage trucks was found.
-- `Halat muna po` is HALÁT MÚ'NA (wait a minute) with the polite marker; it keeps to the owner's Halaton spelling family.
+- The owner wants no Tagalog word in a Bikol line when Bikol has its own, even one that is heard in Naga. So it is `nguna` and not `muna` (the dictionary has HALÁT MÚ'NA for "wait a minute", and NGU'NÁ as the same as MÚ'NA), and `tabi` or nothing, not `po`. `Halat` keeps to the owner's Halaton spelling family.
 - `Kadikit na sana` is the least certain: DIKÍT (little) and SANÁ (only) are attested, and `kadikit pa sana` is in the catalog already, but whether a crew would say it of its work is a guess. The English says "Just a little left!", not "Almost done!".
 - Left out for want of a source: "Bye-bye!" (`Babay` was found in Tagalog and Cebuano texts only, and `Paaram` is a formal farewell), so those who wave say take care, and children only wave. "Careful!" would have been the same verb once more. For these there are emoji.

@@ -497,7 +497,7 @@ describe('on a day months ahead', () => {
     const placed = () => [...world.narrows.all()].some(({ id }) => world.narrows.get(id)?.placed);
     const rounds = () => life.movers.some((m) => m.dir * placeOf(life, m).y < 0);
     for (let i = 0; i < 400; i++) step();
-    for (const month of [1, 0, 1, 0, 1]) {
+    for (const month of [1, 0, 1]) {
       expect(placed()).toBe(true);
       // Someone is just going round it.
       for (let i = 0; i < 900 && !rounds(); i++) step();

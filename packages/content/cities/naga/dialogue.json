@@ -3435,7 +3435,7 @@
       "kind": "cheer",
       "lines": [
         {
-          "bcl": "Dios mabalos po!",
+          "bcl": "Dios mabalos!",
           "en": "Thank you!",
           "fil": "Salamat po!"
         }
@@ -3445,11 +3445,6 @@
           "title": "Useful Bikol phrases (Omniglot)",
           "url": "https://www.omniglot.com/language/phrases/bikol.htm",
           "note": "Gives Dyos mábalos for thank you; stress marks are left out and Dios is spelled as elsewhere in this catalog. Which collector says it, and when, is illustrative."
-        },
-        {
-          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
-          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
-          "note": "PÓ', the polite marker."
         }
       ],
       "conditions": {
@@ -3463,7 +3458,7 @@
       "kind": "cheer",
       "lines": [
         {
-          "bcl": "Halat muna po!",
+          "bcl": "Halat nguna tabi!",
           "en": "Wait a moment, please!",
           "fil": "Sandali lang po!"
         }
@@ -3476,8 +3471,8 @@
         },
         {
           "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
-          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
-          "note": "PÓ', the polite marker."
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/5e04887d-7042-4d3c-85bb-147ada4fe958",
+          "note": "NGU'NÁ: first, for a while, the same as MÚ'NA. Tabi is please, as elsewhere in this catalog."
         }
       ],
       "conditions": {
@@ -3491,7 +3486,7 @@
       "kind": "cheer",
       "lines": [
         {
-          "bcl": "Sige po, dagos na!",
+          "bcl": "Sige tabi, dagos na!",
           "en": "Okay, go ahead!",
           "fil": "Sige po, tuloy na!"
         }
