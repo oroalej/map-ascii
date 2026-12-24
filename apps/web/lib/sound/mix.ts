@@ -657,9 +657,16 @@ export function loopLevels(
     const turns = FULL.straight + (1 - FULL.straight) * ramp(0, FULL.turns, swarm.turns);
     set('flock', swarming(swarm, s.zoom) * fade(close) * turns, from.pan, close);
   }
-  for (const [name, { level, pan, near: close, rate }] of festiveLoops(s))
-    // One hymn at a time: the band waits while the devotees sing.
-    if (name !== 'bandHymn' || turn !== 'devotees') set(name, near * level, pan, close, rate);
+  for (const [name, { level, pan, near: close, rate }] of festiveLoops(s)) {
+    // One hymn at a time, and one drum line: the band waits while the devotees sing, and the
+    // nearest school's drummers while all the parade's drums beat.
+    if (name === 'bandHymn' && turn === 'devotees') continue;
+    if (name === 'paradeCadence' && turn === 'drums') continue;
+    // A crowd farther off never quiets the one right here.
+    const here = out.get(name);
+    set(name, near * level, pan, close, rate);
+    if (here && here.gain > (out.get(name)?.gain ?? 0)) out.set(name, here);
+  }
   return out;
 }
 

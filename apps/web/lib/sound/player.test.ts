@@ -153,6 +153,8 @@ it('runs a loop as fast as it is told, and every other at about its own pace', (
     return playbackRate.setTargetAtTime.mock.calls.map(([rate]) => rate as number);
   };
   for (const rate of rates({}, 'purr')) expect(Math.abs(rate - 1)).toBeLessThanOrEqual(0.041);
+  // A band keeps to its pitch.
+  for (const rate of rates({}, 'bandHymn')) expect(rate).toBe(1);
   const quick = rates({ rate: 1.15 }, 'kite');
   expect(quick.length).toBeGreaterThan(10);
   for (const rate of quick) expect(Math.abs(rate / 1.15 - 1)).toBeLessThanOrEqual(0.041);

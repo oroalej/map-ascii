@@ -2009,12 +2009,13 @@
               [123.18725, 13.627563]
             ],
             "hours": [1080, 1215],
+            "days": [-9, -8, -7, -6, -5, -4, -3, -2],
             "count": 110,
             "sources": [
               {
                 "title": "City Government of Naga: Marian procession and healing liturgy",
                 "url": "https://www2.naga.gov.ph/tribe-events/marian-procession-and-healing-liturgy",
-                "note": "Every evening of the novenary the image is carried in procession within the Cathedral patio, before the healing liturgy. The hour, the way round the patio and the number of people are illustrative."
+                "note": "Every evening of the novenary the image is carried in procession within the Cathedral patio, before the healing liturgy. It is shown until the Friday, since on the Saturday the river procession takes the image to the Basilica. The hour, the way round the patio and the number of people are illustrative."
               }
             ]
           },

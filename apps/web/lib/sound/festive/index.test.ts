@@ -11,7 +11,7 @@ import type * as Tables from './tables';
 
 vi.mock('./tables', async (original) => ({
   ...(await original<typeof Tables>()),
-  FESTIVE_HEARD: { hymn: { loop: 'rosary', gain: 0.5 }, boom: { shot: 'burst', rate: 1.2 } },
+  FESTIVE_HEARD: { hymn: { loop: 'rosary', gain: 0.5 }, boom: { shot: 'burst', rate: 1.2 }, toll: { shot: 'bell' } }, // prettier-ignore
 }));
 
 const METER = 1 / 111_200;
@@ -41,6 +41,16 @@ describe('festive sounds', () => {
     expect(shots.step(scene({ festive: [heard('boom', 5, { id: 2, age: 3 })] }), 2)).toEqual([]);
     const lots = [3, 4, 5].map((id) => heard('boom', id, { id }));
     expect(shots.step(scene({ festive: lots }), 3)).toHaveLength(1);
+  });
+
+  it('rings one bell at one pitch, and has no two bursts alike', () => {
+    const rates = (of: string) => {
+      const shots = new FestiveShots();
+      const step = (id: number) => shots.step(scene({ festive: [heard(of, 5, { id })] }), id * 9);
+      return [1, 2, 3].map((id) => step(id)[0]!.rate);
+    };
+    expect(rates('toll')).toEqual([1, 1, 1]);
+    expect(new Set(rates('boom')).size).toBe(3);
   });
 
   it('answers a click', () => {

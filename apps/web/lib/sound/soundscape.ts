@@ -1,4 +1,11 @@
-import type { Atlas, Interaction, SoundingAgent, Surroundings, WildCue } from '@atlas/renderer';
+import type {
+  Atlas,
+  FestiveTapKind,
+  Interaction,
+  SoundingAgent,
+  Surroundings,
+  WildCue,
+} from '@atlas/renderer';
 import { minutesOf, type RuntimeCityLife } from '@atlas/shared';
 import { useEmojiStore } from '@/state/emoji';
 import { isSearchIndexFile } from '../guards';
@@ -40,6 +47,13 @@ const HONK_GAP_MS = 10_000;
 const ANSWERED_MS = 3000;
 /** What a click woke and the facts it opened are reported within this long of each other. */
 const SAME_CLICK_MS = 1000;
+/** Lit at a click, each for itself: many may be heard at once. */
+const LIT: ReadonlySet<FestiveTapKind> = new Set([
+  'river-candle',
+  'street-candles',
+  'undas-candle',
+  'undas-flame',
+]);
 /** A school bell may ring this long after its time, min. */
 const SCHOOL_BELL_MINUTES = 2;
 
@@ -205,6 +219,8 @@ export function startSoundscape(
     // A lamp that is off doesn't hum on, nor one on a block that has just gone dark.
     else if (tap.kind === 'lamp' || tap.kind === 'outage') whom = 'power';
     else if (tap.kind === 'signal') whom = 'signal';
+    // Nor does a choir or a band start over itself; of what is lit, each has its own flame.
+    else if (tap.kind === 'festive' && !LIT.has(tap.of)) whom = `festive/${tap.of}`;
     // While they rest a hen only clucks, and leaves alone the rooster she has just woken.
     else if (tap.kind === 'crow')
       whom = `${tap.after === undefined && tap.who !== 'rooster' ? 'cluck' : 'crow'}/${tap.seed}`;

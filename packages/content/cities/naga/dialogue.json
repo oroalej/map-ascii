@@ -3428,20 +3428,20 @@
       "speakers": [0]
     },
     {
-      "id": "cheer-yaon-mga-sundalo",
+      "id": "cheer-yaon-mga-estudyante",
       "kind": "cheer",
       "lines": [
         {
-          "bcl": "Yaon na an mga sundalo!",
-          "en": "Here come the soldiers!",
-          "fil": "Nandiyan na ang mga sundalo!"
+          "bcl": "Yaon na an mga estudyante!",
+          "en": "Here come the students!",
+          "fil": "Nandiyan na ang mga estudyante!"
         }
       ],
       "sources": [
         {
           "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
           "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Naga/Legazpi grammar: yaon (there is, here comes), an mga (the, more than one); sundalo is the Spanish loan that Filipino has too. An original line composed for the simulation from this vocabulary; who says it, and when, is illustrative."
+          "note": "Naga/Legazpi grammar: yaon (there is, here comes), an mga (the, more than one); estudyante is the Spanish loan that Filipino has too, not looked up in a Bikol source. An original line composed for the simulation from this vocabulary; who says it, and when, is illustrative."
         }
       ],
       "conditions": {
@@ -3478,16 +3478,16 @@
       "kind": "cheer",
       "lines": [
         {
-          "bcl": "Dios mabalos, mga sundalo!",
-          "en": "Thank you, soldiers!",
-          "fil": "Salamat, mga sundalo!"
+          "bcl": "Dios mabalos, mga estudyante!",
+          "en": "Thank you, students!",
+          "fil": "Salamat, mga estudyante!"
         }
       ],
       "sources": [
         {
           "title": "Useful phrases in Bikol — Omniglot",
           "url": "https://omniglot.com/language/phrases/bikol.htm",
-          "note": "\"Dios mabalos\" is one of the listed ways to say thank you. Said to those who march; composed and simulated."
+          "note": "\"Dios mabalos\" is one of the listed ways to say thank you. Said to the school contingents that march; composed and simulated."
         }
       ],
       "conditions": {

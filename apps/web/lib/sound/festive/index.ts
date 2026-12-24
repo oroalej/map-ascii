@@ -5,7 +5,7 @@
 import type { FestiveSound, Surroundings } from '@atlas/renderer';
 import { carryOf } from '../carry';
 import { SHOT_GAIN } from '../mix';
-import type { LoopName } from '../synth';
+import type { LoopName, ShotName } from '../synth';
 import { closeness, fade, hearFrom, nearness } from '../view';
 import type { Cry } from '../wild';
 import { FESTIVE_HEARD } from './tables';
@@ -17,6 +17,8 @@ const FRESH = 0.8;
 const APART = 0.09;
 /** Nothing quieter than this is worth a voice. */
 const FAINT = 0.004;
+/** A bell is cast to its note: every stroke of it has the same. */
+const CAST: ReadonlySet<ShotName> = new Set(['bell', 'graveBell']);
 
 const voiceOf = ({ of }: FestiveSound): FestiveVoice => FESTIVE_HEARD[of];
 
@@ -64,7 +66,7 @@ export class FestiveShots {
       this.last.set(voice.shot, now);
       out.push({
         name: voice.shot,
-        rate: (voice.rate ?? 1) * (0.95 + 0.1 * ((id * 0.618) % 1)),
+        rate: (voice.rate ?? 1) * (CAST.has(voice.shot) ? 1 : 0.95 + 0.1 * ((id * 0.618) % 1)),
         who: id,
         level: { gain, pan: 0.7 * from.pan, near },
       });

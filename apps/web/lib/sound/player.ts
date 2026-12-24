@@ -44,6 +44,14 @@ const STEADY: ReadonlySet<LoopName> = new Set([
   'marching',
   'devotees',
   'paradeCadence',
+  'bandHymn',
+  'peal',
+  'caroling',
+  'pastoras',
+  'nightGuitar',
+  'corps',
+  'tambol',
+  'eveningShow',
 ]);
 /** Loops of one tempo, a whole number of beats long each: started on the beat, they keep step. */
 const IN_STEP: ReadonlySet<LoopName> = new Set(['march', 'marching', 'drums', 'paradeCadence']);

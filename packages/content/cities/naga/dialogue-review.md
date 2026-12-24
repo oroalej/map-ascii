@@ -151,9 +151,9 @@ Lines for bubbles at events and in the seasons (`conditions.occasions`, `conditi
 | ID | Bikol | English | Heard for |
 | --- | --- | --- | --- |
 | cheer-pugay-kamay | Pugay 'may! | Hand salute! | salute |
-| cheer-yaon-mga-sundalo | Yaon na an mga sundalo! | Here come the soldiers! | parade |
+| cheer-yaon-mga-estudyante | Yaon na an mga estudyante! | Here come the students! | parade |
 | cheer-magayon-bandera | Magayon an mga bandera! | What lovely flags! | parade |
-| cheer-mabalos-parada | Dios mabalos, mga sundalo! | Thank you, soldiers! | parade |
+| cheer-mabalos-parada | Dios mabalos, mga estudyante! | Thank you, students! | parade |
 | cheer-fiesta-maogma | Maogmang fiesta! | Happy fiesta! | fiesta |
 | cheer-fiesta-naga | Maogma an Naga ngunyan! | Naga is happy today! | fiesta |
 | cheer-fiesta-saro-pa | Magayon! Saro pa! | Beautiful! One more! | fiesta |
@@ -166,7 +166,7 @@ Lines for bubbles at events and in the seasons (`conditions.occasions`, `conditi
 | undas-this-candle | Ini an kandila para saimo. | This candle is for you. | undas |
 | undas-thank-you-for-all | Salamat sa gabos. | Thank you for everything. | undas |
 
-The Christmas greetings are from Omniglot; the phrases with magayon and na are built from Epstein's *Standard Bikol* (1967). Their order in the catalog matters: the first line for `carols` is the call at the gate, the second the thanks.
+The Christmas greetings are from Omniglot; the phrases with magayon and na are built from Epstein's *Standard Bikol* (1967). Their order in the catalog matters: the first line for `carols` is the call at the gate, the second the thanks; the first for `dawn-mass` is a churchgoer's, the second a vendor's.
 
 | ID | Bikol | English | Heard for |
 | --- | --- | --- | --- |

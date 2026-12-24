@@ -383,6 +383,29 @@ it('ends what is left of an answer when the same one is clicked again, or nobody
   stop();
 });
 
+it('has a choir start again rather than sing over itself, and every candle a flame of its own', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const tap = async (of: string) => {
+    const before = context.sources.length;
+    emit('interact', { kind: 'festive', of, lng: 0, lat: 0 });
+    await vi.advanceTimersByTimeAsync(100);
+    return context.sources.slice(before);
+  };
+  const cut = (sources: typeof context.sources) =>
+    sources.some(({ stop: end }) => end.mock.calls.length > 0);
+  const verse = await tap('carolers');
+  expect(verse.length).toBeGreaterThan(0);
+  const candle = await tap('river-candle');
+  expect(cut(verse)).toBe(false);
+  await tap('river-candle');
+  expect(cut(candle)).toBe(false);
+  await tap('carolers');
+  expect(cut(verse)).toBe(true);
+  stop();
+});
+
 it('follows a strike with its thunder, which nobody hears later once they looked away', async () => {
   s = { ...s, rain: 0, strike: { id: 1, since: 0.1, far: 0, side: 0, thunder: 1.5, twice: false } };
   context.state = 'running';
