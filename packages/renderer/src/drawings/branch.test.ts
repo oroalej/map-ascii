@@ -72,7 +72,11 @@ describe('a branch on the ground', () => {
     }
     const [leaves, bark, young] = branchColors(0);
     expect([leaves, bark, young]).toEqual([BRANCH.leaves, BRANCH.bark, BRANCH.young]);
-    expect(branchColors(1)).toEqual([BRANCH.dry, BRANCH.bark, BRANCH.dead]);
+    expect(branchColors(BRANCH.fades)).toEqual([BRANCH.dry, BRANCH.bark, BRANCH.dead]);
+    // In the end it fades, down to where it broke, and is not gone all at once.
+    expect(branchColors(1)).toEqual([0, 0, 0]);
+    const last = branchStamp(LIMB, 0, NEAR, 1);
+    expect(last.cells.filter((role, i) => i % 2 && role === Role.pale)).toHaveLength(0);
   });
 
   it('is another one for each tree, and always the same one', () => {

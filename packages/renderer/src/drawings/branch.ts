@@ -17,8 +17,11 @@ export const BRANCH = {
   bark: 0xb58a5c,
   /** How many characters long it is where its twigs are drawn too. */
   near: 9,
-  /** Into how many steps its withering is drawn. */
+  /** Into how many steps its withering is drawn; by when where it broke is as gray as the rest; and
+   * from when on what is left of it fades from sight, 0-1. */
   steps: 8,
+  weathers: 0.6,
+  fades: 0.92,
   /** From how far along its stem the first twig grows, as a share, and how many there are. */
   forks: 0.3,
   twigs: [4, 6],
@@ -144,8 +147,8 @@ export function branchStamp(
         ? stepOf(across, down)
         : stepOf(Math.round(b[0]! - a[0]!), Math.round(b[1]! - a[1]!));
       marks[row]![col] = thick && step === '-' ? '=' : step;
-      // Where it broke, its wood is still pale.
-      roles[row]![col] = thick && !i ? 'h' : role;
+      // Where it broke, its wood is still pale for a while.
+      roles[row]![col] = thick && !i && withered < BRANCH.weathers ? 'h' : role;
     });
   };
 
@@ -194,6 +197,7 @@ const mixed = (from: number, to: number, share: number) =>
 /** What its leaves are drawn in, its bark, and its youngest leaves. */
 export function branchColors(withered: number): readonly [number, number, number] {
   const dried = Math.min(1, withered / 0.6);
-  const { leaves, dry, young, dead, bark } = BRANCH;
-  return [mixed(leaves, dry, dried), bark, mixed(young, dead, dried)];
+  const { leaves, dry, young, dead, bark, fades } = BRANCH;
+  const gone = Math.max(0, withered - fades) / (1 - fades);
+  return [mixed(mixed(leaves, dry, dried), 0, gone), mixed(bark, 0, gone), mixed(mixed(young, dead, dried), 0, gone)]; // prettier-ignore
 }
