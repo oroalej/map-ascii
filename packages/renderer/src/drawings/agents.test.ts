@@ -2,7 +2,7 @@ import { PEDDLER_SERVINGS, type PeddlerServing } from '@atlas/shared';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { asciiGrid } from '../ascii';
 import { project, unproject } from '../camera';
-import { SERVED, SERVED_COLORS } from '../characters';
+import { JIB, SERVED, SERVED_COLORS } from '../characters';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import { classId } from '../classes';
@@ -2303,6 +2303,25 @@ it('casts chickens on the ground, a kite as high up as it is, and a parasol over
   const vendor = (parasol: number) => from(agent(0, 0, { peddler: sorbetes(parasol) }));
   expect(vendor(0)).toEqual([0, 0]);
   expect(vendor(1)).toEqual([0, expect.closeTo(2), 0]);
+});
+
+it('casts what stands where the city works as high as it is by now, and a jib up in the air', () => {
+  const shades = (kind: WorksThing['kind'], over: Partial<WorksThing> = {}) =>
+    shadesOf(agent(0, 0, { prop: 'works', works: { kind, length: 4, width: 2, ...over } }));
+  const high = (...thing: Parameters<typeof shades>) => shades(...thing).map((shade) => shade[7]!);
+  const [cone] = high('cone');
+  expect(cone).toBeGreaterThan(0.5);
+  expect(high('hut')[0]).toBeGreaterThan(2);
+  expect(high('soil', { amount: 0.5 })[0]).toBeCloseTo(high('soil')[0]! / 2);
+  expect(high('building', { stage: 'slab', high: 6.4, amount: 0.2 })).toEqual([expect.closeTo(6.4)]); // prettier-ignore
+  for (const flat of ['pit', 'patch', 'lot'] as const) expect(high(flat), flat).toEqual([]);
+  expect(high('building', { stage: 'pit', high: 0 })).toEqual([]);
+  // Of all its characters it is one, and its long end is over the site.
+  const [jib, ...rest] = shades('crane');
+  expect(rest).toEqual([]);
+  expect(jib![6]).toBeGreaterThan(15);
+  const { box, metersPerPx } = frameOf([]);
+  expect(2 * Math.hypot(jib![2]! * box[0], jib![3]! * box[1]) * metersPerPx).toBeCloseTo(JIB.back + JIB.out, 0); // prettier-ignore
 });
 
 it('casts what is as long and wide as the vehicle, the way it heads', () => {

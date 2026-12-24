@@ -87,7 +87,7 @@ import {
   type Worn,
 } from './stamps';
 import { marksDrawn } from './streets';
-import { CREW, WORK, worksStamp } from './works';
+import { CREW, WORK, WORKS_TALL, worksStamp } from './works';
 
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
@@ -1603,6 +1603,8 @@ function layOut(
     const ways = site ? 128 : length > 12 ? 256 : 32;
     const way = lies ? wayOf(ways) % (site ? ways : ways / 2) : 0;
     below = lies;
+    const height = kind === 'building' ? high : (WORKS_TALL[kind] ?? 0) * amount;
+    if (height > 0.1) casting = { height, length: thing.length, width: thing.width };
     add(
       lies
         ? `${kind}${way}/${length}/${width}/${site ? amount : much}/${stage}${high}${gate}`
@@ -1629,6 +1631,15 @@ function layOut(
     const [cols, rows] = [Math.abs(fx) / box[0], Math.abs(fy) / box[1]];
     const step = 1 / Math.max(cols, rows),
       level = cols >= rows;
+    // Its shadow goes round over the ground with it.
+    const middle = (JIB.out - JIB.back) / 2;
+    cast(
+      { height: JIB.thick, length: JIB.back + JIB.out, width: JIB.thick, up: JIB.up },
+      (x + fx * middle + offset[0]!) / box[0],
+      (y + fy * middle + offset[1]!) / box[1],
+      0,
+      0,
+    );
     const rail = level ? '=' : cols < rows * 0.4 ? '|' : fx * fy < 0 ? '/' : '\\'; // prettier-ignore
     /** `far` m along the jib from its mast, and characters beside it. */
     const put = (glyph: string, far: number, color: number, beside = 0, glows = false) => {
