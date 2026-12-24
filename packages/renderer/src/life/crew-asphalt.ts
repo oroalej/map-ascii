@@ -1,5 +1,5 @@
 /**
- * What the repair crews do to the asphalt (SPEC.md §4 "Aging streets"): where one has been it is
+ * What the repair crews do to the asphalt (SPEC.md §4 "Aging asphalt"): where one has been it is
  * new, and black; it fades to gray, and cracks before the next one is due, where the potholes open
  * too (pothole-sites.ts). It goes by the same visits, so any day can be told without those before it.
  */

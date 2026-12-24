@@ -55,7 +55,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -196,6 +196,8 @@ const vendorsEntry = (theme: Theme, far: boolean): LegendEntry => ({
   color: css(Stuff.thing, theme.vehiclePaints[Paint.orange]!),
 });
 
+/** The yellow on a speed hump (shaders/drawings/streets.ts). */
+const HUMP_PAINT = 0xffc729;
 /** A streetlight's light (shaders/glyph.ts `LAMP`): a pool on the street, brightest in its middle. */
 const LAMP = 0xffc773;
 const POOL = ':(*):';
@@ -608,6 +610,22 @@ export function legendEntries(
       label: 'Stop lines',
       glyphs: '===',
       color: css(Stuff.road, theme.styles.road_mid!.color),
+    });
+  if (near && inView && roads && has('asphalt'))
+    entries.push({
+      id: 'info:asphalt',
+      classes: [],
+      label: 'Asphalt, black when new, cracked when old (illustrative)',
+      glyphs: '.:/%',
+      color: css(Stuff.road, theme.styles.road_mid!.color),
+    });
+  if (painted && inView && has('humps'))
+    entries.push({
+      id: 'info:humps',
+      classes: [],
+      label: 'Speed humps (illustrative)',
+      glyphs: '>#<',
+      color: css(Stuff.road, HUMP_PAINT),
     });
   if (painted && room('arrows', 'one-way'))
     entries.push({

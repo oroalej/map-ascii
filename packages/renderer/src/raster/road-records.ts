@@ -15,7 +15,7 @@ export const RoadShape = {
   arrow: 4,
   /** A railway's track. */
   rail: 5,
-  /** A speed hump, across the street (humps.ts). */
+  /** A speed hump, across the street (life/hump-sites.ts). */
   hump: 6,
   /** New asphalt that a crew has laid, or what they are due to dig up (life/crew-asphalt.ts). */
   patch: 7,
@@ -77,12 +77,18 @@ export const ROAD_DESIGN = {
   cornerAngle: [0.35, 2.9],
   /** How far past a crossing street's own edge the middle paint stays away, m. */
   clearance: 2.5,
-  /** The same either side of a crosswalk's middle and an arrow's, by shape. */
-  clear: { [RoadShape.crosswalk]: 2.6, [RoadShape.arrow]: 3 } as Record<number, number>,
+  /** The same either side of the middle of a crosswalk, an arrow and a hump, by shape. */
+  clear: {
+    [RoadShape.crosswalk]: 2.6,
+    [RoadShape.arrow]: 3,
+    [RoadShape.hump]: 3,
+  } as Record<number, number>,
   /** A crosswalk's depth along the street, a stop line's, and an arrow's length and width, m. */
   crosswalk: 3,
   stop: 0.4,
   arrow: [3.4, 1.1],
+  /** A hump's, from where a vehicle starts to rise to where it is down again, m. */
+  hump: 3.6,
   /** A street widens to the next one's width over this far, m. */
   taper: 9,
   /** Shorter stretches of middle paint than this are left out, m. */

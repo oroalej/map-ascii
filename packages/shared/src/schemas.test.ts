@@ -668,6 +668,14 @@ describe('City', () => {
     expect(City.safeParse({ ...city, streets: { driving_side: 'left' } }).success).toBe(false);
   });
 
+  it('keeps speed humps opt-in, with a source', () => {
+    const streets = (humps: unknown) => City.safeParse({ ...city, streets: { humps } }).success;
+    expect(streets({ derive: true, source: 'Project decision' })).toBe(true);
+    expect(streets({ derive: true })).toBe(false);
+    expect(streets({ derive: true, source: ' ' })).toBe(false);
+    expect(streets({ derive: true, source: 'Project decision', typo: 1 })).toBe(false);
+  });
+
   it('validates sourced road direction overrides and rejects duplicate targets', () => {
     const entry = { osm_id: 'osm:way/1', oneway: 1, source: 'Owner survey' };
     const parse = (directions: unknown[]) => City.safeParse({ ...city, streets: { directions } });

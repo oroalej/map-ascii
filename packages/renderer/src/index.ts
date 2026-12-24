@@ -410,6 +410,8 @@ export type AtlasOptions = {
   flashlight?: boolean;
   /** Static city-pack utility policy; omitted means disabled. */
   utilities?: { derive: boolean };
+  /** Whether speed humps are placed by rule (life/hump-sites.ts); omitted means none. */
+  humps?: { derive: boolean };
   /**
    * Space simulation steps out by zoom and rest the worker after each (pacing.ts `STEP_PACE`).
    * False asks for a step on every drawn frame. Default: true.
@@ -1218,6 +1220,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     !!options.climate?.crops?.rice,
     !!options.cityLife?.sounds?.roosters,
     !!options.cityLife?.works?.construction,
+    options.humps?.derive === true,
   );
   const { source } = tileCache;
   if (options.climate?.rivers) source.setRivers();
@@ -1560,6 +1563,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       frogs: !!wildlife?.chorus.count,
       wild: wildlife?.seen,
       crops: inPast() ? undefined : fields?.crops(characterMeters(camera)),
+      ages: !!programs?.roads && !inPast(),
       mist: knobs.clouds ? mist : 0,
       mistOffset,
       fog: knobs.clouds ? fog : 0,

@@ -83,6 +83,8 @@ export type Seen =
   | 'verges'
   | 'crosswalks'
   | 'stop-lines'
+  | 'humps'
+  | 'asphalt'
   | 'one-way'
   | 'furniture'
   | 'lamps'
@@ -149,6 +151,8 @@ export type LookFrame = {
   wild?: readonly Seen[];
   /** What stands in the fields that is not rice (fields/index.ts), also from afar. */
   crops?: readonly Seen[];
+  /** Whether the streets show how old their asphalt is (pavement.ts): in no other year than its own. */
+  ages?: boolean;
   /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
   mist?: number;
   mistOffset?: Meters;
@@ -244,6 +248,7 @@ const MARKS: Readonly<Record<number, readonly [Seen, number, typeof awning]>> = 
   [TileMark.furniture]: ['furniture', FITS.standing, (cls) => !covered(cls)],
   [TileMark.crosswalk]: ['crosswalks', Infinity, (cls) => !covered(cls)],
   [TileMark.stop]: ['stop-lines', Infinity, (cls) => !covered(cls)],
+  [TileMark.hump]: ['humps', Infinity, (cls) => !covered(cls)],
   [TileMark.arrow]: ['one-way', FITS.arrows, (cls) => !covered(cls)],
   [TileMark.sidewalk]: ['sidewalks', Infinity, lies(Ground.walk)],
   [TileMark.verge]: ['verges', FITS.kerbs, lies(Ground.earth)],
@@ -625,6 +630,7 @@ export function lookAround(frame: LookFrame): InView {
   if (meters <= FITS.kerbs) seen.add('kerbs');
   if (plantsShow(frame)) seen.add('plants');
   if (streets && fishShow(frame)) seen.add('fish');
+  if (frame.ages) seen.add('asphalt');
   if (frame.frogs) seen.add('frogs');
   for (const name of frame.wild ?? []) seen.add(name);
   if (puddlesShow(frame, meters)) seen.add('puddles');

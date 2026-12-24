@@ -84,6 +84,7 @@ import {
   type LifeGeometry,
   type SeasonalPayload,
 } from '../life/geometry';
+import { HUMP_STRIDE, type HumpStreet } from '../life/hump-sites';
 import { CROWN_LIGHT, CROWN_MASS, ROAD_AREA_ZOOM, ROOF_ZOOM, SWAY } from '../glyphs/select';
 import { RoadAccess, stripRing } from '../life/terrain';
 import {
@@ -834,6 +835,19 @@ type TileRoad = {
 /** A feature and its geometry, in units of `EXTENT`. */
 type TileFeature = { feature: TileFeatureLike; rings: readonly TilePoint[][] };
 
+/** Whose grounds have speed humps in the streets beside them. */
+const SCHOOLS: ReadonlySet<string> = new Set(['amenity=school', 'amenity=kindergarten']);
+
+/** Which streets have speed humps, if any: no alley, main street or street of the past. */
+function humpStreet({ kind, past }: TileFeature['feature']['properties']): HumpStreet | undefined {
+  if (past) return undefined;
+  return kind === 'highway=residential' || kind === 'highway=living_street'
+    ? 'homes'
+    : kind === 'highway=unclassified' || kind === 'highway=tertiary'
+      ? 'through'
+      : undefined;
+}
+
 /** The city's buildings that stand on the ground. */
 const standing = (features: readonly TileFeature[]) =>
   features
@@ -1019,6 +1033,8 @@ export function buildTileGeometry(
   risingRivers = false,
   /** Whether its lawns are told apart, for whatever has to keep off them. */
   lawns = false,
+  /** Whether speed humps are placed by rule (life/hump-sites.ts). */
+  humps = false,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1061,6 +1077,9 @@ export function buildTileGeometry(
   const residential: ResidentialSite[] = [];
   const compactRoofs: ResidentialSite[] = [];
   const residentialStreets: TilePoint[][] = [];
+  /** The streets that may have speed humps, by their lines' ids, and the schools. */
+  const humpStreets = new Map<number, HumpStreet>();
+  const schools: TilePoint[][] = [];
   // Burial rows repeat one parent descriptor thousands of times. Keep this cache
   // local to a decode, including failed parses, so archives cannot grow it forever.
   const selections = new Map<string, ReturnType<typeof parseDetailSelection>>();
@@ -1699,6 +1718,8 @@ export function buildTileGeometry(
             feature.properties.oneway === -1 ? -1 : feature.properties.oneway === 1 ? 1 : 0;
           for (const line of road?.lines ?? rings)
             life.line(line, lifeLine, width, hashString(featureId), oneway);
+          const among = humps && humpStreet(feature.properties);
+          if (among) humpStreets.set(hashString(featureId), among);
         }
         if (
           !isRegion &&
@@ -1933,6 +1954,8 @@ export function buildTileGeometry(
             }
           }
           if (!isRegion && obstacle) life.obstacle(outer, true);
+          if (humps && !isRegion && SCHOOLS.has(String(feature.properties.kind)))
+            schools.push(outer);
           if (!isRegion && plazaClasses.has(className)) life.line(outer, LifeLine.plaza);
           if (!isRegion && className === 'parking' && unitMeters) {
             for (const { p, hx, hy } of parkingStalls(polygon, unitMeters)) life.spot(p, hx, hy);
@@ -2057,6 +2080,19 @@ export function buildTileGeometry(
   if (unitMeters && tile && tile.z >= LIFE_TILE_MIN_ZOOM)
     life.splitRoadJunctions(1 / unitMeters, ROAD_SPLIT_CLEARANCE_M);
   if (harvestSidecars && tile) life.placeDrying(tile);
+  if (humps && finest && tile && buildings) {
+    const placed = life.placeHumps(tile, {
+      streets: humpStreets,
+      schools,
+      homes: (at, reach) => [...buildings([at], reach)].length,
+      marks: main.roads.marked,
+    });
+    for (let i = 0; i < placed.length; i += HUMP_STRIDE) {
+      const [x = 0, y = 0, hx = 0, hy = 0, width = 0] = placed.subarray(i, i + HUMP_STRIDE);
+      const bearing = (Math.atan2(hx, -hy) * 180) / Math.PI;
+      main.roads.mark({ shape: RoadShape.hump, at: { x, y }, bearing, width });
+    }
+  }
 
   if (unitMeters && tile) {
     if (fireworks)

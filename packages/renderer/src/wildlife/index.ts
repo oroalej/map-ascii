@@ -14,6 +14,7 @@ import { Egrets } from './egrets';
 import { Fishers } from './fishers';
 import { Frogs } from './frogs';
 import { HoleSounds } from './hole-sounds';
+import { HumpSounds } from './hump-sounds';
 import { Hyacinths } from './hyacinths';
 import { LeafWakes } from './leaf-wakes';
 import { Pigeons } from './pigeons';
@@ -55,6 +56,7 @@ export class Wildlife {
       new Hyacinths(),
       new Pigeons(),
       new HoleSounds(),
+      new HumpSounds(),
       this.leaves,
     ];
   }

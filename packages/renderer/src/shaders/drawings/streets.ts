@@ -736,7 +736,7 @@ void main() {
   } else {
     float span = length(b - a), wide = 0.0, past = length(u_box);
     vec2 dir = span > 0.0 ? (b - a) / span : vec2(1.0, 0.0);
-    if (shape <= ${RoadShape.arrow}) wide = max(v_half.x, v_half.y);
+    if (shape <= ${RoadShape.arrow} || shape == ${RoadShape.hump}) wide = max(v_half.x, v_half.y);
     if (shape == ${Mark.palay}) wide = ${float(PALAY.reach)} * u_perMeter;
     if (shape == ${RoadShape.rail}) wide = ${float(GAUGE)} * u_perMeter + past;
     wide += past;
@@ -895,6 +895,15 @@ void draw(vec2 mid) {
   } else if (shape == ${RoadShape.arrow}) {
     if (meters > ${float(FITS.arrows)}) discard;
     mark(from(b) == ivec2(0) ? (steep ? (dir.y < 0.0 ? '^' : 'v') : dir.x < 0.0 ? '<' : '>') : x < span - 0.5 * next ? line : -1, paint * 0.85);
+  } else if (shape == ${RoadShape.hump}) {
+    // A striped bar over its top, and marks up either side of it, the one toward the light brighter.
+    float up_ = x - 0.5 * span;
+    if (d < 0.0 || abs(y) > wide || (other < 0 && abs(up_) > 0.5 * span)) discard;
+    bool odd = ((steep ? site().x : site().y) & 1) == 1;
+    vec3 yellow = clear(vec3(1.0, 0.78, 0.16)) * white;
+    vec2 to = up_ < 0.0 ? dir : -dir;
+    if (other >= 0) mark('#', odd ? yellow : paint);
+    else mark(!odd || gone ? ' ' : steep ? (to.y < 0.0 ? '^' : 'v') : to.x < 0.0 ? '<' : '>', yellow * (0.72 + 0.2 * dot(to, vec2(0.7))));
   } else if (shape == ${RoadShape.rail}) {
     vec3 steel = clear(vec3(0.75, 0.78, 0.85));
     ivec2 at = site();

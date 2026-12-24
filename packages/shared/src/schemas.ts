@@ -2388,6 +2388,8 @@ export type Traffic = z.infer<typeof Traffic>;
 /** Optional city policy for derived street details; explicit policy is sourced. */
 export const CityStreets = z.strictObject({
   utilities: z.strictObject({ derive: z.boolean(), source: z.string().trim().min(1) }).optional(),
+  /** Speed humps placed by rule, near schools and between homes, where hardly any are mapped. */
+  humps: z.strictObject({ derive: z.boolean(), source: z.string().trim().min(1) }).optional(),
   /** Sourced display corrections, applied before roads generate traffic or utilities. */
   exclusions: z
     .array(

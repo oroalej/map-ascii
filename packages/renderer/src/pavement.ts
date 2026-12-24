@@ -1,5 +1,5 @@
 /**
- * How old the asphalt of a street is (SPEC.md §4 "Aging streets"). It is black when it is new, fades
+ * How old the asphalt of a street is (SPEC.md §4 "Aging asphalt"). It is black when it is new, fades
  * to gray over months, and later cracks until it is laid anew. Every street has a round of its own,
  * told from its id and the day alone: so all its pieces agree, in whichever tile they are, and
  * another month needs no days before it. Where the repair crews work it goes by them instead

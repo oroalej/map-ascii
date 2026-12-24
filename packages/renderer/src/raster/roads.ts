@@ -124,6 +124,10 @@ export class RoadBuilder {
   mark(mark: RoadMark) {
     this.marks.push(mark);
   }
+  /** Where there is paint in the street so far. */
+  get marked(): readonly Point[] {
+    return this.marks.map(({ at }) => at);
+  }
   /** A railway's track. */
   rail(points: readonly Point[]) {
     this.rails.push(distinct(points));
@@ -667,7 +671,9 @@ function addMark({ shape, at, bearing, width }: RoadMark, unitMeters: number, ou
       ? ROAD_DESIGN.crosswalk
       : shape === RoadShape.stop
         ? ROAD_DESIGN.stop
-        : ROAD_DESIGN.arrow[0];
+        : shape === RoadShape.hump
+          ? ROAD_DESIGN.hump
+          : ROAD_DESIGN.arrow[0];
   const dx = (Math.sin(theta) * length) / 2 / unitMeters,
     dy = (-Math.cos(theta) * length) / 2 / unitMeters;
   const across = shape === RoadShape.arrow ? Math.min(width, ROAD_DESIGN.arrow[1]) : width;

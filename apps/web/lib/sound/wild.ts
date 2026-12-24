@@ -164,6 +164,8 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   sweep: { name: 'sweep', rate: [0.94, 1.06] },
   puddle: { name: 'splash', rate: [0.7, 0.85] },
   jolt: { name: 'thump', rate: [0.9, 1.1] },
+  // Two of them, one after the other: rubber and springs, lower and softer than a hole's.
+  hump: { name: 'thump', rate: [0.62, 0.76], gain: 0.55 },
   scatter: { name: 'skitter', rate: [0.9, 1.1], gain: 0.6 },
 };
 /** Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time. */

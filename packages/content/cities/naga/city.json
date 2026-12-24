@@ -44,6 +44,10 @@
       "derive": true,
       "source": "Project decision (2026-10-01): illustrative overhead utility poles and wires along major and secondary roads, requested by the project owner. Placement is derived from OSM roads; it is not a survey of utility infrastructure."
     },
+    "humps": {
+      "derive": true,
+      "source": "Project decision (2026-12-24): illustrative speed humps in the streets beside schools and in some of the quiet streets between homes, requested by the project owner. OpenStreetMap has two in the whole city (nodes 7053544154 and 7053544155, checked 2026-12-24). Where they are is derived from OSM streets, schools and buildings; it is not a survey."
+    },
     "directions": [
       {
         "osm_id": "osm:way/23519261",

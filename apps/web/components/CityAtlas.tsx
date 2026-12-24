@@ -85,6 +85,7 @@ export type CityAtlasProps = {
   /** Whether the city's street layer supplements mapped sidewalks. */
   sidewalksDerived?: boolean;
   utilitiesDerived?: boolean;
+  humpsDerived?: boolean;
 };
 
 /** One city's atlas: the map and everything around it, with the view mirrored in the URL. */
@@ -103,6 +104,7 @@ export function CityAtlas({
   runtimeGzip,
   sidewalksDerived = true,
   utilitiesDerived = false,
+  humpsDerived = false,
 }: CityAtlasProps) {
   const {
     cityLife,
@@ -192,6 +194,7 @@ export function CityAtlas({
         cityLife={cityLife}
         dialogue={dialogue}
         utilitiesDerived={utilitiesDerived}
+        humpsDerived={humpsDerived}
       />
       <MapMenu
         city={slug}

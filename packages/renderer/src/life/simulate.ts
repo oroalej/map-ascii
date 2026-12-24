@@ -442,6 +442,7 @@ import { hashString, random } from './random';
 import { hazard, visibleLamps, type VehicleLamps } from './lamps';
 import { SPRAY, VehicleEffectTracker, vehicleEffects } from './vehicle-effects';
 import type { HitWorld } from './pothole-hits';
+import { Humps } from './humps';
 import type { HoleLanes } from './pothole-lanes';
 import {
   PuffStore,
@@ -2160,6 +2161,7 @@ export class TileLife {
     this.curvable = new Uint8Array(lines);
     this.momentHost = new MomentHost(this, seed, momentOptions);
     this.overtaking = new Overtaking(this.perMeter);
+    if (geo.humps?.length) this.humps = new Humps(this);
     this.emoji = new EmojiObserver(seed, this.perMeter, {
       ...emojiOptions,
       bound: (m) =>
@@ -2643,6 +2645,8 @@ export class TileLife {
 
   /** Its potholes, where the pack has them and it is known where they are (potholes.ts). */
   holes?: HoleLanes | undefined;
+  /** Its speed humps, if it has any (humps.ts). */
+  readonly humps?: Humps;
 
   /** Whatever stands in the streets here for a while, if anything does (narrows.ts). */
   narrows?: TileNarrows;
@@ -8113,7 +8117,8 @@ export class TileLife {
         const i = group[k]!,
           m = movers[i]!;
         const pace = this.tightTarget(m, this.curveTarget(m));
-        speeds[i] = Math.min(speeds[i]!, this.holes?.target(m, pace) ?? pace);
+        const slow = this.humps?.target(m, pace) ?? pace;
+        speeds[i] = Math.min(speeds[i]!, this.holes?.target(m, slow) ?? slow);
         // Beside a queue, a rider waits short of a dead end while anyone is ahead of it: whoever
         // is at the front turns there, and neither could with the other alongside.
         if (this.besideOthers(m)) {
@@ -8595,6 +8600,8 @@ export class TileLife {
       const now = emojiEnv.emojiTime?.clock ?? clock;
       for (const { owner, mood, after } of this.overtakes.drain(now))
         this.requestEmoji(owner, 'driver', mood, now, EMOJI.duration, after);
+      for (const { owner, mood, after } of this.humps?.drain() ?? [])
+        this.requestEmoji(owner, 'driver', mood, now, EMOJI.duration, after);
       this.emoji.step(
         dt,
         emojiZoom,
@@ -8626,6 +8633,7 @@ export class TileLife {
       this.emoji.step(dt, emojiZoom, emojiEnv, []);
       this.tapRequests?.clear();
       this.overtakes.clear();
+      this.humps?.drain();
       this.clearBirdEmojiOwners();
     }
     this.startled.length = 0;
@@ -11502,6 +11510,8 @@ export type VisibleAgent = {
   ahead?: [number, number];
   /** How fast it goes, m/s: a train's locomotive, and a motor vehicle that throws up spray. */
   speed?: number;
+  /** How high its front and rear wheels are on a speed hump now, 0-1 (humps.ts). */
+  bump?: readonly [number, number];
   /** A moving boat's wake, 0–1 by its speed (life/wakes.ts); absent when it leaves none. */
   wake?: number;
   /**
@@ -17236,6 +17246,8 @@ export class LifeWorld {
             (soaked || showerOver(life.scenes.clouds, m, 'wet') > SPRAY.wet)
           )
             agent.speed = speed;
+          const bump = life.humps?.under(m);
+          if (bump) agent.bump = bump;
           if (m.emergency) {
             if (emergencyParked(m)) agent.parked = true;
             const beacon = emergencyBeacon(

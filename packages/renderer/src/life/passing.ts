@@ -423,7 +423,9 @@ export class Passing {
     const { life } = this,
       m = life.movers[index]!;
     const at = life.travelled(m),
-      room = at + Math.min(life.roadProtectedRoom(m, table), life.oncoming.room(m));
+      // Nobody passes anyone over a speed hump.
+      road = Math.min(life.roadProtectedRoom(m, table), life.humps?.room(m) ?? Infinity),
+      room = at + Math.min(road, life.oncoming.room(m));
     if (room - at < 2 * half(m) + 12 || life.onCornerArc(m, m)) return 'road';
     const group = life.trafficGroups.get(m.line * 2 + (m.dir === 1 ? 1 : 0)) ?? [];
     const passed: Mover[] = [],

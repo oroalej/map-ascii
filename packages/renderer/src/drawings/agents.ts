@@ -160,6 +160,8 @@ const CLOUD: readonly Art[] = [
 const WISP: readonly Art[] = [[['.', 'p']], [['~', 'p']], ...CLOUD.slice(2)];
 /** Water off a wheel, as it leaves it and as it falls, s and m/s; and how many a second. */
 const SPRAY = { drops: [':', "'", '.'], color: 0xa9c0d4, rate: 1.8, share: 0.75, reach: 0.3 };
+/** On a speed hump: how far a body leans over its wheels, and how far it is off its shadow, m. */
+const BUMP = { leans: 0.22, lifts: 0.35 };
 /**
  * A locomotive's smoke: how many puffs, for how long, s, where along its hood they leave, m, how
  * fast a wind of strength 1 carries them, m/s, and how far apart they end up, m.
@@ -1574,7 +1576,7 @@ function layOut(
         const look = LOOKS.indexOf(agent.bathes);
         step = look >= 0 && mirrored ? LOOKS[1 - look]! : agent.bathes;
       }
-      casting = { height };
+      casting = { height, ...(agent.bump && { up: BUMP.lifts * Math.max(...agent.bump) }) };
       // Its drawing has a lamp in front only.
       if (size <= LAMPED && hasTurnSignals(name)) {
         flags &= ~(Flag.left | Flag.right);
@@ -1614,7 +1616,8 @@ function layOut(
       name === 'garbagetruck' ? +!!agent.loading : name === 'roller' ? +!!agent.parked : id === undefined ? 0 : lookOf(id) % (fine?.length ?? 1); // prettier-ignore
     const wake = (agent.wake ?? 0) > 0.25;
     const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
-    casting = { height, length, width };
+    const lift = agent.bump && BUMP.lifts * Math.max(...agent.bump);
+    casting = { height, length, width, ...(lift && { up: lift }) };
     const load =
       name === 'garbagetruck' || name === 'roller'
         ? CREW[agent.loading ? 'bag' : 'hat']
@@ -1852,8 +1855,14 @@ function layOut(
       }
       return;
     }
-    const [x, y] = pxOf(agent.lng, agent.lat);
+    let [x, y] = pxOf(agent.lng, agent.lat);
     face(agent);
+    if (agent.bump) {
+      // The body leans back as its front wheels go up, and then forward.
+      const lean = (agent.bump[1] - agent.bump[0]) * BUMP.leans;
+      x += fx * lean;
+      y += fy * lean;
+    }
     if (agent.works) {
       glides = false;
       works(agent.works, x, y);

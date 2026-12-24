@@ -102,6 +102,8 @@ export type WildSound =
   // On the streets: a wheel that goes through a full pothole, or a dry one; and leaves that it scatters.
   | 'puddle'
   | 'jolt'
+  // An axle that comes down from a speed hump.
+  | 'hump'
   | 'scatter';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
