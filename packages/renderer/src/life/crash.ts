@@ -261,7 +261,7 @@ export class Crash {
     for (const run of [casting.lead, casting.rear]) if (run) this.world.service.cancel(run.id);
   }
   private cast(casting: Casting, dt: number) {
-    const { site, street } = casting,
+    const { site } = casting,
       { life } = site.place,
       state = this.world.narrows.get(site.fence.id);
     casting.time += dt;

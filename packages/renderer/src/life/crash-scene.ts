@@ -308,7 +308,7 @@ export class CrashScene {
 
   private *story(): Task {
     yield* this.crash();
-    const { lead, rear, seed } = this;
+    const { lead, rear } = this;
     yield* this.wait(1.1);
     lead.hazards = rear.hazards = lead.off = rear.off = true;
     this.run(this.steams());
