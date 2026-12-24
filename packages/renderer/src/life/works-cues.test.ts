@@ -252,6 +252,16 @@ describe('when they keep quiet', () => {
     expect(says(0)).toEqual([]);
   });
 
+  it('is thanks from one of the crew who takes a bag to the truck, not that they are late', () => {
+    const { agent, ...one } = sent(worker(1, undefined, { ahead: [0, 0] }), { bag: true });
+    const truck = thing(0, { kind: 'vehicle', vehicle: 'garbagetruck' });
+    const carries = (clock: number) =>
+      frameOf(clock, [], [{ ...one, agent: { ...agent } }], {}, [truck]);
+    const said = whats(bubbles(cuesOf(), carries));
+    expect(said).toContain('bag-taken');
+    for (const what of news) expect(said).not.toContain(what);
+  });
+
   it('is outside of the view, and where nobody works', () => {
     const [lng, lat] = [1, 1];
     const bounds = [lng, lat, lng + 1, lat + 1] as LngLatBounds;

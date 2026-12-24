@@ -7,7 +7,7 @@
 import { lngLatToTile, tileToLngLat, type RuntimeStreetWorks } from '@atlas/shared';
 import { PARKED } from './config';
 import type { Point } from './occupancy';
-import type { Call, Outing, OutingState, Outings } from './outings';
+import type { Call, Outing, OutingState, OutingStop, Outings } from './outings';
 import { drawSeedOf, hashString, sample } from './random';
 import type { ServiceBody, ServiceRun, ServiceSpot, ServiceVehicles } from './service-vehicles';
 import type { LifeEnv, VisibleAgent } from './simulate';
@@ -52,30 +52,49 @@ export const ROUND = {
   neighbors: 4,
   /** m/s: with a bag, over to the truck when it is their turn, and home again. */
   hurry: [1.9, 2.5],
-  hand: 1.2,
+  hand: 1.4,
   home: 1.2,
-  /** How long it takes to put a bag down, and to throw it in after that, s. */
-  puts: 1.1,
-  throws: [1.6, 3],
+  /** m/s: the crew, who do this all day. */
+  strolls: 1.15,
+  /** How long someone holds on to their bag at the truck, and stays bent over it, s. */
+  holds: 0.35,
+  puts: 0.8,
+  /** How long one of the crew takes to pick it up, and to throw it in (`WORK.load`,
+   * drawings/works.ts), s. */
+  lifts: 0.55,
+  throws: 1.6,
   /** Below this zoom nobody sees one. */
   sacks: 17.5,
   /** Standing no further than this from where they were told to come, m, it stands so long at least
-   * and at most, s, and then so long at most for its crew to get in. */
+   * and waits so long at most, s, or if they stand in line by then, so long; and then so long at most
+   * for its crew to get in. */
   off: 4.5,
-  stands: [6, 28],
-  boards: 7,
+  stands: [6, 28, 60],
+  boards: 9,
+  /** The crew get down so long after it stops, s, the second of them so long after the first, and up
+   * again in the same way; and it drives on once they have stood on its step for so long. */
+  down: 0.4,
+  second: 0.6,
+  aboard: 0.6,
 } as const;
 
 /** Where things are, m: behind the rear of the truck, and to its right. */
 const PLACE = {
-  crew: { behind: 1.35, aside: 0.55 },
-  /** Its rear corner by the curb, seen from the curb, and how far apart they wait along it. */
-  corner: 0.7,
-  apart: 0.95,
-  /** From the curb to the middle of the truck. */
-  hopper: 1.6,
-  /** A bag on the ground, from whoever put it there toward the truck. */
-  bag: 0.6,
+  /** On the step at its back; and where the crew wait for a bag and throw it in: a good step from
+   * the sidewalk, and not in each other's way. */
+  step: { behind: 0.45, aside: 0.6 },
+  crew: [
+    { behind: 1.75, aside: 0.55 },
+    { behind: 2.2, aside: -1.2 },
+  ],
+  /** So far behind it they bring their bags to the curb, and so far apart they wait along it, give
+   * or take so much. */
+  corner: 4.2,
+  apart: 1.9,
+  loose: 0.25,
+  /** A bag on the ground, from whoever put it there toward the truck; and from who picks it up. */
+  bag: 0.8,
+  reach: 0.9,
 } as const;
 const HALF = VEHICLES[ROUND.craft].length / 2;
 const PAINTS = [Paint.green, Paint.white, Paint.blue] as const;
@@ -83,6 +102,24 @@ const SALT = 0x67617262;
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const over = ({ state }: OutingState) => state === 'over' || state === 'lost';
+/** Whether whoever was to bring something is gone, or found no way out. */
+const nobody = ({ neighbors }: Stop) => !!neighbors?.every(({ how }) => how && over(how));
+/** Whether one of the crew is where they were sent, and done with what they do there. */
+const free = ({ how, stops, since, sack }: Mate) =>
+  how.state === 'there' &&
+  how.stop === stops.length - 1 &&
+  !sack &&
+  since >= (stops.at(-1)!.work === 'load' ? ROUND.throws : 0);
+/** Where one of the crew has their place, on that `side` of the truck. */
+const waitsAt = (at: At, side: number) => {
+  const { behind, aside } = PLACE.crew[side < 0 ? 1 : 0];
+  return at(behind, aside);
+};
+/** So many m from one place toward another. */
+const toward = (from: Point, to: Point, by: number): Point => {
+  const far = dist(from, to) || 1;
+  return { x: from.x + ((to.x - from.x) * by) / far, y: from.y + ((to.y - from.y) * by) / far };
+};
 
 /** What a round needs of the world (life/simulate.ts `LifeWorld`). */
 export type RoundWorld = {
@@ -93,9 +130,25 @@ export type RoundWorld = {
   readonly outings: Pick<Outings, 'send' | 'onward' | 'recall' | 'callOut'>;
 };
 
-/** Someone with a bag: when they come out, and whether it is, or was, their turn at the truck. */
-type Neighbor = { from: Point; wait: number; how?: OutingState; served?: boolean; put?: boolean };
-type Sack = { at: Point; seed: number; left: number };
+/** Someone with a bag: when they come out, whether it is their turn at the truck by now, and the bag
+ * once they are there. */
+type Neighbor = { from: Point; wait: number; how?: OutingState; called?: boolean; sack?: Sack };
+/** Where it is put, or is going to be until it is `down`. */
+type Sack = { at: Point; seed: number; down?: boolean };
+/** One of the crew: where they go, as it turns out, and which side of the truck is theirs. */
+type Mate = {
+  how: OutingState;
+  stops: OutingStop[];
+  side: number;
+  /** For how long they have been where they were last sent, s. */
+  since: number;
+  /** The bag they go for, until they have it. */
+  sack?: Sack | undefined;
+  /** They get in again. */
+  boards?: boolean;
+};
+/** So many m behind the rear of the truck, and to its right. */
+type At = (behind: number, aside: number) => Point;
 /** The next stop, from when it is thought of until the truck drives on. */
 type Stop = {
   spot: ServiceSpot;
@@ -112,9 +165,13 @@ type Stop = {
   late?: boolean;
   /** It stands there. */
   stood?: boolean;
-  crew: OutingState[];
+  /** What those who wait look at: the truck, and then its crew. */
+  looks: Point;
+  /** Whose turn it is next first. */
+  crew: Mate[];
+  /** What is on the ground, or is to be put there next. */
   sacks: Sack[];
-  /** The crew is at the back of the truck, and it is open. */
+  /** The crew is at the back of the truck. */
   ready?: boolean;
   /** How long the crew has been getting in again, s. */
   boarding?: number;
@@ -240,7 +297,7 @@ export class GarbageRound {
     } else if (run.stop) {
       stop.noWay = this.world.service.wayLeft(run) === undefined ? stop.noWay + dt : 0;
       // Nobody else comes out once it is past the hours.
-      if (stop.noWay > ROUND.noWay || !(this.open || stop.neighbors)) {
+      if (stop.noWay > ROUND.noWay || !(this.open || stop.neighbors) || nobody(stop)) {
         this.skip();
         this.world.service.askAgain(run);
         return;
@@ -263,7 +320,7 @@ export class GarbageRound {
     const corner = { x: x - spot.hx * back, y: y - spot.hy * back };
     return {
       ...{ spot, call: this.world.outings.callOut(spot.life, corner) },
-      ...{ noWay: 0, expected: 0, crew: [], sacks: [] },
+      ...{ noWay: 0, expected: 0, looks: { x, y }, crew: [], sacks: [] },
     };
   }
   /** Heads for a curb in view that isn't on its way as it is, if there is one left. */
@@ -306,6 +363,8 @@ export class GarbageRound {
     if (!stop.late && (this.world.service.wayLeft(run) ?? Infinity) < ROUND.near)
       stop.neighbors ??= this.neighbors(stop, today);
     if (!stop.neighbors) return;
+    const body = this.world.service.bodyOf(run);
+    if (body && run.life === stop.spot.life) Object.assign(stop.looks, { x: body.x, y: body.y });
     this.comeOut(stop, dt);
     if ((stop.expected += dt) < ROUND.late) return;
     this.home(stop);
@@ -362,25 +421,40 @@ export class GarbageRound {
       .map((from, i) => ({ from, wait: wait(i) }));
   }
 
-  private comeOut({ spot, call, neighbors = [] }: Stop, dt: number) {
+  private comeOut({ spot, call, looks, neighbors = [] }: Stop, dt: number) {
     const { outings } = this.world,
       { life, hx, hy } = spot,
       { at } = call;
-    const truck = {
-      x: spot.x - hx * HALF + hy * PLACE.hopper,
-      y: spot.y - hy * HALF - hx * PLACE.hopper,
-    };
+    /** How many wait before the place where they put their bags down, and behind it: each on the
+     * side that they come from, but not where the crew come for the bags. */
+    const waits = [0, 0];
     for (const [i, one] of neighbors.entries()) {
+      const before = (one.from.x - at.x) * hx + (one.from.y - at.y) * hy > 0;
+      const rank = ++waits[+before]!;
       if (one.how || (one.wait -= dt) > 0) continue;
       const seed = hashString(`${this.truck!.run.id}/${this.truck!.run.made}/${i}`) >>> 0;
-      const back = i * PLACE.apart;
+      const loose = (tag: number) => PLACE.loose * (2 * sample(seed, i, tag) - 1);
+      const place = before ? -1 - rank : rank;
+      // Nobody waits any nearer to the street.
+      const [back, off] = [place * PLACE.apart + loose(8), PLACE.loose + loose(9)];
       const pace = ROUND.hurry[0] + (ROUND.hurry[1] - ROUND.hurry[0]) * sample(seed, i, 6);
-      const bring = { facing: truck, bag: true } as const;
+      const bring = { facing: looks, bag: true, pace: ROUND.hand } as const;
       const outing: Outing = {
-        ...{ life, seed, from: one.from, pace: ROUND.home, who: 'neighbor', looks: [{}] },
+        ...{
+          life,
+          seed,
+          from: one.from,
+          pace: ROUND.home,
+          who: 'neighbor',
+          looks: [{ kind: 'home' }],
+        },
         stops: [
-          { ...bring, to: { x: at.x - hx * back, y: at.y - hy * back }, pace, stay: Infinity },
-          { ...bring, to: at, pace: ROUND.hand, stay: ROUND.puts },
+          {
+            ...{ ...bring, pace, stay: Infinity },
+            to: { x: at.x - hx * back - hy * off, y: at.y - hy * back + hx * off },
+          },
+          { ...bring, to: at, stay: ROUND.holds },
+          { ...bring, to: at, stay: ROUND.puts, work: 'lift' },
         ],
       };
       one.how = outings.send(outing);
@@ -396,8 +470,11 @@ export class GarbageRound {
     dt: number,
     today: number,
   ) {
-    const { outings } = this.world,
-      { crew, sacks, spot } = stop;
+    const { crew, sacks, spot } = stop;
+    const at: At = (behind, aside) => ({
+      x: body.x - body.hx * (HALF + behind) - body.hy * aside,
+      y: body.y - body.hy * (HALF + behind) + body.hx * aside,
+    });
     if (!stop.stood) {
       // It had to stop somewhere else: nobody takes their bags that far.
       this.round!.been.push(spot.at);
@@ -409,97 +486,156 @@ export class GarbageRound {
       if (run.life !== spot.life || across || Math.max(along, beside) > ROUND.off)
         return this.release(run);
       stop.stood = true;
+      Object.assign(stop.looks, at(PLACE.crew[0].behind, 0));
     }
     // The ground here may be another tile's by now: then they have nobody to wait for.
     const here = run.life === stop.spot.life;
-    if (here && !stop.boarding) {
+    if (here && stop.boarding === undefined) {
       stop.neighbors ??= this.neighbors(stop, today);
       this.comeOut(stop, dt);
-      if (!crew.length) crew.push(...this.getDown(run, body));
+      if (!crew.length && nobody(stop)) return this.release(run);
+      if (!crew.length && standing > ROUND.down) crew.push(...this.getDown(run, stop, at));
     }
-    const ready = (stop.ready ||=
-      crew.some(({ state }) => state === 'there') || standing > ROUND.stands[0]);
     // Open from when they get down until they are back on it.
-    run.loading = (ready && stop.boarding === undefined) || !crew.every(over);
-    const neighbors = stop.neighbors ?? [];
-    for (const sack of [...sacks]) {
-      if (ready) sack.left -= dt;
-      if (sack.left <= 0) sacks.splice(sacks.indexOf(sack), 1);
-    }
-    for (const one of neighbors) {
-      const { how } = one;
-      if (!one.served || one.put || !how || how.bag || how.state === 'lost') continue;
-      one.put = true;
-      this.put(stop, body, how);
-      for (const mate of crew) if (!mate.stop) outings.onward(mate);
-    }
-    const [least, most] = ROUND.stands;
-    if (stop.boarding === undefined) {
-      const busy = neighbors.some(
-        ({ how, served }) => served && !over(how!) && how!.state !== 'home',
-      );
-      const waiting = neighbors.filter(({ how, served }) => !served && !(how && over(how)));
-      const next =
-        waiting.find(({ how }) => how?.state === 'there') ?? waiting.find(({ how }) => how);
-      if (ready && next && !busy) {
-        next.served = true;
-        outings.onward(next.how!);
+    run.loading = crew.some(({ how }) => how.out);
+    stop.ready ||= crew.some(({ how }) => how.state === 'there' && how.stop > 0);
+    for (const [i, one] of (stop.neighbors ?? []).entries()) {
+      const { how, sack } = one;
+      if (!one.called) continue;
+      const there = how!.state === 'there' && how!.stop > 0;
+      if (there && !sack) {
+        const seed = hashString(`${run.id}/${run.made}/sack/${i}`) >>> 0;
+        sacks.push((one.sack = { seed, at: toward(how!, stop.looks, PLACE.bag) }));
+      } else if (sack && !sack.down) {
+        if (there) sack.down = !how!.bag;
+        // They took it home, or were taken away with it.
+        else if (sacks.includes(sack)) sacks.splice(sacks.indexOf(sack), 1);
       }
-      const done = here ? !waiting.length && !busy && !sacks.length : true;
-      if (standing < least || (!done && standing < most)) return;
-      // Whoever comes too late goes home with their bag.
-      this.home(stop);
-      for (const mate of crew) outings.recall(mate);
-      stop.boarding = 0;
     }
+    for (const mate of crew) {
+      const { how, stops } = mate;
+      mate.since = how.state === 'there' && how.stop === stops.length - 1 ? mate.since + dt : 0;
+    }
+    if (stop.boarding === undefined) this.nextBag(stop, standing, here);
+    for (const mate of [...crew]) this.work(mate, stop, at);
+    if (stop.boarding === undefined) return;
     // Nor does it leave anyone behind whom the visitor holds.
-    if (!crew.some(({ held }) => held)) stop.boarding += dt;
-    if (crew.every(over) || stop.boarding >= ROUND.boards) this.release(run);
+    if (!crew.some(({ how }) => how.held)) stop.boarding += dt;
+    const aboard = ({ how, boards, since }: Mate) => over(how) || (boards && since > ROUND.aboard);
+    if (crew.every(aboard) || stop.boarding >= ROUND.boards) this.release(run);
+  }
+  /** Has the next of the neighbors step up, or the crew get in again once there is none. */
+  private nextBag(stop: Stop, standing: number, here: boolean) {
+    const { crew, sacks, call, neighbors = [] } = stop,
+      [least, most, last] = ROUND.stands;
+    if (standing > last) this.home(stop);
+    const awaited = neighbors.filter(({ how }) =>
+        standing < most
+          ? !how || !(over(how) || how.state === 'home')
+          : how?.state === 'there' || (how?.state === 'going' && how.stop > 0),
+      ),
+      waiting = awaited.filter(({ called }) => !called),
+      gone = crew.length > 0 && crew.every(({ how }) => over(how)),
+      waits = here && !gone;
+    /** How far everyone else who is out leaves them the way, m: those on their way home too. */
+    const room = (how: OutingState) =>
+      Math.min(
+        ...neighbors
+          .flatMap((one) => (one.how?.out && one.how !== how ? [one.how] : []))
+          .map((one) => dist(one, call.at) + dist(one, how) - dist(how, call.at)),
+      );
+    const there = ({ how }: Neighbor) => Number(how!.state === 'there');
+    const [next] = waiting
+      .filter(({ how }) => how && room(how) > PLACE.apart)
+      .sort((a, b) => there(b) - there(a) || room(b.how!) - room(a.how!) || 0);
+    if (next && waits && stop.ready && waiting.length === awaited.length) {
+      next.called = true;
+      this.world.outings.onward(next.how!);
+      return;
+    }
+    if (standing < least && !gone) return;
+    // What has been put down goes in, however late it is.
+    const works = crew.some((mate) => !over(mate.how) && !free(mate));
+    if (waits && (awaited.length || sacks.length || works)) return;
+    // Whoever comes too late goes home with their bag.
+    this.home(stop);
+    stop.boarding = 0;
   }
   private release({ id }: ServiceRun) {
     this.world.service.release(id);
     this.leave();
   }
 
-  /** Two of them, down from the back of the truck. */
-  private getDown(run: ServiceRun, { x, y, hx, hy }: ServiceBody): OutingState[] {
-    const at = (behind: number, aside: number): Point => ({
-      x: x - hx * (HALF + behind) - hy * aside,
-      y: y - hy * (HALF + behind) + hx * aside,
-    });
-    const { behind, aside } = PLACE.crew;
-    return [-1, 1].map((side) => {
-      const place = {
-        ...{ to: at(behind, side * aside), facing: at(0, (side * aside) / 2) },
-        ...{ pace: ROUND.home, stay: Infinity },
-      };
-      return this.world.outings.send({
-        ...{ life: run.life!, seed: hashString(`${run.id}/${run.made}/crew/${side}`) >>> 0 },
-        ...{ from: at(-0.3, side * aside), pace: ROUND.home, who: 'crew' },
+  /** Two of them, down from the step at its back, first whoever is by the curb. */
+  private getDown(run: ServiceRun, { call }: Stop, at: At): Mate[] {
+    const { step } = PLACE,
+      pace = ROUND.strolls;
+    return [1, -1].map((side, i) => {
+      const seed = hashString(`${run.id}/${run.made}/crew/${side}`) >>> 0,
+        aside = side * step.aside,
+        stay = i * ROUND.second + 0.3 * sample(seed, 0, 7);
+      const stops: OutingStop[] = [
+        { to: at(step.behind - 0.1, aside), facing: at(-1, aside), pace, stay },
+        { to: waitsAt(at, side), facing: call.at, pace, stay: Infinity },
+      ];
+      const how = this.world.outings.send({
+        ...{ life: run.life!, seed, from: at(step.behind, aside), stops, pace, who: 'crew' },
         looks: [{ figure: 'adult', kind: 'crew', paint: Paint.orange }],
         label: 'Garbage collector (simulated)',
-        // They have nothing to load until the first bag is there.
-        stops: [place, { ...place, work: 'load' }],
       });
+      return { how, stops, side, since: 0 };
     });
   }
 
-  /** A bag at the feet of whoever put it down, on the side of the truck. */
-  private put(stop: Stop, { x, y, hx, hy }: ServiceBody, { x: px, y: py }: OutingState) {
-    const rear = { x: x - hx * (HALF + 0.4), y: y - hy * (HALF + 0.4) },
-      far = dist(rear, { x: px, y: py }) || 1,
-      by = Math.min(PLACE.bag, far) / far;
-    const seed = hashString(`${this.truck!.run.id}/${this.truck!.run.made}/sack/${px}`) >>> 0,
-      [least, most] = ROUND.throws;
-    stop.sacks.push({
-      ...{ seed, at: { x: px + (rear.x - px) * by, y: py + (rear.y - py) * by } },
-      left: least + (most - least) * sample(seed, 0, 7),
-    });
+  /** What one of the crew does next, once they are done with the last thing. */
+  private work(mate: Mate, { call, crew, sacks, boarding }: Stop, at: At) {
+    const { how, stops, side } = mate,
+      { step } = PLACE,
+      here = { x: how.x, y: how.y },
+      go = { pace: ROUND.strolls, stay: Infinity };
+    const send = (...more: OutingStop[]) => {
+      stops.push(...more);
+      mate.since = 0;
+      this.world.outings.onward(how);
+    };
+    // It is in their hands now, or not to come any more.
+    const { sack } = mate;
+    if (sack && how.bag) sacks.splice(sacks.indexOf(sack), 1);
+    if (sack && !sacks.includes(sack)) mate.sack = undefined;
+    if (!mate.since) return;
+    if (mate.sack) {
+      const { at: facing, down } = mate.sack;
+      if (!down) return;
+      send(
+        { ...go, to: here, facing, stay: ROUND.lifts, work: 'lift' },
+        {
+          ...{ ...go, to: waitsAt(at, side), bag: true, work: 'load' },
+          facing: at(-1, side * step.aside),
+        },
+      );
+      return;
+    }
+    if (!free(mate)) return;
+    const next = sacks.find((one) => !crew.some((of) => of.sack === one && !over(of.how)));
+    if (next) {
+      mate.sack = next;
+      // The next one is the other's.
+      crew.push(...crew.splice(crew.indexOf(mate), 1));
+      send({ ...go, to: toward(next.at, how, PLACE.reach), facing: next.at });
+    } else if (boarding === undefined) {
+      // They wait for the next one where they stand.
+      if (stops.at(-1)!.facing !== call.at) send({ ...go, to: here, facing: call.at });
+    } else if (!mate.boards && boarding >= (side < 0 ? ROUND.second : 0)) {
+      // First whoever is by the curb: they have the shorter way.
+      mate.boards = true;
+      const aside = side * step.aside;
+      send({ ...go, to: at(step.behind - 0.1, aside), facing: at(-1, aside) });
+    }
   }
 
   /** Those who still have their bag take it home. */
   private home({ neighbors = [] }: Stop) {
-    for (const { how, put } of neighbors) if (how && !put) this.world.outings.recall(how);
+    for (const { how } of neighbors) if (how?.bag) this.world.outings.recall(how);
   }
   /** Nothing comes of that stop, now or later. */
   private skip() {
@@ -514,7 +650,7 @@ export class GarbageRound {
     if (!stop) return;
     this.stop = undefined;
     this.home(stop);
-    for (const mate of stop.crew) this.world.outings.recall(mate);
+    for (const { how } of stop.crew) this.world.outings.recall(how);
   }
 
   /**
@@ -525,7 +661,8 @@ export class GarbageRound {
     const { stop } = this;
     if (!stop || zoom < ROUND.sacks) return;
     const { tile, perMeter } = stop.spot.life;
-    for (const { at, seed } of stop.sacks) {
+    for (const { at, seed, down } of stop.sacks) {
+      if (!down) continue;
       const [lng, lat] = tileToLngLat(tile, { x: at.x * perMeter, y: at.y * perMeter });
       admitted.push({
         ...{ kind: 'person', lng, lat, ahead: [lng, lat], flap: 0, prop: 'works' },
