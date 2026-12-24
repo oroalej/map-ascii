@@ -163,9 +163,12 @@ export function hide(
         r = row + Math.floor(at / cols) + 1;
       if (role === Role.none || c < 0 || r < 0 || c >= across || r >= down) continue;
       // The road lit up by a brake lamp has a character too.
-      if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) conceal(one, at);
-      else if (!stands && isBlinker(stamp, at)) blinkers.push([one, at, c, r]);
-      else if (role > Role.clear) {
+      // A blinker beside someone gives way to all, also to those behind them.
+      if (isBlinker(stamp, at)) {
+        if (!stands) blinkers.push([one, at, c, r]);
+      } else if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) {
+        conceal(one, at);
+      } else if (role > Role.clear) {
         // Whoever is in front hides the character on the next line as well.
         const who = board[r * across + c]!;
         if (!who || who & MARGIN) board[r * across + c] = one + 1;

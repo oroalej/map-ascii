@@ -94,6 +94,12 @@ it('has the blinker of a vehicle give way to whoever is beside it, never the oth
   // Its blinker is where the other one is, or just clear of it.
   expect(blinks(40 + box[1])).toEqual([3, 6]);
   expect(blinks(40 + 2 * box[1])).toEqual([4, 6]);
+  // The ones a turning vehicle really has are told apart from the rest of it, once it is on the sheet.
+  const lit = lamped(stamp, 0, box[1] / box[0], { left: true, right: true });
+  const { length } = lit.cells;
+  for (let i = 0; i < length; i += 2)
+    if (lit.cells[i + 1]) lit.cells[i] = letter(String.fromCharCode(lit.cells[i]!));
+  expect(Array.from({ length: length / 2 }, (_, at) => isBlinker(lit, at)).filter(Boolean)).toHaveLength(4); // prettier-ignore
 });
 
 it('has whoever stands beside a car over its blinkers, which are over any ripple', () => {
