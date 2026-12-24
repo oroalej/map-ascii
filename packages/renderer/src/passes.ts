@@ -1,6 +1,7 @@
 import { FINE_CELL_WIDTH } from './density';
 import { bindFrame } from './scene';
 import type { Cloudburst } from './life/cloudburst';
+import type { FloodView } from './life/flood';
 import type { Ripple } from './life/cursor-effects';
 import { cursorUniforms, type CursorWind } from './life/cursor-wind';
 import {
@@ -118,6 +119,7 @@ import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
 import type { YearNow } from './life/year';
+import type { Shed } from './storm/carpet';
 import type { Theme } from './theme';
 import {
   packFixtures,
@@ -1036,10 +1038,14 @@ export type Weather = {
   rain: number;
   /** How wet the streets are, 0–1: they soak in the rain and dry slowly (life/rain.ts). */
   wet?: number;
+  /** The water that stands in the low streets (life/flood.ts); absent while they are dry. */
+  flood?: FloodView;
   /** Where the visitor's little clouds rain, besides (life/cloudburst.ts). */
   bursts?: readonly Cloudburst[];
   /** What has dried, flowers or is bare, and how high the rivers stand (life/year.ts). */
   year?: YearNow;
+  /** The leaves on the ground that a storm took off the trees (storm/carpet.ts). */
+  shed?: Shed | undefined;
   wind: WindNow | null;
   /** How far the wind has carried its gusts, m (life/gusts.ts). */
   gustOffset?: readonly [number, number];

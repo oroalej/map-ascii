@@ -22,6 +22,7 @@ import {
   type BuildingSite,
 } from './construction-sites';
 import { tileInView, type LifeViewContext } from './births';
+import { FLOOD, WADE } from './flood';
 import { bodiesOverlap, segmentBody, type Point } from './occupancy';
 import { Paint } from './vehicles';
 import { walkFlap, type PersonLook } from './people';
@@ -334,6 +335,11 @@ class Site {
     return top ? [2.8, this.middle + this.site.deep / 2 - 2.6] : PLACE.hut.door;
   }
 
+  /** Whether water stands on the ground there, a curb higher than the street. */
+  get wet(): boolean {
+    const { life, site } = this;
+    return (life.wading?.depth(site.x, site.y) ?? 0) - FLOOD.kerb > WADE.wet;
+  }
   step(dt: number, progress: BuildingProgress, works: boolean, flying: boolean) {
     // Coming and going with every day that flies by they would only flicker.
     if (!flying) this.stocked = this.age;
@@ -518,7 +524,7 @@ export class Construction {
     this.plan(today, env.since ?? today, view);
     const works = worked >= 0 && worked < 1 && rain < BUILDING.rain;
     for (const { sites } of this.plans.values())
-      for (const site of sites) site.step(dt, this.progress(site), works, flying);
+      for (const site of sites) site.step(dt, this.progress(site), works && !site.wet, flying);
     if (flying) this.callOff();
     else this.deliver(dt, today, works);
   }

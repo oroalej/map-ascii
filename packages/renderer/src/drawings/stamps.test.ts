@@ -333,7 +333,17 @@ it('draws people from above: a head between two shoulders, across the way they w
     [1, 0],
     [1, 1],
   ] as const;
-  for (const name of ['adult', 'idle', 'child', 'child-idle', 'seated', 'drum', 'bugle'] as const)
+  for (const name of [
+    'adult',
+    'idle',
+    'child',
+    'child-idle',
+    'haul',
+    'seated',
+    'drum',
+    'bugle',
+  ] as const)
+    // prettier-ignore
     for (const arts of ARTS[name].filter((all) => all.length >= FACINGS))
       arts.forEach((art, i) => {
         const roles = art.map(([, line]) => line);
@@ -351,7 +361,7 @@ it('draws people from above: a head between two shoulders, across the way they w
 });
 
 it('has a head in the middle of whoever walks or waits, so it stays put from step to step', () => {
-  for (const name of ['adult', 'idle', 'child', 'child-idle', 'seated'] as const)
+  for (const name of ['adult', 'idle', 'child', 'child-idle', 'haul', 'seated'] as const)
     for (const art of ARTS[name].slice(0, 2).flat()) {
       const [cols, rows] = [art[0]![0].length, art.length];
       expect([cols % 2, rows % 2]).toEqual([1, 1]);

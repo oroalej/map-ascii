@@ -102,7 +102,8 @@ export class SceneSpeech {
       const a = this.active[i]!;
       const valid = allowed && a.scene.valid();
       const ended = this.time >= a.start + a.dialogue.turns * a.turn;
-      if (!valid || ended) this.remove(i, valid && ended);
+      // Nobody goes on chatting about what was only a shout at what they are at.
+      if (!valid || ended) this.remove(i, valid && ended && !a.scene.context.act);
     }
   }
   admit(scene: SceneExchange, freeCapacity: number) {

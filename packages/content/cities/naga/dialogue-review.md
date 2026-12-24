@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 139 entries: 104 short, fictional ordinary scenes in 15 categories (42 one-speaker utterances and 62 exchanges), six sourced event cheer utterances, 21 peddler calls and eight lines for the street works. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 144 entries: 104 short, fictional ordinary scenes in 15 categories (42 one-speaker utterances and 62 exchanges), six sourced event cheer utterances, 21 peddler calls, eight lines for the street works and five for a storm. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -99,7 +99,7 @@ The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utter
 
 ## Street works and trains (2026-12-24)
 
-Eight one-speaker lines, one for each moment that has any (`conditions.works`): total 139 of 160, 21 slots remain. All are original compositions from attested words, not quotations, and **no native speaker has checked them**. The dictionary entries (Mintz, 1971) were read on their own Manifold pages, which each line links to.
+Eight one-speaker lines, one for each moment that has any (`conditions.works`). All are original compositions from attested words, not quotations, and **no native speaker has checked them**. The dictionary entries (Mintz, 1971) were read on their own Manifold pages, which each line links to.
 
 | ID | Bikol | Said by |
 | --- | --- | --- |
@@ -116,3 +116,21 @@ Eight one-speaker lines, one for each moment that has any (`conditions.works`): 
 - The owner wants no Tagalog word in a Bikol line when Bikol has its own, even one that is heard in Naga. So it is `nguna` and not `muna` (the dictionary has HALÁT MÚ'NA for "wait a minute", and NGU'NÁ as the same as MÚ'NA), and `tabi` or nothing, not `po`. `Halat` keeps to the owner's Halaton spelling family.
 - `Kadikit na sana` is the least certain: DIKÍT (little) and SANÁ (only) are attested, and `kadikit pa sana` is in the catalog already, but whether a crew would say it of its work is a guess. The English says "Just a little left!", not "Almost done!".
 - Left out for want of a source: "Bye-bye!" (`Babay` was found in Tagalog and Cebuano texts only, and `Paaram` is a formal farewell), so those who wave say take care, and children only wave. "Careful!" would have been the same verb once more. For these there are emoji.
+
+## Lines for a storm (2026-12-24)
+
+Five one-speaker utterances bring the catalog to 144 of 160; 16 slots remain. They belong to scenes (`heave`, `rescue`, `power`) that ask for them, so nobody ever says one of them in passing. All are original, fictional simulated speech with English and Tagalog. Native-speaker review has not occurred.
+
+| ID | Bikol | English | Who says it |
+| --- | --- | --- | --- |
+| heave-push | Saro, duwa, tulod! | One, two, push! | one of those who push a stalled car |
+| heave-pull | Saro, duwa, guyod! | One, two, pull! | those who drag a fallen branch off the street |
+| rescue-call | Digdi! Tabang! | Over here! Help! | whoever waits at the curb for the rescue boat |
+| rescue-thanks | Dios mabalos saindo gabos! | Thank you, all of you! | the last who get off it, to its crew |
+| power-back | May ilaw na! | The light is back! | one person near the lamp when the power returns |
+
+Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULOD (to push something), GUYOD (to drag), DIGDI (here), TABANG (to help), MABALOS (thank you), MAY (there is) and ILAW (light, lamp, bulb). NA (now) had been checked for the clearing lines. Omniglot's Bikol phrases give "Tabang!" for "Help!". The Bikol phrasebook of Sygic Travel, a copy of Wikivoyage's, gives "Dyos mábalos" for "Thank you" and "saindo gabos" for "to you all"; the two are put together here, since the collector of the garbage round says the shorter one. Stress marks are omitted, as everywhere in the catalog.
+
+- "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".
+- "May kuryente na!" would do for the power as well. Mintz has only the spelling KORIENTE, for electric current, so the line stays with "ilaw", which he has for a lamp and its light.
+- Counting off to a bare root (tulod, guyod) follows how such calls work in Tagalog ("Isa, dalawa, tulak!"). No source attests it for Bikol; it is the first thing to ask a native speaker about.

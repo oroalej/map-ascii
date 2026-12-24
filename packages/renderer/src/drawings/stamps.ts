@@ -429,6 +429,7 @@ export type FigureName =
   | PersonFigure
   | 'idle'
   | 'child-idle'
+  | 'haul'
   | 'wave'
   | 'hang'
   | 'fisher'

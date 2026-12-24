@@ -323,7 +323,7 @@ export class MomentHost {
         : owner.rank < gathererShare(owner, env?.levels));
     const eligible = (actor: MomentActor<Owner>) => {
       const owner = actor.owner;
-      if (!here(owner) || tile.scenes.underCloud(owner)) return false;
+      if (!here(owner) || tile.scenes.underCloud(owner) || tile.wades(owner)) return false;
       if ('kind' in owner) {
         if (
           owner.kind !== 'person' ||

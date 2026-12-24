@@ -16,6 +16,9 @@ export const SCENE_PROFILES: readonly DialogueProfile[] = [
   'procession-cheer',
   'companion',
   'peddler-call',
+  'heave',
+  'rescue',
+  'power',
 ];
 export const LOOK_ANCHORS: readonly DialogueAnchor[] = ['monument', 'fountain', 'plaza'];
 export const DIALOGUE_WEATHER = {

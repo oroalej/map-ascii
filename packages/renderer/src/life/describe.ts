@@ -32,7 +32,9 @@ const crafts: Record<CraftType, string> = {
   'fry-cart': 'Frying cart',
   'flatbed-cart': 'Flatbed cart',
   garbagetruck: 'Garbage truck',
+  linetruck: 'Repair truck',
   roller: 'Road roller',
+  rescueboat: 'Rescue boat',
 };
 const figures: Record<PersonFigure, string> = {
   adult: 'Person',
@@ -66,6 +68,7 @@ const kinds: Record<AgentKind, string> = {
 /** A decorative agent's public name; ropes and poles are not independent subjects. */
 export function describeAgent(agent: VisibleAgent): string | null {
   if (agent.fieldLabel) return agent.fieldLabel;
+  if (agent.branch) return 'Fallen branch (simulated)';
   if (agent.line || agent.prop) return null;
   if (agent.peddler) return `${agent.peddler.label} (simulated)`;
   let name = kinds[agent.kind];

@@ -30,7 +30,8 @@ export const BLOCK = {
   reach: 110,
   ragged: 20,
 } as const;
-const { cell: CELL, size: SIZE } = BLOCK;
+export const CELL = BLOCK.cell;
+const SIZE = BLOCK.size;
 const CELLS = SIZE * SIZE;
 /** The lamp's own cell is in the middle. */
 const MIDDLE = SIZE / 2;
@@ -39,7 +40,7 @@ const SIDES = [1, -1, SIZE, -SIZE] as const;
 const AROUND = [...SIDES, SIZE + 1, SIZE - 1, 1 - SIZE, -SIZE - 1] as const;
 
 /** What ends a block always, and what only one that is large enough. */
-const FIRM = 2,
+export const FIRM = 2,
   SOFT = 1;
 const ENDS: Partial<Record<number, number>> = {
   [LifeLine.roadMajor]: FIRM,
@@ -49,9 +50,27 @@ const ENDS: Partial<Record<number, number>> = {
   [LifeLine.roadMinor]: SOFT,
 };
 
+/** A grid of `size` cells to a side with the lamp's own in the middle, and nothing in it yet. */
+export function gridRound(at: LngLat, size: number): Block {
+  const [x, y] = project(...at, 0);
+  const step = (CELL * TILE_SIZE) / (MERCATOR_METERS * Math.cos((at[1] * Math.PI) / 180));
+  return {
+    west: x - (size / 2 + 0.5) * step,
+    north: y - (size / 2 + 0.5) * step,
+    step,
+    size,
+    order: new Uint8Array(size * size),
+    far: 0,
+  };
+}
+
 /** The middles of the streets on the grid, without a gap: from cell to cell they touch at least by a corner. */
-function streetLines(tiles: readonly StreetTile[], { west, north, step }: Block): Uint8Array {
-  const lines = new Uint8Array(CELLS);
+export function streetLines(
+  tiles: readonly StreetTile[],
+  { west, north, step, size }: Block,
+  ends = ENDS,
+): Uint8Array {
+  const lines = new Uint8Array(size * size);
   for (const { tile, life } of tiles) {
     const across = TILE_SIZE / 2 ** tile.z;
     const place = (v: number) => [
@@ -59,20 +78,20 @@ function streetLines(tiles: readonly StreetTile[], { west, north, step }: Block)
       ((tile.y + life.coords[v * 2 + 1]! / EXTENT) * across - north) / step,
     ];
     life.kinds.forEach((kind, line) => {
-      const ends = ENDS[kind];
-      if (!ends) return;
+      const end = ends[kind];
+      if (!end) return;
       for (let v = life.starts[line]! + 1; v < life.starts[line + 1]!; v++) {
         const [ax, ay] = place(v - 1) as [number, number],
           [bx, by] = place(v) as [number, number];
-        if (Math.max(ax, bx) < 0 || Math.min(ax, bx) >= SIZE) continue;
-        if (Math.max(ay, by) < 0 || Math.min(ay, by) >= SIZE) continue;
+        if (Math.max(ax, bx) < 0 || Math.min(ax, bx) >= size) continue;
+        if (Math.max(ay, by) < 0 || Math.min(ay, by) >= size) continue;
         const count = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay))));
         for (let i = 0; i <= count; i++) {
           const col = Math.floor(ax + ((bx - ax) * i) / count),
             row = Math.floor(ay + ((by - ay) * i) / count);
-          if (col < 0 || row < 0 || col >= SIZE || row >= SIZE) continue;
-          const at = row * SIZE + col;
-          lines[at] = Math.max(lines[at]!, ends);
+          if (col < 0 || row < 0 || col >= size || row >= size) continue;
+          const at = row * size + col;
+          lines[at] = Math.max(lines[at]!, end);
         }
       }
     });
@@ -89,23 +108,21 @@ function tooFar(cell: number): boolean {
   return away > BLOCK.reach - BLOCK.ragged * random(placeSeed(col >> 2, row >> 2))();
 }
 
-/** `center` is the middle of the lamp's own street: the block is on the lamp's side of it. */
-export function blockAround(
-  lamp: { at: LngLat; center: LngLat },
-  tiles: readonly StreetTile[],
-): Block {
-  const [x, y] = project(...lamp.at, 0),
-    [cx, cy] = project(...lamp.center, 0);
-  const step = (CELL * TILE_SIZE) / (MERCATOR_METERS * Math.cos((lamp.at[1] * Math.PI) / 180));
-  const order = new Uint8Array(CELLS);
-  const block: Block = {
-    west: x - (MIDDLE + 0.5) * step,
-    north: y - (MIDDLE + 0.5) * step,
-    step,
-    size: SIZE,
-    order,
-    far: 0,
-  };
+/** `center` is the middle of the lamp's own street. */
+export type BlockLamp = { at: LngLat; center: LngLat };
+/** The cell so many off the street on the lamp's side: a narrow one's own line might be right under the lamp. */
+export function besideStreet({ at, center }: BlockLamp, size: number, far = 1.5): number {
+  const [x, y] = project(...at, 0),
+    [cx, cy] = project(...center, 0);
+  const off = far / (Math.hypot(x - cx, y - cy) || 1);
+  const [col, row] = [Math.round((x - cx) * off), Math.round((y - cy) * off)];
+  return (size / 2 + row) * size + size / 2 + col;
+}
+
+/** The block on the lamp's side of its street. */
+export function blockAround(lamp: BlockLamp, tiles: readonly StreetTile[]): Block {
+  const block = gridRound(lamp.at, SIZE);
+  const { order } = block;
   const lines = streetLines(tiles, block);
 
   const inside = new Uint8Array(CELLS);
@@ -129,9 +146,7 @@ export function blockAround(
         }
       }
   };
-  // From off the street, or a narrow one's own line might be under the lamp.
-  const off = 1.5 / (Math.hypot(x - cx, y - cy) || 1);
-  fill(HERE + Math.round((x - cx) * off) + Math.round((y - cy) * off) * SIZE);
+  fill(besideStreet(lamp, SIZE));
   // This one grows as it goes.
   for (const gate of gates) {
     if (count * CELL * CELL >= BLOCK.least) break;

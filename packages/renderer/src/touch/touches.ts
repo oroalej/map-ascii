@@ -37,10 +37,10 @@ export type Drawn = { key: string; art: () => Art; bare?: boolean };
 export type Paints = readonly [paint: number, accent?: number, crown?: number];
 
 /**
- * Where its characters show: on water only, on open ground only (both under the trees and whoever
- * is there), or over everything.
+ * Where its characters show: on water only, on open ground only, on streets as well (all under the
+ * trees and whoever is there), or over everything.
  */
-export type TouchLayer = 'water' | 'ground' | 'over';
+export type TouchLayer = 'water' | 'ground' | 'flood' | 'over';
 
 export type Touch = {
   at: readonly [number, number];
@@ -54,8 +54,8 @@ export type Touch = {
   crown?: { at: readonly [number, number]; radius: number; high: number; palm?: boolean };
   /** A new one takes the place of the one with the same key. */
   key?: string;
-  /** An emoji bubble over `at`, between two ages, so many characters up. */
-  bubble?: { mood: EmojiMood; from: number; to: number; up?: number };
+  /** An emoji bubble over `at`, between two ages, so many characters up; a `sign` shows from farther out. */
+  bubble?: { mood: EmojiMood; from: number; to: number; up?: number; sign?: true };
   /**
    * It goes over the ground by itself, all in one piece: it slides between the ground's characters as
    * whoever moves does (drawings/glide.ts), instead of from one to the next.
@@ -93,7 +93,7 @@ export type TouchScene = {
 
 /** What answered a click, for sound (surroundings.ts `Interaction`). */
 export type GroundReply =
-  | { kind: 'crown' | 'water' | 'bed' | 'grass' }
+  | { kind: 'crown' | 'water' | 'flood' | 'bed' | 'grass' }
   /** The visitor's gust: how much of what it blows through is trees, and lawn or field, 0-1. */
   | { kind: 'gust'; trees: number; blades: number; again: number }
   /** Who comes to the window, if anyone: how they take it, and when they are there, s after the click. */

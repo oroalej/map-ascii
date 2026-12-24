@@ -98,7 +98,7 @@ function replay(
 
 describe('exhaust scheduling', () => {
   it('knows what each engine burns, and that the rest have none', () => {
-    for (const v of ['bus', 'truck', 'jeepney', 'firetruck', 'garbagetruck'] as const)
+    for (const v of ['bus', 'truck', 'jeepney', 'firetruck', 'garbagetruck', 'linetruck'] as const)
       expect(exhaustKind(v)).toBe('diesel');
     for (const v of ['tricycle', 'motorcycle'] as const) expect(exhaustKind(v)).toBe('twoStroke');
     for (const v of ['car', 'ambulance', 'police'] as const) expect(exhaustKind(v)).toBe('petrol');

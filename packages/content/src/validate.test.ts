@@ -212,7 +212,19 @@ describe('loadCityPacks', () => {
     expect(
       speech!.exchanges.filter((e) => ['transit-call', 'procession-cheer'].includes(e.profile!)),
     ).toEqual([]);
-    const legacy = speech!.exchanges.filter((e) => e.profile !== 'peddler-call');
+    const storm = speech!.exchanges.filter((e) =>
+      ['heave', 'rescue', 'power'].includes(e.profile!),
+    );
+    expect(storm.map((e) => [e.profile, e.conditions?.act, e.delivery])).toEqual([
+      ['heave', 'push', 'utterance'],
+      ['heave', 'pull', 'utterance'],
+      ['rescue', 'call', 'utterance'],
+      ['rescue', 'thanks', 'utterance'],
+      ['power', undefined, 'utterance'],
+    ]);
+    const legacy = speech!.exchanges.filter(
+      (e) => e.profile !== 'peddler-call' && !storm.includes(e),
+    );
     const peddlers = speech!.exchanges.filter((e) => e.profile === 'peddler-call');
     expect(legacy).toHaveLength(118);
     expect(legacy.filter((e) => e.delivery === 'utterance')).toHaveLength(56);
@@ -243,7 +255,7 @@ describe('loadCityPacks', () => {
     const works = legacy.flatMap((e) => e.conditions?.works ?? []);
     expect(works).toHaveLength(8);
     expect(new Set(works).size).toBe(8);
-    expect(speech!.exchanges).toHaveLength(139);
+    expect(speech!.exchanges).toHaveLength(144);
     expect(
       legacy
         .filter((e) => ['heat', 'clearing'].includes(e.conditions?.weather ?? ''))
@@ -257,7 +269,7 @@ describe('loadCityPacks', () => {
     const counts: Record<string, number> = {};
     const scripts = new Set<string>();
     for (const e of speech!.exchanges) {
-      if (e.profile !== 'peddler-call' && e.kind !== 'cheer')
+      if (legacy.includes(e) && e.kind !== 'cheer')
         counts[e.profile!] = (counts[e.profile!] ?? 0) + 1;
       const script = e.lines
         .map((line) =>

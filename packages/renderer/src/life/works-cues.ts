@@ -109,8 +109,9 @@ export type WorksFrame = {
   from: number;
   /** Everyone else on foot who can speak, as they are drawn. */
   owners: ReadonlyMap<object, VisibleAgent>;
-  /** Who waits for a train, by their looks. */
-  waiting?: ReadonlySet<Outing['looks']> | undefined;
+  /** Who is out for a train, by their looks, and whether it is still to come. Others wave as well: for
+   * a boat, or after a car that they pushed. */
+  wavers?: ReadonlyMap<Outing['looks'], boolean> | undefined;
   /** The days fly by, on the way to a month that was picked: no road or building crew has a bubble. */
   flying?: boolean | undefined;
   bounds?: LngLatBounds | undefined;
@@ -396,7 +397,7 @@ function goesOn(
 
 /** Whoever was sent out: with a bag, after one, or to wave at a train. */
 function* sentOut(
-  { agents, owners, waiting }: WorksFrame,
+  { agents, owners, wavers }: WorksFrame,
   inLine: WeakSet<object>,
 ): Generator<Person> {
   const out = [...owners].flatMap(([owner, agent]) => {
@@ -411,8 +412,8 @@ function* sentOut(
     if (!shown.has(agent)) continue;
     const [look] = agent.people ?? [];
     const person = { owner, agent, rank, child: look?.figure === 'child' };
-    const waits = waiting?.has(sent.looks);
-    if (waits || (still && sent.pose === 'wave'))
+    const waits = wavers?.get(sent.looks);
+    if (waits || (waits === false && still && sent.pose === 'wave'))
       yield {
         ...{ ...person, crew: 'train', news: true },
         moment: waits ? 'train-coming' : 'train-passing',

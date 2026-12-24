@@ -26,6 +26,7 @@ import { EMPTY_FOLKLORE, runtimeFolklore } from './folklore-config';
 import type { FolklorePacket } from './folklore';
 import { isEmergencyCraft } from './emergency';
 import type { HoldReceipt } from './hold';
+import type { RepairReceipt } from './line-repair';
 import type { TapReceipt } from './tap';
 import type { SignalOffsets } from './signals';
 let nextGeneration = 0;
@@ -97,6 +98,7 @@ export type FrameView = {
   tapFrame?: number;
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
+  repair?: RepairReceipt;
   cellGuard: LifeWorld['groundCellGuard'];
 };
 export interface LifeHost {
@@ -334,6 +336,7 @@ export function createWorkerHost(
           folklore: EMPTY_FOLKLORE,
           tapReceipts: undefined,
           hold: undefined,
+          repair: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };
@@ -446,6 +449,7 @@ export function createWorkerHost(
                 tapFrame: undefined,
                 tapReceipts: result.tapReceipts,
                 hold: result.hold,
+                repair: result.repair,
                 cellGuard: (toCell, terrainOnly) =>
                   cellTerrain &&
                   makeCellGuard(
@@ -491,6 +495,7 @@ export function createWorkerHost(
             tapFrame: result.tapFrame,
             tapReceipts: result.tapReceipts,
             hold: result.hold,
+            repair: result.repair,
             cellGuard: (toCell, terrainOnly) =>
               cellTerrain &&
               makeCellGuard(

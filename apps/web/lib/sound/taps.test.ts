@@ -3,7 +3,7 @@ import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atl
 import type { EmojiMood } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { castOf } from './bells';
-import { answer, landmarkSound, moodSound, type Answer } from './taps';
+import { answer, byItself, landmarkSound, moodSound, type Answer } from './taps';
 
 const at = { lng: 0, lat: 0 };
 const agent = (over: Partial<SoundingAgent>): SoundingAgent => ({ kind: 'person', ...at, ...over });
@@ -41,6 +41,7 @@ it('gives every moving vehicle a horn or bell of its own, and parked ones none',
   expect(horn('firetruck')).toBe('fireHorn');
   expect(horn('garbagetruck')).toBe('truckHorn');
   expect(horn('roller')).toBe('carHorn');
+  expect(horn('linetruck')).toBe('truckHorn');
   expect(horn('car', { parked: true })).toBeUndefined();
   expect(click({ kind: 'train', vehicle: 'coach' })).toBe('trainHorn');
 });
@@ -178,9 +179,10 @@ it('gives every animal its own way to take it', () => {
 });
 
 it('answers for trees, water and grass', () => {
-  const touch = (kind: 'crown' | 'water' | 'grass') => names(answer({ kind, ...at }));
+  const touch = (kind: 'crown' | 'water' | 'flood' | 'grass') => names(answer({ kind, ...at }));
   expect(touch('crown')).toEqual(['shake']);
   expect(touch('water')).toEqual(['plop']);
+  expect(touch('flood')).toEqual(['splash']);
   expect(touch('grass')).toEqual(['swish']);
 });
 
@@ -255,6 +257,27 @@ it('switches a streetlight, and a block with its neighbors, but nothing in the p
   expect(names(outage(false, false))).toEqual(['hum']);
   for (const on of [true, false])
     expect([lamp(on, true), outage(on, true, true)]).toEqual([[], []]);
+});
+
+it('has a line come down with a bang, before the block goes dark', () => {
+  const outage = (on: boolean) =>
+    answer({ kind: 'outage', on, crowd: true, cause: 'storm', ...at });
+  expect(names(outage(true))).toEqual(['bang', 'clunk', 'aww']);
+  const after = outage(true).map(({ after = 0 }) => after);
+  expect(after).toEqual([...after].sort((a, b) => a - b));
+  expect(new Set(after).size).toBe(3);
+  expect(names(outage(false))).toEqual(['hum', 'cheer']);
+});
+
+it('crackles at a line that is down, now loud and now hardly', () => {
+  const [weak, more, strong, most] = [0.1, 0.6, 0.7, 1].map(
+    (loud) => answer({ kind: 'sparks', loud, ...at })[0]!,
+  );
+  expect([weak, more, strong, most].map((heard) => heard!.name)).toEqual(['snap', 'snap', 'arc', 'arc']); // prettier-ignore
+  expect(weak!.gain).toBeLessThan(0.5 * more!.gain!);
+  expect(strong!.gain).toBeLessThan(0.6 * most!.gain!);
+  expect(byItself({ kind: 'sparks', loud: 0.2, ...at })).toBe('snap');
+  expect(byItself({ kind: 'sparks', loud: 0.9, ...at })).toBe('arc');
 });
 
 it('presses a traffic light: its relay follows, unless it is still clearing or breaks', () => {

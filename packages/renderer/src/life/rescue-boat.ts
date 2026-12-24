@@ -1,0 +1,672 @@
+/**
+ * The boat that fetches people out of a flooded street (SPEC.md §4 "Storms"). It goes up and down the
+ * middle of one street that is under water, at a walk. By a house on the way it pulls over to the
+ * curb, where one or two have waded out and get in; where its way ends they get off and go in
+ * at a door, and it turns round for others. There is one at most, near the view, and without a storm
+ * and enough water nothing here runs. Places are in meters of the tile, unless they say otherwise.
+ */
+import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
+import { WADE } from './flood';
+import { bodiesOverlap, BODY_KIND, type Body, type Point } from './occupancy';
+import type { Call, Outings, OutingState } from './outings';
+import { SHIRT_PAINTS, UMBRELLA_PAINTS } from './people';
+import type { LngLatBounds } from './procession';
+import { drawSeedOf, sample } from './random';
+import { channelIn, CHANNEL, lengthOf, placeOn, type Channel } from './rescue-route';
+import type { Voices } from './say';
+import type { LifeEnv, Mover, TileLife, VisibleAgent } from './simulate';
+import type { TapReply, TapSources } from './tap';
+import { Paint, VEHICLES } from './vehicles';
+
+export const RESCUE = {
+  /** From which zoom on there is one. */
+  zoom: 17,
+  /** How deep the water has to be for it, m, and how deep at the deepest of its way. */
+  draws: 0.13,
+  deep: 0.28,
+  /** It looks for a street every so many s; how far around the view its way may go, m, and how far
+   * from the view that may be before it is given up. */
+  looks: 2,
+  around: 60,
+  far: 30,
+  /** How far it still is from the middle of a view when that is first seen, m. */
+  before: 9,
+  /** How fast it goes, m/s, gets going, m/s², turns, rad/s, and moves aside, m/s. */
+  pace: 1,
+  pull: 0.4,
+  turn: 0.55,
+  aside: 0.35,
+  /** What it keeps clear all in all to its sides, m, the water between it and the curb where it lies,
+   * for somebody to stand in; and how far ahead it stops for whoever is there. */
+  room: 0.2,
+  curb: 0.9,
+  beside: 0.5,
+  ahead: 1.4,
+  /** It makes way for a vehicle that is so near ahead of it, or behind it, m. */
+  oncoming: 26,
+  behind: 12,
+  /** After so many s behind somebody who doesn't move it turns round, where nobody is within so many
+   * m of its ends. */
+  patience: 14,
+  swings: 0.5,
+  /** How far on its way it calls at houses, as shares of it, and how far those are at most, m. */
+  calls: [0.22, 0.4, 0.58, 0.74],
+  reach: 26,
+  /** It begins to pull over so far from them, m, and waits there for so many s at most. */
+  pulls: 9,
+  waits: 45,
+  /** They call out to it every so many s. */
+  hails: [10, 15],
+  /** How fast they wade, m/s, before the water slows them. */
+  walk: 1.2,
+  /** How many it takes, and how many s apart they get off; and how long it stays there after. */
+  seats: 4,
+  lets: 3,
+  rests: 3,
+  /** How long they wave back, s. */
+  waves: 3,
+} as const;
+
+/** Who sits in it: their shirt, and their umbrella if they have one. */
+export type Seat = { shirt: number; canopy?: number };
+/** What there is to see of it, with `vehicle: 'rescueboat'`. */
+export type RescueLook = {
+  /** Those between the two who row it, from the bow to the stern. */
+  seats: readonly Seat[];
+  /** The rain has their umbrellas up. */
+  rains?: true;
+  /** They wave at the visitor. */
+  waves?: true;
+};
+
+/** What it asks of the world. */
+export type RescueWorld = {
+  tiles(): Iterable<TileLife>;
+  /** Whether there is room for something so wide in the street: no wall, ditch or track. */
+  open(life: TileLife, at: Point, side: number, street: true): boolean;
+  /** What stands about, m. */
+  fixed(life: TileLife): readonly Body[];
+  /** What a storm has brought down into the street, and where it is dug up, m. */
+  fallen(life: TileLife): readonly Body[];
+  /** Whether a vehicle or somebody on foot is out and about. */
+  out(life: TileLife, m: Mover): boolean;
+  outings: Pick<Outings, 'callOut' | 'send' | 'onward' | 'recall' | 'dismiss'>;
+  voices: Pick<Voices, 'says'>;
+};
+type Weather = Pick<LifeEnv, 'storms' | 'flood' | 'rain'>;
+
+/** Which side of the street, as its way runs: the right (1) or the left. */
+type Side = 1 | -1;
+const sideOf = (right: boolean): Side => (right ? 1 : -1);
+/** People who are to get in, and where: so far along its way. */
+type Pickup = {
+  far: number;
+  side: Side;
+  seats: Seat[];
+  outing: OutingState;
+  /** They have been told to come. */
+  told?: true;
+  /** When they call out to it next (`RescueBoat.clock`). */
+  hails: number;
+};
+type Boat = {
+  life: TileLife;
+  channel: Channel;
+  seed: number;
+  /** How far along its way it is, m, which way it goes, how fast, and how far to the right of the
+   * middle of the street as that runs. */
+  far: number;
+  dir: Side;
+  v: number;
+  off: number;
+  /** Which way its bow points, rad; and whether it turns round just now. */
+  heading: number;
+  swings: boolean;
+  /** At which curb it lies at the end of its way, as that way runs. */
+  berth: Side;
+  /** It `goes`, waits for people to get in (`boards`), or lets them off (`lands`). */
+  phase: 'goes' | 'boards' | 'lands';
+  /** There is too little water for it to go on. */
+  aground: boolean;
+  /** For how long, s, and for how long somebody has been in its way. */
+  since: number;
+  blocked: number;
+  /** How many ways it has made, and at which of `RESCUE.calls` it asks next, on either side of the
+   * street in turn; -1: at the end of its way nobody lives on the one side. */
+  trips: number;
+  asked: number;
+  /** How many have come together to it so far. */
+  parties: number;
+  seats: Seat[];
+  call?: Call & { far: number; side: Side };
+  pickup?: Pickup;
+};
+
+const { length: LONG, width: WIDE } = VEHICLES.rescueboat;
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+/** Whether two views have nothing in common. */
+const apart = (a: LngLatBounds, b: LngLatBounds) =>
+  a[0] > b[2] || b[0] > a[2] || a[1] > b[3] || b[1] > a[3];
+/** `ahead` of a place and to its right, m. */
+const from = ({ x, y }: Point, heading: Point, ahead: number, right: number): Point => ({
+  x: x + heading.x * ahead - heading.y * right,
+  y: y + heading.y * ahead + heading.x * right,
+});
+const wayOf = (heading: number): Point => ({ x: Math.cos(heading), y: Math.sin(heading) });
+/** The way from one angle to another, the short way round. */
+const between = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const toward = (was: number, to: number, by: number) =>
+  Math.abs(to - was) <= by ? to : was + Math.sign(to - was) * by;
+
+export class RescueBoat {
+  private boat?: Boat;
+  /** Who is on their way home from it, whatever becomes of the boat. */
+  private landed: OutingState[] = [];
+  /** The last who got off, until they have thanked the crew. */
+  private thankful?: OutingState;
+  /** Whoever clicks on it means this. */
+  private readonly owner = {};
+  private bounds?: LngLatBounds;
+  private clock = 0;
+  /** Seconds until it looks for a street again, and whether anyone has seen the view without it. */
+  private wait = 0;
+  private fresh = true;
+  private rains = false;
+  private wavesUntil = -Infinity;
+  private count = 0;
+
+  constructor(private readonly world: RescueWorld) {}
+
+  step(dt: number, { storms, flood, rain }: Weather, zoom: number = RESCUE.zoom) {
+    if (this.landed.length) this.landed = this.landed.filter((how) => !this.isHome(how));
+    if (!storms || !flood || zoom < RESCUE.zoom - 0.5) return this.clear();
+    this.clock += dt;
+    this.rains = rain > 0.1;
+    if (this.thankful?.out) {
+      this.world.voices.says(this.thankful, { profile: 'rescue', act: 'thanks' }, 'happy');
+      this.thankful = undefined;
+    }
+    if (this.boat) {
+      const { life, channel } = this.boat;
+      if ([...this.world.tiles()].includes(life) && channel.some(this.view(life, RESCUE.far)))
+        return this.goesOn(this.boat, dt);
+      this.drop();
+    }
+    if ((this.wait -= dt) > 0 || zoom < RESCUE.zoom || !this.bounds) return;
+    this.wait = RESCUE.looks;
+    for (const life of this.world.tiles()) if (this.setOut(life)) break;
+    this.fresh = false;
+  }
+
+  /** The upper left and the lower right corner of the view, m of the tile. */
+  private corners({ tile, perMeter }: TileLife): [Point, Point] {
+    const [west, south, east, north] = this.bounds!;
+    const at = (lng: number, lat: number) => {
+      const { x, y } = lngLatToTile(tile, lng, lat);
+      return { x: x / perMeter, y: y / perMeter };
+    };
+    return [at(west, north), at(east, south)];
+  }
+  private middle(life: TileLife): Point {
+    const [a, b] = this.corners(life);
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  }
+  /** Whether a place is in the view, or so many m from it. */
+  private view(life: TileLife, more: number) {
+    const [a, b] = this.corners(life);
+    return ({ x, y }: Point) =>
+      x > a.x - more && x < b.x + more && y > a.y - more && y < b.y + more;
+  }
+  /** How deep a street is under water, m. */
+  private depth({ wading, perMeter }: TileLife, { x, y }: Point) {
+    return wading?.depth(x * perMeter, y * perMeter) ?? -1;
+  }
+
+  /** Whether it has room to lie somewhere, whoever drives and walks there. */
+  private fits(life: TileLife, at: Point, heading: Point, fixed: readonly Body[]) {
+    const body = { ...at, hx: heading.x, hy: heading.y, length: LONG, width: WIDE };
+    return (
+      [-0.34, 0, 0.34].every((end) => {
+        // Nor on a track: no train comes by there.
+        return this.world.open(life, from(at, heading, end * LONG, 0), WIDE, true);
+      }) && !fixed.some((other) => bodiesOverlap(body, other, RESCUE.room))
+    );
+  }
+  /** Looks for a street in a tile, and puts it there. */
+  private setOut(life: TileLife): boolean {
+    if (!life.wading) return false;
+    const near = this.view(life, RESCUE.around),
+      seen = this.view(life, 0);
+    let fixed: readonly Body[] | undefined;
+    const channel = channelIn(life.geo, life.perMeter, {
+      floats: (at) => this.depth(life, at) >= RESCUE.draws,
+      deep: (at) => this.depth(life, at) >= RESCUE.deep,
+      fits: (at, heading) => this.fits(life, at, heading, (fixed ??= this.about(life))),
+      ...{ near, seen },
+    });
+    if (!channel) return false;
+    const long = lengthOf(channel),
+      seed = Math.round(channel[0]!.x * 8 + channel[0]!.y * 13);
+    // From the end that is out of sight, or else either; a view nobody has seen yet has it on its way
+    // already, with people in it, and soon in the middle.
+    const [first, last] = [channel[0]!, channel.at(-1)!];
+    const dir = seen(first) === seen(last) ? (sample(seed, 0, 171) < 0.5 ? 1 : -1) : seen(last) ? 1 : -1; // prettier-ignore
+    let far = dir === 1 ? 0 : long;
+    if (this.fresh) {
+      const middle = this.middle(life);
+      const nearest = channel.reduce((a, b) => (dist(b, middle) < dist(a, middle) ? b : a));
+      const there = channel.indexOf(nearest) * CHANNEL.step - dir * RESCUE.before;
+      far = Math.min(long, Math.max(0, there));
+    }
+    const boat: Boat = {
+      ...{ life, channel, seed: seed + 1009 * ++this.count, dir, v: 0, off: 0 },
+      ...{ phase: 'goes', since: 0, blocked: 0, trips: 0, asked: 0, parties: 0 },
+      ...{ far, heading: 0, swings: false, aground: false, berth: 1, seats: [] },
+    };
+    boat.berth = this.berthOf(boat);
+    if (this.fresh) boat.seats.push(...this.party(boat, 2));
+    boat.heading = this.courseOf(boat);
+    if (this.meets(boat, this.bodyOf(boat, 1))) return false;
+    this.boat = boat;
+    return true;
+  }
+  /** Those who come together, one of them with an umbrella. */
+  private party(boat: Boat, many: number): Seat[] {
+    const { seed } = boat,
+      first = 2 * boat.parties++;
+    return Array.from({ length: many }, (_, i) => {
+      const pick = (of: readonly number[], tag: number) =>
+        of[Math.floor(sample(seed, first + i, tag) * of.length)]!;
+      const shirt = pick(SHIRT_PAINTS, 172);
+      return i ? { shirt } : { shirt, canopy: pick(UMBRELLA_PAINTS.slice(3), 173) };
+    });
+  }
+
+  /** The way it is to point, rad: along the street, the way it goes. */
+  private courseOf({ channel, far, dir }: Boat) {
+    const { heading } = placeOn(channel, far);
+    return Math.atan2(heading.y * dir, heading.x * dir);
+  }
+  private poseOf({ channel, far, off }: Boat): Point {
+    const at = placeOn(channel, far);
+    return from(at, at.heading, 0, off);
+  }
+  private bodyOf(boat: Boat, room = 0): Body {
+    const { x: hx, y: hy } = wayOf(boat.heading);
+    return { ...this.poseOf(boat), hx, hy, length: LONG + room, width: WIDE + room };
+  }
+  /** What nobody walks or drives into, and drivers brake for; undefined while there is none. */
+  body(): { owner: object; life: TileLife; body: Body } | undefined {
+    const { boat, owner } = this;
+    if (!boat) return;
+    const { swings } = boat;
+    // Nobody comes so near while it turns that it couldn't.
+    const body = {
+      ...this.bodyOf(boat, RESCUE.room),
+      ...(swings && { width: LONG + RESCUE.room }),
+    };
+    return { owner, life: boat.life, body: { ...body, kind: BODY_KIND.human } };
+  }
+
+  /** Whether it is so near to a place, m. */
+  near(life: TileLife, at: Point, reach: number): boolean {
+    const { boat } = this;
+    return boat?.life === life && dist(this.poseOf(boat), at) < reach + LONG / 2;
+  }
+
+  /** Whether somebody out and about is within a body. */
+  private meets({ life }: Boat, body: Body): boolean {
+    const reach = body.length / 2 + 12;
+    const meets = (who: Parameters<TileLife['groundBodies']>[0]) =>
+      dist({ x: who.x / life.perMeter, y: who.y / life.perMeter }, body) < reach &&
+      life.groundBodies(who).some((other) => bodiesOverlap(body, other, 0));
+    return (
+      life.movers.some((m) => this.world.out(life, m) && meets(m)) || life.gatherers.some(meets)
+    );
+  }
+  /**
+   * To which side of the street, as its way runs, it makes room for a vehicle that comes from ahead or
+   * behind, or waits there to get by.
+   */
+  private yields({ life, channel, far, dir }: Boat): Side | 0 {
+    const at = placeOn(channel, far),
+      { x, y } = at.heading;
+    let [near, side]: [number, Side | 0] = [1, 0];
+    for (const m of life.movers) {
+      if (m.kind !== 'vehicle' || !this.world.out(life, m)) continue;
+      const [dx, dy] = [m.x / life.perMeter - at.x, m.y / life.perMeter - at.y];
+      const [ahead, right] = [dx * x + dy * y, dy * x - dx * y];
+      const away = Math.abs(ahead) / (ahead * dir > 0 ? RESCUE.oncoming : RESCUE.behind);
+      if (away > near || Math.abs(right) > at.half + 2) continue;
+      // Away from the side it keeps to.
+      [near, side] = [away, life.offsetOf(m) * (m.hx * x + m.hy * y) > 0 ? -1 : 1];
+    }
+    return side;
+  }
+
+  private goesOn(boat: Boat, dt: number) {
+    boat.since += dt;
+    switch (boat.phase) {
+      case 'goes':
+        this.asks(boat);
+        this.moves(boat, dt);
+        this.hails(boat);
+        return;
+      case 'boards':
+        this.boards(boat);
+        return;
+      case 'lands':
+        this.lands(boat);
+        return;
+    }
+  }
+  /** Whoever has got to their door goes in. */
+  private isHome(how: OutingState) {
+    const goes = how.state === 'going';
+    if (!goes) this.world.outings.dismiss(how);
+    return !goes;
+  }
+  private becomes(boat: Boat, phase: Boat['phase']) {
+    Object.assign(boat, { phase, since: 0 });
+  }
+
+  /** Beside a place on its way, on one side: at the curb, or right at the boat once it lies there. */
+  private beside({ channel }: Boat, far: number, side: Side, curb: boolean): Point {
+    const at = placeOn(channel, far);
+    const out = curb ? at.half + 0.7 : this.moored(at.half) + WIDE / 2 + RESCUE.beside;
+    return from(at, at.heading, 0, side * out);
+  }
+  /** How far from the middle of the street it lies when it has pulled over, m. */
+  private moored(half: number) {
+    return Math.max(0, half - WIDE / 2 - RESCUE.curb);
+  }
+
+  /** Asks at one house after the other whether somebody wants to come along. */
+  private asks(boat: Boat) {
+    const { channel, dir, far, seats, life, call } = boat;
+    if (boat.pickup || boat.aground || seats.length > RESCUE.seats - 2) return;
+    const left = (at: number) => (at - far) * dir;
+    if (call) {
+      if (!call.doors) return;
+      const [door] = call.doors;
+      boat.call = undefined;
+      if (!door || left(call.far) < 4) return;
+      const { far: there, side } = call;
+      const came = this.party(boat, sample(boat.seed, boat.trips, 174) < 0.7 ? 2 : 1);
+      const at = this.beside(boat, there, side, false);
+      const lies = placeOn(channel, there);
+      boat.pickup = {
+        ...{ far: there, side, seats: came, hails: 0 },
+        outing: this.world.outings.send({
+          ...{ life, seed: boat.seed + boat.trips, from: door, pace: RESCUE.walk, who: 'crew' },
+          looks: this.looksOf(came),
+          label: 'Waiting for the rescue boat (simulated)',
+          hails: true,
+          // They wave from the curb until it is there, and wade out to it.
+          stops: [
+            { to: call.at, facing: lies, pace: RESCUE.walk, stay: Infinity, pose: 'wave' },
+            { to: at, facing: lies, pace: RESCUE.walk, stay: Infinity },
+          ],
+        }),
+      };
+      return;
+    }
+    const long = lengthOf(channel);
+    const next = boat.asked++;
+    const share = RESCUE.calls[next >> 1];
+    if (share === undefined) return;
+    const there = dir === 1 ? share * long : (1 - share) * long;
+    if (left(there) < 8) return;
+    const right = sample(boat.seed, boat.trips, 175) < 0.5;
+    const side = sideOf(right === !(next & 1));
+    if (!this.lies(boat, there, side)) return;
+    const curb = this.beside(boat, there, side, true);
+    boat.call = Object.assign(this.world.outings.callOut(life, curb, RESCUE.reach), {
+      ...{ far: there, side },
+    });
+  }
+  /** Whoever waits at the curb calls out to it, and again while it isn't there. */
+  private hails({ pickup, phase, seed }: Boat) {
+    if (phase !== 'goes' || pickup?.outing.state !== 'there' || this.clock < pickup.hails) return;
+    const [least, most] = RESCUE.hails;
+    pickup.hails = this.clock + least + (most - least) * sample(seed, Math.floor(this.clock), 177);
+    this.world.voices.says(pickup.outing, { profile: 'rescue', act: 'call' }, 'wave');
+  }
+  /** All that stands or lies in the streets, m. */
+  private about(life: TileLife): readonly Body[] {
+    return [...this.world.fixed(life), ...this.world.fallen(life)];
+  }
+  /** Whether it can pull over there: nothing is parked or lies at that curb. */
+  private lies({ life, channel }: Boat, far: number, side: Side) {
+    const at = placeOn(channel, far);
+    const place = from(at, at.heading, 0, side * this.moored(at.half));
+    return this.fits(life, place, at.heading, this.about(life));
+  }
+  private looksOf(seats: readonly Seat[]) {
+    const both = seats.length > 1;
+    return seats.map(({ shirt, canopy }, i) => ({
+      ...{ lateral: both ? i - 0.5 : 0, back: 0, paint: shirt },
+      ...(this.rains && canopy !== undefined && { figure: 'umbrella' as const, paint: canopy }),
+    }));
+  }
+
+  /** On along its way: to those who wait for it, or to its end. */
+  private moves(boat: Boat, dt: number) {
+    const { channel, dir, pickup } = boat;
+    // The water sinks, too: then it gets to nobody any more.
+    boat.aground = this.shallow(boat, dir);
+    if (boat.aground && pickup) this.world.outings.recall(pickup.outing);
+    const lost = pickup && !pickup.told && ['lost', 'home', 'over'].includes(pickup.outing.state);
+    if (lost || boat.aground) boat.pickup = undefined;
+    const goal = boat.pickup?.far ?? (dir === 1 ? lengthOf(channel) : 0);
+    const left = Math.max(0, (goal - boat.far) * dir);
+    const astray = between(boat.heading, this.courseOf(boat));
+    const turns = Math.abs(astray) > 0.35;
+    // It turns on the spot before it sets off, in the middle, as soon as nobody is near.
+    boat.swings = turns && (boat.swings || !this.meets(boat, this.swing(boat)));
+    if (!turns || boat.swings)
+      boat.heading += Math.max(-RESCUE.turn * dt, Math.min(RESCUE.turn * dt, astray));
+
+    const { half } = placeOn(channel, boat.far);
+    let aside = 0;
+    if (boat.pickup && left < RESCUE.pulls) aside = boat.pickup.side * this.moored(half);
+    else if (!boat.swings) {
+      const side = this.yields(boat);
+      // Whoever wants by needs all the room there is.
+      if (side) aside = side * (half - WIDE / 2 - RESCUE.room);
+      else if (turns) aside = boat.off;
+      else if (left < RESCUE.pulls || boat.aground) aside = boat.berth * this.moored(half);
+    }
+    const was = boat.off;
+    boat.off = toward(was, aside, RESCUE.aside * dt * (boat.pickup ? Math.max(0.6, boat.v) : 1));
+    if (boat.off !== was && this.held(boat, 0)) boat.off = was;
+
+    const ahead = !turns && this.held(boat, RESCUE.ahead);
+    const most = turns || ahead || boat.aground ? 0 : Math.min(RESCUE.pace, Math.sqrt(2 * RESCUE.pull * left) + 0.05); // prettier-ignore
+    boat.v = toward(boat.v, most, RESCUE.pull * dt * (most < boat.v ? 3 : 1));
+    boat.far += dir * Math.min(left, boat.v * dt);
+
+    // At the end of its way either curb will do.
+    const there = (left < 0.1 || boat.aground) && !turns,
+      lies = boat.pickup
+        ? Math.abs(boat.off - aside) < 0.1
+        : Math.abs(boat.off) > this.moored(half) - 0.1;
+    // Somebody may be right where it is to lie, too.
+    boat.blocked = ahead || (there && !lies && boat.off === was) ? boat.blocked + dt : 0;
+    if (there && lies) {
+      boat.v = 0;
+      if (!boat.pickup) boat.berth = sideOf(boat.off > 0);
+      this.becomes(boat, boat.pickup ? 'boards' : 'lands');
+    } else if (boat.blocked > RESCUE.patience) {
+      if (boat.pickup) this.world.outings.recall(boat.pickup.outing);
+      boat.v = 0;
+      if (there && !boat.pickup) this.becomes(boat, 'lands');
+      else this.turnsRound(boat);
+    }
+  }
+  /** All the room it takes to turn round, in the middle of the street. */
+  private swing(boat: Boat): Body {
+    const side = LONG + 2 * RESCUE.swings;
+    return { ...this.bodyOf({ ...boat, off: 0 }), length: side, width: side };
+  }
+  /** Whether there is too little water for it to go on, that way along its street. */
+  private shallow({ life, channel, far }: Boat, dir: Side) {
+    return this.depth(life, placeOn(channel, far + dir * (LONG / 2))) < 0.6 * RESCUE.draws;
+  }
+  /** Whether somebody is where it is, or so far ahead of it, m, or something it can't pass. */
+  private held(boat: Boat, ahead: number): boolean {
+    const body = this.bodyOf(boat, RESCUE.room);
+    const way = { x: body.hx, y: body.hy };
+    // What it has beside it doesn't hold it up.
+    const room = ahead ? { length: 1 + ahead, middle: LONG / 2 + (ahead - 1) / 2 } : { length: LONG, middle: 0 }; // prettier-ignore
+    const there = { ...body, ...from(body, way, room.middle, 0), length: room.length };
+    if (this.meets(boat, there)) return true;
+    if (this.world.fallen(boat.life).some((other) => bodiesOverlap(there, other, 0))) return true;
+    if (ahead) return false;
+    return !this.fits(boat.life, body, way, this.world.fixed(boat.life));
+  }
+  private turnsRound(boat: Boat) {
+    Object.assign(boat, {
+      ...{ dir: -boat.dir, trips: boat.trips + 1, asked: 0, blocked: 0 },
+      ...{ call: undefined, pickup: undefined, swings: false },
+    });
+    boat.berth = this.berthOf(boat);
+    this.becomes(boat, 'goes');
+  }
+  /** The curb where it is to lie at the end of its way: either, where nothing is parked. */
+  private berthOf(boat: Boat): Side {
+    const side = sideOf(sample(boat.seed, boat.trips, 176) < 0.5);
+    const end = boat.dir === 1 ? lengthOf(boat.channel) : 0;
+    return this.lies(boat, end, side) || !this.lies(boat, end, -side as Side)
+      ? side
+      : (-side as Side);
+  }
+
+  /** It lies at the curb until they are in it, or don't come. */
+  private boards(boat: Boat) {
+    const { outing, seats, told } = boat.pickup!;
+    const { outings } = this.world;
+    if (!told && (outing.state === 'there' || outing.state === 'going')) {
+      outings.onward(outing);
+      boat.pickup!.told = true;
+      return;
+    }
+    if (outing.state === 'there' && outing.stop === 1) {
+      outings.dismiss(outing);
+      boat.seats.push(...seats);
+    } else {
+      const comes = outing.state === 'going' || outing.state === 'there';
+      if (comes && boat.since < RESCUE.waits) return;
+      if (comes) outings.recall(outing);
+    }
+    boat.pickup = boat.call = undefined;
+    // Enough for this way.
+    boat.asked = 2 * RESCUE.calls.length;
+    this.becomes(boat, 'goes');
+  }
+  /** At the end of its way they get off, two at a time, and go in at a door where it is dry. */
+  private lands(boat: Boat) {
+    const { life, channel, dir, call, seats, far } = boat;
+    const { outings } = this.world;
+    // Where the water has sunk behind it, too, it lies until there is some again.
+    const back = !this.shallow(boat, -dir as Side);
+    if (!seats.length || boat.since > RESCUE.waits) {
+      if (boat.since >= RESCUE.rests && back) this.turnsRound(boat);
+      return;
+    }
+    const near = Math.min(lengthOf(channel), Math.max(0, far));
+    if (!call) {
+      const side = boat.asked < 0 ? (-boat.berth as Side) : boat.berth;
+      const curb = this.beside(boat, near, side, true);
+      const asked = outings.callOut(life, curb, RESCUE.reach + 8);
+      boat.call = Object.assign(asked, { far: near, side });
+      return;
+    }
+    if (!call.doors) return;
+    if (!call.doors.length) {
+      // Nobody lives on this side; and where nobody lives at all they stay aboard.
+      if (boat.asked >= 0) Object.assign(boat, { asked: -1, call: undefined });
+      else if (back) this.turnsRound(boat);
+      return;
+    }
+    if (boat.since < RESCUE.lets) return;
+    const dry = [...call.doors].sort(
+      (a, b) =>
+        Number(this.depth(life, a) > WADE.light) - Number(this.depth(life, b) > WADE.light) ||
+        a.way - b.way,
+    );
+    const off = seats.splice(0, 2);
+    const heading = wayOf(boat.heading);
+    const home = outings.send({
+      ...{ life, seed: boat.seed + 7 * boat.trips + seats.length, who: 'crew' },
+      from: from(this.poseOf(boat), heading, 0.8, dir * call.side * (WIDE / 2 + 0.4)),
+      looks: this.looksOf(off),
+      label: 'Just off the rescue boat (simulated)',
+      pace: RESCUE.walk,
+      stops: [{ to: dry[this.landed.length % dry.length]!, pace: RESCUE.walk, stay: 0 }],
+    });
+    this.landed.push(home);
+    if (!seats.length) this.thankful = home;
+    boat.since = 0;
+  }
+
+  /** Whoever is clicked on waves back. */
+  wave(owner: object): TapReply | undefined {
+    if (owner !== this.owner || !this.boat) return;
+    this.wavesUntil = this.clock + RESCUE.waves;
+    return { mood: 'wave', temper: 0 };
+  }
+
+  /** Adds it to what there is to see; and whose it is, for a click. */
+  show(
+    admitted: VisibleAgent[],
+    zoom: number,
+    bounds: LngLatBounds | undefined,
+    maxAgents: number,
+    taps?: Pick<TapSources, 'present'>,
+  ) {
+    const was = this.bounds;
+    // A visitor who has gone elsewhere hasn't seen the street there without one.
+    if (was && bounds && apart(was, bounds)) this.fresh = true;
+    this.bounds = bounds ?? was;
+    const { boat } = this;
+    if (!boat || zoom < RESCUE.zoom - 0.5 || admitted.length >= maxAgents) return;
+    if (bounds && !this.view(boat.life, LONG)(this.poseOf(boat))) return;
+    const agent = this.agentOf(boat);
+    taps?.present(this.owner, agent);
+    admitted.push(agent);
+  }
+  private agentOf(boat: Boat): VisibleAgent {
+    const { life, seats, seed, v } = boat;
+    const at = this.poseOf(boat),
+      heading = wayOf(boat.heading);
+    const lngLat = ({ x, y }: Point): [number, number] =>
+      tileToLngLat(life.tile, { x: x * life.perMeter, y: y * life.perMeter });
+    const [lng, lat] = lngLat(at);
+    return {
+      ...{ kind: 'vehicle', vehicle: 'rescueboat', paint: Paint.orange, lng, lat, flap: 0 },
+      ahead: lngLat(from(at, heading, 1, 0)),
+      side: lngLat(from(at, heading, 0, 1)),
+      speed: v,
+      drawSeed: drawSeedOf(seed, 0),
+      rescue: {
+        seats: seats.map((seat) => ({ ...seat })),
+        ...(this.rains && { rains: true }),
+        ...(this.clock < this.wavesUntil && { waves: true }),
+      },
+    };
+  }
+
+  private drop() {
+    const { boat } = this;
+    if (!boat) return;
+    if (boat.pickup) this.world.outings.recall(boat.pickup.outing);
+    this.boat = undefined;
+  }
+  clear() {
+    this.drop();
+    this.thankful = undefined;
+    this.wait = 0;
+    this.fresh = true;
+  }
+}

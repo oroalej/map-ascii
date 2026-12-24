@@ -427,6 +427,80 @@ o     : s
     :    
 =
 o : p
+$ haul
+-##-o : uppls
+ #@   :  pc  
+ ##-o :  ppls
+-
+ ##-o :  ppls
+ #@   :  pc  
+-##-o : uppls
+-
+ o o  :  s s 
+(#@#) : lpcpl
+ "    :  u   
+-
+ o o  :  s s 
+(#@#) : lpcpl
+   "  :    u 
+-
+ ##-o :  ppls
+ #@#o :  pcps
+ /##  :  upp 
+-
+ ##-o :  ppls
+/#@#o : upcps
+  ##  :   pp 
+=
+ -#-o :  upls
+ #@   :  pc  
+  #-o :   pls
+-
+  #-o :   pls
+ #@   :  pc  
+ -#-o :  upls
+-
+ o o  :  s s 
+ #@#  :  pcp 
+ "    :  u   
+-
+ o o  :  s s 
+ #@#  :  pcp 
+   "  :    u 
+-
+ ##o  :  pps 
+ #@#o :  pcps
+ /##  :  upp 
+-
+ ##o  :  pps 
+/#@#o : upcps
+  ##  :   pp 
+=
+ #  :  p 
+ @= :  cs
+ #  :  p 
+-
+ #  :  p 
+-@= : ucs
+ #  :  p 
+-
+ n  :  s 
+#@# : pcp
+    :    
+-
+ n  :  s 
+#@# : pcp
+ |  :  u 
+-
+  / :   s
+#@# : pcp
+    :    
+-
+  / :   s
+#@# : pcp
+/   : u  
+=
+o : p
 $ child
   #   :   p  
  #o=  :  pcu 

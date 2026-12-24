@@ -28,6 +28,8 @@ const entries = packs.flatMap(({ city, dialogue }) =>
     : [],
 );
 const choices = entries.map(({ entry }) => entry);
+/** The scenes of a storm, whose lines are only ever said on request. */
+const STORM = ['heave', 'rescue', 'power'];
 // Event cheers are called out by running events (event-cues.ts), not by street moments.
 const cheers = entries.filter(({ entry }) => entry.conditions?.occasions);
 // And these at the street works alone (works-cues.ts).
@@ -146,6 +148,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       figures:
         entry.conditions?.audience === 'adult-child' ? ['adult', 'child'] : ['adult', 'adult'],
       ...(sceneOwned && { profiles: [entry.profile!] }),
+      act: entry.conditions?.act,
       ...(entry.profile === 'peddler-call' && {
         peddler: {
           goods: entry.conditions?.goods?.[0] ?? 'sample-goods',
@@ -208,7 +211,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       const host = new SceneSpeech(42, [entry], periods);
       const scene = {
         kind: entry.kind,
-        requested: ['transit-call', 'procession-cheer'].includes(entry.profile!),
+        requested: ['transit-call', 'procession-cheer', ...STORM].includes(entry.profile!),
         key: {},
         speakers: owners.map((owner, i) => ({ owner, member: 0, figure: context.figures[i]! })),
         profiles: [entry.profile!],
@@ -302,4 +305,26 @@ it('never enables school, vendor, transit or sheltered scripts for an ordinary m
   expect(
     selected.some((e) => ['rain', 'heavy-rain', 'easing'].includes(e.conditions?.weather ?? '')),
   ).toBe(false);
+});
+
+it('keeps the lines of a storm for those who are at it', () => {
+  const lines = choices.filter((entry) => STORM.includes(entry.profile!));
+  expect(lines.length).toBeGreaterThan(0);
+  const { profiles, base } = {
+    profiles: [undefined, ['weather', 'food', 'school', 'daily-plans'], ['companion'], ['transit']],
+    base: { minutes: 720, wind: 1, figures: ['adult', 'adult'], place: 'monument' },
+  } as const;
+  for (const entry of lines) {
+    const { act } = entry.conditions ?? {};
+    const asked = { ...base, rain: 1, profiles: [entry.profile!], figures: ['adult'] };
+    for (const rain of [0, 0.3, 1])
+      for (const some of profiles)
+        expect(dialogueEligible(entry, { ...base, rain, profiles: some, sheltered: true })).toBe(
+          false,
+        );
+    expect(dialogueEligible(entry, { ...asked, act })).toBe(true);
+    // Nobody who pulls tells the others to push.
+    for (const other of ['push', 'pull', 'call', 'thanks'] as const)
+      expect(dialogueEligible(entry, { ...asked, act: other })).toBe(other === act);
+  }
 });

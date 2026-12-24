@@ -40,9 +40,13 @@ export type ServiceOrder = {
   next(run: DrivingRun): ServiceStop | 'on' | 'done';
 };
 
+/** From so many m to fewer than so many from a place, [lng, lat]. */
+export type StopRange = Readonly<{ of: readonly [number, number]; from: number; to: number }>;
 export type ServiceStop = {
   /** On a street, or beside it: it stops at the right-hand curb nearest to this, [lng, lat]. */
   at: readonly [number, number];
+  /** Only where it is so far, m, from what it comes for. */
+  off?: StopRange;
   /** How long it stands there, s. `Infinity`: until `release`. */
   seconds: number;
   /** How far from there it may stop at most, m, if it isn't `SERVICE.reach`. */
@@ -341,6 +345,20 @@ export class ServiceVehicles {
       gone += end;
       if (gone > to) return;
     }
+  }
+
+  /**
+   * Whether one of a kind could stop there at all, going by the streets and what stands at their
+   * curbs. If it finds a way there shows once it is sent.
+   */
+  couldStop({ at, off }: Pick<ServiceStop, 'at' | 'off'>, craft: ServiceCraft): boolean {
+    if (this.idle) this.roads.update(this.world.lives());
+    return this.roads
+      .curbsNear(at, SERVICE.reach, VEHICLES[craft].width, off)
+      .some(
+        (curb) =>
+          this.roads.roomAt(curb, true) || this.roads.curbBy(curb.street, at, SERVICE.reach, off),
+      );
   }
 
   /**
@@ -676,9 +694,9 @@ export class ServiceVehicles {
     }
     return false;
   }
-  private goalsFor(job: Job, { at, within = SERVICE.reach, heading }: ServiceStop): Curb[] {
+  private goalsFor(job: Job, { at, within = SERVICE.reach, off, heading }: ServiceStop): Curb[] {
     return this.roads
-      .curbsNear(at, within, VEHICLES[job.order.craft].width)
+      .curbsNear(at, within, VEHICLES[job.order.craft].width, off)
       .filter(
         ({ street, spot }) =>
           !(heading && spot.hx * heading[0] + spot.hy * heading[1] <= 0) &&
@@ -851,7 +869,7 @@ export class ServiceVehicles {
   private wayTo(
     job: Driving,
     goals: Curb[],
-    { at, within = SERVICE.reach }: ServiceStop,
+    { at, within = SERVICE.reach, off }: ServiceStop,
   ): Way | undefined {
     while (goals.length) {
       const first = this.first(job, goals, this.world.view()!);
@@ -859,7 +877,7 @@ export class ServiceVehicles {
       const { way, goal } = first;
       if (this.roads.roomAt(goal)) return way;
       // Another curb of that street then, or none of them.
-      const other = this.roads.curbBy(goal.street, at, within);
+      const other = this.roads.curbBy(goal.street, at, within, off);
       if (this.roads.spent) return;
       if (other) Object.assign(goal, other);
       else goals.splice(goals.indexOf(goal), 1);

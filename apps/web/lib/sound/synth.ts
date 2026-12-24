@@ -40,6 +40,10 @@ export const LOOP_NAMES = [
   'stream',
   'waves',
   'pond',
+  'flood',
+  'wade',
+  'whirl',
+  'generator',
   'homes',
   'schoolyard',
   'lesson',
@@ -69,6 +73,8 @@ export const LOOP_NAMES = [
   'mixer',
   'flock',
   'gabble',
+  // A line that is down.
+  'buzz',
 ] as const;
 export const SHOT_NAMES = [
   'bell',
@@ -126,6 +132,14 @@ export const SHOT_NAMES = [
   'rattle',
   'plop',
   'shake',
+  'limbFall',
+  'limbDrag',
+  'sheetRattle',
+  'sheetClang',
+  'sputter',
+  'crank',
+  'restart',
+  'hup',
   'swish',
   'whoosh',
   'kiteLoop',
@@ -144,6 +158,7 @@ export const SHOT_NAMES = [
   'stepLeaves',
   'stepMud',
   'stepWet',
+  'stepWade',
   'lift',
   'cluck',
   'cackle',
@@ -152,6 +167,8 @@ export const SHOT_NAMES = [
   'lampSwitch',
   'ballast',
   'clunk',
+  'bang',
+  'arc',
   'aww',
   'hum',
   'relay',
@@ -190,6 +207,8 @@ export const SHOT_NAMES = [
   'sickle',
   'quacks',
   'sweep',
+  // A line that is down.
+  'snap',
 ] as const;
 
 export type LoopName = (typeof LOOP_NAMES)[number];
