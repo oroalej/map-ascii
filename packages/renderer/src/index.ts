@@ -188,7 +188,8 @@ import { captureTap, type TapCaptureFrame } from './life/tap-capture';
 import { tapCarnivalFixture, tapCandleFixture } from './life/tap-fixtures';
 import { CarnivalBoosts, carnivalKey } from './life/carnival-boost';
 import { CandleFlare } from './life/candle-flare';
-import type { Cloudburst } from './life/cloudburst';
+import { fallsAt, type Cloudburst } from './life/cloudburst';
+import { dripping } from './life/drips';
 import { focusHighlights, isFocused, normalizeFocus, type LegendFocus } from './focus';
 import { atCityMinutes, cityTime, type ClockZone } from './life/clock';
 import {
@@ -4676,6 +4677,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         taps.add(wet ? { ...tap, ground: field } : tap);
         return;
       }
+      const falls = fallsAt(tap.at, showers, wetness ?? { rain: currentRain(), wet: 0 });
       const reaction =
         ground &&
         touch!.react(ground, {
@@ -4687,6 +4689,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           straw: { share: nature.dry, at: skyMeters(sky, tap.at) },
           dark: isDark(tap.at),
           tree: surfaces?.treeAt(crownTiles, tap.at, species(), nature),
+          drips: dripping(falls.wet, falls.rain),
           factual,
           rings: ({ id, parentId }) =>
             !!options.cityLife?.sounds?.bells?.places.some((at) => at === id || at === parentId),

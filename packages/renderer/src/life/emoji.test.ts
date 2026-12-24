@@ -158,6 +158,10 @@ describe('read-only emoji observer', () => {
     expect(often('photo', stands, { ...night, wetStreets: 0.1 })).toBe(0);
     expect(often('photo', stands, { ...night, sunAltitude: 30 })).toBe(0);
     expect(often('photo', { ...stands, still: false }, night)).toBe(0);
+    // Under a tree it goes on dripping.
+    const under = { ...stands, visit: { state: 'shade' } as EmojiObservation['visit'] };
+    expect(often('rained', under, { wetStreets: 0.8 })).toBeGreaterThan(0);
+    expect(often('rained', stands, { wetStreets: 0.8 })).toBe(0);
   });
   it('latches cursor mosquitoes at dusk between ticks, throttles events and drops stale conditions', () => {
     const f = fixture('person', () => 0.999),

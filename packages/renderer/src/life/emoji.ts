@@ -379,6 +379,8 @@ export function ambientPool(
         add('playful', 1);
         add('silly', 1);
       } else if (still && (env.sunAltitude ?? 90) < -6) add('photo');
+      // Whoever goes under a tree for its shade is dripped on.
+      if (o.visit?.state === 'shade') add('rained');
     }
     if (still && inHours(env.minutes, EMOJI.hours.mosquito)) add('mosquito');
     if (

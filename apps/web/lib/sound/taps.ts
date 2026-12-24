@@ -112,6 +112,9 @@ const inTemper = (sound: Answer, ways: readonly Way[], temper = 0): Answer[] =>
 /** What a gust goes through is heard from this share of its way on, s after it set off, and how loud. */
 const RUSTLE = { from: 0.15, trees: 0.5, blades: 0.3, gain: 0.5 } as const;
 
+/** The drops off a wet tree that is shaken, s after the click; what drips by itself is softer. */
+const PATTER = [0.35, 0.44, 0.55, 0.62, 0.75, 0.92] as const;
+
 /** The strokes of a church's bell, s after the click, and how loud: the others still ring on. */
 const STROKES = [
   [0, 1],
@@ -186,6 +189,9 @@ export function answer(
       ...(tap.blades > from ? [{ name: 'swish', after: blades, gain } as const] : []),
     ];
   }
+  // What still sat in a wet tree comes down with its leaves.
+  if (tap.kind === 'crown' && tap.drips)
+    return [PLACES.crown, ...PATTER.map((after) => ({ name: 'drip', after, gain: 2 }) as const)];
   if (tap.kind === 'bell') {
     const bell: Answer = { name: 'bell', ...ownBell(buildingOf(tap.feature)) };
     return past ? [] : STROKES.map(([after, gain]) => ({ ...bell, after, gain }));

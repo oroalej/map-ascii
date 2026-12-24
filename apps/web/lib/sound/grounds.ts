@@ -171,6 +171,7 @@ export function groundCalls(
   const station = spread(s, ['building_station']);
   const mall = spread(s, ['building_market']);
   const { church, since } = atChurch(s, local);
+  const trees = Math.sqrt(clamp(3 * spread(s, ['trees', 'tree', 'tree_crown']).share));
   const home: ReturnType<typeof groundCalls> = [
     {
       name: 'broom',
@@ -208,8 +209,13 @@ export function groundCalls(
       level: close,
       pan: null,
     },
-    // The eaves, once the rain is over.
-    { name: 'drip', perMinute: 7 * Math.sqrt(homes) * dry * s.wet, level: close, pan: null },
+    // The eaves and the trees, once the rain is over; and a gust shakes a shower off the trees.
+    {
+      name: 'drip',
+      perMinute: (7 * Math.sqrt(homes) + 24 * trees * (1 + 3 * air.gust)) * dry * s.wet,
+      level: close,
+      pan: null,
+    },
   ];
   if (s.past) return home;
   return [
