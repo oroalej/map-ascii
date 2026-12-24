@@ -27,6 +27,10 @@ const scene = (time: number, over: Partial<SightScene> = {}): SightScene => ({
   gustOffset: [0, 0],
   anchor: skyAnchor([123, 13, 124, 14]),
   streets: () => [street],
+  agents: [],
+  ground: () => undefined,
+  fixtures: () => [],
+  roofPaints: () => [],
   ...over,
 });
 /** Where one is, m along the street and to its south. */

@@ -61,6 +61,8 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   roller: 90,
   shake: 90,
   limbFall: 120,
+  sheetRattle: 90,
+  sheetClang: 130,
   quack: 90,
   quacks: 100,
   gabble: 90,

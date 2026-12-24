@@ -3266,6 +3266,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           new storm.Wire(),
           new storm.Generators(),
           new storm.CrewLight(),
+          ...storm.windSights(sky.seed, (did, [lng, lat]) =>
+            emit('interact', { kind: 'roofing', did, lng, lat }),
+          ),
         ]);
         drawDirty = true;
       },
@@ -3325,6 +3328,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       streets: streetsAround,
       agents: lifeAgents,
       outage: power?.outage,
+      ground: (at) =>
+        targets && placement ? { reads: readback, frame: groundFrame(at, targets) } : undefined,
+      fixtures: shownFixtures,
+      roofPaints: () => themeRes!.uniforms.roofs,
     });
   };
   /** The water that shows: on a tier without the streets' drawings nobody wades either. */
@@ -3903,6 +3910,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         flood: floodHere(),
         bursts: showers,
         year: nature,
+        shed: sights?.shed,
         wind,
         gustOffset,
         ripples: lifeRunning() && placement ? cursorEffects.project(placement, now) : [],

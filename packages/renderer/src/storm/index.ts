@@ -7,3 +7,4 @@ export { Sights } from './sights';
 export { Waters } from './waters';
 export { Whirls } from './whirls';
 export { Wire } from './wire';
+export { windSights } from './wind';

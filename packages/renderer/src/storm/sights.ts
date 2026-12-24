@@ -3,6 +3,7 @@
  * like whatever answers a click (touch/touches.ts) and simulated by nobody. Each sight keeps count of
  * its own things, and says at every frame what of them is to be drawn.
  */
+import type { StreetFixture } from '../life/fixtures';
 import type { LifeGeometry } from '../life/geometry';
 import type { LngLatBounds } from '../life/procession';
 import type { VisibleAgent } from '../life/simulate';
@@ -10,7 +11,10 @@ import type { Meters, skyAnchor } from '../life/sky';
 import type { WindNow } from '../life/wind';
 import type { StreetTile } from '../power/block';
 import type { Outage } from '../power/outage';
+import type { Readback } from '../readback';
+import type { GroundFrame } from '../touch/ground';
 import type { LiveTouch } from '../touch/touches';
+import { type Shed, stepShed } from './carpet';
 
 export type WideStreets = StreetTile & { life: Pick<LifeGeometry, 'widths'> };
 /** What the map is like in this frame, for whatever a storm shows there. */
@@ -39,6 +43,13 @@ export type SightScene = {
   agents: readonly VisibleAgent[];
   /** The block that has no power, if one hasn't. */
   outage?: Outage | undefined;
+  /** What the ground round a place is read back from (touch/ground.ts), once there is a picture of it. */
+  ground: (
+    at: readonly [number, number],
+  ) => { reads: Pick<Readback, 'request'>; frame: GroundFrame } | undefined;
+  /** What stands beside the streets, as it is now; and the roofs' paints. */
+  fixtures: () => readonly StreetFixture[];
+  roofPaints: () => ArrayLike<number>;
 };
 export interface Sight {
   /** On to this frame, and what is to be drawn in it. */
@@ -50,14 +61,18 @@ export interface Sight {
 export class Sights {
   /** What this frame draws of all of them. */
   touches: readonly LiveTouch[] = [];
+  /** The leaves on the ground (storm/carpet.ts). */
+  shed: Shed | undefined;
 
   constructor(private readonly all: readonly Sight[] = []) {}
 
   step(scene: SightScene) {
     this.touches = this.all.flatMap((sight) => sight.step(scene));
+    this.shed = stepShed(this.shed, scene);
   }
   clear() {
     if (this.touches.length) this.touches = [];
+    this.shed = undefined;
     for (const sight of this.all) sight.clear();
   }
 }

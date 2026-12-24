@@ -134,6 +134,8 @@ export type Interaction = { lng: number; lat: number } &
      */
     | { kind: 'outage'; on: boolean; crowd: boolean; cause?: 'storm' }
     | { kind: 'sparks' }
+    /** A storm takes a sheet of iron off a roof (storm/roofs.ts): it flaps, tears off and lands. */
+    | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' }
     /**
      * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
      * and nothing changes; or its controller breaks down, is dead to more clicks, and later works

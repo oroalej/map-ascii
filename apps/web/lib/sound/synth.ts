@@ -129,6 +129,8 @@ export const SHOT_NAMES = [
   'shake',
   'limbFall',
   'limbDrag',
+  'sheetRattle',
+  'sheetClang',
   'swish',
   'whoosh',
   'knock',
