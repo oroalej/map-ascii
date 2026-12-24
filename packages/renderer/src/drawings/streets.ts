@@ -96,6 +96,7 @@ type Held = Records & {
   buffer: WebGLBuffer | null;
   tile?: TileId;
   fixtures?: readonly StreetFixture[];
+  decked?: boolean | undefined;
   /** The records of all but the signals, and when these were last sent. */
   still: number[];
   clock?: number;
@@ -117,7 +118,11 @@ function held(gl: GL, programs: Programs): Held {
 
 type Point = readonly [number, number];
 /** The records (`markVertex`) of what stands on the street and hangs over it, but for the signals. */
-export function standing(fixtures: readonly StreetFixture[], tile: TileId): number[] {
+export function standing(
+  fixtures: readonly StreetFixture[],
+  tile: TileId,
+  decked = false,
+): number[] {
   const { place, line, stand, move, records } = recorder(tile);
   const seasonal = fixtures.filter(isSeasonalFixture);
   const strings = selectBuntingRows(seasonal, {
@@ -128,7 +133,7 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
   for (const fixture of fixtures)
     if (fixture.kind === 'utility-span') line(Mark.wire, fixture.span.from.at, fixture.span.to.at);
   for (const fixture of seasonal)
-    if (fixture.kind === 'season-bunting' && strings.has(fixture)) {
+    if (!decked && fixture.kind === 'season-bunting' && strings.has(fixture)) {
       const { from, to, style, seed } = fixture;
       line(Mark.string, from, to, style ? Hung.feast : Hung.pennants, 0, seed & 31);
     }
@@ -297,6 +302,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
       u_fixtures: targets.fixtureTex,
+      u_decked: !!frame.decked,
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
       u_riverTone: riverTone(weather.year?.river ?? 0),
@@ -324,18 +330,18 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
 };
 
 export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
-  const { layers, fixtures, clock, view } = frame;
+  const { layers, fixtures, clock, view, decked = false } = frame;
   const draw = isFar(view.camera) ? undefined : marks(gl, programs, targets, frame);
   if (!draw) return;
   for (const { tile, mesh } of layers.tiles) draw(From.points, tile, instances(gl, mesh.points, 1));
   const hardware = held(gl, programs);
   // Signals change by the half second at most, unless a click has set them to another time.
   const at = Math.floor(clock.at * (clock.offsets ? 10 : 2));
-  const anew = !hardware.tile || hardware.fixtures !== fixtures;
+  const anew = !hardware.tile || hardware.fixtures !== fixtures || hardware.decked !== decked;
   if (anew) {
     const world = lngLatToTile({ z: 16, x: 0, y: 0 }, view.camera.lng, view.camera.lat);
     const tile = { z: 16, x: Math.floor(world.x / EXTENT), y: Math.floor(world.y / EXTENT) };
-    Object.assign(hardware, { fixtures, tile, still: standing(fixtures, tile) });
+    Object.assign(hardware, { fixtures, decked, tile, still: standing(fixtures, tile, decked) });
   }
   if (anew || hardware.clock !== at) {
     const records = hardware.still.concat(signaling(fixtures, hardware.tile!, clock));

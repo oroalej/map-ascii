@@ -39,6 +39,7 @@ import {
 } from './rhythm';
 import {
   FIREWORK_VARIANTS,
+  SEASON_SHOWS,
   validMonthDay,
   occurrence,
   seasonContains,
@@ -46,6 +47,7 @@ import {
   type FireworksConfig,
   type SeasonConfig,
   type SeasonGrounds,
+  type SeasonShow,
   type SeasonWindow,
 } from './seasons';
 import {
@@ -55,7 +57,11 @@ import {
   EMOJI_EVENING,
   type SeasonEmojiEntry,
 } from './emoji';
-import { BuntingCorridorSchema, CarnivalComponentSchema } from './seasonal-schema';
+import {
+  BuntingCorridorSchema,
+  CarnivalComponentSchema,
+  CarnivalRideSchema,
+} from './seasonal-schema';
 export {
   BuntingCorridorSchema,
   SeasonalRecordSchema,
@@ -1720,6 +1726,22 @@ export const FireworksSchema = z.strictObject({
     .max(FIREWORK_VARIANTS.length)
     .refine((v) => new Set(v).size === v.length, 'duplicate firework variants'),
 }) satisfies z.ZodType<FireworksConfig>;
+export const SeasonShowSchema = z
+  .strictObject({
+    id: SeasonGeometryId,
+    kind: z.enum(SEASON_SHOWS),
+    label: z.string().trim().min(1),
+    path: z.array(MercatorPosition).min(1).max(64),
+    hours: z.tuple([z.int().min(0).max(1440), z.int().min(0).max(1440)]),
+    days: z.array(z.int().min(-60).max(60)).min(1).optional(),
+    count: z.int().min(1).max(400).optional(),
+    grounds: z.array(SiteStructure.shape.ring.max(64)).min(1).max(8).optional(),
+    sources: Sources,
+  })
+  .refine(({ hours: [from, to] }) => from < to, 'a show ends after it begins, on the same day')
+  .refine((v) => v.kind === 'dance' || v.path.length > 1, 'only dancers may stay in one place')
+  .refine((v) => (v.kind === 'concert') === !!v.grounds, 'a concert, and nothing else, has grounds')
+  .refine((v) => v.kind !== 'concert' || v.path.length === 2, 'a concert has a stage and an end') satisfies z.ZodType<SeasonShow>; // prettier-ignore
 const SeasonId = z
   .string()
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a lowercase slug')
@@ -1783,6 +1805,12 @@ export const Season = z
                 'duplicate carnival components',
               )
               .refine((v) => v.filter((c) => c.style === 'midway').length <= 1, 'only one midway'),
+            rides: z
+              .array(CarnivalRideSchema)
+              .min(1)
+              .max(16)
+              .refine((v) => new Set(v.map((c) => c.id)).size === v.length, 'duplicate rides')
+              .optional(),
           }),
           z.strictObject({
             ...SeasonInstallationBase,
@@ -1892,6 +1920,12 @@ export const Season = z
       .min(1)
       .max(8)
       .optional(),
+    shows: z
+      .array(SeasonShowSchema)
+      .min(1)
+      .max(16)
+      .refine((v) => new Set(v.map((show) => show.id)).size === v.length, 'duplicate shows')
+      .optional(),
     sources: Sources,
   })
   .superRefine((season, ctx) => {
@@ -1959,7 +1993,8 @@ export const Season = z
       !season.candles &&
       !season.visitors &&
       !season.congregations &&
-      !season.revels
+      !season.revels &&
+      !season.shows
     )
       ctx.addIssue({ code: 'custom', message: 'a season needs at least one decoration' });
   }) satisfies z.ZodType<SeasonConfig>;

@@ -73,6 +73,11 @@ export class Festive {
     return this.on.length > 0;
   }
 
+  /** Whether the season's bunting and its rides are drawn here (types.ts `Festivity.decks`). */
+  get decks() {
+    return this.laid && this.on.some(({ decks }) => decks);
+  }
+
   /** Works out the picture where it is due; whether it is another one than the last. */
   compose(view: StageView): boolean {
     const { frame, stage } = this;
@@ -94,12 +99,8 @@ export class Festive {
 
   /** Draws it into the picks, which are bound, over the ground and under whoever moves. */
   draw(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) {
-    if (!this.busy) {
-      this.drawn = '';
-      this.laid = false;
-      return;
-    }
-    this.laid = stageReady(gl, programs);
+    this.laid = this.busy && stageReady(gl, programs);
+    if (!this.busy) this.drawn = '';
     if (!this.laid) return;
     const changed = this.compose(stageView(frame));
     layStage(gl, programs, targets, frame, this.stage, !changed);

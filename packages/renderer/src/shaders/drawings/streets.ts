@@ -159,12 +159,14 @@ float floodOn(vec2 at, int made, float d) {
 /** What the cells show of the season and the harvest, over the ground and the fog. */
 export const hungGlsl = /* glsl */ `
 uniform sampler2D u_fixtures;  // what hangs over or lies on the ground (life/fixtures.ts)
+uniform bool u_decked;         // the carnival is on a stage of its own (festive/fiesta.ts)
 // The carnival and candles are drawn cell by cell, in their own colors; -1: none here.
 int hung(vec2 at) {
   vec4 fixture = texelFetch(u_fixtures, ivec2((at + u_shift) / u_cell), 0);
   int part = int(fixture.g * 255.0 + 0.5) & 63;
   return fixture.a == 0.0 ? -1 :
     part == ${Part.candle} ? ''' :
+    u_decked && part >= ${Part.carnivalRoof} && part <= ${Part.bumperMotion} ? -1 :
     part == ${Part.carnivalGround} ? '.' :
     part == ${Part.carnivalLight} ? '*' :
     part >= ${Part.carnivalRoof} && part <= ${Part.bumperMotion} ? '%' : -1;

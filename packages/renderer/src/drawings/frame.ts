@@ -60,6 +60,8 @@ export type DrawingFrame = PickGrid & {
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock. */
   fixtures: readonly StreetFixture[];
   clock: { at: number; offsets?: SignalOffsets | undefined };
+  /** Whether the bunting and the carnival's rides are on the stage of today's season (festive.ts). */
+  decked?: boolean | undefined;
   /** Whether a brownout has its marks among the cells' lights (power/mark.ts). */
   cut: boolean;
   theme: ThemeResources;

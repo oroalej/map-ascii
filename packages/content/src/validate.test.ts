@@ -222,6 +222,7 @@ describe('loadCityPacks', () => {
     expect(legacy.filter((e) => e.delivery === 'utterance')).toHaveLength(42);
     expect(legacy.filter((e) => e.delivery === 'exchange')).toHaveLength(62);
     expect(peddlers).toHaveLength(21);
+    expect(speech!.exchanges.length).toBeLessThanOrEqual(200);
     expect(peddlers.filter((e) => !e.conditions?.weather && !e.conditions?.event)).toHaveLength(14);
     expect(peddlers.filter((e) => e.conditions?.weather)).toHaveLength(4);
     expect(peddlers.filter((e) => e.conditions?.event === 'hover')).toHaveLength(2);

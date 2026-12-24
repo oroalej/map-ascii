@@ -56,6 +56,8 @@ export type FestiveFrame = {
   minutes: number;
   month: number;
   day: number;
+  /** The same day, counted from 1970-01-01. */
+  date: number;
   /** The visitor picked the season, which is not that of the day. */
   preview: boolean;
   wind: WindNow;
@@ -93,6 +95,8 @@ export type FestiveClick = {
 
 /** One part of the city's events and seasons, with whatever it keeps between frames. */
 export interface Festivity {
+  /** It hangs the season's bunting and turns its rides, so the map's own drawings of them stay away. */
+  decks?: true;
   /** Whether it is on, and near enough to see any of it; asked each frame, before `draw`. */
   on(frame: FestiveFrame): boolean;
   /** Puts its characters and light on the stage, about `FESTIVE.rate` times a second. */

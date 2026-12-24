@@ -10,6 +10,28 @@ const season = {
   sources: [{ title: 'Calendar', url: 'https://example.org/' }],
 };
 describe('season content validation', () => {
+  it('takes shows with a source each, and grounds for a concert only', () => {
+    const path = [
+      [123.18, 13.62],
+      [123.181, 13.62],
+    ];
+    const ring = [...path, [123.181, 13.621], path[0]];
+    const band = { id: 'band', kind: 'band', label: 'A band', path, hours: [390, 690] };
+    const shown = { ...band, sources: season.sources };
+    const takes = (...shows: object[]) => Season.safeParse({ ...season, shows }).success;
+    expect(takes(shown, { ...shown, id: 'late', days: [-1, 0], count: 12 })).toBe(true);
+    expect(takes({ ...shown, id: 'stage', kind: 'concert', grounds: [ring] })).toBe(true);
+    for (const wrong of [
+      ...[band, { ...shown, hours: [690, 390] }, { ...shown, path: path.slice(1) }],
+      ...[
+        { ...shown, kind: 'concert' },
+        { ...shown, grounds: [ring] },
+        { ...shown, kind: 'duel' },
+      ],
+    ])
+      expect(takes(wrong)).toBe(false);
+    expect(takes(shown, shown)).toBe(false);
+  });
   it('validates optional pipeline-only tree crown clipping on light strings', () => {
     const installation = {
       id: 'yard',

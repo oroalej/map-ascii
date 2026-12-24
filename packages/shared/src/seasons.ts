@@ -1,7 +1,7 @@
 /** Sourced annual decoration calendars. Runtime matching deliberately has no Zod dependency. */
 import type { RhythmCurve, SeasonAnchorKind } from './rhythm';
 import type { LocalizedText, Source } from './schemas';
-import type { SeasonalPoint, CarnivalComponent } from './seasonal-record';
+import type { SeasonalPoint, CarnivalComponent, CarnivalRide } from './seasonal-record';
 import type { SeasonEmojiEntry } from './emoji';
 import type { SeasonRevels, SeasonVigil } from './revels';
 export * from './seasonal-record';
@@ -49,6 +49,32 @@ export type SeasonCongregations = {
   extra: number;
   hours: RhythmCurve;
 };
+export const SEASON_SHOWS = ['band', 'dance', 'concert', 'vigil'] as const;
+/**
+ * What goes on in the streets on the days of a season beside its events: a band that marches, dancers,
+ * a stage with its public, and people who walk with candles. Nobody is simulated for it, and it is on
+ * by the city's clock.
+ */
+export type SeasonShow = {
+  id: string;
+  kind: (typeof SEASON_SHOWS)[number];
+  label: string;
+  /**
+   * The way they go, round and round if it ends where it begins, or the one place they are at. Of a
+   * concert, the front of its stage and where its public ends.
+   */
+  path: SeasonalPoint[];
+  /** From when until when, in minutes past the city's midnight. */
+  hours: [from: number, to: number];
+  /** On which days, counted from the one the window goes by (`seasonDay`); on all of them if none. */
+  days?: number[];
+  /** How many there are of them. */
+  count?: number;
+  /** Where a concert's public stands. */
+  grounds?: SeasonalPoint[][];
+  sources: Source[];
+};
+export type RuntimeSeasonShow = Omit<SeasonShow, 'sources'>;
 export type SeasonConfig = {
   id: string;
   title: LocalizedText;
@@ -72,6 +98,7 @@ export type SeasonConfig = {
   congregations?: SeasonCongregations;
   revels?: SeasonRevels;
   vigils?: SeasonVigil[];
+  shows?: SeasonShow[];
   sources: Source[];
 };
 
@@ -101,7 +128,7 @@ export type SeasonInstallation = {
       points: SeasonalPoint[];
       width_m: number;
     }
-  | { kind: 'carnival'; grounds: string; components: CarnivalComponent[] }
+  | { kind: 'carnival'; grounds: string; components: CarnivalComponent[]; rides?: CarnivalRide[] }
 );
 
 /** The browser needs calendar and admission fields; the pipeline owns source geometry. */
@@ -112,11 +139,13 @@ export type RuntimeSeasonInstallation = Pick<
   layout?: Extract<SeasonInstallation, { kind: 'light-string' }>['layout'];
   mount?: 'canopy';
   style?: Extract<SeasonInstallation, { kind: 'access-path' }>['style'];
+  rides?: CarnivalRide[];
 };
 export type RuntimeSeasonConfig = Omit<
   SeasonConfig,
-  'sources' | 'grounds' | 'installations' | 'bunting'
+  'sources' | 'grounds' | 'installations' | 'bunting' | 'shows'
 > & {
+  shows?: RuntimeSeasonShow[];
   installations?: RuntimeSeasonInstallation[];
   /** Author of the selected dense bunting records after season composition. */
   buntingSeasonId?: string;
@@ -141,6 +170,7 @@ export function runtimeSeason(season: SeasonConfig): RuntimeSeasonConfig {
     congregations,
     revels,
     vigils,
+    shows,
   } = season;
   return {
     id,
@@ -156,6 +186,7 @@ export function runtimeSeason(season: SeasonConfig): RuntimeSeasonConfig {
     ...(congregations && { congregations }),
     ...(revels && { revels }),
     ...(vigils && { vigils }),
+    ...(shows && { shows: shows.map(({ sources: _, ...show }) => show) }),
     ...(bunting && {
       bunting: {
         label: bunting.label,
@@ -175,6 +206,7 @@ export function runtimeSeason(season: SeasonConfig): RuntimeSeasonConfig {
         label: i.label,
         ...(i.kind === 'light-string' && { layout: i.layout, ...(i.mount && { mount: i.mount }) }),
         ...(i.kind === 'access-path' && { style: i.style }),
+        ...(i.kind === 'carnival' && i.rides && { rides: i.rides }),
       })),
     }),
   };
@@ -217,6 +249,10 @@ export function expandSeasons(seasons: readonly RuntimeSeasonConfig[]): RuntimeS
       season.vigils,
       included.map((s) => s.vigils),
     );
+    const shows = composeSeasonInstallations(
+      season.shows,
+      included.map((s) => s.shows),
+    );
     return {
       ...season,
       ...(lanterns && { lanterns }),
@@ -233,6 +269,7 @@ export function expandSeasons(seasons: readonly RuntimeSeasonConfig[]): RuntimeS
       ...(emoji.length && { emoji }),
       ...(revels && { revels }),
       ...(vigils.length && { vigils }),
+      ...(shows.length && { shows }),
     };
   });
 }
@@ -291,6 +328,24 @@ export function seasonContains(window: SeasonWindow, year: number, day: number):
     if (from !== undefined && to !== undefined && day >= from && day <= to) return true;
   }
   return false;
+}
+
+/**
+ * How many days a day is from the one a season's window goes by: the weekday it is counted from (a
+ * feast, say), or its last day. Undefined outside of the season.
+ */
+export function seasonDay(window: SeasonWindow, day: number): number | undefined {
+  const year = new Date(day * 86_400_000).getUTCFullYear();
+  for (const near of [year, year + 1, year - 1]) {
+    if ('from' in window) {
+      const to = occurrence(near, window.to);
+      if (to === undefined || to < day) continue;
+      return seasonContains(window, year, day) ? day - to : undefined;
+    }
+    const at = nthWeekdayDay(window.anchor, near);
+    if (day >= at - window.days_before && day <= at + window.days_after) return day - at;
+  }
+  return undefined;
 }
 
 /** First match in city-pack order; overlapping seasons are intentionally deterministic. */

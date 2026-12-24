@@ -24,6 +24,7 @@ export function frameOf(over: Partial<FestiveFrame> = {}): FestiveFrame {
       minutes: 12 * 60,
       month: 9,
       day: 1,
+      date: 21_063,
       preview: false,
       wind: stillWind({ from: 45, strength: 'breeze' }),
       rain: 0,

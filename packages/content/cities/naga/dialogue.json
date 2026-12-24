@@ -3277,7 +3277,8 @@
         }
       ],
       "conditions": {
-        "occasions": ["procession", "fluvial"]
+        "occasions": ["procession", "fluvial"],
+        "festive": ["fiesta"]
       },
       "delivery": "utterance",
       "speakers": [0]
@@ -3768,6 +3769,200 @@
       ],
       "conditions": {
         "festive": ["new-year"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-fiesta-maogma",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maogmang fiesta!",
+          "en": "Happy fiesta!",
+          "fil": "Maligayang pista!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Philippine Star: Naga City, the Heart of Bicol: 'An Maogmang Lugar' (2010)",
+          "url": "https://www.philstar.com/sunday-life/2010/04/25/569060/naga-city-heart-bicol-an-maogmang-lugar",
+          "note": "The city's own slogan, An Maogmang Lugar (the happy place), gives the word and its local spelling. The line is composed; who says it, and when, is simulated."
+        }
+      ],
+      "conditions": {
+        "festive": ["fiesta"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-fiesta-naga",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maogma an Naga ngunyan!",
+          "en": "Naga is happy today!",
+          "fil": "Masaya ang Naga ngayon!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Philippine Star: Naga City, the Heart of Bicol: 'An Maogmang Lugar' (2010)",
+          "url": "https://www.philstar.com/sunday-life/2010/04/25/569060/naga-city-heart-bicol-an-maogmang-lugar",
+          "note": "The city's own slogan, An Maogmang Lugar (the happy place), gives the word and its local spelling. The line is composed; who says it, and when, is simulated."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "an (topic marker) and ngunyan (now). A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        }
+      ],
+      "conditions": {
+        "festive": ["fiesta"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-fiesta-saro-pa",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Magayon! Saro pa!",
+          "en": "Beautiful! One more!",
+          "fil": "Ang ganda! Isa pa!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "magayon (beautiful), saro pa (one more). A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        }
+      ],
+      "conditions": {
+        "festive": ["fiesta"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-fiesta-banderitas",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Hilinga an mga banderitas!",
+          "en": "Look at all the flags!",
+          "fil": "Tingnan mo ang mga banderitas!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "hilinga (look at it), an mga (the, of several). Banderitas are the small flags hung over streets for a fiesta. A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        }
+      ],
+      "conditions": {
+        "festive": ["fiesta"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-carnival-saro-pa",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Saro pa! Saro pa!",
+          "en": "Again! Again!",
+          "fil": "Isa pa! Isa pa!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "saro pa (one more). A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        }
+      ],
+      "conditions": {
+        "festive": ["carnival"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-carnival-hilinga",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Hilinga ako!",
+          "en": "Look at me!",
+          "fil": "Tingnan mo ako!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "hilinga (look at it), ako (I). A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        }
+      ],
+      "conditions": {
+        "festive": ["carnival"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-carnival-sakay",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Madya, sakay na kita!",
+          "en": "Come on, let's ride!",
+          "fil": "Halika, sakay na tayo!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "madya (come), sakay (ride, as in sasakyan, a vehicle), kita (we, all of us). A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        }
+      ],
+      "conditions": {
+        "festive": ["carnival"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "cheer-carnival-maogma",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maogma digdi!",
+          "en": "It's fun here!",
+          "fil": "Ang saya dito!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Philippine Star: Naga City, the Heart of Bicol: 'An Maogmang Lugar' (2010)",
+          "url": "https://www.philstar.com/sunday-life/2010/04/25/569060/naga-city-heart-bicol-an-maogmang-lugar",
+          "note": "The city's own slogan, An Maogmang Lugar (the happy place), gives the word and its local spelling. The line is composed; who says it, and when, is simulated."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "digdi (here). A very simple composed line; who says it, and when, is simulated. Native-speaker review is pending."
+        }
+      ],
+      "conditions": {
+        "festive": ["carnival"]
       },
       "delivery": "utterance",
       "speakers": [0]
