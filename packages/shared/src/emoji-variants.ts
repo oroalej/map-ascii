@@ -99,6 +99,7 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
     happy: '😊 😁 👌 💵 🙂 😃',
     hungry: '🍚 🍜 🤤 🍲 🥪 😋',
     sleepy: '😪 🥱 ☕ 😴 🌙',
+    foggy: '🌫️ 😬 🐢 🌫️👀 🌫️😬 🚦',
   }),
   dog: split({
     angry: '💢 🗯️ 💢💢 😤 ❗',
@@ -140,6 +141,8 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
   ...moving('drift', ['sleeping', 'sleepy', 'yawn', 'relaxed', 'smoke', 'windy', 'balloon']),
   ...moving('nod', ['thumbs', 'gossip', 'curious', 'sideeye', 'bored', 'cool', 'tired', 'coffee']),
+  foggy: 'drift',
+  lit: 'hop',
 };
 function moving(move: EmojiMove, moods: readonly EmojiMood[]) {
   return Object.fromEntries(moods.map((mood) => [mood, move]));

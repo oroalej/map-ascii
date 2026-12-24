@@ -21768,6 +21768,100 @@
       }
     },
     {
+      "id": "chat-time-lamps-on",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Iyan, may ilaw na an mga poste.",
+          "en": "There, the lampposts are lit.",
+          "fil": "Ayan, may ilaw na ang mga poste."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Madiklom na, pero maliwanag man digdi.",
+            "en": "It's dark now, but it's bright here.",
+            "fil": "Madilim na, pero maliwanag naman dito."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "times",
+      "delivery": "utterance",
+      "speakers": [0],
+      "conditions": {
+        "hours": [1080, 1110],
+        "months": [9, 10, 11, 12, 1, 2, 3]
+      }
+    },
+    {
+      "id": "chat-time-lamps-who",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Siisay daw an nagbubukas kan mga ilaw?",
+          "en": "Who turns on all the lights, I wonder?",
+          "fil": "Sino kaya ang nagbubukas ng mga ilaw?"
+        },
+        {
+          "bcl": "Dai ko aram. Dakula siguro an switch!",
+          "en": "No idea. It must be a big switch!",
+          "fil": "Ewan ko. Malaki siguro ang switch!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "times",
+      "delivery": "exchange",
+      "speakers": [0, 1],
+      "conditions": {
+        "hours": [1080, 1110],
+        "months": [9, 10, 11, 12, 1, 2, 3]
+      }
+    },
+    {
+      "id": "chat-time-lamps-home",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "May ilaw na sa dalan. Mapuli na kita?",
+          "en": "The streetlights are on. Shall we go home?",
+          "fil": "May ilaw na sa daan. Uwi na tayo?"
+        },
+        {
+          "bcl": "Kadikit pa. Maliwanag pa man digdi.",
+          "en": "A bit longer. It's still bright here.",
+          "fil": "Sandali pa. Maliwanag pa naman dito."
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "times",
+      "delivery": "exchange",
+      "speakers": [0, 1],
+      "conditions": {
+        "hours": [1080, 1110],
+        "months": [9, 10, 11, 12, 1, 2, 3]
+      }
+    },
+    {
       "id": "chat-time-city-lights",
       "kind": "talk",
       "lines": [
