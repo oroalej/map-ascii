@@ -303,7 +303,7 @@ float rimAt(vec2 on, float ink) {
   return rim;
 }
 // Whether a drop of rain is in this character of the ground. It falls down the screen in front of
-// everything, drifting with the wind.
+// everything but those who glide, drifting with the wind.
 bool dropAt(ivec2 site) {
   if (u_rain <= 0.0) return false;
   int row = site.y % ${RAIN.wrap};
@@ -374,6 +374,8 @@ void main() {
   ivec2 box = ivec2(u_box);
   vec4 pick = texelFetch(u_picks, at / box, 0);
   int glyph = int(pick.a * 255.0 + 0.5);
+  // Cleared for somebody who glides over it: a drop there would be a hole in the few characters they have.
+  bool theirs = pick == vec4(0.0);
   float lit = litAt(at / box);
   // Bare ground shows its grain. Black is no ground: a gap, or kept clear round someone.
   if (lit > 0.5 && peakOf(pick.rgb) > 0.0) glyph = (glyph & 128) | HEAVIER[glyph & 127];
@@ -382,7 +384,7 @@ void main() {
   // color of what is under them, so a character carries more than one.
   if (glyph >= 128) glyph -= 128;
   else pick.rgb = mix(stroked(pick.rgb, screen, (vec2(at / box) + 0.5) * u_box - u_offset), pick.rgb, 0.8 * max(lit, 0.0));
-  if (dropAt((u_base + at / box) & 4095)) {
+  if (!theirs && dropAt((u_base + at / box) & 4095)) {
     glyph = u_rainGlyph;
     pick.rgb = relit(u_rainColor * ${float(RAIN.ink)}, lit);
   }

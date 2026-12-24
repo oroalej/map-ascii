@@ -8260,7 +8260,8 @@ export class TileLife {
           const stalled = env?.stalled?.get(m);
           if (stalled !== undefined) {
             limit.target = Math.min(limit.target, stalled * this.perMeter);
-            intentionalHold = true;
+            // Whoever pushes it steers round what is in its way.
+            if (!stalled) intentionalHold = true;
             turnsBack = false;
           }
 
@@ -8553,7 +8554,8 @@ export class TileLife {
           if (decision.held) env?.diagnostics?.hold(m, 'signal');
         }
 
-        otherRoadLimit = intentionalHold || speeds[i]! + 1e-9 < this.followTargets[i]!;
+        otherRoadLimit =
+          intentionalHold || speeds[i]! + 1e-9 < this.followTargets[i]! || !!env?.stalled?.has(m);
         if (m.v === undefined && (guard || pedestrianTarget || this.scenes.hasCurbScenes))
           m.v = Math.min(m.speed, speeds[i]!, this.caps[i]!);
         if (m.kind === 'vehicle') {
@@ -9240,6 +9242,7 @@ export class TileLife {
           !m.maneuver &&
           m.waiting >= (this.wading?.giveUp(m) ?? JUNCTION.giveUp) &&
           !intentionalHold &&
+          !env?.stalled?.has(m) &&
           !pass?.recoveryAttempts?.has(m) &&
           distance > 1e-8 * this.perMeter
         ) {
@@ -10807,6 +10810,8 @@ export type VisibleAgent = {
   cones?: readonly boolean[];
   /** A vehicle whose engine is off, and so its headlights throw no light any more. */
   dim?: true;
+  /** One whose driver has got out. */
+  empty?: true;
   /** What the engine of one does that has died in the flood, until it runs again. */
   engine?: Engine;
   /** What a storm broke off a tree, with `prop: 'branch'`. */
@@ -16605,6 +16610,7 @@ export class LifeWorld {
           if (stalled?.engine) agent.engine = stalled.engine;
           if (stalled?.label) agent.fieldLabel = stalled.label;
           if (stalled?.dim) agent.dim = true;
+          if (stalled?.empty) agent.empty = true;
           const speed = (m.v ?? m.speed) / perMeter;
           if (
             motor &&

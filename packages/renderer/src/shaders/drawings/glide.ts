@@ -105,16 +105,10 @@ void main() {
     if (any(lessThanEqual(share, slack)) || any(lessThan(on, ivec2(0))) || any(greaterThanEqual(on, textureSize(u_picks, 0)))) continue;
     if ((codeOf(texelFetch(u_picks, on, 0)) & ${DRAWN - 1}) != 0) discard;
   }
-  // So is rain: a drop takes the place of the character it falls on.
   ivec2 under = boxOf(corner + box / 2);
-  if (dropAt((u_base + under) & 4095)) discard;
   code -= ${DRAWN};
   ivec2 letter = ivec2(code % u_columns, code / u_columns) * box;
   float ink = texelFetch(u_letters, letter + at - corner, 0).r;
-  if (dropAt((u_base + boxOf(at)) & 4095)) {
-    ivec2 drop = ivec2(u_rainGlyph % u_columns, u_rainGlyph / u_columns) * box;
-    ink *= 1.0 - texelFetch(u_letters, drop + at - boxOf(at) * box, 0).r;
-  }
   // As lit as the ground under its middle.
   vec3 color = flashed(relit(texelFetch(u_movers, v_on.xy + cell, 0).rgb, litAt(under)));
   vec2 on = screen + u_labelShift, label = labelInk(on);

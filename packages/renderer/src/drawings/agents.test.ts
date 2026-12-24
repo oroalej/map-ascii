@@ -488,6 +488,26 @@ it('hides whoever has their middle under a vehicle, and draws it over those at i
   expect(edge[2]).toMatchObject({ col: edge[0]!.col, row: edge[0]!.row, cols: edge[0]!.cols });
 });
 
+it('has whoever is at the rescue boat over it', () => {
+  const boat = car(0, 0, { vehicle: 'rescueboat', rescue: { seats: [], stroke: 0 } });
+  // In the middle of it, and at its side.
+  for (const y of [0, 1]) {
+    const shown = draw(frameOf([agent(0, y, {}), boat]));
+    expect(shown.length).toBeGreaterThan(3);
+    expect(shown.at(-1)!.flags & Flag.whole).toBeTruthy();
+    expect(shown.filter(({ flags }) => flags & Flag.whole)).toHaveLength(1);
+  }
+});
+
+it('has whoever pushes a car lean over it', () => {
+  for (const glides of [false, true]) {
+    if (glides) glide();
+    const [first, last] = draw(frameOf([agent(0, 0, { work: 'push' }), car(0, 0)]));
+    expect(first!.flags & Flag.whole).toBeFalsy();
+    expect(last!.flags & Flag.whole).toBeTruthy();
+  }
+});
+
 it('turns people the way they walk', () => {
   const size = (x: number, y: number) => {
     draw(frameOf([agent(0, 0, { ahead: at(x, y) })]));
@@ -767,6 +787,21 @@ describe('in the flood', () => {
     }
   });
 
+  it('opens rings under the rescue boat, not over it', () => {
+    const boat = car(0, 0, { vehicle: 'rescueboat', rescue: { seats: [], stroke: 0 }, speed: 0 });
+    const climbs = agent(0, 0.5, { drawSeed: 40 });
+    // The hull is the one with a margin that is wider than anybody.
+    const hull = (shown: Instance[]) => shown.findIndex(({ cols }) => cols > 9);
+    const rings = [0, 1, 2, 3].map((i) => {
+      const shown = draw(frameOf([climbs, boat], {}, deep(0.3, 100 + i)));
+      const alone = draw(frameOf([boat], {}, deep(0.3, 100 + i)));
+      const under = hull(shown) - hull(alone);
+      expect(shown.length - alone.length - 1).toBe(under);
+      return under;
+    });
+    expect(Math.max(...rings)).toBeGreaterThan(3);
+  });
+
   it('keeps the brackets of whom the camera follows as close as on dry ground', () => {
     const followed = car(0, 0, { speed: 3 });
     const at = (depth: number) =>
@@ -828,6 +863,22 @@ it('blinks on both sides of a motorcycle and a tricycle', () => {
     const [none, left, right] = [look(), look('left'), look('right')];
     expect(new Set([none, left, right]).size).toBe(3);
   }
+});
+
+it('keeps the rider of a motorcycle and a tricycle in sight as they brake, unless they got off', () => {
+  const head = String(letter('@'));
+  const ridden = (text = '') => text.split(',').some((at, i) => !(i % 2) && at === head);
+  for (const vehicle of ['motorcycle', 'tricycle'] as const)
+    for (const zoom of [19.5, 20.5, 21])
+      for (let k = 0; k < 32; k++) {
+        const way = {
+          vehicle,
+          ahead: at(Math.cos((k * Math.PI) / 16), Math.sin((k * Math.PI) / 16)),
+        };
+        const brakes = drawingOf({ ...way, lamps: { kind: 'brake' } }, zoom);
+        expect(ridden(brakes), `${vehicle} ${zoom} ${k}`).toBe(true);
+        expect(ridden(drawingOf({ ...way, empty: true }, zoom))).toBe(false);
+      }
 });
 
 it('points a motorcycle and a tricycle the way they head, and blinks on the side they turn to', () => {

@@ -92,6 +92,8 @@ export type Outing = {
   label?: string;
   /** Whoever of them waves calls the rescue boat. */
   hails?: true;
+  /** They come out only after so long, s. */
+  later?: number;
 };
 /** How it goes, for whoever sent them: kept up to date for as long as it does. */
 export type OutingState = {
@@ -250,7 +252,7 @@ export class Outings {
     if (first && looks.length && looks.length <= this.room)
       this.trips.set(how, {
         ...{ outing, how, rng: random(seed ^ SALT), door: from, found: false, trail: [] },
-        ...{ spent: 0, limit: Infinity, wait: 0, tries: 0, hastes: false },
+        ...{ spent: 0, limit: Infinity, wait: outing.later ?? 0, tries: 0, hastes: false },
       });
     else how.state = 'lost';
     return how;
