@@ -10,6 +10,7 @@ import { ProcessionGlyph } from '../life/procession-glyphs';
 import { ease, type Stage } from '../scenes/stage';
 import { Crowd, type CrowdLook, type Wave } from './crowd';
 import { block, type Dressed } from './street/block';
+import { banners, isFlag } from './street/flags';
 import { image, shine } from './street/image';
 import { altarOf, altarScene, during, keepsFree, MASS } from './street/mass';
 import { between, petalsAlong, petalsOf, throwIsOver, type Throw } from './street/petals';
@@ -147,6 +148,7 @@ export function street(): Festivity {
         sights = drawImages(stage, route, progress, night);
         const band = bandOf(route, progress);
         if (band) drawBand(stage, band);
+        banners(stage, route, progress);
         const { head } = formationLayout(route);
         Object.assign(look, { walked: head(progress), pushed: shoved(time, 0).along });
         if (sights.some(({ x, y }) => stage.sees(x, y, 2))) seen.push('street-image');
@@ -177,7 +179,7 @@ export function street(): Festivity {
       const of = event?.route.kind;
       // One of the crowd in the thick of it: those who play, march or paddle are not.
       const plain = kind === 'person' && !glyph && !vehicle && !aboard;
-      if (of === 'procession') return plain || isImage({ glyph });
+      if (of === 'procession') return plain || isImage({ glyph }) || isFlag({ glyph });
       return of === 'mass' ? plain || eventRole === 'altar' : of === 'fluvial' && plain;
     },
     tap(click, frame) {

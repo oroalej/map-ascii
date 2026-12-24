@@ -43,7 +43,7 @@ export type CrowdLook = {
   clear?: ((x: number, y: number) => boolean) | undefined;
 };
 
-/** How many of 16 wear what: calm, and of the event. */
+/** How many of 16 wear what: calm, and of the event, which the first eleven of them are the most. */
 const CLOTHES: Readonly<Record<Mood, readonly Ink[]>> = {
   // The white and the maroon of those who carry the image.
   procession: [
@@ -107,9 +107,9 @@ const WHOSE = PARTS.map((run) => {
     return who;
   });
 });
-/** One for each character, and those that stand for several people each. */
+/** One for each character, and those that stand for several people each: nothing that a roof is made of. */
 const ONES = ['@', '0', '@', 'o', '8', '@', '0', '&'],
-  MANY = ['#', '@', '%', '#', '&', '8', '#', '%'],
+  MANY = ['@', '8', '&', '%', '@', '0', '&', '8'],
   HEADS = ['@', '@', '0', '@', 'O', '@', '0', '@'];
 /** A white cloth that flutters overhead, and a flame that licks. */
 const FLUTTERS = ['%', '*', '&', '"'],
@@ -378,7 +378,7 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       if ((who & 0xffff) / 65536 >= density) continue;
       const dice = who >>> 16;
       const carries = near < BEARERS && mood === 'procession';
-      const shirt = carries ? clothes[6 + (dice & 3)]! : clothes[dice & 15]!;
+      const shirt = carries ? clothes[6 + (dice & 3)]! : clothes[size < 4 ? dice & 15 : ((dice & 15) * 11) >> 4]!; // prettier-ignore
 
       // Whose hands are up, and with what.
       let cloth = near < 40 && near > ARMS && mood !== 'mass' ? 0.2 * (1 - near / 40) : 0;
@@ -422,10 +422,12 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
         const shade = ((dice >> 8) & 0xff) / 256;
         glyph = (size === 3 ? ONES : MANY)[(dice >> 5) & 7]!;
         ink =
-          shade < 0.26 || (carries && shade < 0.4)
+          shade < (size < 4 ? 0.26 : 0.18) || (carries && shade < 0.4)
             ? mix(hair[(dice >> 3) & 7]!, 0, 0.2)
-            : mix(shirt, 0, 0.36 * (1 - shade) + (size > 3 ? 0.12 * (1 - sway) : 0));
+            : mix(shirt, 0, size < 4 ? 0.36 * (1 - shade) : 0.2 * (1 - shade) + 0.08 * (1 - sway));
       }
+      // After dark what is lit stands out from those who hold it.
+      if (lit && !(rule & On.lit)) ink = mix(ink, 0, 0.3 * lit * (1 - flame));
       const m = i * 4;
       marks[m] = ink >> 16;
       marks[m + 1] = (ink >> 8) & 255;

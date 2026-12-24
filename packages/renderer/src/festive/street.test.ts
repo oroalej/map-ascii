@@ -97,7 +97,7 @@ describe('the streets on the day of a procession', () => {
     const { lines } = drawn(part, now());
     const [x, y] = [60, 25];
     expect(lines.slice(y - 3, y + 3).map((line) => line.slice(x - 8, x + 8)).join('')).toContain('@'); // prettier-ignore
-    const [andas, sampler, player] = [{ kind: 'person', glyph: ProcessionGlyph.andas }, { kind: 'person' }, { kind: 'person', glyph: 1 }]; // prettier-ignore
+    const [andas, sampler, player] = [{ kind: 'person', glyph: ProcessionGlyph.andas }, { kind: 'person' }, { kind: 'person', glyph: ProcessionGlyph.drum }]; // prettier-ignore
     expect([andas, sampler, player].map((one) => part.draws!(one as VisibleAgent, now()))).toEqual([true, true, false]); // prettier-ignore
   });
 
