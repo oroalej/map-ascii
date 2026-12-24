@@ -28,7 +28,7 @@ export const KITES = {
    */
   turn: 30 * 60,
   later: 4 * 60,
-  stay: [15 * 60, 25 * 60],
+  stay: [23 * 60, 26 * 60],
   /** Nobody flies one with the sun lower than this, degrees. */
   sun: 3,
   /** Parties in view at once. */

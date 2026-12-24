@@ -3198,8 +3198,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** Where the mouse is over the canvas, CSS px, pressed or not, whether or not Life follows it. */
   let mouseAt: readonly [number, number] | null = null;
   /** Nowhere under a legend focus, which is told by what stays bright. */
-  const shineAt = (): Aim | null =>
-    flashlightOn && mouseAt && !isFocused(focus) ? { px: mouseAt } : null;
+  const shineAt = (): Aim | null => (flashlightOn && !isFocused(focus) ? mouseAt : null);
   let lightMovedAt = -Infinity;
   let fireflies: Fireflies | undefined;
   let showers: readonly Cloudburst[] = [];

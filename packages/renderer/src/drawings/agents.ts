@@ -610,7 +610,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   // Rounded, so a slow zoom doesn't draw everything again every frame.
   const wide = 2 ** (Math.round(Math.log2(box[0] * metersPerPx) * 12) / 12);
   const tall = (wide * box[1]) / box[0];
-  const size = SIZES.filter((from) => wide >= from).length;
+  let size = SIZES.filter((from) => wide >= from).length;
   // The tail of the sheet is for what a frame can still add; then it starts over.
   let fresh = FRESH;
   if (sheet.next.y > HEIGHT * 0.75) {
@@ -1378,6 +1378,13 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
 
   const one = (agent: VisibleAgent) => {
+    // A street vendor or a kite that would be a mark among others is larger, to be told from afar.
+    const own = size;
+    if (own > 2 && (agent.kite || agent.peddler)) size = agent.kite ? 2 : own - 1;
+    lay(agent);
+    size = own;
+  };
+  const lay = (agent: VisibleAgent) => {
     const { vehicle, kind, peddler } = agent;
     flags = held(lifeFocusOf(agent)) | (aloft ? CellBit.bird : 0);
     body = false;

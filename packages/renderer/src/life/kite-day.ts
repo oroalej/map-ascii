@@ -27,9 +27,7 @@ export const kiteDay = (
 export const cropStands = (crop: CropStage | undefined) =>
   crop !== 'fallow' && crop !== 'harvested';
 
-/** How many of the places have one, by when they come: most from mid-afternoon on, fewest in class. */
+/** How many of the places have one, by when they come: nearly all, but for fewer in class. */
 export function kiteShare(minutes: number, free: boolean): number {
-  if (minutes >= 15 * 60) return free ? 0.9 : 0.75;
-  if (!free) return 0.3;
-  return minutes < 11 * 60 ? 0.5 : 0.4;
+  return free || minutes >= 15 * 60 ? 0.95 : 0.85;
 }

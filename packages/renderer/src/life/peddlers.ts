@@ -1064,7 +1064,7 @@ export class PeddlerPopulation {
         prop,
         parasol: prop === 'box-cart' ? owner.canopy : 0,
         lamp: owner.config.lamp && (env.sunAltitude ?? 0) < 0 ? flicker : 0,
-        calls: owner.callToken,
+        calls: owner.callToken + this.caller.state(owner).shouts,
         ...(owner.stand && {
           stand: {
             ready: owner.stand.ready,

@@ -68,7 +68,7 @@ const { one, flying } = (() => {
 })();
 
 describe('when kites fly', () => {
-  it('takes a breeze or a gusty wind, and has most of them in the afternoon and on free days', () => {
+  it('takes a breeze or a gusty wind, and has them nearly everywhere, but for fewer in class', () => {
     for (const [wind, windy] of [
       ['calm', false],
       ['breeze', true],
@@ -80,21 +80,19 @@ describe('when kites fly', () => {
     expect([0, 6].every((day) => kiteDay('breeze', day, undefined, undefined).free)).toBe(true);
     const school = { schedules: { school: { weekdays: [0], in: '07:00', out: '12:00' } } };
     expect(kiteDay('breeze', 0, school, undefined).free).toBe(false);
-    for (const free of [true, false]) {
-      expect(kiteShare(16 * 60, free)).toBeGreaterThan(kiteShare(9 * 60, free));
-      expect(kiteShare(9 * 60, free)).toBeGreaterThan(0);
-    }
     expect(kiteShare(9 * 60, true)).toBeGreaterThan(kiteShare(9 * 60, false));
+    expect(kiteShare(16 * 60, false)).toBeGreaterThan(kiteShare(9 * 60, false));
     const out = (hour: number) => {
       const start = START + (hour - 16) * 3600;
       const all = { minutes: hour * 60, day: { ...DAY, free: false } };
       return FOUR.flatMap((entry) =>
         Array.from({ length: 12 }, (_, i) =>
-          look(new Kites(), at(start + i * 3600, { ...all, tiles: [entry] })),
+          look(new Kites(), at(start + i * 2220, { ...all, tiles: [entry] })),
         ),
       ).filter((agents) => agents.length).length;
     };
-    expect(out(16)).toBeGreaterThan(1.5 * out(9));
+    // Whoever looks for one finds one: half of the pieces of land have theirs at a time.
+    for (const hour of [9, 16]) expect(out(hour)).toBeGreaterThan(0.3 * 12 * FOUR.length);
     expect(look(new Kites(), at(flying, one), false)).toEqual([]);
   });
 
@@ -119,7 +117,7 @@ describe('when kites fly', () => {
     expect(seen(flying, 1950, geo)).toEqual(then);
   });
 
-  it('has them apart, few in view, for a quarter of an hour or so, and always some', () => {
+  it('has them apart, few in view, for most of half an hour, and always some', () => {
     const many = fields(5, farm);
     const stays = new Map<string, number>();
     for (let time = START; time < START + 7200; time += 60) {
@@ -140,8 +138,8 @@ describe('when kites fly', () => {
     }
     // Those who came and went while anyone counted.
     const minutes = [...stays.values()].sort((a, b) => a - b);
-    expect(minutes.at(-1)).toBeLessThanOrEqual(25);
-    expect(minutes[minutes.length >> 1]).toBeGreaterThan(11);
+    expect(minutes.at(-1)).toBeLessThanOrEqual(26);
+    expect(minutes[minutes.length >> 1]).toBeGreaterThan(20);
   });
 
   it('keeps to the edge of the rice while it stands', () => {
