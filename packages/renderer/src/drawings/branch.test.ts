@@ -59,6 +59,20 @@ describe('a branch on the ground', () => {
       }
   });
 
+  it('is full of leaves from where the whole street is in view, however long it is', () => {
+    for (const seed of SEEDS)
+      for (const length of [5.2, 7]) {
+        const stamp = branchStamp({ ...LIMB, seed, length }, 0, [0.6, 1.2]);
+        // Of its half with the twigs.
+        const half = lines(stamp)
+          .map((line) => line.slice(stamp.cols / 2))
+          .join('');
+        expect(half.replace(/[^%&"]/g, '').length).toBeGreaterThan(
+          3 * half.replace(/[^-=/\\|]/g, '').length,
+        );
+      }
+  });
+
   it('dries: its leaves turn and go, and the wood stays', () => {
     for (const seed of SEEDS) {
       const [fresh, half, dry] = [0, 0.6, 0.95].map((withered) =>

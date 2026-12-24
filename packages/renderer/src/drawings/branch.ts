@@ -16,7 +16,7 @@ export const BRANCH = {
   dead: 0xcf9f52,
   bark: 0xb58a5c,
   /** How many characters long it is where its twigs are drawn too. */
-  near: 9,
+  near: 14,
   /** Into how many steps its withering is drawn; by when where it broke is as gray as the rest; and
    * from when on what is left of it fades from sight, 0-1. */
   steps: 8,
