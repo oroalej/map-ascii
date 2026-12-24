@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { loadCityPacks } from '@atlas/content';
 import { dialogueChoices, SCENE_PROFILES } from '@atlas/shared';
+import { DialogueAct } from '@atlas/shared/schemas';
 import { Moments, type MomentActor, type MomentContext } from './moments';
 import { SceneSpeech } from './scene-speech';
 import { dialogueEligible, type DialogueContext } from './dialogue';
@@ -28,8 +29,8 @@ const entries = packs.flatMap(({ city, dialogue }) =>
     : [],
 );
 const choices = entries.map(({ entry }) => entry);
-/** The scenes of a storm, whose lines are only ever said on request. */
-const STORM = ['heave', 'rescue', 'power'];
+/** The scenes of a storm and of an enforcer, whose lines are only ever said on request. */
+const ON_REQUEST = ['heave', 'rescue', 'power', 'junction'];
 // Event cheers are called out by running events (event-cues.ts), not by street moments.
 const cheers = entries.filter(({ entry }) => entry.conditions?.occasions);
 // And these at the street works alone (works-cues.ts).
@@ -222,7 +223,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       const host = new SceneSpeech(42, [entry], periods);
       const scene = {
         kind: entry.kind,
-        requested: ['transit-call', 'procession-cheer', ...STORM].includes(entry.profile!),
+        requested: ['transit-call', 'procession-cheer', ...ON_REQUEST].includes(entry.profile!),
         key: {},
         speakers: owners.map((owner, i) => ({
           owner,
@@ -331,8 +332,8 @@ it('never enables school, vendor, transit or sheltered scripts for an ordinary m
   ).toBe(false);
 });
 
-it('keeps the lines of a storm for those who are at it', () => {
-  const lines = choices.filter((entry) => STORM.includes(entry.profile!));
+it('keeps the lines of a storm and of an enforcer for those who are at it', () => {
+  const lines = choices.filter((entry) => ON_REQUEST.includes(entry.profile!));
   expect(lines.length).toBeGreaterThan(0);
   const { profiles, base } = {
     profiles: [undefined, ['weather', 'food', 'school', 'daily-plans'], ['companion'], ['transit']],
@@ -347,8 +348,8 @@ it('keeps the lines of a storm for those who are at it', () => {
           false,
         );
     expect(dialogueEligible(entry, { ...asked, act })).toBe(true);
-    // Nobody who pulls tells the others to push.
-    for (const other of ['push', 'pull', 'call', 'thanks'] as const)
+    // Nobody who pulls tells the others to push, and nobody who stops the traffic waves it on.
+    for (const other of DialogueAct.options)
       expect(dialogueEligible(entry, { ...asked, act: other })).toBe(other === act);
   }
 });

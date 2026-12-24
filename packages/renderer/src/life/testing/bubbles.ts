@@ -1,19 +1,27 @@
 import type { DialogueAct, DialogueChoice, DialogueProfile } from '@atlas/shared';
 import type { VisibleAgent } from '../simulate';
 
-/** The lines of a storm's scenes, as a city's catalog may have them. */
-export const STORM_LINES: readonly DialogueChoice[] = (
-  [
-    ['heave', 'push'],
-    ['heave', 'pull'],
-    ['rescue', 'call'],
-    ['rescue', 'thanks'],
-    ['power'],
-  ] as const satisfies readonly (readonly [DialogueProfile, DialogueAct?])[]
-).map(([profile, act]) => ({
-  ...{ id: act ?? profile, kind: 'talk', profile, delivery: 'utterance', speakers: [0], turns: 1 },
-  ...(act && { conditions: { act } }),
-}));
+/** The lines that only a scene asks for, as a city's catalog may have them; the id is the act. */
+const linesOf = (scenes: readonly (readonly [DialogueProfile, DialogueAct?])[]) =>
+  scenes.map(([profile, act]): DialogueChoice => ({
+    ...{ id: act ?? profile, kind: 'talk', profile, delivery: 'utterance' },
+    ...{ speakers: [0], turns: 1 },
+    ...(act && { conditions: { act } }),
+  }));
+/** Those of a storm. */
+export const STORM_LINES = linesOf([
+  ['heave', 'push'],
+  ['heave', 'pull'],
+  ['rescue', 'call'],
+  ['rescue', 'thanks'],
+  ['power'],
+]);
+/** Those of whoever directs traffic where the lights are out. */
+export const JUNCTION_LINES = linesOf([
+  ['junction', 'stop'],
+  ['junction', 'go'],
+  ['junction', 'restored'],
+]);
 
 /** One that has come up over somebody: when, s, who that is, and the line or the mood it shows. */
 export type Bubble = { at: number; who: string; shows: string };

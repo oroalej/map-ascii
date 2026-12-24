@@ -51,6 +51,7 @@ export const OUTINGS = {
   /** How far apart a crew keep from each other, m. */
   apart: 0.9,
 } as const;
+type Heading = { readonly hx: number; readonly hy: number };
 /** Keeps their chances apart from whatever else is made of the same seed. */
 const SALT = 0x6f757469;
 
@@ -90,6 +91,8 @@ export type Outing = {
   label?: string;
   /** Whoever of them waves calls the rescue boat. */
   hails?: true;
+  /** They keep their elbows in, as vehicles drive past them on both sides. */
+  slim?: true;
 };
 /** How it goes, for whoever sent them: kept up to date for as long as it does. */
 export type OutingState = {
@@ -124,13 +127,16 @@ export type Sent = {
   pose?: PersonPose;
   label?: string;
   hails?: true;
+  slim?: true;
+  /** They have a lit wand in their hand. */
+  wand?: true;
 };
 /** What there is to see of them, where anyone else in their place has this `look`. */
 export function outForAWhile(
   { sent, pause, walked }: Gatherer,
   look: PersonLook,
 ): Partial<VisibleAgent> {
-  const { looks, company, bag, work, label, hails } = sent!;
+  const { looks, company, bag, work, label, hails, wand } = sent!;
   const still = pause > 0;
   const people = looks.map(({ figure, kind, pose = sent!.pose }, i): PersonLook => {
     const one = company?.[i];
@@ -151,6 +157,7 @@ export function outForAWhile(
     ...(work && { work }),
     ...(label && { fieldLabel: label }),
     ...(hails && still && sent!.pose === 'wave' && { hails }),
+    ...(wand && { wand }),
   };
 }
 
@@ -273,14 +280,34 @@ export class Outings {
       { perMeter } = trip.outing.life;
     const far = dist(how, to),
       share = Math.min(1, (1.2 * dt) / Math.max(1e-9, far));
-    // Whoever had no way to go hasn't turned to anything yet.
-    if (person.hx || person.hy) turnToward(person, to.hx, to.hy, OUTINGS.turn.one * dt);
-    else Object.assign(person, { hx: to.hx, hy: to.hy });
+    face(person, to, dt);
     person.x += (to.x - how.x) * share * perMeter;
     person.y += (to.y - how.y) * share * perMeter;
     person.walked += far * share;
     person.pace = ((far * share) / dt) * perMeter;
     person.pause = far > 0.1 * dt ? 0 : 1;
+    this.tell(trip);
+  }
+  /**
+   * What they are at just now, for whoever has more to do at a stop than one thing: where they stand
+   * they turn to `heading` and do that `work`, even while the visitor holds them. A lit `wand` they
+   * have in their hand wherever they go.
+   */
+  act(
+    how: OutingState,
+    { work, heading, wand }: { work?: StreetWork; heading?: Heading; wand?: boolean },
+    dt: number,
+  ) {
+    const trip = this.trips.get(how);
+    if (!trip?.walk) return;
+    const { person } = trip.walk,
+      sent = person.sent!;
+    if (wand) sent.wand = true;
+    else delete sent.wand;
+    if (how.state !== 'there') return;
+    if (work) sent.work = work;
+    else delete sent.work;
+    if (heading) face(person, heading, dt);
     this.tell(trip);
   }
   /** Gone at once: they are in at a door, or have got into something. */
@@ -640,9 +667,16 @@ export class Outings {
   }
 }
 
+/** They turn that way, for `dt` seconds. */
+function face(person: Gatherer, { hx, hy }: Heading, dt: number) {
+  // Whoever had no way to go hasn't turned to anything yet.
+  if (person.hx || person.hy) turnToward(person, hx, hy, OUTINGS.turn.one * dt);
+  else Object.assign(person, { hx, hy });
+}
+
 /** Who comes out of the door, or down from the truck, to go that way. */
 function someone(
-  { life, looks, who, label, hails, stops }: Outing,
+  { life, looks, who, label, hails, slim, stops }: Outing,
   from: Point,
   way: Point[],
   rng: () => number,
@@ -676,6 +710,7 @@ function someone(
       ...(stays && { stays }),
       ...(label && { label }),
       ...(hails && { hails }),
+      ...(slim && { slim }),
     },
   };
   return person;

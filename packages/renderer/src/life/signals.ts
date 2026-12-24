@@ -14,7 +14,7 @@ import type { Mover } from './simulate';
 import { VEHICLES } from './vehicles';
 import { complete } from './cooperate';
 import type { LifeDiagnostics } from './diagnostics';
-import type { Movement } from './junctions';
+import type { Junction, Movement } from './junctions';
 import type { UnlitJunctions } from './unlit-junctions';
 
 /** `blink`: the controller has broken down, or rests late at night, and all of its heads blink amber together. */
@@ -71,7 +71,8 @@ export class SignalPresses {
   press(seed: number, midBlock: boolean, clock: number): SignalWent {
     const key = signalIdentity(seed, midBlock);
     const phase = signalState(seed, clock, midBlock, this.offsets);
-    if (phase.a === 'blink') return 'dead';
+    // The button of one that rests works, but there is no turn to end.
+    if (phase.a === 'blink') return isBroken(this.offsets[key], clock) ? 'dead' : 'busy';
     const clicks = (this.clicks.get(key) ?? []).filter((at) => clock - at <= FAULT.within);
     clicks.push(clock);
     this.clicks.set(key, clicks);
@@ -401,12 +402,47 @@ export class SignalControl {
     const controller = this.mute?.size && this.crossingAt(centre)?.controller;
     return !!controller && this.mute!.has(signalIdentity(controller.seed, controller.midBlock));
   }
+  /** The controllers of a junction, kept as every vehicle there asks for them while any is mute. */
+  private readonly governing = new WeakMap<Junction, { id: string; seed: number }[]>();
+  private muteAt(movement: Movement) {
+    const { mute } = this;
+    if (!mute?.size) return undefined;
+    let found = this.governing.get(movement.junction);
+    if (!found) {
+      found = this.controllersOf(movement).map(({ seed, a }) => ({
+        id: signalIdentity(seed, a < 0),
+        seed,
+      }));
+      this.governing.set(movement.junction, found);
+    }
+    return found.find(({ id }) => mute.has(id));
+  }
   /** Nor the vehicles at a junction, so that it goes by the rules of one without. */
   junctionOut(movement: Movement): boolean {
-    return (
-      !!this.mute?.size &&
-      this.controllersOf(movement).some((s) => this.mute!.has(signalIdentity(s.seed, s.a < 0)))
-    );
+    return this.muteAt(movement) !== undefined;
+  }
+  /** The seed of the lights of a junction that have no power, and that nobody directs. */
+  darkAt(movement: Movement): number | undefined {
+    const light = this.muteAt(movement);
+    return light && this.offsets?.[light.id]?.broken === Infinity ? light.seed : undefined;
+  }
+  /** How far, m, a vehicle is before the next line whose lights tell it nothing, and if they are dark. */
+  muteAhead(m: Mover): { far: number; dark: boolean } | undefined {
+    const stops = this.mute?.size ? this.stops.get(m.line) : undefined;
+    if (!stops) return undefined;
+    const progress = this.along[m.from]! + m.dir * m.d;
+    let next: { far: number; dark: boolean } | undefined;
+    for (const stop of stops) {
+      if (stop.dir !== undefined && stop.dir !== m.dir) continue;
+      const far = this.stopAhead(m, stop, progress) / this.perMeter;
+      if (far < 0 || far >= Math.min(SIGNAL.lookahead, next?.far ?? Infinity)) continue;
+      const midBlock = stop.signal.a < 0,
+        id = signalIdentity(stop.signal.seed, midBlock);
+      // Where nobody drives across there is nobody to take turns with.
+      if (this.mute!.has(id))
+        next = { far, dark: !midBlock && this.offsets?.[id]?.broken === Infinity };
+    }
+    return next;
   }
   find(seed: number, midBlock: boolean): Readonly<Signal> | undefined {
     return this.signals.find((s) => s.seed === seed && s.a < 0 === midBlock);
@@ -492,7 +528,9 @@ export class SignalControl {
       )
         continue;
       const ahead = this.stopAhead(m, stop, progress) / this.perMeter;
-      if (ahead >= -0.5 && ahead < SIGNAL.lookahead) return { ahead, group: stop.group };
+      // Whoever nosed in while they were dark is still before it, too.
+      if (ahead >= -Math.max(0.5, 0.1 + (this.unlit?.nosed(m) ?? 0)) && ahead < SIGNAL.lookahead)
+        return { ahead, group: stop.group };
     }
     return undefined;
   }
@@ -528,9 +566,22 @@ export class SignalControl {
     return (
       m.dir * (stop.along - progress) -
       ((stop.exact ? 0 : stop.signal.radius + SIGNAL.gap) +
-        (m.vehicle ? VEHICLES[m.vehicle].length / 2 : 2)) *
+        (m.vehicle ? VEHICLES[m.vehicle].length / 2 : 2) -
+        (m.maneuver?.front ?? 0)) *
         this.perMeter
     );
+  }
+  /** Whether the light before a vehicle is red, or whoever directs traffic has it wait. */
+  redAhead(m: Mover, clock: number): boolean {
+    const progress = this.along[m.from]! + m.dir * m.d;
+    for (const stop of this.stops.get(m.line) ?? []) {
+      if (stop.dir !== undefined && stop.dir !== m.dir) continue;
+      const ahead = this.stopAhead(m, stop, progress) / this.perMeter;
+      if (ahead < -0.5 || ahead >= SIGNAL.lookahead) continue;
+      const { seed, a } = stop.signal;
+      if (trafficState(seed, clock, a < 0, this.offsets)[stop.group] === 'red') return true;
+    }
+    return false;
   }
   allows(
     m: Mover,

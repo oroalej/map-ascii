@@ -33,8 +33,13 @@ export const JUNCTION_MOODS = {
   line: 4,
   queue: 15,
   near: 25,
-  /** While the lights are out someone sounds their horn, s apart; a bubble is up for 2.5 s. */
+  /** While a fault goes on someone sounds their horn, s apart; a bubble is up for 2.5 s. */
   honks: [2, 5],
+  /**
+   * Without power that is only after so long, s, and rarer, and where several junctions are dark they
+   * share it: each one more has all of them wait so much longer. Hardly anybody does it to an enforcer.
+   */
+  dark: { after: 10, honks: [10, 25], more: 0.35, directed: [50, 110] },
 } as const;
 
 export type Light = NonNullable<LifeTap['signal']>;
@@ -61,8 +66,9 @@ export class SignalTaps {
   private readonly out = new Map<string, DarkLight & { horn: number; horns: number }>();
   /** How traffic gets on at junctions whose lights tell it nothing. */
   private readonly unlitJunctions = new UnlitJunctions();
-  /** Whether it is the time of night when the lights only blink. */
+  /** Whether it is the time of night when the lights only blink, and those that do since. */
   private night = false;
+  private readonly resting = new Map<string, Light>();
   /** How often a driver was caught lately. */
   private readonly grudges = new WeakMap<Mover, { times: number; at: number }>();
 
@@ -73,7 +79,10 @@ export class SignalTaps {
   adopt(life: TileLife, clock?: number) {
     const { offsets, broken, mute } = this.presses;
     if (this.night && clock !== undefined)
-      for (const { seed, a } of life.signals.signals) this.presses.rest(seed, a < 0, true, clock);
+      for (const { seed, a } of life.signals.signals) {
+        this.presses.rest(seed, a < 0, true, clock);
+        this.resting.set(signalIdentity(seed, a < 0), { seed, midBlock: a < 0 });
+      }
     life.signals.offsets = life.crossingWaits.signalOffsets = offsets;
     Object.assign(life.signals, { broken, mute, unlit: this.unlitJunctions });
     life.pedestrianCrossings.unlight(life.signals);
@@ -83,17 +92,13 @@ export class SignalTaps {
     if (night === this.night) return;
     this.night = night;
     const { clock } = streets;
-    const lives = [...streets.tiles()];
-    if (!night)
-      for (const { signals } of lives)
-        for (const { seed, a } of signals.signals) {
-          const key = signalIdentity(seed, a < 0);
-          if (!this.presses.offsets[key]?.rests) continue;
-          this.presses.rest(seed, a < 0, false, clock);
-          if (!this.out.has(key))
-            this.out.set(key, { seed, midBlock: a < 0, since: clock, horn: Infinity, horns: 0 });
-        }
-    for (const life of lives) this.adopt(life, clock);
+    if (!night) {
+      // Those in tiles that are gone again, too: they may come back any time of the day.
+      for (const { seed, midBlock } of this.resting.values())
+        this.presses.rest(seed, midBlock, false, clock);
+      this.resting.clear();
+    }
+    for (const life of streets.tiles()) this.adopt(life, clock);
   }
 
   tap(light: Light, streets: SignalStreets): SignalWent | undefined {
@@ -131,8 +136,12 @@ export class SignalTaps {
   }
   private goesOut(key: string, { seed, midBlock }: Light, streets: SignalStreets) {
     const { clock, emojiClock } = streets;
-    const horn = emojiClock + JUNCTION_MOODS.honks[1];
-    this.out.set(key, { seed, midBlock, since: clock, horn, horns: 0 });
+    const dark = this.isDark({ seed, midBlock });
+    if (dark) this.unlitJunctions.goesOut(seed, clock);
+    const first = dark
+      ? JUNCTION_MOODS.dark.after * (1 + 0.5 * sample(seed, 0, 3))
+      : JUNCTION_MOODS.honks[1];
+    this.out.set(key, { seed, midBlock, since: clock, horn: emojiClock + first, horns: 0 });
     this.feel({ seed, midBlock }, streets, 'confused');
   }
   /** Those without power. */
@@ -146,7 +155,10 @@ export class SignalTaps {
       was = mute.has(key);
     this.presses.direct(seed, midBlock, directed);
     // People and drivers go by other rules only where nobody directed it before, or does any more.
-    if (was !== mute.has(key)) for (const life of streets.tiles()) this.adopt(life);
+    if (was === mute.has(key)) return;
+    for (const life of streets.tiles()) this.adopt(life);
+    const light = this.out.get(key);
+    if (light) light.horn = streets.emojiClock + this.quiet(light);
   }
   private isDark({ seed, midBlock }: Light) {
     return this.presses.offsets[signalIdentity(seed, midBlock)]?.broken === Infinity;
@@ -154,7 +166,7 @@ export class SignalTaps {
 
   /** Whether there is anything to wait for. */
   get busy() {
-    return this.due.length + this.out.size > 0;
+    return this.night || this.due.length + this.out.size + this.presses.broken.size > 0;
   }
   /** On to the next step: the greens that come, and the lights that work again. */
   step(streets: SignalStreets) {
@@ -163,11 +175,13 @@ export class SignalTaps {
       if (come.length) this.due = this.due.filter((light) => !come.includes(light));
       for (const light of come) this.glad(light, streets);
     }
-    if (!this.out.size) return;
+    if (!this.presses.broken.size) return;
     const mended = this.presses.mend(streets.clock);
     if (mended.length) for (const life of streets.tiles()) this.adopt(life);
     for (const key of mended) {
-      this.feel(this.out.get(key)!, streets, 'relaxed');
+      // One that has only rested was never missed.
+      const light = this.out.get(key);
+      if (light) this.feel(light, streets, 'relaxed');
       this.out.delete(key);
     }
     for (const light of this.out.values())
@@ -247,8 +261,16 @@ export class SignalTaps {
     );
     const one = waiting[Math.floor(chance(1) * waiting.length)];
     one?.life.requestEmoji(one.m, 'driver', 'honk', streets.emojiClock);
-    const [least, most] = JUNCTION_MOODS.honks;
-    light.horn = streets.emojiClock + least + (most - least) * chance(2);
+    light.horn = streets.emojiClock + this.quiet(light);
     light.horns++;
+  }
+  /** How long until the next horn there, s. */
+  private quiet({ seed, midBlock, horns }: Light & { horns: number }) {
+    const { honks, dark } = JUNCTION_MOODS;
+    const shift = this.presses.offsets[signalIdentity(seed, midBlock)];
+    const [least, most] =
+      shift?.broken !== Infinity ? honks : shift.directed ? dark.directed : dark.honks;
+    const share = shift?.broken === Infinity ? 1 + dark.more * (this.dark().length - 1) : 1;
+    return share * (least + (most - least) * sample(seed, horns, 2));
   }
 }

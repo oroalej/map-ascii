@@ -362,6 +362,19 @@ export const FILTER = {
   reach: 25,
   clear: 15,
   retry: 3,
+  /** At a red light they still set out this near to the line, m, past a queue of at most `queue` m. */
+  least: 6,
+  queue: 60,
+  /** They squeeze by this close to the curb or the middle of the street, m. */
+  margin: 0.03,
+  slack: 0.01,
+  /** The first of them stand past the line, so that they are before everyone, m: `onto` the stripes at most. */
+  front: 2.1,
+  onto: 0.4,
+  /** On green they need this share of the time others need to notice. */
+  quick: 0.4,
+  /** Whoever turns across somebody beside it has to be this far ahead before that one goes, m. */
+  gone: 3,
 } as const;
 /**
  * Out of view, a vehicle leaves once fixed obstacles have stopped it this many seconds in a row,

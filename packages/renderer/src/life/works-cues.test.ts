@@ -272,6 +272,16 @@ describe('when they keep quiet', () => {
     expect(says(0)).toEqual([]);
   });
 
+  it('is not of anyone who directs the traffic next to a truck', () => {
+    const [look] = person(0).people!;
+    const enforcer = (clock: number) => {
+      const agent = person(3, { work: 'halt', people: [{ ...look!, kind: 'enforcer' }] });
+      const truck = thing(0, { kind: 'vehicle', vehicle: 'garbagetruck' });
+      return frameOf(clock, [], [sent(agent, { work: 'halt' }, true)], {}, [truck]);
+    };
+    expect(bubbles(cuesOf(), enforcer)).toEqual([]);
+  });
+
   it('is outside of the view, and where nobody works', () => {
     const [lng, lat] = [1, 1];
     const bounds = [lng, lat, lng + 1, lat + 1] as LngLatBounds;

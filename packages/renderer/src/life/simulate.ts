@@ -47,6 +47,7 @@ import { Branches, type FallenBranch } from './branches';
 import { RescueBoat, type RescueLook } from './rescue-boat';
 import { REPAIRS } from './road-repair';
 import { StalledCars, type Engine } from './stalled';
+import { stripesFrom } from './unlit-junctions';
 import { Enforcers } from './enforcers';
 import { groundFor } from './branch-spots';
 import { LineRepair, type Boom } from './line-repair';
@@ -692,6 +693,8 @@ const ACTOR_REACH_M = LONGEST_ROAD_VEHICLE_M + 20;
 /** The segment a mover is on, by its end vertices; negated the other way along it. */
 const legOf = (m: Mover) => m.dir * (2 * m.from + m.dir);
 /** Sent out by the city, so it is never left behind for want of room among the ordinary traffic. */
+/** Riders, who fit past a queue. */
+const twoWheels = ({ vehicle }: Mover) => vehicle === 'motorcycle' || vehicle === 'bicycle';
 const onDuty = (m: Mover) => !!(m.emergency || m.service);
 
 /**
@@ -785,6 +788,8 @@ export type RoadManeuver = Readonly<{
   /** Filtering boundary as a fraction of the directional carriageway. */
   corridor?: number;
   queueSpeed?: number;
+  /** Filtering up to a red light: how far past the line it may stand, before the junction, m. */
+  front?: number;
   blocked?: number;
   returning?: boolean;
 }>;
@@ -4018,6 +4023,11 @@ export class TileLife {
     }
   }
 
+  /** The way a vehicle takes from here, for so many m or as far as it is settled yet. */
+  wayAhead(m: Mover, range: number): Iterable<PedestrianSegment> {
+    return this.pedestrianPath(m, range);
+  }
+
   /** Only route geometry is cached; pedestrian positions and crossing timers stay live. */
   private pedestrianSegments(m: Mover, range: number, physicalRange: number) {
     if (m.v !== 0 || this.scenes.curbSite(m) !== undefined || m.momentFacing)
@@ -4302,7 +4312,7 @@ export class TileLife {
       b.width = Math.max(memberSize(w.figure).width, minimum);
       b.kind = sent && !sent.inStreet ? BODY_KIND.fixed : BODY_KIND.human;
       // Right at what they push they leave it room to go.
-      if (sent?.work === 'push') b.length = b.width = 0.6;
+      if (sent?.work === 'push' || sent?.slim) b.length = b.width = 0.6;
       const waiting = a.crossingWait?.waiting?.poses[i];
       if (waiting)
         Object.assign(b, waiting, {
@@ -6560,6 +6570,8 @@ export class TileLife {
         ),
         this.junctionNext,
       );
+      this.signals.unlit?.nose(this, m, movements);
+      if (m.maneuver?.corridor !== undefined) this.toTheFront(m, movements);
       const requests = this.junctionRequests;
       requests.length = 0;
       // Whoever stands well short of the next one takes no turn yet: nobody else could have it, and
@@ -6621,6 +6633,30 @@ export class TileLife {
   }
 
   /**
+   * A rider who comes past the queue at a red light stands past the line, before those who wait there,
+   * and is still before the junction for that.
+   */
+  private toTheFront(m: Mover, movements: readonly Movement[]) {
+    const next = movements.find(
+      ({ line, entry }) => line === m.line && entry?.stopAlong !== undefined,
+    );
+    if (!next) return;
+    const state = m.maneuver!,
+      red = this.signals.redAhead(m, this.junctionClock);
+    if (state.front === undefined && state.kind === 'filter' && next.ahead >= 0 && red) {
+      const front = Math.min(FILTER.front, stripesFrom(this, next) + FILTER.onto);
+      m.maneuver = { ...state, front: Math.max(0, front) };
+    } else if (
+      state.front &&
+      !red &&
+      next.ahead * kinematicsOf(m.vehicle).brake * this.perMeter > (m.v ?? m.speed) ** 2
+    )
+      // Too late for that: whoever turns in front of it needs the room.
+      m.maneuver = { ...state, front: undefined };
+    next.ahead += (m.maneuver!.front ?? 0) * this.perMeter;
+  }
+
+  /**
    * Whether this step's vehicle is in a junction's box: past its stop on a grant, or with its nose
    * in it. One that was put or turned round between the stop and the box still has to wait there.
    */
@@ -6669,14 +6705,20 @@ export class TileLife {
     const m = this.junctionMover;
     this.junctionCrossings.holdAhead(movement, this.junctionControlled(movement));
     this.junctionRoom = availableRoom ?? this.junctionTraffic.room(m, movement, this);
-    // Without lights whoever is first at each line takes turns, and nobody behind them books theirs.
+    // Without lights they take turns, however long that takes them to dare.
     if (
       this.signals.junctionOut(movement) &&
       !isUrgent(m) &&
-      (!this.junctionTraffic.atLine(m, movement, this, this.junctionTable) ||
-        this.signals.unlit!.waits(this, m, movement))
+      this.signals.unlit!.waits(
+        this,
+        m,
+        movement,
+        this.junctionTraffic.atLine(m, movement, this, this.junctionTable),
+        this.junctionClock,
+      )
     )
       return false;
+    if (this.cutsAcross(m, movement)) return false;
     return (
       this.junctionRoom >= VEHICLES[m.vehicle!].length + JUNCTION.gap &&
       !this.railCrossings.entryBlocked(
@@ -6705,6 +6747,53 @@ export class TileLife {
       // Last, as whoever could go but for this gets its turn from the ones out there.
       !this.oncoming.entryBlocked(m, movement)
     );
+  }
+  /**
+   * Whether a rider and somebody of the queue are beside each other at a junction where one of them
+   * turns. Whoever has its nose ahead goes first.
+   */
+  private cutsAcross(m: Mover, movement: Movement): boolean {
+    const group = this.trafficGroups.get(m.line * 2 + (m.dir === 1 ? 1 : 0));
+    if (!group || movement.line !== m.line || !m.vehicle) return false;
+    const rides = m.maneuver?.corridor !== undefined,
+      half = VEHICLES[m.vehicle].length / 2,
+      progress = this.progressOf(m);
+    /** How far to the right it goes: 0 is straight on. */
+    const turnOf = ({ inHx, inHy, outHx, outHy }: Movement) => {
+      const right = inHx * outHy - inHy * outHx;
+      return Math.abs(right) < Math.SQRT1_2 && inHx * outHx + inHy * outHy > 0 ? 0 : right;
+    };
+    for (const index of group) {
+      const peer = this.movers[index]!;
+      if (peer === m || !peer.vehicle) continue;
+      const pair = peer.maneuver?.corridor !== undefined;
+      if (!rides && !pair) continue;
+      const apart = this.progressOf(peer) - progress,
+        reach = VEHICLES[peer.vehicle].length / 2,
+        abreast = rides && pair;
+      // Its nose is behind, so it lets this one go. Between two riders the one who turns waits.
+      if (apart > half + reach + (abreast ? 0 : FILTER.gone)) continue;
+      if (
+        abreast
+          ? apart < -half - reach
+          : apart + reach - half < 0 || (apart + reach === half && rides)
+      )
+        continue;
+      const theirs = [...this.junctionTable.holds(peer)].find(
+        ({ movement: p }) => p.junction === movement.junction,
+      )?.movement;
+      if (!theirs) continue;
+      const mine = turnOf(movement),
+        other = turnOf(theirs);
+      // The tail of whoever turns swings out to the other side too.
+      if (!mine && !other) continue;
+      if (
+        !abreast ||
+        (mine && (!other || mine < other || (mine === other && index < this.junctionIndexInTile)))
+      )
+        return true;
+    }
+    return false;
   }
   private submitJunction(movement: Movement, inside: boolean): void {
     const m = this.junctionMover;
@@ -6851,19 +6940,108 @@ export class TileLife {
     const layout = this.directionalLanes(m.line);
     const target = this.maneuverOffset({ ...m, maneuver: candidate });
     const half = VEHICLES[m.vehicle].width / 2;
-    const offset = layout.count === 1 ? layout.start + layout.span - half - ROAD_MARGIN_M : target;
+    const edge = layout.count === 1 && candidate.corridor === 1;
+    const offset = edge ? layout.start + layout.span - half - ROAD_MARGIN_M : target;
+    const margin = edge || layout.count > 1 ? ROAD_MARGIN_M : FILTER.margin;
     if (
-      offset - half < layout.start + ROAD_MARGIN_M - 1e-9 ||
-      offset + half > layout.start + layout.span - ROAD_MARGIN_M + 1e-9
+      offset - half < layout.start + margin - 1e-9 ||
+      offset + half > layout.start + layout.span - margin + 1e-9
     )
       return;
     return {
       offset,
-      maneuver:
-        layout.count === 1
-          ? { ...candidate, corridor: candidate.corridor + (offset - target) / layout.span }
-          : candidate,
+      maneuver: edge
+        ? { ...candidate, corridor: candidate.corridor + (offset - target) / layout.span }
+        : candidate,
     };
+  }
+  /**
+   * Where a rider fits past the queue, the best first: `corridor` as a fraction of its side of the
+   * street, for `reach` m. On the lines between the lanes, or where there is only one at the curb; and
+   * in the room that those who stand in line really leave there, two abreast if it is wide enough.
+   */
+  private filterCorridors(m: Mover, group: readonly number[], progress: number, at: number) {
+    const { count, start, span, width } = this.directionalLanes(m.line);
+    const lines =
+      count > 1
+        ? Array.from({ length: count - 1 }, (_, n) => start + (n + 1) * width).sort(
+            (a, b) => Math.abs(a - at) - Math.abs(b - at) || a - b,
+          )
+        : [start + span];
+    const found: { corridor: number; reach: number }[] = lines.map((line) => ({
+      corridor: (line - start) / span,
+      reach: FILTER.queue,
+    }));
+    const rider = VEHICLES[m.vehicle!].width,
+      gap = FOLLOW.roadGap;
+    const queue = group.flatMap((j) => {
+      const peer = this.movers[j]!,
+        ahead = this.progressOf(peer) - progress;
+      if (twoWheels(peer) || ahead < 0 || ahead > FILTER.queue) return [];
+      const middle = this.offsetOf(peer),
+        half = VEHICLES[peer.vehicle!].width / 2;
+      return [{ middle, from: middle - half, to: middle + half, ahead }];
+    });
+    if (!queue.length) return found;
+    queue.sort((a, b) => a.ahead - b.ahead);
+    /** Between `from` and `to`, up to the first of the queue who leaves too little of it. */
+    const room = (
+      from: number,
+      to: number,
+      line: number,
+      leftOf = (middle: number) => middle < line,
+    ) => {
+      let reach: number = FILTER.queue;
+      for (const [n, peer] of queue.entries()) {
+        const left = leftOf(peer.middle) ? Math.max(from, peer.to) : from,
+          right = leftOf(peer.middle) ? to : Math.min(to, peer.from);
+        if (right - left < rider + 2 * gap + FILTER.slack) {
+          if (!n) return [];
+          reach = (queue[n - 1]!.ahead + peer.ahead) / 2;
+          break;
+        }
+        from = left;
+        to = right;
+      }
+      // Close to the line, and to each other.
+      const wide = to - from,
+        abreast = wide >= 2 * rider + 3 * gap + FILTER.slack ? 2 : 1,
+        apart = Math.min((wide - abreast * rider) / (abreast + 1), 2 * gap),
+        half = (abreast * rider + (abreast - 1) * apart) / 2,
+        middle = Math.max(from + apart + half, Math.min(to - apart - half, line));
+      // Where fewer of them are before it.
+      const taken = (slot: number) =>
+        group.filter((j) => {
+          const peer = this.movers[j]!;
+          return (
+            peer !== m &&
+            twoWheels(peer) &&
+            this.progressOf(peer) > progress &&
+            Math.abs(this.maneuverOffset(peer) - slot) < rider
+          );
+        }).length;
+      return Array.from(
+        { length: abreast },
+        (_, n) => middle + (n - (abreast - 1) / 2) * (rider + apart),
+      )
+        .map((slot) => ({ slot, taken: taken(slot) }))
+        .sort((a, b) => a.taken - b.taken || Math.abs(a.slot - at) - Math.abs(b.slot - at))
+        .map(({ slot }) => ({ corridor: (slot - start) / span, reach }));
+    };
+    if (count > 1)
+      for (const line of lines) found.unshift(...room(line - width, line + width, line));
+    else {
+      const edge = gap - FILTER.margin;
+      found.push(
+        ...room(start, start + span + edge, start + span, () => true),
+        ...room(start - edge, start + span, start, () => false),
+      );
+    }
+    return found;
+  }
+  /** How far a vehicle is along its line, the way it goes, m. */
+  private progressOf(m: Mover) {
+    return (m.dir * this.along[m.from]! + m.d) / this.perMeter;
   }
 
   private tickRoadTimers(m: Mover, dt: number) {
@@ -7252,9 +7430,12 @@ export class TileLife {
     const width = spec.width;
     const along = Math.abs(pose.hx * m.hx + pose.hy * m.hy);
     const across = Math.abs(-pose.hy * m.hx + pose.hx * m.hy);
+    // A rider who waits to go back in keeps straight on until then.
+    const held = m.maneuver?.kind === 'filter' && m.maneuver.returning;
     const lateral =
       (!!m.maneuver || future !== undefined) &&
-      (Math.abs((future ?? this.maneuverOffset(m)) - this.offsetOf(m)) > 1e-6 || !!m.latYaw);
+      ((!held && Math.abs((future ?? this.maneuverOffset(m)) - this.offsetOf(m)) > 1e-6) ||
+        !!m.latYaw);
     out.length = Math.max(
       (along * length + across * width) / 2,
       lateral ? (Math.cos(Math.PI / 12) * length + Math.sin(Math.PI / 12) * width) / 2 : 0,
@@ -7419,11 +7600,11 @@ export class TileLife {
     return this.offsetOf({ ...m, chosenLane: preference, lat: undefined, maneuver: undefined }, m);
   }
 
-  private filterCap(m: Mover): number {
-    return (
-      Math.min(m.speed / this.perMeter, (m.maneuver?.queueSpeed ?? 0) + FILTER.gain, FILTER.max) *
-      this.perMeter
-    );
+  private filterCap(m: Mover, clock: number): number {
+    const queue = m.maneuver?.queueSpeed ?? 0;
+    // With nobody beside it any more, and no light to stop at, it goes as fast as it likes.
+    if (queue === Infinity && !this.signals.redAhead(m, clock)) return m.speed;
+    return Math.min(m.speed / this.perMeter, queue + FILTER.gain, FILTER.max) * this.perMeter;
   }
 
   /** An inherited too-small source gap already fails every full-sweep entry check. */
@@ -7460,9 +7641,29 @@ export class TileLife {
   }
 
   /** Queue identity can change as the rider passes; its velocity remains meaningful meanwhile. */
-  private updateFilter(index: number, table: JunctionTable) {
+  /** Whether nobody would have to brake for a rider who goes back in before them. */
+  private wellAhead(m: Mover, group: readonly number[], lane: number, progress: number): boolean {
+    return group.every((index) => {
+      const peer = this.movers[index]!,
+        behind = progress - this.progressOf(peer),
+        gap = behind - (VEHICLES[m.vehicle!].length + VEHICLES[peer.vehicle!].length) / 2;
+      const velocity = Math.max(0, (peer.v ?? peer.speed) / this.perMeter);
+      return (
+        behind <= 0 ||
+        velocity < LANE.rolling ||
+        gap > FOLLOW.minGap + extraGap(peer) + (FOLLOW.headway + extraHeadway(peer)) * velocity ||
+        Math.abs(this.offsetOf(peer) - lane) >=
+          (VEHICLES[m.vehicle!].width + VEHICLES[peer.vehicle!].width) / 2 + FOLLOW.roadGap
+      );
+    });
+  }
+  /** How much road a rider needs before the next stop to set out past the queue, m: less at a red light. */
+  private filterRoom(m: Mover, clock: number) {
+    return this.signals.redAhead(m, clock) ? FILTER.least : FILTER.clear;
+  }
+  private updateFilter(index: number, table: JunctionTable, clock: number) {
     const m = this.movers[index]!;
-    if (m.kind !== 'vehicle' || (m.vehicle !== 'motorcycle' && m.vehicle !== 'bicycle')) return;
+    if (m.kind !== 'vehicle' || !twoWheels(m)) return;
     let state = m.maneuver;
     if (state && state.corridor === undefined && state.kind !== 'filter') return;
     if (!state && this.roadSourceBlocked(index)) return;
@@ -7477,7 +7678,7 @@ export class TileLife {
         m.roadShift !== undefined ||
         m.curveLengthM !== undefined ||
         this.scenes.merging(m) ||
-        this.roadProtectedRoom(m, table) <= FILTER.clear)
+        this.roadProtectedRoom(m, table) <= this.filterRoom(m, clock))
     )
       return;
     const refresh = !state || (m.roadScan ?? 0) <= 0;
@@ -7488,37 +7689,38 @@ export class TileLife {
     const original = this.laneTargetOffset(m, m.chosenLane ?? m.lane);
     const progress = (m.dir * this.along[m.from]! + m.d) / this.perMeter;
     let queue: Mover | undefined,
-      nearest = Infinity;
+      nearest = Infinity,
+      passed = true;
     const reference = state ? original : at;
     if (refresh)
       for (const j of group) {
         const peer = this.movers[j]!;
+        if (peer === m || peer.line !== m.line || peer.dir !== m.dir || twoWheels(peer)) continue;
+        const ahead = this.progressOf(peer) - progress,
+          separation = Math.abs(ahead);
         if (
-          peer === m ||
-          peer.line !== m.line ||
-          peer.dir !== m.dir ||
-          peer.vehicle === 'bicycle' ||
-          peer.vehicle === 'motorcycle'
+          ahead < FILTER.queue &&
+          ahead > -(VEHICLES[m.vehicle!].length + VEHICLES[peer.vehicle!].length) / 2
         )
-          continue;
-        const separation = Math.abs(
-          (peer.dir * this.along[peer.from]! + peer.d) / this.perMeter - progress,
-        );
+          passed = false;
         if (
           separation > 60 ||
           separation >= nearest ||
           Math.abs(reference - this.offsetOf(peer)) >=
-            (VEHICLES[m.vehicle].width + VEHICLES[peer.vehicle!].width) / 2 + FOLLOW.roadGap
+            (VEHICLES[m.vehicle!].width + VEHICLES[peer.vehicle!].width) / 2 + FOLLOW.roadGap
         )
           continue;
         nearest = separation;
         queue = peer;
       }
-    const velocity = queue
-      ? this.inspected === queue
-        ? 0
-        : Math.max(0, (queue.v ?? queue.speed) / this.perMeter)
-      : state?.queueSpeed;
+    const velocity =
+      state && refresh && passed
+        ? Infinity
+        : queue
+          ? this.inspected === queue
+            ? 0
+            : Math.max(0, (queue.v ?? queue.speed) / this.perMeter)
+          : state?.queueSpeed;
     if (state) {
       if (velocity !== undefined && velocity !== state.queueSpeed) {
         state = { ...state, queueSpeed: velocity };
@@ -7531,7 +7733,12 @@ export class TileLife {
         this.narrows?.room(m) === 0 ||
         (transit?.road === m.line && this.roadProtectedRoom(m, table) < FILTER.clear);
       if (request && state.kind === 'filter') {
-        if (this.roadGapSafe(m, original)) {
+        if (
+          // Not with a junction right ahead or in it.
+          this.roadProtectedRoom(m, table) > FILTER.least &&
+          this.wellAhead(m, group, original, progress) &&
+          this.roadGapSafe(m, original)
+        ) {
           m.maneuver = {
             ...state,
             kind: 'return',
@@ -7545,34 +7752,43 @@ export class TileLife {
       }
       return;
     }
-    const leaderIndex = this.followLeaders[index]!;
+    const leaderIndex = this.followLeaders[index]!,
+      red = this.signals.redAhead(m, clock);
     if (
       leaderIndex < 0 ||
       !queue ||
       velocity === undefined ||
-      velocity >= FILTER.enter ||
+      velocity >= (red ? FILTER.leave : FILTER.enter) ||
       ((m.v ?? m.speed) / this.perMeter > FILTER.max &&
         this.followGap(m, this.movers[leaderIndex]!) > FILTER.reach) ||
       (m.filterRetry ?? 0) > 0 ||
       m.roadShift !== undefined ||
       m.curveLengthM !== undefined ||
       this.scenes.merging(m) ||
-      this.roadProtectedRoom(m, table) <= FILTER.clear
+      this.roadProtectedRoom(m, table) <= this.filterRoom(m, clock)
     )
       return;
     // Where the next lane is free it takes that instead (`updateLane`).
-    if (layout.count > 1 && this.lanesFor(index, layout).length) return;
-    const actual = Math.max(
-      0,
-      Math.min(layout.count - 1, Math.floor((at - layout.start) / layout.width)),
-    );
-    const boundaries =
-      layout.count > 1
-        ? Array.from({ length: layout.count - 1 }, (_, n) => n + 1)
-            .sort((a, b) => Math.abs(a - actual) - Math.abs(b - actual) || a - b)
-            .map((n) => n / layout.count)
-        : [1];
-    for (const corridor of boundaries) {
+    if (layout.count > 1) {
+      const lanes = this.lanesFor(index, layout);
+      // At a red light only one that nobody stands in up to the line.
+      const taken = (lane: number) =>
+        group.some((j) => {
+          const peer = this.movers[j]!,
+            ahead = this.progressOf(peer) - progress;
+          return (
+            ahead > 0 &&
+            ahead < FILTER.queue &&
+            !twoWheels(peer) &&
+            laneIndex(peer.chosenLane ?? peer.lane, layout.count) === lane
+          );
+        });
+      if (red ? lanes.some((lane) => !taken(lane)) : lanes.length) return;
+    }
+    const leaderAhead = this.progressOf(this.movers[leaderIndex]!) - progress;
+    for (const { corridor, reach } of this.filterCorridors(m, group, progress, at)) {
+      // Not to stand behind the same one again.
+      if (reach < leaderAhead) continue;
       const candidate: RoadManeuver = {
         kind: 'filter',
         target: m.chosenLane ?? m.lane,
@@ -7581,14 +7797,18 @@ export class TileLife {
       };
       const fit = this.filterCorridor(m, candidate);
       if (!fit) continue;
-      const half = VEHICLES[m.vehicle].width / 2;
+      const half = VEHICLES[m.vehicle!].width / 2;
       const { offset, maneuver: chosen } = fit;
       let clear = true;
       for (const j of group) {
         const peer = this.movers[j]!;
+        const ahead = this.progressOf(peer) - progress;
         if (
           peer === m ||
-          Math.abs((peer.dir * this.along[peer.from]! + peer.d) / this.perMeter - progress) > 60
+          ahead > reach ||
+          // They go one behind the other, and those they have passed are no matter.
+          (twoWheels(peer) && peer.maneuver?.corridor !== undefined) ||
+          ahead < -VEHICLES[peer.vehicle!].length
         )
           continue;
         if (
@@ -7946,7 +8166,9 @@ export class TileLife {
       Math.min(lane, futureA) - Math.max(offsets[j]!, futureB),
       Math.min(offsets[j]!, futureB) - Math.max(lane, futureA),
     );
-    return separation < width + FOLLOW.lateralPad;
+    // Riders who are past steering out squeeze by the queue as close as anyone does.
+    const settled = (o: Mover) => o.maneuver?.corridor !== undefined && !o.latYaw;
+    return separation < width + (settled(a) || settled(b) ? FOLLOW.roadGap : FOLLOW.lateralPad);
   }
 
   private capJunction(index: number, movement: Movement, dt: number): void {
@@ -8803,11 +9025,11 @@ export class TileLife {
       let intentionalHold = false;
       let turnsBack = false;
       if (m.kind === 'vehicle') {
-        if (!this.scenes.held(m)) this.updateFilter(i, table);
+        if (!this.scenes.held(m)) this.updateFilter(i, table, clock);
         if (m.vehicle) {
           limit.target =
             m.maneuver?.corridor !== undefined
-              ? Math.min(speeds[i]!, this.filterCap(m))
+              ? Math.min(speeds[i]!, this.filterCap(m, clock))
               : speeds[i]!;
           limit.cap = this.caps[i]!;
           this.scenes.limit(m, dt, kinematicsOf(m.vehicle).brake * this.perMeter, limit);
@@ -8905,7 +9127,8 @@ export class TileLife {
           const driver = hasTemperament(m) ? this.driver : undefined;
           if (driver) {
             driver.brake = brakeShare(m);
-            driver.reaction = greenReaction(m);
+            // Riders watch the light, and are off first.
+            driver.reaction = greenReaction(m) * (twoWheels(m) ? FILTER.quick : 1);
           }
           intentionalHold = this.signals.vehicleLimit(
             m,
@@ -8927,8 +9150,10 @@ export class TileLife {
             intentionalHold = true;
             turnsBack = false;
           }
-          const careful = this.signals.mute?.size && this.signals.unlit!.pace(this, m);
-          if (careful) limit.target = Math.min(limit.target, careful * this.perMeter);
+          const careful = this.signals.mute?.size
+            ? this.signals.unlit!.pace(this, m, dt, clock)
+            : undefined;
+          if (careful !== undefined) limit.target = Math.min(limit.target, careful * this.perMeter);
 
           speeds[i] = limit.target;
           this.caps[i] = limit.cap;
@@ -12997,6 +13222,7 @@ export class LifeWorld {
     shown: (life, m) => this.owns(life, m) && life.visibleMover(m, this.lastLevels, this.lastCrowd),
     dark: () => this.signalTaps?.dark() ?? [],
     direct: (light, directed) => this.signalTaps?.direct(light, directed, this.signalStreets()),
+    open: (...where) => this.onFoot.open(...where),
     outings: this.outings,
     voices: this.voices,
   });
@@ -16524,7 +16750,7 @@ export class LifeWorld {
     this.branches.step(clamped, env, zoom, gustAt);
     this.rescue.step(clamped, env, zoom);
     this.stalled.step(clamped, env, zoom, bounds);
-    this.enforcers.step(clamped, env, zoom);
+    this.enforcers.step(clamped, env, bounds);
     this.worksEnv = env;
     section('stepPeddlers');
     if (this.profiler)
