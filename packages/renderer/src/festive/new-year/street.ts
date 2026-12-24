@@ -1,19 +1,29 @@
 /** New Year's Eve in the streets: who is out where, and what they let off, by the hour (clock.ts). */
 import { sample } from '../../life/random';
 import { isGone } from '../../scenes/people';
-import { dimmed, On, type Ink, type Stage } from '../../scenes/stage';
+import type { Stage } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
 import { HUES, type Shot } from './bursts';
 import type { Doings } from './clock';
 import { fruitTable, gathered, joyOf, member, rings, type Mood } from './family';
 import type { OnStage } from './ground';
 import type { Site } from './sites';
-import { burning, firecrackers, fountain, scraps, sparkler, stringLasts, wheel } from './sparks';
+import { blank, one } from './people';
+import {
+  burning,
+  firecrackers,
+  fountain,
+  gleam,
+  scraps,
+  sparkler,
+  stringLasts,
+  wheel,
+} from './sparks';
 
 /** From farther up than this, m a character, the streets are only dark between the houses. */
-export const STREETS_TO = 9;
+export const STREETS_TO = 4.5;
 /** Rockets go up from streets this near; farther off the sky has enough of its own (sky.ts). */
-export const ROCKETS_TO = 3.6;
+export const ROCKETS_TO = 2.4;
 /** What a family does changes every so many s. */
 const TURN = 22;
 
@@ -27,7 +37,7 @@ export type Scene = {
 };
 
 /** What goes on at one of them in a turn. */
-export type Act = 'fountain' | 'wheel' | 'string' | 'rockets' | 'table' | 'horns';
+export type Act = 'fountain' | 'wheel' | 'string' | 'rockets' | 'table';
 type Turn = { act: Act; own: number; age: number };
 /** What only a community lets off is let off only where one is together (`Site.shared`). */
 export function turnOf({ seed, shared }: Site, time: number): Turn {
@@ -37,8 +47,8 @@ export function turnOf({ seed, shared }: Site, time: number): Turn {
   const pick = sample(seed, n, 322);
   // A table stays where it is.
   const act: Act = shared
-    ? pick < 0.45 ? 'rockets' : pick < 0.82 ? 'string' : 'fountain' // prettier-ignore
-    : sample(seed, 0, 323) < 0.2 ? 'table' : pick < 0.5 ? 'fountain' : pick < 0.74 ? 'wheel' : 'horns'; // prettier-ignore
+    ? pick < 0.3 ? 'rockets' : pick < 0.6 ? 'string' : 'fountain' // prettier-ignore
+    : sample(seed, 0, 323) < 0.16 ? 'table' : pick < 0.8 ? 'fountain' : 'wheel'; // prettier-ignore
   return { act, own, age: (turns - n) * TURN };
 }
 
@@ -52,9 +62,9 @@ export const isLitAt = (own: number, { streets }: Doings) =>
 export function rocketOf(own: number, age: number, x: number, y: number, radius = 0): Shot {
   return {
     ...{ id: own, x, y, age, rise: 1.5 },
-    radius: radius || 11 + 9 * sample(own, 0, 331),
-    kind: sample(own, 0, 332) < 0.5 ? 'peony' : 'chrysanthemum',
-    hues: HUES[Math.floor(sample(own, 0, 333) * HUES.length)]!,
+    radius: radius || 16 + 8 * sample(own, 0, 331),
+    kind: 'chrysanthemum',
+    hue: HUES[Math.floor(sample(own, 0, 333) * HUES.length)]!,
   };
 }
 /** When the rockets of a turn go up, s after it began, and how long one is seen. */
@@ -72,59 +82,41 @@ export function family({ stage, doings, frame, onto, called }: Scene, site: Site
   const joy = joyOf(midnight);
   const call = called(px, py);
   const mood: Mood = { loud: Math.min(1, 0.25 + streets + joy + call), jumps: joy > 0.5 || call > 0.3 }; // prettier-ignore
-  // The fire is nearer to the street than they are.
-  const off = shared ? 2.6 : 1.5;
-  const [fx, fy] = [x - Math.cos(away) * off, y - Math.sin(away) * off];
-  const table = act === 'table' && frame.night > 0.5;
-  if (table) fruitTable(stage, seed, x, y, along, 3.8);
-  if (lit) {
-    if (act === 'fountain') fountain(stage, own, fx, fy, shared ? 3.6 : 2.9, burning(age, 14));
-    else if (act === 'wheel') wheel(stage, own, fx, fy, 2.6, burning(age, 10));
-    else if (act === 'string') string(stage, own, fx, fy, along, age);
-  }
-  if (isGone(stage)) return;
   const sparkles = streets >= 0.05 && frame.night >= 0.4;
-  if (stage.wide > DOTS) return dots(stage, site, x, y, sparkles);
-  // A lamp at the gate: whoever is out can be told from the dark.
-  if (frame.night > 0.4) stage.glow(x, y, shared ? 8 : 6, 0xffd8a8, 0.42);
-  const count = shared ? 8 : 3 + (seed % 3);
-  const people = table
-    ? [...gathered(seed, 3, x, y, away, 1.9, 0.9), ...gathered(seed + 5, 2, x, y, away + Math.PI, 2, 0.7)] // prettier-ignore
-    : gathered(seed, count, fx, fy, away, shared ? 4.7 : 3.6, shared ? 1.25 : 1.05);
-  for (const one of people) member(stage, one, mood);
+  if (isGone(stage)) return;
+  if (stage.wide > DOTS) return dots(stage, own, x, y, sparkles && lit && act !== 'table');
+  // The fire is in their middle, on ground that is dark and empty round all of them.
+  const table = act === 'table' && frame.night > 0.5;
+  const out = Math.max(shared ? 5.6 : 5, stage.wide * 5);
+  blank(stage, x, y, out + 1.2 + stage.wide * 2);
+  if (table) fruitTable(stage, seed, x, y, along, 4.6);
+  if (lit) {
+    if (act === 'fountain') fountain(stage, own, x, y, 3.2, burning(age, TURN - 1));
+    else if (act === 'wheel') wheel(stage, own, x, y, 2.9, burning(age, TURN - 1));
+    else if (act === 'string') string(stage, own, x, y, along, age);
+  }
+  // Whoever is out can be told from the dark.
+  if (frame.night > 0.4) stage.glow(x, y, out + 4, 0xffd6a4, 0.85);
+  const people = gathered(seed, shared ? 6 : 4, x, y, away, out - 0.4, shared ? 1.7 : 1.45);
+  for (const [i, each] of people.entries()) member(stage, each, i, mood);
   if (call > 0) rings(stage, x, y, frame.time, call);
-  // Children draw circles of light, whatever else goes on.
-  if (!sparkles) return;
-  for (const { x: cx, y: cy, angle, own: mine, child } of people)
-    if (child && sample(mine, 0, 326) < 0.35 + streets * 0.5) {
-      const reach = 0.9 + stage.wide * 0.9;
-      sparkler(stage, mine, cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach);
-    }
+  // Where no fire burns, one of the children draws circles of light.
+  const child = people.find((each) => each.child);
+  const burns = lit && !table && (act === 'fountain' || act === 'wheel');
+  if (!sparkles || !child || burns) return;
+  const reach = 0.7 + stage.wide * 1.2;
+  sparkler(stage, child.own, child.x + Math.cos(child.angle) * reach, child.y + Math.sin(child.angle) * reach); // prettier-ignore
 }
 
-/** From farther up than this, m a character, each of them is one, and hardly moves. */
+/** From farther up than this, m a character, a family is its fire, and two who stand by it. */
 const DOTS = 2.4;
-const SHIRTS = [0xffffff, 0xe8604a, 0x5f9ae0, 0xf2d24a, 0x6fc07a, 0xf08fb0] as const;
-type Dot = { dx: number; dy: number; own: number; ink: Ink };
-const known = new WeakMap<Site, readonly Dot[]>();
-/** There are hundreds of them on the screen then, so where each stands is remembered. */
-function dots(stage: Stage, site: Site, x: number, y: number, sparkles: boolean) {
-  let all = known.get(site);
-  if (!all) {
-    const { seed, away, shared } = site;
-    all = gathered(seed, shared ? 5 : 3, 0, 0, away, 2.4, shared ? 1.6 : 1.2).map(
-      ({ x: dx, y: dy, own }) => ({ dx, dy, own, ink: dimmed(SHIRTS[own % SHIRTS.length]!, 0.12) }),
-    );
-    known.set(site, all);
-  }
-  for (const { dx, dy, ink } of all) {
-    const [col, row] = [Math.floor((x + dx) / stage.wide), Math.floor((y + dy) / stage.tall)];
-    // The ground is clear beside them, or they would be lost among roofs.
-    for (const by of [col - 1, col + 1]) if (stage.isFree(by, row)) stage.clear(by, row, On.land);
-    stage.set(col, row, 'o', ink, On.land | On.lit);
-  }
-  const { dx, dy, own } = all[0]!;
-  if (sparkles && own % 5 < 3) sparkler(stage, own, x + dx - stage.wide, y + dy);
+function dots(stage: Stage, own: number, x: number, y: number, lit: boolean) {
+  if (!lit) return;
+  blank(stage, x, y, stage.wide * 2.6);
+  gleam(stage, x, y, stage.wide * 2, 0xffb050, 0.5);
+  fountain(stage, 0, x, y, 1, 1);
+  one(stage, own, x - stage.wide * 2, y, 0, false);
+  one(stage, own + 5, x + stage.wide * 2, y, 0, false);
 }
 
 /** How long a string laid out in a street is, m. */
@@ -132,7 +124,7 @@ const STRING = 11;
 function string(stage: Stage, own: number, x: number, y: number, angle: number, age: number) {
   // Laid out first, then lit.
   const lit = age - 2;
-  if (lit > stringLasts(STRING)) return scraps(stage, own, x, y, angle, [STRING / 2 + 1, 1.8], 0.7);
+  if (lit > stringLasts(STRING)) return scraps(stage, own, x, y, angle, [STRING / 2 + 1, 1.8], 0.5);
   if (lit > 0) scraps(stage, own, x, y, angle, [STRING / 2 + 1, 1.8], 0.7 * Math.min(1, lit / 4));
   firecrackers(stage, own, x, y, angle, STRING, Math.max(0, lit));
 }

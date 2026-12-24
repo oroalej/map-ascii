@@ -4,14 +4,14 @@
  * with twelve round fruits for the twelve months to come.
  */
 import { noise } from '../../scenes/noise';
-import { bust, isGone, person } from '../../scenes/people';
 import { dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { one } from './people';
 import { gleam } from './sparks';
 
 /** How long they jump after midnight, s, and how many times a second. */
 export const JUMPS = 50;
 const HOPS = 1.7;
-const HORNS: readonly Ink[] = [0xffd23c, 0xff5a4c, 0x5cd0ff, 0xff7ac8, 0x7ae86a];
+const HORNS: readonly Ink[] = [0xffd23c, 0xff8a6c];
 
 /** Which way a cone opens on the screen that is blown toward an angle. */
 const coneOf = (angle: number) => {
@@ -75,20 +75,10 @@ export function torotot(
   if (wide > 1.3) return;
   const reach = 0.5 + Math.hypot(Math.cos(angle) * wide, Math.sin(angle) * tall);
   stage.mark(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, coneOf(angle), ink);
-  if (loud <= 0) return;
-  const rings = wide > 0.8 ? 1 : 2;
-  for (let n = 0; n < rings; n++) {
-    const out = (stage.time * 1.6 + n / 2 + own * 0.37) % 1;
-    ring(
-      stage,
-      x,
-      y,
-      reach + 0.7 + out * 2,
-      dimmed(mix(ink, 0xffffff, 0.3), 0.55 * out),
-      angle,
-      0.5,
-    );
-  }
+  // Farther up the sound of it would only be more dots.
+  if (loud <= 0 || wide > 0.6) return;
+  const out = (stage.time * 1.6 + own * 0.37) % 1;
+  ring(stage, x, y, reach + 0.7 + out * 2, dimmed(mix(ink, 0xffffff, 0.3), 0.55 * out), angle, 0.5); // prettier-ignore
 }
 
 /** Someone who beats a pot with a ladle: it flashes at each blow. */
@@ -132,25 +122,23 @@ export function gathered(
   });
 }
 
-/** One of them, on their feet or in the air. */
-export function member(stage: Stage, { x, y, angle, own, child }: Member, { loud, jumps }: Mood) {
-  if (isGone(stage) || !stage.sees(x, y, 4)) return;
-  const who = child ? 'child' : 'townsfolk';
-  if (jumps && (stage.time * HOPS + stage.dice(own, 471)) % 1 < 0.55) {
-    bust(stage, who, own, Math.floor(x / stage.wide), Math.floor(y / stage.tall), '\\/', On.land);
-    return;
-  }
-  // They shift from foot to foot, and turn to each other.
-  const turn = angle + 0.7 * (noise(stage.time * 0.25, own * 0.61, 5) - 0.5);
-  person(stage, who, own, x, y, turn, { stands: stage.beat(0.6, stage.dice(own, 472)) % 3, on: On.land }); // prettier-ignore
-  const has = stage.dice(own, 473);
-  if (has < 0.45) {
-    const blows = noise(stage.time * 0.45, own * 0.37, 6) < 0.2 + 0.25 * loud;
-    torotot(stage, own, x, y, turn, blows ? loud : 0);
-  } else if (has < 0.6 && loud > 0.35) pots(stage, own, x, y, turn);
+/** One of them, on their feet or in the air; the first has a horn, the second a pot. */
+export function member(
+  stage: Stage,
+  { x, y, angle, own, child }: Member,
+  i: number,
+  { loud, jumps }: Mood,
+) {
+  // prettier-ignore
+  const up = jumps && (stage.time * HOPS + 0.4 * stage.dice(own, 471)) % 1 < 0.55;
+  one(stage, own, x, y, angle, up, child);
+  if (up) return;
+  if (i === 0 && noise(stage.time * 0.45, own * 0.37, 6) < 0.3 + 0.3 * loud)
+    torotot(stage, own, x, y, angle, loud); // prettier-ignore
+  else if (i === 2 && loud > 0.6) pots(stage, own, x, y, angle);
 }
 
-const FRUITS: readonly Ink[] = [0xff9a30, 0x7ed04a, 0xffd84a, 0xd05ad0, 0xff5a48, 0xc8e86a];
+const FRUITS: readonly Ink[] = [0xf0a04c, 0xa8bc6c, 0xf0d060, 0xd8705c];
 /** A table of `length` by 1.3 m with twelve round fruits on it, and a lamp over it. */
 export function fruitTable(
   stage: Stage,

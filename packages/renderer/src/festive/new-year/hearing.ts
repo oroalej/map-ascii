@@ -5,14 +5,13 @@ import { tileToLngLat } from '../../raster/tile-space';
 import type { FestiveFrame, FestiveSound } from '../types';
 import type { Shot } from './bursts';
 import { doingsOf, type Doings } from './clock';
-import { rocketsOver } from './crowd';
 import { joyOf } from './family';
 import { groundOf, lngLatOf, placeOf } from './ground';
 import { sweptAt } from './morning';
 import type { Site } from './sites';
 import type { Sky } from './sky';
 import { stringLasts } from './sparks';
-import { isLitAt, isOut, rocketsOf, turnOf } from './street';
+import { isLitAt, isOut, turnOf } from './street';
 import type { Visitor } from './visitor';
 
 export type NewYearSound =
@@ -70,21 +69,17 @@ export class Hearing {
     if (doings.sky > 0.02) tell('new-year-booms', middle, { level: doings.sky });
     // The largest and nearest first.
     const loud = (shot: Shot) => (0.35 + (0.65 * shot.radius) / 135) / (1 + off(shot) / 250);
-    const shots = sky.shots(frame, doings.sky, ground, frame.zoom > 18 ? 1.5 : 3).filter(isFresh);
+    const shots = sky.heard(time);
     const gathers = (season?.revels?.gathers ?? []).map(({ at }) => {
       const [x, y] = placeOf(at);
       return { x, y };
     });
     const near = sites.filter((site) => off(site) < NEAR);
-    const rockets = [
-      ...near.flatMap((site) => rocketsOf(site, doings, time)),
-      ...rocketsOver(frame, doings.streets, ground.meters),
-      ...visitor.rockets(time),
-    ];
+    const rockets = shots.filter(({ radius }) => radius < 30);
     for (const shot of rockets)
       if (shot.age < FRESH && this.picks('rocket', shot.id, time))
         tell('new-year-rocket', shot, { id: shot.id, age: shot.age });
-    for (const shot of [...shots, ...rockets.filter(isFresh)].sort((a, b) => loud(b) - loud(a)))
+    for (const shot of shots.filter(isFresh).sort((a, b) => loud(b) - loud(a)))
       if (this.picks('burst', shot.id + 0x10000000, time))
         tell('new-year-burst', shot, { id: shot.id, age: shot.age - shot.rise, level: Math.min(1, 0.35 + shot.radius / 160) }); // prettier-ignore
 

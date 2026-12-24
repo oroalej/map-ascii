@@ -50,13 +50,12 @@ function twinkle(stage: Stage, own: number, x: number, y: number, color: Ink, po
 export const burning = (age: number, lasts: number) =>
   ease(0, 0.7, age) * (1 - ease(lasts - 1.4, lasts, age));
 
+/** Gold, but for one in four, which is silver. */
 const FLOWERS: readonly (readonly [Ink, Ink])[] = [
   [GOLD, EMBER],
   [GOLD, EMBER],
   [GOLD, EMBER],
   [0xe8f2ff, 0x86a4e8],
-  [0xffb040, 0xff4a48],
-  [0xb8ff8a, 0x38c060],
 ];
 /**
  * Every character of a round patch of ground `radius` m wide each way, with how far out it is, 0-1,
@@ -89,20 +88,23 @@ function pool(
   color: Ink,
   power: number,
 ) {
-  gleam(stage, x, y, radius * 4, color, 0.8 * power * flicker(stage, own));
+  gleam(stage, x, y, radius * 3.2, color, 0.7 * power * flicker(stage, own));
   if (stage.wide > DOT) return;
   const turn = stage.beat(3, stage.dice(own, 405)) & 63;
   patch(stage, x, y, radius * 1.9, (col, row, out) => {
     if (out < 0.5 || stage.taken(col, row)) return;
-    if (stage.grain(col, row, 460 + turn) < 0.3 * (1 - out) * power)
+    if (stage.grain(col, row, 460 + turn) < 0.1 * (1 - out) * power)
       stage.set(col, row, out < 0.7 ? "'" : '.', dimmed(color, 0.25 + 0.4 * out), On.lit);
   });
 }
 
-/** How far apart sparks are on their way out, m, and how fast they go, m/s. */
-const GAP = 0.8,
-  FLIES = 3.4;
-/** A cone on the ground that throws sparks: seen from above a flower of them, which breathes. */
+/** How fast sparks run outward, m/s, and how far apart those of one ray are, characters. */
+const FLIES = 4.2,
+  GAP = 3;
+/**
+ * A cone on the ground that throws sparks: from above a white heart with even rays round it, which
+ * run outward and breathe all together, so that it is one thing and not a scatter.
+ */
 export function fountain(
   stage: Stage,
   own: number,
@@ -115,29 +117,33 @@ export function fountain(
   const [ink, edge] = FLOWERS[own % FLOWERS.length]!;
   pool(stage, own, x, y, radius, 0xffa648, power);
   if (stage.wide > DOT) return twinkle(stage, own, x, y, ink, power);
-  const far = radius * (0.4 + 0.6 * power) * (0.84 + 0.32 * noise(stage.time * 1.7, 9, own & 63));
-  // As many ways out as there is room for at its edge.
-  const ways = Math.round(clamp((TURN * far) / (stage.wide * 1.7), 7, 22));
-  const gap = Math.max(GAP, stage.wide * 1.1);
-  patch(stage, x, y, far, (col, row, out, angle) => {
-    const way = Math.floor(angle * ways);
-    const n = Math.floor((out * far - stage.time * FLIES) / gap + stage.dice(way + own, 402) * 9);
-    const spark = stage.dice((own + way * 41 + n * 7) & 0xffff, 403);
-    // Full in the middle, and torn at the edge.
-    if (spark > 1.25 - out * 0.85) return;
-    const glyph = out < 0.24 ? '#' : out < 0.55 ? '*' : out < 0.82 ? '+' : "'";
-    stage.set(col, row, glyph, mix(out < 0.24 ? HOT : ink, edge, clamp(out * 1.2 - 0.35 + 0.3 * spark)), On.lit); // prettier-ignore
-  });
+  const { wide, tall, time } = stage;
+  const far = radius * (0.4 + 0.6 * power) * (0.9 + 0.2 * noise(time * 1.7, 9, own & 63));
+  const across = far / wide;
+  const ways = across < 5 ? 8 : across < 9 ? 12 : 16;
+  for (let way = 0; way < ways; way++) {
+    const angle = (way / ways) * TURN;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const step = 1 / Math.max(Math.abs(cos) / wide, Math.abs(sin) / tall);
+    for (let n = 1; n * step < far + 0.3 * wide; n++) {
+      const out = Math.min(1, (n * step) / far);
+      // Every other ray is half a step behind.
+      const run = (n - (time * FLIES) / wide / 2 + (way & 1) * (GAP / 2)) % GAP;
+      const gap = (run + GAP) % GAP < 1;
+      if (gap && out > 0.35) continue;
+      const glyph = out < 0.4 ? '*' : out < 0.75 ? '+' : "'";
+      stage.mark(x + cos * n * step, y + sin * n * step, glyph, mix(out < 0.4 ? HOT : ink, edge, clamp(out * 0.9 - 0.2)), On.lit); // prettier-ignore
+    }
+  }
+  if (wide < 0.9) for (const by of [-1, 1]) stage.mark(x + by * wide, y, '#', HOT, On.lit);
   stage.mark(x, y, '@', HOT, On.lit);
 }
 
 /** How often it goes round, a second. */
 const SPINS = 0.55;
 const WHEELS: readonly (readonly [Ink, Ink])[] = [
-  [0xff62c4, 0xffe07a],
-  [0x62f0a0, 0xfff4c0],
-  [0xff8038, 0xffd860],
-  [0x6ab8ff, 0xffffff],
+  [0xffb84a, 0xfff2c8],
+  [0xff8068, 0xffe0a0],
 ];
 /** A trumpillo: it spins on the ground, and its sparks wind out of it in arms. */
 export function wheel(

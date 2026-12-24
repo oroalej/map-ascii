@@ -27,6 +27,8 @@ const EVERY = [10, 6.5] as const;
 /** The end of the count, and when one after another greets the others, s after midnight. */
 const COUNT = -3.4;
 const GREETINGS = [0.2, 1.3, 2.6, 5.4, 8, 11.5] as const;
+/** So near midnight, s, what others have to say waits (../bubbles.ts). */
+const OURS = 75;
 /** For so long after midnight they sit down to eat, s. */
 const MEAL = 3600;
 
@@ -47,7 +49,7 @@ export function talk(
   const { time, night } = frame;
   const ground = groundOf(frame);
   const out: FestiveBubble[] = [];
-  const say = (id: string, at: LngLat, said: Said) => out.push({ id: `new-year/${id}`, at, ...said }); // prettier-ignore
+  const say = (id: string, at: LngLat, said: Said, first = false) => out.push({ id: `new-year/${id}`, at, first, ...said }); // prettier-ignore
   const here = speakers(frame, doings, sites, ground);
   const atPlace = (one: Speaker) => lngLatOf(one, frame, ground);
   const dark = night > 0.5 && doings.streets > 0.05;
@@ -67,20 +69,20 @@ export function talk(
   const { midnight } = doings;
   if (midnight >= COUNT && midnight < 0) {
     const one = pick(here, 700);
-    if (one) say('count', atPlace(one), { topic: 'midnight', turn: 0 });
+    if (one) say('count', atPlace(one), { topic: 'midnight', turn: 0 }, true);
   }
   for (const [n, from] of GREETINGS.entries()) {
     if (midnight < from || midnight >= from + UP) continue;
     const one = pick(here, 710 + n);
-    if (one) say(`greeting/${n}`, atPlace(one), n % 3 === 2 ? { mood: 'party' } : { topic: 'midnight', turn: 1 }); // prettier-ignore
+    if (one) say(`greeting/${n}`, atPlace(one), n % 3 === 2 ? { mood: 'party' } : { topic: 'midnight', turn: 1 }, true); // prettier-ignore
   }
   // Everybody waits for the count, and has their say after it.
-  if (midnight > COUNT - UP && midnight < GREETINGS[5] + UP) return out;
+  if (midnight >= COUNT && midnight < GREETINGS[5] + UP) return out;
 
   const every = EVERY[doings.streets > 0.6 ? 1 : 0];
   const n = Math.floor(time / every);
   const one = time - n * every < UP && pick(here, n);
-  if (one) say(`${every}/${n}`, atPlace(one), saying(one, n, n * every, doings, dark));
+  if (one) say(`${every}/${n}`, atPlace(one), saying(one, n, n * every, doings, dark), Math.abs(midnight) < OURS); // prettier-ignore
   return out;
 }
 
@@ -102,7 +104,7 @@ function saying(
   const { act, own } = turnOf(site, began);
   if (act === 'table') return midnight > 0 && midnight < MEAL && n % 2 ? { topic: 'midnight', turn: 2 } : { mood: 'feast' }; // prettier-ignore
   if (sample(seed, n, 371) < 0.5) return line;
-  if (act !== 'horns' && !isLitAt(own, doings)) return { mood: 'festive' };
+  if (!isLitAt(own, doings)) return { mood: 'festive' };
   return { mood: FEELS[act] };
 }
 

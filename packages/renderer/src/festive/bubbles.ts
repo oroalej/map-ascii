@@ -9,6 +9,8 @@ export type FestiveBubble = {
   /** Its own for as long as it shows: another line has another. */
   id: string;
   at: LngLat;
+  /** While there is one of these, the others wait: all of a town counts the last seconds. */
+  first?: boolean;
 } & ({ topic: BubbleTopic; turn: number } | { mood: EmojiMood });
 
 /** The same, as it goes to the app: over a place, with a line's `exchangeId` or a mood. */
@@ -38,7 +40,8 @@ export function tellBubbles(
   [west, south, east, north]: readonly [number, number, number, number],
 ): ToldBubble[] {
   const out: ToldBubble[] = [];
-  for (const bubble of bubbles) {
+  const first = bubbles.filter((bubble) => bubble.first);
+  for (const bubble of first.length ? first : bubbles) {
     const { id, at } = bubble;
     if (at[0] < west || at[0] > east || at[1] < south || at[1] > north) continue;
     if ('mood' in bubble) out.push({ id, at, mood: bubble.mood });

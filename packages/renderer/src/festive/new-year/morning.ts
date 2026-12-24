@@ -15,7 +15,7 @@ const LITTERED = 0.7;
 /** How long the sweeping of one place takes, of the whole morning. */
 const SWEEPS = 0.24;
 /** How many have a stall by day: more where people meet. */
-const STALLS = [0.08, 0.24] as const;
+const STALLS = [0.14, 0.4] as const;
 
 /** From farther up than this, m a character, paper is only a trace of red. */
 const FAR = 2.6;
@@ -28,8 +28,8 @@ export const isStall = ({ seed, plaza }: Site) => sample(seed, 0, 343) < STALLS[
 
 /** What the night left at a place, and whoever sweeps there. */
 export function litter({ stage, frame, doings, onto }: Scene, site: Site) {
-  // By night, from farther up, all of it is dark.
-  if (!littered(site) || (stage.wide > FAR && frame.night > 0.5)) return;
+  // By night one sees what burns, not what is left of it.
+  if (!littered(site) || frame.night > 0.5) return;
   const { x: px, y: py, along, away, seed, shared } = site;
   const [x, y] = onto(px, py);
   const [long, broad] = shared ? [8.5, 3.8] : [5 + (seed % 3), 2.8];
@@ -53,9 +53,16 @@ export function litterOf(
 ) {
   // prettier-ignore
   const { scraps: dense, swept } = doings;
-  if (dense <= 0 || swept >= 1 || stage.wide > FAR || !stage.sees(x, y, radius)) return;
+  if (
+    dense <= 0 ||
+    swept >= 1 ||
+    frame.night > 0.5 ||
+    stage.wide > FAR ||
+    !stage.sees(x, y, radius)
+  )
+    return;
   const [long, broad] = [radius * 0.8, radius * 0.62];
-  scraps(stage, own, x, y, 0, [long, broad], dense * (frame.night > 0.5 ? 0.5 : 0.9), swept);
+  scraps(stage, own, x, y, 0, [long, broad], dense * 0.9, swept);
   if (swept <= 0) return;
   for (const n of [0, 1, 2])
     sweeper(stage, own * 3 + n, x, y + (n - 1) * broad * 0.55, 0, long * (2 * swept - 1), 1.6);
@@ -74,7 +81,7 @@ function trace(
   for (let n = 0; n < 3; n++) {
     if (sample(own, n, 346) > dense) continue;
     const at = (n - 1) * Math.min(long, stage.wide);
-    stage.mark(x + Math.cos(angle) * at, y + Math.sin(angle) * at, n % 2 ? '"' : ',', n % 2 ? 0xe8443c : 0xc22c30, On.land); // prettier-ignore
+    stage.mark(x + Math.cos(angle) * at, y + Math.sin(angle) * at, n % 2 ? '"' : ',', n % 2 ? 0xc8524a : 0x9c3c3a, On.land); // prettier-ignore
   }
 }
 
@@ -98,7 +105,7 @@ function sweeper(
   const heap = 1.1 + wide * 0.4;
   for (let n = 0; n < 9; n++) {
     const [u, v] = [heap + 1.1 + 0.9 * sample(own, n, 344), 1.7 * (sample(own, n, 345) - 0.5)];
-    stage.mark(sx + cos * u - sin * v, sy + sin * u + cos * v, '%;*'[n % 3]!, n % 2 ? 0xe8443c : 0xf08a78, On.land); // prettier-ignore
+    stage.mark(sx + cos * u - sin * v, sy + sin * u + cos * v, '%;*'[n % 3]!, n % 2 ? 0xc8524a : 0xd08a7c, On.land); // prettier-ignore
   }
   if (wide <= 1.3) {
     // A broom of ribs, in strokes.
@@ -114,14 +121,14 @@ function sweeper(
 }
 
 const AWNINGS: readonly (readonly [Ink, Ink])[] = [
-  [0xf05048, 0xf4f0e4],
-  [0x4a9cf0, 0xf4f0e4],
-  [0xf2c838, 0xf4f0e4],
-  [0x4cc070, 0xf4f0e4],
+  [0xd06a5c, 0xe8e2d4],
+  [0x7f9cc4, 0xe8e2d4],
+  [0xd8b45c, 0xe8e2d4],
+  [0xd06a5c, 0xe8e2d4],
 ];
 type Stand = Pick<Site, 'x' | 'y' | 'along' | 'away' | 'seed'>;
-const FRUITS: readonly Ink[] = [0xff9a30, 0x7ed04a, 0xffd84a, 0xff5a48];
-const HORNS: readonly Ink[] = [0xffd23c, 0xff5a4c, 0x5cd0ff, 0xff7ac8];
+const FRUITS: readonly Ink[] = [0xe8a04c, 0xa8bc6c, 0xe8c860];
+const HORNS: readonly Ink[] = [0xffd23c, 0xff8a6c];
 /** A stall: an awning in stripes, and before it a table with round fruits on it and paper horns. */
 export function stall({ stage, onto }: Scene, { x: px, y: py, along, away, seed }: Stand) {
   const [x, y] = onto(px, py);

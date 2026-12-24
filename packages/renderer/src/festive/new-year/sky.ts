@@ -1,15 +1,15 @@
 /**
- * The fireworks over a city, in turns that go by the ground and the time alone: a view that is moved
- * finds the same ones in the air, and the farther off it is the more of them. Only over homes
- * (`FestiveFrame.homes`), as many as the hour has (clock.ts).
+ * The fireworks over a city. Where and when one could go up is by the ground and the time alone, only
+ * over homes (`FestiveFrame.homes`), as many as the hour has (clock.ts); of those a few are let in, each
+ * where there is room for all of it.
  */
 import type { FireworkVariant } from '@atlas/shared';
 import { cellHash } from '../../glyphs/select';
 import { random, sample } from '../../life/random';
-import { ease, type Stage } from '../../scenes/stage';
+import type { Stage } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
-import { burst, haze, HUES, isLit, shineOf, SMOKE, type Shot } from './bursts';
-import type { Ground } from './ground';
+import { burst, haze, HUES, isLit, shadeOf, shineOf, SMOKE, type Shot } from './bursts';
+import { placeOf, type Ground } from './ground';
 import type { Light } from './wash';
 
 type Size = {
@@ -17,29 +17,43 @@ type Size = {
   apart: number;
   places: number;
   every: number;
-  /** Close by there are more of them, or the screen would be empty between two. */
-  more?: number;
-  /** From the smallest to the largest: how far their sparks fly, m; most of them are small. */
+  /** From the smallest to the largest: how far their sparks fly, m. */
   radius: readonly [number, number];
-  /** Not from farther up than this, m a character: they would be dots among the lights of houses. */
+  /** From how near to how far up they are seen, m a character. */
+  from: number;
   to: number;
-  smokes?: true;
   tag: number;
 };
+/**
+ * The large ones are for whoever looks from afar; the nearer one is, the smaller, or none would fit.
+ * There are many more than are let in, so that the sky is never empty for long.
+ */
 const SIZES: readonly Size[] = [
-  { apart: 340, places: 4, every: 9, radius: [55, 135], to: Infinity, smokes: true, tag: 1 },
-  { apart: 190, places: 2, more: 12, every: 7.5, radius: [18, 34], to: 9, tag: 2 },
-  { apart: 80, places: 2, more: 3, every: 6.5, radius: [8, 16], to: 3, tag: 3 },
+  { apart: 340, places: 7, every: 7, radius: [80, 140], from: 2.4, to: Infinity, tag: 1 },
+  { apart: 200, places: 5, every: 7, radius: [36, 58], from: 1.4, to: 2.4, tag: 2 },
+  { apart: 110, places: 4, every: 7, radius: [17, 27], from: 0, to: 1.4, tag: 3 },
 ];
-/** Which is nearer than so many m a character. */
-const CLOSE = 2.2;
+/** Nearer than this one stands among people: one of them is up, the others are but light on the roofs. */
+const AMONG = 1.4,
+  NEAR = 2.4;
+/** From so far up, m a character, only those are seen that are at least so large, m. */
+const AFAR = 9,
+  LARGE = 110;
+/** How many are up at once: so many, and one more for so many characters of the view. */
+const FEW = 4,
+  ONE_MORE = 26000,
+  HIDDEN = 2;
 /** How large one is that leaves smoke, m. */
-const SMOKES = 78;
-/** The longest that sparks fly, with their climb, s. */
-const FLIES = 6.4;
+const SMOKES = 100;
+/** How far apart they stay, in how far both their sparks fly, and in the room each has of the view. */
+const CLEAR = 1.12,
+  SPREAD = 0.55;
 /** How far their light reaches, in how far they fly themselves, and how strong it is. */
-const SHINES = 2.1,
-  STRONG = 0.95;
+const SHINES = 2.2,
+  STRONG = 1.25;
+/** One is let in until so long after it was fired, s; into a view that has just been moved, a while longer. */
+const SOON = 0.7,
+  LATE = 2;
 /** Whoever chooses a home may choose any. */
 const NOBODY: ReadonlySet<number> = new Set();
 /** Places over homes that are remembered. */
@@ -49,49 +63,127 @@ export class Sky {
   /** Where each goes off, or that there is no home there. */
   private spots = new Map<number, readonly [number, number] | undefined>();
   private homes: FestiveFrame['homes'];
+  /** Those that are up, or only light, by their number: whoever is let in stays until it is over. */
+  private up = new Map<number, Shot>();
+  private refused = new Set<number>();
+  private view = '';
+  private time = 0;
 
-  /** What is in the air, or has left smoke there: the oldest first. */
-  shots(frame: FestiveFrame, level: number, ground: Ground, wide: number): Shot[] {
-    const { homes, season } = frame;
+  /**
+   * What is in the air: a few at a time, each on its own, so that every one of them can be seen whole.
+   * `more` go up from the streets, and take their turn first; `own` are a visitor's, and always do.
+   */
+  shots(
+    frame: FestiveFrame,
+    level: number,
+    ground: Ground,
+    stage: Pick<Stage, 'wide' | 'cols' | 'rows'>,
+    more: readonly Shot[] = [],
+    own: readonly Shot[] = [],
+  ): Shot[] {
+    const { homes, season, time } = frame;
+    const { wide, cols, rows } = stage;
     const variants = season?.fireworks?.variants;
-    if (!variants?.length || level <= 0) return [];
     if (this.homes !== homes || this.spots.size > KNOWN) this.spots.clear();
     this.homes = homes;
-    const out: Shot[] = [];
-    for (const size of SIZES) if (wide <= size.to) this.gather(out, size, frame, level, ground, variants, wide < CLOSE); // prettier-ignore
-    return out.sort((a, b) => b.age - a.age);
+    const view = [ground.left, ground.top, wide, cols].join();
+    // It is another view, or time was turned: whatever is under way there is let in.
+    const fresh = view !== this.view || time < this.time || time - this.time > 1;
+    if (wide > 0 && this.view && fresh) for (const [id, shot] of this.up) if (time < this.time || !sized(shot, wide)) this.up.delete(id); // prettier-ignore
+    if (fresh) this.refused.clear();
+    const gone = time - this.time;
+    this.view = view;
+    this.time = time;
+    for (const [id, shot] of this.up) {
+      shot.age += gone;
+      if (!isLit(shot) && shot.age > shot.rise + SMOKE[0] + SMOKE[1]) this.up.delete(id);
+    }
+    for (const shot of own) this.up.set(shot.id, { ...shot });
+
+    if (level <= 0 || !variants?.length) return [...this.up.values()];
+    const most = Math.max(1, Math.round(Math.sqrt(level) * (wide < AMONG ? 1 : wide < NEAR ? 2 : FEW + (cols * rows) / ONE_MORE))); // prettier-ignore
+    const waiting: Shot[] = [];
+    for (const size of SIZES) if (wide >= size.from && wide < size.to) this.gather(waiting, wide > AFAR ? { ...size, radius: [LARGE, size.radius[1]] } : size, frame, level, ground, variants); // prettier-ignore
+    // By chance, or the first in line would always be those at the top of the view.
+    waiting.sort((one, other) => one.id - other.id);
+    waiting.unshift(...more);
+    const crowds = wide < AMONG ? (season?.revels?.gathers ?? []).map(({ at, radius_m }) => ({ at: placeOf(at), radius_m })) : []; // prettier-ignore
+    for (const shot of waiting) {
+      // Up close none hides a crowd.
+      const over = crowds.some(({ at: [x, y], radius_m }) => Math.hypot(x - shot.x, y - shot.y) * ground.meters < radius_m + shot.radius); // prettier-ignore
+      this.let(shot, ground, over ? 0 : most, wide < AMONG, fresh ? LATE : SOON);
+    }
+    return [...this.up.values()];
+  }
+
+  /** Lets one in if there is room for all of it. */
+  private let(
+    shot: Shot,
+    { left, top, right, bottom, meters }: Ground,
+    most: number,
+    among: boolean,
+    soon: number,
+  ) {
+    const { id, x, y, radius, age } = shot;
+    if (age > soon || this.up.has(id) || this.refused.has(id)) return;
+    if (this.refused.size > KNOWN) this.refused.clear();
+    this.refused.add(id);
+    // Most of it is on the screen.
+    const inside = (0.55 * radius) / meters;
+    const seen = x > left + inside && x < right - inside && y > top + inside && y < bottom - inside;
+    const room = SPREAD * Math.sqrt(((right - left) * (bottom - top)) / Math.max(1, most)) * meters;
+    let [others, lights] = [0, 0];
+    let free = seen;
+    for (const other of this.up.values()) {
+      if (!isLit(other)) continue;
+      if (other.hidden) {
+        lights++;
+        continue;
+      }
+      others++;
+      if (Math.hypot(other.x - x, other.y - y) * meters < Math.max(room, (other.radius + radius) * CLEAR)) free = false; // prettier-ignore
+    }
+    if (free && others < most) this.up.set(id, { ...shot });
+    else if (among && lights < HIDDEN && radius > SIZES[2]!.radius[0]) this.up.set(id, { ...shot, radius: radius * 2.2, hidden: true }); // prettier-ignore
+  }
+
+  /** Those that are up, as old as they are by now, for whoever hears them; none if nobody looks. */
+  heard(time: number): Shot[] {
+    const since = time - this.time;
+    if (since < 0 || since > 1) return [];
+    return [...this.up.values()].map((shot) => ({ ...shot, age: shot.age + since }));
+  }
+
+  clear() {
+    this.up.clear();
+    this.refused.clear();
   }
 
   private gather(
     out: Shot[],
-    { apart, places, more = places, every, radius: [least, most], smokes, tag }: Size,
+    { apart, places, every, radius: [least, most], tag }: Size,
     { time, homes }: FestiveFrame,
     level: number,
     { left, top, right, bottom, meters }: Ground,
     variants: readonly FireworkVariant[],
-    close: boolean,
   ) {
     const cell = apart / meters;
-    const reach = (most * SHINES) / meters;
-    const lasts = smokes ? SMOKE[0] + SMOKE[1] + 2 : FLIES;
-    for (let row = Math.floor((top - reach) / cell); row <= (bottom + reach) / cell; row++)
-      for (let col = Math.floor((left - reach) / cell); col <= (right + reach) / cell; col++)
-        for (let place = 0; place < (close ? more : places); place++) {
+    for (let row = Math.floor(top / cell); row <= bottom / cell; row++)
+      for (let col = Math.floor(left / cell); col <= right / cell; col++)
+        for (let place = 0; place < places; place++) {
           const own = cellHash(col * 16 + place, row * 8 + tag) & 0xfffffff;
           const turns = time / every + sample(own, 0, 301);
-          for (let n = Math.floor(turns); (turns - n) * every < lasts + every; n--) {
-            const id = cellHash(own, n) & 0xfffffff;
-            // No two come evenly one after the other.
-            const age = (turns - n - 0.8 * sample(id, 0, 302)) * every;
-            if (age < 0 || age > lasts || sample(id, 0, 303) >= level) continue;
-            const radius = least + (most - least) * sample(id, 0, 304) ** 1.3;
-            const rise = 0.9 + radius * 0.008;
-            const at = this.spotOf(id, homes, col * cell, row * cell, cell);
-            if (!at) continue;
-            const kind = variants[Math.floor(sample(id, 0, 305) * variants.length)]!;
-            const hues = HUES[Math.floor(sample(id, 0, 306) * HUES.length)]!;
-            out.push({ id, x: at[0], y: at[1], radius, kind, hues, age, rise });
-          }
+          const n = Math.floor(turns);
+          const id = cellHash(own, n) & 0xfffffff;
+          const age = (turns - n) * every;
+          if (age > LATE || this.up.has(id) || this.refused.has(id)) continue;
+          if (sample(id, 0, 303) >= Math.sqrt(level)) continue;
+          const at = this.spotOf(id, homes, col * cell, row * cell, cell);
+          if (!at) continue;
+          const radius = least + (most - least) * sample(id, 0, 304);
+          const kind = variants[Math.floor(sample(id, 0, 305) * variants.length)]!;
+          const hue = kind === 'willow' ? HUES[0]! : HUES[Math.floor(sample(id, 0, 306) * HUES.length)]!; // prettier-ignore
+          out.push({ id, x: at[0], y: at[1], radius, kind, hue, age, rise: 0.8 + radius * 0.006 });
         }
   }
 
@@ -111,20 +203,22 @@ export class Sky {
   }
 }
 
+/** Whether one belongs to the view from as far up. */
+const sized = ({ radius }: Shot, wide: number) => radius > wide * 6 && radius < wide * 60;
+
 /** One in the air, where it is on the stage. */
 export type Flying = { shot: Shot; x: number; y: number };
 
-/** The light of all of them on everything round them. */
+/** The light of all of them on everything round them, and the dark behind those that are seen. */
 export const lightsOf = (stage: Stage, flying: readonly Flying[]): Light[] =>
   flying.flatMap(({ shot, x, y }) => {
-    const strong = stage.wide > CLOSE ? STRONG * 1.35 : STRONG;
-    const { radius, kind, hues } = shot;
-    const shine = shineOf(shot);
-    // From far up it is no larger than the flower itself; close by it goes down every street.
-    const reach = Math.max(radius * SHINES, stage.wide * 6);
-    if (shine <= 0 || !stage.sees(x, y, reach)) return [];
-    const color = kind === 'willow' ? 0xffb050 : hues[0];
-    return [{ x, y, radius, reach, color, strength: strong * shine * ease(2, 34, radius) }];
+    const { radius, hue, hidden } = shot;
+    const [shine, dark] = [shineOf(shot), shadeOf(shot)];
+    const reach = radius * SHINES;
+    if ((shine <= 0 && dark <= 0) || !stage.sees(x, y, reach)) return [];
+    // Down among people the ground is still to be seen through it.
+    const shade = hidden ? 0 : dark * (stage.wide < AMONG ? 0.55 : 0.88);
+    return [{ x, y, radius, reach, color: hue, strength: STRONG * shine, shade }];
   });
 
 /** Draws them over everything, and their smoke where there is nothing else. */
@@ -136,9 +230,7 @@ export function drawFlying(
   const wind = [dir[0] * strength, dir[1] * strength] as const;
   stage.aloft = true;
   for (const { shot, x, y } of flying)
-    if (isLit(shot) && stage.sees(x, y, shot.radius * 1.1)) burst(stage, shot, x, y, wind);
-  // From far up the smoke of the largest is enough.
-  const least = stage.wide > 4 ? SMOKES * 1.25 : SMOKES;
-  for (const { shot, x, y } of flying) if (shot.radius >= least) haze(stage, shot, x, y, wind);
+    if (!shot.hidden && isLit(shot) && stage.sees(x, y, shot.radius * 1.1)) burst(stage, shot, x, y, wind); // prettier-ignore
+  if (stage.wide > NEAR) for (const { shot, x, y } of flying) if (shot.radius > SMOKES) haze(stage, shot, x, y, wind); // prettier-ignore
   stage.aloft = false;
 }

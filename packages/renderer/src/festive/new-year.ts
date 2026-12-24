@@ -4,7 +4,7 @@ import { isResidentialBuilding } from '../fireworks-sites';
 import type { LifeTile } from '../life/simulate';
 import { EXTENT, tileToLngLat } from '../raster/tile-space';
 import { doingsOf } from './new-year/clock';
-import { crowds, isAmong, rocketsOver } from './new-year/crowd';
+import { crowds, isAmong, isInWay, rocketsOver } from './new-year/crowd';
 import { Hearing } from './new-year/hearing';
 import { groundOf, ontoStage, placeOf, type Ground } from './new-year/ground';
 import { isStall, litter, stall } from './new-year/morning';
@@ -29,7 +29,7 @@ const MEANT = 5,
 /** How far off the screen a place still shows something on it, m. */
 const PAST = 40;
 /** How much darker the map is under a sky full of fireworks. */
-const DIMS = 0.5;
+const DIMS = 0.42;
 /** From where on one can tell them. */
 const CLOSE = { fires: 15.6, horns: 18.6, fruits: 17.5 } as const;
 /** What share of the time goes to looking for more of them, and how long a picture may at most, ms. */
@@ -46,7 +46,7 @@ export function newYear(): Festivity {
   let looked = 0;
 
   /** The places in view; those of tiles that have just come are found over the next few pictures. */
-  const gather = ({ tiles }: FestiveFrame, { left, top, right, bottom, meters }: Ground) => {
+  const gather = (frame: FestiveFrame, { left, top, right, bottom, meters }: Ground) => {
     const past = PAST / meters;
     // Where pictures are few, each looks for longer.
     const now = performance.now();
@@ -57,14 +57,14 @@ export function newYear(): Festivity {
       const [x, y] = placeOf(tileToLngLat(tile, { x: EXTENT / 2, y: EXTENT / 2 }));
       return Math.hypot(x - (left + right) / 2, y - (top + bottom) / 2);
     };
-    const all = [...tiles].sort((a, b) => off(a) - off(b)).map((tile) => sitesOf(tile, late));
+    const all = [...frame.tiles].sort((a, b) => off(a) - off(b)).map((tile) => sitesOf(tile, late));
     // A view that holds still has the same ones.
     const view = [left, top, right, bottom, ...all.map(({ length }) => length)].join();
     if (view === viewed) return near;
     viewed = view;
     near = all.flatMap((sites) =>
       sites.filter(
-        ({ x, y }) => x > left - past && x < right + past && y > top - past && y < bottom + past,
+        ({ x, y }) => x > left - past && x < right + past && y > top - past && y < bottom + past && !isInWay([x, y], frame, meters), // prettier-ignore
       ),
     );
     return near;
@@ -97,12 +97,9 @@ export function newYear(): Festivity {
       const onto = ontoStage(stage, frame, ground);
       const called = visitor.called(frame, ground.meters);
       const sites = stage.wide < STREETS_TO ? gather(frame, ground) : [];
-      const shots = sky.shots(frame, doings.sky, ground, stage.wide);
-      if (stage.wide < ROCKETS_TO) {
-        for (const site of sites) shots.push(...rocketsOf(site, doings, frame.time));
-        shots.push(...rocketsOver(frame, doings.streets, ground.meters));
-      }
-      shots.push(...visitor.rockets(frame.time));
+      const { time } = frame;
+      const rockets = stage.wide < ROCKETS_TO ? [...rocketsOver(frame, doings.streets, ground.meters), ...sites.flatMap((site) => rocketsOf(site, doings, time))] : []; // prettier-ignore
+      const shots = sky.shots(frame, doings.sky, ground, stage, rockets, visitor.rockets(time));
       const flying = shots.map((shot) => {
         const [x, y] = onto(shot.x, shot.y);
         return { shot, x, y };
@@ -152,7 +149,10 @@ export function newYear(): Festivity {
       if (zoom >= CLOSE.fruits && doings.swept > 0 && doings.swept < 1) seen.push('new-year-sweepers'); // prettier-ignore
       return near.length || gathers ? seen : [];
     },
-    clear: () => visitor.clear(),
+    clear() {
+      visitor.clear();
+      sky.clear();
+    },
   };
 }
 
