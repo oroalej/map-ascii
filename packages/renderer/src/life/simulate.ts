@@ -14816,6 +14816,8 @@ export class LifeWorld {
       const ownVisit = life.scenes.visits.get(m);
       if (ownVisit && ownVisit.state !== 'approach' && ownVisit.state !== 'return') return;
       if (otherLife.scenes.held(other) || life.scenes.held(m)) return;
+      // At its scene an ambulance stays where it is, and whoever can't get past it goes elsewhere.
+      if (emergencyParked(other) || emergencyParked(m)) return;
       // Nobody gets into a junction before whoever is in it has left. One that waits for that
       // junction in the way of that would wait for good, so it backs up. So does one that waits for
       // the one beside it to go round a bend first, whose tail swings into it.

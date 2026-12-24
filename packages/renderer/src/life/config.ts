@@ -315,6 +315,8 @@ export const MEET = {
   each: 8,
   /** After so long in each other's way elsewhere, as at a corner, one of two backs up. */
   impasse: 3,
+  /** Someone who overtakes and stands nose to nose with whoever comes backs up after so long. */
+  nose: 1.5,
   /** Headings with less than this in common go across each other, or against. */
   across: 0.5,
   /** Who can't back up asks again so soon, gives up after so long, and tries again so late. */
