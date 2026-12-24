@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { drawGround, linkDrawings } from './drawings';
+import { drawGround, drawMoving, linkDrawings } from './drawings';
 import type { DrawingFrame } from './drawings/frame';
 import type { CellTargets, GL } from './gpu';
 import type { Programs } from './gpu-context';
@@ -76,4 +76,31 @@ it('lays the fog over what grows in the fields, and under roofs and all that sta
   ];
   expect(drawn(0.6)).toEqual([...below, 'ascii-fog', ...above]);
   expect(drawn(0)).toEqual([...below, ...above]);
+});
+
+it('asks for the headlights after whoever moves, and only while one shines', () => {
+  const asks = (over: object) => {
+    const names: string[] = [];
+    vi.mocked(optionalProgram).mockImplementation((_gl, _programs, name) => {
+      names.push(name);
+      return undefined;
+    });
+    const agents = [{ kind: 'vehicle', vehicle: 'car', lng: 0, lat: 0, flap: 0 }];
+    const frame = {
+      agents,
+      beams: true,
+      view: { camera: camera(19), cellDev: { w: 8, h: 8 }, width: 800, height: 400 },
+      grid: { shiftX: 0, shiftY: 0 },
+      placement: { toCell: () => [9, 9] },
+      metersPerPx: 0.125,
+      daylight: 0,
+      weather: { rain: 0, wind: null },
+      ...over,
+    };
+    drawMoving(gl, {} as Programs, {} as CellTargets, frame as unknown as DrawingFrame);
+    return names;
+  };
+  expect(asks({})).toEqual(['agents', 'headlights', 'headlit']);
+  expect(asks({ daylight: 1 })).toEqual(['agents']);
+  expect(asks({ agents: [] })).toEqual(['agents']);
 });

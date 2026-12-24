@@ -9,6 +9,7 @@
 import { LABEL_BOX } from '../../labels';
 import { overGlsl } from '../ascii';
 import { float } from '../float';
+import { beamGlsl } from './headlights';
 import { feetGlsl } from './shade';
 
 /** In the alpha of a pick: from here on it is a character of the drawings, and this one is blank. */
@@ -64,6 +65,7 @@ flat in ivec4 v_on;
 out vec4 o_color;
 ${overGlsl}
 ${feetGlsl}
+${beamGlsl}
 ivec2 boxOf(ivec2 at) { return ivec2(floor(vec2(at) / u_box)); }
 int codeOf(vec4 pick) { return int(pick.a * 255.0 + 0.5); }
 // What it has in one of its characters: nothing (0), cleared ground, or more.
@@ -116,7 +118,7 @@ void main() {
     ink *= 1.0 - texelFetch(u_letters, drop + at - boxOf(at) * box, 0).r;
   }
   // As lit as the ground under its middle.
-  vec3 color = flashed(relit(texelFetch(u_movers, v_on.xy + cell, 0).rgb, litAt(under)));
+  vec3 color = flashed(relit(inBeam(texelFetch(u_movers, v_on.xy + cell, 0).rgb, under), litAt(under)));
   vec2 on = screen + u_labelShift, label = labelInk(on);
   if (label.y > 0.0) {
     color *= ${float(LABEL_BOX.dim)};

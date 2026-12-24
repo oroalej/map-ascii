@@ -4110,6 +4110,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               offsets: drawnLife?.signalOffsets,
             },
             cut: !!currentOutage(),
+            beams: knobs.beams,
             theme: themeRes,
             lighting,
             weather,

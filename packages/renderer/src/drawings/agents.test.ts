@@ -573,6 +573,18 @@ it('lights the lamps of what drives, and none of what is parked', () => {
   expect(parked! & (Flag.left | Flag.off)).toBe(Flag.off);
 });
 
+it('has its lamps on by the daylight that lamps go by, and in fog', () => {
+  const given = (weather: object, daylight = 1) => {
+    draw(frameOf([car(0, 0)], {}, { daylight, weather: { rain: 0, wind: null, ...weather } }));
+    return vi.mocked(setChangedUniforms).mock.lastCall![1];
+  };
+  expect(given({})).toMatchObject({ u_lampDay: 1, u_haze: 0 });
+  // Under a storm at noon.
+  expect(given({ lampDay: 0.3 })).toMatchObject({ u_daylight: 1, u_lampDay: 0.3 });
+  expect(given({ fogLies: { amount: 0.6 } }).u_haze).toBe(1);
+  expect(given({ fogLies: { amount: 0.04 } }).u_haze).toBe(0);
+});
+
 it('knows where a little cloud rains, for the lamps of who drives there', () => {
   const given = (weather: Partial<DrawingFrame['weather']>) => {
     draw(frameOf([car(0, 0)], {}, { weather: { rain: 0, wind: null, ...weather } }));

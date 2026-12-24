@@ -1,0 +1,133 @@
+/**
+ * What a vehicle's headlights light (drawings/headlights.ts draws it): how far and how wide, how much
+ * of that fog turns into a short bright cone, and who in front of them is in the way.
+ */
+import type { VisibleAgent } from './simulate';
+import { ramp } from './sky';
+import { hasTurnSignals } from './turn-signals';
+import { VEHICLES } from './vehicles';
+
+export const HEADLIGHTS = {
+  /** How far they reach, m, and how much of that is left in the thickest fog, which swallows them. */
+  reach: 24,
+  swallowed: 0.55,
+  /** With two lamps: how far from the middle each is, of the width, and how it widens, m a m. */
+  pair: { off: 0.36, spread: 0.25 },
+  /**
+   * A motorcycle has one, narrower and weaker, and so has a tricycle, whose motorcycle is to the left of
+   * its sidecar, m.
+   */
+  single: { reach: 21, spread: 0.27, strength: 0.9, left: 0.4 },
+  /** From how dark on they shine, and where all the way, of `1 - lampDay` (life/lamp-day.ts). */
+  dusk: [0.25, 0.7],
+  /** How much of it still shows by day, under a storm. */
+  day: 0.9,
+  /** The cone of lit fog: how long before sunrise and in full daylight, m, and how much daylight leaves of it. */
+  cone: { long: [18, 9.5], day: 0.9, spread: 0.36 },
+  /** Where a driver sees this little already, the fog in their light is as bright as it gets. */
+  thick: 0.45,
+  /** From how much daylight on it shortens, and where it is at its shortest. */
+  sunrise: [0.3, 0.9],
+  /** The red round tail lamps in fog: how far, m, and how bright, going and braking. */
+  tail: { far: 3.2, glow: [0.6, 1] },
+  /** So much of the edge of a roof they light, m, as if it were its wall; and of a crown. */
+  wall: 1.3,
+  crown: 3,
+} as const;
+
+/** The light of one vehicle: m, and 0-1. */
+export type Headlights = {
+  /** How far to the right of its middle they are, how far each is from there, how far they reach, how they widen, and how bright they are. */
+  side: number;
+  off: number;
+  reach: number;
+  spread: number;
+  strength: number;
+  /** The lit fog's length and strength, and the glow round its tail lamps. */
+  cone: number;
+  fog: number;
+  tail: number;
+};
+
+/** Whether a vehicle has its lamps on when it is dark: a motor vehicle that is out on the road. */
+export const hasHeadlights = ({ kind, vehicle, parked }: VisibleAgent): boolean =>
+  kind === 'vehicle' && !parked && hasTurnSignals(vehicle);
+
+/**
+ * What a vehicle's lamps do where a driver sees `blind` little (life/street-fog.ts), or undefined if
+ * nothing shows. `lampDay`: the daylight lamps go by; `daylight`: the sun's own.
+ */
+export function headlightsOf(
+  agent: VisibleAgent,
+  lampDay: number,
+  daylight: number,
+  blind: number,
+): Headlights | undefined {
+  if (!hasHeadlights(agent)) return undefined;
+  const { pair, single, cone, tail } = HEADLIGHTS;
+  const two = agent.vehicle !== 'motorcycle' && agent.vehicle !== 'tricycle';
+  const by = ramp(daylight, ...HEADLIGHTS.sunrise);
+  const one = two ? 1 : single.strength;
+  const strength = one * ramp(1 - lampDay, ...HEADLIGHTS.dusk) * (1 - (1 - HEADLIGHTS.day) * by);
+  const fog = one * Math.min(1, blind / HEADLIGHTS.thick) * (1 - (1 - cone.day) * by);
+  if (Math.max(strength, fog) < 0.05) return undefined;
+  return {
+    side: agent.vehicle === 'tricycle' ? -single.left : 0,
+    off: two ? pair.off * VEHICLES[agent.vehicle!].width : 0,
+    reach: (two ? HEADLIGHTS.reach : single.reach) * (1 - (1 - HEADLIGHTS.swallowed) * blind),
+    spread: two ? pair.spread : single.spread,
+    strength,
+    cone: cone.long[0] + (cone.long[1] - cone.long[0]) * by,
+    fog,
+    tail: blind * tail.glow[+(agent.lamps?.kind === 'brake')]!,
+  };
+}
+
+/** Whoever may stand in a beam: their middle and half their length and width, m, and the way they face. */
+export type Stander = {
+  x: number;
+  y: number;
+  half: readonly [along: number, across: number];
+  way: readonly [number, number];
+};
+/** From how far ahead it is dark behind them, how far to the right they are, half how wide, and for how long, m. */
+export type InWay = readonly [from: number, side: number, half: number, gap: number];
+
+/** So many of those nearest to a vehicle leave a gap in its light. */
+export const IN_WAY = 4;
+const GAP = {
+  /** How long the dark behind someone is, m, for each m they are across, and at least. */
+  long: 3.2,
+  least: 3,
+  /** A vehicle is lit so far from its near end, m. */
+  lit: 1.4,
+} as const;
+
+/** Those nearest ahead of lamps at `x`, `y` that shine `way`, `reach` m far and `spread` m a m wide. */
+export function inTheWay(
+  { x, y, way: [fx, fy] }: Pick<Stander, 'x' | 'y' | 'way'>,
+  { off, reach, spread }: Pick<Headlights, 'off' | 'reach' | 'spread'>,
+  others: readonly Stander[],
+): InWay[] {
+  const found: InWay[] = [];
+  for (const other of others) {
+    const dx = other.x - x,
+      dy = other.y - y;
+    const ahead = dx * fx + dy * fy;
+    if (ahead < 0.3 || ahead > reach || Math.abs(dy * fx - dx * fy) > ahead + 6) continue;
+    const side = dy * fx - dx * fy;
+    const [long, wide] = other.half;
+    const along = Math.abs(other.way[0] * fx + other.way[1] * fy);
+    const aside = Math.abs(other.way[0] * fy - other.way[1] * fx);
+    const half = along * wide + aside * long;
+    if (Math.abs(side) > half + off + ahead * spread) continue;
+    const deep = along * long + aside * wide;
+    const from = ahead - deep + Math.min(2 * deep, GAP.lit);
+    const next: InWay = [from, side, half, Math.max(GAP.least, GAP.long * half)];
+    let at = found.length;
+    while (at && found[at - 1]![0] > from) at--;
+    if (at < IN_WAY) found.splice(at, 0, next);
+    if (found.length > IN_WAY) found.pop();
+  }
+  return found;
+}
