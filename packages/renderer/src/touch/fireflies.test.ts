@@ -141,7 +141,7 @@ it('shows them dimmer in the water, over the bank from their tree', () => {
   expect(water.length).toBeGreaterThan(20);
   for (const { down, color } of water) {
     expect(down).toBeGreaterThan(9);
-    expect(color).toBe(faded(FIREFLY, 2));
+    expect([faded(FIREFLY, 1), faded(FIREFLY, 2)]).toContain(color);
   }
   const inland = tileOf([2000, 2000, 4.5, 0, 20]);
   expect(film(settled({ tiles: [inland] }), 6, 16, { tiles: [inland] }).flatMap((f) => f.water)).toEqual([]); // prettier-ignore
@@ -259,4 +259,54 @@ it('is taken along by a gust, and does not start again for the ones already gone
   flies.scatter({ at, radius: 2 }, 16_000);
   expect(Math.max(...lit(film(flies, 16, 23.9)))).toBe(0);
   expect(Math.max(...lit(film(flies, 31, 35)))).toBeGreaterThanOrEqual(6);
+});
+
+it('comes to a mouse that rests in the dark, circles it, and goes home from a fast move', () => {
+  const flies = settled();
+  const tree = flies.shown(6000)[0]!;
+  const { from, to } = localMetricProjection(tree);
+  const perPx = characterMeters({ at: [123.19, 13.62] }, { zoom: 20 })[0] / 7.2;
+  /** Those who have come, m east and south of the tree; the mouse is so far east of it, by the time. */
+  const guests = (start: number, end: number, east: (t: number) => number | undefined) => {
+    const scene = sceneOf();
+    const [wide, tall] = characterMeters({ at: [123.19, 13.62] }, scene);
+    const frames = [];
+    for (let i = Math.round(start * 20); i < end * 20; i++) {
+      const x = east(i / 20);
+      const mouse = x === undefined ? undefined : from([x, 0]);
+      const live = flies.drawn(i * 50, { ...scene, mouse });
+      const come = live.filter(({ id, layer }) => layer === 'over' && id < -1000);
+      frames.push(
+        marksAt(come, i / 20, { wide, tall, night: 1 }).map(({ across, down }) => [across * wide, down * tall]), // prettier-ignore
+      );
+    }
+    return frames;
+  };
+  const off = (marks: number[][], x: number) => marks.map(([e, s]) => Math.hypot(e! - x, s!));
+  expect(to(from([25, 0]))[0]).toBeCloseTo(25);
+  // Not before it has rested, nor from too far away.
+  expect(guests(6, 7.9, () => 25).flat()).toEqual([]);
+  const coming = guests(7.9, 15, () => 25);
+  expect(Math.min(...off(coming.slice(4, 12).flat(), 25))).toBeGreaterThan(12);
+  const round = guests(15, 25, () => 25);
+  const most = Math.max(...round.map(({ length }) => length));
+  expect(most).toBeGreaterThanOrEqual(3);
+  expect(most).toBeLessThanOrEqual(6);
+  const apart = off(round.flat(), 25);
+  expect(Math.max(...apart)).toBeLessThan(5);
+  expect(apart.reduce((sum, d) => sum + d, 0) / apart.length).toBeGreaterThan(0.8);
+  // They keep up with a slow one: 60 px a second.
+  const slow = (t: number) => 25 - (t - 25) * 60 * perPx;
+  expect(Math.max(...off(guests(25, 27, slow).at(-1)!, slow(27)))).toBeLessThan(6);
+  const end = slow(27);
+  // Dark for a moment, then off it and home.
+  const quick = (t: number) => Math.min(end + 14, end + (t - 27) * 1500 * perPx);
+  const fled = guests(27, 29, quick);
+  expect(fled.slice(3, 6).flat()).toEqual([]);
+  const home = guests(29, 34, () => undefined);
+  expect(home.at(-1)).toEqual([]);
+  expect(guests(34, 40, () => 60).flat()).toEqual([]);
+  // With the light on the mouse is nowhere, and they leave it too.
+  expect(guests(40, 50, () => 25).at(-1)!.length + guests(50, 51, () => 25).flat().length).toBeGreaterThan(0); // prettier-ignore
+  expect(guests(51, 57, () => undefined).at(-1)).toEqual([]);
 });

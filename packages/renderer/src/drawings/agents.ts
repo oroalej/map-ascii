@@ -6,7 +6,7 @@
  */
 import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
-import { SERVED, SERVED_COLORS, SIZES, TINY } from '../characters';
+import { FITS, SERVED, SERVED_COLORS, SIZES, TINY } from '../characters';
 import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
@@ -37,6 +37,19 @@ import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
 import type { Fowl } from '../touch/brood';
 import { cloudUniforms } from './clouds';
+import {
+  CROWN,
+  footOf,
+  GLINT,
+  glints,
+  POLE,
+  reachOf,
+  REFLECTOR,
+  shade,
+  shadowOf,
+  treesNear,
+  type Stander,
+} from './flashlight';
 import { drawingUniforms, type Drawing, type DrawingFrame, type Printing } from './frame';
 import {
   gliderOf,
@@ -335,6 +348,12 @@ const KITE_ROOM = [
   { hand: [1.5, 1], whole: [2.5, 2.5] },
   { hand: [1.5, 1], whole: [2.5, 2] },
 ] as const;
+/** So many characters of a row in a shadow in the visitor's flashlight. Black, they keep out of the light (shaders/ascii.ts). */
+const unlit = (cols: number): Stamp => ({
+  cols,
+  rows: 1,
+  cells: Uint8Array.from({ length: cols * 2 }, (_, i) => (i & 1 ? Role.paint : 46)),
+});
 /** The brackets round whom the camera follows. */
 const FOLLOWED = 0xffd35c;
 /** Goes with the program, and so with the context. */
@@ -564,6 +583,8 @@ const rides: number[] = [];
 const stands: boolean[] = [];
 /** And which of those everybody else is over. */
 const lowest: boolean[] = [];
+/** And how long a shadow each has in the visitor's flashlight (flashlight.ts `Stander`), if any. */
+const longs: number[] = [];
 /** What birds are drawn after. */
 const OVER_ALL = 1 << 12;
 /**
@@ -638,6 +659,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     glides = false,
     /** Whether the camera follows it. */
     followed = false,
+    /** How long its shadow is in the visitor's flashlight. */
+    long = 0,
     /**
      * Where the first thing drawn of a mover is, in characters: as it should be (2), and in whole px
      * (2). The rest of it is whole characters from there, so that its parts never rub on each other.
@@ -661,6 +684,10 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   const [origin, corner] = [pxOf(lng0, lat0), pxOf(lng0 + 1e-3, lat0 + 1e-3)];
   const east = (corner[0] - origin[0]) * 1e3,
     south = (corner[1] - origin[1]) * 1e3;
+
+  /** The middle of so many characters from one on, canvas px. */
+  const middleOf = (col: number, row: number, cols: number, rows: number) =>
+    [(col + cols / 2) * box[0] - offset[0]!, (row + rows / 2) * box[1] - offset[1]!] as const;
 
   /**
    * A place in characters, on the nearest px of the ground, which itself moves by whole ones. Whom
@@ -738,6 +765,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     rides[count] = riding ? count - 1 : -1;
     stands[count] = standing;
     lowest[count] = flat;
+    longs[count] = flags & (Flag.bare | CellBit.bird) ? 0 : long;
     let at = count++ * STRIDE;
     list[at++] = col;
     list[at++] = row;
@@ -1386,6 +1414,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   const lay = (agent: VisibleAgent) => {
     const { vehicle, kind, peddler } = agent;
+    long = shadowOf(agent);
     flags = held(lifeFocusOf(agent)) | (aloft ? CellBit.bird : 0);
     body = false;
     // A stall stays where it is as well, with its vendor, and so does an animal in its mud.
@@ -1530,6 +1559,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   };
   /** What answers the visitor's clicks: right on the ground, or `over` everyone. */
   const touched = (over: boolean) => {
+    long = 0;
     for (const touch of frame.touches ?? []) {
       if (!touch.draw || (touch.layer === 'over') !== over) continue;
       const [x, y] = pxOf(...touch.at);
@@ -1614,6 +1644,63 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     one(agent);
     aloft = undefined;
   };
+  /**
+   * In the visitor's flashlight water glitters, whatever stands there has its shadow on the ground, and
+   * a vehicle shines at the back while the light is behind it.
+   */
+  const inLight = (light: NonNullable<DrawingFrame['light']>) => {
+    const all = count;
+    const casts = (stander: Stander) =>
+      shade(light, stander, frame, (col, row, cols) => {
+        const [x, y] = middleOf(col, row, cols, 1);
+        flags = CellBit.person | CellBit.vehicle | CellBit.boat | Flag.bare;
+        add(`unlit${cols}`, () => unlit(cols), x, y, 0, 0, 0);
+      });
+    body = glides = followed = false;
+    below = flat = standing = true;
+    glints(light, frame, time, (glyph, col, row) => {
+      flags = CellBit.boat;
+      mark(glyph, ...middleOf(col, row, 1, 1), GLINT, true);
+    });
+    const [lx, ly] = light.at;
+    const under = [lng0 + (lx - origin[0]) / east, lat0 + (ly - origin[1]) / south] as const;
+    treesNear(frame.layers.tiles, under, light.reach * metersPerPx, (at, radius) =>
+      casts({ at: pxOf(...at), reach: () => radius / metersPerPx, long: CROWN }),
+    );
+    if (wide <= FITS.standing)
+      for (const fixture of frame.fixtures) {
+        const foot = footOf(fixture);
+        if (foot)
+          casts({ at: pxOf(...foot), reach: () => POLE.thick / metersPerPx, long: POLE.long });
+      }
+    for (let one = 0; one < all; one++)
+      if (longs[one]) {
+        const { cols, rows } = drawn[one]!;
+        const at = middleOf(list[one * STRIDE]!, list[one * STRIDE + 1]!, cols, rows);
+        casts({ at, reach: reachOf(drawn[one]!, box), long: longs[one]! });
+      }
+    below = flat = false;
+    body = true;
+    for (let one = 0; one < all; one++) {
+      if (!solid[one] || !longs[one]) continue;
+      const { cols, rows, cells } = drawn[one]!;
+      const [col, row] = [list[one * STRIDE]!, list[one * STRIDE + 1]!];
+      const [mx, my] = middleOf(col, row, cols, rows);
+      for (let i = 0; i < cols * rows; i++) {
+        if ((cells[i * 2 + 1]! & ~1) !== Role.tail) continue;
+        const [x, y] = middleOf(col + (i % cols), row + Math.floor(i / cols), 1, 1);
+        const [dx, dy] = [light.at[0] - x, light.at[1] - y];
+        if (dx * (x - mx) + dy * (y - my) < 0 || Math.hypot(dx, dy) > light.reach) continue;
+        // Right where that is, whichever way the vehicle has been rounded.
+        standing = stands[one]!;
+        glides = gliding && GLIDES.vehicles && !standing;
+        anchor = [col, row, col, row];
+        flags = CellBit.person | CellBit.vehicle;
+        mark('*', x, y, REFLECTOR, true);
+      }
+    }
+    body = glides = standing = false;
+  };
   if (taken.length < slots[0] * slots[1]) taken = new Uint8Array(slots[0] * slots[1]);
   forget();
   taken.fill(0);
@@ -1694,6 +1781,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     } else if (agent.dizzy && !isCarried(agent)) stars(agent);
   if (leader?.kind === 'bird') bracket(leader);
   if (frame.carried) inHand(frame.carried);
+  if (frame.light && frame.light.strength >= 0.5) inLight(frame.light);
   return !late;
 }
 
@@ -1776,8 +1864,8 @@ function shown(slots: readonly [number, number]) {
     taken.fill(0);
     for (const one of front) {
       const flags = flagsOf(one);
-      // Birds are over everybody.
-      if (solid[one] !== vehicles || flags & CellBit.bird) continue;
+      // Birds are over everybody, and what lies flat is under them.
+      if (solid[one] !== vehicles || flags & CellBit.bird || lowest[one]) continue;
       if (flags & Flag.whole && !(flags & Flag.bare)) {
         const { cols, rows } = drawn[one]!;
         const [col, row] = placeOf(one);

@@ -103,6 +103,8 @@ const frameOf = (
     grid: placement.grid,
     placement,
     agents,
+    layers: { region: [], tiles: [] },
+    fixtures: [],
     theme: { uniforms: themeUniforms(themes.dark) } as ThemeResources,
     daylight: 1,
     moon: 0,
@@ -1565,8 +1567,8 @@ it("shines in a dog's eyes, which look its way, and in a cat's only while it sta
         light: { at: [450 + dx, 350 + dy], reach: 180, strength, day: [2, 2, 1] },
       },
     );
-    const [first] = draw(frame);
-    return { stamp: stamps.slice(made)[0]!, row: first!.row };
+    const [pet] = draw(frame).filter(({ flags }) => flags & Flag.whole);
+    return { stamp: stamps.slice(made)[0]!, row: pet!.row };
   };
   const eyes = (stamp: string) =>
     stamp.split(',').filter((role, i) => i % 2 && +role === Role.eyes).length;
@@ -1587,6 +1589,76 @@ it("shines in a dog's eyes, which look its way, and in a cat's only while it sta
   const [hops, stares] = (['hop', 'stare'] as const).map((rest) => lit({ kind: 'cat', rest }, 100));
   expect(hops!.stamp).toBe(stares!.stamp);
   expect(stares!.row - hops!.row).toBe(1);
+});
+
+it('puts whoever stands in the light over a black shadow, on the side away from it', () => {
+  const lit = (agents: VisibleAgent[], dx: number, more: Partial<DrawingFrame> = {}) =>
+    draw(
+      frameOf(
+        agents,
+        {},
+        {
+          daylight: 0,
+          light: { at: [450 + dx, 350], reach: 220, strength: 1, day: [2, 2, 1] },
+          ...more,
+        },
+      ),
+    );
+  const dark = ({ colors }: Instance) => colors[0] === 0;
+  for (const glides of [false, true]) {
+    if (glides) glide();
+    for (const side of [-1, 1]) {
+      const all = lit([agent(0, 0, {})], -100 * side);
+      const shades = all.filter(dark);
+      const own = all.find(({ flags }) => flags & Flag.whole)!;
+      expect(shades.length).toBeGreaterThan(0);
+      // Under them, and never cleared of the ground round it.
+      expect(all.indexOf(shades.at(-1)!)).toBeLessThan(all.indexOf(own));
+      expect(shades.every(({ flags }) => flags & Flag.bare)).toBe(true);
+      const middle = own.col + own.cols / 2;
+      const off = shades.map(({ col, cols }) => (col + cols / 2 - middle) * side);
+      expect(Math.max(...off)).toBeGreaterThan(3);
+      expect(Math.min(...off)).toBeGreaterThan(-1);
+    }
+  }
+  // Neither who is out of it nor who flies has one, and a weak light throws none.
+  expect(lit([agent(0, 0, {})], 300).filter(dark)).toEqual([]);
+  const maya = { species: 'maya', pose: 0 } as VisibleAgent['bird'];
+  expect(lit([agent(0, 0, { kind: 'bird', bird: maya })], 100).filter(dark)).toEqual([]);
+  const weak = { at: [350, 350], reach: 220, strength: 0.3, day: [2, 2, 1] } as const;
+  expect(lit([agent(0, 0, {})], 0, { light: weak }).filter(dark)).toEqual([]);
+  // A pole stands there all night.
+  const base = at(3, 0);
+  const pole = { kind: 'flagpole', base } as DrawingFrame['fixtures'][number];
+  expect(lit([], -60, { fixtures: [pole] }).filter(dark).length).toBeGreaterThan(0);
+});
+
+it('shines at the back of a vehicle while the light is behind it, right where its tail lamps are', () => {
+  const RED = 0xff3020;
+  const marks = (over: Partial<VisibleAgent>, dx: number, still = false) => {
+    if (!still) glide();
+    const all = draw(
+      frameOf(
+        [car(0, 0, over)],
+        {},
+        {
+          daylight: 0,
+          light: { at: [450 + dx, 350], reach: 220, strength: 1, day: [2, 2, 1] },
+        },
+      ),
+    );
+    const body = all.find(({ cols, colors }) => cols > 5 && colors[0])!;
+    return all
+      .filter(({ colors }) => colors[0] === RED)
+      .map(({ col, row, cols, rows }) => [col + cols / 2 - body.col, row + rows / 2 - body.row]);
+  };
+  // It heads right.
+  const parked = marks({ parked: true }, -100, true);
+  expect(parked).toHaveLength(2);
+  expect(parked[0]![0]).toBeLessThan(3);
+  expect(marks({ parked: true }, 100, true)).toEqual([]);
+  expect(marks({ paint: 4 }, -100)).toHaveLength(2);
+  expect(marks({ paint: 4 }, 100)).toEqual([]);
 });
 
 /** What a drawing on the sheet is made of: its characters, but for blank ones, and their roles. */

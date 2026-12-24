@@ -4588,6 +4588,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       rain: rainOnLife(),
       wind: windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),
       light: light && { at: light.at, radius: light.radiusM },
+      mouse: mouseAt && !flashlightOn && !isFocused(focus) ? groundAt(mouseAt) : undefined,
       gust,
     };
   };
