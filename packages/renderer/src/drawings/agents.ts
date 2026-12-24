@@ -1643,25 +1643,40 @@ function layOut(
     below = false;
   };
   /** A tower crane: its mast, the jib that swings over everything, and what hangs from it. */
-  const crane = ({ amount = 1 }: WorksThing, x: number, y: number) => {
-    const { crane: paint, blocks, bars } = WORKS;
+  const crane = ({ amount = 1, high = JIB.up, load }: WorksThing, x: number, y: number) => {
+    const { crane: paint, blocks } = WORKS;
     const [cols, rows] = [Math.abs(fx) / box[0], Math.abs(fy) / box[1]];
     const step = 1 / Math.max(cols, rows),
       level = cols >= rows;
-    // Its shadow goes round over the ground with it.
-    const middle = (JIB.out - JIB.back) / 2;
-    cast(
-      { height: JIB.thick, length: JIB.back + JIB.out, width: JIB.thick, up: JIB.up },
-      (x + fx * middle + offset[0]!) / box[0],
-      (y + fy * middle + offset[1]!) / box[1],
-      0,
-      0,
-    );
-    const rail = level ? '=' : cols < rows * 0.4 ? '|' : fx * fy < 0 ? '/' : '\\'; // prettier-ignore
+    const hook = amount * JIB.out,
+      [tall, off, from, by] = level ? [box[1], offset[1]!, y, fy] : [box[0], offset[0]!, x, fx];
+    // Its shadow goes round over the ground with it, and that of its load comes nearer as it is let
+    // down.
+    const casts = (far: number, length: number, width: number, up: number) =>
+      cast(
+        { height: width, length, width, up },
+        (x + fx * far + offset[0]!) / box[0],
+        (y + fy * far + offset[1]!) / box[1],
+        0,
+        0,
+      );
+    casts((JIB.out - JIB.back) / 2, JIB.back + JIB.out, JIB.thick, JIB.up);
+    if (load) casts(hook, 1.5, 1.5, high);
+    /** Which row it is in there, or column. So it leans over bit by bit as it swings, not at once. */
+    const lane = (i: number) => Math.round((from + by * i * step + off) / tall - 0.5);
+    const rail = (i: number) =>
+      lane(i) !== lane(i + 1) ? (fx * fy < 0 ? '/' : '\\') : level ? '=' : '|';
     /** `far` m along the jib from its mast, and characters beside it. */
-    const put = (glyph: string, far: number, color: number, beside = 0, glows = false) => {
+    const put = (
+      glyph: string,
+      far: number,
+      color: number,
+      beside = 0,
+      glows = false,
+      rows = level,
+    ) => {
       flags = (flags & Flag.held) | CellBit.bird;
-      const [dx, dy] = level ? [0, beside * box[1]] : [beside * box[0], 0];
+      const [dx, dy] = rows ? [0, beside * box[1]] : [beside * box[0], 0];
       mark(glyph, x + fx * far + dx, y + fy * far + dy, color, glows);
     };
     const [back, out] = [Math.round(JIB.back / step), Math.round(JIB.out / step)];
@@ -1670,14 +1685,18 @@ function layOut(
       sides = near ? [-1, 0, 1] : [0];
     for (let i = -back; i <= out; i++)
       for (const beside of sides) {
-        const brace = near ? (i & 1 ? '\\' : '/') : i & 1 ? 'X' : rail;
+        const brace = near ? (i & 1 ? '\\' : '/') : i & 1 ? 'X' : rail(i);
         // Its counterweights are at its short end.
         if (i < -back * 0.55) put('#', i * step, blocks, beside);
         else if (Math.abs(i) < sides.length / 2) put('#', i * step, paint, beside);
-        else if (beside) put(rail, i * step, paint, beside);
+        else if (beside) put(rail(i), i * step, paint, beside);
         else put(brace, i * step, near ? mixed(paint, 0, 0.35) : paint);
       }
-    put('#', amount * JIB.out, bars);
+    // Its hook runs along it, with what hangs there sticking out on both sides, smaller on its way down.
+    const glyph = high > JIB.up * 0.6 ? '#' : high > JIB.up * 0.25 ? '%' : ':';
+    for (const beside of !load ? [] : near ? [-2, -1, 1, 2] : [-1, 1])
+      put(glyph, hook, WORKS[load as keyof typeof WORKS], beside, false, false);
+    put('0', hook, CREW.steel);
     if (frame.daylight >= 0.5) return;
     put('*', out * step, CREW.stop, 0, true);
     // The yard is lit from its mast.

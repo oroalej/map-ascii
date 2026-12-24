@@ -961,6 +961,24 @@ it('lights a crane, up in the air, with the rest of its construction site', () =
     }
 });
 
+it('has the jib of a crane lean over character by character as it swings', () => {
+  const looks = (degrees: number) => {
+    const works = { kind: 'crane', length: 26, width: 1.5 } as const;
+    draw(frameOf([heads(degrees, { prop: 'works', works })], { camera: { ...camera, zoom: 19 } }));
+    return sheetAt.map(String);
+  };
+  const level = new Set(looks(0));
+  const [slant] = looks(45).filter((look) => !level.has(look));
+  const shares = Array.from({ length: 46 }, (_, degrees) => {
+    const all = looks(degrees);
+    return all.filter((look) => look === slant).length / all.length;
+  });
+  expect(shares[0]).toBe(0);
+  expect(shares[45]).toBeGreaterThan(0.2);
+  for (const [i, share] of shares.entries())
+    if (i) expect(Math.abs(share - shares[i - 1]!), `${i}`).toBeLessThan(0.25);
+});
+
 it('turns the nose of a delta into the wind, and draws each kind in its two colors', () => {
   const kite = (x: number, y: number, over: Partial<NonNullable<VisibleAgent['kite']>> = {}) =>
     agent(0, 0, { kind: 'bird', paint: 3, ahead: at(x, y), kite: { pull: 0.5, form: 'delta', trim: 7, ...over } }); // prettier-ignore
@@ -2357,6 +2375,10 @@ it('casts what stands where the city works as high as it is by now, and a jib up
   // Of all its characters it is one, and its long end is over the site.
   const [jib, ...rest] = shades('crane');
   expect(rest).toEqual([]);
+  // What hangs from it has a shadow of its own, nearer the lower it is.
+  const [, load, ...none] = shades('crane', { high: 9, load: 'bars' });
+  expect(none).toEqual([]);
+  expect(load![6]).toBeCloseTo(9);
   expect(jib![6]).toBeGreaterThan(15);
   const { box, metersPerPx } = frameOf([]);
   expect(2 * Math.hypot(jib![2]! * box[0], jib![3]! * box[1]) * metersPerPx).toBeCloseTo(JIB.back + JIB.out, 0); // prettier-ignore
