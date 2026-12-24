@@ -71,6 +71,32 @@ it('flies in the gusts with the wind, and lies down between them', () => {
   expect(along / (seen * 0.05)).toBeLessThan(9);
 });
 
+it('bends round a house, and is never thrown about', () => {
+  // Houses all over, with streets between them.
+  patch = patchFrom(
+    Array.from({ length: 60 }, (_, y) =>
+      Array.from({ length: 90 }, (_, x) => (x % 22 < 9 && y % 18 < 9 ? '#' : 't')).join(''),
+    ),
+  );
+  litter = new Litter({ window, lie: { ...window, patch, serial: 1 } }, 3);
+  const before = new Map<number, { at: Meters; v?: Meters }>();
+  let [seen, thrown] = [0, 0];
+  run(30, (shown) => {
+    for (const leaf of shown) {
+      const [at, was] = [spot(leaf), before.get(leaf.id)];
+      const v: Meters | undefined = was && [(at[0] - was.at[0]) / 0.05, (at[1] - was.at[1]) / 0.05];
+      if (v && was?.v) {
+        seen++;
+        // Hardly more than two thirds of what it could have at all.
+        if (Math.hypot(v[0] - was.v[0], v[1] - was.v[1]) > 6) thrown++;
+      }
+      before.set(leaf.id, { at, ...(v && { v }) });
+    }
+  });
+  expect(seen).toBeGreaterThan(5000);
+  expect(thrown / seen).toBeLessThan(0.001);
+});
+
 it('takes little from a street, and nothing off roofs and water', () => {
   const most = (letter: string) => {
     over(letter);
@@ -90,6 +116,8 @@ it('is dark at night but under a streetlight', () => {
   const inks = { lit: new Set<number>(), unlit: new Set<number>() };
   for (let i = 0; i < 400; i++)
     for (const leaf of step({ night: 1, fixtures: () => [lamp] as never }).filter(flies)) {
+      // It is dim as it goes up, too.
+      if (leaf.age < LITTER.rises) continue;
       const [x, y] = spot(leaf);
       const lit = Math.hypot(x - window.at[0], y - window.at[1]) < LITTER.lamp;
       leaf.draw!({ mark: (_: string, _a: number, _d: number, ink: number) => inks[lit ? 'lit' : 'unlit'].add(ink) } as never); // prettier-ignore

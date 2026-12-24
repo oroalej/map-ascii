@@ -31,15 +31,23 @@ export const LITTER = {
   /** How hard a gust has to blow to take something along, 0-1, and when it lets go of it. */
   lifts: [0.25, 0.55],
   drops: 0.12,
-  /** How fast it flies, m/s: just carried, and at a gust's crest; and how fast it takes that up, 1/s. */
+  /**
+   * How fast it flies, m/s: just carried, and at a gust's crest; and how fast it takes that up, 1/s, in
+   * the open and before a wall.
+   */
   speeds: [4.5, 9],
   takes: 3.2,
-  /** How far it sways from side to side, m/s, and how often it turns over in a second. */
+  turns: 8,
+  /** How fast it sways from side to side, m/s, and how often in a second; and how many m it goes for each time over. */
   sways: 1.9,
-  turns: 7,
-  /** How much of it a house in its way sends up and over; the rest goes round, by so many radians. */
-  over: 0.35,
+  often: [0.28, 0.6],
+  over: 1.1,
+  /** From how far off a house turns it, m, and by how much, rad; and how much of it that sends up and over. */
+  sees: 3.6,
   round: [0.8, 1.6],
+  climbs: 0.35,
+  /** How long it takes to be seen as it goes up, s. */
+  rises: 0.24,
   /** How long it lies there before it is gone, s, of which it fades for so long. */
   lies: [3.5, 9],
   fades: 1.6,
@@ -98,6 +106,8 @@ type Piece = LiveTouch & {
   /** Since when it has lain there, and until when, s; it flies as long as there is none. */
   lain: number | undefined;
   lies: number;
+  /** How often it has turned over. */
+  turned: number;
   glyph: string;
   ink: number;
   eddy: Eddy | undefined;
@@ -228,6 +238,7 @@ export class Litter implements Sight {
       high: from === 'crown' && this.dice(6) < 0.5,
       lain: undefined,
       lies: between(LITTER.lies, this.dice(7)),
+      turned: 9 * this.dice(17),
       glyph: ' ',
       ink: 0,
       eddy: undefined,
@@ -288,18 +299,20 @@ export class Litter implements Sight {
     if (piece.eddy) {
       const { eddy } = piece;
       if (this.time < eddy.until) {
-        const radius = between(EDDY.radius, piece.own);
+        // It widens as the wind gets into the corner.
+        const radius = between(EDDY.radius, piece.own) * (0.35 + 0.65 * Math.min(1, piece.age));
         const turn =
           eddy.turns * 2 * Math.PI * (piece.age / EDDY.round + piece.id * 0.382) * (1.25 - 0.4 * piece.own); // prettier-ignore
         const [x, y] = [eddy.x + radius * Math.cos(turn), eddy.y + radius * Math.sin(turn)];
         if (piece.age > dt) [piece.vx, piece.vy] = [(x - piece.x) / dt, (y - piece.y) / dt];
         [piece.x, piece.y] = [x, y];
+        piece.turned += (radius * 2 * Math.PI * dt) / EDDY.round / LITTER.over;
         return true;
       }
       piece.eddy = undefined;
     }
     const blows = gust([piece.x, piece.y]);
-    const { lifts, speeds, takes, sways, drops, round, over } = LITTER;
+    const { lifts, speeds, takes, turns, sways, often, drops, sees, round, climbs } = LITTER;
     if (piece.lain !== undefined) {
       if (blows < between(lifts, piece.own)) return piece.age - piece.lain < piece.lies;
       piece.lain = undefined;
@@ -308,25 +321,24 @@ export class Litter implements Sight {
     // Over a roof it goes on until it is past that.
     const speed = between(speeds, roof ? Math.max(0.3, blows) : blows) * (0.8 + 0.4 * piece.own);
     const calm = blows < drops && !roof;
-    const sway = sways * Math.sin(2.6 * piece.age + 40 * piece.own);
-    const share = Math.min(1, takes * dt);
+    const sway =
+      sways *
+      Math.sin(2 * Math.PI * between(often, (piece.own * 13) % 1) * piece.age + 40 * piece.own);
+    let share = Math.min(1, takes * dt);
     let [wx, wy] = calm ? [0, 0] : [dir[0] * speed - dir[1] * sway, dir[1] * speed + dir[0] * sway];
     if (!piece.high && !roof && !calm) {
-      const way = Math.atan2(wy, wx),
-        ahead = 1.8;
-      const blocked = (turn: number) =>
+      const way = Math.atan2(wy, wx);
+      const blocked = (turn: number, ahead: number) =>
         kindAt(piece.x + ahead * Math.cos(way + turn), piece.y + ahead * Math.sin(way + turn)) ===
         'building';
-      if (blocked(0)) {
+      if (blocked(0, sees) || blocked(0, sees / 2)) {
+        // It keeps to one side of it.
         const side = piece.own < 0.5 ? 1 : -1;
-        const turn = [side * round[0], -side * round[0], side * round[1], -side * round[1]].find(
-          (turn) => !blocked(turn),
-        );
-        if (turn === undefined || (piece.own * 7) % 1 < over) piece.high = true;
+        const turn = round.find((turn) => !blocked(side * turn, sees / 2));
+        if (turn === undefined || (piece.own * 7) % 1 < climbs) piece.high = true;
         else {
-          [wx, wy] = [speed * Math.cos(way + turn), speed * Math.sin(way + turn)];
-          // At once, or it would be in the wall.
-          [piece.vx, piece.vy] = [wx, wy];
+          [wx, wy] = [speed * Math.cos(way + side * turn), speed * Math.sin(way + side * turn)];
+          share = Math.min(1, turns * dt);
         }
       }
     }
@@ -334,11 +346,13 @@ export class Litter implements Sight {
     piece.vy += (wy - piece.vy) * share;
     piece.x += piece.vx * dt;
     piece.y += piece.vy * dt;
+    // The slower it is, the slower it tumbles.
+    piece.turned += (Math.hypot(piece.vx, piece.vy) * dt) / LITTER.over;
     if (calm && Math.hypot(piece.vx, piece.vy) < 0.7) {
       piece.lain = piece.age;
       piece.high = false;
-      // What comes down on the water is gone with it.
-      if (kindAt(piece.x, piece.y) === 'water') return false;
+      // What comes down on the water is soon gone with it.
+      if (kindAt(piece.x, piece.y) === 'water') piece.lies = LITTER.fades;
     }
     return inWindow(this.below.window, [piece.x, piece.y], -LITTER.past);
   }
@@ -352,12 +366,12 @@ export class Litter implements Sight {
     piece.under = !piece.glides;
     piece.layer = lain === undefined ? 'over' : 'flood';
     piece.glyph =
-      lain !== undefined
-        ? turns.at(-1)!
-        : turns[Math.floor(piece.age * LITTER.turns + 9 * piece.own) % (turns.length - 1)]!;
-    const left = lain === undefined ? Infinity : piece.lies - (piece.age - lain);
-    const dim = (left < LITTER.fades ? 1 : 0) + (night > 0.4 && !this.lit(piece) ? 1 : 0);
-    piece.ink = faded(piece.color, dim + (left < LITTER.fades / 2 ? 1 : 0));
+      lain !== undefined ? turns.at(-1)! : turns[Math.floor(piece.turned) % (turns.length - 1)]!;
+    // It comes into sight and goes from it step by step.
+    const { rises, fades } = LITTER;
+    const left = lain === undefined ? piece.age / rises : (piece.lies - (piece.age - lain)) / fades;
+    const dim = night > 0.4 && !this.lit(piece) ? 1 : 0;
+    piece.ink = faded(piece.color, dim + (left < 0.5 ? 2 : left < 1 ? 1 : 0));
   }
 
   clear() {
