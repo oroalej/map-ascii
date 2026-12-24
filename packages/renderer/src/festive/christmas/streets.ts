@@ -15,7 +15,7 @@ const LARGER = 6,
   SMALLER = 9;
 /** What share of the gates has a lantern: as many as one can tell apart, and by fours fewer from afar. */
 const NEAR = 0.16,
-  GLITTER = 0.3;
+  GLITTER = 0.5;
 /** So many characters across at the least, or it would not be a star. */
 const STAR = 2.75;
 
@@ -37,7 +37,7 @@ export function streets(
   // From afar only a few of them, or it would be all lights and no city.
   const far = quiet || wide >= FAR;
   const share = far
-    ? GLITTER / (quiet ? 4 : 1) / Math.max(1, wide / 4)
+    ? GLITTER / (quiet ? 7 : 1) / Math.max(1, wide / 4)
     : NEAR * clamp(1.5 - wide / 2, 0.45, 1);
   // There are thousands of them, so they all share these.
   const bulbs: Bulbs = { night, own: 0, reach: 4 };
