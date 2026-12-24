@@ -87,7 +87,7 @@ import {
   type Worn,
 } from './stamps';
 import { marksDrawn } from './streets';
-import { CREW, WORK, WORKS_TALL, worksStamp } from './works';
+import { CREW, TOSS, WORK, WORKS_TALL, worksStamp } from './works';
 
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
@@ -997,6 +997,7 @@ function layOut(
     crowd = false,
     hand?: Worn,
     work?: StreetWork,
+    worked?: number,
   ) => {
     const { canopy, flap, pose, kind, wears } = look;
     if (!(flags & CellBit.boat)) casting = { height: FIGURE_HEIGHT_M[look.figure] };
@@ -1044,7 +1045,8 @@ function layOut(
       !seated &&
       !aboard &&
       fishes === undefined &&
-      kind !== 'farmer'
+      kind !== 'farmer' &&
+      kind !== 'home'
     )
       worn |= pack < (child ? 0.3 : 0.1) ? WORN.backpack : !child && pack < 0.25 ? WORN.bag : 0;
 
@@ -1090,7 +1092,8 @@ function layOut(
     // A margin round each of a crew would wipe out the pit they stand in; and none is left out for
     // being close to another, or to the roller.
     if (crew) flags |= Flag.bare;
-    const does = work && labor(work, who, x, y);
+    const at = size > 2 && (hand === 'sack' || work === 'lift') ? 'carry' : work;
+    const does = at && labor(at, who, x, y, worked);
     figure(drawn, step, x, y, shirt, legs, 0, crown, worn, as, undefined, wears);
     does?.();
     aside = 0;
@@ -1109,10 +1112,14 @@ function layOut(
    * Turns whoever works on the street to what they do just now, and returns what draws the tool in
    * their hands over them, in the same characters.
    */
-  const labor = (work: StreetWork, who: number, x: number, y: number) => {
+  const labor = (work: keyof typeof WORK, who: number, x: number, y: number, worked?: number) => {
     const { rate, pose, does } = WORK[work];
-    const at = time ? Math.floor(time * rate + ownOf(who, 20) * 97) : 0;
-    const [turned, reach, end, color = CREW.steel] = does[at % does.length]!;
+    // Again and again, or once from when they began.
+    const at =
+      worked !== undefined
+        ? Math.min(Math.floor(worked * rate), does.length - 1)
+        : (time ? Math.floor(time * rate + ownOf(who, 20) * 97) : 0) % does.length;
+    const [turned, reach, end, color = CREW.steel] = does[at]!;
     /** Eighths of a turn from facing right. */
     const eighths = (dx: number, dy: number) => Math.round((Math.atan2(dy, dx) * 4) / Math.PI);
     const way = eighths(fx, fy);
@@ -1143,6 +1150,17 @@ function layOut(
         .forEach((glyph, i) =>
           put(glyph === 'T' ? LEAN[(to + 2) & 3]! : glyph, by, color, dx < 0 ? -i : i),
         );
+      const flown = work === 'load' ? ((worked ?? 0) - TOSS.from) / TOSS.lasts : 0;
+      if (flown > 0 && flown < 1) {
+        // From clear of whoever throws it.
+        const clear = 1.1 / Math.max(Math.abs(fx) / box[0], Math.abs(fy) / box[1]),
+          far = Math.max(TOSS.ahead, clear) + TOSS.far * flown,
+          up = TOSS.high * Math.sin(Math.PI * flown) * box[1],
+          theirs = anchor;
+        anchor = undefined;
+        mark('&', x + fx * far, y + fy * far - up, CREW.bag);
+        anchor = theirs;
+      }
       nearer = 0;
       flags = before;
     };
@@ -1176,7 +1194,7 @@ function layOut(
       hatAt = agent.hat?.of === i ? agent.hat.at : undefined;
       braced = agent.brace;
       fishes = agent.fishes;
-      person(look, px, py, whoIs(agent, look, i), rest, agent.stroke, false, handOf(agent), agent.work); // prettier-ignore
+      person(look, px, py, whoIs(agent, look, i), rest, agent.stroke, false, handOf(agent), agent.work, agent.worked); // prettier-ignore
     });
     hatAt = braced = fishes = undefined;
   };
