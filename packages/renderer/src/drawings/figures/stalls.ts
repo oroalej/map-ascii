@@ -173,41 +173,41 @@ o-=-o : wpdpw
 =
 # : p
 $ parasol
-   |||||    :    aaaaa   
- ###|||###  :  pppaaappp 
-==###|###== : aapppapppaa
+  _|||||_   :   paaaaap  
+ /##|||##\  :  pppaaappp 
+/=###|###=\ : aapppapppaa
 ====(@)==== : aaaahhhaaaa
-==###|###== : aapppapppaa
- ###|||###  :  pppaaappp 
-   |||||    :    aaaaa   
+\=###|###=/ : aapppapppaa
+ \##|||##/  :  pppaaappp 
+  '|||||'   :   paaaaap  
 -
-   |||##    :    aaapp   
- #\\||###/  :  paaaapppa 
-####\|#//== : ppppaapaaaa
+  _|||##_   :   paaappp  
+ /\\||###\  :  paaaapppa 
+/###\|#//=\ : ppppaapaaaa
 ====(@)==== : aaaahhhaaaa
-==//#|\#### : aaaapaapppp
- /###||\\#  :  apppaaaap 
-   ##|||    :    ppaaa   
+\=//#|\###/ : aaaapaapppp
+ \###||\\/  :  apppaaaap 
+  '##|||'   :   pppaaap  
 =
-  |||   :   aaa  
- ##|##  :  ppapp 
+ _|||_  :  paaap 
+/##|##\ : pppappp
 ===O=== : aaahaaa
- ##|##  :  ppapp 
-  |||   :   aaa  
+\##|##/ : pppappp
+ '|||'  :  paaap 
 -
-  ||#   :   aap  
- #\|#/  :  paapa 
+ _||#_  :  paapp 
+/#\|#/\ : ppaapaa
 ===O=== : aaahaaa
- /#|\#  :  apaap 
-  #||   :   paa  
+\/#|\#/ : aapaapp
+ '#||'  :  ppaap 
 =
- #%#  :  pap 
-%%O%% : aahaa
- #%#  :  pap 
+ /#\  :  pap 
+(=O=) : aahaa
+ \#/  :  pap 
 -
- %%#  :  aap 
-##O## : pphpp
- #%%  :  paa 
+ /#\  :  aap 
+(#O#) : pphpp
+ \#/  :  paa 
 =
 % : p
 $ andas
