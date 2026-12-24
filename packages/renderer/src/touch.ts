@@ -29,7 +29,7 @@ export { readGround } from './touch/ground';
 export { middleOf, RollingGust } from './touch/gust';
 export { Hand } from './touch/hand';
 export { Hold } from './touch/hold';
-export { pressed, TrafficLights } from './touch/signal';
+export { pressed, sparks, TrafficLights } from './touch/signal';
 export { Touches } from './touch/touches';
 
 const REACT: Record<GroundKind, React> = {
@@ -40,7 +40,7 @@ const REACT: Record<GroundKind, React> = {
   grass: brush,
   building: knock,
 };
-const chances = () => {
+export const chances = () => {
   const seed = Math.random() * 2 ** 32;
   return (tag: number) => sample(seed, tag, 0);
 };

@@ -8,7 +8,14 @@ import { rakeAt } from '../life/gather';
 import { SWEPT } from '../life/sweep';
 import { legendEntries } from '../legend';
 import { LampState } from '../life/lights';
-import { pedestrianState, signalIdentity, signalLight, signalState } from '../life/signals';
+import {
+  pedestrianState,
+  signalIdentity,
+  signalLeft,
+  signalLight,
+  signalState,
+  type SignalOffsets,
+} from '../life/signals';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
 import { EXTENT, lngLatToTile } from '../raster/tile-space';
@@ -23,7 +30,7 @@ import {
   markFragment,
   Moves,
 } from '../shaders/drawings/streets';
-import type { DrawingFrame } from './frame';
+import { Marked, type DrawingFrame } from './frame';
 import { LOOKS, SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
 import {
   drawFarStreets,
@@ -281,6 +288,43 @@ it("shows a signal's color and its crossing's figure by the shared clock", () =>
   expect(seen).toEqual(
     new Set([...(['red', 'amber', 'green', 'walk', 'wait'] as const).map(stampIndex), undefined]),
   );
+});
+
+it('counts down beside a signal, away from its street, and not while it is broken', () => {
+  // It stands east of its street, which it looks down.
+  const east = {
+    ...signal,
+    forward: [123.18999, 13.62],
+    right: [123.19, 13.61999],
+  } as StreetFixture;
+  const west = { ...east, forward: [123.19001, 13.62] } as StreetFixture;
+  const counted = (fixture: StreetFixture, at: number, offsets?: SignalOffsets) => {
+    const all = signaling([fixture], tile, { at, offsets }, true);
+    return Array.from({ length: all.length / ROAD_STRIDE - 1 }, (_, i) => {
+      const record = all.slice((i + 1) * ROAD_STRIDE, (i + 2) * ROAD_STRIDE);
+      expect(record[8]).toBe(Moves.counts);
+      return { stamp: record[4], digit: record[7], aside: record[9] };
+    });
+  };
+  const kinds = { red: 'stops', amber: 'slows', green: 'goes' } as const;
+  for (let clock = 0; clock < 60; clock += 0.5) {
+    const digits = [...`${Math.ceil(signalLeft(body.seed, clock, false, 'a'))}`].map(Number);
+    const light = signalLight(signalState(body.seed, clock), 'a') as keyof typeof kinds;
+    const stamp = stampIndex(kinds[light]);
+    expect(counted(east, clock)).toEqual(
+      digits.map((digit, i) => ({ stamp, digit, aside: 1 + i })),
+    );
+    // They end right before the pole.
+    expect(counted(west, clock).map(({ aside }) => aside)).toEqual(
+      digits.map((_, i) => i - digits.length),
+    );
+  }
+  const broken = { [signalIdentity(body.seed, false)]: { ahead: 0, broken: 10 } };
+  expect([5, 5.5].map((clock) => counted(east, clock, broken))).toEqual([[], []]);
+  // For drivers only, and only where asked.
+  const walker = { ...signal, kind: 'pedestrian-signal', crossing: '', side: 0 } as StreetFixture;
+  expect(signaling([walker], tile, { at: 0 }, true)).toEqual(signaling([walker], tile, { at: 0 }));
+  expect(signaling([east], tile, { at: 0 })).toHaveLength(ROAD_STRIDE);
 });
 
 it("blinks a broken signal, and puts its crossing's figure out", () => {
@@ -562,6 +606,16 @@ it('sends the street hardware again only when it or a signal may have changed', 
   for (const clock of [0.6, 0.65, 0.71])
     drawFurniture(gl, set, targets, frame(20, { fixtures, clock: pressed(clock) }));
   expect(calls.bufferData).toHaveBeenCalledTimes(5);
+  // Its seconds come with the zoom that has room for them, while the clock runs.
+  const last = () => (calls.bufferData!.mock.lastCall![1] as Float32Array).length / ROAD_STRIDE;
+  for (const [zoom, runs] of [
+    [20, true],
+    [19, true],
+    [20, false],
+  ] as const) {
+    drawFurniture(gl, set, targets, frame(zoom, { fixtures, clock: { at: 0.6, runs } }));
+    expect(last()).toBe(zoom === 20 && runs ? 5 : 3);
+  }
 });
 
 /** A strip of palay that is this far gathered, or nobody's. */
@@ -603,6 +657,22 @@ it('lays the palay out as far as it is gathered, with its tarp and its sacks', (
   const raked = rakeAt(32, 40);
   expect(drying([palay(0, { raked })], tile)[8]).toBeCloseTo(raked.at);
   expect(drying([palay(0)], tile)[8]).toBe(-1);
+});
+
+it('marks what stands in the street, for shadows to keep off, and not the palay that lies there', () => {
+  drawFurniture(gl, programs(), targets, frame(20, { fixtures: [lamp(), palay(0.4)] }));
+  const order = (name: string) => calls[name]!.mock.invocationCallOrder;
+  const marked = order('drawArraysInstanced').map(
+    (at) =>
+      order('enable').filter((on) => on < at).length >
+      order('disable').filter((off) => off < at).length,
+  );
+  // The bench, the palay, and the lamp with its arm.
+  expect(drawn()).toEqual([1, 1, 2]);
+  expect(marked).toEqual([true, false, true]);
+  expect(calls.stencilFunc!.mock.calls).toEqual(
+    Array(2).fill(['ALWAYS', Marked.stands, Marked.stands]),
+  );
 });
 
 it('sends the palay by itself, and only when it lies otherwise than before', () => {

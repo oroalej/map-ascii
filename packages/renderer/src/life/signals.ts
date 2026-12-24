@@ -148,6 +148,26 @@ export function signalLight(
   if (color !== 'blink') return color;
   return Math.ceil(phase.left * BLINKS) % 2 ? 'dark' : 'amber';
 }
+/** For how long yet a head shows the color it does, s: a red goes on through several stages. */
+export function signalLeft(
+  seed: number,
+  clock: number,
+  midBlock: boolean,
+  group: 'a' | 'b',
+  offsets?: SignalOffsets,
+): number {
+  const at = (later: number) => signalState(seed, clock + later, midBlock, offsets);
+  const color = at(0)[group];
+  let left = 0;
+  // A cycle has six of them, and one that is broken two more before its first.
+  for (let stage = 0; stage < 9; stage++) {
+    const phase = at(left);
+    if (phase[group] !== color) return left;
+    left += phase.left;
+  }
+  // The second street of a crossing in mid-block has no turn.
+  return Infinity;
+}
 /** How long ago the heads of one that is broken for `left` s more last lit up, s. */
 export const litSince = (left: number) => (2 / BLINKS - (left % (2 / BLINKS))) % (2 / BLINKS);
 /** One permission/clearance clock shared by pedestrian heads and curb gates. */

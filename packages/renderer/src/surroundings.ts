@@ -147,12 +147,13 @@ export type Interaction = { lng: number; lat: number } &
     /**
      * A chicken was clicked (touch/chickens.ts): the rooster of its yard crows so many s after, unless
      * they need a rest, and then the others that answer him, each with its own voice, its `seed`.
-     * `woken`: who looks out of a window because of it, and when.
+     * `laid`: a hen has left an egg. `woken`: who looks out of a window because of it, and when.
      */
     | {
         kind: 'crow';
         who: Fowl['who'];
         seed: number;
+        laid?: boolean;
         after?: number;
         answers: readonly { seed: number; lng: number; lat: number; after: number }[];
         woken?: { mood: EmojiMood; comes: number };

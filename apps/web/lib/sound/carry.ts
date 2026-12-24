@@ -37,6 +37,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   hiss: 60,
   grumble: 60,
   cluck: 60,
+  cackle: 60,
   peep: 40,
   snort: 60,
   coo: 60,

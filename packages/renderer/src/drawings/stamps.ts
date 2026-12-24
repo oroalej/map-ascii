@@ -69,8 +69,13 @@ export const Role = {
   eyes: 30,
   /** What a vendor sold them, in one of `SERVED_COLORS`. */
   food: 31,
+  /**
+   * Ground in the light of a lamp, from its paint close by to its second color. Its character is only
+   * a number, of `LETTERS`: 9 at the lamp, 0 where the light ends.
+   */
+  pool: 32,
   /** Its second color, on a wall away from the light. */
-  wall: 32,
+  wall: 33,
 } as const;
 export type Role = number;
 
@@ -392,6 +397,7 @@ const ROLES: Readonly<Record<string, Role>> = {
   u: Role.under,
   G: Role.glow,
   e: Role.food,
+  o: Role.pool,
   // Takes away what is under it, whatever its character (`layered`).
   x: Role.clear,
 };
@@ -416,7 +422,9 @@ export type Worn =
   | 'buckets'
   | CarrierFigure;
 type FowlFigure =
-  `rooster${'' | '-pecks' | '-crows' | '-sleeps'}` | `hen${'' | '-pecks' | '-sleeps'}` | 'chick';
+  | `rooster${'' | '-pecks' | '-crows' | '-sleeps'}`
+  | `hen${'' | '-pecks' | '-sleeps' | '-flaps'}`
+  | 'chick';
 export type FigureName =
   | PersonFigure
   | 'idle'

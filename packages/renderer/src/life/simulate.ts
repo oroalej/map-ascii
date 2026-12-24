@@ -356,6 +356,7 @@ import {
   paceDrift,
 } from './temperament';
 import { LifeInspection } from './inspection';
+import type { KiteForm } from '../drawings/kites';
 import type { Drawn } from '../drawings/stamps';
 import type { LifeClass } from '../classes';
 import { dismissalLife } from './dismissal';
@@ -903,6 +904,11 @@ export type LifeEnv = {
    * street works, nor those of the last few years, whose people and traffic are today's.
    */
   today?: number;
+  /**
+   * How many days ahead of it the street works are shown, for a month that is picked: on the way
+   * there it goes up or down with every step. Nobody else follows it.
+   */
+  ahead?: number;
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
@@ -10737,12 +10743,15 @@ export type VisibleAgent = {
     prop: PeddlerProp;
     parasol: number;
     lamp: number;
+    steams?: true;
     /** How often they have called so far, and while they sell in one place, to how many. */
     calls?: number;
     stand?: { ready: boolean; served: number; serves?: PeddlerServing };
   };
   /** What someone who bought from a vendor has in their hand. */
   holds?: PeddlerServing;
+  /** Where the ice cream lies that they dropped. */
+  dropped?: [number, number];
   /** People with a bag of garbage for the truck. */
   bag?: true;
   /** One of a crew at work on the street: what they do there, and what a flagger shows. */
@@ -10883,7 +10892,19 @@ export type VisibleAgent = {
    * A kite (life/kites.ts): how hard the wind pulls at it, 0-1, and how many meters behind it the hand
    * is. `held`: with no string out it is carried, down among people.
    */
-  kite?: { pull: number; off?: number; held?: true };
+  kite?: {
+    pull: number;
+    off?: number;
+    held?: true;
+    /** Its kind, and the paint of its pattern: a diamond's spars are cream unless it says so. */
+    form?: KiteForm;
+    trim?: number;
+    /** How high up it is, as a share of the usual, and how far its tail bends, radians a meter. */
+    high?: number;
+    bend?: number;
+    /** Its string has snapped: it tumbles down, or lies on the ground, `held` there. */
+    loose?: 'falls' | 'lies';
+  };
   /** A chicken beside a house (touch/chickens.ts), and what it does. */
   fowl?: Fowl;
   /**
@@ -11673,7 +11694,7 @@ export class LifeWorld {
                 return true;
               },
               agent: (target, tap) =>
-                this.kites.wave(target.owner) ??
+                this.kites.wave(target.owner, target.agent) ??
                 this.rescue.wave(target.owner) ??
                 this.tapAnimal(target, tap, zoom) ??
                 this.tapAgent(target, minutes, zoom, rain),
@@ -11875,6 +11896,8 @@ export class LifeWorld {
       moves: (life, m) => near.get(life)!(m.x, m.y),
       unseen: (life, body) =>
         life.present < NARROWS.unseen ||
+        // Months go by at once, and with them whoever was in the way.
+        !!this.works?.leaps ||
         (!!this.viewContext && outsideView(life, [body], this.viewContext, 0)),
       drop: (life, m) => {
         if (this.inspection?.held(m)) return;
@@ -14937,6 +14960,7 @@ export class LifeWorld {
       | 'date'
       | 'folkloreDate'
       | 'today'
+      | 'ahead'
       | 'sunAltitude'
       | 'windPreset'
       | 'storms'
@@ -16671,6 +16695,7 @@ export class LifeWorld {
               ...(wading !== undefined && { speed: wading }),
               people: [look],
               ...(g.buys?.holds && { holds: g.buys.holds }),
+              ...(g.buys?.dropped && { dropped: at(g.buys.dropped.x, g.buys.dropped.y) }),
               ...(g.sent && outForAWhile(g, look)),
               ...(!liftable(g) && { stays: true }),
               ...this.blown?.look(g, this.clock),
@@ -17030,7 +17055,7 @@ export class LifeWorld {
     const { kites: day, minutes, time, wind } = weather.field ?? {};
     if (!day || minutes === undefined || time === undefined || !wind) return;
     const fair = day.windy && weather.rain === 0 && weather.sunAltitude > KITES.sun;
-    this.kites.watch(time, minutes, fair);
+    this.kites.watch(time, minutes, fair, day.gusty);
     if (bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
     const shown = this.kites.show({
       tiles: [...this.tiles.values()],

@@ -10,8 +10,9 @@ import { left as tile } from '../life/testing/continuity';
 import { LIFE_AGENT_MASK } from '../life/turn-signals';
 import { metersPerUnit, tileToLngLat } from '../raster/tile-space';
 import { themes } from '../theme';
-import { BROOD, broodOf, perches } from './brood';
-import { Chickens, CROWS, FOWL_LABELS } from './chickens';
+import { BROOD, broodOf, coatOf, perches } from './brood';
+import { Chickens, CROWS, FOWL_LABELS, LAYS } from './chickens';
+import { marksAt } from './testing';
 import type { Touch } from './touches';
 
 const MIDDLE = 2048;
@@ -67,6 +68,7 @@ const setUp = (tiles: Scene['tiles'], over: Partial<Scene> = {}, chance = () => 
       tiles,
       daylight: 1,
       rain: 0,
+      wet: 0,
       crowd: 1,
       ...over,
     });
@@ -119,7 +121,27 @@ describe('a brood', () => {
         last = now;
       }
     }
-    expect([...seen].sort()).toEqual(['pecks', 'scratches', 'stands', 'walks']);
+    expect([...seen].sort()).toEqual(['bathes', 'pecks', 'scratches', 'stands', 'walks']);
+  });
+
+  it('has the chicks stray from their hen, and run to her when she scratches something up', () => {
+    const seed = SEEDS.find((seed) => broodOf(seed).at(-1) === 'chick')!;
+    const brood = broodOf(seed);
+    const chick = brood.indexOf('chick');
+    const times = Array.from({ length: 4000 }, (_, i) => 1.766e9 + i / 10);
+    const seen = times.map((time) => perches(seed, brood, time));
+    const far = seen.map((all) => Math.hypot(all[1]!.x - all[chick]!.x, all[1]!.y - all[chick]!.y));
+    expect(Math.max(...far)).toBeGreaterThan(BROOD.aside + 0.5);
+    const { until, runs } = BROOD.strays;
+    const began = seen.findIndex((all, i) => i > 50 && all[1]!.does === 'scratches' && seen[i - 1]![1]!.does !== 'scratches'); // prettier-ignore
+    const [strayed, back] = [began, began + Math.ceil(10 * (BROOD.behind + runs)) + 1];
+    expect(until).toBeGreaterThan(BROOD.behind);
+    expect(far[back]).toBeLessThan(BROOD.aside + 0.4);
+    expect(far[back]).toBeLessThan(far[strayed]! - 0.4);
+    // There it looks for what she found.
+    const { x, y, does, faces } = seen[back]![chick]!;
+    expect(does).toBe('pecks');
+    expect((seen[back]![1]!.x - x) * faces[0] + (seen[back]![1]!.y - y) * faces[1]).toBeGreaterThan(0.5); // prettier-ignore
   });
 
   it('is the same for every visitor at the same moment', () => {
@@ -275,14 +297,89 @@ describe('a click', () => {
     expect([...seen].sort(([a], [b]) => a - b)).toEqual(fronts.map((front, way) => [way, front]));
   });
 
-  it('on a hen makes her cluck first, and then her rooster crows', () => {
+  it('on a hen makes her flutter up first, and then her rooster crows', () => {
     const { look, press } = setUp(village([[0, 0]]));
     const hen = look().find(({ fowl }) => fowl!.who === 'hen')!;
     const crow = press(hen, 0)!;
-    expect(crow).toMatchObject({ who: 'hen', after: CROWS.cluck });
+    expect(crow).toMatchObject({ who: 'hen', after: LAYS.flaps });
     const doing = (now: number) => look(now).map(({ fowl }) => fowl!.does);
     expect(doing(0.1)).not.toContain('crows');
-    expect(doing(CROWS.cluck + 0.1)).toContain('crows');
+    expect(doing(0.1)).toContain('flaps');
+    expect(doing(LAYS.flaps + 0.1)).toContain('crows');
+    expect(doing(LAYS.flaps + 0.1)).not.toContain('flaps');
+  });
+
+  it('has a hen bathe in the dust now and then, if it is dry, and no other', () => {
+    const tiles = village([[0, 0]]);
+    const day = Array.from({ length: 1200 }, (_, i) => i);
+    const { chickens, look } = setUp(tiles);
+    const bathed = day.filter((now) => {
+      const bathing = look(now).filter(({ fowl }) => fowl!.does === 'bathes');
+      expect(bathing.every(({ fowl }) => fowl!.who === 'hen')).toBe(true);
+      const clouds = chickens.around(now * 1000);
+      expect(clouds.map(({ id }) => id)).toEqual(bathing.map(({ drawSeed }) => drawSeed));
+      for (const cloud of clouds) {
+        // She shakes it off, and again.
+        const all = [0, 0.4, 0.8, 1.2].map((on) => marksAt([cloud], cloud.age + on, { wide: 0.3 }));
+        const marks = all.flat();
+        expect(Math.max(...all.map(({ length }) => length))).toBeGreaterThan(8);
+        expect(marks.every(({ glyph }) => "',.".includes(glyph))).toBe(true);
+        expect(marksAt([cloud], cloud.age, { wide: 1.2 })).toEqual([]);
+      }
+      return bathing.length;
+    });
+    expect(bathed.length).toBeGreaterThan(10);
+    expect(bathed.length).toBeLessThan(300);
+    const wet = setUp(tiles, { wet: 0.5 });
+    expect(day.some((now) => wet.look(now).some(({ fowl }) => fowl!.does === 'bathes'))).toBe(false); // prettier-ignore
+  });
+
+  it('has a hen leave an egg where she stood, one at a time, for as long as it lies there', () => {
+    const { chickens, look, press, touches } = setUp(village([[0, 0]]));
+    const henAt = (now: number) => look(now).find(({ fowl }) => fowl!.who === 'hen')!;
+    const eggs = (now: number) => chickens.around(now * 1000);
+    const stood = metersOf(henAt(0));
+    expect(press(henAt(0), 0)!.laid).toBe(true);
+    expect(eggs(LAYS.after - 0.1)).toEqual([]);
+    const [egg] = eggs(LAYS.after + 1);
+    expect(egg!.age).toBeCloseTo(1);
+    // It lies still, and asks for no frames of its own.
+    expect(egg!.seconds).toBe(Infinity);
+    const place = to(egg!.at);
+    expect(Math.hypot(place[0] - stood[0], place[1] - stood[1])).toBeCloseTo(LAYS.behind, 1);
+    // She lands ahead of it, and nowhere outside of what her brood has for itself.
+    const landed = metersOf(henAt(LAYS.flaps - 0.01));
+    expect(Math.hypot(landed[0] - stood[0], landed[1] - stood[1])).toBeCloseTo(LAYS.hop, 1);
+    expect(Math.hypot(landed[0] - place[0], landed[1] - place[1])).toBeCloseTo(LAYS.hop + LAYS.behind, 1); // prettier-ignore
+    expect(
+      marksAt([egg!], 1, { wide: 0.3 })
+        .map(({ glyph }) => glyph)
+        .join(''),
+    ).toBe('(0)');
+    expect(marksAt([egg!], 1, { wide: 1.2 })).toEqual([]);
+
+    // However often she is clicked, there is one, and she keeps to her yard.
+    for (let now = 1; now < 19; now += 0.7) {
+      expect(press(henAt(now), now)!.laid).toBeUndefined();
+      expect(Math.hypot(...metersOf(henAt(now + 0.6)))).toBeLessThan(BROOD.roam + LAYS.hop);
+      expect(eggs(now + 0.6)).toHaveLength(1);
+    }
+    expect(eggs(LAYS.after + LAYS.lies + 0.1)).toEqual([]);
+    expect(press(henAt(21), 21)!.laid).toBe(true);
+    expect(eggs(22)).toHaveLength(1);
+    chickens.clear();
+    expect(eggs(22)).toEqual([]);
+
+    // Each time a feather or two of her own come down, and lie there before they are gone.
+    const feathers = touches.filter(({ layer }) => layer === 'over');
+    expect(feathers.length).toBeGreaterThan(20);
+    for (const one of feathers.slice(0, 5)) {
+      const marks = (age: number) => marksAt([one], age, { wide: 0.3 });
+      expect([1, 2]).toContain(marks(0.5).length);
+      expect(marks(0.5).every(({ glyph }) => '~/\\'.includes(glyph))).toBe(true);
+      expect(marks(LAYS.feathers.falls[1] + 0.1).every(({ glyph }) => glyph === ',')).toBe(true);
+      expect(new Set(marks(0.5).map(({ color }) => color))).toEqual(new Set([coatOf('hen', henAt(0).drawSeed)])); // prettier-ignore
+    }
   });
 
   it('is answered by every other one within reach at most once, the nearest first', () => {

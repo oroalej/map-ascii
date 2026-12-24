@@ -9,10 +9,10 @@ import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { Feel } from '../life/tap';
 import type { Interaction } from '../surroundings';
-import { broodOf, perches, type Fowl, type Perch } from './brood';
+import { BROOD, broodOf, coatOf, perches, type Fowl, type Perch } from './brood';
 import { wake } from './building';
-import { faded } from './ink';
-import type { Pen, Touch } from './touches';
+import { between, easeOut, faded } from './ink';
+import type { LiveTouch, Pen, Touch } from './touches';
 
 /** From where on they can be made out. */
 export const CHICKEN_ZOOM = 17.9;
@@ -26,7 +26,7 @@ export const CROWS = {
   /** How long one stretches its neck out for it, s, and then walks back into its day. */
   seconds: 1.9,
   back: 1.5,
-  /** How long a hen looks up as she clucks, s; her rooster crows this long after. */
+  /** How long a chick looks up as it peeps, s, or a rooster that needs a rest; theirs crows this long after. */
   cluck: 0.7,
   /** The others within so many m answer, the nearest first: at least so soon, and later the farther, s. */
   reach: 250,
@@ -52,6 +52,28 @@ export const CROWS = {
   wakes: { from: 21 * 60, to: 6 * 60, reach: 30, most: 3 },
 } as const;
 
+export const LAYS = {
+  /**
+   * For so long a clicked hen beats her wings, s, as she jumps so far ahead, m, and her rooster crows
+   * after that. She lands where the brood roams, or turns round for it.
+   */
+  flaps: 1.1,
+  hop: 1.2,
+  /** Her egg lies right behind where she stood, m, so soon after the click, s, and for so long. */
+  behind: 0.9,
+  after: 0.35,
+  lies: 20,
+  egg: 0xfff0d2,
+  nest: 0xc79a4e,
+  /** One or two of her feathers come down so far off, m, in so many s, and lie there a little longer. */
+  feathers: { far: [0.9, 2], falls: [1.9, 2.8], lies: 1, sways: '~/~\\' },
+  /** From how many m a character it would all be larger than she is. */
+  far: 0.9,
+} as const;
+
+/** What a hen shakes off in the dust: so many crumbs of it at once, every so many s, for a share of that. */
+const DUST = { crumbs: 13, every: 1.3, flies: 0.75, far: [0.7, 2], looks: "'',,.", color: 0xe2b878 } as const; // prettier-ignore
+
 /** How the chickens near the visitor are to be seen, `time` in shared seconds and `now` in ms. */
 export type ChickenScene = {
   now: number;
@@ -60,6 +82,8 @@ export type ChickenScene = {
   tiles: readonly Pick<LifeTile, 'tile' | 'life'>[];
   daylight: number;
   rain: number;
+  /** How wet the ground is, 0-1. */
+  wet: number;
   /** Share of them to show (quality's `crowd`). */
   crowd: number;
 };
@@ -76,7 +100,7 @@ type Yard = {
 type Call = {
   yard: Yard;
   i: number;
-  does: 'crows' | 'stands';
+  does: 'crows' | 'stands' | 'flaps';
   from: number;
   to: number;
   begun?: boolean;
@@ -138,6 +162,52 @@ const crowing =
     }
   };
 
+/** Bare, so that it hides no more of whoever stands there than it is large. */
+const EGGS = ['o', '0'].map((look) => ({ key: `egg/${look}`, art: () => [[`(${look})`, 'apa']] as const, bare: true })); // prettier-ignore
+/** A pale egg on a wisp of straw; in the end somebody has come for it. */
+const egg = ({ age, wide, art }: Pen) => {
+  if (wide > LAYS.far) return;
+  const step = Math.floor(3 - 2 * (LAYS.lies - age));
+  art(EGGS[+(age > 0.25)]!, 0, 0, [faded(LAYS.egg, step), faded(LAYS.nest, step)]);
+};
+type Feather = { way: number; far: number; falls: number };
+/** They fly up with her wings, and rock from side to side on their way down. */
+const feathers =
+  (all: readonly Feather[], color: number) =>
+  ({ age, wide, tall, mark }: Pen) => {
+    if (wide > LAYS.far) return;
+    const { sways, lies } = LAYS.feathers;
+    all.forEach(({ way, far, falls }, i) => {
+      const t = age / falls;
+      const rocks = 0.4 * Math.sin(4.2 * age + 2 * i) * Math.max(0, 1 - t);
+      const [out, over] = [far * easeOut(t, 3), age - falls];
+      if (over > lies) return;
+      mark(
+        over < 0 ? sways[Math.floor(2.7 * age + i) % sways.length]! : ',',
+        (Math.cos(way) * out + rocks) / wide,
+        (Math.sin(way) * out) / tall,
+        faded(color, Math.floor((3 * over) / lies)),
+      );
+    });
+  };
+
+/** Dust that flies off her on all sides; its `age` is the shared time. */
+const dust =
+  (id: number) =>
+  ({ age, wide, tall, mark }: Pen) => {
+    if (wide > LAYS.far) return;
+    const { crumbs, every, flies, far, looks, color } = DUST;
+    const shake = Math.floor(age / every);
+    const t = (age / every - shake) / flies;
+    if (t >= 1) return;
+    for (let i = 0; i < crumbs; i++) {
+      const way = (2 * Math.PI * (i + sample(id + i, shake, 12))) / crumbs;
+      const out = between(far, easeOut(t) * (0.5 + sample(id + i, shake, 13) / 2));
+      const look = looks[Math.floor(looks.length * t)]!;
+      mark(look, (Math.cos(way) * out) / wide, (Math.sin(way) * out) / tall, faded(color, Math.floor(3 * t))); // prettier-ignore
+    }
+  };
+
 export class Chickens {
   /** All in the loaded tiles, and those last drawn, by their `drawSeed`. */
   private yards: Yard[] = [];
@@ -146,6 +216,10 @@ export class Chickens {
   /** Whom they followed when they were last packed, and that list. */
   private packed: { after: VisibleAgent[]; all: VisibleAgent[] } | undefined;
   private calls: Call[] = [];
+  /** The eggs that lie there, by who laid them. */
+  private eggs: (Touch & { id: number; born: number })[] = [];
+  /** The hens on the screen that bathe in the dust. */
+  private baths: LiveTouch[] = [];
   /** How far they have come together, 0-1, and when that was. */
   private gathered = 0;
   private looked = -Infinity;
@@ -161,7 +235,7 @@ export class Chickens {
 
   /** The agents with the chickens that are on the screen after them: the same list if there are none. */
   join(agents: VisibleAgent[], scene: ChickenScene): VisibleAgent[] {
-    const { now, time, bounds, tiles, daylight, rain, crowd } = scene;
+    const { now, time, bounds, tiles, daylight, rain, wet, crowd } = scene;
     const known = new Set<number>();
     this.yards = tiles.flatMap(yardsOf).filter(({ seed }) => {
       if (known.has(seed) || sample(seed, 0, 10) >= crowd) return false;
@@ -179,6 +253,7 @@ export class Chickens {
     this.calls = this.calls.filter(({ to }) => now < to + 1000 * CROWS.back);
 
     this.drawn.clear();
+    this.baths = [];
     const joined: VisibleAgent[] = (this.joined = []);
     const [west, south, east, north] = bounds;
     for (const yard of this.yards) {
@@ -186,7 +261,7 @@ export class Chickens {
       const [left, bottom] = ground.to([west, south]),
         [right, top] = ground.to([east, north]);
       if (Math.max(left, bottom) > EDGE || Math.min(right, top) < -EDGE) continue;
-      const places = perches(yard.seed, yard.brood, time, this.gathered, asleep);
+      const places = perches(yard.seed, yard.brood, time, this.gathered, asleep, rain + wet < 0.1); // prettier-ignore
       places.forEach((stroll, i) => {
         const perch = this.called(yard, i, stroll, now);
         const { x, y, faces, does } = perch;
@@ -194,6 +269,8 @@ export class Chickens {
         const who = yard.brood[i]!;
         const drawSeed = drawSeedOf(yard.seed, i);
         this.drawn.set(drawSeed, { yard, i, perch });
+        if (does === 'bathes')
+          this.baths.push({ id: drawSeed, at: [lng, lat], age: time, seconds: Infinity, layer: 'ground', under: true, draw: dust(drawSeed) }); // prettier-ignore
         joined.push({
           kind: 'bird',
           lng,
@@ -232,11 +309,14 @@ export class Chickens {
     const call = this.calls.find((one) => one.yard.seed === yard.seed && one.i === i);
     if (!call) return perch;
     if (now < call.from) return call.perch ? { ...call.perch, does: 'stands' } : perch;
-    const { x, y, faces } = (call.perch ??= perch);
+    const { faces, ...from } = (call.perch ??= perch);
     if (!call.begun) {
       call.begun = true;
       if (call.does === 'crows') this.sings(yard, call.perch);
     }
+    const hop =
+      call.does === 'flaps' ? LAYS.hop * easeOut((now - call.from) / (call.to - call.from)) : 0;
+    const [x, y] = [from.x + faces[0] * hop, from.y + faces[1] * hop];
     if (now < call.to) return { x, y, faces, does: call.does };
     const share = (now - call.to) / 1000 / CROWS.back;
     const [dx, dy] = [perch.x - x, perch.y - y];
@@ -257,6 +337,43 @@ export class Chickens {
     ]);
   }
 
+  /** Up she goes, wherever there is room; what she leaves behind, and whether an egg is part of it. */
+  private flutters({ yard, i, perch }: { yard: Yard; i: number; perch: Perch }, now: number) {
+    const { x, y } = perch;
+    const { hop, behind, after } = LAYS;
+    let [east, south] = perch.faces;
+    const off = Math.hypot(x, y);
+    if (Math.hypot(x + east * hop, y + south * hop) > BROOD.roam)
+      [east, south] = [-x / off, -y / off];
+    this.call(yard, i, 'flaps', now, LAYS.flaps);
+    this.calls.at(-1)!.perch = { ...perch, faces: [east, south] };
+    const id = drawSeedOf(yard.seed, i);
+    const falling = Array.from({ length: 1 + Math.round(this.chance()) }, () => ({
+      way: 2 * Math.PI * this.chance(),
+      far: between(LAYS.feathers.far, this.chance()),
+      falls: between(LAYS.feathers.falls, this.chance()),
+    }));
+    this.show([
+      {
+        at: yard.ground.from([x, -y]),
+        seconds: LAYS.feathers.falls[1] + LAYS.feathers.lies,
+        layer: 'over',
+        draw: feathers(falling, coatOf('hen', id)),
+      },
+    ]);
+    if (this.eggs.some((egg) => egg.id === id && now < egg.born + 1000 * LAYS.lies)) return false;
+    const at = yard.ground.from([x - east * behind, south * behind - y]);
+    // It lies still, and needs no more frames than the map has anyway.
+    this.eggs.push({ id, at, born: now + 1000 * after, seconds: Infinity, layer: 'ground', draw: egg }); // prettier-ignore
+    return true;
+  }
+  /** What lies or flies around them at `now`, ms: dust, and eggs, longer than any other answer to a click. */
+  around(now: number): LiveTouch[] {
+    this.eggs = this.eggs.filter(({ born }) => now < born + 1000 * LAYS.lies);
+    const eggs = this.eggs.filter(({ born }) => now >= born);
+    return [...this.baths, ...eggs.map(({ born, ...egg }) => ({ ...egg, age: (now - born) / 1000 }))]; // prettier-ignore
+  }
+
   /** A click on one of them at `now`, ms: who crows and when, for sound, and who else hears it. */
   press(
     { drawSeed, lng, lat }: VisibleAgent,
@@ -269,14 +386,16 @@ export class Chickens {
     const { seed } = yard;
     const who = yard.brood[i]!;
     const tired = now < this.rested;
-    if (who !== 'rooster' || tired) this.call(yard, i, 'stands', now, CROWS.cluck);
-    const crow: Crow = { kind: 'crow', lng, lat, who, seed, answers: [] };
+    const laid = who === 'hen' && this.flutters(clicked, now);
+    if (who === 'chick' || (who === 'rooster' && tired))
+      this.call(yard, i, 'stands', now, CROWS.cluck);
+    const crow: Crow = { kind: 'crow', lng, lat, who, seed, answers: [], ...(laid && { laid }) };
     if (tired) return crow;
 
     if (now - this.clicked > 1000 * CROWS.quick) this.clicks = 0;
     this.clicked = now;
     const again = Math.min(this.clicks++, CROWS.clicks - 1);
-    const from = now + (who === 'rooster' ? 0 : 1000 * CROWS.cluck);
+    const from = now + 1000 * { rooster: 0, hen: LAYS.flaps, chick: CROWS.cluck }[who];
     this.call(yard, 0, 'crows', from, CROWS.seconds);
     const answers = this.answer(yard, from, again).map(({ yard, from }) => ({
       seed: yard.seed,
@@ -340,7 +459,7 @@ export class Chickens {
   }
 
   clear() {
-    this.calls.length = this.joined.length = 0;
+    this.calls.length = this.eggs.length = this.baths.length = this.joined.length = 0;
     this.packed = undefined;
     this.drawn.clear();
     this.clicks = 0;

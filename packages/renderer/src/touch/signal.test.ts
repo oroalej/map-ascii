@@ -4,7 +4,8 @@ import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
 import { signalIdentity, type SignalOffsets } from '../life/signals';
 import type { LampFixture } from '../power/lamps';
-import { pressed, TrafficLights, type Sight, type SignalFixture } from './signal';
+import { pressed, SPARKS, sparks, TrafficLights, type Sight, type SignalFixture } from './signal';
+import { marksAt } from './testing';
 import type { Pen } from './touches';
 
 const at = (x: number, y: number) =>
@@ -165,5 +166,57 @@ describe('those that are out', () => {
     mended(10);
     lights.clear();
     expect(mended(31)).toEqual([]);
+  });
+});
+
+describe('the sparks of a broken one', () => {
+  const dice = (tag: number) => (tag * 0.37 + 0.21) % 1;
+  it('jump from its lens every way, and die out on the road', () => {
+    const burst = sparks([1, 2], dice);
+    const seen = (age: number, wide = 0.3) => marksAt([burst], age, { wide, tall: wide * 1.65 });
+    const first = seen(0.05);
+    expect(first.length).toBeGreaterThan(0);
+    for (const { across, down, glows } of first) {
+      expect(Math.hypot(across, down + 3)).toBeLessThan(3);
+      expect(glows).toBe(true);
+    }
+    const all = Array.from({ length: 40 }, (_, i) => seen((i / 40) * burst.seconds));
+    expect(new Set(all.flat().map(({ glyph }) => glyph))).toEqual(new Set(['*', "'", '.']));
+    for (const side of [-1, 1]) {
+      expect(all.flat().some(({ across }) => across * side > 3)).toBe(true);
+      expect(all.flat().some(({ down }) => down * side > 1)).toBe(true);
+    }
+    // The last ones are dots.
+    expect(all.at(-1)!.every(({ glyph }) => glyph === '.')).toBe(true);
+    expect(Math.max(...all.map((marks) => marks.length))).toBeLessThanOrEqual(SPARKS.burst[0]);
+    // From far out they still fly a few characters.
+    expect(seen(0.8, 1.9).some(({ across }) => Math.abs(across) > 1)).toBe(true);
+  });
+
+  it('come now and then while it is out, one place at a time, and only in view', () => {
+    const fixtures = [
+      head(5, 0),
+      head(6, 0),
+      head(7, 0, { kind: 'pedestrian-signal' }),
+      head(50, 0),
+    ];
+    const offsets: SignalOffsets = {
+      [signalIdentity(1, false)]: { ahead: 0, broken: 100 },
+      [signalIdentity(2, false)]: { ahead: 3 },
+    };
+    const count = (lights: TrafficLights, from: number, view = [0, 0, 10, 10] as const) => {
+      const seen = [];
+      for (let clock = from; clock < from + 50; clock += 0.1)
+        seen.push(...lights.crackles(fixtures, offsets, clock, view));
+      return seen;
+    };
+    const seen = count(new TrafficLights(), 50);
+    expect(seen.length).toBeGreaterThan(5);
+    expect(seen.length).toBeLessThan(50 / SPARKS.every);
+    expect(new Set(seen.map(({ at }) => at[0]))).toEqual(new Set([5, 6]));
+    // The same for whoever looks at that moment.
+    expect(count(new TrafficLights(), 50).map(({ at }) => at)).toEqual(seen.map(({ at }) => at));
+    expect(count(new TrafficLights(), 101)).toEqual([]);
+    expect(new TrafficLights().crackles(fixtures, offsets, 60, [20, 0, 30, 10])).toEqual([]);
   });
 });

@@ -254,6 +254,16 @@ it('never shows more than so many sheaves', () => {
   }
 });
 
+it('has a drawing for its sheaves from as far as they are seen', () => {
+  for (const task of TASKS)
+    for (const wide of [0.2, 0.4, 0.7, 1, 1.2]) {
+      const time = startOf(task) + roundOf(task) / 2;
+      const { touches = [] } = see(task, time, { wide, tall: 1.7 * wide });
+      expect(touches.length, `${task} ${wide}`).toBeGreaterThan(0);
+      for (const { draw } of touches) expect(inked(draw).length).toBeGreaterThan(0);
+    }
+});
+
 it('straightens up and waves when clicked, one after the other, and then goes on where it left off', () => {
   const crew = new Reapers();
   const time = startOf('reap') + WORK.reap.walk + 60;

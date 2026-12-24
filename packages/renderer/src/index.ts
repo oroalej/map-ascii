@@ -2096,6 +2096,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         else if (action === 'signal') {
           const [lng, lat] = note?.at ?? tap.at;
           emit('interact', { kind: action, went: went ?? 'changed', lng, lat });
+          if (went === 'broke') touches!.add([touch!.sparks([lng, lat], touch!.chances())], at);
         } else if (action !== 'agent') emit('interact', { kind: action, lng, lat });
         if (action === 'firework') {
           const requests = (requestedFireworks ??= []);
@@ -2127,9 +2128,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         }
       }
       const { signalOffsets, signalClock = 0 } = drawnLife ?? {};
-      if (lights && signalOffsets)
-        for (const [lng, lat] of lights.mended(fixtures, signalOffsets, signalClock, viewBounds()))
+      if (lights && signalOffsets) {
+        const now = [fixtures, signalOffsets, signalClock, viewBounds()] as const;
+        for (const [lng, lat] of lights.mended(...now))
           emit('interact', { kind: 'signal', went: 'mended', lng, lat });
+        // From further off the lights aren't drawn.
+        if (camera.zoom >= touch!.TOUCH_ZOOM) touches!.add(lights.crackles(...now), at);
+      }
       if (inspected && drawnLife?.generation !== inspected.generation) lifeHover.clear();
       if (hold && drawnLife?.generation !== holdGeneration) dropHold();
       // The hand hears of it at once too: the picture may have them a little later (Hand.look).
@@ -2169,6 +2174,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           tiles: lifeInputs,
           daylight,
           rain: rainOnLife(),
+          wet: wetness?.wet ?? 0,
           crowd: knobs.crowd,
         });
         agents = chickens.pack(agents);
@@ -3226,8 +3232,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** Where the mouse is over the canvas, CSS px, pressed or not, whether or not Life follows it. */
   let mouseAt: readonly [number, number] | null = null;
   /** Nowhere under a legend focus, which is told by what stays bright. */
-  const shineAt = (): Aim | null =>
-    flashlightOn && mouseAt && !isFocused(focus) ? { px: mouseAt } : null;
+  const shineAt = (): Aim | null => (flashlightOn && !isFocused(focus) ? mouseAt : null);
   let lightMovedAt = -Infinity;
   let fireflies: Fireflies | undefined;
   let showers: readonly Cloudburst[] = [];
@@ -3547,6 +3552,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     sights?.clear();
     clouds?.clear();
     fireflies?.clear();
+    chickens?.clear();
     cellDirty = true;
     cellsFor = null;
     drawDirty = true;
@@ -3786,6 +3792,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const lively = lifeActive() && !lost;
       const moths = lively && flashlight?.moths(now, asciiBox(camera.zoom, dpr));
       if (moths) touching = [...touching, moths];
+      const nests = lively && !playbill.story?.quiet && chickens?.around(now);
+      if (nests && nests.length) touching = [...touching, ...nests];
       if (lively && fireflies && !fireflies.idle(1 - daylight, camera.zoom))
         touching = [...touching, ...fireflies.drawn(now, fireflyScene(rolling))];
       const misty = mist > 0 || fog > 0;
@@ -4192,6 +4200,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             fixtures: shownFixtures(),
             clock: {
               at: drawnLife?.signalClock ?? 0,
+              runs: !!drawnLife && lifeActive(),
               offsets: drawnLife?.signalOffsets,
             },
             cut: !!currentOutage(),
@@ -4736,6 +4745,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       rain: rainOnLife(),
       wind: windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),
       light: light && { at: light.at, radius: light.radiusM },
+      mouse: mouseAt && !flashlightOn && !isFocused(focus) ? groundAt(mouseAt) : undefined,
       gust,
     };
   };

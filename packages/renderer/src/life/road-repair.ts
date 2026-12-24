@@ -26,8 +26,8 @@ import {
   type KeptClear,
   type RepairSite,
 } from './road-repair-sites';
-import type { LifeEnv, TileLife, VisibleAgent } from './simulate';
-import type { RepairThing, StreetWork } from './street-works';
+import type { TileLife, VisibleAgent } from './simulate';
+import type { RepairThing, StreetWork, WorksEnv } from './street-works';
 import { Paint, VEHICLES } from './vehicles';
 
 export const REPAIR = {
@@ -398,11 +398,7 @@ export class RoadRepair {
     private readonly world: RepairWorld,
   ) {}
 
-  step(
-    dt: number,
-    { today, minutes, rain }: Pick<LifeEnv, 'today' | 'minutes' | 'rain'>,
-    view?: LifeViewContext,
-  ) {
+  step(dt: number, { today, minutes, rain }: WorksEnv, view?: LifeViewContext) {
     if (today === undefined || minutes === undefined) return this.clear();
     const { world, plans, crews } = this;
     this.time += dt;

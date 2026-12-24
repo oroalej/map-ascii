@@ -8,7 +8,7 @@ import { closeness, fade, hearFrom, nearness } from './view';
 export type Hawked = { sound: Answer; level: Level; who?: number };
 
 /** A vendor who calls of their own accord is heard only this long after another, s, and softly. */
-const CALL_GAP = 20;
+const CALL_GAP = 10;
 const SOFTLY = 0.6;
 /** The first portion is heard, and this share of the others. */
 const SCOOPS = 0.6;
