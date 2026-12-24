@@ -548,6 +548,21 @@ Sources: [Naga’s October 17, 2022 preparation report](https://www2.naga.gov.ph
 
 Verification backlog: verify actual Mass schedules and church selection, cemetery visiting hours, vendor locations and surveyed placements. Existing representative marker geometry is incomplete; retain the explicit markerless fallback caveat until a better inventory exists.
 
+The cemeteries' picture follows what is written about Naga and nearby: vendors' tents a few days before, wreaths, flowers and candles, families who eat at the memorial park, police desks, and tombs repainted white in Calabanga. Wax balls and staying overnight are general Filipino customs, and the blessing of tombs is described for Metro Manila. The guitar, the first-aid tent and all places, numbers and hours are illustrative. No account has candles at house doors in Naga, so there are none. Every source is in the pack's `all-saints` season with a note.
+
+## Events and festive days
+
+The pack's processions and seasons hold every source with a note on what it supports. What the drawings take from them, and what is made up:
+
+- **Traslación.** The images ride domed metal andas on wheels, in a sea of yellow and white with orange group shirts and handkerchiefs, with "Viva la Virgen!" and "Viva El Divino Rostro!". Candles come out at the arrival. The two domes' gold and silver, the petals thrown at a click and the bells are illustrative. No outdoor altar is drawn at either Mass (owner decision, 2026-10-08).
+- **Fluvial procession.** The barge has no motor and is towed by more than a hundred paddled boats roped together, with both images aboard. No account has candles set on the water: that is the visitor's own, at a click. In 2026 it left at about 9 PM because the river was too shallow; the map keeps the usual 4 to 6 PM.
+- **Military parade.** School contingents, each with officers, majorettes, a band in school colors and cadet platoons, and the salute at the grandstand of Plaza Quezon. Uniforms, school colors and block sizes are illustrative.
+- **Fiesta days**, counted from the feast Sunday: the scouts' corps -4 at 07:00 and the Voyadores dancers -3 at 14:00, both at Plaza Quezon; the Tagboan food festival -5 to -1 from 18:00 beside the Balatas road; a procession in the Cathedral patio every evening of the novena; dawn processions -3 to -1 from 03:00. The float parade and the scouts' whole route are not shown, since a show closes no street.
+- **Christmas.** Kamundagan is the city's month-long celebration, with the Pastoras and lit plazas. The Cathedral's novena Mass was at 4:00 AM on December 16 to 24, 2012. The dancers follow a recollection of a Bicol village's group: six pairs, flowered bamboo arches, buri hats, violin, guitar and two singers. Their place and tune, the other four churches' hours, the stalls and the carolers' ways are illustrative. Many search results are about Naga, Cebu: check which Naga a page means.
+- **New Year.** The crowds at Plaza Rizal, Plaza Quezon and Plaza Quince Martires are illustrative, not announced events. Executive Order 28 (2017) confines firecrackers to permitted community displays, so families have fountains, sparklers and wheels, and strings and rockets go up only at simulated community spots.
+
+The Bikol lines for these days are short and mostly composed; `dialogue-review.md` lists what a native speaker should check.
+
 ## Street peddlers
 
 Seven illustrative walking trades use the city-local clock. Peddlers use street-edge corridors outside the carriageway. School, hospital, market and other establishment grounds, parks, plazas, parking areas and fields exclude their complete footprints; service roads and restricted-access drives are not eligible. These corridors are illustrative placement derived from street geometry, not mapped sidewalk claims. Exact hours and shares below are authored settings, not a Naga trade survey. Generic Philippine trade sources support recognizable goods, calls and broad morning/day/night patterns. [Naga livelihood research](https://philjournalsci.dost.gov.ph/publication/regular-issues/next-issue/116-vol-151-no-6a-december-2022-part-a/1733-street-vendors-livelihood-vulnerability-to-typhoons-in-naga-city-philippines) supports weather vulnerability, not the numeric shares.

@@ -116,7 +116,7 @@ Six one-speaker lines for the season's bubbles (`conditions.festive`). Their ord
 | ID | Bikol | Context |
 | --- | --- | --- |
 | midnight-count | Tulo! Duwa! Saro! | the last seconds |
-| new-year-greeting | Maugmang Bagong Taon! | midnight, and any hour of the season |
+| new-year-greeting | Maogmang Bagong Taon! | midnight, and any hour of the season |
 | midnight-meal | Media noche na! Makakan na kita! | the table, in the hour after midnight |
 | new-year-horns | Torotooot! Torotooot! | after dark |
 | new-year-rockets | Hilinga an kwitis! | after dark |
@@ -143,3 +143,43 @@ Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULO
 - "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".
 - "May kuryente na!" would do for the power as well. Mintz has only the spelling KORIENTE, for electric current, so the line stays with "ilaw", which he has for a lamp and its light.
 - Counting off to a bare root (tulod, guyod) follows how such calls work in Tagalog ("Isa, dalawa, tulak!"). No source attests it for Bikol; it is the first thing to ask a native speaker about.
+
+## Parade, fiesta days, Christmas and Undas (2026-12-24)
+
+Lines for bubbles at events and in the seasons (`conditions.occasions`, `conditions.festive`). Who says them, and when, is simulated. Native-speaker review has not occurred. `cheer-amen` of the Mass is said at the graves too.
+
+| ID | Bikol | English | Heard for |
+| --- | --- | --- | --- |
+| cheer-pugay-kamay | Pugay 'may! | Hand salute! | salute |
+| cheer-yaon-mga-sundalo | Yaon na an mga sundalo! | Here come the soldiers! | parade |
+| cheer-magayon-bandera | Magayon an mga bandera! | What lovely flags! | parade |
+| cheer-mabalos-parada | Dios mabalos, mga sundalo! | Thank you, soldiers! | parade |
+| cheer-fiesta-maogma | Maogmang fiesta! | Happy fiesta! | fiesta |
+| cheer-fiesta-naga | Maogma an Naga ngunyan! | Naga is happy today! | fiesta |
+| cheer-fiesta-saro-pa | Magayon! Saro pa! | Beautiful! One more! | fiesta |
+| cheer-fiesta-banderitas | Hilinga an mga banderitas! | Look at all the flags! | fiesta |
+| cheer-carnival-saro-pa | Saro pa! Saro pa! | Again! Again! | carnival |
+| cheer-carnival-hilinga | Hilinga ako! | Look at me! | carnival |
+| cheer-carnival-sakay | Madya, sakay na kita! | Come on, let's ride! | carnival |
+| cheer-carnival-maogma | Maogma digdi! | It's fun here! | carnival |
+| undas-pray-for-you | Namimibi kami para saimo. | We are praying for you. | undas |
+| undas-this-candle | Ini an kandila para saimo. | This candle is for you. | undas |
+| undas-thank-you-for-all | Salamat sa gabos. | Thank you for everything. | undas |
+
+The Christmas greetings are from Omniglot; the phrases with magayon and na are built from Epstein's *Standard Bikol* (1967). Their order in the catalog matters: the first line for `carols` is the call at the gate, the second the thanks.
+
+| ID | Bikol | English | Heard for |
+| --- | --- | --- | --- |
+| cheer-namamasko | Namamasko po! | We've come caroling! | carols |
+| cheer-babait-ninyo | Thank you, thank you, ang babait ninyo! | Thank you, thank you, you are so kind! | carols |
+| cheer-maogmang-pasko | Maogmang Pasko! | Merry Christmas! | carols, christmas, noche-buena |
+| cheer-dios-mabalos-pasko | Dios mabalos po! | Thank you very much! | carols |
+| cheer-pasko-bagong-taon | Maogmang Pasko asin Mauswag na Bagong Taon! | Merry Christmas and a prosperous New Year! | christmas |
+| cheer-magayon-parol | Magayon an parol! | What a lovely star lantern! | christmas |
+| cheer-magayon-mga-ilaw | Magayon an mga ilaw! | The lights are lovely! | christmas |
+| cheer-simbang-gabi | Marhay na aga! Simbang Gabi na. | Good morning! It's time for the dawn Mass. | dawn-mass |
+| cheer-bibingka-mainit | Bibingka! Mainit pa! | Rice cakes! Still hot! | dawn-mass |
+| cheer-pasko-saindo-gabos | Maogmang Pasko saindo gabos! | Merry Christmas to you all! | noche-buena |
+| cheer-noche-buena | Noche Buena na! | It's time for the Christmas Eve feast! | noche-buena |
+| cheer-pastores-a-belen | Pastores a Belen! | Shepherds, to Bethlehem! | pastoras |
+| cheer-magayon-pastoras | Magayon an mga pastoras! | What lovely pastoras! | pastoras |

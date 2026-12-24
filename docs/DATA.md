@@ -606,6 +606,13 @@ A sourced `carnival` installation requires a `grounds` reference and 1–48 uniq
 
 Installations extend the same optional `seasons` layer with strict version-1 `christmas-tree`, `decorated-canopy`, `light-string`, `access-path` and `carnival` records. Display records retain exact geographic centers and radii; string records retain both endpoints, and all carry installation/anchor identities and a stable seed. Polygon envelopes cover neighboring tiles without replacing payload coordinates. Existing version-1 bunting records are unchanged. Physical trees and solid carnival ride/booth footprints enter the Life worker's seasonal ground geometry; overhead decorations and the walkable midway stay render-only. A new installation definition requires a tile rebuild as well as a web rebuild. Published previews/deployments need the newly generated archive published and pinned separately; code alone cannot add the geographic records to older archives.
 
+What goes on in a season beside its decorations (SPEC.md §4 "Events and festive days") has optional groups of its own; everything in them is illustrative but for the days and hours, which the sources name. Hours are minutes past the city's midnight:
+
+- `shows` (up to 16): `{id, kind, label, path, hours, days?, count?, grounds?, sources}`. `kind` is `band`, `dance`, `concert` or `vigil` (people who walk with candles). `path` is the way they go, or the one place dancers are at; a concert's is the front of its stage and where its public ends, and its `grounds` are where the public stands. `days` count from the day the window goes by, such as the feast; none means all of them. A show closes no street.
+- `christmas`: `carolers: {hours}`, `pastoras: {hours}`, `dawn: {from, to, mass, landmarks}` (the days, the hours of the Mass, and the pack's landmark churches that hold it) and `feast: {eve, hours}`, each optional.
+- `revels`: `{label, eve, hours, gathers?}`, the night of an eve with fireworks and noise in front of the homes. `hours` is a curve from 0 to 1, whose hours from noon on are the eve's. `gathers` (up to 12) are places `{at, radius_m}` where people come together.
+- `vigils` (up to 8): `{eve, until_min, share}`, nights on which that share of windows stays lit until so many minutes past midnight.
+
 ## 5. Dating historical features — rules
 
 - **Edit dates aren't build dates.** Never infer `start_year` from OSM edit history. OSM `start_date` tags may be used when present, with `certainty` derived from their format: `1954` → exact, `~1950` or `1950s` → circa.
