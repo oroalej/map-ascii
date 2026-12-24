@@ -617,6 +617,11 @@ export class JunctionTable {
   granted(m: Mover, key?: string): boolean {
     return this.record(m, key)?.since !== undefined;
   }
+  /** Whether a vehicle is in any junction's box, or not out of it yet. */
+  occupies(m: Mover): boolean {
+    for (const r of this.holds(m)) if (r.inside) return true;
+    return false;
+  }
   /** Keep provisional reservations available to the next box, while holding entry upstream
    * when a denied downstream stop cannot store the complete vehicle outside this box. */
   canEnter(m: Mover, key: string): boolean {
