@@ -45,6 +45,8 @@ export class Festive {
   private frame: FestiveFrame | undefined;
   private on: readonly Festivity[] = [];
   private drawn = '';
+  /** Whether the last picture was put on the map. */
+  private laid = false;
   /** Which event, and which season. */
   private what: string | undefined;
 
@@ -64,6 +66,11 @@ export class Festive {
   /** Whether there is anything to draw. */
   get busy() {
     return this.on.length > 0;
+  }
+
+  /** Whether the season's bunting and its rides are drawn here (types.ts `Festivity.decks`). */
+  get decks() {
+    return this.laid && this.on.some(({ decks }) => decks);
   }
 
   /** Works out the picture where it is due; whether it is another one than the last. */
@@ -87,11 +94,9 @@ export class Festive {
 
   /** Draws it into the picks, which are bound, over the ground and under whoever moves. */
   draw(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) {
-    if (!this.busy) {
-      this.drawn = '';
-      return;
-    }
-    if (!stageReady(gl, programs)) return;
+    this.laid = this.busy && stageReady(gl, programs);
+    if (!this.busy) this.drawn = '';
+    if (!this.laid) return;
     const changed = this.compose(stageView(frame));
     layStage(gl, programs, targets, frame, this.stage, !changed);
   }

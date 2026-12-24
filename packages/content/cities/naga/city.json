@@ -1145,6 +1145,36 @@
                 "size_m": [6, 5],
                 "angle_deg": -20
               }
+            ],
+            "rides": [
+              {
+                "id": "flying-chairs",
+                "style": "swings",
+                "at": [123.17914637, 13.62004689],
+                "size_m": [16, 16],
+                "angle_deg": -20
+              },
+              {
+                "id": "octopus",
+                "style": "octopus",
+                "at": [123.17929955, 13.61998315],
+                "size_m": [15, 15],
+                "angle_deg": -20
+              },
+              {
+                "id": "pirate-ship",
+                "style": "ship",
+                "at": [123.17936723, 13.62051845],
+                "size_m": [22, 6],
+                "angle_deg": 0
+              },
+              {
+                "id": "caterpillar",
+                "style": "coaster",
+                "at": [123.17935676, 13.62036442],
+                "size_m": [11.5, 16],
+                "angle_deg": -20
+              }
             ]
           },
           {

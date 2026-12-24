@@ -1,0 +1,306 @@
+/**
+ * A season's carnival (perya) as one looks down on it: its rides (rides.ts), the booths with their
+ * striped roofs, the lamps strung round it and across, and everybody who strolls and waits there.
+ * The rides are the seasonal layer's records, and whatever more of them the pack names.
+ */
+import type { SeasonalCarnivalRecord } from '@atlas/shared';
+import { mix, On, type Ink, type Stage } from '../../scenes/stage';
+import type { FestiveClick, FestiveFrame, FestiveSound, LngLat } from '../types';
+import { balloon, crowd, seller, sugar, type Line } from './crowd';
+import { gateOf, ground, lamps } from './lamps';
+import { isOn, lanesOf, lineAt, placeOf, ROUND, type Lanes, type Stand } from './lanes';
+import { fill, placed, put, type Place } from './place';
+import {
+  bumpers,
+  carousel,
+  coaster,
+  octopus,
+  RIDES,
+  ship,
+  swings,
+  wheel,
+  type Going,
+} from './rides';
+import { Rushes } from './rush';
+
+const DRAWS = {
+  carousel,
+  'ferris-wheel': wheel,
+  'bumper-cars': bumpers,
+  swings,
+  octopus,
+  ship,
+  coaster,
+} as const;
+const isRide = (style: string): style is keyof typeof DRAWS => style in DRAWS;
+/** What each lights up. */
+const FESTOONS: readonly Ink[] = [RIDES.red, RIDES.gold, RIDES.teal, RIDES.pink];
+const AWNINGS: readonly Ink[] = [RIDES.red, RIDES.blue, RIDES.pink, RIDES.green, RIDES.teal];
+
+/** How many ways lead through it, and how many wait for a ride, stand at a booth, or buy a ticket. */
+const WAYS = 10,
+  WAIT = 6,
+  BUY = 3,
+  TICKETS = 9;
+/** How long a prize's balloons are up, s, and how many there are. */
+const FLIES = 9,
+  PRIZE = 18;
+type Carnival = {
+  key: string;
+  lot?: Stand | undefined;
+  rides: Stand[];
+  booths: Stand[];
+  lanes?: Lanes | undefined;
+  lines: Line[];
+};
+
+const standOf = (r: {
+  id: string;
+  style: string;
+  at: LngLat;
+  size_m: readonly [number, number];
+  angle_deg: number;
+  seed?: number;
+}): Stand => ({
+  ...{ key: r.id, style: r.style, at: r.at, half: [r.size_m[0] / 2, r.size_m[1] / 2] },
+  ...{ angle: r.angle_deg, seed: (r.seed ?? r.id.length * 7) & 1023 },
+});
+
+export class Perya {
+  private readonly rushes = new Rushes();
+  private prizes: { at: LngLat; from: number; own: number }[] = [];
+  private own = 0;
+  private fixtures: unknown;
+  private season: unknown;
+  private all: Carnival[] = [];
+  private readonly laid = new Map<string, Carnival>();
+
+  /** The carnivals there are in the tiles; what stands in one is worked out once. */
+  of({ fixtures, season }: FestiveFrame): readonly Carnival[] {
+    if (fixtures === this.fixtures && season === this.season) return this.all;
+    this.fixtures = fixtures;
+    this.season = season;
+    const records = new Map<string, SeasonalCarnivalRecord[]>();
+    for (const fixture of fixtures)
+      if (fixture.kind === 'season-installation' && fixture.record.kind === 'carnival') {
+        const { installation } = fixture.record;
+        const list = records.get(installation);
+        if (list) list.push(fixture.record);
+        else records.set(installation, [fixture.record]);
+      }
+    this.all = [...records].map(([installation, parts]) => {
+      const more = season?.installations?.find((i) => i.id === installation)?.rides ?? [];
+      const key = [installation, ...parts.map(({ id }) => id), more.length].join();
+      let carnival = this.laid.get(key);
+      if (!carnival) this.laid.set(key, (carnival = lay(installation, [...parts, ...more])));
+      return carnival;
+    });
+    return this.all;
+  }
+
+  draw(stage: Stage, frame: FestiveFrame) {
+    const { time, night } = frame;
+    for (const carnival of this.of(frame)) {
+      const { lot, rides, booths } = carnival;
+      const middle = lot ?? rides[0] ?? booths[0]!;
+      const [x, y] = stage.spot([...middle.at]);
+      if (!stage.sees(x, y, Math.hypot(...middle.half) + 30)) continue;
+      if (lot) {
+        ground(stage, lot, night);
+        lamps(stage, lot, frame);
+      }
+      for (const booth of booths) this.booth(stage, booth, frame);
+      // The wheel's shadow lies under the others.
+      for (const ride of [...rides].sort(
+        (a, b) => Number(b.style === 'ferris-wheel') - Number(a.style === 'ferris-wheel'),
+      )) {
+        // prettier-ignore
+        const going: Going = {
+          time: time + this.rushes.ahead(ride.key, time) + ride.seed * 0.37,
+          rush: this.rushes.how(ride.key, time),
+          night,
+        };
+        const place = placed(stage, ride.at, ride.angle);
+        if (!stage.sees(place.x, place.y, 2.5 * Math.max(...ride.half))) continue;
+        if (isRide(ride.style)) DRAWS[ride.style](stage, place, ride.half, going, ride.seed);
+        this.sparks(stage, ride, frame);
+      }
+      this.people(stage, carnival, frame);
+      this.balloons(stage, frame);
+    }
+  }
+
+  private people(stage: Stage, { key, lanes, lines }: Carnival, frame: FestiveFrame) {
+    if (!lanes) return;
+    crowd(stage, lanes, lines, frame, (of) => this.rushes.how(of.key, frame.time));
+    // Whoever sells balloons carries all of them, and somebody else spins sugar.
+    const [first, second] = [lanes.loops[0]?.[1], lanes.loops[3]?.[2]];
+    if (first) seller(stage, first, key.length, frame.time);
+    if (second) sugar(stage, second, frame.time);
+  }
+
+  private booth(
+    stage: Stage,
+    { at, half, angle, seed, key, style }: Stand,
+    { time, night }: FestiveFrame,
+  ) {
+    const place = placed(stage, at, angle);
+    if (!stage.sees(place.x, place.y, 9)) return;
+    const ink = AWNINGS[seed % AWNINGS.length]!;
+    const on = night > 0.3 ? On.lit : 0;
+    const rush = this.rushes.how(key, time);
+    if (night > 0.05) stage.glow(place.x, place.y, 8, 0xffc070, night * (0.4 + 0.3 * rush));
+    if (style === 'tickets') return tickets(stage, place, half, night);
+    fill(stage, place, half, (u, v) => {
+      if (half[1] - v < stage.tall * 0.8 && stage.wide < 2) {
+        // The lamps over its counter.
+        const bulb = Math.floor((u + half[0]) / Math.max(0.9, stage.wide)) + Math.floor(time * 3);
+        return [bulb & 1 ? '*' : 'v', bulb & 1 ? mix(RIDES.gold, 0xffffff, 0.3) : ink, on];
+      }
+      const stripe = Math.floor((u + half[0]) / Math.max(1.3, stage.wide));
+      return stripe & 1 ? ['#', ink, on] : [':', RIDES.cream, on];
+    });
+  }
+
+  /** What bursts from a ride's rim as it leaps ahead. */
+  private sparks(stage: Stage, ride: Stand, { time }: FestiveFrame) {
+    const age = this.rushes.since(ride.key, time);
+    if (age > 1.8) return;
+    const place = placed(stage, ride.at, ride.angle);
+    const [wide, tall] = ride.half;
+    const round = ROUND.has(ride.style);
+    for (let ring = 0; ring < 3; ring++) {
+      const share = (age - ring * 0.3) / 1.1;
+      if (share <= 0 || share >= 1) continue;
+      const out = 1 + share * 7;
+      const count = 26;
+      for (let i = 0; i < count; i++) {
+        const a = ((i + (ring & 1) / 2) / count) * 2 * Math.PI;
+        const [u, v] = [Math.cos(a) * (wide + out), Math.sin(a) * ((round ? wide : tall) + out)];
+        const ink = FESTOONS[(i + ring) % FESTOONS.length]!;
+        put(stage, place, u, v, [share < 0.6 ? '*' : "'", mix(0xffffff, ink, share), On.lit]);
+      }
+    }
+    stage.glow(place.x, place.y, Math.max(wide, tall) + 10, 0xffe0a0, 0.6 * (1 - age / 1.8));
+  }
+
+  /** The prizes that were won: they go up, and away with the wind. */
+  private balloons(stage: Stage, { time, wind }: FestiveFrame) {
+    this.prizes = this.prizes.filter(({ from }) => time - from < FLIES);
+    stage.aloft = true;
+    for (const { at, from, own } of this.prizes) {
+      const age = time - from;
+      const [x, y] = stage.spot([...at]);
+      if (age < 1) stage.glow(x, y, 9, 0xffe0a0, 0.8 * (1 - age));
+      for (let i = 0; i < PRIZE; i++) {
+        const n = own * 32 + i;
+        const up = age - 0.05 * i;
+        if (up < 0 || up > FLIES * (0.55 + 0.4 * stage.dice(n, 81))) continue;
+        const a = stage.dice(n, 82) * 2 * Math.PI;
+        const out = 0.8 + 3.2 * stage.dice(n, 83) * Math.sqrt(up) + 0.4 * Math.sin(up * 2 + i);
+        const blown = (0.5 + wind.strength) * 0.25 * up * up;
+        balloon(stage, x + Math.cos(a) * out + wind.dir[0] * blown, y + Math.sin(a) * out + wind.dir[1] * blown, n, time, up); // prettier-ignore
+      }
+    }
+    stage.aloft = false;
+  }
+
+  tap({ at, agent, crowd }: FestiveClick, frame: FestiveFrame): 'ride' | 'booth' | undefined {
+    if (agent || crowd) return undefined;
+    const { time } = frame;
+    for (const { rides, booths } of this.of(frame)) {
+      const ride = rides.find((stand) => isOn(stand, at, 0.6));
+      const booth = ride ? undefined : booths.find((stand) => isOn(stand, at, 0.6));
+      const hit = ride ?? booth;
+      if (!hit) continue;
+      this.rushes.start(hit.key, time);
+      if (ride) return 'ride';
+      this.prizes.push({ at: hit.at, from: time, own: ++this.own });
+      if (this.prizes.length > 8) this.prizes.shift();
+      return 'booth';
+    }
+    return undefined;
+  }
+
+  sounds(frame: FestiveFrame): FestiveSound[] {
+    const { time } = frame;
+    return this.of(frame).flatMap(({ rides, booths, lot }) => {
+      const out: FestiveSound[] = [];
+      const middle = lot ?? rides[0];
+      if (middle) out.push({ of: 'perya', lng: middle.at[0], lat: middle.at[1] });
+      /** Now from one of them, now from another. */
+      const turns = (of: 'squeal' | 'ding', from: readonly Stand[], every: number) => {
+        const id = Math.floor(time / every);
+        const stand = from[(id * 5) % (from.length || 1)];
+        if (stand) out.push({ of, id, age: time - id * every, lng: stand.at[0], lat: stand.at[1] });
+      };
+      turns('squeal', rides.filter(({ style }) => style !== 'carousel'), 7.3); // prettier-ignore
+      turns('ding', booths, 3.1);
+      return out;
+    });
+  }
+
+  /** Whether any of it is on the screen. */
+  seen(frame: FestiveFrame) {
+    const [west, south, east, north] = frame.bounds;
+    return this.of(frame).some(({ rides, booths }) =>
+      [...rides, ...booths].some(
+        ({ at: [lng, lat] }) => lng >= west && lng <= east && lat >= south && lat <= north,
+      ),
+    );
+  }
+  clear() {
+    this.rushes.clear();
+    this.prizes = [];
+  }
+}
+
+/** Where tickets are sold: a small hut with a pointed roof and a lamp on top. */
+function tickets(stage: Stage, place: Place, half: readonly [number, number], night: number) {
+  const on = night > 0.3 ? On.lit : 0;
+  fill(stage, place, half, (u, v) => {
+    const [across, down] = [Math.abs(u), Math.abs(v)];
+    if (Math.max(across, down) < stage.wide * 0.55) return ['@', 0xffffff, on];
+    return across > down ? ['#', RIDES.gold, on] : ['=', RIDES.red, on];
+  });
+  stage.mark(place.x, place.y, '@', 0xffffff, on);
+}
+
+function lay(key: string, parts: readonly Parameters<typeof standOf>[0][]): Carnival {
+  const stands = parts.map(standOf);
+  const lot = stands.find(({ style }) => style === 'midway');
+  const rides = stands.filter(({ style }) => isRide(style));
+  const booths = stands.filter(({ style }) => style === 'booth');
+  if (!lot) return { key, rides, booths, lines: [] };
+  const [gate, edge] = gateOf(lot);
+  // Beside the way in, as close to the gate as there is room for it.
+  const near = Array.from({ length: 180 }, (_, i) => {
+    const [aside, up] = [((i % 12) - 5.5) * 2, 4 + Math.floor(i / 12) * 2];
+    return { at: placeOf(lot, [gate + aside, edge - up]), far: Math.hypot(aside, up) };
+  }).sort((a, b) => a.far - b.far);
+  const free = near.find(({ at }) => isOn(lot, at, -3) && ![...rides, ...booths].some((stand) => isOn(stand, at, 3.2))); // prettier-ignore
+  const box: Stand = {
+    ...{ key: `${key}/tickets`, style: 'tickets', at: (free ?? near[0]!).at },
+    ...{ half: [1.7, 1.7], angle: lot.angle, seed: 1 },
+  };
+  if (free) booths.push(box);
+  // Nobody stands in what the wheel lays on the ground beside it.
+  const shades = rides
+    .filter(({ style }) => style === 'ferris-wheel')
+    .map((ride): Stand => {
+      const [wide, long] = ride.half;
+      return { ...ride, style: 'shade', at: placeOf(ride, [wide + long * 0.6, 0]), half: [long * 0.6, long] }; // prettier-ignore
+    });
+  const lanes = lanesOf(lot, [...rides, ...booths, ...shades], WAYS);
+  const lines = [...rides, ...booths].map((of): Line => {
+    const buys = of.style === 'booth';
+    const { out, at } = lineAt(of, lanes, buys ? BUY : of === box ? TICKETS : WAIT);
+    const angle = Math.atan2(out[1], out[0]) + Math.PI - (of.angle * Math.PI) / 180;
+    if (!buys) return { of, at, angle };
+    // At a counter they stand beside each other.
+    const far = (Math.abs(out[0]) > Math.abs(out[1]) ? of.half[0] : of.half[1]) + 1.2;
+    const beside = at.map((_, k) => placeOf(of, [out[0] * far - out[1] * (k - 1) * 1.6, out[1] * far + out[0] * (k - 1) * 1.6])); // prettier-ignore
+    return { of, at: beside, angle };
+  });
+  return { key, lot, rides, booths, lanes, lines };
+}

@@ -18,4 +18,5 @@ export const FESTIVE: readonly FestiveRow[] = [
   // All Saints and All Souls.
 
   // The days of the fiesta.
+  ['perya', 'Carnival rides, booths and visitors (simulated)', '*@*', 0xff6a5a],
 ];
