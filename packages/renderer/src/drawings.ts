@@ -7,11 +7,13 @@
  */
 import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
-import { linkAgents } from './drawings/agents';
+import { layMoving, linkAgents } from './drawings/agents';
+import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawFog } from './drawings/fog';
 import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
+import { linkShade } from './drawings/shade';
 import {
   drawFarStreets,
   drawFurniture,
@@ -34,10 +36,10 @@ import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
 export { drawMoving, printMoving } from './drawings/agents';
-export { shadeGround } from './drawings/clouds';
 export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
+export { sunShade } from './drawings/shade';
 export { treesReady } from './drawings/trees';
 
 /** In the order they lie over each other. */
@@ -66,12 +68,28 @@ export const drawGround: Drawing = (gl, programs, targets, frame) => {
   gl.disable(gl.STENCIL_TEST);
 };
 
+/** The shadows on it, also of whoever moves, who are laid out for them first (drawings/clouds.ts). */
+export const shadeGround: typeof shadeCharacters = (gl, programs, targets, frame, ...rest) => {
+  layMoving(gl, programs, targets, frame);
+  return shadeCharacters(gl, programs, targets, frame, ...rest);
+};
+
 /**
  * What there is to link, in the order it should come onto the map. Loose leaves ask for theirs once
  * there is wind enough for them, and the fog on a morning that has some.
  */
 const FAR = [linkLines, linkTrees, linkRoofs];
-const NEAR = [linkTrees, linkRoofs, linkAgents, linkGlide, linkWalls, linkMarks, linkBeds];
+const NEAR = [
+  linkTrees,
+  linkRoofs,
+  linkAgents,
+  linkGlide,
+  linkClouds,
+  linkShade,
+  linkWalls,
+  linkMarks,
+  linkBeds,
+];
 const STREETS = [roadProgram, linkGround];
 
 /**
