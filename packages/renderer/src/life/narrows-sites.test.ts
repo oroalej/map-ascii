@@ -117,34 +117,41 @@ describe('where a street may be narrow', () => {
 });
 
 describe('a narrow that comes and goes', () => {
-  it('waits for the street to empty, and moves nobody aside', () => {
-    const { world, life } = street({});
-    const pit = inTheWay();
+  it.each([
+    ['where they take turns', {}, {}],
+    ['where everyone keeps to their own side', { width: 14, kind: LifeLine.roadMajor }, { across: [3.6, 7] }], // prettier-ignore
+    ['where all go one way', { oneway: 1 }, {}],
+  ] as const)('waits for the street to empty, and moves nobody aside %s', (_, road, more) => {
+    const { world, life } = street(road);
+    const pit = inTheWay(more);
     // Everyone sees the whole street.
     world.updateView(view(-200, 200));
     let asked = 0,
       placed = 0,
       gone = 0;
     const { sideways, through } = trafficThrough(world, life, pit, {
-      hz: 20,
-      seconds: 80,
-      edge: 80,
+      hz: 12,
+      seconds: 75,
+      edge: 75,
+      ways: 'oneway' in road ? [1] : [1, -1],
+      lanes: 'width' in road ? [0.2, 0.8] : [0.5],
       tick: (time) => {
         const state = world.narrows.get('pit');
-        if (time >= 15 && !asked) {
+        if (time >= 10 && !asked) {
           world.narrows.set('test', [pit]);
           asked = time;
         } else if (state?.placed) placed ||= time;
         else if (placed && !state) gone ||= time;
-        if (time >= 50) world.narrows.set('test', []);
+        if (time >= 45) world.narrows.set('test', []);
       },
     });
     expect(placed - asked).toBeGreaterThan(1);
     expect(placed - asked).toBeLessThan(NARROWS.patience.hold);
-    expect(gone).toBeGreaterThan(50);
-    expect(gone).toBeLessThan(80);
-    expect(sideways).toBeLessThanOrEqual(1.1);
-    expect(Math.min(through.east, through.west)).toBeGreaterThan(2);
+    expect(gone).toBeGreaterThan(45);
+    expect(gone).toBeLessThan(75);
+    // Only as they drive, m/s: nobody is put anywhere.
+    expect(sideways).toBeLessThanOrEqual(1.6);
+    expect(Math.min(through.east, 'oneway' in road ? 9 : through.west)).toBeGreaterThan(2);
     // And nothing is left of it.
     expect(world.narrows.size).toBe(0);
     expect(life.narrows).toBeUndefined();
@@ -203,6 +210,27 @@ describe('a narrow that comes and goes', () => {
     for (let i = 0; i < 200 && !world.narrows.get('pit')?.placed; i++) stepStreet(world);
     expect(rings()).toHaveLength(1);
     expect(rings()[0]).toBeGreaterThan(place(0)[0]);
+  });
+
+  it('leaves room for a queue before the next one on its street, whoever had that dug up', () => {
+    const { world } = street({ width: 7, ends: [-290, 290] });
+    const dug = (id: string, x: number, y = 0) =>
+      inTheWay({ id, at: place(x, y), across: [0.6, 4.2], length: 19 });
+    world.narrows.set('test', [dug('here', -60)]);
+    world.narrows.set('another', [dug('near', 32), dug('far', 80)]);
+    for (let i = 0; i < 40; i++) stepStreet(world);
+    const placed = () => ['here', 'near', 'far'].map((id) => world.narrows.get(id)?.placed);
+    expect(placed()).toEqual([true, false, true]);
+    world.narrows.set('test', []);
+    world.narrows.set('another', [dug('near', 32)]);
+    for (let i = 0; i < 40; i++) stepStreet(world);
+    expect(placed()).toEqual([undefined, true, undefined]);
+    // All of one's own are gone at once, and nobody else's.
+    world.narrows.set('test', [dug('here', -100)]);
+    stepStreet(world);
+    world.narrows.drop('another');
+    expect([...world.narrows.all()].map(({ id }) => id)).toEqual(['here']);
+    expect(world.narrows.size).toBe(1);
   });
 
   it('is asked for as often as one likes, for as long as nothing changes', () => {

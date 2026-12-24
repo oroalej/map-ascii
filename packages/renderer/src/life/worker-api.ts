@@ -11,6 +11,7 @@ import type {
   FlywayConfig,
   PeddlerConfig,
   RuntimeStreetWorks,
+  RuntimeWaving,
 } from '@atlas/shared';
 import type { DialogueChoice, GreetingPeriods } from '@atlas/shared';
 import { FrameProfiler, type ProfileSample } from '../profile';
@@ -98,6 +99,8 @@ export type LifeInit = {
   peddlers?: readonly PeddlerConfig[];
   flyways?: readonly FlywayConfig[];
   works?: RuntimeStreetWorks;
+  waving?: RuntimeWaving;
+  farmland?: Parameters<LifeWorld['setFarmland']>[0];
   folklore?: RuntimeFolklore;
   emergencyConfig?: EmergencyConfig;
   emergency?: EmergencyData;
@@ -134,22 +137,27 @@ export function configureLifeWorld(
     | 'peddlers'
     | 'flyways'
     | 'works'
+    | 'waving'
+    | 'farmland'
     | 'staged'
   >,
 ): LifeStages {
   world.setProcessions(options.processions);
   world.setShopSchedule(options.shopSchedule);
+  // A street that is dug up is so from the start; nobody is to see it happen.
+  world.setWorks(options.works);
   const stages = new LifeStages([
     () => world.setSeasons(options.seasons ?? []),
     () => {
       world.setPeddlers(options.peddlers);
       world.setFlyways(options.flyways);
+      world.setFarmland(options.farmland);
     },
     () => {
       world.setFolklore(options.folklore);
       world.configureEmergency(options.emergencyConfig, options.emergency);
     },
-    () => world.setWorks(options.works),
+    () => world.setWaving(options.waving),
   ]);
   if (!options.staged) while (!stages.done) stages.step(Infinity, true);
   return stages;

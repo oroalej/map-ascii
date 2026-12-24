@@ -57,7 +57,7 @@ export const SERVED: Readonly<Record<PeddlerServing, readonly [string, ...number
 /** All of those colors (shaders/drawings/agents.ts). */
 export const SERVED_COLORS = Object.values(SERVED).flatMap(([, ...colors]) => colors);
 
-/** What lies or stands where a street is dug up (life/street-works.ts). */
+/** What lies or stands where a street is dug up, or a building goes up (life/street-works.ts). */
 export const WORKS = {
   pit: 0x8c7060,
   soil: 0xc8985c,
@@ -65,12 +65,22 @@ export const WORKS = {
   patch: 0x5d6b8c,
   cone: 0xff7a1c,
   sack: 0x808594,
+  lot: 0xb89468,
+  sand: 0xe0bc78,
+  blocks: 0x9aa2ae,
+  bars: 0xd0583a,
+  hut: 0x4f9ad8,
+  mixer: 0xe8662c,
+  building: 0xb4bcc8,
+  crane: 0xffc62e,
 } as const;
+/** How far a crane's jib sticks out behind its mast, and over the site, m. */
+export const JIB = { back: 6, out: 20 } as const;
 /**
  * From how many meters a character on whoever moves is drawn with less in it, smaller, as a mark of
  * a character or two, and as one: what the drawings by hand (drawings/stamps.ts `ARTS`) have in turn.
  */
-export const SIZES = [0.34, 0.55, 0.9, 1.6];
+export const SIZES = [0.34, 0.55, 0.9, 1.6] as const;
 /**
  * From how many meters a character those on foot are left out, and what is parked: a mark each would
  * hide the houses and streets they stand between. Whoever is part of an event stays. A kite goes with

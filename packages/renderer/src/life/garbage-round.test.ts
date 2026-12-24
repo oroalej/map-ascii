@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lngLatToTile } from '../raster/geometry';
+import { lngLatToTile, tileToLngLat } from '../raster/geometry';
 import { activityLevels } from './config';
 import { ROUND } from './garbage-round';
 import type { Point } from './occupancy';
@@ -29,19 +29,41 @@ let runs: ServiceRun[];
 let sent: { outing: Outing; how: OutingState }[];
 /** Has the neighbors take ages to get to the truck. */
 let slowly: boolean;
+/** How far from where it is told to stop it does, m along the street. */
+let astray: number;
+/** Whom the pointer holds. */
+let held: (who: object) => boolean;
 
-function town(houses: readonly House[] = HOUSES, minutes = 480) {
-  t = serviceTown(grid(60, 540, 120), VIEW, undefined, houses);
+function town(
+  houses: readonly House[] = HOUSES,
+  minutes = 480,
+  view: Parameters<typeof serviceTown>[1] = VIEW,
+) {
+  t = serviceTown(grid(60, 540, 120), view, undefined, houses);
   t.env = { rain: 0, minutes, today: 20_000 };
   t.world.setWorks(COLLECTION);
   runs = [];
   sent = [];
   slowly = false;
+  astray = 0;
+  held = () => false;
+  vi.spyOn(t.world.inspection!, 'held').mockImplementation((who) => held(who));
   const { service, outings } = t.world;
   const drive = service.send.bind(service),
     walk = outings.send.bind(outings);
   vi.spyOn(service, 'send').mockImplementation((order) => {
-    runs.push(drive(order));
+    const next: typeof order.next = (run) => {
+      const stop = order.next(run),
+        { life, mover } = run;
+      if (typeof stop === 'string' || !astray) return stop;
+      const { x, y } = lngLatToTile(life.tile, ...stop.at),
+        by = astray * life.perMeter;
+      return {
+        ...stop,
+        at: tileToLngLat(life.tile, { x: x + mover.hx * by, y: y + mover.hy * by }),
+      };
+    };
+    runs.push(drive({ ...order, next }));
     return runs.at(-1)!;
   });
   vi.spyOn(outings, 'send').mockImplementation((outing) => {
@@ -76,7 +98,7 @@ describe('the garbage round', () => {
     t.until(
       () => run.made === 1,
       120,
-      0.05,
+      0.1,
       () => {
         const agents = drawn(),
           sacks = agents.filter((a) => a.works?.kind === 'sack');
@@ -107,7 +129,10 @@ describe('the garbage round', () => {
   });
 
   it('stands by the work: two at the back of the truck, who load once there is a bag', () => {
-    t.until(() => !!runs[0]?.loading);
+    // Nobody rides at its back once they are down from it.
+    t.until(() => !!runs[0]?.loading, 400);
+    expect(who('crew')).toHaveLength(2);
+    t.until(() => who('crew').every(({ how }) => how.state === 'there'), 10);
     const crew = () => drawn().filter((a) => a.people?.[0]?.kind === 'crew');
     const { hx, hy } = t.where(runs[0]!)!;
     expect(crew().map((a) => a.fieldLabel)).toEqual(Array(2).fill('Garbage collector (simulated)'));
@@ -123,34 +148,153 @@ describe('the garbage round', () => {
     expect(who('neighbor').some(({ how }) => !how.bag)).toBe(true);
   });
 
-  it('goes on to other doors, and leaves when its round is done', () => {
+  it('has nobody wait in the street for a truck that is stuck', () => {
+    t.until(() => who('neighbor').length > 0);
+    const [run] = runs as [ServiceRun],
+      { speed } = run.mover!;
+    run.mover!.speed = 0;
+    expect(run.standing).toBeUndefined();
+    const all = () => who('neighbor').map(({ how }) => how);
+    const out = () => all().filter((how) => how.out && how.state !== 'home').length;
+    expect(t.until(() => !out(), 60)).toBeLessThan(ROUND.late + 1);
+    expect(all().every(({ bag }) => bag)).toBe(true);
+    t.until(() => all().every(({ state }) => state === 'over'), 60, 0.1);
+    expect(all().some((how) => how.out)).toBe(false);
+    const before = all().length;
+    // It gets there after all, and so do they.
+    run.mover!.speed = speed;
+    t.until(() => run.made === 1);
+    expect(all().length).toBeGreaterThan(before);
+    expect(all().at(-1)!.bag).toBe(false);
+  });
+
+  it('drives on from where it was not told to stop: nobody takes their bags that far', () => {
+    astray = 14;
+    t.until(() => runs[0]?.made === 1);
+    expect(who('crew')).toEqual([]);
+    t.until(() => who('neighbor').every(({ how }) => !how.out), 60);
+    expect(who('neighbor').every(({ how }) => how.bag)).toBe(true);
+  });
+
+  it('drives on if its stop was given up while it pulled over', () => {
+    const { service } = t.world,
+      left = service.wayLeft.bind(service);
+    t.until(() => (runs[0] as { pulling?: number } | undefined)?.pulling !== undefined);
+    const [run] = runs as [ServiceRun];
+    // Its tile was swapped for another, and someone is in its way for a while.
+    const lost = vi.spyOn(service, 'wayLeft').mockReturnValue(undefined);
+    vi.spyOn(service, 'spotAhead').mockReturnValue(undefined);
+    vi.spyOn(service, 'curbInView').mockReturnValue(undefined);
+    held = (who) => who === run.mover;
+    t.until(() => false, ROUND.noWay + 1, 0.1);
+    held = () => false;
+    lost.mockImplementation(left);
+    t.until(() => run.standing !== undefined, 20);
+    expect(t.until(() => run.standing === undefined, 20)).toBeLessThan(1);
+  });
+
+  it('leaves nobody of its crew behind whom the visitor holds', () => {
+    t.until(() => who('crew').some(({ how }) => how.state === 'home'));
+    const { gatherers } = runs[0]!.life!;
+    held = (who) => gatherers.includes(who as (typeof gatherers)[number]);
+    t.until(() => false, 3 * ROUND.boards, 0.1);
+    expect(runs[0]).toMatchObject({ made: 0, loading: true });
+    held = () => false;
+    expect(t.until(() => runs[0]!.made === 1)).toBeLessThan(ROUND.boards);
+  });
+
+  it('goes on to other doors, though it was lost out of sight, and leaves when its round is done', () => {
     const places: Point[] = [];
-    let made = 0;
+    let made = 0,
+      before = 0;
     t.until(
-      () => !!runs[0]?.over,
+      () => runs.at(-1)?.over === 'done',
       400,
       0.1,
       () => {
-        const [run] = runs;
-        if (!run || run.made === made) return;
-        made = run.made;
+        const run = runs.at(-1);
+        if (!run || run.over || before + run.made === made) return;
+        made = before + run.made;
         places.push(t.where(run)!);
+        if (made !== 2) return;
+        before = made;
+        t.world.service.remove(run.id);
+        run.over = 'lost';
       },
     );
-    expect(runs[0]!.over).toBe('done');
+    expect(runs.map(({ over }) => over)).toEqual(['lost', 'done']);
+    const [first, second] = runs.map(({ order }) => order.paint);
+    expect(second).toBe(first);
     expect(made).toBeGreaterThanOrEqual(ROUND.stops[0]);
     expect(made).toBeLessThanOrEqual(ROUND.stops[1]);
     for (const [i, place] of places.entries())
       for (const other of places.slice(0, i)) expect(dist(place, other)).toBeGreaterThan(15);
     // Not one after another: the street is quiet for a while.
-    expect(t.until(() => runs.length > 1)).toBeGreaterThan(ROUND.again.done[0] - 1);
+    expect(t.until(() => runs.length > 2, 240, 0.1)).toBeGreaterThan(ROUND.again.done[0] - 1);
   });
 
-  it('drives on where nobody lives, and gives up after a while', () => {
+  it('heads for doors in view, and stops at those it comes by before that', () => {
+    const { service } = t.world,
+      first = service.curbInView.bind(service),
+      far: Point[] = [];
+    // Once it is there, the next one it gets to first is a good way off.
+    vi.spyOn(service, 'curbInView').mockImplementation((craft, skips, run) => {
+      const here = run && t.where(run);
+      if (!here) return first(craft, skips);
+      const spot = first(craft, (spot) => skips(spot) || dist(spot, here) < 200, run);
+      if (spot) far.push(spot);
+      return spot && { ...spot, ahead: 0 };
+    });
+    vi.spyOn(service, 'spotAhead').mockReturnValueOnce(undefined);
+    const again = vi.spyOn(service, 'askAgain');
+    t.until(() => again.mock.calls.length > 0, 200, 0.1);
+    const { made } = runs[0]!;
+    t.until(() => runs[0]!.made > made, 60, 0.1);
+    expect(dist(t.where(runs[0]!)!, far.at(-1)!)).toBeGreaterThan(ROUND.onTheWay / 2);
+    expect(who('neighbor').length).toBeGreaterThan(0);
+  });
+
+  it('gets to the few doors there are in a small view, once to each', () => {
+    const small = [200, 240, 400, 360] as const;
+    town(HOUSES, 480, small);
+    const places: Point[] = [];
+    let quiet = 0;
+    t.until(
+      () => (quiet += 0.1) > ROUND.again.lost[1] + 5,
+      400,
+      0.1,
+      () => {
+        const run = runs.at(-1);
+        if (run && !run.over) quiet = 0;
+        if (run?.standing !== undefined && run.standing < 0.1) places.push(t.where(run)!);
+      },
+    );
+    expect(places.length).toBeGreaterThan(2);
+    for (const [i, { x, y }] of places.entries()) {
+      expect([x > small[0], y > small[1], x < small[2], y < small[3]]).not.toContain(false);
+      for (const other of places.slice(0, i)) expect(dist(other, { x, y })).toBeGreaterThan(15);
+    }
+  });
+
+  it('does not come where nobody lives', () => {
     town([]);
-    t.until(() => !!runs[0]?.over, 300, 0.1);
-    expect(runs[0]).toMatchObject({ over: 'done', made: 0 });
-    expect(sent).toEqual([]);
+    t.until(() => false, 60, 0.1);
+    expect([runs, sent]).toEqual([[], []]);
+    // Nor where there is no curb to stop at, until the visitor moves on to one.
+    town();
+    const curb = vi.spyOn(t.world.service, 'curbInView').mockReturnValue(undefined);
+    t.until(() => false, 60, 0.1);
+    expect(runs).toEqual([]);
+    curb.mockRestore();
+    expect(t.until(() => runs.length > 0, 60, 0.1)).toBeLessThan(ROUND.again.lost[1] + 1);
+  });
+
+  it('has nobody come out for it once the hours are over', () => {
+    t.until(() => !!runs[0]?.stop);
+    expect(who('neighbor')).toEqual([]);
+    t.env.minutes = 22 * 60;
+    t.until(() => !!runs[0]!.over, 200, 0.1);
+    expect([runs[0]!.over, runs[0]!.made, who('neighbor')]).toEqual(['done', 0, []]);
   });
 
   it('only comes in the hours of the collection, and finishes the stop it is at', () => {

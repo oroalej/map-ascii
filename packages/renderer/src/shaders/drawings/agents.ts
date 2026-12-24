@@ -210,6 +210,7 @@ void main() {
   else if (role == ${Role.brake}) glow = color = ${vec(BRAKE_COLOR.lamp)};
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.eyes}) glow = color = v_accent;
+  else if (role == ${Role.wall}) color = v_accent * 0.38;
   else if (role == ${Role.food}) color = served[(v_flags >> ${Flag.beacon}) & 15];
   else if (role == ${Role.clear}) {
     // The road behind a brake lamp, red in the dark.

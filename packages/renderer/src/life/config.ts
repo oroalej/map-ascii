@@ -525,7 +525,11 @@ export const TRAIN_SPACING_M = 3000;
  * track, where it pulls back out the way it came.
  */
 export const TRAIN = {
+  /** So long after the last one left the next one comes, s; the first one comes sooner. */
   arrivals: [60, 120] as const,
+  first: [10, 40] as const,
+  /** It sets off out of sight, so long before it comes into view, s. */
+  approach: [12, 30] as const,
   coaches: [2, 4] as const,
   coupling: 1,
   dwell: [20, 40] as const,
@@ -1304,9 +1308,7 @@ export function activityChanged(a: Activity, b: Activity, epsilon = 0.001): bool
     Math.abs((a.season?.congregations ?? 0) - (b.season?.congregations ?? 0)) > epsilon ||
     Math.abs((a.harvest?.drying ?? 0) - (b.harvest?.drying ?? 0)) > epsilon ||
     Math.abs((a.harvest?.tractors ?? 0) - (b.harvest?.tractors ?? 0)) > epsilon ||
-    Math.abs((a.harvest?.ducks ?? 0) - (b.harvest?.ducks ?? 0)) > epsilon ||
     a.harvest?.spread !== b.harvest?.spread ||
-    a.harvest?.burning !== b.harvest?.burning ||
     PARKING_SLOTS.some(
       (slot) => Math.abs((a.parking?.[slot] ?? 1) - (b.parking?.[slot] ?? 1)) > epsilon,
     )
@@ -1427,6 +1429,12 @@ export const SHOP = {
 
 /** A vendor's cart carries a bulb at night: a pool `radius` m across, `strength` at its brightest. */
 export const BULB = { radius: 3, strength: 0.6 } as const;
+
+/**
+ * The pressure lamp of a boat that fishes at night (life/lights.ts `packCandles`), white and steady:
+ * the last few meters of its `radius` hardly show. The ripples close to it are in wildlife/lamp-light.ts.
+ */
+export const LANTERN = { radius: 10, strength: 1 } as const;
 
 /** The bit an agent needs on the cell under it. */
 export const agentBit: Readonly<Record<AgentKind, number>> = {

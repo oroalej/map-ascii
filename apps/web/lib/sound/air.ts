@@ -49,6 +49,7 @@ const HABITS: Partial<
   twitter: { dawn: 2, noon: 0.5, dusk: 2.5, late: 0, rain: 0, windy: 0.4 },
   coo: { dawn: 1.8, noon: 0.7, late: 0, rain: 0.2, windy: 0.4 },
   quack: { late: 0.2, rain: 1.6 },
+  gabble: { late: 0.2, rain: 1.3 },
   // Dogs answer each other over quiet streets, and bark at what the wind moves; everyone shelters
   // from the rain.
   bark: { noon: 0.5, dusk: 1.3, late: 2, rain: 0.3, windy: 1.6 },

@@ -69,6 +69,8 @@ export const Role = {
   eyes: 30,
   /** What a vendor sold them, in one of `SERVED_COLORS`. */
   food: 31,
+  /** Its second color, on a wall away from the light. */
+  wall: 32,
 } as const;
 export type Role = number;
 
@@ -307,7 +309,8 @@ export function craftStamp(
   const aboard = new Set<number>();
   if (garbage)
     for (const side of [-0.25, 0.25]) aboard.add(nearest((along - length) / 2, side * width));
-  if (craft === 'roller' && length > along * 2.2) aboard.add(nearest(0, 0));
+  // Nobody is on a roller that only stands by.
+  if (craft === 'roller' && !look && length > along * 2.2) aboard.add(nearest(0, 0));
   // One lamp at each corner, whichever character is nearest to it.
   const lamps = new Map<number, Role>();
   // At a character or two its paint is all there is to see.
@@ -419,7 +422,9 @@ export type FigureName =
   | 'idle'
   | 'child-idle'
   | 'haul'
+  | 'wave'
   | 'hang'
+  | 'fisher'
   | Worn
   | 'dog'
   | 'dog-sit'
@@ -431,6 +436,7 @@ export type FigureName =
   | 'cat-lie'
   | 'cat-purr'
   | 'carabao'
+  | 'carabao-bath'
   | 'hand-tractor'
   | 'cart'
   | PeddlerCraft
@@ -448,8 +454,7 @@ export type FigureName =
   | 'tricycle'
   | 'motorcycle'
   | 'bicycle'
-  | 'ball'
-  | 'ember';
+  | 'ball';
 
 /**
  * Drawn by hand, from above. Each has its closest drawings first, then (after each `=`) smaller ones
@@ -469,7 +474,12 @@ export const FACINGS = 3;
  * sidecar is always on its right, so mirroring it won't do: half a turn of it is drawn.
  */
 const FINER: Partial<Record<FigureName, number>> = { motorcycle: 5, bicycle: 5, tricycle: 8 };
-export const facingsOf = (name: FigureName) => FINER[name] ?? FACINGS;
+export const facingsOf = (name: FigureName | Figure) =>
+  (typeof name === 'string' && FINER[name]) || FACINGS;
+export const sizesOf = (name: FigureName | Figure): Sizes =>
+  typeof name === 'string' ? ARTS[name] : name.sizes;
+/** A figure's drawings for each of the `SIZES` it has any for, each a list. */
+export type Sizes = readonly (readonly Art[])[];
 /**
  * Drawings by hand as they are written down, by name and by size, each a list: a name after each
  * `$`, a size after each `=`, a step after each `-`, and on a line its characters, ` : ` and what
@@ -478,6 +488,8 @@ export const facingsOf = (name: FigureName) => FINER[name] ?? FACINGS;
 export const artsOf = <Name extends string>(text: string) =>
   Object.fromEntries(
     text
+      .replaceAll('\n\n', '\n')
+      .replace(/\n+$/, '')
       .split('\n$ ')
       .slice(1)
       .map((drawn) => {
@@ -490,10 +502,10 @@ export const artsOf = <Name extends string>(text: string) =>
           ),
         ];
       }),
-  ) as unknown as Record<Name, readonly (readonly Art[])[]>;
+  ) as unknown as Record<Name, Sizes>;
 
 /** By name and by size, each a list. */
-export const ARTS = artsOf<FigureName>(DRAWN.replaceAll('\n\n', '\n').trimEnd());
+export const ARTS = artsOf<FigureName>(DRAWN);
 // What was bought is held as a candle is, and is one character at any size.
 for (const [name, [glyphs]] of Object.entries(SERVED))
   ARTS[name as PeddlerServing] = Array(4).fill(
@@ -501,6 +513,29 @@ for (const [name, [glyphs]] of Object.entries(SERVED))
       art.map(([at, role]) => [at.replace('*', glyphs[facing]!), role.replace('L', 'e')]),
     ),
   );
+
+/**
+ * A figure that comes with whoever draws it and not with the map, so that what only a few places
+ * have is loaded there (fields/figures.ts). It turns as the others do (`FACINGS`).
+ */
+export type Figure = { key: string; sizes: Sizes };
+/** The figures of a text, each known by `of` and its name. */
+export const figuresOf = <Name extends string>(of: string, text: string) =>
+  Object.fromEntries(
+    Object.entries(artsOf(text)).map(([name, sizes]) => [name, { key: `${of}:${name}`, sizes }]),
+  ) as Record<Name, Figure>;
+/** One of them as part of an agent (`VisibleAgent.drawn`). */
+export type Drawn = {
+  figure: Figure;
+  /** Which of its steps it is at. */
+  step?: number;
+  /** What its paint, its accent and its crown are, 0xRRGGBB: those left out are as the first. */
+  colors: readonly [paint: number, accent?: number, crown?: number];
+  /** Where it is, m ahead of the agent and to its right. */
+  at?: readonly [ahead: number, right: number];
+  /** It leaves what is right beside it alone. */
+  bare?: true;
+};
 
 /** Drawings laid over the first, all round the same middle: each an odd number of characters across. */
 export function layered(arts: readonly Art[]): Art {
@@ -588,8 +623,11 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       const metal = body.filter((i) => cells[i * 2] !== 64);
       lit = body.length < 2 ? [] : metal.length > 2 ? [metal[0]!, metal.at(-1)!] : metal.slice(-1);
     }
-    // Whoever rides at its rear stands before the lamps, if there is more of it to light.
-    const clear = lit.filter((i) => cells[i * 2 + 1] !== Role.crown);
+    // Whoever rides at its rear (`@`, `o`) stands before the lamps, and so do the bags in it (`&`),
+    // if there is more of it to light.
+    const clear = lit.filter(
+      (i) => cells[i * 2 + 1] !== Role.crown || ![38, 64, 111].includes(cells[i * 2]!),
+    );
     for (const i of clear.length ? clear : lit) {
       if (!whole) cells[i * 2] = ends.has(i) ? 35 : 61;
       cells[i * 2 + 1] = Role.brake;

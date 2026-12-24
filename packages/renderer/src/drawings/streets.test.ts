@@ -3,7 +3,9 @@ import { classId, priority } from '../classes';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import type { StreetFixture } from '../life/fixtures';
+import type { PalayFixture, StreetFixture } from '../life/fixtures';
+import { rakeAt } from '../life/gather';
+import { SWEPT } from '../life/sweep';
 import { legendEntries } from '../legend';
 import { LampState } from '../life/lights';
 import { pedestrianState, signalIdentity, signalLight, signalState } from '../life/signals';
@@ -27,6 +29,7 @@ import {
   drawFarStreets,
   drawFurniture,
   drawStreets,
+  drying,
   made,
   signaling,
   standing,
@@ -519,4 +522,61 @@ it('sends the street hardware again only when it or a signal may have changed', 
   for (const clock of [0.6, 0.65, 0.71])
     drawFurniture(gl, set, targets, frame(20, { fixtures, clock: pressed(clock) }));
   expect(calls.bufferData).toHaveBeenCalledTimes(5);
+});
+
+/** A strip of palay that is this far gathered, or nobody's. */
+const palay = (share: number | undefined, over: object = {}): PalayFixture => ({
+  kind: 'palay',
+  from: body.base,
+  to: [123.1903, 13.62],
+  across: [123.19, 13.62001],
+  hash: 0.1,
+  length: 32,
+  now:
+    share === undefined
+      ? undefined
+      : {
+          share,
+          inward: share > 0,
+          since: 0,
+          base: 0,
+          pace: 'day',
+          sacks: false,
+          before: undefined,
+        },
+  ...over,
+});
+
+it('lays the palay out as far as it is gathered, with its tarp and its sacks', () => {
+  const grain = (fixture: PalayFixture) => {
+    const [sweep, over, mark] = drying([fixture], tile).slice(4);
+    return { mark: mark! >> 8, sweep, tarp: over! % 2, sacks: Math.floor(over! / 2) };
+  };
+  expect(drying([palay(undefined), lamp()], tile)).toEqual([]);
+  expect(grain(palay(0))).toEqual({ mark: Mark.palay, sweep: 0, tarp: 0, sacks: 0 });
+  expect(grain(palay(SWEPT))).toMatchObject({ sweep: 1, tarp: 0 });
+  // A tarp that is all the way over is not taken for a sack.
+  const night = palay(1);
+  night.now!.sacks = true;
+  expect(grain(night)).toMatchObject({ sweep: 1, tarp: 1, sacks: 4 });
+  // The ground has its fresh rows where whoever rakes is, and none while nobody does.
+  const raked = rakeAt(32, 40);
+  expect(drying([palay(0, { raked })], tile)[8]).toBeCloseTo(raked.at);
+  expect(drying([palay(0)], tile)[8]).toBe(-1);
+});
+
+it('sends the palay by itself, and only when it lies otherwise than before', () => {
+  const set = programs(),
+    strip = palay(undefined),
+    fixtures = [lamp(), strip];
+  const at = (share?: number) => {
+    strip.now = palay(share).now;
+    drawFurniture(gl, set, targets, frame(20, { fixtures }));
+    return calls.bufferData!.mock.calls.length;
+  };
+  expect(at()).toBe(1);
+  expect(drawn()).toEqual([1, 2]);
+  expect([at(0.4), at(0.4), at(0.5)]).toEqual([2, 2, 3]);
+  // Under the lamp and its arm.
+  expect(drawn().slice(-3)).toEqual([1, 1, 2]);
 });

@@ -41,14 +41,7 @@ import { isFocused, normalizeFocus } from './focus';
 import type { GridPlacement as PickingGrid } from './picking';
 export { placeGrid, metersPerCssPx, type View, type Grid, type GridPlacement } from './grid';
 import { setUniforms } from './program-info';
-import {
-  bandVisibility,
-  CLASS_ZOOM,
-  PALAY_ROWS_ZOOM,
-  SEASON_ZOOM,
-  windowShares,
-  ZOOM_FADE,
-} from '@atlas/shared';
+import { bandVisibility, CLASS_ZOOM, SEASON_ZOOM, windowShares, ZOOM_FADE } from '@atlas/shared';
 import {
   classDepths,
   classId,
@@ -1112,15 +1105,13 @@ export function fixturePass(
   clock: number,
   repack: boolean,
   signalOffsets?: SignalOffsets,
-  /** The harvest's palay; absent with Life off or outside the drying season. */
+  /** The palay along the roads; absent with Life off, and in a city without any. */
   palay?: PalayState,
 ): FixtureVisibility {
   let cache = fixturesOf.get(targets);
   const viewport = screenArea(view, placement.grid, view.cellDev);
-  // Only a change of state packs again, not every frame; rows only turn where rows show.
-  const palayKey = palay
-    ? `${Math.round(palay.drying * 256)}/${palay.covered}/${view.camera.zoom >= PALAY_ROWS_ZOOM ? palay.hour : 0}`
-    : '';
+  // Only a step of its state packs again, not every frame.
+  const palayKey = palay ? `palay ${palay.key}` : '';
   if (
     repack ||
     !cache ||

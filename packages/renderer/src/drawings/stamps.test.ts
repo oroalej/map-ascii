@@ -4,14 +4,17 @@ import { VEHICLES, type CraftType } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
 import {
   ARTS,
+  artsOf,
   artStamp,
   craftStamp,
   eyed,
   facingsOf,
+  figuresOf,
   lamped,
   FACINGS,
   layered,
   Role,
+  sizesOf,
   type Art,
   type FigureName,
   type Stamp,
@@ -110,6 +113,22 @@ it('lights the whole rear edge as it brakes, and the road right behind it', () =
     expect(road).toEqual(lamps.map(([col, row]) => [col - 1, row, ':']));
     expect(having(lit, (role) => role === Role.tail || role === Role.tail + 1)).toEqual([]);
   }
+});
+
+it('keeps the load of a truck and the racks of a jeepney out of the way of their brake lamps', () => {
+  for (const [craft, look] of [
+    ['truck', 0],
+    ['truck', 3],
+    ['jeepney', 0],
+  ] as const)
+    for (const size of sizes.slice(0, 3)) {
+      const lit = lamped(craftStamp(craft, look, 0, size), 0, size[1] / size[0], { brake: true });
+      const rear = Math.min(...having(lit, (role) => role > Role.clear).map(([col]) => col));
+      const [end, lamps] =
+        [(role: number) => role > Role.clear, (role: number) => role === Role.brake] // prettier-ignore
+          .map((which) => having(lit, which).filter(([col]) => col === rear).length);
+      expect(lamps, `${craft} ${look} ${size[0]} m`).toBe(end);
+    }
 });
 
 it('has two of the crew ride at the back of a garbage truck, or bags in it while it is open', () => {
@@ -576,4 +595,46 @@ it('has the eyes of every dog and cat shine in place of the head, and changes no
       expect(shining.cells[(at! & ~1) + 1]).toBe(Role.eyes);
       expect('o@,').toContain(String.fromCharCode(plain.cells[at! & ~1]!));
     }
+});
+
+it('reads figures off a sheet of text: their names, sizes and steps, blanks and all', () => {
+  const text = `
+$ one
+ /\\ :  pa
+<  > : p  p
+-
+o : c
+=
+. : p
+
+$ two-more
+: : ::
+`;
+  const { one, 'two-more': other, ...none } = artsOf(text);
+  expect(none).toEqual({});
+  expect(one).toEqual([
+    [
+      [
+        [' /\\', ' pa'],
+        ['<  >', 'p  p'],
+      ],
+      [['o', 'c']],
+    ],
+    [[['.', 'p']]],
+  ]);
+  // A colon is a character like any other, and what parts the two halves only between blanks.
+  expect(other).toEqual([[[[':', '::']]]]);
+  expect(artsOf('\nabout the sheet, and nothing in it\n')).toEqual({});
+});
+
+it('has figures of a scene go by where they are from, and turn as those of the map do', () => {
+  const from = (of: string) => figuresOf<'hat'>(of, '\n$ hat\n# : p\n=\n. : p\n').hat;
+  const [mine, yours] = [from('fields'), from('elsewhere')];
+  // Never the same as the map's own of that name, nor as another scene's.
+  expect([mine.key, yours.key]).toEqual(['fields:hat', 'elsewhere:hat']);
+  expect(sizesOf(mine)).toBe(mine.sizes);
+  expect(sizesOf(mine)).not.toBe(sizesOf('hat'));
+  expect(sizesOf(mine)).toHaveLength(2);
+  expect(facingsOf(mine)).toBe(FACINGS);
+  expect(facingsOf({ ...mine, key: 'tricycle' })).toBe(FACINGS);
 });

@@ -2,7 +2,7 @@
  * A click on water: a plop, three rings one after the other, and the fish that were there dart off,
  * each a few characters that swims to where there is water for it.
  */
-import { ringPart, RINGS } from '../life/rings';
+import { eachOfRing, RINGS } from '../life/rings';
 import type { TouchedGround } from './ground';
 import { between, characterMeters, easeOut, faded } from './ink';
 import type { Pen, Reaction, TouchScene } from './touches';
@@ -55,16 +55,12 @@ export function rings({ age, mark }: Pen, fresh: number = OPENING.color) {
     if (t < 0 || t >= 1) return;
     const radius = 0.2 + (reach - 0.2) * easeOut(t, 1.4);
     const color = faded(fresh, Math.max(Math.floor(t * 3), ring - 1));
-    const [cols, rows] = [Math.ceil(radius), Math.ceil(radius / RINGS.aspect)];
-    for (let dy = -rows; dy <= rows; dy++)
-      for (let dx = -cols; dx <= cols; dx++) {
-        const part = ringPart(dx, dy, radius);
-        if (!part) continue;
-        // A wide one breaks up, a twelfth of the way round at a time.
-        const twelfth = Math.floor((Math.atan2(dy, dx) / Math.PI + 1) * 6);
-        if (radius > OPENING.gaps && (twelfth * 5 + ring * 3) % 4 === 0) continue;
-        mark(part, dx, dy, color);
-      }
+    eachOfRing(radius, (part, dx, dy) => {
+      // A wide one breaks up, a twelfth of the way round at a time.
+      const twelfth = Math.floor((Math.atan2(dy, dx) / Math.PI + 1) * 6);
+      if (radius > OPENING.gaps && (twelfth * 5 + ring * 3) % 4 === 0) return;
+      mark(part, dx, dy, color);
+    });
   });
 }
 
@@ -153,6 +149,8 @@ export const splash = (ground: Pool, scene: Click): Reaction => {
         at: ground.at,
         seconds: SECONDS,
         layer: 'water',
+        // The fish and the rings go under a boat, and under the net that comes down for them.
+        under: true,
         draw(pen) {
           rings(pen);
           plop(pen);

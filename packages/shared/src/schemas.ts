@@ -14,7 +14,10 @@ import { SignalPosition } from './signal-layout';
 import {
   WIND_STRENGTHS,
   CROP_STAGES,
+  FIELD_PLANTS,
+  FIELD_STAGES,
   cropDate,
+  type FieldCropConfig,
   type CropCalendar,
   type ClimateConfig,
   MAX_LOWLANDS,
@@ -1391,6 +1394,12 @@ const HarvestSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const StaggerSchema = z.strictObject({
+  days: z.int().min(0).max(90),
+  offSeason: z.number().min(0).max(1),
+  source: z.string().min(1),
+});
+
 const MistSchema = z.strictObject({
   months: z.array(z.number().min(0).max(1)).length(12),
   source: z.string().min(1),
@@ -1416,40 +1425,66 @@ const FloodsSchema = z.strictObject({
   notes: z.string().optional(),
 });
 
-export const CropCalendarSchema = z
+const calendarOf = <Stage extends string>(stages: readonly Stage[]) =>
+  z
+    .array(
+      z.strictObject({
+        from: z
+          .string()
+          .refine((from) => cropDate(from) !== undefined, 'expected canonical real MM-DD'),
+        stage: z.enum(stages),
+      }),
+    )
+    .min(2);
+const startsYearly = (
+  { calendar }: { calendar: readonly { from: string }[] },
+  ctx: z.RefinementCtx,
+) => {
+  const seen = new Set<string>();
+  calendar.forEach(({ from }, i) => {
+    if (seen.has(from))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['calendar', i, 'from'],
+        message: 'duplicate stage start',
+      });
+    seen.add(from);
+  });
+  if (!calendar.some(({ from }) => from !== '02-29'))
+    ctx.addIssue({
+      code: 'custom',
+      path: ['calendar'],
+      message: 'needs an annually occurring stage start',
+    });
+};
+export const FieldCropSchema = z
   .strictObject({
-    calendar: z
+    plant: z.enum(FIELD_PLANTS),
+    areas: z
       .array(
         z.strictObject({
-          from: z
-            .string()
-            .refine((from) => cropDate(from) !== undefined, 'expected canonical real MM-DD'),
-          stage: z.enum(CROP_STAGES),
+          share: z.number().min(0).max(1),
+          bounds: BBox.refine(([west, , east]) => west < east, {
+            message: 'west must be less than east',
+          }).optional(),
         }),
       )
-      .min(2),
+      .min(1),
+    calendar: calendarOf(FIELD_STAGES),
+    stagger: StaggerSchema.optional(),
+    source: z.string().min(1),
+    notes: z.string().optional(),
+  })
+  .superRefine(startsYearly) satisfies z.ZodType<FieldCropConfig>;
+export const CropCalendarSchema = z
+  .strictObject({
+    calendar: calendarOf(CROP_STAGES),
     source: z.string().min(1),
     notes: z.string().optional(),
     harvest: HarvestSchema.optional(),
+    stagger: StaggerSchema.optional(),
   })
-  .superRefine(({ calendar }, ctx) => {
-    const seen = new Set<string>();
-    calendar.forEach(({ from }, i) => {
-      if (seen.has(from))
-        ctx.addIssue({
-          code: 'custom',
-          path: ['calendar', i, 'from'],
-          message: 'duplicate stage start',
-        });
-      seen.add(from);
-    });
-    if (!calendar.some(({ from }) => from !== '02-29'))
-      ctx.addIssue({
-        code: 'custom',
-        path: ['calendar'],
-        message: 'needs an annually occurring stage start',
-      });
-  }) satisfies z.ZodType<CropCalendar>;
+  .superRefine(startsYearly) satisfies z.ZodType<CropCalendar>;
 
 /** A city's seasonal wind and optional crop calendar (climate.ts). */
 export const Climate = z
@@ -1462,7 +1497,16 @@ export const Climate = z
     ),
     default: PrevailingWindSchema,
     source: z.string().min(1),
-    crops: z.strictObject({ rice: CropCalendarSchema.optional() }).optional(),
+    crops: z
+      .strictObject({
+        rice: CropCalendarSchema.optional(),
+        others: z.array(FieldCropSchema).min(1).optional(),
+      })
+      .refine(({ rice, others }) => !others || !!rice, {
+        path: ['others'],
+        message: 'needs rice, whose farms they take some of',
+      })
+      .optional(),
     mist: MistSchema.optional(),
     showers: ShowersSchema.optional(),
     floods: FloodsSchema.optional(),
@@ -2011,15 +2055,23 @@ const LifeSounds = z.strictObject({
 const WorkHours = z
   .strictObject({ from: z.number().min(0).lt(24), to: z.number().gt(0).max(24) })
   .refine((h) => h.from < h.to, 'work must end after it starts, on the same day');
-/** The garbage round and road repairs (works.ts). */
+/** The garbage round, road repairs and construction sites (works.ts). */
 const StreetWorks = z
   .strictObject({
     collection: z.strictObject({ hours: WorkHours, source: Sources }).optional(),
     repairs: z
       .strictObject({ hours: WorkHours, share: z.number().gt(0).max(1), source: Sources })
       .optional(),
+    construction: z
+      .strictObject({
+        hours: WorkHours,
+        share: z.number().gt(0).max(1),
+        days: z.number().int().min(14).max(365).optional(),
+        source: Sources.optional(),
+      })
+      .optional(),
   })
-  .refine((works) => !!(works.collection || works.repairs), 'no work at all');
+  .refine((works) => Object.values(works).some(Boolean), 'no work at all');
 
 export const CityLife = z
   .strictObject({
@@ -2193,6 +2245,7 @@ export const CityLife = z
     dismissal: z.strictObject({ source: z.string().min(1) }).optional(),
     sounds: LifeSounds.optional(),
     works: StreetWorks.optional(),
+    waving: z.strictObject({ hours: WorkHours, source: z.string().min(1) }).optional(),
     source: z.string().min(1),
   })
   .superRefine((life, ctx) => {

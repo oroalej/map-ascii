@@ -1,7 +1,9 @@
 /** A few plain streets and a stand-in for whoever leads the traffic, for the tests of road repairs. */
 import { LifeBuilder, LifeLine } from '../geometry';
 import type { Narrow, NarrowState } from '../narrows';
+import type { ConstructionWorld } from '../construction';
 import type { RepairWorld } from '../road-repair';
+import type { ServiceOrder, ServiceRun } from '../service-vehicles';
 import { TileLife } from '../simulate';
 import type { TileId } from '../../tiles';
 
@@ -53,20 +55,21 @@ export class Lanes {
   private readonly known = new Set<string>();
   placed = true;
   turn: NarrowState['turn'] = 1;
-  /** Whether everything can get past one, once it is asked for. */
-  fits: (id: string) => boolean = () => true;
   calls = 0;
   set(_owner: string, narrows: readonly Narrow[]) {
     this.calls++;
     this.wanted = narrows;
     for (const { id } of narrows) this.known.add(id);
   }
+  drop(owner: string) {
+    if (this.wanted.length) this.set(owner, []);
+  }
   get(id: string): NarrowState | undefined {
     if (!this.known.has(id)) return;
     return {
       placed: this.placed,
       turn: this.turn,
-      fits: this.fits(id),
+      fits: true,
       shared: true,
       waiting: [0, 0],
       stops: [25, 25],
@@ -78,6 +81,22 @@ export function worldOf(...lives: TileLife[]) {
   const tiles = new Map(
     lives.map((life) => [`${life.tile.z}/${life.tile.x}/${life.tile.y}`, life]),
   );
-  const world: RepairWorld = { tiles, narrows, eventRoutes: [], owns: () => true };
-  return { world, tiles, narrows };
+  /** The trucks that are sent for, which only a test has come. */
+  const sent: { order: ServiceOrder; run: ServiceRun }[] = [];
+  const service: ConstructionWorld['service'] = {
+    send(order) {
+      const run: ServiceRun = { id: order.id, order, made: 0 };
+      sent.push({ order, run });
+      return run;
+    },
+    remove: (id) =>
+      void sent.splice(
+        sent.findIndex(({ run }) => run.id === id),
+        1,
+      ),
+  };
+  const world: RepairWorld & ConstructionWorld = {
+    ...{ tiles, narrows, service, eventRoutes: [], owns: () => true },
+  };
+  return { world, tiles, narrows, sent };
 }

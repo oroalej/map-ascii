@@ -947,6 +947,272 @@ $ rower
   # :   p
 =
 o : s
+$ fisher
+  ##=%& :   pplhh
+  #@ %  :   pc h 
+  ##    :   pp   
+-
+   ##   :    pp  
+  #@#   :   pcp  
+%&=#    : hhlp   
+-
+  ##==o :   pplls
+  #@    :   pc   
+  ##==o :   pplls
+-
+  ##==o :   pplls
+  #@    :   pc   
+  ##o   :   pps  
+-
+  ##o   :   pps  
+  #@    :   pc   
+  ##==o :   pplls
+-
+  ##\   :   ppl  
+  #@#%& :   pcphh
+  ##/   :   ppl  
+-
+  ##==  :   ppuu 
+  #@    :   pc   
+  ##-() :   pplhh
+-
+ %&     :  hh    
+ /#@#)  :  lpcpl 
+        :        
+-
+        :        
+ (#@#\  :  lpcpl 
+     %& :      hh
+-
+  o o   :   s s  
+  | |   :   l l  
+ (#@#)  :  lpcpl 
+        :        
+        :        
+-
+  o     :   s    
+  | o   :   l s  
+ (#@#)  :  lpcpl 
+        :        
+        :        
+-
+    o   :     s  
+  o |   :   s l  
+ (#@#)  :  lpcpl 
+        :        
+        :        
+-
+  %&%   :   hhh  
+ \#@#/  :  lpcpl 
+        :        
+-
+  n n() :   u uhh
+ (#@#/  :  lpcpl 
+        :        
+-
+  ##%&  :   pphh 
+  #@#%  :   pcph 
+   ##   :    pp  
+-
+  ##/   :   ppl  
+  #@#   :   pcp  
+ %&##   :  hhpp  
+-
+     o  :      s 
+  ##/   :   ppl  
+  #@# o :   pcp s
+   ##/  :    ppl 
+        :        
+-
+     o  :      s 
+  ##/   :   ppl  
+  #@#o  :   pcps 
+   ##   :    pp  
+        :        
+-
+        :        
+  ##o   :   pps  
+  #@# o :   pcp s
+   ##/  :    ppl 
+        :        
+-
+  ##-%& :   pplhh
+  #@#%& :   pcphh
+   ##/  :    ppl 
+-
+  ##//  :   ppuu 
+  #@#   :   pcp  
+   ##() :    pphh
+=
+  #%& :   phh
+ #@   :  pc  
+  #   :   p  
+-
+  #   :   p  
+ #@   :  pc  
+%&#   : hhp  
+-
+  #-o :   pls
+ #@   :  pc  
+  #-o :   pls
+-
+  #-o :   pls
+ #@   :  pc  
+  #o  :   ps 
+-
+  #o  :   ps 
+ #@   :  pc  
+  #-o :   pls
+-
+  #\  :   pl 
+ #@%& :  pchh
+  #/  :   pl 
+-
+  #=  :   pu 
+ #@   :  pc  
+  #() :   phh
+-
+%&    : hh   
+ #@#  :  pcp 
+      :      
+-
+      :      
+ #@#  :  pcp 
+   %& :    hh
+-
+ o o  :  s s 
+ #@#  :  pcp 
+      :      
+-
+ o    :  s   
+ #@#  :  pcp 
+      :      
+-
+   o  :    s 
+ #@#  :  pcp 
+      :      
+-
+ %&%  :  hhh 
+ #@#  :  pcp 
+      :      
+-
+ n () :  u hh
+ #@#  :  pcp 
+      :      
+-
+  ##%&  :   pphh 
+  #@#   :   pcp  
+   ##   :    pp  
+-
+  ##    :   pp   
+  #@#   :   pcp  
+ %&##   :  hhpp  
+-
+  ##/o  :   ppls 
+  #@#   :   pcp  
+   ##-o :    ppls
+-
+  ##/o  :   ppls 
+  #@#   :   pcp  
+   ##   :    pp  
+-
+  ##    :   pp   
+  #@#   :   pcp  
+   ##-o :    ppls
+-
+  ##%%  :   pphh 
+  #@#&  :   pcph 
+   ##   :    pp  
+-
+  ##/   :   ppu  
+  #@#   :   pcp  
+   ##() :    pphh
+=
+ #% :  ph
+ @  :  c 
+ #  :  p 
+-
+ #  :  p 
+ @  :  c 
+%#  : hp 
+-
+ #- :  pl
+ @  :  c 
+ #- :  pl
+-
+ #- :  pl
+ @  :  c 
+ #  :  p 
+-
+ #  :  p 
+ @  :  c 
+ #- :  pl
+-
+ #  :  p 
+ @% :  ch
+ #  :  p 
+-
+ #  :  p 
+ @  :  c 
+ #) :  ph
+-
+%   : h  
+#@# : pcp
+    :    
+-
+    :    
+#@# : pcp
+  % :   h
+-
+| | : l l
+#@# : pcp
+    :    
+-
+|   : l  
+#@# : pcp
+    :    
+-
+  | :   l
+#@# : pcp
+    :    
+-
+ %  :  h 
+#@# : pcp
+    :    
+-
+  ) :   h
+#@# : pcp
+    :    
+-
+#%  : ph 
+ @  :  c 
+  # :   p
+-
+#   : p  
+ @  :  c 
+% # : h p
+-
+#/  : pl 
+ @/ :  cl
+  # :   p
+-
+#/  : pl 
+ @  :  c 
+  # :   p
+-
+#   : p  
+ @/ :  cl
+  # :   p
+-
+# % : p h
+ @  :  c 
+  # :   p
+-
+#   : p  
+ @) :  ch
+  # :   p
+=
+@ : c
 $ umbrella
  .-=-.  :  ppppp 
 /#\=/#\ : pdplpdp
@@ -969,6 +1235,70 @@ $ umbrella
  '='  :  ppp 
 =
 {*} : php
+=
+o : p
+$ wave
+ ##/o :  ppls
+ #@   :  pc  
+ ##\o :  ppls
+-
+  o   :   s  
+ ##   :  pp  
+ #@   :  pc  
+ ##   :  pp  
+  o   :   s  
+-
+o   o : s   s
+\#@#/ : lpcpl
+      :      
+-
+        :        
+o-#@#-o : slpcpls
+        :        
+-
+  o   :   s  
+ ##   :  pp  
+ #@#o :  pcps
+  ##  :   pp 
+      :      
+-
+o     : s    
+ ##   :  pp  
+ #@#  :  pcp 
+  ##  :   pp 
+    o :     s
+=
+  #/  :   pl 
+ #@   :  pc  
+  #\  :   pl 
+-
+  #-o :   pls
+ #@   :  pc  
+  #-o :   pls
+-
+o   o : s   s
+\#@#/ : lpcpl
+      :      
+-
+      :      
+-#@#- : lpcpl
+      :      
+-
+  /   :   l  
+ #@#/ :  pcpl
+      :      
+-
+\     : l    
+ #@#  :  pcp 
+    \ :     l
+=
+\@/ : pcp
+-
+-@- : pcp
+=
+\o/ : ppp
+-
+-o- : ppp
 =
 o : p
 $ hang

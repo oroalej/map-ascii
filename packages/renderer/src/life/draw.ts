@@ -6,6 +6,7 @@
  * so it can be unit-tested.
  */
 import { THRONG_HEADINGS, type ThrongInkScale, type ThrongPayload } from './throng';
+import { JIB } from '../characters';
 import { classId } from '../classes';
 import { PackingOutcome } from './diagnostics';
 import { MAX_GLYPHS, packGlyph } from '../glyphs/select';
@@ -965,7 +966,7 @@ function drawWorks(
   out: Uint8Array,
   { cols, rows, toCell }: LifeGrid,
   { lng, lat, ahead = [lng, lat], side = [lng, lat] }: VisibleAgent,
-  { length, width }: WorksThing,
+  { kind, length, width }: WorksThing,
   index: number,
 ): boolean {
   if (index <= 0) return false;
@@ -977,16 +978,19 @@ function drawWorks(
   // Two steps a cell leave no hole, however it is turned.
   const steps = (by: readonly [number, number]) => Math.ceil(Math.hypot(...by) * 2) || 1;
   const [n, m] = [steps(along), steps(across)];
+  // A crane is where its mast is, not the middle of its jib.
+  const from = kind === 'crane' ? JIB.back / length : 0.5;
+  const byte = personByte(PAINT_NONE, PersonPart.figure);
   let drawn = false;
   for (let i = 0; i < n * m; i++) {
-    const u = ((i % n) + 0.5) / n - 0.5,
+    const u = ((i % n) + 0.5) / n - from,
       v = (Math.floor(i / n) + 0.5) / m - 0.5;
     const c = Math.floor(col + along[0] * u + across[0] * v),
       r = Math.floor(row + along[1] * u + across[1] * v);
     if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
     const at = (r * cols + c) * 4;
+    if (drawingOwners?.[at / 4] === drawingOwner) continue;
     rememberGroundCell(out, at);
-    const byte = personByte(PAINT_NONE, PersonPart.figure);
     writeCell(out, at, index, classId(lifeClassFor.person), EVENT_PERSON_BITS, byte);
     drawn = true;
   }

@@ -68,6 +68,7 @@ export const LOOP_NAMES = [
   'purr',
   'kite',
   'roller',
+  'gabble',
 ] as const;
 export const SHOT_NAMES = [
   'bell',
@@ -177,6 +178,17 @@ export const SHOT_NAMES = [
   'compactor',
   'jackhammer',
   'shovel',
+  'wallow',
+  'snort',
+  'castNet',
+  'haul',
+  'wingsFlock',
+  'gate',
+  'squelch',
+  'seedling',
+  'sickle',
+  'quacks',
+  'sweep',
 ] as const;
 
 export type LoopName = (typeof LOOP_NAMES)[number];

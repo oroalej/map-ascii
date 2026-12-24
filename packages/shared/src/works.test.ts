@@ -5,6 +5,7 @@ import { runtimeStreetWorks } from './works';
 const source = [{ title: 'Practice' }];
 const collection = { hours: { from: 5, to: 11 }, source };
 const repairs = { hours: { from: 7, to: 17 }, share: 0.4, source };
+const construction = { hours: { from: 7, to: 17 }, share: 0.25 };
 const city = (works: object) => CityLife.safeParse({ source: 'Practice', works }).success;
 
 describe('street works in a city pack', () => {
@@ -37,6 +38,17 @@ describe('street works in a city pack', () => {
     for (const share of [0.01, 1]) expect(city({ repairs: { ...repairs, share } })).toBe(true);
     for (const share of [0, -0.1, 1.1, undefined])
       expect(city({ repairs: { ...repairs, share } })).toBe(false);
+  });
+
+  it('has buildings go up for so many days, with a source only if there is one', () => {
+    for (const more of [{}, { days: 14 }, { source }])
+      expect(city({ construction: { ...construction, ...more } })).toBe(true);
+    for (const more of [{ share: 0 }, { days: 3 }, { days: 20.5 }, { source: [] }])
+      expect(city({ construction: { ...construction, ...more } })).toBe(false);
+    expect(runtimeStreetWorks({ construction })).toEqual({ construction });
+    expect(runtimeStreetWorks({ construction: { ...construction, days: 40, source } })).toEqual({
+      construction: { ...construction, days: 40 },
+    });
   });
 
   it('says where each comes from, which the page leaves out', () => {

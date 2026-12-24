@@ -66,7 +66,7 @@ Five verified food tours extend the Centro walk: **Kinalas crawl** (Cathedral ne
 
 Heritage identification: twelve of twenty requested sites are mapped; the eight omitted requested sites and three conditional properties in the October 8, 2026 data note below need a name tie (sign, lettering or sourced address) or a surviving building footprint before they can be added. Leads: the unattributed old house at 47 Barlin, the Balintawak stone ruin, the New Camarines Lumber lane, and the old houses logged along J. Hernandez Avenue and the former Liboton streets. Almeda keeps no construction year while its 1938/1941 accounts conflict.
 
-Illustrative rice seasons (2026-10-08): `climate.crops.rice` uses illustrative six-stage timing from [DA Bicol's April 2026 report](https://bicol.da.gov.ph/da-bicol-tiniyak-na-sapat-ang-bigas-sa-rehiyon-at-patuloy-ang-mga-interbensyon-para-sa-mga-magsasaka-ngayong-wet-cropping-season/) (June planting and September harvest), its [September 2024-February 2025 climate outlook](https://bicol.da.gov.ph/wp-content/uploads/2024/09/v2RSCOA_Sept2024-to-feb2025.pdf) (December dry-season planting), and [PhilRice cropping-season context](https://www.philrice.gov.ph/competitiveness-philippine-rice-asia/). Exact land preparation, transplanting, ripening, harvesting and fallow dates need confirmation with local farmers; verify irrigation, varieties and crop types. All farmland is depicted as irrigated rice without verified crop tags, and the legend discloses this illustrative calendar.
+Illustrative rice seasons (2026-10-08): `climate.crops.rice` uses illustrative six-stage timing from [DA Bicol's April 2026 report](https://bicol.da.gov.ph/da-bicol-tiniyak-na-sapat-ang-bigas-sa-rehiyon-at-patuloy-ang-mga-interbensyon-para-sa-mga-magsasaka-ngayong-wet-cropping-season/) (June planting and September harvest), its [September 2024-February 2025 climate outlook](https://bicol.da.gov.ph/wp-content/uploads/2024/09/v2RSCOA_Sept2024-to-feb2025.pdf) (December dry-season planting), and [PhilRice cropping-season context](https://www.philrice.gov.ph/competitiveness-philippine-rice-asia/). Exact land preparation, transplanting, ripening, harvesting and fallow dates need confirmation with local farmers; verify irrigation, varieties and crop types. No farmland has a verified crop tag, and the legend discloses this illustrative calendar.
 
 City movement (2026-11-05): searches found no documented egret or bat roost in or near Naga, no hourly parking counts and no school-exit source, so `life.parking`, `life.flyways` and `life.dismissal` are illustrative and say so in their `source`.
 
@@ -76,13 +76,23 @@ Ambient sound (2026-12-23): `life.sounds` rings bells at the pack's five Catholi
 - **Parking.** The curves are the project's impression. The [Ateneo de Naga campus policy](https://sites.google.com/gbox.adnu.edu.ph/handbook/appendix-o) limiting parking to class hours is the one local hint.
 - **Dismissal.** Students leave from `schedules.school.out`, itself illustrative: [DepEd sets no single dismissal time](https://philstar.com/headlines/2024/09/20/2386592/deped-issues-guidelines-flexible-teaching-schedules/amp). The city's [Oplan Disiplina](https://www2.naga.gov.ph/naga-to-strictly-enforce-oplan-disiplina/) names school zones and tricycles as traffic concerns, without hours.
 - **Level crossings.** The merged data has 17 rail-road crossings, including Almeda Highway and Roxas Avenue. Their barriers and queues are simulated, not a survey of what stands at each.
+- **Trains.** The map's trains are decorative and follow no timetable. As of 2026-12-14, [Wikipedia](https://en.wikipedia.org/wiki/PNR_Bicol_Commuter) lists the Sipocot–Naga commuter line as running and Naga–Legazpi as suspended since 10 November 2025, after a typhoon damaged a bridge; no timetable was found.
+- **Waving.** People come out to wave where houses stand close to the track (`life.waving`): try 13.62186, 123.19412 by the crossing east of the center, 13.61652, 123.18367, or the street called Tabing Relis ("beside the rails") at 13.62240, 123.18972. Who waves, and when, is illustrative.
+
+Farms and other crops (2026-12-24): the farmland is drawn as made-up plots with dikes, and every farm keeps dates of its own (`climate.crops.rice.stagger`), so work of every kind can be seen on any day. No source has plot lines, or what any one field grows.
+
+- **Harvest all year.** Palay is harvested in every quarter in Camarines Sur, about 22/22/19/37 % of the area by quarter (worked out from PSA reports of Q4 2022 to Q2 2024), and planting is staggered ([PhilRice Bicol](https://www.philrice.gov.ph/wp-content/uploads/2021/08/PhilRice-Bicol.pdf)). How many farms are off the calendar, and by how many days, is illustrative.
+- **Corn.** Table 1.13 of the [city's land use plan](https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Naga-City.pdf) (2016) lists 1,138.50 ha of corn beside 1,846.50 ha of rice, nearly all of it uphill in the east: Panicuason 240 ha and no rice, Carolina 381 ha against 237.25 ha of rice, Pacol 183 against 377, Cararayan 175 against 322, San Isidro 145.5 against 230. The west has rice only (Balatas, Mabolo, Concepcion Grande and Pequeña). The plan doesn't say whether an area cropped twice counts twice, so only the ratios are used, in boxes around those barangays. San Felipe (6 ha) and Del Rosario (8 ha) are left out.
+- **When corn grows.** Two crops a year ([DA Bicol](https://bicol.da.gov.ph/?p=10684), about Calabanga), planted from May and from November ([FAO](https://www.fao.org/4/ap562e/ap562e.pdf), Bicol's rainfed and upland farms) and ripe after [95–120 days](https://cagayanvalley.da.gov.ph/wp-content/uploads/2018/02/corn_techno_guide_final.pdf). It is harvested in every quarter in the province, most from April to September ([PSA](https://rsso05.psa.gov.ph/statistics/palay-and-corn/node/1684057553)), so most farms are off the calendar. No source has Naga's own dates.
+- **Sugarcane.** The [city development plan 2011–20](https://www2.naga.gov.ph/wp-content/uploads/2022/07/CDP-2011-20-Chapter-1-Quick-Facts-About-Naga-City.pdf) gives it 7 % of local farming, without a unit or a year. The land use plan's table of 2016 has no cane in it, and its ecological profile says the area shrank. No source names a barangay. The map has a few blocks in the eastern uplands, and those places are illustrative.
+- **When cane is cut.** The Pensumil mill in Pili ground cane from January 24 to March 31 in 2024 and from about February 10 to at least April 20 in 2025 (Sugar Regulatory Administration, weekly comparative production: [2024](https://www.sra.gov.ph/view_file/weekly_comparative_production/w2FtAaPLm5ph7Ot), [2025](https://www.sra.gov.ph/view_file/weekly_comparative_production/0fQV0e4jIvCWAP2)). The next crop grows from the stubble ([FAO](https://www.fao.org/land-water/databases-software/crop-information/sugarcane/en/)). Plumes from November are inferred from a variety in [Vietnam](https://dochub.sasri.org.za/server/api/core/bitstreams/e6930522-928a-4992-83a3-23ab344985f9/content) at a similar latitude. Many Philippine varieties hardly flower, so only some fields have them.
 
 Harvest and dawn mist (2026-11-05): `climate.crops.rice.harvest` and `climate.mist` are documented for the Philippines, not for Naga. Nothing local was found on road drying, duck herding or straw burning, and only machine turnovers show hand tractors reaching Camarines Sur.
 
 - **Palay drying.** Road drying and the concrete-pavement advice come from [Philippine Star 2010](https://philstar.com/business/agriculture/2010/08/01/598195/due-lack-facilitiesroads-are-also-drying-palay), [DPWH via GMA News 2018](https://www.gmanetwork.com/news/topstories/regions/674111/dpwh-warns-against-drying-of-palay-along-highways/story) and [PalayCheck](https://www.pinoyrice.com/palaycheck/postharvest-management/). Drying on national highways is banned by the DPWH; the map draws it on minor and mid roads. Heaping and covering at night rests on [FAO](https://www.fao.org/4/T1838E/T1838E0V.HTM) alone, for the tropics generally. No source gives hours: 08:00–16:00 is illustrative, as are the strips' places, lengths and share.
 - **Hand tractors.** Tilling and hauling are from [DOST 2026](https://ditosapilipinas.com/national/news/article/02/19/2026/new-dost-rice-transplaner-boosts-productivity/2541) and the [PIDS kuliglig study](https://serp-p.pids.gov.ph/publication_detail?id=3708). The half-and-half share is illustrative.
-- **Ducks.** Herding on newly harvested paddies is from [UPLB](https://www.ukdr.uplb.edu.ph/professorial_lectures/703), nationally. Their presence in Naga's paddies is illustrative.
-- **Straw burning.** Open burning of rice straw is illegal under [RA 9003 Sec. 48(3)](https://lawphil.net/statutes/repacts/ra2001/ra_9003_2001.html), which counts agricultural waste as solid waste and sets P300–P1,000 and/or 1–15 days. [RA 8749 Sec. 20](https://lawphil.net/statutes/repacts/ra1999/ra_8749_1999.html) is a ban on incineration and exempts traditional agricultural burning, so it isn't the basis here. The map shows burning because [PhilRice](https://www.philrice.gov.ph/dont-burn-rice-straw-philrice/) and others report it as common nationally, not because it is allowed. No source gives a time of day: 15:00–18:00 is illustrative. Remove `burningHours` to show none.
+- **Ducks.** Herding on newly harvested paddies is from [UPLB](https://www.ukdr.uplb.edu.ph/professorial_lectures/703), nationally. Their presence in Naga's paddies is illustrative, and so is the herder who walks behind them.
+- **Straw burning.** Open burning of rice straw is illegal under [RA 9003 Sec. 48(3)](https://lawphil.net/statutes/repacts/ra2001/ra_9003_2001.html), which counts agricultural waste as solid waste and sets P300–P1,000 and/or 1–15 days. [RA 8749 Sec. 20](https://lawphil.net/statutes/repacts/ra1999/ra_8749_1999.html) is a ban on incineration and exempts traditional agricultural burning, so it isn't the basis here. The map shows burning because [PhilRice](https://www.philrice.gov.ph/dont-burn-rice-straw-philrice/) and others report it as common nationally, not because it is allowed. No source gives a time of day: 08:00–18:00 is illustrative (15:00–18:00 before 2026-12-24). Remove `burningHours` to show none.
 - **Mist.** No monthly fog record was found for Bicol or any Philippine station. The densities are illustrative, scaled from 1991–2020 PAGASA humidity and minimum temperature at [Daet](https://en.wikipedia.org/wiki/Daet) and [Legazpi](https://en.wikipedia.org/wiki/Legazpi,_Albay), a weak proxy: humidity varies only 82–90 %.
 - **Showers.** (2026-12-23) Days with rain (at least 1 mm) are PAGASA's 1991–2020 normals for [Daet](https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf), about 60 km to the north-northwest. PAGASA lists no normals for Naga or Pili; Legazpi, the next nearest, has 195 such days a year to Daet's 183. How long a shower lasts and how often one comes on the map are illustrative.
 - **Floods.** (2026-12-24) `climate.floods` has 13 barangays from the City Government of Naga's [Contingency Plan 2023–2028](https://www2.naga.gov.ph/wp-content/uploads/2025/01/CONTINGENCY-PLAN-2023-2028.pdf), Table 10, "Estimated Population at Risk from Regular to Frequent Flooding". Each is a circle as large as the hectares given there, round the middle of the barangay, since the plan doesn't say where in it the water stands. The fourteenth is Ninoy and Cory Avenue, from [Executive Order No. 051, s. 2025](https://www2.naga.gov.ph/wp-content/uploads/2025/01/EXECUTIVE-ORDER-NO.-2025-051.pdf), on recurrent flooding there. Which streets fill in and between them, how deep and how fast is illustrative. A real map of low ground exists (Project NOAH's flood hazard maps), but could not be reached.
@@ -564,12 +574,13 @@ Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
 
 ## Street works
 
-The pack's `life.works` has a garbage round from 05:00 to 11:00 and road repairs from 07:00 to 17:00 (SPEC §4 "Street works"). Both are illustrative simulations, not the city's collection schedule or a record of real projects.
+The pack's `life.works` has a garbage round from 05:00 to 11:00, and road repairs and construction sites from 07:00 to 17:00 (SPEC §4 "Street works"). All are illustrative simulations, not the city's collection schedule or a record of real projects.
 
 - **Garbage round.** [Ordinance No. 2001-056](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-056/) has each garbage truck carry a bell or a sound system to announce that it is coming, and people bring their garbage to the pick-up point only at the scheduled time. [Naga City holds truck blessing to boost waste and emergency services](https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/) shows that the trucks are the city's own. The morning hours, the way the truck takes, where it stops, the sound of its bell, its crew and how many neighbors come out are illustrative.
 - **Road repairs.** Manila Bulletin, December 20, 2024, [DPWH to open 2 lanes on Andaya Highway to ease heavy traffic](https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic): "A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan". It shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, the short turns, the crew, its tools and how fast it gets done are illustrative.
+- **Construction sites.** They are made up and cite nothing: no building that goes up on the map is a real project, planned or under way, and the land it stands on is only land where OpenStreetMap has nothing. Where they are, how long they take, their size, the crew and the crane are illustrative.
 
-With `share` 0.42 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 63% of days, two on 33% and none on 4%, never three (120 days from December 24, 2026, in the simulation).
+With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 58% of days, two on 36%, three on 2% and none on 4% (120 days from December 24, 2026, in the simulation).
 
 For owner review in `pnpm dev`, one place for each day, in today's city. The Time decides how far they are: 07:30 cutting, 10:00 digging, 13:30 filling, 15:30 rolling, 18:00 only the patch.
 
@@ -577,14 +588,25 @@ For owner review in `pnpm dev`, one place for each day, in today's city. The Tim
 | --- | --- |
 | December 24, 2026 | `/naga?lat=13.62675&lng=123.18278&z=19` |
 | December 25 | `/naga?lat=13.62666&lng=123.18376&z=19` |
-| December 26 | `/naga?lat=13.62346&lng=123.18024&z=19` |
-| December 27 | `/naga?lat=13.62505&lng=123.18864&z=19` |
-| December 28 | `/naga?lat=13.62304&lng=123.18192&z=19` |
-| December 29 | `/naga?lat=13.62344&lng=123.18031&z=19` |
-| December 30 | `/naga?lat=13.62654&lng=123.18275&z=19` |
+| December 26 | `/naga?lat=13.62514&lng=123.18869&z=19` |
+| December 27 | `/naga?lat=13.62542&lng=123.18446&z=19` |
+| December 28 | `/naga?lat=13.62113&lng=123.18690&z=19` |
+| December 29 | `/naga?lat=13.62302&lng=123.18203&z=19` |
+| December 30 | `/naga?lat=13.62532&lng=123.18881&z=19` |
 | December 31 | `/naga?lat=13.62675&lng=123.18382&z=19` |
-| January 1, 2027 | `/naga?lat=13.62375&lng=123.18789&z=19` |
-| January 2 | `/naga?lat=13.62505&lng=123.18864&z=19` |
+| January 1, 2027 | `/naga?lat=13.62083&lng=123.18653&z=19` |
+| January 2 | `/naga?lat=13.62303&lng=123.18199&z=19` |
+
+With `share` 0.25 there are 11 or 12 construction sites at a time on the 17.6 km² (49 tiles) around the center, about one in 1.5 km². The nearest ones, at 10:00:
+
+| Where | From the center | Until January 5, 2027 |
+| --- | --- | --- |
+| `/naga?lat=13.62891&lng=123.17922&z=19.5` | 0.8 km | begins January 3: stakes, then the pit on January 5 |
+| `/naga?lat=13.61648&lng=123.18290&z=19.5` | 0.9 km | first floor on December 24, second from December 29, third from January 4 |
+| `/naga?lat=13.63293&lng=123.18495&z=19.5` | 1.0 km | second floor on December 24, third from December 29, rafters on January 3, roof from January 5 |
+| `/naga?lat=13.62059&lng=123.19441&z=19.5` | 1.1 km | pit December 24–27, columns on December 28, first floor from December 30 |
+| `/naga?lat=13.62607&lng=123.17395&z=19.5` | 1.2 km | last floor on December 24, rafters, roof from December 27, finished December 29 – January 2 |
+| `/naga?lat=13.62480&lng=123.19914&z=19.5` | 1.5 km | rafters on December 24, roof, finished December 27–31 |
 
 ## Storms
 

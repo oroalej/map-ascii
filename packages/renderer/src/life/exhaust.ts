@@ -25,7 +25,7 @@ export const PUFF = {
 /** Reply-owned packet: final actor index, position, age and look (`puffLook`). */
 export const PUFF_STRIDE = 5;
 export const EMPTY_PUFFS = new Float64Array(0);
-/** What burns, in the order of `puffLook`: straw only in the fields (field-life.ts). */
+/** What burns, in the order of `puffLook`: straw only in the fields (fields/crews/fires.ts). */
 export const PUFF_KINDS = ['diesel', 'twoStroke', 'petrol', 'straw'] as const;
 export type PuffKind = Exclude<(typeof PUFF_KINDS)[number], 'straw'>;
 /** A puff's kind and whether it is a thick one, as the one number the packet has for them. */

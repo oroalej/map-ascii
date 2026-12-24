@@ -148,11 +148,13 @@ Optional `life.peddlers` contains at most eight unique sourced goods IDs, each w
 
 Optional `life.emergency` supplies per-kind `max` (0–3) and `[min,max]` simulated-second intervals. Ambulance/fire include `dwell_s`; police include `call_every_s` and `call_s`. At least one kind and a `source` are required. `exclude` lists station OSM identities to omit. These are illustrative settings, without dispatch or construction-history claims. Step 08 validates the generated `CityEmergency` payload and its graph/target references; the browser uses the corresponding plain codec guard.
 
-Optional `life.works` is what the city does on its streets, with at least one of two parts. `collection` is the garbage round: `hours` as `{ from, to }`, local hours within one day (`from` before `to`). `repairs` is the road repairs: `hours`, in which a crew goes through all its stages, and `share`, how much of the city has one on a day, above 0 and up to 1. It is the share of the squares of about 600 m (tiles of zoom 16) that would have one if there were room everywhere; those without a fitting street go without. Each part has its own `source` list, which stays in the pack. Say in the notes what a source really shows: which street is dug up when, the route of the truck, the crews and how many people come out are illustrative. No configuration means none of it.
+Optional `life.works` is what the city does on its streets, with at least one of three parts. `collection` is the garbage round: `hours` as `{ from, to }`, local hours within one day (`from` before `to`). `repairs` is the road repairs: `hours`, in which a crew goes through all its stages, and `share`, how much of the city has one on a day, above 0 and up to 1. It is the share of the squares of about 600 m (tiles of zoom 16) that would have one if there were room everywhere; those without a fitting street go without. `construction` is the construction sites: `hours`, `share`, how many of those squares have one at a time, and optional `days`, how long a building takes from the first stake until the next one begins elsewhere, 14 to 365 and 35 if left out. The buildings are made up and claim no real project, so its `source` is optional; without one, say so in the city's brief. The other two parts each need a `source` list. Sources stay in the pack. Say in the notes what a source really shows: which street is dug up when, the route of the truck, the crews, how many people come out, and where a building goes up are illustrative. No configuration means none of it.
 
 Optional `life.parking` holds daily curves `lot`, `centre` and `home` (each a share of the parked cars already placed, in the rhythm curve's format) and a required `source`. Without it, every parked car stays.
 
 Optional `life.flyways` lists at most eight roosts: `species` (`egret` or `bat`), `roost` as `[lng, lat]`, one to eight `bearings` in degrees, `distance_m` (500–30,000), `dusk` and `dawn` windows as `[from, to]` local times, and a required `source`. Write an unsourced site or hour as illustrative in `source`.
+
+Optional `life.waving` has people who live beside the track come out and wave at trains: `hours` as `{ from, to }`, local hours within one day, and a required `source`. Which trains run, when, and who waves are illustrative.
 
 Optional `life.dismissal` holds a required `source`, and its presence turns on students leaving on `life.schedules.school` days. It has no other settings. All three cost nothing when absent and need no tile rebuild. Level crossings need no key: they follow mapped rail in every city.
 
@@ -188,7 +190,7 @@ City {                           // cities/<slug>/city.json
     crops?: { rice?: {
       source: string; notes?: string;
       calendar: { from: string; stage: 'fallow' | 'flooded' | 'transplanted' | 'growing' | 'ripe' | 'harvested' }[];
-      // The harvest scene (SPEC.md §4 "Harvest"). Hours are [start, end) on the shown clock, 0–24.
+      // The harvest scene (SPEC.md §4 "Palay drying", "Rice plots"). Hours are [start, end) on the shown clock, 0–24.
       // Without `burningHours` the city shows no smoke, so burning can be switched off here.
       harvest?: {
         dryingHours: [number, number];
@@ -197,7 +199,16 @@ City {                           // cities/<slug>/city.json
         ducks: boolean;
         source: string;
       };
-    } }; // canonical real MM-DD, unique starts, at least two; February 29 skipped outside leap years
+      // How far farms keep to dates of their own (SPEC.md §4 "Rice plots"): up to `days` round the
+      // calendar, and the share `offSeason` of them at any time of the year. Without it all are alike.
+      stagger?: { days: number; offSeason: number; source: string };
+    }; others?: { // what some farms grow instead of rice: the share of them in the first area they are in
+      plant: 'corn' | 'sugarcane';
+      areas: { share: number; bounds?: [west, south, east, north] }[]; // no bounds: anywhere
+      calendar: { from: string; stage: 'bare' | 'sprouting' | 'growing' | 'ripe' | 'cut' }[];
+      stagger?: { days: number; offSeason: number; source: string };
+      source: string; notes?: string;
+    }[] }; // canonical real MM-DD, unique starts, at least two; February 29 skipped outside leap years
     // Dawn mist (SPEC.md §4 "Dawn mist"): twelve densities in 0–1, January first.
     mist?: { months: number[]; source: string };
     // Showers on a live wind (SPEC.md §4 "Showers"): days with rain in each month as the source
@@ -259,6 +270,7 @@ City {                           // cities/<slug>/city.json
     };
     parking?: { lot: [number, number][]; centre: [number, number][]; home: [number, number][]; source: string };
     flyways?: { species: "egret" | "bat"; roost: [number, number]; bearings: number[]; distance_m: number; dusk: [string, string]; dawn: [string, string]; source: string }[];
+    waving?: { hours: { from: number; to: number }; source: string };
     dismissal?: { source: string };
     sounds?: {
       bells?: { places: string[]; angelus?: string[]; source: string };
@@ -668,7 +680,7 @@ The pipeline analyzes collinearity at 0.3 m without changing the footprint. Cand
 
 Renderer defaults: absent roof shape becomes hipped; `flat`, `gabled`, `hipped` and `pyramidal` have explicit behavior; any other explicit shape falls back to gabled. These are illustrative inferences, not historical or surveyed facts. Landmark plan `at` anchors require a standing building; point monuments retain `offset_m`. Optional plan `credit` strings are deduplicated into city metadata attribution. Reference URLs and estimate qualifications remain in `sources`.
 
-Rice-stage calendars are optional and carry their own sources. They follow the real city date, with stage progress across actual adjacent calendar years. Configured rice calendars are disclosed as illustrative in the farmland legend, without verification status metadata. Curated farmland uses the existing landuse layer/zoom band and receives ordinary farm places. Derivations must retain source permission, identifiers, acquisition dates, exclusions and territory checks; attribution alone does not license imagery extraction. Remove or subtract curated overlaps when OSM gains farmland: current merge warnings do not automatically replace those areas.
+Rice-stage calendars are optional and carry their own sources. They follow the real city date, with stage progress across actual adjacent calendar years. Configured rice calendars are disclosed as illustrative in the farmland legend, without verification status metadata. What the pack gives other crops is a share of the farms in a box, never of a mapped field: `areas` follows a source's ratios for the places inside it, and says so in `notes`. Curated farmland uses the existing landuse layer/zoom band and receives ordinary farm places. Derivations must retain source permission, identifiers, acquisition dates, exclusions and territory checks; attribution alone does not license imagery extraction. Remove or subtract curated overlaps when OSM gains farmland: current merge warnings do not automatically replace those areas.
 
 ### Food places and dishes
 

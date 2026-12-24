@@ -12,12 +12,13 @@
 import { doubled, inkAt, turnedPixels, type Heading } from './masters';
 import { Paint } from './vehicles';
 import { UMBRELLA_MOTION } from './config';
+import type { Figure } from '../drawings/stamps';
 
 /** Walking or seated people, a child, an umbrella, or a paddler with their paddle. */
 export type CarrierFigure = 'pole-buckets' | 'basket' | 'head-tray' | 'chest-tray';
 export type PersonFigure = 'adult' | 'child' | 'umbrella' | 'rower' | 'seated' | CarrierFigure;
-/** `hail`: an arm out to the road, waving down a ride. */
-export type PersonPose = 'attentive' | 'gesture' | 'hail';
+/** `hail`: an arm out to the road, waving down a ride; `wave`: both arms, at a train. */
+export type PersonPose = 'attentive' | 'gesture' | 'hail' | 'wave';
 
 /**
  * A walker's `flap` after `walked` m at `stride` m a step (`step` starts them on either foot): bit 0
@@ -45,9 +46,11 @@ export type PersonLook = {
   flap: number;
   /** Stationary social pose; age, clothing and physical size remain the same. */
   pose?: PersonPose;
-  /** Grey, with a cane; with a cap and a bag of tools (life/walker-kinds.ts); or at work on the
-   * street, in a vest and a hard hat (life/street-works.ts). */
-  kind?: 'elder' | 'worker' | 'crew';
+  /** Grey, with a cane; with a cap and a bag of tools (life/walker-kinds.ts); at work on the street,
+   * in a vest and a hard hat (life/street-works.ts); or in a straw hat. */
+  kind?: 'elder' | 'worker' | 'crew' | 'farmer';
+  /** What they have in their hands or on them that is their own (drawings/stamps.ts `layered`). */
+  wears?: readonly Figure[];
   /** A partly open canopy over the person's own figure and shirt. */
   canopy?: { open: number; figure: PersonFigure; paint: number };
 };
@@ -273,8 +276,8 @@ export const POSE_MASTERS = {
   },
 } as const;
 
-/** Whoever hails is drawn as whoever talks with their hands. */
-const masterPose = (pose?: PersonPose) => (pose === 'hail' ? 'gesture' : pose);
+/** Whoever hails or waves is drawn as whoever talks with their hands. */
+const masterPose = (pose?: PersonPose) => (pose === 'hail' || pose === 'wave' ? 'gesture' : pose);
 const poseMasters = (figure: PersonFigure, hails?: PersonPose) => {
   const pose = masterPose(hails);
   return pose && (figure === 'adult' || figure === 'child')

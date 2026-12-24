@@ -3,8 +3,8 @@ import { RoadAccess, carriageways } from './terrain';
 import type { BuntingProjection } from './bunting-junctions';
 /** Static street hardware, independent of the life population and lighting texture. */
 import { clipUtilityLine, utilityOpacity, type UtilityFixture } from './utilities';
-import { lampSupportKey, bandVisibility, PALAY_ROWS_ZOOM, PALAY_ZOOM } from '@atlas/shared';
-import { PALAY_SHOW_SHARE } from './config';
+import { lampSupportKey, bandVisibility, PALAY_ZOOM } from '@atlas/shared';
+import type { Gathered, Raked } from './gather';
 import { DRYING_STRIDE, PALAY_STRIP } from './palay';
 import { MAX_GLYPHS, packGlyph } from '../glyphs/select';
 import {
@@ -26,6 +26,7 @@ import {
   type SeasonalFixture,
   type SeasonalVisibility,
 } from './seasonal';
+import { COVERED, edgeOf } from './sweep';
 
 type Point = [number, number];
 type FixtureBody = { base: Point; tip: Point; forward: Point; right: Point; seed: number };
@@ -56,12 +57,24 @@ export type PalayFixture = {
   kind: 'palay';
   from: Point;
   to: Point;
-  /** A meter across the strip from `from`. */
+  /** A meter across the strip from `from`, away from the road. */
   across: Point;
+  /** From one end to the other, m. */
+  length: number;
   hash: number;
+  /**
+   * How its palay lies in this frame and where somebody rakes it (life/gather.ts `Gathering`), which
+   * the ground and the people at it go by; or nothing while the strip is not in use.
+   */
+  now?: Gathered | undefined;
+  raked?: Raked | undefined;
 };
-/** What the harvest asks of the strips. */
-export type PalayState = { drying: number; covered: boolean; hour: number };
+/** The strips' palay, as far as the wash under it goes by it: packed again when that changes. */
+export type PalayState = { key: string };
+/** What it is like now, from strips whose `now` is this frame's. */
+export const palayStateOf = (strips: readonly PalayFixture[]): PalayState => ({
+  key: strips.map(({ now }) => (now ? Math.round(now.share * PALAY_STEPS) : '')).join(),
+});
 export type StreetFixture = UtilityFixture | LegacyStreetFixture | PalayFixture | SeasonalFixture;
 // Fixture inputs are replaced when tiles/config change. Retain the seasonal slice so
 // whole-row priority sorting is cached across camera repacks as well.
@@ -105,7 +118,7 @@ export const FixturePart = {
   ...SeasonalPart,
   lamp: 4,
   signal: 8,
-  /** Ground: these two yield to agents (shaders/glyph.ts). */
+  /** The wash under the palay (shaders/glyph.ts), whose characters are marks of their own. */
   palay: 50,
   palayCover: 51,
 } as const;
@@ -125,25 +138,28 @@ export const SIGNAL_LIGHT = {
   haloStrength: 0.35,
 } as const;
 
-/** Every strip of a tile, in use or not: which show is worked out at packing (`packPalay`). */
+/** Every strip of a tile, in use or not: which are is worked out in each frame (life/gather.ts). */
 export function palayFixtures(tile: TileId, geo: LifeGeometry): PalayFixture[] {
   const out: PalayFixture[] = [];
   const perMeter = 1 / metersPerUnit(tile);
   const drying = geo.drying ?? [];
   for (let i = 0; i < drying.length; i += DRYING_STRIDE) {
-    const x0 = drying[i]!,
-      y0 = drying[i + 1]!,
-      x1 = drying[i + 2]!,
-      y1 = drying[i + 3]!;
-    const length = Math.hypot(x1 - x0, y1 - y0) || 1;
+    const ends = [
+      { x: drying[i]!, y: drying[i + 1]! },
+      { x: drying[i + 2]!, y: drying[i + 3]! },
+    ] as const;
+    // Its left is always away from the road.
+    const [a, b] = drying[i + 4]! < 0 ? [ends[1], ends[0]] : ends;
+    const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     out.push({
       kind: 'palay',
-      from: tileToLngLat(tile, { x: x0, y: y0 }),
-      to: tileToLngLat(tile, { x: x1, y: y1 }),
+      from: tileToLngLat(tile, a),
+      to: tileToLngLat(tile, b),
       across: tileToLngLat(tile, {
-        x: x0 - ((y1 - y0) / length) * perMeter,
-        y: y0 + ((x1 - x0) / length) * perMeter,
+        x: a.x - ((b.y - a.y) / length) * perMeter,
+        y: a.y + ((b.x - a.x) / length) * perMeter,
       }),
+      length: length / perMeter,
       hash: drying[i + 5]!,
     });
   }
@@ -541,19 +557,17 @@ export function packFixtures(
     );
   if (palay) {
     packed.visibility.palay = false;
-    packPalay(out, grid, fixtures, zoom, glyphIndex, palay, owners, packed);
+    packPalay(out, grid, fixtures, zoom, glyphIndex, owners, packed);
   }
   return packed;
 }
 
-/** Meters of a coarse palay texture's blotches along a strip. */
-const PALAY_BLOTCH = 2.5;
-/** How much of its length a strip heaps into when covered. */
-const PALAY_HEAP = 1 / 3;
+/** In how many steps the wash follows the grain as it is drawn together. */
+const PALAY_STEPS = 4;
 
 /**
- * The strips in use, after every other fixture, whose ink keeps its cell. A strip's glyphs are
- * chosen by where they fall along it, so they hold still while the map pans.
+ * The wash of the strips in use, after every other fixture, whose ink keeps its cell. From close by
+ * the grain is drawn over it (drawings/streets.ts); from afar it is all there is to see.
  */
 function packPalay(
   out: Uint8Array,
@@ -561,39 +575,37 @@ function packPalay(
   fixtures: readonly StreetFixture[],
   zoom: number,
   glyphIndex: (glyph: string) => number,
-  { drying, covered, hour }: PalayState,
   owners: Int32Array,
   packed: PackedFixtures,
 ) {
   const opacity = bandVisibility(PALAY_ZOOM, zoom);
   if (opacity <= 0) return;
   const alpha = Math.round(opacity * 255);
-  const share = drying * PALAY_SHOW_SHARE;
-  const rows = zoom >= PALAY_ROWS_ZOOM;
   for (const fixture of fixtures) {
-    if (fixture.kind !== 'palay' || fixture.hash >= share) continue;
+    if (fixture.kind !== 'palay' || !fixture.now) continue;
     let [x0, y0] = grid.toCell(...fixture.from);
     let [x1, y1] = grid.toCell(...fixture.to);
     const [ax, ay] = grid.toCell(...fixture.across);
     const nx = ax - x0,
       ny = ay - y0;
     if (!Number.isFinite(x0 + y0 + x1 + y1 + nx + ny)) continue;
-    if (covered) {
-      const mx = (x0 + x1) / 2,
-        my = (y0 + y1) / 2;
-      x0 = mx + (x0 - mx) * PALAY_HEAP;
-      y0 = my + (y0 - my) * PALAY_HEAP;
-      x1 = mx + (x1 - mx) * PALAY_HEAP;
-      y1 = my + (y1 - my) * PALAY_HEAP;
-    }
+    const share = Math.round(fixture.now.share * PALAY_STEPS) / PALAY_STEPS;
+    const left = (2 * edgeOf(fixture.length, share)) / fixture.length;
+    const covered = share >= COVERED;
+    const mx = (x0 + x1) / 2,
+      my = (y0 + y1) / 2;
+    x0 = mx + (x0 - mx) * left;
+    y0 = my + (y0 - my) * left;
+    x1 = mx + (x1 - mx) * left;
+    y1 = my + (y1 - my) * left;
     // Half-cell steps never leave a gap, so a strip is at least a cell thick at any zoom.
     const steps = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2);
     const half = PALAY_STRIP.width / 2;
     const wide = Math.ceil(Math.max(Math.abs(nx), Math.abs(ny)) * half * 2);
     if (steps < 1 || steps > 4096 || wide > 512) continue;
+    const code = glyphIndex(covered ? '▓' : '▒');
+    if (code <= 0 || code > MAX_GLYPHS) continue;
     const seed = Math.floor(fixture.hash * 0x100000000);
-    const span = Math.hypot(x1 - x0, y1 - y0) / Math.hypot(nx, ny);
-    const raked = rows && !covered ? (Math.imul(seed ^ hour, 0x9e3779b1) >>> 31 ? '≡' : "'") : '';
     for (let i = 0; i <= steps; i++)
       for (let j = -wide; j <= wide; j++) {
         const along = i / steps;
@@ -604,15 +616,11 @@ function packPalay(
         const cell = r * grid.cols + c,
           at = cell * 4;
         if (out[at + 3] !== 0 || owners[cell] !== -1) continue;
-        const blotch = Math.floor((along * span) / PALAY_BLOTCH) * 3 + (j > 0 ? 1 : 0);
-        const glyph = covered
-          ? '▓'
-          : raked || (Math.imul(seed + blotch, 0x9e3779b1) >>> 31 ? '▒' : '░');
-        const code = glyphIndex(glyph);
-        if (code <= 0 || code > MAX_GLYPHS) continue;
-        const part = covered ? FixturePart.palayCover : FixturePart.palay;
         packed.palayCells = (packed.palayCells ?? 0) + 1;
-        [out[at], out[at + 1]] = packGlyph(code, part);
+        [out[at], out[at + 1]] = packGlyph(
+          code,
+          covered ? FixturePart.palayCover : FixturePart.palay,
+        );
         out[at + 2] = seed & 255;
         out[at + 3] = alpha;
         owners[cell] = -2;

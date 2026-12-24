@@ -18,7 +18,9 @@ it('lets whoever works on the street be on the road, where others may not', () =
   const allows = (over: Partial<VisibleAgent>) =>
     guard({ kind: 'person', lng: 0, lat: 0, flap: 0, ...over }, 3, 3);
   expect(allows({})).toBe(false);
-  expect(allows({ work: 'stop' })).toBe(true);
+  const crew = { figure: 'adult', kind: 'crew', paint: 0, flap: 0, lateral: 0, back: 0 } as const;
+  expect(allows({ people: [crew] })).toBe(true);
+  expect(allows({ people: [{ ...crew, kind: undefined }] })).toBe(false);
   expect(allows({ bag: true })).toBe(true);
   expect(allows({ prop: 'works', works: { kind: 'pit', length: 3, width: 2 } })).toBe(true);
 });

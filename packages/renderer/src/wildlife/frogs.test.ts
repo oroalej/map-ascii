@@ -201,7 +201,7 @@ it('leaps along the ground as seen from above, and drops fly off all round where
   const look = { face: 0, green: 0, out: 1, blinks: false, croaked: Infinity } as const;
   const marks: { glyph: string; across: number; down: number }[] = [];
   const pen: Pen = {
-    ...{ age: 0, wide: 0.5, tall: 1, night: 0, bird: () => {} },
+    ...{ age: 0, wide: 0.5, tall: 1, night: 0, bird: () => {}, art: () => {} },
     mark: (glyph, across, down) => marks.push({ glyph, across, down }),
   };
   drawLeaping(pen, [0, 2], look);

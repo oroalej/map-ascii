@@ -83,7 +83,7 @@ type Mark = [glyph: string, across: number, down: number];
 const marksOf = ({ draw }: Touch, ages: readonly number[], wide = 1) => {
   const marks: Mark[] = [];
   for (const age of ages)
-    draw!({ age, wide, tall: wide * 1.6, night: 0, bird: vi.fn(), mark: (...mark) => marks.push([mark[0], mark[1], mark[2]]) }); // prettier-ignore
+    draw!({ age, wide, tall: wide * 1.6, night: 0, bird: vi.fn(), art: vi.fn(), mark: (...mark) => marks.push([mark[0], mark[1], mark[2]]) }); // prettier-ignore
   return marks;
 };
 const SEEDS = Array.from({ length: 400 }, (_, i) => (i * 40503) & 0xffffff);

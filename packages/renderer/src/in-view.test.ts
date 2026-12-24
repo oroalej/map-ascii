@@ -106,6 +106,23 @@ it('sees a boat on the water only, and whoever is aboard with it', () => {
   expect(seen(frame('park', { agents: [paddler] }))).toEqual([]);
 });
 
+it('sees what someone is known as, not as one more boat, and what drifts by without being anyone', () => {
+  const fisher = { known: 'net-fishing' } as const;
+  const agents = [
+    agent(10, 10, 'boat', { vehicle: 'baroto', ...fisher }),
+    agent(10, 10, 'person', { aboard: true, ...fisher }),
+  ];
+  expect(seen(frame('water_river', { agents }))).toEqual(['net-fishing']);
+  expect(seen(frame('park', { agents }))).toEqual([]);
+  expect(seen(frame('water_river', { wild: ['hyacinths'] }))).toEqual(['hyacinths']);
+  // A crop is as large as its field.
+  for (const zoom of [15.5, 19])
+    expect(seen(frame('farmland', { crops: ['corn'] }, [], zoom))).toContain('corn');
+  // What stands or burns in a field is nobody, and listed all the same.
+  const straw = agent(10, 10, 'person', { prop: 'ball', known: 'straw-fires' });
+  expect(seen(frame('farmland', { agents: [straw] }))).toEqual(['straw-fires']);
+});
+
 it('sees whoever is in the hand, also over a roof', () => {
   const carried = agent(30, 30, 'person');
   expect(seen(frame('building_part', { carried }))).toEqual(['people']);
@@ -130,11 +147,20 @@ it('sees a chicken as it does a dog: not under a crown, nor under a roof', () =>
 it('sees road works while there is a pit or a cone, but not for a bag or an old patch', () => {
   const thing = (kind: 'pit' | 'cone' | 'patch' | 'sack') =>
     agent(30, 30, 'person', { prop: 'works', works: { kind, length: 1, width: 1 } });
-  const crew = agent(32, 30, 'person', { work: 'dig' });
+  const digger = { figure: 'adult', kind: 'crew', paint: 0, flap: 0, lateral: 0, back: 0 } as const;
+  const crew = agent(32, 30, 'person', { people: [digger] });
   for (const there of [thing('pit'), thing('cone'), crew])
     expect(seen(frame('road_mid', { agents: [there] }))).toEqual(['works']);
   expect(seen(frame('road_mid', { agents: [thing('patch'), thing('sack')] }))).toEqual([]);
   expect(seen(frame('tree_crown', { agents: [thing('pit')] }))).toEqual([]);
+});
+
+it('sees a construction site by whoever and whatever belongs to it', () => {
+  const works = { kind: 'hut', length: 1, width: 1 } as const;
+  const hut = agent(30, 30, 'person', { prop: 'works', works, builds: true });
+  const crew = agent(32, 30, 'person', { work: 'dig', builds: true });
+  for (const there of [hut, crew])
+    expect(seen(frame('road_mid', { agents: [there] }))).toEqual(['construction']);
 });
 
 it('sees a kite over the trees, but not by its string alone', () => {

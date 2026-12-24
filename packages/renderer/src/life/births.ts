@@ -4,6 +4,7 @@ import { metricFrame } from './frames';
 import { bodiesOverlap } from './occupancy';
 import type { ContinuityCounter, ContinuityRejection } from './diagnostics';
 import type { WorldGroundGuard } from './simulate';
+import { TILE_EXTENT } from '@atlas/shared';
 import { lngLatToTile } from '../raster/tile-space';
 import { bodyCorners, type Body } from './occupancy';
 import type { LngLatBounds } from './procession';
@@ -39,6 +40,13 @@ export function viewRect(life: TileLife, view: LifeViewContext, margin: number) 
     x1: b.x / life.perMeter + margin,
     y1: b.y / life.perMeter + margin,
   };
+}
+/** Whether any of a tile is in view; all of it is where nobody says what is. */
+export function tileInView(life: TileLife, view: LifeViewContext | undefined) {
+  if (!view) return true;
+  const { x0, y0, x1, y1 } = viewRect(life, view, 0),
+    size = TILE_EXTENT / life.perMeter;
+  return x1 > 0 && y1 > 0 && x0 < size && y0 < size;
 }
 /** Full groups/consists, not just their leading cursor, must be outside the protected view. */
 export function outsideView(

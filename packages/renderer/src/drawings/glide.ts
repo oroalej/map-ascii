@@ -22,6 +22,8 @@ export const GLIDES = {
   birds: true,
   boats: true,
   trains: true,
+  /** What is drawn of the main thread's own (touch/touches.ts), where it says so. */
+  touches: true,
 };
 export function gliderOf({ kind, vehicle, fowl }: VisibleAgent): keyof typeof GLIDES {
   if (kind === 'boat') return 'boats';

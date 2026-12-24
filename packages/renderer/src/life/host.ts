@@ -12,7 +12,7 @@ import {
 import type { MomentOptions } from './moments-host';
 import type { FrameProfiler } from '../profile';
 import type { LifeWorld, LifeTile, ProcessionRun, VisibleAgent } from './simulate';
-import type { FrameInput, LifeWorkerApi } from './worker-api';
+import type { FrameInput, LifeInit, LifeWorkerApi } from './worker-api';
 import { unpackAgents } from './agent-frame';
 import { RecentKeys } from './recent-keys';
 import { cellTerrainFrom } from './terrain-snapshot';
@@ -233,6 +233,7 @@ export function createInlineHostLazy(
 export type LifeHostOptions = {
   traffic?: TrafficMix;
   cityLife?: RuntimeCityLife;
+  farmland?: LifeInit['farmland'];
   emergency?: EmergencyData;
   itemInspection?: boolean;
   emojiObserver?: boolean;
@@ -306,8 +307,10 @@ export function createWorkerHost(
       seasons,
       shopSchedule: options.cityLife?.schedules?.shops,
       flyways: options.cityLife?.flyways,
+      farmland: options.farmland,
       peddlers: options.cityLife?.peddlers,
       works: options.cityLife?.works,
+      waving: options.cityLife?.waving,
       folklore: runtimeFolklore(options.cityLife),
       itemInspection: options.itemInspection,
       tapTargets: true,

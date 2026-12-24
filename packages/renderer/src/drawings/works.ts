@@ -5,6 +5,7 @@
 import { WORKS } from '../characters';
 import { sample } from '../life/exhaust';
 import type { StreetWork, WorksThing } from '../life/street-works';
+import { siteStamp } from './construction';
 import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
 
 /** What a crew wears and carries, and the red and green a flagger holds out. */
@@ -20,25 +21,38 @@ export const CREW = {
 const SMALL: Partial<Record<WorksThing['kind'], readonly Art[]>> = {
   cone: [[['(o)', 'php']], [['o', 'p']], [['o', 'p']], [['*', 'p']]],
   sack: [[['(&)', 'php']], [['&', 'p']]],
+  mixer: [
+    [
+      ['.-.', 'ppp'],
+      ['(@)=', 'plpp'],
+      ["'-'", 'ppp'],
+    ],
+    [['(@)', 'plp']],
+    [['@', 'p']],
+  ],
 };
+/** What stands about on a building site: what each is filled with. */
+const STACKS: Partial<Record<WorksThing['kind'], string>> = { hut: '=', blocks: '#', bars: '=' };
 /** From thin at its edge to thick in its middle; and a patch from old to fresh. */
-const THICK = { soil: '.:%%#', gravel: '.:oo8', patch: '.:=#' } as const;
+const THICK = { soil: '.:%%#', sand: '.::%%', gravel: '.:oo8', patch: '.:=#' } as const;
 
 /**
  * One of them, `angle` radians clockwise from facing right, a character covering `wide` by `tall` m:
  * at its real size, but never less than a character.
  */
 export function worksStamp(
-  { kind, length, width, amount = 1 }: WorksThing,
+  thing: WorksThing,
   size: number,
   angle: number,
   [wide, tall]: readonly [number, number],
 ): Stamp {
+  const { kind, length, width, amount = 1 } = thing;
+  if (kind === 'lot' || kind === 'building') return siteStamp(thing, angle, [wide, tall]);
   const small = SMALL[kind];
   if (small) return artStamp(small[size] ?? small.at(-1)!);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const [ax, ay] = [Math.abs(cos), Math.abs(sin)];
-  const heap = kind === 'soil' || kind === 'gravel';
+  const heap = kind === 'soil' || kind === 'sand' || kind === 'gravel';
   // None is so narrow that it would have gaps.
   const long = Math.max(length, (ax * wide + ay * tall) * 0.95),
     broad = Math.max(width, (ax * tall + ay * wide) * 0.95);
@@ -57,6 +71,8 @@ export function worksStamp(
     const deep = inside(col, row);
     if (deep < 0) return undefined;
     const dice = sample(col, row, 5);
+    const stack = STACKS[kind];
+    if (stack) return [(kind === 'bars' ? row + col : row) & 1 ? Role.roof : Role.lit, stack];
     if (heap || kind === 'patch') {
       const ramp = THICK[kind];
       const at = heap
@@ -110,6 +126,7 @@ export const WORK: Readonly<
   // It shakes in their hands.
   drill: { rate: 7, pose: 10, does: ['#', 'H'].map((end): Step => [0, 0.7, end]) },
   rake: { rate: 1.2, pose: 10, does: [1.9, 1.2].map((reach): Step => [0, reach, 'T']) },
+  hammer: { rate: 4, pose: 10, does: [0.5, 0.95].map((reach): Step => [0, reach, 'T']) },
   lean: { rate: 0, pose: 10, does: [[0, 0.6, '0']] },
   // Up from the ground beside them, and in.
   load: {

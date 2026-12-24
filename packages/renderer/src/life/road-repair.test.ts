@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { lngLatToTile } from '../raster/tile-space';
+import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
+import type { LifeViewContext } from './births';
 import { LifeWorld, type VisibleAgent } from './simulate';
 import { REPAIR, REPAIR_LABELS, RoadRepair, repairAt } from './road-repair';
 import { narrowOf, repairSite } from './road-repair-sites';
@@ -140,19 +141,25 @@ describe('a crew that repairs a street', () => {
     }
   });
 
-  it('goes to another place where something can never get past them', () => {
-    const { narrows, step, show, life } = crewAt(6);
-    const site = (attempt: number) => repairSite(life, DAY, 1, { routes: [] }, attempt)!.id;
-    narrows.fits = (id) => id !== site(0);
-    step(1, { minutes: AT.dig * 60 });
-    expect(narrows.wanted.map(({ id }) => id)).toEqual([site(1)]);
-    expect(show(18, 500, 0, narrows.wanted[0]!.at)).not.toEqual([]);
-    // Nowhere at all: they give up.
-    narrows.fits = () => false;
-    step(5, { today: DAY + 1 });
-    const { calls } = narrows;
-    step(5);
-    expect(narrows.calls).toBe(calls);
+  it('is there from the start where the visitor looks, and a little later elsewhere', () => {
+    const first = (elapsed: number, view?: LifeViewContext) => {
+      const life = town();
+      vi.spyOn(life, 'present', 'get').mockReturnValue(elapsed);
+      const { world, narrows } = worldOf(life);
+      const repair = new RoadRepair(config, world);
+      const env = { today: DAY, minutes: AT.dig * 60, rain: 0 };
+      repair.step(0.1, env, view);
+      const once = narrows.wanted.length;
+      for (let i = 0; i < 30; i++) repair.step(0.1, env, view);
+      return [once, narrows.wanted.length];
+    };
+    const [lng, lat] = tileToLngLat(TILE, { x: 2000, y: 2000 });
+    const at = (lng: number): LifeViewContext => ({
+      bounds: [lng, lat, lng + 0.001, lat + 0.001],
+      spawnMarginM: 0,
+    });
+    expect([first(0), first(0, at(lng))]).toEqual(Array(2).fill([1, 1]));
+    expect([first(1), first(0, at(lng + 0.01))]).toEqual(Array(2).fill([0, 1]));
   });
 
   it('does what there is to do by then, and takes turns at it', () => {
@@ -178,6 +185,14 @@ describe('a crew that repairs a street', () => {
     expect(doing(AT.dig, 1).seen).toEqual(new Set());
     const { narrows } = crewAt(AT.dig, { rain: 1 });
     expect(narrows.wanted).toHaveLength(1);
+    // Nobody stands in the hole then.
+    const { step, show, site, life } = crewAt(AT.dig, { rain: 1 });
+    step(20);
+    for (const { lng, lat } of crewOf(show())) {
+      const { x, y } = lngLatToTile(TILE, lng, lat);
+      const across = (y - site.y) * site.hx - (x - site.x) * site.hy;
+      expect(across / life.perMeter).toBeCloseTo(site.width / 2, 1);
+    }
   });
 
   it('rolls the gravel flat, and leaves the roller standing otherwise', () => {
@@ -224,7 +239,7 @@ describe('a crew that repairs a street', () => {
   });
 
   it('leaves a dark patch, which fades over the next two days', () => {
-    const { narrows, step, show } = crewAt(AT.roll);
+    const { narrows, step, show, repair } = crewAt(AT.roll);
     narrows.placed = false;
     const patchOn = (hour: number, today: number) => {
       step(0.5, { minutes: hour * 60, today });
@@ -237,6 +252,10 @@ describe('a crew that repairs a street', () => {
     expect(amounts[0]).toBeGreaterThan(0.9);
     expect(amounts[2]).toBeGreaterThan(0.2);
     expect(amounts[3]).toBe(0);
+    // At midnight it is as it was, though nobody has looked round the tiles for the new day yet.
+    const late = patchOn(23.99, DAY);
+    repair.step(0, { today: DAY + 1, minutes: 0.6, rain: 0 });
+    expect(show()[0]?.works?.amount).toBeCloseTo(late, 2);
   });
 
   it('shows only the hole from afar, and nobody out of view', () => {
@@ -275,7 +294,8 @@ describe('when there is no road repair', () => {
     const { tile, geo } = town();
     world.sync([{ key: 'practice', tile, life: geo }]);
     const weather = { today: DAY, minutes: AT.dig * 60, rain: 0 };
-    const set = vi.spyOn(world.narrows, 'set');
+    const set = vi.spyOn(world.narrows, 'set'),
+      { narrows } = world;
     const step = () => {
       for (let i = 0; i < 30; i++)
         world.step(0.1, undefined, undefined, undefined, undefined, weather);
@@ -286,9 +306,12 @@ describe('when there is no road repair', () => {
     expect(set).not.toHaveBeenCalled();
     world.setWorks({ repairs: config });
     step();
-    expect(set.mock.lastCall?.[1]).toHaveLength(1);
+    expect([...narrows.all()]).toHaveLength(1);
+    expect(narrows.size).toBe(1);
     world.setWorks(undefined);
-    expect(set.mock.lastCall?.[1]).toEqual([]);
+    // At once, though somebody may still be on the way round it: so it is in a past year too.
+    expect(narrows.size).toBe(0);
+    expect([...narrows.rings()]).toEqual([]);
   });
 });
 
@@ -302,18 +325,18 @@ it('gets through a whole day on a street full of traffic', () => {
   const env = { today, minutes: 0, rain: 0 };
   const repair = new RoadRepair(works, world);
   const seen = new Set<string>();
-  const seconds = 130;
+  const [seconds, hz] = [130, 12];
   /** Which of the two flaggers has let somebody through. */
   const went = new Set<number>();
   let wrong = 0;
   const { through, sideways } = trafficThrough(world, life, narrow, {
     seconds,
-    hz: 20,
+    hz,
     edge: 120,
     every: 9,
     tick: (time) => {
       env.minutes = 60 * (6.5 + (14 * time) / seconds);
-      repair.step(0.05, env);
+      repair.step(1 / hz, env);
       const agents: VisibleAgent[] = [];
       repair.show(agents, 18, undefined, 500);
       const state = world.narrows.get(narrow.id);

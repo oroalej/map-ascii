@@ -6,6 +6,8 @@ import {
   type TileAddress,
 } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
+import { BareLand } from '../fields/bare';
+import { CROPS } from '../fields/testing';
 import { activityLevels, LIFE_ZOOM } from './config';
 import { LifeBuilder, LifeLine, type LifeGeometry } from './geometry';
 import { kiteDay, kiteShare } from './kite-day';
@@ -170,6 +172,33 @@ describe('when kites fly', () => {
     for (const crop of ['harvested', 'fallow'] as const)
       expect(Math.max(...off(crop))).toBeGreaterThan(500);
   });
+
+  it('goes by the farms of a city that has them, and by the one crop of another', () => {
+    const [{ tile }] = one.tiles as [(typeof FOUR)[number]];
+    const [lng, lat] = tileToLngLat(tile, { x: 2048, y: 2048 });
+    const land = new BareLand(CROPS, [lng - 0.1, lat - 0.1, lng + 0.1, lat + 0.1]);
+    const day = { year: 2026, dayOfYear: 150 };
+    const { at: grown } = land.on(day);
+    let children = 0;
+    for (let time = START; time < START + 7200; time += 600)
+      for (const entry of FOUR) {
+        const input = at(time, { tiles: [entry], day: { ...DAY, crop: day } });
+        // Those who are there, and not on their way.
+        const there = look(new Kites(land), input).filter(({ people }) => people?.[0]?.pose);
+        children += there.length;
+        for (const { lng, lat } of there) {
+          // To the four or five meters that the ground is looked over by, and a step aside.
+          const near = [-7, 0, 7].flatMap((x) =>
+            [-7, 0, 7].map((y) => [lng + x / 111_320, lat + y / 111_320] as const),
+          );
+          expect(near.some((place) => !grown([...place]))).toBe(true);
+        }
+      }
+    expect(children).toBeGreaterThan(20);
+    // Whoever knows nothing of them keeps off all of it.
+    const blind = at(flying, { ...one, day: { ...DAY, crop: day } });
+    expect(look(new Kites(), blind)).toEqual([]);
+  });
 });
 
 describe('a party', () => {
@@ -279,7 +308,7 @@ describe('a party', () => {
     until(false, 1, (agents) => !agents.length);
     expect(until(true, 20, (agents) => agents.length > 0)).toBeGreaterThan(2);
     expect(look(kites, at(time, one)).some(isKite)).toBe(false);
-    until(true, 70, (agents) => agents.some(isKite));
+    until(true, 100, (agents) => agents.some(isKite));
     const from = look(kites, at(time, one)).find(isChild)!;
     // Up in seconds, and further out after that.
     expect(until(true, 9, (agents) => reach(agents) > 20)).toBeGreaterThan(2);
@@ -290,7 +319,7 @@ describe('a party', () => {
     expect(took).toBeLessThan(12);
     const stood = look(kites, at(time, one), false).filter(isChild);
     expect(stood).toHaveLength(3);
-    until(false, 90, (agents) => !agents.length);
+    until(false, 110, (agents) => !agents.length);
     // And again, if there is time.
     until(true, 20, (agents) => agents.length > 0);
   });

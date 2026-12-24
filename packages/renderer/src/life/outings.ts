@@ -19,7 +19,7 @@ import {
   type Guard,
   type Walk,
 } from './on-foot';
-import { walkFlap, type PersonLook } from './people';
+import { walkFlap, type PersonLook, type PersonPose } from './people';
 import { random } from './random';
 import type { Gatherer, Mover, TileLife, VisibleAgent, Walker } from './simulate';
 import { doorsNear } from './street-doors';
@@ -27,7 +27,7 @@ import type { StreetWork } from './street-works';
 
 export const OUTINGS = {
   /** So many people at once at most, all over the map. */
-  most: 12,
+  most: 20,
   /** From how far neighbors come, m, how much of the ground is looked at in a step, cells, and how
    * long it is remembered after somebody last asked for a way across it, s: less where cars stand. */
   reach: 35,
@@ -66,6 +66,8 @@ export type OutingStop = {
   /** What they do there, and what they are at on the way there already. */
   work?: StreetWork;
   underway?: StreetWork;
+  /** What their arms do there. */
+  pose?: PersonPose;
   /** They have a bag on the way there, and leave it there, unless the next stop has one too: then
    * they hold on to it. */
   bag?: true;
@@ -101,6 +103,8 @@ export type OutingState = {
    * not once they are back in. */
   bag: boolean;
   out: boolean;
+  /** The visitor holds them where they are (`FootWorld.held`). */
+  held?: boolean;
 };
 
 /** What someone who is out has to do with it (`Gatherer.sent`). */
@@ -114,6 +118,7 @@ export type Sent = {
   inStreet?: boolean;
   bag?: true;
   work?: StreetWork;
+  pose?: PersonPose;
   label?: string;
 };
 /** What there is to see of them, where anyone else in their place has this `look`. */
@@ -123,7 +128,7 @@ export function outForAWhile(
 ): Partial<VisibleAgent> {
   const { looks, company, bag, work, label } = sent!;
   const still = pause > 0;
-  const people = looks.map(({ figure, kind, pose }, i): PersonLook => {
+  const people = looks.map(({ figure, kind, pose = sent!.pose }, i): PersonLook => {
     const one = company?.[i];
     return {
       ...look,
@@ -151,6 +156,8 @@ export type Call = {
   /** Their doorsteps, m in the tile, the nearest first, and how far it is to walk from there, m;
    * undefined for as long as it takes to find out. */
   doors?: readonly (Point & { way: number })[];
+  /** Whether they could walk to another place near there, once that is known. */
+  leadsTo?: (at: Point) => boolean;
 };
 
 type Ground = {
@@ -289,7 +296,7 @@ export class Outings {
       const { person } = walk;
       if (life.hides(person)) continue;
       if (!life.gatherers.includes(person)) this.end(trip, 'lost');
-      else if (!world.held(person)) this.goOn(trip, walk, dt, guard, seen);
+      else if (!(trip.how.held = world.held(person))) this.goOn(trip, walk, dt, guard, seen);
     }
     for (const mover of this.strays) if (world.dismiss(mover)) this.strays.delete(mover);
   }
@@ -313,6 +320,7 @@ export class Outings {
       call.doors = doors
         .map((at) => ({ ...at, way: free.way(at) }))
         .filter(({ way }) => way <= free.reach);
+      call.leadsTo = reached(free);
       this.calls.delete(call);
       return;
     }
@@ -508,7 +516,7 @@ export class Outings {
     trip.wait = stop.stay;
     Object.assign(person, { pause: 1, pace: 0 });
     this.about(person, false);
-    this.has(trip, !!stop.bag && !!outing.stops[how.stop + 1]?.bag, stop.work);
+    this.has(trip, !!stop.bag && !!outing.stops[how.stop + 1]?.bag, stop.work, stop.pose);
   }
   /** On to the next stop, or home: they only have to find their way. */
   private turn(trip: Trip, state: 'going' | 'home' | 'lost') {
@@ -529,13 +537,15 @@ export class Outings {
     else delete person.momentFacing;
     Object.assign(person, { hx: -hx, hy: -hy });
   }
-  private has({ how, walk }: Trip, bag: boolean, work: StreetWork | undefined) {
+  private has({ how, walk }: Trip, bag: boolean, work?: StreetWork, pose?: PersonPose) {
     const sent = walk!.person.sent!;
     how.bag = bag;
     if (bag) sent.bag = true;
     else delete sent.bag;
     if (work) sent.work = work;
     else delete sent.work;
+    if (pose) sent.pose = pose;
+    else delete sent.pose;
   }
   /** Where they are by now, for whoever sent them, and whether drivers have to look out for them. */
   private tell({ outing, how, walk }: Trip) {
@@ -593,13 +603,14 @@ export class Outings {
 
 /** Who comes out of the door, or down from the truck, to go that way. */
 function someone(
-  { life, looks, who, label }: Outing,
+  { life, looks, who, label, stops }: Outing,
   from: Point,
   way: Point[],
   rng: () => number,
 ) {
   const several = looks.length > 1,
-    stays = several || who === 'crew';
+    stays = several || who === 'crew',
+    busy = stays || stops.some(({ pose }) => pose);
   // The last of them comes out of the door behind the others.
   const behind = several ? Math.max(0, ...looks.map(({ back = 0 }) => back)) : 0;
   const to = way.find((p) => dist(p, from) > behind) ?? way.at(-1)!;
@@ -608,8 +619,8 @@ function someone(
     return {
       ...one,
       shirt: paint ?? one.shirt,
-      // Nobody has a hand free for an umbrella at work, or with others.
-      ...(stays && { umbrella: 2 }),
+      // Nobody has a hand free for an umbrella at work, with others or to wave with.
+      ...(busy && { umbrella: 2 }),
       ...(several && { lateral, back }),
     };
   });

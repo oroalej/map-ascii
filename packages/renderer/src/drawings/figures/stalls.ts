@@ -357,12 +357,4 @@ O : l
 . : f
 =
 o : p
-$ ember
- ~'~  :  SSS 
-(^*^) : dLLLd
- "*"  :  dLd 
-=
-^* : LL
-=
-* : L
 `;

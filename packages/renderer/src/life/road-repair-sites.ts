@@ -42,6 +42,8 @@ export const REPAIR_SITES = {
   /** Between two places looked at along a street, m, and how many are looked at in one go. */
   every: 4,
   breath: 30,
+  /** Among how many streets of a tile they take turns at least, if it has as many. */
+  streets: 3,
   /**
    * How far they keep from where people wait for a ride, from a bridge, from the way out of a hospital
    * or a station, and from where an event goes, m.
@@ -217,27 +219,55 @@ function siteAt(life: TileLife, road: Line, line: number, { at, side }: Place) {
   return { ...place, width: life.geo.widths[line]!, length: LONGEST };
 }
 /** The first of some places, from one on and round again, where traffic gets past a crew. */
-function firstOpen(life: TileLife, { line, places }: Stretch, from: number): Place | undefined {
+function firstOpen(
+  life: TileLife,
+  { line, places }: Stretch,
+  from: number,
+  off?: Keeps['off'],
+): Place | undefined {
   const road = lineOf(life, line);
   for (let i = 0; i < places.length; i++) {
-    const place = places[(from + i) % places.length]!;
-    if (narrowFits(life, narrowOf(life, siteAt(life, road, line, place)))) return place;
+    const place = places[(from + i) % places.length]!,
+      site = siteAt(life, road, line, place);
+    if (!off?.(site) && narrowFits(life, narrowOf(life, site))) return place;
   }
 }
 
-type Found = { kept: KeptClear; stretches: readonly Stretch[] };
-const found = new WeakMap<TileLife['geo'], Found>();
+type Keeps = { kept: KeptClear; off: (site: Omit<Body, 'length'>) => boolean };
+const keeps = new WeakMap<TileLife['geo'], Keeps>();
+/** Whether a crew at a place would be in the way of an event or an emergency crew. */
+function inTheWay({ geo, tile, perMeter }: TileLife, kept: KeptClear): Keeps['off'] {
+  const saved = keeps.get(geo);
+  if (saved?.kept.routes === kept.routes && saved.kept.targets === kept.targets) return saved.off;
+  const { clear } = REPAIR_SITES;
+  const inTile = (at: readonly [number, number]) => lngLatToTile(tile, ...at);
+  const events = kept.routes
+    .flatMap(trafficRings)
+    .map((ring) => wallOf([ring.map(inTile)]))
+    .filter(({ box: [x0, y0, x1, y1] }) => Math.max(x0, y0) < TILE_EXTENT && Math.min(x1, y1) > 0);
+  const stations = [...(kept.targets?.values() ?? [])]
+    .filter(({ kind }) => kind !== 'building')
+    .map(({ at }) => inTile(at));
+  const off: Keeps['off'] = ({ x, y, hx, hy, width }) =>
+    stations.some((s) => Math.hypot(s.x - x, s.y - y) < clear.station * perMeter) ||
+    meets(
+      { x, y, hx, hy, length: (LONGEST + 2 * clear.event) * perMeter, width: width * perMeter },
+      events,
+    );
+  keeps.set(geo, { kept: { ...kept }, off });
+  return off;
+}
+
+const found = new WeakMap<TileLife['geo'], readonly Stretch[]>();
 /**
  * Finds every stretch of public two-way street in a tile with room for a crew, in a shuffled order. It
- * takes some ten milliseconds, so it stops for a breath now and then.
+ * takes some ten milliseconds, so it stops for a breath now and then. It goes by the tile alone:
+ * what comes later (`KeptClear`) changes nothing for the crews that aren't in the way of it.
  */
-export function* lookAround(
-  life: TileLife,
-  { routes, targets }: KeptClear,
-): Generator<void, readonly Stretch[], void> {
-  const { tile, geo, perMeter } = life;
+export function* lookAround(life: TileLife): Generator<void, readonly Stretch[], void> {
+  const { geo, perMeter } = life;
   const saved = found.get(geo);
-  if (saved?.kept.routes === routes && saved.kept.targets === targets) return saved.stretches;
+  if (saved) return saved;
   let looks = 0;
   const { width, every, queue, clear, breath } = REPAIR_SITES;
   const streets = new Set(geo.peddlerStreetIds);
@@ -256,14 +286,6 @@ export function* lookAround(
   const out: Stretch[] = [];
   if (lines.length) {
     const { rivers, walls } = barriersIn(life);
-    const inTile = (at: readonly [number, number]) => lngLatToTile(tile, ...at);
-    const events = routes
-      .flatMap(trafficRings)
-      .map((ring) => wallOf([ring.map(inTile)]))
-      .filter(({ box: [x0, y0, x1, y1] }) => Math.max(x0, y0) < TILE_EXTENT && Math.min(x1, y1) > 0); // prettier-ignore
-    const stations = [...(targets?.values() ?? [])]
-      .filter(({ kind }) => kind !== 'building')
-      .map(({ at }) => inTile(at));
     yield;
     for (const line of lines) {
       const road = lineOf(life, line),
@@ -286,12 +308,7 @@ export function* lookAround(
           ...{ ...p, hx: way.x, hy: way.y },
           ...{ length: (LONGEST + 2 * beyond) * perMeter, width: wide * perMeter },
         });
-        if (
-          stations.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < clear.station * perMeter) ||
-          occupied(life, body(clear.bridge), rivers) ||
-          meets(body(clear.event), events)
-        )
-          continue;
+        if (occupied(life, body(clear.bridge), rivers)) continue;
         if (!stretch) {
           const id = `${geo.lineIds![line]}/${Math.round(p.x)}/${Math.round(p.y)}`;
           out.push((stretch = { seed: seedOf(id), line, places: [] }));
@@ -309,37 +326,44 @@ export function* lookAround(
     yield;
   }
   stretches.sort((a, b) => a.seed - b.seed || a.line - b.line);
-  found.set(geo, { kept: { routes, targets }, stretches });
+  found.set(geo, stretches);
   return stretches;
 }
 
-/**
- * Where a tile's crew digs on a day, if it has one and there is room anywhere. If it turns out that
- * something can't get past them there, another `attempt` finds another place in the same street.
- */
+/** Where a tile's crew digs on a day, if it has one and there is room anywhere. */
 export function repairSite(
   life: TileLife,
   day: number,
   share: number,
   kept: KeptClear,
-  attempt = 0,
 ): RepairSite | undefined {
-  const { tile } = life;
+  const { tile, geo } = life;
   if (tile.z !== REPAIR_SITES.tileZoom || !digsOn(tile, day, share)) return;
-  const all = complete(lookAround(life, kept)),
+  // Where several of its streets carry more traffic they keep to those: they wear out first, and
+  // there someone comes along to wait their turn.
+  const quiet = ({ line }: Stretch) => +(geo.kinds[line]! >= LifeLine.roadMinor);
+  const any = [...complete(lookAround(life))].sort((a, b) => quiet(a) - quiet(b)),
+    busy = any.filter((stretch) => !quiet(stretch)),
+    all = busy.length > 1 ? any.slice(0, Math.max(REPAIR_SITES.streets, busy.length)) : any,
     count = all.length;
   const seed = seedOf(`${day}/${tile.x}/${tile.y}`);
   // They work their way through the tile, a street a day, and rest a day where there is only one:
   // nobody digs up again tomorrow what they closed today.
   const turn = day + (seedOf(`${tile.x}/${tile.y}`) & 1023);
   if (!count || (count === 1 && turn % 2)) return;
-  const stretch = all[turn % count]!,
-    own = (tag: number) => sample(seed, attempt, tag);
-  const place = firstOpen(life, stretch, Math.floor(own(1) * stretch.places.length))!;
-  const dig = between(own.bind(undefined, 3), REPAIR_SITES.dig);
-  const { x, y, hx, hy, width } = siteAt(life, lineOf(life, stretch.line), stretch.line, place);
-  return {
-    id: `repair/${day}/${tile.x}/${tile.y}/${Math.round(x)}/${Math.round(y)}`,
-    ...{ seed, x, y, hx, hy, width, dig, length: dig + REPAIR_SITES.around },
-  };
+  const own = (tag: number) => sample(seed, 0, tag),
+    off = inTheWay(life, kept);
+  for (let i = 0; i < count; i++) {
+    // Where nobody may dig they go two streets on: the next one is tomorrow's.
+    const stretch = all[(turn + 2 * i) % count]!;
+    const from = Math.floor(own(1) * stretch.places.length);
+    const place = firstOpen(life, stretch, from, off);
+    if (!place) continue;
+    const dig = between(own.bind(undefined, 3), REPAIR_SITES.dig);
+    const { x, y, hx, hy, width } = siteAt(life, lineOf(life, stretch.line), stretch.line, place);
+    return {
+      id: `repair/${day}/${tile.x}/${tile.y}/${Math.round(x)}/${Math.round(y)}`,
+      ...{ seed, x, y, hx, hy, width, dig, length: dig + REPAIR_SITES.around },
+    };
+  }
 }
