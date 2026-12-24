@@ -65,6 +65,8 @@ const PLATE = 2.4;
 /** How fast waves go, of a gust's speed, and the water in the streets, which houses shelter. */
 const WAVES = 0.1;
 const CREEP = 0.05;
+/** From afar, where no wave is to be seen, the light on that: patches of some 22 m (life/sky.ts `wrap`). */
+const GLINTS = { pace: 0.3, cells: 364 } as const;
 
 /**
  * Water that stands in the streets after long rain (life/flood.ts), by how deep it is, m: what lies
@@ -1044,6 +1046,7 @@ export const farFragment = letters(
     /* glsl */ `
 flat in vec4 v_ends;
 flat in int v_rank;
+uniform vec2 u_gustOffset;
 void main() {
   vec2 mid = middle(), way = v_ends.zw - v_ends.xy;
   float span = length(way);
@@ -1061,9 +1064,12 @@ void main() {
   bool wide = u_flood > 0.0 && steep && abs(off) < 1.5 * abs(n.x) * u_box.x;
   if ((glyph < 0 && !wide) || sparked(seen)) discard;
   vec3 ink = v_rank == ${RoadRank.major} ? vec3(1.0, 0.8, 0.38) : v_rank == ${RoadRank.mid} ? vec3(0.9, 0.92, 1.0) : vec3(0.5, 0.55, 0.68);
-  if (floodAt(metersAt(mid)).x > ${float(UNDER.line)}) {
-    glyph = '~';
-    ink = ${MUD.line};
+  vec2 meters = metersAt(mid);
+  if (floodAt(meters).x > ${float(UNDER.line)}) {
+    // It lies there in the light, which wanders over it with the wind.
+    float sky = skyNoise(meters - u_gustOffset * ${GLINTS.pace}, ${GLINTS.cells}, 93u);
+    glyph = sky > 0.36 ? '~' : '-';
+    ink = ${MUD.line} * (0.62 + 0.55 * sky);
   } else if (glyph < 0) discard;
   put(glyph, ink * clamp(0.5 + 3.0 * lightOf(seen.rgb), 0.6, 1.0), seen);
 }
