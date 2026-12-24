@@ -33,11 +33,13 @@ export const LOOSE = {
   waits: 25,
   /** How far apart two such houses are, m. */
   apart: 20,
-  /** When it lifts, how far over each time, in half turns, and for how long, before it tears off. */
-  flaps: [0, 0.8, 1.5],
+  /** How long it takes to come loose; when it lifts, how far over, in half turns, and for how long; and when
+   * it tears off, s. */
+  loose: 0.3,
+  flaps: [0.3, 1.1, 1.8],
   lifts: [0.4, 0.62, 0.8],
   flap: 0.42,
-  tears: 2.1,
+  tears: 2.4,
   /** How fast it flies, m/s, and how long the wind takes to get it there, s. */
   speed: 9,
   gathers: 0.6,
@@ -349,9 +351,9 @@ export class Roofs implements Sight {
       }),
       this.touch(flight, 2, scene, at, { glides: true }, ({ wide, tall, art }) => {
         const { cols, rows } = patchSize([wide, tall]);
-        // They walk over the battens to the far side, come back before the roll, and go.
+        // They walk over the battens to the far side, come back right before the roll, and go.
         const eave = edge / wide + 0.5,
-          before = (out: number) => Math.min(eave, (out - 0.5) * cols + 1.5);
+          before = (out: number) => Math.min(eave, (out - 0.5) * cols + 2.5);
         const [first, last] = [before(LOOSE.ready), before(1)];
         const [from, to] = { comes: [eave, first], weighs: [first, first], unrolls: [first, last], holds: [last, last], goes: [last, eave] }[stage] as [number, number]; // prettier-ignore
         // One stone on the upper corner, and one on the lower.
@@ -359,13 +361,13 @@ export class Roofs implements Sight {
         const down = stones ? -0.35 * (rows - 1) * Math.sin(2 * Math.PI * share) : 0;
         const size = SIZES.filter((least) => wide >= least).length;
         const hauls = stage === 'unrolls';
-        const step = stones ? 0 : Math.floor(time * 3) % 2;
+        const step = stones ? 0 : Math.floor(time * (hauls ? 1.5 : 3)) % 2;
         // Who comes or goes looks where they go; who hauls looks at the roll, and walks backward.
         const left = (stage === 'goes' ? way : -way) < 0;
         const figure = sizesOf(hauls ? 'haul' : 'adult');
         const drawing = (figure[size] ?? figure.at(-1)!)[step]!;
         const key = `mender/${size}/${+hauls}/${step}/${+left}`;
-        art({ key, art: () => (left ? flipped(drawing) : drawing) }, way * between([from, to], share), down, fadedAll(MENDER, dim)); // prettier-ignore
+        art({ key, art: () => (left ? flipped(drawing) : drawing), bare: true }, way * between([from, to], share), down, fadedAll(MENDER, dim)); // prettier-ignore
       }),
     );
     return out;
@@ -379,7 +381,8 @@ export class Roofs implements Sight {
     if (age < LOOSE.tears) {
       // It hangs on by its upper edge: down, it covers the hole; up, its underside is to be seen.
       const over = Math.cos(Math.PI * liftedAt(age));
-      const paints = fadedAll(SHEET_PAINTS[over < -0.3 ? 'back' : 'dull'], dark);
+      const comes = Math.ceil(2 * Math.max(0, 1 - age / LOOSE.loose));
+      const paints = fadedAll(SHEET_PAINTS[over < -0.3 ? 'back' : 'dull'], dark + comes);
       return [
         this.touch(flight, 3, scene, at, {}, ({ wide, tall, art }) => {
           const size: Size = [wide, tall];
@@ -428,7 +431,8 @@ export class Roofs implements Sight {
     };
     if (lain >= slides) {
       const paints = fadedAll(SHEET_PAINTS.dull, dark + fading(LOOSE.lies - lain));
-      const shown: Shown = onRoof ? {} : { layer: 'flood', under: true };
+      // It lies right where it came to rest, and not on the nearest characters of the ground.
+      const shown: Shown = { glides: true, ...(!onRoof && { layer: 'flood', under: true }) };
       return [this.touch(flight, 4, scene, place, shown, (pen) => draw(pen, look, 0, paints))];
     }
     const up =
