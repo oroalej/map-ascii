@@ -8,6 +8,7 @@ import type { StreetFixture } from '../life/fixtures';
 import type { SignalOffsets } from '../life/signals';
 import type { VisibleAgent } from '../life/simulate';
 import { gustUniforms } from '../life/gusts';
+import { moonShown } from '../life/moon';
 import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
@@ -65,6 +66,8 @@ export type DrawingFrame = PickGrid & {
   sun: Sun | null;
   daylight: number;
   moon: number;
+  /** How bright each class's roofs are (`awakeRoofs`); without it, as they are with all awake. */
+  awake?: Float32Array | undefined;
   /** Which trees the city has (species.ts). */
   species: CityTrees;
   time: number;
@@ -107,6 +110,7 @@ export function drawingUniforms(targets: CellTargets, frame: DrawingFrame) {
     u_perMeter: 1 / frame.metersPerPx,
     u_focus: frame.focused,
     u_accent: frame.theme.uniforms.accent,
+    u_moonlight: moonShown(frame.moon, frame.daylight),
   };
 }
 

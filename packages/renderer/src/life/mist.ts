@@ -1,46 +1,124 @@
 /**
- * The dawn's mist on the water (SPEC.md §4 "Dawn mist") in the map's own characters: long banks that
- * lie in rows, with lanes of open water between them, thick in the middle, thin and curled at their
- * rims; and what the visitor's cursor has cleared of them (wildlife/mist-trail.ts). The banks are
- * laid out in meters and drift with the sky's mist (sky.ts `MIST`), but the characters stay on their
- * place on the ground, which a bank that goes by only thickens and thins. `mistGlsl` is the ground
- * shader's twin of these functions.
+ * The dawn's mist on the water and its fog over the fields (SPEC.md §4 "Dawn mist") in the map's own
+ * characters: long banks that lie in rows, with lanes of open water or ground between them, thick in
+ * the middle, thin and curled at their rims; and what the visitor's cursor has cleared of them
+ * (wildlife/mist-trail.ts). The banks are laid out in meters and drift with the sky's (sky.ts `MIST`
+ * and `FOG`), but the characters stay on their place on the ground, which a bank that goes by only
+ * thickens and thins. `mistGlsl` is the shaders' twin of these functions, for one of the two.
  */
 import { utilitySeed } from '@atlas/shared';
 import { cellHash } from '../glyphs/select';
 import { ramp, SKY, skyNoise, type Meters } from './sky';
 
 const cells = (meters: number) => Math.round(SKY.wrap / meters);
+/** How the banks of one of the two lie. */
+type Banks = {
+  /** Lattice cells in the sky's wrap: the banks, the wisps that fray them, their folds. */
+  banks: number;
+  wisps: number;
+  folds: number;
+  /** How much of the thickness is the bank's; the rest is the wisps'. */
+  share: number;
+  /** How many times longer than wide they lie: whole, or they would jump at the sky's wrap. */
+  flat: number;
+  /** What the noise has to reach for any, with none of it and with all; below `last` it goes sooner. */
+  edge: readonly [number, number];
+  last: number;
+  /** From a bank's rim to its middle, in the same noise. */
+  depth: number;
+  /** How far from a bank neither luck nor a pile brings any. */
+  near: number;
+  /** Folds show from this thick on, or a large bank would be an even plate. */
+  heart: number;
+  /** How far luck thickens or thins a stroke, and the share of a rim's characters that curl. */
+  luck: number;
+  curls: number;
+  /** The share of its color that the thinnest has. */
+  thin: number;
+  /** How much more the noise has to reach on ground with nothing low around it. */
+  low: number;
+  bank: number;
+  wisp: number;
+  fold: number;
+};
 export const BANKS = {
-  /** Lattice cells in the sky's wrap: banks some 40 m long, the wisps that fray them, their folds. */
+  /** Some 40 m long, on the water: a fifth of it is hidden at 0.25, and two thirds at 0.75. */
   banks: cells(38),
   wisps: cells(12),
   folds: cells(9),
-  /** How much of the thickness is the bank's; the rest is the wisps'. */
   share: 0.62,
-  /** How many times longer than wide they lie: whole, or they would jump at the sky's wrap. */
   flat: 4,
-  /**
-   * What the noise has to reach for mist, with none of it and with all: a fifth of the water is
-   * hidden at 0.25, and two thirds at 0.75. Below `last` it goes sooner, down to nothing.
-   */
   edge: [0.725, 0.325],
   last: 0.2,
-  /** From a bank's rim to its middle, in the same noise. */
   depth: 0.2,
-  /** How far from a bank neither luck nor a pile brings any mist. */
   near: -0.3,
-  /** Folds show from this thick on, or a large bank would be an even plate. */
   heart: 0.45,
-  /** How far luck thickens or thins a stroke, and the share of a rim's characters that curl. */
   luck: 0.3,
   curls: 0.65,
+  thin: 0.62,
+  low: 0,
   /** How thick it is where it spills over the shore, and where that is more than a trace. */
   spill: [0.4, 0.75],
   bank: utilitySeed('mist:bank'),
   wisp: utilitySeed('mist:wisp'),
   fold: utilitySeed('mist:fold'),
+} as const satisfies Banks & { spill: readonly [number, number] };
+
+/** The fields' (drawings/fog.ts). */
+export const FOG_BANKS = {
+  /** Some 150 m long: a third of the fields is in it at 0.25, and nine tenths at 0.75. */
+  banks: cells(150),
+  wisps: cells(36),
+  folds: cells(16),
+  share: 0.5,
+  flat: 2,
+  edge: [0.7, 0.2],
+  last: 0.2,
+  /** Deep, so that it thickens slowly: an even plate would be a lid on the fields. */
+  depth: 0.36,
+  near: -0.3,
+  heart: 0.45,
+  luck: 0.55,
+  curls: 0.65,
+  /** Never darker than the crops it covers. */
+  thin: 0.75,
+  low: 0.5,
+  bank: utilitySeed('fog:bank'),
+  wisp: utilitySeed('fog:wisp'),
+  fold: utilitySeed('fog:fold'),
+} as const satisfies Banks;
+
+/**
+ * Low ground, where fog gathers: fields and water, and what is open between and beside them. The
+ * map has no heights as fine as that, so it is told by how many of eight places round it are a field
+ * or water: `enough` make it as low as can be. `LOW_RING` is where they are, in reaches.
+ */
+export const LOW = {
+  /** How far away they are, m, and at most, in characters: past the screen's edge little is known. */
+  reach: 22,
+  most: 14,
+  enough: 5,
 } as const;
+export const LOW_RING = Array.from({ length: 8 }, (_, i): Meters => {
+  const turn = (i * Math.PI) / 4 + 0.4,
+    far = i % 2 ? 1 : 0.5;
+  return [Math.cos(turn) * far, Math.sin(turn) * far];
+});
+
+/**
+ * From afar: how much ground a character covers, m, while the wisps, which would be specks there,
+ * give way to the banks, up to `share`; and while there is less and less of it, down to none.
+ */
+const FROM_AFAR = { wisps: [4, 12], share: 0.8, thins: [9, 14] } as const;
+/** The fog where a character covers so many `meters`: how it lies, what is left, and its reach, m. */
+export const fogFrom = (meters: number) => ({
+  lay: {
+    ...FOG_BANKS,
+    share: mix(FOG_BANKS.share, FROM_AFAR.share, ramp(meters, ...FROM_AFAR.wisps)),
+  },
+  left: 1 - ramp(meters, ...FROM_AFAR.thins),
+  reach: Math.min(LOW.reach, LOW.most * meters),
+});
 
 /** Its characters from thin to thick, and up to how thick each one is; then the last. */
 const RAMP = [
@@ -88,25 +166,31 @@ const smooth = (a: number, b: number, v: number) => {
 /** The color of it at its thickest by night and by day: cool, but neither a kerb nor the water. */
 const NIGHT = [0.5, 0.55, 0.62],
   DAY = [0.7, 0.75, 0.8];
-/** The share of that which the thinnest has, and how thick it still gets lighter, beside a way. */
-const THIN = 0.62;
+/** How thick it still gets lighter, beside a way. */
 const PILED = 1.4;
 export const mistInk = (daylight: number): number[] =>
   NIGHT.map((night, i) => mix(night, DAY[i]!, daylight));
 
-const lying = (meters: Meters, offset: Meters): Meters => [
+const lying = (meters: Meters, offset: Meters, { flat }: Banks): Meters => [
   meters[0] - offset[0],
-  (meters[1] - offset[1]) * BANKS.flat,
+  (meters[1] - offset[1]) * flat,
 ];
-/** How thick the mist lies at a place, `offset` along its way: none from 0 down, 1 amid a bank. */
-export function mistAt(meters: Meters, offset: Meters, amount: number): number {
-  const at = lying(meters, offset);
-  const { share, edge, last, depth } = BANKS;
-  const noise = mix(
-    skyNoise(at, BANKS.wisps, BANKS.wisp),
-    skyNoise(at, BANKS.banks, BANKS.bank),
-    share,
-  );
+/**
+ * How thick the mist lies at a place, `offset` along its way: none from 0 down, 1 amid a bank. `low`
+ * is how much of what is around it is low, 0-1 (`LOW_RING`).
+ */
+export function mistAt(
+  meters: Meters,
+  offset: Meters,
+  amount: number,
+  lay: Banks = BANKS,
+  low = 1,
+): number {
+  const at = lying(meters, offset, lay);
+  const { share, edge, last, depth } = lay;
+  const noise =
+    mix(skyNoise(at, lay.wisps, lay.wisp), skyNoise(at, lay.banks, lay.bank), share) +
+    lay.low * (low - 1);
   return (noise - mix(...edge, amount) - last * Math.max(0, 1 - amount / last)) / depth;
 }
 
@@ -162,32 +246,38 @@ export function mistPart(
     meters: Meters;
     step: Meters;
   },
-  mist: { amount: number; offset?: Meters; trail?: readonly TrailPoint[] },
+  mist: {
+    amount: number;
+    offset?: Meters;
+    trail?: readonly TrailPoint[];
+    lay?: Banks;
+    low?: number;
+  },
 ): { glyph: string; thick: number } | null {
   const { site, meters, step } = place;
-  const { amount, offset = [0, 0], trail = [] } = mist;
-  const lies = amount > 0 ? mistAt(meters, offset, amount) : -1;
+  const { amount, offset = [0, 0], trail = [], lay = BANKS, low } = mist;
+  const lies = amount > 0 ? mistAt(meters, offset, amount, lay, low) : -1;
   // Neither luck nor a pile brings any so far off a bank.
-  if (lies < BANKS.near) return null;
-  const fold = ramp(skyNoise(lying(meters, offset), BANKS.folds, BANKS.fold), 0.15, 0.85);
+  if (lies < lay.near) return null;
+  const fold = ramp(skyNoise(lying(meters, offset, lay), lay.folds, lay.fold), 0.15, 0.85);
   const { open, pile, curl } = clearedAt(place.at, trail, place.box, fold);
   let thick = Math.min(lies, 1.1);
-  if (thick > BANKS.heart) thick = mix(BANKS.heart, thick, 0.1 + 1.1 * fold);
-  const held = smooth(BANKS.near, 0.1, thick);
+  if (thick > lay.heart) thick = mix(lay.heart, thick, 0.1 + 1.1 * fold);
+  const held = smooth(lay.near, 0.1, thick);
   // Neighbours in a row share their luck, so it lies in strokes.
   const piece = Math.floor((site[0] + (cellHash(site[1], 91) & 7)) / 5);
   const luck = dice(piece, site[1] + 4096),
     odd = dice(...site);
-  thick += TRAIL.pile * pile * held - TRAIL.blown * open + BANKS.luck * (luck - 0.5);
+  thick += TRAIL.pile * pile * held - TRAIL.blown * open + lay.luck * (luck - 0.5);
   if (thick <= 0) return null;
   let [x, y] = curl;
   const curled = held > 0.3 && (x !== 0 || y !== 0);
   if (!curled && thick < 0.4) {
     // A bank's own rim is where the next character has none; it curls the way the bank thins.
-    x = mistAt([meters[0] + step[0], meters[1]], offset, amount) - lies;
-    y = mistAt([meters[0], meters[1] + step[1]], offset, amount) - lies;
+    x = mistAt([meters[0] + step[0], meters[1]], offset, amount, lay, low) - lies;
+    y = mistAt([meters[0], meters[1] + step[1]], offset, amount, lay, low) - lies;
   }
-  if (curled || (thick < Math.max(Math.abs(x), Math.abs(y)) && odd < BANKS.curls)) {
+  if (curled || (thick < Math.max(Math.abs(x), Math.abs(y)) && odd < lay.curls)) {
     if (Math.abs(x) >= Math.abs(y)) return { glyph: x > 0 ? '(' : ')', thick };
     return { glyph: y > 0 ? (odd < 0.12 ? ',' : '.') : odd < 0.12 ? '"' : "'", thick };
   }
@@ -196,19 +286,24 @@ export function mistPart(
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
-/** Needs `drawingGlsl`, `cellHashGlsl` and `skyNoiseGlsl` before it, and to go through `letters`. */
-export const mistGlsl = /* glsl */ `
+/**
+ * How one of the two lies: one to a shader. Needs `drawingGlsl`, `cellHashGlsl` and `skyNoiseGlsl`
+ * before it, and to go through `letters`.
+ */
+export const mistGlsl = (lay: Banks) => /* glsl */ `
 uniform float u_mist;          // 0-1: the dawn's, and how far it has drifted, m
 uniform vec2 u_mistOffset;
 uniform vec3 u_mistInk;
 uniform int u_trailCount;      // the way the visitor's cursor cleared (life/mist.ts \`TrailPoint\`)
 uniform vec4 u_trail[${TRAIL.most}];
-vec2 lying(vec2 meters) { return (meters - u_mistOffset) * vec2(1.0, ${float(BANKS.flat)}); }
+// How low it is here, 0-1, and how much of the thickness is the banks'.
+float low = 1.0, share = ${lay.share};
+vec2 lying(vec2 meters) { return (meters - u_mistOffset) * vec2(1.0, ${float(lay.flat)}); }
 // How thick it lies at a place: none from 0 down, 1 amid a bank.
 float mistAt(vec2 meters) {
   vec2 at = lying(meters);
-  float noise = mix(skyNoise(at, ${BANKS.wisps}, ${BANKS.wisp}u), skyNoise(at, ${BANKS.banks}, ${BANKS.bank}u), ${BANKS.share});
-  return (noise - mix(${BANKS.edge.join(', ')}, u_mist) - ${BANKS.last} * max(0.0, 1.0 - u_mist / ${BANKS.last})) / ${BANKS.depth};
+  float noise = mix(skyNoise(at, ${lay.wisps}, ${lay.wisp}u), skyNoise(at, ${lay.banks}, ${lay.bank}u), share) + ${float(lay.low)} * (low - 1.0);
+  return (noise - mix(${lay.edge.join(', ')}, u_mist) - ${lay.last} * max(0.0, 1.0 - u_mist / ${lay.last})) / ${lay.depth};
 }
 // How far the way is open here, how high the mist is piled beside it, and in zw where that curls.
 vec4 clearedAt(vec2 at, float wisp) {
@@ -235,21 +330,21 @@ vec4 clearedAt(vec2 at, float wisp) {
 }
 // How thick it is over this character, once \`mistPart\` has found any, and its color there.
 float misted = 0.0;
-vec3 mistInk() { return u_mistInk * mix(${THIN}, 1.0, min(misted, ${PILED})); }
+vec3 mistInk() { return u_mistInk * mix(${lay.thin}, 1.0, min(misted, ${PILED})); }
 // Which character of the mist lies over a place, or -1.
 int mistPart(ivec2 site, vec2 at, vec2 meters) {
   float lies = u_mist > 0.0 ? mistAt(meters) : -1.0;
-  if (lies < ${BANKS.near}) return -1;
-  float fold = clamp((skyNoise(lying(meters), ${BANKS.folds}, ${BANKS.fold}u) - 0.15) / 0.7, 0.0, 1.0);
+  if (lies < ${lay.near}) return -1;
+  float fold = clamp((skyNoise(lying(meters), ${lay.folds}, ${lay.fold}u) - 0.15) / 0.7, 0.0, 1.0);
   vec4 way = clearedAt(at, fold);
   float thick = min(lies, 1.1);
-  if (thick > ${BANKS.heart}) thick = mix(${BANKS.heart}, thick, 0.1 + 1.1 * fold);
-  float held = smoothstep(${BANKS.near}, 0.1, thick);
+  if (thick > ${lay.heart}) thick = mix(${lay.heart}, thick, 0.1 + 1.1 * fold);
+  float held = smoothstep(${lay.near}, 0.1, thick);
   // Neighbours in a row share their luck, so it lies in strokes.
   int piece = (site.x + int(cellHash(ivec2(site.y, 91)) & 7u)) / 5;
   float luck = float(cellHash(ivec2(piece, site.y + 4096)) & 1023u) / 1023.0;
   float odd = float(cellHash(site) & 1023u) / 1023.0;
-  thick += ${TRAIL.pile} * way.y * held - ${TRAIL.blown} * way.x + ${BANKS.luck} * (luck - 0.5);
+  thick += ${TRAIL.pile} * way.y * held - ${TRAIL.blown} * way.x + ${lay.luck} * (luck - 0.5);
   if (thick <= 0.0) return -1;
   misted = thick;
   vec2 lean = way.zw;
@@ -260,7 +355,7 @@ int mistPart(ivec2 site, vec2 at, vec2 meters) {
     lean = vec2(mistAt(meters + vec2(next.x, 0.0)), mistAt(meters + vec2(0.0, next.y))) - lies;
   }
   vec2 side = abs(lean);
-  if (curled || (thick < max(side.x, side.y) && odd < ${BANKS.curls}))
+  if (curled || (thick < max(side.x, side.y) && odd < ${lay.curls}))
     return side.x >= side.y ? (lean.x > 0.0 ? '(' : ')') : lean.y > 0.0 ? (odd < 0.12 ? ',' : '.') : odd < 0.12 ? '"' : ''';
   return ${RAMP.map(([glyph, most]) => `thick < ${most} ? '${glyph}' : `).join('')}'${THICKEST}';
 }

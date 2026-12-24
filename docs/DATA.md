@@ -209,7 +209,7 @@ City {                           // cities/<slug>/city.json
       stagger?: { days: number; offSeason: number; source: string };
       source: string; notes?: string;
     }[] }; // canonical real MM-DD, unique starts, at least two; February 29 skipped outside leap years
-    // Dawn mist (SPEC.md §4 "Dawn mist"): twelve densities in 0–1, January first.
+    // Dawn mist and the fields' fog (SPEC.md §4 "Dawn mist"): twelve densities in 0–1, January first.
     mist?: { months: number[]; source: string };
     // Showers on a live wind (SPEC.md §4 "Showers"): days with rain in each month as the source
     // counts them, January first. Without it, it rains only in a storm.
@@ -269,7 +269,9 @@ City {                           // cities/<slug>/city.json
     };
     // Share of a building's cells lit as windows through the night, per kind of building. Without
     // it, every building keeps 0.12. Curves are [hour, share]; `building` with a daytime `kind`, and
-    // schools, are `daytime`. Renderer-only, no tile rebuild.
+    // schools, are `daytime`. The walls drawn from close up show four times the share. A room keeps
+    // its place in the order they go dark in, so a falling curve puts them out one by one.
+    // Renderer-only, no tile rebuild.
     windows?: {
       home: [number, number][]; daytime: [number, number][]; market: [number, number][];
       worship: [number, number][]; hospital: [number, number][]; station: [number, number][];

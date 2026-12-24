@@ -93,11 +93,16 @@ it('follows the hours of the evening, the rain and the wind', () => {
     expect(at(hour)).toBeGreaterThan(0);
     expect(at(hour)).toBeLessThan(0.5);
   }
-  for (const hour of [2, 5, 12, 17.9]) expect(at(hour)).toBe(0);
+  for (const hour of [2, 5, 12, 17.7]) expect(at(hour)).toBe(0);
+  // The menu's 18:00.
+  expect(at(18)).toBeCloseTo(0.5);
   expect(at(20, { night: 0.4 })).toBe(0);
   expect(at(20, { rain: 1 })).toBe(0);
+  const wet = at(20, { rain: 0.5 });
+  expect(wet).toBeGreaterThan(0.3);
+  expect(wet).toBeLessThan(0.7);
   expect(at(20, { wind: 0.25 })).toBe(1);
-  const gusty = at(20, { wind: 1 });
+  const gusty = at(20, { wind: 1.4 });
   expect(gusty).toBeGreaterThan(0.1);
   expect(gusty).toBeLessThan(0.5);
 });
@@ -106,7 +111,7 @@ it('blinks nearly in step, with a stray one between two beats at most', () => {
   const counts = lit(film(settled(), 6, 36));
   const most = Math.max(...counts);
   expect(most).toBeGreaterThanOrEqual(6);
-  expect(most).toBeLessThanOrEqual(20);
+  expect(most).toBeLessThanOrEqual(26);
   const few = counts.filter((count) => count <= 1).length / counts.length;
   expect(few).toBeGreaterThan(0.35);
   expect(few).toBeLessThan(0.65);
@@ -168,7 +173,7 @@ it('comes one by one, and goes so when the hour or a lamp says so', () => {
   expect(flies.idle(1, 17)).toBe(true);
 });
 
-it('has no more than six trees in view, which stay the same as the map moves', () => {
+it('has no more than twelve trees in view, which stay the same as the map moves', () => {
   const flies = new Fireflies();
   const tiles = [BANK];
   const trees = fireflyTrees(tiles, []).map(({ at }) => at);
@@ -179,16 +184,16 @@ it('has no more than six trees in view, which stay the same as the map moves', (
     return over.map(({ at }) => at[0]);
   };
   const first = see(0);
-  expect(first).toHaveLength(6);
+  expect(first).toHaveLength(12);
   const moved = see(0.002);
-  expect(moved).toHaveLength(6);
+  expect(moved).toHaveLength(12);
   const [gone, still] = [first.filter((lng) => lng < west + 0.0018), first.filter((lng) => lng > west + 0.002)]; // prettier-ignore
   expect(gone.length * still.length).toBeGreaterThan(0);
   for (const lng of still) expect(moved).toContain(lng);
   for (const lng of gone) expect(moved).not.toContain(lng);
   // From further out they are not drawn.
   expect(see(0, 17.4)).toEqual([]);
-  expect(see(0, 17.5)).toHaveLength(6);
+  expect(see(0, 17.5)).toHaveLength(12);
 });
 
 /** Everyone's distance from the trunk, m. */

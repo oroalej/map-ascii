@@ -113,7 +113,7 @@ void main() {
     ink *= 1.0 - texelFetch(u_letters, drop + at - boxOf(at) * box, 0).r;
   }
   // As lit as the ground under its middle.
-  vec3 color = relit(texelFetch(u_movers, v_on.xy + cell, 0).rgb, litAt(under));
+  vec3 color = flashed(relit(texelFetch(u_movers, v_on.xy + cell, 0).rgb, litAt(under)));
   vec2 on = screen + u_labelShift, label = labelInk(on);
   if (label.y > 0.0) {
     color *= ${float(LABEL_BOX.dim)};

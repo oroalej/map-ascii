@@ -116,7 +116,7 @@ import {
 import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } from './banks';
 import { tileMarks } from './tile-marks';
 import { plantedSeed } from './groves';
-import { shoreTrees, type Shore } from './shore-trees';
+import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
 import { crownTree, packTrees, type TreeRecord } from './tree-records';
 import {
   hashString,
@@ -847,6 +847,19 @@ const standing = (features: readonly TileFeature[]) =>
     )
     .map(({ rings }) => rings);
 
+/** Where it is quiet in a tile (raster/shore-trees.ts). */
+const quietIn = (features: readonly TileFeature[], unitMeters: number) =>
+  quietPlaces(
+    standing(features)
+      .map(([outer]) => ringCentroid(outer!))
+      .filter(({ x, y }) => x >= 0 && y >= 0 && x < EXTENT && y < EXTENT),
+    features.flatMap(({ feature: { type, properties: p }, rings }) =>
+      type === 2 && String(p.class).startsWith('road_') && p.region !== true ? rings : [],
+    ),
+    unitMeters,
+    EXTENT,
+  );
+
 /**
  * A tile's streets, by feature: all of them at once, as each is drawn by how it meets the others.
  * The region's are apart, as they are drawn under the city's.
@@ -1313,7 +1326,10 @@ export function buildTileGeometry(
         feature.type !== 1 &&
         feature.properties.kind !== POOL_KIND
       )
-        for (const line of rings) shores.push({ line, half: feature.type === 2 ? width / 2 : 0 });
+        for (const line of rings)
+          shores.push(
+            feature.type === 2 ? { line, half: width / 2 } : { line, half: 0, area: rings },
+          );
 
       if (!isRegion && feature.properties.detail_route) {
         if (vendorRestricted) life.restrictVendors(id);
@@ -2075,7 +2091,10 @@ export function buildTileGeometry(
     ...(walls.length ? { walls: Int16Array.from(walls) } : {}),
   };
   const marks = tileMarks(own);
-  const byWater = finest && shoreTrees(trees, groves, shores, unitMeters!, EXTENT);
+  const byWater =
+    finest &&
+    shores.length > 0 &&
+    shoreTrees(trees, groves, shores, quietIn(features, unitMeters!), unitMeters!, EXTENT);
   const banks =
     tile && unitMeters && ribbons && rivers.length
       ? riverBanks(rivers, riverLines, tile, unitMeters)

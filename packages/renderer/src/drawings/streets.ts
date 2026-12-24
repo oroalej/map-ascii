@@ -71,9 +71,13 @@ made[0] = Ground.earth;
 
 const { texels, places } = stampSheet();
 const stampVertex = markVertex(places[0].length / 3);
-/** What both programs read: the streets' strips, and how far the streetlights are on. */
-function shared({ texture }: RoadTarget, targets: CellTargets, frame: DrawingFrame) {
-  const { view, lighting, daylight, weather } = frame;
+/** What `placeGlsl` asks for: the streets' strips, and how far the streetlights are on. */
+export function placeUniforms(
+  { texture }: Pick<RoadTarget, 'texture'>,
+  targets: CellTargets,
+  frame: DrawingFrame,
+) {
+  const { view, lighting, daylight } = frame;
   return {
     ...drawingUniforms(targets, frame),
     u_made: made,
@@ -82,7 +86,6 @@ function shared({ texture }: RoadTarget, targets: CellTargets, frame: DrawingFra
     u_road: texture,
     u_outside: (ROAD_LOOK.outside * view.dpr) / SCENE,
     u_scale: (ROAD_LOOK.scale * view.dpr) / SCENE,
-    ...floodUniforms(weather.flood),
   };
 }
 
@@ -259,7 +262,8 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
   setChangedUniforms(
     program,
     {
-      ...shared(programs.roads, targets, frame),
+      ...placeUniforms(programs.roads, targets, frame),
+      ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
       u_stamps: held(gl, programs).stamps,
       u_slots: slots,
@@ -289,7 +293,8 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   setChangedUniforms(
     ground,
     {
-      ...shared(programs.roads, targets, frame),
+      ...placeUniforms(programs.roads, targets, frame),
+      ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
       u_fixtures: targets.fixtureTex,
       u_rain: weather.rain,

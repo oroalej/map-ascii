@@ -13,6 +13,7 @@ import { carryOf } from './carry';
 import { Crews } from './crews';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
+import { Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
 import { Vendors } from './vendors';
 import { Walkers } from './walkers';
@@ -227,6 +228,7 @@ export function startSoundscape(
   const flasher = new Flasher();
   const vendors = new Vendors();
   const crews = new Crews();
+  const thunder = new Thunder();
   const bats = new Bats();
   const swarms = new Swarms();
   const frogs = new Frogs();
@@ -323,6 +325,17 @@ export function startSoundscape(
     for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
       say(sound, level, who);
     crews.step(s, now / 1000).forEach(cry);
+    // Whoever looks away before it comes doesn't hear it later.
+    for (const { name, level, delay, rate, take } of thunder.step(s))
+      player.play(
+        name,
+        level,
+        delay,
+        rate,
+        take,
+        undefined,
+        player.answerOf(`strike ${s.strike!.id}`, true),
+      );
     bats.step(s, now / 1000).forEach(cry);
     // Made ahead of time, or a half of the first split would be heard late.
     if (s.swarms.length) player.prepare('flockRush', true);

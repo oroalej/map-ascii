@@ -194,6 +194,7 @@ const setup = () => {
       label: { atlasTex: 'label atlas', atlas: { columns: 16 } },
       labelColor: [1, 1, 1],
       weather: { rain: 0, wind: null },
+      moonlight: 0,
       fresh: true,
       font,
       ...more,
@@ -243,6 +244,23 @@ it('picks one texel a character off screen, then prints them on the canvas', () 
   expect(print.u_letters).toBe(programs.ascii!.letters!.ink);
 });
 
+it('gives the ground as much moonlight as there is, for the views from afar', () => {
+  const { pass } = setup();
+  for (const moonlight of [0, 0.5, 1]) {
+    pass(view(), 'Mono', { moonlight });
+    expect(uniforms().pick.u_moonlight).toBe(moonlight);
+  }
+});
+
+it('darkens the roofs of whoever sleeps, and none before it is known who does', () => {
+  const { pass } = setup();
+  pass(view());
+  expect(new Set(uniforms().pick.u_awake as Float32Array)).toEqual(new Set([1]));
+  const awake = new Float32Array(3);
+  pass(view(), 'Mono', { awake });
+  expect(uniforms().pick.u_awake).toBe(awake);
+});
+
 it('lets rain fall as characters that lean with the wind', () => {
   const { pass } = setup();
   const rainy = (dir: [number, number]) => {
@@ -272,8 +290,18 @@ it('lights the printed characters with the flashlight, and picks none anew for i
   });
 });
 
+it('prints what is thin with heavier characters in the light, and keeps every other', () => {
+  const [, count, codes] = /const int HEAVIER\[(\d+)\] = int\[\1\]\(([^)]+)\)/.exec(asciiFragment)!;
+  const heavier = codes!.split(', ').map((code) => LETTERS[Number(code)]!);
+  expect([Number(count), heavier.length]).toEqual([LETTERS.length, LETTERS.length]);
+  const lit = (letters: string) => [...letters].map((c) => heavier[LETTERS.indexOf(c)]).join('');
+  expect(lit(' .,:"')).toBe(':+v*w');
+  // The lines of streets and roofs, crowns, vehicles and people.
+  expect(lit('/\\|_-=#%&@o[]()~')).toBe('/\\|_-=#%&@o[]()~');
+});
+
 it('shows no grain in the light in a gap that a drawing leaves on purpose', () => {
-  expect(asciiFragment).toContain('(glyph & 127) == 0 && lit > 0.5 && peakOf(pick.rgb) > 0.0');
+  expect(asciiFragment).toContain('lit > 0.5 && peakOf(pick.rgb) > 0.0) glyph =');
   // They have those in black: beside bars, ties and alleys, between sheets, and in a crown's shade.
   const black = `glyph == ${LETTERS.indexOf(' ')} ? vec3(0.0) : `;
   expect(markFragment).toContain(`inked = ${black}ink;`);
@@ -282,6 +310,17 @@ it('shows no grain in the light in a gap that a drawing leaves on purpose', () =
   expect(/ink = .*;/.exec(after!)![0]).toBe(`ink = ${black}paint.rgb * light;`);
   const crown = inkTreeFragment.replace(/\/\/.*/g, '').trimEnd();
   expect(crown).toMatch(/if \(glyph == 0\) color = vec3\(0\.0\);\s*put\(glyph, color .*\);\s*\}$/);
+});
+
+it("prints the map and whoever moves over it in a storm's lightning alike", () => {
+  const { pass } = setup();
+  const printMoving = vi.fn();
+  pass(view(), 'Mono', { flash: 0.6, printMoving });
+  expect(uniforms().print).toMatchObject({ u_flash: 0.6 });
+  expect(printMoving).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
+    expect.objectContaining({ u_flash: 0.6 }),
+  );
 });
 
 it('dries the grass by the day of the year, where on the ground it lies', () => {

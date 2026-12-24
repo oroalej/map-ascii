@@ -114,6 +114,7 @@ const frameOf = (
     agents,
     theme: { uniforms: themeUniforms(themes.dark) } as ThemeResources,
     daylight: 1,
+    moon: 0,
     weather: { rain: 0, wind: null },
     focused: false,
     heldLife: new Set(),

@@ -45,6 +45,8 @@ export function asciiGrid(
 }
 
 const stuffs = new Int32Array(MAX_CLASSES);
+/** Every class's roofs with all of their light (`awake`). */
+export const ALL_UP = new Float32Array(MAX_CLASSES).fill(1);
 for (const [name, stuff] of Object.entries(STUFFS)) stuffs[classId(name)] = stuff;
 
 type Picks = { picks: WebGLTexture; framebuffer: WebGLFramebuffer };
@@ -117,9 +119,18 @@ export type AsciiFrame = {
   /** Whether the streets are drawn as lines (drawings/streets.ts), and left out of the ground. */
   lined: boolean;
   weather: Weather;
+  /** How much the moon lights the ground (life/moon.ts `moonShown`). */
+  moonlight: number;
+  /**
+   * How bright each class's roofs are (drawings/roofs.ts `awakeRoofs`), in a fresh frame once that has
+   * loaded; all alike with something in focus.
+   */
+  awake?: Float32Array | undefined;
   time: number;
   /** The visitor's flashlight, while it shines. */
   light?: Beam | undefined;
+  /** How bright a storm's lightning is, 0–1 (life/lightning.ts). */
+  flash: number;
   /** Whether the legend has anything in focus, and the color of what it has. */
   focused: boolean;
   accent: ArrayLike<number>;
@@ -239,6 +250,8 @@ export function asciiPass(
         u_focus: frame.focused,
         u_accent: frame.accent,
         u_lined: frame.lined,
+        u_moonlight: frame.moonlight,
+        u_awake: frame.awake ?? ALL_UP,
         u_stuff: stuffs,
         u_tone: ASCII.tone.flat(),
         u_tint: ASCII.tint.flat(),
@@ -302,6 +315,7 @@ export function asciiPass(
     u_rainColor: frame.rainColor,
     u_light: light ? [...light.at, light.reach, light.strength] : [0, 0, 1, 0],
     u_lightDay: light?.day ?? [1, 1, 1],
+    u_flash: frame.flash,
     u_dpr: dpr,
   };
   setChangedUniforms(print, given, programs.fullUniforms);

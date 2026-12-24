@@ -13,9 +13,9 @@ import type { LiveTouch, Pen } from './touches';
 
 export const FLASHLIGHT = {
   /** How far it reaches, m, and at least and at most, CSS px. */
-  reachM: 16,
-  least: 90,
-  most: 190,
+  reachM: 20,
+  least: 120,
+  most: 230,
   /** Between these zooms it comes on. */
   zoom: [FLASHLIGHT_ZOOM - 0.5, FLASHLIGHT_ZOOM],
   /** How far the hand is behind the mouse, and how long the light takes to go on or off, ms. */

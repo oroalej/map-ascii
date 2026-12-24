@@ -27,7 +27,7 @@ import { DRIES, strawGlsl } from '../../life/year';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
-import { drawingGlsl, letter } from '../drawings';
+import { drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { flagGlsl } from './flags';
@@ -55,7 +55,7 @@ export const Ground = {
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 /** From how much ground a character covers, m, a street is a band of them between no kerbs. */
-const BAND = FITS.kerbs;
+export const BAND = FITS.kerbs;
 
 /** How large the plates are that mud dries into, m. */
 const PLATE = 2.4;
@@ -92,10 +92,6 @@ ${cellHashGlsl}
 ${skyNoiseGlsl}${floodGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 `;
 
-/** A character in quotes is its number in the atlas. */
-const letters = (source: string) =>
-  source.replace(/'(.)'/g, (_, character: string) => `${letter(character)}`);
-
 const strokeGlsl = /* glsl */ `
 // The character a line draws in this box, or -1: off is how far (px) the box's middle is past the
 // line, along n across it. One to a row where it is steep, one to a column where it is flat, so it
@@ -115,8 +111,8 @@ int stroke(float off, vec2 n) {
 }
 `;
 
-/** What both read of the ground, and how they light what they draw. */
-const placeGlsl = /* glsl */ `${wetGlsl}
+/** What both, and the fog's (fog.ts), read of the ground, and how they light what they draw. */
+export const placeGlsl = /* glsl */ `
 uniform sampler2D u_road;      // the streets' strips (shaders/roads.ts)
 uniform sampler2D u_subAttr;
 uniform float u_outside;
@@ -137,7 +133,18 @@ int madeAt(vec2 at) {
   vec2 sub = (at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0);
   return made == ${Ground.yard} && texelFetch(u_subAttr, ivec2(sub), 0).r > 0.0 ? ${Ground.none} : made;
 }
-// How deep the water stands here, m, d px inside a street or outside: the ground is higher there.
+void look(vec2 at) {
+  seen = sceneAt(at, 1.5);
+  if (sparked(seen)) discard;
+  light = lightOf(seen.rgb);
+}
+// Quiet ground, which the moon lights too, and what stands out on it, in the light of the scene.
+vec3 quiet(vec3 ink, float gain) { return moonlit(ink * clamp(light * gain, 0.35, 1.2), light); }
+vec3 clear(vec3 ink) { return ink * clamp(0.35 + light * 1.8, 0.45, 1.1); }
+`;
+
+/** The water in the streets, over `placeGlsl`. */
+const floodedGlsl = /* glsl */ `${wetGlsl}// How deep the water stands here, m, d px inside a street or outside: the ground is higher there.
 // Rivers and fields have their own.
 float under = -1.0;            // how deep it would be on the street
 float floodOn(vec2 at, int made, float d) {
@@ -147,28 +154,11 @@ float floodOn(vec2 at, int made, float d) {
   float kerb = made == ${Ground.street} ? 0.0 : clamp(-d / min(0.6 * u_perMeter, ${SCENE - 0.5} * u_outside), 0.0, 1.0);
   return under - ${float(FLOOD.kerb)} * kerb;
 }
-void look(vec2 at) {
-  seen = sceneAt(at, 1.5);
-  if (sparked(seen)) discard;
-  light = lightOf(seen.rgb);
-}
-// Quiet ground, and what stands out on it, in the light of the scene.
-vec3 quiet(vec3 ink, float gain) { return ink * clamp(light * gain, 0.35, 1.2); }
-vec3 clear(vec3 ink) { return ink * clamp(0.35 + light * 1.8, 0.45, 1.1); }
 `;
 
-export const groundFragment = letters(
-  drawingGlsl +
-    placeGlsl +
-    /* glsl */ `
-uniform float u_time;
+/** What the cells show of the season and the harvest, over the ground and the fog. */
+export const hungGlsl = /* glsl */ `
 uniform sampler2D u_fixtures;  // what hangs over or lies on the ground (life/fixtures.ts)
-uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
-uniform float u_wet;
-uniform bool u_fish;
-uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
-uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${siltGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl}
 // The carnival and candles are drawn cell by cell, in their own colors; -1: none here.
 int hung(vec2 at) {
   vec4 fixture = texelFetch(u_fixtures, ivec2((at + u_shift) / u_cell), 0);
@@ -179,6 +169,21 @@ int hung(vec2 at) {
     part == ${Part.carnivalLight} ? '*' :
     part >= ${Part.carnivalRoof} && part <= ${Part.bumperMotion} ? '%' : -1;
 }
+`;
+
+export const groundFragment = letters(
+  drawingGlsl +
+    placeGlsl +
+    floodedGlsl +
+    hungGlsl +
+    /* glsl */ `
+uniform float u_time;
+uniform float u_rain;          // 0-1: how hard it rains, and how wet the streets are
+uniform float u_wet;
+uniform bool u_fish;
+uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
+uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
+${siltGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${puddleGlsl}${showerGlsl}${mistGlsl(BANKS)}
 // Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
@@ -441,7 +446,7 @@ void main() {
     // Asphalt is an even grain, so a street is a gray band; a lamp lights it up.
     float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps));
     glyph = dice < lit - 1.3 || dice > 1.02 - 0.2 * patchy ? ':' : ((at.x + at.y) & 1) == 0 ? '.' : dice < 0.06 ? ''' : ' ';
-    ink = mix(vec3(0.5, 0.55, 0.68), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy);
+    ink = moonlit(mix(vec3(0.5, 0.55, 0.68), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy), light);
   } else if (made == ${Ground.water}) {
     // Under a gust the waves crowd together, choppy and dark: a cat's paw.
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);
@@ -746,6 +751,7 @@ void main() {
 export const markFragment = letters(
   drawingGlsl +
     placeGlsl +
+    floodedGlsl +
     /* glsl */ `
 flat in ivec2 v_code;
 flat in vec4 v_ends;

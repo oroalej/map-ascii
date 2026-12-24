@@ -26,7 +26,7 @@ export const glow = (light: number): readonly [string, number] =>
   light < 0.34 ? ['.', 2] : light < 0.67 ? [':', 1] : ['*', 0];
 
 /** From where they show, how many trees have them at most in one view, and how near to it, m. */
-const VIEW = { zoom: 17.5, trees: 6, spare: 15 } as const;
+const VIEW = { zoom: 17.5, trees: 12, spare: 15 } as const;
 /**
  * Neighbors share them: so many patches of ground have some, each a tile of `level`, some 37 m
  * large, in at most so many of its trees. None is so near to a burning streetlight, m.
@@ -34,21 +34,23 @@ const VIEW = { zoom: 17.5, trees: 6, spare: 15 } as const;
 const TREES = { level: 20, share: 0.8, most: 3, lamp: 20 } as const;
 /** How many of them are out by the hour: none before the first and after the last of these. */
 const HOURS = [
-  [18, 0],
-  [18.5, 1],
+  [17.75, 0],
+  [18.25, 1],
   [23, 1],
   [24, 0.4],
   [25.5, 0.3],
   [26, 0],
 ] as const;
 /** The wind up to which all are out, and from which on only so many of them, 0-1, still are. */
-const CALM = { all: 0.7, few: 1.1, left: 0.1 } as const;
+const CALM = { all: 0.9, few: 1.4, left: 0.25 } as const;
+/** The same for the rain: a shower leaves some under the leaves, a downpour none. */
+const DRY = { few: 0.6, left: 0.4, none: 0.9 } as const;
 /** How long until all have come or gone, s, when the hour, the rain or a streetlight says so. */
 const COMES = 5;
 
 const SWARM = {
   /** How many a tree has, and what share of the characters they are over they take at most. */
-  count: [8, 20],
+  count: [12, 26],
   room: 0.55,
   /** How far out they are, in radii of the crown, and at least so many characters across and down. */
   reach: 1.25,
@@ -60,12 +62,12 @@ const SWARM = {
 const BEAT = {
   seconds: [1.5, 3],
   /** How long a flash is, and how far the last one is behind the first. */
-  lit: 0.42,
+  lit: 0.46,
   lag: 0.1,
   misses: 0.15,
   /** When the stray flash between two beats is, and how often there is one. */
   stray: [0.58, 0.93],
-  strays: 0.6,
+  strays: 0.85,
 } as const;
 /** How far from its bank a tree still shows in the water, m, and how much of that way into it. */
 const MIRROR = { bank: 16, deep: 0.5 } as const;
@@ -179,18 +181,19 @@ export function firefliesOut({
 }: Pick<FireflyScene, 'minutes' | 'night' | 'rain' | 'wind'>): number {
   const hour = minutes / 60 + (minutes < 12 * 60 ? 24 : 0);
   const next = HOURS.findIndex(([from]) => hour < from);
-  if (rain || night <= DUSK || next < 1) return 0;
+  if (rain >= DRY.none || night <= DUSK || next < 1) return 0;
   const [[from, few], [to, many]] = [HOURS[next - 1]!, HOURS[next]!];
   const calm = Math.max(0, Math.min(1, (CALM.few - wind) / (CALM.few - CALM.all)));
   return (
     between([few, many], (hour - from) / (to - from)) *
     Math.min(1, (night - DUSK) / 0.2) *
-    between([CALM.left, 1], calm)
+    between([CALM.left, 1], calm) *
+    between([1, DRY.left], Math.min(1, rain / DRY.few))
   );
 }
 
-/** What of a flash there is so far into it, 0-1: it comes and goes. */
-const flash = (t: number) => (t <= 0 || t >= 1 ? 0 : 1 - Math.abs(2 * t - 1));
+/** What of a flash there is so far into it, 0-1: it comes, stays a while and goes. */
+const flash = (t: number) => (t <= 0 || t >= 1 ? 0 : Math.min(1, 1.7 * (1 - Math.abs(2 * t - 1))));
 
 /** One of a tree's: where over it, how it strays, how far behind the beat, and how it takes fright. */
 function fly(seed: number, i: number) {

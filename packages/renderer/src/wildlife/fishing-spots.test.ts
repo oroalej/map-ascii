@@ -6,15 +6,15 @@ import { metersTo, placeAt } from './frog-testing';
 import { Rivers } from './river';
 import { Shore } from './shore';
 
-function on(river: ReturnType<typeof riverOn>) {
+function on(river: ReturnType<typeof riverOn>, level = 0) {
   const [rivers, shore] = [new Rivers(), new Shore()];
   rivers.update([river.tile]);
-  shore.update([river.tile]);
+  shore.update([river.tile], level);
   return { rivers, shore };
 }
 /** Whatever there is in the cells round `HERE`. */
-function spotsOn(river: ReturnType<typeof riverOn>): (Spot | null | undefined)[] {
-  const { rivers, shore } = on(river);
+function spotsOn(river: ReturnType<typeof riverOn>, level = 0): (Spot | null | undefined)[] {
+  const { rivers, shore } = on(river, level);
   const [x, y] = project(...placeAt(0, 0), SPOTS.zoom).map(Math.floor) as [number, number];
   return [-2, -1, 0, 1, 2].flatMap((row) =>
     [-2, -1, 0, 1, 2].map((col) => spotIn(x + col, y + row, rivers, shore)),
@@ -42,6 +42,35 @@ it('has places off the banks, clear of the middle, always the same ones', () => 
     }
   }
   expect(count).toBeGreaterThan(6);
+});
+
+it('keeps as far off the edge of a low river as off its banks, and goes along that', () => {
+  let count = 0;
+  let further = 0;
+  for (const degrees of [0, 37, 90, 200]) {
+    const river = riverOn({ degrees });
+    const { rivers, shore } = on(river, -1);
+    const drawn = river.landAt(-1);
+    for (const { at, way, side } of found(spotsOn(river, -1))) {
+      count++;
+      for (const place of [at, ...bankWay(at, side, 1, 30, rivers, shore)]) {
+        const [east, south] = metersTo(place);
+        // Straight at its bank.
+        const out = (off: number) =>
+          drawn(east + Math.sin(way) * side * off, south + Math.cos(way) * side * off);
+        let bank = 0;
+        while (out(bank) === 'water_river') bank += 0.25;
+        expect(out(bank)).toBe('river_bed');
+        expect(bank).toBeGreaterThan(SPOTS.close - 1.1);
+        expect(bank).toBeLessThan(SPOTS.off[1] + 0.5);
+        const turn = (degrees * Math.PI) / 180;
+        if (22 - Math.abs(east * Math.sin(turn) + south * Math.cos(turn)) > SPOTS.off[1] + 0.5)
+          further++;
+      }
+    }
+  }
+  expect(count).toBeGreaterThan(5);
+  expect(further).toBeGreaterThan(5);
 });
 
 it('leaves out narrow water and the ways under bridges', () => {

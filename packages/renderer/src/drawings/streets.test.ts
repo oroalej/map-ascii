@@ -377,6 +377,7 @@ const frame = (zoom: number, over: Partial<DrawingFrame> = {}) => {
     lighting: { u_lampShow: 1, u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] },
     weather: { rain: 0, wind: null },
     daylight: 1,
+    moon: 0,
     time: 0,
     ...over,
   } as unknown as DrawingFrame;
@@ -430,6 +431,15 @@ it('gives the ground the wind, the rain and what they leave behind', () => {
   const showered = given({ weather: { rain: 0, wind: null, bursts: [burst] } });
   expect(showered).toMatchObject({ u_showerCount: 1, u_soaked: [0.5, 0, 0, 0] });
   expect(showered.u_wet).toBeGreaterThan(0);
+});
+
+it('lights the ground by the moon, less by a half one, and never by day', () => {
+  const lit = (daylight: number, moon: number) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    drawStreets(gl, programs(), targets, frame(19, { daylight, moon }));
+    return vi.mocked(setChangedUniforms).mock.calls[0]![1].u_moonlight;
+  };
+  expect([lit(0, 0), lit(0, 0.5), lit(0, 1), lit(1, 1)]).toEqual([0, 0.5, 1, 0]);
 });
 
 it('dries the grass by the day of the year, and all of it is green without one', () => {
