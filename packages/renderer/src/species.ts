@@ -7,7 +7,7 @@
 import { MOST_TREE_SPECIES, TREE_LOOKS, type ClimateConfig, type TreeMix } from '@atlas/shared';
 import type { LngLatBounds } from './life/procession';
 import { EVERGREEN, TURN, turned, turnedGlsl, type KindNow, type YearNow } from './life/year';
-import { lngLatToTile } from './raster/tile-space';
+import { lngLatToTile, metersPerUnit, tileToLngLat } from './raster/tile-space';
 import { TREE_STRIDE } from './raster/tree-records';
 import type { TileId } from './tiles';
 
@@ -212,7 +212,14 @@ export function bloomsWithin(
  * The tree over a place: its seed, and, if it is of one of the city's kinds, how that stands. The
  * trees of a mapped wood have no records, so of those it only says whether the city names kinds.
  */
-export type TreeThere = { seed: number; named: boolean; kind?: TreeKind; now: KindNow };
+export type TreeThere = {
+  seed: number;
+  named: boolean;
+  kind?: TreeKind;
+  now: KindNow;
+  /** Its trunk, how far it reaches and how high it is, m, and whether it is a palm. */
+  stands?: { at: readonly [number, number]; radius: number; high: number; palm: boolean };
+};
 export function treeAt(
   tiles: readonly TreeTile[],
   [lng, lat]: readonly [number, number],
@@ -227,12 +234,18 @@ export function treeAt(
     for (let i = records.length - TREE_STRIDE; i >= 0 && !there; i -= TREE_STRIDE) {
       if (Math.hypot(records[i]! - x, records[i + 1]! - y) > 1.15 * records[i + 2]!) continue;
       const seed = records[i + 4]!;
-      const { kind } = treeLook(city, seed, records[i + 5]!);
+      const { look, kind } = treeLook(city, seed, records[i + 5]!);
       there = {
         seed,
         named: city.kinds.length > 0,
         kind: city.kinds[kind],
         now: treeNow(year, kind, seed),
+        stands: {
+          at: tileToLngLat(tile, { x: records[i]!, y: records[i + 1]! }),
+          radius: records[i + 2]! * metersPerUnit(tile),
+          high: records[i + 3]!,
+          palm: TREE_LOOKS[look] === 'palm',
+        },
       };
     }
   }
