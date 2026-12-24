@@ -16,6 +16,7 @@ import {
   trafficThrough,
 } from './testing/narrow-street';
 import { JUNCTION_X, TILE, town, worldOf } from './testing/road-repair';
+import { VEHICLES } from './vehicles';
 
 const DAY = 20_811;
 const hours = { from: 7, to: 17 };
@@ -295,6 +296,33 @@ describe('a crew that repairs a street', () => {
           expect(apart, `${agent.fieldLabel} at ${hour}`).toBeGreaterThan(2);
         }
       }
+    }
+  });
+
+  it('has the roller come and go past the flagger with room between them', () => {
+    const [long, wide] = [VEHICLES.roller.length / 2, VEHICLES.roller.width / 2];
+    for (const from of [6.97, 16.59]) {
+      const { step, everywhere, life } = crewAt(from);
+      let nearest = Infinity;
+      for (let i = 0; i < 500; i++) {
+        step(0.3, { minutes: from * 60 + (i * 0.3) / 60 });
+        const agents = everywhere(),
+          roller = agents.find(({ vehicle }) => vehicle);
+        if (!roller) continue;
+        const spot = (lng: number, lat: number) => lngLatToTile(TILE, lng, lat);
+        const middle = spot(roller.lng, roller.lat),
+          ahead = spot(...roller.ahead!);
+        const way = Math.atan2(ahead.y - middle.y, ahead.x - middle.x);
+        for (const { lng, lat } of labeled(agents, REPAIR_LABELS.flagger)) {
+          const at = spot(lng, lat);
+          const [x, y] = [(at.x - middle.x) / life.perMeter, (at.y - middle.y) / life.perMeter];
+          const [by, off] = [x * Math.cos(way) + y * Math.sin(way), y * Math.cos(way) - x * Math.sin(way)]; // prettier-ignore
+          const gap = Math.hypot(Math.max(0, Math.abs(by) - long), Math.max(0, Math.abs(off) - wide)); // prettier-ignore
+          nearest = Math.min(nearest, gap);
+        }
+      }
+      expect(nearest, `${from}`).toBeGreaterThan(0.6);
+      expect(nearest, `${from}`).toBeLessThan(9);
     }
   });
 

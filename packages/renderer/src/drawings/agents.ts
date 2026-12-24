@@ -1029,7 +1029,7 @@ function layOut(
     hand?: Worn,
     at?: VisibleAgent,
   ) => {
-    const { work, carries } = at ?? {};
+    const { work } = at ?? {};
     const { canopy, flap, pose, kind, wears } = look;
     if (!(flags & CellBit.boat)) casting = { height: FIGURE_HEIGHT_M[look.figure] };
     // An umbrella hardly open yet is still whoever carries it, and half open it is a small one.
@@ -1190,7 +1190,10 @@ function layOut(
     /** A character that way, px; whoever is a single one has one more for what they hold. */
     const one = 1 / Math.max(Math.abs(dx) / box[0], Math.abs(dy) / box[1]);
     const reach = work ? between(does, at, 1) / metersPerPx : 0;
-    const long = size > 2 ? one : Math.max((size && work ? 2 : work ? 1 : 1.6) * one, reach);
+    // From afar a jackhammer shakes less than one can see, so it does a little more.
+    const long =
+      (size > 2 ? one : Math.max((work ? 1.1 : 1.6) * one, reach)) +
+      (work === 'drill' && at >= 1 ? 0.2 * one : 0);
     // They move by themselves, whatever character of theirs they are next to.
     const put = (glyph: string, px: number, color: number, more = 0) => {
       const theirs = anchor;

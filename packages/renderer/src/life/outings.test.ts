@@ -277,7 +277,7 @@ describe('a neighbor with a bag', () => {
       for (const [i, { x, y, out, state }] of both.entries()) {
         const moves = !last[i] || dist(last[i], { x, y }) > 0.01;
         still[i] = moves || !out || state === 'there' ? 0 : still[i]! + 0.1;
-        most = Math.max(most, still[i]!);
+        most = Math.max(most, still[i]);
         last[i] = { x, y };
       }
       return both.every(({ out, state }) => !out && state !== 'going');

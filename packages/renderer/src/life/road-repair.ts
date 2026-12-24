@@ -107,6 +107,8 @@ export const REPAIR = {
   afar: 35,
   follows: 2.5,
   arc: 1.5,
+  /** It turns out of the street behind the next wall there, if that is so near, m. */
+  wall: 18,
   /** The roller: m/s at full speed, m/s² as it gets there and slows down, and s before it goes back. */
   rolls: 0.7,
   gathers: 0.45,
@@ -120,6 +122,8 @@ const PLACE = {
   cones: 3.6,
   cone: 0.4,
   flagger: 1.75,
+  /** The one at the end where the roller passes while it comes and goes. */
+  passes: 0.95,
   soil: 3.9,
   soilLength: 1.8,
   pit: 5,
@@ -245,6 +249,8 @@ class Crew {
   private age = 0;
   /** Where they come from. */
   private door: Spot = [0, 0];
+  /** How far across the next wall is where the roller turns out of the street, m. */
+  private behind = Infinity;
   private hands: Hand[] = [];
   /** How far whoever sets out the cones is on their `round`, and from where to where there are any. */
   private leg = 0;
@@ -283,8 +289,10 @@ class Crew {
   }
   /** How far along its way it is out of sight, beside the house. */
   private get yard() {
-    const { arc } = REPAIR;
-    return this.stand + (arc * Math.PI) / 2 + Math.max(1, this.door[1] - this.pit.lane - arc);
+    const { arc, wall } = REPAIR;
+    const { behind, door, pit } = this;
+    const far = behind < wall ? behind + VEHICLES.roller.length / 2 + 0.3 : door[1];
+    return this.stand + (arc * Math.PI) / 2 + Math.max(1, far - pit.lane - arc);
   }
   /** The way along the cones, and back onto the curb, a little further along if they take them away. */
   private get round(): readonly Spot[] {
@@ -310,6 +318,8 @@ class Crew {
   private house(): Spot {
     const { site, life, curb } = this;
     const middle: Spot = [PIT, curb];
+    const out = this.stand + REPAIR.arc;
+    this.behind = Infinity;
     const afar: Spot = [PIT - REPAIR.afar, curb + 0.8];
     let door = afar,
       nearest: number = REPAIR.house;
@@ -323,6 +333,8 @@ class Crew {
       });
       ring.forEach(([ax, ay], i) => {
         const [bx, by] = ring[(i + 1) % ring.length]!;
+        const wall = ay + ((out - ax) * (by - ay)) / (bx - ax);
+        if (ax < out !== bx < out && wall > curb) this.behind = Math.min(this.behind, wall);
         const [x, y] = [bx - ax, by - ay];
         const along = ((middle[0] - ax) * x + (middle[1] - ay) * y) / (x * x + y * y || 1);
         const share = Math.min(1, Math.max(0, along));
@@ -354,7 +366,7 @@ class Crew {
       !this.leg &&
       this.hands.some((hand, i) => i >= WHO.flaggers[0] && (hand.walks || !hand.task.work));
     if (part === 'closes') return [alone ? waits[0]! : cones, waits[1]!, waits[2]!];
-    const aside: Spot = [from - 0.8, curb + 0.4];
+    const aside: Spot = [from - 1.7, curb + 0.4];
     if (rains && part === 'works')
       return [-1.6, 1.6, 0].map((by, i) => ({
         // Whoever only looks on is out of the way there already.
@@ -370,7 +382,7 @@ class Crew {
         // Whoever takes the cones away comes by here.
         part === 'opens'
           ? { ...waits[2]!, at: [from + 0.6, waits[2]!.at[1]] }
-          : { at: [from - 1.15, lane - 0.4], faces: [1, 0.3], work: reach ? 'rake' : 'lean' },
+          : { at: [from - 1.75, lane - 0.4], faces: [1, 0.3], work: reach ? 'rake' : 'lean' },
       ];
     }
     const looks = (_: number, task: Task): Task => ({ ...task, work: 'lean' });
@@ -447,7 +459,7 @@ class Crew {
       if (part === 'comes' || (part === 'goes' && !placed)) tasks.push(this.onCurb(who));
       else
         tasks.push({
-          at: [by * (end - PLACE.flagger) + off(21), pit.lane + 0.3 + off(23)],
+          at: [by * (end - (i && part !== 'works' ? PLACE.passes : PLACE.flagger)) + off(21), pit.lane + 0.3 + off(23)], // prettier-ignore
           faces: [by, 0],
           // Whoever goes along the street waits at its start, and the others at its end.
           work: turn === -by ? 'go' : 'stop',
