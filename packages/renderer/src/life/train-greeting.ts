@@ -43,6 +43,8 @@ export const WAVING = {
   stands: [5.4, 7],
   clear: 4.8,
   beside: 3.3,
+  /** So much room they have there on every side, m. */
+  turns: 0.4,
   /** They come out within so many s, but in time, so fast, m/s, a child faster, and go home. */
   within: 5,
   early: 4,
@@ -92,6 +94,8 @@ type Waver = {
   from: number;
   until: number;
   patience: number;
+  /** For how long they have waved, s. */
+  waved: number;
   /** Follows the train, m in the tile: what `Outings` has them turn to. */
   eye: Point;
   go: () => OutingState;
@@ -242,7 +246,11 @@ export class TrainGreeting {
       const along = ((i % 2 ? 1 : -1) * Math.ceil(i / 2) + 0.5 * (own(i, 4) - 0.5)) * WAVING.beside,
         out = side * spread(WAVING.stands, own(i, 5));
       const to = { x: track.x + hx * along - hy * out, y: track.y + hy * along + hx * out };
-      if (!leadsTo(to) || nearTracks(life, to, WAVING.clear)) continue;
+      // With room to turn round, which there isn't right by a wall.
+      const roomy = [-WAVING.turns, WAVING.turns].every((x) =>
+        [-WAVING.turns, WAVING.turns].every((y) => leadsTo({ x: to.x + x, y: to.y + y })),
+      );
+      if (!roomy || nearTracks(life, to, WAVING.clear)) continue;
       const door = doors[Math.floor((people.length * Math.min(3, doors.length)) / wanted)]!;
       const child = own(i, 6) < WAVING.children;
       const pace = spread(WAVING.hurry, own(i, 7)) + (child ? WAVING.child : 0);
@@ -261,6 +269,7 @@ export class TrainGreeting {
         from: spread(WAVING.waves, (((i + here) % wanted) + own(i, 11)) / wanted),
         until: spread(WAVING.until, own(i, 10)),
         patience: spread(WAVING.patience, own(i, 12)),
+        waved: 0,
         go: () =>
           outings.send({
             ...{ life, seed: person, from: door },
@@ -298,8 +307,10 @@ export class TrainGreeting {
       const aside = !stop && beside?.out && sample(one.seed, glance, 2) < share;
       const { x, y } = aside ? beside : at;
       Object.assign(one.eye, { x, y });
-      const gone = last && far > one.until;
-      if (late || (gone && state === 'going')) outings.recall(one.how);
+      if (state === 'there' && stop === 1) one.waved += dt;
+      // Nor do they wave on and on at one that has stopped.
+      const gone = (last && far > one.until) || one.waved > one.patience / 3;
+      if (late || (gone && !stop)) outings.recall(one.how);
       else if (state === 'there' && (stop ? stop === 1 && gone : near < one.from))
         outings.onward(one.how);
     }

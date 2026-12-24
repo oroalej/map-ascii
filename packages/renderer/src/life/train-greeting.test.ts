@@ -135,6 +135,20 @@ describe('those who wave at a train', () => {
     }
   });
 
+  it('do not wave on and on at one that has stopped', () => {
+    const one = town();
+    const { m, waving, people } = one;
+    until(one, () => waving().length > 2);
+    m.speed = m.v = 0;
+    until(
+      one,
+      () => false,
+      24,
+      () => (m.v = 0),
+    );
+    expect([people.length > 2, waving().length]).toEqual([true, 0]);
+  });
+
   it('look at each other now and then while they wait, and else to where it comes from', () => {
     const one = town();
     const { m, people } = one;
