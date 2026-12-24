@@ -4,7 +4,9 @@
  * water, under the trees and whoever walks there. The city's pack says what it has and where; each
  * part (festive/) finds what it needs in a frame. Loaded with the first event or season.
  */
+import type { DialogueChoice } from '@atlas/shared';
 import type { DrawingFrame } from './drawings/frame';
+import { linesByTopic, tellBubbles, type ToldBubble } from './festive/bubbles';
 import { christmas } from './festive/christmas';
 import { fiesta } from './festive/fiesta';
 import { newYear } from './festive/new-year';
@@ -45,6 +47,8 @@ export class Festive {
   private frame: FestiveFrame | undefined;
   private on: readonly Festivity[] = [];
   private drawn = '';
+  private choices: readonly DialogueChoice[] | undefined;
+  private lines: ReturnType<typeof linesByTopic> | undefined;
   /** Which event, and which season. */
   private what: string | undefined;
 
@@ -111,6 +115,18 @@ export class Festive {
   get sounds(): FestiveSound[] {
     const { frame } = this;
     return frame ? this.parts.flatMap((part) => part.sounds?.(frame) ?? []) : [];
+  }
+
+  /** What is said, in the lines the pack has, and felt on the screen. */
+  bubbles(choices: readonly DialogueChoice[] | undefined): ToldBubble[] {
+    const { frame } = this;
+    if (!frame) return [];
+    if (this.choices !== choices || !this.lines) {
+      this.choices = choices;
+      this.lines = linesByTopic(choices);
+    }
+    const all = this.on.flatMap((part) => part.bubbles?.(frame) ?? []);
+    return tellBubbles(all, this.lines, frame.bounds);
   }
 
   get seen(): FestiveSeen[] {
