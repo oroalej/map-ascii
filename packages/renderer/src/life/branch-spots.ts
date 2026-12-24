@@ -33,8 +33,9 @@ export const SPOT = {
   firm: 0.6,
   /** So much of its length is out from under the crowns. */
   bare: 0.6,
-  /** Against the wind none gets further than so many m from under its crown. */
+  /** Against the wind none gets further than so many m from under its crown, and with it than so many. */
   upwind: 2,
+  flies: 8,
   /** How far beside the street it is laid, from the curb to its leaves, and how far on along it, m. */
   beside: [0.7, 1.4, 0.2, 2.2],
   on: [7, 8.5, 10, 6, 11.5, 13],
@@ -138,11 +139,12 @@ export function spotFor(tree: RoadTree, wind: Point, ground: SpotGround): Spot |
     // Rather by the curb, and out in the lane where crowns hang over that.
     for (const right of [near, (near + most) / 2, most, (near + least) / 2, least]) {
       const land = { ...beside(street, heading, 0, right), hx: twigs.x, hy: twigs.y };
-      // The wind that breaks it off carries it, and never lets it fly the other way.
-      if ((land.x - tree.at.x) * wind.x + (land.y - tree.at.y) * wind.y < 0) continue;
+      // It comes down beside the crown: only the wind carries it on from there, and never the other way.
+      const far = Math.hypot(land.x - tree.at.x, land.y - tree.at.y);
+      const blown = (land.x - tree.at.x) * wind.x + (land.y - tree.at.y) * wind.y;
+      if (blown < 0 || far - tree.radius > Math.min(length / 2 + blown, SPOT.flies)) continue;
       if (!ground.lies({ ...land, length, width: width * SPOT.firm }, false)) continue;
       // It cannot fall through the house the tree is behind.
-      const far = Math.hypot(land.x - tree.at.x, land.y - tree.at.y);
       const out = Math.min(1, tree.radius / far);
       const edge = {
         x: tree.at.x + out * (land.x - tree.at.x),

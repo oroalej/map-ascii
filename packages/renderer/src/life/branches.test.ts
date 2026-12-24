@@ -202,6 +202,24 @@ describe('where it lands', () => {
     expect(turned.land.hx).toBeGreaterThan(0);
   });
 
+  it('is beside its crown, but for as far as the wind carries it', () => {
+    let some = 0;
+    for (let turn = 0; turn < 16; turn++)
+      for (const room of [0, 3, 6, 10]) {
+        const wind = { x: Math.cos((turn * Math.PI) / 8), y: Math.sin((turn * Math.PI) / 8) };
+        const tree = one({ at: { x: 100, y: 208 }, radius: 4 });
+        const lies: SpotGround['lies'] = ({ x }, beside) => beside || Math.abs(x - 100) >= room;
+        const spot = spotFor(tree, wind, { ...free, lies });
+        if (!spot) continue;
+        some++;
+        const { x, y } = { x: spot.land.x - 100, y: spot.land.y - 208 };
+        const [far, blown] = [Math.hypot(x, y) - 4, x * wind.x + y * wind.y];
+        expect(blown).toBeGreaterThanOrEqual(0);
+        expect(far).toBeLessThanOrEqual(Math.min(spot.length / 2 + blown, SPOT.flies));
+      }
+    expect(some).toBeGreaterThan(20);
+  });
+
   it('is nowhere if there is no room, on the street or beside it', () => {
     expect(spotFor(one({ half: 2 }), north, free)).toBeUndefined();
     expect(spotFor(one(), north, { ...free, quiet: () => false })).toBeUndefined();
