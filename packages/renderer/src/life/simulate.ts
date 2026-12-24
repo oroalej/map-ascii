@@ -36,9 +36,10 @@ import { Voices } from './say';
 import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
 import { bornLane, homeLane, laneFlow, laneIndex, lanePatience, lanesWanted } from './lane-choice';
 import { Oncoming } from './oncoming';
+import { comesThrough, MAKE_WAY, MakeWay } from './make-way';
 import { OvertakingMoods } from './overtaking-moods';
 import { Passing, PASSING } from './passing';
-import { ServiceVehicles, type ServiceState } from './service-vehicles';
+import { SERVICE, ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import { Branches, type FallenBranch } from './branches';
 import { RescueBoat, type RescueLook } from './rescue-boat';
@@ -1570,7 +1571,7 @@ export class TileLife {
     Mover,
     { source: Mover; behind: number; feasible: boolean }
   >();
-  private readonly emergencyOffsets = new Map<Mover, number>();
+  readonly emergencyOffsets = new Map<Mover, number>();
   /** Accepted body headings include steering, so a yawed long nose cannot count as clear. */
   private emergencyPassFits(a: Mover, b: Mover) {
     const p = this.pose(a),
@@ -2540,7 +2541,7 @@ export class TileLife {
     return Math.max(minimum, Math.min(maximum, offset + m.roadShift));
   }
 
-  private roadShiftBounds(m: Mover, line = m.line): readonly [number, number] {
+  roadShiftBounds(m: Mover, line = m.line): readonly [number, number] {
     return this.laneBounds(VEHICLES[m.vehicle!].width, line);
   }
 
@@ -2644,6 +2645,8 @@ export class TileLife {
   /** Who gives way where two can't meet, and who overtakes on a street of one lane each way. */
   readonly oncoming = new Oncoming(this);
   readonly passing = new Passing(this);
+  /** How the traffic makes way for a siren (make-way.ts). */
+  readonly makeWay = new MakeWay(this);
   /** What drivers think of it (overtaking-moods.ts). */
   readonly overtakes = new OvertakingMoods();
 
@@ -3996,7 +3999,8 @@ export class TileLife {
       k = kinematicsOf(m.vehicle);
     const length = Math.max(spec.length, pedestrians.minimum);
     const range = pedestrianRange((m.v ?? m.speed) / this.perMeter, length, k);
-    const halfWidth = spec.width / 2 + PEDESTRIAN.corridorPad;
+    const halfWidth =
+      spec.width / 2 + (m.siren === 'on' ? -SERVICE.brushes : PEDESTRIAN.corridorPad);
     let fullRange = range;
     if (m.pedestrianHolds?.length) {
       const straight =
@@ -6322,7 +6326,7 @@ export class TileLife {
             (spec.length + spec.width) / 2,
         );
       }
-      if (isUrgent(m)) this.urgentCount++;
+      if (comesThrough(m)) this.urgentCount++;
       if (this.wading) this.replanForWater(m);
       this.prepareTurn(m, i);
       if (this.junctionIndex.hasLinked) this.prepareSignalRoute(m);
@@ -6345,7 +6349,10 @@ export class TileLife {
     if (this.urgentCount) {
       const mark = (source: Mover, index: number, behind: number) => {
         const m = movers[index]!;
-        if (m === source || isUrgent(m) || behind <= 0 || behind > EMERGENCY.yieldAheadM) return;
+        // Until the end of it is past, whoever pulled over stays there.
+        const past = (VEHICLES[m.vehicle!].length + VEHICLES[source.vehicle!].length) / 2;
+        if (m === source || isUrgent(m) || behind <= -past || behind > EMERGENCY.yieldAheadM)
+          return;
         // Aside is where the street is narrow: everyone goes on in line, and gets the turn at once.
         if (this.narrows?.ahead(source) || this.narrows?.ahead(m)) return;
         const old = this.emergencyYielders.get(m);
@@ -6367,8 +6374,8 @@ export class TileLife {
         for (let k = 0; k < group.length; k++) {
           const i = group[k]!,
             source = movers[i]!;
-          if (!isUrgent(source)) continue;
-          for (let n = k + 1; n < group.length; n++)
+          if (!comesThrough(source) || !this.makeWay.drives(source)) continue;
+          for (let n = 0; n < group.length; n++)
             mark(source, group[n]!, this.progress[group[n]!]! - this.progress[i]!);
           const code = source.routing?.plan?.exit;
           if (code === undefined || code < 0) continue;
@@ -6381,8 +6388,10 @@ export class TileLife {
             if (this.progress[j]! >= entry) mark(source, j, remaining + this.progress[j]! - entry);
         }
     }
+    this.makeWay.prepare();
     this.passing.prepare();
-    this.oncoming.prepare();
+    if (this.urgentCount) this.makeWay.without(() => this.oncoming.prepare());
+    else this.oncoming.prepare();
   }
 
   requestJunctions(
@@ -6535,6 +6544,7 @@ export class TileLife {
       !this.junctionTraffic.atLine(m, movement, this, this.junctionTable)
     )
       return false;
+    if (this.urgentCount && this.makeWay.waits(m, movement, this.junctionTable)) return false;
     return (
       this.junctionRoom >= VEHICLES[m.vehicle!].length + JUNCTION.gap &&
       !this.railCrossings.entryBlocked(
@@ -6575,7 +6585,10 @@ export class TileLife {
       movement,
       ready,
       inside,
-      atLine: this.junctionTraffic.atLine(m, movement, this, this.junctionTable),
+      // Beside a queue a siren is at the line as well.
+      atLine:
+        (isUrgent(m) && movement.ahead <= JUNCTION.atLine * this.perMeter) ||
+        this.junctionTraffic.atLine(m, movement, this, this.junctionTable),
       room: this.junctionRoom,
       traffic: this.junctionTraffic,
     };
@@ -7765,6 +7778,7 @@ export class TileLife {
       this.followLeaders[i] = -1;
       this.followTargets[i] = speeds[i]!;
       caps[i] = Infinity;
+      if (this.urgentCount) speeds[i] = Math.min(speeds[i]!, this.makeWay.pace(m) * pm);
       const yielding = this.urgentCount && this.emergencyYielders.get(m);
       if (yielding && yielding.feasible) {
         speeds[i] = Math.min(speeds[i]!, EMERGENCY.yieldMps * pm);
@@ -7856,6 +7870,7 @@ export class TileLife {
         headway = closes ? PASSING.headway : LANE.headway;
       } else {
         targetGap = Math.max(targetGap, this.passing.hangsBack(m, leader));
+        if (this.urgentCount) targetGap = Math.max(targetGap, this.makeWay.hangsBack(m, leader));
         if (
           m.kind === 'vehicle' &&
           (this.scenes.held(leader) ||
@@ -9049,7 +9064,10 @@ export class TileLife {
       const curbTarget =
         parking && parking.remaining < EMERGENCY.approachM && !parking.later
           ? parking.curb - (this.offsetOf(m) - (m.roadShift ?? 0))
-          : this.urgentCount && this.emergencyOffsets.has(m)
+          : // One that steers out round somebody gets past them first.
+            this.urgentCount &&
+              this.emergencyOffsets.has(m) &&
+              !(m.siren === 'on' && m.roadSteering !== undefined)
             ? this.emergencyOffsets.get(m)! - (this.offsetOf(m) - (m.roadShift ?? 0))
             : undefined;
       if (
@@ -9063,7 +9081,7 @@ export class TileLife {
           before,
           distance / this.perMeter,
           curbTarget - old,
-          ROAD_AVOID.restore * dt,
+          (isUrgent(m) ? MAKE_WAY.lateral : ROAD_AVOID.restore) * dt,
         );
         if (change) m.roadShift = old + change;
       } else if (
@@ -12483,7 +12501,6 @@ export class LifeWorld {
   private works?: StreetWorks;
   /** The crew that mends a line after a storm. */
   readonly repair = new LineRepair(this);
-  readonly fire = new FireCrew(this);
   setWorks(config: RuntimeStreetWorks | undefined) {
     this.works?.clear();
     this.works = config && new StreetWorks(config, this);
@@ -12698,6 +12715,19 @@ export class LifeWorld {
     puff: (life, m, aside) => life.cough(m, this.clock, aside),
     outings: this.outings,
     voices: this.voices,
+  });
+  /** Whoever comes to a house on fire. */
+  readonly fire: FireCrew = new FireCrew({
+    ...this.onFoot,
+    tiles: () => this.tiles.values(),
+    owns: (life, p) => this.owns(life, p),
+    service: this.service,
+    outings: this.outings,
+    voices: this.voices,
+    passers: (at, reach, most, moods) =>
+      this.tapPeople({ at }, reach, most, moods, {
+        eligible: ({ owner }) => !('sent' in owner && owner.sent),
+      }),
   });
   /** Whoever comes to a vendor the visitor asked to call. */
   private readonly buyers = new Buyers({
@@ -17563,7 +17593,6 @@ export class LifeWorld {
       this.withKites(result, zoom, weather, bounds, maxAgents);
       this.withWorks(result, zoom, bounds, owners);
       this.repair.show(result, zoom, bounds, maxAgents);
-      this.fire.show(result, zoom, bounds, maxAgents);
       this.branches.show(result, zoom, bounds, maxAgents);
       this.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
       const admitted = inspection?.finish(result) ?? result;
@@ -17609,7 +17638,6 @@ export class LifeWorld {
     this.withKites(result, zoom, weather, bounds, maxAgents);
     this.withWorks(result, zoom, bounds, owners);
     this.repair.show(result, zoom, bounds, maxAgents);
-    this.fire.show(result, zoom, bounds, maxAgents);
     this.branches.show(result, zoom, bounds, maxAgents);
     this.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
     const admitted = inspection?.finish(result, true) ?? result;

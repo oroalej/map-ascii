@@ -33,6 +33,8 @@ export type ServiceOrder = {
   seed: number;
   /** It comes with its siren on (`isUrgent`), until it is let go at a stop, called off, or leaves. */
   siren?: true;
+  /** Those of one `party` stop closer to each other than others do (`SERVICE.apart`). */
+  party?: string;
   /**
    * Where to stop next, asked when it comes in, after each stop, and again where it could not stop as
    * told. Without a place it drives on and is asked again a moment later; `done` has it leave. When
@@ -121,6 +123,13 @@ export const SERVICE = Object.freeze({
   pace: [4, 4.4],
   /** The same with its siren on, until it is so near its curb, m, that it has to be able to stop there. */
   urgent: { pace: [9, 10], until: 35 },
+  /**
+   * With its siren on it isn't stopped by who stands at the curb: only by those who are so far
+   * within its width, m. Others keep further off (`PEDESTRIAN.corridorPad`, life/config.ts).
+   */
+  brushes: 0.1,
+  /** And where somebody is right before a corner of it for so many s, it backs up to go round them. */
+  backs: 2.5,
   /** It looks for a way in every so many s, at so many streets each time, for so long at most. */
   entry: { every: 0.5, ways: 16, within: 30 },
   /** So far outside the view, m, nothing moves any more (`STEP_MARGIN_M`, life/simulate.ts). */
@@ -132,6 +141,8 @@ export const SERVICE = Object.freeze({
   /** How far from the place it was sent to it may stop, m, and what each of them counts, in m of way. */
   reach: 60,
   off: 25,
+  /** How far apart they stop, m, and those of one party. */
+  apart: { others: 25, party: 12 },
   /**
    * A curb in view (`curbInView`) is so far inside of it at least, m, and counts so much for each m
    * that it is from the middle. The first one is so far within the edge: from there it works its way in.
@@ -302,6 +313,12 @@ export class ServiceVehicles {
     );
   }
 
+  /** The curb it goes to, or stands at, once it knows. */
+  goalOf({ id }: ServiceRun): ServiceSpot | undefined {
+    const goal = this.jobs.get(id)?.goal;
+    return goal && spotOf(goal.street.life, goal.spot, 0);
+  }
+
   /** How far it still is to the curb it goes to, m along its way; none while it has no way there. */
   wayLeft({ id }: ServiceRun): number | undefined {
     const job = this.jobs.get(id);
@@ -357,7 +374,7 @@ export class ServiceVehicles {
    * Whether one of a kind could stop there at all, going by the streets and what stands at their
    * curbs. If it finds a way there shows once it is sent.
    */
-  couldStop({ at, off }: Pick<ServiceStop, 'at' | 'off'>, craft: ServiceCraft): boolean {
+  couldStop({ at, off }: Pick<ServiceStop, 'at' | 'off'>, craft: ServiceOrder['craft']): boolean {
     if (this.idle) this.roads.update(this.world.lives());
     return this.roads
       .curbsNear(at, SERVICE.reach, VEHICLES[craft].width, off)
@@ -613,6 +630,8 @@ export class ServiceVehicles {
       job.way = undefined;
       job.wait = SERVICE.lost.every;
     }
+    // Between it and what is behind them, whoever is in its way can't step aside either.
+    if (m.siren === 'on' && (m.guardWait ?? 0) >= SERVICE.backs) life.askBack(m);
     if (walled(m, SERVICE.walled.street)) this.roads.close(this.roads.placeOf(life, m).street);
     if (this.offRoute(job)) this.plan(job, view);
     const { goal } = job,
@@ -652,10 +671,12 @@ export class ServiceVehicles {
   }
 
   /** How long it can be out of sight before it is gone, s. */
-  private patience({ life, mover, leaving, standing }: Driving, view: LifeViewContext): number {
+  private patience(job: Driving, view: LifeViewContext): number {
+    const { life, mover, leaving, standing, order } = job;
     const { gone } = SERVICE;
     if (leaving) return gone.leaving;
-    if (standing !== undefined) return gone.standing;
+    // Whoever came on a call stays until they are let go: what they came for may well be in view.
+    if (standing !== undefined) return order.siren ? Infinity : gone.standing;
     const at = { x: mover.x / life.perMeter, y: mover.y / life.perMeter };
     return this.outside(life, at, view) > SERVICE.still ? gone.far : gone.driving;
   }
@@ -719,10 +740,13 @@ export class ServiceVehicles {
 
   /** Whether another of them already has that part of the street, on either side of it. */
   private taken(job: Job, life: TileLife, spot: Point): boolean {
+    const { party } = job.order;
     for (const other of this.jobs.values()) {
       const goal = other !== job && other.goal;
       if (!goal || !other.stop || goal.street.life !== life) continue;
-      if (Math.hypot(goal.spot.x - spot.x, goal.spot.y - spot.y) < 25 * life.perMeter) return true;
+      const apart = SERVICE.apart[party && other.order.party === party ? 'party' : 'others'];
+      if (Math.hypot(goal.spot.x - spot.x, goal.spot.y - spot.y) < apart * life.perMeter)
+        return true;
     }
     return false;
   }
