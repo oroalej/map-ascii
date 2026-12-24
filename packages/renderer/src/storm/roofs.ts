@@ -368,11 +368,13 @@ export class Roofs implements Sight {
         const down = stones ? -0.35 * (rows - 1) * Math.sin(2 * Math.PI * share) : 0;
         const size = SIZES.filter((least) => wide >= least).length;
         const hauls = stage === 'unrolls';
-        const step = stones ? 0 : Math.floor(time * (hauls ? 1.5 : 3)) % 2;
         // Who comes or goes looks where they go; who hauls looks at the roll, and walks backward.
         const left = (stage === 'goes' ? way : -way) < 0;
         const figure = sizesOf(hauls ? 'haul' : 'adult');
-        const drawing = (figure[size] ?? figure.at(-1)!)[step]!;
+        // From farther out there is only one drawing of them.
+        const steps = figure[size] ?? figure.at(-1)!;
+        const step = stones ? 0 : Math.floor(time * (hauls ? 1.5 : 3)) % Math.min(2, steps.length);
+        const drawing = steps[step]!;
         const key = `mender/${size}/${+hauls}/${step}/${+left}`;
         // The roll is before them until it lies at the far edge.
         if (stage === 'comes') art({ key: `tarp/${cols}/${rows}/${way}/1/0`, art: () => tarpArt([wide, tall], way, 1, 0), bare: true }, way * (by - before(0)), 0, fadedAll(SHEET_PAINTS.tarp, dim)); // prettier-ignore
