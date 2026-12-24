@@ -362,8 +362,8 @@ const STARS = {
   turns: 0.8,
   round: [[4, 1.6], [3, 1.3], [3, 1], [2, 1], [2, 1]], // prettier-ignore
 } as const;
-/** A kite's string, thin and dim; and how much of it is left out where its holder is, characters. */
-const STRING = { color: 0x7d858e, hand: [2, 2, 1, 1, 1] } as const;
+/** A kite's string, bright enough to be followed from hand to kite; and how much of it is left out where its holder is, characters. */
+const STRING = { color: 0xe4e9ee, hand: [2, 2, 1, 1, 1] } as const;
 /**
  * How many columns or rows a kite is from the middle of the child who has it, for each of `SIZES`: in
  * the hand, right beside them, and from where on a whole one leaves all of them to be seen.
@@ -676,7 +676,9 @@ function layOut(
   // Rounded, so a slow zoom doesn't draw everything again every frame.
   const wide = 2 ** (Math.round(Math.log2(box[0] * metersPerPx) * 12) / 12);
   const tall = (wide * box[1]) / box[0];
-  let size = SIZES.filter((from) => wide >= from).length;
+  let size: number = SIZES.filter((from) => wide >= from).length;
+  /** That of the children, where the kites are larger. */
+  let holder = size;
   // The tail of the sheet is for what a frame can still add; then it starts over.
   let fresh = FRESH;
   if (sheet.next.y > HEIGHT * 0.75) {
@@ -1215,7 +1217,7 @@ function layOut(
     y: number,
     paint: number,
   ) => {
-    const { hand, whole } = KITE_ROOM[size]!;
+    const [{ hand }, { whole }] = [KITE_ROOM[Math.min(holder, 2)]!, KITE_ROOM[size]!];
     const accent = trim === undefined ? CREAM : paintOf(trim);
     /** How far off that many columns or rows are, m. */
     const clear = ([cols, rows]: readonly [number, number]) =>
@@ -1658,9 +1660,12 @@ function layOut(
   };
 
   const one = (agent: VisibleAgent) => {
-    // A street vendor or a kite that would be a mark among others is larger, to be told from afar.
-    const own = size;
-    if (own > 2 && (agent.kite || agent.peddler)) size = agent.kite ? 2 : own - 1;
+    // A street vendor, or a child with a kite, who would be a mark among others is larger, to be told
+    // from afar, and the kite itself is large from everywhere.
+    const own = (holder = size);
+    if (own > 1 && agent.kite) size = 1;
+    else if (own > 2 && agent.kiting) size = 2;
+    else if (own > 2 && agent.peddler) size = own - 1;
     lay(agent);
     size = own;
   };

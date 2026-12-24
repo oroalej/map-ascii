@@ -138,18 +138,26 @@ it('shouts as it goes, soon after it came into view and then every few seconds',
   const { shouts, serial } = caller.state(p);
   expect([shouts, serial, p.callToken]).toEqual([starts.length, 0, 0]);
 });
-it('does not shout out of view, in the rain without cover, while serving, or on the way home', () => {
-  const shouts = (change: (p: ReturnType<typeof owner>) => void, more = {}, seen = true) => {
+it('does not shout out of view, in the rain without cover, or on the way home, and less often while serving', () => {
+  const shouts = (
+    change: (p: ReturnType<typeof owner>) => void,
+    more = {},
+    seen = true,
+    steps = 200,
+  ) => {
     const p = owner(),
       caller = new PeddlerCaller(choices);
     change(p);
-    for (let i = 0; i < 200; i++) caller.step(p, 0.1, { ...peddlerWeather, ...more }, seen, false);
+    for (let i = 0; i < steps; i++)
+      caller.step(p, 0.1, { ...peddlerWeather, ...more }, seen, false);
     return caller.state(p).shouts;
   };
   const same = () => {};
   expect(shouts(same)).toBeGreaterThan(1);
   expect(shouts(same, {}, false)).toBe(0);
   expect(shouts(same, { wet: true, rain: 0.5 })).toBe(0);
-  expect(shouts((p) => (p.stand = {} as typeof p.stand))).toBe(0);
   expect(shouts((p) => (p.leaving = true))).toBe(0);
+  const serving = shouts((p) => (p.stand = {} as typeof p.stand), {}, true, 1200);
+  expect(serving).toBeGreaterThan(5);
+  expect(serving).toBeLessThan(shouts(same, {}, true, 1200));
 });
