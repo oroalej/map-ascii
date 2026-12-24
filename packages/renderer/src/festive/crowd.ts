@@ -315,8 +315,11 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
   const lit = ease(0.25, 0.8, frame.night);
   // The ushers keep those at a Mass in close blocks.
   const thins = event.kind === 'mass' ? THINS / 3 : THINS;
-  // So small that they are but a grain, they are as bright as the sun makes them.
-  const grain = busts || lit ? On.land : On.land | On.lit;
+  // So small that they are but a grain, they are as bright as the sun makes them, or their candles.
+  const glows = !busts && lit > 0 && candles > 0;
+  const grain = busts || (lit && !glows) ? On.land : On.land | On.lit;
+  // One of several holds one sooner than each of them does.
+  const several = size === 3 ? 1.5 : size > 3 ? 2.2 : 1;
   const [wr, wg, wb] = [WARM >> 16, (WARM >> 8) & 255, WARM & 255];
 
   return (block: Block, col0: number, row0: number) => {
@@ -395,7 +398,8 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       const own = ((dice >> 4) & 0xff) / 256;
       // Not all of them all the time.
       const wields = cloth > 0 && (own * 7 + flutter * 0.11 + (dice & 7) * 0.31) % 1 < cloth;
-      const holds = !wields && lit > 0 && ((dice >> 3) & 0xff) / 256 < flame * lit;
+      const holds =
+        !wields && lit > 0 && ((dice >> 3) & 0xff) / 256 < 1 - (1 - flame * lit) ** several;
 
       let glyph: string,
         ink: Ink,
@@ -427,7 +431,8 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
             : mix(shirt, 0, size < 4 ? 0.36 * (1 - shade) : 0.2 * (1 - shade) + 0.08 * (1 - sway));
       }
       // After dark what is lit stands out from those who hold it.
-      if (lit && !(rule & On.lit)) ink = mix(ink, 0, 0.18 * lit * (1 - flame));
+      if (lit && glyph !== '*' && glows) ink = mix(mix(ink, WARM, 0.3 * lit), 0, 0.22 * lit);
+      else if (lit && !(rule & On.lit)) ink = mix(ink, 0, 0.18 * lit * (1 - flame));
       const m = i * 4;
       marks[m] = ink >> 16;
       marks[m + 1] = (ink >> 8) & 255;

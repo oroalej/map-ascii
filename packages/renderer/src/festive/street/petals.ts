@@ -13,7 +13,7 @@ const FALLS = 3.4,
 /** Those who throw at the image: one so many m along the street, near it, every so many s, so many. */
 const THROWS = { apart: 13, near: 34, every: 3.6, petals: 9 } as const;
 /** The visitor's: how many handfuls from a roof, s apart, and how many petals are in one. */
-const HANDFULS = { times: 4, apart: 1.1, petals: 16 } as const;
+const HANDFULS = { times: 5, apart: 1.1, petals: 34 } as const;
 const COLORS: readonly Ink[] = [0xffa6c4, 0xfff4f0, 0xffdf72, 0xff86ac, 0xfff4f0];
 const FALLING = ["'", '*', '*', '~'];
 
@@ -57,7 +57,7 @@ export function petalsAlong(stage: Stage, way: Way, images: readonly number[]) {
     const [x, y] = stage.spot([at[0], at[1]]);
     if (!stage.sees(x, y, 20)) continue;
     const right = stage.dice(k, 51) < 0.5 ? -1 : 1;
-    const wall = right * (sides[right < 0 ? 0 : 1]! + 2);
+    const wall = right * (sides[right < 0 ? 0 : 1] + 2);
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     const place = (along: number, aside: number) =>
       [x + cos * along - sin * aside, y + sin * along + cos * aside] as const;
@@ -97,7 +97,7 @@ export function petalsOf(stage: Stage, { at, from, own, to }: Throw) {
   const far = Math.hypot(east, south) || 1;
   for (let hand = 0; hand < HANDFULS.times; hand++)
     for (let i = 0; i < HANDFULS.petals; i++) {
-      const n = own * 977 + hand * 64 + i;
+      const n = own * 977 + hand * 97 + i;
       const [out, wide] = [0.8 + 0.5 * stage.dice(n, 56), 9 * (stage.dice(n, 57) - 0.5)];
       petal(
         stage,

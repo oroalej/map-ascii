@@ -9,7 +9,7 @@ import type { CarriedLook } from '../carry';
 import { JIB, SERVED, SERVED_COLORS, SIZES, TINY, WORKS } from '../characters';
 import { MAX_CLASSES, renderClasses } from '../classes';
 import { lifeFocusOf, type LifeFocus } from '../focus';
-import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
+import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { showerUniforms } from '../life/cloudburst';
 import { CellBit } from '../life/config';
