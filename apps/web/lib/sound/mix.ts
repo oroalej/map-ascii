@@ -212,7 +212,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   ballast: 0.06,
   clunk: 0.2,
   bang: 0.34,
-  arc: 0.06,
+  arc: 0.05,
   aww: 0.14,
   hum: 0.12,
   relay: 0.25,
@@ -239,7 +239,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   compactor: 0.14,
   jackhammer: 0.16,
   shovel: 0.1,
-  hammering: 0.15,
+  hammering: 0.12,
   clank: 0.1,
   flockRush: 0.36,
   // Nor does the river make a fuss: heavy as it is, a carabao's flop is no louder than an oar's slap.
@@ -268,7 +268,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   newYearRoar: 0.25,
   ...FESTIVE_SHOT_GAIN,
   // A line that is down: most of its arcs are heard no more than a twig.
-  snap: 0.05,
+  snap: 0.04,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
