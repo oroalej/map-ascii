@@ -2,9 +2,9 @@ import type { ProcessionRoute } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { tileToLngLat } from '../raster/tile-space';
 import { buildsOn, siteOn, SITES } from './construction-sites';
-import { LifeLine } from './geometry';
+import { encodeSeasonalPayload, LifeLine } from './geometry';
 import type { TileLife } from './simulate';
-import { TILE, town } from './testing/road-repair';
+import { eventAlong, TILE, town } from './testing/road-repair';
 
 const DAY = 20_811;
 const ALWAYS = { share: 1 };
@@ -89,6 +89,7 @@ describe('where a building goes up', () => {
       path: (b) => b.line(north, LifeLine.path, 2, 200),
       river: (b) => b.line(north, LifeLine.river, 12, 201),
       stop: (b) => b.site(at, 0, 1),
+      lawn: (b) => b.lawn([box(20)]),
     };
     const near = (life: TileLife) =>
       Math.min(...places(life).map((site) => apart(site, at.x, at.y)));
@@ -96,20 +97,32 @@ describe('where a building goes up', () => {
     expect(near(town(only))).toBe(0);
     for (const [what, more] of Object.entries(cases))
       expect(near(town({ ...only, more })), what).toBeGreaterThanOrEqual(SITES.room);
+    // What a season sets up has its place all year, a carnival also between its rides.
+    const own = { version: 1, id: 'x', season: 's', installation: 'i', anchor: 'osm:node/1', seed: 1, at: tileToLngLat(TILE, at) }; // prettier-ignore
+    for (const record of [
+      { kind: 'carnival', style: 'midway', size_m: [12, 12], angle_deg: 0 },
+      { kind: 'christmas-tree', radius_m: 6 },
+    ]) {
+      const life = town(only);
+      life.geo.seasonalPayload = encodeSeasonalPayload([JSON.stringify({ ...own, ...record })]);
+      expect(near(life), record.kind).toBeGreaterThan(SITES.room + 5);
+    }
   });
 
   it('keeps off the streets of events', () => {
-    const point = (x: number, y: number) => tileToLngLat(TILE, { x, y });
-    const route = {
-      id: 'procession/x',
-      kind: 'procession',
-      route: [point(0, 1000), point(4096, 1000)],
-      segments: [{ width_m: 30, sidewalk_m: 0 }],
-    } as unknown as ProcessionRoute;
     const life = town({ streets: [1000, 3000] });
-    const beside = (routes: ProcessionRoute[]) =>
-      new Set(places(life, routes).map(({ y }) => (y < 2000 ? 1000 : 3000)));
-    expect(beside([])).toEqual(new Set([1000, 3000]));
-    expect(beside([route])).toEqual(new Set([3000]));
+    const [without, sites] = [[], [eventAlong(1000)]].map((routes) => places(life, routes));
+    const street = ({ y }: { y: number }) => (y < 2000 ? 1000 : 3000);
+    expect(new Set(without!.map(street))).toEqual(new Set([1000, 3000]));
+    expect(new Set(sites!.map(street))).toEqual(new Set([3000]));
+    // They may load after the tile, and then only those in their way move.
+    for (const [i, site] of without!.entries())
+      if (street(site) === 3000) expect(sites![i]).toEqual(site);
+  });
+
+  it('goes where the next one won’t begin when an event is in its way', () => {
+    const all = places(LIFE, [eventAlong(1700)]);
+    for (const [i, site] of all.entries())
+      if (i) expect(apart(site, all[i - 1]!.x, all[i - 1]!.y)).toBeGreaterThan(5);
   });
 });

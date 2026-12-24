@@ -103,6 +103,7 @@ it('extracts drawable sites only when active, while finishing queued supplementa
       active,
       false,
       false,
+      false,
     );
   }
   send({ type: 'residential', key: 'residential/12/1/2', z: 12, x: 1, y: 2 });
@@ -114,7 +115,7 @@ it('extracts drawable sites only when active, while finishing queued supplementa
 });
 
 it.each([false, true])(
-  'passes the folklore=%s pack capability into tile extraction',
+  'passes the folklore=%s pack capability and its lawns into tile extraction',
   async (folklore) => {
     fixtures.fetch.mockResolvedValue({ data: new Uint8Array() });
     const scope = {
@@ -124,7 +125,7 @@ it.each([false, true])(
     vi.stubGlobal('self', scope);
     await import('./tiles.worker');
     const send = (data: WorkerRequest) => scope.onmessage!({ data } as MessageEvent<WorkerRequest>);
-    send({ type: 'init', url: '/test.pmtiles', folklore, harvest: !folklore });
+    send({ type: 'init', url: '/test.pmtiles', folklore, harvest: !folklore, lawns: folklore });
     await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalledTimes(1));
     send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
     await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledOnce());
@@ -136,6 +137,7 @@ it.each([false, true])(
       false,
       folklore,
       !folklore,
+      folklore,
     );
   },
 );

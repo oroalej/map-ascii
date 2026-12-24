@@ -1143,6 +1143,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     !!options.cityLife?.folklore,
     !!options.climate?.crops?.rice?.harvest,
     !!options.cityLife?.sounds?.roosters,
+    !!options.cityLife?.works?.construction,
   );
   const { source } = tileCache;
 

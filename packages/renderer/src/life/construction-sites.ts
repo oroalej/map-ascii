@@ -2,13 +2,28 @@
  * Where a new building goes up, and how far it is on a day (SPEC.md §4 "Street works"). As with road
  * repairs, each of the finest tiles decides alone, from the day and its own place, so every visitor
  * finds the same sites in the same state. It takes open land beside a public street: nothing the map
- * has there, no wall, street, water, tree, field, or ground of a school, a church or a park.
+ * has there, no wall, street, water, tree, lawn, field, or ground of a school, a church, a park or a
+ * season's carnival.
  */
-import { lngLatToTile, type ProcessionRoute } from '@atlas/shared';
+import {
+  carnivalRing,
+  lngLatToTile,
+  TILE_EXTENT,
+  tileToLngLat,
+  type ProcessionRoute,
+} from '@atlas/shared';
+import type { TileId } from '../tiles';
 import { YARD_STRIDE } from './chicken-yards';
 import { complete } from './cooperate';
-import { inTile, LifeLine, PLACE_STRIDE, SITE_STRIDE, unpackFootprints } from './geometry';
-import { groundForRoute } from './ground-events';
+import {
+  inTile,
+  installationRecords,
+  LifeLine,
+  PLACE_STRIDE,
+  SITE_STRIDE,
+  unpackFootprints,
+} from './geometry';
+import { eventGroundBounds, groundForRoute } from './ground-events';
 import { bodyCorners, PolygonIndex, segmentBody, type Body, type Point } from './occupancy';
 import { between, hashString, random, sample } from './random';
 import type { TileLife } from './simulate';
@@ -76,11 +91,20 @@ export function buildsOn(
 /** A stretch of a street with open land on one side of it, and where the middle of a lot may be. */
 type Frontage = { seed: number; hx: number; hy: number; places: Point[] };
 
+/** A lot with its middle there, and what is kept clear round it, m. */
+const lotAt = (at: Point, hx: number, hy: number): Body => {
+  const [long, deep] = SITES.lot;
+  return { ...at, hx, hy, length: long + 2 * SITES.room, width: deep + 2 * SITES.room };
+};
+
+/** Where a place on the map, [lng, lat], is in a tile, m. */
+const metersIn = (tile: TileId, perMeter: number, at: readonly [number, number]): Point => {
+  const { x, y } = lngLatToTile(tile, ...at);
+  return { x: x / perMeter, y: y / perMeter };
+};
+
 /** All that is in the way of a site in a tile, m. */
-function* taken(
-  { tile, geo, perMeter }: TileLife,
-  routes: readonly ProcessionRoute[],
-): Generator<void, PolygonIndex, void> {
+function* taken({ tile, geo, perMeter }: TileLife): Generator<void, PolygonIndex, void> {
   const index = new PolygonIndex();
   const { beside, breath, about } = SITES;
   let things = 0;
@@ -89,8 +113,11 @@ function* taken(
     metric({ x: coords[v * 2]!, y: coords[v * 2 + 1]! });
   const strip = (a: Point, b: Point, width: number) =>
     index.add([bodyCorners({ ...segmentBody(a, b), width })]);
+  /** A square with its middle there. */
+  const round = ({ x, y }: Point, reach: number) =>
+    strip({ x: x - reach, y }, { x: x + reach, y }, 2 * reach);
   // Mapped grass is a lawn, a playing field or a village green: it has its use as it is.
-  for (const { rings } of [...(geo.areas ?? []), ...unpackFootprints(geo.fields)]) {
+  for (const { rings } of [...(geo.areas ?? []), ...unpackFootprints(geo.lawns)]) {
     index.add([rings[0]!.map(metric)]);
     if (++things % breath.things === 0) yield;
   }
@@ -116,7 +143,7 @@ function* taken(
     for (let i = 0; i < (coords?.length ?? 0); i += stride) {
       const p = vertex(coords!, i / 2);
       strip(p, p, 0.01);
-      strip({ x: p.x - about, y: p.y }, { x: p.x + about, y: p.y }, 2 * about);
+      round(p, about);
     }
   };
   points(geo.sites, SITE_STRIDE);
@@ -124,30 +151,42 @@ function* taken(
   points(geo.flagpoles, 3);
   points(geo.yards, YARD_STRIDE);
   yield;
-  // Streets where the city holds its events are left alone on every day: visitors can play them.
-  for (const route of routes)
-    for (const ring of groundForRoute(route).regions) {
-      const points = ring.map((at) => metric(lngLatToTile(tile, ...at)));
-      index.add([points]);
-      if (++things % breath.things === 0) yield;
-    }
+  // Where a season has its carnival or its tree, on every day: visitors can look at any season.
+  for (const record of installationRecords(geo)) {
+    const there = (at: readonly [number, number]) => metersIn(tile, perMeter, at);
+    if (record.kind === 'carnival') index.add([carnivalRing(record).map(there)]);
+    else round(there(record.at), record.radius_m);
+  }
   return index;
 }
 
-type Found = { routes: readonly ProcessionRoute[]; frontages: readonly Frontage[] };
-const found = new WeakMap<TileLife['geo'], Found>();
+/**
+ * Whether a lot is off the streets where the city holds its events, which are left alone on every
+ * day: visitors can play them.
+ */
+function offEvents({ tile, perMeter }: TileLife, routes: readonly ProcessionRoute[]) {
+  const index = new PolygonIndex();
+  const [west, north] = tileToLngLat(tile, { x: 0, y: 0 }),
+    [east, south] = tileToLngLat(tile, { x: TILE_EXTENT, y: TILE_EXTENT });
+  for (const ground of routes.map(groundForRoute)) {
+    const [w, s, e, n] = eventGroundBounds(ground);
+    if (w > east || e < west || s > north || n < south) continue;
+    for (const ring of ground.regions) index.add([ring.map((at) => metersIn(tile, perMeter, at))]);
+  }
+  return (lot: Body) => !index.hits([lot]);
+}
+
+const found = new WeakMap<TileLife['geo'], readonly Frontage[]>();
 /**
  * Finds every piece of open land beside a public street in a tile, in a shuffled order. It takes
- * some tens of milliseconds, so it stops for a breath now and then.
+ * some tens of milliseconds, so it stops for a breath now and then. The city's events may load after
+ * the tile, so they are for `siteOn` to look at.
  */
-export function* lookForLand(
-  life: TileLife,
-  routes: readonly ProcessionRoute[],
-): Generator<void, readonly Frontage[], void> {
+export function* lookForLand(life: TileLife): Generator<void, readonly Frontage[], void> {
   const { geo, perMeter } = life;
   const saved = found.get(geo);
-  if (saved?.routes === routes) return saved.frontages;
-  const { lot, curb, room, every, breath } = SITES;
+  if (saved) return saved;
+  const { lot, curb, every, breath } = SITES;
   const streets = new Set(geo.peddlerStreetIds);
   const lines = [...geo.kinds.keys()].filter(
     (line) =>
@@ -157,16 +196,15 @@ export function* lookForLand(
   );
   const frontages: Frontage[] = [];
   if (lines.length) {
-    const index = yield* taken(life, routes);
+    const index = yield* taken(life);
     let looks = 0;
-    const [long, deep] = lot;
     for (const line of lines)
       for (let v = geo.starts[line]! + 1; v < geo.starts[line + 1]!; v++) {
         const [ax, ay, bx, by] = [-2, -1, 0, 1].map((at) => geo.coords[v * 2 + at]! / perMeter);
         const far = Math.hypot(bx! - ax!, by! - ay!);
         for (const side of [1, -1]) {
           const [hx, hy] = [((bx! - ax!) / far) * side, ((by! - ay!) / far) * side];
-          const off = geo.widths[line]! / 2 + curb + deep / 2;
+          const off = geo.widths[line]! / 2 + curb + lot[1] / 2;
           let frontage: Frontage | undefined;
           for (let along = every / 2; along < far; along += every) {
             if (++looks % breath.looks === 0) yield;
@@ -174,7 +212,7 @@ export function* lookForLand(
               x: ax! + ((bx! - ax!) / far) * along - hy * off,
               y: ay! + ((by! - ay!) / far) * along + hx * off,
             };
-            const land: Body = { ...at, hx, hy, length: long + 2 * room, width: deep + 2 * room };
+            const land = lotAt(at, hx, hy);
             const units = ({ x, y }: Point) => ({ x: x * perMeter, y: y * perMeter });
             if (!bodyCorners(land).every((corner) => inTile(units(corner))) || index.hits([land])) {
               frontage = undefined;
@@ -190,37 +228,49 @@ export function* lookForLand(
       }
   }
   frontages.sort((a, b) => a.seed - b.seed || a.places[0]!.x - b.places[0]!.x);
-  found.set(geo, { routes, frontages });
+  found.set(geo, frontages);
   return frontages;
 }
 
-/** The site of a tile on a day, if it has one and there is any land for it. */
+/**
+ * The site of a tile on a day, if it has one and there is any land for it. Events move only one that
+ * would be in their way, so whoever has them later finds all others where they were.
+ */
 export function siteOn(
   life: TileLife,
   day: number,
   { share, days }: { share: number; days?: number },
   routes: readonly ProcessionRoute[],
 ): { site: BuildingSite; age: number } | undefined {
-  const { tile } = life;
+  const { tile, perMeter } = life;
   const at = tile.z === SITES.tileZoom ? buildsOn(tile, day, share, days) : undefined;
   if (!at) return;
-  const all = complete(lookForLand(life, routes)),
+  const all = complete(lookForLand(life)),
     // From one piece of land to the next, and back again when it has been to all of them.
-    land = all[(at.turn + (seedOf(`${tile.x}/${tile.y}`) & 1023)) % all.length];
-  if (!land) return;
+    first = at.turn + (seedOf(`${tile.x}/${tile.y}`) & 1023),
+    from = (start: number) => all.map((_, i) => all[(start + i) % all.length]!);
   const seed = seedOf(`${at.turn}/${tile.x}/${tile.y}`),
     own = (tag: number) => sample(seed, 0, tag);
-  const { hx, hy, places } = land,
-    { x, y } = places[Math.floor(own(1) * places.length)]!;
-  const [least, most] = SITES.storeys;
-  return {
-    age: at.age,
-    site: {
-      id: `construction/${at.turn}/${tile.x}/${tile.y}`,
-      ...{ seed, x, y, hx, hy },
-      long: between(own.bind(undefined, 2), SITES.long),
-      deep: between(own.bind(undefined, 3), SITES.deep),
-      storeys: least + Math.floor(own(4) * (most - least + 1)),
-    },
-  };
+  const free = offEvents(life, routes);
+  // Out of the way of an event it goes far along that order: the next site begins just after it.
+  for (const land of [...from(first).slice(0, 1), ...from(first + (all.length >> 1))]) {
+    const { hx, hy, places } = land,
+      start = Math.floor(own(1) * places.length);
+    const place = places
+      .map((_, i) => places[(start + i) % places.length]!)
+      .find(({ x, y }) => free(lotAt({ x: x / perMeter, y: y / perMeter }, hx, hy)));
+    if (!place) continue;
+    const [least, most] = SITES.storeys;
+    return {
+      age: at.age,
+      site: {
+        id: `construction/${at.turn}/${tile.x}/${tile.y}`,
+        ...{ seed, ...place, hx, hy },
+        long: between(own.bind(undefined, 2), SITES.long),
+        deep: between(own.bind(undefined, 3), SITES.deep),
+        storeys: least + Math.floor(own(4) * (most - least + 1)),
+      },
+    };
+  }
+  return;
 }

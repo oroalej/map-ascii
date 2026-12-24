@@ -3,7 +3,7 @@ import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import { BUILDING, buildingAt, Construction } from './construction';
 import { buildsOn, siteOn, SITES } from './construction-sites';
 import type { VisibleAgent } from './simulate';
-import { TILE, town, worldOf } from './testing/road-repair';
+import { eventAlong, TILE, town, worldOf } from './testing/road-repair';
 
 const config = { hours: { from: 7, to: 17 }, share: 1 };
 /** Days on which the building of the tile is so old. */
@@ -206,6 +206,31 @@ describe('a construction site', () => {
     const kinds = (zoom: number) => show(zoom).map(({ works }) => works?.kind);
     expect(kinds(16)).toEqual([]);
     expect(kinds(17)).toEqual(['lot', 'building', 'crane']);
+  });
+
+  it('stands where whoever comes later sees it, once the events have loaded', () => {
+    const events = [eventAlong(1000)];
+    let moved = 0;
+    for (let i = 0; i < 6; i++) {
+      const life = town({ streets: [1000, 3000] });
+      const { world } = worldOf(life);
+      const works = new Construction(config, world);
+      const env = { today: 20_811 + i * SITES.days, minutes: 600, rain: 0 };
+      const steps = (many: number) => {
+        for (let k = 0; k < many; k++) works.step(0.1, env);
+        const agents: VisibleAgent[] = [];
+        works.show(agents, 17, undefined);
+        const { lng, lat } = thing(agents, 'lot')!;
+        return lngLatToTile(TILE, lng, lat);
+      };
+      const before = steps(120);
+      Object.assign(world, { eventRoutes: events });
+      const [now, { site }] = [steps(3), siteOn(life, env.today, config, events)!];
+      expect(Math.hypot(now.x - site.x, now.y - site.y)).toBeLessThan(0.01);
+      if (Math.hypot(now.x - before.x, now.y - before.y) > 1) moved++;
+    }
+    expect(moved).toBeGreaterThan(0);
+    expect(moved).toBeLessThan(6);
   });
 
   it('has everyone in the yard in a place of their own, and round the building on their way', () => {

@@ -994,11 +994,14 @@ export function buildTileGeometry(
   fireworks = true,
   folklore = false,
   harvest = false,
+  lawns = false,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
   // Palay dries beside farmland, so a harvest city needs those footprints even without folklore.
   const harvestSidecars = harvest && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
+  // A city with construction sites keeps them off its lawns, whether or not it has folklore.
+  const lawnSidecars = lawns && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
   const finest = !!tile && tile.z === maxZoom;
   const drawnAt = (zoom: number) =>
     !tile || maxZoom === undefined || tile.z >= Math.min(zoom, maxZoom) - 1;
@@ -1818,6 +1821,7 @@ export function buildTileGeometry(
             life.field(featureId, className, polygon);
           if (folkloreSidecars && !isRegion && className === 'grass')
             life.field(featureId, className, polygon);
+          if (lawnSidecars && !isRegion && className === 'grass') life.lawn(polygon);
           if (folkloreSidecars && !isRegion && className === 'building_hospital') {
             const center = ringCentroid(outer);
             // signedArea is the doubled shoelace area, so divide by two before finding a radius.

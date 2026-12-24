@@ -451,16 +451,13 @@ export type ConstructionWorld = {
   owns(life: TileLife, p: { x: number; y: number }): boolean;
 };
 type Plan = { day: number; routes: readonly ProcessionRoute[]; at?: Site | undefined };
+const samePlace = (a: BuildingSite, b: BuildingSite) => a.id === b.id && a.x === b.x && a.y === b.y;
 
 export class Construction {
   /** By tile, each of those that decide. */
   private readonly plans = new Map<TileLife, Plan>();
   /** The tile it looks round now. */
-  private looking?: {
-    life: TileLife;
-    routes: readonly ProcessionRoute[];
-    steps: ReturnType<typeof lookForLand>;
-  };
+  private looking?: { life: TileLife; steps: ReturnType<typeof lookForLand> };
   /** The middle of the view, [lng, lat]. */
   private middle: readonly [number, number] = [0, 0];
   /** The share of today's work that is done. */
@@ -540,8 +537,7 @@ export class Construction {
     }
     for (const life of plans.keys()) if (!loaded.has(life)) plans.delete(life);
     if (!next) return void delete this.looking;
-    if (this.looking?.life !== next || this.looking.routes !== routes)
-      this.looking = { life: next, routes, steps: lookForLand(next, routes) };
+    if (this.looking?.life !== next) this.looking = { life: next, steps: lookForLand(next) };
     const { steps } = this.looking;
     if (view && tileInView(next, view)) complete(steps);
     else if (!steps.next().done) return;
@@ -550,7 +546,7 @@ export class Construction {
       old = plans.get(next)?.at;
     let at = found && new Site(next, found.site, found.age);
     // Still there: whoever is at work goes on.
-    if (old && old.site.id === at?.site.id) (at = old).age = found!.age;
+    if (old && at && samePlace(old.site, at.site)) (at = old).age = found!.age;
     plans.set(next, { day, routes, at });
   }
 

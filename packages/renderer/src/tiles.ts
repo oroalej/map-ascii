@@ -24,6 +24,7 @@ export type WorkerRequest =
       folklore?: boolean;
       harvest?: boolean;
       roosters?: boolean;
+      lawns?: boolean;
     }
   | { type: 'fireworks'; active: boolean }
   /** The city's past, before any tile of another year is asked for. */
@@ -310,6 +311,7 @@ export class TileSource {
     folklore = false,
     harvest = false,
     roosters = false,
+    lawns = false,
   ) {
     this.fireworksActive = fireworks && active;
     this.requests = new RequestQueue((tile, key, group) =>
@@ -348,6 +350,7 @@ export class TileSource {
       ...(folklore && { folklore }),
       ...(harvest && { harvest }),
       ...(roosters && { roosters }),
+      ...(lawns && { lawns }),
     });
   }
 
