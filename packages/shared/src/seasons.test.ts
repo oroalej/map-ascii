@@ -7,6 +7,7 @@ import {
   nthWeekdayDay,
   resolveSeason,
   seasonContains,
+  seasonDay,
   validMonthDay,
   type SeasonWindow,
 } from './seasons';
@@ -35,6 +36,15 @@ describe('annual season calendars', () => {
         expect(contains(fiesta.window, year, 9, day)).toBe(day >= from && day <= to);
     },
   );
+  it('counts the days to a feast, or to the last day of a season that wraps around the year', () => {
+    const { window } = cityPack.life.seasons.find((s) => s.id === 'penafrancia-fiesta')!;
+    const on = (year: number, month: number, day: number, of: SeasonWindow = window) =>
+      seasonDay(of, epochDay(year, month, day));
+    expect([on(2027, 9, 19), on(2027, 9, 13), on(2027, 9, 9)]).toEqual([0, -6, undefined]);
+    expect([on(2026, 12, 31, winter), on(2027, 1, 6, winter), on(2027, 1, 7, winter)]).toEqual([
+      ...[-6, 0, undefined],
+    ]);
+  });
   it('prioritizes New Year across the year boundary and keeps Christmas outside its window', () => {
     const seasons = [
       { id: 'new-year', window: { from: { month: 12, day: 31 }, to: { month: 1, day: 1 } } },
