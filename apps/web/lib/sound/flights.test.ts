@@ -202,6 +202,12 @@ it('hears bats that are shooed flap off, and one of them scold', () => {
   expect(aside).toHaveLength(2);
 });
 
+it('leaves the hundreds of a flock at sunset to be heard as one', () => {
+  const mark = { glyph: '>', color: 0 };
+  const swarm = (doing: Doing) => flock({ ...doing, mark }, 40, 'swallow');
+  expect(looks({}, swarm(FLIES), swarm(FLEES), swarm(FLIES)).flat()).toEqual([]);
+});
+
 it('hears an egret flutter after its carabao softly, and not every time', () => {
   const egret = (doing: Doing, fieldLabel?: string): SoundingAgent[] => [
     { ...bird(1, doing, 0, 'egret'), ...(fieldLabel && { fieldLabel }) },

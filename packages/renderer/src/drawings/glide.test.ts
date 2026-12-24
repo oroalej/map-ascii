@@ -60,6 +60,18 @@ it("has a margin hide only those that are no vehicle's neighbors, and none if it
   expect(left({}, { stands: true })).toBe(6);
 });
 
+it('has birds of a flock pass each other whole, but nobody else', () => {
+  const mark = (role: string, over: Partial<Mover> = {}) => mover(50, 40, { stamp: artStamp([['^', role]]), bare: true, ...over }); // prettier-ignore
+  const left = (front: Mover, back: Mover) => seen(front, back)[1]!.length;
+  expect(left(mark('G'), mark('G'))).toBe(1);
+  // A rope, a drop, whoever is on foot under them, and a bird with a margin of its own.
+  expect(left(mark('p'), mark('p'))).toBe(0);
+  expect(left(mark('p'), mark('G'))).toBe(0);
+  expect(left(mark('G'), mark('p'))).toBe(0);
+  expect(left(mark('G', { bare: false }), mark('G'))).toBe(0);
+  expect(left(mark('G'), mover(50, 40))).toBeLessThan(6);
+});
+
 it('takes those at the edge of the screen', () => {
   for (const [x, y] of [
     [-20, -30],

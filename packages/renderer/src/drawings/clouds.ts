@@ -1,0 +1,87 @@
+/**
+ * The shadows of clouds, over what stands still (shaders/drawings/clouds.ts). They drift with the
+ * wind in every frame, while the ground is drawn anew only a few times a second: so they are put into
+ * the copy of it that whoever moves is drawn over (ascii.ts), and never into the ground itself.
+ */
+import type { CameraState } from '@atlas/shared';
+import { characterMeters, ramp, Stuff, STUFFS } from '../characters';
+import { classId, MAX_CLASSES } from '../classes';
+import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
+import type { Programs } from '../gpu-context';
+import { SKY } from '../life/sky';
+import { optionalProgram } from '../optional-programs';
+import type { Weather } from '../passes';
+import { cloudFragment } from '../shaders/drawings/clouds';
+import { fullscreenVertex } from '../shaders/fullscreen';
+import { drawingUniforms, type DrawingFrame } from './frame';
+
+/** From where on a shadow is only a few characters, to where it would be a speck: m a character. */
+const FAR = [13, 26] as const;
+
+/** The classes whose characters a shadow makes thinner: all that is made of these, as the ground is. */
+const GROWING: readonly number[] = [Stuff.earth, Stuff.grass, Stuff.tree, Stuff.crop];
+export const grows = new Int32Array(MAX_CLASSES).fill(1);
+for (const [name, stuff] of Object.entries(STUFFS))
+  if (!GROWING.includes(stuff)) grows[classId(name)] = 0;
+
+/**
+ * How dark a cloud's shadow is now, 0–1: as dark as the sun is bright, until the sky has closed and
+ * all of the ground is as dim (shaders/glyph.ts `cloudAt`). 0 where nobody would see one.
+ */
+export function cloudDepth(
+  camera: CameraState,
+  { cloudCover = 0, cloudDetail }: Pick<Weather, 'cloudCover' | 'cloudDetail'>,
+  daylight: number,
+): number {
+  if (!cloudDetail || cloudCover <= 0) return 0;
+  const broken = 1 - ramp(cloudCover, [SKY.maxCover, 1]);
+  const near = 1 - ramp(characterMeters(camera), FAR);
+  return daylight * near * broken;
+}
+const depthOf = ({ view, weather, daylight, focused }: DrawingFrame) =>
+  focused ? 0 : cloudDepth(view.camera, weather, daylight);
+
+/** What `cloudyGlsl` asks for, and where on the ground a character is, m. */
+export function cloudUniforms(frame: DrawingFrame) {
+  const { weather } = frame;
+  return {
+    u_cloudCover: weather.cloudCover ?? 0,
+    u_cloudSeed: weather.cloudSeed ?? 0,
+    u_cloudOffset: weather.cloudOffset ?? [0, 0],
+    u_cloudDepth: depthOf(frame),
+    u_meterOrigin: weather.meterOrigin ?? [0, 0],
+    u_meterStep: weather.meterStep ?? [0, 0],
+  };
+}
+
+/**
+ * Copies the ground's picks into those that are bound, with the shadows on them, and moved by so many
+ * characters while the ground shakes; false: nothing done.
+ */
+export function shadeGround(
+  gl: GL,
+  programs: Programs,
+  targets: CellTargets,
+  frame: DrawingFrame,
+  ground: WebGLTexture,
+  shake: readonly [number, number] = [0, 0],
+): boolean {
+  if (depthOf(frame) <= 0) return false;
+  const info = optionalProgram(gl, programs, 'ascii-clouds', fullscreenVertex, cloudFragment);
+  if (!info) return false;
+  gl.useProgram(info.program);
+  setChangedUniforms(
+    info,
+    {
+      ...drawingUniforms(targets, frame),
+      ...cloudUniforms(frame),
+      u_ground: ground,
+      u_shake: shake,
+      u_grows: grows,
+    },
+    programs.fullUniforms,
+  );
+  gl.bindVertexArray(programs.emptyVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  return true;
+}

@@ -10496,6 +10496,11 @@ export type VisibleAgent = {
     /** It walks on open ground, so trees are over it as over people. */
     afoot?: true;
     /**
+     * One of a flock (wildlife/swallows.ts): a character in a color of its own, 0xRRGGBB, that up close
+     * gets wings (drawings/stamps.ts `FLOCKING`).
+     */
+    mark?: { glyph: string; color: number };
+    /**
      * How it holds its head as it stands, where whoever adds it says so (wildlife/flock.ts): up (0),
      * drawn back in a step (1), down to peck (2) or turned to its back (3). Others do as they please.
      */
