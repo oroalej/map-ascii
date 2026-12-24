@@ -12031,7 +12031,10 @@ export class LifeWorld {
         says = undefined;
         continue;
       }
-      const mood = typeof moods === 'string' ? moods : moods[i % moods.length]!;
+      let mood = typeof moods === 'string' ? moods : moods[i % moods.length]!;
+      // It takes more than that to frighten a firefighter.
+      const { people: looks } = target.agent;
+      if (mood === 'scared' && looks?.[0]?.kind === 'firefighter') mood = 'working';
       found?.life.requestEmoji(target.owner, 'person', mood, this.emojiClock, duration);
       this.worksCues?.react(target.owner, this.emojiClock, mood, duration);
     }
