@@ -409,6 +409,7 @@ import {
   steerStraight,
   pullOutPace,
   clearLength,
+  squeezeLength,
 } from './lane-steer';
 import {
   bendAt,
@@ -7404,12 +7405,18 @@ export class TileLife {
   }
 
   /**
-   * Whether a vehicle has the road to steer past a leader that isn't opening the way. Steering
-   * needs travel, so one already boxed in behind a stopped vehicle keeps its place.
+   * Whether a rider has the road to steer past a leader that isn't opening the way. Steering needs
+   * travel, so one already boxed in behind a stopped vehicle keeps its place.
    */
   private roomToSteerOut(m: Mover, leader: Mover, target: number): boolean {
     if (Math.max(0, (leader.v ?? leader.speed) / this.perMeter) >= LANE.rolling) return true;
-    return this.followGap(m, leader) >= this.steerOutLength(m, leader, target);
+    const delta = target - this.offsetOf(m),
+      slope = (m.latYaw ?? 0) * (delta < 0 ? -1 : 1),
+      v = (m.v ?? m.speed) / this.perMeter;
+    // It brakes to the pace it goes past the queue at as it steers out.
+    const { brake } = kinematicsOf(m.vehicle),
+      out = squeezeLength(m.vehicle, Math.abs(delta), slope, v, FILTER.gain, brake);
+    return this.followGap(m, leader) >= out;
   }
 
   /** Road a vehicle needs to get its full width past a stationary leader, m. */
