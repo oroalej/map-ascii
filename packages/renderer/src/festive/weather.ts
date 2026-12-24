@@ -72,7 +72,7 @@ const ROUNDS = [
     blown: [" '\\|/' ", ' --o-- ', ' ,/|\\, '],
   },
   { wide: 6, tall: 3, art: ['/###\\', '##*##', '\\###/'], blown: ["'\\|/'", '--o--', ',/|\\,'] },
-  { wide: 3, tall: 1, art: ['(@)'], blown: ['-+-'] },
+  { wide: 3, tall: 1, art: ['(@)'], blown: undefined },
 ] as const;
 /** Which eighth of a round each character of it is in, clockwise; the tip and what is beside it in none. */
 const EIGHTHS = ROUNDS.map(({ art }) =>
@@ -98,16 +98,16 @@ export const canopyRoom = (size: number): readonly [wide: number, tall: number] 
   return room ? [room.wide, room.tall] : [1, 1];
 };
 /**
- * Whether the tip of one is there, if it is open. Whoever draws them from their tips on has them whole
- * at the edge of a crowd as well.
+ * Where the tip of the umbrella is in whose room a place is. Whoever draws them from their tips on has
+ * them whole at the edge of a crowd as well.
  */
-export function isTip(size: number, c: number, r: number) {
+export function tipOf(size: number, c: number, r: number): readonly [c: number, r: number] {
   const room = ROUNDS[size];
-  if (!room) return true;
+  if (!room) return [c, r];
   const v = Math.floor(r / room.tall);
-  if (r - v * room.tall !== room.tall >> 1) return false;
-  const along = c + (hash(v, 91) % room.wide);
-  return along - Math.floor(along / room.wide) * room.wide === (room.wide - 1) >> 1;
+  const shift = hash(v, 91) % room.wide;
+  const u = Math.floor((c + shift) / room.wide);
+  return [u * room.wide - shift + ((room.wide - 1) >> 1), v * room.tall + (room.tall >> 1)];
 }
 
 /**
@@ -134,8 +134,8 @@ export function canopyAt(
   const [at, row] = [along - u * wide, r - v * tall];
   if (art) {
     // In a storm now and then one is blown inside out, for a moment: a few ribs and no cloth.
-    const flips = gale > 0.5 && ((turned + (dice >>> 20)) & 31) === 0;
-    const glyph = (flips ? blown! : art)[row]![at];
+    const flips = !!blown && gale > 0.5 && ((turned + (dice >>> 20)) & 31) === 0;
+    const glyph = (flips ? blown : art)[row]![at];
     if (!glyph || glyph === ' ') return undefined;
     found.glyph = glyph;
     const eighth = EIGHTHS[size]![row]![at]!;

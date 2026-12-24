@@ -110,8 +110,10 @@ function covered(
   // Its hem, all round.
   if (a > -0.36 || b > -0.3) return ['=', CLEAR];
   const sheen = Math.sin((u + v) * 1.5 + stage.time * 0.9);
-  if (sheen > 0.86 && Math.hypot(u, v) > 0.5) return ['/', 0xffffff];
-  return [glyph, mix(ink, CLEAR, 0.24 + 0.16 * Math.max(0, sheen))];
+  // The dome keeps its color: it is what all look at.
+  const dome = Math.hypot(u / DOME.long, v / DOME.broad) < 1;
+  if (sheen > 0.9 && !dome) return ['/', 0xffffff];
+  return [glyph, mix(ink, CLEAR, (dome ? 0.08 : 0.24) + (dome ? 0.3 : 0.16) * Math.max(0, sheen))];
 }
 /** The nearest a character's own ground comes to its middle, once that is larger than a flower. */
 const toward = (at: number, size: number) => Math.sign(at) * Math.max(0, Math.abs(at) - size * 0.4);

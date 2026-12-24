@@ -5,8 +5,8 @@ import {
   canopyRoom,
   coverAt,
   DRY,
-  isTip,
   rainSounds,
+  tipOf,
   umbrellasOf,
   weathered,
 } from './weather';
@@ -43,7 +43,7 @@ describe('the weather at events', () => {
     for (const size of [0, 1, 2, 3]) {
       const [wide, tall] = canopyRoom(size);
       const tips: [number, number][] = [];
-      for (let r = 0; r < tall * 10; r++) for (let c = 0; c < wide * 10; c++) if (isTip(size, c, r)) tips.push([c, r]); // prettier-ignore
+      for (let r = 0; r < tall * 10; r++) for (let c = 0; c < wide * 10; c++) if (tipOf(size, c, r).join() === `${c},${r}`) tips.push([c, r]); // prettier-ignore
       expect(tips).toHaveLength(100);
       for (const [c, r] of tips) {
         const open = !!canopyAt(size, c, r, 0.5);

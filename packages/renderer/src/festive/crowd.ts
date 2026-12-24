@@ -9,10 +9,20 @@ import type { ProcessionRoute } from '@atlas/shared';
 import { formationLayout } from '../life/formation-layout';
 import { PROCESSION } from '../life/procession';
 import { crowdGround, movingDensity, type CrowdSpot } from '../life/throng';
-import { clamp, ease, mix, NUMBERS, On, scaleOf, type Ink, type Stage } from '../scenes/stage';
+import {
+  clamp,
+  ease,
+  MIDDLE,
+  mix,
+  NUMBERS,
+  On,
+  scaleOf,
+  type Ink,
+  type Stage,
+} from '../scenes/stage';
 import { pushers, SHIRTS } from './street/voyadores';
 import type { FestiveFrame } from './types';
-import { canopyAt, canopyRoom, isTip, RAINCOATS, raincoatsOf, umbrellasOf } from './weather';
+import { canopyAt, canopyRoom, RAINCOATS, raincoatsOf, tipOf, umbrellasOf } from './weather';
 
 export type Mood = ProcessionRoute['kind'];
 
@@ -48,7 +58,7 @@ export type CrowdLook = {
 
 /** What share of them opens an umbrella in the rain: fewer where they walk close together, or need their hands. */
 const COVERS: Readonly<Record<Mood, number>> = {
-  procession: 0.62,
+  procession: 0.75,
   mass: 0.98,
   fluvial: 0.8,
   parade: 0.96,
@@ -189,7 +199,7 @@ export class Crowd {
   drawn = 0;
   /** And how many of an umbrella or a raincoat. */
   covered = 0;
-  /** Which characters of the last picture are theirs, for umbrellas to lie over. */
+  /** Which characters of the last picture are theirs, for umbrellas to lie over: 1, or 2 where one is. */
   private theirs = new Uint8Array(0);
   private blocks = new Map<number, Block>();
   private key: readonly number[] = [];
@@ -373,6 +383,8 @@ function painter(
   const waved = 1 - 0.55 * cover;
   /** The tips of the open umbrellas, by where they are and which they are, and how much each is swung. */
   const tips: number[] = [];
+  const thin = mood === 'parade';
+  const strays = new Map<number, [off: number, col: number, row: number, c: number, r: number, share: number]>(); // prettier-ignore
   const [roomy, high] = canopyRoom(size);
   /** How far whoever is at a place takes part in what runs through them, 0-1. */
   const taking = (x: number, y: number, does: Wave['does']) => {
@@ -398,8 +410,12 @@ function painter(
   /** Opens the umbrellas over them: whole ones, over whoever stands there but nothing else. */
   const open = () => {
     let covered = 0;
+    for (const [, ...stray] of strays.values()) tips.push(...stray);
     for (let n = 0; n < tips.length; n += 5) {
       const [col, row, c, r, share] = [tips[n]!, tips[n + 1]!, tips[n + 2]!, tips[n + 3]!, tips[n + 4]!]; // prettier-ignore
+      // Not where another one is already.
+      if (strays.size && col >= 0 && row >= 0 && col < cols && row < rows)
+        if ([-1, 1].some((by) => theirs[row * cols + clamp(col + by, 0, cols - 1)] === 2)) continue;
       const [x, y] = [(col + 0.5) * wide, (row + 0.5) * tall];
       const swung = taking(x, y, 'kerchief');
       const own = hash(c, r);
@@ -421,6 +437,10 @@ function painter(
           // In the dark they are but shapes, except for those with a light under them.
           if (lit) ink = burns ? mix(ink, WARM, 0.5 * lit) : mix(ink, 0, 0.36 * lit);
           mark(at, over.glyph, ink, On.land | On.lit);
+          theirs[at] = 2;
+          // A tree over its tip hides all of it.
+          stage.hearts[at * 2] = MIDDLE - i;
+          stage.hearts[at * 2 + 1] = MIDDLE - j;
           covered++;
           if (burns) warmed(at * 4, 0.16 * lit);
         }
@@ -486,7 +506,16 @@ function painter(
         const c = left + col - Math.round((on * COSINES[angle]!) / wide),
           r = top + row + Math.round((on * SINES[angle]!) / tall);
         const share = umbrellas * Math.min(1, density * 1.6);
-        if (isTip(size, c, r) && canopyAt(size, c, r, share)) tips.push(col, row, c, r, share);
+        const [tc, tr] = tipOf(size, c, r);
+        if (tc === c && tr === r) {
+          if (canopyAt(size, c, r, share)) tips.push(col, row, c, r, share);
+        } else if (thin && canopyAt(size, tc, tr, share)) {
+          // Where only a row or two of them stand, whoever is nearest to where it would be has it.
+          const key = tr * 0x100000 + tc;
+          const off = Math.abs(tc - c) + 4 * Math.abs(tr - r);
+          const [was] = strays.get(key) ?? [Infinity];
+          if (off < was) strays.set(key, [off, col, row, tc, tr, share]);
+        }
       }
       if (!inside) continue;
       const walks = flags & 2 ? walked + pushed * Math.max(0, 1 - near / PUSH) : 0;
@@ -545,10 +574,10 @@ function painter(
       if (over) {
         ({ glyph, ink } = over);
         if (swung > 0.4) ink = mix(ink, CLOTH, 0.4 * swung);
-        // Whoever has a candle under it lights it up from below.
-        if (lit && own < Math.max(candles, flame)) ink = mix(ink, WARM, 0.45 * lit);
-        // By day they are the brightest of all under a dark sky.
-        if (!lit) rule |= On.lit;
+        // A candle under it lights it up from below; without one it keeps its color, but darker.
+        if (lit) ink = own < Math.max(candles, flame) ? mix(ink, WARM, 0.5 * lit) : mix(ink, 0, 0.3 * lit); // prettier-ignore
+        // They are the brightest of all under a dark sky.
+        rule |= On.lit;
         covered++;
       } else if (part === Part.none) {
         if (!wields) continue;
@@ -584,7 +613,8 @@ function painter(
             : mix(shirt, 0, size < 4 ? 0.36 * (1 - shade) : 0.2 * (1 - shade) + 0.08 * (1 - sway));
       }
       // After dark what is lit stands out from those who hold it.
-      if (lit && glyph !== '*' && glows) ink = mix(mix(ink, WARM, 0.3 * lit), 0, 0.22 * lit);
+      if (lit && glyph !== '*' && glows && !over)
+        ink = mix(mix(ink, WARM, 0.3 * lit), 0, 0.22 * lit);
       else if (lit && !(rule & On.lit)) ink = mix(ink, 0, 0.18 * lit * (1 - flame));
       mark(i, glyph, ink, rule);
       drawn++;
