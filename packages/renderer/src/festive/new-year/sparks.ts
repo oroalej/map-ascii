@@ -89,13 +89,7 @@ function pool(
   color: Ink,
   power: number,
 ) {
-  stage.glow(
-    x,
-    y,
-    Math.max(radius * 4, stage.wide * 1.4),
-    color,
-    0.8 * power * flicker(stage, own),
-  );
+  gleam(stage, x, y, radius * 4, color, 0.8 * power * flicker(stage, own));
   if (stage.wide > DOT) return;
   const turn = stage.beat(3, stage.dice(own, 405)) & 63;
   patch(stage, x, y, radius * 1.9, (col, row, out) => {
@@ -132,7 +126,7 @@ export function fountain(
     // Full in the middle, and torn at the edge.
     if (spark > 1.25 - out * 0.85) return;
     const glyph = out < 0.24 ? '#' : out < 0.55 ? '*' : out < 0.82 ? '+' : "'";
-    stage.set(col, row, glyph, mix(out < 0.4 ? HOT : ink, edge, clamp(out * 1.3 - 0.4 + 0.3 * spark)), On.lit); // prettier-ignore
+    stage.set(col, row, glyph, mix(out < 0.24 ? HOT : ink, edge, clamp(out * 1.2 - 0.35 + 0.3 * spark)), On.lit); // prettier-ignore
   });
   stage.mark(x, y, '@', HOT, On.lit);
 }

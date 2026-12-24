@@ -9,14 +9,16 @@ import { random, sample } from '../../life/random';
 import { ease, type Stage } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
 import { burst, haze, HUES, isLit, shineOf, SMOKE, type Shot } from './bursts';
-import { groundOf, ontoStage, type Ground } from './ground';
-import type { Wash } from './wash';
+import type { Ground } from './ground';
+import type { Light } from './wash';
 
 type Size = {
   /** A square of the ground this many m wide has so many places, each with one every so many s. */
   apart: number;
   places: number;
   every: number;
+  /** Close by there are more of them, or the screen would be empty between two. */
+  more?: number;
   /** From the smallest to the largest: how far their sparks fly, m; most of them are small. */
   radius: readonly [number, number];
   /** Not from farther up than this, m a character: they would be dots among the lights of houses. */
@@ -26,9 +28,11 @@ type Size = {
 };
 const SIZES: readonly Size[] = [
   { apart: 340, places: 4, every: 9, radius: [55, 135], to: Infinity, smokes: true, tag: 1 },
-  { apart: 190, places: 2, every: 7.5, radius: [18, 34], to: 9, tag: 2 },
+  { apart: 190, places: 2, more: 6, every: 7.5, radius: [18, 34], to: 9, tag: 2 },
   { apart: 80, places: 2, every: 6.5, radius: [8, 16], to: 3, tag: 3 },
 ];
+/** Which is nearer than so many m a character. */
+const CLOSE = 1.8;
 /** How large one is that leaves smoke, m. */
 const SMOKES = 78;
 /** The longest that sparks fly, with their climb, s. */
@@ -36,8 +40,6 @@ const FLIES = 6.4;
 /** How far their light reaches, in how far they fly themselves, and how strong it is. */
 const SHINES = 2.1,
   STRONG = 0.95;
-/** However much goes off, the light on the ground stays this far under full, 0-255. */
-export const MOST = 170;
 /** Whoever chooses a home may choose any. */
 const NOBODY: ReadonlySet<number> = new Set();
 /** Places over homes that are remembered. */
@@ -56,24 +58,25 @@ export class Sky {
     if (this.homes !== homes || this.spots.size > KNOWN) this.spots.clear();
     this.homes = homes;
     const out: Shot[] = [];
-    for (const size of SIZES) if (wide <= size.to) this.gather(out, size, frame, level, ground, variants); // prettier-ignore
+    for (const size of SIZES) if (wide <= size.to) this.gather(out, size, frame, level, ground, variants, wide < CLOSE); // prettier-ignore
     return out.sort((a, b) => b.age - a.age);
   }
 
   private gather(
     out: Shot[],
-    { apart, places, every, radius: [least, most], smokes, tag }: Size,
+    { apart, places, more = places, every, radius: [least, most], smokes, tag }: Size,
     { time, homes }: FestiveFrame,
     level: number,
     { left, top, right, bottom, meters }: Ground,
     variants: readonly FireworkVariant[],
+    close: boolean,
   ) {
     const cell = apart / meters;
     const reach = (most * SHINES) / meters;
     const lasts = smokes ? SMOKE[0] + SMOKE[1] + 2 : FLIES;
     for (let row = Math.floor((top - reach) / cell); row <= (bottom + reach) / cell; row++)
       for (let col = Math.floor((left - reach) / cell); col <= (right + reach) / cell; col++)
-        for (let place = 0; place < places; place++) {
+        for (let place = 0; place < (close ? more : places); place++) {
           const own = cellHash(col * 8 + place, row * 8 + tag) & 0xfffffff;
           const turns = time / every + sample(own, 0, 301);
           for (let n = Math.floor(turns); (turns - n) * every < lasts + every; n--) {
@@ -106,35 +109,35 @@ export class Sky {
     this.spots.set(id, at);
     return at;
   }
-
-  draw(stage: Stage, frame: FestiveFrame, level: number, wash: Wash) {
-    const ground = groundOf(frame);
-    const onto = ontoStage(stage, frame, ground);
-    const { dir, strength } = frame.wind;
-    const wind = [dir[0] * strength, dir[1] * strength] as const;
-    const shots = this.shots(frame, level, ground, stage.wide);
-    for (const shot of shots) {
-      const [x, y] = onto(shot.x, shot.y);
-      if (isLit(shot) && stage.sees(x, y, shot.radius * SHINES))
-        show(stage, shot, x, y, wind, wash);
-    }
-    for (const shot of shots) if (shot.radius >= SMOKES) haze(stage, shot, ...onto(shot.x, shot.y), wind); // prettier-ignore
-  }
 }
 
-/** One with its light on everything round it. */
-export function show(
+/** One in the air, where it is on the stage. */
+export type Flying = { shot: Shot; x: number; y: number };
+
+/** The light of all of them on everything round them. */
+export const lightsOf = (stage: Stage, flying: readonly Flying[]): Light[] =>
+  flying.flatMap(({ shot, x, y }) => {
+    const { radius, kind, hues } = shot;
+    const shine = shineOf(shot);
+    // From far up it is no larger than the flower itself; close by it goes down every street.
+    const reach = Math.max(radius * SHINES, stage.wide * 6);
+    if (shine <= 0 || !stage.sees(x, y, reach)) return [];
+    const color = kind === 'willow' ? 0xffb050 : hues[0];
+    return [{ x, y, radius, reach, color, strength: STRONG * shine * ease(2, 34, radius) }];
+  });
+
+/** Draws them over everything, and their smoke where there is nothing else. */
+export function drawFlying(
   stage: Stage,
-  shot: Shot,
-  x: number,
-  y: number,
-  wind: readonly [number, number],
-  wash: Wash,
+  flying: readonly Flying[],
+  { dir, strength }: FestiveFrame['wind'],
 ) {
-  if (stage.sees(x, y, shot.radius * 1.1)) burst(stage, shot, x, y, wind);
-  const shine = shineOf(shot);
-  if (shine <= 0) return;
-  // From far up it is no larger than the flower itself; close by it goes down every street.
-  const reach = Math.max(shot.radius * SHINES, stage.wide * 6);
-  wash.add(stage, x, y, reach, shot.kind === 'willow' ? 0xffb050 : shot.hues[0], STRONG * shine * ease(10, 60, shot.radius)); // prettier-ignore
+  const wind = [dir[0] * strength, dir[1] * strength] as const;
+  stage.aloft = true;
+  for (const { shot, x, y } of flying)
+    if (isLit(shot) && stage.sees(x, y, shot.radius * 1.1)) burst(stage, shot, x, y, wind);
+  // From far up the smoke of the largest is enough.
+  const least = stage.wide > 4 ? SMOKES * 1.25 : SMOKES;
+  for (const { shot, x, y } of flying) if (shot.radius >= least) haze(stage, shot, x, y, wind);
+  stage.aloft = false;
 }

@@ -6,25 +6,72 @@
 import type { Ink, Stage } from '../../scenes/stage';
 
 const [ACROSS, DOWN] = [4, 2];
-/** A character's light where there is none, all of its own color kept (`Stage.open`), as one number. */
-const DARK = 0xff000000 | 0;
+/** Under what goes off right over it the ground stays this dark, so that sparks stand out from it. */
+const SHADE = 0.3;
+
+/** What a stage opens on: no light, and all of its own color (`Stage.open`). */
+const FULL = 0xff000000 | 0;
+/** How often a second it is worked out: light that swells and fades needs no more. */
+const RATE = 6;
+/** However much goes off, the light on the ground stays this far under full, 0-255. */
+const MOST = 170;
+
+export type Light = {
+  x: number;
+  y: number;
+  /** How far its sparks are, m, and how far it reaches. */
+  radius: number;
+  reach: number;
+  color: Ink;
+  strength: number;
+};
 
 export class Wash {
   private cols = 0;
   private rows = 0;
   private sums = new Float32Array(0);
-  private any = false;
+  /** What it comes to at each character, as `Stage.light` has it, and for which view and moment. */
+  private layer = new Int32Array(0);
+  private made = '';
 
-  open({ cols, rows }: Stage) {
+  /**
+   * Lays light on the stage, and the whole map darker by `dim`: eyes that look into fireworks see
+   * less of the ground. Before anything that shines by itself.
+   */
+  lay(stage: Stage, dim: number, lights: readonly Light[]) {
+    const { cols, rows, wide, corner, time, light } = stage;
+    const now = [cols, rows, wide, ...corner, Math.floor(time * RATE)].join();
+    if (now !== this.made) {
+      this.made = now;
+      this.open(stage);
+      for (const one of lights) this.add(stage, one);
+      this.spread(stage, Math.round(255 * (1 - dim)) << 24, lights.length > 0);
+    }
+    const { layer } = this;
+    const all = new Int32Array(light.buffer);
+    for (let i = 0; i < all.length; i++) {
+      const mine = layer[i]!;
+      if (all[i] === FULL) all[i] = mine;
+      else {
+        const at = i * 4;
+        light[at] = light[at]! + (mine & 255);
+        light[at + 1] = light[at + 1]! + ((mine >> 8) & 255);
+        light[at + 2] = light[at + 2]! + ((mine >> 16) & 255);
+        light[at + 3] = light[at + 3]! * (1 - dim);
+      }
+    }
+  }
+
+  private open({ cols, rows }: Stage) {
     this.cols = Math.ceil(cols / ACROSS) + 1;
     this.rows = Math.ceil(rows / DOWN) + 1;
     const size = this.cols * this.rows * 3;
     if (this.sums.length === size) this.sums.fill(0);
     else this.sums = new Float32Array(size);
-    this.any = false;
+    if (this.layer.length !== cols * rows) this.layer = new Int32Array(cols * rows);
   }
 
-  add({ wide, tall }: Stage, x: number, y: number, reach: number, color: Ink, strength: number) {
+  private add({ wide, tall }: Stage, { x, y, radius, reach, color, strength }: Light) {
     const { cols, rows, sums } = this;
     const [w, h] = [ACROSS * wide, DOWN * tall];
     const [r, g, b] = [(color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255];
@@ -38,24 +85,23 @@ export class Wash {
       for (let col = left; col <= right; col++) {
         const off = ((col * w - x) ** 2 + dy) / most;
         if (off >= 1) continue;
-        const share = strength * (1 - off) ** 2;
+        const within = Math.min(1, (off * most) / (radius * radius));
+        const share = strength * (1 - off) ** 2 * (SHADE + (1 - SHADE) * within);
         const i = (row * cols + col) * 3;
         sums[i]! += r * share;
         sums[i + 1]! += g * share;
         sums[i + 2]! += b * share;
-        this.any = true;
       }
     }
   }
 
-  /** Lays it on the stage; `most` is as bright as it gets, however much goes off at once. */
-  lay({ cols, rows, light }: Stage, most: number) {
-    if (!this.any) return;
-    const { sums } = this;
+  /** Works out each character's from the few it is known at. */
+  private spread({ cols, rows }: Stage, dark: number, any: boolean) {
+    const { sums, layer } = this;
+    layer.fill(dark);
+    if (!any) return;
     const line = this.cols * 3;
-    // Most characters have no light yet: those are written in one go, which is several times faster.
-    const all = new Int32Array(light.buffer);
-    for (let i = 0; i < sums.length; i++) if (sums[i]) sums[i] = most * (1 - Math.exp(-sums[i]!));
+    for (let i = 0; i < sums.length; i++) if (sums[i]) sums[i] = MOST * (1 - Math.exp(-sums[i]!));
     const now = new Float64Array(line);
     for (let row = 0; row < rows; row++) {
       const above = Math.floor(row / DOWN) * line;
@@ -74,12 +120,7 @@ export class Wash {
           continue;
         }
         for (let i = row * cols + col; col < to; col++, i++) {
-          if (all[i] === DARK) all[i] = DARK | (b << 16) | (g << 8) | r;
-          else {
-            light[i * 4] = light[i * 4]! + r;
-            light[i * 4 + 1] = light[i * 4 + 1]! + g;
-            light[i * 4 + 2] = light[i * 4 + 2]! + b;
-          }
+          layer[i] = dark | (b << 16) | (g << 8) | r;
           r += dr;
           g += dg;
           b += db;

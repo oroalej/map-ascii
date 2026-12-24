@@ -33,6 +33,8 @@ export type Shot = {
   rise: number;
 };
 
+/** Nearer than this, m a character, large sparks are three characters wide. */
+const FAT = 1.4;
 /** How long sparks last from the moment they fly, s: a willow's hang on and come down as embers. */
 const LASTS: Record<FireworkVariant, number> = { peony: 3, chrysanthemum: 3.4, ring: 2.7, willow: 4.6 }; // prettier-ignore
 /** How soon it is open: the larger, the more this is. */
@@ -74,27 +76,27 @@ function sheetsOf(stage: Stage, { kind, radius, hues: [ink, second] }: Shot): Sh
   switch (kind) {
     case 'ring':
       return [
-        { out: 1, count: some(0.62, 130), ink, tail: 0.05, tag: 1 },
-        { out: 0.34, count: some(0.16, 26), ink: second, tail: 0, tag: 2 },
+        { out: 1, count: some(0.8, 210), ink, tail: 0.05, tag: 1 },
+        { out: 0.34, count: some(0.2, 44), ink: second, tail: 0, tag: 2 },
       ];
     case 'chrysanthemum':
       return [
-        { out: 1, count: some(0.3, 58), ink, tail: 0.42, tag: 1 },
-        { out: 0.55, count: some(0.14, 26), ink: second, tail: 0.3, tag: 2 },
+        { out: 1, count: some(0.4, 84), ink, tail: 0.42, tag: 1 },
+        { out: 0.55, count: some(0.18, 38), ink: second, tail: 0.3, tag: 2 },
       ];
     case 'willow':
-      return [{ out: 1, count: some(0.26, 46), ink: 0xffc050, tail: 0.62, tag: 1 }];
+      return [{ out: 1, count: some(0.34, 66), ink: 0xffc050, tail: 0.62, tag: 1 }];
     default:
       return [
-        { out: 1, count: some(0.62, 130), ink, tail: 0.12, tag: 1 },
-        { out: 0.7, count: some(0.34, 70), ink, tail: 0.08, tag: 2 },
-        { out: 0.36, count: some(0.15, 26), ink: second, tail: 0, tag: 3 },
+        { out: 1, count: some(0.74, 190), ink, tail: 0.12, tag: 1 },
+        { out: 0.7, count: some(0.44, 110), ink, tail: 0.08, tag: 2 },
+        { out: 0.36, count: some(0.2, 44), ink: second, tail: 0, tag: 3 },
       ];
   }
 }
 
 /** What a spark looks like as it burns down. */
-const headOf = (share: number) => (share < 0.42 ? '*' : share < 0.68 ? '+' : share < 0.86 ? "'" : '.'); // prettier-ignore
+const headOf = (share: number) => (share < 0.55 ? '*' : share < 0.78 ? '+' : share < 0.9 ? "'" : '.'); // prettier-ignore
 
 /** One at its place on the stage, `wind` m/s across and down. */
 export function burst(
@@ -117,10 +119,12 @@ export function burst(
   const [dx, dy] = [wind[0] * DRIFTS * t, wind[1] * DRIFTS * t];
   // White-hot as they fly off, and dark red embers at the end.
   const hot = 1 - ease(0, 0.35, t),
-    old = ease(0.5, 1, share);
+    old = ease(0.6, 1, share);
+  // Close by each spark is more than a character.
+  const fat = wide < FAT && radius > 30 * wide;
   for (const { out, count, ink, tail, tag } of sheetsOf(stage, shot)) {
     const turn = stage.dice(id, 60 + tag) * TURN;
-    const paint = mix(mix(ink, 0xfffbe8, 0.85 * hot), dimmed(ink, 0.62), old);
+    const paint = mix(mix(ink, 0xfffbe8, 0.85 * hot), dimmed(ink, 0.45), old);
     for (let i = 0; i < count; i++) {
       const own = (id * 61 + i) & 0xffff;
       const loose = stage.dice(own, 70 + tag);
@@ -144,10 +148,19 @@ export function burst(
       }
       // Some of the last ones crackle.
       const crackles = share > 0.55 && kind !== 'willow' && stage.dice(own, 200 + stage.beat(5)) < 0.12; // prettier-ignore
-      stage.mark(x + dx + cos * far, y + dy + sin * far, crackles ? '*' : headOf(share + 0.1 * loose), crackles ? 0xfff4d8 : paint, On.lit); // prettier-ignore
+      spark(stage, x + dx + cos * far, y + dy + sin * far, crackles ? '*' : headOf(share + 0.1 * loose), crackles ? 0xfff4d8 : paint, fat); // prettier-ignore
     }
   }
   if (t < 0.3) heart(stage, x, y, Math.min(radius * 0.12, 5) * (1 - t / 0.3));
+}
+
+/** One of its sparks, with the map kept off both its sides, or it would drown among the roofs. */
+function spark(stage: Stage, x: number, y: number, glyph: string, ink: Ink, fat: boolean) {
+  const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
+  const beside = fat ? 2 : 1;
+  for (let n = -beside; n <= beside; n++) if (n && stage.isFree(col + n, row)) stage.clear(col + n, row); // prettier-ignore
+  if (fat) for (const n of [-1, 1]) stage.set(col + n, row, glyph === '*' ? '+' : glyph, dimmed(ink, 0.25), On.lit); // prettier-ignore
+  stage.set(col, row, glyph, ink, On.lit);
 }
 
 /** The flash in its middle, a few characters at most. */

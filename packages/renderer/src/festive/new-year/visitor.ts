@@ -2,10 +2,10 @@
 import { isGone } from '../../scenes/people';
 import { dimmed, ease, On } from '../../scenes/stage';
 import type { FestiveFrame, LngLat } from '../types';
-import { pots, ring } from './family';
+import type { Shot } from './bursts';
+import { pots, ring, rings } from './family';
 import { groundOf, placeOf } from './ground';
 import type { Site } from './sites';
-import { show } from './sky';
 import { burning, firecrackers, fountain, scraps, stringLasts, wheel } from './sparks';
 import { rocketOf, ROCKET_LASTS, type Scene } from './street';
 
@@ -24,9 +24,6 @@ const MOST = 14;
 const JOIN = 36,
   SPREADS = 26,
   NEXT_DOOR = 22;
-/** Three rings, one after another, that go so far, m. */
-const RINGS = 3,
-  RING = 6.5;
 
 export class Visitor {
   private things: Thing[] = [];
@@ -56,22 +53,29 @@ export class Visitor {
     return this.things.map((thing) => ({ ...thing, age: time - thing.from }));
   }
 
-  /** How loud a place answers to a horn blown near it, 0-1. */
-  joins(x: number, y: number, { time }: FestiveFrame, meters: number): number {
-    let loud = 0;
-    for (const thing of this.things) {
-      if (thing.what !== 'horns') continue;
-      const off = Math.hypot(thing.x - x, thing.y - y) * meters;
-      const age = time - thing.from - off / SPREADS;
-      if (off < JOIN) loud = Math.max(loud, ease(0, 0.2, age) * (1 - ease(5, 6, age)));
-    }
-    return loud;
+  /** Their rockets in the air. */
+  rockets = (time: number): Shot[] =>
+    this.now(time).flatMap(({ what, own, age, x, y }) =>
+      what === 'rocket' ? [rocketOf(own, age, x, y, 24)] : [],
+    );
+
+  /** How loud whoever is at a place answers a horn blown near them, 0-1. */
+  called({ time }: FestiveFrame, meters: number): Scene['called'] {
+    const horns = this.things.filter(({ what }) => what === 'horns');
+    if (!horns.length) return () => 0;
+    return (x, y) => {
+      let loud = 0;
+      for (const { x: hx, y: hy, from } of horns) {
+        const off = Math.hypot(hx - x, hy - y) * meters;
+        const age = time - from - off / SPREADS;
+        if (off < JOIN) loud = Math.max(loud, ease(0, 0.2, age) * (1 - ease(5, 6, age)));
+      }
+      return loud;
+    };
   }
 
   draw(scene: Scene, sites: readonly Site[]) {
-    const { stage, frame, onto, wash } = scene;
-    const { dir, strength } = frame.wind;
-    const wind = [dir[0] * strength, dir[1] * strength] as const;
+    const { stage, frame, onto } = scene;
     const { meters } = groundOf(frame);
     for (const { what, x: px, y: py, age, own, along } of this.now(frame.time)) {
       const [x, y] = onto(px, py);
@@ -82,31 +86,20 @@ export class Visitor {
         const left = 1 - ease(stringLasts(STRING) + 30, LASTS.string, age);
         scraps(stage, own, x, y, along, [STRING / 2 + 1.5, 2.6], 0.85 * left * ease(0, 7, age));
         if (age < stringLasts(STRING)) firecrackers(stage, own, x, y, along, STRING, age);
-      } else if (what === 'rocket') {
-        stage.aloft = true;
-        show(stage, rocketOf(own, age, px, py, 24), x, y, wind, wash);
-        stage.aloft = false;
       } else if (what === 'horns') this.horns(scene, x, y, age);
-      else this.pots(scene, sites, { px, py, x, y, age, own, meters });
+      else if (what === 'pots') this.pots(scene, sites, { px, py, x, y, age, own, meters });
     }
   }
 
   /** Rings go out from whoever was clicked, and from everybody on foot round them. */
-  private horns({ stage, frame }: Scene, x: number, y: number, age: number) {
-    const round = (mx: number, my: number, since: number, ink: number) => {
-      for (let n = 0; n < RINGS; n++) {
-        const out = since * 0.85 - n * 0.45;
-        if (out > 0 && out < 1) ring(stage, mx, my, 0.9 + out * RING, dimmed(ink, 0.65 * out));
-      }
-    };
-    round(x, y, age % 2.4, 0xffd23c);
+  private horns({ stage, frame, called }: Scene, x: number, y: number, age: number) {
+    rings(stage, x, y, age, 1 - ease(5, 6.5, age));
     if (isGone(stage)) return;
-    for (const agent of frame.agents) {
-      if (agent.kind !== 'person') continue;
-      const [mx, my] = stage.spot([agent.lng, agent.lat]);
-      const off = Math.hypot(mx - x, my - y);
-      const since = age - off / SPREADS;
-      if (off > 1.5 && off < JOIN && since > 0) round(mx, my, since % 2.4, 0xff8a5c);
+    for (const { kind, lng, lat } of frame.agents) {
+      if (kind !== 'person') continue;
+      const loud = called(...placeOf([lng, lat]));
+      if (loud > 0)
+        rings(stage, ...stage.spot([lng, lat]), age + ((lng * 1e6) % 1), loud, 0xff8a5c);
     }
   }
 

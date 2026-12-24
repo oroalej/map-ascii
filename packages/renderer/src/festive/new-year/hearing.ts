@@ -68,7 +68,7 @@ export class Hearing {
     if (doings.sky > 0.02) tell('new-year-booms', middle, { level: doings.sky });
     // The largest and nearest first.
     const loud = (shot: Shot) => (0.35 + (0.65 * shot.radius) / 135) / (1 + off(shot) / 250);
-    const shots = sky.shots(frame, doings.sky, ground, 3).filter(isFresh);
+    const shots = sky.shots(frame, doings.sky, ground, frame.zoom > 18 ? 1.5 : 3).filter(isFresh);
     const gathers = (season?.revels?.gathers ?? []).map(({ at }) => {
       const [x, y] = placeOf(at);
       return { x, y };
@@ -76,13 +76,8 @@ export class Hearing {
     const near = sites.filter((site) => off(site) < NEAR);
     const rockets = [
       ...near.flatMap((site) => rocketsOf(site, doings, time)),
-      ...gathers.flatMap(({ x, y }, own) =>
-        rocketsOver(time, own, doings.streets).map(({ id, age }) => rocketOf(id, age, x, y, 20)),
-      ),
-      ...visitor.now(time).flatMap(
-        ({ what, own, age, x, y }) =>
-        what === 'rocket' ? [rocketOf(own, age, x, y, 24)] : [], // prettier-ignore
-      ),
+      ...rocketsOver(frame, doings.streets, ground.meters),
+      ...visitor.rockets(time),
     ];
     for (const shot of rockets)
       if (shot.age < FRESH && this.picks('rocket', shot.id, time))

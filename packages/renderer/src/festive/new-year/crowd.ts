@@ -6,11 +6,12 @@ import { sample } from '../../life/random';
 import { noise } from '../../scenes/noise';
 import { bust, isGone, person } from '../../scenes/people';
 import { On, type Stage } from '../../scenes/stage';
+import type { FestiveFrame, LngLat } from '../types';
+import type { Shot } from './bursts';
 import { joyOf, torotot } from './family';
 import { groundOf, placeOf } from './ground';
-import { show } from './sky';
 import { fountain, wheel } from './sparks';
-import { rocketOf, ROCKET_LASTS, ROCKETS_TO, type Scene } from './street';
+import { rocketOf, ROCKET_LASTS, type Scene } from './street';
 
 /** Nobody is nearer to the middle than this share of the way out. */
 const CLEAR = 0.52;
@@ -21,6 +22,14 @@ const TURN = 18,
   ROCKET = 4.5;
 /** How fast a wave of arms goes round, turns a second. */
 const WAVE = 0.22;
+
+/** Whether a place is among those of one who are round its middle. */
+export const isAmong = (at: LngLat, { season }: FestiveFrame, meters: number) =>
+  !!season?.revels?.gathers?.some((one) => {
+    const [[x, y], [mx, my]] = [placeOf(at), placeOf(one.at)];
+    const out = (Math.hypot(x - mx, y - my) * meters) / one.radius_m;
+    return out > CLEAR * 0.9 && out < 1.05;
+  });
 
 type Spot = readonly [dx: number, dy: number, own: number];
 const rings = new Map<number, readonly Spot[]>();
@@ -43,20 +52,25 @@ function spotsOf(radius: number): readonly Spot[] {
   return spots;
 }
 
-/** The rockets of one that are in the air now, with when they went up. */
-export function rocketsOver(time: number, own: number, level: number) {
-  const out: { id: number; age: number }[] = [];
-  const turns = time / ROCKET + own * 0.31;
-  for (let n = Math.floor(turns); (turns - n) * ROCKET < ROCKET_LASTS; n--) {
-    const id = (own * 911 + n * 13) & 0xffff;
-    if (sample(id, 0, 352) < level * 1.3) out.push({ id, age: (turns - n) * ROCKET });
-  }
-  return out;
+/** The rockets that go up from where a town gathers, those in the air now. */
+export function rocketsOver({ season, time }: FestiveFrame, level: number, meters: number): Shot[] {
+  return (season?.revels?.gathers ?? []).flatMap(({ at, radius_m }, own) => {
+    const [x, y] = placeOf(at);
+    const out: Shot[] = [];
+    const turns = time / ROCKET + own * 0.31;
+    for (let n = Math.floor(turns); (turns - n) * ROCKET < ROCKET_LASTS; n--) {
+      const id = (own * 911 + n * 13) & 0xffff;
+      if (sample(id, 0, 352) >= level * 1.3) continue;
+      const off = ((sample(id, 0, 353) - 0.5) * radius_m) / meters;
+      out.push(rocketOf(id, (turns - n) * ROCKET, x + off, y - off * 0.6, 17 + 9 * sample(id, 1, 353))); // prettier-ignore
+    }
+    return out;
+  });
 }
 
 export function crowds(scene: Scene) {
-  const { stage, frame, doings, onto, wash } = scene;
-  const { time, season, wind, night } = frame;
+  const { stage, frame, doings, onto, called } = scene;
+  const { time, season, night } = frame;
   const { crowd, streets, midnight } = doings;
   const { meters } = groundOf(frame);
   for (const [own, { at, radius_m: radius }] of (season?.revels?.gathers ?? []).entries()) {
@@ -64,14 +78,9 @@ export function crowds(scene: Scene) {
     const [x, y] = onto(px, py);
     if (!stage.sees(x, y, radius * 3)) continue;
     if (night > 0.4) {
+      // Lamps, and phones held up.
+      stage.glow(x, y, radius * 1.7, 0xffc88a, 0.6 * crowd);
       fires(stage, own, x, y, radius, time, streets);
-      if (stage.wide <= ROCKETS_TO)
-        for (const { id, age } of rocketsOver(time, own, streets)) {
-          const off = (sample(id, 0, 353) - 0.5) * radius;
-          stage.aloft = true;
-          show(stage, rocketOf(id, age, px, py, 17 + 9 * sample(id, 1, 353)), x + off, y - off * 0.6, [wind.dir[0] * wind.strength, wind.dir[1] * wind.strength], wash); // prettier-ignore
-          stage.aloft = false;
-        }
     }
     if (isGone(stage)) continue;
     const joy = joyOf(midnight);
@@ -84,11 +93,12 @@ export function crowds(scene: Scene) {
       const angle = Math.atan2(-dy, -dx);
       const round = (angle / (Math.PI * 2) + time * WAVE + 1) % 1;
       const hops = (time * 1.7 + sample(mine, 1, 354)) % 1 < 0.55;
-      const up = joy > 0.5 ? hops : counts || (streets > 0.5 && round < 0.14);
+      const call = called(px + dx / meters, py + dy / meters);
+      const up = joy > 0.5 || call > 0.3 ? hops : counts || (streets > 0.5 && round < 0.14);
       const who = mine % 5 === 0 ? 'child' : 'townsfolk';
       if (up) bust(stage, who, mine, Math.floor(mx / stage.wide), Math.floor(my / stage.tall), '\\/', On.land); // prettier-ignore
       else person(stage, who, mine, mx, my, angle + 0.6 * (noise(time * 0.2, mine * 0.7, 4) - 0.5), { stands: stage.beat(0.5, sample(mine, 2, 354)) % 3, on: On.land }); // prettier-ignore
-      if (mine % 6 === 1) torotot(stage, mine, mx, my, angle, noise(time * 0.5, mine * 0.3, 7) < 0.2 + 0.4 * streets ? 1 : 0); // prettier-ignore
+      if (mine % 7 === 1) torotot(stage, mine, mx, my, angle, noise(time * 0.5, mine * 0.3, 7) < 0.16 + 0.14 * streets + call ? 1 : 0); // prettier-ignore
     }
   }
 }

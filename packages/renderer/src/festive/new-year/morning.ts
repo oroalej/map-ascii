@@ -17,6 +17,9 @@ const SWEEPS = 0.24;
 /** How many have a stall by day: more where people meet. */
 const STALLS = [0.05, 0.4] as const;
 
+/** From farther up than this, m a character, paper is only a trace of red. */
+const FAR = 2.6;
+
 const littered = ({ seed, shared }: Site) => shared || sample(seed, 0, 341) < LITTERED;
 /** How far one place has been swept, 0-1. */
 export const sweptAt = ({ seed }: Site, swept: number) =>
@@ -24,8 +27,9 @@ export const sweptAt = ({ seed }: Site, swept: number) =>
 export const isStall = ({ seed, plaza }: Site) => sample(seed, 0, 343) < STALLS[plaza ? 1 : 0];
 
 /** What the night left at a place, and whoever sweeps there. */
-export function litter({ stage, doings, onto }: Scene, site: Site) {
-  if (!littered(site)) return;
+export function litter({ stage, frame, doings, onto }: Scene, site: Site) {
+  // By night, from farther up, all of it is dark.
+  if (!littered(site) || (stage.wide > FAR && frame.night > 0.5)) return;
   const { x: px, y: py, along, away, seed, shared } = site;
   const [x, y] = onto(px, py);
   const [long, broad] = shared ? [8, 3.4] : [4.5 + (seed % 3), 2.2];
@@ -34,8 +38,26 @@ export function litter({ stage, doings, onto }: Scene, site: Site) {
   if (clean >= 1) return;
   const [cx, cy] = [x - Math.cos(away) * 1.6, y - Math.sin(away) * 1.6];
   const dense = doings.scraps * (shared ? 0.95 : 0.6);
+  if (stage.wide > FAR) return trace(stage, seed, cx, cy, along, long, dense * (1 - clean));
   scraps(stage, seed, cx, cy, along, [long, broad], dense, clean);
   if (clean > 0) sweeper(stage, seed, cx, cy, along, long * (2 * clean - 1), broad);
+}
+
+/** The same from so far up that it is a few characters. */
+function trace(
+  stage: Stage,
+  own: number,
+  x: number,
+  y: number,
+  angle: number,
+  long: number,
+  dense: number,
+) {
+  for (let n = 0; n < 3; n++) {
+    if (sample(own, n, 346) > dense) continue;
+    const at = (n - 1) * Math.min(long, stage.wide);
+    stage.mark(x + Math.cos(angle) * at, y + Math.sin(angle) * at, n % 2 ? '"' : ',', n % 2 ? 0xe8443c : 0xc22c30, On.land); // prettier-ignore
+  }
 }
 
 /** Someone with a broom at the edge of what is left, back and forth across it, a heap before them. */

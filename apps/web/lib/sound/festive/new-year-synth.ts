@@ -20,13 +20,13 @@ export const NEW_YEAR_LOOP_BUILDS: Record<keyof typeof NEW_YEAR_LOOPS, Build> = 
   cityBooms(rand) {
     const seconds = 6;
     const out = buffer(seconds);
-    const low = filter(noise(32768, rand), 'low', 170, 0.7);
-    const deep = filter(noise(32768, rand), 'low', 95, 0.8);
+    const low = filter(noise(32768, rand), 'low', 330, 0.7);
+    const deep = filter(noise(32768, rand), 'low', 150, 0.8);
     for (let k = 0; k < 19; k++) {
       const time = ((k + between(rand, 0.1, 0.9)) / 19) * seconds;
       const near = rand() ** 2.2;
       const g = 0.25 + near;
-      strike(out, time, between(rand, 46, 74), between(rand, 0.07, 0.12), 0.5 * g);
+      strike(out, time, between(rand, 74, 128), between(rand, 0.05, 0.09), 0.55 * g);
       puff(out, k % 3 ? low : deep, time, 0.006 + 0.02 * (1 - near), between(rand, 0.09, 0.2), 2.4 * g, rand); // prettier-ignore
       puff(out, deep, time + 0.12, 0.1, between(rand, 0.25, 0.4), 1.1 * g, rand);
     }

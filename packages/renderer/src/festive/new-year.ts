@@ -1,14 +1,16 @@
 /** New Year's Eve and the first of January: what goes on in the sky and down in the streets. */
 import type { Festivity, FestiveClick, FestiveFrame, LngLat } from './types';
 import { isResidentialBuilding } from '../fireworks-sites';
+import type { LifeTile } from '../life/simulate';
+import { EXTENT, tileToLngLat } from '../raster/tile-space';
 import { doingsOf } from './new-year/clock';
-import { crowds } from './new-year/crowd';
+import { crowds, isAmong, rocketsOver } from './new-year/crowd';
 import { Hearing } from './new-year/hearing';
 import { groundOf, ontoStage, placeOf, type Ground } from './new-year/ground';
 import { isStall, litter, stall } from './new-year/morning';
 import { sitesOf, type Site } from './new-year/sites';
-import { MOST, Sky } from './new-year/sky';
-import { family, isOut, rockets, STREETS_TO, type Scene } from './new-year/street';
+import { drawFlying, lightsOf, Sky } from './new-year/sky';
+import { family, isOut, ROCKETS_TO, rocketsOf, STREETS_TO, type Scene } from './new-year/street';
 import { Visitor, type Lit } from './new-year/visitor';
 import { Wash } from './new-year/wash';
 
@@ -25,10 +27,12 @@ const MEANT = 5,
   BY_STREET = 40;
 /** How far off the screen a place still shows something on it, m. */
 const PAST = 40;
+/** How much darker the map is under a sky full of fireworks. */
+const DIMS = 0.5;
 /** From where on one can tell them. */
 const CLOSE = { fires: 15.6, horns: 18.6, fruits: 17.5 } as const;
 /** How long a picture may look for more of them, ms. */
-const SEARCH = 2;
+const SEARCH = 3;
 
 export function newYear(): Festivity {
   const sky = new Sky();
@@ -42,7 +46,12 @@ export function newYear(): Festivity {
   const gather = ({ tiles }: FestiveFrame, { left, top, right, bottom, meters }: Ground) => {
     const past = PAST / meters;
     const late = performance.now() + SEARCH;
-    const all = tiles.map((tile) => sitesOf(tile, late));
+    // From the middle of the view outward.
+    const off = ({ tile }: LifeTile) => {
+      const [x, y] = placeOf(tileToLngLat(tile, { x: EXTENT / 2, y: EXTENT / 2 }));
+      return Math.hypot(x - (left + right) / 2, y - (top + bottom) / 2);
+    };
+    const all = [...tiles].sort((a, b) => off(a) - off(b)).map((tile) => sitesOf(tile, late));
     // A view that holds still has the same ones.
     const view = [left, top, right, bottom, ...all.map(({ length }) => length)].join();
     if (view === viewed) return near;
@@ -79,23 +88,33 @@ export function newYear(): Festivity {
     draw(stage, frame) {
       const doings = doingsOf(frame)!;
       const ground = groundOf(frame);
-      const scene: Scene = { stage, frame, doings, wash, onto: ontoStage(stage, frame, ground) };
-      wash.open(stage);
+      const onto = ontoStage(stage, frame, ground);
+      const called = visitor.called(frame, ground.meters);
       const sites = stage.wide < STREETS_TO ? gather(frame, ground) : [];
+      const shots = sky.shots(frame, doings.sky, ground, stage.wide);
+      if (stage.wide < ROCKETS_TO) {
+        for (const site of sites) shots.push(...rocketsOf(site, doings, frame.time));
+        shots.push(...rocketsOver(frame, doings.streets, ground.meters));
+      }
+      shots.push(...visitor.rockets(frame.time));
+      const flying = shots.map((shot) => {
+        const [x, y] = onto(shot.x, shot.y);
+        return { shot, x, y };
+      });
+      wash.lay(stage, DIMS * doings.sky * frame.night, lightsOf(stage, flying));
+      const scene: Scene = { stage, frame, doings, onto, called };
       inStreets(scene, sites);
       visitor.draw(scene, sites);
-      stage.aloft = true;
-      sky.draw(stage, frame, doings.sky, wash);
-      rockets(scene, sites);
-      stage.aloft = false;
-      wash.lay(stage, MOST);
+      drawFlying(stage, flying, frame.wind);
     },
     tap(click, frame) {
       const { at, ground } = click;
       const { time } = frame;
       const doings = doingsOf(frame)!;
       const out = (site: Site) => isOut(site, doings);
-      if (blows(click) || (isOpen(click, frame) && nearest(at, frame, MEANT, out))) {
+      const among = () =>
+        nearest(at, frame, MEANT, out) || (doings.crowd > 0.1 && isAmong(at, frame, groundOf(frame).meters)); // prettier-ignore
+      if (blows(click) || (isOpen(click, frame) && among())) {
         visitor.blow(at, time);
         return 'new-year-horns';
       }

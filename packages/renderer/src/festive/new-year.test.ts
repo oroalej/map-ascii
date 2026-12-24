@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import type { LifeGeometry } from '../life/geometry';
+import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { FeatureInfo } from '../raster/geometry';
+import { newYear } from './new-year';
+import { doingsOf } from './new-year/clock';
+import { placeOf } from './new-year/ground';
+import { sitesOf } from './new-year/sites';
+import { drawn, frameOf, place, seasonOf, viewOf } from './stage.test-utils';
+import type { FestiveClick } from './types';
+
+const season = seasonOf('new-year', {
+  fireworks: { label: 'Fireworks', variants: ['peony', 'ring'] },
+  revels: {
+    label: 'Eve',
+    eve: { month: 12, day: 31 },
+    hours: [[0, 1], [1, 0.4], [2, 0], [18, 0], [20, 0.2], [23.9, 1]], // prettier-ignore
+    gathers: [{ at: place(60, 98), radius_m: 12 }],
+  },
+});
+
+/** A tile of 611 m a side at zero degrees: a street from west to east, and houses north of it. */
+const UNIT = 4096 / 611.5;
+const ring = (left: number, top: number, right: number, bottom: number) => [
+  [[left, top], [right, top], [right, bottom], [left, bottom], [left, top]].map(([x, y]) => ({ x: x! * UNIT, y: y! * UNIT })), // prettier-ignore
+];
+const tile: LifeTile = {
+  key: '16/32768/32768',
+  tile: { z: 16, x: 32768, y: 32768 },
+  life: {
+    ...{ coords: Float32Array.from([0, 50, 200, 50].map((at) => at * UNIT)), starts: [0, 2] },
+    ...{ kinds: [2], widths: [6], places: Float32Array.of(80 * UNIT, 20 * UNIT, 0, 5, 1) },
+    areas: [
+      { kind: 'carriageway', rings: ring(0, 47, 200, 53) },
+      ...[0, 40, 80, 120, 160].map((x) => ({ kind: 'blocked', rings: ring(x, 25, x + 30, 37) })),
+      { kind: 'blocked', rings: ring(0, 56, 200, 70), water: true },
+    ],
+  } as unknown as LifeGeometry,
+};
+const at = (hours: number, minutes = 0, over: object = {}) => {
+  const eve = hours >= 12;
+  return frameOf({
+    ...{ season, tiles: [tile], night: hours > 18 || hours < 5 ? 1 : 0, time: 40 },
+    ...{ minutes: hours * 60 + minutes, month: eve ? 12 : 1, day: eve ? 31 : 1 },
+    ...over,
+  });
+};
+const click = (east: number, south: number, over: Partial<FestiveClick> = {}): FestiveClick => ({
+  at: place(east, south),
+  ...over,
+});
+const view = viewOf(140, 70, 1, 1.65);
+
+describe("new year's eve", () => {
+  it('goes by the clock of that night', () => {
+    expect(doingsOf(at(20))!.sky).toBeCloseTo(0.2);
+    expect(doingsOf(at(0, 5))!.sky).toBeGreaterThan(0.9);
+    expect(doingsOf(at(0, 0))!.midnight).toBe(0);
+    expect(doingsOf(at(23, 59.5))!.midnight).toBeCloseTo(-30);
+    const morning = doingsOf(at(7, 30))!;
+    expect(morning).toMatchObject({ sky: 0, crowd: 0 });
+    expect(morning.scraps).toBeGreaterThan(0.9);
+    expect(morning.swept).toBeGreaterThan(0.1);
+    expect(doingsOf(at(12, 0, { day: 30 }))).toBeUndefined();
+    expect(doingsOf(at(0, 5, { day: 2 }))).toBeUndefined();
+    // Whoever only looks at the season always finds it at its best.
+    expect(doingsOf(frameOf({ season, night: 1, preview: true, day: 4 }))!.sky).toBe(1);
+    expect(newYear().on(frameOf({ season: seasonOf('christmas') }))).toBe(false);
+  });
+
+  it('keeps families beside the street, on open ground near a house', () => {
+    const sites = sitesOf(tile, Infinity);
+    expect(sites.length).toBeGreaterThan(8);
+    // Water is south of the street, so all of them are north of it, between it and the houses.
+    const [[, walls], [, kerb]] = [placeOf(place(0, 37)), placeOf(place(0, 47))];
+    for (const { y } of sites) {
+      expect(y).toBeGreaterThan(walls);
+      expect(y).toBeLessThan(kerb);
+    }
+  });
+
+  it('fills the sky and the streets at midnight, and leaves red paper behind', () => {
+    const still = drawn(newYear(), at(15), view).count('*');
+    const early = drawn(newYear(), at(20), view).count('*+');
+    const midnight = drawn(newYear(), at(0, 1), view);
+    expect(still).toBe(0);
+    expect(midnight.count('*+')).toBeGreaterThan(150);
+    expect(midnight.count('*+')).toBeGreaterThan(1.5 * early);
+    expect(midnight.count('o')).toBeGreaterThan(60);
+    expect(Math.max(...midnight.stage.light.filter((_, i) => i % 4 === 0))).toBeGreaterThan(60);
+    const morning = drawn(newYear(), at(6), view);
+    expect(morning.count('*+')).toBeLessThan(10);
+    expect(morning.count(',\'"`~;')).toBeGreaterThan(30);
+  });
+
+  it('lights one thing after another where the visitor clicks, and all of them at once', () => {
+    const part = newYear();
+    const frame = at(21);
+    drawn(part, frame, view);
+    const before = drawn(part, frame, view).count('*+#@');
+    const lit = [20, 45, 70, 95].map((east) => part.tap!(click(east, 78), frame));
+    expect(lit).toEqual(['fountain', 'wheel', 'rocket', 'string'].map((of) => `new-year-${of}`));
+    const later = at(21, 0, { time: 43 });
+    expect(drawn(part, later, view).count('*+#@')).toBeGreaterThan(before + 40);
+    expect(part.sounds!(later).map(({ of }) => of)).toEqual(expect.arrayContaining(['new-year-fizz', 'new-year-string'])); // prettier-ignore
+    part.clear!();
+    expect(part.sounds!(at(15)).map(({ of }) => of)).not.toContain('new-year-fizz');
+  });
+
+  it('has people blow horns and homes beat pots, and leaves churches and chickens alone', () => {
+    const part = newYear();
+    const frame = at(21);
+    drawn(part, frame, view);
+    const feature = (kind: string) => ({ id: '', class: 'building', kind }) as FeatureInfo;
+    const agent = { kind: 'person', lng: 0, lat: 0 } as VisibleAgent;
+    expect(part.tap!(click(50, 78, { agent }), frame)).toBe('new-year-horns');
+    // Somebody of the crowd on the plaza, and what is in its middle.
+    expect(part.tap!(click(51, 98), frame)).toBe('new-year-horns');
+    expect(part.tap!(click(60, 98), frame)).toBe('new-year-fountain');
+    const home = click(50, 30, { ground: 'building', feature: feature('building=house') });
+    expect(part.tap!(home, frame)).toBe('new-year-pots');
+    const church = click(50, 30, { ground: 'building', feature: feature('building=church') });
+    expect(part.tap!(church, frame)).toBeUndefined();
+    expect(part.tap!(click(50, 90, { ground: 'grass' }), at(9))).toBeUndefined();
+    expect(part.tap!(click(50, 90, { agent: { ...agent, kind: 'vehicle' } }), frame)).toBeUndefined(); // prettier-ignore
+  });
+
+  it('counts down, cheers and rings, and tells the legend what is there', () => {
+    const part = newYear();
+    const of = (frame: ReturnType<typeof at>) => {
+      drawn(part, frame, view);
+      return part.sounds!(frame).map((sound) => sound.of);
+    };
+    expect(of(at(23, 59 + 55.2 / 60))).toContain('new-year-count');
+    expect(of(at(0, 0.2 / 60))).toEqual(expect.arrayContaining(['new-year-cheer', 'new-year-bell', 'new-year-booms'])); // prettier-ignore
+    expect(part.seen!(at(0, 1))).toEqual(expect.arrayContaining(['new-year-fires', 'new-year-horns'])); // prettier-ignore
+    expect(part.seen!(at(7, 30))).toContain('new-year-sweepers');
+    expect(part.seen!(at(0, 1, { zoom: 15 }))).toEqual([]);
+    expect(of(at(12, 0, { day: 30 }))).toEqual([]);
+  });
+});

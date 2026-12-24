@@ -138,6 +138,22 @@ describe('season content validation', () => {
       Season.safeParse({ ...only, fireworks: { label: 'Ring', variants: ['ring'] } }).success,
     ).toBe(true);
   });
+  it("takes the hours of an eve and its vigils only on the season's own days", () => {
+    const eve = { month: 12, day: 31 };
+    const revels = { label: 'Eve', eve, hours: [[0, 1], [2, 0]] }; // prettier-ignore
+    const vigils = [{ eve, until_min: 120, share: 0.2 }];
+    const only = { ...season, lanterns: undefined, revels, vigils };
+    expect(Season.safeParse(only).success).toBe(true);
+    const never = { month: 7, day: 14 };
+    for (const wrong of [
+      { revels: { ...revels, eve: never } },
+      { vigils: [{ ...vigils[0], eve: never }] },
+      { vigils: [{ ...vigils[0], share: 2 }] },
+      { revels: { ...revels, gathers: [{ at: [123.18, 13.62], radius_m: 900 }] } },
+    ])
+      expect(Season.safeParse({ ...only, ...wrong }).success).toBe(false);
+  });
+
   it('requires simple sourced property grounds and matching installation references', () => {
     const grounds = {
       id: 'forecourt',

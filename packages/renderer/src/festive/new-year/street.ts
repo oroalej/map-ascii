@@ -5,12 +5,10 @@ import type { Stage } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
 import { HUES, type Shot } from './bursts';
 import type { Doings } from './clock';
-import { fruitTable, gathered, joyOf, member, type Mood } from './family';
+import { fruitTable, gathered, joyOf, member, rings, type Mood } from './family';
 import type { OnStage } from './ground';
 import type { Site } from './sites';
-import { show } from './sky';
 import { burning, firecrackers, fountain, scraps, sparkler, stringLasts, wheel } from './sparks';
-import type { Wash } from './wash';
 
 /** From farther up than this, m a character, the streets are only dark between the houses. */
 export const STREETS_TO = 9;
@@ -24,7 +22,8 @@ export type Scene = {
   frame: FestiveFrame;
   doings: Doings;
   onto: OnStage;
-  wash: Wash;
+  /** How loud whoever is at a place answers a horn that was blown near them, 0-1 (visitor.ts). */
+  called: (x: number, y: number) => number;
 };
 
 /** What goes on at one of them in a turn. */
@@ -63,7 +62,7 @@ export const ROCKETS = [1, 6.5, 12.5, 16] as const;
 export const ROCKET_LASTS = 5;
 
 /** Everyone at a place, with what they have on the ground; its lights come first. */
-export function family({ stage, doings, frame, onto }: Scene, site: Site) {
+export function family({ stage, doings, frame, onto, called }: Scene, site: Site) {
   const { x: px, y: py, along, away, seed, shared } = site;
   const [x, y] = onto(px, py);
   if (!stage.sees(x, y, 16)) return;
@@ -71,7 +70,8 @@ export function family({ stage, doings, frame, onto }: Scene, site: Site) {
   const { act, own, age } = turnOf(site, frame.time);
   const lit = isLitAt(own, doings);
   const joy = joyOf(midnight);
-  const mood: Mood = { loud: Math.min(1, 0.25 + streets + joy), jumps: joy > 0.5 };
+  const call = called(px, py);
+  const mood: Mood = { loud: Math.min(1, 0.25 + streets + joy + call), jumps: joy > 0.5 || call > 0.3 }; // prettier-ignore
   // The fire is nearer to the street than they are.
   const off = shared ? 2.4 : 1.1;
   const [fx, fy] = [x - Math.cos(away) * off, y - Math.sin(away) * off];
@@ -88,6 +88,7 @@ export function family({ stage, doings, frame, onto }: Scene, site: Site) {
     ? [...gathered(seed, 3, x, y, away, 1.9, 0.9), ...gathered(seed + 5, 2, x, y, away + Math.PI, 2, 0.7)] // prettier-ignore
     : gathered(seed, count, fx, fy, away, shared ? 4.2 : 3, shared ? 1.25 : 1);
   for (const one of people) member(stage, one, mood);
+  if (call > 0) rings(stage, x, y, frame.time, call);
   // Children draw circles of light, whatever else goes on.
   if (streets < 0.05 || frame.night < 0.4) return;
   for (const { x: cx, y: cy, angle, own: mine, child } of people)
@@ -116,14 +117,4 @@ export function rocketsOf(site: Site, doings: Doings, time: number): Shot[] {
     (from, n) =>
     age >= from && age < from + ROCKET_LASTS ? [rocketOf(own * 4 + n, age - from, site.x, site.y)] : [], // prettier-ignore
   );
-}
-export function rockets({ stage, doings, frame, onto, wash }: Scene, sites: readonly Site[]) {
-  if (stage.wide > ROCKETS_TO) return;
-  const { dir, strength } = frame.wind;
-  const wind = [dir[0] * strength, dir[1] * strength] as const;
-  for (const site of sites)
-    for (const shot of rocketsOf(site, doings, frame.time)) {
-      const [x, y] = onto(shot.x, shot.y);
-      if (stage.sees(x, y, shot.radius * 2)) show(stage, shot, x, y, wind, wash);
-    }
 }

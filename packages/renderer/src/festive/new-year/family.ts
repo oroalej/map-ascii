@@ -42,7 +42,26 @@ export function ring(
     stage.mark(x + Math.cos(angle + at) * radius, y + Math.sin(angle + at) * radius, arcOf(angle + at), color, On.lit); // prettier-ignore
 }
 
-/** Someone with a torotot at their mouth, blowing `loud` of it, 0-1: three rings one after another. */
+/** How far the sound of a whole group goes, m, and in how many rings, so many a second. */
+const FAR = 6.5,
+  RINGS = 3,
+  RUNS = 0.85;
+/** Rings that go out from a group, one after another. */
+export function rings(
+  stage: Stage,
+  x: number,
+  y: number,
+  time: number,
+  loud: number,
+  color = 0xffd23c,
+) {
+  for (let n = 0; n < RINGS; n++) {
+    const out = (time * RUNS + n / RINGS) % 1;
+    ring(stage, x, y, 1.6 + out * FAR, dimmed(color, 1 - loud * (1 - 0.7 * out)));
+  }
+}
+
+/** Someone with a torotot at their mouth, blowing `loud` of it, 0-1: rings one after another. */
 export function torotot(
   stage: Stage,
   own: number,
@@ -57,7 +76,8 @@ export function torotot(
   const reach = 0.5 + Math.hypot(Math.cos(angle) * wide, Math.sin(angle) * tall);
   stage.mark(x + Math.cos(angle) * reach, y + Math.sin(angle) * reach, coneOf(angle), ink);
   if (loud <= 0) return;
-  for (let n = 0; n < 2; n++) {
+  const rings = wide > 0.8 ? 1 : 2;
+  for (let n = 0; n < rings; n++) {
     const out = (stage.time * 1.6 + n / 2 + own * 0.37) % 1;
     ring(
       stage,
@@ -125,7 +145,7 @@ export function member(stage: Stage, { x, y, angle, own, child }: Member, { loud
   person(stage, who, own, x, y, turn, { stands: stage.beat(0.6, stage.dice(own, 472)) % 3, on: On.land }); // prettier-ignore
   const has = stage.dice(own, 473);
   if (has < 0.45) {
-    const blows = noise(stage.time * 0.45, own * 0.37, 6) < 0.25 + 0.6 * loud;
+    const blows = noise(stage.time * 0.45, own * 0.37, 6) < 0.2 + 0.25 * loud;
     torotot(stage, own, x, y, turn, blows ? loud : 0);
   } else if (has < 0.6 && loud > 0.35) pots(stage, own, x, y, turn);
 }
