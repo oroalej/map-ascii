@@ -28,11 +28,11 @@ type Size = {
 };
 const SIZES: readonly Size[] = [
   { apart: 340, places: 4, every: 9, radius: [55, 135], to: Infinity, smokes: true, tag: 1 },
-  { apart: 190, places: 2, more: 6, every: 7.5, radius: [18, 34], to: 9, tag: 2 },
-  { apart: 80, places: 2, every: 6.5, radius: [8, 16], to: 3, tag: 3 },
+  { apart: 190, places: 2, more: 12, every: 7.5, radius: [18, 34], to: 9, tag: 2 },
+  { apart: 80, places: 2, more: 3, every: 6.5, radius: [8, 16], to: 3, tag: 3 },
 ];
 /** Which is nearer than so many m a character. */
-const CLOSE = 1.8;
+const CLOSE = 2.2;
 /** How large one is that leaves smoke, m. */
 const SMOKES = 78;
 /** The longest that sparks fly, with their climb, s. */
@@ -77,7 +77,7 @@ export class Sky {
     for (let row = Math.floor((top - reach) / cell); row <= (bottom + reach) / cell; row++)
       for (let col = Math.floor((left - reach) / cell); col <= (right + reach) / cell; col++)
         for (let place = 0; place < (close ? more : places); place++) {
-          const own = cellHash(col * 8 + place, row * 8 + tag) & 0xfffffff;
+          const own = cellHash(col * 16 + place, row * 8 + tag) & 0xfffffff;
           const turns = time / every + sample(own, 0, 301);
           for (let n = Math.floor(turns); (turns - n) * every < lasts + every; n--) {
             const id = cellHash(own, n) & 0xfffffff;

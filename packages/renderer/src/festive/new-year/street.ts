@@ -1,7 +1,7 @@
 /** New Year's Eve in the streets: who is out where, and what they let off, by the hour (clock.ts). */
 import { sample } from '../../life/random';
 import { isGone } from '../../scenes/people';
-import { On, type Ink, type Stage } from '../../scenes/stage';
+import { dimmed, On, type Ink, type Stage } from '../../scenes/stage';
 import type { FestiveFrame } from '../types';
 import { HUES, type Shot } from './bursts';
 import type { Doings } from './clock';
@@ -73,22 +73,24 @@ export function family({ stage, doings, frame, onto, called }: Scene, site: Site
   const call = called(px, py);
   const mood: Mood = { loud: Math.min(1, 0.25 + streets + joy + call), jumps: joy > 0.5 || call > 0.3 }; // prettier-ignore
   // The fire is nearer to the street than they are.
-  const off = shared ? 2.4 : 1.1;
+  const off = shared ? 2.6 : 1.5;
   const [fx, fy] = [x - Math.cos(away) * off, y - Math.sin(away) * off];
   const table = act === 'table' && frame.night > 0.5;
   if (table) fruitTable(stage, seed, x, y, along, 3.8);
   if (lit) {
-    if (act === 'fountain') fountain(stage, own, fx, fy, shared ? 3 : 2.3, burning(age, 14));
-    else if (act === 'wheel') wheel(stage, own, fx, fy, 2.2, burning(age, 10));
+    if (act === 'fountain') fountain(stage, own, fx, fy, shared ? 3.6 : 2.9, burning(age, 14));
+    else if (act === 'wheel') wheel(stage, own, fx, fy, 2.6, burning(age, 10));
     else if (act === 'string') string(stage, own, fx, fy, along, age);
   }
   if (isGone(stage)) return;
   const sparkles = streets >= 0.05 && frame.night >= 0.4;
   if (stage.wide > DOTS) return dots(stage, site, x, y, sparkles);
+  // A lamp at the gate: whoever is out can be told from the dark.
+  if (frame.night > 0.4) stage.glow(x, y, shared ? 8 : 6, 0xffd8a8, 0.42);
   const count = shared ? 8 : 3 + (seed % 3);
   const people = table
     ? [...gathered(seed, 3, x, y, away, 1.9, 0.9), ...gathered(seed + 5, 2, x, y, away + Math.PI, 2, 0.7)] // prettier-ignore
-    : gathered(seed, count, fx, fy, away, shared ? 4.2 : 3, shared ? 1.25 : 1);
+    : gathered(seed, count, fx, fy, away, shared ? 4.7 : 3.6, shared ? 1.25 : 1.05);
   for (const one of people) member(stage, one, mood);
   if (call > 0) rings(stage, x, y, frame.time, call);
   // Children draw circles of light, whatever else goes on.
@@ -111,7 +113,7 @@ function dots(stage: Stage, site: Site, x: number, y: number, sparkles: boolean)
   if (!all) {
     const { seed, away, shared } = site;
     all = gathered(seed, shared ? 5 : 3, 0, 0, away, 2.4, shared ? 1.6 : 1.2).map(
-      ({ x: dx, y: dy, own }) => ({ dx, dy, own, ink: SHIRTS[own % SHIRTS.length]! }),
+      ({ x: dx, y: dy, own }) => ({ dx, dy, own, ink: dimmed(SHIRTS[own % SHIRTS.length]!, 0.12) }),
     );
     known.set(site, all);
   }
@@ -119,7 +121,7 @@ function dots(stage: Stage, site: Site, x: number, y: number, sparkles: boolean)
     const [col, row] = [Math.floor((x + dx) / stage.wide), Math.floor((y + dy) / stage.tall)];
     // The ground is clear beside them, or they would be lost among roofs.
     for (const by of [col - 1, col + 1]) if (stage.isFree(by, row)) stage.clear(by, row, On.land);
-    stage.set(col, row, 'o', ink, On.land);
+    stage.set(col, row, 'o', ink, On.land | On.lit);
   }
   const { dx, dy, own } = all[0]!;
   if (sparkles && own % 5 < 3) sparkler(stage, own, x + dx - stage.wide, y + dy);

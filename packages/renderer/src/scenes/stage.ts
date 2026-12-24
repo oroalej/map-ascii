@@ -306,11 +306,13 @@ export class Stage {
     const [r, g, b] = [(color >> 16) * strength, ((color >> 8) & 255) * strength, (color & 255) * strength]; // prettier-ignore
     const [left, right] = [Math.floor((x - reach) / wide), Math.ceil((x + reach) / wide)];
     const [top, bottom] = [Math.floor((y - reach) / tall), Math.ceil((y + reach) / tall)];
-    for (let row = Math.max(0, top); row < Math.min(rows, bottom); row++)
+    for (let row = Math.max(0, top); row < Math.min(rows, bottom); row++) {
+      const down = (row + 0.5) * tall - y;
       for (let col = Math.max(0, left); col < Math.min(cols, right); col++) {
-        const off = Math.hypot((col + 0.5) * wide - x, (row + 0.5) * tall - y) / reach;
+        const across = (col + 0.5) * wide - x;
+        const off = Math.sqrt(across * across + down * down) / reach;
         if (off >= 1) continue;
-        const share = (1 - off) ** 2;
+        const share = (1 - off) * (1 - off);
         const i = (row * cols + col) * 4;
         light[i] = light[i]! + r * share;
         light[i + 1] = light[i + 1]! + g * share;
@@ -318,6 +320,7 @@ export class Stage {
         // What is lit is seen again as by day.
         light[i + 3] = light[i + 3]! + (255 - light[i + 3]!) * share * 0.8;
       }
+    }
   }
 
   /** Stamps are drawn once for each `key`, which has to say all they depend on. */

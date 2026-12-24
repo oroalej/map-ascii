@@ -34,7 +34,7 @@ const ROOM = 2.3,
 /** A home is within so many m, or nobody comes out there. */
 const HOME = 15;
 /** How many of them are a community's, on a street and on a plaza. */
-const SHARED = [0.07, 0.14] as const;
+const SHARED = [0.13, 0.16] as const;
 /** No tile has more than this. */
 const MOST = 900;
 /** What stands on the ground is looked up by squares of so many m. */

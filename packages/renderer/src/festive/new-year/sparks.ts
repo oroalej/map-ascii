@@ -75,7 +75,7 @@ function patch(
   for (let row = Math.max(0, top); row <= Math.min(stage.rows - 1, bottom); row++)
     for (let col = Math.max(0, left); col <= Math.min(stage.cols - 1, right); col++) {
       const [dx, dy] = [(col + 0.5) * wide - x, (row + 0.5) * tall - y];
-      const out = Math.hypot(dx, dy) / radius;
+      const out = Math.sqrt(dx * dx + dy * dy) / radius;
       if (out < 1) each(col, row, out, Math.atan2(dy, dx) / TURN + 0.5);
     }
 }
