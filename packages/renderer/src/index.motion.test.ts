@@ -2775,6 +2775,27 @@ describe('live motion preference', () => {
       expect(shown()).toBeCloseTo(1, 1);
     });
 
+    it('have the street works be of the event’s own day while it plays, and not of a month', async () => {
+      await open(true);
+      const step = vi.spyOn(LifeWorld.prototype, 'step');
+      const told = () => {
+        const { today, ahead } = step.mock.lastCall![5]!;
+        return [today, ahead];
+      };
+      play(116, 200);
+      const [today, ahead] = told();
+      expect(ahead).toBe(30);
+      expect(atlas.playProcession('boats')).toBe(true);
+      play(216, 4000);
+      expect(told()[0]).toBeGreaterThan(today! + 60);
+      // Not for a moment is it so many days after the event.
+      const days = step.mock.calls.map((call) => call[5]!);
+      expect(days.filter((day) => day.today !== today && day.ahead)).toEqual([]);
+      atlas.stopProcession();
+      play(4016, 7000);
+      expect(told()).toEqual([today, ahead]);
+    });
+
     it('have the fields change halfway to the month', async () => {
       await open(true);
       const stage = () => vi.mocked(selectPass).mock.calls.at(-1)![11]?.stage;

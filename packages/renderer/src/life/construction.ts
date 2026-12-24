@@ -13,7 +13,14 @@ import {
 } from '@atlas/shared';
 import { JIB } from '../characters';
 import { complete } from './cooperate';
-import { buildsOn, lookForLand, siteOn, SITES, type BuildingSite } from './construction-sites';
+import {
+  buildsOn,
+  groundKnown,
+  lookForLand,
+  SITES,
+  sitesOn,
+  type BuildingSite,
+} from './construction-sites';
 import { tileInView, type LifeViewContext } from './births';
 import { bodiesOverlap, segmentBody, type Point } from './occupancy';
 import { Paint } from './vehicles';
@@ -38,8 +45,8 @@ export const BUILDING = {
   roof: { rafters: 0.45, sheets: 0.55 },
   /** How high a storey is, and a roof counts, m. */
   high: { storey: 3.2, roof: 1 },
-  /** It is drawn anew this many times in each of those steps. */
-  steps: 16,
+  /** It is drawn anew this many times in each of those steps: more than once a day in half a year. */
+  steps: 20,
   /** From where on it rains too hard to work, 0-1. */
   rain: 0.5,
   /** Below these zooms nothing of it shows, and only the building, its fence and its crane. */
@@ -191,12 +198,16 @@ class Site {
   private readonly crane: Swing;
   private lifts = 0;
   private holds = 0;
+  /** What was being done, and the day that its heaps are of. */
+  private stage?: BuildingStage;
+  private stocked: number;
 
   constructor(
     readonly life: TileLife,
     readonly site: BuildingSite,
     public age: number,
   ) {
+    this.stocked = age;
     this.deep = SITES.lot[1] / 2;
     this.middle = this.deep - PLACE.back - site.deep / 2;
     this.front = this.middle - site.deep / 2;
@@ -323,7 +334,13 @@ class Site {
     return top ? [2.8, this.middle + this.site.deep / 2 - 2.6] : PLACE.hut.door;
   }
 
-  step(dt: number, progress: BuildingProgress, works: boolean) {
+  step(dt: number, progress: BuildingProgress, works: boolean, flying: boolean) {
+    // Coming and going with every day that flies by they would only flicker.
+    if (!flying) this.stocked = this.age;
+    // The next part of the work is another for whoever is on the building.
+    if (progress.stage !== this.stage)
+      for (const hand of this.hands ?? []) if (hand.top && !hand.inside) hand.left = 0;
+    this.stage = progress.stage;
     if (progress.stage === 'done') {
       delete this.hands;
       return;
@@ -360,11 +377,11 @@ class Site {
     }
   }
 
-  /** What there is to see of it, from the ground up. */
-  *agents(progress: BuildingProgress, zoom: number): Generator<VisibleAgent> {
+  /** What there is to see of it, from the ground up; `fenced` until its days are over. */
+  *agents(progress: BuildingProgress, zoom: number, fenced: boolean): Generator<VisibleAgent> {
     const { site } = this,
       { stage, amount, high } = progress;
-    yield this.thing('lot', [0, 0], SITES.lot, 1, { gate: PLACE.gate });
+    if (fenced) yield this.thing('lot', [0, 0], SITES.lot, 1, { gate: PLACE.gate });
     yield this.thing('building', [0, this.middle], [site.long, site.deep], 2, {
       ...{ stage, amount, high, look: Math.floor(this.own(0, 61) * 60) },
     });
@@ -376,7 +393,7 @@ class Site {
       if (stage !== 'clear') {
         // More comes every few days, and less is left each day until then.
         const left = (tag: number, every: number) =>
-          1 - (0.75 * ((this.age + Math.floor(this.own(0, tag) * every)) % every)) / every;
+          1 - (0.75 * ((this.stocked + Math.floor(this.own(0, tag) * every)) % every)) / every;
         const heap = ({ at, size }: typeof sand | typeof gravel, left: number) =>
           [at, [size[0] * Math.sqrt(left), size[1] * Math.sqrt(left)]] as const;
         if (stage !== 'rafters' && stage !== 'sheets') {
@@ -428,10 +445,11 @@ class Site {
     more: Partial<WorksThing> = {},
     faces: Spot = [1, 0],
   ): VisibleAgent {
+    const name = more.stage === 'done' ? 'New building' : NAMES[kind];
     return {
       ...this.at(at, faces, ordinal),
       ...{ kind: 'person', flap: 0, prop: 'works', works: { kind, length, width, ...more } },
-      ...{ builds: true, fieldLabel: `${NAMES[kind]} (simulated)` },
+      ...{ builds: true, fieldLabel: `${name} (simulated)` },
     };
   }
   private person({ at, faces, way, work, walked }: Hand, ordinal: number): VisibleAgent {
@@ -450,13 +468,18 @@ class Site {
 
 /** What the sites need of the world (life/simulate.ts `LifeWorld`). */
 export type ConstructionWorld = {
-  readonly service: Pick<ServiceVehicles, 'send' | 'remove'>;
+  readonly service: Pick<ServiceVehicles, 'send' | 'cancel' | 'remove'>;
   readonly tiles: ReadonlyMap<string, TileLife>;
   readonly eventRoutes: readonly ProcessionRoute[];
   /** Whether a tile's agents are drawn there, where a finer one covers part of it. */
   owns(life: TileLife, p: { x: number; y: number }): boolean;
 };
-type Plan = { day: number; routes: readonly ProcessionRoute[]; at?: Site | undefined };
+type Plan = {
+  day: number;
+  since: number;
+  routes: readonly ProcessionRoute[];
+  sites: readonly Site[];
+};
 const samePlace = (a: BuildingSite, b: BuildingSite) => a.id === b.id && a.x === b.x && a.y === b.y;
 
 export class Construction {
@@ -468,56 +491,75 @@ export class Construction {
   private middle: readonly [number, number] = [0, 0];
   /** The share of today's work that is done. */
   private worked = 0;
-  /** The site in view, the truck on its way there, how many there were, and until the next, s. */
+  /** The site in view, the truck on its way to one, how many there were, and until the next, s. */
   private watched?: Site | undefined;
-  private truck?: ServiceRun | undefined;
+  private truck?: { run: ServiceRun; to?: Site | undefined } | undefined;
   private sent = 0;
   private wait?: number;
+  private readonly days: number;
 
   constructor(
     private readonly config: NonNullable<RuntimeStreetWorks['construction']>,
     private readonly world: ConstructionWorld,
-  ) {}
-
-  private progress({ age, site }: Site) {
-    return buildingAt((age + this.worked) / (this.config.days ?? SITES.days), site.storeys);
+  ) {
+    this.days = config.days ?? SITES.days;
   }
 
-  step(dt: number, { today, minutes, rain }: WorksEnv, view?: LifeViewContext) {
+  private progress({ age, site }: Site) {
+    return buildingAt((age + this.worked) / this.days, site.storeys);
+  }
+
+  step(dt: number, env: WorksEnv, view?: LifeViewContext) {
+    const { today, minutes, rain, flying = false } = env;
     if (today === undefined || minutes === undefined) return this.clear();
     const { from, to } = this.config.hours;
     const worked = (minutes / 60 - from) / (to - from);
     this.worked = Math.min(1, Math.max(0, worked));
-    this.plan(today, view);
+    this.plan(today, env.since ?? today, view);
     const works = worked >= 0 && worked < 1 && rain < BUILDING.rain;
-    for (const { at } of this.plans.values()) at?.step(dt, this.progress(at), works);
-    this.deliver(dt, today, works);
+    for (const { sites } of this.plans.values())
+      for (const site of sites) site.step(dt, this.progress(site), works, flying);
+    if (flying) this.callOff();
+    else this.deliver(dt, today, works);
   }
 
+  /** Whether there is anything to bring to a site. */
+  private needs(site: Site) {
+    return !['clear', 'rafters', 'sheets', 'done'].includes(this.progress(site).stage);
+  }
   /** Sends a truck to the site in view, when it is time for one. */
   private deliver(dt: number, today: number, works: boolean) {
     const { watched } = this,
       { again, stays, within } = BUILDING.truck;
     const between = ([least, most]: readonly [number, number], tag: number) =>
       least + (most - least) * sample(hashString(`delivery/${today}`), this.sent, tag);
-    if (this.truck?.over) this.truck = this.wait = undefined;
+    if (this.truck?.run.over) this.truck = this.wait = undefined;
     if (this.truck) return;
     this.wait = (this.wait ?? between(again, 1)) - dt;
-    if (this.wait > 0 || !works || !watched) return;
-    if (['clear', 'rafters', 'sheets', 'done'].includes(this.progress(watched).stage)) return;
+    if (this.wait > 0 || !works || !watched || !this.needs(watched)) return;
     const id = `delivery/${today}/${++this.sent}`;
-    this.truck = this.world.service.send({
+    const run = this.world.service.send({
       ...{ id, craft: 'truck', paint: Paint.orange, seed: hashString(id) >>> 0 },
       next: ({ made }) =>
         made ? 'done' : { at: watched.curb, within, seconds: between(stays, 2) },
     });
+    this.truck = { run, to: watched };
+  }
+  /** The truck drives on if the site it comes to is gone in the month to be seen now, or finished. */
+  private callOff() {
+    const { truck, plans } = this,
+      to = truck?.to;
+    if (!to || (plans.get(to.life)?.sites.includes(to) && this.needs(to))) return;
+    this.world.service.cancel(truck.run.id);
+    delete truck.to;
   }
 
   /**
    * Where the sites are. It looks round a tile at a time, the nearest to the middle first: at once in
-   * one that comes in where the visitor looks, and a bit each step elsewhere.
+   * one that comes in where the visitor looks, and a bit each step elsewhere. Where it has been, the
+   * sites of any other day are known at once, so all of them go along when the days fly by.
    */
-  private plan(day: number, view: LifeViewContext | undefined) {
+  private plan(day: number, since: number, view: LifeViewContext | undefined) {
     const { plans, world, config } = this;
     const routes = world.eventRoutes;
     const loaded = new Set<TileLife>();
@@ -527,8 +569,12 @@ export class Construction {
       if (life.tile.z !== SITES.tileZoom) continue;
       loaded.add(life);
       const plan = plans.get(life);
-      if (plan?.day === day && plan.routes === routes) continue;
-      if (!buildsOn(life.tile, day, config.share, config.days)) plans.set(life, { day, routes });
+      if (plan?.day === day && plan.since === since && plan.routes === routes) continue;
+      if (
+        groundKnown(life, routes) ||
+        !buildsOn(life.tile, day, config.share, config.days, since).length
+      )
+        this.settle(life, { day, since, routes });
       else {
         const [lng, lat] = tileToLngLat(life.tile, { x: TILE_EXTENT / 2, y: TILE_EXTENT / 2 });
         // Once it has begun with one it goes on with that, wherever the view moves.
@@ -544,21 +590,27 @@ export class Construction {
     if (view && tileInView(next, view)) complete(steps);
     else if (!steps.next().done) return;
     delete this.looking;
-    const found = siteOn(next, day, config, routes),
-      old = plans.get(next)?.at;
-    let at = found && new Site(next, found.site, found.age);
-    // Still there: whoever is at work goes on.
-    if (old && at && samePlace(old.site, at.site)) (at = old).age = found!.age;
-    plans.set(next, { day, routes, at });
+    this.settle(next, { day, since, routes });
+  }
+  /** The sites of a tile whose land is known, or that has none. */
+  private settle(life: TileLife, { day, since, routes }: Omit<Plan, 'sites'>) {
+    const old = this.plans.get(life)?.sites ?? [];
+    const sites = sitesOn(life, day, this.config, routes, since).map(({ site, age }) => {
+      // Still there: whoever is at work goes on.
+      const there = old.find((at) => samePlace(at.site, site)) ?? new Site(life, site, age);
+      there.age = age;
+      return there;
+    });
+    this.plans.set(life, { day, since, routes, sites });
   }
 
   /** Whether a place in a tile, m, is inside a site's fence. */
   covers(life: TileLife, at: Point): boolean {
-    return !!this.plans.get(life)?.at?.covers(at);
+    return !!this.plans.get(life)?.sites.some((site) => site.covers(at));
   }
   /** Whether a way in a tile, in its units, comes nearer to a site's fence than `room`, m. */
   crossed(life: TileLife, from: Point, to: Point, room: number): boolean {
-    return !!this.plans.get(life)?.at?.crossed(from, to, room);
+    return !!this.plans.get(life)?.sites.some((site) => site.crossed(from, to, room));
   }
 
   show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
@@ -567,20 +619,22 @@ export class Construction {
     const [west, south, east, north] = bounds ?? [-180, -90, 180, 90];
     this.middle = [(west + east) / 2, (south + north) / 2];
     const margin = (BUILDING.margin * 360) / MERCATOR_METERS;
-    for (const [life, { at }] of this.plans) {
-      if (!at || !this.world.owns(life, at.site)) continue;
-      const [lng, lat] = tileToLngLat(life.tile, at.site);
-      if (lng < west - margin || lng > east + margin) continue;
-      if (lat < south - margin || lat > north + margin) continue;
-      if (zoom >= BUILDING.truck.zoom) this.watched ??= at;
-      admitted.push(...at.agents(this.progress(at), zoom));
-    }
+    for (const [life, { sites }] of this.plans)
+      for (const at of sites) {
+        if (!this.world.owns(life, at.site)) continue;
+        const [lng, lat] = tileToLngLat(life.tile, at.site);
+        if (lng < west - margin || lng > east + margin) continue;
+        if (lat < south - margin || lat > north + margin) continue;
+        const fenced = at.age < this.days;
+        if (fenced && zoom >= BUILDING.truck.zoom) this.watched ??= at;
+        admitted.push(...at.agents(this.progress(at), zoom, fenced));
+      }
   }
 
   clear() {
     delete this.looking;
     this.plans.clear();
-    if (this.truck) this.world.service.remove(this.truck.id);
+    if (this.truck) this.world.service.remove(this.truck.run.id);
     this.truck = this.watched = undefined;
   }
 }

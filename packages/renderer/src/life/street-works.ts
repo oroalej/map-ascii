@@ -56,7 +56,7 @@ export const LEAP = { rests: 0.3, clears: 2.5 } as const;
 
 export class StreetWorks {
   /** How many days ahead they are, and since when, s. */
-  private ahead?: number;
+  private ahead?: number | undefined;
   private rested = Infinity;
   private readonly round?: GarbageRound | undefined;
   private readonly repairs?: RoadRepair | undefined;
@@ -69,8 +69,14 @@ export class StreetWorks {
 
   step(dt: number, env: LifeEnv, zoom?: number, view?: LifeViewContext) {
     const { today, ahead = 0 } = env;
-    this.rested = ahead === (this.ahead ?? ahead) ? this.rested + dt : 0;
-    this.ahead = ahead;
+    if (today === undefined) {
+      // Back from an earlier year they are there at once, as when the page opens.
+      this.rested = Infinity;
+      this.ahead = undefined;
+    } else {
+      this.rested = ahead === (this.ahead ?? ahead) ? this.rested + dt : 0;
+      this.ahead = ahead;
+    }
     // The garbage is of today, whatever month they show.
     this.round?.step(dt, env, zoom);
     const shown: WorksEnv =

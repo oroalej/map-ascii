@@ -31,8 +31,8 @@ import type { TileLife } from './simulate';
 export const SITES = {
   /** The tile zoom that decides: the archive's finest. In coarser ones nobody builds. */
   tileZoom: 16,
-  /** How many days a building takes, unless the pack says. */
-  days: 35,
+  /** How many days a building takes, unless the pack says: half a year, about a floor a month. */
+  days: 180,
   /** What is fenced off, along the street and away from it, m, and how far it is from the curb. */
   lot: [28, 23],
   curb: 2.6,
@@ -71,21 +71,38 @@ const SALT = 0x6b1d9e35;
 const seedOf = (value: string) => Math.floor(random(hashString(value) ^ SALT)() * 0x1_0000_0000);
 
 /**
- * Which building a tile is at on a day, and since how many days, if there is one. All tiles draw from
- * one even spread (Roberts' R2 sequence) that moves on by a little each day: so there are as many at
- * any time as `share` says, next to each other they are at different stages, and when one is done
- * another begins elsewhere.
+ * The even spread below counts from this day on, and this is how far it was then: however long a
+ * building takes, those of that day are where they are and as far as they are.
+ */
+const START = { day: 20_811, at: 148.65 } as const;
+
+/**
+ * Which buildings a tile has on a day, the oldest first, and how many days ago each was begun. All
+ * tiles draw from one even spread (Roberts' R2 sequence) that moves on by a little each day: so there
+ * are as many at any time as `share` says, next to each other they are at different stages, and when
+ * one is done another begins elsewhere.
+ *
+ * So a tile is never at more than one. But for a day that lies ahead of the real one, `since`, what
+ * gets finished between the two still stands: there may be several if they take only a few weeks.
  */
 export function buildsOn(
   { x, y }: { x: number; y: number },
   day: number,
   share: number,
   days: number = SITES.days,
+  since = day,
 ) {
-  const at = x * 0.7548776662466927 + y * 0.5698402909980532 + (day * share) / days;
-  const turn = Math.floor(at),
-    age = Math.floor(((at - turn) / share) * days);
-  return age < days ? { turn, age } : undefined;
+  const spread = x * 0.7548776662466927 + y * 0.5698402909980532 + START.at,
+    // From the first day of one to the first day of the next.
+    apart = days / share,
+    gone = day - START.day;
+  const found: { turn: number; age: number }[] = [];
+  for (let turn = Math.ceil(spread + gone / apart); ; turn--) {
+    // In whole days from its first, so that it is a day older each day, whatever the rounding.
+    const age = gone + Math.floor((spread - turn) * apart);
+    if (age >= days + day - since) return found.reverse();
+    if (age >= 0) found.push({ turn, age });
+  }
 }
 
 /** A stretch of a street with open land on one side of it, and where the middle of a lot may be. */
@@ -161,10 +178,10 @@ function* taken({ tile, geo, perMeter }: TileLife): Generator<void, PolygonIndex
 }
 
 /**
- * Whether a lot is off the streets where the city holds its events, which are left alone on every
- * day: visitors can play them.
+ * The streets where the city holds its events, which are left alone on every day: visitors can play
+ * them.
  */
-function offEvents({ tile, perMeter }: TileLife, routes: readonly ProcessionRoute[]) {
+function eventStreets({ tile, perMeter }: TileLife, routes: readonly ProcessionRoute[]) {
   const index = new PolygonIndex();
   const [west, north] = tileToLngLat(tile, { x: 0, y: 0 }),
     [east, south] = tileToLngLat(tile, { x: TILE_EXTENT, y: TILE_EXTENT });
@@ -173,14 +190,14 @@ function offEvents({ tile, perMeter }: TileLife, routes: readonly ProcessionRout
     if (w > east || e < west || s > north || n < south) continue;
     for (const ring of ground.regions) index.add([ring.map((at) => metersIn(tile, perMeter, at))]);
   }
-  return (lot: Body) => !index.hits([lot]);
+  return index;
 }
 
 const found = new WeakMap<TileLife['geo'], readonly Frontage[]>();
 /**
  * Finds every piece of open land beside a public street in a tile, in a shuffled order. It takes
  * some tens of milliseconds, so it stops for a breath now and then. The city's events may load after
- * the tile, so they are for `siteOn` to look at.
+ * the tile, so they are for `sitesOn` to look at.
  */
 export function* lookForLand(life: TileLife): Generator<void, readonly Frontage[], void> {
   const { geo, perMeter } = life;
@@ -232,45 +249,79 @@ export function* lookForLand(life: TileLife): Generator<void, readonly Frontage[
   return frontages;
 }
 
-/**
- * The site of a tile on a day, if it has one and there is any land for it. Events move only one that
- * would be in their way, so whoever has them later finds all others where they were.
- */
-export function siteOn(
-  life: TileLife,
-  day: number,
-  { share, days }: { share: number; days?: number },
-  routes: readonly ProcessionRoute[],
-): { site: BuildingSite; age: number } | undefined {
-  const { tile, perMeter } = life;
-  const at = tile.z === SITES.tileZoom ? buildsOn(tile, day, share, days) : undefined;
-  if (!at) return;
-  const all = complete(lookForLand(life)),
-    // From one piece of land to the next, and back again when it has been to all of them.
-    first = at.turn + (seedOf(`${tile.x}/${tile.y}`) & 1023),
+/** What is in the way of the buildings of a tile, and those that have their place, one after another. */
+type Ground = {
+  routes: readonly ProcessionRoute[];
+  events: PolygonIndex;
+  /** The turn of the first of them; there may be no land for one. */
+  first: number;
+  sites: (BuildingSite | undefined)[];
+  lots: PolygonIndex;
+};
+const grounds = new WeakMap<TileLife['geo'], Ground>();
+/** Whether all is known of a tile that its sites depend on: then those of any day are there at once. */
+export const groundKnown = ({ geo }: TileLife, routes: readonly ProcessionRoute[]) =>
+  grounds.get(geo)?.routes === routes;
+
+/** The place of a tile's next building, by its turn. */
+function siteFor(
+  { tile, perMeter }: TileLife,
+  turn: number,
+  all: readonly Frontage[],
+  { events, lots }: Ground,
+): BuildingSite | undefined {
+  // From one piece of land to the next, and back again when it has been to all of them.
+  const first = turn + (seedOf(`${tile.x}/${tile.y}`) & 1023),
     from = (start: number) => all.map((_, i) => all[(start + i) % all.length]!);
-  const seed = seedOf(`${at.turn}/${tile.x}/${tile.y}`),
+  const seed = seedOf(`${turn}/${tile.x}/${tile.y}`),
     own = (tag: number) => sample(seed, 0, tag);
-  const free = offEvents(life, routes);
   // Out of the way of an event it goes far along that order: the next site begins just after it.
   for (const land of [...from(first).slice(0, 1), ...from(first + (all.length >> 1))]) {
     const { hx, hy, places } = land,
       start = Math.floor(own(1) * places.length);
+    const lot = ({ x, y }: Point) => lotAt({ x: x / perMeter, y: y / perMeter }, hx, hy);
     const place = places
       .map((_, i) => places[(start + i) % places.length]!)
-      .find(({ x, y }) => free(lotAt({ x: x / perMeter, y: y / perMeter }, hx, hy)));
+      .find((at) => !events.hits([lot(at)]) && !lots.hits([lot(at)]));
     if (!place) continue;
+    lots.add([bodyCorners(lot(place))]);
     const [least, most] = SITES.storeys;
     return {
-      age: at.age,
-      site: {
-        id: `construction/${at.turn}/${tile.x}/${tile.y}`,
-        ...{ seed, ...place, hx, hy },
-        long: between(own.bind(undefined, 2), SITES.long),
-        deep: between(own.bind(undefined, 3), SITES.deep),
-        storeys: least + Math.floor(own(4) * (most - least + 1)),
-      },
+      id: `construction/${turn}/${tile.x}/${tile.y}`,
+      ...{ seed, ...place, hx, hy },
+      long: between(own.bind(undefined, 2), SITES.long),
+      deep: between(own.bind(undefined, 3), SITES.deep),
+      storeys: least + Math.floor(own(4) * (most - least + 1)),
     };
   }
   return;
+}
+
+/**
+ * The sites of a tile on a day, the oldest first, as far as there is land for them; `since` is the
+ * real day, where the other lies ahead of it (`buildsOn`). Whatever stands on the real day is in its
+ * place on every day ahead: of two, the later one keeps off the earlier. Events move only one that
+ * would be in their way, so whoever has them later finds all others where they were.
+ */
+export function sitesOn(
+  life: TileLife,
+  day: number,
+  { share, days }: { share: number; days?: number },
+  routes: readonly ProcessionRoute[],
+  since = day,
+): { site: BuildingSite; age: number }[] {
+  const { tile, geo } = life;
+  const builds = tile.z === SITES.tileZoom ? buildsOn(tile, day, share, days, since) : [];
+  if (!builds.length) return [];
+  const all = complete(lookForLand(life)),
+    { turn: first } = builds[0]!;
+  let ground = grounds.get(geo);
+  if (ground?.routes !== routes || ground.first !== first) {
+    const events = ground?.routes === routes ? ground.events : eventStreets(life, routes);
+    ground = { routes, events, first, sites: [], lots: new PolygonIndex() };
+    grounds.set(geo, ground);
+  }
+  const { sites } = ground;
+  while (sites.length < builds.length) sites.push(siteFor(life, first + sites.length, all, ground));
+  return builds.flatMap(({ age }, i) => (sites[i] ? [{ site: sites[i], age }] : []));
 }
