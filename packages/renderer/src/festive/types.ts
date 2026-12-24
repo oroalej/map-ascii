@@ -5,6 +5,7 @@ import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { ThrongPayload } from '../life/throng';
 import type { WindNow } from '../life/wind';
+import type { FireworkSiteSampler } from '../fireworks-sites';
 import type { FeatureInfo } from '../raster/geometry';
 import type { Stage } from '../scenes/stage';
 import type { GroundKind } from '../touch/ground';
@@ -69,6 +70,8 @@ export type FestiveFrame = {
   fixtures: readonly StreetFixture[];
   /** The tiles in view, with their streets, places and graves. */
   tiles: readonly LifeTile[];
+  /** Homes by where they are (fireworks-sites.ts), in a season with fireworks. */
+  homes?: FireworkSiteSampler | undefined;
   /** Whether the power is out at a place. */
   dark: (at: LngLat) => boolean;
 };

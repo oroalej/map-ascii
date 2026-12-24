@@ -41,10 +41,11 @@ export type Paints = {
 
 /** A color `share` of the way from one to another. */
 export const mix = (a: Ink, b: Ink, share: number): Ink =>
-  [16, 8, 0].reduce((all, shift) => {
-    const [from, to] = [(a >> shift) & 255, (b >> shift) & 255];
-    return all | (Math.round(from + (to - from) * share) << shift);
-  }, 0);
+  // It is asked for thousands of times a picture, hence so plain.
+  (part(a >> 16, b >> 16, share) << 16) |
+  (part((a >> 8) & 255, (b >> 8) & 255, share) << 8) |
+  part(a & 255, b & 255, share);
+const part = (from: number, to: number, share: number) => Math.round(from + (to - from) * share);
 /** A color `share` of the way to black. */
 export const dimmed = (color: Ink, share: number) => mix(color, 0, share);
 

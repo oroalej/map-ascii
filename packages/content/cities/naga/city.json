@@ -705,7 +705,59 @@
           "label": "Fireworks and smoke",
           "variants": ["peony", "chrysanthemum", "ring", "willow"]
         },
+        "revels": {
+          "label": "New Year's Eve in the streets",
+          "eve": {
+            "month": 12,
+            "day": 31
+          },
+          "hours": [
+            [0, 1],
+            [0.35, 1],
+            [0.75, 0.6],
+            [1, 0.35],
+            [2, 0.06],
+            [2.5, 0],
+            [17.5, 0],
+            [18.5, 0.1],
+            [20, 0.18],
+            [22, 0.28],
+            [23, 0.45],
+            [23.75, 0.85],
+            [23.95, 1]
+          ]
+        },
+        "vigils": [
+          {
+            "eve": {
+              "month": 12,
+              "day": 31
+            },
+            "until_min": 120,
+            "share": 0.22
+          }
+        ],
         "sources": [
+          {
+            "title": "INQUIRER.net USA: Filipino traditions for the New Year",
+            "url": "https://usa.inquirer.net/162935/10-filipino-traditions-to-bring-luck-and-prosperity-for-the-new-year",
+            "note": "Twelve round fruits on the table, jumping at midnight, noise with fireworks, horns (torotot) and pots and pans, and lights on at midnight. General customs: which homes do any of it here, how many people are out and the hours of it are illustrative."
+          },
+          {
+            "title": "Executive Order No. 28, s. 2017",
+            "url": "https://lawphil.net/executive/execord/eo2017/eo_28_2017.html",
+            "note": "Confines firecrackers to community fireworks displays with a permit and a licensed supervisor, and lets other pyrotechnic devices be used outside of them. So the simulated families have fountains, sparklers and spinning wheels, and strings of firecrackers and rockets go up only at a few simulated community spots. None of them is a real, permitted or announced display."
+          },
+          {
+            "title": "Philstar: Legal firecrackers and pyrotechnic devices (2018-12-24)",
+            "url": "https://www.philstar.com/headlines/2018/12/24/1879611/list-legal-firecrackers-pyrotechnic-devices",
+            "note": "Names the devices that are drawn: fountain, sparklers (luces), trompillo, sky rocket (kwitis) and Judas' belt."
+          },
+          {
+            "title": "City of Naga: Executive Order No. 065, s. 2025, and Ordinance No. 2025-109",
+            "url": "https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2025-109/",
+            "note": "The city regulates the sale and use of firecrackers and pyrotechnic devices and names a place where they are sold. The simulation doesn't show that place, nor a verified display."
+          },
           {
             "title": "Project owner: animated New Year season (2026-10-03)",
             "note": "Requests fireworks with several variants and smoke. Display and two-day calendar are illustrative, not a verified local event schedule. Emoji are illustrative simulated moods, not records of real people."
@@ -780,6 +832,16 @@
             "day": 6
           }
         },
+        "vigils": [
+          {
+            "eve": {
+              "month": 12,
+              "day": 24
+            },
+            "until_min": 75,
+            "share": 0.2
+          }
+        ],
         "lanterns": {
           "label": "Parol lanterns",
           "shape": "star"
@@ -797,6 +859,11 @@
           "per_tile": 12
         },
         "sources": [
+          {
+            "title": "Arab News: Noche Buena, how Filipinos celebrate Christmas Eve (2024-12-24)",
+            "url": "https://www.arabnews.com/node/2584160/world",
+            "note": "Families stay up and feast together after the Midnight Mass of December 24, so most homes stay lit until about one. The share and the hour are illustrative."
+          },
           {
             "title": "Project owner: seasonal emoji moods",
             "note": "Christmas emoji and the December 24 Noche Buena feast mood are illustrative simulation choices, not records of real people or a verified event schedule."
