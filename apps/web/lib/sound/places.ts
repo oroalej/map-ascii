@@ -19,6 +19,7 @@ import {
   tone,
   voice,
 } from './dsp';
+import { BREATHS } from './takes';
 
 const TAU = 2 * Math.PI;
 
@@ -1086,6 +1087,29 @@ const WHISTLES: readonly Whistle[] = [
 ];
 /** A flagger's, at a sign that turns to stop: one short blast. */
 const FLAGGER: Whistle = { note: 2050, pea: 30, blasts: [[0.01, 0.36]] };
+/** Those of whoever directs a junction by hand, each blown a little differently every time. */
+const ENFORCERS = [
+  { note: 2020, pea: 31 },
+  { note: 2140, pea: 37 },
+  { note: 2230, pea: 28 },
+  { note: 1950, pea: 34 },
+] as const;
+/** One long blast to stop, and two short ones to go. */
+const HALTS = [[[0.01, 1.02]], [[0.01, 0.9]]] as const;
+const GOES = [
+  [
+    [0.01, 0.17],
+    [0.29, 0.2],
+  ],
+  [
+    [0.01, 0.2],
+    [0.33, 0.17],
+  ],
+] as const;
+const byHand = (blasts: readonly Whistle['blasts'][], take: number): Whistle => ({
+  ...nth(ENFORCERS, Math.floor(take / BREATHS)),
+  blasts: nth(blasts, take % BREATHS),
+});
 
 /** A whistle: the pea circling inside shakes the note. */
 function blown({ note, pea, blasts }: Whistle, length: number, rand: () => number) {
@@ -1228,4 +1252,6 @@ export const PLACE_SHOTS = {
 
   whistle: (rand, take) => blown(nth(WHISTLES, take), nth([1.6, 0.95, 1.6], take), rand),
   flagWhistle: (rand) => blown(FLAGGER, 0.7, rand),
+  haltWhistle: (rand, take) => blown(byHand(HALTS, take), 1.3, rand),
+  goWhistle: (rand, take) => blown(byHand(GOES, take), 0.8, rand),
 } satisfies Record<string, Build>;

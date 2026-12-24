@@ -127,6 +127,8 @@ export const SHOT_NAMES = [
   'chime',
   'whistle',
   'flagWhistle',
+  'haltWhistle',
+  'goWhistle',
   'viva',
   'amen',
   'handbells',

@@ -5,6 +5,10 @@ export const SHOES = ['slippers', 'sneakers'] as const;
 export const FEET = 4;
 const FOOTFALLS = SHOES.length * FEET;
 
+/** The whistles of those who direct the traffic, and how many ways each is blown (whistles.ts). */
+export const WHISTLES = 4;
+export const BREATHS = 2;
+
 /**
  * How many takes there are of each sound, so that no two dogs, horns or songs in a row are the
  * same. A take is another performance: a different dog, a different rhythm on the horn, the next
@@ -67,6 +71,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   broom: 2,
   pots: 3,
   whistle: 3,
+  haltWhistle: WHISTLES * BREATHS,
+  goWhistle: WHISTLES * BREATHS,
   bounce: 3,
   splash: 3,
   // Work on the streets.
