@@ -276,6 +276,8 @@ export class Crash {
     if (!state.fits || !state.shared) return this.giveUp(true);
     if (this.bumps(casting, state.stops[0])) return;
     this.sends(casting);
+    // It may just have been given up: then nobody is to be kept back there any more.
+    if (this.casting !== casting) return;
     casting.passersby?.comes(dt);
     this.keepsBack(casting, state.stops[0]);
   }
