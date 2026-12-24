@@ -136,6 +136,24 @@ it('is heard close to its boats, and the bell as it comes to its church', () => 
   expect(of(0.95, 98)).toContain('river-bell');
 });
 
+it('answers a click with a word or a mood, and says something by itself now and then', () => {
+  const part = river();
+  const says = (time: number) =>
+    part.bubbles!(flowing({ time })).map((bubble) => ('mood' in bubble ? bubble.mood : bubble.topic)); // prettier-ignore
+  expect(part.bubbles!(frameOf())).toEqual([]);
+  part.tap!(click, flowing({ time: 100 }));
+  expect(says(101)).toEqual(['river-candle']);
+  part.tap!(clickOn(towing), flowing({ time: 200 }));
+  expect(says(201)).toEqual(['paddlers']);
+  part.tap!(clickOn(barge), flowing({ time: 300 }));
+  expect(says(300.5)).toEqual(['fluvial']);
+  // Those who tow it answer.
+  expect(says(301.5)).toEqual(['fluvial', 'paddlers']);
+  const alone = Array.from({ length: 60 }, (_, i) => says(400 + i));
+  expect(Math.max(...alone.map((said) => said.length))).toBe(1);
+  expect(alone.filter((said) => !said.length).length).toBeGreaterThan(20);
+});
+
 it('is in the legend as long as it is in view, and forgets it all once it is over', () => {
   const part = river();
   expect(part.seen!(flowing())).toEqual(['river-barge', 'river-boats', 'river-candles', 'river-lights']); // prettier-ignore

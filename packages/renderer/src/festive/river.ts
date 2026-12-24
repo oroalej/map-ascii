@@ -4,17 +4,18 @@
  * round them, and answer whoever clicks on them.
  */
 import type { FluvialRoute } from '@atlas/shared';
-import { VEHICLES } from '../life/vehicles';
 import { doves } from '../scenes/acts/doves';
 import { placeOn, type Pose } from '../scenes/crafts';
 import { ease, On, type Stage } from '../scenes/stage';
 import { banks, BURNS, cluster, clusterLight, clusters, DRIFTS, ownCandle, ownLight, petals } from './river/afloat'; // prettier-ignore
 import { BARGE, barge, bargeLight } from './river/barge';
-import { lanternLight, Shipyard, sings, wake } from './river/boats';
+import { lanternLight, Shipyard, wake } from './river/boats';
 import { Course } from './river/course';
+import { fleetOf, hullAt, isOurs, type Hull } from './river/fleet';
 import { glimOf, ring, within } from './river/glim';
 import { Mirror } from './river/mirror';
-import type { FestiveClick, FestiveFrame, FestiveSound, Festivity, LngLat } from './types';
+import { heardOf, voicesOf, type Done } from './river/voices';
+import type { FestiveClick, FestiveFrame, Festivity, LngLat } from './types';
 
 /** The few who sing in the boats, the water at the hulls, and the bell of the church at its end. */
 export type RiverSound = 'river-hymn' | 'river-hulls' | 'river-bell';
@@ -25,41 +26,6 @@ export type RiverSeen = 'river-barge' | 'river-boats' | 'river-candles' | 'river
 /** From where on there is anything to be seen of it, and how many candles a visitor may set out. */
 const FROM_ZOOM = 15,
   MOST = 80;
-
-/** One of the procession's boats, on the map: its place, a meter ahead, and which of its kind. */
-type Hull = { at: LngLat; ahead: LngLat; n: number; of: 'barge' | 'towing' | 'ahead' | 'behind' };
-type Fleet = { hulls: Hull[]; ropes: (readonly LngLat[])[] };
-
-/** Whether it is drawn here, and not with whoever else the simulation has out. */
-const isOurs = ({ event, kind, aboard }: FestiveFrame['agents'][number]) =>
-  !!event && (kind === 'boat' || !!aboard);
-
-/** The simulation's boats by what they are: they come in the same order every time. */
-function fleetOf({ agents }: FestiveFrame): Fleet {
-  const fleet: Fleet = { hulls: [], ropes: [] };
-  const counts = { barge: 0, towing: 0, ahead: 0, behind: 0 };
-  let lead: Hull | undefined;
-  for (const agent of agents) {
-    if (!agent.event || agent.kind !== 'boat') continue;
-    if (agent.line) {
-      if (!agent.line.tip) fleet.ropes.push(agent.line.points);
-      continue;
-    }
-    if (!agent.vehicle || !agent.ahead) continue;
-    const at = [agent.lng, agent.lat] as const;
-    let of: Hull['of'] = 'behind';
-    if (agent.vehicle === 'pagoda') of = 'barge';
-    else if (agent.vehicle === 'voyador') of = 'towing';
-    else if (lead) {
-      const [east, north] = [lead.ahead[0] - lead.at[0], lead.ahead[1] - lead.at[1]];
-      if ((at[0] - lead.at[0]) * east + (at[1] - lead.at[1]) * north > 0) of = 'ahead';
-    }
-    const hull = { at, ahead: agent.ahead, n: counts[of]++, of };
-    if (of === 'barge') lead = hull;
-    fleet.hulls.push(hull);
-  }
-  return fleet;
-}
 
 /** How fast the greeting runs out over the water, m/s, and for how long, s. */
 const RUNS = 11,
@@ -82,6 +48,9 @@ export function river(): Festivity {
   /** When the barge was greeted last, and each boat, and where the doves went up. */
   let cheer: { from: number; at: LngLat } | undefined;
   const greeted = new Map<string, number>();
+  /** The last of each, for whoever has something to say to it. */
+  let done: Done = {};
+  let [deeds, cheers] = [0, 0];
   const mirror = new Mirror();
   const yard = new Shipyard();
   /** When the church's bell began to ring for it. */
@@ -94,7 +63,6 @@ export function river(): Festivity {
     if (courses?.of !== route) courses = { of: route, course: new Course(route) };
     return courses.course;
   };
-  const nameOf = ({ of, n }: Hull) => `${of}${n}`;
 
   /** Where the barge is along the river, m: by the simulation, or by its route while that waits. */
   const bargeAt = (
@@ -130,7 +98,7 @@ export function river(): Festivity {
     const lead = lying.find(({ hull }) => hull.of === 'barge')?.pose;
     /** The greeting reaches those farther off later; or they were greeted themselves. */
     const sinceOf = (hull: Hull, { x, y }: Pose) => {
-      const own = time - (greeted.get(nameOf(hull)) ?? Infinity);
+      const own = time - (greeted.get(hull.name) ?? Infinity);
       const heard = lead && since >= 0 ? since - Math.hypot(x - lead.x, y - lead.y) / RUNS : -1;
       return own >= 0 ? own : heard;
     };
@@ -179,7 +147,7 @@ export function river(): Festivity {
     }
     // Around the one that was clicked on the water is stirred up.
     for (const { hull, pose } of lying) {
-      const own = time - (greeted.get(nameOf(hull)) ?? Infinity);
+      const own = time - (greeted.get(hull.name) ?? Infinity);
       if (own < 0 || own > STIRS) continue;
       const half = hull.of === 'towing' ? 5 : 2;
       for (const late of [0, 0.7])
@@ -221,22 +189,6 @@ export function river(): Festivity {
     stage.aloft = false;
   }
 
-  /** Whichever of the boats is there. */
-  const hullAt = (at: LngLat, hulls: readonly Hull[], more: number): Hull | undefined => {
-    const kx = 111_320 * Math.cos((at[1] * Math.PI) / 180);
-    let best: Hull | undefined;
-    let least = Infinity;
-    for (const hull of hulls) {
-      const off = Math.hypot((hull.at[0] - at[0]) * kx, (hull.at[1] - at[1]) * 111_320);
-      const reach = hull.of === 'barge' ? BARGE.length / 2 + 0.5 : hull.of === 'towing' ? VEHICLES.voyador.length / 2 : 3; // prettier-ignore
-      // The barge is under whoever is beside it.
-      if (off > reach + more || off - reach >= least) continue;
-      least = off - reach;
-      best = hull;
-    }
-    return best;
-  };
-
   return {
     on: (frame) => !!routeOf(frame) && frame.zoom >= FROM_ZOOM,
     owns: isOurs,
@@ -252,34 +204,25 @@ export function river(): Festivity {
         : ground === 'water' && hullAt(at, hulls.filter(({ of }) => of === 'barge'), 0); // prettier-ignore
       if (boat) {
         if (boat.of !== 'barge') {
-          greeted.set(nameOf(boat), frame.time);
+          greeted.set(boat.name, frame.time);
+          done = { boat: { hull: boat.name, from: frame.time, own: ++deeds } };
           return 'river-boat';
         }
         cheer = { from: frame.time, at: boat.at };
+        done = { cheer: { from: frame.time, own: ++cheers } };
         return 'river-barge';
       }
       if (agent || ground !== 'water') return undefined;
       const [s, off] = courseOf(route).find(at);
       candle.push({ s, off, at, from: frame.time, own: ++set });
       if (candle.length > MOST) candle.shift();
+      done = { candle: { at, from: frame.time, own: set } };
       return 'river-candle';
     },
     sounds(frame) {
       const route = routeOf(frame);
       if (!route) return [];
-      const [west, south, east, north] = frame.bounds;
-      const middle = [(west + east) / 2, (south + north) / 2] as const;
-      const far = ({ at }: Hull) => Math.hypot(at[0] - middle[0], at[1] - middle[1]);
-      const nearest = (hulls: readonly Hull[]) =>
-        hulls.reduce<Hull | undefined>((best, hull) => (best && far(best) <= far(hull) ? best : hull), undefined); // prettier-ignore
-      const { hulls } = fleetOf(frame);
-      const out: FestiveSound[] = [];
-      const [one, choir] = [
-        nearest(hulls),
-        nearest(hulls.filter(({ of, n }) => of === 'behind' && sings(n))),
-      ];
-      if (one) out.push({ of: 'river-hulls', lng: one.at[0], lat: one.at[1] });
-      if (choir) out.push({ of: 'river-hymn', lng: choir.at[0], lat: choir.at[1] });
+      const out = heardOf(frame, fleetOf(frame).hulls);
       if (frame.event!.progress > NEARS) {
         rung ??= frame.time;
         const stroke = Math.floor((frame.time - rung) / RINGS);
@@ -289,6 +232,7 @@ export function river(): Festivity {
       } else rung = undefined;
       return out;
     },
+    bubbles: (frame) => (routeOf(frame) ? voicesOf(frame, fleetOf(frame).hulls, done) : []),
     seen: (frame) => {
       const route = routeOf(frame);
       if (!route) return [];
@@ -309,6 +253,7 @@ export function river(): Festivity {
     clear() {
       candle = [];
       cheer = rung = undefined;
+      done = {};
       greeted.clear();
     },
   };
