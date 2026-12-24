@@ -29,7 +29,7 @@ import {
   markFragment,
   Moves,
 } from '../shaders/drawings/streets';
-import type { DrawingFrame } from './frame';
+import { Marked, type DrawingFrame } from './frame';
 import { LOOKS, SHEET, stampIndex, STAMPS, stampSheet } from './furniture';
 import {
   drawFarStreets,
@@ -619,6 +619,22 @@ it('lays the palay out as far as it is gathered, with its tarp and its sacks', (
   const raked = rakeAt(32, 40);
   expect(drying([palay(0, { raked })], tile)[8]).toBeCloseTo(raked.at);
   expect(drying([palay(0)], tile)[8]).toBe(-1);
+});
+
+it('marks what stands in the street, for shadows to keep off, and not the palay that lies there', () => {
+  drawFurniture(gl, programs(), targets, frame(20, { fixtures: [lamp(), palay(0.4)] }));
+  const order = (name: string) => calls[name]!.mock.invocationCallOrder;
+  const marked = order('drawArraysInstanced').map(
+    (at) =>
+      order('enable').filter((on) => on < at).length >
+      order('disable').filter((off) => off < at).length,
+  );
+  // The bench, the palay, and the lamp with its arm.
+  expect(drawn()).toEqual([1, 1, 2]);
+  expect(marked).toEqual([true, false, true]);
+  expect(calls.stencilFunc!.mock.calls).toEqual(
+    Array(2).fill(['ALWAYS', Marked.stands, Marked.stands]),
+  );
 });
 
 it('sends the palay by itself, and only when it lies otherwise than before', () => {

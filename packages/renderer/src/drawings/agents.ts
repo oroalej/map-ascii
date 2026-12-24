@@ -50,7 +50,7 @@ import {
   treesNear,
   type Stander,
 } from './flashlight';
-import { drawingUniforms, type Drawing, type DrawingFrame, type Printing } from './frame';
+import { drawingUniforms, Marked, type Drawing, type DrawingFrame, type Printing } from './frame';
 import {
   gliderOf,
   GLIDES,
@@ -82,6 +82,7 @@ import {
   type Stamp,
   type Worn,
 } from './stamps';
+import { marksDrawn } from './streets';
 
 /** Whether an agent is a kite or its string. */
 export const isKite = ({ kite, line }: VisibleAgent) => !!(kite || line?.layer?.string);
@@ -646,7 +647,14 @@ function covered(
  * `gliding`. Returns whether all of them are as they should be, or some have to wait for the next
  * frame.
  */
-function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame, gliding: boolean) {
+function layOut(
+  gl: GL,
+  sheet: Sheet,
+  targets: CellTargets,
+  frame: DrawingFrame,
+  gliding: boolean,
+  poles: boolean,
+) {
   const { placement, grid, view, box, offset, slots, metersPerPx, focused, puffs = [] } = frame;
   const { paints: colors, birds: feathers } = frame.theme.uniforms;
   // Rounded, so a slow zoom doesn't draw everything again every frame.
@@ -1753,7 +1761,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     treesNear(frame.layers.tiles, under, light.reach * metersPerPx, (at, radius) =>
       casts({ at: pxOf(...at), reach: () => radius / metersPerPx, long: CROWN }),
     );
-    if (wide <= FITS.standing)
+    if (poles && wide <= FITS.standing)
       for (const fixture of frame.fixtures) {
         const foot = footOf(fixture);
         if (foot)
@@ -1844,6 +1852,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
   spin = 0;
   for (const { agent, x, y } of patches.values()) {
     flags = CellBit.person | Flag.whole | (agent.candle ? Flag.candle : 0) | held('people');
+    long = shadowOf(agent);
     standing = glides = false;
     const paint = agent.people?.[0]?.paint ?? agent.paint ?? PAINT_NONE;
     const dice = sample(Math.floor(x), Math.floor(y), 7);
@@ -1991,7 +2000,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   const sheet = sheetOf(gl, info);
   sheet.gliding.count = 0;
   const glide = linkGlide(gl, programs);
-  if (!layOut(gl, sheet, targets, frame, !!glide)) programs.waiting = true;
+  if (!layOut(gl, sheet, targets, frame, !!glide, marksDrawn(programs))) programs.waiting = true;
   if (!count) return;
   order.subarray(0, count).sort();
   const { kept, over } = shown(frame.slots);
@@ -2086,9 +2095,11 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   }
   // Trees are over all but birds.
   gl.enable(gl.STENCIL_TEST);
-  gl.stencilFunc(gl.EQUAL, 0, 1);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+  // What lies flat keeps off what stands in the street too; whoever moves goes over that.
+  gl.stencilFunc(gl.EQUAL, 0, Marked.trees | Marked.stands);
   paint(0);
+  gl.stencilFunc(gl.EQUAL, 0, Marked.trees);
   // People go by behind what stands and its vendor, and leave it whole; one that drives by does not.
   if (glide) clear(3);
   paint(1, false, 2);

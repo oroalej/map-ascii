@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space';
+import type { StreetFixture } from '../life/fixtures';
+import { LampState } from '../life/lights';
 import type { VisibleAgent } from '../life/simulate';
-import { glints, reachOf, shade, shadowOf, treesNear, type Stander } from './flashlight';
-import { artStamp } from './stamps';
+import { footOf, glints, reachOf, shade, shadowOf, treesNear, type Stander } from './flashlight';
+import { artStamp, craftStamp } from './stamps';
 
 const grid = { box: [8, 13], offset: [3, 5], base: [100, 200], slots: [120, 60] } as const;
 /** The middle of a character, canvas px. */
@@ -78,6 +80,64 @@ it('is as wide as whoever throws it, wider on its way, and ends where the light 
   expect(shadow(light(50, 30), [90, 30])).toEqual([]);
   for (const [c] of shadow(light(100, 30), [115, 30], { reach: () => 20, long: 0.9 }))
     expect(c).toBeLessThan(120);
+});
+
+it('throws none of what the light is over, and one hardly wider than a thing it is close by', () => {
+  const bus = {
+    reach: reachOf(artStamp(Array.from({ length: 3 }, () => ['#'.repeat(23), 'p'.repeat(23)])), [8, 13]), // prettier-ignore
+    long: 0.9,
+  };
+  const crown = { reach: () => 90, long: 0.1 };
+  for (const [dx, dy] of [
+    [1, 0],
+    [0, 1],
+    [6, 1],
+    [-10, 0],
+  ] as const)
+    expect(shadow(light(60 + dx, 30 + dy), [60, 30], bus)).toEqual([]);
+  for (const [dx, dy] of [
+    [1, 0],
+    [7, 3],
+    [-3, -5],
+  ] as const)
+    expect(shadow(light(60 + dx, 30 + dy), [60, 30], crown)).toEqual([]);
+  // It opens the more the farther off the light is, and is there off a corner too.
+  const widest = (from: number) => {
+    const cells = shadow(light(60, 30 - from, 400), [60, 30], bus);
+    expect(cells.length).toBeGreaterThan(0);
+    const cols = cells.map(([col]) => col);
+    return Math.max(...cols) - Math.min(...cols) + 1;
+  };
+  expect(widest(3)).toBeLessThan(23 + 8);
+  expect(widest(12)).toBeGreaterThan(23 + 8);
+  expect(shadow(light(50, 27), [60, 30], bus).length).toBeGreaterThan(0);
+});
+
+it('stands lamps and signals in the street, but not a dead lamp, of which nothing is drawn', () => {
+  const base = [123.19, 13.62] as const;
+  const foot = (over: object) => footOf({ kind: 'streetlight', base, ...over } as StreetFixture);
+  expect(foot({ state: LampState.dead })).toBeUndefined();
+  for (const over of [
+    { state: LampState.working },
+    { state: LampState.working, out: true },
+    { state: LampState.dead, style: 'lantern' },
+    { kind: 'signal' },
+  ])
+    expect(foot(over)).toBe(base);
+});
+
+it('throws the shadow of a boat, and not of its wake', () => {
+  const box = [8, 13] as const;
+  const [still, moves] = [false, true].map((wake) =>
+    reachOf(craftStamp('motorboat', 0, 0, [0.5, 0.86], wake), box),
+  );
+  for (const [x, y] of [
+    [-1, 0],
+    [1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const)
+    expect(Math.abs(moves!(x, y) - still!(x, y))).toBeLessThanOrEqual(x ? box[0] : box[1]);
 });
 
 it('gives a truck a longer one than people, and people than a cat', () => {

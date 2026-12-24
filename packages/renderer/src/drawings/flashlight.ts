@@ -6,6 +6,7 @@
 import { cellHash } from '../glyphs/select';
 import { sample } from '../life/exhaust';
 import type { StreetFixture } from '../life/fixtures';
+import { LampState } from '../life/lights';
 import type { VisibleAgent } from '../life/simulate';
 import { VEHICLES } from '../life/vehicles';
 import { EXTENT, lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/tile-space';
@@ -32,28 +33,42 @@ export type Stander = {
 /** The light is held so high, m, and no shadow is longer than so many times the way to it. */
 const HELD = { high: 2.5, most: 0.9 } as const;
 const longOf = (high: number) => Math.min(HELD.most, high / HELD.high);
-/** The poles in the street, higher than the light, and how thick, m; and where they stand. */
+/** The poles in the street, higher than the light, and how thick, m. */
 export const POLE = { long: HELD.most, thick: 0.25 } as const;
-export const footOf = (fixture: StreetFixture) =>
-  'base' in fixture ? fixture.base : fixture.kind === 'utility-pole' ? fixture.pole.at : undefined;
+/** Where they stand: those that are drawn (streets.ts `standing`), so not a dead lamp on its arm. */
+export function footOf(fixture: StreetFixture) {
+  if (fixture.kind === 'utility-pole') return fixture.pole.at;
+  if (
+    fixture.kind === 'streetlight' &&
+    fixture.style !== 'lantern' &&
+    fixture.state === LampState.dead
+  )
+    return undefined;
+  return 'base' in fixture ? fixture.base : undefined;
+}
 /** How long whoever this is has it, by about how high they are. */
 export const shadowOf = ({ vehicle, kind, fowl }: VisibleAgent) =>
   longOf(vehicle ? 0.75 * VEHICLES[vehicle].width : kind === 'person' ? 1.7 : fowl ? 0.5 : 0.7);
 
-/** How far a drawing reaches from its middle, by the characters it is made of. */
-export const reachOf =
-  ({ cols, rows, cells }: Stamp, [wide, tall]: Px): Stander['reach'] =>
-  (x, y) => {
-    let most = 0;
-    for (let i = 0; i < cols * rows; i++)
-      if (cells[i * 2 + 1]! > Role.clear)
-        most = Math.max(
-          most,
-          ((i % cols) + 0.5 - cols / 2) * wide * x +
-            (Math.floor(i / cols) + 0.5 - rows / 2) * tall * y,
-        );
-    return most + (Math.abs(x) * wide + Math.abs(y) * tall) / 4;
-  };
+/** How far a drawing reaches from its middle, by its solid characters: not a wake, nor steam. */
+export function reachOf({ cols, rows, cells }: Stamp, [wide, tall]: Px): Stander['reach'] {
+  // The first and the last of each row are farther out than those between.
+  const rims: Px[] = [];
+  for (let row = 0; row < rows; row++) {
+    let [first, last] = [-1, -1];
+    for (let col = 0; col < cols; col++) {
+      const role = cells[(row * cols + col) * 2 + 1]!;
+      if (role <= Role.clear || role === Role.foam || role === Role.steam) continue;
+      if (first < 0) first = col;
+      last = col;
+    }
+    const y = (row + 0.5 - rows / 2) * tall;
+    if (first >= 0) for (const col of [first, last]) rims.push([(col + 0.5 - cols / 2) * wide, y]);
+  }
+  return (x, y) =>
+    rims.reduce((most, rim) => Math.max(most, rim[0] * x + rim[1] * y), 0) +
+    (Math.abs(x) * wide + Math.abs(y) * tall) / 4;
+}
 
 /** A crown is over the light, but thin: how long its shadow is, m a m, past the crown itself. */
 export const CROWN = 0.1;
@@ -79,9 +94,15 @@ export function treesNear(
   }
 }
 
+/** Every way round, in eights: a thing is about as large as what lies within its reach in all of them. */
+const WAYS = Array.from({ length: 8 }, (_, i): Px => [
+  Math.cos((i * Math.PI) / 4),
+  Math.sin((i * Math.PI) / 4),
+]);
 /**
  * The shadow of what stands in the light, row by row: from which character on, and how many. It gets
- * wider on its way, is never so thin that it has gaps, and ends where the light does.
+ * wider on its way, the less so the nearer the light is, is never so thin that it has gaps, and ends
+ * where the light does. With the light over the thing there is none.
  */
 export function shade(
   { at: [lx, ly], reach }: Beam,
@@ -90,13 +111,16 @@ export function shade(
   run: (col: number, row: number, count: number) => void,
 ) {
   const far = Math.hypot(x - lx, y - ly);
-  if (far < 1 || far > reach) return;
+  if (far > reach) return;
+  const off = Math.max(...WAYS.map(([dx, dy]) => (lx - x) * dx + (ly - y) * dy - reaches(dx, dy)));
+  if (off <= 0) return;
   const [ux, uy] = [(x - lx) / far, (y - ly) / far];
   const thin = Math.max(Math.abs(uy) * wide, Math.abs(ux) * tall) / 2;
   const [left, right] = [Math.max(thin, reaches(uy, -ux)), Math.max(thin, reaches(-uy, ux))];
   // Past the ground that is kept clear round it.
   const end = reaches(ux, uy) + Math.abs(ux) * wide + Math.abs(uy) * tall + long * far;
-  const wider = 1 + Math.min(1, end / far);
+  const opens = Math.min(1, off / Math.max(left, right));
+  const wider = 1 + opens * Math.min(1, end / far);
   const corners = [0, end].flatMap((along) =>
     [-left, right].map((side) => {
       const out = along ? side * wider : side;
@@ -115,7 +139,7 @@ export function shade(
     for (let col = west; col <= east; col++) {
       const cx = (col + 0.5) * wide - offset[0]!;
       const along = (cx - x) * ux + (cy - y) * uy;
-      const side = ((cy - y) * ux - (cx - x) * uy) / (1 + Math.min(1, along / far));
+      const side = ((cy - y) * ux - (cx - x) * uy) / (1 + opens * Math.min(1, along / far));
       if (along < 0 || along > end || side < -left || side > right) continue;
       if (Math.hypot(cx - lx, cy - ly) > reach - wide) continue;
       if (!count++) from = col;

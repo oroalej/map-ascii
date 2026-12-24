@@ -52,7 +52,7 @@ import { rippleUniforms, signalPool } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
-import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 
 /** What each class is, as open ground. */
@@ -280,6 +280,10 @@ export const linkGround = (gl: GL, programs: Programs) =>
 export const linkMarks = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-marks', stampVertex, markFragment);
 
+/** Whether the marks are drawn: at Low quality nothing is that stands in the street. */
+export const marksDrawn = ({ optional, roads }: Programs) =>
+  !!roads && !!optional?.get('ascii-marks')?.info;
+
 export const linkLines = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-lines', farVertex, farFragment);
 
@@ -357,7 +361,16 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
   const { layers, fixtures, clock, view } = frame;
   const draw = isFar(view.camera) ? undefined : marks(gl, programs, targets, frame);
   if (!draw) return;
-  for (const { tile, mesh } of layers.tiles) draw(From.points, tile, instances(gl, mesh.points, 1));
+  // Marked, for what lies flat on the ground (agents.ts) to keep off: a shadow would put a lamp out.
+  const stand = (from: number, tile: TileId, records: Records) => {
+    gl.enable(gl.STENCIL_TEST);
+    gl.stencilFunc(gl.ALWAYS, Marked.stands, Marked.stands);
+    gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+    draw(from, tile, records);
+    gl.disable(gl.STENCIL_TEST);
+  };
+  for (const { tile, mesh } of layers.tiles)
+    stand(From.points, tile, instances(gl, mesh.points, 1));
   const hardware = held(gl, programs);
   // Signals change by the half second at most, unless a click has set them to another time.
   const at = Math.floor(clock.at * (clock.offsets ? 10 : 2));
@@ -390,7 +403,7 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
     }
     draw(From.records, hardware.tile!, grain);
   }
-  draw(From.records, hardware.tile!, hardware);
+  stand(From.records, hardware.tile!, hardware);
 };
 
 /** Whether the streets are drawn as lines, so the ground's characters leave them out. */

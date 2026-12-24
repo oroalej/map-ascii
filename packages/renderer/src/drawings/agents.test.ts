@@ -23,7 +23,7 @@ import { themes } from '../theme';
 import type { Fowl } from '../touch/brood';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { drawMoving, linkAgents, printMoving } from './agents';
-import type { DrawingFrame } from './frame';
+import { Marked, type DrawingFrame } from './frame';
 import { GLIDES } from './glide';
 import { KITE_FORMS } from './kites';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
@@ -55,6 +55,9 @@ let drawn: Instance[][];
 let stampsAt: number[] = [];
 /** The drawings put on the sheet, as text. */
 const stamps: string[] = [];
+/** How many were drawn at once, and which marks in the stencil kept them off, 0 for none. */
+let passes: { count: number; off: number }[] = [];
+let off = 0;
 const gl = new Proxy(
   {},
   {
@@ -75,7 +78,11 @@ const gl = new Proxy(
             }
           : name === 'texSubImage2D'
             ? (...args: unknown[]) => stamps.push(String(args.at(-1)))
-            : () => ({})),
+            : name === 'stencilFunc'
+              ? (...args: number[]) => (off = args[2]!)
+              : name === 'drawArraysInstanced'
+                ? (...args: number[]) => passes.push({ count: args[3]!, off })
+                : () => ({})),
   },
 ) as unknown as GL;
 
@@ -135,6 +142,8 @@ const targets = {
 } as CellTargets;
 const draw = (frame: DrawingFrame) => {
   drawn = [];
+  passes = [];
+  off = 0;
   drawMoving(gl, programs, targets, frame);
   return drawn[0] ?? [];
 };
@@ -1688,6 +1697,15 @@ it('leaves the crowd as it stands while the last one laid out is dizzy', () => {
   expect(one).not.toBe(still);
   expect(crowd).toBe(crowdBefore);
   expect(crowd).toBeDefined();
+  // Nor do they take over the length of a shadow: a cat's is short, and nobody's is none.
+  const light = { at: [250, 100], reach: 230, strength: 1, day: [2, 2, 1] } as const;
+  const shades = (last: VisibleAgent[]) =>
+    draw(frameOf(last, {}, { light }))
+      .filter(({ colors, col }) => !colors[0] && col < 60)
+      .map(({ col, row, cols }) => [col, row, cols]);
+  const alone = shades([]);
+  expect(alone.length).toBeGreaterThan(0);
+  expect(shades([agent(0, 0, { kind: 'cat' })])).toEqual(alone);
 });
 
 it('has a cat and a dog that are petted lie and tremble', () => {
@@ -1775,7 +1793,19 @@ it('puts whoever stands in the light over a black shadow, on the side away from 
   // A pole stands there all night.
   const base = at(3, 0);
   const pole = { kind: 'flagpole', base } as DrawingFrame['fixtures'][number];
-  expect(lit([], -60, { fixtures: [pole] }).filter(dark).length).toBeGreaterThan(0);
+  const poles = () => lit([], -60, { fixtures: [pole] }).filter(dark).length;
+  // Not where it isn't drawn, though: until its program has linked, and at Low quality.
+  expect(poles()).toBe(0);
+  programs.optional!.set('ascii-marks', { info: { program: {}, uniformSetters: {} } });
+  expect(poles()).toBe(0);
+  programs.roads = {} as Programs['roads'];
+  expect(poles()).toBeGreaterThan(0);
+  // Shadows and glints keep off the trees and what stands in the street, and people only off the trees.
+  const all = lit([agent(0, 0, {})], -100);
+  expect(passes.slice(1)).toEqual([
+    { count: all.length - 1, off: Marked.trees | Marked.stands },
+    { count: 1, off: Marked.trees },
+  ]);
 });
 
 it('shines at the back of a vehicle while the light is behind it, right where its tail lamps are', () => {
