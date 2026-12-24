@@ -1,11 +1,15 @@
-/** Tap-only presentation for regenerated event actors; no physical actors are created. */
+/**
+ * Tap-only presentation for whoever is only drawn: regenerated event actors, and the crews of the
+ * street works (life/works-cues.ts). No physical actors are created.
+ */
 import type { DialogueOccasion, DialogueProfile, EmojiMood } from '@atlas/shared';
 import { type EmojiMemory, EmojiObserver } from './emoji';
 import { SceneSpeech } from './scene-speech';
 import { MOMENTS } from './moments';
 import type { MomentOptions } from './moments-host';
 import type { LifeEnv, VisibleAgent } from './simulate';
-import { TapReactions, type TapTarget } from './tap';
+import { TapReactions, type TapReply, type TapTarget } from './tap';
+import { takesIt, type Patience } from './pokes';
 import { eventCheers } from './event-cues';
 
 export class EventTaps {
@@ -22,10 +26,10 @@ export class EventTaps {
     private readonly options: MomentOptions | undefined,
     memory: EmojiMemory,
     emojiEnabled: boolean,
-    occasion: DialogueOccasion,
+    occasion?: DialogueOccasion,
   ) {
     const choices = options?.dialogue ?? [];
-    const cheerId = eventCheers(choices)[occasion][0];
+    const cheerId = occasion && eventCheers(choices)[occasion][0];
     // A pack's first cheer for this occasion supplies requested and ambient chants.
     // Adapt it only in this tap-only host, retaining its authored id and spoken text.
     const cheer = choices.some((choice) => choice.profile === 'procession-cheer')
@@ -42,6 +46,14 @@ export class EventTaps {
       options?.memory,
     );
     this.emoji = new EmojiObserver(0, 1, { memory, enabled: emojiEnabled });
+  }
+  /** Greets the visitor back, or shows that they have had enough of it. */
+  answer(target: TapTarget, clock: number, minutes: number, patience: Patience): TapReply {
+    const figure = target.agent.people?.[0]?.figure === 'child' ? 'child' : 'adult';
+    const reply = takesIt(figure, patience.poke(target.owner, clock));
+    const speaks = !reply.temper && this.request(target, clock, minutes, 'greeting');
+    this.react(target.owner, clock, reply.mood, 2.5, !speaks);
+    return reply;
   }
   private remember(owner: object, clock: number) {
     if (!this.owners.has(owner) && this.owners.size >= 32) return false;

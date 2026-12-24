@@ -166,7 +166,7 @@ function selectedSeason(env: Pick<LifeEnv, 'emojiSeasons' | 'season'>) {
   return env.emojiSeasons?.find((season) => season.id === env.season);
 }
 export function seasonalPool(
-  o: EmojiObservation,
+  o: Pick<EmojiObservation, 'subject' | 'figure'>,
   env: LifeEnv,
   entries: readonly SeasonEmojiEntry[],
 ): Weighted[] {
@@ -188,7 +188,7 @@ export function seasonalPool(
   });
 }
 export function ambientPool(
-  o: EmojiObservation,
+  o: Omit<EmojiObservation, 'owner'> & { owner: { rank: number } },
   env: LifeEnv,
   entries: readonly SeasonEmojiEntry[] = [],
   cruise = 0,

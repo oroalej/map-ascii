@@ -92,6 +92,42 @@ beforeEach(() => town());
 afterEach(() => vi.restoreAllMocks());
 
 describe('the garbage round', () => {
+  it('has whoever hurries to it with a bag, and whoever takes that, show it', () => {
+    const seen = new Set<string>();
+    t.until(
+      () => runs[0]?.made === 2,
+      240,
+      0.1,
+      () => {
+        const agents = drawn();
+        for (const { emoji, bag, people } of agents) {
+          if (!emoji?.id.startsWith('works:')) continue;
+          seen.add(emoji.mood);
+          if (emoji.mood === 'thumbs') expect(people![0]!.kind).toBe('crew');
+          if (emoji.mood === 'sorry' && !seen.has(emoji.id)) expect(bag).toBe(true);
+          seen.add(emoji.id);
+        }
+      },
+    );
+    expect([...seen]).toEqual(expect.arrayContaining(['sorry', 'thumbs']));
+  });
+
+  it('has its crew and the neighbors answer a click like anyone in the street', () => {
+    const { world, env } = t;
+    world.enableTaps();
+    for (const of of [(a: VisibleAgent) => a.bag, (a: VisibleAgent) => a.work === 'load']) {
+      t.until(() => drawn().some(of), 120);
+      const agent = drawn().findIndex(of),
+        { frame } = world.tapSources!;
+      const tap = { id: 1, generation: 1, frame, agent, at: at([0, 0]), pointer: 'mouse', cellMeters: 1 }; // prettier-ignore
+      // prettier-ignore
+      world.step(0.05, undefined, 19, undefined, undefined, env, 0.5, 1.8, 0.5, undefined, undefined, undefined, [tap]);
+      expect(world.tapReceipts![0]!.reply).toEqual({ mood: 'wave', temper: 0 });
+      t.until(() => drawn().some((a) => of(a) && a.emoji?.mood === 'wave'), 5);
+      expect(drawn().filter(of).map(({ emoji }) => emoji?.mood)).toContain('wave'); // prettier-ignore
+    }
+  });
+
   it('has neighbors bring their bags to the truck, and the crew throw them in', () => {
     t.until(() => !!runs[0]?.stop);
     const [run] = runs as [ServiceRun];
