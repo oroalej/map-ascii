@@ -17,7 +17,7 @@ const PASSES = { pace: 6.5, least: 17, most: 60, characters: 9 };
 /** How long a grave's new candles flare up, s, and the field settles after the last. */
 const FLARES = 0.9;
 /** A prayer: how long it takes, s, how many candles stand round them and how far from their middle, m. */
-const PRAYS = { lasts: 11, candles: 14, around: 2.7 };
+const PRAYS = { lasts: 11, candles: 20, around: 3.3 };
 /** How fast somebody goes with flowers, m/s, how far at most, m, and how long they kneel there, s. */
 const LAYS = { pace: 2.1, far: 16, kneels: 2.4 };
 const BURST = 1.3;
@@ -162,14 +162,17 @@ export class Answers {
       const age = stage.time - from;
       const much = shareOf(age);
       stage.glow(x, y, 7.5, 0xffd9a0, much * (0.6 + 0.12 * Math.sin(age * 1.6)) * (0.4 + 0.6 * hour.night)); // prettier-ignore
-      const around = Math.max(PRAYS.around, 5.4 * stage.wide, 2.6 * stage.tall);
+      const around = Math.max(PRAYS.around, 7 * stage.wide, 3.2 * stage.tall);
+      // Among so many candles only a ring on dark ground is seen as one.
+      const band = Math.max(0.75, 1.15 * stage.tall);
+      if (much > 0.3) dark(stage, x, y, around - band, around + band);
       for (let k = 0; k < PRAYS.candles; k++) {
         // One after the other is set down, and one after the other goes out.
         const own = age - k * 0.11;
         if (own < 0 || age > PRAYS.lasts - 1.6 + k * 0.1) continue;
         const turn = (k / PRAYS.candles) * 2 * Math.PI - Math.PI / 2;
         const v = clamp(0.72 + 0.3 * stage.dice(k, stage.beat(3, k / 7)) + (own < 0.4 ? 0.3 : 0));
-        stage.mark(x + around * Math.cos(turn), y + around * Math.sin(turn), v > 0.8 ? '*' : "'", flameInk(v), On.lit); // prettier-ignore
+        stage.mark(x + around * Math.cos(turn), y + around * Math.sin(turn), v > 0.66 ? '*' : '+', mix(flameInk(v), 0xfff2c8, 0.45), On.lit); // prettier-ignore
       }
     }
   }
@@ -233,6 +236,10 @@ export class Answers {
       const kneels = age > there && !back;
       const [px, py] = [ox + x, oy + y];
       if (!stage.sees(px, py, 8)) continue;
+      const laid = age - there - LAYS.kneels / 2;
+      if (laid > 0 && laid < BURST) this.burst(stage, px, py, laid);
+      // Dark ground round them tells them from the many others.
+      if (!back) dark(stage, px, py, 0, Math.max(1.3, 5 * stage.wide, 1.6 * stage.tall));
       const { own } = yard.graves[grave]!;
       const petal = PETALS[(own >> 5) % PETALS.length]!;
       // A light goes with them, so that one can follow it.
@@ -240,7 +247,11 @@ export class Answers {
       soul(scene, px, py, own, { ink: 0xffffff, kneels, bowed: kneels, angle: Math.atan2(dy, dx) * (back ? -1 : 1) }); // prettier-ignore
       if (back || age > there + LAYS.kneels / 2) continue;
       const hand = stage.wide > 0.9 ? 1 : 2;
-      for (let k = 0; k < 2; k++) stage.mark(px + (hand + k) * stage.wide, py, k ? '%' : '@', petal, On.lit); // prettier-ignore
+      const many = stage.wide > 0.9 ? 2 : 3;
+      for (let k = 0; k < many; k++) {
+        stage.mark(px + (hand + k) * stage.wide, py, k & 1 ? '%' : '@', petal, On.lit);
+        stage.mark(px + (hand + k) * stage.wide, py - stage.tall, k & 1 ? '@' : '%', mix(petal, 0xffffff, 0.35), On.lit); // prettier-ignore
+      }
     }
   }
   /** Petals fly up from the stand, and fall round it: no `*`, or they would look like flames. */
@@ -251,9 +262,22 @@ export class Answers {
     for (let k = 0; k < 18; k++) {
       const turn = k * 2.4;
       const out = far * (0.35 + 0.65 * stage.dice(k, 67));
-      stage.mark(x + Math.cos(turn) * out, y + Math.sin(turn) * out * 0.8, gone > 0.8 ? '.' : k & 1 ? '%' : '@', mix(PETALS[k % PETALS.length]!, 0x202020, 0.6 * ease(0.7, 1, gone)), On.lit); // prettier-ignore
+      const [px, py] = [x + Math.cos(turn) * out, y + Math.sin(turn) * out * 0.8];
+      const row = Math.floor(py / stage.tall);
+      for (const side of [-1, 1]) stage.clear(Math.floor(px / stage.wide) + side, row);
+      stage.mark(px, py, gone > 0.8 ? '.' : k & 1 ? '%' : '@', mix(PETALS[k % PETALS.length]!, 0x202020, 0.6 * ease(0.7, 1, gone)), On.lit); // prettier-ignore
     }
   }
+}
+
+/** Puts out what is drawn within a ring, or with no `inner` within a disc, m from its middle. */
+function dark(stage: Stage, x: number, y: number, inner: number, outer: number) {
+  const { wide, tall } = stage;
+  for (let row = Math.floor((y - outer) / tall); row <= (y + outer) / tall; row++)
+    for (let col = Math.floor((x - outer) / wide); col <= (x + outer) / wide; col++) {
+      const far = Math.hypot((col + 0.5) * wide - x, (row + 0.5) * tall - y);
+      if (far >= inner && far <= outer) stage.clear(col, row);
+    }
 }
 
 const shareOf = (age: number) => ease(0, 0.6, age) * (1 - ease(PRAYS.lasts - 1.8, PRAYS.lasts, age)); // prettier-ignore
