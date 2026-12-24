@@ -22,6 +22,8 @@ export const GLIDES = {
   birds: true,
   boats: true,
   trains: true,
+  /** What is drawn of the main thread's own (touch/touches.ts), where it says so. */
+  touches: true,
 };
 export function gliderOf({ kind, vehicle }: VisibleAgent): keyof typeof GLIDES {
   if (kind === 'boat') return 'boats';
@@ -59,7 +61,7 @@ let into = new Float64Array(512);
 /** What `hide` found: a byte a character of those that somebody is in front of. */
 let hidden = new Uint8Array(4 * TRAY);
 /**
- * Whether it shines and has no margin: a bird of the flock at sunset (wildlife/flock.ts), a star round
+ * Whether it shines and has no margin: a bird of the flock at sunset (wildlife/swallows.ts), a star round
  * someone dizzy. They pass each other whole: with hundreds of them, each on its own way, there would
  * be some that blink at any time if one gave way wherever two meet.
  */

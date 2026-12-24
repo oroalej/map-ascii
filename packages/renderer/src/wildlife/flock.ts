@@ -1,578 +1,290 @@
 /**
- * The flock at sunset (SPEC.md §4 "Wildlife"): hundreds of swallows that gather over the fields and
- * turn together (flock-way.ts). Where each of them is follows from the shared time, so all who look at
- * a flock see it alike; only how it parts round the cursor, and who comes down for the night, is the
- * visitor's own. From straight above a bird with its wings swept back is an arrow head that points
- * its way, and a thin line across it while it banks: a turn is a wave of lines that runs through
- * them, and behind it all of them point the new way.
+ * The birds of a flock of pigeons that is fed (wildlife/pigeons.ts): how they stroll and peck, close
+ * in on what is thrown and jostle for it. How all of them burst up and come down again is in
+ * flock-flight.ts. They know nothing of the map: whoever moves them says what is near.
  */
-import { localMetricProjection } from '@atlas/shared';
-import { BirdPose } from '../life/birds';
 import { drawSeedOf, sample } from '../life/exhaust';
-import type { VisibleAgent } from '../life/simulate';
-import { ramp } from '../life/sky';
-import { between } from '../touch/ink';
-import { nearestOn, SharedTime, Wave, WAVE, type Sweep } from './fliers';
 import {
-  homesIn,
-  placeIn,
-  placesOf,
-  SHAPE,
-  shapeAt,
-  spotOn,
-  WAY,
-  type Home,
-  type Shape,
-  type Spot,
-} from './flock-way';
-import { smooth } from './roost-trees';
-import type { LngLat, Swarm, Troop, Wild, WildScene } from './scene';
-
-export const FLOCK = {
-  /** No flock is on the map before the first of these zooms; from the second it is all there. */
-  zoom: [16, 16.5],
-  /**
-   * How many there are by the sun, degrees above the horizon: the first ones come, all of them are
-   * there from here to here, then only so large a share, and the last one is down.
-   */
-  sun: { first: 9, from: 5, to: -7, late: -11, last: -12.5 },
-  late: 0.36,
-  /** They stay away while it rains harder than this, 0-1. */
-  rain: 0.4,
-  /** On screen at once. */
-  flocks: 2,
-  /**
-   * They choose their fields once no new tile has come for so long, s. Else which of two that are
-   * close together has the flock would depend on whose tile was the first.
-   */
-  settles: 1,
-  /** Room for each, in characters, up close and from afar: there are fewer there, but more to a dot. */
-  room: [3, 2],
-  /** m/s, and how far it gets ahead of that and falls behind, m, once in so many s. */
-  speed: 12.5,
-  surge: [9, 41],
-  /** From how many meters a character they are dots, and as large as they are drawn up close. */
-  dots: 3,
-  /** One that comes down for the night, or up from it, takes so long, s; and so long until all have. */
-  land: 4,
-  one: 9,
-  /** How close the cursor may come, m. */
-  shy: 11,
-  /** One that moves is fled from so many times as far away: those that made way are not that close. */
-  flees: 1.5,
-  /** So many birds that close to it have the flock part: each half goes so far aside, m, so soon, 1/s. */
-  hit: 4,
-  part: { far: 13, soon: 3.2 },
-  /**
-   * One that is waved through them faster than this, m/s, cuts them along its way. Past a slower one
-   * they fly on either side.
-   */
-  cuts: 40,
-  /** They stay apart for so long after it has left them, s. */
-  apart: 2.6,
-  /**
-   * How fast the alarm runs through them, m/s, how long each of them banks for it, s, how far it
-   * gets before only a third of them still do, m, and how soon there may be another one, s.
-   */
-  alarm: { speed: 42, lasts: 0.3, reach: 42, again: 1.3 },
-  /** How hard and how fast they may be off their way, m/s² and m/s. */
-  hard: 42,
-  fast: 15,
-  /** How soon they are where they want to be: as they swerve, and as they flow back, 1/s. */
-  swerve: 4.6,
-  back: 1.15,
-  /** How hard they turn, 0-1, or swerve, m/s to the side, before they show as a line. */
-  banks: 0.42,
-  leans: 5.5,
-} as const;
-
-export const FLOCK_LABEL = 'Flock of swallows at sunset (simulated)';
-
-const TAU = 2 * Math.PI;
-const NOON = 12 * 60;
-/** How far a flock may be from the middle of its round, m. */
-const REACH = Math.hypot(...WAY.reach) + SHAPE.radius * SHAPE.long[1];
-const NONE: Wild = {};
-
-/** The share of the birds that are there with the sun so high on its way down. */
-export function gathered(sunAltitude: number): number {
-  const { first, from, to, late, last } = FLOCK.sun;
-  if (sunAltitude >= to) return ramp(sunAltitude, first, from);
-  return sunAltitude >= late
-    ? 1 - (1 - FLOCK.late) * ramp(sunAltitude, to, late)
-    : FLOCK.late * (1 - ramp(sunAltitude, late, last));
-}
+  near,
+  own,
+  ROAM,
+  roll,
+  smooth,
+  spotBy,
+  stand,
+  stands,
+  TAU,
+  type Flock,
+  type Grain,
+  type Now,
+  type Pigeon,
+} from './flock-birds';
+import { fly, takeOff } from './flock-flight';
+import { apart, bearing, clamp, off, turnTo, type Spot } from './plane';
 
 /**
- * Their colors, 0xRRGGBB, as the sun goes down and once it has: dusky, but light enough to be told
- * from the ground, and warm where a wing is turned to the light in the west.
+ * On foot: m/s in no hurry, after what was thrown, and out of somebody's way; how fast they gather
+ * and lose speed, m/s²; how fast they turn, rad/s, and in a hurry; and how far they stroll at a time,
+ * m.
  */
-const COLORS = {
-  sunset: { body: 0xd9cbee, dark: 0x9c8fbd, glint: 0xffc07a },
-  night: { body: 0xaaa4d2, dark: 0x7f79a6, glint: 0xe8cfe0 },
+const WALK = {
+  speed: [0.4, 0.65],
+  hurry: [0.9, 1.5],
+  ease: 4,
+  turn: 4,
+  spin: 9,
+  stride: [0.4, 1.5],
 } as const;
-const PAINTS = ['body', 'dark', 'glint'] as const;
-const mixed = (from: number, to: number, share: number) =>
-  [16, 8, 0].reduce((all, by) => {
-    const [a, b] = [(from >> by) & 255, (to >> by) & 255];
-    return all * 256 + Math.round(a + (b - a) * share);
-  }, 0);
-
-/** What a bird is up to: down in the field, in the flock, or on its way from one to the other. */
-const Is = { down: 0, flying: 1, rising: 2, landing: 3 } as const;
-/** What a bird has of its own: two waves of its own, how fast and from where. */
-const OWN = 5;
-let owns: Float32Array | undefined;
-const ownsOf = () =>
-  (owns ??= Float32Array.from({ length: SHAPE.birds * OWN }, (_, i) => {
-    const share = sample(Math.floor(i / OWN), i % OWN, 71);
-    return i % OWN === 4 ? share : i & 1 ? TAU * share : 0.5 + 0.7 * share;
-  }));
-
-/** It starts from all along the way the cursor went, at a time. */
-type Alarm = Sweep & { at: number };
-/** How the cursor has parted a flock: to either side of which line, m, and from when until when. */
-type Parting = {
-  east: number;
-  north: number;
-  at: number;
-  until: number;
-  /** From when on another wave may cut it anew. */
-  whole: number;
-  /** How far those on either side go. */
-  far: readonly [number, number];
-  /** What the sound hears of it, once the visitor shoos them. */
-  split: Swarm['split'];
-};
-type Flock = {
-  home: Home;
-  flat: ReturnType<typeof localMetricProjection>;
-  /** Which bird is up to what, since when, and from where: x, y and its way there, m a second. */
-  is: Uint8Array;
-  since: Float64Array;
-  from: Float32Array;
-  /** How far each is off its way for the cursor, m east and north, and how fast that changes. */
-  push: Float32Array;
-  /** Which side of the line it is on, how long the alarm takes to it, s, and how it goes round. */
-  side: Int8Array;
-  delay: Float32Array;
-  round: Int8Array;
-  /** When the cursor last shooed it, s. */
-  shooed: Float64Array;
-  parting: Parting | undefined;
-  alarms: Alarm[];
-  seeds: Int32Array;
-};
-
-const flockOf = (home: Home, share: number): Flock => {
-  const { birds } = SHAPE;
-  return {
-    home,
-    flat: localMetricProjection(home.at),
-    is: new Uint8Array(birds).fill(Is.flying, 0, Math.round(share * birds)),
-    since: new Float64Array(birds),
-    from: new Float32Array(4 * birds),
-    push: new Float32Array(4 * birds),
-    side: new Int8Array(birds),
-    delay: new Float32Array(birds),
-    round: new Int8Array(birds),
-    shooed: new Float64Array(birds),
-    parting: undefined,
-    alarms: [],
-    seeds: Int32Array.from({ length: birds }, (_, i) => drawSeedOf(home.seed, i)),
-  };
-};
-
-/** How far along its round a flock is. */
-const alongAt = (time: number) =>
-  FLOCK.speed * time + FLOCK.surge[0] * Math.sin((TAU * time) / FLOCK.surge[1]);
-
 /**
- * The character of a bird that flies so far east and north: an arrow head, or while it banks a line
- * across its way, which leans on the diagonals. Either is the same on both sides of its way.
+ * Between meals each likes so many times as much room round it as it puts up with over the food, and
+ * goes to look for it.
  */
-export function markOf(east: number, north: number, banks: boolean): string {
-  const x = Math.abs(east),
-    y = Math.abs(north);
-  if (!banks) return x > y ? (east > 0 ? '>' : '<') : north > 0 ? '^' : 'v';
-  return x < 0.41 * y ? '-' : y < 0.41 * x ? '|' : east * north > 0 ? '\\' : '/';
+const AIRY = 1.7;
+/** And over the food it does with so much of its width. */
+const CROWDS = 0.75;
+/**
+ * They spread out again after a handful, each to its own distance from the middle, m, or there would
+ * be nothing to close in from; and what each meter it is off that takes from a place.
+ */
+const RING = { far: [2.1, ROAM + 0.3], off: 1 } as const;
+/** How each shoulders the others out of its way, m/s, and how fast that comes and goes, 1/s. */
+const JOSTLE = { push: 1.1, soon: 7 } as const;
+/**
+ * How long until one has seen what was thrown, s, and how much longer for each meter it is away; how
+ * long they look for more where the last grain was, s; and how long the bill is down, and up, as they
+ * peck, s.
+ */
+const FEED = { notice: [0.05, 0.6], far: 0.14, after: [0.4, 2.2], down: 0.26, up: 0.34 } as const;
+/** A flutter over the ground: s to get off and down, m/s in between; and how many do it to be first. */
+const HOP = { s: 0.4, speed: 4.2, share: 0.35, from: 1.7 } as const;
+
+function hop(bird: Pigeon, clock: number, goal: Spot) {
+  bird.mode = 'hop';
+  bird.from = { x: bird.x, y: bird.y };
+  bird.goal = goal;
+  bird.since = clock;
+  bird.until = clock + HOP.s + apart(bird, goal) / HOP.speed;
 }
 
-export class Flocks implements Troop {
-  private flocks = new Map<number, Flock>();
-  private homes: readonly Home[] = [];
-  /** When the last of the tiles came, s. */
-  private arrived = -Infinity;
-  private shared = new SharedTime();
-  private wave = new Wave();
-  /** What the last `update` has in the air. */
-  swarms: Swarm[] = [];
-  /** What a frame works with. */
-  private shape = {} as Shape;
-  private spot = {} as Spot;
-  private at = { x: 0, y: 0 };
-  /** How far off its way a bird would be, m east and north, and how soon, 1/s. */
-  private want = { x: 0, y: 0, soon: 0 };
-
-  update(scene: WildScene): Wild {
-    const { zoom, sunAltitude, minutes, rain, crowd } = scene;
-    const { first, last } = FLOCK.sun;
-    const { flocks } = this;
-    // A degree more at either end, for those who are still on their way down.
-    const evening = minutes >= NOON && sunAltitude < first && sunAltitude > last - 1;
-    if (zoom < FLOCK.zoom[0] || !evening) {
-      if (flocks.size) this.clear();
-      this.wave.clear();
-      return NONE;
-    }
-    if (!this.shared.tick(scene)) this.clear();
-    const time = this.shared.now;
-    this.wave.look(scene, time);
-    const share = rain > FLOCK.rain ? 0 : gathered(sunAltitude) * crowd;
-    this.gather(scene, time, share);
-    const added: VisibleAgent[] = [];
-    this.swarms = [];
-    for (const [seed, flock] of flocks) {
-      const stays = this.homes.some((home) => home.seed === seed);
-      if (!this.fly(flock, scene, time, stays ? share : 0, added) && !stays) flocks.delete(seed);
-    }
-    return added.length ? { added, fastest: FLOCK.speed + 2 } : NONE;
+/** What was thrown: whoever is nearest sees it first. */
+export function scatter(flock: Flock, grains: readonly Grain[]) {
+  flock.grains.push(...grains);
+  const middle = grains[grains.length >> 1];
+  if (!middle) return;
+  for (const bird of flock.birds)
+    bird.notices = middle.lands + roll(bird, FEED.notice) + FEED.far * apart(bird, middle);
+}
+/** The grain it goes for: a near one that few others are after. */
+function choose(flock: Flock, bird: Pigeon, { threats, clock }: Now): Grain | undefined {
+  let best: Grain | undefined;
+  let least = Infinity;
+  for (const grain of flock.grains) {
+    if (clock < grain.lands || threats.some((threat) => apart(threat.at, grain) < threat.reach))
+      continue;
+    let sum = apart(bird, grain) + 0.5 * roll(bird);
+    for (const other of flock.birds) if (other !== bird && other.grain === grain) sum += 0.7;
+    if (sum < least) [best, least] = [grain, sum];
   }
+  return best;
+}
 
-  /** Which homes have their flock: those that had it keep it for as long as they are in view. */
-  private gather({ tiles, bounds }: WildScene, time: number, share: number) {
-    const { flocks } = this;
-    const all = homesIn(tiles, bounds, REACH, (seed) => flocks.has(seed));
-    if (!all) this.arrived = time;
-    if (!all || time - this.arrived < FLOCK.settles) return;
-    this.homes = all.slice(0, FLOCK.flocks);
-    const some = flocks.size > 0;
-    const [west, south, east, north] = bounds;
-    const shows = ({ at: [lng, lat] }: Home) =>
-      lng > west && lng < east && lat > south && lat < north;
-    // One that has to go comes down bird by bird if its field is in the view, and one that takes its
-    // place comes up the same way. Whoever has just come, or comes to their field, finds them in the
-    // air.
-    for (const [seed, { home }] of flocks)
-      if (!this.homes.some((one) => one.seed === seed) && !shows(home)) flocks.delete(seed);
-    for (const home of this.homes)
-      if (!flocks.has(home.seed))
-        flocks.set(home.seed, flockOf(home, some && shows(home) ? 0 : share));
+/** What it does next on the ground, unless it is at something. */
+function decide(flock: Flock, bird: Pigeon, now: Now) {
+  const { clock } = now;
+  if (bird.grain && !flock.grains.includes(bird.grain)) {
+    // Somebody had it. It looks for another one, and then for what may be left.
+    bird.grain = undefined;
+    if (flock.grains.length) bird.notices = clock + roll(bird, [0, 0.3]);
+    stand(bird, clock, FEED.after);
+    bird.does = 'pecks';
   }
-
-  /** Where a bird of a flock is without anything in its way, into `at`, and its way there, into `spot`. */
-  private place(flock: Flock, i: number, time: number, along: number) {
-    const { shape, spot, at } = this;
-    const [places, own] = [placesOf(), ownsOf()];
-    placeIn(shape, places[2 * i]!, places[2 * i + 1]!, at);
-    const k = OWN * i;
-    at.x += SHAPE.own * Math.sin(own[k]! * time + own[k + 1]!);
-    at.y += SHAPE.own * Math.sin(own[k + 2]! * time + own[k + 3]!);
-    spotOn(flock.home.way, along + at.x * shape.aheadEast + at.y * shape.aheadNorth, spot);
-    at.x += spot.x;
-    at.y += spot.y;
-  }
-
-  /**
-   * Adds a flock's birds to `added`, or nobody if all of them are off the screen: one by one, each
-   * that comes into the view would have the cells packed anew. Returns whether any is in the air.
-   */
-  private fly(
-    flock: Flock,
-    { zoom, wide, tall, bounds, cursor, sunAltitude }: WildScene,
-    time: number,
-    share: number,
-    added: VisibleAgent[],
-  ): boolean {
-    const { shape, spot, at, want, wave } = this;
-    const { dt } = this.shared;
-    const { home, flat, is, since, from, push, round, shooed, alarms, seeds } = flock;
-    const { birds } = SHAPE;
-    const own = ownsOf();
-    this.change(flock, Math.round(share * birds), time);
-    shapeAt(home.seed, time, shape);
-    const along = alongAt(time);
-    // From afar there is only room for some of them.
-    const near = smooth(ramp(zoom, FLOCK.zoom[0], FLOCK.zoom[1]));
-    const room = between(FLOCK.room, ramp(wide, 2, 3.5));
-    const fits = (Math.PI * SHAPE.radius ** 2) / (wide * tall) / room;
-    const shown = near * Math.min(birds, fits);
-    const dots = wide > FLOCK.dots;
-
-    const mouse = cursor && flat.to(cursor),
-      sweep = wave.over(flat.to);
-    if (!mouse) round.fill(0);
-    if (flock.parting && time > flock.parting.until) flock.parting = undefined;
-    while (alarms[0] && time - alarms[0].at > 4) alarms.shift();
-
-    const night = ramp(sunAltitude, 1, -10);
-    const [body, dark, glint] = PAINTS.map((name) =>
-      mixed(COLORS.sunset[name], COLORS.night[name], night),
-    ) as [number, number, number];
-    // By hand: the projection makes a new pair for each.
-    const [lng0, lat0] = home.at;
-    const [lng1, lat1] = flat.from([1, 1]);
-    const perX = lng1 - lng0,
-      perY = lat1 - lat0;
-    const [left, bottom] = flat.to([bounds[0], bounds[1]]),
-      [right, top] = flat.to([bounds[2], bounds[3]]);
-    const others = added.length;
-    let flying = false,
-      shows = false,
-      close = 0;
-    // The birds in the air, whether or not there is room for them, and what they add up to.
-    let [up, turning, sumX, sumY] = [0, 0, 0, 0];
-
-    for (let i = 0; i < birds; i++) {
-      const what = is[i]!,
-        age = time - since[i]!;
-      if (what === Is.down) continue;
-      flying = true;
-      if (what === Is.rising && age < 0) continue;
-      const k = 4 * i;
-      let x: number, y: number, east: number, north: number, glyph: string;
-      let color: number = body;
-      if (what === Is.flying || (what === Is.landing && age < 0)) {
-        this.place(flock, i, time, along);
-        want.x = want.y = 0;
-        want.soon = FLOCK.back;
-        const parts = this.partWith(flock, i, time);
-        if (mouse) this.goRound(flock, i, mouse, parts);
-        const scared = alarms.length > 0 && this.hear(flock, i, time);
-        if (dt) this.shove(push, k);
-        x = at.x + push[k]!;
-        y = at.y + push[k + 1]!;
-        if (sweep) {
-          const [nx, ny] = nearestOn(sweep, [x, y]);
-          const far = Math.hypot(x - nx, y - ny);
-          if (far < FLOCK.shy) close++;
-          if (wave.shoos && far < FLOCK.flees * FLOCK.shy) shooed[i] = time;
-        }
-        // It leans into a turn, and into a swerve.
-        const aside = push[k + 3]! * spot.east - push[k + 2]! * spot.north;
-        const leans = Math.abs(aside) > FLOCK.leans;
-        const banks = leans || scared || Math.abs(spot.turns) > FLOCK.banks;
-        if (banks) turning++;
-        if (scared) color = glint;
-        else if (banks) {
-          // Its back is turned to the inside of the turn, and shines if that is to the west.
-          const west = Math.sign(leans ? aside : spot.turns) * spot.north;
-          color = west > 0.35 ? glint : west < -0.35 ? dark : body;
-        }
-        east = spot.east * FLOCK.speed + push[k + 2]!;
-        north = spot.north * FLOCK.speed + push[k + 3]!;
-        glyph = dots ? (banks ? "'" : i % 7 ? '.' : ':') : markOf(east, north, banks);
-      } else {
-        // Slower and slower, down to its place for the night, or faster and faster up from it.
-        const { land } = FLOCK;
-        const lands = what === Is.landing;
-        const flown = Math.min(land, lands ? age : land - age);
-        const gone = (lands ? 1 : -1) * (flown - (flown * flown) / (2 * land));
-        east = from[k + 2]!;
-        north = from[k + 3]!;
-        x = from[k]! + east * gone;
-        y = from[k + 1]! + north * gone;
-        const low = flown / land;
-        if (low > 0.1) color = dark;
-        glyph = low > 0.8 || dots ? '.' : low > 0.55 ? "'" : markOf(east, north, false);
+  if (!bird.grain && clock >= bird.notices) {
+    bird.notices = flock.grains.length ? clock + 0.6 : Infinity;
+    const grain = choose(flock, bird, now);
+    if (grain) {
+      bird.grain = grain;
+      bird.hurries = true;
+      if (apart(bird, grain) > HOP.from && roll(bird) < HOP.share) {
+        hop(bird, clock, spotBy(flock, bird, grain, 0.9, now));
+        return;
       }
-      up++;
-      sumX += x;
-      sumY += y;
-      if (i >= shown) continue;
-      shows ||= x > left - tall && x < right + tall && y > bottom - tall && y < top + tall;
-      const far = Math.sqrt(east * east + north * north) || 1;
-      const flap = Math.floor(6 * time + 8 * own[OWN * i + 4]!) & 1;
-      added.push({
-        kind: 'bird',
-        lng: lng0 + x * perX,
-        lat: lat0 + y * perY,
-        ahead: [lng0 + (x + east / far) * perX, lat0 + (y + north / far) * perY],
-        flap,
-        bird: {
-          species: 'swallow',
-          pose: flap ? BirdPose.raised : BirdPose.spread,
-          ...(time - shooed[i]! < WAVE.flees && { flees: true }),
-          mark: { glyph, color },
-        },
-        drawSeed: seeds[i]!,
-        fieldLabel: FLOCK_LABEL,
-      });
     }
-    if (!shows) added.length = others;
-    if (sweep && dt && close >= FLOCK.hit) this.scare(flock, sweep, time, along);
-    if (up) {
-      const [lng, lat] = [lng0 + (sumX / up) * perX, lat0 + (sumY / up) * perY];
-      this.swarms.push({ lng, lat, birds: up, turns: turning / up, split: flock.parting?.split });
-    }
-    return flying;
   }
-
-  /** While a flock is parted each goes to its half, once the alarm has reached it; whether it does. */
-  private partWith({ parting, side, delay }: Flock, i: number, time: number): boolean {
-    if (!parting || time - parting.at < delay[i]!) return false;
-    const { want } = this;
-    const far = parting.far[side[i]! > 0 ? 1 : 0] * side[i]!;
-    want.x = parting.east * far;
-    want.y = parting.north * far;
-    want.soon = FLOCK.part.soon;
-    return true;
+  if (bird.grain) {
+    bird.goal = bird.grain;
+    return;
   }
+  if (clock < bird.until) return;
+  /** How much room there is at a place, as many times what they put up with. */
+  const roomAt = (at: Spot) =>
+    flock.birds.reduce(
+      (least, other) =>
+        other === bird || !stands(other) ? least : Math.min(least, near(other, at, now.room)),
+      AIRY,
+    );
+  const { middle } = flock;
+  const ring = own(bird, 10, RING.far);
+  const strays = ring - apart(bird, middle);
+  const has = roomAt(bird);
+  if (bird.goal || roll(bird) < (has < AIRY || Math.abs(strays) > 0.6 ? 0.15 : 0.5)) {
+    stand(bird, clock);
+    // It looks about, a little to one side or the other.
+    if (roll(bird) < 0.5) bird.bearing = bird.way + roll(bird, [-1.2, 1.2]);
+    return;
+  }
+  // A few steps on, where there is more room, and first of all to about where it is at home.
+  let best: Spot | undefined;
+  let most = has - 0.7 - RING.off * Math.abs(strays);
+  for (let i = 0; i < 5; i++) {
+    const goal = i
+      ? off(bird, bird.way + roll(bird, [-1.7, 1.7]), roll(bird, WALK.stride))
+      : off(bird, bearing(middle, bird) + roll(bird, [-0.5, 0.5]), clamp(strays, WALK.stride[1]));
+    if (now.threats.some((threat) => apart(threat.at, goal) < threat.reach)) continue;
+    const good = roomAt(goal) - RING.off * Math.abs(ring - apart(goal, middle));
+    if (good > most) [best, most] = [goal, good];
+  }
+  if (!best) return stand(bird, clock);
+  bird.goal = best;
+  bird.until = clock + 5;
+}
 
-  /** Who would pass near the cursor goes round it, on the side it is on. */
-  private goRound({ round }: Flock, i: number, [mx, my]: readonly number[], parts: boolean) {
-    const { at, spot, want } = this;
-    const { shy } = FLOCK;
-    const dx = at.x + want.x - mx!,
-      dy = at.y + want.y - my!;
-    const ahead = (dx * spot.east + dy * spot.north) / shy,
-      left = dy * spot.east - dx * spot.north;
-    // It makes way from some way before the cursor to a little behind it.
-    const need = shy * (1 - (ahead / (ahead < 0 ? 1.8 : 1.2)) ** 2);
-    if (need <= 0 || Math.abs(left) >= need) {
-      round[i] = 0;
+/** On foot: to its goal, past the others and clear of who comes near. */
+function walk(flock: Flock, bird: Pigeon, now: Now) {
+  const { clock, dt, threats } = now;
+  decide(flock, bird, now);
+  if (bird.mode !== 'ground') return;
+  // Over the food they put up with less of it.
+  const room = [now.room[0] * (bird.grain ? CROWDS : 1), now.room[1]] as const;
+  // Out of somebody's way, at a walk or, if they are right there, in a flutter.
+  let [pushX, pushY] = [0, 0];
+  for (const threat of threats) {
+    const far = apart(threat.at, bird);
+    if (far >= threat.reach) continue;
+    const away = bearing(threat.at, bird);
+    if (far < threat.close) {
+      if (threat.flies) {
+        bird.exit = away + roll(bird, [-0.4, 0.4]);
+        bird.bolt = clock;
+        bird.lands = clock + roll(bird, [3, 5]);
+        return;
+      }
+      hop(bird, clock, spotBy(flock, bird, off(bird, away, threat.reach + 0.5), 1, now));
+      bird.grain = undefined;
       return;
     }
-    round[i] ||= left < 0 ? -1 : 1;
-    const by = round[i] * need - left;
-    want.x -= spot.north * by;
-    want.y += spot.east * by;
-    want.soon = parts ? Math.max(want.soon, FLOCK.swerve) : FLOCK.swerve;
+    bird.goal = off(bird, away, 1);
+    bird.hurries = true;
+    bird.grain = undefined;
+    bird.until = clock + 0.4;
   }
+  let speed = 0;
+  let way = bird.bearing;
+  const left = bird.goal ? apart(bird, bird.goal) : 0;
+  const reach = bird.grain ? 0.45 * room[0] : 0.08;
+  if (bird.goal && left > 0.02) way = bearing(bird, bird.goal);
+  if (bird.goal) {
+    if (left > reach)
+      speed = Math.min(own(bird, 1, bird.hurries ? WALK.hurry : WALK.speed), 3 * (left - reach) + 0.1); // prettier-ignore
+    else if (!bird.grain) stand(bird, clock);
+    bird.bearing = way;
+  }
+  const [across, down] = [1 / room[0], 1 / room[1]];
+  for (const other of flock.birds) {
+    if (other === bird || !stands(other)) continue;
+    const at = other.mode === 'hop' ? other.goal! : other;
+    // How near they are, squared: most are not (`near`), and every bird asks after every other.
+    const aside = (bird.x - at.x) * across,
+      along = (bird.y - at.y) * down;
+    const near2 = aside * aside + along * along;
+    if (near2 >= 1.3225) continue;
+    const close = Math.sqrt(near2);
+    // Right on top of each other, each has a side to go to.
+    const from = close > 0.05 ? bearing(at, bird) : own(bird, 2, [0, TAU]);
+    const push = JOSTLE.push * Math.max(0, 1 - close);
+    pushX += Math.cos(from) * push;
+    pushY += Math.sin(from) * push;
+    // Whoever is in front of it is not walked over.
+    const ahead = -Math.cos(turnTo(way, from));
+    if (ahead > 0.35) speed *= Math.max(0, (close - 0.95) / 0.2);
+  }
+  // It turns where it stands before it goes.
+  const turn = bird.hurries ? WALK.spin : WALK.turn;
+  bird.way += clamp(turnTo(bird.way, way), turn * dt);
+  speed *= Math.max(0, Math.cos(turnTo(bird.way, way)));
+  bird.pace += clamp(speed - bird.pace, WALK.ease * dt);
+  const push = Math.min(1, WALK.hurry[1] / Math.max(0.01, Math.hypot(pushX, pushY)));
+  const share = 1 - Math.exp(-JOSTLE.soon * dt);
+  bird.vx += (Math.cos(bird.way) * bird.pace + pushX * push - bird.vx) * share;
+  bird.vy += (Math.sin(bird.way) * bird.pace + pushY * push - bird.vy) * share;
+  bird.x += bird.vx * dt;
+  bird.y += bird.vy * dt;
+}
 
-  /** Whether an alarm goes by a bird just now: it banks, and gives way a little. */
-  private hear({ alarms, push }: Flock, i: number, time: number): boolean {
-    const { at, want } = this;
-    const { speed, lasts, reach } = FLOCK.alarm;
-    let hears = false;
-    for (const alarm of alarms) {
-      const x = at.x + push[4 * i]!,
-        y = at.y + push[4 * i + 1]!;
-      const [nx, ny] = nearestOn(alarm, [x, y]);
-      const dx = x - nx,
-        dy = y - ny;
-      const far = Math.sqrt(dx * dx + dy * dy) || 1;
-      const late = time - alarm.at - far / speed;
-      if (late < 0 || late > lasts) continue;
-      const felt = Math.exp(-far / reach);
-      if (ownsOf()[OWN * i + 4]! > 1.3 * felt) continue;
-      hears = true;
-      want.x += (3 * felt * dx) / far;
-      want.y += (3 * felt * dy) / far;
-      want.soon = Math.max(want.soon, FLOCK.part.soon);
-    }
-    return hears;
-  }
+function flutter(bird: Pigeon, { clock, dt }: Now) {
+  const share = smooth((clock - bird.since) / (bird.until - bird.since));
+  const { from } = bird;
+  const goal = bird.goal!;
+  const [x, y] = [from.x + (goal.x - from.x) * share, from.y + (goal.y - from.y) * share];
+  [bird.vx, bird.vy] = [(x - bird.x) / dt, (y - bird.y) / dt];
+  [bird.x, bird.y] = [x, y];
+  bird.way += clamp(turnTo(bird.way, bearing(from, goal)), 9 * dt);
+  if (share < 1) return;
+  bird.vx = bird.vy = bird.pace = 0;
+  bird.bearing = bird.way;
+  bird.mode = 'ground';
+  if (!bird.grain) stand(bird, clock, [0.2, 0.8]);
+}
 
-  /** Has as many of them come up or go down as it takes, one after the other. */
-  private change(flock: Flock, wanted: number, time: number) {
-    const { is, since, from, push } = flock;
-    const { land, one } = FLOCK;
-    for (let i = 0; i < SHAPE.birds; i++) {
-      const what = is[i]!,
-        age = time - since[i]!;
-      const waits = one * ownsOf()[OWN * i + 4]!;
-      const k = 4 * i;
-      if (what === Is.down) {
-        if (i >= wanted) continue;
-        is[i] = Is.rising;
-        since[i] = time + waits;
-        // It joins the others where its place is by then.
-        const then = since[i]! + land;
-        shapeAt(flock.home.seed, then, this.shape);
-        this.place(flock, i, then, alongAt(then));
-        const { at, spot } = this;
-        from.set([at.x, at.y, spot.east * FLOCK.speed, spot.north * FLOCK.speed], k);
-        push.fill(0, k, k + 4);
-      } else if (what === Is.flying) {
-        if (i < wanted) continue;
-        is[i] = Is.landing;
-        since[i] = time + waits;
-        from[k + 2] = NaN;
-      } else if (what === Is.landing) {
-        if (age < 0) {
-          if (i < wanted) is[i] = Is.flying;
-        } else if (Number.isNaN(from[k + 2])) {
-          // From where it is, and on the way it goes.
-          shapeAt(flock.home.seed, time, this.shape);
-          this.place(flock, i, time, alongAt(time));
-          const { at, spot } = this;
-          const { speed } = FLOCK;
-          from.set([at.x + push[k]!, at.y + push[k + 1]!], k);
-          from.set([spot.east * speed + push[k + 2]!, spot.north * speed + push[k + 3]!], k + 2);
-        } else if (age > land) is[i] = Is.down;
-      } else if (age > land) is[i] = Is.flying;
-      else if (age < 0 && i >= wanted) is[i] = Is.down;
-    }
+/** One step for all of them; `stays`: they come down again. */
+export function stepFlock(flock: Flock, now: Now, stays: boolean) {
+  const { clock } = now;
+  for (const bird of flock.birds) {
+    if (clock >= bird.bolt) takeOff(bird, clock, stays ? 'round' : 'leave');
+    if (bird.mode === 'ground') walk(flock, bird, now);
+    else if (bird.mode === 'hop') flutter(bird, now);
+    else fly(flock, bird, now, stays);
   }
+  // Each grain has whoever stands over it, once it is found; what nobody finds is trodden in.
+  flock.grains = flock.grains.filter(
+    (grain) =>
+      clock < grain.ripe ||
+      (clock < grain.ripe + 5 &&
+        !flock.birds.some(
+          (bird) => bird.mode === 'ground' && bird.grain === grain && apart(bird, grain) < now.room[0] * 0.7, // prettier-ignore
+        )),
+  );
+}
 
-  /** The cursor is among them, or was a moment ago: they part, and the alarm runs through them from there. */
-  private scare(flock: Flock, sweep: Sweep, time: number, along: number) {
-    const { alarms, push, side, delay } = flock;
-    const { again, speed } = FLOCK.alarm;
-    if (time - (alarms.at(-1)?.at ?? -Infinity) > again) alarms.push({ ...sweep, at: time });
-    const [dx, dy] = [sweep.to[0] - sweep.from[0], sweep.to[1] - sweep.from[1]];
-    const long = Math.hypot(dx, dy);
-    const cuts = long > FLOCK.cuts * this.shared.dt;
-    const until = time + FLOCK.apart;
-    const { spot, at } = this;
-    spotOn(flock.home.way, along, spot);
-    const [lng, lat] = flock.flat.from(nearestOn(sweep, [spot.x, spot.y]));
-    const split = this.wave.shoos ? { lng, lat, at: time } : undefined;
-    if (flock.parting && !(cuts && time > flock.parting.whole)) {
-      flock.parting.until = until;
-      flock.parting.split ??= split;
-      return;
-    }
-    const [east, north] = cuts ? [-dy / long, dx / long] : [-spot.north, spot.east];
-    let left = 0;
-    for (let i = 0; i < SHAPE.birds; i++) {
-      this.place(flock, i, time, along);
-      const place = [at.x + push[4 * i]!, at.y + push[4 * i + 1]!] as const;
-      const [x, y] = [place[0] - sweep.to[0], place[1] - sweep.to[1]];
-      side[i] = x * east + y * north < 0 ? -1 : 1;
-      if (side[i]! > 0) left++;
-      const [nx, ny] = nearestOn(sweep, place);
-      delay[i] = Math.hypot(place[0] - nx, place[1] - ny) / speed;
-    }
-    // The fewer there are on one side, the further those go.
-    const share = left / SHAPE.birds;
-    const far = [2 * share, 2 * (1 - share)].map((by) => FLOCK.part.far * Math.min(1.5, by));
-    const whole = cuts ? time + again : time;
-    flock.parting = { east, north, at: time, until, whole, far: far as [number, number], split };
+/** How it holds its head (life/simulate.ts `VisibleAgent.bird`). */
+export function headOf(bird: Pigeon, { clock, room }: Now): 0 | 1 | 2 | 3 {
+  const beat = clock + own(bird, 7, [0, 5]);
+  // It nods as it walks.
+  if (Math.hypot(bird.vx, bird.vy) > 0.22) return beat % 0.36 < 0.18 ? 1 : 0;
+  const feeds = bird.grain ? apart(bird, bird.grain) < 1.6 * room[0] : bird.does === 'pecks';
+  if (feeds) {
+    const long = (FEED.down + FEED.up) * own(bird, 8, [0.85, 1.3]);
+    // After a few it looks up for once.
+    return beat % long < FEED.down && Math.floor(beat / long) % 5 ? 2 : 0;
   }
+  return bird.does === 'preens' ? 3 : 0;
+}
 
-  /**
-   * Brings a bird nearer to where it wants to be off its way: it starts and stops gently, and never
-   * turns harder or goes faster than a bird can.
-   */
-  private shove(push: Float32Array, k: number) {
-    const { dt } = this.shared;
-    const { x, y, soon } = this.want;
-    const fade = Math.exp(-soon * dt);
-    const vx = push[k + 2]!,
-      vy = push[k + 3]!;
-    // How fast a spring that never swings would have it by now.
-    const ax = (vx - soon * dt * (vx + soon * (push[k]! - x))) * fade - vx,
-      ay = (vy - soon * dt * (vy + soon * (push[k + 1]! - y))) * fade - vy;
-    const less = Math.min(1, (FLOCK.hard * dt) / (Math.sqrt(ax * ax + ay * ay) || 1));
-    const nx = vx + ax * less,
-      ny = vy + ay * less;
-    const slower = Math.min(1, FLOCK.fast / (Math.sqrt(nx * nx + ny * ny) || 1));
-    push[k + 2] = nx * slower;
-    push[k + 3] = ny * slower;
-    push[k] = push[k]! + ((vx + push[k + 2]!) / 2) * dt;
-    push[k + 1] = push[k + 1]! + ((vy + push[k + 3]!) / 2) * dt;
-  }
-
-  poke(at: LngLat) {
-    this.wave.poke(at);
-  }
-  clear() {
-    this.wave.clear();
-    this.flocks.clear();
-    this.swarms = [];
-    this.homes = [];
-    this.arrived = -Infinity;
-  }
+/** A flock of so many round a place, as they stand about. */
+export function flockAt(seed: number, middle: Spot, count: number, clock: number): Flock {
+  const birds = Array.from({ length: count }, (_, i): Pigeon => {
+    const own = Math.floor(sample(seed, i, 243) * 0x100000000);
+    const far = Math.sqrt((i + 0.5) / count) * ROAM * 0.8;
+    const at = off(middle, i * 2.399963 + TAU * sample(seed, 0, 244), far);
+    const way = TAU * sample(own, 0, 245);
+    return {
+      ...at,
+      ...{ seed: own, drawSeed: drawSeedOf(seed, i), mode: 'ground', from: at },
+      ...{ goal: undefined, grain: undefined, hurries: false, does: 'pecks' },
+      ...{ way, bearing: way, exit: way, pace: 0, vx: 0, vy: 0, rank: (i + 0.5) / count, rolls: 0 },
+      ...{ since: clock, until: clock + 2 * sample(own, 0, 246), bolt: Infinity, lands: 0 },
+      notices: Infinity,
+    };
+  });
+  // As if they had last been up a while ago: whoever goes up alone wheels by that.
+  return { seed, birds, grains: [], middle, up: clock - 60, heading: 0, side: 1 };
 }

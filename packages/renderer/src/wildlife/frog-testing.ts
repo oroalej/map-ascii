@@ -1,6 +1,9 @@
-/** Made-up ground for the tests of the frogs, and a view of it as they are given one. */
+/** Made-up ground for the tests of the wild ones, and a view of it as they are given one. */
 import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
 import { classId, type RenderClass } from '../classes';
+import { PLACE_CODES, PLACE_STRIDE, type LifeGeometry } from '../life/geometry';
+import type { LifeTile } from '../life/simulate';
+import { lngLatToTile } from '../raster/tile-space';
 import type { WildScene } from './scene';
 
 /** What lies so many meters east and south of `HERE`. */
@@ -14,6 +17,44 @@ export const metersTo = (at: readonly [number, number]) => {
   const [east, north] = metric.to(at);
   return [east, -north] as const;
 };
+
+type Spot = readonly [east: number, south: number];
+/** The tile round `HERE`, with lines on it such as rivers, by `LifeLine`, and places of some kind. */
+export function tileOn({
+  lines = [],
+  places = [],
+}: {
+  lines?: readonly { kind: number; points: readonly Spot[] }[];
+  places?: readonly { kind: (typeof PLACE_CODES)[number]; at: Spot }[];
+}): LifeTile {
+  const zoom = 16,
+    n = 2 ** zoom;
+  const { x, y } = lngLatToTile({ z: 0, x: 0, y: 0 }, ...HERE);
+  const world = lngLatToTile({ z: 0, x: 0, y: 0 }, 180, 0).x;
+  const tile = { z: zoom, x: Math.floor((x / world) * n), y: Math.floor((y / world) * n) };
+  const unitsAt = (spot: Spot) => {
+    const at = lngLatToTile(tile, ...placeAt(...spot));
+    return [at.x, at.y];
+  };
+  const life: Partial<LifeGeometry> = {
+    coords: Float32Array.from(lines.flatMap(({ points }) => points.flatMap(unitsAt))),
+    starts: Uint32Array.from(
+      [0, ...lines].map((_, i) =>
+        lines.slice(0, i).reduce((n, { points }) => n + points.length, 0),
+      ),
+    ),
+    kinds: Uint8Array.from(lines.map(({ kind }) => kind)),
+    places: Float32Array.from(
+      places.flatMap(({ kind, at }) => {
+        const place = Array<number>(PLACE_STRIDE).fill(0);
+        [place[0], place[1]] = unitsAt(at) as [number, number];
+        place[2] = PLACE_CODES.indexOf(kind);
+        return place;
+      }),
+    ),
+  };
+  return { key: 'here', tile, life: life as LifeGeometry };
+}
 
 /** A view so many meters large round a place, where a character covers `wide` meters. */
 export function sceneOn(

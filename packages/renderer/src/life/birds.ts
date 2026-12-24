@@ -18,7 +18,7 @@ export const BIRD_SPECIES_ORDER: readonly BirdSpecies[] = [
   'pigeon',
   'egret',
   'bat',
-  // Herded on harvested paddies (life/field-life.ts): no habitat of its own, so appending it
+  // Herded on harvested paddies (fields/crews/ducks.ts): no habitat of its own, so appending it
   // leaves `pickSpecies`' draws as they were.
   'duck',
 ];
@@ -150,7 +150,7 @@ export const BIRD_SPECIES: Readonly<Record<BirdSpecies, BirdSpec>> = {
     spread: [2, 8],
     flap: 3,
     perch: 0,
-    // Herded by life/field-life.ts, not the flocks' foraging.
+    // Herded by fields/crews/ducks.ts, not the flocks' foraging.
     ground: 0,
     wary: 0,
     habitats: { water: 0, field: 0, park: 0, trees: 0 },

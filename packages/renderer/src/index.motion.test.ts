@@ -504,27 +504,20 @@ describe('live motion preference', () => {
     expect(cover(300)).toBeLessThan(1);
     await vi.dynamicImportSettled();
   });
-  it('has the wild animals neither heard nor listed while a story keeps the city away', async () => {
-    const chorus = { calls: [], hops: [], hush: 0, count: 3 };
-    const flock = { lng: 0, lat: 0, birds: 300, turns: 0 };
-    vi.spyOn(Wildlife.prototype, 'chorus', 'get').mockReturnValue(chorus);
-    vi.spyOn(Wildlife.prototype, 'swarms', 'get').mockReturnValue([flock]);
+  it('tells the wild animals of a story that keeps the city away', async () => {
+    const update = vi.spyOn(Wildlife.prototype, 'update');
     draw(500);
     await vi.dynamicImportSettled();
-    const heard = () => {
-      const { frogs, swarms } = atlas.getSurroundings();
-      return [frogs.count, swarms.length];
+    const quiet = (at: number) => {
+      draw(at);
+      return update.mock.lastCall?.[0].quiet;
     };
-    expect(heard()).toEqual([3, 1]);
+    expect(quiet(1000)).toBe(false);
     const story = { name: '', still: 0, length: 10, acts: [] };
     atlas.setScene({ ...story, quiet: true });
-    expect(heard()).toEqual([0, 0]);
-    // The legend doesn't list them either.
-    draw(1000);
-    draw(1300);
-    expect(lookFixture.look.mock.calls.at(-1)![1].frogs).toBe(false);
+    expect(quiet(1300)).toBe(true);
     atlas.setScene(story);
-    expect(heard()).toEqual([3, 1]);
+    expect(quiet(1600)).toBe(false);
   });
 
   it('shows the shown morning its mist, drifts it slowly, and lifts it by storm, hour and quality', async () => {

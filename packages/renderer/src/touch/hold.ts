@@ -4,7 +4,7 @@
  */
 import { HOLD, type Grip, type Press } from '../input';
 import { holdOf, type HoldAct } from '../life/hold';
-import { RINGS, ringPart } from '../life/rings';
+import { eachOfRing, RINGS } from '../life/rings';
 import type { VisibleAgent } from '../life/simulate';
 import { faded } from './ink';
 import type { LiveTouch } from './touches';
@@ -140,15 +140,11 @@ export class Hold implements Press {
       seconds: 1,
       layer: 'over',
       at,
-      draw: ({ mark }) => {
-        for (let dy = -Math.ceil(radius); dy <= radius; dy++)
-          for (let dx = -Math.ceil(radius); dx <= radius; dx++) {
-            const part = ringPart(dx, dy, radius);
-            if (!part) continue;
-            const turn = (Math.atan2(dx, -dy * RINGS.aspect) / (2 * Math.PI) + 1) % 1;
-            mark(part, dx, dy, turn <= share ? color : faded(color, 2), true);
-          }
-      },
+      draw: ({ mark }) =>
+        eachOfRing(radius, (part, dx, dy) => {
+          const turn = (Math.atan2(dx, -dy * RINGS.aspect) / (2 * Math.PI) + 1) % 1;
+          mark(part, dx, dy, turn <= share ? color : faded(color, 2), true);
+        }),
     };
   }
 }
