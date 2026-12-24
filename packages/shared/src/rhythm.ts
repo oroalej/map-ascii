@@ -110,8 +110,25 @@ export type EmergencyConfig = {
 export const PARKING_SLOTS = ['lot', 'centre', 'home'] as const;
 export type ParkingSlot = (typeof PARKING_SLOTS)[number];
 
-/** How full each kind of parking is through the day, as a share of the cars already placed. */
-export type ParkingConfig = Record<ParkingSlot, RhythmCurve> & { source: string };
+/**
+ * How full each kind of parking is through the day: `centre` and `home` as a share of the cars already
+ * placed at those curbs, `lot` and `mall` as the share of a lot's bays that are taken.
+ */
+export type ParkingConfig = Record<ParkingSlot, RhythmCurve> & {
+  /** Lots of malls and big stores, where they fill at hours of their own; else as `lot`. */
+  mall?: RhythmCurve;
+  /** On these days those lots are so much fuller, times `mall` (0 is Sunday). */
+  mall_days?: { weekdays: number[]; factor: number }[];
+  attendant?: ParkingAttendant;
+  source: string;
+};
+
+/** Someone who waves cars into and out of their bays at the lots of malls and big stores. */
+export type ParkingAttendant = {
+  /** When they are there, in local hours; `to` before `from` wraps midnight. */
+  hours: { from: number; to: number };
+  source: string;
+};
 
 export const FLYWAY_SPECIES = ['egret', 'bat'] as const;
 export type FlywaySpecies = (typeof FLYWAY_SPECIES)[number];

@@ -489,6 +489,25 @@
         [21, 0.25],
         [23, 0.05]
       ],
+      "mall": [
+        [6, 0.03],
+        [9, 0.1],
+        [10, 0.2],
+        [10.5, 0.35],
+        [12.5, 0.72],
+        [14.5, 0.8],
+        [16, 1],
+        [18.5, 1],
+        [20, 0.7],
+        [21.25, 0.2],
+        [22.5, 0.03]
+      ],
+      "mall_days": [
+        {
+          "weekdays": [0, 6],
+          "factor": 1.25
+        }
+      ],
       "centre": [
         [6, 0.2],
         [10, 0.9],
@@ -501,7 +520,14 @@
         [16, 0.45],
         [19, 1]
       ],
-      "source": "Illustrative: the project's impression of when Naga's lots and curbs fill (no hourly parking counts found, 2026-11-05). Curves are a share of the simulated parked cars, not observed occupancy."
+      "attendant": {
+        "hours": {
+          "from": 10,
+          "to": 21
+        },
+        "source": "Illustrative: no source says who guides cars at Naga's malls (searched 2026-12-24). The whistle and the waving follow a humor column that names no city (Daily Tribune, 13 April 2025, https://tribune.net.ph/2025/04/13/tales-from-the-guardian-of-the-slot). It is an attendant and not a guard, as the national police said that businesses should not assign security guards as parking attendants (Philstar, 17 December 2023, https://www.philstar.com/nation/2023/12/17/2319377/pnp-guards-are-not-parking-attendants). The hours are SM City Naga's."
+      },
+      "source": "Illustrative: the project's impression of when Naga's lots and curbs fill (no hourly parking counts found, 2026-11-05 and 2026-12-24). Curves are a share of the simulated cars or bays, not observed occupancy; that malls are full by late afternoon, and earlier on weekends, is an impression too. The mall curve starts and ends with SM City Naga's hours, 10:00-21:00 daily (https://www.smsupermalls.com/mall-directory/sm-city-naga/information, checked 2026-12-24)."
     },
     "flyways": [
       {

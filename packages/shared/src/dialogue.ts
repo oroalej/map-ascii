@@ -29,6 +29,8 @@ export const DialogueProfile = z.enum([
   'play',
   'place-reaction',
   'peddler-call',
+  'parking-full',
+  'parking-guide',
   'noticed',
   'chat',
   'times',

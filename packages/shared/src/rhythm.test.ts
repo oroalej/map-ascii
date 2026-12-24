@@ -306,6 +306,55 @@ describe('rhythm by weekday and district', () => {
   });
 });
 
+describe('parking', () => {
+  const curve = [
+    [6, 0.1],
+    [18, 1],
+  ];
+  const parking = { lot: curve, centre: curve, home: curve, source: 'test' };
+  const mall = { ...parking, mall: curve };
+  const attendant = { hours: { from: 10, to: 21 }, source: 'test' };
+  const parse = (parking: unknown) => CityLife.safeParse({ parking, source: 'test' });
+
+  it('accepts hours of their own for malls, their busy days and an attendant', () => {
+    const full = { ...mall, mall_days: [{ weekdays: [0, 6], factor: 1.2 }], attendant };
+    expect(parse(parking).success).toBe(true);
+    expect(parse({ ...parking, attendant }).success).toBe(true);
+    expect(parse(full).data!.parking).toEqual(full);
+    expect(runtimeCityLife(parse(full).data!).parking).toEqual(full);
+  });
+
+  it('rejects what a mall or an attendant cannot have', () => {
+    const days = (...mall_days: unknown[]) => ({ ...mall, mall_days });
+    for (const bad of [
+      { ...parking, mall: [] },
+      { ...parking, mall: [[8, 1.2]] },
+      { ...parking, mall_days: [{ weekdays: [6], factor: 1.2 }] },
+      { ...parking, malls: curve },
+      days(),
+      days({ weekdays: [], factor: 1.2 }),
+      days({ weekdays: [7], factor: 1.2 }),
+      days({ weekdays: [6, 6], factor: 1.2 }),
+      days({ weekdays: [0, 6], factor: 1.2 }, { weekdays: [6], factor: 1.1 }),
+      days({ weekdays: [6], factor: 0.4 }),
+      days({ weekdays: [6], factor: 1.6 }),
+      days({ weekdays: [6] }),
+      { ...parking, attendant: { hours: attendant.hours } },
+      { ...parking, attendant: { ...attendant, source: '' } },
+      { ...parking, attendant: { ...attendant, hours: { from: 9, to: 9 } } },
+      { ...parking, attendant: { ...attendant, hours: { from: '10:00', to: '21:00' } } },
+    ])
+      expect(parse(bad).success, JSON.stringify(bad)).toBe(false);
+  });
+
+  it('says which weekday has two factors', () => {
+    const day = { weekdays: [6], factor: 1.2 };
+    const { error } = parse({ ...mall, mall_days: [day, day] });
+    expect(error!.issues.map((issue) => issue.message)).toEqual(['weekday 6 has two factors']);
+    expect(error!.issues[0]!.path).toEqual(['parking', 'mall_days', 1, 'weekdays']);
+  });
+});
+
 describe('windowShares', () => {
   const windows = {
     home: [

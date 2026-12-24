@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 650 entries: 538 short, fictional ordinary scenes in 18 categories (264 one-speaker utterances and 274 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 654 entries: 538 short, fictional ordinary scenes in 18 categories (264 one-speaker utterances and 274 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances and 4 lines of a parking attendant. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -68,6 +68,23 @@ Every word was checked against Mintz's 1971 dictionary, downloaded from its Univ
 ## Requested event cheer
 
 A tap near a running event reuses the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps). Its authored wording and source remain those of the selected event entry. English and Tagalog translations are illustrative. A request-only adapter retains that entry's id and text while ordinary conversation never selects it. No duplicate catalog line is added. The existing 104 scenes and all fifteen ordinary profile counts remain unchanged. Jeepney riders are not available, so no transit-call line is added.
+
+## Parking attendant calls (2026-12-24)
+
+Four original one-speaker lines for whoever waves cars about at a mall's parking lot, with seven other wordings. The profiles `parking-full` and `parking-guide` are request-only, so nobody else says them; the second is for a car that backs up. The attendant is illustrative: no source was found that says the malls of Naga have one.
+
+| ID | Bikol | Context |
+| --- | --- | --- |
+| parking-full-no-room | Pano na! / Mayo nang bakante! / Pano na digdi, pasensya na! | no free bay |
+| parking-full-wait | Halat nguna, pano pa! / Mayo pang bakante, halat nguna! / Halat nguna, dikit na sana! | no free bay |
+| parking-guide-back | Sige, atras! Luway-luway sana! / Atras pa, dikit na sana! / Luway sana... sige, diretso! | a car backs up |
+| parking-guide-hold | Halat nguna, igwa nin nag-aatras! / Halat, may nag-aatras digdi! | a car backs up |
+
+- **Pano**, not the Tagalog "puno": Mintz has PANO' as "full, crowded". Without its accent it is spelled like "pano" (how), which the exclamation keeps apart. That people of Naga shout it at a parking lot is not verified.
+- **Nguna**, not the Tagalog "muna", though Mintz has HALAT MU'NA for "wait a minute": a Bikol line has no Tagalog word where Bikol has its own. HALAT, ATRAS with MAG- ("to back up") and LUWAY-LUWAY ("slowly, carefully") are in Mintz. "Nag-aatras" follows the pack's other progressive forms (naglalakaw); that form of this loanword is not attested.
+- "Halat nguna, igwa nin nag-aatras!" takes its situation, not its words, from a [2025 Daily Tribune column](https://tribune.net.ph/2025/04/13/tales-from-the-guardian-of-the-slot), whose attendant wears a reflective vest, whistles, waves and stops traffic with "Wala munang dadaan. May umaatras dito." The column names no city.
+- The other wordings use only words that the rest of the catalog has already (bakante, diretso, dikit na sana, pasensya na).
+- Native-speaker review has not occurred. With these the catalog has 654 of 800 entries.
 
 ## Street peddler calls (2026-10-08)
 
