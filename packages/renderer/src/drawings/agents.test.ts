@@ -55,12 +55,15 @@ type Instance = {
   colors: number[];
   flags: number;
   hidden: boolean;
+  /** Its drawing. */
+  stamp: Uint8Array;
 };
 let drawn: Instance[][];
 /** Where on the sheet the first one's drawing is. */
 let stampsAt: number[] = [];
-/** The drawings put on the sheet, as text. */
+/** The drawings put on the sheet, as text, and by where they are on it. */
 const stamps: string[] = [];
+const sheet = new Map<string, Uint8Array>();
 /** How many were drawn at once, and which marks in the stencil kept them off, 0 for none. */
 let passes: { count: number; off: number }[] = [];
 let off = 0;
@@ -76,14 +79,18 @@ const gl = new Proxy(
               drawn.push(
                 Array.from({ length: data.length / STRIDE }, (_, i) => {
                   const at = data.subarray(i * STRIDE);
-                  const [col, row, , , cols, rows, , , , flags, , , behind] = at;
+                  const [col, row, x, y, cols, rows, , , , flags, , , behind] = at;
                   const colors = [...at.subarray(6, 9)];
-                  return { col, row, cols, rows, colors, flags, hidden: behind! >= 0 } as Instance;
+                  const stamp = sheet.get(`${x} ${y}`);
+                  return { col, row, cols, rows, colors, flags, hidden: behind! >= 0, stamp } as Instance; // prettier-ignore
                 }),
               );
             }
           : name === 'texSubImage2D'
-            ? (...args: unknown[]) => stamps.push(String(args.at(-1)))
+            ? (...args: unknown[]) => {
+                stamps.push(String(args.at(-1)));
+                sheet.set(args.slice(2, 4).join(' '), args.at(-1) as Uint8Array);
+              }
             : name === 'stencilFunc'
               ? (...args: number[]) => (off = args[2]!)
               : name === 'drawArraysInstanced'
@@ -507,17 +514,82 @@ it('leaves out whoever is nearly hidden by those in front', () => {
   expect(draw(frameOf([agent(0, 0, {}), agent(0, 3, {})]))).toHaveLength(2);
 });
 
-it('keeps the cars of a full lot apart', () => {
-  const lot = Array.from({ length: 12 }, (_, i) =>
-    car(0, i * 2.2, { parked: true, inspectionId: i, ahead: at(1, i * 2.2) }),
-  );
-  for (const zoom of [19, 20]) {
-    const shown = draw(frameOf(lot, { camera: { ...camera, zoom } })).sort((a, b) => a.row - b.row);
-    expect(shown.length).toBeGreaterThan(3);
-    // Each has a character of cleared ground round it, which two may share.
-    for (const [i, one] of shown.slice(1).entries())
-      expect(one.row + 1).toBeGreaterThanOrEqual(shown[i]!.row + shown[i]!.rows - 1);
+/** Bays side by side along an aisle that runs `turn` degrees, with a car in each that is `taken`. */
+const BAYS = 17;
+const lotOf = (turn: number, taken: (bay: number) => boolean = () => true) =>
+  Array.from({ length: BAYS }, (_, bay) => {
+    const [cos, sin] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+    const [x, y] = [(bay - BAYS / 2) * 2.6 * cos, (bay - BAYS / 2) * 2.6 * sin];
+    return car(x, y, {
+      parked: true,
+      // Whoever came first is anywhere in the row.
+      inspectionId: 1 + ((bay * 7) % BAYS),
+      ahead: at(x - sin, y + cos),
+      side: at(x - cos, y - sin),
+    });
+  }).filter((_, bay) => taken(bay));
+/** Whose character is where once all are drawn, each by its place; `''`, ground that is kept clear. */
+const pictureOf = (all: readonly Instance[]) => {
+  const picture = new Map<string, string>();
+  for (const { col, row, cols, flags, stamp } of all)
+    stamp.forEach((role, i) => {
+      if (!(i & 1) || role === Role.none || (role === Role.clear && flags & Flag.bare)) return;
+      const place = `${col + ((i >> 1) % cols)} ${row + Math.floor((i >> 1) / cols)}`;
+      picture.set(place, role === Role.clear ? '' : `${col} ${row}`);
+    });
+  return picture;
+};
+const LOTS = [0, 30, 45, 90].flatMap((turn) =>
+  [18.5, 19, 19.5, 20, 21].map((zoom) => [turn, zoom] as const),
+);
+
+it.each(LOTS)('draws every car of a full lot, %d° at z%d', (turn, zoom) => {
+  for (const dpr of [1, 2]) {
+    const wide = { dpr, width: 1600 * dpr, height: 1600 * dpr };
+    const all = draw(frameOf(lotOf(turn), { ...wide, camera: { ...camera, zoom } }));
+    const seen = new Map<string, number>();
+    for (const who of pictureOf(all).values()) seen.set(who, (seen.get(who) ?? 0) + 1);
+    seen.delete('');
+    expect(seen.size).toBe(BAYS);
+    // The margin of one takes nothing from the next, and hardly do the corners of one that is turned.
+    const own = all[0]!.stamp.filter((role, i) => i & 1 && role > Role.clear).length;
+    for (const left of seen.values()) expect(left / own).toBeGreaterThanOrEqual(0.5);
   }
+});
+
+it.each(LOTS)('leaves the empty bay of a lot empty, %d° at z%d', (turn, zoom) => {
+  const pictured = (taken: (bay: number) => boolean) => {
+    const wide = { width: 1600, height: 1600 };
+    return pictureOf(draw(frameOf(lotOf(turn, taken), { ...wide, camera: { ...camera, zoom } })));
+  };
+  for (const gone of [3, 8, 13]) {
+    const others = pictured((bay) => bay !== gone);
+    // Of the characters that a car would have there, others have none, or a corner.
+    const own = [...pictured((bay) => bay === gone)].filter(([, who]) => who);
+    const free = own.filter(([place]) => !others.get(place));
+    expect(free.length / own.length).toBeGreaterThanOrEqual(turn % 90 ? 0.5 : 1);
+  }
+});
+
+it('clears the ground round the cars of a lot, and never what is right beside them', () => {
+  // Far enough apart each is drawn once, with its margin.
+  const wide = { width: 1600, height: 1600 };
+  const apart = draw(
+    frameOf(
+      lotOf(0, (bay) => bay % 2 === 0),
+      wide,
+    ),
+  );
+  expect(apart).toHaveLength(Math.ceil(BAYS / 2));
+  expect(apart.some(({ flags }) => flags & Flag.bare)).toBe(false);
+  const lot = frameOf(lotOf(0), { ...wide, camera: { ...camera, zoom: 19 } });
+  const [first, ...rest] = draw(lot).map(({ flags }) => !!(flags & Flag.bare));
+  // All the margins come first, and then once more those who lost something to them.
+  expect(first).toBe(false);
+  expect(rest.lastIndexOf(false)).toBeLessThan(rest.indexOf(true));
+  // Whoever drives by is over all of them.
+  const drives = draw({ ...lot, agents: [...lot.agents, car(3, 0)] }).at(-1)!;
+  expect(drives.flags & (Flag.off | Flag.bare)).toBe(0);
 });
 
 it('spreads the drawings a zoom asks for over frames, and stays at rest once they are made', () => {
@@ -622,6 +694,38 @@ it('keeps a parked car and its neighbors where they are while its alarm blinks',
     }
 });
 
+it('takes nothing off the cars it squeezes in between as it turns into a bay', () => {
+  glide();
+  for (const [i, [turn, zoom]] of LOTS.entries()) {
+    const whom = { ...lotOf(turn)[8]!, parked: undefined, inspectionId: 100 + i };
+    const parks = { ...whom, parking: 'backs' } as const;
+    const margin = (agents: VisibleAgent[]) => {
+      const wide = { width: 1600, height: 1600 };
+      const all = draw(frameOf(agents, { ...wide, camera: { ...camera, zoom } }));
+      return !(all.find(({ flags }) => !(flags & Flag.off))!.flags & Flag.bare);
+    };
+    // With room on both sides it clears the ground round it, as it does out in the street.
+    expect(margin([parks])).toBe(true);
+    expect(margin([...lotOf(turn, (bay) => Math.abs(bay - 8) > 4), parks])).toBe(true);
+    // An aisle that runs down the screen has a row of ground between some of them, even at this size.
+    if (zoom === 19 && turn < 90) {
+      expect(margin([...lotOf(turn, (bay) => bay !== 8), parks])).toBe(false);
+      // It stays so to the end of its turn, or the ground would come and go as it blinks.
+      expect([parks, whom, parks].map((one) => margin([one]))).toEqual([false, true, true]);
+    }
+  }
+});
+
+it('keeps the brackets round whom the camera follows into a bay', () => {
+  const parked = lotOf(0)[8]!;
+  const width = (one: VisibleAgent) => {
+    const all = draw(frameOf([...lotOf(0, (bay) => bay !== 8), one], {}, { followed: one }));
+    const [left, right] = all.filter(({ colors }) => colors[0] === 0xffd35c);
+    return right!.col - left!.col;
+  };
+  expect(Math.abs(width(parked) - width({ ...parked, parked: undefined }))).toBeLessThan(1.01);
+});
+
 /** One vehicle's own drawing, as text, at a zoom where nothing drew it before. */
 const drawingOf = (over: Partial<VisibleAgent>, zoom = camera.zoom) => {
   programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
@@ -634,9 +738,18 @@ it('shows that it brakes, and which way it turns, from far and near', () => {
   const turn = { turnSignal: { side: 'left', on: true } } as const;
   for (const vehicle of ['car', 'jeepney', 'bus', 'truck', 'tricycle', 'motorcycle'] as const)
     for (const zoom of [18.5, 19.5, 21]) {
-      const looks = [{}, turn, { lamps: { kind: 'brake' } }] as const;
-      expect(new Set(looks.map((look) => drawingOf({ vehicle, ...look }, zoom))).size).toBe(3);
+      const looks = [
+        {},
+        turn,
+        { lamps: { kind: 'hazard', on: true } },
+        { lamps: { kind: 'brake' } },
+        { lamps: { kind: 'reverse' } },
+      ] as const;
+      expect(new Set(looks.map((look) => drawingOf({ vehicle, ...look }, zoom))).size).toBe(5);
     }
+  // One that is a single character has no rear.
+  const bodyOf = (stamp = '') => stamp.split(',').filter((role, i, all) => i & 1 && +role > Role.clear && +all[i - 1]!); // prettier-ignore
+  expect(bodyOf(drawingOf({ lamps: { kind: 'reverse' } }, 17))).toEqual(bodyOf(drawingOf({}, 17)));
   // From afar there is room for its brakes alone, whichever way it turns.
   const [brake] = [{ lamps: { kind: 'brake' } }] as const;
   for (const vehicle of ['car', 'motorcycle'] as const)

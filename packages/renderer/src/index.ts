@@ -1210,6 +1210,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // Where the farmland is: palay dries beside it, and fields/ divides it.
     !!options.climate?.crops?.rice,
     !!options.cityLife?.sounds?.roosters,
+    !!options.cityLife?.parking,
   );
   const { source } = tileCache;
   if (options.climate?.rivers) source.setRivers();

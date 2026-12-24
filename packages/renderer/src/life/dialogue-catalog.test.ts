@@ -305,6 +305,8 @@ it('never enables school, vendor, transit or sheltered scripts for an ordinary m
         'companion',
         'transit-call',
         'procession-cheer',
+        'parking-full',
+        'parking-guide',
       ].includes(e.profile!),
     ),
   ).toBe(false);
