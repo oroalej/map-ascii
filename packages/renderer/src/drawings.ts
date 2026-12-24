@@ -13,6 +13,7 @@ import { drawFog } from './drawings/fog';
 import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
 import { drawGold } from './drawings/gold';
+import { drawLeafShadows } from './drawings/leaf-shadows';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
 import { linkShade } from './drawings/shade';
 import {
@@ -52,6 +53,7 @@ const GROUND: readonly Drawing[] = [
   drawRoofs,
   drawFarStreets,
   drawFarPetals,
+  drawLeafShadows,
   drawFurniture,
   drawLeaves,
 ];
