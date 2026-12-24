@@ -15010,7 +15010,11 @@ export class LifeWorld {
     this.clock += clamped;
     this.emojiClock += Math.max(0, dt);
     this.resolveTaps(taps, weather?.minutes, zoom, weather?.rain ?? this.lastRain);
-    if (this.signalTaps?.busy) this.signalTaps.step(this.signalStreets());
+    if (acts?.unlit || this.signalTaps?.busy) {
+      const [taps, streets] = [(this.signalTaps ??= new SignalTaps()), this.signalStreets()];
+      taps.unlight(acts?.unlit ?? [], streets);
+      taps.step(streets);
+    }
     if (gust?.roll !== undefined) this.blow(gust, gust.roll);
     else if (this.blown?.over(this.clock)) this.blown = undefined;
     this.resolveHold(acts?.hold);
