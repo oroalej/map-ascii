@@ -7750,7 +7750,7 @@ export class TileLife {
       if (across && this.roadGapSafe(m, target, true, cleared)) {
         if (state.returning) {
           m.maneuver = { ...state, returning: undefined };
-          if (Math.abs(target - at) > 0.01) m.laneSignal = target < at ? 'left' : 'right';
+          if (Math.abs(target - at) > LANE.settles) m.laneSignal = target < at ? 'left' : 'right';
         }
         return;
       }
@@ -7758,7 +7758,7 @@ export class TileLife {
     if (this.roadGapSafe(m, goal, true)) {
       m.maneuver = { ...state, kind: 'return', target: preference, returning: true };
       // Settling may cross the lane's middle by a hair; that is no reason to signal back.
-      if (Math.abs(goal - at) > 0.01) m.laneSignal = goal < at ? 'left' : 'right';
+      if (Math.abs(goal - at) > LANE.settles) m.laneSignal = goal < at ? 'left' : 'right';
     } else if (state.kind === 'return' || !state.returning)
       m.maneuver = { ...state, kind: 'lane', returning: true };
   }
