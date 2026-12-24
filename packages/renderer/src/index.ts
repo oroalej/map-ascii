@@ -272,6 +272,7 @@ import type { GroundFrame } from './touch/ground';
 import type { LiveTouch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
 export type { EmojiInView } from './life/emoji-view';
+import { lampDayOf } from './life/lamp-day';
 import { daylight as daylightAt, solarPosition, sunGlint, type Sun } from './life/sun';
 import {
   prevailingWind,
@@ -2647,6 +2648,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   // The time of day the map is lit for (life/sun.ts) and how much traffic is out
   // (life/config.ts), worked out again every `SUN_MS`.
   let daylight = 1;
+  /** How much of it the streetlights and headlights go by: less under a storm (life/lamp-day.ts). */
+  let lampDay = 1;
   /** Whether the flashlight has half its strength or more by now. */
   const nightCame = () => daylight < 0.35;
   /** How much moonlight falls (life/moon.ts), 0–1. */
@@ -2825,6 +2828,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const gathered = passing?.clouds ?? 0;
     const closed = storm || told?.acts.some(({ kind }) => kind === 'storm');
     const nextCover = closed ? 1 : cloudCover(moment, sky.seed, gathered, next);
+    const nextLampDay = lampDayOf(next, !!closed, gathered);
     const nextMoon =
       (told || inPast() ? TOLD_MOON : moonlight(moment, camera.lng, camera.lat)) *
       moonThrough(nextCover);
@@ -2923,6 +2927,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (
       moved ||
       Math.abs(next - daylight) > 0.001 ||
+      Math.abs(nextLampDay - lampDay) > 0.001 ||
       Math.abs(nextMoon - moon) > 0.001 ||
       Math.abs(nextCover - cover) > SKY.dirtyCover ||
       (nextCover === 1 && cover !== 1) ||
@@ -2932,6 +2937,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     ) {
       const dark = nightCame();
       daylight = next;
+      lampDay = nextLampDay;
       if (nightCame() !== dark) emit('darkchange', !dark);
       power?.dawn(daylight);
       moon = nextMoon;
@@ -3806,6 +3812,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         windowSpell,
         waterFeatures: knobs.waterDetail && !programs.lite,
         sunGlint: knobs.waterDetail && !programs.lite ? glint : 0,
+        lampDay,
       };
       const flare =
         placement && candleFlare ? candleFlare.uniforms(time, placement.toCell) : undefined;

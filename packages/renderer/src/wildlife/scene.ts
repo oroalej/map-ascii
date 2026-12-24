@@ -91,7 +91,9 @@ export type WildSound =
   | 'seedling'
   | 'sickle'
   | 'quacks'
-  | 'sweep';
+  | 'sweep'
+  // A streetlight that comes on at dusk (life/lamp-wave.ts).
+  | 'lamp';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

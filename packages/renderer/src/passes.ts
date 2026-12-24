@@ -629,6 +629,7 @@ export function frameLighting(
 ) {
   return {
     u_daylight: daylight,
+    u_lampDay: weather.lampDay ?? daylight,
     u_lampShow: lampShow,
     u_lifeTime: lifeTime,
     u_shimmer: !reducedMotion,
@@ -668,6 +669,7 @@ export type FrameLighting = ReturnType<typeof frameLighting>;
 /** A clear noon with no lamps: open grass keeps its resting ink (glyphs/select.ts LIGHT_INK). */
 const NOON: FrameLighting = {
   u_daylight: 1,
+  u_lampDay: 1,
   u_lampShow: 0,
   u_lifeTime: 0,
   u_shimmer: false,
@@ -1064,6 +1066,8 @@ export type Weather = {
   waterFeatures?: boolean;
   /** The sun's glitter on water, 0–1 (life/sun.ts `sunGlint`); zero without `waterFeatures`. */
   sunGlint?: number;
+  /** How much daylight the lamps go by (life/lamp-day.ts), 0–1; the sun's own without it. */
+  lampDay?: number;
   /** Windows lit per group (life/config.ts `windowShareUniform`); a default share without it. */
   windowShare?: Float32Array;
   /** Which spell the rooms behind them are in (life/rooms.ts `roomSpell`). */

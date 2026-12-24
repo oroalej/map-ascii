@@ -1,0 +1,38 @@
+/**
+ * The morning's fog where people drive (SPEC.md §4 "Fog in low places"). It is the fields' fog
+ * (drawings/fog.ts), whose banks go on over the town: there they are thinner, and gone earlier. The
+ * drawing, the drivers (simulate.ts) and the headlights (drawings/headlights.ts) all ask here how
+ * thick it is at a place, so that whoever slows down does it where the fog is seen.
+ */
+import { FOG_BANKS, mistAt } from './mist';
+import { ramp, type Meters } from './sky';
+
+export const STREET_FOG = {
+  /** A street and what lies beside it count as this low, 0-1, however far off fields and water are. */
+  low: 0.95,
+  /** Wisps fill the gaps between the banks sooner than over a field (`FOG_BANKS.share`). */
+  share: 0.35,
+  /** From how thick on a driver sees less, and where hardly anything (`mistAt`). */
+  blind: [-0.15, 0.35],
+} as const;
+
+/** How the fog lies in town. */
+export const STREET_BANKS = { ...FOG_BANKS, share: STREET_FOG.share } as const;
+
+/**
+ * Where the fog is now, for whoever only knows places in Mercator: how much there is (0-1), the point
+ * its banks are laid out from (`skyAnchor`), how many m a unit there is, and how far it has crept, m.
+ * All of it can go to a worker.
+ */
+export type FogLies = {
+  amount: number;
+  point: readonly [number, number];
+  meters: number;
+  offset: Meters;
+};
+
+/** How little a driver sees at a place (m from `point`): 0 in clear air, 1 amid a thick bank. */
+export const blindAt = (meters: Meters, { amount, offset }: Pick<FogLies, 'amount' | 'offset'>) =>
+  amount > 0
+    ? ramp(mistAt(meters, offset, amount, STREET_BANKS, STREET_FOG.low), ...STREET_FOG.blind)
+    : 0;
