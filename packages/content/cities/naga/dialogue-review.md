@@ -91,9 +91,9 @@ The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utter
 | peddler-takatak-2 | Kendi, suki! Kendi! | takatak |
 | peddler-heat-sorbetes | Sorbetes! Malipot! | sorbetes |
 | peddler-rain-balut | Balut, mainit pa sa uran! | balut |
-| peddler-clearing | Tapos na an uran. Bili na! | selling trades only |
-| peddler-heat-tired | Hay, kainit! Bili na, suki! | selling trades only |
-| peddler-hover-1 | Bili na, suki! | selling trades only |
+| peddler-clearing | Tapos na an uran. Bakal na! | selling trades only |
+| peddler-heat-tired | Hay, kainit! Bakal na, suki! | selling trades only |
+| peddler-hover-1 | Bakal na kamo, suki! | selling trades only |
 | peddler-hover-2 | Madya digdi, suki! | all goods |
 | peddler-leaving | Puli na ako. | all goods |
 
@@ -103,5 +103,29 @@ The owner asked for bubbles that are "more dynamic, natural, and random", with m
 
 - All of it is original and fictional. It was written against the notes above and then checked in a second pass for Central Bikol as spoken in Naga, for the owner's corrections, for the English and Tagalog, and for tone. Doubtful words were replaced instead of kept.
 - Each wording of a turn has to fit every wording of the turns around it, because they are combined at random.
-- Everyday Tagalog, English and Spanish loans are intentional, as people mix them in the street.
+- Everyday English and Spanish loans are intentional, as people mix them in the street. Tagalog ones are not: see the next section.
 - **No native speaker has reviewed any of it.** That review is still open, and is now larger.
+
+## Tagalog words taken out (2026-12-24)
+
+The owner saw "Sobra na ining traffic!" and asked for a recheck: "Some of them are tagalog unless the translation is just the same." So a Bikol line has no Tagalog word when Bikol has its own, even where the Tagalog one is heard in Naga. All 2173 lines were read again word by word, and 204 changed. `src/bikol-words.test.ts` keeps the common ones out.
+
+| Tagalog | Now | Note |
+| --- | --- | --- |
+| muna | nguna | "Halat nguna!" |
+| sobra, sobrang | labi, abaanang | "Labi na ining traffic!", "Abaanang init!"; "ekstra" for a spare thing |
+| masyado, talaga | gayo, nanggad | "Totoo?" as a question |
+| una, mauna | enot, maenot | |
+| sakay, pagsakay, sasakyan | lunad, paglunad, lunadan | |
+| bili | bakal | |
+| po | tabi, or nothing | |
+| pag, pagkatapos, paano | kun, dangan, pano | |
+| mamaya | atyan | "sa urhi" is later on, not today |
+| tao, itlog, sili, almusal | tawo, sugok, lada, pamahaw | |
+| harang, kasya, gulong | ulang, igo, goma | |
+| biro, multo, mabait, litrato | suba, kalag, maboot, ritrato | |
+| ayos, astig, sulit | kagayon, marhay, dai nasayang | |
+| ba, aba, naku, sa wakas | daw or man, uy, Dios ko, hay salamat | |
+
+- Words that both languages have stay: salamat, kumusta, tubig, gutom, init, tapos, naman (again), kaya, sige, gusto, sayang, tama, ingat and others. Most were looked up in Mintz's dictionary; the rest are the checkers' own knowledge.
+- Least certain, and first to ask a Naga speaker about: "lunadan" for a ride one waits for, "labi" for too much change, "suba" for a joke, "nanggad" in "Ika nanggad!", "kalag" for a ghost, "silyab" for a twinkle, and "tabi" everywhere that people may say "po".

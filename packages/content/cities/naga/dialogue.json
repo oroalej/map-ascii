@@ -28,9 +28,9 @@
       "also": [
         [
           {
-            "bcl": "Good morning po!",
+            "bcl": "Good morning!",
             "en": "Morning!",
-            "fil": "Good morning po!"
+            "fil": "Good morning!"
           }
         ]
       ],
@@ -108,7 +108,7 @@
           "fil": "Naglalakad ka na?"
         },
         {
-          "bcl": "Iyo, bago mag-almusal.",
+          "bcl": "Iyo, bago magpamahaw.",
           "en": "Yes, before breakfast.",
           "fil": "Oo, bago mag-almusal."
         }
@@ -196,9 +196,9 @@
       "also": [
         [
           {
-            "bcl": "Good afternoon po!",
+            "bcl": "Good afternoon!",
             "en": "Afternoon!",
-            "fil": "Good afternoon po!"
+            "fil": "Good afternoon!"
           }
         ]
       ],
@@ -312,9 +312,9 @@
       "also": [
         [
           {
-            "bcl": "Aba, ika palan!",
-            "en": "Well, it's you!",
-            "fil": "Aba, ikaw pala!"
+            "bcl": "Uy, ika palan!",
+            "en": "Hey, it's you!",
+            "fil": "Uy, ikaw pala!"
           },
           {
             "bcl": "Uy, yaon ka man palan!",
@@ -349,9 +349,9 @@
       "also": [
         [
           {
-            "bcl": "Good evening po!",
+            "bcl": "Good evening!",
             "en": "Evening!",
-            "fil": "Good evening po!"
+            "fil": "Good evening!"
           }
         ]
       ],
@@ -512,7 +512,7 @@
       "also": [
         [
           {
-            "bcl": "Marhay na aga po!",
+            "bcl": "Marhay na aga tabi!",
             "en": "Good morning to you!",
             "fil": "Magandang umaga po!"
           },
@@ -635,7 +635,7 @@
       "also": [
         [
           {
-            "bcl": "Nag-almusal ka na?",
+            "bcl": "Nagpamahaw ka na?",
             "en": "Eaten breakfast?",
             "fil": "Nag-almusal ka na?"
           }
@@ -864,7 +864,7 @@
       "also": [
         [
           {
-            "bcl": "Kape muna bago istorya!",
+            "bcl": "Kape nguna bago istorya!",
             "en": "Coffee first, then talk!",
             "fil": "Kape muna bago kuwentuhan!"
           }
@@ -946,7 +946,7 @@
       "also": [
         [
           {
-            "bcl": "Marhay na hapon po!",
+            "bcl": "Marhay na hapon tabi!",
             "en": "Good afternoon to you!",
             "fil": "Magandang hapon po!"
           },
@@ -1053,7 +1053,7 @@
       "period": "afternoon",
       "lines": [
         {
-          "bcl": "Hapon na, pero laban pa!",
+          "bcl": "Hapon na, pero padagos pa!",
           "en": "Afternoon already, but still going!",
           "fil": "Hapon na, pero laban pa!"
         }
@@ -1300,7 +1300,7 @@
       "also": [
         [
           {
-            "bcl": "Marhay na banggi po!",
+            "bcl": "Marhay na banggi tabi!",
             "en": "Good evening to you!",
             "fil": "Magandang gabi po!"
           },
@@ -1472,7 +1472,7 @@
       "period": "evening",
       "lines": [
         {
-          "bcl": "Haros dai taka mabisto sa diklom!",
+          "bcl": "Haros dai taka nabisto sa diklom!",
           "en": "I almost didn't know you in the dark!",
           "fil": "Muntik na kitang hindi makilala sa dilim!"
         }
@@ -1820,9 +1820,9 @@
             "fil": "Uy, nandito ka rin pala!"
           },
           {
-            "bcl": "Aba, yaon ka digdi!",
-            "en": "Well, look who's here!",
-            "fil": "Aba, nandito ka!"
+            "bcl": "Uy, yaon ka digdi!",
+            "en": "Hey, look who's here!",
+            "fil": "Uy, nandito ka!"
           }
         ]
       ],
@@ -1907,7 +1907,7 @@
       "also": [
         [
           {
-            "bcl": "Istorya muna kita?",
+            "bcl": "Istorya nguna kita?",
             "en": "Chat for a bit?",
             "fil": "Kuwentuhan muna tayo?"
           },
@@ -2252,7 +2252,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Magkape kita minsan!",
+          "bcl": "Magkape kita sarong aldaw!",
           "en": "Let's get coffee sometime!",
           "fil": "Magkape tayo minsan!"
         },
@@ -2351,7 +2351,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Mauna na ako.",
+          "bcl": "Maenot na ako.",
           "en": "I'll get going.",
           "fil": "Mauuna na ako."
         }
@@ -2493,7 +2493,7 @@
         ],
         [
           {
-            "bcl": "Iyo, apodan mo sana ako.",
+            "bcl": "Iyo, apodon mo sana ako.",
             "en": "Yes, just call me.",
             "fil": "Oo, tawagan mo lang ako."
           },
@@ -2520,7 +2520,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Sige, mauna na ako.",
+          "bcl": "Sige, maenot na ako.",
           "en": "All right, I'll get going.",
           "fil": "Sige, mauuna na ako."
         },
@@ -2533,7 +2533,7 @@
       "also": [
         [
           {
-            "bcl": "O paano, malakaw na ako.",
+            "bcl": "O pano, malakaw na ako.",
             "en": "Well then, I'm off.",
             "fil": "O paano, aalis na ako."
           }
@@ -2567,7 +2567,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Mauna na!",
+          "bcl": "Maenot na!",
           "en": "I'm off!",
           "fil": "Mauuna na!"
         }
@@ -2575,7 +2575,7 @@
       "also": [
         [
           {
-            "bcl": "Una na ako, ha!",
+            "bcl": "Enot na ako, ha!",
             "en": "I'm going ahead, okay!",
             "fil": "Una na ako, ha!"
           },
@@ -2838,7 +2838,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Diyan ka na muna, ha!",
+          "bcl": "Diyan ka na nguna, ha!",
           "en": "I'll leave you here for now!",
           "fil": "Diyan ka na muna, ha!"
         }
@@ -3101,7 +3101,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Hain kita mahalat nin sasakyan?",
+          "bcl": "Sain kita mahalat nin lunadan?",
           "en": "Where do we wait for a ride?",
           "fil": "Saan tayo maghihintay ng masasakyan?"
         },
@@ -3258,7 +3258,7 @@
             "fil": "Ay, salamat!"
           },
           {
-            "bcl": "Sige, salamat po.",
+            "bcl": "Sige, salamat tabi.",
             "en": "All right, thank you.",
             "fil": "Sige, salamat po."
           }
@@ -3383,7 +3383,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Paano magduman sa fountain?",
+          "bcl": "Pano magduman sa fountain?",
           "en": "How do I get to the fountain?",
           "fil": "Paano pumunta sa fountain?"
         },
@@ -3470,7 +3470,7 @@
             "fil": "Tama ka, nasa plaza ka na."
           },
           {
-            "bcl": "Iyo po, digdi na ngani.",
+            "bcl": "Iyo tabi, digdi na ngani.",
             "en": "Yes, this is it.",
             "fil": "Opo, dito na nga."
           }
@@ -3635,7 +3635,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Digdi an sakayan?",
+          "bcl": "Digdi naglulunad?",
           "en": "Is this where you get a ride?",
           "fil": "Dito ba ang sakayan?"
         },
@@ -3730,7 +3730,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Ika na muna.",
+          "bcl": "Ika na nguna.",
           "en": "You first.",
           "fil": "Ikaw muna."
         },
@@ -3748,7 +3748,7 @@
             "fil": "Sige, ikaw na ang mauna."
           },
           {
-            "bcl": "Dagos, ika muna.",
+            "bcl": "Dagos, ika nguna.",
             "en": "Go ahead, after you.",
             "fil": "Tuloy, ikaw muna."
           }
@@ -3782,7 +3782,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Maki-agi po.",
+          "bcl": "Excuse, maki-agi ako.",
           "en": "Excuse me, coming through.",
           "fil": "Makikiraan po."
         }
@@ -3790,7 +3790,7 @@
       "also": [
         [
           {
-            "bcl": "Tabi po, maagi ako.",
+            "bcl": "Tabi, maagi ako.",
             "en": "Excuse me, passing through.",
             "fil": "Tabi po, dadaan ako."
           },
@@ -3830,7 +3830,7 @@
       "also": [
         [
           {
-            "bcl": "Maagi po ako, puwede?",
+            "bcl": "Maagi tabi ako, puwede?",
             "en": "May I come through?",
             "fil": "Dadaan po ako, puwede?"
           }
@@ -3947,7 +3947,7 @@
       "also": [
         [
           {
-            "bcl": "Ay, sorry po!",
+            "bcl": "Ay, sorry tabi!",
             "en": "Oh, sorry!",
             "fil": "Ay, sorry po!"
           },
@@ -4120,7 +4120,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Excuse po, maagi sana!",
+          "bcl": "Excuse tabi, maagi sana!",
           "en": "Excuse me, just passing!",
           "fil": "Excuse po, dadaan lang!"
         }
@@ -4128,7 +4128,7 @@
       "also": [
         [
           {
-            "bcl": "Pasensya po, nagdadali ako!",
+            "bcl": "Pasensya tabi, nagdadali ako!",
             "en": "Sorry, I'm in a hurry!",
             "fil": "Pasensya po, nagmamadali ako!"
           }
@@ -4304,7 +4304,7 @@
         ],
         [
           {
-            "bcl": "Iyo po, salamat.",
+            "bcl": "Iyo tabi, salamat.",
             "en": "Yes, thank you.",
             "fil": "Opo, salamat."
           }
@@ -4377,9 +4377,9 @@
             "fil": "Hay, ang sarap ng hangin."
           },
           {
-            "bcl": "Presko na, sa wakas.",
-            "en": "Cool air, at last.",
-            "fil": "Presko na, sa wakas."
+            "bcl": "Hay salamat, presko na!",
+            "en": "Ah, cool air at last!",
+            "fil": "Hay salamat, presko na!"
           }
         ]
       ],
@@ -4495,12 +4495,12 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Digdi muna kita?",
+          "bcl": "Digdi nguna kita?",
           "en": "Shall we stay here for now?",
           "fil": "Dito muna tayo?"
         },
         {
-          "bcl": "Sige, dai muna kita magluwas.",
+          "bcl": "Sige, dai nguna kita magluwas.",
           "en": "Okay, let's not go out yet.",
           "fil": "Sige, huwag muna tayong lumabas."
         }
@@ -4508,12 +4508,12 @@
       "also": [
         [
           {
-            "bcl": "Mahalat muna kita digdi?",
+            "bcl": "Mahalat nguna kita digdi?",
             "en": "Shall we wait here for now?",
             "fil": "Maghihintay muna tayo rito?"
           },
           {
-            "bcl": "Dai muna kita maghali?",
+            "bcl": "Dai nguna kita maghali?",
             "en": "Let's not leave yet?",
             "fil": "Huwag muna tayong umalis?"
           }
@@ -4568,7 +4568,7 @@
             "fil": "Matagal pa 'to, ang lakas pa."
           },
           {
-            "bcl": "Digdi na sana muna ako.",
+            "bcl": "Digdi na sana nguna ako.",
             "en": "I'll just stay here for now.",
             "fil": "Dito na lang muna ako."
           }
@@ -4639,7 +4639,7 @@
       "also": [
         [
           {
-            "bcl": "Masiram maglakaw pag banggi.",
+            "bcl": "Masiram maglakaw kun banggi.",
             "en": "Walking at night is lovely.",
             "fil": "Ang sarap maglakad kapag gabi."
           },
@@ -4739,7 +4739,7 @@
             "fil": "Meryenda tayo!"
           },
           {
-            "bcl": "Madya, merienda muna.",
+            "bcl": "Madya, merienda nguna.",
             "en": "Come, a snack first.",
             "fil": "Tara, meryenda muna."
           }
@@ -4808,12 +4808,12 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Makakan kita sa urhi?",
+          "bcl": "Makakan kita atyan?",
           "en": "Shall we eat later?",
           "fil": "Kain tayo mamaya?"
         },
         {
-          "bcl": "Sige, tapuson ta muna an paglakaw.",
+          "bcl": "Sige, tapuson ta nguna an paglakaw.",
           "en": "Sure, let's finish our walk first.",
           "fil": "Sige, tapusin muna natin ang paglalakad."
         }
@@ -4821,12 +4821,12 @@
       "also": [
         [
           {
-            "bcl": "Sa urhi na kita magkakan?",
+            "bcl": "Atyan na sana kita magkakan?",
             "en": "Eat later instead?",
-            "fil": "Mamaya na tayo kumain?"
+            "fil": "Mamaya na lang tayo kumain?"
           },
           {
-            "bcl": "Lakaw muna bago kakan?",
+            "bcl": "Lakaw nguna bago kakan?",
             "en": "Walk first, then eat?",
             "fil": "Lakad muna bago kain?"
           }
@@ -4898,7 +4898,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Maghiling muna ako.",
+          "bcl": "Maghiling nguna ako.",
           "en": "I'll have a look first.",
           "fil": "Titingin muna ako."
         }
@@ -4906,7 +4906,7 @@
       "also": [
         [
           {
-            "bcl": "Dai pa ako nakakapili.",
+            "bcl": "Dai pa ako nakapili.",
             "en": "I haven't decided yet.",
             "fil": "Hindi pa ako nakakapili."
           },
@@ -5136,7 +5136,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Kape muna, bago an gabos.",
+          "bcl": "Kape nguna, bago an gabos.",
           "en": "Coffee first, before anything.",
           "fil": "Kape muna bago ang lahat."
         }
@@ -5557,9 +5557,9 @@
           "fil": "Masarap magluto ang nanay ko."
         },
         {
-          "bcl": "Aba, imbitaran mo man ako!",
-          "en": "Well then, invite me!",
-          "fil": "Aba, imbitahan mo naman ako!"
+          "bcl": "Uy, imbitaran mo man ako!",
+          "en": "Hey, invite me too!",
+          "fil": "Uy, imbitahan mo naman ako!"
         }
       ],
       "also": [
@@ -5693,7 +5693,7 @@
           "fil": "Naintindihan mo ba?"
         },
         {
-          "bcl": "Dai pa. Pakiulit daw.",
+          "bcl": "Dai pa. Ulita tabi.",
           "en": "Not yet. Say it again, please.",
           "fil": "Hindi pa. Pakiulit nga."
         }
@@ -5817,7 +5817,7 @@
         ],
         [
           {
-            "bcl": "Istorya nin multo. Nakakatakot!",
+            "bcl": "Istorya nin kalag. Nakakatakot!",
             "en": "A ghost story. Scary!",
             "fil": "Kuwento ng multo. Nakakatakot!"
           },
@@ -5849,7 +5849,7 @@
           "fil": "Magpraktis tayo ulit."
         },
         {
-          "bcl": "Sige, ika muna.",
+          "bcl": "Sige, ika nguna.",
           "en": "Okay, you first.",
           "fil": "Sige, ikaw muna."
         }
@@ -5904,7 +5904,7 @@
       "also": [
         [
           {
-            "bcl": "Hay, pahingalo muna.",
+            "bcl": "Hay, pahingalo nguna.",
             "en": "Whew, break time.",
             "fil": "Hay, pahinga muna."
           },
@@ -6213,7 +6213,7 @@
       "also": [
         [
           {
-            "bcl": "May sobra kang ballpen?",
+            "bcl": "Igwa kang ekstrang ballpen?",
             "en": "Got a spare pen?",
             "fil": "May sobra kang ballpen?"
           }
@@ -6331,7 +6331,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Kabisado mo na?",
+          "bcl": "Memoryado mo na?",
           "en": "Know it by heart yet?",
           "fil": "Kabisado mo na?"
         },
@@ -6981,7 +6981,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Mapalengke ka?",
+          "bcl": "Maduman ka sa saod?",
           "en": "Going to the market?",
           "fil": "Mamamalengke ka?"
         },
@@ -7346,7 +7346,7 @@
           "fil": "Magpapagupit ako bukas."
         },
         {
-          "bcl": "Dai masyadong halipot, ha?",
+          "bcl": "Bakong gayong halipot, ha?",
           "en": "Not too short, okay?",
           "fil": "Huwag masyadong maikli, ha?"
         }
@@ -7361,7 +7361,7 @@
         ],
         [
           {
-            "bcl": "Sa wakas! Marhay iyan.",
+            "bcl": "Hay, salamat! Marhay iyan.",
             "en": "Finally! That's good.",
             "fil": "Sa wakas! Mabuti 'yan."
           }
@@ -7411,7 +7411,7 @@
         ],
         [
           {
-            "bcl": "Halat, hihilingon ko muna.",
+            "bcl": "Halat, hihilingon ko nguna.",
             "en": "Wait, let me check first.",
             "fil": "Sandali, titingnan ko muna."
           },
@@ -7443,7 +7443,7 @@
           "fil": "Isa po."
         },
         {
-          "bcl": "Sige po, ini na.",
+          "bcl": "Sige tabi, ini na.",
           "en": "Sure, here you go.",
           "fil": "Sige po, heto na."
         }
@@ -7468,7 +7468,7 @@
         ],
         [
           {
-            "bcl": "O, ini na po.",
+            "bcl": "O, ini na tabi.",
             "en": "There you are.",
             "fil": "O, heto na po."
           },
@@ -7599,12 +7599,12 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Maghiling muna ako, tabi.",
+          "bcl": "Mahiling nguna ako, tabi.",
           "en": "Let me look first, please.",
           "fil": "Titingin muna ako, ha."
         },
         {
-          "bcl": "Sige po.",
+          "bcl": "Sige tabi.",
           "en": "Of course.",
           "fil": "Sige po."
         }
@@ -7612,12 +7612,12 @@
       "also": [
         [
           {
-            "bcl": "Mahiling-hiling muna ako, ha.",
+            "bcl": "Mahiling-hiling nguna ako, ha.",
             "en": "I'll just look around first, okay?",
             "fil": "Titingin-tingin muna ako, ha."
           },
           {
-            "bcl": "Hiling muna ako, boss.",
+            "bcl": "Hiling nguna ako, boss.",
             "en": "Just looking first, boss.",
             "fil": "Tingin muna ako, boss."
           }
@@ -7708,7 +7708,7 @@
           "fil": "Puwede ko nang kunin?"
         },
         {
-          "bcl": "Iyo, ini na po.",
+          "bcl": "Iyo, ini na tabi.",
           "en": "Yes, here you go.",
           "fil": "Oo, heto na po."
         }
@@ -7869,7 +7869,7 @@
         ],
         [
           {
-            "bcl": "Gabos! Dai ka magbabasol.",
+            "bcl": "Gabos! Dai ka mabasol.",
             "en": "All of it! You won't regret it.",
             "fil": "Lahat! Hindi ka magsisisi."
           },
@@ -8003,7 +8003,7 @@
       "also": [
         [
           {
-            "bcl": "Pakipatos tabi, ta dadarahon ko.",
+            "bcl": "Patusa tabi, ta dadarahon ko.",
             "en": "Please wrap it, I'm taking it with me.",
             "fil": "Pakibalot po, dadalhin ko."
           },
@@ -8282,7 +8282,7 @@
             "fil": "Siyempre naman, suki!"
           },
           {
-            "bcl": "Iyo po, ako pa an naggibo.",
+            "bcl": "Iyo tabi, ako pa an naggibo.",
             "en": "Yes, I made it myself.",
             "fil": "Opo, ako pa ang gumawa."
           }
@@ -8304,7 +8304,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Saro pa ngani, tabi. Nabitin ako.",
+          "bcl": "Saro pa ngani, tabi. Kulang pa.",
           "en": "One more, please. It wasn't enough.",
           "fil": "Isa pa nga po. Nabitin ako."
         },
@@ -8401,7 +8401,7 @@
       "also": [
         [
           {
-            "bcl": "Pakidali tabi, mahuhuri na ako.",
+            "bcl": "Dali tabi, mahuhuri na ako.",
             "en": "Quickly please, I'll be late.",
             "fil": "Pakibilisan po, mahuhuli na ako."
           }
@@ -8430,12 +8430,12 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Salamat po.",
-          "en": "Thank you.",
-          "fil": "Salamat po."
+          "bcl": "Dios mabalos tabi.",
+          "en": "Thank you kindly.",
+          "fil": "Maraming salamat po."
         },
         {
-          "bcl": "Daing ano man po.",
+          "bcl": "Daing ano man tabi.",
           "en": "You're welcome.",
           "fil": "Walang anuman po."
         }
@@ -8522,7 +8522,7 @@
           "fil": "Iyan na lang, salamat."
         },
         {
-          "bcl": "Sige po, salamat man.",
+          "bcl": "Sige tabi, salamat man.",
           "en": "All right, thank you too.",
           "fil": "Sige po, salamat din."
         }
@@ -8535,7 +8535,7 @@
             "fil": "Iyon na iyon, salamat."
           },
           {
-            "bcl": "Tama na iyan, salamat po.",
+            "bcl": "Tama na iyan, salamat tabi.",
             "en": "That's enough, thank you.",
             "fil": "Tama na iyan, salamat po."
           }
@@ -8569,7 +8569,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Salamat po. Mag-ingat!",
+          "bcl": "Salamat tabi. Mag-ingat!",
           "en": "Thank you. Take care!",
           "fil": "Salamat po. Ingat!"
         }
@@ -8582,7 +8582,7 @@
             "fil": "Salamat, suki! Ingat ka."
           },
           {
-            "bcl": "Salamat po. Ingat sa dalan!",
+            "bcl": "Salamat tabi. Ingat sa dalan!",
             "en": "Thank you. Be careful on the road!",
             "fil": "Salamat po. Ingat sa daan!"
           }
@@ -8778,7 +8778,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Boss, sobra an sukli mo.",
+          "bcl": "Boss, labi an sukli mo.",
           "en": "Boss, you gave me too much change.",
           "fil": "Boss, sobra ang sukli mo."
         },
@@ -8791,7 +8791,7 @@
       "also": [
         [
           {
-            "bcl": "Halat, sobra ining sukli ko.",
+            "bcl": "Halat, labi ining sukli ko.",
             "en": "Wait, this is too much change.",
             "fil": "Sandali, sobra itong sukli ko."
           }
@@ -8820,9 +8820,9 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Sulit! Salamat, boss.",
-          "en": "Worth it! Thanks, boss.",
-          "fil": "Sulit! Salamat, boss."
+          "bcl": "Dai nasayang an bayad! Salamat, boss.",
+          "en": "Money well spent! Thanks, boss.",
+          "fil": "Sulit ang bayad! Salamat, boss."
         },
         {
           "bcl": "Siyempre, para sa suki!",
@@ -8944,7 +8944,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Maghalat muna ako digdi.",
+          "bcl": "Mahalat nguna ako digdi.",
           "en": "I'll wait here for now.",
           "fil": "Maghihintay muna ako rito."
         }
@@ -8957,7 +8957,7 @@
             "fil": "Dito na lang ako maghihintay."
           },
           {
-            "bcl": "Hay, halat-halat muna.",
+            "bcl": "Hay, halat-halat nguna.",
             "en": "Oh well, waiting for now.",
             "fil": "Hay, hintay-hintay muna."
           }
@@ -9004,9 +9004,9 @@
         ],
         [
           {
-            "bcl": "Kasya pa, madya!",
-            "en": "You'll fit, come on!",
-            "fil": "Kasya pa, halika!"
+            "bcl": "May lugar pa, madya!",
+            "en": "There's still room, come on!",
+            "fil": "May lugar pa, halika!"
           },
           {
             "bcl": "Puwede pa, digdi ka.",
@@ -9031,7 +9031,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Yaon na an sasakyan!",
+          "bcl": "Yaon na an lunadan!",
           "en": "Here comes a ride!",
           "fil": "Nariyan na ang sasakyan!"
         }
@@ -9039,12 +9039,12 @@
       "also": [
         [
           {
-            "bcl": "Iyan na an sasakyan!",
+            "bcl": "Iyan na an lunadan!",
             "en": "There's our ride!",
             "fil": "Ayan na ang sasakyan!"
           },
           {
-            "bcl": "O, igwa nang sasakyan!",
+            "bcl": "O, igwa nang lunadan!",
             "en": "Look, there's a ride now!",
             "fil": "O, may sasakyan na!"
           }
@@ -9104,7 +9104,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Babantayan ko kun yaon na an sasakyan.",
+          "bcl": "Babantayan ko kun yaon na an lunadan.",
           "en": "I'll keep an eye out for a ride.",
           "fil": "Mag-aabang ako ng masasakyan."
         }
@@ -9112,7 +9112,7 @@
       "also": [
         [
           {
-            "bcl": "Hiling-hiling muna kun may maagi.",
+            "bcl": "Hiling-hiling nguna kun may maagi.",
             "en": "Just watching if one passes by.",
             "fil": "Tingin-tingin muna kung may dadaan."
           },
@@ -9191,7 +9191,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Maghalat kita nin sasakyan digdi?",
+          "bcl": "Maghalat kita nin lunadan digdi?",
           "en": "Shall we wait for a ride here?",
           "fil": "Hintay tayo rito ng masasakyan?"
         },
@@ -9209,7 +9209,7 @@
             "fil": "Dito na lang tayo maghintay?"
           },
           {
-            "bcl": "Halaton ta digdi an sasakyan?",
+            "bcl": "Halaton ta digdi an lunadan?",
             "en": "Shall we wait here for the ride?",
             "fil": "Hintayin natin dito ang sasakyan?"
           }
@@ -9243,9 +9243,9 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Hay, sa wakas!",
-          "en": "Ah, finally!",
-          "fil": "Hay, sa wakas!"
+          "bcl": "Hay, nag-abot man!",
+          "en": "Ah, it's here at last!",
+          "fil": "Hay, dumating din sa wakas!"
         }
       ],
       "also": [
@@ -9327,7 +9327,7 @@
       "also": [
         [
           {
-            "bcl": "Malunad po! Digdi!",
+            "bcl": "Malunad tabi! Digdi!",
             "en": "Getting on! Over here!",
             "fil": "Sasakay po! Dito!"
           },
@@ -9365,14 +9365,14 @@
       "also": [
         [
           {
-            "bcl": "Kasya pa daw ako diyan...",
-            "en": "I wonder if I'll still fit in there...",
-            "fil": "Kasya pa kaya ako riyan..."
+            "bcl": "May lugar pa daw para sako diyan...",
+            "en": "I wonder if there's still room for me...",
+            "fil": "May lugar pa kaya para sa akin diyan..."
           },
           {
-            "bcl": "Maski siksikan, malunad na ako!",
-            "en": "Even if it's packed, I'm getting on!",
-            "fil": "Kahit siksikan, sasakay na ako!"
+            "bcl": "Maski pano na, malunad na ako!",
+            "en": "Even if it's full, I'm getting on!",
+            "fil": "Kahit puno na, sasakay na ako!"
           }
         ]
       ],
@@ -9544,7 +9544,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Igwa pa daw nin sasakyan?",
+          "bcl": "Igwa pa daw nin lunadan?",
           "en": "Will there still be a ride, you think?",
           "fil": "May sasakyan pa kaya?"
         },
@@ -9557,7 +9557,7 @@
       "also": [
         [
           {
-            "bcl": "Maabot pa daw an sasakyan?",
+            "bcl": "Maabot pa daw an lunadan?",
             "en": "Is a ride still coming, I wonder?",
             "fil": "Darating pa kaya ang sasakyan?"
           }
@@ -9591,7 +9591,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Ika na an inot sa pila.",
+          "bcl": "Ika na an enot sa pila.",
           "en": "You go first in line.",
           "fil": "Ikaw na ang mauna sa pila."
         },
@@ -9604,7 +9604,7 @@
       "also": [
         [
           {
-            "bcl": "Inot ka na, dai man ako nagdadali.",
+            "bcl": "Enot ka na, dai man ako nagdadali.",
             "en": "Go first, I'm not in a hurry.",
             "fil": "Mauna ka na, hindi naman ako nagmamadali."
           }
@@ -9737,7 +9737,7 @@
         ],
         [
           {
-            "bcl": "Halat muna. Pagal an bitis ko.",
+            "bcl": "Halat nguna. Pagal an bitis ko.",
             "en": "Let's wait. My feet are tired.",
             "fil": "Hintay muna. Pagod ang paa ko."
           }
@@ -9961,7 +9961,7 @@
             "fil": "Pagod ka na?"
           },
           {
-            "bcl": "Tukaw muna kita?",
+            "bcl": "Tukaw nguna kita?",
             "en": "Shall we sit first?",
             "fil": "Upo muna tayo?"
           }
@@ -10020,7 +10020,7 @@
         ],
         [
           {
-            "bcl": "Iyo po.",
+            "bcl": "Iyo tabi.",
             "en": "Yes.",
             "fil": "Opo."
           },
@@ -10281,7 +10281,7 @@
           "fil": "Pagod na ang paa ko..."
         },
         {
-          "bcl": "Sige, pahingalo muna kita.",
+          "bcl": "Sige, pahingalo nguna kita.",
           "en": "Okay, let's rest a bit.",
           "fil": "Sige, pahinga muna tayo."
         }
@@ -10321,7 +10321,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Picture ta!",
+          "bcl": "Picture kita!",
           "en": "Picture time!",
           "fil": "Picture tayo!"
         },
@@ -10371,7 +10371,7 @@
       "also": [
         [
           {
-            "bcl": "Maugma pag kaiba taka.",
+            "bcl": "Maugma kun kaiba taka.",
             "en": "It's fun being with you.",
             "fil": "Masaya kapag kasama kita."
           }
@@ -10552,7 +10552,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Haha! Ika talaga!",
+          "bcl": "Haha! Ika nanggad!",
           "en": "Haha! Oh, you!",
           "fil": "Haha! Ikaw talaga!"
         },
@@ -10664,7 +10664,7 @@
             "fil": "Oo! Ako una!"
           },
           {
-            "bcl": "Sige ba!",
+            "bcl": "Iyo, sige!",
             "en": "You're on!",
             "fil": "Sige ba!"
           }
@@ -10761,9 +10761,9 @@
             "fil": "Salo!"
           },
           {
-            "bcl": "Oha, nasalo!",
-            "en": "There, caught!",
-            "fil": "O 'yan, nasalo!"
+            "bcl": "O, hilinga, nasalo!",
+            "en": "Look, caught!",
+            "fil": "O, tingnan mo, nasalo!"
           }
         ]
       ],
@@ -11021,7 +11021,7 @@
       "also": [
         [
           {
-            "bcl": "Swak!",
+            "bcl": "Sakto!",
             "en": "Spot on!",
             "fil": "Swak!"
           }
@@ -11134,7 +11134,7 @@
       "also": [
         [
           {
-            "bcl": "Dai masyadong makusog, ha!",
+            "bcl": "Bakong gayong makusog, ha!",
             "en": "Not too hard, okay!",
             "fil": "Huwag masyadong malakas, ha!"
           }
@@ -11176,7 +11176,7 @@
       "also": [
         [
           {
-            "bcl": "Aba, eksperto!",
+            "bcl": "Uy, eksperto!",
             "en": "Wow, an expert!",
             "fil": "Aba, eksperto!"
           }
@@ -11635,7 +11635,7 @@
       "also": [
         [
           {
-            "bcl": "Maghiling-hiling muna ako digdi.",
+            "bcl": "Mahiling-hiling nguna ako digdi.",
             "en": "I'll look around here for a bit.",
             "fil": "Titingin-tingin muna ako rito."
           }
@@ -11668,7 +11668,7 @@
       "also": [
         [
           {
-            "bcl": "Digdi muna ako sa plaza.",
+            "bcl": "Digdi nguna ako sa plaza.",
             "en": "I'll stay in the plaza a while.",
             "fil": "Dito muna ako sa plaza."
           }
@@ -11811,19 +11811,19 @@
             "fil": "Ang init, 'no?"
           },
           {
-            "bcl": "Hay, sobrang init!",
+            "bcl": "Hay, abaanang init!",
             "en": "Whew, way too hot!",
             "fil": "Hay, sobrang init!"
           }
         ],
         [
           {
-            "bcl": "Pahingalo muna kita.",
+            "bcl": "Pahingalo nguna kita.",
             "en": "Let's rest first.",
             "fil": "Pahinga muna tayo."
           },
           {
-            "bcl": "Iyo, dai muna kita maghiro.",
+            "bcl": "Iyo, dai nguna kita maghiro.",
             "en": "Yes, let's not move yet.",
             "fil": "Oo, huwag muna tayong gumalaw."
           }
@@ -11856,7 +11856,7 @@
       "also": [
         [
           {
-            "bcl": "Dai muna ako mahali, kainit.",
+            "bcl": "Dai nguna ako mahali, kainit.",
             "en": "I'm not leaving yet, it's so hot.",
             "fil": "Di muna ako aalis, ang init."
           },
@@ -11949,7 +11949,7 @@
       "also": [
         [
           {
-            "bcl": "Digdi muna ako, basa pa an dalan.",
+            "bcl": "Digdi nguna ako, basa pa an dalan.",
             "en": "I'll stay, the road's still wet.",
             "fil": "Dito muna ako, basa pa ang daan."
           },
@@ -12095,7 +12095,7 @@
           "fil": "Presko rito, 'no?"
         },
         {
-          "bcl": "Iyo, dai muna kita maghali.",
+          "bcl": "Iyo, dai nguna kita maghali.",
           "en": "Yes, let's not leave yet.",
           "fil": "Oo, huwag muna tayong umalis."
         }
@@ -12309,7 +12309,7 @@
         ],
         [
           {
-            "bcl": "Istorya muna kita.",
+            "bcl": "Istorya nguna kita.",
             "en": "Let's chat in the meantime.",
             "fil": "Kuwentuhan muna tayo."
           }
@@ -12387,7 +12387,7 @@
         ],
         [
           {
-            "bcl": "Mayo! Sa urhi na sana!",
+            "bcl": "Mayo! Atyan na sana!",
             "en": "Nothing! I'll tell you later!",
             "fil": "Wala! Mamaya na lang!"
           }
@@ -12566,7 +12566,7 @@
           "fil": "Lakad na tayo?"
         },
         {
-          "bcl": "Dai muna, kainit pa.",
+          "bcl": "Dai nguna, kainit pa.",
           "en": "Not yet, it's still so hot.",
           "fil": "Huwag muna, ang init pa."
         }
@@ -12581,7 +12581,7 @@
         ],
         [
           {
-            "bcl": "Sa urhi na, an saldang baga!",
+            "bcl": "Atyan na, an saldang baga!",
             "en": "Later, look at that sun!",
             "fil": "Mamaya na, ang araw o!"
           }
@@ -12809,7 +12809,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Dai muna, nagdadali ako!",
+          "bcl": "Dai nguna, nagdadali ako!",
           "en": "Not now, I'm in a hurry!",
           "fil": "Huwag muna, nagmamadali ako!"
         }
@@ -12992,7 +12992,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Kaway-kaway!",
+          "bcl": "Paypay, paypay!",
           "en": "Wave, wave!",
           "fil": "Kaway-kaway!"
         }
@@ -13085,7 +13085,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Hmm... mayo man nin tao.",
+          "bcl": "Hmm... mayo man nin tawo.",
           "en": "Hmm... there's nobody.",
           "fil": "Hmm... wala namang tao."
         }
@@ -13678,7 +13678,7 @@
       "also": [
         [
           {
-            "bcl": "Suki, sarong tusok muna!",
+            "bcl": "Suki, sarong tusok nguna!",
             "en": "Friend, one stick first!",
             "fil": "Suki, isang tusok muna!"
           },
@@ -13855,7 +13855,7 @@
             "fil": "Kendi! Kendi kayo diyan!"
           },
           {
-            "bcl": "Magkendi muna, suki!",
+            "bcl": "Magkendi nguna, suki!",
             "en": "Have a candy first, friend!",
             "fil": "Magkendi muna, suki!"
           }
@@ -13973,7 +13973,7 @@
       "speakers": [0],
       "lines": [
         {
-          "bcl": "Tapos na an uran. Bili na!",
+          "bcl": "Tapos na an uran. Bakal na!",
           "en": "The rain has stopped. Come buy!",
           "fil": "Tapos na ang ulan. Bili na!"
         }
@@ -14012,7 +14012,7 @@
       "speakers": [0],
       "lines": [
         {
-          "bcl": "Hay, kainit! Bili na, suki!",
+          "bcl": "Hay, kainit! Bakal na, suki!",
           "en": "Whew, so hot! Come buy, my regular!",
           "fil": "Hay, ang init! Bili na, suki!"
         }
@@ -14051,9 +14051,9 @@
       "speakers": [0],
       "lines": [
         {
-          "bcl": "Bili na, suki!",
-          "en": "Come buy, my regular!",
-          "fil": "Bili na, suki!"
+          "bcl": "Bakal na kamo, suki!",
+          "en": "Come and buy, my regulars!",
+          "fil": "Bili na kayo, suki!"
         }
       ],
       "also": [
@@ -14483,7 +14483,7 @@
       "also": [
         [
           {
-            "bcl": "Balut! Dai na hilingon, kakanon na!",
+            "bcl": "Balut! Dai na paghilingon, kakanon na!",
             "en": "Balut! Don't look, just eat!",
             "fil": "Balut! Huwag nang tingnan, kainin na!"
           }
@@ -15126,7 +15126,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Kwek-kwek! May suka, may sili!",
+          "bcl": "Kwek-kwek! May suka, may lada!",
           "en": "Battered quail eggs! With vinegar and chili!",
           "fil": "Kwek-kwek! May suka, may sili!"
         }
@@ -15423,7 +15423,7 @@
       "kind": "talk",
       "lines": [
         {
-          "bcl": "Dai magturog! Kendi muna!",
+          "bcl": "Dai magturog! Kendi nguna!",
           "en": "Don't fall asleep! Candy first!",
           "fil": "Huwag matulog! Kendi muna!"
         }
@@ -15559,7 +15559,7 @@
             "fil": "Ang init! Sorbetes na tayo!"
           },
           {
-            "bcl": "Magpalipot muna! Sorbetes!",
+            "bcl": "Magpalipot nguna! Sorbetes!",
             "en": "Cool down first! Ice cream!",
             "fil": "Magpalamig muna! Sorbetes!"
           }
@@ -15661,7 +15661,7 @@
       "also": [
         [
           {
-            "bcl": "Kainit! Magmenta muna!",
+            "bcl": "Kainit! Magmenta nguna!",
             "en": "So hot! Have a mint!",
             "fil": "Ang init! Magmenta muna!"
           }
@@ -15763,7 +15763,7 @@
       "also": [
         [
           {
-            "bcl": "Nag-uuran... bote sana muna!",
+            "bcl": "Nag-uuran... bote sana nguna!",
             "en": "It's raining... just bottles for now!",
             "fil": "Umuulan... bote lang muna!"
           }
@@ -15797,7 +15797,7 @@
       "also": [
         [
           {
-            "bcl": "Mantang nag-uuran, bakal muna!",
+            "bcl": "Mantang nag-uuran, bakal nguna!",
             "en": "While it's raining, buy something!",
             "fil": "Habang umuulan, bili muna!"
           }
@@ -15999,7 +15999,7 @@
       "also": [
         [
           {
-            "bcl": "Hiling muna, bakal pagkatapos!",
+            "bcl": "Hiling nguna, dangan bakal!",
             "en": "Look first, buy after!",
             "fil": "Tingin muna, bili pagkatapos!"
           }
