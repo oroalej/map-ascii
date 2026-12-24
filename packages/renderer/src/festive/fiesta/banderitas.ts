@@ -20,6 +20,7 @@ const ROOM = [1.9, 3.4] as const;
 const THREE = 2.8;
 /** Every so many rows of a street there is an arch of lamps. */
 const ARCH = 14;
+const isArch = (k: number) => k % ARCH === ARCH >> 1;
 /** A gust: how fast it goes, m/s, how far, m, how long it lasts at a place, and its confetti, s. */
 const GUST = { fast: 26, far: 240, lasts: 2.4, falls: 4.2 } as const;
 const SCRAPS = "*'`,.";
@@ -93,7 +94,7 @@ export class Banderitas {
         const down = (row.apart * Math.abs(dx)) / long / stage.tall / ROOM[0],
           across = (row.apart * Math.abs(dy)) / long / stage.wide / ROOM[1];
         every = Math.ceil(1 / Math.max(down, across, 0.02));
-        const arch = row.k % ARCH === ARCH >> 1;
+        const arch = isArch(row.k);
         if (arch) arches.push([a, b]);
         if (arch || row.k % every) continue;
       }
@@ -157,6 +158,10 @@ export class Banderitas {
   sounds({ time }: FestiveFrame): FestiveSound[] {
     return this.gusts.map(({ at: [lng, lat], from, own }) => ({ of: 'flags', id: own, age: time - from, lng, lat })); // prettier-ignore
   }
+  /** Whether an arch of lamps is on the screen. */
+  seen({ bounds: [west, south, east, north], fixtures, season }: FestiveFrame) {
+    return !!season?.bunting && rowsIn(fixtures).some(({ apart, k, middle: [lng, lat] }) => apart > 0 && isArch(k) && lng >= west && lng <= east && lat >= south && lat <= north); // prettier-ignore
+  }
   clear() {
     this.gusts = [];
   }
@@ -180,7 +185,7 @@ function hang(
   const lean = leanOf(dx, dy);
   const [wx, wy] = wind.dir;
   const flat = Math.abs(wx) > Math.abs(wy) ? (wx > 0 ? '>' : '<') : wy > 0 ? 'V' : '^';
-  const strong = clamp(0.25 + 0.6 * wind.strength + gust, 0, 1.4);
+  const strong = clamp(0.55 + 0.6 * wind.strength + gust, 0, 1.4);
   const which = Math.abs(Math.round(own));
   const odd = which % each;
   const row = inks[which % inks.length]!;

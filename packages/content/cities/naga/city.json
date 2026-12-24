@@ -1768,6 +1768,154 @@
           "radius_m": 400,
           "per_tile": 24
         },
+        "shows": [
+          {
+            "id": "plaza-musiko",
+            "kind": "band",
+            "label": "Fiesta brass band (simulated)",
+            "path": [
+              [123.1849694, 13.6242111],
+              [123.1853984, 13.6241982],
+              [123.1853144, 13.6238629],
+              [123.1852923, 13.6238328],
+              [123.1848589, 13.6239231],
+              [123.1849694, 13.6242111]
+            ],
+            "hours": [390, 690],
+            "count": 19,
+            "sources": [
+              {
+                "title": "Views from the Pampang: Musicus, the sound of our fiestas (2014)",
+                "url": "https://viewsfromthepampang.blogspot.com/2014/02/362-musicus-sound-of-our-fiestas.html",
+                "note": "Describes town bands that march through the streets from dawn on the nine days before a Philippine town's feast. It is about Pampanga: this band, its hours and its way round Plaza Quezon are illustrative."
+              },
+              {
+                "title": "The Philippine Star: Peñafrancia 2015 schedule of events (2015-09-14)",
+                "url": "https://www.philstar.com/lifestyle/travel-and-tourism/2015/09/14/1500071/peafrancia-2015-schedule-events",
+                "note": "Lists a band and majorette competition among the feast's civic events in Naga."
+              }
+            ]
+          },
+          {
+            "id": "voyadores-dancers",
+            "kind": "dance",
+            "label": "Voyadores Festival dancers (simulated)",
+            "path": [[123.1850933, 13.6239171]],
+            "hours": [840, 1065],
+            "days": [-8, -7, -6, -5, -4, -3],
+            "count": 36,
+            "sources": [
+              {
+                "title": "Naga City Tourism: Peñafrancia Fiesta Major Civic and Religious Events Schedule for 2026",
+                "url": "https://tourism.naga.gov.ph/penafrancia-fiesta-major-civic-and-religious-events-schedule-for-2026/",
+                "note": "Lists the Voyadores street and pilgrims dance competition at 2 PM on September 17, 2026, the Thursday before the feast, from the Cathedral to Plaza Quezon."
+              },
+              {
+                "title": "Bicol Mail: Naga prepares for vibrant Voyadores Festival (2024)",
+                "url": "https://www.bicolmail.net/single-post/naga-prepares-for-vibrant-voyadores-festival",
+                "note": "Reports eleven contingents and their rehearsals at Plaza Quezon before the festival. The rehearsals' days and hours, the number of dancers and their figures are illustrative."
+              },
+              {
+                "title": "Globe: Peñafrancia Festival travel guide",
+                "url": "https://www.globe.com.ph/go/travel-food/article/penafrancia-festival",
+                "note": "A photo caption describes dancers in bright yellow and gold costumes; the red and blue are illustrative."
+              }
+            ]
+          },
+          {
+            "id": "plaza-concert",
+            "kind": "concert",
+            "label": "Evening show at Plaza Quezon (simulated)",
+            "path": [
+              [123.1851242, 13.6239919],
+              [123.1850092, 13.6235577]
+            ],
+            "hours": [1110, 1350],
+            "count": 400,
+            "grounds": [
+              [
+                [123.1848633, 13.6239575],
+                [123.1853763, 13.6239575],
+                [123.1853321, 13.6238586],
+                [123.185279, 13.6237683],
+                [123.1848191, 13.6238887],
+                [123.1848633, 13.6239575]
+              ],
+              [
+                [123.184797, 13.6237554],
+                [123.1851685, 13.6236738],
+                [123.1850977, 13.6234717],
+                [123.1847129, 13.6235663],
+                [123.184797, 13.6237554]
+              ]
+            ],
+            "sources": [
+              {
+                "title": "The Philippine Star: a fans' day at the Peñafrancia fiesta (2013-09-28)",
+                "url": "https://philstar.com/entertainment/2013/09/28/1238947/marian-breaks-record-peafrancia-fest-fans-day",
+                "note": "Reports an evening show at Plaza Quezon whose public also filled the park beside it. Nobody who took part is depicted; the stage, its lights and a show on every evening are illustrative."
+              },
+              {
+                "title": "The Philippine Star: a talent contest's regional finals in Naga City (2014-09-20)",
+                "url": "https://www.philstar.com/entertainment/2014/09/20/1370951/bet-ng-bayan-regional-finals-naga-city",
+                "note": "Lists another show at Plaza Quezon at 6 PM during the feast of 2014."
+              }
+            ]
+          },
+          {
+            "id": "novena-procession",
+            "kind": "vigil",
+            "label": "Novena procession in the Cathedral patio (simulated)",
+            "path": [
+              [123.18725, 13.627563],
+              [123.186928, 13.62778],
+              [123.186603, 13.627986],
+              [123.18672, 13.628185],
+              [123.18727, 13.627858],
+              [123.18731, 13.62767],
+              [123.18725, 13.627563]
+            ],
+            "hours": [1080, 1215],
+            "count": 110,
+            "sources": [
+              {
+                "title": "City Government of Naga: Marian procession and healing liturgy",
+                "url": "https://www2.naga.gov.ph/tribe-events/marian-procession-and-healing-liturgy",
+                "note": "Every evening of the novenary the image is carried in procession within the Cathedral patio, before the healing liturgy. The hour, the way round the patio and the number of people are illustrative."
+              }
+            ]
+          },
+          {
+            "id": "dawn-procession",
+            "kind": "vigil",
+            "label": "Dawn penitential procession (simulated)",
+            "path": [
+              [123.187388, 13.627644],
+              [123.187034, 13.627036],
+              [123.186854, 13.626685],
+              [123.186646, 13.62627],
+              [123.186335, 13.625692],
+              [123.185923, 13.62488],
+              [123.185378, 13.625297],
+              [123.185378, 13.625753],
+              [123.185679, 13.626139],
+              [123.186064, 13.626655],
+              [123.186562, 13.627339],
+              [123.187034, 13.627036],
+              [123.187388, 13.627644]
+            ],
+            "hours": [210, 330],
+            "days": [-3, -2, -1],
+            "count": 180,
+            "sources": [
+              {
+                "title": "City Government of Naga: Dawn penitential procession",
+                "url": "https://www2.naga.gov.ph/tribe-events/dawn-penitential-procession",
+                "note": "On the last three days of the novenary, Thursday to Saturday at 3:30 AM, women carry the image from the Cathedral along major streets. The streets shown and the number of people are illustrative."
+              }
+            ]
+          }
+        ],
         "sources": [
           {
             "title": "Project owner: seasonal emoji moods",
