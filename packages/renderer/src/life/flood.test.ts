@@ -10,8 +10,8 @@ import {
   floodUniforms,
   lowAt,
   lowlandsOf,
-  soakSince,
   stepSoak,
+  stoodAt,
   type Flood,
 } from './flood';
 import { SKY, skyAnchor, skyGrid, type Meters } from './sky';
@@ -38,13 +38,6 @@ describe('how much rain the ground holds', () => {
     expect(floodLevel(soak)).toBeCloseTo(0);
     expect(stepSoak(soak, 0, 1e6)).toBe(0);
   });
-  it('knows from the last rain how a map that is opened has to be', () => {
-    expect(floodLevel(soakSince(() => 0))).toBe(0);
-    expect(floodLevel(soakSince(() => 1))).toBe(1);
-    // It rained for five minutes, until a minute ago.
-    const soak = soakSince((ago) => (ago > 60 && ago <= 360 ? 1 : 0));
-    expect(floodLevel(soak)).toBeCloseTo(floodLevel(stepSoak(300, 0, 60)), 1);
-  });
 });
 
 describe('where the water stands', () => {
@@ -66,6 +59,14 @@ describe('where the water stands', () => {
         if (deep > 0) expect(floodAt(at, level, [])).toBe(deep);
         else expect(floodAt(at, level, [])).toBeLessThanOrEqual(0);
       }
+  });
+  it('knows of a place that is dry again how deep the water stood there', () => {
+    for (const at of places.slice(0, 500)) {
+      const deep = floodAt(at, 0.7, []);
+      if (deep > 0 && deep < FLOOD.deepest) expect(stoodAt(at, 0.7, [])).toBeCloseTo(deep, 9);
+      else if (deep > 0) expect(stoodAt(at, 0.7, [])).toBeGreaterThanOrEqual(deep);
+      else expect(stoodAt(at, 0.7, [])).toBeLessThanOrEqual(0);
+    }
   });
   it('stands wider in the lowlands that the pack knows of', () => {
     const lands = [{ at: [0, 0] as Meters, radius: 6000 }];
@@ -132,5 +133,19 @@ describe('what the shaders are told', () => {
     const { u_lowlands, u_lowlandCount } = floodUniforms(view);
     expect(u_lowlandCount).toBe(1);
     expect(u_lowlands).toHaveLength(floodUniforms(undefined).u_lowlands.length);
+  });
+  it('is of the mud as soon as there is some, and for longer than there is water', () => {
+    const { lowlands } = view;
+    const mire = { peak: 0.8, age: 30 };
+    expect(floodUniforms({ level: 0.8, lowlands, mire: { peak: 0.8, age: 0 } }).u_mire).toEqual([
+      0, 0,
+    ]);
+    expect(floodUniforms({ level: 0.6, lowlands, mire }).u_mire).toEqual([0.8, 30]);
+    expect(floodUniforms({ level: 0, lowlands, mire })).toMatchObject({
+      u_flood: 0,
+      u_mire: [0.8, 30],
+      u_lowlandCount: 1,
+    });
+    expect(floodUniforms({ level: 0, lowlands })).toBe(floodUniforms(undefined));
   });
 });

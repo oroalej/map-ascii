@@ -25,8 +25,9 @@ import { metersPerCssPx, type GridPlacement } from './grid';
 import { showerOver, type Cloudburst } from './life/cloudburst';
 import { CellBit, STREETLIGHT } from './life/config';
 import type { StreetFixture } from './life/fixtures';
-import { FLOOD, floodAt, type FloodView } from './life/flood';
+import { FLOOD, floodAt, stoodAt, type FloodView } from './life/flood';
 import { LampState } from './life/lights';
+import { mireAt, type Mire } from './life/mire';
 import { fogFrom, LOW, LOW_RING, mistAt } from './life/mist';
 import { driesAt, weedsDry } from './life/patches';
 import type { LngLatBounds } from './life/procession';
@@ -70,6 +71,7 @@ export type Seen =
   | 'fish'
   | 'puddles'
   | 'flood'
+  | 'mud'
   | 'fireflies'
   | 'frogs'
   | Known
@@ -484,20 +486,50 @@ const unflooded = new WeakMap<ClassRead, number>();
 function floodShows({ read, flood }: LookFrame, meters: number, far: boolean): boolean {
   if (!flood || !read.ground || flood.level <= (unflooded.get(read) ?? 0)) return false;
   const largeOnly = far && leastRank(meters) === RoadRank.mid;
+  const shows = someGround(read, (at, cls, open) => {
+    const drives = largeOnly ? large.includes(cls) : street(cls);
+    if (!drives && (far || !open())) return false;
+    const least = far ? UNDER.line : UNDER.covers + (drives ? 0 : FLOOD.kerb);
+    return floodAt(at, flood.level, flood.lowlands) > least;
+  });
+  if (!shows) unflooded.set(read, flood.level);
+  return shows;
+}
+/** From how much mud on there is enough in a street to be told; and when a view was last seen without any. */
+const MUDDY = 0.3;
+const clean = new WeakMap<ClassRead, Mire & { level: number }>();
+/** Whether the water has left mud in the streets (life/mire.ts). */
+function mudShows({ read, flood }: LookFrame): boolean {
+  const mire = flood?.mire;
+  if (!mire || mire.peak <= flood.level) return false;
+  const none = clean.get(read);
+  // More of it comes out only as the water goes down.
+  if (none?.peak === mire.peak && none.level === flood.level && none.age <= mire.age) return false;
+  const shows = someGround(
+    read,
+    (at, cls) =>
+      street(cls) &&
+      mireAt(stoodAt(at, mire.peak, flood.lowlands), mire) > MUDDY &&
+      floodAt(at, flood.level, flood.lowlands) <= 0,
+  );
+  if (!shows) clean.set(read, { ...mire, level: flood.level });
+  return shows;
+}
+/** Whether something is so somewhere in the view, looked for every few meters. */
+function someGround(
+  read: ClassRead,
+  is: (at: Meters, cls: number, open: () => boolean) => boolean,
+): boolean {
+  if (!read.ground) return false;
   const { meterOrigin: from, meterStep: step } = read.ground;
   const [across, down] = [read.width, read.height].map((size, i) =>
     Math.max(1, Math.round(Math.max(FLOODED.apart / Math.abs(step[i]!), size / FLOODED.most))),
   ) as [number, number];
   for (let row = read.top; row < read.top + read.height; row += down)
     for (let col = read.left; col < read.left + read.width; col += across) {
-      const cls = classAt(read, col, row)!;
-      const drives = largeOnly ? large.includes(cls) : street(cls);
-      if (!drives && (far || !groundOf(floodable, read, col, row))) continue;
       const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
-      const least = far ? UNDER.line : UNDER.covers + (drives ? 0 : FLOOD.kerb);
-      if (floodAt(at, flood.level, flood.lowlands) > least) return true;
+      if (is(at, classAt(read, col, row)!, () => groundOf(floodable, read, col, row))) return true;
     }
-  unflooded.set(read, flood.level);
   return false;
 }
 
@@ -675,6 +707,7 @@ export function lookAround(frame: LookFrame): InView {
   if (floodShows(frame, meters, false)) seen.add('flood');
   // Nobody tells a puddle from what stands all round it.
   else if (puddlesShow(frame, meters)) seen.add('puddles');
+  if (mudShows(frame)) seen.add('mud');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
   return { seen: [...seen], installations: installationsShown(frame, meters), ...blooms };

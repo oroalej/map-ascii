@@ -8,6 +8,7 @@
  */
 import { MAX_LOWLANDS, utilitySeed, type FloodsConfig } from '@atlas/shared';
 import { project } from '../camera';
+import type { Mire } from './mire';
 import { PUDDLES } from './puddles';
 import { ramp, SKY, skyGrid, skyNoise, type Meters, type skyAnchor } from './sky';
 
@@ -62,16 +63,6 @@ export function stepSoak(was: number, pour: number, dt: number): number {
 }
 /** How high the water stands with so much rain in the ground, 0 (nowhere) to 1. */
 export const floodLevel = (soak: number): number => ramp(soak, FLOOD.from, FLOOD.full);
-/** How long ago the rain no longer matters, and how finely it is told until then, s. */
-const PAST = { from: 24 * 60, step: 5 } as const;
-/** What a map that has just been opened starts with, where it poured as hard as `pourAt` so many seconds ago. */
-export function soakSince(pourAt: (ago: number) => number): number {
-  let soak = 0;
-  for (let ago = PAST.from; ago > 0; ago -= PAST.step)
-    soak = stepSoak(soak, pourAt(ago), PAST.step);
-  return soak;
-}
-
 /** Low ground that the pack knows of: its middle, m east and south of the sky's anchor, and how far it reaches. */
 export type Lowland = { at: Meters; radius: number };
 type Anchor = ReturnType<typeof skyAnchor>;
@@ -115,6 +106,9 @@ const shoreAt = (level: number) => FLOOD.first + (FLOOD.last - FLOOD.first) * le
 /** How deep the water stands on a street that lies so low, m; dry from 0 down. */
 export const depthAt = (low: number, level: number): number =>
   level <= 0 ? -1 : Math.min(FLOOD.deepest, (low - shoreAt(level)) * FLOOD.depth);
+/** How deep it did where the water once stood at a level above none, m, however deep that was. */
+export const stoodAt = (at: Meters, peak: number, lowlands: readonly Lowland[]): number =>
+  (lowAt(at, lowlands, peak) - shoreAt(peak)) * FLOOD.depth;
 export const floodAt = (at: Meters, level: number, lowlands: readonly Lowland[]): number =>
   level <= 0 ? -1 : depthAt(lowAt(at, lowlands, level), level);
 /** How deep the water stands on the street at a place on the map, m; dry from 0 down. */
@@ -124,8 +118,11 @@ export function floodOverMap(flood: Flood | undefined): (lng: number, lat: numbe
   return (lng, lat) => floodAt(metersFrom(anchor, lng, lat), level, lowlands);
 }
 
-/** The water as the shaders are told of it: in the wrapped meters that `skyGrid` counts the view's cells in. */
-export type FloodView = { level: number; lowlands: readonly Lowland[] };
+/**
+ * The water as the shaders are told of it, in the wrapped meters that `skyGrid` counts the view's
+ * cells in; and the mud it left, if it stood higher lately (life/mire.ts).
+ */
+export type FloodView = { level: number; lowlands: readonly Lowland[]; mire?: Mire | undefined };
 /** `world` is the grid's (`GridPlacement`), and `cells` how many columns and rows of it are drawn. */
 export function floodInView(
   { level, anchor, lowlands }: Flood,
@@ -151,32 +148,44 @@ export function floodInView(
 }
 
 const NO_LOWLANDS = Array<number>(3 * MAX_LOWLANDS).fill(0);
-const DRY = { u_flood: 0, u_lowlandCount: 0, u_lowlands: NO_LOWLANDS };
+const NO_MIRE = [0, 0];
+const DRY = { u_flood: 0, u_mire: NO_MIRE, u_lowlandCount: 0, u_lowlands: NO_LOWLANDS };
 /** What `floodGlsl` asks for. */
 export function floodUniforms(flood: FloodView | undefined) {
-  if (!flood || flood.level <= 0) return DRY;
+  // As long as the water stands at its highest there is no mud to be seen.
+  const mire = flood?.mire && flood.mire.peak > flood.level ? flood.mire : undefined;
+  if (!flood || (flood.level <= 0 && !mire)) return DRY;
   const u_lowlands = [...NO_LOWLANDS];
   flood.lowlands.forEach(({ at, radius }, i) => u_lowlands.splice(i * 3, 3, ...at, radius));
-  return { u_flood: flood.level, u_lowlandCount: flood.lowlands.length, u_lowlands };
+  return {
+    u_flood: flood.level,
+    u_mire: mire ? [mire.peak, mire.age] : NO_MIRE,
+    u_lowlandCount: flood.lowlands.length,
+    u_lowlands,
+  };
 }
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 /** Needs `skyNoiseGlsl` before it. */
 export const floodGlsl = /* glsl */ `
 uniform float u_flood;         // 0-1: how high the water stands in the low places
+uniform vec2 u_mire;           // 0-1: how high it stood lately, if that was higher, and for how long it has been falling, s
 uniform int u_lowlandCount;
 uniform vec3 u_lowlands[${MAX_LOWLANDS}];  // the low ground in view: its middle and how far it reaches, m
-// How deep the water stands on a street here, m, and dry from 0 down; beside the streets the ground
-// is ${float(FLOOD.kerb)} m higher.
-float floodAt(vec2 meters) {
-  if (u_flood <= 0.0) return -1.0;
+// How low a place is that is just at the edge of the water at this level.
+float shoreAt(float level) { return mix(${float(FLOOD.first)}, ${float(FLOOD.last)}, level); }
+// How deep the water stands on a street here, m, dry from 0 down; and in y how deep it did at its
+// highest, however deep that was. Beside the streets the ground is ${float(FLOOD.kerb)} m higher.
+vec2 floodAt(vec2 meters) {
+  float most = max(u_flood, u_mire.x);
+  if (most <= 0.0) return vec2(-1.0);
   float low = 0.0;
   for (int i = 0; i < u_lowlandCount; i++)
     low = max(low, clamp(2.0 - 2.0 * distance(meters, u_lowlands[i].xy) / u_lowlands[i].z, 0.0, 1.0));
-  low = ${float(FLOOD.lowland)} * low + ${float(FLOOD.share)} * skyNoise(meters, ${FLOOD.lows}, ${FLOOD.low}u) - mix(${float(FLOOD.first)}, ${float(FLOOD.last)}, u_flood);
+  low = ${float(FLOOD.lowland)} * low + ${float(FLOOD.share)} * skyNoise(meters, ${FLOOD.lows}, ${FLOOD.low}u);
   // Where even the lowest hollow would be dry, that is enough to know.
-  if (low <= ${float(FLOOD.share - 1)}) return -1.0;
+  if (low - shoreAt(most) <= ${float(FLOOD.share - 1)}) return vec2(-1.0);
   low += ${float(FLOOD.bay)} * skyNoise(meters, ${FLOOD.bays}, ${FLOOD.inlet}u) + ${float(+(1 - FLOOD.share - FLOOD.bay).toFixed(4))} * skyNoise(meters, ${PUDDLES.hollows}, ${PUDDLES.hollow}u);
-  return min(${float(FLOOD.deepest)}, low * ${float(FLOOD.depth)});
+  return vec2(u_flood <= 0.0 ? -1.0 : min(${float(FLOOD.deepest)}, (low - shoreAt(u_flood)) * ${float(FLOOD.depth)}), (low - shoreAt(most)) * ${float(FLOOD.depth)});
 }
 `;

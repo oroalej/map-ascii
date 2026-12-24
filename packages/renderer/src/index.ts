@@ -3260,7 +3260,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           report: reportOutage,
           crackled: ([lng, lat]) => emit('interact', { kind: 'sparks', lng, lat }),
         });
-        sights = new storm.Sights();
+        sights = new storm.Sights([new storm.Whirls(), new storm.Rafts()]);
         drawDirty = true;
       },
       // It rains, and no more than that.
@@ -3321,11 +3321,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     });
   };
   /** The water that shows: on a tier without the streets' drawings nobody wades either. */
-  const flooding = () =>
-    knobs.surfaces && (programs?.roads || isFar(camera)) ? waters?.flood : undefined;
+  const watersHere = () =>
+    knobs.surfaces && (programs?.roads || isFar(camera)) ? waters : undefined;
+  const flooding = () => watersHere()?.flood;
+  /** Also of the mud that it leaves. */
   const floodHere = () =>
-    flooding() && placement?.world && targets
-      ? waters!.view(placement.world, [targets.cols, targets.rows])
+    placement?.world && targets
+      ? watersHere()?.view(placement.world, [targets.cols, targets.rows])
       : undefined;
   /** The rice fields, for a city that has them (fields/). */
   let fields: Fields | undefined;
