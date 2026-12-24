@@ -5,6 +5,7 @@
  * the traffic is up to life/service-vehicles.ts, and how people get about to life/outings.ts.
  */
 import { lngLatToTile, tileToLngLat, type RuntimeStreetWorks } from '@atlas/shared';
+import { PARKED } from './config';
 import type { Point } from './occupancy';
 import type { Call, Outing, OutingState, Outings } from './outings';
 import { drawSeedOf, hashString, sample } from './random';
@@ -56,6 +57,8 @@ export const ROUND = {
   /** How long it takes to put a bag down, and to throw it in after that, s. */
   puts: 1.1,
   throws: [1.6, 3],
+  /** Below this zoom nobody sees one. */
+  sacks: 17.5,
   /** Standing no further than this from where they were told to come, m, it stands so long at least
    * and at most, s, and then so long at most for its crew to get in. */
   off: 4.5,
@@ -398,8 +401,12 @@ export class GarbageRound {
     if (!stop.stood) {
       // It had to stop somewhere else: nobody takes their bags that far.
       this.round!.been.push(spot.at);
-      const across = body.hx * spot.hx + body.hy * spot.hy <= 0;
-      if (run.life !== spot.life || across || dist(body, spot) > ROUND.off)
+      const across = body.hx * spot.hx + body.hy * spot.hy <= 0,
+        [dx, dy] = [body.x - spot.x, body.y - spot.y];
+      // Where cars are parked along the street it stands beside those.
+      const along = Math.abs(dx * spot.hx + dy * spot.hy),
+        beside = Math.abs(dy * spot.hx - dx * spot.hy) - PARKED.strip;
+      if (run.life !== spot.life || across || Math.max(along, beside) > ROUND.off)
         return this.release(run);
       stop.stood = true;
     }
@@ -510,13 +517,15 @@ export class GarbageRound {
     for (const mate of stop.crew) this.world.outings.recall(mate);
   }
 
-  /** The bags that lie by the truck; everyone else is there like anyone in the street. */
-  show(admitted: VisibleAgent[], maxAgents: number) {
+  /**
+   * The bags that lie by the truck, once they are large enough to be drawn; everyone else is there
+   * like anyone in the street.
+   */
+  show(admitted: VisibleAgent[], zoom: number) {
     const { stop } = this;
-    if (!stop) return;
+    if (!stop || zoom < ROUND.sacks) return;
     const { tile, perMeter } = stop.spot.life;
     for (const { at, seed } of stop.sacks) {
-      if (admitted.length >= maxAgents) return;
       const [lng, lat] = tileToLngLat(tile, { x: at.x * perMeter, y: at.y * perMeter });
       admitted.push({
         ...{ kind: 'person', lng, lat, ahead: [lng, lat], flap: 0, prop: 'works' },

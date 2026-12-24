@@ -489,12 +489,7 @@ export class RoadRepair {
     this.world.narrows.set(OWNER, narrows);
   }
 
-  show(
-    admitted: VisibleAgent[],
-    zoom: number,
-    bounds: LngLatBounds | undefined,
-    maxAgents: number,
-  ) {
+  show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
     const { world, plans, crews, hour, progress } = this;
     if (zoom < REPAIR.shown || (!plans.size && !crews.size)) return;
     const loaded = new Set(world.tiles.values());
@@ -507,12 +502,9 @@ export class RoadRepair {
         lng > west - margin && lng < east + margin && lat > south - margin && lat < north + margin
       );
     };
-    const add = (agent: VisibleAgent) => {
-      if (admitted.length < maxAgents) admitted.push(agent);
-    };
     const patch = (crew: Crew, ago: number) => {
       const left = 1 - Math.max(0, hour + 24 * ago - this.config.hours.to) / REPAIR.patch;
-      if (left > 0 && inView(crew)) add(crew.patch(left));
+      if (left > 0 && inView(crew)) admitted.push(crew.patch(left));
     };
     for (const { crew, patches, day } of plans.values()) {
       // Yesterday's plan still tells where all of them are.
@@ -524,7 +516,7 @@ export class RoadRepair {
     for (const [id, crew] of crews) {
       const state = world.narrows.get(id);
       if (!state?.placed || !inView(crew)) continue;
-      for (const agent of crew.agents(progress ?? DONE, state.turn, this.time, zoom)) add(agent);
+      admitted.push(...crew.agents(progress ?? DONE, state.turn, this.time, zoom));
     }
   }
 

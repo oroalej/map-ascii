@@ -130,18 +130,21 @@ describe('one that is sent to a place', () => {
     expect(heads).toEqual([1, -1, 1]);
   });
 
-  it('gets to a curb behind it on its own street, and to one past a bend, told only once', () => {
+  const order = (stops: Parameters<typeof round>[1]) => {
+    const told = round('a', stops),
+      asks: number[] = [];
+    const next: typeof told.next = (run) => (run.mover.v && asks.push(run.made), told.next(run));
+    return { asks, ...told, next };
+  };
+  it.each([
+    ['behind it', 225],
+    ['too near ahead of it', 270],
+  ])('gets to a curb %s on its own street round the block, told only once', (_, x) => {
     const t = town(),
       left: number[] = [];
-    const order = (stops: Parameters<typeof round>[1]) => {
-      const told = round('a', stops),
-        asks: number[] = [];
-      const next: typeof told.next = (run) => (run.mover.v && asks.push(run.made), told.next(run));
-      return { asks, ...told, next };
-    };
     const back = order([
-      { at: at([260, 304]), seconds: 1 },
-      { at: at([225, 304]), seconds: 1, within: 8 },
+      { at: at([250, 304]), seconds: 1 },
+      { at: at([x, 304]), seconds: 1, within: 8 },
     ]);
     const run = t.world.service.send(back);
     t.until(() => run.made === 1 && !!run.stop, 200, 0.1);
@@ -154,9 +157,11 @@ describe('one that is sent to a place', () => {
     // Round the block, and all that is still before it.
     expect(Math.max(...left)).toBeGreaterThan(300);
     expect(Math.min(...left)).toBeGreaterThan(-1);
-    expect(Math.abs(t.where(run)!.x - 225)).toBeLessThan(8);
+    expect(Math.abs(t.where(run)!.x - x)).toBeLessThan(8);
     expect(back.asks.filter((made) => made === 1).length).toBeLessThan(2);
+  });
 
+  it('gets to a curb past a bend, told only once', () => {
     const bend: Streets = [{ id: 'bend', points: [[300, 60], [300, 300], [540, 300]] }]; // prettier-ignore
     const bent = town(bend, [180, 180, 480, 420]);
     const past = order([{ at: at([327, 304]), seconds: 1, within: 6, heading: [1, 0] }]);

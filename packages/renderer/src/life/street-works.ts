@@ -1,7 +1,8 @@
 /**
  * What the city itself does on its streets (SPEC.md §4 "Street works"): the garbage round, road
  * repairs, and new buildings beside them. Only where the city's pack has them, and only in today's
- * city; without them nothing here runs, and nobody's day is any different.
+ * city, the last stop of the timeline; without them nothing here runs, and nobody's day is any
+ * different.
  */
 import type { RuntimeStreetWorks } from '@atlas/shared';
 import type { LifeViewContext } from './births';
@@ -66,16 +67,18 @@ export class StreetWorks {
   fenced(life: TileLife, at: Point): boolean {
     return !!this.construction?.covers(life, at);
   }
-  /** Adds whoever and whatever is to be seen of them. */
-  show(
-    admitted: VisibleAgent[],
-    zoom: number,
-    bounds: LngLatBounds | undefined,
-    maxAgents: number,
-  ) {
-    this.round?.show(admitted, maxAgents);
-    this.repairs?.show(admitted, zoom, bounds, maxAgents);
-    this.construction?.show(admitted, zoom, bounds, maxAgents);
+  /** Whether a way in a tile, in its units, comes nearer than `room`, m, to what is fenced off so. */
+  crossed(life: TileLife, from: Point, to: Point, room: number): boolean {
+    return !!this.construction?.crossed(life, from, to, room);
+  }
+  /**
+   * Adds whoever and whatever is to be seen of them. They are few, and all are shown however many
+   * others there are: the traffic goes round them in any case.
+   */
+  show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
+    this.round?.show(admitted, zoom);
+    this.repairs?.show(admitted, zoom, bounds);
+    this.construction?.show(admitted, zoom, bounds);
   }
   clear() {
     this.round?.clear();

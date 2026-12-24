@@ -1181,6 +1181,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // Where the farmland is: palay dries beside it, and fields/ divides it.
     !!options.climate?.crops?.rice,
     !!options.cityLife?.sounds?.roosters,
+    !!options.cityLife?.works?.construction,
   );
   const { source } = tileCache;
   if (options.climate?.rivers) source.setRivers();
@@ -1956,7 +1957,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               season: season?.id ?? null,
               date: emojiDate,
               folkloreDate,
-              ...(!inPast() && { today: folkloreDate.epochDay }),
+              ...(era === undefined && { today: folkloreDate.epochDay }),
               sunAltitude: emojiSunAltitude,
               windPreset: prevailing.strength,
               ...(stormsHere() && { storms: true as const }),

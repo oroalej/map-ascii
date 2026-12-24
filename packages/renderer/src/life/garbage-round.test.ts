@@ -38,8 +38,9 @@ function town(
   houses: readonly House[] = HOUSES,
   minutes = 480,
   view: Parameters<typeof serviceTown>[1] = VIEW,
+  width?: number,
 ) {
-  t = serviceTown(grid(60, 540, 120), view, undefined, houses);
+  t = serviceTown(grid(60, 540, 120, width), view, undefined, houses);
   t.env = { rain: 0, minutes, today: 20_000 };
   t.world.setWorks(COLLECTION);
   runs = [];
@@ -74,7 +75,8 @@ function town(
   });
 }
 const who = (kind: Outing['who']) => sent.filter(({ outing }) => outing.who === kind);
-const drawn = () => t.world.visible(19, activityLevels(1), at([300, 300]));
+const drawn = (zoom = 19, most?: number) =>
+  t.world.visible(zoom, activityLevels(1), at([300, 300]), undefined, undefined, 1, most);
 const where = ({ lng, lat }: VisibleAgent) => {
   const { x, y } = lngLatToTile(home, lng, lat);
   return { x: x / homePm, y: y / homePm };
@@ -106,6 +108,13 @@ describe('the garbage round', () => {
         if (run.standing === undefined) expect([!!run.loading, sacks.length]).toEqual([false, 0]);
         for (const sack of sacks) expect(dist(where(sack), rear())).toBeLessThan(3.2);
         if (sacks.length) expect(run.loading).toBe(true);
+        // They show from where they are drawn, however many others there are.
+        if (sacks.length && !most)
+          for (const [zoom, cap, many] of [
+            [ROUND.sacks - 0.01, 500, 0],
+            [ROUND.sacks, 0, sacks.length],
+          ] as const)
+            expect(drawn(zoom, cap).filter((a) => a.works)).toHaveLength(many);
         bags = Math.max(bags, agents.filter((a) => a.bag).length);
         most = Math.max(most, sacks.length);
       },
@@ -126,6 +135,14 @@ describe('the garbage round', () => {
       expect(how.state).toBe('over');
       expect(dist(how, outing.from)).toBeLessThan(0.5);
     }
+  });
+
+  it('serves them beside the cars that are parked along a wide street', () => {
+    town(HOUSES, 480, VIEW, 10);
+    t.until(() => runs[0]?.made === 3 || !!runs[0]?.over, 400, 0.1);
+    expect(runs[0]!.made).toBe(3);
+    const brought = who('neighbor').filter(({ how }) => how.stop && !how.bag);
+    expect(brought.length).toBeGreaterThan(2);
   });
 
   it('stands by the work: two at the back of the truck, who load once there is a bag', () => {
@@ -245,7 +262,10 @@ describe('the garbage round', () => {
       if (spot) far.push(spot);
       return spot && { ...spot, ahead: 0 };
     });
-    vi.spyOn(service, 'spotAhead').mockReturnValueOnce(undefined);
+    const ahead = service.spotAhead.bind(service);
+    vi.spyOn(service, 'spotAhead').mockImplementation((...asked) =>
+      far.length ? ahead(...asked) : undefined,
+    );
     const again = vi.spyOn(service, 'askAgain');
     t.until(() => again.mock.calls.length > 0, 200, 0.1);
     const { made } = runs[0]!;

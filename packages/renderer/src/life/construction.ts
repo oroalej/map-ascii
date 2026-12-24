@@ -15,7 +15,7 @@ import { JIB } from '../characters';
 import { complete } from './cooperate';
 import { buildsOn, lookForLand, siteOn, SITES, type BuildingSite } from './construction-sites';
 import { tileInView, type LifeViewContext } from './births';
-import type { Point } from './occupancy';
+import { bodiesOverlap, segmentBody, type Point } from './occupancy';
 import { Paint } from './vehicles';
 import { walkFlap, type PersonLook } from './people';
 import type { LngLatBounds } from './procession';
@@ -134,14 +134,16 @@ const JOBS: Record<BuildingStage, readonly StreetWork[]> = {
   sheets: ['hammer', 'lean'],
   done: [],
 };
+/** Beside the building, m along the street: from its front there it is round the corner. */
+const BESIDE = -11.6;
 /** And round it: where, and what they face there. */
 const YARD: readonly (readonly [at: Spot, faces: Spot, work?: StreetWork])[] = [
   [[-2.6, -8.4], [-1, -0.2], 'dig'],
   [[-0.4, -8.6], [-1, -1], 'lean'],
   [[5.9, -8.4], [-1, -0.6], 'dig'],
-  [[-11.6, 0], [-1, 0], 'lean'],
+  [[BESIDE, 0], [-1, 0], 'lean'],
   [
-    [-11.6, 3.5],
+    [BESIDE, 3.5],
     [-1, 0],
   ],
   [
@@ -165,6 +167,8 @@ type Hand = {
   been: number;
   walked: number;
   way?: Spot | undefined;
+  /** On the building's side of the corner. */
+  beside: boolean;
   /** Out of the rain, or gone home. */
   inside: boolean;
 };
@@ -207,6 +211,15 @@ class Site {
       Math.abs(dx * site.hx + dy * site.hy) < SITES.lot[0] / 2 + room &&
       Math.abs(dy * site.hx - dx * site.hy) < this.deep + room
     );
+  }
+
+  /** Whether a way in its tile, in the tile's units, comes nearer to the fence than `room`, m. */
+  crossed(from: Point, to: Point, room: number) {
+    const { x, y, hx, hy } = this.site,
+      [length, width] = SITES.lot.map((m) => m * this.life.perMeter) as [number, number];
+    const wide = 2 * room * this.life.perMeter;
+    const way = { ...segmentBody(from, to, wide), width: wide };
+    return bodiesOverlap({ x, y, hx, hy, length, width }, way, 0);
   }
 
   private own(ordinal: number, tag: number) {
@@ -261,9 +274,10 @@ class Site {
     this.holds = this.between(holds, this.lifts, 33);
   }
 
-  /** What someone does next, and where. */
-  private send(hand: Hand, i: number, { stage, amount }: BuildingProgress) {
-    const ordinal = hand.been++ * 16 + i;
+  /** What one of the hands does next, and where. */
+  private send(hands: readonly Hand[], i: number, { stage, amount }: BuildingProgress) {
+    const hand = hands[i]!,
+      ordinal = hand.been++ * 16 + i;
     hand.left = this.between(BUILDING.keeps, ordinal, 41);
     delete hand.work;
     if (hand.top) {
@@ -276,22 +290,27 @@ class Site {
       hand.faces = [Math.cos(turn), Math.sin(turn)];
       return;
     }
-    // Never two of them in one place.
-    const [at, faces, work] = YARD[(hand.been * 3 + i * 2) % YARD.length]!;
+    // Never two of them in one place: there are more places than hands.
+    const has = ([at]: (typeof YARD)[number]) =>
+      hands.some((other) => other !== hand && other.goal === at);
+    let next = hand.been * 3 + i * 2;
+    while (has(YARD[next % YARD.length]!)) next++;
+    const [at, faces, work] = YARD[next % YARD.length]!;
     Object.assign(hand, { goal: at, faces, work });
   }
   private comeIn(progress: BuildingProgress, works: boolean): Hand[] {
     const { top, yard } = BUILDING.crew;
     const many = [top, yard].map(([least, most], i) => Math.round(this.between([least, most], i, 51))); // prettier-ignore
-    return Array.from({ length: many[0]! + many[1]! }, (_, i) => {
-      const hand: Hand = {
-        ...{ top: i < many[0]!, at: [0, 0], goal: [0, 0], faces: [1, 0] },
-        ...{ left: 0, been: 0, walked: 0, inside: !works },
-      };
-      this.send(hand, i, progress);
+    const hands = Array.from({ length: many[0]! + many[1]! }, (_, i): Hand => ({
+      ...{ top: i < many[0]!, at: [0, 0], goal: [0, 0], faces: [1, 0] },
+      ...{ left: 0, been: 0, walked: 0, beside: false, inside: !works },
+    }));
+    for (const [i, hand] of hands.entries()) {
+      this.send(hands, i, progress);
       hand.at = works ? hand.goal : this.door(hand);
-      return hand;
-    });
+      hand.beside = hand.at[0] === BESIDE;
+    }
+    return hands;
   }
   /** The stairs down, or the door of the hut. */
   private door({ top }: Hand): Spot {
@@ -310,15 +329,22 @@ class Site {
       if (hand.inside && (hand.left -= dt) > 0) continue;
       const goal = works ? hand.goal : this.door(hand);
       hand.inside = false;
-      const [x, y] = [goal[0] - hand.at[0], goal[1] - hand.at[1]];
+      // Nobody walks through the building.
+      const turns = hand.beside !== (goal[0] === BESIDE),
+        to: Spot = turns ? [BESIDE, this.front - 1] : goal;
+      const [x, y] = [to[0] - hand.at[0], to[1] - hand.at[1]];
       const far = Math.hypot(x, y);
       if (far <= BUILDING.there) {
+        if (turns) {
+          hand.beside = !hand.beside;
+          continue;
+        }
         delete hand.way;
         if (!works) {
           hand.inside = true;
           // They don't all come back out at once.
           hand.left = this.between([1, 12], i, 46);
-        } else if ((hand.left -= dt) <= 0) this.send(hand, i, progress);
+        } else if ((hand.left -= dt) <= 0) this.send(this.hands, i, progress);
         continue;
       }
       const by = Math.min(far, BUILDING.walk * dt);
@@ -328,7 +354,7 @@ class Site {
     }
   }
 
-  /** What there is to see of it, from the ground up: people last, if there isn't room for all. */
+  /** What there is to see of it, from the ground up. */
   *agents(progress: BuildingProgress, zoom: number): Generator<VisibleAgent> {
     const { site } = this,
       { stage, amount, high } = progress;
@@ -425,16 +451,13 @@ export type ConstructionWorld = {
   owns(life: TileLife, p: { x: number; y: number }): boolean;
 };
 type Plan = { day: number; routes: readonly ProcessionRoute[]; at?: Site | undefined };
+const samePlace = (a: BuildingSite, b: BuildingSite) => a.id === b.id && a.x === b.x && a.y === b.y;
 
 export class Construction {
   /** By tile, each of those that decide. */
   private readonly plans = new Map<TileLife, Plan>();
   /** The tile it looks round now. */
-  private looking?: {
-    life: TileLife;
-    routes: readonly ProcessionRoute[];
-    steps: ReturnType<typeof lookForLand>;
-  };
+  private looking?: { life: TileLife; steps: ReturnType<typeof lookForLand> };
   /** The middle of the view, [lng, lat]. */
   private middle: readonly [number, number] = [0, 0];
   /** The share of today's work that is done. */
@@ -514,8 +537,7 @@ export class Construction {
     }
     for (const life of plans.keys()) if (!loaded.has(life)) plans.delete(life);
     if (!next) return void delete this.looking;
-    if (this.looking?.life !== next || this.looking.routes !== routes)
-      this.looking = { life: next, routes, steps: lookForLand(next, routes) };
+    if (this.looking?.life !== next) this.looking = { life: next, steps: lookForLand(next) };
     const { steps } = this.looking;
     if (view && tileInView(next, view)) complete(steps);
     else if (!steps.next().done) return;
@@ -524,7 +546,7 @@ export class Construction {
       old = plans.get(next)?.at;
     let at = found && new Site(next, found.site, found.age);
     // Still there: whoever is at work goes on.
-    if (old && old.site.id === at?.site.id) (at = old).age = found!.age;
+    if (old && at && samePlace(old.site, at.site)) (at = old).age = found!.age;
     plans.set(next, { day, routes, at });
   }
 
@@ -532,13 +554,12 @@ export class Construction {
   covers(life: TileLife, at: Point): boolean {
     return !!this.plans.get(life)?.at?.covers(at);
   }
+  /** Whether a way in a tile, in its units, comes nearer to a site's fence than `room`, m. */
+  crossed(life: TileLife, from: Point, to: Point, room: number): boolean {
+    return !!this.plans.get(life)?.at?.crossed(from, to, room);
+  }
 
-  show(
-    admitted: VisibleAgent[],
-    zoom: number,
-    bounds: LngLatBounds | undefined,
-    maxAgents: number,
-  ) {
+  show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
     this.watched = undefined;
     if (zoom < BUILDING.shown) return;
     const [west, south, east, north] = bounds ?? [-180, -90, 180, 90];
@@ -550,10 +571,7 @@ export class Construction {
       if (lng < west - margin || lng > east + margin) continue;
       if (lat < south - margin || lat > north + margin) continue;
       if (zoom >= BUILDING.truck.zoom) this.watched ??= at;
-      for (const agent of at.agents(this.progress(at), zoom)) {
-        if (admitted.length >= maxAgents) return;
-        admitted.push(agent);
-      }
+      admitted.push(...at.agents(this.progress(at), zoom));
     }
   }
 

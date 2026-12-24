@@ -1495,8 +1495,8 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const { kind, amount = 1, stage, high = 0, gate } = thing;
     const site = kind === 'lot' || kind === 'building';
     const lies = !['cone', 'sack', 'mixer'].includes(kind);
-    // From afar only what fills some of the street.
-    if (wide > 2.4 && kind !== 'pit' && kind !== 'patch' && kind !== 'crane' && !site) return;
+    // From afar only what fills some of the street; from z17.5 on, all of it.
+    if (wide > 2.85 && kind !== 'pit' && kind !== 'patch' && kind !== 'crane' && !site) return;
     flags |= CellBit.vehicle | CellBit.person | Flag.bare;
     if (kind === 'crane') {
       crane(thing, x, y);
@@ -1541,7 +1541,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const rail = level ? '=' : cols < rows * 0.4 ? '|' : fx * fy < 0 ? '/' : '\\'; // prettier-ignore
     /** `far` m along the jib from its mast, and characters beside it. */
     const put = (glyph: string, far: number, color: number, beside = 0, glows = false) => {
-      flags = CellBit.bird;
+      flags = (flags & Flag.held) | CellBit.bird;
       const [dx, dy] = level ? [0, beside * box[1]] : [beside * box[0], 0];
       mark(glyph, x + fx * far + dx, y + fy * far + dy, color, glows);
     };

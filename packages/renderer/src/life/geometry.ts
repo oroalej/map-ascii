@@ -53,6 +53,13 @@ const physicalSeasons = new WeakMap<
     records: readonly PhysicalRecord[];
   }
 >();
+/** What a season sets up on the ground: its trees, and its carnivals with the ground they take. */
+export const installationRecords = (life: LifeGeometry): readonly PhysicalRecord[] =>
+  [
+    ...(life.seasonalTrees ?? []),
+    ...(life.seasonalRides ?? []),
+    ...seasonalRecords(life.seasonalPayload),
+  ].filter((r): r is PhysicalRecord => r.kind === 'christmas-tree' || r.kind === 'carnival');
 export function physicalSeasonalRecords(life: LifeGeometry): readonly PhysicalRecord[] {
   const saved = physicalSeasons.get(life);
   if (
@@ -62,13 +69,8 @@ export function physicalSeasonalRecords(life: LifeGeometry): readonly PhysicalRe
     saved.rides === life.seasonalRides
   )
     return saved.records;
-  const records = [
-    ...(life.seasonalTrees ?? []),
-    ...(life.seasonalRides ?? []),
-    ...seasonalRecords(life.seasonalPayload),
-  ].filter(
-    (r): r is PhysicalRecord =>
-      r.kind === 'christmas-tree' || (r.kind === 'carnival' && r.style !== 'midway'),
+  const records = installationRecords(life).filter(
+    (r) => r.kind !== 'carnival' || r.style !== 'midway',
   );
   physicalSeasons.set(life, {
     payload: life.seasonalPayload,
@@ -249,6 +251,8 @@ export type LifeGeometry = {
   hospitals?: { id: string; x: number; y: number; radius: number }[];
   worshipIds?: [number, string][];
   fields?: PackedFootprints<Omit<LifeField, 'rings'>>;
+  /** Mapped grass, where no new building goes up; only in a city with construction sites. */
+  lawns?: PackedFootprints<object>;
   roofs?: PackedFootprints<Omit<LifeRoof, 'rings'>>;
   seasonalPayload?: SeasonalPayload;
   /** Only ground installations enter simulation; overhead seasonal ornaments remain render-only. */
@@ -439,6 +443,7 @@ export class LifeBuilder {
   private worshipIds: [number, string][] = [];
   private hospitals: NonNullable<LifeGeometry['hospitals']> = [];
   private fields = new FootprintBuilder<Omit<LifeField, 'rings'>>();
+  private lawns = new FootprintBuilder<object>();
   private roofs = new FootprintBuilder<Omit<LifeRoof, 'rings'>>();
 
   hospital(id: string, p: TilePoint, radius: number) {
@@ -446,6 +451,9 @@ export class LifeBuilder {
   }
   field(id: string, kind: LifeField['kind'], rings: readonly (readonly TilePoint[])[]) {
     this.fields.add({ id, kind }, rings);
+  }
+  lawn(rings: readonly (readonly TilePoint[])[]) {
+    this.lawns.add({}, rings);
   }
   private drying?: Float32Array;
   /** Call after the roads are split, and once every field is in. */
@@ -1021,6 +1029,7 @@ export class LifeBuilder {
       ...(this.worshipIds.length && { worshipIds: this.worshipIds }),
       ...(this.hospitals.length && { hospitals: this.hospitals }),
       ...(this.fields.length && { fields: this.fields.finish() }),
+      ...(this.lawns.length && { lawns: this.lawns.finish() }),
       ...(this.drying && { drying: this.drying }),
       ...(this.roadTrees && { roadTrees: this.roadTrees }),
       ...(this.roofs.length && { roofs: this.roofs.finish() }),
@@ -1029,7 +1038,7 @@ export class LifeBuilder {
 }
 
 export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
-  ...[g.fields, g.roofs].flatMap((p) =>
+  ...[g.fields, g.lawns, g.roofs].flatMap((p) =>
     p
       ? [
           p.coords.buffer as ArrayBuffer,

@@ -893,7 +893,10 @@ export type LifeEnv = {
   /** Observer-only city calendar and same-frame lighting/weather choice. */
   date?: { epochDay: number; weekday: number; preview: boolean };
   folkloreDate?: FolkloreCalendar;
-  /** The city's day, where the map shows today's city; absent in a year of the past. */
+  /**
+   * The city's day, only at the last stop of the timeline, which is today's city. No other stop has
+   * street works, nor those of the last few years, whose people and traffic are today's.
+   */
   today?: number;
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
@@ -11738,14 +11741,23 @@ export class LifeWorld {
   }
   /** Whatever is in the way over part of a street. */
   readonly narrows = new Narrows();
-  private narrowWorld(shown: boolean, drop: (life: TileLife, m: Mover) => void): NarrowWorld {
+  private narrowWorld(
+    shown: boolean,
+    drop: (life: TileLife, m: Mover) => void,
+    bounds?: LngLatBounds,
+  ): NarrowWorld {
+    const tiles = [...this.tiles.values()],
+      near = new Map(
+        tiles.map((life) => [life, this.activityNear(life, bounds, STEP_MARGIN_M * life.perMeter)]),
+      );
     return {
       clock: this.clock,
-      tiles: [...this.tiles.values()],
+      tiles,
       owns: (life, p) => this.owns(life, p),
       shown,
       out: (life, m) =>
         (!this.lastLevels || m.rank < moverShare(m, this.lastLevels)) && !life.scenes.hidden(m),
+      moves: (life, m) => near.get(life)!(m.x, m.y),
       unseen: (life, body) =>
         life.present < NARROWS.unseen ||
         (!!this.viewContext && outsideView(life, [body], this.viewContext, 0)),
@@ -14969,10 +14981,14 @@ export class LifeWorld {
         }
     if (this.narrows.size)
       this.narrows.step(
-        this.narrowWorld(!shows || shows('vehicle'), (life, m) => {
-          guard.remove(m);
-          this.dropVehicle(life, m);
-        }),
+        this.narrowWorld(
+          !shows || shows('vehicle'),
+          (life, m) => {
+            guard.remove(m);
+            this.dropVehicle(life, m);
+          },
+          bounds,
+        ),
       );
     section('stepSetup');
     for (const tile of this.tiles.values()) {
@@ -15821,14 +15837,16 @@ export class LifeWorld {
           ),
         );
       const [soonest, latest] = TRAIN.approach;
+      let comes = false;
       // It comes from out of sight and through the view, wherever the track runs through that.
       const arrived = view
         ? arrives((life, m) => {
             const seconds = secondsToView(lives, life, m, view, owns);
+            comes ||= seconds < Infinity;
             return seconds >= soonest && seconds <= latest;
           }) ||
           // Or whichever comes through it at all: nobody needs one that doesn't.
-          arrives((life, m) => secondsToView(lives, life, m, view, owns) < Infinity)
+          (comes && arrives((life, m) => secondsToView(lives, life, m, view, owns) < Infinity))
         : arrives();
       clock.left = arrived ? between(clock.rng, TRAIN.arrivals) : 10;
       clock.occupied = arrived;
@@ -16706,7 +16724,7 @@ export class LifeWorld {
       this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
-      this.works?.show(result, zoom, bounds, maxAgents);
+      this.works?.show(result, zoom, bounds);
       this.repair.show(result, zoom, bounds, maxAgents);
       this.branches.show(result, zoom, bounds, maxAgents);
       const admitted = inspection?.finish(result) ?? result;
@@ -16750,7 +16768,7 @@ export class LifeWorld {
     this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withKites(result, zoom, weather, bounds, crowd, maxAgents);
-    this.works?.show(result, zoom, bounds, maxAgents);
+    this.works?.show(result, zoom, bounds);
     this.repair.show(result, zoom, bounds, maxAgents);
     this.branches.show(result, zoom, bounds, maxAgents);
     const admitted = inspection?.finish(result, true) ?? result;
@@ -16851,6 +16869,13 @@ export class LifeWorld {
       ...(this.mixedZoom && {
         owns: ({ geo }, p) => {
           for (const life of this.tiles.values()) if (life.geo === geo) return this.owns(life, p);
+          return false;
+        },
+      }),
+      ...(this.works && {
+        fenced: ({ geo }, from, to, room) => {
+          for (const life of this.tiles.values())
+            if (life.geo === geo) return this.works!.crossed(life, from, to, room);
           return false;
         },
       }),

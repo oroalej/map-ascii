@@ -3,7 +3,7 @@ import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import { BUILDING, buildingAt, Construction } from './construction';
 import { buildsOn, siteOn, SITES } from './construction-sites';
 import type { VisibleAgent } from './simulate';
-import { TILE, town, worldOf } from './testing/road-repair';
+import { eventAlong, TILE, town, worldOf } from './testing/road-repair';
 
 const config = { hours: { from: 7, to: 17 }, share: 1 };
 /** Days on which the building of the tile is so old. */
@@ -21,9 +21,9 @@ function siteAt(age: number, hour = 10, rain = 0) {
     Object.assign(env, now);
     for (let t = 0; t < seconds; t += 0.1) works.step(0.1, env);
   };
-  const show = (zoom = 19, max = 500) => {
+  const show = (zoom = 19) => {
     const agents: VisibleAgent[] = [];
-    works.show(agents, zoom, undefined, max);
+    works.show(agents, zoom, undefined);
     return agents;
   };
   // By then it has looked round the tile.
@@ -98,7 +98,7 @@ describe('a construction site', () => {
         [east, south] = tileToLngLat(tile, { x: 900, y: 900 });
       works.step(0.1, env, { bounds: [west, south, east, north], spawnMarginM: 0 });
       const agents: VisibleAgent[] = [];
-      works.show(agents, 19, undefined, 500);
+      works.show(agents, 19, undefined);
       expect(Math.sign(agents.length)).toBe(at);
     }
   });
@@ -201,11 +201,74 @@ describe('a construction site', () => {
     expect(new Set(agents.map(({ fieldLabel }) => fieldLabel)).size).toBe(10);
   });
 
-  it('shows less from further away, and what matters most first', () => {
+  it('shows less from further away', () => {
     const { show } = siteAt(12);
-    const kinds = (zoom: number, max?: number) => show(zoom, max).map(({ works }) => works?.kind);
+    const kinds = (zoom: number) => show(zoom).map(({ works }) => works?.kind);
     expect(kinds(16)).toEqual([]);
     expect(kinds(17)).toEqual(['lot', 'building', 'crane']);
-    expect(kinds(19, 2)).toEqual(['lot', 'building']);
+  });
+
+  it('stands where whoever comes later sees it, once the events have loaded', () => {
+    const events = [eventAlong(1000)];
+    let moved = 0;
+    for (let i = 0; i < 6; i++) {
+      const life = town({ streets: [1000, 3000] });
+      const { world } = worldOf(life);
+      const works = new Construction(config, world);
+      const env = { today: 20_811 + i * SITES.days, minutes: 600, rain: 0 };
+      const steps = (many: number) => {
+        for (let k = 0; k < many; k++) works.step(0.1, env);
+        const agents: VisibleAgent[] = [];
+        works.show(agents, 17, undefined);
+        const { lng, lat } = thing(agents, 'lot')!;
+        return lngLatToTile(TILE, lng, lat);
+      };
+      const before = steps(120);
+      Object.assign(world, { eventRoutes: events });
+      const [now, { site }] = [steps(3), siteOn(life, env.today, config, events)!];
+      expect(Math.hypot(now.x - site.x, now.y - site.y)).toBeLessThan(0.01);
+      if (Math.hypot(now.x - before.x, now.y - before.y) > 1) moved++;
+    }
+    expect(moved).toBeGreaterThan(0);
+    expect(moved).toBeLessThan(6);
+  });
+
+  it('has everyone in the yard in a place of their own, and round the building on their way', () => {
+    const { step, show, spot } = siteAt(12);
+    const { length, width } = thing(show(), 'building')!.works!,
+      [, middle] = spot(thing(show(), 'building')!);
+    const indoors = ([along, away]: readonly [number, number]) =>
+      Math.abs(along) < length / 2 && Math.abs(away - middle) < width / 2;
+    const places = () => crewOf(show()).map(spot);
+    const yard = places().map((at) => !indoors(at));
+    expect(yard.filter(Boolean).length).toBeGreaterThan(1);
+    const inYard = () => places().filter((_, i) => yard[i]);
+    const been = inYard().map(() => new Set<string>());
+    let last = inYard();
+    for (let i = 0; i < 900; i++) {
+      step(0.5);
+      const now = inYard();
+      expect(now.some(indoors), `${i}`).toBe(false);
+      const stands = now.filter(([x, y], k) => x === last[k]![0] && y === last[k]![1]);
+      expect(new Set(stands.map(([x, y]) => `${x.toFixed(1)}/${y.toFixed(1)}`)).size).toBe(stands.length); // prettier-ignore
+      now.forEach(([x], k) => been[k]!.add(x.toFixed()));
+      last = now;
+    }
+    // All the same they come by every place, those beside the building among them.
+    for (const all of been) expect(all.has('-12')).toBe(true);
+  });
+
+  it('tells which ways come near its fence', () => {
+    const { works, life, site } = siteAt(12);
+    const at = (along: number, away: number) => ({
+      x: site.x + (along * site.hx - away * site.hy) * life.perMeter,
+      y: site.y + (along * site.hy + away * site.hx) * life.perMeter,
+    });
+    const [long, deep] = SITES.lot;
+    const crossed = (away: number, room: number) => works.crossed(life, at(-40, away), at(40, away), room); // prettier-ignore
+    expect(crossed(0, 1)).toBe(true);
+    expect([2, 4].map((room) => crossed(deep / 2 + 3, room))).toEqual([false, true]);
+    expect(works.crossed(life, at(long / 2 + 3, -40), at(long / 2 + 3, 40), 2)).toBe(false);
+    expect(works.crossed(town(), at(0, 0), at(0, 0), 1)).toBe(false);
   });
 });

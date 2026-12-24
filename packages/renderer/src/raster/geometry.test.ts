@@ -2510,7 +2510,7 @@ describe('local scene geometry', () => {
   });
 });
 
-it('emits field footprints and drying strips only for a harvest city or folklore', () => {
+it('emits field footprints, drying strips and lawns only for a city that has a use for them', () => {
   const layers = {
     map: layer([
       feature(2, { id: 'road', class: 'road_minor' }, [
@@ -2523,7 +2523,7 @@ it('emits field footprints and drying strips only for a harvest city or folklore
       feature(3, { id: 'lawn', class: 'grass' }, [square(3000, 200, 500)]),
     ]),
   };
-  const build = (folklore: boolean, harvest: boolean) =>
+  const build = (folklore: boolean, harvest: boolean, lawns = false) =>
     buildTileGeometry(
       layers,
       createIdRegistry(),
@@ -2532,6 +2532,8 @@ it('emits field footprints and drying strips only for a harvest city or folklore
       false,
       folklore,
       harvest,
+      false,
+      lawns,
     ).life;
   const plain = build(false, false);
   expect(plain.fields).toBeUndefined();
@@ -2553,6 +2555,12 @@ it('emits field footprints and drying strips only for a harvest city or folklore
     fields: undefined,
     drying: undefined,
   });
+  // So does one with construction sites, for the lawns they keep off.
+  const { lawns, ...rest } = build(false, false, true);
+  expect(unpackFootprints(lawns).map(({ rings }) => rings[0]![0])).toEqual([{ x: 3000, y: 200 }]);
+  expect(lifeTransferables({ ...rest, lawns })).toContain(lawns!.coords.buffer);
+  expect(rest).toEqual(plain);
+  expect(build(true, true).lawns).toBeUndefined();
 });
 
 describe('building use', () => {

@@ -116,7 +116,7 @@ export const SERVICE = Object.freeze({
    * How fast it drives where nothing keeps it, m/s: they go slowly from stop to stop. Any faster, and
    * one that comes straight through a crossroads can't stop at the first curb after it any more.
    */
-  pace: [4.4, 5],
+  pace: [4, 4.4],
   /** It looks for a way in every so many s, at so many streets each time, for so long at most. */
   entry: { every: 0.5, ways: 16, within: 30 },
   /** So far outside the view, m, nothing moves any more (`STEP_MARGIN_M`, life/simulate.ts). */
@@ -215,7 +215,7 @@ type Job = ServiceRun & {
   /** It makes no more stops, and leaves; `no-way`, as it could not get to where it was to go. */
   leaving?: 'done' | 'no-way';
   /** The way it has planned, and where on it it is. */
-  way?: Way & { life: TileLife; leg: number };
+  way?: Way & { life: TileLife; leg: number; to: number };
   /** When it was last on a street, in streets. */
   been: Map<string, number>;
   /** Seconds out of sight. */
@@ -301,11 +301,13 @@ export class ServiceVehicles {
     const job = this.jobs.get(id);
     if (!job?.way || !job.goal || !driving(job)) return;
     const { street, at } = job.goal,
-      [, ...next] = job.way.streets.slice(job.way.leg);
+      { streets, leg, to } = job.way,
+      next = streets.slice(leg + 1, to + 1);
     let gone = 0;
-    for (const place of [this.roads.placeOf(job.life, job.mover), ...next]) {
-      // Behind it on its own street it gets there once it has been round the block.
-      if (place.street === street && place.at <= at) return gone + at - place.at;
+    for (const [i, place] of [this.roads.placeOf(job.life, job.mover), ...next].entries()) {
+      // Behind it on its own street, or too near, it gets there once it has been round the block.
+      if (i === next.length && place.street === street && place.at <= at)
+        return gone + at - place.at;
       gone += this.roads.endOf(place.street, place.at) - place.at;
     }
     return;
@@ -587,8 +589,8 @@ export class ServiceVehicles {
       here = this.roads.placeOf(life, m);
     if (goal && goal.street === here.street) {
       const left = goal.at - here.at,
-        // Round the block, or it is still looking for the way there.
-        around = left <= 0 && job.way?.leg !== (job.way?.streets.length ?? 0) - 1;
+        // Round the block first, or it is still looking for the way there.
+        around = !job.way || job.way.leg < job.way.to;
       // Someone may have parked there since.
       const free = this.roads.curbAt(goal.street, goal.at) && !this.taken(job, life, goal.spot);
       const now = !free
@@ -718,20 +720,22 @@ export class ServiceVehicles {
     const { life, mover: m } = job;
     this.note(job);
     job.way = undefined;
-    let way: Way | undefined;
+    let way: Way | undefined,
+      to = 0;
     if (job.stop) {
       const goals = this.goalsFor(job, job.stop),
         there = this.past(job, () => this.wayTo(job, goals, job.stop!)),
         last = there?.streets.at(-1);
       job.goal = goals.find(({ street }) => street === last?.street);
       way = there;
+      if (there) to = there.streets.length - 1;
       // It settles on an exit there before it has its next stop.
       if (there) way = this.past(job, () => this.wayAbout(job, view, there)) ?? way;
     } else if (job.leaving) way = this.past(job, () => this.wayOut(job, view));
     if (!way && !this.roads.spent) way = this.past(job, () => this.wayAbout(job, view));
     if (this.roads.spent) return;
     way ??= this.wayAbout(job, view);
-    job.way = { ...(way ?? { streets: [this.roads.placeOf(life, m)], cost: 0 }), life, leg: 0 }; // prettier-ignore
+    job.way = { ...(way ?? { streets: [this.roads.placeOf(life, m)], cost: 0 }), life, leg: 0, to }; // prettier-ignore
     if (way) this.take(job, way);
   }
   private take({ id, life, mover: m }: Driving, way: Way) {
