@@ -5,16 +5,15 @@
  */
 import { mix, type Ink, type Stage } from '../../scenes/stage';
 import type { Course } from './course';
-import { AFLOAT, EMBER, FLAME, WARM } from './glim';
+import { AFLOAT, EMBER, FLAME, floating, isHigh, WARM } from './glim';
 
 /** The few ripples that are left of the water where it is dark, by day and by night. */
-const DAY: Ink = 0x1f4a80,
-  NIGHT: Ink = 0x183258;
+const DAY: Ink = 0x1a3f70,
+  NIGHT: Ink = 0x142a4a;
 /** How much light there is where a ripple is as bright as it gets. */
 const FULL = 1.1;
 /** From high up a character is broader than a light, and the river is one ribbon of them. */
-const HIGH = 2.6,
-  RIBBON = 2;
+const RIBBON = 2.2;
 
 export class Mirror {
   /** How much light falls on each character of the stage, and which of them are the river's. */
@@ -95,9 +94,9 @@ export class Mirror {
     const { cols } = stage;
     const turn = stage.beat(1.5);
     const dark = mix(DAY, NIGHT, night);
-    const high = stage.wide > HIGH;
+    const [high, on] = [isHigh(stage), floating(stage)];
     const full = FULL / (high ? RIBBON : 1);
-    const least = high ? 0.42 : 0.16;
+    const least = high ? 0.5 : 0.16;
     // Strokes a few characters long that change a row at a time: so flat water breaks up a light.
     let [of, stroke] = [-1, 0];
     this.cells.forEach((at, i) => {
@@ -109,12 +108,12 @@ export class Mirror {
       of = long;
       const grain = stroke + this.own[i]!;
       if (lit < 0.06) {
-        stage.set(col, row, grain < 0.15 ? '~' : grain < 0.22 ? '-' : ' ', dark, AFLOAT);
+        stage.set(col, row, grain < 0.12 ? '~' : grain < 0.17 ? '-' : ' ', dark, AFLOAT);
         return;
       }
       const share = Math.min(1, lit);
       if (grain > least + 0.62 * share) stage.set(col, row, ' ', 0, AFLOAT);
-      else stage.set(col, row, share > 0.34 ? '~' : '-', share < 0.5 ? mix(EMBER, WARM, share * 2) : mix(WARM, FLAME, share - 0.5), AFLOAT); // prettier-ignore
+      else stage.set(col, row, share > 0.34 ? '~' : '-', share < 0.5 ? mix(EMBER, WARM, share * 2) : mix(WARM, FLAME, share - 0.5), on); // prettier-ignore
     });
   }
 }

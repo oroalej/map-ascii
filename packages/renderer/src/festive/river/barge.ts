@@ -4,9 +4,9 @@
  * flowers under them, and men on every plank of the deck and of the outriggers.
  */
 import { seated, type Pose } from '../../scenes/crafts';
-import { clamp, mix, type Ink, type Stage } from '../../scenes/stage';
+import { clamp, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { streamer } from '../../scenes/vessels';
-import { AFLOAT, FLAME, GOLD, WARM, WHITE, within } from './glim';
+import { AFLOAT, FLAME, GOLD, floating, isHigh, WARM, WHITE, within } from './glim';
 import type { Mirror } from './mirror';
 
 /** Its deck with its outriggers, m; the deck alone is what the simulation knows (life/vehicles.ts). */
@@ -42,7 +42,7 @@ export function bargeLight(stage: Stage, mirror: Mirror, { x, y, angle }: Pose, 
 
 export function barge(stage: Stage, lies: Pose, shown: Shown) {
   const { wide, tall } = stage;
-  const high = !within(stage, 2.6);
+  const high = isHigh(stage);
   // From high up it stays a light of a few characters.
   const [length, width] = [Math.max(BARGE.length, wide * 4.6), Math.max(BARGE.width, tall * 2.6)];
   const pose = seated(stage, lies, [length, width]);
@@ -68,14 +68,15 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
       const [c, r] = [col - mid, row - middle];
       if (out > 1) {
         if (out > 1 + margin / (width / 2)) continue;
-        if (high) stage.set(col, row, (col + runs) & 3 ? '~' : '=', mix(WARM, GOLD, glim), AFLOAT);
+        if (high)
+          stage.set(col, row, (col + runs) & 3 ? '~' : '=', mix(WARM, GOLD, glim), floating(stage));
         else stage.clear(col, row, AFLOAT);
         continue;
       }
       if (high) {
         // All of it is light, the brightest thing on the river.
         const lit = (col + row + runs) % 3 > 0;
-        stage.set(col, row, out > EAVES && lit ? '*' : '#', out > EAVES && !lit ? GOLD : mix(GOLD, FLAME, 0.6 + 0.4 * glim), AFLOAT); // prettier-ignore
+        stage.set(col, row, out > EAVES && lit ? '*' : '#', out > EAVES && !lit ? GOLD : mix(GOLD, FLAME, 0.6 + 0.4 * glim), On.lit); // prettier-ignore
         continue;
       }
       if (out > MEN) {
@@ -98,7 +99,7 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
     for (let i = -2; i <= 2; i++) stage.set(mid + i, middle, '=', 0xffffff, AFLOAT);
     for (const i of [-1, 1]) stage.set(mid, middle + i, '|', 0xffffff, AFLOAT);
   }
-  stage.set(mid, middle, '+', 0xffffff, AFLOAT);
+  stage.set(mid, middle, '+', 0xffffff, high ? On.lit : AFLOAT);
   if (!within(stage, 1.3)) return;
   // Flags at its four corners.
   for (const [ahead, aside, i] of [

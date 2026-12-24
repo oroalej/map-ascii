@@ -1,7 +1,7 @@
 /** The boats round the barge, from straight above: those who tow it, and those who come along. */
 import { placeOn, seated, type Pose } from '../../scenes/crafts';
 import { leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
-import { AFLOAT, bulb, EMBER, FLAME, GOLD, WHITE, within } from './glim';
+import { AFLOAT, bulb, floating, EMBER, FLAME, GOLD, WHITE, within } from './glim';
 
 const WOOD: Ink = 0x9a5c28,
   HAIR: Ink = 0xb8805c,
@@ -108,9 +108,10 @@ export class Shipyard {
     const pose = seated(stage, lies, [plan.length, plan.width]);
     const { wide, tall } = stage;
     const from = seated(stage, { ...pose, x: 0, y: 0 }, [plan.length, plan.width]);
+    const on = floating(stage);
     const [left, top] = [Math.round((pose.x - from.x) / wide), Math.round((pose.y - from.y) / tall)]; // prettier-ignore
     for (const [col, row, glyph, ink] of this.shape(stage, key, pose.angle, plan))
-      stage.set(left + col, top + row, glyph, ink, AFLOAT);
+      stage.set(left + col, top + row, glyph, ink, glyph === ' ' ? AFLOAT : on);
     return pose;
   }
 
@@ -161,8 +162,8 @@ export class Shipyard {
     const paint = HULLS[n % HULLS.length]!;
     if (stage.wide * 2.6 > length) {
       // A lantern on the water, with a hull behind it if there is room for one.
-      if (stage.wide * 1.2 < length) stage.mark(...placeOn(lies, -length / 3, 0), '=', paint, AFLOAT); // prettier-ignore
-      stage.mark(lies.x, lies.y, band ? '#' : '*', lamp, AFLOAT);
+      if (stage.wide * 1.2 < length) stage.mark(...placeOn(lies, -length / 3, 0), '=', paint, floating(stage)); // prettier-ignore
+      stage.mark(lies.x, lies.y, band ? '#' : '*', lamp, floating(stage));
       return;
     }
     const greeted = isUp(since);

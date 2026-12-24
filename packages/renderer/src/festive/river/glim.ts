@@ -9,6 +9,11 @@ export const GOLD: Ink = 0xffc233,
   WHITE: Ink = 0xfffaf0;
 /** What floats and shines is drawn on water only: whoever goes under a bridge is under it. */
 export const AFLOAT = On.water | On.lit;
+/** From where on a character is broader, m, than most that shines there: then all is but a light. */
+const HIGH = 2.6;
+export const isHigh = ({ wide }: Pick<Stage, 'wide'>) => wide > HIGH;
+/** From up there half the river's characters are its banks' as well: lights show on those too. */
+export const floating = (stage: Stage) => (isHigh(stage) ? AFLOAT | On.land : AFLOAT);
 
 /** From when on lamps are lit though the sun is up, and when all are, minutes past midnight. */
 const LAMPS = [16.4 * 60, 17.7 * 60] as const;

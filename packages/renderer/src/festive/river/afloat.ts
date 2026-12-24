@@ -5,14 +5,14 @@
  */
 import { clamp, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import type { Course } from './course';
-import { AFLOAT, bulb, FLAME, GOLD, ring, WHITE, within } from './glim';
+import { AFLOAT, bulb, FLAME, floating, GOLD, isHigh, ring, WHITE, within } from './glim';
 import type { Mirror } from './mirror';
 
 /** How fast the river takes what floats on it, m/s: the procession goes up it, against that. */
 export const DRIFTS = 0.35;
 /** How far apart the clusters of candles are along it, m, and how many each may have. */
-const CLUSTER = 8,
-  MOST = 9;
+const CLUSTER = 7,
+  MOST = 10;
 /** How far before and behind the barge most of them are, m. */
 const NEAR = 260;
 
@@ -25,14 +25,14 @@ export function clusters(stage: Stage, course: Course, barge: number, glim: numb
   const gone = stage.time * DRIFTS;
   const out: Cluster[] = [];
   // By day a few are lit already.
-  const share = 0.1 + 0.9 * glim;
+  const share = 0.2 + 0.9 * glim;
   for (const [from, to] of course.seen)
     // Each keeps its number as it goes down the river, whatever part of that is in view.
     for (let k = Math.floor((from + gone) / CLUSTER); k * CLUSTER < to + gone; k++)
       for (const side of [-1, 1]) {
         const own = k * 2 + +(side > 0);
         const s = (k + 0.2 + 0.6 * stage.dice(own, 101)) * CLUSTER - gone;
-        const lit = share * crowded(s, barge) - stage.dice(own, 102) * 0.85;
+        const lit = share * crowded(s, barge) - stage.dice(own, 102) * 0.75;
         if (lit <= 0) continue;
         const { x, y, angle, half } = course.at(s);
         // They are set out from the banks, and the boats push them there again.
@@ -47,9 +47,9 @@ export const clusterLight = (mirror: Mirror, { x, y, count }: Cluster, glim: num
   mirror.shine(x, y, 3.2 + 0.32 * count, 0.5 + 0.06 * count + 0.2 * glim, 2.6 + 0.2 * count);
 
 export function cluster(stage: Stage, { x, y, own, count }: Cluster) {
-  if (!within(stage, 2.6)) {
+  if (isHigh(stage)) {
     const flick = stage.dice(own, stage.beat(2, own * 0.13));
-    stage.mark(x, y, count > 5 && flick > 0.4 ? '*' : count > 2 ? '+' : '.', mix(0xf08a28, FLAME, flick ** 3), AFLOAT); // prettier-ignore
+    stage.mark(x, y, count > 5 && flick > 0.4 ? '*' : count > 2 ? '+' : '.', mix(0xf08a28, FLAME, flick ** 3), floating(stage)); // prettier-ignore
     return;
   }
   // Apart from each other by two characters at least.
@@ -111,6 +111,7 @@ export function ownCandle(stage: Stage, { x, y, from, own }: Own) {
   const { wide, tall } = stage;
   const [col, row] = [Math.floor(x / wide), Math.floor(y / tall)];
   const lit = litOf(age);
+  const on = floating(stage);
   // The water right round it is aglow, more than anywhere: so it is found again among all the others.
   const [across, down] = [Math.max(GLOWS[0], wide * 4.6), Math.max(GLOWS[1], tall * 2.2)];
   const beat = stage.beat(3, own * 0.31);
@@ -119,21 +120,21 @@ export function ownCandle(stage: Stage, { x, y, from, own }: Own) {
       const out = Math.hypot((c * wide) / across, (r * tall) / down);
       if (out >= 1 || (out > 0.7 && stage.grain(col + c, row + r, 60 + beat) < 0.3)) continue;
       const near = (1 - out) * lit;
-      stage.set(col + c, row + r, out < 0.62 ? '=' : '~', mix(0xe88a24, FLAME, near * 1.2), AFLOAT);
+      stage.set(col + c, row + r, out < 0.62 ? '=' : '~', mix(0xe88a24, FLAME, near * 1.2), on);
     }
   const leaf: Ink = own & 1 ? 0x9be870 : 0xff9ccc;
   if (within(stage, 1.3)) {
     for (const [dx, dy, glyph] of CUP) stage.set(col + dx, row + dy, glyph, leaf, AFLOAT);
     for (const dx of [-1, 1]) stage.set(col + dx, row, '*', GOLD, AFLOAT);
-  } else for (const [dx, glyph] of [[-1, '('], [1, ')']] as const) stage.set(col + dx, row, glyph, leaf, AFLOAT); // prettier-ignore
+  } else for (const [dx, glyph] of [[-1, '('], [1, ')']] as const) stage.set(col + dx, row, glyph, leaf, on); // prettier-ignore
   const lick = stage.dice(own, 900 + (stage.beat(5, own * 0.31) & 255));
-  stage.set(col, row, '*', mix(0xffd070, 0xffffff, 0.4 + 0.6 * lick), AFLOAT);
+  stage.set(col, row, '*', mix(0xffd070, 0xffffff, 0.4 + 0.6 * lick), on);
 }
 
 const PETALS: readonly Ink[] = [0xff7fb0, 0xffffff, 0xffc0d8, 0xffd84a];
 /** Petals strewn on the water from the barge, which it leaves behind, and a wreath among them. */
 export function petals(stage: Stage, course: Course, barge: number, more: number) {
-  if (!within(stage, 2.6)) return;
+  if (isHigh(stage)) return;
   const gone = stage.time * DRIFTS;
   const each = Math.max(1.3, stage.wide * 1.2);
   const [behind, ahead] = [70, 22];
@@ -181,14 +182,14 @@ export function banks(stage: Stage, course: Course, glim: number, wind: number) 
         if (flags && k & 1) {
           const flaps = Math.sin(stage.time * (1.5 + wind) + k) > 0;
           stage.mark(px, py, flaps ? 'v' : '~', FLAGS[((k >> 1) + 300) % FLAGS.length]!, on);
-        } else if (within(stage, 2.6)) bulb(stage, px, py, flags ? k >> 1 : k, glim, on);
+        } else if (!isHigh(stage)) bulb(stage, px, py, flags ? k >> 1 : k, glim, on);
         else stage.mark(px, py, '.', mix(0xc88830, FLAME, glim * 0.6), on);
       }
       for (let k = Math.ceil(from / LAMPS); k * LAMPS < to; k++) {
         const [x, y] = course.place(k * LAMPS, side * (course.at(k * LAMPS).half + 0.6));
         if (!stage.sees(x, y, 9)) continue;
-        if (within(stage, 2.6)) stage.glow(x, y, 6, 0xffc878, 0.15 + 0.6 * glim);
-        if (within(stage, 2.6)) stage.mark(x, y, glim > 0.4 ? 'O' : 'o', mix(0xd8c090, FLAME, glim), on);
+        if (!isHigh(stage)) stage.glow(x, y, 6, 0xffc878, 0.15 + 0.6 * glim);
+        if (!isHigh(stage)) stage.mark(x, y, glim > 0.4 ? 'O' : 'o', mix(0xd8c090, FLAME, glim), on);
         else if (k % (within(stage, 5) ? 2 : 4) === 0) stage.mark(x, y, 'o', mix(0xa87840, 0xffc060, glim), on); // prettier-ignore
       }
     }
