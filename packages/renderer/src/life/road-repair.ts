@@ -17,7 +17,6 @@ import { tileInView, type LifeViewContext } from './births';
 import { complete } from './cooperate';
 import { NARROWS, type Narrow, type Narrows, type NarrowState } from './narrows';
 import { walkFlap, type PersonLook } from './people';
-import type { Point } from './occupancy';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, sample } from './random';
 import {
@@ -166,18 +165,14 @@ function laneOf(width: number) {
   const [inner, outer] = [REPAIR_SITES.inner + PLACE.beside, width / 2 - PLACE.curb];
   return { lane: (inner + outer) / 2, width: outer - inner };
 }
-const thing = (
-  kind: RepairThing,
-  [length, width]: Spot,
-  amount?: number,
-): Pick<VisibleAgent, 'kind' | 'flap' | 'prop' | 'works' | 'fieldLabel'> => ({
-  ...{ kind: 'person', flap: 0, prop: 'works', fieldLabel: REPAIR_LABELS[kind] },
+const thing = (kind: RepairThing, [length, width]: Spot, amount?: number) => ({
+  ...{ kind: 'person' as const, flap: 0, prop: 'works' as const },
+  fieldLabel: REPAIR_LABELS[kind],
   works: { kind, length, width, ...(amount !== undefined && { amount }) },
 });
 
-/** New asphalt over one section, or over all from one to another in a row. */
-type Patch = { seed: number; at: Place; length: number; width: number };
-function patchOver(life: TileLife, first: Section, last = first): Patch {
+/** New asphalt over one section, or over all from one to another in a row; and where its middle is. */
+function asphaltOver(life: TileLife, first: Section, last = first) {
   const [from, to] = [
     spotIn(first, life, [PIT - first.dig / 2, 0]),
     spotIn(last, life, [PIT + last.dig / 2, 0]),
@@ -187,14 +182,12 @@ function patchOver(life: TileLife, first: Section, last = first): Patch {
     ...{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
     ...{ hx: (to.x - from.x) / long, hy: (to.y - from.y) / long },
   };
-  return { at, seed: first.seed, length: long / life.perMeter, width: first.width };
-}
-function patchAgent(life: TileLife, { at, seed, length, width: road }: Patch, amount: number) {
-  const { lane, width } = laneOf(road);
-  return {
-    ...{ ...onMap(life, at, [0, lane], AHEAD), drawSeed: drawSeedOf(seed, 13) },
-    ...thing('patch', [length, width], amount),
+  const { lane, width } = laneOf(first.width);
+  const agent = {
+    ...{ ...onMap(life, at, [0, lane], AHEAD), drawSeed: drawSeedOf(first.seed, 13) },
+    ...thing('patch', [long / life.perMeter, width], 1),
   };
+  return { at, agent };
 }
 
 /** What someone does, where, and what they face there: along the street and across it. */
@@ -309,7 +302,7 @@ class Crew {
   /** What there is to see of it, from the ground up: people last, if there isn't room for all. */
   *agents(progress: Progress, turn: NarrowState['turn'], time: number, zoom: number) {
     const { site, life, pit, end, curb, roller } = this;
-    if (progress.surfaced) yield patchAgent(life, patchOver(life, site.section), 1);
+    if (progress.surfaced) yield asphaltOver(life, site.section).agent;
     else yield this.thing('pit', pit.middle, [site.dig, pit.width], progress.pit);
     if (zoom < REPAIR.near) return;
     const inner = REPAIR_SITES.inner + PLACE.cone / 2,
@@ -408,7 +401,7 @@ type Plan = {
   /** Where its crew is on that day. */
   crew?: Crew | undefined;
   /** Its new asphalt, and what that was worked out for. */
-  asphalt: { key?: string; patches: { laid: Laid; patch: Patch }[] };
+  asphalt: { key?: string; patches: ({ laid: Laid } & ReturnType<typeof asphaltOver>)[] };
 };
 
 const OWNER = 'repairs';
@@ -465,8 +458,8 @@ export class RoadRepair {
 
   /**
    * Where the crews are. It looks round a tile at a time, a little each step; but at once in one that
-   * comes in where the visitor looks, so that the crew is there before the street is. Once it has,
-   * they are settled for any day in no time.
+   * comes in where the visitor looks, so that the crew is there before the street is. From
+   * then on any day is settled in no time, however fast they fly by.
    */
   private plan(view: LifeViewContext | undefined) {
     const { plans, world, day } = this;
@@ -480,7 +473,8 @@ export class RoadRepair {
       loaded.add(key);
       if (lookedAround(life)) this.settle(key, life, kept);
       // What there is room for shows once the streets are open again, the same for everyone.
-      else if (!world.closes(life)) unknown.push(life);
+      else if (world.closes(life)) plans.delete(key);
+      else unknown.push(life);
     }
     for (const [key, plan] of plans)
       // One that comes in anew keeps its crew until it is looked round.
@@ -538,7 +532,7 @@ export class RoadRepair {
     const runs = repaired(life, days, { share: config.share, kept }, of);
     asphalt.key = key;
     return (asphalt.patches = runs.map(({ first, last, as }) => ({
-      ...{ laid: as, patch: patchOver(life, first, last) },
+      ...{ laid: as, ...asphaltOver(life, first, last) },
     })));
   }
 
@@ -555,8 +549,7 @@ export class RoadRepair {
     const loaded = new Set(world.tiles.values());
     const [west, south, east, north] = bounds ?? [-180, -90, 180, 90];
     /** Whether something that long is in view, m. */
-    const inView = (life: TileLife, at: Point, length = 0) => {
-      const [lng, lat] = tileToLngLat(life.tile, at);
+    const inView = ([lng, lat]: readonly [number, number], length = 0) => {
       const margin = ((REPAIR.margin + length / 2) * 360) / MERCATOR_METERS;
       return (
         lng > west - margin && lng < east + margin && lat > south - margin && lat < north + margin
@@ -567,17 +560,23 @@ export class RoadRepair {
     const middle = { x: TILE_EXTENT / 2, y: TILE_EXTENT / 2 };
     for (const plan of plans.values()) {
       const { life, day } = plan;
-      if (!loaded.has(life) || !inView(life, middle, TILE_EXTENT / life.perMeter)) continue;
-      for (const { laid, patch } of this.patchesIn(plan)) {
+      const size = TILE_EXTENT / life.perMeter;
+      if (!loaded.has(life) || !inView(tileToLngLat(life.tile, middle), size)) continue;
+      for (const { laid, at, agent } of this.patchesIn(plan)) {
         const amount = laid === 'new' ? 1 : laid === 'old' ? REPAIR.older : fades(day - laid);
-        if (amount > 0 && inView(life, patch.at, patch.length) && world.owns(life, patch.at))
-          admitted.push(patchAgent(life, patch, amount));
+        if (
+          amount > 0 &&
+          inView([agent.lng, agent.lat], agent.works.length) &&
+          world.owns(life, at)
+        )
+          admitted.push({ ...agent, works: { ...agent.works, amount } });
       }
     }
     for (const [id, crew] of crews) {
       const state = world.narrows.get(id);
       const { life, site } = crew;
-      if (!state?.placed || !loaded.has(life) || !inView(life, site) || !world.owns(life, site)) continue; // prettier-ignore
+      if (!state?.placed || !loaded.has(life) || !world.owns(life, site)) continue;
+      if (!inView(tileToLngLat(life.tile, site))) continue;
       admitted.push(...crew.agents(progress ?? DONE, state.turn, this.time, zoom));
     }
   }

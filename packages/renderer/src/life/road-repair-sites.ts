@@ -415,14 +415,28 @@ function openIn(life: TileLife, lists: Lists, kept: KeptClear): Open['lists'] {
   open.set(life.geo, { kept: { ...kept }, lists: out });
   return out;
 }
+/** The ground that the city's events need, and from where to where each part of it reaches. */
+type Grounds = { ring: ReturnType<typeof trafficRings>[number]; box: ReturnType<typeof boundsOf> }[]; // prettier-ignore
+const grounds = new WeakMap<KeptClear['routes'], Grounds>();
+function groundsOf(routes: KeptClear['routes']): Grounds {
+  const saved = grounds.get(routes);
+  if (saved) return saved;
+  const out = routes
+    .flatMap(trafficRings)
+    .map((ring) => ({ ring, box: boundsOf(ring.map(([x, y]) => ({ x, y }))) }));
+  grounds.set(routes, out);
+  return out;
+}
 /** Whether a crew at a place would be in the way of an event or an emergency crew. */
 function inTheWay({ tile, perMeter }: TileLife, kept: KeptClear) {
   const { clear } = REPAIR_SITES;
   const inTile = (at: readonly [number, number]) => lngLatToTile(tile, ...at);
-  const events = kept.routes
-    .flatMap(trafficRings)
-    .map((ring) => wallOf([ring.map(inTile)]))
-    .filter(({ box: [x0, y0, x1, y1] }) => Math.max(x0, y0) < TILE_EXTENT && Math.min(x1, y1) > 0);
+  // Only what is in the tile, or beside it.
+  const [west, north] = tileToLngLat(tile, { x: 0, y: 0 }),
+    [east, south] = tileToLngLat(tile, { x: TILE_EXTENT, y: TILE_EXTENT });
+  const events = groundsOf(kept.routes)
+    .filter(({ box }) => box[0] < east && box[2] > west && box[1] < north && box[3] > south)
+    .map(({ ring }) => wallOf([ring.map(inTile)]));
   const stations = [...(kept.targets?.values() ?? [])]
     .filter(({ kind }) => kind !== 'building')
     .map(({ at }) => inTile(at));
