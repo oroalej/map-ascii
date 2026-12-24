@@ -1,4 +1,4 @@
-import type { Surroundings } from '@atlas/renderer';
+import type { Surroundings, WildCue } from '@atlas/renderer';
 import { carryOf } from './carry';
 import { SHOT_GAIN, type Level } from './mix';
 import type { ShotName } from './synth';
@@ -134,6 +134,50 @@ const FLIT_GAP = [1.3, 3.6] as const;
 const SQUEAK_GAP = [9, 24] as const;
 
 const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
+
+type CueSound = {
+  name: ShotName;
+  rate: readonly [number, number];
+  gain?: number;
+  /** The visitor did it, and hears it wherever it is on the screen (view.ts `atHand`). */
+  hand?: true;
+};
+/**
+ * What everything else that lives by the water, in the plaza and in the fields sounds like, as it
+ * happens (`AtlasEventMap.cue`): how low or high, and how loud beside the sound's usual 1.
+ */
+const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
+  flop: { name: 'splash', rate: [0.62, 0.74] },
+  snort: { name: 'moo', rate: [1.15, 1.3], gain: 0.5 },
+  net: { name: 'splash', rate: [1.2, 1.35], gain: 0.7 },
+  haul: { name: 'plop', rate: [0.8, 0.95], gain: 0.6 },
+  fish: { name: 'plop', rate: [1.2, 1.45], gain: 0.7 },
+  grain: { name: 'grains', rate: [0.95, 1.1], gain: 0.7 },
+  coo: { name: 'coo', rate: [0.92, 1.08], gain: 0.8 },
+  gate: { name: 'gate', rate: [0.94, 1.08] },
+  squelch: { name: 'squelch', rate: [0.88, 1.12] },
+  seedling: { name: 'seedling', rate: [0.9, 1.15] },
+  sickle: { name: 'sickle', rate: [0.92, 1.1] },
+  quacks: { name: 'quacks', rate: [0.95, 1.06], hand: true },
+  sweep: { name: 'sweep', rate: [0.94, 1.06] },
+};
+/** One such sound at a time, or two; the rest are only seen. */
+export class Cues {
+  private few = new Few();
+  hear(s: Surroundings, cue: WildCue, now: number): Cry | undefined {
+    const { name, rate, gain: loud = 1, hand } = CUES[cue.kind];
+    const from = hearFrom(s, cue);
+    const near = (hand ? atHand : closeness)(from, carryOf(name));
+    const gain = SHOT_GAIN[name] * loud * nearness(s.zoom) * fade(near);
+    if (gain < FAINT || !this.few.admit(near, now)) return;
+    const pitch = rate[0] + (rate[1] - rate[0]) * trait(cue.id, 4);
+    return {
+      name,
+      rate: pitch * (0.97 + 0.06 * Math.random()),
+      level: { gain, pan: 0.7 * from.pan, near },
+    };
+  }
+}
 
 /** The bats close by: now and then the wings of one, however many there are, and rarely a squeak. */
 export class Bats {

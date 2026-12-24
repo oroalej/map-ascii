@@ -332,9 +332,10 @@ import {
   paceDrift,
 } from './temperament';
 import { LifeInspection } from './inspection';
+import type { Drawn } from '../drawings/stamps';
 import type { LifeClass } from '../classes';
 import { dismissalLife } from './dismissal';
-import { fieldLife, workAnimal } from './field-life';
+import { workAnimal } from './field-life';
 import { flywayBirds } from './flyways';
 import { placeSeed } from './lights';
 import { UmbrellaMotion } from './umbrellas';
@@ -10408,6 +10409,8 @@ export type VisibleAgent = {
   /** Stable candle-pool phase seed in per-item mode. */
   candleSeed?: number;
   speech?: SpeechCue;
+  /** What it looks like, from the lowest to the top, instead of what its kind does; the main thread's own only. */
+  drawn?: readonly Drawn[];
   /** A transient airborne ball, packed before the ordinary person figure dispatch. */
   prop?: 'ball' | 'event';
   eventGround?: string;
@@ -10487,11 +10490,16 @@ export type VisibleAgent = {
    * only (wildlife/egrets.ts).
    */
   rider?: { drawSeed: number; back: number };
-  /** A harvest actor's name (life/field-life.ts), which has no simulated owner to describe. */
+  /** The name of one that nobody simulates (fields/, life/flyways.ts), so has nothing to describe. */
   fieldLabel?: string;
   /** Out only for the season, as whom its legend names: at the graves, at Mass, or at a stall. */
   season?: 'visitors' | 'congregations' | 'stalls';
+  /** What the legend lists it as, instead of by its kind (in-view.ts); the main thread's own only. */
+  known?: Known;
 };
+/** What the wild scenes of the main thread go by in the legend (wildlife/, legend.ts `WILD`). */
+export type Known =
+  'bathers' | 'net-fishing' | 'lamp-fishing' | 'hyacinths' | 'scarecrows' | 'straw-fires';
 
 export type LifeTile = { key: string; tile: TileId; life: LifeGeometry };
 type LifeHistory = { ceded: TileId[]; quotas: Partial<Record<Mover['kind'], number>> };
@@ -10508,10 +10516,9 @@ export type LifeWeather = {
   /** How wet the streets are, 0–1 (life/rain.ts), if not as wet as it rains. */
   wet?: number;
   sunAltitude: number;
-  /** Shared time and the wind's way for stateless actors (life/field-life.ts, life/flyways.ts). */
+  /** Shared time for stateless actors (life/dismissal.ts, life/flyways.ts). */
   field?: {
     time: number;
-    wind: readonly [number, number];
     /** Local minutes past midnight, for those that keep to the clock. */
     minutes?: number;
     /** Minutes since classes ended, while school is letting out (rhythm.ts `dismissalNow`). */
@@ -16033,21 +16040,10 @@ export class LifeWorld {
       return admitted;
     };
     if (out.length + eventCount <= maxAgents) {
-      const result = this.withFieldLife(
-        this.withBarriers(
-          withPeddlers(
-            this.withPuffs(withBirdCues(withBalls([...staged, ...out])), center, bounds),
-          ),
-          zoom,
-          bounds,
-          maxAgents,
-        ),
-        levels,
+      const result = this.withBarriers(
+        withPeddlers(this.withPuffs(withBirdCues(withBalls([...staged, ...out])), center, bounds)),
         zoom,
-        weather,
-        center,
         bounds,
-        crowd,
         maxAgents,
       );
       this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
@@ -16084,19 +16080,10 @@ export class LifeWorld {
       count += group.agents.length;
     }
     for (const group of selected.sort((a, b) => a.index - b.index)) kept.push(...group.agents);
-    const result = this.withFieldLife(
-      this.withBarriers(
-        withPeddlers(this.withPuffs(withBirdCues(withBalls(kept)), center, bounds)),
-        zoom,
-        bounds,
-        maxAgents,
-      ),
-      levels,
+    const result = this.withBarriers(
+      withPeddlers(this.withPuffs(withBirdCues(withBalls(kept)), center, bounds)),
       zoom,
-      weather,
-      center,
       bounds,
-      crowd,
       maxAgents,
     );
     this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
@@ -16193,50 +16180,6 @@ export class LifeWorld {
         admitted,
         maxAgents,
       );
-    }
-    return admitted;
-  }
-
-  /** The harvest's actors, after every other agent so they are the first to drop at the cap. */
-  private withFieldLife(
-    admitted: VisibleAgent[],
-    levels: Activity,
-    zoom: number,
-    weather: LifeWeather,
-    center: [number, number],
-    bounds: LngLatBounds | undefined,
-    crowd: number,
-    maxAgents: number,
-  ) {
-    const { harvest } = levels;
-    const field = weather.field;
-    if (!harvest || !field || bandVisibility(LIFE_ZOOM.person, zoom) < 1) return admitted;
-    if (!harvest.spread && harvest.ducks <= 0 && !harvest.burning) return admitted;
-    const frame = fieldLife({
-      tiles: [...this.tiles.values()].map((life) => ({ tile: life.tile, geo: life.geo })),
-      harvest,
-      time: field.time,
-      wind: field.wind,
-      birds: levels.bird,
-      center,
-      bounds,
-      crowd,
-      ...(this.mixedZoom && {
-        owns: ({ geo }, p) => {
-          for (const life of this.tiles.values()) if (life.geo === geo) return this.owns(life, p);
-          return false;
-        },
-      }),
-    });
-    for (const agent of frame.agents) {
-      if (admitted.length >= maxAgents) break;
-      admitted.push(agent);
-    }
-    if (frame.puffs.length) {
-      const packet = new Float64Array(this.puffPacket.length + frame.puffs.length);
-      packet.set(this.puffPacket);
-      packet.set(frame.puffs, this.puffPacket.length);
-      this.puffPacket = packet;
     }
     return admitted;
   }

@@ -1,16 +1,18 @@
 /**
  * Birds that fly off (flights.ts): the wingbeats of one bird a take, from its first to out of earshot.
- * And of a bat, which passes (wild.ts) or is shooed.
+ * And of a bat, which passes (wild.ts) or is shooed, and of a whole flock of little birds.
  */
 import {
   at,
   between,
+  buffer,
   type Build,
   type Curve,
   filter,
   mix,
   noise,
   nth,
+  puff,
   type Rand,
   SOUND_RATE,
 } from './dsp';
@@ -98,6 +100,13 @@ const SKIN: Wing = { push: [230, 620], rustle: [780, 0.12], dull: 1500 };
 /** The same, beaten for its life: each stroke claps a little. */
 const TAUT: Wing = { push: [300, 980], rustle: [1100, 0.16], dull: 2600 };
 
+/** A flock that goes up: how many birds, over how many seconds, and how fast their wings are. */
+interface Flock {
+  birds: number;
+  within: number;
+  rate: readonly [from: number, to: number];
+}
+
 export const WING_SHOTS = {
   // A sparrow or a swallow: too fast to count, a soft "frrrp".
   wingsSmall: (rand, take) =>
@@ -125,6 +134,35 @@ export const WING_SHOTS = {
       ),
       rand,
     ),
+  // Little birds that go up all together: too many wings to tell apart, one soft "frrrr" that comes
+  // up and is carried off. A big flock is several of these in a row (flights.ts).
+  wingsFlock(rand, take) {
+    const { birds, within, rate } = nth<Flock>(
+      [
+        { birds: 20, within: 0.45, rate: [14, 21] },
+        { birds: 26, within: 0.6, rate: [15, 23] },
+        { birds: 16, within: 0.35, rate: [13, 19] },
+      ],
+      take,
+    );
+    const out = buffer(1.35);
+    const seconds = out.length / SOUND_RATE;
+    // Bigger and smaller ones, and some turned away.
+    const airs = [430, 620, 880].map((f) => filter(noise(8192, rand), 'band', f, 0.8));
+    for (let bird = 0; bird < birds; bird++) {
+      const air = nth(airs, bird);
+      const from = 0.01 + within * (bird / birds);
+      const pace = between(rand, ...rate);
+      // A few are close, and are what gives it its beat.
+      const force = 0.12 + 0.88 * rand() ** 3;
+      for (let t = from; t < seconds - 0.08; t += between(rand, 0.92, 1.08) / pace) {
+        const gone = (t - from) / (seconds - from);
+        const g = force * Math.min(1, 0.3 + (t - from) / 0.12) * (1 - gone) ** 1.3;
+        puff(out, air, t, 0.2 / pace, 0.13 / pace, g, rand);
+      }
+    }
+    return filter(out, 'low', [0, 1700, 0.4, 1500, 1, 800], 0.6, false);
+  },
   // A pigeon: its wings clap over its back as it goes up, and whistle once it is on its way.
   wingsPigeon: (rand, take) =>
     wingbeats(

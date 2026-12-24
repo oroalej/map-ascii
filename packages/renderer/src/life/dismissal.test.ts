@@ -263,7 +263,7 @@ describe('in the world', () => {
   const weather = (dismissal?: number) => ({
     rain: 0,
     sunAltitude: 20,
-    field: { time: midway(geo).time, wind: [1, 0] as const, minutes: OUT + 30, dismissal },
+    field: { time: midway(geo).time, minutes: OUT + 30, dismissal },
   });
   const setup = () => {
     const world = new LifeWorld();

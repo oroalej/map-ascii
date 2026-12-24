@@ -1,9 +1,9 @@
 // @vitest-environment node
-import type { SoundingAgent, Surroundings } from '@atlas/renderer';
+import type { SoundingAgent, Surroundings, WildCue } from '@atlas/renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loopLevels } from './mix';
+import { loopLevels, SHOT_GAIN } from './mix';
 import { ground, scene } from './scene.test-utils';
-import { Bats, frogVoice, Frogs, Hush, type Cry } from './wild';
+import { Bats, Cues, frogVoice, Frogs, Hush, type Cry } from './wild';
 
 const METER = 1 / 111_200;
 type Chorus = Surroundings['frogs'];
@@ -148,5 +148,60 @@ describe('bats', () => {
     expect(heard(10, { agents: stream, zoom: 17 })).toEqual([]);
     const other = { ...bat(1), bird: { species: 'maya', pose: 0 } as const };
     expect(heard(10, { agents: [other] })).toEqual([]);
+  });
+});
+
+describe('the river and the plaza', () => {
+  const at = (east: number, id = 1) => ({ kind: 'flop', id, lng: east * METER, lat: 0 }) as const;
+
+  it('are heard as they happen, from close by and on their side', () => {
+    const hear = (east: number, zoom = 20) => new Cues().hear(scene({ zoom }), at(east), 0);
+    expect(hear(0)!.name).toBe('splash');
+    expect(hear(0)!.level.gain).toBeGreaterThan(2 * hear(60)!.level.gain);
+    expect(hear(0)!.level.gain).toBeGreaterThan(hear(0, 16)!.level.gain);
+    expect(hear(60)!.level.pan).toBeGreaterThan(0);
+    expect(hear(5000)).toBeUndefined();
+  });
+
+  it('are no more than a couple at a time', () => {
+    const cues = new Cues();
+    const heard = (now: number) =>
+      Array.from({ length: 9 }, (_, i) => cues.hear(scene({ zoom: 20 }), at(0, i), now));
+    expect(heard(0).filter(Boolean)).toHaveLength(2);
+    expect(heard(1).filter(Boolean)).toHaveLength(2);
+  });
+});
+
+describe('the rice fields', () => {
+  const hear = (kind: WildCue['kind'], east = 0, id = -7) =>
+    new Cues().hear(scene({ zoom: 20 }), { kind, id, lng: east * METER, lat: 0 }, 0);
+  const work = ['gate', 'squelch', 'seedling', 'sickle', 'sweep'] as const;
+
+  it('have a sound for each kind of work, as low or high as whoever does it', () => {
+    for (const kind of [...work, 'quacks'] as const) {
+      expect(hear(kind)!.name).toBe(kind);
+      expect(hear(kind)!.level.gain).toBe(SHOT_GAIN[kind]);
+      const rates = Array.from({ length: 30 }, (_, id) => hear(kind, 0, -id)!.rate);
+      expect(new Set(rates).size, kind).toBeGreaterThan(25);
+      expect(Math.min(...rates), kind).toBeGreaterThan(0.85);
+      expect(Math.max(...rates), kind).toBeLessThan(1.2);
+    }
+  });
+
+  it('are heard from the dike beside them, and the small things only right there', () => {
+    const reach = (kind: WildCue['kind']) => {
+      let meters = 0;
+      while (hear(kind, meters)) meters += 2;
+      return meters;
+    };
+    for (const kind of work) {
+      expect(reach(kind), kind).toBeLessThan(70);
+      expect(hear(kind, 10)!.level.gain, kind).toBeLessThan(hear(kind)!.level.gain);
+    }
+    expect(reach('seedling')).toBeLessThan(reach('sweep'));
+    expect(reach('sweep')).toBeLessThan(reach('gate'));
+    // Whoever scatters a flock of ducks hears it, off to the side too.
+    expect(hear('quacks', 85)!.level.gain).toBeGreaterThan(0.3 * hear('quacks')!.level.gain);
+    expect(hear('quacks', 85)!.level.gain).toBeLessThan(hear('quacks')!.level.gain);
   });
 });

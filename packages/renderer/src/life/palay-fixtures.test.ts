@@ -5,16 +5,17 @@ import { fixturePass, placeGrid, type View } from '../passes';
 import type { CellTargets, GL } from '../gpu';
 import type { ThemeResources } from '../gpu-context';
 import { glyphFragmentFor } from '../shaders/glyph';
-import { PALAY_SHOW_SHARE } from './config';
 import {
   FixturePart,
   packFixtures,
   palayFixtures,
+  palayStateOf,
   type FixtureGrid,
   type PalayFixture,
-  type PalayState,
 } from './fixtures';
 import type { LifeGeometry } from './geometry';
+import type { Gathered } from './gather';
+import { edgeOf } from './sweep';
 import { DRYING_STRIDE } from './palay';
 
 const COLS = 80,
@@ -30,21 +31,26 @@ const gridAt = (perMeterX: number, perMeterY = perMeterX * (5 / 9)): FixtureGrid
   cellHeight: 9,
   toCell: (x, y) => [x * perMeterX, y * perMeterY],
 });
-/** A strip in meters, along x, starting 10 m in. */
-const strip = (hash = 0.1, length = 40, y = 40): PalayFixture => ({
+const lies = (share: number): Gathered => ({
+  share,
+  inward: share > 0,
+  since: -Infinity,
+  base: share,
+  pace: 'day',
+  sacks: false,
+  before: undefined,
+});
+/** A strip in meters, along x, starting 10 m in, that is this far gathered, or not in use. */
+const strip = (share: number | undefined = 0, length = 40, y = 40): PalayFixture => ({
   kind: 'palay',
   from: [10, y],
   to: [10 + length, y],
   across: [10, y + 1],
-  hash,
+  hash: 0.1,
+  length,
+  now: share === undefined ? undefined : lies(share),
 });
-const OUT: PalayState = { drying: 1, covered: false, hour: 8 };
-const pack = (
-  fixtures: PalayFixture[],
-  grid: FixtureGrid,
-  zoom: number,
-  palay: PalayState | null = OUT,
-) =>
+const pack = (fixtures: PalayFixture[], grid: FixtureGrid, zoom: number, life = true) =>
   packFixtures(
     new Uint8Array(COLS * ROWS * 4),
     grid,
@@ -54,7 +60,7 @@ const pack = (
     0,
     undefined,
     undefined,
-    palay ?? undefined,
+    life ? palayStateOf(fixtures) : undefined,
   );
 const cells = (texels: Uint8Array) => {
   const out: { c: number; r: number; part: number; glyph: string }[] = [];
@@ -85,46 +91,33 @@ describe('palay strips', () => {
     for (let c = from; c <= to; c++) expect(columns.has(c)).toBe(true);
     for (const cell of drawn) {
       expect(cell.part).toBe(FixturePart.palay);
-      expect(['▒', '░']).toContain(cell.glyph);
+      expect(cell.glyph).toBe('▒');
     }
   });
 
-  it('draws raked rows from z19, turning them with an hourly hash', () => {
-    const glyphs = (hour: number) =>
-      new Set(cells(pack([strip()], z19, 19, { ...OUT, hour }).texels).map((cell) => cell.glyph));
-    const seen = new Set<string>();
-    for (let hour = 0; hour < 24; hour++) {
-      const one = glyphs(hour);
-      expect(one.size).toBe(1);
-      for (const glyph of one) seen.add(glyph);
-    }
-    expect([...seen].sort()).toEqual(["'", '≡']);
-  });
-
-  it('heaps into about a third of its length under a tarp when covered', () => {
+  it('heaps into the middle of the strip under a tarp when gathered', () => {
     const open = cells(pack([strip()], z19, 19).texels);
-    const heap = cells(pack([strip()], z19, 19, { ...OUT, covered: true }).texels);
+    const heap = cells(pack([strip(1)], z19, 19).texels);
     const span = (list: typeof open) =>
       Math.max(...list.map((cell) => cell.c)) - Math.min(...list.map((cell) => cell.c));
-    expect(span(heap) / span(open)).toBeCloseTo(1 / 3, 1);
+    const middle = (list: typeof open) =>
+      (Math.max(...list.map((cell) => cell.c)) + Math.min(...list.map((cell) => cell.c))) / 2;
+    expect(span(heap) / span(open)).toBeCloseTo(edgeOf(40, 1) / edgeOf(40, 0), 1);
+    expect(Math.abs(middle(heap) - middle(open))).toBeLessThanOrEqual(1);
+    for (const cell of open) expect(cell.part).toBe(FixturePart.palay);
     for (const cell of heap) {
       expect(cell.part).toBe(FixturePart.palayCover);
       expect(cell.glyph).toBe('▓');
     }
   });
 
-  it('shows a strip when its hash is below its share of the drying', () => {
-    const shown = (hash: number, drying: number) =>
-      cells(pack([strip(hash)], z17, 17, { ...OUT, drying }).texels).length > 0;
-    expect(shown(PALAY_SHOW_SHARE - 0.01, 1)).toBe(true);
-    expect(shown(PALAY_SHOW_SHARE + 0.01, 1)).toBe(false);
-    expect(shown(0.1, 0.5)).toBe(true);
-    expect(shown(0.2, 0.5)).toBe(false);
-    expect(shown(0.1, 0)).toBe(false);
+  it('leaves out the strips that are not in use', () => {
+    const idle: PalayFixture = { ...strip(), now: undefined };
+    expect(cells(pack([idle], z17, 17).texels)).toEqual([]);
   });
 
   it('draws nothing with Life off or below its zoom band', () => {
-    const off = pack([strip()], z17, 17, null);
+    const off = pack([strip()], z17, 17, false);
     expect(cells(off.texels)).toEqual([]);
     expect(off.visibility.palay).toBeUndefined();
     const far = pack([strip()], z17, 16);
@@ -190,33 +183,44 @@ describe('fixturePass with palay', () => {
 
   it('packs on a change of state, not per frame, and clears with Life off', () => {
     const targets = { cols: 100, rows: 100, fixtureTex: {}, signalLightTex: {} } as CellTargets;
-    const fixtures: PalayFixture[] = [
-      { ...strip(), from: [40, 50], to: [60, 50], across: [40, 51] },
-    ];
-    const pass = (state?: PalayState, zoom = 17) =>
+    const at = (share: number): PalayFixture => ({
+      ...strip(share, 20),
+      from: [40, 50],
+      to: [60, 50],
+      across: [40, 51],
+    });
+    const fixtures = [at(0)];
+    const draw = (life: boolean) =>
       fixturePass(
         gl,
         targets,
         resources,
-        { ...view, camera: { ...view.camera, zoom } },
+        view,
         placement,
         fixtures,
         0,
         false,
         undefined,
-        state,
+        life ? palayStateOf(fixtures) : undefined,
       );
-    expect(pass(OUT).palay).toBe(true);
+    const pass = () => draw(true);
+    const lie = (share: number) => (fixtures[0]!.now = lies(share));
+    expect(pass().palay).toBe(true);
     upload.mockClear();
-    pass(OUT);
+    pass();
     expect(upload).not.toHaveBeenCalled();
-    // The hour only turns rows, which don't show at z17.
-    pass({ ...OUT, hour: 9 });
-    expect(upload).not.toHaveBeenCalled();
-    pass({ ...OUT, covered: true });
-    expect(upload).toHaveBeenCalled();
+    // As it is drawn together the wash under it shrinks a step at a time, not in every frame.
+    let packed = 0;
+    for (let share = 0; share <= 1; share += 0.01) {
+      lie(share);
+      upload.mockClear();
+      pass();
+      if (upload.mock.calls.length) packed++;
+    }
+    expect(packed).toBeGreaterThan(1);
+    expect(packed).toBeLessThan(8);
     upload.mockClear();
-    expect(pass(undefined).palay).toBeUndefined();
+    expect(draw(false).palay).toBeUndefined();
     expect(upload).toHaveBeenCalled();
   });
 });
