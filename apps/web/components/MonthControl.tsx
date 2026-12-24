@@ -8,6 +8,7 @@ import {
   type ClimateConfig,
   type RuntimeStreetWorks,
 } from '@atlas/shared';
+import { useReducedMotion } from '@/lib/motion';
 import { useLifeStore } from '@/state/life';
 import { useTodayShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
@@ -20,13 +21,19 @@ export const MONTHS =
     ' ',
   );
 
-/** What a month changes on the map: what grows, and in today's city how far its street works are. */
+/**
+ * What a month changes on the map: what grows, and in today's city how far its street works are, as
+ * long as there is any life on its streets.
+ */
 export function useMonthly(
   climate: ClimateConfig | undefined,
   streetWorks: RuntimeStreetWorks | undefined,
 ) {
+  const today = useTodayShown(),
+    life = useLifeStore((s) => s.enabled),
+    reduced = useReducedMotion();
   const things = yearlyThings(climate),
-    works = useTodayShown() ? monthlyWorks(streetWorks) : [];
+    works = today && life && !reduced ? monthlyWorks(streetWorks) : [];
   return { things, works, any: things.length + works.length > 0 };
 }
 

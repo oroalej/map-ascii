@@ -29,8 +29,14 @@ const works: Required<RuntimeStreetWorks> = {
 const { collection, repairs, construction } = works;
 const PRESENT = useAtlasStore.getState().year;
 let container: HTMLDivElement, root: Root;
+let reduced: boolean;
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  reduced = false;
+  vi.stubGlobal('matchMedia', () => ({
+    ...{ addEventListener() {}, removeEventListener() {} },
+    matches: reduced,
+  }));
   vi.useFakeTimers({ toFake: ['Date'] });
   // December 1 in Manila, still November 30 in Greenwich.
   vi.setSystemTime('2026-11-30T17:00:00Z');
@@ -42,7 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
-  useLifeStore.setState({ month: undefined, time: 'live', wind: 'live', season: 'auto' });
+  useLifeStore.setState({ enabled: true, month: undefined, time: 'live', wind: 'live', season: 'auto' }); // prettier-ignore
   useTimelineStore.setState({ history: null });
   useAtlasStore.setState({ year: PRESENT });
   vi.useRealTimers();
@@ -127,6 +133,24 @@ it('says that a month moves on what the city builds and repairs, whichever the p
   expect(note()).toBeUndefined();
   pick(0);
   expect(note()).toBe('Pick a month to see how far building sites are by then.');
+});
+
+it('says nothing of them while nobody is about, as nobody builds or repairs then', () => {
+  const plain = 'Pick a month to see its grass and rivers. Nothing else changes.';
+  useLifeStore.setState({ enabled: false });
+  render(climate, works);
+  expect(note()).toBe(plain);
+  pick(4);
+  expect(note()).toBe('Rivers low.');
+  pick(0);
+  act(() => useLifeStore.setState({ enabled: true }));
+  expect(note()).toContain('building sites');
+  reduced = true;
+  render(climate, works);
+  expect(note()).toBe(plain);
+  // Nothing would change at all.
+  render(base, works);
+  expect(container.innerHTML).toBe('');
 });
 
 it('says nothing of them in any year but today’s, which has none', () => {
