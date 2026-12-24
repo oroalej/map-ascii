@@ -24,6 +24,7 @@ import {
   stopFor,
   type CityHistory,
   type HistoryScene,
+  type RainKind,
   type ShopHours,
 } from '@atlas/shared';
 import { sameReferenceMembers } from './cache-inputs';
@@ -170,10 +171,14 @@ import { formationPlaces } from './life/formation-places';
 import { carryGusts, gustOverMap } from './life/gusts';
 import { kiteDay } from './life/kite-day';
 import { glowOf, rollingIn, strikeAt } from './life/lightning';
-import { stepWetness, type Wetness } from './life/rain';
+import { feltRain, stepWetness, type Wetness } from './life/rain';
 import { RUNOFF, stepFlow, type Flow } from './life/runoff';
 import { eventGroundAllows, groundForRoute } from './life/ground-events';
 import {
+  chosenRain,
+  gloomOf,
+  rainKindOf,
+  RAINS,
   showerAt,
   showerChance,
   showersBetween,
@@ -355,6 +360,8 @@ export type { AtlasProfile } from './profile';
 export type { QualityChoice, QualityState } from './quality';
 export type { ShaderTiming } from './gpu-context';
 export type { WindChoice } from './life/wind';
+/** The rain on the map: the city's own showers (`live`), none, or one kind that goes on and on. */
+export type RainChoice = 'live' | 'none' | RainKind;
 export { cityTime, type LocalTime } from './life/clock';
 
 /** Resolved immutable calendar selection for controls and the fixture legend. */
@@ -393,6 +400,11 @@ export type LifeSettings = {
    * `climate`), else a strength, from the season's direction.
    */
   wind: WindChoice;
+  /**
+   * What falls: `'live'` for the city's showers as they come with a live wind, `'none'`, or a kind of
+   * rain that keeps falling whatever the wind. A storm brings its own.
+   */
+  rain: RainChoice;
   /**
    * The month (1–12) whose trees, grass, rivers and crops the map shows; without one, today's. The
    * sun, the weather and the festivals stay where they are.
@@ -697,8 +709,8 @@ export type Atlas = {
   setLife(settings: Partial<LifeSettings>): void;
   getLife(): LifeSettings;
   getSeason(): SeasonState | null;
-  /** Whether a shower that came by itself is raining on the map (`showerchange`). */
-  isShowering(): boolean;
+  /** What kind of rain falls on the map now, but for a storm's (`showerchange`). */
+  getRain(): RainKind | undefined;
   /** Whether it is dark enough on the map for the flashlight to shine (`darkchange`). */
   isDark(): boolean;
   /**
@@ -818,6 +830,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     enabled: true,
     time: 'live',
     wind: 'live',
+    rain: 'live',
     season: 'auto',
     ...options.life,
   };
@@ -910,6 +923,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    */
   const currentRain = (): number =>
     rainFor(prevailingWind(life.wind, options.climate, cityMonth), reducedMotion, shower);
+  /** What kind of rain the passing shower brings now, or the visitor's. */
+  const falling = () => (shower?.rain ? shower.kind : undefined);
   /** Whether it storms: the visitor chose it, or it is the season's wind. */
   const storming = (): boolean =>
     prevailingWind(life.wind, options.climate, cityMonth).strength === 'storm';
@@ -931,7 +946,17 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     return strike?.id === struck ? strike : undefined;
   };
   /** Whether it rains on whoever is out: from the first drops worth an umbrella to the last. */
-  const rainOnLife = (): number => ((wetness?.rain ?? currentRain()) > 0.25 ? 1 : 0);
+  const rainOnLife = (): number => feltRain(wetness?.rain ?? currentRain());
+  /** The kind of rain that falls, or fell last, until its last drop is down. */
+  let raining: RainKind | undefined;
+  /** Let it rain for `dt` seconds more. */
+  const stepRain = (dt: number): Wetness => {
+    const target = currentRain();
+    wetness = stepWetness(wetness, target, dt);
+    if (target > 0) raining = storming() ? 'downpour' : falling();
+    else if (!wetness.rain) raining = undefined;
+    return wetness;
+  };
   let theme = themes[options.theme ?? 'dark'];
   let destroyed = false;
   /** The WebGL context is lost: nothing draws, and no GPU handle is valid. */
@@ -1990,6 +2015,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             wind: worldWind(time),
             weather: {
               rain: rainOnLife(),
+              falls: raining,
               river: nature.river,
               minutes: cityMinutes,
               season: season?.id ?? null,
@@ -2592,7 +2618,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         hours && {
           drying: harvest.drying,
           time: lifeActive() ? sharedTime() : undefined,
-          weather: stormy ? 'storm' : life.wind === 'live' ? 'live' : 'dry',
+          weather:
+            stormy || RAINS[life.rain as RainKind]
+              ? 'storm'
+              : life.rain === 'live' && life.wind === 'live'
+                ? 'live'
+                : 'dry',
           showers: downpours?.showers ?? [],
           out: harvest.spread,
           hours,
@@ -2763,9 +2794,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let windowsDrawn = windowShare;
   let windowSpell = 0;
   let glint = 0;
-  /** How likely a slot that starts then is to have a shower. */
+  /** How likely a slot that starts then is to have a shower, and what kind. */
   const showerChanceAt = (at: Date) =>
     showerChance(options.climate?.showers, cityTime(at, zone).month);
+  const rainKindAt = (at: Date, roll: number) =>
+    rainKindOf(options.climate?.showers, cityTime(at, zone).month, roll);
   const updateSun = (at: number) => {
     if (at - lastSun < SUN_MS) return;
     lastSun = at;
@@ -2824,10 +2857,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     stormSince = storm ? (stormSince ?? sharedTime()) : undefined;
     // A shower keeps to the real clock, whatever hour the map shows, so it always comes and goes.
     // None passes over a story, which has the weather of its own day.
+    const sunny = position.altitude > SHOWERS.sun;
     const passing =
-      life.wind === 'live' && !storm && !reducedMotion && !playbill.story
-        ? showerAt(now(), sky.seed, showerChanceAt)
-        : undefined;
+      storm || reducedMotion || playbill.story || life.rain === 'none'
+        ? undefined
+        : life.rain !== 'live'
+          ? chosenRain(life.rain, sunny)
+          : life.wind === 'live'
+            ? showerAt(now(), sky.seed, showerChanceAt, rainKindAt, sunny)
+            : undefined;
     const slot = Math.floor(sharedTime() / SHOWERS.slot);
     if (slot !== downpours?.slot && options.climate?.crops?.rice?.harvest)
       downpours = {
@@ -2837,11 +2875,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           sharedTime() + SHOWERS.slot,
           sky.seed,
           showerChanceAt,
+          rainKindAt,
         ),
       };
-    const rained = !!shower?.rain;
+    const rained = falling();
     shower = passing;
-    if (!!passing?.rain !== rained) emit('showerchange', !rained);
+    if (falling() !== rained) emit('showerchange', !!falling());
     const gathered = passing?.clouds ?? 0;
     const closed = storm || told?.acts.some(({ kind }) => kind === 'storm');
     const nextCover = closed ? 1 : cloudCover(moment, sky.seed, gathered, next);
@@ -3771,7 +3810,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cloudOffset = driftClouds(cloudOffset, wind, (now - lastCloudAt) / 1000, false);
       if (watch.watched() && !reducedMotion)
         gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
-      wetness = stepWetness(wetness, currentRain(), Math.max(0, now - wetAt) / 1000);
+      const { rain, wet } = stepRain(Math.max(0, now - wetAt) / 1000);
       wetAt = now;
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
       const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
@@ -3779,10 +3818,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (flash > 0) struck = strike!.id;
       if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
-      flow = stepFlow(flow, wetness.rain, Math.max(0, now - flowAt) / 1000);
+      flow = stepFlow(flow, rain, Math.max(0, now - flowAt) / 1000);
       flowAt = now;
       if (runoff) runoff.flow = flow;
-      else askForRunoff(wetness.rain);
+      else askForRunoff(rain);
       lastCloudAt = now;
       if (misty && !reducedMotion)
         mistTrail?.move(
@@ -3839,8 +3878,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       lifeMs = smooth(lifeMs, performance.now() - lifeStart);
       if (fresh) timed('lights', () => drawLights(cellsDrawn));
       const weather: Weather = {
-        rain: wetness.rain,
-        wet: wetness.wet,
+        rain,
+        gloom: gloomOf(raining, rain),
+        kind: raining,
+        wet,
         bursts: showers,
         year: nature,
         wind,
@@ -4164,6 +4205,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           weather,
           moonlight: moonShown(moon, daylight),
           time,
+          daylight,
           light: flashlight?.beam,
           flash,
           focused: isFocused(focus),
@@ -4233,7 +4275,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         (now - rideMovedAt < ACTIVE_MS ||
           // Moths and fireflies, which stay, are slow.
           touching.some(({ draw, seconds }) => draw && seconds < Infinity) ||
-          wetness.rain > 0 ||
+          rain > 0 ||
           outpacesIdle(
             Math.max(posed().fastest, wildlife?.fastest ?? 0, fields?.fastest ?? 0),
             metersPerCssPx(camera) / dpr,
@@ -5049,6 +5091,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       month: cityMonth,
       sunAltitude: emojiSunAltitude ?? 90,
       rain: wetness?.rain ?? currentRain(),
+      rainKind: raining,
       wet: wetness?.wet ?? 0,
       wind: reducedMotion
         ? 0
@@ -5149,7 +5192,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     },
     getLife: () => ({ ...life }),
     getSeason: () => seasonSnapshot,
-    isShowering: () => !!shower?.rain,
+    getRain: falling,
     isDark: nightCame,
     setEmergency(data) {
       emergency = data;

@@ -1,8 +1,17 @@
-import type { ShowersConfig } from '@atlas/shared';
+import { RAIN_KINDS, type RainKind, type ShowersConfig } from '@atlas/shared';
 import { expect, it } from 'vitest';
-import { showerAt, showerChance, showersBetween, SHOWERS } from './showers';
+import {
+  chosenRain,
+  gloomOf,
+  rainKindOf,
+  RAINS,
+  showerAt,
+  showerChance,
+  showersBetween,
+  SHOWERS,
+} from './showers';
 
-const { slot, shortest, longest, drizzle, gather, clear, front } = SHOWERS;
+const { slot, shortest, longest, gather, clear, front } = SHOWERS;
 const showers: ShowersConfig = {
   rainyDays: [19, 13, 12, 8, 10, 12, 15, 12, 15, 21, 23, 23],
   source: 'test',
@@ -60,6 +69,7 @@ it('fills the share of slots it is asked to, evenly', () => {
 
 it('rains for minutes at one strength, under clouds that come first and leave last', () => {
   const strengths = new Set<number>();
+  const kinds = new Set<RainKind>();
   for (let k = first; k < first + 60; k++) {
     const seconds = weather(k, 1);
     const wet = seconds.flatMap((now, s) => (now?.rain ? [s] : []));
@@ -69,21 +79,30 @@ it('rains for minutes at one strength, under clouds that come first and leave la
     const rain = new Set(wet.map((s) => seconds[s]!.rain));
     expect(rain.size).toBe(1);
     strengths.add([...rain][0]!);
+    // One kind from its first cloud to its last, as hard and as long as those are.
+    const all = new Set(seconds.flatMap((now) => (now ? [now.kind] : [])));
+    expect(all.size).toBe(1);
+    const [kind] = [...all] as [RainKind];
+    kinds.add(kind);
+    const { clouds, lasts, front: gust } = RAINS[kind];
+    expect([...rain][0]).toBeGreaterThanOrEqual(RAINS[kind].rain[0]);
+    expect([...rain][0]).toBeLessThanOrEqual(RAINS[kind].rain[1]);
+    expect(wet.length).toBeGreaterThanOrEqual(lasts[0]);
+    expect(wet.length).toBeLessThanOrEqual(lasts[1] + 1);
     // Overcast from the first drops to the last, and clear again before the next slot.
-    for (const s of wet) expect(seconds[s]!.clouds).toBe(1);
-    expect(seconds[wet[0]! - gather / 2]!.clouds).toBeCloseTo(0.5, 1);
-    expect(seconds[wet.at(-1)! + clear / 2]!.clouds).toBeCloseTo(0.5, 1);
+    for (const s of wet) expect(seconds[s]!.clouds).toBe(clouds);
+    expect(seconds[wet[0]! - gather / 2]!.clouds / clouds).toBeCloseTo(0.5, 1);
+    expect(seconds[wet.at(-1)! + clear / 2]!.clouds / clouds).toBeCloseTo(0.5, 1);
     expect(seconds[0]?.clouds ?? 0).toBeLessThan(0.05);
     expect(seconds[slot - 1]?.clouds ?? 0).toBeLessThan(0.05);
-    expect(seconds[wet[0]!]!.front).toBeGreaterThan(0.95);
+    expect(seconds[wet[0]!]!.front).toBeGreaterThanOrEqual(0.95 * gust);
     expect(seconds[wet[0]! + front + 1]!.front).toBe(0);
     for (let s = 1; s < slot; s++)
       expect(
         Math.abs((seconds[s]?.clouds ?? 0) - (seconds[s - 1]?.clouds ?? 0)),
       ).toBeLessThanOrEqual(1 / gather + 1e-9);
   }
-  expect(Math.min(...strengths)).toBeGreaterThanOrEqual(drizzle);
-  expect(Math.max(...strengths)).toBeLessThanOrEqual(1);
+  expect(kinds.size).toBe(RAIN_KINDS.length);
   expect(strengths.size).toBeGreaterThan(50);
 });
 
@@ -120,4 +139,54 @@ it('tells when each shower falls ahead of time, to the second, and in order', ()
   const wet = (seconds: number) => falls.some((fall) => seconds >= fall.from && seconds < fall.to);
   for (let at = from + 0.5; at < from + 40 * slot; at += 37)
     expect(!!showerAt(new Date(at * 1000), 5, chance)?.rain).toBe(wet(at));
+});
+
+it('takes the kinds of a month from the city, and has its own mix for one that says none', () => {
+  const only = (kind: RainKind): ShowersConfig => ({
+    ...showers,
+    kinds: {
+      shares: Object.fromEntries(
+        RAIN_KINDS.map((one) => [one, Array<number>(12).fill(one === kind ? 1 : 0)]),
+      ) as Record<RainKind, number[]>,
+      source: 'test',
+    },
+  });
+  for (const kind of RAIN_KINDS)
+    for (const roll of [0, 0.3, 0.999]) expect(rainKindOf(only(kind), 7, roll)).toBe(kind);
+  const drawn = Array.from({ length: 1000 }, (_, i) => rainKindOf(undefined, 7, i / 1000));
+  for (const kind of RAIN_KINDS)
+    expect(drawn.filter((one) => one === kind).length / 1000).toBeCloseTo(SHOWERS.mix[kind], 2);
+});
+
+it('has no two kinds that rain equally hard, for all who go by that alone', () => {
+  const ranges = Object.values(RAINS)
+    .map(({ rain }) => rain)
+    .sort(([a], [b]) => a - b);
+  ranges.slice(1).forEach(([from], i) => expect(from).toBeGreaterThan(ranges[i]![1]));
+});
+
+it('rains in sunshine only while the sun is up, and drizzles without it', () => {
+  const sunshower = () => 'sunshower' as const;
+  const at = (s: number, sunny: boolean) =>
+    showerAt(new Date((first * slot + s) * 1000), 5, () => 1, sunshower, sunny);
+  let s = 0;
+  while (!at(s, true)?.rain) s++;
+  expect(at(s, true)).toMatchObject({ kind: 'sunshower', front: 0 });
+  expect(at(s, true)!.clouds).toBeLessThan(0.5);
+  const dark = at(s, false)!;
+  expect(dark).toMatchObject({ kind: 'drizzle', clouds: 1 });
+  expect(dark.rain).toBeLessThanOrEqual(RAINS.drizzle.rain[1]);
+  // It takes none of the light, and the others the more the harder they come down.
+  expect(gloomOf('sunshower', 0.36)).toBe(0);
+  const gloom = (['drizzle', 'steady', 'downpour'] as const).map((kind) => gloomOf(kind, 1));
+  expect(gloom).toEqual([...gloom].sort());
+  expect(gloomOf('downpour', 0)).toBe(0);
+  // A storm's rain, of which no shower knows the kind, is as dark as it is hard.
+  expect(gloomOf(undefined, 1)).toBe(1);
+});
+
+it('keeps the rain a visitor chose at its hardest', () => {
+  for (const kind of RAIN_KINDS)
+    expect(chosenRain(kind, true)).toMatchObject({ kind, rain: RAINS[kind].rain[1], front: 0 });
+  expect(chosenRain('sunshower', false).kind).toBe('drizzle');
 });

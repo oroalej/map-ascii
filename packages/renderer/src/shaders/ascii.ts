@@ -17,8 +17,8 @@ import { LIGHTNING } from '../life/lightning';
 import { moonlitGlsl } from '../life/moon';
 import { patchGlsl } from '../life/patches';
 import { siltGlsl } from '../life/river-look';
+import { dropsGlsl, SHEET } from '../life/drops';
 import { skyNoiseGlsl } from '../life/sky';
-import { RAIN } from '../life/wind';
 import { strawGlsl, TURN } from '../life/year';
 import { float } from './float';
 import { cellHashGlsl } from './hash';
@@ -275,15 +275,12 @@ uniform sampler2D u_labels;
 uniform int u_labelColumns;
 uniform float u_dpr;
 uniform float u_time;
-uniform float u_rain;          // 0-1: how hard it rains (life/wind.ts rainDrop)
-uniform float u_rainSlant;
-uniform int u_rainGlyph;
-uniform vec3 u_rainColor;
+uniform ivec2 u_base;
 uniform vec4 u_light;          // the flashlight (touch/flashlight.ts): its middle, how far it reaches, canvas px, and how strongly
 uniform vec3 u_lightDay;       // what takes the night off a color
 uniform float u_flash;         // 0-1: how bright lightning is (life/lightning.ts glowOf)
 ${cellHashGlsl}
-// A name's ink here, and whether one is.
+${skyNoiseGlsl}${dropsGlsl}// A name's ink here, and whether one is.
 vec2 labelInk(vec2 at) {
   ivec2 cell = ivec2(floor(at / u_labelCell));
   vec4 over = texelFetch(u_overlay, cell, 0);
@@ -301,15 +298,6 @@ float rimAt(vec2 on, float ink) {
     rim = max(rim, labelInk(on + ${float(LABEL_BOX.rim)} * u_dpr * vec2(cos(angle), sin(angle))).x);
   }
   return rim;
-}
-// Whether a drop of rain is in this character of the ground. It falls down the screen in front of
-// everything, drifting with the wind.
-bool dropAt(ivec2 site) {
-  if (u_rain <= 0.0) return false;
-  int row = site.y % ${RAIN.wrap};
-  uint column = cellHash(ivec2(site.x - int(floor(float(row) * u_rainSlant * 0.5 + 0.5)), 7919));
-  float along = float(row) - u_time * ${float(RAIN.speed)} + float(column & 1023u);
-  return float((column >> 8u) & 255u) < ${float(RAIN.density)} * u_rain * 256.0 && mod(along, ${float(RAIN.spacing)}) < ${float(RAIN.length)};
 }
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
 // How much of the flashlight falls on a character of the ground, and on whoever is over it: in steps,
@@ -355,7 +343,8 @@ uniform vec2 u_offset;
 uniform vec3 u_paper;
 uniform int u_columns;
 uniform vec3 u_labelColor;
-uniform ivec2 u_base;
+uniform vec3 u_rainColor;
+uniform float u_dark;          // 0-1: how much of the night it is
 out vec4 o_color;
 ${overGlsl}
 // The pick's color at one of its strokes: as the scene there differs from the box as a whole.
@@ -382,9 +371,15 @@ void main() {
   // color of what is under them, so a character carries more than one.
   if (glyph >= 128) glyph -= 128;
   else pick.rgb = mix(stroked(pick.rgb, screen, (vec2(at / box) + 0.5) * u_box - u_offset), pick.rgb, 0.8 * max(lit, 0.0));
-  if (dropAt((u_base + at / box) & 4095)) {
-    glyph = u_rainGlyph;
-    pick.rgb = relit(u_rainColor * ${float(RAIN.ink)}, lit);
+  float deep = sheetAt(at / box);
+  int drop = dropOn(at / box, deep);
+  // Less is seen through a sheet of it.
+  pick.rgb *= 1.0 - ${float(SHEET.dim)} * deep;
+  if (drop >= 0 && (u_dropsOver || peakOf(pick.rgb) > 0.0)) {
+    glyph = drop;
+    // In the dark it only shows where a lamp shines on it.
+    float shone = peakOf(textureLod(u_scene, vec2(screen.x, u_size.y * ${SCENE}.0 - screen.y) / (u_size * ${SCENE}.0), 4.0).rgb);
+    pick.rgb = relit(u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark), lit);
   }
   float ink = texelFetch(u_letters, ivec2(glyph % u_columns, glyph / u_columns) * box + at % box, 0).r;
   vec3 color = mix(u_paper, flashed(pick.rgb), ink);

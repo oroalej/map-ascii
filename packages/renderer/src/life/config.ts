@@ -792,10 +792,18 @@ export const PET_COMPANY = {
 export const PEOPLE = { groups: [0.62, 0.88, 0.97, 1] as const, child: 0.4, stride: 0.7 };
 
 /**
- * Umbrellas (payong): the share of adults carrying one open, at least `base`, `rain` in the rain,
- * and against the sun from `sunFrom` degrees of solar altitude, up to `sun` by `sunFull`.
+ * Umbrellas (payong): the share of adults carrying one open, at least `base`, `rain` in rain from
+ * `full` on (a drizzle brings out most of them too: it is said to give you a cold), and against the
+ * sun from `sunFrom` degrees of solar altitude, up to `sun` by `sunFull`.
  */
-export const UMBRELLA = { base: 0.02, rain: 0.75, sun: 0.3, sunFrom: 35, sunFull: 65 } as const;
+export const UMBRELLA = {
+  base: 0.02,
+  rain: 0.75,
+  full: 0.45,
+  sun: 0.3,
+  sunFrom: 35,
+  sunFull: 65,
+} as const;
 
 /** Close-up canopy timing (seconds) and widths; distant figures keep their instant look. */
 export const UMBRELLA_MOTION = {
@@ -815,7 +823,8 @@ export function umbrellaShare(rain: number, sunAltitude: number): number {
     1,
     Math.max(0, (sunAltitude - UMBRELLA.sunFrom) / (UMBRELLA.sunFull - UMBRELLA.sunFrom)),
   );
-  return Math.max(UMBRELLA.base, rain * UMBRELLA.rain, sun * UMBRELLA.sun);
+  const wet = Math.min(1, rain / UMBRELLA.full);
+  return Math.max(UMBRELLA.base, wet * UMBRELLA.rain, sun * UMBRELLA.sun);
 }
 
 /** Whether this adult carries an umbrella for the current share. */

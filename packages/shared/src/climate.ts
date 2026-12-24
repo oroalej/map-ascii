@@ -340,8 +340,20 @@ export type MistConfig = {
 export type ShowersConfig = {
   /** Days with rain in an average month, January first: twelve counts, as the source gives them. */
   rainyDays: number[];
+  /**
+   * What falls in them: how large a share of a month's showers is of each kind, twelve weights each.
+   * Absent means the engine's own mix, the same all year.
+   */
+  kinds?: { shares: Record<RainKind, number[]>; source: string };
   source: string;
 };
+
+/**
+ * The kinds of rain: fine drops out of a low gray sky, rain that goes on evenly, a cloudburst, and
+ * drops that the wind carries out from under a cloud into the sun.
+ */
+export const RAIN_KINDS = ['drizzle', 'steady', 'downpour', 'sunshower'] as const;
+export type RainKind = (typeof RAIN_KINDS)[number];
 
 /** The wind when a city has no climate: a breeze from the east. */
 export const DEFAULT_WIND: PrevailingWind = { from: 90, strength: 'breeze' };

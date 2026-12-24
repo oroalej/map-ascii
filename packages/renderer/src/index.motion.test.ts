@@ -97,11 +97,11 @@ import { focusPulse } from './focus';
 import type { FolklorePacket } from './life/folklore';
 import { daylight, solarPosition } from './life/sun';
 import { cloudCover, driftClouds, MIST, moonThrough, SKY, skyAnchor } from './life/sky';
-import { WETNESS } from './life/rain';
+import { soaksTo, WETNESS } from './life/rain';
 import { LIGHTNING, strikeAt } from './life/lightning';
 import { RUNOFF } from './life/runoff';
 import type { Runoff } from './runoff';
-import { showerAt, showerChance } from './life/showers';
+import { RAINS, showerAt, showerChance } from './life/showers';
 import { moonlight } from './life/moon';
 import { viewportFor } from './camera';
 import type { createLookout, InView } from './in-view';
@@ -767,7 +767,7 @@ describe('live motion preference', () => {
     expect(gathering.cloudCover).toBeGreaterThan(before.cloudCover!);
     expect(gathering.cloudCover).toBeLessThan(1);
     expect(gathering.wind!.strength).toBeGreaterThan(before.wind!.strength);
-    expect(atlas.isShowering()).toBe(false);
+    expect(atlas.getRain()).toBeUndefined();
     // It starts with a few drops and then rains as hard as this shower does.
     for (const seconds of [-1, 0]) at(seconds);
     const drops = at(2);
@@ -777,7 +777,7 @@ describe('live motion preference', () => {
     const raining = at(30);
     expect(raining.rain).toBe(passing(start)!.rain);
     expect(raining.wet).toBeGreaterThan(0.3);
-    expect(atlas.isShowering()).toBe(true);
+    expect(atlas.getRain()).toBeDefined();
     expect(atlas.getSurroundings()).toMatchObject({ rain: raining.rain, strike: undefined });
     const { gust } = atlas.getSurroundings();
     expect(gust).toBeGreaterThanOrEqual(0);
@@ -808,22 +808,40 @@ describe('live motion preference', () => {
     // Whoever opens the map in the middle of it finds it raining, on wet streets.
     clock = start + 60;
     await open();
-    expect(at(60)).toMatchObject({ rain: raining.rain, wet: 1, cloudCover: 1 });
+    expect(at(60)).toMatchObject({
+      rain: raining.rain,
+      wet: soaksTo(raining.rain),
+      cloudCover: 1,
+    });
     // A wind picked by hand is dry, and a storm is a storm.
     atlas.setLife({ wind: 'breeze' });
     for (const seconds of [61, 70, 80]) at(seconds);
     expect(at(81)).toMatchObject({ rain: 0, cloudCover: before.cloudCover });
-    expect(atlas.isShowering()).toBe(false);
+    expect(atlas.getRain()).toBeUndefined();
+    // Unless a rain is picked too, which then never ends. In sunshine it takes no light.
+    for (const [rain, gloom] of [
+      ['downpour', 1],
+      ['sunshower', 0],
+    ] as const) {
+      atlas.setLife({ rain });
+      for (const seconds of [82, 90, 98, 106]) at(seconds);
+      expect(at(107)).toMatchObject({ kind: rain, rain: RAINS[rain].rain[1], gloom });
+      expect(atlas.getSurroundings().rainKind).toBe(rain);
+      expect(atlas.getRain()).toBe(rain);
+    }
+    atlas.setLife({ wind: 'live', rain: 'none' });
+    for (const seconds of [108, 120]) at(seconds);
+    expect(at(130)).toMatchObject({ rain: 0, kind: undefined });
     atlas.setLife({ wind: 'storm' });
-    for (const seconds of [82, 90]) at(seconds);
-    expect(at(95).rain).toBe(1);
-    expect(atlas.isShowering()).toBe(false);
+    for (const seconds of [131, 140]) at(seconds);
+    expect(at(145)).toMatchObject({ rain: 1, kind: 'downpour', gloom: 1 });
+    expect(atlas.getRain()).toBeUndefined();
     // With reduced motion the picture is a dry one at once, and stays so.
-    atlas.setLife({ wind: 'live' });
+    atlas.setLife({ wind: 'live', rain: 'live' });
     atlas.setReducedMotion(true);
-    expect(at(96)).toMatchObject({ rain: 0, wet: 0, cloudCover: before.cloudCover });
+    expect(at(146)).toMatchObject({ rain: 0, wet: 0, cloudCover: before.cloudCover });
     expect(atlas.getSurroundings().gust).toBe(0);
-    expect(atlas.isShowering()).toBe(false);
+    expect(atlas.getRain()).toBeUndefined();
 
     // No showers in the pack, no showers on the map.
     await open({ climate: { wind: [], default: { from: 90, strength: 'calm' }, source: 'test' } });
@@ -936,7 +954,7 @@ describe('live motion preference', () => {
       expect(streams()).toBeUndefined();
     });
 
-    it('takes more than a drizzle', async () => {
+    it('takes a downpour, not any rain', async () => {
       const showers = { rainyDays: Array<number>(12).fill(28), source: 'test' };
       const { seed } = skyAnchor(bounds);
       const first = (hard: boolean) => {
@@ -959,7 +977,7 @@ describe('live motion preference', () => {
           climate,
         });
         await run(20);
-        expect(vi.mocked(glyphPass).mock.lastCall![11]!.rain).toBeGreaterThan(0.3);
+        expect(vi.mocked(glyphPass).mock.lastCall![11]!.rain).toBeGreaterThan(0.1);
         expect(load).toHaveBeenCalledTimes(hard ? 1 : 0);
       }
     });
@@ -1145,7 +1163,7 @@ describe('live motion preference', () => {
     ] as const) {
       atlas.setLife({ wind });
       expect(flash()).toBe(0);
-      expect(atlas.isShowering()).toBe(shower);
+      expect(!!atlas.getRain()).toBe(shower);
       expect(atlas.getSurroundings().strike).toBeUndefined();
     }
     atlas.setLife({ wind: 'storm' });

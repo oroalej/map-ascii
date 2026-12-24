@@ -130,6 +130,8 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
             ? 1200
             : 720,
       rain: rainScene ? 0.9 : 0,
+      ...(weather === 'drizzle' && { falls: 'drizzle' }),
+      ...(weather === 'sun-and-rain' && { falls: 'sunshower' }),
       sheltered: rainScene || weather === 'clearing',
       shaded: weather === 'heat',
       clearing: weather === 'clearing',
@@ -258,6 +260,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       const c: MomentContext = {
         zoom: 21,
         rain: context.rain,
+        falls: context.falls,
         minutes: context.minutes,
         wind: context.wind,
         day: context.day,

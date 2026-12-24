@@ -13,11 +13,10 @@ import { createTexture, setChangedUniforms, type CellTargets, type GL } from './
 import type { Programs, ThemeResources } from './gpu-context';
 import { weedsDry } from './life/patches';
 import { riverTone } from './life/river-look';
-import { rainGlyphIndex } from './life/wind';
+import { dropsOf, sheetScale } from './life/drops';
 import { strawUniforms } from './life/year';
 import type { Weather } from './passes';
 import type { SceneTarget } from './scene';
-import { rainGlyphs } from './theme';
 import type { Beam } from './touch/flashlight';
 import { LETTERS } from './shaders/ascii';
 
@@ -127,6 +126,8 @@ export type AsciiFrame = {
    */
   awake?: Float32Array | undefined;
   time: number;
+  /** 0 at night to 1 by day. */
+  daylight: number;
   /** The visitor's flashlight, while it shines. */
   light?: Beam | undefined;
   /** How bright a storm's lightning is, 0–1 (life/lightning.ts). */
@@ -184,6 +185,39 @@ function createPicks(gl: GL, slots: [number, number]): AsciiTarget {
   };
 }
 
+/** What `dropsGlsl` and the print ask for: the rain, and where its sheets are over the characters. */
+function rainUniforms(
+  { weather, grid, view, rainColor }: AsciiFrame,
+  box: readonly [number, number],
+  offset: readonly [number, number],
+  meters: number,
+) {
+  const { rain, wind, gustOffset, meterOrigin, meterStep } = weather;
+  if (rain <= 0) return { u_dense: [0, 0] };
+  const drops = dropsOf(weather.kind ?? 'downpour', rain, wind, meters);
+  const scale = sheetScale(meters);
+  const [w, h] = [view.cellDev.w, view.cellDev.h];
+  const from = (axis: 0 | 1, shift: number, size: number) =>
+    ((meterOrigin?.[axis] ?? 0) +
+      ((box[axis] / 2 - offset[axis] + shift) / size) * (meterStep?.[axis] ?? 0) -
+      (gustOffset?.[axis] ?? 0)) /
+    scale;
+  return {
+    u_dense: [drops.dense, drops.gusts],
+    u_drop: [drops.turn, drops.step, drops.splash, drops.long],
+    u_dropWay: [...drops.along, drops.far],
+    u_dropGlyphs: [LETTERS.indexOf(drops.stroke), LETTERS.indexOf(drops.lands)],
+    u_dropsOver: drops.over,
+    u_sheets: [
+      from(0, grid.shiftX, w),
+      from(1, grid.shiftY, h),
+      ((box[0] / w) * (meterStep?.[0] ?? 0)) / scale,
+      ((box[1] / h) * (meterStep?.[1] ?? 0)) / scale,
+    ],
+    u_rainColor: drops.ink.map((part, i) => part * rainColor[i]!),
+  };
+}
+
 /**
  * Turn the scene into characters, on the canvas, and set the names over them. Whoever glides comes
  * last, and keeps off the names (drawings/glide.ts).
@@ -197,7 +231,6 @@ export function asciiPass(
 ): void {
   const { view, grid, labelGrid, label, font, weather, light } = frame;
   const { pick, print } = programs;
-  const slant = weather.wind?.dir ?? [0, 0];
   const { width, height, dpr } = view;
   const { box, slots, base, offset } = asciiGrid(view, grid);
   const meters = (metersPerCssPx(view.camera) * box[0]) / dpr;
@@ -310,10 +343,8 @@ export function asciiPass(
     u_labelColor: frame.labelColor,
     u_base: ground,
     u_time: frame.time,
-    u_rain: weather.rain,
-    u_rainSlant: slant[0],
-    u_rainGlyph: LETTERS.indexOf(rainGlyphs[rainGlyphIndex(slant)]!),
-    u_rainColor: frame.rainColor,
+    ...rainUniforms(frame, box, offset, meters),
+    u_dark: 1 - frame.daylight,
     u_light: light ? [...light.at, light.reach, light.strength] : [0, 0, 1, 0],
     u_lightDay: light?.day ?? [1, 1, 1],
     u_flash: frame.flash,

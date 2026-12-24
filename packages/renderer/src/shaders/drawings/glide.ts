@@ -57,7 +57,6 @@ uniform sampler2D u_letters;
 uniform float u_height;
 uniform vec2 u_box;
 uniform vec2 u_offset;
-uniform ivec2 u_base;
 uniform int u_columns;
 flat in ivec2 v_place;
 flat in ivec4 v_on;
@@ -107,14 +106,13 @@ void main() {
   }
   // So is rain: a drop takes the place of the character it falls on.
   ivec2 under = boxOf(corner + box / 2);
-  if (dropAt((u_base + under) & 4095)) discard;
+  if (u_dropsOver && dropOn(under, sheetAt(under)) >= 0) discard;
   code -= ${DRAWN};
   ivec2 letter = ivec2(code % u_columns, code / u_columns) * box;
   float ink = texelFetch(u_letters, letter + at - corner, 0).r;
-  if (dropAt((u_base + boxOf(at)) & 4095)) {
-    ivec2 drop = ivec2(u_rainGlyph % u_columns, u_rainGlyph / u_columns) * box;
-    ink *= 1.0 - texelFetch(u_letters, drop + at - boxOf(at) * box, 0).r;
-  }
+  int over = u_dropsOver ? dropOn(boxOf(at), sheetAt(boxOf(at))) : -1;
+  if (over >= 0)
+    ink *= 1.0 - texelFetch(u_letters, ivec2(over % u_columns, over / u_columns) * box + at - boxOf(at) * box, 0).r;
   // As lit as the ground under its middle.
   vec3 color = flashed(relit(texelFetch(u_movers, v_on.xy + cell, 0).rgb, litAt(under)));
   vec2 on = screen + u_labelShift, label = labelInk(on);

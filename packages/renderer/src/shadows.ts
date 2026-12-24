@@ -355,7 +355,7 @@ export function shadowPass(
       u_perMeter: perMeter,
       u_sunlit: SHADOWS.sunlit[tone],
       u_road: ROAD_IDS,
-      u_rain: Math.min(1, weather.rain),
+      u_gloom: Math.min(1, weather.gloom ?? weather.rain),
       u_sunny: ramp(FALL.low, sun?.altitude ?? 0),
       u_tint: SHADOWS.tint[tone],
       u_open: SHADOWS.open[tone],

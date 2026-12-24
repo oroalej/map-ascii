@@ -4,6 +4,7 @@ import type {
   HistoryPosition,
   HistoryScene,
   ProcessionRoute,
+  RainKind,
   SceneAct,
   SceneActKind,
 } from '@atlas/shared';
@@ -38,6 +39,8 @@ export type Surroundings = {
   /** How hard it rains, 0-1, and the wind's strength, both 0 with reduced motion. */
   rain: number;
   wind: number;
+  /** What kind of rain it is, until its last drop is down. */
+  rainKind?: RainKind | undefined;
   /** How wet the streets are, 0-1: they dry slowly after the rain (life/rain.ts). */
   wet: number;
   /** How far into a gust the middle of the view is, 0 in a lull to 1 at its crest (life/gusts.ts). */

@@ -2163,7 +2163,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_slots: u_apart ? [TRAY, sheet.tray!.rows] : frame.slots,
         u_daylight: frame.daylight,
         u_noonLift: frame.theme.uniforms.noonLift,
-        u_rain: frame.weather.rain,
+        u_rain: frame.weather.gloom ?? frame.weather.rain,
         ...showerUniforms(frame),
         ...cloudUniforms(frame),
         ...feetUniforms(frame, sheet.texture),

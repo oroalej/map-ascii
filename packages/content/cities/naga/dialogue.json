@@ -4589,6 +4589,187 @@
       "delivery": "utterance"
     },
     {
+      "id": "weather-drizzle-only",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Tagiti sana ini.",
+          "en": "It's only a drizzle.",
+          "fil": "Ambon lang 'to."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Tagiti sana, madagos na ako.",
+            "en": "Just a drizzle, I'll go on.",
+            "fil": "Ambon lang, tutuloy na ako."
+          },
+          {
+            "bcl": "Tagiti sana, dai ko kaipuhan an payong.",
+            "en": "Just a drizzle, I don't need the umbrella.",
+            "fil": "Ambon lang, hindi ko kailangan ang payong."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "TAGITI, a light rain or drizzle, and URAN, rain. The sentences are composed, not quoted."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "drizzle"
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-drizzle-more",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nagtatagiti na.",
+          "en": "It's starting to drizzle.",
+          "fil": "Umaambon na."
+        },
+        {
+          "bcl": "Tibaad mag-uran atyan.",
+          "en": "It might rain later.",
+          "fil": "Baka umulan mamaya."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Tagiti na naman...",
+            "en": "Drizzle again...",
+            "fil": "Ambon na naman..."
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo, hain na an payong mo?",
+            "en": "Yes, where's your umbrella?",
+            "fil": "Oo, nasaan na'ng payong mo?"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "TAGITI, a light rain or drizzle, and URAN, rain. The sentences are composed, not quoted."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "drizzle"
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-sun-rain-tikbalang",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nag-uuran, alagad may saldang!",
+          "en": "It's raining, but the sun is out!",
+          "fil": "Umuulan, pero may araw!"
+        },
+        {
+          "bcl": "May tikbalang na ikinakasal!",
+          "en": "A tikbalang is getting married!",
+          "fil": "May ikinakasal na tikbalang!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Ay, may saldang pa, nag-uuran na!",
+            "en": "Oh, still sunny, and it's raining!",
+            "fil": "Ay, may araw pa, umuulan na!"
+          }
+        ],
+        [
+          {
+            "bcl": "Ikinakasal daw an tikbalang!",
+            "en": "They say the tikbalang is getting married!",
+            "fil": "Ikinakasal daw ang tikbalang!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Panahon TV, on rain while the sun shines",
+          "url": "https://panahon.tv/beta/v2/web/?p=16287",
+          "note": "\"Kapag umuulan habang umaaraw, may ikinakasal na tikbalang\", a saying told across the Philippines. No Bikol version was found; the Bikol wording is composed."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "sun-and-rain"
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-sun-rain",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Uran buda saldang, sabay!",
+          "en": "Rain and sun, together!",
+          "fil": "Ulan at araw, sabay!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Magayon an uran kun may saldang.",
+            "en": "Rain is lovely with the sun out.",
+            "fil": "Ang ganda ng ulan 'pag may araw."
+          },
+          {
+            "bcl": "May saldang, pero basa na ako!",
+            "en": "The sun's out, but I'm wet!",
+            "fil": "May araw, pero basa na ako!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "sun-and-rain"
+      },
+      "delivery": "utterance"
+    },
+    {
       "id": "weather-rain-easing",
       "kind": "talk",
       "lines": [

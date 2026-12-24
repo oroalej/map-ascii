@@ -13,6 +13,7 @@ export { OsmId } from './schema-primitives';
 import { isDetailSelection, type DetailSelection } from './detail-selection';
 import { SignalPosition } from './signal-layout';
 import {
+  RAIN_KINDS,
   WIND_STRENGTHS,
   CROP_STAGES,
   FIELD_PLANTS,
@@ -1449,6 +1450,17 @@ const SpeciesListSchema = z
 
 const ShowersSchema = z.strictObject({
   rainyDays: z.array(z.number().min(0).max(31)).length(12),
+  kinds: z
+    .strictObject({
+      shares: z
+        .record(z.enum(RAIN_KINDS), monthly())
+        .refine(
+          (shares) => shares.drizzle.every((_, i) => RAIN_KINDS.some((kind) => shares[kind][i]!)),
+          { message: 'needs a kind with a weight above 0 in every month' },
+        ),
+      source: z.string().min(1),
+    })
+    .optional(),
   source: z.string().min(1),
 });
 

@@ -7,6 +7,7 @@ import {
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
   type Tour,
+  type RainKind,
 } from '@atlas/shared';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -180,7 +181,7 @@ beforeEach(() => {
         return () => darkListeners.delete(changed);
       },
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
-      isShowering: () => false,
+      getRain: () => undefined,
       isDark: () => dark,
       stopProcession,
     } as unknown as Atlas,
@@ -190,6 +191,7 @@ beforeEach(() => {
     enabled: true,
     time: 'live',
     wind: 'live',
+    rain: 'live',
     season: 'auto',
     month: undefined,
   });
@@ -498,6 +500,9 @@ it('while closed, says what is not live and takes it all back in one click', asy
   expect(useLifeStore.getState().month).toBeUndefined();
   expect(status()).toBeUndefined();
   expect(document.activeElement).toBe(map);
+  act(() => useLifeStore.setState({ rain: 'sunshower' }));
+  expect(status()).toBe('Showing rain: in sunshine');
+  act(() => useLifeStore.setState({ rain: 'live' }));
   // What the line leaves out stays as it was chosen.
   media.reduced = true;
   act(() => useLifeStore.setState({ time: 'dawn', wind: 'gusty' }));
@@ -536,11 +541,12 @@ it('says why the wind, life, speech, emoji and events cannot be used', async () 
   expect(events()).toBe('Off while your system asks for reduced motion.');
   expect(described(group('Wind'))).toBe('Still while your system asks for reduced motion.');
   expect(radio('Wind', 'Storm').disabled).toBe(true);
+  expect(described(group('Rain'))).toBe('None while your system asks for reduced motion.');
   expect(radio('Time', '22:00').disabled).toBe(false);
 });
 
-it('names a passing shower under the live wind only', async () => {
-  let showering = false;
+it('names the rain that falls, and says why none does', async () => {
+  let falls: RainKind | undefined;
   const changed = new Set<() => void>();
   useAtlasInstance.setState({
     atlas: {
@@ -549,19 +555,32 @@ it('names a passing shower under the live wind only', async () => {
         return () => changed.delete(handler);
       },
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
-      isShowering: () => showering,
+      getRain: () => falls,
       isDark: () => true,
       stopProcession,
     } as unknown as Atlas,
   });
   await mount(DESKTOP);
-  const note = () => described(group('Wind'));
+  const note = () => described(group('Rain'));
+  const fall = (kind?: RainKind) => {
+    falls = kind;
+    act(() => changed.forEach((handler) => handler()));
+  };
   expect(note()).toBeUndefined();
-  showering = true;
-  act(() => changed.forEach((handler) => handler()));
-  expect(note()).toBe('A shower is passing.');
-  act(() => radio('Wind', 'Calm').click());
+  fall('downpour');
+  expect(note()).toBe('It pours now.');
+  fall('sunshower');
+  expect(note()).toBe('It rains in the sunshine now.');
+  // A rain that was picked says it by itself, but for one that waits for the sun.
+  act(() => radio('Rain', 'In sunshine').click());
+  expect(useLifeStore.getState().rain).toBe('sunshower');
   expect(note()).toBeUndefined();
+  fall('drizzle');
+  expect(note()).toBe('The sun is down, so it only drizzles.');
+  act(() => radio('Rain', 'Live').click());
+  act(() => radio('Wind', 'Storm').click());
+  expect(note()).toBe('The storm brings its own.');
+  expect(radio('Rain', 'Drizzle').disabled).toBe(true);
 });
 
 it('asks for the coordinates, and copies a link to the view on screen', async () => {

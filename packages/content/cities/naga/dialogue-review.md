@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 653 entries: 541 short, fictional ordinary scenes in 18 categories (265 one-speaker utterances and 276 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 657 entries: 545 short, fictional ordinary scenes in 18 categories (267 one-speaker utterances and 278 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -146,3 +146,12 @@ Three weather scenes for when it rains hard and water runs down the streets: `we
 
 - All of it is original and fictional, and uses only words that the catalog has already. No word for a current or a gutter is among them, so the lines do without.
 - **No native speaker has checked these lines.** First to ask about: whether "maduman" (will go there) is said of water as well as of people, and "Garo salog" for a street.
+
+## Kinds of rain (2026-12-24)
+
+Four weather scenes, 14 wordings in all, for a drizzle (`weather-drizzle-only`, `weather-drizzle-more`) and for rain while the sun shines (`weather-sun-rain`, `weather-sun-rain-tikbalang`).
+
+- TAGITI, a light rain or drizzle, and NAGTATAGITI, it is drizzling, follow [Mintz's *Bikol Dictionary*](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary). The sentences are composed.
+- The dictionary has no word for rain in sunshine, so the lines say it: SALDANG, sun, and URAN, rain.
+- "May tikbalang na ikinakasal!" puts into Bikol a saying told across the Philippines, "Kapag umuulan habang umaaraw, may ikinakasal na tikbalang" ([Panahon TV](https://panahon.tv/beta/v2/web/?p=16287)). No Bikol version was found, so it must not be called a Bicol belief.
+- They still need a native speaker's review like the rest.

@@ -2502,6 +2502,15 @@
     },
     "showers": {
       "rainyDays": [19, 13, 12, 8, 10, 12, 15, 12, 15, 21, 23, 23],
+      "kinds": {
+        "shares": {
+          "drizzle": [0.4, 0.41, 0.44, 0.37, 0.09, 0.13, 0.15, 0.14, 0.16, 0.23, 0.36, 0.3],
+          "steady": [0.45, 0.46, 0.4, 0.31, 0.28, 0.3, 0.32, 0.39, 0.31, 0.34, 0.37, 0.48],
+          "downpour": [0.14, 0.12, 0.14, 0.25, 0.49, 0.44, 0.43, 0.36, 0.43, 0.36, 0.23, 0.21],
+          "sunshower": [0.01, 0.01, 0.02, 0.07, 0.14, 0.13, 0.1, 0.11, 0.1, 0.07, 0.04, 0.01]
+        },
+        "source": "No one counts drizzles or sunshowers in Bicol, so how a month's showers split is illustrative. It is worked out from the days with under 2 mm, 2 to 20 mm and 20 mm or more at Naga's own weather station, 2005 to 2012 (Typhoon2000), and from the days with thunder at Daet, 1991-2020 (PAGASA): the more thunder a month has, the more of its showers are short ones, downpours and rain in sunshine. https://www.typhoon2000.ph/data/archives/2012/2012.htm (and the pages of 2005 to 2011) ; https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
+      },
       "source": "PAGASA, Climatological Normals 1991-2020, Daet (Camarines Norte): days a month with at least 1 mm of rain. PAGASA publishes no normals for Naga; Daet, about 60 km to the north-northwest, is the nearest station it does publish. The showers themselves are illustrative: shorter and far more frequent than real ones. https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
     }
   }

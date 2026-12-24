@@ -155,6 +155,7 @@ export class SceneSpeechHost {
           reach: MOMENTS.look.reach,
           minutes: env?.minutes,
           rain: env?.rain,
+          falls: env?.falls,
           wind: env?.wind?.strength,
         }).context,
         easing: (env?.rain ?? 0) < this.previousRain - 0.001,

@@ -58,6 +58,9 @@ export const DialogueConditions = z
         'calm',
         'breeze',
         'gust',
+        // Too little to shelter from, and rain while the sun is out: said on the way.
+        'drizzle',
+        'sun-and-rain',
         'rain',
         'heavy-rain',
         'easing',

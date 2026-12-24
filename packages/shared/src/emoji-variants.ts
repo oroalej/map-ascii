@@ -149,6 +149,8 @@ const BY_WEATHER: Record<NonNullable<NonNullable<Exchange['conditions']>['weathe
   calm: '😌 🍃 🙂',
   breeze: '🍃 😌 🌬️ 😊',
   gust: '💨 😮 🌀 😣',
+  drizzle: '🌦️ 🌂 🙂 💧',
+  'sun-and-rain': '🌦️ 🌈 😄 ☀️',
   rain: '☔ 🌧️ 😅 💦',
   'heavy-rain': '⛈️ 😨 🌧️ 😮',
   easing: '🌦️ 🙏 🙂 ☔',
