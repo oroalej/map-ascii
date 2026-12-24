@@ -16,6 +16,7 @@ import { linkGlide } from './drawings/glide';
 import { drawDrips } from './drawings/drips';
 import { drawGlow } from './drawings/glow';
 import { drawGold } from './drawings/gold';
+import { drawHeadlightShadows } from './drawings/headlight-shadows';
 import { drawHeadlights } from './drawings/headlights';
 import { drawLeafShadows } from './drawings/leaf-shadows';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
@@ -101,10 +102,11 @@ export const drawWet: Drawing = (gl, programs, targets, frame) => {
   drawSteam(gl, programs, targets, frame);
 };
 
-/** Whoever moves, and then their headlights, on all that is there by now. */
+/** Whoever moves, and then their headlights, on all that is there by now, and who shades those. */
 export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   drawMovers(gl, programs, targets, frame);
   drawHeadlights(gl, programs, targets, frame);
+  drawHeadlightShadows(gl, programs, targets, frame);
 };
 
 /**
