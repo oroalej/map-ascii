@@ -56,6 +56,8 @@ export interface Sight {
   step: (scene: SightScene) => readonly LiveTouch[];
   /** The map is elsewhere or shows another time: nothing of it is left. */
   clear: () => void;
+  /** What it is called where the mouse points at it, with so many m to a character. */
+  labelAt?: (at: readonly [number, number], wide: number) => string | undefined;
 }
 
 export class Sights {
@@ -69,6 +71,12 @@ export class Sights {
   step(scene: SightScene) {
     this.touches = this.all.flatMap((sight) => sight.step(scene));
     this.shed = stepShed(this.shed, scene);
+  }
+  labelAt(at: readonly [number, number], wide: number) {
+    for (const sight of this.all) {
+      const label = sight.labelAt?.(at, wide);
+      if (label) return label;
+    }
   }
   clear() {
     if (this.touches.length) this.touches = [];

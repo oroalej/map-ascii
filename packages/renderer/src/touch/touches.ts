@@ -52,8 +52,8 @@ export type Touch = {
   shake?: (age: number) => number;
   /** A new one takes the place of the one with the same key. */
   key?: string;
-  /** An emoji bubble over `at`, between two ages, so many characters up. */
-  bubble?: { mood: EmojiMood; from: number; to: number; up?: number };
+  /** An emoji bubble over `at`, between two ages, so many characters up; a `sign` shows from farther out. */
+  bubble?: { mood: EmojiMood; from: number; to: number; up?: number; sign?: true };
   /**
    * It goes over the ground by itself, all in one piece: it slides between the ground's characters as
    * whoever moves does (drawings/glide.ts), instead of from one to the next.

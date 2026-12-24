@@ -130,10 +130,10 @@ export type Interaction = { lng: number; lat: number } &
     /**
      * The power of a block went out, or came back; `crowd`: with anyone near to say so. A storm that
      * is the cause of it brings down the line there (storm/cuts.ts), which gives off `sparks` until
-     * it is mended.
+     * it is mended: one burst after another, more or less `loud`, 0-1.
      */
     | { kind: 'outage'; on: boolean; crowd: boolean; cause?: 'storm' }
-    | { kind: 'sparks' }
+    | { kind: 'sparks'; loud: number }
     /** A storm takes a sheet of iron off a roof (storm/roofs.ts): it flaps, tears off and lands. */
     | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' }
     /**
@@ -163,8 +163,8 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: Exclude<TapAction, 'agent' | 'folklore' | 'signal'> }
   );
 export type SoundingPlace = {
-  /** A `generator` runs beside a building without power (storm/generators.ts). */
-  kind: 'carnival' | 'christmas-tree' | 'ghost' | 'generator';
+  /** A `generator` runs beside a building without power (storm/generators.ts), and the `wire` of a line that is down has power (storm/cuts.ts). */
+  kind: 'carnival' | 'christmas-tree' | 'ghost' | 'generator' | 'wire';
   lng: number;
   lat: number;
 };

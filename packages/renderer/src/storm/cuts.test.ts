@@ -6,6 +6,7 @@ import type { RepairReceipt } from '../life/line-repair';
 import { Power, type LampFixture } from '../power';
 import type { Touch } from '../touch/touches';
 import { Cuts, CUTS, type StormScene } from './cuts';
+import { ARCS } from './sparks';
 
 const MIDDLE = [123, 13] as const;
 const { from, to } = localMetricProjection(MIDDLE);
@@ -258,28 +259,66 @@ describe('whom it asks first', () => {
 describe('until it is mended', () => {
   beforeEach(() => void first());
 
-  it('sparks at once, goes dark, spits now and then, and sends for the crew', () => {
+  /** How often it has burst, and how often there was a sign over it. */
+  const bursts = () => power.outage!.fault!.burst?.count ?? 0;
+  const signs = () => touches.filter(({ bubble }) => bubble?.mood === 'zap').length;
+
+  it('sparks at once, goes dark, bursts again and again, and sends for the crew', () => {
     const start = time;
     expect(report.mock.calls).toEqual([[true]]);
-    expect(touches).toHaveLength(1);
+    expect([touches.length, bursts()]).toEqual([1, 0]);
     expect(cuts.call).toBeUndefined();
+    run(60, () => bursts() > 0);
+    expect(time - start).toBeGreaterThan(ARCS.first[0] / 1000 - 0.25);
+    expect(time - start).toBeLessThan(ARCS.first[1] / 1000 + 0.5);
     run(60, () => !!cuts.call);
     expect(time - start).toBeGreaterThan(CUTS.sends[0]);
     expect(time - start).toBeLessThan(CUTS.sends[1] + 0.5);
     const { call } = cuts;
     receipt('coming');
-    run(40);
+    run(start + 60 - time);
     // The same one with every step, and it is heard as often as it is seen.
     expect(cuts.call).toBe(call);
-    const spits = touches.length - 1;
-    expect(spits).toBeGreaterThan(3);
-    expect(spits).toBeLessThan(12);
-    expect(crackled).toHaveBeenCalledTimes(spits);
-    // While they are at it the sparks are drawn with them.
+    expect(bursts()).toBeGreaterThan(20);
+    expect(bursts()).toBeLessThan(40);
+    expect(crackled).toHaveBeenCalledTimes(bursts());
+    expect(new Set(crackled.mock.calls.map(([, loud]) => loud as number)).size).toBeGreaterThan(15);
+  });
+
+  it('has a sign over it at once and every so often, until they are at it', () => {
+    run(0.25);
+    expect(signs()).toBe(1);
+    expect(touches.at(-1)).toMatchObject({ at: power.outage!.fault!.at, key: 'sign' });
+    run(60);
+    expect(signs()).toBeGreaterThan(3);
+    expect(signs()).toBeLessThan(6);
+    const [burst, sign] = [bursts(), signs()];
     receipt('working');
-    run(12);
-    expect(touches).toHaveLength(spits + 1);
-    expect(crackled.mock.calls.length).toBeGreaterThan(spits + 1);
+    run(40);
+    // While they are at it the sparks are drawn with them, and only heard from here.
+    expect([bursts(), signs()]).toEqual([burst, sign]);
+    expect(crackled.mock.calls.length).toBeGreaterThan(burst + 7);
+    expect(crackled.mock.lastCall).toEqual([power.outage!.fault!.at, 0.8]);
+  });
+
+  it('waits with its bursts while lightning flashes, and once the lamp of their truck is near', () => {
+    run(10);
+    const { fault } = power.outage!;
+    const before = bursts();
+    scene.bright = true;
+    run(5);
+    expect(bursts()).toBe(before);
+    scene.bright = false;
+    run(5);
+    const after = bursts();
+    expect(after).toBeGreaterThan(before);
+    const [x, y] = to(fault!.at);
+    power.outage!.beacon = { at: place(x + 20, y), turn: 0 };
+    run(5);
+    expect(bursts()).toBe(after);
+    power.outage!.beacon = { at: place(x + 60, y), turn: 0 };
+    run(5);
+    expect(bursts()).toBeGreaterThan(after);
   });
 
   it('comes back when they are done, and leaves the city in peace for a while', () => {

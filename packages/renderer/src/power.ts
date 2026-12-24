@@ -12,13 +12,14 @@ import { packBeacon } from './power/beacon';
 import { blockAround, type StreetTile } from './power/block';
 import { lights, packGenerators, runs, turnsOf, type Generator } from './power/generators';
 import { BLINK_MS, blinks, blinksDark, DUSK, lampUnder, type LampFixture } from './power/lamps';
-import { markOf } from './power/mark';
+import { ARC_LIGHT, markOf } from './power/mark';
 import {
   backAfter,
   orderAt,
   outAt,
   OUTAGE,
   outNow,
+  turnsIn,
   type FallenWire,
   type Outage,
 } from './power/outage';
@@ -156,6 +157,8 @@ export class Power {
       step = pictures(now - since, OUTAGE.darkMs) + markOf(this.candles());
       if (back !== undefined) step += pictures(now - back, this.front(outage));
       if (fault) step += flares(now - fault.since);
+      // At most four turns each.
+      if (fault?.burst) step += 5 * fault.burst.count + turnsIn(fault.burst, now);
       step += turnsOf(outage, now);
     }
     for (const { since } of this.switched) step += blinks(now - since);
@@ -258,12 +261,16 @@ export class Power {
   supply(generators: readonly Generator[]) {
     if (this.outage) this.outage.generators = generators;
   }
-  /** Where one of them runs just now, for sound. */
-  running(): { kind: 'generator'; lng: number; lat: number }[] {
+  /** Where one of them runs just now, for sound, and where a line that is down still has power. */
+  running(): { kind: 'generator' | 'wire'; lng: number; lat: number }[] {
     const { outage, now } = this;
-    return (outage?.generators ?? [])
-      .filter((generator) => runs(generator, outage!, now))
-      .map(({ at: [lng, lat] }) => ({ kind: 'generator', lng, lat }));
+    const fault = outage?.back === undefined && outage?.fault;
+    return [
+      ...(outage?.generators ?? [])
+        .filter((generator) => runs(generator, outage!, now))
+        .map(({ at: [lng, lat] }) => ({ kind: 'generator' as const, lng, lat })),
+      ...(fault && !fault.tended ? [{ kind: 'wire' as const, lng: fault.at[0], lat: fault.at[1] }] : []), // prettier-ignore
+    ];
   }
   /** Whether the crew is at the line just now. */
   tend(works: boolean) {
@@ -330,6 +337,10 @@ export class Power {
         burning.push(lightAt(from([east, -south]), WORK_LIGHT));
     } else if (fault && flares(now - fault.since) % 2 === 0)
       burning.push(lightAt(fault.at, FLARE.reach));
+    else if (fault?.burst && outage?.back === undefined && turnsIn(fault.burst, now) % 2)
+      // Cold and blue, on the walls and the roofs as well.
+      for (const at of fault.burst.at)
+        burning.push({ ...lightAt(at, ARC_LIGHT.reach), state: LampState.beam, seed: ARC_LIGHT.seed }); // prettier-ignore
     return burning;
   }
 

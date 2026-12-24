@@ -29,9 +29,9 @@ export type Outage = {
   /**
    * Where a storm brought down its line, and when: it is dark until somebody has mended that
    * (storm/cuts.ts). `tended`: they are at it, by a lamp of their own. `wire`: how it lies in the
-   * street (storm/wire.ts), and `spat`: when it last did, ms.
+   * street (storm/wire.ts), and `burst`: the last arcs that leapt there.
    */
-  fault?: { at: LngLat; since: number; tended?: boolean; wire?: FallenWire; spat?: number };
+  fault?: { at: LngLat; since: number; tended?: boolean; wire?: FallenWire; burst?: Burst };
   /** The buildings in the block that make their own light until the power is back. */
   generators?: readonly Generator[];
   /** What turns on the roof of the crew's truck, and lights the street round it (storm/crew.ts). */
@@ -44,6 +44,22 @@ export type Outage = {
  * far the middle of the street is from the pole.
  */
 export type FallenWire = { toward: LngLat; way: readonly LngLat[]; length: number; street: number };
+
+/** Arcs that leap where a line is down (storm/sparks.ts `burstOf`), one burst after another. */
+export type Burst = {
+  /** Which one it is, from 1 on, and when it began, ms. */
+  count: number;
+  since: number;
+  kind: 'strike' | 'run' | 'shower';
+  /** Where it is, at the pole or the loose end of the wire or both, and when it lights the ground there and no more, ms after it began. */
+  at: readonly LngLat[];
+  lit: readonly number[];
+  /** How far off its way the wire lies from then on, m at its end. */
+  sway: number;
+};
+/** How often the light of a burst has gone on and off by now. */
+export const turnsIn = ({ lit, since }: Burst, now: number) =>
+  lit.filter((at) => now >= since + at).length;
 
 export const OUTAGE = {
   /** The dark is over the whole block this soon, ms. */
