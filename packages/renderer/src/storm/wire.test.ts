@@ -201,9 +201,9 @@ describe('at a frame', () => {
   it('gets shorter while they are at it, and is gone with the light back', () => {
     const sight = new Wire();
     const long = marks(sight, scene(10_000, { outage: outage({ tended: true }) })).length;
-    const half = marks(sight, scene(20_000, { outage: outage({ tended: true }) })).length;
+    const half = marks(sight, scene(25_000, { outage: outage({ tended: true }) })).length;
     expect(half).toBeLessThan(0.7 * long);
-    expect(marks(sight, scene(29_000, { outage: outage({ tended: true }) }))).toEqual([]);
+    expect(marks(sight, scene(32_000, { outage: outage({ tended: true }) }))).toEqual([]);
     expect(marks(new Wire(), scene(30_000, { outage: outage({}, 29_000) }))).toEqual([]);
     expect(marks(new Wire(), scene(5000))).toEqual([]);
   });

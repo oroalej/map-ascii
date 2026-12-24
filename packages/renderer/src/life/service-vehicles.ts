@@ -38,6 +38,8 @@ export type ServiceOrder = {
    * often it is asked.
    */
   next(run: DrivingRun): ServiceStop | 'on' | 'done';
+  /** Nobody comes: it is only looked once whether there is a way to its first stop, and then it is `done`. */
+  scout?: true;
 };
 
 /** From so many m to fewer than so many from a place, [lng, lat]. */
@@ -349,7 +351,7 @@ export class ServiceVehicles {
 
   /**
    * Whether one of a kind could stop there at all, going by the streets and what stands at their
-   * curbs. If it finds a way there shows once it is sent.
+   * curbs. Whether there is a way there takes longer to find out (`ServiceOrder.scout`).
    */
   couldStop({ at, off }: Pick<ServiceStop, 'at' | 'off'>, craft: ServiceCraft): boolean {
     if (this.idle) this.roads.update(this.world.lives());
@@ -478,9 +480,10 @@ export class ServiceVehicles {
         search.open.push({ life, mover, cost: way.cost });
       } else if (this.roads.spent) search.places.push(place);
       Object.assign(job, NOWHERE);
-      if (stop === 'done') this.end(job, 'done');
+      if (stop === 'done' || (way && job.order.scout)) this.end(job, 'done');
       return;
     }
+    if (job.order.scout) return this.end(job, 'no-way');
     job.search = undefined;
     job.wait = SERVICE.entry.every;
     const comeIn = this.world.comingIn();

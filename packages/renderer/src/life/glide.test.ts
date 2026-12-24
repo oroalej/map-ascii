@@ -223,6 +223,17 @@ describe('Glide', () => {
     }
   });
 
+  it('swings a boom evenly while its truck stands', () => {
+    const truck = (at: number) => agent(1, 0, { boom: { to: [at * METER, 0], works: false } });
+    const from = truck(1);
+    const { on } = between([from], [truck(2)]);
+    expect([0.25, 0.25].map((share) => on(share)[0]!.boom!.to[0] / METER)).toEqual([
+      expect.closeTo(1.25),
+      expect.closeTo(1.5),
+    ]);
+    expect(from.boom!.to[0] / METER).toBeCloseTo(1);
+  });
+
   it('keeps those in a turning group where they stand, and eases a speed and a wake', () => {
     const group = (lateral: number, wake: number) =>
       agent(1, 0, {

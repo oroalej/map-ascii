@@ -10770,8 +10770,9 @@ export type VisibleAgent = {
   builds?: true;
   /** A garbage truck with its hopper open. */
   loading?: true;
-  /** A line truck with its boom out. */
+  /** A line truck with somebody in its basket; and whether its cones are out, the front one first. */
   boom?: Boom;
+  cones?: readonly boolean[];
   /** A vehicle whose engine is off, and so its headlights throw no light any more. */
   dim?: true;
   /** What the engine of one does that has died in the flood, until it runs again. */

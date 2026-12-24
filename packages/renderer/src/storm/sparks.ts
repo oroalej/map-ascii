@@ -29,6 +29,8 @@ export const ARCS = {
   least: 5.4,
   branches: [2, 5],
   kinks: 4,
+  /** From farther off they are such a share as large. */
+  star: 0.5,
   /** While the light is on they leap anew every so many ms, about, and then die away in so many. */
   leap: 55,
   dies: 110,
@@ -86,32 +88,6 @@ const SMOKE = [
 
 /** The moment it comes down: how many sparks for how long, s, for how long arcs leap, ms, how large they are, and for how long the ground is lit by it, s (`FLARE` in power.ts). */
 const BANG = { sparks: 26, seconds: 1.3, lit: [0, 420], size: 1.3, light: 0.56 } as const;
-/** Its star from farther off, a character at a time from its middle. */
-const RAYS = [
-  ['-', -2, 0],
-  ['-', -1, 0],
-  ['-', 1, 0],
-  ['-', 2, 0],
-  ['|', 0, -1],
-  ['|', 0, 1],
-  ['\\', -1, -1],
-  ['/', 1, -1],
-  ['/', -1, 1],
-  ['\\', 1, 1],
-] as const;
-/** What is left of that where a strike follows. */
-const CROSS = [
-  ['x', -2, 0],
-  ['-', -1, 0],
-  ['-', 1, 0],
-  ['x', 2, 0],
-  ['|', 0, -1],
-  ['|', 0, 1],
-] as const;
-const star = (mark: Pen['mark'], rays: typeof RAYS | typeof CROSS, color: number) => {
-  for (const [glyph, across, down] of rays) mark(glyph, across, down, color, true);
-};
-
 /** The line comes down, and its `wire` with it: that has the places it goes over to itself, or they would flash. */
 export function bang(at: LngLat, seed: number, wire?: FallenWire): Touch {
   let swept: { wide: number; places: Set<string> } | undefined;
@@ -417,23 +393,20 @@ export class Sparks implements Sight {
     if (over) return all;
     const ms = burst ? now - burst.since : Infinity;
     const seed = id * 64 + (burst?.count ?? 0);
-    if (!near) {
-      const turns = burst?.lit.filter((turn) => ms >= turn).length ?? 0;
-      add(({ mark }) => {
-        // It never quite goes out, and no single drop of rain hides it.
-        for (const side of [-1, 1]) mark('-', side, 0, BLUE[2], true);
-        if (turns % 2) star(mark, turns === 1 ? RAYS : CROSS, BLUE[0]);
-        mark('*', 0, 0, BLUE[turns % 2 ? 0 : 1], true);
-      });
-      return all;
-    }
-    // It never quite goes out.
+    // It never quite goes out, and no single drop of rain hides it.
     add(({ mark }) => {
-      crackle(id, now, mark);
-      mark('*', 0, 0, BLUE[2], true);
+      if (near) crackle(id, now, mark);
+      else for (const side of [-1, 1]) mark('-', side, 0, BLUE[2], true);
+      mark('*', 0, 0, BLUE[near ? 2 : 1], true);
     });
     if (!burst) return all;
     const strike = burst.lit.filter((turn, i) => i % 2 === 0 && ms >= turn).length - 1;
+    if (!near) {
+      const size = ARCS.star * burst.size;
+      if (strike >= 0)
+        add((pen) => leap(shapesOf({ lit: burst.lit, size }, seed, strike, 0, [0, 0], pen), ms, pen.mark)); // prettier-ignore
+      return all;
+    }
     if (strike >= 0)
       add((pen) => {
         const places = burst.at.map((place): Meters => {

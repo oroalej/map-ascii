@@ -90,6 +90,30 @@ describe('one that is sent to a place', () => {
     expect(off).toBeLessThan(13.5);
   });
 
+  it('only looks whether there is a way there, if it is a scout', () => {
+    const scout = (streets: Streets) => {
+      const t = town(streets);
+      const order = round('a', [{ at: at([240, 305]), seconds: 3 }]);
+      const run = t.world.service.send({ ...order, scout: true });
+      t.until(() => !!run.over, 3);
+      expect([run.mover, agents(t).length, t.world.service.idle]).toEqual([undefined, 0, true]);
+      return run.over;
+    };
+    expect(scout(blocks)).toBe('done');
+    // A street that nothing leads to.
+    expect(
+      scout([
+        {
+          id: 'lane',
+          points: [
+            [180, 300],
+            [400, 300],
+          ],
+        },
+      ]),
+    ).toBe('no-way');
+  });
+
   it('goes round to the side it can get to on one-way streets', () => {
     const oneway = blocks.map((street) => ({
       ...street,

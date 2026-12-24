@@ -1796,10 +1796,19 @@ function layOut(
     below = false;
   };
 
-  /** A line truck's boom, over whoever is on the street, and who works in its basket. */
+  /** The cones that are out round a line truck. */
+  const cones = ({ lng, lat, cones }: VisibleAgent) => {
+    if (size > LAMPED) return;
+    const [x, y] = pxOf(lng, lat);
+    flags = CellBit.vehicle | CellBit.person | held('traffic');
+    CONES.forEach(([along, across], i) => {
+      if (cones![i]) mark('o', x + fx * along + rx * across, y + fy * along + ry * across, BOOM_COLORS.cone); // prettier-ignore
+    });
+  };
+  /** Its boom, over whoever is on the street, and who works in its basket. */
   const boom = (agent: VisibleAgent, { to, works }: NonNullable<VisibleAgent['boom']>) => {
     const [x, y] = pxOf(agent.lng, agent.lat);
-    const { arm, joint: hinge, basket, hat, vest, cone } = BOOM_COLORS;
+    const { arm, joint: hinge, basket, hat, vest } = BOOM_COLORS;
     const over = CellBit.vehicle | CellBit.person | held('traffic');
     // It counts as a body, which people go under, and comes after all the others. It keeps to its
     // truck's own characters.
@@ -1808,9 +1817,6 @@ function layOut(
       flags = over;
       mark(glyph, px, py, color);
     };
-    if (size <= LAMPED)
-      for (const [along, across] of CONES)
-        put('o', x + fx * along + rx * across, y + fy * along + ry * across, cone);
     nearer = 1000;
     const [left, top] = [x + fx * BOOM.turns, y + fy * BOOM.turns];
     const [tipX, tipY] = pxOf(...to);
@@ -2055,6 +2061,12 @@ function layOut(
       flags = terrain;
       body = false;
       course = undefined;
+      if (agent.cones) {
+        body = true;
+        cones(agent);
+        flags = terrain;
+        body = false;
+      }
       if (agent.boom) {
         boom(agent, agent.boom);
         flags = terrain;
