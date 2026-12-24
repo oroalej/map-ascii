@@ -177,7 +177,8 @@ void main() {
     size = 0.5 * abs(span) / u_box + 2.5;
   } else {
     if (radius <= 0.0) return;
-    if (u_petals > 0.0 && now.w < 0.02) return;
+    // A carpet of leaves goes leaf by leaf, to the last.
+    if (u_petals > 0.0 && now.w < (u_shed.x > 0.0 ? 0.001 : 0.02)) return;
     v_trunk = floor((trunk + u_offset) / u_box);
     heart = v_trunk + 0.5;
     // The cells' crown, which was clicked, bulges a little past its circle.

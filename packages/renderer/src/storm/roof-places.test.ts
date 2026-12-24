@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { FeatureInfo } from '../raster/geometry';
 import type { Patch } from '../touch/ground';
 import { patchFrom } from '../touch/testing';
@@ -47,10 +47,18 @@ describe('a roof that a storm can take a sheet of', () => {
       housesIn(lieOf(plan(), house, paint), SIZE, slabs).length;
     expect(count({ name: 'Somebody' })).toBe(0);
     expect(count({ landmarkId: 'landmark/one' })).toBe(0);
+    expect(count({ parentId: 'osm:way/2' })).toBe(0);
     expect(count({ class: 'building_religious' })).toBe(0);
     expect(count({ height: 14 })).toBe(0);
     expect(count({}, 2, 1 << 2)).toBe(0);
     expect(count({}, 2, 1 << 3)).toBeGreaterThan(0);
+  });
+
+  it('is looked for at no more places from farther up than close by', () => {
+    const lie = lieOf(plan());
+    const slopeAt = vi.fn(() => undefined);
+    housesIn({ ...lie, reach: [325, 280], patch: { ...lie.patch, slopeAt } }, SIZE, 0);
+    expect(slopeAt.mock.calls.length).toBeLessThan(1.1 * PLACES.most);
   });
 
   it('is well inside the view', () => {
