@@ -88,6 +88,16 @@ export function intersectBbox(a: BBox, b: BBox): BBox {
   return out;
 }
 
+/**
+ * Where a city is mapped in detail: its boundary and `detail_buffer_km` around it, but not outside
+ * the region, where the camera never goes.
+ */
+export const detailBounds = (
+  city: Pick<City, 'detail_buffer_km'>,
+  boundary: BBox,
+  region: BBox,
+): BBox => intersectBbox(bufferBbox(boundary, city.detail_buffer_km), region);
+
 /** Whether a point lies inside a bbox (edges included). */
 export const inBbox = (lng: number, lat: number, [w, s, e, n]: BBox) =>
   lng >= w && lng <= e && lat >= s && lat <= n;

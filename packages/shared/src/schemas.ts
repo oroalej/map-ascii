@@ -2383,6 +2383,41 @@ export const City = z
         source: z.string().trim().min(1),
       })
       .optional(),
+    /**
+     * Give buildings whose height nobody mapped the one Google's Open Buildings 2.5D Temporal
+     * measured from satellite pictures. Without it, they have their class's default.
+     */
+    building_heights: z
+      .strictObject({
+        /** The year's picture to read. */
+        year: z.int().min(2016).max(2023),
+        /** Buildings whose height in OSM is plainly mistyped: the picture's replaces it. */
+        mistyped: z.array(OsmId).default([]),
+        /**
+         * Buildings that the picture reads wrong: they keep their mapped storeys, or else get the
+         * usual height of others like them.
+         */
+        misread: z
+          .array(z.union([OsmId, z.string().regex(/^open:[0-9a-f]{12}$/, 'expected open:<id>')]))
+          .default([]),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
+    /**
+     * Fill in the trees and woods that OSM and the pack lack from Meta and WRI's canopy height map.
+     * Without it, the city shows mapped and curated trees only.
+     */
+    canopy: z
+      .strictObject({
+        /** Leave out whatever is lower: shrubs, crops, and the map's own noise. */
+        min_height_m: z.number().min(2).max(20),
+        /** Shown with the map attribution. */
+        credit: z.string().trim().min(1),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
     region: z.union([
       z.strictObject({
         name: z.string().min(1),

@@ -1,12 +1,13 @@
 import { join } from 'node:path';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import type { BBox, City } from '@atlas/shared';
+import { fetchBuildingHeights } from './lib/building-heights';
+import { fetchCanopy } from './lib/canopy-fetch';
 import { copiesElsewhere } from './lib/checkouts';
 import { downloadDem } from './lib/dem';
 import {
-  bufferBbox,
+  detailBounds,
   fromOverpassBounds,
-  intersectBbox,
   toOverpassBbox,
   configuredRegionBounds,
   includesBoundary,
@@ -292,12 +293,8 @@ export const step: Step = {
     if (!boundary.bounds) throw new Error('Boundary relation came back without bounds');
     console.log(`  boundary: relation/${boundary.id}`);
 
-    // Detail outside the region can't be seen (the camera is clamped to it), so don't fetch it.
     const regionBbox = await regionBounds(city, rawDir, cache, fromOverpassBounds(boundary.bounds));
-    const detailBbox = intersectBbox(
-      bufferBbox(fromOverpassBounds(boundary.bounds), city.detail_buffer_km),
-      regionBbox,
-    );
+    const detailBbox = detailBounds(city, fromOverpassBounds(boundary.bounds), regionBbox);
     const detail = await fetchDetail(city, detailBbox, rawDir, cache);
     console.log(`  detail: ${detail.elements.length} elements`);
     const rail = await overpass(
@@ -353,6 +350,20 @@ export const step: Step = {
         { offline, refresh },
       );
       console.log(`  open buildings: ${buildings.length} (Overture ${release})`);
+    }
+    if (city.building_heights)
+      await fetchBuildingHeights(
+        detailBbox,
+        city.building_heights.year,
+        join(rawDir, files.rawTemporal),
+        { offline, refresh },
+      );
+    if (city.canopy) {
+      const canopy = await fetchCanopy(detailBbox, join(rawDir, files.rawCanopy), {
+        offline,
+        refresh,
+      });
+      console.log(`  canopy heights: ${canopy.width} × ${canopy.height} cells`);
     }
 
     const parts: OverpassResponse[] = [];

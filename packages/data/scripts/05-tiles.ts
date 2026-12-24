@@ -72,6 +72,8 @@ export async function writeMetadata(
   const years = yearRange(tileRecords(features, territory), now);
   const meta = buildMeta(city, geography, years, [
     ...(city.open_buildings ? [city.open_buildings.credit] : []),
+    ...(city.building_heights ? [city.building_heights.credit] : []),
+    ...(city.canopy ? [city.canopy.credit] : []),
     ...landcoverCredits(content.landcover),
     ...cemeteryCredits(content.cemeteries),
     ...detailCredits(content.details),

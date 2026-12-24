@@ -8,16 +8,16 @@ The pipeline is city-agnostic. It reads each city pack from `packages/content/ci
 pnpm data:build                              # every registered city
 pnpm data:build -- --city naga               # one city
 pnpm data:build -- --city naga --offline     # cached downloads only
-pnpm data:build -- --city naga --refresh     # download OSM and Overture data again (saved copies are otherwise kept)
+pnpm data:build -- --city naga --refresh     # download everything again: OSM, Overture, building and canopy heights (saved copies are otherwise kept)
 pnpm data:build -- --city naga --from 03     # rerun from a step (earlier outputs must exist)
 ```
 
 | Step | Does |
 |---|---|
-| `01-fetch` | Look up the boundary relation (must match exactly one), then download OSM for the buffered boundary bbox, the region's low-detail layers (per region part), the Copernicus DEM GLO-90 tiles for the region, and (with `open_buildings`) Overture's buildings that OSM lacks into `raw/<city>/`, clipped to the region. Downloads are kept until `--refresh`; a saved larger area answers a smaller one. |
+| `01-fetch` | Look up the boundary relation (must match exactly one), then download OSM for the buffered boundary bbox, the region's low-detail layers (per region part), the Copernicus DEM GLO-90 tiles for the region, (with `open_buildings`) Overture's buildings that OSM lacks, (with `building_heights`) Google's building heights, and (with `canopy`) the canopy height map into `raw/<city>/`, clipped to the region. Downloads are kept until `--refresh`; a saved larger area answers a smaller one. |
 | `02-convert` | OSM → GeoJSON (`osmtogeojson`); derive the sea (from the coastline), province label points, and terrain bands (from the DEM); derive the boundary bbox, region bounds, default view (the `focus` feature, else the boundary centroid), and attribution |
 | `03-normalize` | Map OSM tags to atlas classes, tile layers, and zoom bands, and compute heights, widths, ids, OSM dates, and subdivisions (mapped boundaries, else approximate areas from `place` nodes) |
-| `04-merge-content` | Join landmarks by `osm_id`, add plan-view parts from `plans/`, merge landcover and site details, place cemetery rows around reserved obstacles, then fill in the `open_buildings` OSM lacks; write `<city>.art.json` from `art/` and stage the detail-layout fingerprints |
+| `04-merge-content` | Join landmarks by `osm_id`, add plan-view parts from `plans/`, merge landcover and site details, place cemetery rows around reserved obstacles, then fill in the `open_buildings` OSM lacks, give buildings without a mapped or curated height a measured one, and plant the trees and woods of the `canopy` height map (DATA.md "Trees from the canopy height map"); write `<city>.art.json` from `art/` and stage the detail-layout fingerprints |
 | `05-tiles` | Build `<city>.pmtiles` (z6–z16) with tippecanoe, and publish it with `<city>.meta.json`, `<city>.subdivisions.json` and the smoke-only `<city>.detail-layouts.json` in `apps/web/public/tiles/` |
 | `06-search-index` | Build `<city>.search-index.json`: entries plus a serialized MiniSearch index |
 | `07-processions` | Bake optional event routes, widths and ground permissions into `<city>.processions.json` |
@@ -39,6 +39,17 @@ Overpass: the public instances are tried in turn, with backoff when they are bus
 - **Shift:** each year's picture is off by 1 to 10 m against the map, by a different amount in each year and part of the city. The command measures that per 1 km block from the footprints and reads each building where that year's picture has it.
 - **Rule:** a building is listed only when one step splits its years into clearly absent and clearly present (thresholds in `scripts/lib/first-seen.ts`). Flickering, faint and blurred-together ones are counted as `unseen`, not listed, and so show from 2016. Buildings the map already dates, building parts and school or church grounds are skipped.
 - **Meaning:** "first seen" is not "built in". A picture covers a whole year, so a house can appear a year late, and a new building on the site of an old one looks old.
+
+## Building heights
+
+With `building_heights` in the city config, steps 01 and 04 give buildings whose height nobody mapped the one in Open Buildings 2.5D Temporal for that `year`, instead of a class default (6 m for a plain building).
+
+- **Download:** the height band, and the presence band that says where it means a building, over the detail bbox at 1 m (about a minute and 28 MB for Naga), in `raw/<city>/open-buildings-temporal/` with the first-seen years. The files' own 0.5 m cells give the same heights within 0.1 m on average; the model sees about 4 m.
+- **Rule:** the median height of the cells inside the footprint, shifted as for first-seen years, that have at least 80% of the footprint's best presence (and 0.3). Around them the picture slopes down to the ground, which would sink a small house. At least 2.5 m, in steps of 0.5 m. Not believed: fewer than four such cells, more than 10 m where the presence stays under 0.6, and more than 3.5 times the footprint's width (the square root of its area), which is a small lot under part of a tall block. Six in Naga, all under 45 m², read 8 to 30 m that way.
+- **Buildings it doesn't show** get the median of the measured ones of their class and size (`typical` in the log): under 150, 150–400, 400–2,000 and over 2,000 m², 4, 5, 6.5 and 8.5 m for Naga's plain buildings. Where fewer than 20 of that size were measured it is the median of the class, and where that has fewer than 20 too they keep their default (`unseen`).
+- **How good:** against the 105 buildings of Naga whose mapped storeys can be compared (the picture shows them, and they are not listed as misread), 2.7 m off on average and 0.2 m too high, at 3.2 m a storey. The 54 m hotel tower comes out at 50.5 m. Small houses (30–80 m²) get 4 m in the middle, and half of them 3 to 5 m.
+- **Left alone:** mapped heights (`height`), curated heights, and buildings with authored parts on them that are no lower (`plans/`, roof wings), whose own heights count from the ground. `building:levels` count as 3 m each and win too, unless the picture shows over one and a half times that. In Naga it does for 20 of the 105: malls, halls, a hospital and churches, whose storeys are higher, and houses of one storey under a roof. The pictures of 2021 and 2022 show the same for 15 of the 17 that were checked in them, and of the 53 buildings with three storeys and more it is only two malls and the coliseum.
+- **Lists in the city config:** `mistyped` names mapped heights that are plainly a typing error, and `misread` buildings that the picture gets wrong; those keep their mapped storeys, or get the median too. Step 04 warns about an id in either that has no such height.
 
 ## Built-up ground
 
