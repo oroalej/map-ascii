@@ -129,6 +129,10 @@ export type AsciiFrame = {
   time: number;
   /** The visitor's flashlight, while it shines. */
   light?: Beam | undefined;
+  /** 0-1: how dark it is for the rain, and how far the streetlights are on. */
+  dark?: readonly [number, number];
+  /** What headlights light, once whoever moves is drawn (drawings/headlights.ts `beamUniforms`). */
+  beams?: ((none: WebGLTexture) => Record<string, unknown>) | undefined;
   /** How bright a storm's lightning is, 0–1 (life/lightning.ts). */
   flash: number;
   /** Whether the legend has anything in focus, and the color of what it has. */
@@ -288,6 +292,7 @@ export function asciiPass(
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   }
   frame.drawMoving?.(at);
+  const none = targets.lightTex;
   gl.bindVertexArray(programs.emptyVao);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, width, height);
@@ -318,6 +323,11 @@ export function asciiPass(
     u_lightDay: light?.day ?? [1, 1, 1],
     u_flash: frame.flash,
     u_dpr: dpr,
+    u_lights: none,
+    u_shift: [frame.grid.shiftX, frame.grid.shiftY],
+    u_cell: [view.cellDev.w, view.cellDev.h],
+    u_dark: frame.dark ?? [0, 0],
+    ...(frame.beams?.(none) ?? { u_beams: none, u_beamed: 0 }),
   };
   setChangedUniforms(print, given, programs.fullUniforms);
   gl.drawArrays(gl.TRIANGLES, 0, 3);

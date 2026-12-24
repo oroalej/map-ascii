@@ -60,6 +60,9 @@ export const BAND = FITS.kerbs;
 /** How large the plates are that mud dries into, m. */
 const PLATE = 2.4;
 
+/** How much of the streets' paint is seen in the dark, of what else is. */
+const PAINT_BY_NIGHT = 0.6;
+
 /** How fast waves go, of a gust's speed. */
 const WAVES = 0.1;
 
@@ -771,7 +774,9 @@ void draw(vec2 mid) {
   bool steep = over.x >= over.y;
   float pace = max(over.x, over.y), next = max(on.x, on.y);
   float wide = mix(v_half.x, v_half.y, clamp(x / max(span, 1e-3), 0.0, 1.0));
-  vec3 paint = clear(vec3(0.92, 0.92, 0.88));
+  // By night paint is only bright in a light (headlights.ts).
+  float dims = mix(1.0, ${float(PAINT_BY_NIGHT)}, u_lamps * (1.0 - smoothstep(0.1, 0.3, light)));
+  vec3 paint = clear(vec3(0.92, 0.92, 0.88)) * dims;
   bool along = x >= 0.0 && x < span;
   int line = along ? stroke(y, n) : -1;
   vec2 up = y < 0.0 ? -n : n;
@@ -813,7 +818,7 @@ void draw(vec2 mid) {
     if (painting != ${RoadLine.none} && x >= painted.x && x <= painted.y && 2.0 * wide >= (steep ? 5.0 : 2.6) * pace) {
       float period = max(${float(ROAD_LOOK.dash[0] + ROAD_LOOK.dash[1])} * u_perMeter, 4.0 * next);
       if (!solid) line = -1;
-      else if (line >= 0) paint = clear(vec3(0.95, 0.74, 0.2));
+      else if (line >= 0) paint = clear(vec3(0.95, 0.74, 0.2)) * dims;
       if (line < 0 && fract(s / period) < 0.45 && (!solid || wide > 5.0 * pace)) {
         line = other;
         paint *= 0.8;

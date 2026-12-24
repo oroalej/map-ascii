@@ -101,6 +101,8 @@ export const RAIN = {
   length: 2,
   spacing: 11,
   density: 0.4,
+  /** So many times as many fall as are seen: the rest are too fine, but for in a lamp's light at night. */
+  fine: 1.9,
   ink: 0.55,
   dim: 0.22,
   /** Rows are taken modulo this (a multiple of `spacing`) first, to stay exact in float32. */

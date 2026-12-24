@@ -44,6 +44,8 @@ const frame = (agents: VisibleAgent[], over: object = {}, zoom = 19) =>
     slots: [100, 32],
     metersPerPx: 0.125,
     framebuffer: 'picks',
+    groundPicks: 'ground',
+    lighting: { u_lampShow: 1, u_lampDay: 0 },
     daylight: 0,
     moon: 0,
     focused: false,
@@ -76,7 +78,7 @@ beforeEach(() => {
   gl = new Proxy(spies as Record<string, unknown>, {
     get: (known, key: string) => (known[key] ??= /^[A-Z]/.test(key) ? key : vi.fn(() => ({}))),
   }) as unknown as GL;
-  programs = { emptyVao: 'empty' } as unknown as Programs;
+  programs = { emptyVao: 'empty', roads: { texture: 'strips' } } as unknown as Programs;
 });
 
 it('packs a beam from the front of each vehicle, the way it goes', () => {
@@ -184,6 +186,8 @@ it('gives its shaders all they ask for', () => {
   expect(asked(headlightVertex + headlightFragment).filter((name) => !(name in cast!))).toEqual([]);
   expect(asked(litFragment).filter((name) => !(name in lit!))).toEqual([]);
   expect(asked(beamGlsl).filter((name) => !(name in beamUniforms({})))).toEqual([]);
+  // What is paint is told from the ground without whoever is on it, and by the streets' own strips.
+  expect(lit).toMatchObject({ u_ground: 'ground', u_road: 'strips' });
   expect(glideFragment()).toContain(beamGlsl);
   // Every character in it is one of the map's by now.
   expect(litFragment.replace(/\/\/.*/g, '')).not.toMatch(/['"`\\]/);

@@ -159,6 +159,7 @@ import {
   MIST,
   moonThrough,
   morningMist,
+  ramp,
   SKY,
   skyAnchor,
   skyGrid,
@@ -4143,6 +4144,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           time,
           light: flashlight?.beam,
           flash,
+          dark: [ramp(1 - daylight, 0.45, 0.85), lampShow() * ramp(1 - lampsDay(), 0.25, 0.8)],
+          beams: drawings?.beamUniforms,
           focused: isFocused(focus),
           accent: themeRes.uniforms.accent,
           ...(drawn && {

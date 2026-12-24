@@ -119,6 +119,14 @@ it('lies in town as the drivers and the legend have it, over a copy of what is t
   expect(blitFramebuffer).toHaveBeenCalledOnce();
 });
 
+it('draws a ring round a lamp where its light falls to, larger the thicker the fog', () => {
+  // The way back from the light to how far out it is, which the ring goes by, undoes how it is packed.
+  const [, power] = /1\.0 - pow\(.*, ([\d.]+)\);/.exec(fogFragment)!;
+  for (const away of [0.1, 0.4, 0.8])
+    expect(1 - ((1 - away) ** 1.5) ** Number(power)).toBeCloseTo(away, 2);
+  expect(fogFragment).toMatch(/float size = mix\(0\.2, 0\.5, full\);/);
+});
+
 it('is there from afar too, where it thins and looks no farther for low ground', () => {
   drawFog(gl, programs, targets, frame(16));
   expect(given()).toMatchObject({ u_afar: true, u_mist: 0.6, u_reach: fogFrom(6).reach / 0.25 });

@@ -25,6 +25,7 @@ import { headlightFragment, headlightVertex, litFragment } from '../shaders/draw
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { coverUniforms } from './cover';
 import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
+import { placeUniforms } from './streets';
 
 /** From how many m a character their light takes over from the cells' beams, to where it is all there. */
 const FAR = [3.5, 2.8] as const;
@@ -144,7 +145,14 @@ export const drawHeadlights: Drawing = (gl, programs, targets, frame) => {
   gl.useProgram(lit.program);
   setChangedUniforms(
     lit,
-    { ...uniforms, u_beams: target.beams, u_was: target.was },
+    {
+      ...uniforms,
+      // Without the streets' strips there is no paint either: any texture will do.
+      ...placeUniforms(programs.roads ?? { texture: target.was }, targets, frame),
+      u_beams: target.beams,
+      u_was: target.was,
+      u_ground: frame.groundPicks,
+    },
     programs.fullUniforms,
   );
   gl.bindVertexArray(programs.emptyVao);

@@ -11,6 +11,7 @@ import { drawingGlsl, letters } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { shownGlsl, subAt } from './shown';
+import { Ground, placeGlsl } from './streets';
 
 /** The color of their light near by and far off, of fog in it, and of fog round a tail lamp. */
 const INK = {
@@ -19,6 +20,8 @@ const INK = {
   fog: [1, 0.93, 0.62],
   tail: [1, 0.24, 0.17],
 } as const;
+/** Paint in it: how much more it shines than the road, how soon, and how far from a kerb it is, in rows. */
+const PAINT = { gain: 1.6, early: 0.35, kerb: 0.8 } as const;
 const vec = (color: readonly number[]) => `vec3(${color.map(float).join(', ')})`;
 const MADE = { ground: 0.3, leaf: 0.6, wall: 1 } as const;
 
@@ -137,9 +140,10 @@ void main() {
 }
 `;
 
-export const litFragment = /* glsl */ letters(`${drawingGlsl}
+export const litFragment = /* glsl */ letters(`${drawingGlsl}${placeGlsl}
 uniform sampler2D u_beams;
 uniform sampler2D u_was;       // the picks as they were
+uniform sampler2D u_ground;    // those of what stands still, without anyone or anything on it
 ${cellHashGlsl}
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
 void main() {
@@ -157,7 +161,16 @@ void main() {
   bool line = glyph == '-' || glyph == '_' || glyph == '=' || glyph == '~';
   bool thin = glyph == ' ' || glyph == '.' || glyph == ''' || glyph == '\`' || glyph == ',' || glyph == ':' || glyph == ';';
   vec3 color = was.rgb;
-  if (lit > 0) {
+  // Lane lines, arrows and crossings throw the light back to where it came from: they shine long
+  // before the road round them does, and are dark again once it is gone. A kerb is no paint.
+  bool painted = beam.r > 0.02 && !wall && !leaf && texelFetch(u_ground, at, 0) == was &&
+    (glyph == '=' || glyph == '|' || glyph == '-' || glyph == '_' || glyph == '"' || glyph == '/' || glyph == '\\' || glyph == '<' || glyph == '>' || glyph == '^' || glyph == 'v') &&
+    madeAt(middle()) == ${Ground.street} && inside(middle()) > (glyph == '=' ? 0.2 : ${float(PAINT.kerb)}) * u_box.y;
+  if (painted) {
+    float back = min(${float(PAINT.gain)} * pow(beam.r, ${float(PAINT.early)}), 1.0);
+    if (glyph == '=' && back > 0.7) glyph = '#';
+    color = mix(color / peak, vec3(1.0), 0.25 * back) * max(peak, 0.3 + 0.7 * back);
+  } else if (lit > 0) {
     float most = float(lit) / 4.0;
     // The bare road takes the color of the light, and what stands in it keeps more of its own.
     float takes = wall ? 0.6 : leaf ? 0.3 : thin || line ? 0.85 : 0.5;
@@ -166,7 +179,7 @@ void main() {
     else if (thin) glyph = lit > 3 ? (other < 0.6 ? '*' : '+') : lit > 2 ? (other < 0.75 ? '+' : ':') : lit > 1 || other < 0.3 ? ':' : '.';
     color = mix(color / peak, mix(${vec(INK.far)}, ${vec(INK.light)}, most * most), takes) * max(peak, 0.4 + 0.6 * most);
   }
-  if (hazy > 0 && !wall && (thin || line || glyph == '+' || glyph == '*')) {
+  if (hazy > 0 && !wall && !painted && (thin || line || glyph == '+' || glyph == '*')) {
     glyph = hazy > 2 ? '*' : hazy > 1 ? '+' : ':';
     color = ${vec(INK.fog)} * (0.5 + 0.2 * float(min(hazy, 3)));
   }

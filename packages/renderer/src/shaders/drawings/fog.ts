@@ -43,6 +43,11 @@ const TINTED = 0.4;
  * and how much more of it shows there, as if the ground were that much lower.
  */
 const HALO = { color: [1, 0.72, 0.34], gain: 1.6, low: 0.4 } as const;
+/**
+ * And the ring round it: from how thick the fog is on, and where it is as large as it gets; how large,
+ * of the way out to the rim of the lamp's light; and the one of dots farther out, of its size.
+ */
+const RING = { thick: [-0.05, 0.75], size: [0.2, 0.5], dots: 1.55 } as const;
 /** Whether `made` is one of these, in GLSL. */
 const among = (grounds: readonly number[], made: string) =>
   `((${grounds.reduce((bits, ground) => bits | (1 << ground), 0)} >> ${made}) & 1) == 1`;
@@ -92,6 +97,31 @@ float haloAt(vec2 at) {
   float pool = textureLod(u_light, cells / vec2(textureSize(u_light, 0)), 0.0).r;
   return min(1.0, ${float(HALO.gain)} * pool * switchedOn(lamp) * u_lampShow);
 }
+// How far out from the nearest lamp's head it is here: 0 there, 1 at the rim of its light. The light
+// falls off so (life/lights.ts, a pool).
+float outAt(vec2 cells) {
+  return 1.0 - pow(textureLod(u_light, cells / vec2(textureSize(u_light, 0)), 0.0).r, 0.667);
+}
+// The ring round a lamp in fog so thick, where it goes through this character, or -1; and its ink.
+vec3 ringInk;
+int ringPart(vec2 at, float thick, float halo) {
+  float full = smoothstep(${float(RING.thick[0])}, ${float(RING.thick[1])}, thick);
+  if (halo <= 0.0 || full <= 0.0) return -1;
+  vec2 cells = (at + u_shift) / u_cell;
+  float away = outAt(cells);
+  vec2 grows = vec2(outAt(cells + vec2(1.0, 0.0)) - outAt(cells - vec2(1.0, 0.0)), outAt(cells + vec2(0.0, 1.0)) - outAt(cells - vec2(0.0, 1.0))) / (2.0 * u_cell);
+  float steep = length(grows);
+  if (away >= 0.95 || steep < 0.0001) return -1;
+  vec2 n = grows / steep;
+  float size = mix(${float(RING.size[0])}, ${float(RING.size[1])}, full);
+  int glyph = stroke((away - size) / steep, n);
+  ringInk = ${asVec3(HALO.color)} * (0.7 + 0.35 * full);
+  if (glyph >= 0) return glyph == '|' || (abs(n.x) > 0.8 && glyph != '-') ? (n.x < 0.0 ? '(' : ')') : glyph;
+  // The one of dots is only there once it is thick.
+  if (full < 0.45 || (site().x & 1) == 1 || stroke((away - ${float(RING.dots)} * size) / steep, n) < 0) return -1;
+  ringInk *= 0.62;
+  return abs(n.x) > 0.7 ? ':' : ''';
+}
 void main() {
   vec2 mid = middle();
   int made = madeAt(mid);
@@ -107,7 +137,13 @@ void main() {
   low = mix(low, u_streetLow, town) + ${float(HALO.low)} * halo;
   look(mid);
   ivec2 here = site();
-  int glyph = mistPart(here, mid, u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep);
+  vec2 meters = u_meterOrigin + (mid + u_shift) / u_cell * u_meterStep;
+  int ring = u_afar || u_mist <= 0.0 ? -1 : ringPart(mid, mistAt(meters), halo);
+  if (ring >= 0) {
+    put(ring, ringInk, seen);
+    return;
+  }
+  int glyph = mistPart(here, mid, meters);
   if (glyph < 0) discard;
   float thick = min(misted, 1.0);
   vec3 ink = mix(mistInk(), u_mistInk * mix(${float(TOWN.ink[0])}, ${float(TOWN.ink[1])}, thick) * (paved ? 1.0 : ${float(TOWN.beside)}), town);

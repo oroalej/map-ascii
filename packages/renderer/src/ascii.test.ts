@@ -275,6 +275,27 @@ it('lets rain fall as characters that lean with the wind', () => {
   expect([rainy([1, 0]), rainy([0, 1]), rainy([-1, 0])]).toEqual(['\\', '|', '/']);
 });
 
+it('shows the rain by night in the light of lamps and headlights', () => {
+  const { pass } = setup();
+  pass(view());
+  // By day, and before the drawings have loaded, the lights count for nothing.
+  expect(uniforms().print).toMatchObject({ u_dark: [0, 0], u_beamed: 0 });
+  const drawMoving = vi.fn();
+  const beams = vi.fn(() => {
+    // What this frame's headlights light is known once whoever moves is drawn.
+    expect(drawMoving).toHaveBeenCalledOnce();
+    return { u_beams: 'beams', u_beamed: 1 };
+  });
+  pass(view(), 'Mono', { dark: [1, 0.5], beams, drawMoving });
+  const { print } = uniforms();
+  expect(print).toMatchObject({ u_dark: [1, 0.5], u_beams: 'beams', u_beamed: 1 });
+  // All that the print asks for of the lights and their grid is there.
+  for (const name of ['u_lights', 'u_shift', 'u_cell']) {
+    expect(asciiFragment).toMatch(new RegExp(`uniform \\w+ ${name};`));
+    expect(print).toHaveProperty(name);
+  }
+});
+
 it('lights the printed characters with the flashlight, and picks none anew for it', () => {
   const { pass } = setup();
   pass(view());
