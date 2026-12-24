@@ -56,9 +56,9 @@ describe('what is on the river', () => {
     expect([fisher, watching].map((agent) => owns!(agent))).toEqual([false, false]);
   });
 
-  it('has the barge in its middle: a cross on tiers, full of men', () => {
+  it('has the barge in its middle: both images on tiers, full of men', () => {
     const { lines } = drawn(river(), flowing());
-    expect(lines[25]![50]).toBe('+');
+    expect(lines[25]).toMatch(/\(O\).*\[O\]/);
     expect(around(lines, 50, 50, 8).match(/[@0]/g)!.length).toBeGreaterThan(25);
     expect(around(lines, 50, 50, 8).match(/#/g)!.length).toBeGreaterThan(12);
     // One of so few characters is a light still.
@@ -66,12 +66,24 @@ describe('what is on the river', () => {
     expect(far[5]!.slice(4, 13)).toMatch(/###/);
   });
 
-  it('fills with lights as the day goes', () => {
+  it('has more files of paddlers on either side, as far as there is water', () => {
+    const beside = (banks: number) => {
+      const narrow = { ...event, route: { ...event.route, banks: [[banks, banks], [banks, banks]] } } as typeof event; // prettier-ignore
+      const { lines } = drawn(river(), flowing({ agents: [towing], event: narrow }));
+      return around(lines, 72, 42, 3).match(/[@0]/g)?.length ?? 0;
+    };
+    expect(beside(20)).toBeGreaterThan(5);
+    expect(beside(5)).toBe(0);
+  });
+
+  it('is lit from the banks and the boats, as the day goes', () => {
     const lit = (over: Partial<FestiveFrame>) =>
       drawn(river(), flowing({ agents: [], ...over })).count('*+');
     const [noon, dusk] = [lit({ minutes: 13 * 60, night: 0 }), lit({})];
+    // Nobody's candle floats: the middle of the river stays dark.
+    expect(around(drawn(river(), flowing({ agents: [] })).lines, 50, 50, 10)).not.toContain('*');
     expect(noon).toBeGreaterThan(0);
-    expect(dusk).toBeGreaterThan(3 * noon);
+    expect(dusk).toBeGreaterThan(2 * noon);
   });
 
   it('dips all paddles at once', () => {
@@ -108,7 +120,7 @@ describe('a click', () => {
     const glad = drawn(part, flowing({ time: 1.5 }));
     const aloft = ({ stage }: typeof calm) => stage.rules.filter((rule) => rule & 8).length;
     expect(aloft(calm)).toBe(0);
-    expect(aloft(glad)).toBeGreaterThan(5);
+    expect(aloft(glad)).toBeGreaterThan(3);
     expect(glad.lines).not.toEqual(calm.lines);
     expect(drawn(part, flowing({ time: 60 })).stage.rules.some((rule) => rule & 8)).toBe(false);
   });
@@ -133,6 +145,7 @@ it('is heard close to its boats, and the bell as it comes to its church', () => 
   expect(of(0.95, 10)).toContain('river-bell');
   // It rings for a while, and then again.
   expect(of(0.95, 50)).not.toContain('river-bell');
+  expect(of(0.95, 50)).toContain('river-burst');
   expect(of(0.95, 98)).toContain('river-bell');
 });
 
@@ -156,12 +169,13 @@ it('answers a click with a word or a mood, and says something by itself now and 
 
 it('is in the legend as long as it is in view, and forgets it all once it is over', () => {
   const part = river();
-  expect(part.seen!(flowing())).toEqual(['river-barge', 'river-boats', 'river-candles', 'river-lights']); // prettier-ignore
+  expect(part.seen!(flowing())).toEqual(['river-barge', 'river-boats', 'river-candles', 'river-kerchiefs']); // prettier-ignore
   expect(part.seen!(flowing({ agents: [banca] }))).not.toContain('river-barge');
   const [east, south] = place(300, 300);
   const elsewhere = { bounds: [place(200, 0)[0], south, east, place(0, 200)[1]] } as const;
   expect(part.seen!(flowing(elsewhere))).toEqual([]);
   part.tap!(click, flowing());
+  expect(part.seen!(flowing())).toContain('river-own');
   part.tap!(clickOn(barge), flowing());
   part.clear!();
   expect(drawn(part, flowing({ time: 2 })).lines).toEqual(

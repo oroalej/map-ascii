@@ -7,6 +7,8 @@ export const GOLD: Ink = 0xffc233,
   FLAME: Ink = 0xfff0b8,
   EMBER: Ink = 0x8a3c14,
   WHITE: Ink = 0xfffaf0;
+/** The bands round the heads of those who pull and paddle. */
+export const BANDS: readonly Ink[] = [0xff5a48, 0xffd84a, 0x5cb8ff, 0x7fe08a, 0xffffff];
 /** What floats and shines is drawn on water only: whoever goes under a bridge is under it. */
 export const AFLOAT = On.water | On.lit;
 /** From where on a character is broader, m, than most that shines there: then all is but a light. */

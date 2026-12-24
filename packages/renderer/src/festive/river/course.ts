@@ -18,6 +18,8 @@ export class Course {
   /** For each point of the route: how far along, where the middle of the water is, and how wide. */
   private readonly along: number[] = [];
   private readonly middles: readonly (readonly [number, number])[];
+  private readonly east: Float64Array;
+  private readonly north: Float64Array;
   private readonly halves: readonly number[];
   private readonly frame: ReturnType<typeof localMetricProjection>;
   /** The same on the stage. */
@@ -38,6 +40,8 @@ export class Course {
       // To the right of the way it goes, with y to the north.
       return [x + (b[1] - a[1]) * off, y - (b[0] - a[0]) * off];
     });
+    this.east = Float64Array.from(this.middles, ([x]) => x);
+    this.north = Float64Array.from(this.middles, ([, y]) => y);
     this.halves = points.map((_, i) => (sides(i)[0]! + sides(i)[1]!) / 2);
     let gone = 0;
     this.middles.forEach(([x, y], i) => {
@@ -127,31 +131,46 @@ export class Course {
   /** How far along a place is, and how far to the right of the middle of the water, m. */
   find(at: LngLat): readonly [s: number, off: number] {
     const [x, y] = this.frame.to(at);
+    const { east, north } = this;
     let best = Infinity;
-    let found: readonly [number, number] = [0, Infinity];
-    for (let i = 1; i < this.middles.length; i++) {
-      const [ax, ay] = this.middles[i - 1]!;
-      const [dx, dy] = [this.middles[i]![0] - ax, this.middles[i]![1] - ay];
-      const share = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); // prettier-ignore
-      const [ox, oy] = [x - ax - dx * share, y - ay - dy * share];
+    let [s, aside] = [0, Infinity];
+    // For every boat of a fleet in every frame: so nothing is made on the way.
+    for (let i = 1; i < east.length; i++) {
+      const ax = east[i - 1]!;
+      const ay = north[i - 1]!;
+      const dx = east[i]! - ax;
+      const dy = north[i]! - ay;
+      const square = dx * dx + dy * dy || 1;
+      const share = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / square));
+      const ox = x - ax - dx * share;
+      const oy = y - ay - dy * share;
       const far = ox * ox + oy * oy;
       if (far >= best) continue;
       best = far;
-      const long = Math.sqrt(dx * dx + dy * dy) || 1;
-      found = [this.along[i - 1]! + share * long, (dy * ox - dx * oy) / long];
+      const long = Math.sqrt(square);
+      s = this.along[i - 1]! + share * long;
+      aside = (dy * ox - dx * oy) / long;
     }
-    return found;
+    return [s, aside];
   }
   /** Whether that is on the water, or at most `more` m beside it. */
   holds([s, off]: readonly [number, number], more = 0) {
     const i = this.segment(s);
     return Math.abs(off) <= this.halves[i]! + more;
   }
-  /** The place on the map `s` m along. */
-  lngLat(s: number): LngLat {
+  /** How far either bank is from the middle of the water there, m. */
+  halfAt(s: number) {
+    return this.halves[this.segment(s)]!;
+  }
+  /** The place on the map `s` m along, `off` m to the right of the middle of the water. */
+  lngLat(s: number, off = 0): LngLat {
     const i = this.segment(s);
     const share = (s - this.along[i - 1]!) / (this.along[i]! - this.along[i - 1]! || 1);
     const [[ax, ay], [bx, by]] = [this.middles[i - 1]!, this.middles[i]!];
-    return this.frame.from([ax + (bx - ax) * share, ay + (by - ay) * share]);
+    const aside = off / (Math.hypot(bx - ax, by - ay) || 1);
+    return this.frame.from([
+      ax + (bx - ax) * share + (by - ay) * aside,
+      ay + (by - ay) * share - (bx - ax) * aside,
+    ]);
   }
 }

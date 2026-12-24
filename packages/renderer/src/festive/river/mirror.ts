@@ -23,6 +23,8 @@ export class Mirror {
   /** What each of those has of its own. */
   private own: number[] = [];
   private stage!: Stage;
+  private steady = new Float32Array(0);
+  private kept = '';
   /** From where they were found: they stay the river's while the map holds still. */
   private from = '';
 
@@ -66,6 +68,18 @@ export class Mirror {
     });
   }
 
+  /** Light that stays: it is worked out again only as `key` or the view changes, first of all. */
+  keep(key: string, shed: () => void) {
+    const now = `${this.from}/${key}`;
+    if (now === this.kept) {
+      this.light.set(this.steady);
+      return;
+    }
+    this.kept = now;
+    shed();
+    this.steady = this.light.slice();
+  }
+
   /** Light on the water round a place, `long` m along `angle` and `broad` m across that. */
   shine(x: number, y: number, long: number, strength: number, broad = long, angle = 0) {
     const { stage, light, wet } = this;
@@ -101,21 +115,23 @@ export class Mirror {
     const least = high ? 0.8 : 0.16;
     // Strokes a few characters long that change a row at a time: so flat water breaks up a light.
     let [of, stroke] = [-1, 0];
-    this.cells.forEach((at, i) => {
+    const { cells, own } = this;
+    for (let i = 0; i < cells.length; i++) {
+      const at = cells[i]!;
       const row = Math.floor(at / cols);
       const col = at - row * cols;
       const lit = light[at]! / full;
       const long = row * 8192 + ((col + row * 2) >> 2);
       if (long !== of) stroke = 0.8 * stage.grain((col + row * 2) >> 2, row, 71 + ((turn + row * 3) >> 2)); // prettier-ignore
       of = long;
-      const grain = stroke + this.own[i]!;
+      const grain = stroke + own[i]!;
       if (lit < 0.06) {
         stage.set(col, row, grain < 0.12 ? '~' : grain < 0.17 ? '-' : ' ', dark, AFLOAT);
-        return;
+        continue;
       }
       const share = Math.min(1, lit);
       if (grain > least + 0.62 * share) stage.set(col, row, ' ', 0, AFLOAT);
       else stage.set(col, row, share > 0.34 ? (high ? '=' : '~') : '-', share < 0.5 ? mix(EMBER, WARM, share * 2) : mix(WARM, FLAME, share - 0.5), on); // prettier-ignore
-    });
+    }
   }
 }

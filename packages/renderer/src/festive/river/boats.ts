@@ -1,7 +1,7 @@
 /** The boats round the barge, from straight above: those who tow it, and those who come along. */
 import { placeOn, seated, type Pose } from '../../scenes/crafts';
 import { leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
-import { AFLOAT, bulb, floating, EMBER, FLAME, GOLD, WHITE, within } from './glim';
+import { AFLOAT, BANDS, floating, FLAME, GOLD, WHITE, within } from './glim';
 
 const WOOD: Ink = 0x9a5c28,
   HAIR: Ink = 0xb8805c,
@@ -117,15 +117,15 @@ export class Shipyard {
 
   /**
    * A long, slender boat with a lamp at its bow, and paddlers in pairs all down it who pull as one,
-   * so many `ranks` ahead of the barge.
+   * in the shirts of their `file` and so many ranks ahead of the barge.
    */
-  voyador(stage: Stage, lies: Pose, n: number, rank: number, since: number) {
+  voyador(stage: Stage, lies: Pose, file: number, rank: number, since: number) {
     if (!stage.sees(lies.x, lies.y, LONG.length)) return;
     const up = isUp(since);
-    const team = up ? WHITE : TEAMS[n % TEAMS.length]!;
+    const team = up ? WHITE : TEAMS[file % TEAMS.length]!;
     const { length, width } = LONG;
     const close = within(stage, 0.5);
-    const key = `v${n % TEAMS.length}${+up}`;
+    const key = `v${file % TEAMS.length}${+up}`;
     const pose = this.launch(stage, key, lies, close ? crewed(stage, team, up) : filed(stage, team)); // prettier-ignore
     stage.mark(...placeOn(pose, length / 2 - 0.3, 0), '*', FLAME, AFLOAT);
     if (!within(stage, 1.3)) return;
@@ -152,42 +152,32 @@ export class Shipyard {
       }
   }
 
-  /** One of the small boats: a hull with a lantern at its bow, flowers along it, and who paddles it. */
+  /** One of the small boats that come along: who paddles it, and the candles they hold. */
   small(stage: Stage, lies: Pose, n: number, glim: number, since: number) {
-    const kind = smallOf(n);
-    const { length, width, band } = KINDS[kind];
+    const kind: Kind = n % 3 === 1 ? 'dugout' : 'banca';
+    const { length } = KINDS[kind];
     if (!stage.sees(lies.x, lies.y, length)) return;
     const flare = flareOf(since);
-    const lamp = mix(LANTERNS[n % LANTERNS.length]!, FLAME, 0.2 * glim + 0.6 * flare);
     const paint = HULLS[n % HULLS.length]!;
+    /** They flicker by their color alone, each on its own. */
+    const flame = (i: number) => mix(0xffb040, FLAME, Math.min(1, stage.dice(n * 8 + i, stage.beat(3, n * 0.37 + i * 0.21) & 255) + flare)); // prettier-ignore
     if (stage.wide * 2.6 > length) {
-      // A lantern on the water, with a hull behind it if there is room for one.
+      // A flame on the water, with a hull behind it if there is room for one.
       if (stage.wide * 1.2 < length) stage.mark(...placeOn(lies, -length / 3, 0), '=', paint, floating(stage)); // prettier-ignore
-      stage.mark(lies.x, lies.y, band ? '#' : '*', lamp, floating(stage));
+      stage.mark(lies.x, lies.y, '*', flame(0), floating(stage));
       return;
     }
     const greeted = isUp(since);
-    const close = within(stage, 0.5);
     const crew = n % TEAMS.length;
     const plan = laden(stage, kind, paint, crew, greeted);
     const pose = this.launch(stage, `${kind}${n % HULLS.length}${crew}${+greeted}`, lies, plan);
-    // Paper lanterns on a string over it.
-    if (close || band)
-      for (let i = 0; i < 5; i++) bulb(stage, ...placeOn(pose, (i / 4 - 0.5) * length * 0.86, band ? (i & 1 ? 1 : -1) * width * 0.42 : 0), n + i, 0.5 + flare, AFLOAT); // prettier-ignore
-    stage.mark(...placeOn(pose, length / 2 - 0.4, 0), '*', lamp, AFLOAT);
-  }
-
-  /** Those who watch over it all: a rubber boat, orange, with a lamp that goes on and off slowly. */
-  rescue(stage: Stage, lies: Pose, n: number) {
-    if (!stage.sees(lies.x, lies.y, RAFT.length)) return;
-    const on = stage.beat(1.1, n / 5) & 1;
-    const lamp: Ink = n & 1 ? 0xff5a4a : 0x5aa8ff;
-    if (stage.wide * 2.2 > RAFT.length) {
-      stage.mark(lies.x, lies.y, on ? '*' : 'o', on ? lamp : ORANGE, AFLOAT);
-      return;
+    // All of them once it is dark, and one or two by day.
+    const lit = Math.max(1, Math.round((3 + (n % 3)) * (0.2 + 0.8 * glim)));
+    for (let i = 0; i < lit; i++) {
+      const side = i ? (i & 1 ? 1 : -1) : 0;
+      const u = i ? length * (0.28 - 0.17 * i) : length / 2 - 0.4;
+      stage.mark(...placeOn(pose, u, side * (KINDS[kind].width / 2 + 0.25)), '*', flame(i), AFLOAT);
     }
-    const pose = this.launch(stage, 'raft', lies, RAFT);
-    stage.mark(...placeOn(pose, -RAFT.length / 2 + 0.4, 0), on ? '*' : '.', on ? lamp : EMBER, AFLOAT); // prettier-ignore
   }
 }
 
@@ -195,8 +185,8 @@ export class Shipyard {
 const reachOf = ({ wide, tall }: Stage, angle: number) =>
   Math.abs(Math.sin(angle)) * wide + Math.abs(Math.cos(angle)) * tall;
 
-/** What the paddlers of a boat wear, the same for all of a file of boats: yellow, white and red. */
-const TEAMS: readonly Ink[] = [0xffd21f, 0xfff6dc, 0xff7448];
+/** The shirts of the paddlers, a color for each group; here each file of boats is one. */
+const TEAMS: readonly Ink[] = [0x6cc4ff, 0x86dc7c, 0xffd21f, 0xfff6dc, 0xff7448, 0xff9ac4, 0xb8a4ff]; // prettier-ignore
 const LONG = { length: 12, width: 1.6, pairs: 10 };
 const isLong = (u: number, v: number) =>
   Math.abs(v) < (LONG.width / 2) * (1.05 - Math.abs((2 * u) / LONG.length) ** 5);
@@ -226,47 +216,32 @@ const crewed = (stage: Stage, team: Ink, up: boolean): Plan => ({
         const u = (i - (count - 1) / 2) * pitch - 0.3;
         put(u, v, up ? '\\' : '#', team, -1);
         put(u, v, up ? '/' : '#', mix(team, 0, 0.22), 1);
-        put(u, v, '@', HAIR);
+        put(u, v, '@', BANDS[(i * 2 + +(v > 0)) % BANDS.length]!);
       }
   },
 });
 
-/** What a small boat is painted, and its paper lanterns. */
+/** What a small boat is painted. */
 const HULLS: readonly Ink[] = [0xc89858, 0xb06a34, 0xe0cda0, 0xa87840];
-const LANTERNS: readonly Ink[] = [0xffc640, 0xff9a5c, 0xfff0b8];
-type Kind = 'banca' | 'dugout' | 'sail' | 'band';
-const KINDS: Readonly<Record<Kind, { length: number; width: number; heads: number; band?: true }>> =
-  {
-    banca: { length: 6, width: 1.1, heads: 2 },
-    dugout: { length: 4.5, width: 1, heads: 2 },
-    sail: { length: 5, width: 2, heads: 0 },
-    band: { length: 9, width: 3.2, heads: 5, band: true },
-  };
+type Kind = 'banca' | 'dugout';
+const KINDS: Readonly<Record<Kind, { length: number; width: number }>> = {
+  banca: { length: 6, width: 1.1 },
+  dugout: { length: 4.5, width: 1 },
+};
 /** How far a banca's floats are from its middle, m. */
 const FLOATS = 1.9;
-/** Which of those that follow it carry who sings and plays: a few, the first close behind the barge. */
-const SINGERS: ReadonlySet<number> = new Set([4, 16, 31, 55, 88]);
-export const sings = (n: number) => SINGERS.has(n);
-const smallOf = (n: number): Kind =>
-  sings(n) ? 'band' : n % 11 === 3 ? 'sail' : n % 3 === 1 ? 'dugout' : 'banca';
 
 const laden = (stage: Stage, kind: Kind, paint: Ink, crew: number, greeted: boolean): Plan => {
-  const { length, width, heads, band } = KINDS[kind];
+  const { length, width } = KINDS[kind];
   const close = within(stage, 0.5);
-  const across = reachOf(stage, 0.8) * 0.95;
-  const broad = Math.max(width, across);
+  const broad = Math.max(width, reachOf(stage, 0.8) * 0.95);
   return {
     ...{ length, width },
     lee: [0.8, 0.9],
     hull(u, v) {
       const share = Math.abs((2 * u) / length);
       const out = Math.abs(v) / ((broad / 2) * (1.08 - share ** 4));
-      if (out > 1 || share > 1) return undefined;
-      if (kind === 'sail' && Math.abs(u) < 1.6) return ['#', Math.round(v * 1.3) & 1 ? 0xffb8d0 : 0xf4e6c4]; // prettier-ignore
-      if (band) return out > 0.6 ? ['%', Math.round(u * 1.5) & 1 ? 0xff6fa8 : WHITE] : ['=', WOOD];
-      // Flowers along both its sides.
-      if (close && out > 0.55) return ['*', Math.round(u * 2) & 1 ? 0xff6fa8 : WHITE];
-      return ['#', paint];
+      return out > 1 || share > 1 ? undefined : ['#', paint];
     },
     load(put) {
       if (kind === 'banca' && close)
@@ -274,36 +249,21 @@ const laden = (stage: Stage, kind: Kind, paint: Ink, crew: number, greeted: bool
           for (let u = -2.2; u <= 2.2; u += stage.wide * 0.7) put(u, side * FLOATS, '-', 0xa88440);
           for (const u of [-1.4, 1.4]) put(u, side * 1.2, '|', 0x7a5a2c);
         }
-      for (let i = 0; i < heads; i++)
-        for (const v of band ? [-0.6, 0.6] : [0]) {
-          const u = (i - (heads - 1) / 2) * (band ? 1.5 : length * 0.34) - 0.4;
-          const shirt = band ? 0xffffff : TEAMS[(crew + i) % TEAMS.length]!;
-          if (close) {
-            put(u, v, greeted ? '\\' : '(', shirt, -1);
-            put(u, v, greeted ? '/' : ')', shirt, 1);
-          }
-          put(u, v, close ? '@' : greeted ? '*' : '0', close ? HAIR : shirt);
+      for (const i of [0, 1]) {
+        const u = (i - 0.5) * length * 0.34 - 0.4;
+        const shirt = TEAMS[(crew + i) % TEAMS.length]!;
+        if (close) {
+          put(u, 0, greeted ? '\\' : '(', shirt, -1);
+          put(u, 0, greeted ? '/' : ')', shirt, 1);
         }
+        put(u, 0, close ? '@' : greeted ? '*' : '0', close ? HAIR : shirt);
+      }
     },
   };
 };
 
-const ORANGE: Ink = 0xff7a2c;
-const RAFT: Plan = {
-  ...{ length: 5, width: 2.6 },
-  lee: [0.8, 0.8],
-  hull(u, v) {
-    const out = (u / 2.5) ** 4 + (v / 1.3) ** 4;
-    return out > 1.1 ? undefined : out > 0.25 ? ['O', ORANGE] : [' ', 0];
-  },
-  load(put) {
-    for (const u of [-1, 0.9]) put(u, 0, '@', 0xffd21f);
-  },
-};
-
-/** The light of a boat's lantern on the water, or of all those of a greater one. */
-export const lanternLight = (n: number | undefined, glim: number, since: number) => {
+/** What the candles in a boat shed on the water. */
+export const candleLight = (glim: number, since: number) => {
   const flare = flareOf(since);
-  const [reach, strength] = n !== undefined && sings(n) ? [8, 1.1] : [5, 0.85];
-  return [reach + 4 * flare, strength * (0.4 + 0.6 * glim) + 0.8 * flare] as const;
+  return [5 + 4 * flare, 0.6 * (0.4 + 0.6 * glim) + 0.8 * flare] as const;
 };

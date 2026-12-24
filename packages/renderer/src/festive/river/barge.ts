@@ -1,25 +1,26 @@
 /**
- * The barge that carries the image, from straight above: a canopy of tiers, gold, white and gold
- * again, each inside the one below it, with a cross at its middle; bulbs that run round its eaves,
- * flowers under them, and men on every plank of the deck and of the outriggers.
+ * The barge that carries both images, from straight above: tiers decked with flowers of many colors,
+ * each inside the one below it, with the two images side by side on top, and men on every plank of
+ * the deck and hanging on to its sides. What its canopy and its lamps are like is illustrative.
  */
 import { seated, type Pose } from '../../scenes/crafts';
 import { clamp, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { streamer } from '../../scenes/vessels';
-import { AFLOAT, FLAME, GOLD, floating, isHigh, WARM, WHITE, within } from './glim';
+import { AFLOAT, BANDS, FLAME, GOLD, floating, isHigh, WARM, WHITE, within } from './glim';
 import type { Mirror } from './mirror';
 
 /** Its deck with its outriggers, m; the deck alone is what the simulation knows (life/vehicles.ts). */
 export const BARGE = { length: 15.5, width: 12.5 } as const;
 /** How far out from the middle each part of it begins, as a share of that. */
 const MEN = 0.72,
-  FLOWERS = 0.64,
-  EAVES = 0.5,
-  ROOF = 0.25;
+  FLOWERS = 0.6,
+  EAVES = 0.49,
+  UPPER = 0.38,
+  ROOF = 0.22;
 /** Corners a little round, so it looks the same whichever way it heads. */
 const SQUARE = 3;
 const SHIRTS: readonly Ink[] = [0xffd21f, 0xffe04a, 0xffd21f, 0xfff6dc];
-const GARLAND: readonly Ink[] = [0xff6fa8, 0xffffff, 0xff8fc0];
+const GARLAND: readonly Ink[] = [0xff6fa8, 0xffffff, 0xffd84a, 0x8cc8ff, 0xff7a50, 0xc89cff];
 /** So many bulbs round its eaves. */
 const BULBS = 24;
 
@@ -83,7 +84,8 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
       }
       if (plain) {
         const men = out > 0.85;
-        stage.set(col, row, men ? '@' : '#', men ? 0xffd21f : out < EAVES ? WHITE : FLAME, AFLOAT);
+        const ink = out < EAVES ? WHITE : GARLAND[(((c + r) % 6) + 6) % 6]!;
+        stage.set(col, row, men ? '@' : '#', men ? 0xffd21f : mix(ink, WHITE, 0.3), AFLOAT);
         continue;
       }
       if (out > MEN) {
@@ -91,9 +93,9 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
         continue;
       }
       const n = (c + 64) * 128 + r + 64;
-      const garland = out > FLOWERS && within(stage, 0.8);
+      const garland = out > FLOWERS || (out > UPPER && out <= EAVES && within(stage, 0.8));
       if (garland) {
-        stage.set(col, row, '%&*'[Math.floor(stage.dice(n, 81) * 3)]!, GARLAND[Math.floor(stage.dice(n, 82) * 3)]!, AFLOAT); // prettier-ignore
+        stage.set(col, row, '%&*'[Math.floor(stage.dice(n, 81) * 3)]!, GARLAND[Math.floor(stage.dice(n, 82) * GARLAND.length)]!, AFLOAT); // prettier-ignore
       } else if (out > EAVES) {
         const bulb = Math.floor((Math.atan2(v / width, u / length) / (2 * Math.PI) + 1) * BULBS);
         const lit = glim > 0.4 && (((bulb - runs) % 3) + 3) % 3 > 0;
@@ -101,12 +103,18 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
       } else if (out > ROOF) stage.set(col, row, '#', mix(WHITE, WARM, 0.12 * glim), AFLOAT);
       else stage.set(col, row, '%', mix(0xffb014, FLAME, flare), AFLOAT);
     }
-  // The cross on top, over the image.
-  if (close) {
-    for (let i = -2; i <= 2; i++) stage.set(mid + i, middle, '=', 0xffffff, AFLOAT);
-    for (const i of [-1, 1]) stage.set(mid, middle + i, '|', 0xffffff, AFLOAT);
-  }
-  stage.set(mid, middle, high ? '#' : '+', 0xffffff, high ? On.lit | On.over : AFLOAT);
+  // Both images on top: hers under a crown, and his in a frame.
+  if (!plain)
+    for (const [side, around] of [
+      [-1, '()'],
+      [1, '[]'],
+    ] as const) {
+      // prettier-ignore
+      const at = mid + side * (close ? 3 : 2);
+      stage.set(at, middle, 'O', 0xffffff, AFLOAT);
+      for (const i of [0, 1]) stage.set(at - 1 + i * 2, middle, around[i]!, GOLD, AFLOAT);
+      if (close) for (const i of [-1, 1]) stage.set(at, middle + i, '-', GOLD, AFLOAT);
+    }
   if (plain) rays(stage, mid, middle, across, down, glim);
   if (!within(stage, 1.3)) return;
   // Flags at its four corners.
@@ -164,6 +172,6 @@ function man(
   const own = Math.floor((c + (r & 1) * 2 + 512) / 4) * 7 + r * 3;
   const shirt = SHIRTS[((own % 4) + 4) % 4]!;
   if (at === 3) stage.clear(col, row, AFLOAT);
-  else if (at === 1) stage.set(col, row, '@', 0xb8805c, AFLOAT);
+  else if (at === 1) stage.set(col, row, '@', BANDS[((own % 5) + 5) % 5]!, AFLOAT);
   else stage.set(col, row, up ? (at ? '/' : '\\') : '#', at ? mix(shirt, 0, 0.18) : shirt, AFLOAT);
 }

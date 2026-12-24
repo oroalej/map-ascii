@@ -3,7 +3,6 @@ import type { EmojiMood } from '@atlas/shared';
 import { hashString, sample } from '../../life/random';
 import type { FestiveBubble } from '../bubbles';
 import type { FestiveFrame, FestiveSound, LngLat } from '../types';
-import { sings } from './boats';
 import type { Hull } from './fleet';
 
 /** How long one shows, s; and now and then somebody has one by themselves, once in so many s. */
@@ -11,7 +10,7 @@ const SHOWS = 3.6,
   EVERY = 8;
 /** Those who tow answer the barge a moment later, s. */
 const ANSWERS = 0.9;
-const MOODS: readonly EmojiMood[] = ['pray', 'moved', 'wave', 'photo', 'star'];
+const MOODS: readonly EmojiMood[] = ['pray', 'moved', 'pray', 'wave'];
 
 /** What a visitor did last: a candle set out, the barge greeted, or one of the boats. */
 export type Done = {
@@ -21,11 +20,10 @@ export type Done = {
 };
 const shows = (since: number) => since >= 0 && since < SHOWS;
 
-/** What is said on a boat of its kind: the crews who tow call out, a choir sings, others feel. */
+/** What is said on a boat of its kind: the crews who tow call out, and others pray or wave. */
 function saidOn({ of, n, at }: Hull, id: string, turn: number): FestiveBubble {
   if (of === 'barge') return { id, at, topic: 'fluvial', turn };
   if (of === 'towing') return { id, at, topic: 'paddlers', turn };
-  if (of === 'behind' && sings(n)) return { id, at, mood: 'music' };
   return { id, at, mood: MOODS[(n + turn) % MOODS.length]! };
 }
 
@@ -76,7 +74,7 @@ export function voicesOf(
   return out;
 }
 
-/** The water at the nearest hull, and the nearest of those who sing. */
+/** The water at the nearest hull. */
 export function heardOf(
   { bounds: [west, south, east, north] }: FestiveFrame,
   hulls: readonly Hull[],
@@ -84,12 +82,6 @@ export function heardOf(
   // prettier-ignore
   const [lng, lat] = [(west + east) / 2, (south + north) / 2];
   const far = ({ at }: Hull) => Math.hypot(at[0] - lng, at[1] - lat);
-  const nearest = (among: readonly Hull[]) =>
-    among.reduce<Hull | undefined>((best, one) => (best && far(best) <= far(one) ? best : one), undefined); // prettier-ignore
-  const near = nearest(hulls);
-  const choir = nearest(hulls.filter(({ of, n }) => of === 'behind' && sings(n)));
-  const out: FestiveSound[] = [];
-  if (near) out.push({ of: 'river-hulls', lng: near.at[0], lat: near.at[1] });
-  if (choir) out.push({ of: 'river-hymn', lng: choir.at[0], lat: choir.at[1] });
-  return out;
+  const near = hulls.reduce<Hull | undefined>((best, one) => (best && far(best) <= far(one) ? best : one), undefined); // prettier-ignore
+  return near ? [{ of: 'river-hulls', lng: near.at[0], lat: near.at[1] }] : [];
 }

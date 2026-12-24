@@ -306,13 +306,6 @@ function respond(out: Float32Array, words: readonly Syllable[], gain: number, ra
   }
 }
 
-/** A `hand` on the skin of a drum. */
-function drum(out: Float32Array, hand: Float32Array, time: number, gain: number, rand: Rand): void {
-  strike(out, time, 92, 0.11, 0.9 * gain);
-  strike(out, time, 171, 0.05, 0.4 * gain);
-  puff(out, hand, time, 0.003, 0.014, 0.4 * gain, rand);
-}
-
 /** Prayers and crowds of a Marian fiesta, on the river and in the streets. */
 export const DEVOTION_LOOPS = {
   // Thousands of people outdoors: talk upon talk until only a low roar is left, which swells and
@@ -426,8 +419,8 @@ export const DEVOTION_LOOPS = {
   },
 
   // Three long boats, twenty paddles each: the blades go in together, the men grunt on the pull, the
-  // water boils past and drips off. The boats keep one stroke, but not to the instant: a hand drum
-  // gives it, and every other time a caller, "ho-oy", as the paddles come forward.
+  // water boils past and drips off. The boats keep one stroke, but not to the instant: a
+  // caller gives it every other time, "ho-oy", as the paddles come forward.
   paddles(rand) {
     const stroke = 1.4;
     const strokes = 6;
@@ -471,11 +464,6 @@ export const DEVOTION_LOOPS = {
         const time = k * stroke + behind + 0.03 * rand();
         mix(out, pull[(k + boat) % 3]!, gain * between(rand, 0.85, 1.1), time * SOUND_RATE);
       }
-    const hand = filter(noise(8192, rand), 'band', 420, 0.8);
-    for (let k = 0; k < strokes; k++) {
-      drum(out, hand, k * stroke + 0.03, 1, rand);
-      drum(out, hand, (k + 0.72) * stroke, 0.35, rand);
-    }
     const calls: Syllable[] = [0, 1, 2].flatMap((k): Syllable[] => [
       ['-', 0, 0.72],
       ['o', k === 1 ? 4 : 2, 0.52],
