@@ -145,7 +145,7 @@ describe('the call', () => {
 describe('what is seen of them', () => {
   it('is only the truck on its way there and once they have packed up', () => {
     step();
-    expect(show()).toEqual([truck()]);
+    expect(show()).toEqual([{ ...truck(), cones: [false, false] }]);
     step(SHIFT.leaves);
     expect(show()).toEqual([truck()]);
   });

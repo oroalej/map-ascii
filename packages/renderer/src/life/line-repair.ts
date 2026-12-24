@@ -43,12 +43,12 @@ export const SHIFT = {
   ...{ folds: 22.5, folded: 25.7, leaves: 31.2 },
 } as const;
 /**
- * The boom, m: how far ahead of the truck's middle it turns, how long it is folded back over its tail,
+ * The boom, m: how far ahead of the truck's middle it turns, and the light on the cab's roof is, how long it is folded back over its tail,
  * how far it reaches at most, and how short of the pole the basket stays. The truck stops about so
  * far `before` the pole, and no nearer to it than `least`, or it would hide under its own boom.
  */
 export const BOOM = {
-  ...{ turns: 1, folded: 3.9, reach: 14, short: 0.8 },
+  ...{ turns: 1, lamp: 1.6, folded: 3.9, reach: 14, short: 0.8 },
   ...{ before: 7, least: 4.5 },
 } as const;
 /**
@@ -179,7 +179,7 @@ export class LineRepair {
     job.released = true;
   }
 
-  /** The boom on the truck that is at it, and whoever stays below. */
+  /** The boom on the truck that is at it, and whoever is on foot. */
   show(
     admitted: VisibleAgent[],
     zoom: number,
@@ -187,8 +187,7 @@ export class LineRepair {
     maxAgents: number,
   ) {
     const { job } = this;
-    const standing = job?.run.standing;
-    if (!job || standing === undefined || job.released) return;
+    if (!job || job.released) return;
     const { life, mover } = job.run;
     if (!life || !mover) return;
     // Another one may still be on its way home.
@@ -197,16 +196,18 @@ export class LineRepair {
       ({ vehicle, lng, lat }) => vehicle === 'linetruck' && Math.hypot(...to([lng, lat])) < 5,
     );
     if (!truck?.ahead || !truck.side) return;
+    const { pace, posts } = CREW;
+    const { standing = -Infinity } = job.run;
+    truck.cones = posts.map(
+      (post) => standing >= post.after + wayTo(post) / pace && standing < SHIFT.folded + post.after,
+    );
+    if (standing < 0) return;
     const aboard = standing >= SHIFT.boards && standing < SHIFT.folded;
     if (aboard)
       truck.boom = {
         to: basketAt(truck, job.call.at, outAt(standing)),
         works: standing >= SHIFT.up + 0.6 && standing < SHIFT.folds - 0.6,
       };
-    const { pace, posts } = CREW;
-    truck.cones = posts.map(
-      (post) => standing >= post.after + wayTo(post) / pace && standing < SHIFT.folded + post.after,
-    );
     if (zoom < LIFE_ZOOM.person.min) return;
     for (const post of aboard ? [posts[0]] : posts) {
       const worker = onFoot(truck, job, standing, post);

@@ -55,6 +55,8 @@ const DOORS = {
   inside: 1.2,
   outside: 1.6,
   pace: 1.1,
+  /** How long they take to turn round for home, s. */
+  turns: 0.5,
   /** Finding the houses takes a moment, so it waits until the dark has set in. */
   sought: 1.5,
   opens: [2, 5],
@@ -283,6 +285,8 @@ function steppedOut(
     const off = way - DOORS.inside;
     const [lng, lat] = at(off);
     const flap = stands ? 0 : walkFlap(way, PEOPLE.stride);
+    const round = Math.PI * Math.min(1, Math.max(0, 1 - (home - now) / 1000 / DOORS.turns));
+    const [cos, sin] = [Math.cos(round), Math.sin(round)];
     // Whoever has a flashlight just holds it.
     const pose = waves ? 'hail' : torch ? undefined : 'attentive';
     const look: PersonLook = {
@@ -297,7 +301,7 @@ function steppedOut(
       kind: 'person',
       lng,
       lat,
-      ahead: at(off + (gone ? -1 : 1)),
+      ahead: [lng + out[0] * cos - out[1] * sin, lat + out[0] * sin + out[1] * cos],
       flap,
       people: [look],
       drawSeed: drawSeedOf(seed, 0),

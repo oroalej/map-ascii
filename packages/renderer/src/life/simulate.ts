@@ -10770,7 +10770,7 @@ export type VisibleAgent = {
   builds?: true;
   /** A garbage truck with its hopper open. */
   loading?: true;
-  /** A line truck with somebody in its basket; and whether its cones are out, the front one first. */
+  /** A line truck with somebody in its basket; and on its job, with the light on its roof, whether its cones are out, the front one first. */
   boom?: Boom;
   cones?: readonly boolean[];
   /** A vehicle whose engine is off, and so its headlights throw no light any more. */

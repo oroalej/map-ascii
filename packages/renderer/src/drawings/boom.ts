@@ -6,7 +6,7 @@ import { sample } from '../life/exhaust';
 import { stringMarks, type Mark } from './kites';
 import type { Art } from './stamps';
 
-/** The arm, its joints, the basket, a hard hat, the vest under it, and the cones beside the truck. */
+/** The arm, its joints, the basket, a hard hat, the vest under it, the cones beside the truck, and the light on its roof. */
 export const BOOM_COLORS = {
   arm: 0xffa52e,
   joint: 0xffd27a,
@@ -14,6 +14,7 @@ export const BOOM_COLORS = {
   hat: 0xffe23e,
   vest: 0xff7a1e,
   cone: 0xff7a1e,
+  lamp: 0xffd27a,
 } as const;
 /** Where the cones stand, m ahead of the truck's middle and to its right: by who stays below, and behind it. */
 export const CONES = [
