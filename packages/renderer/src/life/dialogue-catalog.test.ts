@@ -28,8 +28,8 @@ const entries = packs.flatMap(({ city, dialogue }) =>
     : [],
 );
 const choices = entries.map(({ entry }) => entry);
-/** The scenes of a storm, whose lines are only ever said on request. */
-const STORM = ['heave', 'rescue', 'power'];
+/** The scenes of a storm and of a house fire, whose lines are only ever said on request. */
+const ASKED = ['heave', 'rescue', 'power', 'fire'];
 // Event cheers are called out by running events (event-cues.ts), not by street moments.
 const cheers = entries.filter(({ entry }) => entry.conditions?.occasions);
 // And these at the street works alone (works-cues.ts).
@@ -211,7 +211,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       const host = new SceneSpeech(42, [entry], periods);
       const scene = {
         kind: entry.kind,
-        requested: ['transit-call', 'procession-cheer', ...STORM].includes(entry.profile!),
+        requested: ['transit-call', 'procession-cheer', ...ASKED].includes(entry.profile!),
         key: {},
         speakers: owners.map((owner, i) => ({ owner, member: 0, figure: context.figures[i]! })),
         profiles: [entry.profile!],
@@ -307,8 +307,8 @@ it('never enables school, vendor, transit or sheltered scripts for an ordinary m
   ).toBe(false);
 });
 
-it('keeps the lines of a storm for those who are at it', () => {
-  const lines = choices.filter((entry) => STORM.includes(entry.profile!));
+it('keeps the lines of a storm and of a fire for those who are at it', () => {
+  const lines = choices.filter((entry) => ASKED.includes(entry.profile!));
   expect(lines.length).toBeGreaterThan(0);
   const { profiles, base } = {
     profiles: [undefined, ['weather', 'food', 'school', 'daily-plans'], ['companion'], ['transit']],
@@ -324,7 +324,7 @@ it('keeps the lines of a storm for those who are at it', () => {
         );
     expect(dialogueEligible(entry, { ...asked, act })).toBe(true);
     // Nobody who pulls tells the others to push.
-    for (const other of ['push', 'pull', 'call', 'thanks'] as const)
+    for (const other of ['push', 'pull', 'call', 'water', 'hose', 'thanks'] as const)
       expect(dialogueEligible(entry, { ...asked, act: other })).toBe(other === act);
   }
 });

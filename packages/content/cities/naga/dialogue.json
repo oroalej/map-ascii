@@ -3752,6 +3752,127 @@
           "note": "Entries MAY (there is), ILAW (light, lamp, bulb) and NA (now); ordinary spellings omit stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
         }
       ]
+    },
+    {
+      "id": "fire-call",
+      "kind": "talk",
+      "profile": "fire",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Igwang sulo! Tabang!!",
+          "en": "Fire! Help!!",
+          "fil": "Sunog! Tulong!!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Gives \"Igwang sulô!\" for \"Fire!\" and \"Tabang!\" for \"Help!\"; put together here, without the stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/9a9b3985-9ce3-4c2b-999c-0a0ae66d9dd3",
+          "note": "SULÓ', MA-: to burn, to catch fire. Its general word for fire is KALÁYO; a house that burns is a sulo in today's Naga, as dialogue-review.md shows."
+        }
+      ],
+      "conditions": {
+        "act": "call"
+      }
+    },
+    {
+      "id": "fire-water",
+      "kind": "talk",
+      "profile": "fire",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Tubig pa!",
+          "en": "More water!",
+          "fil": "Tubig pa!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "TÚBIG: water. Original line composed from these words. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
+          "note": "PA: more, as in Gústo mo pa? (Do you want more?)."
+        }
+      ],
+      "conditions": {
+        "act": "water"
+      }
+    },
+    {
+      "id": "fire-hose",
+      "kind": "talk",
+      "profile": "fire",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Digdi an tubig!",
+          "en": "Water over here!",
+          "fil": "Dito ang tubig!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DIGDÍ: here. Original line composed from these words. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "TÚBIG: water."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: the topic marker an."
+        }
+      ],
+      "conditions": {
+        "act": "hose"
+      }
+    },
+    {
+      "id": "fire-thanks",
+      "kind": "talk",
+      "profile": "fire",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Mayo nang kalayo! Dios mabalos!",
+          "en": "No more fire! Thank you!",
+          "fil": "Wala nang apoy! Salamat!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/5baa5261-bf83-4d41-8cc0-aa4aee95e77f",
+          "note": "MÁYO' NA: no more; MABALÓS: thank you. Original line composed from these words. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/a99f911c-9b7c-4832-8e1d-8df9ed80e067",
+          "note": "KALÁYO: fire."
+        }
+      ],
+      "conditions": {
+        "act": "thanks"
+      }
     }
   ]
 }
