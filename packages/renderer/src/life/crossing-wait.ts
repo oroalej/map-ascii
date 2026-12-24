@@ -9,7 +9,7 @@ import {
   type Point,
 } from './occupancy';
 import type { GroundAgent, GroundGuard } from './simulate';
-import { pedestrianState, type SignalOffsets } from './signals';
+import { walkState, type SignalOffsets } from './signals';
 import type { RoadAccess } from './terrain';
 
 /** Immutable metre offsets from the route cursor; formation arrays remain untouched. */
@@ -274,7 +274,7 @@ export class CrossingWaits {
   /** Without lights people go when the traffic lets them, as over any other crossing. */
   private walk(record: Record, clock: number) {
     const c = record.controller;
-    const state = pedestrianState(c.seed, clock, c.midBlock, c.walk, this.signalOffsets);
+    const state = walkState(c.seed, clock, c.midBlock, c.walk, this.signalOffsets);
     return state === 'walk' || state === 'dark';
   }
   /** Whether someone who waited at a curb of one controller may walk now. */

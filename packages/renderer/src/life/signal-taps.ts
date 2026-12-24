@@ -1,7 +1,8 @@
 /**
  * What a click on a traffic light does at its junction (SPEC.md §4 "Taps"): the green ends early, and
  * whoever that catches, or lets go, says so; and one clicked five times in a row breaks down, so its
- * streets do without it for a while. Pure rules for the phases are in signals.ts; how vehicles take
+ * streets do without it for a while. Also what else keeps lights from their cycle: no power, and the
+ * night, when they rest and only blink. Pure rules for the phases are in signals.ts; how vehicles take
  * turns without lights is what they do at any other junction (junctions.ts, pedestrians.ts).
  */
 import type { EmojiMood } from '@atlas/shared';
@@ -14,11 +15,13 @@ import {
   signalIdentity,
   signalState,
   SignalPresses,
+  type Directed,
   type SignalOffsets,
   type SignalWent,
 } from './signals';
 import type { Gatherer, Mover, TileLife } from './simulate';
 import type { LifeTap } from './tap';
+import { UnlitJunctions } from './unlit-junctions';
 
 export const JUNCTION_MOODS = {
   /** So many drivers complain of a change, and so many drivers and people are glad of a green. */
@@ -34,7 +37,9 @@ export const JUNCTION_MOODS = {
   honks: [2, 5],
 } as const;
 
-type Light = NonNullable<LifeTap['signal']>;
+export type Light = NonNullable<LifeTap['signal']>;
+/** One without power, and since when, on the clock of the lights. */
+export type DarkLight = Light & { readonly since: number };
 /** What it goes by, besides its own state. */
 export type SignalStreets = {
   clock: number;
@@ -53,7 +58,11 @@ export class SignalTaps {
   /** Greens a click brought forward, and when they come. */
   private due: (Light & { at: number })[] = [];
   /** The controllers that are out, and when a horn is next heard there. */
-  private readonly out = new Map<string, Light & { horn: number; horns: number }>();
+  private readonly out = new Map<string, DarkLight & { horn: number; horns: number }>();
+  /** How traffic gets on at junctions whose lights tell it nothing. */
+  private readonly unlitJunctions = new UnlitJunctions();
+  /** Whether it is the time of night when the lights only blink. */
+  private night = false;
   /** How often a driver was caught lately. */
   private readonly grudges = new WeakMap<Mover, { times: number; at: number }>();
 
@@ -61,11 +70,30 @@ export class SignalTaps {
     return this.presses.snapshot();
   }
   /** A tile that comes, or comes back, goes by the same clocks as the others. */
-  adopt(life: TileLife) {
-    const { offsets, broken } = this.presses;
+  adopt(life: TileLife, clock?: number) {
+    const { offsets, broken, mute } = this.presses;
+    if (this.night && clock !== undefined)
+      for (const { seed, a } of life.signals.signals) this.presses.rest(seed, a < 0, true, clock);
     life.signals.offsets = life.crossingWaits.signalOffsets = offsets;
-    life.signals.broken = broken;
+    Object.assign(life.signals, { broken, mute, unlit: this.unlitJunctions });
     life.pedestrianCrossings.unlight(life.signals);
+  }
+  /** The lights go to rest for the night, all of them together, or get back to work in the morning. */
+  rest(night: boolean, streets: SignalStreets) {
+    if (night === this.night) return;
+    this.night = night;
+    const { clock } = streets;
+    const lives = [...streets.tiles()];
+    if (!night)
+      for (const { signals } of lives)
+        for (const { seed, a } of signals.signals) {
+          const key = signalIdentity(seed, a < 0);
+          if (!this.presses.offsets[key]?.rests) continue;
+          this.presses.rest(seed, a < 0, false, clock);
+          if (!this.out.has(key))
+            this.out.set(key, { seed, midBlock: a < 0, since: clock, horn: Infinity, horns: 0 });
+        }
+    for (const life of lives) this.adopt(life, clock);
   }
 
   tap(light: Light, streets: SignalStreets): SignalWent | undefined {
@@ -80,8 +108,7 @@ export class SignalTaps {
       this.due.push({ ...light, at: streets.clock + SIGNAL.amber + SIGNAL.allRed });
       this.caught(light, streets);
     } else {
-      this.out.set(key, { ...light, horn: streets.emojiClock + JUNCTION_MOODS.honks[1], horns: 0 });
-      this.feel(light, streets, 'confused');
+      this.goesOut(key, light, streets);
     }
     return went;
   }
@@ -89,7 +116,7 @@ export class SignalTaps {
   /** The lights that have no power just now (`VisitorActs.unlit`): they are out, and the others have it again. */
   unlight(lights: readonly Light[], streets: SignalStreets) {
     const dark = new Set(lights.map(({ seed, midBlock }) => signalIdentity(seed, midBlock)));
-    const { clock, emojiClock } = streets;
+    const { clock } = streets;
     const gone = lights.filter((light) => !this.isDark(light));
     const back = [...this.out].filter(([key, light]) => !dark.has(key) && this.isDark(light));
     if (!gone.length && !back.length) return;
@@ -98,9 +125,28 @@ export class SignalTaps {
       const key = signalIdentity(light.seed, light.midBlock);
       this.presses.power(light.seed, light.midBlock);
       this.due = this.due.filter((other) => signalIdentity(other.seed, other.midBlock) !== key);
-      this.out.set(key, { ...light, horn: emojiClock + JUNCTION_MOODS.honks[1], horns: 0 });
+      this.goesOut(key, light, streets);
     }
     for (const life of streets.tiles()) this.adopt(life);
+  }
+  private goesOut(key: string, { seed, midBlock }: Light, streets: SignalStreets) {
+    const { clock, emojiClock } = streets;
+    const horn = emojiClock + JUNCTION_MOODS.honks[1];
+    this.out.set(key, { seed, midBlock, since: clock, horn, horns: 0 });
+    this.feel({ seed, midBlock }, streets, 'confused');
+  }
+  /** Those without power. */
+  dark(): DarkLight[] {
+    return [...this.out.values()].filter((light) => this.isDark(light));
+  }
+  /** An enforcer has the streets of one take turns by hand (`Directed`), or nobody does any more. */
+  direct({ seed, midBlock }: Light, directed: Directed | undefined, streets: SignalStreets) {
+    const { mute } = this.presses,
+      key = signalIdentity(seed, midBlock),
+      was = mute.has(key);
+    this.presses.direct(seed, midBlock, directed);
+    // People and drivers go by other rules only where nobody directed it before, or does any more.
+    if (was !== mute.has(key)) for (const life of streets.tiles()) this.adopt(life);
   }
   private isDark({ seed, midBlock }: Light) {
     return this.presses.offsets[signalIdentity(seed, midBlock)]?.broken === Infinity;

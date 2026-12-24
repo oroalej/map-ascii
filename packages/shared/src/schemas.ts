@@ -2272,6 +2272,8 @@ export const CityLife = z
               ),
           )
           .optional(),
+        /** When they only blink amber, late at night. */
+        rest: z.strictObject({ hours: WorkHours, source: z.string().min(1) }).optional(),
       })
       .optional(),
     sites: z

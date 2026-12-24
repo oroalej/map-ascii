@@ -28,6 +28,7 @@ import {
   type RuntimeRoutes,
   type RuntimeStreetWorks,
   type RuntimeWaving,
+  type SignalRestConfig,
   type Trait,
 } from '@atlas/shared';
 import { RouteCalls } from './route-calls';
@@ -46,6 +47,7 @@ import { Branches, type FallenBranch } from './branches';
 import { RescueBoat, type RescueLook } from './rescue-boat';
 import { REPAIRS } from './road-repair';
 import { StalledCars, type Engine } from './stalled';
+import { Enforcers } from './enforcers';
 import { groundFor } from './branch-spots';
 import { LineRepair, type Boom } from './line-repair';
 import { WADE, type Flood } from './flood';
@@ -188,6 +190,7 @@ import {
   DEFAULT_ROAD_WIDTH_M,
   FOLLOW,
   FILTER,
+  inHours,
   DRIVE,
   DRIVER,
   frontClearance,
@@ -6670,7 +6673,8 @@ export class TileLife {
     if (
       this.signals.junctionOut(movement) &&
       !isUrgent(m) &&
-      !this.junctionTraffic.atLine(m, movement, this, this.junctionTable)
+      (!this.junctionTraffic.atLine(m, movement, this, this.junctionTable) ||
+        this.signals.unlit!.waits(this, m, movement))
     )
       return false;
     return (
@@ -8923,6 +8927,8 @@ export class TileLife {
             intentionalHold = true;
             turnsBack = false;
           }
+          const careful = this.signals.mute?.size && this.signals.unlit!.pace(this, m);
+          if (careful) limit.target = Math.min(limit.target, careful * this.perMeter);
 
           speeds[i] = limit.target;
           this.caps[i] = limit.cap;
@@ -12798,6 +12804,11 @@ export class LifeWorld {
       this.tapSources,
     );
   }
+  /** When the traffic lights only blink, late at night, min of the day. */
+  private signalRest?: readonly [number, number] | undefined;
+  setSignalRest(hours: SignalRestConfig['hours'] | undefined) {
+    this.signalRest = hours && [hours.from * 60, hours.to * 60];
+  }
   /** Those who come out to wave at trains, where the pack has them. */
   private greeting?: TrainGreeting;
   setWaving(config: RuntimeWaving | undefined) {
@@ -12973,6 +12984,17 @@ export class LifeWorld {
       (this.alarms ??= new WeakMap()).set(parked, { from, until: from + seconds });
     },
     puff: (life, m, aside) => life.cough(m, this.clock, aside),
+    outings: this.outings,
+    voices: this.voices,
+  });
+  /** The enforcers who direct traffic where the lights have no power. */
+  private readonly enforcers = new Enforcers({
+    clock: () => this.clock,
+    tiles: () => this.tiles.values(),
+    owns: (life, at) => inTile(at) && this.owns(life, at),
+    shown: (life, m) => this.owns(life, m) && life.visibleMover(m, this.lastLevels, this.lastCrowd),
+    dark: () => this.signalTaps?.dark() ?? [],
+    direct: (light, directed) => this.signalTaps?.direct(light, directed, this.signalStreets()),
     outings: this.outings,
     voices: this.voices,
   });
@@ -13753,6 +13775,7 @@ export class LifeWorld {
     this.branches.clear();
     this.rescue.clear();
     this.stalled.clear();
+    this.enforcers.clear();
     this.service.clear();
     this.eventTaps?.clear();
     this.eventTaps = undefined;
@@ -13906,7 +13929,7 @@ export class LifeWorld {
           if (this.emergencyRouter) fresh.emergencyRouter = this.emergencyRouter;
           fresh.crossingWaits.registry = this.crossingReservations;
           fresh.crossingWaits.shared = true;
-          this.signalTaps?.adopt(fresh);
+          this.signalTaps?.adopt(fresh, this.clock);
           this.tiles.set(key, fresh);
           fresh.cameIn = fresh.elapsed;
           if (saved)
@@ -15918,8 +15941,10 @@ export class LifeWorld {
     this.clock += clamped;
     this.emojiClock += Math.max(0, dt);
     this.resolveTaps(taps, weather?.minutes, zoom, weather?.rain ?? this.lastRain);
-    if (acts?.unlit || this.signalTaps?.busy) {
+    const resting = !!this.signalRest && inHours(weather?.minutes, this.signalRest);
+    if (acts?.unlit || resting || this.signalTaps?.busy) {
       const [taps, streets] = [(this.signalTaps ??= new SignalTaps()), this.signalStreets()];
+      taps.rest(resting, streets);
       taps.unlight(acts?.unlit ?? [], streets);
       taps.step(streets);
     }
@@ -16497,6 +16522,7 @@ export class LifeWorld {
     this.branches.step(clamped, env, zoom, gustAt);
     this.rescue.step(clamped, env, zoom);
     this.stalled.step(clamped, env, zoom, bounds);
+    this.enforcers.step(clamped, env, zoom);
     this.worksEnv = env;
     section('stepPeddlers');
     if (this.profiler)

@@ -97,7 +97,7 @@ import {
   type Worn,
 } from './stamps';
 import { marksDrawn } from './streets';
-import { CREW, WORK, WORKS_TALL, worksStamp } from './works';
+import { CREW, isLabor, WORK, WORKS_TALL, worksStamp, type Labor } from './works';
 import { deepIn, lapsOver, ripplesOf, wades, WADING, wakeOf, type Ripple } from './wading';
 
 /** Whether an agent is a kite or its string. */
@@ -1128,7 +1128,7 @@ function layOut(
     if (fishes !== undefined) [drawn, step] = ['fisher', fishes];
     else if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
     else if (work === 'haul' || work === 'push') drawn = child || aboard ? drawn : 'haul';
-    else if (work) [drawn, step] = ['idle', WORK[work].pose];
+    else if (isLabor(work)) [drawn, step] = ['idle', WORK[work].pose];
     else if (pose === 'wave') {
       // Arms up and out by turns, each in their own time; a child is as small as can be told.
       [drawn, step] = ['wave', Math.floor(time * (2 + ownOf(who, 6)) + 9 * ownOf(who, 7))];
@@ -1165,7 +1165,7 @@ function layOut(
     // being close to another, or to the roller.
     // Who pushes something is right up against it.
     if (crew || work === 'push') flags |= Flag.bare;
-    const does = work && work !== 'haul' && work !== 'push' ? labor(work, who, x, y) : undefined;
+    const does = isLabor(work) ? labor(work, who, x, y) : undefined;
     figure(drawn, step, x, y, shirt, legs, 0, crown, worn, as, undefined, wears);
     does?.();
     aside = 0;
@@ -1184,7 +1184,7 @@ function layOut(
    * Turns whoever works on the street to what they do just now, and returns what draws the tool in
    * their hands over them, in the same characters.
    */
-  const labor = (work: keyof typeof WORK, who: number, x: number, y: number) => {
+  const labor = (work: Labor, who: number, x: number, y: number) => {
     const { rate, pose, does } = WORK[work];
     const at = time ? Math.floor(time * rate + ownOf(who, 20) * 97) : 0;
     const [turned, reach, end, color = CREW.steel] = does[at % does.length]!;

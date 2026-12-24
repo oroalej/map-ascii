@@ -42,6 +42,7 @@ export function createConfiguredInlineHost(
     peddlers: options.cityLife?.peddlers,
     works: options.cityLife?.works,
     waving: options.cityLife?.waving,
+    signalRest: options.cityLife?.signals?.rest?.hours,
     folklore: runtimeFolklore(options.cityLife),
     emergencyConfig: options.cityLife?.emergency,
     emergency: options.emergency,

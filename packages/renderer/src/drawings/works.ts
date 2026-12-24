@@ -105,49 +105,49 @@ export function worksStamp(
   });
 }
 
+/** What is done with a tool; whoever hauls, pushes or directs traffic has a figure of their own. */
+export type Labor = Exclude<StreetWork, 'haul' | 'push' | 'halt' | 'beckon' | 'beckon-both'>;
+export const isLabor = (work: StreetWork | undefined): work is Labor =>
+  work !== undefined && work in WORK;
 type Step = readonly [turned: number, reach: number, end: string, color?: number];
 /**
  * What each work looks like from above: so many steps a second, as which step of `idle`
  * (figures/people.ts) whoever does it is drawn, and step by step how many eighths they have turned to
  * their right, or their arm if they are at rest, how many m that reaches, and what is at its end:
- * `T` is a bar across it. Who hauls has a figure of their own.
+ * `T` is a bar across it.
  */
-export const WORK: Readonly<
-  Record<
-    Exclude<StreetWork, 'haul' | 'push'>,
-    { rate: number; pose: number; does: readonly Step[] }
-  >
-> = {
-  dig: {
-    rate: 2.2,
-    pose: 10,
-    does: [
-      [0, 1.4, '0'],
-      [0, 1.1, '0'],
-      [0, 1.4, '%', WORKS.soil],
-      [1, 1.4, '%', WORKS.soil],
-      [2, 1.4, '%', WORKS.soil],
-      [2, 1.7, '0'],
-      [1, 1.4, '0'],
-    ],
-  },
-  // It shakes in their hands.
-  drill: { rate: 7, pose: 10, does: ['#', 'H'].map((end): Step => [0, 0.7, end]) },
-  rake: { rate: 1.2, pose: 10, does: [1.9, 1.2].map((reach): Step => [0, reach, 'T']) },
-  hammer: { rate: 4, pose: 10, does: [0.5, 0.95].map((reach): Step => [0, reach, 'T']) },
-  lean: { rate: 0, pose: 10, does: [[0, 0.6, '0']] },
-  // Up from the ground beside them, and in.
-  load: {
-    rate: 1.4,
-    pose: 10,
-    does: [
-      [2, 0.8, '&', CREW.bag],
-      [0, 0.8, '&', CREW.bag],
-      [0, 1.2, '&', CREW.bag],
-      [1, 0, ''],
-    ],
-  },
-  // A flag out to their right, still, or waved.
-  stop: { rate: 0, pose: 0, does: [[2, 1.4, '##', CREW.stop]] },
-  go: { rate: 1.6, pose: 0, does: [2, 1].map((way): Step => [way, 1.4, '##', CREW.go]) },
-};
+export const WORK: Readonly<Record<Labor, { rate: number; pose: number; does: readonly Step[] }>> =
+  {
+    dig: {
+      rate: 2.2,
+      pose: 10,
+      does: [
+        [0, 1.4, '0'],
+        [0, 1.1, '0'],
+        [0, 1.4, '%', WORKS.soil],
+        [1, 1.4, '%', WORKS.soil],
+        [2, 1.4, '%', WORKS.soil],
+        [2, 1.7, '0'],
+        [1, 1.4, '0'],
+      ],
+    },
+    // It shakes in their hands.
+    drill: { rate: 7, pose: 10, does: ['#', 'H'].map((end): Step => [0, 0.7, end]) },
+    rake: { rate: 1.2, pose: 10, does: [1.9, 1.2].map((reach): Step => [0, reach, 'T']) },
+    hammer: { rate: 4, pose: 10, does: [0.5, 0.95].map((reach): Step => [0, reach, 'T']) },
+    lean: { rate: 0, pose: 10, does: [[0, 0.6, '0']] },
+    // Up from the ground beside them, and in.
+    load: {
+      rate: 1.4,
+      pose: 10,
+      does: [
+        [2, 0.8, '&', CREW.bag],
+        [0, 0.8, '&', CREW.bag],
+        [0, 1.2, '&', CREW.bag],
+        [1, 0, ''],
+      ],
+    },
+    // A flag out to their right, still, or waved.
+    stop: { rate: 0, pose: 0, does: [[2, 1.4, '##', CREW.stop]] },
+    go: { rate: 1.6, pose: 0, does: [2, 1].map((way): Step => [way, 1.4, '##', CREW.go]) },
+  };

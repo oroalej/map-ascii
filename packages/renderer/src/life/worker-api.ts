@@ -12,6 +12,7 @@ import type {
   PeddlerConfig,
   RuntimeStreetWorks,
   RuntimeWaving,
+  SignalRestConfig,
 } from '@atlas/shared';
 import type { DialogueChoice, GreetingPeriods, RuntimeRoutes } from '@atlas/shared';
 import { FrameProfiler, type ProfileSample } from '../profile';
@@ -100,6 +101,8 @@ export type LifeInit = {
   flyways?: readonly FlywayConfig[];
   works?: RuntimeStreetWorks;
   waving?: RuntimeWaving;
+  /** The hours in which the traffic lights only blink. */
+  signalRest?: SignalRestConfig['hours'];
   farmland?: Parameters<LifeWorld['setFarmland']>[0];
   folklore?: RuntimeFolklore;
   emergencyConfig?: EmergencyConfig;
@@ -140,6 +143,7 @@ export function configureLifeWorld(
     | 'flyways'
     | 'works'
     | 'waving'
+    | 'signalRest'
     | 'farmland'
     | 'staged'
   >,
@@ -147,6 +151,7 @@ export function configureLifeWorld(
   world.setProcessions(options.processions);
   world.setShopSchedule(options.shopSchedule);
   world.setRoutes(options.routes);
+  world.setSignalRest(options.signalRest);
   // A street that is dug up is so from the start; nobody is to see it happen.
   world.setWorks(options.works);
   // Before the first of them comes, or they would be somewhere else a moment later.

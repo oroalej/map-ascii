@@ -173,6 +173,9 @@ export type WindowCurves = Record<WindowGroup, RhythmCurve> & { source: string }
 export type WavingConfig = { hours: WorkHours; source: string };
 export type RuntimeWaving = Omit<WavingConfig, 'source'>;
 
+/** When traffic lights rest and only blink amber, in local hours of one day. */
+export type SignalRestConfig = { hours: WorkHours; source: string };
+
 export type CityLifeConfig = {
   peddlers?: PeddlerConfig[];
   folklore?: FolkloreConfig;
@@ -188,6 +191,8 @@ export type CityLifeConfig = {
       source: string;
     }[];
     remove?: { id: string; osm_id?: number; position?: [number, number]; source: string }[];
+    /** When all of them only blink amber, late at night; without it, they never do. */
+    rest?: SignalRestConfig;
   };
   /** Sourced transit-mode overrides and missing stops or shelters. */
   sites?: LifeSiteConfig[];

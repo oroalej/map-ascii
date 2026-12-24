@@ -312,6 +312,7 @@ export function createWorkerHost(
       peddlers: options.cityLife?.peddlers,
       works: options.cityLife?.works,
       waving: options.cityLife?.waving,
+      signalRest: options.cityLife?.signals?.rest?.hours,
       folklore: runtimeFolklore(options.cityLife),
       itemInspection: options.itemInspection,
       tapTargets: true,
