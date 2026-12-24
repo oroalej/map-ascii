@@ -9,8 +9,9 @@ import { patchSize, type Size } from './sheet';
 export const PLACES = {
   /** How much of the view at each edge is left out, for the house and for where the sheet comes down. */
   edges: [0.24, 0.1],
-  /** How far apart the places on a roof are that are tried, m. */
+  /** How far apart the places on a roof are that are tried, m, and at most how many in a view. */
   apart: 1.3,
+  most: 8000,
   /** How high the house may be, m, and how wide its roof up to the eave somebody climbs up at. */
   high: [2, 8],
   widest: 14,
@@ -46,13 +47,15 @@ export function housesIn({ patch, at, reach }: Lie, size: Size, slabs: number): 
   const [w, h] = [(cols / 2) * size[0], (rows / 2) * size[1]];
   const houses: House[] = [];
   const [right, down] = inner(reach, PLACES.edges[0]);
-  for (let y = -down; y <= down; y += PLACES.apart)
-    for (let x = -right; x <= right; x += PLACES.apart) {
+  const apart = Math.max(PLACES.apart, Math.sqrt((4 * right * down) / PLACES.most));
+  for (let y = -down; y <= down; y += apart)
+    for (let x = -right; x <= right; x += apart) {
       const slope = patch.slopeAt?.(x, y);
       if (!slope || (slabs >> slope.paint) & 1) continue;
       const house = patch.featureAt(x, y);
-      // Nobody's in particular: not one that the map has a name or a story for.
-      if (house?.class !== 'building' || house.name || house.landmarkId || house.notable) continue;
+      // Nobody's in particular: not one that the map has a name or a story for, nor a wing of such a one.
+      if (house?.class !== 'building' || house.parentId) continue;
+      if (house.name || house.landmarkId || house.notable) continue;
       const { height = 0, id } = house;
       if (height < PLACES.high[0] || height > PLACES.high[1]) continue;
       const own = (dx: number, dy: number) => patch.featureAt(x + dx, y + dy)?.id === id;

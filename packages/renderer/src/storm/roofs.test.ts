@@ -2,8 +2,9 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { VisibleAgent } from '../life/simulate';
 import { skyAnchor, type Meters } from '../life/sky';
 import { marksAt, patchFrom } from '../touch/testing';
-import type { LiveTouch } from '../touch/touches';
+import type { LiveTouch, Paints } from '../touch/touches';
 import { type Lie, metersOf, placeOf } from './below';
+import { PLACES } from './roof-places';
 import { LOOSE, Roofs, workOf } from './roofs';
 import type { SightScene } from './sights';
 
@@ -82,6 +83,36 @@ it('takes one sheet in the first minutes, which flaps, tears off, flies and land
   // The next one takes its time.
   run(LOOSE.next[0] - 15);
   expect(sounds().filter((sound) => sound === 'tears')).toHaveLength(1);
+});
+
+it('never gets brighter more than twice in a second', () => {
+  const { flaps, tears, speed } = LOOSE;
+  /** How bright the sheet is, by the paint of most of it: a sheet's row, in one or another color. */
+  const lightOf = (shown: readonly LiveTouch[]) => {
+    let light = 0;
+    for (const { id, draw } of shown)
+      if ([3, 4].includes(id % 8))
+        draw!({ wide: 0.7, tall: 1.2, mark: () => {}, art: (_: unknown, _a: number, _d: number, [paint]: Paints) => (light = Math.max(light, (paint >> 8) & 255)) } as never); // prettier-ignore
+    return light;
+  };
+  for (let seed = 0; seed < 12; seed++) {
+    heard.mockClear();
+    roofs = new Roofs({ lie, window }, seed, heard);
+    run(160, () => heard.mock.calls.length > 0);
+    const rises: number[] = [];
+    let was = lightOf(step());
+    let rising = false;
+    for (const end = time + tears + PLACES.far[1] / speed + 3; time < end;) {
+      const light = lightOf(step());
+      // From rust to dull to bright is once.
+      if (light > was && !rising) rises.push(time);
+      if (light !== was) rising = light > was;
+      was = light;
+    }
+    expect(rises.length).toBeGreaterThan(flaps.length);
+    for (let i = 2; i < rises.length; i++)
+      expect(rises[i]! - rises[i - 2]!, `seed ${seed}`).toBeGreaterThan(0.95);
+  }
 });
 
 it('leaves a hole, over which somebody unrolls a tarp with a stone on each corner', () => {

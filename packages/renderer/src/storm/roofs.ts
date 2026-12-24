@@ -42,9 +42,13 @@ export const LOOSE = {
   roof: 3,
   soars: 3.5,
   swerves: 2,
-  /** How often it turns round, and over, in a second. */
+  /**
+   * How often it turns round, and over, in a second, and how far over it is as it tears off. It is bright
+   * twice each time over, so these keep it from getting brighter more than twice in a second.
+   */
   turns: 0.33,
   tumbles: 0.95,
+  tilted: 0.2,
   /** How it slides on, s and m. */
   slides: 0.9,
   slid: 2.2,
@@ -113,6 +117,14 @@ export function workOf({ edge }: Pick<House, 'edge'>, on: number) {
     stones: Math.min(4, Math.max(0, Math.floor((on - comes - unrolls) / stone))),
     doing,
   };
+}
+
+/** Where nothing may come down just now: near somebody, or in the water. */
+function takenIn({ anchor, agents, depth }: SightScene) {
+  const people = agents.map(({ lng, lat }) => metersOf(anchor, [lng, lat]));
+  return (at: Meters) =>
+    depth(...placeOf(anchor, at)) > LOOSE.deep ||
+    people.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < LOOSE.clear);
 }
 
 type Shown = Partial<Pick<LiveTouch, 'layer' | 'glides' | 'under'>>;
@@ -205,12 +217,14 @@ export class Roofs implements Sight {
   /** Lets a sheet go as soon as a gust gets to one of the houses. */
   private scout(scene: SightScene) {
     const { time, wind, gustOffset } = scene;
-    if (!this.below.lie || !wind) return;
+    const { lie } = this.below;
+    if (!lie || !wind) return;
     const { houses, since } = this.housesNow(scene);
     const late = time - since > LOOSE.waits;
+    let taken: ReturnType<typeof takenIn> | undefined;
     for (const house of houses) {
       if (!late && gustAt(house.at, gustOffset, wind.dir) < LOOSE.gust) continue;
-      const landing = this.landing(house.at, scene);
+      const landing = landingFor(lie, house.at, wind.dir, (taken ??= takenIn(scene)));
       if (!landing) continue;
       this.flights.push({
         ...house,
@@ -227,27 +241,15 @@ export class Roofs implements Sight {
     }
     if (!houses.length || late) this.notBefore = time + LOOSE.again;
   }
-  /** Where it can come down just now, with nobody near. */
-  private landing(from: Meters, { wind, anchor, agents, depth }: SightScene) {
-    const { lie } = this.below;
-    if (!lie || !wind) return;
-    const people = agents.map(({ lng, lat }) => metersOf(anchor, [lng, lat]));
-    return landingFor(
-      lie,
-      from,
-      wind.dir,
-      (at) =>
-        depth(...placeOf(anchor, at)) > LOOSE.deep ||
-        people.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < LOOSE.clear),
-    );
-  }
 
   /** Has it heard once as it lifts, tears off and lands; and looks once more where to as it goes. */
   private follow(flight: Flight, scene: SightScene) {
     const age = scene.time - flight.since;
     if (!flight.torn && age >= LOOSE.tears) {
       flight.torn = true;
-      Object.assign(flight, this.landing(flight.at, scene));
+      const { lie } = this.below;
+      if (lie && scene.wind)
+        Object.assign(flight, landingFor(lie, flight.at, scene.wind.dir, takenIn(scene)));
     }
     const { at, dir, distance } = flight;
     const there: Meters = [at[0] + dir[0] * distance, at[1] + dir[1] * distance];
@@ -370,11 +372,12 @@ export class Roofs implements Sight {
       at[1] + dir[1] * along + dir[0] * aside,
     ];
     const turned = sample(this.seed, id, 6) + LOOSE.turns * Math.min(flying, lands + 0.3);
+    const over = lookOf(turned, LOOSE.tilted + LOOSE.tumbles * Math.min(flying, lands));
     if (lain >= 0) {
       const slides = lain < LOOSE.slides;
       const look = lookOf(turned, 'face');
       const paints = slides
-        ? fadedAll(SHEET_PAINTS.face, dark)
+        ? fadedAll(over.paints, dark)
         : fadedAll(SHEET_PAINTS.dull, dark + fading(LOOSE.lies - lain));
       const lying: Shown = onRoof ? {} : { layer: 'flood', under: true };
       const shown: Shown = slides ? { glides: true } : lying;
@@ -391,15 +394,14 @@ export class Roofs implements Sight {
       ];
     }
     const up = LOOSE.roof * (1 - t) + 4 * LOOSE.soars * t * (1 - t);
-    const look = lookOf(turned, 0.1 + LOOSE.tumbles * flying);
     const more = up > 3 ? 1 : 0;
     const shade: Meters = [place[0] + 0.35 * up, place[1] + 0.45 * up];
     return [
       this.touch(flight, 5, scene, shade, { glides: true }, (pen) =>
-        draw(pen, look, more, SHADE, 0, true),
+        draw(pen, over, more, SHADE, 0, true),
       ),
       this.touch(flight, 4, scene, place, { glides: true }, (pen) =>
-        draw(pen, look, more, fadedAll(look.paints, dark)),
+        draw(pen, over, more, fadedAll(over.paints, dark)),
       ),
     ];
   }
