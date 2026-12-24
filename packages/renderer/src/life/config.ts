@@ -328,6 +328,8 @@ export const MEET = {
   /** Whoever waited in vain for so long goes on anyway for a while. */
   enough: 60,
   rest: 20,
+  /** So near each other, m, one who comes through thanks whoever waited. */
+  thanks: 20,
   /** Out of its lane for any other reason than passing, one is back in it after so far. */
   back: 6,
   /** Who turns by more than this cosine into a street swings out so far, m, over its own length. */

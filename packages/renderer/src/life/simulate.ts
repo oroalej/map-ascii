@@ -11684,6 +11684,8 @@ export type VisibleAgent = {
   lamps?: VehicleLamps;
   /** How long it has been blinking its headlights, s, as one that pulls out at night does (life/lamps.ts `flashLit`). */
   flash?: number;
+  /** A bus or truck that backs up, or is about to: it beeps. */
+  backing?: true;
   /** People: holding a candle (lit at dusk and night). */
   candle?: boolean;
   /** People: holding a flashlight, given to them on the main thread only (power/people.ts). */
@@ -17576,6 +17578,7 @@ export class LifeWorld {
             inspection?.owner !== m;
           const flash = blinks ? flashOf(m, this.clock) : undefined;
           if (flash !== undefined) agent.flash = flash;
+          if (m.roadBackoff && (m.vehicle === 'bus' || m.vehicle === 'truck')) agent.backing = true;
           const speed = (m.v ?? m.speed) / perMeter;
           if (
             motor &&

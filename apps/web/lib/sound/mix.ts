@@ -211,6 +211,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   batScold: 0.08,
   // Work on the streets (crews.ts). A bell that is meant to be heard; the rest stays under voices.
   truckBell: 0.11,
+  reverseBeep: 0.05,
   bagThud: 0.3,
   compactor: 0.14,
   jackhammer: 0.15,
