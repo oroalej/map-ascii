@@ -33,8 +33,6 @@ export const WADING = {
   /** Those from a foot that comes down, turns round from the way ahead; and the ring round whoever stands, every so many s. */
   step: { lasts: 1.4, out: 0.75, arc: [0.14, 0.25, 0.36] },
   ring: { lasts: 2.2, out: 0.5, every: 4.2 },
-  /** How many times a second lamps on the water flicker (hazards.ts). */
-  crests: 3,
 } as const;
 
 /** The color `at` 0-1 of the way from fresh foam to the water it settles into. */
