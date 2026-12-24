@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { metersPerUnit } from '../raster/geometry';
 import type { Flood } from './flood';
 import { LifeBuilder, LifeLine } from './geometry';
+import type { MomentOptions } from './moments-host';
 import { LifeWorld, type Mover, type Parked, type VisibleAgent } from './simulate';
 import { coughAt, STALLED } from './stalled';
+import { Bubbles, STORM_LINES } from './testing/bubbles';
 import { hollowAt } from './testing/hollow';
 import { worldTiles } from './testing/scenarios';
 
@@ -16,14 +18,19 @@ const hollow = hollowAt(tile, middle);
 const DT = 0.1;
 
 /** A street with water in the middle of it, and houses with doors on one side. */
-function street(houses = true, level = STALLED.level + 0.2, wide = 9) {
+function street(
+  houses = true,
+  level = STALLED.level + 0.2,
+  wide = 9,
+  speech: MomentOptions = { enabled: false },
+) {
   const b = new LifeBuilder();
   b.line([point(-200), point(200)], LifeLine.roadMid, wide);
   for (const x of houses ? [-20, 0, 20] : []) {
     const [west, east] = [x, x + 9];
     b.area('blocked', [[point(west, 9), point(east, 9), point(east, 17), point(west, 17), point(west, 9)]], false); // prettier-ignore
   }
-  const world = new LifeWorld(undefined, undefined, { enabled: false });
+  const world = new LifeWorld(undefined, undefined, speech);
   world.sync([{ key: 'streets', tile, life: b.finish() }]);
   const life = worldTiles(world).get('streets')!;
   life.movers.length = life.parked.length = life.stalls.length = life.gatherers.length = 0;
@@ -230,4 +237,72 @@ it('sets off the alarm of a parked car now and then', () => {
   }
   expect(on).toBeGreaterThan(STALLED.alarm.lasts[0]);
   expect(on).toBeLessThan(minute / 2);
+});
+
+describe('what they say and show', () => {
+  const RUNS = 'Stalled car, running again (simulated)';
+  /** One stalls and is pushed until it has driven on, or for so long, s, and then the storm is over. */
+  const watch = (speech?: MomentOptions, houses = true, storm = Infinity) => {
+    const s = street(houses, undefined, undefined, speech);
+    wait(s);
+    s.add(2);
+    const bubbles = new Bubbles();
+    let [died, grips, runs] = [NaN, NaN, NaN];
+    for (let t = 0; t < 90 && !(t > runs + 8); t += DT) {
+      const calm = t > died + storm;
+      s.step(calm ? {} : undefined);
+      const agents = s.seen();
+      bubbles.look(agents, t);
+      const { fieldLabel } = stalled(s) ?? {};
+      if (fieldLabel) died ||= t;
+      if (fieldLabel?.includes('pushed')) grips ||= t;
+      if (fieldLabel?.includes('running') || calm) runs ||= t;
+    }
+    return { bubbles, died, grips, runs };
+  };
+
+  it('is a sigh, a count now and then with an effort between, and thumbs up', () => {
+    const { bubbles, died, grips, runs } = watch({ dialogue: STORM_LINES });
+    const sighs = bubbles.of('tired', 'impatient').filter(({ who }) => who.startsWith('Stalled'));
+    expect(sighs[0]!.at - died).toBeLessThan(0.5);
+
+    const counts = bubbles.of('push');
+    expect(counts[0]!.at - grips).toBeLessThan(0.5);
+    expect(counts.length).toBeGreaterThan(1);
+    expect(counts.every(({ who }) => who.includes('pushing a car'))).toBe(true);
+    const shown = bubbles.all.filter(({ at }) => at >= grips && at < runs);
+    const efforts = shown.filter(({ who, shows }) => who.includes('pushing') && shows !== 'push');
+    expect(efforts.length).toBeGreaterThan(0);
+    // Never one right after the other.
+    const heaves = [...counts, ...efforts].map(({ at }) => at).sort((a, b) => a - b);
+    heaves.slice(1).forEach((at, i) => expect(at - heaves[i]!).toBeGreaterThan(5));
+
+    const after = bubbles.all.filter(({ at }) => at >= runs);
+    expect(after.map(({ shows }) => shows)).toEqual(['thumbs', 'happy']);
+    expect(after.map(({ who }) => who)).toEqual([expect.stringContaining('Neighbor'), RUNS]);
+    expect(after[1]!.at - runs).toBeLessThan(3);
+  });
+
+  it('is only moods in a city without the words', () => {
+    const { bubbles, grips, runs } = watch({});
+    expect(bubbles.of('push')).toEqual([]);
+    const shown = bubbles.all.filter(({ at }) => at >= grips && at < runs);
+    expect(shown[0]).toMatchObject({ shows: 'impatient' });
+    expect(shown[0]!.at - grips).toBeLessThan(0.5);
+    expect(bubbles.of('thumbs')).toHaveLength(1);
+  });
+
+  it('is the driver’s joy where nobody else came', () => {
+    const { bubbles, runs } = watch({ dialogue: STORM_LINES }, false);
+    expect(bubbles.of('thumbs')).toEqual([]);
+    const glad = bubbles.of('happy').filter(({ at }) => at > runs);
+    expect(glad.map(({ who }) => who)).toEqual([RUNS]);
+  });
+
+  it('stops with the storm', () => {
+    const { grips, died } = watch({ dialogue: STORM_LINES });
+    const { bubbles, runs } = watch({ dialogue: STORM_LINES }, true, grips - died + 1);
+    expect(bubbles.of('push')).toHaveLength(1);
+    expect(bubbles.all.filter(({ at }) => at > runs + 0.2)).toEqual([]);
+  });
 });

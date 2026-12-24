@@ -13,6 +13,7 @@ import { SHIRT_PAINTS, UMBRELLA_PAINTS } from './people';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, sample } from './random';
 import { channelIn, CHANNEL, lengthOf, placeOn, type Channel } from './rescue-route';
+import type { Voices } from './say';
 import type { LifeEnv, Mover, TileLife, VisibleAgent } from './simulate';
 import type { TapReply, TapSources } from './tap';
 import { Paint, VEHICLES } from './vehicles';
@@ -54,6 +55,8 @@ export const RESCUE = {
   /** It begins to pull over so far from them, m, and waits there for so many s at most. */
   pulls: 9,
   waits: 45,
+  /** They call out to it every so many s. */
+  hails: [10, 15],
   /** How fast they wade, m/s, before the water slows them. */
   walk: 1.2,
   /** How many it takes, and how many s apart they get off; and how long it stays there after. */
@@ -88,6 +91,7 @@ export type RescueWorld = {
   /** Whether a vehicle or somebody on foot is out and about. */
   out(life: TileLife, m: Mover): boolean;
   outings: Pick<Outings, 'callOut' | 'send' | 'onward' | 'recall' | 'dismiss'>;
+  voices: Pick<Voices, 'says'>;
 };
 type Weather = Pick<LifeEnv, 'storms' | 'flood' | 'rain'>;
 
@@ -102,6 +106,8 @@ type Pickup = {
   outing: OutingState;
   /** They have been told to come. */
   told?: true;
+  /** When they call out to it next (`RescueBoat.clock`). */
+  hails: number;
 };
 type Boat = {
   life: TileLife;
@@ -156,6 +162,8 @@ export class RescueBoat {
   private boat?: Boat;
   /** Who is on their way home from it, whatever becomes of the boat. */
   private landed: OutingState[] = [];
+  /** The last who got off, until they have thanked the crew. */
+  private thankful?: OutingState;
   /** Whoever clicks on it means this. */
   private readonly owner = {};
   private bounds?: LngLatBounds;
@@ -174,6 +182,10 @@ export class RescueBoat {
     if (!storms || !flood || zoom < RESCUE.zoom - 0.5) return this.clear();
     this.clock += dt;
     this.rains = rain > 0.1;
+    if (this.thankful?.out) {
+      this.world.voices.says(this.thankful, { profile: 'rescue', act: 'thanks' }, 'happy');
+      this.thankful = undefined;
+    }
     if (this.boat) {
       const { life, channel } = this.boat;
       if ([...this.world.tiles()].includes(life) && channel.some(this.view(life, RESCUE.far)))
@@ -344,6 +356,7 @@ export class RescueBoat {
       case 'goes':
         this.asks(boat);
         this.moves(boat, dt);
+        this.hails(boat);
         return;
       case 'boards':
         this.boards(boat);
@@ -389,7 +402,7 @@ export class RescueBoat {
       const at = this.beside(boat, there, side, false);
       const lies = placeOn(channel, there);
       boat.pickup = {
-        ...{ far: there, side, seats: came },
+        ...{ far: there, side, seats: came, hails: 0 },
         outing: this.world.outings.send({
           ...{ life, seed: boat.seed + boat.trips, from: door, pace: RESCUE.walk, who: 'crew' },
           looks: this.looksOf(came),
@@ -416,6 +429,13 @@ export class RescueBoat {
     boat.call = Object.assign(this.world.outings.callOut(life, curb, RESCUE.reach), {
       ...{ far: there, side },
     });
+  }
+  /** Whoever waits at the curb calls out to it, and again while it isn't there. */
+  private hails({ pickup, phase, seed }: Boat) {
+    if (phase !== 'goes' || pickup?.outing.state !== 'there' || this.clock < pickup.hails) return;
+    const [least, most] = RESCUE.hails;
+    pickup.hails = this.clock + least + (most - least) * sample(seed, Math.floor(this.clock), 177);
+    this.world.voices.says(pickup.outing, { profile: 'rescue', act: 'call' }, 'wave');
   }
   /** Whether it can pull over there: nothing is parked at that curb. */
   private lies({ life, channel }: Boat, far: number, side: Side) {
@@ -578,16 +598,16 @@ export class RescueBoat {
     );
     const off = seats.splice(0, 2);
     const heading = wayOf(boat.heading);
-    this.landed.push(
-      outings.send({
-        ...{ life, seed: boat.seed + 7 * boat.trips + seats.length, who: 'crew' },
-        from: from(this.poseOf(boat), heading, 0.8, dir * call.side * (WIDE / 2 + 0.4)),
-        looks: this.looksOf(off),
-        label: 'Just off the rescue boat (simulated)',
-        pace: RESCUE.walk,
-        stops: [{ to: dry[this.landed.length % dry.length]!, pace: RESCUE.walk, stay: 0 }],
-      }),
-    );
+    const home = outings.send({
+      ...{ life, seed: boat.seed + 7 * boat.trips + seats.length, who: 'crew' },
+      from: from(this.poseOf(boat), heading, 0.8, dir * call.side * (WIDE / 2 + 0.4)),
+      looks: this.looksOf(off),
+      label: 'Just off the rescue boat (simulated)',
+      pace: RESCUE.walk,
+      stops: [{ to: dry[this.landed.length % dry.length]!, pace: RESCUE.walk, stay: 0 }],
+    });
+    this.landed.push(home);
+    if (!seats.length) this.thankful = home;
     boat.since = 0;
   }
 
@@ -646,6 +666,7 @@ export class RescueBoat {
   }
   clear() {
     this.drop();
+    this.thankful = undefined;
     this.wait = 0;
     this.fresh = true;
   }

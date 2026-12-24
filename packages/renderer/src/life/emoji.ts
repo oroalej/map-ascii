@@ -12,6 +12,7 @@ import type { Visit } from './interactions';
 import { exhaustKind, PUFF } from './exhaust';
 import { HEAT, hotAt, inHours } from './config';
 import type { PeddlerOwner } from './peddlers';
+import type { Wading } from './wade';
 export { inHours } from './config';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,6 +38,8 @@ export const EMOJI = {
   cruiseFraction: 0.85,
   hotAltitude: HEAT.altitude,
   rainThreshold: 0.5,
+  /** Water up to their knees, m. */
+  knees: 0.25,
   driver: {
     angryWait: 6,
     angryStop: 25,
@@ -133,6 +136,8 @@ export type EmojiObservation = {
   speaking: boolean;
   mover?: Mover;
   gatherer?: Gatherer;
+  /** The water in the streets of their tile, if there is any. */
+  wading?: Pick<Wading, 'afoot'> | undefined;
   visit?: Visit;
   held?: boolean;
   passenger?: Mover;
@@ -247,6 +252,9 @@ export function ambientPool(
     add('rained');
   if (subject === 'person' && (env.windPreset === 'gusty' || env.windPreset === 'storm'))
     add('windy');
+  // Of what they might show anyway: so there is no bubble more for it.
+  const afoot = subject === 'person' ? (m ?? g) : undefined;
+  if (afoot && o.wading && o.wading.afoot(afoot) >= EMOJI.knees) add('tired', 3);
   if (subject === 'person') {
     if (still && inHours(env.minutes, EMOJI.hours.mosquito)) add('mosquito');
     if (

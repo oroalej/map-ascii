@@ -3,10 +3,12 @@ import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import type { Branches } from './branches';
 import { floodOverMap, type Flood } from './flood';
 import { LifeBuilder, LifeLine } from './geometry';
+import type { MomentOptions } from './moments-host';
 import { bodiesOverlap, type Point } from './occupancy';
 import type { LngLatBounds } from './procession';
 import { RESCUE } from './rescue-boat';
 import { LifeWorld, type LifeEnv, type Mover, type TileLife, type VisibleAgent } from './simulate';
+import { Bubbles, STORM_LINES } from './testing/bubbles';
 import { left } from './testing/continuity';
 import { hollowAt } from './testing/hollow';
 import { VEHICLES } from './vehicles';
@@ -31,7 +33,7 @@ let life: TileLife;
 let flood: Flood;
 let view: LngLatBounds;
 
-beforeEach(() => {
+function town(speech?: MomentOptions) {
   const b = new LifeBuilder();
   b.line([at(-15, STREET), at(620, STREET)], LifeLine.roadMid, 8);
   for (let x = 180; x < 360; x += 24)
@@ -40,7 +42,7 @@ beforeEach(() => {
       [212, 220],
     ] as const)
       b.area('blocked', [[at(x, y0), at(x + 9, y0), at(x + 9, y1), at(x, y1), at(x, y0)]], false);
-  world = new LifeWorld(undefined, undefined, undefined, true);
+  world = new LifeWorld(undefined, undefined, speech, true);
   world.enableTaps();
   world.sync([{ key: 'town', tile: left, life: b.finish() }]);
   life = world.resident('town')!;
@@ -48,7 +50,8 @@ beforeEach(() => {
   life.flocks.length = life.pending.length = 0;
   flood = hollowAt(left, at(265, STREET));
   view = VIEW;
-});
+}
+beforeEach(() => town());
 
 const DT = 0.1;
 const see = () => world.visible(19.5, 1, tileToLngLat(left, at(265, STREET)), undefined, view);
@@ -299,4 +302,55 @@ it('and whoever drives make room for each other', () => {
     return (truck.x / pm - pose.x) * hx < -6;
   });
   expect(past).toBeLessThan(40);
+});
+
+describe('what they say to it', () => {
+  /** Whatever comes up over anybody in so many s. */
+  const watch = (seconds: number) => {
+    const bubbles = new Bubbles();
+    for (let s = 0; s < seconds; s += DT) bubbles.look(step(), s);
+    return bubbles;
+  };
+
+  it('is a call from the curb, and thanks from the last to get off, once each way', () => {
+    town({ dialogue: STORM_LINES });
+    const said = watch(270).of('call', 'thanks');
+    expect(said.map(({ shows }) => shows)).toEqual(['thanks', 'call', 'thanks', 'thanks']);
+    for (const { who, shows } of said)
+      expect(who).toContain(shows === 'call' ? 'Waiting for the rescue boat' : 'off the rescue');
+  });
+
+  it('is a call again and again, but not at once, while something is in its way', () => {
+    town({ dialogue: STORM_LINES });
+    const called = (all: VisibleAgent[]) => all.some(({ speech }) => speech?.exchangeId === 'call');
+    until(120, (_, all) => called(all));
+    const { x } = place(boatIn(see())!);
+    const there = place(see().find(isWading)!).x;
+    stands(x + 6 * Math.sign(there - x));
+    const [first, ...more] = watch(40)
+      .of('call')
+      .map(({ at }) => at);
+    expect(first).toBeLessThan(0.2);
+    expect(more.length).toBeGreaterThan(0);
+    more.forEach((at, i) =>
+      expect(at - (more[i - 1] ?? first!)).toBeGreaterThan(RESCUE.hails[0] - 0.2),
+    );
+  });
+
+  it('is only a wave and a smile in a city without the words', () => {
+    town({});
+    const { all } = watch(120);
+    const of = (label: string) =>
+      new Set(all.filter(({ who }) => who.includes(label)).map(({ shows }) => shows));
+    expect(of('Waiting for the rescue boat')).toContain('wave');
+    expect(of('off the rescue boat')).toContain('happy');
+  });
+
+  it('is nothing any more once the storm is over', () => {
+    town({ dialogue: STORM_LINES });
+    const called = (all: VisibleAgent[]) => all.some(({ speech }) => speech?.exchangeId === 'call');
+    expect(until(120, (_, all) => called(all))).toBeLessThan(120);
+    step({ flood: undefined, storms: undefined });
+    for (let s = 0; s < 20; s += DT) expect(called(step({ storms: undefined }))).toBe(false);
+  });
 });

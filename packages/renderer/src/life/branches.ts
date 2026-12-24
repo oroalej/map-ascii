@@ -21,6 +21,7 @@ import type { Call, Outings, OutingState } from './outings';
 import { SHIRT_PAINTS, UMBRELLA_PAINTS } from './people';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, sample } from './random';
+import type { Voices } from './say';
 import type { LifeEnv, TileLife, VisibleAgent } from './simulate';
 
 export const BRANCHES = {
@@ -43,6 +44,8 @@ export const BRANCHES = {
   /** How long it hangs on until the street under it is clear, s; how long it falls. */
   hangs: 30,
   falls: 0.8,
+  /** Whom it startles as it comes down: those within so many m, and so many of them. */
+  startles: [8, 3],
   /** After so many s the neighbors come, from so far, m; how fast, and how fast they drag, m/s. */
   lies: [6, 15],
   reach: 45,
@@ -86,6 +89,9 @@ export type BranchWorld = {
   empty(life: TileLife, at: Point, reach: number): boolean;
   narrows: Pick<Narrows, 'set' | 'get'>;
   outings: Pick<Outings, 'callOut' | 'send' | 'onward' | 'recall'>;
+  voices: Pick<Voices, 'says' | 'feels'>;
+  /** Frightens the nearest people within so many m of a place, so many of them. */
+  startle(life: TileLife, at: Point, reach: number, most: number): void;
 };
 
 type Weather = Pick<LifeEnv, 'wind' | 'windPreset' | 'storms' | 'rain' | 'gust'>;
@@ -300,6 +306,7 @@ export class Branches {
       case 'falls':
         if (branch.since < BRANCHES.falls) return true;
         Object.assign(branch, spot.land);
+        this.world.startle(life, spot.land, ...BRANCHES.startles);
         // Those come who live on its side of the street.
         branch.call = this.world.outings.callOut(life, spot.way[0], BRANCHES.reach);
         this.becomes(branch, 'lies');
@@ -379,6 +386,8 @@ export class Branches {
     const outing = branch.outing!;
     if (this.givenUp(branch, outing)) return;
     if (outing.state !== 'there') return;
+    if (!branch.held)
+      this.world.voices.says(outing, { profile: 'heave', act: 'pull' }, 'impatient');
     branch.held += dt;
     if (branch.held < BRANCHES.grip) return;
     this.world.outings.onward(outing);
@@ -388,6 +397,7 @@ export class Branches {
   private haul(branch: Branch, dt: number) {
     const outing = branch.outing!;
     if (outing.stop > 2) {
+      this.world.voices.feels(outing, sample(branch.seed, 0, 139) < 0.5 ? 'thumbs' : 'sorry');
       this.frees(branch);
       this.becomes(branch, 'withers');
       return;
