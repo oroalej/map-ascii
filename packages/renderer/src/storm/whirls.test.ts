@@ -157,7 +157,21 @@ describe('a whirlpool', () => {
     };
     for (let i = 0; i < 23; i++) expect(changed(i, i + 1)).toBeLessThan(17);
   });
+  it('opens from a dimple over its drain, a character at a time, and never at once', () => {
+    let was = 0;
+    for (let force = 0.05; force < 1; force += 0.01) {
+      let cols = 0;
+      drawWhirl({ ...pen, art: ({ key }) => (cols = Number(key.split('/')[1])) }, 7, force, 0);
+      if (!was) expect(cols).toBe(1);
+      else expect([0, 1]).toContain(cols - was);
+      was = cols;
+    }
+    expect(was).toBeGreaterThan(2);
+  });
   it('draws leaves in from its rim, faster and faster round, without a jump', () => {
+    /** How far from its middle, where 1 is its rim. */
+    const away = ({ x, y }: { x: number; y: number }) =>
+      Math.hypot(x * pen.wide, y * pen.tall) / WHIRLS.reach[1];
     for (let i = 0; i < WHIRLS.leaves; i++) {
       let before: { x: number; y: number } | undefined;
       let sunk = 0;
@@ -165,14 +179,14 @@ describe('a whirlpool', () => {
         let now: typeof before;
         drawLeaf({ ...pen, art: () => {}, mark: (_, x, y) => (now = { x, y }) }, 7, 1, time, i);
         if (now) {
-          const out = Math.hypot(now.x / 4, now.y / 2);
-          expect(out).toBeLessThan(WHIRLS.from + 0.01);
+          const out = away(now);
+          expect(out).toBeLessThan(WHIRLS.from * (1 + WHIRLS.uneven));
           // Each comes from outside; and it goes by less than a character from one frame to the next.
           if (!before) expect(out).toBeGreaterThan(time ? 1.3 : 0);
           else expect(Math.hypot(now.x - before.x, now.y - before.y)).toBeLessThan(0.7);
         } else if (before) {
           sunk++;
-          expect(Math.hypot(before.x / 4, before.y / 2)).toBeLessThan(0.5);
+          expect(away(before)).toBeLessThan(0.5);
         }
         before = now;
       }

@@ -27,6 +27,8 @@ export const WHIRLS = {
   /** How far it reaches at its weakest and its strongest, m, give or take a share. */
   reach: [1.4, 2],
   uneven: 0.06,
+  /** It opens from a dimple over its drain, and closes to that: below so much force it is smaller. */
+  opens: 0.25,
   /** How strong it is while the water rises, stands and goes down; and how long it takes to change, s. */
   force: { rising: 0.4, still: 0.65, falling: 1 },
   settles: 3,
@@ -128,17 +130,20 @@ const LEAVES = [
   ['&', 0x9a7434],
 ] as const;
 
-/** How many characters it reaches to each side, and up and down: never less than the drain with water on both of its sides. */
-function sizeOf({ wide, tall }: Pen, seed: number, force: number): [number, number] {
-  const { reach, uneven } = WHIRLS;
-  const size = between(reach, force) * (1 + uneven * (2 * sample(seed, 0, 511) - 1));
-  return [Math.max(1, Math.round(size / wide)), Math.round(size / tall + 0.1)];
+/** How many characters it reaches to each side, and up and down. */
+function reachOf({ wide, tall }: Pen, seed: number, force: number): [number, number] {
+  const { reach, uneven, opens } = WHIRLS;
+  const own = 1 + uneven * (2 * sample(seed, 0, 511) - 1);
+  const size = between(reach, force) * ramp(force, 0, opens) * own;
+  return [size / wide, size / tall];
 }
 const spinOf = (seed: number) => (sample(seed, 0, 512) < 0.5 ? -1 : 1);
 /** The foam of one of them, `force` strong, at a moment `time`, s. */
 export function drawWhirl(pen: Pen, seed: number, force: number, time: number) {
   const { turn, arms } = WHIRLS;
-  const [cols, rows] = sizeOf(pen, seed, force);
+  const [across, down] = reachOf(pen, seed, force);
+  // Never less than the drain with water on both of its sides.
+  const [cols, rows] = [Math.max(1, Math.round(across)), Math.round(down + 0.1)];
   const spin = spinOf(seed);
   const turned = time / turn + sample(seed, 0, 513);
   const step = Math.floor(fraction(turned * arms) * STEPS);
@@ -149,9 +154,9 @@ export function drawWhirl(pen: Pen, seed: number, force: number, time: number) {
 /** And the leaf number `i` in it. */
 export function drawLeaf(pen: Pen, seed: number, force: number, time: number, i: number) {
   const { turn, leaves, sinks, from, rounds } = WHIRLS;
-  const [cols, rows] = sizeOf(pen, seed, force);
+  const [cols, rows] = reachOf(pen, seed, force);
   // From farther up it is so small that more of them would hide it.
-  if (i && cols < 3) return;
+  if (i && cols < 2.5) return;
   const at = time / sinks + (i + sample(seed, i, 514)) / leaves;
   const [one, gone] = [Math.floor(at) * leaves + i, at % 1];
   const [glyph, color] = LEAVES[Math.floor(sample(seed, one, 515) * LEAVES.length)]!;
