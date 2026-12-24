@@ -108,7 +108,8 @@ function queue(count: number, seed = 0) {
       { x: 4000, y: 2000 },
     ],
     LifeLine.roadMajor,
-    8,
+    // Too narrow to overtake on: this is about the queue.
+    4,
     77,
   );
   b.signal({ x: 2500, y: 2000 }, 4, 90, 0, false);
