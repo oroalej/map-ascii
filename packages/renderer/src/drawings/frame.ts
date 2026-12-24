@@ -64,6 +64,8 @@ export type DrawingFrame = PickGrid & {
   clock: { at: number; runs?: boolean; offsets?: SignalOffsets | undefined };
   /** Whether a brownout has its marks among the cells' lights (power/mark.ts). */
   cut: boolean;
+  /** Whether it is a storm's, that leaves no light at all (drawings/blackout.ts); undefined without a storm. */
+  blackout?: boolean | undefined;
   theme: ThemeResources;
   lighting: FrameLighting;
   weather: Weather;
