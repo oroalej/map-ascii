@@ -1781,6 +1781,7 @@ export const Season = z
     id: SeasonId,
     title: LocalizedText,
     window: SeasonWindowSchema,
+    moment: z.strictObject({ day: z.int(), at: z.int().min(0).max(1439) }).optional(),
     includes: z.array(SeasonId).min(1).optional(),
     emoji: z.array(SeasonEmojiEntrySchema).min(1).max(20).optional(),
     fireworks: FireworksSchema.optional(),
@@ -1979,6 +1980,12 @@ export const Season = z
     // The first and the last day of the season, counted as a show's are (`seasonDay`).
     const [first, last] =
       'from' in window ? [-lengthOf(window), 0] : [-window.days_before, window.days_after];
+    if (season.moment && (season.moment.day < first || season.moment.day > last))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['moment', 'day'],
+        message: "a season's moment must be on one of its days",
+      });
     for (const [index, show] of (season.shows ?? []).entries())
       if (show.days?.some((day) => day < first || day > last))
         ctx.addIssue({
