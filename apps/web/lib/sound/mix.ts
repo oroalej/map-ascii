@@ -5,6 +5,7 @@ import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
 import { kiteHeard } from './kites';
 import { carryOf, FARTHEST } from './carry';
 import { EVENTS, TURNS, turnAt } from './events';
+import { batch, mixes } from './sites';
 import {
   atHand,
   clamp,
@@ -86,6 +87,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   purr: 0.16,
   kite: 0.18,
   roller: 0.34,
+  mixer: 0.22,
   flock: 0.5,
   gabble: 0.14,
 };
@@ -140,6 +142,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   vendorCall: 0.2,
   chime: 0.12,
   whistle: 0.08,
+  flagWhistle: 0.05,
   viva: 0.3,
   amen: 0.3,
   handbells: 0.12,
@@ -197,6 +200,8 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   compactor: 0.14,
   jackhammer: 0.15,
   shovel: 0.1,
+  hammering: 0.15,
+  clank: 0.1,
   flockRush: 0.36,
   // Nor does the river make a fuss: heavy as it is, a carabao's flop is no louder than an oar's slap.
   wallow: 0.36,
@@ -328,7 +333,7 @@ const ROOFS = [
 ] as const;
 const ROAD_LOOPS = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] as const;
 /** Heard by the nearest of its kind, however many there are: a street of engines is a drone. */
-const ENGINES: ReadonlySet<Heard> = new Set([...ROAD_LOOPS, 'motorboat', 'roller']);
+const ENGINES: ReadonlySet<Heard> = new Set([...ROAD_LOOPS, 'motorboat', 'roller', 'mixer']);
 const TREES = ['trees', 'tree', 'tree_crown'] as const;
 const LAWNS = ['grass', 'park'] as const;
 const FIELDS = ['farmland'] as const;
@@ -370,7 +375,7 @@ export type LocalSounds = Omit<RuntimeLifeSounds, 'bells' | 'market'> &
 /** Tell `hear` each sound an agent makes, and how many times over. */
 function listen(
   agent: SoundingAgent,
-  { event }: Pick<Surroundings, 'event'>,
+  { event, agents }: Pick<Surroundings, 'event' | 'agents'>,
   { bellRingers }: LocalSounds,
   hear: (name: Heard, times?: number) => void,
 ) {
@@ -384,6 +389,7 @@ function listen(
     if (agent.line.short && !agent.line.layer?.string) hear('crossingBell');
     return;
   }
+  if (agent.works?.kind === 'mixer' && mixes(agent, agents)) return hear('mixer');
   if (kind === 'person') {
     // A ball or a crumb is packed as a person too.
     // So is an ember of burning straw, which has a name of its own.
@@ -531,6 +537,7 @@ export function loopLevels(
     else if (name === 'carnival') level = ramp(16, 19, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);
+    else if (name === 'mixer') level = near * loudness(power) * batch(seconds);
     else if (TURNS.has(name)) level = name === turn ? near * loudness(power / 3) : 0;
     if (name in LOOP_GAIN) set(name as LoopName, level, pan, close);
   }

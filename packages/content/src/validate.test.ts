@@ -214,11 +214,11 @@ describe('loadCityPacks', () => {
     ).toEqual([]);
     const legacy = speech!.exchanges.filter((e) => e.profile !== 'peddler-call');
     const peddlers = speech!.exchanges.filter((e) => e.profile === 'peddler-call');
-    expect(legacy).toHaveLength(110);
-    expect(legacy.filter((e) => e.delivery === 'utterance')).toHaveLength(48);
+    expect(legacy).toHaveLength(118);
+    expect(legacy.filter((e) => e.delivery === 'utterance')).toHaveLength(56);
     expect(legacy.filter((e) => e.delivery === 'exchange')).toHaveLength(62);
     expect(peddlers).toHaveLength(21);
-    expect(speech!.exchanges.length).toBeLessThanOrEqual(140);
+    expect(speech!.exchanges.length).toBeLessThanOrEqual(160);
     expect(peddlers.filter((e) => !e.conditions?.weather && !e.conditions?.event)).toHaveLength(14);
     expect(peddlers.filter((e) => e.conditions?.weather)).toHaveLength(4);
     expect(peddlers.filter((e) => e.conditions?.event === 'hover')).toHaveLength(2);
@@ -238,8 +238,12 @@ describe('loadCityPacks', () => {
             e.conditions?.goods?.includes(goods) && !e.conditions?.weather && !e.conditions?.event,
         ),
       ).toHaveLength(2);
-    expect(legacy.filter((e) => e.kind === 'cheer')).toHaveLength(6);
-    expect(speech!.exchanges).toHaveLength(131);
+    expect(legacy.filter((e) => e.conditions?.occasions)).toHaveLength(6);
+    // One line for each moment of the street works that has any.
+    const works = legacy.flatMap((e) => e.conditions?.works ?? []);
+    expect(works).toHaveLength(8);
+    expect(new Set(works).size).toBe(8);
+    expect(speech!.exchanges).toHaveLength(139);
     expect(
       legacy
         .filter((e) => ['heat', 'clearing'].includes(e.conditions?.weather ?? ''))

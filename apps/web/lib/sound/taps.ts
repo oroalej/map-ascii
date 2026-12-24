@@ -50,6 +50,24 @@ const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   egret: { name: 'egretCroak' },
   bat: { name: 'batScold' },
 };
+/**
+ * What lies or stands about where the city works, as if the visitor knocked on it or set foot in it:
+ * also with nobody there, so none of it is the sound of work.
+ */
+const WORKS: Partial<Record<NonNullable<SoundingAgent['works']>['kind'], Answer>> = {
+  lot: { name: 'knock' },
+  building: { name: 'knock' },
+  hut: { name: 'knock' },
+  blocks: { name: 'knock', rate: 1.3 },
+  bars: { name: 'clank' },
+  crane: { name: 'clank', rate: 0.8 },
+  mixer: { name: 'clank', rate: 0.65 },
+  sand: { name: 'stepEarth' },
+  gravel: { name: 'stepGravel' },
+  soil: { name: 'stepEarth' },
+  pit: { name: 'stepEarth' },
+  sack: { name: 'bagThud', gain: 0.5 },
+};
 /** The birds that burst out of a tapped tree are heard like any that take off (flights.ts). */
 const PLACES: Record<
   Exclude<
@@ -209,6 +227,8 @@ export function answer(
   const loop: Answer[] =
     loops === undefined ? [] : [{ name: 'kiteLoop', ...(loops && { after: loops }) }];
   if (agent.kite) return loop.length ? loop : [{ name: 'wingsBroad', rate: 0.75, gain: 0.5 }];
+  const thing = agent.works && WORKS[agent.works.kind];
+  if (thing) return [thing];
   if (agent.line || (agent.prop && agent.prop !== 'event')) return loop;
   if (kind === 'boat' && vehicle === 'motorboat' && !agent.event)
     return inTemper({ name: 'carHorn', rate: 0.8 }, HONKS, reply?.temper);

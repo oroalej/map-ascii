@@ -31,6 +31,11 @@ const SMALL: Partial<Record<WorksThing['kind'], readonly Art[]>> = {
     [['@', 'p']],
   ],
 };
+/** How tall each is, m, for its shadow, and those that grow when there is all of it. The rest is flat. */
+export const WORKS_TALL: Partial<Record<WorksThing['kind'], number>> = {
+  ...{ cone: 0.7, sack: 0.5, mixer: 1.4, hut: 2.5 },
+  ...{ soil: 1, sand: 1.2, gravel: 1, blocks: 1.4, bars: 0.4 },
+};
 /** What stands about on a building site: what each is filled with. */
 const STACKS: Partial<Record<WorksThing['kind'], string>> = { hut: '=', blocks: '#', bars: '=' };
 /** From thin at its edge to thick in its middle; and a patch from old to fresh. */

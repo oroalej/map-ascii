@@ -56,8 +56,8 @@ export function streetGeometry({
   return b.finish();
 }
 
-export function streetWorld(geo = streetGeometry(), tile = streetTile) {
-  const world = new LifeWorld();
+export function streetWorld(geo = streetGeometry(), tile = streetTile, inspected = false) {
+  const world = new LifeWorld(undefined, undefined, undefined, inspected);
   world.sync([{ key: 'street', tile, life: geo }]);
   const life = worldTiles(world).get('street')!;
   life.movers.length = life.parked.length = life.stalls.length = life.gatherers.length = 0;

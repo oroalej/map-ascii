@@ -56,12 +56,15 @@ export const LEAP = { rests: 0.3, clears: 2.5 } as const;
 
 export class StreetWorks {
   /** How many days ahead they are, and since when, s. */
-  private ahead?: number;
+  private ahead?: number | undefined;
   private rested = Infinity;
   private readonly round?: GarbageRound | undefined;
   private readonly repairs?: RoadRepair | undefined;
   private readonly construction?: Construction | undefined;
-  constructor(config: RuntimeStreetWorks, world: LifeWorld) {
+  constructor(
+    readonly config: RuntimeStreetWorks,
+    world: LifeWorld,
+  ) {
     this.round = config.collection && new GarbageRound(config.collection, world);
     this.repairs = config.repairs && new RoadRepair(config.repairs, world);
     this.construction = config.construction && new Construction(config.construction, world);
@@ -69,16 +72,26 @@ export class StreetWorks {
 
   step(dt: number, env: LifeEnv, zoom?: number, view?: LifeViewContext) {
     const { today, ahead = 0 } = env;
-    this.rested = ahead === (this.ahead ?? ahead) ? this.rested + dt : 0;
-    this.ahead = ahead;
+    if (today === undefined) {
+      // Back from an earlier year they are there at once, as when the page opens.
+      this.rested = Infinity;
+      this.ahead = undefined;
+    } else {
+      this.rested = ahead === (this.ahead ?? ahead) ? this.rested + dt : 0;
+      this.ahead = ahead;
+    }
     // The garbage is of today, whatever month they show.
     this.round?.step(dt, env, zoom);
     const shown: WorksEnv =
       today === undefined || (!ahead && this.rested >= LEAP.rests)
         ? env
-        : { ...env, today: today + ahead, since: today, flying: this.rested < LEAP.rests };
+        : { ...env, today: today + ahead, since: today, flying: this.flying };
     this.repairs?.step(dt, shown, view);
     this.construction?.step(dt, shown, view);
+  }
+  /** Whether the days fly by right now, on the way to a month that was picked. */
+  get flying(): boolean {
+    return this.rested < LEAP.rests;
   }
   /** Whether a month was picked just now: whoever is in the way of a crew then is gone with it. */
   get leaps(): boolean {

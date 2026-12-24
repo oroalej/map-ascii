@@ -101,6 +101,17 @@ describe('where a street may be narrow', () => {
     expect(narrowFits(crossing(45), inTheWay())).toBe(true);
   });
 
+  it('keeps off a stop, but not off someone who hails a ride just now', () => {
+    const { life } = street({});
+    const { sites } = life.scenes;
+    const wait = (kind: 'stop' | 'curb') =>
+      sites.splice(0, sites.length, { ...spot(8, 4), kind, modes: 1, road: 0 } as (typeof sites)[number]); // prettier-ignore
+    wait('stop');
+    expect(narrowFits(life, inTheWay())).toBe(false);
+    wait('curb');
+    expect(narrowFits(life, inTheWay())).toBe(true);
+  });
+
   it('keeps inside one tile of the deepest zoom, whatever the zoom', () => {
     const edge = (4096 - 2048) / streetPm;
     for (const tile of [streetTile, { z: 15, x: 27596, y: 15133 }]) {

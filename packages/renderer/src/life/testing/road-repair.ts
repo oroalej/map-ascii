@@ -100,6 +100,7 @@ export function worldOf(...lives: TileLife[]) {
       sent.push({ order, run });
       return run;
     },
+    cancel: (id) => sent.forEach(({ run }) => run.id === id && (run.over = 'done')),
     remove: (id) =>
       void sent.splice(
         sent.findIndex(({ run }) => run.id === id),
@@ -107,7 +108,7 @@ export function worldOf(...lives: TileLife[]) {
       ),
   };
   const world: RepairWorld & ConstructionWorld = {
-    ...{ tiles, narrows, service, eventRoutes: [], owns: () => true },
+    ...{ tiles, narrows, service, eventRoutes: [], owns: () => true, closes: () => false },
   };
   return { world, tiles, narrows, sent };
 }
