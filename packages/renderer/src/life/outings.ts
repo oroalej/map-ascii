@@ -297,6 +297,13 @@ export class Outings {
     return call;
   }
 
+  /** Who it is that is out; undefined while nobody is, or their tile is away. */
+  whoIs(how: OutingState): { life: TileLife; person: Gatherer } | undefined {
+    const { outing, walk } = this.trips.get(how) ?? {};
+    if (outing && walk && this.world.state(outing.life) === 'here')
+      return { life: outing.life, person: walk.person };
+  }
+
   /** The visitor has picked `person` up, who goes on as `mover`. */
   lifted(person: Gatherer, mover: Mover) {
     for (const trip of this.trips.values())

@@ -96,3 +96,21 @@ The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utter
 | peddler-hover-1 | Bili na, suki! | selling trades only |
 | peddler-hover-2 | Madya digdi, suki! | all goods |
 | peddler-leaving | Puli na ako. | all goods |
+
+## Lines for a storm (2026-12-24)
+
+Five one-speaker utterances bring the catalog to 136 of 140; 4 slots remain. They belong to scenes (`heave`, `rescue`, `power`) that ask for them, so nobody ever says one of them in passing. All are original, fictional simulated speech with English and Tagalog. Native-speaker review has not occurred.
+
+| ID | Bikol | English | Who says it |
+| --- | --- | --- | --- |
+| heave-push | Saro, duwa, tulod! | One, two, push! | one of those who push a stalled car |
+| heave-pull | Saro, duwa, guyod! | One, two, pull! | those who drag a fallen branch off the street |
+| rescue-call | Digdi! Tabang! | Over here! Help! | whoever waits at the curb for the rescue boat |
+| rescue-thanks | Dios mabalos! | Thank you! | the last who get off it, to its crew |
+| power-back | May ilaw na! | The light is back! | one person near the lamp when the power returns |
+
+Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULOD (to push something), GUYOD (to drag), DIGDI (here), TABANG (to help), MABALOS (thank you), MAY (there is) and ILAW (light, lamp, bulb). NA (now) had been checked for the clearing lines. Omniglot's Bikol phrases give "Tabang!" for "Help!" and "Dios mabalos" for "Thank you". Stress marks are omitted, as everywhere in the catalog.
+
+- "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".
+- "May kuryente na!" would do for the power as well. Mintz has only the spelling KORIENTE, for electric current, so the line stays with "ilaw", which he has for a lamp and its light.
+- Counting off to a bare root (tulod, guyod) follows how such calls work in Tagalog ("Isa, dalawa, tulak!"). No source attests it for Bikol; it is the first thing to ask a native speaker about.

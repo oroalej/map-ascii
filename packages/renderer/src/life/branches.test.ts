@@ -4,11 +4,13 @@ import type { TreeRecord } from '../raster/tree-records';
 import { BRANCHES, type BranchWorld } from './branches';
 import { reachAcross, roadTreeOf, SPOT, spotFor, type SpotGround } from './branch-spots';
 import { LifeBuilder, LifeLine } from './geometry';
+import type { MomentOptions } from './moments-host';
 import type { Narrow, NarrowState } from './narrows';
 import type { Point } from './occupancy';
 import type { Outing, Outings, OutingState } from './outings';
 import type { LngLatBounds } from './procession';
 import { LifeWorld, type LifeEnv, type Mover, type TileLife, type VisibleAgent } from './simulate';
+import { Bubbles, STORM_LINES } from './testing/bubbles';
 import { left } from './testing/continuity';
 
 const pm = 1 / metersPerUnit(left);
@@ -31,7 +33,11 @@ let sent: (Outing & { state: OutingState })[];
 /** Nobody sent out gets any further than this. */
 let stuck: OutingState['state'] | undefined;
 
-function town(trees: readonly TreeRecord[], houses: readonly number[] = [60, 100, 140, 300]) {
+function town(
+  trees: readonly TreeRecord[],
+  houses: readonly number[] = [60, 100, 140, 300],
+  speech?: MomentOptions,
+) {
   const b = new LifeBuilder();
   b.line([at(-15, STREET), at(620, STREET)], LifeLine.roadMid, 8);
   for (const x of houses) {
@@ -39,7 +45,7 @@ function town(trees: readonly TreeRecord[], houses: readonly number[] = [60, 100
     b.area('blocked', [ring], false);
   }
   b.placeRoadTrees(trees, 1 / pm);
-  world = new LifeWorld(undefined, undefined, undefined, true);
+  world = new LifeWorld(undefined, undefined, speech, true);
   world.sync([{ key: 'town', tile: left, life: b.finish() }]);
   life = world.resident('town')!;
   life.movers.length = life.gatherers.length = life.stalls.length = life.parked.length = 0;
@@ -401,5 +407,41 @@ describe('a branch', () => {
     step(still);
     expect(narrows).toHaveLength(0);
     expect(branches()).toHaveLength(0);
+  });
+
+  it('startles the nearest few as it comes down, and nobody further off', () => {
+    const near = [1, 2, 3, 4, 5];
+    world.enableTaps();
+    breaks();
+    const spot = placeOf({ lng: narrows[0]!.at[0], lat: narrows[0]!.at[1] });
+    // They stand further along the street than where it comes down.
+    life.movers.push(
+      ...[...near, 14].map((far, i): Mover => ({
+        ...{ kind: 'person', line: 0, from: 0, dir: 1, d: 0, hx: 1, hy: 0, rank: i / 100 },
+        ...{ speed: 0, paint: 0, lane: 0, pause: 1e6, ...at(spot.x + 2.5 + far, spot.y) },
+      })),
+    );
+    const scared = vi.spyOn(life, 'requestEmoji');
+    blow(10, still, () => (see(), branches().some(({ branch }) => branch!.fallen === 1)));
+    const [, most] = BRANCHES.startles;
+    expect(
+      scared.mock.calls.map(([who, , mood]) => [life.movers.indexOf(who as Mover), mood]),
+    ).toEqual(Array.from({ length: most }, (_, i) => [i, 'scared']));
+  });
+
+  it.each([
+    ['one of them counts off for the first pull', { dialogue: STORM_LINES }, 'pull'],
+    ['one of them frowns at it in a city without the words', {}, 'impatient'],
+  ])('%s, and is content once it is off the street', (_, speech, first) => {
+    town([tree(100)], undefined, speech);
+    breaks();
+    const bubbles = new Bubbles();
+    let now = 0;
+    blow(90, still, () => (bubbles.look(see(), (now += DT)), sent[0]?.state.state === 'over'));
+    const shown = bubbles.all.map(({ shows }) => shows);
+    expect(shown.filter((one) => [first, 'thumbs', 'sorry'].includes(one))).toEqual([
+      first,
+      expect.stringMatching(/^(thumbs|sorry)$/),
+    ]);
   });
 });

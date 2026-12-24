@@ -30,6 +30,7 @@ import type {
 import { Buyers, type Buying } from './buyers';
 import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
+import { Voices } from './say';
 import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
 import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
@@ -89,7 +90,7 @@ import { showerOver, showersIn, type Cloudburst } from './cloudburst';
 import { Dazzle, type LifeLight } from './dazzle';
 import { Drenched } from './drenched';
 import { Thunder, THUNDER, thunderstruck } from './thunder';
-import type { EmojiSubject, EmojiMood } from '@atlas/shared';
+import type { DialogueProfile, EmojiSubject, EmojiMood } from '@atlas/shared';
 import {
   EMOJI,
   EmojiObserver,
@@ -7677,6 +7678,7 @@ export class TileLife {
     input.owner = undefined;
     input.mover = undefined;
     input.gatherer = undefined;
+    input.wading = undefined;
     input.visit = undefined;
     input.passenger = undefined;
     input.cursorShaded = false;
@@ -7730,6 +7732,7 @@ export class TileLife {
       const input = this.emojiInput(m, subject, admitted);
       input.cursorShaded = subject === 'person' && this.scenes.cursorShaded(m);
       input.mover = m;
+      input.wading = this.wading;
       input.figure = m.group?.[0]?.figure;
       input.vendor = undefined;
       input.visit = visits ? this.scenes.visits.get(m) : undefined;
@@ -7745,6 +7748,7 @@ export class TileLife {
       const input = this.emojiInput(g, 'person', admitted);
       input.cursorShaded = this.scenes.cursorShaded(g);
       input.gatherer = g;
+      input.wading = this.wading;
       input.figure = g.walker.figure;
       input.held = input.arrival = input.still = input.vendor = undefined;
     }
@@ -11124,8 +11128,11 @@ export class LifeWorld {
     reach: number,
     cap: number,
     moods: EmojiMood | readonly EmojiMood[],
-    duration = 2.5,
-    eligible?: (target: TapTarget) => boolean,
+    how: {
+      eligible?: (target: TapTarget) => boolean;
+      /** The nearest one who can says a line of this scene instead, at this time of day. */
+      says?: readonly [minutes: number, scene: DialogueProfile] | undefined;
+    } = {},
   ) {
     const ref = this.tiles.values().next().value;
     if (!ref) return;
@@ -11140,7 +11147,7 @@ export class LifeWorld {
           target.agent.prop ||
           target.agent.aboard ||
           target.agent.peddler ||
-          (eligible && !eligible(target)) ||
+          (how.eligible && !how.eligible(target)) ||
           seen.has(target.owner)
         )
           return [];
@@ -11151,10 +11158,17 @@ export class LifeWorld {
       })
       .sort((a, b) => a.distance - b.distance || a.index - b.index)
       .slice(0, cap);
+    let { says } = how;
     for (const [i, { target }] of people.entries()) {
-      const person = this.tapPerson(target.owner);
+      const found = this.tapPerson(target.owner);
+      if (!found) continue;
+      const { sceneHost } = found.life.momentHost;
+      if (says && sceneHost.request(found.person, this.emojiClock, ...says)) {
+        says = undefined;
+        continue;
+      }
       const mood = typeof moods === 'string' ? moods : moods[i % moods.length]!;
-      person?.life.requestEmoji(target.owner, 'person', mood, this.emojiClock, duration);
+      found.life.requestEmoji(target.owner, 'person', mood, this.emojiClock);
     }
   }
   /** Clicked dogs, which come along with the pointer (life/startle.ts). */
@@ -11372,7 +11386,7 @@ export class LifeWorld {
     const from = { at: tileToLngLat(life.tile, pose), hx: pose.hx, hy: pose.hy };
     this.lifted.add({ id, mover, pace: mover.speed / life.perMeter, life, from });
     const { reach, most } = LIFTING.stare;
-    this.tapPeople(from, reach, most, 'gossip', undefined, (target) => target.owner !== owner);
+    this.tapPeople(from, reach, most, 'gossip', { eligible: (target) => target.owner !== owner });
     return true;
   }
   private takeOff(life: TileLife, mover: Mover) {
@@ -11705,17 +11719,19 @@ export class LifeWorld {
               carnival: (tap) => this.tapPeople({ ...tap, at: tap.carnival!.at }, 15, 8, 'party'),
               candle: (tap) => {
                 if (!this.seasonalConfig?.visitors) return;
-                this.tapPeople({ ...tap, at: tap.candle!.at }, 6, 8, 'pray', 2.5, (target) => {
-                  const person = this.tapPerson(target.owner)?.person;
-                  return !!person && 'seasonal' in person && person.seasonal === 'visitors';
+                this.tapPeople({ ...tap, at: tap.candle!.at }, 6, 8, 'pray', {
+                  eligible: (target) => {
+                    const person = this.tapPerson(target.owner)?.person;
+                    return !!person && 'seasonal' in person && person.seasonal === 'visitors';
+                  },
                 });
               },
               tree: (tap) => this.tapTree(tap, zoom),
               rice: (tap) => this.tapRice(tap),
-              feel: (tap, { moods, reach, cap }) =>
+              feel: (tap, { moods, reach, cap, says }) =>
                 moods[0] === 'bark'
                   ? this.barkAt(tap, reach)
-                  : this.tapPeople(tap, reach, cap, moods),
+                  : this.tapPeople(tap, reach, cap, moods, { says: says && [minutes, says] }),
             }),
           )
         : undefined;
@@ -12073,6 +12089,8 @@ export class LifeWorld {
   };
   /** People who come out to do something and go back. */
   readonly outings = new Outings(this.onFoot);
+  /** What they say and show meanwhile. */
+  private readonly voices = new Voices(this.outings, () => this.emojiClock);
   /** The branches a storm brings down. */
   private readonly branches: Branches = new Branches({
     tiles: () => this.tiles.values(),
@@ -12086,6 +12104,11 @@ export class LifeWorld {
       ) && !this.rescue.near(life, at, reach),
     narrows: this.narrows,
     outings: this.outings,
+    voices: this.voices,
+    startle: (life, { x, y }, reach, most) => {
+      const at = tileToLngLat(life.tile, { x: x * life.perMeter, y: y * life.perMeter });
+      this.tapPeople({ at }, reach, most, 'scared');
+    },
   });
   /** The boat that goes up and down a flooded street. */
   private readonly rescue: RescueBoat = new RescueBoat({
@@ -12094,6 +12117,7 @@ export class LifeWorld {
     fallen: (life) => this.branches.lying(life),
     out: (life, m) => life.visibleMover(m, this.lastLevels, this.lastCrowd),
     outings: this.outings,
+    voices: this.voices,
   });
   /** The cars that die in the water of a flooded street. */
   private readonly stalled = new StalledCars({
@@ -12120,6 +12144,7 @@ export class LifeWorld {
     },
     puff: (life, m, aside) => life.cough(m, this.clock, aside),
     outings: this.outings,
+    voices: this.voices,
   });
   /** Whoever comes to a vendor the visitor asked to call. */
   private readonly buyers = new Buyers({

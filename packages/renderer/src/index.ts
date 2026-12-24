@@ -184,7 +184,7 @@ import {
 } from './life/showers';
 import { AtlasLabels, type LabelSource } from './label-controller';
 import { LifeHoverController, type LifeHover } from './life/hover';
-import { TapQueue } from './life/tap';
+import { TapQueue, type Feel } from './life/tap';
 import { describeAgent } from './life/describe';
 import { pointedAgent } from './life/pointed';
 import { captureTap, type TapCaptureFrame } from './life/tap-capture';
@@ -1669,10 +1669,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     moods: readonly EmojiMood[],
     reach: number,
     cap: number,
+    says?: Feel['says'],
   ) => {
     const { generation, tapFrame: frame } = drawnLife ?? {};
     if (!lifeActive() || generation === undefined || frame === undefined) return;
-    const feel = { moods, reach, cap };
+    const feel = { moods, reach, cap, says };
     taps.add({ generation, frame, at, pointer: 'feel', cellMeters: 1, feel });
   };
   /** The people of the brownout there is, or was until a moment ago. */
@@ -3272,9 +3273,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           new storm.Wire(),
           new storm.Generators(),
           new storm.CrewLight(),
-          ...storm.windSights(sky.seed, (did, [lng, lat]) =>
-            emit('interact', { kind: 'roofing', did, lng, lat }),
-          ),
+          ...storm.windSights(sky.seed, (did, [lng, lat]) => {
+            emit('interact', { kind: 'roofing', did, lng, lat });
+            // It comes down where nobody is, so those next to it are a few steps off.
+            if (did === 'lands') feelAt([lng, lat], ['scared'], 16, 3);
+          }),
         ]);
         drawDirty = true;
       },

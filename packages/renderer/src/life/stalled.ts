@@ -13,6 +13,7 @@ import type { Call, Outings, OutingState, OutingStop } from './outings';
 import { SHIRT_PAINTS } from './people';
 import type { LngLatBounds } from './procession';
 import { sample } from './random';
+import type { Voices } from './say';
 import type { LifeEnv, Mover, Parked, TileLife } from './simulate';
 import { VEHICLES } from './vehicles';
 
@@ -55,6 +56,8 @@ export const STALLED = {
   push: 0.3,
   each: 0.1,
   fastest: 0.6,
+  /** So many s apart one of them counts them in, and another shows how heavy it is, by turns. */
+  heaves: [5.5, 8],
   /**
    * How shallow the water is where it starts again, m; how far it is pushed for that at least and at
    * most, m; and how far where there is no such place. That one, or one in `thin` water, will do once
@@ -77,6 +80,8 @@ export const STALLED = {
   /** They step back so far, m, and wave for so long, s. */
   back: 1.1,
   waves: 3.2,
+  /** When the first of them shows that they are glad, s; and the second, or the driver if none is there. */
+  glad: [1, 2],
   /** Parked cars that stand so deep, m, set off their alarm, one every so many s, for so many. */
   alarm: { deep: 0.25, every: [18, 45], lasts: [4, 7] },
 } as const;
@@ -116,6 +121,7 @@ export type StalledWorld = {
   /** A cloud out of its tailpipe, which goes so fast to one side, m/s. */
   puff(life: TileLife, m: Mover, aside: number): void;
   outings: Pick<Outings, 'callOut' | 'send' | 'onward' | 'recall' | 'follow' | 'dismiss'>;
+  voices: Pick<Voices, 'says' | 'feels' | 'drives' | 'hush'>;
 };
 
 const LABELS: Partial<Record<Stall['phase'], string>> = {
@@ -152,6 +158,9 @@ type Stall = {
   gone: number;
   was: Point;
   puffs: number;
+  /** How often they have shown that they push, and when they will again, s all in all. */
+  heaves: number;
+  due: number;
   /** The houses on either side of the street. */
   calls: Call[];
   hands: Hand[];
@@ -283,7 +292,8 @@ export class StalledCars {
     if (!best) return;
     const { life, mover, way } = best;
     return {
-      ...{ life, mover, way, phase: 'coughs', since: 0, total: 0, gone: 0, puffs: 0 },
+      ...{ life, mover, way, phase: 'coughs', since: 0, total: 0, gone: 0 },
+      ...{ puffs: 0, heaves: 0, due: 0 },
       seed: ((mover.routing?.seed ?? 0) ^ this.turn) >>> 0,
       speed: (mover.v ?? mover.speed) / life.perMeter,
       ...{ was: poseOf(life, mover), calls: [], hands: [] },
@@ -331,6 +341,7 @@ export class StalledCars {
         this.smokes(stall, jerks);
         if (share || speed > 0.05) break;
         stall.calls = this.callOut(life, mover, pose);
+        this.world.voices.drives(life, mover, sample(seed, 0, 148) < 0.5 ? 'tired' : 'impatient');
         this.becomes(stall, 'waits');
         break;
       }
@@ -354,9 +365,11 @@ export class StalledCars {
         break;
       }
       case 'grips':
+        this.heave(stall);
         if (stall.since >= STALLED.grip) this.becomes(stall, 'pushed');
         break;
       case 'pushed': {
+        this.heave(stall);
         stall.gone += dist(pose, stall.was);
         const hands = stall.hands.filter(({ how }) => how.state === 'there').length;
         // Whoever isn't there by now needn't come any more.
@@ -394,6 +407,20 @@ export class StalledCars {
     if (stall.puffs >= count) return;
     stall.puffs++;
     this.world.puff(stall.life, stall.mover, 0.8 * sample(stall.seed, stall.puffs, 147) - 0.4);
+  }
+
+  /** Now and then one of them counts them in, or shows how heavy it is. */
+  private heave(stall: Stall) {
+    const { seed, total, hands } = stall;
+    if (total < stall.due) return;
+    const n = stall.heaves++;
+    stall.due = total + between(STALLED.heaves, sample(seed, n, 148));
+    const there = hands.filter(({ how }) => how.state === 'there');
+    const one = there[Math.floor(sample(seed, n, 149) * there.length)];
+    if (!one) return;
+    const { voices } = this.world;
+    if (n % 2) voices.feels(one.how, n % 4 > 1 ? 'tired' : 'working');
+    else voices.says(one.how, { profile: 'heave', act: 'push' }, 'impatient');
   }
 
   /** Asks who is at home on either side of the street. */
@@ -494,7 +521,11 @@ export class StalledCars {
   }
   /** The engine is running: they let go of it. */
   private starts(stall: Stall, pose: Pose) {
+    const { voices } = this.world,
+      [soon, later] = STALLED.glad;
+    const [one, other] = stall.hands.filter(({ how, rides }) => !rides && how.state === 'there');
     for (const { how, along, across, rides, after } of stall.hands) {
+      voices.hush(how);
       const back = along < -1 ? STALLED.back : 0;
       after.to = beside(pose, along - back, across * (rides || back ? 1 : 1.6));
       if (!rides) after.facing = { x: pose.x, y: pose.y };
@@ -502,6 +533,9 @@ export class StalledCars {
       else if (rides) this.world.outings.dismiss(how);
       else this.world.outings.recall(how);
     }
+    if (one) voices.feels(one.how, 'thumbs', soon);
+    if (other) voices.feels(other.how, 'happy', later);
+    else voices.drives(stall.life, stall.mover, 'happy', later);
     stall.puffs = 0;
     this.becomes(stall, 'starts');
   }

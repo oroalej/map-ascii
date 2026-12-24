@@ -133,12 +133,14 @@ it('asks those nearby how they take it, once each way', () => {
   join([], s(0.2));
   expect(feel).not.toHaveBeenCalled();
   for (const after of [0.4, 1, 5]) join([], s(after));
-  expect(feel.mock.calls).toEqual([[lamp, ['sideeye', 'confused', 'impatient', 'scared'], 60, 5]]);
+  const dismay = ['sideeye', 'confused', 'impatient', 'scared'];
+  expect(feel.mock.calls).toEqual([[lamp, dismay, 60, 5, undefined]]);
   const back = s(30);
   join([], back + 300, back);
   expect(feel).toHaveBeenCalledTimes(1);
   for (const after of [700, 2000]) join([], back + after, back);
-  expect(feel.mock.calls.slice(1)).toEqual([[lamp, ['party', 'happy', 'cheers'], 90, 8]]);
+  // Now one of them says so, too.
+  expect(feel.mock.calls.slice(1)).toEqual([[lamp, ['party', 'happy', 'cheers'], 90, 8, 'power']]);
 });
 
 it('finds doors in the outer walls of houses near the lamp, where there is room to stand', () => {

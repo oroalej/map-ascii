@@ -74,7 +74,10 @@ const DISMAY: Reaction = {
   reach: 60,
   cap: 5,
 };
-const JOY: Reaction = { after: 0.6, moods: ['party', 'happy', 'cheers'], reach: 90, cap: 8 };
+const JOY: Reaction = {
+  ...{ after: 0.6, moods: ['party', 'happy', 'cheers'], reach: 90, cap: 8 },
+  says: 'power',
+};
 /** What the nearest neighbors make of it: only so many of them say so. */
 const AT_THE_DOOR: readonly EmojiMood[] = ['confused', 'gossip', 'impatient'];
 
@@ -295,12 +298,12 @@ export class OutageCrowd {
   private took: Reaction | undefined;
   private readonly said = new Map<Neighbor, EmojiMood>();
 
-  /** `feel` has those in the simulation show a mood, and `show` puts a bubble over a neighbor. */
+  /** `feel` has those in the simulation show a mood or say it, and `show` puts a bubble over a neighbor. */
   constructor(
     private outage: Outage,
     private readonly feel: (
       at: LngLat,
-      ...how: [Feel['moods'], reach: number, cap: number]
+      ...how: [Feel['moods'], reach: number, cap: number, says: Feel['says']]
     ) => void,
     private readonly show: (bubble: Touch) => void,
   ) {
@@ -323,7 +326,7 @@ export class OutageCrowd {
     const how = back === undefined ? DISMAY : JOY;
     if (this.took !== how && now >= (back ?? since) + 1000 * how.after) {
       this.took = how;
-      this.feel(lamp, how.moods, how.reach, how.cap);
+      this.feel(lamp, how.moods, how.reach, how.cap, how.says);
     }
     if (!this.neighbors && back === undefined && now >= since + 1000 * DOORS.sought) {
       this.neighbors = neighborsOf(outage, tiles, minutes);
