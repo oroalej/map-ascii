@@ -491,6 +491,8 @@ describe('packBeams', () => {
     const out = new Uint8Array(big.cols * big.rows * 4);
     expect(packBeams(out, big, [car(2, true)])).toBe(0);
     expect(packBeams(out, big, [car(0.1)])).toBe(0);
+    // Nor from one whose engine has died.
+    expect(packBeams(out, big, [{ ...car(2), dim: true }])).toBe(0);
     expect(out.every((v) => v === 0)).toBe(true);
   });
 

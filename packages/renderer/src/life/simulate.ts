@@ -35,6 +35,7 @@ import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import { Branches, type FallenBranch } from './branches';
 import { RescueBoat, type RescueLook } from './rescue-boat';
+import { StalledCars } from './stalled';
 import { groundFor } from './branch-spots';
 import { LineRepair, type Boom } from './line-repair';
 import { WADE, type Flood } from './flood';
@@ -432,6 +433,8 @@ import {
   PUFF,
   PUFF_STRIDE,
   sample as hashSample,
+  exhaustKind,
+  spawnPuff,
 } from './exhaust';
 import { STAMP_MIN_CELLS } from './vehicles';
 import {
@@ -912,6 +915,8 @@ export type LifeEnv = {
   rain: number;
   /** The water in the low streets (life/flood.ts); absent while they are dry. */
   flood?: Flood;
+  /** How fast a car goes at most that has died in it, m/s (life/stalled.ts). */
+  stalled?: ReadonlyMap<Mover, number>;
   wind?: { dir: readonly [number, number]; strength: number };
 };
 
@@ -1326,6 +1331,16 @@ export class TileLife {
     (this.tapDash ??= new WeakMap()).set(m, clock + seconds);
     m.pause = 0;
     this.scenes.letGo(m);
+  }
+  /** A cloud out of a vehicle's tailpipe, if it is near enough to have one. */
+  cough(m: Mover, clock: number, aside: number) {
+    const sourceId = vehicleEffects(m)?.sourceId,
+      kind = exhaustKind(m.vehicle);
+    if (sourceId === undefined || !kind || !m.vehicle) return;
+    const pose = this.pose(m);
+    this.puffs.add(
+      spawnPuff(sourceId, m.vehicle, { kind, thick: true }, pose, pose, clock, PUFF.life[1], aside, clock, 1, this.perMeter, undefined), // prettier-ignore
+    );
   }
   /**
    * A driver told to move on ends their stop, or backs up a little and tries again where something
@@ -4011,6 +4026,8 @@ export class TileLife {
       b.length = Math.max(memberSize(w.figure).length, minimum);
       b.width = Math.max(memberSize(w.figure).width, minimum);
       b.kind = sent && !sent.inStreet ? BODY_KIND.fixed : BODY_KIND.human;
+      // Right at what they push they leave it room to go.
+      if (sent?.work === 'push') b.length = b.width = 0.6;
       const waiting = a.crossingWait?.waiting?.poses[i];
       if (waiting)
         Object.assign(b, waiting, {
@@ -8190,6 +8207,12 @@ export class TileLife {
             intentionalHold = true;
           if (this.narrows?.vehicleLimit(m, dt, limit, env?.diagnostics)) intentionalHold = true;
           turnsBack = !!this.wading?.halt(m, dt, limit) && !m.maneuver;
+          const stalled = env?.stalled?.get(m);
+          if (stalled !== undefined) {
+            limit.target = Math.min(limit.target, stalled * this.perMeter);
+            intentionalHold = true;
+            turnsBack = false;
+          }
 
           speeds[i] = limit.target;
           this.caps[i] = limit.cap;
@@ -8472,7 +8495,8 @@ export class TileLife {
               if (!r.inside && !table.canEnter(m, r.movement.key))
                 this.capJunction(i, r.movement, dt);
         }
-        if (pedestrianTarget && m.kind === 'vehicle') {
+        // Those who push it are all round it.
+        if (pedestrianTarget && m.kind === 'vehicle' && !env?.stalled?.has(m)) {
           const decision = pedestrianTarget(m, speeds[i]!);
           speeds[i] = decision.target;
           intentionalHold ||= decision.held;
@@ -10717,6 +10741,8 @@ export type VisibleAgent = {
   loading?: true;
   /** A line truck with its boom out. */
   boom?: Boom;
+  /** A vehicle whose engine is off, and so its headlights throw no light any more. */
+  dim?: true;
   /** What a storm broke off a tree, with `prop: 'branch'`. */
   branch?: FallenBranch;
   /** Who is in a rescue boat, with `vehicle: 'rescueboat'`. */
@@ -12029,6 +12055,32 @@ export class LifeWorld {
     out: (life, m) => life.visibleMover(m, this.lastLevels, this.lastCrowd),
     outings: this.outings,
   });
+  /** The cars that die in the water of a flooded street. */
+  private readonly stalled = new StalledCars({
+    tiles: () => this.tiles.values(),
+    free: (life, m) =>
+      this.owns(life, m) &&
+      life.visibleMover(m, this.lastLevels, this.lastCrowd) &&
+      !m.emergency &&
+      !m.service &&
+      !m.maneuver &&
+      !life.scenes.services.has(m) &&
+      !this.inspection?.held(m),
+    parked: (life) =>
+      life.parked.filter(
+        (p) =>
+          hasTurnSignals(p.vehicle) &&
+          p.vehicle !== 'tricycle' &&
+          this.owns(life, p) &&
+          !(p.slot && p.share! >= (this.lastLevels?.parking?.[p.slot] ?? Infinity)),
+      ),
+    alarm: (parked, seconds) => {
+      const from = this.emojiClock;
+      (this.alarms ??= new WeakMap()).set(parked, { from, until: from + seconds });
+    },
+    puff: (life, m, aside) => life.cough(m, this.clock, aside),
+    outings: this.outings,
+  });
   /** Whoever comes to a vendor the visitor asked to call. */
   private readonly buyers = new Buyers({
     ...this.onFoot,
@@ -12792,6 +12844,7 @@ export class LifeWorld {
     this.repair.clear();
     this.branches.clear();
     this.rescue.clear();
+    this.stalled.clear();
     this.service.clear();
     this.eventTaps?.clear();
     this.eventTaps = undefined;
@@ -14984,6 +15037,7 @@ export class LifeWorld {
     if (staring?.size) env.still = { has: (m) => this.still.has(m) || staring.has(m) };
     else if (this.still.size) env.still = this.still;
     if (this.petting.fond.size) env.fond = this.petting.fond;
+    if (this.stalled.paces.size) env.stalled = this.stalled.paces;
     const event = this.procession();
     const eventScene = event && this.scenes.get(event.id);
     const groundEvent = eventScene instanceof GroundProcessionScene;
@@ -15477,6 +15531,7 @@ export class LifeWorld {
     this.repair.step();
     this.branches.step(clamped, env, zoom, gustAt);
     this.rescue.step(clamped, env, zoom);
+    this.stalled.step(clamped, env, zoom, bounds);
     section('stepPeddlers');
     if (this.profiler)
       for (const [key, life] of this.tiles)
@@ -16347,11 +16402,12 @@ export class LifeWorld {
             hasTurnSignals(m.vehicle) &&
             VEHICLES[m.vehicle].length >= STAMP_MIN_CELLS * this.effectCellMeters;
           const effects = motor ? vehicleEffects(m) : undefined;
+          const stalled = this.stalled.lookOf(m);
           const lamps = motor
             ? visibleLamps(
                 m.vehicle,
                 effects?.brake,
-                life.scenes.held(m) || emergencyParked(m),
+                life.scenes.held(m) || emergencyParked(m) || !!stalled?.hazards,
                 m.routing,
                 inspection?.clock(m, this.clock) ?? this.clock,
               )
@@ -16379,6 +16435,8 @@ export class LifeWorld {
             if (wake !== undefined) agent.wake = wake;
           }
           if (lamps) agent.lamps = lamps;
+          if (stalled) agent.fieldLabel = stalled.label;
+          if (stalled?.dim) agent.dim = true;
           const speed = (m.v ?? m.speed) / perMeter;
           if (
             motor &&

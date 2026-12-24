@@ -56,6 +56,7 @@ import {
   type Mover,
   type Tray,
 } from './glide';
+import { hazardGlints } from './hazards';
 import { KITE_FORMS, kiteArt, kiteTail, stringMarks } from './kites';
 import { aboardMarks, hullOf, hullStamp, isSmall, RESCUE_COLORS, smallMarks } from './rescue-boat';
 import {
@@ -950,7 +951,7 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const waits = rest > WAITS;
     if (fishes !== undefined) [drawn, step] = ['fisher', fishes];
     else if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
-    else if (work === 'haul') drawn = child || aboard ? drawn : 'haul';
+    else if (work === 'haul' || work === 'push') drawn = child || aboard ? drawn : 'haul';
     else if (work) [drawn, step] = ['idle', WORK[work].pose];
     else if (pose === 'wave') {
       // Arms up and out by turns, each in their own time; a child is as small as can be told.
@@ -986,8 +987,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       : paintOf(paint);
     // A margin round each of a crew would wipe out the pit they stand in; and none is left out for
     // being close to another, or to the roller.
-    if (crew) flags |= Flag.bare;
-    const does = work && work !== 'haul' ? labor(work, who, x, y) : undefined;
+    // Who pushes something is right up against it.
+    if (crew || work === 'push') flags |= Flag.bare;
+    const does = work && work !== 'haul' && work !== 'push' ? labor(work, who, x, y) : undefined;
     figure(drawn, step, x, y, shirt, legs, 0, crown, worn, as, undefined, wears);
     does?.();
     aside = 0;
@@ -1050,12 +1052,12 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
       ? deepIn(frame.flooded(lng, lat), kind === 'vehicle' || speed !== undefined)
       : 0;
   /** What somebody at a place does to the water round them. */
-  const stir = (marks: readonly Ripple[], x: number, y: number) => {
+  const stir = (marks: readonly Ripple[], x: number, y: number, glows = false) => {
     stirred += marks.length;
     if (stirred > WADING.most) return;
     const before = flags;
     for (const { glyph, across, down, color } of marks)
-      mark(glyph, x + across * box[0], y + down * box[1], color);
+      mark(glyph, x + across * box[0], y + down * box[1], color, glows);
     flags = before;
   };
   /** The rings round the legs of whoever is drawn as the one instance `at`, if they show. */
@@ -1685,6 +1687,9 @@ function layOut(gl: GL, sheet: Sheet, targets: CellTargets, frame: DrawingFrame,
     const speed = agent.speed ?? (goes ? WADING.unknown : 0);
     const [ahead, right] = [[fx / box[0], fy / box[1]] as const, [rx / box[0], ry / box[1]] as const]; // prettier-ignore
     stir(wakeOf({ length, width, speed, deep, own, time }, ahead, right, size), x, y);
+    const { lamps } = agent;
+    if (lamps?.kind === 'hazard' && lamps.on)
+      stir(hazardGlints(VEHICLES[name], ahead, right, { size, night: frame.daylight < 0.5, time }), x, y, true); // prettier-ignore
     // No water gets into a boat.
     if (size > WADING.whole || at >= count || agent.rescue) return;
     // It takes the place of the vehicle's own characters, wherever those have been put.

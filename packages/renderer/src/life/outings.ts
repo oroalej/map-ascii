@@ -5,6 +5,7 @@
  */
 import { PEOPLE } from './config';
 import { FreeGround } from './free-ground';
+import { turnToward } from './gatherer-motion';
 import { bodiesOverlap, segmentBody, type Body, type Point } from './occupancy';
 import {
   anyone,
@@ -260,6 +261,33 @@ export class Outings {
     if (!trip || (how.state !== 'going' && how.state !== 'there')) return;
     if (trip.walk) this.turn(trip, 'home');
     else this.end(trip, 'over');
+  }
+
+  /**
+   * They are at their stop and have their hands on something that moves: `dt` seconds later they are
+   * on their way to this place, m, and to this heading.
+   */
+  follow(how: OutingState, to: Point & { hx: number; hy: number }, dt: number) {
+    const trip = this.trips.get(how);
+    if (!trip?.walk || how.state !== 'there' || how.held) return;
+    const { person } = trip.walk,
+      { perMeter } = trip.outing.life;
+    const far = dist(how, to),
+      share = Math.min(1, (1.2 * dt) / Math.max(1e-9, far));
+    // Whoever had no way to go hasn't turned to anything yet.
+    if (person.hx || person.hy) turnToward(person, to.hx, to.hy, OUTINGS.turn.one * dt);
+    else Object.assign(person, { hx: to.hx, hy: to.hy });
+    person.x += (to.x - how.x) * share * perMeter;
+    person.y += (to.y - how.y) * share * perMeter;
+    person.walked += far * share;
+    person.pace = ((far * share) / dt) * perMeter;
+    person.pause = far > 0.1 * dt ? 0 : 1;
+    this.tell(trip);
+  }
+  /** Gone at once: they have got into something. */
+  dismiss(how: OutingState) {
+    const trip = this.trips.get(how);
+    if (trip) this.end(trip, 'over');
   }
 
   /**
