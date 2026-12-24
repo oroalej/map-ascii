@@ -25,6 +25,7 @@ import { candleLamps } from './seasonal-candles';
 import { CandleFlare } from './candle-flare';
 import { glyphFragmentFor } from '../shaders/glyph';
 import { bloomExtractFragment } from '../bloom';
+import { BEACON_LIGHT } from '../power/mark';
 import { BRAKE_GLOW } from './lamps';
 
 it('flare uniforms and the candle pool share their five-bit seed without repacking pools', () => {
@@ -554,8 +555,10 @@ it('throws the light of a flashlight before whoever holds it, and none for the o
   expect([cell(12, 12)[0], cell(17, 12)[0]! > 0]).toEqual([0, true]);
   expect(cell(8, 10)[0]).toBe(0);
   // Paler than what vehicles throw, on the ground and in its halo.
-  expect([0, BRAKE_GLOW.seed]).not.toContain(TORCH_LIGHT.seed);
+  expect(
+    new Set([0, ...[BRAKE_GLOW, TORCH_LIGHT, BEACON_LIGHT].map(({ seed }) => seed)]).size,
+  ).toBe(4);
   const pale = `vec3(${TORCH_LIGHT.color.join(', ')})`;
-  expect(glyphFragmentFor()).toContain(`lampG == ${beam} ? ${pale} : LAMP`);
+  expect(glyphFragmentFor()).toContain(`lampG == ${beam} ? ${pale}`);
   expect(bloomExtractFragment).toContain(`g == ${beam} ? ${pale} : `);
 });
