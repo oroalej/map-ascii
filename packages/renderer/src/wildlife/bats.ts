@@ -13,6 +13,7 @@ import { LampState } from '../life/lights';
 import type { VisibleAgent } from '../life/simulate';
 import { ramp } from '../life/sky';
 import { between } from '../touch/ink';
+import { nearestOn, SharedTime, Wave, WAVE, type Spot, type Sweep } from './fliers';
 import { ROOST, roostsIn, smooth, type Roost, type RoostInView } from './roost-trees';
 import type { LngLat, Troop, Wild, WildScene } from './scene';
 
@@ -66,12 +67,8 @@ export const BATS = {
   come: 3,
   /** How close the cursor makes them swerve: characters, but at least and at most so many m. */
   shy: { characters: 4, m: [5, 12] },
-  /**
-   * One that moves shoos them: so many characters at least, within the last so many s. However soon
-   * it is gone again, they go on swerving, and are seen to flee, for so long, s. Of one that lies
-   * still they only keep clear.
-   */
-  shoo: { moves: 0.5, still: 1, swerves: 0.3, flees: 0.6 },
+  /** However soon it is gone again, those it shooed go on swerving for so long, s. */
+  shooed: 0.3,
   /** How fast they swerve, m/s. */
   swerve: 15,
 } as const;
@@ -81,8 +78,6 @@ export const HUNTER_LABEL = 'Bat hunting by a streetlight (simulated)';
 
 const TAU = 2 * Math.PI;
 const NOON = 12 * 60;
-/** A longer gap than this, s, is somewhere else in time: nobody watched, or the clock was set. */
-const AWAY = 5;
 /** So many places a burst has among all the numbers of the bats that ever leave a tree. */
 const PLACES = 16;
 /** How far ahead the way a bat faces is taken from, s. */
@@ -105,10 +100,6 @@ export function hunting(minutes: number, sunAltitude: number): number {
   return BATS.lateLamps * ramp(sunAltitude, -9, -12);
 }
 
-/** M east and north of a tree or a lamp. */
-type Spot = readonly [number, number];
-/** Which way the cursor went since the last frame. */
-type Sweep = { from: Spot; to: Spot };
 /** What a bat has of its own: how it flutters about, and how far it has swerved. */
 type Bat = {
   seed: number;
@@ -267,22 +258,14 @@ export class Bats implements Troop {
   private streams = new Map<number, Stream>();
   private crews = new Map<number, Crew>();
   private haunts: { of: readonly StreetFixture[]; all: Haunt[] } | undefined;
-  /** The shared time and Life's own in the last frame, and how far they are behind the first, s. */
-  private time = -Infinity;
-  private clock = 0;
-  private lag = 0;
+  private shared = new SharedTime();
+  private wave = new Wave();
   /** Whether the streetlights were on. */
   private lit: boolean | undefined;
   /** The share of the bats that show, for want of room among so many; 0 before the first. */
   private crowd = 0;
-  /** What a frame works with: seconds since the last, and how near the cursor makes them swerve, m. */
-  private dt = 0;
+  /** What a frame works with: how near the cursor makes them swerve, m. */
   private shy = 0;
-  /** Where the cursor was in the last frame and is in this one, and since when it hardly moved, s. */
-  private sweep: { from: LngLat; to: LngLat } | undefined;
-  private rest: { at: LngLat; since: number } | undefined;
-  private shoos = false;
-  private poked: LngLat | undefined;
   private added: VisibleAgent[] = [];
   private here = placeOf();
   private next = placeOf();
@@ -294,13 +277,13 @@ export class Bats implements Troop {
     const dusk = minutes >= NOON && sunAltitude < first + 1 && sunAltitude > last - 1;
     if (zoom < BATS.zoom[0] || !(dusk || lit || this.crews.size)) {
       if (this.streams.size || this.crews.size) this.clear();
-      this.poked = undefined;
+      this.wave.clear();
       this.lit = lit;
       return NONE;
     }
-    const before = this.time;
-    const time = this.tick(scene);
-    this.track(scene, time, this.time - before < 0.5);
+    if (!this.shared.tick(scene)) this.clear();
+    const time = this.shared.now;
+    this.wave.look(scene, time);
     const { characters, m } = BATS.shy;
     this.shy = Math.min(m[1], Math.max(m[0], characters * scene.wide));
     this.added = [];
@@ -309,41 +292,6 @@ export class Bats implements Troop {
     this.hunt(scene, time);
     this.lit = lit;
     return this.added.length ? { added: this.added, fastest: BATS.speed[1] } : NONE;
-  }
-
-  /**
-   * The shared time, but it stands still with everybody else while Life is held. Afterwards they fly a
-   * little faster until they have caught up.
-   */
-  private tick({ time, clock }: WildScene): number {
-    const [past, lived] = [time - this.time, clock - this.clock];
-    [this.time, this.clock] = [time, clock];
-    if (past < 0 || past > AWAY) {
-      this.clear();
-      this.lag = this.dt = 0;
-      return time;
-    }
-    if (lived > 0) this.lag -= Math.min(this.lag, 0.25 * past);
-    else this.lag += past;
-    this.dt = lived > 0 ? Math.min(past, 0.1) : 0;
-    return time - this.lag;
-  }
-
-  /** Looks where the cursor went, `on` from the last frame, or where the visitor clicked. */
-  private track({ cursor, wide }: WildScene, time: number, on: boolean) {
-    const { poked, sweep, rest } = this;
-    const { moves, still } = BATS.shoo;
-    const at = poked ?? cursor;
-    this.poked = undefined;
-    this.sweep = at && { from: (on && !poked && sweep?.to) || at, to: at };
-    const off = at && rest ? Math.hypot(...localMetricProjection([...rest.at]).to(at)) : Infinity;
-    if (!at) this.rest = undefined;
-    else if (poked || off > moves * wide) this.rest = { at, since: time };
-    this.shoos = !!this.rest && time - this.rest.since < still;
-  }
-  private sweepBy(to: (at: LngLat) => [number, number]): Sweep | undefined {
-    const { sweep } = this;
-    return sweep && { from: to(sweep.from), to: to(sweep.to) };
   }
 
   /** The streams from the trees. */
@@ -365,7 +313,7 @@ export class Bats implements Troop {
       if (!shut) trees += lng > west && lng < east && lat > south && lat < north ? 1 : 0.4;
     }
     const aim = Math.min(1, (0.92 * BATS.most) / BATS.stream / Math.max(1, trees));
-    const step = BATS.thin * this.dt;
+    const step = BATS.thin * this.shared.dt;
     this.crowd = this.crowd ? this.crowd + Math.min(step, Math.max(-step, aim - this.crowd)) : aim;
     for (const seed of streams.keys())
       if (!roosts.some(({ roost }) => roost.seed === seed)) streams.delete(seed);
@@ -375,7 +323,7 @@ export class Bats implements Troop {
       if (!stream) streams.set(roost.seed, (stream = new Map<number, Flier | undefined>()));
       this.leave(roost, stream, time, shut ? 0 : share);
       const flat = localMetricProjection(roost.at);
-      const sweep = this.sweepBy(flat.to);
+      const sweep = this.wave.over(flat.to);
       const [across, up] = roost.spans;
       const fits = Math.max(across / wide, up / tall) / BATS.room;
       const shown = near * Math.min(this.crowd, fits / BATS.stream);
@@ -435,7 +383,8 @@ export class Bats implements Troop {
   /** Those by the lamps. */
   private hunt(scene: WildScene, time: number) {
     const { fixtures, bounds, lit, rain, minutes, sunAltitude } = scene;
-    const { crews, dt, here, next } = this;
+    const { crews, here, next } = this;
+    const { dt } = this.shared;
     if (!lit && !crews.size) return;
     if (this.haunts?.of !== fixtures) this.haunts = { of: fixtures, all: hauntsOf(fixtures) };
     const out = lit && rain <= BATS.rain && scene.zoom >= BATS.lampZoom;
@@ -470,7 +419,7 @@ export class Bats implements Troop {
         for (const bat of bats) bat.here = there && this.lit !== false ? 1 : -bat.waits;
       crew.there = there;
       const flat = localMetricProjection(at);
-      const sweep = this.sweepBy(flat.to);
+      const sweep = this.wave.over(flat.to);
       for (const bat of bats) {
         bat.here = there
           ? Math.min(1 + 0.3 * bat.waits, bat.here + dt / BATS.come)
@@ -497,18 +446,12 @@ export class Bats implements Troop {
    */
   private nearBy(bat: Bat, sweep: Sweep | undefined, time: number): Spot | undefined {
     const { here, shy } = this;
-    if (sweep) {
-      const { from, to } = sweep;
-      const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-      const on = ((here.x - from[0]) * dx + (here.y - from[1]) * dy) / (dx * dx + dy * dy || 1);
-      const share = Math.min(1, Math.max(0, on));
-      const spot = [from[0] + dx * share, from[1] + dy * share] as const;
-      if (Math.hypot(here.x - spot[0], here.y - spot[1]) < shy) {
-        if (this.shoos) [bat.shooed, bat.from] = [time, spot];
-        return spot;
-      }
+    const spot = sweep && nearestOn(sweep, [here.x, here.y]);
+    if (spot && Math.hypot(here.x - spot[0], here.y - spot[1]) < shy) {
+      if (this.wave.shoos) [bat.shooed, bat.from] = [time, spot];
+      return spot;
     }
-    return time - bat.shooed < BATS.shoo.swerves ? bat.from : undefined;
+    return time - bat.shooed < BATS.shooed ? bat.from : undefined;
   }
   /**
    * Has a bat that is `here` fly round the cursor, on the side that is away from it: the more to its
@@ -534,7 +477,7 @@ export class Bats implements Troop {
   }
   /** Has a bat go so far off its way, m east and north, or back on it: it takes a moment to do either. */
   private shove({ push }: Bat, x: number, y: number) {
-    const { dt } = this;
+    const { dt } = this.shared;
     const soon = 1 - Math.exp(-(x || y ? 8 : 3) * dt);
     const [dx, dy] = [(x - push[0]) * soon, (y - push[1]) * soon];
     const most = Math.min(1, (BATS.swerve * dt) / (Math.hypot(dx, dy) || 1));
@@ -549,7 +492,7 @@ export class Bats implements Troop {
     [west, south, east, north]: WildScene['bounds'],
     label: string,
   ): boolean {
-    const { here, next } = this;
+    const { here, next, shared } = this;
     const x = here.x + bat.push[0],
       y = here.y + bat.push[1];
     const at = from([x, y]);
@@ -557,7 +500,7 @@ export class Bats implements Troop {
     if (lng < west || lng > east || lat < south || lat > north) return false;
     const [dx, dy] = [next.x - here.x, next.y - here.y];
     const long = Math.hypot(dx, dy) || 1;
-    const flap = Math.floor(this.time * 10 + (bat.seed & 63) / 64) & 1;
+    const flap = Math.floor(shared.now * 10 + (bat.seed & 63) / 64) & 1;
     this.added.push({
       kind: 'bird',
       lng,
@@ -567,7 +510,7 @@ export class Bats implements Troop {
       bird: {
         species: 'bat',
         pose: flap ? BirdPose.raised : BirdPose.spread,
-        ...(this.time - this.lag - bat.shooed < BATS.shoo.flees && { flees: true }),
+        ...(shared.now - bat.shooed < WAVE.flees && { flees: true }),
       },
       drawSeed: bat.drawSeed,
       fieldLabel: label,
@@ -575,12 +518,11 @@ export class Bats implements Troop {
     return true;
   }
 
-  /** The visitor clicked there: it shoos them like a hand that comes by. */
   poke(at: LngLat) {
-    this.poked = at;
+    this.wave.poke(at);
   }
   clear() {
-    this.sweep = this.rest = this.poked = undefined;
+    this.wave.clear();
     this.roosts = [];
     this.crowd = 0;
     this.streams.clear();

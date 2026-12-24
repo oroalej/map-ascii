@@ -18,13 +18,13 @@ import { FixturePart } from '../../life/fixtures';
 import { GUST, gustGlsl } from '../../life/gusts';
 import { LampState } from '../../life/lights';
 import { patchGlsl } from '../../life/patches';
-import { SKY, skyNoiseGlsl } from '../../life/sky';
+import { skyNoiseGlsl } from '../../life/sky';
 import { DRIES, strawGlsl } from '../../life/year';
 import { CellState } from '../../picking';
 import { cutGlsl } from '../../power/mark';
 import { HEDGE } from '../../raster/tile-marks';
 import { drawingGlsl, letter } from '../drawings';
-import { ambientGlsl } from '../glyph';
+import { ambientGlsl, closedSkyGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
 import { BUSH, Grow, treePlaceGlsl } from '../trees';
 
@@ -123,8 +123,6 @@ uniform int u_low[${WILD.length + TENDED.length}];              // the stamps of
 uniform vec4 u_sway[${NAMES.length + 1}];             // how each kind gives way to the wind, and what grows low
 uniform vec3 u_shaken[${SHAKEN}];             // where the visitor shakes a tree, canvas px, and how far it leans now, -1 to 1
 uniform float u_cloudCover;
-uniform uint u_cloudSeed;
-uniform vec2 u_cloudOffset;
 flat out vec2 v_trunk;                 // the character it stands in; where a row starts, canvas px
 flat out vec3 v_tree;                  // its radius, canvas px; height, m; how much of it is in flower, or, below 0, of its sunny side
 flat out vec3 v_year;                  // its leaves that are on, those that have turned, and its petals on the ground
@@ -138,6 +136,7 @@ flat out vec3 v_mid;
 flat out vec3 v_lit;
 flat out vec3 v_bloom;
 float cloudShade = 1.0;
+${closedSkyGlsl}
 ${skyNoiseGlsl}
 ${strawGlsl}
 ${patchGlsl}
@@ -226,10 +225,8 @@ void main() {
   // Yellow-green in the sun and blue-green in the shade; some trees olive, some fresh, some dark.
   vec2 looks = u_hues[kind];
   float hue = clamp(looks.x + 0.7 * dice.w - 0.28, 0.0, 1.0), full = 0.82 + 0.3 * dice.x;
-  // A tree is in a cloud's shadow as a whole: its large shapes will do.
-  vec2 ground = u_meterOrigin + (trunk + u_shift) / u_cell * u_meterStep;
-  float clouds = skyNoise(ground - u_cloudOffset, ${SKY.coarseCells}, u_cloudSeed ^ ${SKY.coarsePurpose}u) * ${SKY.coarseWeight} + ${SKY.fineWeight / 2};
-  cloudShade = 1.0 - ${SKY.shadow} * u_daylight * smoothstep(1.0 - u_cloudCover, 1.0 - u_cloudCover + ${SKY.softness}, clouds);
+  // Under a closed sky it is dimmer; a cloud's own shadow comes over it later (clouds.ts).
+  cloudShade = closedSky();
   vec3 day = daylit(vec3(0.7)) / 0.7;
   v_lit = mix(vec3(0.94, 0.95, 0.42), vec3(0.66, 0.95, 0.56), hue) * (0.5 + 0.5 * full) * day;
   v_mid = mix(vec3(0.5, 0.74, 0.2), vec3(0.24, 0.72, 0.42), hue) * full * day;
@@ -263,7 +260,7 @@ void main() {
   // The air at each corner, so that a gust runs through a crown as it does through a park; and as it
   // was there a moment ago, when it was farther upwind.
   vec2 stands = heart * u_box - u_offset;
-  ground = u_meterOrigin + (at * u_box - u_offset + u_shift) / u_cell * u_meterStep;
+  vec2 ground = u_meterOrigin + (at * u_box - u_offset + u_shift) / u_cell * u_meterStep;
   vec2 press = pressAt(stands, ground);
   vec2 late = u_wind > 0.0 ? u_wind * gustOver(ground + u_windDir * u_wind * ${float(GUST.speed * 0.8)}) * u_windDir : vec2(0.0);
   vec2 lean = give * (sway.y > 0.0 ? mix(press, late, sway.y) : press + sway.y * late) * (1.0 + sway.z * sin(u_time * 4.0 + dice.x * 40.0));

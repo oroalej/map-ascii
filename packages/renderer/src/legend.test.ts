@@ -589,6 +589,17 @@ describe('legendEntries life', () => {
     expect(of(true)).toBeUndefined();
   });
 
+  it("lists the clouds' shadows while one is in view, also from afar", () => {
+    const of = (zoom: number, ...seen: Seen[]) =>
+      legendEntries('dark', zoom, ['road_mid'], { life: false, inView: looking(...seen) }).find(
+        ({ id }) => id === 'info:clouds',
+      );
+    for (const zoom of [16, 19])
+      expect(of(zoom, 'clouds')).toMatchObject({ label: 'Cloud shadows (simulated)' });
+    expect(legendGroup(of(19, 'clouds')!)).toBe('Simulated');
+    expect(of(19)).toBeUndefined();
+  });
+
   it('keeps whoever is in focus while they are off the screen', () => {
     const ids = (focused: LegendEntryId | null) =>
       legendEntries('dark', 19, [], { life: true, inView: looking('people'), focused }).map(
