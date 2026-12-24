@@ -61,14 +61,22 @@ export function wayOf(route: StreetRoute): Way {
   return way;
 }
 
-/** Where the images of a procession are at a point of it, the first one first. */
-export function imagesOf(route: StreetRoute, progress: number): OnWay[] {
+/** An image on its way; or how much farther it would have got, m, had it not come to its church. */
+export type Carried = OnWay & { past: number };
+/** How far apart those stand that have been set down there, m. */
+const ASIDE = 9;
+/** Where the images of a procession are at a point of it, the first one first; those that arrived wait. */
+export function imagesOf(route: StreetRoute, progress: number): Carried[] {
   const layout = formationLayout(route);
   const way = wayOf(route);
   const front = layout.head(progress);
-  return layout.actors.flatMap(({ glyph, back }) => {
+  const all = layout.actors.filter(({ glyph }) => glyph === ProcessionGlyph.andas);
+  return all.flatMap(({ back }, n) => {
     const s = front - back;
-    return glyph === ProcessionGlyph.andas && s >= 0 && s <= way.length ? [way.after(s)] : [];
+    if (s < 0) return [];
+    const past = Math.max(0, s - way.length);
+    const aside = past ? (n - (all.length - 1) / 2) * ASIDE : 0;
+    return [{ ...way.after(Math.min(s, way.length), aside), past }];
   });
 }
 

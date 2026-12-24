@@ -427,7 +427,7 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
             : mix(shirt, 0, size < 4 ? 0.36 * (1 - shade) : 0.2 * (1 - shade) + 0.08 * (1 - sway));
       }
       // After dark what is lit stands out from those who hold it.
-      if (lit && !(rule & On.lit)) ink = mix(ink, 0, 0.3 * lit * (1 - flame));
+      if (lit && !(rule & On.lit)) ink = mix(ink, 0, 0.18 * lit * (1 - flame));
       const m = i * 4;
       marks[m] = ink >> 16;
       marks[m + 1] = (ink >> 8) & 255;

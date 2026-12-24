@@ -42,8 +42,11 @@ const PLAYERS: Dressed = {
   caps: [0x6f8fe0, 0x5f7fd0],
   holds: { glyphs: 'oODo', ink: 0xffcf4a, share: 0.42 },
 };
-/** From how far off its church, m, an image is greeted with bells; and in what share of a Mass at first. */
-const BELLS = { from: 340, all: 160, opens: 0.03 } as const;
+/**
+ * From how far off its church, m, an image is greeted with bells, and for how long after it came, as
+ * many m as it would have walked since; and in what share of a Mass at first.
+ */
+const BELLS = { from: 340, all: 160, rings: 60, opens: 0.03 } as const;
 /** From how dark on candles are lit. */
 const DUSK = 0.4;
 /** The share of a crowd that has a candle, once it is dark. */
@@ -57,6 +60,9 @@ const passing = (time: number, n: number) => {
 /** Whether all of a Mass wave now. */
 const allWave = (progress: number) =>
   during(progress, MASS.peace) || during(progress, MASS.farewell);
+
+/** Once it has been set down at its church. */
+const STILL = { along: 0, aside: 0, turned: 0 } as const;
 
 type Set = { at: LngLat; from: number; does: Wave['does']; speed: number; reach: number; lasts: number }; // prettier-ignore
 
@@ -117,16 +123,14 @@ export function street(): Festivity {
     block(stage, place, [-long, long], [-half, half], PLAYERS, Math.sin(stage.time * 2.5) * 0.6);
   };
   const drawImages = (stage: Stage, route: StreetRoute, progress: number, night: number) => {
-    const images = imagesOf(route, progress);
-    const last = formationLayout(route).actors.filter(isImage).length - 1;
-    return images.map(({ at, angle }, n) => {
-      const { along, aside, turned } = shoved(stage.time, n);
+    const last = lastOf(route);
+    return imagesOf(route, progress).map(({ at, angle, past }, n) => {
+      const { along, aside, turned } = past ? STILL : shoved(stage.time, n);
       const [x0, y0] = stage.spot([...at]);
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
       const [x, y] = [x0 + cos * along - sin * aside, y0 + sin * along + cos * aside];
       shine(stage, x, y, night);
-      // The one most have come for is the last of them.
-      image(stage, n + images0(images, route) === last ? 'statue' : 'cloth', x, y, angle + turned);
+      image(stage, n === last ? 'statue' : 'cloth', x, y, angle + turned, !past);
       return { x, y };
     });
   };
@@ -168,7 +172,7 @@ export function street(): Festivity {
         seen.push('street-kerchiefs');
       if (route.kind === 'procession') {
         const way = wayOf(route);
-        const near = imagesOf(route, progress).map(({ s }) => s);
+        const near = imagesOf(route, progress).flatMap(({ s, past }) => (past ? [] : [s]));
         petalsAlong(stage, way, near);
         if (sights.some(({ x, y }) => stage.sees(x, y, 20)) && stage.wide < 2)
           seen.push('street-petals');
@@ -237,11 +241,12 @@ export function street(): Festivity {
       const { which: id, from } = passing(time, 0);
       const [lng, lat] = last.at;
       heard.push({ of: 'street-kerchiefs', lng, lat, id, age: time - from });
-      // The church they are bound for rings as soon as it can see them.
+      // The church they are bound for rings as soon as it can see them, until all are there.
       const { length, after } = wayOf(route);
       const level = ease(BELLS.from, BELLS.all, length - last.s);
       const [east, north] = after(length).at;
-      if (level > 0) heard.push({ of: 'street-peal', lng: east, lat: north, level });
+      if (level > 0 && last.past < BELLS.rings)
+        heard.push({ of: 'street-peal', lng: east, lat: north, level });
       return heard;
     },
     seen: () => seen,
@@ -252,15 +257,14 @@ export function street(): Festivity {
   };
 }
 
-/** Where the band behind the last image is, if it is on the way. */
+/** Which of the images is the last one: the one most have come for. */
+const lastOf = (route: StreetRoute) => formationLayout(route).actors.filter(isImage).length - 1;
+/** Where the band behind that is, if it is on the way. */
 const bandOf = (route: StreetRoute, progress: number): OnWay | undefined => {
-  const last = imagesOf(route, progress).at(-1);
+  const last = imagesOf(route, progress)[lastOf(route)];
   const s = last ? last.s - (BAND.from + BAND.to) / 2 : 0;
   return s > 0 ? wayOf(route).after(s) : undefined;
 };
 const isImage = ({ glyph }: { glyph?: string | undefined }) => glyph === ProcessionGlyph.andas;
-/** How many of the images have arrived already. */
-const images0 = (now: readonly unknown[], route: StreetRoute) =>
-  formationLayout(route).actors.filter(isImage).length - now.length;
 /** How much of the ground a character covers at a zoom, m, near enough. */
 const metersOf = ({ zoom }: FestiveFrame) => (7 * 78_000) / 2 ** zoom;

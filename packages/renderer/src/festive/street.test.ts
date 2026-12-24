@@ -187,3 +187,13 @@ it('keeps those on the banks of a river out of the water', () => {
   expect(filled(lines, [2, 33, 98, 35])).toBeGreaterThan(0.75);
   expect(filled(lines, [0, 0, 100, 32])).toBe(0);
 });
+
+it('sets the images down at their church, where they wait for the Mass', () => {
+  const images = imagesOf(procession, 1);
+  expect(images).toHaveLength(2);
+  for (const { at, past } of images) {
+    expect(at[0]).toBeCloseTo(place(400, 50)[0], 6);
+    expect(past).toBeGreaterThan(0);
+  }
+  expect(Math.abs(images[0]!.at[1] - images[1]!.at[1]) * 111_320).toBeCloseTo(9, 0);
+});
