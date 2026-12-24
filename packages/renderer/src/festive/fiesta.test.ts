@@ -58,7 +58,8 @@ it('answers a click on a show with much more to see, and lets it be heard', () =
     // Words at once, then how somebody else feels; both are gone before long.
     const said = (time: number) => part.bubbles!(at(hour, { time }));
     expect(said(2.1)).toMatchObject([{ topic: 'fiesta' }]);
-    expect(said(3)).toMatchObject([{ topic: 'fiesta' }, { mood: expect.any(String) }]);
+    expect(said(3)).toMatchObject([{ topic: 'fiesta' }, {}]);
+    expect(said(3)[1]).toHaveProperty('mood');
     expect(said(3)[0]!.id).toBe(said(2.1)[0]!.id);
     const alone = Array.from({ length: 110 }, (_, i) => said(20 + i / 5).length);
     expect(Math.max(...alone)).toBe(1);

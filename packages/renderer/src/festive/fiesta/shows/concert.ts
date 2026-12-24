@@ -16,6 +16,8 @@ import { along, beside, confetti, type Shows } from './kit';
 const HALF = 9,
   DEEP = 4.2;
 const BEAMS: readonly Ink[] = [0xff5ab0, 0x50a0ff, 0xffc850, 0x40e0c0, 0xb878ff];
+/** From one spot of light in a beam to the next, m: lights are most of what this costs to draw. */
+const LAMPLIT = 7.5;
 /** How long the lights in everybody's hands are up after a click, s, and how many there are. */
 const UP = 9,
   LIGHTS = 130;
@@ -96,15 +98,15 @@ export const concert: Shows = (stage, show, { frame: { time, night, wind }, sinc
   const dark = 0.25 + 0.75 * night;
   const up = ease(0, 0.6, since) * (1 - ease(UP - 2, UP, since));
   for (const act of acts) crowd(stage, act, time, 7);
-  stage.glow(...at(far * 0.35, 0), far * 0.7, 0xffc890, 0.34 * dark);
+  stage.glow(...at(far * 0.35, 0), far * 0.55, 0xffc890, 0.4 * dark);
   BEAMS.forEach((ink, i) => {
     const from = ((i - 2) / 2) * HALF * 0.8;
     const turn = 0.62 * Math.sin(time * (0.42 + 0.07 * i) + i * 1.9);
     const [ahead, aside] = [Math.cos(turn), Math.sin(turn)];
     const light = mix(ink, 0xffffff, 0.6 * up);
-    for (let out = 5; out < far; out += 5) {
+    for (let out = 5; out < far; out += LAMPLIT) {
       const [x, y] = at(out * ahead, from + out * aside);
-      stage.glow(x, y, 2.6 + out * 0.14, light, 1.15 * dark * (1 - (0.45 * out) / far));
+      stage.glow(x, y, 2.6 + out * 0.14, light, 1.7 * dark * (1 - (0.45 * out) / far));
     }
   });
   if (stage.wide < 5) {
@@ -153,7 +155,7 @@ function sells(stage: Stage, { at, angle }: Stall, n: number, night: number) {
   if (!stage.sees(x, y, 8)) return;
   const on = night > 0.3 ? On.lit : 0;
   const ink = AWNINGS[n % AWNINGS.length]!;
-  if (night > 0.05) stage.glow(x, y, 7, 0xffc070, 0.8 * night);
+  if (night > 0.05) stage.glow(x, y, 5, 0xffc070, 0.95 * night);
   const place = { x, y, cos: Math.cos(angle), sin: Math.sin(angle) };
   fill(stage, place, [Math.max(2, stage.wide / 2), Math.max(1.3, stage.tall / 2)], (u) =>
     Math.floor((u + 8) / Math.max(1, stage.wide)) & 1 ? ['#', ink, on] : [':', RIDES.cream, on],

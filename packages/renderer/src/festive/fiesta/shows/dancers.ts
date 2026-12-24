@@ -75,7 +75,7 @@ function dancer(stage: Stage, x: number, y: number, own: number, ink: Ink, open:
     const many = wide < 2.2 ? 12 : 6;
     for (let i = 0; i < many; i++) {
       const a = (i / many) * 2 * PI + stage.time * 3;
-      stage.mark(x + cos(a) * reach, y + sin(a) * reach, i & 1 ? 'o' : '*', mix(ink, 0xffffff, 0.25 + 0.3 * open)); // prettier-ignore
+      stage.mark(x + cos(a) * reach, y + sin(a) * reach, i & 1 ? 'o' : '*', mix(ink, 0xffffff, 0.25 + 0.3 * open), On.lit); // prettier-ignore
     }
   }
   const [col, row] = [floor(x / wide), floor(y / tall)];
@@ -83,14 +83,14 @@ function dancer(stage: Stage, x: number, y: number, own: number, ink: Ink, open:
   if (wide < 0.9)
     return CLOSE[step % 3]!.forEach((glyphs, down) =>
       [...glyphs].forEach((glyph, over) => {
-        if (glyph !== ' ') stage.set(col + over - 2, row + down - 1, glyph, glyph === '@' ? CROWN : glyph === '#' ? ink : pale); // prettier-ignore
+        if (glyph !== ' ') stage.set(col + over - 2, row + down - 1, glyph, glyph === '@' ? CROWN : glyph === '#' ? ink : pale, On.lit); // prettier-ignore
       }),
     );
   if (wide < 1.4)
     return [...FAR[step & 3]!].forEach((glyph, over) =>
-      stage.set(col + over - 1, row, glyph, glyph === '@' ? CROWN : ink),
+      stage.set(col + over - 1, row, glyph, glyph === '@' ? CROWN : ink, On.lit),
     );
-  stage.set(col, row, step & 1 ? '@' : '0', step & 1 ? pale : ink);
+  stage.set(col, row, step & 1 ? '@' : '0', step & 1 ? pale : ink, On.lit);
 }
 
 export const dancers: Shows = (stage, show, { frame: { time, night, wind }, since, at }) => {
