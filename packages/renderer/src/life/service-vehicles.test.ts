@@ -205,8 +205,9 @@ describe('the traffic', () => {
     for (const car of cars) expect(car.v).toBeLessThan(0.05 * perMeter);
     const back = t.where(run)!.x - VEHICLES.garbagetruck.length / 2;
     const nose = cars.map((car) => car.x / perMeter + VEHICLES.car.length / 2);
-    expect(back - nose[0]!).toBeGreaterThan(1);
-    expect(back - nose[0]!).toBeLessThan(6);
+    // With room for the crew behind it.
+    expect(back - nose[0]!).toBeGreaterThan(4.4);
+    expect(back - nose[0]!).toBeLessThan(7);
     expect(nose[1]).toBeLessThan(nose[0]! - VEHICLES.car.length);
     t.until(() => cars.every((car) => car.x / perMeter > 420), 60);
     expect(cars.every((car) => car.x / perMeter > 420)).toBe(true);

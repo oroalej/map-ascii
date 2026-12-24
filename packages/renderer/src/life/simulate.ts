@@ -652,6 +652,8 @@ const ACTOR_REACH_M = LONGEST_ROAD_VEHICLE_M + 20;
 const legOf = (m: Mover) => m.dir * (2 * m.from + m.dir);
 /** Sent out by the city, so it is never left behind for want of room among the ordinary traffic. */
 const onDuty = (m: Mover) => !!(m.emergency || m.service);
+/** How much more room whoever comes behind it leaves a garbage truck, for its crew, m. */
+const crewRoom = ({ vehicle }: Mover) => (vehicle === 'garbagetruck' ? 3 : 0);
 
 /**
  * The lane `x` metres from a vertex (negative before it) where it moves `delta` metres over along a
@@ -6672,7 +6674,8 @@ export class TileLife {
       (leader.dir * this.along[leader.from]! + leader.d - m.dir * this.along[m.from]! - m.d) /
         this.perMeter -
       (VEHICLES[m.vehicle!].length + VEHICLES[leader.vehicle!].length) / 2 -
-      FOLLOW.minGap
+      FOLLOW.minGap -
+      crewRoom(leader)
     );
   }
 
@@ -7386,6 +7389,7 @@ export class TileLife {
         (leader.terrainWait ?? 0) > 0
       )
         gap -= ROAD_AVOID.room;
+      gap -= crewRoom(leader);
       const room = Math.max(0, gap - FOLLOW.minGap) * pm;
       if (room < 0.5 * pm) diagnostics?.following(m, leader);
       const wetRoad = this.scenes.raining && m.kind === 'vehicle' && !!m.vehicle;
