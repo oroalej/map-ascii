@@ -465,11 +465,14 @@ function* visits(
       turn = days[slot];
     if (!turn) continue;
     const list = sections[turn.list]!,
-      visits = made[turn.list]!;
+      visits = made[turn.list]!,
+      round = (day - slot) / REPAIR_SITES.round;
+    // With a single place to go to they come every other time: a month later the asphalt is new.
+    if (round % 2 && list.every((section) => section === list[0])) continue;
     // The next one each time, and on to the first after the last. If a round of them came out at
     // the same place again they leave one out, so that a month later they are further on.
     const each = visits % list.length ? visits : visits + 1;
-    const section = list[(((day - slot) / REPAIR_SITES.round) * each + turn.nth) % list.length];
+    const section = list[(round * each + turn.nth) % list.length];
     if (section) yield { day, section };
   }
 }

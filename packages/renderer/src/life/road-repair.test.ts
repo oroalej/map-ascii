@@ -2,11 +2,17 @@ import type { ProcessionRoute } from '@atlas/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import type { LifeViewContext } from './births';
-import { LifeWorld, type TileLife, type VisibleAgent } from './simulate';
+import { LifeWorld, type Mover, type TileLife, type VisibleAgent } from './simulate';
 import { REPAIR, REPAIR_LABELS, RoadRepair, repairAt } from './road-repair';
 import { narrowOf, REPAIR_SITES, repairSite, type RepairSite } from './road-repair-sites';
 import type { LngLatBounds } from './procession';
-import { driver, streetGeometry, streetWorld, trafficThrough } from './testing/narrow-street';
+import {
+  driver,
+  placeOf,
+  streetGeometry,
+  streetWorld,
+  trafficThrough,
+} from './testing/narrow-street';
 import { JUNCTION_X, TILE, town, worldOf } from './testing/road-repair';
 
 const DAY = 20_811;
@@ -45,7 +51,7 @@ function crewAt(hour = AT.dig, { past = false, rain = 0 } = {}) {
   step(8);
   return { repair, life, tiles, narrows, step, show, everywhere, site, narrow };
 }
-const at = ([x, y]: [number, number]) => tileToLngLat(TILE, { x, y });
+const at = ([x, y]: [number, number], { tile } = { tile: TILE }) => tileToLngLat(tile, { x, y });
 const things = (agents: VisibleAgent[]) => agents.map(({ works }) => works?.kind ?? 'other');
 const count = (agents: VisibleAgent[], kind: string) =>
   things(agents).filter((k) => k === kind).length;
@@ -460,6 +466,53 @@ describe('on a day months ahead', () => {
       step(2, months * 30);
       expect(closed()).toBe(siteOn(life, DAY + months * 30).id);
     }
+  });
+
+  it('comes and goes with the months in view of everyone, and nobody hops aside for it', () => {
+    const { world, life } = streetWorld(streetGeometry({ more: (b) => b.peddlerStreet(7) }));
+    const today = [DAY, DAY + 1].find((day) => repairSite(life, day, 1, { routes: [] }))!;
+    world.setWorks({ repairs: config });
+    const [west, north, east, south] = [...at([0, 0], life), ...at([4096, 4096], life)] as LngLatBounds; // prettier-ignore
+    world.updateView({ bounds: [west, south, east, north], spawnMarginM: 0 });
+    // As seldom as on the slowest devices.
+    const dt = 0.1;
+    const kinds = ['car', 'jeepney', 'tricycle', 'truck'] as const;
+    const last = new Map<Mover, number>();
+    let [now, ahead, born, aside] = [0, 0, 0, 0];
+    const step = () => {
+      now += dt;
+      const dir = born % 2 ? 1 : -1;
+      const room = life.movers.every((m) => m.dir !== dir || dir * placeOf(life, m).x > -125);
+      if (born <= now / 3 && room)
+        life.movers.push(driver(life, kinds[(born++ >> 1) % 4]!, -dir * 150, dir));
+      const weather = { today, ...(ahead && { ahead }), minutes: AT.dig * 60, rain: 0 };
+      world.step(dt, undefined, 18, undefined, undefined, weather);
+      for (const m of [...life.movers]) {
+        const { x, y } = placeOf(life, m);
+        if (m.dir * x > 150) life.movers.splice(life.movers.indexOf(m), 1);
+        aside = Math.max(aside, Math.abs(y - (last.get(m) ?? y)));
+        last.set(m, y);
+      }
+    };
+    const placed = () => [...world.narrows.all()].some(({ id }) => world.narrows.get(id)?.placed);
+    const rounds = () => life.movers.some((m) => m.dir * placeOf(life, m).y < 0);
+    for (let i = 0; i < 400; i++) step();
+    for (const month of [1, 0, 1, 0, 1]) {
+      expect(placed()).toBe(true);
+      // Someone is just going round it.
+      for (let i = 0; i < 900 && !rounds(); i++) step();
+      expect(rounds()).toBe(true);
+      for (let i = 1; i <= 16; i++) {
+        ahead = Math.round(30 * (month ? i / 16 : 1 - i / 16));
+        step();
+      }
+      expect(placed()).toBe(false);
+      // Its cones stand before anyone has driven far.
+      for (let i = 0; i < 8; i++) step();
+      expect(placed()).toBe(true);
+      for (let i = 0; i < 100; i++) step();
+    }
+    expect(aside).toBeLessThan(0.5);
   });
 
   it.each([

@@ -270,6 +270,27 @@ describe('how a crew works its way along a street', () => {
     expect(new Set(places(alone).map(({ y }) => y))).toEqual(new Set([800]));
   });
 
+  it('comes every other month where a tile has a single place, so that its asphalt shows', () => {
+    const wall = [[-100, 700], [3460, 700], [3460, 900], [-100, 900], [-100, 700]].map(([x, y]) => ({ x: x!, y: y! })); // prettier-ignore
+    const life = town({ streets: [800], more: (b) => b.area('blocked', [wall]) });
+    const [one, other] = sections(life).flat();
+    expect(sections(life).flat()).toHaveLength(2);
+    // A station down the street leaves room at one of the two.
+    const x = (one!.x + other!.x) / 2 - REPAIR_SITES.clear.station * perMeter;
+    const targets = new Map([
+      ['s', { at: tileToLngLat(TILE, { x, y: 800 }) }],
+    ]) as unknown as KeptClear['targets'];
+    const digs = days.map((day) => {
+      const months = Array.from({ length: 12 }, (_, month) =>
+        placeOn(life, day + month * REPAIR_SITES.round, { routes: [], targets }),
+      );
+      for (const [month, site] of months.entries())
+        expect(!!site && !!months[month + 1]).toBe(false);
+      return months.filter((site) => site).length;
+    });
+    expect(new Set(digs)).toEqual(new Set([0, 6]));
+  });
+
   it('tells what they have repaired in runs of neighbors, by when that was', () => {
     const rules = { share: ALWAYS, kept: FREE };
     const all = (from: number, to: number) => repaired(LIFE, [from, to], rules, () => 1);

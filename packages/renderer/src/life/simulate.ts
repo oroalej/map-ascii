@@ -896,8 +896,8 @@ export type LifeEnv = {
    */
   today?: number;
   /**
-   * How many days ahead of it the street works are shown, for a month that is picked: on the way
-   * there it goes up or down with every step. Nobody else follows it.
+   * How many whole days ahead of it the street works are shown, for a month that is picked: on the
+   * way there it goes up or down with every step. Nobody else follows it.
    */
   ahead?: number;
   folkloreDisturber?: { lng: number; lat: number };
@@ -11791,9 +11791,8 @@ export class LifeWorld {
       moves: (life, m) => near.get(life)!(m.x, m.y),
       unseen: (life, body) =>
         life.present < NARROWS.unseen ||
-        // Months go by at once, and with them whoever was in the way.
-        !!this.works?.leaps ||
         (!!this.viewContext && outsideView(life, [body], this.viewContext, 0)),
+      leaps: !!this.works?.leaps,
       drop: (life, m) => {
         if (this.inspection?.held(m)) return;
         drop(life, m);

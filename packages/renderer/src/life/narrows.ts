@@ -105,6 +105,8 @@ export const NARROWS = {
   patience: { hold: 45, rest: 20 },
   /** A tile this new in view, s, has shown nobody who could be missed yet. */
   unseen: 0.25,
+  /** How many kinds of vehicles are led past in a step while a month goes by, not one. */
+  hurry: 6,
   /**
    * Where one fits (`narrowFits`), m: how far its stops keep from a junction, lights, rails or the
    * end of the line, from a dead end, where vehicles turn round, and from the edge of the tile. The
@@ -199,6 +201,8 @@ export type NarrowWorld = {
   moves(life: TileLife, m: Mover): boolean;
   /** Whether a body, in tile metres, is out of everyone's sight. */
   unseen(life: TileLife, body: Body): boolean;
+  /** Whether months go by at once: then it is as if nobody saw what comes and goes, or who. */
+  leaps?: boolean;
   /** Take a vehicle that nobody sees off the street, unless something keeps it there. */
   drop(life: TileLife, m: Mover): void;
 };
@@ -895,11 +899,11 @@ export class Narrows {
         run.shaping = undefined;
         if (run.placed) this.version++;
       }
-      if (live && !run.shape) this.shape(run, live);
+      if (live && !run.shape) this.shape(run, live, world.leaps ? NARROWS.hurry : 1);
     }
   }
-  /** Work out how everyone gets past, one kind a step, or at once where nobody saw the street yet. */
-  private shape(run: Run, site: Site) {
+  /** Work out how everyone gets past, so many kinds a step, or at once where nobody saw the street yet. */
+  private shape(run: Run, site: Site, kinds: number) {
     run.shaping ??= shapeOf(site);
     do {
       const { done, value } = run.shaping.next();
@@ -907,7 +911,7 @@ export class Narrows {
       run.shape = value ?? undefined;
       run.shaping = undefined;
       return;
-    } while (site.life.present < NARROWS.unseen);
+    } while (--kinds > 0 || site.life.present < NARROWS.unseen);
   }
   private detach(site: Site) {
     const narrows = site.life.narrows!;
@@ -947,12 +951,14 @@ export class Narrows {
     }
     let traffic = this.survey(site, shape, world);
     if (!run.placed || run.leaving) {
-      const unseen = !world.shown || world.unseen(site.life, zoneOf(site, shape));
-      if (unseen && !run.leaving) {
+      const unseen = !world.shown || world.leaps || world.unseen(site.life, zoneOf(site, shape));
+      // Where one goes in full view, whoever goes round it would hop back into their lane.
+      const empties = !run.leaving || (run.placed && !!world.leaps);
+      if (unseen && empties) {
         this.empty(site, world);
         traffic = this.survey(site, shape, world);
       }
-      if (unseen ? run.leaving || cleared(traffic, shape) : emptied(traffic, shape)) {
+      if (unseen ? !empties || cleared(traffic, shape) : emptied(traffic, shape)) {
         this.version++;
         run.placed = !run.leaving;
         run.holding = undefined;
@@ -995,7 +1001,7 @@ export class Narrows {
     }
     if (!parkedIn(site.life, site.polygon)) return true;
     // Whoever is parked there stays for good, unless nobody sees them go.
-    if (world.shown && !world.unseen(site.life, zoneOf(site, shape))) return false;
+    if (world.shown && !world.leaps && !world.unseen(site.life, zoneOf(site, shape))) return false;
     dropParked(site);
     return true;
   }
