@@ -227,6 +227,8 @@ void main() {
       color = grassy ? vec3(0.5, 0.72, 0.32) : (broad ? vec3(0.78, 0.64, 0.42) : vec3(0.62, 0.52, 0.34)) * (0.8 + 0.2 * speck);
     }
   }
+  // Half of the moon's own light, as the crops around them have it (shaders/drawings/trees.ts).
+  color = mix(color, moonlit(color, lightOf(seen.rgb)), 0.5);
   put(glyph, min(color * light, vec3(1.0)), seen);
 }
 `);

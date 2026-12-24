@@ -4,9 +4,12 @@ import { placeGrid } from '../grid';
 import {
   cloudCover,
   cloudLine,
+  creptFog,
   driftClouds,
+  FOG,
   MIST,
   mistAmount,
+  moonThrough,
   morningMist,
   shadowAt,
   SKY,
@@ -83,6 +86,13 @@ it('closes the sky under a passing shower from whatever cover there is, up to ov
   expect(cloudCover(at, 12, 0)).toBe(cover);
   expect(cloudCover(at, 12, 0.5)).toBeCloseTo((cover + 1) / 2);
   expect(cloudCover(at, 12, 1)).toBe(1);
+});
+
+it('lets most of the moon through broken clouds, and a fifth through a closed sky', () => {
+  expect(moonThrough(0)).toBe(1);
+  expect(moonThrough(SKY.fair)).toBeGreaterThan(0.9);
+  expect(moonThrough(SKY.maxCover)).toBeGreaterThan(0.5);
+  expect(moonThrough(1)).toBeCloseTo(0.2);
 });
 
 it('tiles both octaves continuously, including negative coordinates and both wrap axes', () => {
@@ -176,6 +186,49 @@ describe('dawn mist', () => {
     expect(at(8)).toBeLessThan(1);
     expect(at(MIST.gone)).toBe(0);
     expect(at(60)).toBe(0);
+  });
+
+  it('stays longer over the fields, and burns off there by 34 degrees', () => {
+    const at = (altitude: number, band?: typeof FOG) => mistAmount(altitude, 1, 1, false, band);
+    for (const altitude of [-8, -4, 0, 3]) expect(at(altitude, FOG)).toBe(at(altitude));
+    for (const altitude of [5, 10, 14, 30]) expect(at(altitude, FOG)).toBeGreaterThan(at(altitude));
+    expect(at(FOG.gone, FOG)).toBe(0);
+    expect(mistAmount(0, 1, 1, true, FOG)).toBe(0);
+    const evening = { month: 6, day: 20_000, minutes: 1090 };
+    expect(morningMist(Array<number>(12).fill(1), evening, 0, 7, false, FOG)).toBe(0);
+  });
+
+  it('thins out by noon where the sun stays too low to burn it off', () => {
+    const at = (minutes: number, altitude: number, band?: typeof FOG) =>
+      morningMist(Array<number>(12).fill(1), { month: 12, day: 20_000, minutes }, altitude, 7, false, band); // prettier-ignore
+    // A winter's day at 51 degrees north, whose sun climbs to 15.
+    const day = (band?: typeof FOG) =>
+      Array.from({ length: 13 }, (_, i) => at(540 + 15 * i, 4 + (11 * i) / 12, band));
+    for (const amounts of [day(FOG), day()])
+      for (const [i, amount] of amounts.slice(1).entries()) {
+        expect(amount).toBeLessThanOrEqual(amounts[i]!);
+        expect(amounts[i]! - amount).toBeLessThan(0.2);
+      }
+    expect(day(FOG)[6]).toBeGreaterThan(0.2);
+    expect(day(FOG)[12]).toBe(0);
+    // Until nine it goes by the sun alone.
+    expect(at(540, 10, FOG)).toBe(at(400, 10, FOG));
+  });
+
+  it('creeps over the fields by the clock, so everyone sees it in the same place', () => {
+    const at = 1_798_000_000,
+      dir = [0.6, -0.8] as const;
+    const [x, y] = creptFog(at, dir);
+    for (const v of [x, y]) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(SKY.wrap);
+    }
+    // Ten seconds on, by so much, but for where the sky comes round again.
+    const [u, v] = creptFog(at + 10, dir);
+    const apart = (to: number, from: number) =>
+      ((to - from + 1.5 * SKY.wrap) % SKY.wrap) - SKY.wrap / 2;
+    expect(apart(u, x)).toBeCloseTo(10 * FOG.creep * dir[0], 5);
+    expect(apart(v, y)).toBeCloseTo(10 * FOG.creep * dir[1], 5);
   });
 
   it('scales with the month and varies from 60 % to all of it by day', () => {
