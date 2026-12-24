@@ -34,8 +34,6 @@ import {
   type CraftType,
 } from '../life/vehicles';
 import { optionalProgram } from '../optional-programs';
-import { lifeCellBits } from '../passes';
-import { lifeRaster } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
