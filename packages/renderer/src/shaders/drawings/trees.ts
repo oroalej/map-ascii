@@ -26,7 +26,9 @@ import { HEDGE } from '../../raster/tile-marks';
 import { drawingGlsl, letter } from '../drawings';
 import { ambientGlsl, closedSkyGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
+import { shownGlsl, tiltGlsl } from '../tilt';
 import { BUSH, Grow, treePlaceGlsl } from '../trees';
+import { CROWN } from './tilt';
 
 /** How an instance is drawn. */
 const Way = { leaves: 0, umbrella: 1, fronds: 2, bamboo: 3, small: 4, stamp: 5, row: 6 } as const;
@@ -123,7 +125,8 @@ uniform int u_low[${WILD.length + TENDED.length}];              // the stamps of
 uniform vec4 u_sway[${NAMES.length + 1}];             // how each kind gives way to the wind, and what grows low
 uniform vec3 u_shaken[${SHAKEN}];             // where the visitor shakes a tree, canvas px, and how far it leans now, -1 to 1
 uniform float u_cloudCover;
-flat out vec2 v_trunk;                 // the character it stands in; where a row starts, canvas px
+flat out vec2 v_trunk;                 // the character its crown is over; where a row starts, canvas px
+flat out ivec2 v_rise;                 // by how many that is out of where it stands (tilt.ts)
 flat out vec3 v_tree;                  // its radius, canvas px; height, m; how much of it is in flower, or, below 0, of its sunny side
 flat out vec3 v_year;                  // its leaves that are on, those that have turned, and its petals on the ground
 flat out vec3 v_turned;                // what they turn
@@ -136,6 +139,7 @@ flat out vec3 v_mid;
 flat out vec3 v_lit;
 flat out vec3 v_bloom;
 float cloudShade = 1.0;
+${tiltGlsl}
 ${closedSkyGlsl}
 ${skyNoiseGlsl}
 ${strawGlsl}
@@ -155,7 +159,9 @@ void main() {
   int kind = tree.look, way, form;
   vec4 now = treeNow(tree.kind, tree.seed);
   bool own = tree.kind >= 0, named = u_species[0].y > 0.0;
+  float high = u_grow == ${Grow.mapped} ? a_tree.w : 0.0;
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  v_rise = ivec2(0);
   if (u_grow == ${Grow.walls}) {
     // A row of plants along a wall that has a yard before it: the house is on its right.
     vec2 span = (a_tree.zw - a_tree.xy) * u_place.xy;
@@ -243,7 +249,7 @@ void main() {
   // Trees of a grove share their low dice.
   v_form = ivec4(way, form, u_kinds[kind].w, int(more & 4095u));
   // Flowers on bare boughs leave gaps.
-  v_tree = vec3(radius, u_grow == ${Grow.mapped} ? a_tree.w : 0.0, named ? now.x * mix(0.72, ${BLAZE}, now.y) : -looks.y);
+  v_tree = vec3(radius, high, named ? now.x * mix(0.72, ${BLAZE}, now.y) : -looks.y);
   // From afar it leans by a character that is more ground than that.
   vec4 sway = u_sway[u_grow >= ${Grow.bushes} ? ${NAMES.length} : kind];
   float give = sway.x * max(u_perMeter, 0.9 * u_box.x);
@@ -256,7 +262,18 @@ void main() {
   // A shaken one swings by a character or more, however little it gives way to the wind.
   float swing = shaken * max(0.6 * give, 1.4 * u_box.x);
   size += min(most, 1.5 * give * (u_wind + u_stir.z) + abs(swing)) * 1.4 / u_box;
-  vec2 at = heart + (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0) * size;
+  vec2 low = heart - size, top = heart + size;
+  if (u_tilt.z > 0.0 && u_grow < ${Grow.bushes} && !u_litter && u_petals <= 0.0) {
+    // A tree leans whole, over its trunk. The height of those in a wood is a guess, by their crowns.
+    if (high == 0.0) v_tree.y = high = clamp(2.4 * radius / u_perMeter, 4.0, 12.0);
+    v_rise = liftAt(trunk, high * ${CROWN});
+    vec2 rise = vec2(v_rise);
+    v_trunk += rise;
+    heart += rise;
+    low += max(rise, 0.0) * float(radius < 0.9 * u_box.x) + min(rise, 0.0);
+    top += min(rise, 0.0) * float(radius < 0.9 * u_box.x) + max(rise, 0.0);
+  }
+  vec2 at = mix(low, top, vec2(gl_VertexID & 1, gl_VertexID >> 1));
   // The air at each corner, so that a gust runs through a crown as it does through a park; and as it
   // was there a moment ago, when it was farther upwind.
   vec2 stands = heart * u_box - u_offset;
@@ -277,6 +294,7 @@ const lettered = (glsl: string) =>
 
 export const inkTreeFragment = lettered(/* glsl */ `${drawingGlsl}
 flat in vec2 v_trunk;
+flat in ivec2 v_rise;
 flat in vec3 v_tree;
 flat in vec3 v_year;
 flat in vec3 v_turned;
@@ -305,6 +323,8 @@ uniform sampler2D u_picks;             // the ground's characters under those
 uniform bool u_held;                   // the legend has the trees in focus
 uniform float u_time;
 ${cellHashGlsl}
+${tiltGlsl}
+${shownGlsl}
 // A form there, p in radii from the trunk: past its texels, nothing.
 vec4 formAt(int form, vec2 p) {
   vec2 at = (vec2(dot(p, v_turn.xy), dot(p, v_turn.zw)) * ${float(0.5 / FORMS.reach)} + 0.5) * ${FORMS.size}.0;
@@ -369,10 +389,27 @@ void petalsAt(vec2 at, vec4 seen, vec2 inCells, ivec2 cell) {
   put(glyph, color / max(1.0, max(color.r, max(color.g, color.b))), seen);
 }
 
+// The trunk of a tree that leans, from where it stands to as far under its crown as that is dense.
+bool trunkAt(vec4 seen, vec3 lamps) {
+  vec2 way = vec2(v_rise) * u_box, from = (floor(gl_FragCoord.xy) - v_trunk) * u_box + way;
+  float long_ = length(way), x = dot(from, way) / long_;
+  if (x < -0.5 * u_box.x || x > long_ - v_tree.x * (v_form.x == ${Way.fronds} ? 0.3 : 0.8)) return false;
+  way /= long_;
+  int glyph = stroke(vec2(-way.y, way.x), dot(from, vec2(-way.y, way.x)), false);
+  if (glyph < 0 || behindHouse(ivec2(gl_FragCoord.xy), v_tree.y * ${CROWN} * x / long_)) return false;
+  put(glyph, dot(v_mid, vec3(1.0)) * vec3(0.5, 0.37, 0.26) * lamps, seen);
+  return true;
+}
+
 void main() {
   vec2 at = middle();
   vec4 seen = sceneAt(at, 1.0);
   if (sparked(seen)) discard;
+  int above = int(texelFetch(u_glyphs, ivec2((at + u_shift) / u_cell), 0).g * 255.0 + 0.5) & 63;
+  if (v_rise != ivec2(0)) {
+    at -= vec2(v_rise) * u_box;
+    seen = sceneAt(at, 1.0);
+  }
   vec2 inCells = (at + u_shift) / u_cell;
   ivec2 cell = ivec2(inCells);
   ivec2 sub = clamp(ivec2(inCells * vec2(${SUB.cols}.0, ${SUB.rows}.0)), ivec2(0), textureSize(u_baseClass, 0) - 1);
@@ -388,7 +425,9 @@ void main() {
   if (u_litter || u_grow >= ${Grow.bushes}) { if (!u_wooded[ground]) discard; }
   else {
     float roof = texelFetch(u_baseAttr, sub, 0).r * 255.0;
-    if (u_over[sign_] == 2 || (u_over[ground] == 1 && roof > 0.0 && v_tree.y <= roof + 0.01)) discard;
+    if (u_over[above] == 2) discard;
+    if (u_tilt.z > 0.0 ? behindHouse(ivec2(gl_FragCoord.xy), v_tree.y * ${CROWN}) : u_over[ground] == 1 && roof > 0.0 && v_tree.y <= roof + 0.01) discard;
+    if (v_rise != ivec2(0) && trunkAt(seen, lamplit(inCells, cell))) return;
   }
 
   int way = v_form.x, glyph = -1;

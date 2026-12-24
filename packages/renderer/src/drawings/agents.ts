@@ -84,6 +84,7 @@ import {
   type Stamp,
   type Worn,
 } from './stamps';
+import { tiltUniforms } from './tilt';
 import { marksDrawn } from './streets';
 
 /** Whether an agent is a kite or its string. */
@@ -2066,6 +2067,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
       info,
       {
         ...drawingUniforms(targets, frame),
+        ...tiltUniforms(targets, frame),
         u_stamps: sheet.texture,
         u_subAttr: (frame.crowned ? targets.sub : targets.subBase).attrTex,
         u_crowns: targets.sub.classTex,

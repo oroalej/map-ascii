@@ -29,7 +29,12 @@ Zoom is continuous (web-mercator zoom 15 → 21). The Region and City levels are
 
 ## 3. Camera
 
-The map is strictly top-down and north-up: it never tilts or rotates, and there is one camera mode. Drag to pan; scroll or pinch to zoom around the cursor or pinch center.
+The map is top-down and north-up: its ground never tilts or rotates, and there is one camera mode. Tilt, below, is the one exception to the view from straight above. Drag to pan; scroll or pinch to zoom around the cursor or pinch center.
+
+**Tilt.** A trial, off by default (`ROADMAP.md` "Open decisions"). Buildings and tall trees lean away from the middle of the screen, as a camera hanging over the city sees them: more toward the edges, more the taller they are, and not at all in the middle, which is seen from straight above.
+- The menu offers Off, 15% and 30%. The percentage is how far from straight down (0%) to level (100%) the corners of the screen are seen: 15% is 13.5 degrees, and 30% is 27.
+- The ground stays flat, and so do the streets, people and vehicles on it. The map stays north-up, and it is still drawn only with characters.
+- It is for close views: it fades out between about z18 and z17, and nothing leans farther out.
 
 **Fly-to.** A search result, a Places in view choice, or a tour step animates the camera along an eased arc: zoom out, travel, zoom in. Duration scales with distance and is clamped to 0.8–3 s. Any user input cancels the animation.
 
@@ -122,7 +127,7 @@ People, traffic and street hardware stay clear of them. Reduced motion holds the
 - Statues, memorials, and monuments (`▲`) appear from z17, and trees, benches, fountains, flagpoles, fences, and entrances wherever OSM maps them.
 - From z18, roads are drawn at their real width (the OSM `width`, else `lanes` × 3.2 m, else a class default) instead of 1-cell lines. How they look is under Street markings, below.
 - Roofs use the real sun direction: slopes facing it are bright, the others dark. Night uses the established fallback light. Untagged roofs are stylized hips; explicit gabled, hipped, pyramidal and flat shapes are respected. Conservative L-, T- and cross-shaped footprints get a ridge per wing, with continuous feature identity. These shapes are inferred from footprints, not surveyed roof geometry.
-- **Strictly top-down.** Everything on the map is drawn as seen from above, including landmarks. Landmarks add plan-view parts from their city pack (`plans/`): belfries, domes, and cupolas at their positions on the footprint, and a monument's tiered base as nested rings or squares around its `▲`. They are outlined like buildings. Front-view (façade) drawings of landmarks (`art/`) are not drawn on the map; they belong inside the facts dialog’s Drawing disclosure.
+- **Strictly top-down.** Everything on the map is drawn as seen from above, including landmarks. The one exception is Tilt (§3), which is off by default. Landmarks add plan-view parts from their city pack (`plans/`): belfries, domes, and cupolas at their positions on the footprint, and a monument's tiered base as nested rings or squares around its `▲`. They are outlined like buildings. Front-view (façade) drawings of landmarks (`art/`) are not drawn on the map; they belong inside the facts dialog’s Drawing disclosure.
 - From z16.5 (the fine cell steps), paving shows slab joints and carriageways an asphalt grain. Roof materials, like roof shapes, are inferred, not surveyed.
 - The Place level reaches z21, where a cell is about 0.2 × 0.4 m.
 
@@ -459,7 +464,7 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 
 **Share**
 - "Copy link to this view" in the menu copies the view as it is at that moment, even before the address bar catches up with the camera.
-- The URL's path is the city (`/<city>`), and its query encodes `lat`, `lng`, `z`, `year`, `month` (§4 "The year"), `tour`, `step`, and `sel` (selected feature id).
+- The URL's path is the city (`/<city>`), and its query encodes `lat`, `lng`, `z`, `year`, `month` (§4 "The year"), `tilt` (§3 "Tilt"), `tour`, `step`, and `sel` (selected feature id).
 - Loading that URL or using Back/Forward restores its encoded camera and highlights its selection without another flight. Unlisted selections open no facts dialog.
 
 **Menu**
@@ -467,13 +472,13 @@ A "Sound" toggle in the menu, off until the visitor turns it on and remembered i
 - Every choice is on show and takes one click, apart from the speech translation:
   - *Sky and season*: Time (live, 06:00, 08:00, 12:00, 18:00 or 22:00, in the city's local time), Wind, Month for packs that tell of the year (§4 "The year"), Season for packs with seasons, and Events (§4). Season offers Today, which names the active season when there is one, and the pack's titles.
   - *Simulated life*: toggles for Life, Sound, Speech and Emoji, and a drop-down list for the speech translation (§4).
-  - *Map*: Quality (§8), Coordinates, Flashlight (§4), and "Copy link to this view".
+  - *Map*: Quality (§8), Tilt (§3), Coordinates, Flashlight (§4), and "Copy link to this view".
 - A control that can't be used is listed, disabled, with its reason: Time while an event is replayed, Wind and Life with reduced motion, events with Life off, Speech and Emoji with Life off or below z18, and Flashlight below z17 or without a mouse. Flashlight can be switched by day, for the night to come; while it is on and it isn't dark, a line says that it shines after dark. In the years before the present-day map, one line stands in for Season, Events, Speech and Emoji; Time, Wind and Month work there as well.
 - The menu starts open on screens at least 1024 CSS pixels wide and closed on narrower ones. The browser remembers it as last left, except on phones (640 CSS pixels or below), where it always starts closed.
 - It stays open while the map is used, except that it closes for a story of the timeline (§7) and, on screens at most 512 CSS pixels high, for the timeline itself. It comes back as it was left when the timeline closes. On phones its panel takes at most half the height of the screen, and it closes for a press on the map, when the focus leaves it, for a search, and for a new tour, facts sheet, timeline or event replay. Without a map it can't be opened.
 - The tours list takes the menu's place while it is open. It closes with `Esc` or a press elsewhere.
 - What is not live has its line, with a way back: below Events in the open menu, else under the buttons. An event under way has its name there and, when replayed, its clock and Stop. While the menu is closed and no event is replayed, a time, wind, month or season other than the live one shows as, for example, "Showing 22:00 · wind: storm · April · Christmas", with "Back to live".
-- The settings are viewer preferences remembered in this browser, not view state, so they stay out of the URL. Month is the other way round: in the URL, and not remembered. Season, Speech and Emoji are remembered per city, and a season the pack doesn't have falls back to Today. Coordinates is not remembered.
+- The settings are viewer preferences remembered in this browser, not view state, so they stay out of the URL. Month is the other way round: in the URL, and not remembered. Tilt is both: remembered, and in the URL while it is on. A link's tilt goes before the remembered one without replacing it, `tilt=0` opens a link with it off, and Back and Forward leave it as it is. Season, Speech and Emoji are remembered per city, and a season the pack doesn't have falls back to Today. Coordinates is not remembered.
 
 **HUD**
 - Top right: the current zoom value and level name (e.g. `z 15.3 · District`), and a collapsible legend of the characters on screen and what they mean. The legend lists only what is on screen and has a drawing at that zoom, and nothing before the first of the map is drawn:

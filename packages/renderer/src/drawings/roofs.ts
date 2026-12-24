@@ -21,6 +21,7 @@ import {
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './furniture';
+import { tiltUniforms } from './tilt';
 
 /** The most m a character covers and still has a roof's own color. */
 const FARTHEST = 9;
@@ -158,7 +159,7 @@ export function sunward(sun: Sun | null): readonly [number, number] {
 
 /** Each class's color, and what of `Built` it is. */
 const looks = new WeakMap<ArrayLike<number>, Float32Array>();
-function looksOf(colors: ArrayLike<number>): Float32Array {
+export function looksOf(colors: ArrayLike<number>): Float32Array {
   let look = looks.get(colors);
   if (!look) {
     look = Float32Array.from({ length: MAX_CLASSES * 4 }, (_, i) =>
@@ -238,19 +239,40 @@ export const washingOut = ({ daylight, weather }: Pick<DrawingFrame, 'daylight' 
     clamp01((0.75 - (weather.wet ?? 0)) / 0.6),
   );
 
-const WALL_VERTEX = wallVertex(Object.keys(MARKS).length);
-const roofSource = () => roofFragment(KITS, THINGS.length);
-export const linkRoofs = (gl: GL, programs: Programs) =>
-  optionalProgram(gl, programs, 'ascii-roofs', fullscreenVertex, roofSource);
-export const linkWalls = (gl: GL, programs: Programs) =>
-  optionalProgram(gl, programs, 'ascii-walls', WALL_VERTEX, wallFragment);
+const marked = Object.keys(MARKS).length;
+const roofs = [false, true].map((tilted) => () => roofFragment(KITS, THINGS.length, tilted));
+const walls = [false, true].map((tilted) => () => wallFragment(tilted));
+const WALL_VERTEX = [false, true].map((tilted) => wallVertex(marked, tilted));
+/** Buildings that lean (tilt.ts) have programs of their own, which only a tilted map links. */
+const nameOf = (name: string, tilted: boolean) => (tilted ? `${name}-tilted` : name);
+const roofsOf = (gl: GL, programs: Programs, tilted: boolean) =>
+  optionalProgram(
+    gl,
+    programs,
+    nameOf('ascii-roofs', tilted),
+    fullscreenVertex,
+    roofs[Number(tilted)]!,
+  );
+const wallsOf = (gl: GL, programs: Programs, tilted: boolean) =>
+  optionalProgram(
+    gl,
+    programs,
+    nameOf('ascii-walls', tilted),
+    WALL_VERTEX[Number(tilted)]!,
+    walls[Number(tilted)]!,
+  );
+export const linkRoofs = (gl: GL, programs: Programs) => roofsOf(gl, programs, false);
+export const linkWalls = (gl: GL, programs: Programs) => wallsOf(gl, programs, false);
+export const linkTiltedRoofs = (gl: GL, programs: Programs) => roofsOf(gl, programs, true);
+export const linkTiltedWalls = (gl: GL, programs: Programs) => wallsOf(gl, programs, true);
 export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   const { view, grid, theme, box, metersPerPx } = frame;
   // From afar a house is a block of its roof's color, and from farther still a block is (ascii.ts).
   const far = isFar(view.camera);
   const across = box[0] * metersPerPx;
   if (across > FARTHEST) return;
-  const roof = linkRoofs(gl, programs);
+  const { shown } = frame;
+  const roof = roofsOf(gl, programs, !!shown);
   if (!roof) return;
   const record = frame.crowned ? targets.sub : targets.subBase;
   const shared = {
@@ -261,6 +283,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_glyphs: targets.glyphTex,
     u_stamps: sheetOf(gl, programs),
     u_look: looksOf(theme.map.tables.colors),
+    ...(shown && tiltUniforms(targets, frame)),
     u_roofs: theme.uniforms.roofs,
     u_sun: sunward(frame.sun),
     u_air: airOf(frame.daylight),
@@ -286,7 +309,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   );
   gl.bindVertexArray(programs.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  const wall = !far && linkWalls(gl, programs);
+  const wall = !far && wallsOf(gl, programs, !!shown);
   if (!wall) return gl.bindVertexArray(null);
 
   gl.useProgram(wall.program);

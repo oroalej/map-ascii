@@ -1,5 +1,6 @@
 import { CursorEffects, cursorWindOf } from './life/cursor-effects';
 import { asciiBox, asciiGrid, asciiPass } from './ascii';
+import { tiltOf, type TiltChoice } from './tilt';
 import { coarseView, sceneGrid, sceneTarget, sceneView, type SceneTarget } from './scene';
 export type { EmojiCue } from './life/emoji';
 import {
@@ -352,6 +353,7 @@ export type { RenderClass } from './classes';
 export type { LifeFocus, LegendFocus } from './focus';
 export type { AtlasProfile } from './profile';
 export type { QualityChoice, QualityState } from './quality';
+export type { TiltChoice } from './tilt';
 export type { ShaderTiming } from './gpu-context';
 export type { WindChoice } from './life/wind';
 export { cityTime, type LocalTime } from './life/clock';
@@ -417,6 +419,8 @@ export type AtlasOptions = {
   stepPace?: boolean;
   /** Drawing quality, independent of simulation and view state. Default: Auto. */
   quality?: QualityChoice;
+  /** How far buildings and tall trees lean away from the middle of the screen, in percent. Default: 0. */
+  tilt?: TiltChoice | undefined;
   /** Where Auto begins, usually the tier from this device's last `qualitychange`. Default: 0. */
   qualityTier?: number | undefined;
   /**
@@ -648,6 +652,8 @@ export type Atlas = {
   getLabelObstacles(): readonly { left: number; top: number; width: number; height: number }[];
   setQuality(choice: QualityChoice): void;
   getQuality(): QualityChoice;
+  /** Lean buildings and tall trees away from the middle of the screen (SPEC.md §3 "Tilt"). */
+  setTilt(choice: TiltChoice): void;
   /** Move the camera, or fly there with `animate`. */
   setCamera(partial: Partial<CameraState>, opts?: { animate?: boolean } & FlyOptions): void;
   /** Fly to a camera (SPEC.md §3): zoom out, travel, zoom in. Any input cancels it. */
@@ -1051,6 +1057,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   );
   let speechEnabled = options.speech ?? true;
   let emojiEnabled = options.emoji ?? true;
+  let tilt: TiltChoice = options.tilt ?? 0;
   let flashlightOn = options.flashlight ?? true;
   let speechPoints: readonly (readonly [number, number])[] = [];
   const cueReads = new CueReadback();
@@ -4070,6 +4077,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 ? drawings.awakeRoofs(daylight, cityMinutes, options.cityLife)
                 : undefined,
             species: species(),
+            tilt: tiltOf(tilt, v),
             time: reducedMotion ? 0 : time,
             focused: isFocused(focus),
             held: focus.mask,
@@ -4872,6 +4880,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       quality.setChoice(choice);
     },
     getQuality: () => quality.choice,
+    setTilt(choice) {
+      if (tilt === choice) return;
+      tilt = choice;
+      drawDirty = true;
+    },
     setCamera(partial, opts) {
       if (opts?.animate) {
         flyTo(partial, opts);

@@ -29,6 +29,7 @@ import { SCENE } from '../../scene';
 import { drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
+import { shownGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
 
 /** What open ground is made of; 0 is left to the ground's own characters (shaders/ascii.ts). */
@@ -515,6 +516,8 @@ export const Moves = { none: 0, flies: 1, runs: 2, glows: 3, counts: 4 } as cons
 
 /** Up to how much ground a character covers, m, there is more to see of what stands than its light. */
 export const NEAR = FITS.standing;
+/** How high over the street wires and strings hang, m. */
+const OVER = { wire: 8, string: 5 } as const;
 /** From a track's middle to its rails, m. */
 const GAUGE = 0.53;
 /** A parking bay's width and depth, m. */
@@ -719,6 +722,8 @@ export const markFragment = letters(
     placeGlsl +
     'uniform sampler2D u_fixtures;' +
     signalPoolGlsl +
+    tiltGlsl +
+    shownGlsl +
     /* glsl */ `
 flat in ivec2 v_code;
 flat in vec4 v_ends;
@@ -906,6 +911,8 @@ void draw(vec2 mid) {
 }
 void main() {
   vec2 mid = middle();
+  // A house may lean over what stands in the street, less often over what hangs across it.
+  if (behindHouse(ivec2(gl_FragCoord.xy), v_code.x == ${Mark.wire} ? ${OVER.wire}.0 : v_code.x == ${Mark.string} ? ${OVER.string}.0 : 0.0)) discard;
   look(mid);
   draw(mid);
   if (drawn < 0) discard;

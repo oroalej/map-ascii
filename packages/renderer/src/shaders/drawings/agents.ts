@@ -16,6 +16,7 @@ import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
 import { asVec3, drawingGlsl, letter } from '../drawings';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
+import { shownGlsl as leaningGlsl, tiltGlsl } from '../tilt';
 import { cloudyGlsl, SHADED } from './clouds';
 
 /** What `a_look`'s last number says, over the kinds of ground it goes on (config.ts `CellBit`). */
@@ -40,6 +41,9 @@ export const Flag = {
 
 const bits = CellBit.vehicle | CellBit.person | CellBit.boat | CellBit.bird | CellBit.train;
 
+/** How high up `Flag.high` is, m. */
+const EAVES = 7;
+
 const subAt = (at: string) =>
   `clamp(ivec2((${at} + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0)), ivec2(0), textureSize(u_subClass, 0) - 1)`;
 
@@ -51,7 +55,9 @@ const shownGlsl = /* glsl */ `
 uniform int u_bits[${MAX_CLASSES}];
 uniform sampler2D u_subAttr;
 uniform sampler2D u_crowns;            // the sub-cells with the trees' crowns, whoever draws them
+ivec2 slotOf(vec2 at) { return ivec2(floor((at + u_offset) / u_box)); }
 bool leaves(vec2 at) {
+  if (u_tilt.z > 0.0) return seenIn(slotOf(at)).leaves;
   return int(texelFetch(u_crowns, ${subAt('at')}, 0).r * 255.0 + 0.5) == ${classId('tree_crown')};
 }
 // Under a tree: also where the sky shows between its leaves.
@@ -59,6 +65,8 @@ bool shaded(vec2 at) {
   vec2 e = vec2(0.9 * u_perMeter, 0.0);
   return leaves(at) || (leaves(at - e) && leaves(at + e)) || (leaves(at - e.yx) && leaves(at + e.yx));
 }
+// Behind a building that leans over it (tilt.ts), as high up as it is.
+bool hidden(vec2 at, int flags) { return behindHouse(slotOf(at), (flags & ${Flag.high}) != 0 ? ${EAVES}.0 : 0.0); }
 bool roofed(ivec2 at) {
   int bits = u_bits[int(texelFetch(u_subClass, at, 0).r * 255.0 + 0.5)];
   return (bits & ${COVER}) != 0 && ((bits & ${CellBit.grounds}) == 0 || texelFetch(u_subAttr, at, 0).r > 0.0);
@@ -102,6 +110,8 @@ flat out float v_clouded;      // how far it is in a cloud's shadow, 0-1
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${cloudyGlsl}
+${tiltGlsl}
+${leaningGlsl}
 ${shownGlsl}
 ${showerGlsl}
 vec3 unpacked(float color) {
@@ -125,7 +135,7 @@ void main() {
   if ((v_flags & ${Flag.whole}) != 0) {
     // Its middle, or either side of it where that is between two characters.
     vec2 e = vec2(0.4 * u_box.x, 0.0);
-    gone = (v_flags & ${CellBit.bird}) == 0 && (shaded(stands - e) || shaded(stands + e) || ((v_flags & ${Flag.high}) == 0 && !shown(${subAt('stands')}, v_flags & ${bits})));
+    gone = (v_flags & ${CellBit.bird}) == 0 && (hidden(stands, v_flags) || shaded(stands - e) || shaded(stands + e) || ((v_flags & ${Flag.high}) == 0 && !shown(${subAt('stands')}, v_flags & ${bits})));
   }
   vec2 at = to + vec2(gl_VertexID & 1, gl_VertexID >> 1) * a_stamp.zw;
   gl_Position = gone ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
@@ -151,6 +161,8 @@ flat in vec3 v_crown;
 flat in int v_flags;
 flat in float v_rain;
 flat in float v_clouded;
+${tiltGlsl}
+${leaningGlsl}
 ${shownGlsl}
 ${ambientGlsl}
 ${cellHashGlsl}
@@ -179,7 +191,7 @@ void main() {
   vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;
   if ((v_flags & ${CellBit.bird}) == 0) {
-    if (shaded(at) || ((v_flags & ${Flag.high}) == 0 && ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits})))) discard;
+    if (hidden(at, v_flags) || shaded(at) || ((v_flags & ${Flag.high}) == 0 && ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits})))) discard;
   }
   float night = darkness();
   // Lamps come on with the dusk, and in the rain.

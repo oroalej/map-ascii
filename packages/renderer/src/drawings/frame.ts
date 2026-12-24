@@ -14,6 +14,7 @@ import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
 import type { CityTrees } from '../species';
+import type { Tilt } from '../tilt';
 import type { Beam } from '../touch/flashlight';
 import type { LiveTouch } from '../touch/touches';
 
@@ -75,6 +76,9 @@ export type DrawingFrame = PickGrid & {
   /** Which trees the city has (species.ts). */
   species: CityTrees;
   time: number;
+  /** How buildings lean (tilt.ts), and what each character shows since (drawings/tilt.ts). */
+  tilt?: Tilt | undefined;
+  shown?: WebGLTexture | undefined;
   focused: boolean;
   /** The classes it has, a bit each (focus.ts `classMask`), and who of those that move. */
   held: Uint32Array;

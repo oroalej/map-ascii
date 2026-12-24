@@ -7,11 +7,18 @@
  */
 import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
-import { linkAgents } from './drawings/agents';
+import { drawMoving as drawMovers, linkAgents } from './drawings/agents';
 import { drawFog } from './drawings/fog';
-import { Marked, type Drawing } from './drawings/frame';
+import { Marked, type Drawing, type DrawingFrame } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
-import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
+import {
+  drawRoofs,
+  linkRoofs,
+  linkTiltedRoofs,
+  linkTiltedWalls,
+  linkWalls,
+  looksOf,
+} from './drawings/roofs';
 import {
   drawFarStreets,
   drawFurniture,
@@ -28,16 +35,18 @@ import {
   linkBeds,
   linkTrees,
 } from './drawings/trees';
+import { findShown, linkTilt, shownOf } from './drawings/tilt';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
 import { linking } from './optional-programs';
 import { roadProgram } from './roads';
 
-export { drawMoving, printMoving } from './drawings/agents';
+export { printMoving } from './drawings/agents';
 export { shadeGround } from './drawings/clouds';
 export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
+export { shownOf } from './drawings/tilt';
 export { treesReady } from './drawings/trees';
 
 /** In the order they lie over each other. */
@@ -53,11 +62,24 @@ const GROUND: readonly Drawing[] = [
   drawLeaves,
 ];
 
+/** The frame of a map whose buildings lean, once all that takes has linked. */
+const tilted = (...[gl, programs, targets, frame]: Parameters<Drawing>): DrawingFrame => {
+  const ready =
+    frame.tilt && [linkTilt, linkTiltedRoofs, linkTiltedWalls].every((link) => link(gl, programs));
+  return ready
+    ? {
+        ...frame,
+        shown: findShown(gl, programs, targets, frame, looksOf(frame.theme.map.tables.colors)),
+      }
+    : frame;
+};
+
 /**
  * All that stands where it is. The trees are over whoever moves, who is drawn after them and more
  * often (ascii.ts): they mark their characters in the stencil, and the rest keep off those.
  */
-export const drawGround: Drawing = (gl, programs, targets, frame) => {
+export const drawGround: Drawing = (gl, programs, targets, given) => {
+  const frame = tilted(gl, programs, targets, given);
   for (const draw of GROUND) draw(gl, programs, targets, frame);
   gl.enable(gl.STENCIL_TEST);
   gl.stencilFunc(gl.ALWAYS, Marked.trees, Marked.trees);
@@ -65,6 +87,13 @@ export const drawGround: Drawing = (gl, programs, targets, frame) => {
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
 };
+
+/** Whoever moves, by what the ground last drawn shows, which may be an earlier frame's (ascii.ts). */
+export const drawMoving: Drawing = (gl, programs, targets, frame) =>
+  drawMovers(gl, programs, targets, {
+    ...frame,
+    shown: frame.tilt && shownOf(programs)?.texture,
+  });
 
 /**
  * What there is to link, in the order it should come onto the map. Loose leaves ask for theirs once

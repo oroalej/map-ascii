@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { isPastId, PRESENT_YEAR } from '@/lib/timeline';
 import { useLifeStore } from './life';
 import { useAtlasInstance, useAtlasStore } from './store';
+import { useTiltStore } from './tilt';
 import { timelineControls } from './timeline';
 import { tourControls, useTourStore } from './tour';
 import { parseViewParams, serializeViewParams } from './url';
@@ -21,6 +22,7 @@ export function currentUrl(): string | null {
     year: s.year,
     defaultYear: PRESENT_YEAR,
     month: useLifeStore.getState().month,
+    tilt: useTiltStore.getState().choice,
     sel: s.selectedId,
     tour:
       s.tour ??
@@ -45,9 +47,9 @@ const here = () => `${window.location.pathname}${window.location.search}${window
 
 /**
  * Mirror the view in the URL (ARCHITECTURE.md §6):
- * - on load, the selection, year and month come from the URL (the camera is read when the atlas is
- *   created, since it needs the city's meta as a fallback);
- * - camera, year, month, and tour changes `replaceState`, debounced;
+ * - on load, the selection, year and month come from the URL (the camera and the tilt are read when
+ *   the atlas is created: one falls back to the city's meta, the other to what is remembered);
+ * - camera, year, month, tilt, and tour changes `replaceState`, debounced;
  * - a new selection or a tour start `pushState`s, so Back returns to the previous one (during a
  *   tour, and while the timeline plays, selections replace instead, so each is one entry);
  * - Back and Forward apply the URL to the store, the tour player, and the atlas.
@@ -105,6 +107,7 @@ export function attachUrlSync() {
   const offMonth = useLifeStore.subscribe((state, previous) => {
     if (!fromHistory && state.month !== previous.month) replaceSoon();
   });
+  const offTilt = useTiltStore.subscribe(replaceSoon);
 
   const onPopState = () => {
     window.clearTimeout(timer);
@@ -130,6 +133,7 @@ export function attachUrlSync() {
     unsubscribe();
     offPending();
     offMonth();
+    offTilt();
     window.removeEventListener('popstate', onPopState);
   };
 }
