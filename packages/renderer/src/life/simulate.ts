@@ -15138,6 +15138,7 @@ export class LifeWorld {
       this.mixedZoom ? (life, m) => this.owns(life, m) : undefined,
       env.inspecting,
     );
+    for (const life of this.tiles.values()) life.railCrossings.sweep(clamped);
     const seamLimits = new Map<Mover, SeamLimit>();
     const intents: {
       source: TileLife;
