@@ -173,7 +173,12 @@ const SNAP: CueSound = { name: 'lampSwitch', rate: [0.7, 0.85] };
  * Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time,
  * and at dusk whole streets light up.
  */
-const GAP: Partial<Record<ShotName, number>> = { coo: 5, splash: 0.7, ballast: 1.2, lampSwitch: 1.2 };
+const GAP: Partial<Record<ShotName, number>> = {
+  coo: 5,
+  splash: 0.7,
+  ballast: 1.2,
+  lampSwitch: 1.2,
+};
 
 /** One such sound at a time, or two; the rest are only seen. */
 export class Cues {
