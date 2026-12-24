@@ -12,6 +12,7 @@ import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawFog } from './drawings/fog';
 import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
+import { drawGlow } from './drawings/glow';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
 import { linkShade } from './drawings/shade';
 import {
@@ -67,6 +68,7 @@ export const drawGround: Drawing = (gl, programs, targets, frame) => {
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
+  drawGlow(gl, programs, targets, frame);
 };
 
 /** The shadows on it, also of whoever moves, who are laid out for them first (drawings/clouds.ts). */

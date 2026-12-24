@@ -26,7 +26,7 @@ import { DRIES, strawGlsl } from '../../life/year';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
-import { drawingGlsl, letter } from '../drawings';
+import { asVec3, drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { flagGlsl } from './flags';
@@ -941,6 +941,12 @@ void main() {
   gl_Position = drawn ? vec4(to / u_slots * 2.0 - 1.0, 0.0, 1.0) : vec4(-9.0, -9.0, 0.0, 1.0);
 }
 `;
+/** The colors of such streets, from the least to the most, for a character to say which it is of. */
+export const FAR_INK = [
+  [0.5, 0.55, 0.68],
+  [0.9, 0.92, 1],
+  [1, 0.8, 0.38],
+] as const;
 export const farFragment = letters(
   drawingGlsl +
     strokeGlsl +
@@ -960,7 +966,7 @@ void main() {
   int glyph = stroke(dot(from, n), n);
   vec4 seen = sceneAt(mid, 2.0);
   if (glyph < 0 || sparked(seen)) discard;
-  vec3 ink = v_rank == ${RoadRank.major} ? vec3(1.0, 0.8, 0.38) : v_rank == ${RoadRank.mid} ? vec3(0.9, 0.92, 1.0) : vec3(0.5, 0.55, 0.68);
+  vec3 ink = v_rank == ${RoadRank.major} ? ${asVec3(FAR_INK[2])} : v_rank == ${RoadRank.mid} ? ${asVec3(FAR_INK[1])} : ${asVec3(FAR_INK[0])};
   put(glyph, ink * clamp(0.5 + 3.0 * lightOf(seen.rgb), 0.6, 1.0), seen);
 }
 `,

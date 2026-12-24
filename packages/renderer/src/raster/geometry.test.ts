@@ -42,6 +42,7 @@ import {
   type TilePoint,
   transferables,
 } from './geometry';
+import { GLOW_STRIDE, Lit } from './glow';
 import { SHORE_STRIDE } from './shore-trees';
 import { MARK_STRIDE, TileMark } from './tile-marks';
 
@@ -1258,6 +1259,32 @@ describe('buildTileGeometry', () => {
     expect([...near.homes!]).toEqual([2, 1000 + half, 500 + half, hashString('home') & 0xffffff]);
     expect(transferables(near)).toContain(near.homes!.buffer);
     expect(built([house('hall', 100, 40)]).homes).toBeUndefined();
+  });
+
+  it('knows what of it is lit at night: its streets, its houses and what is open', () => {
+    const tile = { z: 16, x: 55192, y: 30266 };
+    const kinds = (features: TileFeatureLike[], at = tile) => {
+      const made = buildTileGeometry({ map: layer(features) }, createIdRegistry(), at, 16);
+      const lit = (made.glow ?? []).filter((_, i) => i % GLOW_STRIDE === 2);
+      return { made, lit: [...new Set(lit)].sort((a, b) => a - b) };
+    };
+    const street = (cls: string, more = {}) =>
+      feature(2, { id: cls, class: cls, ...more }, [[[100, 100], [900, 100]]]); // prettier-ignore
+    const roof = (cls: string, more = {}) =>
+      feature(3, { id: cls, class: cls, height: 4, ...more }, [square(1000, 500, 90)]);
+    const { made, lit } = kinds([
+      street('road_major'),
+      street('road_minor'),
+      roof('building'),
+      roof('building_hospital'),
+      feature(1, { id: 'pumps', class: 'poi', kind: 'amenity=fuel' }, [[[2000, 2000]]]),
+    ]);
+    expect(lit).toEqual([Lit.home, Lit.always, Lit.major, Lit.minor]);
+    expect(transferables(made)).toContain(made.glow!.buffer);
+    // Not the region round the city, nor what has no roof or is too coarse.
+    expect(kinds([street('road_major', { region: true })]).lit).toEqual([]);
+    expect(kinds([roof('building', { height: 0 })]).lit).toEqual([]);
+    expect(kinds([roof('building')], { z: 13, x: 6899, y: 3783 }).made.glow).toBeUndefined();
   });
 
   it('tells which crowns stand by a river or a pond, in the finest tiles, but not by a pool', () => {

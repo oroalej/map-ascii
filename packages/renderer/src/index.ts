@@ -4145,6 +4145,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 ? drawings.awakeRoofs(daylight, cityMinutes, options.cityLife)
                 : undefined,
             homes: tellHomes(now),
+            glow: {
+              tiles: roadLayers.tiles,
+              minutes: cityMinutes,
+              now,
+              life: options.cityLife,
+              past: inPast(),
+              still: reducedMotion,
+              figures: folkloreQuads,
+            },
             species: species(),
             time: reducedMotion ? 0 : time,
             focused: isFocused(focus),

@@ -16,6 +16,7 @@ import type { SceneTarget } from '../scene';
 import type { CityTrees } from '../species';
 import type { Beam } from '../touch/flashlight';
 import type { LiveTouch } from '../touch/touches';
+import type { GlowScene } from './glow';
 import type { Homes } from './homes';
 
 /** The characters of a frame: how large, how many, and where on the ground (ascii.ts). */
@@ -77,6 +78,8 @@ export type DrawingFrame = PickGrid & {
   awake?: Float32Array | undefined;
   /** What the homes have on (drawings/homes.ts), in a city that says how its evenings go. */
   homes?: Homes | undefined;
+  /** What the city's lights from afar go by (drawings/glow.ts). */
+  glow?: GlowScene | undefined;
   /** Which trees the city has (species.ts). */
   species: CityTrees;
   time: number;
