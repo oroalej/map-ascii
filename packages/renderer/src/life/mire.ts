@@ -4,7 +4,8 @@
  * the water has left it: the shaders and the legend work that out for a place from how high the water
  * stood at its highest and how long ago that was, which is all that is kept of it.
  */
-import { FLOOD } from './flood';
+import { FLOOD, stoodAt, type Lowland } from './flood';
+import type { Meters } from './sky';
 
 /** How high the water stood at its highest, 0-1, and for how long it has been going down, s. */
 export type Mire = { peak: number; age: number };
@@ -15,8 +16,9 @@ export const MIRE = {
   /** How much there is of that right by the water's edge, and how deep the water stood where it is all, m. */
   thin: 0.55,
   deep: 0.24,
-  /** How much less of it there is beside the streets. */
+  /** How much less of it there is beside the streets, and from how much on there is enough to be told. */
   beside: 0.32,
+  shows: 0.3,
   /** How long it takes to dry pale, s. */
   dries: 170,
   /** Rain at its hardest washes it off so many times faster than it dries. */
@@ -54,6 +56,15 @@ export function mireAt(stood: number, mire: Mire | undefined): number {
   const thick = MIRE.thin + (1 - MIRE.thin) * Math.min(1, stood / MIRE.deep);
   return thick - bareAt(stood, mire) / MIRE.lasts;
 }
+/** Whether there is enough of it to be told at a place that the water has left, on a street or `beside` it. */
+export const muddyAt = (
+  at: Meters,
+  beside: boolean,
+  mire: Mire,
+  lowlands: readonly Lowland[],
+): boolean =>
+  mireAt(stoodAt(at, mire.peak, lowlands) - (beside ? FLOOD.kerb : 0), mire) >
+  MIRE.shows + (beside ? MIRE.beside : 0);
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${+n.toFixed(5)}`);
 /** Needs `floodGlsl` before it. */

@@ -75,6 +75,24 @@ describe('the water in the low streets', () => {
     run(waters, { ...dry, rain: 1 }, 70);
     expect(waters.mire).toBeUndefined();
   });
+  it('has mud where the water stood, once that has begun to go down', () => {
+    const waters = new Waters(anchor, undefined);
+    const places = Array.from({ length: 400 }, (_, i) => [123.15 + (i % 20) * 3e-4, 13.6 + Math.floor(i / 20) * 3e-4] as const); // prettier-ignore
+    const muddy = (beside = false) => places.filter((at) => waters.muddy(...at, beside));
+    run(waters, storm, 160);
+    const stood = (deeper: number) => places.filter((at) => waters.depth(...at) > deeper);
+    const [wet, deep] = [stood(0), stood(0.15)];
+    expect(deep.length).toBeGreaterThan(20);
+    expect(muddy()).toEqual([]);
+    run(waters, dry, 270);
+    // It lies longest where the water stood deep, and nowhere that it never came to.
+    expect(muddy()).toEqual(expect.arrayContaining(deep));
+    expect(wet).toEqual(expect.arrayContaining(muddy()));
+    expect(muddy(true).length).toBeGreaterThan(0);
+    expect(muddy(true).length).toBeLessThan(muddy().length);
+    waters.clear();
+    expect(muddy()).toEqual([]);
+  });
   it('lies there for whoever opens the map a while after the rain', () => {
     const after = { ...dry, ago: (s: number) => (s > 400 && s < 1000 ? 1 : 0) };
     const waters = new Waters(anchor, undefined);

@@ -102,8 +102,13 @@ const HANDS = {
   row: 0.9,
 } as const;
 
-/** What there is to see of one: whether its hazard lights are on and its headlights dim, and what to call it. */
-export type StalledLook = { hazards: boolean; dim: boolean; label: string };
+/** What an engine does that isn't running: it `coughs` and dies, is `dead` or `pushed` like that, and `starts` again. */
+export type Engine = 'coughs' | 'dead' | 'pushed' | 'starts';
+/**
+ * What there is to see and hear of one: its engine, until it runs again, whether its hazard lights are
+ * on and its headlights dim, and what to call it.
+ */
+export type StalledLook = { engine?: Engine; hazards?: boolean; dim?: boolean; label?: string };
 
 /** What stalling asks of the world. */
 export type StalledWorld = {
@@ -193,15 +198,19 @@ export class StalledCars {
 
   constructor(private readonly world: StalledWorld) {}
 
-  /** What there is to be seen of one that has stalled. */
+  /** What there is to be seen and heard of one that has stalled. */
   lookOf(m: Mover): StalledLook | undefined {
-    const { stall } = this;
-    if (stall?.mover !== m || stall.phase === 'coughs') return;
-    const starts = stall.phase === 'starts';
+    if (this.stall?.mover !== m) return;
+    const { phase, since } = this.stall;
+    // For anyone who looks it only drives badly so far.
+    if (phase === 'coughs') return { engine: phase };
+    const starts = phase === 'starts';
+    const dim = !starts || since < STALLED.puffs[2];
     return {
-      hazards: !starts || stall.since < STALLED.dark,
-      dim: !starts || stall.since < STALLED.puffs[2],
-      label: `Stalled ${m.vehicle}${LABELS[stall.phase] ?? ''} (simulated)`,
+      ...(dim && { engine: starts || phase === 'pushed' ? phase : 'dead' }),
+      hazards: !starts || since < STALLED.dark,
+      dim,
+      label: `Stalled ${m.vehicle}${LABELS[phase] ?? ''} (simulated)`,
     };
   }
 

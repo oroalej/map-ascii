@@ -101,6 +101,20 @@ describe('a whirlpool', () => {
     const far = scene();
     expect(whirls.step({ ...far, camera: { ...far.camera, zoom: 18 } })).toEqual([]);
   });
+  it('is told of to be heard, by how strong it turns, for as long as there is one to be seen', () => {
+    const whirls = new Whirls();
+    const drawnAt = whirls.step(scene()).map(({ at: [lng, lat] }) => ({ lng, lat }));
+    expect(whirls.places).toMatchObject(drawnAt);
+    const [{ kind, force }] = whirls.places as [(typeof whirls.places)[number]];
+    expect(kind).toBe('whirl');
+    whirls.step(scene({ depth: () => 0.17 }));
+    expect(whirls.places[0]!.force).toBeLessThan(force!);
+    whirls.step(scene({ lively: false }));
+    expect(whirls.places).toEqual([]);
+    whirls.step(scene());
+    whirls.clear();
+    expect(whirls.places).toEqual([]);
+  });
   it('looks for its drains only now and then', () => {
     const whirls = new Whirls();
     let asked = 0;

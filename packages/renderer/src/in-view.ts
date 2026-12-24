@@ -25,9 +25,9 @@ import { metersPerCssPx, type GridPlacement } from './grid';
 import { showerOver, type Cloudburst } from './life/cloudburst';
 import { CellBit, STREETLIGHT } from './life/config';
 import type { StreetFixture } from './life/fixtures';
-import { FLOOD, floodAt, stoodAt, type FloodView } from './life/flood';
+import { FLOOD, floodAt, type FloodView } from './life/flood';
 import { LampState } from './life/lights';
-import { MIRE, mireAt, type Mire } from './life/mire';
+import { muddyAt, type Mire } from './life/mire';
 import { fogFrom, LOW, LOW_RING, mistAt } from './life/mist';
 import { driesAt, weedsDry } from './life/patches';
 import type { LngLatBounds } from './life/procession';
@@ -495,8 +495,7 @@ function floodShows({ read, flood }: LookFrame, meters: number, far: boolean): b
   if (!shows) unflooded.set(read, flood.level);
   return shows;
 }
-/** From how much mud on there is enough of it to be told; and when a view was last seen without any. */
-const MUDDY = 0.3;
+/** When a view was last seen without any mud. */
 const clean = new WeakMap<ClassRead, Mire & { level: number }>();
 /** Whether the water has left mud in the streets or beside them (life/mire.ts). */
 function mudShows({ read, flood }: LookFrame): boolean {
@@ -508,10 +507,9 @@ function mudShows({ read, flood }: LookFrame): boolean {
   const shows = someGround(read, (at, cls, open) => {
     const drives = street(cls);
     if (!drives && !open()) return false;
-    const kerb = drives ? 0 : FLOOD.kerb;
-    const much = mireAt(stoodAt(at, mire.peak, flood.lowlands) - kerb, mire);
     return (
-      much > MUDDY + (drives ? 0 : MIRE.beside) && floodAt(at, flood.level, flood.lowlands) <= kerb
+      muddyAt(at, !drives, mire, flood.lowlands) &&
+      floodAt(at, flood.level, flood.lowlands) <= (drives ? 0 : FLOOD.kerb)
     );
   });
   if (!shows) clean.set(read, { ...mire, level: flood.level });

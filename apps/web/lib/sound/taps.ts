@@ -87,11 +87,12 @@ const PLACES: Record<
   sparks: { name: 'arc' },
 };
 
-/** A sheet of iron on a roof: loose at one edge, then off, and down. */
+/** A sheet of iron on a roof: loose at one edge, then off, and down; and stones on the tarp over the hole. */
 const ROOFING: Record<Extract<Interaction, { kind: 'roofing' }>['did'], Answer> = {
   flaps: { name: 'sheetRattle', rate: 1.1, gain: 0.6 },
   tears: { name: 'sheetRattle', rate: 0.85 },
   lands: { name: 'sheetClang' },
+  weighs: { name: 'thump', rate: 1.25, gain: 0.45 },
 };
 
 /** The horn at whoever keeps poking the driver, who is annoyed, then angry, then furious. */
@@ -262,12 +263,10 @@ function handled({
 }
 
 /** What happened without anyone's click, by what it carries as far as: nothing for the rest. */
-export function byItself(
-  tap: Interaction,
-): 'flasher' | 'arc' | 'bang' | 'sheetRattle' | 'sheetClang' | undefined {
+export function byItself(tap: Interaction): ShotName | undefined {
   if (tap.kind === 'signal') return tap.went === 'mended' ? 'flasher' : undefined;
   if (tap.kind === 'sparks') return 'arc';
-  if (tap.kind === 'roofing') return tap.did === 'lands' ? 'sheetClang' : 'sheetRattle';
+  if (tap.kind === 'roofing') return ROOFING[tap.did].name;
   return tap.kind === 'outage' && tap.cause === 'storm' ? 'bang' : undefined;
 }
 

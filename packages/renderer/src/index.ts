@@ -5103,6 +5103,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       rain: wetness?.rain ?? currentRain(),
       wet: wetness?.wet ?? 0,
       flooded: (lng, lat) => (flooding() ? waters!.depth(lng, lat) : 0),
+      muddy: (...at) => !!watersHere()?.muddy(...at),
       wind: reducedMotion
         ? 0
         : windStrength(prevailingWind(life.wind, options.climate, cityMonth), shower),
@@ -5142,6 +5143,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           .filter((sprite) => sprite.kind === 'ghost' && sprite.alpha > 0.2)
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
         ...(power?.running() ?? []),
+        ...(sights?.places ?? []),
       ],
       cover: classShares,
       nearby: classesAround(),

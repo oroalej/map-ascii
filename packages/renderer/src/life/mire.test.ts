@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FLOOD, floodGlsl } from './flood';
-import { MIRE, mireAt, mireGlsl, stepMire, type Mire } from './mire';
+import { FLOOD, floodGlsl, stoodAt } from './flood';
+import { MIRE, mireAt, mireGlsl, muddyAt, stepMire, type Mire } from './mire';
 
 const later = (was: Mire | undefined, level: number, seconds: number, rain = 0) => {
   let mire = was;
@@ -56,6 +56,18 @@ describe('the mud there', () => {
     // It is gone in seven to eight minutes after the water.
     expect(gone(0.6) - FLOOD.drain).toBeGreaterThan(400);
     expect(gone(0.6) - FLOOD.drain).toBeLessThanOrEqual(MIRE.lasts + 1);
+  });
+  it('is told of a place where enough of it lies, beside the streets later and for less long', () => {
+    const lowland = [{ at: [0, 0], radius: 200 }] as const;
+    const places = Array.from({ length: 200 }, (_, i) => [(i % 20) * 30 - 300, Math.floor(i / 20) * 30 - 150] as const); // prettier-ignore
+    const muddy = (age: number, beside: boolean) =>
+      places.filter((place) => muddyAt(place, beside, at(age), lowland));
+    const [street, verge] = [muddy(0, false), muddy(0, true)];
+    expect(street.length).toBeGreaterThan(verge.length);
+    expect(verge.length).toBeGreaterThan(5);
+    for (const place of verge) expect(stoodAt(place, 1, lowland)).toBeGreaterThan(FLOOD.kerb);
+    expect(muddy(FLOOD.drain + 200, false).length).toBeGreaterThan(muddy(FLOOD.drain + 200, true).length); // prettier-ignore
+    expect(muddy(FLOOD.drain + MIRE.lasts, false)).toEqual([]);
   });
   it('is what the shaders are told', () => {
     // Its twin asks for the same two numbers, and is made of the same ones.

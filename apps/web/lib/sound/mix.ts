@@ -68,6 +68,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   pond: 0.2,
   flood: 0.16,
   wade: 0.2,
+  whirl: 0.2,
   generator: 0.13,
   homes: 0.22,
   schoolyard: 0.2,
@@ -155,6 +156,11 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   limbDrag: 0.12,
   sheetRattle: 0.12,
   sheetClang: 0.24,
+  // A car that dies in the flood, and those who push it (stranded.ts).
+  sputter: 0.2,
+  crank: 0.15,
+  restart: 0.14,
+  hup: 0.17,
   swish: 0.14,
   whoosh: 0.16,
   knock: 0.4,
@@ -316,6 +322,7 @@ const PLACE_SOUNDS = {
   'christmas-tree': 'musicBox',
   ghost: 'ghost',
   generator: 'generator',
+  whirl: 'whirl',
 } as const;
 
 /** Each water sounds by what holds it; the smaller, the less of the view it needs. */
@@ -455,8 +462,9 @@ function listen(
     // A boat is heard while it makes way; an event's boats leave no wake.
     if (kind === 'boat' && !agent.wake && !agent.event) return;
     const loop = CRAFT_LOOPS[vehicle];
-    // An event's flotilla idles along behind the prayer.
-    if (loop) hear(loop, agent.event ? 0.1 : 1);
+    // An event's flotilla idles along behind the prayer. An engine that has died is heard only as it
+    // coughs and is tried (stranded.ts).
+    if (loop && !agent.engine) hear(loop, agent.event ? 0.1 : 1);
     const call = VEHICLE_CALLS[vehicle];
     if (call) hear(call);
     const push = kind === 'vehicle' && pushes(agent, s);
@@ -490,7 +498,8 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
     return closeness(from, FARTHEST) > 0;
   };
   for (const agent of s.agents) if (moveTo(agent)) listen(agent, s, local, hear);
-  for (const place of s.places) if (moveTo(place)) hear(PLACE_SOUNDS[place.kind]);
+  for (const place of s.places)
+    if (moveTo(place)) hear(PLACE_SOUNDS[place.kind], (place.force ?? 1) ** 2);
   for (const part of s.formation) {
     if (!moveTo(part)) continue;
     hear('throng', part.people);
@@ -555,6 +564,7 @@ export function loopLevels(
     // Music is for those who come close.
     else if (name === 'carnival') level = ramp(16, 19, s.zoom) * loudness(power);
     else if (name === 'generator') level = ramp(16.5, 19, s.zoom) * loudness(power);
+    else if (name === 'whirl') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (TURNS.has(name)) level = name === turn ? near * loudness(power / 3) : 0;

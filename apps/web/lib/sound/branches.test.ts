@@ -50,12 +50,18 @@ it('rustles pull after pull while it is dragged, and no longer', () => {
   const lies = Array.from({ length: 8 }, () => [branch()]);
   const looks = hear([...lies, ...Array.from({ length: 40 }, () => [branch({ hauled: true })]), ...lies]); // prettier-ignore
   const pulls = looks.flatMap((cries, i) => cries.map(({ name }) => [name, i / 4] as const));
-  expect(new Set(pulls.map(([name]) => name))).toEqual(new Set(['limbDrag']));
-  expect(pulls[0]![1]).toBe(2);
-  expect(pulls.at(-1)![1]).toBeLessThan(12);
-  const gaps = pulls.slice(1).map(([, at], i) => at - pulls[i]![1]);
+  expect(new Set(pulls.map(([name]) => name))).toEqual(new Set(['limbDrag', 'hup']));
+  const at = (which: string) => pulls.flatMap(([name, time]) => (name === which ? [time] : []));
+  const [drags, heaves] = [at('limbDrag'), at('hup')];
+  expect(drags[0]).toBe(2);
+  expect(drags.at(-1)).toBeLessThan(12);
+  const gaps = drags.slice(1).map((time, i) => time - drags[i]!);
   expect(Math.min(...gaps)).toBeGreaterThan(1);
   expect(Math.max(...gaps)).toBeLessThan(2.3);
+  // They heave at the first pull, and at a few of the others.
+  expect(heaves[0]).toBe(2);
+  expect(heaves).toHaveLength(Math.ceil(drags.length / 5));
+  for (const time of heaves) expect(drags).toContain(time);
 });
 
 it('cracks first, then lands, and is dragged softly', () => {

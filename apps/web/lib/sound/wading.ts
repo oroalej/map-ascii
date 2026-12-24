@@ -3,17 +3,19 @@
  * the wheels that go through it, and the water itself.
  */
 import type { SoundingAgent, Surroundings, Underfoot } from '@atlas/renderer';
-import { between, bubble, buffer, type Build, filter, noise, nth, puff, swell } from './dsp';
+import { between, bubble, buffer, type Build, filter, noise, nth, puff, swell, tone } from './dsp';
 import { clamp, metersBetween, ramp } from './view';
 
 /** From how deep on it is more than a wet street, and how much higher the ground beside a street lies, m (`WADE` and `FLOOD` in life/flood.ts). */
 const DEEP = { wet: 0.04, kerb: 0.12 } as const;
 const STREETS: readonly Underfoot['cls'][] = ['road_major', 'road_mid', 'road_minor'];
+/** Whether ground lies beside the streets, a kerb higher; and whether it is a floor or a footbridge, over it all. */
+export const beside = (cls: Underfoot['cls']) => !STREETS.includes(cls);
+export const above = (cls: Underfoot['cls']) => /^(building|water)/.test(cls ?? '');
 
 /** Whether whoever walks on this ground wades, where the water stands `depth` deep on a street, m. */
 export const wades = (cls: Underfoot['cls'], depth: number) =>
-  depth - (STREETS.includes(cls) ? 0 : DEEP.kerb) > DEEP.wet &&
-  !/^(building|water)/.test(cls ?? '');
+  depth - (beside(cls) ? DEEP.kerb : 0) > DEEP.wet && !above(cls);
 
 /** A vehicle in water whose speed nobody tells goes about this fast, m/s. */
 const CREEPS = 1.5;
@@ -103,6 +105,36 @@ export const WADING_LOOPS = {
       const t = ((i + 0.8 * rand()) / 90) % 1;
       const loud = 0.16 * gulp[Math.floor(t * 256)]! ** 2 * (0.3 + 0.7 * rand());
       bubble(out, t * seconds, drain * between(rand, 0.85, 1.6), loud);
+    }
+    return out;
+  },
+
+  // A whirlpool over a storm drain: its arms go by, twice at every turn, and the drain gulps down what
+  // each of them brings, with a throaty slurp now and then as air gets in.
+  whirl(rand, take) {
+    const { gulps, size, slurps } = nth(
+      [
+        { gulps: 5, size: 1, slurps: [1, 4] },
+        { gulps: 6, size: 1.2, slurps: [2] },
+      ],
+      take,
+    );
+    // `WHIRLS.turn` in storm/whirls.ts, for two arms.
+    const beat = 0.9;
+    const seconds = gulps * beat;
+    const n = buffer(seconds).length;
+    const out = filter(filter(noise(n, rand), 'band', 210 * size, 0.8), 'low', 420, 0.6);
+    for (let i = 0; i < n; i++)
+      out[i]! *= 0.22 + 0.3 * (0.5 - 0.5 * Math.cos((2 * Math.PI * gulps * i) / n)) ** 2;
+    const suck = filter(noise(16384, rand), 'band', 330 * size, 1.2);
+    for (let k = 0; k < gulps; k++) {
+      const time = (k + 0.38 + 0.12 * rand()) * beat;
+      for (let i = 0; i < 9; i++)
+        bubble(out, time + 0.42 * rand(), size * between(rand, 120, 330), 0.55 * rand() ** 1.5);
+      if (!slurps.includes(k)) continue;
+      // The water shuts over the hole: the last of the air goes up in pitch.
+      puff(out, suck, time + 0.1, 0.14, 0.05, 0.5, rand);
+      tone(out, time + 0.12, 0.26, [0, 130 * size, 0.7, 210 * size, 1, 300 * size], [0, 0, 0.5, 0.22, 0.85, 0.32, 1, 0], [1, 0.4, 0.15]); // prettier-ignore
     }
     return out;
   },

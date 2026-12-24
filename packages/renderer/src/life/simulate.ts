@@ -35,7 +35,7 @@ import { ServiceVehicles, type ServiceState } from './service-vehicles';
 import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
 import { Branches, type FallenBranch } from './branches';
 import { RescueBoat, type RescueLook } from './rescue-boat';
-import { StalledCars } from './stalled';
+import { StalledCars, type Engine } from './stalled';
 import { groundFor } from './branch-spots';
 import { LineRepair, type Boom } from './line-repair';
 import { WADE, type Flood } from './flood';
@@ -10757,6 +10757,8 @@ export type VisibleAgent = {
   boom?: Boom;
   /** A vehicle whose engine is off, and so its headlights throw no light any more. */
   dim?: true;
+  /** What the engine of one does that has died in the flood, until it runs again. */
+  engine?: Engine;
   /** What a storm broke off a tree, with `prop: 'branch'`. */
   branch?: FallenBranch;
   /** Who is in a rescue boat, with `vehicle: 'rescueboat'`. */
@@ -16450,7 +16452,8 @@ export class LifeWorld {
             if (wake !== undefined) agent.wake = wake;
           }
           if (lamps) agent.lamps = lamps;
-          if (stalled) agent.fieldLabel = stalled.label;
+          if (stalled?.engine) agent.engine = stalled.engine;
+          if (stalled?.label) agent.fieldLabel = stalled.label;
           if (stalled?.dim) agent.dim = true;
           const speed = (m.v ?? m.speed) / perMeter;
           if (

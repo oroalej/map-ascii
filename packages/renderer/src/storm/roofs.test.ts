@@ -125,6 +125,9 @@ it('leaves a hole, over which somebody unrolls a tarp with a stone on each corne
   expect(step(calm)).toHaveLength(2);
   const shown = new Set<number>();
   for (let i = 0; i < 400; i++) shown.add(step(calm).length);
+  // Each stone is heard as it is put down, over the hole.
+  expect(sounds().slice(-5)).toEqual(['lands', ...Array<string>(4).fill('weighs')]);
+  expect(heard.mock.calls.at(-1)![1]).toEqual(heard.mock.calls[0]![1]);
   // They came with a ladder and have gone again.
   expect([...shown]).toEqual([2, 4]);
   const tarp = glyphs([step(calm)[0]!]);

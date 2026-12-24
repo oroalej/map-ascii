@@ -13,6 +13,7 @@ import { carryOf } from './carry';
 import { Crews } from './crews';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
+import { Stranded } from './stranded';
 import { Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
 import { Vendors } from './vendors';
@@ -224,6 +225,7 @@ export function startSoundscape(
   let moods: ReadonlySet<string> = new Set();
   const walkers = new Walkers();
   const branches = new Branches();
+  const stranded = new Stranded();
   const flights = new Flights();
   const flasher = new Flasher();
   const vendors = new Vendors();
@@ -320,6 +322,7 @@ export function startSoundscape(
     for (const { name, level, delay, rate } of flights.step(s, now / 1000))
       player.play(name, level, delay, rate);
     branches.step(s, now / 1000).forEach(cry);
+    stranded.step(s, now / 1000).forEach(cry);
     for (const { take, delay, level } of flasher.step(s, now / 1000, TICK_MS / 1000))
       player.play('flasher', level, delay, 1, take);
     for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))

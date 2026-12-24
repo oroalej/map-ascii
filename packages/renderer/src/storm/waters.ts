@@ -11,12 +11,13 @@ import {
   floodLevel,
   floodOverMap,
   lowlandsOf,
+  metersFrom,
   stepSoak,
   type Flood,
   type FloodView,
   type Lowland,
 } from '../life/flood';
-import { stepMire, type Mire } from '../life/mire';
+import { muddyAt, stepMire, type Mire } from '../life/mire';
 
 /** How hard it rains just now, 0-1, and how hard it did so many seconds ago; a storm pours. */
 export type Rainfall = { rain: number; storm: boolean; ago: (seconds: number) => number };
@@ -79,6 +80,13 @@ export class Waters {
 
   /** How deep it stands on the street at a place, m; 0 where it is dry. */
   readonly depth = (lng: number, lat: number) => Math.max(0, this.over(lng, lat));
+  /** Whether mud lies at a place that is out of the water, on a street or `beside` it. */
+  muddy(lng: number, lat: number, beside: boolean): boolean {
+    const { mire, anchor, lowlands } = this;
+    // While the water stands at its highest it has left nothing yet.
+    if (!mire || mire.peak <= (this.flood?.level ?? 0)) return false;
+    return muddyAt(metersFrom(anchor, lng, lat), beside, mire, lowlands);
+  }
   /** For the shaders: the water, and its mud, for longer than there is any water. */
   view(
     ...grid: Parameters<typeof floodInView> extends [unknown, ...infer Rest] ? Rest : never

@@ -413,13 +413,42 @@ describe('synthesize', () => {
   });
 
   it('wades and laps softly: water that is pushed, without a hiss over the engine', () => {
-    for (const [name, take] of all(['wade']))
+    for (const [name, take] of all(['wade', 'whirl']))
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(500);
     for (const [name, take] of all(['stepWade', 'flood']))
       expect(pitchOfEnergy(sound(name, take)), `${name} ${take}`).toBeLessThan(900);
     // The leg pushes before the water closes behind it: nothing knocks at once.
     for (const x of sounds.get('stepWade')!)
       expect(peak(x.slice(0, 0.01 * SOUND_RATE))).toBeLessThan(0.3);
+  });
+
+  it('coughs, cranks and catches low and dull, and the last one ends in a hum', () => {
+    for (const [name, take] of all(['sputter', 'crank', 'restart'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `${name} ${take}`).toBeLessThan(400);
+      expect(over(x, 1500), `${name} ${take}`).toBeLessThan(0.005);
+      // They stand out from the engines that go by, and nobody has to shout over them.
+      expect(loudest(name)).toBeGreaterThan(0.03);
+      expect(loudest(name)).toBeLessThan(loudest('greeting'));
+    }
+    const part = (x: Float32Array, from: number, to: number) =>
+      rms(x.slice(from * SOUND_RATE, to * SOUND_RATE));
+    // It is all but dead at the end, and runs on once it has caught.
+    for (const x of sounds.get('sputter')!)
+      expect(part(x, 1.8, 2.2)).toBeLessThan(0.4 * part(x, 0, 0.4));
+    for (const x of sounds.get('restart')!)
+      expect(part(x, 1, 1.4)).toBeGreaterThan(1.2 * part(x, 0, 0.4));
+  });
+
+  it('heaves in one short, soft breath, under whoever calls', () => {
+    for (const [name, take] of all(['hup'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(700);
+      expect(over(x, 2500), `take ${take}`).toBeLessThan(0.005);
+      expect(rms(x.slice(0.45 * SOUND_RATE)), `take ${take}`).toBeLessThan(0.3 * rms(x));
+    }
+    for (const voice of ['greeting', 'shout'] as const)
+      expect(loudest('hup')).toBeLessThan(0.9 * loudest(voice));
   });
 
   it('keeps a generator to a low hum, without a hiss or a rattle', () => {
