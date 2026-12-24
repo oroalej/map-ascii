@@ -1,20 +1,20 @@
 /**
  * A procession through the streets and the Mass it ends with, as they are to be seen from above:
- * the images on their platforms of flowers, thrown about by those who carry them, petals from the
- * roofs, and the altar before the church. And the crowd of every event (crowd.ts), on the banks of
- * a river and beside a parade too.
+ * the images under the domes of their andas, surging as they are pushed, those who ring them and
+ * climb up to them, and the front of the church. And the crowd of every event (crowd.ts), on the
+ * banks of a river and beside a parade too.
  */
-import type { StreetRoute } from '@atlas/shared';
+import type { ProcessionRoute, StreetRoute } from '@atlas/shared';
 import { formationLayout } from '../life/formation-layout';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import { ease, type Stage } from '../scenes/stage';
 import { Crowd, type CrowdLook, type Wave } from './crowd';
 import { block, type Dressed } from './street/block';
-import { banners, isFlag } from './street/flags';
 import { image, shine } from './street/image';
 import { altarOf, altarScene, during, keepsFree, MASS } from './street/mass';
-import { between, petalsAlong, petalsOf, throwIsOver, type Throw } from './street/petals';
+import { between, petalsOf, throwIsOver, type Throw } from './street/petals';
 import { Voices } from './street/voices';
+import { chain, climbers } from './street/voyadores';
 import { imagesOf, shoved, wayOf, type OnWay } from './street/way';
 import type { FestiveFrame, FestiveSound, Festivity, LngLat } from './types';
 
@@ -33,7 +33,7 @@ const CHEER = { speed: 14, reach: 60, lasts: 2.6 } as const,
   LIGHT = { speed: 7, reach: 42, lasts: 75 } as const;
 /** Every so many s one goes through them all while they give each other peace, and at the end. */
 const FAREWELL = 11;
-/** How near an image a click is on it, m, and how near the street the roofs are from which they throw. */
+/** How near an image a click is on it, m, and how near the street a roof is from which one can throw. */
 const ON_IMAGE = 4,
   ROOFS = 34;
 /** The band that walks behind the last image: how far behind, m, and half of how broad it is. */
@@ -44,14 +44,20 @@ const PLAYERS: Dressed = {
   holds: { glyphs: 'oODo', ink: 0xffcf4a, share: 0.42 },
 };
 /**
- * From how far off its church, m, an image is greeted with bells, and for how long after it came, as
+ * From how far off its church, m, an image is greeted with bells (which is imagined: no account of
+ * the day tells of any), and for how long after it came, as
  * many m as it would have walked since; and in what share of a Mass at first.
  */
 const BELLS = { from: 340, all: 160, rings: 60, opens: 0.03 } as const;
 /** From how dark on candles are lit. */
-const DUSK = 0.4;
-/** The share of a crowd that has a candle, once it is dark. */
-const CANDLES = { mass: 0.3, procession: 0.14, fluvial: 0.2, parade: 0 } as const;
+const DUSK = 0.22;
+/**
+ * The share of a crowd that has a candle, once it is dark: on the banks of the river everyone does
+ * (pinasmuna.com 2014). And before the church as the images come to it, where thousands raise theirs
+ * (Daily Tribune 2026-09-14), from how far off, m.
+ */
+const CANDLES = { mass: 0.36, procession: 0.14, fluvial: 0.6, parade: 0 } as const;
+const WELCOME = { candles: 0.7, from: 150 } as const;
 
 /** The passing waves at the `n`th image: which one is on now, and since when, s. */
 const passing = (time: number, n: number) => {
@@ -126,13 +132,15 @@ export function street(): Festivity {
   };
   const drawImages = (stage: Stage, route: StreetRoute, progress: number, night: number) => {
     const last = lastOf(route);
-    return imagesOf(route, progress).map(({ at, angle, past }, n) => {
+    return imagesOf(route, progress).map(({ at, angle, sides, past }, n) => {
       const { along, aside, turned } = past ? STILL : shoved(stage.time, n);
       const [x0, y0] = stage.spot([...at]);
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
       const [x, y] = [x0 + cos * along - sin * aside, y0 + sin * along + cos * aside];
       shine(stage, x, y, night);
-      image(stage, n === last ? 'statue' : 'cloth', x, y, angle + turned, !past);
+      if (!past) climbers(stage, x, y, { angle, sides }, n);
+      image(stage, n === last ? 'gold' : 'silver', x, y, angle + turned);
+      chain(stage, x0, y0, { angle, sides });
       return { x, y };
     });
   };
@@ -154,38 +162,32 @@ export function street(): Festivity {
         sights = drawImages(stage, route, progress, night);
         const band = bandOf(route, progress);
         if (band) drawBand(stage, band);
-        banners(stage, route, progress);
         const { head } = formationLayout(route);
         Object.assign(look, { walked: head(progress), pushed: shoved(time, 0).along });
         if (sights.some(({ x, y }) => stage.sees(x, y, 2))) seen.push('street-image');
       } else if (route.kind === 'mass') {
         const altar = altarOf(route);
-        altarScene(stage, altar, progress, night, !!route.follows);
-        look.clear = keepsFree(stage, altar);
+        const outside = !!route.site.altar;
+        altarScene(stage, altar, progress, night, { outside, follows: !!route.follows });
+        look.clear = keepsFree(stage, altar, outside);
         const [x, y] = stage.spot([...altar.at]);
-        if (stage.sees(x, y, 4)) seen.push('street-altar');
+        if (outside && stage.sees(x, y, 4)) seen.push('street-altar');
       }
       const waves = wavesOn(stage, frame, sights);
-      const candles = night > DUSK ? CANDLES[route.kind] : 0;
+      const candles = night > DUSK ? held(route, progress) : 0;
       crowd.draw(stage, frame, { mood: route.kind, sights, waves, candles, ...look });
       if (crowd.drawn) seen.push('street-crowd');
       if (crowd.drawn && candles) seen.push('street-candles');
       if (crowd.drawn && waves.some(({ does, from }) => does === 'kerchief' && time >= from))
         seen.push('street-kerchiefs');
-      if (route.kind === 'procession') {
-        const way = wayOf(route);
-        const near = imagesOf(route, progress).flatMap(({ s, past }) => (past ? [] : [s]));
-        petalsAlong(stage, way, near);
-        if (sights.some(({ x, y }) => stage.sees(x, y, 20)) && stage.wide < 2)
-          seen.push('street-petals');
-      }
       for (const one of throws) petalsOf(stage, one);
+      if (throws.length) seen.push('street-petals');
     },
     draws({ kind, glyph, vehicle, aboard, eventRole }, { event }) {
       const of = event?.route.kind;
       // One of the crowd in the thick of it: those who play, march or paddle are not.
       const plain = kind === 'person' && !glyph && !vehicle && !aboard;
-      if (of === 'procession') return plain || isImage({ glyph }) || isFlag({ glyph });
+      if (of === 'procession') return plain || isImage({ glyph }) || glyph === ProcessionGlyph.flag;
       return of === 'mass' ? plain || eventRole === 'altar' : of === 'fluvial' && plain;
     },
     tap(click, frame) {
@@ -275,6 +277,13 @@ export function street(): Festivity {
   };
 }
 
+/** The share of them that has a candle in the dark. */
+function held(route: ProcessionRoute, progress: number) {
+  if (route.kind !== 'procession') return CANDLES[route.kind];
+  const left = wayOf(route).length - (imagesOf(route, progress)[lastOf(route)]?.s ?? 0);
+  const near = ease(WELCOME.from, WELCOME.from / 2, left);
+  return CANDLES.procession + (WELCOME.candles - CANDLES.procession) * near;
+}
 /** Which of the images is the last one: the one most have come for. */
 const lastOf = (route: StreetRoute) => formationLayout(route).actors.filter(isImage).length - 1;
 /** Where the band behind that is, if it is on the way. */

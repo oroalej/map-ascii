@@ -11,6 +11,7 @@ import { PROCESSION } from '../life/procession';
 import { crowdGround, movingDensity, type CrowdSpot } from '../life/throng';
 import { LETTERS } from '../shaders/ascii';
 import { clamp, ease, mix, On, scaleOf, type Ink, type Stage } from '../scenes/stage';
+import { pushers, SHIRTS } from './street/voyadores';
 import type { FestiveFrame } from './types';
 
 export type Mood = ProcessionRoute['kind'];
@@ -45,11 +46,11 @@ export type CrowdLook = {
 
 /** How many of 16 wear what: calm, and of the event, which the first eleven of them are the most. */
 const CLOTHES: Readonly<Record<Mood, readonly Ink[]>> = {
-  // The white and the maroon of those who carry the image.
+  // "A sea of yellow" with white in it (Daily Tribune 2026-09-14); the groups in it have their own.
   procession: [
-    ...[0xf4f0e8, 0xf4f0e8, 0xece6da, 0xf4f0e8, 0xe4ded4, 0xf4f0e8],
-    ...[0xb8323c, 0xa82c3a, 0xb8323c, 0x9c2a38, 0xd8443c],
-    ...[0xd9b45c, 0x8f98aa, 0x7f7a86, 0xc7a98a, 0xa8b4c8],
+    ...[0xffd23c, 0xffd23c, 0xf4c430, 0xffdc5e, 0xffd23c, 0xf4c430, 0xffe27a],
+    ...[0xf4f0e8, 0xf4f0e8, 0xece6da, 0xf4f0e8],
+    ...[0xe8a84c, 0x8f98aa, 0xc7a98a, 0xa8b4c8, 0xffd23c],
   ],
   mass: [
     ...[0xf0eade, 0xe2dccf, 0xf0eade, 0xd9cdb8],
@@ -72,7 +73,7 @@ const CLOTHES: Readonly<Record<Mood, readonly Ink[]>> = {
 };
 /** Hair, and a white or a yellow cloth round some heads. */
 const HAIR: Readonly<Record<Mood, readonly Ink[]>> = {
-  procession: [0x7a5c4c, 0x6c5146, 0x86665a, 0x745848, 0xf2eee6, 0xe8e2d8, 0x8a4a48, 0x7a5c4c],
+  procession: [0x7a5c4c, 0x6c5146, 0x86665a, 0x745848, 0xf2eee6, 0xe8e2d8, 0xe8c050, 0x7a5c4c],
   mass: [0x7a5c4c, 0x6c5146, 0x86665a, 0x745848, 0x8a7060, 0xc9c2b8, 0x7a5c4c, 0x6c5146],
   fluvial: [0x7a5c4c, 0x6c5146, 0x86665a, 0x745848, 0xf0c83c, 0xf2eee6, 0x7a5c4c, 0xd8b070],
   parade: [0x7a5c4c, 0x6c5146, 0x86665a, 0x745848, 0xd8b070, 0xe4dccc, 0x7a5c4c, 0x6c5146],
@@ -130,8 +131,10 @@ const CLUMP = 9,
 /** How near the image all have their arms up, and are pushed along with it, m. */
 const ARMS = 10,
   PUSH = 26;
-/** Those who carry it, all in the red of the feast, are right round it, m; the white begins behind them. */
-const BEARERS = 6.5;
+/** Those who push it, all in the shirt of their group, are right round it, m. */
+const BEARERS = 7;
+/** About how large a group in one shirt is, m, and the share of it that has it on. */
+const GROUP = { long: 13, frays: 4, share: 0.86 } as const;
 
 /** Of a block of characters, those where they may stand. */
 type Block = {
@@ -336,13 +339,16 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       if (clear?.(x, y)) continue;
 
       let near = Infinity,
+        nearest = 0,
         toX = 0,
         toY = 0;
-      for (const sight of sights) {
+      for (let k = 0; k < sights.length; k++) {
+        const sight = sights[k]!;
         const [dx, dy] = [sight.x - x, sight.y - y];
         const off = Math.sqrt(dx * dx + dy * dy);
         if (off >= near) continue;
         near = off;
+        nearest = k;
         toX = dx;
         toY = dy;
       }
@@ -381,7 +387,14 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       if ((who & 0xffff) / 65536 >= density) continue;
       const dice = who >>> 16;
       const carries = near < BEARERS && mood === 'procession';
-      const shirt = carries ? clothes[6 + (dice & 3)]! : clothes[size < 4 ? dice & 15 : ((dice & 15) * 11) >> 4]!; // prettier-ignore
+      let shirt = clothes[size < 4 ? dice & 15 : ((dice & 15) * 11) >> 4]!;
+      if (mood === 'procession' && (dice & 0xff) < GROUP.share * 256) {
+        // Those on the street keep to their groups, which walk along with them.
+        const frays = ((dice >> 8) & 7) * (GROUP.frays / 8);
+        if (carries) shirt = pushers(nearest);
+        else if (flags & 2)
+          shirt = SHIRTS[hash(Math.floor((c * wide + frays) / GROUP.long), Math.floor((r * tall + frays) / GROUP.long)) % SHIRTS.length]!; // prettier-ignore
+      }
 
       // Whose hands are up, and with what.
       let cloth = near < 40 && near > ARMS && mood !== 'mass' ? 0.2 * (1 - near / 40) : 0;
@@ -399,7 +412,9 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       // Not all of them all the time.
       const wields = cloth > 0 && (own * 7 + flutter * 0.11 + (dice & 7) * 0.31) % 1 < cloth;
       const holds =
-        !wields && lit > 0 && ((dice >> 3) & 0xff) / 256 < 1 - (1 - flame * lit) ** several;
+        !wields &&
+        lit > 0 &&
+        ((dice >> 3) & 0xff) / 256 < 1 - (1 - flame * lit) ** (flame < 0.5 ? several : 1);
 
       let glyph: string,
         ink: Ink,

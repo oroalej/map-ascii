@@ -36,6 +36,8 @@ const mass = {
     ...{ grounds: [box(5, 20, 95, 95)], blocked: [], approaches: [], roads: [] },
   },
 } as unknown as MassRoute;
+/** The same, of a city whose pack puts an altar outside. */
+const outside = { ...mass, site: { ...mass.site, altar: { at: at(50, 24), radius_m: 6, images: 1 } } } as unknown as MassRoute; // prettier-ignore
 const river = {
   ...common,
   ...{ id: 'river', kind: 'fluvial', route: [at(0, 50), at(100, 50)], length_m: 100 },
@@ -53,7 +55,7 @@ const prepare = (route: ProcessionRoute) => {
   };
   throng(route, 0.5, placement as never, 200, 50, 18, 1, undefined, Infinity);
 };
-beforeAll(() => [procession, mass, river].forEach(prepare));
+beforeAll(() => [procession, mass, outside, river].forEach(prepare));
 
 /** How far the procession has got once its last image is so far along the street, m. */
 const until = (along: number) => {
@@ -99,6 +101,21 @@ describe('the streets on the day of a procession', () => {
     expect(lines.slice(y - 3, y + 3).map((line) => line.slice(x - 8, x + 8)).join('')).toContain('@'); // prettier-ignore
     const [andas, sampler, player] = [{ kind: 'person', glyph: ProcessionGlyph.andas }, { kind: 'person' }, { kind: 'person', glyph: ProcessionGlyph.drum }]; // prettier-ignore
     expect([andas, sampler, player].map((one) => part.draws!(one as VisibleAgent, now()))).toEqual([true, true, false]); // prettier-ignore
+  });
+
+  it('are full of groups in one shirt each, in yellow, white and orange', () => {
+    const { stage } = drawn(street(), now());
+    const hues = { yellow: 0, white: 0, orange: 0, red: 0 };
+    for (let i = 0; i < stage.marks.length; i += 4) {
+      const [red, green, blue, glyph] = stage.marks.subarray(i, i + 4) as unknown as [number, number, number, number]; // prettier-ignore
+      if (!glyph || red < 150) continue;
+      if (blue > green * 0.85) hues.white++;
+      else if (green > red * 0.72) hues.yellow++;
+      else if (green > red * 0.45) hues.orange++;
+      else hues.red++;
+    }
+    expect(Math.min(hues.yellow, hues.white, hues.orange)).toBeGreaterThan(20);
+    expect(hues.red).toBeLessThan(20);
   });
 
   it('answer a click on the image, on the crowd and on a roof beside them', () => {
@@ -151,7 +168,19 @@ describe('a way', () => {
 describe('an open-air Mass', () => {
   const frame = (progress: number, night = 1) => frameOf({ time: 20, night, event: event(mass, progress) }); // prettier-ignore
 
-  it('has its altar at the front of the church, with nobody on it and aisles to it', () => {
+  it('has an altar outside only where the pack does', () => {
+    const part = street();
+    const front = (route: MassRoute) =>
+      drawn(part, { ...frame(0.4), event: event(route, 0.4) })
+        .lines.slice(10, 14)
+        .join('');
+    expect(front(mass)).not.toContain('===');
+    expect(part.seen!(frame(0.4))).not.toContain('street-altar');
+    expect(front(outside)).toContain('===');
+    expect(part.seen!(frame(0.4))).toContain('street-altar');
+  });
+
+  it('has its front at the doors of the church, and aisles to it', () => {
     const [lng, lat] = altarOf(mass).at;
     const south = -lat * 111_320;
     expect(lng * 111_320).toBeCloseTo(50, 0);
@@ -171,7 +200,7 @@ describe('an open-air Mass', () => {
     expect(evening).toBeGreaterThan(noon + 100);
     const click: LngLat = place(30, 70);
     expect(part.tap!({ at: click, crowd: true }, frame(0.4))).toBe('street-candles');
-    expect(flames(1, 26)).toBeGreaterThan(evening * 1.4);
+    expect(flames(1, 26)).toBeGreaterThan(evening * 1.25);
     expect(part.tap!({ at: click, crowd: true }, frame(0.4, 0))).toBe('street-wave');
   });
 

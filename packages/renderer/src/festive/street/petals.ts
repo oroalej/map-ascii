@@ -1,17 +1,16 @@
-/** Petals thrown from the roofs onto a street: they drift down, and lie there for a while. */
+/**
+ * Petals the visitor throws from a roof onto a street: they drift down, and lie there for a while.
+ * No account of the day has any, so nobody throws them by themselves.
+ */
 import { localMetricProjection } from '@atlas/shared';
 import { clamp, dimmed, On, type Ink, type Stage } from '../../scenes/stage';
 import type { LngLat } from '../types';
-import type { Way } from './way';
 
-/** Up to how large a character one can tell any, m, and those of a whole handful at once. */
-const SHOWS = 1.35,
-  HEAPS = 2.4;
+/** Up to how large a character one can tell a handful of them, m. */
+const HEAPS = 2.4;
 /** How long one falls, and lies, s. */
 const FALLS = 3.4,
   LIES = 13;
-/** Those who throw at the image: one so many m along the street, near it, every so many s, so many. */
-const THROWS = { apart: 13, near: 34, every: 3.6, petals: 9 } as const;
 /** The visitor's: how many handfuls from a roof, s apart, and how many petals are in one. */
 const HANDFULS = { times: 5, apart: 1.1, petals: 34 } as const;
 const COLORS: readonly Ink[] = [0xffa6c4, 0xfff4f0, 0xffdf72, 0xff86ac, 0xfff4f0];
@@ -42,37 +41,6 @@ function petal(
     stage.set(col, row, FALLING[turn % FALLING.length]!, color, On.lit);
   } else if (stage.dice(n, 64) * LIES > age - FALLS && (over || stage.isFree(col, row)))
     stage.set(col, row, stage.dice(n, 65) < 0.5 ? ',' : "'", dimmed(color, 0.12), On.land);
-}
-
-/** Those along the street who throw petals at the images as they come by, `images` m along it. */
-export function petalsAlong(stage: Stage, way: Way, images: readonly number[]) {
-  if (stage.wide > SHOWS || !images.length) return;
-  const [least, most] = [Math.min(...images) - THROWS.near, Math.max(...images) + THROWS.near];
-  for (let k = Math.ceil(least / THROWS.apart); k * THROWS.apart < most; k++) {
-    const s = k * THROWS.apart;
-    if (s < 0 || s > way.length) continue;
-    const off = Math.min(...images.map((at) => Math.abs(at - s)));
-    if (off > THROWS.near) continue;
-    const { at, angle, sides } = way.after(s);
-    const [x, y] = stage.spot([at[0], at[1]]);
-    if (!stage.sees(x, y, 20)) continue;
-    const right = stage.dice(k, 51) < 0.5 ? -1 : 1;
-    const wall = right * (sides[right < 0 ? 0 : 1] + 2);
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    const place = (along: number, aside: number) =>
-      [x + cos * along - sin * aside, y + sin * along + cos * aside] as const;
-    const from = place(0, wall);
-    const now = stage.time / THROWS.every + stage.dice(k, 52);
-    for (let turn = Math.floor(now); turn > now - (FALLS + LIES) / THROWS.every; turn--)
-      for (let i = 0; i < THROWS.petals * (1 - off / THROWS.near); i++) {
-        const n = (k * 7919 + turn * 104729 + i * 31) | 0;
-        const lands = place(
-          9 * (stage.dice(n, 53) - 0.5),
-          wall - right * (2 + (sides[0] + sides[1]) * stage.dice(n, 54)),
-        );
-        petal(stage, n, (now - turn) * THROWS.every - 0.5 * stage.dice(n, 55), from, lands);
-      }
-  }
 }
 
 /** Petals the visitor set off: from a roof onto the street, or up from an image all round it. */

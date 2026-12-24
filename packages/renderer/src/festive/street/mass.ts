@@ -1,7 +1,8 @@
 /**
- * A Mass in the open air before a church, from straight above: an altar on a lit platform under a
- * canopy, priests in white, a choir, and aisles that keep the crowd in blocks. For a while lines of
- * people walk up them to the front.
+ * A Mass in the open air before a church, from straight above: light from the doors of the church,
+ * and aisles that keep the crowd in blocks. For a while lines of people walk up them to the front.
+ * Where a city's pack has an altar outside, that is there too: on a lit platform under a canopy,
+ * with priests in white and a choir. Without one all face the church, where the Mass is.
  */
 import { localMetricProjection, type MassRoute } from '@atlas/shared';
 import { eventGroundAllows, groundForRoute } from '../../life/ground-events';
@@ -62,7 +63,7 @@ function onStage(stage: Stage, { at, angle }: Altar): Place {
 const nearestOf = (value: number, every: number) => Math.abs(value - Math.round(value / every) * every); // prettier-ignore
 
 /** Whether the ushers keep a place free: the platform and what is before it, the choir, and the aisles. */
-export function keepsFree(stage: Stage, altar: Altar) {
+export function keepsFree(stage: Stage, altar: Altar, outside: boolean) {
   const place = onStage(stage, altar);
   // From farther up an aisle is a character at least.
   const [half, deep] = [Math.max(AISLE.half, 0.5 * stage.wide), Math.max(AISLE.half, 0.5 * stage.tall)]; // prettier-ignore
@@ -70,7 +71,7 @@ export function keepsFree(stage: Stage, altar: Altar) {
   return (x: number, y: number) => {
     const [out, aside] = from(place, x, y);
     const side = Math.abs(aside);
-    if (out < PLATFORM.deep + APRON && out > -PLATFORM.deep - 2 && side < 24) return true;
+    if (outside && out < PLATFORM.deep + APRON && out > -PLATFORM.deep - 2 && side < 24) return true; // prettier-ignore
     if (out < 0 || out > AISLE.far || stage.wide > NONE) return false;
     return (
       nearestOf(aside, AISLE.across) < level ||
@@ -103,18 +104,23 @@ const SINGERS: Dressed = {
   caps: [0x7a5c4c, 0x86665a, 0x6c5146],
 };
 
-/** Draws it all but the crowd; `strong` of its light, 0-1. */
+/** Draws it all but the crowd; `outside`: with an altar there. */
 export function altarScene(
   stage: Stage,
   altar: Altar,
   progress: number,
   night: number,
-  follows: boolean,
+  { outside, follows }: { outside: boolean; follows: boolean },
 ) {
   const place = onStage(stage, altar);
   const { x, y } = place;
   if (!stage.sees(x, y, AISLE.far)) return;
   const { wide, tall, time } = stage;
+  if (!outside) {
+    stage.glow(...placed(place, -PLATFORM.deep, 0), SHINES * 1.2, 0xffd08a, 0.8 * night);
+    if (!isMark(stage) && during(progress, MASS.lines)) lines(stage, place);
+    return;
+  }
   stage.glow(x, y, SHINES, 0xffdca0, 0.35 + 0.75 * night);
   if (night > 0.2) stage.glow(...placed(place, 3, 0), 12, 0xfff0d0, 0.45 * night);
   const reach = Math.hypot(PLATFORM.broad, PLATFORM.deep);
@@ -133,7 +139,7 @@ export function altarScene(
   });
   if (follows && wide < 2) {
     const [px, py] = placed(place, -0.4, -PLATFORM.broad - 4.4);
-    image(stage, 'statue', px, py, altar.angle, false);
+    image(stage, 'statue', px, py, altar.angle);
     stage.glow(px, py, 7, 0xffc65a, 0.3 + 0.5 * night);
   }
   // Rows of singers beside it, who sway together.

@@ -3,7 +3,7 @@ import type { StreetSound, StreetTap } from '@atlas/renderer';
 import type { FestiveAnswers, FestiveVoices, Sounds } from './types';
 
 export const STREET_LOOPS = {
-  // The band behind the image; and the bells of the church it comes to.
+  // The band behind the image, with a hymn of our own; and bells of the church it comes to, which are imagined.
   bandHymn: { gain: 0.34, carry: 260, takes: 2 },
   peal: { gain: 0.26, carry: 420 },
 } satisfies Sounds;
