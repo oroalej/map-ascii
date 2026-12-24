@@ -62,15 +62,21 @@ it('fills a school’s yard at its breaks and its rooms in between, on school da
   expect(loop('lesson', campus).pan).toBeCloseTo(0.4);
 });
 
-it('sings hymns in turns at a listed church, only during a service', () => {
+it('sings at a listed church, only during a service', () => {
   const local = { churches: [site], schedules: { worship: [{ weekdays: [0], times: ['09:00'] }] } };
-  const sunday = scene({ weekday: 0, minutes: 9 * 60 + 10 });
-  expect(loop('hymn', sunday, local).level).toBeGreaterThan(0.5);
-  expect(loop('hymn', sunday, local).pan).toBeCloseTo(0.2);
-  expect(loop('hymn', sunday, local, 60).level).toBe(0);
-  expect(loop('hymn', { ...sunday, weekday: 1 }, local).level).toBe(0);
-  expect(loop('hymn', { ...sunday, minutes: 11 * 60 }, local).level).toBe(0);
-  expect(loop('hymn', sunday, { ...local, churches: [{ ...site, lng: 0.002 }] }).level).toBe(0);
+  const sunday = scene({ weekday: 0, minutes: 9 * 60 + 1 });
+  const hymn = (...args: Parameters<typeof groundLoops>) =>
+    groundLoops(...args).find(([name]) => name === 'hymn');
+  const [, level, pan] = hymn(sunday, local, airOf(sunday), 0)!;
+  expect(level).toBeGreaterThan(0.5);
+  expect(pan).toBeCloseTo(0.2);
+  for (const [over, more] of [
+    [{ weekday: 1 }, {}],
+    [{ minutes: 11 * 60 }, {}],
+    [{ replay: true }, {}],
+    [{}, { churches: [{ ...site, lng: 0.002 }] }],
+  ] as const)
+    expect(hymn({ ...sunday, ...over }, { ...local, ...more }, airOf(sunday), 0)).toBeUndefined();
 });
 
 it('bustles at the market in its hours, and at malls in the shops’', () => {

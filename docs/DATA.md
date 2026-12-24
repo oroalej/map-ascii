@@ -17,6 +17,7 @@ The pipeline and schemas are city-agnostic. Each city gives its inputs through a
 | [Google Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal) | Buildings first seen after 2016 (`history/first-seen.json`) | CC BY 4.0, credited in the timeline's sources | Yearly, 2016–2023 |
 | Mapillary / KartaView | Street-level photos in the facts dialog | CC BY-SA | Link out or embed per their terms |
 | Archival maps, photos, records (local libraries, universities, parish archives, private collections) | Historical layers, stories, then/now photos | Per item — record permission in content | Must have written permission for anything not public domain |
+| Sound recordings: single clips of [ESC-50](https://github.com/karolpiczak/ESC-50) by their own licenses, [Blanket](https://github.com/rafaelmardojai/blanket), [FLEURS](https://huggingface.co/datasets/google/fleurs) (Filipino), [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE) and [VCSL](https://github.com/sgossner/VCSL), FluidR3 | What the map sounds like (SPEC.md §4 "Sound") | CC0, CC BY 3.0/4.0, public domain, MIT | The ESC-50 collection as a whole is CC BY-NC; only clips whose authors released them as CC0 or CC BY are used, each credited to its author (§6). Speech is blurred until no word can be made out |
 
 ## 2. Pipeline (`pnpm data:build`)
 
@@ -618,6 +619,8 @@ Installations extend the same optional `seasons` layer with strict version-1 `ch
 ## 6. Attribution
 
 "© OpenStreetMap contributors" is always shown. Additional map credits stay one click away under "Sources" in a bounded, keyboard-accessible scrolling popover above the footer. Credits for base-map geometry, including curated vegetation and landmark details, remain available there at every zoom and with Life off or on. DEM attribution is retained when the generated base map uses it.
+
+The recordings heard with Sound on (`apps/web/public/sounds/`) are credited in `credits.json` beside them, which Sources lists after the map credits: for each source who recorded it, its title, link and license, what was changed, and the files it is heard in. Only CC0, CC BY, MIT and public domain sources are used, and a test refuses any other. Add a recording with its credit, its hash and, for a loop, its lap in `apps/web/lib/sound/recordings.json`.
 
 Credits for optional underlays and displayed media accompany that content:
 - Satellite underlays: "Esri Wayback" or "Copernicus Sentinel-2" while the underlay is active

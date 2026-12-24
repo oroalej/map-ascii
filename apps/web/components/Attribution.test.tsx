@@ -34,6 +34,14 @@ beforeEach(() => {
       disconnect = disconnect;
     },
   );
+  const dog = {
+    ...{ by: 'Somebody', title: 'A dog', url: 'https://example.com/dog' },
+    ...{ license: 'CC BY 4.0', edit: 'trimmed' },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve([dog]) })),
+  );
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(16);
   observe.mockClear();
   disconnect.mockClear();
@@ -51,14 +59,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('always links OSM and omits Sources when there are no additional credits', () => {
+it('always links OSM, and credits the sounds even without any other source', async () => {
   setCredits(['© OpenStreetMap contributors']);
   mount();
   const link = container.querySelector('a')!;
   expect(link.textContent).toBe('OpenStreetMap contributors');
   expect(link.href).toBe('https://www.openstreetmap.org/copyright');
-  expect(container.querySelector('button')).toBeNull();
   expect(region()).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+  await act(() => Promise.resolve(button().click()));
+  const [list, dog] = region()!.querySelectorAll('a');
+  expect(list!.pathname).toBe('/sounds/credits.json');
+  expect(dog!.href).toBe('https://example.com/dog');
+  expect(region()!.textContent).toContain('A dog by Somebody (CC BY 4.0; trimmed)');
 });
 
 it('opens every additional credit and link above a separately measured OSM row', () => {
@@ -81,6 +94,7 @@ it('opens every additional credit and link above a separately measured OSM row',
   expect([...region()!.querySelectorAll('a')].map((a) => a.href)).toEqual([
     'https://example.com/dem',
     'https://example.com/details',
+    expect.stringContaining('/sounds/credits.json'),
   ]);
   expect(region()!.textContent).toContain('Terrain');
   expect(region()!.textContent).toContain('Details');

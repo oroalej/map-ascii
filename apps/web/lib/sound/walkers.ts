@@ -11,7 +11,9 @@ export type Footfall = { name: StepName; take: number; delay: number; rate: numb
 type StepName = Extract<ShotName, `step${string}`>;
 
 /** How many of the nearest walkers are heard, each on their own. */
-const PAIRS = 4;
+const PAIRS = 2;
+/** Soft soles: no footfall stands out from the street. */
+const SOFT = 0.4;
 /** Slower than this, m/s, they are standing or shifting about. */
 const STANDING = 0.3;
 /** How far a step takes someone, m, as they are drawn (`PEOPLE.stride` in life/config.ts). */
@@ -87,12 +89,12 @@ const trait = (id: string, salt: number) => {
   return ((hash ^ (hash >>> 15)) >>> 0) / 4294967296;
 };
 type Look = NonNullable<SoundingAgent['people']>[number];
-/** Whoever is off to work wears shoes. Most others are in slippers. */
+/** Whoever is off to work wears shoes. The others are in slippers or sneakers. */
 const shoesOf = (id: string, { kind, figure }: Look): (typeof SHOES)[number] => {
   if (kind === 'worker') return 'shoes';
-  const slippers = kind === 'elder' || figure === 'child' ? 0.75 : 0.5;
-  const share = trait(id, 7);
-  return share < slippers ? 'slippers' : share < slippers + 0.2 ? 'shoes' : 'sneakers';
+  return trait(id, 7) < (kind === 'elder' || figure === 'child' ? 0.85 : 0.7)
+    ? 'slippers'
+    : 'sneakers';
 };
 
 /**
@@ -129,6 +131,7 @@ export class Walkers {
           rate: (child ? 1.2 : 0.93 + 0.14 * trait(id, 13)) * (0.98 + 0.04 * Math.random()),
           level: {
             gain:
+              SOFT *
               SHOT_GAIN[name] *
               clamp(usual) *
               fade(close) *
