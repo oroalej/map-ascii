@@ -7,7 +7,7 @@ import { useLifeStore, type LifePrefs } from '@/state/life';
 import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { EventStatus } from './EventStatus';
-import { TIME_LABELS, type MenuPanelProps } from './MenuPanel';
+import { timeLabel, type MenuPanelProps } from './MenuPanel';
 import { MONTHS, useMonthly } from './MonthControl';
 import styles from './MapMenu.module.css';
 
@@ -26,7 +26,7 @@ function ChangedStatus({ seasons, climate, streetWorks }: StatusProps) {
   const labels: string[] = [];
   const live: Partial<LifePrefs> = {};
   if (time !== 'live') {
-    labels.push(TIME_LABELS[time]);
+    labels.push(timeLabel(time));
     live.time = 'live';
   }
   // The wind stands still with reduced motion.
@@ -40,7 +40,8 @@ function ChangedStatus({ seasons, climate, streetWorks }: StatusProps) {
   }
   if (preview) {
     labels.push(preview.title.en);
-    live.season = 'auto';
+    // The month it has set too, also where the menu has no months.
+    Object.assign(live, { season: 'auto', month: undefined, picked: undefined });
   }
   return labels.length ? (
     <BackToLive labels={labels} onLive={() => useLifeStore.setState(live)} />

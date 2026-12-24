@@ -500,6 +500,8 @@ it('while closed, says what is not live and takes it all back in one click', asy
   expect(status()).toBeUndefined();
   click('Menu');
   expect(status()).toBe('Showing 22:00 · wind: storm · April · Winter');
+  act(() => useLifeStore.setState({ time: 1430 }));
+  expect(status()).toBe('Showing 23:50 · wind: storm · April · Winter');
   act(() => useLifeStore.setState({ time: 'live' }));
   expect(status()).toBe('Showing wind: storm · April · Winter');
   focus(button('Back to live'));
@@ -514,6 +516,17 @@ it('while closed, says what is not live and takes it all back in one click', asy
   expect(status()).toBe('Showing 06:00');
   click('Back to live');
   expect(useLifeStore.getState()).toMatchObject({ time: 'live', wind: 'gusty' });
+});
+
+it('has the hour of a season as one more choice, in order, until another is chosen', async () => {
+  useLifeStore.setState({ time: 1140 });
+  await mount(DESKTOP);
+  const times = () => [...group('Time')!.querySelectorAll('label')].map((l) => l.textContent);
+  expect(times()).toEqual(['Live', '06:00', '08:00', '12:00', '18:00', '19:00', '22:00']);
+  expect(radio('Time', '19:00').checked).toBe(true);
+  act(() => radio('Time', '22:00').click());
+  expect(useLifeStore.getState().time).toBe('night');
+  expect(times()).not.toContain('19:00');
 });
 
 it('names a month that only moves street works on, and only where there are any', () => {
@@ -661,14 +674,24 @@ it('lists the events in order, keeps the caption across seasons and restores the
   expect(clock()).toBe('12:00 · event');
   expect(radio('Time', '12:00').disabled).toBe(true);
   for (const element of [group('Time')!, radio('Time', 'Live')])
-    expect(element.getAttribute('title')).toBe('The event sets the time while it plays.');
+    expect(element.getAttribute('title')).toBe(
+      'The event sets the time and the month while it plays.',
+    );
+  // Its clock is the chosen one, after Live, and moves none of the others.
+  const times = () => [...group('Time')!.querySelectorAll('label')].map((l) => l.textContent);
+  const others = ['06:00', '08:00', '12:00', '18:00', '22:00'];
+  expect(times()).toEqual(['Live', '12:00', ...others]);
+  expect(group('Time')!.querySelectorAll('label')[1]!.querySelector('input')!.checked).toBe(true);
   // Under what started it, so nothing moves away from the pointer.
   const played = () => container.querySelector('[role=group][aria-label=Events]')!;
   expect(played().nextElementSibling!.contains(button('Stop'))).toBe(true);
   act(() => useUiStore.setState({ procession: run(0.25) }));
   expect(clock()).toBe('13:00 · event');
+  expect(times()).toEqual(['Live', '13:00', ...others]);
+  // It brings its own season, whatever is picked.
   act(() => useLifeStore.setState({ season: 'winter' }));
-  expect(events()).toEqual(['▶ Legacy river']);
+  expect(events()).toEqual([...inSeason, '▶ Legacy river']);
+  expect(radio('Season', 'Feast').checked).toBe(true);
   expect(caption()).toContain('(simulated)');
   // The menu closed: the event is what the map shows, not the time it was left at.
   click('Menu');

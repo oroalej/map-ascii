@@ -1,5 +1,5 @@
 import type { ProcessionRun } from '@atlas/renderer';
-import type { ClimateConfig, RuntimeStreetWorks } from '@atlas/shared';
+import { epochDay, type ClimateConfig, type RuntimeStreetWorks } from '@atlas/shared';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -169,9 +169,13 @@ it('says nothing of them in any year but today’s, which has none', () => {
   act(() => useAtlasStore.setState({ year: PRESENT }));
   pick(4);
   expect(note()).toBe('Building sites and road repairs as far as they are by April.');
-  // Nor while an event is played again, whose day they are of.
-  const procession = { id: 'street', live: false, progress: 0 } as ProcessionRun;
+  // Nor while an event is played again, whose day they are of, and which has the month.
+  const time = { day: epochDay(2026, 12, 11) };
+  const procession = { id: 'street', live: false, progress: 0, time } as ProcessionRun;
   act(() => useUiStore.setState({ procession }));
+  expect(chosen().map(shown)).toEqual(['Dec']);
+  expect(radios().every((radio) => radio.disabled)).toBe(true);
   expect(note()).toBeUndefined();
   act(() => useUiStore.setState({ procession: null }));
+  expect(chosen().map(shown)).toEqual(['Apr']);
 });

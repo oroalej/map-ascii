@@ -38,7 +38,7 @@ beforeEach(() => {
 afterEach(() => {
   detach?.();
   useAtlasInstance.setState({ atlas: null });
-  useLifeStore.setState({ month: undefined });
+  useLifeStore.setState({ month: undefined, picked: undefined });
   setTourRunner(null);
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -127,6 +127,13 @@ it('takes the month from the URL, writes each new one into it, and drops today',
   expect(month()).toBe(11);
   history('lat=1&lng=2&z=15&month=nope');
   expect(month()).toBeUndefined();
+  // A season that is picked keeps its own where the URL has none.
+  const before = { time: 'live', month: undefined } as const;
+  useLifeStore.setState({ picked: { time: 1140, month: 12, before } });
+  history('lat=1&lng=2&z=15');
+  expect(month()).toBe(12);
+  history('lat=1&lng=2&z=15&month=4');
+  expect(month()).toBe(4);
 });
 
 it('leaves the life of the map alone on Back and Forward, but for another month', () => {

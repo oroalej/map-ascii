@@ -36,8 +36,12 @@ function restoreSelection(sel: string | null = null) {
   if (isPastId(sel)) timelineControls.open();
 }
 
-/** Only a month that differs: whatever is set in the life store ends the people's talk (`setLife`). */
-function showMonth(month: number | undefined) {
+/**
+ * The month of the URL, or without one that of the season that is picked, if any. Only one that differs:
+ * whatever is set in the life store ends the people's talk (`setLife`).
+ */
+function showMonth(inUrl: number | undefined) {
+  const month = inUrl ?? useLifeStore.getState().picked?.month;
   if (useLifeStore.getState().month !== month) useLifeStore.setState({ month });
 }
 
