@@ -14,7 +14,7 @@ import {
 } from './simulate';
 import { SOAKED } from './soaked';
 import { continuityMover, left, right } from './testing/continuity';
-import type { CraftType } from './vehicles';
+import { VEHICLES, type CraftType } from './vehicles';
 
 const pm = 1 / metersPerUnit(left);
 /** Everything is laid out around the middle of the tile, or of its east edge, in meters. */
@@ -154,6 +154,10 @@ describe('a wheel in a pothole', () => {
     expect(hit!.speed).toBeGreaterThan(5);
     const { least, perSpeed } = HITS.reach;
     expect(hit!.reach).toBeCloseTo(f.hole.width / 2 + least + perSpeed * hit!.speed, 1);
+    // The car is over it, all but on one side, and lets it out on both.
+    const [l, r] = hit!.sides!;
+    expect(l + r).toBeCloseTo(VEHICLES.car.width, 5);
+    expect(Math.min(l, r)).toBeLessThan(0.5);
     // It threw out a little.
     expect(f.hole.level).toBeGreaterThan(1 - HITS.throws[1] - 0.001);
     expect(f.hole.level).toBeLessThan(1 - HITS.throws[0]);

@@ -44,8 +44,10 @@ export type HoleHit = {
   way: 1 | -1;
   /** How full the hole was, 0-1: it splashes, or only stones fly. */
   full: number;
-  /** How far to each side of the hole's middle the water goes, m. */
+  /** How far to each side of the hole's middle the water goes where nothing covers it, m. */
   reach: number;
+  /** How far to the left and the right of that middle the vehicle reaches, m: see `flungTo`. */
+  sides?: readonly [left: number, right: number];
 };
 export type Hole = Pothole & {
   /** How full of water it is, 0-1. */

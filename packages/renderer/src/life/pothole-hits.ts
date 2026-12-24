@@ -146,7 +146,16 @@ export class PotholeHits {
           if (hole.hit && at - hole.hit.at < HITS.again) continue;
           if (!world.free(source, m)) return;
           const way = hx * hole.hx + hy * hole.hy < 0 ? -1 : 1;
-          this.hit(life, hole, { at, speed, way, full: hole.level }, source, m, vehicle);
+          const aside = (dy * hole.hx - dx * hole.hy) * way;
+          const sides = [width / 2 - aside, width / 2 + aside].map((side) => Math.max(0, side));
+          const hit = {
+            at,
+            speed,
+            way,
+            full: hole.level,
+            sides: sides as [number, number],
+          } as const;
+          this.hit(life, hole, hit, source, m, vehicle);
           return;
         }
       }

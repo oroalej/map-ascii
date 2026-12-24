@@ -3,6 +3,7 @@
  * which the rain fills from its middle, and a few loose stones beside it. And what flies when a wheel
  * goes through one: water to both sides, or grit and dust where it is dry.
  */
+import { flungTo } from '../life/flung';
 import { sample } from '../life/random';
 import { DROPS, eachOfRing, RINGS } from '../life/rings';
 import type { WorksThing } from '../life/street-works';
@@ -186,6 +187,7 @@ export function splashAt(
   const out: Fleck[] = [];
   if (!hit || age < 0 || age >= SPLASH.seconds) return out;
   const { speed, reach } = hit;
+  const { from, to } = flungTo({ width }, hit);
   /** Where what flies `lean` forward starts, m from its middle: outside its rim, which stays to be seen. */
   const edge = (lean: number) =>
     1 /
@@ -209,12 +211,17 @@ export function splashAt(
       const air = mix(flies, share);
       const at = (age - after * own(n, 23)) / air;
       if (at < 0) continue;
-      const from = edge(lean);
-      const flown = from + Math.max(0, reach * share - from) * (1 - (1 - Math.min(1, at)) ** 1.6);
-      const [ahead, right] = [Math.sin(lean) * flown, Math.cos(lean) * flown * side];
+      // From the rim, or from beside the vehicle that is over it by then.
+      const s = +(side > 0);
+      const [rim, beside] = [edge(lean), from[s]! && from[s] + 0.5 * wide];
+      const starts = Math.max(beside, Math.cos(lean) * rim);
+      const flown =
+        Math.max(0, to[s]! - Math.max(beside, rim)) * share * (1 - (1 - Math.min(1, at)) ** 1.6);
+      const ahead = Math.sin(lean) * (rim + flown),
+        right = (starts + Math.cos(lean) * flown) * side;
       if (at < 1) {
         // Stretched by how fast it goes at first, and a drop as it comes down.
-        const way = Math.round((angle + Math.atan2(right, ahead)) / (Math.PI / 4)) & 3;
+        const way = Math.round((angle + side * (Math.PI / 2 - lean)) / (Math.PI / 4)) & 3;
         const glyph =
           at < 0.4 ? DASHES[way]! : at < 0.9 ? "*':*"[Math.floor(4 * own(n, 24))]! : '.';
         out.push([glyph, ahead, right, [colors[0], colors[1], at]]);

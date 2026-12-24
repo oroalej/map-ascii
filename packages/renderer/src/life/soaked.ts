@@ -4,6 +4,7 @@
  * while. The water needs a moment to get to them, so nothing happens before it is there.
  */
 import { TILE_EXTENT as EXTENT } from '@atlas/shared';
+import { flungTo } from './flung';
 import type { HitWorld } from './pothole-hits';
 import { inFrame } from './pothole-hits';
 import type { Hole, HoleHit } from './potholes';
@@ -56,17 +57,23 @@ export class Soaked {
   splash(world: HitWorld, life: TileLife, hole: Hole, hit: HoleHit): Got[] {
     const got: Got[] = [];
     const clock = world.clock();
+    const { to } = flungTo(hole, hit);
     const [behind, ahead] = SOAKED.along.map((more) => hole.length / 2 + more) as [number, number];
     for (const other of world.tiles()) {
       const at = inFrame(life, other, hole);
       const { perMeter } = other;
-      const far = (SOAKED.beside + hit.reach) * perMeter;
+      const far = (SOAKED.beside + Math.max(...to)) * perMeter;
       if (at.x < -far || at.y < -far || at.x > EXTENT + far || at.y > EXTENT + far) continue;
       const take = (owner: Splashed, p: { x: number; y: number }) => {
         const [dx, dy] = [(p.x - at.x) / perMeter, (p.y - at.y) / perMeter];
         const along = (dx * hole.hx + dy * hole.hy) * hit.way,
-          across = Math.abs(dy * hole.hx - dx * hole.hy);
-        if (across > hit.reach + SOAKED.shoulder || along < -behind || along > ahead) return;
+          across = (dy * hole.hx - dx * hole.hy) * hit.way;
+        if (
+          Math.abs(across) > to[across < 0 ? 0 : 1] + SOAKED.shoulder ||
+          along < -behind ||
+          along > ahead
+        )
+          return;
         if (clock - (this.last.get(owner)?.at ?? -Infinity) < SOAKED.again) return;
         if (!world.free(other, owner) || !gives(other, owner)) return;
         got.push({ life: other, owner, far: Math.hypot(dx, dy) });

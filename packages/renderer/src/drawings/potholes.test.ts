@@ -107,6 +107,17 @@ describe('what a wheel throws out of it', () => {
     expect(farthest(flecks)).toBeGreaterThan(2.6 * 0.75);
   });
 
+  it('comes out beside the vehicle, which covers the hole, and less far where it has all of it to pass', () => {
+    const [left, right] = [1.6, 0.2];
+    for (const age of [0.05, 0.2, 0.4, 0.7]) {
+      const flecks = at(age, hit({ sides: [left, right] })).map(([, , aside]) => aside);
+      for (const aside of flecks)
+        expect(aside < 0 ? -aside : aside).toBeGreaterThan(aside < 0 ? left : right);
+      expect(-Math.min(...flecks)).toBeLessThanOrEqual(left + (2.6 - 0.5) * 0.6 + 1e-9);
+      expect(Math.max(...flecks)).toBeLessThanOrEqual(2.6);
+    }
+  });
+
   it('is more of it the faster the wheel went, and less from afar', () => {
     expect(at(0.2).length).toBeGreaterThan(at(0.2, hit({ speed: 4 })).length);
     expect(at(0.2, hit(), AT.afar[0]).length).toBeLessThan(at(0.2).length);
