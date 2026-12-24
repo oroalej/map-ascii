@@ -2065,6 +2065,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         else if (action === 'signal') {
           const [lng, lat] = note?.at ?? tap.at;
           emit('interact', { kind: action, went: went ?? 'changed', lng, lat });
+          if (went === 'broke') touches!.add([touch!.sparks([lng, lat], touch!.chances())], at);
         } else if (action !== 'agent') emit('interact', { kind: action, lng, lat });
         if (action === 'firework') {
           const requests = (requestedFireworks ??= []);
@@ -2096,9 +2097,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         }
       }
       const { signalOffsets, signalClock = 0 } = drawnLife ?? {};
-      if (lights && signalOffsets)
-        for (const [lng, lat] of lights.mended(fixtures, signalOffsets, signalClock, viewBounds()))
+      if (lights && signalOffsets) {
+        const now = [fixtures, signalOffsets, signalClock, viewBounds()] as const;
+        for (const [lng, lat] of lights.mended(...now))
           emit('interact', { kind: 'signal', went: 'mended', lng, lat });
+        touches!.add(lights.crackles(...now), at);
+      }
       if (inspected && drawnLife?.generation !== inspected.generation) lifeHover.clear();
       if (hold && drawnLife?.generation !== holdGeneration) dropHold();
       // The hand hears of it at once too: the picture may have them a little later (Hand.look).
@@ -4048,6 +4052,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             fixtures: shownFixtures(),
             clock: {
               at: drawnLife?.signalClock ?? 0,
+              runs: !!drawnLife && lifeActive(),
               offsets: drawnLife?.signalOffsets,
             },
             cut: !!currentOutage(),
