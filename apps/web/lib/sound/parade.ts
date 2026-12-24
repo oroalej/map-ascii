@@ -28,7 +28,7 @@ interface Brass {
 }
 
 /** The levels of a horn's harmonics, soft and loud, as cycles to look up. */
-function brass(soft: readonly number[], loud: readonly number[]): Brass {
+export function brass(soft: readonly number[], loud: readonly number[]): Brass {
   const horn = { soft: new Float32Array(1025), edge: new Float32Array(1025) };
   loud.forEach((gain, h) => {
     const low = soft[h] ?? 0;
@@ -58,7 +58,7 @@ interface Player {
  * Adds a line `[note, beats, …]` (note 0 is a rest). The tongue starts each note a little flat and
  * too hard, it settles, and the louder it is at any moment the brighter it is.
  */
-function blow(
+export function blow(
   out: Float32Array,
   { soft, edge }: Brass,
   line: readonly number[],
@@ -218,7 +218,7 @@ function each(pattern: string, play: (time: number, mark: string, i: number) => 
 }
 
 /** Three snare drums struck together, never quite at once. */
-function snare(accent: number, wires: Float32Array, rand: Rand): Float32Array {
+export function snare(accent: number, wires: Float32Array, rand: Rand): Float32Array {
   const hit = buffer(0.3);
   for (let player = 0; player < 3; player++) {
     const late = player * 0.004 * between(rand, 0.4, 1.4);
