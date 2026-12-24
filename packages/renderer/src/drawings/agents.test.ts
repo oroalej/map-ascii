@@ -14,7 +14,9 @@ import { PUFF_STRIDE, puffLook } from '../life/exhaust';
 import { headwear } from '../life/headwear';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
+import { parasolsOn, pointedAgent } from '../life/pointed';
 import type { VisibleAgent } from '../life/simulate';
+import type { LifeSurfaceFrame } from '../life/surface-visibility';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, COVER, Flag } from '../shaders/drawings/agents';
@@ -1241,6 +1243,50 @@ it('opens a wheel of two colors over a cart that hides neither its vendor nor th
     }
 });
 
+it('has a parasol be part of its vendor for the pointer, wherever it is drawn', () => {
+  glide();
+  for (const zoom of [21.5, 21, 20.5, 20, 19.6, 19.2, 18.5])
+    for (let turn = 0; turn < 360; turn += 45) {
+      const agents = [vendorAt(turn, { peddler: sorbetes(1) })];
+      const frame = frameOf(agents, { camera: { ...camera, zoom } });
+      const wheel = draw(frame).find(({ flags }) => flags & Flag.high)!;
+      const { grid, view, box, offset } = frame;
+      const owners = new Uint32Array(200 * 80);
+      const [col, row] = frame.placement.toCell(agents[0]!.lng, agents[0]!.lat);
+      owners[Math.floor(row) * 200 + Math.floor(col)] = 1;
+      const over = {
+        ...{ owners, agents, dpr: 1, reach: [0.1, 0.1] },
+        targets: Object.assign(targets, { cols: 200, rows: 80 }),
+        grid: { ...grid, cellWidth: view.cellDev.w, cellHeight: view.cellDev.h },
+      } as unknown as LifeSurfaceFrame;
+      /** So far from its hub, in halves of the wheel. */
+      const on = (across: number, down: number) => {
+        const [wide, tall] = [wheel.cols, wheel.rows].map((size) => size / 2 - 1) as [
+          number,
+          number,
+        ];
+        const x = (wheel.col + wheel.cols / 2 + across * wide) * box[0] - offset[0]!;
+        const y = (wheel.row + wheel.rows / 2 + down * tall) * box[1] - offset[1]!;
+        return pointedAgent([x, y], over).agent;
+      };
+      for (const [across, down] of [
+        [0, 0],
+        [0.95, 0],
+        [-0.95, 0],
+        [0, 0.95],
+        [0, -0.95],
+      ] as const)
+        // prettier-ignore
+        expect(on(across, down), `${zoom} ${turn} ${across} ${down}`).toBe(agents[0]);
+      // Off its rim, on the side that is away from the vendor.
+      const [east, south] = [turn < 90 || turn > 270, turn < 180];
+      expect(on(east ? 1.6 : -1.6, south ? 1.6 : -1.6), `${zoom} ${turn}`).toBeNull();
+    }
+  // None is left of one that has been folded.
+  draw(frameOf([vendorAt(0, { peddler: sorbetes(0) })]));
+  expect(parasolsOn(targets).size).toBe(0);
+});
+
 it('shows three lids on a folded cart: purple yam, mango and cheese', () => {
   for (const size of [0, 1, 2])
     for (const art of ARTS['box-cart'][size]!) {
@@ -1268,6 +1314,28 @@ it('lights the ground round a vendor’s lamp, under everybody, down to z18.5', 
   // A gust makes it flicker.
   const [bright, dim] = [1, 0.5].map((lamp) => lit(lamp, 20)[0]!.colors[0]!);
   expect(dim! >> 16).toBeLessThan(bright! >> 16);
+});
+
+it('has the light of a lamp fall off evenly to all sides, and only warm what stands on the ground', () => {
+  vi.mocked(setChangedUniforms).mockClear();
+  const made = stamps.length;
+  const lamp = { id: 'x', label: 'X', prop: 'basket', parasol: 0, lamp: 1 } as const;
+  const groundPicks = { of: 'the ground' };
+  draw(frameOf([vendorAt(0, { ...person({ figure: 'basket' }), peddler: lamp })], { camera: { ...camera, zoom: 18.7 } }, { groundPicks })); // prettier-ignore
+  const parts = stamps.slice(made).map((stamp) => stamp.split(',').map(Number));
+  const cells = parts.find((stamp) => stamp[(stamp.length >> 2) * 2 + 1] === Role.pool)!;
+  // With a margin all round.
+  const [cols, rows] = [19, 11];
+  expect(cells).toHaveLength(2 * cols * rows);
+  const near = (col: number, row: number) => {
+    const [glyph, role] = cells.slice(2 * (row * cols + col));
+    return role === Role.pool ? glyph! : -1;
+  };
+  const middle = Array.from({ length: cols }, (_, col) => near(col, 5));
+  expect(middle).toEqual([-1, 0, 1, 2, 4, 5, 6, 7, 8, 9, 8, 7, 6, 5, 4, 2, 1, 0, -1]);
+  const down = Array.from({ length: rows }, (_, row) => near(9, row));
+  expect(down).toEqual([-1, 1, 3, 5, 7, 9, 7, 5, 3, 1, -1]);
+  expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({ u_ground: groundPicks });
 });
 
 it('has steam rise from hot goods and go with the wind, more of it while they are served', () => {
@@ -1316,6 +1384,17 @@ it('leaves the scoop a child dropped where it fell, in the color it had in their
     expect(more).toEqual([]);
     expect(scoop!.colors[0]).toBe(SERVED_COLORS[(held!.flags >> Flag.beacon) & 15]);
   }
+});
+
+it('leaves that scoop where it is while the child walks off', () => {
+  glide();
+  const child = { ...person({ figure: 'child' }), inspectionId: 72600 };
+  const spots = Array.from({ length: 30 }, (_, i) => {
+    const shown = draw(frameOf([agent(-0.05 * i, 0, { ...child, dropped: at(1.5, 0) })]));
+    const { col, row } = shown.find(({ cols }) => cols === 3)!;
+    return `${col}/${row}`;
+  });
+  expect(new Set(spots).size).toBe(1);
 });
 
 it('sets the buckets of a vendor who sells down before them, without their pole', () => {

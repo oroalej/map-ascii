@@ -31,8 +31,9 @@ export type PickGrid = {
   /** The characters with whoever moves among them, and what draws into them. */
   picks: WebGLTexture;
   framebuffer: WebGLFramebuffer;
-  /** What draws into those of what stands still. */
+  /** What draws into those of what stands still, and they themselves. */
   ground: WebGLFramebuffer;
+  groundPicks: WebGLTexture;
 };
 
 /** What has marked its characters in the stencil, for those drawn later to keep off, a bit each. */

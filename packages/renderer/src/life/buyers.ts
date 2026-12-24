@@ -302,7 +302,10 @@ export class Buyers {
         this.world.feel(round.life, person, round.rng() < 0.6 ? 'yummy' : 'happy');
         if (person.buys!.holds === 'cone' && child(serving.guest) && !round.dropped) {
           const drops = sample(owner.seed ^ owner.callToken, serving.guest.arrived, 41);
-          if (drops < BUYERS.drop.share) serving.guest.drops = BUYERS.drop.after;
+          if (drops < BUYERS.drop.share) {
+            serving.guest.drops = BUYERS.drop.after;
+            round.dropped = true;
+          }
         }
       }
       round.serving = undefined;
@@ -325,11 +328,13 @@ export class Buyers {
   /** Down it goes; and the vendor has another one for them before anybody else gets theirs. */
   private drop(guest: Guest) {
     const { life, person, round } = guest;
+    guest.drops = undefined;
+    // The vendor is off already, with no other one for them: they hold on to it.
+    if (this.rounds.get(round.owner) !== round) return;
     const ahead = BUYERS.drop.ahead * life.perMeter;
     person.buys = { dropped: { x: person.x + person.hx * ahead, y: person.y + person.hy * ahead } };
-    guest.drops = guest.enjoys = undefined;
+    guest.enjoys = undefined;
     guest.arrived = 0;
-    round.dropped = true;
     this.world.feel(life, person, 'crying');
   }
 

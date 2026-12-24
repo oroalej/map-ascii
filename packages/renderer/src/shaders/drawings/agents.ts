@@ -140,6 +140,7 @@ uniform float u_time;
 // The moon's phase passes over them unnoticed, and a cloud's shadow is v_clouded.
 const float cloudShade = 1.0;
 const float u_moon = 0.5;
+uniform sampler2D u_ground;    // the picks of what stands still
 uniform sampler2D u_hidden;    // which characters are behind somebody else's
 flat in ivec2 v_from;
 flat in vec2 v_place;          // where it is on the map, from where it is drawn, in characters
@@ -223,11 +224,20 @@ void main() {
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.eyes}) glow = color = v_accent;
   else if (role == ${Role.pool}) {
-    // Each character of the ground keeps its own as the light goes by, and some of them none.
-    float at = restless(0.0), near = float(glyph - ${letter('0')}) / 9.0;
-    if (lamps < 0.05 || at > 0.45 + 0.5 * near) discard;
-    glyph = at < 0.3 * near ? ${letter('+')} : at < 0.75 * near ? ${letter(':')} : ${letter('.')};
-    glow = color = mix(v_accent, v_paint, near) * lamps;
+    if (lamps < 0.05) discard;
+    // It is bright for most of the way, and falls off at its rim.
+    float at = restless(0.0), near = sqrt(float(glyph) / 9.0);
+    vec4 was = texelFetch(u_ground, ivec2(gl_FragCoord.xy + v_place), 0);
+    int there = int(was.a * 255.0 + 0.5) & 127;
+    color = mix(v_accent, v_paint, near) * lamps;
+    // Kerbs, lines, grass and all that stands there are only warmed. On bare ground each character
+    // keeps its own as the light goes by, and some of them none.
+    if (there > ${letter(';')}) {
+      glyph = there;
+      color = max(was.rgb, color);
+    } else if (at > 0.5 + 0.6 * near) discard;
+    else glyph = at < 0.45 * near ? ${letter('+')} : at < 0.95 * near ? ${letter(':')} : ${letter('.')};
+    glow = color;
   }
   else if (role == ${Role.food}) color = served[(v_flags >> ${Flag.beacon}) & 15];
   else if (role == ${Role.clear}) {
