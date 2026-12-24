@@ -200,12 +200,21 @@ describe('where it comes down', () => {
     expect(cuts.call).toMatchObject({ at: post(0).base, street: post(0).roadCenter });
   });
 
-  it('is well in view, at a lamp that burns, in a block without a traffic light', () => {
-    // At the edge, under the menu; broken; and with a signal in the block, which takes 110 m at most.
-    fixtures = [post(120), post(0, 80), post(0, 0, LampState.dead), post(-40), signal(-100)];
+  it('is well in view, at a lamp that burns, with a traffic light beside it or not', () => {
+    // At the edge, under the menu; and broken.
+    fixtures = [post(120), post(0, 80), post(0, 0, LampState.dead)];
     expect(first()).toBeUndefined();
-    fixtures = [...fixtures, post(75)];
+    fixtures = [...fixtures, post(75), signal(80)];
     expect(where()).toEqual([75, 0]);
+    run(5);
+    expect(power.unlit(fixtures)).toEqual([{ seed: 0, midBlock: false }]);
+  });
+
+  it('is seen from as far out as the lamps of a neighborhood are, and no farther', () => {
+    scene = { camera: { ...camera, zoom: CUTS.zoom - 0.1 } };
+    expect(first()).toBeUndefined();
+    scene = { camera: { ...camera, zoom: CUTS.zoom } };
+    expect(where()).toBeDefined();
   });
 
   it('is nearer to the middle if there is a lamp', () => {
@@ -324,7 +333,10 @@ describe('until it is mended', () => {
     ['Life goes off or the year changes', { lively: false }, 1],
     [
       'it has been out of view for long',
-      { bounds: [...place(500, 0), ...place(800, 200)] as unknown as StormScene['bounds'] },
+      {
+        camera: { ...camera, lng: place(650, 0)[0] },
+        bounds: [...place(500, 0), ...place(800, 200)] as unknown as StormScene['bounds'],
+      },
       CUTS.away + 1,
     ],
   ])('is as if nothing had been once %s', (_name, more, after) => {
@@ -333,6 +345,16 @@ describe('until it is mended', () => {
     run(after);
     expect([power.outage, cuts.call]).toEqual([undefined, undefined]);
     expect(report.mock.calls).toEqual([[true]]);
+  });
+
+  it('goes on for as long as the view is in the dark, wherever the pole is', () => {
+    run(20);
+    scene = {
+      camera: { ...camera, lng: place(80, 0)[0], zoom: 20 },
+      bounds: [...place(60, -15), ...place(100, 15)] as unknown as StormScene['bounds'],
+    };
+    run(CUTS.away + 20);
+    expect(cut()).toBe(true);
   });
 
   it('calls the crew off when the map moves on to another hour', () => {

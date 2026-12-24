@@ -274,6 +274,39 @@ describe('a storm took the power', () => {
     }
   });
 
+  it('brings more of them out all over the neighborhood, few of them at night', () => {
+    const dark = outage(undefined, true);
+    const { block } = dark;
+    // Three times as wide, with the lamp in its middle.
+    const off = block.size * block.step;
+    dark.block = {
+      ...block,
+      step: 3 * block.step,
+      west: block.west - off,
+      north: block.north - off,
+    };
+    const houses = Array.from({ length: 400 }, (_, i) =>
+      box(-240 + 24 * (i % 20), -240 + 24 * Math.floor(i / 20), 8, 8),
+    );
+    const doors = (minutes: number, of = dark) =>
+      neighborsOf(of, town(houses), minutes).map(({ door }) => metersOf(door));
+    const all = doors(20 * 60);
+    expect(all).toHaveLength(20);
+    const [near, far] = [all.slice(0, 6), all.slice(6)];
+    for (const { x, y } of near) expect(Math.hypot(x, y)).toBeLessThan(45);
+    for (const one of far)
+      for (const other of all)
+        if (other !== one) expect(Math.hypot(one.x - other.x, one.y - other.y)).toBeGreaterThan(40);
+    for (const side of [-1, 1])
+      expect([far.some(({ x }) => side * x > 100), far.some(({ y }) => side * y > 100)]).toEqual([
+        true,
+        true,
+      ]);
+    expect(doors(2 * 60)).toHaveLength(7);
+    // A visitor's own brownout has only those beside the lamp.
+    expect(doors(20 * 60, { ...dark, fault: undefined })).toEqual(near);
+  });
+
   it('gives nobody a light by day', () => {
     const { crowd, join } = crowdOf(town(ROW), 12 * 60, { storm: true, daylight: 1 });
     const agents = Array.from({ length: 20 }, (_, i) => person(i, i));

@@ -2,10 +2,11 @@ import { localMetricProjection } from '@atlas/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { project } from './camera';
 import type { StreetFixture } from './life/fixtures';
-import { LampState, type VisibleLamp } from './life/lights';
+import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
 import { Power, type LampFixture } from './power';
 import type { Generator } from './power/generators';
 import { BLINK_MS } from './power/lamps';
+import { markOf } from './power/mark';
 import { OUTAGE } from './power/outage';
 
 const { from } = localMetricProjection([123, 13]);
@@ -248,6 +249,110 @@ describe('a line that a storm brings down', () => {
     expect(watch(0, start + 10_000, start + 60_000, 100).pictures).toBe(0);
   });
 
+  describe('over a whole neighborhood', () => {
+    /** Lamps every 40 m over all of it, and on beyond. */
+    const lamps = Array.from({ length: 21 * 21 }, (_, i) => {
+      const spot = from([-400 + 40 * (i % 21), -400 + 40 * Math.floor(i / 21)]);
+      return light(0, { lng: spot[0], lat: spot[1], center: spot, pool: spot });
+    });
+    const { to } = localMetricProjection([123, 13]);
+    const away = ({ lng, lat }: VisibleLamp) => Math.hypot(...to([lng, lat]));
+    /** For how long from `from` on each lamp is off, ms, in steps of 20. */
+    const turns = (start: number, ms: number, on: boolean) => {
+      const at = new Map<VisibleLamp, number>();
+      const turned = new Map<VisibleLamp, number>();
+      for (let now = start; now <= start + ms; now += 20) {
+        power.tick(now, false);
+        const burning = new Set(power.lit(lamps));
+        for (const lamp of lamps)
+          if (burning.has(lamp) === on) {
+            if (!at.has(lamp)) at.set(lamp, now - start);
+          } else if (at.delete(lamp)) turned.set(lamp, (turned.get(lamp) ?? 0) + 1);
+      }
+      // None of them blinks.
+      expect(turned.size).toBe(0);
+      return at;
+    };
+
+    it('goes dark block after block from the pole, within a second and a half', () => {
+      cut();
+      const dark = turns(start, 3000, false);
+      expect(dark.size).toBeGreaterThan(70);
+      expect(Math.max(...dark.values())).toBeGreaterThan(1200);
+      expect(Math.max(...dark.values())).toBeLessThan(1750);
+      const mean = (those: VisibleLamp[]) => those.reduce((sum, lamp) => sum + away(lamp), 0) / those.length; // prettier-ignore
+      const [soon, late] = [true, false].map((early) => [...dark.keys()].filter((lamp) => dark.get(lamp)! < 800 === early)); // prettier-ignore
+      expect(mean(soon!)).toBeLessThan(mean(late!) - 50);
+      expect(new Set(dark.values()).size).toBeGreaterThan(6);
+    });
+
+    it('has light again in the same order within six seconds, no place brighter too often', () => {
+      cut();
+      const dark = turns(start, 3000, false);
+      power.repaired(start + 60_000, false);
+      const back = turns(start + 60_000, 7000, true);
+      expect(back.size).toBe(lamps.length);
+      expect(Math.max(...back.values())).toBeGreaterThan(4000);
+      expect(Math.max(...back.values())).toBeLessThan(6000);
+      const order = [...dark.keys()];
+      for (const [i, one] of order.entries())
+        for (const other of order.slice(i + 1))
+          if (dark.get(one)! < dark.get(other)!)
+            expect(back.get(one)!).toBeLessThan(back.get(other)!);
+      // Wherever a place is lit from, that is at most twice in any second.
+      const times = [...new Set(back.values())].sort((a, b) => a - b);
+      times.slice(2).forEach((time, i) => expect(time - times[i]!).toBeGreaterThan(1000));
+    });
+
+    it('leaves no light on the mains there, nor a candle in any window', () => {
+      cut();
+      power.tick(start + 20_000, false);
+      for (const state of [LampState.shop, LampState.flood, LampState.flicker, LampState.working])
+        for (const east of [0, 80, 150]) expect(burns(east, { state }), `${state}`).toBe(0);
+      expect(burns(400)).toBe(1);
+      const tree = { kind: 'season-installation', record: { kind: 'christmas-tree', at: at(150) } };
+      const string = { kind: 'season-installation', record: { kind: 'light-string', from: at(100), to: at(140) } }; // prettier-ignore
+      const parol = { kind: 'season-lantern', lamp: post(130) };
+      const hardware = [post(150), tree, string, parol] as unknown as StreetFixture[];
+      for (const fixture of power.fixtures(hardware)) expect(fixture).toMatchObject({ out: true });
+      const [x, y] = project(...at(0), 0);
+      const texels = new Uint8Array(4);
+      const world = [1e6, 1e6, x * 1e6, y * 1e6] as const;
+      power.mark(texels, { cols: 1, rows: 1, world } as unknown as LightGrid);
+      expect(texels[2]).toBe(markOf(0));
+    });
+
+    it('takes the traffic lights with it, which a visitor’s own brownout does not', () => {
+      const signal = (east: number, seed: number, group: 'a' | 'b') =>
+        ({
+          ...post(east),
+          kind: 'signal',
+          seed,
+          group,
+          midBlock: false,
+        }) as unknown as StreetFixture;
+      const heads = [
+        signal(0, 1, 'a'),
+        signal(5, 1, 'b'),
+        signal(130, 2, 'a'),
+        signal(400, 3, 'a'),
+      ];
+      cut();
+      power.tick(start + 300, false);
+      expect(power.unlit(heads)).toEqual([{ seed: 1, midBlock: false }]);
+      power.tick(start + 3000, false);
+      const all = power.unlit(heads);
+      expect(all).toHaveLength(2);
+      expect(power.unlit(heads)).toBe(all);
+      power.repaired(start + 9000, false);
+      power.tick(start + 20_000, false);
+      expect(power.unlit(heads)).toBeUndefined();
+      power.cut(post(0), [], start + 30_000, false);
+      power.tick(start + 31_000, false);
+      expect(power.unlit(heads)).toBeUndefined();
+    });
+  });
+
   it('keeps the block dark until it is mended, whatever the hour and whoever clicks', () => {
     cut();
     let told = 0;
@@ -297,7 +402,7 @@ describe('a line that a storm brings down', () => {
       glow: [at(0)],
       parts: [[ring]],
       box: [west, y - reach, east, y + reach],
-      // Once the last candle is lit.
+      order: 1,
       starts: 9000,
       seed: 1,
     };

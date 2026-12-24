@@ -6,8 +6,11 @@
  */
 import { localMetricProjection, type UtilitySpan } from '@atlas/shared';
 import type { StreetFixture } from './life/fixtures';
+import type { VisitorActs } from './life/hold';
+import { signalIdentity } from './life/signals';
 import type { VisibleAgent } from './life/simulate';
 import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
+import { areaAround } from './power/area';
 import { packBeacon } from './power/beacon';
 import { blockAround, type StreetTile } from './power/block';
 import { lights, packGenerators, runs, turnsOf, type Generator } from './power/generators';
@@ -15,6 +18,7 @@ import { BLINK_MS, blinks, blinksDark, DUSK, lampUnder, type LampFixture } from 
 import { markOf } from './power/mark';
 import {
   backAfter,
+  darkAfter,
   orderAt,
   outAt,
   OUTAGE,
@@ -27,6 +31,7 @@ import { packOutage } from './power/pack';
 export type { LampFixture } from './power/lamps';
 
 type LngLat = readonly [number, number];
+type Unlit = NonNullable<VisitorActs['unlit']>;
 type Switched = {
   at: LngLat;
   on: boolean;
@@ -63,8 +68,8 @@ const CANDLES = { from: 1500, to: 8000, share: 0.5 } as const;
 
 const near = (a: LngLat, b: LngLat) => Math.hypot(...localMetricProjection(a).to(b)) < SAME;
 /** How many pictures there have been of something `most` ms long; the last one is of its end. */
-const pictures = (ms: number, most: number) =>
-  ms >= most ? Math.ceil(most / STEP_MS) : Math.max(0, Math.floor(ms / STEP_MS));
+const pictures = (ms: number, most: number, every: number = STEP_MS) =>
+  ms >= most ? Math.ceil(most / every) : Math.max(0, Math.floor(ms / every));
 
 /** Something that hangs over a street or stands in it with lights on the mains, and where. */
 function wiredAt(fixture: StreetFixture): LngLat | undefined {
@@ -131,6 +136,8 @@ export class Power {
   private hardware:
     | { of: readonly StreetFixture[]; version: number; dark: string; out: readonly StreetFixture[] }
     | undefined;
+  /** The traffic lights without power, as last asked for. */
+  private signals: { of: readonly StreetFixture[]; version: number; out: Unlit } | undefined;
 
   /** Whether time changes anything: a lamp blinks, or there is a brownout. */
   get busy() {
@@ -152,9 +159,10 @@ export class Power {
     const { outage, now } = this;
     let step = 0;
     if (outage) {
-      const { since, back, fault } = outage;
-      step = pictures(now - since, OUTAGE.darkMs) + markOf(this.candles());
-      if (back !== undefined) step += pictures(now - back, this.front(outage));
+      const { since, back, fault, block } = outage;
+      const every: Partial<typeof OUTAGE.steps> = block.steps ? OUTAGE.steps : {};
+      step = pictures(now - since, darkAfter(block, 255), every.dark) + markOf(this.candles());
+      if (back !== undefined) step += pictures(now - back, this.front(outage), every.back);
       if (fault) step += flares(now - fault.since);
       step += turnsOf(outage, now);
     }
@@ -234,7 +242,8 @@ export class Power {
 
   /**
    * Take the power of the block round a lamp, by the streets of the tiles about it. With a `line` that
-   * a storm brought down there it stays away until it is `repaired`.
+   * a storm brought down there it is that of the whole neighborhood, where nobody lights a candle,
+   * and it stays away until the line is `repaired`.
    */
   cut(
     lamp: LampFixture,
@@ -243,15 +252,16 @@ export class Power {
     still: boolean,
     line?: { at: LngLat; wire?: FallenWire },
   ) {
+    const at = { at: lamp.base, center: lamp.roadCenter };
     this.outage = {
       id: ++this.count,
       lamp: lamp.base,
-      block: blockAround({ at: lamp.base, center: lamp.roadCenter }, tiles),
+      block: line ? areaAround(at, tiles) : blockAround(at, tiles),
       since: line ? now + FLARE.dark : still ? now - OUTAGE.darkMs : now,
       ...(line && { fault: { ...line, since: now } }),
     };
     this.until = line ? Infinity : now + LASTS_MS;
-    this.candlesFrom = still ? -Infinity : now;
+    this.candlesFrom = line ? Infinity : still ? -Infinity : now;
     this.changed(now);
   }
   /** What in the block has light of its own by and by. */
@@ -307,9 +317,10 @@ export class Power {
       const order = outage && wired ? orderAt(outage.block, at) : 0;
       if (order) {
         if (outNow(outage!, order, now)) return outAt(outage!, at, now) ? [] : [lamp];
-        // Each comes on by blinking.
+        // Each comes on by blinking, but not a neighborhood of them at once.
         const { back, block } = outage!;
-        if (back !== undefined && blinksDark(now - back - backAfter(block, order))) return [];
+        if (back !== undefined && !block.steps && blinksDark(now - back - backAfter(block, order)))
+          return [];
       }
       if (lamp.state !== LampState.working && lamp.state !== LampState.flicker) return [lamp];
       const switched = this.of(at);
@@ -363,6 +374,21 @@ export class Power {
           );
     this.hardware = { of: fixtures, version, dark: key, out };
     return out;
+  }
+
+  /** Which of the traffic lights a storm has left without power. A visitor's own brownout leaves them theirs. */
+  unlit(fixtures: readonly StreetFixture[]): Unlit | undefined {
+    const { outage, version, signals } = this;
+    if (!outage?.fault) return undefined;
+    if (signals?.of === fixtures && signals.version === version) return signals.out;
+    const out = new Map<string, Unlit[number]>();
+    for (const fixture of fixtures)
+      if (fixture.kind === 'signal' && outAt(outage, fixture.base, this.now)) {
+        const { seed, midBlock } = fixture;
+        out.set(signalIdentity(seed, midBlock), { seed, midBlock });
+      }
+    this.signals = { of: fixtures, version, out: [...out.values()] };
+    return this.signals.out;
   }
 
   readonly lampAt = lampUnder;
