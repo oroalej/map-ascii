@@ -3401,6 +3401,230 @@
       },
       "delivery": "utterance",
       "speakers": [0]
+    },
+    {
+      "id": "works-truck-here",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Yaon na an trak!",
+          "en": "Here's the truck!",
+          "fil": "Nandiyan na ang trak!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol phrasebook (Sygic Travel)",
+          "url": "https://guides.travel.sygic.com/production/en/Bikol_phrasebook/",
+          "note": "Lists trak for truck; the 1971 dictionary still has the English word. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: yaon (there is, here comes) and the topic marker an, as in the calls at events."
+        }
+      ],
+      "conditions": {
+        "works": "truck-here"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-bag-taken",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Dios mabalos po!",
+          "en": "Thank you!",
+          "fil": "Salamat po!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Useful Bikol phrases (Omniglot)",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Gives Dyos mábalos for thank you; stress marks are left out and Dios is spelled as elsewhere in this catalog. Which collector says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
+          "note": "PÓ', the polite marker."
+        }
+      ],
+      "conditions": {
+        "works": "bag-taken"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-flag-stop",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Halat muna po!",
+          "en": "Wait a moment, please!",
+          "fil": "Sandali lang po!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/23a65277-f39a-401f-b5e0-fe22d32916fd",
+          "note": "HALÁT MÚ'NA: wait a minute, just a minute. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
+          "note": "PÓ', the polite marker."
+        }
+      ],
+      "conditions": {
+        "works": "flag-stop"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-flag-go",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Sige po, dagos na!",
+          "en": "Okay, go ahead!",
+          "fil": "Sige po, tuloy na!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DÁGOS: to proceed, to carry on. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/059b63d8-9669-4b9f-a3c7-73fd7cec8f83",
+          "note": "SÍGE: OK, all right; SÍGE NA: go on."
+        }
+      ],
+      "conditions": {
+        "works": "flag-go"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-nearly-done",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Kadikit na sana!",
+          "en": "Just a little left!",
+          "fil": "Kaunti na lang!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DIKÍT: little, a bit; kadikit is the everyday form used elsewhere in this catalog. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/059b63d8-9669-4b9f-a3c7-73fd7cec8f83",
+          "note": "SANÁ: only, just."
+        }
+      ],
+      "conditions": {
+        "works": "nearly-done"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-more-cement",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Semento pa!",
+          "en": "More cement!",
+          "fil": "Semento pa!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/059b63d8-9669-4b9f-a3c7-73fd7cec8f83",
+          "note": "SEMÉNTO: cement, mortar. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
+          "note": "PA: more, as in Gústo mo pa? (Do you want more?)."
+        }
+      ],
+      "conditions": {
+        "works": "pouring"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-train-coming",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Yaon na an tren!",
+          "en": "Here comes the train!",
+          "fil": "Nandiyan na ang tren!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "TRÉN: a train. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: yaon (there is, here comes) and the topic marker an, as in the calls at events."
+        }
+      ],
+      "conditions": {
+        "works": "train-coming"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-train-passing",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Mag-ingat kamo!",
+          "en": "Take care!",
+          "fil": "Mag-ingat kayo!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/18edaaef-a505-4784-a3f0-3bd52e36a7ee",
+          "note": "ÍNGAT, MAG-: to be careful, to take care of. Original line composed from these words, not a quotation; who says it, and when, is illustrative. Called to the people on the train."
+        },
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/a99f911c-9b7c-4832-8e1d-8df9ed80e067",
+          "note": "KAMÓ: you, plural."
+        }
+      ],
+      "conditions": {
+        "works": "train-passing"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
     }
   ]
 }
