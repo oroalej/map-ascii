@@ -3,7 +3,8 @@ import type { FormationBand } from '../../life/formation-layout';
 import { PROCESSION } from '../../life/procession';
 import { dimmed, ease, mix, On, type Ink } from '../../scenes/stage';
 import { BARE, TEMPO, TURNS } from './ranks';
-import { colorsOf } from './schools';
+import { DRY, type FestiveWeather } from '../weather';
+import { CLEAR, colorsOf, isYoung } from './schools';
 import type { Track } from './track';
 
 const GOLD: Ink = 0xffc22e,
@@ -37,10 +38,20 @@ function noteAt(d: number, age: number | undefined) {
 }
 
 /** One band whose majorettes are `front` m along; `age`: how long ago it struck up its fanfare, s. */
-export function band(track: Track, part: FormationBand, front: number, age?: number) {
+export function band(
+  track: Track,
+  part: FormationBand,
+  front: number,
+  age?: number,
+  weather: FestiveWeather = DRY,
+) {
   const { stage } = track;
   const { bandLead, bandRank } = PROCESSION.street;
-  const [coat, cap] = colorsOf(part.index);
+  const { cover, gale } = weather;
+  const young = gale > 0 && isYoung(part.index, track.layout.bands);
+  const [color, cap] = colorsOf(part.index);
+  // Clear capes, through which their school's color shows.
+  const coat = mix(color, CLEAR, 0.42 * cover);
   const [first, last] = [track.sliceAt(front - bandLead), track.sliceAt(front - part.length)];
   const step = stage.beat(TEMPO);
   const deep = Math.round((part.length - bandLead) / bandRank);
@@ -50,6 +61,7 @@ export function band(track: Track, part: FormationBand, front: number, age?: num
     seen = true;
     const rows = Math.max(1, Math.round(bandRank / track.each(i)));
     const [rank, r] = [Math.floor((first - i) / rows), (first - i) % rows];
+    if (young && stage.dice(part.back * 3 + rank, 95) < gale) continue;
     const plays = playsOf(Math.min(deep - 1, rank), deep);
     const note = noteAt(front - track.s[i]!, age);
     const [from, count] = track.ranks(i, 2);
@@ -61,7 +73,7 @@ export function band(track: Track, part: FormationBand, front: number, age?: num
       const middle = each < 3 ? k % each === 0 : k % each === 1;
       const file = Math.floor(k / each);
       let dot: readonly [string, Ink] | undefined;
-      if (r === lead) dot = middle ? instrument(plays, file, k / count, step, stage.beat(9), note) : undefined; // prettier-ignore
+      if (r === lead) dot = middle ? instrument(plays, file, k / count, step, stage.beat(9), note, cover) : undefined; // prettier-ignore
       else if (r === lead + 1) dot = middle ? ['@', cap] : ['#', coat];
       else if (r === lead + 2)
         dot = upright
@@ -74,7 +86,7 @@ export function band(track: Track, part: FormationBand, front: number, age?: num
     }
   }
   if (age !== undefined && age < FANFARE.lasts) sounds(track, front, part.length, age);
-  return ahead(track, part.index, front, age) || seen;
+  return ahead(track, part.index, front, age, weather) || seen;
 }
 
 /** What one of them holds before them: brass, a snare drum, or the big drum and the cymbals. */
@@ -85,9 +97,14 @@ function instrument(
   step: number,
   roll: number,
   note: number,
+  cover: number,
 ): readonly [string, Ink] {
-  const glints = (step + file * 2) % 5 === 0;
   if (note > 0.4) return ['*', mix(GOLD, SHINE, note)];
+  // Under a bag of clear plastic brass has no glint, but for that of the wet bag.
+  const bagged = (file * 0.37 + 0.1) % 1 < cover;
+  if (bagged && plays !== 'snare' && plays !== 'drum')
+    return [(step + file) % 7 === 0 ? '/' : file & 1 ? 'o' : '0', mix(GOLD, CLEAR, 0.6)];
+  const glints = (step + file * 2) % 5 === 0;
   switch (plays) {
     case 'slide':
       return [(step + file) & 1 ? '=' : '*', glints ? SHINE : GOLD];
@@ -106,13 +123,21 @@ function instrument(
 }
 
 /** Two ranks of majorettes who twirl their batons, and behind them the drum major with a mace. */
-function ahead(track: Track, index: number, front: number, age?: number) {
-  const [coat, cap] = colorsOf(index);
+function ahead(
+  track: Track,
+  index: number,
+  front: number,
+  age: number | undefined,
+  { cover, gale }: FestiveWeather,
+) {
+  const [color, cap] = colorsOf(index);
+  const coat = mix(color, CLEAR, 0.42 * cover);
   const { stage } = track;
   const { across } = track.layout;
   const major = track.place(front - 9.6, across(front - 9.6, 0));
   let seen = false;
-  if (major && stage.sees(major.x, major.y, 4)) {
+  const home = gale > 0.5 && isYoung(index, track.layout.bands);
+  if (major && !home && stage.sees(major.x, major.y, 4)) {
     seen = true;
     const { x, y, angle } = major;
     stage.mark(x, y, '@', cap, On.land);
@@ -136,6 +161,8 @@ function ahead(track: Track, index: number, front: number, age?: number) {
       const at = track.place(s, across(s, file * 1.35) + sway);
       if (!at || !stage.sees(at.x, at.y, 6)) continue;
       const own = index * 16 + rank * 4 + file;
+      // In a storm they go home, one after the other; their place stays free.
+      if (stage.dice(Math.round(own * 2), 96) < gale) continue;
       majorette(track, at, rank ? cap : coat, own, age === undefined ? undefined : age - rank * 0.12); // prettier-ignore
     }
   return seen;

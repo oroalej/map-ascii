@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { frameOf } from './stage.test-utils';
-import { canopyAt, coverAt, DRY, rainSounds, umbrellasOf, weathered } from './weather';
+import {
+  canopyAt,
+  canopyRoom,
+  coverAt,
+  DRY,
+  isTip,
+  rainSounds,
+  umbrellasOf,
+  weathered,
+} from './weather';
 
 const storm = { rain: 1, wet: 1, storm: true, cover: 1, gale: 1 };
 const rain = { ...storm, storm: false, gale: 0 };
@@ -24,9 +33,25 @@ describe('the weather at events', () => {
     };
     expect(count(0)).toBe(0);
     expect(count(0.3)).toBeLessThan(count(0.7));
-    expect(count(1)).toBe(60 * 120);
+    // But for the gaps between them.
+    expect(count(1)).toBe((60 * 120 * 5) / 6);
     expect(umbrellasOf(0.7, storm)).toBeLessThan(umbrellasOf(0.7, rain));
     expect(umbrellasOf(0.7, DRY)).toBe(0);
+  });
+
+  it('has one tip to a room, with all of its umbrella round it', () => {
+    for (const size of [0, 1, 2, 3]) {
+      const [wide, tall] = canopyRoom(size);
+      const tips: [number, number][] = [];
+      for (let r = 0; r < tall * 10; r++) for (let c = 0; c < wide * 10; c++) if (isTip(size, c, r)) tips.push([c, r]); // prettier-ignore
+      expect(tips).toHaveLength(100);
+      for (const [c, r] of tips) {
+        const open = !!canopyAt(size, c, r, 0.5);
+        for (const by of [-1, 1]) expect(!!canopyAt(size, c + by, r, 0.5)).toBe(open);
+        for (const by of tall > 1 ? [-1, 1] : [])
+          expect(!!canopyAt(size, c, r + by, 0.5)).toBe(open);
+      }
+    }
   });
 
   it('is heard only on what is on the screen', () => {

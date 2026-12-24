@@ -54,21 +54,35 @@ export const RAINCOATS: readonly Ink[] = [0xcfe2ee, 0xcfe2ee, 0xa8c8e0, 0xf0d460
 export const umbrellasOf = (
   share: number,
   { cover, gale }: Pick<FestiveWeather, 'cover' | 'gale'>,
-) => share * cover * (1 - 0.3 * gale);
+) => share * cover * (1 - 0.18 * gale);
 /** And in a raincoat, of those without. */
 export const raincoatsOf = ({ cover, gale }: Pick<FestiveWeather, 'cover' | 'gale'>) =>
   cover * (0.3 + 0.45 * gale);
 
-/** How many characters each takes of a crowd by size (`scaleOf`): so close that they touch. */
-const ROOMS = [
-  [8, 5],
-  [6, 3],
-  [4, 2],
+/**
+ * The umbrella over a crowd by size (`scaleOf`): a round with its tip in the middle, each in a room of
+ * its own with a dark gap beside the next one. The closest is as the map's own are (stamps.ts), and
+ * from far up each is but one character.
+ */
+const ROUNDS = [
+  { wide: 8, tall: 5, art: undefined, blown: undefined },
+  {
+    ...{ wide: 8, tall: 3 },
+    art: [' .###. ', '(##*##)', " '###' "],
+    blown: [" '\\|/' ", ' --o-- ', ' ,/|\\, '],
+  },
+  { wide: 6, tall: 3, art: ['/###\\', '##*##', '\\###/'], blown: ["'\\|/'", '--o--', ',/|\\,'] },
+  { wide: 3, tall: 1, art: ['(@)'], blown: ['-+-'] },
 ] as const;
-/** The size at which one is but a round of its color, twice as wide as whoever is under it; and that, turned inside out. */
-const ROUND_AT = 2,
-  ROUND = ['/##\\', '\\##/'],
-  BLOWN = ['\\==/', '/==\\'];
+/** Which eighth of a round each character of it is in, clockwise; the tip and what is beside it in none. */
+const EIGHTHS = ROUNDS.map(({ art }) =>
+  art?.map((line, row) =>
+    [...line].map((_, col) => {
+      const [x, y] = [(col - (line.length - 1) / 2) / line.length, (row - (art.length - 1) / 2) / art.length]; // prettier-ignore
+      return x || y ? Math.floor(((Math.atan2(y, x) / Math.PI + 1) * 4) % 8) : 9;
+    }),
+  ),
+);
 
 const hash = (x: number, y: number) => {
   let h = Math.imul(x, 0x2c1b3c6d) ^ Math.imul(y, 0x297a2d39);
@@ -77,6 +91,24 @@ const hash = (x: number, y: number) => {
 };
 /** What `canopyAt` found: one for all, since a crowd asks for thousands. */
 const found: { glyph: string; ink: Ink } = { glyph: '', ink: 0 };
+
+/** How far apart umbrellas are at a size, in characters. */
+export const canopyRoom = (size: number): readonly [wide: number, tall: number] => {
+  const room = ROUNDS[size];
+  return room ? [room.wide, room.tall] : [1, 1];
+};
+/**
+ * Whether the tip of one is there, if it is open. Whoever draws them from their tips on has them whole
+ * at the edge of a crowd as well.
+ */
+export function isTip(size: number, c: number, r: number) {
+  const room = ROUNDS[size];
+  if (!room) return true;
+  const v = Math.floor(r / room.tall);
+  if (r - v * room.tall !== room.tall >> 1) return false;
+  const along = c + (hash(v, 91) % room.wide);
+  return along - Math.floor(along / room.wide) * room.wide === (room.wide - 1) >> 1;
+}
 
 /**
  * The character of the umbrella over a place in the thick of a crowd, if there is one: `c`, `r` count
@@ -92,29 +124,37 @@ export function canopyAt(
   gale = 0,
 ): typeof found | undefined {
   if (share <= 0) return undefined;
-  const [wide, tall] = ROOMS[size] ?? [1, 1];
+  const { wide, tall, art, blown } = ROUNDS[size] ?? { wide: 1, tall: 1 };
   const v = Math.floor(r / tall);
   const along = c + (hash(v, 91) % wide);
   const u = Math.floor(along / wide);
   const dice = hash(u, v);
   if ((dice & 0xffff) / 65536 >= share) return undefined;
   const paint = UMBRELLAS[(dice >>> 16) & 7]!;
-  if (size === ROUND_AT) {
-    // In a storm now and then one is blown inside out, for a moment.
-    const blown = gale > 0.5 && ((turned + (dice >>> 20)) & 7) === 0;
-    const row = r - v * tall;
-    found.glyph = (blown ? BLOWN : ROUND)[row]![along - u * wide]!;
-    found.ink = blown ? mix(paint, 0, 0.35) : mix(paint, row ? 0 : 0xffffff, row ? 0.24 : 0.16);
+  const [at, row] = [along - u * wide, r - v * tall];
+  if (art) {
+    // In a storm now and then one is blown inside out, for a moment: a few ribs and no cloth.
+    const flips = gale > 0.5 && ((turned + (dice >>> 20)) & 31) === 0;
+    const glyph = (flips ? blown! : art)[row]![at];
+    if (!glyph || glyph === ' ') return undefined;
+    found.glyph = glyph;
+    const eighth = EIGHTHS[size]![row]![at]!;
+    if (flips) found.ink = mix(paint, 0, 0.3);
+    else if (eighth === 9) found.ink = mix(paint, 0xffffff, tall > 1 ? 0.7 : 0.2);
+    // A wet glint goes round as they turn it on their shoulder.
+    else if (eighth === ((turned + (dice >>> 21)) & 7)) found.ink = mix(paint, 0xffffff, 0.42);
+    // The light is from the top left, and the rim falls away from it.
+    else
+      found.ink = mix(paint, 0, (row > tall >> 1 ? 0.24 : 0) + ('#@*'.includes(glyph) ? 0 : 0.2));
     return found;
   }
-  if (size >= ROOMS.length) {
+  if (size >= ROUNDS.length) {
     found.glyph = 'O';
     found.ink = paint;
     return found;
   }
   const steps = ARTS.umbrella[size]!;
-  const [glyphs, roles] = steps[((dice >>> 20) + turned) % steps.length]![r - v * tall] ?? ['', ''];
-  const at = along - u * wide;
+  const [glyphs, roles] = steps[((dice >>> 20) + turned) % steps.length]![row] ?? ['', ''];
   const glyph = glyphs[at];
   if (!glyph || glyph === ' ') return undefined;
   const role = roles[at];

@@ -58,8 +58,13 @@ function look(of: Holy, u: number, v: number, twinkles: number, sunny: number) {
   return [PETALS[ring & 3]!, twinkles > 0.86 ? WHITE : flowers[ring & 3]!] as const;
 }
 
-/** Draws one with its middle at a place, heading `angle`. */
-export function image(stage: Stage, of: Holy, x: number, y: number, angle: number) {
+/** Clear plastic over it in the rain, and the water that runs off that. */
+const CLEAR: Ink = 0xd8ecfa,
+  WATER: Ink = 0xa4d0ee;
+const DROPS = ["'", ',', '.', ';'];
+
+/** Draws one with its middle at a place, heading `angle`; `cover`: how far it is covered from the rain, 0-1. */
+export function image(stage: Stage, of: Holy, x: number, y: number, angle: number, cover = 0) {
   const { wide, tall } = stage;
   const reach = PLATFORM.long / 2 + SKIRT;
   if (!stage.sees(x, y, reach)) return;
@@ -78,10 +83,35 @@ export function image(stage: Stage, of: Holy, x: number, y: number, angle: numbe
         const [u, v] = [ex * cos + ey * sin, ey * cos - ex * sin];
         // The sun is in the northwest, as for the roofs.
         const sunny = -(ex + ey) / DOME.long;
-        const seen = look(of, u, v, stage.dice((row + 9) * 32 + col + 16, beat), sunny);
-        if (seen) stage.set(col0 + col, row0 + row, seen[0], seen[1], On.land | On.lit);
+        const own = (row + 9) * 32 + col + 16;
+        const seen = look(of, u, v, stage.dice(own, beat), sunny);
+        if (!seen) continue;
+        const [glyph, ink] = cover > 0.5 ? covered(seen, u, v, stage, own) : seen;
+        stage.set(col0 + col, row0 + row, glyph, ink, On.land | On.lit);
       }
   });
+}
+/**
+ * What shows of it through a sheet of clear plastic that is tied down over it: all of it, but paler,
+ * with a sheen that wanders over it as it is shaken; and water that runs off all along its edge.
+ */
+function covered(
+  [glyph, ink]: readonly [string, Ink],
+  u: number,
+  v: number,
+  stage: Stage,
+  own: number,
+): readonly [string, Ink] {
+  const [a, b] = [Math.abs(u) - PLATFORM.long / 2, Math.abs(v) - PLATFORM.broad / 2];
+  if (a > 0 || b > 0) {
+    const falls = stage.dice(own, stage.beat(2.5, stage.dice(own, 92)));
+    return falls < 0.45 ? [DROPS[Math.floor(falls * 80) & 3]!, WATER] : ['#', mix(ink, 0, 0.35)];
+  }
+  // Its hem, all round.
+  if (a > -0.36 || b > -0.3) return ['=', CLEAR];
+  const sheen = Math.sin((u + v) * 1.5 + stage.time * 0.9);
+  if (sheen > 0.86 && Math.hypot(u, v) > 0.5) return ['/', 0xffffff];
+  return [glyph, mix(ink, CLEAR, 0.24 + 0.16 * Math.max(0, sheen))];
 }
 /** The nearest a character's own ground comes to its middle, once that is larger than a flower. */
 const toward = (at: number, size: number) => Math.sign(at) * Math.max(0, Math.abs(at) - size * 0.4);

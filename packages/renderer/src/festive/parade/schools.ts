@@ -1,5 +1,5 @@
 /** What a school's contingent wears: its band, its majorettes and its flag its own two colors. */
-import type { Ink } from '../../scenes/stage';
+import { mix, type Ink } from '../../scenes/stage';
 
 /** What one of them wears: cap or helmet, coat, and what shows of legs and gloves as they swing. */
 export type Uniform = readonly [cap: Ink, coat: Ink, swing: Ink];
@@ -30,6 +30,21 @@ const HAIR: Ink = 0xb07448;
 /** The two colors of a contingent's school: never those of the one before it. */
 export const colorsOf = (contingent: number) => COLORS[(contingent * 4) % COLORS.length]!;
 export const cadetsOf = (contingent: number) => CADETS[(contingent * 3) % CADETS.length]!;
+/** Thin plastic capes in the rain, one color to a contingent, so one can still tell them apart. */
+const CAPES: readonly Ink[] = [0xc4e4f6, 0xf2d24e, 0x7fb8f4, 0xf0a0a8, 0x8fdcae];
+/** What is seen of a uniform under its cape: a hood, and the shoulders of it. */
+export const caped = (contingent: number, [, coat, swing]: Uniform): Uniform => {
+  const cape = CAPES[(contingent * 2) % CAPES.length]!;
+  return [mix(cape, WHITE, 0.55), mix(cape, coat, 0.16), swing];
+};
+/** Clear plastic over instruments, and over whoever plays them. */
+export const CLEAR: Ink = 0xd4e8f4;
+/** The youngest are sent home when a storm comes up; not those whose band is heard far off, though. */
+export const isYoung = (
+  contingent: number,
+  bands: readonly { index: number; simulated: boolean }[],
+) =>
+  contingent % 5 === 3 && !bands.some(({ index, simulated }) => simulated && index === contingent);
 /** Of the women's platoon more hair than cap shows from above, over a white blouse or a light one. */
 export const womenOf = (contingent: number): Uniform => {
   const [cap, , swing] = cadetsOf(contingent);
