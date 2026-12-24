@@ -590,6 +590,36 @@ it('works without performance.mark and cannot emit after destruction', () => {
   expect(ready).not.toHaveBeenCalled();
 });
 
+it('gives Life the day only at the last stop of the timeline, which is today’s city', async () => {
+  atlas.destroy();
+  const request = vi.fn<Hosts.LifeHost['request']>(() => true);
+  // It answers nothing, and only what it is told matters.
+  const host = new Proxy({}, { get: (_, name) => (name === 'request' ? request : () => {}) });
+  vi.spyOn(Hosts, 'createInlineHostLazy').mockReturnValue(host as Hosts.LifeHost);
+  atlas = createAtlas(canvas, {
+    tilesUrl: '/fixture.pmtiles',
+    bounds: [-1, -1, 1, 1],
+    initialCamera: { lng: 0, lat: 0, zoom: 18 },
+    year: 2026,
+    life: { time: 720 },
+    stepPace: false,
+  });
+  fixture.view = tile();
+  fixture.arrive();
+  for (const t of [100, 200, 300]) draw(t);
+  await vi.dynamicImportSettled();
+  for (const t of [400, 500, 600]) draw(t);
+  const stop = (year: number) => ({ year, title: '', note: '', sources: [] });
+  const none = { moments: [], keep: [], features: [], settlements: [], firstSeen: {} };
+  const years = [1950, 2016, 2020, 2026];
+  atlas.setHistory({ ...none, stops: years.map(stop), mapFrom: 2016 });
+  const known = years.map((year, i) => {
+    atlas.setYear(year);
+    for (const t of [0, 100]) draw(1000 * (i + 1) + t);
+    return request.mock.lastCall![0].step.weather?.today !== undefined;
+  });
+  expect(known).toEqual([false, false, false, true]);
+});
 it('starts active Life once the map has its programs and replays already loaded tiles', async () => {
   atlas.destroy();
   const create = vi.spyOn(Hosts, 'createInlineHostLazy');
@@ -621,36 +651,6 @@ it('starts active Life once the map has its programs and replays already loaded 
   draw(800);
   expect(create).toHaveBeenCalledOnce();
   expect(sync).not.toHaveBeenCalled(); // retained first tiles did not require a second arrival
-});
-it('gives Life the day only at the last stop of the timeline, which is today’s city', async () => {
-  atlas.destroy();
-  const request = vi.fn<Hosts.LifeHost['request']>(() => true);
-  // It answers nothing, and only what it is told matters.
-  const host = new Proxy({}, { get: (_, name) => (name === 'request' ? request : () => {}) });
-  vi.spyOn(Hosts, 'createInlineHostLazy').mockReturnValue(host as Hosts.LifeHost);
-  atlas = createAtlas(canvas, {
-    tilesUrl: '/fixture.pmtiles',
-    bounds: [-1, -1, 1, 1],
-    initialCamera: { lng: 0, lat: 0, zoom: 18 },
-    year: 2026,
-    life: { time: 720 },
-    stepPace: false,
-  });
-  fixture.view = tile();
-  fixture.arrive();
-  for (const t of [100, 200, 300]) draw(t);
-  await vi.dynamicImportSettled();
-  for (const t of [400, 500, 600]) draw(t);
-  const stop = (year: number) => ({ year, title: '', note: '', sources: [] });
-  const none = { moments: [], keep: [], features: [], settlements: [], firstSeen: {} };
-  const years = [1950, 2016, 2020, 2026];
-  atlas.setHistory({ ...none, stops: years.map(stop), mapFrom: 2016 });
-  const known = years.map((year, i) => {
-    atlas.setYear(year);
-    for (const t of [0, 100]) draw(1000 * (i + 1) + t);
-    return request.mock.lastCall![0].step.weather?.today !== undefined;
-  });
-  expect(known).toEqual([false, false, false, true]);
 });
 it('starts Life in the end however long the programs take', () => {
   atlas.destroy();
