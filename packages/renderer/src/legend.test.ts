@@ -682,6 +682,22 @@ describe('legendEntries life', () => {
     expect(of(false, 'hyacinths')).toEqual([]);
   });
 
+  it('lists an accident, the police and the tow truck while they are there, among the simulated', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 20, ['road_mid'], { life, inView: looking(...seen) }).filter(
+        (entry) => legendGroup(entry) === 'Simulated',
+      );
+    const all = of(true, 'accident', 'officer', 'towtruck');
+    expect(all.map(({ label }) => label)).toEqual([
+      'Road accident (simulated)',
+      'Police officers (simulated)',
+      'Tow truck (simulated)',
+    ]);
+    expect(new Set(all.map(({ color }) => color)).size).toBe(3);
+    expect(of(true)).toEqual([]);
+    expect(of(false, 'accident', 'towtruck')).toEqual([]);
+  });
+
   it('lists what is out in the fields, and what grows there beside the rice with Life or without', () => {
     const of = (life: boolean, ...seen: Seen[]) =>
       legendEntries('dark', 20, ['farmland'], { life, inView: looking(...seen) })

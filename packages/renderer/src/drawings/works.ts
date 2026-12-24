@@ -7,6 +7,7 @@ import { sample } from '../life/exhaust';
 import type { StreetWork, WorksThing } from '../life/street-works';
 import { siteStamp } from './construction';
 import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
+import { leftStamp } from './wreck';
 
 /** What a crew wears and carries, and the red and green a flagger holds out. */
 export const CREW = {
@@ -53,6 +54,7 @@ export function worksStamp(
 ): Stamp {
   const { kind, length, width, amount = 1 } = thing;
   if (kind === 'lot' || kind === 'building') return siteStamp(thing, angle, [wide, tall]);
+  if (kind === 'skid' || kind === 'shards') return leftStamp(thing, angle, [wide, tall]);
   const small = SMALL[kind];
   if (small) return artStamp(small[size] ?? small.at(-1)!);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -150,4 +152,11 @@ export const WORK: Readonly<
   // A flag out to their right, still, or waved.
   stop: { rate: 0, pose: 0, does: [[2, 1.4, '##', CREW.stop]] },
   go: { rate: 1.6, pose: 0, does: [2, 1].map((way): Step => [way, 1.4, '##', CREW.go]) },
+  // A hand at their ear, with the phone in it (drawings/wreck.ts `HELD`).
+  phone: { rate: 0, pose: 3, does: [[0, 0, '']] },
+  // The pen goes over the pad and back.
+  note: { rate: 2, pose: 10, does: ['[]', '[/'].map((end): Step => [0, 0.6, end, 0xfff6da]) },
+  // A broom from one side to the other.
+  sweep: { rate: 1.6, pose: 10, does: [1, 0, -1, 0].map((way): Step => [way, 1.4, 'T', 0xe0b45c]) },
+  hook: { rate: 1.5, pose: 10, does: [0.6, 0.9].map((reach): Step => [0, reach, 'J']) },
 };

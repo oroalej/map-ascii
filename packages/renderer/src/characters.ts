@@ -71,6 +71,8 @@ export const WORKS = {
   patch: 0x5d6b8c,
   cone: 0xff7a1c,
   sack: 0x808594,
+  skid: 0x4a4d54,
+  shards: 0xdfe8f0,
   lot: 0xb89468,
   sand: 0xe0bc78,
   blocks: 0x9aa2ae,

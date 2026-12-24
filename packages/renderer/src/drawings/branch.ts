@@ -186,7 +186,7 @@ export function branchStamp(
 }
 
 /** Two colors mixed, `share` 0-1 of the way to the second. */
-const mixed = (from: number, to: number, share: number) =>
+export const mixed = (from: number, to: number, share: number) =>
   [16, 8, 0].reduce((all, bits) => {
     const [a, b] = [(from >> bits) & 255, (to >> bits) & 255];
     return all | (Math.round(a + (b - a) * share) << bits);

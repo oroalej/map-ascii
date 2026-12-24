@@ -11,7 +11,7 @@ import { SERVED } from '../characters';
 import type { BirdSpecies } from '../life/birds';
 import { isEmergencyCraft } from '../life/emergency';
 import type { CarrierFigure, PersonFigure } from '../life/people';
-import { VEHICLES, type CraftType, type PeddlerCraft } from '../life/vehicles';
+import { VEHICLES, type CraftType, type PeddlerCraft, type VehicleSpec } from '../life/vehicles';
 import { ANIMALS } from './figures/animals';
 import { PEOPLE } from './figures/people';
 import { RIDES } from './figures/rides';
@@ -170,10 +170,15 @@ const HULLS: Partial<Record<CraftType, number>> = {
 const leanOf = (dx: number, dy: number) =>
   LEANS[Math.abs(dy) < 0.35 * Math.hypot(dx, dy) ? 0 : Math.abs(dx) < 0.25 * Math.hypot(dx, dy) ? 1 : dx * dy < 0 ? 2 : 3]!; // prettier-ignore
 
+export type Made = Pick<VehicleSpec, 'length' | 'width' | 'fine' | 'plan'> & {
+  /** Its front is as flat as its back. */
+  square?: true;
+};
 /**
  * A craft from its plan, `angle` radians clockwise from facing right, a character covering `wide` by
  * `tall` m. `look` picks one of its close-up plans, and `foam` trails behind a boat under way. What
- * faces the upper left is in the light. `stroke` is where a rower has their oars, ahead or behind.
+ * faces the upper left is in the light. `stroke` is where a rower has their oars, ahead or behind, and
+ * `made` is what it is made like if that isn't as its kind is: a part of it, or one that lacks a part.
  */
 export function craftStamp(
   craft: CraftType,
@@ -182,8 +187,9 @@ export function craftStamp(
   [wide, tall]: readonly [number, number],
   foam = false,
   stroke = 0,
+  made: Made = VEHICLES[craft],
 ): Stamp {
-  const { length, width, fine, plan: coarse } = VEHICLES[craft];
+  const { length, width, fine, plan: coarse } = made;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const [ax, ay] = [Math.abs(cos), Math.abs(sin)];
   // A character across it, and along it, m; and how far along it a thin part of it reaches.
@@ -193,7 +199,7 @@ export function craftStamp(
   // One that is only a character or two leaves none to be seen.
   const wake = foam && length > along * 3;
   const beam = HULLS[craft],
-    lit = isEmergencyCraft(craft);
+    lit = isEmergencyCraft(craft) || craft === 'towtruck';
   // Three characters across have room for an outline, and two for what is inside; less, and it is
   // all one body.
   const broadly = (width * (beam ?? 1)) / across;
@@ -359,7 +365,14 @@ export function craftStamp(
     // A small roller is its two drums.
     else if (side && (up || down))
       glyph = craft === 'roller' && !outlined ? '=' : up === left ? '/' : '\\'; // prettier-ignore
-    else if (side) glyph = way ? lean : cos > 0 === right && length < 8 ? (right ? ')' : '(') : '|';
+    else if (side)
+      glyph = way
+        ? lean
+        : cos > 0 === right && length < 8 && !made.square
+          ? right
+            ? ')'
+            : '('
+          : '|';
     else if (outlined && (up || down)) glyph = up ? '-' : '_';
     if (role === Role.paint || role === Role.roof) {
       if (edge) role = light > 0 ? Role.lit : light < 0 && outlined ? Role.shade : Role.paint;
@@ -586,7 +599,8 @@ export function layered(arts: readonly Art[]): Art {
 }
 
 /**
- * What burns on a vehicle: its blinkers, `tails` lamps behind, and whether it brakes. With `ends` of
+ * What burns on a vehicle: its blinkers, `tails` lamps behind, whether it brakes, and whether it
+ * `backs`, with a white lamp at either corner of its rear. With `ends` of
  * 1 it is a few characters in all: it blinks in front only, where its own corner turns amber too.
  */
 export type Lamps = {
@@ -595,6 +609,7 @@ export type Lamps = {
   ends?: 1 | 2;
   tails?: 0 | 1 | 2;
   brake?: boolean;
+  backs?: boolean;
 };
 /**
  * `stamp` with its `lamps`, for a vehicle heading `angle` radians clockwise from facing right, in
@@ -670,6 +685,13 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       const at = nearest(body, rear, side ? right : left) * 2;
       cells[at] = 58;
       cells[at + 1] = Role.tail + side;
+    }
+  if (lamps.backs)
+    for (const side of [0, 1]) {
+      const at = nearest(body, rear, side ? right : left) * 2;
+      // In its paint, which is white where one drives backward: as headlights they would blink amber.
+      cells[at] = 42;
+      cells[at + 1] = Role.glow;
     }
   // All it touches: whatever its shape, a blinker further off would be a thing of its own.
   const beside = [

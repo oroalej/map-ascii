@@ -14,7 +14,7 @@ import {
   type AtlasClass,
 } from '@atlas/shared';
 import type { LegendFocus, LifeFocus } from './focus';
-import type { InView, Seen } from './in-view';
+import type { AtCrash, InView, Seen } from './in-view';
 import {
   classDepths,
   classId,
@@ -51,7 +51,7 @@ import { CLASS_LABELS, themes, type ClassStyle, type Theme, type ThemeName } fro
 export type LegendEntryId =
   | 'info:emoji'
   | 'info:folklore'
-  | `info:${Known}`
+  | `info:${Known | AtCrash}`
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
@@ -203,14 +203,20 @@ const LAMP = 0xffc773;
 const POOL = ':(*):';
 /** A frog's green (wildlife/frog-look.ts). */
 const FROG = 0x8fdc4c;
-/** The rest of what lives by the water (wildlife/) or is out in the fields (fields/): its name, what it is drawn with, and its color. */
-const WILD: readonly (readonly [Known, string, string, number])[] = [
+/**
+ * The rest of what lives by the water (wildlife/) or is out in the fields (fields/), and what comes with
+ * an accident (life/crash.ts): its name, what it is drawn with, and its color.
+ */
+const WILD: readonly (readonly [Known | AtCrash, string, string, number])[] = [
   ['bathers', 'Bathing carabaos (simulated)', '(##)~', 0x9a8f86],
   ['net-fishing', 'Net fishing (simulated)', '.:*:.', 0xdfe8ee],
   ['lamp-fishing', 'Lamp fishing (simulated)', '=(*)=', 0xffd58a],
   ['hyacinths', 'Water hyacinths (simulated)', '&%*&', 0x6fbf4a],
   ['scarecrows', 'Scarecrows (simulated)', '-/#\\-', 0xd8a860],
   ['straw-fires', 'Straw fires (simulated)', '~+*^~', 0xff8c3a],
+  ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],
+  ['officer', 'Police officers (simulated)', '#@)', 0x3f68d0],
+  ['towtruck', 'Tow truck (simulated)', '[==]*=)', 0xf2f4f7],
 ];
 /** What else grows on the farmland (fields/shader.ts), the same way. */
 const CROPS = [

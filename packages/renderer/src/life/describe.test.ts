@@ -85,6 +85,19 @@ it('names who brings out their garbage, and leaves the names of a crew and its t
   const works = { kind: 'pit', length: 1, width: 1 } as const;
   expect(describeAgent({ ...person, prop: 'works', works, fieldLabel: 'Mine' })).toBe('Mine');
 });
+it('names what an accident did, who comes to it and what the tow truck takes away', () => {
+  const wreck = { end: 'nose', since: 3 } as const;
+  const car = { ...person, kind: 'vehicle', vehicle: 'car', wreck, parked: true } as const;
+  expect(describeAgent(car)).toBe('Damaged car (simulated)');
+  const truck = { ...person, kind: 'vehicle', vehicle: 'towtruck' } as const;
+  expect(describeAgent({ ...truck, tow: { bed: 0 } })).toBe('Tow truck (simulated)');
+  const load = { vehicle: 'jeepney', paint: 1, back: 1, right: 0, turn: 0, wreck } as const;
+  expect(describeAgent({ ...truck, tow: { bed: 0, load } })).toBe(
+    'Tow truck with a damaged jeepney (simulated)',
+  );
+  const people = [{ figure: 'adult', kind: 'officer', paint: 0, flap: 0, lateral: 0, back: 0 }] as const; // prettier-ignore
+  expect(describeAgent({ ...person, people: [...people] })).toBe('Police officer (simulated)');
+});
 it('omits airborne props from independent inspection', () => {
   expect(describeAgent({ ...person, prop: 'ball' })).toBeNull();
 });
