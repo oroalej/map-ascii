@@ -31,6 +31,8 @@ export const Flag = {
   bare: 1 << 18,
   /** It is up where the eaves are: of what covers the ground, only leaves are over it. */
   high: HIGH,
+  /** It is flat on the ground, and in the shade as the ground is. */
+  lies: 1 << 20,
   /**
    * The color of its beacon's two halves, two bits each: dark, red, blue or white. Of a person, which
    * of `SERVED_COLORS` what they hold has.
@@ -140,6 +142,10 @@ void main() {
   int role = int(drawn.g);
   if (role == ${Role.none} || (role == ${Role.clear} && (v_flags & ${Flag.bare}) != 0) || behind()) discard;
   if (role == ${Role.clear} && !u_apart && inShade(ivec2(gl_FragCoord.xy))) discard;
+  // The ground there has the shadow's own characters by now. The fence round a site isn't on it.
+  bool lies = (v_flags & ${Flag.lies}) != 0 && role != ${Role.accent};
+  ivec2 ground = ivec2(floor(gl_FragCoord.xy + v_place));
+  if (lies && inShade(ground)) discard;
   vec2 at = here();
   vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;
@@ -188,6 +194,7 @@ void main() {
   else if (role == ${Role.brake}) glow = color = ${asVec3(BRAKE_COLOR.lamp)};
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.eyes}) glow = color = v_accent;
+  else if (role == ${Role.wall}) color = v_accent * 0.38;
   else if (role == ${Role.pool}) {
     if (lamps < 0.05) discard;
     // It is bright for most of the way, and falls off at its rim.
@@ -232,6 +239,7 @@ void main() {
   float pool = night * smoothstep(0.06, 0.4, lightOf(seen.rgb));
   vec3 ink = max(mix(daylit(color), color, pool), color * vec3(0.72, 0.74, 0.82));
   ink *= mix(vec3(1.0), ${asVec3(SHADED.life)}, v_clouded);
+  if (lies) ink *= mix(vec3(1.0), ${asVec3(SHADED.sun)}, shadeOn(ground));
   if ((v_flags & ${Flag.candle}) != 0) ink = max(ink, color * mix(vec3(0.7), vec3(1.0, 0.8, 0.5), night));
   seen.a = (v_flags & ${Flag.held}) != 0 ? 1.0 : 0.0;
   put(glyph, max(ink, glow), seen);

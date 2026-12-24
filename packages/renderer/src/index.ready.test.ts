@@ -133,6 +133,7 @@ vi.mock('./tile-cache', () => ({
       pendingCount: 0,
       decodeMsAverage: 0,
       setFireworksActive() {},
+      setHistory() {},
     };
     size = 0;
     constructor(_gl: unknown, url: string, arrive: () => void) {
@@ -151,6 +152,10 @@ vi.mock('./tile-cache', () => ({
     residentialSitesFor() {
       return [];
     }
+    prepare() {
+      return true;
+    }
+    setEra() {}
     suspend() {
       fixture.view = fixture.region = undefined;
     }
@@ -585,6 +590,126 @@ it('works without performance.mark and cannot emit after destruction', () => {
   expect(ready).not.toHaveBeenCalled();
 });
 
+describe('what Life is told of the day', () => {
+  const told = vi.fn<Hosts.LifeHost['request']>(() => true);
+  /** The map at a moment, 600 ms after it has opened, with a Life that never answers. */
+  const open = async (more: Partial<Parameters<typeof createAtlas>[1]> = {}) => {
+    atlas.destroy();
+    const host = new Proxy({}, { get: (_, name) => (name === 'request' ? told : () => {}) });
+    vi.spyOn(Hosts, 'createInlineHostLazy').mockReturnValue(host as Hosts.LifeHost);
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/fixture.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lng: 0, lat: 0, zoom: 18 },
+      year: 2026,
+      life: { time: 720 },
+      stepPace: false,
+      timezone: 'Asia/Manila',
+      ...more,
+    });
+    fixture.view = tile();
+    fixture.arrive();
+    for (const t of [100, 200, 300]) draw(t);
+    await vi.dynamicImportSettled();
+    for (const t of [400, 500, 600]) draw(t);
+  };
+  const weather = () => told.mock.lastCall![0].step.weather!;
+  const at = (ms: number) => {
+    draw(ms);
+    return weather().ahead;
+  };
+  const showYears = (...years: number[]) => {
+    const stop = (year: number) => ({ year, title: '', note: '', sources: [] });
+    const none = { moments: [], keep: [], features: [], settlements: [], firstSeen: {} };
+    atlas.setHistory({ ...none, stops: years.map(stop), mapFrom: 2016 });
+  };
+
+  it('is that only at the last stop of the timeline, which is today’s city', async () => {
+    await open({ life: { time: 720, month: 3 }, now: () => new Date('2026-12-24T04:00:00Z') });
+    const years = [1950, 2016, 2020, 2026];
+    showYears(...years);
+    const known = years.map((year, i) => {
+      atlas.setYear(year);
+      for (const t of [0, 100]) draw(1000 * (i + 1) + t);
+      return [weather().today, weather().ahead];
+    });
+    const none = [undefined, undefined];
+    expect(known).toEqual([none, none, none, [20_811, 90]]);
+  });
+
+  it('is so many months ahead for the next of a name to come, 30 days each, from the first', async () => {
+    const months = Array.from({ length: 12 }, (_, i) => i + 1);
+    for (const [now, first] of [
+      ['2026-12-24T04:00:00Z', 1],
+      // The 31st of January in the city, and the first of February.
+      ['2027-01-30T17:00:00Z', 2],
+      ['2027-01-31T17:00:00Z', 3],
+    ] as const)
+      for (const month of months) {
+        await open({ life: { time: 720, month }, now: () => new Date(now) });
+        const far = (month - first + 12) % 12;
+        // It is there from the first step on, for whoever opens the map so.
+        const all = new Set(told.mock.calls.map(([{ step }]) => step.weather!.ahead));
+        expect([...all], `${now} ${month}`).toEqual([far === 11 ? undefined : 30 * (far + 1)]);
+        told.mockClear();
+      }
+  });
+
+  it('goes by as the month is picked, to another one and back, and there at once with less motion', async () => {
+    await open({ now: () => new Date('2026-12-24T04:00:00Z') });
+    expect(at(1000)).toBeUndefined();
+    const { today } = weather();
+    /** What it is told on the way, every 16 ms, for 2 s. */
+    const way = (month: number | undefined, from: number) => {
+      atlas.setLife({ ...atlas.getLife(), month });
+      const days = Array.from({ length: 125 }, (_, i) => at(from + i * 16) ?? 0);
+      expect(weather().today).toBe(today);
+      return days;
+    };
+    const there = way(3, 1016);
+    expect(there).toEqual([...there].sort((a, b) => a - b));
+    expect(there.every(Number.isInteger)).toBe(true);
+    expect([there[0], there[50], there.at(-1)]).toEqual([0, 45, 90]);
+    expect(there.indexOf(90) * 16).toBeGreaterThan(1400);
+    expect(there.indexOf(90) * 16).toBeLessThan(1600);
+    const on = way(1, 4000);
+    expect(on).toEqual([...on].sort((a, b) => b - a));
+    expect([on[0], on.at(-1)]).toEqual([90, 30]);
+    // Another is picked halfway: from there it turns round.
+    atlas.setLife({ month: 11 });
+    for (let t = 6000; t <= 6800; t += 16) at(t);
+    const half = at(6800)!;
+    expect(half).toBeGreaterThan(150);
+    expect(half).toBeLessThan(210);
+    const back = way(undefined, 6816);
+    expect(Math.abs(back[0]! - half)).toBeLessThan(8);
+    expect(back).toEqual([...back].sort((a, b) => b - a));
+    expect(back.at(-1)).toBe(0);
+    expect(weather()).not.toHaveProperty('ahead');
+    // With less motion nobody is about; with more of it again all of it is there.
+    atlas.setReducedMotion(true);
+    atlas.setLife({ month: 6 });
+    draw(9000);
+    atlas.setReducedMotion(false);
+    told.mockClear();
+    expect(at(9016)).toBe(180);
+  });
+
+  it('moves on with the city’s midnight, and back a month where one begins', async () => {
+    let now = '2026-12-30T15:59:00Z';
+    await open({ life: { time: 720, month: 2 }, now: () => new Date(now) });
+    const days = () => {
+      draw((time += 3000));
+      draw((time += 3000));
+      return [weather().today! - 20_811, weather().ahead];
+    };
+    expect(days()).toEqual([6, 60]);
+    now = '2026-12-30T16:01:00Z';
+    expect(days()).toEqual([7, 60]);
+    now = '2026-12-31T16:01:00Z';
+    expect(days()).toEqual([8, 30]);
+  });
+});
 it('starts active Life once the map has its programs and replays already loaded tiles', async () => {
   atlas.destroy();
   const create = vi.spyOn(Hosts, 'createInlineHostLazy');

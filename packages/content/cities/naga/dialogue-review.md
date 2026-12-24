@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 650 entries: 538 short, fictional ordinary scenes in 18 categories (264 one-speaker utterances and 274 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 658 entries: 538 short, fictional ordinary scenes in 18 categories (264 one-speaker utterances and 274 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances and 8 lines for the street works. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -71,7 +71,7 @@ A tap near a running event reuses the first authored cheer for the running event
 
 ## Street peddler calls (2026-10-08)
 
-The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utterances: two plain calls per seven goods, four weather calls, two hover calls and one departure line. Main's six event cheers are also retained. Total 131 of 140; 9 slots remain. All include Bikol, English and Tagalog. Sources explain trades and language forms; native-speaker review has not occurred. Takatak sells candy only as a conservative simulation choice under Ordinance 2021-004, without claiming a blanket ambulant ban.
+The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utterances: two plain calls per seven goods, four weather calls, two hover calls and one departure line. Main's six event cheers are also retained. They brought the catalog to 131 entries. All include Bikol, English and Tagalog. Sources explain trades and language forms; native-speaker review has not occurred. Takatak sells candy only as a conservative simulation choice under Ordinance 2021-004, without claiming a blanket ambulant ban.
 
 | ID | Bikol | Context |
 | --- | --- | --- |
@@ -139,3 +139,24 @@ The owner chose six improvements: longer talks, people who answer each other, li
 - Also not confirmed: "uring" (charcoal), "maasgad" (salty), "natok" (coconut milk), "gamgam" (bird), "orog na" (especially), "tig-init" (hot season), "inulakitan" (caught it from you), "tukdoan" (teach), "ipapabakal" (will sell), "tinubigan" (watered).
 - "Daa" is what others say, "daw" is only for wondering or for asking gently.
 - The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.
+
+## Street works and trains (2026-12-24)
+
+Eight one-speaker lines, one for each moment that has any (`conditions.works`), each with three to five other wordings (`also`). All are original compositions from attested words, not quotations, and **no native speaker has checked them**. The dictionary entries (Mintz, 1971) were read on their own Manifold pages, which each line links to.
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| works-truck-here | Yaon na an trak! | a neighbor who hurries out with a bag |
+| works-bag-taken | Dios mabalos tabi! | the collector who takes it |
+| works-flag-stop | Halat nguna tabi! | a flagger whose sign turns to stop |
+| works-flag-go | Sige tabi, dagos na! | a flagger whose sign turns to go |
+| works-nearly-done | Kadikit na sana! | a road crew while the roller runs |
+| works-more-cement | Semento pa! | whoever pours concrete |
+| works-train-coming | Yaon na an tren! | whoever waits for the train |
+| works-train-passing | Mag-ingat kamo! | a grown-up, to the people on it |
+
+- `trak` is only in a travel phrasebook; the 1971 dictionary has the English word. No text from Naga about its garbage trucks was found.
+- The owner wants no Tagalog word in a Bikol line when Bikol has its own, even one that is heard in Naga. So it is `nguna` and not `muna` (the dictionary has HALÁT MÚ'NA for "wait a minute", and NGU'NÁ as the same as MÚ'NA), and `tabi` or nothing, not `po`. `Halat` keeps to the owner's Halaton spelling family.
+- `Kadikit na sana` is the least certain: DIKÍT (little) and SANÁ (only) are attested, and `kadikit pa sana` is in the catalog already, but whether a crew would say it of its work is a guess. The English says "Just a little left!", not "Almost done!".
+- The other wordings use words that are in the catalog already, but for `basura` and `paghalat` ("Salamat sa paghalat!", from `halat`). What is shouted across the street ends in `!!`, which shows larger.
+- Left out for want of a source: "Bye-bye!" (`Babay` was found in Tagalog and Cebuano texts only, and `Paaram` is a formal farewell), so those who wave say take care, and children only wave. "Careful!" would have been the same verb once more. For these there are emoji.

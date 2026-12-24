@@ -9,6 +9,12 @@ import {
 } from './seasons';
 import { runtimeRoutes, type RoutesConfig, type RuntimeRoutes } from './routes';
 import type { Source } from './schemas';
+import {
+  runtimeStreetWorks,
+  type RuntimeStreetWorks,
+  type StreetWorksConfig,
+  type WorkHours,
+} from './works';
 
 /**
  * A city's daily rhythm, as far as the map shows it (SPEC.md §4 "Life layer"): how much of each
@@ -163,6 +169,10 @@ export const WINDOW_GROUPS = [
 export type WindowGroup = (typeof WINDOW_GROUPS)[number];
 export type WindowCurves = Record<WindowGroup, RhythmCurve> & { source: string };
 
+/** People beside the railway who wave at passing trains, in local hours of one day. */
+export type WavingConfig = { hours: WorkHours; source: string };
+export type RuntimeWaving = Omit<WavingConfig, 'source'>;
+
 export type CityLifeConfig = {
   peddlers?: PeddlerConfig[];
   folklore?: FolkloreConfig;
@@ -199,13 +209,22 @@ export type CityLifeConfig = {
   sounds?: LifeSoundsConfig;
   /** How many windows show lit through the night, per kind of building; default all the same. */
   windows?: WindowCurves;
+  /** The garbage round and road repairs; a city without them has none. */
+  works?: StreetWorksConfig;
+  /** When people who live beside the railway come out to wave at trains; without it, nobody does. */
+  waving?: WavingConfig;
   /** Where the rhythm comes from (content rule: claims carry a source). */
   source: string;
 };
-export type RuntimeCityLife = Omit<CityLifeConfig, 'routes' | 'seasons' | 'sounds'> & {
+export type RuntimeCityLife = Omit<
+  CityLifeConfig,
+  'routes' | 'seasons' | 'sounds' | 'works' | 'waving'
+> & {
   routes?: RuntimeRoutes;
   seasons?: RuntimeSeasonConfig[];
   sounds?: RuntimeLifeSounds;
+  works?: RuntimeStreetWorks;
+  waving?: RuntimeWaving;
 };
 function runtimeLifeSounds({
   bells,
@@ -229,12 +248,14 @@ function runtimeLifeSounds({
   };
 }
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { routes, seasons, sounds, ...general } = life;
+  const { routes, seasons, sounds, works, waving, ...general } = life;
   return {
     ...general,
     ...(routes && { routes: runtimeRoutes(routes) }),
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
     ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
+    ...(works && { works: runtimeStreetWorks(works) }),
+    ...(waving && { waving: { hours: waving.hours } }),
   };
 }
 

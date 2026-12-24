@@ -121,7 +121,8 @@ export type CraftType =
   | StallCraft
   | AnimalCraft
   | EmergencyCraft
-  | PeddlerCraft;
+  | PeddlerCraft
+  | ServiceCraft;
 
 export type PeddlerCraft = 'box-cart' | 'fry-cart' | 'flatbed-cart';
 export const PEDDLER_GLYPHS = ['\uE0C9', '\uE0CA', '\uE0CB'] as const;
@@ -131,6 +132,10 @@ export const isPeddlerCart = (prop: string): prop is PeddlerCraft =>
 export const peddlerCartOffset = (craft: PeddlerCraft) => 0.7 + VEHICLES[craft].length / 2;
 
 export type EmergencyCraft = 'ambulance' | 'police' | 'firetruck';
+
+/** What the city's own crews drive: the garbage truck (life/garbage-round.ts), and the roller that
+ * presses down a repaired road (life/road-repair.ts). */
+export type ServiceCraft = 'garbagetruck' | 'roller';
 
 /**
  * What a farmer leads along a field (life/simulate.ts `Gatherer`): a carabao, or in some crop
@@ -432,6 +437,28 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     paints: [P.cream, P.maroon],
     mini: [PEDDLER_GLYPHS[2], PEDDLER_GLYPHS[2]],
     plan: ['DBBBBD', 'BDRARB', 'DBBBBD'],
+  },
+  garbagetruck: {
+    fine: FINE_PLANS.garbagetruck,
+    height: 2.9,
+    length: 7.5,
+    width: 2.4,
+    speed: 0.7,
+    paints: [P.green, P.white, P.orange],
+    mini: BAR,
+    // The hopper at the back, a closed ribbed body, the cab.
+    plan: ['TDRRBBRRBBRRDBGH', 'DDRRBBRRBBRRDBGB', 'TDRRBBRRBBRRDBGH'],
+  },
+  roller: {
+    fine: FINE_PLANS.roller,
+    height: 1.8,
+    length: 2.5,
+    width: 1.2,
+    speed: 0,
+    paints: [P.yellow, P.orange],
+    mini: ['▪', '▪'],
+    // A wide steel drum at each end, the driver between them; no lights.
+    plan: ['DDBBBDD', 'DDBRBDD', 'DDBBBDD'],
   },
   'hand-tractor': {
     fine: FINE_PLANS['hand-tractor'],

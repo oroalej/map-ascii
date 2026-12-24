@@ -4,7 +4,7 @@ import { SHOT_GAIN, swarming, type Level } from './mix';
 import type { ShotName } from './synth';
 import { atHand, clamp, closeness, fade, hearFrom, nearness, ramp } from './view';
 
-/** One sound of one animal, now; `who` always has the same take of it. */
+/** One sound of one animal or worker (crews.ts), now; `who` always has the same take of it. */
 export type Cry = { name: ShotName; rate: number; level: Level; who?: number };
 
 /** So few croaks, or landings, are heard at a time, s, unless a nearer frog joins in. */
@@ -133,7 +133,7 @@ const FLIT_GAP = [1.3, 3.6] as const;
 /** The same for the squeak of one of them. */
 const SQUEAK_GAP = [9, 24] as const;
 
-const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
+export const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
 
 type CueSound = {
   name: ShotName;

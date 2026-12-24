@@ -81,6 +81,7 @@ afterEach(() => {
 });
 it('decodes inline Life and dialogue before the canvas, the server menu and HUD consume them', () => {
   const cityLife: RuntimeCityLife = {
+    works: { repairs: { hours: { from: 7, to: 17 }, share: 0.4 } },
     source: 'https://example.com/history',
     rhythm: { person: [[0, 0.5]] },
     seasons: [
@@ -103,7 +104,7 @@ it('decodes inline Life and dialogue before the canvas, the server menu and HUD 
     expect.objectContaining({ cityLife, dialogue }),
   );
   expect(consumers.menu).toHaveBeenLastCalledWith(
-    expect.objectContaining({ dialogue, seasons: cityLife.seasons }),
+    expect.objectContaining({ dialogue, seasons: cityLife.seasons, streetWorks: cityLife.works }),
   );
   expect(consumers.hud).toHaveBeenLastCalledWith(expect.objectContaining({ cityLife }));
   render(encodeInlineRuntime({}));

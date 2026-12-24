@@ -4,10 +4,26 @@ import { EMOJI_MOODS } from './emoji';
 import { LanguageCode, localizedText, Source } from './schemas';
 import { TRAITS } from './traits';
 
-/** `cheer`: a one-line call from people at a running event (`conditions.occasions`). */
+/** `cheer`: a one-line call from people at a running event (`conditions.occasions`) or at a moment
+ * of the street works (`conditions.works`). */
 export const DialogueKind = z.enum(['greet', 'talk', 'ball', 'look', 'cheer']);
 export const DialogueOccasion = z.enum(['procession', 'parade', 'fluvial', 'mass']);
 export type DialogueOccasion = z.infer<typeof DialogueOccasion>;
+/** The moments of the street works that somebody says something at. `truck-here`: whoever hurries out
+ * with a bag; `bag-taken`: the collector who takes one; `flag-stop` and `flag-go`: the flagger as the
+ * sign turns; `nearly-done`: a road crew at its last work; `pouring`: whoever pours concrete;
+ * `train-coming` and `train-passing`: the people who came out to wave at a train. */
+export const DialogueWork = z.enum([
+  'truck-here',
+  'bag-taken',
+  'flag-stop',
+  'flag-go',
+  'nearly-done',
+  'pouring',
+  'train-coming',
+  'train-passing',
+]);
+export type DialogueWork = z.infer<typeof DialogueWork>;
 export const DialogueDelivery = z.enum(['exchange', 'utterance']);
 export type DialogueDelivery = z.infer<typeof DialogueDelivery>;
 export const DialogueProfile = z.enum([
@@ -85,6 +101,8 @@ export const DialogueConditions = z
     weekdays: z.array(z.int().min(0).max(6)).min(1).optional(),
     /** Only where participant 0 is like that. */
     trait: z.enum(TRAITS).optional(),
+    /** The moment of the street works a cheer belongs to. */
+    works: DialogueWork.optional(),
   })
   .strict();
 export type DialogueConditions = z.infer<typeof DialogueConditions>;
@@ -274,16 +292,17 @@ export function dialogueCatalog(languages?: readonly string[]) {
             path: ['exchanges', i, 'lines'],
             message: 'invalid speaking turn count',
           });
+        const { occasions, works, ...others } = exchange.conditions ?? {};
+        const moments = Number(occasions !== undefined) + Number(works !== undefined);
         if (
-          (exchange.kind === 'cheer') !== (exchange.conditions?.occasions !== undefined) ||
+          moments !== Number(exchange.kind === 'cheer') ||
           (exchange.kind === 'cheer' &&
-            (exchange.profile !== undefined ||
-              Object.keys(exchange.conditions ?? {}).some((key) => key !== 'occasions')))
+            (exchange.profile !== undefined || Object.keys(others).length > 0))
         )
           ctx.addIssue({
             code: 'custom',
             path: ['exchanges', i, 'conditions'],
-            message: 'event cheers take only occasions, and only cheers take occasions',
+            message: 'cheers take either occasions or works and nothing else, and only cheers do',
           });
         if ((exchange.kind === 'greet') !== (exchange.period !== undefined))
           ctx.addIssue({

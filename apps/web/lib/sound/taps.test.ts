@@ -39,6 +39,8 @@ it('gives every moving vehicle a horn or bell of its own, and parked ones none',
   expect(horn('police')).toBe('policeWhoop');
   expect(horn('ambulance')).toBe('ambulanceCall');
   expect(horn('firetruck')).toBe('fireHorn');
+  expect(horn('garbagetruck')).toBe('truckHorn');
+  expect(horn('roller')).toBe('carHorn');
   expect(horn('car', { parked: true })).toBeUndefined();
   expect(click({ kind: 'train', vehicle: 'coach' })).toBe('trainHorn');
 });
@@ -79,6 +81,21 @@ it('answers as whoever was clicked', () => {
   expect(cheer('mass')).toBe('amen');
   expect(cheer('parade')).toBe('cheer');
   expect(click({ event: true, prop: 'event' })).toBe('cheer');
+});
+
+it('answers for the street works: whoever is at work greets, and their things sound of what they are', () => {
+  for (const work of ['hammer', 'dig', 'drill', 'stop', 'go', undefined] as const)
+    expect(click({ ...(work && { work }), drawSeed: -5 }), work).toBe('greeting');
+  const thing = (kind: NonNullable<SoundingAgent['works']>['kind']) =>
+    click({ prop: 'works', works: { kind, length: 1, width: 1 } });
+  for (const kind of ['lot', 'building', 'hut', 'blocks'] as const)
+    expect(thing(kind)).toBe('knock');
+  for (const kind of ['bars', 'crane', 'mixer'] as const) expect(thing(kind)).toBe('clank');
+  expect(thing('gravel')).toBe('stepGravel');
+  expect(thing('soil')).toBe('stepEarth');
+  expect(thing('sack')).toBe('bagThud');
+  // A cone has nothing to say.
+  expect(thing('cone')).toBeUndefined();
 });
 
 it('leaves a bathing carabao to its flop, and keeps quiet around a net', () => {

@@ -523,6 +523,10 @@
         "source": "Illustrative: no documented bat roost found near Naga (searched 2026-11-05). The site is a dense stand of OSM-mapped trees by a stream east of the city, with bearings toward the city, and the windows follow the general pattern of bats leaving at dusk and returning before dawn."
       }
     ],
+    "waving": {
+      "hours": { "from": 6, "to": 18 },
+      "source": "Illustrative: homes stand close beside the track on much of its way through the city, and nobody was found writing that people there come out to wave. The trains are decorative too. Wikipedia's article on the Philippine National Railways (https://en.wikipedia.org/wiki/PNR_Bicol_Commuter, read 2026-12-14) has the Naga-Legazpi trains suspended since 10 November 2025, after Typhoon Uwan damaged a bridge, and the Sipocot-Naga commuter trains as running; no timetable was found."
+    },
     "dismissal": {
       "source": "Illustrative: students leave from the pack's schedules.school hours, and walk the road shoulders because most mapped schools have a road but no mapped path. DepEd sets no single dismissal time (each school's approved class program governs), and no Naga school-exit source was found (searched 2026-11-05); the city's Oplan Disiplina names school zones and tricycles as traffic concerns but gives no hours."
     },
@@ -558,6 +562,38 @@
       "videoke": {
         "hours": { "from": 16, "to": 21 },
         "source": "Illustrative: which houses sing, and from when, is not surveyed. It stops at 21:00 because a proposed Naga ordinance on motorcycle mufflers treats residential zones as strict quiet zones from 9:00 PM to 6:00 AM (filed April 2026, https://www2.naga.gov.ph/proposed-ordinance/proposed-naga-city-peaceful-nights-and-anti-modified-muffler-ordinance/). Nationally, police act on videoke past 10 p.m. (Inquirer 2026, https://newsinfo.inquirer.net/2207906/late-night-videoke-call-911)."
+      }
+    },
+    "works": {
+      "collection": {
+        "hours": { "from": 5, "to": 11 },
+        "source": [
+          {
+            "title": "Ordinance No. 2001-056",
+            "url": "https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-056/",
+            "note": "Each garbage truck has a bell or a sound system to announce that it is coming, and people bring their garbage to the pick-up point only at the scheduled time. The morning hours, the route, the stops, how many come out and the sound of the bell are illustrative, not the city's collection schedule."
+          },
+          {
+            "title": "Naga City holds truck blessing to boost waste and emergency services",
+            "url": "https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/",
+            "note": "The city's own garbage trucks. The look of the truck and the crew that rides along are illustrative."
+          }
+        ]
+      },
+      "repairs": {
+        "hours": { "from": 7, "to": 17 },
+        "share": 0.36,
+        "source": [
+          {
+            "title": "DPWH to open 2 lanes on Andaya Highway to ease heavy traffic (Manila Bulletin, 2024-12-20)",
+            "url": "https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic",
+            "note": "\"A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan\": it shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, how many there are, the short turns, the crew and its tools are illustrative; none of them is a real project."
+          }
+        ]
+      },
+      "construction": {
+        "hours": { "from": 7, "to": 17 },
+        "share": 0.25
       }
     },
     "windows": {
