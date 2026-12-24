@@ -38,6 +38,10 @@ export type ServiceOrder = {
    * often it is asked.
    */
   next(run: DrivingRun): ServiceStop | 'on' | 'done';
+  /** Nobody comes: it is only looked once whether there is a way to its first stop, and then it is `done`. */
+  scout?: true;
+  /** It is waited for: rather than come in by a long way round it waits for room at the shortest one. */
+  soon?: true;
 };
 
 /** From so many m to fewer than so many from a place, [lng, lat]. */
@@ -117,8 +121,12 @@ export const SERVICE = Object.freeze({
    * one that comes straight through a crossroads can't stop at the first curb after it any more.
    */
   pace: [4, 4.4],
-  /** It looks for a way in every so many s, at so many streets each time, for so long at most. */
-  entry: { every: 0.5, ways: 16, within: 30 },
+  /**
+   * It looks for a way in every so many s, at so many streets each time, for so long at most. If it
+   * is to come `soon`, none that counts so many times the shortest will do for so many s; and by a
+   * corner it comes in so many m farther out.
+   */
+  entry: { every: 0.5, ways: 16, within: 30, longer: 1.6, soon: 15, farther: [15, 30] },
   /** So far outside the view, m, nothing moves any more (`STEP_MARGIN_M`, life/simulate.ts). */
   still: 100,
   /** It keeps well within that, m, where it comes in and on its ways. */
@@ -236,6 +244,11 @@ export class ServiceVehicles {
   get idle(): boolean {
     return !this.jobs.size;
   }
+  /** Whether one of them is to come soon, or was and isn't gone yet. */
+  get urgent(): boolean {
+    for (const { order } of this.jobs.values()) if (order.soon) return true;
+    return false;
+  }
 
   /** Sends one out. With an id that is still at its job, that one is meant. */
   send(order: ServiceOrder): ServiceRun {
@@ -349,7 +362,7 @@ export class ServiceVehicles {
 
   /**
    * Whether one of a kind could stop there at all, going by the streets and what stands at their
-   * curbs. If it finds a way there shows once it is sent.
+   * curbs. Whether there is a way there takes longer to find out (`ServiceOrder.scout`).
    */
   couldStop({ at, off }: Pick<ServiceStop, 'at' | 'off'>, craft: ServiceCraft): boolean {
     if (this.idle) this.roads.update(this.world.lives());
@@ -445,15 +458,7 @@ export class ServiceVehicles {
     job.wait -= dt;
     if (job.wait > 0) return;
     if (job.sought > SERVICE.entry.within) return this.end(job, 'no-way');
-    const { craft } = job.order,
-      { length, width } = VEHICLES[craft];
-    const search = (job.search ??= {
-      places: shuffled(
-        this.roads.waysIn((life) => viewRect(life, view, marginOf(view) + length / 2 + 1), width),
-        job.rng,
-      ),
-      open: [],
-    });
+    const search = (job.search ??= { places: shuffled(this.waysIn(job, view), job.rng), open: [] });
     const place = search.places.pop();
     if (place && search.open.length < SERVICE.entry.ways) {
       const { life } = place.street,
@@ -478,18 +483,51 @@ export class ServiceVehicles {
         search.open.push({ life, mover, cost: way.cost });
       } else if (this.roads.spent) search.places.push(place);
       Object.assign(job, NOWHERE);
-      if (stop === 'done') this.end(job, 'done');
+      if (stop === 'done' || (way && job.order.scout)) this.end(job, 'done');
       return;
     }
+    if (job.order.scout) return this.end(job, 'no-way');
     job.search = undefined;
     job.wait = SERVICE.entry.every;
     const comeIn = this.world.comingIn();
-    for (const { life, mover } of search.open.sort((a, b) => a.cost - b.cost)) {
+    const ways = search.open.sort((a, b) => a.cost - b.cost),
+      waits = job.order.soon && job.sought < SERVICE.entry.soon;
+    for (const { life, mover, cost } of ways) {
+      if (waits && cost > SERVICE.entry.longer * ways[0]!.cost) {
+        job.search = search;
+        return;
+      }
       if (!this.roads.lives.includes(life) || !this.unseen(life, mover, view)) continue;
       if (!comeIn(life, mover)) continue;
       Object.assign(job, { life, mover, sought: 0, wait: 0 });
       return this.answer(job as Driving, search.stop!);
     }
+  }
+
+  /**
+   * Where streets come in. Nobody is ever let in at a corner: one that is to come soon starts
+   * farther out there.
+   */
+  private waysIn(job: Job, view: LifeViewContext): Place[] {
+    const { length, width } = VEHICLES[job.order.craft];
+    const off = marginOf(view) + length / 2 + 1;
+    const at = (more: number) =>
+      this.roads.waysIn((life) => viewRect(life, view, off + more), width);
+    const found = at(0);
+    if (!job.order.soon) return found;
+    const place = (it: Place) => {
+      const { life } = it.street,
+        mover = this.driverAt(job, it);
+      const [lng, lat] = mover ? tileToLngLat(life.tile, mover) : [0, 0];
+      return { it, lng, lat, free: !!mover && life.junctionIndex.canSpawnVehicle(mover) };
+    };
+    const all = found.map(place),
+      corners = all.filter(({ free }) => !free);
+    if (corners.length)
+      for (const more of SERVICE.entry.farther)
+        for (const one of at(more).map(place))
+          if (corners.some(({ lng, lat }) => Math.hypot(one.lng - lng, one.lat - lat) * METERS_PER_DEGREE < 1.5 * more)) all.push(one); // prettier-ignore
+    return all.flatMap(({ it, free }) => (free ? [it] : []));
   }
 
   /** Has the ways in that are the nearest to where it goes come first, from the end. */

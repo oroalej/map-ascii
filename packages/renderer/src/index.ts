@@ -2309,16 +2309,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const along = riding && riding.emoji?.poke ? riding : undefined;
     if (!touching.length && !along && !touchMoods.length) return;
     const next: EmojiInView[] = [];
-    const add = (cue: EmojiCue, at: readonly [number, number], up = 1) => {
+    const add = (cue: EmojiCue, at: readonly [number, number], up = 1, sign = false) => {
       const [x, y] = onScreen(at);
-      const point = [Math.round(x), Math.round(y - up * asciiBox(camera.zoom, 1)[1])] as const;
-      next.push({ ...cue, point: [...point] });
+      const high = up * asciiBox(camera.zoom, 1)[1];
+      // What a sign stands over is to be seen, whichever side of it there is room.
+      const under = sign && { under: Math.round(2 * high) };
+      next.push({ ...cue, point: [Math.round(x), Math.round(y - high)], ...under });
     };
     const near = camera.zoom >= EMOJI_ZOOM;
     if (emojiEnabled && !inPast() && camera.zoom >= SIGN_ZOOM && drawnCamera) {
       for (const { id, at, age, bubble } of touching)
         if (bubble && age >= bubble.from && age < bubble.to && (near || bubble.sign))
-          add({ id: `touch/${id}`, subject: 'person', mood: bubble.mood }, at, bubble.up);
+          add({ id: `touch/${id}`, subject: 'person', mood: bubble.mood }, at, bubble.up, bubble.sign); // prettier-ignore
       if (along && near) add(moodOf(along, along.emoji!), [along.lng, along.lat]);
     }
     const same = (a: EmojiInView, b: EmojiInView | undefined) =>

@@ -213,6 +213,17 @@ describe('vehicles and deep water', () => {
     expect(m.v! / pm).toBeGreaterThan(5);
   });
 
+  it('the truck that the line crew comes in goes through quicker than others', () => {
+    const [truck, crew] = (['truck', 'linetruck'] as const).map((vehicle) => {
+      const { add, step } = road();
+      const m = add(point(-120), { d: 80 * pm, vehicle });
+      let steps = 0;
+      for (; steps < 900 && m.x < point(90).x; steps++) step();
+      return steps;
+    });
+    expect(crew).toBeLessThan(0.75 * truck!);
+  });
+
   it('a car that may not turn round creeps through', () => {
     const { add, step } = road(1);
     const m = add(point(-120), { d: 80 * pm, vehicle: 'car' });

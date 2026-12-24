@@ -23,6 +23,8 @@ const WADING = {
     [0.25, 0.45],
     [0.4, 0.3],
   ],
+  /** For the line crew's truck, high as it stands, it counts as so much of that: people wait for it. */
+  high: 0.5,
   /** How deep, m, and how fast people and animals get on there at most, m/s. */
   walk: [
     [WADE.wet, 1.2],
@@ -236,6 +238,7 @@ export class Wading {
     const next = reach * pm > left ? this.next(m) : undefined;
     // Nobody rushes through water.
     const own = Math.min(speed, m.speed);
+    const counts = m.vehicle === 'linetruck' ? WADING.high : 1;
     const [from, to] = WADING.round.pace;
     const turned = m.swing ? 1 - m.swing.left / m.swing.seconds : 1;
     let pace = m.swing ? Math.min(speed, (from + (to - from) * turned ** 2) * pm) : speed;
@@ -249,7 +252,7 @@ export class Wading {
       if (depth > WADE.wet)
         pace = Math.min(
           pace,
-          approach(Math.max(0, s - half) * pm, own * drivingShare(depth), brake * pm),
+          approach(Math.max(0, s - half) * pm, own * drivingShare(depth * counts), brake * pm),
         );
     }
     return pace;

@@ -318,8 +318,10 @@ describe('until it is mended', () => {
     expect(new Set(crackled.mock.calls.map(([, loud]) => loud as number)).size).toBeGreaterThan(15);
   });
 
-  it('has a sign over it at once and every so often, until they are at it', () => {
-    run(0.25);
+  it('has a sign over it once the bang is over and every so often, until they are at it', () => {
+    run(CUTS.sign.first - 0.3);
+    expect(signs()).toBe(0);
+    run(0.6);
     expect(signs()).toBe(1);
     expect(touches.at(-1)).toMatchObject({ at: power.outage!.fault!.at, key: 'sign' });
     run(60);

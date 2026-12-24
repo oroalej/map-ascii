@@ -803,6 +803,9 @@ it('swings the boom of a line truck over everybody but the birds, with sparks wh
   expect(works).toBeGreaterThan(out);
   // None while the clock stands.
   expect(most({ to, works: true }, 0)).toBe(out);
+  // Its light is on as it comes, and its cones stand there without the boom too.
+  const cones = [[], [true, false], [true, true]].map((cones) => draw(frameOf([{ ...truck(), cones }])).length); // prettier-ignore
+  expect(cones).toEqual([2, 3, 4]);
 
   // One that drives by goes under the arm and the basket, which come last.
   const shown = draw(frameOf([truck({ to, works: false }), car(4, 2)]));

@@ -58,8 +58,8 @@ export const CUTS = {
    */
   arrives: 49,
   hushes: 1.6,
-  /** The sign over it shows for so long, and again so long after that, until they are there. */
-  sign: { shows: 4.5, again: [10, 15] },
+  /** The sign over it comes once the bang is over, shows for so long, and again so long after that, until they are there. */
+  sign: { first: 1.4, shows: 4.5, again: [10, 15] },
   /** How much of the view at each edge is left out, as there may be a menu over it; and if there is nothing within that. */
   edges: [0.32, 0.18],
   /** How far from its lamp a pole may be, and how far beside the middle of its street, m. */
@@ -277,7 +277,8 @@ export class Cuts {
     const { at, street, lamp } = line;
     this.call = this.plan = undefined;
     this.spent = Math.floor(moment / SHOWERS.slot);
-    power.cut(lamp, tiles, now, false, { at, wire: fallen(at, street, this.count, tiles) }, block);
+    const wire = fallen(at, street, this.count, tiles);
+    power.cut(lamp, tiles, now, false, { at, wire }, block);
     const { id } = power.outage!;
     this.fault = {
       id,
@@ -287,10 +288,10 @@ export class Cuts {
       sends: time + between(CUTS.sends, this.chance(3)),
       crackled: 0,
       bursts: now + between(ARCS.first, this.chance(4)),
-      signs: time,
+      signs: time + CUTS.sign.first,
     };
     this.count++;
-    stir(bang(at, id));
+    stir(bang(at, id, wire));
     report(true);
   }
 

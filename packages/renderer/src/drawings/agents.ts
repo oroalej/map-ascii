@@ -1795,11 +1795,25 @@ function layOut(
     below = false;
   };
 
-  /** A line truck's boom, over whoever is on the street, and who works in its basket. */
+  /** The light on a line truck's roof, which turns (storm/crew.ts), and the cones that are out round it. */
+  const atWork = ({ lng, lat, cones }: VisibleAgent) => {
+    const [x, y] = pxOf(lng, lat);
+    const { lamp } = BOOM_COLORS;
+    flags = CellBit.vehicle | held('traffic') | Flag.high;
+    nearer = 2000;
+    mark('*', x + fx * BOOM.lamp, y + fy * BOOM.lamp, lamp, true);
+    nearer = 0;
+    if (size > LAMPED) return;
+    flags = CellBit.vehicle | CellBit.person | held('traffic');
+    CONES.forEach(([along, across], i) => {
+      if (cones![i]) mark('o', x + fx * along + rx * across, y + fy * along + ry * across, BOOM_COLORS.cone); // prettier-ignore
+    });
+  };
+  /** Its boom, over whoever is on the street, and who works in its basket. */
   const boom = (agent: VisibleAgent, { to, works }: NonNullable<VisibleAgent['boom']>) => {
     const [x, y] = pxOf(agent.lng, agent.lat);
-    const { arm, joint: hinge, basket, hat, vest, cone } = BOOM_COLORS;
-    const over = CellBit.vehicle | CellBit.person | held('traffic');
+    const { arm, joint: hinge, basket, hat, vest } = BOOM_COLORS;
+    const over = CellBit.vehicle | CellBit.person | held('traffic') | Flag.high;
     // It counts as a body, which people go under, and comes after all the others. It keeps to its
     // truck's own characters.
     body = true;
@@ -1807,9 +1821,6 @@ function layOut(
       flags = over;
       mark(glyph, px, py, color);
     };
-    if (size <= LAMPED)
-      for (const [along, across] of CONES)
-        put('o', x + fx * along + rx * across, y + fy * along + ry * across, cone);
     nearer = 1000;
     const [left, top] = [x + fx * BOOM.turns, y + fy * BOOM.turns];
     const [tipX, tipY] = pxOf(...to);
@@ -2036,6 +2047,12 @@ function layOut(
       flags = terrain;
       body = false;
       course = undefined;
+      if (agent.cones) {
+        body = true;
+        atWork(agent);
+        flags = terrain;
+        body = false;
+      }
       if (agent.boom) {
         boom(agent, agent.boom);
         flags = terrain;

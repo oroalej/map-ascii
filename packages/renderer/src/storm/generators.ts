@@ -23,6 +23,7 @@ import {
   signedArea,
   type TilePoint,
 } from '../raster/tile-space';
+import { between } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
 import type { Sight, SightScene } from './sights';
 import { inView, nearestOn, roundIt, stretches } from './street';
@@ -58,6 +59,8 @@ export const GENERATORS = {
   lasts: 4,
   pace: 0.9,
   drift: 1.5,
+  /** How long that takes to follow a gust, s. */
+  follows: 2.5,
 } as const;
 
 /** Its smoke goes no farther than that, degrees. */
@@ -337,8 +340,18 @@ export function holdBack({ generators = [], since }: Outage, now: number) {
 }
 
 export class Generators implements Sight {
+  /** How their smoke is blown, m/s east and south, and when it was last asked, ms. */
+  private smokes: { blown: readonly [number, number]; at: number } | undefined;
+
   step({ now, camera, bounds, wind, outage }: SightScene): readonly LiveTouch[] {
-    if (!outage?.generators || camera.zoom < GENERATORS.zoom) return [];
+    if (!outage?.generators || camera.zoom < GENERATORS.zoom) return (this.clear(), []);
+    const { drift, follows } = GENERATORS;
+    const { dir = [0, 0], strength = 0 } = wind ?? {};
+    const [east, south] = [dir[0] * strength * drift, dir[1] * strength * drift];
+    const last = this.smokes ?? { blown: [east, south], at: now };
+    const share = Math.min(1, (now - last.at) / 1000 / follows);
+    const blown = [between([last.blown[0], east], share), between([last.blown[1], south], share)] as const; // prettier-ignore
+    this.smokes = { blown, at: now };
     return outage.generators.flatMap((generator, i): LiveTouch[] => {
       const { at, starts } = generator;
       if (!runs(generator, outage, now)) return [];
@@ -353,8 +366,6 @@ export class Generators implements Sight {
         return [east, -north] as const;
       });
       const it = { age: seconds, seconds: Infinity } as const;
-      const { dir = [0, 0], strength = 0 } = wind ?? {};
-      const blown = [dir[0] * strength * GENERATORS.drift, dir[1] * strength * GENERATORS.drift] as const; // prettier-ignore
       const light: LiveTouch = { ...it, id: 3 * i, at, layer: 'flood', under: true, draw: spill(ground) }; // prettier-ignore
       // The box may be out of view with the building's front still in it, or its smoke.
       if (!inView(at, bounds, DRIFTS)) return ground.length ? [light] : [];
@@ -365,5 +376,7 @@ export class Generators implements Sight {
       ];
     });
   }
-  clear() {}
+  clear() {
+    this.smokes = undefined;
+  }
 }

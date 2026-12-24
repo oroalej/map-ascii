@@ -13,6 +13,7 @@ export function speechPlacementEnvelope(
   [x, y]: readonly [number, number],
   size: { width: number; height: number },
   viewport: { width: number; height: number },
+  under = 0,
 ): SpeechRect {
   const clamp = (left: number) => Math.max(PAD, Math.min(viewport.width - size.width - PAD, left));
   const left = clamp(x - Math.max(size.width - PAD, size.width * 0.8)) - CLEARANCE;
@@ -22,23 +23,24 @@ export function speechPlacementEnvelope(
     left,
     top: y - size.height - gap - CLEARANCE,
     width: right - left,
-    height: 2 * (size.height + gap + CLEARANCE),
+    height: 2 * (size.height + gap + CLEARANCE) + under,
   };
 }
 
-/** Above/below variants keep the tail attached; suppressed bubbles never cover controls. */
+/** Above/below variants keep the tail attached, below by `under` more; suppressed bubbles never cover controls. */
 export function placeSpeech(
   point: readonly [number, number],
   size: { width: number; height: number },
   viewport: { width: number; height: number },
   occupied: readonly SpeechRect[],
+  under = 0,
 ) {
   const [x, y] = point,
     pad = PAD;
   if (x < pad || y < pad || x > viewport.width - pad || y > viewport.height - pad) return null;
   for (const below of [false, true]) {
     for (const gap of GAPS) {
-      const top = below ? y + gap : y - size.height - gap;
+      const top = below ? y + under + gap : y - size.height - gap;
       const candidates = [0.5, 0.2, 0.8].map((offset) => x - size.width * offset);
       // Fixed offsets miss narrow gaps between the HUD and attribution. Align with
       // obstacle edges as well, while keeping the tail inside the actual bubble.

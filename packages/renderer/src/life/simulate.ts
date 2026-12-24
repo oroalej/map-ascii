@@ -10802,8 +10802,9 @@ export type VisibleAgent = {
   builds?: true;
   /** A garbage truck with its hopper open. */
   loading?: true;
-  /** A line truck with its boom out. */
+  /** A line truck with somebody in its basket; and on its job, with the light on its roof, whether its cones are out, the front one first. */
   boom?: Boom;
+  cones?: readonly boolean[];
   /** A vehicle whose engine is off, and so its headlights throw no light any more. */
   dim?: true;
   /** What the engine of one does that has died in the flood, until it runs again. */
@@ -15200,12 +15201,14 @@ export class LifeWorld {
     const eventScene = event && this.scenes.get(event.id);
     const groundEvent = eventScene instanceof GroundProcessionScene;
     // Global event admission needs every body rank; ordinary movement retains its normal
-    // activity, view and query-only attendant rules while replaying those reservations.
+    // activity, view and query-only attendant rules while replaying those reservations. With every
+    // rank in it, whoever isn't out at this hour still stands in everybody's way: not in a storm, nor
+    // in the way of the line crew.
     const guard = this.groundGuard(
       cellMeters,
       undefined,
       bounds,
-      !!this.emergencyDispatch,
+      !!this.emergencyDispatch && env.windPreset !== 'storm' && !this.service.urgent,
       undefined,
       true,
       groundEvent ? eventGroundBounds(eventScene.ground) : undefined,
