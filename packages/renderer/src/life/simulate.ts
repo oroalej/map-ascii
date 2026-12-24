@@ -13223,6 +13223,7 @@ export class LifeWorld {
     dark: () => this.signalTaps?.dark() ?? [],
     direct: (light, directed) => this.signalTaps?.direct(light, directed, this.signalStreets()),
     open: (...where) => this.onFoot.open(...where),
+    fixed: (life) => this.onFoot.fixed(life),
     outings: this.outings,
     voices: this.voices,
   });

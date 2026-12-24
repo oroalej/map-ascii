@@ -38,6 +38,8 @@ export const ENFORCER = {
   /** How fast they come, step in and go again, m/s; and how long getting there may take, s. */
   pace: { comes: 2, enters: 1.9, goes: 1.4 },
   patience: 45,
+  /** Whoever isn't in the junction yet after so long, s, and by how far it is, directs from there. */
+  held: [1.5, 1.3],
   /** They stop everybody from the edge of the street, so far outside the junction at most, m, for so long, s. */
   edge: 6,
   halts: 1.5,
@@ -48,9 +50,10 @@ export const ENFORCER = {
   standing: 0.3,
   /**
    * How long a street has its turn, s: at least and at most, and by how many are in line for it. If
-   * nobody wants the other it goes on for `more`; and after `people` those on foot get theirs.
+   * nobody wants the other it goes on for `more`, and for `yet` while none of them could go so far,
+   * as people cross or the street ahead is full; and after `people` those on foot get theirs.
    */
-  turn: { least: 8, most: 20, first: 5, each: 2.1, abreast: 12, more: 8, people: 24 },
+  turn: { least: 8, most: 20, first: 5, each: 2.1, abreast: 12, more: 8, yet: 4, people: 24 },
   /** After the amber all stand for so long at least, s, and until the junction is empty, or so long. */
   clear: [1, 6],
   /** How often they look whom they are in the way of, s, and how far those are off at most, m. */
@@ -91,7 +94,12 @@ export type EnforcerWorld = {
   direct(light: Light, directed: Directed | undefined): void;
   /** Whether someone could stand there (life/on-foot.ts `FootWorld`). */
   open(life: TileLife, at: Point, side?: number, street?: boolean): boolean;
-  outings: Pick<Outings, 'callOut' | 'send' | 'onward' | 'recall' | 'follow' | 'act' | 'dismiss'>;
+  /** Parked vehicles and stalls, m. */
+  fixed(life: TileLife): Body[];
+  outings: Pick<
+    Outings,
+    'callOut' | 'send' | 'onward' | 'settle' | 'recall' | 'follow' | 'act' | 'dismiss'
+  >;
   voices: Pick<Voices, 'says' | 'feels' | 'drives'>;
 };
 
@@ -126,9 +134,10 @@ type Post = {
    * the enforcer `leaves` it, and `goes`.
    */
   phase: 'called' | 'comes' | 'halts' | 'enters' | 'clears' | 'waves' | 'leaves' | 'goes';
-  /** For how long, s; and since when they are at this, on the clock. */
+  /** For how long, s, and since when they are at this, on the clock; and in what time they are there, s. */
   since: number;
   began: number;
+  within: number;
   /** Not before then another one sets out; and how many have. */
   waits: number;
   tries: number;
@@ -138,8 +147,9 @@ type Post = {
   /** The place in the junction that they go to. */
   inside: OutingStop;
   how?: OutingState | undefined;
-  /** Whose turn it is or was, since and until when; and who is next, and where they stand for that. */
+  /** Whose turn it is or was and who waited for it, since and until when; and who is next, and where they stand for that. */
   turn?: Street | undefined;
+  waited: readonly Mover[];
   opened: number;
   until: number;
   next?: Street | undefined;
@@ -248,9 +258,9 @@ export class Enforcers {
       posts.set(signalIdentity(seed, false), {
         ...{ light, life, seed, middle, box: at.radius, stripes: stripesNear(life, middle) },
         runs: { a: runOf(at.a, 0), b: runOf(at.b, at.a) },
-        ...{ phase: 'called', since: 0, began: clock, waits: 0, tries: 0 },
+        ...{ phase: 'called', since: 0, began: clock, within: 0, waits: 0, tries: 0 },
         ...{ corners: [], calls: [], inside: { to: middle, pace: ENFORCER.pace.enters, stay: Infinity } }, // prettier-ignore
-        ...{ opened: clock, until: clock, moves: false, away: 0 },
+        ...{ waited: [], opened: clock, until: clock, moves: false, away: 0 },
         ...{ ways: { a: new Ways(), b: new Ways() }, came: {} },
         ...{ looked: -Infinity, spoke: -Infinity, thanked: -Infinity, words: 0 },
       });
@@ -297,12 +307,22 @@ export class Enforcers {
         post.next = this.choose(post, passers());
         post.inside.to = post.spot = this.spotFor(post, post.next, passers());
         post.work = undefined;
+        {
+          const [more, times] = ENFORCER.held;
+          post.within = more + (times * dist(how!, post.spot)) / ENFORCER.pace.enters;
+        }
         outings.onward(how!);
         this.becomes(post, 'enters');
         break;
       case 'enters':
         // One whom the visitor holds has to do it from the curb.
         if (how!.state === 'there' && (how!.stop || how!.held)) this.becomes(post, 'clears');
+        else if (how!.stop && post.since > post.within) {
+          // A vehicle stands in their way that won't move on before they direct it.
+          outings.settle(how!);
+          post.spot = undefined;
+          this.becomes(post, 'clears');
+        }
         break;
       case 'clears':
         this.clears(post, dt, passers());
@@ -417,10 +437,7 @@ export class Enforcers {
     const way: Body[] = [];
     for (const one of life.wayAhead(m, Math.max(0, ahead) + length + 2 * box + 4))
       for (let t = 0; t < one.length; t++) {
-        const [x, y] = [
-          dx + (one.x + one.hx * t) * scale,
-          dy + (one.y + one.hy * t) * scale,
-        ];
+        const [x, y] = [dx + (one.x + one.hx * t) * scale, dy + (one.y + one.hy * t) * scale];
         if (Math.hypot(x - middle.x, y - middle.y) < box + ENFORCER.edge + length / 2)
           way.push({ x, y, hx: one.hx, hy: one.hy, length, width });
       }
@@ -442,17 +459,25 @@ export class Enforcers {
   }
   /** Where to stand while a street has its turn. */
   private spotFor(post: Post, street: Street, passers: readonly Passer[]): Point {
-    const { how, life, middle, box, stripes } = post;
+    const { how, middle, box, stripes } = post;
     const from = how ? { x: how.x, y: how.y } : middle;
-    const stand = passers.filter(({ v }) => v < ENFORCER.standing).map(({ body }) => body);
+    const stand = passers.filter(({ v }) => v < ENFORCER.standing).map(({ body }) => body),
+      free = this.freeNear(post);
     return spotIn(
       { middle, from, reach: box + 2.5 },
       [...post.ways[street].bodies()],
       stand,
-      (at) =>
-        !stripes.some((body) => hullGap(at, body) < 0.5) &&
-        this.world.open(life, at, SPOT.least, true),
+      (at) => !stripes.some((body) => hullGap(at, body) < 0.5) && free(at, SPOT.least, true),
     );
+  }
+  /** Tells where near a junction someone could stand, beside its stalls and parked vehicles. */
+  private freeNear({ life, middle, box }: Post) {
+    const [, curb] = ENFORCER.curb;
+    const near = this.world
+      .fixed(life)
+      .filter((body) => dist(body, middle) < box + curb + body.length);
+    return (at: Point, side: number, street?: boolean) =>
+      this.world.open(life, at, side, street) && gapTo(at, near, side / 2) > side / 2;
   }
 
   /** Someone sets out, as soon as anyone waits for them. */
@@ -465,7 +490,8 @@ export class Enforcers {
     const [soon, late] = ENFORCER.sets,
       { doors } = ENFORCER;
     if (!post.corners.length) {
-      post.corners = cornersOf(middle, box, (at) => world.open(life, at, 1));
+      const free = this.freeNear(post);
+      post.corners = cornersOf(middle, box, (at) => free(at, 1));
       const first = Math.floor(sample(seed, 0, FROM) * post.corners.length);
       const sides = [first, first + Math.floor(post.corners.length / 2)];
       post.calls = sides.flatMap((i) => {
@@ -485,7 +511,9 @@ export class Enforcers {
         .flatMap((call) => call.doors ?? [])
         .map((at, i) => ({ at, far: dist(at, middle), roll: roll(i) }))
         .filter(({ far }) => far >= doors.from && far <= doors.to)
-        .sort((a, b) => Math.abs(a.far - doors.best) + a.roll - Math.abs(b.far - doors.best) - b.roll)
+        .sort(
+          (a, b) => Math.abs(a.far - doors.best) + a.roll - Math.abs(b.far - doors.best) - b.roll,
+        )
         .at(0)?.at ?? this.curbNear(post);
     const edge = post.corners.reduce((a, b) =>
       dist(from, a) + dist(a, middle) <= dist(from, b) + dist(b, middle) ? a : b,
@@ -502,8 +530,9 @@ export class Enforcers {
     });
   }
   /** Where nobody notices that someone turns up: by the side of one of the streets, some way off. */
-  private curbNear({ life, middle, corners, seed, tries }: Post): Point {
-    const { world } = this;
+  private curbNear(post: Post): Point {
+    const { middle, corners, seed, tries } = post,
+      free = this.freeNear(post);
     const [near, far] = ENFORCER.curb;
     const first = 24 * sample(seed, tries, FROM);
     for (let r = far; r >= near; r -= 2)
@@ -513,7 +542,7 @@ export class Enforcers {
           x: middle.x + (r + more) * Math.cos(turn),
           y: middle.y + (r + more) * Math.sin(turn),
         });
-        if (world.open(life, at(0), 1) && world.open(life, at(-3), 1, true)) return at(0);
+        if (free(at(0), 1) && free(at(-3), 1, true)) return at(0);
       }
     return corners[0]!;
   }
@@ -592,6 +621,7 @@ export class Enforcers {
     post.until = clock + lasts;
     this.world.direct(light, { go: street, since: clock, until: post.until });
     const heads = passers.filter((one) => one.street === street).map(({ m }) => m);
+    post.waited = heads;
     const along = heads[0] ?? came[street] ?? runs[street];
     const both = heads.some((one) => !same(one, along));
     const heading = beside({ hx: along.hx, hy: along.hy });
@@ -613,8 +643,12 @@ export class Enforcers {
       const passers = seen();
       const on = clock - post.opened > ENFORCER.turn.people && this.peopleWait(post);
       const stuck = how!.held && !this.fitsIn(post, other(turn));
-      if (stuck || (!on && !this.wants(passers, other(turn)))) {
-        post.until += ENFORCER.turn.more;
+      const { more, yet, most } = ENFORCER.turn;
+      const still = passers.filter(({ street, m }) => street === turn && post.waited.includes(m));
+      const none = still.length > 0 && still.length === post.waited.length;
+      const later = none && clock - post.opened + yet <= most;
+      if (stuck || later || (!on && !this.wants(passers, other(turn)))) {
+        post.until += later ? yet : more;
         world.direct(light, { go: turn, since: post.opened, until: post.until });
         return;
       }
@@ -627,7 +661,10 @@ export class Enforcers {
     if (post.looked === clock) {
       const passers = seen();
       const { after, apart, chance } = ENFORCER.thanks;
-      if (post.since >= ENFORCER.waves && !passers.some(({ street, ahead }) => street === turn && ahead < ENFORCER.easy)) // prettier-ignore
+      if (
+        post.since >= ENFORCER.waves &&
+        !passers.some(({ street, ahead }) => street === turn && ahead < ENFORCER.easy)
+      )
         post.work = undefined;
       if (this.inTheWay(post, passers)) post.spot = this.spotFor(post, turn, passers);
       if (post.since >= after && clock - post.thanked >= apart) {

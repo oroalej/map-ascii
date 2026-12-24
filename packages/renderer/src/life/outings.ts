@@ -261,6 +261,13 @@ export class Outings {
     const trip = this.trips.get(how);
     if (trip) trip.hastes = how.state === 'going' || how.state === 'there';
   }
+  /** Where they have got to is near enough: they are there. */
+  settle(how: OutingState) {
+    const trip = this.trips.get(how);
+    if (!trip?.walk || how.state !== 'going') return;
+    this.arrive(trip, trip.outing.stops[how.stop]!);
+    this.tell(trip);
+  }
   /** Home at once, with whatever they carry. */
   recall(how: OutingState) {
     const trip = this.trips.get(how);
