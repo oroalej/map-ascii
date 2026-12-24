@@ -38,7 +38,6 @@ import { optionalProgram } from '../optional-programs';
 import { lifeRaster } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import { LETTERS } from '../shaders/ascii';
-import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
 import { coatOf, type Fowl } from '../touch/brood';
 import { blackoutUniforms } from './blackout';
@@ -94,6 +93,7 @@ import {
   FLOCKING,
   isBlinker,
   lamped,
+  toLetters,
   layered,
   Role,
   sizesOf,
@@ -447,8 +447,7 @@ function place(gl: GL, { texture, next }: Sheet, stamp: Stamp, scale: number): S
     next.y += next.tallest;
     next.x = next.tallest = 0;
   }
-  for (let i = 0; i < cells.length; i += 2)
-    if (cells[i + 1]) cells[i] = letter(String.fromCharCode(cells[i]!));
+  toLetters(cells);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);

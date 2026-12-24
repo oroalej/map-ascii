@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { GL } from '../gpu';
 import { DIMS, SLACK } from '../shaders/drawings/glide';
 import { hide, pack, readyTray, TRAY, type Mover } from './glide';
-import { artStamp, isBlinker, lamped, Role } from './stamps';
+import { artStamp, isBlinker, lamped, Role, toLetters } from './stamps';
 
 const box = [7, 12] as const;
 const slots = [40, 20] as const;
@@ -82,6 +82,7 @@ it("has a margin hide only those that are no vehicle's neighbors, and none if it
 
 it('has whoever stands beside a car over its blinkers, which are over any ripple', () => {
   const stamp = lamped(block, 0, box[1] / box[0], { left: true, right: true, ends: 2 });
+  toLetters(stamp.cells);
   const lit = Array.from({ length: stamp.cols * stamp.rows }, (_, at) => at).filter((at) => isBlinker(stamp, at)); // prettier-ignore
   expect(lit).toHaveLength(4);
   const car = mover(140, 120, { stamp, solid: true });
@@ -110,6 +111,7 @@ it('has the blinker of a vehicle give way to whoever is beside it, never the oth
   const cells = stamp.cells.slice();
   const blinker = cells.findIndex((glyph, i) => !(i & 1) && glyph === 42 && !!cells[i + 1]);
   cells[blinker + 1] = Role.signal;
+  toLetters(cells);
   const blinks = (y: number) =>
     seen(mover(50, 40, { stamp: { ...stamp, cells }, solid: true }), mover(50, y, { solid: true })).map(({ length }) => length); // prettier-ignore
   // Its blinker is where the other one is, or just clear of it.
