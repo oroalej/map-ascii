@@ -444,10 +444,12 @@ export class Outings {
       const by = OUTINGS.turn[several ? 'several' : 'one'] * dt;
       if (stop.facing) turnTo(person, perMeter, stop.facing, by, crew ? anywhere : stands);
       if ((trip.wait -= dt) <= 0 || trip.hastes) {
-        const next = how.stop + 1 < stops.length;
+        const next = stops[how.stop + 1];
         trip.hastes = false;
         if (next) how.stop++;
-        this.turn(trip, next ? 'going' : 'home');
+        // What comes next at the same place they do without a step.
+        if (next?.to === stop.to) this.arrive(trip, next);
+        else this.turn(trip, next ? 'going' : 'home');
       }
     } else if (trip.found || this.findWay(trip, walk)) {
       const goes = how.state === 'going',
@@ -455,7 +457,13 @@ export class Outings {
         was = { ...person };
       const pace = goes ? stop.pace : outing.pace;
       const another = () => void this.findWay(trip, walk);
-      const went = walkOn(walk, perMeter, pace, dt, stands, another, !several);
+      const step = () => walkOn(walk, perMeter, pace, dt, stands, another, !several);
+      let went = step();
+      if (walk.next === corner + 1) {
+        if (goes) trip.trail.push(walk.path[corner]!);
+        // Past a corner they go on at once, instead of standing still for a step.
+        if (walk.next < walk.path.length) went = step();
+      }
       if (person.momentFacing) person.momentFacing = { hx: -person.hx, hy: -person.hy };
       if (went === 'squeezed') {
         guard.remove(person);
@@ -466,7 +474,6 @@ export class Outings {
           : fits(person) || !fits(was);
         if (!legal) Object.assign(person, was);
       }
-      if (goes && walk.next === corner + 1) trip.trail.push(walk.path[corner]!);
       // Near enough: beside whoever got there first, or a step from the truck.
       const there = went === 'there' || (went === 'beside' && (goes || crew));
       trip.spent += dt;
