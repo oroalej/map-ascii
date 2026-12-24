@@ -320,7 +320,9 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
   const thins = event.kind === 'mass' ? THINS / 3 : THINS;
   // So small that they are but a grain, they are as bright as the sun makes them, or their candles.
   const glows = !busts && lit > 0 && candles > 0;
-  const grain = busts || (lit && !glows) ? On.land : On.land | On.lit;
+  // The yellow of the feast is as bright as it is by day up close too.
+  const bright = busts ? mood === 'procession' && !lit : !lit || glows;
+  const grain = bright ? On.land | On.lit : On.land;
   // One of several holds one sooner than each of them does.
   const several = size === 3 ? 1.5 : size > 3 ? 2.2 : 1;
   const [wr, wg, wb] = [WARM >> 16, (WARM >> 8) & 255, WARM & 255];

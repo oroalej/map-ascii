@@ -112,3 +112,16 @@ it('collects each event’s cheers from the dialogue choices', () => {
     mass: ['cheer-amen'],
   });
 });
+
+it('keeps those round an image silent, so that no bubble covers it', () => {
+  const image = identifyEventActor<VisibleAgent>(
+    { kind: 'person', lng: 0, lat: 0, flap: 0, glyph: ProcessionGlyph.andas },
+    'image',
+  );
+  const crowd = people(400);
+  crowd.forEach((agent, i) => (agent.lat = i % 2 ? 0.00005 : 0.001));
+  assignEventCues([image, ...crowd], 'procession', 100, { cheers: ['cheer-a'], emoji: true });
+  const reacts = crowd.filter(({ speech, emoji }) => speech ?? emoji);
+  expect(reacts.length).toBeGreaterThan(0);
+  expect(reacts.every(({ lat }) => lat === 0.001)).toBe(true);
+});

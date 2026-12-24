@@ -16,6 +16,8 @@ export const EVENT_CUES = {
   /** The share of an event's people reacting in any turn, and the share of those who speak. */
   share: 0.05,
   speech: 0.4,
+  /** Nobody so near an image reacts by themselves, m: their bubble would cover it. */
+  clear: 14,
 } as const;
 
 /**
@@ -91,10 +93,17 @@ export function assignEventCues(
 ) {
   const moods = EVENT_MOODS[occasion];
   const total = moods.reduce((sum, m) => sum + m.weight, 0);
+  // An image on its andas counts as an actor, but it is not one of the people.
+  const images = agents.filter(({ glyph }) => glyph === ProcessionGlyph.andas);
+  const near = ({ lng, lat }: VisibleAgent) =>
+    images.some((image) => {
+      const north = (image.lat - lat) * 111_320;
+      const east = (image.lng - lng) * 111_320 * Math.cos((lat * Math.PI) / 180);
+      return Math.hypot(north, east) < EVENT_CUES.clear;
+    });
   for (const agent of agents) {
     if (agent.kind !== 'person' || agent.prop || agent.aboard || agent.vehicle) continue;
-    // An image on its andas counts as an actor, but it is not one of the people.
-    if (agent.glyph === ProcessionGlyph.andas) continue;
+    if (images.length && near(agent)) continue;
     const key = keyOf(agent);
     if (key === undefined) continue;
     const offset = (hash(key, 0) % 1000) / 1000;
