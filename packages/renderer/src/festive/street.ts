@@ -4,8 +4,9 @@
  * climb up to them, and the front of the church. And the crowd of every event (crowd.ts), on the
  * banks of a river and beside a parade too.
  */
-import type { ProcessionRoute, StreetRoute } from '@atlas/shared';
+import type { MassRoute, ProcessionRoute, StreetRoute } from '@atlas/shared';
 import { formationLayout } from '../life/formation-layout';
+import { PROCESSION } from '../life/procession';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import { ease, type Stage } from '../scenes/stage';
 import { Crowd, type CrowdLook, type Wave } from './crowd';
@@ -24,8 +25,8 @@ export type StreetTap = 'street-viva' | 'street-wave' | 'street-candles' | 'stre
 export type StreetSeen =
   'street-crowd' | 'street-kerchiefs' | 'street-image' | 'street-petals' | 'street-altar' | 'street-candles'; // prettier-ignore
 
-/** From where there is a crowd to be seen at all. */
-const FROM_ZOOM = 15.5;
+/** From where there is a crowd to be seen at all: from there on it takes clicks too (life/throng.ts). */
+const FROM_ZOOM = 15;
 /** Handkerchiefs go up round an image, and the wave runs off through the crowd, every so many s. */
 const PASSING = { every: 9, speed: 10, reach: 75, lasts: 1.5 } as const;
 /** What a click sets off: how fast it runs, m/s, how far, m, and how long each takes part, s. */
@@ -67,6 +68,16 @@ const passing = (time: number, n: number) => {
 /** Whether all of a Mass wave now. */
 const allWave = (progress: number) =>
   during(progress, MASS.peace) || during(progress, MASS.farewell);
+
+/** What all at a Mass face. */
+const frontOf = ({ site }: MassRoute) => site.altar?.at ?? site.location;
+/** At the end of a Mass they leave from the outside in: how far from its front they still stand, m. */
+const staysTo = ({ site }: MassRoute, progress: number) => {
+  const { disperseStart } = PROCESSION.mass;
+  return progress > disperseStart
+    ? (site.radius_m * (1 - progress)) / (1 - disperseStart)
+    : Infinity;
+};
 
 /** Once it has been set down at its church. */
 const STILL = { along: 0, aside: 0, turned: 0 } as const;
@@ -170,6 +181,9 @@ export function street(): Festivity {
         const outside = !!route.site.altar;
         altarScene(stage, altar, progress, night, { outside, follows: !!route.follows });
         look.clear = keepsFree(stage, altar, outside);
+        const far = staysTo(route, progress);
+        const [cx, cy] = stage.spot(frontOf(route));
+        if (far < Infinity) look.within = { x: cx, y: cy, far };
         const [x, y] = stage.spot([...altar.at]);
         if (outside && stage.sees(x, y, 4)) seen.push('street-altar');
       }
@@ -183,12 +197,18 @@ export function street(): Festivity {
       for (const one of throws) petalsOf(stage, one);
       if (throws.length) seen.push('street-petals');
     },
-    draws({ kind, glyph, vehicle, aboard, eventRole }, { event }) {
+    draws({ kind, glyph, vehicle, aboard, eventRole, lng, lat }, { event }) {
       const of = event?.route.kind;
       // One of the crowd in the thick of it: those who play, march or paddle are not.
       const plain = kind === 'person' && !glyph && !vehicle && !aboard;
       if (of === 'procession') return plain || isImage({ glyph }) || glyph === ProcessionGlyph.flag;
-      return of === 'mass' ? plain || eventRole === 'altar' : of === 'fluvial' && plain;
+      if (event?.route.kind !== 'mass') return of === 'fluvial' && plain;
+      if (eventRole === 'altar') return true;
+      // Whoever walks home by now is out of the crowd, and seen on the way.
+      const far = plain ? staysTo(event.route, event.progress) : 0;
+      if (far === Infinity || !plain) return plain;
+      const { east, south } = between(frontOf(event.route), [lng, lat]);
+      return Math.hypot(east, south) <= far;
     },
     fills: true,
     tap(click, frame) {
@@ -252,9 +272,10 @@ export function street(): Festivity {
       const heard: FestiveSound[] = [];
       const band = bandOf(route, progress);
       if (band) heard.push({ of: 'street-hymn', lng: band.at[0], lat: band.at[1] });
-      const last = imagesOf(route, progress).at(-1);
+      const images = imagesOf(route, progress);
+      const last = images.at(-1);
       if (!last) return heard;
-      const { which: id, from } = passing(time, 0);
+      const { which: id, from } = passing(time, images.length - 1);
       const [lng, lat] = last.at;
       heard.push({ of: 'street-kerchiefs', lng, lat, id, age: time - from });
       // The church they are bound for rings as soon as it can see them, until all are there.

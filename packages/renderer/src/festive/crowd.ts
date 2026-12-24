@@ -9,8 +9,7 @@ import type { ProcessionRoute } from '@atlas/shared';
 import { formationLayout } from '../life/formation-layout';
 import { PROCESSION } from '../life/procession';
 import { crowdGround, movingDensity, type CrowdSpot } from '../life/throng';
-import { LETTERS } from '../shaders/ascii';
-import { clamp, ease, mix, On, scaleOf, type Ink, type Stage } from '../scenes/stage';
+import { clamp, ease, mix, NUMBERS, On, scaleOf, type Ink, type Stage } from '../scenes/stage';
 import { pushers, SHIRTS } from './street/voyadores';
 import type { FestiveFrame } from './types';
 
@@ -40,7 +39,9 @@ export type CrowdLook = {
   pushed?: number;
   /** The share of them with a lit candle in their hand. */
   candles?: number;
-  /** Leaves an aisle, a platform or a formation free: whether nobody stands at a place. */
+  /** Who is still there: nobody farther than so many m from a place on the stage. */
+  within?: { x: number; y: number; far: number } | undefined;
+  /** Leaves an aisle or a platform free: whether nobody stands at a place, for as long as the event goes on. */
   clear?: ((x: number, y: number) => boolean) | undefined;
 };
 
@@ -116,9 +117,6 @@ const ONES = ['@', '0', '@', 'o', '8', '@', '0', '&'],
 /** A white cloth that flutters overhead, and a flame that licks. */
 const FLUTTERS = ['%', '*', '&', '"'],
   FLAMES = ['*', '*', '*', "'"];
-
-const numbers = new Uint8Array(128);
-LETTERS.forEach((glyph, i) => (numbers[glyph.charCodeAt(0)] = i + 1));
 
 /** Characters of the ground that are worked out at once. */
 const WIDE = 32,
@@ -214,7 +212,10 @@ export class Crowd {
           (!block.known && block.version !== ground.version)
         ) {
           const start = [i0 + bx * WIDE * perCol, j0 + by * TALL * perRow] as const;
-          block = blockAt(ground, spot, bx, by, start, [perCol, perRow], [wide, tall]);
+          const corner = [(bx * WIDE - left) * wide, (by * TALL - top) * tall] as const;
+          const free = look.clear;
+          const clear = free && ((x: number, y: number) => free(corner[0] + x, corner[1] + y));
+          block = blockAt(ground, spot, bx, by, start, [perCol, perRow], [wide, tall], clear);
           this.blocks.set(key, block);
         }
         if (block.count) this.drawn += paint(block, bx * WIDE - left, by * TALL - top);
@@ -237,6 +238,8 @@ function blockAt(
   [i0, j0]: readonly [number, number],
   [perCol, perRow]: readonly [number, number],
   [wide, tall]: readonly [number, number],
+  /** Whether a place is to stay free, by how far it is from the block's corner, m. */
+  clear?: (x: number, y: number) => boolean,
 ): Block {
   const block: Block = { count: 0, known: true, version: ground.version, terrain: ground.terrain } as Block; // prettier-ignore
   if (!ground.any(i0, j0, i0 + WIDE * perCol, j0 + TALL * perRow)) return block;
@@ -254,6 +257,7 @@ function blockAt(
   let count = 0;
   for (let row = 0; row < TALL; row++)
     for (let col = 0; col < WIDE; col++) {
+      if (clear?.((col + 0.5) * wide, (row + 0.5) * tall)) continue;
       let found = 0,
         near = Infinity;
       for (let b = 0; b < down; b++)
@@ -300,7 +304,7 @@ function blockAt(
 /** What paints a block of them in this picture: where its first character is on the stage. */
 function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: ProcessionRoute) {
   const { cols, rows, wide, tall, marks, light, time } = stage;
-  const { mood, sights, walked = 0, pushed = 0, candles = 0, clear } = look;
+  const { mood, sights, walked = 0, pushed = 0, candles = 0, within } = look;
   const [left, top] = stage.corner;
   const size = scaleOf(stage);
   const busts = size <= 2;
@@ -308,8 +312,6 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
   const layout = street ? formationLayout(event) : undefined;
   const progress = frame.event!.progress;
   const head = layout?.head(progress) ?? 0;
-  // At the end of a Mass they leave from the outside in.
-  const stays = event.kind === 'mass' ? (1 - progress) / (1 - PROCESSION.mass.disperseStart) : 1;
   const thick = event.kind === 'mass' ? PROCESSION.throng.mass : PROCESSION.throng.bank;
   const [clothes, hair] = [CLOTHES[mood], HAIR[mood]];
   const waves = look.waves.filter(({ from }) => time >= from);
@@ -339,7 +341,7 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       if (marks[i * 4 + 3]) continue;
       const x = (col + 0.5) * wide,
         y = (row + 0.5) * tall;
-      if (clear?.(x, y)) continue;
+      if (within && (x - within.x) ** 2 + (y - within.y) ** 2 > within.far ** 2) continue;
 
       let near = Infinity,
         nearest = 0,
@@ -359,8 +361,6 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       // Whoever marches in a parade is drawn with it.
       if (mood === 'parade' && flags & 2) continue;
       let density = street ? movingDensity(event, head - block.along[n]!, flags, layout) : thick;
-      if (stays < 1 && near > stays * ((event.kind === 'mass' && event.site.radius_m) || 1))
-        continue;
       if (!density) continue;
       // Thick round the image and ragged elsewhere.
       if (near < ARMS * 1.5) density = 0.98;
@@ -401,7 +401,8 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       let cloth = near < 40 && near > ARMS && mood !== 'mass' ? 0.2 * (1 - near / 40) : 0;
       let flame = candles;
       for (const wave of waves) {
-        const off = Math.hypot(wave.x - x, wave.y - y);
+        const [dx, dy] = [wave.x - x, wave.y - y];
+        const off = Math.sqrt(dx * dx + dy * dy);
         const age = time - wave.from - off / wave.speed;
         if (off > wave.reach || age < 0 || age > wave.lasts) continue;
         if (carries && wave.does === 'kerchief') continue;
@@ -415,28 +416,36 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       const holds =
         !wields &&
         lit > 0 &&
-        ((dice >> 3) & 0xff) / 256 < 1 - (1 - flame * lit) ** (flame < 0.5 ? several : 1);
+        ((dice >> 3) & 0xff) / 256 <
+          (flame < 0.5 && several > 1 ? 1 - (1 - flame * lit) ** several : flame * lit);
 
       let glyph: string,
         ink: Ink,
         rule: number = grain;
       if (part === Part.none) {
         if (!wields) continue;
-        [glyph, ink] = [FLUTTERS[(flutter + dice) & 3]!, CLOTH];
+        glyph = FLUTTERS[(flutter + dice) & 3]!;
+        ink = CLOTH;
       } else if (wields) {
         glyph = part === Part.head && busts ? '@' : FLUTTERS[(flutter + (dice >> 2)) & 3]!;
         ink = part === Part.head && busts ? hair[(dice >> 6) & 7]! : CLOTH;
         rule |= On.lit;
       } else if (holds && part !== Part.left && (part === Part.right || !busts)) {
         const at = (lick + dice) & 3;
-        [glyph, ink] = [FLAMES[at]!, at & 1 ? 0xffb63c : 0xffe48a];
+        glyph = FLAMES[at]!;
+        ink = at & 1 ? 0xffb63c : 0xffe48a;
         rule |= On.lit;
       } else if (busts) {
-        if (part === Part.head) [glyph, ink] = [HEADS[(dice >> 6) & 7]!, hair[(dice >> 6) & 7]!];
-        else if (near < ARMS && near > 4 && own < (carries ? 0.2 : 0.45))
-          [glyph, ink] = [toX * toY < 0 ? '/' : '\\', SKIN];
-        else
-          [glyph, ink] = ['#', part === Part.left ? mix(shirt, CLOTH, 0.12) : mix(shirt, 0, 0.3)];
+        if (part === Part.head) {
+          glyph = HEADS[(dice >> 6) & 7]!;
+          ink = hair[(dice >> 6) & 7]!;
+        } else if (near < ARMS && near > 4 && own < (carries ? 0.2 : 0.45)) {
+          glyph = toX * toY < 0 ? '/' : '\\';
+          ink = SKIN;
+        } else {
+          glyph = '#';
+          ink = part === Part.left ? mix(shirt, CLOTH, 0.12) : mix(shirt, 0, 0.3);
+        }
       } else {
         // From farther up some are but the dark of their hair, or the ground between them.
         const shade = ((dice >> 8) & 0xff) / 256;
@@ -453,7 +462,7 @@ function painter(stage: Stage, frame: FestiveFrame, look: CrowdLook, event: Proc
       marks[m] = ink >> 16;
       marks[m + 1] = (ink >> 8) & 255;
       marks[m + 2] = ink & 255;
-      marks[m + 3] = numbers[glyph.charCodeAt(0)]!;
+      marks[m + 3] = NUMBERS[glyph.charCodeAt(0)]!;
       stage.rules[i] = rule;
       drawn++;
       // By candlelight all of them glow a little, and more so where more are lit.

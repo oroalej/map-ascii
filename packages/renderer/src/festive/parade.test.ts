@@ -2,8 +2,10 @@ import type { StreetRoute } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { formationLayout } from '../life/formation-layout';
 import type { VisibleAgent } from '../life/simulate';
+import { Stage } from '../scenes/stage';
 import { SALUTE } from './parade/ranks';
 import { parade } from './parade';
+import { tracker } from './parade/track';
 import { drawn, frameOf, place, viewOf } from './stage.test-utils';
 import type { FestiveClick, FestiveFrame } from './types';
 
@@ -95,6 +97,44 @@ describe('parade', () => {
     expect(part.seen!(now)).toEqual(['parade-spectators', 'parade-stand']);
   });
 
+  it('leaves what hangs over the road to the season, and in sight up close', () => {
+    const flags = (wide: number) => {
+      const stage = new Stage();
+      const view = from(head + 200, 40, wide);
+      stage.open(view, now.time);
+      const row = Math.floor(DOWN / view.tall);
+      stage.set(9, row, 'x', 0xffffff);
+      stage.aloft = true;
+      stage.set(10, row, 'v', 0xffffff);
+      stage.aloft = false;
+      parade().draw(stage, now);
+      return [9, 10].map((col) => stage.isAloft(col, row));
+    };
+    expect(flags(1)).toEqual([false, true]);
+    expect(flags(2)).toEqual([false, false]);
+    const strung = { kind: 'season-bunting', seed: 1, from: place(head + 210, DOWN - 5), to: place(head + 210, DOWN + 5) }; // prettier-ignore
+    const view = from(head + 200, 40);
+    const fixtures = [strung] as unknown as FestiveFrame['fixtures'];
+    expect(drawn(parade(), { ...now, fixtures }, view).lines).toEqual(drawn(parade(), now, view).lines); // prettier-ignore
+  });
+
+  it('keeps its street while the map pans, and moves it along', () => {
+    const [stage, trackOf] = [new Stage(), tracker()];
+    const track = (east: number, wide = 1) => {
+      stage.open(from(east, 40, wide), 0);
+      return trackOf(stage, route);
+    };
+    const first = track(head);
+    const cell = first.cell(first.sliceAt(head + 20), 0)[0];
+    expect(track(head + 7)).toBe(first);
+    expect(first.cell(first.sliceAt(head + 20), 0)[0]).toBe(cell - 7);
+    expect(track(head, 1.5)).not.toBe(first);
+    const part = parade();
+    drawn(part, now, from(head - 100, 60));
+    const view = from(head - 73, 60);
+    expect(drawn(part, now, view).lines).toEqual(drawn(parade(), now, view).lines);
+  });
+
   it('is on only while there is a parade, and near enough to tell what it is', () => {
     expect(parade().on(now)).toBe(true);
     expect(parade().on({ ...now, zoom: 13 })).toBe(false);
@@ -178,6 +218,8 @@ describe('parade', () => {
     expect(part.tap!(click(head - 3, 0, { agent: player }), now)).toBe('parade-colors');
     expect(part.draws!(player, now)).toBe(true);
     expect(part.draws!(walker, now)).toBe(false);
+    // Nobody draws what drives along but the simulation.
+    expect(part.draws!({ ...player, vehicle: 'truck' }, now)).toBe(false);
   });
 
   it('says something to every click, and now and then somebody at the rope does', () => {

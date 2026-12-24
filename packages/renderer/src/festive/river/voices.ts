@@ -27,6 +27,11 @@ function saidOn({ of, n, at }: Hull, id: string, turn: number): FestiveBubble {
   return { id, at, mood: MOODS[(n + turn) % MOODS.length]! };
 }
 
+function nearest(hulls: readonly Hull[], [lng, lat]: LngLat) {
+  const far = ({ at }: Hull) => Math.hypot(at[0] - lng, at[1] - lat);
+  return hulls.reduce<Hull | undefined>((best, one) => (best && far(best) <= far(one) ? best : one), undefined); // prettier-ignore
+}
+
 export function voicesOf(
   { time, bounds: [west, south, east, north] }: FestiveFrame,
   hulls: readonly Hull[],
@@ -47,15 +52,18 @@ export function voicesOf(
     const barge = hulls.find(({ of }) => of === 'barge');
     if (barge) out.push(saidOn(barge, `barge-${cheer.own}`, cheer.own - 1));
   }
-  if (cheer && shows(time - cheer.from - ANSWERS))
-    for (const [n, of] of [
-      [0, 'towing'],
-      [1, 'behind'],
-    ] as const) {
-      // prettier-ignore
-      const hull = hulls.find((one) => one.of === of && one.n === n);
+  if (cheer && shows(time - cheer.from - ANSWERS)) {
+    const barge = hulls.find(({ of }) => of === 'barge');
+    const small =
+      barge &&
+      nearest(
+        hulls.filter(({ of }) => of === 'small'),
+        barge.at,
+      );
+    [hulls.find(({ of, n }) => of === 'towing' && !n), small].forEach((hull, n) => {
       if (hull) out.push(saidOn(hull, `answer-${cheer.own}-${n}`, cheer.own));
-    }
+    });
+  }
   if (out.length) return out;
   // Nobody was asked: one of those on the screen speaks up.
   const turn = Math.floor(time / EVERY);
@@ -79,9 +87,6 @@ export function heardOf(
   { bounds: [west, south, east, north] }: FestiveFrame,
   hulls: readonly Hull[],
 ): FestiveSound[] {
-  // prettier-ignore
-  const [lng, lat] = [(west + east) / 2, (south + north) / 2];
-  const far = ({ at }: Hull) => Math.hypot(at[0] - lng, at[1] - lat);
-  const near = hulls.reduce<Hull | undefined>((best, one) => (best && far(best) <= far(one) ? best : one), undefined); // prettier-ignore
+  const near = nearest(hulls, [(west + east) / 2, (south + north) / 2]);
   return near ? [{ of: 'river-hulls', lng: near.at[0], lat: near.at[1] }] : [];
 }

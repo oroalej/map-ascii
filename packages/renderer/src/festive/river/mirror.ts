@@ -3,7 +3,7 @@
  * procession is on it, so that what floats there stands apart; whatever shines adds its light, and
  * where there is any the ripples catch it: broken strokes of it that come and go.
  */
-import { mix, type Ink, type Stage } from '../../scenes/stage';
+import { mix, NUMBERS, type Ink, type Stage } from '../../scenes/stage';
 import type { Course } from './course';
 import { AFLOAT, EMBER, FLAME, floating, isHigh, WARM } from './glim';
 
@@ -14,6 +14,8 @@ const DAY: Ink = 0x1a3f70,
 const FULL = 1.1;
 /** From high up a character is broader than a light, and the river is one ribbon of them. */
 const RIBBON = 2.2;
+
+const [NONE, STROKE, RIPPLE, BRIGHT] = [...' -~='].map((glyph) => NUMBERS[glyph.charCodeAt(0)]!) as [number, number, number, number]; // prettier-ignore
 
 export class Mirror {
   /** How much light falls on each character of the stage, and which of them are the river's. */
@@ -105,7 +107,7 @@ export class Mirror {
   /** What the ripples make of it all. */
   draw(night: number) {
     const { stage, light } = this;
-    const { cols } = stage;
+    const { cols, marks, rules } = stage;
     const dark = mix(DAY, NIGHT, night);
     const [high, on] = [isHigh(stage), floating(stage)];
     // From high up they stay: a character that changes takes a moment to come up again, and the
@@ -116,6 +118,14 @@ export class Mirror {
     // Strokes a few characters long that change a row at a time: so flat water breaks up a light.
     let [of, stroke] = [-1, 0];
     const { cells, own } = this;
+    // The first of the picture and as many as all the rest, so they are put there without a detour.
+    const put = (at: number, glyph: number, ink: Ink, rule: number) => {
+      marks[at * 4] = ink >> 16;
+      marks[at * 4 + 1] = (ink >> 8) & 255;
+      marks[at * 4 + 2] = ink & 255;
+      marks[at * 4 + 3] = glyph;
+      rules[at] = rule;
+    };
     for (let i = 0; i < cells.length; i++) {
       const at = cells[i]!;
       const row = Math.floor(at / cols);
@@ -126,12 +136,12 @@ export class Mirror {
       of = long;
       const grain = stroke + own[i]!;
       if (lit < 0.06) {
-        stage.set(col, row, grain < 0.12 ? '~' : grain < 0.17 ? '-' : ' ', dark, AFLOAT);
+        put(at, grain < 0.12 ? RIPPLE : grain < 0.17 ? STROKE : NONE, dark, AFLOAT);
         continue;
       }
       const share = Math.min(1, lit);
-      if (grain > least + 0.62 * share) stage.set(col, row, ' ', 0, AFLOAT);
-      else stage.set(col, row, share > 0.34 ? (high ? '=' : '~') : '-', share < 0.5 ? mix(EMBER, WARM, share * 2) : mix(WARM, FLAME, share - 0.5), on); // prettier-ignore
+      if (grain > least + 0.62 * share) put(at, NONE, 0, AFLOAT);
+      else put(at, share > 0.34 ? (high ? BRIGHT : RIPPLE) : STROKE, share < 0.5 ? mix(EMBER, WARM, share * 2) : mix(WARM, FLAME, share - 0.5), on); // prettier-ignore
     }
   }
 }

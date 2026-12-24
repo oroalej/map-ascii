@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { VisibleAgent } from '../life/simulate';
 import { river } from './river';
 import { STROKE } from './river/boats';
+import { Course } from './river/course';
+import { fleetOf } from './river/fleet';
 import { drawn, eventOf, frameOf, place, viewOf } from './stage.test-utils';
 import type { FestiveFrame } from './types';
 
@@ -89,6 +91,31 @@ describe('what is on the river', () => {
     expect(dusk).toBeGreaterThan(2 * noon);
   });
 
+  it('has each boat stay what it is, whichever way the barge heads', () => {
+    const small = [20, 45, 80].map((east) => boat('baroto', east, 60));
+    const names = (ahead: readonly [number, number]) =>
+      fleetOf({ agents: [{ ...barge, ahead } as unknown as VisibleAgent, ...small] }).hulls.map(({ name }) => name); // prettier-ignore
+    expect(names(place(51, 50))).toEqual(names(place(49, 50)));
+    expect(new Set(names(place(51, 50))).size).toBe(4);
+  });
+
+  it('works out its fleet once a picture, and not for each who asks of it', () => {
+    const part = river();
+    const find = vi.spyOn(Course.prototype, 'find');
+    const at = (time: number) => flowing({ time, agents: [...fleet] });
+    drawn(part, at(10));
+    find.mockClear();
+    for (const time of [10, 10.02, 10.05]) {
+      part.bubbles!(at(time));
+      part.sounds!(at(time));
+      part.seen!(at(time));
+    }
+    expect(find).not.toHaveBeenCalled();
+    part.bubbles!(at(11));
+    expect(find).toHaveBeenCalled();
+    find.mockRestore();
+  });
+
   it('dips all paddles at once', () => {
     const splashes = (time: number) =>
       around(drawn(river(), flowing({ agents: [towing], time })).lines, 75, 50, 7).match(/'/g)?.length ?? 0; // prettier-ignore
@@ -163,8 +190,8 @@ it('answers a click with a word or a mood, and says something by itself now and 
   expect(says(201)).toEqual(['paddlers']);
   part.tap!(clickOn(barge), flowing({ time: 300 }));
   expect(says(300.5)).toEqual(['fluvial']);
-  // Those who tow it answer.
-  expect(says(301.5)).toEqual(['fluvial', 'paddlers']);
+  // Those who tow it answer, and whoever is in the small boat next to it.
+  expect(says(301.5)).toEqual(['fluvial', 'paddlers', 'moved']);
   const alone = Array.from({ length: 60 }, (_, i) => says(400 + i));
   expect(Math.max(...alone.map((said) => said.length))).toBe(1);
   expect(alone.filter((said) => !said.length).length).toBeGreaterThan(20);
@@ -179,6 +206,12 @@ it('is in the legend as long as it is in view, and forgets it all once it is ove
   expect(part.seen!(flowing(elsewhere))).toEqual([]);
   part.tap!(click, flowing());
   expect(part.seen!(flowing())).toContain('river-own');
+  // It drifts: out of one view into the next, until it has burnt down.
+  const half = (from: number, time: number) =>
+    part.seen!(flowing({ time, bounds: [place(from, 0)[0], place(0, 100)[1], place(from + 25, 0)[0], 0] })).includes('river-own'); // prettier-ignore
+  expect([half(25, 0), half(0, 0)]).toEqual([true, false]);
+  expect([half(25, 60), half(0, 60)]).toEqual([false, true]);
+  expect(part.seen!(flowing({ time: 500 }))).not.toContain('river-own');
   part.tap!(clickOn(barge), flowing());
   part.clear!();
   expect(drawn(part, flowing({ time: 2 })).lines).toEqual(

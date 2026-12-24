@@ -2,10 +2,9 @@
  * The street round a parade: kept free for it between two ropes, with small flags along them,
  * confetti in the air over it, and the stand where it is saluted.
  */
-import type { StreetFixture } from '../../life/fixtures';
 import { STAND } from '../../life/reviewing-stand';
 import type { WindNow } from '../../life/wind';
-import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { clamp, dimmed, ease, mix, On, type Ink } from '../../scenes/stage';
 import { looksUp } from './ranks';
 import type { Track } from './track';
 
@@ -34,6 +33,8 @@ function cheered(cheers: readonly Cheer[], s: number, time: number) {
 export const isOver = ({ from }: Cheer, time: number) =>
   time - from > CHEER.reach / CHEER.speed + CHEER.lasts;
 
+/** From where on what hangs over the road for the season (fiesta/banderitas.ts) stays in sight, m a character. */
+const HANGS = 1.6;
 /**
  * Clears the road from rope to rope: whoever marches there stands out against it. Returns whether any
  * of those at the ropes are on the screen.
@@ -47,7 +48,8 @@ export function lane(track: Track, cheers: readonly Cheer[]) {
     const { width_m, verge_m } = track.segment(i);
     const half = width_m / 2;
     const [from, count] = track.span(i, half, -half);
-    for (let k = 0; k < count; k++) track.put(i, from + k, ' ', 0);
+    for (let k = from; k < from + count; k++)
+      if (stage.wide > HANGS || !stage.isAloft(...track.cell(i, k))) track.put(i, k, ' ', 0);
     if (stage.wide > 3) continue;
     const s = track.s[i]!;
     const up = cheers.length ? cheered(cheers, s, time) : 0;
@@ -104,36 +106,6 @@ export function confetti(track: Track, bursts: readonly Burst[], wind: WindNow) 
     }
   }
   stage.aloft = false;
-}
-
-/** Strings of flags hang over the road where the season has them: they stay in sight over the empty lane. */
-export function strings(track: Track, fixtures: readonly StreetFixture[]) {
-  const { stage } = track;
-  if (stage.wide > 1.6) return;
-  stage.aloft = true;
-  for (const fixture of fixtures) {
-    if (fixture.kind !== 'season-bunting') continue;
-    const [from, to] = [stage.spot([...fixture.from]), stage.spot([...fixture.to])];
-    if (!stage.sees((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, 14)) continue;
-    pennants(stage, from, to, fixture.seed);
-  }
-  stage.aloft = false;
-}
-function pennants(
-  stage: Stage,
-  from: readonly [number, number],
-  to: readonly [number, number],
-  seed: number,
-) {
-  // prettier-ignore
-  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-  const steps = Math.max(1, Math.round(Math.max(Math.abs(dx) / stage.wide, Math.abs(dy) / stage.tall))); // prettier-ignore
-  for (let i = 0; i <= steps; i++) {
-    if ((i + seed) % 2) continue;
-    const flaps = Math.sin(stage.time * 5 - i * 0.9 + seed);
-    const ink = PAPER[(i + seed) % PAPER.length]!;
-    stage.mark(from[0] + (dx * i) / steps, from[1] + (dy * i) / steps, flaps > 0 ? 'v' : '^', mix(ink, flaps > 0 ? WHITE : 0, 0.2 * Math.abs(flaps))); // prettier-ignore
-  }
 }
 
 /** How long the colors at the head of a parade take up, with the large flag, m. */

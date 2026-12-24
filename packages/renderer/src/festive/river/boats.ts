@@ -67,17 +67,18 @@ type Plan = {
 /** The boats as they look from here: each kind is worked out once for every way it may head. */
 export class Shipyard {
   private readonly shapes = new Map<string, readonly Dot[]>();
-  private scale = '';
+  private wide = 0;
+  private tall = 0;
 
-  private shape(stage: Stage, key: string, angle: number, plan: Plan): readonly Dot[] {
+  private shape(stage: Stage, key: string, angle: number, plan: () => Plan): readonly Dot[] {
     const { wide, tall } = stage;
-    const scale = `${wide.toFixed(4)}/${tall.toFixed(4)}`;
-    if (scale !== this.scale || this.shapes.size > 3000) this.shapes.clear();
-    this.scale = scale;
-    const name = `${key}/${angle.toFixed(2)}`;
+    const same = Math.abs(wide - this.wide) + Math.abs(tall - this.tall) < 1e-4;
+    if (!same) [this.wide, this.tall] = [wide, tall];
+    if (!same || this.shapes.size > 3000) this.shapes.clear();
+    const name = `${key}/${Math.round(angle * 100)}`;
     const known = this.shapes.get(name);
     if (known) return known;
-    const { length, width, lee, hull, load } = plan;
+    const { length, width, lee, hull, load } = plan();
     // With its middle where `seated` puts it: on a character, or between two of them.
     const at = seated(stage, { x: 0, y: 0, angle }, [length, width]);
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -104,10 +105,16 @@ export class Shipyard {
   }
 
   /** Draws one, and says where its middle has come to lie. */
-  private launch(stage: Stage, key: string, lies: Pose, plan: Plan): Pose {
-    const pose = seated(stage, lies, [plan.length, plan.width]);
+  private launch(
+    stage: Stage,
+    key: string,
+    lies: Pose,
+    { length, width }: { length: number; width: number },
+    plan: () => Plan,
+  ): Pose {
+    const pose = seated(stage, lies, [length, width]);
     const { wide, tall } = stage;
-    const from = seated(stage, { ...pose, x: 0, y: 0 }, [plan.length, plan.width]);
+    const from = seated(stage, { ...pose, x: 0, y: 0 }, [length, width]);
     const on = floating(stage);
     const [left, top] = [Math.round((pose.x - from.x) / wide), Math.round((pose.y - from.y) / tall)]; // prettier-ignore
     for (const [col, row, glyph, ink] of this.shape(stage, key, pose.angle, plan))
@@ -126,7 +133,7 @@ export class Shipyard {
     const { length, width } = LONG;
     const close = within(stage, 0.5);
     const key = `v${file % TEAMS.length}${+up}`;
-    const pose = this.launch(stage, key, lies, close ? crewed(stage, team, up) : filed(stage, team)); // prettier-ignore
+    const pose = this.launch(stage, key, lies, LONG, () => (close ? crewed(stage, team, up) : filed(stage, team))); // prettier-ignore
     stage.mark(...placeOn(pose, length / 2 - 0.3, 0), '*', FLAME, AFLOAT);
     if (!within(stage, 1.3)) return;
     const stroke = strokeAt(stage.time * (greets(since) ? 1.5 : 1), rank);
@@ -169,8 +176,8 @@ export class Shipyard {
     }
     const greeted = isUp(since);
     const crew = n % TEAMS.length;
-    const plan = laden(stage, kind, paint, crew, greeted);
-    const pose = this.launch(stage, `${kind}${n % HULLS.length}${crew}${+greeted}`, lies, plan);
+    const key = `${kind}${n % HULLS.length}${crew}${+greeted}`;
+    const pose = this.launch(stage, key, lies, KINDS[kind], () => laden(stage, kind, paint, crew, greeted)); // prettier-ignore
     // All of them once it is dark, and one or two by day.
     const lit = Math.max(1, Math.round((3 + (n % 3)) * (0.2 + 0.8 * glim)));
     for (let i = 0; i < lit; i++) {

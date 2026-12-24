@@ -28,7 +28,7 @@ export const On = {
 } as const;
 
 /** Each character's number in the atlas plus one, by its code. */
-const NUMBERS = new Uint8Array(128);
+export const NUMBERS = new Uint8Array(128);
 LETTERS.forEach((glyph, i) => (NUMBERS[glyph.charCodeAt(0)] = i + 1));
 
 /** What a stamp's characters are colored by their role (drawings/stamps.ts `Role`). */
@@ -271,6 +271,11 @@ export class Stage {
   /** Whether the scene has a character there already. */
   taken(col: number, row: number) {
     return this.marks[(row * this.cols + col) * 4 + 3]! > 0;
+  }
+  /** Whether the scene has something in the air there already. */
+  isAloft(col: number, row: number) {
+    if (col < 0 || row < 0 || col >= this.cols || row >= this.rows) return false;
+    return this.taken(col, row) && (this.rules[row * this.cols + col]! & On.over) > 0;
   }
   /** Whether it is on the stage, and the scene has nothing there. */
   isFree(col: number, row: number) {

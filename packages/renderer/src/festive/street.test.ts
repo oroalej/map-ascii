@@ -85,6 +85,11 @@ describe('the streets on the day of a procession', () => {
     expect([...rules].filter((rule) => !(rule & (On.land | On.lit)))).toEqual([]);
   });
 
+  it('are there from where on the crowd takes clicks', () => {
+    const { event } = now();
+    expect([14.9, 15].map((zoom) => street().on(frameOf({ zoom, event })))).toEqual([false, true]);
+  });
+
   it('never stand still, nor as a grid', () => {
     const part = street();
     const first = drawn(part, now());
@@ -133,6 +138,17 @@ describe('the streets on the day of a procession', () => {
     const white = (time: number) =>
       drawn(part, { ...frame, time: frame.time + time }).lines.slice(22, 28).map((line) => line.slice(12, 28)).join('').replace(/[^%&*"]/g, '').length; // prettier-ignore
     expect(white(1)).toBeGreaterThan(25);
+  });
+
+  it('are heard as the handkerchiefs go up round the last image', () => {
+    const progress = until(60);
+    const near = (time: number) =>
+      drawn(street(), frameOf({ time, event: event(procession, progress) })).lines.slice(20, 30).map((line) => line.slice(44, 76)).join('').replace(/[^%&*"]/g, '').length; // prettier-ignore
+    const age = (time: number) =>
+      street().sounds!(frameOf({ time, event: event(procession, progress) })).find(({ of }) => of === 'street-kerchiefs')!.age!; // prettier-ignore
+    const starts = Array.from({ length: 90 }, (_, i) => 20 + i / 10).find((time) => age(time) < 0.1)!; // prettier-ignore
+    const counts = Array.from({ length: 9 }, (_, late) => near(starts + 0.8 + late));
+    expect(counts.indexOf(Math.max(...counts)), counts.join()).toBeLessThan(3);
   });
 
   it('are heard: the band behind the image, and the bells once the church is near', () => {
@@ -207,6 +223,18 @@ describe('an open-air Mass', () => {
   it('empties from the outside in at the end', () => {
     const rows = (progress: number) => filled(drawn(street(), frame(progress, 0)).lines, [0, 10, 100, 48]); // prettier-ignore
     expect(rows(0.95)).toBeLessThan(rows(0.4) / 2);
+    // Not all at once: most of them are there yet when the first are gone.
+    expect(rows(0.78)).toBeGreaterThan(rows(0.4) / 2);
+    expect(rows(0.85)).toBeGreaterThan(rows(0.95));
+    expect(rows(0.85)).toBeLessThan(rows(0.78));
+  });
+
+  it('shows those who walk home, whom the crowd has no more', () => {
+    const part = street();
+    const [near, far] = [at(50, 30), at(50, 90)].map(([lng, lat]) => ({ kind: 'person', lng, lat }) as VisibleAgent); // prettier-ignore
+    const drawnBy = (progress: number) => [near!, far!].map((one) => part.draws!(one, frame(progress))); // prettier-ignore
+    expect(drawnBy(0.6)).toEqual([true, true]);
+    expect(drawnBy(0.85)).toEqual([true, false]);
   });
 });
 

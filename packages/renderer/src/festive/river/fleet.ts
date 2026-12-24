@@ -8,7 +8,8 @@ import type { Course } from './course';
 export type Hull = {
   at: LngLat;
   ahead: LngLat;
-  of: 'barge' | 'towing' | 'ahead' | 'behind';
+  of: 'barge' | 'towing' | 'small';
+  /** Which of those it is, in the simulation's own order: it stays the same all the way. */
   n: number;
   /** Of those who tow: which file it is in, and how many ranks ahead of the barge. */
   file: number;
@@ -23,10 +24,9 @@ export const isOurs = ({ event, kind, aboard }: FestiveFrame['agents'][number]) 
   !!event && (kind === 'boat' || !!aboard);
 
 /** The simulation's boats by what they are: they come in the same order every time. */
-export function fleetOf({ agents }: FestiveFrame): Fleet {
+export function fleetOf({ agents }: Pick<FestiveFrame, 'agents'>): Fleet {
   const fleet: Fleet = { hulls: [], ropes: [] };
-  const counts = { barge: 0, towing: 0, ahead: 0, behind: 0 };
-  let lead: Hull | undefined;
+  const counts = { barge: 0, towing: 0, small: 0 };
   for (const agent of agents) {
     if (!agent.event || agent.kind !== 'boat') continue;
     if (agent.line) {
@@ -35,17 +35,10 @@ export function fleetOf({ agents }: FestiveFrame): Fleet {
     }
     if (!agent.vehicle || !agent.ahead) continue;
     const at = [agent.lng, agent.lat] as const;
-    let of: Hull['of'] = 'behind';
-    if (agent.vehicle === 'pagoda') of = 'barge';
-    else if (agent.vehicle === 'voyador') of = 'towing';
-    else if (lead) {
-      const [east, north] = [lead.ahead[0] - lead.at[0], lead.ahead[1] - lead.at[1]];
-      if ((at[0] - lead.at[0]) * east + (at[1] - lead.at[1]) * north > 0) of = 'ahead';
-    }
+    const { vehicle, ahead } = agent;
+    const of = vehicle === 'pagoda' ? 'barge' : vehicle === 'voyador' ? 'towing' : 'small';
     const n = counts[of]++;
-    const hull = { at, ahead: agent.ahead, of, n, file: 0, rank: 0, name: `${of}${n}` };
-    if (of === 'barge') lead = hull;
-    fleet.hulls.push(hull);
+    fleet.hulls.push({ at, ahead, of, n, file: 0, rank: 0, name: `${of}${n}` });
   }
   return fleet;
 }

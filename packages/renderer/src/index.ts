@@ -3268,7 +3268,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         festive = new module.Festive();
         drawDirty = true;
       },
-      // The map does with what the simulation has.
+      // Then an event goes on without its crowd, with whom the simulation has in it.
       () => {},
     );
   };

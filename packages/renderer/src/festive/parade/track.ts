@@ -28,7 +28,7 @@ export function lineOf(route: StreetRoute) {
 export class Track {
   /** m along the route of each slice, from its start to its end. */
   readonly s: number[] = [];
-  /** Which column a slice is, or which row. */
+  /** Which column a slice is, or which row, on the ground: so a map that pans keeps them (`Stage.corner`). */
   private readonly on: number[] = [];
   /** The route's line in it, in rows or columns. */
   private readonly mid: number[] = [];
@@ -47,7 +47,11 @@ export class Track {
   ) {
     const { wide, tall } = stage;
     const { along } = lineOf(route);
-    const spots = route.route.map((at) => stage.spot(at));
+    const [left, top] = stage.corner;
+    const spots = route.route.map((at) => {
+      const [x, y] = stage.spot(at);
+      return [x + left * wide, y + top * tall] as const;
+    });
     for (let i = 1; i < spots.length; i++) {
       const [[ax, ay], [bx, by]] = [spots[i - 1]!, spots[i]!];
       const [dx, dy] = [bx - ax, by - ay];
@@ -99,11 +103,19 @@ export class Track {
     return this.upright[i] ? tall / Math.abs(Math.sin(angle)) : wide / Math.abs(Math.cos(angle));
   }
 
+  /** Its column or row, and the route's line in it, on the stage as it is now. */
+  private onOf(i: number) {
+    return this.on[i]! - this.stage.corner[this.upright[i] ? 1 : 0];
+  }
+  private midOf(i: number) {
+    return this.mid[i]! - this.stage.corner[this.upright[i] ? 0 : 1];
+  }
+
   /** Whether any of `across` characters round a slice's middle are on the screen. */
   sees(i: number, across = 0) {
     if (i >= this.length) return false;
     const { cols, rows } = this.stage;
-    const [on, mid] = [this.on[i]!, this.mid[i]!];
+    const [on, mid] = [this.onOf(i), this.midOf(i)];
     return this.upright[i]
       ? on >= 0 && on < rows && mid > -across && mid < cols + across
       : on >= 0 && on < cols && mid > -across && mid < rows + across;
@@ -116,7 +128,7 @@ export class Track {
   span(i: number, left: number, right: number, whole = 0): [first: number, count: number] {
     const out = this.out[i]!;
     const count = Math.max(1, Math.round((left - right) * Math.abs(out) + whole));
-    return [Math.round(this.mid[i]! + ((left + right) / 2) * out - count / 2), count];
+    return [Math.round(this.midOf(i) + ((left + right) / 2) * out - count / 2), count];
   }
   /** The same for those who march, `off` m left and right of the middle of the ranks. */
   ranks(i: number, off: number) {
@@ -129,12 +141,12 @@ export class Track {
 
   /** The column and row of a character of a slice. */
   cell(i: number, k: number): [col: number, row: number] {
-    return this.upright[i] ? [k, this.on[i]!] : [this.on[i]!, k];
+    return this.upright[i] ? [k, this.onOf(i)] : [this.onOf(i), k];
   }
   /** Puts one there. */
   put(i: number, k: number, glyph: string, ink: Ink, on: number = GROUND) {
-    if (this.upright[i]) this.stage.set(k, this.on[i]!, glyph, ink, on);
-    else this.stage.set(this.on[i]!, k, glyph, ink, on);
+    if (this.upright[i]) this.stage.set(k, this.onOf(i), glyph, ink, on);
+    else this.stage.set(this.onOf(i), k, glyph, ink, on);
   }
 
   /** The place `off` m left of the route's line, `s` m along it, on the stage. */
@@ -142,21 +154,25 @@ export class Track {
     const i = this.sliceAt(s);
     if (i < 0 || i >= this.length) return undefined;
     const { wide, tall } = this.stage;
-    const [on, mid] = [this.on[i]! + 0.5, this.mid[i]! + off * this.out[i]!];
+    const [on, mid] = [this.onOf(i) + 0.5, this.midOf(i) + off * this.out[i]!];
     const [x, y] = this.upright[i] ? [mid * wide, on * tall] : [on * wide, mid * tall];
     return { x, y, angle: this.angle[i]! };
   }
 }
 
-/** Keeps the track of the last view: it changes only as the map moves. */
+/** Keeps the track of the last scale: a map that pans has the same slices, elsewhere on the screen. */
 export function tracker() {
-  let key = '';
+  let of: readonly number[] = [];
   let track: Track | undefined;
   return (stage: Stage, route: StreetRoute): Track => {
-    const { cols, rows, wide, tall } = stage;
-    const now = [route.id, cols, rows, wide, tall, ...stage.spot(route.route[0]!)].join();
-    if (!track || now !== key || track.stage !== stage || track.route !== route) {
-      key = now;
+    const { wide, tall } = stage;
+    const [x, y] = stage.spot(route.route[0]!);
+    const [left, top] = stage.corner;
+    // The scale, and where it starts on the ground, in characters.
+    const now = [wide * 1000, tall * 1000, x / wide + left, y / tall + top];
+    const same = now.every((value, i) => Math.abs(value - of[i]!) < 0.01);
+    if (!track || !same || track.stage !== stage || track.route !== route) {
+      of = now;
       track = new Track(stage, route, formationLayout(route));
     }
     return track;

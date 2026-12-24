@@ -9,7 +9,7 @@ import { PROCESSION } from '../life/procession';
 import { band, FANFARE } from './parade/band';
 import { banner, DIP, guard } from './parade/flags';
 import { EYES, LEADER, officers, platoon, SALUTE } from './parade/ranks';
-import { confetti, isOver, lane, stand, strings, type Burst, type Cheer } from './parade/street';
+import { confetti, isOver, lane, stand, type Burst, type Cheer } from './parade/street';
 import { Talk } from './parade/talk';
 import { lineOf, tracker } from './parade/track';
 import { nearest, placeOn, viewOn } from './parade/where';
@@ -71,7 +71,8 @@ export function parade(): Festivity {
 
   return {
     on: (frame) => !!of(frame) && frame.zoom >= FROM_ZOOM,
-    draws: (agent, frame) => agent.eventGround === of(frame)?.route.id,
+    // But for what drives along with them.
+    draws: ({ eventGround, vehicle }, frame) => !vehicle && eventGround === of(frame)?.route.id,
 
     draw(stage, frame) {
       const { route, progress } = of(frame)!;
@@ -84,8 +85,6 @@ export function parade(): Festivity {
       const see = (name: ParadeSeen, seen: boolean) => seen && shown.add(name);
 
       see('parade-spectators', lane(track, cheers));
-      // Under those who march, though it hangs over them: their ranks are what one is to see.
-      strings(track, frame.fixtures);
       see('parade-stand', stand(track, head));
       const bursts: Burst[] = cheers.map(({ s, from }) => ({ s, reach: 20, thick: 0.16 * Math.max(0, 1 - (time - from) / 4) })); // prettier-ignore
       /** Only what is on the route, and not all of it far from here. */
