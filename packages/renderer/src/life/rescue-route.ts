@@ -9,8 +9,8 @@ import type { Point } from './occupancy';
 export const CHANNEL = {
   /** A street is looked at this often along its middle, m. */
   step: 2,
-  /** The narrowest street, half its width, m. */
-  half: 2.4,
+  /** The narrowest street, half its width, m: a bus still gets past a boat that lies at the curb. */
+  half: 2.9,
   /** The shortest stretch worth a boat, m, how much of it has to be in view, and the longest it goes. */
   least: 28,
   seen: 12,
@@ -47,9 +47,12 @@ const heads = (from: Point, to: Point): Point => {
   return { x: (to.x - from.x) / far, y: (to.y - from.y) / far };
 };
 
-/** The stretches under water of all the smaller streets: big ones are left to the traffic. */
+/**
+ * The stretches under water of all the smaller streets: big ones are left to the traffic, and so are
+ * one-way ones, where everybody drives in the middle and nobody gets past a boat.
+ */
 function runsOf(
-  { kinds, starts, coords, widths, navigationOnly }: LifeGeometry,
+  { kinds, starts, coords, widths, oneway, navigationOnly }: LifeGeometry,
   perMeter: number,
   { floats, near }: Waters,
 ): Run[] {
@@ -58,7 +61,7 @@ function runsOf(
     const kind = kinds[line]!,
       half = widths[line]! / 2;
     if (kind !== LifeLine.roadMid && kind !== LifeLine.roadMinor) continue;
-    if (half < CHANNEL.half || navigationOnly?.[line]) continue;
+    if (half < CHANNEL.half || oneway?.[line] || navigationOnly?.[line]) continue;
     const [first, last] = [starts[line]!, starts[line + 1]! - 1];
     let run: Run | undefined;
     // How far it still is to the next look, along the segment that begins here.
