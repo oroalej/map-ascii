@@ -24,11 +24,14 @@ type Size = {
   to: number;
   tag: number;
 };
-/** The large ones are for whoever looks from afar; the nearer one is, the smaller, or none would fit. */
+/**
+ * The large ones are for whoever looks from afar; the nearer one is, the smaller, or none would fit.
+ * There are many more than are let in, so that the sky is never empty for long.
+ */
 const SIZES: readonly Size[] = [
-  { apart: 340, places: 3, every: 9, radius: [80, 140], from: 2.4, to: Infinity, tag: 1 },
-  { apart: 200, places: 3, every: 8, radius: [36, 58], from: 1.4, to: 2.4, tag: 2 },
-  { apart: 110, places: 2, every: 7, radius: [17, 27], from: 0, to: 1.4, tag: 3 },
+  { apart: 340, places: 7, every: 7, radius: [80, 140], from: 2.4, to: Infinity, tag: 1 },
+  { apart: 200, places: 5, every: 7, radius: [36, 58], from: 1.4, to: 2.4, tag: 2 },
+  { apart: 110, places: 4, every: 7, radius: [17, 27], from: 0, to: 1.4, tag: 3 },
 ];
 /** Nearer than this one stands among people: one of them is up, the others are but light on the roofs. */
 const AMONG = 1.4,
@@ -38,7 +41,7 @@ const AFAR = 9,
   LARGE = 110;
 /** How many are up at once: so many, and one more for so many characters of the view. */
 const FEW = 4,
-  ONE_MORE = 13000,
+  ONE_MORE = 26000,
   HIDDEN = 2;
 /** How large one is that leaves smoke, m. */
 const SMOKES = 100;
