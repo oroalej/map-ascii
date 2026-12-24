@@ -13,7 +13,7 @@ import type { Cloudburst } from './cloudburst';
 import { CellBit } from './config';
 import { drawSeedOf, sample } from './exhaust';
 import type { LifeGeometry } from './geometry';
-import { cropStands, kiteShare, type KiteDay } from './kite-day';
+import { cropStands, type KiteDay } from './kite-day';
 import { homeOf, KITE_GROUND, kiteSpots, landsClear, standsClear } from './kite-ground';
 import { walkFlap, type PersonPose } from './people';
 import { takesIt } from './pokes';
@@ -23,12 +23,13 @@ import { Paint } from './vehicles';
 
 export const KITES = {
   /**
-   * Neighboring tiles take turns of so long, and a party stays for a part of one, s. Each tile's
-   * begins so much later than its western neighbor's, or for a moment nobody would be out anywhere.
+   * Every tile with land for it has a party for most of a turn of so long, s, so that whoever comes
+   * back to a field finds a kite there; then the next one comes. Each tile's turns begin so much
+   * later than its western neighbor's, or nobody would be out anywhere for a moment.
    */
-  turn: 30 * 60,
+  turn: 60 * 60,
   later: 4 * 60,
-  stay: [23 * 60, 26 * 60],
+  stay: [57 * 60, 59 * 60],
   /** Nobody flies one with the sun lower than this, degrees. */
   sun: 3,
   /** Parties in view at once. */
@@ -37,8 +38,10 @@ export const KITES = {
   alone: 0.25,
   pairs: 0.7,
   second: 0.3,
+  /** How far aside who has the second one stands, m, or the two would be a tangle from afar. */
+  apart: 26,
   /** How long the strings are, m, and how much of that a kite is off in a lull. */
-  string: [30, 58],
+  string: [44, 70],
   slack: 0.8,
   /** How far from the middle of them it is in their hand, m. */
   hand: 1,
@@ -60,8 +63,9 @@ export const KITES = {
   gust: 0.75,
   /** How far whoever holds one leans back in a gust, m. */
   lean: 0.9,
-  /** How long they wave back, s. */
+  /** How long they wave back, s; and how long they are glad for, and how often, while it flies. */
   wave: 2.5,
+  glad: { takes: 3, every: 12 },
   /**
    * A click has a kite fly a loop: how long that takes, s, how wide it is, m, but no more than this
    * share of the string, and how much of its height it dives; how late the string follows by the hand,
@@ -121,13 +125,10 @@ export type KiteInput = {
   tiles: readonly KiteTile[];
   /** Shared seconds. */
   time: number;
-  /** Minutes past local midnight. */
-  minutes: number;
   /** The way of the season's wind, which they chose their place by: east and south. */
   wind: readonly [number, number];
   day: KiteDay;
   bounds?: readonly [number, number, number, number] | undefined;
-  crowd: number;
   /** How many agents there is room for. */
   room: number;
   owns?: (tile: KiteTile, p: TilePoint) => boolean;
@@ -172,6 +173,8 @@ type Party = KiteTile & {
   snaps?: { at: number; to: Meters } | undefined;
   loose?: Loose | undefined;
   shown?: boolean;
+  /** There were enough in view without them: they don't appear out of nowhere when one goes. */
+  passed?: boolean;
 };
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x));
@@ -233,16 +236,15 @@ function partyIn(
   input: KiteInput,
   crops: Standing,
 ): Party | undefined {
-  const { time, minutes, wind, day } = input;
+  const { wind } = input;
   const seed = utilitySeed(`kites:${tile.x}/${tile.y}/${turn}`);
   const own = (tag: number) => sample(seed, 0, tag);
   const stay = between(KITES.stay, own(1));
-  const began =
-    turn * KITES.turn + tile.x * KITES.later + own(2) * (KITES.turn - KITES.later - stay);
-  const then = minutes - (time - began) / 60;
-  if (own(3) >= kiteShare(((then % 1440) + 1440) % 1440, day.free)) return;
+  const began = turn * KITES.turn + tile.x * KITES.later + own(2) * (KITES.turn - stay);
   const spots = kiteSpots(tile, geo, wind, crops);
-  const spot = spots[Math.floor(own(4) * spots.length)];
+  // Always the same one while the wind and the crops are: a field where kites were seen has them again.
+  const favorite = sample(utilitySeed(`kites:${tile.x}/${tile.y}`), 0, 4);
+  const spot = spots[Math.floor(favorite * spots.length)];
   if (!spot) return;
   const perMeter = 1 / metersPerUnit(tile);
   const { run } = spot;
@@ -255,7 +257,9 @@ function partyIn(
   const places: [number, number][] = [[0, 0]];
   const side = own(6) < 0.5 ? 1 : -1;
   // Who has the second kite stands clear of the first.
-  const apart = [side * 6.5, -side * 6.5].find((x) => clear(x, 0) && clear(x, run));
+  const apart = [side, -side]
+    .map((to) => to * KITES.apart)
+    .find((x) => clear(x, 0) && clear(x, run));
   const kites = children > 1 && apart !== undefined && own(7) < KITES.second ? 2 : 1;
   if (kites > 1) places.push([apart!, 0]);
   for (let i = places.length; i < children; i++) {
@@ -345,7 +349,7 @@ export class Kites {
 
   /** The children and kites in view, each party with its owner for a tap: whole, or not at all. */
   show(input: KiteInput): { owner: object; agent: VisibleAgent }[] {
-    const { time, bounds, crowd } = input;
+    const { time, bounds } = input;
     const { fair, since } = this.seen ?? { fair: false, since: 0 };
     if (Math.abs(time - this.drawn) > KITES.forget) this.parties.clear();
     this.drawn = time;
@@ -354,10 +358,9 @@ export class Kites {
     const parties = new Map<string, Party>();
     const inView: Party[] = [];
     for (const entry of input.tiles) {
-      const { z, x, y } = entry.tile;
+      const { z, x } = entry.tile;
       const turn = Math.floor((time - x * KITES.later) / KITES.turn);
-      // Like a checkerboard: tiles side by side never have one at the same time.
-      if (z !== KITE_GROUND.zoom || (x + y + turn) & 1) continue;
+      if (z !== KITE_GROUND.zoom) continue;
       // Another year has other ground, and so other parties.
       const key = `${tileKey(entry.tile)}/${turn}`;
       let party = this.parties.get(key);
@@ -374,7 +377,7 @@ export class Kites {
       const { there } = poseAt(party, time);
       if (!fair && !there) continue;
       parties.set(key, party);
-      if (!there || sample(party.seed, 0, 21) >= crowd) continue;
+      if (!there) continue;
       const [lng, lat] = tileToLngLat(party.tile, party.spot);
       const reach = (KITE_GROUND.home + 10) / 90_000;
       if (
@@ -383,8 +386,10 @@ export class Kites {
           lng > bounds[2] + reach ||
           lat < bounds[1] - reach ||
           lat > bounds[3] + reach)
-      )
+      ) {
+        party.passed = false;
         continue;
+      }
       if (!input.owns || input.owns(entry, party.spot)) inView.push(party);
     }
     this.parties = parties;
@@ -392,12 +397,13 @@ export class Kites {
     inView.sort((a, b) => +!!b.shown - +!!a.shown || a.seed - b.seed);
     for (const party of parties.values()) party.shown = false;
     const all: { owner: object; agent: VisibleAgent }[] = [];
-    for (const party of inView.slice(0, KITES.most)) {
+    for (const party of inView.filter(({ passed }) => !passed).slice(0, KITES.most)) {
       const agents = this.agentsOf(party, time);
       if (all.length + agents.length > input.room) break;
       party.shown = true;
       for (const agent of agents) all.push({ owner: party, agent });
     }
+    if (inView.length > KITES.most) for (const party of inView) party.passed = !party.shown;
     return all;
   }
 
@@ -630,6 +636,8 @@ export class Kites {
     const has = loose ? chaseOf(party, loose.to).has : 0;
     // Whoever stands by comes back from their steps aside.
     const pose = loose ? { there: 1, ran: 1, out: clamp(1 - age / 3) } : poseAt(party, time);
+    // From when it is up, for all to see where they are.
+    const glad = pose.out > 0.3 ? time / KITES.glad.every + sample(seed, 0, 36) : 0.99;
     const strings: VisibleAgent[] = [];
     const up: VisibleAgent[] = [];
     const children: VisibleAgent[] = [];
@@ -699,9 +707,13 @@ export class Kites {
         ? takesIt('child', 0).mood
         : loose && age < lasts
           ? 'scared'
-          : loose && age >= has && age < has + lasts
-            ? 'happy'
-            : undefined;
+          : loose
+            ? age >= has && age < has + lasts
+              ? 'happy'
+              : undefined
+            : glad % 1 < KITES.glad.takes / KITES.glad.every
+              ? 'playful'
+              : undefined;
       children.push({
         kind: 'person',
         lng,
@@ -719,10 +731,11 @@ export class Kites {
           },
         ],
         fieldLabel: KITE_LABELS[label],
+        kiting: true,
         ...(mood &&
           !i && {
             emoji: {
-              id: `kite/${seed}/${waving ? waves.times : mood}`,
+              id: `kite/${seed}/${waving ? waves.times : loose ? mood : Math.floor(glad)}`,
               subject: 'person',
               mood,
               ...(waving && { poke: true as const }),

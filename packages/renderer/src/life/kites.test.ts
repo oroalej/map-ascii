@@ -11,7 +11,7 @@ import { CROPS } from '../fields/testing';
 import { activityLevels, LIFE_ZOOM } from './config';
 import { LifeBuilder, LifeLine, type LifeGeometry } from './geometry';
 import { GLIDE } from './glide';
-import { kiteDay, kiteShare } from './kite-day';
+import { kiteDay } from './kite-day';
 import { standsClear } from './kite-ground';
 import { KITE_LABELS, KITES, Kites, type KiteInput } from './kites';
 import { LifeWorld, type VisibleAgent } from './simulate';
@@ -37,20 +37,21 @@ const fields = (side: number, geo: () => LifeGeometry = () => FIELD) =>
   }));
 const FOUR = fields(4, farm);
 
-const DAY = { windy: true, free: true, crop: 'fallow' as CropStage };
+const DAY = { windy: true, crop: 'fallow' as CropStage };
 /** A moment at 16:00, and so many seconds later: any will do. */
 const START = 1_800_000_000;
-const at = (time: number, more: Partial<KiteInput> = {}): KiteInput => ({
+type Input = KiteInput & { minutes: number };
+const at = (time: number, more: Partial<Input> = {}): Input => ({
   tiles: FOUR,
   time,
   minutes: 960 + (time - START) / 60,
   wind: EAST,
   day: DAY,
-  crowd: 1,
+
   room: 500,
   ...more,
 });
-const look = (kites: Kites, input: KiteInput, fair = true) => {
+const look = (kites: Kites, input: Input, fair = true) => {
   kites.watch(input.time, input.minutes, fair, input.day.gusty);
   return kites.show(input).map(({ agent }) => agent);
 };
@@ -71,40 +72,35 @@ const { one, flying } = (() => {
 })();
 
 describe('when kites fly', () => {
-  it('takes a breeze or a gusty wind, and has them nearly everywhere, but for fewer in class', () => {
+  it('takes a breeze or a gusty wind, and then has them nearly everywhere, all the time', () => {
     for (const [wind, windy, gusty] of [
       ['calm', false, false],
       ['breeze', true, false],
       ['gusty', true, true],
       ['storm', false, false],
     ] as const)
-      // prettier-ignore
-      expect(kiteDay(wind, 3, undefined, 'fallow')).toEqual({ windy, gusty, free: false, crop: 'fallow' });
-    expect([0, 6].every((day) => kiteDay('breeze', day, undefined, undefined).free)).toBe(true);
-    const school = { schedules: { school: { weekdays: [0], in: '07:00', out: '12:00' } } };
-    expect(kiteDay('breeze', 0, school, undefined).free).toBe(false);
-    expect(kiteShare(9 * 60, true)).toBeGreaterThan(kiteShare(9 * 60, false));
-    expect(kiteShare(16 * 60, false)).toBeGreaterThan(kiteShare(9 * 60, false));
-    const out = (hour: number) => {
-      const start = START + (hour - 16) * 3600;
-      const all = { minutes: hour * 60, day: { ...DAY, free: false } };
-      return FOUR.flatMap((entry) =>
-        Array.from({ length: 12 }, (_, i) =>
-          look(new Kites(), at(start + i * 2220, { ...all, tiles: [entry] })),
-        ),
-      ).filter((agents) => agents.length).length;
-    };
-    // Whoever looks for one finds one: half of the pieces of land have theirs at a time.
-    for (const hour of [9, 16]) expect(out(hour)).toBeGreaterThan(0.3 * 12 * FOUR.length);
+      expect(kiteDay(wind, 'fallow')).toEqual({ windy, gusty, crop: 'fallow' });
+    // Whoever looks for one finds one, and again where they last saw it.
+    for (const entry of FOUR) {
+      const kites = Array.from({ length: 24 }, (_, i) =>
+        look(new Kites(), at(START + i * 1500, { tiles: [entry], minutes: 960 })).filter(isKite),
+      ).filter(({ length }) => length);
+      expect(kites.length).toBeGreaterThan(18);
+      for (const [kite] of kites) expect(meters(kite!, kites[0]![0]!)).toBeLessThan(60);
+    }
     expect(look(new Kites(), at(flying, one), false)).toEqual([]);
   });
 
   it('shows everyone the same, whenever they began to look', () => {
     const kites = new Kites();
-    for (let time = flying - 40; time < flying; time += 5) look(kites, at(time));
-    const agents = look(kites, at(flying));
+    // As many as there may be in view: past that, whoever is there already stays.
+    const few = {
+      tiles: [...one.tiles, ...FOUR.filter((entry) => entry !== one.tiles[0]).slice(1, 3)],
+    };
+    for (let time = flying - 40; time < flying; time += 5) look(kites, at(time, few));
+    const agents = look(kites, at(flying, few));
     expect(agents.some(isKite)).toBe(true);
-    expect(look(new Kites(), at(flying))).toEqual(agents);
+    expect(look(new Kites(), at(flying, few))).toEqual(agents);
   });
 
   it('has the parties of the year on screen, and none on the ground of another', () => {
@@ -120,7 +116,7 @@ describe('when kites fly', () => {
     expect(seen(flying, 1950, geo)).toEqual(then);
   });
 
-  it('has them apart, few in view, for most of half an hour, and always some', () => {
+  it('has them apart, few in view, for most of an hour, and always some', () => {
     const many = fields(5, farm);
     const stays = new Map<string, number>();
     for (let time = START; time < START + 7200; time += 60) {
@@ -132,7 +128,7 @@ describe('when kites fly', () => {
       expect(here.length).toBeGreaterThan(0);
       here.forEach((a, i) => {
         stays.set(`${a.drawSeed}`, (stays.get(`${a.drawSeed}`) ?? 0) + 1);
-        for (const b of here.slice(0, i)) expect(meters(a, b)).toBeGreaterThan(198);
+        for (const b of here.slice(0, i)) expect(meters(a, b)).toBeGreaterThan(130);
       });
       if (time % 600) continue;
       const seen = look(new Kites(), at(time, { tiles: many }));
@@ -141,8 +137,8 @@ describe('when kites fly', () => {
     }
     // Those who came and went while anyone counted.
     const minutes = [...stays.values()].sort((a, b) => a - b);
-    expect(minutes.at(-1)).toBeLessThanOrEqual(26);
-    expect(minutes[minutes.length >> 1]).toBeGreaterThan(20);
+    expect(minutes.at(-1)).toBeLessThanOrEqual(59);
+    expect(minutes.at(-1)).toBeGreaterThan(50);
   });
 
   it('keeps to the edge of the rice while it stands', () => {
@@ -347,12 +343,40 @@ describe('a party', () => {
     expect(look(kites, at(flying + 1, one)).some(isKite)).toBe(true);
   });
 
-  it('is left out as a whole where there is no room, and with less of a crowd', () => {
+  it('is left out as a whole where there is no room', () => {
     const all = look(new Kites(), at(flying, one));
     expect(look(new Kites(), at(flying, { ...one, room: all.length }))).toHaveLength(all.length);
     expect(look(new Kites(), at(flying, { ...one, room: all.length - 1 }))).toEqual([]);
-    expect(look(new Kites(), at(flying, { ...one, crowd: 0 }))).toEqual([]);
     expect(look(new Kites(), at(flying, { ...one, bounds: [0, 0, 1, 1] }))).toEqual([]);
+  });
+
+  it('is never there all at once when another goes', () => {
+    const kites = new Kites();
+    const tiles = fields(5, farm);
+    const of = (agents: VisibleAgent[]) =>
+      new Map(agents.filter(isChild).map((a) => [a.drawSeed!, a.fieldLabel]));
+    let last = of(look(kites, at(START, { tiles })));
+    let came = 0;
+    for (let time = START; time < START + 3600; time += 5) {
+      const now = of(look(kites, at(time, { tiles })));
+      for (const [seed, label] of now)
+        if (!last.has(seed)) {
+          came++;
+          expect(label).not.toBe(KITE_LABELS.flies);
+        }
+      last = now;
+    }
+    expect(came).toBeGreaterThan(0);
+  });
+
+  it('is glad while the kite is up, for a moment every now and then', () => {
+    const kites = new Kites();
+    const moods = Array.from({ length: 48 }, (_, i) =>
+      look(kites, at(flying + i, one)).flatMap(({ emoji }) => (emoji ? [emoji] : [])),
+    );
+    expect(moods.flat().every(({ mood }) => mood === 'playful')).toBe(true);
+    expect(moods.filter(({ length }) => length).length).toBe(12);
+    expect(new Set(moods.flat().map(({ id }) => id)).size).toBeGreaterThan(3);
   });
 
   it('waves back at whoever clicks one of them or their kite', () => {
