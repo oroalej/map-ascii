@@ -1,7 +1,8 @@
 /**
- * The lines a storm brings down (SPEC.md §4 "Storms"): sparks fly at a pole, and its block goes dark
- * (power.ts). A crew is sent for (life/line-repair.ts), and once they have mended it the light comes
- * back: it is a line they can get to, if there is one. Which line it is and when is hashed, never drawn at random.
+ * The lines a storm brings down (SPEC.md §4 "Storms"): sparks fly at a pole, and the neighborhood
+ * round it goes dark (power.ts). A crew is sent for (life/line-repair.ts), and once they have mended
+ * it the light comes back: it is a line they can get to, if there is one. Which line it is and when is
+ * hashed, never drawn at random.
  */
 import { localMetricProjection, type UtilityPole, type UtilityRecord } from '@atlas/shared';
 import { sample } from '../life/exhaust';
@@ -12,18 +13,22 @@ import type { LngLatBounds } from '../life/procession';
 import { SHOWERS, type Shower } from '../life/showers';
 import type { LampFixture, Power } from '../power';
 import type { LifeTile } from '../life/simulate';
-import { blockAround } from '../power/block';
-import { orderAt } from '../power/outage';
+import { areaAround } from '../power/area';
+import { HOLDS_MS } from '../power/generators';
+import { ARC_LIGHT } from '../power/mark';
+import { backAfter, orderAt, type Outage } from '../power/outage';
 import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
-import { generatorsIn } from './generators';
-import { bang, spit } from './sparks';
-import { fallen } from './wire';
+import { generatorsIn, holdBack } from './generators';
+import { ARCS, bang, burstOf } from './sparks';
+import { fallen, WIRE } from './wire';
 
 type LngLat = readonly [number, number];
 
 /** Seconds are Life's own: they stand still while nobody watches. */
 export const CUTS = {
+  /** From this zoom on, where the dark is a patch in a city full of lights. */
+  zoom: 16,
   /** How long the storm blows over a view before it brings down the first line there. */
   first: [25, 45],
   /** How long nothing more happens once the light is back. */
@@ -43,10 +48,18 @@ export const CUTS = {
   /** Out of view for so long, it is as if nothing had been. */
   away: 40,
   /** When it is looked for who has a generator (storm/generators.ts). */
-  sought: 1.5,
-  /** How often the line spits sparks, and how often it crackles while they work on it. */
-  spits: [5, 11],
+  sought: 3,
+  /** How often it crackles while they work on it. */
   crackles: [2.5, 5],
+  /**
+   * What would flash too often together. Its arcs are out while the lamp of their truck turns so near
+   * to it, m, also where the wire lies toward it; and none begins so soon before the light is back or
+   * a generator beside it starts, s: that is as long as a burst lights up places and a second more.
+   */
+  arrives: 49,
+  hushes: 1.6,
+  /** The sign over it shows for so long, and again so long after that, until they are there. */
+  sign: { shows: 4.5, again: [10, 15] },
   /** How much of the view at each edge is left out, as there may be a menu over it; and if there is nothing within that. */
   edges: [0.32, 0.18],
   /** How far from its lamp a pole may be, and how far beside the middle of its street, m. */
@@ -67,12 +80,14 @@ export type StormScene = {
   bounds: LngLatBounds;
   /** Life goes on, in today's city. */
   lively: boolean;
-  /** It is watched, from near enough, and not in flight. */
+  /** It is watched, and not in flight. */
   open: boolean;
   /** Whether a storm blows; and else the shower that passes, and the city's moment, s. */
   storm: boolean;
   shower?: Shower;
   moment: number;
+  /** Whether lightning lights the map now, or just has, or is about to: nothing else flashes then. */
+  bright?: boolean;
   receipt?: RepairReceipt;
 };
 /** What it needs of the map. */
@@ -85,15 +100,20 @@ export type Grid = {
   /** The streets of the whole window. */
   streets: () => readonly Pick<LifeTile, 'tile' | 'life'>[];
   stir: (touch: Touch) => void;
-  /** The power went out or came back, for whoever listens; and a spark was to be heard. */
+  /** The power went out or came back, for whoever listens; and arcs were to be heard, so `loud`, 0-1. */
   report: (on: boolean) => void;
-  crackled: (at: LngLat) => void;
+  crackled: (at: LngLat, loud: number) => void;
 };
 
 /** A line that may come down: its lamp, its pole or that lamp, and the middle of the street beside it. */
 type Line = { lamp: LampFixture; at: LngLat; street: LngLat; rank: number };
-/** The lines there are to choose from, and the one a crew is asked about. */
-type Plan = { lines: Line[]; any?: Line; asked?: { line: Line; id: number; since: number } };
+/** The lines there are to choose from, the one a crew is asked about, and the one it is to be, with the streets there and what goes dark. */
+type Plan = {
+  lines: Line[];
+  any?: Line;
+  asked?: { line: Line; id: number; since: number };
+  falls?: { line: Line; tiles: ReturnType<Grid['streets']>; block: Outage['block'] };
+};
 type Fault = {
   /** The brownout's. */
   id: number;
@@ -104,11 +124,18 @@ type Fault = {
   sends: number;
   /** When the light comes back by itself, once nobody can come. */
   alone?: number;
-  /** When it is next to be heard, and how many times it was. */
-  sparks: number;
-  spat: number;
+  /** When it is next to be heard while they work on it, and how many times it was. */
+  crackles?: number;
+  crackled: number;
+  /** When its arcs leap next, ms, and when there is next a sign over it. */
+  bursts: number;
+  signs: number;
 };
 
+/** Where a generator's light and that of the arcs may fall on one place, m from the pole, wherever the wire's end is. */
+const BESIDE = ARC_LIGHT.reach + WIRE.length[1] + 9;
+/** More than `CUTS.reach`, in degrees of latitude. */
+const NEAR = CUTS.reach / 100_000;
 const within = ([west, south, east, north]: LngLatBounds, [lng, lat]: LngLat) =>
   lng >= west && lng <= east && lat >= south && lat <= north;
 function inner([west, south, east, north]: LngLatBounds, edge: number): LngLatBounds {
@@ -125,6 +152,8 @@ function lineAt(lamp: LampFixture, poles: readonly UtilityPole[]): Line {
     Infinity,
   ];
   for (const { at, normal, transformer } of poles) {
+    // From far out there are thousands of both.
+    if (Math.abs(at[1] - lamp.base[1]) > NEAR) continue;
     const [x, y] = to(at);
     const away = Math.hypot(x, y);
     const rank = transformer ? 2 : 1;
@@ -141,6 +170,8 @@ function lineAt(lamp: LampFixture, poles: readonly UtilityPole[]): Line {
 export class Cuts {
   /** What the simulation is to be asked for, if anything. */
   call: RepairCall | undefined;
+  /** No lightning that strikes before then is to be seen: the light comes back to one block after another, ms. */
+  calm = -Infinity;
   private plan: Plan | undefined;
   private asks = 0;
   private fault: Fault | undefined;
@@ -152,6 +183,8 @@ export class Cuts {
   private notBefore = -Infinity;
   /** The shower that has done its worst already. */
   private spent: number | undefined;
+  /** Life's clock at the last step: it stands still while nobody watches. */
+  private clock = -Infinity;
 
   constructor(private readonly grid: Grid) {}
 
@@ -161,6 +194,7 @@ export class Cuts {
     if (this.fault) this.follow(this.fault, scene);
     else if (this.due(scene)) this.scout(scene);
     else this.call = this.plan = undefined;
+    this.clock = scene.time;
     return this.grid.power.version !== version;
   }
 
@@ -169,7 +203,7 @@ export class Cuts {
   }
 
   private due({ time, camera, bounds, open, storm, shower, moment }: StormScene): boolean {
-    if (!open || !(storm || shower)) {
+    if (!open || camera.zoom < CUTS.zoom || !(storm || shower)) {
       this.over = undefined;
       return false;
     }
@@ -201,35 +235,49 @@ export class Cuts {
 
   /** Asks a crew about one line after the other, and brings down the first they could get to. */
   private scout(scene: StormScene) {
-    const { time, receipt, bounds } = scene;
+    const { time, receipt, bounds, bright } = scene;
     const plan = (this.plan ??= { lines: this.linesIn(bounds) });
-    const { asked, lines } = plan;
+    const { asked, lines, falls } = plan;
+    if (falls) {
+      if (!bright) this.bringDown(falls, scene);
+      return;
+    }
     if (asked) {
       const state = receipt?.id === asked.id ? receipt.state : undefined;
       if (!state && time - asked.since < CUTS.asks) return;
-      if (state !== 'refused') return this.bringDown(asked.line, scene);
+      if (state !== 'refused') return this.ready(plan, asked.line);
     }
-    let line = lines.shift();
-    while (line && !this.spares(line)) line = lines.shift();
+    const line = lines.shift();
     if (line) {
       plan.any ??= line;
       const { at, street } = line;
       const call = { id: --this.asks, at, street, scout: true } as const;
       plan.asked = { line, id: call.id, since: time };
       this.call = call;
-    } else if (plan.any) this.bringDown(plan.any, scene);
+    } else if (plan.any) this.ready(plan, plan.any);
     else {
       this.call = this.plan = undefined;
       this.notBefore = time + CUTS.again;
     }
   }
 
-  private bringDown({ at, street, lamp }: Line, { time, now, moment }: StormScene) {
-    const { power, streets, stir, report } = this.grid;
+  /** Works out what goes dark a step before it does: that takes a moment, and would hold up the bang. */
+  private ready(plan: Plan, line: Line) {
+    const { base, roadCenter } = line.lamp;
+    const tiles = this.grid.streets();
+    this.call = undefined;
+    plan.falls = { line, tiles, block: areaAround({ at: base, center: roadCenter }, tiles) };
+  }
+
+  private bringDown(
+    { line, tiles, block }: NonNullable<Plan['falls']>,
+    { time, now, moment }: StormScene,
+  ) {
+    const { power, stir, report } = this.grid;
+    const { at, street, lamp } = line;
     this.call = this.plan = undefined;
     this.spent = Math.floor(moment / SHOWERS.slot);
-    const tiles = streets();
-    power.cut(lamp, tiles, now, false, { at, wire: fallen(at, street, this.count, tiles) });
+    power.cut(lamp, tiles, now, false, { at, wire: fallen(at, street, this.count, tiles) }, block);
     const { id } = power.outage!;
     this.fault = {
       id,
@@ -237,8 +285,9 @@ export class Cuts {
       since: time,
       seen: time,
       sends: time + between(CUTS.sends, this.chance(3)),
-      sparks: time + between(CUTS.spits, this.chance(4)),
-      spat: 0,
+      crackled: 0,
+      bursts: now + between(ARCS.first, this.chance(4)),
+      signs: time,
     };
     this.count++;
     stir(bang(at, id));
@@ -274,24 +323,16 @@ export class Cuts {
       lines.filter(({ lamp }) => within(near, lamp.base) === middle).slice(0, CUTS.tries),
     );
   }
-  /** Whether no traffic light goes out with a line. */
-  private spares({ lamp }: Line) {
-    const { fixtures, streets } = this.grid;
-    const block = blockAround({ at: lamp.base, center: lamp.roadCenter }, streets());
-    return fixtures().every(
-      (fixture) =>
-        (fixture.kind !== 'signal' && fixture.kind !== 'pedestrian-signal') ||
-        orderAt(block, fixture.base) === 0,
-    );
-  }
 
   private follow(fault: Fault, scene: StormScene) {
-    const { time, now, lively, bounds, receipt } = scene;
-    const { power, report } = this.grid;
+    const { time, now, lively, bounds, camera, receipt, bright } = scene;
+    const { power, report, stir } = this.grid;
     const { outage } = power;
     // It was ended with the hour, the season or the year.
     if (outage?.id !== fault.id) return this.rest(time);
-    if (within(bounds, fault.call.at)) fault.seen = time;
+    // Whoever looks round in the dark is still there.
+    const amid = orderAt(outage.block, [camera.lng, camera.lat]) > 0;
+    if (amid || within(bounds, fault.call.at)) fault.seen = time;
     if (!lively || time - fault.seen > CUTS.away) {
       power.end();
       return this.rest(time);
@@ -299,33 +340,65 @@ export class Cuts {
     const crew = receipt?.id === fault.id ? receipt.state : undefined;
     if (crew === 'refused') fault.alone ??= time + between(CUTS.alone, this.chance(6));
     const latest = fault.since + CUTS.most + (crew === 'working' ? CUTS.finish : 0);
-    if (crew === 'done' || time >= Math.min(fault.alone ?? Infinity, latest)) {
+    const ends = Math.min(fault.alone ?? Infinity, latest);
+    if (bright) holdBack(outage, now);
+    if (crew === 'done' || time >= ends) {
+      if (bright) return;
       power.tend(false);
+      this.calm = now + backAfter(outage.block, 255) + 1000;
+      // Nor does its sign stay.
+      stir({ at: fault.call.at, seconds: 0, layer: 'over', key: 'sign' });
       if (power.repaired(now, false)) report(false);
       return this.rest(time);
     }
     this.call = time >= fault.sends && fault.alone === undefined ? fault.call : undefined;
-    power.tend(crew === 'working');
-    // Looking for the buildings takes a moment, so it waits until the dark has set in.
+    // Their light waits for the last burst too.
+    const works = crew === 'working';
+    power.tend(works && (!!outage.fault!.tended || now >= fault.bursts));
+    // Looking for the buildings takes a moment, so it waits until all is dark.
     if (!outage.generators && time >= fault.since + CUTS.sought)
       power.supply(generatorsIn(outage, this.grid.streets()));
-    this.spark(fault, scene, crew === 'working');
+    if (outage.fault!.tended) this.crackle(fault, time);
+    // On a map that stands still nothing leaps.
+    else if (!works && time > this.clock)
+      this.spark(fault, outage, scene, time < ends - CUTS.hushes);
   }
 
   /** While they are at it the sparks are theirs (drawings/agents.ts), and only heard from here. */
-  private spark(fault: Fault, { time, now }: StormScene, working: boolean) {
+  private crackle(fault: Fault, time: number) {
+    const heard = fault.crackles !== undefined && time >= fault.crackles;
+    if (heard) this.grid.crackled(fault.call.at, 0.8);
+    if (heard || fault.crackles === undefined)
+      fault.crackles = time + between(CUTS.crackles, sample(fault.id, ++fault.crackled, 7));
+  }
+
+  /** And until then arcs leap there again and again if they `may`, with a sign over it now and then. */
+  private spark(fault: Fault, outage: Outage, { time, now, bright }: StormScene, may: boolean) {
     const { stir, crackled } = this.grid;
-    const { crackles, spits } = CUTS;
-    if (working) fault.sparks = Math.min(fault.sparks, time + crackles[1]);
-    if (time < fault.sparks) return;
     const { id, call } = fault;
-    const dice = sample(id, ++fault.spat, 7);
-    fault.sparks = time + between(working ? crackles : spits, dice);
-    if (!working) {
-      stir(spit(call.at, id * 64 + fault.spat));
-      this.grid.power.outage!.fault!.spat = now;
+    const { at } = call;
+    const { shows, again } = CUTS.sign;
+    const { to } = localMetricProjection(at);
+    const { beacon, generators } = outage;
+    if (beacon && Math.hypot(...to(beacon.at)) < CUTS.arrives) return;
+    if (time >= fault.signs) {
+      fault.signs = time + shows + between(again, sample(id, Math.floor(time), 9));
+      stir({ at, seconds: shows, layer: 'over', key: 'sign', bubble: { mood: 'zap', from: 0, to: shows, up: 3, sign: true } }); // prettier-ignore
     }
-    crackled(call.at);
+    if (now < fault.bursts || bright || !may) return;
+    const falters = generators?.some(({ starts, glow }) => {
+      const ms = now - outage.since - starts;
+      return (
+        ms > -1000 * CUTS.hushes &&
+        ms < HOLDS_MS + 1000 &&
+        glow.some((place) => Math.hypot(...to(place)) < BESIDE)
+      );
+    });
+    if (falters) return;
+    const { burst, next, loud } = burstOf(outage.fault!, id, now);
+    outage.fault!.burst = burst;
+    fault.bursts = next;
+    crackled(at, loud);
   }
 
   /** It is over: nothing more happens for a while. */

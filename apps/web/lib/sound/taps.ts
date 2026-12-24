@@ -73,6 +73,7 @@ const PLACES: Record<
     | 'flashlight'
     | 'crow'
     | 'festive'
+    | 'sparks'
   >,
   Answer
 > = {
@@ -86,8 +87,16 @@ const PLACES: Record<
   flood: { name: 'splash', rate: 0.85, gain: 0.9 },
   bed: { name: 'stepMud' },
   grass: { name: 'swish' },
-  sparks: { name: 'arc' },
 };
+
+/**
+ * A burst of arcs at a line that is down, by how loud it is, 0-1: about two in five crackle, the
+ * others snap, and the smallest of those are hardly heard.
+ */
+const arcOf = (loud: number): Answer =>
+  loud > 0.68
+    ? { name: 'arc', rate: 1.25 - 0.35 * loud, gain: loud ** 2 }
+    : { name: 'snap', rate: 1.2 - 0.4 * loud, gain: 0.3 + loud };
 
 /** A sheet of iron on a roof: loose at one edge, then off, and down; and stones on the tarp over the hole. */
 const ROOFING: Record<Extract<Interaction, { kind: 'roofing' }>['did'], Answer> = {
@@ -193,6 +202,7 @@ export function answer(
   }
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'roofing') return past ? [] : [ROOFING[tap.did]];
+  if (tap.kind === 'sparks') return [arcOf(tap.loud)];
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;
     return [
@@ -271,7 +281,7 @@ function handled({
 /** What happened without anyone's click, by what it carries as far as: nothing for the rest. */
 export function byItself(tap: Interaction): ShotName | undefined {
   if (tap.kind === 'signal') return tap.went === 'mended' ? 'flasher' : undefined;
-  if (tap.kind === 'sparks') return 'arc';
+  if (tap.kind === 'sparks') return arcOf(tap.loud).name;
   if (tap.kind === 'roofing') return ROOFING[tap.did].name;
   return tap.kind === 'outage' && tap.cause === 'storm' ? 'bang' : undefined;
 }

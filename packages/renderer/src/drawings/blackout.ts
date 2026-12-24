@@ -1,0 +1,39 @@
+/**
+ * The dark of a storm's power cut, over all that stands still (shaders/drawings/blackout.ts): whoever
+ * moves, and what they light, is drawn after it.
+ */
+import { setChangedUniforms, type GL } from '../gpu';
+import type { Programs } from '../gpu-context';
+import { optionalProgram } from '../optional-programs';
+import { blackoutFragment } from '../shaders/drawings/blackout';
+import { fullscreenVertex } from '../shaders/fullscreen';
+import { drawingUniforms, type Drawing } from './frame';
+import { nightAt } from './roofs';
+
+const link = (gl: GL, programs: Programs) =>
+  optionalProgram(gl, programs, 'ascii-blackout', fullscreenVertex, blackoutFragment);
+
+/** Dims the picks by their color alone: their alpha says which character each is. */
+export const drawBlackout: Drawing = (gl, programs, targets, frame) => {
+  if (frame.blackout === undefined) return;
+  // It is asked for with the storm, to be there with the first line that comes down.
+  const info = link(gl, programs);
+  // What the legend's focus holds has to stay plain to see.
+  if (!info || !frame.blackout || frame.focused) return;
+  gl.useProgram(info.program);
+  setChangedUniforms(
+    info,
+    {
+      ...drawingUniforms(targets, frame),
+      u_light: targets.lightTex,
+      u_night: nightAt(frame.daylight),
+    },
+    programs.fullUniforms,
+  );
+  gl.enable(gl.BLEND);
+  gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ZERO, gl.ONE);
+  gl.bindVertexArray(programs.emptyVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindVertexArray(null);
+  gl.disable(gl.BLEND);
+};

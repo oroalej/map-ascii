@@ -38,6 +38,8 @@ export type VisitorActs = {
   light?: LifeLight;
   /** Not theirs, but a storm's: a line is down, and somebody has to mend it (storm/). */
   repair?: RepairCall;
+  /** And the traffic lights that have no power for that. */
+  unlit?: readonly { seed: number; midBlock: boolean }[];
 };
 
 /** The main thread's end of a hold: it is sent with every step until the simulation is done with it. */

@@ -1,7 +1,7 @@
 import { localMetricProjection } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { LifeLine } from '../life/geometry';
-import type { FallenWire, Outage } from '../power/outage';
+import type { Burst, FallenWire, Outage } from '../power/outage';
 import type { StreetTile } from '../power/block';
 import { lngLatToTile } from '../raster/tile-space';
 import type { Pen } from '../touch/touches';
@@ -124,26 +124,30 @@ describe('at a frame', () => {
     return out;
   };
 
-  it('whips as it falls, lies still, and jerks when it spits', () => {
-    const line = (now: number, spat?: number) =>
-      marks(new Wire(), scene(now, { outage: outage(spat === undefined ? {} : { spat }) }))
+  const run: Burst = { count: 1, since: 6000, kind: 'run', at: [], lit: [], sway: 1.5 };
+
+  it('lies there at once and still, and lies elsewhere at once when it jerks', () => {
+    const line = (now: number, burst?: Burst) =>
+      marks(new Wire(), scene(now, { outage: outage(burst && { burst }) }))
         .filter(({ glyph }) => '-|/\\'.includes(glyph))
         .map(({ across, down }) => `${across} ${down}`)
         .join();
-    expect(line(200)).not.toBe(line(500));
-    expect(line(4000)).toBe(line(9000));
-    expect(line(9040, 9000)).not.toBe(line(9000));
+    expect(line(20)).toBe(line(500));
+    expect(line(500)).toBe(line(9000));
+    const jerked = { ...run, since: 9000, kind: 'strike' } as const;
+    expect(line(9000, jerked)).not.toBe(line(8980));
+    expect(line(9000, jerked)).toBe(line(12_000, jerked));
   });
 
-  it('lights up no place more than twice a second, as it falls or when it spits', () => {
+  it('lights up no place more than twice a second, as it falls or when a spark runs down it', () => {
     const sight = new Wire();
     const ups = new Map<string, number[]>();
     let before = new Set<string>();
     for (let now = 0; now < 10_000; now += 33) {
-      const spat = now >= 6000 ? { spat: 6000 } : {};
+      const burst = now >= 6000 ? { burst: run } : {};
       const all = new Map<string, boolean>();
       // The last one on a place is seen there. Whatever is white or blue shines, the wire itself does not.
-      for (const { glyph, across, down, color } of marks(sight, scene(now, { outage: outage(spat) }), 1)) // prettier-ignore
+      for (const { glyph, across, down, color } of marks(sight, scene(now, { outage: outage(burst) }), 1)) // prettier-ignore
         all.set(`${Math.round(across)} ${Math.round(down)}`, glyph !== ' ' && (color & 255) >= color >> 16); // prettier-ignore
       const lit = new Set([...all].flatMap(([place, shines]) => (shines ? [place] : [])));
       for (const place of lit)
@@ -153,8 +157,6 @@ describe('at a frame', () => {
     expect(ups.size).toBeGreaterThan(20);
     for (const [place, times] of ups)
       times.slice(2).forEach((at, i) => expect(at - times[i]!, place).toBeGreaterThan(1000));
-    // Its end stays where it is but for that, and only takes another shape.
-    expect(WIRE.flickers / 2).toBeLessThanOrEqual(2);
   });
 
   it('is all plain ASCII, and glows on the ground round its end only in the dark', () => {

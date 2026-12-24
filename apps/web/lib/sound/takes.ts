@@ -179,6 +179,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   march: 2,
   drums: 2,
   ...FESTIVE_TAKES,
+  // A line that is down.
+  snap: 4,
 };
 /** The words of a shout make no difference to that. */
 export const takesOf = (name: SoundName) => TAKES[name.split(':')[0] as SoundName] ?? 1;

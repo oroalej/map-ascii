@@ -653,12 +653,13 @@ For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 | --- | --- |
 | Flooded streets, full after two and a half minutes | `/naga?lat=13.62201&lng=123.18757&z=19.5` and `/naga?lat=13.61662&lng=123.19312&z=19` |
 | The same from farther out | `/naga?lat=13.62201&lng=123.18757&z=16.5` |
-| A line that comes down, at 22:00 | `/naga?lat=13.62635&lng=123.18330&z=19` |
+| A line that comes down and the neighborhood in the dark, at 22:00, after 30 to 60 seconds | `/naga?lat=13.62603&lng=123.18320&z=17` and `/naga?lat=13.6146&lng=123.1936&z=17` |
+| Its arcs, smoke and ⚡ sign, at 22:00 and at 12:00 | `/naga?lat=13.62603&lng=123.18320&z=19.2` |
 | A fallen branch | `/naga?lat=13.62603&lng=123.18208&z=19.5` |
 | The rescue boat, from the start; whirlpools and rafts of leaves | `/naga?lat=13.62201&lng=123.18757&z=19.5` |
 | A stalled car that is pushed, after 60 to 90 seconds | `/naga?lat=13.6146&lng=123.1936&z=19.5` |
 | Mud: wait for the water, then set the Wind to Calm | `/naga?lat=13.61662&lng=123.19312&z=19.5` |
 | The wire and the crew's light, at 22:00 | `/naga?lat=13.6146&lng=123.1936&z=19.2` |
-| Generators in a dark block, at 22:00 | `/naga?lat=13.62603&lng=123.18320&z=19.2` |
+| A generator at the mall in the dark, at 22:00, 25 to 45 seconds after the cut | `/naga?lat=13.6146&lng=123.1936&z=18` |
 | A sheet that tears off a roof, after 50 to 80 seconds, and the tarp | `/naga?lat=13.62603&lng=123.18208&z=19.5` |
 | Leaves in the gusts, and on the ground after two minutes | `/naga?lat=13.63155&lng=123.18407&z=19.5` |

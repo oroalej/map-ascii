@@ -3,7 +3,7 @@ import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atl
 import type { EmojiMood } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { castOf } from './bells';
-import { answer, landmarkSound, moodSound, type Answer } from './taps';
+import { answer, byItself, landmarkSound, moodSound, type Answer } from './taps';
 
 const at = { lng: 0, lat: 0 };
 const agent = (over: Partial<SoundingAgent>): SoundingAgent => ({ kind: 'person', ...at, ...over });
@@ -252,7 +252,17 @@ it('has a line come down with a bang, before the block goes dark', () => {
   expect(after).toEqual([...after].sort((a, b) => a - b));
   expect(new Set(after).size).toBe(3);
   expect(names(outage(false))).toEqual(['hum', 'cheer']);
-  expect(names(answer({ kind: 'sparks', ...at }))).toEqual(['arc']);
+});
+
+it('crackles at a line that is down, now loud and now hardly', () => {
+  const [weak, more, strong, most] = [0.1, 0.6, 0.7, 1].map(
+    (loud) => answer({ kind: 'sparks', loud, ...at })[0]!,
+  );
+  expect([weak, more, strong, most].map((heard) => heard!.name)).toEqual(['snap', 'snap', 'arc', 'arc']); // prettier-ignore
+  expect(weak!.gain).toBeLessThan(0.5 * more!.gain!);
+  expect(strong!.gain).toBeLessThan(0.6 * most!.gain!);
+  expect(byItself({ kind: 'sparks', loud: 0.2, ...at })).toBe('snap');
+  expect(byItself({ kind: 'sparks', loud: 0.9, ...at })).toBe('arc');
 });
 
 it('presses a traffic light: its relay follows, unless it is still clearing or breaks', () => {

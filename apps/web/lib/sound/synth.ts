@@ -73,6 +73,8 @@ const LOOPED = [
   'roller',
   'flock',
   'gabble',
+  // A line that is down.
+  'buzz',
 ] as const;
 const SINGLE = [
   'bell',
@@ -202,6 +204,8 @@ const SINGLE = [
   'sickle',
   'quacks',
   'sweep',
+  // A line that is down.
+  'snap',
 ] as const;
 
 export type LoopName = (typeof LOOPED)[number] | FestiveLoop;

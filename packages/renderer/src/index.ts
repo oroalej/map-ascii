@@ -8,6 +8,7 @@ import {
   UTILITY_ZOOM,
   SEASON_ZOOM,
   EMOJI_ZOOM,
+  SIGN_ZOOM,
   SPEECH_ZOOM,
   shopHours,
   shopOpen,
@@ -930,9 +931,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
    * motion, and none over a story: one of a typhoon has its own (scenes/lightning.ts), and two at
    * once could flash more often than is safe.
    */
-  const lightning = () =>
+  const lightning = (ahead = 0) =>
     storming() && !reducedMotion && !playbill.story
-      ? strikeAt(now().getTime(), sky.seed)
+      ? strikeAt(now().getTime() + ahead, sky.seed)
       : undefined;
   /** How bright it was in the last frame, and the last strike that lit the map in the visitor's sight. */
   let flash = 0;
@@ -1700,7 +1701,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let outageCrowd: OutageCrowd | undefined;
   const inOutage = (agents: VisibleAgent[], now: number): VisibleAgent[] => {
     const outage = currentOutage();
-    if (touch && outage && outageCrowd?.id !== outage.id)
+    // From farther out nobody on foot is drawn.
+    if (!touch || camera.zoom < touch.TOUCH_ZOOM) {
+      if (outageCrowd?.id !== outage?.id) outageCrowd = undefined;
+      else if (outageCrowd) outageCrowd.lights = false;
+      return agents;
+    }
+    if (outage && outageCrowd?.id !== outage.id)
       outageCrowd = new touch.OutageCrowd(outage, feelAt, (bubble) => touches!.add([bubble], now));
     const scene = {
       now,
@@ -1974,6 +1981,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const stepDelta = lifePause.delta;
       const flood = flooding();
       const repair = cuts?.call;
+      const unlit = power?.unlit(fixtures);
       const prevailing = prevailingWind(life.wind, options.climate, cityMonth);
       const { year, dayOfYear } = cropCalendar;
       const pointed = lifeHover.pointerPoint ?? leash;
@@ -2043,12 +2051,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             ...(breeze && { gust: breeze }),
             ...(tapBatch && { taps: tapBatch }),
             ...(tapPointer.revision !== acceptedPointerRevision ? { tapPointer } : {}),
-            ...((held || showers.length > 0 || light || repair) && {
+            ...((held || showers.length > 0 || light || repair || unlit?.length) && {
               acts: {
                 ...(held && { hold: held }),
                 ...(showers.length > 0 && { showers }),
                 ...(light && { light }),
                 ...(repair && { repair }),
+                ...(unlit?.length && { unlit }),
               },
             }),
           },
@@ -2325,11 +2334,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const point = [Math.round(x), Math.round(y - up * asciiBox(camera.zoom, 1)[1])] as const;
       next.push({ ...cue, point: [...point] });
     };
-    if (emojiEnabled && !inPast() && camera.zoom >= EMOJI_ZOOM && drawnCamera) {
+    const near = camera.zoom >= EMOJI_ZOOM;
+    if (emojiEnabled && !inPast() && camera.zoom >= SIGN_ZOOM && drawnCamera) {
       for (const { id, at, age, bubble } of touching)
-        if (bubble && age >= bubble.from && age < bubble.to)
+        if (bubble && age >= bubble.from && age < bubble.to && (near || bubble.sign))
           add({ id: `touch/${id}`, subject: 'person', mood: bubble.mood }, at, bubble.up);
-      if (along) add(along.emoji!, [along.lng, along.lat]);
+      if (along && near) add(along.emoji!, [along.lng, along.lat]);
     }
     const same = (a: EmojiInView, b: EmojiInView | undefined) =>
       a.id === b?.id && a.mood === b.mood && a.point.join() === b.point.join();
@@ -3384,13 +3394,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           streets: streetsAround,
           stir: (touch) => touches!.add([touch], performance.now()),
           report: reportOutage,
-          crackled: ([lng, lat]) => emit('interact', { kind: 'sparks', lng, lat }),
+          crackled: ([lng, lat], loud) => emit('interact', { kind: 'sparks', loud, lng, lat }),
         });
         sights = new storm.Sights([
           new storm.Whirls(),
           new storm.Rafts(),
           new storm.Wire(),
           new storm.Generators(),
+          new storm.Sparks(),
           new storm.CrewLight(),
           ...storm.windSights(sky.seed, (did, [lng, lat]) => {
             emit('interact', { kind: 'roofing', did, lng, lat });
@@ -3427,10 +3438,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       camera,
       bounds: viewBounds(),
       lively: lifeActive() && here,
-      open: handsOn() && here,
+      open: lifeRunning() && !flight && here,
       storm: storming(),
       shower,
       moment: now().getTime() / 1000,
+      // A strike that comes within 2.2 s, or came up to 1.1 s ago.
+      bright: (lightning(2200)?.since ?? 9) < 3.3,
       receipt: lifeView()?.repair,
     });
     if (changed) drawDirty = true;
@@ -3978,7 +3991,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       stepSights(now, drying, wind);
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
       const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
-      flash = strike ? glowOf(strike, daylight, camera.zoom) : 0;
+      const seen = strike && now - 1000 * strike.since >= (cuts?.calm ?? 0);
+      flash = seen ? glowOf(strike, daylight, camera.zoom) : 0;
       if (flash > 0) struck = strike!.id;
       if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
@@ -4345,6 +4359,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             },
             cut: !!currentOutage(),
             decked: festive?.decks,
+            blackout: currentOutage()?.fault ? true : stormy || shower ? false : undefined,
             theme: themeRes,
             lighting,
             weather,
@@ -4510,6 +4525,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             agents: lifeAgents,
             holds: handsOn(),
             folklore: folkloreQuads,
+            thing: (point) => sights?.labelAt(groundAt(point), characterMeters(camera)),
             labelsCover: (point) =>
               labelsCoverPoint(targets!, point, dpr, {
                 shiftX: labelGrid.shiftX,
@@ -4608,8 +4624,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (!watched) {
       dropHold();
       clearLifePointer();
-      // The map stands still from here on, and must not stay as lightning lit it.
-      if (flash > 0) drawDirty = true;
+      // The map stands still from here on, and must not stay as lightning or a broken line lit it.
+      if (flash > 0 || power?.outage?.fault) drawDirty = true;
+      power?.douse();
       // Nor does its thunder wait for whoever comes back.
       struck = undefined;
     }

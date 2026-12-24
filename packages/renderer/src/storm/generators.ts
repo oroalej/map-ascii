@@ -1,7 +1,8 @@
 /**
- * Generators in a storm's power cut: which buildings of the dark block have one (a hospital always),
- * and how it looks from above, a small box that shivers beside the wall, with its exhaust drifting
- * off in the wind. Its light is for power/generators.ts. Illustrative, not a record of who has one.
+ * Generators in a storm's power cut: which buildings of the dark neighborhood have one (a hospital
+ * always, no home ever), and how it looks from above, a small box that shivers beside the wall, with
+ * its exhaust drifting off in the wind. Its light is for power/generators.ts. Illustrative, not a
+ * record of who has one.
  */
 import { localMetricProjection } from '@atlas/shared';
 import { project } from '../camera';
@@ -11,6 +12,7 @@ import { placeSeed, SHOP_STRIDE } from '../life/lights';
 import { boundsOf } from '../life/occupancy';
 import { sample } from '../life/random';
 import type { LifeTile } from '../life/simulate';
+import { AREA } from '../power/area';
 import { lights, runs, type Generator } from '../power/generators';
 import { orderAt, type Outage } from '../power/outage';
 import {
@@ -26,17 +28,17 @@ import type { Sight, SightScene } from './sights';
 import { inView, nearestOn, roundIt, stretches } from './street';
 
 export const GENERATORS = {
-  /** One building in so many has one, of those that are large, m², or public; but never more than this share of all in the block. */
-  among: 6,
-  large: 120,
-  most: 0.25,
-  /** How far from the lamp any of the block may be, m. */
-  reach: 180,
-  /** The smallest building that counts as one, m². */
-  least: 25,
-  /** When they start, s after the cut, and how long after the one before: a place between two of them would flash too often while both falter. */
-  starts: [6, 15],
+  /** Besides the hospitals it is shops and schools at least so large, m², but only up to so many in all. */
+  large: 300,
+  most: 3,
+  /** How far from the lamp any of the dark may be, m, and by how much, m, one that is farther off has to be luckier. */
+  reach: AREA.reach,
+  farther: 200,
+  /** When they start, s after the cut, so that all is dark at first; and how long after the one before: a place between two of them would flash too often while both falter. */
+  starts: [25, 45],
   apart: 2.1,
+  /** While lightning is near none starts sooner than so long from now, ms, for the same reason. */
+  waits: 500,
   /** How far from the wall it stands, m: from one whose front the map shows a bit more; how much room it needs there, and how far from the middle of a street it is. */
   off: [1.5, 3],
   room: 1.1,
@@ -66,14 +68,13 @@ type Building = {
   /** In meters east and south of the lamp. */
   outline: TilePoint[][];
   middle: TilePoint;
-  area: number;
   hospital: boolean;
-  public: boolean;
 };
 
-type Solid = { outline: TilePoint[][]; bounds: readonly number[] };
+/** All that is built there, or lies in the way as water does. */
+type Solid = { outline: TilePoint[][]; bounds: readonly number[]; built: boolean };
 
-/** The buildings with their middle in the block, all that is solid round it, and the streets. */
+/** The buildings with their middle in the dark that may have one, all that is solid there, and the streets. */
 function townOf({ lamp, block }: Outage, tiles: readonly Pick<LifeTile, 'tile' | 'life'>[]) {
   const { from } = localMetricProjection(lamp);
   const solid: Solid[] = [];
@@ -102,22 +103,19 @@ function townOf({ lamp, block }: Outage, tiles: readonly Pick<LifeTile, 'tile' |
       const bounds = boundsOf(outline[0]!);
       if (bounds[0] > reach || bounds[1] > reach || bounds[2] < -reach || bounds[3] < -reach)
         continue;
-      solid.push({ outline, bounds });
-      const area = Math.abs(signedArea(outline[0]!)) / 2;
-      if (water || seating || area < GENERATORS.least) continue;
+      const built = !water && !seating;
+      solid.push({ outline, bounds, built });
+      if (!built) continue;
+      const holds = (p: TilePoint) => insidePolygon(rings, p);
+      const hospital = !!life.hospitals?.some(holds);
+      const large = Math.abs(signedArea(outline[0]!)) / 2 >= GENERATORS.large;
+      if (!hospital && !(large && busy.some(holds))) continue;
       // One that lies in two tiles is in both, and counts where its middle is; but of a large one each
       // has only a part, with a middle of its own (`partsOf`).
       const middle = ringCentroid(ring);
       const here = middle.x >= 0 && middle.x < EXTENT && middle.y >= 0 && middle.y < EXTENT;
       if (!here || !inBlock(local(middle))) continue;
-      const holds = (p: TilePoint) => insidePolygon(rings, p);
-      buildings.push({
-        outline,
-        middle: placeOn(outline),
-        area,
-        hospital: !!life.hospitals?.some(holds),
-        public: busy.some(holds),
-      });
+      buildings.push({ outline, middle: placeOn(outline), hospital });
     }
   }
   const streets = stretches(lamp, reach, tiles);
@@ -128,7 +126,7 @@ function townOf({ lamp, block }: Outage, tiles: readonly Pick<LifeTile, 'tile' |
         p.x >= west! && p.x <= east! && p.y >= north! && p.y <= south! && insidePolygon(outline, p),
     ) &&
     streets.every((stretch) => nearestOn(stretch, [p.x, p.y]).away >= GENERATORS.street);
-  return { buildings, clear, from };
+  return { buildings, solid, clear, from };
 }
 
 /** Where it stands: beside the longest wall with room before it, rather one to the north or west, as the map shows the fronts of the others. */
@@ -187,47 +185,59 @@ function glowOf(ring: readonly TilePoint[]): TilePoint[] {
   return out;
 }
 
-/** A building with what else of `all` is a part of it: from the next tile, or the same one twice. */
-const partsOf = (building: Building, all: readonly Building[]) =>
-  all.filter(
-    (other) =>
-      other === building ||
-      insidePolygon(other.outline, building.middle) ||
-      insidePolygon(building.outline, other.middle),
-  );
+/** The middle of each wall, and a bit further in. */
+function* justInside(ring: readonly TilePoint[]) {
+  const side = Math.sign(signedArea(ring));
+  for (const [i, a] of ring.entries()) {
+    const b = ring[(i + 1) % ring.length]!;
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const off = side / 2 / (Math.hypot(dx, dy) || 1);
+    yield { x: (a.x + b.x) / 2 - dy * off, y: (a.y + b.y) / 2 + dx * off };
+  }
+}
+/** The outlines of a building with what else is a part of it: from the next tile, where a large one goes on, or the same one twice. */
+function partsOf({ outline }: Building, all: readonly Solid[]) {
+  const parts = [outline];
+  for (const part of parts) {
+    const [west, north, east, south] = boundsOf(part[0]!);
+    for (const { outline: other, bounds, built } of all) {
+      const [left, top, right, bottom] = bounds as [number, number, number, number];
+      if (!built || left > east || right < west || top > south || bottom < north) continue;
+      if (parts.includes(other)) continue;
+      const holds = ([of, to]: readonly TilePoint[][][]) =>
+        [...justInside(to![0]!)].some((p) => insidePolygon(of!, p));
+      if (holds([part, other]) || holds([other, part])) parts.push(other);
+    }
+  }
+  return parts;
+}
 
-/** The buildings of a dark block that make their own light, the first to start first. */
+/** The buildings that make their own light in the dark, the first to start first. */
 export function generatorsIn(
   outage: Outage,
   tiles: readonly Pick<LifeTile, 'tile' | 'life'>[],
 ): Generator[] {
-  const { among, large, most, starts, apart } = GENERATORS;
-  const { buildings, clear, from } = townOf(outage, tiles);
+  const { farther, most, starts, apart } = GENERATORS;
+  const { buildings, solid, clear, from } = townOf(outage, tiles);
   const dice = (seed: number, tag: number) => sample(seed, outage.id, tag);
   const able = buildings
-    .filter((building) => building.hospital || building.public || building.area >= large)
     .map((building) => {
       const { middle, hospital } = building;
       const seed = placeSeed(middle.x, middle.y);
-      // Public ones first, and those near the middle of the dark, which are in view.
-      const rank = hospital ? -Infinity : dice(seed, 51) + (building.public ? 0 : 0.35) + Math.hypot(middle.x, middle.y) / 60; // prettier-ignore
+      // Rather those near the middle of the dark, which are in view.
+      const rank = hospital ? -Infinity : dice(seed, 51) + Math.hypot(middle.x, middle.y) / farther;
       return { building, seed, rank };
     })
     .sort((a, b) => a.rank - b.rank);
-  const hospitals = able.filter(({ building }) => building.hospital).length;
-  const wanted = Math.min(
-    hospitals + Math.max(2, Math.round((able.length - hospitals) / among)),
-    Math.max(1, hospitals, Math.floor(buildings.length * most)),
-  );
   const found: Generator[] = [];
-  const taken = new Set<Building>();
+  const taken = new Set<TilePoint[][]>();
   for (const { building, seed } of able) {
-    if (found.length === wanted) break;
-    const stand = !taken.has(building) && standOf(building, clear);
+    if (found.length >= most && !building.hospital) break;
+    const stand = !taken.has(building.outline) && standOf(building, clear);
     if (!stand) continue;
-    const whole = partsOf(building, buildings);
+    const whole = partsOf(building, solid);
     for (const part of whole) taken.add(part);
-    const parts = whole.map(({ outline }) =>
+    const parts = whole.map((outline) =>
       outline.map((ring) =>
         ring.map(({ x, y }) => {
           const [px, py] = project(...from([x, -y]), 0);
@@ -242,15 +252,16 @@ export function generatorsIn(
       at: from([stand.at.x, -stand.at.y]),
       out: [stand.out.x, stand.out.y],
       middle: from([x, -y]),
-      glow: whole.flatMap(({ outline }) => {
-        const others = whole.filter((other) => other.outline !== outline);
+      glow: whole.flatMap((outline) => {
+        const others = whole.filter((other) => other !== outline);
         // None where one part goes over into the other.
         return glowOf(outline[0]!)
-          .filter((p) => !others.some((other) => insidePolygon(other.outline, p)))
+          .filter((p) => !others.some((other) => insidePolygon(other, p)))
           .map((p) => from([p.x, -p.y]));
       }),
       parts,
       box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+      order: orderAt(outage.block, from([x, -y])),
       starts: 0,
       seed,
     });
@@ -317,6 +328,13 @@ const smoke =
       mark(PUFFS[Math.floor(age * PUFFS.length)]!, east / wide, south / tall, color);
     }
   };
+
+/** Those that haven't started yet wait for lightning to pass, each as long after the one before as ever. */
+export function holdBack({ generators = [], since }: Outage, now: number) {
+  const waiting = generators.filter(({ starts }) => now < since + starts);
+  const late = now + GENERATORS.waits - since - Math.min(...waiting.map(({ starts }) => starts));
+  if (late > 0) for (const generator of waiting) generator.starts += late;
+}
 
 export class Generators implements Sight {
   step({ now, camera, bounds, wind, outage }: SightScene): readonly LiveTouch[] {

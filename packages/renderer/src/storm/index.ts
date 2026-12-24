@@ -4,6 +4,7 @@ export { Cuts } from './cuts';
 export { Generators } from './generators';
 export { Rafts } from './rafts';
 export { Sights } from './sights';
+export { Sparks } from './sparks';
 export { Waters } from './waters';
 export { Whirls } from './whirls';
 export { Wire } from './wire';
