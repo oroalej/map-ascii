@@ -1555,8 +1555,8 @@ function layOut(
         course = undefined;
         birdLook(
           { kind: 'bird', lng, lat, flap, drawSeed, bird: RIDER },
-          middle[0]! - fx * back,
-          middle[1]! - fy * back,
+          middle[0] - fx * back,
+          middle[1] - fy * back,
         );
         riding = false;
       }
