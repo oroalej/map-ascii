@@ -100,8 +100,10 @@ import {
   LIFE_TILE_MIN_ZOOM,
 } from '../life/config';
 import { habitatOf } from '../life/birds';
-import { ROAD_RIBBON_ZOOM, RoadShape, type RoadMesh } from './road-records';
+import { ROAD_RIBBON_ZOOM, RoadRank, RoadShape, type RoadMesh } from './road-records';
 import { RoadBuilder, roadRank } from './roads';
+import { lotAisles } from './lot-aisles';
+import { markMallLots } from './lot-malls';
 import {
   bendRoads,
   buildingsNear,
@@ -1017,6 +1019,8 @@ export function buildTileGeometry(
   harvest = false,
   /** Whether the city's rivers fall and rise (`climate.rivers`): without it they are any water. */
   risingRivers = false,
+  /** Whether cars come and go at the city's parking lots (`life.parking`): what they need to know. */
+  parking = false,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1048,6 +1052,7 @@ export function buildTileGeometry(
   const labels: TileLabel[] = [];
   const life = new LifeBuilder();
   life.peddlerStreet();
+  if (parking) life.serviceStreet();
   // Append new walking lines after the original lines to retain their stable indices/seeds.
   const walkingLines: { points: TilePoint[]; width: number; id: number }[] = [];
   const inTileAt = (p: TilePoint) => p.x >= 0 && p.x < EXTENT && p.y >= 0 && p.y < EXTENT;
@@ -1079,6 +1084,10 @@ export function buildTileGeometry(
         ];
       }),
   );
+  if (parking && finest && unitMeters) {
+    const all = [...read.values()].flat();
+    for (const own of read.values()) own.push(...lotAisles(own, all, unitMeters));
+  }
   const features = [...read.values()].flat();
   const buildings = unitMeters ? buildingsNear(standing(features), unitMeters) : undefined;
   const streets = buildings && tileRoads(features, buildings, unitMeters!);
@@ -1669,6 +1678,8 @@ export function buildTileGeometry(
             !vendorRestricted
           )
             life.peddlerStreet(hashString(featureId));
+          if (parking && roadRank(className, kind) === RoadRank.service)
+            life.serviceStreet(hashString(featureId));
           const half = (width || DEFAULT_ROAD_WIDTH_M) / 2;
           for (const line of road?.rounded ?? [])
             for (const quad of sideBand(line, [half / unitMeters, -half / unitMeters]))
@@ -1808,6 +1819,8 @@ export function buildTileGeometry(
             else if (solid || standingWater || feature.properties.detail_blocked)
               life.area('blocked', polygon, standingWater, undefined, className === 'seating');
             else if (className === 'trees') life.area('parking-exclusion', polygon);
+            else if (parking && (className === 'planting' || className === 'shrubs'))
+              life.bed(polygon);
           }
           const river =
             className === 'water_area' && riverAreas.some(([outer]) => outer === polygon[0]);
@@ -2094,6 +2107,8 @@ export function buildTileGeometry(
       ? riverBanks(rivers, riverLines, tile, unitMeters)
       : [];
   const river = packBanks(banks);
+  const lived = life.finish();
+  if (parking && unitMeters) markMallLots(lived.areas, features, unitMeters);
   return {
     ...own,
     ...(marks ? { marks } : {}),
@@ -2110,7 +2125,7 @@ export function buildTileGeometry(
     region: finish(regional),
     labels,
     life: {
-      ...life.finish(),
+      ...lived,
       ...(river ? { banks: river } : {}),
       ...(seasonal ? { seasonalPayload: seasonal } : {}),
     },

@@ -207,6 +207,7 @@ it.each([false, true])(
         folklore,
         !folklore,
         folklore,
+        !folklore,
       );
       expect(post).toHaveBeenCalledWith({
         type: 'init',
@@ -216,6 +217,7 @@ it.each([false, true])(
         ...(folklore && { folklore }),
         ...(!folklore && { harvest: true }),
         ...(folklore && { roosters: true }),
+        ...(!folklore && { parking: true }),
       });
       source.setFireworksActive(true);
       expect(post).toHaveBeenLastCalledWith({ type: 'fireworks', active: true });

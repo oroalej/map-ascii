@@ -40,9 +40,10 @@ if (process.argv.includes('--interleaved'))
   throw new Error('--interleaved requires --baseline or --control');
 const pack = JSON.parse(
   await readFile(resolve(root, `packages/content/cities/${city}/city.json`), 'utf8'),
-) as { life?: { folklore?: unknown }; climate?: { rivers?: unknown } };
+) as { life?: { folklore?: unknown; parking?: unknown }; climate?: { rivers?: unknown } };
 const folklore = !!pack.life?.folklore;
 const rivers = !!pack.climate?.rivers;
+const parking = !!pack.life?.parking;
 const rounds = Number(arg('rounds', '5'));
 if (!Number.isInteger(rounds) || rounds < 1) throw new Error('Invalid round count');
 const sourceHash = await currentSourceHash(root);
@@ -108,6 +109,7 @@ try {
             folklore,
             false,
             rivers,
+            parking,
           );
           build.push(performance.now() - buildStart);
         }

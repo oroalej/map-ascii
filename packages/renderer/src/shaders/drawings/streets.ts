@@ -23,6 +23,7 @@ import { DROPS, LEAPS, RINGS, ringGlsl } from '../../life/rings';
 import { BED_RISE_M, BROOK_GRAVEL, RiverPart, siltGlsl } from '../../life/river-look';
 import { skyNoiseGlsl } from '../../life/sky';
 import { DRIES, strawGlsl } from '../../life/year';
+import { BAY } from '../../raster/lot-bays';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
@@ -517,8 +518,6 @@ export const Moves = { none: 0, flies: 1, runs: 2, glows: 3, counts: 4 } as cons
 export const NEAR = FITS.standing;
 /** From a track's middle to its rails, m. */
 const GAUGE = 0.53;
-/** A parking bay's width and depth, m. */
-const BAY = [2.6, 4.8] as const;
 
 /** Of a strip of palay (life/palay.ts), m: half its width, and how far from its middle anything of it is. */
 const PALAY = { half: PALAY_STRIP.width / 2, reach: 3 } as const;
@@ -706,7 +705,8 @@ void main() {
     if (shape == ${Mark.palay}) wide = ${float(PALAY.reach)} * u_perMeter;
     if (shape == ${RoadShape.rail}) wide = ${float(GAUGE)} * u_perMeter + past;
     wide += past;
-    if (shape == ${RoadShape.carriageway}) past = wide += ${float(BAY[1])} * u_perMeter;
+    // Bays lie beside service streets, and a row may start behind the edge of one.
+    if (shape == ${RoadShape.carriageway}) past = wide += (((code >> ${ROAD_CODE.rank}) & 3) == ${RoadRank.service} ? ${float(BAY.depth + BAY.beside)} : ${float(BAY.depth)}) * u_perMeter;
     vec2 p = a + dir * mix(-past, span + past, q.x) + vec2(-dir.y, dir.x) * mix(-wide, wide, q.y);
     to = (p + u_offset) / u_box;
   }
@@ -741,6 +741,12 @@ vec3 inked = vec3(0.0);
 void mark(int glyph, vec3 ink) {
   drawn = glyph;
   inked = glyph == ' ' ? vec3(0.0) : ink;
+}
+// Whether a row of bays reaches this far past a kerb, m: where the lot starts behind that, so does the row.
+bool bayed(vec2 at, vec2 up, float past) {
+  if (past < ${float(BAY.depth)}) return true;
+  return past < ${float(BAY.depth + BAY.beside)} && madeAt(at + up * (${float(BAY.beside)} - past) * u_perMeter) == ${Ground.parking} &&
+    madeAt(at + up * (max(past - ${float(BAY.depth)}, 0.5) - past) * u_perMeter) != ${Ground.parking};
 }
 void draw(vec2 mid) {
   int shape = v_code.x;
@@ -777,7 +783,7 @@ void draw(vec2 mid) {
   bool street = shape == ${RoadShape.carriageway}, solid = painting == ${RoadLine.solid}, bars = shape == ${RoadShape.crosswalk};
   // The other line of a shape: of its bays or its lanes, its bars, its rails, or across it. Rails
   // are whole steps apart, so a tie always has the same room between them.
-  float bay = ${float(BAY[0])} * u_perMeter, pitch = max(u_perMeter, (steep ? 2.0 : 1.0) * pace);
+  float bay = ${float(BAY.width)} * u_perMeter, pitch = max(u_perMeter, (steep ? 2.0 : 1.0) * pace);
   float lane = painting == ${RoadLine.lanes} ? wide / 3.0 : solid ? wide * 0.5 : 0.0;
   float gauge = pace * max(floor(${float(GAUGE)} * u_perMeter / pace + 0.5), 1.0);
   bool beside = shape == ${RoadShape.rail} || (street && side <= wide);
@@ -801,7 +807,8 @@ void draw(vec2 mid) {
       // Ground nothing is mapped on, right by a street, is its sidewalk.
       if (rank > 0 && made == ${Ground.earth} && meters < ${float(BAND)} && side < wide + max(${float(WALK)} * u_perMeter, 1.75 * pace))
         mark(':', quiet(vec3(0.7, 0.63, 0.52), 4.0));
-      else if (rank == 0 && made == ${Ground.parking} && along && bay > 3.5 * next && side < wide + ${float(BAY[1])} * u_perMeter)
+      // From where there is room for a car between two lines: a row is taller than a column is wide.
+      else if (rank == 0 && made == ${Ground.parking} && along && bay > (steep ? 2.8 : 3.5) * next && bayed(mid, up, (side - wide) / u_perMeter))
         mark(other, paint * 0.6);
       else discard;
       return;
