@@ -129,7 +129,7 @@ const stonesOf = (house: Pick<House, 'edge'>) => {
  * if they are there: how far with it, 0-1, and how long after they came and before they go, s.
  */
 export function workOf(house: Pick<House, 'edge'>, on: number) {
-  const { ready } = LOOSE;
+  const { ready, stone } = LOOSE;
   let left = on,
     all = 0;
   let doing: { stage: Stage; share: number; near: number } | undefined;
@@ -137,7 +137,8 @@ export function workOf(house: Pick<House, 'edge'>, on: number) {
   for (const [stage, seconds] of stagesOf(house)) {
     all += seconds;
     if (!doing && left >= 0 && left < seconds) doing = { stage, share: left / seconds, near: 0 };
-    if (stage === 'weighs' && left >= 0) unrolled = ready;
+    // They lay it down as they have carried it, and roll out as much as the stones need.
+    if (stage === 'weighs' && left >= 0) unrolled = ready * Math.min(1, (left + 0.05) / stone);
     if (stage === 'unrolls' && left >= 0)
       unrolled = ready + (1 - ready) * Math.min(1, left / seconds);
     left -= seconds;
@@ -327,7 +328,7 @@ export class Roofs implements Sight {
   /** What there is to see on the roof: the hole, and who unrolls a tarp over it. */
   private roof(flight: Flight, scene: SightScene): LiveTouch[] {
     const { time } = scene;
-    const { at, way, edge, climbs } = flight;
+    const { at, way, edge, climbs, since } = flight;
     const { unrolled, stones, doing } = workOf(flight, time - climbs);
     const paints = fadedAll(SHEET_PAINTS.tarp, fading(climbs + LOOSE.stays - time));
     const out = [
@@ -337,7 +338,9 @@ export class Roofs implements Sight {
         const tarp = Math.ceil(unrolled * cols);
         const hole = { key: `hole/${cols}/${rows}`, art: () => holeArt(size) };
         const key = `tarp/${cols}/${rows}/${way}/${tarp}/${stones}`;
-        if (tarp < cols) art(hole, 0, -0.5, SHEET_PAINTS.hole);
+        // There is none, nor its dark rim, as long as the sheet has not lifted once.
+        const open = time - since >= LOOSE.loose;
+        if (open && tarp < cols) art(hole, 0, -0.5, SHEET_PAINTS.hole);
         if (tarp) art({ key, art: () => tarpArt(size, way, tarp, stones), bare: true }, 0, 0, paints); // prettier-ignore
       }),
     ];
@@ -354,8 +357,12 @@ export class Roofs implements Sight {
         // They walk over the battens to the far side, come back right before the roll, and go.
         const eave = edge / wide + 0.5,
           before = (out: number) => Math.min(eave, (out - 0.5) * cols + 2.5);
-        const [first, last] = [before(LOOSE.ready), before(1)];
-        const [from, to] = { comes: [eave, first], weighs: [first, first], unrolls: [first, last], holds: [last, last], goes: [last, eave] }[stage] as [number, number]; // prettier-ignore
+        const by =
+          stage === 'comes'
+            ? between([eave, before(0)], share)
+            : stage === 'goes'
+              ? between([before(1), eave], share)
+              : before(unrolled);
         // One stone on the upper corner, and one on the lower.
         const stones = stage === 'weighs' || stage === 'holds';
         const down = stones ? -0.35 * (rows - 1) * Math.sin(2 * Math.PI * share) : 0;
@@ -367,7 +374,9 @@ export class Roofs implements Sight {
         const figure = sizesOf(hauls ? 'haul' : 'adult');
         const drawing = (figure[size] ?? figure.at(-1)!)[step]!;
         const key = `mender/${size}/${+hauls}/${step}/${+left}`;
-        art({ key, art: () => (left ? flipped(drawing) : drawing), bare: true }, way * between([from, to], share), down, fadedAll(MENDER, dim)); // prettier-ignore
+        // The roll is before them until it lies at the far edge.
+        if (stage === 'comes') art({ key: `tarp/${cols}/${rows}/${way}/1/0`, art: () => tarpArt([wide, tall], way, 1, 0), bare: true }, way * (by - before(0)), 0, fadedAll(SHEET_PAINTS.tarp, dim)); // prettier-ignore
+        art({ key, art: () => (left ? flipped(drawing) : drawing), bare: true }, way * by, down, fadedAll(MENDER, dim)); // prettier-ignore
       }),
     );
     return out;
@@ -392,7 +401,9 @@ export class Roofs implements Sight {
           const middle = Math.max(0, seen - 1) / 2;
           const down = -whole / 2 + (up && seen ? -1 - middle : middle);
           const key = `flap/${cols}/${whole}/${seen}/${+up}`;
-          art({ key, art: () => flapArt(size, seen, up) }, 0, down, paints);
+          // Its rim of dark shows from where it first lifts: until then it lies among the others.
+          const bare = age < LOOSE.loose;
+          art({ key, art: () => flapArt(size, seen, up), bare }, 0, down, paints);
         }),
       ];
     }

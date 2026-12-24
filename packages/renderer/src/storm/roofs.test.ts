@@ -6,6 +6,7 @@ import type { LiveTouch, Paints } from '../touch/touches';
 import { type Lie, metersOf, placeOf } from './below';
 import { PLACES } from './roof-places';
 import { LOOSE, Roofs, workOf } from './roofs';
+import { SHEET_PAINTS } from './sheet';
 import type { SightScene } from './sights';
 
 const anchor = skyAnchor([123, 13, 123.2, 13.2]);
@@ -116,6 +117,10 @@ it('never gets brighter more than twice in a second', () => {
 });
 
 it('leaves a hole, over which somebody unrolls a tarp with a stone on each corner', () => {
+  // There is none until the sheet has lifted once.
+  let first = step();
+  while (!first.length) first = step();
+  expect(glyphs([first[0]!])).toBe('');
   run(120, () => sounds().includes('lands'));
   const [hole] = step();
   expect(glyphs([hole!])).toMatch(/^[+-]+$/);
@@ -180,4 +185,29 @@ it('has whoever mends it come over the roof, unroll, set the stones and go', () 
     if (unrolled > LOOSE.ready) expect(stones).toBeGreaterThanOrEqual(2);
     if (stones > 2) expect(unrolled).toBe(1);
   }
+});
+
+it('has the roll come in their hands, and lie where they put it down', () => {
+  run(120, () => sounds().includes('lands'));
+  /** Where the blue of the tarp is: its first and last column, in characters. */
+  const blueOf = (shown: readonly LiveTouch[]) => {
+    const blue = marksAt(shown, 0).flatMap(({ color, across }) =>
+      SHEET_PAINTS.tarp.slice(0, 2).includes(color as never) ? [across] : [],
+    );
+    return blue.length ? [Math.min(...blue), Math.max(...blue)] : undefined;
+  };
+  const seen: number[][] = [];
+  run(30, () => {
+    const now = blueOf(step()),
+      was = seen.at(-1);
+    // It never is in another place at once.
+    if (now && was) for (const k of [0, 1]) expect(Math.abs(now[k]! - was[k]!)).toBeLessThan(1.2);
+    if (now) seen.push(now);
+    return false;
+  });
+  // It is one column, from the eave to the far side of the hole.
+  const [first] = seen;
+  expect(first![0]).toBe(first![1]);
+  const laid = seen.find(([a, b]) => a !== b)!;
+  expect(Math.abs(laid[0]! - first![0]!)).toBeGreaterThan(2);
 });
