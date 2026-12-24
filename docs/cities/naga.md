@@ -630,7 +630,7 @@ With `share` 0.25 there are 11 or 12 construction sites at a time on the 17.6 km
 
 ## Storms
 
-What a storm does to the streets (SPEC §4 "Storms") is illustrative, except for where the low ground is ("Floods", above). Small vehicles stay out from 33 cm on, half a tire, as on the flood gauge of the Metropolitan Manila Development Authority (MMDA): 13 to 19 inches are "not passable to light vehicles" ([Interaksyon, September 4, 2024](https://interaksyon.philstar.com/trends-spotlights/2024/09/04/282826/mmda-flood-gauge-system-travelers-motorists/)). No gauge of Naga's own was found. CASURECO II supplies the city's power, but the repair truck and its crew stand for nobody in particular, and the city's plans name crews of its own to clear roads where the map has neighbors do it.
+What a storm does to the streets (SPEC §4 "Storms") is illustrative, except for where the low ground is ("Floods", above). Small vehicles stay out from 33 cm on, half a tire, as on the flood gauge of the Metropolitan Manila Development Authority (MMDA): 13 to 19 inches are "not passable to light vehicles" ([Interaksyon, September 4, 2024](https://interaksyon.philstar.com/trends-spotlights/2024/09/04/282826/mmda-flood-gauge-system-travelers-motorists/)). No gauge of Naga's own was found. CASURECO II supplies the city's power, but the repair truck and its crew stand for nobody in particular, and the city's plans name crews of its own to clear roads where the map has neighbors do it. The rescue boat and its crew stand for nobody in particular either, and which car stalls, which building has a generator and which roof loses a sheet is chance and says nothing about any of them.
 
 For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 
@@ -640,3 +640,10 @@ For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 | The same from farther out | `/naga?lat=13.62201&lng=123.18757&z=16.5` |
 | A line that comes down, at 22:00 | `/naga?lat=13.62635&lng=123.18330&z=19` |
 | A fallen branch | `/naga?lat=13.62603&lng=123.18208&z=19.5` |
+| The rescue boat, from the start; whirlpools and rafts of leaves | `/naga?lat=13.62201&lng=123.18757&z=19.5` |
+| A stalled car that is pushed, after about 30 seconds | `/naga?lat=13.6178&lng=123.1791&z=19` |
+| Mud: wait for the water, then set the Wind to Calm | `/naga?lat=13.61662&lng=123.19312&z=19.5` |
+| The wire and the crew's light, at 22:00 | `/naga?lat=13.6146&lng=123.1936&z=19.2` |
+| Generators in a dark block, at 22:00 | `/naga?lat=13.62603&lng=123.18320&z=19.2` |
+| A sheet that tears off a roof, after 50 to 80 seconds, and the tarp | `/naga?lat=13.62603&lng=123.18208&z=19.5` |
+| Leaves in the gusts, and on the ground after two minutes | `/naga?lat=13.63155&lng=123.18407&z=19.5` |
