@@ -6,10 +6,11 @@ import { random } from './random';
 import type { PeddlerOwner, PeddlerSignals } from './peddlers';
 
 /**
- * Shouting as they go: how long a vendor in view is silent between two shouts, s, and how soon after
- * they came into it they give the first, so whoever looks for one finds them.
+ * Shouting as they go: how long a vendor in view is silent between two shouts, s, longer while
+ * they serve, and how soon after they came into it they give the first, so whoever looks for one finds
+ * them.
  */
-const SHOUT = { silent: [4, 8], first: [0.5, 2.5] } as const;
+const SHOUT = { silent: [4, 8], serving: [8, 14], first: [0.5, 2.5] } as const;
 
 type Track = {
   selector: DialogueSelector;
@@ -97,8 +98,8 @@ export class PeddlerCaller {
     t.stop = owner.callToken;
     t.leaving = owner.leaving;
     t.resume = owner.resumeToken;
-    // Whoever serves has company enough.
-    const shouts = !trigger && !owner.stand && !owner.leaving && t.clock >= t.shoutAt;
+    const shouts = !trigger && !owner.leaving && t.clock >= t.shoutAt;
+    const silent = owner.stand ? SHOUT.serving : SHOUT.silent;
     if (
       !(trigger || shouts) ||
       (owner.leaving && event !== 'leaving') ||
@@ -112,7 +113,7 @@ export class PeddlerCaller {
     }
     t.cue = undefined;
     t.until = t.clock;
-    this.later(t, SHOUT.silent);
+    this.later(t, silent);
     // A bell event is always observed; voice at ordinary bell stops is one in three.
     if (!shouts && owner.config.call === 'bell' && !event && !clearing && t.rng() >= 1 / 3) return;
     const base: DialogueContext = {
@@ -140,7 +141,7 @@ export class PeddlerCaller {
         member: 0,
       };
       t.until = t.clock + MOMENTS.scene.turn;
-      this.later(t, SHOUT.silent);
+      this.later(t, silent);
       break;
     }
   }
