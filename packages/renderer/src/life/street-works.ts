@@ -15,10 +15,11 @@ import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
 
 /**
  * What someone at work on the street is doing; a flagger holds out red or green. Who hauls has both
- * hands on something and pulls it along, walking backward (life/branches.ts).
+ * hands on something and pulls it along, walking backward (life/branches.ts); who pushes leans on it
+ * and walks on (life/stalled.ts).
  */
 export type StreetWork =
-  'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'load' | 'stop' | 'go' | 'haul';
+  'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'load' | 'stop' | 'go' | 'haul' | 'push';
 
 /**
  * What lies or stands where the street is dug up. Its place is its middle, `ahead` its length and

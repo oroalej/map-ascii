@@ -108,7 +108,10 @@ type Step = readonly [turned: number, reach: number, end: string, color?: number
  * `T` is a bar across it. Who hauls has a figure of their own.
  */
 export const WORK: Readonly<
-  Record<Exclude<StreetWork, 'haul'>, { rate: number; pose: number; does: readonly Step[] }>
+  Record<
+    Exclude<StreetWork, 'haul' | 'push'>,
+    { rate: number; pose: number; does: readonly Step[] }
+  >
 > = {
   dig: {
     rate: 2.2,

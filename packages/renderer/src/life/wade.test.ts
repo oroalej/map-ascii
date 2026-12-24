@@ -99,6 +99,25 @@ describe('the pace in water', () => {
   });
 });
 
+it('knows how far it is out of the water, and to the next junction', () => {
+  const { life, flood, add } = streets((b) => {
+    b.line([point(-190), point(90)], LifeLine.roadMid, 9, 1);
+    b.line([point(90), point(190)], LifeLine.roadMid, 9, 2);
+    b.line([point(90), point(90, 190)], LifeLine.roadMid, 9, 3);
+  });
+  const wading = new Wading(life, new Float64Array([0, 280 * pm, 0, 100 * pm, 0, 190 * pm]), flood);
+  wading.rise(flood.level);
+  const m = add(point(20), { d: 210 * pm });
+  const { shore, room } = wading.ahead(m, 0.07, 60, 40);
+  const there = point(20 + shore!);
+  expect(wading.depth(there.x, there.y)).toBeLessThanOrEqual(0.07);
+  expect(wading.depth(point(14 + shore!).x, there.y)).toBeGreaterThan(0.07);
+  expect(room).toBeGreaterThan(50);
+  expect(room).toBeLessThan(71);
+  // Not within so few meters.
+  expect(wading.ahead(m, 0.07, 10, 10)).toEqual({ shore: undefined, room: 20 });
+});
+
 describe('vehicles and deep water', () => {
   // From the west to a fork: straight on into the hollow, or south past it.
   const fork = () =>

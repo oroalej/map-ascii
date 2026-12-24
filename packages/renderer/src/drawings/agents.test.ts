@@ -661,6 +661,14 @@ describe('in the flood', () => {
     expect(beside(car(0, 0, { speed: 0 }), 0.06)).toHaveLength(1);
   });
 
+  it('shines amber round a car while its hazard lamps are on', () => {
+    const marks = (on: boolean, depth: number, zoom?: number) =>
+      beside(car(0, 0, { speed: 0, lamps: { kind: 'hazard', on } }), depth, 100, zoom).length - 1;
+    expect(marks(true, 0.2) - marks(false, 0.2)).toBeGreaterThan(5);
+    expect([marks(false, 0), marks(true, 0)]).toEqual([0, 0]);
+    expect(marks(true, 0.2, 18)).toBe(0);
+  });
+
   it('has hardly anything round what is only a character or two, and an end to it all', () => {
     const marks = (zoom: number) => beside(car(0, 0, { speed: 4 }), 0.3, 100, zoom).length - 1;
     expect(marks(20)).toBeGreaterThan(8);
@@ -1031,12 +1039,12 @@ it('has a branch fall over everybody, and lie under them, lit up by itself', () 
 });
 
 it('has those who haul something hold on to it with both hands', () => {
-  const pair = (work?: 'haul') =>
+  const pair = (work?: 'haul' | 'push') =>
     agent(0, 0, {
       ...(work && { work }),
       people: [-0.5, 0.5].map((lateral) => ({ figure: 'adult', paint: 3, lateral, back: 0, flap: 1 })), // prettier-ignore
     });
-  const drawnAs = (work?: 'haul') => {
+  const drawnAs = (work?: 'haul' | 'push') => {
     stamps.length = 0;
     expect(draw(frameOf([pair(work)]))).toHaveLength(2);
     return [...stamps];
@@ -1044,6 +1052,13 @@ it('has those who haul something hold on to it with both hands', () => {
   const [walks, hauls] = [drawnAs(), drawnAs('haul')];
   expect(hauls.length).toBeGreaterThan(0);
   expect(hauls).not.toEqual(walks);
+  // Who pushes it is right up against it, with no dark margin between them.
+  const bare = (work: 'haul' | 'push') =>
+    draw(frameOf([pair(work)])).map(({ flags }) => !!(flags & Flag.bare));
+  expect([bare('haul'), bare('push')]).toEqual([
+    [false, false],
+    [true, true],
+  ]);
 });
 
 it('lights a crane, up in the air, with the rest of its construction site', () => {
