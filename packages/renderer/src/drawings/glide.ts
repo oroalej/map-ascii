@@ -48,6 +48,11 @@ export type Mover = {
   bare: boolean;
   /** It is part of the ground's picks, so nobody hides it here: what is parked. */
   stands: boolean;
+  /**
+   * It hides as many characters as it has, however it lies between them: smoke over a train. Those
+   * next to it would come and go else as the train passes under it.
+   */
+  airy?: boolean;
 };
 
 /** How many characters wide the sheet is, and the bytes of which ones are hidden. */
@@ -102,15 +107,17 @@ export function hide(
         const who = board[(r + dy) * across + c + dx]!;
         const other = (who & ~MARGIN) - 1;
         if (!who || other === one) continue;
-        const offX = Math.abs(dx * w + into[other * 2]! - into[one * 2]!),
-          offY = Math.abs(dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!);
+        const x = dx * w + into[other * 2]! - into[one * 2]!,
+          y = dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!;
+        const [offX, offY] = [Math.abs(x), Math.abs(y)];
         // A margin hides what has its middle in it, but nobody beside a vehicle.
         if (who & MARGIN) {
           if (offX * 2 < w && offY * 2 < h && (movers[one]!.solid || !movers[other]!.solid))
             return true;
         } else if (
-          offX < mostX &&
-          offY < mostY &&
+          (movers[other]!.airy
+            ? x * 2 > -w && x * 2 <= w && y * 2 > -h && y * 2 <= h
+            : offX < mostX && offY < mostY) &&
           !(isFree(movers[one]!) && isFree(movers[other]!))
         )
           return true;

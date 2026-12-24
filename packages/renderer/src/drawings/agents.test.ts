@@ -676,6 +676,29 @@ it('has a locomotive smoke, the way the wind blows', () => {
   expect(plume(0, [0, 1])[0]).toBe(0);
 });
 
+it('leaves the smoke of a locomotive where it was, as the train turns and stops', () => {
+  const weather = { rain: 0, wind: null } as unknown as DrawingFrame['weather'];
+  const train = (x: number, ahead: [number, number], speed: number, time: number) => {
+    const one = car(x, 0, { kind: 'train', vehicle: 'locomotive', speed, inspectionId: 77 });
+    return draw(frameOf([{ ...one, ahead: at(...ahead) }], {}, { time, weather })).slice(1);
+  };
+  // East at 2 m/s, and then all at once it stands and looks south.
+  for (let i = 0; i <= 60; i++) train(i / 5 - 12, [i / 5 - 11, 0], 2, 200 + i / 10);
+  const puffs = train(0, [0, 1], 0, 206.05);
+  expect(puffs).toHaveLength(16);
+  // Those from before are still along the way it came, and all over everybody.
+  const [cols, rows] = [puffs.map(({ col }) => col), puffs.map(({ row }) => row)];
+  expect(Math.max(...cols) - Math.min(...cols)).toBeGreaterThan(25);
+  expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(12);
+  for (const { flags } of puffs) expect(flags & CellBit.bird).toBeTruthy();
+  // From further away little would be left of the train: it is a character between its margins, and
+  // drawn before the train.
+  glide();
+  const one = car(0, 0, { kind: 'train', vehicle: 'locomotive', speed: 2, inspectionId: 77 });
+  const all = draw(frameOf([one], { camera: { ...camera, zoom: 19 } }, { time: 206.05, weather }));
+  expect(all.map(({ cols }) => cols > 3).indexOf(true)).toBe(16);
+});
+
 it('blinks on both sides of a motorcycle and a tricycle', () => {
   for (const vehicle of ['motorcycle', 'tricycle'] as const) {
     const look = (side?: 'left' | 'right') => {
@@ -834,27 +857,37 @@ it('has whoever holds on to their head raise a hand to it at once', () => {
   expect(lay({})).toEqual(walking);
 });
 
-it('has whoever waves swing both arms, up and out by turns, each in their own time', () => {
-  const people = [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }] as const;
-  /** The characters somebody is made of. */
-  const lay = (inspectionId: number, time: number, over = {}) => {
-    const one = agent(0, 0, { inspectionId, people: [{ ...people[0], ...over }] });
+it('has whoever waves swing their arms, up and out by turns, each in their own time', () => {
+  /** What somebody looks like, who looks at what is `ahead`, m. */
+  const lay = (id: number, time: number, ahead: [number, number], zoom: number) => {
+    const people = [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0, pose: 'wave' }];
+    const one = agent(0, 0, { inspectionId: id, ahead: at(...ahead) });
     stamps.length = 0;
     // Another drawing sheet, so that everything is made anew.
     programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
-    draw(frameOf([one], {}, { time }));
-    return stamps.join().split(',');
+    draw(frameOf([{ ...one, people } as VisibleAgent], { camera: { ...camera, zoom } }, { time }));
+    const codes = stamps.join().split(',').map(Number);
+    return codes.map((code) => [...'/\\-oY@['].find((c) => letter(c) === code) ?? '').join('');
   };
-  const has = (made: readonly string[], c: string) => made.includes(String(letter(c)));
-  const waves = (id: number) =>
-    Array.from({ length: 20 }, (_, i) => lay(id, 100 + i / 10, { pose: 'wave' }));
-  const [one, other] = [waves(1), waves(5)];
-  for (const seen of [one, other]) {
-    expect(seen.some((made) => has(made, '/') && has(made, '\\'))).toBe(true);
-    expect(seen.some((made) => has(made, '-'))).toBe(true);
-  }
-  expect(one.map((made) => has(made, '-'))).not.toEqual(other.map((made) => has(made, '-')));
-  expect(has(lay(1, 100), '/')).toBe(false);
+  const waves = (id: number, ahead: [number, number], zoom = 19.6) =>
+    Array.from({ length: 300 }, (_, i) => lay(id, 100 + i / 10, ahead, zoom));
+  // Near by they turn to what they wave at: their arms go up the map, or down it.
+  const [up, down] = [waves(1, [0, -1], 21), waves(1, [0, 1], 21)];
+  expect(up[0]).not.toBe(down[0]);
+  // A child's head is an o, and their hands are too small.
+  expect(up.join('')).not.toContain('@');
+  // Whoever has a pack on their back keeps it on.
+  const packs = Array.from({ length: 12 }, (_, id) =>
+    waves(id, [1, 0], 21).map((look) => look.includes('[')),
+  );
+  expect(packs.some((carried) => carried.every(Boolean))).toBe(true);
+  // From further away they are seen from the front, whichever way that is, and lift one arm or both.
+  const [one, other] = [waves(1, [0, -1]), waves(5, [0, -1])];
+  expect(waves(1, [0, 1])).toEqual(one);
+  for (const seen of [one, other])
+    expect(new Set(seen)).toEqual(new Set(['\\o/', '-o-', 'o/', 'o-']));
+  expect(one).not.toEqual(other);
+  expect(new Set(waves(1, [0, 1], 18))).toEqual(new Set(['Y', 'o']));
 });
 
 it('draws birds after everybody, and over the trees', () => {

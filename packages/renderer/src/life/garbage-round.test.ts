@@ -92,7 +92,8 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('the garbage round', () => {
   it('has whoever hurries to it with a bag, and whoever takes that, show it', () => {
-    const seen = new Set<string>();
+    const seen = new Set<string>(),
+      thanks = new Set(['thumbs', 'happy']);
     t.until(
       () => runs[0]?.made === 2,
       240,
@@ -102,13 +103,14 @@ describe('the garbage round', () => {
         for (const { emoji, bag, people } of agents) {
           if (!emoji?.id.startsWith('works:')) continue;
           seen.add(emoji.mood);
-          if (emoji.mood === 'thumbs') expect(people![0]!.kind).toBe('crew');
+          if (thanks.has(emoji.mood)) expect(people![0]!.kind).toBe('crew');
           if (emoji.mood === 'sorry' && !seen.has(emoji.id)) expect(bag).toBe(true);
           seen.add(emoji.id);
         }
       },
     );
-    expect([...seen]).toEqual(expect.arrayContaining(['sorry', 'thumbs']));
+    expect(seen).toContain('sorry');
+    expect([...thanks].some((mood) => seen.has(mood))).toBe(true);
   });
 
   it('has its crew and the neighbors answer a click like anyone in the street', () => {

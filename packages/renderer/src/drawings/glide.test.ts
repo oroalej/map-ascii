@@ -74,6 +74,13 @@ it("has a margin hide only those that are no vehicle's neighbors, and none if it
   expect(left({}, { stands: true })).toBe(6);
 });
 
+it('has smoke hide as many characters as it has, however a train lies under it', () => {
+  const roof = { stamp: artStamp(Array(5).fill(['#########', 'ppppppppp'])), solid: true };
+  const puff = { stamp: artStamp([['(~)', 'plp']]), bare: true, airy: true };
+  for (let by = 0; by < 24; by++)
+    expect(seen(mover(60, 50 + (by >> 1), puff), mover(38 + by, 30, roof))[1]).toHaveLength(45 - 3);
+});
+
 it('has birds of a flock pass each other whole, but nobody else', () => {
   const mark = (role: string, over: Partial<Mover> = {}) => mover(50, 40, { stamp: artStamp([['^', role]]), bare: true, ...over }); // prettier-ignore
   const left = (front: Mover, back: Mover) => seen(front, back)[1]!.length;

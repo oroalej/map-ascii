@@ -231,6 +231,38 @@ describe('a neighbor with a bag', () => {
     expect(stood.map((s) => Math.round(s))).toEqual([0, 1, 2]);
   });
 
+  it('does what comes next at the same place without a step', () => {
+    const waits = { ...toss, bag: undefined, work: undefined, stay: Infinity };
+    const how = world.outings.send(neighbor({ stops: [waits, { ...waits, pose: 'wave' }] }));
+    run(20, () => how.state === 'there');
+    const [person] = people();
+    const { walked } = person!;
+    world.outings.onward(how);
+    step();
+    expect(how).toMatchObject({ state: 'there', stop: 1 });
+    expect(person!.sent!.pose).toBe('wave');
+    expect(person!.walked).toBe(walked);
+  });
+
+  it('goes round a corner without a stop', () => {
+    town([298, 208, 14, 4]);
+    const [far, away] = [{ x: 305, y: CURB }, 2];
+    const how = world.outings.send(neighbor({ stops: [{ ...toss, to: far }] }));
+    const steps: number[] = [],
+      ways = new Set<number>();
+    let last: Point | undefined;
+    run(30, () => {
+      if (!how.out) return;
+      if (last) steps.push(dist(how, last));
+      last = { x: how.x, y: how.y };
+      ways.add(Math.round(Math.atan2(how.hy, how.hx) * 2));
+      return dist(how, far) < away;
+    });
+    expect(ways.size).toBeGreaterThan(2);
+    const running = steps.findIndex((far) => far > 0.2);
+    expect(Math.min(...steps.slice(running))).toBeGreaterThan(0.1);
+  });
+
   it('does what comes next where they stand without a step, and from its beginning', () => {
     const how = world.outings.send(neighbor({ stops: [{ ...toss, work: undefined }, toss] }));
     const worked: number[] = [];

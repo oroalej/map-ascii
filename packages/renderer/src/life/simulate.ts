@@ -10649,16 +10649,23 @@ export function trainCars(life: TileLife, m: Mover): VisibleAgent[] {
   let back = 0;
   for (const car of m.train!.cars) {
     const { length } = VEHICLES[car];
-    const at = alongTrail(trail, (back + length / 2) * perMeter);
+    // It stands on the track near its front and near its rear: where the track has a corner it turns
+    // little by little, and its ends don't swing round at once.
+    const [front, rear] = [TRAIN.bogies, 1 - TRAIN.bogies].map((share) =>
+      alongTrail(trail, (back + share * length) * perMeter),
+    );
     back += length + TRAIN.coupling;
-    if (!at) break;
-    const [lng, lat] = tileToLngLat(tile, at);
+    if (!front || !rear) break;
+    const [dx, dy] = [front.x - rear.x, front.y - rear.y];
+    const [x, y] = [(front.x + rear.x) / 2, (front.y + rear.y) / 2];
+    const a = perMeter / (Math.hypot(dx, dy) || 1);
+    const [lng, lat] = tileToLngLat(tile, { x, y });
     out.push({
       kind: 'train',
       lng,
       lat,
-      ahead: tileToLngLat(tile, { x: at.x + at.hx * perMeter, y: at.y + at.hy * perMeter }),
-      side: tileToLngLat(tile, { x: at.x - at.hy * perMeter, y: at.y + at.hx * perMeter }),
+      ahead: tileToLngLat(tile, { x: x + dx * a, y: y + dy * a }),
+      side: tileToLngLat(tile, { x: x - dy * a, y: y + dx * a }),
       vehicle: car,
       paint: m.paint,
       flap: 0,
@@ -15180,6 +15187,7 @@ export class LifeWorld {
       this.mixedZoom ? (life, m) => this.owns(life, m) : undefined,
       env.inspecting,
     );
+    for (const life of this.tiles.values()) life.railCrossings.sweep(clamped);
     const seamLimits = new Map<Mover, SeamLimit>();
     const intents: {
       source: TileLife;

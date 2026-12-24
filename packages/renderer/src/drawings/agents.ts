@@ -157,13 +157,16 @@ const CLOUD: readonly Art[] = [
   [['.', 'd']],
 ];
 const WISP: readonly Art[] = [[['.', 'p']], [['~', 'p']], ...CLOUD.slice(2)];
+/** That of a train which is itself only a few characters wide. */
+const HAZE: readonly Art[] = [[['~', 'p']], [['~', 'p']], [["'", 'p']], [['.', 'd']]];
 /** Water off a wheel, as it leaves it and as it falls, s and m/s; and how many a second. */
 const SPRAY = { drops: [':', "'", '.'], color: 0xa9c0d4, rate: 1.8, share: 0.75, reach: 0.3 };
 /**
  * A locomotive's smoke: how many puffs, for how long, s, where along its hood they leave, m, how
- * fast a wind of strength 1 carries them, m/s, and how far apart they end up, m.
+ * fast a wind of strength 1 carries them, m/s, how far apart they end up, m, and how often it is
+ * noted where it is, s.
  */
-const PLUME = { puffs: 12, life: 5, stack: 0.7, drift: 1.6, spread: 5 };
+const PLUME = { puffs: 16, life: 5, stack: 0.7, drift: 1.6, spread: 5, every: 0.15 };
 /** What each of `PUFF_KINDS` looks like when fresh, and just before it is gone. */
 const SMOKES = [
   [0x9a938c, 0x55524e],
@@ -497,10 +500,13 @@ function courseOf(agent: VisibleAgent): Course | undefined {
   course.frame = frames;
   return course;
 }
+/** Where the stack of each locomotive has been lately, for its smoke to stay there: when, s, lng and lat. */
+type Stack = [time: number, lng: number, lat: number];
+const trails = new Map<number, { stacks: Stack[]; frame: number }>();
 /** Forgets who has left the view, now and then. */
 function forget() {
   if (++frames % 256) return;
-  for (const known of [rests, courses])
+  for (const known of [rests, courses, trails])
     for (const [id, { frame }] of known) if (frame < frames - 256) known.delete(id);
 }
 /** Something of an agent's own that never changes, 0-1: `tag` says what it is for. */
@@ -628,6 +634,24 @@ type Held = Partial<Pick<VisibleAgent, 'work' | 'worked' | 'throws' | 'flap'>> &
 const LEAN = '-\\|/';
 /** How long someone has to stand still before they are waiting, not walking, s. */
 const WAITS = 0.7;
+/**
+ * For how many beats somebody waves one way: up to so often with `both` arms, from then on with one,
+ * and from `holds` on they hold both up.
+ */
+const WAVES = { beats: 5, both: 0.6, holds: 0.88 };
+/** The same by a child, whose head is smaller and whose hands are too small to be seen. */
+const childish = (name: 'wave' | 'wave-one'): Figure => ({
+  key: `child-${name}`,
+  sizes: [1, 1, 2, 3, 4].map((size) =>
+    sizesOf(name)[size]!.map((art) =>
+      art.map(([text, roles]) => [
+        [...text].map((c, i) => (roles[i] === 's' ? ' ' : c === '@' ? 'o' : c)).join(''),
+        roles.replaceAll('s', ' '),
+      ]),
+    ),
+  ),
+});
+const CHILD_WAVES = [childish('wave'), childish('wave-one')] as const;
 /** Which step `who` is on: another one every few seconds, each in their own time. */
 function actOf(who: number, time: number, among: readonly number[]): number {
   if (!time) return among[0]!;
@@ -1041,7 +1065,6 @@ function layOut(
       !load &&
       hand !== 'buckets' &&
       hand !== 'sack' &&
-      pose !== 'wave' &&
       !seated &&
       !aboard &&
       fishes === undefined &&
@@ -1050,9 +1073,8 @@ function layOut(
     )
       worn |= pack < (child ? 0.3 : 0.1) ? WORN.backpack : !child && pack < 0.25 ? WORN.bag : 0;
 
-    let drawn: FigureName = child ? 'child' : seated || aboard ? name : 'adult',
-      step = aboard ? stroke : flap,
-      as = size;
+    let drawn: FigureName | Figure = child ? 'child' : seated || aboard ? name : 'adult',
+      step = aboard ? stroke : flap;
     const waits = rest > WAITS;
     if (fishes !== undefined) [drawn, step] = ['fisher', fishes];
     else if (seated) step = waits ? actOf(who, time, IDLE.seated) : 0;
@@ -1062,9 +1084,13 @@ function layOut(
       const beckons = work === 'go' && time * 1.3 + ownOf(who, 20) * 97;
       [drawn, step] = ['idle', beckons && beckons % 5 < 3 && beckons % 1 < 0.5 ? 6 : WORK[work].pose]; // prettier-ignore
     } else if (pose === 'wave') {
-      // Arms up and out by turns, each in their own time; a child is as small as can be told.
-      [drawn, step] = ['wave', Math.floor(time * (2 + ownOf(who, 6)) + 9 * ownOf(who, 7))];
-      if (size < 3) as += +child;
+      // Arms up and out by turns, each in their own time: both or one of them, for a few beats, or
+      // they hold them up.
+      const beat = time * (2 + ownOf(who, 6)) + 9 * ownOf(who, 7);
+      const how = sample(who, Math.floor(beat / WAVES.beats), 14);
+      const one = +(how > WAVES.both && how < WAVES.holds);
+      drawn = child ? CHILD_WAVES[one]! : one ? 'wave-one' : 'wave';
+      step = how < WAVES.holds ? Math.floor(beat) : 0;
     } else if (braced) {
       drawn = child ? 'child-idle' : 'idle';
       step = load ? 0 : HOLDS_ON;
@@ -1099,7 +1125,7 @@ function layOut(
     const single = size > 2 && (hand === 'sack' || work === 'lift');
     const held: Held | undefined = single ? { carries: 'carry' } : at;
     const does = held && (held.work || held.carries) ? labor(held, who, x, y, crew) : undefined;
-    figure(drawn, step, x, y, shirt, legs, 0, crown, worn, as, undefined, wears);
+    figure(drawn, step, x, y, shirt, legs, 0, crown, worn, size, undefined, wears);
     does?.();
     aside = 0;
     if (!hat || hatAt === undefined) return;
@@ -1282,7 +1308,10 @@ function layOut(
     const role = glows ? 'G' : 'p';
     add(`${glyph}${glows ? role : ''}`, () => artStamp([[glyph, role]]), x, y, paint, paint, paint);
   };
-  /** A puff of smoke, `age` 0-1 of the way from its `fresh` color to its `thin` one. */
+  /**
+   * A puff of smoke, `age` 0-1 of the way from its `fresh` color to its `thin` one. That of a `train`
+   * is over everyone, but where little would be left of the train then.
+   */
   const smoke = (
     x: number,
     y: number,
@@ -1290,15 +1319,18 @@ function layOut(
     fresh: number,
     thin: number,
     thick: boolean,
+    train = false,
   ) => {
     const [name, puff] = !thick
       ? (['wisp', WISP] as const)
       : size < 2
         ? (['smoke', SMOKE] as const)
-        : (['cloud', CLOUD] as const);
+        : train && size > 2
+          ? (['haze', HAZE] as const)
+          : (['cloud', CLOUD] as const);
     const stage = Math.min(puff.length - 1, Math.max(0, Math.floor(age * puff.length)));
     const paint = mixed(fresh, thin, age);
-    flags = CellBit.vehicle | CellBit.person | Flag.bare;
+    flags = Flag.bare | (train && size < 3 ? CellBit.bird : CellBit.vehicle | CellBit.person);
     body = standing = followed = false;
     glides = gliding && GLIDES.vehicles;
     anchor = undefined;
@@ -1312,7 +1344,10 @@ function layOut(
       const to = pxOf(...point);
       const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
       const [ax, ay] = [Math.abs(dx) / box[0], Math.abs(dy) / box[1]];
-      const steps = Math.max(1, Math.round(Math.max(ax, ay)));
+      const long = Math.max(ax, ay);
+      const steps = short ? Math.round(long) : Math.max(1, Math.round(long));
+      // Those of a barrier keep their places while it comes down.
+      const by = short ? 1 / Math.max(1, long) : 1 / steps;
       // The barrier of a crossing is a bar.
       const lean = short
         ? '#'
@@ -1325,7 +1360,7 @@ function layOut(
               : '\\';
       for (let i = n ? 1 : 0; i <= steps; i++) {
         const paint = paintOf(along[n++ % along.length]);
-        const [x, y] = [from[0] + (dx * i) / steps, from[1] + (dy * i) / steps];
+        const [x, y] = [from[0] + dx * i * by, from[1] + dy * i * by];
         // Each where the rope is, whoever pulls at its ends.
         anchor = undefined;
         mark(lean, x, y, paint);
@@ -1762,27 +1797,53 @@ function layOut(
       mark(drop, x - fx * back + rx * out, y - fy * back + ry * out, SPRAY.color);
     }
   };
-  /** The smoke a locomotive leaves over its train, which the wind takes with it. */
+  /** The smoke a locomotive leaves over its train: it stays where that was, but for what the wind does. */
   const plume = (agent: VisibleAgent) => {
-    const [x, y] = pxOf(agent.lng, agent.lat);
+    const { lng, lat, ahead = [lng, lat], speed = 0 } = agent;
     face(agent);
     const { dir, strength } = frame.weather.wind ?? { dir: [0, 0], strength: 0 };
     const id = idOf(agent),
       own = ownOf(id, 24);
+    const [east, north] = [ahead[0] - lng, ahead[1] - lat];
+    const now: Stack = [time, lng - east * PLUME.stack, lat - north * PLUME.stack];
+    let trail = id === undefined ? undefined : trails.get(id);
+    if (!trail || (trail.stacks.at(-1)?.[0] ?? 0) > time) trail = { stacks: [], frame: frames };
+    trail.frame = frames;
+    if (id !== undefined) trails.set(id, trail);
+    const { stacks } = trail;
+    while (stacks.length && stacks[0]![0] < time - PLUME.life - 1) stacks.shift();
+    /** Where its stack was at a time; from before it was first seen, straight behind it. */
+    const stackAt = (then: number) => {
+      let next = now;
+      for (let i = stacks.length - 1; i >= 0; i--) {
+        const one = stacks[i]!;
+        if (one[0] <= then) {
+          const share = (then - one[0]) / (next[0] - one[0] || 1);
+          return pxOf(one[1] + (next[1] - one[1]) * share, one[2] + (next[2] - one[2]) * share);
+        }
+        next = one;
+      }
+      const far = (next[0] - then) * speed;
+      return pxOf(next[1] - east * far, next[2] - north * far);
+    };
     for (let i = 0; i < PLUME.puffs; i++) {
-      const age = (time / PLUME.life + own + i / PLUME.puffs) % 1;
-      const back = PLUME.stack + age * PLUME.life * agent.speed!;
+      const turn = time / PLUME.life + own + (i + 0.7 * ownOf(id, 60 + i)) / PLUME.puffs;
+      const age = turn % 1;
+      const [x, y] = stackAt(time - age * PLUME.life);
       // Each a little to one side as it goes, or they are beads on a string.
-      const out = (ownOf(id, 25 + i) - 0.5) * PLUME.spread * age;
+      const out =
+        (ownOf(id, 80 + i + PLUME.puffs * (Math.floor(turn) % 64)) - 0.5) * PLUME.spread * age;
       const blown = (age * PLUME.life * PLUME.drift * strength) / metersPerPx;
       smoke(
-        x - fx * back + rx * out + dir[0] * blown,
-        y - fy * back + ry * out + dir[1] * blown,
+        x + rx * out + dir[0] * blown,
+        y + ry * out + dir[1] * blown,
         age,
         ...SMOKES[0],
         true,
+        true,
       );
     }
+    if (time >= (stacks.at(-1)?.[0] ?? 0) + PLUME.every) stacks.push(now);
   };
 
   /** The ground round a vendor's lamp: it lies on the map's own characters, under everybody. */
@@ -2508,14 +2569,16 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }:
   // Front to back.
   const front = [birds, vehicles, still, others].flatMap((group) => [...group].reverse());
   const movers = front.map((one): Mover => {
-    const at = one * STRIDE;
+    const at = one * STRIDE,
+      bare = !!(flagsOf(one) & Flag.bare);
     return {
       stamp: drawn[one]!,
       x: Math.round(list[at]! * box[0]),
       y: Math.round(list[at + 1]! * box[1]),
       solid: solid[one]!,
-      bare: !!(flagsOf(one) & Flag.bare),
+      bare,
       stands: stands[one]!,
+      airy: bare && !!(flagsOf(one) & CellBit.bird),
     };
   });
   const starts: number[] = [];

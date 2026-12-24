@@ -454,10 +454,10 @@ export class Outings {
         const next = stops[how.stop + 1];
         trip.hastes = false;
         if (next) how.stop++;
-        this.turn(trip, next ? 'going' : 'home');
-        // They don't take a step for what they do right where they stand.
-        if (next && dist(scaled(person, 1 / perMeter), next.to) < OUTINGS.here)
-          this.arrive(trip, next);
+        const near = (p: Point) => !!next && dist(p, next.to) < OUTINGS.here;
+        // What comes next right where they stand, or were to stand, they do without a step.
+        if (next && (near(stop.to) || near(scaled(person, 1 / perMeter)))) this.arrive(trip, next);
+        else this.turn(trip, next ? 'going' : 'home');
       }
     } else if (trip.found || this.findWay(trip, walk)) {
       const goes = how.state === 'going',
@@ -465,7 +465,13 @@ export class Outings {
         was = { ...person };
       const pace = goes ? stop.pace : outing.pace;
       const another = () => void this.findWay(trip, walk);
-      const went = walkOn(walk, perMeter, pace, dt, stands, another, !several);
+      const step = () => walkOn(walk, perMeter, pace, dt, stands, another, !several);
+      let went = step();
+      if (walk.next === corner + 1) {
+        if (goes) trip.trail.push(walk.path[corner]!);
+        // Past a corner they go on at once, instead of standing still for a step.
+        if (walk.next < walk.path.length) went = step();
+      }
       if (went === 'squeezed') {
         guard.remove(person);
         // Not even then into the street, but for a shoulder, nor one of a crew through a car.
@@ -479,7 +485,6 @@ export class Outings {
       Object.assign(person, { hx: was.hx, hy: was.hy });
       turnToward(person, hx, hy, OUTINGS.turn.most * dt);
       if (person.momentFacing) person.momentFacing = { hx: -person.hx, hy: -person.hy };
-      if (goes && walk.next === corner + 1) trip.trail.push(walk.path[corner]!);
       // Near enough: beside whoever got there first, or a step from the truck.
       const there = went === 'there' || (went === 'beside' && (goes || crew));
       trip.spent += dt;
