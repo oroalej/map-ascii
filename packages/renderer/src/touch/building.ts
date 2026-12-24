@@ -184,6 +184,41 @@ function atHome(house: FeatureInfo, { minutes }: TouchScene, night: boolean) {
   return roll >= (night ? OUT.night : OUT.day);
 }
 
+/** Someone comes to the window, or nobody without a `mood`. */
+function lookOut(
+  { at, up }: { at: Touch['at']; up: number },
+  key: string,
+  visit: Visit,
+  light?: Light,
+  mood?: EmojiMood,
+): Touch[] {
+  const { comes: from, goes, over: seconds } = visit;
+  return [
+    {
+      at,
+      key,
+      seconds,
+      layer: 'over',
+      draw: (pen) => drawWindow(pen, visit, light, mood && LOOKS[mood]),
+      ...(mood && { bubble: { mood, from, to: Math.min(goes, from + BUBBLE_SECONDS), up } }),
+    },
+    // A candle is too weak to light the street.
+    ...(light === LAMPLIGHT
+      ? [{ at, key: `${key}/light`, seconds, layer: 'ground' as const, draw: (pen: Pen) => drawLight(pen, visit) }] // prettier-ignore
+      : []),
+  ];
+}
+/** A noise at night wakes someone (touch/chickens.ts), who `comes` to a window at a place in its wall. */
+export function wake(
+  at: Touch['at'],
+  { key, mood, dark, zoom }: { key: string; mood: EmojiMood; dark: boolean; zoom: number },
+) {
+  const up = characterMeters({ at }, { zoom })[0] < SMALL ? 2 : 1;
+  const [visit] = VISITS;
+  const touches = lookOut({ at, up }, key, visit, dark ? CANDLELIGHT : LAMPLIGHT, mood);
+  return { touches, comes: visit.comes };
+}
+
 export const knock: React = (ground, scene) => {
   const { feature, at } = ground;
   const { again, zoom } = scene;
@@ -202,27 +237,7 @@ export const knock: React = (ground, scene) => {
   const touches: Touch[] = [
     { at, seconds: 0.55, layer: 'over', draw: (pen) => drawKnocks(pen, again, until) },
   ];
-  if (visit && home) {
-    const { at: place, up } = windowPlace(ground, zoom);
-    const { comes: from, goes, over: seconds } = visit;
-    touches.push({
-      at: place,
-      key,
-      seconds,
-      layer: 'over',
-      draw: (pen) => drawWindow(pen, visit, light, mood && LOOKS[mood]),
-      ...(mood && { bubble: { mood, from, to: Math.min(goes, from + BUBBLE_SECONDS), up } }),
-    });
-    // A candle is too weak to light the street.
-    if (light === LAMPLIGHT)
-      touches.push({
-        at: place,
-        key: `${key}/light`,
-        seconds,
-        layer: 'ground',
-        draw: (pen) => drawLight(pen, visit),
-      });
-  }
+  if (visit && home) touches.push(...lookOut(windowPlace(ground, zoom), key, visit, light, mood));
   const visitor = visit && mood && { mood, temper: TEMPER[mood] ?? 0, comes: visit.comes };
   return { touches, reply: { kind: 'knock', feature, ...(visitor && { visitor }) } };
 };

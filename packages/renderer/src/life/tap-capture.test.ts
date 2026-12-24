@@ -67,6 +67,13 @@ it('targets touch without hover or any owner selection', () => {
   expect(f.done).toHaveBeenCalledWith(expect.objectContaining({ pointer: 'touch', agent: 0 }));
   expect(f.frame.agents[0]!.inspectionId).toBeUndefined();
 });
+it('answers however many reads the hover and the bubbles have waiting', () => {
+  const f = fixture();
+  f.reads.size = 8;
+  f.start();
+  f.finish();
+  expect(f.done).toHaveBeenCalledWith(expect.objectContaining({ agent: 0 }));
+});
 it.each(['path', 'tree_crown', 'building', 'water_river'])('finds a bird over %s', (cls) => {
   const f = fixture();
   f.frame.life.set([0, classId('life_bird'), CellBit.bird]);

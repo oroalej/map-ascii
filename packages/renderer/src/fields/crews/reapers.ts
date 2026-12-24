@@ -854,6 +854,7 @@ export class Reapers implements Crew {
     // The carrier may be a little behind, and then so is what they pick up.
     const theirs = now - lagOf(this.waved.get(drawSeedOf(seed, CARRIER)), time);
     const size = sizeOf(wide);
+    const tied = sheafArts[Math.min(size, sheafArts.length - 1)]!;
     let count = 0;
     if (wide <= FAR.sheaves) {
       for (const [i, sheaf] of sheaves.entries()) {
@@ -863,7 +864,7 @@ export class Reapers implements Crew {
         if (count >= room || !inView(map)) continue;
         count++;
         const draw = ({ art: draws }: Pen) => {
-          if (task !== 'cut') return draws(sheafArts[size]![lies]!, 0, 0, paints);
+          if (task !== 'cut') return draws(tied[lies]!, 0, 0, paints);
           // Across the rows, which run along the farm.
           const long = Math.max(2, Math.round(CANE / (turned ? wide : tall)));
           const down = !turned;

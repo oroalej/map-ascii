@@ -251,7 +251,13 @@ function LegendControls({
                         style={{ color: entry.color }}
                         aria-hidden="true"
                       >
-                        {entry.glyphs}
+                        {entry.colors
+                          ? entry.colors.map((color, i) => (
+                              <span key={color} style={{ color }}>
+                                {entry.glyphs[i]}
+                              </span>
+                            ))
+                          : entry.glyphs}
                       </span>
                       <span className={styles.legendLabel}>{displayLabel(entry)}</span>
                     </>

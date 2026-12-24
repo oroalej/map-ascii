@@ -5,11 +5,15 @@ import { project, unproject } from './camera';
 import { classId, markerClasses, priority } from './classes';
 import type { PickGrid } from './drawings/frame';
 import type * as GpuModule from './gpu';
+import { KITS } from './drawings/roofs';
 import { setChangedUniforms, type CellTargets, type GL } from './gpu';
 import { deletePrograms, type Programs } from './gpu-context';
 import { placeGrid, type View } from './grid';
 import type { SceneTarget } from './scene';
-import { LETTERS, SHAPES } from './shaders/ascii';
+import { asciiFragment, LETTERS, SHAPES } from './shaders/ascii';
+import { roofFragment } from './shaders/drawings/roofs';
+import { markFragment } from './shaders/drawings/streets';
+import { inkTreeFragment } from './shaders/drawings/trees';
 
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
@@ -271,6 +275,43 @@ it('lets rain fall as characters that lean with the wind', () => {
   expect([rainy([1, 0]), rainy([0, 1]), rainy([-1, 0])]).toEqual(['\\', '|', '/']);
 });
 
+it('lights the printed characters with the flashlight, and picks none anew for it', () => {
+  const { pass } = setup();
+  pass(view());
+  // The print does nothing for a light with no strength.
+  expect((uniforms().print.u_light as number[]).at(-1)).toBe(0);
+  calls.useProgram!.mockClear();
+  const light = { at: [300, 200], reach: 180, strength: 0.5, day: [2, 1.8, 1.2] } as const;
+  pass(view(), 'Mono', { light, fresh: false });
+  expect(calls.useProgram!.mock.calls).toEqual([['print']]);
+  expect(uniforms().print).toMatchObject({
+    u_light: [300, 200, 180, 0.5],
+    u_lightDay: [2, 1.8, 1.2],
+  });
+});
+
+it('prints what is thin with heavier characters in the light, and keeps every other', () => {
+  const [, count, codes] = /const int HEAVIER\[(\d+)\] = int\[\1\]\(([^)]+)\)/.exec(asciiFragment)!;
+  const heavier = codes!.split(', ').map((code) => LETTERS[Number(code)]!);
+  expect([Number(count), heavier.length]).toEqual([LETTERS.length, LETTERS.length]);
+  const lit = (letters: string) => [...letters].map((c) => heavier[LETTERS.indexOf(c)]).join('');
+  expect(lit(' .,:"')).toBe(':+v*w');
+  // The lines of streets and roofs, crowns, vehicles and people.
+  expect(lit('/\\|_-=#%&@o[]()~')).toBe('/\\|_-=#%&@o[]()~');
+});
+
+it('shows no grain in the light in a gap that a drawing leaves on purpose', () => {
+  expect(asciiFragment).toContain('lit > 0.5 && peakOf(pick.rgb) > 0.0) glyph =');
+  // They have those in black: beside bars, ties and alleys, between sheets, and in a crown's shade.
+  const black = `glyph == ${LETTERS.indexOf(' ')} ? vec3(0.0) : `;
+  expect(markFragment).toContain(`inked = ${black}ink;`);
+  const roofs = roofFragment(KITS, 1);
+  const [, after] = roofs.split(`== 1) glyph = ${LETTERS.indexOf(' ')};`);
+  expect(/ink = .*;/.exec(after!)![0]).toBe(`ink = ${black}paint.rgb * light;`);
+  const crown = inkTreeFragment.replace(/\/\/.*/g, '').trimEnd();
+  expect(crown).toMatch(/if \(glyph == 0\) color = vec3\(0\.0\);\s*put\(glyph, color .*\);\s*\}$/);
+});
+
 it("prints the map and whoever moves over it in a storm's lightning alike", () => {
   const { pass } = setup();
   const printMoving = vi.fn();
@@ -372,7 +413,7 @@ it('prints whoever glides last, over the map, with what the map was printed with
   pass(view(), 'Mono', { printMoving });
   const { picks, framebuffer, letters } = programs.ascii!;
   expect(printMoving).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ picks, framebuffer }),
+    expect.objectContaining({ picks, framebuffer, groundPicks: programs.ascii!.groundPicks }),
     expect.objectContaining({ u_picks: picks, u_letters: letters!.ink, u_overlay: 'names' }),
   );
 });

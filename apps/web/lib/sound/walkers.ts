@@ -4,7 +4,7 @@ import { carryOf } from './carry';
 import { built, SHOT_GAIN, type Level, type LocalSounds } from './mix';
 import type { ShotName } from './synth';
 import { FEET, SHOES } from './takes';
-import { clamp, closeness, fade, hearFrom, ramp } from './view';
+import { clamp, closeness, fade, hearFrom, metersBetween, ramp } from './view';
 
 /** One footfall: which take, and how many seconds from now. */
 export type Footfall = { name: StepName; take: number; delay: number; rate: number; level: Level };
@@ -30,11 +30,6 @@ type Walker = {
   next: number;
   foot: number;
 };
-
-const METERS_PER_DEGREE = 111_200;
-const metersBetween = (a: { lng: number; lat: number }, b: { lng: number; lat: number }) =>
-  METERS_PER_DEGREE *
-  Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos((a.lat * Math.PI) / 180));
 
 /** The sound of the ground underfoot. */
 export function stepOn({ cls, street }: Underfoot, s: Surroundings): StepName {

@@ -20,6 +20,7 @@ import {
 import { parseLifeHoverPause } from '@/lib/life-hover-config';
 import { SMALL_SCREEN } from '@/lib/screen';
 import { listenReducedMotion, prefersReducedMotion } from '@/lib/motion';
+import { loadFlashlightPrefs, saveFlashlightPrefs, useFlashlightStore } from '@/state/flashlight';
 import { lifeSettings, loadLifePrefs, saveLifePrefs, useLifeStore } from '@/state/life';
 import {
   loadQualityPref,
@@ -179,6 +180,8 @@ export function AtlasCanvas({
     useSpeechStore.setState(speechPrefs);
     const emojiPrefs = loadEmojiPrefs(slug);
     useEmojiStore.setState(emojiPrefs);
+    const flashlight = loadFlashlightPrefs();
+    useFlashlightStore.setState(flashlight);
     const quality = loadQualityPref();
     useQualityStore.setState({ choice: quality });
     let atlas: Atlas;
@@ -214,6 +217,7 @@ export function AtlasCanvas({
         dialogue,
         speech: speechPrefs.enabled,
         emoji: emojiPrefs.enabled,
+        flashlight: flashlight.enabled,
       });
     } catch (error) {
       console.error('Could not initialize the atlas', error);
@@ -244,6 +248,10 @@ export function AtlasCanvas({
       useEmojiStore.subscribe((prefs, previous) => {
         if (prefs.enabled !== previous.enabled) atlas.setEmoji(prefs.enabled);
         saveEmojiPrefs(slug, prefs);
+      }),
+      useFlashlightStore.subscribe((prefs) => {
+        atlas.setFlashlight(prefs.enabled);
+        saveFlashlightPrefs(prefs);
       }),
       listenReducedMotion(atlas),
       atlas.on('camerachange', (next) => useAtlasStore.getState().setCamera(next)),

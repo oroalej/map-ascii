@@ -9,9 +9,11 @@ const fixtures = vi.hoisted(() => ({
   geometry: vi.fn(),
   sites: vi.fn(() => new Float64Array([1, 100, 200])),
   memorials: vi.fn(),
+  chickens: vi.fn(),
 }));
 
 vi.mock('./life/seasonal-candles', () => ({ prepareMemorialSites: fixtures.memorials }));
+vi.mock('./life/chicken-yards', () => ({ placeChickens: fixtures.chickens }));
 
 vi.mock('@mapbox/vector-tile', () => ({
   VectorTile: class {
@@ -227,4 +229,27 @@ it('prepares memorial sites once at archive maximum zoom for capable packs befor
   send({ type: 'tile', key: '16/1/3', z: 16, x: 1, y: 3 });
   await vi.waitFor(() => expect(fixtures.memorials).toHaveBeenCalledOnce());
   expect(fixtures.memorials).toHaveBeenCalledWith({ z: 16, x: 1, y: 3 }, life);
+});
+
+it('places chickens in the closest tiles, for a city whose roosters are heard', async () => {
+  fixtures.fetch.mockResolvedValue({ data: new Uint8Array() });
+  const life = {};
+  fixtures.geometry.mockReturnValue({ life });
+  const scope = {
+    postMessage: vi.fn(),
+    onmessage: null as ((event: MessageEvent<WorkerRequest>) => void) | null,
+  };
+  vi.stubGlobal('self', scope);
+  await import('./tiles.worker');
+  const send = (data: WorkerRequest) => scope.onmessage!({ data } as MessageEvent<WorkerRequest>);
+  const asked = async (data: WorkerRequest) => {
+    const answers = scope.postMessage.mock.calls.length;
+    send(data);
+    await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalledTimes(answers + 1));
+  };
+  for (const roosters of [false, true]) {
+    await asked({ type: 'init', url: '/test.pmtiles', ...(roosters && { roosters }) });
+    for (const z of [15, 16]) await asked({ type: 'tile', key: `${z}/1/2`, z, x: 1, y: 2 });
+  }
+  expect(fixtures.chickens.mock.calls).toEqual([[{ z: 16, x: 1, y: 2 }, life]]);
 });

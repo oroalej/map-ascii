@@ -14,7 +14,7 @@ import { optionalProgram } from '../optional-programs';
 import type { Weather } from '../passes';
 import { cloudFragment } from '../shaders/drawings/clouds';
 import { fullscreenVertex } from '../shaders/fullscreen';
-import { drawingUniforms, type DrawingFrame } from './frame';
+import { drawingUniforms, Marked, type DrawingFrame } from './frame';
 import { castShade, sunShade } from './shade';
 
 /** From where on a shadow is only a few characters, to where it would be a speck: m a character. */
@@ -99,10 +99,10 @@ export function shadeGround(
   // The crowns are over the shadows: their characters are marked in the stencil (drawings.ts).
   if (shade || still) {
     gl.enable(gl.STENCIL_TEST);
-    gl.stencilFunc(gl.EQUAL, 0, 1);
+    gl.stencilFunc(gl.EQUAL, 0, Marked.trees);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.stencilFunc(gl.EQUAL, 1, 1);
+    gl.stencilFunc(gl.EQUAL, Marked.trees, Marked.trees);
     setChangedUniforms(info, { u_dark: [0, 0] }, programs.fullUniforms);
   }
   gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -10,6 +10,7 @@ import {
   CLASS_ZOOM,
   EMOJI_ZOOM,
   MOOD_GLYPHS,
+  PEDDLER_SERVINGS,
   type AtlasClass,
 } from '@atlas/shared';
 import type { LegendFocus, LifeFocus } from './focus';
@@ -33,6 +34,7 @@ import {
   LINES,
   RAMPS,
   FITS,
+  SERVED,
   Stuff,
   STUFFS,
 } from './characters';
@@ -52,7 +54,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -66,6 +68,8 @@ export type LegendEntry = {
   glyphs: string;
   /** Their CSS color. */
   color: string;
+  /** Each character's own, where they are told apart by it. */
+  colors?: readonly string[];
 };
 
 /** Separate geographic features from animated agents and illustrative events by stable identity. */
@@ -77,6 +81,8 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:frogs' ||
     WILD.some(([what]) => entry.id === `info:${what}`) ||
     entry.id === 'info:puddles' ||
+    entry.id === 'info:fireflies' ||
+    entry.id === 'info:servings' ||
     entry.id === 'info:mist' ||
     entry.id === 'info:clouds' ||
     entry.id === 'info:season-visitors' ||
@@ -153,6 +159,7 @@ const lifeGlyphs: Readonly<Partial<Record<LifeFocus, string>>> = {
   boats: '<==>',
   trains: '[===]',
   birds: 'v ^',
+  chickens: '>#= o',
   vendors: '{*}@',
 };
 const movingGlyphs = (group: LifeFocus, far: boolean) => (far ? DOTS : (lifeGlyphs[group] ?? DOTS));
@@ -209,6 +216,8 @@ const CROPS = [
 ] as const;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
+/** Fireflies, as they are drawn (touch/fireflies.ts). */
+const FIREFLIES = '#e2f56a';
 /** The dawn's mist and fog, half way from night to day (life/mist.ts `mistInk`). */
 const MIST = '#99a6b5';
 /** A roof and a street in a cloud's shadow (shaders/drawings/clouds.ts `SHADED`). */
@@ -416,6 +425,14 @@ export function legendEntries(
       glyphs: movingGlyphs('pets', far),
       color: thing(theme.vehiclePaints[Paint.orange]!),
     });
+  if (life && inView && has('chickens'))
+    entries.push({
+      id: 'life:chickens',
+      classes: [],
+      label: 'Chickens (illustrative)',
+      glyphs: movingGlyphs('chickens', far),
+      color: thing(theme.vehiclePaints[Paint.red]!),
+    });
   if (inView)
     for (const [what, label, glyphs, hex] of CROPS)
       if (has(what))
@@ -431,6 +448,14 @@ export function legendEntries(
     const last = entries.map(legendGroup).lastIndexOf('Simulated');
     entries.splice(last < 0 ? entries.length : last + 1, 0, entry);
   };
+  if (life && inView && has('kites'))
+    simulated({
+      id: 'life:kites',
+      classes: [],
+      label: 'Kites (simulated)',
+      glyphs: '<+>~',
+      color: thing(theme.vehiclePaints[Paint.red]!),
+    });
   if (life && inView && has('fish'))
     simulated({
       id: 'info:fish',
@@ -438,6 +463,29 @@ export function legendEntries(
       label: 'Fish (simulated)',
       glyphs: '~0>',
       color: css(Stuff.water, theme.styles.water_river?.color ?? theme.label),
+    });
+  if (life && inView && has('fireflies'))
+    simulated({
+      id: 'info:fireflies',
+      classes: [],
+      label: 'Fireflies (simulated)',
+      glyphs: '. * :',
+      color: FIREFLIES,
+    });
+  const served = PEDDLER_SERVINGS.filter((serving) => inView?.seen.includes(serving)).flatMap(
+    (serving) => {
+      const [glyphs, ...colors] = SERVED[serving];
+      return colors.map((color) => [glyphs[2]!, `#${color.toString(16)}`] as const);
+    },
+  );
+  if (life && served.length)
+    simulated({
+      id: 'info:servings',
+      classes: [],
+      label: 'Street food in the hand (simulated)',
+      glyphs: served.map(([glyph]) => glyph).join(''),
+      color: served[0]![1],
+      colors: served.map(([, color]) => color),
     });
   if (life && inView && has('frogs'))
     simulated({
@@ -646,6 +694,8 @@ export function legendEntries(
     const life = entry.classes.flatMap((cls) => (lifeGroups[cls] ? [lifeGroups[cls]] : []));
     if (entry.id === 'life:vendors') life.push('vendors');
     if (entry.id === 'life:pets') life.push('pets');
+    if (entry.id === 'life:kites') life.push('kites');
+    if (entry.id === 'life:chickens') life.push('chickens');
     if (classes.length || life.length) entry.focus = { classes, life };
     if (entry.id === 'info:folklore') entry.focus = { classes: [], life: [], folklore: true };
   }

@@ -663,6 +663,31 @@ describe('packLife dogs and shadows', () => {
     }
   });
 
+  it('has a kite cast its shadow from higher up, and picks it by it and its string', () => {
+    const out = new Uint8Array(big.cols * big.rows * 4);
+    const owners = new Uint32Array(big.cols * big.rows);
+    const m = 1 / 111_320;
+    const kite: VisibleAgent = { kind: 'bird', lng: 0, lat: 0, ahead: [0, m], flap: 0, kite: { pull: 1 } }; // prettier-ignore
+    const layer = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
+    const line = { points: [[-20 * m, 0], [0, 0]] as [number, number][], paints: [1], layer }; // prettier-ignore
+    const string: VisibleAgent = { kind: 'bird', lng: -20 * m, lat: 0, flap: 0, line };
+    const sun = { azimuth: 180, altitude: 60 };
+    packLife(out, metric, [string, kite], themes.dark, () => 1, sun, undefined, { owners });
+    expect(owners[15 * big.cols + 14]).toBe(1);
+    expect(owners[15 * big.cols + 20]).toBe(2);
+    // 22 m up and the sun at 60°: 12.7 m north.
+    expect(cellOf(out, 20, 8)).toEqual([0, 0, 0, LIFE_SHADOW]);
+    // Lower, as it dives, that is closer.
+    const low = { ...kite, kite: { pull: 1, high: 0.5 } };
+    packLife(out, metric, [low], themes.dark, () => 1, sun);
+    expect(cellOf(out, 20, 8)).toEqual([0, 0, 0, 0]);
+    // In the hand it has none, and is where people are.
+    const held = { ...kite, kite: { pull: 0, held: true } as const };
+    packLife(out, metric, [held], themes.dark, () => 1, sun);
+    expect(cellOf(out, 20, 8)).toEqual([0, 0, 0, 0]);
+    expect(cellOf(out, 20, 15)[2]).toBe(agentBit.person);
+  });
+
   it('never casts a shadow over an agent', () => {
     const out = new Uint8Array(big.cols * big.rows * 4);
     const sun = { azimuth: 180, altitude: 45 };

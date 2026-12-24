@@ -6,7 +6,7 @@ import { classId } from '../classes';
 import { FITS } from '../characters';
 import { gustGlsl } from '../life/gusts';
 import { skyNoiseGlsl } from '../life/sky';
-import { float } from '../shaders/ascii';
+import { float } from '../shaders/float';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { cellHashGlsl } from '../shaders/hash';
 import { Front, frontGlsl } from './fronts';

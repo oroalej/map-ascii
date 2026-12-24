@@ -7,7 +7,8 @@
  * its edge would blink as it goes by.
  */
 import { LABEL_BOX } from '../../labels';
-import { float, overGlsl } from '../ascii';
+import { overGlsl } from '../ascii';
+import { float } from '../float';
 import { feetGlsl } from './shade';
 
 /** In the alpha of a pick: from here on it is a character of the drawings, and this one is blank. */
@@ -105,7 +106,8 @@ void main() {
     if ((codeOf(texelFetch(u_picks, on, 0)) & ${DRAWN - 1}) != 0) discard;
   }
   // So is rain: a drop takes the place of the character it falls on.
-  if (dropAt((u_base + boxOf(corner + box / 2)) & 4095)) discard;
+  ivec2 under = boxOf(corner + box / 2);
+  if (dropAt((u_base + under) & 4095)) discard;
   code -= ${DRAWN};
   ivec2 letter = ivec2(code % u_columns, code / u_columns) * box;
   float ink = texelFetch(u_letters, letter + at - corner, 0).r;
@@ -113,7 +115,8 @@ void main() {
     ivec2 drop = ivec2(u_rainGlyph % u_columns, u_rainGlyph / u_columns) * box;
     ink *= 1.0 - texelFetch(u_letters, drop + at - boxOf(at) * box, 0).r;
   }
-  vec3 color = flashed(texelFetch(u_movers, v_on.xy + cell, 0).rgb);
+  // As lit as the ground under its middle.
+  vec3 color = flashed(relit(texelFetch(u_movers, v_on.xy + cell, 0).rgb, litAt(under)));
   vec2 on = screen + u_labelShift, label = labelInk(on);
   if (label.y > 0.0) {
     color *= ${float(LABEL_BOX.dim)};

@@ -1,12 +1,11 @@
 import { LifeWorld } from './simulate';
 import { configureLifeWorld, runLifeFrame } from './worker-api';
 import { simulationSeasons } from './seasonal-simulation';
-import { runtimeFolklore } from './folklore-config';
+import { EMPTY_FOLKLORE, runtimeFolklore } from './folklore-config';
 import { makeCellGuard } from './cell-guard';
-import { spawnMargin } from './births';
+import { spawnMargin } from './config';
 import { LifePreparation } from './preparation';
 import { EMPTY_PUFFS } from './exhaust';
-import { EMPTY_FOLKLORE } from './folklore';
 import { isEmergencyCraft } from './emergency';
 import type { FrameProfiler } from '../profile';
 import { restoreAreas } from './areas';
@@ -38,6 +37,7 @@ export function createConfiguredInlineHost(
     seasons: simulationSeasons(options.cityLife?.seasons),
     shopSchedule: options.cityLife?.schedules?.shops,
     flyways: options.cityLife?.flyways,
+    farmland: options.farmland,
     peddlers: options.cityLife?.peddlers,
     folklore: runtimeFolklore(options.cityLife),
     emergencyConfig: options.cityLife?.emergency,

@@ -14,13 +14,26 @@ export type Pointed = {
   sy: number;
 };
 
+/** A parasol on the screen: its middle and half its size, canvas px, a little more than it covers. */
+type Parasol = { at: readonly [number, number]; reach: readonly [number, number] };
+const parasols = new WeakMap<object, Map<number, Parasol>>();
+/**
+ * Where the parasols in the picture on these targets are, by the `inspectionId` of whose they are:
+ * far enough ahead of a small cart that no cell of theirs is near. drawings/agents.ts writes it.
+ */
+export function parasolsOn(targets: object): Map<number, Parasol> {
+  let found = parasols.get(targets);
+  if (!found) parasols.set(targets, (found = new Map<number, Parasol>()));
+  return found;
+}
+
 const part = (at: number, cell: number, count: number) =>
   Math.min(count - 1, Math.max(0, Math.floor((at - cell) * count)));
 
 /**
- * The agent in the pointed cell, or else the nearest within `reach`. Agents are drawn in whole
- * characters (drawings/agents.ts), which are larger than the cells that say who is where, so the
- * pointer can be on a drawing and yet beside its cells.
+ * The agent in the pointed cell, or else whose parasol is there, or the nearest within `reach`.
+ * Agents are drawn in whole characters (drawings/agents.ts), which are larger than the cells that
+ * say who is where, so the pointer can be on a drawing and yet beside its cells.
  */
 export function pointedAgent(
   point: readonly [number, number],
@@ -36,6 +49,22 @@ export function pointedAgent(
   });
   const own = at(Math.floor(x), Math.floor(y));
   if (own.agent || !reach) return own;
+  for (const [id, parasol] of parasolsOn(targets)) {
+    const [across, down] = [0, 1].map(
+      (i) => (point[i]! * dpr - parasol.at[i]!) / parasol.reach[i]!,
+    );
+    if (Math.hypot(across!, down!) >= 1) continue;
+    const index = agents.findIndex(({ inspectionId }) => inspectionId === id);
+    // The nearest of their cells, or a tree over the first one would hide them all.
+    let [beside, least] = [own, Infinity];
+    owners.forEach((owner, i) => {
+      if (index < 0 || owner !== index + 1) return;
+      const [col, row] = [i % targets.cols, Math.floor(i / targets.cols)];
+      const off = Math.hypot(col + 0.5 - x, row + 0.5 - y);
+      if (off < least) [beside, least] = [at(col, row), off];
+    });
+    if (beside.agent) return beside;
+  }
   let nearest = own,
     least = 1;
   for (let row = Math.floor(y - reach[1]); row <= y + reach[1]; row++)

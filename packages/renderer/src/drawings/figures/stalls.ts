@@ -98,91 +98,116 @@ $ cart
 =
 # : p
 $ box-cart
- .-----. :  lllllll
-=|(O)O8| : wpdbdchp
- 'o---o' :  pwpppwp
+ .o=-=o. :  lwapawl
+=|O:O:O| : wpcpaphp
+ 'o=-=o' :  pwapawp
 -
-.---. : lllll
-|(O)| : pdbdp
-|8oO| : phhcp
-'o=o' : pwdwp
+.-=-. : lpapl
+o(O)o : wcccw
+|O:O| : paphp
+o-=-o : wpdpw
 -
-   .---. :    lllll
-  /(O)/  :   pdbdp 
- /O8o/   :  pchhp  
-='o-'    : wpwpp   
+   .-=-. :    lpapl
+  o(O)o  :   wcccw 
+ /O:O/   :  paphp  
+=o--o    : wwppw   
 =
-=[oO] : wpbcp
+=[OOO] : wpcahp
 -
-[oO] : pbcp
- ""  :  ww 
+[OOO] : pcahp
+ ===  :  www 
 -
- /oO] :  pbcp
-'""   : wdd  
+ /OOO] :  pcahp
+===    : www   
+=
+OOO : cah
 =
 # : p
 $ fry-cart
- .~~---. :  dSSdddd
+ .o~~-o. :  dwSSdwd
 =|(%)||* : wdwbwssH
  'o---o' :  dwdddwd
 -
 .---* : ddddH
-|(%)| : dwbwd
+o(%)o : wwbww
 |~||| : dSssd
-'o=o' : dwdwd
+o-=-o : wdwdw
 -
    .---* :    ddddH
-  /(%)/  :   dwbwd 
+  o(%)o  :   wwbww 
  /~||/   :  dSssd  
-='o-'    : wdwdd   
+=o--o    : wwddw   
 =
 =[%~* : wdbSH
 -
 [%~] : dbSd
- ""  :  ww 
+ ==  :  ww 
 -
  /%~* :  dbSH
-'""   : wdd  
+==    : ww   
 =
 # : p
 $ flatbed-cart
- [%%#=ii] :  psshhggp
-=[%##=!i] : wpshhhggp
+  o    o  :   w    w 
+ [%%#=::] :  psshhggp
+=[%##=::] : wpshhhggp
   o    o  :   w    w 
 -
-[iii] : pgggp
-[##=] : phhhp
+[:::] : pgggp
+o##=o : whhhw
 [%%%] : psssp
-'o=o' : pwdwp
+o-=-o : wpdpw
 -
-   .iii] :    pgggp
-  /##=/  :   phhhp 
+   .:::] :    pgggp
+  o##=o  :   whhhw 
  /%%%/   :  psssp  
-='o-'    : wpwpp   
+=o--o    : wwppw   
 =
-=[%#i : wpshg
+=[%#] : wpshp
 -
 [%#] : pshp
- ""  :  ww 
+ ==  :  ww 
 -
- /%#i :  pshg
-'""   : wdd  
+ /%#] :  pshp
+==    : ww   
 =
 # : p
 $ parasol
- .---.  :  lllll 
-(\##/=) : appppaa
-(=/##\) : aappppa
- '---'  :  ddddd 
+  _|||||_   :   paaaaap  
+ /##|||##\  :  pppaaappp 
+/=###|###=\ : aapppapppaa
+====(@)==== : aaaahhhaaaa
+\=###|###=/ : aapppapppaa
+ \##|||##/  :  pppaaappp 
+  '|||||'   :   paaaaap  
 -
- .-|-.  :  lllll 
-(##|==) : ppppaaa
-(==|##) : aaapppp
- '-|-'  :  ddddd 
+  _|||##_   :   paaappp  
+ /\\||###\  :  paaaapppa 
+/###\|#//=\ : ppppaapaaaa
+====(@)==== : aaaahhhaaaa
+\=//#|\###/ : aaaapaapppp
+ \###||\\/  :  apppaaaap 
+  '##|||'   :   pppaaap  
 =
-(#=#) : papap
+ _|||_  :  paaap 
+/##|##\ : pppappp
+===O=== : aaahaaa
+\##|##/ : pppappp
+ '|||'  :  paaap 
 -
-(=#=) : apapa
+ _||#_  :  paapp 
+/#\|#/\ : ppaapaa
+===O=== : aaahaaa
+\/#|\#/ : aapaapp
+ '#||'  :  ppaap 
+=
+ /#\  :  pap 
+(=O=) : aahaa
+ \#/  :  pap 
+-
+ /#\  :  aap 
+(#O#) : pphpp
+ \#/  :  paa 
 =
 % : p
 $ andas

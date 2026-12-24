@@ -3,7 +3,7 @@
  * (`frontGlsl`) and for people and animals, so what is dug, planted or cut is always right behind
  * them. All of it in a plot's own coordinates, m along and across.
  */
-import { float } from '../shaders/ascii';
+import { float } from '../shaders/float';
 import type { Spot } from './land';
 
 export const Front = {

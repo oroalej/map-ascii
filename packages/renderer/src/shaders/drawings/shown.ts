@@ -10,6 +10,8 @@ export const subAt = (at: string) =>
 
 /** Beside a class's `CellBit`s: it lies over whoever is there, as leaves and roofs do. */
 export const COVER = 1 << 10;
+/** Beside an agent's: it is up where the eaves are, and of what covers the ground only leaves are over it. */
+export const HIGH = 1 << 19;
 
 /** Whether whoever goes on these kinds of ground may be seen on what is there. */
 export const shownGlsl = /* glsl */ `
@@ -38,6 +40,6 @@ bool shown(ivec2 at, int bits) {
 // characters: birds are over everything.
 bool covered(vec2 at, int flags) {
   vec2 e = vec2(0.4 * u_box.x, 0.0);
-  return (flags & ${CellBit.bird}) == 0 && (shaded(at - e) || shaded(at + e) || !shown(${subAt('at')}, flags & ${bits}));
+  return (flags & ${CellBit.bird}) == 0 && (shaded(at - e) || shaded(at + e) || ((flags & ${HIGH}) == 0 && !shown(${subAt('at')}, flags & ${bits})));
 }
 `;

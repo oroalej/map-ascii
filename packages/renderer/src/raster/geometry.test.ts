@@ -42,6 +42,7 @@ import {
   type TilePoint,
   transferables,
 } from './geometry';
+import { SHORE_STRIDE } from './shore-trees';
 import { MARK_STRIDE, TileMark } from './tile-marks';
 
 const layer = (features: TileFeatureLike[], extent = EXTENT): TileLayerLike => ({
@@ -1234,6 +1235,40 @@ describe('buildTileGeometry', () => {
     expect(near.marks![0]).toBe(TileMark.verge);
     expect(transferables(near)).toContain(near.marks!.buffer);
     expect(built(13).marks).toBeUndefined();
+  });
+
+  it('tells which crowns stand by a river or a pond, in the finest tiles, but not by a pool', () => {
+    const tree = feature(1, { id: 'osm:node/1', class: 'tree', crown: 8, height: 8 }, [
+      [[1000, 1000]],
+    ]);
+    const built = (z: number, water: TileFeatureLike) =>
+      buildTileGeometry({ map: layer([tree, water]) }, createIdRegistry(), { z, x: 1, y: 1 }, 16);
+    const river = feature(2, { id: 'osm:way/2', class: 'water_river' }, [
+      [
+        [1000, 1100],
+        [1200, 1100],
+      ],
+    ]);
+    const pond = (kind: string) =>
+      feature(3, { id: 'osm:way/3', class: 'water_area', kind }, [square(1020, 1020, 200)]);
+    const near = built(16, river);
+    expect(near.shoreTrees).toHaveLength(SHORE_STRIDE);
+    expect([...near.shoreTrees!.slice(0, 2)]).toEqual([1000, 1000]);
+    expect(transferables(near)).toContain(near.shoreTrees!.buffer);
+    expect(built(16, pond('natural=water')).shoreTrees).toHaveLength(SHORE_STRIDE);
+    expect(built(16, pond('leisure=swimming_pool')).shoreTrees).toBeUndefined();
+    expect(built(15, river).shoreTrees).toBeUndefined();
+    // Nor where traffic goes by.
+    const street = feature(2, { id: 'osm:way/4', class: 'road_minor' }, [
+      [
+        [900, 950],
+        [1200, 950],
+      ],
+    ]);
+    const busy = { map: layer([tree, river, street]) };
+    expect(
+      buildTileGeometry(busy, createIdRegistry(), { z: 16, x: 1, y: 1 }, 16).shoreTrees,
+    ).toBeUndefined();
   });
 
   it('adds no strips without a tile address or a width', () => {

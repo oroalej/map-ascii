@@ -83,6 +83,9 @@ export const ADOPT = {
   /** Quantized vertex matching tolerance in the destination tile's units. */
   vertexSnap: 2,
 } as const;
+/** Two CSS cells in meters; admission alone applies the minimum protected margin (births.ts). */
+export const spawnMargin = (cellMeters: number, aspect: number) =>
+  2 * cellMeters * Math.max(1, aspect);
 /** A lane's width, m (the pipeline's, for roads tagged with lanes but no width). */
 export const LANE_WIDTH_M = 3.2;
 /** The width of a road line without one, m. */
@@ -1086,9 +1089,9 @@ export const BIRD_WEATHER = { shelter: 0.5, drift: 12, push: 0.5 } as const;
 /**
  * A flying bird's shadow (life/draw.ts): it flies `altitude` m up, so its shadow falls that
  * height over the tangent of the sun's altitude away from the sun, but never more than `reach`
- * m off; it darkens the ground by `dark`.
+ * m off; it darkens the ground by `dark`. A `kite` flies higher.
  */
-export const BIRD_SHADOW = { altitude: 8, reach: 40, dark: 0.3 } as const;
+export const BIRD_SHADOW = { altitude: 8, kite: 22, reach: 40, dark: 0.3 } as const;
 
 /**
  * A life texel with no agent (kind bits 0) whose last byte is this marks a flying bird's shadow:

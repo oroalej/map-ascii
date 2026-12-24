@@ -1,0 +1,188 @@
+/**
+ * What a click on a traffic light does at its junction (SPEC.md §4 "Taps"): the green ends early, and
+ * whoever that catches, or lets go, says so; and one clicked five times in a row breaks down, so its
+ * streets do without it for a while. Pure rules for the phases are in signals.ts; how vehicles take
+ * turns without lights is what they do at any other junction (junctions.ts, pedestrians.ts).
+ */
+import type { EmojiMood } from '@atlas/shared';
+import { tileToLngLat } from '../raster/tile-space';
+import { DRIVER, SIGNAL } from './config';
+import { isUrgent } from './emergency';
+import { sample } from './exhaust';
+import { takesIt } from './pokes';
+import {
+  signalIdentity,
+  signalState,
+  SignalPresses,
+  type SignalOffsets,
+  type SignalWent,
+} from './signals';
+import type { Gatherer, Mover, TileLife } from './simulate';
+import type { LifeTap } from './tap';
+
+export const JUNCTION_MOODS = {
+  /** So many drivers complain of a change, and so many drivers and people are glad of a green. */
+  caught: 4,
+  glad: 2,
+  /** How long drivers hold it against the light that it caught them, s. */
+  grudge: 90,
+  /** Who stands at the line is this near to it, m, and who hears of a fault this near to its lights. */
+  line: 4,
+  queue: 15,
+  near: 25,
+  /** While the lights are out someone sounds their horn, s apart; a bubble is up for 2.5 s. */
+  honks: [2, 5],
+} as const;
+
+type Light = NonNullable<LifeTap['signal']>;
+/** What it goes by, besides its own state. */
+export type SignalStreets = {
+  clock: number;
+  emojiClock: number;
+  tiles: () => Iterable<TileLife>;
+  /** Whether someone is there to be seen. */
+  shown: (life: TileLife, owner: Mover | Gatherer) => boolean;
+  /** How they take being caught again (pokes.ts `Patience`). */
+  temper: (owner: Mover, from: number) => number;
+  /** Has the nearest people show these moods in turn. */
+  people: (at: readonly [number, number], reach: number, moods: readonly EmojiMood[]) => void;
+};
+
+export class SignalTaps {
+  private readonly presses = new SignalPresses();
+  /** Greens a click brought forward, and when they come. */
+  private due: (Light & { at: number })[] = [];
+  /** The controllers that are out, and when a horn is next heard there. */
+  private readonly out = new Map<string, Light & { horn: number; horns: number }>();
+  /** How often a driver was caught lately. */
+  private readonly grudges = new WeakMap<Mover, { times: number; at: number }>();
+
+  get offsets(): SignalOffsets | undefined {
+    return this.presses.snapshot();
+  }
+  /** A tile that comes, or comes back, goes by the same clocks as the others. */
+  adopt(life: TileLife) {
+    const { offsets, broken } = this.presses;
+    life.signals.offsets = life.crossingWaits.signalOffsets = offsets;
+    life.signals.broken = broken;
+    life.pedestrianCrossings.unlight(life.signals);
+  }
+
+  tap(light: Light, streets: SignalStreets): SignalWent | undefined {
+    const { seed, midBlock } = light;
+    if (![...streets.tiles()].some(({ signals }) => signals.find(seed, midBlock))) return undefined;
+    const went = this.presses.press(seed, midBlock, streets.clock);
+    if (went === 'busy' || went === 'dead') return went;
+    for (const life of streets.tiles()) this.adopt(life);
+    const key = signalIdentity(seed, midBlock);
+    this.due = this.due.filter((other) => signalIdentity(other.seed, other.midBlock) !== key);
+    if (went === 'changed') {
+      this.due.push({ ...light, at: streets.clock + SIGNAL.amber + SIGNAL.allRed });
+      this.caught(light, streets);
+    } else {
+      this.out.set(key, { ...light, horn: streets.emojiClock + JUNCTION_MOODS.honks[1], horns: 0 });
+      this.feel(light, streets, 'confused');
+    }
+    return went;
+  }
+
+  /** Whether there is anything to wait for. */
+  get busy() {
+    return this.due.length + this.out.size > 0;
+  }
+  /** On to the next step: the greens that come, and the lights that work again. */
+  step(streets: SignalStreets) {
+    if (this.due.length) {
+      const come = this.due.filter(({ at }) => streets.clock >= at);
+      if (come.length) this.due = this.due.filter((light) => !come.includes(light));
+      for (const light of come) this.glad(light, streets);
+    }
+    if (!this.out.size) return;
+    const mended = this.presses.mend(streets.clock);
+    if (mended.length) for (const life of streets.tiles()) this.adopt(life);
+    for (const key of mended) {
+      this.feel(this.out.get(key)!, streets, 'relaxed');
+      this.out.delete(key);
+    }
+    for (const light of this.out.values())
+      if (streets.emojiClock >= light.horn) this.honk(light, streets);
+  }
+
+  /** The drivers on their way to a controller's lines, the nearest first. */
+  private drivers({ seed, midBlock }: Light, { tiles, shown }: SignalStreets) {
+    const found = [];
+    for (const life of tiles()) {
+      if (!life.signals.find(seed, midBlock)) continue;
+      for (const m of life.movers) {
+        // An emergency vehicle goes by rules of its own.
+        if (m.kind !== 'vehicle' || !m.vehicle || isUrgent(m)) continue;
+        const at = life.signals.approach(m, seed, midBlock);
+        if (at && shown(life, m)) found.push({ life, m, ...at });
+      }
+    }
+    return found.sort((a, b) => a.ahead - b.ahead || a.m.rank - b.m.rank);
+  }
+  private readonly stands = ({ life, m }: { life: TileLife; m: Mover }) =>
+    (m.v ?? m.speed) < DRIVER.standing * life.perMeter;
+
+  /** Every other one sounds the horn at first, and whoever is caught again is worse each time. */
+  private caught(light: Light, streets: SignalStreets) {
+    const { clock, emojiClock } = streets;
+    this.drivers(light, streets)
+      .filter(({ life, m }) => life.signals.caught(m, light.seed, light.midBlock, clock))
+      .slice(0, JUNCTION_MOODS.caught)
+      .forEach(({ life, m }, i) => {
+        const last = this.grudges.get(m);
+        const times = last && emojiClock - last.at < JUNCTION_MOODS.grudge ? last.times : 0;
+        this.grudges.set(m, { times: times + 1, at: emojiClock });
+        const { mood } = takesIt('driver', streets.temper(m, times + (i % 2)));
+        life.pokeEmoji(m, 'driver', mood, emojiClock);
+      });
+  }
+
+  /** Whoever stood first at a line that is green now, and whoever waited at a curb to walk. */
+  private glad(light: Light, streets: SignalStreets) {
+    const { seed, midBlock } = light;
+    const { clock, emojiClock, tiles, shown } = streets;
+    const phase = signalState(seed, clock, midBlock, this.presses.offsets);
+    this.drivers(light, streets)
+      .filter((d) => phase[d.group] === 'green' && d.ahead < JUNCTION_MOODS.line && this.stands(d))
+      .slice(0, JUNCTION_MOODS.glad)
+      .forEach(({ life, m }) => life.requestEmoji(m, 'driver', 'happy', emojiClock));
+    let glad = 0;
+    for (const life of tiles())
+      for (const owner of [...life.movers, ...life.gatherers]) {
+        if (glad >= JUNCTION_MOODS.glad) return;
+        if ('kind' in owner && owner.kind !== 'person') continue;
+        if (!life.crossingWaits.mayGo(owner, seed, midBlock, clock) || !shown(life, owner))
+          continue;
+        life.requestEmoji(owner, 'person', glad++ ? 'wave' : 'happy', emojiClock);
+      }
+  }
+
+  /** Two who drive and two on foot show what they make of the lights going out, or coming back. */
+  private feel(light: Light, streets: SignalStreets, mood: EmojiMood) {
+    this.drivers(light, streets)
+      .slice(0, 2)
+      .forEach(({ life, m }) => life.pokeEmoji(m, 'driver', mood, streets.emojiClock));
+    for (const life of streets.tiles()) {
+      const at = life.signals.find(light.seed, light.midBlock);
+      if (!at) continue;
+      streets.people(tileToLngLat(life.tile, at), JUNCTION_MOODS.near, [mood, mood]);
+      return;
+    }
+  }
+
+  /** One of those who wait for their turn; who, and when the next one does, is a hash. */
+  private honk(light: Light & { horn: number; horns: number }, streets: SignalStreets) {
+    const chance = (tag: number) => sample(light.seed, light.horns, tag);
+    const waiting = this.drivers(light, streets).filter(
+      (d) => d.ahead < JUNCTION_MOODS.queue && this.stands(d),
+    );
+    const one = waiting[Math.floor(chance(1) * waiting.length)];
+    one?.life.requestEmoji(one.m, 'driver', 'honk', streets.emojiClock);
+    const [least, most] = JUNCTION_MOODS.honks;
+    light.horn = streets.emojiClock + least + (most - least) * chance(2);
+    light.horns++;
+  }
+}

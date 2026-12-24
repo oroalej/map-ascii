@@ -1,5 +1,6 @@
 import type { Atlas, Interaction, SoundingAgent, Surroundings, WildCue } from '@atlas/renderer';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useEmojiStore } from '@/state/emoji';
 import { Player } from './player';
 import { ground, scene } from './scene.test-utils';
 import { startSoundscape } from './soundscape';
@@ -179,6 +180,37 @@ it('answers a click once, and sounds the horn when its bubble shows on another',
   expect(handlers.size).toBe(0);
 });
 
+it('sounds each loop of a kite in turn, until it comes down or nobody watches', async () => {
+  const kite = { kind: 'bird' as const, kite: { pull: 1 }, drawSeed: -5, lng: 0, lat: 0 };
+  s = { ...s, rain: 0, agents: [kite] };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const clicks = async (...begins: number[]) => {
+    const before = context.sources.length;
+    for (const loops of begins) {
+      const reply = { mood: 'wave' as const, temper: 0, loops };
+      emit('interact', { kind: 'agent', agent: kite, reply, lng: 0, lat: 0 } satisfies Interaction);
+    }
+    await vi.advanceTimersByTimeAsync(1000);
+    const heard = context.sources.slice(before).filter(({ loop }) => !loop);
+    expect(heard).toHaveLength(begins.length);
+    return () => heard.filter(({ stop }) => stop.mock.calls.length).length;
+  };
+  const stopped = await clicks(0, 2.5, 5);
+  // One more click ends none of them.
+  expect(stopped()).toBe(0);
+  s = { ...s, agents: [{ ...kite, kite: { pull: 0, held: true } }] };
+  await vi.advanceTimersByTimeAsync(500);
+  expect(stopped()).toBe(3);
+  s = { ...s, agents: [kite] };
+  const left = await clicks(0, 2.5);
+  expect(left()).toBe(0);
+  s = { ...s, watched: false };
+  await vi.advanceTimersByTimeAsync(500);
+  expect(left()).toBe(2);
+  stop();
+});
+
 it('rings a listed church when it is clicked', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';
@@ -266,6 +298,46 @@ it('keeps one horn for every part of an angry answer, and says nothing more for 
   play.mockRestore();
 });
 
+it('has a vendor call in the words of the pack, always in the same voice, and serve', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const broth = { id: 'broth', label: 'Broth', prop: 'pole-buckets' as const };
+  const life = {
+    peddlers: [
+      { ...broth, hours: [], lines: [], perTile: 1 as const, shout: ['he', 'yo'], source: [] },
+    ],
+  };
+  const stop = startSoundscape(atlas, 'fixture', life, context as unknown as AudioContext);
+  const vendor = (calls: number, served: number) => ({
+    ...{ kind: 'person' as const, lng: 0, lat: 0, inspectionId: 5 },
+    peddler: { ...broth, parasol: 0, lamp: 0, calls, stand: { ready: true, served } },
+  });
+  const look = async (calls: number, served: number, ms = 250) => {
+    s = { ...s, agents: [vendor(calls, served)] };
+    await vi.advanceTimersByTimeAsync(ms);
+  };
+  const heard = () => {
+    const names = play.mock.calls.map(([name, , , , who]) => [name, who]);
+    play.mockClear();
+    return names.filter(([name]) => /shout|scoop|mm/.test(String(name)));
+  };
+  await look(1, 0);
+  const reply = { mood: 'happy' as const, temper: 0 };
+  const agent = vendor(1, 0);
+  emit('interact', { kind: 'agent', agent, reply, lng: 0, lat: 0 } satisfies Interaction);
+  await look(2, 0);
+  expect(heard()).toEqual([['shout:he-yo', 5]]);
+  await look(2, 1);
+  expect(heard().map(([name]) => name)).toEqual(['scoop', 'mm']);
+  await look(2, 1, 5000);
+  expect(heard()).toEqual([]);
+  await look(3, 1);
+  expect(heard()).toEqual([['shout:he-yo', 5]]);
+  stop();
+  play.mockRestore();
+});
+
 it('ends what is left of an answer when the same one is clicked again, or nobody watches', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';
@@ -330,10 +402,194 @@ it('ends the hum of a lamp that is switched off again, or whose block goes dark'
 it('answers the click that first lets the page make sound', async () => {
   const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
   s = { ...s, rain: 0 };
-  emit('interact', { kind: 'signal', lng: 0, lat: 0 } satisfies Interaction);
+  emit('interact', { kind: 'signal', went: 'changed', lng: 0, lat: 0 } satisfies Interaction);
   await vi.advanceTimersByTimeAsync(100);
-  expect(played()).toBe(1);
+  // Its button, and the relay after it.
+  expect(played()).toBe(2);
   stop();
+});
+
+it('presses a traffic light: clicks while it clears cut nothing short, one that breaks it does', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const press = async (went: 'changed' | 'busy' | 'broke' | 'dead' | 'mended', lng = 0) => {
+    emit('interact', { kind: 'signal', went, lng, lat: 0 } satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+  };
+  /** Of every sound so far, whether it was cut short. */
+  const cut = () => context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  await press('changed');
+  await press('busy');
+  expect(cut()).toEqual([false, false, false]);
+  await press('broke');
+  expect(cut()).toEqual([true, true, true, false]);
+  // More clicks are silent, and let it run down.
+  await press('dead');
+  expect(cut()).toEqual([true, true, true, false]);
+  play.mockClear();
+  // It works again by itself: heard only from close by, and not by who isn't listening.
+  await press('mended', 0.0001);
+  await press('mended', 0.0004);
+  await press('mended', 0.003);
+  const gains = play.mock.calls.map(([name, { gain }]) => [name, gain] as const);
+  expect(gains.map(([name]) => name)).toEqual(['relay', 'hum', 'relay', 'hum']);
+  expect(gains[0]![1]).toBeGreaterThan(3 * gains[2]![1]);
+  const before = played();
+  context.state = 'suspended';
+  await press('mended');
+  expect([context.state, played()]).toEqual(['suspended', before]);
+  stop();
+  play.mockRestore();
+});
+
+it('ticks while a traffic light is broken, with a horn now and then, not a concert', async () => {
+  const fault = {
+    ...{ lng: 0, lat: 0 },
+    get lit() {
+      return (performance.now() / 1000) % 1;
+    },
+  };
+  s = { ...s, zoom: 19, rain: 0, faults: [fault] };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  /** Eight drivers at the junction lose patience in turn, two a second. */
+  const honking = (second: number) =>
+    Array.from({ length: 8 }, (_, i) => ({
+      ...{ kind: 'vehicle' as const, vehicle: 'car' as const, lng: 0, lat: 0, inspectionId: i },
+      ...((i - second) % 4 === 0 && {
+        emoji: { id: `${i}/${second}`, subject: 'driver' as const, mood: 'honk' as const },
+      }),
+    }));
+  for (let second = 0; second < 25; second++) {
+    s = { ...s, agents: honking(second) };
+    await vi.advanceTimersByTimeAsync(1000);
+  }
+  const names = play.mock.calls.map(([name]) => name);
+  expect(names.filter((name) => name === 'flasher').length).toBeGreaterThan(45);
+  expect(names.filter((name) => name === 'carHorn')).toHaveLength(3);
+  s = { ...s, faults: [], agents: [] };
+  await vi.advanceTimersByTimeAsync(1000);
+  play.mockClear();
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(play).not.toHaveBeenCalled();
+  stop();
+  play.mockRestore();
+});
+
+it('has a cat wonder once for each time the light finds it, unless Emoji is off', async () => {
+  s = { ...s, zoom: 19, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const caught = (id: string) => {
+    const emoji = { id, subject: 'cat' as const, mood: 'scared' as const };
+    s = { ...s, agents: [{ kind: 'cat', lng: 0, lat: 0, inspectionId: 1, rest: 'stare', emoji }] };
+  };
+  const wonders = () => play.mock.calls.filter(([name]) => name === 'mrr').length;
+  caught('a');
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(wonders()).toBe(1);
+  caught('b');
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(wonders()).toBe(2);
+  useEmojiStore.setState({ enabled: false });
+  caught('c');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(wonders()).toBe(2);
+  useEmojiStore.setState({ enabled: true });
+  stop();
+  play.mockRestore();
+});
+
+it('hears each rooster that answers from its own side, softer and duller the farther off', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  /** So many meters east of the middle. */
+  const east = (m: number) => ({ lng: m / 111_200, lat: 0 });
+  const answers = [-60, 200, 400].map((m, i) => ({ seed: 21 + i, ...east(m), after: 1 + i }));
+  const click = async (more: Partial<Extract<Interaction, { kind: 'crow' }>> = {}) => {
+    play.mockClear();
+    const crow = { kind: 'crow', who: 'rooster', seed: 20, after: 0, answers, ...east(0) } as const;
+    emit('interact', { ...crow, ...more } satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+    return play.mock.calls.map(([, { gain, pan, near }, delay, rate, who]) => ({ gain, pan, near, delay, rate, who })); // prettier-ignore
+  };
+  const [own, left, right, ...far] = await click();
+  // The last one is out of earshot.
+  expect(far).toEqual([]);
+  expect([own, left, right].map((one) => [one!.who, one!.delay])).toEqual([[20, 0], [21, 1], [22, 2]]); // prettier-ignore
+  expect(own!.pan).toBeCloseTo(0);
+  expect(left!.pan).toBeLessThan(0);
+  expect(right!.pan).toBeGreaterThan(0);
+  expect([own!.gain > left!.gain, left!.gain > right!.gain]).toEqual([true, true]);
+  expect([own!.near! > left!.near!, left!.near! > right!.near!]).toEqual([true, true]);
+  // Each in a voice of its own, the same every time.
+  expect(new Set([own, left, right].map((one) => one!.rate)).size).toBe(3);
+  const cut = () => context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  expect(cut()).toEqual([false, false, false]);
+  // Clicked again, he starts over, and those that are still to answer do.
+  const [again] = await click({ answers: [] });
+  expect(again!.rate).toBe(own!.rate);
+  expect(cut()).toEqual([true, false, false, false]);
+  stop();
+  play.mockRestore();
+});
+
+it('lets a rooster and whom he wakes have their say when a hen is clicked while they rest', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const click = async (who: 'rooster' | 'hen', more: object = {}) => {
+    const crow = { kind: 'crow', seed: 20, answers: [], lng: 0, lat: 0, who, ...more } as const;
+    emit('interact', crow satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+  };
+  /** Every sound so far that was cut short. */
+  const cut = () =>
+    play.mock.calls.flatMap(([name], i) =>
+      context.sources[i]!.stop.mock.calls.length ? [name] : [],
+    );
+  await click('hen', { after: 0.4, woken: { mood: 'sleepy', comes: 1.1 } });
+  expect(play.mock.calls.map(([name]) => name)).toEqual(['cluck', 'rooster', 'yawn']);
+  await click('hen');
+  expect(cut()).toEqual([]);
+  // Clucks don't pile up, and he stops as soon as he is clicked himself.
+  await click('hen');
+  expect(cut()).toEqual(['cluck']);
+  await click('rooster');
+  expect(cut()).toEqual(['cluck', 'rooster', 'cluck']);
+  stop();
+  play.mockRestore();
+});
+
+it('has one voice for a kite and each of its children, and one answer at a time', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const here = { lng: 0, lat: 0 };
+  const child = [{ figure: 'child' as const, paint: 0, lateral: 0, back: 0, flap: 0 }];
+  const kite = { kind: 'bird' as const, ...here, kite: { pull: 0.5 }, drawSeed: -5 };
+  const flier = { kind: 'person' as const, ...here, people: child, drawSeed: -8 };
+  const reply = { mood: 'wave' as const, temper: 0 };
+  for (const agent of [kite, kite, flier, flier]) {
+    emit('interact', { kind: 'agent', agent, reply, ...here } satisfies Interaction);
+    await vi.advanceTimersByTimeAsync(100);
+  }
+  expect(play.mock.calls.map(([name, , , , who]) => [name, who])).toEqual([
+    ...[['wingsBroad', 5], ['wingsBroad', 5]], // prettier-ignore
+    ...[['greeting', 8], ['greeting', 8]], // prettier-ignore
+  ]);
+  const cut = context.sources.map(({ stop: end }) => end.mock.calls.length > 0);
+  expect(cut).toEqual([true, false, true, false]);
+  stop();
+  play.mockRestore();
 });
 
 it('hears a croak as soon as it is seen, though the map is looked at less often', async () => {

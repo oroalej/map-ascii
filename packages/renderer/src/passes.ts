@@ -12,7 +12,8 @@ import {
 import { LIFE_AGENT_MASK } from './life/turn-signals';
 import type { ProcessionRoute } from '@atlas/shared';
 import { project } from './camera';
-import { EMPTY_FOLKLORE, type FolklorePacket } from './life/folklore';
+import type { FolklorePacket } from './life/folklore';
+import { EMPTY_FOLKLORE } from './life/folklore-config';
 import type { CarnivalUniforms } from './life/carnival-boost';
 import type { CandleFlareUniforms } from './life/candle-flare';
 import type { SignalOffsets } from './life/signals';
@@ -34,6 +35,7 @@ import { hauntUniforms, createHauntUniformScratch } from './folklore-pass';
  * the glyph pass draws the glyphs at full resolution. The life pass puts the life layer's agents
  * on the grid every frame.
  */
+import { characterWidth } from './characters';
 import { screenArea, metersPerCssPx, type View, type Grid, type GridPlacement } from './grid';
 import { isFocused, normalizeFocus } from './focus';
 import type { GridPlacement as PickingGrid } from './picking';
@@ -122,6 +124,7 @@ import {
   createFixturePackingScratch,
   type FixturePackingScratch,
   packSignalLights,
+  SIGNAL_POOL,
   updateFixtureSignals,
   type PackedFixtures,
   type StreetFixture,
@@ -1118,6 +1121,13 @@ function updateFixtureSight(
       if (key in seasonal) seasonal[key] = (bits & FixtureSight[key]) !== 0;
 }
 
+/** `SIGNAL_POOL` (life/fixtures.ts) in this view's px. */
+export function signalPool({ camera, dpr }: View): [radius: number, ahead: number] {
+  const perMeter = dpr / metersPerCssPx(camera);
+  const least = SIGNAL_POOL.characters * characterWidth(camera.zoom) * dpr;
+  return [Math.max(least, SIGNAL_POOL.radius * perMeter), SIGNAL_POOL.ahead * perMeter];
+}
+
 /** Reproject hardware only when geometry/grid changes; upload phase changes independently. */
 export function fixturePass(
   gl: GL,
@@ -1239,6 +1249,7 @@ export function fixturePass(
         cellWidth: view.cellDev.w,
         cellHeight: view.cellDev.h,
         dpr: view.dpr,
+        pool: signalPool(view),
       },
       cache.lightScores,
     );

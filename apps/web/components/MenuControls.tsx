@@ -92,6 +92,7 @@ export function Toggle({
   disabled = false,
   title,
   describedBy,
+  shortcut,
   onToggle,
 }: {
   label: string;
@@ -99,6 +100,8 @@ export function Toggle({
   disabled?: boolean;
   title?: string | undefined;
   describedBy?: string | undefined;
+  /** The key that does the same. */
+  shortcut?: string;
   onToggle: () => void;
 }) {
   return (
@@ -107,11 +110,13 @@ export function Toggle({
       className={styles.toggle}
       aria-pressed={on}
       aria-describedby={describedBy}
+      aria-keyshortcuts={shortcut}
       disabled={disabled}
       title={title}
       onClick={onToggle}
     >
       <span aria-hidden="true">{on ? '[x]' : '[ ]'}</span> {label}
+      {shortcut && <kbd aria-hidden="true">{shortcut}</kbd>}
     </button>
   );
 }

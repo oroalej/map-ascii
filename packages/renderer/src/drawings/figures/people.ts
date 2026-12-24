@@ -1333,6 +1333,60 @@ $ candle
   * :   L
     :    
     :    
+$ buckets
+      [~] :       tgt
+          :          
+          :          
+          :          
+      [-] :       tgt
+-
+[~]   [-] : tgt   tgt
+          :          
+          :          
+          :          
+          :          
+-
+    [~]   :     tgt  
+          :          
+          :          
+      [-] :       tgt
+          :          
+=
+    O :     t
+      :      
+      :      
+      :      
+    O :     t
+-
+O   O : t   t
+      :      
+      :      
+      :      
+      :      
+-
+   O  :    t 
+      :      
+    O :     t
+      :      
+      :      
+=
+    O :     t
+      :      
+      :      
+      :      
+    O :     t
+-
+O   O : t   t
+      :      
+      :      
+      :      
+      :      
+-
+   O  :    t 
+      :      
+    O :     t
+      :      
+      :      
 $ pole-buckets
 [~] : tgt
  |  :  b 

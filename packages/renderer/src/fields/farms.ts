@@ -18,7 +18,16 @@ import {
 } from '@atlas/shared';
 import { sample } from '../life/exhaust';
 import { Front, lanesOf, type Corner } from './fronts';
-import { apart, farmShape, inFarm, LAND, type FarmShape, type Plot, type Spot } from './land';
+import {
+  apart,
+  farmShape,
+  inFarm,
+  LAND,
+  type FarmShape,
+  type Ground,
+  type Plot,
+  type Spot,
+} from './land';
 
 /** What a paddy is covered with (shader.ts draws each). */
 export const Look = {
@@ -197,6 +206,36 @@ export function farmDays(
   return Math.round((own - sample(seed, 2, 5)) * stagger.days);
 }
 
+type Growth = Pick<Farm, 'plant' | 'stage' | 'progress' | 'tone' | 'look'> & {
+  /** What there may be to do there (`jobOf`). */
+  chores: readonly Chore[] | undefined;
+};
+/** Whether a farm is within some bounds of the map. */
+export type Lies = (farm: FarmShape, bounds: readonly number[]) => boolean;
+/** What a farm grows and how far that is on a day of the city's calendar. */
+export function growthOf(shape: FarmShape, calendar: Calendar, lies: Lies): Growth {
+  const { crops, year, dayOfYear } = calendar;
+  // Whole blocks of them, as whoever grows it has neighbors who do.
+  let dice = sample(utilitySeed(`crops:${shape.block.join('/')}`), 0, 1);
+  for (const { plant, areas, calendar: own, stagger } of crops?.others ?? []) {
+    const area = areas.find(({ bounds }) => !bounds || lies(shape, bounds));
+    if (!area || (dice -= area.share) >= 0) continue;
+    const { stage, progress } = stageAt(own, year, dayOfYear + farmDays(shape, stagger));
+    const tone =
+      stage === 'sprouting'
+        ? progress * SPROUTS
+        : stage === 'growing'
+          ? SPROUTS + progress * (1 - SPROUTS)
+          : progress;
+    const chores = FIELD_CHORES[plant][stage];
+    return { plant, stage, progress, tone, look: FIELD_LOOKS[plant][stage], chores };
+  }
+  const days = farmDays(shape, crops?.rice?.stagger);
+  const { stage, progress } = cropStageAt(crops, year, dayOfYear + days)!;
+  const chores = CHORES[stage];
+  return { plant: 'rice', stage, progress, tone: progress, look: LOOKS[stage], chores };
+}
+
 /** Which of the chores of its stage, if any, a farm has to do. */
 export function jobOf(
   farm: FarmShape,
@@ -332,7 +371,7 @@ export class Farms {
    */
   constructor(
     private covered: (farm: FarmShape, at: Spot) => boolean | undefined,
-    private lies: (farm: FarmShape, bounds: readonly number[]) => boolean,
+    private lies: Lies,
   ) {}
 
   /** More of the map is in, or less: forgets the farms of these blocks. */
@@ -354,31 +393,6 @@ export class Farms {
     this.news++;
     this.farms.clear();
   }
-  /** What a farm grows and how far that is on the day. */
-  private growth(shape: FarmShape): Pick<Farm, 'plant' | 'stage' | 'progress' | 'tone' | 'look'> & {
-    chores: readonly Chore[] | undefined;
-  } {
-    const { crops, year, dayOfYear } = this.calendar!;
-    // Whole blocks of them, as whoever grows it has neighbors who do.
-    let dice = sample(utilitySeed(`crops:${shape.block.join('/')}`), 0, 1);
-    for (const { plant, areas, calendar, stagger } of crops?.others ?? []) {
-      const area = areas.find(({ bounds }) => !bounds || this.lies(shape, bounds));
-      if (!area || (dice -= area.share) >= 0) continue;
-      const { stage, progress } = stageAt(calendar, year, dayOfYear + farmDays(shape, stagger));
-      const tone =
-        stage === 'sprouting'
-          ? progress * SPROUTS
-          : stage === 'growing'
-            ? SPROUTS + progress * (1 - SPROUTS)
-            : progress;
-      const chores = FIELD_CHORES[plant][stage];
-      return { plant, stage, progress, tone, look: FIELD_LOOKS[plant][stage], chores };
-    }
-    const days = farmDays(shape, crops?.rice?.stagger);
-    const { stage, progress } = cropStageAt(crops, year, dayOfYear + days)!;
-    const chores = CHORES[stage];
-    return { plant: 'rice', stage, progress, tone: progress, look: LOOKS[stage], chores };
-  }
 
   at(i: number, j: number, half: 0 | 1): Farm {
     const key = keyOf(i, j, half);
@@ -386,7 +400,7 @@ export class Farms {
     if (known) return known;
     let shape = this.shapes.get(key);
     if (!shape) keep(this.shapes, key, (shape = farmShape([i, j], half)));
-    const { chores, ...growth } = this.growth(shape);
+    const { chores, ...growth } = growthOf(shape, this.calendar!, this.lies);
     const mapped = (plot: Plot) => {
       let on = 0;
       for (const x of LOOKED)
@@ -419,3 +433,10 @@ export class Farms {
 
 /** The middle of a farm, on the land. */
 export const middleOf = (farm: FarmShape): Spot => inFarm(farm, [LAND.block / 2, LAND.deep / 2]);
+/** Whether the middle of a farm is within some bounds, for a ground (land.ts). */
+export const liesOn =
+  (ground: Ground): Lies =>
+  (farm, [west, south, east, north]) => {
+    const [lng, lat] = ground.map(middleOf(farm));
+    return lng >= west! && lng <= east! && lat >= south! && lat <= north!;
+  };

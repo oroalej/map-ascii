@@ -3,6 +3,7 @@ import {
   DIALOGUE_WEATHER,
   SPEECH_ZOOM,
   type DialogueChoice,
+  type EmojiMood,
   type GreetingPeriods,
   type PeddlerConfig,
   type PeddlerHours,
@@ -16,6 +17,7 @@ import {
   inHours,
   MAX_TILE_AGENTS,
   umbrellaShare,
+  UMBRELLA,
   RUN,
   HEAT,
   SHELTER_DEPARTURE,
@@ -66,6 +68,11 @@ export function peddlerShare(config: PeddlerConfig, env: PeddlerSignals) {
   if (env.windPreset === 'gusty') shares.push(config.weather?.wind ?? config.share ?? 1);
   return shares.length ? Math.min(...shares) : (config.share ?? 1);
 }
+/** No canopy stays open in such a wind. */
+const blows = ({ windPreset }: PeddlerSignals) => windPreset === 'gusty' || windPreset === 'storm';
+/** Whether the parasol of a cart that has one for the sun is up: against that, and in the rain. */
+const parasolUp = ({ parasol }: PeddlerConfig, env: PeddlerSignals) =>
+  !!parasol && !blows(env) && (env.rain > 0 || (env.sunAltitude ?? -90) >= UMBRELLA.sunFrom);
 export function peddlerBodies(prop: PeddlerProp, p: Point, hx: number, hy: number): Body[] {
   const body = { ...p, hx, hy, length: 1, width: 1 };
   if (!isPeddlerCart(prop)) {
@@ -85,6 +92,11 @@ export function peddlerBodies(prop: PeddlerProp, p: Point, hx: number, hy: numbe
     },
   ];
 }
+/** Where a cart's parasol is, about as large as it is drawn (drawings/agents.ts `PARASOL`). */
+export const parasolBody = (p: Point, hx: number, hy: number): Body => ({
+  ...{ x: p.x + hx * 2.2, y: p.y + hy * 2.2, hx, hy },
+  ...{ length: 3, width: 3 },
+});
 function turnaroundBody(prop: PeddlerProp, p: Point): Body {
   const radial = Math.max(
     ...peddlerBodies(prop, p, 1, 0)
@@ -115,6 +127,8 @@ type WeatherVisit = {
   release?: number;
   fallback: boolean;
 };
+/** Where a vendor who was asked to stop puts everything down, and how many they have served there. */
+export type Stand = { distance: number; ready: boolean; served: number };
 export type PeddlerOwner = {
   x: number;
   y: number;
@@ -146,6 +160,9 @@ export type PeddlerOwner = {
   visit?: WeatherVisit;
   shelterAttempt: boolean;
   puff?: { x: number; y: number; at: number };
+  /** They were asked to call, and how they take it. */
+  hailed?: EmojiMood;
+  stand?: Stand;
 };
 type Slot = {
   config: PeddlerConfig;
@@ -305,6 +322,7 @@ export class PeddlerPopulation {
   }
   private remove(slot: Slot) {
     if (slot.owner) {
+      slot.owner.stand = undefined;
       this.context.forget?.(slot.owner);
       this.caller.forget(slot.owner);
       this.emoji.forget(slot.owner);
@@ -519,7 +537,8 @@ export class PeddlerPopulation {
         }
     return routes;
   }
-  private fits(owner: PeddlerOwner, target: Point, hx = owner.hx, hy = owner.hy) {
+  /** Whether they can go to `target`, or turn there: with `room`, only where all of a cart can swing round. */
+  private fits(owner: PeddlerOwner, target: Point, hx = owner.hx, hy = owner.hy, room = true) {
     if (!this.safe(owner.config, owner, target, hx, hy, owner.route.site)) return false;
     const from = peddlerBodies(owner.config.prop, owner, hx, hy),
       to = peddlerBodies(owner.config.prop, target, hx, hy);
@@ -534,7 +553,7 @@ export class PeddlerPopulation {
       )
         return false;
     // A heading change is checked with a conservative rotation envelope, not a snapping shortcut.
-    if (hx !== owner.hx || hy !== owner.hy) {
+    if (room && (hx !== owner.hx || hy !== owner.hy)) {
       const envelope = turnaroundBody(owner.config.prop, owner);
       if (
         !this.context.safe([envelope], [envelope]) ||
@@ -657,6 +676,28 @@ export class PeddlerPopulation {
       };
     this.caller.step(owner, 0, env, eligible, hovered);
   }
+  /** Asked by the visitor, they call right away. */
+  private answer(owner: PeddlerOwner, env: PeddlerSignals, eligible: boolean, hovered: boolean) {
+    const mood = owner.hailed!;
+    owner.hailed = undefined;
+    if (!owner.leaving) this.call(owner, env, eligible, hovered);
+    // What they think of it shows if they have nothing to say, or were asked again and again.
+    if (mood !== 'happy' || !this.caller.cue(owner, env.zoom)) this.emoji.poke(owner, mood);
+  }
+  /** On to where they stop, or as far as they get. */
+  private takeStand(owner: PeddlerOwner, stand: Stand, dt: number) {
+    if (stand.ready) return;
+    const left = stand.distance - owner.distance,
+      distance = owner.distance + Math.sign(left) * Math.min(Math.abs(left), dt * 1.1),
+      { a, hx, hy } = owner.route,
+      target = { x: a.x + hx * distance, y: a.y + hy * distance };
+    if (this.fits(owner, target)) {
+      owner.walked += Math.abs(distance - owner.distance);
+      Object.assign(owner, target, { distance, waiting: 0 });
+    } else owner.waiting += dt;
+    stand.ready = owner.waiting > 2 || Math.abs(stand.distance - owner.distance) < 1e-6;
+    if (stand.ready) owner.waiting = 0;
+  }
   private visitStep(
     owner: PeddlerOwner,
     dt: number,
@@ -712,6 +753,8 @@ export class PeddlerPopulation {
         (owner.x - leg.route.a.x) * leg.route.hx + (owner.y - leg.route.a.y) * leg.route.hy,
       ),
     );
+    // Along this leg, also if somebody is in the way right at its start.
+    owner.distance = current;
     const distance =
       current + Math.sign(leg.to - current) * Math.min(Math.abs(leg.to - current), dt * 0.84);
     const target = {
@@ -826,6 +869,8 @@ export class PeddlerPopulation {
       if (!owner) continue;
       if (!window || slot.rank >= share) owner.leaving = true;
       this.caller.step(owner, env.emojiTime?.dt ?? dt, env, eligible(owner), hovered(owner));
+      if (owner.hailed) this.answer(owner, env, eligible(owner), hovered(owner));
+      if (owner.leaving || env.wet) owner.stand = undefined;
       if (this.context.held?.(owner)) continue;
       owner.effectClock += dt;
       if (owner.puff) {
@@ -840,13 +885,17 @@ export class PeddlerPopulation {
       owner.window = window?.window ?? owner.window;
       const open =
         (!isPeddlerCart(owner.config.prop) || owner.config.prop === 'box-cart') &&
-        env.windPreset !== 'gusty' &&
-        env.windPreset !== 'storm' &&
-        owner.umbrellaRank < umbrellaShare(env.rain, env.sunAltitude ?? -90);
+        !blows(env) &&
+        (parasolUp(owner.config, env) ||
+          owner.umbrellaRank < umbrellaShare(env.rain, env.sunAltitude ?? -90));
       owner.canopy = Math.max(0, Math.min(1, owner.canopy + (open ? 1 : -1) * dt));
-      if (owner.leaving) {
+      if (owner.leaving || owner.stand) {
         owner.visit = undefined;
         owner.sheltered = owner.shaded = false;
+        if (owner.stand) {
+          this.takeStand(owner, owner.stand, dt);
+          continue;
+        }
       } else {
         if (!env.wet) owner.shelterAttempt = false;
         if (env.wet && owner.canopy === 0 && !owner.shelterAttempt && !owner.visit) {
@@ -864,7 +913,11 @@ export class PeddlerPopulation {
       }
       owner.nextCall -= dt;
       if (owner.nextCall <= 0 && !owner.leaving) {
-        if (hotAt(env.minutes, env.rain, env.sunAltitude) && this.beginVisit(owner, 'shade'))
+        if (
+          hotAt(env.minutes, env.rain, env.sunAltitude) &&
+          !parasolUp(owner.config, env) &&
+          this.beginVisit(owner, 'shade')
+        )
           continue;
         this.call(owner, env, eligible(owner), hovered(owner));
         continue;
@@ -881,7 +934,9 @@ export class PeddlerPopulation {
         };
       if (!this.fits(owner, target)) {
         owner.waiting += dt;
-        if (owner.waiting >= 2 && this.fits(owner, owner, -owner.hx, -owner.hy)) {
+        // Two carts nose to nose have no such room, and would stand there for good.
+        const room = owner.waiting < 6;
+        if (owner.waiting >= 2 && this.fits(owner, owner, -owner.hx, -owner.hy, room)) {
           owner.dir = owner.dir === 1 ? -1 : 1;
           owner.hx = -owner.hx;
           owner.hy = -owner.hy;
@@ -992,6 +1047,7 @@ export class PeddlerPopulation {
       lateral: 0,
       back: 0,
       flap: Math.floor(owner.walked / 0.6) % 2,
+      ...(owner.stand?.ready && { pose: 'gesture' }),
     };
     if (!isPeddlerCart(prop) && owner.canopy > 0) {
       look.figure = 'umbrella';
@@ -1023,6 +1079,15 @@ export class PeddlerPopulation {
         prop,
         parasol: prop === 'box-cart' ? owner.canopy : 0,
         lamp: owner.config.lamp && (env.sunAltitude ?? 0) < 0 ? flicker : 0,
+        calls: owner.callToken + this.caller.state(owner).shouts,
+        ...(owner.config.steam && { steams: true }),
+        ...(owner.stand && {
+          stand: {
+            ready: owner.stand.ready,
+            served: owner.stand.served,
+            serves: owner.config.serves,
+          },
+        }),
       },
     };
   }

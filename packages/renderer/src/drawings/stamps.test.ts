@@ -1,3 +1,4 @@
+import { PEDDLER_SERVINGS, type PeddlerServing } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { VEHICLES, type CraftType } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
@@ -6,6 +7,7 @@ import {
   artsOf,
   artStamp,
   craftStamp,
+  eyed,
   facingsOf,
   figuresOf,
   lamped,
@@ -46,7 +48,7 @@ const expectSound = (stamp: Stamp) => {
   for (let i = 0; i < cols * rows; i++) {
     const [glyph, role] = [String.fromCharCode(cells[i * 2]!), cells[i * 2 + 1]!];
     const edge = i < cols || i >= cols * (rows - 1) || i % cols === 0 || i % cols === cols - 1;
-    if (edge ? role > Role.clear : role > Role.brake) wrong.push(`${role} at ${i}`);
+    if (edge ? role > Role.clear : role > Role.food) wrong.push(`${role} at ${i}`);
     if (role && !letters.has(glyph)) wrong.push(glyph);
     if (role > Role.clear) drawn++;
   }
@@ -246,6 +248,43 @@ it('has every drawing by hand in full, and says what each character of it is', (
       expect([...roles].map((role) => role === ' ')).toEqual([...glyphs].map((g) => g === ' '));
     }
     for (const turn of [0, 1, 2, 3]) expectSound(artStamp(art, turn));
+  }
+});
+
+it('draws what people have from a vendor from above: round, or a stick along the way they face', () => {
+  const held = (name: PeddlerServing) =>
+    ARTS[name].map((arts) =>
+      arts.map((art) =>
+        art
+          .map(([glyphs]) => glyphs)
+          .join('')
+          .trim(),
+      ),
+    );
+  const all = PEDDLER_SERVINGS.map((name) => [name, held(name)] as const);
+  expect(Object.fromEntries(all.map(([name, sizes]) => [name, sizes[0]]))).toEqual({
+    cup: ['O', 'O', 'O'],
+    cone: ['%', '%', '%'],
+    stick: ['-', '|', '/'],
+    egg: ['0', '0', '0'],
+  });
+  // The same at every size that has a hand, in the place of a candle, which is before the chest.
+  for (const [name, sizes] of all) {
+    expect(sizes).toEqual(Array(4).fill(sizes[0]));
+    expect(ARTS[name][0]!.map((art) => art.map(([, role]) => role.replace('e', 'L')))).toEqual(
+      ARTS.candle[0]!.map((art) => art.map(([, role]) => role)),
+    );
+  }
+});
+
+it('shows the wheels of a cart on both of its sides, as they are from above', () => {
+  for (const name of ['box-cart', 'fry-cart', 'flatbed-cart'] as const) {
+    const [right, up, between] = ARTS[name][0]!.map((art) => art.map(([, roles]) => roles));
+    const wheels = (roles: string) => [...roles].filter((role) => role === 'w').length;
+    expect([right![0]!, right!.at(-1)!].map(wheels), name).toEqual([2, 2]);
+    for (const roles of [...up!, ...between!.slice(0, -1).map((line) => line.trim())])
+      expect(roles[0] === 'w', name).toBe(roles.at(-1) === 'w');
+    expect(up!.filter((roles) => roles[0] === 'w')).toHaveLength(2);
   }
 });
 
@@ -478,7 +517,7 @@ it('draws a flock from straight above too: each bird is the same on both sides o
 });
 
 it('keeps an animal in its place while its tail, wings or legs move', () => {
-  for (const name of ['dog', 'cat', 'carabao', 'flag'] as const) {
+  for (const name of ['dog', 'cat', 'rooster', 'hen', 'chick', 'carabao', 'flag'] as const) {
     const arts = ARTS[name][0]!;
     const steps = arts.length / FACINGS;
     arts.forEach((art, i) => {
@@ -487,6 +526,47 @@ it('keeps an animal in its place while its tail, wings or legs move', () => {
       expect([cols, rows], `${name} ${i}`).toEqual([first.cols, first.rows]);
     });
   }
+});
+
+it('keeps a chicken no larger than a cat, and shrinks it to one character', () => {
+  const inkOf = (shape: string) => shape.replace(/\s/g, '').length;
+  const shapeOf = (art: Art) => art.map(([glyphs]) => glyphs.trim()).join('\n');
+  const shapes = (['rooster', 'hen', 'chick'] as const).map((who) =>
+    ARTS[who].map((arts, size) => {
+      const steps = Math.max(1, arts.length / FACINGS);
+      const cat = Math.max(...ARTS.cat[size]!.map((art) => inkOf(shapeOf(art))));
+      // As it stands, whichever way it faces.
+      for (const art of arts.filter((_, i) => i % steps === 0))
+        expect(inkOf(shapeOf(art)), `${who} ${size}`).toBeLessThanOrEqual(cat);
+      return shapeOf(arts[0]!);
+    }),
+  );
+  for (const sizes of shapes) {
+    const inked = sizes.map(inkOf);
+    expect(inked).toEqual([...inked].sort((a, b) => b - a));
+    expect(inked.at(-1)).toBe(1);
+  }
+  // At each of them the three are told apart by their shape alone.
+  for (const size of [0, 1, 2, 3])
+    expect(new Set(shapes.map((sizes) => sizes[size] ?? sizes.at(-1))).size).toBe(3);
+});
+
+it('has the eyes of every dog and cat shine in place of the head, and changes nothing else', () => {
+  const pets = (Object.keys(ARTS) as (keyof typeof ARTS)[]).filter((name) =>
+    /^(dog|cat)(-(sit|lie))?$/.test(name),
+  );
+  expect(pets).toHaveLength(6);
+  for (const name of pets)
+    for (const art of ARTS[name].flat()) {
+      const plain = artStamp(art);
+      const shining = eyed(plain, ':');
+      const changed = [...plain.cells.keys()].filter((i) => plain.cells[i] !== shining.cells[i]);
+      // One character, and what it is.
+      expect(new Set(changed.map((i) => i >> 1)).size).toBe(1);
+      const [at] = changed;
+      expect(shining.cells[(at! & ~1) + 1]).toBe(Role.eyes);
+      expect('o@,').toContain(String.fromCharCode(plain.cells[at! & ~1]!));
+    }
 });
 
 it('reads figures off a sheet of text: their names, sizes and steps, blanks and all', () => {

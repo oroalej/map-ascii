@@ -17,7 +17,7 @@ import {
 import type { TileId } from '../tiles';
 import { SIGNAL_STRIDE, type LifeGeometry } from './geometry';
 import { LAMP_STRIDE, LampState, lightByte, placeSeed, SIDE_CELLS, type LightGrid } from './lights';
-import { signalState, type SignalOffsets } from './signals';
+import { signalLight, signalState, type SignalOffsets } from './signals';
 import { boundsOf } from './occupancy';
 import {
   packSeasonalFixtures,
@@ -123,7 +123,8 @@ export const FixturePart = {
   palayCover: 51,
 } as const;
 
-const signalColor = { red: 0, amber: 1, green: 2 } as const;
+/** `dark`: between two blinks of a controller that has broken down. */
+const signalColor = { red: 0, amber: 1, green: 2, dark: 3 } as const;
 
 /** Compact screen-space rays; cars retain their separate metric headlight settings. */
 export const SIGNAL_LIGHT = {
@@ -136,6 +137,12 @@ export const SIGNAL_LIGHT = {
   haloRadius: 6,
   haloStrength: 0.35,
 } as const;
+
+/**
+ * How far a light colors the ground by night, m, from a line that long ahead of it, toward whoever
+ * waits; and at least so many characters, or nobody would see it from afar.
+ */
+export const SIGNAL_POOL = { radius: 6, ahead: 3, characters: 7 } as const;
 
 /** Every strip of a tile, in use or not: which are is worked out in each frame (life/gather.ts). */
 export function palayFixtures(tile: TileId, geo: LifeGeometry): PalayFixture[] {
@@ -372,7 +379,9 @@ export function updateFixtureSignals(
   let changed = false;
   for (const signal of packed.signals) {
     const color =
-      signalColor[signalState(signal.seed, clock, signal.midBlock, offsets)[signal.group]];
+      signalColor[
+        signalLight(signalState(signal.seed, clock, signal.midBlock, offsets), signal.group)
+      ];
     if (color === signal.color) continue;
     packed.texels[signal.at + 2] = signal.color = color;
     changed = true;
@@ -489,7 +498,7 @@ export function packFixtures(
     const base = grid.toCell(...fixture.base),
       right = grid.toCell(...fixture.right);
     const { seed, group, midBlock } = fixture;
-    const color = signalColor[signalState(seed, clock, midBlock, offsets)[group]];
+    const color = signalColor[signalLight(signalState(seed, clock, midBlock, offsets), group)];
     const cell = write(base, '•', FixturePart.signal, color, signalOpacity);
     if (cell < 0) continue;
     const turn = Math.atan2(
@@ -628,11 +637,13 @@ function packPalay(
 
 export type SignalLightGrid = Pick<FixtureGrid, 'cols' | 'rows' | 'cellWidth' | 'cellHeight'> & {
   dpr: number;
+  /** `SIGNAL_POOL` in px: its radius, and how far ahead. */
+  pool?: readonly [radius: number, ahead: number];
 };
 
 /**
  * R/G point to the source cell (signed offsets biased by 128), B is direction, A occupancy.
- * Cache the maximum nighttime footprint; the shader varies length and strength with daylight.
+ * Cache the maximum nighttime footprint, with the pool the drawings color (drawings/streets.ts); the shader varies length and strength with daylight.
  * One strongest active emitter owns each cell, avoiding a full-resolution neighborhood scan.
  */
 export function packSignalLights(
@@ -643,12 +654,16 @@ export function packSignalLights(
 ): void {
   out.fill(0);
   scores.fill(0);
-  const { cols, rows, cellWidth: cw, cellHeight: ch, dpr } = grid;
+  const { cols, rows, cellWidth: cw, cellHeight: ch, dpr, pool: [wide, ahead] = [0, 0] } = grid;
   if (!Number.isFinite(cw + ch + dpr) || cw <= 0 || ch <= 0 || dpr <= 0) return;
   const length = SIGNAL_LIGHT.nightLength * dpr;
   const radius = SIGNAL_LIGHT.haloRadius * dpr;
   const half = SIGNAL_LIGHT.halfWidth * dpr;
-  const reach = Math.max(radius, Math.hypot(length, half + length * SIGNAL_LIGHT.spread));
+  const reach = Math.max(
+    radius,
+    wide + ahead,
+    Math.hypot(length, half + length * SIGNAL_LIGHT.spread),
+  );
   const padding = Math.hypot(cw, ch) / 2;
   const smooth = (t: number) => {
     const v = Math.max(0, Math.min(1, t));
@@ -682,7 +697,8 @@ export function packSignalLights(
         const nearHalo = distance < radius + padding;
         const nearBeam =
           forward > -padding && forward < length + padding && across < width + padding;
-        if (!nearHalo && !nearBeam) continue;
+        const off = Math.hypot(forward - Math.max(0, Math.min(ahead, forward)), across);
+        if (!nearHalo && !nearBeam && off >= wide) continue;
         const halo = (1 - smooth(distance / radius)) ** 2 * SIGNAL_LIGHT.haloStrength;
         const beam =
           forward >= 0 && forward < length
@@ -690,7 +706,11 @@ export function packSignalLights(
               (1 - smooth(across / width)) *
               SIGNAL_LIGHT.nightStrength
             : 0;
-        const score = Math.fround(((halo + beam + 1e-6) * packed.texels[signal.at + 3]!) / 255);
+        // Its own ray and halo are its own; of two pools the nearer light has the ground.
+        const pool = off < wide ? (1 - off / wide) * 1e-3 : 0;
+        const score = Math.fround(
+          ((halo + beam + pool + 1e-6) * packed.texels[signal.at + 3]!) / 255,
+        );
         const cell = r * cols + c;
         if (score <= scores[cell]!) continue;
         const ox = sc - c,

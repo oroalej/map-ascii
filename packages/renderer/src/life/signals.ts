@@ -16,27 +16,70 @@ import { complete } from './cooperate';
 import type { LifeDiagnostics } from './diagnostics';
 import type { Movement } from './junctions';
 
-export type SignalColor = 'green' | 'amber' | 'red';
-export type SignalOffsets = Readonly<Record<string, number>>;
+/** `blink`: the controller has broken down, and all of its heads blink amber together. */
+export type SignalColor = 'green' | 'amber' | 'red' | 'blink';
+/** What visitors did to a controller: how far ahead its cycle runs, s, and until when it is broken. */
+export type SignalShift = { readonly ahead: number; readonly broken?: number };
+export type SignalOffsets = Readonly<Record<string, SignalShift>>;
+/** What came of a click on a head: the green ended, it was clearing, it broke, or it was broken. */
+export type SignalWent = 'changed' | 'busy' | 'broke' | 'dead';
 export const signalIdentity = (seed: number, midBlock: boolean) => `${seed}/${Number(midBlock)}`;
+
+export const FAULT = {
+  /** So many clicks on one controller within so many s break it, for so long. */
+  clicks: 5,
+  within: 6,
+  seconds: 25,
+  /** Red all round once it is back, s: with the amber, as long as the last to walk get after a green. */
+  red: SIGNAL.walkMin + SIGNAL.allRed,
+} as const;
+/** The heads are lit and dark for half a second each, on the half seconds they are drawn by. */
+const BLINKS = 2;
+
 /** Lazily owned by the world; buffered copies lend the same offsets to every consumer. */
 export class SignalPresses {
-  readonly offsets: Record<string, number> = {};
-  private readonly pressed = new Map<string, number>();
-  press(seed: number, midBlock: boolean, clock: number) {
+  readonly offsets: Record<string, SignalShift> = {};
+  /** Those broken down at the clock last asked for (`mend`). */
+  readonly broken = new Set<string>();
+  private readonly clicks = new Map<string, number[]>();
+  /**
+   * Ends the green. Amber and clearance, and the mid-block pedestrian window, always finish in full,
+   * so no pause is needed between presses: the next green is as far off as the street needs.
+   */
+  press(seed: number, midBlock: boolean, clock: number): SignalWent {
     const key = signalIdentity(seed, midBlock);
-    if (clock - (this.pressed.get(key) ?? -Infinity) < 5) return false;
-    this.pressed.set(key, clock);
     const phase = signalState(seed, clock, midBlock, this.offsets);
-    // Clearance and the mid-block pedestrian window must finish in full.
-    if (phase.a === 'green' || phase.b === 'green')
-      this.offsets[key] = (this.offsets[key] ?? 0) + phase.left;
-    return true;
+    if (phase.a === 'blink') return 'dead';
+    const clicks = (this.clicks.get(key) ?? []).filter((at) => clock - at <= FAULT.within);
+    clicks.push(clock);
+    this.clicks.set(key, clicks);
+    if (clicks.length >= FAULT.clicks) {
+      this.clicks.delete(key);
+      const broken = Math.floor(clock * BLINKS) / BLINKS + FAULT.seconds;
+      const cycle = cycleOf(stagesOf(seed, midBlock));
+      // The normal cycle starts again with its first green.
+      const ahead = -(broken + SIGNAL.amber + FAULT.red + (seed % cycle));
+      this.offsets[key] = { ahead, broken };
+      this.broken.add(key);
+      return 'broke';
+    }
+    if (phase.a !== 'green' && phase.b !== 'green') return 'busy';
+    this.offsets[key] = { ahead: (this.offsets[key]?.ahead ?? 0) + phase.left };
+    return 'changed';
+  }
+  /** Those that work again by `clock`. */
+  mend(clock: number): string[] {
+    const mended = [...this.broken].filter((key) => !isBroken(this.offsets[key], clock));
+    for (const key of mended) this.broken.delete(key);
+    return mended;
   }
   snapshot(): SignalOffsets | undefined {
     return Object.keys(this.offsets).length ? { ...this.offsets } : undefined;
   }
 }
+export const isBroken = (shift: SignalShift | undefined, clock: number) =>
+  shift?.broken !== undefined && clock < shift.broken;
+
 export type SignalPhase = {
   a: SignalColor;
   b: SignalColor;
@@ -44,23 +87,11 @@ export type SignalPhase = {
   walkB: boolean;
   left: number;
 };
-/** Pure position-seeded phases, independent of tile RNG and update rate. */
-export function signalState(
-  seed: number,
-  clock: number,
-  midBlock = false,
-  offsets?: SignalOffsets,
-): SignalPhase {
-  if (offsets) clock += offsets[signalIdentity(seed, midBlock)] ?? 0;
+type Stage = Omit<SignalPhase, 'left'> & { length: number };
+function stagesOf(seed: number, midBlock: boolean): Stage[] {
   const a = midBlock ? SIGNAL.midBlock.green : SIGNAL.greenA[0] + (seed % 16);
   const b = midBlock ? SIGNAL.midBlock.walk : SIGNAL.greenB[0] + ((seed >>> 8) % 16);
-  const stages: {
-    length: number;
-    a: SignalColor;
-    b: SignalColor;
-    walkA: boolean;
-    walkB: boolean;
-  }[] = [
+  return [
     { length: a, a: 'green', b: 'red', walkA: !midBlock, walkB: false },
     { length: SIGNAL.amber, a: 'amber', b: 'red', walkA: false, walkB: false },
     { length: SIGNAL.allRed, a: 'red', b: 'red', walkA: false, walkB: false },
@@ -68,7 +99,23 @@ export function signalState(
     { length: midBlock ? 0 : SIGNAL.amber, a: 'red', b: 'amber', walkA: false, walkB: false },
     { length: SIGNAL.allRed, a: 'red', b: 'red', walkA: false, walkB: false },
   ];
-  const cycle = stages.reduce((n, s) => n + s.length, 0);
+}
+const cycleOf = (stages: readonly Stage[]) => stages.reduce((n, s) => n + s.length, 0);
+/** Pure position-seeded phases, independent of tile RNG and update rate. */
+export function signalState(
+  seed: number,
+  clock: number,
+  midBlock = false,
+  offsets?: SignalOffsets,
+): SignalPhase {
+  const shift = offsets?.[signalIdentity(seed, midBlock)];
+  if (shift?.broken !== undefined) {
+    const phase = faultAt(shift.broken - clock);
+    if (phase) return phase;
+  }
+  if (shift) clock += shift.ahead;
+  const stages = stagesOf(seed, midBlock);
+  const cycle = cycleOf(stages);
   let phase = (((clock + (seed % cycle)) % cycle) + cycle) % cycle;
   for (const stage of stages) {
     if (phase < stage.length)
@@ -83,6 +130,46 @@ export function signalState(
   }
   throw new Error('invalid signal clock');
 }
+/** Broken for `left` s more, then amber and red all round until everyone is out of the way. */
+function faultAt(left: number): SignalPhase | undefined {
+  const all = (color: SignalColor, end: number) =>
+    ({ a: color, b: color, walkA: false, walkB: false, left: left + end }) as const;
+  if (left > 0) return all('blink', 0);
+  if (left > -SIGNAL.amber) return all('amber', SIGNAL.amber);
+  if (left > -SIGNAL.amber - FAULT.red) return all('red', SIGNAL.amber + FAULT.red);
+  return undefined;
+}
+/** What a head shows of it. */
+export function signalLight(
+  phase: SignalPhase,
+  group: 'a' | 'b',
+): 'green' | 'amber' | 'red' | 'dark' {
+  const color = phase[group];
+  if (color !== 'blink') return color;
+  return Math.ceil(phase.left * BLINKS) % 2 ? 'dark' : 'amber';
+}
+/** For how long yet a head shows the color it does, s: a red goes on through several stages. */
+export function signalLeft(
+  seed: number,
+  clock: number,
+  midBlock: boolean,
+  group: 'a' | 'b',
+  offsets?: SignalOffsets,
+): number {
+  const at = (later: number) => signalState(seed, clock + later, midBlock, offsets);
+  const color = at(0)[group];
+  let left = 0;
+  // A cycle has six of them, and one that is broken two more before its first.
+  for (let stage = 0; stage < 9; stage++) {
+    const phase = at(left);
+    if (phase[group] !== color) return left;
+    left += phase.left;
+  }
+  // The second street of a crossing in mid-block has no turn.
+  return Infinity;
+}
+/** How long ago the heads of one that is broken for `left` s more last lit up, s. */
+export const litSince = (left: number) => (2 / BLINKS - (left % (2 / BLINKS))) % (2 / BLINKS);
 /** One permission/clearance clock shared by pedestrian heads and curb gates. */
 export function pedestrianState(
   seed: number,
@@ -90,8 +177,9 @@ export function pedestrianState(
   midBlock: boolean,
   group: 'a' | 'b',
   offsets?: SignalOffsets,
-): 'walk' | 'flash' | 'dont' {
+): 'walk' | 'flash' | 'dont' | 'dark' {
   const phase = signalState(seed, clock, midBlock, offsets);
+  if (phase.a === 'blink') return 'dark';
   if (!(group === 'a' ? phase.walkA : phase.walkB)) return 'dont';
   return phase.left >= SIGNAL.walkMin ? 'walk' : 'flash';
 }
@@ -112,6 +200,8 @@ const group = (s: Signal, x: number, y: number): 'a' | 'b' =>
 
 export class SignalControl {
   offsets?: SignalOffsets;
+  /** Controllers that have broken down (`SignalPresses.broken`). */
+  broken?: ReadonlySet<string>;
   readonly signals: Signal[] = [];
   private readonly stops = new Map<number, Stop[]>();
   constructor(
@@ -193,11 +283,29 @@ export class SignalControl {
   }
   /** The extra entrance hold belongs only to crossings without an existing controller. */
   controlsCrossing(centre: Point): boolean {
-    return (this.geo.controlledCrossings ?? []).some(
+    return !!this.crossingAt(centre);
+  }
+  private crossingAt(centre: Point) {
+    return this.geo.controlledCrossings?.find(
       (crossing) =>
         Math.hypot(crossing.anchor.x - centre.x, crossing.anchor.y - centre.y) <=
         TILE_QUANTIZATION_TOLERANCE,
     );
+  }
+  /** Whether the lights of a crossing have broken down. */
+  crossingOut(centre: Point): boolean {
+    const controller = this.broken?.size && this.crossingAt(centre)?.controller;
+    return !!controller && this.broken!.has(signalIdentity(controller.seed, controller.midBlock));
+  }
+  /** Whether those of a junction have, so that it goes by the rules of one without. */
+  junctionOut(movement: Movement): boolean {
+    return (
+      !!this.broken?.size &&
+      this.controllersOf(movement).some((s) => this.broken!.has(signalIdentity(s.seed, s.a < 0)))
+    );
+  }
+  find(seed: number, midBlock: boolean): Readonly<Signal> | undefined {
+    return this.signals.find((s) => s.seed === seed && s.a < 0 === midBlock);
   }
   /** Junction entry ownership is separate from exact, tagged pedestrian crossing anchors. */
   controlsApproach(line: number, centre: Point): boolean {
@@ -269,27 +377,30 @@ export class SignalControl {
     }
     return held;
   }
-  /** Distance to the next protected stop, including green approaches, in tile units. */
-  caught(m: Mover, seed: number, midBlock: boolean, clock: number) {
-    const v = m.v ?? m.speed;
-    if (v <= 0.5 * this.perMeter) return false;
+  /** How far, m, a vehicle is before the stop line of one controller, and which turn it goes by. */
+  approach(m: Mover, seed: number, midBlock: boolean) {
     const progress = this.along[m.from]! + m.dir * m.d;
-    const brake = kinematicsOf(m.vehicle).brake * this.perMeter;
-    return (this.stops.get(m.line) ?? []).some((stop) => {
+    for (const stop of this.stops.get(m.line) ?? []) {
       if (
         stop.signal.seed !== seed ||
         stop.signal.a < 0 !== midBlock ||
         (stop.dir !== undefined && stop.dir !== m.dir)
       )
-        return false;
-      const ahead = this.stopAhead(m, stop, progress);
-      return (
-        ahead >= 0 &&
-        ahead < SIGNAL.lookahead * this.perMeter &&
-        (v * v) / (2 * brake) <= ahead &&
-        signalState(seed, clock, midBlock, this.offsets)[stop.group] !== 'green'
-      );
-    });
+        continue;
+      const ahead = this.stopAhead(m, stop, progress) / this.perMeter;
+      if (ahead >= -0.5 && ahead < SIGNAL.lookahead) return { ahead, group: stop.group };
+    }
+    return undefined;
+  }
+  /** Whether its street has just lost its green, and it still can and has to stop for that. */
+  caught(m: Mover, seed: number, midBlock: boolean, clock: number) {
+    const v = (m.v ?? m.speed) / this.perMeter;
+    const at = v > 0.5 && this.approach(m, seed, midBlock);
+    return (
+      !!at &&
+      (v * v) / (2 * kinematicsOf(m.vehicle).brake) <= at.ahead &&
+      signalState(seed, clock, midBlock, this.offsets)[at.group] === 'amber'
+    );
   }
   /** Whether a point `along` a line (tile units) is within `reach` of a light on it. */
   near(line: number, along: number, reach: number): boolean {
@@ -375,29 +486,19 @@ export class SignalControl {
     );
   }
   /** Older archives lack layout keys; match only the controller at the admitted box. */
+  private controllersOf(movement: Movement): Signal[] {
+    return this.signals.filter(
+      (s) =>
+        s.key === movement.key ||
+        (!s.key &&
+          Math.hypot(s.x - movement.junction.x, s.y - movement.junction.y) <=
+            (s.radius + 2) * this.perMeter),
+    );
+  }
   controllerKeys(movement: Movement): string[] {
-    return this.signals
-      .filter(
-        (s) =>
-          s.key === movement.key ||
-          (!s.key &&
-            Math.hypot(s.x - movement.junction.x, s.y - movement.junction.y) <=
-              (s.radius + 2) * this.perMeter),
-      )
-      .map((s) => s.key ?? `legacy:${s.x}/${s.y}`);
+    return this.controllersOf(movement).map((s) => s.key ?? `legacy:${s.x}/${s.y}`);
   }
   controllerRadius(movement: Movement): number {
-    return Math.max(
-      0,
-      ...this.signals
-        .filter(
-          (s) =>
-            s.key === movement.key ||
-            (!s.key &&
-              Math.hypot(s.x - movement.junction.x, s.y - movement.junction.y) <=
-                (s.radius + 2) * this.perMeter),
-        )
-        .map((s) => s.radius),
-    );
+    return Math.max(0, ...this.controllersOf(movement).map((s) => s.radius));
   }
 }

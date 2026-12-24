@@ -16,7 +16,7 @@ import {
   type FixtureGrid,
   type StreetFixture,
 } from './fixtures';
-import { signalState, SignalPresses } from './signals';
+import { signalLight, signalState, SignalPresses } from './signals';
 import { LifeWorld } from './simulate';
 
 const grid: FixtureGrid = {
@@ -159,6 +159,21 @@ describe('street fixtures', () => {
     );
     expect(repacked.texels).toEqual(packed.texels);
   });
+  it('blinks the lamps of a broken controller together', () => {
+    const presses = new SignalPresses();
+    for (let i = 0; i < 5; i++) presses.press(signal.seed, false, i * 0.1);
+    const other: StreetFixture = { ...signal, group: 'b', base: [70.5, 60.5] };
+    const packed = pack([signal, other]);
+    const lamps = (clock: number) => {
+      updateFixtureSignals(packed, clock, presses.offsets);
+      return packed.signals.map(({ color }) => color);
+    };
+    expect([1, 1.5, 2].map(lamps)).toEqual([
+      [1, 1],
+      [3, 3],
+      [1, 1],
+    ]);
+  });
   it('owns flagpoles in one tile and accepts worker geometry without flags', () => {
     const tile = { z: 16, x: 55192, y: 30266 };
     const builder = new LifeBuilder();
@@ -225,13 +240,13 @@ describe('street fixtures', () => {
     const packed = pack([signal], 19, grid, world.signalClock);
     expect(world.visible(19, 1, [0, 0], undefined, undefined, 0, 0)).toEqual([]);
     const geometry = cells(packed.texels).map(({ at, glyph, part }) => ({ at, glyph, part }));
-    const colors = { red: 0, amber: 1, green: 2 };
+    const colors = { red: 0, amber: 1, green: 2, dark: 3 };
     for (let i = 0; i < 700; i++) {
       world.step(0.1);
       updateFixtureSignals(packed, world.signalClock);
       expect(
         cells(packed.texels).every(
-          (c) => c.info === colors[signalState(signal.seed, world.signalClock).a],
+          (c) => c.info === colors[signalLight(signalState(signal.seed, world.signalClock), 'a')],
         ),
       ).toBe(true);
     }

@@ -1,6 +1,8 @@
+import { PEDDLER_SERVINGS, type PeddlerServing } from '@atlas/shared';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { asciiGrid } from '../ascii';
 import { project, unproject } from '../camera';
+import { SERVED, SERVED_COLORS } from '../characters';
 import type * as GpuModule from '../gpu';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import { classId } from '../classes';
@@ -12,7 +14,9 @@ import { PUFF_STRIDE, puffLook } from '../life/exhaust';
 import { headwear } from '../life/headwear';
 import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
+import { parasolsOn, pointedAgent } from '../life/pointed';
 import type { VisibleAgent } from '../life/simulate';
+import type { LifeSurfaceFrame } from '../life/surface-visibility';
 import { VEHICLES } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
@@ -21,10 +25,12 @@ import { shadeVertex } from '../shaders/drawings/shade';
 import { COVER, shownGlsl } from '../shaders/drawings/shown';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
+import type { Fowl } from '../touch/brood';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { drawMoving, layMoving, linkAgents, printMoving } from './agents';
-import type { DrawingFrame } from './frame';
+import { Marked, type DrawingFrame } from './frame';
 import { GLIDES } from './glide';
+import { KITE_FORMS } from './kites';
 import { casters } from './shade';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
 
@@ -55,6 +61,9 @@ let drawn: Instance[][];
 let stampsAt: number[] = [];
 /** The drawings put on the sheet, as text. */
 const stamps: string[] = [];
+/** How many were drawn at once, and which marks in the stencil kept them off, 0 for none. */
+let passes: { count: number; off: number }[] = [];
+let off = 0;
 const gl = new Proxy(
   {},
   {
@@ -75,7 +84,11 @@ const gl = new Proxy(
             }
           : name === 'texSubImage2D'
             ? (...args: unknown[]) => stamps.push(String(args.at(-1)))
-            : () => ({})),
+            : name === 'stencilFunc'
+              ? (...args: number[]) => (off = args[2]!)
+              : name === 'drawArraysInstanced'
+                ? (...args: number[]) => passes.push({ count: args[3]!, off })
+                : () => ({})),
   },
 ) as unknown as GL;
 
@@ -104,12 +117,15 @@ const frameOf = (
     grid: placement.grid,
     placement,
     agents,
+    layers: { region: [], tiles: [] },
+    fixtures: [],
     theme: { uniforms: themeUniforms(themes.dark) } as ThemeResources,
     sun: { azimuth: 90, altitude: 45 },
     daylight: 1,
     moon: 0,
     weather: { rain: 0, wind: null },
     focused: false,
+    clock: { at: 0 },
     heldLife: new Set(),
     ...more,
   } as unknown as DrawingFrame;
@@ -134,6 +150,8 @@ const targets = {
 } as CellTargets;
 const draw = (frame: DrawingFrame) => {
   drawn = [];
+  passes = [];
+  off = 0;
   drawMoving(gl, programs, targets, frame);
   return drawn[0] ?? [];
 };
@@ -862,6 +880,151 @@ it('draws a train as its cars, and a rope as a line of characters', () => {
   expect(shown.every(({ flags }) => flags & Flag.bare)).toBe(true);
 });
 
+it('flies a kite and its string over the trees and roofs, with the child under them', () => {
+  const string = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
+  const party = [
+    agent(0, 0, {
+      kind: 'bird',
+      line: { points: [at(0, 0), at(6, 0), at(12, 0)], paints: [1], layer: string },
+    }),
+    agent(12, 0, { kind: 'bird', kite: { pull: 0.5 }, paint: 7 }),
+    agent(0, 0, {
+      kiting: true,
+      people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }],
+    }),
+  ];
+  for (const zoom of [17, 19, 21]) {
+    const shown = draw(frameOf(party, { camera: { ...camera, zoom } }));
+    const flying = shown.filter(({ flags }) => flags & CellBit.bird);
+    expect(shown.length - flying.length, `${zoom}`).toBe(1);
+    // Only the kite itself keeps the ground clear of it: the string and the tail are single marks.
+    const [kite, ...others] = flying.filter(({ flags }) => !(flags & Flag.bare));
+    expect(others).toEqual([]);
+    const marks = flying.filter((one) => one !== kite);
+    expect(marks.every(({ cols, rows }) => cols <= 3 && rows <= 3)).toBe(true);
+    const middle = kite!.col + kite!.cols / 2;
+    expect(marks.some(({ col }) => col < middle - 2)).toBe(true);
+    expect(marks.some(({ col }) => col > middle)).toBe(true);
+  }
+  // From where the child is too small to see, so is the kite.
+  expect(draw(frameOf(party, { camera: { ...camera, zoom: 15 } }))).toEqual([]);
+  const lit = (group: 'kites' | 'traffic' | 'birds') =>
+    above(frameOf(party, {}, { focused: true, heldLife: new Set([group]) })).every(
+      ({ flags }) => flags & Flag.held,
+    );
+  expect([lit('kites'), lit('traffic'), lit('birds')]).toEqual([true, false, false]);
+});
+
+it('turns the nose of a delta into the wind, and draws each kind in its two colors', () => {
+  const kite = (x: number, y: number, over: Partial<NonNullable<VisibleAgent['kite']>> = {}) =>
+    agent(0, 0, { kind: 'bird', paint: 3, ahead: at(x, y), kite: { pull: 0.5, form: 'delta', trim: 7, ...over } }); // prettier-ignore
+  const shows = (who: VisibleAgent, art: Art, turn: number) => {
+    stamps.length = 0;
+    const [one] = above(frameOf([who]));
+    const cells = artStamp(art, turn).cells;
+    expect(stamps).toContain(String(cells.map((v, i) => (i & 1 || !v ? v : letter(String.fromCharCode(v)))))); // prettier-ignore
+    return one!;
+  };
+  const [right, up] = KITE_FORMS.delta.sizes[0]!;
+  // Its tail trails to the left, to the right, down and up.
+  shows(kite(-1, 0), right!, 0);
+  shows(kite(1, 0), right!, 2);
+  shows(kite(0, 1), up!, 0);
+  const { colors } = shows(kite(0, -1), up!, 2);
+  expect(colors[0]).not.toBe(colors[1]);
+  shows(kite(0, 1, { form: 'round' }), KITE_FORMS.round.sizes[0]![0]!, 0);
+});
+
+it('has a kite that has torn off lie there whole, down among people, until its child is there', () => {
+  const kite = (off: number) =>
+    agent(0, 0, { kind: 'bird', paint: 3, kite: { pull: 0, off, held: true, loose: 'lies' } });
+  const [lies, ...tail] = draw(frameOf([kite(20)]));
+  expect(lies!.cols).toBeGreaterThan(6);
+  expect(lies!.flags & CellBit.bird).toBe(0);
+  expect(tail.length).toBeGreaterThan(3);
+  // It doesn't stir.
+  expect(draw(frameOf([kite(20)], {}, { time: 1.3 }))).toEqual([lies, ...tail]);
+  const [near, ...none] = draw(frameOf([kite(1)]));
+  expect([near!.cols, none]).toEqual([4, []]);
+});
+
+it('has a kite in the hand, or hardly off it, beside the child and never on top of them', () => {
+  /** What is drawn of one, within the margin that a bare one doesn't clear. */
+  const inked = ({ col, row, cols, rows }: Instance, margin = 1) =>
+    [col + margin, row + margin, col + cols - margin, row + rows - margin]; // prettier-ignore
+  const child = agent(0, 0, { kiting: true, people: [{ figure: 'child', paint: 3, lateral: 0, back: 0, flap: 0 }] }); // prettier-ignore
+  const party = (off: number, turn: number, held: boolean, x = 0) => {
+    const [dx, dy] = [Math.cos(turn), Math.sin(turn)];
+    const kite = { pull: 0, off, ...(held && { held }) };
+    const [lng, lat] = at(x, 0);
+    return [
+      agent(x + dx * off, dy * off, { kind: 'bird', kite, paint: 7, ahead: at(x + dx * (off + 1), dy * (off + 1)) }), // prettier-ignore
+      { ...child, lng, lat, ahead: at(x + dx, dy) },
+    ];
+  };
+  /** How many characters are between the two: less than none, and one is on the other. */
+  const between = (kite: Instance, holder: Instance) => {
+    const [a, b] = [inked(kite, +!!(kite.flags & Flag.bare)), inked(holder)];
+    return Math.max(a[0]! - b[2]!, b[0]! - a[2]!, a[1]! - b[3]!, b[1]! - a[3]!);
+  };
+  for (const glides of [false, true]) {
+    if (glides) glide();
+    for (const zoom of [17, 18, 19, 20, 21])
+      for (let turn = 0; turn < 6.3; turn += 0.35)
+        for (const [off, held] of [
+          [1, true],
+          [1, false],
+          [2, false],
+          [4, false],
+        ] as const) {
+          // prettier-ignore
+          const named = `${glides}/${zoom}/${turn}/${off}/${held}`;
+          const shown = draw(frameOf(party(off, turn, held), { camera: { ...camera, zoom } }));
+          // The child, and over them the kite, and then its tail.
+          const [holder, kite] = shown;
+          expect(!(kite!.flags & CellBit.bird), named).toBe(held);
+          // The two are rounded to the px each.
+          expect(between(kite!, holder!), named).toBeGreaterThan(-0.2);
+          if (held) expect(between(kite!, holder!), named).toBeLessThan(1.2);
+          if (!held && shown.length > 2) continue;
+          // As small as can be, without a tail.
+          expect(shown, named).toHaveLength(2);
+          expect([kite!.cols, kite!.rows], named).toEqual([4, 3]);
+        }
+  }
+  // Further off it is whole.
+  expect(draw(frameOf(party(4, 0, false))).length).toBeGreaterThan(4);
+  // It goes along with them.
+  const steps = Array.from({ length: 8 }, (_, i) => {
+    const { box, metersPerPx } = frameOf([]);
+    const [one, other] = draw(frameOf(party(1, 0, true, (i / 8) * box[0] * metersPerPx)));
+    return [one!.col, other!.col - one!.col] as const;
+  });
+  for (const [i, [col, apart]] of steps.entries()) {
+    expect(Math.abs(col - steps[0]![0] - i / 8)).toBeLessThan(0.2);
+    expect(Math.abs(apart - steps[0]![1])).toBeLessThan(0.2);
+  }
+});
+
+it('takes the string along with the hand, whole characters from there', () => {
+  glide();
+  const layer = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
+  const { box, metersPerPx } = frameOf([]);
+  const strings = Array.from({ length: 8 }, (_, i) => {
+    const east = (i / 8) * box[0] * metersPerPx;
+    const points = [0, 5, 12].map((x) => at(east + x, x / 3));
+    return draw(frameOf([agent(east, 0, { kind: 'bird', line: { points, paints: [1], layer } })]));
+  });
+  const from = strings[0]!;
+  for (const [i, string] of strings.entries()) {
+    const slid = string[0]!.col - from[0]!.col;
+    expect(Math.abs(slid - i / 8)).toBeLessThan(1 / box[0]);
+    expect(string.map(({ col, row }) => [col - slid, row])).toEqual(
+      from.map(({ col, row }) => [col, row]),
+    );
+  }
+});
+
 /** The drawings somebody takes over so many seconds, ten a second, each at first sight. */
 const looks = (one: Partial<VisibleAgent>, seconds: number, from = 0) => {
   programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
@@ -899,6 +1062,50 @@ it('beats the wings of birds, each in its own time, and tells the kinds apart', 
   expect(bird('egret', 71010)).not.toEqual(bird('pigeon', 71010));
   const pecks = { kind: 'bird', inspectionId: 71011, bird: { species: 'maya', pose: 2 } } as const;
   expect(looks(pecks, 30, 100).length).toBeGreaterThan(2);
+});
+
+it('draws chickens each in its own shape and pose, turned the way it faces', () => {
+  const fowl = (who: Fowl['who'], does: Fowl['does'], ahead: [number, number] = [1, 0]) =>
+    looks({ kind: 'bird', fowl: { who, does }, ahead: at(...ahead), drawSeed: 5 }, 0)[0];
+  const whos = ['rooster', 'hen', 'chick'] as const;
+  expect(new Set(whos.map((who) => fowl(who, 'stands'))).size).toBe(3);
+  const does = ['stands', 'walks', 'scratches', 'pecks', 'crows', 'sleeps'] as const;
+  expect(new Set(does.map((pose) => fowl('rooster', pose))).size).toBe(5);
+  // To the east, the north, the west and the north-east. It scratches only once the clock runs.
+  const ways: [number, number][] = [[1, 0], [0, -1], [-1, 0], [0.7, -0.7]]; // prettier-ignore
+  for (const who of whos)
+    for (const pose of does)
+      expect(new Set(ways.map((way) => fowl(who, pose, way))).size, `${who} ${pose}`).toBe(4);
+  const steps = (does: Fowl['does']) =>
+    new Set(looks({ kind: 'bird', fowl: { who: 'hen', does }, drawSeed: 5 }, 9, 100)).size;
+  expect(steps('scratches')).toBe(3);
+  // Her wings are out, and half in; in the dust she lies down between.
+  expect(steps('flaps')).toBe(2);
+  expect(steps('bathes')).toBe(2);
+});
+
+it('has a chicken on the ground, under crowns and roofs and beside people, as a dog is', () => {
+  const chicken = { kind: 'bird', fowl: { who: 'rooster', does: 'stands' }, drawSeed: 5 } as const;
+  const [dog] = draw(frameOf([agent(0, 0, { kind: 'dog' })]));
+  const [rooster] = draw(frameOf([agent(0, 0, chicken)]));
+  expect(rooster!.flags).toBe(dog!.flags);
+  expect(rooster!.flags & CellBit.bird).toBe(0);
+  // Whoever stands further down the screen is in front, but no hen is in front of her rooster or her
+  // chick, however they stand; and under a truck there is nothing to see of any of them.
+  const rows = (...them: VisibleAgent[]) => draw(frameOf(them)).map(({ row }) => row);
+  const of = (who: Fowl['who'], south = 0) =>
+    agent(0, south, { ...chicken, fowl: { who, does: 'stands' } });
+  const [behind, before] = rows(agent(0, 1.5, {}), of('hen'));
+  expect(behind).toBeLessThan(before!);
+  for (const who of ['rooster', 'chick'] as const) {
+    const [behind, before] = rows(of(who), of('hen', 1.5));
+    expect(behind, who).toBeGreaterThan(before!);
+  }
+  const parked = car(0, 0, { vehicle: 'truck' });
+  expect(draw(frameOf([parked, agent(0, 0, chicken)]))).toHaveLength(1);
+  const lit = (group: 'chickens' | 'birds') =>
+    !!(draw(frameOf([agent(0, 0, chicken)], {}, { focused: true, heldLife: new Set([group]) }))[0]!.flags & Flag.held); // prettier-ignore
+  expect([lit('chickens'), lit('birds')]).toEqual([true, false]);
 });
 
 it('has one of a flock be a single character, with wings up close, and none of it clears its neighbors', () => {
@@ -966,6 +1173,278 @@ it('puts something in the hand of whoever has a flashlight, walking or not', () 
   expect(by({ torch: true })[0]).not.toBe(by({ inspectionId: 72200 })[0]);
   // Whoever waits holds it up and does nothing else.
   expect(by({ torch: true, inspectionId: 72201 }, 100)).toHaveLength(2);
+});
+
+/** How often a character is in the drawing that is made for someone. */
+const count = (glyph: string, over: Partial<VisibleAgent>, zoom = 21, inspectionId = 72300) => {
+  const made = stamps.length;
+  draw(frameOf([agent(0, 0, { ...person(), inspectionId, ...over })], { camera: { ...camera, zoom } })); // prettier-ignore
+  const cells = stamps.slice(made).flatMap((one) => one.split(',').filter((_, i) => !(i & 1)));
+  return cells.filter((cell) => cell === String(letter(glyph))).length;
+};
+
+it('puts what a vendor sold in the hand of whoever has it, up close and from afar', () => {
+  for (const zoom of [21, 20, 19.5, 19])
+    for (const [holds, glyph] of [
+      ['cup', 'O'],
+      ['cone', '%'],
+      ['egg', '0'],
+    ] as const)
+      expect(count(glyph, { holds }, zoom), `${holds} at ${zoom}`).toBe(1);
+  // Where people are a dot each there is nothing of it, and further out nothing of them.
+  const from = (zoom: number) =>
+    draw(frameOf([agent(0, 0, { ...person(), holds: 'egg' })], { camera: { ...camera, zoom } }));
+  const made = stamps.length;
+  expect(from(17.8)).toHaveLength(1);
+  expect(stamps.slice(made).filter((stamp) => stamp.includes(String(letter('0'))))).toEqual([]);
+  expect(from(16)).toEqual([]);
+});
+
+it('gives each person one of the colors of what they have, always the same', () => {
+  const colorOf = (holds: PeddlerServing, inspectionId: number) => {
+    const [one] = draw(frameOf([agent(0, 0, { ...person(), holds, inspectionId })]));
+    return SERVED_COLORS[(one!.flags >> Flag.beacon) & 15];
+  };
+  const ids = Array.from({ length: 30 }, (_, i) => 72400 + i);
+  for (const holds of PEDDLER_SERVINGS) {
+    const [, ...colors] = SERVED[holds];
+    const given = ids.map((id) => colorOf(holds, id));
+    expect(new Set(given), holds).toEqual(new Set(colors));
+    expect(ids.map((id) => colorOf(holds, id))).toEqual(given);
+  }
+  expect(agentFragment()).toContain(`served[${SERVED_COLORS.length}]`);
+});
+
+it('has a vendor on foot carry the lamp that is lit, and none by day', () => {
+  const vendor = (lamp: number) => ({
+    ...person({ figure: 'basket' }),
+    peddler: { id: 'x', label: 'X', prop: 'basket' as const, parasol: 0, lamp },
+  });
+  expect(count('*', vendor(1))).toBe(1);
+  expect(count('*', vendor(0))).toBe(0);
+});
+
+/** A vendor who heads so many degrees round from the right, clockwise. */
+const vendorAt = (degrees: number, over: Partial<VisibleAgent> & Pick<VisibleAgent, 'peddler'>) => {
+  const [x, y] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+  return agent(0, 0, { inspectionId: 72500, ahead: at(x, y), side: at(-y, x), ...over });
+};
+const sorbetes = (parasol: number) =>
+  ({ id: 'x', label: 'X', prop: 'box-cart', parasol, lamp: 0 }) as const;
+
+it('opens a wheel of two colors over a cart that hides neither its vendor nor the way back', () => {
+  glide();
+  for (const zoom of [21.5, 21, 20.5, 19.5, 18.5])
+    for (let turn = 0; turn < 360; turn += 45) {
+      const shown = draw(frameOf([vendorAt(turn, { peddler: sorbetes(1) })], { camera: { ...camera, zoom } })); // prettier-ignore
+      // Bodies after people.
+      const [vendor, cart, parasol] = shown as [Instance, Instance, Instance];
+      expect(shown, `${zoom} ${turn}`).toHaveLength(3);
+      expect(parasol.colors[0]).not.toBe(parasol.colors[1]);
+      expect(parasol.flags & Flag.high).toBeTruthy();
+      expect((cart.flags | vendor.flags) & Flag.high).toBe(0);
+      // Its middle is further off than the cart's, and never over the vendor's.
+      const off = ({ col, row, cols, rows }: Instance) => [
+        Math.abs(col + cols / 2 - vendor.col - vendor.cols / 2),
+        Math.abs(row + rows / 2 - vendor.row - vendor.rows / 2),
+      ];
+      const [across, down] = off(parasol) as [number, number];
+      expect(across > parasol.cols / 2 - 1 || down > parasol.rows / 2 - 1).toBe(true);
+      expect(Math.hypot(across, down)).toBeGreaterThan(Math.hypot(...off(cart)));
+    }
+});
+
+it('has a parasol be part of its vendor for the pointer, wherever it is drawn', () => {
+  glide();
+  for (const zoom of [21.5, 21, 20.5, 20, 19.6, 19.2, 18.5])
+    for (let turn = 0; turn < 360; turn += 45) {
+      const agents = [vendorAt(turn, { peddler: sorbetes(1) })];
+      const frame = frameOf(agents, { camera: { ...camera, zoom } });
+      const wheel = draw(frame).find(({ flags }) => flags & Flag.high)!;
+      const { grid, view, box, offset } = frame;
+      const owners = new Uint32Array(200 * 80);
+      const [col, row] = frame.placement.toCell(agents[0]!.lng, agents[0]!.lat);
+      owners[Math.floor(row) * 200 + Math.floor(col)] = 1;
+      const over = {
+        ...{ owners, agents, dpr: 1, reach: [0.1, 0.1] },
+        targets: Object.assign(targets, { cols: 200, rows: 80 }),
+        grid: { ...grid, cellWidth: view.cellDev.w, cellHeight: view.cellDev.h },
+      } as unknown as LifeSurfaceFrame;
+      /** So far from its hub, in halves of the wheel. */
+      const on = (across: number, down: number) => {
+        const [wide, tall] = [wheel.cols, wheel.rows].map((size) => size / 2 - 1) as [
+          number,
+          number,
+        ];
+        const x = (wheel.col + wheel.cols / 2 + across * wide) * box[0] - offset[0]!;
+        const y = (wheel.row + wheel.rows / 2 + down * tall) * box[1] - offset[1]!;
+        return pointedAgent([x, y], over).agent;
+      };
+      for (const [across, down] of [
+        [0, 0],
+        [0.95, 0],
+        [-0.95, 0],
+        [0, 0.95],
+        [0, -0.95],
+      ] as const)
+        // prettier-ignore
+        expect(on(across, down), `${zoom} ${turn} ${across} ${down}`).toBe(agents[0]);
+      // Off its rim, on the side that is away from the vendor.
+      const [east, south] = [turn < 90 || turn > 270, turn < 180];
+      expect(on(east ? 1.6 : -1.6, south ? 1.6 : -1.6), `${zoom} ${turn}`).toBeNull();
+    }
+  // None is left of one that has been folded.
+  draw(frameOf([vendorAt(0, { peddler: sorbetes(0) })]));
+  expect(parasolsOn(targets).size).toBe(0);
+});
+
+it('shows three lids on a folded cart: purple yam, mango and cheese', () => {
+  for (const size of [0, 1, 2])
+    for (const art of ARTS['box-cart'][size]!) {
+      const lids = art.flatMap(([glyphs, roles]) => [...glyphs].flatMap((glyph, i) => (glyph === 'O' ? [roles[i]] : []))); // prettier-ignore
+      expect(lids.sort()).toEqual(['a', 'c', 'h']);
+    }
+});
+
+it('lights the ground round a vendor’s lamp, under everybody, down to z18.5', () => {
+  const balut = (lamp: number, over = {}) =>
+    ({ id: 'x', label: 'X', prop: 'basket', parasol: 0, lamp, ...over }) as const;
+  const lit = (lamp: number, zoom: number, over = {}) =>
+    draw(frameOf([vendorAt(0, { ...person({ figure: 'basket' }), peddler: balut(lamp, over) })], { camera: { ...camera, zoom } })); // prettier-ignore
+  for (const zoom of [21, 20, 19.2, 18.5]) {
+    const [pool, vendor, ...more] = lit(1, zoom) as [Instance, Instance];
+    expect(more).toEqual([]);
+    expect(pool.cols).toBeGreaterThanOrEqual(13);
+    expect(pool.cols).toBeGreaterThan(vendor.cols);
+    expect(pool.flags & Flag.bare).toBeTruthy();
+    // It is a place on the ground, whichever way the vendor turns.
+    expect(pool.col).toBe(Math.round(pool.col));
+    expect(lit(0, zoom)).toHaveLength(1);
+  }
+  expect(lit(1, 17.5)).toHaveLength(1);
+  // A gust makes it flicker.
+  const [bright, dim] = [1, 0.5].map((lamp) => lit(lamp, 20)[0]!.colors[0]!);
+  expect(dim! >> 16).toBeLessThan(bright! >> 16);
+});
+
+it('has the light of a lamp fall off evenly to all sides, and only warm what stands on the ground', () => {
+  vi.mocked(setChangedUniforms).mockClear();
+  const made = stamps.length;
+  const lamp = { id: 'x', label: 'X', prop: 'basket', parasol: 0, lamp: 1 } as const;
+  const groundPicks = { of: 'the ground' };
+  draw(frameOf([vendorAt(0, { ...person({ figure: 'basket' }), peddler: lamp })], { camera: { ...camera, zoom: 18.7 } }, { groundPicks })); // prettier-ignore
+  const parts = stamps.slice(made).map((stamp) => stamp.split(',').map(Number));
+  const cells = parts.find((stamp) => stamp[(stamp.length >> 2) * 2 + 1] === Role.pool)!;
+  // With a margin all round.
+  const [cols, rows] = [19, 11];
+  expect(cells).toHaveLength(2 * cols * rows);
+  const near = (col: number, row: number) => {
+    const [glyph, role] = cells.slice(2 * (row * cols + col));
+    return role === Role.pool ? glyph! : -1;
+  };
+  const middle = Array.from({ length: cols }, (_, col) => near(col, 5));
+  expect(middle).toEqual([-1, 0, 1, 2, 4, 5, 6, 7, 8, 9, 8, 7, 6, 5, 4, 2, 1, 0, -1]);
+  const down = Array.from({ length: rows }, (_, row) => near(9, row));
+  expect(down).toEqual([-1, 1, 3, 5, 7, 9, 7, 5, 3, 1, -1]);
+  expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({ u_ground: groundPicks });
+});
+
+it('has steam rise from hot goods and go with the wind, more of it while they are served', () => {
+  const steam = (over: object, more: object = {}, zoom = 21) => {
+    const peddler = { id: 'x', label: 'X', prop: 'pole-buckets', parasol: 0, lamp: 0, steams: true, ...over } as const; // prettier-ignore
+    const seller = vendorAt(0, { ...person({ figure: 'pole-buckets' }), peddler });
+    const shown = draw(frameOf([seller], { camera: { ...camera, zoom } }, { time: 100, ...more }));
+    const wisps = shown.filter(({ cols }) => cols === 3);
+    expect(wisps).toHaveLength(shown.length - 1);
+    return wisps.map(({ col }) => col);
+  };
+  const stand = { ready: true, served: 0 };
+  expect(steam({})).toHaveLength(6);
+  expect(steam({ stand })).toHaveLength(10);
+  expect(steam({ prop: 'basket' })).toHaveLength(3);
+  expect(steam({ steams: undefined })).toEqual([]);
+  // Where nothing may move by itself, and from too far to tell.
+  expect(steam({}, { time: 0 })).toEqual([]);
+  expect(steam({}, {}, 18.5)).toEqual([]);
+  const blown = (east: number) =>
+    steam({}, { weather: { rain: 0, wind: { dir: [east, 0], strength: 1 } } });
+  expect(Math.max(...blown(1))).toBeGreaterThan(Math.max(...blown(-1)) + 3);
+});
+
+it('keeps the brackets round a vendor whom the camera follows clear of light and steam', () => {
+  const vendor = (over: object) =>
+    vendorAt(0, {
+      ...person({ figure: 'basket' }),
+      peddler: { id: 'x', label: 'X', prop: 'basket', parasol: 0, lamp: 0, ...over },
+    });
+  const brackets = (one: VisibleAgent) =>
+    draw(frameOf([one], {}, { time: 100, followed: one }))
+      .filter(({ colors }) => colors[0] === 0xffd35c)
+      .map(({ col }) => col);
+  const plain = brackets(vendor({}));
+  expect(plain).toHaveLength(2);
+  expect(brackets(vendor({ lamp: 1, steams: true }))).toEqual(plain);
+});
+
+it('leaves the scoop a child dropped where it fell, in the color it had in their hand', () => {
+  for (let inspectionId = 72600; inspectionId < 72620; inspectionId++) {
+    const child = { ...person({ figure: 'child' }), inspectionId };
+    const [held] = draw(frameOf([agent(0, 0, { ...child, holds: 'cone' })]));
+    const shown = draw(frameOf([agent(0, 0, { ...child, dropped: at(1.5, 0) })]));
+    const [scoop, ...more] = shown.filter(({ cols }) => cols === 3);
+    expect(more).toEqual([]);
+    expect(scoop!.colors[0]).toBe(SERVED_COLORS[(held!.flags >> Flag.beacon) & 15]);
+  }
+});
+
+it('leaves that scoop where it is while the child walks off', () => {
+  glide();
+  const child = { ...person({ figure: 'child' }), inspectionId: 72600 };
+  const spots = Array.from({ length: 30 }, (_, i) => {
+    const shown = draw(frameOf([agent(-0.05 * i, 0, { ...child, dropped: at(1.5, 0) })]));
+    const { col, row } = shown.find(({ cols }) => cols === 3)!;
+    return `${col}/${row}`;
+  });
+  expect(new Set(spots).size).toBe(1);
+});
+
+it('sets the buckets of a vendor who sells down before them, without their pole', () => {
+  const vendor = (paint: number, stand?: { ready: boolean; served: number }) => ({
+    ...person({ figure: 'pole-buckets', paint }),
+    peddler: { id: 'x', label: 'X', prop: 'pole-buckets' as const, parasol: 0, lamp: 0, stand },
+  });
+  const sells = vendor(3, { ready: true, served: 0 });
+  expect(count('[', sells)).toBe(2);
+  // Each a step of its own, so that every one is drawn anew.
+  sells.people![0]!.flap = 2;
+  expect(count('|', sells)).toBe(0);
+});
+
+it('gives a vendor on foot no bag of their own, selling or not', () => {
+  for (const prop of ['pole-buckets', 'basket', 'head-tray', 'chest-tray'] as const)
+    for (const stand of [undefined, { ready: true, served: 0 }]) {
+      const peddler = { id: 'x', label: 'X', prop, parasol: 0, lamp: 0, stand };
+      const made = stamps.length;
+      for (let i = 0; i < 40; i++)
+        looks({ ...person({ figure: prop, paint: 3 }), peddler, inspectionId: 72400 + i }, 0);
+      const drawn = stamps.slice(made).flatMap((stamp) => stamp.split(','));
+      expect(drawn.filter((cell) => cell === String(letter('&')))).toEqual([]);
+    }
+});
+
+it('shows whoever pushes a cart behind it, whichever way it goes and however large it is', () => {
+  glide();
+  for (const prop of ['box-cart', 'fry-cart', 'flatbed-cart'] as const)
+    for (const zoom of [21, 20.6, 20, 19.5, 18.5])
+      for (let turn = 0; turn < 24; turn++) {
+        const [x, y] = [Math.cos((turn * Math.PI) / 12), Math.sin((turn * Math.PI) / 12)];
+        const seller = agent(0.13 * turn, 0, {
+          ...{ ahead: at(0.13 * turn + x, y), side: at(0.13 * turn - y, x) },
+          peddler: { id: 'x', label: 'X', prop, parasol: 0, lamp: 0 },
+        });
+        const shown = draw(frameOf([seller], { camera: { ...camera, zoom } }));
+        expect(shown, `${prop} ${zoom} ${turn}`).toHaveLength(2);
+      }
 });
 
 it('dresses people differently, and each always the same', () => {
@@ -1308,6 +1787,15 @@ it('leaves the crowd as it stands while the last one laid out is dizzy', () => {
   expect(one).not.toBe(still);
   expect(crowd).toBe(crowdBefore);
   expect(crowd).toBeDefined();
+  // Nor do they take over the length of a shadow: a cat's is short, and nobody's is none.
+  const light = { at: [250, 100], reach: 230, strength: 1, day: [2, 2, 1] } as const;
+  const shades = (last: VisibleAgent[]) =>
+    draw(frameOf(last, {}, { light }))
+      .filter(({ colors, col }) => !colors[0] && col < 60)
+      .map(({ col, row, cols }) => [col, row, cols]);
+  const alone = shades([]);
+  expect(alone.length).toBeGreaterThan(0);
+  expect(shades([agent(0, 0, { kind: 'cat' })])).toEqual(alone);
 });
 
 it('has a cat and a dog that are petted lie and tremble', () => {
@@ -1316,6 +1804,126 @@ it('has a cat and a dog that are petted lie and tremble', () => {
     expect(looks(pet, 1, 100)).toHaveLength(2);
     expect(looks(pet, 0)).not.toEqual(looks({ ...pet, rest: 'lie' }, 0));
   }
+});
+
+it("shines in a dog's eyes, which look its way, and in a cat's only while it stares", () => {
+  /** What it is drawn as with the light at so many px from it. */
+  const lit = (over: Partial<VisibleAgent>, dx: number, dy = 0, strength = 1) => {
+    const made = stamps.length;
+    programs.optional!.set('agents', { info: { program: {}, uniformSetters: {} } });
+    const frame = frameOf(
+      [agent(0, 0, over)],
+      {},
+      {
+        time: 100,
+        daylight: 0,
+        light: { at: [450 + dx, 350 + dy], reach: 180, strength, day: [2, 2, 1] },
+      },
+    );
+    const [pet] = draw(frame).filter(({ flags }) => flags & Flag.whole);
+    return { stamp: stamps.slice(made)[0]!, row: pet!.row };
+  };
+  const eyes = (stamp: string) =>
+    stamp.split(',').filter((role, i) => i % 2 && +role === Role.eyes).length;
+  for (const flap of [0, 1]) {
+    expect(eyes(lit({ kind: 'dog', flap }, 100).stamp)).toBe(1);
+    expect(eyes(lit({ kind: 'dog', flap }, 300).stamp)).toBe(0);
+    expect(eyes(lit({ kind: 'dog', flap }, 100, 0, 0.1).stamp)).toBe(0);
+  }
+  expect(eyes(lit({ kind: 'dog', rest: 'purr' }, 100).stamp)).toBe(0);
+  expect(eyes(lit({ kind: 'cat', rest: 'sit' }, 100).stamp)).toBe(0);
+  expect(eyes(lit({ kind: 'cat', rest: 'stare' }, 100).stamp)).toBe(1);
+  // One that stands turns its head to the light, and one that walks goes on as it was.
+  const [east, south] = [100, 0].map((dx) => lit({ kind: 'dog', rest: 'sniff' }, dx, 100 - dx));
+  expect(east!.stamp).not.toBe(south!.stamp);
+  const walks = [100, 0].map((dx) => lit({ kind: 'dog', flap: 0 }, dx, 100 - dx).stamp);
+  expect(walks[0]).toBe(walks[1]);
+  // It jumps a character up as it is startled.
+  const [hops, stares] = (['hop', 'stare'] as const).map((rest) => lit({ kind: 'cat', rest }, 100));
+  expect(hops!.stamp).toBe(stares!.stamp);
+  expect(stares!.row - hops!.row).toBe(1);
+});
+
+it('puts whoever stands in the light over a black shadow, on the side away from it', () => {
+  const lit = (agents: VisibleAgent[], dx: number, more: Partial<DrawingFrame> = {}) =>
+    draw(
+      frameOf(
+        agents,
+        {},
+        {
+          daylight: 0,
+          light: { at: [450 + dx, 350], reach: 220, strength: 1, day: [2, 2, 1] },
+          ...more,
+        },
+      ),
+    );
+  const dark = ({ colors }: Instance) => colors[0] === 0;
+  for (const glides of [false, true]) {
+    if (glides) glide();
+    for (const side of [-1, 1]) {
+      const all = lit([agent(0, 0, {})], -100 * side);
+      const shades = all.filter(dark);
+      const own = all.find(({ flags }) => flags & Flag.whole)!;
+      expect(shades.length).toBeGreaterThan(0);
+      // Under them, and never cleared of the ground round it.
+      expect(all.indexOf(shades.at(-1)!)).toBeLessThan(all.indexOf(own));
+      expect(shades.every(({ flags }) => flags & Flag.bare)).toBe(true);
+      const middle = own.col + own.cols / 2;
+      const off = shades.map(({ col, cols }) => (col + cols / 2 - middle) * side);
+      expect(Math.max(...off)).toBeGreaterThan(3);
+      expect(Math.min(...off)).toBeGreaterThan(-1);
+    }
+  }
+  // Neither who is out of it nor who flies has one, and a weak light throws none.
+  expect(lit([agent(0, 0, {})], 300).filter(dark)).toEqual([]);
+  const maya = { species: 'maya', pose: 0 } as VisibleAgent['bird'];
+  expect(lit([agent(0, 0, { kind: 'bird', bird: maya })], 100).filter(dark)).toEqual([]);
+  const weak = { at: [350, 350], reach: 220, strength: 0.3, day: [2, 2, 1] } as const;
+  expect(lit([agent(0, 0, {})], 0, { light: weak }).filter(dark)).toEqual([]);
+  // A pole stands there all night.
+  const base = at(3, 0);
+  const pole = { kind: 'flagpole', base } as DrawingFrame['fixtures'][number];
+  const poles = () => lit([], -60, { fixtures: [pole] }).filter(dark).length;
+  // Not where it isn't drawn, though: until its program has linked, and at Low quality.
+  expect(poles()).toBe(0);
+  programs.optional!.set('ascii-marks', { info: { program: {}, uniformSetters: {} } });
+  expect(poles()).toBe(0);
+  programs.roads = {} as Programs['roads'];
+  expect(poles()).toBeGreaterThan(0);
+  // Shadows and glints keep off the trees and what stands in the street, and people only off the trees.
+  const all = lit([agent(0, 0, {})], -100);
+  expect(passes.slice(1)).toEqual([
+    { count: all.length - 1, off: Marked.trees | Marked.stands },
+    { count: 1, off: Marked.trees },
+  ]);
+});
+
+it('shines at the back of a vehicle while the light is behind it, right where its tail lamps are', () => {
+  const RED = 0xff3020;
+  const marks = (over: Partial<VisibleAgent>, dx: number, still = false) => {
+    if (!still) glide();
+    const all = draw(
+      frameOf(
+        [car(0, 0, over)],
+        {},
+        {
+          daylight: 0,
+          light: { at: [450 + dx, 350], reach: 220, strength: 1, day: [2, 2, 1] },
+        },
+      ),
+    );
+    const body = all.find(({ cols, colors }) => cols > 5 && colors[0])!;
+    return all
+      .filter(({ colors }) => colors[0] === RED)
+      .map(({ col, row, cols, rows }) => [col + cols / 2 - body.col, row + rows / 2 - body.row]);
+  };
+  // It heads right.
+  const parked = marks({ parked: true }, -100, true);
+  expect(parked).toHaveLength(2);
+  expect(parked[0]![0]).toBeLessThan(3);
+  expect(marks({ parked: true }, 100, true)).toEqual([]);
+  expect(marks({ paint: 4 }, -100)).toHaveLength(2);
+  expect(marks({ paint: 4 }, 100)).toEqual([]);
 });
 
 /** What a drawing on the sheet is made of: its characters, but for blank ones, and their roles. */
@@ -1511,6 +2119,23 @@ it('has everybody on the ground cast a shadow as tall as they are, and birds one
   // One that only flutters stays right over its shadow.
   const flutters = { species: 'maya', pose: 0, flutters: true } as const;
   expect(high(agent(0, 0, { kind: 'bird', bird: flutters }))[0]![0]).toBeLessThan(1);
+});
+
+it('casts chickens on the ground, a kite as high up as it is, and a parasol over its cart', () => {
+  const from = (one: VisibleAgent) => shadesOf(one).map((shade) => shade[6]!);
+  const fowl = (does: Fowl['does']) => agent(0, 0, { kind: 'bird', fowl: { who: 'hen', does } });
+  expect(from(fowl('pecks'))).toEqual([0]);
+  expect(from(fowl('flaps'))[0]).toBeGreaterThan(0);
+  const kite = (over: object) => agent(0, 0, { kind: 'bird', kite: { pull: 0, ...over } });
+  const [up] = from(kite({}));
+  expect(up).toBeGreaterThan(5);
+  expect(from(kite({ high: 0.5 }))).toEqual([expect.closeTo(up! / 2)]);
+  expect(from(kite({ loose: 'lies', held: true }))).toEqual([0]);
+  // One in someone's hand is right there with them.
+  expect(from(kite({ held: true }))[0]).toBeLessThan(1.5);
+  const vendor = (parasol: number) => from(agent(0, 0, { peddler: sorbetes(parasol) }));
+  expect(vendor(0)).toEqual([0, 0]);
+  expect(vendor(1)).toEqual([0, expect.closeTo(2), 0]);
 });
 
 it('casts what is as long and wide as the vehicle, the way it heads', () => {

@@ -6,6 +6,8 @@
  * are drawn by hand below, from above as well: a person is a head between two shoulders, which lie
  * across the way they walk.
  */
+import type { PeddlerServing } from '@atlas/shared';
+import { SERVED } from '../characters';
 import type { BirdSpecies } from '../life/birds';
 import { isEmergencyCraft } from '../life/emergency';
 import type { CarrierFigure, PersonFigure } from '../life/people';
@@ -63,6 +65,15 @@ export const Role = {
   brake: 28,
   /** Its paint, shining by itself: a window that has just been lit. */
   glow: 29,
+  /** An animal's eyes in the visitor's flashlight, in its second color (`eyed`). */
+  eyes: 30,
+  /** What a vendor sold them, in one of `SERVED_COLORS`. */
+  food: 31,
+  /**
+   * Ground in the light of a lamp, from its paint close by to its second color. Its character is only
+   * a number, of `LETTERS`: 9 at the lamp, 0 where the light ends.
+   */
+  pool: 32,
 } as const;
 export type Role = number;
 
@@ -368,6 +379,8 @@ const ROLES: Readonly<Record<string, Role>> = {
   L: Role.flame,
   u: Role.under,
   G: Role.glow,
+  e: Role.food,
+  o: Role.pool,
   // Takes away what is under it, whatever its character (`layered`).
   x: Role.clear,
 };
@@ -380,7 +393,20 @@ const UP_DOWN: typeof LEFT_RIGHT = { ...swaps(`/\\',_"^vnuAVi!`), '.': "'" };
 /** A drawing, and beside it what its characters are (`ROLES`). */
 export type Art = readonly (readonly [string, string])[];
 /** What someone wears or holds, laid over them (`layered`). */
-export type Worn = 'hat' | 'backpack' | 'bag' | 'cane' | 'phone' | 'candle' | CarrierFigure;
+export type Worn =
+  | 'hat'
+  | 'backpack'
+  | 'bag'
+  | 'cane'
+  | 'phone'
+  | 'candle'
+  | PeddlerServing
+  | 'buckets'
+  | CarrierFigure;
+type FowlFigure =
+  | `rooster${'' | '-pecks' | '-crows' | '-sleeps'}`
+  | `hen${'' | '-pecks' | '-sleeps' | '-flaps'}`
+  | 'chick';
 export type FigureName =
   | PersonFigure
   | 'idle'
@@ -408,6 +434,7 @@ export type FigureName =
   | 'pigeon-sits'
   | 'egret-sits'
   | 'duck-sits'
+  | FowlFigure
   | 'andas'
   | 'flag'
   | 'drum'
@@ -487,6 +514,13 @@ export const artsOf = <Name extends string>(text: string) =>
 
 /** By name and by size, each a list. */
 export const ARTS = artsOf<FigureName>(DRAWN);
+// What was bought is held as a candle is, and is one character at any size.
+for (const [name, [glyphs]] of Object.entries(SERVED))
+  ARTS[name as PeddlerServing] = Array(4).fill(
+    ARTS.candle[0]!.map((art, facing) =>
+      art.map(([at, role]) => [at.replace('*', glyphs[facing]!), role.replace('L', 'e')]),
+    ),
+  );
 
 /**
  * A figure that comes with whoever draws it and not with the map, so that what only a few places
@@ -634,6 +668,21 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
         }
     }
   }
+  return { cols, rows, cells };
+}
+
+/** `stamp` of an animal whose eyes shine: `eyes` in place of its head, or of all there is of it. */
+export function eyed({ cols, rows, cells: plain }: Stamp, eyes: string): Stamp {
+  const cells = plain.slice();
+  const body = Array.from({ length: cols * rows }, (_, i) => i * 2).filter(
+    (at) => plain[at + 1]! > Role.clear,
+  );
+  // Its head is in the light, or is all that shows of one curled up small.
+  const head =
+    body.find((at) => plain[at + 1] === Role.lit) ??
+    body.find((at) => plain[at] === 64) ??
+    body[0]!;
+  [cells[head], cells[head + 1]] = [eyes.charCodeAt(0), Role.eyes];
   return { cols, rows, cells };
 }
 

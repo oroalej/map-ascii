@@ -184,6 +184,16 @@ float lampOn(int g, float time, vec2 sampleCell) {
   return lampStutter(g >> 3);
 }`;
 
+/** The night: from how much less than daylight on, its tint and the full moon's, and how much of it shows. */
+export const NIGHT = {
+  from: 0.3,
+  tint: [0.4, 0.48, 0.78],
+  moonlit: [0.6, 0.64, 0.76],
+  share: 0.85,
+  moonShare: 0.2,
+} as const;
+const vec3 = (color: readonly number[]) => `vec3(${color.map(float).join(', ')})`;
+
 /**
  * Lighting helpers: darkness starts after twilight, daylit warms dusk and cools moonlit nights,
  * toned brightens foliage only by day, and fillOf tints each class's background. Lamps fade in
@@ -200,15 +210,15 @@ float lampOn(int g, float time, vec2 sampleCell) {
  */
 export const ambientGlsl = /* glsl */ `
 float darkness() {
-  return smoothstep(0.3, 1.0, 1.0 - u_daylight);
+  return smoothstep(${float(NIGHT.from)}, 1.0, 1.0 - u_daylight);
 }
 
 vec3 daylit(vec3 color) {
   float dusk = 1.0 - abs(u_daylight - 0.5) * 2.0;
   color = mix(color, color * vec3(1.2, 0.88, 0.68), dusk * 0.45);
   color = min(color * (1.0 + u_noonLift * smoothstep(0.35, 0.9, u_daylight)), vec3(1.0));
-  vec3 tint = mix(vec3(0.4, 0.48, 0.78), vec3(0.6, 0.64, 0.76), u_moon);
-  return mix(color, color * tint, darkness() * (0.85 - 0.2 * u_moon)) * cloudShade;
+  vec3 tint = mix(${vec3(NIGHT.tint)}, ${vec3(NIGHT.moonlit)}, u_moon);
+  return mix(color, color * tint, darkness() * (${float(NIGHT.share)} - ${float(NIGHT.moonShare)} * u_moon)) * cloudShade;
 }
 `;
 
@@ -546,7 +556,8 @@ vec3 signalGlow(vec2 grid, ivec2 cell, float night, bool allowed) {
   if (fixture.a == 0.0) return vec3(0.0);
   int part = int(fixture.g * 255.0 + 0.5) & 63;
   int phase = int(fixture.b * 255.0 + 0.5);
-  if (part != ${FixturePart.signal}) return vec3(0.0);
+  // Phase 3 is dark.
+  if (part != ${FixturePart.signal} || phase > 2) return vec3(0.0);
   int cls = int(texelFetch(u_glyphs, source, 0).g * 255.0 + 0.5) & 63;
   if (!fixtureSurface(cls, texelFetch(u_attr, source, 0).r)) return vec3(0.0);
   float angle = floor(lookup.b * 255.0 + 0.5) * 6.28318530718 / 256.0;
@@ -563,7 +574,7 @@ vec3 signalGlow(vec2 grid, ivec2 cell, float night, bool allowed) {
   }
   float falloff = 1.0 - smoothstep(0.0, ${float(SIGNAL_LIGHT.haloRadius)}, length(delta));
   float halo = falloff * falloff * ${float(SIGNAL_LIGHT.haloStrength)} * night;
-  return u_fixturePaints[3 + min(phase, 2)] * (beam + halo) * fixture.a;
+  return u_fixturePaints[3 + phase] * (beam + halo) * fixture.a;
 }
 
 ${seasonal ? festivePulseGlsl : ''}
@@ -638,8 +649,8 @@ vec3 fixtureOver(vec3 under, vec4 fixture, ivec2 inCell, ivec2 cell, int cls, fl
     glow = u_fixturePaints[2];
     glowShare = lamp;
   }
-  if (part == ${FixturePart.signal}) {
-    glow = u_fixturePaints[3 + min(info, 2)];
+  if (part == ${FixturePart.signal} && info < 3) {
+    glow = u_fixturePaints[3 + info];
     glowShare = 1.0;
   }
   ${

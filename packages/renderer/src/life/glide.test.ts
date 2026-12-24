@@ -162,6 +162,12 @@ describe('Glide', () => {
     expect(glide.agents.map((a) => Math.round(east(a)))).toEqual([60, 1]);
   });
 
+  it('keeps a kite on its string, however fast a gust and a loop take it', () => {
+    const kite = { kind: 'bird', vehicle: undefined, kite: { pull: 1 } } as const;
+    const { on } = between([agent(1, 0, kite)], [agent(1, 9, kite)]);
+    expect(east(on(0.5)[0]!)).toBeCloseTo(4.5);
+  });
+
   it('knows everyone by identity, whoever comes and goes', () => {
     const from = [agent(1, 0), agent(2, 10), agent(3, 20)];
     const to = [agent(4, 5), agent(3, 21), agent(1, 1)];
@@ -205,6 +211,16 @@ describe('Glide', () => {
     ).on(0.5);
     expect(east(plain!)).toBeCloseTo(0);
     expect(line!.line!.points[1]![0] / METER).toBeCloseTo(3.5);
+  });
+
+  it('knows how far a kite is from the hand all the way', () => {
+    const kite = (at: number) => agent(1, at, { kind: 'bird', kite: { pull: 0.5, off: at } });
+    const { on } = between([kite(1)], [kite(2)]);
+    for (const share of [0.25, 0.5]) {
+      const [seen] = on(share);
+      expect(seen!.kite!.off).toBeCloseTo(east(seen!));
+      expect(seen!.kite!.pull).toBe(0.5);
+    }
   });
 
   it('keeps those in a turning group where they stand, and eases a speed and a wake', () => {
