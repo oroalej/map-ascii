@@ -121,3 +121,7 @@ Six one-speaker lines for the season's bubbles (`conditions.festive`). Their ord
 | new-year-horns | Torotooot! Torotooot! | after dark |
 | new-year-rockets | Hilinga an kwitis! | after dark |
 | new-year-sky | Magayon an langit! | after dark |
+
+## Procession and Mass lines
+
+Two more sourced event cheers: `cheer-ina-nin-kabikolan` ("Ina nin Kabikolan!", the title of the tercentenary hymn) for the procession, and `cheer-kaheraki-kami` ("Kagurangnan, kaheraki kami.", the Kyrie of the Bikol Mass) for the open-air Masses. The words and their English are the source's; the Tagalog is ours. Who says them, and when, is simulated. Native-speaker review has not occurred.

@@ -1,0 +1,94 @@
+/**
+ * An image from straight above. On its way through the streets it is under the metal dome of its
+ * andas, which rolls on wheels, with flowers all round it (Inquirer 638766; Daily Tribune 2026-09-11
+ * and 2026-09-14); how large that is, is not written anywhere, so that is illustrative. Set down, it
+ * is a crown in the round of its halo and the mantle spread behind it, among rings of flowers.
+ */
+import { mix, On, type Ink, type Stage } from '../../scenes/stage';
+
+/** `statue`: crowned, in a mantle; the others are the domes over the two images. */
+export type Holy = 'statue' | 'gold' | 'silver';
+/** How long and how broad the platform is with its flowers, m. */
+export const PLATFORM = { long: 5, broad: 3.9 } as const;
+/** How far its light reaches, m. */
+export const SHINES = 13;
+
+const GOLD: Ink = 0xffc832,
+  WHITE: Ink = 0xffffff;
+const LOOKS: Readonly<Record<Holy, { heart: Ink; flowers: readonly Ink[] }>> = {
+  // A blue mantle among white and gold flowers.
+  statue: { heart: 0x4f86ff, flowers: [WHITE, WHITE, 0xffdc5a, WHITE] },
+  // The dome of the Virgin, among white flowers; and the one that goes ahead of it, among red ones.
+  gold: { heart: 0xffd24a, flowers: [WHITE, WHITE, 0xffdc5a, 0x8fb4ff] },
+  silver: { heart: 0xdfe8f2, flowers: [0xff4a48, WHITE, 0xff4a48, 0xffb0b0] },
+};
+/** Half of how long and how broad the dome is, m. */
+const DOME = { long: 1.75, broad: 1.4 } as const;
+/** How far the skirts of the platform stand out, m. */
+const SKIRT = 0.75;
+const PETALS = ['*', '%', '*', '&'];
+
+/** What one sees of it `u` m ahead of its middle and `v` m to the right: a character and its color. */
+function look(of: Holy, u: number, v: number, twinkles: number, sunny: number) {
+  const { heart, flowers } = LOOKS[of];
+  const [long, broad] = [PLATFORM.long / 2, PLATFORM.broad / 2];
+  const [a, b] = [Math.abs(u), Math.abs(v)];
+  // The dark of its skirts right round it.
+  if (a > long || b > broad)
+    return a < long + SKIRT && b < broad + SKIRT ? (['#', 0x4a1219] as const) : undefined;
+  if (of === 'statue') {
+    const off = Math.hypot(u, v);
+    if (off < 0.3) return ['@', WHITE] as const;
+    if (off < 0.78) return ['O', GOLD] as const;
+    if (Math.hypot((u + 0.3) / 1.6, v / 1.25) < 1) return ['#', heart] as const;
+  } else {
+    // The dome: a knob on top, and round it metal that shines where it faces the sun.
+    const off = Math.hypot(u / DOME.long, v / DOME.broad);
+    if (off < 0.24) return ['@', WHITE] as const;
+    if (off < 1) {
+      if (off > 0.8) return ['0', mix(heart, 0, 0.28)] as const;
+      if (sunny > 0.5) return ['O', mix(heart, WHITE, 0.75)] as const;
+      return ['O', sunny < -0.4 ? mix(heart, 0, 0.4) : heart] as const;
+    }
+  }
+  // Rings of flowers, in a gilded edge.
+  if (a > long - 0.36 || b > broad - 0.3) return ['#', twinkles > 0.9 ? WHITE : GOLD] as const;
+  const way = Math.floor((Math.atan2(v / broad, u / long) / Math.PI + 1) * 6);
+  const ring = way + (Math.hypot(u / long, v / broad) < 0.8 ? 1 : 0);
+  return [PETALS[ring & 3]!, twinkles > 0.86 ? WHITE : flowers[ring & 3]!] as const;
+}
+
+/** Draws one with its middle at a place, heading `angle`. */
+export function image(stage: Stage, of: Holy, x: number, y: number, angle: number) {
+  const { wide, tall } = stage;
+  const reach = PLATFORM.long / 2 + SKIRT;
+  if (!stage.sees(x, y, reach)) return;
+  // Its middle in the middle of a character, so its head never falls between two.
+  const [col0, row0] = [Math.floor(x / wide), Math.floor(y / tall)];
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  const [across, down] = [Math.ceil(reach / wide), Math.ceil(reach / tall)];
+  const beat = stage.beat(3);
+  const small = wide > 1.2;
+  stage.whole(x, y, () => {
+    for (let row = -down; row <= down; row++)
+      for (let col = -across; col <= across; col++) {
+        const [dx, dy] = [col * wide, row * tall];
+        // From farther up, a character it covers a part of is its own.
+        const [ex, ey] = small ? [toward(dx, wide), toward(dy, tall)] : [dx, dy];
+        const [u, v] = [ex * cos + ey * sin, ey * cos - ex * sin];
+        // The sun is in the northwest, as for the roofs.
+        const sunny = -(ex + ey) / DOME.long;
+        const seen = look(of, u, v, stage.dice((row + 9) * 32 + col + 16, beat), sunny);
+        if (seen) stage.set(col0 + col, row0 + row, seen[0], seen[1], On.land | On.lit);
+      }
+  });
+}
+/** The nearest a character's own ground comes to its middle, once that is larger than a flower. */
+const toward = (at: number, size: number) => Math.sign(at) * Math.max(0, Math.abs(at) - size * 0.4);
+
+/** The light round it: gold by day, and far more of it from dusk on. */
+export function shine(stage: Stage, x: number, y: number, night: number) {
+  const breath = 0.04 * Math.sin(stage.time * 2.1);
+  stage.glow(x, y, SHINES * (1 + 0.5 * night), 0xffc65a, 0.16 + 0.9 * night + breath);
+  if (night > 0.2) stage.glow(x, y, 5, mix(0xffc65a, 0xffffff, 0.4), 0.5 * night);
+}
