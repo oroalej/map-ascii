@@ -52,7 +52,7 @@ export const RAIL_CROSSING = {
    */
   blinks: 1.5,
   lowers: 2.5,
-  lifts: 3,
+  lifts: 2.5,
 } as const;
 
 /** One road's stop on one side of the rail, in the line's own `along` units. */
