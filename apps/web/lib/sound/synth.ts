@@ -77,6 +77,10 @@ export const LOOP_NAMES = [
   'gabble',
   // A line that is down.
   'buzz',
+  // A tow truck at work.
+  'beeper',
+  'hydraulics',
+  'winch',
 ] as const;
 export const SHOT_NAMES = [
   'bell',
@@ -211,6 +215,10 @@ export const SHOT_NAMES = [
   'sweep',
   // A line that is down.
   'snap',
+  // A road accident.
+  'skid',
+  'bump',
+  'carDoor',
 ] as const;
 
 export type MadeLoop = (typeof LOOP_NAMES)[number];
@@ -233,6 +241,8 @@ const SHOT_STAND_INS = {
   saw: 'broom',
   drip: 'plop',
   dogYawn: 'yawn',
+  bedClank: 'clank',
+  sweepUp: 'broom',
 } as const satisfies Record<string, MadeShot>;
 const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,

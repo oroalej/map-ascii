@@ -48,6 +48,7 @@ const STEADY: ReadonlySet<LoopName> = new Set([
   'march',
   'marching',
   'devotees',
+  'beeper',
   ...SUNG,
 ]);
 /** Loops of one tempo, a whole number of beats long each: started on the beat, they keep step. */

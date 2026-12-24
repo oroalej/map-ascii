@@ -411,6 +411,34 @@ describe('synthesize', () => {
     }
   });
 
+  it('screeches without a whistle or a hiss, for less than a second', () => {
+    for (const [name, take] of all(['skid'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeGreaterThan(900);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(1700);
+      expect(over(x, 4000), `take ${take}`).toBeLessThan(0.01);
+      expect(course(x).filter((v) => v > 0.05).length / 20, `take ${take}`).toBeLessThan(1);
+    }
+  });
+
+  it('bumps dully, and then a little glass falls', () => {
+    for (const [name, take] of all(['bump'])) {
+      const x = sound(name, take);
+      const [hit, after] = [x.slice(0, 0.2 * SOUND_RATE), x.slice(0.5 * SOUND_RATE)];
+      expect(pitchOfEnergy(hit), `take ${take}`).toBeLessThan(700);
+      expect(pitchOfEnergy(after), `take ${take}`).toBeGreaterThan(1500);
+      expect(peak(after), `take ${take}`).toBeLessThan(0.15);
+    }
+    expect(loudest('bump')).toBeLessThan(loudest('bang'));
+    for (const x of sounds.get('carDoor')!) expect(pitchOfEnergy(x)).toBeLessThan(500);
+  });
+
+  it('beeps once a second as a truck backs, and rests longer than it beeps', () => {
+    const loud = course(sound('beeper')).map((v) => v > 0.03);
+    expect(loud.filter((is, i) => is && !loud.at(i - 1))).toHaveLength(sound('beeper').length / SOUND_RATE); // prettier-ignore
+    expect(loud.filter(Boolean).length).toBeLessThanOrEqual(loud.length / 2);
+  });
+
   it('tumbles gravel in the mixer, slump after slump', () => {
     // It stands there for as long as it is heard, so it is always the same one.
     expect(takesOf('mixer')).toBe(1);

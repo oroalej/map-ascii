@@ -42,6 +42,7 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   garbagetruck: { name: 'truckHorn', rate: 0.9 },
   roller: { name: 'carHorn', rate: 0.8 },
   linetruck: { name: 'truckHorn' },
+  towtruck: { name: 'truckHorn', rate: 1.05 },
 };
 const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   maya: { name: 'chirp' },
@@ -68,6 +69,9 @@ const WORKS: Partial<Record<NonNullable<SoundingAgent['works']>['kind'], Answer>
   soil: { name: 'stepEarth' },
   pit: { name: 'stepEarth' },
   sack: { name: 'bagThud', gain: 0.5 },
+  // Glass and plastic underfoot, and the marks of tires.
+  shards: { name: 'stepGravel', rate: 1.2 },
+  skid: { name: 'stepAsphalt' },
 };
 /** The birds that burst out of a tapped tree are heard like any that take off (flights.ts). */
 const PLACES: Record<

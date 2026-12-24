@@ -112,6 +112,10 @@ const LOOP_GAIN: Record<LoopName, number> = {
   gabble: 0.14,
   // A line that is down (power.ts): lower than a generator, right beside it.
   buzz: 0.09,
+  // A tow truck at work (`towing`). Between its beeps it is quiet, so they are louder than this.
+  beeper: 0.1,
+  hydraulics: 0.13,
+  winch: 0.12,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -262,6 +266,12 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   saw: 0.06,
   drip: 0.09,
   dogYawn: 0.16,
+  // A road accident (accidents.ts): plain to hear, but nothing to be frightened of.
+  skid: 0.16,
+  bump: 0.3,
+  carDoor: 0.33,
+  bedClank: 0.17,
+  sweepUp: 0.12,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -278,6 +288,7 @@ const CRAFT_LOOPS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, LoopNam
   garbagetruck: 'truck',
   roller: 'roller',
   linetruck: 'truck',
+  towtruck: 'truck',
   bicycle: 'bicycle',
   motorboat: 'motorboat',
   banca: 'paddle',
@@ -492,7 +503,9 @@ function listen(
     const call = BIRD_CALLS[species];
     if (call && !apart) hear(call);
     if (call === 'quack') hear('gabble');
-  } else if (vehicle && !agent.parked) {
+  } else if (vehicle) {
+    towing(agent, hear);
+    if (agent.parked) return;
     const siren = agent.beacon && SIRENS[vehicle];
     if (siren) hear(siren);
     // Twenty paddlers a boat pull a fluvial procession's barge.
@@ -508,6 +521,14 @@ function listen(
     const push = kind === 'vehicle' && pushes(agent, s);
     if (push) hear('wade', push);
   }
+}
+
+/** A tow truck is at work with its engine off, too: as it backs, and as its bed or its winch moves. */
+function towing({ vehicle, backs, tow }: SoundingAgent, hear: (name: LoopName) => void) {
+  if (vehicle !== 'towtruck') return;
+  if (backs) hear('beeper');
+  if (tow?.winds) hear('winch');
+  if (tow && tow.bed > 0 && tow.bed < 1) hear('hydraulics');
 }
 
 /** Add up the agents and places around the view by what they sound like. */

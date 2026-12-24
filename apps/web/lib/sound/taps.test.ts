@@ -42,6 +42,7 @@ it('gives every moving vehicle a horn or bell of its own, and parked ones none',
   expect(horn('garbagetruck')).toBe('truckHorn');
   expect(horn('roller')).toBe('carHorn');
   expect(horn('linetruck')).toBe('truckHorn');
+  expect(horn('towtruck')).toBe('truckHorn');
   expect(horn('car', { parked: true })).toBeUndefined();
   expect(click({ kind: 'train', vehicle: 'coach' })).toBe('trainHorn');
 });
@@ -95,6 +96,7 @@ it('answers for the street works: whoever is at work greets, and their things so
   expect(thing('gravel')).toBe('stepGravel');
   expect(thing('soil')).toBe('stepEarth');
   expect(thing('sack')).toBe('bagThud');
+  expect(thing('shards')).toBe('stepGravel');
   // A cone has nothing to say.
   expect(thing('cone')).toBeUndefined();
 });
