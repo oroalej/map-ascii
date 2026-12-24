@@ -16,6 +16,7 @@ export const UNDAS_SHOTS = {
 export const UNDAS_HEARD: FestiveVoices<UndasSound> = {
   'undas-candles': { loop: 'wicks' },
   'undas-family': { loop: 'familyPrayer' },
+  'undas-talk': { loop: 'graveTalk' },
   'undas-guitar': { loop: 'nightGuitar' },
   'undas-blessing': { loop: 'rosary', gain: 0.55 },
   'undas-bell': { shot: 'graveBell' },

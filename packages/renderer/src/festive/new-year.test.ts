@@ -331,7 +331,8 @@ describe("new year's eve", () => {
       return part.sounds!(frame).map((sound) => sound.of);
     };
     expect(of(at(23, 59 + 55.2 / 60))).toContain('new-year-count');
-    expect(of(at(0, 0.2 / 60))).toEqual(expect.arrayContaining(['new-year-cheer', 'new-year-bell', 'new-year-booms'])); // prettier-ignore
+    expect(of(at(0, 2.6 / 60))).toContain('new-year-cheer');
+    expect(of(at(0, 0.2 / 60))).toEqual(expect.arrayContaining(['new-year-roar', 'new-year-bell', 'new-year-booms'])); // prettier-ignore
     expect(part.seen!(at(0, 1))).toEqual(expect.arrayContaining(['new-year-fires', 'new-year-horns'])); // prettier-ignore
     expect(part.seen!(at(7, 30))).toContain('new-year-sweepers');
     // Once all is swept there is no paper left to tell of.

@@ -11,7 +11,7 @@ import type * as Tables from './tables';
 
 vi.mock('./tables', async (original) => ({
   ...(await original<typeof Tables>()),
-  FESTIVE_HEARD: { hymn: { loop: 'rosary', gain: 0.5 }, boom: { shot: 'burst', rate: 1.2 }, toll: { shot: 'bell' } }, // prettier-ignore
+  FESTIVE_HEARD: { hymn: { loop: 'rosary', gain: 0.5 }, boom: { shot: 'burst', rate: 1.2 }, toll: { shot: 'bell' }, ride: { shot: 'squeal', or: 'carnivalLaugh' } }, // prettier-ignore
 }));
 
 const METER = 1 / 111_200;
@@ -51,6 +51,12 @@ describe('festive sounds', () => {
     };
     expect(rates('toll')).toEqual([1, 1, 1]);
     expect(new Set(rates('boom')).size).toBe(3);
+  });
+
+  it('takes turns between two sounds, each through all of its own takes', () => {
+    const shots = new FestiveShots();
+    const heardOf = [0, 1, 2, 3].map((id) => shots.step(scene({ festive: [heard('ride', 5, { id })] }), id * 9)[0]!); // prettier-ignore
+    expect(heardOf.map(({ name, who }) => [name, who])).toEqual([['squeal', 0], ['carnivalLaugh', 0], ['squeal', 1], ['carnivalLaugh', 1]]); // prettier-ignore
   });
 
   it('answers a click', () => {

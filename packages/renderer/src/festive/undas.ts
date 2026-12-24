@@ -23,6 +23,7 @@ import type { FestiveClick, Festivity, FestiveFrame, FestiveSound } from './type
 export type UndasSound =
   | 'undas-candles'
   | 'undas-family'
+  | 'undas-talk'
   | 'undas-guitar'
   | 'undas-blessing'
   | 'undas-bell'
@@ -42,6 +43,8 @@ const BELL = { every: 47, strokes: 3, apart: 2.7 };
 /** How often a vendor calls, s. */
 const CALLS = 23,
   SWEEPS = 6.5;
+/** Who talks while they are there: the others pray, play or work. */
+const SITS: ReadonlySet<ReturnType<typeof doingOf>> = new Set(['camps', 'eats']);
 /** Now and then a family says or feels something by itself: every so many s. */
 const TELLS = 9;
 /** How often a second those who stay at a grave are drawn anew. */
@@ -165,9 +168,11 @@ export function undas(): Festivity {
       };
       const site = closest(yard, here, { ...hour, folk: 9 }, () => true);
       if (site && hour.lit > 0.02) say('undas-candles', site.at, { level: Math.min(1, 1.5 * hour.lit) * (0.35 + 0.65 * hour.night) * (1 - 0.7 * hour.cover) }); // prettier-ignore
-      const family = closest(yard, here, hour, () => true);
-      if (family && !hour.eve)
-        say('undas-family', family.at, { level: 0.7 * (1 - 0.4 * hour.cover) });
+      // One family kneels and prays; the ones who sit round what they brought talk among themselves.
+      const family = !hour.eve && closest(yard, here, hour, (own) => doingOf(own, hour) === 'kneels'); // prettier-ignore
+      if (family) say('undas-family', family.at, { level: 0.7 * (1 - 0.4 * hour.cover) });
+      const talk = closest(yard, here, hour, (own) => SITS.has(doingOf(own, hour)));
+      if (talk) say('undas-talk', talk.at, { level: 1 - 0.5 * hour.cover });
       if (answers.praying?.yard === yard) say('undas-family', answers.praying.at);
       const player = hour.night > 0.5 && closest(yard, here, hour, (own) => doingOf(own, hour) === 'plays'); // prettier-ignore
       // In the rain only who has canvas over it still plays, and softly.

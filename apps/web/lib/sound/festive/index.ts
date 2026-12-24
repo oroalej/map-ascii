@@ -58,16 +58,19 @@ export class FestiveShots {
       const key = `${String(of)}/${id}`;
       known.add(key);
       if (this.known.has(key) || age > FRESH) continue;
-      if (now - (this.last.get(voice.shot) ?? -Infinity) < APART) continue;
+      // By turns, and each by turns through its own takes.
+      const turn = voice.or ? Math.floor(id / 2) : id;
+      const name = voice.or && id % 2 ? voice.or : voice.shot;
+      if (now - (this.last.get(name) ?? -Infinity) < APART) continue;
       const from = hearFrom(s, { lng, lat });
-      const near = closeness(from, carryOf(voice.shot));
-      const gain = SHOT_GAIN[voice.shot] * level * (voice.gain ?? 1) * nearness(s.zoom) * fade(near); // prettier-ignore
+      const near = closeness(from, carryOf(name));
+      const gain = SHOT_GAIN[name] * level * (voice.gain ?? 1) * nearness(s.zoom) * fade(near); // prettier-ignore
       if (gain < FAINT) continue;
-      this.last.set(voice.shot, now);
+      this.last.set(name, now);
       out.push({
-        name: voice.shot,
-        rate: (voice.rate ?? 1) * (CAST.has(voice.shot) ? 1 : 0.95 + 0.1 * ((id * 0.618) % 1)),
-        who: id,
+        name,
+        rate: (voice.rate ?? 1) * (CAST.has(name) ? 1 : 0.95 + 0.1 * ((id * 0.618) % 1)),
+        who: turn,
         level: { gain, pan: 0.7 * from.pan, near },
       });
     }

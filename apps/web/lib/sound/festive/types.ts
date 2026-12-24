@@ -7,9 +7,12 @@ import type { Answer } from '../taps';
  * versions there are (takes.ts), if more than one.
  */
 export type Sounds = Readonly<Record<string, { gain: number; carry: number; takes?: number }>>;
-/** How something to hear is played: the loop it goes on as, or what is played once for each `id`. */
+/**
+ * How something to hear is played: the loop it goes on as, or what is played once for each `id`, by
+ * turns with what is in `or`.
+ */
 export type FestiveVoice = { gain?: number; rate?: number } & (
-  { loop: LoopName } | { shot: ShotName }
+  { loop: LoopName } | { shot: ShotName; or?: ShotName }
 );
 export type FestiveVoices<Kind extends string> = Readonly<Record<Kind, FestiveVoice>>;
 export type FestiveAnswers<Kind extends string> = Readonly<Record<Kind, readonly Answer[]>>;

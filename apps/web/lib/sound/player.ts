@@ -106,6 +106,7 @@ type Turn = {
   /** When its first lap began, s, and how long a lap is. */
   from: number;
   lap: number;
+  take: number;
   /** When it is over, s, if it isn't to go on (`Level.ending`). */
   over?: number;
 };
@@ -311,6 +312,11 @@ export class Player {
     this.bank.get(name, who % countOf(name));
   }
 
+  /** Which take of a loop is heard, while it is. */
+  takeOf(name: LoopName): number | undefined {
+    return this.loops.get(name)?.turn.take;
+  }
+
   /** The take that is up: any at first, and then any but the last one. */
   private next(name: SoundName): number {
     let take = this.takes.get(name);
@@ -352,7 +358,7 @@ export class Player {
   }
 
   /** Start this take of a loop, in the place of `last`. */
-  private turn(name: LoopName, made: Take, into: AudioNode, last?: Turn): Turn {
+  private turn(name: LoopName, take: number, made: Take, into: AudioNode, last?: Turn): Turn {
     this.played(name, this.next(name));
     const time = this.context.currentTime;
     const { lap } = made;
@@ -382,7 +388,7 @@ export class Player {
     if (countOf(name) > 1 && part) until = from + (PART_LAPS - 0.5) * lap;
     else if (countOf(name) > 1 && !KEPT.has(name) && !SUNG.has(name))
       until = at + CHANGE_AFTER[0] + Math.random() * (CHANGE_AFTER[1] - CHANGE_AFTER[0]);
-    return { source, ease, until, from, lap };
+    return { source, ease, until, from, lap, take };
   }
 
   /** Let through what is below `cutoff` Hz (air.ts `clearness`). */
@@ -405,14 +411,16 @@ export class Player {
       }
       heard.add(key);
       if (!loop) {
-        const made = this.bank.get(name, level.take ?? this.next(name));
+        const take = level.take ?? this.next(name);
+        const made = this.bank.get(name, take);
         if (!made || ending) continue;
         const channel = this.channel(name, { ...level, gain: 0 });
-        loop = { ...channel, turn: this.turn(name, made, channel.far), quietSince: null };
+        loop = { ...channel, turn: this.turn(name, take, made, channel.far), quietSince: null };
         this.loops.set(key, loop);
       } else if (time > loop.turn.until) {
-        const made = this.bank.get(name, this.next(name));
-        if (made) loop.turn = this.turn(name, made, loop.far, loop.turn);
+        const take = this.next(name);
+        const made = this.bank.get(name, take);
+        if (made) loop.turn = this.turn(name, take, made, loop.far, loop.turn);
       }
       if (ending && loop.turn.over === undefined) {
         const { from, lap, source, ease } = loop.turn;

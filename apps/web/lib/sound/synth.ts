@@ -232,6 +232,8 @@ const LOOP_STAND_INS = {
   reading: 'openMass',
   response: 'rosary',
   peace: 'crowd',
+  // A family at a grave talks among themselves.
+  graveTalk: 'homes',
 } as const satisfies Record<string, MadeLoop>;
 const SHOT_STAND_INS = {
   applause: 'cheer',
@@ -242,6 +244,9 @@ const SHOT_STAND_INS = {
   saw: 'broom',
   drip: 'plop',
   dogYawn: 'yawn',
+  // Children on a ride, and a whole city as the year is over.
+  carnivalLaugh: 'squeal',
+  newYearRoar: 'cheer',
 } as const satisfies Record<string, MadeShot>;
 const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,

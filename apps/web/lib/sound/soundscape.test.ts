@@ -820,3 +820,24 @@ it('has one egret cry at a click, whether its flock is off before the answer com
   play.mockRestore();
   chance.mockRestore();
 });
+
+it('sings a verse of the song the carolers are at, who are softer meanwhile', async () => {
+  const levels = vi.spyOn(Player.prototype, 'setLoops');
+  const plays = vi.spyOn(Player.prototype, 'play');
+  vi.spyOn(Player.prototype, 'takeOf').mockReturnValue(2);
+  s = { ...s, rain: 0, festive: [{ of: 'carolers', lng: 0, lat: 0 }] };
+  context.state = 'running';
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const loud = () => levels.mock.lastCall![0].get('caroling')!.gain;
+  vi.advanceTimersByTime(500);
+  const before = loud();
+  emit('interact', { kind: 'festive', of: 'carolers', lng: 0, lat: 0 } satisfies Interaction);
+  await vi.advanceTimersByTimeAsync(500);
+  const verse = plays.mock.calls.find(([name]) => name === 'carolVerse')!;
+  expect(verse[4]).toBe(2);
+  expect(loud()).toBeLessThan(0.3 * before);
+  vi.advanceTimersByTime(6000);
+  expect(loud()).toBeCloseTo(before);
+  stop();
+  vi.restoreAllMocks();
+});

@@ -17,7 +17,8 @@ export const FIESTA_SHOTS = {
 export const FIESTA_HEARD: FestiveVoices<FiestaSound> = {
   // The carousel's organ is the season's own already (air.ts); this is everybody round it.
   perya: { loop: 'crowd', gain: 0.5 },
-  squeal: { shot: 'squeal' },
+  // Of whoever is on a ride that runs, some squeal and some laugh.
+  squeal: { shot: 'squeal', or: 'carnivalLaugh' },
   ding: { shot: 'rideBell', gain: 0.35 },
   flags: { shot: 'flutter' },
   corps: { loop: 'corps' },
@@ -26,7 +27,7 @@ export const FIESTA_HEARD: FestiveVoices<FiestaSound> = {
   vigil: { loop: 'rosary', gain: 0.8 },
 };
 export const FIESTA_TAPS: FestiveAnswers<FiestaTap> = {
-  ride: [{ name: 'squeal', gain: 2 }, { name: 'squeal', gain: 1.6, rate: 1.12, after: 0.5 }], // prettier-ignore
+  ride: [{ name: 'squeal', gain: 2 }, { name: 'carnivalLaugh', gain: 1.6, after: 0.7 }], // prettier-ignore
   booth: [{ name: 'prize' }],
   flags: [{ name: 'flutter' }],
   corps: [{ name: 'fanfare' }, { name: 'cheer', gain: 0.6, after: 0.9 }],

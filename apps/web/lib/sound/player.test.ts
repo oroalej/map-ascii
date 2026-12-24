@@ -181,6 +181,15 @@ it('changes the parts of a tune where a lap ends', () => {
   expect(third!.name).toBe(first!.name);
 });
 
+it('tells which take of a loop is heard, and only while it is', () => {
+  expect(player.takeOf('bandHymn')).toBeUndefined();
+  listen('bandHymn', 1);
+  expect(`bandHymn/${player.takeOf('bandHymn')}`).toBe(sources[0]!.name);
+  player.setLoops(new Map(), 1000);
+  player.setLoops(new Map(), 9000);
+  expect(player.takeOf('bandHymn')).toBeUndefined();
+});
+
 it('lets a neighbor finish the song', () => {
   expect(listen('videoke', 90)).toHaveLength(1);
   // The next to sing has another one.

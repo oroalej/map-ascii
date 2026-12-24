@@ -10,7 +10,7 @@ export const CHRISTMAS_LOOPS = {
   /** Straps of little bells, shaken in time. */
   sleighBells: { gain: 0.07, carry: 60 },
   /** Discs of shell that touch in the wind. */
-  capiz: { gain: 0.05, carry: 90 },
+  capiz: { gain: 0.07, carry: 90 },
 } satisfies Sounds;
 export const CHRISTMAS_SHOTS = {
   carolVerse: { gain: 0.34, carry: 120, takes: 3 },
@@ -45,7 +45,7 @@ export const CHRISTMAS_TAPS: FestiveAnswers<ChristmasTap> = {
     { name: 'parolChime', after: 1, rate: 1.498 },
     { name: 'cheer', after: 1.5, gain: 0.7 },
   ],
-  carolers: [{ name: 'carolVerse' }, { name: 'coins', after: 4.6 }],
+  carolers: [{ name: 'carolVerse' }, { name: 'coins', after: 5.4 }],
   'rice-cakes': [
     { name: 'flame', rate: 0.7 },
     { name: 'vendorBell', after: 0.25 },

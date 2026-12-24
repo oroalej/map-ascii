@@ -17,7 +17,7 @@ import { burnsIn, stopsAt } from './wet';
 
 export type NewYearSound =
   | `new-year-${'booms' | 'burst' | 'rocket' | 'string' | 'fizz' | 'horn' | 'pots'}`
-  | `new-year-${'count' | 'cheer' | 'bell' | 'broom'}`;
+  | `new-year-${'count' | 'roar' | 'cheer' | 'bell' | 'broom'}`;
 
 /** How near somebody or something in the streets has to be, m. */
 const NEAR = 60;
@@ -152,7 +152,7 @@ export class Hearing {
     }
     for (const [n, from] of CHEERS.entries())
       if (midnight >= from && midnight < from + FRESH)
-        tell('new-year-cheer', n % 2 ? middle : crowd, { id: 200 + n, age: midnight - from, level: 1 - n * 0.1 }); // prettier-ignore
+        tell(n ? 'new-year-cheer' : 'new-year-roar', n % 2 ? middle : crowd, { id: 200 + n, age: midnight - from, level: 1 - n * 0.1 }); // prettier-ignore
     const stroke = Math.floor(midnight / STROKES);
     const age = midnight - stroke * STROKES;
     if (midnight < 0 || midnight > BELLS || age > FRESH || streets <= 0) return;

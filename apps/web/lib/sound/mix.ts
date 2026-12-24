@@ -81,7 +81,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   flood: 0.16,
   wade: 0.2,
   whirl: 0.2,
-  generator: 0.13,
+  generator: 0.08,
   homes: 0.22,
   schoolyard: 0.2,
   lesson: 0.2,
@@ -94,6 +94,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   reading: 0.2,
   response: 0.24,
   peace: 0.16,
+  graveTalk: 0.16,
   videoke: 0.2,
   fireSiren: 0.2,
   bus: 0.24,
@@ -108,13 +109,13 @@ const LOOP_GAIN: Record<LoopName, number> = {
   openMass: 0.36,
   purr: 0.16,
   kite: 0.18,
-  roller: 0.28,
+  roller: 0.17,
   mixer: 0.18,
   flock: 0.5,
   gabble: 0.14,
   ...FESTIVE_LOOP_GAIN,
   // A line that is down (power.ts): lower than a generator, right beside it.
-  buzz: 0.09,
+  buzz: 0.055,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -263,6 +264,8 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   saw: 0.06,
   drip: 0.09,
   dogYawn: 0.16,
+  carnivalLaugh: 0.09,
+  newYearRoar: 0.25,
   ...FESTIVE_SHOT_GAIN,
   // A line that is down: most of its arcs are heard no more than a twig.
   snap: 0.05,

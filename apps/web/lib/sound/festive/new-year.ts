@@ -28,6 +28,8 @@ export const NEW_YEAR_HEARD: FestiveVoices<NewYearSound> = {
   'new-year-horn': { shot: 'torotot' },
   'new-year-pots': { shot: 'potBang' },
   'new-year-count': { shot: 'countdown' },
+  // The first of it, as the year is over; what comes after are cheers here and there.
+  'new-year-roar': { shot: 'newYearRoar', gain: 1.3 },
   'new-year-cheer': { shot: 'cheer', gain: 1.3 },
   'new-year-bell': { shot: 'bell', gain: 0.8 },
   'new-year-broom': { shot: 'twigs' },

@@ -114,7 +114,7 @@ it('is softer in the rain, with no broom, and tells the legend of canvas and umb
     Object.fromEntries(part.sounds!(frame).map(({ of, level = 1 }) => [of, level]));
   drawn(part, at(1), view);
   const [dry, wet] = [levels(at(0)), levels(at(1))];
-  for (const of of ['undas-candles', 'undas-family', 'undas-guitar'])
+  for (const of of ['undas-candles', 'undas-family', 'undas-talk', 'undas-guitar'])
     expect(wet[of]).toBeLessThan(dry[of]!);
   expect(levels(at(1, { month: 10, day: 31, minutes: 600, night: 0 }))).not.toHaveProperty('undas-broom'); // prettier-ignore
   expect(part.seen!(at(1))).toEqual(expect.arrayContaining(['undas-tents', 'umbrellas']));
