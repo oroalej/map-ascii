@@ -580,7 +580,9 @@ export function loopLevels(
     else if (name === 'gabble')
       level = near * loudness(Math.max(0, power - GABBLE.from) / GABBLE.half);
     // Music is for those who come close.
-    else if (name === 'carnival') level = ramp(16, 19, s.zoom) * loudness(power);
+    // Its organ turns with the carousel, which stands still in a storm.
+    else if (name === 'carnival')
+      level = ramp(16, 19, s.zoom) * loudness(power) * (1 - s.rain * ramp(0.9, 1.05, s.wind));
     else if (name === 'generator') level = ramp(16.5, 19, s.zoom) * loudness(power);
     else if (name === 'whirl') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'buzz') level = ramp(17, 19.5, s.zoom) * loudness(power);

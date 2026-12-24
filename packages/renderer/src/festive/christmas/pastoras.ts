@@ -5,6 +5,7 @@
  */
 import { person } from '../../scenes/people';
 import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { brolly, sheet, TARPS } from '../shelter';
 import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 import type { Tree } from './tree';
 
@@ -42,32 +43,78 @@ export function figureAt(time: number): { turned: number; near: number } {
 /** Where a tree's ring of them is, m from its middle. */
 export const ringOf = (radius: number) => radius + OFF;
 
-export function pastoras(stage: Stage, tree: Tree, night: number, since: number | undefined) {
-  const { x, y, radius, own } = tree;
+/** In the rain they wait under canvas at the edge of their ring: how large that is to each side, m. */
+const CANVAS = [7.2, 2.1] as const;
+/** How far a dancer has got to it, 0-1, as `far` of them take cover: one after the other. */
+const sheltered = (stage: Stage, n: number, far: number) => {
+  const from = 0.75 * stage.dice(n & 0xffff, 144);
+  return ease(from, from + 0.25, far);
+};
+
+/** What of theirs is seen that the rain brought: the canvas, and the umbrellas they dance under for a click. */
+export function pastoras(
+  stage: Stage,
+  tree: Tree,
+  night: number,
+  since: number | undefined,
+): 'tents' | 'umbrellas' | undefined {
+  const { x, y, radius, own, sky } = tree;
+  const { cover, gale } = sky.weather;
   const { wide, tall, time } = stage;
   const ring = ringOf(radius);
-  if (wide > 2.6 || !stage.sees(x, y, ring + 6)) return;
+  // Nobody dances in a storm.
+  if (wide > 2.6 || gale >= 1 || !stage.sees(x, y, ring + 6)) return undefined;
   const cheer = since === undefined ? 0 : 1 - ease(DANCES - 1.5, DANCES, since);
   // For a click they go all the way round once more, and come out where they would have been.
   const extra = since === undefined ? 0 : TURN * ease(0, DANCES, since);
   const { turned, near } = figureAt(time);
   const on = night > 0.3 ? On.lit : 0;
+  // South of the ring, where nobody they dance for stands before it.
+  const [tentX, tentY] = [x, y + ring + CANVAS[1] + 1.6];
+  const comes = since === undefined ? 0 : ease(0, 0.9, since) * (1 - ease(DANCES - 1.2, DANCES, since)); // prettier-ignore
+  const tent = cover > 0.1;
+  if (tent) {
+    if (night > 0.3) stage.glow(tentX, tentY, 11, WARM, 0.6 * night);
+    sheet(stage, { x: tentX, y: tentY, cos: 1, sin: 0 }, CANVAS, 0, sky, { ink: TARPS[0]!, lamp: 0xffd890 }); // prettier-ignore
+  }
   for (let i = 0; i < DANCERS; i++) {
+    if (gale > stage.dice(own * 16 + i, 145)) continue;
     const turn = (i / DANCERS) * TURN + turned + extra;
     // One of each pair goes in while the other goes out.
     const far = ring + (i & 1 ? 0.55 : -1) * SWAYS * near;
-    const [px, py] = [x + Math.cos(turn) * far, y + Math.sin(turn) * far];
+    let [px, py] = [x + Math.cos(turn) * far, y + Math.sin(turn) * far];
+    if (tent) {
+      const under = sheltered(stage, own * 16 + i, cover) * (1 - comes);
+      // Side by side along its front, with the others behind them.
+      if (under > 0.98 && i % 2) continue;
+      const [ux, uy] = [tentX + ((i - 5) / 12) * 2 * CANVAS[0], tentY - CANVAS[1] - 0.4 * tall];
+      px += (ux - px) * under;
+      py += (uy - py) * under;
+      if (under > 0.5) {
+        if (wide > 1.3) stage.mark(px, py, 'o', FLOWERS[i & 3]!, on);
+        else person(stage, 'townsfolk', own * 16 + i, px, py, -Math.PI / 2, { coat: i & 2 ? RED : 0xf4f6fa, bare: true, on }); // prettier-ignore
+        continue;
+      }
+      if (comes) {
+        if (night > 0.3) shine(stage, px, py, 3.5, WARM, 0.6 * night);
+        brolly(stage, own * 16 + i, px, py, night, on);
+        continue;
+      }
+    }
     if (night > 0.3) shine(stage, px, py, 3.5, i & 1 ? WARM : RED, (0.45 + 0.4 * cheer) * night);
     dancer(stage, px, py, turn, own * 16 + i, !(i & 1), on);
   }
   if (cheer) petals(stage, x, y, ring, since!);
-  if (wide > 1.3) return;
+  const shows = comes > 0.1 && tent ? 'umbrellas' : tent ? 'tents' : undefined;
+  // Those who play don't let their strings get wet.
+  if (wide > 1.3 || cover > 0.5) return shows;
   // Violin and guitar, and two women who sing, where nobody dances over them.
   for (let i = 0; i < 4; i++) {
     const turn = 0.6 + i * Math.max(0.2, (2.6 * wide) / (ring + 3.4));
     const [px, py] = [x + Math.cos(turn) * (ring + 3.4 + tall), y + Math.sin(turn) * (ring + 3.4 + tall)]; // prettier-ignore
     person(stage, i < 2 ? 'musician' : 'townsfolk', own * 16 + 12 + i, px, py, turn + Math.PI, i < 2 ? { stands: stage.beat(3, i / 2) & 1 ? 8 : 0 } : { stands: stage.beat(1.2, i / 4) & 1 ? 0 : 6 }); // prettier-ignore
   }
+  return shows;
 }
 
 /** One of them, who looks at the tree: `turn` is the way from it. */

@@ -32,5 +32,8 @@ export const FIESTA_TAPS: FestiveAnswers<FiestaTap> = {
   corps: [{ name: 'fanfare' }, { name: 'cheer', gain: 0.6, after: 0.9 }],
   dancers: [{ name: 'viva', gain: 0.7 }, { name: 'cheer', gain: 0.5, after: 0.6 }], // prettier-ignore
   concert: [{ name: 'cheer' }],
+  // Nobody squeals on it: iron creaks, and drops fall off it.
+  'ride-rocks': [{ name: 'creak', gain: 0.8, rate: 0.8 }, { name: 'creak', gain: 0.5, rate: 0.9, after: 0.75 }, { name: 'splash', gain: 0.3, rate: 1.3, after: 0.3 }], // prettier-ignore
+  canvas: [{ name: 'tarpFlap' }, { name: 'splash', gain: 0.45, rate: 1.15, after: 0.12 }],
   vigil: [{ name: 'flame' }, { name: 'amen', gain: 0.6, after: 0.5 }],
 };

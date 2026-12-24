@@ -4,6 +4,8 @@
  */
 import { isGone, isMark, person, roomOf } from '../../../scenes/people';
 import { ease, mix, On, type Ink, type Stage } from '../../../scenes/stage';
+import { goer, shed, sheet, TARPS, yields } from '../../shelter';
+import type { FestiveFrame } from '../../types';
 import { beside, confetti, type Shows } from './kit';
 
 type Spot = readonly [u: number, v: number];
@@ -93,7 +95,22 @@ function dancer(stage: Stage, x: number, y: number, own: number, ink: Ink, open:
   stage.set(col, row, step & 1 ? '@' : '0', step & 1 ? pale : ink, On.lit);
 }
 
-export const dancers: Shows = (stage, show, { frame: { time, night, wind }, since, at }) => {
+/** In a storm each group waits under a sheet: how large that is to each side, m. */
+const CANVAS = [7.6, 3.1] as const;
+/** Where the `k`th of `m` stands then: round its edge, so that their skirts show. */
+function waits(k: number, m: number): Spot {
+  const [a, b] = [CANVAS[0] + 0.5, CANVAS[1] + 0.8];
+  const at = ((k + 0.5) / m) * 4 * (a + b);
+  if (at < 2 * a) return [at - a, -b];
+  if (at < 2 * a + 2 * b) return [a, at - 2 * a - b];
+  if (at < 4 * a + 2 * b) return [3 * a + 2 * b - at, b];
+  return [-a, 4 * a + 3 * b - at];
+}
+
+export const dancers: Shows = (stage, show, { frame, since, at }) => {
+  const { time, night, wind, weather } = frame;
+  const { cover, gale } = weather;
+  let umbrellas = 0;
   const [first] = show.path;
   const [x0, y0] = stage.spot(first!);
   const { count = 36 } = show;
@@ -103,22 +120,36 @@ export const dancers: Shows = (stage, show, { frame: { time, night, wind }, sinc
   const [now, next] = [FIGURES[figure & 3]!, FIGURES[(figure + 1) & 3]!];
   if (stage.sees(x0, y0, 40)) {
     if (night > 0.05) stage.glow(x0, y0, 26, 0xffc880, 0.6 * night);
-    if (!isGone(stage)) round(stage, x0, y0);
-    drums(stage, x0, y0);
+    if (!isGone(stage)) umbrellas = round(stage, x0, y0, frame);
+    // Nobody lets a drum get wet through.
+    if (gale < 0.4) drums(stage, x0, y0);
     for (const way of [-1, 1])
       for (let k = 0; k < half; k++) {
         const [a, b] = [now(k, half, time, way), next(k, half, time, way)];
-        const [x, y] = [
-          x0 + way * GROUP + a[0] + (b[0] - a[0]) * goes,
-          y0 + a[1] + (b[1] - a[1]) * goes,
-        ];
+        let [u, v] = [a[0] + (b[0] - a[0]) * goes, a[1] + (b[1] - a[1]) * goes];
+        if (gale) {
+          const from = 0.7 * stage.dice(k, 172);
+          const under = ease(from, from + 0.3, gale);
+          const [to, down] = waits(k, half);
+          [u, v] = [u + (to - u) * under, v + (down - v) * under];
+        }
+        const [x, y] = [x0 + way * GROUP + u, y0 + v];
         const own = (way > 0 ? 64 : 0) + k;
         // From where the click was the skirts open, one after the other.
         const late = since - hypot(x - at[0], y - at[1]) / 11;
         const open = ease(0, 0.35, late) * (1 - ease(3.2, 4.6, late));
-        dancer(stage, x, y, own, [YELLOW, RED, YELLOW, BLUE][k & 3]!, open);
+        // Their skirts are heavy with rain, and their steps splash.
+        if (cover > 0.3 && !gale && stage.beat(3.5, stage.dice(own, 92)) % 3 === 0)
+          for (const side of [-2, 2]) stage.mark(x + side * Math.max(0.9, stage.wide), y, "'", 0xa8c8e8, On.lit); // prettier-ignore
+        dancer(stage, x, y, own, [YELLOW, RED, YELLOW, BLUE][k & 3]!, gale > 0.3 ? 0 : open * (1 - 0.35 * cover)); // prettier-ignore
       }
-    if (since < 5)
+    if (gale > 0.3)
+      for (const way of [-1, 1]) {
+        const place = { x: x0 + way * GROUP, y: y0, cos: 1, sin: 0 };
+        sheet(stage, place, CANVAS, way + 1, frame, { ink: TARPS[way + 1]!, lamp: 0xffd890 });
+        shed(stage, place, CANVAS, since - Math.hypot(place.x - at[0], y0 - at[1]) / 20, wind.dir);
+      }
+    else if (since < 5)
       for (const way of [-1, 1])
         confetti(stage, { x: x0 + way * GROUP, y: y0, reach: 12, many: 60, age: since - 0.3, seed: 60 + way }, wind.dir); // prettier-ignore
   }
@@ -126,6 +157,8 @@ export const dancers: Shows = (stage, show, { frame: { time, night, wind }, sinc
     hit: (x, y) => Math.abs(x - x0) < GROUP + 10 && Math.abs(y - y0) < 10,
     heard: first!,
     others: beside(first!, 16, 10),
+    umbrellas,
+    canvas: gale > 0.3,
   };
 };
 
@@ -146,16 +179,20 @@ function drums(stage: Stage, x0: number, y0: number) {
   }
 }
 
-/** Whoever looks on, in two loose rows round three sides of them. */
-function round(stage: Stage, x0: number, y0: number) {
+/** Whoever looks on, in two loose rows round three sides of them: how many under umbrellas. */
+function round(stage: Stage, x0: number, y0: number, frame: FestiveFrame) {
+  const { cover, gale } = frame.weather;
+  let umbrellas = 0;
   const [wide, tall] = roomOf(stage);
   const each = isMark(stage) ? Math.max(1.4, stage.wide * 1.6) : (wide + tall) / 2;
   const count = Math.min(56, floor((PI * 1.2 * 17) / each));
   for (let n = 0; n < count; n++) {
+    if (yields(n, 173, 0.35 * cover + 0.55 * gale)) continue;
     const a = -0.1 * PI + (n / count) * 1.2 * PI;
     const out = 1 + 0.1 * (n % 2) + 0.05 * stage.dice(n, 93);
     const [x, y] = [x0 + cos(a) * 23 * out, y0 + sin(a) * 11.2 * out];
     const claps = stage.dice(n, 94) < 0.5;
-    person(stage, stage.dice(n, 95) < 0.25 ? 'child' : 'villager', 1600 + n, x, y, Math.atan2(y0 - y, x0 - x), { on: On.land, ...(claps ? { does: 'claps' } : { stands: stage.beat(0.4, n) & 3 }) }); // prettier-ignore
+    umbrellas += Number(goer(stage, stage.dice(n, 95) < 0.25 ? 'child' : 'villager', 1600 + n, x, y, Math.atan2(y0 - y, x0 - x), { on: On.land, ...(claps ? { does: 'claps' } : { stands: stage.beat(0.4, n) & 3 }) }, frame)); // prettier-ignore
   }
+  return umbrellas;
 }

@@ -1,7 +1,9 @@
 /** People who walk with candles round an image they carry: on the evenings of a novena, or at dawn. */
 import { bearerAt, burden, spanOf } from '../../../scenes/andas';
-import { flame, isGone, person, roomOf } from '../../../scenes/people';
+import { flame, isGone, isMark, person, roomOf } from '../../../scenes/people';
 import { ease, On } from '../../../scenes/stage';
+import { brolly, goer, sheet, yields } from '../../shelter';
+import { umbrellasOf } from '../../weather';
 import { along, type Shows } from './kit';
 
 /** How fast they walk, m/s; how far apart two are beside and behind each other, m; how many carry. */
@@ -13,9 +15,15 @@ const PACE = 0.55,
 const GOES = 16,
   STAYS = 7;
 
-export const vigil: Shows = (stage, show, { frame: { time, night }, since, at }) => {
+/** How many stay away from it in the rain, and in a storm: a vow is kept. */
+const HOME = { rain: 0.1, storm: 0.3 } as const;
+
+export const vigil: Shows = (stage, show, { frame, since, at, walked }) => {
+  const { night, weather } = frame;
+  const { cover, gale } = weather;
+  let umbrellas = 0;
   const { path, count = 60 } = show;
-  const lead = time * PACE;
+  const lead = walked * PACE;
   const route = stage.route(path);
   const place = (gone: number) =>
     route.after(((gone % route.length) + route.length) % route.length);
@@ -36,7 +44,20 @@ export const vigil: Shows = (stage, show, { frame: { time, night }, since, at })
       const side = (n & 1 ? 1 : -1) * beside + 0.4 * (stage.dice(n, 122) - 0.5);
       const [px, py] = [x - Math.sin(angle) * side, y + Math.cos(angle) * side];
       if (!stage.sees(px, py, 6)) continue;
-      person(stage, n % 5 ? 'pilgrim' : 'nun', 1800 + n, px, py, angle, { with: 'candle', walks: stage.beat(2.4, stage.dice(n, 123)) & 3 }); // prettier-ignore
+      if (yields(n, 174, HOME.rain * cover + HOME.storm * gale)) continue;
+      const who = n % 5 ? 'pilgrim' : 'nun';
+      const walks = stage.beat(2.4, stage.dice(n, 123)) & 3;
+      if (yields(n, 131, umbrellasOf(0.8, weather))) {
+        // Its light stays under the umbrella, and shows at the edge of it.
+        stage.glow(px, py, 2.4, 0xffa040, 0.6);
+        brolly(stage, 1800 + n, px, py, night);
+        if (n % 3) flame(stage, n, Math.floor(px / stage.wide) + (isMark(stage) ? -1 : 2), Math.floor(py / stage.tall)); // prettier-ignore
+        umbrellas++;
+      } else if (cover > stage.dice(n, 175)) {
+        // A hand is held round the flame, or it is out.
+        goer(stage, who, 1800 + n, px, py, angle, { walks }, frame, 0);
+        if (n & 1) flame(stage, n, Math.floor(px / stage.wide) + 1, Math.floor(py / stage.tall));
+      } else person(stage, who, 1800 + n, px, py, angle, { with: 'candle', walks });
       const late = since - Math.hypot(px - at[0], py - at[1]) / GOES;
       const flares = ease(0, 0.5, late) * (1 - ease(STAYS - 2, STAYS, late));
       if (flares < 0.05) continue;
@@ -55,6 +76,9 @@ export const vigil: Shows = (stage, show, { frame: { time, night }, since, at })
     burden(stage, 'image', image.x, image.y, image.angle);
     for (let n = 0; n < CARRY; n++)
       person(stage, 'mourner', 1990 + n, ...bearerAt(stage, 'image', [n, CARRY], image), image.angle, { walks: stage.beat(2.4) & 3, bare: true }); // prettier-ignore
+    // White canvas on four poles over the image, lit from below.
+    if (cover > 0.4)
+      sheet(stage, { x: image.x, y: image.y, cos: Math.cos(image.angle), sin: Math.sin(image.angle) }, [2.2, 1.5], 0, frame, { ink: 0xe8e4d8, lamp: 0xffc850 }); // prettier-ignore
   } else if (stage.sees(image.x, image.y, route.length)) {
     // From far off all one sees of them is a line of light.
     const each = stage.wide * 1.5;
@@ -75,5 +99,6 @@ export const vigil: Shows = (stage, show, { frame: { time, night }, since, at })
     },
     heard: along(path, lead),
     others: along(path, lead - 12),
+    umbrellas,
   };
 };

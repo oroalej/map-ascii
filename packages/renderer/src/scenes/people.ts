@@ -114,6 +114,8 @@ export type Doing = {
   with?: Carried;
   /** They are close to something, and keep no ground clear round them. */
   bare?: boolean;
+  /** A raincoat of a color over all they wear. */
+  coat?: Ink;
   on?: number;
 };
 
@@ -176,7 +178,7 @@ export function person(
   x: number,
   y: number,
   angle: number,
-  { walks, stands = 0, does, with: carried = LOOKS[who].with, bare, on = 0 }: Doing = {},
+  { walks, stands = 0, does, with: carried = LOOKS[who].with, bare, coat, on = 0 }: Doing = {},
 ) {
   if (isGone(stage) || !stage.sees(x, y, stage.wide * 5)) return;
   const size = sizeOf(stage);
@@ -187,7 +189,8 @@ export function person(
   }
   // All one sees of whoever is under it, as on the map.
   if (carried === 'umbrella' && size < MARK) return parasol(stage, n, x, y, on);
-  const [paints, head] = dressOf(stage, who, n);
+  const [own, head] = dressOf(stage, who, n);
+  const paints = coat ? { paint: coat, accent: coat, crown: mix(coat, 0, 0.3) } : own;
   if (size === MARK)
     return stage.whole(x, y, () => {
       const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];

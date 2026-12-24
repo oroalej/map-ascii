@@ -3,8 +3,10 @@
  * bulbs, and a star in the middle; on the ground presents in a ring and a fence of lights, and from a
  * large one strings of bulbs that hang out to poles all round.
  */
-import { person, isMark } from '../../scenes/people';
+import { isMark } from '../../scenes/people';
 import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { goer, swung, yields } from '../shelter';
+import type { FestiveFrame } from '../types';
 import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 
 const NEEDLES: readonly Ink[] = [0x1f8a40, 0x34bc58, 0x6af08a];
@@ -37,10 +39,15 @@ export type Tree = {
   dances?: number;
   /** Without the strings and the poles round it. */
   plain?: boolean;
+  /** The sky over it. */
+  sky: Pick<FestiveFrame, 'weather' | 'wind' | 'night'>;
 };
+/** How many of a tree's strings a storm puts out. */
+const FAILS = 0.5;
 
 export function drawTree(stage: Stage, tree: Tree) {
   const { x, y, radius, own, night, out, since } = tree;
+  const { gale } = tree.sky.weather;
   if (!stage.sees(x, y, radius * POLES + SPARKS)) return;
   const lit = !out && night > 0.3;
   const { wide, tall, time } = stage;
@@ -50,7 +57,8 @@ export function drawTree(stage: Stage, tree: Tree) {
     stage.glow(x, y, radius * 1.7, GREEN, 0.25 * night);
   }
   if (radius >= LARGE && !tree.plain) strings(stage, tree, lit);
-  if (wide < 0.8) presents(stage, tree);
+  // Somebody has brought them in before the storm.
+  if (wide < 0.8 && gale < 0.5) presents(stage, tree);
 
   const on = lit ? On.lit : 0;
   const tiers = Math.max(1, Math.min(5, Math.round(radius / (1.1 * tall))));
@@ -65,7 +73,9 @@ export function drawTree(stage: Stage, tree: Tree) {
         dy = (row + 0.5) * tall - y;
       const round = Math.atan2(dx, -dy) / TURN + 0.5;
       // Its rim is the tips of its lowest branches.
-      const rim = radius * (0.95 + 0.07 * Math.cos(round * TURN * 9 + own));
+      // The wind goes round it, and tugs at them.
+      const tug = gale && gale * Math.sin(time * 4 + round * TURN * 2);
+      const rim = radius * (0.95 + 0.07 * Math.cos(round * TURN * 9 + own + 2 * tug) + 0.05 * tug);
       const off = Math.hypot(dx, dy) / rim;
       if (off > 1) continue;
       const grain = stage.grain(col, row, 31);
@@ -76,7 +86,7 @@ export function drawTree(stage: Stage, tree: Tree) {
       let glyph = tone === 0 ? '%' : grain < 0.5 ? '&' : '#';
       let color = NEEDLES[tone]!;
       // How far down its garland this is, in windings from the tip.
-      const down = off * winds + 0.12;
+      const down = off * winds + 0.12 + 0.17 * tug * off;
       const wind = Math.round(down - round) + round;
       // In a few characters a spiral is only a tangle: there it is a ring.
       const beside = cols > 14 ? Math.abs(down - wind) : 9 * Math.abs(off - 0.62) * (cols > 7 ? 0.17 : 1); // prettier-ignore
@@ -87,6 +97,7 @@ export function drawTree(stage: Stage, tree: Tree) {
         color = bright ? GOLD : cols > 14 ? dimmed(GOLD, 0.4) : RED;
         if (rise >= 0 && Math.abs(wind / winds - rise) < 0.3) color = 0xffffff;
         else if (rise >= 0 && wind / winds > rise) color = mix(GOLD, 0xffffff, 0.4);
+        if (yields(Math.floor(wind * 5) + own, 141, 0.4 * gale)) color = dimmed(color, 0.7);
       } else if (cols > 7 && grain > (radius > 2 ? 0.78 : 0.6)) {
         const bulb = Math.floor(grain * 977) % BULBS.length;
         const turn = stage.dice(Math.floor(grain * 4096), Math.floor(time * 0.8 + grain * 50));
@@ -130,7 +141,7 @@ function star(stage: Stage, { x, y, radius, since = 0 }: Tree, lit: boolean) {
 }
 
 /** Bulbs on strings from its top out to poles all round, and on from pole to pole. */
-function strings(stage: Stage, { x, y, radius, since, dances }: Tree, lit: boolean) {
+function strings(stage: Stage, { x, y, radius, since, dances, own, sky }: Tree, lit: boolean) {
   const { wide, tall, time } = stage;
   const reach = radius * POLES;
   const on = lit ? On.lit : 0;
@@ -145,23 +156,34 @@ function strings(stage: Stage, { x, y, radius, since, dances }: Tree, lit: boole
     const turn = ((i + 0.5) / STRINGS) * TURN;
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     const ink = (i / every) % 2 ? GOLD : RED;
+    const { gale, cover } = sky.weather;
+    // A storm puts some of them out, and tears one or two from their poles.
+    const fails = yields(own + i, 139, FAILS * gale),
+      torn = yields(own + i, 139, 0.2 * gale);
+    const [dx, dy] = cover ? swung(sky, time, own + i, 1.8) : [0, 0];
     for (
       let far = (dances ? dances + 1.6 : radius) + 1.6 * step, k = 0;
       far < reach - step;
       far += step, k++
     ) {
       const pulse = lit && (((far - run) % 9) + 9) % 9 < 3;
-      const color = pulse ? mix(ink, 0xffffff, 0.55) : dimmed(ink, k % 2 ? 0.35 : 0.05);
-      stage.mark(x + cos * far, y + sin * far, k % 2 ? '*' : 'o', color, on);
-      if (lit && k % 5 === 2) shine(stage, x + cos * far, y + sin * far, 3.5, ink, 0.4);
+      const color = fails ? 0x7a7f88 : pulse ? mix(ink, 0xffffff, 0.55) : dimmed(ink, k % 2 ? 0.35 : 0.05); // prettier-ignore
+      const share = (far - radius) / (reach - radius);
+      // One that is loose streams out behind the tree.
+      const slack = torn ? 3.2 * share ** 2 : 4 * share * (1 - share);
+      const [px, py] = [x + cos * far + dx * slack, y + sin * far + dy * slack];
+      stage.mark(px, py, fails ? '.' : k % 2 ? '*' : 'o', color, fails ? 0 : on);
+      if (lit && !fails && k % 5 === 2) shine(stage, px, py, 3.5, ink, 0.4);
     }
-    if (lit) shine(stage, x + cos * reach, y + sin * reach, 4, WARM, 0.5);
+    if (lit && !fails) shine(stage, x + cos * reach, y + sin * reach, 4, WARM, 0.5);
   }
   // From pole to pole all round it, two bulbs lit and two that rest.
   const bulbs = 4 * Math.floor((TURN * reach) / (step * 4.4));
   for (let i = 0; i < bulbs; i++) {
     const turn = (i / bulbs) * TURN;
     const bright = (i + Math.floor(time * 2.5)) % 4 < 2;
+    // From some poles to the next it is dark.
+    if (yields(own + Math.floor(i / 8), 140, FAILS * sky.weather.gale)) continue;
     // They sag between the poles.
     const sag = 1 - 0.05 * Math.abs(Math.cos((turn * STRINGS) / 2));
     stage.mark(x + Math.cos(turn) * reach * sag, y + Math.sin(turn) * reach * sag, bright ? 'o' : '*', bright ? WHITE : dimmed(WARM, 0.25), on); // prettier-ignore
@@ -220,14 +242,18 @@ function burst(stage: Stage, { x, y, radius }: Tree, since: number) {
   }
 }
 
-/** Families round it who look up, children who run, and now and then somebody takes a picture; `off` m farther out. */
-export function admirers(stage: Stage, { x, y, radius, own, night }: Tree, off = 0) {
-  if (stage.wide > 1.3 || !stage.sees(x, y, radius * 4)) return;
+/** Families round it who look up, children who run, and now and then somebody takes a picture; `off` m farther out. How many have an umbrella. */
+export function admirers(stage: Stage, { x, y, radius, own, night, sky }: Tree, off = 0): number {
+  if (stage.wide > 1.3 || !stage.sees(x, y, radius * 4)) return 0;
   // From afar each is as large as a bulb, and many of them would hide the tree.
   const count = Math.round((isMark(stage) ? 3 : 5) + (isMark(stage) ? 1.6 : 4) * radius);
   const { time } = stage;
+  const { cover, gale } = sky.weather;
+  let covered = 0;
   for (let i = 0; i < count; i++) {
     const id = own * 256 + i;
+    // Most go home from the rain, and nearly all of the others from a storm.
+    if (yields(id, 142, 0.35 * cover + 0.6 * gale)) continue;
     const dice = stage.dice(id, 5);
     // Nobody runs through those who dance.
     const runs = !off && i % 5 === 4;
@@ -238,15 +264,13 @@ export function admirers(stage: Stage, { x, y, radius, own, night }: Tree, off =
     const far = radius + off + (runs ? 2.2 : 3.2 + 2 * stage.dice(id, 6)) + 0.9 * stage.tall;
     const [px, py] = [x + Math.cos(turn) * far, y + Math.sin(turn) * far];
     const child = runs || dice < 0.3;
-    person(
-      stage,
-      child ? 'child' : 'townsfolk',
-      id,
-      px,
-      py,
-      runs ? turn + (i % 2 ? 1 : -1) * (Math.PI / 2) : turn + Math.PI, // prettier-ignore
-      runs ? { walks: stage.beat(5, dice) & 3 } : dice > 0.7 ? { stands: 9 } : {},
-    );
+    const angle = runs ? turn + (i % 2 ? 1 : -1) * (Math.PI / 2) : turn + Math.PI;
+    const doing = runs ? { walks: stage.beat(5, dice) & 3 } : dice > 0.7 ? { stands: 9 } : {};
+    // Children run about in the rain as they are.
+    if (goer(stage, child ? 'child' : 'townsfolk', id, px, py, angle, doing, sky, runs ? 0 : 0.8)) {
+      covered++;
+      continue;
+    }
     if (runs || child || night < 0.4 || dice < 0.55) continue;
     // A flash of a phone, each of them every ten seconds or so.
     const at = time / 9 + dice * 7,
@@ -259,4 +283,5 @@ export function admirers(stage: Stage, { x, y, radius, own, night }: Tree, off =
     stage.mark(fx, fy, '*', 0xffffff, On.lit);
     stage.glow(fx, fy, 3, 0xe8f0ff, 0.8);
   }
+  return covered;
 }

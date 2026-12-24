@@ -35,5 +35,5 @@ export function says(
   const own = time / EVERY + (id.length % 7) / 7;
   const turn = Math.floor(own);
   if ((own - turn) * EVERY > STAYS) return [];
-  return [{ id: `${id}/${turn}`, ...(turn & 1 ? { at: others, mood: moodOf(turn >> 1) } : { at, topic, turn: turn >> 1 }) }]; // prettier-ignore
+  return [{ id: `${id}/${turn}`, own: true, ...(turn & 1 ? { at: others, mood: moodOf(turn >> 1) } : { at, topic, turn: turn >> 1 }) }]; // prettier-ignore
 }

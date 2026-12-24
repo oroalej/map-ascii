@@ -7,13 +7,17 @@ import { Banderitas } from './fiesta/banderitas';
 import { Perya } from './fiesta/perya';
 import { Shows, type ShowName } from './fiesta/shows';
 import type { Festivity } from './types';
+import type { WeatherSeen } from './weather';
 
 /** The carnival's people, its rides' squeals and its booths' bells; flags in a gust; and the shows. */
 export type FiestaSound = 'perya' | 'squeal' | 'ding' | 'flags' | ShowName;
-/** A ride leapt ahead, a booth gave a prize away, a gust went through the flags; and the shows. */
-export type FiestaTap = 'ride' | 'booth' | 'flags' | ShowName;
+/**
+ * A ride leapt ahead, a booth gave a prize away, a gust went through the flags; in a storm a ride that
+ * stands still rocked, and canvas shed its water; and the shows.
+ */
+export type FiestaTap = 'ride' | 'booth' | 'flags' | 'ride-rocks' | 'canvas' | ShowName;
 /** The season's own rows say what its carnival and its flags are. */
-export type FiestaSeen = 'light-arches' | ShowName;
+export type FiestaSeen = 'light-arches' | ShowName | WeatherSeen;
 
 /** From where on any of it is more than a dot. */
 const FROM_ZOOM = 15.6;
@@ -51,6 +55,7 @@ export function fiesta(): Festivity {
       ...banderitas.bubbles(frame),
     ],
     seen: (frame) => [
+      ...(perya.of(frame).length ? perya.seen() : []),
       ...(banderitas.seen(frame) ? (['light-arches'] as const) : []),
       ...shows.seen(frame),
     ],

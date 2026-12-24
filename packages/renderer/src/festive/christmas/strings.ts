@@ -3,6 +3,7 @@
  * their trees. Nearly all are of a warm gold, and the light runs along them.
  */
 import { dimmed, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { yields } from '../shelter';
 import { GOLD, GREEN, RED, shine, WARM } from './light';
 
 /** What colors come after each other on a string: warm gold, on some with a red or a green one now and then. */
@@ -39,7 +40,16 @@ export type Bulbs = {
   on?: number;
   /** How far one lights the ground, m; none if not told. */
   reach?: number;
+  /** How far the wind has swung its middle, m east and south (shelter.ts). */
+  swing?: readonly [number, number] | undefined;
+  /** How many of the bulbs of a crown the storm has put out, 0-1. */
+  fails?: number;
 };
+
+/** Of all the strings, how many a storm puts out, one by one: a wet plug, a loose wire. */
+const FAILS = 0.42;
+/** Whether the one with this number of its own is out by now. */
+export const failed = (own: number, gale: number, share = FAILS) => yields(own, 137, share * gale);
 
 /** One in how many characters of a string lights the ground, an even number, if they are so far apart. */
 const LIGHTS = 8;
@@ -52,7 +62,7 @@ export function string(
   y: number,
   toX: number,
   toY: number,
-  { night, own, out, make = 0, shows = 0, on = 0, reach = 0 }: Bulbs,
+  { night, own, out, make = 0, shows = 0, on = 0, reach = 0, swing }: Bulbs,
 ) {
   const { wide, tall, time } = stage;
   const dx = toX - x,
@@ -64,8 +74,14 @@ export function string(
   // A light on the ground for every few m of it.
   const each = eachOf(Math.hypot(dx, dy) / count);
   for (let i = 0; i <= count; i++) {
-    const px = x + (dx * i) / count,
+    let px = x + (dx * i) / count,
       py = y + (dy * i) / count;
+    if (swing) {
+      // Its ends are tied.
+      const slack = 4 * (i / count) * (1 - i / count);
+      px += swing[0] * slack;
+      py += swing[1] * slack;
+    }
     // What is under it shows between them.
     if (i & 1) continue;
     const k = Math.floor(i / 6);
@@ -129,7 +145,7 @@ export function canopy(
   x: number,
   y: number,
   radius: number,
-  { night, own, out, shows = 0 }: Bulbs,
+  { night, own, out, shows = 0, swing = [0, 0], fails = 0 }: Bulbs,
 ) {
   if (!stage.sees(x, y, radius + 6)) return;
   const { wide, tall, time } = stage;
@@ -142,9 +158,10 @@ export function canopy(
   for (let i = 0; i < count; i++) {
     const far = Math.sqrt((i + 0.5) / count) * radius * 0.97;
     const turn = i * GOLDEN + own;
+    if (fails && stage.dice(own * 128 + i, 138) < fails) continue;
     const twinkle = stage.dice(own * 128 + i, Math.floor(time * 0.9 + stage.dice(i, 14)));
     const bright = shows > 0.3 ? 3 : twinkle < 0.3 ? 0 : twinkle < 0.75 ? 2 : 3;
     const color = out ? DARK : lit ? RUNS[make]![i & 3]![bright]! : MAKES[make]![i & 3]!;
-    stage.mark(x + Math.cos(turn) * far, y + Math.sin(turn) * far, lit ? BULB[bright]! : i % 3 ? '.' : 'o', color, on); // prettier-ignore
+    stage.mark(x + swing[0] + Math.cos(turn) * far, y + swing[1] + Math.sin(turn) * far, lit ? BULB[bright]! : i % 3 ? '.' : 'o', color, on); // prettier-ignore
   }
 }

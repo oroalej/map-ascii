@@ -5085,7 +5085,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const geometry = speechGeometry;
       const capturedCamera = camera;
       const shown = shownFrame();
-      const carnival = placement && tapCarnivalFixture(fixtures, [at[0], at[1]], placement.toCell);
+      // In a storm its rides stand still, and none of them is told to go faster.
+      const carnival =
+        placement && !storming() && tapCarnivalFixture(fixtures, [at[0], at[1]], placement.toCell);
       const candle = placement && tapCandleFixture(fixtures, [at[0], at[1]], placement.toCell);
       const light = eligible ? signalAt(point, pointerType) : undefined;
       const lamp = light ? undefined : lampAt(point, pointerType);

@@ -4,9 +4,10 @@
  * on, and somebody comes out to give. They keep to a stretch of a few gates, to and fro.
  */
 import type { LifeTile } from '../../life/simulate';
-import { person, isGone, isMark, roomOf } from '../../scenes/people';
+import { isGone, isMark, person, roomOf } from '../../scenes/people';
 import { clamp, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
-import type { LngLat } from '../types';
+import { goer } from '../shelter';
+import type { FestiveFrame, LngLat } from '../types';
 import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 import { parol } from './parol';
 import { gatesOf, ontoStage, placeOf, type Gates, type Onto } from './places';
@@ -40,6 +41,8 @@ export type Group = {
   way: number;
   /** Seconds since somebody clicked them, while that shows. */
   since?: number | undefined;
+  /** Without power no door has a light over it. */
+  dark?: boolean;
 };
 
 /** The groups that are anywhere near the screen, where they are now. */
@@ -139,16 +142,25 @@ export function called(
 
 const SPARKS: readonly Ink[] = [GOLD, WHITE, RED, GREEN];
 
-export function carol(stage: Stage, group: Group, night: number) {
-  const { x, y, nx, ny, id, way, since, gate } = group;
-  if (!stage.sees(x, y, 14)) return;
+/** Draws them; in the rain close to the gate, most of them under umbrellas: whether any of those is seen. */
+export function carol(
+  stage: Stage,
+  group: Group,
+  sky: Pick<FestiveFrame, 'weather' | 'night' | 'wind'>,
+): boolean {
+  const { nx, ny, id, way, since } = group;
+  const { night } = sky;
+  const near = 0.55 * sky.weather.cover * group.gate;
+  const [x, y, gate] = [group.x + nx * near, group.y + ny * near, group.gate - near];
+  if (!stage.sees(x, y, 14)) return false;
+  let covered = false;
   // Clicked on their way they stop and sing right there.
   const sings = since ?? group.sings;
   const cheers = since === undefined ? 0 : 1 - ease(CHEERS - 2, CHEERS, since);
   const { time } = stage;
   if (night > 0.3) {
     shine(stage, x, y, 6.5 + 4 * cheers, WARM, (0.42 + 0.35 * cheers) * night);
-    if (sings !== undefined) door(stage, group, sings, night);
+    if (sings !== undefined && !group.dark) door(stage, group, sings, night);
   }
   if (!isGone(stage)) {
     const [roomX, roomY] = roomOf(stage);
@@ -164,7 +176,8 @@ export function carol(stage: Stage, group: Group, night: number) {
       const [out, back] = [across * beside, -rank * behind];
       const [px, py] = [x - uy * out + ux * back, y + ux * out + uy * back];
       const own = id * 8 + i;
-      person(stage, 'child', own, px, py, ahead, sings === undefined ? { walks: stage.beat(3.6, stage.dice(own, 2)) & 3 } : i % 2 || cheers ? { does: 'claps' } : { stands: stage.beat(1.5, stage.dice(own, 3)) & 1 ? 0 : 6 }); // prettier-ignore
+      const doing = sings === undefined ? { walks: stage.beat(3.6, stage.dice(own, 2)) & 3 } : i % 2 || cheers ? { does: 'claps' as const } : { stands: stage.beat(1.5, stage.dice(own, 3)) & 1 ? 0 : 6 }; // prettier-ignore
+      covered = goer(stage, 'child', own, px, py, ahead, doing, sky, 0.65) || covered;
     }
     if (sings !== undefined && sings > 5) giver(stage, group, sings, gate);
     // The star goes before them, on its stick.
@@ -172,6 +185,7 @@ export function carol(stage: Stage, group: Group, night: number) {
     parol(stage, id, sx, sy, 1.1, { night, shows: 0.2 + 0.8 * cheers, reach: 4 });
   }
   if (sings !== undefined) song(stage, x, y, id, time, cheers);
+  return covered;
 }
 
 /** What they sing goes up in sparks round them, more of them once somebody has clicked. */

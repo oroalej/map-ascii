@@ -5,8 +5,10 @@
 import type { LifeTile } from '../../life/simulate';
 import { isGone, isMark, person, roomOf } from '../../scenes/people';
 import { On, type Ink, type Stage } from '../../scenes/stage';
+import { sheet, yields } from '../shelter';
+import type { FestiveFrame } from '../types';
 import { shine, WARM } from './light';
-import { gatesOf, ontoStage } from './places';
+import { gatesOf, ontoStage, placeOf } from './places';
 
 /** One in so many gates has one before it. */
 const RARE = 3;
@@ -22,13 +24,21 @@ const DISHES: readonly (readonly [string, Ink])[] = [
   ['=', 0xf0e8d8],
 ];
 
-/** `seat` is told where each of them is, m. */
+/** How many tables are carried in from the rain, one by one, and how far behind the gate they are then, m. */
+const CARRIED = 0.5,
+  STORMED = 0.32,
+  INSIDE = 6;
+
+/** `seat` is told where each of them is, m. How many have a sheet of canvas over them. */
 export function feast(
   stage: Stage,
   tiles: readonly LifeTile[],
-  night: number,
+  frame: FestiveFrame,
   seat: (x: number, y: number) => void,
-) {
+): number {
+  const { night, dark, weather } = frame;
+  const { cover, gale } = weather;
+  let sheets = 0;
   for (const tile of tiles) {
     const gates = gatesOf(tile);
     const onto = ontoStage(stage, tile);
@@ -39,12 +49,26 @@ export function feast(
       const x = onto.x + gates.x[i]! * onto.by + gates.nx[i]! * out,
         y = onto.y + gates.y[i]! * onto.down + gates.ny[i]! * out;
       if (!stage.sees(x, y, 8)) continue;
-      table(stage, x, y, -gates.ny[i]!, gates.nx[i]!, own, night);
+      const blackout = night > 0.3 && dark(placeOf(tile, gates, i));
+      if (yields(own, 151, CARRIED * cover + STORMED * gale)) {
+        // They go on in the house: its light falls out of door and windows.
+        if (night > 0.3)
+          shine(stage, x + gates.nx[i]! * INSIDE, y + gates.ny[i]! * INSIDE, blackout ? 3 : 6, 0xffc060, 0.5 * night); // prettier-ignore
+        continue;
+      }
+      table(stage, x, y, -gates.ny[i]!, gates.nx[i]!, own, night, blackout, cover < 0.5);
+      if (yields(own, 152, cover)) {
+        const level = isLevel(-gates.ny[i]!, gates.nx[i]!);
+        sheet(stage, { x, y, cos: 1, sin: 0 }, level ? [2.5, 1.3] : [1.5, 2.3], own >> 3, frame, { lamp: 0xffd080 }); // prettier-ignore
+        sheets++;
+      }
       seat(x, y);
     }
   }
+  return sheets;
 }
 
+const isLevel = (ux: number, uy: number) => Math.abs(ux) * 1.4 > Math.abs(uy);
 function table(
   stage: Stage,
   x: number,
@@ -53,16 +77,20 @@ function table(
   uy: number,
   own: number,
   night: number,
+  /** Without power, by candles alone. */
+  dark: boolean,
+  /** Whether children run about. */
+  dry: boolean,
 ) {
   const { wide, tall } = stage;
   const breath = 0.94 + 0.06 * Math.sin(stage.time * 2.3 + own);
-  if (night > 0.3) shine(stage, x, y, 6.5, WARM, 0.75 * night * breath);
+  if (night > 0.3) shine(stage, x, y, dark ? 3.5 : 6.5, WARM, 0.75 * night * breath);
   if (isGone(stage)) {
     stage.mark(x, y, 'o', WARM, On.lit | On.land);
     return;
   }
   // It lies the way that is closer to the street's, as rows and columns do.
-  const level = Math.abs(ux) * 1.4 > Math.abs(uy);
+  const level = isLevel(ux, uy);
   const [across, down] = level ? [LONG, BROAD] : [BROAD, LONG];
   const cols = Math.max(level ? 2 : 1, Math.round(across / wide)),
     rows = Math.max(1, Math.round(down / tall));
@@ -88,7 +116,7 @@ function table(
     person(stage, stage.dice(who, 84) < 0.3 ? 'child' : 'townsfolk', who, px, py, Math.atan2(cy - py, cx - px), { stands: eats ? 8 : 0, on: On.land, bare: true }); // prettier-ignore
   }
   // Two of the children chase each other round it.
-  if (own % 2) return;
+  if (own % 2 || !dry) return;
   for (let i = 0; i < 2; i++) {
     const turn = stage.time * 1.1 + own + i * 0.7;
     const [rx, ry] = [across / 2 + 1.6 + roomX * 0.5, down / 2 + 1.2 + roomY * 0.6];
