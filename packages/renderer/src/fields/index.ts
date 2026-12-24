@@ -180,8 +180,9 @@ export class Fields {
   }
 
   /** The ground, among the other drawings (drawings.ts). */
-  draw = (gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) =>
-    drawPaddies(gl, programs, targets, frame, () => this.patches());
+  draw = (gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) => {
+    if (this.view) drawPaddies(gl, programs, targets, frame, () => this.patches(), this.view);
+  };
 
   /** The farms in view, the nearest to its middle first. */
   private inView(bounds: LngLatBounds): readonly Farm[] {
