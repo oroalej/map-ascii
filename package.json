@@ -28,7 +28,7 @@
     "test": "vitest run",
     "test:related": "vitest related --run",
     "test:e2e": "pnpm --filter @atlas/web test:e2e",
-    "lint": "eslint .",
+    "lint": "node --max-old-space-size=8192 node_modules/eslint/bin/eslint.js .",
     "typecheck": "pnpm -r typecheck && tsc -p scripts --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
