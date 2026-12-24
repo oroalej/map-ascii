@@ -99,13 +99,14 @@ const FIRS = Array.from({ length: 3 * BULBS.length }, (_, step): Stamp => {
   const [o, x, star] = [0, 3, 1].map(
     (at, kind) => BULBS[(at + Math.floor((step + 2 - kind) / 3)) % BULBS.length],
   );
+  // From above: branches all round, bulbs on them, and its star in the middle.
   return [
-    'G',
-    `*${star}o${o}x${x}|w_w`,
-    '      *\n     /o\\\n    /x*x\\\n   /o*x*o\\\n  /*x*o*x*\\\n /o*x*x*x*o\\\n/x*o*x*x*o*x\\\n     |_|',
-    '    *\n   /o\\\n  /x*x\\\n /o*x*o\\\n/*x*o*x*\\\n   |_|',
+    'g',
+    `*${star}o${o}x${x}`,
+    "    .%&%.\n  &o%&x&%o&\n %&x%&o&%x&%\n&%o&%&*&%&o%&\n %&x%&o&%x&%\n  &o%&x&%o&\n    '%&%'",
+    '  %o&x%\n &x%o%x&\n%o&%*%&o%\n &x%o%x&\n  %x&o%',
     // Its star, from too far to tell the bulbs apart.
-    step % 3 === 2 ? '*' : '^',
+    step % 3 === 2 ? '*' : '&',
   ];
 });
 
