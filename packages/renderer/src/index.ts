@@ -2320,7 +2320,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (emojiEnabled && !inPast() && camera.zoom >= SIGN_ZOOM && drawnCamera) {
       for (const { id, at, age, bubble } of touching)
         if (bubble && age >= bubble.from && age < bubble.to && (near || bubble.sign))
-          add({ id: `touch/${id}`, subject: 'person', mood: bubble.mood }, at, bubble.up, bubble.sign); // prettier-ignore
+          add({ id: `touch/${id}`, subject: 'person', mood: bubble.mood, ...(bubble.wordless && { wordless: true }) }, at, bubble.up, bubble.sign); // prettier-ignore
       if (along && near) add(moodOf(along, along.emoji!), [along.lng, along.lat]);
     }
     const same = (a: EmojiInView, b: EmojiInView | undefined) =>

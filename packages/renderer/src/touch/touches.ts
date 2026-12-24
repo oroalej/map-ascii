@@ -54,8 +54,11 @@ export type Touch = {
   crown?: { at: readonly [number, number]; radius: number; high: number; palm?: boolean };
   /** A new one takes the place of the one with the same key. */
   key?: string;
-  /** An emoji bubble over `at`, between two ages, so many characters up; a `sign` shows from farther out. */
-  bubble?: { mood: EmojiMood; from: number; to: number; up?: number; sign?: true };
+  /**
+   * An emoji bubble over `at`, between two ages, so many characters up; a `sign` shows from farther
+   * out, and a `wordless` one where the words for such a mood make no sense.
+   */
+  bubble?: { mood: EmojiMood; from: number; to: number; up?: number; sign?: true; wordless?: true }; // prettier-ignore
   /**
    * It goes over the ground by itself, all in one piece: it slides between the ground's characters as
    * whoever moves does (drawings/glide.ts), instead of from one to the next. `apart`: each of its

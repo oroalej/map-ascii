@@ -416,7 +416,10 @@ describe('until it is mended', () => {
     run(1);
     expect([report.mock.lastCall, cuts.call]).toEqual([[false], undefined]);
     // Its sign goes with it, and the crew is pleased.
-    expect(touches.at(-1)).toMatchObject({ key: 'sign', bubble: { mood: 'thumbs' } });
+    expect(touches.at(-1)).toMatchObject({
+      key: 'sign',
+      bubble: { mood: 'thumbs', wordless: true },
+    });
     run(20);
     expect(power.outage).toBeUndefined();
     const over = time;
