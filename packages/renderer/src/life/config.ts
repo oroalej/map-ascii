@@ -92,6 +92,8 @@ export { LANE_WIDTH_M } from '../road-lanes';
 export { DEFAULT_ROAD_WIDTH_M } from '@atlas/shared';
 /** Vehicles keep at least this far inside the road's edge, m. */
 export const ROAD_MARGIN_M = 0.2;
+/** And so far off the middle of a two-way street, m, even where that takes them onto its verge. */
+export const MIDDLE_GAP_M = 0.15;
 
 /**
  * Travel-relative directional carriageway, with the lanes that are painted on it; reverse one-way
@@ -126,7 +128,12 @@ export function laneOffset(
   }
   const index = Math.min(lanes - 1, Math.floor(lane * lanes));
   const offset = ((index + 0.5) * half) / lanes;
-  return Math.max(0, Math.min(offset, half - vehicleWidth / 2 - ROAD_MARGIN_M));
+  // On a narrow street everyone keeps off the middle first, on the verge if need be.
+  const own = Math.min(
+    vehicleWidth / 2 + MIDDLE_GAP_M,
+    half - vehicleWidth / 2 + ROAD_AVOID.shoulder,
+  );
+  return Math.max(0, own, Math.min(offset, half - vehicleWidth / 2 - ROAD_MARGIN_M));
 }
 
 /**
@@ -260,6 +267,58 @@ export const LANE = {
   long: 4,
   swing: 0.3,
   cooldown: 2,
+} as const;
+/** Two that meet where they don't fit side by side (life/oncoming.ts). Metres, m/s and seconds. */
+export const MEET = {
+  /** Two fit past each other with this much between them; a lane this far off its usual place is. */
+  gap: 0.2,
+  noise: 0.05,
+  /** How far they look out for each other. */
+  look: 80,
+  /** Whoever waits stops so far before the stretch, and up to so far into it nobody is in it yet. */
+  clear: 1,
+  past: 0.25,
+  /** Standing within this much of where it is to stop, one is held there. */
+  held: 0.5,
+  /** One asks for its turn so long before it would have to brake, and always this near. */
+  notice: 1.5,
+  near: 4,
+  /** Slower than these someone stands, and is in a queue. */
+  standing: 0.3,
+  crawl: 1,
+  /** Whoever would have to brake this much harder than usual to stop goes on. */
+  hardBrake: 1.6,
+  /** After so long the one who waits is next, however many come the other way, unless it has not
+   * asked for some time. */
+  patience: 6,
+  lapse: 5,
+  /** Whoever has the turn and stands there for so long loses it, for a while. At a junction it takes
+   * them longer to get through. */
+  dawdle: 3,
+  through: 10,
+  next: 4,
+  /** Whoever waited in vain for so long goes on anyway for a while. */
+  enough: 60,
+  rest: 20,
+  /** Out of its lane for any other reason than passing, one is back in it after so far. */
+  back: 6,
+  /** Who turns by more than this cosine into a street swings out so far, m, over its own length. */
+  straight: 0.85,
+  swing: 0.6,
+  /** So near the end of a street a queue for the junction may stand in the stretch. */
+  queue: 15,
+  /** Two that face each other keep this far apart, so either can steer out again. */
+  apart: 3,
+  /** What it costs that one more has to back up, in metres of backing up. */
+  each: 8,
+  /** After so long in each other's way elsewhere, as at a corner, one of two backs up. */
+  impasse: 3,
+  /** Headings with less than this in common go across each other, or against. */
+  across: 0.5,
+  /** Who can't back up asks again so soon, gives up after so long, and tries again so late. */
+  again: 1,
+  stuck: 8,
+  retry: 20,
 } as const;
 /**
  * Two-wheelers retain a physically clear queue corridor until a safe return. Above `max` m/s a

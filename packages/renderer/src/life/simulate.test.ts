@@ -11,6 +11,8 @@ import {
   laneOffset,
   MAX_VISIBLE_AGENTS,
   PARKED,
+  MIDDLE_GAP_M,
+  ROAD_AVOID,
   ROAD_MARGIN_M,
   UMBRELLA,
   UMBRELLA_MOTION,
@@ -341,10 +343,10 @@ describe('laneOffset', () => {
     expect(laneOffset(6, 0.6, 0.5, true)).toBeCloseTo(3 - 0.3 - ROAD_MARGIN_M);
   });
 
-  it('keeps a wide vehicle inside a narrow road, or on its center line', () => {
-    const bus = laneOffset(5, 2.5, 0.5);
-    expect(bus + 2.5 / 2).toBeCloseTo(5 / 2 - ROAD_MARGIN_M);
-    expect(laneOffset(2, 2.5, 0.5)).toBe(0);
+  it('keeps a wide vehicle off the middle of a narrow road, no further out than its verge', () => {
+    expect(laneOffset(5, 2.5, 0.5) - 2.5 / 2).toBeCloseTo(MIDDLE_GAP_M);
+    expect(laneOffset(4, 2.5, 0.5) + 2.5 / 2).toBeCloseTo(4 / 2 + ROAD_AVOID.shoulder);
+    expect(laneOffset(1.4, 2.5, 0.5)).toBe(0);
   });
 });
 
