@@ -125,6 +125,8 @@ const lookFixture = vi.hoisted((): LookFixture => ({ look: vi.fn() }));
 const labelFixture = vi.hoisted(() => ({
   enabled: false,
   known: true,
+  /** The feature that is a building. */
+  built: 0,
   loaded: undefined as LoadedTile | undefined,
   region: undefined as LoadedTile | undefined,
   reply: undefined as ((result: PickResult) => void) | undefined,
@@ -247,7 +249,12 @@ vi.mock('./tile-cache', () => ({
         labelFixture.enabled && labelFixture.known ? Number(id.split('/')[1]) || 0 : 0,
       feature: (id: number) =>
         labelFixture.enabled
-          ? { id: `feature/${id}`, class: 'landmark', name: `Feature ${id}` }
+          ? {
+              id: `feature/${id}`,
+              name: `Feature ${id}`,
+              height: 40,
+              class: labelFixture.built === id ? 'building' : 'landmark',
+            }
           : undefined,
       featureById: (id: string) => (labelFixture.enabled ? { id, class: 'landmark' } : undefined),
       pendingCount: 0,
@@ -297,7 +304,7 @@ vi.mock('./tile-cache', () => ({
   },
 }));
 vi.mock('./readback', () => ({
-  MAX_PENDING_READS: 8,
+  MAX_PENDING_READS: 9,
   Readback: class {
     pending: (() => void)[] = [];
     get size() {
@@ -2032,7 +2039,8 @@ describe('live motion preference', () => {
           under = { id: `feature/${index}`, class: 'building' };
           tap();
           const size = { width: 400, height: 300 };
-          labelFixture.reply!({ point: lamp, click: true, index, camera: atlas.getCamera(), size });
+          const at = { point: lamp, foot: lamp, camera: atlas.getCamera(), size };
+          labelFixture.reply!({ ...at, click: true, index });
         };
         click(7);
         expect(heard).not.toHaveBeenCalled();
@@ -2281,7 +2289,8 @@ describe('live motion preference', () => {
         const hover = (point: [number, number]) => {
           input.intents!.hover(point);
           const size = { width: 400, height: 300 };
-          labelFixture.reply!({ point, click: false, index: 0, camera: atlas.getCamera(), size });
+          const at = { point, foot: point, camera: atlas.getCamera(), size };
+          labelFixture.reply!({ ...at, click: false, index: 0 });
           return canvas.style.cursor;
         };
         expect([light, street, light].map(hover)).toEqual(['pointer', '', 'pointer']);
@@ -4536,6 +4545,7 @@ describe('label focus in the renderer frame', () => {
       index: id,
       click: false,
       point: [20, 20],
+      foot: [20, 20],
       camera: atlas.getCamera(),
       size: { width: 400, height: 300 },
     });
@@ -4644,6 +4654,28 @@ describe('label focus in the renderer frame', () => {
       angle: detail.angle,
     });
     expect(vi.mocked(overlayPass).mock.results.at(-1)?.value).toHaveLength(1);
+  });
+
+  it('moves the name of a building with its roof as soon as the map is tilted, and back', () => {
+    labelFixture.built = 7;
+    const { loaded } = labelFixture;
+    const labels = loaded!.labels.map((label) => ({ ...label, lng: 0.0004, lat: 0.0001 }));
+    labelFixture.loaded = { ...loaded!, labels };
+    const places = () =>
+      Object.fromEntries(
+        vi.mocked(overlayPass).mock.lastCall![5].map(({ id, col, row }) => [id, [col, row]]),
+      );
+    draw(10);
+    const flat = places();
+    atlas.setTilt(30);
+    draw(20);
+    const { 7: roof, ...others } = places();
+    expect(others).toEqual({ 1: flat[1], 9: flat[9] });
+    expect(roof![0]).toBeGreaterThan(flat[7]![0]!);
+    atlas.setTilt(0);
+    draw(30);
+    expect(places()).toEqual(flat);
+    labelFixture.built = 0;
   });
 
   it('keeps the accessible list unchanged through focus and pans while layout priorities change', () => {

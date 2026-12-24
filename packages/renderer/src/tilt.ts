@@ -49,3 +49,14 @@ export function liftOf(
   const out = share / (1 - share);
   return [(x - middle[0]) * out, (y - middle[1]) * out];
 }
+
+/** Where on the canvas what is so high over a place is seen, px. */
+export function seenAt(
+  tilt: Tilt | undefined,
+  at: readonly [number, number],
+  height = 0,
+): readonly [number, number] {
+  if (!tilt || !height) return at;
+  const [x, y] = liftOf(tilt, at, height);
+  return [at[0] + x, at[1] + y];
+}

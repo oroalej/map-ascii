@@ -1,0 +1,169 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { PickGrid } from './drawings/frame';
+import type { GL } from './gpu';
+import type { Programs } from './gpu-context';
+import type { View } from './grid';
+import type { Readback } from './readback';
+import { Shown, SHOWN } from './shaders/tilt';
+import { liftOf, seenAt, TILT, tiltOf, type Tilt } from './tilt';
+import { TiltRead } from './tilt-read';
+
+const texture = vi.hoisted(() => ({ framebuffer: {}, there: true }));
+vi.mock('./drawings/tilt', () => ({ shownOf: () => (texture.there ? texture : undefined) }));
+
+const view = {
+  camera: { lng: 0, lat: 0, zoom: 19 },
+  dpr: 2,
+  width: 1600,
+  height: 900,
+} as unknown as View;
+
+describe('the tilt of a view', () => {
+  it('is none at 0, nor where houses are only blocks', () => {
+    expect(tiltOf(0, view)).toBeUndefined();
+    expect(tiltOf(30, { ...view, camera: { ...view.camera, zoom: 14 } })).toBeUndefined();
+    expect(tiltOf(30, view)!.each).toBeGreaterThan(tiltOf(15, view)!.each);
+  });
+
+  it('moves a roof outward, more with its height and with how far out it stands', () => {
+    const tilt = tiltOf(30, view)!;
+    expect(tilt.middle).toEqual([800, 450]);
+    expect(liftOf(tilt, [800, 450], 30).map(Math.abs)).toEqual([0, 0]);
+    const [x, y] = liftOf(tilt, [1200, 250], 10);
+    expect(x).toBeGreaterThan(0);
+    expect(y).toBeLessThan(0);
+    expect(liftOf(tilt, [1600, 250], 10)[0]).toBeGreaterThan(x);
+    expect(liftOf(tilt, [1200, 250], 20)[0]).toBeGreaterThan(x);
+    expect(liftOf(tilt, [1200, 250], 200)).toEqual(liftOf(tilt, [1200, 250], TILT.tallest));
+    const out = TILT.most / (1 - TILT.most);
+    expect(liftOf({ ...tilt, each: 1 }, [1200, 450], 40)[0]).toBeCloseTo(400 * out);
+    expect(seenAt(tilt, [1200, 250], 10)).toEqual([1200 + x, 250 + y]);
+    for (const flat of [seenAt(undefined, [1200, 250], 10), seenAt(tilt, [1200, 250])])
+      expect(flat).toEqual([1200, 250]);
+  });
+
+  it('comes back from where a roof is seen to where it stands, by as many characters', () => {
+    const tilt = tiltOf(30, view)!;
+    const box = [14, 25];
+    for (const height of [1, 3, 6.5, 14, 33, 60])
+      for (let x = 7; x < 1600; x += 61)
+        for (let y = 11; y < 900; y += 47) {
+          const by = liftOf(tilt, [x, y], height).map((at, i) => Math.floor(at / box[i]! + 0.5));
+          // As shaders/tilt.ts `riseAt` does.
+          const lean = Math.min(tilt.each * Math.min(height, TILT.tallest), TILT.most);
+          const back = [x, y].map((at, i) => {
+            const seen = at + by[i]! * box[i]!;
+            return Math.floor(((seen - tilt.middle[i]!) * lean) / box[i]! + 0.5);
+          });
+          expect(back).toEqual(by);
+        }
+  });
+});
+
+describe('what is seen where buildings lean', () => {
+  const tilt: Tilt = { middle: [40, 40], each: 0.01 };
+  const near = { camera: { lng: 0, lat: 0, zoom: 19 }, dpr: 2 } as unknown as View;
+  /** Characters of 10 by 20 canvas px, 8 across and 4 down. */
+  const grid = (base = [100, 200], offset = [4, 6]) =>
+    ({ box: [10, 20], slots: [8, 4], base, offset }) as unknown as PickGrid;
+  /** A roof 2 characters to the right of where it stands and 1 above it, a wall, and leaves. */
+  const picture = () => {
+    const texels = new Uint8Array(8 * 4 * 4).fill(128).map((of, i) => (i % 4 < 2 ? of : 0));
+    texels.set([130, 127, 60, Shown.roof], (1 * 8 + 5) * 4);
+    texels.set([129, 128, 20, Shown.wall | (9 << 2)], (1 * 8 + 4) * 4);
+    texels.set([128, 128, 0, SHOWN.leaves], 0);
+    return texels;
+  };
+  type Request = Parameters<Readback['request']>;
+  const reader = () => {
+    const asked: Request[] = [];
+    const seen = new TiltRead();
+    const read = (now: number) =>
+      seen.read({ COLOR_ATTACHMENT0: 7 } as unknown as GL, {} as Programs, { request: (...to) => void asked.push(to) }, now); // prettier-ignore
+    const answer = (texels?: Uint8Array) => {
+      const [, , , done, retired] = asked.shift()!;
+      if (texels) done(texels);
+      retired!();
+    };
+    return { seen, asked, read, answer };
+  };
+  /** The middle of a character, CSS px. */
+  const px = (col: number, row: number) => [(col * 10 + 1) / 2, (row * 20 + 4) / 2] as const;
+
+  it('gives the place a roof or a wall stands on, and the point itself on the ground', () => {
+    const { seen, asked, read, answer } = reader();
+    expect(seen.hidden).toBeUndefined();
+    seen.drew(grid(), near, tilt, 1);
+    read(0);
+    expect(asked[0]!.slice(0, 3)).toEqual([
+      texture.framebuffer,
+      7,
+      { x: 0, y: 0, width: 8, height: 4 },
+    ]);
+    expect(seen.at(px(5, 1))).toBeUndefined();
+    answer(picture());
+    expect(seen.at(px(5, 1))).toEqual({ built: true, leaves: false, foot: px(3, 2), high: 10 });
+    expect(seen.at(px(4, 1))).toEqual({ built: true, leaves: false, foot: px(3, 1), high: 20 / 6 });
+    const open = [px(2, 2)[0] + 0.7, px(2, 2)[1] - 2] as const;
+    expect(seen.at(open)).toMatchObject({ foot: open, high: 0 });
+    expect(seen.at([500, 10])).toBeUndefined();
+    expect([px(5, 1), px(4, 1), px(0, 0), open].map(seen.hidden!)).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('finds a roof where a pan has moved it before the next read', () => {
+    const { seen, asked, read, answer } = reader();
+    seen.drew(grid(), near, tilt, 1);
+    read(0);
+    answer(picture());
+    // Two characters and 3 px to the right.
+    seen.drew(grid([102, 200], [7, 6]), near, tilt, 1);
+    expect(seen.at([px(3, 1)[0] - 1.5, px(3, 1)[1]])).toMatchObject({ built: true });
+    expect(seen.at(px(5, 1))).toMatchObject({ built: false });
+    // Past its edge nothing is known.
+    expect(seen.at(px(7, 1))).toBeUndefined();
+    read(100);
+    expect(asked).toHaveLength(0);
+    read(250);
+    expect(asked).toHaveLength(1);
+    // The characters of another zoom are other places.
+    seen.drew(grid(), { ...near, camera: { ...near.camera, zoom: 18.9 } }, tilt, 1);
+    expect(seen.at(px(5, 1))).toBeUndefined();
+    expect(seen.hidden).toBeUndefined();
+  });
+
+  it('reads again after a change or a dropped read, and otherwise not', () => {
+    const { seen, asked, read, answer } = reader();
+    texture.there = false;
+    seen.drew(grid(), near, tilt, 1);
+    read(0);
+    expect(asked).toHaveLength(0);
+    texture.there = true;
+    read(0);
+    answer();
+    read(300);
+    answer(picture());
+    seen.drew(grid(), near, tilt, 1);
+    read(600);
+    expect(asked).toHaveLength(0);
+    seen.drew(grid(), near, tilt, 2);
+    read(900);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('knows nothing once nothing leans, whatever still arrives', () => {
+    const { seen, asked, read, answer } = reader();
+    seen.drew(grid(), near, tilt, 1);
+    read(0);
+    seen.drew(grid(), near, undefined, 1);
+    answer(picture());
+    expect(seen.at(px(5, 1))).toBeUndefined();
+    expect(seen.hidden).toBeUndefined();
+    read(500);
+    expect(asked).toHaveLength(0);
+  });
+});

@@ -19,7 +19,7 @@ type Pending = {
 type PackBuffer = { handle: WebGLBuffer; capacity: number };
 
 /** Reads still waiting for the GPU beyond this are dropped, oldest first. */
-export const MAX_PENDING_READS = 8;
+export const MAX_PENDING_READS = 9;
 
 export class Readback {
   private pending: Pending[] = [];

@@ -39,7 +39,7 @@ float turnOf(vec2 at, float high) {
 }
 void main() {
   vec2 mid = middle(), out_ = abs(mid - u_tilt.xy) / u_box;
-  int steps = min(int(ceil(2.0 * max(out_.x, out_.y) * u_tilt.z * ${TILT.tallest}.0)), ${STEPS});
+  int steps = min(int(ceil(2.0 * max(out_.x, out_.y) * leanOf(${TILT.tallest}.0))), ${STEPS});
   float each = steps > 0 ? ${TILT.tallest}.0 / float(steps) : 0.0;
   int what = ${Shown.ground};
   float seen = 0.0, turn = 0.0;

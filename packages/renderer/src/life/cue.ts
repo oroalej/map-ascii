@@ -2,7 +2,13 @@ import { SUB, unpackGlyph } from '../glyphs/select';
 import type { Readback } from '../readback';
 import type { VisibleAgent } from './simulate';
 import type { CueReadback } from './cue-readback';
-import { canReadLifeSurface, readLifeSurface, type LifeSurfaceFrame } from './surface-visibility';
+import { isAloft } from './pointed';
+import {
+  canReadLifeSurface,
+  readLifeSurface,
+  surfaceOf,
+  type LifeSurfaceFrame,
+} from './surface-visibility';
 import type { SpeakerGrid } from './draw';
 
 const CONFIRMATION_MS = 1000;
@@ -114,7 +120,8 @@ export class CueController<C extends { id: string }> {
         point[1] < 8 ||
         point[0] > frame.size.width - 8 ||
         point[1] > frame.size.height - 8 ||
-        frame.labelsCover(point)
+        frame.labelsCover(point) ||
+        (!isAloft(agent) && frame.hidden?.(point))
       )
         continue;
       // A detailed figure's center can be blank. Find its nearest surviving painted cell.
@@ -265,7 +272,7 @@ export class CueController<C extends { id: string }> {
     readLifeSurface(
       this.readback,
       this.attachment,
-      frame.targets,
+      surfaceOf(frame),
       {
         col: candidate.col,
         row: candidate.row,

@@ -8,7 +8,8 @@ import { MAX_PENDING_READS, type Readback } from '../readback';
 import type { VisibleAgent } from './simulate';
 
 export type LifeSurfaceFrame = {
-  targets: Pick<CellTargets, 'cols' | 'rows' | 'glyphFbo' | 'sub'>;
+  targets: Pick<CellTargets, 'cols' | 'rows' | 'glyphFbo' | 'sub'> &
+    Partial<Pick<CellTargets, 'subBase'>>;
   grid: GridPlacement;
   dpr: number;
   geometry: string;
@@ -18,11 +19,16 @@ export type LifeSurfaceFrame = {
   life: Uint8Array;
   agents: readonly VisibleAgent[];
   labelsCover: (point: readonly [number, number]) => boolean;
+  /** Whether a building or a tree that leans is over the ground at a point (tilt-read.ts). */
+  hidden?: ((point: readonly [number, number]) => boolean) | undefined;
 };
+/** Where the cells say what is over someone: a tree that leans isn't over where it stands. */
+export const surfaceOf = ({ targets, hidden }: LifeSurfaceFrame): LifeSurfaceFrame['targets'] =>
+  hidden && targets.subBase ? { ...targets, sub: targets.subBase } : targets;
 type SurfaceReads = Pick<Readback, 'size' | 'request'>;
 const SURFACE_READ_COUNT = 3;
-/** One pick and one class query can arrive before the next poll. */
-export const LIFE_READBACK_HEADROOM = 2;
+/** One pick, one class query and one of what leans can arrive before the next poll. */
+export const LIFE_READBACK_HEADROOM = 3;
 export const canReadLifeSurface = (reads: SurfaceReads) =>
   reads.size + SURFACE_READ_COUNT + LIFE_READBACK_HEADROOM <= MAX_PENDING_READS;
 

@@ -246,7 +246,7 @@ it('leaves the moon to the shaders, which keep it out of the lamps, in the windo
   expect(full.u_air).toEqual(dark.u_air);
   // The moon is in the air, but where a street's lamp or a floodlight is brighter; a lamp has none.
   const roof = roofFragment(KITS, 10);
-  for (const source of [roof, wallFragment])
+  for (const source of [roof, wallFragment(), roofFragment(KITS, 10, true), wallFragment(true)])
     expect(source).toContain('air = moonlit(u_air, lightOf(seen.rgb));');
   expect(roof).toContain('ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) :');
 });

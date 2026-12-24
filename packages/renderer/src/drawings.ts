@@ -48,8 +48,8 @@ export { awakeRoofs } from './drawings/roofs';
 export { streetsLined } from './drawings/streets';
 export { createLookout } from './in-view';
 export { sunShade } from './drawings/shade';
-export { shownOf } from './drawings/tilt';
 export { treesReady } from './drawings/trees';
+export { TiltRead } from './tilt-read';
 
 /** In the order they lie over each other. */
 const GROUND: readonly Drawing[] = [

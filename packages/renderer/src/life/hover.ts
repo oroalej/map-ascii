@@ -7,7 +7,12 @@ import { pointedAgent } from './pointed';
 import { folkloreHit, type FolkloreQuad } from '../folklore-pass';
 import type { VisibleAgent } from './simulate';
 import { LIFE_AGENT_MASK } from './turn-signals';
-import { canReadLifeSurface, readLifeSurface, type LifeSurfaceFrame } from './surface-visibility';
+import {
+  canReadLifeSurface,
+  readLifeSurface,
+  surfaceOf,
+  type LifeSurfaceFrame,
+} from './surface-visibility';
 
 export type LifeHover =
   | { label: string; point: [number, number]; followable?: true; hold?: HoldAct }
@@ -211,7 +216,7 @@ export class LifeHoverController {
     readLifeSurface(
       this.readback,
       this.attachment,
-      frame.targets,
+      surfaceOf(frame),
       {
         col: c.col,
         row: c.row,

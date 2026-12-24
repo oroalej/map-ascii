@@ -16,7 +16,7 @@ import {
 import { asciiBox } from './ascii';
 import { ASCII, characterMeters, FITS, isFar, TINY, treesShow } from './characters';
 import { classId } from './classes';
-import { isAloft, isKite } from './drawings/agents';
+import { isKite } from './drawings/agents';
 import { groundBits } from './drawings/cover';
 import { cloudDepth } from './drawings/clouds';
 import { made } from './drawings/streets';
@@ -29,6 +29,7 @@ import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
 import { fogFrom, LOW, LOW_RING, mistAt } from './life/mist';
 import { driesAt, weedsDry } from './life/patches';
+import { isAloft } from './life/pointed';
 import type { LngLatBounds } from './life/procession';
 import type { Known, VisibleAgent } from './life/simulate';
 import { puddleAt } from './life/puddles';

@@ -159,7 +159,7 @@ vi.mock('./tile-cache', () => ({
   },
 }));
 vi.mock('./readback', () => ({
-  MAX_PENDING_READS: 8,
+  MAX_PENDING_READS: 9,
   Readback: class {
     size = 0;
     poll() {}

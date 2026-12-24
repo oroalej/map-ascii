@@ -4,7 +4,7 @@ import { folkloreHit } from '../folklore-pass';
 import { describeAgent } from './describe';
 import { pointedAgent } from './pointed';
 import { LIFE_AGENT_MASK } from './turn-signals';
-import { readLifeSurface, type LifeSurfaceFrame } from './surface-visibility';
+import { readLifeSurface, surfaceOf, type LifeSurfaceFrame } from './surface-visibility';
 import type { Readback } from '../readback';
 import type { FolkloreQuad } from '../folklore-pass';
 import type { LifeTap } from './tap';
@@ -55,7 +55,7 @@ export function captureTap(
     readLifeSurface(
       reads,
       attachment,
-      f.targets,
+      surfaceOf(f),
       { col, row, sx, sy, cls: classId('life_person'), flags: CellBit.person, exposeCoarse: true },
       (visible, coarse) => {
         if (visible === undefined || !current()) return;
@@ -81,6 +81,7 @@ export function captureTap(
     const word = f.crowdMask?.[(row * f.targets.cols + col) * THRONG_MASK_WORDS + (bit >> 5)];
     // Snapshot the displayed mask bit before the mutable raster is packed again.
     const crowd =
+      !f.hidden?.(point) &&
       col >= 0 &&
       col < f.targets.cols &&
       row >= 0 &&
@@ -91,7 +92,7 @@ export function captureTap(
       readLifeSurface(
         reads,
         attachment,
-        f.targets,
+        surfaceOf(f),
         { col, row, sx, sy, cls: classId('life_person'), flags: CellBit.person },
         (visible) => {
           if (visible === undefined || !current()) return;
@@ -112,7 +113,7 @@ export function captureTap(
   readLifeSurface(
     reads,
     attachment,
-    f.targets,
+    surfaceOf(f),
     {
       col: pointed.col,
       row: pointed.row,

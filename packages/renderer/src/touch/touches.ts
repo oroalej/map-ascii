@@ -52,6 +52,8 @@ export type Touch = {
   shake?: (age: number) => number;
   /** That tree's crown, whose shadow swings with it: its middle, how far it reaches and how high it is, m. */
   crown?: { at: readonly [number, number]; radius: number; high: number; palm?: boolean };
+  /** How high on a building it is, m: it is seen where that leans to (tilt.ts). */
+  high?: number;
   /** A new one takes the place of the one with the same key. */
   key?: string;
   /** An emoji bubble over `at`, between two ages, so many characters up. */
