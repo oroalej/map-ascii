@@ -110,7 +110,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   purr: 0.16,
   kite: 0.18,
   roller: 0.17,
-  mixer: 0.18,
+  mixer: 0.16,
   flock: 0.5,
   gabble: 0.14,
   ...FESTIVE_LOOP_GAIN,
