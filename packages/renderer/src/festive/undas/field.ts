@@ -46,6 +46,8 @@ const SLABS = ['#', '#', '=', '%'];
 const WHITE = 0.16;
 /** The ground in the light of the candles, near and far from them. */
 const EARTH: readonly [Ink, Ink] = [0x3a200c, 0xc0742a];
+/** The worn grass and trodden earth between the graves by day: a few characters of either, and dim. */
+const WORN = [['"', 0x39562c], ["'", 0x2f4a28], ['.', 0x54452f], [',', 0x4a3d2a]] as const; // prettier-ignore
 const PETALS: readonly Ink[] = [0xffffff, 0xffd23e, 0xffd23e, 0xff5148, 0xc88cf2, 0xff8fb4];
 
 type Grave = Yard['graves'][number];
@@ -334,18 +336,25 @@ export class Field {
           this.marks[(row * cols + col) * 4 + 3] = BLANK;
       }
   }
-  /** What the candles let one see of the ground between the graves: a pool round each, and none by day. */
+  /** The ground between the graves: worn grass by day, and by night the pool of light round each candle. */
   private earth({ night }: Hour) {
-    if (night < 0.3) return;
+    const day = night < 0.3;
     const { x, y, cols } = this.region;
     for (let cell = 0; cell < this.rules.length; cell++) {
       const heat = this.heat[cell]!;
-      if (heat < 0.16 || this.marks[cell * 4 + 3] !== BLANK) continue;
+      if ((heat < 0.16 && !day) || this.marks[cell * 4 + 3] !== BLANK) continue;
       const grain = sample(
         (x + (cell % cols)) & 0xffff,
         (y + Math.floor(cell / cols)) & 0xffff,
         642,
       );
+      if (day) {
+        const worn = WORN[Math.floor((grain / 0.3) * WORN.length)];
+        if (!worn) continue;
+        const [glyph, ink] = worn;
+        this.marks.set([ink >> 16, (ink >> 8) & 255, ink & 255, number(glyph)], cell * 4);
+        continue;
+      }
       if (grain > Math.min(0.8, 1.1 * heat)) continue;
       const ink = mix(EARTH[0], EARTH[1], clamp(heat) * night);
       this.marks.set([ink >> 16, (ink >> 8) & 255, ink & 255, number(grain < 0.35 * heat ? ':' : '.')], cell * 4); // prettier-ignore

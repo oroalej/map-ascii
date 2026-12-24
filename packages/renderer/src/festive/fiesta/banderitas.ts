@@ -107,7 +107,9 @@ export class Banderitas {
       if (row.apart) {
         const down = (row.apart * Math.abs(dx)) / stage.tall / ROOM[0],
           across = (row.apart * Math.abs(dy)) / stage.wide / ROOM[1];
-        every = Math.ceil((frame.event ? 2 : 1) / Math.max(down, across, 0.02));
+        every = Math.ceil(
+          (frame.event || stage.wide > HIGH ? 2 : 1) / Math.max(down, across, 0.02),
+        );
         if (row.k % every && !isArch(row.k)) continue;
       }
       const [a, b] = [stage.spot([...row.from]), stage.spot([...row.to])];
