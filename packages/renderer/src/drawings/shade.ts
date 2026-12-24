@@ -78,6 +78,14 @@ export const casters = {
     list[at++] = to;
     list[at] = flags;
   },
+  /** Moves what one of the instances casts along with it, in characters. */
+  shift(one: number, x: number, y: number) {
+    for (let i = 0; i < count; i++) {
+      if (owners[i] !== one) continue;
+      list[i * STRIDE]! += x;
+      list[i * STRIDE + 1]! += y;
+    }
+  },
   /** Leaves out what those cast who are not to be seen. */
   drop(gone: ReadonlySet<number>) {
     if (!gone.size) return;

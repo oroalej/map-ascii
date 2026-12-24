@@ -287,6 +287,77 @@ it('keeps all that belongs to a mover in place on it, whole characters apart', (
   }
 });
 
+it('draws vehicles beside each other whole, and parts and joins them bit by bit', () => {
+  glide();
+  const zoom = 19.3;
+  const passes = (seconds: number, apart: number) => {
+    const all = [];
+    for (let i = 0; i < seconds * 60; i++) {
+      const time = 100 + i / 60;
+      const signal = { side: 'left', on: true } as const;
+      const ahead = heads(10, { inspectionId: 8601, vehicle: 'jeepney' });
+      const x = -9 + 6 * (i / 60);
+      const [cos, sin] = [Math.cos(Math.PI / 18), Math.sin(Math.PI / 18)];
+      const by = heads(10, { inspectionId: 8602, turnSignal: signal }, x * cos + apart * sin, x * sin - apart * cos); // prettier-ignore
+      const frame = frameOf([ahead, by], { camera: { ...camera, zoom } }, { time });
+      const shown = draw(frame);
+      all.push({ shown, places: pxOf(shown, frame) });
+    }
+    return all;
+  };
+  const near = passes(3, 2.3),
+    alone = passes(3, 9);
+  expect(near.some(({ shown }) => shown.some(({ hidden }) => hidden))).toBe(false);
+  // Meanwhile the slower one steps aside, by a few px, and is back where it was in the end.
+  const aside = near.map(({ places }, i) => places[0]!.map((at, axis) => at - alone[i]!.places[0]![axis]!)); // prettier-ignore
+  expect(Math.max(...aside.map(([, y]) => y!))).toBeGreaterThan(1);
+  expect(Math.max(...aside.map(([, y]) => y!))).toBeLessThan(6);
+  expect(Math.max(...aside.map(([x]) => Math.abs(x!)))).toBeLessThan(2);
+  for (const [i, [x, y]] of aside.entries())
+    expect(Math.hypot(x! - (aside[i - 1]?.[0] ?? 0), y! - (aside[i - 1]?.[1] ?? 0))).toBeLessThan(1.5); // prettier-ignore
+  expect(aside.at(-1)!.map(Math.abs)).toEqual([0, 0]);
+});
+
+it('has nobody vanish as another vehicle goes by them, seen from afar', () => {
+  glide();
+  for (const zoom of [18.6, 18, 17.6])
+    for (const degrees of [0, 80, 100, 90]) {
+      const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180)) as [number, number]; // prettier-ignore
+      let whole = 0;
+      for (let i = 0; i < 180; i++) {
+        const along = -9 + i / 10;
+        const slow = heads(degrees, { inspectionId: 8621, vehicle: 'jeepney' });
+        const by = heads(degrees, { inspectionId: 8622, vehicle: 'motorcycle' }, along * cos + 1.65 * sin, along * sin - 1.65 * cos); // prettier-ignore
+        const shown = draw(frameOf([slow, by], { camera: { ...camera, zoom } }, { time: 300 + i / 60 })); // prettier-ignore
+        whole += +(shown.length === 2 && !shown.some(({ hidden }) => hidden));
+      }
+      // A frame or two as they part.
+      expect(whole / 180, `${zoom} ${degrees}`).toBeGreaterThan(0.92);
+    }
+});
+
+it('takes all that belongs to a vehicle aside with it, and its shadow', () => {
+  glide();
+  const people = [{ figure: 'adult', paint: 1, lateral: 1, back: 0, flap: 0 }] as const;
+  const [a, b] = [heads(0, { inspectionId: 8611, people }), heads(0, { inspectionId: 8612 }, 0.4, -1.1)]; // prettier-ignore
+  const at = (...all: VisibleAgent[]) => {
+    const frame = frameOf(all, { camera: { ...camera, zoom: 19.3 } }, { followed: a });
+    layMoving(gl, programs, targets, frame);
+    const shadows = casters.all().map(([x, y]) => [x! * frame.box[0], y! * frame.box[1]]);
+    return { places: pxOf(draw(frame), frame), shadows, count: all.length };
+  };
+  const [alone, both] = [at(a), at(b, a)];
+  const by = alone.places.map(([x, y]) => {
+    const near = both.places.filter(([u, v]) => Math.abs(u - x) < 1 && v - y > 0.5 && v - y < 6);
+    return Math.max(...near.map(([, v]) => v - y));
+  });
+  // The car, who rides along, and the brackets round it.
+  expect(by).toHaveLength(4);
+  expect(by[0]).toBeGreaterThan(0.9);
+  for (const each of by) expect(each).toBeCloseTo(by[0]!, 1);
+  expect(both.shadows.some(([x, y]) => Math.abs(x! - alone.shadows[0]![0]!) < 0.1 && Math.abs(y! - alone.shadows[0]![1]! - by[0]!) < 0.1)).toBe(true); // prettier-ignore
+});
+
 it('leaves what is parked on the characters of the ground, and whoever does not glide', () => {
   glide();
   const whole = (one: VisibleAgent) =>
@@ -353,19 +424,26 @@ it('prints over the map only those that glide, once their program has linked', (
         : (all as never)[name],
   });
   const frame = frameOf([car(0, 0), agent(0, 6, {}), car(9, 0, { parked: true })]);
-  const print = () => {
+  const print = (over: boolean) => {
     drawMoving(counting, programs, targets, frame);
     calls.mockClear();
-    printMoving(counting, programs, frame, { u_paper: 'given' });
+    vi.mocked(setChangedUniforms).mockClear();
+    printMoving(counting, programs, frame, { u_paper: 'given' }, over);
     return calls.mock.calls;
   };
-  expect(print()).toEqual([]);
+  const given = () => vi.mocked(setChangedUniforms).mock.calls.map(([, values]) => values);
+  expect(print(false)).toEqual([]);
+  expect(print(true)).toEqual([]);
   glide();
-  expect(print()).toEqual([[2]]);
-  expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({
-    u_clears: false,
-    u_paper: 'given',
-  });
+  // Whoever is on foot stays under the map's names, and vehicles go over them.
+  expect(print(false)).toEqual([[1]]);
+  expect(given()).toMatchObject([{ u_clears: false, u_paper: 'given', u_over: false }]);
+  // One that is parked is among the ground's characters, and is printed once more for the names' sake.
+  expect(print(true)).toEqual([[1], [1]]);
+  expect(given()).toMatchObject([
+    { u_clears: false, u_paper: 'given', u_over: true, u_stands: true },
+    { u_over: true, u_stands: false },
+  ]);
 });
 
 /** A vehicle that heads so many degrees clockwise from facing right. */
@@ -490,6 +568,31 @@ it('turns people the way they walk', () => {
   };
   const heads = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]].map(([x, y]) => size(x!, y!)); // prettier-ignore
   expect(new Set(heads).size).toBe(heads.length);
+});
+
+it('keeps the drawing of a car that swings out to pass, but not of one that turns', () => {
+  const looks = (street: number, by: (seconds: number) => number, id: number) =>
+    Array.from({ length: 240 }, (_, i) => {
+      const [seconds, one] = [i / 60, heads(street + by(i / 60), { inspectionId: id })];
+      const frame = frameOf([one], { camera: { ...camera, zoom: 19.3 } }, { time: 200 + seconds });
+      draw(frame);
+      return stampsAt.join();
+    });
+  // Out and back again within a second each, from 1 s on.
+  const swerve = (seconds: number) =>
+    -17 * Math.max(0, Math.sin(Math.PI * (seconds - 1))) * +(seconds < 2) +
+    17 * Math.max(0, Math.sin(Math.PI * (seconds - 2.5))) * +(seconds >= 2.5 && seconds < 3.5);
+  for (const [i, street] of [0, 5, 45, 85].entries())
+    expect(new Set(looks(street, swerve, 8700 + i)).size, `${street}`).toBe(1);
+  // Round a corner it takes them one after the other, and is as the new street right after.
+  const turned = looks(0, (seconds) => 90 * Math.min(1, Math.max(0, (seconds - 1) / 1.5)), 8710);
+  const straight = looks(90, () => 0, 8711)[0];
+  expect(new Set(turned).size).toBe(5);
+  expect(turned.indexOf(straight!) / 60).toBeLessThan(2.6);
+  // Where the street itself bends a little, it is soon drawn that way.
+  const bent = looks(0, (seconds) => (seconds > 1 ? 18 : 0), 8712);
+  expect(new Set(bent).size).toBe(2);
+  expect(bent.indexOf(bent.at(-1)!) / 60).toBeCloseTo(2.8, 0);
 });
 
 it('hides people under trees whoever draws the crowns, and under roofs', () => {
@@ -652,6 +755,18 @@ it('shows that it brakes, and which way it turns, from far and near', () => {
     expect(drawingOf({ vehicle, ...turn, ...brake }, 18)).toBe(
       drawingOf({ vehicle, ...brake }, 18),
     );
+});
+
+it('blinks its headlights far and near, whatever else is lit, but not while it is parked', () => {
+  for (const vehicle of ['car', 'jeepney', 'bus', 'truck', 'tricycle', 'motorcycle'] as const)
+    for (const zoom of [18.5, 19.5, 21]) {
+      const look = (over: Partial<VisibleAgent>) => drawingOf({ vehicle, ...over }, zoom);
+      expect(look({ flash: 0.1 })).not.toBe(look({}));
+      expect(look({ flash: 0.3 })).toBe(look({}));
+      expect(look({ flash: 0.1, parked: true })).toBe(look({ parked: true }));
+      const turn = { turnSignal: { side: 'left', on: true } } as const;
+      expect(look({ flash: 0.1, ...turn })).not.toBe(look(turn));
+    }
 });
 
 it('throws up water behind it in the wet, and none while the clock stands', () => {

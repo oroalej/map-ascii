@@ -156,6 +156,16 @@ it('rings the bell of a garbage truck that rolls along slowly, now and then', ()
   expect(listen((t) => [truck(t - 10, { parked: true })], 20)).toEqual([]);
 });
 
+it('beeps evenly for as long as a truck backs up', () => {
+  const heard = listen(
+    (t) => [truck(0, { vehicle: 'truck', ...(t < 8 && { backing: true }) })],
+    20,
+  );
+  expect(new Set(heard.map(({ name }) => name))).toEqual(new Set(['reverseBeep']));
+  expect(heard[0]!.time).toBe(0);
+  expect(gaps(heard)).toEqual([2, 2, 2]);
+});
+
 it('rings when it has just stopped, once, unless it has only just rung', () => {
   /** It comes too fast to ring, stops at `s` seconds, and stands. */
   const stops = (s: number) => (t: number) => [truck(t < s ? 8 * (t - s) : 0)];

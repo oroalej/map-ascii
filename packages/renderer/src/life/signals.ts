@@ -2,7 +2,7 @@ import type { TileId } from '../tiles';
 import { EXTENT, MERCATOR_METERS } from '../raster/tile-space';
 import { signalApproaches, signalJunctionKey, type SignalApproach } from './signal-approaches';
 import { COS20, DRIVER, SIGNAL, kinematicsOf } from './config';
-import { approach, settle, type MotionLimit } from './motion';
+import { approach, settleFrom, type MotionLimit } from './motion';
 import {
   LifeLine,
   SIGNAL_STRIDE,
@@ -358,7 +358,7 @@ export class SignalControl {
         out.target = Math.min(
           out.target,
           driver
-            ? settle(ahead, 0, brake * driver.brake, this.perMeter)
+            ? settleFrom(v, ahead, 0, brake * driver.brake, this.perMeter, dt)
             : approach(ahead, 0, brake),
         );
         out.cap = Math.min(out.cap, Math.max(0, ahead) / dt);

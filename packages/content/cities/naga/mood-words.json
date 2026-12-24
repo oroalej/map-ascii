@@ -6045,6 +6045,58 @@
       ]
     },
     {
+      "moods": ["thumbs"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Dios mabalos, padi!",
+          "en": "Thank you, pal!",
+          "fil": "Salamat, pare!"
+        },
+        {
+          "bcl": "Salamat, boss!",
+          "en": "Thanks, boss!",
+          "fil": "Salamat, boss!"
+        },
+        {
+          "bcl": "Salamat sa pagpaagi!",
+          "en": "Thanks for letting me by!",
+          "fil": "Salamat sa pagpapadaan!"
+        },
+        {
+          "bcl": "Karahay mo, padi!",
+          "en": "You're so kind, pal!",
+          "fil": "Ang bait mo, pare!"
+        }
+      ]
+    },
+    {
+      "moods": ["sorry"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Ay, pasensya na!",
+          "en": "Oh, pardon me!",
+          "fil": "Ay, pasensya na!"
+        },
+        {
+          "bcl": "Sori, padi!",
+          "en": "Sorry, pal!",
+          "fil": "Sori, pare!"
+        },
+        {
+          "bcl": "Halat sana, padi!",
+          "en": "Just a moment, pal!",
+          "fil": "Sandali lang, pare!"
+        },
+        {
+          "bcl": "Pasensya tabi, boss!",
+          "en": "Pardon me, boss!",
+          "fil": "Pasensya na po, boss!"
+        }
+      ]
+    },
+    {
       "moods": ["sorry"],
       "subjects": ["driver"],
       "to": ["angry", "impatient", "honk", "furious"],

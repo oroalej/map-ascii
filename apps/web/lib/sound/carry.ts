@@ -106,6 +106,7 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   jeepHorn: 220,
   tricycleHorn: 200,
   truckBell: 200,
+  reverseBeep: 110,
   motorboat: 220,
   // Across the neighborhood.
   openMass: 260,

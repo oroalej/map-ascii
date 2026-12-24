@@ -595,6 +595,24 @@ describe('a crew', () => {
     finish(how);
     expect(how.state).toBe('over');
   });
+
+  it('do not wait for one that is not out', () => {
+    const over = () => {
+      const from = world.outings.send(crew({ x: 305, y: STREET + 5 }, { x: 305, y: STREET - 5 }));
+      let steps = 0;
+      while (from.state !== 'over' && steps < 600) {
+        step();
+        steps++;
+      }
+      return steps;
+    };
+    const free = over(),
+      car = vehicle(303);
+    Object.assign(car, { rank: 2, v: 8 * life.perMeter });
+    drawn();
+    expect(over()).toBeLessThan(free + 5);
+    expect(life.movers).toContain(car);
+  });
 });
 
 it('leaves everybody else alone, and does nothing before anyone is sent', () => {

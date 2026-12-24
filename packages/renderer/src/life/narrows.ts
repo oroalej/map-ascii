@@ -370,7 +370,8 @@ function roomBeside(
 function meet(life: TileLife, line: number) {
   if (life.geo.oneway?.[line]) return true;
   const widest = Math.max(...CRAFTS.map((kind) => VEHICLES[kind].width));
-  return 2 * laneOffset(2 * halfRoad(life, line), widest, 0) - widest >= FOLLOW.roadGap;
+  // Where there are several lanes, the wide ones keep to the right one.
+  return 2 * laneOffset(2 * halfRoad(life, line), widest, 1) - widest >= FOLLOW.roadGap;
 }
 
 function suits(

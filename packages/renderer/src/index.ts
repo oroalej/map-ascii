@@ -186,7 +186,7 @@ import { AtlasLabels, type LabelSource } from './label-controller';
 import { LifeHoverController, type LifeHover } from './life/hover';
 import { TapQueue } from './life/tap';
 import { describeAgent } from './life/describe';
-import { pointedAgent } from './life/pointed';
+import { nameHides, pointedAgent } from './life/pointed';
 import { captureTap, type TapCaptureFrame } from './life/tap-capture';
 import { tapCarnivalFixture, tapCandleFixture } from './life/tap-fixtures';
 import { CarnivalBoosts, carnivalKey } from './life/carnival-boost';
@@ -4260,6 +4260,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             held: focus.mask,
             heldLife: focus.life,
           };
+        let printVehicles: (() => void) | undefined;
         asciiPass(gl, programs, scene, targets, {
           view: v,
           grid,
@@ -4290,13 +4291,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               mountain?.drawTops(gl, programs!, targets!, all, now);
             },
             ...(playing && !reducedMotion && { shake: scenes!.shakeOf(playing.of, playing.time) }),
-            printMoving: (at, given) =>
-              drawings!.printMoving(gl, programs!, { ...drawn, ...at }, given),
+            printMoving: (at, given) => {
+              const print = (over: boolean) =>
+                drawings!.printMoving(gl, programs!, { ...drawn, ...at }, given, over);
+              print(false);
+              printVehicles = () => print(true);
+            },
           }),
           font,
         });
         stillPending = fresh;
         streetTextPass(gl, programs, themeRes, theme, v, labelGrid);
+        // Names lie on the ground, under the wheels.
+        printVehicles?.();
         if (readyMs === null && drawableBuffers && !destroyed && !lost) {
           readyMs = performance.now() - createdAt;
           if (typeof performance.mark === 'function') performance.mark('atlas:ready');
@@ -4687,7 +4694,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const holdMap: HoldMap = {
     whoAt(point, reach) {
       const shown = shownFrame();
-      if (!shown || shown.labelsCover(point) || folkloreHit(folkloreQuads, point, dpr)) return;
+      if (!shown || nameHides(point, shown) || folkloreHit(folkloreQuads, point, dpr)) return;
       const [across, down] = shown.reach!;
       const { agent } = pointedAgent(point, { ...shown, reach: [across * reach, down * reach] });
       return agent && describeAgent(agent) ? agent : null;

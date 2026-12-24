@@ -71,6 +71,7 @@ const BEAM = {
   },
 } as const;
 
+/** What each character is in the light. */
 const HEAVIER = LETTERS.map((letter) =>
   LETTERS.indexOf((BEAM.heavier as Partial<Record<string, string>>)[letter] ?? letter),
 );
@@ -333,6 +334,12 @@ vec3 relit(vec3 color, float lit) {
   vec3 full = mix(day / peak, vec3(${BEAM.tint.map(float).join(', ')}), ${float(BEAM.tints)} * lit * lit * lit * (1.0 - own));
   return mix(color, full * pow(min(peak, 1.0), ${float(BEAM.lift)}), lit);
 }
+// What each character is in that light. Bare ground shows its grain; black is no ground: a gap, or kept
+// clear round someone.
+const int HEAVIER[${HEAVIER.length}] = ${ints(HEAVIER)};
+int heavier(int glyph, vec3 color, float lit) {
+  return lit > 0.5 && peakOf(color) > 0.0 ? (glyph & 128) | HEAVIER[glyph & 127] : glyph;
+}
 // A character's color in lightning: a pale blue, the brighter the brighter it is itself. The paper and
 // the names stay as they are, so the screen as a whole hardly brightens.
 vec3 flashed(vec3 color) {
@@ -367,7 +374,6 @@ vec3 stroked(vec3 picked, vec2 screen, vec2 middle) {
   vec3 tint = clamp(near / light / max(whole / mean, 0.05), 0.4, 2.5);
   return min(picked * tint * clamp(light / mean, 0.45, 1.6), vec3(1.0));
 }
-const int HEAVIER[${HEAVIER.length}] = ${ints(HEAVIER)};
 void main() {
   vec2 screen = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
   ivec2 at = ivec2(floor(screen + u_offset));
@@ -375,8 +381,7 @@ void main() {
   vec4 pick = texelFetch(u_picks, at / box, 0);
   int glyph = int(pick.a * 255.0 + 0.5);
   float lit = litAt(at / box);
-  // Bare ground shows its grain. Black is no ground: a gap, or kept clear round someone.
-  if (lit > 0.5 && peakOf(pick.rgb) > 0.0) glyph = (glyph & 128) | HEAVIER[glyph & 127];
+  glyph = heavier(glyph, pick.rgb, lit);
   pick.rgb = relit(pick.rgb, lit);
   // The drawings' characters (drawings.ts) are one color each; the ground's strokes each take the
   // color of what is under them, so a character carries more than one.

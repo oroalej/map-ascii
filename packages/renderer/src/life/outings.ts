@@ -335,7 +335,7 @@ export class Outings {
   }
   private groundAt(life: TileLife, at: Point, reach: number, street: boolean, side: number) {
     const { world } = this;
-    const taken = [...world.fixed(life), ...(street ? standing(life) : [])].filter(
+    const taken = [...world.fixed(life), ...(street ? standing(life, world) : [])].filter(
       (body) => dist(body, at) < reach + body.length,
     );
     const free = roomBeside(world, life, taken, side, street);
@@ -390,7 +390,7 @@ export class Outings {
   private straight(life: TileLife, a: Point, b: Point) {
     const { body } = OUTINGS.room;
     const strip = { ...segmentBody(a, b), width: body };
-    const taken = [...this.world.fixed(life), ...standing(life)];
+    const taken = [...this.world.fixed(life), ...standing(life, this.world)];
     if (taken.some((one) => !hits(a, one) && !hits(b, one) && bodiesOverlap(strip, one, 0)))
       return false;
     const steps = Math.ceil(2 * dist(a, b));
@@ -408,7 +408,7 @@ export class Outings {
     if ((trip.wait -= dt) > 0) return;
     const { to } = stops[0]!;
     if (who === 'crew' && !trip.comer) {
-      const taken = standing(life);
+      const taken = standing(life, this.world);
       const { body } = OUTINGS.room;
       const beside = (p: Point) =>
         !taken.some((one) => hits(p, one)) && this.world.open(life, p, body, true);
@@ -602,7 +602,7 @@ export class Outings {
     const { perMeter } = life;
     const bodies: Body[] = [];
     for (const m of life.movers) {
-      if (!m.vehicle || dist(m, person) > near * perMeter) continue;
+      if (!m.vehicle || dist(m, person) > near * perMeter || !this.world.out(life, m)) continue;
       const body = life.groundBodies(m)[0]!;
       const way = ((m.v ?? 0) / perMeter) * ahead;
       const [x, y] = [body.x + (body.hx * way) / 2, body.y + (body.hy * way) / 2];
@@ -661,9 +661,9 @@ function someone(
 }
 
 /** The vehicles that stand about in the street. */
-const standing = (life: TileLife): Body[] =>
+const standing = (life: TileLife, world: FootWorld): Body[] =>
   life.movers
-    .filter((m) => m.vehicle && (m.v ?? 0) < 0.3 * life.perMeter)
+    .filter((m) => m.vehicle && (m.v ?? 0) < 0.3 * life.perMeter && world.out(life, m))
     .flatMap((m) => life.groundBodies(m));
 
 const reached = (ground: FreeGround) => (p: Point) => ground.way(p) < Infinity;

@@ -174,6 +174,7 @@ export const SHOT_NAMES = [
   'batFlurry',
   'batScold',
   'truckBell',
+  'reverseBeep',
   'bagThud',
   'compactor',
   'jackhammer',

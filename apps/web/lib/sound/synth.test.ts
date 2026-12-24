@@ -455,6 +455,12 @@ describe('synthesize', () => {
       // Out, and a little slower back.
       expect(gaps[1]!).toBeGreaterThan(gaps[0]! + 0.05);
     }
+    // Whoever backs up beeps twice, on a note that is no bell's and no horn's.
+    for (const [name, take] of all(['reverseBeep'])) {
+      const pitch = pitchOfEnergy(sound(name, take));
+      expect(pitch, `take ${take}`).toBeGreaterThan(900);
+      expect(pitch, `take ${take}`).toBeLessThan(1250);
+    }
     const register = pitchOfEnergy(sound('truckBell'));
     expect(register).toBeLessThan(0.6 * pitchOfEnergy(sound('crossingBell')));
     expect(register).toBeLessThan(0.4 * pitchOfEnergy(sound('vendorBell')));

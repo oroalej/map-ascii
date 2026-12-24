@@ -8,6 +8,7 @@ const LAUNCH_SALT = 9241.537;
 const BRAKE_SALT = 4507.619;
 const REACTION_SALT = 6833.417;
 const DRIFT_SALT = 1949.337;
+const EAGER_SALT = 7411.283;
 const PERIOD_SALT = 8269.451;
 const PHASE_SALT = 3089.683;
 const UNIT = [0, 1] as const;
@@ -37,6 +38,9 @@ export const moveOffRoom = (m: Mover): number => share(m, DRIVER.moveOff, REACTI
 export const greenReaction = (m: Mover): number => share(m, DRIVER.green, REACTION_SALT);
 /** Share of the craft's comfortable braking this driver uses. */
 export const brakeShare = (m: Mover): number => share(m, DRIVER.brake, BRAKE_SALT);
+
+/** How long this driver puts up with someone slower ahead, as a share of what is usual. */
+export const eagerness = (m: Mover): number => share(m, DRIVER.eager, EAGER_SALT);
 
 /** Share of the craft's acceleration this driver uses once moving. */
 export const accelShare = (m: Mover): number =>
