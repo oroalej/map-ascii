@@ -49,6 +49,8 @@ const DOORS = {
   over: { most: 14, apart: 45 },
   /** Few get up for it at night, min. */
   late: { from: 23 * 60, to: 5 * 60, most: 2 },
+  /** How far they stay from a pole whose line is down, and from the middle of the street along its wire, m. */
+  off: 6,
   /** The narrowest wall with a door in it, m. */
   wall: 1,
   /** From where to where they walk, m from the wall, and how fast, m/s. */
@@ -169,7 +171,7 @@ export function neighborsOf(
   tiles: readonly Pick<LifeTile, 'tile' | 'life'>[],
   minutes: number,
 ): Neighbor[] {
-  const { from } = localMetricProjection(lamp);
+  const { to, from } = localMetricProjection(lamp);
   // All of it in meters east and south of the lamp.
   const lngLat = ({ x, y }: TilePoint) => from([x, -y]);
   const solid: { outline: TilePoint[][]; bounds: readonly number[] }[] = [];
@@ -190,8 +192,11 @@ export function neighborsOf(
       if (!water && !seating && homely(outline[0]!, 1)) homes.push(outline[0]!);
     }
   }
+  const [east, north] = fault ? to(fault.at) : [0, 0];
+  const live = fault ? [[0, 0] as const, ...(fault.wire?.way ?? [])] : [];
   const clear = (spot: TilePoint) =>
     orderAt(block, lngLat(spot)) > 0 &&
+    live.every(([x, y]) => Math.hypot(spot.x - east - x, spot.y + north - y) > DOORS.off) &&
     !solid.some(
       ({ outline, bounds: [west, north, east, south] }) =>
         spot.x >= west! &&
