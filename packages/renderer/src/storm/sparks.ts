@@ -44,8 +44,8 @@ export const ARCS = {
   shares: { run: 0.24, shower: 0.2 },
   /** Of those so many are at the pole alone, and so many more at the wire's end too; the others are only there. So many strike twice. */
   strikes: { pole: 0.4, both: 0.75, twice: 0.7 },
-  /** And so many of those at the wire's end throw it to its other side, and strike once. */
-  jerks: 0.45,
+  /** And so many of those only there throw it to its other side, and strike once. */
+  jerks: 0.9,
   /** How long the light is on, off and on again, ms, of two strikes, and how long it is on of any other. */
   lit: {
     two: [
@@ -131,7 +131,7 @@ export function burstOf(
   const loose = !!wire && (striking ? where >= strikes.pole : kind === 'run');
   // Where the wire is struck it may jerk to its other side.
   const was = last?.sway ?? 0;
-  const jerk = striking && loose && dice(63) < jerks;
+  const jerk = striking && loose && where >= strikes.both && dice(63) < jerks;
   const sway = jerk ? WIRE.jerk * (was > 0 ? -1 : 1) * (0.5 + 0.5 * dice(64)) : was;
   const at: LngLat[] = !loose || (striking && where < strikes.both) ? [pole] : [];
   if (loose) {
