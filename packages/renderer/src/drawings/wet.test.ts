@@ -25,7 +25,7 @@ const calls = {
   bufferData: vi.fn(),
 };
 /** Any other call does nothing, and any constant is its own name. */
-const gl = new Proxy(calls as object, {
+const gl = new Proxy(calls, {
   get: (_, name: string) =>
     name in calls ? calls[name as keyof typeof calls] : /^[A-Z]/.test(name) ? name : () => ({}),
 }) as unknown as GL;
