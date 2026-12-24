@@ -20,13 +20,17 @@ import {
   type FlywayConfig,
   type ParkingSlot,
 } from '@atlas/shared';
-import type {
-  PeddlerConfig,
-  PeddlerProp,
-  PeddlerServing,
-  RuntimeStreetWorks,
-  RuntimeWaving,
+import {
+  traitOf,
+  type PeddlerConfig,
+  type PeddlerProp,
+  type PeddlerServing,
+  type RuntimeRoutes,
+  type RuntimeStreetWorks,
+  type RuntimeWaving,
+  type Trait,
 } from '@atlas/shared';
+import { RouteCalls } from './route-calls';
 import { Buyers, type Buying } from './buyers';
 import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
@@ -965,6 +969,10 @@ export type Stall = {
  * `activityLevels`, by place). A farm worker walks the field's rows (`rx`, `ry`, turning at each
  * end: `sign`), leading a carabao in `carabao`'s paint.
  */
+type TileEmojiOptions = Omit<EmojiObserverOptions, 'bound'> & {
+  routes?: () => RouteCalls | undefined;
+};
+
 export type Gatherer = {
   crossingWait?: CrossingWaitState;
   seasonal?: 'visitors' | 'congregations';
@@ -1301,6 +1309,8 @@ export class TileLife {
         eligible: true,
         speaking: false,
         poke: true,
+        // Not a varied one: what a dog shows next waits for just this long (STARTLE.bubble).
+        duration: EMOJI.duration,
         expires: clock + 5,
       },
       clock,
@@ -2075,7 +2085,7 @@ export class TileLife {
     deferred = false,
     momentOptions?: MomentOptions,
     private readonly forageMode: ForageMode = 'standalone',
-    emojiOptions?: EmojiObserverOptions,
+    emojiOptions?: TileEmojiOptions,
   ) {
     this.perMeter = 1 / metersPerUnit(tile);
     this.rng = random(seed);
@@ -2101,7 +2111,20 @@ export class TileLife {
     this.curvable = new Uint8Array(lines);
     this.momentHost = new MomentHost(this, seed, momentOptions);
     this.overtaking = new Overtaking(this.perMeter);
-    this.emoji = new EmojiObserver(seed, this.perMeter, emojiOptions);
+    this.emoji = new EmojiObserver(seed, this.perMeter, {
+      ...emojiOptions,
+      bound: (m) =>
+        m.vehicle &&
+        emojiOptions?.routes?.()?.bound(
+          m,
+          m.vehicle,
+          tileToLngLat(tile, m),
+          tileToLngLat(tile, {
+            x: m.x + m.hx * this.perMeter,
+            y: m.y + m.hy * this.perMeter,
+          }),
+        ),
+    });
     if (!deferred) complete(this.prepare());
   }
 
@@ -10655,6 +10678,8 @@ export type VisibleAgent = {
   };
   /** What someone who bought from a vendor has in their hand. */
   holds?: PeddlerServing;
+  /** Somebody by themselves: what they are like. */
+  trait?: Trait;
   /** Where the ice cream lies that they dropped. */
   dropped?: [number, number];
   /** People with a bag of garbage for the truck. */
@@ -12531,7 +12556,7 @@ export class LifeWorld {
       true,
       this.momentOptions,
       'world',
-      { memory: this.emojiMemory, enabled: this.emojiObserver },
+      this.emojiOptions,
     ).prepare();
     if (this.emergencyRouter) life.emergencyRouter = this.emergencyRouter;
     if (this.profiler) {
@@ -12721,6 +12746,18 @@ export class LifeWorld {
   private lastRain = 0;
   private river = 0;
   readonly emojiMemory = new EmojiMemory();
+  private routeCalls?: RouteCalls;
+  /** Where the city's jeepneys and buses go, for their drivers to call out. */
+  setRoutes(routes: RuntimeRoutes | undefined) {
+    this.routeCalls = routes && new RouteCalls(routes);
+  }
+  private get emojiOptions(): TileEmojiOptions {
+    return {
+      memory: this.emojiMemory,
+      enabled: this.emojiObserver,
+      routes: () => this.routeCalls,
+    };
+  }
   private emojiView?: LifeEnv['emojiView'];
   setEmojiView(view: Parameters<LifeWorld['visible']>) {
     this.emojiView = {
@@ -12904,7 +12941,7 @@ export class LifeWorld {
               false,
               this.momentOptions,
               'world',
-              { memory: this.emojiMemory, enabled: this.emojiObserver },
+              this.emojiOptions,
             );
           this.retired.delete(key);
           if (this.emergencyRouter) fresh.emergencyRouter = this.emergencyRouter;
@@ -16170,6 +16207,11 @@ export class LifeWorld {
           (!agent.parked && agent.vehicle !== 'carabao' && agent.vehicle !== 'hand-tractor'))
       )
         agent.emoji = cue;
+      const { people } = agent;
+      if (people?.length === 1 && 'rank' in owner && !agent.aboard && !agent.vehicle) {
+        const trait = traitOf(owner.rank as number);
+        if (trait) agent.trait = trait;
+      }
       return present(owner, agent);
     };
     let birdCues: Map<VisibleAgent, Flock> | undefined;

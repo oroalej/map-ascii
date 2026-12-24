@@ -1,5 +1,15 @@
 import { fileURLToPath } from 'node:url';
 import * as fs from 'node:fs/promises';
+import {
+  EMOJI_MOODS,
+  EMOJI_SUBJECTS,
+  TRAITS,
+  VEHICLE_TYPES,
+  type EmojiMood,
+  type EmojiSubject,
+  type VehicleType,
+} from '@atlas/shared';
+import { DialogueConditions, GreetingPeriod } from '@atlas/shared/schemas';
 import { describe, expect, it, vi } from 'vitest';
 import { contentRoot, loadCityPacks } from './validate';
 
@@ -206,91 +216,6 @@ describe('loadCityPacks', () => {
     const { packs, errors } = await loadCityPacks(contentRoot);
     expect(errors).toEqual([]);
     expect(packs.length).toBeGreaterThan(0);
-    const speech = packs.find((pack) => pack.city.slug === 'naga')?.dialogue;
-    expect(speech?.native.code).toBe('bcl');
-    expect(speech?.translations.map((entry) => entry.code)).toEqual(['en', 'fil']);
-    expect(
-      speech!.exchanges.filter((e) => ['transit-call', 'procession-cheer'].includes(e.profile!)),
-    ).toEqual([]);
-    const legacy = speech!.exchanges.filter((e) => e.profile !== 'peddler-call');
-    const peddlers = speech!.exchanges.filter((e) => e.profile === 'peddler-call');
-    expect(legacy).toHaveLength(118);
-    expect(legacy.filter((e) => e.delivery === 'utterance')).toHaveLength(56);
-    expect(legacy.filter((e) => e.delivery === 'exchange')).toHaveLength(62);
-    expect(peddlers).toHaveLength(21);
-    expect(speech!.exchanges.length).toBeLessThanOrEqual(160);
-    expect(peddlers.filter((e) => !e.conditions?.weather && !e.conditions?.event)).toHaveLength(14);
-    expect(peddlers.filter((e) => e.conditions?.weather)).toHaveLength(4);
-    expect(peddlers.filter((e) => e.conditions?.event === 'hover')).toHaveLength(2);
-    expect(peddlers.filter((e) => e.conditions?.event === 'leaving')).toHaveLength(1);
-    for (const goods of [
-      'taho',
-      'balut',
-      'sorbetes',
-      'bote-dyaryo',
-      'fishball',
-      'kakanin',
-      'takatak',
-    ])
-      expect(
-        peddlers.filter(
-          (e) =>
-            e.conditions?.goods?.includes(goods) && !e.conditions?.weather && !e.conditions?.event,
-        ),
-      ).toHaveLength(2);
-    expect(legacy.filter((e) => e.conditions?.occasions)).toHaveLength(6);
-    // One line for each moment of the street works that has any.
-    const works = legacy.flatMap((e) => e.conditions?.works ?? []);
-    expect(works).toHaveLength(8);
-    expect(new Set(works).size).toBe(8);
-    expect(speech!.exchanges).toHaveLength(139);
-    expect(
-      legacy
-        .filter((e) => ['heat', 'clearing'].includes(e.conditions?.weather ?? ''))
-        .map((e) => [e.id, e.conditions?.weather, e.delivery]),
-    ).toEqual([
-      ['weather-heat-rest', 'heat', 'exchange'],
-      ['weather-heat-here', 'heat', 'utterance'],
-      ['weather-clearing-leave', 'clearing', 'exchange'],
-      ['weather-clearing-linger', 'clearing', 'utterance'],
-    ]);
-    const counts: Record<string, number> = {};
-    const scripts = new Set<string>();
-    for (const e of speech!.exchanges) {
-      if (e.profile !== 'peddler-call' && e.kind !== 'cheer')
-        counts[e.profile!] = (counts[e.profile!] ?? 0) + 1;
-      const script = e.lines
-        .map((line) =>
-          line
-            .bcl!.normalize('NFKC')
-            .toLowerCase()
-            .replace(/[^\p{L}\p{N}]+/gu, ' '),
-        )
-        .join('|');
-      expect(scripts.has(script), e.id).toBe(false);
-      scripts.add(script);
-      expect(e.speakers).toHaveLength(e.lines.length);
-      expect(e.lines.length === 1).toBe(e.delivery === 'utterance');
-      for (const line of e.lines)
-        for (const code of ['bcl', 'en', 'fil']) expect(line[code], e.id).toMatch(/\p{L}/u);
-    }
-    expect(counts).toEqual({
-      greeting: 12,
-      reunion: 6,
-      farewell: 6,
-      directions: 6,
-      courtesy: 6,
-      weather: 12,
-      food: 8,
-      school: 6,
-      'daily-plans': 6,
-      'vendor-order': 8,
-      'vendor-thanks': 4,
-      transit: 8,
-      companion: 6,
-      play: 6,
-      'place-reaction': 4,
-    });
   });
 
   it('reports every error with its file path', async () => {
@@ -343,5 +268,181 @@ describe('loadCityPacks', () => {
     expect(errors).toEqual([{ file: 'cities/no-config/city.json', message: 'missing' }]);
     const missing = await loadCityPacks(badRoot, { only: 'atlantis' });
     expect(missing.errors).toEqual([{ file: 'cities/atlantis', message: 'no such city pack' }]);
+  });
+});
+
+describe('what the people of Naga say', async () => {
+  const { packs } = await loadCityPacks(contentRoot);
+  const naga = packs.find((pack) => pack.city.slug === 'naga')!;
+  const { native, translations, exchanges } = naga.dialogue!;
+  const codes = [native, ...translations].map((language) => language.code);
+  const words = naga.moodWords?.words ?? [];
+  type Exchange = (typeof exchanges)[number];
+  /** The words alone, without case or punctuation. */
+  const plain = (text: string) =>
+    text
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  const turns = (e: Exchange) => e.lines.map((line, i) => [line, ...(e.also?.[i] ?? [])]);
+  /** How many ways these conversations open: what someone walking by hears first. */
+  const openings = (of: (e: Exchange) => boolean) =>
+    new Set(
+      exchanges
+        .filter(of)
+        .flatMap((e) => turns(e)[0]!)
+        .map((line) => plain(line.bcl!)),
+    ).size;
+
+  it('is in Bikol, with every wording in every language', () => {
+    expect(codes).toEqual(['bcl', 'en', 'fil']);
+    for (const e of exchanges)
+      for (const line of turns(e).flat())
+        for (const code of codes) expect(line[code], e.id).toMatch(/\p{L}/u);
+  });
+  it('has no two alike, in the city or among the wordings of a turn', () => {
+    const scripts = new Set<string>();
+    for (const e of exchanges) {
+      const script = e.lines.map((line) => plain(line.bcl!)).join('|');
+      expect(scripts.has(script), e.id).toBe(false);
+      scripts.add(script);
+      for (const wordings of turns(e)) {
+        // "Uy!" and "Uy..." are two ways to say it.
+        const texts = wordings.map((line) => line.bcl!.toLowerCase());
+        expect(new Set(texts).size, `${e.id}: ${texts.join(' / ')}`).toBe(texts.length);
+      }
+      expect(e.speakers).toHaveLength(e.lines.length);
+      expect(e.lines.length === 1).toBe(e.delivery === 'utterance');
+    }
+  });
+  it('has enough to say on every occasion that it is slow to come round again', () => {
+    for (const profile of [
+      'reunion',
+      'farewell',
+      'directions',
+      'courtesy',
+      'food',
+      'school',
+      'daily-plans',
+      'vendor-order',
+      'vendor-thanks',
+      'transit',
+      'companion',
+      'play',
+      'place-reaction',
+      'noticed',
+      'chat',
+      'times',
+      'character',
+    ])
+      expect(
+        openings((e) => e.profile === profile),
+        profile,
+      ).toBeGreaterThanOrEqual(20);
+    for (const period of GreetingPeriod.options)
+      expect(
+        openings((e) => e.profile === 'greeting' && e.period === period),
+        period,
+      ).toBeGreaterThanOrEqual(20);
+    for (const weather of DialogueConditions.shape.weather.unwrap().options)
+      expect(
+        openings((e) => e.profile === 'weather' && e.conditions?.weather === weather),
+        weather,
+      ).toBeGreaterThanOrEqual(4);
+  });
+  it('gives every peddler calls of their own, and none that sells to the one who buys', () => {
+    const calls = exchanges.filter((e) => e.profile === 'peddler-call');
+    const goods = naga.city.life!.peddlers!.map((peddler) => peddler.id);
+    for (const one of goods)
+      expect(
+        openings(
+          ({ profile, conditions: when }) =>
+            profile === 'peddler-call' &&
+            !!when?.goods?.includes(one) &&
+            !when.weather &&
+            !when.event,
+        ),
+        one,
+      ).toBeGreaterThanOrEqual(3);
+    for (const { id, conditions } of calls) {
+      for (const one of conditions?.goods ?? []) expect(goods, id).toContain(one);
+      // The bottle and newspaper collector buys, so shares no line with those who sell.
+      if (conditions?.goods?.includes('bote-dyaryo'))
+        expect(conditions.goods, id).toEqual(['bote-dyaryo']);
+    }
+    // A line for no goods in particular is also the collector's.
+    for (const e of calls.filter((call) => !call.conditions?.goods))
+      for (const line of turns(e).flat()) expect(line.bcl, e.id).not.toMatch(/\b(bili|bakal)/i);
+  });
+
+  const wordsFor = (
+    mood: EmojiMood,
+    subject: EmojiSubject,
+    who: { figure?: 'adult' | 'child'; ride?: VehicleType } = {},
+  ) =>
+    words
+      .filter(
+        (set) =>
+          !set.to &&
+          !set.traits &&
+          !set.bound &&
+          set.moods.includes(mood) &&
+          set.subjects.includes(subject) &&
+          (!set.figure || set.figure === who.figure) &&
+          (!set.rides || (!!who.ride && set.rides.includes(who.ride))),
+      )
+      .flatMap((set) => set.lines);
+  it('puts a mood into words in more than one way, whoever has it', () => {
+    expect(words.length).toBeGreaterThan(0);
+    const people = [{ figure: 'adult' }, { figure: 'child' }] as const;
+    const rides = VEHICLE_TYPES.map((ride) => ({ ride }));
+    for (const subject of EMOJI_SUBJECTS)
+      for (const who of subject === 'person' ? people : subject === 'driver' ? rides : [{}])
+        for (const mood of EMOJI_MOODS) {
+          const lines = wordsFor(mood, subject, who).map((line) => line.bcl!.toLowerCase());
+          const name = `${subject} ${JSON.stringify(who)} ${mood}: ${lines.join(' / ')}`;
+          expect(new Set(lines).size, name).toBe(lines.length);
+          if (lines.length) expect(lines.length, name).toBeGreaterThanOrEqual(3);
+        }
+  });
+  it('has words for whoever is clicked, and for every horn and every ride that calls', () => {
+    for (const mood of ['wave', 'sideeye', 'angry', 'furious'] as const)
+      expect(wordsFor(mood, 'person', { figure: 'adult' }), mood).not.toEqual([]);
+    for (const ride of VEHICLE_TYPES)
+      for (const mood of ['honk', 'impatient', 'angry', 'furious'] as const)
+        expect(wordsFor(mood, 'driver', { ride }), `${ride} ${mood}`).not.toEqual([]);
+    for (const ride of ['jeepney', 'tricycle', 'bus'] as const)
+      expect(wordsFor('calling', 'driver', { ride }), ride).not.toEqual([]);
+    for (const subject of ['dog', 'cat'] as const)
+      for (const mood of ['happy', 'love', 'scared', 'angry'] as const)
+        expect(wordsFor(mood, subject), `${subject} ${mood}`).not.toEqual([]);
+    expect(wordsFor('scared', 'bird')).not.toEqual([]);
+  });
+  it('has calls for every end of a route, by whatever goes there, and none for anywhere else', () => {
+    const { ends, lines } = naga.city.life!.routes!;
+    const called = words.filter((set) => set.bound);
+    for (const { ends: both, modes } of lines)
+      for (const end of both)
+        for (const mode of modes) {
+          const calls = called.filter((set) => set.bound === end && set.rides?.includes(mode));
+          expect(calls.flatMap((set) => set.lines).length, `${mode} ${end}`).toBeGreaterThan(2);
+        }
+    const known = new Set(ends.map((end) => end.id));
+    for (const { bound } of called) expect(known).toContain(bound);
+  });
+  it('has something for everybody to say, for every kind of character and in every place', () => {
+    for (const trait of TRAITS) {
+      expect(
+        openings((e) => e.conditions?.trait === trait && e.lines.length === 1),
+      ).toBeGreaterThan(5);
+      expect(words.some((set) => set.traits?.includes(trait))).toBe(true);
+    }
+    for (const anchor of ['market', 'worship', 'school', 'river'] as const)
+      for (const kind of ['look', 'talk'] as const)
+        expect(
+          openings((e) => e.kind === kind && e.conditions?.anchor === anchor),
+          `${kind} ${anchor}`,
+        ).toBeGreaterThan(3);
   });
 });

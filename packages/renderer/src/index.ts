@@ -13,7 +13,6 @@ import {
   shopOpen,
   resolveSeason,
   eventOccurrence,
-  dialogueChoices,
   CROP_STAGES,
   cropDate,
   cropStageAt,
@@ -34,7 +33,6 @@ import type {
   CameraState,
   RuntimeCityLife,
   ClimateConfig,
-  DialogueCatalog,
   RuntimeDialogueCatalog,
   ProcessionRoute,
   TrafficMix,
@@ -261,7 +259,7 @@ import type { Glide } from './life/glide';
 import { LifePause, LivePauseOffset } from './life/pause';
 import { SpeechController, type SpeechInView } from './life/speech';
 import type { EmojiCue } from './life/emoji';
-import { EmojiController, type EmojiInView } from './life/emoji-view';
+import { EmojiController, moodOf, type EmojiInView } from './life/emoji-view';
 import type * as TouchModule from './touch';
 import type { CarriedLook } from './carry';
 import type { Aim, Flashlight } from './touch/flashlight';
@@ -405,7 +403,7 @@ export type AtlasOptions = {
   /** Per-item hover pause; 'all' restores the previous global inspection path. */
   lifeHoverPause?: 'item' | 'all';
   /** Optional curated city-pack speech. Display preferences do not affect simulation. */
-  dialogue?: DialogueCatalog | RuntimeDialogueCatalog;
+  dialogue?: RuntimeDialogueCatalog;
   speech?: boolean;
   emoji?: boolean;
   /** Whether the mouse carries a light after dark (default on). */
@@ -1601,7 +1599,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     };
   };
   const moments = {
-    dialogue: options.dialogue && dialogueChoices(options.dialogue),
+    dialogue: options.dialogue?.choices,
     periods: options.dialogue?.periods,
   };
   const { crops } = options.climate ?? {};
@@ -2281,7 +2279,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       for (const { id, at, age, bubble } of touching)
         if (bubble && age >= bubble.from && age < bubble.to)
           add({ id: `touch/${id}`, subject: 'person', mood: bubble.mood }, at, bubble.up);
-      if (along) add(along.emoji!, [along.lng, along.lat]);
+      if (along) add(moodOf(along, along.emoji!), [along.lng, along.lat]);
     }
     const same = (a: EmojiInView, b: EmojiInView | undefined) =>
       a.id === b?.id && a.mood === b.mood && a.point.join() === b.point.join();

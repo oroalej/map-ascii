@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 139 entries: 104 short, fictional ordinary scenes in 15 categories (42 one-speaker utterances and 62 exchanges), six sourced event cheer utterances, 21 peddler calls and eight lines for the street works. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 658 entries: 538 short, fictional ordinary scenes in 18 categories (264 one-speaker utterances and 274 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances and 8 lines for the street works. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -91,20 +91,63 @@ The 104 legacy scenes remain intact. Added 21 original one-speaker peddler utter
 | peddler-takatak-2 | Kendi, suki! Kendi! | takatak |
 | peddler-heat-sorbetes | Sorbetes! Malipot! | sorbetes |
 | peddler-rain-balut | Balut, mainit pa sa uran! | balut |
-| peddler-clearing | Tapos na an uran. Bili na! | selling trades only |
-| peddler-heat-tired | Hay, kainit! Bili na, suki! | selling trades only |
-| peddler-hover-1 | Bili na, suki! | selling trades only |
+| peddler-clearing | Tapos na an uran. Bakal na! | selling trades only |
+| peddler-heat-tired | Hay, kainit! Bakal na, suki! | selling trades only |
+| peddler-hover-1 | Bakal na kamo, suki! | selling trades only |
 | peddler-hover-2 | Madya digdi, suki! | all goods |
 | peddler-leaving | Puli na ako. | all goods |
 
+## More to say (2026-12-24)
+
+The owner asked for bubbles that are "more dynamic, natural, and random", with more variants "so it will not look like repeating". The catalog went from 131 to 420 entries, and existing scenes got other wordings (`also`), which makes 1388 lines in all. A new file, [mood-words.json](mood-words.json), holds 785 short words and sounds that go with the emoji.
+
+- All of it is original and fictional. It was written against the notes above and then checked in a second pass for Central Bikol as spoken in Naga, for the owner's corrections, for the English and Tagalog, and for tone. Doubtful words were replaced instead of kept.
+- Each wording of a turn has to fit every wording of the turns around it, because they are combined at random.
+- Everyday English and Spanish loans are intentional, as people mix them in the street. Tagalog ones are not: see the next section.
+- **No native speaker has reviewed any of it.** That review is still open, and is now larger.
+
+## Tagalog words taken out (2026-12-24)
+
+The owner saw "Sobra na ining traffic!" and asked for a recheck: "Some of them are tagalog unless the translation is just the same." So a Bikol line has no Tagalog word when Bikol has its own, even where the Tagalog one is heard in Naga. All 2173 lines were read again word by word, and 204 changed. `src/bikol-words.test.ts` keeps the common ones out.
+
+| Tagalog | Now | Note |
+| --- | --- | --- |
+| muna | nguna | "Halat nguna!" |
+| sobra, sobrang | labi, abaanang | "Labi na ining traffic!", "Abaanang init!"; "ekstra" for a spare thing |
+| masyado, talaga | gayo, nanggad | "Totoo?" as a question |
+| una, mauna | enot, maenot | |
+| sakay, pagsakay, sasakyan | lunad, paglunad, lunadan | |
+| bili | bakal | |
+| po | tabi, or nothing | |
+| pag, pagkatapos, paano | kun, dangan, pano | |
+| mamaya | atyan | "sa urhi" is later on, not today |
+| tao, itlog, sili, almusal | tawo, sugok, lada, pamahaw | |
+| harang, kasya, gulong | ulang, igo, goma | |
+| biro, multo, mabait, litrato | suba, kalag, maboot, ritrato | |
+| ayos, astig, sulit | kagayon, marhay, dai nasayang | |
+| ba, aba, naku, sa wakas | daw or man, uy, Dios ko, hay salamat | |
+
+- Words that both languages have stay: salamat, kumusta, tubig, gutom, init, tapos, naman (again), kaya, sige, gusto, sayang, tama, ingat and others. Most were looked up in Mintz's dictionary; the rest are the checkers' own knowledge.
+- Least certain, and first to ask a Naga speaker about: "lunadan" for a ride one waits for, "labi" for too much change, "suba" for a joke, "nanggad" in "Ika nanggad!", "kalag" for a ghost, "silyab" for a twinkle, and "tabi" everywhere that people may say "po".
+
+## Longer talks, answers, times, routes and characters (2026-12-24)
+
+The owner chose six improvements: longer talks, people who answer each other, lines that know the time, jeepneys that call their route, personalities, and more places to talk about. 230 entries were added (64 talks of four to six lines, 66 lines for an hour, weekday, month or season, 52 about markets, churches, schools and the river, 48 for one kind of character) and 66 sets of short words (31 answers to a mood, 18 for a character, 17 for the ends of a route). The place names that every jeepney and bus could call before are now only called on their own route.
+
+- All of it is original and fictional, and was checked by a second reader against the rules above. That reader changed 74 lines and could look up about half of the doubtful words in Mintz's dictionary.
+- The lines about Ina, prayers and the graves are the first to show to a Naga speaker: "pamibi" and "bantayan mo tabi" are not confirmed.
+- Also not confirmed: "uring" (charcoal), "maasgad" (salty), "natok" (coconut milk), "gamgam" (bird), "orog na" (especially), "tig-init" (hot season), "inulakitan" (caught it from you), "tukdoan" (teach), "ipapabakal" (will sell), "tinubigan" (watered).
+- "Daa" is what others say, "daw" is only for wondering or for asking gently.
+- The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.
+
 ## Street works and trains (2026-12-24)
 
-Eight one-speaker lines, one for each moment that has any (`conditions.works`): total 139 of 160, 21 slots remain. All are original compositions from attested words, not quotations, and **no native speaker has checked them**. The dictionary entries (Mintz, 1971) were read on their own Manifold pages, which each line links to.
+Eight one-speaker lines, one for each moment that has any (`conditions.works`), each with three to five other wordings (`also`). All are original compositions from attested words, not quotations, and **no native speaker has checked them**. The dictionary entries (Mintz, 1971) were read on their own Manifold pages, which each line links to.
 
 | ID | Bikol | Said by |
 | --- | --- | --- |
 | works-truck-here | Yaon na an trak! | a neighbor who hurries out with a bag |
-| works-bag-taken | Dios mabalos! | the collector who takes it |
+| works-bag-taken | Dios mabalos tabi! | the collector who takes it |
 | works-flag-stop | Halat nguna tabi! | a flagger whose sign turns to stop |
 | works-flag-go | Sige tabi, dagos na! | a flagger whose sign turns to go |
 | works-nearly-done | Kadikit na sana! | a road crew while the roller runs |
@@ -115,4 +158,5 @@ Eight one-speaker lines, one for each moment that has any (`conditions.works`): 
 - `trak` is only in a travel phrasebook; the 1971 dictionary has the English word. No text from Naga about its garbage trucks was found.
 - The owner wants no Tagalog word in a Bikol line when Bikol has its own, even one that is heard in Naga. So it is `nguna` and not `muna` (the dictionary has HALÁT MÚ'NA for "wait a minute", and NGU'NÁ as the same as MÚ'NA), and `tabi` or nothing, not `po`. `Halat` keeps to the owner's Halaton spelling family.
 - `Kadikit na sana` is the least certain: DIKÍT (little) and SANÁ (only) are attested, and `kadikit pa sana` is in the catalog already, but whether a crew would say it of its work is a guess. The English says "Just a little left!", not "Almost done!".
+- The other wordings use words that are in the catalog already, but for `basura` and `paghalat` ("Salamat sa paghalat!", from `halat`). What is shouted across the street ends in `!!`, which shows larger.
 - Left out for want of a source: "Bye-bye!" (`Babay` was found in Tagalog and Cebuano texts only, and `Paaram` is a formal farewell), so those who wave say take care, and children only wave. "Careful!" would have been the same verb once more. For these there are emoji.
