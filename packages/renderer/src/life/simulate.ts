@@ -6178,16 +6178,18 @@ export class TileLife {
           m.line === previous.line &&
           m.dir === previous.dir &&
           m.dir * (previous.stop - this.along[m.from]! - m.dir * m.d) > 0;
-        if ((r.inside || !candidate) && !sameApproach && past > j.radius + length / 2) {
+        if (
+          !sameApproach &&
+          (((r.inside || !candidate) && past > j.radius + length / 2) ||
+            // The exit bends off right behind the box, or it left by another arm than expected.
+            (r.inside && this.farFrom(m, previous)))
+        ) {
           table.release(m, previous.key);
           continue;
         }
         if (r.carried && !r.inside && candidate) {
           r.carried = false;
-          this.submitJunction(
-            candidate,
-            candidate.ahead < -JUNCTION.insideToleranceM * pm && candidate.line === m.line,
-          );
+          this.submitJunction(candidate, this.inJunction(candidate, r.since !== undefined));
         } else if (r.carried) {
           const availableRoom = traffic.room(m, previous, this);
           this.junctionRoom = availableRoom;
@@ -6205,22 +6207,61 @@ export class TileLife {
           previous.boxAhead = previous.ahead;
           this.submitJunction(previous, true);
         } else if (candidate)
-          this.submitJunction(
-            candidate,
-            candidate.ahead < -JUNCTION.insideToleranceM * pm && candidate.line === m.line,
-          );
+          this.submitJunction(candidate, this.inJunction(candidate, r.since !== undefined));
         else table.release(m, previous.key); // A committed route was abandoned, not rear-cleared.
         if (candidate) movements.splice(movements.indexOf(candidate), 1);
       }
       for (const movement of movements)
-        this.submitJunction(
-          movement,
-          movement.ahead < -JUNCTION.insideToleranceM * pm && movement.line === m.line,
-        );
+        this.submitJunction(movement, this.inJunction(movement, false));
       if (requests.length > 1) requests.sort(compareJunctionRequests);
       for (let i = 0; i < requests.length; i++)
         requests[i]!.precedingKey = requests[i - 1]?.movement.key;
     }
+  }
+
+  /**
+   * Whether this step's vehicle is in a junction's box: past its stop on a grant, or with its nose
+   * in it. One that was put or turned round between the stop and the box still has to wait there.
+   */
+  private inJunction(movement: Movement, granted: boolean): boolean {
+    const m = this.junctionMover,
+      past = -JUNCTION.insideToleranceM * this.perMeter;
+    return (
+      movement.line === m.line &&
+      movement.ahead < past &&
+      (granted || this.boxRoom(m, movement) < past)
+    );
+  }
+  /** Whether a vehicle is clear of a junction it was in, whichever way it went. */
+  private farFrom(m: Mover, { junction: j, entry, inHx, inHy }: Movement): boolean {
+    const reach = Math.SQRT2 * j.radius + (VEHICLES[m.vehicle!].length * this.perMeter) / 2;
+    // One from another tile may still be on its way from the stop to the box.
+    if (
+      m.hx * inHx + m.hy * inHy > 0 &&
+      (m.x - (entry?.x ?? j.x)) * inHx + (m.y - (entry?.y ?? j.y)) * inHy < 0
+    )
+      return false;
+    let x0 = j.x,
+      x1 = j.x,
+      y0 = j.y,
+      y1 = j.y;
+    for (const { x = j.x, y = j.y } of j.arms) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+    return m.x < x0 - reach || m.x > x1 + reach || m.y < y0 - reach || m.y > y1 + reach;
+  }
+  /** From a vehicle's nose to the box of a junction on its own line, or to its painted stop. */
+  private boxRoom(m: Mover, { ahead, entry, stop, junction }: Movement): number {
+    if (entry?.stopAlong !== undefined) return ahead;
+    return (
+      m.dir * (stop - this.along[m.from]!) -
+      m.d -
+      junction.radius -
+      (VEHICLES[m.vehicle!].length * this.perMeter) / 2
+    );
   }
 
   private junctionAllowed(movement: Movement, availableRoom?: number): boolean {
@@ -7200,8 +7241,13 @@ export class TileLife {
       movement.ahead >= -JUNCTION.insideToleranceM * pm
         ? movement.ahead
         : (movement.boxAhead ?? movement.ahead);
-    if (ahead < -JUNCTION.insideToleranceM * pm) return;
     const m = this.movers[index]!;
+    if (ahead < -JUNCTION.insideToleranceM * pm) {
+      // Past its stop, but not in the box yet.
+      if (movement.line === m.line && this.boxRoom(m, movement) >= -JUNCTION.insideToleranceM * pm)
+        this.speeds[index] = this.caps[index] = 0;
+      return;
+    }
     this.speeds[index] = Math.min(this.speeds[index]!, this.stopTarget(m, ahead));
     this.caps[index] = Math.min(this.caps[index]!, Math.max(0, ahead) / dt);
   }
