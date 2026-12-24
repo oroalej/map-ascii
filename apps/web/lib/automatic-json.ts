@@ -1,5 +1,5 @@
 /** Automatic network policy shared by loader scheduling and the export budget. */
-export type AutomaticJson = 'landmarks' | 'subdivisions' | 'processions' | 'emergency';
+export type AutomaticJson = 'landmarks' | 'subdivisions' | 'processions' | 'emergency' | 'relief';
 export type JsonSchedule = 'startup' | 'first-tile';
 export type AutomaticJsonPolicy = Readonly<Record<AutomaticJson, JsonSchedule>>;
 export const AUTOMATIC_JSON: AutomaticJsonPolicy = {
@@ -7,4 +7,5 @@ export const AUTOMATIC_JSON: AutomaticJsonPolicy = {
   subdivisions: 'first-tile',
   processions: 'first-tile',
   emergency: 'first-tile',
+  relief: 'first-tile',
 };

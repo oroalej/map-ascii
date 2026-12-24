@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { dialogueDelivery, SCENE_PROFILES } from './dialogue-options';
 import { EMOJI_MOODS } from './emoji';
+import { MOUNTAIN_RAIN, type CloudsHere } from './mountain';
 import { LanguageCode, localizedText, Source } from './schemas';
 import { TRAITS } from './traits';
 
@@ -64,6 +65,13 @@ export const DialogueAnchor = z.enum([
   'river',
 ]);
 export type DialogueAnchor = z.infer<typeof DialogueAnchor>;
+export const DialogueClouds = z.enum([
+  'gathering',
+  'covered',
+  'thinning',
+  'few',
+  'inside',
+]) satisfies z.ZodType<CloudsHere>;
 const minute = z.int().min(0).max(1439);
 export const DialogueConditions = z
   .object({
@@ -101,6 +109,10 @@ export const DialogueConditions = z
     weekdays: z.array(z.int().min(0).max(6)).min(1).optional(),
     /** Only where participant 0 is like that. */
     trait: z.enum(TRAITS).optional(),
+    /** On the slopes of the pack's mountain, while its clouds are like that for whoever is there. */
+    clouds: z.array(DialogueClouds).min(1).optional(),
+    /** Anywhere in the city, while rain on that mountain has come to one of these. */
+    mountainRain: z.array(z.enum(MOUNTAIN_RAIN)).min(1).optional(),
     /** The moment of the street works a cheer belongs to. */
     works: DialogueWork.optional(),
   })
@@ -153,6 +165,8 @@ function peddlerMetadata(
     count === 1 &&
     entry.speakers?.length === 1 &&
     entry.speakers[0] === 0 &&
+    !entry.conditions?.clouds &&
+    !entry.conditions?.mountainRain &&
     (!entry.conditions?.event || ['hover', 'leaving'].includes(entry.conditions.event)) &&
     (!entry.conditions?.weather || ['heat', 'rain', 'clearing'].includes(entry.conditions.weather))
   );
@@ -261,7 +275,10 @@ export function dialogueCatalog(languages?: readonly string[]) {
           });
         if (
           (profile === 'directions' && !exchange.conditions?.anchor) ||
-          (profile === 'weather' && !exchange.conditions?.weather) ||
+          (profile === 'weather' &&
+            !exchange.conditions?.weather &&
+            !exchange.conditions?.clouds &&
+            !exchange.conditions?.mountainRain) ||
           (profile === 'character' && !exchange.conditions?.trait) ||
           (profile === 'times' && !TIMES.some((when) => exchange.conditions?.[when])) ||
           (exchange.conditions?.event === 'arrival' && profile !== 'transit') ||

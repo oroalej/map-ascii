@@ -4,6 +4,7 @@ import {
   CameraState,
   City,
   CityLife,
+  Climate,
   EmergencyConfigSchema,
   EmojiSubjectSchema,
   Season,
@@ -123,6 +124,78 @@ describe('illustrative emergency configuration', () => {
   });
 });
 
+describe('the mountain that makes its own clouds', () => {
+  const months = Array<number>(12).fill(0.5);
+  const clouds = {
+    hours: [
+      [6, 0.1, 1500],
+      [15, 0.9, 700],
+    ],
+    months,
+    cap: months,
+  };
+  const mountain = {
+    name: { en: 'Example Mountain' },
+    view: { lat: 13, lng: 123, zoom: 15 },
+    foot: 100,
+    clouds,
+    source: 'S',
+  };
+  const accepts = (change: object) =>
+    Climate.safeParse({
+      wind: [],
+      default: { from: 90, strength: 'breeze' },
+      source: 'S',
+      mountain: { ...mountain, ...change },
+    }).success;
+  it('takes a sourced mountain, with other names and notes if it has any', () => {
+    expect(accepts({})).toBe(true);
+    expect(accepts({ altNames: ['Example volcano'], notes: 'Illustrative' })).toBe(true);
+  });
+  it.each([
+    { source: '' },
+    { name: { xx: 'No English' } },
+    { altNames: [] },
+    { view: { lat: 13, lng: 123 } },
+    { clouds: { ...clouds, hours: [[6, 0.1, 1500]] } },
+    { clouds: { ...clouds, hours: [...clouds.hours].reverse() } },
+    { clouds: { ...clouds, hours: [...clouds.hours, [24, 0.1, 1500]] } },
+    { clouds: { ...clouds, hours: [...clouds.hours, [20, 1.1, 1500]] } },
+    { clouds: { ...clouds, months: months.slice(1) } },
+    { clouds: { ...clouds, cap: undefined } },
+    { height: 1966 },
+    { rain: { river: { name: { en: 'Example River' } }, source: 'S' } },
+    { rain: { river: { name: { en: 'Example River' }, view: mountain.view } } },
+  ])('rejects %j', (change) => {
+    expect(accepts(change)).toBe(false);
+  });
+  it('rains only where there are rivers for it to raise, in the languages of the city', () => {
+    const issues = (name: object, rivers?: object) => {
+      const rain = { river: { name, view: mountain.view }, source: 'S' };
+      const climate = { wind: [], default: { from: 90, strength: 'breeze' }, source: 'S', rivers };
+      const result = City.safeParse({
+        slug: 'example',
+        name: { en: 'Example City' },
+        country: 'XX',
+        boundary: { name: 'Example City', admin_level: 6, within: 'Example Region' },
+        detail_buffer_km: 2,
+        region: { name: 'Example Region' },
+        subdivision: { admin_level: 10, label: { en: 'ward' } },
+        languages: [],
+        smoke_landmark: 'Example Church',
+        climate: { ...climate, mountain: { ...mountain, rain } },
+      });
+      return result.error?.issues.map(({ path }) => path.join('.')) ?? [];
+    };
+    const rivers = { level: Array<number>(12).fill(0), source: 'S' };
+    expect(issues({ en: 'Example River' }, rivers)).toEqual([]);
+    expect(issues({ en: 'Example River' })).toEqual(['climate.mountain.rain']);
+    expect(issues({ en: 'Example River', bcl: 'Halimbawa' }, rivers)[0]).toContain(
+      'climate.mountain.rain.river.name',
+    );
+  });
+});
+
 describe('seasonal emoji', () => {
   const entry = { mood: 'gift', subjects: ['person'] };
   const season = {
@@ -143,6 +216,10 @@ describe('seasonal emoji', () => {
         }),
       );
     expect(Season.safeParse({ ...season, emoji: [{ ...entry, subjects }] }).success).toBe(false);
+  });
+  it('leaves the clouds on the mountain to themselves', () => {
+    for (const subjects of [['cloud'], ['person', 'cloud']])
+      expect(SeasonEmojiEntrySchema.safeParse({ ...entry, subjects }).success).toBe(false);
   });
   it('preserves existing seasonal subjects and runtime bird fear cues', () => {
     expect(

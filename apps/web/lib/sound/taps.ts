@@ -84,6 +84,7 @@ const PLACES: Record<
     | 'lift'
     | 'land'
     | 'gust'
+    | 'cloud'
     | 'signal'
     | 'flashlight'
     | 'crow'
@@ -131,6 +132,15 @@ const inTemper = (sound: Answer, ways: readonly Way[], temper = 0): Answer[] =>
 
 /** What a gust goes through is heard from this share of its way on, s after it set off, and how loud. */
 const RUSTLE = { from: 0.15, trees: 0.5, blades: 0.3, gain: 0.5 } as const;
+
+/** Gust upon gust, or puff upon puff, they are quieter, or they would be a storm. */
+const spent = (again: number) => Math.max(0.4, 0.75 ** again);
+
+/** What falls out of a cloud that rains as it closes again: s after the click, how loud and how fast. */
+const DROPS = [
+  [0.8, 2, 1],
+  [1.15, 1.4, 1.3],
+] as const;
 
 /** The strokes of a church's bell, s after the click, and how loud: the others still ring on. */
 const STROKES = [
@@ -200,11 +210,17 @@ export function answer(
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;
     return [
-      // Gust upon gust they are quieter, or they would be a storm.
-      { name: 'whoosh', gain: Math.max(0.4, 0.75 ** tap.again) },
+      { name: 'whoosh', gain: spent(tap.again) },
       ...(tap.trees > from ? [{ name: 'shake', after: trees, gain } as const] : []),
       ...(tap.blades > from ? [{ name: 'swish', after: blades, gain } as const] : []),
     ];
+  }
+  if (tap.kind === 'cloud') {
+    const gain = spent(tap.again);
+    const drops = DROPS.map(([after, loud, rate]): Answer => {
+      return { name: 'drip', after, gain: loud * gain, rate };
+    });
+    return [{ name: 'waft', gain }, ...(tap.rains ? drops : [])];
   }
   if (tap.kind === 'bell') {
     const bell: Answer = { name: 'bell', ...ownBell(buildingOf(tap.feature)) };

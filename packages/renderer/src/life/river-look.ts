@@ -12,6 +12,17 @@ export const riverWhile = (river: number, event: string | undefined, story: bool
   story || event === 'fluvial' ? 0 : river;
 
 /**
+ * How much of the land beside a river is under water, 0–1 of the strip that is laid for it
+ * (raster/banks.ts). At its fullest of the year, 1, it covers the first of `FLOOD_REACH` parts; rain
+ * on the mountain (mountain/rain.ts) takes it on from there, up to `RAIN_LEVEL`.
+ */
+export const FLOOD_REACH = 3.5;
+/** The level that rain on the mountain brings it to, whatever the month. */
+export const RAIN_LEVEL = 2;
+export const risen = (river: number): number =>
+  Math.min(1, Math.max(0, river <= 1 ? river : 1 + (river - 1) * (FLOOD_REACH - 1)) / FLOOD_REACH);
+
+/**
  * How far a river moves, of the whole way up or down, before the cells are drawn again while it does:
  * its edge has then gone a meter or two, less than a character.
  */
@@ -30,12 +41,15 @@ export const BROOK_GRAVEL = 0.4;
 /**
  * The color some of a river's water takes, and how much of it: brown with silt in the rains, clearer
  * and a little green when it is low. The rest stays blue, so that it is still water from far out.
+ * `rush` is how much of it has just come down from the mountain, 0–1, and that is nearly all mud.
  */
 export function riverTone(
   river: number,
+  rush = 0,
 ): [red: number, green: number, blue: number, share: number] {
   const murk = Math.min(1, Math.max(0, (river - 0.15) / 0.75));
-  return river < 0 ? [0.3, 0.85, 0.72, -0.45 * river] : [0.84, 0.62, 0.38, 0.45 * murk];
+  if (river < 0 && rush === 0) return [0.3, 0.85, 0.72, -0.45 * river];
+  return [0.84, 0.62, 0.38, 0.45 * murk + (0.85 - 0.45 * murk) * rush];
 }
 /** Whether that color is in this character: it drifts in streaks. After `cellHashGlsl`. */
 export const siltGlsl = /* glsl */ `

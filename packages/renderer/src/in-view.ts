@@ -75,6 +75,7 @@ export type Seen =
   | 'sugarcane'
   | 'mist'
   | 'clouds'
+  | 'mountain-clouds'
   | 'fireworks'
   | 'details'
   | 'standing'
@@ -156,9 +157,10 @@ export type LookFrame = {
   fog?: number;
   fogOffset?: Meters;
   /** The clouds over the ground (passes.ts `Weather`), and how bright the day is, 0-1. */
-  clouds?: Required<Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudSeed' | 'cloudOffset'>> & {
-    daylight: number;
-  };
+  clouds?: Required<Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudSeed' | 'cloudOffset'>> &
+    Pick<Weather, 'cloudShadows'> & { daylight: number };
+  /** Whether any of the clouds on the pack's mountain are in view (mountain/). */
+  mountainClouds?: boolean;
   /** How much of the city's grass is dry, 0-1 (life/year.ts). */
   dry?: number;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
@@ -607,6 +609,7 @@ export function lookAround(frame: LookFrame): InView {
     }
   }
   if (cloudsShow(frame)) seen.add('clouds');
+  if (frame.mountainClouds) seen.add('mountain-clouds');
   if (mistShows(frame)) seen.add('mist');
   const { species, year } = frame;
   // A past year's trees are in tiles that show from farther than each tree does.
@@ -640,7 +643,8 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
-  'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
+  'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds',
+  'mountain-clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
 ]; // prettier-ignore

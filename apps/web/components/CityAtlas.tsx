@@ -2,14 +2,14 @@
 
 import type { ClimateConfig, TrafficMix } from '@atlas/shared';
 import { SPEECH_ZOOM, EMOJI_ZOOM } from '@atlas/shared';
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useUiStore } from '@/state/ui';
 import { hasFacts } from '@/lib/landmark';
 import { decodeInlineRuntime } from '@/lib/inline-runtime';
 import dynamic from 'next/dynamic';
 import type { MetaState } from '@/lib/city-meta';
 import { useLandmarks } from '@/state/useLandmarks';
-import { useAtlasStore } from '@/state/store';
+import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { useAtlasEvents } from '@/state/useAtlasEvents';
 import { isPastId } from '@/lib/timeline';
 import { usePastShown } from '@/state/timeline';
@@ -62,6 +62,20 @@ const FollowChip = dynamic(() => import('./InteractionCues').then((m) => m.Follo
   ssr: false,
 });
 const subscribeNoop = () => () => {};
+
+/** Whether clouds on the pack's mountain are in view: one that is clicked has a bubble from afar too. */
+function useMountainClouds(): boolean {
+  const atlas = useAtlasInstance((s) => s.atlas);
+  const [of, setOf] = useState<typeof atlas>(null);
+  useEffect(
+    () =>
+      atlas?.on('inviewchange', ({ seen }) =>
+        setOf(seen.includes('mountain-clouds') ? atlas : null),
+      ),
+    [atlas],
+  );
+  return of !== null && of === atlas;
+}
 
 export type CityAtlasProps = {
   metaState: MetaState;
@@ -122,6 +136,7 @@ export function CityAtlas({
   const following = useUiStore((s) => s.following !== null);
   const touring = useTourStore((s) => s.active !== null);
   const near = useAtlasStore((s) => (s.camera?.zoom ?? 0) >= Math.min(SPEECH_ZOOM, EMOJI_ZOOM));
+  const clouds = useMountainClouds();
   const lifeShown = useLifeShown();
   const timeline = useAtlasStore((s) => s.timelineOpen);
   const past = usePastShown();
@@ -212,7 +227,7 @@ export function CityAtlas({
         cityLife={cityLife}
       />
       {hover && <HoverTooltip />}
-      {lifeShown && !past && near && <CueBubbles city={slug} catalog={dialogue} />}
+      {lifeShown && !past && (near || clouds) && <CueBubbles city={slug} catalog={dialogue} />}
       {selection &&
         (selection.id.startsWith('dish/') ? (
           <DishFacts dishes={dishes} />

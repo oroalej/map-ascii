@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 658 entries: 538 short, fictional ordinary scenes in 18 categories (264 one-speaker utterances and 274 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances and 8 lines for the street works. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 694 entries: 574 short, fictional ordinary scenes in 18 categories (283 one-speaker utterances and 291 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances and 8 lines for the street works. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -139,6 +139,43 @@ The owner chose six improvements: longer talks, people who answer each other, li
 - Also not confirmed: "uring" (charcoal), "maasgad" (salty), "natok" (coconut milk), "gamgam" (bird), "orog na" (especially), "tig-init" (hot season), "inulakitan" (caught it from you), "tukdoan" (teach), "ipapabakal" (will sell), "tinubigan" (watered).
 - "Daa" is what others say, "daw" is only for wondering or for asking gently.
 - The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.
+
+## Clouds on Isarog (2026-12-24)
+
+18 entries (`weather-clouds-*`, 9 utterances and 9 exchanges) speak of the clouds that gather on Mount Isarog, for whoever is on its slopes, and four sets of short words go with them: people who look up at the clouds, people inside one, who are cold, an answer to those, and a cloud that is clicked. They are original and fictional, and were put together from words that the catalog already had, apart from those below. No native speaker has seen them.
+
+- "panganuron" is a cloud up there and "dampog" the fog around you or on the road. [Wiktionary](https://en.wiktionary.org/wiki/dampog) gives dampog as fog or mist in Naga, and as a cloud only farther south. "ambon" and "dagom" were left out: in Tagalog the first is a drizzle, and the second is also a needle.
+- The older `chat-volcano-shy` says "Puro panganoron!". Both spellings are attested: the Bikol Bible has "mga panganoron" ([Genesis 9:13, Marahay na Bareta Biblia](https://www.bible.com/bible/890/GEN.9.13.BPV)), and Wiktionary panganuron. So neither is an error, but the catalog now has both.
+- To ask a Naga speaker:
+  - which spelling to use throughout, "panganuron" or "panganoron";
+  - whether it is an everyday word, or whether people just say "ulap";
+  - "an Isarog", "kan Isarog": whether the mountain's name takes the article like this;
+  - "Klaro an Isarog" for a clear view of it, and "nagluwas na" for its coming out of the clouds;
+  - "Kadakula kan panganuron!" (such big clouds), "Garo sa ref!" (like in a fridge) and "garo yelo" (like ice);
+  - "Luway-luway man!" from a cloud that is blown away, for "easy there!".
+- The sounds of a cloud ("Pufff!", "Fuuuu...", "Swiiish...", "Hwuuuu...", "Pup! Pup!") are made up. "Bako akong aso!" is a pun that only works in Bikol: aso is smoke there, and a dog in Tagalog.
+- "Madampog", "mauran" and "naghahali" were considered and not used, as their forms could not be confirmed.
+- Lines about seeing the mountain are only said from 06:00 to 18:00 (`weather: daylight`). That it is out again or that few clouds are left is only said from 05:00 to 10:00, because the clouds also thin out from the late afternoon on, when half of the slopes are still in them. That the fog is gone is said from 08:45 to 10:00, when the map's own has burnt off in every month.
+
+## Rain on Isarog (2026-12-24)
+
+18 entries (`weather-mountain-rain-*`, 10 utterances and 8 exchanges) speak of rain on Mount Isarog that raises the river in the city: nine anywhere in it, nine beside a river. Three sets of short words go with them: people who look at the river while it stands high, an answer to those, and a cloud that rains. They are original and fictional. No native speaker has seen them.
+
+- They are kept light: laundry, chickens, a boat and a river like chocolate. Naga has had real floods, so nothing here speaks of danger or loss, and nothing jokes about them. "Baha" (flood) is not used.
+- All words were in the catalog already, but for "naglalangkaw", for water that rises, as in ["mantang naglalangkaw an baha"](https://www.jw.org/bcl/librarya/magasin/wp20130901/ilinigtas-si-noe-saka-an-saiyang-pamilya/), and "magbanwit" (to fish), from "nagbanwit" and "nagbabanwit".
+- To ask a Naga speaker:
+  - "naglalangkaw" and "halangkaw" of a river, or whether people rather say that it is "dakula";
+  - "nagluluya" of a river that goes down. It is said of rain here. "Maghubas" is the word for water that recedes in the text above, but [a dictionary](https://kaikki.org/dictionary/All%20languages%20combined/meaning/h/hu/hubas.html) gives hubas for Tabaco, Legazpi and Sorsogon only, so it was left out;
+  - "bukid" for the mountain, where a Tagalog speaker hears a field;
+  - "Nagkakarigos an Isarog!" (Isarog is taking a bath) and "Bagong karigos an Isarog!" (fresh from its bath);
+  - "Naabtan kan uran an Isarog", with the rain as what catches it;
+  - "kapot nin marhay" of a boat that is tied up. No word for tying was found that is certainly Naga's: "higot" is only given as tight;
+  - "Kataid" to call a neighbor;
+  - "Kadakula kan salog!", as with "Kadakula kan panganuron!" above;
+  - "Uran iyan hali sa Isarog" for rain that came down from there.
+- "Plip! Plop! Plup!" from a cloud that rains is made up.
+- What the mountain or the color of the river has to be seen for is only said from 06:00 to 18:00 and out of the rain (`weather: daylight`). Short words know no hours: "Garo tsokolate!" can also come up at night, under the streetlights.
+- What is said of a river that goes down is only said once it is most of the way there; until then people still call it high.
 
 ## Street works and trains (2026-12-24)
 

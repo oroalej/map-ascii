@@ -55,7 +55,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'mountain-clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -86,6 +86,7 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:servings' ||
     entry.id === 'info:mist' ||
     entry.id === 'info:clouds' ||
+    entry.id === 'info:mountain-clouds' ||
     entry.id === 'info:season-visitors' ||
     entry.id === 'info:season-congregations' ||
     entry.id === 'info:season-stalls' ||
@@ -223,6 +224,8 @@ const FIREFLIES = '#e2f56a';
 const MIST = '#99a6b5';
 /** A roof and a street in a cloud's shadow (shaders/drawings/clouds.ts `SHADED`). */
 const CLOUDED = '#69748f';
+/** The clouds on a mountain, between their light and their shade by day (mountain/light.ts). */
+const BILLOWS = '#ccd4e6';
 /** The roads streetlights line. */
 const litRoads: readonly RenderClass[] = ['road_major', 'road_mid'];
 
@@ -559,6 +562,14 @@ export function legendEntries(
       label: 'Cloud shadows (simulated)',
       glyphs: '=#:.',
       color: CLOUDED,
+    });
+  if (inView && has('mountain-clouds'))
+    simulated({
+      id: 'info:mountain-clouds',
+      classes: [],
+      label: 'Mountain clouds (simulated)',
+      glyphs: '(oO@~',
+      color: BILLOWS,
     });
   // What is painted and stands on the streets has no drawing from afar; only the light of a lamp
   // reaches there. A low tier has no more of it than the map's cells make.

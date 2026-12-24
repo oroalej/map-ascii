@@ -24,8 +24,8 @@ import type { LoopName, ShotName } from './synth';
 /**
  * How loud, 0-1, and where from: -1 (left) to 1 (right). `near` is how close it is, 1 right here
  * (the default) to 0 at the end of its reach: far sounds lose their bright end. `rate` is how fast
- * a loop runs, where that isn't always the same, and `take` the one to begin with, where that isn't
- * for the player to choose. A loop that is `ending` stops where its lap does, and doesn't start.
+ * a loop runs, where that isn't always the same, and `take` the one that plays, where that isn't for
+ * the player to choose. A loop that is `ending` stops where its lap does, and doesn't start.
  */
 export type Level = {
   gain: number;
@@ -43,6 +43,7 @@ type Heard = LoopName | ShotName;
 const LOOP_GAIN: Record<LoopName, number> = {
   rain: 0.55,
   wind: 0.6,
+  heights: 0.55,
   gale: 0.42,
   leaves: 0.6,
   grass: 0.4,
@@ -73,6 +74,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   cityHum: 0.16,
   wetRoad: 0.09,
   stream: 0.4,
+  torrent: 0.7,
   waves: 0.5,
   pond: 0.2,
   homes: 0.22,
@@ -167,6 +169,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   shake: 0.2,
   swish: 0.14,
   whoosh: 0.16,
+  waft: 0.16,
   kiteLoop: 0.3,
   knock: 0.4,
   grumble: 0.2,
@@ -325,6 +328,8 @@ const GABBLE = { from: 3, half: 14 } as const;
 const ROOSTERS_A_MINUTE = { dawn: 9, day: 0.8 };
 const LEAF_BIRDS_A_MINUTE = 5;
 const GECKOS_A_MINUTE = 1.5;
+/** From a forest that stands in a cloud and combs the water out of it. */
+const DRIPS_A_MINUTE = 4;
 /** How many of a field's frogs call on a dry night, and after rain in the light of day, 0-1. */
 const FROGS = { dry: 0.65, day: 0.18 } as const;
 /** Of the children under a kite. */
@@ -517,6 +522,27 @@ const FULL = { birds: 300, turns: 0.35, straight: 0.4 } as const;
 export const swarming = ({ birds }: Surroundings['swarms'][number], zoom: number) =>
   ramp(...SWARMS_FROM, zoom) * Math.sqrt(Math.min(1, birds / FULL.birds));
 
+/**
+ * The zooms over which the wind around a mountain's clouds comes in, which are seen from far up, and
+ * over which it gets softer again, down on the ground under them.
+ */
+const ALOFT = { clouds: [12, 16.5], ground: [18, 19.5] } as const;
+/**
+ * Rain on a mountain's slopes, seen from above: the zooms over which it comes in, how loud it gets
+ * beside the city's own, and how near it sounds. It falls on a forest far below. Heard like that, the
+ * takes of `rain` with single drops in them are still rain, and the others are close to plain noise:
+ * those two take turns, each for so many s.
+ */
+const SLOPES = { zooms: [13.5, 16], level: 0.45, near: 0.6, takes: [2, 1], turn: 40 } as const;
+/**
+ * A river that such rain has raised: the zooms over which it comes in, farther up than a calm one,
+ * how much of it is heard where it is only somewhere in view, how much is left of its lapping, and
+ * how fast it runs as it begins to rise and at its highest.
+ */
+const SPATE = { zooms: [14, 17.5], inView: 0.5, lapping: 0.4, rate: [0.88, 1] } as const;
+/** The share of a view that a river's middle line takes, if one runs through it. */
+const RIVER_LINE = 0.003;
+
 /** Loops below this gain are left out: they add work, and nothing anyone would hear. */
 const AUDIBLE = 0.008;
 
@@ -596,19 +622,36 @@ export function loopLevels(
   }
   const green = share(s, GREEN);
   const night = ramp(-3, -9, s.sunAltitude);
-  const dry = 1 - 0.8 * s.rain;
+  const dry = 1 - 0.8 * air.rain;
   // The city as a whole, from too far up to tell one engine from another; by its own rhythm.
   if (!s.past) set('cityHum', (1 - 0.8 * near) * air.busy * built(s));
   const wheels = ROAD_LOOPS.reduce((sum, name) => sum + (heard.get(name)?.power ?? 0), 0);
   set('wetRoad', s.rain * near * loudness(wheels));
-  let rain = { level: s.rain * (0.6 + 0.4 * near), pan: 0 };
+  let rain: { level: number; pan: number; near?: number; take?: number } = {
+    level: s.rain * (0.6 + 0.4 * near),
+    pan: 0,
+  };
+  // On a mountain's slopes it is the same rain, heard from above until the visitor is down in it.
+  const slopes = SLOPES.level * s.mountainRain.rain * ramp(...SLOPES.zooms, s.zoom);
+  if (slopes > rain.level) {
+    const take = SLOPES.takes[Math.floor(seconds / SLOPES.turn) % SLOPES.takes.length]!;
+    rain = { level: slopes, pan: 0, near: Math.max(SLOPES.near, near), take };
+  }
   // The visitor's little clouds are softer, and only heard where the city's own rain is not louder.
   for (const shower of s.showers) {
     const from = hearFrom(s, shower);
     const level = 0.45 * shower.rain * near * fade(atHand(from, carryOf('rain')));
     if (level > rain.level) rain = { level, pan: from.pan };
   }
-  set('rain', rain.level, rain.pan);
+  const { take } = rain;
+  set(
+    'rain',
+    rain.level,
+    rain.pan,
+    rain.near,
+    undefined,
+    take === undefined ? undefined : { take },
+  );
   set('tinRoof', s.rain * ramp(15.5, 19, s.zoom) * Math.sqrt(2 * share(s, ROOFS)));
   const { cicadas } = local;
   if (
@@ -619,7 +662,12 @@ export function loopLevels(
     set('cicadas', dry * ramp(15, 18, s.zoom) * Math.sqrt(2 * share(s, TREES)));
   // Up high there is little but wind. On the ground a gust is heard as it crosses the view (it is
   // the one that bends what is drawn there), and most of all in what it bends.
-  set('wind', s.wind * (0.5 - 0.15 * near));
+  const blows = s.wind * (0.5 - 0.15 * near);
+  // Around the clouds on a mountain it is another wind, far off and calm, most of all inside them. The
+  // street's own makes room for it: together they are no louder than that one was.
+  const aloft = s.cloud * ramp(...ALOFT.clouds, s.zoom) * (1 - 0.4 * ramp(...ALOFT.ground, s.zoom));
+  set('wind', blows * (1 - 0.4 * aloft));
+  set('heights', blows * 0.6 * aloft);
   const low = ramp(14.5, 18, s.zoom);
   set('gale', low * ramp(0.2, 1.4, air.gust));
   const bends = (0.25 * s.wind + air.gust) / 1.8;
@@ -628,11 +676,27 @@ export function loopLevels(
     // In a lull they only whisper: the top of the sound opens up as they bend.
     set(name, low * bends * clamp(more * share) ** 0.75, pan, 0.6 + 0.4 * ramp(0.05, 0.6, bends));
   }
-  for (const [name, classes, reach] of s.nearby.water_river ? RIVER_IN_VIEW : WATERS) {
+  const { rise } = s.mountainRain;
+  const river = !!s.nearby.water_river;
+  let bank = { near: 0, pan: 0 };
+  for (const [name, classes, reach] of river ? RIVER_IN_VIEW : WATERS) {
     const { share, pan } = spread(s, classes);
     // Not the last trickle at the edge of earshot.
     const near = ramp(0.05, 1, reach * share);
-    set(name, ramp(14.5, 18.5, s.zoom) * near, pan, 0.3 + 0.7 * near);
+    let level = ramp(14.5, 18.5, s.zoom) * near;
+    if (river && name === 'water') {
+      bank = { near, pan };
+      level *= 1 - (1 - SPATE.lapping) * rise;
+    }
+    set(name, level, pan, 0.3 + 0.7 * near);
+  }
+  if (rise > 0) {
+    // So much water is heard wherever it is in view, and most of all from its bank.
+    const seen = SPATE.inView * ramp(0, RIVER_LINE, s.cover.water_river ?? 0);
+    const close = Math.max(bank.near, seen);
+    const [slow, fast] = SPATE.rate;
+    const level = Math.sqrt(rise) * ramp(...SPATE.zooms, s.zoom) * close;
+    set('torrent', level, bank.pan, 0.3 + 0.7 * close, slow + (fast - slow) * rise);
   }
   // The crowd of an event drowns out what goes on behind the walls.
   for (const [name, level, pan, near, turn] of groundLoops(s, local, air, seconds))
@@ -734,8 +798,17 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
       ['rattle', 14 * homes],
     ] as const)
       out.push({ name, perMinute, pan: null, gain: SHOT_GAIN[name] * strain });
+  const combed = s.cloud * clamp(2 * share(s, TREES)) * (1 - air.rain);
+  const under = ramp(16.5, 18.5, s.zoom);
+  if (combed * under > 0)
+    out.push({
+      name: 'drip',
+      perMinute: DRIPS_A_MINUTE * combed,
+      pan: null,
+      gain: SHOT_GAIN.drip * under,
+    });
   const { roosters, geckos } = local;
-  if (s.rain === 0 && close > 0) {
+  if (air.rain === 0 && close > 0) {
     // Roosters live around houses, whether or not one is drawn.
     const dawn = roosters && inHours(roosters.hours, s.minutes / 60);
     if (roosters && homes > 0.1 && (dawn || day > 0.5))
