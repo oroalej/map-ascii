@@ -24,19 +24,53 @@ const TURNS = MAKES.map((make) =>
     return mix(make[Math.floor(at)]!, make[(Math.floor(at) + 1) % 3]!, into);
   }),
 );
+/** The same in the shade, and on the ground. */
 const DIM = TURNS.map((turns) => turns.map((color) => dimmed(color, 0.38)));
+const HEARTS = TURNS.map((turns) => turns.map((color) => mix(color, 0xffffff, 0.5)));
 const PAPER = MAKES.map((make) => make.map((color) => mix(color, 0xffffff, 0.12)));
 
 /** From so many characters across on: the star, drawn by hand. A space is what lies under it. */
 const STARS: readonly (readonly [from: number, rows: readonly string[]])[] = [
-  [1.05, ['>*<']],
-  [2.7, [' .^. ', '<=*=>', " /'\\ "]],
-  [5.4, ['   ^   ', '.__%__.', " '<@>' ", '  /%\\  ', " /' '\\ "]],
-  [8.8, ['     ^     ', '    /%\\    ', '.___%*%___.', " '\\%=@=%/' ", '   )%*%(   ', '  /%/^\\%\\  ', " /'     '\\ "]], // prettier-ignore
-  [12.5, ['       ^       ', '      /%\\      ', '     /%*%\\     ', '.____%#*#%____.', " '\\%%#*@*#%%/' ", '   \\%*@@@*%/   ', '    )#*@*#(    ', '   /%*/^\\*%\\   ', '  /%/     \\%\\  ', " /'         '\\ "]], // prettier-ignore
+  [1.05, ['>@<']],
+  // prettier-ignore
+  [2.7, [
+    ' \\^/ ',
+    '<=@=>',
+    ' /v\\ ',
+  ]],
+  // prettier-ignore
+  [5.2, [
+    ' \\  ^  / ',
+    '  \\%#%/  ',
+    '<=%#@#%=>',
+    '  /%#%\\  ',
+    ' /  v  \\ ',
+  ]],
+  // prettier-ignore
+  [8.4, [
+    '      ^      ',
+    '  \\   #   /  ',
+    '   \\%%#%%/   ',
+    '<==%##@##%==>',
+    '   /%%#%%\\   ',
+    '  /   #   \\  ',
+    '      v      ',
+  ]],
+  // prettier-ignore
+  [12, [
+    '        ^        ',
+    '   \\   /#\\   /   ',
+    '    \\%%%#%%%/    ',
+    '    %#%%#%%#%    ',
+    '<===##%%@%%##===>',
+    '    %#%%#%%#%    ',
+    '    /%%%#%%%\\    ',
+    '   /   \\#/   \\   ',
+    '        v        ',
+  ]],
 ];
 /** A single light, as it turns in the wind. */
-const TWINKLES = '*+*x';
+const TWINKLES = 'x+x*';
 
 export type Glow = {
   /** 0 by day, 1 in the dark. */
@@ -68,9 +102,10 @@ export function parol(
   // Which of its colors it is at, and how bright: slowly, and each in its own time.
   const phase = time * 0.22 + late + (own % 97) / 97;
   const first = (Math.floor(phase * TURN) % TURN + TURN) % TURN; // prettier-ignore
-  const breath = 0.78 + 0.22 * Math.sin(time * 1.7 + own * 2.4);
+  const breath = 0.82 + 0.18 * Math.sin(time * 1.7 + own * 2.4);
   if (lit) {
-    const far = reach * (1 + 0.5 * shows);
+    // Even a small one tints whatever is beside it.
+    const far = Math.max(reach, 1.9 * stage.wide) * (1 + 0.5 * shows);
     shine(stage, x, y, far, TURNS[make]![first]!, night * (0.75 * breath + 0.6 * shows));
   }
   const col = Math.floor(x / stage.wide),
@@ -81,8 +116,8 @@ export function parol(
   for (const [from, star] of STARS) if (across >= from) rows = star;
   if (!rows) {
     if (lit) {
-      const glyph = shows > 0.25 ? '*' : TWINKLES[(Math.floor(time * 0.9) + own) & 3]!;
-      stage.set(col, row, glyph, breath < 0.66 ? DIM[make]![first]! : TURNS[make]![first]!, by);
+      const glyph = shows > 0.25 ? '@' : TWINKLES[(Math.floor(time * 0.9) + own) & 3]!;
+      stage.set(col, row, glyph, breath < 0.7 ? DIM[make]![first]! : TURNS[make]![first]!, by);
     } else stage.set(col, row, out ? '+' : '*', out ? 0x6a6f7a : PAPER[make]![own % 3]!, by);
     return;
   }
@@ -121,9 +156,10 @@ export function parol(
               : round * 0.67 + far * 0.7 - time * 0.4;
       const turn = Math.floor((((at + late) % 1) + 1) * TURN) % TURN;
       const heart = far < 0.25 && (glyph === '@' || glyph === '*');
-      const color = heart ? mix(TURNS[make]![turn]!, 0xffffff, 0.5) : TURNS[make]![turn]!;
+      const color = (heart ? HEARTS : TURNS)[make]![turn]!;
       stage.set(left + along, top + down, glyph, color, by);
     }
+  if (lit && size > 2.5) pool(stage, x, y, reach * (0.75 + 0.4 * shows), make, first);
   if (wide < 7 || !lit) return;
   // The hoop round it, whose bulbs run after each other.
   const bulbs = Math.round(wide * 1.7);
@@ -135,4 +171,19 @@ export function parol(
     const bright = (i + run) % 3 === 0;
     stage.set(c, r, bright ? 'o' : '.', bright ? WHITE : DIM[make]![(first + i * 5) % TURN]!, by);
   }
+}
+
+/** What a large one throws on the ground: flecks of its colors, fewer and dimmer farther out. */
+function pool(stage: Stage, x: number, y: number, reach: number, make: number, first: number) {
+  const { wide, tall } = stage;
+  const turns = [TURNS[make]!, DIM[make]!];
+  for (let row = Math.floor((y - reach) / tall); row <= (y + reach) / tall; row++)
+    for (let col = Math.floor((x - reach) / wide); col <= (x + reach) / wide; col++) {
+      const off = Math.hypot((col + 0.5) * wide - x, (row + 0.5) * tall - y) / reach;
+      const grain = stage.grain(col, row, 35);
+      if (off > 1 || grain > 1.05 - off || !stage.isFree(col, row)) continue;
+      // Its rings of color go outward with those of the star.
+      const color = turns[Number(off > 0.45)]![(first + Math.floor(off * 14)) % TURN]!;
+      stage.set(col, row, off < 0.6 ? ':' : '.', color, On.lit | On.land);
+    }
 }

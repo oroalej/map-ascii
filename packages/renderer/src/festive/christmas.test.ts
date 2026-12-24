@@ -1,4 +1,4 @@
-import type { RuntimeSeasonConfig, SeasonChristmas } from '@atlas/shared';
+import type { SeasonChristmas } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { christmas } from './christmas';
 import { hoursOf } from './christmas/hours';
@@ -27,7 +27,7 @@ const town = (): LifeTile => {
   const life = new LifeBuilder();
   for (const south of [30, 70]) life.line([at(2, south), at(198, south)], LifeLine.roadMinor, 6);
   life.place(at(60, 10), 'worship', 6 / metersPerUnit(tile), true, NaN, CHURCH);
-  return { key: 'a', tile, life: life.finish() } as unknown as LifeTile;
+  return { key: 'a', tile, life: life.finish() };
 };
 const tiles = [town()];
 const night = (over: Partial<FestiveFrame> = {}) =>
@@ -75,15 +75,16 @@ it('hangs lanterns that shine by night, and only their paper by day', () => {
   const day = drawn(christmas(), night({ night: 0, minutes: 720 }), wide);
   expect(day.count('*<>')).toBeGreaterThan(5);
   expect(Math.max(...day.stage.light.filter((_, i) => i % 4 === 0))).toBe(0);
-  // Without power none of them shines.
+  // Without power none of them shines along the far street, where there is no fire either.
   const out = drawn(christmas(), night({ dark: () => true, minutes: 23 * 60, day: 10 }), wide);
-  expect(Math.max(...out.stage.light.filter((_, i) => i % 4 === 0))).toBeLessThan(130);
+  const far = out.stage.light.slice(30 * 200 * 4).filter((_, i) => i % 4 === 0);
+  expect(Math.max(...far)).toBe(0);
 });
 
 it('is off without the custom in the pack, and from afar', () => {
   const part = christmas();
   expect(part.on(night())).toBe(true);
-  expect(part.on(night({ season: seasonOf('undas') as RuntimeSeasonConfig }))).toBe(false);
+  expect(part.on(night({ season: seasonOf('undas') }))).toBe(false);
   expect(part.on(night({ zoom: 14 }))).toBe(false);
   expect(part.sounds!(night({ zoom: 14 }))).toEqual([]);
 });
@@ -98,13 +99,13 @@ it('runs the light up a tree that is clicked, and lets sparks fly from its star'
   const part = christmas();
   const frame = (time: number) => night({ time, fixtures: [tree()] });
   const around = (time: number) => {
-    const { lines } = drawn(part, frame(time), wide);
-    return lines.slice(12, 38).join('').replace(/[ .]/g, '').length;
+    const { light } = drawn(part, frame(time), wide).stage;
+    return light.reduce((all, value, i) => (i % 4 ? all : all + value), 0);
   };
   around(40);
   expect(part.seen!(frame(40))).toContain('christmas-tree');
   expect(part.tap!(click(101, 51), frame(40))).toBe('christmas-tree');
-  expect(around(42.2)).toBeGreaterThan(around(60) + 15);
+  expect(around(42.2)).toBeGreaterThan(around(60) * 1.05);
 });
 
 it('sends light through the street from a lantern that is clicked, one after the other', () => {

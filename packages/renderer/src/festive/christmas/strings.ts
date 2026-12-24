@@ -13,12 +13,17 @@ const MAKES: readonly (readonly Ink[])[] = [
   [GREEN, GOLD, GREEN, RED],
 ];
 /** Each bulb's brightness as the light runs past it, its own white in the middle. */
-const steps = (ink: Ink) => [dimmed(ink, 0.55), dimmed(ink, 0.3), ink, mix(ink, 0xffffff, 0.55)];
+const steps = (ink: Ink) => [dimmed(ink, 0.5), dimmed(ink, 0.2), mix(ink, 0xffffff, 0.1), mix(ink, 0xffffff, 0.45)]; // prettier-ignore
 const RUNS = MAKES.map((make) => make.map(steps));
 /** What a bulb looks like, by how bright it is. */
-const BULB = '..**';
+const BULB = '..*o';
+/** Its cord by night, in the light of the bulb beside it. */
+const CORDS = MAKES.map((make) => make.map((ink) => dimmed(ink, 0.62)));
 const CORD: Ink = 0x6a6450,
   DARK: Ink = 0x7a7f88;
+
+/** From where on a character covers too much for the cord between two bulbs, m. */
+export const FAR = 2.4;
 
 export type Bulbs = {
   night: number;
@@ -36,33 +41,46 @@ export type Bulbs = {
 /** One string from here to there, a bulb every other character. */
 export function string(
   stage: Stage,
-  from: readonly [number, number],
-  to: readonly [number, number],
+  x: number,
+  y: number,
+  toX: number,
+  toY: number,
   { night, own, out, make = 0, shows = 0, on = 0, reach = 0 }: Bulbs,
 ) {
-  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-  if (!stage.sees((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, Math.hypot(dx, dy) / 2 + reach)) return; // prettier-ignore
   const { wide, tall, time } = stage;
+  const dx = toX - x,
+    dy = toY - y;
+  if (!stage.sees(x + dx / 2, y + dy / 2, (Math.abs(dx) + Math.abs(dy)) / 2 + reach)) return;
   const count = Math.max(1, Math.round(Math.max(Math.abs(dx) / wide, Math.abs(dy) / tall)));
-  const lean = leanOf(dx, dy);
   const lit = !out && night > 0.3;
-  const run = Math.floor(time * (make ? 2.4 : 1.6) * (1 + shows)) + own;
-  const breath = Math.sin(time * 1.2 + own) > -0.3 ? 1 : 0;
+  const rule = lit ? on | On.lit : on;
+  const lean = leanOf(dx, dy);
   for (let i = 0; i <= count; i++) {
-    const [x, y] = [from[0] + (dx * i) / count, from[1] + (dy * i) / count];
-    const bulb = !(i & 1);
-    if (!bulb) {
-      if (wide < 2.4) stage.mark(x, y, lean, CORD, on);
+    const px = x + (dx * i) / count,
+      py = y + (dy * i) / count;
+    const k = i >> 1;
+    if (i & 1) {
+      if (wide < FAR) stage.mark(px, py, lean, lit ? CORDS[make]![k & 3]! : CORD, rule);
       continue;
     }
-    const k = i >> 1;
-    const turn = (((k - run) % 4) + 4) % 4;
-    const bright = shows > 0.3 ? 3 : make ? (turn === 0 ? 3 : turn === 3 ? 1 : 2) : turn === 0 ? 3 : 1 + breath; // prettier-ignore
+    const bright = shows > 0.3 ? 3 : brightOf(time, make, own, k);
     const color = out ? DARK : lit ? RUNS[make]![k & 3]![bright]! : MAKES[make]![k & 3]!;
-    stage.mark(x, y, lit ? BULB[bright]! : 'o', color, lit ? on | On.lit : on);
+    stage.mark(px, py, lit ? BULB[bright]! : k % 3 ? '.' : 'o', color, rule);
     if (lit && reach && k % 3 === 1)
-      shine(stage, x, y, reach, MAKES[make]![k & 3]!, (0.5 + 0.4 * shows) * night);
+      shine(stage, px, py, reach, MAKES[make]![k & 3]!, (0.5 + 0.4 * shows) * night);
   }
+}
+/** Which of its brightnesses the `k`th bulb of a string is at. */
+function brightOf(time: number, make: number, own: number, k: number) {
+  const turn = (k - Math.floor(time * (make ? 2.4 : 1.6)) - own) & 3;
+  if (turn === 0) return 3;
+  if (make) return turn === 3 ? 1 : 2;
+  return Math.sin(time * 1.2 + own) > -0.3 ? 2 : 1;
+}
+/** One bulb for all of a string, from so far that it takes a character or two. */
+export function bulb(stage: Stage, x: number, y: number, make: number, own: number, shows: number) {
+  const bright = shows > 0.3 ? 3 : brightOf(stage.time, make, own, own >> 1);
+  stage.mark(x, y, BULB[bright]!, RUNS[make]![own & 3]![bright]!, On.lit);
 }
 
 const GOLDEN = 2.399963;
@@ -87,6 +105,6 @@ export function canopy(
     const twinkle = stage.dice(own * 128 + i, Math.floor(time * 0.9 + stage.dice(i, 14)));
     const bright = shows > 0.3 ? 3 : twinkle < 0.3 ? 0 : twinkle < 0.75 ? 2 : 3;
     const color = out ? DARK : lit ? RUNS[own & 3]![i & 3]![bright]! : MAKES[own & 3]![i & 3]!;
-    stage.mark(x + Math.cos(turn) * far, y + Math.sin(turn) * far, lit ? BULB[bright]! : 'o', color, on); // prettier-ignore
+    stage.mark(x + Math.cos(turn) * far, y + Math.sin(turn) * far, lit ? BULB[bright]! : i % 3 ? '.' : 'o', color, on); // prettier-ignore
   }
 }

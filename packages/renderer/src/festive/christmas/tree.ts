@@ -4,22 +4,24 @@
  * large one strings of bulbs that hang out to poles all round.
  */
 import { person, isMark } from '../../scenes/people';
-import { clamp, dimmed, ease, leanOf, mix, On, type Ink, type Stage } from '../../scenes/stage';
+import { clamp, dimmed, ease, mix, On, type Ink, type Stage } from '../../scenes/stage';
 import { GOLD, GREEN, RED, shine, WARM, WHITE } from './light';
 
 const NEEDLES: readonly Ink[] = [0x1f7a3a, 0x2fa04c, 0x4fd070];
 const BULBS: readonly Ink[] = [RED, GOLD, 0x6ab8ff, WHITE, RED, GOLD];
 const PRESENTS: readonly Ink[] = [RED, 0x58a8ff, GOLD, 0xf080c0, GREEN];
+/** What its light makes of the ground, dimmer farther out. */
+const LIT = [WARM, GREEN, GOLD, RED].map((ink) => [0.35, 0.5, 0.62, 0.72].map((share) => dimmed(ink, share))); // prettier-ignore
 const TURN = 2 * Math.PI;
 
 /** How long the light takes up the garland once somebody clicks, s, and all of it. */
 export const RISES = 1.5,
   SHOWS = 5;
 /** How far the sparks fly out of the star, m. */
-const SPARKS = 11;
+const SPARKS = 15;
 /** From what radius on a tree has strings out to poles, m, and how many radii off those stand. */
 const LARGE = 2.2,
-  POLES = 4.2,
+  POLES = 3.7,
   STRINGS = 12;
 
 export type Tree = {
@@ -138,23 +140,28 @@ function strings(stage: Stage, { x, y, radius, since }: Tree, lit: boolean) {
     const turn = ((i + 0.5) / STRINGS) * TURN;
     const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
     const ink = i % 3 === 0 ? RED : i % 3 === 1 ? GOLD : GREEN;
-    const lean = leanOf(cos, sin);
     for (let far = radius + 2 * step, k = 0; far < reach; far += step, k++) {
-      const pulse = (((far - run) % 7) + 7) % 7 < 2.2;
+      const pulse = (((far - run) % 9) + 9) % 9 < 3;
       const bulb = k % 2 === 0;
-      const color = bulb ? (pulse ? mix(ink, 0xffffff, 0.45) : dimmed(ink, 0.3)) : 0x5a5648;
-      if (bulb || wide < 1.2)
-        stage.mark(
-          x + cos * far,
-          y + sin * far,
-          bulb ? (pulse ? '*' : '.') : lean,
-          color,
-          bulb ? on : 0,
-        );
-      if (lit && k % 5 === 2) shine(stage, x + cos * far, y + sin * far, 3.5, ink, 0.13);
+      const color = pulse ? mix(ink, 0xffffff, 0.55) : dimmed(ink, bulb ? 0.05 : 0.5);
+      stage.mark(
+        x + cos * far,
+        y + sin * far,
+        bulb ? (pulse ? 'o' : '*') : pulse ? '+' : '.',
+        color,
+        on,
+      );
+      if (lit && k % 5 === 2) shine(stage, x + cos * far, y + sin * far, 3.5, ink, 0.4);
     }
     stage.mark(x + cos * reach, y + sin * reach, 'o', WHITE, on);
     if (lit) shine(stage, x + cos * reach, y + sin * reach, 3.5, WARM, 0.4);
+  }
+  // A ring of bulbs half way out holds them apart.
+  const inner = Math.floor((TURN * reach * 0.62) / (step * 2.2));
+  for (let i = 0; i < inner; i++) {
+    const turn = (i / inner) * TURN;
+    const bright = (i + Math.floor(time * 2)) % 3 === 0;
+    stage.mark(x + Math.cos(turn) * reach * 0.62, y + Math.sin(turn) * reach * 0.62, bright ? '*' : '.', bright ? WHITE : WARM, on); // prettier-ignore
   }
   const bulbs = Math.floor((TURN * reach) / (step * 1.9));
   for (let i = 0; i < bulbs; i++) {
@@ -169,13 +176,15 @@ function strings(stage: Stage, { x, y, radius, since }: Tree, lit: boolean) {
 function dark(stage: Stage, x: number, y: number, reach: number) {
   const { wide, tall } = stage;
   for (let row = Math.floor((y - reach) / tall); row <= (y + reach) / tall; row++)
-    for (let col = Math.floor((x - reach) / wide); col <= (x + reach) / wide; col++)
-      if (
-        Math.hypot((col + 0.5) * wide - x, (row + 0.5) * tall - y) < reach &&
-        stage.isFree(col, row)
-      )
-        // prettier-ignore
-        stage.clear(col, row, On.land);
+    for (let col = Math.floor((x - reach) / wide); col <= (x + reach) / wide; col++) {
+      const off = Math.hypot((col + 0.5) * wide - x, (row + 0.5) * tall - y) / reach;
+      if (off > 1 || !stage.isFree(col, row)) continue;
+      // Only a dust of light on it, the more the nearer to the tree.
+      const grain = stage.grain(col, row, 33);
+      if (grain < 0.5 * (1 - off))
+        stage.set(col, row, grain < 0.1 ? ':' : '.', LIT[Math.floor(grain * 512) & 3]![Math.min(3, Math.floor(off * 4))]!, On.lit | On.land); // prettier-ignore
+      else stage.clear(col, row, On.land);
+    }
 }
 
 /** Presents in their paper round its foot, tied with ribbon, and a low fence of lights. */
@@ -204,7 +213,7 @@ function burst(stage: Stage, { x, y, radius }: Tree, since: number) {
   const share = since / (SHOWS - RISES);
   const reach = radius + SPARKS;
   stage.glow(x, y, reach * 1.5, 0xffe0a0, 0.9 * (1 - share) ** 2);
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 110; i++) {
     const turn = i * 2.399963 + stage.dice(i, 71) * 0.4;
     const fast = 0.35 + 0.65 * stage.dice(i, 72);
     const gone = fast * reach * (1 - (1 - share) ** 2.6);
