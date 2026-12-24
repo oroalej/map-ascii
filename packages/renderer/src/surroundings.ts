@@ -145,6 +145,8 @@ export type Interaction = { lng: number; lat: number } &
      * a stone `weighs` down the tarp over the hole, one after another.
      */
     | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' | 'weighs' }
+    /** Something in a burning house breaks: a beam, or a window (fire/sight.ts). */
+    | { kind: 'fire'; did: 'cracks' | 'bursts' }
     /**
      * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
      * and nothing changes; or its controller breaks down, is dead to more clicks, and later works
@@ -175,8 +177,19 @@ export type SoundingPlace = {
   /**
    * A `generator` runs beside a building without power (storm/generators.ts), the `wire` of a line
    * that is down has power (storm/cuts.ts), and a `whirl` turns over a storm drain (storm/whirls.ts).
+   * A house is on `fire` (fire/sight.ts), a `hose` and the `pump` of its truck run, and it all steams.
    */
-  kind: 'carnival' | 'christmas-tree' | 'ghost' | 'generator' | 'whirl' | 'wire';
+  kind:
+    | 'carnival'
+    | 'christmas-tree'
+    | 'ghost'
+    | 'generator'
+    | 'whirl'
+    | 'wire'
+    | 'fire'
+    | 'hose'
+    | 'steam'
+    | 'pump';
   lng: number;
   lat: number;
   /** How strong it is, 0-1, where that isn't always the same. */

@@ -81,6 +81,7 @@ export function createInlineHost(
           tapReceipts: undefined,
           hold: undefined,
           repair: undefined,
+          fire: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };

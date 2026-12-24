@@ -328,7 +328,9 @@ import { themeUniforms } from './theme-uniforms';
 import { TileCache, type LoadedTile } from './tile-cache';
 import { tileKey, type TileId } from './tiles';
 import type { Fields } from './fields';
+import type { FireSight, Fires } from './fire';
 import type { Cuts, Sights, Waters } from './storm';
+import type { SightScene } from './storm/sights';
 import type { MistTrail, Wildlife } from './wildlife';
 import type { WildCue, WildScene } from './wildlife/scene';
 import type { Calendar } from './fields/farms';
@@ -577,6 +579,8 @@ export type AtlasEventMap = {
   lightschange: boolean;
   /** It began or stopped to rain from a shower that passes by itself, on a live wind. */
   showerchange: boolean;
+  /** A house in view caught fire (SPEC.md §4 "House fires"), or nothing burns any more. */
+  firechange: boolean;
   /** It is dark enough for the flashlight now, or no longer. */
   darkchange: boolean;
   /** Hardware packed inside the viewport, independent of Life and illumination. */
@@ -699,6 +703,13 @@ export type Atlas = {
   getSeason(): SeasonState | null;
   /** Whether a shower that came by itself is raining on the map (`showerchange`). */
   isShowering(): boolean;
+  /**
+   * Has a house near the middle of the view catch fire. False where that can't be: from too far out,
+   * without Life, in a past year, or while one burns.
+   */
+  startFire(): boolean;
+  /** Whether a house is on fire (`firechange`). */
+  isBurning(): boolean;
   /** Whether it is dark enough on the map for the flashlight to shine (`darkchange`). */
   isDark(): boolean;
   /**
@@ -1963,6 +1974,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const stepDelta = lifePause.delta;
       const flood = flooding();
       const repair = cuts?.call;
+      const fire = fires?.call;
       const unlit = power?.unlit(fixtures);
       const prevailing = prevailingWind(life.wind, options.climate, cityMonth);
       const { year, dayOfYear } = cropCalendar;
@@ -2033,12 +2045,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             ...(breeze && { gust: breeze }),
             ...(tapBatch && { taps: tapBatch }),
             ...(tapPointer.revision !== acceptedPointerRevision ? { tapPointer } : {}),
-            ...((held || showers.length > 0 || light || repair || unlit?.length) && {
+            ...((held || showers.length > 0 || light || repair || fire || unlit?.length) && {
               acts: {
                 ...(held && { hold: held }),
                 ...(showers.length > 0 && { showers }),
                 ...(light && { light }),
                 ...(repair && { repair }),
+                ...(fire && { fire }),
                 ...(unlit?.length && { unlit }),
               },
             }),
@@ -3313,6 +3326,37 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // It rains, and no more than that.
       () => {},
     );
+  /** The house fires (fire/fires.ts), what shows of them, and whether the visitor asked for one before they were loaded. */
+  let fires: Fires | undefined;
+  let fireSight: FireSight | undefined;
+  let fireWished = false;
+  const loadFire = () =>
+    void import('./fire').then(
+      (fire) => {
+        fires = new fire.Fires({
+          seed: sky.seed,
+          houses: (bounds) =>
+            fire.housesIn(streetsAround(), bounds, (id) => source.featureById(id)),
+          report: (burning) => emit('firechange', burning),
+        });
+        fireSight = new fire.FireSight(fires);
+        if (fireWished) fires.start({ camera, lively: lifeActive() && stormsHere() });
+        drawDirty = true;
+      },
+      // No house burns, and that is fine.
+      () => {},
+    );
+  const stepFires = () =>
+    fires?.step({
+      time: lifePause.time,
+      camera,
+      bounds: viewBounds(),
+      lively: lifeActive() && stormsHere(),
+      open: lifeRunning() && !flight,
+      quiet: !drawnLife?.procession && !storming(),
+      rain: currentRain(),
+      receipt: lifeView()?.fire,
+    });
   /** Whether a storm leaves its marks on the streets: none in a year of the past, nor in a story. */
   const stormsHere = () => !inPast() && !playbill.story;
   /** `dt` seconds later. A still map has no water in its streets. */
@@ -3347,11 +3391,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     });
     if (changed) drawDirty = true;
   };
+  let fireTouches: readonly LiveTouch[] = [];
   /** `dt` seconds later, once it is known where the water stands. */
   const stepSights = (at: number, dt: number, wind: WindNow | null) => {
-    if (!sights) return;
-    if (reducedMotion || !stormsHere()) return sights.clear();
-    sights.step({
+    if (reducedMotion || !stormsHere()) {
+      sights?.clear();
+      fireSight?.clear();
+      return;
+    }
+    if (!sights && !fires?.blaze) return;
+    const scene: SightScene = {
       now: at,
       time: lifePause.time,
       dt,
@@ -3361,7 +3410,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       lively: lifeActive(),
       storm: storming(),
       level: flooding()?.level ?? 0,
-      depth: waters!.depth,
+      depth: waters?.depth ?? (() => 0),
       wind,
       gustOffset,
       anchor: sky,
@@ -3372,7 +3421,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         targets && placement ? { reads: readback, frame: groundFrame(at, targets) } : undefined,
       fixtures: shownFixtures,
       roofPaints: () => themeRes!.uniforms.roofs,
-    });
+    };
+    sights?.step(scene);
+    fireTouches = fireSight?.step(scene) ?? [];
   };
   /** The water that shows: on a tier without the streets' drawings nobody wades either. */
   const watersHere = () =>
@@ -3447,6 +3498,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             surfacesLoaded = drawDirty = cursorCrownDirty = true;
             loadWildlife();
             loadStorm();
+            loadFire();
             loadFields();
           },
           // Offline or a stale deploy: the cells alone still make the map.
@@ -3582,6 +3634,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     gusts?.clear();
     wildlife?.clear();
     sights?.clear();
+    fires?.clear();
+    fireSight?.clear();
     clouds?.clear();
     fireflies?.clear();
     chickens?.clear();
@@ -3735,6 +3789,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       drawDirty = true;
     }
     stepCuts(now);
+    stepFires();
     if (power?.busy) {
       const { version } = power;
       if (power.tick(now, !lifeActive())) reportOutage(false);
@@ -4234,12 +4289,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                   : drawnLife?.puffs
                 : undefined,
             touches:
-              fields?.touches.length || wildlife?.touches.length || sights?.touches.length
+              fields?.touches.length ||
+              wildlife?.touches.length ||
+              sights?.touches.length ||
+              fireTouches.length
                 ? [
                     ...(sights?.touches ?? []),
                     ...(fields?.touches ?? []),
                     ...touching,
                     ...(wildlife?.touches ?? []),
+                    ...fireTouches,
                   ]
                 : touching,
             paddies: inPast() ? undefined : fields?.draw,
@@ -4425,7 +4484,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             agents: lifeAgents,
             holds: handsOn(),
             folklore: folkloreQuads,
-            thing: (point) => sights?.labelAt(groundAt(point), characterMeters(camera)),
+            thing: (point) =>
+              fireSight?.labelAt(groundAt(point), characterMeters(camera)) ??
+              sights?.labelAt(groundAt(point), characterMeters(camera)),
             labelsCover: (point) =>
               labelsCoverPoint(targets!, point, dpr, {
                 shiftX: labelGrid.shiftX,
@@ -5214,6 +5275,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
         ...(power?.running() ?? []),
         ...(sights?.places ?? []),
+        ...(fireSight?.places ?? []),
       ],
       cover: classShares,
       nearby: classesAround(),
@@ -5276,6 +5338,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     getLife: () => ({ ...life }),
     getSeason: () => seasonSnapshot,
     isShowering: () => !!shower?.rain,
+    startFire() {
+      const lively = lifeActive() && stormsHere();
+      if (!fires) return (fireWished = lively);
+      return fires.start({ camera, lively });
+    },
+    isBurning: () => !!fires?.burning,
     isDark: nightCame,
     setEmergency(data) {
       emergency = data;

@@ -28,6 +28,7 @@ import type { LifeViewContext } from './births';
 import { spawnMargin } from './config';
 import { LifePreparation } from './preparation';
 import type { HoldReceipt, VisitorActs } from './hold';
+import type { FireReceipt } from './fire-call';
 import type { RepairReceipt } from './line-repair';
 import type { InspectionCommand } from './inspection';
 import type { SignalOffsets } from './signals';
@@ -82,6 +83,7 @@ export type FrameResult = {
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
   repair?: RepairReceipt;
+  fire?: FireReceipt;
   terrain?: TerrainSnapshot | null;
   profile?: ProfileSample;
 };
@@ -214,6 +216,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     ...(world.tapReceipts && { tapReceipts: world.tapReceipts }),
     ...(world.holdReceipt && { hold: world.holdReceipt }),
     ...(world.repair.receipt && { repair: world.repair.receipt }),
+    ...(world.fire.receipt && { fire: world.fire.receipt }),
   };
 }
 
@@ -316,6 +319,7 @@ export function createLifeWorkerApi(
           tapReceipts: result.tapReceipts,
           hold: result.hold,
           repair: result.repair,
+          fire: result.fire,
           signalOffsets: result.signalOffsets,
         });
         profiler.add('replyClone', profiler.time() - start);

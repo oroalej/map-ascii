@@ -43,6 +43,8 @@ import { RescueBoat, type RescueLook } from './rescue-boat';
 import { REPAIRS } from './road-repair';
 import { StalledCars, type Engine } from './stalled';
 import { groundFor } from './branch-spots';
+import type { Hose } from './fire-call';
+import { FireCrew } from './fire-crew';
 import { LineRepair, type Boom } from './line-repair';
 import { WADE, type Flood } from './flood';
 import { onCall, Wading } from './wade';
@@ -11274,6 +11276,8 @@ export type VisibleAgent = {
   loading?: true;
   /** A line truck with its boom out. */
   boom?: Boom;
+  /** Whoever holds the end of a fire hose. */
+  hose?: Hose;
   /** A vehicle whose engine is off, and so its headlights throw no light any more. */
   dim?: true;
   /** What the engine of one does that has died in the flood, until it runs again. */
@@ -12469,6 +12473,7 @@ export class LifeWorld {
   private works?: StreetWorks;
   /** The crew that mends a line after a storm. */
   readonly repair = new LineRepair(this);
+  readonly fire = new FireCrew(this);
   setWorks(config: RuntimeStreetWorks | undefined) {
     this.works?.clear();
     this.works = config && new StreetWorks(config, this);
@@ -13446,6 +13451,7 @@ export class LifeWorld {
     this.narrows.clear();
     this.greeting?.clear();
     this.repair.clear();
+    this.fire.clear();
     this.branches.clear();
     this.rescue.clear();
     this.stalled.clear();
@@ -15627,6 +15633,7 @@ export class LifeWorld {
     this.shower(acts?.showers, zoom, cellMeters);
     this.shine(acts?.light, weather?.minutes);
     this.repair.answer(acts?.repair);
+    this.fire.answer(acts?.fire);
     this.pruneRetired();
     if (!this.tiles.size) {
       this.folklore.clear(true);
@@ -16180,6 +16187,7 @@ export class LifeWorld {
     this.works?.step(clamped, env, zoom, this.viewContext);
     this.greeting?.step(clamped, env, zoom);
     this.repair.step();
+    this.fire.step(clamped);
     this.branches.step(clamped, env, zoom, gustAt);
     this.rescue.step(clamped, env, zoom);
     this.stalled.step(clamped, env, zoom, bounds);
@@ -17538,6 +17546,7 @@ export class LifeWorld {
       this.withKites(result, zoom, weather, bounds, maxAgents);
       this.withWorks(result, zoom, bounds, owners);
       this.repair.show(result, zoom, bounds, maxAgents);
+      this.fire.show(result, zoom, bounds, maxAgents);
       this.branches.show(result, zoom, bounds, maxAgents);
       this.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
       const admitted = inspection?.finish(result) ?? result;
@@ -17583,6 +17592,7 @@ export class LifeWorld {
     this.withKites(result, zoom, weather, bounds, maxAgents);
     this.withWorks(result, zoom, bounds, owners);
     this.repair.show(result, zoom, bounds, maxAgents);
+    this.fire.show(result, zoom, bounds, maxAgents);
     this.branches.show(result, zoom, bounds, maxAgents);
     this.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
     const admitted = inspection?.finish(result, true) ?? result;
