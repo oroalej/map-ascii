@@ -8,6 +8,7 @@
  * swept guard still admits every step, so this only decides who sets out, and who gives up.
  */
 import { DRIVER, FOLLOW, kinematicsOf, LANE, laneOffset } from './config';
+import { cruise } from './driving';
 import { emergencyParked, isUrgent } from './emergency';
 import { inTile, LifeLine } from './geometry';
 import type { JunctionTable } from './junctions';
@@ -59,6 +60,8 @@ export const PASSING = {
    * round someone who stands from so much further, as it takes the most road to at a crawl.
    */
   reach: { metres: 3.5, seconds: 1.5, nearing: 1, standing: 10 },
+  /** Falling back it goes no slower than this, m/s, or it couldn't steer. */
+  creep: 1,
   /** Behind whom it stands for so long, s, it gets past no more. */
   stuck: 2,
   /** Between two looks, s, before and meanwhile. */
@@ -67,10 +70,14 @@ export const PASSING = {
   /** Its follow distance while it pulls out, s, and how hard the one behind eases off for it, m/s². */
   headway: 0.2,
   ease: 1,
+  /** How fast someone it passes who pulls away meanwhile is taken to, m/s². */
+  gathers: 1,
   /** How much faster it slows to its own pace afterwards than whoever coasts. */
   settle: 3,
   /** Whom it passes gives way: it goes on at such a share of its pace, coasting down to it. */
   yields: 0.75,
+  /** One so near whoever is ahead of it, m and s of its own speed, gets on no faster than them. */
+  queue: { metres: 8, seconds: 2 },
   /** Someone out of sight beyond the edge of the tile comes this fast, m/s. */
   unseen: 8,
   /** Rain: how much more of the margins above. */
@@ -92,8 +99,12 @@ type Plan = {
   theirs: number;
   /** Where it is back in its lane, m along its line the way it goes. */
   back: number;
-  /** Someone comes and it can still fall back behind them. */
+  /** It won't work out after all, and it can still fall back behind them. */
   drop: boolean;
+  /** Nor can it do that, so whom it passes makes room for it. */
+  presses: boolean;
+  /** The last step it was under way in. */
+  seen: number;
   /** How long it has stood behind them, s. */
   stood: number;
   scan: number;
@@ -108,6 +119,8 @@ type Other = {
   v: number;
   half: number;
   width: number;
+  /** It stays where it is. */
+  stands?: boolean;
   /** Its middle there, m right of the line's as whoever passes sees it. */
   at: (s: number) => number;
 };
@@ -121,13 +134,33 @@ export class Passing {
   private readonly wishes = new WeakMap<Mover, Wish>();
   /** Who is being passed, by whom. */
   private readonly by = new WeakMap<Mover, Mover>();
+  private step = 0;
 
   constructor(private readonly life: TileLife) {}
+
+  /** Once per step, before anyone looks at the others. */
+  prepare(): void {
+    this.step++;
+  }
+
+  /** What someone who leaves for another tile has in mind, its places counted from where it is. */
+  handOver(m: Mover): Plan | undefined {
+    const plan = this.planOf(m);
+    this.plans.delete(m);
+    return plan && { ...plan, back: plan.back - this.life.travelled(m) };
+  }
+  /** The same once it is here. Whom it passes may come over after it. */
+  takeOver(m: Mover, plan: Plan | undefined): void {
+    if (!plan || m.maneuver?.shift === undefined) return;
+    const back = plan.back + this.life.travelled(m);
+    this.plans.set(m, { ...plan, line: m.line, back, seen: this.step });
+    for (const other of plan.passed) this.by.set(other, m);
+  }
 
   /** Once per step for each vehicle, before it moves. */
   update(index: number, dt: number, table: JunctionTable): void {
     const m = this.life.movers[index]!;
-    if (m.maneuver?.shift !== undefined) this.carryOn(m, dt);
+    if (m.maneuver?.shift !== undefined) this.carryOn(index, dt, table);
     else if (m.maneuver) this.wishes.delete(m);
     else this.consider(index, dt, table);
   }
@@ -152,7 +185,8 @@ export class Passing {
     if (m.maneuver?.shift !== undefined) {
       const plan = this.planOf(m);
       if (!plan) return speed;
-      if (plan.drop) return Math.max(0, plan.theirs - 2) * pm;
+      // Once it is behind them it goes along with them until it is back.
+      if (plan.drop) return Math.max(PASSING.creep, plan.theirs - 2) * pm;
       return plan.pace * pm;
     }
     if (this.plans.has(m)) {
@@ -160,19 +194,29 @@ export class Passing {
       if (v > speed) return Math.max(speed, v - PASSING.settle * coasting);
       this.plans.delete(m);
     }
-    const by = this.by.get(m);
+    const by = this.passer(m);
     if (!by) return speed;
+    const plan = this.planOf(by)!,
+      v = (by.v ?? 0) / pm;
+    // Nobody waits for one that gets nowhere itself, or that falls back.
+    if (plan.drop || v < 0.5) return speed;
+    // One that is past but has no room yet to go back in gets it.
+    const past = by.maneuver!.kind === 'pass' && this.ahead(m, by) > half(m) + half(by) + 1;
+    const theirs = past || plan.presses ? Math.min(plan.theirs, v) - PASSING.ease : plan.theirs;
+    return Math.min(speed, Math.max(0, theirs) * pm);
+  }
+
+  /** Who passes `m` just now. Whoever is held, hidden or taken away meanwhile no longer does. */
+  private passer(m: Mover): Mover | undefined {
+    const by = this.by.get(m);
+    if (!by) return;
     const plan =
       by.maneuver?.shift === undefined || by.line !== m.line ? undefined : this.planOf(by);
     if (!plan?.passed.includes(m)) {
       this.by.delete(m);
-      return speed;
+      return;
     }
-    // Nobody waits for one that gets nowhere itself, or that falls back.
-    if (plan.drop || (by.v ?? 0) < 0.5 * pm) return speed;
-    // One that is past but has no room yet to go back in gets it.
-    const past = by.maneuver!.kind === 'pass' && this.ahead(m, by) > half(m) + half(by) + 1;
-    return Math.min(speed, Math.max(0, plan.theirs - (past ? PASSING.ease : 0)) * pm);
+    return this.step - plan.seen <= 1 ? by : undefined;
   }
 
   /**
@@ -272,7 +316,7 @@ export class Passing {
       j = life.followLeaders[index]!,
       leader = j >= 0 ? life.movers[j]! : undefined;
     const pm = life.perMeter,
-      own = m.speed / pm;
+      own = this.own(m);
     if (
       !temper ||
       !leader ||
@@ -282,7 +326,7 @@ export class Passing {
       !this.plain(m) ||
       !this.plain(leader) ||
       leader.laneSignal ||
-      this.by.has(leader) ||
+      this.passer(leader) ||
       isUrgent(m) ||
       !!m.emergency ||
       !!m.service ||
@@ -295,7 +339,7 @@ export class Passing {
       return;
     }
     const stands = this.stands(leader),
-      theirs = this.paceOf(leader, life.followLeaders[j]! >= 0);
+      theirs = this.paceOf(j);
     if (!stands && own - theirs < temper.gain) {
       this.wishes.delete(m);
       return;
@@ -328,48 +372,68 @@ export class Passing {
     m.lanePatience = undefined;
   }
 
-  /** How fast someone goes on: its own pace, unless someone else holds it up. */
-  private paceOf(m: Mover, follows: boolean): number {
-    const v = (m.v ?? m.speed) / this.life.perMeter;
-    return follows ? v : Math.max(v, m.speed / this.life.perMeter);
+  /** How fast someone likes to go in this weather, m/s. */
+  private own(m: Mover): number {
+    return cruise(m, this.life.scenes.raining) / this.life.perMeter;
+  }
+  /**
+   * How fast someone gets on once under way: at its own pace, or at that of the slowest of the queue
+   * it is in. How fast it is just now says little where a queue pulls away.
+   */
+  private paceOf(index: number): number {
+    const { movers, followLeaders, perMeter: pm } = this.life,
+      m = movers[index]!;
+    let pace = this.own(m),
+      at = index;
+    for (let n = 0; n < 8; n++) {
+      const j = followLeaders[at]!,
+        a = movers[at]!,
+        b = movers[j];
+      if (!b || b.line !== m.line || b.dir !== m.dir) break;
+      const { metres, seconds } = PASSING.queue,
+        v = Math.max(0, a.v ?? a.speed) / pm;
+      if (this.ahead(a, b) - half(a) - half(b) > metres + seconds * v) break;
+      pace = Math.min(pace, this.stands(b) ? 0 : this.own(b));
+      at = j;
+    }
+    return Math.max(pace, (m.v ?? m.speed) / pm);
   }
 
   private plan(index: number, table: JunctionTable, temper: Temper): Plan | Why {
     const { life } = this,
-      m = life.movers[index]!,
-      pm = life.perMeter;
+      m = life.movers[index]!;
     const at = life.travelled(m),
       room = at + Math.min(life.roadProtectedRoom(m, table), life.oncoming.room(m));
     if (room - at < 2 * half(m) + 12 || life.onCornerArc(m, m)) return 'road';
     const group = life.trafficGroups.get(m.line * 2 + (m.dir === 1 ? 1 : 0)) ?? [];
-    const passed: Mover[] = [];
-    let why: Why = 'place';
+    const passed: Mover[] = [],
+      own = this.own(m);
+    let why: Why = 'place',
+      fastest = 0;
     for (let k = group.indexOf(index) + 1; k < group.length; k++) {
       const other = life.movers[group[k]!]!;
-      if (passed.length === PASSING.most || !this.plain(other) || this.by.has(other)) break;
+      if (passed.length === PASSING.most || !this.plain(other) || this.passer(other)) break;
       const stands = this.stands(other);
-      if (
-        !stands &&
-        (m.speed - (other.v ?? other.speed)) / pm < temper.gain &&
-        other !== life.movers[life.followLeaders[index]!]
-      )
+      const pace = stands ? 0 : this.paceOf(group[k]!);
+      if (!stands && own - pace < temper.gain && other !== life.movers[life.followLeaders[index]!])
         break;
       passed.push(other);
+      fastest = Math.max(fastest, pace);
       const all = passed.every((p) => this.stands(p)),
         plan: Plan = {
           line: m.line,
           shift: 0,
           passed: [...passed],
           pace: Math.min(
-            (m.speed / pm) * (all ? 1 : temper.pace),
+            own * (all ? 1 : temper.pace),
             VEHICLES[m.vehicle!].maxSpeed ?? Infinity,
             all ? PASSING.beside : Infinity,
           ),
-          theirs:
-            PASSING.yields *
-            Math.max(0, ...passed.map((p) => (this.stands(p) ? 0 : (p.v ?? p.speed) / pm))),
+          theirs: PASSING.yields * fastest,
           back: at,
           drop: false,
+          presses: false,
+          seen: this.step,
           stood: 0,
           scan: PASSING.watch,
         };
@@ -426,9 +490,11 @@ export class Passing {
       const path: number[] = [s, lat];
       for (let t = 0; t < PASSING.seconds; t += STEP) {
         const place = (o: Other) => {
-          const slower = Math.max(0, o.v - plan.theirs),
-            time = Math.min(t, slower / DRIVER.coast);
-          return o.s + o.v * t - DRIVER.coast * time * (t - time / 2);
+          if (o.stands) return o.s;
+          const change = plan.theirs - o.v,
+            rate = change < 0 ? -DRIVER.coast : PASSING.gathers,
+            time = Math.min(t, change / rate);
+          return o.s + o.v * t + rate * time * (t - time / 2);
         };
         back ||= s - nose >= place(last) + last.half + PASSING.clear;
         let target = Math.min(plan.pace, approach(room - s - nose, 0, comfort));
@@ -485,7 +551,7 @@ export class Passing {
       if (!done) return room - s - nose < 5 ? 'road' : 'place';
       if (committed) {
         plan.back = s;
-        return;
+        return s + nose > room ? 'road' : undefined;
       }
       if (needed < shift - 0.02) {
         shift = needed;
@@ -551,7 +617,8 @@ export class Passing {
 
   private other(m: Mover): Other {
     const { life } = this,
-      v = this.stands(m) ? 0 : (m.v ?? m.speed) / life.perMeter;
+      stands = this.stands(m),
+      v = stands ? 0 : (m.v ?? m.speed) / life.perMeter;
     const now = life.offsetOf(m),
       lane = this.laneOf(m);
     return {
@@ -559,6 +626,7 @@ export class Passing {
       v,
       half: half(m),
       width: VEHICLES[m.vehicle!].width,
+      stands,
       // It may go back to its lane from the curb meanwhile.
       at: (s) => Math.min(lane(s), now),
     };
@@ -637,10 +705,12 @@ export class Passing {
   }
 
   /** Someone out over the middle: past them it goes back in, and if someone comes, before that. */
-  private carryOn(m: Mover, dt: number) {
+  private carryOn(index: number, dt: number, table: JunctionTable) {
     const { life } = this,
+      m = life.movers[index]!,
       state = m.maneuver!,
       plan = this.planOf(m);
+    if (plan) plan.seen = this.step;
     if (!plan || state.kind === 'return' || state.returning) return this.goBack(m);
     const last = plan.passed.at(-1)!,
       first = plan.passed[0]!;
@@ -658,14 +728,28 @@ export class Passing {
       return this.goBack(m);
     if ((plan.scan -= dt) > 0) return;
     plan.scan = PASSING.watch;
-    const why = this.foresee(m, plan, undefined, Infinity, true);
-    if (why !== 'oncoming') {
-      plan.drop = false;
-      return;
+    const why = this.foresee(
+      m,
+      plan,
+      this.beyond(m, last),
+      life.travelled(m) + life.roadProtectedRoom(m, table),
+      true,
+    );
+    // Not beside them yet it falls back in; nearly past them it goes on, and they let it in.
+    if (why && !beside) return this.goBack(m);
+    plan.drop = !!why && plan.theirs > 1 && this.ahead(m, last) > 0;
+    plan.presses = !!why && !plan.drop;
+  }
+  /** Whoever `m` comes up behind once it is past `last`. */
+  private beyond(m: Mover, last: Mover): Mover | undefined {
+    const { trafficGroups, movers } = this.life;
+    let passed = false;
+    for (const j of trafficGroups.get(m.line * 2 + (m.dir === 1 ? 1 : 0)) ?? []) {
+      const other = movers[j]!;
+      if (passed && other !== m) return other;
+      passed ||= other === last;
     }
-    // Not beside them yet it falls back in; nearly past them it goes on.
-    if (!beside) return this.goBack(m);
-    plan.drop = plan.theirs > 1 && this.ahead(m, last) > 0;
+    return;
   }
   /** Whether whom it is to pass moves over itself now. */
   private blockedBy(m: Mover): boolean {
