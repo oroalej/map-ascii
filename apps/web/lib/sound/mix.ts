@@ -610,11 +610,16 @@ export function loopLevels(
     // In a lull they only whisper: the top of the sound opens up as they bend.
     set(name, low * bends * clamp(more * share) ** 0.75, pan, 0.6 + 0.4 * ramp(0.05, 0.6, bends));
   }
+  const { loud = 0, side = 0 } = s.runoff ?? {};
+  const runoff = loud * ramp(15.5, 18.5, s.zoom);
   for (const [name, classes, reach] of s.nearby.water_river ? RIVER_IN_VIEW : WATERS) {
     const { share, pan } = spread(s, classes);
     // Not the last trickle at the edge of earshot.
     const near = ramp(0.05, 1, reach * share);
-    set(name, ramp(14.5, 18.5, s.zoom) * near, pan, 0.3 + 0.7 * near);
+    const level = ramp(14.5, 18.5, s.zoom) * near;
+    // Rainwater in the streets sounds like a creek. Only the louder of the two is heard.
+    if (name === 'stream' && runoff > level) set(name, runoff, side, 0.3 + 0.7 * loud);
+    else set(name, level, pan, 0.3 + 0.7 * near);
   }
   // The crowd of an event drowns out what goes on behind the walls.
   for (const [name, level, pan, near, turn] of groundLoops(s, local, air, seconds))

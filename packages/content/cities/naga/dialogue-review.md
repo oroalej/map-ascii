@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 650 entries: 538 short, fictional ordinary scenes in 18 categories (264 one-speaker utterances and 274 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 653 entries: 541 short, fictional ordinary scenes in 18 categories (265 one-speaker utterances and 276 exchanges), 23 lines for someone who is clicked, 83 peddler calls and 6 sourced event cheer utterances. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -139,3 +139,10 @@ The owner chose six improvements: longer talks, people who answer each other, li
 - Also not confirmed: "uring" (charcoal), "maasgad" (salty), "natok" (coconut milk), "gamgam" (bird), "orog na" (especially), "tig-init" (hot season), "inulakitan" (caught it from you), "tukdoan" (teach), "ipapabakal" (will sell), "tinubigan" (watered).
 - "Daa" is what others say, "daw" is only for wondering or for asking gently.
 - The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.
+
+## Water in the streets (2026-12-24)
+
+Three weather scenes for when it rains hard and water runs down the streets: `weather-heavy-river` ("Garo salog an dalan!", the street is like a river), `weather-heavy-where` ("Sain daw maduman an tubig?" / "Sa salog!") and `weather-heavy-cross` ("Madagos na kita?" / "Dai pa, garo salog pa an dalan!"). They are said by people who shelter, like the other lines for heavy rain. Whoever stands in the water has the words for `rained` that were there already, such as "An sapatos ko!".
+
+- All of it is original and fictional, and uses only words that the catalog has already. No word for a current or a gutter is among them, so the lines do without.
+- **No native speaker has checked these lines.** First to ask about: whether "maduman" (will go there) is said of water as well as of people, and "Garo salog" for a street.

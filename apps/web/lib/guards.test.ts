@@ -5,10 +5,10 @@ import {
   SubdivisionAreas,
   voicesOf,
 } from '@atlas/shared/schemas';
-import { PROCESSION_DEFAULTS } from '@atlas/shared';
+import { encodeRunoff, PROCESSION_DEFAULTS } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { isCityMeta, isCityProcessions, isSearchIndexFile, isSubdivisionAreas } from './guards';
-import { isCityEmergency, isCityHistory, isVoices } from './guards';
+import { isCityEmergency, isCityHistory, isCityRunoff, isVoices } from './guards';
 import { historyFixture } from '../components/history-fixtures.test-utils';
 import { emergencyFixture } from '../components/emergency-fixtures.test-utils';
 
@@ -55,6 +55,18 @@ describe('browser shape guards agree with the schemas', () => {
       { ...emergencyFixture, targets: {} },
     ])
       expect(isCityEmergency(broken)).toBe(false);
+  });
+  it('checks the rainwater by its outer shape, which the renderer decodes', () => {
+    const runoff = encodeRunoff({ streams: [], mouths: [], source: 'Synthetic' });
+    expect(isCityRunoff(runoff)).toBe(true);
+    for (const broken of [
+      null,
+      { ...runoff, version: 2 },
+      { ...runoff, origin: [0] },
+      { ...runoff, streams: undefined },
+      { ...runoff, mouths: [] },
+    ])
+      expect(isCityRunoff(broken)).toBe(false);
   });
   it('accepts all event kinds and rejects cross-kind or misaligned geography', () => {
     const base = {

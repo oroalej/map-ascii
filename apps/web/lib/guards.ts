@@ -5,6 +5,7 @@
  */
 import {
   isEmergencyShape,
+  isRunoffShape,
   CAMERA_RANGES,
   PROCESSION_LIMITS,
   processionActorCount,
@@ -30,6 +31,8 @@ import {
 } from '@atlas/shared';
 /** Decoding it costs the page a long task, so that check is the Life worker's. */
 export const isCityEmergency = isEmergencyShape;
+/** The same, for the part of the renderer that draws it. */
+export const isCityRunoff = isRunoffShape;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

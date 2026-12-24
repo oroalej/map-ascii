@@ -10,7 +10,7 @@ import {
   type TrafficMix,
 } from '@atlas/shared';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { isCityEmergency } from '@/lib/guards';
+import { isCityEmergency, isCityRunoff } from '@/lib/guards';
 import {
   cropDateRequested,
   fullUniformsRequested,
@@ -62,6 +62,8 @@ const cellSchedule = (small: boolean): CellSchedule =>
     : DEFAULT_CELLS;
 
 const loadEmergency = cityJson('emergency', isCityEmergency);
+/** Asked for by the renderer in the first hard rain. */
+const loadRunoff = cityJson('runoff', isCityRunoff);
 
 export function AtlasCanvas({
   metaState,
@@ -212,6 +214,7 @@ export function AtlasCanvas({
         life: lifeSettings(useLifeStore.getState()),
         traffic,
         climate,
+        runoff: climate?.runoff && (() => loadRunoff(slug)),
         timezone,
         cityLife,
         dialogue,

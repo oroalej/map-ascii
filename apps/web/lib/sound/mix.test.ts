@@ -126,6 +126,24 @@ it('follows the weather, the water and the night', () => {
   expect(gain('frogs', night)).toBeGreaterThan(0);
 });
 
+it('hears rainwater in the streets like a creek: from its side, by how much there is, and up close', () => {
+  const at = (loud: number, zoom = 19) => scene({ zoom, rain: 1, runoff: { loud, side: -0.5 } });
+  expect(gain('stream', scene({ rain: 1 }))).toBe(0);
+  expect(gain('stream', at(0.3))).toBeGreaterThan(0);
+  expect(gain('stream', at(0.8))).toBeGreaterThan(gain('stream', at(0.3)));
+  expect(gain('stream', at(0.8, 16.5))).toBeLessThan(gain('stream', at(0.8)));
+  expect(gain('stream', at(0.8, 15))).toBe(0);
+  expect(loopLevels(at(0.5)).get('stream')!.pan).toBeLessThan(0);
+  // It never drowns out the rain that made it.
+  expect(gain('stream', at(0.3))).toBeLessThan(gain('rain', at(0.3)));
+  // Beside a creek the louder one is heard.
+  const creek = ground({ water_stream: 0.02 }, 0.5);
+  const both = (loud: number) => loopLevels({ ...at(loud), ...creek }).get('stream')!;
+  expect(both(0.05).pan).toBeGreaterThan(0);
+  expect(both(0.9).pan).toBeLessThan(0);
+  expect(both(0.05).gain).toBeCloseTo(gain('stream', scene({ rain: 1, ...creek })));
+});
+
 it('has roosters around houses, most at dawn, only where the pack gives them hours', () => {
   const homes = ground({ building: 0.4 });
   const hours = { from: 22, to: 7 };

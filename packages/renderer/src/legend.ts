@@ -54,7 +54,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'blooms' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'puddles' | 'runoff' | 'mist' | 'clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -81,6 +81,7 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:frogs' ||
     WILD.some(([what]) => entry.id === `info:${what}`) ||
     entry.id === 'info:puddles' ||
+    entry.id === 'info:runoff' ||
     entry.id === 'info:fireflies' ||
     entry.id === 'info:servings' ||
     entry.id === 'info:mist' ||
@@ -216,6 +217,9 @@ const CROPS = [
 ] as const;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
+/** Rainwater that runs down it: silt, and the pale front of a wave (runoff/shader.ts `LOOK`). */
+const SILT = '#d1a165';
+const FRONT = '#ebe6d5';
 /** Fireflies, as they are drawn (touch/fireflies.ts). */
 const FIREFLIES = '#e2f56a';
 /** The dawn's mist and fog, half way from night to day (life/mist.ts `mistInk`). */
@@ -522,6 +526,15 @@ export function legendEntries(
       label: 'Puddles (simulated)',
       glyphs: '-~~-',
       color: PUDDLE,
+    });
+  if (inView && has('runoff'))
+    simulated({
+      id: 'info:runoff',
+      classes: [],
+      label: 'Rainwater in the streets (simulated)',
+      glyphs: '.-~/~',
+      color: SILT,
+      colors: [SILT, SILT, SILT, FRONT, SILT],
     });
   if (inView && has('mist'))
     simulated({

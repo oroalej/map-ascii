@@ -23,6 +23,8 @@ export type HoverFrame = LifeSurfaceFrame & {
   revision: number;
   /** Whether a hold works here, so that it can be hinted at. */
   holds?: boolean;
+  /** What a thing there is called that nobody simulates, such as the water in a street. */
+  thing?: (point: readonly [number, number]) => string | undefined;
 };
 
 /** One bounded asynchronous visibility batch; no reads without a describable owner. */
@@ -168,7 +170,13 @@ export class LifeHoverController {
     }
     const c = this.candidate();
     if (!c || !frame) {
-      this.clear();
+      const thing = this.point && !frame?.labelsCover(this.point) && frame?.thing?.(this.point);
+      if (!thing) this.clear();
+      else {
+        this.held = this.pending = this.confirmed = undefined;
+        this.setInspection(false);
+        this.publish(thing);
+      }
       return;
     }
     if (this.pending && (this.pending.key !== c.key || now - this.pending.at >= validity)) {

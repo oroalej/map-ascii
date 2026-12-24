@@ -500,6 +500,12 @@ it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass 
   expect(first(narrow)).toBeLessThan(first([]));
 });
 
+it('sees the rainwater that runs down a street, also from afar', () => {
+  expect(seen(frame('road_mid', { runoff: true }))).toEqual(['runoff']);
+  expect(seen(frame('road_mid', { runoff: false }))).toEqual([]);
+  expect(seen(frame('road_mid', { runoff: true }, [], 13))).toEqual(['runoff']);
+});
+
 it('sees mist where some lies on the water, and none over land, once it lifts or from afar', () => {
   const dawn = { mist: 0.75, mistOffset: [0, 0] } as const;
   expect(seen(frame('water_river', dawn))).toEqual(['mist']);

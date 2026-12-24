@@ -12408,6 +12408,128 @@
       }
     },
     {
+      "id": "weather-heavy-river",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo salog an dalan!",
+          "en": "The street's like a river!",
+          "fil": "Parang ilog ang kalye!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hilinga, garo salog!",
+            "en": "Look, like a river!",
+            "fil": "Tingnan mo, parang ilog!"
+          },
+          {
+            "bcl": "Puro tubig an dalan!",
+            "en": "The street is all water!",
+            "fil": "Puro tubig ang kalye!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "heavy-rain"
+      }
+    },
+    {
+      "id": "weather-heavy-where",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Sain daw maduman an tubig?",
+          "en": "Where is the water going, I wonder?",
+          "fil": "Saan kaya pupunta ang tubig?"
+        },
+        {
+          "bcl": "Sa salog!",
+          "en": "To the river!",
+          "fil": "Sa ilog!"
+        }
+      ],
+      "also": [
+        [],
+        [
+          {
+            "bcl": "Diyan sana, sa salog.",
+            "en": "Just over there, to the river.",
+            "fil": "Diyan lang, sa ilog."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "heavy-rain"
+      }
+    },
+    {
+      "id": "weather-heavy-cross",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Madagos na kita?",
+          "en": "Shall we go on?",
+          "fil": "Tuloy na tayo?"
+        },
+        {
+          "bcl": "Dai pa, garo salog pa an dalan!",
+          "en": "Not yet, the street's still like a river!",
+          "fil": "Huwag muna, parang ilog pa ang kalye!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Maagi na kita?",
+            "en": "Shall we go by now?",
+            "fil": "Dadaan na ba tayo?"
+          }
+        ],
+        [
+          {
+            "bcl": "Halat nguna, an sapatos ko!",
+            "en": "Wait, my shoes!",
+            "fil": "Sandali lang, ang sapatos ko!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "heavy-rain"
+      }
+    },
+    {
       "id": "weather-easing-almost",
       "kind": "talk",
       "lines": [

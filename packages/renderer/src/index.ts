@@ -36,6 +36,7 @@ import type {
   ProcessionRoute,
   TrafficMix,
   EmergencyData,
+  RunoffData,
   CropNow,
   EmojiMood,
 } from '@atlas/shared';
@@ -170,6 +171,7 @@ import { carryGusts, gustOverMap } from './life/gusts';
 import { kiteDay } from './life/kite-day';
 import { glowOf, rollingIn, strikeAt } from './life/lightning';
 import { stepWetness, type Wetness } from './life/rain';
+import { RUNOFF, stepFlow, type Flow } from './life/runoff';
 import { eventGroundAllows, groundForRoute } from './life/ground-events';
 import {
   showerAt,
@@ -238,7 +240,7 @@ import type { CityTrees } from './species';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
 import type * as DrawingsModule from './drawings';
-import { characterMeters, characterWidth } from './characters';
+import { characterMeters, characterWidth, isFar } from './characters';
 import { Playbill } from './playbill';
 import type * as ScenesModule from './scenes';
 import type { ClassRead, InView } from './in-view';
@@ -322,6 +324,7 @@ import { themeUniforms } from './theme-uniforms';
 import { TileCache, type LoadedTile } from './tile-cache';
 import { tileKey, type TileId } from './tiles';
 import type { Fields } from './fields';
+import type { Runoff } from './runoff';
 import type { MistTrail, Wildlife } from './wildlife';
 import type { WildCue, WildScene } from './wildlife/scene';
 import type { Calendar } from './fields/farms';
@@ -484,6 +487,11 @@ export type AtlasOptions = {
   traffic?: TrafficMix;
   /** The city's winds by season (its pack's `climate`); default: a breeze from the east. */
   climate?: ClimateConfig;
+  /**
+   * Fetches where rainwater runs down its streets (`<slug>.runoff.json`), asked for once it rains
+   * hard; without it, rain only makes puddles.
+   */
+  runoff?: () => Promise<RunoffData>;
   /**
    * The city's IANA time zone (its pack's `timezone`), which its clock follows; default: the
    * sun's time at the middle of `bounds`.
@@ -831,6 +839,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lastCloudAt = performance.now();
   /** When the rain and the streets last moved on, which they also do while nobody watches. */
   let wetAt = lastCloudAt;
+  /** How full the streams in the streets run, and since when. */
+  let flow: Flow | undefined;
+  let flowAt = lastCloudAt;
   /** The city's month now (1–12), which the season's wind follows (kept by `updateSun`). */
   let cityMonth = cityTime(now(), zone).month;
   /** And its day, as days since 1970-01-01. */
@@ -1550,6 +1561,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       showers,
       fireflies: fireflies?.shown(now),
       frogs: !!wildlife?.chorus.count,
+      runoff: waterInReach()?.shows(viewBounds(), characterMeters(camera)),
       wild: wildlife?.seen,
       crops: inPast() ? undefined : fields?.crops(characterMeters(camera)),
       mist: knobs.clouds ? mist : 0,
@@ -2130,6 +2142,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       packedFor = answered;
       joinedCells = agents;
+      // Now and then someone with wet feet says so, for as long as it rains on them as well.
+      if (emojiEnabled && camera.zoom >= EMOJI_ZOOM && (wetness?.rain ?? 0) > RUNOFF.rain[0]) {
+        const wet = waterInReach()?.remark(eased, viewBounds(), at);
+        if (wet) feelAt([wet.lng, wet.lat], ['rained'], 2, 1);
+      }
       // They are nobody's to the simulation: only what is drawn has them, and the cells for clicks.
       if (chickens && camera.zoom >= touch!.CHICKEN_ZOOM) {
         eased = chickens.join(eased, {
@@ -3101,6 +3118,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const feature = found && interactive(found) ? found : null;
       const featureId = feature?.id ?? null;
       const index = feature ? source.indexOf(feature.id) : 0;
+      if (!click) mouseIndex = hit;
       if (click) {
         tapFactual = !!feature;
         const [lng, lat] = viewportFor(at, size).unproject([...point]) as [number, number];
@@ -3231,6 +3249,43 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // Farmland keeps its plain rows.
       () => {},
     );
+  };
+  /** The streams that hard rain makes in the streets (runoff/), once it has rained that hard. */
+  let runoff: Runoff | undefined;
+  let runoffAsked = false;
+  let runoffMissed = false;
+  const loadRunoff = () => {
+    if (runoffAsked || !options.runoff) return;
+    runoffAsked = true;
+    void Promise.all([import('./runoff'), options.runoff()])
+      .then(([of, data]) => {
+        runoff = new of.Runoff(data);
+        drawDirty = true;
+      })
+      // The map does without, until the next hard rain.
+      .catch(() => {
+        runoffMissed = true;
+      });
+  };
+  /** Asks for them in the first hard rain, and after a failure in the next one. */
+  const askForRunoff = (rain: number) => {
+    const hard = rain > RUNOFF.rain[0];
+    if (!hard && runoffMissed) runoffAsked = runoffMissed = false;
+    if (hard && watersRun()) loadRunoff();
+  };
+  /** Told scenes and past years have weather of their own, and streets that weren't measured. */
+  const watersRun = () => !inPast() && !playbill.story;
+  /** What there is of it to point at and to hear. From close by, a low tier draws none. */
+  const waterInReach = () =>
+    watersRun() && (isFar(camera) || programs?.roads) ? runoff?.reach : undefined;
+  /** What the mouse was last on, with facts or without. */
+  let mouseIndex = 0;
+  /** What the water under the mouse is called, unless a landmark or a tree is there. */
+  const waterNamed = (point: readonly [number, number]) => {
+    const { class: cls, name = 'the street' } = source.feature(mouseIndex) ?? {};
+    if (hoverIndex || (cls && !cls.startsWith('road_'))) return;
+    const here = waterInReach()?.at(...groundAt(point), characterMeters(camera));
+    return here && `Rainwater running down ${name} (simulated)`;
   };
   /** How many of their programs have linked, for the view. */
   let drawingsLinked = 0;
@@ -3722,6 +3777,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (flash > 0) struck = strike!.id;
       if (watch.watched() && !reducedMotion)
         mistOffset = driftClouds(mistOffset, wind, (now - lastCloudAt) / 1000, false, MIST.speed);
+      flow = stepFlow(flow, wetness.rain, Math.max(0, now - flowAt) / 1000);
+      flowAt = now;
+      if (runoff) runoff.flow = flow;
+      else askForRunoff(wetness.rain);
       lastCloudAt = now;
       if (misty && !reducedMotion)
         mistTrail?.move(
@@ -4063,6 +4122,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 ? [...(fields?.touches ?? []), ...touching, ...(wildlife?.touches ?? [])]
                 : touching,
             paddies: inPast() ? undefined : fields?.draw,
+            runoff: watersRun() ? runoff : undefined,
             light: flashlight?.beam,
             carried,
             fixtures: shownFixtures(),
@@ -4212,7 +4272,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     lifeHover.update(
       lifeHover.hasPointer &&
         !programs.boot &&
-        (lifeShown || folkloreQuads.length > 0) &&
+        (lifeShown || folkloreQuads.length > 0 || waterInReach()) &&
         lifeActive() &&
         !playbill.story?.quiet &&
         !flight &&
@@ -4235,6 +4295,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             agents: lifeAgents,
             holds: handsOn(),
             folklore: folkloreQuads,
+            thing: waterNamed,
             labelsCover: (point) =>
               labelsCoverPoint(targets!, point, dpr, {
                 shiftX: labelGrid.shiftX,
@@ -4665,6 +4726,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         taps.add(wet ? { ...tap, ground: field } : tap);
         return;
       }
+      // Rainwater ripples as well, and carries that off. Nothing falls or starts there.
+      const stream = ground ? undefined : waterInReach()?.at(lng, lat, characterMeters(camera));
+      if (stream) {
+        touches!.add([touch!.ripple(tap.at, stream)], at);
+        drawDirty = true;
+        emit('interact', { kind: 'water', lng, lat });
+        taps.add({ ...tap, ground: 'water' });
+        return;
+      }
       const reaction =
         ground &&
         touch!.react(ground, {
@@ -4911,6 +4981,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       reducedMotion = enabled;
       // A still picture has no rain to end, and with motion again the map opens as it would be.
       wetness = undefined;
+      flow = undefined;
       if (enabled) endRide();
       clearTaps();
       if (!enabled && life.enabled) host.start();
@@ -4988,6 +5059,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           )(camera.lng, camera.lat),
       strike: thundering(),
       showers: showers.map(({ at: [lng, lat], rain }) => ({ lng, lat, rain })),
+      runoff: waterInReach()?.heard(camera.lng, camera.lat),
       agents: lifeActive() ? agentsShown() : [],
       ...eventNow(),
       bursts:
