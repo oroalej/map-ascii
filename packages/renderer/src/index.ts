@@ -22,6 +22,7 @@ import {
   epochDay,
   occurrence as dateOccurrence,
   windowShares,
+  daysAhead,
   stopFor,
   type CityHistory,
   type HistoryScene,
@@ -393,8 +394,9 @@ export type LifeSettings = {
    */
   wind: WindChoice;
   /**
-   * The month (1–12) whose trees, grass, rivers and crops the map shows; without one, today's. The
-   * sun, the weather and the festivals stay where they are.
+   * The month (1–12) whose trees, grass, rivers and crops the map shows; without one, today's. In
+   * today's city its road repairs and building sites are as far as they will be by then
+   * (`daysAhead`). The sun, the weather and the festivals stay where they are.
    */
   month?: number | undefined;
 };
@@ -734,7 +736,7 @@ const LOW_CLASSES = ['farmland', 'water_river', 'water_stream', 'water_area', 'w
 const LAMP_REACH_M = 5;
 /** How often the sun's position is worked out again. */
 const SUN_MS = 1000;
-/** How long the trees, grass and rivers take to a month that is picked. */
+/** How long the trees, grass, rivers and street works take to a month that is picked. */
 const YEAR_MS = 1600;
 /** While the camera keeps moving, side work for unchanged tiles runs at most this often. */
 const SIDE_MS = 100;
@@ -1931,6 +1933,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const tapBatch = taps.batch(drawnLife?.generation);
       const held = hand?.message();
       const light = flight ? undefined : flashlight?.shines();
+      const ahead = daysOn(at);
       const stepDelta = lifePause.delta;
       const prevailing = prevailingWind(life.wind, options.climate, cityMonth);
       const { year, dayOfYear } = cropCalendar;
@@ -1983,7 +1986,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               season: season?.id ?? null,
               date: emojiDate,
               folkloreDate,
-              ...(era === undefined && { today: folkloreDate.epochDay }),
+              ...(era === undefined && { today: folkloreDate.epochDay, ...(ahead && { ahead }) }),
               sunAltitude: emojiSunAltitude,
               windPreset: prevailing.strength,
               thunder: rollingIn(thundering()),
@@ -2675,6 +2678,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** And where they came to rest last, in steps: those who keep to their edges go by that. */
   let restRiver = 0;
   let turning: { from: YearNow; to: YearNow; at: number } | undefined;
+  /** The same for the street works, in days ahead of today. */
+  let leap = { from: 0, to: 0, at: -Infinity };
   let natureSet = false;
   /** Show the year so; `arrived` where it stays, and is not on its way. */
   const showNature = (next: YearNow, arrived: boolean) => {
@@ -2690,6 +2695,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // So are the crowns that hide whoever is under them.
     drawDirty = cursorCrownDirty = true;
   };
+  /** How far on its way to a month something is that set out `since` then, 0–1. */
+  const onTheWay = (since: number, at: number) => {
+    const t = Math.min(1, (at - since) / YEAR_MS);
+    return t * t * (3 - 2 * t);
+  };
+  const daysOn = (at: number) =>
+    Math.round(leap.from + (leap.to - leap.from) * onTheWay(leap.at, at));
   const turnNature = (next: YearNow, at: number) => {
     const first = !natureSet;
     natureSet = true;
@@ -2702,7 +2714,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const advanceNature = (at: number) => {
     if (!turning) return;
     const t = Math.min(1, (at - turning.at) / YEAR_MS);
-    if (t < 1) showNature(betweenYears(turning.from, turning.to, t * t * (3 - 2 * t)), false);
+    if (t < 1) showNature(betweenYears(turning.from, turning.to, onTheWay(turning.at, at)), false);
     else showNature(turning.to, true);
     // The fields change halfway (`updateSun`).
     if (t >= 0.5 && lastSun < turning.at + YEAR_MS / 2) lastSun = -Infinity;
@@ -2838,6 +2850,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     crop = cropStageAt(cropCalendar.crops, real.year, growing);
     const grown = yearAt(options.climate, real.year, growing);
     const river = riverWhile(grown.river, eventRun().route?.kind, !!told);
+    // An event that is played again has a day of its own, and its street works are of that.
+    const ahead = life.month && !playedTime ? daysAhead(life.month, cityMonth) : 0;
+    if (ahead !== leap.to) {
+      const flies = natureSet && !reducedMotion && !playedTime;
+      leap = { from: daysOn(at), to: ahead, at: flies ? at : -Infinity };
+    }
     turnNature({ ...grown, river }, at);
     const stage = crop ? CROP_STAGES.indexOf(crop.stage) : -1;
     // A field has no look between two, so it takes the next one halfway to a month that is picked.
@@ -5012,7 +5030,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     resetProfile: () => profiler?.reset(),
     setLife(settings) {
       const next = { ...life, ...settings };
-      // Another month changes what grows and how high the rivers stand, and nobody on the map.
+      // Another month changes what grows, how high the rivers stand and how far the street works are
+      // (`updateSun`), and nobody else on the map.
       const monthOnly =
         next.month !== life.month &&
         (Object.keys(next) as (keyof LifeSettings)[]).every(
