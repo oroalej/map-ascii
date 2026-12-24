@@ -44,7 +44,7 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
   const { wide, tall } = stage;
   const high = isHigh(stage);
   // From high up it stays a light of a few characters.
-  const [length, width] = [Math.max(BARGE.length, wide * 4.6), Math.max(BARGE.width, tall * 2.6)];
+  const [length, width] = [Math.max(BARGE.length, wide * 5.2), Math.max(BARGE.width, tall * 2.9)];
   const pose = seated(stage, lies, [length, width]);
   const { x, y, angle } = pose;
   if (!stage.sees(x, y, length)) return;
@@ -68,15 +68,14 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
       const [c, r] = [col - mid, row - middle];
       if (out > 1) {
         if (out > 1 + margin / (width / 2)) continue;
-        if (high)
-          stage.set(col, row, (col + runs) & 3 ? '~' : '=', mix(WARM, GOLD, glim), floating(stage));
+        if (high) stage.set(col, row, '=', mix(WARM, GOLD, glim), floating(stage) | On.over);
         else stage.clear(col, row, AFLOAT);
         continue;
       }
       if (high) {
         // All of it is light, the brightest thing on the river.
-        const lit = (col + row + runs) % 3 > 0;
-        stage.set(col, row, out > EAVES && lit ? '*' : '#', out > EAVES && !lit ? GOLD : mix(GOLD, FLAME, 0.6 + 0.4 * glim), On.lit); // prettier-ignore
+        const lit = out < EAVES || (c - r + runs) % 3 !== 0;
+        stage.set(col, row, '#', lit ? mix(GOLD, FLAME, 0.6 + 0.4 * glim) : GOLD, On.lit | On.over);
         continue;
       }
       if (out > MEN) {
@@ -99,7 +98,7 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
     for (let i = -2; i <= 2; i++) stage.set(mid + i, middle, '=', 0xffffff, AFLOAT);
     for (const i of [-1, 1]) stage.set(mid, middle + i, '|', 0xffffff, AFLOAT);
   }
-  stage.set(mid, middle, '+', 0xffffff, high ? On.lit : AFLOAT);
+  stage.set(mid, middle, '+', 0xffffff, high ? On.lit | On.over : AFLOAT);
   if (!within(stage, 1.3)) return;
   // Flags at its four corners.
   for (const [ahead, aside, i] of [

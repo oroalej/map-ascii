@@ -10,9 +10,9 @@ export const FESTIVE: readonly FestiveRow[] = [
 
   // The river's procession.
   ['river-barge', 'Barge with the image (simulated)', '#+#', 0xffd060],
-  ['river-boats', 'Boats that tow and follow it (simulated)', '0@0', 0xffd21f],
+  ['river-boats', 'Boats of the procession (simulated)', '0@0', 0xffd21f],
   ['river-candles', 'Candles on the river (simulated)', '~*~', 0xffb040],
-  ['river-lights', 'Lights and flags on the banks (simulated)', '*v*', 0xffe0a0],
+  ['river-lights', 'Lights on its banks (simulated)', '*v*', 0xffe0a0],
 
   // Christmas.
 

@@ -36,7 +36,7 @@ export function clusters(stage: Stage, course: Course, barge: number, glim: numb
         if (lit <= 0) continue;
         const { x, y, angle, half } = course.at(s);
         // They are set out from the banks, and the boats push them there again.
-        const off = side * half * (0.88 - 0.5 * stage.dice(own, 103) ** 1.6);
+        const off = side * half * (0.9 - 0.75 * stage.dice(own, 103) ** 1.4);
         const [px, py] = [x - Math.sin(angle) * off, y + Math.cos(angle) * off];
         if (!stage.sees(px, py, 6)) continue;
         out.push({ x: px, y: py, own, count: Math.ceil(clamp(lit * 1.8) * MOST) });
@@ -48,8 +48,9 @@ export const clusterLight = (mirror: Mirror, { x, y, count }: Cluster, glim: num
 
 export function cluster(stage: Stage, { x, y, own, count }: Cluster) {
   if (isHigh(stage)) {
+    // They flicker by their color alone: a character that changes takes a moment to come up again.
     const flick = stage.dice(own, stage.beat(2, own * 0.13));
-    stage.mark(x, y, count > 5 && flick > 0.4 ? '*' : count > 2 ? '+' : '.', mix(0xf08a28, FLAME, flick ** 3), floating(stage)); // prettier-ignore
+    stage.mark(x, y, count > 3 ? '*' : count > 1 ? '+' : '.', mix(0xffa030, FLAME, flick), floating(stage)); // prettier-ignore
     return;
   }
   // Apart from each other by two characters at least.

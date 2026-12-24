@@ -95,6 +95,8 @@ export class Mirror {
     const turn = stage.beat(1.5);
     const dark = mix(DAY, NIGHT, night);
     const [high, on] = [isHigh(stage), floating(stage)];
+    // So small a wave would hardly show.
+    const far = stage.wide > 5;
     const full = FULL / (high ? RIBBON : 1);
     const least = high ? 0.5 : 0.16;
     // Strokes a few characters long that change a row at a time: so flat water breaks up a light.
@@ -113,7 +115,7 @@ export class Mirror {
       }
       const share = Math.min(1, lit);
       if (grain > least + 0.62 * share) stage.set(col, row, ' ', 0, AFLOAT);
-      else stage.set(col, row, share > 0.34 ? '~' : '-', share < 0.5 ? mix(EMBER, WARM, share * 2) : mix(WARM, FLAME, share - 0.5), on); // prettier-ignore
+      else stage.set(col, row, share > 0.34 ? (far ? '=' : '~') : '-', share < 0.5 ? mix(EMBER, WARM, share * 2) : mix(WARM, FLAME, share - 0.5), on); // prettier-ignore
     });
   }
 }

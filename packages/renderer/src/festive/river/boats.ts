@@ -304,6 +304,6 @@ const RAFT: Plan = {
 /** The light of a boat's lantern on the water, or of all those of a greater one. */
 export const lanternLight = (n: number | undefined, glim: number, since: number) => {
   const flare = flareOf(since);
-  const [reach, strength] = n !== undefined && sings(n) ? [7, 1] : [4, 0.62];
+  const [reach, strength] = n !== undefined && sings(n) ? [8, 1.1] : [5, 0.85];
   return [reach + 4 * flare, strength * (0.4 + 0.6 * glim) + 0.8 * flare] as const;
 };
