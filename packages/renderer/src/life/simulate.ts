@@ -9981,11 +9981,7 @@ export class TileLife {
     env?: LifeEnv,
   ): PedestrianView {
     if (shows && !shows('person')) return EMPTY_PEDESTRIANS;
-    if (
-      !this.movers.some((m) => m.kind === 'person') &&
-      !this.gatherers.length &&
-      !this.stalls.length
-    )
+    if (!this.movers.some((m) => isWalker(m.kind)) && !this.gatherers.length && !this.stalls.length)
       return EMPTY_PEDESTRIANS;
     const occupied = new Occupancy();
     const add = (owner: GroundAgent) => {
@@ -9995,9 +9991,9 @@ export class TileLife {
     };
     for (const m of this.movers)
       if (
-        m.kind === 'person' &&
+        isWalker(m.kind) &&
         !this.scenes.hidden(m) &&
-        (!env?.levels || m.rank < peopleShare(m, env.levels))
+        (!env?.levels || m.rank < (m.kind === 'person' ? peopleShare : moverShare)(m, env.levels))
       )
         add(m);
     for (const g of this.gatherers) if (g.rank < gathererShare(g, env?.levels)) add(g);

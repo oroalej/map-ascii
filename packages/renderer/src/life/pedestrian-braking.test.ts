@@ -17,7 +17,7 @@ import { frameBetween } from './frames';
 import type { PedestrianView } from './pedestrians';
 import { FOLLOW, PEDESTRIAN, kinematicsOf, laneOffset } from './config';
 import { VEHICLES } from './vehicles';
-import { BODY_KIND, Occupancy, bodiesOverlap, type Body } from './occupancy';
+import { BODY_KIND, ON_FOOT, Occupancy, animalSize, bodiesOverlap, type Body } from './occupancy';
 import {
   PedestrianCrossings,
   pedestrianLimit,
@@ -104,7 +104,7 @@ describe('live pedestrian readers', () => {
       occupied.set({}, [body(31, 1.6, 4, 1)]);
       const scan = vi.spyOn(occupied, 'nearestInCorridor');
       expect(reader.walkersAlong(path, 1.2, 30)).toBeCloseTo(29);
-      expect(scan).toHaveBeenCalledExactlyOnceWith(100, -30, hx, hy, 2.4, 60, BODY_KIND.human);
+      expect(scan).toHaveBeenCalledExactlyOnceWith(100, -30, hx, hy, 2.4, 60, ON_FOOT);
     }
   });
   it('preserves zero-length and sub-tolerance straight query behavior', () => {
@@ -193,7 +193,7 @@ describe('live pedestrian readers', () => {
     expect(consumed).toBe(6);
     expect(closed).toBe(true);
   });
-  it('rewrites body tags in reused buffers and filters animals through both readers', () => {
+  it('rewrites body tags in reused buffers and sees animals as well as people through both readers', () => {
     const {
       world,
       lives: [life],
@@ -210,7 +210,7 @@ describe('live pedestrian readers', () => {
       for (const view of [guard(world).pedestrians(life!), local])
         expect(
           ahead(view, human.x / life!.perMeter - 10, human.y / life!.perMeter, 1, 0, 1, 30),
-        ).toBe(Infinity);
+        ).toBeCloseTo(10 - Math.max(view.minimum, animalSize(kind).length) / 2);
       life!.movers.length = 0;
     }
     expect(life!.groundBodies(human, 0.9, out)[0]?.kind).toBe(BODY_KIND.human);
