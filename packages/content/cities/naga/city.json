@@ -796,7 +796,48 @@
           "radius_m": 300,
           "per_tile": 12
         },
+        "christmas": {
+          "carolers": { "hours": [1050, 1290] },
+          "dawn": {
+            "from": { "month": 12, "day": 16 },
+            "to": { "month": 12, "day": 24 },
+            "mass": [240, 300],
+            "landmarks": [
+              "landmark/naga-metropolitan-cathedral",
+              "landmark/penafrancia-basilica",
+              "landmark/penafrancia-shrine",
+              "landmark/immaculate-conception-parish",
+              "landmark/san-francisco-parish"
+            ]
+          },
+          "feast": { "eve": { "month": 12, "day": 24 }, "hours": [1320, 90] }
+        },
         "sources": [
+          {
+            "title": "Naga City Deck: Advent and Christmas Masses 2012 in Naga City (December 18, 2012)",
+            "url": "https://www.nagacitydeck.com/search/label/Simbang%20Gabi%20in%20Naga",
+            "note": "Lists the Cathedral's daily novena Mass at 4:00 a.m. from December 16 to 24, 2012. Another year's hours may differ. That the four other churches of the pack hold theirs at the same hour, how long it lasts, how many come and by which streets is illustrative."
+          },
+          {
+            "title": "Wikipedia: Simbang Gabi",
+            "url": "https://en.wikipedia.org/wiki/Simbang_Gabi",
+            "note": "Daily from December 16 to 24, usually at 4:00 a.m.; star lanterns lit the way of those who walked to it; bibingka and puto bumbong are eaten after it. The stalls outside the churches and their places are illustrative."
+          },
+          {
+            "title": "Wikipedia: Christmas in the Philippines",
+            "url": "https://en.wikipedia.org/wiki/Christmas_in_the_Philippines",
+            "note": "Groups of children go from house to house and sing for coins; the family feast of Noche Buena follows the last Mass of December 24, around midnight; the belen shows the Nativity. Which streets, gates, tables and the hours from 17:30 to 21:30 and from 22:00 to 01:30 are illustrative."
+          },
+          {
+            "title": "Daily Tribune: Xmas caroling in PHL through the years (December 23, 2023)",
+            "url": "https://tribune.net.ph/2023/12/23/xmas-caroling-in-phl-through-the-years",
+            "note": "Children carol with tambourines of flattened bottle caps (tansan) on a wire, shakers of cans and drums of milk cans. The groups on the map are simulated and sing old carols in the public domain or tunes of our own."
+          },
+          {
+            "title": "Wikipedia: Giant Lantern Festival",
+            "url": "https://en.wikipedia.org/wiki/Giant_Lantern_Festival",
+            "note": "The lanterns of San Fernando, Pampanga, about 20 feet across, whose thousands of bulbs a turning rotor switches so that the light dances. The model for how the map's larger star lanterns run their colors; none of that size is claimed for Naga."
+          },
           {
             "title": "Project owner: seasonal emoji moods",
             "note": "Christmas emoji and the December 24 Noche Buena feast mood are illustrative simulation choices, not records of real people or a verified event schedule."
