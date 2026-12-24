@@ -13,6 +13,7 @@ export * from './rhythm';
 export * from './peddlers';
 export * from './works';
 export * from './seasons';
+export * from './revels';
 export * from './carnival';
 export * from './seasonal-access';
 export type * from './schemas';

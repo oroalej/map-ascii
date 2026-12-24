@@ -3,6 +3,7 @@ import type { RhythmCurve, SeasonAnchorKind } from './rhythm';
 import type { LocalizedText, Source } from './schemas';
 import type { SeasonalPoint, CarnivalComponent } from './seasonal-record';
 import type { SeasonEmojiEntry } from './emoji';
+import type { SeasonRevels, SeasonVigil } from './revels';
 export * from './seasonal-record';
 
 /** Selected source ways, optionally trimmed to the frontage of an OSM feature. */
@@ -69,6 +70,8 @@ export type SeasonConfig = {
   candles?: SeasonCandles;
   visitors?: SeasonVisitors;
   congregations?: SeasonCongregations;
+  revels?: SeasonRevels;
+  vigils?: SeasonVigil[];
   sources: Source[];
 };
 
@@ -136,6 +139,8 @@ export function runtimeSeason(season: SeasonConfig): RuntimeSeasonConfig {
     candles,
     visitors,
     congregations,
+    revels,
+    vigils,
   } = season;
   return {
     id,
@@ -149,6 +154,8 @@ export function runtimeSeason(season: SeasonConfig): RuntimeSeasonConfig {
     ...(candles && { candles }),
     ...(visitors && { visitors }),
     ...(congregations && { congregations }),
+    ...(revels && { revels }),
+    ...(vigils && { vigils }),
     ...(bunting && {
       bunting: {
         label: bunting.label,
@@ -205,6 +212,11 @@ export function expandSeasons(seasons: readonly RuntimeSeasonConfig[]): RuntimeS
       season.emoji,
       included.map((s) => s.emoji),
     );
+    const revels = season.revels ?? included.find((s) => s.revels)?.revels;
+    const vigils = composeSeasonInstallations(
+      season.vigils,
+      included.map((s) => s.vigils),
+    );
     return {
       ...season,
       ...(lanterns && { lanterns }),
@@ -219,6 +231,8 @@ export function expandSeasons(seasons: readonly RuntimeSeasonConfig[]): RuntimeS
       ...(congregations && { congregations }),
       ...(installations.length && { installations }),
       ...(emoji.length && { emoji }),
+      ...(revels && { revels }),
+      ...(vigils.length && { vigils }),
     };
   });
 }

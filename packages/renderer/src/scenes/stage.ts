@@ -41,10 +41,11 @@ export type Paints = {
 
 /** A color `share` of the way from one to another. */
 export const mix = (a: Ink, b: Ink, share: number): Ink =>
-  [16, 8, 0].reduce((all, shift) => {
-    const [from, to] = [(a >> shift) & 255, (b >> shift) & 255];
-    return all | (Math.round(from + (to - from) * share) << shift);
-  }, 0);
+  // It is asked for thousands of times a picture, hence so plain.
+  (part(a >> 16, b >> 16, share) << 16) |
+  (part((a >> 8) & 255, (b >> 8) & 255, share) << 8) |
+  part(a & 255, b & 255, share);
+const part = (from: number, to: number, share: number) => Math.round(from + (to - from) * share);
 /** A color `share` of the way to black. */
 export const dimmed = (color: Ink, share: number) => mix(color, 0, share);
 
@@ -305,19 +306,22 @@ export class Stage {
     const [r, g, b] = [(color >> 16) * strength, ((color >> 8) & 255) * strength, (color & 255) * strength]; // prettier-ignore
     const [left, right] = [Math.floor((x - reach) / wide), Math.ceil((x + reach) / wide)];
     const [top, bottom] = [Math.floor((y - reach) / tall), Math.ceil((y + reach) / tall)];
-    for (let row = Math.max(0, top); row < Math.min(rows, bottom); row++)
-      for (let col = Math.max(0, left); col < Math.min(cols, right); col++) {
-        // Not `Math.hypot`: there are thousands of these in a picture.
-        const off = (((col + 0.5) * wide - x) ** 2 + ((row + 0.5) * tall - y) ** 2) / reach ** 2;
-        if (off >= 1) continue;
-        const share = (1 - Math.sqrt(off)) ** 2;
-        const i = (row * cols + col) * 4;
+    const [from, to] = [Math.max(0, left), Math.min(cols, right)];
+    for (let row = Math.max(0, top); row < Math.min(rows, bottom); row++) {
+      const dy = (row + 0.5) * tall - y;
+      for (let col = from, i = (row * cols + from) * 4; col < to; col++, i += 4) {
+        const dx = (col + 0.5) * wide - x;
+        // Not `hypot`, which takes ten times as long.
+        const near = 1 - Math.sqrt(dx * dx + dy * dy) / reach;
+        if (near <= 0) continue;
+        const share = near * near;
         light[i] = light[i]! + r * share;
         light[i + 1] = light[i + 1]! + g * share;
         light[i + 2] = light[i + 2]! + b * share;
         // What is lit is seen again as by day.
         light[i + 3] = light[i + 3]! + (255 - light[i + 3]!) * share * 0.8;
       }
+    }
   }
 
   /** Stamps are drawn once for each `key`, which has to say all they depend on. */

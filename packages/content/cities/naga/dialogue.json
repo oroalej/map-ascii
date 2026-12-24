@@ -3623,6 +3623,154 @@
       },
       "delivery": "utterance",
       "speakers": [0]
+    },
+    {
+      "id": "midnight-count",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Tulo! Duwa! Saro!",
+          "en": "Three! Two! One!",
+          "fil": "Tatlo! Dalawa! Isa!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Wikipedia: Central Bikol (numbers)",
+          "url": "https://en.wikipedia.org/wiki/Central_Bikol",
+          "note": "The numbers one to ten in Central Bikol: saro, duwa, tulo. The line is composed and who says it is simulated; no native speaker has reviewed it."
+        }
+      ],
+      "conditions": {
+        "festive": ["midnight"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "new-year-greeting",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Maugmang Bagong Taon!",
+          "en": "Happy New Year!",
+          "fil": "Manigong Bagong Taon!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Solo trip - Kerwin Orville Tate (2020)",
+          "url": "https://magbikolkita.com/layason-officer/solo-trip/",
+          "note": "Local Bikol writing uses maugma (happy). The line is composed and who says it is simulated; no native speaker has reviewed it."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar, for the form only; the greeting is not quoted from it."
+        }
+      ],
+      "conditions": {
+        "festive": ["midnight", "new-year"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "midnight-meal",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Media noche na! Makakan na kita!",
+          "en": "It's media noche! Let's eat!",
+          "fil": "Media noche na! Kumain na tayo!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Inquirer: 10 Filipino traditions to bring luck and prosperity for the New Year",
+          "url": "https://usa.inquirer.net/162935/10-filipino-traditions-to-bring-luck-and-prosperity-for-the-new-year",
+          "note": "Families eat together at midnight on New Year's Eve, with round fruits on the table. The line is composed and who says it is simulated; no native speaker has reviewed it."
+        }
+      ],
+      "conditions": {
+        "festive": ["midnight"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "new-year-horns",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Torotooot! Torotooot!",
+          "en": "Toot! Toot!",
+          "fil": "Torotooot! Torotooot!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Inquirer: 10 Filipino traditions to bring luck and prosperity for the New Year",
+          "url": "https://usa.inquirer.net/162935/10-filipino-traditions-to-bring-luck-and-prosperity-for-the-new-year",
+          "note": "Noise is made at New Year with torotot (paper horns), pots and pans. The call imitates the horn. The line is composed and who says it is simulated; no native speaker has reviewed it."
+        }
+      ],
+      "conditions": {
+        "festive": ["new-year"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "new-year-rockets",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Hilinga an kwitis!",
+          "en": "Look at the rockets!",
+          "fil": "Tingnan mo ang mga kwitis!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Philstar: List of legal firecrackers, pyrotechnic devices (2018)",
+          "url": "https://www.philstar.com/headlines/2018/12/24/1879611/list-legal-firecrackers-pyrotechnic-devices",
+          "note": "Kwitis, a small rocket, is among the devices that may be sold."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar, for the form only, which is that of this pack's earlier lines (hilinga an …, look at the …). The line is composed and who says it is simulated; no native speaker has reviewed it."
+        }
+      ],
+      "conditions": {
+        "festive": ["new-year"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "new-year-sky",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Magayon an langit!",
+          "en": "The sky is beautiful!",
+          "fil": "Ang ganda ng langit!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi vocabulary: magayon (beautiful), an (topic marker). Langit is the sky. The line is composed and who says it is simulated; no native speaker has reviewed it."
+        }
+      ],
+      "conditions": {
+        "festive": ["new-year"]
+      },
+      "delivery": "utterance",
+      "speakers": [0]
     }
   ]
 }

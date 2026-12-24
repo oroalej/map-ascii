@@ -1870,9 +1870,37 @@ export const Season = z
         hours: RhythmCurve,
       })
       .optional(),
+    revels: z
+      .strictObject({
+        label: z.string().trim().min(1),
+        eve: MonthDaySchema,
+        hours: RhythmCurve,
+        gathers: z
+          .array(z.strictObject({ at: LngLat, radius_m: z.number().min(6).max(60) }))
+          .max(12)
+          .optional(),
+      })
+      .optional(),
+    vigils: z
+      .array(
+        z.strictObject({
+          eve: MonthDaySchema,
+          until_min: z.int().min(1).max(360),
+          share: z.number().gt(0).max(1),
+        }),
+      )
+      .min(1)
+      .max(8)
+      .optional(),
     sources: Sources,
   })
   .superRefine((season, ctx) => {
+    const eves = [season.revels?.eve, ...(season.vigils ?? []).map(({ eve }) => eve)];
+    for (const eve of eves) {
+      const day = eve && occurrence(2001, eve);
+      if (day !== undefined && !seasonContains(season.window, 2001, day))
+        ctx.addIssue({ code: 'custom', message: "an eve must be one of the season's days" });
+    }
     for (const [index, entry] of (season.emoji ?? []).entries())
       for (const date of entry.days ?? [])
         for (let year = 2000; year < 2400; year++) {
@@ -1930,7 +1958,8 @@ export const Season = z
       !season.emoji?.length &&
       !season.candles &&
       !season.visitors &&
-      !season.congregations
+      !season.congregations &&
+      !season.revels
     )
       ctx.addIssue({ code: 'custom', message: 'a season needs at least one decoration' });
   }) satisfies z.ZodType<SeasonConfig>;

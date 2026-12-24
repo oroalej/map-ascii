@@ -21,6 +21,8 @@ import {
   harvestAt,
   epochDay,
   occurrence as dateOccurrence,
+  revelsAt,
+  vigilOf,
   windowShares,
   stopFor,
   type CityHistory,
@@ -2814,6 +2816,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     emit('seasonchange', seasonSnapshot);
   };
   let liveOccurrence: string | undefined;
+  /** What the city's clock shows, for what goes by the day and the hour of it. */
+  const cityClock = () => ({
+    minutes: cityMinutes,
+    month: cityMonth,
+    day: new Date(folkloreDate.epochDay * 86_400_000).getUTCDate(),
+  });
+  /** The night homes stay up for, if this is one. */
+  const vigilNow = () => vigilOf(season?.vigils, cityClock(), emojiDate.preview);
   let windowShare = windowShareUniform(windowShares(0, options.cityLife));
   let windowsDrawn = windowShare;
   let windowSpell = 0;
@@ -2983,7 +2993,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       drawDirty = true;
     }
     // Always the latest too, so that no two windows on the screen need to go dark at once.
-    windowShare = windowShareUniform(windowShares(local.minutes, options.cityLife));
+    windowShare = windowShareUniform(windowShares(local.minutes, options.cityLife, vigilNow()));
     if (windowShare.some((share, i) => Math.abs(share - windowsDrawn[i]!) > 0.001)) {
       windowsDrawn = windowShare;
       drawDirty = true;
@@ -3266,9 +3276,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       zoom: camera.zoom,
       bounds: viewBounds(),
       night: 1 - daylight,
-      minutes: cityMinutes,
-      month: cityMonth,
-      day: new Date(folkloreDate.epochDay * 86_400_000).getUTCDate(),
+      ...cityClock(),
       preview: emojiDate.preview,
       wind,
       rain: rainOnLife(),
@@ -3278,8 +3286,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       crowd: targets && lifeRaster(targets)?.crowd,
       fixtures: shownFixtures(),
       tiles: lifeInputs,
+      homes: fireworkSites,
       dark: isDark,
     });
+  };
+  /**
+   * How many of a season's fireworks go off by themselves: as many as the hour has, if it is a night
+   * with hours. The stage draws that night's own (festive/new-year), and then none of these do.
+   */
+  const shellShare = () => {
+    const revels = season?.revels;
+    if (!revels) return 1;
+    if (festive?.busy && !reducedMotion) return 0;
+    return emojiDate.preview ? 1 : revelsAt(revels, cityClock());
   };
   /** Whether a click is on something of theirs; then it is told of. */
   const tapFestive = (click: FestiveClick): boolean => {
@@ -4218,6 +4237,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
                 viewport: sparkViewport(glow.target, whole, grid),
                 rows: glow.target.rows,
               },
+              shellShare(),
             );
             requestedFireworks = undefined;
             if (glow)
@@ -4282,7 +4302,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             moon,
             awake:
               fresh && !isFocused(focus)
-                ? drawings.awakeRoofs(daylight, cityMinutes, options.cityLife)
+                ? drawings.awakeRoofs(daylight, cityMinutes, options.cityLife, vigilNow())
                 : undefined,
             species: species(),
             time: reducedMotion ? 0 : time,
