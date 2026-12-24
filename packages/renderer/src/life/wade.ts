@@ -42,8 +42,11 @@ const WADING = {
   look: [1, 2],
   lookSalt: 2741.337,
   patience: 2.5,
-  /** Turning round takes it so many times as long as where a street ends (life/swing.ts), at this pace, m/s. */
-  round: { slower: 2.2, pace: 1.2 },
+  /**
+   * Turning round takes it so many times as long as where a street ends (life/swing.ts). It goes at
+   * this pace meanwhile, m/s, at first and by the end, so that it comes out of its turn on the move.
+   */
+  round: { slower: 2.2, pace: [0.3, 2.8] },
   /** Nose to nose with somebody in a narrow street under water, a light one soon gives way, s. */
   giveUp: 8,
   /** After so many turns no further than this from each other, m, it is shut in, and goes through. */
@@ -233,7 +236,9 @@ export class Wading {
     const next = reach * pm > left ? this.next(m) : undefined;
     // Nobody rushes through water.
     const own = Math.min(speed, m.speed);
-    let pace = m.swing ? Math.min(speed, WADING.round.pace * pm) : speed;
+    const [from, to] = WADING.round.pace;
+    const turned = m.swing ? 1 - m.swing.left / m.swing.seconds : 1;
+    let pace = m.swing ? Math.min(speed, (from + (to - from) * turned ** 2) * pm) : speed;
     for (let s = 0; s <= reach; s += WADING.station) {
       const over = s * pm - left;
       if (over > 0 && !next) break;
