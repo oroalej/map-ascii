@@ -234,18 +234,22 @@ describe('Glide', () => {
     expect(from.boom!.to[0] / METER).toBeCloseTo(1);
   });
 
-  it('keeps those in a turning group where they stand, and eases a speed and a wake', () => {
-    const group = (lateral: number, wake: number) =>
+  it('keeps those in a turning group where they stand, and eases a speed, a wake and a stroke', () => {
+    const group = (lateral: number, wake: number, work: 'dig' | 'rake' = 'dig') =>
       agent(1, 0, {
         kind: 'person',
         vehicle: undefined,
         wake,
+        ...{ work, worked: 10 * wake },
         people: [{ figure: 'adult', paint: 1, lateral, back: 0, flap: 0 }],
       });
     const from = group(1, 0.2);
     const [seen] = between([from], [group(0, 0.6)]).on(0.5);
     expect(seen!.people![0]!.lateral).toBeCloseTo(0.5);
     expect(seen!.wake).toBeCloseTo(0.4);
+    expect(seen!.worked).toBeCloseTo(4);
+    // Not from one work into the next.
+    expect(between([from], [group(0, 0.6, 'rake')]).on(0.5)[0]!.worked).toBe(2);
     expect(from.people![0]!.lateral).toBe(1);
   });
 

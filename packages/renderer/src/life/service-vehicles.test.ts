@@ -275,6 +275,27 @@ describe('one that is sent to a place', () => {
     expect([run.over, run.made]).toEqual(['done', 2]);
     expect(tiles).toEqual(new Set([home.x, east.x]));
   });
+
+  it('keeps to the curb right before it, though it looks for the way again there', () => {
+    // As it does when it comes to the edge of a tile; another one it would be too late for.
+    const t = town();
+    const { service } = t.world;
+    const run = service.send(round('a', [{ at: at([360, 304]), seconds: 2 }]));
+    t.until(() => (service.wayLeft(run) ?? Infinity) < 30, 120);
+    type Curb = { at: number };
+    const inside = service as unknown as {
+      world: { view(): object };
+      jobs: Map<string, { goal?: Curb | undefined }>;
+      first(job: object, goals: Curb[], view: object): { way: { cost: number } };
+    };
+    const job = inside.jobs.get(run.id)!,
+      goal = { ...job.goal!, at: job.goal!.at - service.wayLeft(run)! + 22 };
+    const far = () => inside.first(job, [goal], inside.world.view()).way.cost;
+    expect(far()).toBeLessThan(60);
+    // Or it is once round the block.
+    job.goal = undefined;
+    expect(far()).toBeGreaterThan(200);
+  });
 });
 
 describe('the traffic', () => {
@@ -293,8 +314,9 @@ describe('the traffic', () => {
     for (const car of cars) expect(car.v).toBeLessThan(0.05 * perMeter);
     const back = t.where(run)!.x - VEHICLES.garbagetruck.length / 2;
     const nose = cars.map((car) => car.x / perMeter + VEHICLES.car.length / 2);
-    expect(back - nose[0]!).toBeGreaterThan(1);
-    expect(back - nose[0]!).toBeLessThan(6);
+    // With room for the crew behind it.
+    expect(back - nose[0]!).toBeGreaterThan(4.4);
+    expect(back - nose[0]!).toBeLessThan(7);
     expect(nose[1]).toBeLessThan(nose[0]! - VEHICLES.car.length);
     t.until(() => cars.every((car) => car.x / perMeter > 420), 60);
     expect(cars.every((car) => car.x / perMeter > 420)).toBe(true);

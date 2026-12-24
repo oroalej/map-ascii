@@ -431,6 +431,7 @@ export type FigureName =
   | 'child-idle'
   | 'haul'
   | 'wave'
+  | 'wave-one'
   | 'hang'
   | 'fisher'
   | Worn

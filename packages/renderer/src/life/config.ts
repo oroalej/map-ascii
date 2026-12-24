@@ -534,6 +534,8 @@ export const TRAIN = {
   approach: [12, 30] as const,
   coaches: [2, 4] as const,
   coupling: 1,
+  /** How far from either end of a car it stands on the track, as a share of its length. */
+  bogies: 0.15,
   dwell: [20, 40] as const,
   stationReach: 25,
   stationGap: 150,
