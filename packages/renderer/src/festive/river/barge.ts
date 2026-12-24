@@ -35,7 +35,8 @@ const flareOf = ({ cheered }: Shown) => (cheered < 0 ? 0 : clamp(1 - cheered / 6
 /** Its light on the water and the banks, which grows as the day goes. */
 export function bargeLight(stage: Stage, mirror: Mirror, { x, y, angle }: Pose, shown: Shown) {
   const flare = flareOf(shown);
-  const pool = 15 + 13 * shown.glim + 10 * flare;
+  // From high up it lights as many characters, not as many meters.
+  const pool = Math.max(15, stage.wide * 9) + 13 * shown.glim + 10 * flare;
   stage.glow(x, y, pool * 0.9, 0xffa838, 0.3 + 0.5 * shown.glim + 0.3 * flare);
   mirror.shine(x, y, pool * 1.25, 0.7 + 0.75 * shown.glim + 0.6 * flare, pool * 0.85, angle);
 }
@@ -74,8 +75,7 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
       }
       if (high) {
         // All of it is light, the brightest thing on the river.
-        const lit = out < EAVES || (c - r + runs) % 3 !== 0;
-        stage.set(col, row, '#', lit ? mix(GOLD, FLAME, 0.6 + 0.4 * glim) : GOLD, On.lit | On.over);
+        stage.set(col, row, '#', out < EAVES ? WHITE : mix(GOLD, FLAME, 0.6 + 0.4 * glim), On.lit | On.over); // prettier-ignore
         continue;
       }
       if (out > MEN) {
@@ -98,7 +98,8 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
     for (let i = -2; i <= 2; i++) stage.set(mid + i, middle, '=', 0xffffff, AFLOAT);
     for (const i of [-1, 1]) stage.set(mid, middle + i, '|', 0xffffff, AFLOAT);
   }
-  stage.set(mid, middle, '+', 0xffffff, high ? On.lit | On.over : AFLOAT);
+  stage.set(mid, middle, high ? '#' : '+', 0xffffff, high ? On.lit | On.over : AFLOAT);
+  if (high) rays(stage, mid, middle, across, down, glim);
   if (!within(stage, 1.3)) return;
   // Flags at its four corners.
   for (const [ahead, aside, i] of [
@@ -110,6 +111,27 @@ export function barge(stage: Stage, lies: Pose, shown: Shown) {
     // prettier-ignore
     const [u, v] = [ahead * length, aside * width];
     streamer(stage, [x + u * cos - v * sin, y + u * sin + v * cos], wind, 3.4, i & 1 ? [0x5fa8ff, WHITE] : [0xff5f7a, GOLD], i * 2, AFLOAT); // prettier-ignore
+  }
+}
+
+/** The light that breaks from it, seen from high up: four rays, so the eye finds it at once. */
+function rays(
+  stage: Stage,
+  mid: number,
+  middle: number,
+  across: number,
+  down: number,
+  glim: number,
+) {
+  // prettier-ignore
+  const on = On.lit | On.over;
+  for (let i = 0; i < 4; i++) {
+    const ink = mix(FLAME, WARM, i / 4);
+    if (i / 4 > 0.4 + glim) return;
+    for (const side of [-1, 1]) {
+      stage.set(mid + side * (across + i), middle, '-', ink, on);
+      if (i < 2) stage.set(mid, middle + side * (down + i), '|', ink, on);
+    }
   }
 }
 

@@ -92,9 +92,11 @@ export class Mirror {
   draw(night: number) {
     const { stage, light } = this;
     const { cols } = stage;
-    const turn = stage.beat(1.5);
     const dark = mix(DAY, NIGHT, night);
     const [high, on] = [isHigh(stage), floating(stage)];
+    // From high up they stay: a character that changes takes a moment to come up again, and the
+    // ribbon would be gone half of the time.
+    const turn = high ? 0 : stage.beat(1.5);
     // So small a wave would hardly show.
     const far = stage.wide > 5;
     const full = FULL / (high ? RIBBON : 1);

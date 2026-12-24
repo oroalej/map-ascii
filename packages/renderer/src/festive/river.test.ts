@@ -63,7 +63,7 @@ describe('what is on the river', () => {
     expect(around(lines, 50, 50, 8).match(/#/g)!.length).toBeGreaterThan(12);
     // One of so few characters is a light still.
     const far = drawn(river(), flowing({ zoom: 16 }), viewOf(40, 20, 6, 10)).lines;
-    expect(far[5]!.slice(4, 13)).toMatch(/[#*][+][#*]/);
+    expect(far[5]!.slice(4, 13)).toMatch(/###/);
   });
 
   it('fills with lights as the day goes', () => {
