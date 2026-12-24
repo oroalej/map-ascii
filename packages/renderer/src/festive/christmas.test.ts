@@ -320,3 +320,76 @@ it('has no crib where all is built over, also by what only the next tile knows',
   expect(part.seen!(frame)).not.toContain('crib');
   expect(part.sounds!(frame).map(({ of }) => of)).not.toContain('rice-cakes');
 });
+
+/** In a shower that has gone on for a while, and in a storm. */
+const RAIN = { rain: 0.8, wet: 1, storm: false, cover: 1, gale: 0 };
+const STORM = { rain: 1, wet: 1, storm: true, cover: 1, gale: 1 };
+const GALE = { wind: { from: 45, dir: [-0.7, 0.7] as [number, number], strength: 1.5 } };
+
+it('has carolers and those at the dawn Mass under umbrellas, and no child out in a storm', () => {
+  const seen = (over: Partial<FestiveFrame>) => {
+    const part = christmas();
+    drawn(part, night(over), wide);
+    return part.seen!(night(over));
+  };
+  expect(seen({ weather: RAIN })).toEqual(expect.arrayContaining(['carolers', 'umbrellas']));
+  expect(seen({ weather: STORM, ...GALE })).not.toContain('carolers');
+  const dawn = { minutes: 250, day: 20 };
+  expect(seen(dawn)).not.toContain('umbrellas');
+  for (const weather of [RAIN, STORM])
+    expect(seen({ ...dawn, weather })).toEqual(
+      expect.arrayContaining(['dawn-mass', 'umbrellas', 'tents', 'rice-cakes']),
+    );
+});
+
+it('carries the tables of Christmas Eve in one by one, and leaves some under canvas', () => {
+  const tables = (weather: FestiveFrame['weather']) => {
+    const part = christmas();
+    const frame = night({ minutes: 23 * 60, weather });
+    // Whoever sits at one answers a click there.
+    drawn(part, frame, wide);
+    let found = 0;
+    for (const south of [25.5, 34.5, 65.5, 74.5]) for (let east = 0; east < 200; east += 6) found += Number(part.tap!(click(east, south), frame) === 'christmas-feast'); // prettier-ignore
+    return { found, tents: part.seen!(frame).includes('tents') };
+  };
+  const [dry, half, wet] = [{ ...RAIN, rain: 0, wet: 0, cover: 0 }, { ...RAIN, cover: 0.5 }, RAIN].map(tables); // prettier-ignore
+  expect(dry!.tents).toBe(false);
+  expect(half!.found).toBeLessThan(dry!.found);
+  expect(wet!.found).toBeLessThan(half!.found);
+  expect(wet!.tents).toBe(true);
+});
+
+it('swings the strings in a storm, which puts some of them out and leaves the others lit', () => {
+  const at = (over: Partial<FestiveFrame>) =>
+    drawn(christmas(), night({ minutes: 22 * 60, day: 10, ...over }), wide);
+  const lit = (over: Partial<FestiveFrame>) => at(over).stage.light.reduce((all, v, i) => (i % 4 ? all : all + v), 0); // prettier-ignore
+  const [dry, storm] = [lit({}), lit({ weather: STORM, ...GALE })];
+  expect(storm).toBeLessThan(0.9 * dry);
+  expect(storm).toBeGreaterThan(0.2 * dry);
+  expect(at({ weather: RAIN }).stage.marks.join()).not.toBe(at({}).stage.marks.join());
+});
+
+it('has the pastoras wait under canvas in the rain, dance for a click, and stay home from a storm', () => {
+  const part = christmas();
+  const at = (time: number, weather = RAIN) => night({ time, weather, fixtures: [tree()] });
+  drawn(part, at(40), wide);
+  expect(part.seen!(at(40))).toEqual(expect.arrayContaining(['pastoras', 'tents']));
+  expect(part.sounds!(at(40)).map(({ of }) => of)).not.toContain('pastoras');
+  expect(part.tap!(click(108.8, 50), at(40))).toBe('pastoras');
+  drawn(part, at(42), wide);
+  expect(part.seen!(at(42))).toContain('umbrellas');
+  expect(part.sounds!(at(42)).map(({ of }) => of)).toContain('pastoras');
+  drawn(part, at(60, STORM), wide);
+  expect(part.seen!(at(60, STORM))).not.toContain('pastoras');
+  expect(part.seen!(at(60, STORM))).toContain('christmas-tree');
+});
+
+it('has whoever is at home speak of the storm to somebody who knocks, and no carolers come', () => {
+  const part = christmas();
+  const frame = (time: number) => night({ time, minutes: 23 * 60, day: 10, weather: STORM });
+  drawn(part, frame(40), wide);
+  part.tap!(click(100, 20, { ground: 'building' }), frame(40));
+  drawn(part, frame(48), wide);
+  expect(part.seen!(frame(48))).not.toContain('carolers');
+  expect(part.bubbles!(frame(41))).toContainEqual(expect.objectContaining({ topic: 'gale' }));
+});
