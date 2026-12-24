@@ -8,6 +8,7 @@ import {
   floodLevel,
   floodOverMap,
   floodUniforms,
+  leaves,
   lowAt,
   lowlandsOf,
   stepSoak,
@@ -51,6 +52,24 @@ describe('where the water stands', () => {
     expect(share(1, 0.33)).toBeGreaterThan(0.01);
     expect(share(1, 0.33)).toBeLessThan(0.12);
     expect(share(1, FLOOD.deepest)).toBe(0);
+  });
+  it('creeps in from the bottom of a hollow, and never fills one at once', () => {
+    const step = 1 / 64;
+    const shares = Array.from({ length: 65 }, (_, i) => share(i * step));
+    for (let i = 1; i < shares.length; i++) expect(shares[i]! - shares[i - 1]!).toBeLessThan(0.01);
+    // Whoever has it before their door sees it rise by a few centimeters in a second.
+    for (const at of places)
+      for (let level = step; level < 0.4; level += step)
+        if (floodAt(at, level - step, []) <= 0) expect(floodAt(at, level, [])).toBeLessThan(0.045);
+  });
+  it('leaves a place at the height that says so', () => {
+    for (const at of places.slice(0, 500)) {
+      const stood = stoodAt(at, 0.8, []);
+      if (stood <= 0) continue;
+      const level = leaves(stood, 0.8);
+      expect(floodAt(at, level + 0.005, [])).toBeGreaterThan(0);
+      expect(floodAt(at, level - 0.005, [])).toBeLessThanOrEqual(0);
+    }
   });
   it('is where the lie of the land has it, told in full or only as far as it matters', () => {
     for (const level of [0.1, 0.5, 1])

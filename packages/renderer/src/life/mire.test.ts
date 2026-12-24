@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FLOOD, floodGlsl, stoodAt } from './flood';
+import { FLOOD, floodGlsl, leaves, stoodAt } from './flood';
 import { MIRE, mireAt, mireGlsl, muddyAt, stepMire, type Mire } from './mire';
 
 const later = (was: Mire | undefined, level: number, seconds: number, rain = 0) => {
@@ -73,13 +73,13 @@ describe('the mud there', () => {
     // Its twin asks for the same two numbers, and is made of the same ones.
     expect(floodGlsl).toContain('uniform vec2 u_mire;');
     const [thin, one, deep, lasts] = /mix\(([\d.]+), ([\d.]+), min\(1\.0, stood \/ ([\d.]+)\)\) - bare \/ ([\d.]+)/.exec(mireGlsl)!.slice(1).map(Number); // prettier-ignore
-    const [drain, rise] = /u_mire\.y - ([\d.]+) \* min\(u_mire\.x, stood \/ ([\d.]+)\)/.exec(mireGlsl)!.slice(1).map(Number); // prettier-ignore
+    const [drain] = /u_mire\.y - ([\d.]+) \* \(u_mire\.x - leaves\(stood, u_mire\.x\)\)/.exec(mireGlsl)!.slice(1).map(Number); // prettier-ignore
     for (const [stood, age] of [
       [0.03, 20],
       [0.2, 240],
       [0.45, 500],
     ] as const) {
-      const bare = Math.max(0, age - drain! * Math.min(1, stood / rise!));
+      const bare = Math.max(0, age - drain! * (1 - leaves(stood, 1)));
       const twin = thin! + (one! - thin!) * Math.min(1, stood / deep!) - bare / lasts!;
       expect(mireAt(stood, at(age))).toBeCloseTo(twin, 3);
     }

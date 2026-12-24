@@ -4,7 +4,7 @@
  * the water has left it: the shaders and the legend work that out for a place from how high the water
  * stood at its highest and how long ago that was, which is all that is kept of it.
  */
-import { FLOOD, stoodAt, type Lowland } from './flood';
+import { FLOOD, leaves, stoodAt, type Lowland } from './flood';
 import type { Meters } from './sky';
 
 /** How high the water stood at its highest, 0-1, and for how long it has been going down, s. */
@@ -28,9 +28,6 @@ export const MIRE = {
   litter: 620,
 } as const;
 
-/** How much deeper the water stands everywhere at its highest level than at none, m. */
-const RISE = FLOOD.depth * (FLOOD.first - FLOOD.last);
-
 /** `dt` seconds later, with the water as high as `level` and the rain as hard as `rain`; none once all is dry. */
 export function stepMire(
   was: Mire | undefined,
@@ -41,7 +38,7 @@ export function stepMire(
   if (was && level < was.peak) {
     const mire = { peak: was.peak, age: was.age + dt * (1 + MIRE.washes * rain) };
     // The mud in the hollows goes last, or the litter where the water did not stand high.
-    if (bareAt(RISE, mire) < MIRE.lasts || bareAt(MIRE.tide, mire) < MIRE.litter) return mire;
+    if (bareAt(Infinity, mire) < MIRE.lasts || bareAt(MIRE.tide, mire) < MIRE.litter) return mire;
   }
   if (level <= 0) return undefined;
   return was?.peak === level && !was.age ? was : { peak: level, age: 0 };
@@ -49,7 +46,7 @@ export function stepMire(
 
 /** For how long a place has been out of the water where that stood so deep at its highest, s. */
 const bareAt = (stood: number, { peak, age }: Mire) =>
-  Math.max(0, age - FLOOD.drain * Math.min(peak, stood / RISE));
+  Math.max(0, age - FLOOD.drain * (peak - leaves(stood, peak)));
 /** How much mud lies where the water stood so deep at its highest, m: 1 at its thickest, none from 0 down. */
 export function mireAt(stood: number, mire: Mire | undefined): number {
   if (!mire || stood <= 0) return 0;
@@ -72,7 +69,7 @@ export const mireGlsl = /* glsl */ `
 // How much mud lies where the water stood so deep at its highest, m, and for how long it has been out of it, s.
 vec2 mireAt(float stood) {
   if (u_mire.x <= 0.0 || stood <= 0.0) return vec2(0.0);
-  float bare = max(0.0, u_mire.y - ${float(FLOOD.drain)} * min(u_mire.x, stood / ${float(RISE)}));
+  float bare = max(0.0, u_mire.y - ${float(FLOOD.drain)} * (u_mire.x - leaves(stood, u_mire.x)));
   return vec2(mix(${float(MIRE.thin)}, 1.0, min(1.0, stood / ${float(MIRE.deep)})) - bare / ${float(MIRE.lasts)}, bare);
 }
 `;
