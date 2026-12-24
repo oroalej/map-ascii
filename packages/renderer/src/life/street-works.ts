@@ -1,7 +1,8 @@
 /**
  * What the city itself does on its streets (SPEC.md §4 "Street works"): the garbage round, road
  * repairs, and new buildings beside them. Only where the city's pack has them, and only in today's
- * city; without them nothing here runs, and nobody's day is any different.
+ * city, the last stop of the timeline; without them nothing here runs, and nobody's day is any
+ * different.
  */
 import type { RuntimeStreetWorks } from '@atlas/shared';
 import type { LifeViewContext } from './births';

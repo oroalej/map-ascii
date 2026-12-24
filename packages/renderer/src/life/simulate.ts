@@ -883,7 +883,10 @@ export type LifeEnv = {
   /** Observer-only city calendar and same-frame lighting/weather choice. */
   date?: { epochDay: number; weekday: number; preview: boolean };
   folkloreDate?: FolkloreCalendar;
-  /** The city's day, where the map shows today's city; absent in a year of the past. */
+  /**
+   * The city's day, only at the last stop of the timeline, which is today's city. No other stop has
+   * street works, nor those of the last few years, whose people and traffic are today's.
+   */
   today?: number;
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
