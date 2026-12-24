@@ -74,8 +74,8 @@ const LADDER = 0xc9a26a;
 const SHADE: Paints = [0x3a4048];
 const DUST = 0xd8d2c0;
 
-/** What is heard of it. */
-export type RoofSound = 'flaps' | 'tears' | 'lands';
+/** What is heard of it, and of each stone on the tarp. */
+export type RoofSound = 'flaps' | 'tears' | 'lands' | 'weighs';
 type Flight = House &
   Landing & {
     id: number;
@@ -96,10 +96,12 @@ const fading = (left: number) => Math.max(0, Math.ceil(2 * (1 - left / LOOSE.fad
 
 /** The stages of the mending: over to the far side, back with the roll, the stones, and down again. */
 type Stage = 'comes' | 'unrolls' | 'stands' | 'goes';
+/** How long it takes them over to the far side, s. */
+const comesTo = ({ edge }: Pick<House, 'edge'>) => (edge + 2) / LOOSE.walks;
 /** How far whoever mends it is, `on` s after they came up: the tarp, 0-1, its stones, and what they do, if they are there. */
 export function workOf({ edge }: Pick<House, 'edge'>, on: number) {
   const { walks, unrolls, stone } = LOOSE;
-  const comes = (edge + 2) / walks;
+  const comes = comesTo({ edge });
   const stages: readonly (readonly [Stage, number])[] = [
     ['comes', comes],
     ['unrolls', unrolls],
@@ -242,7 +244,7 @@ export class Roofs implements Sight {
     if (!houses.length || late) this.notBefore = time + LOOSE.again;
   }
 
-  /** Has it heard once as it lifts, tears off and lands; and looks once more where to as it goes. */
+  /** Has it heard once as it lifts, tears off and lands, and each stone; and looks once more where to as it goes. */
   private follow(flight: Flight, scene: SightScene) {
     const age = scene.time - flight.since;
     if (!flight.torn && age >= LOOSE.tears) {
@@ -253,10 +255,12 @@ export class Roofs implements Sight {
     }
     const { at, dir, distance } = flight;
     const there: Meters = [at[0] + dir[0] * distance, at[1] + dir[1] * distance];
+    const laid = flight.climbs - flight.since + comesTo(flight) + LOOSE.unrolls;
     const sounds: readonly (readonly [number, RoofSound, Meters])[] = [
       ...LOOSE.flaps.map((after) => [after, 'flaps', at] as const),
       [LOOSE.tears, 'tears', at],
       [LOOSE.tears + distance / LOOSE.speed, 'lands', there],
+      ...[1, 2, 3, 4].map((stone) => [laid + stone * LOOSE.stone, 'weighs', at] as const),
     ];
     for (const [after, sound, place] of sounds.slice(flight.heard)) {
       if (age < after) break;

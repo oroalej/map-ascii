@@ -38,6 +38,15 @@ export const frogVoice = (id: number) => {
   } as const;
 };
 
+/** What is heard of something at a place just now, by how near that is; nothing that is too faint. */
+export function heardAt(s: Surroundings, at: { lng: number; lat: number }, name: ShotName): Cry[] {
+  const from = hearFrom(s, at);
+  const near = closeness(from, carryOf(name));
+  const gain = SHOT_GAIN[name] * nearness(s.zoom) * fade(near);
+  const rate = 0.93 + 0.14 * Math.random();
+  return gain > FAINT ? [{ name, rate, level: { gain, pan: 0.7 * from.pan, near } }] : [];
+}
+
 /** Tells which of the things that animals did in the last second or so are new. */
 class Fresh {
   /** When the newest one so far began, on the clock they go by. */

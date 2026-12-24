@@ -12,6 +12,7 @@ import type { WindNow } from '../life/wind';
 import type { StreetTile } from '../power/block';
 import type { Outage } from '../power/outage';
 import type { Readback } from '../readback';
+import type { SoundingPlace } from '../surroundings';
 import type { GroundFrame } from '../touch/ground';
 import type { LiveTouch } from '../touch/touches';
 import { type Shed, stepShed } from './carpet';
@@ -52,6 +53,8 @@ export type SightScene = {
   roofPaints: () => ArrayLike<number>;
 };
 export interface Sight {
+  /** Where any of it is to be heard in this frame, too. */
+  readonly places?: readonly SoundingPlace[];
   /** On to this frame, and what is to be drawn in it. */
   step: (scene: SightScene) => readonly LiveTouch[];
   /** The map is elsewhere or shows another time: nothing of it is left. */
@@ -65,6 +68,10 @@ export class Sights {
   shed: Shed | undefined;
 
   constructor(private readonly all: readonly Sight[] = []) {}
+
+  get places() {
+    return this.all.flatMap(({ places = [] }) => places);
+  }
 
   step(scene: SightScene) {
     this.touches = this.all.flatMap((sight) => sight.step(scene));

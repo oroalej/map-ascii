@@ -147,6 +147,27 @@ it('dies in the water, is pushed out by its driver and neighbors, and drives on'
   expect(s.until(() => !s.life.gatherers.length, 60)).toBeLessThan(60);
 });
 
+it('tells what its engine does until it runs again', () => {
+  const s = street();
+  wait(s);
+  const car = s.add(2);
+  const told: (string | undefined)[] = [];
+  const look = () => {
+    const [agent] = vehicles(s);
+    const { engine, dim, fieldLabel } = agent!;
+    if (engine !== told.at(-1)) told.push(engine);
+    // For as long as it only coughs nothing else is to be seen of it, and it is dark while it is dead.
+    if (engine === 'coughs') expect([dim, fieldLabel]).toEqual([undefined, undefined]);
+    else expect(dim).toBe(engine && true);
+    if (engine === 'pushed') expect(pushers(s).length).toBeGreaterThanOrEqual(2);
+    return told.length > 4 && !engine;
+  };
+  expect(s.until(look, 100)).toBeLessThan(100);
+  expect(told).toEqual(['coughs', 'dead', 'pushed', 'starts', undefined]);
+  // By then it has not driven off yet.
+  expect(s.pace(car)).toBeLessThan(0.7);
+});
+
 it('starts by itself where nobody lives', () => {
   const s = street(false);
   wait(s);

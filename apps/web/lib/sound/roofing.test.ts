@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest';
+import { carryOf } from './carry';
 import { filter } from './dsp';
 import { SHOT_GAIN } from './mix';
 import { SOUND_RATE, synthesize } from './synth';
 import { takesOf } from './takes';
 import { answer, byItself } from './taps';
 
-const heard = (did: 'flaps' | 'tears' | 'lands', past = false) =>
+const heard = (did: 'flaps' | 'tears' | 'lands' | 'weighs', past = false) =>
   answer({ kind: 'roofing', did, lng: 0, lat: 0 }, {}, { past });
 const rms = (x: Float32Array) => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
 const takes = (name: 'sheetRattle' | 'sheetClang') =>
@@ -17,6 +18,14 @@ it('rattles while a sheet of the roof is loose, and clangs as it comes down, fro
   expect(flap.gain).toBeLessThan(tear.gain ?? 1);
   expect(heard('lands', true)).toEqual([]);
   expect(byItself({ kind: 'roofing', did: 'lands', lng: 0, lat: 0 })).toBe('sheetClang');
+});
+
+it('puts stones on the tarp with a dull knock each, softer than the sheet that came down', () => {
+  const [stone] = heard('weighs');
+  expect(stone).toMatchObject({ name: 'thump' });
+  expect(stone!.gain).toBeLessThan(0.6);
+  expect(byItself({ kind: 'roofing', did: 'weighs', lng: 0, lat: 0 })).toBe('thump');
+  expect(carryOf('thump')).toBeLessThan(carryOf('sheetClang'));
 });
 
 it('is muffled and far, without a hiss, and over soon', () => {

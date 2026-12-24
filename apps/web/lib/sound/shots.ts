@@ -33,6 +33,7 @@ import { HAND_SHOTS } from './hands';
 import { HAWKER_SHOTS } from './hawkers';
 import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
+import { PUSHING_SHOTS } from './pushing';
 import { RIVER_SHOTS } from './river';
 import { SWITCH_SHOTS } from './switches';
 import type { ShotName } from './synth';
@@ -1675,6 +1676,7 @@ export const SHOTS: Record<ShotName, Build> = {
   ...HAND_SHOTS,
   ...HAWKER_SHOTS,
   ...POWER_SHOTS,
+  ...PUSHING_SHOTS,
   ...SWITCH_SHOTS,
   ...CHICKEN_SHOTS,
   ...WING_SHOTS,

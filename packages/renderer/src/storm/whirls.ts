@@ -8,6 +8,7 @@ import { sample } from '../life/exhaust';
 import { FOAM } from '../life/flood';
 import { hashString } from '../life/random';
 import { ramp } from '../life/sky';
+import type { SoundingPlace } from '../surroundings';
 import { between, characterMeters } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { beside, crossed, inView, lngLatOf, onTile, placeOn, streetsOf } from './kerbs';
@@ -155,6 +156,7 @@ export function drawWhirl(
 }
 
 export class Whirls implements Sight {
+  places: SoundingPlace[] = [];
   private near: readonly Drain[] = [];
   private looked = { at: -Infinity, view: '' };
   private level = 0;
@@ -165,6 +167,7 @@ export class Whirls implements Sight {
   step(scene: SightScene): LiveTouch[] {
     const { now, time, dt, level, depth } = scene;
     this.feel(now, dt, level);
+    this.places = [];
     const [wide] = characterMeters({ at: [scene.camera.lng, scene.camera.lat] }, scene.camera);
     if (!level || !scene.lively || wide > WHIRLS.far) return [];
     this.look(scene);
@@ -172,6 +175,7 @@ export class Whirls implements Sight {
     for (const { at, seed } of this.near) {
       const force = this.pull * ramp(depth(...at), ...WHIRLS.deep);
       if (force <= 0.05) continue;
+      this.places.push({ kind: 'whirl', lng: at[0], lat: at[1], force });
       touches.push({
         ...{ at, id: seed, age: time, seconds: Infinity, layer: 'flood', under: true },
         draw: (pen) => drawWhirl(pen, seed, force, time),
@@ -180,7 +184,7 @@ export class Whirls implements Sight {
     return touches;
   }
   clear() {
-    this.near = [];
+    this.near = this.places = [];
     this.looked = { at: -Infinity, view: '' };
   }
 

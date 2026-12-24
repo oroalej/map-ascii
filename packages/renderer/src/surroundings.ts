@@ -42,6 +42,8 @@ export type Surroundings = {
   wet: number;
   /** How deep the water stands on a street at a place after long rain, m; 0 where it is dry (life/flood.ts). */
   flooded: (lng: number, lat: number) => number;
+  /** Whether that has left mud at a place, on a street or `beside` it, where less of it lies (life/mire.ts). */
+  muddy: (lng: number, lat: number, beside: boolean) => boolean;
   /** How far into a gust the middle of the view is, 0 in a lull to 1 at its crest (life/gusts.ts). */
   gust: number;
   /** The last lightning of a storm, whose thunder is on its way or has rolled away. */
@@ -109,6 +111,7 @@ export type SoundingAgent = Pick<
   | 'bag'
   | 'work'
   | 'loading'
+  | 'engine'
   | 'inspectionId'
   | 'drawSeed'
   | 'aboard'
@@ -134,8 +137,11 @@ export type Interaction = { lng: number; lat: number } &
      */
     | { kind: 'outage'; on: boolean; crowd: boolean; cause?: 'storm' }
     | { kind: 'sparks' }
-    /** A storm takes a sheet of iron off a roof (storm/roofs.ts): it flaps, tears off and lands. */
-    | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' }
+    /**
+     * A storm takes a sheet of iron off a roof (storm/roofs.ts): it flaps, tears off and lands. Later
+     * a stone `weighs` down the tarp over the hole, one after another.
+     */
+    | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' | 'weighs' }
     /**
      * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
      * and nothing changes; or its controller breaks down, is dead to more clicks, and later works
@@ -163,10 +169,15 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: Exclude<TapAction, 'agent' | 'folklore' | 'signal'> }
   );
 export type SoundingPlace = {
-  /** A `generator` runs beside a building without power (storm/generators.ts). */
-  kind: 'carnival' | 'christmas-tree' | 'ghost' | 'generator';
+  /**
+   * A `generator` runs beside a building without power (storm/generators.ts), and a `whirl` turns
+   * over a storm drain (storm/whirls.ts).
+   */
+  kind: 'carnival' | 'christmas-tree' | 'ghost' | 'generator' | 'whirl';
   lng: number;
   lat: number;
+  /** How strong it is, 0-1, where that isn't always the same. */
+  force?: number;
 };
 
 /** Something that happens in a scene: where, and how many seconds ago it began. */
