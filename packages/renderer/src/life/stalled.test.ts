@@ -16,9 +16,9 @@ const hollow = hollowAt(tile, middle);
 const DT = 0.1;
 
 /** A street with water in the middle of it, and houses with doors on one side. */
-function street(houses = true, level = STALLED.level + 0.2) {
+function street(houses = true, level = STALLED.level + 0.2, wide = 9) {
   const b = new LifeBuilder();
-  b.line([point(-200), point(200)], LifeLine.roadMid, 9);
+  b.line([point(-200), point(200)], LifeLine.roadMid, wide);
   for (const x of houses ? [-20, 0, 20] : []) {
     const [west, east] = [x, x + 9];
     b.area('blocked', [[point(west, 9), point(east, 9), point(east, 17), point(west, 17), point(west, 9)]], false); // prettier-ignore
@@ -74,6 +74,13 @@ const wait = (s: Street) => s.until(() => false, DUE);
 it('coughs by jerks, and then is silent', () => {
   const shares = [0, 0.4, 0.6, 1.2, 1.6, 2, 60].map(coughAt);
   expect(shares).toEqual([0.3, 0.3, 0.85, 0.15, 0.5, 0, 0]);
+});
+
+it('shuts no street that is too narrow to get past it', () => {
+  const s = street(true, undefined, STALLED.wide - 1);
+  wait(s);
+  s.add(2);
+  expect(s.until(() => stalled(s), 10)).toBe(Infinity);
 });
 
 it('is never pushed to where it is deeper', () => {

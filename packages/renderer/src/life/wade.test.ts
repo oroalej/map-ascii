@@ -118,6 +118,19 @@ it('knows how far it is out of the water, and to the next junction', () => {
   expect(wading.ahead(m, 0.07, 10, 10)).toEqual({ shore: undefined, room: 20 });
 });
 
+it('and that there are rails across it', () => {
+  const { life, flood, add } = streets((b) => {
+    b.line([point(-190), point(190)], LifeLine.roadMid, 9, 1);
+    b.line([point(60, -190), point(60, 190)], LifeLine.rail, 0, 2);
+  });
+  const wading = new Wading(life, new Float64Array([0, 380 * pm, 0, 380 * pm]), flood);
+  wading.rise(flood.level);
+  // Not even to where whoever waits for a train stands.
+  const { room } = wading.ahead(add(point(20), { d: 210 * pm }), 0.07, 60, 7);
+  expect(room).toBeGreaterThan(20);
+  expect(room).toBeLessThan(34);
+});
+
 describe('vehicles and deep water', () => {
   // From the west to a fork: straight on into the hollow, or south past it.
   const fork = () =>

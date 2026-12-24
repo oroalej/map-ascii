@@ -64,8 +64,10 @@ export const STALLED = {
   way: [5, 26],
   otherwise: 13,
   want: 12,
-  /** What it keeps from a junction, m. */
+  /** What it keeps from a junction and from rails, m; and the narrowest street, m, where others still
+   * come the other way past it. */
   clear: 7,
+  wide: 6,
   /** After so many s of any of this the engine starts wherever it is. */
   most: 90,
   /** When it puffs as it starts, s, when its hazard lights go off, and when it drives on. */
@@ -263,6 +265,7 @@ export class StalledCars {
         if ((mover.v ?? 0) < STALLED.moving * perMeter) continue;
         const depth = wading.depth(mover.x, mover.y);
         if (depth < (wanted ? STALLED.thin : STALLED.deep[0]) || depth > STALLED.deep[1]) continue;
+        if (life.geo.widths[mover.line]! < STALLED.wide) continue;
         const { shore, room } = wading.ahead(mover, STALLED.shallow, most, STALLED.clear);
         const way = Math.max(least, shore ?? STALLED.otherwise);
         if (shore === undefined) {
