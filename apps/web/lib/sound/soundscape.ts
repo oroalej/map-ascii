@@ -48,8 +48,8 @@ const HONK_GAP_MS = 10_000;
 const ANSWERED_MS = 3000;
 /** What a click woke and the facts it opened are reported within this long of each other. */
 const SAME_CLICK_MS = 1000;
-/** About as long as a verse of the carolers. */
-const VERSE_MS = 5500;
+/** As long as the longest verse of the carolers. */
+const VERSE_MS = 6000;
 /** Lit at a click, each for itself: many may be heard at once. */
 const LIT: ReadonlySet<FestiveTapKind> = new Set([
   'river-candle',
@@ -166,8 +166,8 @@ export function startSoundscape(
       worded(name, words),
       { gain: SHOT_GAIN[name] * TAP_GAIN * gain * near, pan: panOf(s, from ?? at), near },
       after,
-      // A bell is cast to its note.
-      name === 'bell' ? rate : vary(rate, who),
+      // A bell is cast to its note, and a verse is in the key of its song.
+      name === 'bell' || name === 'carolVerse' ? rate : vary(rate, who),
       who,
       seconds,
       ended,
@@ -189,6 +189,8 @@ export function startSoundscape(
   };
   /** Until when the carolers sing for whoever clicked them. */
   let verseUntil = -Infinity;
+  /** The song they are at, or were last. */
+  let song: number | undefined;
   const answered = new Map<number, number>();
   /** Whether a kite flies loops that are heard (Interaction `reply.loops`). */
   let looping = false;
@@ -234,8 +236,7 @@ export function startSoundscape(
     for (const sound of sounds) {
       let its = sound.who ?? who;
       if (sound.name === 'carolVerse') {
-        // The one of the song they are at.
-        its = player.takeOf('caroling');
+        its = player.takeOf('caroling') ?? song;
         verseUntil = performance.now() + VERSE_MS;
       }
       const { from, by = from && `crow/${its}` } = sound;
@@ -352,11 +353,13 @@ export function startSoundscape(
     const hushed = hush.step(s.frogs.hush, now / 1000);
     const levels = loopLevels(s, local, heard, now / 1000, hushed);
     // While the carolers sing their verse for whoever asked, they don't go on beside it.
-    const song = levels.get('caroling');
-    if (song && now < verseUntil) levels.set('caroling', { ...song, gain: 0.15 * song.gain });
+    const carol = levels.get('caroling');
+    if (carol && now < verseUntil) levels.set('caroling', { ...carol, gain: 0.15 * carol.gain });
     player.setLoops(levels, now);
-    const sung = player.takeOf('caroling');
-    if (sung !== undefined) player.prepareFor('carolVerse', sung);
+    song = player.takeOf('caroling') ?? song;
+    if (song !== undefined) player.prepareFor('carolVerse', song);
+    // There is only one midnight to roar at.
+    if (s.festive.some(({ of }) => of === 'new-year-count')) player.prepare('newYearRoar');
     player.setAir(clearness(nearness(s.zoom), airOf(s, local)));
     for (const { name, level, delay, rate, take } of walkers.step(
       s,

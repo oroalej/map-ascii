@@ -35,7 +35,9 @@ describe('festive sounds', () => {
     const shots = new FestiveShots();
     const now = scene({ festive: [heard('boom', 5, { id: 1 })] });
     const [first] = shots.step(now, 0);
-    expect(first).toMatchObject({ name: 'burst', who: 1 });
+    expect(first).toMatchObject({ name: 'burst' });
+    // The player finds one that was not heard last.
+    expect(first).not.toHaveProperty('who');
     expect(first!.level.gain).toBeLessThanOrEqual(SHOT_GAIN.burst);
     expect(shots.step(now, 1)).toEqual([]);
     expect(shots.step(scene({ festive: [heard('boom', 5, { id: 2, age: 3 })] }), 2)).toEqual([]);
@@ -43,20 +45,20 @@ describe('festive sounds', () => {
     expect(shots.step(scene({ festive: lots }), 3)).toHaveLength(1);
   });
 
-  it('rings one bell at one pitch, and has no two bursts alike', () => {
-    const rates = (of: string) => {
+  it('rings one and the same bell at one pitch, and has no two bursts alike', () => {
+    const strokes = (of: string) => {
       const shots = new FestiveShots();
       const step = (id: number) => shots.step(scene({ festive: [heard(of, 5, { id })] }), id * 9);
-      return [1, 2, 3].map((id) => step(id)[0]!.rate);
+      return [1, 2, 3].map((id) => step(id)[0]!);
     };
-    expect(rates('toll')).toEqual([1, 1, 1]);
-    expect(new Set(rates('boom')).size).toBe(3);
+    for (const stroke of strokes('toll')) expect(stroke).toMatchObject({ rate: 1, who: 0 });
+    expect(new Set(strokes('boom').map(({ rate }) => rate)).size).toBe(3);
   });
 
-  it('takes turns between two sounds, each through all of its own takes', () => {
+  it('takes turns between two sounds', () => {
     const shots = new FestiveShots();
     const heardOf = [0, 1, 2, 3].map((id) => shots.step(scene({ festive: [heard('ride', 5, { id })] }), id * 9)[0]!); // prettier-ignore
-    expect(heardOf.map(({ name, who }) => [name, who])).toEqual([['squeal', 0], ['carnivalLaugh', 0], ['squeal', 1], ['carnivalLaugh', 1]]); // prettier-ignore
+    expect(heardOf.map(({ name }) => name)).toEqual(['squeal', 'carnivalLaugh', 'squeal', 'carnivalLaugh']); // prettier-ignore
   });
 
   it('answers a click', () => {

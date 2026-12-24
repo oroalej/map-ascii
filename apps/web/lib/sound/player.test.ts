@@ -190,6 +190,15 @@ it('tells which take of a loop is heard, and only while it is', () => {
   expect(player.takeOf('bandHymn')).toBeUndefined();
 });
 
+it('tells the part of a tune that is heard, not the next one that waits for its beat', () => {
+  // The next is put up half a lap before it starts, at 8 s.
+  listen('march', 7);
+  expect(sources).toHaveLength(2);
+  expect(`march/${player.takeOf('march')}`).toBe(sources[0]!.name);
+  context.currentTime = 8.1;
+  expect(`march/${player.takeOf('march')}`).toBe(sources[1]!.name);
+});
+
 it('lets a neighbor finish the song', () => {
   expect(listen('videoke', 90)).toHaveLength(1);
   // The next to sing has another one.

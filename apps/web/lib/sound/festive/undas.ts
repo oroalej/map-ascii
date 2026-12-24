@@ -5,7 +5,7 @@ import type { FestiveAnswers, FestiveVoices, Sounds } from './types';
 /** All of them soft: they are for whoever stands among the graves. */
 export const UNDAS_LOOPS = {
   familyPrayer: { gain: 0.16, carry: 22, takes: 2 },
-  wicks: { gain: 0.1, carry: 40 },
+  wicks: { gain: 0.2, carry: 40 },
   nightGuitar: { gain: 0.17, carry: 45, takes: 2 },
 } satisfies Sounds;
 export const UNDAS_SHOTS = {

@@ -13,7 +13,7 @@ export const CHRISTMAS_LOOPS = {
   capiz: { gain: 0.07, carry: 90 },
 } satisfies Sounds;
 export const CHRISTMAS_SHOTS = {
-  carolVerse: { gain: 0.34, carry: 120, takes: 3 },
+  carolVerse: { gain: 0.18, carry: 120, takes: 3 },
   parolChime: { gain: 0.2, carry: 120, takes: 3 },
 } satisfies Sounds;
 
@@ -45,7 +45,7 @@ export const CHRISTMAS_TAPS: FestiveAnswers<ChristmasTap> = {
     { name: 'parolChime', after: 1, rate: 1.498 },
     { name: 'cheer', after: 1.5, gain: 0.7 },
   ],
-  carolers: [{ name: 'carolVerse' }, { name: 'coins', after: 5.4 }],
+  carolers: [{ name: 'carolVerse' }, { name: 'coins', after: 5.8 }],
   'rice-cakes': [
     { name: 'flame', rate: 0.7 },
     { name: 'vendorBell', after: 0.25 },

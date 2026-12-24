@@ -5,7 +5,7 @@ import type { FestiveAnswers, FestiveVoices, Sounds } from './types';
 export const FIESTA_LOOPS = {
   // The scouts' corps, the drums of the dancers, and a stage with its loudspeakers.
   corps: { gain: 0.32, carry: 200, takes: 2 },
-  tambol: { gain: 0.34, carry: 190 },
+  tambol: { gain: 0.5, carry: 190 },
   eveningShow: { gain: 0.26, carry: 210, takes: 2 },
 } satisfies Sounds;
 export const FIESTA_SHOTS = {

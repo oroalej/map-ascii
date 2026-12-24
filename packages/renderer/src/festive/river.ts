@@ -313,10 +313,9 @@ export function river(): Festivity {
       const since = begun(frame);
       if (since === undefined) return out;
       const [lng, lat] = landingOf(route);
-      // Ids by the thousand keep each to one note.
       const stroke = Math.floor(since / RINGS);
-      if (stroke % AGAIN < PEAL) out.push({ of: 'river-bell', lng, lat, id: (stroke + 1) * 1000, age: since % RINGS }); // prettier-ignore
-      if (goesUp(Math.floor(since / EVERY), frame.weather)) out.push({ of: 'river-burst', lng, lat, id: (Math.floor(since / EVERY) + 1) * 1000 + 500, age: since % EVERY }); // prettier-ignore
+      if (stroke % AGAIN < PEAL) out.push({ of: 'river-bell', lng, lat, id: stroke + 1, age: since % RINGS }); // prettier-ignore
+      if (goesUp(Math.floor(since / EVERY), frame.weather)) out.push({ of: 'river-burst', lng, lat, id: Math.floor(since / EVERY) + 1, age: since % EVERY }); // prettier-ignore
       return out;
     },
     bubbles(frame) {

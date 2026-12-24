@@ -38,7 +38,7 @@ const CHANGE_EASE = 0.6;
 const PART_LAPS = 2;
 const PART_EASE = 0.02;
 /** Loops with a tune or a beat, whose pitch must not drift. */
-const STEADY: ReadonlySet<LoopName> = new Set([
+export const STEADY: ReadonlySet<LoopName> = new Set([
   'carnival',
   'musicBox',
   'drums',
@@ -107,6 +107,8 @@ type Turn = {
   from: number;
   lap: number;
   take: number;
+  /** The take before, which is heard until then. */
+  before: number | undefined;
   /** When it is over, s, if it isn't to go on (`Level.ending`). */
   over?: number;
 };
@@ -314,7 +316,9 @@ export class Player {
 
   /** Which take of a loop is heard, while it is. */
   takeOf(name: LoopName): number | undefined {
-    return this.loops.get(name)?.turn.take;
+    const turn = this.loops.get(name)?.turn;
+    // The next part of a tune is up well before it starts.
+    return turn && turn.from > this.context.currentTime ? turn.before : turn?.take;
   }
 
   /** The take that is up: any at first, and then any but the last one. */
@@ -388,7 +392,7 @@ export class Player {
     if (countOf(name) > 1 && part) until = from + (PART_LAPS - 0.5) * lap;
     else if (countOf(name) > 1 && !KEPT.has(name) && !SUNG.has(name))
       until = at + CHANGE_AFTER[0] + Math.random() * (CHANGE_AFTER[1] - CHANGE_AFTER[0]);
-    return { source, ease, until, from, lap, take };
+    return { source, ease, until, from, lap, take, before: last?.take };
   }
 
   /** Let through what is below `cutoff` Hz (air.ts `clearness`). */

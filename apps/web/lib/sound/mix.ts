@@ -179,7 +179,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   // A branch that a storm breaks off (branches.ts), over the wind, and whoever drags it under it.
   limbFall: 0.34,
   limbDrag: 0.12,
-  sheetRattle: 0.12,
+  sheetRattle: 0.18,
   sheetClang: 0.24,
   // A car that dies in the flood, and those who push it (stranded.ts).
   sputter: 0.2,
@@ -237,7 +237,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   truckBell: 0.11,
   bagThud: 0.3,
   compactor: 0.14,
-  jackhammer: 0.15,
+  jackhammer: 0.16,
   shovel: 0.1,
   hammering: 0.15,
   clank: 0.1,

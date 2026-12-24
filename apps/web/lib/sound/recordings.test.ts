@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { RECORDING_NAMES, recordingsOf } from './recordings';
 import { LOOP_NAMES, RECORDED_LOOPS, RECORDED_SHOTS, SHOT_NAMES } from './synth';
-import { GRUMBLERS } from './takes';
+import { STEADY } from './player';
+import { GRUMBLERS, KEPT, PARTS, SUNG } from './takes';
 
 const DIR = fileURLToPath(new URL('../../public/sounds/', import.meta.url));
 type Credit = { sounds: string[]; by: string; title: string; url: string; license: string };
@@ -36,6 +37,12 @@ it('knows the lap of every loop, and only of loops', () => {
 it('has recordings of what is never made', () => {
   for (const name of [...RECORDED_LOOPS, ...RECORDED_SHOTS])
     expect(recordingsOf(name)?.length, name).toBeGreaterThan(1);
+});
+
+it('changes no tune in the middle of a bar', () => {
+  for (const name of STEADY)
+    if ((recordingsOf(name)?.length ?? 0) > 1)
+      expect(PARTS.has(name) || KEPT.has(name) || SUNG.has(name), name).toBe(true);
 });
 
 it('has a grumble for every one who greets', () => {

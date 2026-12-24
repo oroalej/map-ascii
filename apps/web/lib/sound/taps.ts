@@ -118,7 +118,7 @@ const arcOf = (loud: number): Answer =>
 
 /** A sheet of iron on a roof: loose at one edge, then off, and down; and stones on the tarp over the hole. */
 const ROOFING: Record<Extract<Interaction, { kind: 'roofing' }>['did'], Answer> = {
-  flaps: { name: 'sheetRattle', rate: 1.1, gain: 0.6 },
+  flaps: { name: 'sheetRattle', rate: 1.1, gain: 0.8 },
   tears: { name: 'sheetRattle', rate: 0.85 },
   lands: { name: 'sheetClang' },
   weighs: { name: 'thump', rate: 1.25, gain: 0.45 },

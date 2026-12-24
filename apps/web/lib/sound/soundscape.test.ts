@@ -835,6 +835,8 @@ it('sings a verse of the song the carolers are at, who are softer meanwhile', as
   await vi.advanceTimersByTimeAsync(500);
   const verse = plays.mock.calls.find(([name]) => name === 'carolVerse')!;
   expect(verse[4]).toBe(2);
+  // In the key of the song they were heard at.
+  expect(verse[3]).toBe(1);
   expect(loud()).toBeLessThan(0.3 * before);
   vi.advanceTimersByTime(6000);
   expect(loud()).toBeCloseTo(before);

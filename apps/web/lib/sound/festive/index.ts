@@ -17,7 +17,7 @@ const FRESH = 0.8;
 const APART = 0.09;
 /** Nothing quieter than this is worth a voice. */
 const FAINT = 0.004;
-/** A bell is cast to its note: every stroke of it has the same. */
+/** A bell is cast to its note: every stroke of it is of the same bell. */
 const CAST: ReadonlySet<ShotName> = new Set(['bell', 'graveBell']);
 
 const voiceOf = ({ of }: FestiveSound): FestiveVoice => FESTIVE_HEARD[of];
@@ -58,8 +58,7 @@ export class FestiveShots {
       const key = `${String(of)}/${id}`;
       known.add(key);
       if (this.known.has(key) || age > FRESH) continue;
-      // By turns, and each by turns through its own takes.
-      const turn = voice.or ? Math.floor(id / 2) : id;
+      // By turns.
       const name = voice.or && id % 2 ? voice.or : voice.shot;
       if (now - (this.last.get(name) ?? -Infinity) < APART) continue;
       const from = hearFrom(s, { lng, lat });
@@ -70,7 +69,7 @@ export class FestiveShots {
       out.push({
         name,
         rate: (voice.rate ?? 1) * (CAST.has(name) ? 1 : 0.95 + 0.1 * ((id * 0.618) % 1)),
-        who: turn,
+        ...(CAST.has(name) && { who: 0 }),
         level: { gain, pan: 0.7 * from.pan, near },
       });
     }

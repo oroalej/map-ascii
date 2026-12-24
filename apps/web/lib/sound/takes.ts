@@ -200,6 +200,9 @@ export const PARTS: ReadonlySet<SoundName> = new Set([
   'bandHymn',
   'caroling',
   'nightGuitar',
+  'pastoras',
+  'tambol',
+  'peal',
 ]);
 /**
  * Whoever sings or prays keeps on for as long as it is heard, and a siren stays the same one: the next
