@@ -191,6 +191,7 @@ beforeEach(() => {
       },
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
       isShowering: () => false,
+      isBurning: () => false,
       isDark: () => dark,
       stopProcession,
     } as unknown as Atlas,
@@ -586,6 +587,7 @@ it('names a passing shower under the live wind only', async () => {
       },
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
       isShowering: () => showering,
+      isBurning: () => false,
       isDark: () => true,
       stopProcession,
     } as unknown as Atlas,
@@ -698,7 +700,7 @@ it('opens the timeline, and leaves modern things out of the years before the map
   useLifeStore.setState({ season: 'feast' });
   useUiStore.setState({ processions: [{ ...eventFixtures[0]!, season: undefined }] });
   await mount(DESKTOP);
-  const modern = ['▶ Illustrative event', 'Speech', 'Emoji'];
+  const modern = ['▶ Illustrative event', 'Speech', 'Emoji', 'House fire'];
   const note = 'Seasons, events, speech and emoji belong to the city today.';
   const present = () => {
     expect(names()).toEqual(expect.arrayContaining(modern));

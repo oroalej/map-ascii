@@ -23,6 +23,7 @@ import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
 import { EventStatus } from './EventStatus';
+import { Happenings } from './Happenings';
 import { LifeControls } from './LifeControls';
 import { capitalize, Choices, MenuSection, Toggle } from './MenuControls';
 import { MonthControl } from './MonthControl';
@@ -273,6 +274,7 @@ export function MenuPanel({
         )}
       </MenuSection>
       <LifeControls dialogue={dialogue} />
+      {!past && <Happenings />}
       <MenuSection title="Map">
         <QualityControl />
         <MapToggles />

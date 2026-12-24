@@ -117,6 +117,7 @@
 
 .option input:disabled + .choice,
 .action:disabled,
+.action[aria-disabled='true'],
 .toggle:disabled {
   opacity: 0.5;
 }
@@ -136,6 +137,7 @@
 }
 
 .action:disabled,
+.action[aria-disabled='true'],
 .toggle:disabled {
   cursor: not-allowed;
 }
