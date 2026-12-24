@@ -716,6 +716,60 @@ function sample(field: Field, fi: number, fj: number) {
   sampled.k = k;
   return kind;
 }
+/** What is known of the crowd's ground at a square of its lattice. */
+export type CrowdSpot = {
+  /** Whether it is known yet; if not, `flags` and all else say nothing. */
+  known: boolean;
+  /** 0 where nobody of them may be; else `CrowdGround` bits. */
+  ground: number;
+  /** Of a street: 1 beside it, 2 on it, 4 in the way of a formation (`movingDensity`). */
+  flags: number;
+  /** How far along the route, m, and which way it goes there or they face, 256ths of a turn from east. */
+  along: number;
+  heading: number;
+};
+export const CrowdGround = { standing: STANDING, seated: SEATED } as const;
+/**
+ * The crowd's ground, for a drawing of them that is finer than the cells below (festive/crowd.ts).
+ * It is prepared while `throng` runs, and `version` is another one whenever more of it is.
+ */
+export function crowdGround(event: ProcessionRoute) {
+  const field = fields.get(event);
+  if (!field?.width) return undefined;
+  return {
+    version: field.version,
+    /** Another one once what was known already has changed. */
+    terrain: field.terrainVersion,
+    width: field.width,
+    height: field.height,
+    /** Where the corner of a square is, which is `THRONG_FIELD_PITCH_M` wide. */
+    place: (i: number, j: number) =>
+      unproject(field.x0 + i * field.unit, field.y0 + j * field.unit, 0),
+    /** Whether there may be any of it from one square to another: not once all is known and empty. */
+    any(i0: number, j0: number, i1: number, j1: number) {
+      const from = (at: number) => Math.max(0, Math.floor(at / CHUNK));
+      const to = (at: number, all: number) =>
+        Math.min(Math.ceil(all / CHUNK) - 1, Math.floor(at / CHUNK));
+      for (let cj = from(j0); cj <= to(j1, field.height); cj++)
+        for (let ci = from(i0); ci <= to(i1, field.width); ci++)
+          if (field.chunks[cj * field.cw + ci] === undefined) return true;
+      return occupied(field, i0, j0, i1, j1);
+    },
+    read(i: number, j: number, out: CrowdSpot) {
+      out.known = true;
+      out.ground = 0;
+      if (i < 0 || j < 0 || i >= field.width || j >= field.height) return;
+      const chunk = field.chunks[Math.floor(j / CHUNK) * field.cw + Math.floor(i / CHUNK)];
+      if (chunk === undefined) out.known = false;
+      const kind = sample(field, i, j);
+      if (!kind) return;
+      out.ground = kind & (STANDING | SEATED);
+      out.flags = kind >>> FLAG_SHIFT;
+      out.along = sampled.chunk!.along?.[sampled.k] ?? 0;
+      out.heading = sampled.chunk!.heading[sampled.k]!;
+    },
+  };
+}
 /** Whether any field block in this lattice rectangle has ground. */
 function occupied(field: Field, i0: number, j0: number, i1: number, j1: number) {
   const bi0 = Math.max(0, Math.floor(i0 / BLOCK)),

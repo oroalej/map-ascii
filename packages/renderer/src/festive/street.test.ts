@@ -1,0 +1,189 @@
+import type { FluvialRoute, MassRoute, ProcessionRoute, StreetRoute } from '@atlas/shared';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { VisibleAgent } from '../life/simulate';
+import { ProcessionGlyph } from '../life/procession-glyphs';
+import { throng } from '../life/throng';
+import { On } from '../scenes/stage';
+import { drawn, frameOf, place, viewOf } from './stage.test-utils';
+import { street } from './street';
+import { altarOf } from './street/mass';
+import { imagesOf, wayOf } from './street/way';
+import type { FestiveEvent, LngLat } from './types';
+
+type Ring = [number, number][];
+const at = (east: number, south: number) => [...place(east, south)] as [number, number];
+const box = (w: number, n: number, e: number, s: number): Ring => [at(w, n), at(e, n), at(e, s), at(w, s), at(w, n)]; // prettier-ignore
+const common = {
+  id: 'way',
+  title: { en: 'Way' },
+  status: 'draft' as const,
+  schedule: { ...{ month: 9, weekday: 6, nth: 3, offset_days: 0, start: '12:00' }, duration_min: 10, timezone: 'Asia/Manila' }, // prettier-ignore
+};
+/** East along a street 10 m broad with 3 m beside it, to a church at the end of it. */
+const procession: StreetRoute = {
+  ...common,
+  ...{ kind: 'procession', route: [at(0, 50), at(400, 50)], length_m: 400 },
+  segments: [{ id: 'osm:way/1', width_m: 10, clear_m: 10, sidewalk_m: 0, verge_m: { left: 3, right: 3 } }], // prettier-ignore
+  blocked: [],
+  formation: { columns: 6, images: 2, bearers: 40, ranks: 20, marshals: 16 },
+} as unknown as StreetRoute;
+/** Before a church in the north, on a square 60 m deep. */
+const mass = {
+  ...common,
+  ...{ id: 'mass', kind: 'mass' },
+  site: {
+    ...{ id: 'osm:way/2', location: at(50, 5), anchor: at(50, 60), radius_m: 90 },
+    ...{ grounds: [box(5, 20, 95, 95)], blocked: [], approaches: [], roads: [] },
+  },
+} as unknown as MassRoute;
+const river = {
+  ...common,
+  ...{ id: 'river', kind: 'fluvial', route: [at(0, 50), at(100, 50)], length_m: 100 },
+  crowd_ground: { grounds: [box(0, 60, 100, 70)], blocked: [], water: [box(0, 40, 100, 65)], bridges: [] }, // prettier-ignore
+} as unknown as FluvialRoute;
+
+/** The whole of a crowd's ground is worked out while the simulation lays it out. */
+const prepare = (route: ProcessionRoute) => {
+  const cell = 2 / 111_320;
+  const placement = {
+    grid: { originCol: 0, originRow: 0, shiftX: 0, shiftY: 0 },
+    toCell: (lng: number, lat: number) => [lng / cell, -lat / cell],
+    fromCell: (col: number, row: number) => [col * cell, -row * cell],
+    tileMatrix: () => [],
+  };
+  throng(route, 0.5, placement as never, 200, 50, 18, 1, undefined, Infinity);
+};
+beforeAll(() => [procession, mass, river].forEach(prepare));
+
+/** How far the procession has got once its last image is so far along the street, m. */
+const until = (along: number) => {
+  for (let progress = 0; progress < 1; progress += 0.001)
+    if ((imagesOf(procession, progress).at(-1)?.s ?? 0) >= along) return progress;
+  throw new Error(`no image gets as far as ${along} m`);
+};
+const event = (route: ProcessionRoute, progress: number): FestiveEvent => ({ route, progress, replay: false }); // prettier-ignore
+/** The share of a piece of the picture that has a character on it. */
+const filled = (lines: readonly string[], [col0, row0, col1, row1]: readonly number[]) => {
+  const part = lines.slice(row0, row1).map((line) => line.slice(col0, col1));
+  const all = part.join('');
+  return all.replaceAll(' ', '').length / all.length;
+};
+
+describe('the streets on the day of a procession', () => {
+  const now = () => frameOf({ time: 20, event: event(procession, until(60)) });
+
+  it('are packed from house to house, and nobody stands anywhere else', () => {
+    const { lines, stage } = drawn(street(), now());
+    // The street and what is beside it: from 42 to 58 m, two to a row.
+    expect(filled(lines, [0, 22, 100, 28])).toBeGreaterThan(0.85);
+    expect(filled(lines, [0, 0, 100, 18])).toBeLessThan(0.02);
+    expect(filled(lines, [0, 32, 100, 50])).toBeLessThan(0.02);
+    // On the ground alone, so never on a roof or on water, which the map draws over them.
+    const rules = new Set(stage.rules.filter((_, i) => stage.marks[i * 4 + 3]));
+    expect([...rules].filter((rule) => !(rule & (On.land | On.lit)))).toEqual([]);
+  });
+
+  it('never stand still, nor as a grid', () => {
+    const part = street();
+    const first = drawn(part, now());
+    const later = drawn(part, { ...now(), time: 21.5 });
+    expect(later.lines).not.toEqual(first.lines);
+    const rows = first.lines.slice(22, 28);
+    expect(new Set(rows).size).toBe(rows.length);
+  });
+
+  it('show the image itself, and not the marks the simulation has for it', () => {
+    const part = street();
+    const { lines } = drawn(part, now());
+    const [x, y] = [60, 25];
+    expect(lines.slice(y - 3, y + 3).map((line) => line.slice(x - 8, x + 8)).join('')).toContain('@'); // prettier-ignore
+    const [andas, sampler, player] = [{ kind: 'person', glyph: ProcessionGlyph.andas }, { kind: 'person' }, { kind: 'person', glyph: 1 }]; // prettier-ignore
+    expect([andas, sampler, player].map((one) => part.draws!(one as VisibleAgent, now()))).toEqual([true, true, false]); // prettier-ignore
+  });
+
+  it('answer a click on the image, on the crowd and on a roof beside them', () => {
+    const part = street();
+    const frame = now();
+    drawn(part, frame);
+    const image = imagesOf(procession, frame.event!.progress).at(-1)!.at;
+    const roof = { ground: 'building' as const };
+    expect(part.tap!({ at: image, crowd: true }, frame)).toBe('street-viva');
+    expect(part.tap!({ at: place(20, 50), crowd: true }, frame)).toBe('street-wave');
+    expect(part.tap!({ at: place(30, 70), ...roof }, frame)).toBe('street-petals');
+    expect(part.tap!({ at: place(30, 95), ...roof }, frame)).toBeUndefined();
+    expect(part.tap!({ at: place(30, 70), ground: 'grass' }, frame)).toBeUndefined();
+    // Handkerchiefs run outward from where it was.
+    const white = (time: number) =>
+      drawn(part, { ...frame, time: frame.time + time }).lines.slice(22, 28).map((line) => line.slice(12, 28)).join('').replace(/[^%&*"]/g, '').length; // prettier-ignore
+    expect(white(1)).toBeGreaterThan(25);
+  });
+
+  it('are heard: the band behind the image, and the bells once the church is near', () => {
+    const heard = (along: number) =>
+      street().sounds!(frameOf({ event: event(procession, until(along)) })).map(({ of }) => of);
+    expect(heard(40)).toEqual(['street-hymn', 'street-kerchiefs']);
+    expect(heard(300)).toEqual(['street-hymn', 'street-kerchiefs', 'street-peal']);
+  });
+
+  it('tell the legend of what is on the screen, and of nothing once it is over', () => {
+    const part = street();
+    drawn(part, now());
+    expect(part.seen!(now())).toEqual(expect.arrayContaining(['street-crowd', 'street-image']));
+    drawn(part, frameOf({ time: 20, event: event(procession, until(300)) }));
+    expect(part.seen!(now())).not.toContain('street-image');
+    expect(part.on(frameOf())).toBe(false);
+    part.clear!();
+    expect(part.seen!(now())).toEqual([]);
+  });
+});
+
+describe('a way', () => {
+  it('knows what is nearest on it, and on which side', () => {
+    const way = wayOf(procession);
+    const { s, off } = way.nearest(place(120, 58));
+    expect(s).toBeCloseTo(120, 0);
+    expect(off).toBeCloseTo(8, 0);
+    expect(way.nearest(place(120, 42)).off).toBeCloseTo(-8, 0);
+    expect(way.after(s, off).at[1]).toBeCloseTo(place(120, 58)[1], 6);
+  });
+});
+
+describe('an open-air Mass', () => {
+  const frame = (progress: number, night = 1) => frameOf({ time: 20, night, event: event(mass, progress) }); // prettier-ignore
+
+  it('has its altar at the front of the church, with nobody on it and aisles to it', () => {
+    const [lng, lat] = altarOf(mass).at;
+    const south = -lat * 111_320;
+    expect(lng * 111_320).toBeCloseTo(50, 0);
+    expect(south).toBeGreaterThan(20);
+    expect(south).toBeLessThan(28);
+    const { lines } = drawn(street(), frame(0.4));
+    expect(filled(lines, [10, 22, 90, 46])).toBeGreaterThan(0.7);
+    expect(filled(lines, [10, 22, 90, 46])).toBeLessThan(0.97);
+    expect(filled(lines, [0, 0, 100, 9])).toBe(0);
+  });
+
+  it('is lit by candles after dark alone, and by more of them after a click', () => {
+    const part = street();
+    const flames = (night: number, time = 20) =>
+      drawn(part, { ...frame(0.4, night), time }).lines.slice(20, 46).join('').replace(/[^*']/g, '').length; // prettier-ignore
+    const [noon, evening] = [flames(0), flames(1)];
+    expect(evening).toBeGreaterThan(noon + 100);
+    const click: LngLat = place(30, 70);
+    expect(part.tap!({ at: click, crowd: true }, frame(0.4))).toBe('street-candles');
+    expect(flames(1, 26)).toBeGreaterThan(evening * 1.4);
+    expect(part.tap!({ at: click, crowd: true }, frame(0.4, 0))).toBe('street-wave');
+  });
+
+  it('empties from the outside in at the end', () => {
+    const rows = (progress: number) => filled(drawn(street(), frame(progress, 0)).lines, [0, 10, 100, 48]); // prettier-ignore
+    expect(rows(0.95)).toBeLessThan(rows(0.4) / 2);
+  });
+});
+
+it('keeps those on the banks of a river out of the water', () => {
+  const frame = frameOf({ event: event(river, 0.5) });
+  const { lines } = drawn(street(), frame, viewOf());
+  expect(filled(lines, [2, 33, 98, 35])).toBeGreaterThan(0.75);
+  expect(filled(lines, [0, 0, 100, 32])).toBe(0);
+});

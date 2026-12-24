@@ -33,6 +33,7 @@ const LONG: Partial<Record<SoundName, number>> = {
   videoke: 10,
   waves: 10,
   march: 10,
+  bandHymn: 10,
   throng: 10,
   rosary: 10,
   devotees: 10,
