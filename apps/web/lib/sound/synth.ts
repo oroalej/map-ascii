@@ -232,6 +232,7 @@ const LOOP_STAND_INS = {
   television: 'homes',
   heights: 'wind',
   torrent: 'stream',
+  drain: 'whirl',
 } as const satisfies Record<string, MadeLoop>;
 const SHOT_STAND_INS = {
   applause: 'cheer',
@@ -243,6 +244,7 @@ const SHOT_STAND_INS = {
   drip: 'plop',
   dogYawn: 'yawn',
   waft: 'whoosh',
+  gurgle: 'splash',
 } as const satisfies Record<string, MadeShot>;
 const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,

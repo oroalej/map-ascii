@@ -440,3 +440,10 @@ it('hears whom the crowing wakes as they look out', () => {
   expect(names(woken('angry'))).toEqual(['grumble']);
   expect(woken('angry')[0]!.after).toBe(0.4);
 });
+
+it('gulps as a clogged storm drain comes loose, is raked while it is dry, and an open one swallows a pebble', () => {
+  const did = (did: 'cleared' | 'raked' | 'plop') => names(answer({ kind: 'drain', did, ...at }));
+  expect(did('cleared')).toEqual(['gurgle']);
+  expect(did('raked')).toEqual(['broom']);
+  expect(did('plop')).toEqual(['plop']);
+});

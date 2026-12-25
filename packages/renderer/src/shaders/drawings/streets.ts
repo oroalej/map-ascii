@@ -161,7 +161,7 @@ export const floodedGlsl = /* glsl */ `${wetGlsl}${mireGlsl}// How deep the wate
 float under = -1.0;            // how deep it would be on the street
 float stood = -1.0;            // and how deep it was here at its highest
 float floodOn(vec2 at, int made, float d) {
-  if ((u_flood <= 0.0 && u_mire.x <= 0.0) || (d <= 0.0 && (made == ${Ground.water} || made == ${Ground.field}))) return -1.0;
+  if ((u_flood <= 0.0 && u_mire.x <= 0.0 && u_pondCount == 0) || (d <= 0.0 && (made == ${Ground.water} || made == ${Ground.field}))) return -1.0;
   vec2 deep = floodAt(metersAt(at));
   under = deep.x;
   // The strips know no farther than u_outside how far the street is.

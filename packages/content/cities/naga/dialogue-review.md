@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 736 entries: 598 short, fictional ordinary scenes in 18 categories (296 one-speaker utterances and 302 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works 7 for a storm, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 738 entries: 598 short, fictional ordinary scenes in 18 categories (296 one-speaker utterances and 302 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works, 7 for a storm, 2 for the storm drains, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -296,3 +296,15 @@ Four sets of short words, 22 lines: `home` for whoever comes home in the evening
 - **No Bikol word for the winged termite was found.** Gamu-gamo is Tagalog, so the Bikol lines say "layog-layog", which Mintz has as "flying insects". This is the first thing to ask a Naga speaker about here.
 - "Paronga an ilaw!" is a command by Epstein's rule (-A without a pronoun, -ON with "mo"), from "parong", to put out a light. It is composed, not attested. "Parong" is also a smell, so "ilaw" always goes with it. "Gadanon an ilaw" is left out: Mintz has "gadan" only as to kill.
 - Also not confirmed: "tig-uran" (rainy season) and "pamanggihan" (supper).
+
+## Storm drains (2026-12-25)
+
+Two one-speaker utterances with their other wordings, ten in all, for the storm drains along the curbs. Each belongs to a scene that asks for it, so nobody says it in passing.
+
+| ID | Bikol | English | Who says it |
+| --- | --- | --- | --- |
+| drain-clogged | Puro dahon! | Nothing but leaves! | whoever comes by where water stands over a clogged drain |
+| drain-cleared | Hay salamat, nag-aagi na an tubig! | At last, the water's moving! | whoever is near as its leaves come out |
+
+- All of it is original and fictional, and uses words that are in the catalog already. No word for a drain or a gutter was found in a source, so the lines speak of leaves and water only. `nakakaagi` and `makakaagi` are formed from `agi` as `nakaagi` is.
+- **No native speaker has checked these lines.** First to ask about: "nag-aagi" for water that runs off, and "Halion ta" for "let's take them away".

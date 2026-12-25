@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { metersPerUnit, tileToLngLat } from '../raster/geometry';
 import { activityLevels } from './config';
+import { metersFrom, type Flood } from './flood';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { MomentOptions } from './moments-host';
 import { LifeWorld } from './simulate';
@@ -23,11 +24,14 @@ function walk(
   {
     speech = { dialogue: STORM_LINES },
     wet = true,
+    ponds,
     zoom = 19,
     figure = 'adult' as const,
   }: {
     speech?: MomentOptions;
     wet?: boolean;
+    /** There is no flood, only water over a clogged drain. */
+    ponds?: Flood['ponds'];
     zoom?: number;
     figure?: 'adult' | 'child';
   } = {},
@@ -51,7 +55,8 @@ function walk(
   const { sceneHost } = life.momentHost;
   const [asked, said] = [vi.spyOn(life, 'requestEmoji'), vi.spyOn(sceneHost, 'request')];
   const bubbles = new Bubbles();
-  const env = { rain: 1, minutes: 600, ...(wet && { flood }) };
+  const here = ponds ? { ...flood, level: 0, lowlands: [], ponds } : flood;
+  const env = { rain: 1, minutes: 600, ...(wet && { flood: here }) };
   for (let t = 0; t < seconds; t += DT) {
     world.step(DT, undefined, zoom, undefined, undefined, env);
     bubbles.look(world.visible(zoom, activityLevels(1), tileToLngLat(tile, middle)), t);
@@ -93,6 +98,20 @@ it('has a mood for it where the city has no words, and a child has fun', () => {
 
 it('lets one alone say it once', () => {
   expect(walk(1, 40).who).toHaveLength(1);
+});
+
+it('has words of its own by a clogged drain, only from beside it', () => {
+  const pond = (x: number) => ({
+    at: metersFrom(flood.anchor, ...tileToLngLat(tile, point(x))),
+    ...{ way: [1, 0] as const, long: 7, deep: 0.2 },
+  });
+  const { bubbles, lines, moods } = walk(12, 60, { ponds: [pond(0)] });
+  expect(lines).toContain(true);
+  for (const mood of moods) expect(WET).toContain(mood);
+  const shown = bubbles.map(({ shows }) => shows);
+  expect(shown).toContain('drain');
+  expect(shown).not.toContain('flood');
+  expect(walk(12, 30, { ponds: [pond(150)] }).who).toEqual([]);
 });
 
 it('is silent on dry ground, and seen from farther out', () => {

@@ -6619,7 +6619,7 @@ export class TileLife {
     const { wading } = this;
     this.wading = flood && (wading ?? new Wading(this, this.along, flood));
     if (!flood) return [];
-    this.wading!.rise(flood.level);
+    this.wading!.rise(flood);
     return wading
       ? []
       : this.movers.filter((m) => m.v === undefined && !m.emergency && this.wading!.floods(m));

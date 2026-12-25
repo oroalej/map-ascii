@@ -61,7 +61,7 @@ describe('where the drains are', () => {
 const scene = (over: Partial<SightScene> = {}): SightScene => {
   const [lng, lat] = tileToLngLat(tile, { x: 200 / scale, y: 300 / scale });
   return {
-    ...{ now: 0, time: 0, dt: 0.1, night: 0, lively: true, storm: true, level: 1 },
+    ...{ now: 0, time: 0, dt: 0.1, night: 0, lively: true, storm: true, rain: 1, level: 1 },
     camera: { lng, lat, zoom: 19.5 },
     bounds: [lng - 0.0008, lat - 0.0004, lng + 0.0008, lat + 0.0004],
     depth: () => 0.3,

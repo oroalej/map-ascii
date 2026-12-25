@@ -50,6 +50,8 @@ export const DialogueProfile = z.enum([
   'rescue',
   'power',
   'flood',
+  'drain',
+  'drained',
   'waves',
   'parking-full',
   'parking-guide',
@@ -71,6 +73,8 @@ const SOLO_SCENES: Partial<Record<DialogueProfile, readonly DialogueAct[]>> = {
   rescue: ['call', 'thanks'],
   power: [],
   flood: [],
+  drain: [],
+  drained: [],
   waves: [],
 };
 export const DialogueAnchor = z.enum([

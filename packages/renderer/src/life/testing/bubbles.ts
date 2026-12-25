@@ -10,6 +10,7 @@ export const STORM_LINES: readonly DialogueChoice[] = (
     ['rescue', 'thanks'],
     ['power'],
     ['flood'],
+    ['drain'],
     ['waves'],
   ] as const satisfies readonly (readonly [DialogueProfile, DialogueAct?])[]
 ).map(([profile, act]) => ({
