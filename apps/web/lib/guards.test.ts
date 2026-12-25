@@ -59,7 +59,7 @@ describe('browser shape guards agree with the schemas', () => {
   it('checks the emergency network by its outer shape, which the Life worker decodes', () => {
     expect(isCityEmergency(emergencyFixture)).toBe(true);
     for (const broken of [
-      { ...emergencyFixture, version: 2 },
+      { ...emergencyFixture, version: 3 },
       { ...emergencyFixture, origin: [0] },
       { ...emergencyFixture, nodes: undefined },
       { ...emergencyFixture, targets: {} },

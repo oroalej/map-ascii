@@ -905,7 +905,7 @@ export class Till implements Crew {
       paint: steadily(seed, Dice.paint, VEHICLES.carabao.paints),
       ...stand(ground, farm, animal.at, way),
       side: ground.mapIn(farm, plus(animal.at, [-way[1], way[0]])),
-      // Its steps tell that it walks, however slow it is (drawings/agents.ts `restOf`).
+      // Its steps tell that it walks, however slow it is (drawings/movers/known.ts `restOf`).
       flap: Math.floor(team.walked.animal / 0.25) & 1,
       drawSeed: id,
       stays: true,
