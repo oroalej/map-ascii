@@ -9,6 +9,7 @@ import {
   type RuntimeDialogueCatalog,
   type ClimateConfig,
   type FacadeLook,
+  type BillboardLook,
   type ScreenLook,
   type TrafficMix,
 } from '@atlas/shared';
@@ -94,6 +95,7 @@ export function AtlasCanvas({
   climate,
   facades,
   screens,
+  billboards,
   timezone,
   cityLife,
   dialogue,
@@ -116,6 +118,7 @@ export function AtlasCanvas({
   climate?: ClimateConfig | undefined;
   facades?: readonly FacadeLook[] | undefined;
   screens?: readonly ScreenLook[] | undefined;
+  billboards?: readonly BillboardLook[] | undefined;
   timezone?: string | undefined;
   cityLife?: RuntimeCityLife | undefined;
   dialogue?: RuntimeDialogueCatalog | undefined;
@@ -272,6 +275,7 @@ export function AtlasCanvas({
         climate,
         facades,
         screens,
+        billboards,
         runoff: climate?.runoff && (() => loadRunoff(slug)),
         hills: climate?.mountain && (() => loadHills(slug)),
         lay: climate?.crops?.lay && (() => loadLay(slug)),
@@ -369,6 +373,7 @@ export function AtlasCanvas({
     climate,
     facades,
     screens,
+    billboards,
     timezone,
     cityLife,
     dialogue,

@@ -483,6 +483,98 @@
       "source": "Illustrative: a screen beside Elias Angeles Street, by Plaza Rizal. No source for any LED screen in Naga was found (searched 2026-12-25). Its place, size, hours and ads are made up."
     }
   ],
+  "billboards": [
+    {
+      "id": "roxas-1",
+      "at": [123.19854, 13.618656],
+      "facing": 168,
+      "source": "Illustrative: a billboard beside Roxas Avenue. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "roxas-2",
+      "at": [123.200774, 13.620109],
+      "facing": 192,
+      "width": 18,
+      "source": "Illustrative: a billboard beside Roxas Avenue. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "roxas-3",
+      "at": [123.191724, 13.615584],
+      "facing": 189,
+      "single": true,
+      "source": "Illustrative: a billboard beside Roxas Avenue. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "maharlika-1",
+      "at": [123.203056, 13.620751],
+      "facing": 177,
+      "source": "Illustrative: a billboard beside the Maharlika Highway. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "maharlika-2",
+      "at": [123.208578, 13.620902],
+      "facing": 188,
+      "source": "Illustrative: a billboard beside the Maharlika Highway. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "maharlika-3",
+      "at": [123.211294, 13.62116],
+      "facing": 171,
+      "width": 12,
+      "source": "Illustrative: a billboard beside the Maharlika Highway. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "maharlika-4",
+      "at": [123.218695, 13.621606],
+      "facing": 192,
+      "single": true,
+      "source": "Illustrative: a billboard beside the Maharlika Highway. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "maharlika-5",
+      "at": [123.179237, 13.603281],
+      "facing": 192,
+      "source": "Illustrative: a billboard beside the Maharlika Highway. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "almeda-1",
+      "at": [123.200824, 13.609011],
+      "facing": 180,
+      "source": "Illustrative: a billboard beside the Almeda Highway. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "almeda-2",
+      "at": [123.195838, 13.610808],
+      "facing": 192,
+      "width": 18,
+      "source": "Illustrative: a billboard beside the Almeda Highway. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "almeda-3",
+      "at": [123.208573, 13.609991],
+      "facing": 169,
+      "single": true,
+      "source": "Illustrative: a billboard beside the Almeda Highway. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "almeda-4",
+      "at": [123.214209, 13.611689],
+      "facing": 168,
+      "source": "Illustrative: a billboard beside the Almeda Highway. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "mabolo-1",
+      "at": [123.180751, 13.608564],
+      "facing": 192,
+      "source": "Illustrative: a billboard beside Mabolo Road. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    },
+    {
+      "id": "mabolo-2",
+      "at": [123.183334, 13.615552],
+      "facing": 192,
+      "source": "Illustrative: a billboard beside Mabolo Road. No source for where billboards stand in Naga was found (searched 2026-12-25), only that the city regulates them (Ordinance 99-085) and has rented out its land for them (Ordinances 2006-018 and 2006-026). Its place, size and ads are made up."
+    }
+  ],
   "region": {
     "bbox": [123.1695, 13.602, 123.213, 13.64],
     "include_boundary": true

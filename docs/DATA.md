@@ -230,6 +230,9 @@ City {                           // cities/<slug>/city.json
   // it shines, degrees clockwise from north; `high` its middle, m (default 9, as `width`); `hours` from when to when it is on.
   // `source` says who saw it there, or starts with "Illustrative:".
   screens?: { id: string; at: [number, number]; facing: number; width?: number; high?: number; hours?: [string, string]; source: string }[];
+  // Billboards along the highways, for the tilted map (SPEC.md §3 "Tilt"), at most 32. `at` as for a screen; `facing` is where its
+  // front looks; `width` in m (default 15); `single`: no ad on its back. Those that face within 15 degrees of north or south read best.
+  billboards?: { id: string; at: [number, number]; facing: number; width?: number; single?: boolean; source: string }[];
   region: { name: string; osm_relation?: string } | { bbox: [number, number, number, number]; include_boundary?: true };
   subdivision: { admin_level: number; label: LocalizedText };        // e.g. 10, "barangay"
   languages: string[];           // extra content languages besides "en", e.g. ["fil", "bcl"]

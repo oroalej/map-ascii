@@ -1,0 +1,166 @@
+import { expect, it, vi } from 'vitest';
+import { BILLBOARD, type BillboardLook } from '@atlas/shared';
+import type { VisibleAgent } from '../life/simulate';
+import { skyAnchor, type Meters } from '../life/sky';
+import { metersOf } from '../storm/below';
+import { KINDS, Upright } from '../shaders/drawings/upright';
+import { ADS, waved } from './ads';
+import { Billboards, looseAt, TORN, type BoardHeard, type BoardScene } from './index';
+
+const drawn = vi.hoisted(() => ({ lists: [] as unknown[] }));
+vi.mock('../drawings/upright', async (load) => ({
+  ...(await load<object>()),
+  drawUprights: (list: unknown) => drawn.lists.push(list),
+}));
+
+const [LNG, LAT] = [123.2, 13.62];
+const looks: BillboardLook[] = Array.from({ length: 12 }, (_, i) => ({
+  id: `road-${i}`,
+  at: [LNG + i * 0.0004, LAT],
+  facing: 180,
+}));
+const anchor = skyAnchor([123.1, 13.5, 123.3, 13.7]);
+const wind = { from: 90, dir: [-1, 0] as [number, number], strength: 1 };
+const scene = (over: Partial<BoardScene> = {}): BoardScene => ({
+  time: 0,
+  storm: false,
+  wind,
+  gustOffset: [0, 0],
+  anchor,
+  agents: [],
+  zoom: 20,
+  bounds: [LNG - 0.001, LAT - 0.002, LNG + 0.006, LAT + 0.001],
+  dark: () => false,
+  ...over,
+});
+/** All that is heard in so many seconds of a storm, and what is drawn after them. */
+function run(boards: Billboards, seconds: number, over: Partial<BoardScene> = {}, from = 0) {
+  const heard: (BoardHeard & { time: number })[] = [];
+  for (let time = from; time < from + seconds; time += 0.1)
+    heard.push(...boards.step(scene({ time, ...over })).map((one) => ({ ...one, time })));
+  return heard;
+}
+type List = { list: Float32Array; length: number; version: number; pictures: { names: string[] } };
+function pictured(boards: Billboards) {
+  drawn.lists = [];
+  boards.draw({} as never, {} as never, {} as never, {} as never);
+  const [list] = drawn.lists as List[];
+  if (!list) return { names: [], version: 0 };
+  const names: string[] = [];
+  for (let at = 0; at < list.length; at += 13) {
+    if (list.list[at + 9]! % KINDS !== Upright.sheet) continue;
+    const [front] = [list.list[at + 10]! & 255];
+    names.push(list.pictures.names[front]!);
+  }
+  return { names, version: list.version };
+}
+
+it('shows an ad on either side, and only the frame behind a single one', () => {
+  const boards = new Billboards([{ ...looks[0]!, single: true }, looks[1]!], 7);
+  boards.step(scene());
+  const { names } = pictured(boards);
+  expect(names.filter((name) => /^ad\d$/.test(name))).toHaveLength(3);
+  expect(names.filter((name) => name === 'frame')).toHaveLength(1);
+  expect(new Set(names.filter((name) => /^ad/.test(name))).size).toBe(3);
+});
+
+it('draws nothing where none is near, nor in another time', () => {
+  const boards = new Billboards(looks, 7);
+  boards.step(scene({ bounds: [122, 12, 122.1, 12.1] }));
+  expect(pictured(boards).names).toEqual([]);
+  boards.step(scene());
+  expect(boards.any).toBe(true);
+  boards.step(undefined);
+  expect(boards.any).toBe(false);
+  expect(pictured(boards).names).toEqual([]);
+});
+
+it('sends them again only when they have changed', () => {
+  const boards = new Billboards(looks, 7);
+  run(boards, 5);
+  const { version } = pictured(boards);
+  run(boards, 5, {}, 5);
+  expect(pictured(boards).version).toBe(version);
+  boards.step(scene({ time: 10, dark: () => true }));
+  expect(pictured(boards).version).toBe(version + 1);
+});
+
+it('waves for a moment when it is clicked', () => {
+  const boards = new Billboards(looks, 7);
+  boards.step(scene());
+  expect(boards.at([LNG, LAT + 0.001], anchor, 1)).toBeUndefined();
+  const board = boards.at([LNG + 0.00004, LAT], anchor, 1)!;
+  boards.press(board, 0);
+  boards.step(scene({ time: 0.5 }));
+  expect(pictured(boards).names.filter((name) => name.includes('~'))).toHaveLength(2);
+  boards.step(scene({ time: 5 }));
+  expect(pictured(boards).names.filter((name) => name.includes('~'))).toHaveLength(0);
+});
+
+it('rolls some down in a storm and tears others off, one after another, and hangs up new ones', () => {
+  const boards = new Billboards(looks, 7);
+  const heard = run(boards, 120, { storm: true });
+  const torn = heard.filter(({ did }) => did === 'tears');
+  const landed = heard.filter(({ did }) => did === 'lands');
+  expect(torn.length).toBeGreaterThan(1);
+  expect(torn.length).toBeLessThan(looks.length);
+  torn
+    .slice(1)
+    .forEach(({ time }, i) => expect(time - torn[i]!.time).toBeGreaterThan(TORN.next - 1));
+  expect(landed.length).toBeGreaterThan(0);
+  for (const { at } of landed) {
+    // With the wind, and off its board.
+    const west = Math.min(...looks.map((look) => metersOf(anchor, at)[0] - metersOf(anchor, look.at)[0]).filter((by) => by < 0).map(Math.abs)); // prettier-ignore
+    expect(west).toBeGreaterThan(0);
+  }
+  const { names } = pictured(boards);
+  expect(names).toContain('heap');
+  expect(names.some((name) => name.startsWith('shreds'))).toBe(true);
+  // Those that were rolled down show their frames.
+  expect(names.filter((name) => name === 'frame').length).toBeGreaterThan(landed.length);
+
+  expect(run(boards, TORN.mends[1] + TORN.rolls + 1, {}, 120).map(({ did }) => did)).not.toContain('tears'); // prettier-ignore
+  const after = pictured(boards).names;
+  expect(after.filter((name) => /^ad\d$/.test(name))).toHaveLength(2 * looks.length);
+  expect(after).not.toContain('frame');
+});
+
+it('lets none down on somebody', () => {
+  const boards = new Billboards(looks.slice(0, 6), 7);
+  const [first] = [metersOf(anchor, [LNG, LAT])];
+  const crowd = Array.from({ length: 200 }, (_, i) => ({ lng: LNG - 0.0006 + i * 0.00003, lat: LAT })) as VisibleAgent[]; // prettier-ignore
+  expect(first).toBeDefined();
+  expect(run(boards, 90, { storm: true, agents: crowd }).some(({ did }) => did === 'lands')).toBe(false); // prettier-ignore
+});
+
+it('flies from its frame to where it comes down, and lies there', () => {
+  const at: Meters = [0, 0];
+  const torn = { to: [-30, 0] as Meters, side: 0 as const };
+  const far = (age: number) => {
+    const { loose } = looseAt({ facing: 180, width: 15 }, at, torn, age, [-1, 0]);
+    const [x, , high] = loose.corner.map((from, i) => from + (loose.along[i]! + loose.up[i]!) / 2);
+    return { x: x!, high: high! };
+  };
+  expect(Math.abs(far(0).x)).toBeLessThan(1);
+  expect(far(0).high).toBeCloseTo((BILLBOARD.low + BILLBOARD.top) / 2, 0);
+  let last = Infinity;
+  for (let age = TORN.hangs; age < TORN.hangs + 4; age += 0.25) {
+    const { x, high } = far(age);
+    expect(x).toBeLessThanOrEqual(last + 1e-6);
+    expect(high).toBeGreaterThanOrEqual(0);
+    last = x;
+  }
+  expect(looseAt({ facing: 180 }, at, torn, 20, [-1, 0])).toMatchObject({ moves: false, loose: { lies: true } }); // prettier-ignore
+  expect(far(20).x).toBeCloseTo(-30);
+});
+
+it('has ads whose rows are as long as each other, in every size', () => {
+  for (const { art } of ADS)
+    for (const size of art.slice(2) as string[]) {
+      const rows = size.split('\n');
+      expect(new Set(rows.map((row) => row.length)).size).toBe(1);
+      expect(waved(size, 1).split('\n').map((row) => row.length)).toEqual(rows.map((row) => row.length)); // prettier-ignore
+      // What is in the corner goes on around it.
+      expect(size[0]).toMatch(/[:.]/);
+    }
+});

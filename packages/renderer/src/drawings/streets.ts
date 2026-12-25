@@ -25,7 +25,6 @@ import { mistUniforms } from '../life/mist';
 import { mossiness } from '../life/moss';
 import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
-import { pedestrianState, signalLeft, signalLight, signalState } from '../life/signals';
 import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
@@ -55,7 +54,8 @@ import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { quarterPlace, quarterUniforms } from './quarters';
 import { castShelter, shelterUniforms } from './shelter';
-import { createPoles, leansOver, raisePoles } from './poles';
+import { signalsAt } from './signals';
+import { createPoles, leansOver, raisePoles, raiseSignals } from './poles';
 import { drawUprights, tileAround } from './upright';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 import { tiltUniforms } from './tilt';
@@ -116,8 +116,11 @@ type Held = Records & {
   tile?: TileId;
   fixtures?: readonly StreetFixture[];
   decked?: boolean | undefined;
-  /** On a map that leans, what stands up instead of being a mark. */
+  /** Those of them that are marks. */
+  flat: readonly StreetFixture[];
+  /** On a map that leans, what stands up instead: what stays as it is, and the signals. */
   poles?: ReturnType<typeof createPoles> | undefined;
+  signals?: ReturnType<typeof createPoles> | undefined;
   /** The records of all but the signals, and when these were last sent, counting or not. */
   still: number[];
   clock?: number;
@@ -132,7 +135,7 @@ function held(gl: GL, programs: Programs): Held {
     const stamps = createTexture(gl, gl.RGBA8, gl.RGBA, SHEET, texels.length / 4 / SHEET, texels);
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    out = { stamps, buffer, vao: roadRecords(gl), count: 0, still: [] };
+    out = { stamps, buffer, vao: roadRecords(gl), count: 0, still: [], flat: [] };
     holds.set(programs, out);
   }
   return out;
@@ -216,8 +219,6 @@ export function drying(fixtures: readonly StreetFixture[], tile: TileId): number
   return records;
 }
 
-/** What counts down beside each color. */
-const COUNTS = { red: 'stops', amber: 'slows', green: 'goes' } as const;
 /**
  * The records of the signals as they are at `at` on their clock; `counting`, with the seconds until
  * each changes at the foot of its pole, on the side away from the street and the junction.
@@ -225,30 +226,17 @@ const COUNTS = { red: 'stops', amber: 'slows', green: 'goes' } as const;
 export function signaling(
   fixtures: readonly StreetFixture[],
   tile: TileId,
-  { at, offsets }: DrawingFrame['clock'],
+  clock: DrawingFrame['clock'],
   counting = false,
 ): number[] {
   const { place, stand, count, records } = recorder(tile);
-  for (const fixture of fixtures)
-    if (fixture.kind === 'signal') {
-      const { seed, group, midBlock, base, forward, right } = fixture;
-      const phase = signalState(seed, at, midBlock, offsets);
-      const light = signalLight(phase, group);
-      stand(light, base, 1);
-      // One that only blinks, for a fault or for the night, has nothing to count.
-      if (!counting || light === 'dark' || phase[group] === 'blink') continue;
-      const left = signalLeft(seed, at, midBlock, group, offsets);
-      if (left === Infinity) continue;
-      const digits = `${Math.min(99, Math.ceil(left))}`;
-      const aside = place(right)[0] > place(forward)[0] ? 1 : -digits.length;
-      [...digits].forEach((digit, i) => count(COUNTS[light], base, Number(digit), aside + i));
-    } else if (fixture.kind === 'pedestrian-signal') {
-      const { seed, group, midBlock } = fixture;
-      const state = pedestrianState(seed, at, midBlock, group, offsets);
-      // The walking figure blinks once a second while the crossing clears, and a broken one is out.
-      if (state !== 'dark' && (state !== 'flash' || !(Math.floor(at * 2) % 2)))
-        stand(state === 'dont' ? 'wait' : 'walk', fixture.base, 1);
-    }
+  for (const { fixture, shows, counts, left } of signalsAt(fixtures, clock, counting)) {
+    stand(shows, fixture.base, 1);
+    if (!counts) continue;
+    const digits = `${left}`;
+    const aside = place(fixture.right)[0] > place(fixture.forward)[0] ? 1 : -digits.length;
+    [...digits].forEach((digit, i) => count(counts, fixture.base, Number(digit), aside + i));
+  }
   return records;
 }
 
@@ -432,11 +420,18 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
     const tile = tileAround(view.camera);
     const flat = leans ? fixtures.filter((fixture) => !leansOver(fixture)) : fixtures;
     const poles = leans ? (hardware.poles ?? createPoles()) : undefined;
-    if (poles) raisePoles(poles, fixtures, tile);
-    Object.assign(hardware, { fixtures, decked, tile, poles, still: standing(flat, tile, decked) });
+    const signals = leans ? (hardware.signals ?? createPoles()) : undefined;
+    if (poles) {
+      raisePoles(poles, fixtures, tile);
+      poles.sort();
+    }
+    const still = standing(flat, tile, decked);
+    Object.assign(hardware, { fixtures, decked, tile, flat, poles, signals, still });
   }
   if (anew || hardware.clock !== at || hardware.counting !== counting) {
-    const records = hardware.still.concat(signaling(fixtures, hardware.tile!, clock, counting));
+    const { flat, still, signals, tile } = hardware;
+    if (signals) raiseSignals(signals, signalsAt(fixtures, clock, counting), tile!);
+    const records = still.concat(signaling(flat, tile!, clock, counting));
     gl.bindBuffer(gl.ARRAY_BUFFER, hardware.buffer);
     gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(records), gl.DYNAMIC_DRAW);
     Object.assign(hardware, { clock: at, counting, count: records.length / ROAD_STRIDE });
@@ -458,7 +453,8 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
     draw(From.records, hardware.tile!, grain);
   }
   stand(From.records, hardware.tile!, hardware);
-  if (hardware.poles) drawUprights(hardware.poles, true, gl, programs, targets, frame);
+  for (const uprights of [hardware.poles, hardware.signals])
+    if (uprights) drawUprights(uprights, true, gl, programs, targets, frame);
 };
 
 /** Whether the streets are drawn as lines, so the ground's characters leave them out. */
