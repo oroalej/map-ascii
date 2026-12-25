@@ -37,6 +37,7 @@ import { GRAY } from '../../pavement';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { SCENE } from '../../scene';
 import { asVec3, drawingGlsl, letters } from '../drawings';
+import { CONCRETE, concreteGlsl, jointGlsl } from './concrete';
 import { dirtAtGlsl, dirtBandGlsl, dirtGlsl } from './dirt';
 import { dustGlsl, weedDustGlsl } from './dust';
 import { cellHashGlsl } from '../hash';
@@ -163,8 +164,8 @@ ${strokeGlsl}vec4 strip(vec2 at) {
 }
 // How far inside a street, canvas px.
 float inside(vec2 at) { return ${SCENE}.0 * unpackInside(strip(at).r); }
-// The rank of the street here, -1 off it, and how worn its asphalt is (pavement.ts).
-vec2 asphaltAt(vec2 at) {
+// The rank of the street here, -1 off it, how worn it is (pavement.ts), and 1 if it is of concrete.
+vec3 asphaltAt(vec2 at) {
   ivec2 all = textureSize(u_road, 0), px = ivec2(at / ${SCENE}.0);
   return unpackPaved(texelFetch(u_road, clamp(ivec2(px.x, all.y - 1 - px.y), ivec2(0), all - 1), 0).a);
 }
@@ -268,7 +269,7 @@ uniform float u_mirrors;       // 0-1: less where the lamps' light and the rain 
 uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${weedDustGlsl}${soilGlsl}${quarterAtGlsl}${quarterGlsl}${sidewalkGlsl}${shoreGlsl(Ground.none)}${mossGlsl}${bladesGlsl}// Patches of ground a few characters wide, 0-1.
+${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${concreteGlsl}${weedDustGlsl}${soilGlsl}${quarterAtGlsl}${quarterGlsl}${sidewalkGlsl}${shoreGlsl(Ground.none)}${mossGlsl}${bladesGlsl}// Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
   vec2 part = vec2(at & ivec2(7, 3)) / vec2(8.0, 4.0);
@@ -480,7 +481,7 @@ void main() {
   if (band) {
     // Too small for two kerbs: a street is a band, the lighter the larger it is.
     if (d > -0.2 * u_box.x && puddle <= 0.0 && flood <= 0.0) {
-      vec2 top = asphaltAt(mid);
+      vec3 top = asphaltAt(mid);
       float ranked = 0.76 + 0.14 * clamp(top.x, 0.0, 3.0);
       vec3 mud;
       int part = u_mire.x > 0.0 ? miryBand(stood, d, cellHash(site() + 311), mud) : -1;
@@ -488,6 +489,9 @@ void main() {
       else if (dirt > 0.0) {
         vec3 bare = dirtBand(site(), u_wet, dustLeft(mid).x);
         put(':', pooled(max(quiet(bare, 4.0), 0.34 * bare) * ranked, pool), seen);
+      } else if (top.z > 0.5) {
+        vec3 pale = concreteInk(top.y) * ranked;
+        put(':', pooled(wetted(max(quiet(pale, 4.0), 0.4 * pale), damp), pool), seen);
       } else {
         // New asphalt is a fine grain, and old asphalt has holes in it.
         float young = youth(top.y), old = oldness(top.y), dice = float(cellHash(site()) & 255u) / 255.0;
@@ -610,16 +614,22 @@ void main() {
   } else if (d > 0.0 || made == ${Ground.street}) {
     // Asphalt is an even grain, so a street is a gray band; a lamp lights it up.
     float lit = clamp(light * 3.0, 0.3, mix(1.0, 2.2, u_lamps)) + 1.4 * pool.a;
+    vec3 top = asphaltAt(mid);
+    bool slabs = top.z > 0.5;
     glyph = dice < lit - 1.3 || dice > 1.02 - 0.2 * patchy ? ':' : ((at.x + at.y) & 1) == 0 ? '.' : dice < 0.06 ? ''' : ' ';
-    float wear = asphaltAt(mid).y, young = youth(wear), old = oldness(wear);
+    float wear = top.y, young = youth(wear), old = slabs ? max(0.0, (wear - ${float(CONCRETE.cracks)}) / ${float(1 - CONCRETE.cracks)}) : oldness(wear);
     // New asphalt is black and smooth: fewer and darker grains, until the sun has bleached it.
     if (young > 0.0 && glyph != ':' && float(hash >> 20u & 255u) / 255.0 < 0.75 * young) glyph = ' ';
     // Old, it is pale and coarse.
     if (glyph == '.' && dice < 0.5 * old) glyph = ':';
     ink = moonlit(mix(mix(vec3(0.5, 0.55, 0.68), vec3(0.4, 0.42, 0.62), young), own, clamp(lit - 0.7, 0.2, 0.8)) * lit * (0.62 + 0.24 * patchy) * (1.0 - 0.45 * young), light);
     ink = mix(ink, dot(ink, vec3(0.34)) * vec3(1.14, 1.09, 1.0), old);
+    if (slabs) {
+      glyph = concretePart(at, wear, dice, patchy);
+      ink = moonlit(concreteInk(wear) * (0.6 + 0.3 * lit) * (0.84 + 0.16 * patchy), light);
+    }
     // Under water the grain is gone, but for a glint; where the tires have dried it, it is all there.
-    if (damp > 0.0) glyph = dice < 0.3 ? '.' : dice > 0.96 ? ''' : ' ';
+    if (damp > 0.0) glyph = slabs && dice < 0.75 ? '.' : dice < 0.3 ? '.' : dice > 0.96 ? ''' : ' ';
     // Under trees it lies there the longest, and has a little of the sky in it.
     if (damp > 0.0 && dice > 1.0 - 0.22 * min(1.0, 2.0 * shaded)) {
       glyph = dice > 0.95 ? '~' : '-';
@@ -1028,7 +1038,7 @@ uniform vec3 u_flags[3];       // the season's colors
 uniform float u_river;         // how high the rivers stand, and the color of their water
 uniform vec4 u_riverTone;
 uniform float u_wet;           // how wet the streets are, 0-1
-${siltGlsl}${muddyGlsl}${dirtAtGlsl}${dirtBandGlsl}${quarterAtGlsl}${sidewalkGlsl}${vineGlsl}
+${siltGlsl}${muddyGlsl}${dirtAtGlsl}${dirtBandGlsl}${jointGlsl}${quarterAtGlsl}${sidewalkGlsl}${vineGlsl}
 // How many characters from the one that point is in, to this one.
 ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor((at + u_offset) / u_box)); }
 ${palayGlsl}${lampTintGlsl}// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
@@ -1098,7 +1108,8 @@ void draw(vec2 mid) {
   float pace = max(over.x, over.y), next = max(on.x, on.y);
   float wide = mix(v_half.x, v_half.y, clamp(x / max(span, 1e-3), 0.0, 1.0));
   // Paint is whitest on new asphalt, and wears off with the street.
-  float wear = asphaltAt(mid).y, old = oldness(wear);
+  vec3 top = asphaltAt(mid);
+  float wear = top.y, old = oldness(wear);
   bool gone = old > 0.0 && float(cellHash(site() + 40) & 255u) / 255.0 < 0.7 * old - 0.12;
   // By night it is only bright in a light (headlights.ts).
   float dims = mix(1.0, ${float(PAINT_BY_NIGHT)}, u_lamps * (1.0 - smoothstep(0.1, 0.3, light)));
@@ -1174,6 +1185,16 @@ void draw(vec2 mid) {
         return;
       }
     }
+    if (top.z > 0.5 && along && meters < ${float(BAND)}) {
+      // Its joints, across it and down the middle, but none where two streets cross.
+      bool own = painted.y > painted.x ? x >= painted.x && x <= painted.y : true;
+      int joint = own ? jointAt(s, next, dir) : -1;
+      if (joint < 0 && own && 2.0 * wide > 5.0 * pace) joint = stroke(y, n);
+      if (joint >= 0) {
+        mark(joint, quiet(${asVec3(CONCRETE.joint)}, 3.0));
+        return;
+      }
+    }
     if (rank == 0 || meters > 0.8 || !along) discard;
     // What lies in a street, by how far along it is: a manhole, grates at the kerbs, newer asphalt.
     vec3 iron = quiet(vec3(0.5, 0.52, 0.58), 3.0);
@@ -1192,7 +1213,7 @@ void draw(vec2 mid) {
       return;
     }
     vec2 newer = vec2((patch_ * 47.0 + 14.0 + float(draw & 15u)) * u_perMeter - s, (float((draw >> 4) & 7u) / 7.0 - 0.5) * wide - y);
-    if (wear < 0.35 || (draw >> 8 & 3u) == 0u || abs(newer.x) > (1.6 + float(draw >> 10 & 3u)) * u_perMeter || abs(newer.y) > 0.9 * u_perMeter) discard;
+    if (top.z > 0.5 || wear < 0.35 || (draw >> 8 & 3u) == 0u || abs(newer.x) > (1.6 + float(draw >> 10 & 3u)) * u_perMeter || abs(newer.y) > 0.9 * u_perMeter) discard;
     // Under a film of water it is as dark as the rest, and comes out again as that dries.
     if (float(cellHash(site()) & 255u) < 512.0 * u_wet) discard;
     mark(':', quiet(vec3(0.3, 0.33, 0.42), 3.0) * 0.7);

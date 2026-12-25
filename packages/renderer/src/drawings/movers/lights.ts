@@ -40,7 +40,19 @@ const GLARES = 32,
  */
 const LAMPLIGHT = { reach: 4.2, least: [17, 9], colors: [0xffd98a, 0xd08434] } as const;
 
+/** The lamp on a cone, beside a lane that is closed at night. */
+export const CONELIGHT = { reach: 1.4, least: [5, 3], colors: [0xb8701c, 0x5e380c] } as const;
+
+/** What the police set up at a checkpoint, white and wide. */
+export const FLOODLIGHT = { reach: 6, least: [17, 9], colors: [0xd4dcea, 0x66707f] } as const;
+
 export const WANDLIGHT = { reach: 2.6, least: [9, 5], colors: [0xc87416, 0x8a4a0c] } as const;
+
+type Light = {
+  reach: number;
+  least: readonly [cols: number, rows: number];
+  colors: readonly [near: number, far: number];
+};
 
 /** So many characters of a row in a shadow in the visitor's flashlight. Black, they keep out of the light (shaders/ascii.ts). */
 const unlit = (cols: number): Stamp => ({
@@ -55,7 +67,7 @@ export function lamplight(
   x: number,
   y: number,
   glow: number,
-  { reach, least, colors }: typeof LAMPLIGHT | typeof WANDLIGHT = LAMPLIGHT,
+  { reach, least, colors }: Light = LAMPLIGHT,
 ) {
   const [cols, rows] = [pen.wide, pen.tall].map(
     (size, i) => Math.max(least[i]!, Math.round((2 * reach) / size)) | 1,

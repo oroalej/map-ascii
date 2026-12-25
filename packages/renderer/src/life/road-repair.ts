@@ -12,8 +12,8 @@ import {
   type ProcessionRoute,
   type RuntimeStreetWorks,
 } from '@atlas/shared';
-import { tileInView, type LifeViewContext } from './births';
-import { complete } from './cooperate';
+import type { LifeViewContext } from './births';
+import { doorNear } from './crew-door';
 import {
   apart,
   give,
@@ -25,14 +25,15 @@ import {
   type Spot,
   type Task,
 } from './crew-hands';
-import { homely } from './errands';
+import { CONES, coneSpots, handAgent, onMap, worksAgent } from './crew-look';
 import { WADE } from './flood';
-import { NARROWS, type Narrow, type Narrows, type NarrowState } from './narrows';
-import { walkFlap, type PersonLook } from './people';
+import { Lookout } from './lookout';
+import type { Narrow, Narrows, NarrowState } from './narrows';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, sample } from './random';
 import {
   digsOn,
+  keyOf,
   lookAround,
   lookedAround,
   narrowOf,
@@ -74,19 +75,12 @@ export const REPAIR = {
   /** How near someone else's place nobody goes, m, and how long they wait for it, s. */
   room: 0.9,
   patience: 20,
-  /**
-   * In so many tiles a step the crew is there at once, if nobody has seen their streets yet; and how
-   * far it looks round the others in a step (`lookAround`), breaths.
-   */
-  atOnce: 2,
-  breaths: 8,
   /** How long the jackhammer stays at one place, s, and how much further on the next is, m. */
   drills: [3, 8],
   drilled: 0.55,
   /** How long the flaggers stand in one place, s, and how much further off the next is, m. */
   stands: 11,
   shuffles: 0.35,
-  stride: 0.7,
   /**
    * They come out of the nearest house on their side of the street, no further than so many m from
    * it, or else along the curb from so far off: so long before they begin, h, and so long one after
@@ -109,10 +103,6 @@ export const REPAIR = {
 
 /** What stands or lies where, m from either end of what is fenced off, and from its sides. */
 const PLACE = {
-  /** The cones: the slant at both ends, how far apart they are beside it, and how big. */
-  slant: 1.2,
-  cones: 3.6,
-  cone: 0.4,
   flagger: 1.75,
   /** The one at the end where the roller passes while it comes and goes. */
   passes: 0.95,
@@ -170,33 +160,13 @@ const EARLY: Progress = { ...DONE, stage: 'cut', opened: 0, surfaced: 0 };
 
 const AHEAD: Spot = [1, 0];
 const BACK: Spot = [-1, 0];
-/** A place in a street that spots are counted from: tile units, and its way. */
-type Place = Pick<Section, 'x' | 'y' | 'hx' | 'hy'>;
-export const spotIn = ({ x, y, hx, hy }: Place, { perMeter }: TileLife, [along, across]: Spot) => ({
-  x: x + (along * hx - across * hy) * perMeter,
-  y: y + (along * hy + across * hx) * perMeter,
-});
-/** Where a spot is on the map, with a point 1 m ahead of it and one to its right. */
-export function onMap(life: TileLife, place: Place, [along, across]: Spot, [ahead, right]: Spot) {
-  const at = (...spot: Spot): [number, number] =>
-    tileToLngLat(life.tile, spotIn(place, life, spot));
-  const [lng, lat] = at(along, across);
-  return {
-    ...{ lng, lat },
-    ahead: at(along + ahead, across + right),
-    side: at(along - right, across + ahead),
-  };
-}
 /** Which part of its lane is dug up, and covered with new asphalt: the middle, right of the center line, and how wide, m. */
 export function laneOf(width: number) {
   const [inner, outer] = [REPAIR_SITES.inner + PLACE.beside, width / 2 - PLACE.curb];
   return { lane: (inner + outer) / 2, width: outer - inner };
 }
-const thing = (kind: RepairThing, [length, width]: Spot, amount?: number) => ({
-  ...{ kind: 'person' as const, flap: 0, prop: 'works' as const },
-  fieldLabel: REPAIR_LABELS[kind],
-  works: { kind, length, width, ...(amount !== undefined && { amount }) },
-});
+const thing = (kind: RepairThing, [length, width]: Spot, amount?: number) =>
+  worksAgent({ kind, length, width, ...(amount !== undefined && { amount }) }, REPAIR_LABELS[kind]);
 
 /** From where on their `drawSeed`s are counted. */
 const HANDS_FROM = 2;
@@ -271,7 +241,7 @@ class Crew {
   }
   /** The way along the cones, and back onto the curb, a little further along if they take them away. */
   private get round(): readonly Spot[] {
-    const row = REPAIR_SITES.inner + PLACE.cone + 0.3;
+    const row = REPAIR_SITES.inner + CONES.size + 0.3;
     const last = this.onCurb(this.part === 'opens' ? 2 : 0).at;
     return [[0.3 - this.end, row], [this.end - 0.3, row], last];
   }
@@ -286,42 +256,6 @@ class Crew {
   private home(hand: Hand) {
     return hand === this.driver || apart(hand.at, this.door) < 0.05;
   }
-  /**
-   * Where the nearest house on their side comes nearest to them; or if there is none, or something
-   * else before it, a place along the curb.
-   */
-  private house(): Spot {
-    const { site, life, curb } = this;
-    const middle: Spot = [PIT, curb];
-    const out = this.stand + REPAIR.arc;
-    this.behind = Infinity;
-    const afar: Spot = [PIT - REPAIR.afar, curb + 0.8];
-    let door = afar,
-      nearest: number = REPAIR.house;
-    for (const { kind, water, seating, rings } of life.geo.areas ?? []) {
-      const [walls] = rings;
-      if (kind !== 'blocked' || water || !walls) continue;
-      const home = !seating && homely(walls, life.perMeter, Infinity);
-      const ring = walls.map((p): Spot => {
-        const [x, y] = [(p.x - site.x) / life.perMeter, (p.y - site.y) / life.perMeter];
-        return [x * site.hx + y * site.hy, y * site.hx - x * site.hy];
-      });
-      ring.forEach(([ax, ay], i) => {
-        const [bx, by] = ring[(i + 1) % ring.length]!;
-        const wall = ay + ((out - ax) * (by - ay)) / (bx - ax);
-        if (ax < out !== bx < out && wall > curb) this.behind = Math.min(this.behind, wall);
-        const [x, y] = [bx - ax, by - ay];
-        const along = ((middle[0] - ax) * x + (middle[1] - ay) * y) / (x * x + y * y || 1);
-        const share = Math.min(1, Math.max(0, along));
-        const at: Spot = [ax + x * share, ay + y * share];
-        const far = apart(at, middle);
-        // Some stand right at the curb.
-        if (at[1] > curb - 0.5 && far < nearest) [nearest, door] = [far, home ? at : afar];
-      });
-    }
-    return door;
-  }
-
   /**
    * What the three with tools do at each stage. There is always one to throw the soil on the heap,
    * who gets it from the next, and in the end they throw it all back in from both its ends.
@@ -457,7 +391,11 @@ class Crew {
 
   /** Where they are if they have just begun, or as if they had been at it for long. */
   private begin(progress: Progress, rolls: boolean) {
-    this.door = this.house();
+    const { door, behind } = doorNear(this.life, this.site, [PIT, this.curb], {
+      ...{ afar: [PIT - REPAIR.afar, this.curb + 0.8], reach: REPAIR.house },
+      out: this.stand + REPAIR.arc,
+    });
+    Object.assign(this, { door, behind });
     const comes = progress.opened < REPAIR.begun;
     this.part = comes ? 'comes' : progress.stage === 'open' ? 'goes' : 'works';
     this.age = this.leg = 0;
@@ -614,30 +552,18 @@ class Crew {
   }
 
   private *ground(progress: Progress, zoom: number): Generator<VisibleAgent, void, void> {
-    const { site, pit, end, curb, roller, coned } = this;
+    const { site, pit, end, roller, coned } = this;
     // It opens and gets its new surface from one end on.
     const [open, done] = [site.dig * progress.opened, site.dig * progress.surfaced];
     // What has it is up to crew-asphalt.ts.
     if (open - done > 0.5)
       yield this.thing('pit', pit.from + (done + open) / 2, [open - done, pit.width], progress.pit);
     if (zoom < REPAIR.near) return;
-    const inner = REPAIR_SITES.inner + PLACE.cone / 2,
-      outer = curb - PLACE.cone / 2,
-      first = end - PLACE.cone / 2;
     const { soil, gravel } = progress;
     if (soil > 0.03) yield this.heap('soil', PLACE.soil - end, PLACE.soilLength, soil);
     if (gravel > 0.03) yield this.heap('gravel', pit.to + PLACE.gravel, PLACE.gravelLength, gravel);
-    // A slant at both ends, from the curb out, then a row along the open lane.
-    const cones: Spot[] = [-1, 1].flatMap((by) =>
-      [0, 0.5, 1].map((share): Spot => [
-        by * (first - PLACE.slant * share),
-        outer + (inner - outer) * share,
-      ]),
-    );
-    const side = 2 * (first - PLACE.slant),
-      apart = Math.ceil(side / PLACE.cones);
-    for (let i = 1; i < apart; i++) cones.push([side * (i / apart - 0.5), inner]);
-    for (const at of cones) if (at[0] >= coned[0] && at[0] <= coned[1]) yield this.cone(at);
+    for (const at of coneSpots(site.length, site.width))
+      if (at[0] >= coned[0] && at[0] <= coned[1]) yield this.cone(at);
     if (roller.at >= this.yard) return;
     // It turns out of the street in an arc, and leaves backwards.
     const { arc } = REPAIR;
@@ -676,28 +602,19 @@ class Crew {
   }
   private cone(at: Spot): VisibleAgent {
     const ordinal = 20 + Math.round((at[0] + this.end) * 10);
-    return { ...this.at(at, AHEAD, ordinal), ...thing('cone', [PLACE.cone, PLACE.cone]) };
+    return { ...this.at(at, AHEAD, ordinal), ...thing('cone', [CONES.size, CONES.size]) };
   }
-  private person(i: number, { at, way, walks, busy, walked, worked, task }: Hand): VisibleAgent {
-    const { work, carries, throws } = task;
+  private person(i: number, hand: Hand): VisibleAgent {
     const flags = i >= WHO.flaggers[0];
-    const flap = walks ? walkFlap(walked, REPAIR.stride) : 0;
-    const paint = flags ? Paint.yellow : Paint.orange;
-    const look: PersonLook = { figure: 'adult', paint, lateral: 0, back: 0, flap, kind: 'crew' };
-    const { side: _side, ...place } = this.at(at, [Math.cos(way), Math.sin(way)], HANDS_FROM + i);
-    return {
-      ...{ ...place, kind: 'person', flap, people: [look], stays: true },
-      fieldLabel: flags ? REPAIR_LABELS.flagger : REPAIR_LABELS.worker,
-      ...(work && busy ? { work, worked } : { carries: work ?? carries }),
-      ...(throws && {
-        throws: {
-          ...throws,
-          to: tileToLngLat(this.life.tile, spotIn(this.site, this.life, throws.to)),
-        },
-      }),
-      // It stands as high round them as round anyone else in the street.
-      ...(this.wet && { speed: walks ? HANDS.walk : 0 }),
-    };
+    return handAgent(
+      ...([this.life, this.site, hand] as const),
+      {
+        ...{ kind: 'crew', paint: flags ? Paint.yellow : Paint.orange },
+        label: flags ? REPAIR_LABELS.flagger : REPAIR_LABELS.worker,
+        drawSeed: drawSeedOf(this.site.seed, HANDS_FROM + i),
+      },
+      this.wet,
+    );
   }
 }
 
@@ -712,7 +629,6 @@ export type RepairWorld = {
   /** Whether an event closes streets there now. */
   closes(life: TileLife): boolean;
 };
-const keyOf = ({ tile: { x, y } }: TileLife) => `${x}/${y}`;
 type Plan = {
   life: TileLife;
   day: number;
@@ -726,8 +642,7 @@ export const REPAIRS = 'repairs';
 export class RoadRepair {
   /** By tile, each of those that decide. */
   private readonly plans = new Map<string, Plan>();
-  /** The tile it looks round now. */
-  private looking?: { life: TileLife; steps: ReturnType<typeof lookAround> } | undefined;
+  private readonly lookout = new Lookout(lookAround, (life) => this.settle(keyOf(life), life));
   /** Whose place is fenced off, or not open again yet, by their site. */
   private readonly crews = new Map<string, Crew>();
   private fenced = '';
@@ -785,22 +700,16 @@ export class RoadRepair {
     }
   }
 
-  /**
-   * Where the crews are. It looks round a tile at a time, a little each step; but at once in one that
-   * comes in where the visitor looks, so that the crew is there before the street is. From
-   * then on any day is settled in no time, however fast they fly by.
-   */
+  /** Where the crews are. */
   private plan(view: LifeViewContext | undefined) {
     const { plans, world, day } = this;
-    const { eventRoutes: routes, emergencyRouter } = world;
-    const kept = { routes, targets: emergencyRouter?.targets };
     const loaded = new Set<string>();
     const unknown: TileLife[] = [];
     for (const life of world.tiles.values()) {
       if (life.tile.z !== REPAIR_SITES.tileZoom) continue;
       const key = keyOf(life);
       loaded.add(key);
-      if (lookedAround(life)) this.settle(key, life, kept);
+      if (lookedAround(life)) this.settle(key, life);
       // What there is room for shows once the streets are open again, the same for everyone.
       else if (world.closes(life)) plans.delete(key);
       else unknown.push(life);
@@ -808,30 +717,14 @@ export class RoadRepair {
     for (const [key, plan] of plans)
       // One that comes in anew keeps its crew until it is looked round.
       if (!loaded.has(key) || plan.day !== day) plans.delete(key);
-    if (!unknown.length) return void delete this.looking;
-    const unseen = unknown.filter((l) => l.present < NARROWS.unseen && tileInView(l, view));
     // Today's crews come before the asphalt of all the other days.
-    const digs = (life: TileLife) => digsOn(life.tile, day, this.config.share);
-    const fresh = [...unseen.filter(digs), ...unseen.filter((life) => !digs(life))];
-    for (const life of fresh.slice(0, REPAIR.atOnce)) {
-      complete(lookAround(life));
-      this.settle(keyOf(life), life, kept);
-    }
-    if (fresh.length) return;
-    if (!this.looking || !unknown.includes(this.looking.life)) {
-      const life = unknown.find((l) => tileInView(l, view)) ?? unknown[0]!;
-      this.looking = { life, steps: lookAround(life) };
-    }
-    const { life, steps } = this.looking;
-    for (let i = 0; i < REPAIR.breaths; i++) {
-      if (!steps.next().done) continue;
-      delete this.looking;
-      return this.settle(keyOf(life), life, kept);
-    }
+    this.lookout.step(unknown, view, (life) => digsOn(life.tile, day, this.config.share));
   }
 
-  private settle(key: string, life: TileLife, kept: KeptClear) {
-    const { plans, day } = this;
+  private settle(key: string, life: TileLife) {
+    const { plans, day } = this,
+      { eventRoutes: routes, emergencyRouter } = this.world;
+    const kept = { routes, targets: emergencyRouter?.targets };
     const old = plans.get(key),
       same = old?.life === life;
     if (same && old.day === day && old.kept.routes === kept.routes && old.kept.targets === kept.targets) return; // prettier-ignore
@@ -884,7 +777,7 @@ export class RoadRepair {
   }
 
   clear() {
-    this.looking = undefined;
+    this.lookout.stop();
     this.plans.clear();
     this.crews.clear();
     // Whoever looks at another year doesn't see the last ones go round it.

@@ -99,8 +99,9 @@ export type CityAtlasProps = {
   /** Whether the city's street layer supplements mapped sidewalks. */
   sidewalksDerived?: boolean;
   utilitiesDerived?: boolean;
-  /** Which of its roads are dirt (`runtimeUnpaved`). */
+  /** Which of its roads are dirt, and which are of concrete (`runtimeWays`). */
   unpaved?: string | undefined;
+  concrete?: string | undefined;
   /** Whether its neighborhoods differ (`<slug>.quarters.json`). */
   quarters?: boolean;
   humpsDerived?: boolean;
@@ -123,6 +124,7 @@ export function CityAtlas({
   sidewalksDerived = true,
   utilitiesDerived = false,
   unpaved,
+  concrete,
   quarters = false,
   humpsDerived = false,
 }: CityAtlasProps) {
@@ -220,6 +222,7 @@ export function CityAtlas({
         dialogue={dialogue}
         utilitiesDerived={utilitiesDerived}
         unpaved={unpaved}
+        concrete={concrete}
         quarters={quarters}
         humpsDerived={humpsDerived}
       />

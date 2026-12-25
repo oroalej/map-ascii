@@ -106,6 +106,17 @@ it('clanks now and then instead where steel is set', () => {
   expect(new Set(apart.map(({ name }) => name))).toEqual(new Set(['hammering']));
 });
 
+it('clanks as well where steel is laid in a street and its joints are cut', () => {
+  const lane = (kind: 'mesh' | 'slab' | 'bed', east = 4): SoundingAgent => ({
+    ...{ kind: 'person', prop: 'works', works: { kind, length: 9, width: 2.8 }, ...at(east) },
+  });
+  const names = (...agents: SoundingAgent[]) =>
+    new Set(listen(() => [worker('hammer'), ...agents], 90).map(({ name }) => name));
+  expect(names(lane('mesh'))).toEqual(new Set(['clank']));
+  expect(names(lane('slab'))).toEqual(new Set(['clank']));
+  expect(names(lane('mesh', 60))).toEqual(new Set(['hammering']));
+});
+
 it('is heard only from close by, a jackhammer duller than it is far', () => {
   const first = (east: number, over: Partial<Surroundings> = {}) =>
     listen(() => [worker('drill', 1, east)], 20, over)[0]?.level;
