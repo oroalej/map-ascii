@@ -13,6 +13,7 @@ import {
   createIdRegistry,
   transferables,
   type OldTreesHere,
+  type Planting,
 } from './raster/geometry';
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
 import { prepareMemorialSites } from './life/seasonal-candles';
@@ -41,6 +42,7 @@ let unpaved: ReadonlySet<string> | undefined;
 let concrete: ReadonlySet<string> | undefined;
 let humps = false;
 let bamboo = 0;
+let planting: Planting | undefined;
 let old: OldTreesHere | undefined;
 /** What kind of place each part of the city is, once it is known; tiles wait for it, but no longer than this, ms. */
 const QUARTERS_WAIT = 4000;
@@ -89,6 +91,10 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'bamboo') {
     bamboo = request.share;
+    return;
+  }
+  if (request.type === 'planting') {
+    planting = request.planting;
     return;
   }
   if (request.type === 'old') {
@@ -161,6 +167,8 @@ async function handle(request: WorkerRequest) {
     era !== undefined ? present : undefined,
     !past,
     past ? undefined : concrete,
+    // Its streets and yards of then are not known either; its creeks ran there all along.
+    past ? { creeks: planting?.creeks } : planting,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

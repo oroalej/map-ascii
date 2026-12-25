@@ -193,6 +193,8 @@ it('answers for trees, water and grass', () => {
   expect(touch('water')).toEqual(['plop']);
   expect(touch('flood')).toEqual(['splash']);
   expect(touch('grass')).toEqual(['swish']);
+  // The dry leaves in the clearing of a wood.
+  expect(names(answer({ kind: 'grass', leaves: 0.8, ...at }))).toEqual(['swish', 'shake']);
 });
 
 it('rustles as full as the tree is, and creaks where it is bare', () => {

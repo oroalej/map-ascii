@@ -42,6 +42,7 @@ import {
   sidewalkLine,
   unpackId,
   type TileFeatureLike,
+  type Planting,
   type TileLayerLike,
   type TilePoint,
   transferables,
@@ -1501,6 +1502,44 @@ describe('buildTileGeometry', () => {
       expect(build(feature(3, { id: 'w', class: 'trees' }, [square(0, 0, 100)])).woods).toBe(true);
       expect(build(tree({ variant: 'palm' })).trees![5]).toBe(1);
       expect(build(tree({ id: 'osm:node/41' })).trees![4]).not.toBe(trees![4]);
+    });
+
+    it('plants what the city has along its creeks and streets, for no map has it', () => {
+      const plant = (planting: Planting, letter = 't', at = tile) => {
+        const layers = {
+          roads: layer([
+            feature(2, { id: 'r', class: 'road_major', kind: 'highway=primary', width: 8 }, [
+              [[0, 3000], [4096, 3000]], // prettier-ignore
+            ]),
+          ]),
+          water: layer([
+            feature(2, { id: 's', class: 'water_stream', kind: 'waterway=stream' }, [
+              [[0, 1000], [4096, 1000]], // prettier-ignore
+            ]),
+          ]),
+        };
+        const bounds: [number, number, number, number] = [123, 13, 124, 14];
+        return buildTileGeometry(layers, createIdRegistry(), at, 16, false, false, false, false, false, false, 0, false, undefined, { bounds, rows: [letter] }, undefined, undefined, true, undefined, planting); // prettier-ignore
+      };
+      const places = {
+        highway: { planted: 1, kinds: [{ to: 1, from: 0.25, until: 0.5, palm: false }] },
+      };
+      expect(plant({}).woods).toBeUndefined();
+      expect(plant({}).trees).toBeUndefined();
+      const creeks = plant({ creeks: 1 });
+      expect(creeks.woods).toBe(true);
+      const band = vertices(creeks.fills).filter(({ cls }) => cls === classId('trees'));
+      expect(band.length).toBeGreaterThan(20);
+      const { trees } = plant({ places });
+      expect(trees!.length / TREE_STRIDE).toBeGreaterThan(10);
+      for (let i = 0; i < trees!.length; i += TREE_STRIDE) {
+        const dice = (trees![i + 4]! % 1024) / 1024;
+        expect(dice).toBeGreaterThanOrEqual(0.25);
+        expect(dice).toBeLessThanOrEqual(0.5);
+      }
+      // Downtown there is no room, and coarser tiles have no single trees of it.
+      expect(plant({ places }, 'c').trees).toBeUndefined();
+      expect(plant({ places }, 'old', { ...tile, z: 15 }).trees).toBeUndefined();
     });
 
     it('draws a crown of its diameter around the tree', () => {

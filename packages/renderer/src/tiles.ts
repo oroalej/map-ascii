@@ -2,7 +2,7 @@
 import type { BBox, CameraState, CityHistory, Quarters } from '@atlas/shared';
 import { project, TILE_SIZE, type Size } from './camera';
 import { clamp } from './math';
-import type { FeatureInfo, OldTreesHere, TileGeometry } from './raster/geometry';
+import type { FeatureInfo, OldTreesHere, Planting, TileGeometry } from './raster/geometry';
 import type { ResidentialSites } from './fireworks-sites';
 
 /** `era`: the tile as it was in that year of the city's timeline (history/era.ts), else as it is. */
@@ -36,6 +36,8 @@ export type WorkerRequest =
   | { type: 'surfaces'; unpaved?: string | undefined; concrete?: string | undefined }
   /** The share of its rivers' banks that has bamboo (raster/bank-trees.ts), before that as well. */
   | { type: 'bamboo'; share: number }
+  /** What else is planted that no map has (raster/geometry.ts `Planting`), before that as well. */
+  | { type: 'planting'; planting: Planting }
   /** Which of its trees are old giants (raster/old-trees.ts), before that as well. */
   | { type: 'old'; old: OldTreesHere }
   /** Where `<city>.quarters.json` is, before any tile is asked for. */
@@ -398,6 +400,11 @@ export class TileSource {
   /** Has them bring the bamboo along so much of the rivers' banks. */
   setBamboo(share: number) {
     this.post({ type: 'bamboo', share });
+  }
+
+  /** Has them plant what no map has along its creeks, streets and yards. */
+  setPlanting(planting: Planting) {
+    this.post({ type: 'planting', planting });
   }
 
   /** Has them look by the kind of quarter they are in. */
