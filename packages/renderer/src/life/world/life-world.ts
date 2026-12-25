@@ -53,6 +53,7 @@ import { FogMoods } from '../fog-moods';
 import { FolkloreObserver } from '../folklore';
 import type { RuntimeFolklore } from '../folklore-config';
 import { frameBetween, masked } from '../frames';
+import type { MetricFrame } from '../frames';
 import { gathererShare } from '../gatherer-share';
 import { inTile } from '../geometry';
 import { groundsForRoutes, trafficRings } from '../ground-events';
@@ -310,7 +311,7 @@ export class LifeWorld {
   readonly vendorGrounds = new WeakMap<GroundTerrain, PolygonIndex>();
   /** Per step: each actor's bodies in the reference tile's metres, worked out on first use. */
   peddlerOrdinarySnapshot?: {
-    ref: TileLife;
+    ref: MetricFrame;
     bodies: Map<object, Body[]>;
   };
   /**
@@ -720,10 +721,12 @@ export class LifeWorld {
       trees: Polygon[];
     }
   >();
+  /** What the terrain of all tiles is measured in (world/ground.ts `sharedFrame`). */
+  sharedFrame?: MetricFrame;
   readonly laneReaders = new WeakMap<
     TileLife,
     {
-      ref: TileLife | undefined;
+      ref: MetricFrame | undefined;
       origin: string;
       sources: TileLife[];
       seasonal: string;

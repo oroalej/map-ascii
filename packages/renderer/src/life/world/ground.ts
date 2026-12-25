@@ -2,6 +2,7 @@
 import { carnivalRing } from '@atlas/shared';
 import { lngLatToTile } from '../../raster/tile-space';
 import { metricFrame } from '../frames';
+import type { MetricFrame } from '../frames';
 import { physicalSeasonalRecords } from '../geometry';
 import { LANE_BEND, type LaneTerrain } from '../lane-clearance';
 import { type Body, bodyCorners, boundsOf, type Polygon, PolygonIndex } from '../occupancy';
@@ -15,6 +16,27 @@ import { physicalSeasonKey, reconcileSeasonalTerrain, terrainKey } from './seaso
 import type { GroundTerrain } from './shapes';
 import { canIdle } from './tiles';
 
+/** How far away the tile of a shared frame may be from those it is for, in tiles. */
+const FRAME_REACH = 16;
+
+/**
+ * The frame that all tiles' terrain is measured in: the first tile's, which stays when that one is
+ * long gone. Everything that is worked out in it, such as the lanes of every street, would have to
+ * be worked out again in another one, with each tile that comes in while the visitor drags the map.
+ */
+function sharedFrame(world: LifeWorld, first: TileLife | undefined): MetricFrame | undefined {
+  if (!first) return;
+  const { tile, perMeter } = first,
+    kept = world.sharedFrame;
+  if (
+    kept?.tile.z === tile.z &&
+    Math.abs(kept.tile.x - tile.x) <= FRAME_REACH &&
+    Math.abs(kept.tile.y - tile.y) <= FRAME_REACH
+  )
+    return kept;
+  return (world.sharedFrame = { tile, perMeter });
+}
+
 /** One metric coordinate system for all tiles, so clearance also works across a seam. */
 export function* prepareGroundTerrain(
   world: LifeWorld,
@@ -22,7 +44,7 @@ export function* prepareGroundTerrain(
   profile = false,
 ): Generator<void, GroundTerrain, void> {
   const lives = entries.map(([, life]) => life);
-  const ref = lives[0];
+  const ref = sharedFrame(world, lives[0]);
   const config = world.seasonalConfig;
   const seasonalKey = physicalSeasonKey(world, lives, config);
   const blocked = new PolygonIndex();

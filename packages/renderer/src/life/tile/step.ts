@@ -164,6 +164,7 @@ export function stepFrame(
   pedestrianTarget?: (m: Mover, target: number) => { target: number; held: boolean },
 ) {
   if (dt <= 0) return;
+  life.memos.step(life.movers.length);
   if (!env?.pointer) life.pointerInside = undefined;
   if (!env?.pointer) {
     life.catPointer = undefined;

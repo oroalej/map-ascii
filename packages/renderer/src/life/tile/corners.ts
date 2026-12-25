@@ -587,6 +587,42 @@ export function clearCorner(
   return found;
 }
 
+/** `TileLife.corner`: a vehicle's way round the turn at a vertex, if there is one. */
+export function cornerAt(
+  life: TileLife,
+  m: Mover,
+  vertex: number,
+  identity: Mover,
+): Corner | undefined {
+  // Whoever is on the way to a curb has another way round it wherever they are.
+  if (m.kind !== 'vehicle' || life.scenes.curbSite(identity))
+    return findCorner(life, m, vertex, identity);
+  const memo = life.memos.corner(life, m, vertex, m.routing?.plan?.exit ?? m.next);
+  if (!memo.known) memo.corner = findCorner(life, m, vertex, identity);
+  return memo.corner;
+}
+
+function findCorner(life: TileLife, m: Mover, vertex: number, identity: Mover): Corner | undefined {
+  const turn = turnAt(life, m, vertex);
+  let curve = turn && cornerOf(life, turn, m, vertex);
+  if (!turn || !curve) return;
+  const pm = life.perMeter;
+  const reduced =
+    !m.curveCorner || (m.curveCorner.x === turn.x && m.curveCorner.y === turn.y)
+      ? m.curveLengthM
+      : undefined;
+  if (reduced !== undefined && reduced * pm < reachOf(life, turn, m))
+    curve = buildCorner(
+      life,
+      turn,
+      curve.shiftIn + curve.beside,
+      curve.shiftOut + curve.beside,
+      reduced * pm,
+    );
+  if (m.kind !== 'vehicle' || !life.laneTerrain || slight(curve)) return curve;
+  return clearCorner(life, m, vertex, turn, curve, identity);
+}
+
 /** How fast a curb stop's approach moves the lane sideways here, m per metre travelled. */
 function curbSlope(life: TileLife, m: Mover, identity: Mover): number {
   const pm = life.perMeter,

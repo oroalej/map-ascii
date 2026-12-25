@@ -2,6 +2,7 @@
 import type { EventTime } from '@atlas/shared';
 import type { TileId } from '../../tiles';
 import type { ContinuityRejection } from '../diagnostics';
+import type { MetricFrame } from '../frames';
 import type { LifeGeometry } from '../geometry';
 import type { YieldHooks } from '../interactions';
 import type { KiteDay } from '../kite-day';
@@ -91,5 +92,6 @@ export type GroundTerrain = {
   roadAccess: RoadAccess;
   trees: PolygonIndex;
   origins: Map<TileLife, { x: number; y: number; scale: number }>;
-  ref?: TileLife;
+  /** What all of this is measured in (`sharedFrame`). */
+  ref?: MetricFrame;
 };

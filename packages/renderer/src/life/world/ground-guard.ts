@@ -72,7 +72,6 @@ export function* groundGuardSteps(
   shows?: (kind: Mover['kind']) => boolean,
 ): Generator<void, WorldGroundGuard, void> {
   const buildStart = world.profiler?.time();
-  const ref = world.tiles.values().next().value;
   const occupied = new Occupancy();
   const admission = eventBounds ? new Occupancy() : occupied;
   const reservations = new Map<GroundAgent, readonly Body[]>();
@@ -85,7 +84,7 @@ export function* groundGuardSteps(
   if (rebuild) world.groundTerrain = yield* prepareGroundTerrain(world, [...world.tiles], true);
   if (world.eventReservations && world.eventReservations.terrain !== world.groundTerrain)
     releaseEventActors(world, false, true);
-  const { blocked, vehicleBlocked, water } = world.groundTerrain!;
+  const { blocked, vehicleBlocked, water, ref } = world.groundTerrain!;
   const origin = (life: TileLife) => {
     const found = world.groundTerrain!.origins.get(life);
     if (found) return found;

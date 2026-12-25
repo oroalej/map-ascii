@@ -131,17 +131,7 @@ import {
   type TileEmojiOptions,
 } from './actors';
 import { laneMiddle, laneOf, mergeLane, terminalReach } from './carriageway';
-import {
-  buildCorner,
-  clearCorner,
-  cornerOf,
-  curbLane,
-  jointTurn,
-  pose,
-  reachOf,
-  turnAt,
-  wideTurn,
-} from './corners';
+import { cornerAt, cornerOf, curbLane, jointTurn, pose, wideTurn } from './corners';
 import { clearBirdEmojiOwners, emojiObservations } from './emoji-input';
 import {
   advance,
@@ -178,6 +168,7 @@ import {
   requestJunctions,
 } from './junction-queue';
 import { type RoadTurn, slight } from './lane-curves';
+import { LaneMemos } from './lane-memo';
 import { fixedBend, laneBeside, laneSpec, offsetVaries } from './lanes';
 import { crossingLine, laneBounds, lastVertex, segment, shiftedOffset } from './lines';
 import { cruiseOf, ownCurveTarget, sharpTarget } from './pace';
@@ -778,6 +769,9 @@ export class TileLife {
   laneRun = 0;
   /** Lane bends by line, direction, vehicle and lane; null when the ordinary lane is clear. */
   readonly laneBends = new Map<number, Float32Array | null>();
+  /** The same before it makes room for those who come the other way. */
+  readonly plainBends = new Map<number, Float32Array | null>();
+  readonly memos = new LaneMemos();
   readonly bendIntervals = new WeakMap<Float32Array, readonly [number, number]>();
   /** Per line: 0 not yet looked at, 1 no fixed obstacle anywhere near it, 2 some near it. */
   laneNear: Uint8Array = new Uint8Array(0);
@@ -1043,7 +1037,9 @@ export class TileLife {
   setLaneTerrain(terrain: LaneTerrain | undefined) {
     if (terrain === this.laneTerrain) return;
     this.laneTerrain = terrain;
+    this.memos.changed();
     this.laneBends.clear();
+    this.plainBends.clear();
     this.tights.clear();
     this.carries.clear();
     this.sweeps.clear();
@@ -1252,24 +1248,7 @@ export class TileLife {
 
   /** The curve a mover takes at a vertex of its line. */
   corner(m: Mover, vertex: number, identity = m): Corner | undefined {
-    const turn = turnAt(this, m, vertex);
-    let curve = turn && cornerOf(this, turn, m, vertex);
-    if (!turn || !curve) return;
-    const pm = this.perMeter;
-    const reduced =
-      !m.curveCorner || (m.curveCorner.x === turn.x && m.curveCorner.y === turn.y)
-        ? m.curveLengthM
-        : undefined;
-    if (reduced !== undefined && reduced * pm < reachOf(this, turn, m))
-      curve = buildCorner(
-        this,
-        turn,
-        curve.shiftIn + curve.beside,
-        curve.shiftOut + curve.beside,
-        reduced * pm,
-      );
-    if (m.kind !== 'vehicle' || !this.laneTerrain || slight(curve)) return curve;
-    return clearCorner(this, m, vertex, turn, curve, identity);
+    return cornerAt(this, m, vertex, identity);
   }
   cornerAt = 0;
   /**

@@ -88,11 +88,22 @@ export function fixedBend(
   let bend = life.laneBends.get(key);
   if (bend === undefined) {
     const spec = laneSpec(life, vehicle, line, dir, preference),
-      round = laneBend(spec, life.laneTerrain!),
+      round = plainBend(life, key, spec),
       against = life.geo.oneway?.[line] ? undefined : sweepAgainst(life, line, dir);
     bend = (against ? giveRoom(spec, round, against, life.laneTerrain!) : round) ?? null;
     life.laneBends.set(key, bend);
   }
+  return bend ?? undefined;
+}
+
+/**
+ * How a lane bends around the fixed obstacles, whoever comes the other way. A jeepney's is asked
+ * for twice: for its own lane, and by those it comes against.
+ */
+function plainBend(life: TileLife, key: number, spec: LaneSpec): Float32Array | undefined {
+  let bend = life.plainBends.get(key);
+  if (bend === undefined)
+    life.plainBends.set(key, (bend = laneBend(spec, life.laneTerrain!) ?? null));
   return bend ?? undefined;
 }
 
@@ -166,8 +177,9 @@ function sweepAgainst(life: TileLife, line: number, dir: 1 | -1): Float32Array |
   const key = line * 2 + (dir === 1 ? 1 : 0);
   let sweep = life.sweeps.get(key);
   if (sweep === undefined) {
-    const spec = laneSpec(life, 'jeepney', line, dir === 1 ? -1 : 1, 0),
-      bend = laneBend(spec, life.laneTerrain!);
+    const way = dir === 1 ? -1 : 1,
+      spec = laneSpec(life, 'jeepney', line, way, 0),
+      bend = plainBend(life, laneKey(life, 'jeepney', line, way, 0), spec);
     life.sweeps.set(key, (sweep = bend ? laneSweep(spec, bend) : null));
   }
   return sweep ?? undefined;
@@ -380,9 +392,15 @@ export function offsetVaries(life: TileLife, m: Mover, ahead = 0, behind = 0): b
 /** Where a vehicle's lane runs beside it, m right of centre, but for what moves it off that. */
 export function laneBeside(life: TileLife, m: Mover): number {
   const next = m.routing?.plan?.exit ?? m.next;
-  return !life.laneTerrain && m.came === undefined && !m.entered && (next === undefined || next < 0)
-    ? mergeLane(life, m)
-    : routeLane(life, m, m.line, m.dir, life.travelled(m), m.came, next, m.entered);
+  if (!life.laneTerrain && m.came === undefined && !m.entered && (next === undefined || next < 0))
+    return mergeLane(life, m);
+  const memo = life.memos.lane(life, m, next);
+  if (memo.known) life.laneRun = memo.run;
+  else {
+    memo.offset = routeLane(life, m, m.line, m.dir, life.travelled(m), m.came, next, m.entered);
+    memo.run = life.laneRun;
+  }
+  return memo.offset;
 }
 
 /** How far each bend of a line runs, tile units, by its place on the line. */
