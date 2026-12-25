@@ -66,8 +66,11 @@ export type SlopeClouds = { share: number; base: number };
 /** What they are doing, for words about them; `few` is no more than the cap on its top. */
 export type CloudMood = 'gathering' | 'covered' | 'thinning' | 'few';
 
-/** The clouds as somebody on the slopes finds them: what they are doing, or that one is in them. */
-export type CloudsHere = CloudMood | 'inside';
+/**
+ * The mountain as somebody on its slopes finds it: what its clouds are doing, or that one is in them,
+ * in the fog that comes down its valleys at night, or still in its shadow after sunrise.
+ */
+export type CloudsHere = CloudMood | 'inside' | 'flowing' | 'shaded';
 
 const DAY = 24 * 60;
 /** From this share on a mountain is in cloud, and up to that one there are only a few. */

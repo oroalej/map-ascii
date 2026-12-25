@@ -439,6 +439,12 @@ describe('lines for a moment', () => {
       expect(dialogueEligible(said, { ...c, clouds: 'inside' }), weather).toBe(false);
     }
   });
+  it('greets no sun that is still behind the mountain', () => {
+    const said = { ...line({ weather: 'sunrise' }), profile: 'weather' as const };
+    const c = { ...context, profiles: ['weather'] as const, minutes: 370, sunAltitude: 1 };
+    expect(dialogueEligible(said, c)).toBe(true);
+    expect(dialogueEligible(said, { ...c, clouds: 'shaded' })).toBe(false);
+  });
   it('gives the lines of a joker to a joker who begins', () => {
     const joke = line({ trait: 'joker' });
     expect(dialogueEligible(joke, context)).toBe(false);

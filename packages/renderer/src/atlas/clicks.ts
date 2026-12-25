@@ -22,7 +22,7 @@ import { tapFestive } from './events';
 import { dropHold } from './holds';
 import { isDark, lampAnswers, lampAt, reportOutage, signalAt } from './mains';
 import { cellDev } from './picture';
-import { blowCloud, splashFalls } from './slopes';
+import { blowCloud, clearFog, splashFalls } from './slopes';
 import { type AtlasState, lifeActive } from './state';
 import { answerDrain, waterInReach } from './storm';
 import { inPast } from './timeline';
@@ -295,7 +295,10 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
   const falls = splashFalls(atlas, [at[0], at[1]]);
   wild.wildlife?.poke(at);
   wild.fields?.poke(at);
-  if (!atlas.reducedMotion) wild.mistTrail?.clearing(ground, performance.now(), atlas.camera.zoom);
+  if (!atlas.reducedMotion) {
+    wild.mistTrail?.clearing(ground, performance.now(), atlas.camera.zoom);
+    clearFog(atlas, ground);
+  }
   atlas.pointer.picker.click(point);
   // No fish leap where it comes down.
   if (falls) return;

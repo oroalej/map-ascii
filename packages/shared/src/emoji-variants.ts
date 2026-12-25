@@ -288,6 +288,8 @@ const BY_CLOUDS: Record<CloudsHere, string> = {
   thinning: '🌤️ ⛰️ 😍 🙌',
   few: '⛰️ 😍 🌤️ 📸',
   inside: '🌫️ 🥶 ☁️ 🧣',
+  flowing: '🌫️ 🥶 🌙 🧣',
+  shaded: '🌄 ⛰️ 🥶 ☕',
 };
 /** Anywhere in the city, by what rain on that mountain has come to. */
 const BY_MOUNTAIN_RAIN: Record<MountainRain, string> = {
