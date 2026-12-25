@@ -61,6 +61,13 @@ const PARASOL = {
   colors: [[0xff2a36, MANGO], [0x1f8cff, MANGO], [0xff3f9a, 0x3fd08c]], // prettier-ignore
 } as const;
 
+/** How high over the water the floor of a boat is, m, and how far its top goes for each a wave moves it. */
+const DECK = 0.3,
+  TIPS = 3;
+
+/** How high up what a procession carries is, m. */
+const CARRIED: Partial<Record<FigureName, number>> = { andas: 1.7, flag: 1.9, drum: 1, bugle: 1.5 };
+
 /** What a procession carries (life/procession-glyphs.ts). */
 const PROPS: Readonly<Record<string, FigureName>> = {
   [ProcessionGlyph.andas]: 'andas',
@@ -81,12 +88,22 @@ function parts(pen: Pen, agent: VisibleAgent, drawn: readonly Drawn[], x: number
   const own = kind === 'person' && !agent.prop && !drawn.some(({ tall }) => tall);
   if (own) pen.casting = { height: FIGURE_HEIGHT_M.adult };
   pen.tying = true;
+  const before = pen.base;
   for (const { figure: one, step = 0, colors, at: [ahead, right] = [0, 0], bare, tall } of drawn) {
     if (tall) pen.casting = { height: tall };
+    if (pen.stand && !(terrain & CellBit.bird)) {
+      const height = tall ?? (own && one === drawn[0]!.figure ? FIGURE_HEIGHT_M.adult : 0);
+      // As tall as somebody is a scarecrow, then come cows, and the tractor in a field.
+      if (height > 1.5) pen.form = pen.stand.personForm(pen, undefined, pen.size, step, 0, height);
+      else if (height)
+        pen.form = pen.stand.bodyForm(pen, height > 1 ? 'carabao' : 'box-cart', height);
+      else if (own) pen.base = before + TALL.hand;
+    }
     const [paint, accent = paint, crown = paint] = colors;
     pen.flags = terrain | (bare ? Flag.bare : 0);
     const [px, py] = [x + pen.fx * ahead + pen.rx * right, y + pen.fy * ahead + pen.ry * right];
     figure(pen, one, step, px, py, paint, accent, 0, crown);
+    pen.base = before;
   }
   pen.tying = false;
   pen.tied = undefined;
@@ -105,6 +122,18 @@ export function layOne(pen: Pen, agent: VisibleAgent) {
   else if (own > 2 && agent.peddler) pen.size = own - 1;
   lay(pen, agent);
   pen.size = own;
+  // Whatever comes next may be nobody's, and on the ground.
+  pen.base = 0;
+  pen.tips = undefined;
+}
+
+/** Has a boat, or whoever is in it, ride as high as the tide is, and tip as a wave gets to it. */
+function floats(pen: Pen, { lng, lat }: VisibleAgent) {
+  const { afloat } = pen.frame;
+  if (!afloat) return;
+  const { high, heave } = afloat([lng, lat]);
+  pen.base += high;
+  if (heave) pen.tips = [heave.east, heave.south].map((by) => (by * TIPS) / pen.metersPerPx) as [number, number]; // prettier-ignore
 }
 
 function lay(pen: Pen, agent: VisibleAgent) {
@@ -116,6 +145,8 @@ function lay(pen: Pen, agent: VisibleAgent) {
   // One with its beacon on only stands there: its crew is at work, and its lamps are its own.
   if (agent.works || agent.branch || (agent.parked && !agent.beacon)) pen.flags |= Flag.still;
   pen.body = false;
+  pen.base = (agent.up ?? 0) + (agent.aboard ? DECK : 0);
+  if (pen.stand && (kind === 'boat' || agent.aboard)) floats(pen, agent);
   // A stall stays where it is as well, with its vendor, and so does an animal in its mud.
   const stuck = agent.bathes !== undefined && kind !== 'boat';
   pen.standing =
@@ -193,7 +224,9 @@ function lay(pen: Pen, agent: VisibleAgent) {
     const rows = Math.round((Math.abs(pen.fy) * length + Math.abs(pen.ry) * width) / box[1]) || 1;
     const { glyph } = agent;
     const now = Math.floor(time * 1.5) % 3;
-    pen.casting = { height: glyph === ProcessionGlyph.canopy ? TALL.canopy : TALL.stage };
+    const height = glyph === ProcessionGlyph.canopy ? TALL.canopy : TALL.stage;
+    pen.casting = { height };
+    pen.base = height;
     add(
       pen,
       `${cols}x${rows}${glyph}${now}`,
@@ -204,6 +237,7 @@ function lay(pen: Pen, agent: VisibleAgent) {
       CREAM,
       FLOWERS,
     );
+    pen.base = 0;
     return;
   }
   if (vehicle) {
@@ -321,8 +355,11 @@ function lay(pen: Pen, agent: VisibleAgent) {
     pen.body = false;
   }
   const prop = PROPS[agent.glyph ?? ''] ?? (agent.prop === 'ball' && 'ball');
-  if (prop) figure(pen, prop, beat(pen, agent, RATES[prop]), x, y, paint, CREAM, 0, FLOWERS);
-  else if (kind === 'dog' || kind === 'cat') pet(pen, agent, kind, x, y);
+  if (prop) {
+    pen.base = CARRIED[prop] ?? 0;
+    figure(pen, prop, beat(pen, agent, RATES[prop]), x, y, paint, CREAM, 0, FLOWERS);
+    pen.base = 0;
+  } else if (kind === 'dog' || kind === 'cat') pet(pen, agent, kind, x, y);
   else if (agent.fowl) fowlLook(pen, agent, agent.fowl, x, y);
   else if (agent.kite) kite(pen, agent.kite, x, y, paint);
   else {

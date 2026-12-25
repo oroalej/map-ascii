@@ -208,6 +208,9 @@ export class River {
     const { ways, posts, bridges } = this.ways;
     return { ways, posts, bridges, jams: this.jams.all };
   }
+  /** `DrawingFrame.afloat` */
+  readonly afloat = (at: LngLat) => ({ high: this.currents.risen(at), heave: this.heaves(at) });
+
   /** `WildScene.current` */
   get current(): (at: LngLat) => number {
     return this.currents.at;
