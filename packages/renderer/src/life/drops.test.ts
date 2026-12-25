@@ -1,7 +1,17 @@
 import { RAIN_KINDS } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { windFrom } from '../glyphs/select';
-import { DROP_LOOKS, dropOn, dropsOf, sheetAt, sheetScale, strokeOf } from './drops';
+import {
+  cameBy,
+  DEPTH,
+  DROP_LOOKS,
+  dropOn,
+  dropsOf,
+  leaningDropOn,
+  sheetAt,
+  sheetScale,
+  strokeOf,
+} from './drops';
 import { GUST } from './gusts';
 import { RAINS } from './showers';
 import { SKY } from './sky';
@@ -74,4 +84,72 @@ it('has its sheets where the gusts are, wider from far up', () => {
   expect(share).toBeGreaterThan(0.1);
   expect(share).toBeLessThan(0.5);
   expect(sheetAt([100 + 40, 200 + 9], [40, 9], 1)).toBe(sheetAt([100, 200], [0, 0], 1));
+});
+
+describe('drops on a map that leans', () => {
+  const MIDDLE = [70, 32] as const;
+  const leans = {
+    middle: MIDDLE,
+    corner: Math.hypot(...MIDDLE),
+    steep: 0.5,
+    box: [8, 14] as const,
+  };
+  const drops = (
+    wind: ReturnType<typeof blowing> | null,
+    kind: 'downpour' | 'drizzle' = 'downpour',
+  ) => {
+    const all = dropsOf(kind, 1, wind, 1, leans);
+    return { ...all, leans: all.leans! };
+  };
+  /** Which letters are seen round a place in ten seconds, the most frequent first. */
+  const lettersAt = ([x, y]: readonly [number, number], all: ReturnType<typeof drops>) => {
+    const count = new Map<string, number>();
+    for (let t = 100; t < 110; t += 0.05)
+      for (let i = -2; i <= 2; i++) {
+        const found = leaningDropOn(x + i, y + i, t, all);
+        if (found) count.set(found.glyph, (count.get(found.glyph) ?? 0) + 1);
+      }
+    return [...count].sort((a, b) => b[1] - a[1]).map(([glyph]) => glyph);
+  };
+
+  it('fall along lines from the middle, and as dots right in it', () => {
+    const calm = drops(null);
+    expect(lettersAt([135, 32], calm)[0]).toBe('-');
+    expect(lettersAt([70, 2], calm)[0]).toBe('|');
+    expect(lettersAt([110, 60], calm)[0]).toBe('\\');
+    expect(lettersAt([110, 4], calm)[0]).toBe('/');
+    expect(lettersAt(MIDDLE, { ...calm, leans: { ...calm.leans, blown: [0, 0] } })).toEqual(['o']);
+  });
+
+  it('come from farther the farther out they are, and with the wind', () => {
+    const { leans: calm } = drops(blowing(270, 0));
+    const long = (x: number) => Math.hypot(...cameBy(calm, x, 32));
+    expect(long(135)).toBeGreaterThan(long(100));
+    expect(long(100)).toBeGreaterThan(long(80));
+    // Out of the west: the point they come together in lies to the east.
+    const { leans: blown } = drops(blowing(270, 1.5));
+    const [across] = cameBy(blown, 70, 32);
+    expect(across).toBeGreaterThan(0);
+    const point = 70 + across / blown.each;
+    expect(point).toBeGreaterThan(70);
+    expect(point).toBeLessThan(110);
+    expect(Math.hypot(...cameBy(blown, point, 32))).toBeCloseTo(0);
+  });
+
+  it('are as many as on a flat map, near and dim ones, and hang in a drizzle', () => {
+    const share = (count: (x: number, y: number) => unknown) =>
+      cells.filter(([x, y]) => count(2 * x, y)).length / cells.length;
+    const all = drops(blowing(60, 0.7));
+    const [flat, leaning] = [
+      share((x, y) => dropOn(x, y, 100, all)),
+      share((x, y) => leaningDropOn(x, y, 100, all)),
+    ];
+    expect(leaning).toBeGreaterThan(0.7 * flat);
+    expect(leaning).toBeLessThan(3 * flat);
+    const lows = share((x, y) => leaningDropOn(x, y, 100, all)?.low);
+    expect(lows).toBeGreaterThan(0.1 * leaning);
+    expect(lows).toBeLessThan(0.6 * leaning);
+    expect(drops(null, 'drizzle').leans.each).toBeCloseTo(DEPTH.hangs * drops(null).leans.each);
+    expect(new Set(lettersAt([130, 50], drops(null, 'drizzle')))).toEqual(new Set([',', '.']));
+  });
 });

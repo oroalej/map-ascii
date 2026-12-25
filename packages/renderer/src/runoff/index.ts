@@ -11,6 +11,7 @@ import { setChangedUniforms, type GL } from '../gpu';
 import { optionalProgram } from '../optional-programs';
 import type { Programs } from '../gpu-context';
 import { floodUniforms } from '../life/flood';
+import { rainMid } from '../life/rain-front';
 import type { Flow } from '../life/runoff';
 import { roadPlace } from '../roads';
 import type { TileId } from '../tiles';
@@ -53,7 +54,7 @@ export class Runoff {
     const near = [NEAR, runoffVertex, runoffFragment] as const;
     this.draw([gl, programs, targets, frame], near, () => ({
       ...placeUniforms(roads, targets, frame),
-      u_rain: frame.weather.rain,
+      u_rain: rainMid(frame),
     }));
   };
 

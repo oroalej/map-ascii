@@ -66,7 +66,8 @@ export class Listening {
       // Its side is known, and whether it struck to the north or the south makes no difference.
       const down = Math.sqrt(1 - strike.side ** 2) * (strike.id % 2 ? 1 : -1);
       const half = (Math.max(north - south, (east - west) / 1.03) * METERS_PER_DEGREE) / 2;
-      tell('thunder', placed(middle, [far * strike.side, far * down]), 'thunder', Math.max(0, far - half)); // prettier-ignore
+      const at = strike.at ?? placed(middle, [far * strike.side, far * down]);
+      tell('thunder', at, 'thunder', Math.max(0, far - half));
     }
     this.struck = strike?.id ?? this.struck;
     for (const { id, at } of shells) if (this.fresh.isNew(`s${id}`)) tell('burst', at, 'shell');
