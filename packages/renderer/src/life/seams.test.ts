@@ -795,6 +795,35 @@ describe('runtime geographic seam handover', () => {
     expect(least).toBeLessThan(1.5 * pm);
   });
 
+  it('has whoever waits for a junction let the one out that comes from there into the next tile', () => {
+    const { world, lives } = fixture([continuityTile(left), continuityTile(right)]);
+    const [source, target] = lives as [TileLife, TileLife],
+      pm = source.perMeter,
+      { length } = VEHICLES.car;
+    const m = continuityMover(source, 4096 - (length / 2 + 0.5) * pm),
+      waits = continuityMover(target, (length / 2 + 0.5) * pm);
+    Object.assign(m, { v: 0, speed: 3 * pm });
+    // It comes the other way, and has pulled out.
+    const d = target.lineLength(0) - waits.d;
+    Object.assign(waits, { v: 0, speed: 0, dir: -1, from: 1, d, hx: -1, roadShift: -4 });
+    source.movers.push(m);
+    target.movers.push(waits);
+    const { junctions } = world as unknown as { junctions: JunctionTable };
+    vi.spyOn(junctions, 'waitsFor').mockImplementation((a, b) => a === waits && b === m);
+    const asked: Mover[] = [];
+    for (const life of [source, target])
+      vi.spyOn(life, 'askBack').mockImplementation((one) => void asked.push(one));
+    for (let i = 0; i < 10; i++) world.step(0.1);
+    expect(asked).toEqual([]);
+    for (let i = 0; i < 10; i++) world.step(0.1);
+    expect(new Set(asked)).toEqual(new Set([waits]));
+    // It finds no room to do so.
+    target.cornered.set(waits, target.time);
+    asked.length = 0;
+    for (let i = 0; i < 5; i++) world.step(0.1);
+    expect(new Set(asked)).toEqual(new Set([m]));
+  });
+
   it('uses the finest half-open owner at a mixed-zoom boundary', () => {
     const { world, lives } = fixture([continuityTile(parent), continuityTile(right)]);
     const source = lives[0]!,

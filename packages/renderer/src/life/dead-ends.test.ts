@@ -119,6 +119,20 @@ describe('a corner between two walls', () => {
     expect(new Set(goes('tricycle'))).toEqual(new Set([1, 2]));
   });
 
+  it('is not looked at for everybody at once', () => {
+    const { world, life } = alley();
+    const kinds: CraftType[] = ['car', 'tricycle', 'motorcycle', 'jeepney', 'truck'];
+    const queue = kinds.map((vehicle, i) => driver(life, vehicle, -12 * i - 5, 1, 3));
+    life.movers.push(...queue.reverse());
+    const knows = () => queue.map((m) => !!m.routing?.plan);
+    stepStreet(world);
+    // Whoever is at the corner has to know, and somebody else.
+    expect(knows().at(-1)).toBe(true);
+    expect(knows()).toContain(false);
+    for (let i = 0; i < kinds.length; i++) stepStreet(world);
+    expect(knows()).not.toContain(false);
+  });
+
   it('makes a trap of the street before it, if that leads nowhere else', () => {
     const { life } = streetWorld(
       streetGeometry({

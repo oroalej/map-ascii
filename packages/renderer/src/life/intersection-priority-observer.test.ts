@@ -36,6 +36,7 @@ it.each([
     eventDenied: () => false,
     parkedAhead: () => false,
     makeRoomBehind() {},
+    makeWayOut() {},
     clearSeam: () => true,
     roadQueue: () => false,
     pointerPeople: () => new Set<object>(),

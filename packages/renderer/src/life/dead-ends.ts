@@ -1,12 +1,7 @@
 import { inTile } from './geometry';
 import { DEFAULT_ROAD_WIDTH_M, WAY_ROUND } from './config';
-import { hasTurnSignals } from './turn-signals';
 import { VEHICLES, type CraftType } from './vehicles';
 import type { TileLife } from './simulate';
-
-/** Whether a vehicle is long enough to get stuck at a corner. */
-export const needsRoom = (vehicle: CraftType): boolean =>
-  hasTurnSignals(vehicle) && VEHICLES[vehicle].length >= WAY_ROUND.from;
 
 /** Where a street that leaves its tile goes on in the next one, if that is there. */
 export type StreetBeyond = (code: number) => { life: TileLife; code: number } | undefined;
@@ -41,7 +36,6 @@ export class DeadEnds {
 
   /** Whether walls would keep it from ever getting out of there again. */
   walledIn(vehicle: CraftType, code: number): boolean {
-    if (!needsRoom(vehicle)) return false;
     const key = `${vehicle}/${code}`;
     let shut = this.shut.get(key);
     if (shut === undefined)
