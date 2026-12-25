@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LifeBuilder, LifeLine } from './geometry';
 import { LifeWorld } from './simulate';
 import {
@@ -117,6 +117,19 @@ describe('a corner between two walls', () => {
       });
     expect(new Set(goes('truck'))).toEqual(new Set([1]));
     expect(new Set(goes('tricycle'))).toEqual(new Set([1, 2]));
+  });
+
+  it('is looked at for one corner at a time, or where streets go in circles it would never end', () => {
+    const { world, life } = alley((b) => {
+      b.line([spot(0), spot(0, -40), spot(40, -40), spot(40)], LifeLine.roadMinor, 6, 10);
+      b.line([spot(40), spot(0)], LifeLine.roadMinor, 6, 11);
+    });
+    const bicycle = driver(life, 'bicycle', -30, 1, 3);
+    life.movers.push(bicycle);
+    const drawn = vi.spyOn(life as unknown as { vehicleExitDraw(): number }, 'vehicleExitDraw');
+    stepStreet(world);
+    expect(bicycle.next).toBeDefined();
+    expect(drawn).toHaveBeenCalledTimes(1);
   });
 
   it('is not looked at for everybody at once', () => {

@@ -2898,13 +2898,13 @@ export class TileLife {
 
   /**
    * Has a copy of a vehicle go so many m along its way, unless its body hits something fixed before:
-   * whether it does. Others in traffic don't count.
+   * whether it does. Others in traffic don't count. Unless it `plans`, it knows its way already.
    */
-  hitches(ghost: Mover, metres: number, step: number): boolean {
+  hitches(ghost: Mover, metres: number, step: number, plans = true): boolean {
     const hits = (body: Body) => !!this.laneTerrain?.hits(body);
     let before: Body | undefined;
     for (let gone = 0; ; gone += step) {
-      this.prepareTurn(ghost);
+      if (plans) this.prepareTurn(ghost);
       const body = { ...this.groundBodies(ghost)[0]! };
       if (hits(body)) return true;
       // At the end of a street it turns on the spot, as the movement guard has it.
@@ -6408,7 +6408,7 @@ export class TileLife {
       m.d -= back * pm;
       m.next = exit;
       this.advance(m, 0, false);
-      round = !this.hitches(m, Math.max(0, back + on), step);
+      round = !this.hitches(m, Math.max(0, back + on), step, false);
     }
     this.rounds.set(key, round);
     return round;
