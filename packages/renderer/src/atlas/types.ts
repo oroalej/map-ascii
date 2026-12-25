@@ -7,6 +7,7 @@ import type {
   DialogueChoice,
   EmergencyData,
   FacadeLook,
+  BillboardLook,
   ScreenLook,
   HistoryScene,
   MountainRain,
@@ -211,6 +212,8 @@ export type AtlasOptions = {
   facades?: readonly FacadeLook[];
   /** Its big LED screens (its pack's `screens`). */
   screens?: readonly ScreenLook[];
+  /** The billboards along its highways, for a map that leans (its pack's `billboards`). */
+  billboards?: readonly BillboardLook[];
   /**
    * Fetches where rainwater runs down its streets (`<slug>.runoff.json`), asked for once it rains
    * hard; without it, rain only makes puddles.
