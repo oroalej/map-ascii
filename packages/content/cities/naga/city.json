@@ -3625,6 +3625,7 @@
         "harvest": {
           "dryingHours": [8, 16],
           "burningHours": [8, 18],
+          "nightBurning": [18.75, 23],
           "tractors": true,
           "ducks": true,
           "source": "Road drying with covering at night (Philippine Star 2010, 2013; DPWH via GMA News 2018; PalayCheck, DA/PhilRice; FAO, Natural and solar drying), hand tractors for tilling and hauling (DOST 2026; PIDS), ducks herded on newly harvested paddies (UPLB, Half a century of progress in breeding and management of ducks) and straw burning, illegal under RA 9003 Sec. 48(3) (PhilRice 2016) are documented for the Philippines, not for Naga. All hours, shares and locations here are illustrative."
