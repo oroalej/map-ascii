@@ -4,7 +4,7 @@ import { lngLatToTile } from '../../raster/tile-space';
 import { metricFrame } from '../frames';
 import type { MetricFrame } from '../frames';
 import { physicalSeasonalRecords } from '../geometry';
-import { LANE_BEND, type LaneTerrain } from '../lane-clearance';
+import { type Box, LANE_BEND, type LaneTerrain } from '../lane-clearance';
 import { type Body, bodyCorners, boundsOf, type Polygon, PolygonIndex } from '../occupancy';
 import { admitsInstallation } from '../seasonal-installations';
 import { RoadAccess } from '../terrain';
@@ -13,7 +13,7 @@ import { VEHICLES } from '../vehicles';
 import type { LifeWorld } from './life-world';
 import { vendorGroundIndex } from './peddlers';
 import { physicalSeasonKey, reconcileSeasonalTerrain, terrainKey } from './seasons';
-import type { GroundTerrain } from './shapes';
+import type { GroundTerrain, LaneReader } from './shapes';
 import { canIdle } from './tiles';
 
 /** How far away the tile of a shared frame may be from those it is for, in tiles. */
@@ -229,6 +229,12 @@ export function reconcileEventTraffic(world: LifeWorld) {
     for (const life of world.tiles.values()) reconcileSeasonalTerrain(world, life);
 }
 
+/** What is in only one of the two. */
+function exclusive<T>(a: readonly T[], b: readonly T[]): T[] {
+  const [inA, inB] = [new Set(a), new Set(b)];
+  return [...a.filter((one) => !inB.has(one)), ...b.filter((one) => !inA.has(one))];
+}
+
 /** `LifeWorld.laneTerrain`. */
 export function laneTerrain(world: LifeWorld, life: TileLife): LaneTerrain | undefined {
   const { seasonal, origins, ref } = world.groundTerrain!;
@@ -293,29 +299,57 @@ export function laneTerrain(world: LifeWorld, life: TileLife): LaneTerrain | und
     previous.closure === closure &&
     previous.sources.length === sources.length &&
     previous.sources.every((source, i) => source === sources[i])
-  )
+  ) {
+    previous.world = world;
     return previous.reader;
+  }
   // Parking is a fixed physical obstacle just like a mapped curb. Plan the
   // bend before reaching it; every actual move still uses the swept guard.
   const parking = new PolygonIndex();
   const kept = 2 * LANE_BEND.parked * o.scale;
-  for (const body of parkingBodies) {
-    const { length, width } = body;
-    parking.add([bodyCorners({ ...body, length: length + kept, width: width + kept })]);
-  }
+  const roomFor = (body: Body) =>
+    bodyCorners({ ...body, length: body.length + kept, width: body.width + kept });
+  for (const body of parkingBodies) parking.add([roomFor(body)]);
+  /** Where something stands that didn't, or the other way round, if that is all there is to it. */
+  const differences = (): Box[] | undefined => {
+    if (
+      previous?.ref !== ref ||
+      previous?.origin !== originKey ||
+      previous.seasonal !== seasonalKey ||
+      previous.closure !== closure
+    )
+      return;
+    const boxes = exclusive(previous.sources, sources).map(
+      (source) => world.metricTerrain.get(source)?.laneBounds,
+    );
+    const [before, now] = [previous.parked, parkingBodies].map(
+      (bodies) => new Map(bodies.map((body) => [JSON.stringify(body), body])),
+    ) as [Map<string, Body>, Map<string, Body>];
+    for (const key of exclusive([...before.keys()], [...now.keys()]))
+      boxes.push(boundsOf(roomFor((before.get(key) ?? now.get(key))!)));
+    if (!boxes.every((box) => box !== undefined)) return;
+    return boxes.map(([x0, y0, x1, y1]) => [
+      (x0 - o.x) / o.scale,
+      (y0 - o.y) / o.scale,
+      (x1 - o.x) / o.scale,
+      (y1 - o.y) / o.scale,
+    ]);
+  };
+  const boxes = differences();
   const sample: Body[] = [{ x: 0, y: 0, hx: 0, hy: 0, length: 0, width: 0 }];
+  const current = () => entry.world.groundTerrain!;
   const reader: LaneTerrain = {
     near: (x0, y0, x1, y1) => {
       const ax = o.x + x0 * o.scale,
         ay = o.y + y0 * o.scale,
         bx = o.x + x1 * o.scale,
         by = o.y + y1 * o.scale;
-      const current = world.groundTerrain!;
+      const { blocked, vehicleBlocked } = current();
       return (
-        current.blocked.near(ax, ay, bx, by) ||
-        current.vehicleBlocked.near(ax, ay, bx, by) ||
+        blocked.near(ax, ay, bx, by) ||
+        vehicleBlocked.near(ax, ay, bx, by) ||
         parking.near(ax, ay, bx, by) ||
-        !!world.trafficClosure()?.near(ax, ay, bx, by)
+        !!entry.world.trafficClosure()?.near(ax, ay, bx, by)
       );
     },
     hits: (body) => {
@@ -326,23 +360,27 @@ export function laneTerrain(world: LifeWorld, life: TileLife): LaneTerrain | und
       b.hy = body.hy;
       b.length = body.length * o.scale;
       b.width = body.width * o.scale;
-      const current = world.groundTerrain!;
+      const { blocked, vehicleBlocked } = current();
       return (
-        current.blocked.hits(sample) ||
-        current.vehicleBlocked.hits(sample) ||
+        blocked.hits(sample) ||
+        vehicleBlocked.hits(sample) ||
         parking.hits(sample) ||
-        !!world.trafficClosure()?.hits(sample)
+        !!entry.world.trafficClosure()?.hits(sample)
       );
     },
   };
-  world.laneReaders.set(life, {
+  if (boxes) reader.since = { terrain: previous!.reader, boxes };
+  const entry: LaneReader = {
+    world,
     ref,
     origin: originKey,
     sources,
     seasonal: seasonalKey,
     parking: parkingKey,
+    parked: parkingBodies,
     closure,
     reader,
-  });
+  };
+  world.laneReaders.set(life, entry);
   return reader;
 }

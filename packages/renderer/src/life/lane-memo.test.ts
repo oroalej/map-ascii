@@ -3,6 +3,7 @@ import { LifeBuilder, LifeLine } from './geometry';
 import { LifeWorld, type Mover, type TileLife } from './simulate';
 import { metersPerUnit } from '../raster/geometry';
 import { worldTiles } from './testing/scenarios';
+import { fixedBend } from './tile/lanes';
 
 const tile = { z: 16, x: 55192, y: 30266 };
 const pm = 1 / metersPerUnit(tile);
@@ -118,5 +119,55 @@ describe('the frame that all tiles are measured in', () => {
     world.sync(on(22, 23));
     expect(world.groundTerrain!.ref).not.toBe(frame);
     expect(world.groundTerrain!.ref!.tile.x).toBe(tile.x + 22);
+  });
+});
+
+describe('the lanes of a tile when another one comes in beside it', () => {
+  const house = (b: LifeBuilder, x: number, y: number) =>
+    b.area('blocked', [[
+      { x, y }, { x: x + 12 * pm, y }, { x: x + 12 * pm, y: y + 9 * pm }, { x, y: y + 9 * pm }, { x, y },
+    ]]); // prettier-ignore
+  const upright = (b: LifeBuilder, x: number, id: number) =>
+    b.line([{ x, y: 1000 }, { x, y: 2500 }], LifeLine.roadMid, 7, id); // prettier-ignore
+  /** A street by the seam and one far from it, each with a house at its side. */
+  const own = () => {
+    const b = new LifeBuilder();
+    upright(b, 1000, 1);
+    upright(b, 4070, 2);
+    house(b, 1000 + 2 * pm, 1500);
+    return b.finish();
+  };
+  const next = () => {
+    const b = new LifeBuilder();
+    house(b, 4070 + 2 * pm - 4096, 1500);
+    return b.finish();
+  };
+  const entry = (x: number, life: ReturnType<typeof own>) => ({
+    key: `16/${x}/${tile.y}`,
+    tile: { ...tile, x },
+    life,
+  });
+
+  it('are worked out again only along the seam, as if all had been', () => {
+    const [here, there] = [entry(tile.x, own()), entry(tile.x + 1, next())];
+    const world = new LifeWorld(undefined, undefined, { enabled: false });
+    const lanes = (of: LifeWorld) => {
+      const life = worldTiles(of).get(here.key)!;
+      return [0, 1].map((line) => fixedBend(life, 'car', line, -1, 0));
+    };
+    world.sync([here]);
+    const [far, seam] = lanes(world);
+    expect(far).toBeDefined();
+    expect(seam).toBeUndefined();
+    world.sync([here, there]);
+    const [farAfter, seamAfter] = lanes(world);
+    expect(farAfter).toBe(far);
+    expect(seamAfter).toBeDefined();
+    const fresh = new LifeWorld(undefined, undefined, { enabled: false });
+    fresh.sync([here, there]);
+    expect(lanes(fresh)).toEqual([farAfter, seamAfter]);
+    world.sync([here]);
+    expect(lanes(world)[0]).toBe(far);
+    expect(lanes(world)[1]).toBeUndefined();
   });
 });

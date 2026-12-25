@@ -133,6 +133,7 @@ import { inWater } from './holds';
 import { ordinaryPeddlerBodies, stepPeddlers } from './peddlers';
 import type {
   GroundTerrain,
+  LaneReader,
   LifeDonor,
   LifeHistory,
   LifeTile,
@@ -709,7 +710,7 @@ export class LifeWorld {
   readonly dirtyCrossingConsumers = new Set<TileLife>();
 
   roadCache = new WorldRoadCache();
-  readonly metricTerrain = new WeakMap<
+  metricTerrain = new WeakMap<
     TileLife,
     {
       origin: string;
@@ -723,18 +724,8 @@ export class LifeWorld {
   >();
   /** What the terrain of all tiles is measured in (world/ground.ts `sharedFrame`). */
   sharedFrame?: MetricFrame;
-  readonly laneReaders = new WeakMap<
-    TileLife,
-    {
-      ref: MetricFrame | undefined;
-      origin: string;
-      sources: TileLife[];
-      seasonal: string;
-      parking: string;
-      closure: PolygonIndex | undefined;
-      reader: LaneTerrain;
-    }
-  >();
+  /** What each tile's lanes were planned round. A private world shares its owner's. */
+  laneReaders = new WeakMap<TileLife, LaneReader>();
   /** Weak ownership releases evicted agents. A stored body never aliases the next trial. */
   groundBuffers = new WeakMap<object, { live: Body[]; trial: Body[] }>();
   readonly groundPrevious: Body[] = [];

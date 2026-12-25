@@ -6,6 +6,7 @@ import {
   bendAt,
   bendClears,
   bendSlope,
+  type Box,
   giveRoom,
   LANE_BEND,
   laneBend,
@@ -51,6 +52,48 @@ export function laneSpec(
   };
 }
 
+/** All that anyone on a line can touch lies in this box, m. */
+function streetBox(life: TileLife, line: number): Box {
+  // Any lane of any vehicle reaches at most this far from the centre line.
+  const reach = life.roadWidth(line) / 2 + ROAD_AVOID.shoulder + LONGEST_ROAD_VEHICLE_M;
+  const c = life.geo.coords,
+    pm = life.perMeter;
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (let v = life.first(line); v <= lastVertex(life, line); v++) {
+    x0 = Math.min(x0, c[v * 2]!);
+    y0 = Math.min(y0, c[v * 2 + 1]!);
+    x1 = Math.max(x1, c[v * 2]!);
+    y1 = Math.max(y1, c[v * 2 + 1]!);
+  }
+  return [x0 / pm - reach, y0 / pm - reach, x1 / pm + reach, y1 / pm + reach];
+}
+
+/**
+ * What stands along the streets is different in these boxes, m, or anywhere (without them): the
+ * lanes there are worked out again when somebody asks. The rest stay, which is nearly all of them
+ * when a tile comes or goes beside this one.
+ */
+export function forgetLanes(life: TileLife, boxes: readonly Box[] | undefined) {
+  const { laneNear, laneBends, plainBends, tights, sweeps } = life;
+  if (!boxes || laneNear.length !== life.geo.kinds.length) {
+    life.laneNear = new Uint8Array(life.geo.kinds.length);
+    for (const known of [laneBends, plainBends, tights, sweeps]) known.clear();
+    return;
+  }
+  for (let line = 0; line < laneNear.length; line++) {
+    if (!laneNear[line]) continue;
+    const [x0, y0, x1, y1] = streetBox(life, line);
+    if (boxes.some((b) => b[0] <= x1 && b[2] >= x0 && b[1] <= y1 && b[3] >= y0)) laneNear[line] = 0;
+  }
+  for (const known of [laneBends, plainBends, tights])
+    for (const key of known.keys())
+      if (!laneNear[Math.floor(key / VEHICLE_KINDS.length / 2)]) known.delete(key);
+  for (const key of sweeps.keys()) if (!laneNear[key >> 1]) sweeps.delete(key);
+}
+
 /** How a lane bends around the fixed obstacles along `line`. */
 export function fixedBend(
   life: TileLife,
@@ -60,28 +103,7 @@ export function fixedBend(
   preference: number,
 ): Float32Array | undefined {
   if (life.laneNear[line] === 0) {
-    // Any lane of any vehicle reaches at most this far from the centre line.
-    const reach = life.roadWidth(line) / 2 + ROAD_AVOID.shoulder + LONGEST_ROAD_VEHICLE_M;
-    const c = life.geo.coords;
-    let x0 = Infinity,
-      y0 = Infinity,
-      x1 = -Infinity,
-      y1 = -Infinity;
-    for (let v = life.first(line); v <= lastVertex(life, line); v++) {
-      x0 = Math.min(x0, c[v * 2]!);
-      y0 = Math.min(y0, c[v * 2 + 1]!);
-      x1 = Math.max(x1, c[v * 2]!);
-      y1 = Math.max(y1, c[v * 2 + 1]!);
-    }
-    const pm = life.perMeter;
-    life.laneNear[line] = life.laneTerrain!.near(
-      x0 / pm - reach,
-      y0 / pm - reach,
-      x1 / pm + reach,
-      y1 / pm + reach,
-    )
-      ? 2
-      : 1;
+    life.laneNear[line] = life.laneTerrain!.near(...streetBox(life, line)) ? 2 : 1;
   }
   if (life.laneNear[line] === 1) return;
   const key = laneKey(life, vehicle, line, dir, preference);

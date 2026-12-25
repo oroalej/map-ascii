@@ -169,7 +169,7 @@ import {
 } from './junction-queue';
 import { type RoadTurn, slight } from './lane-curves';
 import { LaneMemos } from './lane-memo';
-import { fixedBend, laneBeside, laneSpec, offsetVaries } from './lanes';
+import { fixedBend, forgetLanes, laneBeside, laneSpec, offsetVaries } from './lanes';
 import { crossingLine, laneBounds, lastVertex, segment, shiftedOffset } from './lines';
 import { cruiseOf, ownCurveTarget, sharpTarget } from './pace';
 import { pedestrianControl, pedestrianPath, pedestrianSegments } from './pedestrian-way';
@@ -1036,19 +1036,17 @@ export class TileLife {
   /** Lane bends follow the movement guard's fixed obstacles; set by the world with its terrain. */
   setLaneTerrain(terrain: LaneTerrain | undefined) {
     if (terrain === this.laneTerrain) return;
+    const since = terrain?.since;
+    if (terrain) terrain.since = undefined;
+    forgetLanes(this, since?.terrain === this.laneTerrain ? since?.boxes : undefined);
     this.laneTerrain = terrain;
     this.memos.changed();
-    this.laneBends.clear();
-    this.plainBends.clear();
-    this.tights.clear();
     this.carries.clear();
-    this.sweeps.clear();
     this.oncoming.reground();
     this.narrows?.reground();
     this.holes?.reground();
     this.clearCorners.clear();
     this.transientCorners = new WeakMap();
-    this.laneNear = new Uint8Array(this.geo.kinds.length);
     this.cornerNear = new Uint8Array(this.geo.coords.length / 2);
   }
 

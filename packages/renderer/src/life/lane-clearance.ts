@@ -6,7 +6,15 @@ export type LaneTerrain = {
   near(x0: number, y0: number, x1: number, y1: number): boolean;
   /** Whether the body touches an obstacle. */
   hits(body: Body): boolean;
+  /**
+   * Which one it takes the place of, and the boxes, tile metres, outside which nothing is different:
+   * lanes that keep off those stay as they are. Read once (`TileLife.setLaneTerrain`).
+   */
+  since?: { terrain: LaneTerrain; boxes: readonly Box[] } | undefined;
 };
+
+/** x0, y0, x1, y1. */
+export type Box = readonly [number, number, number, number];
 
 /** How a lane bends around fixed obstacles: sample spacing, steepest bend, and clearances. */
 export const LANE_BEND = {
