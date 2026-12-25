@@ -46,6 +46,7 @@ import { Layer, type CloudLayer } from './shader';
 import {
   FLOW,
   inValleyFog,
+  nearValleys,
   NO_FLOW,
   valleyField,
   valleyFlow,
@@ -438,8 +439,9 @@ export class MountainClouds {
     if (frame.focused) return;
     drawShadow(gl, programs, targets, frame, relief, shadow);
     if (!field) return;
+    const near = flow.amount > 0 && nearValleys(relief, field, boundsOf(frame));
     const trail = this.trail.project(frame.placement, now);
-    drawValleyFog(gl, programs, targets, frame, { relief, field, flow, shadow, trail });
+    drawValleyFog(gl, programs, targets, frame, { relief, field, flow, shadow, trail, near });
   }
   private draw([gl, programs, targets, frame, now]: DrawnAt, layers: readonly CloudLayer[]) {
     const { relief, billows, light, pour } = this;

@@ -78,6 +78,7 @@ const fog = (over: Partial<ValleyFrame> = {}): ValleyFrame => ({
   flow: { amount: 0.7, front: 9000, pool: 0.5, burnt: 0.1 },
   shadow: shadowAt(3),
   trail: [],
+  near: true,
   ...over,
 });
 const given = () => vi.mocked(setChangedUniforms).mock.lastCall![1];
@@ -106,6 +107,15 @@ describe("the mountain's shadow", () => {
     draw(16, 15);
     expect(given().u_warm).toBe(0);
   });
+  it('takes no pass once the sun is over all land, unless its light is warm', () => {
+    const low = { ...relief, heights: [0, 0, 0, 0] };
+    const over = new MountainShadow(low);
+    over.follow({ azimuth: 90, altitude: 5 }, 1);
+    draw(5, 19, over);
+    expect(drawArrays).not.toHaveBeenCalled();
+    draw(5, 15, over);
+    expect(drawArrays).toHaveBeenCalledOnce();
+  });
   it('sends the shadow again only once it has moved', () => {
     const shadow = shadowAt(3);
     draw(3, 16, shadow);
@@ -133,6 +143,12 @@ describe('the fog in the valleys', () => {
     expect(drawArrays).toHaveBeenCalledOnce();
     draw({ flow: { ...NO_FLOW, pool: 0.5 } }, 15);
     expect(drawArrays).toHaveBeenCalledTimes(2);
+  });
+  it('takes no pass where there is no valley, but for the plain’s from afar', () => {
+    draw({ near: false }, 19);
+    expect(drawArrays).not.toHaveBeenCalled();
+    draw({ near: false }, 15);
+    expect(drawArrays).toHaveBeenCalledOnce();
   });
   it('goes by how close one is', () => {
     draw({}, 15);

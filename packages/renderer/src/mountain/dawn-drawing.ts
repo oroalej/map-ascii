@@ -56,10 +56,11 @@ export function drawShadow(
   shadow: MountainShadow,
 ): void {
   const { strength } = shadow;
-  if (strength <= 0) return;
+  const wide = characterMeters(frame.view.camera);
+  const warm = strength * ramp(wide, WARM) * (1 - ramp(shadow.sun, GOLDEN));
+  if (strength <= 0 || !(shadow.falls || warm > 0)) return;
   const info = optionalProgram(gl, programs, 'ascii-mountain-shadow', fullscreenVertex, mountainShadeFragment); // prettier-ignore
   if (!info) return;
-  const wide = characterMeters(frame.view.camera);
   gl.useProgram(info.program);
   setChangedUniforms(
     info,
@@ -68,7 +69,7 @@ export function drawShadow(
       ...lies(relief, frame),
       u_over: overTexture(gl, info, relief, shadow),
       u_shade: strength,
-      u_warm: strength * ramp(wide, WARM) * (1 - ramp(shadow.sun, GOLDEN)),
+      u_warm: warm,
       u_near: ramp(wide, NEAR),
     },
     programs.fullUniforms,
@@ -96,17 +97,19 @@ export type ValleyFrame = {
   flow: ValleyFlow;
   shadow: MountainShadow;
   trail: readonly TrailPoint[];
+  /** Whether any valley may be in view (valley-fog.ts `nearValleys`). */
+  near: boolean;
 };
 export function drawValleyFog(
   gl: GL,
   programs: Programs,
   targets: CellTargets,
   frame: DrawingFrame,
-  { relief, field, flow, shadow, trail }: ValleyFrame,
+  { relief, field, flow, shadow, trail, near }: ValleyFrame,
 ): void {
   const wide = characterMeters(frame.view.camera),
     afar = plainFrom(wide);
-  if (flow.amount <= 0 && flow.pool * afar <= 0) return;
+  if (flow.pool * afar <= 0 && (flow.amount <= 0 || !near)) return;
   const info = optionalProgram(gl, programs, 'ascii-valley-fog', fullscreenVertex, valleyFragment);
   if (!info) return;
   const ink = mistInk(frame.daylight).map((part) => part * (1 + 0.25 * frame.moon * (1 - frame.daylight))); // prettier-ignore

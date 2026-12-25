@@ -1,6 +1,6 @@
 import { VALLEY_STEP, type Relief } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
-import { FLOW, inValleyFog, NO_FLOW, valleyField, valleyFlow } from './valley-fog';
+import { FLOW, inValleyFog, nearValleys, NO_FLOW, valleyField, valleyFlow } from './valley-fog';
 
 /** One valley from east to west along the middle, 300 m wide, that starts 2 km down from the top. */
 const relief: Relief = {
@@ -83,6 +83,15 @@ describe('where it goes', () => {
     ] as const)
       // prettier-ignore
       expect(inValleyFog(relief, field, flow(1e5), beyond)).toBe(false);
+  });
+  it('knows which views have none of it', () => {
+    const around = (lng: number, lat: number, half: number) =>
+      nearValleys(relief, field, [lng - half, lat - half, lng + half, lat + half]);
+    expect(around(...BED, 0.001)).toBe(true);
+    expect(around(123.05, 13.69, 0.001)).toBe(false);
+    expect(around(123.05, 13.69, 0.05)).toBe(true);
+    expect(around(122.9, 13.65, 0.01)).toBe(false);
+    expect(around(123.05, 13.9, 0.01)).toBe(false);
   });
   it('has no picture for a mountain without valleys', () => {
     expect(valleyField({ ...relief, valleys: [] })).toBeUndefined();

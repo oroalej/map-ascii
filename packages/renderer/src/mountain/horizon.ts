@@ -22,6 +22,8 @@ export const SHADOW = {
   kept: 40,
   /** How far the sun may be below or above the edge of the land for the shader to know by how much, degrees. */
   span: 4,
+  /** With the sun so many degrees over all land there is none, not even of its ragged edge. */
+  near: 1,
 } as const;
 
 const RAD = Math.PI / 180;
@@ -77,6 +79,7 @@ export function horizon(relief: Relief, azimuth: number): Float32Array {
 export class MountainShadow {
   /** The horizon toward whole degrees of the compass, for as many as a morning goes through. */
   private known = new Map<number, Float32Array>();
+  private azimuth = -1;
   private altitude = -90;
   /** 0–1: how plain it is now. */
   strength = 0;
@@ -84,6 +87,8 @@ export class MountainShadow {
   readonly over: Uint8Array;
   /** Changes with `over`. */
   version = 0;
+  /** Whether any of the land is in it, or so nearly that its ragged edge is. */
+  falls = false;
 
   constructor(private relief: Relief) {
     this.over = new Uint8Array(relief.cols * relief.rows);
@@ -96,7 +101,9 @@ export class MountainShadow {
       azimuth < 180
         ? open * ramp(altitude, ...SHADOW.comes) * (1 - ramp(altitude, ...SHADOW.goes))
         : 0;
-    if (this.strength <= 0) return;
+    // A picked hour stands still.
+    if (this.strength <= 0 || (azimuth === this.azimuth && altitude === this.altitude)) return;
+    this.azimuth = azimuth;
     this.altitude = altitude;
     const from = Math.floor(azimuth),
       t = azimuth - from;
@@ -107,13 +114,16 @@ export class MountainShadow {
     }) as [Float32Array, Float32Array];
     for (const degree of this.known.keys())
       if (this.known.size > SHADOW.kept) this.known.delete(degree);
-    let changed = false;
+    let changed = false,
+      most = 0;
     for (let i = 0; i < this.over.length; i++) {
       const by = (a[i]! + (b[i]! - a[i]!) * t - altitude) / SHADOW.span;
       const next = Math.round(128 + 127 * Math.max(-1, Math.min(1, by)));
       changed ||= next !== this.over[i];
       this.over[i] = next;
+      if (next > most) most = next;
     }
+    this.falls = ((most - 128) / 127) * SHADOW.span > -SHADOW.near;
     if (changed) this.version++;
   }
 
