@@ -120,7 +120,7 @@ function sirenLights(
 
 /** Lists all that shines in the frame but the screens and the lone lamps. */
 export function shining(frame: DrawingFrame, shine: (light: Shine) => void) {
-  const { agents, view, placement, blackout, metersPerPx, fieldFires = [] } = frame;
+  const { agents, view, placement, storms, metersPerPx, fieldFires = [] } = frame;
   let sirens: { agent: VisibleAgent; off: number }[] | undefined;
   for (const agent of agents) {
     if (agent.kind === 'train') {
@@ -131,7 +131,7 @@ export function shining(frame: DrawingFrame, shine: (light: Shine) => void) {
       (sirens ??= []).push({ agent, off });
     }
   }
-  const most = blackout === undefined ? SIREN_LIGHT.most : SIREN_LIGHT.storm;
+  const most = storms ? SIREN_LIGHT.storm : SIREN_LIGHT.most;
   sirens?.sort((a, b) => a.off - b.off);
   const next = sirens?.[most]?.off ?? Infinity;
   for (const { agent, off } of sirens?.slice(0, most) ?? []) {

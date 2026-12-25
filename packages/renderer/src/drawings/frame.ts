@@ -100,6 +100,8 @@ export type DrawingFrame = PickGrid & {
   cut: boolean;
   /** Whether it is a storm's, that leaves no light at all (drawings/blackout.ts); undefined without a storm. */
   blackout?: boolean | undefined;
+  /** A storm, which has its lightning, whether or not anything is without power. */
+  storms?: boolean;
   /** The house on fire and how far and brightly it shines by night, if one does (fire/light.ts). */
   fire?: FireLight | undefined;
   /** The LED screens as they are now (screens/). */
