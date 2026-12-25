@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { dist, type Point } from '../../math';
 import type { Mover } from '../simulate';
-import { TRAIN } from '../config';
 import { crowdTown, PLACES, type CrowdTown } from '../testing/crowd-town';
 import { at, home } from '../testing/service';
 import { lngLatToTile } from '../../raster/tile-space';

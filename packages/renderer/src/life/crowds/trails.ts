@@ -165,7 +165,7 @@ export function trailAlong(
   mids.forEach(({ x, y, hx, hy }, i) => {
     xs[i] = x - hy * offs[i]!;
     ys[i] = y + hx * offs[i]!;
-    if (i) along[i] = along[i - 1]! + Math.hypot(xs[i]! - xs[i - 1]!, ys[i]! - ys[i - 1]!);
+    if (i) along[i] = along[i - 1]! + Math.hypot(xs[i] - xs[i - 1]!, ys[i] - ys[i - 1]!);
   });
   /** How far along their own way they are by where the street is `s` m on. */
   const own = (s: number) => {
