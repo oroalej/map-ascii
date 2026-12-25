@@ -9,6 +9,7 @@
  */
 import { MAX_LOWLANDS, utilitySeed, type FloodsConfig } from '@atlas/shared';
 import { project } from '../camera';
+import { float } from '../shaders/float';
 import type { Mire } from './mire';
 import { PUDDLES } from './puddles';
 import { ramp, SKY, skyGrid, skyNoise, type Meters, type skyAnchor } from './sky';
@@ -244,7 +245,6 @@ export function floodUniforms(flood: FloodView | undefined) {
   };
 }
 
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 /** Needs `skyNoiseGlsl` before it. */
 export const floodGlsl = /* glsl */ `
 uniform float u_flood;         // 0-1: how high the water stands in the low places

@@ -63,14 +63,14 @@ const FollowChip = dynamic(() => import('./InteractionCues').then((m) => m.Follo
 });
 const subscribeNoop = () => () => {};
 
-/** Whether clouds on the pack's mountain are in view: one that is clicked has a bubble from afar too. */
+/** Whether clouds on the pack's mountain or its fog are in view: one that is clicked has a bubble from afar too. */
 function useMountainClouds(): boolean {
   const atlas = useAtlasInstance((s) => s.atlas);
   const [of, setOf] = useState<typeof atlas>(null);
   useEffect(
     () =>
       atlas?.on('inviewchange', ({ seen }) =>
-        setOf(seen.includes('mountain-clouds') ? atlas : null),
+        setOf(seen.includes('mountain-clouds') || seen.includes('valley-fog') ? atlas : null),
       ),
     [atlas],
   );

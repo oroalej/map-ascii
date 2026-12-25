@@ -10,6 +10,7 @@ import {
   type Worded,
 } from './synth';
 import { GRUMBLERS, KEPT, PARTS, SUNG, takesOf } from './takes';
+import { NOWHERE, placed, type Setting } from './travel';
 import { clamp } from './view';
 
 const MASTER_GAIN = 1.6;
@@ -27,8 +28,8 @@ const LAST_BREATH = { from: 0.6, ease: 0.15 } as const;
 const LET_GO_MS = 4000;
 /** A sound that was still being made when it was due plays if it is no later than this. */
 const LATE_MS = 1500;
-/** Shots sounding at once: more are dropped. */
-const MAX_SHOTS = 16;
+/** Shots sounding at once: more are dropped. Four churches that ring are up to fifteen of them. */
+const MAX_SHOTS = 24;
 /** Whose last answers can still be ended. The ones before those are over, or as good as. */
 const MAX_ANSWERS = 12;
 /** Seconds after which another take of a loop comes in, over so many: the next car, other drops. */
@@ -67,6 +68,20 @@ const IN_STEP: ReadonlySet<LoopName> = new Set(['march', 'marching', 'drums', 'p
 /** Loops that stand around the visitor: one take to the left and another to the right, this far. */
 const AROUND: ReadonlySet<LoopName> = new Set(['leaves', 'grass', 'rice', 'hedge', 'flock']);
 const APART = 0.55;
+
+/**
+ * What tall buildings throw back: after so many s, how loud, and from which side. The last of it goes
+ * round again, softer each time, and always without its bright end.
+ */
+const ECHO = {
+  walls: [
+    { after: 0.13, gain: 0.42, pan: -0.7 },
+    { after: 0.24, gain: 0.3, pan: 0.7 },
+    { after: 0.41, gain: 0.2, pan: -0.3 },
+  ],
+  again: 0.35,
+  below: 2200,
+} as const;
 
 /** The weather itself, which nothing muffles. */
 const OPEN: ReadonlySet<SoundName> = new Set([
@@ -265,6 +280,9 @@ export class Player {
   /** The take of each sound that plays next. */
   private readonly takes = new Map<SoundName, number>();
   private readonly shots = new Set<AudioNode>();
+  private setting: Setting = NOWHERE;
+  /** Into the echo between the buildings, once there has been any. */
+  private echo: AudioNode | undefined;
   /** What ends the last answer of each one who gave any. */
   private readonly answers = new Map<string | number, AbortController>();
 
@@ -415,6 +433,32 @@ export class Player {
     this.air.frequency.setTargetAtTime(cutoff, this.context.currentTime, FOLLOW);
   }
 
+  /** What the place the visitor is at does to single sounds. */
+  setSetting(setting: Setting) {
+    this.setting = setting;
+  }
+
+  private echoes(): AudioNode {
+    if (this.echo) return this.echo;
+    const into = this.context.createBiquadFilter();
+    into.type = 'lowpass';
+    into.frequency.value = ECHO.below;
+    for (const [i, { after, gain, pan }] of ECHO.walls.entries()) {
+      const delay = this.context.createDelay(1);
+      delay.delayTime.value = after;
+      const back = this.context.createGain();
+      back.gain.value = gain;
+      const side = this.context.createStereoPanner();
+      side.pan.value = pan;
+      into.connect(delay).connect(back).connect(side).connect(this.air);
+      if (i < ECHO.walls.length - 1) continue;
+      const again = this.context.createGain();
+      again.gain.value = ECHO.again;
+      delay.connect(again).connect(into);
+    }
+    return (this.echo = into);
+  }
+
   /** Bring every loop to its level; the ones left out fade away. */
   setLoops(levels: ReadonlyMap<LoopName, Level>, now: number) {
     const time = this.context.currentTime;
@@ -505,7 +549,13 @@ export class Player {
       if (ended?.aborted || !this.running || performance.now() - asked > 1000 * delay + LATE_MS)
         return;
       if (this.shots.size >= MAX_SHOTS) return;
-      const { far, gain, pan: end } = this.channel(name, level);
+      const { echo, ...here } = placed(name, level, this.setting);
+      const { far, gain, pan: end } = this.channel(name, here);
+      const send = echo > 0 ? this.context.createGain() : undefined;
+      if (send) {
+        send.gain.value = echo;
+        gain.connect(send).connect(this.echoes());
+      }
       const source = this.source(made, seconds !== undefined);
       source.connect(far);
       source.playbackRate.value = rate;
@@ -513,6 +563,7 @@ export class Player {
       source.onended = () => {
         this.shots.delete(source);
         end.disconnect();
+        send?.disconnect();
       };
       const at = this.context.currentTime + due();
       source.start(at);

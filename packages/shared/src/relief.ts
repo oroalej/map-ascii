@@ -3,7 +3,14 @@
  * pipeline cuts from the elevation model, for whatever goes by height and not by what is mapped, like
  * the clouds on a mountain. Zod-free: the browser checks it with `isRelief`.
  */
-export type Relief = {
+export type Relief = Heights & {
+  /** The land all around it, coarser: for the mountains that the sun comes up behind. */
+  around?: Heights;
+  /** The valleys that cold air runs down at night. */
+  valleys?: Valley[];
+};
+
+export type Heights = {
   /** West, south, east, north. */
   bounds: [number, number, number, number];
   cols: number;
@@ -14,13 +21,48 @@ export type Relief = {
   heights: number[];
 };
 
+/** A stretch of valley, down from its head or from where two meet to the next. */
+export type Valley = {
+  /** Its bed: steps of `VALLEY_STEP` degrees east and north, the first from 0, 0. */
+  line: number[];
+  /** How far the low ground goes to either side at each of those points, tens of m. */
+  half: number[];
+  /** How far down from its farthest head it starts, m. */
+  from: number;
+};
+/** Degrees to a step of a valley's line: about 11 m. */
+export const VALLEY_STEP = 1e-4;
+
 const MOST = 0x10000;
 const whole = (value: unknown, from: number, to: number): value is number =>
   Number.isInteger(value) && (value as number) >= from && (value as number) <= to;
 
-export function isRelief(value: unknown): value is Relief {
+function isValley(value: unknown): value is Valley {
   if (!value || typeof value !== 'object') return false;
-  const { bounds, cols, rows, unit, heights } = value as Partial<Relief>;
+  const { line, half, from } = value as Partial<Valley>;
+  return (
+    Array.isArray(line) &&
+    Array.isArray(half) &&
+    half.length >= 2 &&
+    line.length === 2 * half.length &&
+    line.every((step) => Number.isInteger(step)) &&
+    half.every((width) => whole(width, 1, 1000)) &&
+    whole(from, 0, 1e6)
+  );
+}
+
+export function isRelief(value: unknown): value is Relief {
+  if (!isHeights(value)) return false;
+  const { around, valleys } = value as Relief;
+  return (
+    (around === undefined || isHeights(around)) &&
+    (valleys === undefined || (Array.isArray(valleys) && valleys.every(isValley)))
+  );
+}
+
+function isHeights(value: unknown): value is Heights {
+  if (!value || typeof value !== 'object') return false;
+  const { bounds, cols, rows, unit, heights } = value as Partial<Heights>;
   return (
     Array.isArray(bounds) &&
     bounds.length === 4 &&
@@ -40,7 +82,11 @@ export function isRelief(value: unknown): value is Relief {
 }
 
 /** The height of the ground at a place, m, between the grid's; past its edge, as at the edge. */
-export function reliefAt(relief: Relief, lng: number, lat: number): number {
+export function reliefAt(
+  relief: Omit<Heights, 'heights'> & { heights: ArrayLike<number> },
+  lng: number,
+  lat: number,
+): number {
   const { bounds, cols, rows, unit, heights } = relief;
   const [west, south, east, north] = bounds;
   const x = Math.max(0, Math.min(cols - 1, ((lng - west) / (east - west)) * cols - 0.5));

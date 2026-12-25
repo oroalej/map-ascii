@@ -50,6 +50,7 @@ const sky = (hour: number, over: Partial<SkyNow> = {}): SkyNow => ({
   gathered: 0,
   river: 0,
   seconds: 0,
+  foggy: 0,
   ...over,
 });
 const wind: WindNow = { dir: [1, 0], from: 270, strength: 1 };
@@ -134,6 +135,97 @@ it('says what somebody there would say of them', () => {
   // From its foot one sees them cover the top.
   const foot: LngLat = [123.041, 13.65];
   expect(clouds(15).talk(foot)).toBe('covered');
+});
+
+describe('in the morning', () => {
+  /** The same land, with a valley down its slope. */
+  const valleys = [{ line: [1230950, 136500, -900, 0], half: [15, 15], from: 0 }];
+  const dawn = (altitude: number, over: Partial<SkyNow> = {}, land: Relief = { ...relief, valleys }) => {
+    const mountain = new MountainClouds(config, land);
+    mountain.sky(sky(6, { sun: { azimuth: 90, altitude }, ...over }), true);
+    return mountain;
+  }; // prettier-ignore
+  it('has the plain in its shadow at first, and whoever is there says so', () => {
+    const mountain = dawn(2);
+    expect(mountain.shaded(PLAIN)).toBeGreaterThan(0.9);
+    expect(mountain.shades(around(PLAIN))).toBe(true);
+    expect(mountain.talk(PLAIN)).toBe('shaded');
+    expect(dawn(45).talk(PLAIN)).toBeUndefined();
+    expect(dawn(45).shades(around(PLAIN))).toBe(false);
+    expect(dawn(2, { gathered: 1 }).shades(around(PLAIN))).toBe(false);
+  });
+  it('is told by who stands in it, below the top', () => {
+    // On its west side the land still rises.
+    const side: LngLat = [123.05, 13.66];
+    expect(dawn(2).talk(side)).toBe('shaded');
+    expect(dawn(45).talk(side)).toBe('few');
+  });
+  it('has fog in its valley on a foggy night until the sun gets there', () => {
+    const bed: LngLat = [123.06, 13.65];
+    const night = dawn(-40, { foggy: 0.7 });
+    expect(night.foggy(around(bed, 0.004), camera(18))).toBe(true);
+    expect(night.talk(bed)).toBe('flowing');
+    expect(night.pooled).toBeGreaterThan(0);
+    // Where nothing moves the map is drawn again as it comes on.
+    const same = { sun: { azimuth: 90, altitude: -40 }, foggy: 0.7 };
+    expect(night.sky(sky(6, same), true)).toBe(false);
+    expect(night.sky(sky(6, { ...same, minutes: 365 }), true)).toBe(true);
+    // A click clears it, where it is, and is none on a cloud.
+    const cleared = vi.spyOn(night['trail'], 'clearing');
+    expect(night.clear([123.06, 13.68], 0, camera(18))).toBe(false);
+    expect(cleared).not.toHaveBeenCalled();
+    expect(night.clear(bed, 0, camera(18))).toBe(true);
+    expect(cleared).toHaveBeenCalledOnce();
+    // Sounds are muffled down there.
+    expect(night.fogAround(around(bed, 0.002))).toBeGreaterThan(0.3);
+    expect(night.fogAround(around([123.06, 13.68], 0.002))).toBe(0);
+  });
+  it('comes down when the hour jumps, and goes again, but is there at once on a map just opened', () => {
+    const bed: LngLat = [123.06, 13.65];
+    const mountain = new MountainClouds(config, { ...relief, valleys });
+    const there = () => mountain.foggy(around(bed, 0.002), camera(18));
+    const go = (seconds: number) => {
+      for (let s = 0; s < seconds; s += 0.1) mountain.step(0.1, wind, s);
+    };
+    const late = sky(2, { sun: { azimuth: 90, altitude: -40 }, foggy: 0.7 });
+    mountain.sky(late, false);
+    expect(there()).toBe(true);
+    mountain.sky(sky(12), false);
+    expect(there()).toBe(true);
+    go(6);
+    expect(there()).toBe(false);
+    mountain.sky(late, false);
+    go(0.5);
+    const { front } = mountain['flow'];
+    expect(there()).toBe(false);
+    go(1);
+    expect(mountain['flow'].front).toBeGreaterThan(front);
+    go(10);
+    expect(there()).toBe(true);
+  });
+  it('has the fog of the plain from afar, and leaves it to the fields’ own close up', () => {
+    // Off to the side of the valley.
+    const [low, high]: LngLat[] = [
+      [123.01, 13.68],
+      [123.085, 13.68],
+    ];
+    const night = dawn(-40, { minutes: 270, foggy: 0.7 });
+    expect(night.foggy(around(low!, 0.004), camera(15))).toBe(true);
+    expect(night.foggy(around(low!, 0.004), camera(18))).toBe(false);
+    expect(night.foggy(around(high!, 0.002), camera(15))).toBe(false);
+  });
+  it('has none of it on other nights, or once the sun is up', () => {
+    const bed: LngLat = [123.06, 13.65];
+    for (const none of [
+      dawn(-40),
+      dawn(-40, { foggy: 0.7, gathered: 1 }),
+      dawn(-40, { foggy: 0.7 }, relief),
+      dawn(50, { minutes: 600, foggy: 0.7 }),
+    ]) {
+      expect(none.foggy(around(bed, 0.004), camera(18))).toBe(false);
+      expect(none.pooled).toBe(0);
+    }
+  });
 });
 
 describe('the way through them', () => {

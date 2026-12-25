@@ -5,6 +5,7 @@
  * the traffic is up to life/service-vehicles.ts, and how people get about to life/outings.ts.
  */
 import { lngLatToTile, tileToLngLat, type RuntimeStreetWorks } from '@atlas/shared';
+import { dist } from '../math';
 import { PARKED } from './config';
 import type { Point } from './occupancy';
 import type { Call, Outing, OutingState, OutingStop, Outings } from './outings';
@@ -102,7 +103,6 @@ const HALF = VEHICLES[ROUND.craft].length / 2;
 const PAINTS = [Paint.green, Paint.white, Paint.blue] as const;
 const SALT = 0x67617262;
 
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const over = ({ state }: OutingState) => state === 'over' || state === 'lost';
 /** Whether whoever was to bring something is gone, or found no way out. */
 const nobody = ({ neighbors }: Stop) => !!neighbors?.every(({ how }) => how && over(how));

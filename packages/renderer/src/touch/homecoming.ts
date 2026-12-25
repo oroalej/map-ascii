@@ -12,6 +12,7 @@ import { drawSeedOf, sample } from '../life/random';
 import { SHIRT_PAINTS, walkFlap, type PersonLook } from '../life/people';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
+import { dist } from '../math';
 import type { TileDraw } from '../passes';
 import { HOME_STRIDE } from '../raster/homes';
 import {
@@ -97,7 +98,6 @@ function blockOf(tile: TileDraw['tile'], life: LifeTile['life'], records: Float3
 }
 
 const inTile = ({ x, y }: TilePoint) => x >= 0 && y >= 0 && x < EXTENT && y < EXTENT;
-const apart = (a: TilePoint, b: TilePoint) => Math.hypot(a.x - b.x, a.y - b.y);
 const along = (a: TilePoint, b: TilePoint, t: number): TilePoint => ({
   x: a.x + (b.x - a.x) * t,
   y: a.y + (b.y - a.y) * t,
@@ -106,18 +106,18 @@ const along = (a: TilePoint, b: TilePoint, t: number): TilePoint => ({
 /** The homes within so many m of a place, the nearest first. */
 const homesNear = ({ homes, meters }: Block, at: TilePoint, reach: number) =>
   homes
-    .filter(({ middle }) => apart(middle, at) * meters < reach)
-    .sort((a, b) => apart(a.middle, at) - apart(b.middle, at));
+    .filter(({ middle }) => dist(middle, at) * meters < reach)
+    .sort((a, b) => dist(a.middle, at) - dist(b.middle, at));
 
 /** The middles of a house's widest walls, the nearest to a place first. */
 const doorsOf = ({ ring }: Home, { meters }: Block, from: TilePoint): TilePoint[] =>
   ring
     .map((a, i) => [a, ring[(i + 1) % ring.length]!] as const)
-    .filter(([a, b]) => apart(a, b) * meters >= HOMECOMING.wall)
-    .sort(([a, b], [c, d]) => apart(c, d) - apart(a, b))
+    .filter(([a, b]) => dist(a, b) * meters >= HOMECOMING.wall)
+    .sort(([a, b], [c, d]) => dist(c, d) - dist(a, b))
     .slice(0, HOMECOMING.doors)
     .map(([a, b]) => along(a, b, 0.5))
-    .sort((a, b) => apart(a, from) - apart(b, from));
+    .sort((a, b) => dist(a, from) - dist(b, from));
 
 /** Whether nothing stands on the way between two places, up to a step before a door at either end. */
 function clearWay(a: TilePoint, b: TilePoint, { solid, meters }: Block): boolean {
@@ -126,7 +126,7 @@ function clearWay(a: TilePoint, b: TilePoint, { solid, meters }: Block): boolean
   const near = solid.filter(
     ({ box }) => box[0] <= east && box[2] >= west && box[1] <= south && box[3] >= north,
   );
-  const long = apart(a, b) * meters;
+  const long = dist(a, b) * meters;
   for (let at = HOMECOMING.step; at <= long - HOMECOMING.step; at += HOMECOMING.step) {
     const p = along(a, b, at / long);
     if (near.some(({ ring }) => insidePolygon([ring], p))) return false;
@@ -138,7 +138,7 @@ function clearWay(a: TilePoint, b: TilePoint, { solid, meters }: Block): boolean
 function wayTo(from: TilePoint, homes: readonly Home[], block: Block, reach: number) {
   for (const home of homes)
     for (const door of doorsOf(home, block, from)) {
-      const meters = apart(door, from) * block.meters;
+      const meters = dist(door, from) * block.meters;
       if (meters <= reach && meters >= HOMECOMING.least && clearWay(from, door, block))
         return { home, door, meters };
     }

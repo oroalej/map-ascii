@@ -268,7 +268,7 @@ export class Bats {
     const near = [];
     for (const agent of s.agents) {
       if (agent.bird?.species !== 'bat') continue;
-      const from = hearFrom(s, agent);
+      const from = hearFrom(s, agent, true);
       const close = closeness(from, carryOf('wingsBat'));
       if (close > 0) near.push({ near: close, pan: 0.7 * from.pan });
     }
@@ -327,7 +327,7 @@ export class Swarms {
     }
     const carry = carryOf('flock');
     const [heard] = s.swarms
-      .map((swarm) => ({ swarm, from: hearFrom(s, swarm) }))
+      .map((swarm) => ({ swarm, from: hearFrom(s, swarm, true) }))
       .filter(({ from }) => closeness(from, carry) > 0);
     if (!heard) this.twitters = undefined;
     else if (now >= (this.twitters ??= now + within(TWITTER.gap) / 2)) {

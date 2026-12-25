@@ -302,6 +302,8 @@ export function dialogueEligible(
   if ((q.clouds || q.mountainRain) && c.clouds && c.rain > WEATHER.easing) return false;
   // Inside a cloud there is neither sun nor heat.
   if (c.clouds === 'inside' && (q.weather === 'daylight' || q.weather === 'heat')) return false;
+  // Behind the mountain the sun is not up yet.
+  if (c.clouds === 'shaded' && q.weather === 'sunrise') return false;
   if (!timely(q, c)) return false;
   if (q.anchor && !c.anchors?.includes(q.anchor)) return false;
   if (q.audience === 'adults' && c.figures.some((f) => f === 'child')) return false;

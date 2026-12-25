@@ -7,10 +7,10 @@
  */
 import { utilitySeed } from '@atlas/shared';
 import { drawingGlsl, letters } from '../drawings';
+import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { BAND, placeGlsl } from './streets';
 
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 const vec = (color: readonly number[]) => `vec3(${color.map(float).join()})`;
 
 /** How it looks. */

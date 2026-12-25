@@ -720,6 +720,16 @@ it('sees the clouds on the mountain from near and far, while there are any in vi
   }
 });
 
+it("sees the mountain's shadow, and the fog down its valleys, from near and far", () => {
+  for (const zoom of [15, 19]) {
+    expect(seen(frame('park', { mountainShade: true }, [], zoom))).toContain('mountain-shade');
+    expect(seen(frame('park', { valleyFog: true }, [], zoom))).toContain('valley-fog');
+    const none = seen(frame('park', { mountainShade: false, valleyFog: false }, [], zoom));
+    expect(none).not.toContain('mountain-shade');
+    expect(none).not.toContain('valley-fog');
+  }
+});
+
 it('sees moods, and a shell only while some of it is over the canvas', () => {
   const shells = (...of: number[]) => ({ shells: Float32Array.from(of), width: 800, height: 600 });
   expect(seen(frame('road_mid', { moods: true }))).toEqual(['moods']);
@@ -744,6 +754,7 @@ it.each([
   ['traffic', { agents: [agent(30, 30, 'vehicle', { vehicle: 'car' })] }],
   ['moods', { moods: true }],
   ['mountain-clouds', { mountainClouds: true }],
+  ['mountain-shade', { mountainShade: true }],
   ['lamps', { fixtures: [{ kind: 'streetlight', base: at(30, 30), tip: at(30, 30) }] }, 'at once'],
 ] as unknown as [Seen, Partial<LookFrame>, string?][])(
   'lets %s go in their time',

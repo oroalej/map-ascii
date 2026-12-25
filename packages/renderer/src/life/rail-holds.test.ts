@@ -5,6 +5,7 @@ import { LifeBuilder, LifeLine, type LifeGeometry } from './geometry';
 import { RAIL_CROSSING } from './rail-crossings';
 import { LifeWorld, TileLife, trainLength, type Mover } from './simulate';
 import { worldTiles } from './testing/scenarios';
+import { TrainHorns } from './train-horns';
 import { crossingStates } from './train-motion';
 
 const tile = { z: 16, x: 55192, y: 30266 };
@@ -115,6 +116,36 @@ describe('closing a crossing for a train', () => {
     expect(state(life)).toMatchObject({ closed: true, firm: false });
     place(life, train(away(RAIL_CROSSING.firmSeconds - 1)));
     expect(state(life)).toMatchObject({ closed: true, firm: true });
+  });
+
+  it('has the train blow its horn once before each, and again for the next train', () => {
+    const { life } = setup();
+    const m = train(away(RAIL_CROSSING.hornSeconds + 2));
+    place(life, m);
+    expect(crossingStates([life])).toEqual([]);
+    place(life, train(away(RAIL_CROSSING.hornSeconds - 1)));
+    expect(crossingStates([life])).toHaveLength(1);
+    expect(crossingStates([life])).toHaveLength(0);
+    place(life);
+    crossingStates([life]);
+    const next = train(away(RAIL_CROSSING.hornSeconds - 1));
+    place(life, next);
+    const blows = crossingStates([life]);
+    expect(blows).toHaveLength(1);
+    // So does one that comes the other way before it has opened.
+    const other = train(away(RAIL_CROSSING.hornSeconds - 1));
+    place(life, train(CROSS_X - 5 * pm, -1), other);
+    expect(crossingStates([life]).map(({ m }) => m)).toEqual([other]);
+    expect(state(life)).toMatchObject({ closed: true, firm: true });
+    // Two crossings side by side have one blast, and it is told for a moment.
+    const horns = new TrainHorns();
+    horns.step(blows, 10);
+    horns.step(blows, 11);
+    expect(horns.recent).toHaveLength(1);
+    horns.step([], 13);
+    expect(horns.recent).toBeUndefined();
+    horns.step(blows, 10 + RAIL_CROSSING.hornGap);
+    expect(horns.recent![0]!.id).toBe(2);
   });
 
   it('closes from either direction', () => {

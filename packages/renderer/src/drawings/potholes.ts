@@ -7,6 +7,7 @@ import { flungTo } from '../life/flung';
 import { sample } from '../life/random';
 import { DROPS, eachOfRing, RINGS } from '../life/rings';
 import type { WorksThing } from '../life/street-works';
+import { between } from '../math';
 import { framed, Role, type Stamp } from './stamps';
 
 export const POTHOLE = {
@@ -170,7 +171,6 @@ export type Fleck = readonly [
   /** Whether it is up in the air, over whoever stands there. */
   up?: boolean,
 ];
-const mix = ([from, to]: readonly [number, number], at: number) => from + (to - from) * at;
 /** Lines by which way they go on the screen, an eighth of a turn each, clockwise from the right. */
 const DASHES = '-\\|/';
 
@@ -202,15 +202,16 @@ export function splashAt(
   const hard = Math.min(1, Math.max(0, (speed - 4) / 6));
   if (reach <= 0) return dust(age, own, hard, edge);
   const { drops, room, leans, far, outer, inner, flies, after, colors } = SPLASH;
-  const each = Math.min(Math.round(mix(drops, hard)), Math.ceil((room * reach) / wide));
+  const each = Math.min(Math.round(between(drops, hard)), Math.ceil((room * reach) / wide));
   for (const side of [-1, 1])
     for (let i = 0; i < each; i++) {
       const n = i * 2 + +(side > 0);
-      const lean = mix(leans, ((i + 0.15 + 0.7 * own(n, 21)) / each) ** 1.25);
+      const lean = between(leans, ((i + 0.15 + 0.7 * own(n, 21)) / each) ** 1.25);
       // Every other one goes far, and is the edge of the fan; the rest fill it.
       const share =
-        Math.max(0.35, 1 - 0.65 * Math.abs(lean - far)) * mix(i & 1 ? inner : outer, own(n, 22));
-      const air = mix(flies, share);
+        Math.max(0.35, 1 - 0.65 * Math.abs(lean - far)) *
+        between(i & 1 ? inner : outer, own(n, 22));
+      const air = between(flies, share);
       const at = (age - after * own(n, 23)) / air;
       if (at < 0) continue;
       // From the rim, or from beside the vehicle that is over it by then.
@@ -248,8 +249,8 @@ function dust(
     const side = i & 1 ? 1 : -1;
     const [air, stays] = [0.18 + 0.12 * own(i, 31), 0.35 + 0.25 * own(i, 32)];
     if (age >= air + stays) continue;
-    const reach = mix(jumps, own(i, 33)) * (0.6 + 0.4 * hard);
-    const lean = mix([-0.6, 0.8], own(i, 34)),
+    const reach = between(jumps, own(i, 33)) * (0.6 + 0.4 * hard);
+    const lean = between([-0.6, 0.8], own(i, 34)),
       flown = edge(lean) + reach * (1 - (1 - Math.min(1, age / air)) ** 1.6);
     const fades = Math.max(0, (age - air) / stays);
     out.push([

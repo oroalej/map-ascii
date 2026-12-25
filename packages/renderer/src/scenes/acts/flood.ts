@@ -3,6 +3,7 @@
  * then goes the river's way between the houses. Roofs and the crowns of trees stay out of it.
  */
 import type { HistoryPosition, SceneActOf } from '@atlas/shared';
+import { mod } from '../../math';
 import type { Act } from '../act';
 import { strip } from '../crafts';
 import { homeOf } from '../gusts';
@@ -347,8 +348,8 @@ function flotsam(
     const gone = time * CURRENT * (0.8 + 0.4 * stage.dice(own, 65));
     const bob = Math.sin(time * 0.8 + own);
     const x =
-      wrap(homeX + stage.dice(own, 66) * across + flowX * gone - flowY * bob, across) - BEYOND;
-    const y = wrap(homeY + stage.dice(own, 67) * down + flowY * gone + flowX * bob, down) - BEYOND;
+      mod(homeX + stage.dice(own, 66) * across + flowX * gone - flowY * bob, across) - BEYOND;
+    const y = mod(homeY + stage.dice(own, 67) * down + flowY * gone + flowX * bob, down) - BEYOND;
     const [col, row] = [Math.floor(x / stage.wide), Math.floor(y / stage.tall)];
     if (col < 0 || row < 0 || col >= stage.cols || row >= stage.rows) continue;
     if (free(col, row, 2) < FRINGE) continue;
@@ -363,4 +364,3 @@ function flotsam(
     strip(stage, [x, y], turn, long, glyphs, ink, WET);
   }
 }
-const wrap = (at: number, size: number) => ((at % size) + size) % size;
