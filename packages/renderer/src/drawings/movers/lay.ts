@@ -145,7 +145,7 @@ function lay(pen: Pen, agent: VisibleAgent) {
   // One with its beacon on only stands there: its crew is at work, and its lamps are its own.
   if (agent.works || agent.branch || (agent.parked && !agent.beacon)) pen.flags |= Flag.still;
   pen.body = false;
-  if (agent.aboard) pen.base = DECK;
+  pen.base = (agent.up ?? 0) + (agent.aboard ? DECK : 0);
   if (pen.stand && (kind === 'boat' || agent.aboard)) floats(pen, agent);
   // A stall stays where it is as well, with its vendor, and so does an animal in its mud.
   const stuck = agent.bathes !== undefined && kind !== 'boat';

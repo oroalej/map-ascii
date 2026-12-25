@@ -29,21 +29,24 @@ type Instance = { col: number; row: number; cols: number; rows: number; flags: n
 let drawn: Instance[] = [];
 /** How many drawings were put on the sheet. */
 let put = 0;
-const gl = new Proxy({} as Record<string, unknown>, {
-  get: (known, name) =>
-    (known[String(name)] ??= /^[A-Z]/.test(String(name))
-      ? 1
-      : name === 'bufferSubData'
-        ? (_: number, __: number, data: Float32Array) => {
-            drawn = Array.from({ length: data.length / STRIDE }, (_, i) => {
-              const at = data.subarray(i * STRIDE);
-              return { col: at[0]!, row: at[1]!, cols: at[4]!, rows: at[5]!, flags: at[9]!, behind: at[12]! }; // prettier-ignore
-            });
-          }
-        : name === 'texSubImage2D'
-          ? () => put++
-          : () => ({})),
-}) as unknown as GL;
+const gl = new Proxy(
+  {},
+  {
+    get: (known, name) =>
+      (known[String(name)] ??= /^[A-Z]/.test(String(name))
+        ? 1
+        : name === 'bufferSubData'
+          ? (_: number, __: number, data: Float32Array) => {
+              drawn = Array.from({ length: data.length / STRIDE }, (_, i) => {
+                const at = data.subarray(i * STRIDE);
+                return { col: at[0]!, row: at[1]!, cols: at[4]!, rows: at[5]!, flags: at[9]!, behind: at[12]! }; // prettier-ignore
+              });
+            }
+          : name === 'texSubImage2D'
+            ? () => put++
+            : () => ({})),
+  },
+) as unknown as GL;
 
 const camera = { lat: 13.62, lng: 123.19, zoom: 20.5 };
 const px = 1 / metersPerCssPx(camera);
@@ -221,5 +224,11 @@ describe('whoever moves, while the map leans', () => {
       return drawn.at(-1)!;
     };
     expect(marks([boat])).toEqual(marks([]));
+  });
+
+  it('stands somebody on a floor as high up as they say, and on the ground without a tilt', () => {
+    const [low, high] = [0, 9].map((up) => (tilt: number) => draw([agent(12, 0, { inspectionId: 8, up })], tilt).all[0]!); // prettier-ignore
+    expect(high!(0)).toEqual(low!(0));
+    expect(high!(30).col).toBeGreaterThan(low!(30).col + 5);
   });
 });

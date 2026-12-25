@@ -102,7 +102,7 @@ export function standUp(
     // Even where it is seen from straight above it is in front of what is lower.
     const key = `${lean[0]},${lean[1]},${Math.round(from * 10)},${Math.round(to * 10)},${form.key}`;
     let all = known.get(flat);
-    if (!all) known.set(flat, (all = new Map()));
+    if (!all) known.set(flat, (all = new Map<string, RaisedSlot>()));
     let slot = all.get(key);
     const owner = owners[one]!;
     const mover = owner * PARTS + one - (firsts.get(owner) ?? one);
