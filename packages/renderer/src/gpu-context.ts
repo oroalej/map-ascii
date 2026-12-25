@@ -30,7 +30,7 @@ import { cellFragment, cellVertex } from './shaders/cell';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { labelVertex, labelFragment } from './shaders/labels';
 import { labelCharacters, mapGlyphs, type Theme } from './theme';
-import { buildLifeGlyphs, type LifeGlyphs } from './life/draw';
+import type { LifeGlyphs } from './life/draw';
 import { waterGlyphs } from './life/water';
 import type { RoadTarget } from './roads';
 import type { AsciiTarget } from './ascii';
@@ -525,7 +525,8 @@ export type MapGlyphs = {
   atlasTex: WebGLTexture;
   tables: GlyphTables;
   tableTex: WebGLTexture;
-  lifeGlyphs: LifeGlyphs;
+  /** Made with the first of whoever moves (passes.ts `lifePass`). */
+  lifeGlyphs?: LifeGlyphs;
   /** The water effects' glyph indices (life/water.ts `waterGlyphs`). */
   waterGlyphs: number[];
 };
@@ -555,7 +556,6 @@ export function createMapGlyphs(
     atlasTex,
     tables,
     tableTex,
-    lifeGlyphs: buildLifeGlyphs(atlas.index),
     waterGlyphs: waterGlyphs.map((g) => atlas.index(g)),
   };
 }
