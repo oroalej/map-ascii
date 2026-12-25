@@ -305,6 +305,8 @@ export type LifeGeometry = {
   vendorRestrictedLineIds?: number[];
   /** Which of its lines are dirt roads (the pack's `streets.unpaved`), by `lineIds`. */
   dirtLineIds?: number[];
+  /** And which are streets of concrete (`streets.concrete`). */
+  concreteLineIds?: number[];
   /** Original population line per routing piece; splitting must not reshuffle spawn streams. */
   spawnGroups?: Uint32Array;
   /** Routing-only joins never contribute residents or consume population random streams. */
@@ -644,6 +646,10 @@ export class LifeBuilder {
   private dirtLineIds = new Set<number>();
   dirtRoad(id: number) {
     this.dirtLineIds.add(id >>> 0);
+  }
+  private concreteLineIds = new Set<number>();
+  concreteStreet(id: number) {
+    this.concreteLineIds.add(id >>> 0);
   }
   restrictVendors(id: number) {
     (this.vendorRestrictedLineIds ??= new Set()).add(id >>> 0);
@@ -1123,6 +1129,7 @@ export class LifeBuilder {
       ...(this.fields.length && { fields: this.fields.finish() }),
       ...(this.lawns.length && { lawns: this.lawns.finish() }),
       ...(this.dirtLineIds.size && { dirtLineIds: [...this.dirtLineIds] }),
+      ...(this.concreteLineIds.size && { concreteLineIds: [...this.concreteLineIds] }),
       ...(this.drying && { drying: this.drying }),
       ...(this.humps && { humps: this.humps }),
       ...(this.roadTrees && { roadTrees: this.roadTrees }),

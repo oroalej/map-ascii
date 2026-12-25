@@ -4,7 +4,7 @@ import {
   runtimeDialogueCatalog,
   runtimeCityLife,
   runtimeClimate,
-  runtimeUnpaved,
+  runtimeWays,
   runtimeFacades,
   runtimeBillboards,
   runtimeScreens,
@@ -56,7 +56,8 @@ export default async function CityPage({ params }: Props) {
           billboards: city.billboards && runtimeBillboards(city.billboards),
         })}
         utilitiesDerived={city.streets?.utilities?.derive === true}
-        unpaved={city.streets?.unpaved && runtimeUnpaved(city.streets.unpaved)}
+        unpaved={city.streets?.unpaved && runtimeWays(city.streets.unpaved)}
+        concrete={city.streets?.concrete && runtimeWays(city.streets.concrete)}
         quarters={!!city.quarters}
         humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}

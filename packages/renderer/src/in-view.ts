@@ -67,7 +67,7 @@ import {
 import { BUSHES, BUSHY, crownOver, lattice, OPEN } from './trees';
 
 /** What only an accident brings (life/crash.ts): what it did and left behind, the police on foot, and the tow truck. */
-export type AtCrash = 'accident' | 'officer' | 'towtruck';
+export type AtCrash = 'accident' | 'officer' | 'towtruck' | 'checkpoint';
 /**
  * What the legend asks after: whoever moves, by group, the season's own of them, and the rest.
  * What is sold on foot (`cup`) counts while someone has it in their hand.
@@ -128,6 +128,7 @@ export type Seen =
   | 'sidewalks'
   | 'verges'
   | 'dirt-roads'
+  | 'concrete-streets'
   | 'bridges'
   | 'driveways'
   | 'lots'
@@ -272,9 +273,10 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
   return [2 * west - lng, 2 * south - lat, east + lng - west, north + lat - south];
 }
 
-/** What of an accident an agent is. */
+/** What of an accident or a checkpoint of the police an agent is. */
 function atCrash({ people, tow, vehicle, works, wreck }: VisibleAgent): AtCrash[] {
   if (people?.[0]?.kind === 'officer') return ['officer'];
+  if (works?.kind === 'barrier' || works?.kind === 'floodlight') return ['checkpoint'];
   const left = works?.kind === 'skid' || works?.kind === 'shards';
   const hit: AtCrash[] = wreck || left || tow?.load ? ['accident'] : [];
   return vehicle === 'towtruck' ? [...hit, 'towtruck'] : hit;
@@ -338,6 +340,7 @@ const MARKS: Readonly<Record<number, readonly [Seen, number, typeof awning]>> = 
   [TileMark.drive]: ['driveways', FITS.standing, lies(Ground.earth)],
   [TileMark.lot]: ['lots', FITS.standing, lies(Ground.earth, Ground.grass, Ground.spot)],
   [TileMark.dirt]: ['dirt-roads', Infinity, lies(Ground.street, Ground.walk)],
+  [TileMark.concrete]: ['concrete-streets', Infinity, lies(Ground.street)],
 };
 /** How many cells apart a mark is looked for along its line. */
 const STRIDE = 2;
@@ -802,13 +805,18 @@ export function lookAround(frame: LookFrame): InView {
   for (const name of frame.festive ?? []) seen.add(name);
   if (frame.crowd?.some(({ agent }) => onGround(agent))) seen.add('people');
   if (frame.carried) for (const name of namesOf(frame.carried, meters)) seen.add(name);
-  const crash = agents
-    .filter((agent) => atCrash(agent).length)
-    .map(({ lng, lat }) => spread([lng, lat, lng, lat], AROUND));
+  const there = agents.flatMap((agent) => {
+    const [name] = atCrash(agent),
+      { lng, lat } = agent;
+    return name ? [{ name, box: spread([lng, lat, lng, lat], AROUND) }] : [];
+  });
   for (const agent of agents) {
     let names = namesOf(agent, meters);
-    if (names[0] === 'works' && crash.some((there) => within(there, [agent.lng, agent.lat])))
-      names = ['accident'];
+    if (names[0] === 'works' && there.length) {
+      const by = there.filter(({ box }) => within(box, [agent.lng, agent.lat]));
+      if (by.length)
+        names = [by.some(({ name }) => name === 'checkpoint') ? 'checkpoint' : 'accident'];
+    }
     if (names.every((name) => seen.has(name)) || (isPut(agent) && meters > TINY.parked)) continue;
     if (meters > TINY.foot && isKite(agent)) continue;
     const hidden = agent.kind === 'boat' || agent.aboard ? ashore : covered;
@@ -887,7 +895,7 @@ const PASSING: readonly Seen[] = [
   'clouds', 'mountain-clouds', 'mountain-shade', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'treads', 'fluff', 'roost', 'swallows', 'termites',
-  'accident', 'officer', 'towtruck', 'firefighters',
+  'accident', 'officer', 'towtruck', 'checkpoint', 'firefighters',
   ...FESTIVE.map(([name]) => name),
 ]; // prettier-ignore
 

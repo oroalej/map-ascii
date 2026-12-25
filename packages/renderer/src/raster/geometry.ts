@@ -1238,6 +1238,8 @@ export function buildTileGeometry(
   overgrowth = false,
   /** What it plants that no map has, besides the bamboo. */
   planting: Planting = {},
+  /** The streets of concrete (`streets.concrete`), if the city's pack has any. */
+  concrete?: ReadonlySet<string>,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1855,7 +1857,8 @@ export function buildTileGeometry(
           for (const points of road?.rounded ?? rings)
             crossings.push({ points, half: kind === DeckKind.rail ? DECK.rail : half, kind, tag });
         }
-        const dirt = unpaved?.has(featureId) === true;
+        const dirt = unpaved?.has(featureId) === true,
+          slabs = concrete?.has(featureId) === true;
         if (
           carriageway &&
           finest &&
@@ -1874,6 +1877,7 @@ export function buildTileGeometry(
               // Nobody knows how old the asphalt of an earlier year was, and a dirt road has none.
               ...(!feature.properties.past && !dirt && { id: hashString(featureId) }),
               ...(dirt && { dirt }),
+              ...(slabs && { concrete: slabs }),
             });
         if (dirt && !isRegion) {
           const wide = width || TRACK_M;
@@ -1988,6 +1992,7 @@ export function buildTileGeometry(
         if (lifeLine !== undefined) {
           if (vendorRestricted) life.restrictVendors(hashString(featureId));
           if (dirt) life.dirtRoad(hashString(featureId));
+          if (slabs) life.concreteStreet(hashString(featureId));
           const oneway =
             feature.properties.oneway === -1 ? -1 : feature.properties.oneway === 1 ? 1 : 0;
           for (const line of road?.lines ?? rings)
@@ -2639,6 +2644,7 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
       out.push(
         roads.records.buffer as ArrayBuffer,
         ...(roads.keys ? [roads.keys.buffer as ArrayBuffer] : []),
+        ...(roads.concrete ? [roads.concrete.buffer as ArrayBuffer] : []),
         ...(roads.bridges ? [roads.bridges.buffer as ArrayBuffer] : []),
         ...(roads.drives ? [roads.drives.buffer as ArrayBuffer] : []),
         ...(roads.lots ? [roads.lots.buffer as ArrayBuffer] : []),

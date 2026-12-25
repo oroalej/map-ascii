@@ -16,6 +16,8 @@ export const PAVEMENT = {
   /** After how many days it is gray, and from which share of its time on it cracks. */
   fades: 200,
   cracks: 0.5,
+  /** How long a street of concrete does. */
+  slabs: [7000, 11000],
 } as const;
 
 /** A street's id (`LifeGeometry.lineIds`) with whether it is a main one: what its age is told from. */
@@ -47,9 +49,30 @@ export function wearOn({ lasts, laid }: Paving, day: number | undefined): number
 }
 
 /**
+ * How worn the slabs of a street of concrete are on a day, 0-1: pale when they are new, and then
+ * darker and stained little by little until, late, they crack. Nobody lays them anew all at once
+ * (life/concreting.ts), so they never leap back in the time that a visitor can see.
+ */
+export function slabWear(key: number, day: number | undefined): number {
+  if (day === undefined) return GRAY;
+  const [least, most] = PAVEMENT.slabs;
+  const lasts = least + (most - least) * sample(key, 2, 71);
+  const share = sample(key, 3, 71) + (day % lasts) / lasts;
+  return share - Math.floor(share);
+}
+
+/** What one record tells the strips in a byte: how worn it is, and past `STUFF_FROM` that of concrete. */
+export const STUFF_FROM = 128;
+export const wearByte = (wear: number, concrete: boolean) =>
+  Math.round(wear * (STUFF_FROM - 1)) + (concrete ? STUFF_FROM : 0);
+
+/**
  * What the crews' streets look like: those they work on, by id, which are gray but for where they have
  * been or are due; and those places, `PATCH_STRIDE` numbers each.
  */
 export type CrewAsphalt = { streets: readonly number[]; patches: Float64Array };
-/** From lng, lat to lng, lat along the middle of its lane; how wide it is, m; how worn, 0-1. */
-export const PATCH_STRIDE = 6;
+/**
+ * From lng, lat to lng, lat along the middle of its lane; how wide it is, m; how worn, 0-1; and 1 if
+ * it is of concrete.
+ */
+export const PATCH_STRIDE = 7;
