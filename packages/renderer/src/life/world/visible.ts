@@ -331,7 +331,7 @@ export function visible(
               ? visibleTurnSignal(
                   m.routing,
                   inspection?.clock(m, world.clock) ?? world.clock,
-                  m.laneSignal,
+                  m.laneSignal ?? life.zipper.signals.get(m),
                 )
               : undefined,
           flap: 0,

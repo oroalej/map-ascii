@@ -11,6 +11,7 @@
 import { cellHash } from '../glyphs/select';
 import { BANK_STRIDE, FLOOD_REACH, RiverPart } from '../life/river-level';
 import { classId } from '../classes';
+import { clamp } from '../math';
 import type { GeometryArrays, TileAddress } from './geometry';
 import { EXTENT, insidePolygon, MERCATOR_METERS, signedArea, type TilePoint } from './tile-space';
 
@@ -43,7 +44,6 @@ export const BANKS = {
 export type Bank = { id: number; samples: number[] };
 export type River = { id: number; polygon: readonly (readonly TilePoint[])[] };
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const smooth = (v: number, lo: number, hi: number) => {
   const t = clamp((v - lo) / (hi - lo), 0, 1);
   return t * t * (3 - 2 * t);

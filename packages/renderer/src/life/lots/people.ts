@@ -1,4 +1,5 @@
 import type { EmojiMood, ParkingAttendant } from '@atlas/shared';
+import { dist } from '../../math';
 import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { inHours, LIFE_ZOOM, UMBRELLA_MOTION, umbrellaShare, underUmbrella } from '../config';
 import type { Pose } from '../curves';
@@ -127,7 +128,6 @@ type Site = {
 const NOWHERE: Partial<Site> = {};
 type View = { zoom: number | undefined; bounds: LngLatBounds | undefined };
 
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const seatsOf = (vehicle: CraftType) =>
   vehicle === 'bicycle' ? 1 : vehicle === 'motorcycle' ? 2 : 3;
 
@@ -461,7 +461,7 @@ export class LotPeople {
       if (length > far) continue;
       longest = Math.max(longest, length);
       const [from, to] = [path[0]!, path[1]!];
-      const reach = distance(from, to) || 1;
+      const reach = dist(from, to) || 1;
       const walk = new Stroll(from, (to.x - from.x) / reach, (to.y - from.y) / reach);
       walk.goes(path);
       const looks = (tag: number) => sample(seed, i, tag);
@@ -650,7 +650,7 @@ function wayOut({ geo, perMeter }: TileLife, lot: Lot, ground: LotGround): Point
       const share = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1);
       const t = Math.max(0, Math.min(1, share));
       const p = { x: ax + dx * t, y: ay + dy * t };
-      const far = distance(p, lot.middle);
+      const far = dist(p, lot.middle);
       if (far >= least) continue;
       const at = { x: p.x / perMeter, y: p.y / perMeter };
       if (ground.at(at) !== Ground.open) continue;

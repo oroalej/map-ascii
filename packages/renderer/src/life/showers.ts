@@ -4,6 +4,7 @@
  * remembered or drawn at random, so every browser has the same weather at the same moment.
  */
 import { RAIN_KINDS, utilitySeed, type RainKind, type ShowersConfig } from '@atlas/shared';
+import { between } from '../math';
 import { hashed, ramp } from './sky';
 
 export const SHOWERS = {
@@ -105,8 +106,6 @@ const anyKind: KindAt = (_, roll) => rainKindOf(undefined, 1, roll);
 /** When a shower's first drop falls and when its last one does, in seconds of the real clock. */
 export type Downpour = { from: number; to: number; kind: RainKind; rain: number };
 
-const within = ([from, to]: readonly [number, number], part: number) => from + (to - from) * part;
-
 /** The shower of slot `k`, if it has one, and how hard it rains. */
 function slotShower(
   k: number,
@@ -119,13 +118,13 @@ function slotShower(
   const start = new Date(k * slot * 1000);
   if (draw('comes') >= chanceAt(start)) return undefined;
   const kind = kindAt(start, draw('kind'));
-  const length = within(RAINS[kind].lasts, draw('length'));
+  const length = between(RAINS[kind].lasts, draw('length'));
   const from = k * slot + gather + (slot - gather - length - clear) * draw('start');
   return {
     from,
     to: from + length,
     kind,
-    rain: within(RAINS[kind].rain, draw('strength')),
+    rain: between(RAINS[kind].rain, draw('strength')),
   };
 }
 
@@ -165,7 +164,7 @@ function litBy({ kind, rain }: Pick<Downpour, 'kind' | 'rain'>, sunny: boolean) 
   const [from, to] = RAINS.sunshower.rain;
   return {
     kind: 'drizzle',
-    rain: within(RAINS.drizzle.rain, (rain - from) / (to - from)),
+    rain: between(RAINS.drizzle.rain, (rain - from) / (to - from)),
   } as const;
 }
 
@@ -173,7 +172,7 @@ function litBy({ kind, rain }: Pick<Downpour, 'kind' | 'rain'>, sunny: boolean) 
 export function skyUnder(shower: Shower | undefined, cover: number): number {
   if (shower?.kind !== 'sunshower') return cover;
   const { clouds } = RAINS.sunshower;
-  return within([cover, Math.min(cover, clouds)], shower.clouds / clouds);
+  return between([cover, Math.min(cover, clouds)], shower.clouds / clouds);
 }
 
 /** The rain the visitor chose, which has neither begun nor will end: as hard as its kind gets. */

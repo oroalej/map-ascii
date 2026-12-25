@@ -13,13 +13,12 @@ import type { Programs } from './gpu-context';
 import type { FrameLighting, Grid, View } from './passes';
 import { metersPerCssPx } from './grid';
 import { ARC_LIGHT, BEACON_LIGHT, FIRE_LIGHT } from './power/mark';
+import { float } from './shaders/float';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { lampGlsl } from './shaders/glyph';
 import { cellHashGlsl } from './shaders/hash';
 import { optionalProgram } from './optional-programs';
 import type { ProgramInfo } from './program-info';
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 export const BLOOM = {
   /** The halo's reach on the ground, m. */

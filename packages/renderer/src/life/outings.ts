@@ -3,6 +3,7 @@
  * garbage truck, or some of a crew who get down from it. They walk from place to place, stay at each
  * for as long as it takes, and go back to where they came from.
  */
+import { dist } from '../math';
 import { PEOPLE } from './config';
 import type { Hose } from './fire-call';
 import { FreeGround } from './free-ground';
@@ -239,7 +240,6 @@ type Trip = {
   startled?: { left: number; leaves: boolean };
 };
 
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 /** How fast they are `pulls` pulls on, of their pace: hardly at all in between. */
 const tug = (pulls: number) => 0.2 + 1.6 * Math.sin(Math.PI * pulls) ** 2;
 const hits = ({ x, y }: Point, body: Body) => {

@@ -104,3 +104,30 @@ export function laneMiddle(life: TileLife, vehicle: CraftType, line: number, lan
   const { width, curb } = VEHICLES[vehicle];
   return laneOffset(life.roadWidth(line), width, lane, curb, life.geo.oneway?.[line] ?? 0);
 }
+
+/** Whether a street that one can go on into at the end of a line has fewer lanes than that line. */
+export function lanesEnd(life: TileLife, line: number, dir: 1 | -1): boolean {
+  const code = line * 2 + (dir === 1 ? 1 : 0);
+  let ends = life.laneEnds.get(code);
+  if (ends === undefined) {
+    const { count } = life.directionalLanes(line);
+    ends =
+      count > 1 &&
+      life
+        .exitOptions(
+          { kind: 'vehicle', line, dir },
+          dir === 1 ? lastVertex(life, line) : life.first(line),
+        )
+        .some((exit) => life.directionalLanes(exit >> 1).count < count);
+    life.laneEnds.set(code, ends);
+  }
+  return ends;
+}
+
+/** Which lane of `line` a vehicle comes out in, and how far to the right of its own that lies, m. */
+export function laneInto(life: TileLife, m: Mover, line: number): { lane: number; shift: number } {
+  return {
+    lane: laneIndex(laneOf(life, m, line), life.directionalLanes(line).count),
+    shift: mergeLane(life, m, line) - mergeLane(life, m),
+  };
+}

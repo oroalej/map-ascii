@@ -484,10 +484,10 @@ export class ServiceVehicles {
       return false;
     const { life, mover: m } = job;
     const view = this.world.view();
-    if (!view || m.junctionRoute || life.junctionTable?.granted(m)) return false;
-    const { routing, next } = m;
+    if (!view || m.junctionRoute?.key || life.junctionTable?.granted(m)) return false;
+    const { routing, next, junctionRoute } = m;
     if (routing) m.routing = { seed: routing.seed, turns: routing.turns };
-    m.next = undefined;
+    m.next = m.junctionRoute = undefined;
     const what = job.order.next(job),
       way =
         typeof what === 'object'
@@ -495,7 +495,7 @@ export class ServiceVehicles {
           : this.wayOut(job, view);
     const good = !!way && way.cost < most;
     if (good) this.settle(job);
-    else [m.routing, m.next] = [routing, next];
+    else [m.routing, m.next, m.junctionRoute] = [routing, next, junctionRoute];
     return good;
   }
   /** Has one that can't get on at a corner go another way from there, if there is one: whether it does. */

@@ -118,6 +118,7 @@ export function* spawnParked(life: TileLife, rng: () => number): Generator<void,
     if (!chosen) continue;
     life.parkingLines.add(line);
     life.laneLayouts.length = 0;
+    life.laneEnds.clear();
     const length = life.along[lastVertex(life, line)]!;
     for (const side of [1, -1]) {
       for (let at = 0; ;) {
@@ -167,6 +168,7 @@ export function* spawnParked(life: TileLife, rng: () => number): Generator<void,
   life.parked.length = kept;
   for (const line of life.parkingLines) if (!eligible(line)) life.parkingLines.delete(line);
   life.laneLayouts.length = 0;
+  life.laneEnds.clear();
   yield* classifyParked(life, curbSources);
 }
 

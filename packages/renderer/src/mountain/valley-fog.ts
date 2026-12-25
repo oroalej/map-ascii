@@ -6,8 +6,9 @@
  * morning it goes where the sun gets to it, so last in the mountain's shadow.
  */
 import { VALLEY_STEP, type Relief } from '@atlas/shared';
-import { ramp, type Meters } from '../life/sky';
+import type { Meters } from '../life/sky';
 import type { LngLatBounds } from '../life/procession';
+import { smoothstep } from '../math';
 import { placeOf, spanOf } from './ground';
 
 const DAY = 24 * 60;
@@ -45,19 +46,18 @@ export type ValleyFlow = {
 };
 export const NO_FLOW: ValleyFlow = { amount: 0, front: 0, pool: 0, burnt: 0 };
 
-const ease = (t: number) => t * t * (3 - 2 * t);
 /** `foggy` is how foggy the night is, 0–1 (sky.ts `morningMist` at its most), `minutes` past midnight. */
 export function valleyFlow(minutes: number, altitude: number, foggy: number): ValleyFlow {
   const since = (minutes - FLOW.starts + DAY) % DAY;
   const morning = minutes < DAY / 2;
   if (foggy < FLOW.least || since > FLOW.lasts || (!morning && altitude > -3)) return NO_FLOW;
-  const left = 1 - ease(ramp(altitude, ...FLOW.gone));
+  const left = 1 - smoothstep(...FLOW.gone, altitude);
   if (left <= 0) return NO_FLOW;
   return {
-    amount: foggy * left * ease(ramp(since, 0, FLOW.thickens)),
+    amount: foggy * left * smoothstep(0, FLOW.thickens, since),
     front: FLOW.front * 60 * since,
-    pool: morning ? foggy * FLOW.pool * ease(ramp(minutes, ...FLOW.gathers)) * left : 0,
-    burnt: ease(ramp(altitude, ...FLOW.burns)),
+    pool: morning ? foggy * FLOW.pool * smoothstep(...FLOW.gathers, minutes) * left : 0,
+    burnt: smoothstep(...FLOW.burns, altitude),
   };
 }
 

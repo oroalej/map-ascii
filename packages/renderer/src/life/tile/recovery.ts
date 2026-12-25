@@ -69,7 +69,7 @@ function offJunctions(life: TileLife, bodies: readonly Body[], before: readonly 
 }
 
 /** Turns a vehicle round where it is, and has it forget where it was going. */
-function turnRound(life: TileLife, m: Mover) {
+export function turnRound(life: TileLife, m: Mover) {
   life.turnBack(m);
   m.curveLengthM = undefined;
   m.curveCorner = undefined;
@@ -143,16 +143,21 @@ export function recoverVehicle(
     life.recoveryProgress.has(m)
   )
     return false;
-  if (life.junctionFootprint(m)) return false;
+  // At the line it is at the junction's edge: it backs up from there before it turns.
+  const leaves =
+    life.recoveryApproaches.get(m)?.leaves ??
+    (life.oncoming.turnsBack(m) &&
+      ![...(life.junctionTable?.holds(m) ?? [])].some(({ inside }) => inside));
+  if (!leaves && life.junctionFootprint(m)) return false;
   if (life.narrows?.keeps(m) && !life.detours?.turnsBack(m)) return false;
   const before = { ...m };
-  const sourceOwned = (previous = m) => {
+  const sourceOwned = (previous = m, leaving = false) => {
     const bodies = life.groundBodies(m);
     return (
       inTile(m) &&
       (!owns || owns(m)) &&
       bodyCentresOwned(life, m, owns, bodies) &&
-      offJunctions(life, bodies, life.groundBodies(previous))
+      (leaving || offJunctions(life, bodies, life.groundBodies(previous)))
     );
   };
   let candidate = life.recoveryApproaches.get(m);
@@ -175,7 +180,7 @@ export function recoverVehicle(
         m.d -= retreat * life.perMeter;
         m.roadShift = shift;
         life.advance(m, 0, false);
-        if (!sourceOwned(before) || !guard(m, before, false)) continue;
+        if (!sourceOwned(leaves ? m : before) || !guard(m, before, false)) continue;
         const approach = { ...m };
         turnRound(life, m);
         if (!sourceOwned(approach) || !guard(m, approach, false)) continue;
@@ -192,6 +197,7 @@ export function recoverVehicle(
           dir: before.dir,
           d: approach.d,
           shift,
+          leaves,
         };
         break;
       }
@@ -212,6 +218,8 @@ export function recoverVehicle(
       life.recoveryApproaches.delete(m);
       if (life.recoveryLeaders.get(candidate.line) === m)
         life.recoveryLeaders.delete(candidate.line);
+      // The road ahead may be free by now, so it tries that for as long.
+      life.recoverySearchRetry.set(m, RECOVERY.vehicleApproachSeconds);
     }
     restoreMover(m, before);
     return false;
@@ -225,7 +233,7 @@ export function recoverVehicle(
   m.d += dx * life.perMeter * share;
   m.roadShift = (m.roadShift ?? 0) + dy * share;
   life.advance(m, 0, false);
-  if (!sourceOwned(before) || !guard(m, before, false)) {
+  if (!sourceOwned(before, leaves) || !guard(m, before, false)) {
     return rejected();
   }
   if (share < 1) {
@@ -334,4 +342,10 @@ export function turnAnimal(life: TileLife, m: Mover, guard: GroundGuard): boolea
   if (guard(m, before)) return true;
   restoreMover(m, before);
   return false;
+}
+
+/** Whether the one who means to turn round in a street is getting anywhere with that. */
+export function makesRoom(life: TileLife, leader: Mover): boolean {
+  const approach = life.recoveryApproaches.get(leader);
+  return !approach?.held && (approach?.blocked ?? 0) < RECOVERY.contactRetrySeconds;
 }

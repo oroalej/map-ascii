@@ -2,12 +2,12 @@
  * Where people come out of their houses when somebody on the street calls: a doorstep for each house
  * from which the open ground leads there, whether or not a mapped walk passes it.
  */
+import { dist } from '../math';
 import { homely } from './errands';
 import type { FreeGround } from './free-ground';
 import type { LifeGeometry } from './geometry';
 import type { Point } from './occupancy';
 
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const scaled = ({ x, y }: Point, by: number): Point => ({ x: x * by, y: y * by });
 
 /**

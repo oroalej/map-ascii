@@ -16,9 +16,9 @@ permissions:
 
 jobs:
   # Every job times out at 6 minutes, so a change that makes CI slow fails its PR instead of
-  # quietly adding minutes (AGENTS.md "Verifying changes"). Static checks and unit tests run
-  # in parallel; `check` requires both before the e2e shards can start.
-  static-checks:
+  # quietly adding minutes (AGENTS.md "Verifying changes"). Lint, the other static checks and unit
+  # tests run in parallel; `check` requires all of them before the e2e shards can start.
+  lint:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -35,20 +35,35 @@ jobs:
 
       - run: pnpm lint
 
+  static-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
       - run: pnpm format:check
 
       - run: pnpm typecheck
 
       - run: pnpm --filter @atlas/content validate
 
-  # Split across two runners: on one the whole suite takes about as long as a job may.
+  # Split across three runners: on two, the longer half takes about as long as a job may.
   unit-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
 
@@ -64,16 +79,18 @@ jobs:
       - run: pnpm run test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   check:
-    needs: [static-checks, unit-tests]
+    needs: [lint, static-checks, unit-tests]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
       - name: Require all checks to pass
         env:
+          LINT_RESULT: ${{ needs.lint.result }}
           STATIC_CHECKS_RESULT: ${{ needs.static-checks.result }}
           UNIT_TESTS_RESULT: ${{ needs.unit-tests.result }}
         run: |
+          test "$LINT_RESULT" = success
           test "$STATIC_CHECKS_RESULT" = success
           test "$UNIT_TESTS_RESULT" = success
 
