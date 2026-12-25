@@ -85,6 +85,10 @@ export const emergencyNetwork = (
   );
 };
 
+/** What the file may weigh (check:budgets), and what its houses are thinned out to, so that it keeps some room. */
+const MOST = 32 * 1024;
+const AIM = 28 * 1024;
+
 export const step: Step = {
   name: '08-emergency',
   async run({ city, buildDir, outDir }) {
@@ -109,7 +113,7 @@ export const step: Step = {
       .sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]);
     for (
       let cap = Math.min(512, buildings.length);
-      bytes > 32 * 1024 && cap >= 1;
+      bytes > AIM && cap >= 1;
       cap = Math.floor(cap * 0.8)
     ) {
       const targets = [
@@ -123,8 +127,7 @@ export const step: Step = {
       data = encodeEmergencyInTerritory(network, territory);
       bytes = gzipSync(JSON.stringify(data) + '\n').length;
     }
-    if (bytes > 32 * 1024)
-      throw new Error(`emergency network exceeds 32 KiB gzip (${bytes} bytes)`);
+    if (bytes > MOST) throw new Error(`emergency network exceeds 32 KiB gzip (${bytes} bytes)`);
     await writeJson(join(outDir, `${city.slug}.emergency.json`), CityEmergency.parse(data));
     console.log(
       `  ${network.nodes.length} nodes, ${network.edges.length} chains, ${network.targets.length} targets; ${bytes} bytes gzip`,
