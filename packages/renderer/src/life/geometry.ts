@@ -282,6 +282,8 @@ export type LifeGeometry = {
   humps?: Float32Array;
   /** The two ends of each joint between a road and its bridge (raster/bridges.ts): x, y, x, y. */
   joints?: Float32Array;
+  /** Its empty lots, in records as raster/empty-lots.ts has them. */
+  lots?: Float32Array;
   /** The trees beside streets, where there are any (raster/road-trees.ts `ROAD_TREE_STRIDE`). */
   roadTrees?: Float32Array;
   /** Where chickens are kept (life/chicken-yards.ts `YARD_STRIDE`); only in a city with roosters. */
@@ -1150,6 +1152,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ...(g.drying ? [g.drying.buffer as ArrayBuffer] : []),
   ...(g.humps ? [g.humps.buffer as ArrayBuffer] : []),
   ...(g.joints ? [g.joints.buffer as ArrayBuffer] : []),
+  ...(g.lots ? [g.lots.buffer as ArrayBuffer] : []),
   ...(g.roadTrees ? [g.roadTrees.buffer as ArrayBuffer] : []),
   ...(g.yards ? [g.yards.buffer as ArrayBuffer] : []),
   ...(g.banks ? [g.banks.buffer as ArrayBuffer] : []),

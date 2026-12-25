@@ -5,6 +5,7 @@
 import { classId } from '../classes';
 import { FITS } from '../characters';
 import { gustGlsl } from '../life/gusts';
+import { frontGlsl as rainFrontGlsl } from '../life/rain-front';
 import { skyNoiseGlsl } from '../life/sky';
 import { float } from '../shaders/float';
 import { drawingGlsl, letters } from '../shaders/drawings';
@@ -46,6 +47,7 @@ ${skyNoiseGlsl}
 ${gustGlsl}
 ${mirrorGlsl}
 ${frontGlsl}
+${rainFrontGlsl}
 ${layGlsl}
 ${soilGlsl}
 uniform float u_dry;           // the share of the grass that is straw
@@ -168,7 +170,8 @@ void main() {
     glyph = mirrored(meters, off, span, texel, cell, press, color);
     color /= light;
     // Each time the drops come from so far down that nobody sees the same ones move over.
-    if (u_rain > 0.1 && float(cellHash(here + ivec2(0, int(u_time * 3.0) * 509)) & 255u) / 255.0 < 0.1 * u_rain) { glyph = 'o'; color = vec3(0.7, 0.85, 0.95); }
+    float rain = max(u_rain, u_time > 0.0 ? frontRain(at) : 0.0);
+    if (rain > 0.1 && float(cellHash(here + ivec2(0, int(u_time * 3.0) * 509)) & 255u) / 255.0 < 0.1 * rain) { glyph = 'o'; color = vec3(0.7, 0.85, 0.95); }
     if (look == ${Look.seedlings}) {
       // Planted by hand, in lines: a dot for each, thicker as they take.
       bool hill = ridge && (!close || row_.x % 3 != 2);

@@ -247,6 +247,17 @@ export const WORK: Readonly<Record<Tool | 'carry', Work>> = {
   note: { rate: 2, pose: 10, does: ['[]', '[/'].map((end): Step => [0, 0.6, end, 0xfff6da]) },
   // A broom from one side to the other.
   sweep: { rate: 1.6, pose: 10, does: [1, 0, -1, 0].map((way): Step => [way, 1.4, 'T', 0xe0b45c]) },
+  // The head of a grass cutter, from side to side: it spins too fast to be seen.
+  mow: {
+    rate: 3.2,
+    pose: 10,
+    does: [1, 0.6, -0.3, -1, -0.6, 0.3].map((way, i): Step => [
+      way,
+      1.5,
+      i & 1 ? 'x' : '+',
+      0xc8ccd4,
+    ]),
+  },
   hook: { rate: 1.5, pose: 10, does: [0.6, 0.9].map((reach): Step => [0, reach, 'J']) },
 };
 /**

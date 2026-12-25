@@ -10,6 +10,7 @@ import { localMetricProjection, type EmojiMood } from '@atlas/shared';
 import { FITS } from '../characters';
 import { showerOver, type TileShower } from '../life/cloudburst';
 import { puddleAt } from '../life/puddles';
+import { behindFront, poursAt } from '../life/rain-front';
 import { sample } from '../life/random';
 import type { VisibleAgent } from '../life/simulate';
 import { ramp } from '../life/sky';
@@ -277,8 +278,10 @@ function drive(agent: VisibleAgent, frame: DrawingFrame, lie: Lie, wide: number)
   now.fy = (ahead[1] - lat) * lie.south;
   now.rx = (side[0] - lng) * lie.east;
   now.ry = (side[1] - lat) * lie.south;
-  now.rain = weather.rain;
-  now.wet = weather.wet ?? weather.rain;
+  const { front } = weather;
+  const behind = front && behindFront(front, [lng, lat]);
+  now.rain = front ? poursAt(front, behind!) : weather.rain;
+  now.wet = front && behind! <= 0 ? front.damp : (weather.wet ?? weather.rain);
   if (weather.bursts?.length) {
     const rounds = weather.bursts.map(({ at, radiusM, ...falls }): TileShower => ({
       ...falls,

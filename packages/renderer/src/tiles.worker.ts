@@ -42,6 +42,7 @@ let unpaved: ReadonlySet<string> | undefined;
 let concrete: ReadonlySet<string> | undefined;
 let humps = false;
 let bamboo = 0;
+let overgrowth = false;
 let planting: Planting | undefined;
 let old: OldTreesHere | undefined;
 /** What kind of place each part of the city is, once it is known; tiles wait for it, but no longer than this, ms. */
@@ -91,6 +92,10 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'bamboo') {
     bamboo = request.share;
+    return;
+  }
+  if (request.type === 'overgrowth') {
+    overgrowth = true;
     return;
   }
   if (request.type === 'planting') {
@@ -166,9 +171,10 @@ async function handle(request: WorkerRequest) {
     past ? undefined : old,
     era !== undefined ? present : undefined,
     !past,
-    past ? undefined : concrete,
+    overgrowth,
     // Its streets and yards of then are not known either; its creeks ran there all along.
     past ? { creeks: planting?.creeks } : planting,
+    past ? undefined : concrete,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

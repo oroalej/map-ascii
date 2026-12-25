@@ -1519,7 +1519,7 @@ describe('buildTileGeometry', () => {
           ]),
         };
         const bounds: [number, number, number, number] = [123, 13, 124, 14];
-        return buildTileGeometry(layers, createIdRegistry(), at, 16, false, false, false, false, false, false, 0, false, undefined, { bounds, rows: [letter] }, undefined, undefined, true, undefined, planting); // prettier-ignore
+        return buildTileGeometry(layers, createIdRegistry(), at, 16, false, false, false, false, false, false, 0, false, undefined, { bounds, rows: [letter] }, undefined, undefined, true, false, planting); // prettier-ignore
       };
       const places = {
         highway: { planted: 1, kinds: [{ to: 1, from: 0.25, until: 0.5, palm: false }] },

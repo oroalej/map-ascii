@@ -135,9 +135,10 @@ import { tileMarks } from './tile-marks';
 import { bankClumps, CLUMPS } from './bank-trees';
 import { creekBands } from './creek-trees';
 import { plantedSeed } from './groves';
-import { placedSeed, streetTrees, vergeOf, type TreePlaces } from './street-trees';
 import { DRIVES, driveways, type DriveStreet, type House } from './driveways';
-import { isHome } from './homes';
+import { emptyLots, lotBars } from './empty-lots';
+import { isEmpty, isHome } from './homes';
+import { placedSeed, streetTrees, vergeOf, type TreePlaces } from './street-trees';
 import { GlowBuilder, litBy, Lit } from './glow';
 import { giantsAmong } from './old-trees';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
@@ -1233,10 +1234,12 @@ export function buildTileGeometry(
   today?: Record<string, TileLayerLike>,
   /** Whether lone lamps stand where no streetlights do (raster/lone-lamps.ts): nobody knows of any in the past. */
   loneLamps = true,
-  /** The streets of concrete (`streets.concrete`), if the city's pack has any. */
-  concrete?: ReadonlySet<string>,
+  /** Whether it has empty lots and empty houses (`climate.overgrowth`), where its quarters are known. */
+  overgrowth = false,
   /** What it plants that no map has, besides the bamboo. */
   planting: Planting = {},
+  /** The streets of concrete (`streets.concrete`), if the city's pack has any. */
+  concrete?: ReadonlySet<string>,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -2316,8 +2319,11 @@ export function buildTileGeometry(
           if (isBuilding(className)) addPoint(center, cls);
           // `signedArea` is twice the area.
           const area = (largest.area / 2) * (unitMeters ?? 0) ** 2;
-          if (!isRegion && inTileAt(center) && isHome(className, height, area))
-            homes.push(id, center.x, center.y, hashString(featureId) & 0xffffff);
+          if (!isRegion && inTileAt(center) && isHome(className, height, area)) {
+            const own = hashString(featureId) & 0xffffff;
+            const empty = overgrowth && !!quarters && !past && isEmpty(own, quarterAt(quarters, ...tileToLngLat(tile!, center)).quarter); // prettier-ignore
+            homes.push(id, center.x, center.y, empty ? -own : own);
+          }
           const lit = !isRegion && height > 0 && litBy(className, String(feature.properties.kind), frontage >= 0, area); // prettier-ignore
           if (lit) glow?.place(lit, center, area, hashString(featureId), largest.polygon);
           // One mark to a building, on its roof: where its name or its shop is, in the tile that holds
@@ -2474,7 +2480,27 @@ export function buildTileGeometry(
       ];
     }),
   ];
-  let joints: Float32Array | undefined;
+  /** The trees along its creeks, in pieces. */
+  const alongCreeks = (): TilePoint[][] => {
+    if (!planting.creeks || !unitMeters) return [];
+    const areas = features
+      .filter((one) => isOf(one, 3, (name) => KEPT.has(name)))
+      .flatMap(({ rings }) => classifyRings(rings));
+    return creekBands(
+      features
+        .filter(
+          (one) =>
+            isOf(one, 2, (name) => name === 'water_stream') &&
+            one.feature.properties.kind !== CANAL_KIND,
+        ) // prettier-ignore
+        .flatMap(({ rings }) => rings),
+      areas,
+      planting.creeks,
+      tile!,
+    );
+  };
+  const bands = alongCreeks();
+  let joints: Float32Array | undefined, lots: Float32Array | undefined;
   for (const g of unitMeters && ribbons ? [main, regional] : []) {
     const mesh = g.roads.finish(unitMeters!, EXTENT, buildings);
     // Farm tracks lie under the streets they come to, and change nothing about them.
@@ -2504,6 +2530,10 @@ export function buildTileGeometry(
     }
     const drives = g === main && buildings && driveways(houses, fronts, buildings, barred(), unitMeters!, DRIVE_CODE); // prettier-ignore
     if (drives) mesh.drives = drives;
+    // Nobody knows which land lay idle in an earlier year, nor where no quarter is told.
+    if (overgrowth && g === main && buildings && quarters && finest)
+      lots = emptyLots(fronts, buildings, [...lotBars(features, mesh.drives), ...bands.map((band) => ({ rings: [band] }))], (p) => quarterAt(quarters, ...tileToLngLat(tile, p)).quarter, unitMeters!, EXTENT); // prettier-ignore
+    if (g === main && lots) mesh.lots = lots;
     if (mesh.records.length === 0 && !bridges) continue;
     roadsOf.set(g, mesh);
     // The cells' streets, in the same shape.
@@ -2514,30 +2544,13 @@ export function buildTileGeometry(
       });
   }
 
-  if (planting.creeks && unitMeters) {
-    const areas = features
-      .filter((one) => isOf(one, 3, (name) => KEPT.has(name)))
-      .flatMap(({ rings }) => classifyRings(rings));
-    const bands = creekBands(
-      features
-        .filter(
-          (one) =>
-            isOf(one, 2, (name) => name === 'water_stream') &&
-            one.feature.properties.kind !== CANAL_KIND,
-        ) // prettier-ignore
-        .flatMap(({ rings }) => rings),
-      areas,
-      planting.creeks,
-      tile!,
-    );
-    if (bands.length) {
-      woods = true;
-      const id = registry.index(CREEK_TREES, () => featureInfo(CREEK_TREES, 'trees', {}));
-      for (const band of bands)
-        addFan(main.fills, band, (p) =>
-          main.fills.vertex(p.x, p.y, classId('trees'), 0, 0, id, CREEK_BAND),
-        );
-    }
+  if (bands.length) {
+    woods = true;
+    const id = registry.index(CREEK_TREES, () => featureInfo(CREEK_TREES, 'trees', {}));
+    for (const band of bands)
+      addFan(main.fills, band, (p) =>
+        main.fills.vertex(p.x, p.y, classId('trees'), 0, 0, id, CREEK_BAND),
+      );
   }
 
   const finish = (g: ReturnType<typeof ground>): GroundGeometry & { roads?: RoadMesh } => ({
@@ -2588,6 +2601,7 @@ export function buildTileGeometry(
       ...lived,
       ...(river ? { banks: river } : {}),
       ...(joints ? { joints } : {}),
+      ...(lots ? { lots: lots.slice() } : {}),
       ...(seasonal ? { seasonalPayload: seasonal } : {}),
     },
     ...(utilities.length ? { utilities } : {}),
@@ -2633,6 +2647,7 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
         ...(roads.concrete ? [roads.concrete.buffer as ArrayBuffer] : []),
         ...(roads.bridges ? [roads.bridges.buffer as ArrayBuffer] : []),
         ...(roads.drives ? [roads.drives.buffer as ArrayBuffer] : []),
+        ...(roads.lots ? [roads.lots.buffer as ArrayBuffer] : []),
       );
   if (geometry.trees) out.push(geometry.trees.buffer as ArrayBuffer);
   if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);

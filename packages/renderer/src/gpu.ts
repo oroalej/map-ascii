@@ -501,6 +501,8 @@ export type RoadBuffer = {
   bridges?: RecordBuffer;
   /** The drives' to them (raster/driveways.ts). */
   drives?: RecordBuffer;
+  /** The empty lots along them (raster/empty-lots.ts). */
+  lots?: RecordBuffer;
   buffer: WebGLBuffer | null;
   count: number;
   unitMeters: number;
@@ -531,7 +533,7 @@ export function roadRecords(gl: GL, first = 0): WebGLVertexArrayObject | null {
 
 function uploadRoads(
   gl: GL,
-  { records, rails, keys, concrete, bridges, drives, unitMeters }: RoadMesh,
+  { records, rails, keys, concrete, bridges, drives, lots, unitMeters }: RoadMesh,
 ): RoadBuffer {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -543,6 +545,7 @@ function uploadRoads(
     ...(tracks && { rails: { vao: tracks, count: rails } }),
     ...(bridges && { bridges: uploadBeside(gl, bridges) }),
     ...(drives && { drives: uploadBeside(gl, drives) }),
+    ...(lots && { lots: uploadBeside(gl, lots) }),
     buffer,
     count,
     unitMeters,
@@ -686,7 +689,7 @@ export function deleteTile(gl: GL, mesh: TileMesh) {
     if (roads) {
       gl.deleteVertexArray(roads.vao);
       if (roads.rails) gl.deleteVertexArray(roads.rails.vao);
-      for (const { vao, buffer } of [roads.bridges, roads.drives].filter(
+      for (const { vao, buffer } of [roads.bridges, roads.drives, roads.lots].filter(
         (of) => of !== undefined,
       )) {
         gl.deleteVertexArray(vao);

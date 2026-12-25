@@ -332,6 +332,7 @@ const openTiles = (atlas: AtlasState) => {
     const kinds = old.kinds.map(({ look, share }) => ({ look, to: (to += share) }));
     source.setOldTrees({ share: old.share, kinds });
   }
+  if (options.climate?.overgrowth) source.setOvergrowth();
   if (options.unpaved || options.concrete) source.setSurfaces(options.unpaved, options.concrete);
   if (options.quartersUrl) source.setQuarters(new URL(options.quartersUrl, atlas.canvas.ownerDocument.baseURI).href); // prettier-ignore
   return cache;
