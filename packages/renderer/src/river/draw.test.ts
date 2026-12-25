@@ -120,7 +120,7 @@ const draw = (
   trails = still(),
   glints = vi.fn(() => [lamp]),
   water: RiverScene['water'] | null = AROUND,
-  flowing: RiverScene['flowing'] = { ways: [], posts: [], speed: () => 0.5 },
+  flowing: RiverScene['flowing'] = { ways: [], posts: [], speed: () => 0.5, wild: 0 },
 ) => {
   drawn.length = 0;
   drawRiver(context, programs, targets, frame, {
@@ -213,7 +213,9 @@ it('draws the current down the river and behind the posts, over the rain, and tu
   const rainy = { rain: 0.5, wind: null, waterFeatures: true };
   const day = { daylight: 1, weather: rainy } as unknown as Partial<DrawingFrame>;
   const flows = (zoom: number, speed: number) =>
-    draw(frameAt(zoom, day), still(), undefined, undefined, { ...all, speed: () => speed });
+    draw(frameAt(zoom, day), still(), undefined, undefined, {
+      ...{ ways: all.ways, posts: all.posts, speed: () => speed, wild: 0 },
+    });
   expect(flows(19.5, 0.5)).toEqual([
     'river-banks',
     'river-rain',

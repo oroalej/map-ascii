@@ -19,8 +19,9 @@ import type { LiveTouch } from '../touch/touches';
 import { type Shed, stepShed } from './carpet';
 
 export type WideStreets = StreetTile & {
-  life: Pick<LifeGeometry, 'widths' | 'areas' | 'packedAreas'>;
+  life: Pick<LifeGeometry, 'widths' | 'areas' | 'packedAreas' | 'roadTrees'>;
 };
+export type Flowing = { way: readonly [number, number]; pace: number; aside: number };
 /** What the map is like in this frame, for whatever a storm shows there. */
 export type SightScene = {
   /** `performance.now()`, ms; Life's clock, s; and how long the last frame was ago, s. */
@@ -41,6 +42,11 @@ export type SightScene = {
   /** How high the water stands in the low streets, 0-1, and how deep at a place, m, 0 where it is dry. */
   level: number;
   depth: (lng: number, lat: number) => number;
+  /**
+   * Which way that goes in the street there or `beside` it, m, a unit vector east and south; how fast,
+   * m/s; and how far to the right of the street's middle the place is, m. Nothing where nobody knows.
+   */
+  flow?: (lng: number, lat: number, beside: number) => Flowing | undefined;
   /** The wind, and how far its gusts have come (life/gusts.ts `gustAt`), in the meters of `anchor`. */
   wind: WindNow | null;
   gustOffset: Meters;

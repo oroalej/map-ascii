@@ -23,6 +23,7 @@ import {
   streakVertex,
   toneUniforms,
   WAKES,
+  WHIRLPOOLS,
   wakeFragment,
   wakeVertex,
 } from './current';
@@ -39,6 +40,7 @@ import {
   washVertex,
 } from './shaders';
 import { SWELL, swellSize } from './swell';
+import { records, slotOf, STRIP, Strips, type Records } from './strips';
 import type { Trails } from './trails';
 import { inside } from '../wildlife/plane';
 import type { Post, Way } from './ways';
@@ -67,12 +69,10 @@ export const waterLit = ({
   weather: Pick<DrawingFrame['weather'], 'waterFeatures'>;
 }) => (focused || !weather.waterFeatures ? 0 : 1 - ramp(characterMeters(view.camera), RIVER.far));
 
-/** What `glowVertex` is given of a light, and `washVertex` of a point beside a boat's trail. */
-const GLOW = [4, 4] as const,
-  STRIP = [2, 4, 4] as const;
+/** What `glowVertex` is given of a light. */
+const GLOW = [4, 4] as const;
 
 type Target = { texture: WebGLTexture; framebuffer: WebGLFramebuffer };
-type Records = { vao: WebGLVertexArrayObject; buffer: WebGLBuffer };
 type Held = {
   slots: string;
   banks: Target;
@@ -80,7 +80,6 @@ type Held = {
   wash: Target;
   lights: Records;
   strips: Records;
-  flows: Records;
   /** Whether `banks` has been drawn since the targets were made. */
   known: boolean;
   /** Whether there is anything in `glow`. */
@@ -89,21 +88,6 @@ type Held = {
 /** Goes with the first program, and so with the context. */
 const holds = new WeakMap<ProgramInfo, Held>();
 
-function records(gl: GL, sizes: readonly number[], each: boolean): Records {
-  const vao = gl.createVertexArray(),
-    buffer = gl.createBuffer();
-  gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  const stride = sizes.reduce((sum, size) => sum + size, 0) * 4;
-  let at = 0;
-  sizes.forEach((size, i) => {
-    gl.enableVertexAttribArray(i);
-    if (each) gl.vertexAttribDivisor(i, 1);
-    gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, at);
-    at += size * 4;
-  });
-  return { vao, buffer };
-}
 const target = (gl: GL): Target => ({ texture: {}, framebuffer: gl.createFramebuffer() });
 
 function heldBy(gl: GL, info: ProgramInfo, slots: readonly [number, number]): Held {
@@ -116,7 +100,6 @@ function heldBy(gl: GL, info: ProgramInfo, slots: readonly [number, number]): He
       wash: target(gl),
       lights: records(gl, GLOW, true),
       strips: records(gl, STRIP, false),
-      flows: records(gl, STRIP, false),
       known: false,
       glowing: false,
     };
@@ -135,6 +118,7 @@ function heldBy(gl: GL, info: ProgramInfo, slots: readonly [number, number]): He
   return held;
 }
 
+/** One list for the lamps and the trails: each goes to the GPU before the next. */
 const GLOW_STRIDE = 8,
   STRIP_STRIDE = 10;
 let list = new Float32Array(1024);
@@ -144,15 +128,6 @@ const room = (more: number) => {
   const longer = new Float32Array(Math.max(list.length * 2, count + more));
   longer.set(list);
   list = longer;
-};
-
-/** Where a place on the ground is, in characters from the first one of the screen. */
-const slotOf = ({ placement, view, grid, offset, box }: DrawingFrame, lng: number, lat: number) => {
-  const [col, row] = placement.toCell(lng, lat);
-  return [
-    (col * view.cellDev.w - grid.shiftX + offset[0]!) / box[0],
-    (row * view.cellDev.h - grid.shiftY + offset[1]!) / box[1],
-  ] as const;
 };
 
 function layGlints(glints: readonly Glint[], frame: DrawingFrame): number {
@@ -226,8 +201,8 @@ function layTrails(trails: Trails, clock: number, frame: DrawingFrame) {
 }
 
 /** The streaks' strips, one down each river, and the wakes', one behind each post. */
-const flows: [first: number, points: number][] = [];
-const wakes: [first: number, points: number][] = [];
+const flows = new Strips();
+const wakes = new Strips();
 /** How far from its middle anything of a river may be, m, for one that is off the screen. */
 const OFF = 80;
 
@@ -243,36 +218,23 @@ function layFlow(
 ) {
   const { box, metersPerPx } = frame;
   const [wide, tall] = [metersPerPx * box[0], metersPerPx * box[1]];
-  count = flows.length = wakes.length = 0;
+  flows.clear();
+  wakes.clear();
   for (const { seed, start, steps } of ways) {
-    let from = count;
-    for (let i = 0; i <= steps.length; i++) {
-      const step = steps[i];
-      if (!step || !inside(water, step.at, OFF)) {
-        const points = (count - from) / STRIP_STRIDE;
-        if (points > 2) flows.push([from / STRIP_STRIDE, points]);
-        else count = from;
-        from = count;
+    for (const { at, east, south, along, left, right, share } of steps) {
+      if (!inside(water, at, OFF)) {
+        flows.end();
         continue;
       }
-      const { at, east, south, along, left, right, share } = step;
       const [x, y] = slotOf(frame, at[0], at[1]);
       const runs = speed(share);
-      room(2 * STRIP_STRIDE);
+      flows.room(2);
       for (let side = 0; side < 2; side++) {
         const off = side ? right : -left;
-        list[count++] = x - (south * off) / wide;
-        list[count++] = y + (east * off) / tall;
-        list[count++] = start + along;
-        list[count++] = off;
-        list[count++] = left;
-        list[count++] = right;
-        list[count++] = east;
-        list[count++] = south;
-        list[count++] = runs;
-        list[count++] = seed;
+        flows.point(x - (south * off) / wide, y + (east * off) / tall, start + along, off, left, right, east, south, runs, seed); // prettier-ignore
       }
     }
+    flows.end();
   }
   if (!curls) return;
   for (const { at, east, south, deck, share, seed, went } of posts) {
@@ -281,22 +243,14 @@ function layFlow(
     const runs = speed(share);
     // They trail to where the water goes, which the tide may turn round.
     const down = runs < 0 ? -1 : 1;
-    wakes.push([count / STRIP_STRIDE, 4]);
-    room(4 * STRIP_STRIDE);
+    const [e, s] = [down * east, down * south];
+    wakes.room(4);
     for (let corner = 0; corner < 4; corner++) {
       const long = corner < 2 ? -WAKES.ahead : WAKES.long,
         off = corner % 2 ? WAKES.wide : -WAKES.wide;
-      list[count++] = x + (down * (east * long - south * off)) / wide;
-      list[count++] = y + (down * (south * long + east * off)) / tall;
-      list[count++] = long;
-      list[count++] = off;
-      list[count++] = went;
-      list[count++] = seed;
-      list[count++] = down * east;
-      list[count++] = down * south;
-      list[count++] = Math.abs(runs);
-      list[count++] = deck;
+      wakes.point(x + (e * long - s * off) / wide, y + (s * long + e * off) / tall, long, off, went, seed, e, s, Math.abs(runs), deck); // prettier-ignore
     }
+    wakes.end();
   }
 }
 
@@ -311,6 +265,8 @@ export type Flowing = {
   ways: readonly Way[];
   posts: readonly Post[];
   speed: (share: number) => number;
+  /** How wild a storm has made them, 0-1. */
+  wild: number;
 };
 export type RiverScene = {
   /** Only asked for after dark. */
@@ -351,9 +307,8 @@ export function drawRiver(
   const held = heldBy(gl, banks, slots);
   const [wide, tall] = [metersPerPx * box[0], metersPerPx * box[1]];
   const curls = 1 - ramp(wide, WAKES.far);
-  // One list for all that is laid out: each goes to the GPU before the next.
-  layFlow(flowing, frame, water, !!curls);
-  if (count) fill(gl, held.flows);
+  const whirls = flowing.wild * (1 - ramp(wide, WHIRLPOOLS.far));
+  layFlow(flowing, frame, water, !!(curls || whirls));
   strips.length = 0;
   if (trails.size) layTrails(trails, clock, frame);
   const wash = strips.length
@@ -372,10 +327,10 @@ export function drawRiver(
     frame.time && (weather.rain > 0 || weather.bursts?.length)
       ? optionalProgram(gl, programs, 'river-rain', fullscreenVertex, rainFragment)
       : undefined;
-  const streak = flows.length
+  const streak = flows.all.length
     ? optionalProgram(gl, programs, 'river-streaks', streakVertex, streakFragment)
     : undefined;
-  const wake = wakes.length
+  const wake = wakes.all.length
     ? optionalProgram(gl, programs, 'river-wakes', wakeVertex, wakeFragment)
     : undefined;
   if (!crest && !gleam && !rain && !streak && !wake) {
@@ -516,7 +471,6 @@ export function drawRiver(
   }
   // Last, for the rain and the waves lay the ground's own water anew between what they draw.
   if (streak || wake) {
-    gl.bindVertexArray(held.flows.vao);
     const runs = {
       ...place,
       ...lit,
@@ -528,13 +482,10 @@ export function drawRiver(
     };
     const { unit, lane, lasts } = streakSizes(wide, tall);
     for (const [info, own, all] of [
-      [streak, { u_near: near, u_sizes: [unit, lane, lasts] }, flows],
-      [wake, { u_near: near * curls }, wakes],
+      [streak, { u_near: near, u_sizes: [unit, lane, lasts], u_wild: flowing.wild }, flows],
+      [wake, { u_near: near * curls, u_wild: near * whirls }, wakes],
     ] as const) {
-      if (!info) continue;
-      gl.useProgram(info.program);
-      setChangedUniforms(info, { ...runs, ...own }, programs.fullUniforms);
-      for (const [first, points] of all) gl.drawArrays(gl.TRIANGLE_STRIP, first, points);
+      if (info) all.draw(gl, programs, info, { ...runs, ...own });
     }
   }
   gl.disable(gl.STENCIL_TEST);

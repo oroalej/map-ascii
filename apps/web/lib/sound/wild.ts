@@ -171,6 +171,8 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   fish: { name: 'plop', rate: [1.35, 1.6], gain: 0.5 },
   lap: { name: 'lap', rate: [0.9, 1.1] },
   creak: { name: 'bamboo', rate: [0.86, 1.08] },
+  // A surge of a creek or a river in flood that breaks on its bank: a boat's, lower and louder.
+  torrent: { name: 'lap', rate: [0.6, 0.75], gain: 1.5 },
   // Lower than rice on open ground, or a handful every few seconds would be a hiss.
   grain: { name: 'grains', rate: [0.68, 0.8], gain: 0.45 },
   coo: { name: 'coo', rate: [0.92, 1.08], gain: 0.7 },
