@@ -452,7 +452,6 @@ function submitJunction(life: TileLife, movement: Movement, inside: boolean): vo
   if (
     life.junctionShut &&
     !inside &&
-    movement.entry?.stopAlong === undefined &&
     Math.abs(m.v ?? m.speed) < JUNCTION.standing * life.perMeter &&
     (request.atLine || heldBefore(life, m, movement)) &&
     life.secondThoughts.shut(m, movement)
