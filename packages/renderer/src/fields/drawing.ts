@@ -2,6 +2,7 @@
 import { characterMeters } from '../characters';
 import type { DrawingFrame } from '../drawings/frame';
 import { drawingUniforms, windUniforms } from '../drawings/frame';
+import { soilUniforms } from '../drawings/quarters';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
@@ -62,6 +63,7 @@ export function drawPaddies(
       ...mirrorUniforms(frame, moment),
       u_rain: frame.time ? frame.weather.rain : 0,
       u_plots: texture,
+      ...soilUniforms(gl, info, frame),
     },
     programs.fullUniforms,
   );
