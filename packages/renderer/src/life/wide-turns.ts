@@ -10,7 +10,7 @@ export const WIDE_TURN = {
   from: 7.5,
   /** They want a turn this wide, as a share of the tightest they drive elsewhere. */
   radius: 0.65,
-  /** And one to the left is no tighter than this share of it (`leftReach` in simulate.ts). */
+  /** And one to the left is no tighter than this share of it (`leftReach` in tile/corners.ts). */
   left: 0.9,
   /** So far over at most, m, also where a street has more lanes one way. */
   most: 2.5,

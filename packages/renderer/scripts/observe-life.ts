@@ -1,5 +1,6 @@
 import type { LifeDiagnostics } from '../src/life/diagnostics';
 import type { LifeWorld, TileLife, Mover } from '../src/life/simulate';
+import { oneWayEndRoom } from '../src/life/tile/exits';
 import type { Body, PolygonIndex } from '../src/life/occupancy';
 
 export const MEASUREMENT_VERSION = 3;
@@ -60,9 +61,7 @@ export function classifyTerminalStops(world: LifeWorld, diagnostics: LifeDiagnos
         }
       }
       if (outgoing) continue;
-      const room = (
-        life as unknown as { oneWayEndRoom(m: Mover): number | undefined }
-      ).oneWayEndRoom(m);
+      const room = oneWayEndRoom(life, m);
       if (room === undefined || room > 1e-8 * life.perMeter) continue;
       const bodies = referenceBodies(life.groundBodies(m), origin);
       if (!terrain.blocked.hits(bodies)) diagnostics.classifyTerminal(m);

@@ -17,6 +17,7 @@ import * as workingDiagnostics from '../src/life/diagnostics';
 import * as workingDraw from '../src/life/draw';
 import * as workingSimulate from '../src/life/simulate';
 import type { LifeTile, TileLife, Mover } from '../src/life/simulate';
+import { oneWayEndRoom } from '../src/life/tile/exits';
 import { PackingOutcome } from '../src/life/diagnostics';
 import type { Body, PolygonIndex } from '../src/life/occupancy';
 import type { RoadAccess } from '../src/life/terrain';
@@ -304,9 +305,7 @@ function describeOwner(world: workingSimulate.LifeWorld, owner: object, minimum:
       kind: life.geo.kinds[m.line],
       width: life.geo.widths[m.line],
       oneway: life.geo.oneway?.[m.line],
-      terminalRoom: (
-        life as unknown as { oneWayEndRoom: (m: Mover) => number | undefined }
-      ).oneWayEndRoom(m),
+      terminalRoom: oneWayEndRoom(life, m),
       segment: Array.from(life.geo.coords.slice(m.from * 2, m.from * 2 + 2)),
       target: Array.from(life.geo.coords.slice((m.from + m.dir) * 2, (m.from + m.dir) * 2 + 2)),
     },
