@@ -25,6 +25,8 @@ const DECK = 0.9,
   CANOPY = { long: 2.7, broad: 2.2, eaves: 7, top: 7.5, cross: 8.3 } as const;
 /** How far a border of flowers reaches down from the edge of each tier, m. */
 const BORDER = 0.3;
+/** What is no deeper than this under a floor is that floor, m. */
+const LEVEL = 0.05;
 const WOOD: Ink = 0xa8683a,
   SHEET: Ink = 0xbfe6f4;
 /** The rings its men stand in, as shares of the way out, and how far apart they are, m. */
@@ -34,7 +36,7 @@ const RINGS = [0.9, 0.75] as const,
 export function pagoda(relief: Relief, pose: Pose, shown: Shown, flare: number, up: boolean) {
   const { stage } = relief;
   const { x, y, angle } = pose;
-  const { wide, tall } = stage;
+  const { wide } = stage;
   const { glim, wind, weather } = shown;
   const [half, side] = [BARGE.length / 2, BARGE.width / 2];
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
@@ -54,7 +56,6 @@ export function pagoda(relief: Relief, pose: Pose, shown: Shown, flare: number, 
     const lit = glim > 0.4 && (((bulb - runs) % 3) + 3) % 3 > 0;
     return lit ? ['*', mix(GOLD, FLAME, 0.4 + 0.6 * glim)] : ['o', mix(GOLD, 0xc87818, 0.4)];
   };
-  const step = Math.max(0.16, 0.6 / Math.max(1, CANOPY.top / tall / 4));
   const body = (u: number, v: number, high: number): Dot | undefined => {
     // It is asked for thousands of times a picture: most of it is air, which is soon told.
     const tier = high > TIERS[0].top ? TIERS[1] : high > DECK ? TIERS[0] : undefined;
@@ -64,7 +65,7 @@ export function pagoda(relief: Relief, pose: Pose, shown: Shown, flare: number, 
     if (tier) {
       const { out: far, top } = tier;
       if (out > far || high > top) return undefined;
-      if (high > top - step) {
+      if (high > top - LEVEL) {
         if (out > far - 0.07) return bulbs(u, v);
         // What lies flat is darker than what hangs down before one, so each tier stands out.
         const [glyph, ink] = flowers(u, v, high, far < 0.5);
@@ -77,11 +78,11 @@ export function pagoda(relief: Relief, pose: Pose, shown: Shown, flare: number, 
       return [fold ? '|' : '#', dry(mix(ink, 0, fold ? 0.12 : 0.34))];
     }
     if (out > 1) return undefined;
-    if (high > DECK - step) return ['=', mix(WOOD, 0, 0.25)];
+    if (high > DECK - LEVEL) return ['=', mix(WOOD, 0, 0.25)];
     // Its side is hung with green and gold down to the water.
     return high > 0.35 ? flowers(u, v, high) : ['=', mix(WOOD, 0, 0.45)];
   };
-  solid(relief, pose, Math.hypot(half, side), TIERS[1].top, body, AFLOAT);
+  solid(relief, pose, Math.hypot(half, side), TIERS[1].top, body, AFLOAT, [TIERS[0].top, DECK]);
 
   // The men round it, in two rings, and nobody right behind another.
   const coats = up ? 0 : 0.85 * raincoatsOf(weather);

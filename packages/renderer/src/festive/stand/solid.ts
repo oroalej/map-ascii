@@ -15,7 +15,7 @@ const STEPS = [8, 40] as const;
 /**
  * Draws what is `top` m high and nowhere farther than `reach` m from its middle. A line of sight goes
  * down from over its top, at each step over the ground a little nearer to the middle of the screen,
- * until it meets something.
+ * until it meets something. `flats` are how high its level faces are: with a step at each, none is stepped over.
  */
 export function solid(
   relief: Relief,
@@ -24,6 +24,7 @@ export function solid(
   top: number,
   of: Solid,
   on = 0,
+  flats: readonly number[] = [],
 ) {
   const { stage } = relief;
   const { wide, tall, cols, rows } = stage;
@@ -35,11 +36,14 @@ export function solid(
   // Half a character at a step, so no edge is stepped over.
   const steps = Math.min(STEPS[1], Math.max(STEPS[0], Math.ceil(2 * Math.max(Math.abs(ox - x) / wide, Math.abs(oy - y) / tall)))); // prettier-ignore
   // Of each step how high it is, and where the middle of the screen's line of sight is over the ground.
-  const downs = Array.from({ length: steps }, (_, i) => {
-    const h = top * (1 - i / steps) - 0.02;
-    const [ax, ay] = relief.under(0, 0, h);
-    return { h, ax, ay, share: relief.under(1, 0, h)[0] - ax };
-  });
+  const heights = Array.from({ length: steps }, (_, i) => top * (1 - i / steps));
+  const downs = [...heights, ...flats]
+    .sort((a, b) => b - a)
+    .map((up) => {
+      const h = up - 0.02;
+      const [ax, ay] = relief.under(0, 0, h);
+      return { h, ax, ay, share: relief.under(1, 0, h)[0] - ax };
+    });
   const from = Math.max(0, Math.floor(left / wide)),
     to = Math.min(cols - 1, Math.ceil(right / wide));
   for (let row = Math.max(0, Math.floor(high / tall)); row <= Math.min(rows - 1, low / tall); row++)

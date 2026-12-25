@@ -11,6 +11,7 @@ import { frameOf, place, viewOf } from '../stage.test-utils';
 import type { FestiveFrame, Festivity } from '../types';
 import { DRY } from '../weather';
 import * as Stand from '.';
+import { solid } from './solid';
 
 const [COLS, ROWS, WIDE, TALL] = [120, 60, 0.5, 0.85];
 /** The middle of the screen, m, and a lean of about 30%. */
@@ -138,6 +139,20 @@ describe('an image on its way', () => {
     // Her crown is over five meters up.
     expect(up.relief.footAt(crown, top)![1] - top).toBeGreaterThanOrEqual(4);
     expect(flat.find('M')).toHaveLength(0);
+  });
+
+  it('shows the top of a deck wherever that is on the screen, and not what hangs down its sides', () => {
+    // A deck with a mast on it.
+    const ship = (u: number, v: number, high: number) => {
+      if (Math.max(Math.abs(u), Math.abs(v)) > (high > 0.9 ? 0.3 : 5)) return undefined;
+      return [high > 0.9 ? 'M' : high > 0.85 ? '=' : '%', 0xffffff] as const;
+    };
+    for (let y = 6; y < 46; y += 1.5) {
+      const { find } = shown(({ stand }) => {
+        solid(stand!.relief, { x: 30, y, angle: 0 }, 8, 3.2, ship, On.land, [0.9]);
+      });
+      expect(find('=').length, `at ${y} m`).toBeGreaterThan(5 * find('%').length);
+    }
   });
 });
 
