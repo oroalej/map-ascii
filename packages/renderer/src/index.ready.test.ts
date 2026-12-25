@@ -371,10 +371,18 @@ it('has what stands along the streets in the first frame of the full shaders, th
   fixture.arrive();
   // What makes and packs them is still on its way (late.ts), and the boot shaders draw none.
   vi.mocked(late).mockReturnValue(undefined);
+  const heard = vi.fn();
+  atlas.on('fixtureschange', heard);
   draw(100);
   draw(200);
   expect(cellPass).toHaveBeenCalledOnce();
   expect(fixturePass).not.toHaveBeenCalled();
+  // The legend names none of them either.
+  expect(heard).toHaveBeenCalledExactlyOnceWith({
+    streetlights: false,
+    trafficSignals: false,
+    utilities: false,
+  });
   vi.mocked(late).mockReset();
   draw(300);
   expect(vi.mocked(fixturePass).mock.lastCall![5]).toMatchObject([{ kind: 'flagpole' }]);

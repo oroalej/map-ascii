@@ -209,7 +209,19 @@ export const shownFixtures = (atlas: AtlasState) =>
 export const drawFixtures = (atlas: AtlasState, cellsDrawn: boolean) => {
   const { picture, cells, street } = atlas;
   const parts = late();
-  if (!parts || !picture.targets || !picture.themeRes || !cells.placement) return;
+  if (!parts) {
+    // Nothing of it is on the map yet, and the legend goes by what it hears.
+    if (!street.fixturesKey) {
+      street.fixturesKey = 'none';
+      atlas.emit('fixtureschange', {
+        streetlights: false,
+        trafficSignals: false,
+        utilities: false,
+      });
+    }
+    return;
+  }
+  if (!picture.targets || !picture.themeRes || !cells.placement) return;
   const visible = parts.fixturePass(
     atlas.gl,
     picture.targets,
