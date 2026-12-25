@@ -63,7 +63,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'roost' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'roost' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -99,6 +99,7 @@ export function legendGroup(entry: LegendEntry): 'Map' | 'Simulated' {
     entry.id === 'info:mist' ||
     entry.id === 'info:clouds' ||
     entry.id === 'info:mountain-clouds' ||
+    entry.id === 'info:mountain-shade' ||
     entry.id === 'info:season-visitors' ||
     entry.id === 'info:season-congregations' ||
     entry.id === 'info:season-stalls' ||
@@ -271,6 +272,8 @@ const MIST = '#99a6b5';
 const CLOUDED = '#69748f';
 /** The clouds on a mountain, between their light and their shade by day (mountain/light.ts). */
 const BILLOWS = '#ccd4e6';
+/** The map's colors in the mountain's shadow (mountain/shadow-shader.ts). */
+const SHADE = '#5a6fae';
 /** The roads streetlights line. */
 const litRoads: readonly RenderClass[] = ['road_major', 'road_mid'];
 
@@ -701,7 +704,7 @@ export function legendEntries(
       color: SILT,
       colors: [SILT, SILT, SILT, FRONT, SILT],
     });
-  if (inView && has('mist'))
+  if (inView && (has('mist') || has('valley-fog')))
     simulated({
       id: 'info:mist',
       classes: [],
@@ -724,6 +727,14 @@ export function legendEntries(
       label: 'Mountain clouds (simulated)',
       glyphs: '(oO@~',
       color: BILLOWS,
+    });
+  if (inView && has('mountain-shade'))
+    simulated({
+      id: 'info:mountain-shade',
+      classes: [],
+      label: "Mountain's morning shadow (simulated)",
+      glyphs: '_/#:.',
+      color: SHADE,
     });
   // What is painted and stands on the streets has no drawing from afar; only the light of a lamp
   // reaches there. A low tier has no more of it than the map's cells make.

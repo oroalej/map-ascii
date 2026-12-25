@@ -320,7 +320,10 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       u_far: far,
       u_rain: rain,
       u_wet: wet,
-      u_glare: glareNow({ altitude: frame.sun?.altitude ?? 0, daylight, cloudCover, rain }),
+      // None in a mountain's morning shadow, as with the gold (gold.ts).
+      u_glare:
+        glareNow({ altitude: frame.sun?.altitude ?? 0, daylight, cloudCover, rain }) *
+        (1 - (frame.weather.shaded ?? 0)),
       ...showerUniforms(frame),
     },
     programs.fullUniforms,

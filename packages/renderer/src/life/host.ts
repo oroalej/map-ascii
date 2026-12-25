@@ -30,6 +30,7 @@ import type { FireReceipt } from './fire-call';
 import type { RepairReceipt } from './line-repair';
 import type { TapReceipt } from './tap';
 import type { SignalOffsets } from './signals';
+import type { TrainHorn } from './train-horns';
 let nextGeneration = 0;
 export const allocateLifeGeneration = () => ++nextGeneration;
 
@@ -96,6 +97,7 @@ export type FrameView = {
   throngRun?: ProcessionRun;
   signalClock: number;
   signalOffsets?: SignalOffsets;
+  horns?: readonly TrainHorn[];
   tapFrame?: number;
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
@@ -507,6 +509,7 @@ export function createWorkerHost(
             throngRun: result.procession,
             signalClock: result.signalClock,
             ...(result.signalOffsets && { signalOffsets: result.signalOffsets }),
+            ...(result.horns && { horns: result.horns }),
             tapFrame: result.tapFrame,
             tapReceipts: result.tapReceipts,
             hold: result.hold,

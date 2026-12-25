@@ -23,7 +23,9 @@ const CAST: ReadonlySet<ShotName> = new Set(['bell', 'graveBell']);
 const voiceOf = ({ of }: FestiveSound): FestiveVoice => FESTIVE_HEARD[of];
 
 /** The loops now: of many places that sound the same, the one that is loudest here. */
-export function festiveLoops(s: Pick<Surroundings, 'festive' | 'bounds'>) {
+export function festiveLoops(
+  s: Pick<Surroundings, 'festive' | 'bounds' | 'zoom' | 'fog' | 'wallsTo'>,
+) {
   const out = new Map<LoopName, { level: number; pan: number; near: number; rate?: number }>();
   for (const sound of s.festive) {
     const { lng, lat, level = 1 } = sound;

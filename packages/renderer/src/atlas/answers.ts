@@ -7,6 +7,7 @@ import type { Cloudburst } from '../life/cloudburst';
 import { skyMeters } from '../life/sky';
 import type { Feel } from '../life/tap';
 import { prevailingWind, windStrength } from '../life/wind';
+import type { ChurchBells } from '../church-bells';
 import type { Breaking } from '../touch/branch';
 import type { Chickens } from '../touch/chickens';
 import type { LittleClouds } from '../touch/cloud';
@@ -31,6 +32,9 @@ export class AnswersState {
 
   /** The chickens beside the houses. */
   chickens: Chickens | undefined;
+
+  /** The church bells, where the pack has some. */
+  bells: ChurchBells | undefined;
   touches: Touches | undefined;
   touching: LiveTouch[] = [];
 

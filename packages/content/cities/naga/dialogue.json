@@ -13463,6 +13463,11 @@
             "bcl": "Harani na an panganuron.",
             "en": "The clouds are getting close.",
             "fil": "Malapit na ang mga ulap."
+          },
+          {
+            "bcl": "Tibaad mag-uran atyan.",
+            "en": "It might rain later.",
+            "fil": "Baka umulan mamaya."
           }
         ]
       ],
@@ -13482,55 +13487,6 @@
       "speakers": [0],
       "conditions": {
         "clouds": ["gathering"]
-      },
-      "delivery": "utterance"
-    },
-    {
-      "id": "weather-clouds-rain-later",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Tibaad mag-uran atyan.",
-          "en": "It might rain later.",
-          "fil": "Baka umulan mamaya."
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "weather",
-      "speakers": [0],
-      "conditions": {
-        "clouds": ["gathering", "covered"]
-      },
-      "delivery": "utterance"
-    },
-    {
-      "id": "weather-clouds-hat",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Hilinga an Isarog, may sumbrero!",
-          "en": "Look, Isarog's wearing a hat!",
-          "fil": "Tingnan mo ang Isarog, may sombrero!"
-        }
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        }
-      ],
-      "profile": "weather",
-      "speakers": [0],
-      "conditions": {
-        "weather": "daylight",
-        "clouds": ["gathering", "few"]
       },
       "delivery": "utterance"
     },
@@ -13763,6 +13719,16 @@
             "bcl": "Yaon na giraray an Isarog!",
             "en": "Isarog is back!",
             "fil": "Nandiyan na ulit ang Isarog!"
+          },
+          {
+            "bcl": "Dikit na sana an panganuron.",
+            "en": "Only a few clouds left.",
+            "fil": "Kaunti na lang ang ulap."
+          },
+          {
+            "bcl": "Dikit na sana, mayo na an panganuron!",
+            "en": "Just a bit more and the clouds are gone!",
+            "fil": "Kaunti na lang, wala na ang mga ulap!"
           }
         ]
       ],
@@ -13777,45 +13743,6 @@
       "speakers": [0],
       "conditions": {
         "weather": "daylight",
-        "hours": [300, 600],
-        "clouds": ["thinning"]
-      },
-      "delivery": "utterance"
-    },
-    {
-      "id": "weather-clouds-few-left",
-      "kind": "talk",
-      "lines": [
-        {
-          "bcl": "Dikit na sana an panganuron.",
-          "en": "Only a few clouds left.",
-          "fil": "Kaunti na lang ang ulap."
-        }
-      ],
-      "also": [
-        [
-          {
-            "bcl": "Dikit na sana, mayo na an panganuron!",
-            "en": "Just a bit more and the clouds are gone!",
-            "fil": "Kaunti na lang, wala na ang mga ulap!"
-          }
-        ]
-      ],
-      "sources": [
-        {
-          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
-          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
-          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
-        },
-        {
-          "title": "Wiktionary: dampog (Bikol Central)",
-          "url": "https://en.wiktionary.org/wiki/dampog",
-          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
-        }
-      ],
-      "profile": "weather",
-      "speakers": [0],
-      "conditions": {
         "hours": [300, 600],
         "clouds": ["thinning"]
       },
@@ -13928,6 +13855,11 @@
             "bcl": "Haros mayong panganuron!",
             "en": "Hardly any clouds!",
             "fil": "Halos walang ulap!"
+          },
+          {
+            "bcl": "Hilinga an Isarog, may sumbrero!",
+            "en": "Look, Isarog's wearing a hat!",
+            "fil": "Tingnan mo ang Isarog, may sombrero!"
           }
         ]
       ],
@@ -14026,7 +13958,7 @@
       "profile": "weather",
       "speakers": [0],
       "conditions": {
-        "clouds": ["inside"]
+        "clouds": ["inside", "flowing", "shaded"]
       },
       "delivery": "utterance"
     },
@@ -14098,7 +14030,7 @@
       "profile": "weather",
       "speakers": [0, 1],
       "conditions": {
-        "clouds": ["inside"]
+        "clouds": ["inside", "flowing", "shaded"]
       },
       "delivery": "exchange"
     },
@@ -14127,9 +14059,124 @@
       "profile": "weather",
       "speakers": [0, 1],
       "conditions": {
-        "clouds": ["inside"]
+        "clouds": ["inside", "flowing", "shaded"]
       },
       "delivery": "exchange"
+    },
+    {
+      "id": "weather-clouds-no-sun-yet",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Mayo pang saldang digdi!",
+          "en": "No sun here yet!",
+          "fil": "Wala pang araw dito!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Aga na, alagad mayo pang saldang!",
+            "en": "It's morning, but there's no sun yet!",
+            "fil": "Umaga na, pero wala pang araw!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "clouds": ["shaded"]
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-clouds-behind-isarog",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hain na an saldang?",
+          "en": "Where is the sun?",
+          "fil": "Nasaan na ang araw?"
+        },
+        {
+          "bcl": "Yaon pa sa likod kan Isarog.",
+          "en": "Still behind Isarog.",
+          "fil": "Nasa likod pa ng Isarog."
+        }
+      ],
+      "also": [
+        [],
+        [
+          {
+            "bcl": "Nagtatago pa sa likod kan Isarog!",
+            "en": "It's still hiding behind Isarog!",
+            "fil": "Nagtatago pa sa likod ng Isarog!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "clouds": ["shaded"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-clouds-fog-coming-down",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hilinga an dampog, garo salog!",
+          "en": "Look at the fog, like a river!",
+          "fil": "Tingnan mo ang hamog, parang ilog!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dampog iyan hali sa Isarog!",
+            "en": "That's fog from Isarog!",
+            "fil": "Hamog 'yan galing sa Isarog!"
+          },
+          {
+            "bcl": "Yaon na giraray an dampog.",
+            "en": "Here comes the fog again.",
+            "fil": "Nandiyan na naman ang hamog."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Wiktionary: dampog (Bikol Central)",
+          "url": "https://en.wiktionary.org/wiki/dampog",
+          "note": "In Naga dampog is fog or mist, and panganuron a cloud. The lines are original."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "clouds": ["flowing"]
+      },
+      "delivery": "utterance"
     },
     {
       "id": "weather-mountain-rain-dark",
