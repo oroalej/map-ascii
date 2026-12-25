@@ -153,7 +153,9 @@ export type WildSound =
   // The waves of a boat reach the bank (river/).
   | 'lap'
   // Culms of bamboo that rub and knock together as a gust bends them (wildlife/bamboo.ts).
-  | 'creak';
+  | 'creak'
+  // Water in flood that breaks on the bank by somebody's feet (river/danger.ts).
+  | 'torrent';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

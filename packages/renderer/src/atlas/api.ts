@@ -256,7 +256,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
         ...(mains.power?.running() ?? []),
         ...(storm.sights?.places ?? []),
         // The water runs with Life's clock.
-        ...((lifeActive(atlas) && watered(atlas)?.eddies) || []),
+        ...((lifeActive(atlas) && watered(atlas)?.places) || []),
         ...(fire.fireSight?.places ?? []),
       ],
       cover: reads.classShares,

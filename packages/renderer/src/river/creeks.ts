@@ -115,6 +115,9 @@ export class Creeks {
   private asked = -Infinity;
   /** Whether any in the tiles there are stands higher than it always does. */
   private up = false;
+  get high() {
+    return this.up;
+  }
 
   update(tiles: readonly LifeTile[]) {
     this.tiles = tiles;

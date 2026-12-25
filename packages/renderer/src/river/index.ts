@@ -17,6 +17,7 @@ import { crestsApart, drawRiver, RIVER, waterLit } from './draw';
 import { Glints } from './glints';
 import { WAKES } from './current';
 import { Creeks } from './creeks';
+import { DANGER, dangerAt } from './danger';
 import { driftwood } from './driftwood';
 import { Currents } from './tide';
 import { Trails } from './trails';
@@ -27,6 +28,8 @@ const LAPS = { from: 0.12, apart: 4.2 } as const;
 
 /** At so many m/s the water is loudest at a bridge's post; less than this share of it is not heard. */
 const EDDIES = { full: 1.6, from: 0.1, near: 40 } as const;
+/** Water that rushes is heard from one place every so many steps of its way. */
+const RUSHES = 4;
 /** How long the ways of the water may take of a frame, ms. */
 const LAYS = 3;
 
@@ -49,6 +52,9 @@ export class River {
   /** What a wild river carries with it in this frame (driftwood.ts), and how far the water has run, m. */
   touches: readonly LiveTouch[] = [];
   private went = 0;
+  /** When somebody by the water was last looked for, and how often that was. */
+  private looked = 0;
+  private looks = 0;
 
   /** `tide` is the city's, if the sea gets to its rivers. */
   constructor(tide?: TideConfig) {
@@ -109,6 +115,14 @@ export class River {
       cues.push({ kind: 'lap', id: key, lng, lat });
     }
     if (this.heard.size > 256) this.heard.clear();
+    const { wild } = this.currents;
+    if ((wild || this.creeks.high) && Math.abs(clock - this.looked) >= DANGER.every) {
+      this.looked = clock;
+      const { creeks } = this;
+      const { agents } = scene;
+      const at = dangerAt({ agents, bounds, creeks, ways: this.ways.ways, wild }, ++this.looks);
+      if (at) cues.push({ kind: 'torrent', id: this.looks, lng: at[0], lat: at[1] });
+    }
     this.cues = cues;
   }
 
@@ -120,8 +134,21 @@ export class River {
   get current(): (at: LngLat) => number {
     return this.currents.at;
   }
-  /** What the water sounds like behind the posts of the bridges, in view or close to it. */
-  get eddies(): SoundingPlace[] {
+  /**
+   * What the water in view or close to it sounds like: where it curls behind the posts of the bridges,
+   * and where it rushes, down a creek in flood and a wild river.
+   */
+  get places(): SoundingPlace[] {
+    const { wild } = this.currents;
+    const rushes = this.creeks.places(this.bounds);
+    if (wild)
+      for (const { steps } of this.ways.ways)
+        for (let i = 0; i < steps.length; i += RUSHES)
+          if (inside(this.bounds, steps[i]!.at, EDDIES.near))
+            rushes.push({ at: steps[i]!.at, risen: wild });
+    return [...this.eddies(), ...rushes.map(({ at: [lng, lat], risen }) => ({ kind: 'torrent' as const, lng, lat, force: risen }))]; // prettier-ignore
+  }
+  private eddies(): SoundingPlace[] {
     return this.ways.posts.flatMap(({ at, share }) => {
       const force = Math.min(1, Math.abs(this.currents.speed(share)) / EDDIES.full);
       if (force < EDDIES.from || !inside(this.bounds, at, EDDIES.near)) return [];

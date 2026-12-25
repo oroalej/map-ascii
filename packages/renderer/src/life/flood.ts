@@ -278,15 +278,19 @@ float pondAt(vec2 meters) {
   }
   return deep;
 }
+// How low the ground lies here but for its bays and little hollows.
+float lowestAt(vec2 meters) {
+  float low = 0.0;
+  for (int i = 0; i < u_lowlandCount; i++)
+    low = max(low, clamp(2.0 - 2.0 * distance(meters, u_lowlands[i].xy) / u_lowlands[i].z, 0.0, 1.0));
+  return ${float(FLOOD.lowland)} * low + ${float(FLOOD.share)} * skyNoise(meters, ${FLOOD.lows}, ${FLOOD.low}u);
+}
 // How deep the water stands on a street here, m, dry from 0 down; and in y how deep it did at its
 // highest, however deep that was. Beside the streets the ground is ${float(FLOOD.kerb)} m higher.
 vec2 floodAt(vec2 meters) {
   float most = max(u_flood, u_mire.x), pond = pondAt(meters);
   if (most <= 0.0) return vec2(pond, -1.0);
-  float low = 0.0;
-  for (int i = 0; i < u_lowlandCount; i++)
-    low = max(low, clamp(2.0 - 2.0 * distance(meters, u_lowlands[i].xy) / u_lowlands[i].z, 0.0, 1.0));
-  low = ${float(FLOOD.lowland)} * low + ${float(FLOOD.share)} * skyNoise(meters, ${FLOOD.lows}, ${FLOOD.low}u);
+  float low = lowestAt(meters);
   // Where even the lowest hollow would be dry, that is enough to know.
   if (low - shoreAt(most) <= ${float(FLOOD.share - 1)}) return vec2(pond, -1.0);
   low += ${float(FLOOD.bay)} * skyNoise(meters, ${FLOOD.bays}, ${FLOOD.inlet}u) + ${float(+(1 - FLOOD.share - FLOOD.bay).toFixed(4))} * skyNoise(meters, ${PUDDLES.hollows}, ${PUDDLES.hollow}u);

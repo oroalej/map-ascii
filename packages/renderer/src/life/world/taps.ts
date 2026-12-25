@@ -1,7 +1,7 @@
 /** What a click on somebody or something does. */
 import type { DialogueProfile, EmojiMood } from '@atlas/shared';
 import { lngLatToTile, MERCATOR_METERS } from '../../raster/tile-space';
-import { Bystanders, type Heard, LOOKS } from '../bystander';
+import { BACKS_AWAY, Bystanders, type Heard, LOOKS } from '../bystander';
 import { Dazzle, type LifeLight } from '../dazzle';
 import { EMOJI } from '../emoji';
 import { EventTaps } from '../event-taps';
@@ -423,12 +423,26 @@ export function hurryAhead(
   }
 }
 
+/** Off from water in flood: whoever was on their way to it turns round, and all of them hurry. */
+function backAway(life: TileLife, person: Mover | Gatherer, { lng, lat }: Heard, clock: number) {
+  if (life.engaged(person)) return;
+  if (!('kind' in person)) return life.shoo(person);
+  const water = lngLatToTile(life.tile, lng, lat);
+  const nearer = (water.x - person.x) * person.hx + (water.y - person.y) * person.hy > 0;
+  if (nearer && !person.crossingWait && !person.turning && life.canIdle(person)) {
+    life.beginTurn(person);
+    life.turnBack(person);
+  }
+  life.hurry(person, clock, BACKS_AWAY);
+}
+
 /** Someone near to what was heard at the banks looks up (life/bystander.ts). */
 export function notice(
   world: LifeWorld,
   heard: readonly Heard[] = [],
   sunAltitude = 90,
   view?: LngLatBounds,
+  minutes = 720,
 ) {
   for (const cue of heard) {
     const bystanders = (world.bystanders ??= new Bystanders());
@@ -438,6 +452,14 @@ export function notice(
       if (!found || world.keepsStill(owner)) continue;
       const { life, person } = found;
       if (life.momentHost.moments.busy(person) || person.crossingWait?.waiting) continue;
+      if (cue.kind === 'torrent') {
+        backAway(life, person, cue, world.clock);
+        const { sceneHost } = life.momentHost;
+        if (!sceneHost.request(person, world.emojiClock, minutes, 'torrent'))
+          life.requestEmoji(person, 'person', 'scared', world.emojiClock);
+        bystanders.noticed(cue, owner, world.emojiClock);
+        break;
+      }
       const spooked = sunAltitude < LOOKS.dark && cue.kind === 'creak' && !cue.calm;
       // Whoever sits, works or waits for something only looks up from it.
       if (!life.engaged(person)) {

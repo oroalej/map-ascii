@@ -18,6 +18,8 @@ import { Reach } from './reach';
 import { homeOf, runoffRecords, STRIDE } from './records';
 import { runoffFarFragment, runoffFarVertex, runoffFragment, runoffVertex } from './shader';
 
+/** Its program from close by. */
+const NEAR = 'ink-runoff';
 type Held = { vao: WebGLVertexArrayObject | null; count: number };
 
 /** The least ground a stream drains to be drawn, ha, by how much of the ground a character covers, m. */
@@ -41,11 +43,11 @@ export class Runoff {
     this.reach = new Reach(this.network, () => this.flow, leastArea);
   }
 
-  /** Over the characters of the streets. */
+  /** Over the characters of the streets; and there the water of a flood runs, too (flood-flow.ts). */
   readonly near: Drawing = (gl, programs, targets, frame) => {
     if (!programs.roads || isFar(frame.view.camera)) return;
     const { roads } = programs;
-    const near = ['ink-runoff', runoffVertex, runoffFragment] as const;
+    const near = [NEAR, runoffVertex, runoffFragment] as const;
     this.draw([gl, programs, targets, frame], near, () => ({
       ...placeUniforms(roads, targets, frame),
       u_rain: frame.weather.rain,
@@ -65,7 +67,8 @@ export class Runoff {
     more?: () => Record<string, unknown>,
   ) {
     const { flow, tile } = this;
-    if (!flow || flow.small + flow.large <= 0) return;
+    const flooded = id === NEAR && (frame.weather.flood?.level ?? 0) > 0;
+    if (!flow || (flow.small + flow.large <= 0 && !flooded)) return;
     const info = optionalProgram(gl, programs, id, vertex, fragment);
     if (!info) return;
     let held = this.held.get(programs);

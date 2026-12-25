@@ -9,6 +9,7 @@ import { ringGlsl } from '../life/rings';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { Ground, placeGlsl, wetGlsl } from '../shaders/drawings/streets';
 import { float } from '../shaders/float';
+import { floodFlowGlsl, FLOWS } from './flood-flow';
 import { Part } from './records';
 
 /** How far from a stretch's middle anything of it is drawn, m past the street's half width. */
@@ -48,11 +49,12 @@ uniform vec2 u_offset;
 uniform float u_perMeter;
 uniform vec2 u_flow;                   // 0-1: how full the small ones run, and the large ones, which lag
 uniform float u_least;                 // the least ground a stream drains to be drawn from here, ha
+uniform float u_flood;                 // 0-1: how high the water stands in the low streets, which runs in all of them
 flat out vec4 v_ends;
 flat out vec4 v_lay;
 flat out vec4 v_joints;
 flat out vec4 v_way;
-flat out float v_full;                  // how much of its width it has by now, 0-1
+flat out float v_full;                  // how much of its width it has by now, 0-1; below 0 it has no stream
 void main() {
   v_ends = a_ends * u_place.xyxy + u_place.zwzw;
   v_joints = a_joints;
@@ -63,7 +65,8 @@ void main() {
   bool pours = a_way.y > ${Part.ground}.5;
   if (pours) v_ends.zw = mix(v_ends.xy, v_ends.zw, v_full);
   v_lay = vec4(a_lay.x * (a_way.y > ${Part.street}.5 && !pours ? v_full : 1.0), area, a_lay.w);
-  bool drawn = max(area.x, area.y) > 0.02 && a_lay.z >= u_least;
+  bool runs = max(area.x, area.y) > 0.02 && a_lay.z >= u_least, drawn = runs || u_flood > 0.0 && a_way.y == ${Part.street}.0;
+  if (!runs) v_full = -1.0;
   float wide = pours ? ${float(OPENS)} * length(v_ends.zw - v_ends.xy) / u_perMeter : ${float(PAST)};
   float reach = (a_lay.x + wide) * u_perMeter + 2.0 * u_box.y;
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
@@ -119,6 +122,7 @@ export const runoffFragment = letters(
   drawingGlsl +
     placeGlsl +
     threadGlsl +
+    floodFlowGlsl +
     ringGlsl +
     /* glsl */ `
 uniform float u_rain;
@@ -147,6 +151,15 @@ void main() {
   if (part == ${Part.street}) {
     float d = inside(mid) * px, room = half_ - abs(y);
     if (made == ${Ground.none} || d <= 0.0 || room < -${float(PAST)}) discard;
+    // It ends where the water of a flood stands, and that runs over all of the street.
+    float deep = floodAt(metersAt(mid)).x;
+    if (deep > 0.0) {
+      if (deep < ${float(FLOWS.shows[0])} || band || u_flood <= 0.0) discard;
+      look(mid);
+      flow(mid, dir, n, s, y, slope, deep, 64 * own, px);
+      return;
+    }
+    if (v_full < 0.0) discard;
     // From the kerb, or where streets cross, from where it would be.
     edge = min(d, max(room, 0.0) + 1.0);
     spread = ${float(LOOK.spread)} * pow(area, 0.375) * pow(slope * 0.1, -0.1875);
@@ -165,9 +178,8 @@ void main() {
     if (abs(y) > wide) discard;
     edge = wide - abs(y);
     spread = 2.0 * wide;
+    if (floodAt(metersAt(mid)).x > 0.0) discard;
   }
-  // It ends where the water of a flood stands.
-  if (floodAt(metersAt(mid)).x > 0.0) discard;
   look(mid);
   // Fewer of the rain's rings show on it than on the street, or they would hide which way it runs.
   if (u_rain > 0.0) {
