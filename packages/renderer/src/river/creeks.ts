@@ -216,7 +216,7 @@ export class Creeks {
             const half = (side ? right : left) * risen;
             // Its edge runs in and out, and it is never thinner than a character.
             const off = (side ? 1 : -1) * (1.25 * half + Math.max(wide, tall));
-            strips.point(x - (south * off) / wide, y + (east * off) / tall, along, off, left * risen, right * risen, east, south, risen, seed); // prettier-ignore
+            strips.point(x - (south * off) / wide, y + (east * off) / tall, start + along, off, left * risen, right * risen, east, south, risen, seed); // prettier-ignore
           }
         }
         strips.end();
@@ -233,7 +233,6 @@ export class Creeks {
     bounds: LngLatBounds,
     near: number,
   ) {
-    // prettier-ignore
     if (!this.up || !near || !programs.roads || !this.lay(frame, bounds)) return;
     const info = optionalProgram(gl, programs, 'creeks', creekVertex, creekFragment);
     if (!info) return;
