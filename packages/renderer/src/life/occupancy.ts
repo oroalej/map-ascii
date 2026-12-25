@@ -303,6 +303,32 @@ function hasVertexInside(ring: readonly Point[], corners: readonly Point[]): boo
   return false;
 }
 
+/**
+ * Whether a polygon lies wholly to one side of a body, or before or behind it: then they can't
+ * touch. Most of what is near a street stands along it, and this is the cheapest way to tell.
+ */
+function isBeside(b: Body, polygon: Polygon): boolean {
+  const halfLength = b.length / 2 + BOUNDS_PAD_M,
+    halfWidth = b.width / 2 + BOUNDS_PAD_M;
+  let ahead = true,
+    behind = true,
+    left = true,
+    right = true;
+  // Holes lie inside the first ring.
+  for (const p of polygon[0] ?? []) {
+    const dx = p.x - b.x,
+      dy = p.y - b.y,
+      along = dx * b.hx + dy * b.hy,
+      across = dy * b.hx - dx * b.hy;
+    if (along <= halfLength) ahead = false;
+    if (along >= -halfLength) behind = false;
+    if (across <= halfWidth) right = false;
+    if (across >= -halfWidth) left = false;
+    if (!ahead && !behind && !left && !right) return false;
+  }
+  return true;
+}
+
 /** Checks corners AND edges/holes: a center inside a lot does not mean a car fits. */
 export function bodyInside(b: Body, polygon: Polygon, corners = bodyCorners(b)): boolean {
   return (
@@ -790,7 +816,8 @@ export class PolygonIndex {
             entry.y1 < y0 - BOUNDS_PAD_M
           )
             continue;
-          if (bodyHitsPolygon(b, entry.polygon, corners)) return true;
+          if (!isBeside(b, entry.polygon) && bodyHitsPolygon(b, entry.polygon, corners))
+            return true;
         }
     }
     return false;
