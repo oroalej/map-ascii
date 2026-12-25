@@ -8,8 +8,6 @@ on:
     # Sundays 15:23 UTC, 11:23 PM in Naga: GitHub can start hours late, and still be done by morning.
     - cron: '23 15 * * 0'
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-snm96t]
 
 concurrency:
   group: weekly-check
