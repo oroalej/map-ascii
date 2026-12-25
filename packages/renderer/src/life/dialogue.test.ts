@@ -55,6 +55,24 @@ describe('contextual dialogue', () => {
       dialogueEligible({ ...heat, conditions: undefined }, { ...context, profiles: ['weather'] }),
     ).toBe(true);
   });
+  it('talks about wet streets only once the rain is over, and mostly about them then', () => {
+    const wet: DialogueChoice[] = [0, 1, 2].map((i) => ({
+      ...entries[0]!,
+      id: `wet-${i}`,
+      profile: 'companion',
+      conditions: { weather: 'after-rain' },
+    }));
+    const after = { ...context, profiles: ['companion', 'reunion'] as const, wetStreets: 1 };
+    expect(dialogueEligible(wet[0]!, after)).toBe(true);
+    for (const change of [{ wetStreets: undefined }, { wetStreets: 0.3 }, { rain: 1 }])
+      expect(dialogueEligible(wet[0]!, { ...after, ...change })).toBe(false);
+    const said = (c: DialogueContext) => {
+      const selector = new DialogueSelector(3, [...entries, ...wet]);
+      return Array.from({ length: 5 }, () => selector.choose('talk', c, [{}, {}])!.id);
+    };
+    expect(said(after).filter((id) => id.startsWith('wet')).length).toBeGreaterThan(1);
+    expect(said({ ...after, wetStreets: 0 }).some((id) => id.startsWith('wet'))).toBe(false);
+  });
   it('shares defaults, participants and all-participant anchor reach while retaining focus', () => {
     const people = [
       { x: 0, y: 0, figure: 'adult', place: 'monument' },

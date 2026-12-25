@@ -7,6 +7,8 @@ import { DEFAULT_SUN } from '../glyphs/select';
 import { ALL_UP } from '../ascii';
 import { characterMeters, isFar, ramp } from '../characters';
 import { WINDOW_GROUP_OF, windowShareUniform } from '../life/config';
+import { showerUniforms } from '../life/cloudburst';
+import { glareNow } from '../life/roof-wet';
 import type { Sun } from '../life/sun';
 import { optionalProgram } from '../optional-programs';
 import { sunVector } from '../passes';
@@ -252,6 +254,8 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
   if (across > FARTHEST) return;
   const roof = linkRoofs(gl, programs);
   if (!roof) return;
+  const { daylight, weather } = frame;
+  const { rain, wet = 0, cloudCover = 0 } = weather;
   const record = frame.crowned ? targets.sub : targets.subBase;
   const shared = {
     ...drawingUniforms(targets, frame),
@@ -281,6 +285,10 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       u_lamps: shared.u_night * (1 - ramp(characterMeters(view.camera), LAMPS)),
       u_washing: washingOut(frame),
       u_far: far,
+      u_rain: rain,
+      u_wet: wet,
+      u_glare: glareNow({ altitude: frame.sun?.altitude ?? 0, daylight, cloudCover, rain }),
+      ...showerUniforms(frame),
     },
     programs.fullUniforms,
   );

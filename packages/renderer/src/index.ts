@@ -193,7 +193,8 @@ import { captureTap, type TapCaptureFrame } from './life/tap-capture';
 import { tapCarnivalFixture, tapCandleFixture } from './life/tap-fixtures';
 import { CarnivalBoosts, carnivalKey } from './life/carnival-boost';
 import { CandleFlare } from './life/candle-flare';
-import type { Cloudburst } from './life/cloudburst';
+import { fallsAt, type Cloudburst } from './life/cloudburst';
+import { dripping } from './life/drips';
 import { focusHighlights, isFocused, normalizeFocus, type LegendFocus } from './focus';
 import { atCityMinutes, cityTime, type ClockZone } from './life/clock';
 import {
@@ -933,13 +934,18 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** `wetness` of the city and of the slopes: whoever flies from one to the other leaves it there. */
   let cityWet: Wetness | undefined;
   let slopesWet: Wetness | undefined;
-  const stepWet = (seconds: number): Wetness => {
-    cityWet = stepWetness(cityWet, cityRain(), seconds);
-    slopesWet = stepWetness(slopesWet, mountain?.pour.rain ?? 0, seconds);
+  const stepWet = (seconds: number, wind?: WindNow): Wetness => {
+    // Under a little cloud as well, the dry patches stay as the wind had them when it came.
+    const blows = showers.length ? undefined : wind;
+    cityWet = stepWetness(cityWet, cityRain(), seconds, daylight, blows);
+    slopesWet = stepWetness(slopesWet, mountain?.pour.rain ?? 0, seconds, daylight, blows);
     const wet = slopesWet.wet * (mountain?.closeUp(camera) ?? 0);
+    const { under, fall } = wet > cityWet.wet ? slopesWet : cityWet;
     return {
       rain: Math.max(cityWet.rain, mountain?.rainCloseUp(camera) ?? 0),
       wet: Math.max(cityWet.wet, wet),
+      under,
+      fall,
     };
   };
   /** Whether it storms: the visitor chose it, or it is the season's wind. */
@@ -2042,6 +2048,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             wind: worldWind(time),
             weather: {
               rain: rainOnLife(),
+              rainfall: wetness?.rain ?? currentRain(),
+              wetStreets: wetness?.wet ?? 0,
               river: nature.river,
               minutes: cityMinutes,
               season: season?.id ?? null,
@@ -4034,7 +4042,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       if (watch.watched() && !reducedMotion)
         gustOffset = carryGusts(gustOffset, wind, (now - lastCloudAt) / 1000);
       const drying = Math.max(0, now - wetAt) / 1000;
-      wetness = stepWet(drying);
+      wetness = stepWet(drying, wind);
       wetAt = now;
       stepWaters(drying);
       stepSights(now, drying, wind);
@@ -4108,6 +4116,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const weather: Weather = {
         rain: wetness.rain,
         wet: wetness.wet,
+        under: wetness.under,
+        fall: wetness.fall,
         flood: floodHere(),
         bursts: showers,
         year: nature,
@@ -4453,6 +4463,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             drawGround: (at) => drawings!.drawGround(gl, programs!, targets!, { ...drawn, ...at }),
             shadeGround: (at, ground, shake) =>
               drawings!.shadeGround(gl, programs!, targets!, { ...drawn, ...at }, ground, shake),
+            drawWet: (at) => drawings!.drawWet(gl, programs!, targets!, { ...drawn, ...at }),
             drawMoving: (at) => {
               const all = { ...drawn, ...at };
               mountain?.drawUnder(gl, programs!, targets!, all, now);
@@ -5020,6 +5031,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         taps.add(wet ? { ...tap, ground: field } : tap);
         return;
       }
+      const falls = fallsAt(tap.at, showers, wetness ?? { rain: currentRain(), wet: 0 });
       const reaction =
         ground &&
         touch!.react(ground, {
@@ -5031,6 +5043,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           straw: { share: nature.dry, at: skyMeters(sky, tap.at) },
           dark: isDark(tap.at),
           tree: surfaces?.treeAt(crownTiles, tap.at, species(), nature),
+          drips: dripping(falls.wet, falls.rain),
           factual,
           rings: ({ id, parentId }) =>
             !!options.cityLife?.sounds?.bells?.places.some((at) => at === id || at === parentId),

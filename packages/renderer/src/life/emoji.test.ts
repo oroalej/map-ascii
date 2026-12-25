@@ -140,6 +140,29 @@ describe('read-only emoji observer', () => {
     expect(ambientPool(f.o, env).map((x) => x.mood)).toContain('hot');
     expect(ambientPool(f.o, env).map((x) => x.mood)).toContain('melting');
   });
+  it('has children play more in puddles after the rain, and a picture of the lights by night', () => {
+    const f = fixture('person', () => 0.999);
+    const often = (mood: string, o: Partial<EmojiObservation>, env: Partial<LifeEnv>) =>
+      ambientPool({ ...f.o, ...o }, { rain: 0, minutes: 720, clock: 0, ...env })
+        .filter((x) => x.mood === mood)
+        .reduce((sum, { weight }) => sum + weight, 0);
+    const child = { figure: 'child', still: false } as const,
+      stands = { figure: 'adult', still: true } as const;
+    for (const mood of ['playful', 'silly']) {
+      expect(often(mood, child, { wetStreets: 0.8 })).toBeGreaterThan(often(mood, child, {}));
+      const pours = { rain: 1 };
+      expect(often(mood, child, { ...pours, wetStreets: 1 })).toBe(often(mood, child, pours));
+    }
+    const night = { wetStreets: 0.8, sunAltitude: -30, minutes: 1200 };
+    expect(often('photo', stands, night)).toBeGreaterThan(0);
+    expect(often('photo', stands, { ...night, wetStreets: 0.1 })).toBe(0);
+    expect(often('photo', stands, { ...night, sunAltitude: 30 })).toBe(0);
+    expect(often('photo', { ...stands, still: false }, night)).toBe(0);
+    // Under a tree it goes on dripping.
+    const under = { ...stands, visit: { state: 'shade' } as EmojiObservation['visit'] };
+    expect(often('rained', under, { wetStreets: 0.8 })).toBeGreaterThan(0);
+    expect(often('rained', stands, { wetStreets: 0.8 })).toBe(0);
+  });
   it('latches cursor mosquitoes at dusk between ticks, throttles events and drops stale conditions', () => {
     const f = fixture('person', () => 0.999),
       people = new Set([f.m]);

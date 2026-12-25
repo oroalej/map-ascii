@@ -387,6 +387,27 @@ it('hums like a city from afar by its own rhythm, and hisses over wet streets', 
   expect(gain('wetRoad', { ...street, rain: 1 })).toBeGreaterThan(0);
 });
 
+it('has the nearest tires wash by while the street dries', () => {
+  // A vehicle has a speed for as long as it throws up water.
+  const passes = (lng = 0, speed = 10) => ({ ...agent('car', lng), speed });
+  const wash = (wet: number, ...agents: SoundingAgent[]) => gain('wetRoad', scene({ agents, wet }));
+  const levels = [1, 0.7, 0.5, 0.36, 0].map((wet) => wash(wet, passes()));
+  expect(levels).toEqual([...levels].sort((a, b) => b - a));
+  expect(levels[2]).toBeGreaterThan(0);
+  expect(levels.slice(3)).toEqual([0, 0]);
+  expect(wash(1, passes(0, 4))).toBeLessThan(wash(1, passes()));
+  // Not of those who stand, nor louder than in the rain.
+  expect(wash(1, agent('car'))).toBe(0);
+  const rain = gain('wetRoad', scene({ agents: [passes()], wet: 1, rain: 1 }));
+  expect(wash(1, passes())).toBeLessThan(rain);
+  // A busy street is no steady hiss: only the nearest is heard, from where it is.
+  const all = [-0.6, -0.4, 0.2, 0.7].map((lng) => passes(lng));
+  expect(wash(1, ...all)).toBeCloseTo(wash(1, all[2]!));
+  const { pan, near } = loopLevels(scene({ agents: all, wet: 1 })).get('wetRoad')!;
+  expect(pan).toBeGreaterThan(0);
+  expect(near).toBeGreaterThan(0);
+});
+
 it('hears more dogs and fewer horns late at night', () => {
   const agents = [agent('jeepney'), { ...agent(undefined), kind: 'dog' as const }];
   const rate = (name: string, over: Partial<Surroundings>) =>
@@ -719,4 +740,25 @@ describe('the animals of the fields, which only the main thread knows', () => {
     expect(names({})).toEqual(['moo']);
     expect(names({ kind: 'vehicle' })).toEqual(['moo']);
   });
+});
+
+it('hears the birds sing the rain out from the trees, by day, for a minute or so', () => {
+  const chirps = (over: Partial<Surroundings>, share = 0.4) =>
+    calls(scene({ ...ground({ trees: share }), minutes: 600, sunAltitude: 40, zoom: 19, ...over }))
+      .filter(({ name }) => name === 'chirp')
+      .reduce((sum, { perMinute }) => sum + perMinute, 0);
+  const usual = chirps({});
+  // In the rain, and in a drizzle that wets the streets no more than they are, there is none of it.
+  expect(chirps({ rain: 1, wet: 1 })).toBe(0);
+  expect(chirps({ rain: 0.2, wet: 0.7 })).toBeLessThanOrEqual(usual);
+  const after = [1, 0.8, 0.6, 0.4, 0.2, 0].map((wet) => chirps({ wet }));
+  expect([...after].sort((a, b) => b - a)).toEqual(after);
+  expect(after[0]).toBeGreaterThan(5 * usual);
+  // The streets take two minutes and a half to dry: this is a minute of it.
+  expect(after[2]).toBeLessThan(after[0]! / 2);
+  expect(after[5]).toBeCloseTo(usual);
+  // A steady rain leaves them less wet than a downpour, and they sing all the same.
+  expect(chirps({ wet: 0.75 })).toBeGreaterThan(3 * usual);
+  expect(chirps({ wet: 1 }, 0.05)).toBeLessThan(0.5 * after[0]!);
+  expect(chirps({ wet: 1, sunAltitude: -12, minutes: 1380 })).toBe(0);
 });

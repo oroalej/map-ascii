@@ -1233,11 +1233,41 @@ export const BIRD_FLIGHT = {
 } as const;
 
 /**
- * Birds and the weather: from `shelter` rain (0–1) flocks that perch head for the trees and sit
- * it out; a flock's circle drifts `drift` m downwind at full wind strength, and circling it
+ * Birds and the weather: from `shelter` rain (0–1) they stay in, or at least stop feeding; a flock's
+ * circle drifts `drift` m downwind at full wind strength, and circling it
  * speeds up by up to `push` on the downwind side.
  */
 export const BIRD_WEATHER = { shelter: 0.5, drift: 12, push: 0.5 } as const;
+
+/**
+ * Birds that perch sit the rain out in the crown of the nearest tree, out of sight, and burst out
+ * of it once it is over (`Flock.cover`).
+ * - `rain`: 0–1, from where on they go in, which a drizzle never reaches, and below which it is over.
+ * - `leaves`, `closes`: so close to the trunk the leaves hide them, and so far from it they close up
+ *   on their way in, m.
+ * - `starts`, `leaving`, `apart`: a flock is off up to so many s after it first minds the rain, and
+ *   out again so many s after the last of it, its birds up to so many s after each other.
+ * - `round`: it goes round for so many s, and then comes down on the wet grass.
+ * - `peeks`: every so many s one of a flock looks out of the leaves and shakes itself, for so many s.
+ * - `cloud`: a visitor's little cloud sends in those up to so many m around it, and keeps those
+ *   within so many m in there.
+ * - `sings`: the share of flocks of which one is seen to sing once they are out.
+ */
+export const BIRD_COVER = {
+  rain: [0.4, 0.1],
+  leaves: 2,
+  closes: 14,
+  starts: 3,
+  leaving: [1, 9],
+  apart: 1.1,
+  round: [7, 14],
+  peeks: [24, 1.8],
+  cloud: [6, 40],
+  sings: 0.4,
+} as const;
+
+/** How often a bird on wet ground bathes, a beat of its wings and a shake: every so many s, for so long. */
+export const BIRD_BATH = { wet: 0.25, every: 6, lasts: 1.3 } as const;
 
 /**
  * A flying bird's shadow (life/draw.ts): it flies `altitude` m up, so its shadow falls that

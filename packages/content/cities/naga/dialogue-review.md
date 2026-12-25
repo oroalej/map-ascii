@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 700 entries: 574 short, fictional ordinary scenes in 18 categories (283 one-speaker utterances and 291 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works and 6 for a storm. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 709 entries: 583 short, fictional ordinary scenes in 18 categories (288 one-speaker utterances and 295 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works and 6 for a storm. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -218,3 +218,10 @@ Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULO
 - "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".
 - "May kuryente na!" would do for the power as well. Mintz has only the spelling KORIENTE, for electric current, so the line stays with "ilaw", which he has for a lamp and its light.
 - Counting off to a bare root (tulod, guyod) follows how such calls work in Tagalog ("Isa, dalawa, tulak!"). No source attests it for Bikol; it is the first thing to ask a native speaker about.
+
+## Wet streets after the rain (2026-12-25)
+
+Nine scenes, 30 wordings in all, for the minutes in which the streets dry (`weather: "after-rain"`): the slippery road, the cool air and the smell of the soil, trees that go on dripping, a road that steams in the sun, a wet seat, birds that are out again, lights in the wet road at night, and a child who jumps in a puddle.
+
+- All of it is original and fictional. "Espeho" (mirror) is used for a road that shines, because "salming" can also mean glasses or a window pane. "Nag-aaso" (it smokes) stands for steam.
+- **No native speaker has checked these lines.** First to ask about: "nag-aaso" for steam, "maglukso" (jump), "irarom kan kahoy" (under the tree), and "gamgam" (bird), which was already in doubt.

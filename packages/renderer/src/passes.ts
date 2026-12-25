@@ -17,6 +17,7 @@ import type { FolklorePacket } from './life/folklore';
 import { EMPTY_FOLKLORE } from './life/folklore-config';
 import type { CarnivalUniforms } from './life/carnival-boost';
 import type { CandleFlareUniforms } from './life/candle-flare';
+import type { RainFall } from './life/shelter';
 import type { SignalOffsets } from './life/signals';
 import type { cropTint } from './glyphs/select';
 
@@ -1040,6 +1041,9 @@ export type Weather = {
   rain: number;
   /** How wet the streets are, 0–1: they soak in the rain and dry slowly (life/rain.ts). */
   wet?: number;
+  /** How far the rain has got under trees and roofs, 0–1, and how it falls (life/shelter.ts). */
+  under?: number;
+  fall?: RainFall;
   /** The water that stands in the low streets (life/flood.ts); absent while they are dry. */
   flood?: FloodView;
   /** Where the visitor's little clouds rain, besides (life/cloudburst.ts). */
