@@ -281,6 +281,15 @@ export const FINE_PLANS = {
       'BrEEErEEEEEEEErDhDsLLRVVVBBB',
     ),
   ],
+  towtruck: [
+    // A flat bed with ribs across it, a rail down each side and the winch at its front, over the rear
+    // wheels; then the cab, the light bar right across its roof.
+    both(
+      'IIIIIIIIIIIIIIIIIIIIBWWWBmBB',
+      'nEEEErEEEEErEEEEErEEsLLRVVBB',
+      'nEEEErEEEEErEEEEErNNsLLRVVBB',
+    ),
+  ],
   roller: [
     // Two steel drums, and the seat between them.
     both('NNNsBBBBBsNNN', 'NNNsBAAABsNNN'),

@@ -9,6 +9,7 @@ import type {
 import { minutesOf, type RuntimeCityLife } from '@atlas/shared';
 import { useEmojiStore } from '@/state/emoji';
 import { isSearchIndexFile } from '../guards';
+import { Accidents } from './accidents';
 import { Bells } from './bells';
 import type { Site } from './grounds';
 import { airOf, clearness } from './air';
@@ -42,8 +43,8 @@ import { awaited, Bats, Cues, Frogs, Hush, Swarms, type Cry } from './wild';
 
 /** How often the sound follows the map, in ms. */
 const TICK_MS = 250;
-/** And how often it looks for frogs once there are any, so that a croak is heard as it is seen. */
-const FROGS_MS = 60;
+/** And how often for what must be heard as it is seen: frogs that croak, and a bump. */
+const SOON_MS = 60;
 /** No two calls start within this long of each other. */
 const CALL_GAP_MS = 400;
 /** A burst is heard if it broke this recently, s, and only this long after another, in ms. */
@@ -291,6 +292,7 @@ export function startSoundscape(
   const flasher = new Flasher();
   const vendors = new Vendors();
   const crews = new Crews();
+  const accidents = new Accidents();
   const festivities = new FestiveShots();
   const lots = new Lots();
   const tarps = new Tarps();
@@ -307,6 +309,22 @@ export function startSoundscape(
   const playFrogs = () => {
     if (!frogsAbout || !player.running) return;
     frogs.step(atlas.getSurroundings(), performance.now() / 1000).forEach(cry);
+  };
+  const playAccidents = (s: Surroundings, now: number) => {
+    const { skids } = accidents;
+    for (const { name, level, rate, who } of accidents.step(s, now)) {
+      const until = name === 'skid' ? player.answerOf('skid') : undefined;
+      player.play(name, level, 0, rate, who, undefined, until);
+    }
+    // The bump follows so soon that it would be late if it was only made then.
+    if (accidents.skids) player.prepare('bump');
+    // Tires that stand are silent, however late their screech came in.
+    else if (skids) player.answerOf('skid');
+  };
+  /** It only looks this often from the first screech until all is silent. */
+  const playBump = () => {
+    if (accidents.skids && player.running)
+      playAccidents(atlas.getSurroundings(), performance.now() / 1000);
   };
   const cues = new Cues();
   const offCue = atlas.on('cue', (cue: WildCue) => {
@@ -411,6 +429,7 @@ export function startSoundscape(
     for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
       say(sound, level, who);
     crews.step(s, now / 1000).forEach(cry);
+    playAccidents(s, now / 1000);
     festivities.step(s, now / 1000).forEach(cry);
     lots.step(s, now / 1000).forEach(cry);
     // A bolt right here cracks at once, so what it plays must be there.
@@ -464,7 +483,11 @@ export function startSoundscape(
   const gestures = ['pointerup', 'click', 'keydown'] as const;
   for (const gesture of gestures) window.addEventListener(gesture, unlock);
   // The first tick waits its turn: an error in it here would leave nobody able to stop the rest.
-  const timers = [window.setInterval(tick, TICK_MS), window.setInterval(playFrogs, FROGS_MS)];
+  const timers = [
+    window.setInterval(tick, TICK_MS),
+    window.setInterval(playFrogs, SOON_MS),
+    window.setInterval(playBump, SOON_MS),
+  ];
   return () => {
     stopped = true;
     offInteract();

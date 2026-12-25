@@ -135,8 +135,9 @@ export const peddlerCartOffset = (craft: PeddlerCraft) => 0.7 + VEHICLES[craft].
 export type EmergencyCraft = 'ambulance' | 'police' | 'firetruck';
 
 /** What the city's own crews drive: the garbage truck (life/garbage-round.ts), the roller that presses
- * down a repaired road (life/road-repair.ts), and the truck of who mends a line (life/line-repair.ts). */
-export type ServiceCraft = 'garbagetruck' | 'roller' | 'linetruck';
+ * down a repaired road (life/road-repair.ts), the truck of who mends a line (life/line-repair.ts), and
+ * the one that takes a damaged car away on its bed (life/crash.ts). */
+export type ServiceCraft = 'garbagetruck' | 'roller' | 'linetruck' | 'towtruck';
 
 /** The boat that fetches people out of flooded streets (life/rescue-boat.ts). */
 export type RescueCraft = 'rescueboat';
@@ -463,6 +464,18 @@ export const VEHICLES: Readonly<Record<CraftType, VehicleSpec>> = {
     mini: BAR,
     // Lockers down its sides, the boom folded along its back, the cab.
     plan: ['TAAAAAAABGBH', 'XCCCCCCCRRGB', 'TAAAAAAABGBH'],
+  },
+  towtruck: {
+    fine: FINE_PLANS.towtruck,
+    // As big as the garbage truck, so whatever lets that one past lets this one past.
+    height: 2.4,
+    length: 7.5,
+    width: 2.4,
+    speed: 0.8,
+    paints: [P.white],
+    mini: BAR,
+    // A long flat bed with its winch, the light bar over the cab.
+    plan: ['TEEEEEEEEEEBLLGH', 'DEEEEEEEEENBLLRB', 'TEEEEEEEEEEBLLGH'],
   },
   roller: {
     fine: FINE_PLANS.roller,

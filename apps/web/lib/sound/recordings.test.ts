@@ -66,6 +66,6 @@ it('credits every recording, each under a license that allows it', () => {
 it('stays small: only what is heard is loaded, and each file at once', () => {
   const sizes = listed.map(({ id }) => readFileSync(`${DIR}${id}.mp3`).length / 1024);
   expect(Math.max(...sizes)).toBeLessThan(200);
-  expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(24 * 1024);
+  expect(sizes.reduce((sum, size) => sum + size, 0)).toBeLessThan(26 * 1024);
   expect(existsSync(`${DIR}credits.json`)).toBe(true);
 });

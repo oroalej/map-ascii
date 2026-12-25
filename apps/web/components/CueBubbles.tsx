@@ -173,6 +173,7 @@ export function CueBubbles({
           id: c.id,
           kind: 'emoji' as const,
           pair: c.pair,
+          event: c.event,
           point: c.point,
           under: c.under,
           size: nodes.get(c.id)!.size,

@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 787 entries: 612 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 309 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 7 for a storm, 2 for the storm drains, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 796 entries: 612 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 309 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -391,6 +391,34 @@ Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULO
 - "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".
 - "May kuryente na!" would do for the power as well. Mintz has only the spelling KORIENTE, for electric current, so the line stays with "ilaw", which he has for a lamp and its light.
 - Counting off to a bare root (tulod, guyod) follows how such calls work in Tagalog ("Isa, dalawa, tulak!"). No source attests it for Bikol; it is the first thing to ask a native speaker about.
+
+## A road accident (2026-12-24)
+
+Nine one-speaker lines, one for each moment of it (`conditions.works`), each with two or three other wordings (`also`). The officer who directs the traffic says the lines of a flagger, `works-flag-stop` and `works-flag-go`. Three of the nine are phrases that a source prints whole; the others are put together from words that are in one. None quotes a real person, and **no native speaker has checked them**.
+
+| ID | Bikol | English | Said by | How sure |
+| --- | --- | --- | --- | --- |
+| accident-bumped | Raot an bumper ko! | My bumper is damaged! | a driver, just after the bump | fairly sure: a sentence of Mintz's with another noun |
+| accident-sorry | Pasensya na tabi. | I'm sorry. | the driver who bumped the other | sure: printed whole (Omniglot) |
+| accident-unhurt | Mayo man nin nalugadan! | Nobody is hurt! | a driver, to the police | fairly sure: `mayo`, `man` and `nin` are attested, the form `nalugadan` was not seen in print |
+| accident-call-police | Umapod ka nin pulis! | Call the police! | a neighbor who looks on | sure: printed whole (Omniglot) |
+| accident-police-here | Yaon na an pulis! | The police are here! | a neighbor who looks on | fairly sure: built as "Yaon na an trak!", which nobody has checked either |
+| accident-queued | Grabe an traffic! | The traffic is terrible! | a driver in the queue | sure: printed whole (Mintz) |
+| accident-detour | Maagi na sana ako sa ibang tinampo. | I'll just take another street. | a driver in the queue who turns into a side street, or back | fairly sure: each word is attested (ÁGI, to pass by or through; IBÁ, the other) |
+| accident-towing | Luway... luway... tama na! | Easy... easy... that's it! | the driver of the tow truck, while the car goes up | fairly sure: each word is attested |
+| accident-road-open | Bukas na an tinampo! | The road is open again! | an officer, once it is all cleared | fairly sure: each word is attested |
+
+The dictionary is Mintz's (1971), which says of itself that it follows the Bikol of Naga City. Its entries were read on the Manifold pages that each line links to, through a tool that relays short quotes, so the accents may differ a little from print.
+
+- "Raot an bumper ko!" is Mintz's "Ra'ót an aúto ko" (he translates: something's wrong with my car) with the English `bumper` for the car. "Ayko! An bumper ko!" (Ouch! My bumper!) was dropped: `aykó` was found only in the 1971 dictionary and may sound old, `aráy` beside it is what Tagalog says too, and "ouch" sounds as if somebody were hurt.
+- `Nalugadan` is the first to ask a Naga speaker about. It is the regular past of a form that Mintz gives (LÚGAD with MA-+-AN, to get wounded or injured). `Nakulgan`, from KULÓG (to be hurt), would be the other choice, and was not seen in print either.
+- "Umapod ka nin pulis!" was chosen over "Apodon ta an pulis!" because it is printed as it stands. Omniglot also has it with `ki` for `nin`.
+- `Pulis` is Omniglot's spelling; Mintz has `polís`. He spells `trápik`; the catalog has it in English, `traffic`.
+- The other wordings use words that are in the catalog already: `hala`, `Dios ko`, `lunadan`, `hay salamat`, `haloy`, `sa enot`, `guyod`, `ulang`, `dagos`, `habo ko`. `Load` is prepaid phone credit, as everybody says.
+- `Bukas` is "open" here. In Tagalog it is also "tomorrow", with another stress, but not in Bikol, where that is `sa aga`.
+- `Tinampo` and not `dalan`: Mintz has TINAMPÓ for a road or a street, and calls DÁLAN a path or a trail.
+- `Luway` and not "dahan-dahan", `Mayo` and not "wala", `tabi` and not "po": the owner wants no Tagalog word where Bikol has its own.
+- Left out: "Okey ka sana?" (Are you all right?), as no source has the question, and a warning about broken glass, as SALMÍNG is also a mirror or eyeglasses. No Bikol word for a tow truck was found, so no line names it; GUYOD, to drag, is the nearest verb.
 
 ## Wet streets after the rain (2026-12-25)
 

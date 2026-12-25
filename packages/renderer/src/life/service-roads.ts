@@ -82,7 +82,12 @@ type Rect = { x0: number; y0: number; x1: number; y1: number };
 /** A place on a street, m along it. */
 export type Place = { street: Street; at: number };
 /** A curb on a street, and how far it is from where one wants to be, m. */
-export type Curb = Place & { spot: CurbSpot; off: number };
+export type Curb = Place & {
+  spot: CurbSpot;
+  off: number;
+  /** It is on the street itself, for whoever only drives by. */
+  through?: true;
+};
 type LngLat = readonly [number, number];
 export type Way = {
   /** The streets one after another, from the one it starts on, and where each is got on. */
@@ -605,7 +610,8 @@ export class ServiceRoads {
    * Whether nothing fixed is in the way there, nor all the way over to it and back into the lane. With
    * `soon` it is answered at once, not only if there is time for it in this step.
    */
-  roomAt(curb: Pick<Curb, 'street' | 'at' | 'spot'>, soon = false): boolean {
+  roomAt(curb: Omit<Curb, 'off'>, soon = false): boolean {
+    if (curb.through) return true;
     const { street, at, spot } = curb,
       { life, code, length } = street,
       { scenes, laneTerrain: terrain } = life,
@@ -702,8 +708,11 @@ export class ServiceRoads {
     }
     return found;
   }
-  /** The streets in a part of a tile that are wide enough, each way they are driven, and their boxes. */
-  private *streetsIn(life: TileLife, rect: Rect, width: number) {
+  /**
+   * The streets in a part of a tile, or so near to it, m, that are wide enough, each way they are
+   * driven, and their boxes.
+   */
+  private *streetsIn(life: TileLife, rect: Rect, width: number, near = 0) {
     const { kinds, starts, coords, oneway } = life.geo;
     for (let line = 0; line < kinds.length; line++) {
       if (!usableLines.vehicle.includes(kinds[line]! as LifeLine)) continue;
@@ -717,7 +726,8 @@ export class ServiceRoads {
         box.x1 = Math.max(box.x1, x);
         box.y1 = Math.max(box.y1, y);
       }
-      if (box.x1 < rect.x0 || box.x0 > rect.x1 || box.y1 < rect.y0 || box.y0 > rect.y1) continue;
+      if (box.x1 < rect.x0 - near || box.x0 > rect.x1 + near) continue;
+      if (box.y1 < rect.y0 - near || box.y0 > rect.y1 + near) continue;
       for (const code of [line * 2, line * 2 + 1])
         if (!oneway?.[line] || oneway[line] === (code & 1 ? -1 : 1))
           yield { street: this.street(life, code), box };
@@ -750,6 +760,24 @@ export class ServiceRoads {
       }
     }
     return found.sort((a, b) => a.off - b.off);
+  }
+  /** A place in the middle of a street, for whoever drives over it the way that `heading` says. */
+  placesAt(at: LngLat, heading: readonly [number, number]): Curb[] {
+    const found: Curb[] = [];
+    for (const life of this.lives) {
+      const { x, y } = lngLatToTile(life.tile, ...at),
+        p = { x: x / life.perMeter, y: y / life.perMeter };
+      if (!this.owned(life, p)) continue;
+      for (const { street } of this.streetsIn(life, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, 0, 1)) {
+        const near = this.nearest(street, p),
+          { hx, hy } = this.pointAt(street, near.at);
+        if (near.off > SERVICE_ROADS.same || hx * heading[0] + hy * heading[1] < HAILING.straight)
+          continue;
+        const spot = { x, y, hx, hy, direction: street.code & 1 ? -1 : 1 } as CurbSpot;
+        found.push({ street, at: near.at, spot, off: 0, through: true });
+      }
+    }
+    return found;
   }
   /** The nearest curb on one street; none, too, if `spent`. */
   curbBy(

@@ -13,6 +13,8 @@ import { runtimeStallRows, type StallRow, type StallRowConfig } from './stall-ro
 import type { Source } from './schemas';
 import {
   runtimeStreetWorks,
+  type AccidentsConfig,
+  type RuntimeAccidents,
   type RuntimeStreetWorks,
   type StreetWorksConfig,
   type WorkHours,
@@ -253,6 +255,8 @@ export type CityLifeConfig = {
   evening?: EveningConfig;
   /** The garbage round and road repairs; a city without them has none. */
   works?: StreetWorksConfig;
+  /** Two cars that bump now and then, the police and the tow truck; without it, nobody ever does. */
+  accidents?: AccidentsConfig;
   /** When people who live beside the railway come out to wave at trains; without it, nobody does. */
   waving?: WavingConfig;
   /** Where the rhythm comes from (content rule: claims carry a source). */
@@ -262,7 +266,7 @@ export type CityLifeConfig = {
 export type RuntimeEvening = Omit<EveningConfig, 'source'>;
 export type RuntimeCityLife = Omit<
   CityLifeConfig,
-  'evening' | 'routes' | 'seasons' | 'sounds' | 'stalls' | 'works' | 'waving'
+  'evening' | 'routes' | 'seasons' | 'sounds' | 'stalls' | 'works' | 'accidents' | 'waving'
 > & {
   evening?: RuntimeEvening;
   routes?: RuntimeRoutes;
@@ -270,6 +274,7 @@ export type RuntimeCityLife = Omit<
   seasons?: RuntimeSeasonConfig[];
   sounds?: RuntimeLifeSounds;
   works?: RuntimeStreetWorks;
+  accidents?: RuntimeAccidents;
   waving?: RuntimeWaving;
 };
 function runtimeLifeSounds({
@@ -301,7 +306,7 @@ const runtimeEvening = ({ home, bed, rise, dinner, tv }: EveningConfig): Runtime
   tv,
 });
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { evening, routes, seasons, sounds, stalls, works, waving, ...general } = life;
+  const { evening, routes, seasons, sounds, stalls, works, accidents, waving, ...general } = life;
   return {
     ...general,
     ...(evening && { evening: runtimeEvening(evening) }),
@@ -310,6 +315,7 @@ export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
     ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
     ...(works && { works: runtimeStreetWorks(works) }),
+    ...(accidents && { accidents: { every: accidents.every } }),
     ...(waving && { waving: { hours: waving.hours } }),
   };
 }

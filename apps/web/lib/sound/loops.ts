@@ -38,6 +38,7 @@ import { WADING_LOOPS } from './wading';
 import { WATER } from './water';
 import { WING_LOOPS } from './wings';
 import { WORK_LOOPS } from './works';
+import { WRECK_LOOPS } from './wrecks';
 import type { MadeLoop } from './synth';
 
 const TAU = 2 * Math.PI;
@@ -532,6 +533,7 @@ export const LOOPS: Record<MadeLoop, Build> = {
   ...BREEZE_LOOPS,
   ...HAND_LOOPS,
   ...WORK_LOOPS,
+  ...WRECK_LOOPS,
   ...WING_LOOPS,
   ...DUCK_LOOPS,
   ...FESTIVE_LOOP_BUILDS,

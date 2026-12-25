@@ -8,6 +8,8 @@ export type BubbleLayout = {
   point: readonly [number, number];
   under?: number | undefined;
   size: { width: number; height: number };
+  /** It may lie over a map label where nothing else is free (`EmojiCue.event`). */
+  event?: boolean;
 };
 /** Shared production layout. Each pair either commits every body and thought dot, or none. */
 export function layoutBubbles(
@@ -48,13 +50,11 @@ export function layoutBubbles(
               label.top + label.height > envelope.top,
           )
         : [];
-      const footprint = placeSpeech(
-        point,
-        size,
-        viewport,
-        nearby.length ? [...occupied, ...nearby] : occupied,
-        cue.under,
-      );
+      const place = (taken: readonly SpeechRect[]) =>
+        placeSpeech(point, size, viewport, taken, cue.under);
+      const footprint =
+        (nearby.length ? place([...occupied, ...nearby]) : undefined) ??
+        (!nearby.length || cue.event ? place(occupied) : undefined);
       if (!footprint) break;
       occupied.push(footprint);
       placed.push([

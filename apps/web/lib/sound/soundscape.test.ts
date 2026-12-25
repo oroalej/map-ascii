@@ -391,6 +391,39 @@ it('hears those who mend the road for as long as they are on the map', async () 
   play.mockRestore();
 });
 
+it('hears a bump as it is seen, has it at hand from the first screech, and ends the screech', async () => {
+  s = { ...s, zoom: 19, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const prepare = vi.spyOn(Player.prototype, 'prepare');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const car = { kind: 'vehicle' as const, vehicle: 'car' as const, lng: 0, lat: 0 };
+  const heard = () => play.mock.calls.map(([name]) => name);
+  const screech = () => play.mock.calls[0]?.[6];
+  await vi.advanceTimersByTimeAsync(1000);
+  // It looks no more often than ever while nothing happens.
+  expect(atlas.getSurroundings).toHaveBeenCalledTimes(4);
+  expect(prepare).not.toHaveBeenCalledWith('bump');
+  s = { ...s, agents: [{ ...car, skids: true }] };
+  await vi.advanceTimersByTimeAsync(300);
+  expect(heard()).toEqual(['skid']);
+  expect(prepare).toHaveBeenCalledWith('bump');
+  s = { ...s, agents: [{ ...car, skids: true, wreck: { end: 'nose', since: 0.02 } }] };
+  await vi.advanceTimersByTimeAsync(70);
+  expect(heard()).toEqual(['skid', 'bump']);
+  expect(screech()?.aborted).toBe(false);
+  s = { ...s, agents: [{ ...car, wreck: { end: 'nose', since: 0.1 } }] };
+  await vi.advanceTimersByTimeAsync(70);
+  expect(screech()?.aborted).toBe(true);
+  atlas.getSurroundings.mockClear();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(atlas.getSurroundings).toHaveBeenCalledTimes(4);
+  expect(heard()).toEqual(['skid', 'bump']);
+  stop();
+  play.mockRestore();
+  prepare.mockRestore();
+});
+
 it('shuts the doors of a car that has parked, and ticks its hazard lights while it waits', () => {
   context.state = 'running';
   const play = vi.spyOn(Player.prototype, 'play');

@@ -20,10 +20,24 @@ import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
  * What someone at work on the street is doing: `lift` and `load`, once, pick a bag up from the ground
  * and throw it into the truck; a flagger holds out red or green. Who hauls has both hands on something
  * and pulls it along, walking backward (life/branches.ts); who pushes leans on it and walks on
- * (life/stalled.ts).
+ * (life/stalled.ts). After an accident (life/crash.ts) someone calls for help, the police write down
+ * what happened and sweep up, and the driver of the tow truck bends down to hook it on.
  */
 export type StreetWork =
-  'dig' | 'drill' | 'rake' | 'hammer' | 'lean' | 'lift' | 'load' | 'stop' | 'go' | 'haul' | 'push';
+  | (
+      | 'dig'
+      | 'drill'
+      | 'rake'
+      | 'hammer'
+      | 'lean'
+      | 'lift'
+      | 'load'
+      | 'stop'
+      | 'go'
+      | 'haul'
+      | 'push'
+    )
+  | ('phone' | 'note' | 'sweep' | 'hook');
 /** What of that is done with something in their hands. */
 export type Tool = Exclude<StreetWork, 'haul' | 'push'>;
 
@@ -33,7 +47,7 @@ export type Tool = Exclude<StreetWork, 'haul' | 'push'>;
  * a pile.
  */
 export type WorksThing = {
-  kind: RepairThing | 'sack' | BuildingThing;
+  kind: RepairThing | 'sack' | BuildingThing | CrashThing;
   length: number;
   width: number;
   amount?: number;
@@ -50,6 +64,8 @@ export type WorksThing = {
   hit?: HoleHit;
 };
 export type RepairThing = 'pit' | 'soil' | 'gravel' | 'cone' | 'pothole';
+/** After an accident: the black marks of tires that braked, and the bits that broke off. */
+export type CrashThing = 'skid' | 'shards';
 /** On a building site: all that is fenced off, the building, and what stands about. */
 export type BuildingThing =
   'lot' | 'building' | 'sand' | 'gravel' | 'blocks' | 'bars' | 'hut' | 'mixer' | 'crane';

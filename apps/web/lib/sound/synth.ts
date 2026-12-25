@@ -78,6 +78,10 @@ const LOOPED = [
   'gabble',
   // A line that is down.
   'buzz',
+  // A tow truck at work.
+  'beeper',
+  'hydraulics',
+  'winch',
   'tarpRain',
 ] as const;
 const SINGLE = [
@@ -218,6 +222,9 @@ const SINGLE = [
   'sweep',
   // A line that is down.
   'snap',
+  // A road accident.
+  'skid',
+  'bump',
   'backBeep',
   'carDoor',
   'tarpPull',
@@ -266,6 +273,8 @@ const SHOT_STAND_INS = {
   drip: 'plop',
   bamboo: 'creak',
   dogYawn: 'yawn',
+  bedClank: 'clank',
+  sweepUp: 'broom',
   // Children on a ride, and a whole city as the year is over.
   carnivalLaugh: 'squeal',
   newYearRoar: 'cheer',

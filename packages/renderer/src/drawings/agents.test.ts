@@ -16,6 +16,7 @@ import { ProcessionGlyph } from '../life/procession-glyphs';
 import type { PersonLook } from '../life/people';
 import { parasolsOn, pointedAgent } from '../life/pointed';
 import type { VisibleAgent } from '../life/simulate';
+import { TOW_BED, type Towing } from '../life/crash-look';
 import { ROUND } from '../life/garbage-round';
 import { REPAIR } from '../life/road-repair';
 import type { StreetWork, WorksThing } from '../life/street-works';
@@ -36,6 +37,7 @@ import type { Fowl } from '../touch/brood';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { drawMoving, layMoving, linkAgents, printMoving } from './agents';
 import { WADING } from './wading';
+import { OFFICER, TOW_COLORS } from './wreck';
 import { Marked, type DrawingFrame } from './frame';
 import { GLIDES } from './glide';
 import { KITE_FORMS } from './kites';
@@ -432,7 +434,8 @@ it('prints over the map only those that glide, once their program has linked', (
         ? (...args: unknown[]) => void calls(args.at(-1))
         : (all as never)[name],
   });
-  const frame = frameOf([car(0, 0), agent(0, 6, {}), car(9, 0, { parked: true })]);
+  const passer = agent(0, 6, {});
+  let frame = frameOf([car(0, 0), passer, car(9, 0, { parked: true })]);
   const print = (over: boolean) => {
     drawMoving(counting, programs, targets, frame);
     calls.mockClear();
@@ -453,6 +456,16 @@ it('prints over the map only those that glide, once their program has linked', (
     { u_clears: false, u_paper: 'given', u_over: true, u_stands: true },
     { u_over: true, u_stands: false },
   ]);
+  // Those on foot at something that happens in the street go over them too, whoever comes first.
+  const there = agent(0, 9, { stays: true, inspectionId: 5 });
+  for (const all of [
+    [there, passer],
+    [passer, there],
+  ]) {
+    frame = frameOf([car(0, 0), ...all]);
+    expect(print(false)).toEqual([[1]]);
+    expect(print(true)).toEqual([[1], [1]]);
+  }
 });
 
 /** A vehicle that heads so many degrees clockwise from facing right. */
@@ -823,6 +836,36 @@ it('keeps a parked car and its neighbors where they are while its alarm blinks',
       expect(lamps.flags & Flag.bare).toBe(Flag.bare);
       expect([lamps.col, lamps.row]).toEqual([col - wider / 2, row - wider / 2]);
       expect(lamps.rows - rows).toBe(wider);
+    }
+});
+
+it('keeps whoever stands beside a damaged car there while its hazard lamps blink', () => {
+  const crash = { end: 'tail', since: 9, steam: 0 } as const;
+  for (const zoom of [19, 19.4, 19.8])
+    for (let x = -3; x <= 3; x += 0.2) {
+      const [off, on] = [false, true].map((on) => {
+        const lamps = { kind: 'hazard', on } as const;
+        const them = [car(0, 0, { wreck: crash, lamps }), agent(x, 1.4, { kind: 'person' })];
+        return draw(frameOf(them, { camera: { ...camera, zoom } })).filter(({ flags }) => flags & Flag.whole).length; // prettier-ignore
+      });
+      expect(on).toBe(off);
+    }
+});
+
+it('shows both drivers beside their cars, also in the steam and right next to each other', () => {
+  glide();
+  const crash = (end: 'tail' | 'nose') => ({ end, since: 9, steam: 1 });
+  for (const zoom of [18.6, 19, 19.4, 20])
+    for (let x = -4; x <= 3; x += 0.2) {
+      const them = [
+        car(2.2, 0, { wreck: crash('tail'), inspectionId: 1 }),
+        car(-2.2, 0, { wreck: crash('nose'), inspectionId: 2 }),
+        ...[x, x + 2.4].map((x, i) => agent(x, 1.5, { stays: true, inspectionId: 3 + i })),
+      ];
+      const people = draw(frameOf(them, { camera: { ...camera, zoom } }, { time: 5 })).filter(({ flags }) => flags & Flag.whole && !(flags & CellBit.vehicle)); // prettier-ignore
+      expect(people.length, `${zoom} ${x.toFixed(1)}`).toBe(2);
+      // Where they are more than one character, a vehicle may be in front of some of them.
+      if (zoom <= 19) expect(people.some(({ hidden }) => hidden)).toBe(false);
     }
 });
 
@@ -3262,4 +3305,212 @@ it('lays everybody out once a frame, for their shadows and then for themselves',
   // A frame that asks for no shadows lays them out by itself.
   expect(draw(frameOf([car(0, 0)]))).toHaveLength(1);
   expect(casters.all()).toHaveLength(1);
+});
+
+describe('a road accident', () => {
+  const nose = { end: 'nose', since: 60 } as const;
+  const towed = { vehicle: 'car', paint: 3, look: 9, back: 1.3, right: 0, turn: 0 } as const;
+  const truck = (tow?: Towing, degrees = 0) =>
+    heads(degrees, { vehicle: 'towtruck', paint: 0, inspectionId: 3, ...(tow && { tow }) });
+  /** Where each drawing is on the sheet, which tells which one it is. */
+  const which = (...all: VisibleAgent[]) => {
+    draw(frameOf(all));
+    return sheetAt.map((place) => place.join());
+  };
+
+  it('dents a car for good, and each in its own way', () => {
+    const [whole] = which(car(0, 0, { inspectionId: 9 }));
+    const dented = (inspectionId: number, since = 60) =>
+      which(car(0, 0, { inspectionId, wreck: { ...nose, since } }))[0];
+    expect(dented(9)).not.toBe(whole);
+    expect(dented(9)).toBe(dented(9, 300));
+    expect(new Set([9, 10, 11, 12, 13].map((id) => dented(id))).size).toBeGreaterThan(1);
+    expect(which(car(0, 0, { inspectionId: 9, wreck: { ...nose, end: 'tail' } }))[0]).not.toBe(dented(9)); // prettier-ignore
+  });
+
+  it('draws the car on a tow truck as it was on the street, over the truck and turned with it', () => {
+    for (const degrees of [0, 90, 200]) {
+      const street = heads(degrees, { inspectionId: 9, paint: 3, wreck: nose });
+      const [alone] = which(street);
+      const colors = draw(frameOf([street]))[0]!.colors;
+      const tow = { bed: 0, load: { ...towed, wreck: nose } };
+      expect(which(truck(tow, degrees)).at(-1), String(degrees)).toBe(alone);
+      const [under, load, ...more] = draw(frameOf([truck(tow, degrees)]));
+      expect(more).toEqual([]);
+      expect(load!.colors).toEqual(colors);
+      expect(load!.flags & Flag.bare).toBeTruthy();
+      // As far behind the middle of the truck as it is on the bed.
+      const { box, metersPerPx } = frameOf([]);
+      const by = [load!.col + load!.cols / 2 - under!.col - under!.cols / 2, load!.row + load!.rows / 2 - under!.row - under!.rows / 2]; // prettier-ignore
+      const [x, y] = by.map((at, i) => at * box[i]! * metersPerPx) as [number, number];
+      const back = [Math.cos, Math.sin].map((of) => -towed.back * of((degrees * Math.PI) / 180));
+      expect(Math.hypot(x - back[0]!, y - back[1]!)).toBeLessThan(box[1] * metersPerPx);
+    }
+  });
+
+  it('keeps bed, cable and car in place on the truck, whole characters apart, as it drives off', () => {
+    glide();
+    const tow = { bed: 0.4, hook: { back: 2, right: 0 }, winds: true, load: towed } as const;
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      const one = { ...truck(tow), lng: at(i * 0.013, 0)[0], ahead: at(i * 0.013 + 1, 0) };
+      const all = draw(frameOf([one]));
+      const apart = all.map(({ col, row }) => [col - all[0]!.col, row - all[0]!.row]);
+      for (const by of apart.flat()) expect(Math.abs(by - Math.round(by))).toBeLessThan(1e-4);
+      seen.add(String(apart.map((by) => by.map(Math.round))));
+    }
+    expect(seen.size).toBe(1);
+  });
+
+  it('leaves the car where it is as it is hooked on, and right in its place on the bed as that slides', () => {
+    glide();
+    const { slides, front, end } = TOW_BED;
+    const middle = (front + end) / 2;
+    const { box } = frameOf([]);
+    const midOf = ({ col, row, cols, rows }: Instance) => [col + cols / 2, row + rows / 2] as const;
+    for (let degrees = 1; degrees < 360; degrees += 13) {
+      const [cos, sin] = [Math.cos, Math.sin].map((of) => of((degrees * Math.PI) / 180)) as [number, number]; // prettier-ignore
+      const load = (back: number) => ({ ...towed, wreck: nose, back });
+      const last = (tow: Towing) => draw(frameOf([truck(tow, degrees)])).at(-1)!;
+      const far = middle + slides + 4.6;
+      const [x, y] = [-far * cos, -far * sin];
+      const street = agent(x, y, { kind: 'vehicle', vehicle: 'car', paint: 3, inspectionId: 9, wreck: nose, ahead: at(x + cos, y + sin) }); // prettier-ignore
+      const [was, is] = [draw(frameOf([street]))[0]!, last({ bed: 1, load: load(far) })].map(midOf);
+      // Not by more than a line, however the truck had to be turned to be drawn.
+      expect(Math.hypot((was![0] - is![0]) * box[0], (was![1] - is![1]) * box[1]), String(degrees)).toBeLessThan(box[1] * 1.3); // prettier-ignore
+      const apart = new Set<string>();
+      for (let bed = 0.05; bed <= 1; bed += 0.05) {
+        const all = draw(frameOf([truck({ bed, load: load(middle + slides * bed) }, degrees)]));
+        const [plate, up] = all.slice(-2) as [Instance, Instance];
+        apart.add([up.col - plate.col, up.row - plate.row].map(Math.round).join());
+      }
+      expect(apart.size, String(degrees)).toBe(1);
+    }
+  });
+
+  it('still draws the car behind a truck that has left the screen', () => {
+    const { view, metersPerPx } = frameOf([]);
+    const right = (view.width / 2) * metersPerPx;
+    const tow = { bed: 1, load: { ...towed, back: 9 } };
+    const away = (x: number) => draw(frameOf([agent(x, 0, { kind: 'vehicle', vehicle: 'towtruck', paint: 0, inspectionId: 3, tow })])); // prettier-ignore
+    expect(away(right + 5)).not.toEqual([]);
+    expect(drawn.at(-1) && away(right + 40)).toEqual([]);
+  });
+
+  it('leaves what was hit where it is, right up to the other, and keeps the bed on a truck that stands', () => {
+    const lamps = { kind: 'hazard', on: true } as const;
+    const places = (parked?: true) => {
+      const truckWith = { ...truck({ bed: 0.4, load: towed }), lamps, parked };
+      const hit = [0, 4.1].map((x) => car(x, 9, { inspectionId: 5 + x, wreck: nose, lamps, parked })); // prettier-ignore
+      return draw(frameOf([truckWith, ...hit])).map(({ col, row }) => [col, row]);
+    };
+    for (const smooth of [false, true]) {
+      if (smooth) glide();
+      expect(places(true)).toEqual(places());
+    }
+  });
+
+  it('has the bed apart from the frame only while it is out, and the cable only with its hook', () => {
+    const parts = (tow: Towing) => draw(frameOf([truck(tow)]));
+    expect(which(truck({ bed: 0 }))).toEqual(which(truck()));
+    const [half, out] = [0.5, 1].map((bed) => parts({ bed }));
+    expect([half!.length, out!.length]).toEqual([2, 2]);
+    expect(out![1]!.col).toBeLessThan(half![1]!.col);
+    const cable = parts({ bed: 1, hook: { back: 9, right: 0.5 } }).filter(
+      ({ colors }) => colors[0] === TOW_COLORS.cable,
+    );
+    expect(cable.length).toBeGreaterThan(15);
+    // Its end lies on the street, where who hooks it on is over it.
+    const crew = agent(-9.3, 0.4, person({ kind: 'crew' }));
+    const all = draw(frameOf([crew, truck({ bed: 1, hook: { back: 9, right: 0.5 } })]));
+    expect(all.some(({ flags, colors }) => flags & Flag.whole && !(flags & CellBit.vehicle) && colors[0] !== TOW_COLORS.cable)).toBe(true); // prettier-ignore
+  });
+
+  it('casts a shadow for a car on the bed from as high up as that is, and none for cable and marks', () => {
+    const shades = (tow: Towing) => shadesOf(truck(tow)).map((shade) => shade.slice(6, 8));
+    const [[under], [up, top]] = shades({ bed: 0, load: towed }) as [number[], number[]];
+    expect(under).toBe(0);
+    expect(up).toBeGreaterThan(0.8);
+    expect(top! - up!).toBeCloseTo(VEHICLES.car.height);
+    // Hardly up yet, it is near the street.
+    const { slides, end } = TOW_BED;
+    const low = shades({ bed: 1, load: { ...towed, back: end + slides } }).at(-1)!;
+    expect(low[0]).toBeLessThan(0.1);
+    const hook = { back: 9, right: 0 };
+    expect(shades({ bed: 1, hook })).toHaveLength(shades({ bed: 1 }).length);
+    for (const kind of ['skid', 'shards'] as const) {
+      const works = { kind, length: 4, width: 2 } as const;
+      expect(shadesOf(agent(0, 0, { prop: 'works', works })), kind).toEqual([]);
+      const lies = draw(frameOf([agent(0, 0, { prop: 'works', works })]));
+      expect(
+        lies.every(({ flags }) => flags & Flag.lies),
+        kind,
+      ).toBe(true);
+    }
+  });
+
+  it('flashes the light bar of a tow truck by itself, without the blue and red of the others', () => {
+    const flash = (half: 0 | 1) => {
+      const [one] = draw(frameOf([{ ...truck(), beacon: { colors: [0, 1], half } }]));
+      return [one!.flags >> Flag.beacon, stampsAt.join()];
+    };
+    const [left, right] = [flash(0), flash(1)];
+    expect([left[0], right[0]]).toEqual([0, 0]);
+    expect(left[1]).not.toBe(right[1]);
+  });
+
+  it('lights white lamps on what backs, as long as it does', () => {
+    const [ahead] = which(car(0, 0, { inspectionId: 9 }));
+    expect(which(car(0, 0, { inspectionId: 9, backs: true }))[0]).not.toBe(ahead);
+  });
+
+  it('sparks once as two touch, and steams while the hood does, the way the wind blows', () => {
+    const over = (wreck: VisibleAgent['wreck'], time = 100, dir = [0, 0]) =>
+      above(frameOf([car(0, 0, { inspectionId: 9, wreck })], {}, { time, weather: { rain: 0, wind: { dir, strength: 1 } } as unknown as DrawingFrame['weather'] })); // prettier-ignore
+    expect(over({ ...nose, since: 0.2 }).length).toBeGreaterThan(6);
+    // Only once for the two of them.
+    expect(over({ end: 'tail', since: 0.2 })).toEqual([]);
+    expect(over(nose)).toEqual([]);
+    expect(over({ ...nose, steam: 1 }).length).toBeGreaterThan(
+      over({ ...nose, steam: 0.3 }).length,
+    );
+    expect(over({ ...nose, steam: 1 }, 0)).toEqual([]);
+    const middle = (dir: number[]) => {
+      const all = over({ ...nose, steam: 1 }, 100, dir);
+      return all.reduce((sum, { row }) => sum + row, 0) / all.length;
+    };
+    expect(middle([0, -1])).toBeLessThan(middle([0, 1]) - 2);
+    // Also on the truck that takes it away.
+    const load = { ...towed, wreck: { ...nose, steam: 1 } };
+    expect(above(frameOf([truck({ bed: 0, load })], {}, { time: 100 })).length).toBeGreaterThan(3);
+  });
+
+  it('dresses the police in blue with a cap, all of them alike', () => {
+    const officer = (inspectionId: number, work?: StreetWork) =>
+      draw(frameOf([agent(0, 0, { ...person({ kind: 'officer' }), inspectionId, work })], {}, { time: 100 })); // prettier-ignore
+    const looks = [1, 2, 3, 4, 5, 6].map((id) => JSON.stringify(officer(id)[0]!.colors));
+    expect(new Set(looks).size).toBe(1);
+    expect(officer(1)[0]!.colors[0]).toBe(OFFICER.shirt);
+    const vest = draw(frameOf([agent(0, 0, person({ kind: 'crew' }))]))[0]!.colors[0];
+    expect(vest).not.toBe(OFFICER.shirt);
+    // They hold out the same flags as a crew does.
+    const flags = (kind: 'crew' | 'officer') =>
+      draw(frameOf([agent(0, 0, { ...person({ kind }), inspectionId: 1, work: 'stop' })], {}, { time: 100 })).at(-1)!.colors[0]; // prettier-ignore
+    expect(flags('officer')).toBe(flags('crew'));
+  });
+
+  it('shows by their hands who phones, writes, sweeps or bends over a hook', () => {
+    const at = (work: StreetWork | undefined, time: number) => {
+      const all = draw(
+        frameOf([agent(0, 0, { ...person(), inspectionId: 8, work })], {}, { time }),
+      );
+      return JSON.stringify([all, sheetAt]);
+    };
+    const poses = [undefined, 'phone', 'note', 'sweep', 'hook'] as const;
+    expect(new Set(poses.map((work) => at(work, 100))).size).toBe(poses.length);
+    const times = [100, 100.4, 100.8, 101.2];
+    for (const work of ['note', 'sweep', 'hook'] as const)
+      expect(new Set(times.map((time) => at(work, time))).size, work).toBeGreaterThan(1);
+    expect(new Set(times.map((time) => at('phone', time))).size).toBe(1);
+  });
 });

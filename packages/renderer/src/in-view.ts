@@ -16,7 +16,7 @@ import {
 import { asciiBox } from './ascii';
 import { ASCII, characterMeters, FITS, isFar, TINY, treesShow } from './characters';
 import { classId } from './classes';
-import { isKite } from './drawings/agents';
+import { isKite, isPut } from './drawings/agents';
 import { groundBits } from './drawings/cover';
 import { cloudDepth } from './drawings/clouds';
 import { leastRank, made } from './drawings/streets';
@@ -65,6 +65,8 @@ import {
 } from './species';
 import { BUSHES, crownOver, lattice, OPEN } from './trees';
 
+/** What only an accident brings (life/crash.ts): what it did and left behind, the police on foot, and the tow truck. */
+export type AtCrash = 'accident' | 'officer' | 'towtruck';
 /**
  * What the legend asks after: whoever moves, by group, the season's own of them, and the rest.
  * What is sold on foot (`cup`) counts while someone has it in their hand.
@@ -77,6 +79,7 @@ import { BUSHES, crownOver, lattice, OPEN } from './trees';
  */
 export type Seen =
   | LifeFocus
+  | AtCrash
   | 'stalls'
   | 'tarps'
   | 'visitors'
@@ -243,6 +246,16 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
   return [2 * west - lng, 2 * south - lat, east + lng - west, north + lat - south];
 }
 
+/** What of an accident an agent is. */
+function atCrash({ people, tow, vehicle, works, wreck }: VisibleAgent): AtCrash[] {
+  if (people?.[0]?.kind === 'officer') return ['officer'];
+  const left = works?.kind === 'skid' || works?.kind === 'shards';
+  const hit: AtCrash[] = wreck || left || tow?.load ? ['accident'] : [];
+  return vehicle === 'towtruck' ? [...hit, 'towtruck'] : hit;
+}
+/** Within how many m of it cones and whoever is at work are there because of it. */
+const AROUND = 20;
+
 /**
  * What the legend calls an agent, and what they have in their hand where a character covers no more
  * than `meters`: nothing for a rope, a barrier, a stage or a ball.
@@ -250,6 +263,7 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
 function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
   // A bag at the curb is no work site.
   if (agent.works?.kind === 'sack') return [];
+  if (agent.works && atCrash(agent).length) return atCrash(agent);
   if (agent.works || agent.branch) return [lifeFocusOf(agent)];
   if (agent.known) return [agent.known];
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
@@ -257,7 +271,7 @@ function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
   if (agent.tarp) return [stall, 'tarps'];
   if (agent.season === 'stalls') return [stall];
   if (agent.holds && meters <= FITS.standing) return ['people', agent.holds];
-  return agent.season ? ['people', agent.season] : [lifeFocusOf(agent)];
+  return agent.season ? ['people', agent.season] : [lifeFocusOf(agent), ...atCrash(agent)];
 }
 /** An agent's middle, and the ends of a long one. */
 function reaches({ lng, lat, ahead, vehicle }: VisibleAgent): Point[] {
@@ -740,9 +754,14 @@ export function lookAround(frame: LookFrame): InView {
   for (const name of frame.festive ?? []) seen.add(name);
   if (frame.crowd?.some(({ agent }) => onGround(agent))) seen.add('people');
   if (frame.carried) for (const name of namesOf(frame.carried, meters)) seen.add(name);
+  const crash = agents
+    .filter((agent) => atCrash(agent).length)
+    .map(({ lng, lat }) => spread([lng, lat, lng, lat], AROUND));
   for (const agent of agents) {
-    const names = namesOf(agent, meters);
-    if (names.every((name) => seen.has(name)) || (agent.parked && meters > TINY.parked)) continue;
+    let names = namesOf(agent, meters);
+    if (names[0] === 'works' && crash.some((there) => within(there, [agent.lng, agent.lat])))
+      names = ['accident'];
+    if (names.every((name) => seen.has(name)) || (isPut(agent) && meters > TINY.parked)) continue;
     if (meters > TINY.foot && isKite(agent)) continue;
     const hidden = agent.kind === 'boat' || agent.aboard ? ashore : covered;
     const shows = (at: Point) =>
@@ -814,6 +833,7 @@ const PASSING: readonly Seen[] = [
   'clouds', 'mountain-clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'treads', 'termites',
+  'accident', 'officer', 'towtruck',
   ...FESTIVE.map(([name]) => name),
 ]; // prettier-ignore
 

@@ -137,6 +137,8 @@ describe('curated dialogue', () => {
     ]);
     expect(DialogueScenes.safeParse(dialogueChoices(said)).success).toBe(true);
     expect(schema.safeParse(cheer({ occasions: ['parade'] })).success).toBe(true);
+    // One that has to do with a road accident counts as such a moment too.
+    expect(schema.safeParse(cheer({ works: 'road-open' })).success).toBe(true);
     for (const wrong of [
       cheer({}),
       cheer({ works: 'lunch' }),

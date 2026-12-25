@@ -1,6 +1,12 @@
 import { expect, it } from 'vitest';
 import { loadCityPacks } from '@atlas/content';
-import { dialogueChoices, SCENE_PROFILES } from '@atlas/shared';
+import {
+  dialogueChoices,
+  SCENE_PROFILES,
+  type AccidentMoment,
+  type DialogueWork,
+  type WorksMoment,
+} from '@atlas/shared';
 import { Moments, type MomentActor, type MomentContext } from './moments';
 import { SceneSpeech } from './scene-speech';
 import { dialogueEligible, type DialogueContext } from './dialogue';
@@ -33,8 +39,23 @@ const choices = entries.map(({ entry }) => entry);
 const STORM = ['heave', 'rescue', 'power'];
 // Event cheers are called out by running events (event-cues.ts), not by street moments.
 const cheers = entries.filter(({ entry }) => entry.conditions?.occasions);
-// And these at the street works alone (works-cues.ts).
-const works = entries.filter(({ entry }) => entry.conditions?.works);
+// And these at the street works alone (works-cues.ts), or where two cars have bumped (crash.ts).
+const atWorks = (moment: DialogueWork): moment is WorksMoment => moment in WORKS_MOMENTS;
+const works = entries.flatMap(({ city, entry }) => {
+  const moment = entry.conditions?.works;
+  return moment && atWorks(moment) ? [{ city, entry, moment }] : [];
+});
+const ACCIDENT: Record<AccidentMoment, true> = {
+  bumped: true,
+  sorry: true,
+  unhurt: true,
+  'call-police': true,
+  'police-here': true,
+  queued: true,
+  detour: true,
+  towing: true,
+  'road-open': true,
+};
 
 it.each(['heat', 'clearing', 'hover'] as const)(
   'excludes sales-only dialogue for the actual buyer in %s',
@@ -112,15 +133,26 @@ it.each(cheers)('$city/$entry.id is called out by each of its events and seasons
     expect(said).toContain(entry.id);
   }
 });
-it.each(works)('$city/$entry.id is said at its moment of the street works', ({ entry }) => {
+it.each(works)('$city/$entry.id is said at its moment of the street works', ({ entry, moment }) => {
   const cues = new WorksCues(undefined, { dialogue: choices }, new EmojiMemory(), true);
   const said = new Set<string>();
   for (let clock = 0; clock < 600; clock += 0.5) {
-    const frame = WORKS_MOMENTS[entry.conditions!.works!](clock);
+    const frame = WORKS_MOMENTS[moment](clock);
     cues.show(frame);
     for (const { speech } of frame.agents) if (speech) said.add(speech.exchangeId);
   }
   expect(said).toContain(entry.id);
+});
+it.each(
+  packs
+    .filter(({ city, dialogue }) => city.life?.accidents && dialogue)
+    .map(({ city, dialogue }) => ({ slug: city.slug, dialogue: dialogue! })),
+)('$slug has something to say at each moment of a road accident', ({ dialogue }) => {
+  const moments = new Set(dialogueChoices(dialogue).map((entry) => entry.conditions?.works));
+  for (const moment of Object.keys(ACCIDENT) as AccidentMoment[])
+    expect(moments, moment).toContain(moment);
+  // An officer who directs the traffic around it says what a flagger says.
+  for (const moment of ['flag-stop', 'flag-go'] as const) expect(moments).toContain(moment);
 });
 it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
   '$city/$entry.id can emit every intended turn with its declared roles and legal context',

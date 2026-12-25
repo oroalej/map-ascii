@@ -132,69 +132,81 @@ it('orders urgent arrivals first while keeping conflicting grants and occupants 
   table.resolve(1);
   expect(table.granted(urgent)).toBe(false);
 });
-it.each([false, true])('creeps through an earned red grant only with lights on (%s)', (lights) => {
-  const b = new LifeBuilder();
-  b.line(
-    [
-      { x: 0, y: 2000 },
-      { x: 2000, y: 2000 },
-      { x: 4096, y: 2000 },
-    ],
-    LifeLine.roadMajor,
-    12,
-  );
-  b.line(
-    [
-      { x: 2000, y: 0 },
-      { x: 2000, y: 2000 },
-      { x: 2000, y: 4096 },
-    ],
-    LifeLine.roadMajor,
-    12,
-  );
-  b.signal({ x: 2000, y: 2000 }, 8, 90, 0, true);
-  const life = new TileLife(left, b.finish(), 1),
-    m = continuityMover(life, 2000 - 30 * life.perMeter);
-  m.from = 0;
-  m.d = m.x;
-  m.y = 2000;
-  m.speed = 8 * life.perMeter;
-  m.v = 8 * life.perMeter;
-  m.vehicle = 'ambulance';
-  m.emergency = {
-    id: 'a',
-    kind: 'ambulance',
-    phase: lights ? 'responding' : 'cleared',
-    lights,
-    baseSpeedMps: 8,
-    remaining: 0,
-    offscreen: 0,
-    run: 1,
-  };
-  const seed = life.signals.signals[0]!.seed,
-    clock = Array.from({ length: 100 }, (_, i) => i).find((i) => signalState(seed, i).a === 'red')!;
-  life.movers.splice(0, life.movers.length, m);
-  const ground = (life as unknown as { standaloneGround: GroundGuard }).standaloneGround;
-  life.parked.length = life.stalls.length = 0;
-  for (let i = 0; i < 600; i++) {
-    life.step(
-      1 / 30,
-      () => 0,
-      (kind) => kind === 'vehicle',
-      undefined,
-      { rain: 0, clock },
-      ground,
+it.each(['off', 'lights', 'siren'])(
+  'creeps through an earned red grant only with lights on (%s)',
+  (on) => {
+    const lights = on !== 'off';
+    const b = new LifeBuilder();
+    b.line(
+      [
+        { x: 0, y: 2000 },
+        { x: 2000, y: 2000 },
+        { x: 4096, y: 2000 },
+      ],
+      LifeLine.roadMajor,
+      12,
     );
-    if (m.x >= 2000 - 10 * life.perMeter && m.x <= 2000 + 10.7 * life.perMeter)
-      expect(m.v / life.perMeter).toBeLessThanOrEqual(EMERGENCY.creepMps + 1e-6);
-  }
-  expect(
-    m.x > 2000,
-    JSON.stringify({
-      x: m.x,
-      speed: m.v / life.perMeter,
-      signals: life.signals.signals,
-      holds: (life as unknown as { localJunctions: JunctionTable }).localJunctions.snapshot(),
-    }),
-  ).toBe(lights);
-});
+    b.line(
+      [
+        { x: 2000, y: 0 },
+        { x: 2000, y: 2000 },
+        { x: 2000, y: 4096 },
+      ],
+      LifeLine.roadMajor,
+      12,
+    );
+    b.signal({ x: 2000, y: 2000 }, 8, 90, 0, true);
+    const life = new TileLife(left, b.finish(), 1),
+      m = continuityMover(life, 2000 - 30 * life.perMeter);
+    m.from = 0;
+    m.d = m.x;
+    m.y = 2000;
+    m.speed = 8 * life.perMeter;
+    m.v = 8 * life.perMeter;
+    m.vehicle = 'ambulance';
+    m.emergency = {
+      id: 'a',
+      kind: 'ambulance',
+      phase: lights ? 'responding' : 'cleared',
+      lights,
+      baseSpeedMps: 8,
+      remaining: 0,
+      offscreen: 0,
+      run: 1,
+    };
+    if (on === 'siren') {
+      delete m.emergency;
+      m.siren = 'on';
+    }
+    const seed = life.signals.signals[0]!.seed,
+      clock = Array.from({ length: 100 }, (_, i) => i).find(
+        (i) => signalState(seed, i).a === 'red',
+      )!;
+    life.movers.splice(0, life.movers.length, m);
+    const ground = (life as unknown as { standaloneGround: GroundGuard }).standaloneGround;
+    life.parked.length = life.stalls.length = 0;
+    for (let i = 0; i < 600; i++) {
+      life.step(
+        1 / 30,
+        () => 0,
+        (kind) => kind === 'vehicle',
+        undefined,
+        { rain: 0, clock },
+        ground,
+      );
+      if (m.x >= 2000 - 10 * life.perMeter && m.x <= 2000 + 10.7 * life.perMeter)
+        expect(m.v / life.perMeter).toBeLessThanOrEqual(EMERGENCY.creepMps + 1e-6);
+    }
+    expect(
+      m.x > 2000,
+      JSON.stringify({
+        x: m.x,
+        speed: m.v / life.perMeter,
+        signals: life.signals.signals,
+        holds: (life as unknown as { localJunctions: JunctionTable }).localJunctions.snapshot(),
+      }),
+    ).toBe(lights);
+    // It keeps nothing of a light that it has left behind.
+    expect(m.creep).toBeUndefined();
+  },
+);

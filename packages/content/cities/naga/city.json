@@ -1170,6 +1170,31 @@
         "share": 0.25
       }
     },
+    "accidents": {
+      "every": [5, 9],
+      "source": [
+        {
+          "title": "Alisto Serbisyo (City Government of Naga, 2021-10-21)",
+          "url": "https://www2.naga.gov.ph/alisto-serbisyo/",
+          "note": "The city's guide to its emergency app: \"If the incident is a minor traffic accident, request for police assistance\"; medical rescue is for when a life is at risk. So the police come here, and no ambulance does. Their car, the two officers, what each of them does and how soon they are there are illustrative."
+        },
+        {
+          "title": "Ordinance No. 2018-018",
+          "url": "https://www2.naga.gov.ph/wp-content/uploads/2021/06/ord2018-018.pdf",
+          "note": "Section 7 lists vehicles involved in accidents among those that may be towed. The scan is hard to read, so a condition on that can't be ruled out, and whether the ordinance still applies unchanged was not found out."
+        },
+        {
+          "title": "Full implementation of towing ordinance readied (Bicol Mail, 2019-01-24)",
+          "url": "https://www.bicolmail.net/single-post/2019/01/24/full-implementation-of-towing-ordinance-readied",
+          "note": "The city \"has already acquired a tow truck\". Of what kind, and whether it still runs, was not found, and neither was any report of a tow truck that cleared a crash away in Naga. The truck, its flat bed and its light are illustrative."
+        },
+        {
+          "title": "The Transport and Traffic Code of Naga City (Ordinance No. 93-049)",
+          "url": "https://www2.naga.gov.ph/wp-content/uploads/2021/06/ord1993-049.pdf",
+          "note": "Section 77: a vehicle that can't go on by its own power must not hold up traffic, and its driver is to bring it to the right curb or shoulder at once. That both stay in the lane here until they are cleared away is illustrative, like the whole scene, where it happens, its order and its times. No real accident is shown."
+        }
+      ]
+    },
     "windows": {
       "home": [
         [1, 0.0075],

@@ -16,7 +16,7 @@ import {
 import { FESTIVE } from './festive/rows';
 import type { FestiveSeen } from './festive/types';
 import type { LegendFocus, LifeFocus } from './focus';
-import type { InView, Seen } from './in-view';
+import type { AtCrash, InView, Seen } from './in-view';
 import {
   classDepths,
   classId,
@@ -58,7 +58,7 @@ export type LegendEntryId =
   | 'info:drifts'
   | 'info:treads'
   | 'info:dirt-roads'
-  | `info:${Known | FestiveSeen}`
+  | `info:${Known | AtCrash | FestiveSeen}`
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
@@ -215,8 +215,11 @@ const LAMP = 0xffc773;
 const POOL = ':(*):';
 /** A frog's green (wildlife/frog-look.ts). */
 const FROG = 0x8fdc4c;
-/** The rest of what lives by the water (wildlife/) or is out in the fields (fields/): its name, what it is drawn with, and its color. */
-const WILD: readonly (readonly [Known | 'termites', string, string, number])[] = [
+/**
+ * The rest of what lives by the water (wildlife/) or is out in the fields (fields/), and what comes with
+ * an accident (life/crash.ts): its name, what it is drawn with, and its color.
+ */
+const WILD: readonly (readonly [Known | AtCrash | 'termites', string, string, number])[] = [
   ['bathers', 'Bathing carabaos (simulated)', '(##)~', 0x9a8f86],
   ['net-fishing', 'Net fishing (simulated)', '.:*:.', 0xdfe8ee],
   ['lamp-fishing', 'Lamp fishing (simulated)', '=(*)=', 0xffd58a],
@@ -224,6 +227,9 @@ const WILD: readonly (readonly [Known | 'termites', string, string, number])[] =
   ['scarecrows', 'Scarecrows (simulated)', '-/#\\-', 0xd8a860],
   ['straw-fires', 'Straw fires (simulated)', '~+*^~', 0xff8c3a],
   ['termites', 'Winged termites (simulated)', "v'^`x", 0xffdc9a],
+  ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],
+  ['officer', 'Police officers (simulated)', '#@)', 0x3f68d0],
+  ['towtruck', 'Tow truck (simulated)', '[==]*=)', 0xf2f4f7],
 ];
 /** What else grows on the farmland (fields/shader.ts), the same way. */
 const CROPS = [

@@ -2468,6 +2468,14 @@ const TransitRoutes = z
     });
   });
 
+/** Two cars that bump, and whoever clears them away (works.ts). */
+const Accidents = z.strictObject({
+  every: z
+    .tuple([z.number().min(1).max(240), z.number().min(1).max(240)])
+    .refine(([from, to]) => from <= to, 'the longest wait must not be shorter than the shortest'),
+  source: Sources,
+});
+
 const StallRows = z
   .array(
     z.strictObject({
@@ -2665,6 +2673,7 @@ export const CityLife = z
     dismissal: z.strictObject({ source: z.string().min(1) }).optional(),
     sounds: LifeSounds.optional(),
     works: StreetWorks.optional(),
+    accidents: Accidents.optional(),
     waving: z.strictObject({ hours: WorkHours, source: z.string().min(1) }).optional(),
     source: z.string().min(1),
   })

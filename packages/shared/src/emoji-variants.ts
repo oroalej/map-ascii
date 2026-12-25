@@ -116,6 +116,10 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   jolted: '🤕 😖 💥 😣 😬 😵 😱',
   dusty: '😷 🤧 😣💨 😷💨 😖 🤧💨 🌫️😣',
   mired: '😖 👟😖 😬 😫 👟😱 🥴 🙄',
+  crash: '💥 💥😵 💥😱 💥❗ 😵💥',
+  call: '📞 📱 📞❗ 📱🚓 🚨 🚓❓',
+  ticket: '📝 📋 🖊️ 📝🤔 🚓📝',
+  idea: '💡 💡😏 ↪️ 🔀 💡↩️ 🗺️',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */

@@ -74,6 +74,7 @@ const EXHAUST: Record<
   firetruck: { kind: 'diesel', trail: 0.5, heavy: 0 },
   garbagetruck: { kind: 'diesel', trail: 0.9, heavy: 0.4 },
   linetruck: { kind: 'diesel', trail: 0.5, heavy: 0 },
+  towtruck: { kind: 'diesel', trail: 0.7, heavy: 0.2 },
 };
 export const exhaustKind = (vehicle: CraftType | undefined): PuffKind | undefined =>
   hasTurnSignals(vehicle) ? EXHAUST[vehicle].kind : undefined;

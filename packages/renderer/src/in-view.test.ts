@@ -3,6 +3,7 @@ import type { CameraState } from '@atlas/shared';
 import { classId, type RenderClass } from './classes';
 import { createLookout, lookAround, type LookFrame, type Seen } from './in-view';
 import { CellBit } from './life/config';
+import type { Towing } from './life/crash-look';
 import type { StreetFixture } from './life/fixtures';
 import { LampState } from './life/lights';
 import { leapAt, LEAPS } from './life/rings';
@@ -155,6 +156,29 @@ it('sees road works while there is a pit or a cone, but not for a bag', () => {
     expect(seen(frame('road_mid', { agents: [there] }))).toEqual(['works']);
   expect(seen(frame('road_mid', { agents: [thing('sack')] }))).toEqual([]);
   expect(seen(frame('tree_crown', { agents: [thing('pit')] }))).toEqual([]);
+});
+
+it('sees an accident by what it did and left, with its cones, and who comes to it', () => {
+  const thing = (kind: 'skid' | 'shards' | 'cone', x = 30) =>
+    agent(x, 30, 'person', { prop: 'works', works: { kind, length: 1, width: 1 } });
+  const wreck = { end: 'nose', since: 9 } as const;
+  const hit = agent(30, 30, 'vehicle', { vehicle: 'car', wreck });
+  const one = (kind: 'officer' | 'crew', x = 32) => {
+    const look = { figure: 'adult', kind, paint: 0, flap: 0, lateral: 0, back: 0 } as const;
+    return agent(x, 30, 'person', { people: [look] });
+  };
+  const load = { vehicle: 'car', paint: 1, back: 1, right: 0, turn: 0 } as const;
+  const truck = (tow: Towing) => agent(36, 30, 'vehicle', { vehicle: 'towtruck', tow });
+  const at = (...agents: VisibleAgent[]) => seen(frame('road_mid', { agents })).sort();
+  expect(at(hit)).toEqual(['accident', 'traffic']);
+  for (const left of ['skid', 'shards'] as const) expect(at(thing(left))).toEqual(['accident']);
+  expect(at(one('officer'))).toEqual(['officer', 'people']);
+  expect(at(truck({ bed: 0 }))).toEqual(['towtruck', 'traffic']);
+  expect(at(truck({ bed: 0, load }))).toEqual(['accident', 'towtruck', 'traffic']);
+  // Its cones and the driver of the truck make no road works of it; those further off are some.
+  expect(at(hit, thing('cone'), one('crew'))).toEqual(['accident', 'traffic']);
+  expect(at(agent(5, 30, 'vehicle', { vehicle: 'car', wreck }), thing('cone', 50))).toEqual(['accident', 'traffic', 'works']); // prettier-ignore
+  expect(seen(frame('tree_crown', { agents: [hit, thing('shards')] }))).toEqual([]);
 });
 
 it('sees potholes apart from the road works that come for them', () => {

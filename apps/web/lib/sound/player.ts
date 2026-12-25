@@ -49,6 +49,7 @@ export const STEADY: ReadonlySet<LoopName> = new Set([
   'march',
   'marching',
   'devotees',
+  'beeper',
   'paradeCadence',
   'bandHymn',
   'peal',

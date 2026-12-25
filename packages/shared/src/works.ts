@@ -49,6 +49,14 @@ export type RuntimeStreetWorks = {
   construction?: Runtime<ConstructionConfig>;
 };
 
+/** Two cars bump on a street now and then, and are cleared away; nobody is ever hurt. */
+export type AccidentsConfig = {
+  /** From the end of one to the next, minutes: at least and at most. */
+  every: [number, number];
+  source: Source[];
+};
+export type RuntimeAccidents = Omit<AccidentsConfig, 'source'>;
+
 /** Sources stay in the pack: the page carries only what the map needs. */
 export function runtimeStreetWorks({
   collection,

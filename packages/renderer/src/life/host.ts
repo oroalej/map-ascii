@@ -316,6 +316,7 @@ export function createWorkerHost(
       farmland: options.farmland,
       peddlers: options.cityLife?.peddlers,
       works: options.cityLife?.works,
+      accidents: options.cityLife?.accidents,
       waving: options.cityLife?.waving,
       folklore: runtimeFolklore(options.cityLife),
       itemInspection: options.itemInspection,

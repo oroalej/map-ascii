@@ -195,6 +195,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   ...FESTIVE_TAKES,
   // A line that is down.
   snap: 4,
+  // A road accident.
+  skid: 3,
+  bump: 3,
 };
 /** The words of a shout make no difference to that. */
 export const takesOf = (name: SoundName) => TAKES[name.split(':')[0] as SoundName] ?? 1;
@@ -217,8 +220,8 @@ export const PARTS: ReadonlySet<SoundName> = new Set([
   'peal',
 ]);
 /**
- * Whoever sings or prays keeps on for as long as it is heard, and a siren stays the same one: the next
- * take is for the next turn.
+ * Whoever sings or prays keeps on for as long as it is heard, and a siren or a truck's beeper stays the
+ * same one: the next take is for the next turn.
  */
 export const KEPT: ReadonlySet<SoundName> = new Set([
   'videoke',
@@ -227,6 +230,7 @@ export const KEPT: ReadonlySet<SoundName> = new Set([
   'siren',
   'yelp',
   'fireSiren',
+  'beeper',
 ]);
 /**
  * Whoever greets in one of the recorded voices grumbles in the voice nearest to it: the take of
