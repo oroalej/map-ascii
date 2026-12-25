@@ -18,7 +18,9 @@ import { strawUniforms } from './life/year';
 import type { Weather } from './passes';
 import type { SceneTarget } from './scene';
 import type { Beam } from './touch/flashlight';
-import { dropUniforms, LETTERS } from './shaders/ascii';
+import { optionalProgram } from './optional-programs';
+import { dropsFragment, dropUniforms, LETTERS } from './shaders/ascii';
+import { fullscreenVertex } from './shaders/fullscreen';
 
 /** One character's box, in whole device px, so its strokes stay sharp. */
 export function asciiBox(zoom: number, dpr: number): [number, number] {
@@ -59,9 +61,11 @@ export type AsciiTarget = {
   /** Takes it all off the GPU. */
   release: () => void;
   slots: [number, number];
-  letters?: Letters;
+  letters?: Letters | undefined;
   /** The mud in the rivers when the ground was drawn (drawings/frame.ts `PickGrid.mud`). */
   mud?: WebGLTexture | undefined;
+  /** The rain in each character, once it has rained (`dropsFragment`). */
+  drops?: Picks | undefined;
 };
 
 function buildLetters(gl: GL, [w, h]: readonly [number, number], font: string): Letters {
@@ -165,7 +169,7 @@ export type AsciiFrame = {
 };
 
 /** The characters of what stands still, and of everything; both know where the trees are. */
-function createPicks(gl: GL, slots: [number, number]): AsciiTarget {
+function createPicks(gl: GL, slots: [number, number], letters?: Letters): AsciiTarget {
   const stencil = gl.createRenderbuffer();
   gl.bindRenderbuffer(gl.RENDERBUFFER, stencil);
   gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH24_STENCIL8, ...slots);
@@ -182,47 +186,89 @@ function createPicks(gl: GL, slots: [number, number]): AsciiTarget {
     );
     return { picks, framebuffer };
   }) as [Picks, Picks];
-  return {
+  const target: AsciiTarget = {
     ...all,
     ground: ground.framebuffer,
     groundPicks: ground.picks,
     slots,
+    letters,
     release: () => {
-      for (const { picks, framebuffer } of [ground, all]) {
+      for (const { picks, framebuffer } of [ground, all, target.drops ?? []].flat()) {
         gl.deleteTexture(picks);
         gl.deleteFramebuffer(framebuffer);
       }
       gl.deleteRenderbuffer(stencil);
     },
   };
+  return target;
 }
 
-/** What `dropsGlsl` and the print ask for: the rain, and where its sheets are over the characters. */
-function rainUniforms(
-  { weather, grid, view, rainColor }: AsciiFrame,
-  box: readonly [number, number],
-  offset: readonly [number, number],
+/** One texel a character, to draw into. */
+function createDrops(gl: GL, slots: readonly [number, number]): Picks {
+  const picks = createTexture(gl, gl.RGBA8, gl.RGBA, ...slots);
+  const framebuffer = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picks, 0);
+  return { picks, framebuffer };
+}
+
+/**
+ * Works out the rain in each character, `meters` across, and gives what the print asks for of it.
+ * `lights` are the cells'. A program that is still linking leaves the rain out.
+ */
+function dropsPass(
+  gl: GL,
+  programs: Programs,
+  target: AsciiTarget,
+  frame: AsciiFrame,
+  { box, slots, base, offset }: PickGrid,
   meters: number,
+  lights: WebGLTexture,
 ) {
+  const { weather, grid, view, rainColor, time } = frame;
   const { rain, wind, gustOffset, meterOrigin, meterStep } = weather;
-  if (rain <= 0) return { u_dense: [0, 0] };
+  const info = rain > 0 && optionalProgram(gl, programs, 'drops', fullscreenVertex, dropsFragment);
+  if (!info) return { u_rains: false, u_drops: lights };
   const drops = dropsOf(weather.kind ?? 'downpour', rain, wind, meters);
   const scale = sheetScale(meters);
   const [w, h] = [view.cellDev.w, view.cellDev.h];
   const from = (axis: 0 | 1, shift: number, size: number) =>
     ((meterOrigin?.[axis] ?? 0) +
-      ((box[axis] / 2 - offset[axis] + shift) / size) * (meterStep?.[axis] ?? 0) -
+      ((box[axis] / 2 - offset[axis]! + shift) / size) * (meterStep?.[axis] ?? 0) -
       (gustOffset?.[axis] ?? 0)) /
     scale;
+  target.drops ??= createDrops(gl, slots);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target.drops.framebuffer);
+  gl.viewport(0, 0, ...slots);
+  gl.useProgram(info.program);
+  setChangedUniforms(
+    info,
+    {
+      u_box: box,
+      u_offset: offset,
+      u_base: base.map((at) => at & 4095),
+      u_shift: [grid.shiftX, grid.shiftY],
+      u_cell: [w, h],
+      u_shines: frame.dark ?? [0, 0],
+      u_lights: lights,
+      ...(frame.beams?.(lights) ?? { u_beams: lights, u_beamed: 0 }),
+      u_time: time,
+      u_dense: [drops.dense, drops.gusts],
+      ...dropUniforms(drops),
+      u_sheets: [
+        from(0, grid.shiftX, w),
+        from(1, grid.shiftY, h),
+        ((box[0] / w) * (meterStep?.[0] ?? 0)) / scale,
+        ((box[1] / h) * (meterStep?.[1] ?? 0)) / scale,
+      ],
+    },
+    programs.fullUniforms,
+  );
+  gl.bindVertexArray(programs.emptyVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
   return {
-    u_dense: [drops.dense, drops.gusts],
-    ...dropUniforms(drops),
-    u_sheets: [
-      from(0, grid.shiftX, w),
-      from(1, grid.shiftY, h),
-      ((box[0] / w) * (meterStep?.[0] ?? 0)) / scale,
-      ((box[1] / h) * (meterStep?.[1] ?? 0)) / scale,
-    ],
+    u_rains: true,
+    u_drops: target.drops.picks,
     u_rainColor: drops.ink.map((part, i) => part * rainColor[i]!),
   };
 }
@@ -247,7 +293,7 @@ export function asciiPass(
   let target = programs.ascii;
   if (target?.slots.join() !== slots.join()) {
     target?.release();
-    target = programs.ascii = { ...createPicks(gl, slots), letters: target?.letters };
+    target = programs.ascii = createPicks(gl, slots, target?.letters);
   }
   if (target.letters?.size !== `${box[0]}/${box[1]}/${font}`) {
     gl.deleteTexture(target.letters?.ink ?? null);
@@ -337,7 +383,7 @@ export function asciiPass(
   frame.drawWet?.(at);
   frame.drawRiver?.(at);
   frame.drawMoving?.(at);
-  const none = targets.lightTex;
+  const rain = dropsPass(gl, programs, target, frame, at, meters, targets.lightTex);
   gl.bindVertexArray(programs.emptyVao);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, width, height);
@@ -360,17 +406,12 @@ export function asciiPass(
     u_labelColor: frame.labelColor,
     u_base: ground,
     u_time: frame.time,
-    ...rainUniforms(frame, box, offset, meters),
+    ...rain,
     u_dark: 1 - frame.daylight,
     u_light: light ? [...light.at, light.reach, light.strength] : [0, 0, 1, 0],
     u_lightDay: light?.day ?? [1, 1, 1],
     u_flash: frame.flash,
     u_dpr: dpr,
-    u_lights: none,
-    u_shift: [frame.grid.shiftX, frame.grid.shiftY],
-    u_cell: [view.cellDev.w, view.cellDev.h],
-    u_shines: frame.dark ?? [0, 0],
-    ...(frame.beams?.(none) ?? { u_beams: none, u_beamed: 0 }),
   };
   setChangedUniforms(print, given, programs.fullUniforms);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
