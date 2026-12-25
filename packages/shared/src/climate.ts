@@ -299,6 +299,7 @@ export const yearlyThings = (climate: ClimateConfig | undefined): string[] =>
     rivers: climate?.rivers,
     fields: climate?.crops?.rice,
     'winged termites': climate?.termites,
+    swallows: climate?.swallows,
     wind: climate?.wind.length,
     showers: climate?.showers,
   }).flatMap(([thing, told]) => (told ? [thing] : []));
@@ -426,6 +427,11 @@ export type ClimateConfig = {
   runoff?: { source: string };
   /** The share of its evenings by month on which winged termites fly to the lamps; absent means none do. */
   termites?: { months: Monthly; source: string };
+  /**
+   * How many swallows spend the night on the wires in the middle of town by month, 0-1; absent means
+   * they come down in the fields. It needs the city's quarters.
+   */
+  swallows?: { months: Monthly; source: string };
 };
 
 export type TreesConfig = {

@@ -472,13 +472,14 @@ LandmarkFact {
 
 ```
 
-**The year** (`climate.trees`, `climate.grass`, `climate.rivers`, `climate.termites`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
+**The year** (`climate.trees`, `climate.grass`, `climate.rivers`, `climate.termites`, `climate.swallows`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
 
 | Field | Unit | What it means |
 |---|---|---|
 | `grass.dry` | 0–1 | The share of the city's grass that has dried to straw. 0.4 is some of the patches brown and the others green, not all of them half brown |
 | `rivers.level` | −1 to 1 | How high the rivers stand. 0 is the banks as mapped, −1 their lowest, with the beds bare along the banks, 1 full. It is no gauge reading and has no meters |
 | `termites.months` | 0–1 | The share of the month's evenings on which winged termites fly to the streetlights. It is the month's own value, with nothing in between |
+| `swallows.months` | 0–1 | How many swallows sleep on the wires in the middle of town in that month. It needs the city's quarters; without it, or at 0, they come down in the fields |
 | `kinds[].look` | one of the six looks | Which trees of the map it may be. A kind that looks `palm` or `needle` takes no `flowers`, `leaves` or `turning`, because those are drawn the same all year |
 | `kinds[].share` | 0–1 | How many of the trees with that `look` are of this kind. The shares of one look add up to at most 1, and what they leave over stays green all year |
 | `kinds[].flowers.months` | 0–1 | The share of its trees that are in flower |

@@ -32,6 +32,7 @@ import { Roosting } from './roosting';
 import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
 import { Startled } from './startled';
 import { Swallows } from './swallows';
+import { TownSwallows } from './town-swallows';
 import { Termites, type LampSwarm } from './termites';
 import { Wallow } from './wallow';
 
@@ -43,6 +44,7 @@ const TURNS = 1;
 export class Wildlife {
   private frogs = new Frogs();
   private swallows = new Swallows();
+  private townSwallows = new TownSwallows();
   private roosting = new Roosting();
   /** Where vehicles have been through the leaves along the curbs. */
   readonly leaves = new LeafWakes();
@@ -67,6 +69,7 @@ export class Wildlife {
       new Egrets(),
       this.frogs,
       this.swallows,
+      this.townSwallows,
       new Bats(),
       this.termites,
       // After the egrets, which keep to carabaos that walk.
@@ -150,8 +153,9 @@ export class Wildlife {
     return this.frogs.chorus;
   }
   get swarms(): readonly Swarm[] {
-    const [flock, home] = [this.swallows.swarms, this.roosting.swarms];
-    return home.length ? [...flock, ...home] : flock;
+    const { swallows, townSwallows, roosting } = this;
+    const all = [swallows.swarms, townSwallows.swarms, roosting.swarms].filter((one) => one.length);
+    return all.length > 1 ? all.flat() : (all[0] ?? []);
   }
   /** The streetlights with winged termites round them; the same list while nothing about them has changed. */
   get lampSwarms(): readonly LampSwarm[] {

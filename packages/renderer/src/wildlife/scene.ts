@@ -3,6 +3,7 @@
  * knows the pointer or the map: whoever draws the frame says where the visitor's cursor is, which
  * may as well be someone they play.
  */
+import type { Quarters } from '@atlas/shared';
 import type { ClassRead, Seen } from '../in-view';
 import type { Cloudburst } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
@@ -84,6 +85,9 @@ export type WildScene = {
   year?: YearNow;
   species?: CityTrees;
   lay?: readonly [number, number] | undefined;
+  /** What kind of place each part of the city is, and how many swallows spend the night in town, 0-1. */
+  quarters?: Quarters | undefined;
+  swallows?: number | undefined;
   /** Whether birds come home to its old giants at dusk (the pack's `climate.trees.old.roosts`). */
   roosts?: boolean;
   /** The wind now, and how hard one of its gusts blows at a place (life/gusts.ts `gustOverMap`). */
@@ -164,6 +168,8 @@ export type WildSound =
   | 'startle'
   // Birds that a bang sends up out of a tree (wildlife/startled.ts).
   | 'flush'
+  // Swallows that chatter in their row on the wires (wildlife/town-swallows.ts).
+  | 'wires'
   // Bees in a tree in full flower (wildlife/tree-talk.ts).
   | 'bees';
 /**

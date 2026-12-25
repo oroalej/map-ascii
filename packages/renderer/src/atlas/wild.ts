@@ -91,6 +91,8 @@ const wildScene = (
     ...(atlas.modules.surfaces && { species: species(atlas) }),
     lay: leavesLie(atlas),
     roosts: !!atlas.options.climate?.trees?.old?.roosts,
+    quarters: atlas.tileCache.source.quarters,
+    swallows: year.nature.swallows,
     crowd: atlas.knobs.crowd,
     past: inPast(atlas),
     quiet: !!atlas.timeline.playbill.story?.quiet,
