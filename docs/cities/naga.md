@@ -765,6 +765,25 @@ For owner review in `pnpm dev`:
 | Gray earth on the plain | `/naga?lat=13.6262&lng=123.2090&z=18.9` |
 | Red earth and a red dirt road in the uplands | `/naga?lat=13.65089&lng=123.31051&z=19.4` |
 
+### Bridges, road edges and sidewalks
+
+The bridges are found from the map alone: a street, path or track that crosses mapped water is on one (SPEC §4 "Bridges"). That finds all of the city's larger ones on OpenStreetMap: Tabuco, Panganiban, Colgante, Magsaysay, Padre Garcia Street and Cararayan over the Naga River, Mabolo and the railway's over the Bicol River. Their widths are those of their streets on OpenStreetMap; the 1.5 m walks beside them are an estimate. No picture or plan of their railings was found, so these are illustrative, and none is drawn with a steel frame, because no source says that one stands today.
+
+- *Shoulders.* National roads are to have paved shoulders at least 1.5 m wide ([DPWH Department Order 40, series of 2012](https://dpwh.gov.ph/DPWH/sites/default/files/issuances/DO_040_S2012.pdf)), farm-to-market roads shoulders of at least 1.5 m with gravel at least ([Department Order 11, series of 2014](https://dpwh.gov.ph/DPWH/sites/default/files/issuances/DO_011_S2014.pdf)), and barangay roads 0.5 to 1.5 m (the public works department's Ministry Order 4, series of 1987). All three were read as a web search quotes them. Which streets of Naga really have a kerb was not surveyed.
+- *Sidewalks.* The city's project for the center, begun in 2021, was to give General Luna, P. Burgos, Elias Angeles and Evangelista better paved sidewalks ([Bicol Mail](https://www.bicolmail.net/single-post/naga-s-p38-m-centro-redev-t-works-reel-off)). What they are paved with was not found: the tiles and their patterns are illustrative, and so are the driveways.
+
+For owner review in `pnpm dev`:
+
+| What | Where |
+| --- | --- |
+| Magsaysay Bridge: railings, walks, shadow | `/naga?lat=13.6328&lng=123.1953&z=19.5` |
+| The same from farther up | `/naga?lat=13.6328&lng=123.1953&z=18.2` |
+| Mabolo Bridge and the railway's beside it | `/naga?lat=13.61545&lng=123.18283&z=19` |
+| Tiles downtown (General Luna Street) | `/naga?lat=13.62378&lng=123.18484&z=20` |
+| Driveways and concrete walks in a subdivision | `/naga?lat=13.63665&lng=123.1906&z=20` |
+| A country road's shoulder of gravel and grass | `/naga?lat=13.62718&lng=123.20612&z=19.7` |
+| A small street without kerbs in an older barangay | `/naga?lat=13.6312&lng=123.18705&z=20` |
+
 ## Dirt roads
 
 `streets.unpaved` lists 97 ways: the 62 roads that OpenStreetMap tags `surface=unpaved`, `compacted` or `ground` and the 35 farm tracks (`highway=track`) in the download of October 8, 2026. None was checked on site, and a road without a tag is not claimed to be paved. 11 of them lie outside the published map. What happens on them is illustrative: the dust on the trees, the mud on the tires, and how soon rain and sun change either.
