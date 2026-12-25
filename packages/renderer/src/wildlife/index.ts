@@ -2,7 +2,8 @@
  * The wild animals that only the main thread knows (SPEC.md §4 "Wildlife"): egrets that go with a
  * carabao, frogs after rain, a flock of swallows at sunset, bats at dusk and winged termites round the
  * streetlights; and the small scenes around them: carabaos that bathe, fishers in their boats, boats
- * that are tied by the banks, water hyacinths on the river, the leaves that bamboo drops there, pigeons
+ * that are tied by the banks, carabaos and ducks that swim there, water hyacinths on the river and who
+ * clears them away, petals, leaves and branches in the water, the leaves that bamboo drops there, pigeons
  * that are fed at a plaza, and what the trees do through the year: showers of leaves, the fluff of
  * kapoks, birds that come home. They are drawn with whoever the simulation shows, which never hears of
  * them: they come after everyone else in the list, and draw none of its random numbers. Loaded by itself after the drawings.
@@ -12,12 +13,14 @@ import type { VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
 import { Bamboo } from './bamboo';
 import { Bats } from './bats';
+import { Clearers } from './clearers';
 import { DustTrails } from './dust-trails';
 import { Egrets } from './egrets';
 import { Fishers } from './fishers';
 import { KapokFluff } from './fluff';
 import { TreeTalk } from './tree-talk';
 import { Frogs } from './frogs';
+import { HerdCrossing } from './herd-crossing';
 import { HoleSounds } from './hole-sounds';
 import { Bridges } from './bridges';
 import { HumpSounds } from './hump-sounds';
@@ -29,12 +32,15 @@ import { MudTracks } from './mud-tracks';
 import { Listening } from './listening';
 import { Moorings } from './moorings';
 import { Pigeons } from './pigeons';
+import { Rafts } from './rafts';
+import { RiverDucks } from './river-ducks';
 import { Roosting } from './roosting';
 import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
 import { Startled } from './startled';
 import { Swallows } from './swallows';
 import { TownSwallows } from './town-swallows';
 import { Termites, type LampSwarm } from './termites';
+import { Tips } from './tips';
 import { Wallow } from './wallow';
 
 export { MistTrail } from './mist-trail';
@@ -78,8 +84,14 @@ export class Wildlife {
       // Before the fishers, who keep off boats that lie there already.
       new Moorings(),
       new Fishers(),
-      // After the fishers, whose boats push them aside like any other.
+      new Clearers(),
+      // After all the boats that lie there, and before what they push aside.
+      new HerdCrossing(),
+      new RiverDucks(),
+      // After those, whose boats push them aside like any other.
       new Hyacinths(),
+      new Rafts(),
+      new Tips(),
       new Bamboo(),
       new Pigeons(),
       new HoleSounds(),

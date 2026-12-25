@@ -206,6 +206,8 @@ export type VisibleAgent = {
     flutters?: true;
     /** It walks on open ground, so trees are over it as over people. */
     afoot?: true;
+    /** It is on the water, under the bridges and the trees as a boat is. */
+    swims?: true;
     /**
      * One of a flock (wildlife/swallows.ts): a character in a color of its own, 0xRRGGBB, that up close
      * gets wings (drawings/stamps.ts `FLOCKING`).
@@ -263,7 +265,15 @@ export type VisibleAgent = {
 
 /** What the wild scenes of the main thread go by in the legend (wildlife/, legend.ts `WILD`). */
 export type Known =
-  'bathers' | 'net-fishing' | 'lamp-fishing' | 'hyacinths' | 'scarecrows' | 'straw-fires';
+  | 'bathers'
+  | 'herd-crossing'
+  | 'river-ducks'
+  | 'net-fishing'
+  | 'lamp-fishing'
+  | 'hyacinths'
+  | 'clearers'
+  | 'scarecrows'
+  | 'straw-fires';
 
 /** Every tile's agents: kept in step with the tiles on screen. */
 /** A line the life layer draws over the water (`VisibleAgent.line`). */

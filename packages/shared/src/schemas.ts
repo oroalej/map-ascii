@@ -1841,6 +1841,13 @@ export const Climate = z
             notes: z.string().min(1).optional(),
           })
           .optional(),
+        plants: z
+          .strictObject({
+            ...{ bloom: monthly(), jams: monthly(), weeds: monthly() },
+            source: z.string().min(1),
+            notes: z.string().min(1).optional(),
+          })
+          .optional(),
         source: z.string().min(1),
       })
       .optional(),

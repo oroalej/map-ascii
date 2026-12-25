@@ -13,6 +13,7 @@ import type { LifeTile } from '../life/simulate';
 import { between } from '../touch/ink';
 import type { LiveTouch } from '../touch/touches';
 import {
+  afloat,
   CAUGHT,
   DRIFT,
   drift,
@@ -38,9 +39,13 @@ import {
   type Mouth,
   type Spot,
 } from './hyacinth-waters';
+import { Onlookers } from './onlookers';
+import { piledAt } from '../river/jams';
 import { currentAt, RUNS } from './river';
 import type { LngLat, Troop, Wild, WildScene } from './scene';
 
+/** How often somebody by the river says how purple it is, s, how many are in flower then, 0-1, and how near, m. */
+const ADMIRED = { every: 9, from: 0.55, reach: 30, chance: 0.6 } as const;
 export const HYACINTHS = {
   /** River to each clump, m2, and how many are shown at most: a few, not many. */
   each: 700,
@@ -144,6 +149,8 @@ export class Hyacinths implements Troop {
   private crowd = 1;
   /** The share of them that shows, and since when it is no longer more. */
   private shows = 0;
+  private readonly admired = new Onlookers('purple');
+  private admires = -Infinity;
   private fewer = Infinity;
   /** How many the river there has, and what each has of it, m2. */
   private wanted = 0;
@@ -207,6 +214,10 @@ export class Hyacinths implements Troop {
         }
         part(this.clumps, dt);
       }
+    // What comes down to a bridge that is full of them stays there with the rest (river/jams.ts).
+    if (scene.rivers?.jams.length)
+      for (const clump of this.clumps)
+        clump.goes ||= !clump.washed && piledAt(scene.rivers.jams, waters.from(clump));
     this.sort(box, passed);
     if (steps) this.enter(waters, box, clock);
 
@@ -222,14 +233,26 @@ export class Hyacinths implements Troop {
           ? rippled(clump.swell, size, clump, drawn, [wide, scene.tall], heaveAt, clock)
           : undefined;
       fastest = Math.max(fastest, SWELLS.pace * sways.size);
-      const draw: LiveTouch['draw'] = (pen) => drawClump(pen, clump, clock);
+      const draw: LiveTouch['draw'] = (pen) => drawClump(pen, clump, clock, scene.year?.bloom);
       touches.push({
         ...{ id: clump.id, at: waters.from(drawn), seconds: Infinity, age: 0 },
         ...{ layer: 'water', glides: true, under: true, draw },
       });
     }
     if (!touches.length) return NOTHING;
-    return { touches, ...(seen && { seen: ['hyacinths'] }), ...(fastest && { fastest }) };
+    const { bloom = 0 } = scene.year ?? {};
+    if (seen && bloom > ADMIRED.from && clock > this.admires && scene.sunAltitude > 0) {
+      this.admires = clock + ADMIRED.every;
+      const one = this.clumps.find((clump) => clump.wet && within(clump, view));
+      if (one) this.admired.ask(scene, waters.from(one), ADMIRED);
+    }
+    const changed = this.admired.show(scene);
+    return {
+      touches,
+      ...(changed && { changed }),
+      ...(seen && { seen: ['hyacinths'] }),
+      ...(fastest && { fastest }),
+    };
   }
 
   /** Finds the river in the view and around it, and what has always been on the part that is new. */
@@ -352,24 +375,10 @@ export class Hyacinths implements Troop {
     const banks: [number, number] = room
       ? [left, right]
       : [Math.max(0.5, left + course.aside), Math.max(0.5, right - course.aside)];
-    const clump: Clump = {
-      ...{ x: at.x, y: at.y, id: ++this.serial, seed, rank, size },
-      kind: rank < HYACINTHS.mats ? 2 : size > 2.8 ? 1 : 0,
-      washed,
-      ...{ vx: 0, vy: 0, flow: { x: course.x, y: course.y }, course },
-      ...{ room: banks, felt: [...banks], lane: 0, seeks: 0, caught: false, until: 0, dodges: 0 },
-      ...{ feels: 0, wet: undefined, dry: clock, way: 0, bobs: 0, stir: 0 },
-      ...{ sways: { x: 0, y: 0, size: 0 }, swell: undefined },
-      ...{ gives: 1, gave: -Infinity, grown, goes: false, torn: undefined },
-    };
-    // Everything about it is under way by now.
-    feel(clump, waters, clock);
-    clump.feels = clock + DRIFT.feels * own(clump, 11);
-    clump.way = own(clump, 12, [0, 2 * Math.PI]);
-    clump.bobs = own(clump, 13, [0, 2]);
-    clump.until = clock + own(clump, 14, [0, CAUGHT.tries[1]]);
+    const kind = rank < HYACINTHS.mats ? 2 : size > 2.8 ? 1 : 0;
+    const what = { id: ++this.serial, seed, rank, size, kind, washed } as const;
+    const clump = afloat(what, at, course, banks, grown, waters, clock);
     const [a, b] = clump.room;
-    clump.lane = Math.max(-0.75, Math.min(0.75, (a - b) / Math.max(1, a + b)));
     const near = Math.min(a, b);
     if (!room && !washed && clump.wet && near < size / 2 + 3 && own(clump, 15) < CAUGHT.share) {
       const side = near === a ? -1 : 1;
@@ -470,6 +479,7 @@ export class Hyacinths implements Troop {
     this.box = this.tiles = this.read = this.mouths = this.poked = undefined;
     this.wide = this.shows = this.wanted = 0;
     this.fewer = Infinity;
-    this.next = -Infinity;
+    this.next = this.admires = -Infinity;
+    this.admired.clear();
   }
 }

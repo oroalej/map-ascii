@@ -28,6 +28,8 @@ import {
   wakeVertex,
 } from './current';
 import type { Glint } from './glints';
+import type { Jam } from './jams';
+import { matFragment, MATS, matVertex } from './mats';
 import { rainFragment } from './rain';
 import {
   banksFragment,
@@ -43,6 +45,7 @@ import { SWELL, swellSize } from './swell';
 import { records, slotOf, STRIP, Strips, type Records } from './strips';
 import type { Trails } from './trails';
 import { inside } from '../wildlife/plane';
+import { WEEDS } from './weeds';
 import type { Post, Way } from './ways';
 
 export const RIVER = {
@@ -203,6 +206,8 @@ function layTrails(trails: Trails, clock: number, frame: DrawingFrame) {
 /** The streaks' strips, one down each river, and the wakes', one behind each post. */
 const flows = new Strips();
 const wakes = new Strips();
+/** Those of the hyacinths that are piled up, one for each bridge. */
+const piles = new Strips();
 /** How far from its middle anything of a river may be, m, for one that is off the screen. */
 const OFF = 80;
 
@@ -260,6 +265,43 @@ const fill = (gl: GL, { vao, buffer }: Records) => {
   gl.bufferData(gl.ARRAY_BUFFER, list.subarray(0, count), gl.DYNAMIC_DRAW);
 };
 
+/** What is piled up at the bridges in view: up the river from each, and askew if that is. */
+function layPiles(jams: readonly Jam[], frame: DrawingFrame, water: LngLatBounds) {
+  const { box, metersPerPx } = frame;
+  const [wide, tall] = [metersPerPx * box[0], metersPerPx * box[1]];
+  piles.clear();
+  for (const { bridge, up, cleared } of jams) {
+    const { at, along, from, to, east, south, deck } = bridge;
+    if (!inside(water, at, OFF)) continue;
+    const [x, y] = slotOf(frame, ...at);
+    // Along the bridge from the left bank to the right one; how much of that is across the river.
+    const right = along[0] * -south - along[1] * east;
+    const way = right < 0 ? -1 : 1;
+    const [e, s] = [along[0] * way, -along[1] * way];
+    const across = Math.abs(right);
+    const [left, end] = (way < 0 ? [to, -from] : [-from, to]).map((far) => far + PILE_ENDS);
+    const starts = deck / across - 1;
+    piles.room(4);
+    for (const off of [-left!, end!])
+      for (const far of [0, MATS.long + 3])
+        piles.point(
+          x + (e * off - east * (starts + far)) / wide,
+          y + (s * off - south * (starts + far)) / tall,
+          far,
+          off * across,
+          (left! - PILE_ENDS) * across,
+          (end! - PILE_ENDS) * across,
+          east,
+          south,
+          up,
+          cleared,
+        );
+    piles.end();
+  }
+}
+/** So far past the water's ends under a bridge its strip goes, m: the banks may go back beside it. */
+const PILE_ENDS = 6;
+
 /** The rivers' water as it runs: where to, how fast (tide.ts `Currents.speed`), and round what. */
 export type Flowing = {
   ways: readonly Way[];
@@ -267,6 +309,11 @@ export type Flowing = {
   speed: (share: number) => number;
   /** How wild a storm has made them, 0-1. */
   wild: number;
+  /** How thick the weeds stand in them; how much of the hyacinths along the banks holds on, and is in flower, 0-1. */
+  weeds: number;
+  holds: number;
+  bloom: number;
+  jams: readonly Jam[];
 };
 export type RiverScene = {
   /** Only asked for after dark. */
@@ -327,13 +374,21 @@ export function drawRiver(
     frame.time && (weather.rain > 0 || weather.bursts?.length)
       ? optionalProgram(gl, programs, 'river-rain', fullscreenVertex, rainFragment)
       : undefined;
+  const mats = 1 - ramp(wide, MATS.far);
+  piles.clear();
+  if (mats && flowing.jams.length) layPiles(flowing.jams, frame, water);
+  const fringed = mats && flowing.holds && flows.all.length;
+  const mat =
+    fringed || piles.all.length
+      ? optionalProgram(gl, programs, 'river-mats', matVertex, matFragment)
+      : undefined;
   const streak = flows.all.length
     ? optionalProgram(gl, programs, 'river-streaks', streakVertex, streakFragment)
     : undefined;
   const wake = wakes.all.length
     ? optionalProgram(gl, programs, 'river-wakes', wakeVertex, wakeFragment)
     : undefined;
-  if (!crest && !gleam && !rain && !streak && !wake) {
+  if (!crest && !gleam && !rain && !streak && !wake && !mat) {
     // The ground is another now, and whoever needs its banks next has to draw them.
     if (frame.fresh) held.known = false;
     return;
@@ -470,7 +525,7 @@ export function drawRiver(
     gl.disable(gl.SCISSOR_TEST);
   }
   // Last, for the rain and the waves lay the ground's own water anew between what they draw.
-  if (streak || wake) {
+  if (streak || wake || mat) {
     const runs = {
       ...place,
       ...lit,
@@ -481,11 +536,21 @@ export function drawRiver(
       u_rain: frame.time ? weather.rain : 0,
     };
     const { unit, lane, lasts } = streakSizes(wide, tall);
+    const u_weeds = flowing.weeds * (1 - ramp(wide, WEEDS.far));
+    const { bloom: u_bloom, holds: u_holds } = flowing;
+    const grown = { u_near: mats, u_bloom, u_holds };
     for (const [info, own, all] of [
-      [streak, { u_near: near, u_sizes: [unit, lane, lasts], u_wild: flowing.wild }, flows],
+      [
+        streak,
+        { u_near: near, u_sizes: [unit, lane, lasts], u_wild: flowing.wild, u_weeds },
+        flows,
+      ],
       [wake, { u_near: near * curls, u_wild: near * whirls }, wakes],
+      // Over the current, which goes on under them.
+      [fringed ? mat : undefined, { ...grown, u_piled: false }, flows],
+      [mat, { ...grown, u_piled: true }, piles],
     ] as const) {
-      if (info) all.draw(gl, programs, info, { ...runs, ...own });
+      if (info && all.all.length) all.draw(gl, programs, info, { ...runs, ...own });
     }
   }
   gl.disable(gl.STENCIL_TEST);

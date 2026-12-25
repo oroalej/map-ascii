@@ -31,6 +31,10 @@ export type YearNow = {
   sheds?: number;
   /** How many swallows spend the night in town, 0–1; left out where none do. */
   swallows?: number;
+  /** The water hyacinths in flower, how high they pile up at the bridges, and the weeds under the water, 0–1. */
+  bloom?: number;
+  jams?: number;
+  weeds?: number;
   kinds: readonly KindNow[];
 };
 
@@ -52,11 +56,17 @@ export function yearAt(
 ): YearNow {
   const at = (months: number[] | undefined, otherwise: number, ago = 0) =>
     months ? monthlyAt(months, year, (dayOfYear - ago + 365) % 365) : otherwise;
+  const plants = climate?.rivers?.plants;
   return {
     dry: at(climate?.grass?.dry, 0),
     river: at(climate?.rivers?.level, 0),
     ...(climate?.trees?.shower && { sheds: at(climate.trees.shower.months, 0) }),
     ...(climate?.swallows && { swallows: at(climate.swallows.months, 0) }),
+    ...(plants && {
+      bloom: at(plants.bloom, 0),
+      jams: at(plants.jams, 0),
+      weeds: at(plants.weeds, 0),
+    }),
     kinds: treeKinds(climate?.trees).map(({ flowers, leaves, turning }) => ({
       flowers: at(flowers?.months, 0),
       leaves: at(leaves, 1),
@@ -68,13 +78,14 @@ export function yearAt(
 }
 
 const SHARES = ['flowers', 'leaves', 'turning', 'lately', 'before'] as const;
-const values = ({ dry, river, rush = 0, own = river, sheds = 0, swallows = 0, kinds }: YearNow) => [
+/** What only some cities have. */
+const EXTRAS = ['sheds', 'swallows', 'bloom', 'jams', 'weeds'] as const;
+const values = ({ dry, river, rush = 0, own = river, kinds, ...extras }: YearNow) => [
   dry,
   river,
   rush,
   own,
-  sheds,
-  swallows,
+  ...EXTRAS.map((extra) => extras[extra] ?? 0),
   ...kinds.flatMap((kind) => SHARES.map((share) => kind[share])),
 ];
 /**
@@ -97,10 +108,12 @@ export function betweenYears(from: YearNow, to: YearNow, t: number): YearNow {
     river: mix(from.river, to.river),
     rush: mix(from.rush ?? 0, to.rush ?? 0),
     own: mix(from.own ?? from.river, to.own ?? to.river),
-    ...(to.sheds !== undefined && { sheds: mix(from.sheds ?? to.sheds, to.sheds) }),
-    ...(to.swallows !== undefined && {
-      swallows: mix(from.swallows ?? to.swallows, to.swallows),
-    }),
+    ...Object.fromEntries(
+      EXTRAS.flatMap((extra) => {
+        const last = to[extra];
+        return last === undefined ? [] : [[extra, mix(from[extra] ?? last, last)]];
+      }),
+    ),
     kinds: to.kinds.map((kind, i) => {
       const was = from.kinds[i] ?? kind;
       return {

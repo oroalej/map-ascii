@@ -280,7 +280,22 @@ export type RiversConfig = {
   level: Monthly;
   /** The tide that comes up them from the sea; absent means that none does. */
   tide?: TideConfig;
+  /** What grows in them and on them; absent means that nothing does but a few drifting hyacinths. */
+  plants?: RiverPlants;
   source: string;
+};
+
+/** The plants of a city's rivers through the year, each month 0–1 of the most there ever is. */
+export type RiverPlants = {
+  /** Water hyacinths in flower. */
+  bloom: Monthly;
+  /** How high they pile up against the posts of the bridges, until a crew clears them away. */
+  jams: Monthly;
+  /** Long weeds under the water, which grow while it is low and clear and are torn out by floods. */
+  weeds: Monthly;
+  source: string;
+  /** What of it is illustrative, for whoever reads the pack. */
+  notes?: string;
 };
 
 /** The tide in a city's rivers, high twice in a lunar day, as the moon has it. */
@@ -350,6 +365,7 @@ const HINT = {
   full: 0.5,
   flying: 0.25,
   shower: 0.5,
+  bloom: 0.6,
 };
 /** The most kinds of tree one hint names, the fullest first. */
 const MOST_NAMED = 3;
@@ -401,6 +417,7 @@ export function monthHint(climate: ClimateConfig | undefined, month: number): st
     bare.length && `${kindNames(bare)} mostly bare`,
     dry >= HINT.patchy && (dry < HINT.dry ? 'Grass dry in patches' : 'Grass dry'),
     river <= HINT.low ? 'Rivers low' : river >= HINT.full && 'Rivers full',
+    at(climate?.rivers?.plants?.bloom) >= HINT.bloom && 'Water hyacinths in flower',
   ].filter(Boolean);
   if (!told.length && kinds.length && climate?.grass) told.push('Trees and grass green');
   if (at(climate?.termites?.months) >= HINT.flying) told.push('Winged termites at the lamps');

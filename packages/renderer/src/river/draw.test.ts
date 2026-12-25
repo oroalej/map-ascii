@@ -113,6 +113,8 @@ function wake() {
   }
   return trails;
 }
+/** A river that nothing grows in. */
+const BARE = { weeds: 0, holds: 0, bloom: 0, jams: [] };
 const still = () => new Trails(new Shore());
 const AROUND = [LNG - 0.01, LAT - 0.01, LNG + 0.01, LAT + 0.01] as RiverScene['water'];
 const draw = (
@@ -120,7 +122,7 @@ const draw = (
   trails = still(),
   glints = vi.fn(() => [lamp]),
   water: RiverScene['water'] | null = AROUND,
-  flowing: RiverScene['flowing'] = { ways: [], posts: [], speed: () => 0.5, wild: 0 },
+  flowing: RiverScene['flowing'] = { ways: [], posts: [], speed: () => 0.5, wild: 0, ...BARE },
 ) => {
   drawn.length = 0;
   drawRiver(context, programs, targets, frame, {
@@ -214,7 +216,7 @@ it('draws the current down the river and behind the posts, over the rain, and tu
   const day = { daylight: 1, weather: rainy } as unknown as Partial<DrawingFrame>;
   const flows = (zoom: number, speed: number) =>
     draw(frameAt(zoom, day), still(), undefined, undefined, {
-      ...{ ways: all.ways, posts: all.posts, speed: () => speed, wild: 0 },
+      ...{ ways: all.ways, posts: all.posts, speed: () => speed, wild: 0, ...BARE },
     });
   expect(flows(19.5, 0.5)).toEqual([
     'river-banks',

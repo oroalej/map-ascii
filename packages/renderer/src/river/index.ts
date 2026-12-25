@@ -7,7 +7,7 @@
 import type { Drawing } from '../drawings/frame';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile } from '../life/simulate';
-import type { Heave, LngLat, WildCue, WildScene } from '../wildlife/scene';
+import type { Heave, LngLat, Riverway, WildCue, WildScene } from '../wildlife/scene';
 import { inside } from '../wildlife/plane';
 import { Shore } from '../wildlife/shore';
 import type { SoundingPlace } from '../surroundings';
@@ -19,9 +19,12 @@ import { WAKES } from './current';
 import { Creeks, type MudAt } from './creeks';
 import { DANGER, dangerAt } from './danger';
 import { driftwood } from './driftwood';
+import { Jams } from './jams';
+import { holding } from './mats';
 import { Currents } from './tide';
 import { Trails } from './trails';
 import { Ways } from './ways';
+import { WEEDS, weedy } from './weeds';
 
 /** Waves are heard at a bank from this height on, 0-1, and those of one boat there only so often, s. */
 const LAPS = { from: 0.12, apart: 4.2 } as const;
@@ -42,6 +45,9 @@ export class River {
   private readonly currents: Currents;
   private readonly ways: Ways;
   private readonly creeks = new Creeks();
+  private readonly jams = new Jams();
+  /** What grows in the rivers, and how much of it (`Flowing`). */
+  private plants = { weeds: 0, holds: 0, bloom: 0 };
   private readonly heard = new Map<number, number>();
   private bounds: LngLatBounds = [0, 0, 0, 0];
   private clock = 0;
@@ -80,6 +86,9 @@ export class River {
       wide?: number;
       /** How much mud from the mountain is at a place, 0-1, while any is about. */
       mud?: MudAt | undefined;
+      /** Whether crews are out on the river, and whether an event has it to itself. */
+      works?: boolean;
+      cleared?: boolean;
     },
     still = false,
   ) {
@@ -91,6 +100,20 @@ export class River {
     if (still) this.creeks.clear();
     else this.creeks.step(this.clock, passed, scene.swell ?? 0, scene.mud);
     const { wild } = this.currents;
+    const { year, rush, works = false, cleared = false } = scene;
+    const grows = !cleared && year?.bloom !== undefined;
+    this.plants = {
+      weeds: weedy(year?.weeds, wild, rush),
+      holds: grows ? holding(wild, rush) : 0,
+      bloom: year?.bloom ?? 0,
+    };
+    // Nobody works on a wild river, or while nothing moves.
+    this.jams.update(
+      this.ways.bridges,
+      still ? 0 : passed,
+      grows ? (year.jams ?? 0) : 0,
+      works && !wild,
+    );
     this.went = wild ? this.went + this.currents.speed(0) * passed : 0;
     const { wide = Infinity } = scene;
     const seen = { bounds: this.bounds, wide, time: this.clock };
@@ -134,6 +157,16 @@ export class River {
   readonly heaves = (at: LngLat): Heave | undefined => this.trails.heaveAt(at, this.apart);
   private readonly apart = (speed: number) => crestsApart(speed, this.tall);
 
+  /** `WildScene.rivers` */
+  get rivers(): Riverway {
+    const { ways, posts, bridges } = this.ways;
+    return { ways, posts, bridges, jams: this.jams.all };
+  }
+  /** Whether weeds are to be seen in the view, where a character covers so many m. */
+  hasWeeds(wide: number): boolean {
+    if (this.plants.weeds < WEEDS.seen || wide > WEEDS.far[0]) return false;
+    return this.ways.ways.some(({ steps }) => steps.some(({ at }) => inside(this.bounds, at)));
+  }
   /** `WildScene.current` */
   get current(): (at: LngLat) => number {
     return this.currents.at;
@@ -196,6 +229,7 @@ export class River {
       flowing: {
         ...{ ways: this.ways.ways, posts: this.ways.posts },
         ...{ speed: this.currents.speed, wild: this.currents.wild },
+        ...{ ...this.plants, jams: this.jams.all },
       },
       water: this.shore.around(this.bounds),
     });
