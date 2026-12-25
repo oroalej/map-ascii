@@ -6,10 +6,10 @@ const from = Date.UTC(2026, 11, 23) / 1000;
 const DAY = 86_400;
 /** Every strike of a day, and when it struck, seconds. */
 const strikes = (seed: number) => {
-  const found = new Map<number, Strike & { at: number }>();
+  const found = new Map<number, Strike & { from: number }>();
   for (let s = from; s < from + DAY; s += 6) {
     const strike = strikeAt(s * 1000, seed);
-    if (strike) found.set(strike.id, { ...strike, at: s - strike.since });
+    if (strike) found.set(strike.id, { ...strike, from: s - strike.since });
   }
   return [...found.values()];
 };
@@ -17,7 +17,7 @@ const day = strikes(5);
 
 it('has the same strike for everyone at one moment, and another over another city', () => {
   const [one] = day;
-  const at = (seconds: number, seed = 5) => strikeAt((one!.at + seconds) * 1000, seed);
+  const at = (seconds: number, seed = 5) => strikeAt((one!.from + seconds) * 1000, seed);
   expect(at(0.1)).toEqual(at(0.1));
   // One strike stays the same while time goes by.
   expect(at(3)).toEqual({ ...at(0.5)!, since: expect.closeTo(3, 4) as number });
@@ -53,15 +53,15 @@ it('leaves ten seconds between strikes, and lets each thunder come before the ne
   const longest = farthest / sound;
   expect(slot - LIGHTNING.within).toBeGreaterThanOrEqual(10);
   expect(slot - LIGHTNING.within).toBeGreaterThan(longest);
-  for (const [i, { at, thunder }] of day.slice(1).entries()) {
-    const gap = at - day[i]!.at;
+  for (const [i, { from, thunder }] of day.slice(1).entries()) {
+    const gap = from - day[i]!.from;
     expect(gap).toBeGreaterThanOrEqual(10);
     expect(gap).toBeGreaterThan(thunder);
   }
 });
 
 it('tells of a thunder as it comes in, and for a moment more', () => {
-  const [{ id, at, thunder }] = day as [(typeof day)[number]];
+  const [{ id, from: at, thunder }] = day as [(typeof day)[number]];
   const told = (seconds: number) => rollingIn(strikeAt((at + seconds) * 1000, 5));
   expect([0.1, thunder - 0.1, thunder + LIGHTNING.told + 0.1].map(told)).toEqual([
     undefined,
@@ -77,7 +77,7 @@ it('tells of a thunder as it comes in, and for a moment more', () => {
 // WCAG 2.3.1 allows three flashes in a second. This is what keeps the map safe for those whom
 // flashing light harms and who have not asked for reduced motion: do not loosen it.
 it.each([120, 60, 30])('brightens at most twice in any second, at %i frames a second', (fps) => {
-  for (const [i, { at, far }] of day.slice(0, 100).entries()) {
+  for (const [i, { from: at, far }] of day.slice(0, 100).entries()) {
     /** When it starts to get brighter. */
     const rises: number[] = [];
     let brightest = 0;

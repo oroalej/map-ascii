@@ -8,18 +8,20 @@ import { ASCII, characterWidth, ramp, STUFFS } from './characters';
 import { classId, MAX_CLASSES } from './classes';
 import type { PickGrid } from './drawings/frame';
 import { context2d } from './glyphs/atlas';
-import { metersPerCssPx, type Grid, type View } from './grid';
+import { metersPerCssPx, type Grid, type GridPlacement, type View } from './grid';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from './gpu';
 import type { Programs, ThemeResources } from './gpu-context';
 import { weedsDry } from './life/patches';
 import { muddyUniforms, riverTone } from './life/river-look';
 import { dropsOf, sheetScale } from './life/drops';
+import { frontUniforms } from './life/rain-front';
 import { strawUniforms } from './life/year';
 import type { Weather } from './passes';
 import type { SceneTarget } from './scene';
+import type { Tilt } from './tilt';
 import type { Beam } from './touch/flashlight';
 import { optionalProgram } from './optional-programs';
-import { dropsFragment, dropUniforms, LETTERS, PRINTED } from './shaders/ascii';
+import { dropsFragment, dropUniforms, leaningUniforms, LETTERS, PRINTED } from './shaders/ascii';
 import { fullscreenVertex } from './shaders/fullscreen';
 
 /** One character's box, in whole device px, so its strokes stay sharp. */
@@ -127,6 +129,9 @@ export type AsciiFrame = {
   /** Its creeks have bands of trees (raster/creek-trees.ts), which show from afar. */
   creeks?: boolean;
   weather: Weather;
+  /** Where on the grid a place is, for the edge of a rain; and how the map leans. */
+  placement?: GridPlacement | undefined;
+  tilt?: Tilt | undefined;
   /** How much the moon lights the ground (life/moon.ts `moonShown`). */
   moonlight: number;
   /**
@@ -229,11 +234,27 @@ function dropsPass(
   meters: number,
   lights: WebGLTexture,
 ) {
-  const { weather, grid, view, rainColor, time } = frame;
-  const { rain, wind, gustOffset, meterOrigin, meterStep } = weather;
+  const { weather, grid, view, rainColor, time, tilt } = frame;
+  const { wind, gustOffset, meterOrigin, meterStep } = weather;
+  // Behind the edge of a rain that comes over the city it pours at once.
+  const rain = weather.front?.rain ?? weather.rain;
   const info = rain > 0 && optionalProgram(gl, programs, 'drops', fullscreenVertex, dropsFragment);
   if (!info) return { u_rains: false, u_drops: lights };
-  const drops = dropsOf(weather.kind ?? 'downpour', rain, wind, meters);
+  const px = metersPerCssPx(view.camera) / view.dpr;
+  const middle = tilt?.middle.map((at, i) => (at + offset[i]!) / box[i]! - 0.5) as [number, number];
+  const drops = dropsOf(
+    weather.kind ?? 'downpour',
+    rain,
+    wind,
+    meters,
+    tilt && {
+      middle,
+      box,
+      corner: Math.hypot(...tilt.middle) / box[0],
+      // The tangent of how far the corners are seen from straight down (tilt.ts `tiltOf`).
+      steep: tilt.each * Math.hypot(...tilt.middle) * px,
+    },
+  );
   const scale = sheetScale(meters);
   const [w, h] = [view.cellDev.w, view.cellDev.h];
   const from = (axis: 0 | 1, shift: number, size: number) =>
@@ -260,6 +281,8 @@ function dropsPass(
       u_time: time,
       u_dense: [drops.dense, drops.gusts],
       ...dropUniforms(drops),
+      ...leaningUniforms(drops),
+      ...frontUniforms({ weather, view, grid, metersPerPx: px, placement: frame.placement }),
       u_sheets: [
         from(0, grid.shiftX, w),
         from(1, grid.shiftY, h),
