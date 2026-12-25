@@ -16,6 +16,7 @@ import type { FolklorePacket } from './life/folklore';
 import { EMPTY_FOLKLORE } from './life/folklore-config';
 import type { CarnivalUniforms } from './life/carnival-boost';
 import type { CandleFlareUniforms } from './life/candle-flare';
+import type { RainFront } from './life/rain-front';
 import type { RainFall } from './life/shelter';
 import type { FogLies } from './life/street-fog';
 import type { cropTint } from './glyphs/select';
@@ -1040,6 +1041,10 @@ export type Weather = {
   flood?: FloodView;
   /** Where the visitor's little clouds rain, besides (life/cloudburst.ts). */
   bursts?: readonly Cloudburst[];
+  /** The edge of the rain while it comes over the view: before it all is dry yet (life/rain-front.ts). */
+  front?: RainFront | undefined;
+  /** How bright a storm's lightning is just now, 0-1 (life/lightning.ts); undefined in any other weather. */
+  flash?: number | undefined;
   /** What has dried, flowers or is bare, and how high the rivers stand (life/year.ts). */
   year?: YearNow;
   /** The leaves on the ground that a storm took off the trees (storm/carpet.ts). */

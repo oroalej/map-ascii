@@ -20,7 +20,7 @@ import { swollen } from './storm';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
-import { currentRain, leavesLie, lotsNow } from './weather';
+import { rainIn, leavesLie, lotsNow } from './weather';
 import { species } from './year';
 
 /** Wild animals, the rice fields and the river's own water. */
@@ -84,8 +84,7 @@ const wildScene = (
     },
     sunAltitude: feltSun(day.emojiSunAltitude ?? 90, day.gray),
     minutes: day.cityMinutes,
-    rain: weather.wetness?.rain ?? currentRain(atlas),
-    wet: weather.wetness?.wet ?? 0,
+    ...rainIn(atlas),
     mud: weather.dirtMud,
     showers: atlas.answers.showers,
     front: rollingGust(atlas, performance.now()),

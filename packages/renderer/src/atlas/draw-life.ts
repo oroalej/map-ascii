@@ -34,7 +34,7 @@ import { type AtlasState, lifeActive } from './state';
 import { flooding, stormsHere, waterInReach } from './storm';
 import { inPast } from './timeline';
 import { cssSize, lifeCell, view, viewBounds } from './view';
-import { currentRain, rainOnLife, strikesNow, thundering, worldWind } from './weather';
+import { rainIn, rainOnLife, strikesNow, thundering, worldWind } from './weather';
 import { watered, withWildlife } from './wild';
 import { daysOn } from './year';
 
@@ -70,6 +70,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
     bubbles,
   } = atlas;
   if (!picture.targets || !picture.themeRes || !cells.placement) return;
+  const falls = rainIn(atlas);
   let agents: VisibleAgent[] = [],
     eased = agents;
   if (lifeActive(atlas)) {
@@ -146,8 +147,8 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
             rain: rainOnLife(atlas),
             fog: fogLies(atlas),
             falls: weather.raining,
-            rainfall: weather.wetness?.rain ?? currentRain(atlas),
-            wetStreets: weather.wetness?.wet ?? 0,
+            rainfall: falls.rain,
+            wetStreets: falls.wet,
             river: atlas.year.nature.river,
             minutes: day.cityMinutes,
             season: day.season?.id ?? null,
@@ -166,7 +167,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
             ...(stormsHere(atlas) && { storms: true as const }),
             ...(flood && { flood }),
             thunder: rollingIn(thundering(atlas)),
-            bolt: isHere(thundering(atlas)),
+            bolt: thundering(atlas)?.at ?? isHere(thundering(atlas)),
             slopes: atlas.slopes.mountain?.talk([atlas.camera.lng, atlas.camera.lat]),
             mountainRain: riverTold(atlas),
           },
@@ -213,7 +214,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
           [atlas.camera.lng, atlas.camera.lat],
           {
             rain: rainOnLife(atlas),
-            wet: weather.wetness?.wet ?? 0,
+            wet: falls.wet,
             sunAltitude: feltSun(day.sun?.altitude ?? 0, day.gray),
             // Real seconds, so a fixed hour still shows them on their way.
             field: {
@@ -387,11 +388,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
     people.packedFor = answered;
     people.joinedCells = agents;
     // Now and then someone with wet feet says so, for as long as it rains on them as well.
-    if (
-      bubbles.emojiEnabled &&
-      atlas.camera.zoom >= EMOJI_ZOOM &&
-      (weather.wetness?.rain ?? 0) > RUNOFF.rain[0]
-    ) {
+    if (bubbles.emojiEnabled && atlas.camera.zoom >= EMOJI_ZOOM && falls.rain > RUNOFF.rain[0]) {
       const wet = waterInReach(atlas)?.remark(eased, viewBounds(atlas), at);
       if (wet) feelAt(atlas, [wet.lng, wet.lat], ['rained'], 2, 1);
     }
@@ -404,7 +401,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
         tiles: people.lifeInputs,
         daylight: day.daylight,
         rain: rainOnLife(atlas),
-        wet: weather.wetness?.wet ?? 0,
+        wet: falls.wet,
         crowd: atlas.knobs.crowd,
       });
       agents = answers.chickens.pack(agents);

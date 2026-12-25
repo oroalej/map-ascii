@@ -19,6 +19,7 @@ import { clearFolklore, endOtherReplay, eventNow, reportProcession } from './eve
 import { dropHold } from './holds';
 import { isDark, powerOut, reportOutage, stepWish, streetsAround } from './mains';
 import { agentsShown, cancelHostTurn } from './people';
+import { frontHeard } from './rain-front';
 import { dropGlyphs, endBloom, endMorph } from './picture';
 import { clearLifePointer } from './pointer';
 import { canRainOnMountain, loadMountain, loadMud, rainOnMountain } from './slopes';
@@ -29,7 +30,7 @@ import { chooseEra, inPast, loadScenes, settleEveryday } from './timeline';
 import { applyCamera, endRide, flyTo } from './travel';
 import type { Atlas, FlyOptions, LifeSettings } from './types';
 import { groundAt, viewBounds } from './view';
-import { currentRain, skyNow, thundering, windNow } from './weather';
+import { rainIn, skyNow, thundering, windNow } from './weather';
 import { watered } from './wild';
 
 export const publicApi = (atlas: AtlasState): Atlas => {
@@ -197,9 +198,9 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       weekday: day.cityWeekday,
       month: day.cityMonth,
       sunAltitude: day.emojiSunAltitude ?? 90,
-      rain: weather.wetness?.rain ?? currentRain(atlas),
+      ...rainIn(atlas),
+      ...frontHeard(atlas),
       rainKind: weather.raining,
-      wet: weather.wetness?.wet ?? 0,
       fog: Math.max(
         modules.drawings?.fogAround(fogLies(atlas), [atlas.camera.lng, atlas.camera.lat]) ?? 0,
         atlas.slopes.mountain?.fogAround(viewBounds(atlas)) ?? 0,

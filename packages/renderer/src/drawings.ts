@@ -34,6 +34,8 @@ import {
 } from './drawings/roofs';
 import { drawRoofLeaves } from './drawings/roof-leaves';
 import { linkShade } from './drawings/shade';
+import { drawSheen } from './drawings/sheen';
+import { drawSplashLine } from './drawings/splash-line';
 import { drawSteam } from './drawings/steam';
 import { drawStreaks } from './drawings/streaks';
 import {
@@ -160,10 +162,12 @@ export const shadeGround: typeof shadeCharacters = (gl, programs, targets, given
 export const drawWet: Drawing = (gl, programs, targets, frame) => {
   drawStreaks(gl, programs, targets, frame);
   drawSteam(gl, programs, targets, frame);
+  if (frame.weather.front) drawSplashLine(gl, programs, targets, leaning(programs, frame));
 };
 
-/** Whoever moves, and then their headlights, on all that is there by now, and who shades those. */
+/** Lightning on what is wet, whoever moves, and then their headlights, on all that is there by now, and who shades those. */
 export const drawMoving: Drawing = (gl, programs, targets, frame) => {
+  drawSheen(gl, programs, targets, frame);
   drawMovers(gl, programs, targets, frame);
   drawHeadlights(gl, programs, targets, frame);
   drawHeadlightShadows(gl, programs, targets, frame);

@@ -45,8 +45,9 @@ const shown = new WeakMap<
 const kept = ({ under = 1, wet = 0, bursts }: DrawingFrame['weather']) =>
   under < 1 && (wet > 0 || !!bursts?.length);
 /** Whether it matters what lies in the shade: some of it is drying (shaders/drawings/wet.ts), or green. */
-const shades = ({ weather: { rain, wet = 0, year }, metersPerPx, box }: DrawingFrame) =>
-  (wet > 0 && rain < SHADE.rain) || mossiness(year, metersPerPx * box[0]) > 0;
+const shades = ({ weather: { rain, front, wet = 0, year }, metersPerPx, box }: DrawingFrame) =>
+  // Ahead of a rain's edge the streets still dry.
+  (wet > 0 && (!!front || rain < SHADE.rain)) || mossiness(year, metersPerPx * box[0]) > 0;
 
 /** Draws it, if there is any; the picks of what stands still are bound again after it. */
 export function castShelter(
