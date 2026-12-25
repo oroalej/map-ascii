@@ -168,6 +168,11 @@ export type Interaction = { lng: number; lat: number } &
      */
     | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' | 'weighs' }
     /**
+     * A storm drain was clicked (storm/drains.ts): its leaves are out, and the water over it goes down
+     * or there was none, or it was open and something drops into it.
+     */
+    | { kind: 'drain'; did: 'cleared' | 'raked' | 'plop' }
+    /**
      * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
      * and nothing changes; or its controller breaks down, is dead to more clicks, and later works
      * again without one.
@@ -196,9 +201,10 @@ export type Interaction = { lng: number; lat: number } &
 export type SoundingPlace = {
   /**
    * A `generator` runs beside a building without power (storm/generators.ts), the `wire` of a line
-   * that is down has power (storm/cuts.ts), and a `whirl` turns over a storm drain (storm/whirls.ts).
+   * that is down has power (storm/cuts.ts), a `whirl` turns over a storm drain (storm/whirls.ts),
+   * and rainwater runs down a `drain` (storm/drains.ts).
    */
-  kind: 'carnival' | 'christmas-tree' | 'ghost' | 'generator' | 'whirl' | 'wire';
+  kind: 'carnival' | 'christmas-tree' | 'drain' | 'ghost' | 'generator' | 'whirl' | 'wire';
   lng: number;
   lat: number;
   /** How strong it is, 0-1, where that isn't always the same. */

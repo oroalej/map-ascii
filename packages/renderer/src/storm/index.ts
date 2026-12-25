@@ -2,6 +2,7 @@
 export { bubbleOver } from './bubble';
 export { CrewLight } from './crew';
 export { Cuts } from './cuts';
+export { Drains, type DrainTap } from './drains';
 export { Generators } from './generators';
 export { Rafts } from './rafts';
 export { Sights } from './sights';

@@ -339,7 +339,7 @@ import { TileCache, type LoadedTile } from './tile-cache';
 import { tileKey, type TileId } from './tiles';
 import type { Fields } from './fields';
 import type { Runoff } from './runoff';
-import type { Cuts, Sights, Waters } from './storm';
+import type { Cuts, Drains, DrainTap, Sights, Waters } from './storm';
 import type { MistTrail, Wildlife } from './wildlife';
 import type { WildCue, WildScene } from './wildlife/scene';
 import type { Calendar } from './fields/farms';
@@ -3498,6 +3498,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The water in the low streets (storm/waters.ts), the lines a storm brings down (storm/cuts.ts), and what else it shows. */
   let waters: Waters | undefined;
   let cuts: Cuts | undefined;
+  let drains: Drains | undefined;
   let sights: Sights | undefined;
   const loadStorm = () =>
     void import('./storm').then(
@@ -3513,8 +3514,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           report: reportOutage,
           crackled: ([lng, lat], loud) => emit('interact', { kind: 'sparks', loud, lng, lat }),
         });
+        drains = new storm.Drains();
         sights = new storm.Sights([
-          new storm.Whirls(),
+          drains,
+          new storm.Whirls(drains.stuck),
           new storm.Rafts(),
           new storm.Wire(),
           new storm.Generators(),
@@ -3542,6 +3545,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       rain: cityRain(),
       storm: storming(),
       ago: (seconds) => passingShower(new Date(now().getTime() - seconds * 1000))?.rain ?? 0,
+      ponds: (gutter) => drains?.ponds(gutter, performance.now()) ?? [],
     });
     // The streets are wet for as long as water stands in them.
     const { flood } = waters;
@@ -3579,6 +3583,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       night: 1 - daylight,
       lively: lifeActive(),
       storm: storming(),
+      rain: cityRain(),
       level: flooding()?.level ?? 0,
       depth: waters!.depth,
       wind,
@@ -5122,6 +5127,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     return true;
   };
 
+  /** A storm drain was clicked (storm/drains.ts): whoever is near is glad that the water goes down. */
+  const answerDrain = ({ did, at }: DrainTap, tap: Parameters<TapQueue['add']>[0]) => {
+    const [lng, lat] = at;
+    drawDirty = true;
+    emit('interact', { kind: 'drain', did, lng, lat });
+    if (did === 'plop') return taps.add({ ...tap, ground: 'water' });
+    if (did === 'raked') return feelAt(at, ['thumbs'], 14, 1);
+    feelAt(at, ['happy', 'cheers', 'thumbs'], 40, 2, 'drained');
+  };
+
   /**
    * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back, or the
    * light it is for. False where nothing can be read, and the tap is only the simulation's.
@@ -5156,6 +5171,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         taps.add(wet ? { ...tap, ground: field } : tap);
         return;
       }
+      const drain =
+        ground && ground.kind !== 'flood'
+          ? undefined
+          : drains?.tap(tap.at, characterMeters(camera));
+      if (drain) return answerDrain(drain, tap);
       // Rainwater ripples as well, and carries that off. Nothing falls or starts there.
       const stream = ground ? undefined : waterInReach()?.at(lng, lat, characterMeters(camera));
       if (stream) {

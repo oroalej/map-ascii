@@ -31,6 +31,8 @@ export type SightScene = {
   /** Life goes on, in today's city; and a storm blows. */
   lively: boolean;
   storm: boolean;
+  /** How hard it rains, 0-1. */
+  rain: number;
   /** How high the water stands in the low streets, 0-1, and how deep at a place, m, 0 where it is dry. */
   level: number;
   depth: (lng: number, lat: number) => number;

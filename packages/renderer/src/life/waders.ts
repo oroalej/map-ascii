@@ -1,7 +1,8 @@
 /**
  * What people make of the water they wade through (SPEC.md §4 "Storms"): every few seconds one of them
- * says so, or shows it, and a child has fun in it. Only while streets are under water, and no random
- * stream is drawn from for it.
+ * says so, or shows it, and a child has fun in it. Where it only stands over a clogged drain
+ * (storm/drains.ts), so does whoever comes by. Only while there is any water, and no random stream is
+ * drawn from for it.
  */
 import type { EmojiMood } from '@atlas/shared';
 import { lngLatToTile } from '../raster/tile-space';
@@ -17,6 +18,8 @@ export const WADERS = {
   first: [2, 5],
   every: [6, 12],
   again: 90,
+  /** How far from the water over a clogged drain somebody still minds it, m. */
+  beside: 3,
   /** While nobody is in it, it is looked for this often, s. */
   looks: 1,
   /** How many of them have words for it. */
@@ -68,10 +71,11 @@ export class Waders {
     const { life, m } = one;
     this.told.set(m, now);
     const { sceneHost } = life.momentHost;
-    const lasts = () => (life.wading?.afoot(m) ?? 0) > 0;
+    const drain = !flood.level;
+    const lasts = () => (drain ? !!life.wading?.besidePond(m) : (life.wading?.afoot(m) ?? 0) > 0);
     if (
       sample(turn, 0, 174) < WADERS.says &&
-      sceneHost.request(m, now, minutes ?? 720, 'flood', { lasts })
+      sceneHost.request(m, now, minutes ?? 720, drain ? 'drain' : 'flood', { lasts })
     )
       return;
     const child = m.group![0]!.figure === 'child';
@@ -95,7 +99,11 @@ export class Waders {
         if (m.kind !== 'person' || !m.group?.length) continue;
         if (from && (m.x < from.x || m.x > to.x || m.y < from.y || m.y > to.y)) continue;
         if (now - (this.told.get(m) ?? -Infinity) < WADERS.again) continue;
-        if (wading.afoot(m) > WADERS.deep && this.world.free(life, m)) all.push({ life, m });
+        if (
+          (wading.afoot(m) > WADERS.deep || wading.besidePond(m, WADERS.beside)) &&
+          this.world.free(life, m)
+        )
+          all.push({ life, m });
       }
     }
     return all;

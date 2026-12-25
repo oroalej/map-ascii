@@ -29925,6 +29925,96 @@
           "note": "Every word is in other lines of this catalog: BAHA (flood, in MAGBAHA), SALOG (river), DALAN (road), NAWARA (lost), BASA (wet) and TUBIG (water). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
         }
       ]
+    },
+    {
+      "id": "drain-clogged",
+      "kind": "talk",
+      "profile": "drain",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Puro dahon!",
+          "en": "Nothing but leaves!",
+          "fil": "Puro dahon!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kadakul nin dahon digdi!",
+            "en": "So many leaves here!",
+            "fil": "Ang daming dahon dito!"
+          },
+          {
+            "bcl": "Dai nakakaagi an tubig!",
+            "en": "The water can't get through!",
+            "fil": "Hindi makadaan ang tubig!"
+          },
+          {
+            "bcl": "Halion ta an mga dahon!",
+            "en": "Let's clear the leaves!",
+            "fil": "Alisin natin ang mga dahon!"
+          },
+          {
+            "bcl": "Sain kita maagi?",
+            "en": "Where do we get past?",
+            "fil": "Saan tayo dadaan?"
+          },
+          {
+            "bcl": "Hala, an sapatos ko!",
+            "en": "Oh no, my shoes!",
+            "fil": "Naku, ang sapatos ko!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Every word is in other lines of this catalog: DAHON (leaf), TUBIG (water), AGI (to pass), HALI (to take away, in HALION) and SAPATOS (shoes). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
+    },
+    {
+      "id": "drain-cleared",
+      "kind": "talk",
+      "profile": "drained",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Hay salamat, nag-aagi na an tubig!",
+          "en": "At last, the water's moving!",
+          "fil": "Hay salamat, dumadaan na ang tubig!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Marhay! Malinig na!",
+            "en": "Good! It's clear now!",
+            "fil": "Ayos! Malinis na!"
+          },
+          {
+            "bcl": "Dakulang tabang iyan, salamat!",
+            "en": "That's a big help, thanks!",
+            "fil": "Malaking tulong iyan, salamat!"
+          },
+          {
+            "bcl": "Makakaagi na kita!",
+            "en": "We can get past now!",
+            "fil": "Makakadaan na tayo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Every word is in other lines of this catalog: AGI (to pass), TUBIG (water), MALINIG (clean), DAKULA (big) and TABANG (help). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
     }
   ]
 }

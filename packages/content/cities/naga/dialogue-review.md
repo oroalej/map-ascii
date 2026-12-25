@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 718 entries: 592 short, fictional ordinary scenes in 18 categories (292 one-speaker utterances and 300 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works and 6 for a storm. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 720 entries: 594 short, fictional ordinary scenes in 18 categories (294 one-speaker utterances and 300 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works and 6 for a storm. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -242,3 +242,15 @@ Nine scenes, 30 wordings in all, for the minutes in which the streets dry (`weat
 
 - All of it is original and fictional. "Espeho" (mirror) is used for a road that shines, because "salming" can also mean glasses or a window pane. "Nag-aaso" (it smokes) stands for steam.
 - **No native speaker has checked these lines.** First to ask about: "nag-aaso" for steam, "maglukso" (jump), "irarom kan kahoy" (under the tree), and "gamgam" (bird), which was already in doubt.
+
+## Storm drains (2026-12-25)
+
+Two one-speaker utterances with their other wordings, ten in all, for the storm drains along the curbs. Each belongs to a scene that asks for it, so nobody says it in passing.
+
+| ID | Bikol | English | Who says it |
+| --- | --- | --- | --- |
+| drain-clogged | Puro dahon! | Nothing but leaves! | whoever comes by where water stands over a clogged drain |
+| drain-cleared | Hay salamat, nag-aagi na an tubig! | At last, the water's moving! | whoever is near as its leaves come out |
+
+- All of it is original and fictional, and uses words that are in the catalog already. No word for a drain or a gutter was found in a source, so the lines speak of leaves and water only. `nakakaagi` and `makakaagi` are formed from `agi` as `nakaagi` is.
+- **No native speaker has checked these lines.** First to ask about: "nag-aagi" for water that runs off, and "Halion ta" for "let's take them away".

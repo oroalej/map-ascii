@@ -84,6 +84,7 @@ const LOOP_GAIN: Record<LoopName, number> = {
   flood: 0.16,
   wade: 0.2,
   whirl: 0.2,
+  drain: 0.17,
   generator: 0.13,
   homes: 0.22,
   schoolyard: 0.2,
@@ -190,6 +191,7 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   swish: 0.14,
   whoosh: 0.16,
   waft: 0.16,
+  gurgle: 0.24,
   kiteLoop: 0.3,
   knock: 0.4,
   grumble: 0.2,
@@ -373,6 +375,7 @@ const PLACE_SOUNDS = {
   ghost: 'ghost',
   generator: 'generator',
   whirl: 'whirl',
+  drain: 'drain',
   wire: 'buzz',
 } as const;
 
@@ -649,7 +652,8 @@ export function loopLevels(
     // Music is for those who come close.
     else if (name === 'carnival') level = ramp(16, 19, s.zoom) * loudness(power);
     else if (name === 'generator') level = ramp(16.5, 19, s.zoom) * loudness(power);
-    else if (name === 'whirl') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
+    else if (name === 'whirl' || name === 'drain')
+      level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'buzz') level = ramp(17, 19.5, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);

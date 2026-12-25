@@ -82,6 +82,7 @@ const PLACES: Record<
     | 'lamp'
     | 'outage'
     | 'roofing'
+    | 'drain'
     | 'pet'
     | 'lift'
     | 'land'
@@ -121,6 +122,13 @@ const ROOFING: Record<Extract<Interaction, { kind: 'roofing' }>['did'], Answer> 
   tears: { name: 'sheetRattle', rate: 0.85 },
   lands: { name: 'sheetClang' },
   weighs: { name: 'thump', rate: 1.25, gain: 0.45 },
+};
+
+/** A storm drain: a clogged one comes loose, dry leaves are raked out of it, or something drops into it. */
+const DRAIN: Record<Extract<Interaction, { kind: 'drain' }>['did'], Answer> = {
+  cleared: { name: 'gurgle' },
+  raked: { name: 'broom', rate: 1.1, gain: 0.7 },
+  plop: { name: 'plop', rate: 0.8 },
 };
 
 /** The horn at whoever keeps poking the driver, who is annoyed, then angry, then furious. */
@@ -233,6 +241,7 @@ export function answer(
   }
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'roofing') return past ? [] : [ROOFING[tap.did]];
+  if (tap.kind === 'drain') return [DRAIN[tap.did]];
   if (tap.kind === 'sparks') return [arcOf(tap.loud)];
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;

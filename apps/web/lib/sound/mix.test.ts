@@ -169,6 +169,16 @@ it('gurgles over a storm drain, the stronger it turns, and only from close by', 
   expect(by(0, 1, 17.5)).toBe(0);
 });
 
+it('runs down a storm drain in hard rain, softer than a whirlpool, and only from close by', () => {
+  const by = (meters: number, force = 1, kind: 'drain' | 'whirl' = 'drain', zoom = 20) =>
+    gain(kind, scene({ zoom, places: [{ kind, force, lng: (meters / 111) * HALF, lat: 0 }] }));
+  expect(by(0)).toBeGreaterThan(0.08);
+  expect(by(0)).toBeLessThan(by(0, 1, 'whirl'));
+  expect(by(0, 0.4)).toBeLessThan(0.6 * by(0));
+  expect(by(32)).toBe(0);
+  expect(by(0, 1, 'drain', 17.5)).toBe(0);
+});
+
 it('hums low beside a generator, the nearest only, and is gone down the street', () => {
   const beside = (...lngs: number[]) =>
     scene({ places: lngs.map((lng) => ({ kind: 'generator' as const, lng, lat: 0 })) });
