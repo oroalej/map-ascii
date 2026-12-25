@@ -1,3 +1,4 @@
+import type { CrowdsConfig, RuntimeCrowds } from './crowds';
 import type { LifeSiteConfig } from './life-sites';
 import type { PeddlerConfig } from './peddlers';
 import {
@@ -269,6 +270,8 @@ export type CityLifeConfig = {
   accidents?: AccidentsConfig;
   /** When people who live beside the railway come out to wave at trains; without it, nobody does. */
   waving?: WavingConfig;
+  /** How crowds move through its day; without it, nobody comes or goes in one. */
+  crowds?: CrowdsConfig;
   /** Where the rhythm comes from (content rule: claims carry a source). */
   source: string;
 };
@@ -285,6 +288,7 @@ export type RuntimeCityLife = Omit<
   | 'works'
   | 'accidents'
   | 'waving'
+  | 'crowds'
 > & {
   evening?: RuntimeEvening;
   routes?: RuntimeRoutes;
@@ -295,6 +299,7 @@ export type RuntimeCityLife = Omit<
   works?: RuntimeStreetWorks;
   accidents?: RuntimeAccidents;
   waving?: RuntimeWaving;
+  crowds?: RuntimeCrowds;
 };
 function runtimeLifeSounds({
   bells,
@@ -328,6 +333,13 @@ const runtimeEvening = ({ home, bed, rise, dinner, tv }: EveningConfig): Runtime
   dinner,
   tv,
 });
+const runtimeCrowds = (
+  { tide, lines }: CrowdsConfig,
+  { worship = [], school = DEFAULT_SCHOOL }: LifeSchedules = {},
+): RuntimeCrowds => ({
+  ...{ tide, lines, classes: minutesOf(school.in) },
+  mass: worship.map(({ weekdays, times }) => ({ weekdays, starts: times.map(minutesOf) })),
+});
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
   const {
     evening,
@@ -339,6 +351,7 @@ export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
     works,
     accidents,
     waving,
+    crowds,
     ...general
   } = life;
   return {
@@ -352,6 +365,7 @@ export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
     ...(works && { works: runtimeStreetWorks(works) }),
     ...(accidents && { accidents: { every: accidents.every } }),
     ...(waving && { waving: { hours: waving.hours } }),
+    ...(crowds && { crowds: runtimeCrowds(crowds, life.schedules) }),
   };
 }
 

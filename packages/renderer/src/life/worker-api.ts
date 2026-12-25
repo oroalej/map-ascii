@@ -11,6 +11,7 @@ import type {
   FlywayConfig,
   PeddlerConfig,
   RuntimeAccidents,
+  RuntimeCrowds,
   RuntimeStreetWorks,
   RuntimeWaving,
   SignalRestConfig,
@@ -115,6 +116,7 @@ export type LifeInit = {
   works?: RuntimeStreetWorks;
   accidents?: RuntimeAccidents;
   waving?: RuntimeWaving;
+  crowds?: RuntimeCrowds;
   /** The hours in which the traffic lights only blink. */
   signalRest?: SignalRestConfig['hours'];
   parking?: LotConfig;
@@ -161,6 +163,7 @@ export function configureLifeWorld(
     | 'works'
     | 'accidents'
     | 'waving'
+    | 'crowds'
     | 'signalRest'
     | 'parking'
     | 'farmland'
@@ -188,7 +191,10 @@ export function configureLifeWorld(
       world.setFolklore(options.folklore);
       world.configureEmergency(options.emergencyConfig, options.emergency);
     },
-    () => world.setWaving(options.waving),
+    () => {
+      world.setWaving(options.waving);
+      world.setCrowds(options.crowds);
+    },
   ]);
   if (!options.staged) while (!stages.done) stages.step(Infinity, true);
   return stages;

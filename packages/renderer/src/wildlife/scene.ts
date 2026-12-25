@@ -14,6 +14,8 @@ import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { WindNow } from '../life/wind';
 import type { YearNow } from '../life/year';
+import type { Jam } from '../river/jams';
+import type { Ways } from '../river/ways';
 import type { LampFixture } from '../power/lamps';
 import type { CityTrees, TreeTile } from '../species';
 import type { Tilt } from '../tilt';
@@ -27,6 +29,9 @@ export type LngLat = readonly [number, number];
  * it just now, m east and south, and how high they go there, 0-1.
  */
 export type Heave = { east: number; south: number; size: number };
+
+/** The rivers as they are laid out for the current (river/ways.ts), and the hyacinths at their bridges. */
+export type Riverway = Pick<Ways, 'ways' | 'posts' | 'bridges'> & { jams: readonly Jam[] };
 
 export type WildScene = {
   /** Life's own clock, s, which stands still while nobody watches or Life is held. */
@@ -60,6 +65,8 @@ export type WildScene = {
   current?: ((at: LngLat) => number) | undefined;
   /** The moment the map shows, for the tide. */
   moment?: Date | undefined;
+  /** Their ways, their bridges and what is piled up at those, once that part has loaded (river/). */
+  rivers?: Riverway | undefined;
   /** The waves that boats have left on them, once their part has loaded (river/). */
   heaves?: ((at: LngLat) => Heave | undefined) | undefined;
   /** The classes on screen as last read (in-view.ts), if they have been. */

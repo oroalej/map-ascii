@@ -102,6 +102,7 @@ export function syncEventTaps(world: LifeWorld, create = false) {
 
 export function stepEventTaps(world: LifeWorld, dt: number, zoom = 19) {
   world.worksCues?.stepTaps(dt, zoom, world.emojiClock);
+  world.crowds?.cues?.step(dt, zoom, world.emojiClock);
   const state = syncEventTaps(world);
   if (!state) return;
   const visible = new Set(
@@ -212,6 +213,7 @@ export function tapPeople(
     if (mood === 'scared' && looks?.[0]?.kind === 'firefighter') mood = 'working';
     found?.life.requestEmoji(target.owner, 'person', mood, world.emojiClock, duration);
     world.worksCues?.react(target.owner, world.emojiClock, mood, duration);
+    world.crowds?.cues?.react(target.owner, world.emojiClock, mood, duration);
   }
 }
 
@@ -508,6 +510,8 @@ function tapAgent(
     }
     return;
   }
+  const crowd = world.crowds?.cues?.tapped(target, clock, minutes, world.patience);
+  if (crowd) return crowd;
   if (target.agent.vehicle === 'cart') {
     for (const life of world.tiles.values()) {
       const stall = [...life.allStalls()].find((s) => s === target.owner);

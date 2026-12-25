@@ -65,11 +65,15 @@ const ACCIDENT = [
   'towing',
   'road-open',
 ] as const;
-export const DialogueWork = z.enum([...WORKS, ...ACCIDENT]);
+/** What somebody of a crowd (`life.crowds`) says: `got-off` the train, `after-mass`, `under-cover` until
+ * the rain is over, and for the `next-ride` in line. */
+const CROWD = ['got-off', 'after-mass', 'under-cover', 'next-ride'] as const;
+export const DialogueWork = z.enum([...WORKS, ...ACCIDENT, ...CROWD]);
 export type DialogueWork = z.infer<typeof DialogueWork>;
 /** Those of them that have to do with an accident, and all others. */
 export type AccidentMoment = (typeof ACCIDENT)[number];
 export type WorksMoment = (typeof WORKS)[number];
+export type CrowdMoment = (typeof CROWD)[number];
 export const DialogueDelivery = z.enum(['exchange', 'utterance']);
 export type DialogueDelivery = z.infer<typeof DialogueDelivery>;
 export const DialogueProfile = z.enum([
@@ -206,7 +210,7 @@ export const DialogueConditions = z
     clouds: z.array(DialogueClouds).min(1).optional(),
     /** Anywhere in the city, while rain on that mountain has come to one of these. */
     mountainRain: z.array(z.enum(MOUNTAIN_RAIN)).min(1).optional(),
-    /** The moment of the street works a cheer belongs to. */
+    /** The moment of the street works or of a crowd a cheer belongs to. */
     works: DialogueWork.optional(),
   })
   .strict();

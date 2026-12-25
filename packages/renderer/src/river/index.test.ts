@@ -107,8 +107,23 @@ it('knows who is on the river where it lies low, also where the water itself has
   const plain = { weather: { waterFeatures: false }, fixtures: [], agents: [], view: {}, time: 0 };
   const draw = (more: object) => river.draw({} as GL, {} as Programs, {} as CellTargets, { ...plain, ...more } as unknown as DrawingFrame); // prettier-ignore
   draw({});
-  expect(river.holds(placeAt(0, 0))).toBe(false);
+  expect(river.onRiver(placeAt(0, 0))).toBe(false);
   draw({ sunk: 4.5 });
-  expect(river.holds(placeAt(0, 0))).toBe(true);
-  expect(river.holds(placeAt(0, 40))).toBe(false);
+  expect(river.onRiver(placeAt(0, 0))).toBe(true);
+  expect(river.onRiver(placeAt(0, 40))).toBe(false);
+});
+
+it('has weeds to show in the months that they grow, close up, until a flood tears them out', () => {
+  const river = new River();
+  river.settle([riverOn({ wide: 40 }).tile], 0, [...placeAt(-60, 60), ...placeAt(60, -60)]);
+  river['ways'].lay(river['shore']);
+  const shows = (weeds: number, rush = 0, wide = 0.4) => {
+    const year = { dry: 0, river: 0, kinds: [], weeds };
+    river.flow({ clock: 0, moment: undefined, rush, year });
+    return river.seen(wide).includes('river-weeds');
+  };
+  expect(shows(0.9)).toBe(true);
+  expect(shows(0.05)).toBe(false);
+  expect(shows(0.9, 1)).toBe(false);
+  expect(shows(0.9, 0, 3)).toBe(false);
 });

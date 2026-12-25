@@ -78,6 +78,32 @@ describe('riders at a red light', () => {
     expect(before[0]).toBeLessThan(-1);
   });
 
+  it('are not waited for by whoever is beside them once they have their turn and cannot use it', () => {
+    const s = riderQueue(
+      { width: 8, oneway: true },
+      [
+        { kind: 'tricycle', back: 0, lane: 0.75, turn: 'right' },
+        { kind: 'motorcycle', back: 20, lane: 0.75, v: 6, pace: 9, turn: 'right' },
+      ],
+      15,
+      { width: 8 },
+    );
+    const [driver, rider] = s.movers as [Mover, Mover];
+    while (s.color() === 'red') s.step(DT);
+    expect(s.back(rider)).toBeLessThan(-1);
+    // Whatever it is that keeps the rider there.
+    rider.v = 0;
+    rider.speed /= 1e6;
+    const wait = (seconds: number) => {
+      for (let t = 0; t < seconds; t += DT) s.step(DT);
+    };
+    wait(FILTER.stuck / 2);
+    expect(s.back(driver)).toBeGreaterThan(-0.1);
+    wait(8);
+    expect(s.back(driver)).toBeLessThan(-6);
+    expect(s.touching()).toBeUndefined();
+  });
+
   it('wait in line where the street leaves them no room', () => {
     const { before } = wait({ width: 6 }, standing(1, 1), 0.1);
     expect(before[0]).toBeGreaterThan(20);

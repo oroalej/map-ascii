@@ -17,6 +17,7 @@ import {
   HAILING,
   isWalker,
   JUNCTION,
+  PEDESTRIAN,
   kinematicsOf,
   LANE,
   laneLayout,
@@ -322,9 +323,9 @@ export class TileLife {
     return from < VEHICLES[m.vehicle!].length / 2 + EMERGENCY.outOfCornerM;
   }
   aside?: StepAside;
-  /** Someone standing about at a place steps aside for a while. */
-  shoo(g: Gatherer) {
-    (this.aside ??= new StepAside()).ask(g, this.time);
+  /** Someone standing about at a place steps aside for a while, or for good. */
+  shoo(g: Gatherer, returns = true) {
+    (this.aside ??= new StepAside()).ask(g, this.time, returns);
   }
   emergencyRouter?: EmergencyRouter;
   /** Projection is local to this owner; geographic state survives seams and zoom changes. */
@@ -799,6 +800,14 @@ export class TileLife {
   readonly rounds = new Map<string, boolean>();
   /** How many more turns may be tried in this step for those who are not there yet. */
   roundsLeft = 0;
+  /** Which way the traffic of the hour drifts, and how strongly (`drawExit`), and how far each end of
+   * a street is from a main one. */
+  drift = 0;
+  toMain?: Map<number, number>;
+  /** Where it draws nobody, as they stand there already (`packedStreets`). */
+  packed?: ReadonlySet<number> | undefined;
+  /** Turns that lead to a short line of tricycles, and how strongly it calls (crowds/stands.ts). */
+  called?: Map<number, number> | undefined;
   /** Streets that some vehicles don't get out of (dead-ends.ts). */
   readonly deadEnds = new DeadEnds(this);
   /** Who has given up on a street that stays full (second-thoughts.ts). */
@@ -1636,8 +1645,15 @@ export class TileLife {
     return requestJunctions(this, table, active, clock, tileKey, traffic, pedestrians);
   }
 
-  junctionClear(movement: Movement, pedestrians: PedestrianView): boolean {
-    return this.junctionCrossings.clear(movement, pedestrians, junctionControlled(this, movement));
+  /** `m`: who waits to go that way. */
+  junctionClear(movement: Movement, pedestrians: PedestrianView, m?: Mover): boolean {
+    const tired = !!m && this.junctionTable.waited(m, movement.key) >= PEDESTRIAN.patience;
+    return this.junctionCrossings.clear(
+      movement,
+      pedestrians,
+      junctionControlled(this, movement),
+      tired,
+    );
   }
 
   terminalTarget(m: Mover, target: number, remaining: number): number {

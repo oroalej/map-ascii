@@ -57,6 +57,17 @@ describe('the year of what grows', () => {
     expect([grass, rivers, trees].every(Boolean)).toBe(true);
     expect(yearAt(bare, 2026, APRIL)).toEqual(EVERGREEN);
   });
+  it('has what grows in the rivers go by the months, too, where a pack says so', () => {
+    const plants = { bloom: months({ 5: 1 }), jams: months({ 4: 1 }), weeds: months({ 4: 0.8 }), source: 'Synthetic' }; // prettier-ignore
+    const planted = { ...climate, rivers: { ...climate.rivers!, plants } };
+    const [april, may] = [APRIL, MAY].map((day) => yearAt(planted, 2026, day));
+    expect(april!.bloom).toBeCloseTo(0);
+    expect(april!.jams).toBeCloseTo(1);
+    expect(april!.weeds).toBeCloseTo(0.8);
+    expect(betweenYears(april!, may!, 0.5).bloom).toBeCloseTo(0.5);
+    expect(sameYear(april!, { ...april!, weeds: 0.2 })).toBe(false);
+    expect(yearAt(climate, 2026, APRIL)).not.toHaveProperty('bloom');
+  });
   it('goes over from one to another, and tells when they are the same', () => {
     const [april, may] = [yearAt(climate, 2026, APRIL), yearAt(climate, 2026, MAY)];
     expect(betweenYears(april, may, 0)).toEqual({ ...april, rush: 0, own: april.river });
