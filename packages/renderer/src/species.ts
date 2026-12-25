@@ -10,7 +10,6 @@ import {
   TREE_LOOKS,
   treeKinds,
   type ClimateConfig,
-  type TreeMix,
 } from '@atlas/shared';
 import type { LngLatBounds } from './life/procession';
 import { EVERGREEN, TURN, turned, turnedGlsl, type KindNow, type YearNow } from './life/year';

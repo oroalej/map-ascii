@@ -82,6 +82,26 @@
         "lng": 123.1859,
         "zoom": 20.5
       }
+    },
+    {
+      "id": "woods",
+      "shows": "A small wood: its dense and thin patches, clearings and bushy edge",
+      "camera": {
+        "lat": 13.6314,
+        "lng": 123.2099,
+        "zoom": 18.6
+      },
+      "timed": ["day"]
+    },
+    {
+      "id": "creek",
+      "shows": "The trees along a creek from farther up, and a subdivision's palms",
+      "camera": {
+        "lat": 13.6535,
+        "lng": 123.249,
+        "zoom": 17
+      },
+      "timed": ["day"]
     }
   ]
 }

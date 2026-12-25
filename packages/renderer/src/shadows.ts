@@ -6,7 +6,6 @@
 import { clamp } from './math';
 import { bindFrame } from './scene';
 import { characterWidth } from './characters';
-import { classId, MAX_CLASSES } from './classes';
 import { context2d } from './glyphs/atlas';
 import {
   createTexture,
