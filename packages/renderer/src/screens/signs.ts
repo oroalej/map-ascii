@@ -24,6 +24,8 @@ export const SIGN_LIGHT = {
   /** How many looks for what is in the way, and to how many boards each side of the nearest. */
   looks: 5,
   beside: 1,
+  /** For how long it stays as it is while the view rests, s. */
+  stays: 1,
 } as const;
 
 export const signVertex = /* glsl */ `#version 300 es

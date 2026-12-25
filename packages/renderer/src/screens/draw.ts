@@ -141,8 +141,9 @@ type Target = {
   wash: WebGLTexture;
   was: WebGLTexture;
   framebuffer: WebGLFramebuffer;
-  /** What of it is the shop signs' (signs.ts): they stay as they are until the ground is drawn anew. */
-  signs?: { texture: WebGLTexture; framebuffer: WebGLFramebuffer; known: boolean } | undefined;
+  /** What of it is the shop signs' (signs.ts), and of which view and when. */
+  signs?:
+    { texture: WebGLTexture; framebuffer: WebGLFramebuffer; of: string; at: number } | undefined;
   vao: WebGLVertexArrayObject;
   buffer: WebGLBuffer;
 };
@@ -212,11 +213,25 @@ function startFromSigns(
     const [texture, framebuffer] = [createTexture(gl, gl.RGBA8, gl.RGBA, ...slots), gl.createFramebuffer()]; // prettier-ignore
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-    target.signs = { texture, framebuffer, known: false };
+    target.signs = { texture, framebuffer, of: '', at: 0 };
   }
   const { signs } = target;
   gl.bindFramebuffer(gl.FRAMEBUFFER, signs.framebuffer);
-  if (frame.fresh || !signs.known) {
+  // They go out one by one with the lights of the market, as from afar (drawings/glow.ts).
+  const u_signs = frame.glow ? sharesAt(frame.glow.minutes, frame.glow.life)[Lit.market]! : 1;
+  // They hang still: a view that rests keeps their light, but for a look at what else may have changed.
+  const { lng, lat, zoom } = frame.view.camera;
+  const of = [
+    lng,
+    lat,
+    zoom,
+    frame.tilt?.each,
+    u_signs.toFixed(2),
+    shows.toFixed(2),
+    frame.cut,
+  ].join();
+  const old = signs.of !== of || Math.abs(frame.time - signs.at) > SIGN_LIGHT.stays;
+  if (!signs.of || (frame.fresh && old)) {
     gl.clearBufferfv(gl.COLOR, 0, DARK);
     gl.useProgram(program.program);
     setChangedUniforms(
@@ -228,14 +243,13 @@ function startFromSigns(
         u_awnings: theme.uniforms.awnings,
         u_light: targets.lightTex,
         u_cut: frame.cut,
-        // They go out one by one with the lights of the market, as from afar (drawings/glow.ts).
-        u_signs: frame.glow ? sharesAt(frame.glow.minutes, frame.glow.life)[Lit.market] : 1,
+        u_signs,
         u_shows: shows,
       },
       programs.fullUniforms,
     );
     drawEachWall(gl, programs, program, targets, frame);
-    signs.known = true;
+    Object.assign(signs, { of, at: frame.time });
   }
   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, target.framebuffer);
   gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);

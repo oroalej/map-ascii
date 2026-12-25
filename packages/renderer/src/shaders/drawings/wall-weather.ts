@@ -87,8 +87,7 @@ void main() {
   vec2 mid = middle(), foot = mid;
   ivec2 slot = ivec2(gl_FragCoord.xy), of;
   Seen shown = seenIn(slot);
-  vec4 seen = sceneAt(mid, 2.5);
-  if (sparked(seen)) discard;
+  if (shown.what == ${Shown.roof}) discard;
   // Right before a wall is the ground that its gutters pour on.
   bool ground = shown.what == ${Shown.ground};
   if (ground) {
@@ -96,6 +95,8 @@ void main() {
     float off = dot(mid - v_wall.xy, out_);
     if (off < 0.0 || off > dot(abs(out_), u_box)) discard;
   } else if (!meets(mid, shown, foot, of)) discard;
+  vec4 seen = sceneAt(mid, 2.5);
+  if (sparked(seen)) discard;
 ${layWallGlsl}
   // The edge of the roof stays over it.
   if (min(before, after) < 0.0 || !ground && edged(mid, slot, b)) discard;
@@ -110,7 +111,9 @@ ${layWallGlsl}
   bool changed = false;
 
   float raining = max(u_rain, showerAt(foot)), wet = max(u_wet, soakedAt(foot));
-  vec2 out2 = foot + n * u_perMeter, deep = floodAt(metersAt(out2)) - ${float(FLOOD.kerb)};
+  // How deep the water before it is, as far up as any flood or wave comes.
+  vec2 out2 = foot + n * u_perMeter, deep = vec2(-1.0);
+  if (!ground && float(row) * tall < ${float(WALL_FLOOD.climbs * FLOOD.deepest + 1.5 * WALL_FLOOD.high)} + tall) deep = floodAt(metersAt(out2)) - ${float(FLOOD.kerb)};
   // What shines on the water, on the wall or before it: a window over it, or the lamps of the street.
   vec4 shine = vec4(0.0);
   if (u_night > 0.0 && (wet > 0.001 || deep.x > 0.0)) {
