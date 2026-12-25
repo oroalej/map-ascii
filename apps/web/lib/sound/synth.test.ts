@@ -451,6 +451,25 @@ describe('synthesize', () => {
     }
   });
 
+  it('has wheels splash, thump and scatter leaves without a hiss, and all of it at once', () => {
+    for (const [name, take] of all(['puddle', 'jolt', 'scatter'])) {
+      const loud = course(sound(name, take));
+      const first = Math.max(...loud.slice(0, name === 'scatter' ? 9 : 5));
+      expect(first, `${name} ${take}`).toBeGreaterThan(0.7 * Math.max(...loud));
+      expect(over(sound(name, take), 5000), `${name} ${take}`).toBeLessThan(0.05);
+    }
+    for (const [name, take] of all(['jolt'])) {
+      expect(pitchOfEnergy(sound(name, take)), `take ${take}`).toBeLessThan(300);
+      // Duller than the water, which is duller than dry leaves.
+      expect(pitchOfEnergy(sound('puddle', take)), `take ${take}`).toBeLessThan(1500);
+      expect(pitchOfEnergy(sound('scatter', take)), `take ${take}`).toBeGreaterThan(
+        1.3 * pitchOfEnergy(sound('puddle', take)),
+      );
+    }
+    for (const name of ['puddle', 'jolt', 'scatter'] as const)
+      expect(loudest(name), name).toBeLessThan(loudest('splash'));
+  });
+
   it('clanks brighter than boards and duller than a crossing’s bell, and soon lies still', () => {
     for (const [name, take] of all(['clank'])) {
       const x = sound(name, take);

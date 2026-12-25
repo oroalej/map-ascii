@@ -18,6 +18,7 @@ export * from './silt';
 export * from './rhythm';
 export * from './peddlers';
 export * from './works';
+export * from './unpaved';
 export * from './routes';
 export * from './stall-rows';
 export * from './traits';

@@ -10,7 +10,9 @@ import { isFar } from './characters';
 import { drawMoving as drawMovers, layMoving, linkAgents } from './drawings/agents';
 import { drawBlackout } from './drawings/blackout';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
+import { drawDrifts } from './drawings/drifts';
 import { drawFog } from './drawings/fog';
+import { drawMud } from './drawings/mud';
 import { Marked, type Drawing, type DrawingFrame } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
 import { drawDrips } from './drawings/drips';
@@ -82,6 +84,8 @@ const GROUND: readonly Drawing[] = [
   drawStreets,
   (gl, programs, targets, frame) => frame.runoff?.near(gl, programs, targets, frame),
   drawBeds,
+  drawMud,
+  drawDrifts,
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   drawFog,
   drawRoofs,

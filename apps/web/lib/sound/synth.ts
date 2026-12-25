@@ -152,6 +152,9 @@ const SINGLE = [
   'alarm',
   'hiss',
   'skitter',
+  'puddle',
+  'jolt',
+  'scatter',
   'stepConcrete',
   'stepAsphalt',
   'stepTile',
@@ -272,6 +275,7 @@ const SHOT_STAND_INS = {
   thunderclap: 'thunder',
   farThunder: 'thunder',
   thunderTail: 'thunder',
+  gravel: 'scatter',
 } as const satisfies Record<string, MadeShot>;
 const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,

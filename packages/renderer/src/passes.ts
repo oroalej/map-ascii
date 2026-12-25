@@ -118,6 +118,8 @@ import {
   type VisibleLamp,
 } from './life/lights';
 import type { WakePoint } from './life/drifts';
+import type { Washed } from './life/dust';
+import type { MudView } from './life/mud';
 import type { TrailPoint } from './life/mist';
 import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
@@ -1092,6 +1094,14 @@ export type Weather = {
   lay?: readonly [number, number] | undefined;
   /** Where vehicles have just been through them (wildlife/leaf-wakes.ts). */
   leafWakes?: readonly WakePoint[];
+  /**
+   * How much dust lies beside the dirt roads, 0-1 (life/dust.ts): none where rain has washed it off,
+   * and not set in a past year; and where the visitor's little clouds have.
+   */
+  dust?: number | undefined;
+  washed?: readonly Washed[];
+  /** What tires have brought from the dirt roads onto the pavement (wildlife/mud-tracks.ts). */
+  mud?: MudView | undefined;
   /** Water depth, sun glints and wakes (quality.ts `waterDetail`). */
   waterFeatures?: boolean;
   /** The sun's glitter on water, 0–1 (life/sun.ts `sunGlint`); zero without `waterFeatures`. */

@@ -10,6 +10,7 @@ import { showerOver } from './cloudburst';
 import { PotholeHits, type HitWorld } from './pothole-hits';
 import { HoleLanes } from './pothole-lanes';
 import { holesOn, type Pothole } from './pothole-sites';
+import { PASSERS, PotholeWalks, type PasserWorld } from './pothole-walks';
 import type { LngLatBounds } from './procession';
 import { drawSeedOf, sample } from './random';
 import { onMap, REPAIR, REPAIR_LABELS, type RepairWorld, type RoadRepair } from './road-repair';
@@ -23,6 +24,8 @@ export const POTHOLES = {
   /** How long hard rain takes to fill one, and how long one that is full takes to dry, s: the deeper, the longer. */
   fills: [15, 50],
   dries: [300, 900],
+  /** And one that wheels have emptied to fill as far as it stays without rain, as the water runs back, s. */
+  returns: 60,
   /**
    * In months at least so wet, of 1 for the wettest, they don't dry out between two showers: how
    * full the wettest leaves them, 0-1.
@@ -41,8 +44,10 @@ export type HoleHit = {
   way: 1 | -1;
   /** How full the hole was, 0-1: it splashes, or only stones fly. */
   full: number;
-  /** How far to each side of the hole's middle the water goes, m. */
+  /** How far to each side of the hole's middle the water goes where nothing covers it, m. */
   reach: number;
+  /** How far to the left and the right of that middle the vehicle reaches, m: see `flungTo`. */
+  sides?: readonly [left: number, right: number];
 };
 export type Hole = Pothole & {
   /** How full of water it is, 0-1. */
@@ -53,10 +58,11 @@ export type Hole = Pothole & {
 };
 
 /** What the potholes need of the world (life/simulate.ts `LifeWorld`). */
-export type PotholeWorld = Omit<RepairWorld, 'narrows' | 'closes'> & {
-  /** For what the wheels do. */
-  readonly holed: HitWorld;
-};
+export type PotholeWorld = Omit<RepairWorld, 'narrows' | 'closes'> &
+  PasserWorld & {
+    /** For what the wheels do. */
+    readonly holed: HitWorld;
+  };
 
 type Settled = {
   key: string;
@@ -68,6 +74,7 @@ const monthOf = (day: number) => new Date(day * 86_400_000).getUTCMonth();
 export class Potholes {
   private readonly tiles = new Map<TileLife, Settled>();
   private readonly hits: PotholeHits;
+  private readonly walks: PotholeWalks;
   /** How full an ordinary one is, for those that come in with a tile. */
   private level?: number;
   /** How full they stay without rain, for this month. */
@@ -81,13 +88,15 @@ export class Potholes {
     private readonly repairs: Pick<RoadRepair, 'finished' | 'digging'>,
   ) {
     this.hits = new PotholeHits(world.holed);
+    this.walks = new PotholeWalks(world);
   }
 
   step(
     dt: number,
-    { today, rain, flying = false }: WorksEnv,
-    _view: LifeViewContext | undefined,
+    { today, rain, minutes, flying = false }: WorksEnv,
+    view: LifeViewContext | undefined,
     leaps: boolean,
+    zoom?: number,
   ) {
     if (today === undefined) return this.clear();
     const { world, tiles, config } = this;
@@ -116,7 +125,11 @@ export class Potholes {
     }
     if (!pours) this.level = Math.max(0, this.level - dt / POTHOLES.dries[1]);
     // Nobody is where they were when the days fly by.
-    if (!flying && !leaps) this.hits.step(dt, this.held());
+    if (flying || leaps) return;
+    // From afar nobody could tell.
+    if (zoom === undefined || zoom >= POTHOLES.near) this.hits.step(dt, this.held());
+    if (view?.bounds && zoom !== undefined && zoom >= PASSERS.near)
+      this.walks.step(dt, minutes, view.bounds, this.held());
   }
 
   private *held(): Iterable<readonly [TileLife, readonly Hole[]]> {
@@ -166,6 +179,7 @@ export class Potholes {
     }
     const floor = this.floor(hole);
     if (hole.level > floor) hole.level = Math.max(floor, hole.level - dt / slow(dries));
+    else hole.level = Math.min(floor, hole.level + dt / POTHOLES.returns);
   }
 
   /** What there is to see of them, under everyone who drives over. */
@@ -199,6 +213,7 @@ export class Potholes {
     for (const life of this.tiles.keys()) life.holes = undefined;
     this.tiles.clear();
     this.hits.clear();
+    this.walks.clear();
     delete this.level;
   }
 }

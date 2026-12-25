@@ -157,6 +157,13 @@ it('sees road works while there is a pit or a cone, but not for a bag', () => {
   expect(seen(frame('tree_crown', { agents: [thing('pit')] }))).toEqual([]);
 });
 
+it('sees potholes apart from the road works that come for them', () => {
+  const works = { kind: 'pothole', length: 1, width: 1, amount: 0.5 } as const;
+  const agents = [agent(30, 30, 'person', { prop: 'works', works })];
+  expect(seen(frame('road_mid', { agents }))).toEqual(['potholes']);
+  expect(seen(frame('tree_crown', { agents }))).toEqual([]);
+});
+
 it('sees a construction site by whoever and whatever belongs to it', () => {
   const works = { kind: 'hut', length: 1, width: 1 } as const;
   const hut = agent(30, 30, 'person', { prop: 'works', works, builds: true });
@@ -307,6 +314,15 @@ it('counts a streetlight that is drawn, by its post, its arm or its light', () =
   // Switched off it still stands there, but throws no light.
   expect(lamps(lamp(30, { out: true }), { lit: true })).toBe(true);
   expect(lamps(lamp(63.5, { out: true }), { lit: true })).toBe(false);
+});
+
+it('tells of a dirt road where one shows, and not under the trees or on a low tier', () => {
+  const along = tiles(mark(TileMark.dirt, [-200, 28], [200, 28]));
+  // A farm track is a path in the cells.
+  for (const cls of ['road_minor', 'path'] as const)
+    expect(seen(frame(cls, { tiles: along }, [], 18)), cls).toEqual(['dirt-roads']);
+  expect(seen(frame('tree_crown', { tiles: along }))).toEqual([]);
+  expect(seen(frame('road_minor', { tiles: along, streets: false }))).toEqual([]);
 });
 
 it('tells a sidewalk that is drawn from one that has no room, and from a path', () => {
@@ -769,6 +785,37 @@ it('names the kinds of tree in flower on screen, from afar as well', () => {
   expect(sprouts(2048, 0.3)).toEqual([{ name: 'Narra', color: 0x74ff24 }]);
   expect(sprouts(2048, 0.95)).toBeUndefined();
   expect(sprouts(100, 0.3)).toBeUndefined();
+});
+
+it('sees fallen leaves about a tree that has shed in the dry months, and not under a roof', () => {
+  const species = cityTrees({
+    mix: { dome: 1 },
+    source: 'test',
+    kinds: [{ name: 'Talisay', source: 'test', look: 'dome', share: 1 }],
+  });
+  const leaves = (
+    { on = 0.4, dry = 0.4, x = 2048 } = {},
+    cls: RenderClass = 'road_mid',
+    more: Partial<LookFrame> = {},
+  ) => {
+    const year = {
+      dry,
+      river: 0,
+      kinds: [{ flowers: 0, leaves: on, turning: 0, lately: 1, before: 1 }],
+    };
+    const trees = { records: packTrees([[x, 2048, 20, 8, 3, 0]]) };
+    const tiles = [{ tile: TILE, mesh: { trees } }];
+    return seen(frame(cls, { species, year, tiles, lay: [1, 0], ...more })).includes('drifts');
+  };
+  expect(leaves()).toBe(true);
+  expect(leaves({}, 'park')).toBe(true);
+  expect(leaves({ on: 1 })).toBe(false);
+  // In December they are wet and rot, whatever has dropped.
+  expect(leaves({ dry: 0 })).toBe(false);
+  expect(leaves({ x: 100 })).toBe(false);
+  expect(leaves({}, 'building_part')).toBe(false);
+  // Neither a low tier nor a past year draws any.
+  expect(leaves({}, 'road_mid', { lay: undefined })).toBe(false);
 });
 
 it('sees dry weeds on open ground in the dry months, from where the houses are drawn', () => {

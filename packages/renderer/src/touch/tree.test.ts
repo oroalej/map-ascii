@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { DUST_INKS } from '../life/dust';
 import { sample } from '../life/exhaust';
 import { EVERGREEN } from '../life/year';
 import { letter } from '../shaders/drawings';
@@ -170,4 +171,23 @@ it('throws the petals or the leaves the tree has just then', () => {
   expect(petals(wood(cityTrees({ mix: {}, source: 'test', kinds: [narra] })))).toBe(0);
   expect(petals(wood(cityTrees()))).toBeGreaterThan(0);
   expect(petals({})).toBeGreaterThan(0);
+});
+
+it('shakes the dust off a tree by a dirt road: less with each click, and none off a clean one', () => {
+  const now = { flowers: 0, leaves: 1, turning: 0, lately: 1, before: 1 };
+  const tree = { seed: 77, named: false, now, dusty: 1 };
+  const TAN = DUST_INKS.map((ink) => (ink >> 16) / (ink & 255));
+  const grains = (more: Partial<TouchScene>) =>
+    mean(
+      SEEDS.map(
+        (seed) =>
+          marksAt(click(4, seed, more), 0.8).filter(({ color }) =>
+            TAN.some((hue) => Math.abs((color >> 16) / (color & 255) - hue) < 0.03),
+          ).length,
+      ),
+    );
+  expect(grains({ tree, dust: 1 })).toBeGreaterThan(8);
+  expect(grains({ tree, dust: 1, again: 1 })).toBeLessThan(0.8 * grains({ tree, dust: 1 }));
+  for (const none of [{ tree }, { tree, dust: 0 }, { tree: { ...tree, dusty: 0 }, dust: 1 }])
+    expect(grains(none)).toBeLessThan(1);
 });

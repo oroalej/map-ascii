@@ -86,11 +86,13 @@ export function AtlasCanvas({
   cityLife,
   dialogue,
   utilitiesDerived = false,
+  unpaved,
   humpsDerived = false,
 }: {
   metaState: MetaState;
   requestLandmarks?: (() => void) | undefined;
   utilitiesDerived?: boolean;
+  unpaved?: string | undefined;
   humpsDerived?: boolean;
   slug: string;
   tilesVersion?: string | undefined;
@@ -230,6 +232,7 @@ export function AtlasCanvas({
         qualityTier: loadQualityTier(),
         tilt,
         utilities: { derive: utilitiesDerived },
+        unpaved,
         humps: { derive: humpsDerived },
         tilesUrl: `/tiles/${slug}.pmtiles`,
         tilesVersion,
@@ -350,6 +353,7 @@ export function AtlasCanvas({
     cityLife,
     dialogue,
     utilitiesDerived,
+    unpaved,
     humpsDerived,
   ]);
 

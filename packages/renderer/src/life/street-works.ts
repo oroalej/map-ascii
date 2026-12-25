@@ -109,7 +109,7 @@ export class StreetWorks {
         ? env
         : { ...env, today: today + ahead, since: today, flying: this.flying };
     this.repairs?.step(dt, shown, view);
-    this.potholes?.step(dt, shown, view, this.leaps);
+    this.potholes?.step(dt, shown, view, this.leaps, zoom);
     this.streets?.step(shown);
     this.construction?.step(dt, shown, view);
   }
@@ -139,7 +139,7 @@ export class StreetWorks {
    */
   show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
     this.round?.show(admitted, zoom);
-    // Under the crew, and whatever they lay over them.
+    // They are under the crew and its heaps.
     this.potholes?.show(admitted, zoom, bounds);
     this.repairs?.show(admitted, zoom, bounds);
     this.construction?.show(admitted, zoom, bounds);

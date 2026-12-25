@@ -121,6 +121,8 @@ export type EmojiRequest = {
   poke?: true;
   /** `EmojiCue.wordless`. */
   wordless?: true;
+  /** Somebody near enough to notice may have an answer to it, as to a mood that comes by itself. */
+  answers?: true;
 };
 export type PointerEvent = { owner: object; mood: 'scared' | 'happy' | 'relaxed' | 'mosquito' };
 /** How somebody finished a talk (`DialogueChoice.ends`), and whoever they had it with. */
@@ -857,6 +859,8 @@ export class EmojiObserver {
         continue;
       // New event/train owners need a track, without drawing from any existing stream.
       const state = t ?? this.memory.track(r.owner, this.epoch, () => 0, random(0x71a5));
+      const answer = r.answers && o ? this.answer(o, r.mood, observations) : undefined;
+      const pair = answer && this.memory.id();
       const g: Group = {
         index: this,
         members: [
@@ -869,13 +873,23 @@ export class EmojiObserver {
               order: 0,
               ...(r.poke && { poke: true }),
               ...(r.wordless && { wordless: true }),
+              ...(pair && { pair }),
               ...this.who(o, r.mood),
             },
           },
+          ...(answer ? [this.answering(answer.by, answer.mood, r.mood, pair)] : []),
         ],
-        end: clock + Math.max(0, r.duration ?? this.memory.about(EMOJI.duration)),
+        end:
+          clock +
+          Math.max(0, r.duration ?? this.memory.about(EMOJI.duration)) +
+          (answer ? ANSWERS.after : 0),
       };
       this.groups.add(g);
+      if (answer) {
+        const other = this.memory.get(answer.by.owner)!;
+        other.group = g;
+        other.cooldownUntil = clock + this.memory.about(EMOJI.cooldown);
+      }
       state.group = g;
       state.requestedAt = clock;
       state.eligible = true;
@@ -920,6 +934,16 @@ export class EmojiObserver {
       [by, nearest] = [p, far];
     }
     return by && { by, mood: this.memory.one(answer.moods) };
+  }
+  private answering(
+    by: EmojiObservation,
+    mood: EmojiMood,
+    to: EmojiMood,
+    pair: string | undefined,
+  ): Episode {
+    const id = this.memory.id();
+    const { owner, subject } = by;
+    return { owner, cue: { id, subject, mood, pair, order: 1, to, ...this.who(by, mood) } };
   }
   private admit(
     o: EmojiObservation,
@@ -970,19 +994,7 @@ export class EmojiObserver {
         },
       },
     ];
-    if (partner)
-      members.push({
-        owner: partner.owner,
-        cue: {
-          id: this.memory.id(),
-          subject: partner.subject,
-          mood: replyMood ?? 'happy',
-          pair,
-          order: 1,
-          to: mood,
-          ...this.who(partner, replyMood ?? 'happy'),
-        },
-      });
+    if (partner) members.push(this.answering(partner, replyMood ?? 'happy', mood, pair));
     const g: Group = {
       index: this,
       members,

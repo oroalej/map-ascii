@@ -182,6 +182,8 @@ import { kiteDay } from './life/kite-day';
 import { glowOf, isHere, rollingIn, strikeAt } from './life/lightning';
 import { feltRain, stepWetness, type Wetness } from './life/rain';
 import { RUNOFF, stepFlow, type Flow } from './life/runoff';
+import { dustLeft, dustSeason, stepDust, stepWashed, type Washed } from './life/dust';
+import { MUD, openMud, stepMud, type Mud } from './life/mud';
 import { eventGroundAllows, groundForRoute } from './life/ground-events';
 import {
   chosenRain,
@@ -477,6 +479,8 @@ export type AtlasOptions = {
   utilities?: { derive: boolean };
   /** Whether speed humps are placed by rule (life/hump-sites.ts); omitted means none. */
   humps?: { derive: boolean };
+  /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeUnpaved` writes them). */
+  unpaved?: string | undefined;
   /**
    * Space simulation steps out by zoom and rest the worker after each (pacing.ts `STEP_PACE`).
    * False asks for a step on every drawn frame. Default: true.
@@ -921,6 +925,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let mistOffset: Meters = [0, 0];
   let gustOffset: Meters = [0, 0];
   let wetness: Wetness | undefined;
+  /** How much of the dirt roads' dust the last rain has left, 0-1 (life/dust.ts). */
+  let dust: number | undefined;
+  /** Where the visitor's little clouds have washed it off. */
+  let washed: readonly Washed[] = [];
+  /** How deep its dirt roads are in mud, in a city that has some (life/mud.ts). */
+  let dirtMud: Mud | undefined;
   /** The shower about now, if any (kept by `updateSun`). */
   let shower: Shower | undefined;
   /** The showers since the morning and the next one, for whoever dries palay (`updateSun`). */
@@ -1397,6 +1407,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   if (options.climate?.rivers) source.setRivers();
   const banked = options.climate?.trees?.banks;
   if (banked) source.setBamboo(banked.share);
+  if (options.unpaved) source.setUnpaved(options.unpaved);
 
   const names = new AtlasLabels((v) =>
     tiltRead?.nameLift(tiltOf(tilt, v), (id) => source.feature(id)),
@@ -1767,6 +1778,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       installations: season?.installations,
       species: species(),
       year: nature,
+      lay: leavesLie(),
       // Its shells stay as they were once none are drawn.
       fireworks:
         sparks && season?.fireworks && (fireworkShellCount(camera.zoom) || sparks.display.requested)
@@ -1936,6 +1948,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     return {
       clock: lifePause.time,
       time: sharedTime(),
+      drawn: glide?.drawnClock ?? drawnLife?.signalClock,
       zoom: camera.zoom,
       bounds: viewBounds(),
       wide: wide * perPx,
@@ -1961,6 +1974,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       minutes: cityMinutes,
       rain: wetness?.rain ?? currentRain(),
       wet: wetness?.wet ?? 0,
+      mud: dirtMud,
       showers,
       front: rollingGust(performance.now()),
       crowded: ground && ((at) => eventGroundAllows(ground, [[...at]])),
@@ -3245,6 +3259,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let glint = 0;
   /** How long the sunrise or sunset has played, s. */
   let sunPlayed: number = GOLDEN.seconds;
+  const showerSlot = () => Math.floor(sharedTime() / SHOWERS.slot);
+  /** The mud that the last shower has left by the time the map opens. */
+  const rainedBefore = (): Mud | undefined => {
+    if (wetness?.rain || life.wind !== 'live') return undefined;
+    const at = sharedTime();
+    const from = at - MUD.dries - SHOWERS.slot;
+    return openMud(showersBetween(from, at, sky.seed, showerChanceAt, rainKindAt), at);
+  };
   const updateSun = (at: number) => {
     const golden = life.time === 'sunrise' || life.time === 'sunset' ? life.time : undefined;
     if (reducedMotion) sunPlayed = GOLDEN.seconds;
@@ -4639,6 +4661,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const drying = Math.max(0, now - wetAt) / 1000;
       wetness = stepWet(drying, wind);
       soak();
+      dust = stepDust(dust, wetness.rain, drying);
+      washed = stepWashed(washed, showers, drying);
+      if (options.unpaved)
+        dirtMud = stepMud(dirtMud ?? rainedBefore(), wetness.rain, drying, showerSlot());
       wetAt = now;
       stepWaters(drying);
       stepSights(now, drying, wind);
@@ -4726,6 +4752,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         under: wetness.under,
         fall: wetness.fall,
         flood: floodHere(),
+        dust: inPast() ? undefined : (dust ?? 0) * dustSeason(nature),
+        washed,
+        mud: wildlife?.mud,
         bursts: showers,
         year: nature,
         shed: sights?.shed,
@@ -5041,6 +5070,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               at: drawnLife?.signalClock ?? 0,
               runs: !!drawnLife && lifeActive(),
               offsets: drawnLife?.signalOffsets,
+              drawn: glide?.drawnClock,
             },
             cut: !!currentOutage(),
             decked: festive?.decks,
@@ -5754,6 +5784,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           mud: mud?.at([lng, lat], sharedTime()) ?? 0,
           tree: surfaces?.treeAt(crownTiles, tap.at, species(), nature),
           drips: dripping(falls.wet, falls.rain),
+          dust: inPast() ? 0 : (dust ?? 0) * dustSeason(nature) * dustLeft(washed, tap.at),
           factual,
           rings: ({ id, parentId }) =>
             !!options.cityLife?.sounds?.bells?.places.some((at) => at === id || at === parentId),
@@ -6020,6 +6051,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // A still picture has no rain to end, and with motion again the map opens as it would be.
       wetness = cityWet = slopesWet = undefined;
       flow = undefined;
+      dust = dirtMud = undefined;
       if (enabled) endRide();
       clearTaps();
       if (!enabled && life.enabled) host.start();

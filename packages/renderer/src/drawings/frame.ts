@@ -77,7 +77,13 @@ export type DrawingFrame = PickGrid & {
   runoff?: { readonly near: Drawing; readonly far: Drawing } | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock, if it `runs`. */
   fixtures: readonly StreetFixture[];
-  clock: { at: number; runs?: boolean; offsets?: SignalOffsets | undefined };
+  clock: {
+    at: number;
+    runs?: boolean;
+    offsets?: SignalOffsets | undefined;
+    /** The same clock where whoever moves is drawn, between two of its steps (life/glide.ts). */
+    drawn?: number | undefined;
+  };
   /** Whether the bunting and the carnival's rides are on the stage of today's season (festive.ts). */
   decked?: boolean | undefined;
   /** Whether this machine draws headlight beams (quality.ts). */

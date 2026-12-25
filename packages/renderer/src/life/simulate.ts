@@ -477,6 +477,7 @@ import { hazard, headlightsOn, visibleLamps, type VehicleLamps } from './lamps';
 import { SPRAY, VehicleEffectTracker, vehicleEffects } from './vehicle-effects';
 import type { HitWorld } from './pothole-hits';
 import { Humps } from './humps';
+import { Soaked } from './soaked';
 import type { HoleLanes } from './pothole-lanes';
 import {
   PuffStore,
@@ -1420,6 +1421,7 @@ export class TileLife {
     delay = 0,
     lifetime = 5,
     wordless = false,
+    answers = false,
   ) {
     (this.tapRequests ??= new TapReactions()).add(
       {
@@ -1430,6 +1432,7 @@ export class TileLife {
         speaking: false,
         duration,
         expires: clock + delay + lifetime,
+        ...(answers && { answers }),
         ...(wordless && { wordless: true }),
       },
       clock + delay,
@@ -2749,6 +2752,7 @@ export class TileLife {
     this.sweeps.clear();
     this.oncoming.reground();
     this.narrows?.reground();
+    this.holes?.reground();
     this.clearCorners.clear();
     this.transientCorners = new WeakMap();
     this.laneNear = new Uint8Array(this.geo.kinds.length);
@@ -12310,6 +12314,8 @@ export type VisibleAgent = {
   covered?: boolean;
   /** A dog out of the rain, shaking itself. */
   shakes?: true;
+  /** Splashed from a pothole (life/soaked.ts), and how wet they still are, 0-1: they drip. */
+  soaked?: number;
   kind: AgentKind;
   lng: number;
   lat: number;
@@ -12554,7 +12560,7 @@ export class LifeWorld {
     return signal && (this.signalTaps ??= new SignalTaps()).tap(signal, this.signalStreets());
   }
   /** Whether someone is there to be seen, and nobody has a hand on them. */
-  private standsFree(life: TileLife, owner: Mover | Gatherer | Flock) {
+  private standsFree(life: TileLife, owner: Mover | Gatherer | Stall | Flock) {
     return (
       this.owns(life, owner) &&
       !this.inspection?.held(owner) &&
@@ -13617,6 +13623,16 @@ export class LifeWorld {
   /** What a wheel that goes through a pothole does to others (pothole-hits.ts). */
   readonly holed: HitWorld = {
     clock: () => this.clock,
+    emojiClock: () => this.emojiClock,
+    tiles: () => this.tiles.values(),
+    free: (life, owner) =>
+      this.standsFree(life, owner) &&
+      ('kind' in owner ||
+        ('walker' in owner
+          ? owner.rank < gathererShare(owner, this.lastLevels) * this.lastCrowd
+          : vendorAttendance(owner, this.lastLevels, this.lastCrowd))),
+    startle: (person, seconds, leaves) => this.outings.startle(person, seconds, leaves),
+    soaked: new Soaked(),
   };
   private trainOwner() {
     return this.mixedZoom ? (life: TileLife, p: Point) => this.owns(life, p) : undefined;
@@ -18567,6 +18583,7 @@ export class LifeWorld {
                 : undefined,
             ...this.blown?.look(m, this.clock),
             ...(this.dazzle?.shades(m, this.clock) && { brace: true }),
+            ...this.holed.soaked.look(m, this.clock),
             ...(wading !== undefined && { speed: wading }),
           };
           if (this.still.has(m)) agent.dizzy = true;
@@ -18593,6 +18610,7 @@ export class LifeWorld {
             ...(still && { rest: purrs ? 'purr' : (gaze ?? petRest(m, life.scenes.still(m))) }),
             ...((m.lying || m.pause > 0) && !m.pointerDog && { resting: true }),
             ...(this.drenched?.shakes(m, this.clock) && { shakes: true }),
+            ...this.holed.soaked.look(m, this.clock),
             ...(wading !== undefined && { speed: wading }),
           });
         } else {
@@ -18637,6 +18655,7 @@ export class LifeWorld {
                 pose: life.momentHost.pose(s),
               },
             ],
+            ...this.holed.soaked.look(s, this.clock),
             ...(speech && {
               speech: { ...speech, id: `${tile.z}/${tile.x}/${tile.y}:${speech.id}` },
             }),
@@ -18705,6 +18724,7 @@ export class LifeWorld {
               ...(g.sent && outForAWhile(g, look)),
               ...(!liftable(g) && { stays: true }),
               ...this.blown?.look(g, this.clock),
+              ...this.holed.soaked.look(g, this.clock),
             };
             const speech = life.momentHost.moments.speech(g) ?? life.momentHost.scenes.speech(g);
             if (speech)

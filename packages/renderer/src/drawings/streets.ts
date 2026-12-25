@@ -53,6 +53,7 @@ import { rippleUniforms, signalPool } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
+import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { castShelter, shelterUniforms } from './shelter';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
@@ -363,6 +364,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       u_ripples: rippleUniforms(weather.ripples),
       ...mistUniforms(weather, frame.daylight),
       ...strawUniforms(weather.year),
+      ...dustUniforms(frame),
     },
     programs.fullUniforms,
   );

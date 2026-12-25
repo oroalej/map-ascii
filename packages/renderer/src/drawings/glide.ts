@@ -50,6 +50,8 @@ export type Mover = {
   open?: boolean;
   /** It is part of the ground's picks, so nobody hides it here: what is parked. */
   stands: boolean;
+  /** It and others like it are all to be seen where they meet: a leaf in a whirl (wildlife/leaf-whirls.ts). */
+  mingles?: boolean;
   /** Somebody, who is over the blinkers of the car they stand beside. */
   whole?: boolean;
   /**
@@ -74,7 +76,8 @@ let hidden = new Uint8Array(4 * TRAY);
  * someone dizzy. They pass each other whole: with hundreds of them, each on its own way, there would
  * be some that blink at any time if one gave way wherever two meet.
  */
-const isFree = ({ stamp, bare }: Mover) => bare && stamp.cells.includes(Role.glow);
+const isFree = ({ stamp, bare, mingles }: Mover) =>
+  mingles || (bare && stamp.cells.includes(Role.glow));
 const rowsOf = (bytes: number) => Math.ceil(bytes / TRAY);
 
 /**

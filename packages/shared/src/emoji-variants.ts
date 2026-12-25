@@ -112,6 +112,10 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   dazzled: '😣 💡😣 😖 ✋😣 😎 😵 🔦',
   cold: '🥶 🥶💨 ❄️ 🧣 ☕ 🧥 🥶🥶',
   sprout: '🌿 🌱 🍃 🌳 🌿😊 🍃✨ 😍🌿',
+  soaked: '💦 😫💦 😠💦 😖 😤💦 😱💦 👕💦',
+  jolted: '🤕 😖 💥 😣 😬 😵 😱',
+  dusty: '😷 🤧 😣💨 😷💨 😖 🤧💨 🌫️😣',
+  mired: '😖 👟😖 😬 😫 👟😱 🥴 🙄',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -172,7 +176,18 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   slowly: 'nod',
   newroad: 'beat',
   badroad: 'shake',
-  ...moving('shake', ['angry', 'furious', 'impatient', 'honk', 'bark', 'bell', 'sneeze', 'laugh']),
+  ...moving('shake', [
+    'angry',
+    'furious',
+    'impatient',
+    'honk',
+    'bark',
+    'bell',
+    'sneeze',
+    'laugh',
+    'soaked',
+    'dusty',
+  ]),
   ...moving('hop', [
     'happy',
     'playful',
@@ -181,6 +196,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'basketball',
     'calling',
     'yummy',
+    'jolted',
     'home',
     'sprout',
   ]),
@@ -225,6 +241,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'tired',
     'coffee',
     'halt',
+    'muddy',
   ]),
   foggy: 'drift',
   lit: 'hop',

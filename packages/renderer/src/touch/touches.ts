@@ -81,6 +81,8 @@ export type Touch = {
   glides?: boolean | 'apart';
   /** It lies under whoever moves, boats too, where the rest of its layer goes over them. */
   under?: boolean;
+  /** One that glides among others like it, over and under them: each stays whole where two of them meet. */
+  mingles?: boolean;
 };
 export type LiveTouch = Touch & { id: number; age: number };
 
@@ -101,6 +103,8 @@ export type TouchScene = {
   rings: (feature: FeatureInfo) => boolean;
   /** The tree there, by what the map drew it from (species.ts). */
   tree?: TreeThere | undefined;
+  /** How much of the dirt roads' dust lies there now, 0-1 of a tree right beside one (life/dust.ts). */
+  dust?: number;
   /** How much the trees there still drip from the rain, 0-1 (life/drips.ts). */
   drips?: number;
   /** Whether a brownout has taken the power there (power/outage.ts). */

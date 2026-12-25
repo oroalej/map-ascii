@@ -11,6 +11,7 @@ import type { VisibleAgent } from '../life/simulate';
 import type { LiveTouch } from '../touch/touches';
 import { Bamboo } from './bamboo';
 import { Bats } from './bats';
+import { DustTrails } from './dust-trails';
 import { Egrets } from './egrets';
 import { Fishers } from './fishers';
 import { Frogs } from './frogs';
@@ -18,6 +19,8 @@ import { HoleSounds } from './hole-sounds';
 import { HumpSounds } from './hump-sounds';
 import { Hyacinths } from './hyacinths';
 import { LeafWakes } from './leaf-wakes';
+import { LeafWhirls } from './leaf-whirls';
+import { MudTracks } from './mud-tracks';
 import { Pigeons } from './pigeons';
 import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
 import { Swallows } from './swallows';
@@ -34,6 +37,8 @@ export class Wildlife {
   private swallows = new Swallows();
   /** Where vehicles have been through the leaves along the curbs. */
   readonly leaves = new LeafWakes();
+  /** What tires have brought from the dirt roads. */
+  readonly mud = new MudTracks();
   private termites = new Termites();
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
@@ -63,6 +68,10 @@ export class Wildlife {
       new HoleSounds(),
       new HumpSounds(),
       this.leaves,
+      // After the wakes, which know where fewer leaves lie for a while.
+      new LeafWhirls((at, reach) => this.leaves.lift(at, reach)),
+      this.mud,
+      new DustTrails(),
     ];
   }
 

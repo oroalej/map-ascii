@@ -53,6 +53,12 @@ it("says nothing of gray asphalt, of a crew's street or in an earlier year", () 
   expect(talk().step(undefined)).toEqual([]);
 });
 
+it('says nothing of a dirt road, which has no asphalt', () => {
+  const { life, laid, step } = talk();
+  life.geo.dirtLineIds = [4242];
+  expect(step(laid)).toEqual([]);
+});
+
 it('says nothing while it stands, and only a driver says it', () => {
   const { life, laid, step } = talk();
   life.movers.forEach((m: Mover, i) => (i % 2 ? (m.v = 0) : (m.kind = 'person')));

@@ -2,6 +2,7 @@
  * Tile worker: fetches tiles from the PMTiles archive (HTTP range requests), decodes them, and
  * converts them to typed arrays for the cell pass, off the main thread.
  */
+import { unpavedWays } from '@atlas/shared';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
@@ -35,6 +36,7 @@ let roosters = false;
 let parking = false;
 let rivers = false;
 let lawns = false;
+let unpaved: ReadonlySet<string> | undefined;
 let humps = false;
 let bamboo = 0;
 let eras: EraTiles | undefined;
@@ -70,6 +72,10 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'rivers') {
     rivers = true;
+    return;
+  }
+  if (request.type === 'unpaved') {
+    unpaved = unpavedWays(request.ways);
     return;
   }
   if (request.type === 'bamboo') {
@@ -122,6 +128,7 @@ async function handle(request: WorkerRequest) {
     parking,
     bamboo,
     humps,
+    unpaved,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

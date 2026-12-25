@@ -26,6 +26,7 @@ const town = (
   { street = {}, kind = 'amenity=school' }: { street?: object; kind?: string } = {},
   z = 16,
   humps = true,
+  unpaved?: ReadonlySet<string>,
 ) => {
   const features = [
     feature(3, { id: 'way/2', class: 'building_school', kind, height: 8 }, box(1950, 2100, 200)),
@@ -43,6 +44,7 @@ const town = (
     16,
     ...off,
     humps,
+    unpaved,
   );
 };
 const drawn = (geometry: ReturnType<typeof town>) => {
@@ -75,6 +77,7 @@ describe('the speed humps of a tile', () => {
     ['in a pack that does not place them', () => town({}, 16, false)],
     ['in the coarser tiles', () => town({}, 15)],
     ['on a main street', () => town({ street: { kind: 'highway=secondary' } })],
+    ['on a dirt road', () => town({}, 16, true, new Set(['way/1']))],
     ['on a street of the past', () => town({ street: { past: true } })],
     ['by another building', () => town({ kind: 'building=yes' })],
   ])('are none %s', (_, build) => {

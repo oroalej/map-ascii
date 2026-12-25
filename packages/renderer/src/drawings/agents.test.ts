@@ -1651,6 +1651,56 @@ it('throws the rain off a dog, to one side and then the other', () => {
   expect([thrown(100), thrown(0, true)]).toEqual([[], []]);
 });
 
+it('has whoever a pothole splashed drip on the ground, in darker clothes', () => {
+  const look = { figure: 'adult', paint: 3, lateral: 0, back: 0, flap: 0 } as const;
+  const seen = (id: number, soaked?: number, over: Partial<VisibleAgent> = {}) => {
+    const wet = agent(0, 0, { inspectionId: id, people: [look], soaked, ...over });
+    return Array.from({ length: 60 }, (_, i) => draw(frameOf([wet], {}, { time: 100 + i / 30 })));
+  };
+  // Each character of them has a margin.
+  const isDrop = ({ cols }: Instance) => cols === 3;
+  const drops = (all: Instance[][]) => all.map((one) => one.filter(isDrop).length);
+  const [dry, wet] = [seen(71030), seen(71031, 1)];
+  expect(Math.max(...drops(dry))).toBe(0);
+  expect(Math.max(...drops(wet))).toBeGreaterThan(3);
+  expect(Math.max(...drops(wet))).toBeLessThan(12);
+  // None of them moves once it has fallen, and they are not on top of the one they fall off.
+  const places = new Set(
+    wet.flatMap((all) => all.filter(isDrop).map((one) => `${one.col}/${one.row}`)),
+  );
+  expect(places.size).toBeGreaterThan(5);
+  expect(places.size).toBeLessThan(18);
+  const shirt = (all: Instance[][]) => all.at(-1)!.find((one) => !isDrop(one))!.colors;
+  expect(shirt(wet)).not.toEqual(shirt(dry));
+  const pet = { kind: 'dog', people: undefined } as const;
+  expect(Math.max(...drops(seen(71032, 1, pet)))).toBeGreaterThan(3);
+  // With the clock still, nothing falls.
+  expect(draw(frameOf([agent(0, 0, { inspectionId: 71033, soaked: 1 })]))).toHaveLength(1);
+  // Whoever walks on is whole over what they drip, and it shows beside them, in their margin too.
+  glide();
+  for (const [figure, speed] of [
+    ['adult', 0],
+    ['adult', 1],
+    ['umbrella', 0],
+    ['umbrella', 1],
+  ] as const) {
+    let [most, under] = [0, 0];
+    for (let i = 0; i < 90; i++) {
+      const over = { inspectionId: 71034, soaked: 1, people: [{ ...look, figure }] };
+      const all = draw(frameOf([agent((speed * i) / 30, 0, over)], {}, { time: 200 + i / 30 }));
+      const [body, fallen] = [all.at(-1)!, all.slice(0, -1)];
+      expect([isDrop(body), body.hidden]).toEqual([false, false]);
+      const whole = fallen.every((one) => isDrop(one) && !(one.col % 1) && !(one.row % 1));
+      expect(whole).toBe(true);
+      const flat = passes.find(({ off }) => off === (Marked.trees | Marked.stands))?.count ?? 0;
+      most = Math.max(most, fallen.length - flat);
+      under = Math.max(under, flat);
+    }
+    expect(most, figure).toBeGreaterThan(3);
+    expect(under > 0, figure).toBe(speed > 0);
+  }
+});
+
 it('beats the wings of birds, each in its own time, and tells the kinds apart', () => {
   const bird = (species: 'egret' | 'pigeon', inspectionId: number) =>
     looks({ kind: 'bird', inspectionId, bird: { species, pose: 0 } }, 12, 100);
@@ -2202,6 +2252,43 @@ it('lays what is dug up under whoever is there, and on the characters of the gro
   expect(ROUND.sacks).toBe(REPAIR.near);
   for (const dpr of [0.75, 0.9, 1, 1.25, 1.5, 1.75, 2, 2.625, 3])
     expect(from(REPAIR.near, dpr), `${dpr}`).toEqual([1, 1, 1, 1, 1]);
+});
+
+it('throws up what is in a pothole from right when the drawn wheel is in it', () => {
+  const works = { kind: 'pothole', length: 1.4, width: 1, amount: 1, look: 3 } as const;
+  const hit = { at: 50, speed: 9, way: 1, full: 1, reach: 2.6 } as const;
+  /** All but the hole itself, `age` s after that wheel. */
+  const flies = (age: number, more: object = { hit }, over: Partial<DrawingFrame> = {}) =>
+    draw(
+      frameOf(
+        [agent(0, 0, { ...heads(0), prop: 'works', works: { ...works, ...more } })],
+        {},
+        { time: 9, clock: { at: 0, drawn: 50 + age }, ...over },
+      ),
+    ).slice(1);
+  expect([flies(-0.05), flies(2), flies(0.1, {})]).toEqual([[], [], []]);
+  expect(flies(0.1).length).toBeGreaterThan(8);
+  // Nothing moves by itself while the clock stands.
+  expect(flies(0.1, { hit }, { time: 0 })).toEqual([]);
+  // The water comes down on whoever stands there, and lies under them after that.
+  const over = draw(
+    frameOf(
+      [
+        agent(0, 0, { ...heads(0), prop: 'works', works: { ...works, hit } }),
+        agent(0, 2, { kind: 'person', inspectionId: 5 }),
+      ],
+      {},
+      { time: 9, clock: { at: 0, drawn: 50.1 } },
+    ),
+  ).map(({ cols, rows }) => cols * rows > 9);
+  // The hole, whoever is there, and then the drops.
+  expect(over.filter(Boolean).length).toBe(2);
+  expect(over.length - over.lastIndexOf(true)).toBeGreaterThan(8);
+  // The hole keeps to the ground's characters, and what flies out of it goes between them.
+  glide();
+  const [still] = draw(frameOf([agent(0.13, 0, { prop: 'works', works })]));
+  expect([still!.col % 1, still!.row % 1]).toEqual([0, 0]);
+  expect(flies(0.1).some(({ col, row }) => col % 1 || row % 1)).toBe(true);
 });
 
 it('turns a long pit with its street, so that its ends stay in the lane', () => {
@@ -3003,8 +3090,8 @@ it('has whatever is flat on the ground lie in the shade as the ground does', () 
     const works = { kind, length: 4, width: 2, stage: 'slab', high: 6.4 } as const;
     return draw(frameOf([agent(0, 0, { prop: 'works', works })])).every(({ flags }) => flags & Flag.lies); // prettier-ignore
   };
-  const all = ['lot', 'pit', 'cone', 'soil', 'hut', 'building', 'crane'] as const;
-  expect(all.filter(lies)).toEqual(['lot', 'pit']);
+  const all = ['lot', 'pit', 'pothole', 'cone', 'soil', 'hut', 'building', 'crane'] as const;
+  expect(all.filter(lies)).toEqual(['lot', 'pit', 'pothole']);
   // Also where it is drawn on the sheet apart, on which its characters have other places.
   expect(agentFragment()).toMatch(/ivec2 ground = [^;]*v_place[^;]*;\s*if \(lies && inShade\(ground\)\) discard/); // prettier-ignore
   expect(DIM).toBeLessThan(FROM);

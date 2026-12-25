@@ -29,6 +29,7 @@ import { ambientGlsl, closedSkyGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
 import { leaningGlsl, tiltGlsl } from '../tilt';
 import { BUSH, Grow, treePlaceGlsl } from '../trees';
+import { crownDustFragment, crownDustVertex } from './dust';
 import { CROWN } from './tilt';
 
 /** How an instance is drawn. */
@@ -171,6 +172,7 @@ ${ambientGlsl}
 ${gustGlsl}
 ${petalGlsl}
 ${sproutGlsl}
+${crownDustVertex}
 
 void main() {
   Tree tree = placeTree();
@@ -272,6 +274,7 @@ void main() {
   v_year = now.yzw;
   uvec3 young = uvec3(min((own ? dyeOf(u_sprouts[tree.kind].z) : vec3(0.0)) * day, 1.0) * 255.0);
   v_sprout = vec3(leavesPast(tree.kind, tree.seed), float(young.r << 16u | young.g << 8u | young.b));
+  v_dust = u_litter ? vec4(0.0) : dustyPlace(heart * u_box - u_offset, a_kind.y, day);
   if (grassy) {
     float dry = 0.9 * strawOn(u_meterOrigin + (trunk + u_shift) / u_cell * u_meterStep, ${float(DRIES.weeds)});
     v_lit = strawed(v_lit * (1.0 - 0.3 * dry), dry);
@@ -363,6 +366,7 @@ ${cellHashGlsl}
 ${tiltGlsl}
 ${leaningGlsl}
 ${dyeGlsl}
+${crownDustFragment}
 // A form there, p in radii from the trunk: past its texels, nothing.
 vec4 formAt(int form, vec2 p) {
   vec2 at = (vec2(dot(p, v_turn.xy), dot(p, v_turn.zw)) * ${float(0.5 / FORMS.reach)} + 0.5) * ${FORMS.size}.0;
@@ -505,6 +509,7 @@ void main() {
   } else lean *= min(way < ${Way.fronds} ? 0.5 + 0.5 * dot(p, p) : dot(p, p), 1.4);
   // Its characters go by whole ones.
   if (!u_litter) slot -= ivec2(floor(lean / u_box + 0.5));
+  ivec2 own = slot;
   uint speck = cellHash(way == ${Way.row} ? site() : slot + ivec2(v_form.w, 77));
   float grain = float(speck & 255u) / 255.0, light = 0.5, bloom = 0.0, wood = 0.0;
   bool leaves = false, foliage = false;
@@ -674,6 +679,8 @@ void main() {
   color = mix(color, dyeOf(v_sprout.z) * (0.7 + 0.15 * float(tone)), fresh);
   color = mix(color, v_bloom * (0.6 + 0.2 * float(tone)), bloom);
   color = mix(color, dot(v_mid, vec3(1.0)) * (gone ? vec3(0.37, 0.32, 0.28) : vec3(0.42, 0.31, 0.22)) * (0.6 + 0.4 * float(tone)), wood);
+  // Less of the dust shows on what has a color of its own, or has just been turned over.
+  if (v_dust.a > 0.0) color = dusted(color, way == ${Way.row} ? at : (v_trunk + vec2(own) + 0.5) * u_box - u_offset, way == ${Way.row} ? vec2(0.5) : vec2(own) * u_box / v_tree.x, v_form.w, tone, grain, bloom > 0.0 ? 0.35 : wood > 0.0 ? 0.6 : turned ? 0.4 : 1.0);
   color *= lamplit(inCells, cell);
   int state = int(under.b * 255.0 + 0.5) & 3;
   if (state != ${CellState.none} && (sign_ == ${classId('tree')} || sign_ == ${classId('tree_crown')})) color = mix(color, u_accent, state == ${CellState.hover} ? 0.25 : 0.5);

@@ -24,6 +24,7 @@ import {
 } from '../shaders/drawings/trees';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { clearProgram, crownOver, FLOOR, lampGlow, OPEN, sunOver, treeStands } from '../trees';
+import { dustUniforms, stripUniforms } from './dust';
 import { formPart, SHEET, stampPart, type Part } from './foliage';
 import { copyPicks, drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { tiltUniforms } from './tilt';
@@ -114,6 +115,8 @@ function planted(
       ...kindUniforms,
       ...tiltUniforms(targets, frame),
       ...strawUniforms(frame.weather.year),
+      ...dustUniforms(frame),
+      ...stripUniforms(programs, targets, frame),
       u_shaken: shaken(frame),
       u_slots: frame.slots,
       u_forms: foliage.get(programs)!.texture,

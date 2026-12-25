@@ -6,6 +6,7 @@
 import type { ClassRead, Seen } from '../in-view';
 import type { Cloudburst } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
+import type { Mud } from '../life/mud';
 import type { CursorGust } from '../life/pointer';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
@@ -29,6 +30,8 @@ export type WildScene = {
   clock: number;
   /** Shared real seconds: whatever goes by them alone is the same for every visitor. */
   time: number;
+  /** The simulation's own clock where whoever it shows is drawn, s (life/glide.ts `drawnClock`). */
+  drawn?: number | undefined;
   zoom: number;
   bounds: LngLatBounds;
   /** Ground meters in a character, across and down. */
@@ -47,10 +50,8 @@ export type WildScene = {
   heaves?: ((at: LngLat) => Heave | undefined) | undefined;
   /** The classes on screen as last read (in-view.ts), if they have been. */
   read?: ClassRead | undefined;
-  /** The tiles with the trees that stand in them; the wind, and how hard its gusts blow at a place. */
+  /** The tiles with the trees that stand in them. */
   trees?: readonly TreeTile[];
-  wind?: WindNow;
-  gust?: (lng: number, lat: number) => number;
   /** What stands in the streets, and whether the streetlights are on. */
   fixtures: readonly StreetFixture[];
   lit: boolean;
@@ -64,6 +65,8 @@ export type WildScene = {
   /** How hard it rains, and how wet the streets are, 0-1. */
   rain: number;
   wet: number;
+  /** How deep the dirt roads are in mud, in a city that has some (life/mud.ts). */
+  mud?: Mud | undefined;
   /** The visitor's own little clouds, and the front of the gust they made, while there are any. */
   showers?: readonly Cloudburst[];
   front?: CursorGust | undefined;
@@ -73,6 +76,9 @@ export type WildScene = {
   year?: YearNow;
   species?: CityTrees;
   lay?: readonly [number, number] | undefined;
+  /** The wind now, and how hard one of its gusts blows at a place (life/gusts.ts `gustOverMap`). */
+  wind?: WindNow;
+  gust?: (lng: number, lat: number) => number;
   /** The share of a crowd to show (quality.ts `crowd`). */
   crowd: number;
   /** Whether the map shows a year before its own, which has an everyday life of its own (scenes/). */
@@ -126,6 +132,11 @@ export type WildSound =
   // Or through a dry pothole; and leaves that it scatters.
   | 'jolt'
   | 'scatter'
+  // Off the pavement: wheels on the loose stones of a dirt road, and muddy tires that come off it.
+  | 'gravel'
+  | 'mire'
+  // Leaves that go round in the wind.
+  | 'rustle'
   // An axle that comes down from a speed hump.
   | 'hump'
   // A streetlight that comes on at dusk (power/wave.ts).

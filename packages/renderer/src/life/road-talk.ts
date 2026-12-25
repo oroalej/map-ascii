@@ -53,7 +53,7 @@ export class RoadTalk {
     if ((m.v ?? m.speed) < ROAD_TALK.drives * life.perMeter) return;
     this.asked.set(m, id);
     const kind = life.geo.kinds[m.line]!;
-    if (kind > LifeLine.roadMinor) return;
+    if (kind > LifeLine.roadMinor || life.geo.dirtLineIds?.includes(id)) return;
     const key = paveKey(id, kind !== LifeLine.roadMinor);
     if (this.crews.streets.has(paveStreet(key))) return;
     const wear = wearOn(pavingOf(key), day);

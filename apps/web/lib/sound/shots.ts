@@ -37,6 +37,7 @@ import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
 import { PUSHING_SHOTS } from './pushing';
 import { RIVER_SHOTS } from './river';
+import { ROAD_SHOTS } from './roads';
 import { SWITCH_SHOTS } from './switches';
 import type { MadeShot } from './synth';
 import { TARP_SHOTS } from './tarps';
@@ -1687,6 +1688,7 @@ export const SHOTS: Record<MadeShot, Build> = {
   ...CRITTER_SHOTS,
   ...WORK_SHOTS,
   ...RIVER_SHOTS,
+  ...ROAD_SHOTS,
   ...DUCK_SHOTS,
   ...FIELD_SHOTS,
   ...FESTIVE_SHOT_BUILDS,

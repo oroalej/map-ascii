@@ -6,7 +6,18 @@
  */
 import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
-import { FITS, isFar, JIB, ramp, SERVED, SERVED_COLORS, SIZES, TINY, WORKS } from '../characters';
+import {
+  FITS,
+  isFar,
+  JIB,
+  MUDDY,
+  ramp,
+  SERVED,
+  SERVED_COLORS,
+  SIZES,
+  TINY,
+  WORKS,
+} from '../characters';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -47,7 +58,9 @@ import { arcMarks, armMarks, BASKETS, BOOM_COLORS, CONES } from './boom';
 import { branchColors, branchStamp, witheredIn } from './branch';
 import { cloudUniforms } from './clouds';
 import { buildingColors } from './construction';
+import { RIPPLES, ringsOn, shapeOf, splashAt } from './potholes';
 import { asides, BESIDE, type Beside } from './beside';
+import { DRIPS, dripsOf } from './soaked-drips';
 import { coverUniforms } from './cover';
 import {
   CROWN,
@@ -731,6 +744,8 @@ const rides: number[] = [];
 const stands: boolean[] = [];
 /** And which of those everybody else is over. */
 const lowest: boolean[] = [];
+/** Whether each stays whole where it meets another of them (glide.ts `Mover`). */
+const mixes: boolean[] = [];
 /** Where what answers a click is seen (touches.ts `TouchLayer`). */
 const LAID = {
   water: CellBit.boat,
@@ -744,6 +759,8 @@ const longs: number[] = [];
 const owners: number[] = [];
 /** The frame's vehicles, and which of the instances each is. */
 const abreast: Beside[] = [];
+/** And which of them are drops that fell off somebody (drips.ts). */
+const dripped: number[] = [];
 const vehicles: number[] = [];
 /** What birds are drawn after. */
 const OVER_ALL = 1 << 12;
@@ -868,7 +885,7 @@ function layOut(
   const paints = Array.from({ length: PAINT_COUNT }, (_, i) => vivid(colors, i * 3));
   const paintOf = (paint: number | undefined) => paints[paint ?? PAINT_NONE] ?? CREAM;
   const held = (group: LifeFocus) => (focused && frame.heldLife.has(group) ? Flag.held : 0);
-  count = abreast.length = vehicles.length = 0;
+  count = abreast.length = vehicles.length = dripped.length = 0;
   const parasols = parasolsOn(targets);
   parasols.clear();
   let flags = 0,
@@ -883,6 +900,8 @@ function layOut(
     /** Whether it is part of the ground, and whether it glides over it. */
     standing = false,
     glides = false,
+    /** Whether it passes others like it whole. */
+    mingles = false,
     /** Whether the camera follows it. */
     followed = false,
     /** Whether it turns into a bay of a lot or out of one, right between those that are parked. */
@@ -1033,6 +1052,7 @@ function layOut(
     rides[count] = riding ? count - 1 : -1;
     stands[count] = standing;
     lowest[count] = flat;
+    mixes[count] = mingles;
     longs[count] = flags & (Flag.bare | CellBit.bird) ? 0 : long;
     owners[count] = owner;
     let at = count++ * STRIDE;
@@ -1102,6 +1122,10 @@ function layOut(
   let spin = 0;
   /** In the visitor's gust (life/blown.ts): how far through its flight their hat is; they hold on. */
   let hatAt: number | undefined, braced: boolean | undefined;
+  /** How wet whoever is laid out is from a pothole (`VisibleAgent.soaked`): it shows on what they wear. */
+  let soaked = 0;
+  const damp = (color: number) =>
+    soaked ? mixed(color, DRIPS.wet, DRIPS.dark * Math.min(1, 2 * soaked)) : color;
   /** What an animal's eyes are drawn with while they shine (stamps.ts `eyed`). */
   let eyes: string | undefined;
   /** What whoever fishes from a boat does (`VisibleAgent.fishes`). */
@@ -1276,7 +1300,7 @@ function layOut(
       ? size > 2
         ? CREW.hat
         : CREW.vests[+(ownOf(who, 9) > 0.7)]!
-      : paintOf(paint);
+      : damp(paintOf(paint));
     // A margin round each of a crew would wipe out the pit they stand in; and none is left out for
     // being close to another, or to the roller.
     // Who pushes or drags something is right up against it, and who pushes leans over a car (life/stalled.ts).
@@ -1411,6 +1435,30 @@ function layOut(
       flags = before;
     };
   };
+  /**
+   * The drops off whoever is soaked, who was laid out as `one`: they fall right beside them, or off the
+   * rim of their umbrella, and lie where they fell, on the ground's own characters and under everybody.
+   */
+  const drip = (agent: VisibleAgent, member: number, x: number, y: number, one: number) => {
+    const id = idOf(agent);
+    if (!agent.soaked || !time || id === undefined || one >= count) return;
+    const theirs = [flags, anchor, standing, glides] as const;
+    const at = [lng0 + (x - origin[0]) / east, lat0 + (y - origin[1]) / south] as const;
+    // As far as the margin round them goes, where there is a drop between two characters.
+    const [cols, rows] = [4, 5].map((n) => Math.max(1.5, list[one * STRIDE + n]! / 2));
+    const edge = [(cols! * box[0]) / east, (rows! * box[1]) / south] as const;
+    const drops = dripsOf(8 * id + member, agent.soaked, at, edge, time, size);
+    standing = below = flat = true;
+    glides = false;
+    for (const { glyph, lng, lat, age } of drops) {
+      flags = theirs[0];
+      const next = count;
+      mark(glyph, ...pxOf(lng, lat), mixed(...DRIPS.colors, age));
+      if (count > next) dripped.push(next);
+    }
+    [flags, anchor, standing, glides] = theirs;
+    below = flat = false;
+  };
   /** How deep in the flood it goes or stands, m; dry from 0 down. On foot, only who wades has a speed. */
   const depthOf = ({ lng, lat, kind, speed }: VisibleAgent) =>
     time && frame.flooded && !measured && !aloft
@@ -1473,6 +1521,7 @@ function layOut(
       const [px, py] = [x + rx * right - fx * back, y + ry * right - fy * back];
       hatAt = agent.hat?.of === i ? agent.hat.at : undefined;
       braced = agent.brace;
+      soaked = agent.soaked ?? 0;
       fishes = agent.fishes;
       if (beside && agent.tarp && agent.tarp.open < 1 && size < 3) {
         hauls = beat(agent, HAUL_RATE) & 1;
@@ -1482,8 +1531,10 @@ function layOut(
       const [who, first] = [whoIs(agent, look, i), count];
       person(look, px, py, who, rest, agent.stroke, handOf(agent), agent);
       ripple(agent, who, first, px, py, look.flap);
+      drip(agent, i, px, py, first);
     });
     hatAt = braced = fishes = hauls = undefined;
+    soaked = 0;
   };
 
   /** What is over a stall in the rain, and its vendor under it. */
@@ -1685,7 +1736,8 @@ function layOut(
   const pet = (agent: VisibleAgent, name: 'dog' | 'cat', x: number, y: number) => {
     const { flap } = agent;
     const id = idOf(agent);
-    const paint = paintOf(agent.paint);
+    soaked = agent.soaked ?? 0;
+    const paint = damp(paintOf(agent.paint));
     const own = ownOf(id, 21);
     const rest = restOf(agent, time);
     const does = agent.rest;
@@ -1720,12 +1772,14 @@ function layOut(
     }
     // One above the other where the head is at its side, as in most of the drawings.
     if (lit) eyes = pose !== name || Math.abs(fx) > 2 * Math.abs(fy) ? ':' : '"';
-    const [accent, crown] = [lit ? EYES[name] : CREAM, COATS[(own * 4) | 0] ?? paint];
+    const [accent, crown] = [lit ? EYES[name] : CREAM, damp(COATS[(own * 4) | 0] ?? paint)];
     const first = count;
     casting = { height: TALL[name] };
     figure(pose, step, x, y, paint, accent, pose === name ? 0 : left, crown);
     eyes = undefined;
+    soaked = 0;
     ripple(agent, id, first, x, y, flap);
+    drip(agent, 0, x, y, first);
     if (shake === undefined) return;
     // The rain flies off to one side and then the other.
     for (let i = 0; i < 4; i++) {
@@ -1993,7 +2047,7 @@ function layOut(
     // From afar only what fills some of the street; from z17.5 on, all of it.
     if (wide > 2.85 && kind !== 'pit' && kind !== 'crane' && !site) return;
     flags |= CellBit.vehicle | CellBit.person | Flag.bare;
-    if (kind === 'lot' || kind === 'pit') flags |= Flag.lies;
+    if (kind === 'lot' || kind === 'pit' || kind === 'pothole') flags |= Flag.lies;
     if (kind === 'lot' || stage === 'pit') flags |= Flag.beside;
     // A bag between two people who take it from each other isn't lost under them.
     if (kind === 'sack') {
@@ -2008,8 +2062,12 @@ function layOut(
     const [length, width, much] = [thing.length, thing.width, amount].map(
       (of) => Math.ceil(of * 4) / 4,
     ) as [number, number, number];
+    const hole = kind === 'pothole';
+    const before = count;
+    // How full one is, and how far a building is, come in steps already.
+    const step = site || hole ? amount : much;
     const [paint, accent, crown] =
-      kind === 'building' ? buildingColors(thing) : [WORKS[kind], WORKS.hut, CREAM];
+      kind === 'building' ? buildingColors(thing) : [WORKS[kind], WORKS.hut, hole ? MUDDY : CREAM]; // prettier-ignore
     // What is large has more ways to lie, and a long strip most of all, or its ends would leave the
     // lane. All but a site look the same from both ends.
     const ways = site ? 128 : length > 12 ? 256 : 32;
@@ -2020,19 +2078,17 @@ function layOut(
     if (height > 0.1)
       casting = { height, length: thing.length, width: thing.width, dims: kind === 'building' };
     const key = lies
-      ? `${kind}${way}/${length}/${width}/${site ? amount : much}/${stage}${high}${gate}`
+      ? `${kind}${way}/${length}/${width}/${step}/${stage}${high}${gate}${hole ? shapeOf(thing) : ''}`
       : `${kind}${size}`;
     // On the way to another month it gets on with each frame, however much else is drawn anew.
     if (kind === 'building' && !sheet.slots.has(key)) fresh = Math.max(fresh, 1);
     add(
       key,
       () =>
-        worksStamp(
-          { ...thing, length, width, amount: site ? amount : much },
-          size,
-          (way / ways) * 2 * Math.PI,
-          [wide, tall],
-        ),
+        worksStamp({ ...thing, length, width, amount: step }, size, (way / ways) * 2 * Math.PI, [
+          wide,
+          tall,
+        ]),
       x,
       y,
       paint!,
@@ -2041,8 +2097,49 @@ function layOut(
       lies ? wide + tall : 0,
       lies && id !== undefined ? `${kind}${id}` : '',
     );
+    if (hole && time && count > before) stir(thing, x, y);
     below = false;
     nearer = 0;
+  };
+  /** How hard it rains on a place, with the visitor's own little clouds. */
+  const rainAt = (x: number, y: number) =>
+    (frame.weather.bursts ?? []).reduce((most, { at, radiusM, rain }) => {
+      const [bx, by] = pxOf(...at);
+      const under = Math.hypot(x - bx, y - by) * metersPerPx < radiusM;
+      return under ? Math.max(most, rain) : most;
+    }, frame.weather.rain);
+  /** Water in the air, for when those it comes down on are laid out. */
+  const flung: [flags: number, drop: readonly [string, number, number, number]][] = [];
+  /** What moves in and out of the pothole just laid out: rings on its water, and what a wheel throws up. */
+  const stir = (thing: WorksThing, x: number, y: number) => {
+    const { look = 0, hit } = thing;
+    const at = (count - 1) * STRIDE;
+    const [stamp, col, row] = [drawn[count - 1]!, list[at]!, list[at + 1]!];
+    const age = hit && (frame.clock.drawn ?? frame.clock.at) - hit.at;
+    const since = age !== undefined && age >= 0 ? age : undefined;
+    if (wide < SIZES[2])
+      ringsOn(stamp, look, time, rainAt(x, y), since, (glyph, dx, dy, fades) =>
+        mark(glyph, ...middleOf(col + dx, row + dy, 1, 1), mixed(RIPPLES.color, MUDDY, fades)),
+      );
+    if (!hit || since === undefined) return;
+    below = false;
+    flags &= ~Flag.lies;
+    glides = gliding && GLIDES.vehicles;
+    // It goes with the wheel, whichever way that went.
+    const { way } = hit;
+    const angle = Math.atan2(fy * way, fx * way);
+    for (const [glyph, ahead, right, paint, up] of splashAt(thing, since, look, angle, wide)) {
+      const drop = [
+        glyph,
+        x + (fx * ahead + rx * right) * way,
+        y + (fy * ahead + ry * right) * way,
+        mixed(...paint),
+      ] as const;
+      anchor = undefined;
+      if (up) flung.push([flags, drop]);
+      else mark(...drop);
+    }
+    glides = false;
   };
   /** A tower crane: its mast, the jib that swings over everything, what hangs from it, and its lamps if they are `powered`. */
   const crane = (
@@ -2542,7 +2639,15 @@ function layOut(
     shines = false;
     const peddler = agent.peddler && { ...agent.peddler, lamp: 0, steams: undefined };
     measured = true;
-    one({ ...agent, peddler, parked: false, speed: 0, hat: undefined, dropped: undefined });
+    one({
+      ...agent,
+      peddler,
+      parked: false,
+      speed: 0,
+      hat: undefined,
+      dropped: undefined,
+      soaked: 0,
+    });
     measured = false;
     shines = sunny;
     let left = Infinity,
@@ -2574,6 +2679,7 @@ function layOut(
       // their birds glide.
       body = followed = false;
       below = !!touch.under;
+      mingles = !!touch.mingles;
       anchor = undefined;
       const lie = () => {
         flags = on;
@@ -2609,7 +2715,7 @@ function layOut(
         },
       });
     }
-    below = flat = false;
+    below = flat = mingles = false;
   };
   const stars = (agent: VisibleAgent) => {
     if (wide > TINY.foot) return;
@@ -2756,6 +2862,15 @@ function layOut(
     below = flat = standing = false;
   }
 
+  body = standing = followed = false;
+  glides = gliding && GLIDES.vehicles;
+  tied = OVER_ALL;
+  for (const [as, drop] of flung) {
+    [flags, anchor] = [as, undefined];
+    mark(...drop);
+  }
+  tied = undefined;
+  glides = false;
   // The smoke of what is close enough to have a tailpipe, and of fires in the fields.
   for (let at = 0; at + PUFF_STRIDE <= puffs.length; at += PUFF_STRIDE) {
     if (size > LAMPED && puffs[at] !== -1) continue;
@@ -2989,6 +3104,24 @@ export const layMoving: Drawing = (gl, programs, targets, frame) => {
 };
 
 /**
+ * Drops show in the margin round people too, which would blank them there: only those that somebody's
+ * own characters are on stay under everybody. No two of them ever share a place, so nobody has to
+ * give way to a drop.
+ */
+function seeDrips(kept: readonly number[]) {
+  const bodies = kept.filter((one) => !lowest[one]);
+  const at = (one: number, n: number) => list[one * STRIDE + n]!;
+  for (const drop of dripped)
+    lowest[drop] = bodies.some((one) =>
+      [0, 1].every((axis) => {
+        const [size, own] = [at(one, 4 + axis), at(drop, 4 + axis)];
+        const apart = Math.abs(at(one, axis) + size / 2 - at(drop, axis) - own / 2);
+        return apart < Math.max(1, (size - 1) / 2);
+      }),
+    );
+}
+
+/**
  * The water and the mud over what lies on the ground. From afar only the streets are under water, and
  * no mud is drawn (streets.ts `drawFarStreets`).
  */
@@ -3009,6 +3142,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   const { kept, over } = laid!;
   laid = undefined;
   if (!count) return;
+  if (dripped.length) seeDrips(kept);
   const flies = (one: number) => !!(flagsOf(one) & CellBit.bird);
   const birds = kept.filter(flies);
   // In the order they are drawn: each group goes over the one before. Those who don't glide come
@@ -3183,6 +3317,7 @@ function seat(gl: GL, sheet: Sheet, groups: readonly number[][], { box, slots }:
       bare,
       open: opens[one]!,
       stands: stands[one]!,
+      mingles: mixes[one]!,
       airy: bare && !!(flagsOf(one) & CellBit.bird),
       whole: !!(flagsOf(one) & Flag.whole),
     };

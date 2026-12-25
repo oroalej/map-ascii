@@ -451,3 +451,36 @@ Four moods of drivers are new, with six sets of short words (20 lines). All are 
 
 - `humps` is the English word that road signs in the Philippines use. No Bikol word for one was looked up, so a Naga speaker should say what they call them.
 - Least certain: `raot` (broken, used here of a lunadan and of a fan) said of a street, and "Haloy na ining raot!" for "this has been broken for ages".
+
+## Potholes (2026-12-24)
+
+Two moods are new: `soaked` for whoever a wheel splashes from a pothole, and `jolted` for whoever rides through a deep one. Nine sets of short words (34 lines) go with them. All are original and fictional, **no native speaker has checked them**, and every word in the Bikol lines was in this pack already, so none is new to look up.
+
+| Mood | Said by | For example |
+| --- | --- | --- |
+| soaked | anybody who is splashed | Hoy, luway-luway man! |
+| soaked | a grown-up, or a child | Bago pa man an bado ko! / Hihi! Saro pa! |
+| jolted | any driver | Aray, an likod ko! |
+| jolted | somebody on a jeepney or a bus | Luway-luway tabi, boss! |
+| jolted | somebody on a motorcycle or in a tricycle | Kapot nin marhay! |
+| sorry | the driver who did it, and one who had to fall back while overtaking | Ay, sori tabi! |
+| laugh, curious | whoever sees somebody splashed | Haha, libreng karigos! / Uy, okey ka sana? |
+
+- No line names the pothole or the splash. No source for a Bikol word for either was found: *labot* (a hole, marked as from Naga) and *lamaw* (a puddle) are on Wiktionary only, *luho* is marked as from Tabaco, Legazpi and Sorsogon, and *lubak* is Tagalog. A Naga speaker should say what a hole in the street is called here before a line uses it.
+- Least certain: "garo ka sira" (you are like a fish) after "Garo na kitang mga sira!", which is in the pack, and "Bago pa man an bado ko!" for "and it is new, too".
+
+## Dust and mud (2026-12-24)
+
+Two moods are new for the dirt roads: `dusty` for whoever is behind a vehicle in the dry months, and `mired` where tires bring the mud onto the pavement. Eight sets of short words (25 lines) go with them. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | Said by | For example |
+| --- | --- | --- |
+| dusty | anybody on foot | Kaalpog man digdi! |
+| dusty | a grown-up, or a child | An labada ko, puro alpog! / Hihi, garo ako kalag! |
+| dusty | whoever rides in the open | Kof! Dai ko mahiling! |
+| mired | anybody on foot | Hala, an sapatos ko! |
+| mired | a grown-up, or a child | Siisay an mahugas kaiyan? / Hihi, laboy! |
+| mired | the driver | An goma ko, puro laboy! |
+
+- New to the pack are `alpog` (dust) and `laboy` (mud), both in [Mintz's dictionary](https://manifold.uhpress.hawaii.edu/read/bikol-dictionary) as ALPÓG and LABÓY and on Wiktionary as Bikol Central. The Tagalog words are *alikabok* and *putik*.
+- `Kaalpog` and `Kalaboy` ("so dusty", "so muddy") are formed as `Kakusog` and `Kahalaba` are, which the pack has. Neither was found written anywhere, so they are the least certain, with "Pirong nguna, may alpog!".
