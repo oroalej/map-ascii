@@ -1,3 +1,4 @@
+import { OLD_TREE_LOOKS } from '@atlas/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { characterMeters, FITS } from '../characters';
 import { classId } from '../classes';
@@ -306,11 +307,13 @@ describe('the wind', () => {
     // One for each kind, and for what grows low.
     expect(sway).toHaveLength(kindUniforms.u_hues.length * 2 + 4);
     const [leans, turns] = [0, 3].map((k) => sway.filter((_, i) => i % 4 === k));
-    // In the order of the city's looks: a dome, an umbrella, ... and bamboo the last kind, where a tree
-    // that the map calls bamboo is looked up (species.ts).
-    expect(kindUniforms.u_hues.length / 2 - 1).toBe(BAMBOO);
-    expect(Math.max(...leans!)).toBe(leans!.at(-2));
-    expect(Math.min(...leans!)).toBe(leans![1]);
+    // In the order of the city's looks: a dome, an umbrella, ... then bamboo, where a tree that the map
+    // calls bamboo is looked up (species.ts), and the old giants.
+    expect(kindUniforms.u_hues.length / 2 - 1).toBe(BAMBOO + OLD_TREE_LOOKS.length);
+    expect(Math.max(...leans!)).toBe(leans![BAMBOO]);
+    expect(Math.min(...leans!.slice(0, BAMBOO))).toBe(leans![1]);
+    // However hard it blows, an old giant only gives a little.
+    for (const lean of leans!.slice(BAMBOO + 1, -1)) expect(lean).toBeLessThanOrEqual(1);
     expect(Math.max(...turns!)).toBe(turns![1]);
   });
 

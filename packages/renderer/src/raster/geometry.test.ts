@@ -2627,3 +2627,31 @@ it('plants bamboo along the rivers of a city that has it, in the finest tiles al
   expect(kinds(water('water_area'), 16)).toHaveLength(1);
   expect(kinds(water('water_area'), 17, 0.6)).not.toContain(bamboo);
 });
+
+it('lets a tree with room round it grow old, in the finest tiles alone, unless the map says how it is', () => {
+  const tile = { z: 16, x: 55200, y: 30180 };
+  const trees = (more: object = {}) => ({
+    map: layer([
+      feature(1, { id: 'osm:node/3', class: 'tree', height: 10, crown: 8, ...more }, [[[1000, 1000]]]), // prettier-ignore
+    ]),
+  });
+  const old = { share: 1, kinds: [{ look: 'dense', to: 1 }] } as const;
+  const planted = (layers: ReturnType<typeof trees>, maxZoom: number, which?: typeof old) => [
+    ...(buildTileGeometry(layers, createIdRegistry(), tile, maxZoom, true, false, false, false, false, false, 0, false, undefined, undefined, which).trees ?? []), // prettier-ignore
+  ];
+  const [plain, grown] = [planted(trees(), 16), planted(trees(), 16, old)];
+  expect(plain[5]).toBe(0);
+  expect(grown[5]).toBe(1 + TREE_KINDS.indexOf('dense'));
+  expect(grown.slice(0, 2)).toEqual(plain.slice(0, 2));
+  // Wider and higher than it was, and the same tree.
+  expect(grown[2]! / plain[2]!).toBeGreaterThan(2);
+  expect(grown[3]).toBeGreaterThan(plain[3]!);
+  expect(grown[4]).toBe(plain[4]);
+  expect(planted(trees(), 17, old)).toEqual(planted(trees(), 17));
+  // In a year not long ago as it is today, though a house beside it wasn't there yet.
+  const beside = { map: trees().map, homes: layer([feature(3, { id: 'osm:way/9', class: 'building', height: 5 }, [square(1010, 1010, 60)])]) }; // prettier-ignore
+  const then = buildTileGeometry(trees(), createIdRegistry(), tile, 16, true, false, false, false, false, false, 0, false, undefined, undefined, old, beside).trees!; // prettier-ignore
+  expect(then[5]).toBe(0);
+  for (const more of [{ variant: 'palm' }, { landmark: true }, { region: true }])
+    expect(planted(trees(more), 16, old), JSON.stringify(more)).toEqual(planted(trees(more), 16));
+});

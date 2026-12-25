@@ -220,9 +220,13 @@ export function litterAt(
       const seed = records[i + 4]!;
       const { kind } = treeLook(species, seed, records[i + 5]!);
       const now = treeNow(year!, kind, seed);
-      if (Math.max(now.leaves, now.flowers) >= BARE && dx * dx + dy * dy < radius * radius)
+      const fluff = species.kinds[kind]?.fluff;
+      if (
+        Math.max(now.leaves, fluff ? 0 : now.flowers) >= BARE &&
+        dx * dx + dy * dy < radius * radius
+      )
         best.hidden = true;
-      const shed = driftUnder(season, now.leaves);
+      const shed = driftUnder(season, now.leaves, fluff);
       if (shed <= DRIFTS.least) return;
       // How far past its crown, or past where the wind has carried them from there.
       const blown = Math.max(0, Math.min(DRIFTS.blown, dx * lay[0] + dy * lay[1]));

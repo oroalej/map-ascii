@@ -4,9 +4,9 @@
  * day. Every plant turns at its own time: a share of 0.4 is some of them all the way and the rest not
  * yet, by dice of their own (`turned`), never all of them by 0.4.
  */
-import { monthlyAt, type ClimateConfig } from '@atlas/shared';
+import { monthlyAt, treeKinds, type ClimateConfig } from '@atlas/shared';
 
-/** One of the city's kinds of tree (`climate.trees.kinds`, in their order): shares of all of them. */
+/** One of the city's kinds of tree (`treeKinds`, in their order): shares of all of them. */
 export type KindNow = {
   /** In flower. */
   flowers: number;
@@ -27,6 +27,8 @@ export type YearNow = {
   rush?: number;
   /** And how high they would stand without that, which their color goes by; the same if left out. */
   own?: number;
+  /** How far into the season it is in which hard winds take the old leaves off in clouds, 0–1; left out where there is none. */
+  sheds?: number;
   kinds: readonly KindNow[];
 };
 
@@ -51,7 +53,8 @@ export function yearAt(
   return {
     dry: at(climate?.grass?.dry, 0),
     river: at(climate?.rivers?.level, 0),
-    kinds: (climate?.trees?.kinds ?? []).map(({ flowers, leaves, turning }) => ({
+    ...(climate?.trees?.shower && { sheds: at(climate.trees.shower.months, 0) }),
+    kinds: treeKinds(climate?.trees).map(({ flowers, leaves, turning }) => ({
       flowers: at(flowers?.months, 0),
       leaves: at(leaves, 1),
       turning: at(turning?.months, 0),
@@ -62,11 +65,12 @@ export function yearAt(
 }
 
 const SHARES = ['flowers', 'leaves', 'turning', 'lately', 'before'] as const;
-const values = ({ dry, river, rush = 0, own = river, kinds }: YearNow) => [
+const values = ({ dry, river, rush = 0, own = river, sheds = 0, kinds }: YearNow) => [
   dry,
   river,
   rush,
   own,
+  sheds,
   ...kinds.flatMap((kind) => SHARES.map((share) => kind[share])),
 ];
 /**
@@ -89,6 +93,7 @@ export function betweenYears(from: YearNow, to: YearNow, t: number): YearNow {
     river: mix(from.river, to.river),
     rush: mix(from.rush ?? 0, to.rush ?? 0),
     own: mix(from.own ?? from.river, to.own ?? to.river),
+    ...(to.sheds !== undefined && { sheds: mix(from.sheds ?? to.sheds, to.sheds) }),
     kinds: to.kinds.map((kind, i) => {
       const was = from.kinds[i] ?? kind;
       return {
