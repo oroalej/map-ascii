@@ -4,6 +4,7 @@
  * a road or creek. They flower and lose their leaves in that kind's own months, a tree at a time.
  */
 import { utilitySeed, type HedgeConfig } from '@atlas/shared';
+import { ASCII } from '../characters';
 import { sample } from '../life/exhaust';
 import type { YearNow } from '../life/year';
 import { float } from '../shaders/float';
@@ -16,9 +17,10 @@ export const HEDGE = {
   apart: 2.8,
   reach: 2.1,
   gaps: 0.06,
-  /** From how much ground to a character, m, it is a line one character thick; and to which it shows. */
+  /** From how much ground to a character's height, m, it is a line one character thick. */
   line: 2.7,
-  far: 6.5,
+  /** Up to how much ground to a character's width, m, it shows. */
+  far: 4.8,
 } as const;
 
 /** The dice, 1-255, of the hedge between a block's row `j` and the one before, or 0 without one. */
@@ -52,7 +54,7 @@ bool hedgeAt(Lies lies, ivec2 dice_, vec2 cell, float grain, float speck, out in
   if (seed == 0) return false;
   vec2 at = vec2(lies.p.x, far_ ? lies.p.y - ${float(BLOCK)} : lies.p.y);
   float broad = thick(lies.away, cell), size = max(cell.x, cell.y), out_ = 9.0, own = 0.0;
-  if (abs(at.y) > max(${float(HEDGE.reach)}, 0.5 * broad) || size > ${float(HEDGE.far)}) return false;
+  if (abs(at.y) > max(${float(HEDGE.reach)}, 0.5 * broad) || size > ${float(HEDGE.far * ASCII.tall)}) return false;
   vec2 off = vec2(0.0);
   bool line_ = size > ${float(HEDGE.line)};
   int here = int(floor(at.x / ${float(HEDGE.apart)}));

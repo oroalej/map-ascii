@@ -13,15 +13,15 @@ import type { LngLat, WildCue } from '../../wildlife/scene';
 import { onTrip, tripFlap } from '../commute';
 import type { Farm } from '../farms';
 import { PLANTER } from '../figures/planters';
-import { inFarm, type Spot } from '../land';
+import { along, inFarm, lengthOf, wayRound, type Spot } from '../land';
 import { farmsWith, hailReach, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 
 /** How wide a bed is with its path, m: twin of the ground's (shader.ts). */
 export const BED = 2.6;
 const ROUND = {
-  /** One path: how long it takes, s, the way there first; how fast they go between two stops, m/s. */
+  /** One path: how long it takes with the way there, s, and how fast they go that way, m/s. */
   seconds: 210,
-  comes: 40,
+  goes: 1.1,
   stops: 7,
   /** The share of the time at each stop, before they go on. */
   stays: 0.72,
@@ -35,9 +35,6 @@ const ROUND = {
 const Dice = { bed: 621, end: 622, shirt: 623, hat: 624, drop: 625, side: 626 } as const;
 const SHIRTS = [0xf2a03f, 0x72c8f7, 0xf1efe6, 0xe86a6a, 0x9dbb8e] as const;
 const WATER = [0x9fd8ff, 0x6fb8ee, 0xd4f0ff] as const;
-
-const lengthOf = (path: readonly Spot[]) =>
-  path.reduce((sum, [x, y], i) => sum + (i ? Math.hypot(x - path[i - 1]![0], y - path[i - 1]![1]) : 0), 0); // prettier-ignore
 
 /** Where they are, which way they look, and what they are at `time` s into the farm's work. */
 export function growerAt(farm: Farm, time: number) {
@@ -57,33 +54,19 @@ export function growerAt(farm: Farm, time: number) {
   };
   const [from, to] = pathOf(round);
   const [, last] = pathOf(round - 1);
-  const ahead = (a: Spot, b: Spot): Spot => {
-    const far = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [(b[0] - a[0]) / far, (b[1] - a[1]) / far];
-  };
-  if (into < ROUND.comes) {
-    // Along the end of the beds first, and only then beside them.
-    const corner: Spot = turned ? [from[0], last[1]] : [last[0], from[1]];
-    const path = [last, corner, from];
-    let left = (into / ROUND.comes) * lengthOf(path);
-    const walked = left;
-    for (let i = 1; i < path.length; i++) {
-      const [a, b] = [path[i - 1]!, path[i]!];
-      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (left > long && i < path.length - 1) {
-        left -= long;
-        continue;
-      }
-      const way = long > 0.01 ? ahead(a, b) : ahead(from, to);
-      const gone = Math.min(left, long);
-      return { round, stop: -1, at: [a[0] + way[0] * gone, a[1] + way[1] * gone] as Spot, way, walked, works: false }; // prettier-ignore
-    }
+  // Along the end of the beds first, and only then beside them.
+  const corner: Spot = turned ? [from[0], last[1]] : [last[0], from[1]];
+  const path = wayRound(farm, last, corner, from);
+  const comes = lengthOf(path) / ROUND.goes;
+  if (into < comes) {
+    const walked = into * ROUND.goes;
+    return { round, stop: -1, ...along(path, walked), walked, works: false };
   }
-  const way = ahead(from, to),
-    far = Math.hypot(to[0] - from[0], to[1] - from[1]);
-  const along = ((into - ROUND.comes) / (ROUND.seconds - ROUND.comes)) * ROUND.stops;
-  const stop = Math.floor(along),
-    goes = Math.max(0, (along - stop - ROUND.stays) / (1 - ROUND.stays));
+  const { way } = along([from, to], 0),
+    far = lengthOf([from, to]);
+  const done = ((into - comes) / (ROUND.seconds - comes)) * ROUND.stops;
+  const stop = Math.floor(done),
+    goes = Math.max(0, (done - stop - ROUND.stays) / (1 - ROUND.stays));
   const gone = ((stop + goes) / ROUND.stops) * far;
   return {
     round,

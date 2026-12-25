@@ -31,7 +31,7 @@ import {
   type Plot,
   type Spot,
 } from './land';
-import { FieldLay, OPEN, type Block } from './lay';
+import { BLOCK, FieldLay, OPEN, type Block } from './lay';
 
 /** What a paddy is covered with (shader.ts draws each). */
 export const Look = {
@@ -300,9 +300,13 @@ export function growthOf(shape: FarmShape, calendar: Calendar, lies: Lies): Grow
     chores,
   };
 }
-/** It lies right on a river or a creek, with one of its sides. */
-const besideWater = ({ lay, block: [strip, , j], half, turned }: FarmShape) =>
-  j === 0 && (turned || half === 0) && strip !== OPEN && lay.lines[strip >> 1]!.water;
+/** It lies right on a river or a creek, with one of its sides: not past the end of it, where its strip goes on. */
+function besideWater({ lay, block: [strip, i, j], half, turned }: FarmShape): boolean {
+  if (j || strip === OPEN || !(turned || half === 0)) return false;
+  const { water, length } = lay.lines[strip >> 1]!;
+  const middle = lay.startOf(strip, i) + BLOCK / 2;
+  return water && middle > 0 && middle < length;
+}
 /** What a farm that burns its straw looks like after the harvest: black, and then green again. */
 function blackOf(shape: FarmShape, stage: 'harvested' | 'fallow', progress: number) {
   const { from, to, greens, fallow } = BLACK;

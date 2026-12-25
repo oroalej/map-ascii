@@ -67,6 +67,39 @@ export function hutIn({ at, size, own }: Plot): Spot {
   const aside = [byte, (byte * 7.3) % 1] as const;
   return [0, 1].map((axis) => at[axis]! + size[axis]! * (0.5 + 0.4 * (aside[axis]! - 0.5))) as [number, number]; // prettier-ignore
 }
+/**
+ * A way over a farm by its corners, unless the hut is in it: then along the dike between the two
+ * rows of plots, from its start to its end.
+ */
+export function wayRound({ home }: Pick<FarmShape, 'home'>, ...way: Spot[]): Spot[] {
+  if (!home) return way;
+  const [x, y] = hutIn(home);
+  const steps = Math.ceil(lengthOf(way));
+  for (let step = 0; step <= steps; step++) {
+    const [u, v] = along(way, step).at;
+    if (Math.abs(u - x) > HUT.long / 2 + 1.5 || Math.abs(v - y) > HUT.deep / 2 + 1.5) continue;
+    const dike = home.row ? home.at[1] : home.at[1] + home.size[1];
+    const [from, to] = [way[0]!, way.at(-1)!];
+    return [from, [from[0], dike], [to[0], dike], to];
+  }
+  return way;
+}
+/** Where somebody is so many m along such a way, and which way they go. */
+export function along(way: readonly Spot[], gone: number): { at: Spot; way: Spot } {
+  let left = gone;
+  for (let i = 1; ; i++) {
+    const [[x, y], [u, v]] = [way[i - 1]!, way[i]!];
+    const long = Math.hypot(u - x, v - y);
+    if (left > long && i < way.length - 1) {
+      left -= long;
+      continue;
+    }
+    const share = long ? Math.min(1, left / long) : 1;
+    return { at: [x + (u - x) * share, y + (v - y) * share], way: long ? [(u - x) / long, (v - y) / long] : [0, 0] }; // prettier-ignore
+  }
+}
+export const lengthOf = (way: readonly Spot[]) =>
+  way.reduce((sum, [x, y], i) => sum + (i ? Math.hypot(x - way[i - 1]![0], y - way[i - 1]![1]) : 0), 0); // prettier-ignore
 
 /**
  * Dice for a farm that never fall the same for its neighbors, 0-1: a few farms together have some of

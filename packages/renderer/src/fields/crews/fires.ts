@@ -228,12 +228,14 @@ const airOf = ({ strength }: WindNow) => SMOKE.steady * strength ** SMOKE.bends;
 /** How much older a puff that goes at some speed is after a second, 0-1. */
 const aging = (speed: number) => 1 / SMOKE.life + speed / SMOKE.reach;
 
+/** The plot with the straw: the next one that they burn, while there is one, as the others are black (farms.ts). */
+const strawOn = (farm: Farm) =>
+  farm.order.find((plot) => coverOf(farm, plot) === Look.stubble) ??
+  farm.order[Math.floor(sample(farm.seed, 0, 41) * farm.order.length)]!;
 /** Where a farm has its heaps, in its own coordinates, m: all in one of its plots. */
 function heapsOf(farm: Farm): Spot[] {
-  const { seed, order } = farm;
-  // On the next plot that they burn, while there is one: the others are black (farms.ts).
-  const next = order.find((plot) => coverOf(farm, plot) === Look.stubble);
-  const { at, size } = next ?? order[Math.floor(sample(seed, 0, 41) * order.length)]!;
+  const { seed } = farm;
+  const { at, size } = strawOn(farm);
   const pair = sample(seed, 1, 41) < HEAPS.pairs;
   return (pair ? HEAPS.pair : [HEAPS.alone]).map((along, i) => [
     at[0] + size[0] * between(along, sample(seed, 2 + i, 41)),
@@ -274,8 +276,12 @@ export class Fires implements Crew {
     }
     const burning = scene.minutes >= hours[0] * 60 && scene.minutes < hours[1] * 60;
     const known = new Map<number, Site>();
-    for (const farm of this.cast.pick(scene, farmsWith(scene, 'burn'), HEAPS.farms))
-      known.set(farm.key, this.sites.get(farm.key) ?? this.arrive(farm, scene, burning));
+    for (const farm of this.cast.pick(scene, farmsWith(scene, 'burn'), HEAPS.farms)) {
+      const site = this.sites.get(farm.key);
+      // On another day the plot with their heaps may be black.
+      const stays = site && (site.farm === farm || strawOn(site.farm).own === strawOn(farm).own);
+      known.set(farm.key, stays ? site : this.arrive(farm, scene, burning));
+    }
     this.sites = known;
     if (!known.size) return {};
 

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { EVERGREEN } from '../../life/year';
+import type { VisibleAgent } from '../../life/simulate';
 import type { LiveTouch, Pen } from '../../touch/touches';
 import type { LngLat } from '../../wildlife/scene';
 import { Look } from '../farms';
 import type { Cover } from '../cover';
 import { farmWith, fieldOn, ground } from '../testing';
 import type { FieldScene } from '../scene';
+import { Cattle } from './cattle';
 import { DustWhirls, dustiness, DUSTY } from './whirls';
 
 const farm = farmWith('burn');
@@ -89,6 +91,23 @@ describe('whirls of dust', () => {
     for (let n = 0; n < 5; n++) whirls.update(field((time += 0.5)));
     const left = whirls.update(field(time)).touches!;
     expect(left.map(({ id }) => id)).not.toContain(touches[0]!.id);
+  });
+
+  it('leave the cattle in it without a word', () => {
+    const herded = farmWith('graze');
+    const { added = [] } = new Cattle().update(fieldOn(herded));
+    const moods = (agents: VisibleAgent[]) => {
+      const whirls = new DustWhirls();
+      let asked = 0;
+      for (let time = 0; time < 1500; time += 0.5) {
+        const { changed } = whirls.update({ ...field(time, { agents }), bounds: fieldOn(herded).bounds }); // prettier-ignore
+        asked += changed?.size ?? 0;
+      }
+      return asked;
+    };
+    expect(moods([...added])).toBe(0);
+    // Whoever stands there on two legs does.
+    expect(moods(added.map(({ vehicle: _, ...one }) => one))).toBeGreaterThan(0);
   });
 
   it('are drawn a character at a time, and less and less of them at the end', () => {

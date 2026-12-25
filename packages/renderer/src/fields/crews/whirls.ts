@@ -10,7 +10,7 @@ import { sample } from '../../life/exhaust';
 import { easeOut } from '../../touch/ink';
 import type { LiveTouch, Pen } from '../../touch/touches';
 import { inside } from '../../wildlife/plane';
-import { Onlookers } from '../../wildlife/onlookers';
+import { onFoot, Onlookers } from '../../wildlife/onlookers';
 import type { LngLat, WildCue } from '../../wildlife/scene';
 import { Look } from '../farms';
 import type { Spot } from '../land';
@@ -119,7 +119,7 @@ export class DustWhirls implements Crew {
       const age = clock - whirl.born;
       const at = strayed(whirl, age);
       const hit = !!click && Math.hypot(at[0] - click[0], at[1] - click[1]) < reach + 2 * wide;
-      if (hit) {
+      if (hit && whirl.ends - clock > DUSTY.falls) {
         // It bursts under the visitor's hand.
         whirl.falls = 0.5 * DUSTY.falls;
         whirl.ends = Math.min(whirl.ends, clock + whirl.falls);
@@ -129,7 +129,12 @@ export class DustWhirls implements Crew {
       const beat = Math.floor(age / DUSTY.heard);
       if (hit || beat !== whirl.beat) {
         cues.push({ kind: 'dustwhirl', id, lng, lat, ...(hit && { asked: true }) });
-        if (beat) this.others.ask(scene, [lng, lat], { reach: 24, chance: 0.8 });
+        if (beat)
+          this.others.ask(scene, [lng, lat], {
+            reach: 24,
+            chance: 0.8,
+            who: (one) => onFoot(one) && !one.vehicle,
+          });
       }
       whirl.beat = beat;
       const { falls = DUSTY.falls } = whirl;

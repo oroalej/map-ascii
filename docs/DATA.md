@@ -263,7 +263,7 @@ City {                           // cities/<slug>/city.json
     // The four below are optional, and each needs `rice` too (SPEC.md §4 "Vegetable beds" and on).
     gardens?: { share: number; source: string; notes?: string }; // of the farms right beside water; needs `lay`
     pastures?: { areas: { share: number; bounds?: [west, south, east, north] }[]; source: string; notes?: string };
-    hedges?: { share: number; tree: string; source: string; notes?: string }; // of the edges; `tree` is a name in `trees.kinds`
+    hedges?: { share: number; tree: string; source: string; notes?: string }; // of the edges between blocks along the line they lie by; `tree` is a name in `trees.kinds`
     whirls?: { source: string; notes?: string }; // dust whirls on dry, still afternoons
     others?: { // what some farms grow instead of rice: the share of them in the first area they are in
       plant: 'corn' | 'sugarcane';

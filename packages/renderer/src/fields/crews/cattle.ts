@@ -12,13 +12,15 @@ import { inside } from '../../wildlife/plane';
 import { cornerOf, shiftOf, WORK, type Farm } from '../farms';
 import { CATTLE, Cow } from '../figures/cattle';
 import { laneAt } from '../fronts';
-import { inFarm, type Plot, type Spot } from '../land';
+import { along, inFarm, lengthOf, wayRound, type Plot, type Spot } from '../land';
 import { farmsWith, hailReach, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 
 const HERD = {
   /** How many there are at the least and the most, and how much of the plot's side stays free, m. */
   cows: [4, 6],
   edge: 3,
+  /** So far they stay from either end of it, where a hedge may stand, m. */
+  ends: 2.6,
   /** How far behind the longest grass they stand, m, and how much further some. */
   back: 1.1,
   strays: 1.6,
@@ -48,20 +50,21 @@ const { lane: LANE, walk: WALK } = WORK.graze;
 /** Where the cow at `row` 0-1 of the herd is when a plot is `done` 0-1, and which way it heads. */
 function placeIn(farm: Farm, plot: Plot, done: number, row: number, id: number) {
   const corner = cornerOf('graze', plot);
-  const { way, along } = laneAt(plot.size, LANE, corner, done);
+  const { way, along: worked } = laneAt(plot.size, LANE, corner, done);
   // A step, and then it stays there for a while; no two at the same time.
   const phase = sample(id, 0, Dice.at);
-  const at = along / HERD.step + phase,
+  const at = worked / HERD.step + phase,
     steps = Math.floor(at);
   const seconds = (WORK.graze.seconds - WALK) * (HERD.step / plot.size[0]);
   const into = Math.min(1, ((at - steps) * seconds * HERD.goes) / HERD.step);
   const gone = Math.max(0, (steps - 1 + into - phase + 1) * HERD.step - HERD.back - HERD.strays * sample(id, 1, Dice.place)); // prettier-ignore
+  const deep = Math.min(plot.size[0] - HERD.ends, Math.max(HERD.ends, gone));
   const from = way > 0 ? plot.at[0] : plot.at[0] + plot.size[0];
   const across = HERD.edge + row * (plot.size[1] - 2 * HERD.edge);
   return {
-    at: [from + way * gone, plot.at[1] + across + (sample(id, 2, Dice.place) - 0.5) * 1.4] as Spot,
+    at: [from + way * deep, plot.at[1] + across + (sample(id, 2, Dice.place) - 0.5) * 1.4] as Spot,
     way,
-    moves: into < 1 && done > 0 && done < 1,
+    moves: into < 1 && deep === gone && done > 0 && done < 1,
   };
 }
 
@@ -75,14 +78,10 @@ export function cowAt(farm: Farm, i: number, n: number, time: number) {
   if (since >= WALK) return { id, ...here, way: [here.way, 0] as Spot };
   // Over from the last plot, along the row they are in.
   const was = placeIn(farm, order[(turn + order.length - 1) % order.length]!, 1, row, id);
-  const share = since / WALK;
-  const [dx, dy] = [here.at[0] - was.at[0], here.at[1] - was.at[1]];
-  return {
-    id,
-    at: [was.at[0] + dx * share, was.at[1] + dy * share] as Spot,
-    way: (Math.hypot(dx, dy) > 1 ? [dx, dy] : [here.way, 0]) as Spot,
-    moves: true,
-  };
+  const path = wayRound(farm, was.at, here.at);
+  const far = lengthOf(path);
+  const { at, way } = along(path, (far * since) / WALK);
+  return { id, at, way: far > 1 ? way : ([here.way, 0] as Spot), moves: true };
 }
 export const herdOf = ({ seed }: Farm, crowd = 1) => {
   const [least, most] = HERD.cows;

@@ -34,7 +34,7 @@ import {
   middleOf,
 } from './farms';
 import { Front } from './fronts';
-import { FieldLay, OPEN } from './lay';
+import { BLOCK, FieldLay, OPEN } from './lay';
 import { farmShape, Ground, inFarm, LAND, type FarmShape, type Spot } from './land';
 import { ANCHOR, bent, BENDS, CROPS, farmsOn, farmWith } from './testing';
 
@@ -687,7 +687,10 @@ describe('what a year adds', () => {
       return [0, 1].map((j) => farms.filter((row) => growthOf(row[j]!, calendar(150), () => true).plant === 'vegetables').length); // prettier-ignore
     });
     // Along the water, one block farther in, and along the other line, a road.
-    expect(shares).toEqual([[30, 0], [0, 0]]); // prettier-ignore
+    expect(shares[1]).toEqual([0, 0]);
+    expect(shares[0]![1]).toBe(0);
+    // It is 1,920 m long, and past its end there is nothing but a strip that goes on.
+    expect(Math.abs(shares[0]![0]! - 1920 / BLOCK)).toBeLessThanOrEqual(1);
   });
 
   it('has the grass grow back the longer it was left alone', () => {

@@ -300,7 +300,7 @@ export class Fields {
         this.fastest = Math.max(this.fastest, fastest);
         if (agents === scene.agents && (changed?.size || added?.length)) agents = [...agents];
         changed?.forEach((agent, i) => (agents[i] = agent));
-        if (added?.length) agents.push(...(this.grows.hedges ? added.filter((one) => !this.hides(one)) : added)); // prettier-ignore
+        if (added?.length) agents.push(...(this.grows.hedges ? added.filter((one) => !this.hides(one, scene.wide)) : added)); // prettier-ignore
         if (more.touches) touches.push(...more.touches);
         if (more.cues) cues.push(...more.cues);
         if (more.puffs) puffs.push(...more.puffs);
@@ -360,8 +360,8 @@ export class Fields {
   }
 
   /** Whether whoever is on their feet there is under the crowns of a hedge. */
-  private hides({ kind, lng, lat }: VisibleAgent): boolean {
-    if (kind === 'bird') return false;
+  private hides({ kind, lng, lat }: VisibleAgent, wide: number): boolean {
+    if (kind === 'bird' || wide > HEDGE.far) return false;
     const { lay } = this.ground;
     const found = lay.find(...this.ground.meters([lng, lat]));
     if (!found) return false;
@@ -376,7 +376,7 @@ export class Fields {
     const corners = cornersOf(view.bounds).map((at) => ground.meters(at));
     const seen = new Set<Seen>(this.seen);
     for (const block of this.blocks(view.bounds)) {
-      if (wide < HEDGE.far && !seen.has('hedges') && this.hedged(block, view.bounds))
+      if (wide <= HEDGE.far && !seen.has('hedges') && this.hedged(block, view.bounds))
         seen.add('hedges');
       for (const half of [0, 1] as const) {
         const farm = this.farms.at(block, half);
@@ -407,7 +407,11 @@ export class Fields {
     return this.hedges(block).some((dice, far) => {
       if (!dice) return false;
       for (let along = 4; along < BLOCK; along += 8) {
-        const { x, y } = lay.place(strip, lay.startOf(strip, i) + along, (j + far) * BLOCK);
+        const away = (j + far) * BLOCK;
+        const { x, y } = lay.place(strip, lay.startOf(strip, i) + along, away);
+        // Not where another line's fields have already begun.
+        const found = lay.find(x, y);
+        if (found?.strip !== strip || Math.abs(found.v - away) > 1) continue;
         const [lng, lat] = this.ground.lngLat([x, y]);
         if (lng > west && lng < east && lat > south && lat < north && this.cover.at([lng, lat]))
           return true;

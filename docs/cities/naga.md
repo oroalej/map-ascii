@@ -113,8 +113,8 @@ Fields through the year (2026-12-25): what else there is on the farmland beside 
 | Balatas | burnt plots that turn green | `/naga?lat=13.62932&lng=123.20711&z=18.6&cropDate=02-14` |
 | Balatas | hedges in flower | `/naga?lat=13.62900&lng=123.20700&z=18&cropDate=03-01` |
 | Balatas | dust whirls, around noon with a calm wind | `/naga?lat=13.63045&lng=123.20745&z=18.4&cropDate=04-25` |
-| Along a creek | beds of vegetables | `/naga?lat=13.62639&lng=123.21707&z=18.6` |
-| In the north | cattle on a pasture | `/naga?lat=13.64609&lng=123.21977&z=19.6` |
+| Concepcion Pequeña | beds of vegetables along a creek; before 10:00 a farmer waters them | `/naga?lat=13.61776&lng=123.21018&z=19.4` |
+| San Felipe | cattle on a pasture | `/naga?lat=13.64625&lng=123.21965&z=19.6` |
 
 Clouds on Mount Isarog (2026-12-24): the owner asked for clouds that gather on the slopes in the afternoon and thin out in the morning. `climate.mountain` has them.
 

@@ -43,6 +43,19 @@ describe('a herd', () => {
     }
   });
 
+  it('is never at the very end of a plot, where a hedge would hide all of it', () => {
+    for (let time = 0; time < 12000; time += 31) {
+      const { turn, since } = shiftOf(farm, 'graze', time);
+      if (since < WORK.graze.walk) continue;
+      const { at, size } = farm.order[turn]!;
+      for (let i = 0; i < herd; i++) {
+        const [x] = cowAt(farm, i, herd, time).at;
+        expect(x - at[0]).toBeGreaterThan(2.5);
+        expect(at[0] + size[0] - x).toBeGreaterThan(2.5);
+      }
+    }
+  });
+
   it('is smaller where the crowd is, and shows only from close up', () => {
     expect(herdOf(farm, 0.1)).toBe(2);
     expect(new Cattle().update(fieldOn(farm)).added).toHaveLength(herd);

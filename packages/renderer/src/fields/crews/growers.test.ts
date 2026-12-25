@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Farm } from '../farms';
-import { farmWith, fieldOn } from '../testing';
+import { HUT, hutIn, type Spot } from '../land';
+import { OPEN } from '../lay';
+import { farmsOn, farmWith, fieldOn } from '../testing';
+import { cowAt } from './cattle';
 import { BED, growerAt, Growers } from './growers';
 
 /** On any other farm they do the same: only the beds are the ground's. */
@@ -15,7 +18,7 @@ describe('the round of a farmer', () => {
       let last = growerAt(farm, 0).at;
       for (let time = 0.25; time < 4000; time += 0.25) {
         const { at } = growerAt(farm, time);
-        expect(Math.hypot(at[0] - last[0], at[1] - last[1])).toBeLessThan(0.75);
+        expect(Math.hypot(at[0] - last[0], at[1] - last[1])).toBeLessThan(0.4);
         last = at;
       }
     }
@@ -39,6 +42,24 @@ describe('the round of a farmer', () => {
       expect(stops).toBeGreaterThan(300);
     }
   });
+});
+
+it('goes round the hut of its farm, as the cattle do', () => {
+  const farms = farmsOn();
+  let huts = 0;
+  for (let i = 0; i < 60 && huts < 12; i++)
+    for (const half of [0, 1] as const) {
+      const farm = farms.at([OPEN, i, 11], half);
+      if (!farm.home || farm.order.length < 3) continue;
+      huts++;
+      const [x, y] = hutIn(farm.home);
+      const on = ([u, v]: Spot) => Math.abs(u - x) < HUT.long / 2 && Math.abs(v - y) < HUT.deep / 2;
+      for (let time = 0; time < 9000; time += 2) {
+        expect(on(growerAt(farm, time).at)).toBe(false);
+        for (const cow of [0, 3]) expect(on(cowAt(farm, cow, 4, time).at)).toBe(false);
+      }
+    }
+  expect(huts).toBeGreaterThan(5);
 });
 
 describe('what they do', () => {
