@@ -201,8 +201,15 @@ void main() {
     color = (eaves ? vec3(0.62, 0.46, 0.26) : vec3(0.86, 0.68, 0.42) * mix(0.55, 0.85, share)) * (0.86 + 0.14 * speck);
   } else if (kind == ${HEDGE_KIND}) {
     bool rods = share < ${float(STEMS.hedge)};
-    glyph = rods ? (own < 0.45 ? stem : ':') : grain < 0.4 ? '%' : grain < 0.75 ? '&' : '"';
-    color = rods ? vec3(0.42, 0.34, 0.26) : vec3(0.3, 0.62, 0.27) * mix(0.5, 1.0, share) * (0.78 + 0.22 * speck);
+    if (!rods) {
+      // The leaves or flowers that it has from above, in that light already.
+      o_pick = texelFetch(u_flat, foot, 0);
+      if (!u_focus) o_pick.rgb *= mix(0.55, 1.0, share) * (0.8 + 0.2 * speck);
+      if (grain < 0.6) o_pick.a = float((grain < 0.25 ? '%' : grain < 0.45 ? '&' : '*') + 128) / 255.0;
+      return;
+    }
+    glyph = own < 0.45 ? stem : ':';
+    color = vec3(0.42, 0.34, 0.26);
   } else {
     // Cassava, abaca, and the trunk of a palm.
     bool palm = kind == ${Look.coconut}, bush = kind == ${Look.cassava} && share > 0.45;
