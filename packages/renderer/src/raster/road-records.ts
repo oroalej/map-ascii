@@ -62,6 +62,8 @@ export type RoadMesh = {
   rails: number;
   /** Which street each of the others is of (pavement.ts `paveKey`), or 0. */
   keys?: Uint32Array;
+  /** Its bridges, each as long as a record (raster/deck-records.ts). */
+  bridges?: Float32Array;
   /** Ground meters in a tile unit. */
   unitMeters: number;
 };

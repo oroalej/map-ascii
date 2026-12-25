@@ -9,6 +9,7 @@ import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
 import { drawMoving as drawMovers, layMoving, linkAgents } from './drawings/agents';
 import { drawBlackout } from './drawings/blackout';
+import { linkBridges } from './drawings/bridges';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawDrifts } from './drawings/drifts';
 import { drawFirelight } from './drawings/firelight';
@@ -177,6 +178,7 @@ const NEAR = [
   linkShade,
   linkWalls,
   linkMarks,
+  linkBridges,
   linkBeds,
 ];
 const STREETS = [roadProgram, linkGround];

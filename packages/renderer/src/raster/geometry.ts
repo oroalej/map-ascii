@@ -103,6 +103,8 @@ import {
 } from '../life/config';
 import { habitatOf } from '../life/birds';
 import { ROAD_RIBBON_ZOOM, RoadRank, RoadShape, type RoadMesh } from './road-records';
+import { deckGround, findDecks, packDecks, type Creek, type Crossing } from './bridges';
+import { DECK, DeckKind } from './deck-records';
 import { RoadBuilder, roadRank } from './roads';
 import { lotAisles } from './lot-aisles';
 import { markMallLots } from './lot-malls';
@@ -1070,7 +1072,12 @@ export function buildTileGeometry(
     lines: new Builder(),
     points: new Builder(),
     roads: new RoadBuilder(),
+    crossings: [] as Crossing[],
   });
+  /** What a tile's ways may cross on a bridge, and what the cells of its decks carry: flags and id. */
+  const waters: (readonly (readonly TilePoint[])[])[] = [];
+  const creeks: Creek[] = [];
+  const deckCells: [number, number][] = [];
   /** What each street's cells carry: class, flags and feature id. */
   const roadCells: [number, number, number][] = [];
   /** The dirt ones, and of these the farm tracks, which are streets only in how they are drawn. */
@@ -1189,7 +1196,7 @@ export function buildTileGeometry(
       if (cls === 0) continue;
       const isRegion = feature.properties.region === true;
       if (className === 'trees' || className === 'shrubs') woods = true;
-      const { fills, lines, points, roads } = isRegion ? regional : main;
+      const { fills, lines, points, roads, crossings } = isRegion ? regional : main;
       const featureId = String(feature.properties.id ?? `${name}/${f}`);
       const vendorRestricted =
         feature.properties.vendor_restricted === true || vendorAccessRestricted(feature.properties);
@@ -1634,8 +1641,17 @@ export function buildTileGeometry(
           }
         }
         if (className === 'rail' && ribbons) for (const line of rings) roads.rail(line);
+        if (className === 'water_stream' || className === 'water_river')
+          for (const points of rings) creeks.push({ points, width });
         const road = streets?.get(feature);
         const carriageway = !!road && width > 0;
+        const kind = carriageway ? DeckKind.road : className === 'path' ? DeckKind.foot : className === 'rail' ? DeckKind.rail : undefined; // prettier-ignore
+        if (ribbons && kind !== undefined) {
+          const half = width / 2 || (kind === DeckKind.rail ? DECK.rail : DECK.foot);
+          const tag = deckCells.push([flags | Flags.corridor, id]) - 1;
+          for (const points of road?.rounded ?? rings)
+            crossings.push({ points, half: kind === DeckKind.rail ? DECK.rail : half, kind, tag });
+        }
         const dirt = unpaved?.has(featureId) === true;
         if (carriageway && ribbons)
           for (const path of road.paths)
@@ -1843,6 +1859,7 @@ export function buildTileGeometry(
           return { polygon, points, triangles, pieces };
         });
         // One corrupt/degenerate fragment falls back for the entire feature, before emitting buffers.
+        if (SHORES.has(className)) waters.push(...polygons.map(({ polygon }) => polygon));
         const usePlan = !!plan && polygons.every((p) => p.pieces !== undefined);
         // Whatever the map doesn't say of a roof goes by where it stands.
         const looked = quarters !== false && !past && !landmark && !!tile && !!unitMeters && isRoofBuilding(className) && height > 0; // prettier-ignore
@@ -2218,7 +2235,17 @@ export function buildTileGeometry(
       const { records } = farm.finish(unitMeters!, EXTENT);
       mesh.records = Float32Array.from([...records, ...mesh.records]);
     }
-    if (mesh.records.length === 0) continue;
+    const decks = findDecks(g.crossings, waters, creeks, unitMeters!);
+    const bridges = packDecks(decks, unitMeters!, EXTENT, { x: tile!.x * EXTENT, y: tile!.y * EXTENT });
+    if (bridges) mesh.bridges = bridges;
+    for (const deck of strips ? decks : []) {
+      const [flags, id] = deckCells[deck.tag]!;
+      const cls = classId(deck.kind === DeckKind.rail ? 'rail' : 'path');
+      deckGround(deck, unitMeters!, (polygon) =>
+        addFan(g.fills, polygon, (p) => g.fills.vertex(p.x, p.y, cls, 0, flags, id)),
+      );
+    }
+    if (mesh.records.length === 0 && !bridges) continue;
     roadsOf.set(g, mesh);
     // The cells' streets, in the same shape.
     for (const roads of strips ? [farm, g.roads] : [])
@@ -2317,6 +2344,7 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
       out.push(
         roads.records.buffer as ArrayBuffer,
         ...(roads.keys ? [roads.keys.buffer as ArrayBuffer] : []),
+        ...(roads.bridges ? [roads.bridges.buffer as ArrayBuffer] : []),
       );
   if (geometry.trees) out.push(geometry.trees.buffer as ArrayBuffer);
   if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);

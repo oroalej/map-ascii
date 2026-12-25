@@ -1124,6 +1124,8 @@ void draw(vec2 mid) {
     mark(fract(x * max(abs(dir.x) / u_box.x, abs(dir.y) / u_box.y) / 5.0) < 0.2 ? '+' : line, clear(vec3(0.66, 0.55, 0.4)));
   else if (shape == ${Mark.path}) mark(steep ? ':' : '.', quiet(vec3(0.72, 0.62, 0.48), 4.0));
   else if (shape == ${Mark.stream}) {
+    // Any street goes over it.
+    if (d > 0.0) discard;
     // A river that is only a line on the map runs between its gravel when it is low, and under the
     // streets that cross it. Where it stands at its banks it is water like any other, with no mark.
     bool river = v_stamp.x == ${RiverPart.brook};

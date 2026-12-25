@@ -47,6 +47,7 @@ import { rippleUniforms } from '../passes';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
+import { drawBridges } from './bridges';
 import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { quarterUniforms } from './quarters';
@@ -327,6 +328,8 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
   return (from: number, tile: TileId, { vao, count }: Records) => {
     if (!count) return;
     const u_place = roadPlace(placement.tileMatrix(tile), targets, view, grid);
+    // What else is drawn between two of these has a program of its own.
+    gl.useProgram(program.program);
     setChangedUniforms(program, { u_from: from, u_place }, programs.fullUniforms);
     gl.bindVertexArray(vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
@@ -340,11 +343,12 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   const ground = linkGround(gl, programs);
   if (!ground) return;
   castShelter(gl, programs, targets, frame);
+  const place = placeUniforms(programs.roads, targets, frame);
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,
     {
-      ...placeUniforms(programs.roads, targets, frame),
+      ...place,
       ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
       u_decked: !!frame.decked,
@@ -369,12 +373,14 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
   const draw = marks(gl, programs, targets, frame);
-  if (!draw) return;
   const meshes = [
     ...layers.region.map(({ tile, mesh }) => ({ tile, mesh: mesh.region })),
     ...layers.tiles,
   ];
-  for (const { tile, mesh } of meshes) draw(From.lines, tile, instances(gl, mesh.lines, 2));
+  // Creeks and footpaths are lines of the ground's own, and go under the bridges.
+  if (draw) for (const { tile, mesh } of meshes) draw(From.lines, tile, instances(gl, mesh.lines, 2));
+  drawBridges(gl, programs, targets, frame, place);
+  if (!draw) return;
   for (const { tile, mesh } of meshes) if (mesh.roads) draw(From.records, tile, mesh.roads);
   for (const { tile, mesh } of meshes)
     if (mesh.roads?.rails) draw(From.records, tile, mesh.roads.rails);
