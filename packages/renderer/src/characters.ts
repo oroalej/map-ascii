@@ -82,7 +82,18 @@ export const WORKS = {
   mixer: 0xe8662c,
   building: 0xb4bcc8,
   crane: 0xffc62e,
+  rubble: 0xb4ab98,
+  bed: 0x9c917c,
+  mesh: 0x9c917c,
+  slab: 0xf4efe0,
+  barrier: 0xff4a3c,
+  floodlight: 0x8f98a6,
 } as const;
+/** Concrete that has just been poured, dark and wet, and the joints between its slabs. */
+export const WET_SLAB = 0x6d7a86;
+export const JOINT = 0x5c5650;
+/** The lamp on a cone, which burns all night. */
+export const CONE_LAMP = 0xffa62e;
 /** What a traffic enforcer wears (drawings/enforcers.ts), and the legend shows of them. */
 export const ENFORCER = {
   vest: 0xc8f04a,

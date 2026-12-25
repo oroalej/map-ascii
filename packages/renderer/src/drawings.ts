@@ -34,6 +34,7 @@ import {
   looksOf,
 } from './drawings/roofs';
 import { drawRoofLeaves } from './drawings/roof-leaves';
+import { drawRoofThings } from './drawings/roof-things';
 import { linkShade } from './drawings/shade';
 import { drawSheen } from './drawings/sheen';
 import { drawSplashLine } from './drawings/splash-line';
@@ -100,16 +101,18 @@ const GROUND: readonly Drawing[] = [
   drawFog,
   drawRoofs,
   drawRoofLeaves,
+  drawRoofThings,
   drawFarStreets,
   (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,
   grounded(drawLeafShadows),
   drawFurniture,
+  (gl, programs, targets, frame) => frame.shown && frame.billboards?.(gl, programs, targets, frame),
   grounded(drawDrips),
   drawLeaves,
 ];
 
-/** The frame of a map whose buildings lean, once all that takes has linked. */
+/** The frame of a map whose buildings lean, once all that takes has linked. What stands on the roofs comes after it. */
 const tilted = (...[gl, programs, targets, frame]: Parameters<Drawing>): DrawingFrame => {
   const ready =
     frame.tilt &&

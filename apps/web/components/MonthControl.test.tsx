@@ -21,11 +21,11 @@ const climate: ClimateConfig = {
   rivers: { level: [0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 1], source: 'Synthetic' },
 };
 const hours = { from: 7, to: 17 };
-const works: Required<RuntimeStreetWorks> = {
+const works = {
   collection: { hours },
   repairs: { hours, share: 0.4 },
   construction: { hours, share: 0.25 },
-};
+} satisfies RuntimeStreetWorks;
 const { collection, repairs, construction } = works;
 const PRESENT = useAtlasStore.getState().year;
 let container: HTMLDivElement, root: Root;

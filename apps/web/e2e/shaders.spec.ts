@@ -8,6 +8,8 @@ const MAIN = 'void main()';
 /** What the shaders that are written for a number of drawings are written for here. */
 const WRITTEN_FOR: Record<string, unknown[]> = {
   markVertex: [40],
+  roofSitesFragment: [KITS, { kinds: 11, aerial: 6, dish: 11 }],
+  roofThingsVertex: [{ kinds: 11, aerial: 6, dish: 11, parts: 9, washing: 0 }],
   roofFragment: [KITS, 40],
   wallVertex: [40],
 };

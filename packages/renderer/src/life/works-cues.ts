@@ -1,7 +1,7 @@
 /**
  * What people at the street works say and show (SPEC.md §4 "Speech", "Emoji"): those who bring their
- * garbage out and those who load it, a road crew and its flaggers, whoever builds, and whoever waves
- * at a train. A crew has one bubble at a time and is quiet between two of them. Most crews are only
+ * garbage out and those who load it, a road crew and its flaggers, whoever builds, the police at a
+ * checkpoint, and whoever waves at a train. A crew has one bubble at a time and is quiet between two of them. Most crews are only
  * drawn (life/street-works.ts), so nobody else speaks for them, nor answers when they are clicked.
  */
 import {
@@ -40,6 +40,8 @@ export const WORKS_CUES = {
   /** People at the same kind of work who are so near to each other are one crew, m; and all of those
    * round the garbage truck, of which there is one to a view. */
   crew: 45,
+  /** Concrete is wet until it is so dry, 0-1, and minded by whoever is so near to its middle, m. */
+  wet: { dry: 0.3, near: 16 },
   /** The truck has come for whoever is so near to it, m. */
   truck: 60,
   /** They are tired in the last of their working hours, h. */
@@ -51,8 +53,11 @@ export const WORKS_CUES = {
   forgets: 30,
 } as const;
 
-/** `crash`: whoever is at an accident, who has their own story (life/crash.ts) beside the police's sign. */
-type Crew = 'round' | 'repair' | 'site' | 'train' | 'crash';
+/**
+ * `crash`: whoever is at an accident, who has their own story (life/crash.ts) beside the police's sign.
+ * `police`: the officers of a checkpoint.
+ */
+type Crew = 'round' | 'repair' | 'site' | 'train' | 'crash' | 'police';
 type At = {
   /** How often it is put in words, if the city has any for it, and the faces for it otherwise. */
   says: number;
@@ -71,12 +76,19 @@ const AT: Record<WorksMoment, At> = {
   'flag-go': { says: 0.6, moods: ['thumbs'], while: true },
   'nearly-done': { says: 0.4, moods: ['happy', 'relaxed'], lasting: true },
   pouring: { says: 0.4, moods: [], lasting: true },
+  'wet-cement': { says: 0.5, moods: [], lasting: true },
+  checkpoint: { says: 0.7, moods: ['wave', 'thumbs'], while: true, again: 20 },
   'train-coming': { says: 1, moods: ['happy', 'playful'], while: true, again: 40 },
   'train-passing': { says: 0.4, moods: ['wave', 'wave', 'happy'], while: true },
 };
 
 /** Whose working hours each crew keeps. */
 const SHIFTS = { round: 'collection', repair: 'repairs', site: 'construction' } as const;
+
+/** What somebody only drawn does for the traffic, which is a moment of its own. */
+type Sign = Extract<WorksMoment, 'flag-stop' | 'flag-go' | 'checkpoint'>;
+const signOf = ({ work, torch, wand }: VisibleAgent): Sign | undefined =>
+  work === 'stop' || work === 'go' ? `flag-${work}` : torch && wand ? 'checkpoint' : undefined;
 
 /** Someone at the works as they are right now. */
 type Person = {
@@ -149,11 +161,11 @@ export function worksLines(choices: readonly DialogueChoice[] = []) {
 export class WorksCues {
   readonly lines: ReadonlyMap<DialogueWork, readonly DialogueChoice[]>;
   private groups: Group[] = [];
-  /** Those who are only drawn, by their `drawSeed`: which sign they held when they were last seen,
-   * and when it had turned. */
+  /** Those who are only drawn, by their `drawSeed`: which sign they held when they were last seen, or
+   * that they had a look at a driver, and when that had begun. */
   private readonly drawn = new Map<
     number,
-    { owner: object; seen: number; sign?: 'stop' | 'go' | undefined; turned: number }
+    { owner: object; seen: number; sign?: Sign | undefined; turned: number }
   >();
   /** Those of them who are in view, and what they answer when they are clicked. */
   private readonly shown = new Set<object>();
@@ -210,15 +222,18 @@ export class WorksCues {
   ): Generator<Person> {
     const added = agents.slice(from);
     const rolls = added.filter(({ vehicle, parked }) => vehicle === 'roller' && !parked);
+    const { wet } = WORKS_CUES;
+    const slabs = added.filter(({ works: { kind, amount = 1 } = {} }) => kind === 'slab' && amount < wet.dry); // prettier-ignore
     for (const agent of added) {
       const { people, drawSeed, work, builds } = agent;
       if (!people || drawSeed === undefined) continue;
       const known = this.drawn.get(drawSeed) ?? { owner: {}, seen: clock, turned: -Infinity };
       this.drawn.set(drawSeed, known);
       const { owner, sign: held, seen } = known;
-      const sign = work === 'stop' || work === 'go' ? work : undefined;
+      const sign = signOf(agent),
+        checks = sign === 'checkpoint';
       // It is no news if it turned while nobody was looking.
-      if (sign !== held) known.turned = held && clock - seen < 1 ? clock : -Infinity;
+      if (sign !== held) known.turned = (held || checks) && clock - seen < 1 ? clock : -Infinity;
       Object.assign(known, { sign, seen: clock });
       this.shown.add(owner);
       sources?.present(owner, agent);
@@ -228,12 +243,13 @@ export class WorksCues {
         crashed = accident?.has(agent);
       if (sign)
         yield {
-          ...{ ...person, crew: crashed ? 'crash' : 'repair', moment: `flag-${sign}` },
+          ...{ ...person, crew: crashed ? 'crash' : checks ? 'police' : 'repair', moment: sign },
           news:
             clock - known.turned < WORKS_CUES.turned &&
             sample(own, Math.round(known.turned * 10), 2) < WORKS_CUES.flags,
         };
       else if (crashed) yield { ...person, crew: 'crash' };
+      else if (people[0]?.kind === 'officer') yield { ...person, crew: 'police', busy: !!work };
       else {
         const busy = !!work && work !== 'lean';
         if (builds)
@@ -241,7 +257,9 @@ export class WorksCues {
         else {
           // It also runs as it comes in, before anyone has begun.
           const rolled = work && rolls.some((roller) => near(roller, agent, WORKS_CUES.crew));
-          yield { ...person, crew: 'repair', busy, ...(rolled && { moment: 'nearly-done' }) };
+          const pours = work && slabs.some((slab) => near(slab, agent, wet.near));
+          const moment = rolled ? 'nearly-done' : pours && (work === 'rake' ? 'pouring' : 'wet-cement'); // prettier-ignore
+          yield { ...person, crew: 'repair', busy, ...(moment && { moment }) };
         }
       }
     }
@@ -359,7 +377,10 @@ export class WorksCues {
     if (busy) all.push({ mood: 'working', weight: 2 });
     // Not those who only bring their bag.
     const ends =
-      crew !== 'train' && crew !== 'crash' && agent.people?.[0]?.kind === 'crew'
+      crew !== 'train' &&
+      crew !== 'crash' &&
+      crew !== 'police' &&
+      agent.people?.[0]?.kind === 'crew'
         ? this.hours?.[SHIFTS[crew]]?.hours.to
         : undefined;
     const left = (ends ?? 0) - (env.minutes ?? Infinity) / 60;

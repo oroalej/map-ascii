@@ -52,7 +52,17 @@ export class TiltRead {
       this.drawn = this.copy = undefined;
       return;
     }
-    const key = [...slots, ...base, ...offset, zoom, dpr, tilt.each, cells, low].join();
+    const key = [
+      ...slots,
+      ...base,
+      ...offset,
+      zoom,
+      dpr,
+      tilt.each,
+      cells,
+      low,
+      shownOf(programs)?.told,
+    ].join();
     this.stale ||= this.drawn?.key !== key;
     this.rests = this.drawn?.zoom === zoom;
     this.drawn = { box, slots, base, offset, zoom, dpr, key, tilt, low };

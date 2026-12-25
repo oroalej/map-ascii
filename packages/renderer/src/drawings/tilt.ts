@@ -16,6 +16,8 @@ export type ShownTarget = {
   framebuffer: WebGLFramebuffer;
   size: string;
   marks?: WebGLRenderbuffer;
+  /** How many other things have told where they are seen, for whoever reads it to notice new ones. */
+  told?: number;
 };
 const held = new WeakMap<Programs, ShownTarget>();
 
@@ -61,6 +63,7 @@ export function findShown(
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     held.set(programs, (target = { texture, framebuffer, size }));
   }
+  target.told = 0;
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
   if (target.marks !== frame.marks) {
     // What else stands tells of itself where the picks have it on top (upright.ts).

@@ -6,6 +6,7 @@ import { cellStep, stepCell } from '../density';
 import { FIREWORKS } from '../fireworks-layout';
 import { isFocused } from '../focus';
 import type { BootStage } from '../gpu-context';
+import { lateLife } from '../late-loader';
 import { cursorWindOf } from '../life/cursor-effects';
 import { moonShown } from '../life/moon';
 import { ramp } from '../life/sky';
@@ -44,7 +45,6 @@ import {
   syncView,
 } from './cells';
 import { lampsDay, sharedTime, vigilNow } from './day';
-import { drawLife } from './draw-life';
 import { stepFestive } from './events';
 import { drawLights, lampShow, tellHomes } from './lights';
 import { currentOutage, signalShifts, stepPower } from './mains';
@@ -56,6 +56,7 @@ import { cursorRipplesEnabled, lifePointer, pointLife, selectedIndex } from './p
 import { lookInView, readClasses } from './reads';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { drawStill } from './still';
+import { stepBillboards } from './billboards';
 import { stepScreens } from './screens';
 import { flooding, stormsHere } from './storm';
 import { gatherPalay, shownFixtures } from './street';
@@ -131,6 +132,7 @@ const drawnNow = (
               ...fire.fireTouches,
             ]
           : answers.touching,
+      billboards: atlas.billboards.all?.draw,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
@@ -220,6 +222,8 @@ const drawOver = (
   if (!picture.targets || !picture.programs || !picture.themeRes) return;
   const { scene, crowned, lined } = picture.still!;
   stepScreens(atlas, time);
+  // They are drawn with what stands still, and change no more often.
+  if (fresh) stepBillboards(atlas, !!tiltOf(atlas.tilt, v), weather.wind);
   const drawn = drawnNow(atlas, now, v, time, weather, playing, told, fresh);
   let printVehicles: (() => void) | undefined;
   asciiPass(gl, picture.programs, scene, picture.targets, {
@@ -396,6 +400,7 @@ const drawFrame = (
         pace.stillCostMs,
         events.folkloreQuads.length ||
           rolling ||
+          atlas.billboards.all?.lively ||
           (day.season?.fireworks && atlas.camera.zoom < FIREWORKS.hideZoom) ||
           answers.touching.some(({ shake }) => shake) ||
           (misty && atlas.reads.mistShows && wild.mistTrail?.lively(now))
@@ -483,7 +488,7 @@ const drawFrame = (
   // Life, then its lights and candle clocks, before select: grass ink follows this frame's
   // lamps (passes.ts frameLighting). Neither reads the select pass's output.
   const lifeStart = performance.now();
-  atlas.timed('lifePass', () => drawLife(atlas, now, wind));
+  atlas.timed('lifePass', () => lateLife()?.drawLife(atlas, now, wind));
   pace.lifeMs = smooth(pace.lifeMs, performance.now() - lifeStart);
   stepFestive(atlas, wind);
   if (fresh) atlas.timed('lights', () => drawLights(atlas, cellsDrawn));

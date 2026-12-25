@@ -2,7 +2,7 @@
  * Tile worker: fetches tiles from the PMTiles archive (HTTP range requests), decodes them, and
  * converts them to typed arrays for the cell pass, off the main thread.
  */
-import { isQuarters, unpavedWays, type Quarters } from '@atlas/shared';
+import { isQuarters, waysOf, type Quarters } from '@atlas/shared';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
@@ -39,6 +39,7 @@ let parking = false;
 let rivers = false;
 let lawns = false;
 let unpaved: ReadonlySet<string> | undefined;
+let concrete: ReadonlySet<string> | undefined;
 let humps = false;
 let bamboo = 0;
 let overgrowth = false;
@@ -84,8 +85,9 @@ async function handle(request: WorkerRequest) {
     rivers = true;
     return;
   }
-  if (request.type === 'unpaved') {
-    unpaved = unpavedWays(request.ways);
+  if (request.type === 'surfaces') {
+    unpaved = request.unpaved === undefined ? undefined : waysOf(request.unpaved);
+    concrete = request.concrete === undefined ? undefined : waysOf(request.concrete);
     return;
   }
   if (request.type === 'bamboo') {
@@ -172,6 +174,7 @@ async function handle(request: WorkerRequest) {
     overgrowth,
     // Its streets and yards of then are not known either; its creeks ran there all along.
     past ? { creeks: planting?.creeks } : planting,
+    past ? undefined : concrete,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

@@ -8,8 +8,9 @@ import { dustLeft, dustSeason } from '../life/dust';
 import type { VisibleAgent } from '../life/simulate';
 import { skyMeters } from '../life/sky';
 import { TapQueue } from '../life/tap';
-import { captureTap, type TapCaptureFrame } from '../life/tap-capture';
+import type { TapCaptureFrame } from '../life/tap-capture';
 import { tapCandleFixture, tapCarnivalFixture } from '../life/tap-fixtures';
+import { lateLife } from '../late-loader';
 import { emptyRaster, lifeRaster, metersPerCssPx } from '../passes';
 import type { LampFixture } from '../power';
 import type { FeatureInfo } from '../raster/geometry';
@@ -22,6 +23,7 @@ import { tapFestive } from './events';
 import { dropHold } from './holds';
 import { isDark, lampAnswers, lampAt, reportOutage, signalAt } from './mains';
 import { cellDev } from './picture';
+import { pressBillboard } from './billboards';
 import { pressScreen } from './screens';
 import { blowCloud, clearFog, splashFalls } from './slopes';
 import { type AtlasState, lifeActive } from './state';
@@ -298,7 +300,12 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
   const lamp = light ? undefined : lampAt(atlas, point, pointerType);
   const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
   clicks.tapFollowed = clicks.tapFactual = false;
-  if (blowCloud(atlas, point) || pressScreen(atlas, point, pointerType)) return;
+  if (
+    blowCloud(atlas, point) ||
+    pressScreen(atlas, point, pointerType) ||
+    pressBillboard(atlas, point)
+  )
+    return;
   const falls = splashFalls(atlas, [at[0], at[1]]);
   wild.wildlife?.poke(at);
   wild.fields?.poke(at);
@@ -331,7 +338,7 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
     cells.speechGeometry === geometry &&
     atlas.camera === capturedCamera;
   travel.rideHeldUntil = performance.now() + FOLLOW.tapHoldMs;
-  const reading = captureTap(
+  const reading = lateLife()!.captureTap(
     point,
     {
       generation: source.generation!,

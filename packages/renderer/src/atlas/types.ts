@@ -7,6 +7,7 @@ import type {
   DialogueChoice,
   EmergencyData,
   FacadeLook,
+  BillboardLook,
   ScreenLook,
   HistoryScene,
   MountainRain,
@@ -125,8 +126,10 @@ export type AtlasOptions = {
   humps?: { derive: boolean };
   /** Where `<city>.quarters.json` is, in a city whose neighborhoods differ (raster/roof-looks.ts). */
   quartersUrl?: string | undefined;
-  /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeUnpaved` writes them). */
+  /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeWays` writes them). */
   unpaved?: string | undefined;
+  /** Which streets are concrete (`streets.concrete`), written the same way. */
+  concrete?: string | undefined;
   /**
    * Space simulation steps out by zoom and rest the worker after each (pacing.ts `STEP_PACE`).
    * False asks for a step on every drawn frame. Default: true.
@@ -209,6 +212,8 @@ export type AtlasOptions = {
   facades?: readonly FacadeLook[];
   /** Its big LED screens (its pack's `screens`). */
   screens?: readonly ScreenLook[];
+  /** The billboards along its highways, for a map that leans (its pack's `billboards`). */
+  billboards?: readonly BillboardLook[];
   /**
    * Fetches where rainwater runs down its streets (`<slug>.runoff.json`), asked for once it rains
    * hard; without it, rain only makes puddles.
