@@ -132,6 +132,19 @@ describe('standBody', () => {
           isWhole(standBody(flatFigure(name), name, angle, [0.3, 0.5], lean, [0, 1.4]));
     }
   });
+  it('has a stall under an awning on posts, and what it sells lower down', () => {
+    const flat = flatFigure('cart');
+    const seen = (lean: Lean) => textOf(standBody(flat, 'cart', 0, [0.3, 0.5], lean, [0, 2.2]));
+    const rows = (lean: Lean) => seen(lean).map((row) => row.trim()).filter(Boolean); // prettier-ignore
+    const [roof, goods] = [
+      ['.-------.', '|#=#=#=#|', "'v^v^v^v'"],
+      ['{oO&88%%}', '{O8o8%&%*'],
+    ];
+    // From in front one looks in between its posts, down to the goods.
+    expect(rows([0, -5])).toEqual([...roof, 'vvvvvvvvv', '|       |', '|       |', ...goods, '=========', '|       |']); // prettier-ignore
+    // From behind its awning is over them.
+    expect(rows([0, 4])).toEqual(['|=======|', '|       |', ...roof]);
+  });
   it('has a carabao on its legs, with its horns at the top', () => {
     const up = standBody(flatFigure('carabao'), 'carabao', 0, [0.3, 0.5], [0, -5], [0, 1.4]);
     const highs = (role: Role) =>

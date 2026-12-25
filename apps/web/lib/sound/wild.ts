@@ -207,6 +207,9 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   bees: { name: 'bees', rate: [0.92, 1.1], from: [18.6, 20] },
   // A small engine, some way off: one hum runs into the next.
   trimmer: { name: 'trimmer', rate: [0.94, 1.06], from: [17.8, 19] },
+  // A game under a roof: the ball on its floor, and those who watch when it goes in.
+  dribble: { name: 'bounce', rate: [0.86, 0.98], gain: 0.55, from: [18.2, 19.4] },
+  basket: { name: 'cheer', rate: [1.05, 1.2], gain: 0.5, from: [18, 19.2] },
   // The mud of the rice fields, lower and slower than under a foot.
   mire: { name: 'squelch', rate: [0.62, 0.78], gain: 0.8, from: STREETS_FROM },
   lamp: { name: 'ballast', rate: [0.92, 1.08], gain: 1.2 },

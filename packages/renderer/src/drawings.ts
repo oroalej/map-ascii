@@ -105,6 +105,7 @@ const GROUND: readonly Drawing[] = [
   grounded(drawLeafShadows),
   drawFurniture,
   (gl, programs, targets, frame) => frame.shown && frame.billboards?.(gl, programs, targets, frame),
+  (gl, programs, targets, frame) => frame.shown && frame.raised?.draw(gl, programs, targets, frame),
   grounded(drawDrips),
   drawLeaves,
 ];

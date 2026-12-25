@@ -252,8 +252,8 @@ function lay(pen: Pen, agent: VisibleAgent) {
         : agent.parked && lamps?.kind === 'reverse';
     // It finds its room as if its lamps were off, or it and its neighbors would move each time they
     // go on, and whoever stands beside it would be gone; and then they shine over all of them.
-    // All of a stall is under its tarp, once that is out.
-    if (agent.tarp?.open !== 1)
+    // All of a stall is under its tarp, once that is out, unless one can look in below it.
+    if (pen.stand || agent.tarp?.open !== 1)
       craft(pen, alarm ? { ...agent, lamps: undefined } : agent, vehicle, x, y);
     if (kind === 'vehicle' && !pen.aloft && count > before && (pen.glides || agent.parked)) {
       const far = Math.hypot(pen.fx, pen.fy) || 1;
@@ -355,7 +355,7 @@ function lay(pen: Pen, agent: VisibleAgent) {
   }
   const prop = PROPS[agent.glyph ?? ''] ?? (agent.prop === 'ball' && 'ball');
   if (prop) {
-    pen.base = CARRIED[prop] ?? 0;
+    pen.base = (agent.up ?? 0) + (CARRIED[prop] ?? 0);
     figure(pen, prop, beat(pen, agent, RATES[prop]), x, y, paint, CREAM, 0, FLOWERS);
     pen.base = 0;
   } else if (kind === 'dog' || kind === 'cat') pet(pen, agent, kind, x, y);

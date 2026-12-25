@@ -186,7 +186,10 @@ export type WildSound =
   // Bees in a tree in full flower (wildlife/tree-talk.ts).
   | 'bees'
   // A grass cutter in an empty lot (wildlife/lot-cutters.ts).
-  | 'trimmer';
+  | 'trimmer'
+  // A ball on the floor of a covered court, and one that goes through the ring (raised/people.ts).
+  | 'dribble'
+  | 'basket';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

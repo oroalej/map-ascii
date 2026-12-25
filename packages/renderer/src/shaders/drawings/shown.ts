@@ -2,7 +2,7 @@
 import { classId, MAX_CLASSES } from '../../classes';
 import { SUB } from '../../glyphs/select';
 import { CellBit } from '../../life/config';
-import { leaningGlsl, tiltGlsl } from '../tilt';
+import { leaningGlsl, openGlsl, tiltGlsl } from '../tilt';
 
 export const bits = CellBit.vehicle | CellBit.person | CellBit.boat | CellBit.bird | CellBit.train;
 
@@ -21,6 +21,8 @@ export const shownGlsl = /* glsl */ `${tiltGlsl}${leaningGlsl}
 uniform int u_bits[${MAX_CLASSES}];
 uniform sampler2D u_subAttr;
 uniform sampler2D u_crowns;            // the sub-cells with the trees' crowns, whoever draws them
+${openGlsl}// On a map that leans, somebody under a roof on columns is seen between them, unless it is over them.
+bool under(ivec2 at) { return u_tilt.z > 0.0 && openAt(at); }
 ivec2 slotOf(vec2 at) { return ivec2(floor((at + u_offset) / u_box)); }
 bool leaves(vec2 at) {
   if (u_tilt.z > 0.0) return seenIn(slotOf(at)).leaves;
@@ -34,11 +36,12 @@ bool shaded(vec2 at) {
 // Behind a building that leans over it (tilt.ts), as high up as it is.
 bool hidden(vec2 at, int flags) { return behindHouse(slotOf(at), (flags & ${HIGH}) != 0 ? raisedOf(${EAVES}.0) : 0.0); }
 bool roofed(ivec2 at) {
+  if (under(at)) return false;
   int bits = u_bits[int(texelFetch(u_subClass, at, 0).r * 255.0 + 0.5)];
   return (bits & ${COVER}) != 0 && ((bits & ${CellBit.grounds}) == 0 || texelFetch(u_subAttr, at, 0).r > 0.0);
 }
 bool shown(ivec2 at, int bits) {
-  if ((bits & ${CellBit.bird}) != 0) return true;
+  if ((bits & ${CellBit.bird}) != 0 || ((bits & ${CellBit.person | CellBit.vehicle}) != 0 && under(at))) return true;
   int cls = int(texelFetch(u_subClass, at, 0).r * 255.0 + 0.5);
   return (u_bits[cls] & bits) != 0 || ((bits & ${CellBit.person}) != 0 &&
     (u_bits[cls] & ${CellBit.grounds}) != 0 && texelFetch(u_subAttr, at, 0).r == 0.0);

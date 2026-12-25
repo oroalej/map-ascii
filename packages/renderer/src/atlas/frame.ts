@@ -57,6 +57,7 @@ import { lookInView, readClasses } from './reads';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { drawStill } from './still';
 import { stepBillboards } from './billboards';
+import { stepRaised } from './raised';
 import { stepScreens } from './screens';
 import { flooding, stormsHere } from './storm';
 import { gatherPalay, shownFixtures } from './street';
@@ -133,6 +134,7 @@ const drawnNow = (
             ]
           : answers.touching,
       billboards: atlas.billboards.all?.draw,
+      raised: atlas.raised.all,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
@@ -221,6 +223,7 @@ const drawOver = (
   const { scene, crowned, lined } = picture.still!;
   stepScreens(atlas, time);
   // They are drawn with what stands still, and change no more often.
+  if (fresh && !lifeActive(atlas)) stepRaised(atlas, []);
   if (fresh) stepBillboards(atlas, !!tiltOf(atlas.tilt, v), weather.wind);
   const drawn = drawnNow(atlas, now, v, time, weather, playing, told, fresh);
   let printVehicles: (() => void) | undefined;

@@ -23,6 +23,7 @@ import { dropHold } from './holds';
 import { isDark, lampAnswers, lampAt, reportOutage, signalAt } from './mains';
 import { cellDev } from './picture';
 import { pressBillboard } from './billboards';
+import { pressRaised } from './raised';
 import { pressScreen } from './screens';
 import { blowCloud, clearFog, splashFalls } from './slopes';
 import { type AtlasState, lifeActive } from './state';
@@ -302,7 +303,8 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
   if (
     blowCloud(atlas, point) ||
     pressScreen(atlas, point, pointerType) ||
-    pressBillboard(atlas, point)
+    pressBillboard(atlas, point) ||
+    pressRaised(atlas, point)
   )
     return;
   const falls = splashFalls(atlas, [at[0], at[1]]);

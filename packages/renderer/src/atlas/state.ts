@@ -52,6 +52,7 @@ import { StormState } from './storm';
 import { FireState } from './fire';
 import { MainsState } from './mains';
 import { BillboardsState } from './billboards';
+import { RaisedState } from './raised';
 import { ScreensState } from './screens';
 import { ClicksState } from './clicks';
 import { HoldsState } from './holds';
@@ -112,6 +113,8 @@ export class AtlasState {
   readonly screens: ScreensState;
   /** The billboards along the highways, on a map that leans. */
   readonly billboards: BillboardsState;
+  /** Roofs on columns, walls and building sites, on a map that leans. */
+  readonly raised: RaisedState;
   /** Clicks and taps, and who or what they are on. */
   readonly clicks: ClicksState;
   /** A press that stays put: petting, lifting, a brownout or a little cloud. */
@@ -267,6 +270,7 @@ export class AtlasState {
     this.mains = new MainsState(this);
     this.screens = new ScreensState();
     this.billboards = new BillboardsState();
+    this.raised = new RaisedState();
     this.clicks = new ClicksState();
     this.holds = new HoldsState(this);
     this.travel = new TravelState();
