@@ -1,0 +1,281 @@
+/**
+ * Vehicles, boats and trains, and the boat that comes to the rescue.
+ */
+import { BirdPose } from '../../life/birds';
+import { CellBit } from '../../life/config';
+import { flashLit } from '../../life/lamps';
+import type { RescueLook } from '../../life/rescue-boat';
+import type { VisibleAgent } from '../../life/simulate';
+import { hasTurnSignals } from '../../life/turn-signals';
+import { lookOf } from '../../life/vehicle-plans';
+import { type CraftType, Paint, PAINT_COUNT, VEHICLES } from '../../life/vehicles';
+import { Flag } from '../../shaders/drawings/agents';
+import {
+  aboardMarks,
+  hullStamp,
+  isSmall,
+  isThere,
+  RESCUE_COLORS,
+  smallMarks,
+} from '../rescue-boat';
+import { craftStamp, FACINGS, type FigureName, lamped, type Lamps } from '../stamps';
+import { CREW, FIRE_CREW } from '../works';
+import { crushed, flashing, TOW_FRAME } from '../wreck';
+import { birdLook } from './animals';
+import { TURNS, wayOf } from './facing';
+import { BUMP, LAMPED, TAILED } from './figures';
+import { beat, HALT, idOf, ownOf, restOf, whim } from './known';
+import { add, centerOf, count } from './list';
+import { HAIR, isPut } from './looks';
+import type { Pen } from './pen';
+import { STRIDE } from './sheet';
+import { burning, figure, mark } from './stamp';
+
+/** What is drawn by hand: two wheels, animals and stalls. */
+const BY_HAND: Partial<Record<CraftType, FigureName>> = {
+  tricycle: 'tricycle',
+  motorcycle: 'motorcycle',
+  bicycle: 'bicycle',
+  cart: 'cart',
+  carabao: 'carabao',
+  'hand-tractor': 'hand-tractor',
+};
+
+/** How many of their drawings a second those go through that move by themselves. */
+export const RATES: Partial<Record<FigureName, number>> = {
+  andas: 2,
+  flag: 3,
+  drum: 3.5,
+  bugle: 0.6,
+  ball: 4,
+  parasol: 0.5,
+  cart: 1.2,
+};
+
+/** The third color of a stall by what it sells: greens, fish, bread, or skewers off the grill. */
+const STOCKS = [0x7fbf4d, 0xb9cbd6, 0xc98a4b, 0xd0553a];
+
+/**
+ * A carabao that lies in the water or the mud (figures/animals.ts `carabao-bath`): its wet coat, browner
+ * than that of one that walks, so it is not the light on the water, and its horns. And the steps in which
+ * it looks to its left and to its right: in a mirror each is the other.
+ */
+const BATH = {
+  coat: 0x6e665f,
+  horns: 0xcfc4a8,
+} as const;
+
+const LOOKS = [3, 4];
+
+const RIDER = { species: 'egret', pose: BirdPose.perched } as const;
+
+/** Second colors that mean something; any other goes with the first. */
+const ACCENTS: Partial<Record<CraftType, number>> = {
+  ambulance: Paint.red,
+  police: Paint.white,
+  firetruck: Paint.yellow,
+  garbagetruck: Paint.orange,
+  roller: Paint.graphite,
+  linetruck: Paint.orange,
+  towtruck: Paint.orange,
+  // Its hooves, nose and tail.
+  carabao: Paint.graphite,
+};
+
+/**
+ * What trucks carry, by their looks (life/vehicle-plans.ts): wood, a tarp, nothing, sacks, fruit. One
+ * that brings something (`agent.loading`) has sacks.
+ */
+const LOADS = [0xb98a58, 0, 0xb98a58, 0xd9c9a3, 0xb9c84a, 0xc9b163];
+
+const TARPS = [Paint.blue, Paint.green, Paint.orange];
+
+/** The boat in the flooded streets, and whoever is in it (drawings/rescue-boat.ts). */
+function rescueBoat(pen: Pen, agent: VisibleAgent, look: RescueLook, x: number, y: number) {
+  const { box, size, tall, wide } = pen;
+  const way = wayOf(pen, 32),
+    angle = (way / 32) * 2 * Math.PI,
+    cell = [wide, tall] as const;
+  pen.flags |= CellBit.vehicle;
+  // No body that people go under: whoever stands at its side or climbs in is over it.
+  pen.open = pen.tying = true;
+  const before = pen.flags;
+  const { hull, white } = RESCUE_COLORS;
+  // It comes and goes by characters, each at a time of its own.
+  const shown = Math.round((look.shown ?? 1) * 16);
+  if (!isSmall(size) && shown) {
+    const { height, length, width } = VEHICLES.rescueboat;
+    if (shown === 16) pen.casting = { height, length, width };
+    add(pen, `rescueboat/${way}/${shown}`, () => hullStamp(angle, cell, shown / 16), x, y, hull, white, white, wide + tall); // prettier-ignore
+  }
+  const own = ownOf(idOf(agent), 23);
+  const more = {
+    angle,
+    cell,
+    time: pen.time,
+    own,
+    dark: pen.frame.daylight < 0.5,
+    paintOf: pen.paintOf,
+  };
+  const marks = isSmall(size) ? smallMarks(look, { ...more, size }) : aboardMarks(look, more);
+  marks.forEach(({ glyph, col, row, color, glows }, i) => {
+    if (isThere(i, 0, shown / 16))
+      mark(pen, glyph, x + col * box[0], y + row * box[1], color, glows);
+  });
+  pen.flags = before;
+  pen.open = pen.tying = false;
+  pen.tied = undefined;
+}
+
+export function craft(pen: Pen, agent: VisibleAgent, name: CraftType, x: number, y: number) {
+  const { paintOf, size, tall, time, wide } = pen;
+  if (agent.rescue) {
+    rescueBoat(pen, agent, agent.rescue, x, y);
+    return;
+  }
+  const { paint = 0, lamps, turnSignal, beacon, wreck, tow } = agent;
+  const id = idOf(agent);
+  const tows = name === 'towtruck';
+  let lit: Lamps | undefined;
+  if (agent.kind === 'vehicle') {
+    pen.flags |= CellBit.vehicle;
+    if (isPut(agent)) pen.flags |= Flag.off;
+    // A parked one's flash only while its alarm goes.
+    if (hasTurnSignals(name) && (!agent.parked || lamps)) {
+      const [left, right] = (['left', 'right'] as const).map((side) =>
+        lamps?.kind === 'hazard' ? lamps.on : !!turnSignal?.on && turnSignal.side === side,
+      );
+      if (left) pen.flags |= Flag.left;
+      if (right) pen.flags |= Flag.right;
+      const brake = lamps?.kind === 'brake',
+        reverse = lamps?.kind === 'reverse',
+        flash = !agent.parked && flashLit(agent.flash);
+      // Seen from further away, what burns behind it is all it has room for.
+      const near = size <= LAMPED;
+      if (brake || reverse || flash || (near && (left || right)))
+        lit = {
+          left: near && left,
+          right: near && right,
+          brake,
+          reverse,
+          ...(flash && { flash }),
+          ...(size > TAILED && { ends: 1 }),
+        };
+    }
+    if (agent.backs && size <= LAMPED) lit = { ...lit, brake: false, reverse: true };
+    if (beacon && !tows)
+      pen.flags |= (beacon.colors[beacon.half] + 1) << (Flag.beacon + 2 * beacon.half);
+  } else if (agent.kind === 'train') pen.flags |= CellBit.train | (agent.parked ? Flag.off : 0);
+  // A character or two are there or not, never half.
+  if (size === 4 && agent.kind !== 'train') pen.flags |= Flag.whole;
+  pen.body = agent.kind !== 'boat';
+  const { height, length, width, fine } = VEHICLES[name];
+  // From afar a fire truck is red all over, but for its ladder: so are its lamps while they are dark.
+  const accent = paintOf(
+    name === 'firetruck' && size > 2 ? paint : (ACCENTS[name] ?? (paint + 3) % PAINT_COUNT),
+  );
+  const byHand = BY_HAND[name];
+  const own = ownOf(id, 22);
+  if (byHand && (size < 4 || agent.kind !== 'vehicle')) {
+    // Nobody rides a parked one.
+    const left = agent.parked && (byHand === 'motorcycle' || byHand === 'bicycle');
+    const rider = agent.empty ? 12 : left ? 4 : 0;
+    let [step, crown] = [0, HAIR];
+    if (name === 'cart') {
+      const stock = Math.floor(own * 4);
+      step = stock * 2 + (beat(pen, agent, RATES.cart) & 1);
+      crown = STOCKS[stock]!;
+    }
+    const grazes = name === 'carabao' && (!time || restOf(agent, time) > HALT);
+    // Some take a passenger or a box along; pedals and tracks turn while they move.
+    if (byHand === 'motorcycle') step = +(own > 0.55) + +(own > 0.85);
+    if (byHand === 'bicycle' || byHand === 'hand-tractor')
+      step = agent.parked || restOf(agent, time) > HALT ? 0 : beat(pen, agent, 5);
+    if (agent.kind === 'vehicle') crown = paintOf(Math.floor(own * 97) % PAINT_COUNT);
+    // It plods, or stands and swishes its tail.
+    if (grazes) step = whim(pen, agent, 1) < 0.4 ? (size ? 1 : 2) : 0;
+    else if (name === 'carabao') step = beat(pen, agent, 1.6) & 1;
+    if (agent.bathes !== undefined) {
+      const mirrored = +TURNS[FACINGS]![wayOf(pen, 8)]![1]! & 1;
+      const look = LOOKS.indexOf(agent.bathes);
+      step = look >= 0 && mirrored ? LOOKS[1 - look]! : agent.bathes;
+    }
+    pen.casting = { height, ...(agent.bump && { up: BUMP.lifts * Math.max(...agent.bump) }) };
+    // Its drawing has a lamp in front only.
+    if (size <= LAMPED && hasTurnSignals(name)) {
+      pen.flags &= ~(Flag.left | Flag.right);
+      if (size <= TAILED) lit = { ...lit, tails: name === 'tricycle' ? 2 : 1 };
+    }
+    const at = count * STRIDE;
+    // The mud is right round it; the water stands off, but not so far away that one would clear another.
+    if (agent.bathes !== undefined && (agent.kind !== 'boat' || size > 1)) pen.flags |= Flag.bare;
+    if (agent.bathes !== undefined)
+      figure(pen, 'carabao-bath', step, x, y, BATH.coat, BATH.horns, 0, BATH.horns);
+    else figure(pen, byHand, step, x, y, paintOf(paint), accent, rider, crown, 0, size, lit);
+    // An egret on its back, unless that is a character or two. One that steps is where the animal is
+    // drawn, or the two would step at different times; one that glides keeps to its anchor.
+    if (agent.rider && size < (agent.bathes === undefined ? 4 : 3) && count * STRIDE > at) {
+      const { lng, lat, flap } = agent;
+      const { drawSeed, back } = agent.rider;
+      const middle = pen.glides ? ([x, y] as const) : centerOf(pen, at);
+      pen.flags |= Flag.bare;
+      pen.riding = true;
+      // It has a way of its own.
+      pen.course = undefined;
+      birdLook(
+        pen,
+        { kind: 'bird', lng, lat, flap, drawSeed, bird: RIDER },
+        middle[0] - pen.fx * back,
+        middle[1] - pen.fy * back,
+      );
+      pen.riding = false;
+    }
+    return;
+  }
+  // The longer it is, the finer it turns: its ends then move a character or so at a time.
+  // One that was hit stands a little askew, and what is on a tow truck reaches far behind that.
+  const ways = pen.raised || wreck || tow || length > 24 * wide ? 64 : length > 8 * wide ? 32 : 16;
+  const way = wayOf(pen, ways);
+  pen.drawnAt = (way / ways) * 2 * Math.PI;
+  const look =
+    name === 'garbagetruck' || name === 'linetruck'
+      ? +!!(agent.loading ?? agent.boom)
+      : name === 'roller'
+        ? +!!agent.parked
+        : agent.loading
+          ? 3
+          : id === undefined
+            ? 0
+            : lookOf(id) % (fine?.length ?? 1);
+  const wake = (agent.wake ?? 0) > 0.25;
+  const stroke = name === 'rowboat' && wake ? Math.floor(time * 1.2 + own) & 1 : 0;
+  // It is up on the bed of a tow truck, or a wheel of it is up from a pothole.
+  const up = pen.raised || (agent.bump && BUMP.lifts * Math.max(...agent.bump));
+  pen.casting = { height, length, width, ...(up && { up }) };
+  // Its bed is drawn by itself while it is off the frame, and each half of its lamps flashes in turn.
+  const [bare, half] = [!!tow?.bed, tows ? beacon?.half : undefined];
+  const dent = wreck && Math.floor(ownOf(id, 26) * 16);
+  const load =
+    name === 'garbagetruck' || name === 'roller'
+      ? CREW[agent.loading ? 'bag' : 'hat']
+      : name === 'firetruck'
+        ? FIRE_CREW.reels
+        : LOADS[name === 'truck' ? look : Math.floor(own * LOADS.length)];
+  add(
+    pen,
+    `${name}/${(way / ways) * 64}/${look}/${wake}/${stroke}${burning(lit)}${wreck ? wreck.end + dent : ''}${bare || ''}${half ?? ''}`,
+    () => {
+      const [angle, cell] = [(way / ways) * 2 * Math.PI, [wide, tall] as const];
+      let plain = craftStamp(name, look, angle, cell, wake, stroke, bare ? TOW_FRAME : undefined);
+      if (wreck) plain = crushed(plain, angle, cell, VEHICLES[name], wreck.end, dent!);
+      if (half !== undefined) plain = flashing(plain, half, angle, cell);
+      return lit ? lamped(plain, angle, tall / wide, lit) : plain;
+    },
+    x,
+    y,
+    paintOf(paint),
+    accent,
+    load || paintOf(TARPS[Math.floor(own * TARPS.length)]),
+    wide + tall,
+  );
+}
