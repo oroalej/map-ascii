@@ -2,14 +2,9 @@
  * The city's church bells (SPEC.md §4 "Sound"): they ring by its clock, whether or not Sound is on,
  * and swing over the churches in reach of the view. What is heard of them goes by `ringing`.
  */
-import {
-  ringingDue,
-  strokesOf,
-  tileToLngLat,
-  type BellHours,
-  type EmojiMood,
-  type TileAddress,
-} from '@atlas/shared';
+import { ringingDue, strokesOf, tileToLngLat, type BellHours, type EmojiMood } from '@atlas/shared';
+import type { LngLatBounds } from './life/procession';
+import type { RoofTiles } from './surroundings';
 import { raisedOf } from './tilt';
 import { ringBell } from './touch/bell';
 import type { Touch } from './touch/touches';
@@ -32,26 +27,24 @@ const HEARD = {
   service: ['rushing', 'pray', 'rushing'],
 } as const;
 
-type Tiles = readonly {
-  tile: TileAddress;
-  life: {
-    roofs?: {
-      items: readonly { id: string; anchor: { x: number; y: number }; height?: number }[];
-    };
-  };
-}[];
+/** A bell this far past the edge of the view, degrees, swings already: some 40 m. */
+const PAST_EDGE = 0.0004;
 
 export class ChurchBells {
   /** The due time already rung, until its minutes pass: a held clock rings it once. */
   private rung: string | undefined;
   private now: (Ringing & { service: boolean }) | undefined;
+  private readonly places: ReadonlySet<string>;
+  /** The churches found so far, and in which tiles they have been looked for. */
+  private readonly churches = new Map<string, { place: Touch['at']; high: number }>();
+  private readonly searched = new WeakSet<object>();
   /** The churches whose bells swing already. */
   private readonly swinging = new Map<string, Touch['at']>();
   /** When people are to answer it still, ms. */
   private parts: number[] = [];
 
   constructor(
-    private readonly places: readonly string[],
+    places: readonly string[],
     private readonly hours: BellHours,
     /** Has the people near a place show a mood each. */
     private readonly feel: (
@@ -60,7 +53,9 @@ export class ChurchBells {
       reach: number,
       cap: number,
     ) => void,
-  ) {}
+  ) {
+    this.places = new Set(places);
+  }
 
   /** What is ringing, if anything is. `quiet`: no bell rings then. */
   step(clock: { minutes: number; weekday: number }, now: number, quiet: boolean) {
@@ -84,20 +79,25 @@ export class ChurchBells {
     return this.now;
   }
 
-  /** The bells that begin to swing now, or have come within reach meanwhile; `tall`: m a character. */
-  swings(tiles: Tiles, now: number, tall: number): Touch[] {
+  /**
+   * The bells in view that begin to swing now, or have come into view meanwhile; `tall`: m a
+   * character.
+   */
+  swings(tiles: RoofTiles, view: LngLatBounds, now: number, tall: number): Touch[] {
     if (!this.now) return [];
+    this.find(tiles);
     const { at, strokes, service } = this.now;
+    const [west, south, east, north] = view;
     const out: Touch[] = [];
-    for (const { tile, life } of tiles)
-      for (const { id, anchor, height = 0 } of life.roofs?.items ?? []) {
-        if (!this.places.includes(id) || this.swinging.has(id)) continue;
-        const own = strokesOf(id, strokes).map((s) => s + (at - now) / 1000);
-        const place = tileToLngLat(tile, anchor);
-        this.swinging.set(id, place);
-        if (own.at(-1)! <= 0) continue;
-        out.push({ ...ringBell(place, `building/${id}`, own, tall), high: raisedOf(height) });
-      }
+    for (const [id, { place, high }] of this.churches) {
+      const [lng, lat] = place;
+      if (this.swinging.has(id)) continue;
+      if (lng < west - PAST_EDGE || lng > east + PAST_EDGE) continue;
+      if (lat < south - PAST_EDGE || lat > north + PAST_EDGE) continue;
+      this.swinging.set(id, place);
+      const own = strokesOf(id, strokes).map((s) => s + (at - now) / 1000);
+      if (own.at(-1)! > 0) out.push({ ...ringBell(place, `building/${id}`, own, tall), high });
+    }
     const begun = this.parts.filter((part) => part <= now);
     if (begun.length) {
       this.parts = this.parts.filter((part) => part > now);
@@ -105,5 +105,16 @@ export class ChurchBells {
         this.feel(place, HEARD[service ? 'service' : 'prayer'], HEARD.within, HEARD.by);
     }
     return out;
+  }
+
+  /** Looks through the roofs of each tile once. */
+  private find(tiles: RoofTiles) {
+    for (const { tile, life } of tiles) {
+      if (!life.roofs || this.searched.has(life.roofs)) continue;
+      this.searched.add(life.roofs);
+      for (const { id, anchor, height = 0 } of life.roofs.items)
+        if (this.places.has(id))
+          this.churches.set(id, { place: tileToLngLat(tile, anchor), high: raisedOf(height) });
+    }
   }
 }

@@ -458,7 +458,9 @@ export function classesNearby(
   return nearby;
 }
 
-const WALLS: ReadonlySet<RenderClass | undefined> = new Set<RenderClass>(roofClasses);
+/** Which class ids are buildings, by the id: it is asked for every cell on every line. */
+const WALLS = new Uint8Array(256);
+for (const cls of roofClasses) WALLS[renderClasses.indexOf(cls) + 1] = 1;
 /**
  * How many meters of buildings a straight line from the middle of a class-buffer read like that of
  * `classesNearby` to a cell of it runs through. The ones either end lies in don't count: the visitor
@@ -480,7 +482,7 @@ export function wallsBetween(
     const x = Math.floor(fromX + ((toX - fromX) * i) / steps);
     const y = Math.floor(fromY + ((toY - fromY) * i) / steps);
     if (x < 0 || y < 0 || x >= width || y >= height) break;
-    if (WALLS.has(renderClasses[texels[4 * (y * width + x)]! - 1])) {
+    if (WALLS[texels[4 * (y * width + x)]!]) {
       if (outside) here += step;
     } else {
       outside = true;
@@ -491,21 +493,20 @@ export function wallsBetween(
   return walls;
 }
 
+/** The tiles around, with their roofs where they have any. */
+export type RoofTiles = readonly {
+  tile: TileAddress;
+  life: {
+    roofs?: {
+      items: readonly { id: string; anchor: { x: number; y: number }; height?: number }[];
+    };
+  };
+}[];
+
 /** From how high on a building counts as tall, m, and in full; how near, m; and how many are all of it. */
 const TALL = { from: 7, full: 14, within: 160, all: 3 } as const;
 /** How closely tall buildings stand around a place, 0-1: what throws an echo back. */
-export function tallAround(
-  tiles: readonly {
-    tile: TileAddress;
-    life: {
-      roofs?: {
-        items: readonly { id: string; anchor: { x: number; y: number }; height?: number }[];
-      };
-    };
-  }[],
-  lng: number,
-  lat: number,
-): number {
+export function tallAround(tiles: RoofTiles, lng: number, lat: number): number {
   const [perLng, perLat] = [111_200 * Math.cos((lat * Math.PI) / 180), 111_200];
   const seen = new Set<string>();
   let sum = 0;

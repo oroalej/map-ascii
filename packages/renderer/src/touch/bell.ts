@@ -38,6 +38,7 @@ const SWUNG = {
   right: ['·······', '·_.-.··', "'···|··", '····|o·', '.···|··', "··'-'··", '·······'],
 };
 const BEAM = ['·#·', '·#·', '·#·', '·#·', '·#·'];
+const BEAM_ALONE = ['#', '#', '#', '#', '#'];
 /** From how far out it lies beside the beam, and from how far on its side, 0-1. */
 const BESIDE = 0.25;
 const ON_ITS_SIDE = 0.7;
@@ -79,36 +80,32 @@ export const ringBell = (
   return {
     ...{ at, key, seconds, layer: 'over' },
     bubble: { mood: 'bell', from, to, up, sign: true, wordless: true },
-    draw(under) {
-      const { age, wide } = under;
-      const raised = tall ? raisedRows(under.tall) : 0;
-      const pen: Pen = {
-        ...under,
-        mark: (glyph, across, down, ...how) => under.mark(glyph, across, down - raised, ...how),
-      };
-      drawBell(pen, leanOf(age, strokes), wide < FAR);
-      for (const stroke of strokes) arcs(pen, (age - stroke) / STROKE);
+    draw(pen) {
+      const { age, wide } = pen;
+      const down = tall ? -raisedRows(pen.tall) : 0;
+      drawBell(pen, leanOf(age, strokes), wide < FAR, down);
+      for (const stroke of strokes) arcs(pen, (age - stroke) / STROKE, down);
     },
   };
 };
 
-function drawBell(pen: Pen, lean: number, near: boolean) {
+function drawBell(pen: Pen, lean: number, near: boolean, down: number) {
   const [out, side] = [Math.abs(lean), Math.sign(lean)];
   const glows = true;
   if (!near) {
-    print(pen, [FROM_AFAR[out > 0.35 ? 1 - side : 1]!], GOLD[0], { glows });
+    print(pen, [FROM_AFAR[out > 0.35 ? 1 - side : 1]!], GOLD[0], { down, glows });
     return;
   }
-  print(pen, BEAM, TIMBER);
+  print(pen, BEAM, TIMBER, { down });
   if (out > ON_ITS_SIDE)
-    print(pen, side > 0 ? SWUNG.left : SWUNG.right, GOLD[0], { across: -4 * side, glows });
-  else print(pen, REST, GOLD[0], { across: out > BESIDE ? -2 * side : 0, glows });
+    print(pen, side > 0 ? SWUNG.left : SWUNG.right, GOLD[0], { across: -4 * side, down, glows });
+  else print(pen, REST, GOLD[0], { across: out > BESIDE ? -2 * side : 0, down, glows });
   // It turns over the bell.
-  print(pen, ['#', '#', '#', '#', '#'], TIMBER);
+  print(pen, BEAM_ALONE, TIMBER, { down });
 }
 
 /** What is heard of a stroke, `age` 0-1 of the way out: arcs to both sides, ever thinner. */
-function arcs(pen: Pen, age: number) {
+function arcs(pen: Pen, age: number, middle: number) {
   const { wide, tall } = pen;
   if (age < 0 || age >= 1) return;
   const radius = (wide < FAR ? 7.5 : 2) + 5 * age;
@@ -119,7 +116,7 @@ function arcs(pen: Pen, age: number) {
     if (Math.abs(up) > 0.75 || (age > 0.4 && down % 2 !== 0) || (age > 0.75 && down === 0))
       continue;
     const across = Math.round(radius * Math.sqrt(1 - up * up));
-    pen.mark(up < -0.45 ? '/' : up > 0.45 ? '\\' : '(', -across, down, color, true);
-    pen.mark(up < -0.45 ? '\\' : up > 0.45 ? '/' : ')', across, down, color, true);
+    pen.mark(up < -0.45 ? '/' : up > 0.45 ? '\\' : '(', -across, middle + down, color, true);
+    pen.mark(up < -0.45 ? '\\' : up > 0.45 ? '/' : ')', across, middle + down, color, true);
   }
 }

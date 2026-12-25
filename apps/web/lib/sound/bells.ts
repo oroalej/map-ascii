@@ -40,8 +40,8 @@ export class Bells {
   private began: number | undefined;
   /** The church the visitor is at. */
   private at: string | undefined;
-  /** Whose bells would be heard, if they rang now. */
-  near: readonly number[] = [];
+  /** Whether any bell would be heard, if it rang now. */
+  near = false;
   private readonly greeted = new Map<string, number>();
 
   constructor(private readonly towers: readonly Site[]) {}
@@ -67,7 +67,7 @@ export class Bells {
       .filter(({ gain }) => gain > 0.01)
       .sort((a, b) => b.gain - a.gain)
       .slice(0, AT_ONCE);
-    this.near = heard.map(({ tower }) => numberOf(tower.id));
+    this.near = heard.length > 0;
     const nearest = heard[0]?.tower;
     const here =
       nearest && s.zoom >= 17 && hearFrom(s, nearest).meters < AT_CHURCH ? nearest : undefined;

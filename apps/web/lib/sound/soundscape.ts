@@ -478,7 +478,7 @@ export function startSoundscape(
       [])
       player.play('bell', level, delay, rate, who);
     // Their first strokes would come late otherwise.
-    for (const who of bells?.near ?? []) player.prepareFor('bell', who);
+    if (bells?.near) player.prepare('bell');
     trains.step(s, now, TICK_MS).forEach(cry);
     for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
