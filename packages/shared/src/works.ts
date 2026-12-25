@@ -25,6 +25,23 @@ export type PotholesConfig = {
   source: Source[];
 };
 
+/** New concrete: a street of slabs is rebuilt one half at a time, and each lies closed while it hardens. */
+export type ConcretingConfig = {
+  hours: WorkHours;
+  /** How many there are at a time: the share of the squares of about 600 m with such streets. */
+  share: number;
+  source: Source[];
+};
+
+/** Police checkpoints at night, where a road crew would have room: one lane is left, and every driver stops. */
+export type CheckpointsConfig = {
+  /** From one evening until the next morning, local hours. */
+  hours: { from: number; until: number };
+  /** How much of the city has one on a night: the chance of each square of about 600 m. */
+  share: number;
+  source: Source[];
+};
+
 /** Construction sites: beside a street here and there a new building rises, floor by floor. */
 export type ConstructionConfig = {
   hours: WorkHours;
@@ -40,12 +57,16 @@ export type ConstructionConfig = {
 export type StreetWorksConfig = {
   collection?: CollectionConfig;
   repairs?: RepairsConfig;
+  concreting?: ConcretingConfig;
+  checkpoints?: CheckpointsConfig;
   construction?: ConstructionConfig;
 };
 type Runtime<T> = Omit<T, 'source'>;
 export type RuntimeStreetWorks = {
   collection?: Runtime<CollectionConfig>;
   repairs?: Omit<Runtime<RepairsConfig>, 'potholes'> & { potholes?: Runtime<PotholesConfig> };
+  concreting?: Runtime<ConcretingConfig>;
+  checkpoints?: Runtime<CheckpointsConfig>;
   construction?: Runtime<ConstructionConfig>;
 };
 
@@ -61,6 +82,8 @@ export type RuntimeAccidents = Omit<AccidentsConfig, 'source'>;
 export function runtimeStreetWorks({
   collection,
   repairs,
+  concreting,
+  checkpoints,
   construction,
 }: StreetWorksConfig): RuntimeStreetWorks {
   return {
@@ -72,6 +95,8 @@ export function runtimeStreetWorks({
         ...(repairs.potholes && { potholes: { months: repairs.potholes.months } }),
       },
     }),
+    ...(concreting && { concreting: { hours: concreting.hours, share: concreting.share } }),
+    ...(checkpoints && { checkpoints: { hours: checkpoints.hours, share: checkpoints.share } }),
     ...(construction && {
       construction: {
         hours: construction.hours,
@@ -91,5 +116,5 @@ export const daysAhead = (month: number, now: number): number => ((month - now +
 /** Which of them get on with the months, in plain words, for what a visitor is told of a month. */
 export const monthlyWorks = (works: RuntimeStreetWorks | undefined): string[] => [
   ...(works?.construction ? ['building sites'] : []),
-  ...(works?.repairs ? ['road repairs'] : []),
+  ...(works?.repairs || works?.concreting ? ['road repairs'] : []),
 ];

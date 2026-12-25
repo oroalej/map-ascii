@@ -6,6 +6,7 @@ import { optionalProgram } from '../optional-programs';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { LETTERS } from '../shaders/ascii';
 import {
+  FITTED,
   KINDS,
   NOTHING,
   Upright,
@@ -25,7 +26,11 @@ vi.mock('../gpu', async (load) => ({
 }));
 vi.mock('../roads', () => ({ roadPlace: () => [1, 1, 0, 0] }));
 vi.mock('../sunlight', () => ({ sunward: () => [0, 0, 1] }));
-vi.mock('./frame', () => ({ drawingUniforms: () => ({}), Marked: { stands: 2, leans: 4 } }));
+vi.mock('./frame', () => ({
+  drawingUniforms: () => ({}),
+  windUniforms: () => ({ u_time: 0 }),
+  Marked: { stands: 2, leans: 4 },
+}));
 vi.mock('./tilt', async (load) => ({ ...(await load<typeof TiltModule>()), shownOf: vi.fn() }));
 
 const PICTURES = pictures(
@@ -74,10 +79,14 @@ it('stretches the picture of a sheet over it, or repeats it every so many meters
   uprights.sheet(...corners, { front: 'ad' });
   uprights.sheet(...corners, { front: 'ad', back: 'post', every: 4 });
   uprights.sheet(...corners, { front: 'ad', back: null });
-  const [plain, repeats, open] = records(uprights).map((record) => record.slice(9, 11));
+  uprights.sheet(...corners, { front: 'ad', fits: true, lit: 1 });
+  const [plain, repeats, open, fits] = records(uprights).map((record) => record.slice(9, 11));
   expect(plain).toEqual([Upright.sheet, 0]);
   expect(repeats).toEqual([Upright.sheet + KINDS * 3, 256]);
   expect(open).toEqual([Upright.sheet, 256 * NOTHING]);
+  // As large as it was drawn, for words.
+  expect(fits).toEqual([Upright.sheet + KINDS * FITTED, 0]);
+  expect(records(uprights).map((record) => record[11])).toEqual([0, 0, 0, 1]);
   expect(records(uprights)[0]!.slice(6, 9)).toEqual([0, 0, 3]);
 });
 
@@ -88,11 +97,17 @@ it('takes more records than it began with room for, and starts over', () => {
     uprights.stamp([i, 0, 3], 'post', { on: 1, tint: 2, look: 1, ink: i });
   expect(records(uprights)).toHaveLength(200);
   expect(records(uprights)[150]).toEqual([
-    150, 0, 3, 0, 0, 0, 0, 0, 0, Upright.stamp + KINDS * 2, 1 + 256, 1, 150,
+    150, 0, 3, 0, 0, 1, 0, 0, 0, Upright.stamp + KINDS * 2, 1 + 256, 1, 150,
   ]); // prettier-ignore
   uprights.begin(uprights.tile);
   expect(uprights.length).toBe(0);
   expect(uprights.version).toBeGreaterThan(version);
+});
+
+it('has a stamp go through its looks by itself, each at its own time', () => {
+  const uprights = list();
+  uprights.stamp([1, 2, 3], 'ad', { moves: 2, seed: 33, looks: 2 });
+  expect(records(uprights)[0]!.slice(3, 6)).toEqual([2, 1, 2]);
 });
 
 it('finds each picture, its sizes and its looks in the sheet', () => {
@@ -187,6 +202,28 @@ it('sends its records once, and again only when they are others', () => {
   // Another context has none of it yet.
   draw(uprights);
   expect(gl.createBuffer).toHaveBeenCalledTimes(2);
+});
+
+it('draws of many that are sorted only those around the screen', () => {
+  const uprights = list();
+  for (const y of [900, 10, 400, 5000, 20]) uprights.line([0, y, 0], [0, y + 30, 9]);
+  expect(uprights.between(300, 500)).toEqual({ first: 0, count: 5 });
+  uprights.sort();
+  const tops = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => uprights.list[(from + i) * UPRIGHT_STRIDE + 1]);
+  expect(tops(0, 5)).toEqual([10, 20, 400, 900, 5000]);
+  // One that begins before it and reaches into it is there too.
+  const { first, count } = uprights.between(420, 950);
+  expect(tops(first, count)).toEqual([400, 900]);
+  const placement = { tileMatrix: () => [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, -1, -1] };
+  const view = { cellDev: { w: 1, h: 1 } };
+  const grid = { shiftX: 0, shiftY: 0 };
+  const targets = { cols: 1, rows: 1 } as unknown as CellTargets;
+  drawUprights(uprights, false, gl as unknown as GL, {} as Programs, targets, frame({ placement, view, grid })); // prettier-ignore
+  // 30 rows of 12 px, and some more.
+  expect(gl.drawArraysInstanced.mock.lastCall!.at(-1)).toBe(3);
+  uprights.begin(uprights.tile);
+  expect(uprights.between(0, 1)).toEqual({ first: 0, count: 0 });
 });
 
 it('tells where it is seen only if it stays there, and leaves the picks bound', () => {
