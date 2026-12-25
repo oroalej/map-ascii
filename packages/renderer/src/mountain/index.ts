@@ -69,7 +69,7 @@ const WAY = {
   inside: 0.3,
 } as const;
 
-/** What the sky is like, once a second (index.ts `updateSun`). */
+/** What the sky is like, once a second (atlas/sun.ts `updateSun`). */
 export type SkyNow = {
   month: number;
   minutes: number;
@@ -149,7 +149,7 @@ export class MountainClouds {
     const { rain } = this.pour;
     return rain > 0 ? rain * wetAt(reliefAt(this.relief, lng, lat), rain) : 0;
   }
-  /** The same where the view is close up on them, for whoever is out in it (index.ts `currentRain`). */
+  /** The same where the view is close up on them, for whoever is out in it (atlas/weather.ts `currentRain`). */
   rainCloseUp(camera: CameraState): number {
     return (1 - leftAt(camera)) * this.rainOn([camera.lng, camera.lat]);
   }

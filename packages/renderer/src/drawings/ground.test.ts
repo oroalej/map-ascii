@@ -61,7 +61,7 @@ it('uploads the shadows of whoever moves, not them: they are drawn in characters
     if (texels[at]) shadows++;
   }
   expect(shadows).toBeGreaterThan(0);
-  // What is under the pointer is still known (index.ts).
+  // What is under the pointer is still known (atlas/pointer.ts).
   expect(lifeRaster(targets)!.owners.filter(Boolean).length).toBeGreaterThan(4);
 });
 

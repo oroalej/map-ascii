@@ -2,7 +2,7 @@
  * The GPU resources the frame needs besides tile meshes: the three programs, the glyph atlases
  * and glyph table (theme resources, which depend on the device pixel ratio and, for the map's,
  * on the cell size, density.ts), and the cell-grid render targets. Each group is created and
- * deleted as a unit, so a lost WebGL context can be rebuilt from scratch (index.ts).
+ * deleted as a unit, so a lost WebGL context can be rebuilt from scratch (atlas/context.ts).
  */
 import { coarse, releaseScene, type SceneTarget } from './scene';
 import { asciiFragment, dropsFragment, pickFragment } from './shaders/ascii';
