@@ -4,12 +4,7 @@ import type { Cloudburst } from './life/cloudburst';
 import type { FloodView } from './life/flood';
 import type { Ripple } from './life/cursor-effects';
 import { cursorUniforms, type CursorWind } from './life/cursor-wind';
-import {
-  throng,
-  type ThrongFieldPool,
-  type ThrongGuardFactory,
-  type ThrongPayload,
-} from './life/throng';
+import type { ThrongFieldPool, ThrongGuardFactory, ThrongPayload } from './life/throng';
 import { LIFE_AGENT_MASK } from './life/turn-signals';
 import type { ProcessionRoute, RainKind } from '@atlas/shared';
 import type { FolklorePacket } from './life/folklore';
@@ -63,6 +58,7 @@ import {
 import { risen } from './life/river-look';
 import type { Programs, ThemeResources } from './gpu-context';
 import { glyphProgram } from './gpu-context';
+import { lateLife } from './late-loader';
 import {
   copyRaster,
   drawCrowns,
@@ -92,7 +88,7 @@ import { labelIntersectsArea, type Box, type LabelLayout } from './label-layout'
 import type { LabelMemory, LabelMemoryEntry, LabelOrderKey } from './label-stability';
 import { cellBits, windowShareUniform } from './life/config';
 import { LIFE_OCCLUDERS } from './life/surface-visibility';
-import { packLife, type LifeGrid } from './life/draw';
+import type { LifeGrid } from './life/draw';
 import { EffectClocks } from './life/effect-clocks';
 import type { FrameProfiler } from './profile';
 import {
@@ -849,6 +845,7 @@ export function lifePass(
   /** Trail wakes behind moving boats (quality.ts `waterDetail`). */
   wakes = false,
 ): number {
+  const draw = lateLife()!;
   const { cols, rows } = targets;
   const buffers = texels(targets);
   // Target identity owns this cache. The frozen window (its projection; never the pan offset
@@ -889,7 +886,7 @@ export function lifePass(
   buffers.held = undefined;
   const lifeTexels = buffers.life;
   const crowdPayload = crowd
-    ? throng(
+    ? draw.throng(
         crowd.event,
         crowd.progress,
         placement,
@@ -917,7 +914,7 @@ export function lifePass(
     ({ candle, effectClock }) => candle && effectClock !== undefined,
   );
   if (buffers.clockCandidates) buffers.clocks ??= new EffectClocks(cols * rows);
-  const drawn = packLife(
+  const drawn = draw.packLife(
     lifeTexels,
     {
       cols,
@@ -934,7 +931,7 @@ export function lifePass(
     (glyph) => themeRes.map.atlas.index(glyph),
     // Birds' shadows (like the map's, glyphs/select.ts shadowAmount).
     sun,
-    themeRes.map.lifeGlyphs,
+    (themeRes.map.lifeGlyphs ??= draw.buildLifeGlyphs(themeRes.map.atlas.index)),
     {
       owners: buffers.owners,
       throng: crowdPayload,

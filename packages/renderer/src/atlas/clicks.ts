@@ -8,8 +8,9 @@ import { dustLeft, dustSeason } from '../life/dust';
 import type { VisibleAgent } from '../life/simulate';
 import { skyMeters } from '../life/sky';
 import { TapQueue } from '../life/tap';
-import { captureTap, type TapCaptureFrame } from '../life/tap-capture';
+import type { TapCaptureFrame } from '../life/tap-capture';
 import { tapCandleFixture, tapCarnivalFixture } from '../life/tap-fixtures';
+import { lateLife } from '../late-loader';
 import { emptyRaster, lifeRaster, metersPerCssPx } from '../passes';
 import type { LampFixture } from '../power';
 import type { FeatureInfo } from '../raster/geometry';
@@ -337,7 +338,7 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
     cells.speechGeometry === geometry &&
     atlas.camera === capturedCamera;
   travel.rideHeldUntil = performance.now() + FOLLOW.tapHoldMs;
-  const reading = captureTap(
+  const reading = lateLife()!.captureTap(
     point,
     {
       generation: source.generation!,

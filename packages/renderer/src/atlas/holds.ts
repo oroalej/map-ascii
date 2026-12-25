@@ -3,7 +3,7 @@ import { folkloreHit } from '../folklore-pass';
 import type { Grip } from '../input';
 import { describeAgent } from '../life/describe';
 import { nameHides, pointedAgent } from '../life/pointed';
-import { captureTap } from '../life/tap-capture';
+import { lateLife } from '../late-loader';
 import type { Hand, HandMap } from '../touch/hand';
 import type { Hold, HoldMap, HoldThing } from '../touch/hold';
 import { shownFrame } from './clicks';
@@ -89,7 +89,7 @@ export class HoldsState {
         if (!shown) return;
         const { generation, frame } = shown;
         const at = [agent.lng, agent.lat] as const;
-        captureTap(
+        lateLife()!.captureTap(
           onScreen(atlas, at),
           { generation, frame, at, pointer: 'hold', cellMeters: 1 },
           shown,
