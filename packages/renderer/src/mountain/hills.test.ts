@@ -74,6 +74,12 @@ describe('the light on them', () => {
     expect(moonlit).toBeGreaterThan(0.2);
     expect(moonlit).toBeLessThan(HILLS.moon * open * 1.05);
   });
+  it('goes over from the sun to the moon without a jump', () => {
+    const moonCast = { azimuth: 90, altitude: 45, shade: 0.01 };
+    const dusk = { daylight: 0.4 };
+    const [without, moonrise] = [light(280, -2, dusk), light(280, -2, { ...dusk, moonCast })];
+    expect(Math.hypot(...moonrise.way)).toBeCloseTo(Math.hypot(...without.way), 1);
+  });
 });
 
 describe('the drawing', () => {

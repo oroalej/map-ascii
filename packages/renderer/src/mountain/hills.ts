@@ -9,6 +9,7 @@ import { characterMeters, ramp, Stuff, STUFFS } from '../characters';
 import { classId, MAX_CLASSES } from '../classes';
 import { copyPicks, drawingUniforms, type Drawing, type DrawingFrame } from '../drawings/frame';
 import { setChangedUniforms, type GL } from '../gpu';
+import { fogHueUniforms } from '../life/fog-hues';
 import type { LngLatBounds } from '../life/procession';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
@@ -121,11 +122,14 @@ export function hillLight(
 ): { way: [number, number]; gold: number } {
   const { sunAt, moonCast, daylight } = frame;
   const [x, y] = lightWay({ ...frame, sun: sunAt ?? frame.sun });
-  const moon = moonCast?.shade ?? 0;
-  const strong = Math.max(daylight, HILLS.moon * moon * (1 - daylight));
   const sun = sunAt?.altitude ?? -90;
-  const altitude = (Math.PI / 180) * (sun < 0 && moonCast ? moonCast.altitude : Math.max(0, sun));
-  const far = (strong * Math.cos(altitude)) / Math.max(HILLS.low, Math.sin(altitude));
+  /** How much a slope makes of a light that stands so high, degrees. */
+  const slants = (altitude: number) => {
+    const up = (Math.PI / 180) * Math.max(0, altitude);
+    return Math.cos(up) / Math.max(HILLS.low, Math.sin(up));
+  };
+  const moon = moonCast ? HILLS.moon * moonCast.shade * slants(moonCast.altitude) : 0;
+  const far = Math.max(daylight * slants(sun), (1 - daylight) * moon);
   return { way: [x * far, y * far], gold: daylight * (1 - ramp(sun, HILLS.gold)) };
 }
 
@@ -165,6 +169,7 @@ export function drawHills(
       ...drawingUniforms(targets, frame),
       ...lies(field, frame),
       ...overUniforms(gl, programs, relief, shadow),
+      ...fogHueUniforms(frame),
       u_picks: frame.picks,
       u_hills: hillTexture(gl, info, field),
       u_way: way,

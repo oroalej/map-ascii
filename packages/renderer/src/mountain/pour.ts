@@ -5,10 +5,11 @@
  * each place, how high the land stands on the side that the wind comes from, and how far under that it is.
  */
 import type { Relief } from '@atlas/shared';
-import { ramp } from '../life/sky';
-import { smoothstep } from '../math';
+import { ramp, SKY, skyNoise } from '../life/sky';
+import { lerp, smoothstep } from '../math';
 import { anyIn, blocksOf, placeOf, spanOf, type Blocks } from './ground';
 import { landReader } from './horizon';
+import { cells } from './streaks';
 import type { LngLatBounds } from '../life/procession';
 
 const RAD = Math.PI / 180;
@@ -22,6 +23,13 @@ export const POUR = {
   brim: 260,
   /** How far down a slope it comes at its most before the last of it is gone, m of height. */
   falls: 720,
+  /**
+   * It comes down in tongues: how wide they are, m, how fast they come and go, m of their noise a
+   * second, and how much of that way the shortest and the longest of them come.
+   */
+  tongues: 520,
+  drifts: 5,
+  reaches: [0.12, 1.4],
   /** How much of its way is the wind's own, and the rest the slope's. */
   blown: 0.45,
   /** What the picture's bytes are in: m to a step. */
@@ -33,6 +41,9 @@ export const POUR = {
   /** With less than this there is none to see. */
   least: 0.04,
 } as const;
+
+/** Which of the sky's noises the tongues are. */
+export const TONGUES = 41;
 
 /** Four bytes a cell of the relief: how far it lies under the ridge, how high that is, and which way the air goes, east and south. */
 export type PourField = {
@@ -76,7 +87,12 @@ export function pourField(relief: Relief, from: number, sill: number): PourField
     data[4 * i + 2] = byte(128 + (127 * way[0]) / long);
     data[4 * i + 3] = byte(128 + (127 * way[1]) / long);
   }
-  return { from, sill, data, blocks: blocksOf(cols, rows, (i) => spillsAt(data, i, sill, 1) > 0) };
+  return {
+    from,
+    sill,
+    data,
+    blocks: blocksOf(cols, rows, (i) => spillsAt(data, i, sill, POUR.reaches[1]) > 0),
+  };
 }
 
 /** How much cloud comes to a cell: 1 at the ridge, none from where the last of it is gone. */
@@ -93,12 +109,19 @@ export const pourWind = (strength: number) => ramp(strength, ...POUR.wind);
 export const pourIn = ({ bounds, cols, rows }: Relief, { blocks }: PourField, view: LngLatBounds) =>
   anyIn({ bounds, cols, rows }, blocks, view);
 
-/** How thick it lies over a place, but for its gaps, 0–1: for a click, the legend and Sound. */
+/** How far the tongues' noise has gone by the real clock, m: the sky's noise begins again after its wrap. */
+export const tonguesAt = (clock: number) => (clock * POUR.drifts) % SKY.wrap;
+
+/**
+ * How thick it lies over a place, but for the streaks in it, 0–1: for a click, the legend and Sound. It
+ * has the same tongues as the shader (pour-shader.ts).
+ */
 export function pourAt(
   relief: Relief,
   { data, sill }: PourField,
   amount: number,
   [lng, lat]: readonly [number, number],
+  clock: number,
 ): number {
   if (amount < POUR.least) return 0;
   const [x, y] = placeOf(relief, lng, lat),
@@ -106,5 +129,6 @@ export function pourAt(
   if (x < 0 || y < 0 || x >= wide || y >= high) return 0;
   const { cols, rows } = relief;
   const cell = Math.floor((y / high) * rows) * cols + Math.floor((x / wide) * cols);
-  return spillsAt(data, cell, sill, amount);
+  const tongue = skyNoise([x, y + tonguesAt(clock)], cells(POUR.tongues), TONGUES);
+  return spillsAt(data, cell, sill, amount * lerp(...POUR.reaches, smoothstep(0.25, 0.75, tongue)));
 }

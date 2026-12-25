@@ -42,6 +42,7 @@ const draw = (zoom: number, tops: boolean) =>
       shadow: new MountainShadow(relief),
       light: cloudLight(sun, { daylight: 1, moon: 0, closed: 0 }),
       trail: [],
+      clock: 0,
     },
     tops,
   ); // prettier-ignore

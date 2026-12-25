@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fogHues, fogLight, goldenFog, NO_FOG_LIGHT } from './fog-light';
+import { fogHues, NEAR, pure } from './fog-hues';
+import { fogLight, goldenFog, NO_FOG_LIGHT } from './fog-light';
 import { mistInk } from './mist';
 
 const at = (altitude: number, weather = {}) =>
@@ -31,16 +32,46 @@ describe('the sun in the fog', () => {
     expect(shaded.sky).toBe(0);
   });
   it('is talked of once it is plain, and the sun is up', () => {
-    const talked = (altitude: number, cover = 0) => goldenFog({ azimuth: 100, altitude }, cover);
+    const talked = (altitude: number, cloudCover = 0, shaded = 0) =>
+      goldenFog({ azimuth: 100, altitude }, { cloudCover, shaded });
     expect([-2, 3, 8, 20].map((altitude) => talked(altitude))).toEqual([false, true, true, false]);
     expect(talked(3, 1)).toBe(false);
-    expect(goldenFog(undefined, 0)).toBe(false);
+    // Whoever still stands in the mountain's shadow sees gray fog.
+    expect(talked(3, 0, 1)).toBe(false);
+    expect(goldenFog(undefined, { cloudCover: 0, shaded: 0 })).toBe(false);
   });
 });
 
-it('tells the two hues that any character of it is between, at full strength', () => {
+it('tells the two hues that any character of it is between', () => {
   const light = at(3);
   const [dim, glow] = fogHues(light, mistInk(0.4));
-  expect(Math.max(...dim!)).toBe(1);
-  light.color.forEach((part, i) => expect(glow![i]).toBeCloseTo(part / Math.max(...light.color)));
+  pure(light.dim).forEach((part, i) => expect(dim![i]).toBeCloseTo(part));
+  pure(light.color).forEach((part, i) => expect(glow![i]).toBeCloseTo(part));
+});
+
+it('knows every ink of the fog by them, however bright it is, and no grass', () => {
+  for (const altitude of [-4, 1, 4, 9, 14]) {
+    const light = at(altitude),
+      ink = mistInk(0.4);
+    const [dim, glow] = fogHues(light, ink) as [number[], number[]];
+    const span = glow.map((part, i) => part - dim[i]!);
+    /** The shader's `foggy`. */
+    const away = (color: number[]) => {
+      const off = pure(color).map((part, i) => part - dim[i]!);
+      const dot = (a: number[], b: number[]) => a.reduce((sum, part, i) => sum + part * b[i]!, 0);
+      const along = Math.max(0, Math.min(1, dot(off, span) / Math.max(0.0001, dot(span, span))));
+      return Math.hypot(...off.map((part, i) => part - along * span[i]!));
+    };
+    for (const sunny of [0, 0.3, 0.7, 1])
+      for (const bright of [0.5, 1, 1.4]) {
+        // `sunned` and `shining`, in the eight bits that a pick has.
+        const lit = ink.map((part, i) => {
+          const sun = light.dim[i]! + (light.color[i]! - light.dim[i]!) * sunny;
+          return bright * (part + (sun - part) * light.share);
+        });
+        const most = Math.max(1, ...lit);
+        expect(away(lit.map((part) => Math.round((255 * part) / most) / 255))).toBeLessThan(NEAR);
+      }
+    expect(away([0.3, 0.6, 0.25])).toBeGreaterThan(NEAR);
+  }
 });

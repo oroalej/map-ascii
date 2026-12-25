@@ -7,8 +7,7 @@
 import { characterMeters, ramp } from '../characters';
 import { classId, roofClasses } from '../classes';
 import { setChangedUniforms } from '../gpu';
-import { fogHues, fogLight, NO_FOG_LIGHT } from '../life/fog-light';
-import { mistInk } from '../life/mist';
+import { fogHueUniforms } from '../life/fog-hues';
 import { SKY } from '../life/sky';
 import { optionalProgram } from '../optional-programs';
 import { sunVector } from '../passes';
@@ -99,9 +98,6 @@ export const drawGold: Drawing = (gl, programs, targets, frame) => {
   gl.blitFramebuffer(0, 0, ...slots, 0, 0, ...slots, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   gl.bindFramebuffer(gl.FRAMEBUFFER, ground);
   const [x, y] = sunVector(sunAt!);
-  const { fog = 0, mist = 0 } = frame.weather;
-  const misty = fog + mist > 0 ? fogLight(frame) : NO_FOG_LIGHT;
-  const [dim, glow] = fogHues(misty, mistInk(frame.daylight));
   const under = frame.crowned ? targets.sub : targets.subBase;
   gl.useProgram(info.program);
   setChangedUniforms(
@@ -109,6 +105,7 @@ export const drawGold: Drawing = (gl, programs, targets, frame) => {
     {
       ...drawingUniforms(targets, frame),
       ...tiltUniforms(targets, frame),
+      ...fogHueUniforms(frame),
       u_picks: frame.picks,
       u_baseClass: under.classTex,
       u_baseAttr: under.attrTex,
@@ -130,9 +127,6 @@ export const drawGold: Drawing = (gl, programs, targets, frame) => {
       u_strong: [light * shown, shade * shown],
       u_altitude: sunAt!.altitude,
       u_across: metersPerPx * frame.box[0],
-      u_fog: misty.share,
-      u_fogDim: dim!,
-      u_fogGlow: glow!,
     },
     programs.fullUniforms,
   );

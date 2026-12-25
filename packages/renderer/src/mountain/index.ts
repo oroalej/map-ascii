@@ -352,7 +352,7 @@ export class MountainClouds {
   }
   /** How much of what pours over the ridge comes to a place, 0–1. */
   private spilling = (at: LngLat) =>
-    this.spill ? pourAt(this.relief, this.spill, this.pouring, at) : 0;
+    this.spill ? pourAt(this.relief, this.spill, this.pouring, at, this.clock) : 0;
   /** Whether a cloud lies over a place, as the map draws them from there: not where a click blew it open. */
   over(at: LngLat, camera: CameraState, now?: number): boolean {
     if (now !== undefined && this.trail.blown(at, now)) return false;
@@ -374,7 +374,9 @@ export class MountainClouds {
   }
   /** Whether any of them are in a view. */
   shown(bounds: LngLatBounds, camera: CameraState): boolean {
-    if (!this.reached(bounds)) return false;
+    const { spill, pouring, relief } = this;
+    const pours = !!spill && pouring >= POUR.least && pourIn(relief, spill, bounds);
+    if (!pours && !this.reached(bounds)) return false;
     const here: LngLat = [camera.lng, camera.lat];
     return (
       Math.max(this.overhead(here), this.spilling(here)) * (1 - leftAt(camera)) > 0 ||
@@ -508,11 +510,17 @@ export class MountainClouds {
     if (slopes && hillsIn(slopes, boundsOf(to[3]))) drawHills(to, slopes, relief, shadow);
   };
   private drawSpill([gl, programs, targets, frame, now]: DrawnAt, tops: boolean) {
-    const { relief, spill: field, pouring: amount, light, shadow } = this;
+    const { relief, spill: field, pouring: amount, light, shadow, clock } = this;
     if (!field || !light || amount < POUR.least || frame.focused) return;
+    // From afar there is none below them, and close up none above.
+    if (leftAt(frame.view.camera) === (tops ? 0 : 1)) return;
     if (!pourIn(relief, field, boundsOf(frame))) return;
     const trail = this.trail.project(frame.placement, now);
-    drawPour([gl, programs, targets, frame], { relief, field, amount, shadow, light, trail }, tops);
+    drawPour(
+      [gl, programs, targets, frame],
+      { relief, field, amount, shadow, light, trail, clock },
+      tops,
+    );
   }
   private drawDawn([gl, programs, targets, frame, now]: DrawnAt) {
     const { relief, shadow, field, flow } = this;

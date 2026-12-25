@@ -349,10 +349,11 @@ float misted = 0.0, sunny = 0.0;
 vec3 sunned(vec3 ink) {
   return mix(ink, mix(u_mistDim, u_mistGlow.rgb, sunny), u_mistGlow.a);
 }
+// As bright as a color can be, but never another one, by which the light on the ground knows it (life/fog-hues.ts).
+vec3 shining(vec3 ink) { return ink / max(1.0, max(ink.r, max(ink.g, ink.b))); }
 vec3 mistInk() {
   // What has the sun shines more than any ground, as bright as its color can be.
-  vec3 ink = sunned(u_mistInk) * mix(${lay.thin}, 1.0, min(misted, ${PILED})) * (1.0 + ${SHINES} * u_mistGlow.a * sunny);
-  return ink / max(1.0, max(ink.r, max(ink.g, ink.b)));
+  return shining(sunned(u_mistInk) * mix(${lay.thin}, 1.0, min(misted, ${PILED})) * (1.0 + ${SHINES} * u_mistGlow.a * sunny));
 }
 // Which character of the mist lies over a place, or -1.
 int mistPart(ivec2 site, vec2 at, vec2 meters) {

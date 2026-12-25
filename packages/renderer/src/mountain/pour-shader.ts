@@ -9,7 +9,7 @@ import { drawingGlsl, letters } from '../shaders/drawings';
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 import { SHADOW } from './horizon';
-import { POUR } from './pour';
+import { POUR, TONGUES } from './pour';
 import { overGlsl } from './shadow-shader';
 import { cells, streaksGlsl, type Streaks } from './streaks';
 
@@ -26,10 +26,6 @@ const FALLS = {
   sways: 0.8,
   stroke: 6,
   slides: [1.2, 2.2],
-  /** The tongues: how wide, m, how fast they come and go, m/s of the noise, and how far down the least and the most of them reach. */
-  tongues: 520,
-  drifts: 5,
-  reaches: [0.12, 1.4],
   /** It lies so high over the ground that the sun is over the ridge sooner, degrees. */
   above: 1.5,
   /** What is left of its light in the mountain's shadow. */
@@ -50,6 +46,7 @@ uniform float u_sill;          // from which height on a ridge has it, m
 uniform float u_close;         // 0-1: how close up it is
 uniform float u_share;         // 0-1: how many of its characters are drawn
 uniform float u_time;
+uniform float u_tongues;       // how far their noise has gone, m
 uniform vec3 u_sunward;        // light.ts CloudLight
 uniform vec3 u_lit;
 uniform vec3 u_dim;
@@ -62,8 +59,8 @@ ${streaksGlsl(FALLS)}void main() {
   float ridge = smoothstep(${float(-POUR.brim)}, ${float(POUR.brim)}, here.g * ${float(POUR.step)} - u_sill);
   if (ridge <= 0.0) discard;
   vec2 way = normalize(here.ba - 127.9);
-  float tongue = skyNoise(at + vec2(0.0, u_time * ${float(FALLS.drifts)}), ${cells(FALLS.tongues)}, 41u);
-  float reach = ${float(POUR.falls)} * u_amount * mix(${FALLS.reaches.map(float).join(', ')}, smoothstep(0.25, 0.75, tongue));
+  float tongue = skyNoise(at + vec2(0.0, u_tongues), ${cells(POUR.tongues)}, ${TONGUES}u);
+  float reach = ${float(POUR.falls)} * u_amount * mix(${POUR.reaches.map(float).join(', ')}, smoothstep(0.25, 0.75, tongue));
   // 0 at the brim, 1 where the last of it goes.
   float down = here.r * ${float(POUR.step)} / max(1.0, reach);
   if (down >= 1.25) discard;
@@ -72,7 +69,7 @@ ${streaksGlsl(FALLS)}void main() {
   thick -= 1.2 * (1.0 - ridge) + 0.8 * (1.0 - min(1.0, 3.0 * u_amount));
   uint hash = cellHash(site());
   float die = dieOf(hash, 0u), other = dieOf(hash, 8u);
-  if (thick <= 0.0 || other >= u_share) discard;
+  if (thick <= 0.0 || other > u_share) discard;
   vec4 cleared = clearedAt(mid, die);
   thick += 0.4 * cleared.y - 1.8 * cleared.x;
   way = swayed(at, way);

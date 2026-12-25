@@ -4,6 +4,7 @@
  * also has heavier characters toward the light and thinner ones on the far side.
  */
 import { MAX_CLASSES } from '../classes';
+import { fogHueGlsl } from '../life/fog-hues';
 import { asVec3, drawingGlsl, letter, letters } from '../shaders/drawings';
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
@@ -48,7 +49,7 @@ uniform vec2 u_way;            // the way to the light, longer the more of it th
 uniform float u_gold;          // 0-1: how gold that is
 uniform float u_afar;          // 0-1: how much one looks at slopes, and not at what is on them
 uniform int u_growing[${MAX_CLASSES}];
-${overGlsl}
+${overGlsl}${fogHueGlsl}
 `) +
   /* glsl */ `
 int woods(int glyph, float by) {
@@ -72,6 +73,8 @@ void main() {
   if (u_shade > 0.0) light *= 1.0 - ${float(1 - SHADED)} * u_shade * clamp(overAt(at) / ${float(SHADOW.sun)} + 0.5, 0.0, 1.0);
   light = clamp(light, -1.0, 1.0);
   vec4 pick = texelFetch(u_picks, ivec2(gl_FragCoord.xy), 0);
+  // Fog lies over the slope, and has its own light.
+  if (foggy(pick.rgb)) discard;
   int code = int(pick.a * 255.0 + 0.5), drawn = code & 128, glyph = code - drawn;
   int kind = u_growing[classAt(mid)];
   if (kind > 0 && u_afar > 0.0) {

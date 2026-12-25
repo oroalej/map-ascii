@@ -247,6 +247,13 @@ describe('pouring over the ridge', () => {
     expect(mountain.talk(LEE)).toBe('inside');
     expect(mountain.over(PLAIN, camera(15))).toBe(false);
   });
+  it('is told of also where the slopes have no other clouds', () => {
+    const clouds = { ...config.clouds, hours: [[0, 0.2, 1700]] as [number, number, number][] };
+    const mountain = spills({}, { ...config, clouds, pours });
+    expect(mountain['reached'](around(LEE, 0.002))).toBe(false);
+    expect(mountain.shown(around(LEE), camera(15))).toBe(true);
+    expect(mountain.shown(around(PLAIN), camera(15))).toBe(false);
+  });
   it('needs a wind, an open sky and a pack that has it', () => {
     for (const none of [spills({ wind: { from: 90, strength: 0.1 } }), spills({}, config)])
       expect(none.over(LEE, camera(15))).toBe(false);

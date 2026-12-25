@@ -73,17 +73,9 @@ export function fogLight({
   };
 }
 
-const pure = (color: readonly number[]) => color.map((part) => part / Math.max(...color));
-/**
- * The two colors that any character of it is between, each as bright as can be: so whatever lights the
- * ground anew (drawings/gold.ts) knows what is fog and leaves it be. `ink` is what it has without the sun.
- */
-export const fogHues = ({ color, dim, share }: FogLight, ink: readonly number[]) =>
-  [dim, color].map((glow) => pure(ink.map((part, i) => lerp(part, glow[i]!, share))));
-
 /** Whether that is plain enough for people to talk about, once the sun is up. */
-export const goldenFog = (sunAt: Sun | undefined, cloudCover: number): boolean =>
-  !!sunAt &&
-  sunAt.altitude > 0 &&
-  sunAt.altitude < 12 &&
-  fogLight({ sunAt, weather: { cloudCover } }).share > 0.6;
+export const goldenFog = (
+  sunAt: Sun | undefined,
+  weather: { cloudCover: number; shaded: number },
+): boolean =>
+  !!sunAt && sunAt.altitude > 0 && sunAt.altitude < 12 && fogLight({ sunAt, weather }).share > 0.6;

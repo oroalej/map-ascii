@@ -11,7 +11,7 @@ import { overUniforms } from './dawn-drawing';
 import { leftAt, lies, smoothTexture } from './drawing';
 import type { MountainShadow } from './horizon';
 import type { CloudLight } from './light';
-import type { PourField } from './pour';
+import { tonguesAt, type PourField } from './pour';
 import { pourFragment } from './pour-shader';
 
 /** From where one looks down on it to where one is in it, m to a character. */
@@ -37,12 +37,14 @@ export type PourFrame = {
   shadow: MountainShadow;
   light: CloudLight;
   trail: readonly TrailPoint[];
+  /** The real clock, s. */
+  clock: number;
 };
 
 /** `tops`: from above, over everybody; else what is left of it close up, among them. */
 export function drawPour(
   [gl, programs, targets, frame]: Parameters<Drawing>,
-  { relief, field, amount, shadow, light, trail }: PourFrame,
+  { relief, field, amount, shadow, light, trail, clock }: PourFrame,
   tops: boolean,
 ): void {
   const near = leftAt(frame.view.camera);
@@ -66,6 +68,7 @@ export function drawPour(
       u_close: ramp(-wide, [-CLOSE[0], -CLOSE[1]]),
       u_share: share,
       u_time: frame.time,
+      u_tongues: tonguesAt(clock),
       u_sunward: light.sunward,
       u_lit: light.lit,
       u_dim: light.dim,

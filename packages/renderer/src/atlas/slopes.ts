@@ -18,8 +18,8 @@ export class SlopesState {
   /** The clouds on the pack's mountain, once its relief has come (mountain/). */
   mountain: MountainClouds | undefined;
   heights: Relief | undefined;
-  /** Whether its ridges and ravines are asked for: once, as they are only a finer look. */
-  hillsAsked = false;
+  /** From when on its ridges and ravines may be asked for, ms: never again once they are, unless that failed. */
+  hillsFrom = 0;
 
   /** The mud that its rain washes into the city's rivers, once those have come (silt/). */
   mud: MuddyWater | undefined;
@@ -142,7 +142,7 @@ export const loadMountain = (atlas: AtlasState, relief: Relief) => {
       // Another may have come by now, or none.
       if (relief !== slopes.heights) return;
       slopes.mountain = new of.MountainClouds(config, relief);
-      slopes.hillsAsked = false;
+      slopes.hillsFrom = 0;
       slopes.couldRain = canRainOnMountain(atlas);
       atlas.emit('mountainrainchange', null);
       atlas.day.lastSun = -Infinity;
@@ -153,21 +153,28 @@ export const loadMountain = (atlas: AtlasState, relief: Relief) => {
   );
 };
 
+/** After so long they are asked for again if they didn't come, ms. */
+const HILLS_AGAIN = 30_000;
+
 /** Asks for the mountain's ridges and ravines once it is in view and the map stands. */
 export const askForHills = (atlas: AtlasState) => {
   const { slopes, options } = atlas;
   const { mountain } = slopes;
-  if (!mountain || slopes.hillsAsked || !options.hills || atlas.readyMs === null) return;
+  if (!mountain || !options.hills || atlas.readyMs === null) return;
+  const now = performance.now();
+  if (now < slopes.hillsFrom) return;
   if (!mountain.rises(viewBounds(atlas))) return;
-  slopes.hillsAsked = true;
+  slopes.hillsFrom = Infinity;
   options.hills().then(
     (hills) => {
       if (mountain !== slopes.mountain) return;
       mountain.setHills(hills);
       atlas.drawDirty = true;
     },
-    // Its slopes stay as flat as they were.
-    () => {},
+    // Its slopes stay as flat as they were for now.
+    () => {
+      if (mountain === slopes.mountain) slopes.hillsFrom = performance.now() + HILLS_AGAIN;
+    },
   );
 };
 
