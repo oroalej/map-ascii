@@ -20,6 +20,7 @@ import {
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { sunward } from '../sunlight';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { nightAt } from './night';
 import { flag, looksFrom, SHEET, stampSheet, type Looks, type Stamp } from './furniture';
 
 /** The most m a character covers and still has a roof's own color. */
@@ -128,6 +129,14 @@ function sheetOf(gl: GL, programs: Programs): WebGLTexture {
   return sheet;
 }
 
+const nobodies = new WeakMap<Programs, WebGLTexture>();
+/** No homes to tell of (drawings/homes.ts): all windows go by their class. */
+function nobodyOf(gl: GL, programs: Programs): WebGLTexture {
+  let nobody = nobodies.get(programs);
+  if (!nobody) nobodies.set(programs, (nobody = createTexture(gl, gl.RGBA8, gl.RGBA, 1, 1)));
+  return nobody;
+}
+
 /** Roof paints without a color are bare concrete: such a roof is a slab. A bit each, from 1. */
 export function slabPaints(roofs: ArrayLike<number>): number {
   let bits = 0;
@@ -190,8 +199,6 @@ export function litWindows(shares: Float32Array = DEFAULT_SHARES): Float32Array 
   return lit;
 }
 
-/** How far it is night, 0-1. */
-export const nightAt = (daylight: number) => clamp01((0.6 - daylight) / 0.5);
 /** How bright a roof is once all under it sleep, as a share of the evening's. */
 const ASLEEP = 0.55;
 const NOON = 720;
@@ -262,14 +269,15 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     u_night: nightAt(frame.daylight),
     u_slabs: slabPaints(theme.uniforms.roofs),
     u_awake: frame.awake ?? ALL_UP,
+    u_light: targets.lightTex,
+    u_cut: frame.cut,
+    u_homes: frame.homes?.texture(gl, programs) ?? nobodyOf(gl, programs),
   };
   gl.useProgram(roof.program);
   setChangedUniforms(
     roof,
     {
       ...shared,
-      u_light: targets.lightTex,
-      u_cut: frame.cut,
       u_lit: litWindows(frame.weather.windowShare),
       u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
       u_spell: frame.weather.windowSpell ?? 0,

@@ -103,6 +103,7 @@ const HABITS: Partial<
   // Evenings are spent at home; the small hours are for sleep.
   homes: { dusk: 1.4, late: 0, rain: 0.7 },
   videoke: { rain: 0.7 },
+  television: { rain: 0.7 },
   market: { dawn: 1.4, rain: 0.7 },
 };
 

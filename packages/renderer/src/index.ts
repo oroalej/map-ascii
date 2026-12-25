@@ -246,6 +246,9 @@ import type { CityTrees } from './species';
 import type * as SurfacesModule from './surfaces';
 import type * as RoadsModule from './roads';
 import type * as DrawingsModule from './drawings';
+import type { Homes } from './drawings/homes';
+import type { Homecoming } from './touch/homecoming';
+import type { LightsOut } from './touch/lights-out';
 import { characterMeters, characterWidth, isFar } from './characters';
 import { Playbill } from './playbill';
 import type * as ScenesModule from './scenes';
@@ -277,7 +280,7 @@ import type { Hold, HoldMap, HoldThing } from './touch/hold';
 import type { LittleClouds } from './touch/cloud';
 import type { Fireflies, FireflyScene } from './touch/fireflies';
 import type { GroundFrame } from './touch/ground';
-import type { LiveTouch, Touches } from './touch/touches';
+import type { LiveTouch, Touch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
 export type { EmojiInView } from './life/emoji-view';
 import { daylight as daylightAt, solarPosition, sunGlint, type Sun } from './life/sun';
@@ -332,7 +335,7 @@ import { TileCache, type LoadedTile } from './tile-cache';
 import { tileKey, type TileId } from './tiles';
 import type { Fields } from './fields';
 import type { Runoff } from './runoff';
-import type { Cuts, Sights, Waters } from './storm';
+import type { Cuts, Drains, DrainTap, Sights, Waters } from './storm';
 import type { MistTrail, Wildlife } from './wildlife';
 import type { WildCue, WildScene } from './wildlife/scene';
 import type { Calendar } from './fields/farms';
@@ -1313,6 +1316,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     !!options.climate?.crops?.rice,
     !!options.cityLife?.sounds?.roosters,
     !!options.cityLife?.works?.construction,
+    !!options.cityLife?.parking,
   );
   const { source } = tileCache;
   if (options.climate?.rivers) source.setRivers();
@@ -1781,6 +1785,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const feel = { moods, reach, cap, says };
     taps.add({ generation, frame, at, pointer: 'feel', cellMeters: 1, feel });
   };
+  /** It lasts from now, not from when whoever shows it was made. */
+  const showBubble = (bubble: Touch) => touches!.add([bubble], performance.now());
   /** The people of the brownout there is, or was until a moment ago. */
   let outageCrowd: OutageCrowd | undefined;
   const inOutage = (agents: VisibleAgent[], now: number): VisibleAgent[] => {
@@ -1792,7 +1798,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       return agents;
     }
     if (outage && outageCrowd?.id !== outage.id)
-      outageCrowd = new touch.OutageCrowd(outage, feelAt, (bubble) => touches!.add([bubble], now));
+      outageCrowd = new touch.OutageCrowd(outage, feelAt, showBubble);
     const scene = {
       now,
       rain: rainOnLife(),
@@ -1810,6 +1816,27 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let chickens: Chickens | undefined;
   /** Real seconds, the same for every visitor. */
   const sharedTime = () => now().getTime() / 1000;
+  /** What the houses have on in the evening, in a city that says how its evenings go. */
+  let homes: Homes | undefined;
+  let homecoming: Homecoming | undefined;
+  let lightsOut: LightsOut | undefined;
+  const tellHomes = (at: number) => {
+    const evening = options.cityLife?.evening;
+    if (evening && (homes ??= new drawings!.Homes(evening)))
+      homes.update({
+        now: at,
+        shared: sharedTime(),
+        minutes: cityMinutes,
+        day: cityDay,
+        fixed: midnight === undefined,
+        still: reducedMotion,
+        daylight,
+        camera,
+        tiles: roadLayers!.tiles,
+        swarms: wildlife?.lampSwarms,
+      });
+    return homes;
+  };
   /** What the wild animals and the rice fields go by, for a cursor there (wildlife/scene.ts). */
   const wildScene = (
     agents: VisibleAgent[],
@@ -1835,6 +1862,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       read: classRead,
       fixtures: shownFixtures(),
       lit: lampsShown,
+      burns: (lamp) => !!power?.burning(lamp, daylight),
+      flights: {
+        months: options.climate?.termites?.months,
+        month: life.month ?? cityMonth,
+        chosen: !!life.month,
+        day: cityDay,
+        seed: sky.seed,
+      },
       sunAltitude: emojiSunAltitude ?? 90,
       minutes: cityMinutes,
       rain: wetness?.rain ?? currentRain(),
@@ -1884,6 +1919,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       gusts?.clear();
       lights?.clear();
       chickens?.clear();
+      homecoming?.clear();
       wildlife?.clear();
       fields?.clear();
       touching = [];
@@ -2270,11 +2306,40 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         agents = agents.filter(others);
         eased = eased.filter(others);
       }
+      // So are those who turn off to their houses in the evening, and they are drawn on their way there.
+      let homeward: VisibleAgent[] = [];
+      if (homes && !inPast()) {
+        const click = ([lng, lat]: readonly [number, number], id: number) =>
+          emit('cue', { kind: 'lampswitch', id, lng, lat });
+        lightsOut ??= new touch!.LightsOut(showBubble, click, feelAt);
+        lightsOut.update({
+          now: at / 1000,
+          bounds: viewBounds(),
+          switched: homes.switched,
+          swarms: wildlife?.lampSwarms ?? [],
+          televisions: homes.televisions,
+          dark: isDark,
+        });
+        homecoming ??= new touch!.Homecoming(showBubble, click);
+        homeward = homecoming.update(eased, {
+          now: at,
+          zoom: camera.zoom,
+          bounds: viewBounds(),
+          tiles: lifeInputs,
+          homes,
+          drawn: roadLayers?.tiles ?? [],
+          busy: [inspected?.id, hold?.still, inHand, ride?.id],
+          dark: isDark,
+        });
+        agents = homecoming.others(agents, true);
+        eased = homecoming.others(eased);
+      }
       // Whoever comes to their door and the wild animals are in no answer: the cells take them on with
       // the next one, or once one of them comes or goes.
       const answered = agents;
       let joined = eased;
       if (outageCrowd || currentOutage()) joined = inOutage(joined, at);
+      if (homeward.length) joined = [...joined, ...homeward];
       if (drawnLife) joined = withWildlife(joined, pointer, wind);
       if (joined !== eased) {
         eased = joined;
@@ -3518,6 +3583,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The water in the low streets (storm/waters.ts), the lines a storm brings down (storm/cuts.ts), and what else it shows. */
   let waters: Waters | undefined;
   let cuts: Cuts | undefined;
+  let drains: Drains | undefined;
   let sights: Sights | undefined;
   const loadStorm = () =>
     void import('./storm').then(
@@ -3533,8 +3599,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           report: reportOutage,
           crackled: ([lng, lat], loud) => emit('interact', { kind: 'sparks', loud, lng, lat }),
         });
+        drains = new storm.Drains();
         sights = new storm.Sights([
-          new storm.Whirls(),
+          drains,
+          new storm.Whirls(drains.stuck),
           new storm.Rafts(),
           new storm.Wire(),
           new storm.Generators(),
@@ -3572,6 +3640,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       rain: cityRain(),
       storm: storming(),
       ago: (seconds) => passingShower(new Date(now().getTime() - seconds * 1000))?.rain ?? 0,
+      ponds: (gutter) => drains?.ponds(gutter, performance.now()) ?? [],
     });
     // The streets are wet for as long as water stands in them.
     const { flood } = waters;
@@ -3609,6 +3678,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       night: 1 - daylight,
       lively: lifeActive(),
       storm: storming(),
+      rain: cityRain(),
       level: flooding()?.level ?? 0,
       depth: waters!.depth,
       wind,
@@ -4589,6 +4659,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               fresh && !isFocused(focus)
                 ? drawings.awakeRoofs(daylight, cityMinutes, options.cityLife)
                 : undefined,
+            homes: tellHomes(now),
+            glow: {
+              tiles: roadLayers.tiles,
+              minutes: cityMinutes,
+              now,
+              life: options.cityLife,
+              past: inPast(),
+              still: reducedMotion,
+              figures: folkloreQuads,
+            },
             species: species(),
             time: reducedMotion ? 0 : time,
             flooded: flooding() && waters!.depth,
@@ -5155,6 +5235,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     return true;
   };
 
+  /** A storm drain was clicked (storm/drains.ts): whoever is near is glad that the water goes down. */
+  const answerDrain = ({ did, at }: DrainTap, tap: Parameters<TapQueue['add']>[0]) => {
+    const [lng, lat] = at;
+    drawDirty = true;
+    emit('interact', { kind: 'drain', did, lng, lat });
+    if (did === 'plop') return taps.add({ ...tap, ground: 'water' });
+    if (did === 'raked') return feelAt(at, ['thumbs'], 14, 1);
+    feelAt(at, ['happy', 'cheers', 'thumbs'], 40, 2, 'drained');
+  };
+
   /**
    * A tap on nobody: whatever is there may answer (touch.ts), once it has been read back, or the
    * light it is for. False where nothing can be read, and the tap is only the simulation's.
@@ -5189,6 +5279,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         taps.add(wet ? { ...tap, ground: field } : tap);
         return;
       }
+      const drain =
+        ground && ground.kind !== 'flood'
+          ? undefined
+          : drains?.tap(tap.at, characterMeters(camera));
+      if (drain) return answerDrain(drain, tap);
       // Rainwater ripples as well, and carries that off. Nothing falls or starts there.
       const stream = ground ? undefined : waterInReach()?.at(lng, lat, characterMeters(camera));
       if (stream) {
@@ -5576,6 +5671,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       ),
       frogs: wildlife?.chorus ?? { calls: [], hops: [], hush: 0, count: 0 },
       swarms: wildlife?.swarms ?? [],
+      lampSwarms: wildlife?.lampSwarms,
+      televisions: inPast() ? undefined : homes?.televisions.filter((at) => !isDark(at)),
     }),
     getProfile: () => profiler?.snapshot(gpuRenderer) ?? null,
     resetProfile: () => profiler?.reset(),

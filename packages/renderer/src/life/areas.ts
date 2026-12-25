@@ -16,7 +16,7 @@ const KINDS: readonly LifeArea['kind'][] = [
   'peddler-exclusion',
 ];
 /** An area's water field, and which of its optional ones it has. */
-const Flag = { water: 1, seating: 2, stripes: 4 } as const;
+const Flag = { water: 1, seating: 2, stripes: 4, mall: 8 } as const;
 
 export type PackedAreas = {
   /** Per area: its index in `KINDS`, and its `Flag` bits. */
@@ -38,6 +38,7 @@ export function packAreas(geo: LifeGeometry): void {
       (a) =>
         (a.water ? Flag.water : 0) |
         (a.seating ? Flag.seating : 0) |
+        (a.mall ? Flag.mall : 0) |
         (a.crossingStripes ? Flag.stripes : 0),
     ),
     rings: flattenPolygons(areas.map((a) => a.rings)),
@@ -57,6 +58,7 @@ function unpack(packed: PackedAreas): LifeArea[] {
       rings: ring,
       water: (flags & Flag.water) !== 0,
       ...(flags & Flag.seating ? { seating: true } : {}),
+      ...(flags & Flag.mall ? { mall: true } : {}),
       ...(flags & Flag.stripes ? { crossingStripes: stripes[next++]! } : {}),
     };
   });

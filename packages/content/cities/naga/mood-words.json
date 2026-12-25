@@ -2368,6 +2368,140 @@
       ]
     },
     {
+      "moods": ["home"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Nakapuli na ako!",
+          "en": "I'm home!",
+          "fil": "Nakauwi na ako!"
+        },
+        {
+          "bcl": "Haaay, harong na.",
+          "en": "Ahh, home at last.",
+          "fil": "Haaay, bahay na."
+        },
+        {
+          "bcl": "Yaon na ako!",
+          "en": "Here I am!",
+          "fil": "Nandito na ako!"
+        },
+        {
+          "bcl": "Ano an pamanggihan?",
+          "en": "What's for supper?",
+          "fil": "Ano ang hapunan?"
+        },
+        {
+          "bcl": "Ano an palabas sa TV?",
+          "en": "What's on TV?",
+          "fil": "Ano ang palabas sa TV?"
+        },
+        {
+          "bcl": "Marhay na banggi!",
+          "en": "Good evening!",
+          "fil": "Magandang gabi!"
+        }
+      ]
+    },
+    {
+      "moods": ["lightsout"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Paronga an ilaw!",
+          "en": "Turn off the light!",
+          "fil": "Patayin ang ilaw!"
+        },
+        {
+          "bcl": "An ilaw, dali!",
+          "en": "The light, quick!",
+          "fil": "Ang ilaw, dali!"
+        },
+        {
+          "bcl": "Paronga nguna an ilaw.",
+          "en": "Lights off for now.",
+          "fil": "Patayin muna ang ilaw."
+        },
+        {
+          "bcl": "Parongon mo an mga ilaw!",
+          "en": "Turn off all the lights!",
+          "fil": "Patayin mo ang mga ilaw!"
+        },
+        {
+          "bcl": "Diklom nguna kita.",
+          "en": "We'll sit in the dark a bit.",
+          "fil": "Dilim muna tayo."
+        }
+      ]
+    },
+    {
+      "moods": ["swarmed"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakul na layog-layog!",
+          "en": "So many flying insects!",
+          "fil": "Ang daming gamu-gamo!"
+        },
+        {
+          "bcl": "Hala, layog-layog!",
+          "en": "Oh no, winged termites!",
+          "fil": "Hala, gamu-gamo!"
+        },
+        {
+          "bcl": "Hali diyan!",
+          "en": "Get away!",
+          "fil": "Alis diyan!"
+        },
+        {
+          "bcl": "Yaon sa buhok ko!",
+          "en": "It's in my hair!",
+          "fil": "Nasa buhok ko!"
+        },
+        {
+          "bcl": "Sa mata ko, aray!",
+          "en": "My eye, ow!",
+          "fil": "Sa mata ko, aray!"
+        },
+        {
+          "bcl": "Tig-uran na nanggad!",
+          "en": "It's rainy season for sure!",
+          "fil": "Tag-ulan na talaga!"
+        }
+      ]
+    },
+    {
+      "moods": ["bedtime"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Turog na kita.",
+          "en": "Let's go to sleep.",
+          "fil": "Tulog na tayo."
+        },
+        {
+          "bcl": "Marhay na banggi!",
+          "en": "Good night!",
+          "fil": "Magandang gabi!"
+        },
+        {
+          "bcl": "Sa aga na sana giraray.",
+          "en": "More tomorrow.",
+          "fil": "Bukas na lang ulit."
+        },
+        {
+          "bcl": "Haaa... tungka na ako.",
+          "en": "Yaaawn... I'm sleepy.",
+          "fil": "Haaa... antok na ako."
+        },
+        {
+          "bcl": "Naghahalat an higdaan ko.",
+          "en": "My bed is waiting.",
+          "fil": "Naghihintay ang higaan ko."
+        }
+      ]
+    },
+    {
       "moods": ["mosquito"],
       "subjects": ["person"],
       "lines": [

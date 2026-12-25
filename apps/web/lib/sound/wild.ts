@@ -4,8 +4,11 @@ import { SHOT_GAIN, swarming, type Level } from './mix';
 import type { ShotName } from './synth';
 import { atHand, clamp, closeness, fade, hearFrom, nearness, ramp } from './view';
 
-/** One sound of one animal or worker (crews.ts), now; `who` always has the same take of it. */
-export type Cry = { name: ShotName; rate: number; level: Level; who?: number };
+/**
+ * One sound of one animal or worker (crews.ts), now or `delay` seconds from now; `who` always has the
+ * same take of it.
+ */
+export type Cry = { name: ShotName; rate: number; level: Level; who?: number; delay?: number };
 
 /** So few croaks, or landings, are heard at a time, s, unless a nearer frog joins in. */
 const FEW = 2;
@@ -21,8 +24,8 @@ const FAINT = 0.004;
 /** What a look tells is new only if the last one was no longer ago than this, s. */
 const STALE = 1;
 
-/** A stable share (0-1) of a frog, by which one it is. */
-const trait = (id: number, salt: number) => {
+/** A stable share (0-1) of a frog, or a car, by which one it is. */
+export const trait = (id: number, salt: number) => {
   let hash = Math.imul(Math.floor(id) ^ salt, 0x9e3779b1);
   hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
   return ((hash ^ (hash >>> 13)) >>> 0) / 4294967296;
@@ -171,6 +174,8 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   sickle: { name: 'sickle', rate: [0.92, 1.1] },
   quacks: { name: 'quacks', rate: [0.95, 1.06], hand: true },
   sweep: { name: 'sweep', rate: [0.94, 1.06] },
+  // Through a window: softer than a streetlight's under the visitor's own finger.
+  lampswitch: { name: 'lampSwitch', rate: [0.86, 1.02], gain: 0.6 },
 };
 /** Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time. */
 const GAP: Partial<Record<ShotName, number>> = { coo: 5 };

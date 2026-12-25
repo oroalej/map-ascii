@@ -469,6 +469,8 @@ describe('the year in words', () => {
     const rivers = { level: months(0), source };
     const grass = { dry: months(0), source };
     expect(yearlyThings({ ...base, rivers })).toEqual(['rivers']);
+    const termites = { months: months(0.3), source };
+    expect(yearlyThings({ ...base, rivers, termites })).toEqual(['rivers', 'winged termites']);
     expect(yearlyThings({ ...base, ...trees(kind('Fig', {})), grass, rivers, crops })).toEqual([
       'trees',
       'grass',
@@ -515,5 +517,12 @@ describe('the year in words', () => {
     expect(monthHint(climate, 12)).toBe('Trees and grass green.');
     expect(monthHint({ ...base, rivers: climate.rivers }, 12)).toBeUndefined();
     expect(monthHint(undefined, 1)).toBeUndefined();
+    // Whatever flies then comes last, and does not make a green month any less green.
+    const flying = { ...climate, termites: { months: months(0.25, 0.24, 0, 0.9), source } };
+    expect(monthHint(flying, 1)).toBe(
+      'Grass dry in patches. Rivers low. Winged termites at the lamps.',
+    );
+    expect(monthHint(flying, 2)).toBe('Grass dry. Rivers full.');
+    expect(monthHint(flying, 4)).toBe('Trees and grass green. Winged termites at the lamps.');
   });
 });

@@ -467,7 +467,10 @@ export function packBeams(
   return cast;
 }
 
-/** Rear light only from braking vehicles admitted as detailed stamps in this same frame. */
+/**
+ * Rear light only from vehicles that brake, red, or back up, as white as their beams, and are admitted as
+ * detailed stamps in this same frame.
+ */
 export function packBrakeGlow(
   out: Uint8Array,
   grid: LightGrid,
@@ -476,18 +479,20 @@ export function packBrakeGlow(
   scratch?: ConePackingScratch,
 ): number {
   prepareCones(scratch, grid, agents.length, -1, BRAKE_GLOW);
-  const g = lightByte(LampState.beam, BRAKE_GLOW.seed);
+  const [red, white] = [BRAKE_GLOW.seed, 0].map((seed) => lightByte(LampState.beam, seed));
   let cast = 0;
   for (let i = 0; i < agents.length; i++) {
     const agent = agents[i]!;
+    const lamps = agent.lamps?.kind;
     if (
       !stampedVehicles[i] ||
       agent.kind !== 'vehicle' ||
       agent.parked ||
       !hasTurnSignals(agent.vehicle) ||
-      agent.lamps?.kind !== 'brake'
+      (lamps !== 'brake' && lamps !== 'reverse')
     )
       continue;
+    const g = lamps === 'brake' ? red! : white!;
     if (cachedCone(out, grid, agent, -1, BRAKE_GLOW, BRAKE_GLOW.minCells, g, scratch, i)) cast++;
   }
   return cast;

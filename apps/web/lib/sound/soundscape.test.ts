@@ -363,6 +363,26 @@ it('hears those who mend the road for as long as they are on the map', async () 
   play.mockRestore();
 });
 
+it('shuts the doors of a car that has parked, and ticks its hazard lights while it waits', () => {
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const look = (parking: SoundingAgent['parking'], on = false) => {
+    const at = { kind: 'vehicle', vehicle: 'car', inspectionId: 3, lng: 0, lat: 0 } as const;
+    const lamps = { kind: 'hazard', on } as const;
+    s = scene({ zoom: 20.5, agents: [{ ...at, parking, ...(parking === 'waits' && { lamps }) }] });
+    play.mockClear();
+    vi.advanceTimersByTime(250);
+    return play.mock.calls.map(([name, , delay]) => [name, delay]);
+  };
+  expect([look('waits'), look('waits', true).length]).toEqual([[], 6]);
+  const delays = play.mock.calls.map(([, , delay]) => delay!);
+  expect(delays).toEqual([...new Set(delays)].sort((a, b) => a - b));
+  expect([look('turns'), look('doors'), look('doors')]).toEqual([[], [['carDoor', undefined]], []]);
+  stop();
+  play.mockRestore();
+});
+
 it('ends what is left of an answer when the same one is clicked again, or nobody watches', async () => {
   s = { ...s, rain: 0 };
   context.state = 'running';

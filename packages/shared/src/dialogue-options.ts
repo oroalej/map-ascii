@@ -20,7 +20,14 @@ export const SCENE_PROFILES: readonly DialogueProfile[] = [
   'rescue',
   'power',
   'flood',
+  'drain',
+  'drained',
   'waves',
+  'parking-full',
+  'parking-guide',
+  'parking-in',
+  'parking-out',
+  'parking-bags',
   'noticed',
 ];
 export const LOOK_ANCHORS: readonly DialogueAnchor[] = [

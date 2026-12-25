@@ -386,6 +386,8 @@ import type { KiteDay } from './kite-day';
 import { BareLand } from '../fields/bare';
 import { Kites, KITES } from './kites';
 import { placeSeed } from './lights';
+import { ParkingLots } from './lots';
+import type { LotConfig, LotDeed, LotTraffic } from './lots/types';
 import { UmbrellaMotion } from './umbrellas';
 import { MomentHost, type MomentOptions } from './moments-host';
 import { assignEventCues, eventCheers } from './event-cues';
@@ -846,6 +848,8 @@ export type Mover = {
   latYaw?: number;
   maneuver?: RoadManeuver;
   laneSignal?: 'left' | 'right';
+  /** Vehicles: where it really is while it turns off its street into a parking bay, or out of one. */
+  offRoad?: Pose;
   lanePatience?: number;
   laneCooldown?: number;
   filterRetry?: number;
@@ -1195,6 +1199,8 @@ export type Parked = {
   /** Whose hours it keeps, and its stable place in that slot's share (`classifyParked`). */
   slot?: ParkingSlot;
   share?: number;
+  /** It stands in a bay that lots/ keeps, by hours of its own. */
+  lot?: true;
 };
 
 export type Bird = {
@@ -1721,6 +1727,8 @@ export class TileLife {
   private readonly birdFlightStep: BirdFlightStep = { dt: 0, targetX: 0, targetY: 0, speed: 0 };
   private readonly birdFlightPointer = { x: 0, y: 0, reach: 0 };
   readonly parked: Parked[] = [];
+  /** The parking lots cars come and go at, if the city has hours for them (life/lots). */
+  lots?: LotTraffic;
   /** Trains standing by on sidings: one entry per car (`spawnStandby`). */
   readonly standby: Parked[] = [];
   /** Street vendors with their carts (`spawnStalls`). */
@@ -1753,6 +1761,18 @@ export class TileLife {
   *residentMovers() {
     yield* this.movers;
     yield* this.suppressedGround?.movers.hidden ?? [];
+  }
+  /** Every car that stands here, also those that are out of sight while an event has the ground. */
+  *residentParked() {
+    yield* this.parked;
+    yield* this.suppressedGround?.parked.hidden ?? [];
+  }
+  /** Takes a parked car away for good. */
+  unpark(car: Parked) {
+    for (const cars of [this.parked, this.suppressedGround?.parked.hidden]) {
+      const at = cars?.indexOf(car) ?? -1;
+      if (at >= 0) cars!.splice(at, 1);
+    }
   }
   reconcileSeasonalActors(
     blocked: (owner: GroundAgent) => boolean,
@@ -2383,7 +2403,7 @@ export class TileLife {
       seed,
       this.stalls,
       (m) => this.canIdle(m),
-      (m) => this.momentHost.holds(m) || (m.kind === 'cat' && this.fleeing(m)),
+      (m) => !!m.offRoad || this.momentHost.holds(m) || (m.kind === 'cat' && this.fleeing(m)),
       true,
       { x: tile.x * EXTENT, y: tile.y * EXTENT },
     );
@@ -3842,6 +3862,7 @@ export class TileLife {
    * lane beside the middle of the road, which rounds the corners the cursor cuts sharp.
    */
   pose(m: Mover, out: Pose = { x: 0, y: 0, hx: 0, hy: 0 }, identity = m): Pose {
+    if (m.offRoad) return Object.assign(out, m.offRoad);
     const corner = this.cornerOn(m, identity),
       at = this.cornerAt;
     const offset = this.offsetOf(m, identity) * this.perMeter;
@@ -4891,7 +4912,7 @@ export class TileLife {
   }
 
   /** The point `distance` tile units along `line`, and the line's heading there. */
-  private pointAt(line: number, distance: number) {
+  pointAt(line: number, distance: number) {
     const { coords } = this.geo;
     let v = this.first(line);
     while (v < this.last(line) - 1 && this.along[v + 1]! <= distance) v++;
@@ -6773,7 +6794,7 @@ export class TileLife {
     const { wading } = this;
     this.wading = flood && (wading ?? new Wading(this, this.along, flood));
     if (!flood) return [];
-    this.wading!.rise(flood.level);
+    this.wading!.rise(flood);
     return wading
       ? []
       : this.movers.filter((m) => m.v === undefined && !m.emergency && this.wading!.floods(m));
@@ -9299,6 +9320,7 @@ export class TileLife {
               m.emergency = state;
             }
           }
+          this.lots?.limit(m, dt, kinematicsOf(m.vehicle).brake * this.perMeter, limit);
           const driver = hasTemperament(m) ? this.driver : undefined;
           if (driver) {
             driver.brake = brakeShare(m);
@@ -9335,6 +9357,12 @@ export class TileLife {
             this.signals.vehicleSpeed(m, dt, clock),
           );
         if (m.swing && (m.swing.left -= dt) <= 0) m.swing = undefined;
+        // On its way into a bay or out of one: lots/ moves it.
+        if (m.offRoad) {
+          m.waiting = 0;
+          m.v = 0;
+          continue;
+        }
         if (this.scenes.held(m) || emergencyParked(m)) {
           m.waiting = 0;
           env?.diagnostics?.hold(m, 'service');
@@ -12287,6 +12315,8 @@ export type VisibleAgent = {
   bathes?: number;
   /** The name of one that nobody simulates (fields/, life/flyways.ts), so has nothing to describe. */
   fieldLabel?: string;
+  /** Cars at a parking lot: what they are up to there; and the attendant, who waves them in. */
+  parking?: LotDeed | 'guides';
   /** Out only for the season, as whom its legend names: at the graves, at Mass, or at a stall. */
   season?: 'visitors' | 'congregations' | 'stalls';
   /** What the legend lists it as, instead of by its kind (in-view.ts); the main thread's own only. */
@@ -12767,6 +12797,8 @@ export class LifeWorld {
     this.yieldingActors.delete(mover);
     this.passingActors.delete(mover);
     life.release(mover);
+    // Whoever comes back to the street starts in a lane.
+    if (mover.offRoad) delete mover.offRoad;
   }
   private letGo(lifted: Lifted, done: 'down' | 'back', at = lifted.from.at) {
     const back = done === 'back';
@@ -12855,6 +12887,30 @@ export class LifeWorld {
   private readonly patience = new Patience();
   /** Parked cars whose alarm is going: since when and until when, on `emojiClock`. */
   private alarms?: WeakMap<Parked, { from: number; until: number }>;
+  /** Cars that come and go at the parking lots, and the people around them. */
+  readonly lots = new ParkingLots({
+    tiles: () => this.tiles.values(),
+    owns: (life, p) => this.owns(life, p),
+    clock: (owner) => (owner && this.inspection?.clock(owner, this.clock)) ?? this.clock,
+    emojiClock: () => this.emojiClock,
+    levels: () => this.lastLevels,
+    shown: (life, m) =>
+      life.visibleMover(
+        m,
+        this.lastLevels,
+        this.inspection?.crowd(m, this.lastCrowd) ?? this.lastCrowd,
+      ),
+    free: (life, m) => this.owns(life, m) && !this.inspection?.held(m) && !this.keepsStill(m),
+    held: (owner) => !!this.inspection?.held(owner),
+    takeOff: (life, m) => this.takeOff(life, m),
+    handOver: (from, to) => this.inspection?.handOver(from, to),
+    crossings: () => this.junctions,
+    talk: () => ({
+      emoji: this.emojiObserver,
+      dialogue: this.momentOptions?.enabled === false ? undefined : this.momentOptions?.dialogue,
+      periods: this.momentOptions?.periods,
+    }),
+  });
   /** Someone on foot greets the visitor once, and then wants to be left alone. */
   private pokePerson(life: TileLife, person: Mover | Gatherer, minutes: number): TapReply {
     const clock = this.emojiClock;
@@ -13077,6 +13133,7 @@ export class LifeWorld {
               },
               agent: (target, tap) =>
                 this.kites.wave(target.owner, target.agent) ??
+                this.lots.people.wave(target.owner) ??
                 this.rescue.wave(target.owner) ??
                 this.tapAnimal(target, tap, zoom) ??
                 this.tapAgent(target, minutes, zoom, rain),
@@ -13258,6 +13315,10 @@ export class LifeWorld {
   private flyways: readonly FlywayConfig[] = [];
   setFlyways(config: readonly FlywayConfig[] | undefined) {
     this.flyways = config ?? [];
+  }
+  /** The hours of the lots are in the levels of `visible()`; without them no car comes or goes. */
+  setParking(config: LotConfig | undefined) {
+    this.lots.configure(config);
   }
   /** Whatever is in the way over part of a street. */
   readonly narrows = new Narrows();
@@ -14099,6 +14160,7 @@ export class LifeWorld {
       this.profiler.registerPopulation(entry.key, life.movers);
       (this.preparedRegistered ??= new WeakSet()).add(life);
     }
+    yield* this.lots.prepare(life);
     return life;
   }
   resident(key: string): TileLife | undefined {
@@ -14440,6 +14502,7 @@ export class LifeWorld {
     this.signalTaps = undefined;
     this.barkUntil = undefined;
     this.called.clear();
+    this.lots.clear();
     this.petting.clear();
     this.still.clear();
     this.dazzle = undefined;
@@ -14590,6 +14653,7 @@ export class LifeWorld {
           fresh.crossingWaits.shared = true;
           this.signalTaps?.adopt(fresh);
           this.tiles.set(key, fresh);
+          if (!saved) this.lots.adopt(fresh);
           fresh.cameIn = fresh.elapsed;
           if (saved)
             for (const m of fresh.movers)
@@ -15359,7 +15423,8 @@ export class LifeWorld {
       const at = origins.get(source);
       if (!at) continue;
       for (const parked of source.parked) {
-        if (!this.owns(source, parked)) continue;
+        // Those come and go, and their bays keep clear of every street.
+        if (parked.lot || !this.owns(source, parked)) continue;
         const spec = VEHICLES[parked.vehicle];
         const body = {
           x: at.x + (parked.x / source.perMeter) * at.scale,
@@ -16938,6 +17003,11 @@ export class LifeWorld {
           if (history) this.clearSeamRecovery(m);
           continue;
         }
+        const stops = Math.max(0, seam.distance - (length / 2 + FOLLOW.minGap) * pm);
+        if (source.lots?.waits(m, seam.distance)) {
+          seamLimits.set(m, { room: stops, crossing: false });
+          continue;
+        }
         this.profiler?.countContinuity('attempts');
         const target = ownerAt(source, seam.preview);
         let rejectionKey: string | undefined;
@@ -16984,10 +17054,7 @@ export class LifeWorld {
         } else {
           if (target && target !== source)
             rejected(source, m, rejectionKey ?? this.seamRejectionKey(source, m, target));
-          seamLimits.set(m, {
-            room: Math.max(0, seam.distance - (length / 2 + FOLLOW.minGap) * pm),
-            crossing: false,
-          });
+          seamLimits.set(m, { room: stops, crossing: false });
         }
       }
     section('stepSeams');
@@ -17188,6 +17255,7 @@ export class LifeWorld {
     this.retainCrossingClaims();
     this.crossingReservations.resolve();
     if (this.seasonalConfig) for (const tile of this.tiles.values()) this.trimSeasonalStalls(tile);
+    this.lots.step(clamped, guard, zoom, bounds, weather?.minutes);
     section('stepTail');
     this.stepPeddlers(clamped, zoom, env);
     const near = zoom === undefined || zoom >= LIFE_ZOOM.person.min;
@@ -17967,6 +18035,7 @@ export class LifeWorld {
     this.lastCrowd = crowd;
     this.comeOut(zoom);
     this.lastRain = weather.rain;
+    this.lots.fill(levels);
     const soaked = (weather.wet ?? weather.rain) > SPRAY.wet;
     const shows = (kind: AgentKind) => bandVisibility(LIFE_ZOOM[kind], zoom) >= 1;
     const out: VisibleAgent[] = [];
@@ -18228,6 +18297,7 @@ export class LifeWorld {
           if (collectPuffs && effects?.sourceId !== undefined)
             this.actorSources.set(agent, effects.sourceId);
           if (this.still.has(m)) agent.dizzy = true;
+          this.lots.dress(m, agent);
           push(m, agent);
         } else if (m.group) {
           const clock = inspection?.clock(m, this.clock) ?? this.clock;
@@ -18451,7 +18521,8 @@ export class LifeWorld {
           if (p.x < 0 || p.x >= EXTENT || p.y < 0 || p.y >= EXTENT || !inView(p.x, p.y)) continue;
           const [lng, lat] = tileToLngLat(tile, p);
           const alarm = this.alarms?.get(p);
-          push(p, {
+          const rings = alarm && this.emojiClock < alarm.until;
+          const agent: VisibleAgent = {
             kind: 'vehicle',
             lng,
             lat,
@@ -18460,10 +18531,11 @@ export class LifeWorld {
             vehicle: p.vehicle,
             paint: p.paint,
             parked: true,
-            ...(alarm &&
-              this.emojiClock < alarm.until && { lamps: hazard(this.emojiClock - alarm.from) }),
+            ...(rings && { lamps: hazard(this.emojiClock - alarm.from) }),
             flap: 0,
-          });
+          };
+          if (p.lot && !rings) this.lots.dress(p, agent);
+          push(p, agent);
         }
       }
       // Standby trains: the tile that owns a siding draws its whole train, lamps off.
@@ -18671,6 +18743,7 @@ export class LifeWorld {
       this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withKites(result, zoom, weather, bounds, maxAgents);
+      this.withLots(result, zoom, weather, bounds, maxAgents);
       this.withWorks(result, zoom, bounds, owners);
       this.repair.show(result, zoom, bounds, maxAgents);
       this.branches.show(result, zoom, bounds, maxAgents);
@@ -18716,6 +18789,7 @@ export class LifeWorld {
     this.withDismissal(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withKites(result, zoom, weather, bounds, maxAgents);
+    this.withLots(result, zoom, weather, bounds, maxAgents);
     this.withWorks(result, zoom, bounds, owners);
     this.repair.show(result, zoom, bounds, maxAgents);
     this.branches.show(result, zoom, bounds, maxAgents);
@@ -18829,6 +18903,21 @@ export class LifeWorld {
     for (const { owner, agent } of shown) {
       this.tapSources?.present(owner, agent);
       admitted.push(agent);
+    }
+  }
+
+  /** Who walks between their car and the door at a parking lot, and who waves the cars in. */
+  private withLots(
+    admitted: VisibleAgent[],
+    zoom: number,
+    weather: LifeWeather,
+    bounds: LngLatBounds | undefined,
+    maxAgents: number,
+  ) {
+    if (bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
+    for (const { owner, agent } of this.lots.show(weather, bounds, maxAgents - admitted.length)) {
+      this.tapSources?.present(owner, agent);
+      admitted.push(this.inspection?.present(owner, agent) ?? agent);
     }
   }
 

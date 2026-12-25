@@ -14,6 +14,7 @@ import { Crews } from './crews';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
 import { Stranded } from './stranded';
+import { Lots } from './lots';
 import { Mass } from './mass';
 import { Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
@@ -239,13 +240,15 @@ export function startSoundscape(
   const flasher = new Flasher();
   const vendors = new Vendors();
   const crews = new Crews();
+  const lots = new Lots();
   const thunder = new Thunder();
   const offRain = atlas.on('mountainrainchange', (now) => thunder.rainOnMountain(now));
   const bats = new Bats();
   const swarms = new Swarms();
   const frogs = new Frogs();
   const hush = new Hush();
-  const cry = ({ name, level, rate, who }: Cry) => player.play(name, level, 0, rate, who);
+  const cry = ({ name, level, rate, who, delay }: Cry) =>
+    player.play(name, level, delay, rate, who);
   let frogsAbout = false;
   const playFrogs = () => {
     if (!frogsAbout || !player.running) return;
@@ -343,6 +346,7 @@ export function startSoundscape(
     for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
       say(sound, level, who);
     crews.step(s, now / 1000).forEach(cry);
+    lots.step(s, now / 1000).forEach(cry);
     // Whoever looks away before it comes doesn't hear it later.
     for (const { name, level, delay, rate, take } of thunder.step(s))
       player.play(

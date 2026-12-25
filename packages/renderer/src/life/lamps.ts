@@ -41,7 +41,11 @@ export function flashAt(from: number | undefined, clock: number): number | undef
 export const flashLit = (since: number | undefined) =>
   since !== undefined && since < FLASH.times * FLASH.every && since % FLASH.every < FLASH.on;
 
-export type VehicleLamps = Readonly<{ kind: 'brake' } | { kind: 'hazard'; on: boolean }>;
+export type VehicleLamps = Readonly<
+  { kind: 'brake' } | { kind: 'reverse' } | { kind: 'hazard'; on: boolean }
+>;
+/** White at the back while it reverses (lots/). */
+export const REVERSING: VehicleLamps = Object.freeze({ kind: 'reverse' });
 const BRAKING: VehicleLamps = Object.freeze({ kind: 'brake' });
 const HAZARD_ON: VehicleLamps = Object.freeze({ kind: 'hazard', on: true });
 const HAZARD_OFF: VehicleLamps = Object.freeze({ kind: 'hazard', on: false });

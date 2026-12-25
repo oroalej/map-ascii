@@ -24,7 +24,8 @@ export const Role = {
   none: 0,
   /**
    * Nothing drawn, but the ground is kept clear of it, so it stands apart. With a character it is
-   * the road in the light of a brake lamp, or with a `+` of blinking headlights, which shows in the dark.
+   * the road in the light of a brake lamp (`:`), of one to reverse by (`.`) or of blinking headlights
+   * (`+`), which shows in the dark.
    */
   clear: 1,
   /** In its paint: a body, a shirt, a coat, feathers. */
@@ -79,6 +80,8 @@ export const Role = {
   wall: 33,
   /** Headlights while they blink (`lamped`). */
   flash: 34,
+  /** A lamp behind while it backs up (`lamped`). */
+  reverse: 35,
 } as const;
 export type Role = number;
 
@@ -592,9 +595,9 @@ export function layered(arts: readonly Art[]): Art {
 }
 
 /**
- * What burns on a vehicle: its blinkers, `tails` lamps behind, whether it brakes, and whether its
- * headlights `flash` right now. With `ends` of
- * 1 it is a few characters in all: it blinks in front only, where its own corner turns amber too.
+ * What burns on a vehicle: its blinkers, `tails` lamps behind, whether it brakes or backs up, and
+ * whether its headlights `flash` right now. With `ends` of 1 it is a few characters in all: it blinks
+ * in front only, where its own corner turns amber too.
  */
 export type Lamps = {
   left?: boolean;
@@ -603,6 +606,7 @@ export type Lamps = {
   tails?: 0 | 1 | 2;
   brake?: boolean;
   flash?: boolean;
+  reverse?: boolean;
 };
 /** Turns the characters of a stamp into their places among the map's, as the sheet has them. */
 export function toLetters(cells: Uint8Array): void {
@@ -617,9 +621,9 @@ export const isBlinker = ({ cells }: Stamp, at: number) =>
  * `stamp` with its `lamps`, for a vehicle heading `angle` radians clockwise from facing right, in
  * characters `tall` times as high as they are wide. A blinker stands right beside it, front and rear:
  * one character that changes its color would be lost on it, and a motorcycle has none to spare.
- * As it brakes its whole rear lights up, heavy where a tail lamp is small, and the road behind it; one
- * character alone has no rear to light. As its headlights flash its two front corners do, and the road
- * right before each.
+ * As it brakes its whole rear lights up, heavy where a tail lamp is small, and the road behind it; as it
+ * backs up, only the two corners there. One character alone has no rear to light. As its headlights
+ * flash its two front corners do, and the road right before each.
  */
 export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps): Stamp {
   // One more all round, so a blinker too is kept clear of the ground.
@@ -656,10 +660,15 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
   // A character's own reach along its way, and across it.
   const reach = Math.abs(cos) + Math.abs(sin) * tall,
     step = Math.abs(cos) * tall + Math.abs(sin);
+  const [dx, dy] = [Math.round(cos), Math.round(sin)];
+  /** Where the character right behind one is kept. */
+  const behind = (i: number) => (i - dy * cols - dx) * 2;
+  /** Puts a character of the road behind one in its light. */
+  const shines = (i: number, glyph: number) => {
+    const back = behind(i);
+    if (cells[back + 1]! <= Role.clear) [cells[back], cells[back + 1]] = [glyph, Role.clear];
+  };
   if (lamps.brake) {
-    const [dx, dy] = [Math.round(cos), Math.round(sin)];
-    /** Where the character right behind one is kept. */
-    const behind = (i: number) => (i - dy * cols - dx) * 2;
     const ends = new Set([left, right].map((side) => nearest(body, rear, side)));
     // Its two corners, and whatever else has nothing behind it.
     let lit = body.filter(
@@ -681,9 +690,15 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
     for (const i of clear.length ? clear : lit) {
       if (!whole) cells[i * 2] = ends.has(i) ? 35 : 61;
       cells[i * 2 + 1] = Role.brake;
-      const back = behind(i);
-      if (cells[back + 1]! <= Role.clear) [cells[back], cells[back + 1]] = [58, Role.clear];
+      shines(i, 58);
     }
+  } else if (lamps.reverse) {
+    if (body.length > 1)
+      for (const side of [left, right]) {
+        const at = nearest(body, rear, side);
+        [cells[at * 2], cells[at * 2 + 1]] = [42, Role.reverse];
+        shines(at, 46);
+      }
   } else if (lamps.tails === 1) cells[nearest(body, rear, 0) * 2 + 1] = Role.tail;
   else if (lamps.tails === 2)
     for (const side of [0, 1]) {

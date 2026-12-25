@@ -68,6 +68,19 @@ describe('a switched streetlight', () => {
     expect(power.busy).toBe(true);
   });
 
+  it('is dark for whoever flies to it once it is off, by day, and if it is broken', () => {
+    const flickers = post(24, LampState.flicker);
+    const burning = (lamps: readonly StreetFixture[], daylight: number) =>
+      lamps.map((lamp) => power.burning(lamp as LampFixture, daylight));
+    const posts = [post(0), { ...post(12), seed: 31 }, flickers, post(36, LampState.dead)];
+    expect(burning(posts, 1)).toEqual([false, false, false, false]);
+    // Each comes on at a moment of its own.
+    expect(burning(posts, 0.6)).toEqual([true, false, true, false]);
+    expect(burning(posts, 0)).toEqual([true, true, true, false]);
+    power.press(post(0), start, false);
+    expect(burning(power.fixtures(posts), 0)).toEqual([false, true, true, false]);
+  });
+
   it('blinks as it comes on, with a new picture for each change, and then nothing goes on', () => {
     power.press(post(0), start, false);
     expect(power.busy).toBe(false);

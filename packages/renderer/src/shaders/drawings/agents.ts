@@ -50,6 +50,8 @@ export const Flag = {
 
 /** How bright the water and the mud in a pit are, next to those round it. */
 const PIT = 0.6;
+/** A lamp to reverse by: colder than those ahead, and brighter than any paint. */
+const REVERSE = asVec3([0.94, 0.98, 1]);
 
 export const agentVertex = /* glsl */ `#version 300 es
 precision highp float;
@@ -217,6 +219,7 @@ void main() {
   else if (role == ${Role.signal}) glow = color = ${asVec3(TURN_SIGNAL_COLOR)};
   else if (role == ${Role.brake}) glow = color = ${asVec3(BRAKE_COLOR.lamp)};
   else if (role == ${Role.flash}) glow = color = ${asVec3(FLASH_COLOR.lamp)};
+  else if (role == ${Role.reverse}) glow = color = ${REVERSE};
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.eyes}) glow = color = v_accent;
   else if (role == ${Role.wall}) color = v_accent * 0.38;
@@ -238,9 +241,10 @@ void main() {
   }
   else if (role == ${Role.food}) color = served[(v_flags >> ${Flag.beacon}) & 15];
   else if (role == ${Role.clear}) {
-    // The road behind a brake lamp, red in the dark, and before headlights that blink.
+    // The road behind a brake lamp, red in the dark, or white behind who backs up, and before
+    // headlights that blink.
     if (lamps < 0.4) glyph = ${letter(' ')};
-    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : glyph == ${letter('+')} ? ${asVec3(FLASH_COLOR.road)} : ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
+    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : glyph == ${letter('+')} ? ${asVec3(FLASH_COLOR.road)} : glyph == ${letter('.')} ? ${REVERSE} * 0.6 : ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
   }
   else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {

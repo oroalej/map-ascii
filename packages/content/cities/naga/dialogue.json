@@ -30218,6 +30218,457 @@
           "note": "Every word is in other lines of this catalog: LUWAY (slow), LAOG (inside), TUBIG (water), HARONG (house) and BASA (wet). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
         }
       ]
+    },
+    {
+      "id": "parking-full-no-room",
+      "kind": "talk",
+      "profile": "parking-full",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Pano na!",
+          "en": "It's full!",
+          "fil": "Puno na!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Mayo nang bakante!",
+            "en": "No free spots left!",
+            "fil": "Wala nang bakante!"
+          },
+          {
+            "bcl": "Pano na digdi, pasensya na!",
+            "en": "It's full here, sorry!",
+            "fil": "Puno na rito, pasensya na!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Mintz: Bikol Dictionary, P (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
+          "note": "PANO' (full, crowded), with na (now, already). Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-full-wait",
+      "kind": "talk",
+      "profile": "parking-full",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Halat nguna, pano pa!",
+          "en": "Wait a moment, it's still full!",
+          "fil": "Sandali muna, puno pa!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Mayo pang bakante, halat nguna!",
+            "en": "Nothing free yet, wait a bit!",
+            "fil": "Wala pang bakante, sandali muna!"
+          },
+          {
+            "bcl": "Halat nguna, dikit na sana!",
+            "en": "Wait a moment, not long now!",
+            "fil": "Sandali muna, kaunti na lang!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Mintz: Bikol Dictionary, H (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/23a65277-f39a-401f-b5e0-fe22d32916fd",
+          "note": "HALAT (to wait), with PANO' (full, crowded) and pa (still); nguna rather than the Tagalog muna. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-guide-back",
+      "kind": "talk",
+      "profile": "parking-guide",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Sige, atras! Luway-luway sana!",
+          "en": "Okay, back up! Nice and slow!",
+          "fil": "Sige, atras! Dahan-dahan lang!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Atras pa, dikit na sana!",
+            "en": "A bit more back, almost there!",
+            "fil": "Atras pa, kaunti na lang!"
+          },
+          {
+            "bcl": "Luway sana... sige, diretso!",
+            "en": "Slowly... okay, straight back!",
+            "fil": "Dahan-dahan... sige, diretso!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Mintz: Bikol Dictionary, A (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/4ed21412-d403-4d98-a0bb-fa48c1dade48",
+          "note": "ATRAS (to back up)."
+        },
+        {
+          "title": "Mintz: Bikol Dictionary, L (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/7fe7d144-a266-4d98-9e5f-6c562cdaf0a4",
+          "note": "LUWAY-LUWAY (slowly, carefully). Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-guide-hold",
+      "kind": "talk",
+      "profile": "parking-guide",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Halat nguna, igwa nin nag-aatras!",
+          "en": "Hold on, someone's backing up!",
+          "fil": "Sandali muna, may umaatras!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Halat, may nag-aatras digdi!",
+            "en": "Wait, someone's backing up here!",
+            "fil": "Sandali, may umaatras dito!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Daily Tribune: Tales from the guardian of the slot",
+          "url": "https://tribune.net.ph/2025/04/13/tales-from-the-guardian-of-the-slot",
+          "note": "A 2025 column has a parking attendant stop the others with \"Wala munang dadaan. May umaatras dito.\" It names no city; the line here is original."
+        },
+        {
+          "title": "Mintz: Bikol Dictionary, A (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/4ed21412-d403-4d98-a0bb-fa48c1dade48",
+          "note": "ATRAS, MAG- (to back up). Native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-in-found",
+      "kind": "talk",
+      "profile": "parking-in",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Hay salamat, may bakante palan!",
+          "en": "At last, a free spot!",
+          "fil": "Hay salamat, may bakante pala!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Marhay ta may bakante pa digdi!",
+            "en": "Good thing there was still a spot here!",
+            "fil": "Buti may bakante pa rito!"
+          },
+          {
+            "bcl": "Hay salamat, nakaparada na kita!",
+            "en": "Parked at last!",
+            "fil": "Hay salamat, nakaparada na tayo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-in-remember",
+      "kind": "talk",
+      "profile": "parking-in",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Dai ta paglingawan, digdi an awto!",
+          "en": "Let's not forget, the car's right here!",
+          "fil": "Huwag nating kalimutan, dito ang kotse!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Digdi kita nagparada, ha? Dai paglingawan!",
+            "en": "We parked here, okay? Don't forget!",
+            "fil": "Dito tayo pumarada, ha? Huwag kalimutan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-in-forgot",
+      "kind": "talk",
+      "profile": "parking-in",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Nalingawan ko an listahan sa awto!",
+          "en": "I left the list in the car!",
+          "fil": "Naiwan ko ang listahan sa kotse!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Halat, nalingawan ko an eco bag!",
+            "en": "Wait, I forgot the shopping bag!",
+            "fil": "Sandali, nakalimutan ko ang eco bag!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-out-where",
+      "kind": "talk",
+      "profile": "parking-out",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Hain na daw an awto ta?",
+          "en": "Now where's our car?",
+          "fil": "Nasaan na kaya ang kotse natin?"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Garo yaon duman an awto ta...",
+            "en": "I think our car's over there...",
+            "fil": "Parang nandoon ang kotse natin..."
+          },
+          {
+            "bcl": "Digdi daw kita nagparada?",
+            "en": "Is this where we parked?",
+            "fil": "Dito ba tayo pumarada?"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-out-there",
+      "kind": "talk",
+      "profile": "parking-out",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Uy, yaon palan duman an awto ta!",
+          "en": "Hey, there's our car!",
+          "fil": "Uy, nandoon pala ang kotse natin!"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-out-home",
+      "kind": "talk",
+      "profile": "parking-out",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Puli na kita, pagal na ako!",
+          "en": "Let's go home, I'm tired!",
+          "fil": "Uwi na tayo, pagod na ako!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Lunad na kita, puli na!",
+            "en": "Hop in, home we go!",
+            "fil": "Sakay na tayo, uwi na!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "parking-bags-heavy",
+      "kind": "talk",
+      "profile": "parking-bags",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Kagabat kan mga binakal ta!",
+          "en": "What we bought is so heavy!",
+          "fil": "Ang bigat ng mga pinamili natin!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kadakul kan binakal ta!",
+            "en": "We bought so much!",
+            "fil": "Ang dami nating pinamili!"
+          },
+          {
+            "bcl": "Saro sana an yaon sa listahan ta!",
+            "en": "There was only one thing on our list!",
+            "fil": "Isa lang ang nasa listahan natin!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Lexical reference only. Original composition; native-speaker review pending."
+        }
+      ]
+    },
+    {
+      "id": "drain-clogged",
+      "kind": "talk",
+      "profile": "drain",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Puro dahon!",
+          "en": "Nothing but leaves!",
+          "fil": "Puro dahon!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kadakul nin dahon digdi!",
+            "en": "So many leaves here!",
+            "fil": "Ang daming dahon dito!"
+          },
+          {
+            "bcl": "Dai nakakaagi an tubig!",
+            "en": "The water can't get through!",
+            "fil": "Hindi makadaan ang tubig!"
+          },
+          {
+            "bcl": "Halion ta an mga dahon!",
+            "en": "Let's clear the leaves!",
+            "fil": "Alisin natin ang mga dahon!"
+          },
+          {
+            "bcl": "Sain kita maagi?",
+            "en": "Where do we get past?",
+            "fil": "Saan tayo dadaan?"
+          },
+          {
+            "bcl": "Hala, an sapatos ko!",
+            "en": "Oh no, my shoes!",
+            "fil": "Naku, ang sapatos ko!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Every word is in other lines of this catalog: DAHON (leaf), TUBIG (water), AGI (to pass), HALI (to take away, in HALION) and SAPATOS (shoes). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
+    },
+    {
+      "id": "drain-cleared",
+      "kind": "talk",
+      "profile": "drained",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Hay salamat, nag-aagi na an tubig!",
+          "en": "At last, the water's moving!",
+          "fil": "Hay salamat, dumadaan na ang tubig!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Marhay! Malinig na!",
+            "en": "Good! It's clear now!",
+            "fil": "Ayos! Malinis na!"
+          },
+          {
+            "bcl": "Dakulang tabang iyan, salamat!",
+            "en": "That's a big help, thanks!",
+            "fil": "Malaking tulong iyan, salamat!"
+          },
+          {
+            "bcl": "Makakaagi na kita!",
+            "en": "We can get past now!",
+            "fil": "Makakadaan na tayo!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "Every word is in other lines of this catalog: AGI (to pass), TUBIG (water), MALINIG (clean), DAKULA (big) and TABANG (help). Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        }
+      ]
     }
   ]
 }

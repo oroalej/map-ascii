@@ -33,6 +33,7 @@ import type { InspectionCommand } from './inspection';
 import type { SignalOffsets } from './signals';
 import type { RuntimeFolklore } from './folklore-config';
 import type { FolklorePacket } from './folklore';
+import type { LotConfig } from './lots/types';
 import type { LifeTap, TapReceipt } from './tap';
 import type { TapPointer } from './feed';
 import { restoreAreas } from './areas';
@@ -100,6 +101,7 @@ export type LifeInit = {
   flyways?: readonly FlywayConfig[];
   works?: RuntimeStreetWorks;
   waving?: RuntimeWaving;
+  parking?: LotConfig;
   farmland?: Parameters<LifeWorld['setFarmland']>[0];
   folklore?: RuntimeFolklore;
   emergencyConfig?: EmergencyConfig;
@@ -140,6 +142,7 @@ export function configureLifeWorld(
     | 'flyways'
     | 'works'
     | 'waving'
+    | 'parking'
     | 'farmland'
     | 'staged'
   >,
@@ -151,6 +154,7 @@ export function configureLifeWorld(
   world.setWorks(options.works);
   // Before the first of them comes, or they would be somewhere else a moment later.
   world.setFarmland(options.farmland);
+  if (options.parking) world.setParking(options.parking);
   const stages = new LifeStages([
     () => world.setSeasons(options.seasons ?? []),
     () => {

@@ -93,6 +93,10 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   flooding: '🌊 👀 😮 🌊🌊 👀🌊 🤔 🚣',
   sunrise: '🌅 🌅😊 📸 🌅😍 🌄 🌅🧡',
   sunset: '🌇 🌇😍 📸 🌇🧡 🌆 🌇📸',
+  home: '🏠 🏠😌 🏡 👋🏠 😊 🍚 🛋️',
+  lightsout: '💡 💡❌ 🤚💡 🙈 😖💡 🤫',
+  swarmed: '😖 🙈 ✋😖 😵 🏃💨 😫',
+  bedtime: '🌙 😴 🛏️ 🥱🌙 😴💤 👋🌙',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -149,7 +153,16 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
 
 export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   ...moving('shake', ['angry', 'furious', 'impatient', 'honk', 'bark', 'bell', 'sneeze', 'laugh']),
-  ...moving('hop', ['happy', 'playful', 'party', 'festive', 'basketball', 'calling', 'yummy']),
+  ...moving('hop', [
+    'happy',
+    'playful',
+    'party',
+    'festive',
+    'basketball',
+    'calling',
+    'yummy',
+    'home',
+  ]),
   ...moving('sway', ['wave', 'music', 'karaoke', 'silly', 'dizzy', 'confused', 'cheers', 'beer']),
   ...moving('tremble', [
     'scared',
@@ -160,6 +173,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'rushing',
     'hungry',
     'chilly',
+    'swarmed',
   ]),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
   ...moving('sway', ['sunrise', 'sunset']),
@@ -167,6 +181,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'sleeping',
     'sleepy',
     'yawn',
+    'bedtime',
     'relaxed',
     'smoke',
     'windy',

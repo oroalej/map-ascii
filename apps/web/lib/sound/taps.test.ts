@@ -361,6 +361,8 @@ it('sounds only the bubbles that make a noise', () => {
   const mood = (over: Partial<SoundingAgent>, mood: string) =>
     moodSound(agent({ ...over, emoji: { id: 'm', subject: 'driver', mood: mood as never } }))?.name;
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'honk')).toBe('jeepHorn');
+  // Nobody honks for a parking space.
+  expect(mood({ kind: 'vehicle', vehicle: 'car', parking: 'waits' }, 'honk')).toBeUndefined();
   expect(mood({ kind: 'vehicle', vehicle: 'jeepney' }, 'happy')).toBeUndefined();
   expect(mood({ kind: 'dog' }, 'bark')).toBe('bark');
   // A jeepney that waits is called out by someone, and doesn't blow its horn for it.
@@ -437,4 +439,11 @@ it('hears whom the crowing wakes as they look out', () => {
   expect(woken('sleepy')).toEqual([{ name: 'yawn', rate: 0.6, after: 0.4, who: 7, by: 'yard/7' }]);
   expect(names(woken('angry'))).toEqual(['grumble']);
   expect(woken('angry')[0]!.after).toBe(0.4);
+});
+
+it('gulps as a clogged storm drain comes loose, is raked while it is dry, and an open one swallows a pebble', () => {
+  const did = (did: 'cleared' | 'raked' | 'plop') => names(answer({ kind: 'drain', did, ...at }));
+  expect(did('cleared')).toEqual(['gurgle']);
+  expect(did('raked')).toEqual(['broom']);
+  expect(did('plop')).toEqual(['plop']);
 });

@@ -180,7 +180,7 @@ export class SceneSpeechHost {
         easing: (env?.rain ?? 0) < this.previousRain - 0.001,
         sunAltitude: env?.sunAltitude,
         cover: env?.cover,
-        flooded: !!env?.flood,
+        flooded: !!env?.flood?.level,
         clouds: env?.slopes,
         mountainRain: env?.mountainRain,
         day,

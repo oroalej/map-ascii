@@ -48,7 +48,7 @@ const expectSound = (stamp: Stamp) => {
   for (let i = 0; i < cols * rows; i++) {
     const [glyph, role] = [String.fromCharCode(cells[i * 2]!), cells[i * 2 + 1]!];
     const edge = i < cols || i >= cols * (rows - 1) || i % cols === 0 || i % cols === cols - 1;
-    if (edge ? role > Role.clear : role > Role.food && role !== Role.flash)
+    if (edge ? role > Role.clear : role > Role.food && role !== Role.reverse && role !== Role.flash)
       wrong.push(`${role} at ${i}`);
     if (role && !letters.has(glyph)) wrong.push(glyph);
     if (role > Role.clear) drawn++;
@@ -200,6 +200,33 @@ it('never turns a vehicle red all over as it brakes, however few characters it h
         if (lamps === body.length || (body.length > 1 && !lamps)) red.push(`${craft} ${wide} ${turn}`); // prettier-ignore
       }
   expect(red).toEqual([]);
+});
+
+it('has a white lamp at each rear corner as it backs up, on what is large enough to have a rear', () => {
+  for (const [row, size] of sizes.entries())
+    for (let turn = 0; turn < 16; turn++) {
+      const angle = (turn * Math.PI) / 8;
+      const plain = craftStamp('car', 0, angle, size);
+      const lit = lamped(plain, angle, size[1] / size[0], { reverse: true });
+      expectSound(lit);
+      const body = having(lit, (role) => role > Role.clear);
+      const lamps = having(lit, (role) => role === Role.reverse);
+      // It keeps its shape, and the rest of its colors.
+      expect(body).toHaveLength(having(plain, (role) => role > Role.clear).length);
+      expect(lamps.length).toBe(body.length < 2 ? 0 : row < 2 ? 2 : Math.max(1, lamps.length));
+      expect(lamps.length).toBeLessThan(Math.max(2, body.length));
+      for (const [col, row, glyph] of lamps) {
+        expect(glyph).toBe('*');
+        const [x, y] = [col - (lit.cols - 1) / 2, ((row - (lit.rows - 1) / 2) * size[1]) / size[0]];
+        expect(x * Math.cos(angle) + y * Math.sin(angle)).toBeLessThanOrEqual(0);
+      }
+    }
+  // Its light falls on the road, in a character of its own.
+  const road = having(
+    lamped(craftStamp('car', 0, 0, sizes[0]), 0, sizes[0][1] / sizes[0][0], { reverse: true }),
+    (role) => role === Role.clear,
+  ).filter(([, , glyph]) => glyph !== ' ');
+  expect(road.map(([, , glyph]) => glyph)).toEqual(['.', '.']);
 });
 
 it('has small tail lamps on a tricycle, heavy ones as it brakes', () => {

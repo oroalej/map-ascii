@@ -1620,6 +1620,7 @@ export const Climate = z
     rivers: z
       .strictObject({ level: monthly(z.number().min(-1).max(1)), source: z.string().min(1) })
       .optional(),
+    termites: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
     runoff: z.strictObject({ source: z.string().min(1) }).optional(),
   })
   .superRefine((climate, ctx) => {
@@ -1651,6 +1652,21 @@ const RhythmCurve = z
   .refine((points) => points.every(([hour], i) => i === 0 || hour > points[i - 1]![0]), {
     message: 'hours must be ascending',
   });
+
+/**
+ * How many homes have come so far in an evening (rhythm.ts `EveningConfig`): [hour 12–36, share]
+ * points, both ascending.
+ */
+const EveningCurve = z
+  .array(z.tuple([z.number().min(12).max(36), z.number().min(0).max(1)]))
+  .min(2)
+  .refine((points) => points.every(([hour], i) => i === 0 || hour > points[i - 1]![0]), {
+    message: 'hours must be ascending',
+  });
+const RisingCurve = EveningCurve.refine(
+  (points) => points.every(([, share], i) => i === 0 || share >= points[i - 1]![1]),
+  { message: 'shares must not fall' },
+);
 
 /** Curves by agent kind, and by district as factors on the people out (rhythm.ts). */
 const CityRhythm = z.partialRecord(z.enum([...RHYTHM_KINDS, ...RHYTHM_DISTRICTS]), RhythmCurve);
@@ -2121,6 +2137,43 @@ const Flyway = z.strictObject({
   source: z.string().min(1),
 });
 
+/** When lots and curbs fill, and who waves cars into their bays (rhythm.ts `ParkingConfig`). */
+const Parking = z
+  .strictObject({
+    lot: RhythmCurve,
+    /** Lots of malls and big stores; without it they keep `lot`'s hours. */
+    mall: RhythmCurve.optional(),
+    /** Busier or quieter days at those lots, as a factor on `mall`. */
+    mall_days: z
+      .array(z.strictObject({ weekdays: Weekdays, factor: z.number().min(0.5).max(1.5) }))
+      .min(1)
+      .optional(),
+    centre: RhythmCurve,
+    home: RhythmCurve,
+    attendant: z.strictObject({ hours: LocalHours, source: z.string().min(1) }).optional(),
+    source: z.string().min(1),
+  })
+  .superRefine((parking, ctx) => {
+    if (parking.mall_days && !parking.mall)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['mall_days'],
+        message: 'mall_days needs a mall curve to change',
+      });
+    const days = new Set<number>();
+    parking.mall_days?.forEach(({ weekdays }, index) => {
+      for (const weekday of weekdays) {
+        if (days.has(weekday))
+          ctx.addIssue({
+            code: 'custom',
+            path: ['mall_days', index, 'weekdays'],
+            message: `weekday ${weekday} has two factors`,
+          });
+        days.add(weekday);
+      }
+    });
+  });
+
 /** What only the pack can place or time for the ambient sound (rhythm.ts `LifeSoundsConfig`). */
 const LifeSounds = z.strictObject({
   bells: z
@@ -2382,15 +2435,21 @@ export const CityLife = z
         source: z.string().min(1),
       })
       .optional(),
-    /** How full lots, commercial curbs and home curbs are through the day. */
-    parking: z
+    /** What the houses do in the evening, which lights their windows one by one (rhythm.ts). */
+    evening: z
       .strictObject({
-        lot: RhythmCurve,
-        centre: RhythmCurve,
-        home: RhythmCurve,
+        home: RisingCurve,
+        bed: RisingCurve,
+        rise: RisingCurve,
+        dinner: z
+          .tuple([z.number().min(12).max(36), z.number().min(12).max(36)])
+          .refine(([from, to]) => from < to, { message: 'dinner must end after it starts' }),
+        tv: EveningCurve,
         source: z.string().min(1),
       })
       .optional(),
+    /** How full lots, commercial curbs and home curbs are through the day. */
+    parking: Parking.optional(),
     flyways: z.array(Flyway).max(8).optional(),
     /** Students walking home from schools on school days (`schedules.school`). */
     dismissal: z.strictObject({ source: z.string().min(1) }).optional(),

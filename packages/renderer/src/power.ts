@@ -14,7 +14,15 @@ import { areaAround } from './power/area';
 import { packBeacon } from './power/beacon';
 import { blockAround, type StreetTile } from './power/block';
 import { lights, packGenerators, runs, turnsOf, type Generator } from './power/generators';
-import { BLINK_MS, blinks, blinksDark, DUSK, lampUnder, type LampFixture } from './power/lamps';
+import {
+  BLINK_MS,
+  blinks,
+  blinksDark,
+  DUSK,
+  lampLit,
+  lampUnder,
+  type LampFixture,
+} from './power/lamps';
 import { ARC_LIGHT, markOf } from './power/mark';
 import {
   backAfter,
@@ -419,6 +427,9 @@ export class Power {
   }
 
   readonly lampAt = lampUnder;
+  /** Whether one of the `fixtures` given out burns by now; one that flickers does. */
+  readonly burning = ({ out, state, seed }: LampFixture, daylight: number) =>
+    !out && state !== LampState.dead && lampLit(daylight, seed);
 
   /** Whether anyone on foot is close enough to the lamp a brownout began at to say what they think. */
   crowd(agents: readonly VisibleAgent[]) {

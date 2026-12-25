@@ -489,6 +489,25 @@
         [21, 0.25],
         [23, 0.05]
       ],
+      "mall": [
+        [6, 0.03],
+        [9, 0.1],
+        [10, 0.2],
+        [10.5, 0.35],
+        [12.5, 0.72],
+        [14.5, 0.8],
+        [16, 1],
+        [18.5, 1],
+        [20, 0.7],
+        [21.25, 0.2],
+        [22.5, 0.03]
+      ],
+      "mall_days": [
+        {
+          "weekdays": [0, 6],
+          "factor": 1.25
+        }
+      ],
       "centre": [
         [6, 0.2],
         [10, 0.9],
@@ -501,7 +520,14 @@
         [16, 0.45],
         [19, 1]
       ],
-      "source": "Illustrative: the project's impression of when Naga's lots and curbs fill (no hourly parking counts found, 2026-11-05). Curves are a share of the simulated parked cars, not observed occupancy."
+      "attendant": {
+        "hours": {
+          "from": 10,
+          "to": 21
+        },
+        "source": "Illustrative: no source says who guides cars at Naga's malls (searched 2026-12-24). The whistle and the waving follow a humor column that names no city (Daily Tribune, 13 April 2025, https://tribune.net.ph/2025/04/13/tales-from-the-guardian-of-the-slot). It is an attendant and not a guard, as the national police said that businesses should not assign security guards as parking attendants (Philstar, 17 December 2023, https://www.philstar.com/nation/2023/12/17/2319377/pnp-guards-are-not-parking-attendants). The hours are SM City Naga's."
+      },
+      "source": "Illustrative: the project's impression of when Naga's lots and curbs fill (no hourly parking counts found, 2026-11-05 and 2026-12-24). Curves are a share of the simulated cars or bays, not observed occupancy; that malls are full by late afternoon, and earlier on weekends, is an impression too. The mall curve starts and ends with SM City Naga's hours, 10:00-21:00 daily (https://www.smsupermalls.com/mall-directory/sm-city-naga/information, checked 2026-12-24)."
     },
     "flyways": [
       {
@@ -623,6 +649,44 @@
       "hospital": [[0, 0.25]],
       "station": [[0, 0.12]],
       "source": "Illustrative: the project's impression of when Naga's homes, schools and offices, markets, churches, hospitals and stations keep lights on, not a survey of any building."
+    },
+    "evening": {
+      "home": [
+        [12, 0.1],
+        [16, 0.2],
+        [17, 0.35],
+        [18, 0.6],
+        [19, 0.84],
+        [20, 0.92],
+        [22, 0.97]
+      ],
+      "bed": [
+        [19.5, 0],
+        [20.5, 0.05],
+        [21.5, 0.2],
+        [22.5, 0.48],
+        [23.5, 0.74],
+        [24.5, 0.89],
+        [26, 0.96]
+      ],
+      "rise": [
+        [27, 0],
+        [28, 0.08],
+        [29, 0.35],
+        [30, 0.7]
+      ],
+      "dinner": [18, 19.5],
+      "tv": [
+        [17, 0.12],
+        [18.5, 0.28],
+        [20, 0.36],
+        [21, 0.36],
+        [22, 0.26],
+        [23, 0.15],
+        [24, 0.08],
+        [25, 0.04]
+      ],
+      "source": "Illustrative: no survey of evenings in Naga was found (searched 2026-12-24), so the shares are the project's estimate, set around these. People in towns outside the big metro areas slept 6 h 36 min with a mid-sleep of 02:41 on work days, so from about 23:20 (Gabud et al. 2015, https://www.scienggj.org/downloads/008.pdf); those asked were young, 23 on average, so homes here go dark somewhat earlier. Most people sit down to dinner from 6 to 7 PM (https://www.remitly.com/blog/food/meal-times-in-the-philippines/). TV viewing peaks between 6 and 9 PM in towns and in the country (Kantar Media, Philstar 2012-07-09, https://www.philstar.com/business/business-as-usual/2012/07/09/825834/pinoys-among-longest-tv-viewers-asia-says-survey). 76.6% of Bicol families owned a television in 2019 (Philippine Statistics Authority, APIS 2019, Table 5); fewer windows show its light, as a lamp is usually on too."
     },
     "source": "OpenStreetMap transit features; modes are identified by the mapped terminal names. These sites stage simulated local scenes. Traffic signal locations follow project-owner corrections (2026-10-01), including the follow-ups restoring Magsaysay Avenue's junctions on either side of the bridge: Penafrancia/M. T. Villanueva (OSM node 254709879) and Dayangdang/Balatas-Cararayan (OSM node 254713607), and Panganiban Drive at Misericordia/Lerma (OSM node 254716718). The daily rhythm is illustrative: the curves are the project's impression of Naga's weekdays, Saturdays and Sundays, not traffic counts. Mass times are the Naga Metropolitan Cathedral's as listed by Philmass (updated 2026-03-25, https://philmass.com/Asia/Philippines/Camarines-Sur/Naga-City/Roman-Catholic-Churches/St.-John-the-Evangelist-Parish-(Naga-Metropolitan-Cathedral)/mass-schedule.html), which assigns some Saturday and Sunday afternoon times by layout; every church uses them. School hours are illustrative: DepEd Order No. 12, s. 2024 lets each public school set its own schedule, and no published Naga bell schedule was found. Shop hours are illustrative, consistent with SM City Naga's listed 10:00-21:00 (https://www.smsupermalls.com/mall-directory/sm-city-naga). Bakery hours are illustrative, the project's impression of early baking.",
     "signals": {
@@ -2624,6 +2688,10 @@
         "source": "No one counts drizzles or sunshowers in Bicol, so how a month's showers split is illustrative. It is worked out from the days with under 2 mm, 2 to 20 mm and 20 mm or more at Naga's own weather station, 2005 to 2012 (Typhoon2000), and from the days with thunder at Daet, 1991-2020 (PAGASA): the more thunder a month has, the more of its showers are short ones, downpours and rain in sunshine. https://www.typhoon2000.ph/data/archives/2012/2012.htm (and the pages of 2005 to 2011) ; https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
       },
       "source": "PAGASA, Climatological Normals 1991-2020, Daet (Camarines Norte): days a month with at least 1 mm of rain. PAGASA publishes no normals for Naga; Daet, about 60 km to the north-northwest, is the nearest station it does publish. The showers themselves are illustrative: shorter and far more frequent than real ones. https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
+    },
+    "termites": {
+      "months": [0, 0, 0.05, 0.2, 0.6, 0.7, 0.35, 0.15, 0.05, 0, 0, 0],
+      "source": "Illustrative: no record of swarms in Naga or Bicol was found (searched 2026-12-24), so the shares are the project's estimate, set around these. Winged termites swarm to lit homes and streets in the early evening at the start of the rainy season, and people put their lights off until they leave (Abe V. Rotor, 2019-05-09, http://avrotor2.blogspot.com/2019/05/swarming-of-winged-termites-marks-start.html). Reports of it: May 14, 2024 (Interaksyon, https://interaksyon.philstar.com/trends-spotlights/2024/05/15/275529/gamu-gamo-invasion-swam-winged-termites-filipinos/), and a village in Bohol in 2026, where they are called a sign that the rainy season is beginning, and a family turned off the light for a moment (GMA News, 2026-07-02, https://www.gmanetwork.com/news/topstories/regions/993556/thousands-of-winged-termites-descend-on-wake-in-bohol/story/). In Naga the rains return after the driest month, April, by climate.showers. A swarm lasts about 20 minutes to an hour (Animal Scene, 2023-10-03, https://animalscene.mb.com.ph/what-you-dont-know-about-gamu-gamo/); here they stay for as long as dusk does."
     },
     "mountain": {
       "name": { "en": "Mount Isarog", "fil": "Bundok Isarog", "bcl": "Bukid Isarog" },

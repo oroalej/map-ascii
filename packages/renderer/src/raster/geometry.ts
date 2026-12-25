@@ -100,8 +100,10 @@ import {
   LIFE_TILE_MIN_ZOOM,
 } from '../life/config';
 import { habitatOf } from '../life/birds';
-import { ROAD_RIBBON_ZOOM, RoadShape, type RoadMesh } from './road-records';
+import { ROAD_RIBBON_ZOOM, RoadRank, RoadShape, type RoadMesh } from './road-records';
 import { RoadBuilder, roadRank } from './roads';
+import { lotAisles } from './lot-aisles';
+import { markMallLots } from './lot-malls';
 import {
   bendRoads,
   buildingsNear,
@@ -116,6 +118,8 @@ import {
 import { bankMesh, isRiver, packBanks, riverBanks, type BankMesh, type River } from './banks';
 import { tileMarks } from './tile-marks';
 import { plantedSeed } from './groves';
+import { isHome } from './homes';
+import { GlowBuilder, litBy, Lit } from './glow';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
 import { crownTree, packTrees, type TreeRecord } from './tree-records';
 import {
@@ -295,6 +299,10 @@ export type TileGeometry = GroundGeometry & {
   woods?: true;
   /** Its crowns beside water (raster/shore-trees.ts), in the archive's finest tiles only. */
   shoreTrees?: Float32Array;
+  /** Its homes (raster/homes.ts), for the lights in their windows. */
+  homes?: Float32Array;
+  /** What of it is lit at night (raster/glow.ts), for the city's glow from afar. */
+  glow?: Float32Array;
   /**
    * Region-only features (the pipeline's `region` flag), kept apart: they are tiled only to
    * `REGION_TILE_MAX_ZOOM`, and deeper views draw them from that zoom's tile under the
@@ -1019,6 +1027,8 @@ export function buildTileGeometry(
   risingRivers = false,
   /** Whether its lawns are told apart, for whatever has to keep off them. */
   lawns = false,
+  /** Whether cars come and go at the city's parking lots (`life.parking`): what they need to know. */
+  parking = false,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1046,12 +1056,15 @@ export function buildTileGeometry(
   const crownSurface: number[] = [];
   const trees: TreeRecord[] = [];
   const walls: number[] = [];
+  const homes: number[] = [];
+  const glow = unitMeters ? new GlowBuilder(tile!.z, unitMeters) : undefined;
   let woods = false;
   const shores: Shore[] = [];
   const groves: TilePoint[][][] = [];
   const labels: TileLabel[] = [];
   const life = new LifeBuilder();
   life.peddlerStreet();
+  if (parking) life.serviceStreet();
   // Append new walking lines after the original lines to retain their stable indices/seeds.
   const walkingLines: { points: TilePoint[]; width: number; id: number }[] = [];
   const inTileAt = (p: TilePoint) => p.x >= 0 && p.x < EXTENT && p.y >= 0 && p.y < EXTENT;
@@ -1083,6 +1096,10 @@ export function buildTileGeometry(
         ];
       }),
   );
+  if (parking && finest && unitMeters) {
+    const all = [...read.values()].flat();
+    for (const own of read.values()) own.push(...lotAisles(own, all, unitMeters));
+  }
   const features = [...read.values()].flat();
   const buildings = unitMeters ? buildingsNear(standing(features), unitMeters) : undefined;
   const streets = buildings && tileRoads(features, buildings, unitMeters!);
@@ -1521,6 +1538,9 @@ export function buildTileGeometry(
             if (landmark && !isRegion && unitMeters && inTileAt(p)) {
               life.flood(p, FLOOD.pointRadius / 2 / unitMeters);
             }
+            const lit =
+              !isRegion && litBy(className, String(feature.properties.kind), !!shopPosition, 0);
+            if (lit && lit[0] !== Lit.home) glow?.place(lit, p, 0, hashString(featureId));
             if (isTree) addCrown(p);
             // A tree birds can land in, in the tile that holds it.
             const inTile = p.x >= 0 && p.x < EXTENT && p.y >= 0 && p.y < EXTENT;
@@ -1673,6 +1693,8 @@ export function buildTileGeometry(
             !vendorRestricted
           )
             life.peddlerStreet(hashString(featureId));
+          if (parking && roadRank(className, kind) === RoadRank.service)
+            life.serviceStreet(hashString(featureId));
           const half = (width || DEFAULT_ROAD_WIDTH_M) / 2;
           for (const line of road?.rounded ?? [])
             for (const quad of sideBand(line, [half / unitMeters, -half / unitMeters]))
@@ -1720,6 +1742,9 @@ export function buildTileGeometry(
         if (isLitRoad(className, isRegion)) {
           for (const line of rings) litLines.push({ points: line, width });
         }
+        if (road && !isRegion)
+          for (const line of rings)
+            glow?.street(line, className === 'road_major' ? Lit.major : className === 'road_mid' ? Lit.mid : Lit.minor); // prettier-ignore
         const first = rings[0];
         if (landmark && first && first.length > 0) addMarkers(first[Math.floor(first.length / 2)]!);
       } else if (feature.type === 3) {
@@ -1812,6 +1837,8 @@ export function buildTileGeometry(
             else if (solid || standingWater || feature.properties.detail_blocked)
               life.area('blocked', polygon, standingWater, undefined, className === 'seating');
             else if (className === 'trees') life.area('parking-exclusion', polygon);
+            else if (parking && (className === 'planting' || className === 'shrubs'))
+              life.bed(polygon);
           }
           const river =
             className === 'water_area' && riverAreas.some(([outer]) => outer === polygon[0]);
@@ -1948,6 +1975,12 @@ export function buildTileGeometry(
             life.cemetery(center, Math.sqrt(largest.area / 2 / Math.PI));
           }
           if (isBuilding(className)) addPoint(center, cls);
+          // `signedArea` is twice the area.
+          const area = (largest.area / 2) * (unitMeters ?? 0) ** 2;
+          if (!isRegion && inTileAt(center) && isHome(className, height, area))
+            homes.push(id, center.x, center.y, hashString(featureId) & 0xffffff);
+          const lit = !isRegion && height > 0 && litBy(className, String(feature.properties.kind), frontage >= 0, area); // prettier-ignore
+          if (lit) glow?.place(lit, center, area, hashString(featureId), largest.polygon);
           // One mark to a building, on its roof: where its name or its shop is, in the tile that holds
           // that, or else in the middle of its first piece, if neighboring tiles have others.
           const { label_lng, label_lat } = feature.properties;
@@ -2100,6 +2133,9 @@ export function buildTileGeometry(
       ? riverBanks(rivers, riverLines, tile, unitMeters)
       : [];
   const river = packBanks(banks);
+  const lights = glow?.finish();
+  const lived = life.finish();
+  if (parking && unitMeters) markMallLots(lived.areas, features, unitMeters);
   return {
     ...own,
     ...(marks ? { marks } : {}),
@@ -2113,10 +2149,12 @@ export function buildTileGeometry(
     ...(trees.length ? { trees: packTrees(trees) } : {}),
     ...(woods ? { woods } : {}),
     ...(byWater ? { shoreTrees: byWater } : {}),
+    ...(homes.length ? { homes: Float32Array.from(homes) } : {}),
+    ...(lights ? { glow: lights } : {}),
     region: finish(regional),
     labels,
     life: {
-      ...life.finish(),
+      ...lived,
       ...(river ? { banks: river } : {}),
       ...(seasonal ? { seasonalPayload: seasonal } : {}),
     },
@@ -2161,6 +2199,8 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
   if (geometry.walls) out.push(geometry.walls.buffer as ArrayBuffer);
   if (geometry.marks) out.push(geometry.marks.buffer as ArrayBuffer);
   if (geometry.shoreTrees) out.push(geometry.shoreTrees.buffer as ArrayBuffer);
+  if (geometry.homes) out.push(geometry.homes.buffer as ArrayBuffer);
+  if (geometry.glow) out.push(geometry.glow.buffer as ArrayBuffer);
   if (geometry.residential) out.push(geometry.residential.buffer as ArrayBuffer);
   return out;
 }

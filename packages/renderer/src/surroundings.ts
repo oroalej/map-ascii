@@ -97,6 +97,10 @@ export type Surroundings = {
   frogs: Chorus;
   /** The flocks at sunset that are in the air (wildlife/swallows.ts), in view or close to it. */
   swarms: readonly Swarm[];
+  /** The streetlights that winged termites whirl around (wildlife/termites.ts), and how many do, 0-1. */
+  lampSwarms?: readonly { at: readonly [number, number]; strength: number }[] | undefined;
+  /** Homes in view where a television is on now, the nearest first and only a few (drawings/homes.ts). */
+  televisions?: readonly (readonly [number, number])[] | undefined;
 };
 /** Each class's share (0-1), and where it lies across the view on average, -1 (left) to 1 (right). */
 export type Nearby = Readonly<Partial<Record<RenderClass, { share: number; side: number }>>>;
@@ -140,6 +144,8 @@ export type SoundingAgent = Pick<
   | 'resting'
   | 'rest'
   | 'known'
+  | 'parking'
+  | 'lamps'
 >;
 /** Something on the map answered a click or tap (`AtlasEventMap.interact`). */
 export type Interaction = { lng: number; lat: number } &
@@ -172,6 +178,11 @@ export type Interaction = { lng: number; lat: number } &
     /** So many houses of a block cheer, as its light is back (storm/cheers.ts). */
     | { kind: 'cheers'; houses: number }
     /**
+     * A storm drain was clicked (storm/drains.ts): its leaves are out, and the water over it goes down
+     * or there was none, or it was open and something drops into it.
+     */
+    | { kind: 'drain'; did: 'cleared' | 'raked' | 'plop' }
+    /**
      * A traffic light was pressed (life/signals.ts): its street's turn ends, or it is still clearing
      * and nothing changes; or its controller breaks down, is dead to more clicks, and later works
      * again without one.
@@ -200,9 +211,10 @@ export type Interaction = { lng: number; lat: number } &
 export type SoundingPlace = {
   /**
    * A `generator` runs beside a building without power (storm/generators.ts), the `wire` of a line
-   * that is down has power (storm/cuts.ts), and a `whirl` turns over a storm drain (storm/whirls.ts).
+   * that is down has power (storm/cuts.ts), a `whirl` turns over a storm drain (storm/whirls.ts),
+   * and rainwater runs down a `drain` (storm/drains.ts).
    */
-  kind: 'carnival' | 'christmas-tree' | 'ghost' | 'generator' | 'whirl' | 'wire';
+  kind: 'carnival' | 'christmas-tree' | 'drain' | 'ghost' | 'generator' | 'whirl' | 'wire';
   lng: number;
   lat: number;
   /** How strong it is, 0-1, where that isn't always the same. */

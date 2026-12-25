@@ -9,7 +9,9 @@ import type { StreetFixture } from '../life/fixtures';
 import type { CursorGust } from '../life/pointer';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
+import type { LampFixture } from '../power/lamps';
 import type { LiveTouch } from '../touch/touches';
+import type { Evening } from './termites';
 
 export type LngLat = readonly [number, number];
 
@@ -37,6 +39,10 @@ export type WildScene = {
   /** What stands in the streets, and whether the streetlights are on. */
   fixtures: readonly StreetFixture[];
   lit: boolean;
+  /** Whether one of the streetlights burns: each comes on at a moment of its own, and may be switched off. */
+  burns?: (lamp: LampFixture) => boolean;
+  /** What says whether winged termites fly this evening (termites.ts). */
+  flights?: Evening;
   /** Degrees above the horizon, and minutes past midnight. */
   sunAltitude: number;
   minutes: number;
@@ -93,7 +99,9 @@ export type WildSound =
   | 'seedling'
   | 'sickle'
   | 'quacks'
-  | 'sweep';
+  | 'sweep'
+  // Someone puts the light out at home.
+  | 'lampswitch';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.
