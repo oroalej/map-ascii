@@ -125,7 +125,8 @@ export function shining(frame: DrawingFrame, shine: (light: Shine) => void) {
   for (const agent of agents) {
     if (agent.kind === 'train') {
       if (!agent.parked && agent.ahead && agent.side) trainLights(frame, agent, shine);
-    } else if (agent.beacon && isEmergencyCraft(agent.vehicle)) {
+    } else if (agent.beacon && !agent.parked && isEmergencyCraft(agent.vehicle)) {
+      // One that is parked, as at a checkpoint, only blinks: its beams would drown what stands there.
       const [col, row] = placement.toCell(agent.lng, agent.lat);
       const off = Math.hypot(col * view.cellDev.w - view.width / 2, row * view.cellDev.h - view.height / 2); // prettier-ignore
       (sirens ??= []).push({ agent, off });
