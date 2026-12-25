@@ -2423,7 +2423,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const reportTouchMoods = () => {
     const riding = performance.now() - rideMovedAt < CUES_REST_MS && ride?.find(lifeAgents)?.agent;
     const along = riding && riding.emoji?.poke ? riding : undefined;
-    if (!touching.length && !along && !touchMoods.length) return;
+    const over = [...touching, ...(sights?.touches ?? [])].filter(({ bubble }) => bubble);
+    if (!over.length && !along && !touchMoods.length) return;
     const next: EmojiInView[] = [];
     const add = (cue: EmojiCue, at: readonly [number, number], up = 1, sign = false) => {
       const [x, y] = onScreen(at);
@@ -2435,16 +2436,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const near = camera.zoom >= EMOJI_ZOOM,
       signs = camera.zoom >= SIGN_ZOOM;
     if (emojiEnabled && !inPast() && drawnCamera) {
-      for (const { id, at, age, bubble } of touching)
-        if (
-          bubble &&
-          (near || bubble.afar || (bubble.sign && signs)) &&
-          age >= bubble.from &&
-          age < bubble.to
-        ) {
-          const { subject = 'person', mood, up, sign, wordless } = bubble;
-          add({ id: `touch/${id}`, subject, mood, ...(wordless && { wordless }) }, at, up, sign);
-        }
+      for (const { id, at, age, bubble } of over) {
+        const { subject = 'person', mood, from, to, up, sign, afar, wordless, says } = bubble!;
+        if (age < from || age >= to || !(near || afar || (sign && signs))) continue;
+        // From farther out only the emoji can be read.
+        const line = near && says && moments.dialogue?.find((of) => of.profile === says);
+        const words = line ? { says: line.id } : (wordless || says) && { wordless: true as const };
+        add({ id: `touch/${id}`, subject, mood, ...words }, at, up, sign);
+      }
       if (along && near) add(moodOf(along, along.emoji!), [along.lng, along.lat]);
     }
     const same = (a: EmojiInView, b: EmojiInView | undefined) =>
@@ -3544,12 +3543,22 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           new storm.Generators(),
           new storm.Sparks(),
           new storm.CrewLight(),
-          ...storm.windSights(sky.seed, (did, [lng, lat], mood) => {
-            emit('interact', { kind: 'roofing', did, lng, lat });
-            if (mood) touches!.add([storm.bubbleOver([lng, lat], mood, [0, 3], 'tarp')], performance.now()); // prettier-ignore
-            // It comes down where nobody is, so those next to it are a few steps off.
-            if (did === 'lands') feelAt([lng, lat], ['scared'], 16, 3);
-          }),
+          new storm.Cheers(([lng, lat], houses) =>
+            emit('interact', { kind: 'cheers', houses, lng, lat }),
+          ),
+          ...storm.windSights(
+            sky.seed,
+            (did, [lng, lat], mood) => {
+              emit('interact', { kind: 'roofing', did, lng, lat });
+              if (mood) touches!.add([storm.bubbleOver([lng, lat], mood, [0, 3], 'tarp')], performance.now()); // prettier-ignore
+              // It comes down where nobody is, so those next to it are a few steps off.
+              if (did === 'lands') feelAt([lng, lat], ['scared'], 16, 3);
+            },
+            ([lng, lat], force, fence, told) => {
+              emit('interact', { kind: 'slap', force, fence, lng, lat });
+              if (told) feelAt([lng, lat], ['sideeye'], 14, 1, 'waves');
+            },
+          ),
         ]);
         drawDirty = true;
       },

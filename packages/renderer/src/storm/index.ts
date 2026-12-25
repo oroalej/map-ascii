@@ -1,5 +1,6 @@
 /** What a storm does to the city, on the main thread. Loaded after the first frame, like the drawings. */
 export { bubbleOver } from './bubble';
+export { Cheers } from './cheers';
 export { CrewLight } from './crew';
 export { Cuts } from './cuts';
 export { Drains, type DrainTap } from './drains';

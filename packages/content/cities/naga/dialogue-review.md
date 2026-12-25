@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 726 entries: 600 short, fictional ordinary scenes in 18 categories (298 one-speaker utterances and 302 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works and 6 for a storm. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 727 entries: 598 short, fictional ordinary scenes in 18 categories (296 one-speaker utterances and 302 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works, 7 for a storm and 2 for the storm drains. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -227,7 +227,7 @@ Eight one-speaker lines, one for each moment that has any (`conditions.works`), 
 
 ## Lines for a storm (2026-12-24)
 
-Six one-speaker utterances, each with other wordings (`also`). They belong to scenes (`heave`, `rescue`, `power`, `flood`) that ask for them, so nobody ever says one of them in passing. All are original, fictional simulated speech with English and Tagalog. Native-speaker review has not occurred.
+Seven one-speaker utterances, each with other wordings (`also`). They belong to scenes (`heave`, `rescue`, `power`, `flood`, `waves`) that ask for them, so nobody ever says one of them in passing. All are original, fictional simulated speech with English and Tagalog. Native-speaker review has not occurred.
 
 | ID | Bikol | English | Who says it |
 | --- | --- | --- | --- |
@@ -235,13 +235,15 @@ Six one-speaker utterances, each with other wordings (`also`). They belong to sc
 | heave-pull | Saro, duwa, guyod! | One, two, pull! | those who drag a fallen branch off the street |
 | rescue-call | Digdi! Tabang! | Over here! Help! | whoever waits at the curb for the rescue boat |
 | rescue-thanks | Dios mabalos saindo gabos! | Thank you, all of you! | the last who get off it, to its crew |
-| power-back | May ilaw na! | The light is back! | one person near the lamp when the power returns |
+| power-back | May ilaw na! | The light is back! | one person near the lamp when the power returns, and two houses of each block as its light is back |
+| waves-slow | Luway-luway sana! | Slowly, slowly! | somebody beside a flooded street, as a vehicle's waves slap against the walls |
 | flood-wade | Baha na naman! | Flooded again! | whoever wades through a flooded street |
 
 Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULOD (to push something), GUYOD (to drag), DIGDI (here), TABANG (to help), MABALOS (thank you), MAY (there is) and ILAW (light, lamp, bulb). NA (now) had been checked for the clearing lines. Omniglot's Bikol phrases give "Tabang!" for "Help!". The Bikol phrasebook of Sygic Travel, a copy of Wikivoyage's, gives "Dyos mábalos" for "Thank you" and "saindo gabos" for "to you all"; the two are put together here, since the collector of the garbage round says the shorter one. Stress marks are omitted, as everywhere in the catalog.
 
 - The other wordings use words that are in the catalog already: `sige pa`, `kadikit pa`, `halat`, `nanggad`, `ingat kamo`, `kuryente`. What is called to the boat ends in `!!`, which shows larger.
 - What is said in a flooded street uses only words that are in the catalog already (`salog`, `dalan`, `nawara`, `tsinelas`, `basa`, `tubig`, and `baha` from `magbaha`). "Hararom" (deep) was left out, since no dictionary could be opened to check it. "Dai man lugod magbaha." (hope it doesn't flood) is no longer said while streets are under water (`dry`).
+- The later wordings of `power-back` and all of `waves-slow` are made of words in other lines of the catalog: `luway`, `laog`, `tubig`, `harong`, `basa`, `digdi`, `gabos`, `marhay`, `turog`, `ngunyan`. Here `sana` is Bikol for "only", as in "luway sana".
 - "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".
 - "May kuryente na!" would do for the power as well. Mintz has only the spelling KORIENTE, for electric current, so the line stays with "ilaw", which he has for a lamp and its light.
 - Counting off to a bare root (tulod, guyod) follows how such calls work in Tagalog ("Isa, dalawa, tulak!"). No source attests it for Bikol; it is the first thing to ask a native speaker about.
