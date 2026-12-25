@@ -93,7 +93,7 @@ export class PointerState {
         if (!click && atlas.pointer.pointerOver) atlas.pointer.mouseIndex = hit;
         if (click) {
           atlas.clicks.tapFactual = !!feature;
-          const [lng, lat] = viewportFor(at, size).unproject([...foot]) as [number, number];
+          const [lng, lat] = viewportFor(at, size).unproject(foot);
           atlas.emit('click', { featureId, feature, point, lngLat: [lng, lat] });
         } else if (atlas.pointer.pointerOver && index !== atlas.pointer.hoverIndex) {
           atlas.pointer.hoverIndex = index;
@@ -136,13 +136,13 @@ export const lifePointer = (atlas: AtlasState, size: { width: number; height: nu
     pointer.pointerProjection.width !== size.width ||
     pointer.pointerProjection.height !== size.height
   ) {
-    const at = viewportFor(atlas.camera, size).unproject([...point]);
+    const at = viewportFor(atlas.camera, size).unproject(point);
     pointer.pointerProjection = {
       point,
       camera: atlas.camera,
       width: size.width,
       height: size.height,
-      at: [at[0]!, at[1]!],
+      at: [at[0], at[1]],
     };
   }
   return pointer.pointerProjection.at;

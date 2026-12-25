@@ -5,6 +5,7 @@
  * from the clock, so it is not live data. And what it does to the characters (`moonlitGlsl`).
  */
 
+import { smoothstep } from '../math';
 import type { Sun } from './sun';
 
 const RAD = Math.PI / 180;
@@ -89,11 +90,6 @@ export function moonIllumination(date: Date): number {
   );
   return (1 + Math.cos(phase)) / 2;
 }
-
-const smoothstep = (lo: number, hi: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
-  return t * t * (3 - 2 * t);
-};
 
 /**
  * How much moonlight falls at `date` on `lng`, `lat`, 0–1: how much of the moon is lit, while

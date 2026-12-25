@@ -113,10 +113,7 @@ async function measure(from: LifeTile[], to: LifeTile[], eager: boolean) {
     const center = tileToLngLat({ z: 16, x: 55192, y: 30264 }, { x: 0, y: 0 });
     const camera = { lng: center[0], lat: center[1], zoom: 18 },
       size = { width: 1920, height: 1080 };
-    const [[west, south], [east, north]] = viewportFor(camera, size).getBounds() as [
-      [number, number],
-      [number, number],
-    ];
+    const [[west, south], [east, north]] = viewportFor(camera, size).getBounds();
     const bounds: [number, number, number, number] = [west, south, east, north];
     const cell = stepCell(DEFAULT_CELLS, cellStep(DEFAULT_CELLS, camera.zoom));
     const minimum = metersPerCssPx(camera) * cell.width;

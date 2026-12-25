@@ -79,10 +79,7 @@ b.roost({ x: 2048, y: 2048 });
 const geometry = b.finish();
 const camera = { lng: center[0], lat: center[1], zoom: 18 };
 const boundsFor = (width: number, height: number): LngLatBounds => {
-  const [[west, south], [east, north]] = viewportFor(camera, { width, height }).getBounds() as [
-    [number, number],
-    [number, number],
-  ];
+  const [[west, south], [east, north]] = viewportFor(camera, { width, height }).getBounds();
   return [west, south, east, north];
 };
 function compare(before: () => () => unknown, after: () => () => unknown) {
@@ -274,7 +271,7 @@ try {
       const [[west, south], [east, north]] = viewportFor(riverCamera, {
         width: 1920,
         height: 1080,
-      }).getBounds() as [[number, number], [number, number]];
+      }).getBounds();
       return [west, south, east, north] as LngLatBounds;
     })();
     const cell = { w: 5, h: 9 };

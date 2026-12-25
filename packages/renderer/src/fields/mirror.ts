@@ -12,6 +12,7 @@ import type { DrawingFrame } from '../drawings/frame';
 import { OCTAVES, cloudLine, ramp } from '../life/sky';
 import { moonPosition, moonShown } from '../life/moon';
 import { solarPosition } from '../life/sun';
+import { lerp } from '../math';
 import { float } from '../shaders/float';
 
 type Ink = readonly [number, number, number];
@@ -103,8 +104,7 @@ const PASSED = 10;
 const GLINTS = 5;
 
 const RAD = Math.PI / 180;
-const mix = (a: number, b: number, at: number) => a + (b - a) * at;
-const mixed = (a: readonly number[], b: readonly number[], at: number) => a.map((v, i) => mix(v, b[i]!, at)); // prettier-ignore
+const mixed = (a: readonly number[], b: readonly number[], at: number) => a.map((v, i) => lerp(v, b[i]!, at)); // prettier-ignore
 const eased = (v: number, a: number, b: number) => {
   const t = ramp(v, a, b);
   return t * t * (3 - 2 * t);
@@ -124,7 +124,7 @@ export function skyAt(altitude: number, cover: number, moon: number) {
   const day = eased(altitude, -7, 8);
   // The moon only tells once the sun's glow has gone.
   const moonlit = moon * eased(-altitude, 5, 12);
-  const gray = mix(GRAY.night + 0.12 * moonlit, GRAY.day, day);
+  const gray = lerp(GRAY.night + 0.12 * moonlit, GRAY.day, day);
   const finish = (ink: readonly number[], lit: readonly number[], shade: number) =>
     mixed(mixed(ink, lit, moonlit), GRAY.ink.map((v) => v * gray * shade), closed * (1 - GRAY.left)); // prettier-ignore
   return {
