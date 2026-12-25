@@ -12,13 +12,21 @@ export const LOOKS = {
   day: { time: 'noon', rain: 'none' },
   night: { time: 'night', rain: 'none' },
   rain: { time: 'noon', rain: 'steady' },
-} as const;
+  gray: { time: 'noon', rain: 'overcast' },
+  /** A night with a full moon high up. */
+  moon: { time: 'night', rain: 'none', day: '2026-05-31' },
+  /** The clouds of two other seasons. */
+  january: { time: 'noon', rain: 'none', day: '2026-01-14' },
+  august: { time: 'noon', rain: 'none', day: '2026-08-19' },
+} as const satisfies Record<string, { time: string; rain: string; day?: string }>;
 export type Look = keyof typeof LOOKS;
 export const LOOK_NAMES = Object.keys(LOOKS) as Look[];
+/** The ones that every visual change is compared in; the others are for whoever asks for them. */
+export const USUAL: readonly Look[] = ['day', 'night', 'rain'];
 
 export const VIEW = { width: 960, height: 640 };
 /** A day outside the high seasons of most cities, so that no event is on. */
-const DAY = new Date(Date.UTC(2026, 4, 20));
+const DAY = '2026-05-20';
 /** The clock stops this long after noon, whenever the map had loaded: longer than that takes. */
 const LOADED_MS = 10 * 60_000;
 /** The app's seconds that the city lives before a picture, in steps of `STEP_MS`. */
@@ -60,8 +68,12 @@ export type OpenOptions = {
   scale?: number;
 };
 
-const noonAt = ({ city, spot }: Pick<OpenOptions, 'city' | 'spot'>) =>
-  atCityMinutes(DAY, { lng: spot.camera.lng, timezone: city.timezone }, 12 * 60);
+const noonAt = ({ city, spot, look }: Pick<OpenOptions, 'city' | 'spot' | 'look'>) =>
+  atCityMinutes(
+    new Date({ day: DAY, ...LOOKS[look] }.day),
+    { lng: spot.camera.lng, timezone: city.timezone },
+    12 * 60,
+  );
 
 /** How this file takes a picture is part of what the picture shows. */
 const method = readFileSync(fileURLToPath(import.meta.url));
@@ -110,7 +122,12 @@ export async function openSpot(browser: Browser, options: OpenOptions): Promise<
       Math.random = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
     },
     {
-      life: JSON.stringify({ enabled: true, wind: 'breeze', ...LOOKS[look] }),
+      life: JSON.stringify({
+        enabled: true,
+        wind: 'breeze',
+        time: LOOKS[look].time,
+        rain: LOOKS[look].rain,
+      }),
       still,
       noon,
     },

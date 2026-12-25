@@ -16,8 +16,9 @@ import { cropTint } from '../glyphs/select';
 import { atCityMinutes, cityTime } from '../life/clock';
 import { activityChanged, activityLevels, rainedOn, windowShareUniform } from '../life/config';
 import { GOLDEN, goldenAltitude, goldenMinutes } from '../life/golden';
+import { GRAY, grayAt } from '../life/gray-days';
 import { lampDayOf } from '../life/lamp-day';
-import { moonlight } from '../life/moon';
+import { moonCast, moonlight } from '../life/moon';
 import { liveProgress } from '../life/procession';
 import { RAIN_LEVEL, riverWhile } from '../life/river-look';
 import { roomSpell } from '../life/rooms';
@@ -26,6 +27,7 @@ import { cloudCover, FOG, moonThrough, morningMist, SKY } from '../life/sky';
 import { daylight as daylightAt, solarPosition, sunGlint } from '../life/sun';
 import { yearAt } from '../life/year';
 import { stillDue } from '../pacing';
+import { FALL } from '../sunlight';
 import { nightCame, sharedTime, updateSeason, vigilNow } from './day';
 import { eventRun } from './events';
 import { clearLifePointer } from './pointer';
@@ -33,7 +35,7 @@ import { rainOverMountain } from './slopes';
 import type { AtlasState } from './state';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
-import { falling, passingShower, storming } from './weather';
+import { falling, passingShower, skyNow, storming } from './weather';
 import { daysOn, turnNature, YEAR_MS } from './year';
 
 /** How far back the showers are known to whoever dries palay, s: a day of it. */
@@ -142,7 +144,16 @@ export const updateSun = (atlas: AtlasState, at: number) => {
   weather.stormSince = storm ? (weather.stormSince ?? sharedTime(atlas)) : undefined;
   // A shower keeps to the real clock, whatever hour the map shows, so it always comes and goes.
   // None passes over a story, which has the weather of its own day.
-  const sunny = position.altitude > SHOWERS.sun;
+  // Gray days are left out of it: whoever picks a sunrise or a sunset wants to see that.
+  const nextGray =
+    storm || told
+      ? 0
+      : atlas.life.rain === 'overcast'
+        ? 1
+        : atlas.life.rain === 'live' && !golden
+          ? grayAt(options.climate, day.weatherMonth, local, sky.seed)
+          : 0;
+  const sunny = position.altitude > SHOWERS.sun && nextGray < 0.5;
   const passing =
     storm || atlas.reducedMotion || timeline.playbill.story
       ? undefined
@@ -163,16 +174,21 @@ export const updateSun = (atlas: AtlasState, at: number) => {
         weather.rainKindAt,
       ),
     };
-  const rained = falling(atlas);
+  const before = skyNow(atlas);
   weather.shower = passing;
-  if (falling(atlas) !== rained) atlas.emit('showerchange', !!falling(atlas));
-  const gathered = passing?.clouds ?? 0;
+  const showery = passing?.clouds ?? 0;
+  const gathered = Math.max(showery, nextGray);
   const closed = storm || told?.acts.some(({ kind }) => kind === 'storm');
   const nextCover = closed ? 1 : skyUnder(passing, cloudCover(moment, sky.seed, gathered, next));
-  const nextLampDay = lampDayOf(next, !!closed, passing ? gathered * RAINS[passing.kind].gloom : 0);
-  const nextMoon =
-    (told || inPast(atlas) ? TOLD_MOON : moonlight(moment, atlas.camera.lng, atlas.camera.lat)) *
-    moonThrough(nextCover);
+  const nextLampDay = lampDayOf(
+    next,
+    !!closed,
+    Math.max(passing ? showery * RAINS[passing.kind].gloom : 0, nextGray * GRAY.gloom),
+  );
+  const { lng, lat } = atlas.camera;
+  const unknown = told || inPast(atlas);
+  const nextMoon = (unknown ? TOLD_MOON : moonlight(moment, lng, lat)) * moonThrough(nextCover);
+  const nextCast = unknown ? undefined : moonCast(moment, lng, lat, next, nextCover);
   // The day of what grows: the event's, or today, or in the middle of the month that is asked for.
   const shownDay = atlas.life.month ? { month: atlas.life.month, day: 15 } : day.cropPreview;
   const { year: growingYear } = playedTime ? local : real;
@@ -258,7 +274,7 @@ export const updateSun = (atlas: AtlasState, at: number) => {
   const nextSun = position.altitude > 0 ? position : null;
   const moved = activityChanged(nextActivity, day.fairActivity);
   const mistNow = (band?: typeof FOG) =>
-    (1 - gathered) *
+    (1 - showery) *
     morningMist(
       options.climate?.mist?.months,
       day.weatherMonth === day.cityMonth ? local : { ...local, month: day.weatherMonth },
@@ -313,6 +329,12 @@ export const updateSun = (atlas: AtlasState, at: number) => {
     Math.abs(next - day.daylight) > 0.001 ||
     Math.abs(nextLampDay - day.lampDay) > 0.001 ||
     Math.abs(nextMoon - day.moon) > 0.001 ||
+    Math.abs((nextCast?.shade ?? 0) - (day.moonCast?.shade ?? 0)) > SKY.dirtyCover ||
+    !nextCast !== !day.moonCast ||
+    Math.abs((nextCast?.azimuth ?? 0) - (day.moonCast?.azimuth ?? 0)) > FALL.step ||
+    Math.abs((nextCast?.altitude ?? 0) - (day.moonCast?.altitude ?? 0)) > FALL.step ||
+    Math.abs(nextGray - day.gray) > SKY.dirtyCover ||
+    (nextGray === 0 && day.gray !== 0) ||
     Math.abs(nextCover - day.cover) > SKY.dirtyCover ||
     (nextCover === 1 && day.cover !== 1) ||
     Math.abs((nextSun?.azimuth ?? 0) - (day.sun?.azimuth ?? 0)) > 0.01 ||
@@ -324,11 +346,14 @@ export const updateSun = (atlas: AtlasState, at: number) => {
     day.lampDay = nextLampDay;
     if (nightCame(atlas) !== dark) atlas.emit('darkchange', !dark);
     day.moon = nextMoon;
+    day.moonCast = nextCast;
     day.cover = nextCover;
+    day.gray = nextGray;
     day.fairActivity = nextActivity;
     day.activity = rainedOn(day.fairActivity, atlas.lights.soaking);
     day.sun = nextSun;
     day.sunAt = position;
     atlas.drawDirty = true;
   }
+  if (skyNow(atlas) !== before) atlas.emit('showerchange', !!falling(atlas));
 };

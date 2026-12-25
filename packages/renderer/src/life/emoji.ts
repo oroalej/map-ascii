@@ -41,6 +41,8 @@ export const EMOJI = {
   churchWeight: 0.15,
   /** Who looks up at the clouds: now and then, as they are there for most of the day. */
   cloudyWeight: 0.6,
+  /** The same for a gray day, and for a bright moon, which more people stop for. */
+  skyWeight: { gray: 0.6, moonlit: 0.9 },
   /** Who looks at the river while it stands high, by how far off at most, m. */
   floodingWeight: 0.6,
   riverReach: 20,
@@ -163,12 +165,23 @@ export const TEMPERAMENT: Record<
   },
   shy: {
     chances: { angry: 0.2, happy: 0.3 },
-    up: ['sorry', 'relaxed', 'curious', 'confused', 'cloudy', 'sunrise', 'sunset'],
+    up: ['sorry', 'relaxed', 'curious', 'confused', 'cloudy', 'moonlit', 'sunrise', 'sunset'],
     down: ['party', 'karaoke', 'wave', 'laugh', 'gossip'],
   },
   grumbler: {
     chances: { impatient: 0.55, angry: 0.55, happy: 0.2 },
-    up: ['impatient', 'bored', 'hot', 'cold', 'angry', 'sneeze', 'mosquito', 'tired', 'chilly'],
+    up: [
+      'impatient',
+      'bored',
+      'hot',
+      'cold',
+      'angry',
+      'sneeze',
+      'mosquito',
+      'tired',
+      'chilly',
+      'gray',
+    ],
     down: ['happy', 'cool', 'playful', 'love'],
   },
   chatty: {
@@ -452,6 +465,9 @@ export function ambientPool(
       env.rain < EMOJI.rainThreshold
     )
       add('cloudy', EMOJI.cloudyWeight);
+    // At worship and at work they have their minds on that.
+    if (env.sky && !env.falls && g?.place !== 'worship' && g?.behavior !== 'work')
+      add(env.sky, EMOJI.skyWeight[env.sky]);
     if (byRiver && (env.mountainRain === 'rising' || env.mountainRain === 'high'))
       add('flooding', EMOJI.floodingWeight);
     if (still && inHours(env.minutes, EMOJI.hours.mosquito)) add('mosquito');

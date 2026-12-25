@@ -52,7 +52,7 @@ import {
 import { cellHashGlsl } from './hash';
 import { vegetationGlsl } from './vegetation';
 import { cloudGlsl, cloudUniformsGlsl, lampGlsl } from './glyph';
-import { skyNoiseGlsl } from '../life/sky';
+import { SKY, skyNoiseGlsl } from '../life/sky';
 import { LampState } from '../life/lights';
 import { BRAKE_GLOW } from '../life/lamps';
 
@@ -409,7 +409,9 @@ float castsAt(ivec2 q) {
 // sun, each taking its strongest blocker over the near cells and, at a low sun, a few far ones.
 // x for the cell as it stands (self tall), y for the ground there, from the same samples.
 vec2 shadowAmount(ivec2 p, float self) {
-  if (u_sun.z <= 0.0) return vec2(0.0);
+  // Under a gray sky nothing has one (life/sky.ts closedSky).
+  float sunny = 1.0 - clamp((u_cloudCover - ${float(SKY.maxCover)}) / ${float(1 - SKY.maxCover)}, 0.0, 1.0);
+  if (u_sun.z <= 0.0 || sunny <= 0.0) return vec2(0.0);
   float nearEnd = ${float(SHADOW.steps)} * u_cellMeters.x;
   float farEnd = min(${float(SHADOW.reach)}, ${float(SHADOW.tall)} / u_sun.z);
   vec2 sum = vec2(0.0);
@@ -432,7 +434,7 @@ vec2 shadowAmount(ivec2 p, float self) {
     }
     sum += ray;
   }
-  return sum / 3.0;
+  return sum * sunny / 3.0;
 }
 
 // Ground at the foot of something tall, 0–1 (glyphs/select.ts contactShade, as ground).

@@ -26,9 +26,11 @@ it('is as dark as the sun stands and shines, and none where shadows would be spe
   expect(dark({}, 16)).toBe(0);
   const sky = (cloudCover: number, rain = 0) => dark({ weather: { cloudCover, rain } });
   expect(sky(SKY.maxCover)).toBe(1);
-  expect(sky(1)).toBeCloseTo(SHADE.dull);
-  expect(sky(1, 1)).toBeLessThan(0.1);
-  expect(sky(1, 1)).toBeGreaterThan(0);
+  // A sky that has closed leaves none; one with the sun out over the rain does.
+  expect(sky(0.9)).toBeGreaterThan(0);
+  expect(sky(0.9)).toBeLessThan(0.5);
+  expect(sky(1)).toBe(0);
+  expect(sky(0.2, 0.3)).toBeGreaterThan(0.7);
   // They come out as the morning's fog lifts.
   const fog = [0.8, 0.4, 0.2, 0].map((fog) => dark({ weather: { rain: 0, fog } }));
   expect(fog[0]).toBeCloseTo(SHADE.soft);

@@ -2,8 +2,8 @@ import type { MountainRain, RainKind } from '@atlas/shared';
 import { useSyncExternalStore } from 'react';
 import { useAtlasInstance } from './store';
 
-/** The kind of rain that falls on the map now; a storm's isn't one. */
-export function useRain(): RainKind | undefined {
+/** The kind of rain that falls on the map now, or a dry gray sky; a storm's isn't one. */
+export function useRain(): RainKind | 'overcast' | undefined {
   const atlas = useAtlasInstance((s) => s.atlas);
   return useSyncExternalStore(
     (change) => atlas?.on('showerchange', change) ?? (() => {}),

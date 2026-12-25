@@ -108,6 +108,10 @@ export const readClasses = (atlas: AtlasState, now: number) => {
 };
 
 /** Whether the clouds have shapes: not in a tier without them, nor smaller than a few px. */
+/** How dark the clouds' shadows may be: where the mountain's own stand, the ground is dark below those. */
+export const cloudShadows = (atlas: AtlasState) =>
+  atlas.weather.clouds.share * (1 - (atlas.slopes.mountain?.high(viewBounds(atlas)) ?? 0));
+
 export const cloudDetail = (atlas: AtlasState) =>
   atlas.knobs.clouds &&
   atlas.sky.meters / (2 ** atlas.camera.zoom * atlas.dpr) <=
@@ -178,7 +182,8 @@ export const lookInView = (atlas: AtlasState, now: number) => {
       cloudDetail: cloudDetail(atlas),
       cloudSeed: atlas.sky.seed,
       cloudOffset: weather.cloudOffset,
-      cloudShadows: 1 - (slopes.mountain?.high(viewBounds(atlas)) ?? 0),
+      cloudShadows: cloudShadows(atlas),
+      clouds: weather.clouds.base,
       daylight: day.daylight,
     },
     mountainClouds: !!slopes.mountain?.shown(viewBounds(atlas), atlas.camera),

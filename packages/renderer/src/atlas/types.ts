@@ -39,7 +39,7 @@ import type { TiltChoice } from '../tilt';
 import type { WildCue } from '../wildlife/scene';
 
 /** The rain on the map: the city's own showers (`live`), none, or one kind that goes on and on. */
-export type RainChoice = 'live' | 'none' | RainKind;
+export type RainChoice = 'live' | 'none' | 'overcast' | RainKind;
 
 /** Resolved immutable calendar selection for controls and the fixture legend. */
 export type SeasonState = Readonly<{
@@ -87,8 +87,9 @@ export type LifeSettings = {
    */
   wind: WindChoice;
   /**
-   * What falls: `'live'` for the city's showers as they come with a live wind, `'none'`, or a kind of
-   * rain that keeps falling whatever the wind. A storm brings its own.
+   * What falls: `'live'` for the city's showers as they come with a live wind and for its gray
+   * days, `'none'`, `'overcast'` for a dry gray day, or a kind of rain that keeps falling whatever
+   * the wind. A storm brings its own.
    */
   rain: RainChoice;
   /**
@@ -285,7 +286,7 @@ export type AtlasEventMap = {
   procession: ProcessionRun | null;
   /** The streetlights came on (dusk or night, close enough to see them) or went (for the legend). */
   lightschange: boolean;
-  /** It began or stopped to rain from a shower that passes by itself, on a live wind. */
+  /** A shower that passes by itself, or a gray sky, came or went; true: it rains now. */
   showerchange: boolean;
   /** The power went out somewhere on the map, or began to come back (`isBrownout`). */
   outagechange: boolean;
@@ -439,8 +440,8 @@ export type Atlas = {
   startFire(): boolean;
   /** Whether a house is on fire (`firechange`). */
   isBurning(): boolean;
-  /** What kind of rain falls on the map now, but for a storm's (`showerchange`). */
-  getRain(): RainKind | undefined;
+  /** What kind of rain falls on the map now, but for a storm's, or a dry gray sky (`showerchange`). */
+  getRain(): RainKind | 'overcast' | undefined;
   /**
    * Have it rain on the pack's mountain: its clouds darken, it rains on the slopes, and a minute
    * later the river in the city rises. Nothing without `climate.mountain.rain`, before its clouds

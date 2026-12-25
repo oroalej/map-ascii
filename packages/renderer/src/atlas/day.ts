@@ -12,6 +12,7 @@ import { cityTime } from '../life/clock';
 import { type Activity, activityLevels, windowShareUniform } from '../life/config';
 import type { FolkloreCalendar } from '../life/folklore';
 import { GOLDEN } from '../life/golden';
+import type { MoonCast } from '../life/moon';
 import type { LifeEnv, ProcessionRun } from '../life/simulate';
 import type { FogLies } from '../life/street-fog';
 import type { Sun } from '../life/sun';
@@ -65,7 +66,13 @@ export class DayState {
 
   /** How much moonlight falls (life/moon.ts), 0–1. */
   moon = 0;
+
+  /** The moon while things have a shadow under it. */
+  moonCast: MoonCast | undefined;
   cover = 0;
+
+  /** How far the sky is closed with no rain about (life/gray-days.ts), 0–1. */
+  gray = 0;
   mist = 0;
 
   /** The fields' fog, and how much there was when it last had the map drawn anew. */

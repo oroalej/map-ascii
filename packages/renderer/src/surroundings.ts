@@ -54,6 +54,8 @@ export type Surroundings = {
   gust: number;
   /** How much of the middle of the view lies under the clouds on the mountain, 0-1 (mountain/). */
   cloud: number;
+  /** How gray a dry day is (life/gray-days.ts), 0-1; none of it at night. */
+  gray: number;
   /**
    * Rain on that mountain, 0-1 each: how much of the view its dark clouds are over, how hard it rains
    * on the slopes in view, and how far the river in the city has risen from it.

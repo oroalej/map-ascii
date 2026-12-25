@@ -1448,6 +1448,18 @@ describe('emoji ambient eligibility', () => {
     expect(moods(o, { ...may, rain: 1 })).not.toContain('sprout');
     expect(moods(o, { ...may, sunAltitude: -10 })).not.toContain('sprout');
   });
+  it('looks up at a gray sky or a bright moon, but not at work, in church or in the rain', () => {
+    for (const sky of ['gray', 'moonlit'] as const) {
+      const env = { sky, rain: 0, minutes: 600 };
+      const { o } = fixture();
+      expect(moods(o, env)).toContain(sky);
+      expect(moods(o, { ...env, sky: undefined })).not.toContain(sky);
+      expect(moods(o, { ...env, falls: 'drizzle' })).not.toContain(sky);
+      expect(moods(fixture('dog').o, env)).not.toContain(sky);
+      const praying = { behavior: 'sit', place: 'worship', pause: 1 } as unknown as Gatherer;
+      expect(moods({ ...o, gatherer: praying }, env)).not.toContain(sky);
+    }
+  });
   it('melts only hot-eligible people and open drivers, keeping pet heat and excluding wet or low sun', () => {
     const hot = { rain: 0, minutes: 720, sunAltitude: EMOJI.hotAltitude };
     const person = fixture();

@@ -94,6 +94,22 @@ const LIFTS = [9 * 60, 12 * 60] as const;
 type Morning = Readonly<Record<'start' | 'full' | 'hold' | 'gone', number>>;
 
 export type Meters = readonly [number, number];
+
+/** How the clouds' shape lies on the ground (cloud-looks.ts). */
+export type CloudField = {
+  /** The way it is turned, east and south, in whole numbers: anything else would not tile. */
+  way: Meters;
+  /** Lattice cells of `SKY.wrap` along that way and across it, of the large patches and the small. */
+  cells: readonly [number, number, number, number];
+  /** Of the clouds' drift speed. */
+  speed: number;
+};
+/** The clouds of a city that has the same ones all year. */
+export const SAME_CLOUDS: CloudField = {
+  way: [1, 0],
+  cells: [SKY.coarseCells, SKY.coarseCells, SKY.fineCells, SKY.fineCells],
+  speed: 1,
+};
 const wrap = (v: number, period: number = SKY.wrap): number => ((v % period) + period) % period;
 const ease = (v: number): number => v * v * (3 - 2 * v);
 /** How far `v` is from `a` to `b`, 0–1. */
@@ -128,6 +144,9 @@ export function cloudCover(moment: Date, seed: number, gathered = 0, daylight = 
   );
   return gathered < 1 ? cover + (1 - cover) * gathered : 1;
 }
+
+/** How far broken clouds have closed to one gray sky, 0–1: under that one nothing has a shadow. */
+export const closedSky = (cover: number): number => ramp(cover, SKY.maxCover, 1);
 
 /**
  * How much of the moonlight comes through: most of it between broken clouds, so that the night goes by
@@ -169,15 +188,15 @@ export function skyMeters(
   return [wrap((at[0] - x) * meters), wrap((at[1] - y) * meters)];
 }
 
-/** Periodic float-coordinate value noise; scale is the number of lattice cells per wrap. */
-export function skyNoise(meters: Meters, scale: number, seed: number): number {
+/** Periodic float-coordinate value noise; scale is the number of lattice cells per wrap, down it `rows`. */
+export function skyNoise(meters: Meters, scale: number, seed: number, rows = scale): number {
   const x = (wrap(meters[0]) / SKY.wrap) * scale,
-    y = (wrap(meters[1]) / SKY.wrap) * scale;
+    y = (wrap(meters[1]) / SKY.wrap) * rows;
   const ix = Math.floor(x),
     iy = Math.floor(y),
     fx = ease(x - ix),
     fy = ease(y - iy);
-  const at = (dx: number, dy: number) => hashed(wrap(ix + dx, scale), wrap(iy + dy, scale) ^ seed);
+  const at = (dx: number, dy: number) => hashed(wrap(ix + dx, scale), wrap(iy + dy, rows) ^ seed);
   const top = at(0, 0) + (at(1, 0) - at(0, 0)) * fx;
   const bottom = at(0, 1) + (at(1, 1) - at(0, 1)) * fx;
   return top + (bottom - top) * fy;
@@ -193,12 +212,24 @@ export function cloudLine(cover: number): number {
 }
 
 /** How far a place is in a cloud's shadow, 0–1: all or nothing but for a narrow rim. */
-export function shadowAt(meters: Meters, cover: number, offset: Meters, seed: number): number {
+export function shadowAt(
+  meters: Meters,
+  cover: number,
+  offset: Meters,
+  seed: number,
+  { way: [a, b], cells: patches }: CloudField = SAME_CLOUDS,
+): number {
   if (cover <= 0) return 0;
   if (cover >= 1) return 1;
   const at: Meters = [meters[0] - offset[0], meters[1] - offset[1]];
+  const turned: Meters = [a * at[0] + b * at[1], a * at[1] - b * at[0]];
   const noise = OCTAVES.reduce(
-    (sum, { cells, weight, purpose }) => sum + skyNoise(at, cells, seed ^ purpose) * weight,
+    (sum, { cells, weight, purpose }, i) =>
+      sum +
+      weight *
+        (i < 2
+          ? skyNoise(turned, patches[2 * i]!, seed ^ purpose, patches[2 * i + 1])
+          : skyNoise(at, cells, seed ^ purpose)),
     0,
   );
   const line = cloudLine(cover);
@@ -264,16 +295,29 @@ export function driftClouds(
 }
 
 export const skyNoiseGlsl = /* glsl */ `
-float skyNoise(vec2 meters, int size, uint seed) {
-  vec2 p = mod(meters, ${SKY.wrap}.0) / ${SKY.wrap}.0 * float(size);
+float skyNoise(vec2 meters, ivec2 size, uint seed) {
+  vec2 p = mod(meters, ${SKY.wrap}.0) / ${SKY.wrap}.0 * vec2(size);
   ivec2 c = ivec2(floor(p));
   vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  ivec4 x = (c.x + ivec4(0, 1, 0, 1) + size) % size;
-  ivec4 y = (c.y + ivec4(0, 0, 1, 1) + size) % size;
+  ivec4 x = (c.x + ivec4(0, 1, 0, 1) + size.x) % size.x;
+  ivec4 y = (c.y + ivec4(0, 0, 1, 1) + size.y) % size.y;
   vec4 corner = cornerHash(x, ivec4(uvec4(y) ^ seed));
   vec2 row = mix(corner.xz, corner.yw, f.x);
   return mix(row.x, row.y, f.y);
 }
+float skyNoise(vec2 meters, int size, uint seed) { return skyNoise(meters, ivec2(size), seed); }
+`;
+
+/** What `cloudShadowGlsl` asks for besides, of the clouds there are now. */
+export const fieldUniforms = ({ way, cells }: CloudField = SAME_CLOUDS) => ({
+  u_cloudWay: way,
+  u_cloudCells: cells,
+});
+
+/** The same as `shadowAt`. Needs `skyNoiseGlsl` before it. */
+export const cloudShadowGlsl = /* glsl */ `
+uniform ivec2 u_cloudWay;      // the way their shape is turned, and the lattice cells of its two patches
+uniform ivec4 u_cloudCells;
 const int CLOUD_CELLS[${OCTAVES.length}] = int[](${OCTAVES.map(({ cells }) => cells).join(', ')});
 const float CLOUD_WEIGHTS[${OCTAVES.length}] = float[](${OCTAVES.map(({ weight }) => weight).join(', ')});
 const uint CLOUD_PURPOSES[${OCTAVES.length}] = uint[](${OCTAVES.map(({ purpose }) => `${purpose}u`).join(', ')});
@@ -285,8 +329,12 @@ float cloudShadow(vec2 meters, float cover, uint seed, int octaves) {
   bend *= bend * bend * 0.17;
   float line = 0.7 - 0.405 * cover + bend.x - bend.y; // cloudLine
   float noise = octaves < ${OCTAVES.length} ? ${SKY.rims.reduce((sum, { weight }) => sum + weight, 0) / 2} : 0.0;
+  vec2 way = vec2(u_cloudWay);
+  vec2 turned = vec2(dot(meters, way), dot(meters, vec2(-way.y, way.x)));
   for (int i = 0; i < octaves; i++)
-    noise += skyNoise(meters, CLOUD_CELLS[i], seed ^ CLOUD_PURPOSES[i]) * CLOUD_WEIGHTS[i];
+    noise += CLOUD_WEIGHTS[i] * (i < 2
+      ? skyNoise(turned, i == 0 ? u_cloudCells.xy : u_cloudCells.zw, seed ^ CLOUD_PURPOSES[i])
+      : skyNoise(meters, CLOUD_CELLS[i], seed ^ CLOUD_PURPOSES[i]));
   return smoothstep(line - ${SKY.rim}, line + ${SKY.rim}, noise);
 }
 `;

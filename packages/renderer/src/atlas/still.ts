@@ -209,6 +209,7 @@ export const drawStill = (
       layers: layersShown(atlas)!,
       species: species(atlas),
       sun: day.sun,
+      moon: day.moonCast,
       time: atlas.reducedMotion ? 0 : time,
       weather,
       lighting,

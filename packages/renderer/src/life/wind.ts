@@ -127,13 +127,16 @@ export function windAt(time: number, base: PrevailingWind, shower?: Shower): Win
  * month that is picked: it dies down where it was and comes up from there, never at once. Told the
  * prevailing wind and the time whenever somebody asks, it says which one blows, and how much of it, 0–1.
  */
-export function windVane() {
-  let last: PrevailingWind | undefined;
-  let old: PrevailingWind | undefined;
+export const windVane = () => vane<PrevailingWind>((one, other) => one.from === other.from);
+
+/** The same for whatever else fades out before another comes up in its place; `same` tells the two apart. */
+export function vane<T>(same: (one: T, other: T) => boolean) {
+  let last: T | undefined;
+  let old: T | undefined;
   let since = 0;
-  return (base: PrevailingWind, time: number): { base: PrevailingWind; share: number } => {
+  return (base: T, time: number): { base: T; share: number } => {
     const far = () => (time - since) / WIND_TURN;
-    if (last && last.from !== base.from) {
+    if (last && !same(last, base)) {
       // One that is still dying down goes on; one that has begun to come up dies down again from there.
       const t = old ? far() : 1;
       if (t >= 0.5) {

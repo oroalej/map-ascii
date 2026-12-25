@@ -19,7 +19,7 @@ import {
   type Kits,
 } from '../shaders/drawings/roofs';
 import { fullscreenVertex } from '../shaders/fullscreen';
-import { sunward } from '../sunlight';
+import { lightWay } from '../sunlight';
 import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { knownFacades } from './facades';
 import { nightAt } from './night';
@@ -294,7 +294,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
     ...(shown && tiltUniforms(targets, frame)),
     u_roofs: theme.uniforms.roofs,
     u_awnings: theme.uniforms.awnings,
-    u_sun: sunward(frame.sun),
+    u_sun: lightWay(frame),
     u_air: airOf(frame.daylight),
     u_night: nightAt(frame.daylight),
     u_slabs: slabPaints(theme.uniforms.roofs),

@@ -243,6 +243,7 @@ export const yearlyThings = (climate: ClimateConfig | undefined): string[] =>
     'winged termites': climate?.termites,
     wind: climate?.wind.length,
     showers: climate?.showers,
+    clouds: climate?.clouds,
   }).flatMap(([thing, told]) => (told ? [thing] : []));
 
 /** "a, b and c". */
@@ -348,6 +349,8 @@ export type ClimateConfig = {
   mist?: MistConfig;
   /** Showers that pass by themselves; absent means it rains only in a storm. */
   showers?: ShowersConfig;
+  /** Its clouds and gray days by season; absent means the same clouds all year, and no such day. */
+  clouds?: CloudsConfig;
   /** Low ground where rain stands longest; absent, the engine's own hollows are all there is. */
   floods?: FloodsConfig;
   /** The mountain that clouds gather on; it needs the city's relief. Absent means none. */
@@ -415,6 +418,20 @@ export type ShowersConfig = {
  */
 export const RAIN_KINDS = ['drizzle', 'steady', 'downpour', 'sunshower'] as const;
 export type RainKind = (typeof RAIN_KINDS)[number];
+/**
+ * What the clouds over a city look like, by the shadows they lay on it: small puffs apart from each
+ * other, big slow heaps, or puffs in long rows along the wind.
+ */
+export const CLOUD_LOOKS = ['puffs', 'heaps', 'rows'] as const;
+export type CloudLook = (typeof CLOUD_LOOKS)[number];
+/** The sky through the year. */
+export type CloudsConfig = {
+  /** The clouds of each month, January first. */
+  looks: CloudLook[];
+  /** The share of a month's days on which the sky stays closed and dry from morning to night, 0–1. */
+  gray: Monthly;
+  source: string;
+};
 /** Where a city floods first (the renderer's life/flood.ts). */
 export type FloodsConfig = {
   /** Known low areas, each a circle: its middle, [lng, lat], and its radius, m. */

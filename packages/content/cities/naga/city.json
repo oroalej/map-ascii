@@ -3684,6 +3684,24 @@
       "source": "City Government of Naga, Contingency Plan 2023-2028, Table 10, Estimated Population at Risk from Regular to Frequent Flooding: the hectares at risk in each of 13 barangays. https://www2.naga.gov.ph/wp-content/uploads/2025/01/CONTINGENCY-PLAN-2023-2028.pdf ; Ninoy and Cory Avenue: Executive Order No. 051 s. 2025, on recurrent flooding there. https://www2.naga.gov.ph/wp-content/uploads/2025/01/EXECUTIVE-ORDER-NO.-2025-051.pdf",
       "notes": "Each circle is as large as the hectares the plan gives, round the middle of its barangay, because the plan does not say where in it the water stands; the avenue's is 120 m. Which streets flood within and between them is illustrative."
     },
+    "clouds": {
+      "looks": [
+        "rows",
+        "rows",
+        "puffs",
+        "puffs",
+        "puffs",
+        "heaps",
+        "heaps",
+        "heaps",
+        "heaps",
+        "heaps",
+        "rows",
+        "rows"
+      ],
+      "gray": [0.3, 0.2, 0.08, 0.03, 0.03, 0.05, 0.1, 0.1, 0.08, 0.12, 0.2, 0.3],
+      "source": "Which clouds a month has goes by its wind and its rain: under the steady northeast monsoon (amihan), from November to February, small clouds line up in rows along the wind, as cloud streets do (https://en.wikipedia.org/wiki/Horizontal_convective_rolls); March to May are the driest months and have small fair-weather ones; from June to October they grow to showers and thunderstorms (climate.showers). That the amihan closes the sky for whole days: 'Cloudy skies over Luzon still due to Amihan', Philippine Daily Inquirer, https://newsinfo.inquirer.net/1389035/ . Nobody counts dry gray days in Naga, so their shares are illustrative, set around that: most in December and January, hardly any in April and May. The clouds' sizes and how fast they pass are illustrative too: real cloud streets are kilometers apart, and these are drawn closer so that a few rows fit on a screen."
+    },
     "showers": {
       "rainyDays": [19, 13, 12, 8, 10, 12, 15, 12, 15, 21, 23, 23],
       "kinds": {

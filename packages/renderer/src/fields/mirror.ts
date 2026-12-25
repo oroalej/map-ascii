@@ -10,7 +10,7 @@
  */
 import type { DrawingFrame } from '../drawings/frame';
 import { OCTAVES, cloudLine, ramp } from '../life/sky';
-import { moonAltitude, moonShown } from '../life/moon';
+import { moonPosition, moonShown } from '../life/moon';
 import { solarPosition } from '../life/sun';
 import { float } from '../shaders/float';
 
@@ -164,15 +164,10 @@ export function dateOf({ minutes, midnight, time, calendar }: Moment, lng: numbe
   return new Date((day + minutes * 60 - ahead) * 1000);
 }
 
-/** The way to the moon as the map lies, x east and y south: whoever goes there sees it rise. */
+/** The way to the moon as the map lies, x east and y south. */
 export function wayToMoon(date: Date, lng: number, lat: number): [number, number] {
-  const step = 0.5;
-  const rises = (x: number, y: number) =>
-    moonAltitude(date, lng + x / Math.cos(lat * RAD), lat + y) -
-    moonAltitude(date, lng - x / Math.cos(lat * RAD), lat - y);
-  const [east, north] = [rises(step, 0), rises(0, step)];
-  const far = Math.hypot(east, north) || 1;
-  return [east / far, -north / far];
+  const azimuth = moonPosition(date, lng, lat).azimuth * RAD;
+  return [Math.sin(azimuth), -Math.cos(azimuth)];
 }
 
 /** What `mirrorGlsl` asks for. */

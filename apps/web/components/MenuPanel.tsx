@@ -72,6 +72,7 @@ const WIND_TITLES: Record<WindChoice, string> = {
 export const RAIN_LABELS: Record<RainChoice, string> = {
   live: 'Live',
   none: 'None',
+  overcast: 'Overcast',
   drizzle: 'Drizzle',
   steady: 'Steady',
   downpour: 'Downpour',
@@ -79,16 +80,18 @@ export const RAIN_LABELS: Record<RainChoice, string> = {
 };
 
 const RAIN_TITLES: Record<RainChoice, string> = {
-  live: 'Showers that come and go by themselves, as often as in the city that month',
+  live: 'Showers and gray days that come and go by themselves, as often as in the city that month',
   none: 'No rain',
+  overcast: 'A dry gray day: soft light, and no shadows',
   drizzle: 'Fine drops from a low gray sky',
   steady: 'Rain that goes on evenly',
   downpour: 'A cloudburst: water runs down the streets',
   sunshower: 'Rain while the sun shines',
 };
 
-/** What the menu says while one of the live showers falls. */
-const PASSING: Record<RainKind, string> = {
+/** What the menu says while one of the live showers falls, or the live day is a gray one. */
+const PASSING: Record<RainKind | 'overcast', string> = {
+  overcast: 'It is a gray day.',
   drizzle: 'It drizzles now.',
   steady: 'It rains now.',
   downpour: 'It pours now.',
