@@ -323,9 +323,9 @@ export class TileLife {
     return from < VEHICLES[m.vehicle!].length / 2 + EMERGENCY.outOfCornerM;
   }
   aside?: StepAside;
-  /** Someone standing about at a place steps aside for a while. */
-  shoo(g: Gatherer) {
-    (this.aside ??= new StepAside()).ask(g, this.time);
+  /** Someone standing about at a place steps aside for a while, or for good. */
+  shoo(g: Gatherer, returns = true) {
+    (this.aside ??= new StepAside()).ask(g, this.time, returns);
   }
   emergencyRouter?: EmergencyRouter;
   /** Projection is local to this owner; geographic state survives seams and zoom changes. */

@@ -32,6 +32,7 @@ import { EMERGENCY, emergencyParked, isUrgent } from '../emergency';
 import { EMOJI } from '../emoji';
 import { traitShare } from '../gatherer-motion';
 import { inTile } from '../geometry';
+import { askAside } from '../in-the-way';
 import { headlightsOn } from '../lamps';
 import { MAKE_WAY } from '../make-way';
 import { MOMENTS } from '../moments';
@@ -1756,8 +1757,12 @@ export function pedestrianLimiter(
   }
   return (m, target) => {
     view ??= life.standalonePedestrians(shows, near, env);
-    return view.empty && !m.pedestrianHolds
-      ? { target, held: false }
-      : pedestrianControl(life, m, target, view, dt);
+    if (view.empty && !m.pedestrianHolds) return { target, held: false };
+    const decision = pedestrianControl(life, m, target, view, dt);
+    // A courtesy at the stripes is another matter.
+    const slow = 0.05 * life.perMeter;
+    const waits = !decision.held && decision.target < slow && target > slow && (m.v ?? m.speed) < slow; // prettier-ignore
+    askAside(life, m, waits, dt, env?.emojiTime?.clock);
+    return decision;
   };
 }
