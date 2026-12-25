@@ -17,8 +17,7 @@ import { drawingGlsl, letter, letters } from '../drawings';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { Marked } from '../../drawings/frame';
-import { TILT } from '../../tilt';
-import { leaningGlsl, Shown, SHOWN, tiltGlsl } from '../tilt';
+import { heightGlsl, leaningGlsl, Shown, SHOWN, tiltGlsl } from '../tilt';
 import { CROWN } from './tilt';
 
 /** What stands how high: by its own record, a roof and a crown by where in it, and a wood by a guess. */
@@ -119,12 +118,7 @@ ${FULLER.map(([from, to, share]) => `  if (glyph == ${letter(from)}) return dice
   return glyph;
 }
 
-// How high on a building it is, m, that counts as so high: turned round from \`raisedOf\`.
-float heightOf(float raised) {
-  float b = ${float(TILT.relief * TILT.walls[1] + TILT.walls[0])} - raised;
-  return (sqrt(b * b + ${float(4 * TILT.relief * TILT.walls[1])} * raised) - b) / ${float(2 * TILT.relief)};
-}
-// Where the tree stands whose leaves are seen here, by how far one of its height leans; none is known of a wood.
+${heightGlsl}// Where the tree stands whose leaves are seen here, by how far one of its height leans; none is known of a wood.
 vec2 trunkward(vec2 mid) {
   vec2 at = mid - vec2(riseAt(mid, raisedTree(${float(WAY.wood * CROWN)}))) * u_box;
   for (float high = 18.0; high > 2.0; high *= 0.76) {

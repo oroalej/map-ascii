@@ -22,6 +22,8 @@ it('is as dark as the sun stands and shines, and none where shadows would be spe
   expect(dark({ sun: null })).toBe(0);
   expect(dark({ sun: { azimuth: 90, altitude: 1 } })).toBe(0);
   expect(dark({ sun: { azimuth: 90, altitude: 7 } })).toBeCloseTo(0.5);
+  // Where the map leans, a low sun still gives one that climbs the walls.
+  expect(dark({ sun: { azimuth: 90, altitude: 8 }, shown: {} })).toBe(1);
   expect(dark({ focused: true })).toBe(0);
   expect(dark({}, 16)).toBe(0);
   const sky = (cloudCover: number, rain = 0) => dark({ weather: { cloudCover, rain } });
