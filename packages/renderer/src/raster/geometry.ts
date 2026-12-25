@@ -137,6 +137,15 @@ import { creekBands } from './creek-trees';
 import { plantedSeed } from './groves';
 import { DRIVES, driveways, type DriveStreet, type House } from './driveways';
 import { emptyLots, lotBars } from './empty-lots';
+import {
+  barrierKind,
+  gateAcross,
+  lotFronts,
+  openRoof,
+  packRaised,
+  Raised,
+  type RaisedRecord,
+} from './raised-records';
 import { isEmpty, isHome } from './homes';
 import { placedSeed, streetTrees, vergeOf, type TreePlaces } from './street-trees';
 import { GlowBuilder, litBy, Lit } from './glow';
@@ -324,6 +333,8 @@ export type TileGeometry = GroundGeometry & {
   shoreTrees?: Float32Array;
   /** Its homes (raster/homes.ts), for the lights in their windows. */
   homes?: Float32Array;
+  /** Its roofs on columns, walls and gates (raster/raised-records.ts), for a map that leans. */
+  raised?: Float32Array;
   /** What of it is lit at night (raster/glow.ts), for the city's glow from afar. */
   glow?: Float32Array;
   /**
@@ -1277,6 +1288,9 @@ export function buildTileGeometry(
   const trees: TreeRecord[] = [];
   const walls: number[] = [];
   const homes: number[] = [];
+  const raised: RaisedRecord[] = [];
+  /** The gates that are only a point, by their own numbers. */
+  const gates: { at: TilePoint; own: number }[] = [];
   const glow = unitMeters ? new GlowBuilder(tile!.z, unitMeters) : undefined;
   let woods = false;
   const shores: Shore[] = [];
@@ -1597,7 +1611,11 @@ export function buildTileGeometry(
         continue;
       }
 
+      const barrier = className === 'barrier' && finest && !isRegion ? barrierKind(feature.properties.variant, feature.properties.kind) : undefined; // prettier-ignore
+      const own24 = ownSeed & 0xffffff;
       if (feature.type === 1) {
+        if (barrier === Raised.gate)
+          for (const at of rings.flat()) if (inTileAt(at)) gates.push({ at, own: own24 });
         for (const ring of rings) {
           for (const p of ring) {
             if (
@@ -2000,6 +2018,8 @@ export function buildTileGeometry(
           (className === 'barrier' || className === 'water_river' || className === 'water_stream')
         ) {
           for (const line of rings) life.obstacle(line, false);
+          if (barrier !== undefined)
+            for (const points of rings) raised.push({ kind: barrier, own: own24, size: 0, points });
           if (className === 'water_stream' && !isCanal) for (const line of rings) life.creek(line);
           // Of a river, the pieces past its mapped banks.
           if (className === 'water_river')
@@ -2091,8 +2111,12 @@ export function buildTileGeometry(
         // Whatever the map doesn't say of a roof goes by where it stands.
         const looked = quarters !== false && !past && !landmark && !!tile && !!unitMeters && isRoofBuilding(className) && height > 0; // prettier-ignore
         const tagged = !!feature.properties.variant;
+        const open = finest && !isRegion && !past ? openRoof(className, feature.properties, height) : undefined; // prettier-ignore
+        if (open !== undefined) flags |= Flags.open;
         for (const { polygon, points, triangles, pieces: mapped } of polygons) {
           const outline = polygon[0]!;
+          if (open !== undefined)
+            raised.push({ kind: open, own: own24, size: height, points: outline });
           // Where the middle of a cut one is, each of its tiles would tell differently.
           const cut = looked && cutBySome(outline, tile, maxZoom ?? tile.z);
           const at = looked && !cut ? ringCentroid(outline) : undefined;
@@ -2111,6 +2135,8 @@ export function buildTileGeometry(
                 campus: at && campusOf(at),
               })
             : undefined;
+          if (barrier !== undefined)
+            raised.push({ kind: barrier, own: own24, size: 0, points: [...outline, outline[0]!] });
           if (at && finest && !isRegion && className === 'building' && inTileAt(at))
             houses.push({ ring: outline, quarter: quarterOn(at).quarter, seed: ownSeed });
           const roofId = own?.paint === undefined ? meshId : (id | (own.paint << ID_BITS)) >>> 0;
@@ -2568,6 +2594,14 @@ export function buildTileGeometry(
     tile && unitMeters && ribbons && rivers.length
       ? riverBanks(rivers, riverLines, tile, unitMeters)
       : [];
+  if (gates.length) {
+    const standing = raised.filter(({ kind }) => kind >= Raised.wall).map(({ points }) => points);
+    const roads = [...litLines, ...lanes];
+    for (const { at, own } of gates)
+      raised.push({ kind: Raised.gate, own, size: 0, points: gateAcross(at, standing, roads, unitMeters!) }); // prettier-ignore
+  }
+  if (lots) raised.push(...lotFronts(lots));
+  const onPosts = packRaised(raised);
   const river = packBanks(banks);
   const lights = glow?.finish();
   const lived = life.finish();
@@ -2589,6 +2623,7 @@ export function buildTileGeometry(
     ...(woods ? { woods } : {}),
     ...(byWater ? { shoreTrees: byWater } : {}),
     ...(homes.length ? { homes: Float32Array.from(homes) } : {}),
+    ...(onPosts ? { raised: onPosts } : {}),
     ...(lights ? { glow: lights } : {}),
     region: finish(regional),
     labels,
@@ -2648,6 +2683,7 @@ export function transferables(geometry: TileGeometry): ArrayBuffer[] {
   if (geometry.marks) out.push(geometry.marks.buffer as ArrayBuffer);
   if (geometry.shoreTrees) out.push(geometry.shoreTrees.buffer as ArrayBuffer);
   if (geometry.homes) out.push(geometry.homes.buffer as ArrayBuffer);
+  if (geometry.raised) out.push(geometry.raised.buffer as ArrayBuffer);
   if (geometry.glow) out.push(geometry.glow.buffer as ArrayBuffer);
   if (geometry.residential) out.push(geometry.residential.buffer as ArrayBuffer);
   return out;

@@ -483,6 +483,8 @@ export type TileMesh = GroundMesh & {
   shoreTrees?: Float32Array;
   /** Its homes (raster/homes.ts), and all that is lit in it at night (raster/glow.ts). */
   homes?: Float32Array;
+  /** Its roofs on columns, walls and gates (raster/raised-records.ts). */
+  raised?: Float32Array;
   glow?: Float32Array;
 };
 
@@ -657,6 +659,7 @@ export function uploadTile(gl: GL, geometry: TileGeometry): TileMesh {
     ...(geometry.marks && { marks: geometry.marks }),
     ...(geometry.shoreTrees && { shoreTrees: geometry.shoreTrees }),
     ...(geometry.homes && { homes: geometry.homes }),
+    ...(geometry.raised && { raised: geometry.raised }),
     ...(geometry.glow && { glow: geometry.glow }),
   };
 }

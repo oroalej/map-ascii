@@ -290,6 +290,8 @@ export const Flags = {
   /** A road drawn as a strip of its real width (Place level), not as a 1-cell line. */
   corridor: 2,
   crossing: 4,
+  /** The same bit on a building: its roof is on columns, and has no walls under it (raised/). */
+  open: 4,
   /** A paved sidewalk band outside the carriageway; reuses the path class. */
   sidewalk: 128,
   frontage: 8,
