@@ -200,7 +200,10 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       rain: weather.wetness?.rain ?? currentRain(atlas),
       rainKind: weather.raining,
       wet: weather.wetness?.wet ?? 0,
-      fog: modules.drawings?.fogAround(fogLies(atlas), [atlas.camera.lng, atlas.camera.lat]) ?? 0,
+      fog: Math.max(
+        modules.drawings?.fogAround(fogLies(atlas), [atlas.camera.lng, atlas.camera.lat]) ?? 0,
+        atlas.slopes.mountain?.fogAround(viewBounds(atlas)) ?? 0,
+      ),
       flooded: (lng, lat) => (flooding(atlas) ? storm.waters!.depth(lng, lat) : 0),
       muddy: (...at) => !!watersHere(atlas)?.muddy(...at),
       // With its surges and lulls; still with reduced motion.

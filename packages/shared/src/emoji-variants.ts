@@ -118,6 +118,12 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   jolted: '🤕 😖 💥 😣 😬 😵 😱',
   dusty: '😷 🤧 😣💨 😷💨 😖 🤧💨 🌫️😣',
   mired: '😖 👟😖 😬 😫 👟😱 🥴 🙄',
+  leafy: '🍂 🍁 🍂🍂 😮🍂 🍂💨 😍🍂 🍁🍂',
+  fluffy: '🤍 ☁️ 😮 🤧 ☁️✨ 😍 👀🤍',
+  flocking: '🐦 🐦🐦 👀🐦 🐦🌇 😮🐦 🐦🐦🐦 🌳🐦',
+  blossom: '🌼 🌼🌼 😍🌼 🐝🌼 🌼✨ 📸🌼 😊',
+  strawy: '🎋 🎋🍂 ☀️🎋 😮🎋 🟡🎋 🍂🍂',
+  shady: '🌳 😌🌳 🌳💚 😮🌳 🍃 😌 🌳✨',
   crash: '💥 💥😵 💥😱 💥❗ 😵💥',
   call: '📞 📱 📞❗ 📱🚓 🚨 🚓❓',
   ticket: '📝 📋 🖊️ 📝🤔 🚓📝',
@@ -208,6 +214,8 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'jolted',
     'home',
     'sprout',
+    'flocking',
+    'blossom',
   ]),
   ...moving('sway', ['wave', 'music', 'karaoke', 'silly', 'dizzy', 'confused', 'cheers', 'beer']),
   ...moving('tremble', [
@@ -234,6 +242,10 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'relaxed',
     'smoke',
     'windy',
+    'leafy',
+    'fluffy',
+    'strawy',
+    'shady',
     'balloon',
     'cloudy',
     'raining',
@@ -288,6 +300,8 @@ const BY_CLOUDS: Record<CloudsHere, string> = {
   thinning: '🌤️ ⛰️ 😍 🙌',
   few: '⛰️ 😍 🌤️ 📸',
   inside: '🌫️ 🥶 ☁️ 🧣',
+  flowing: '🌫️ 🥶 🌙 🧣',
+  shaded: '🌄 ⛰️ 🥶 ☕',
 };
 /** Anywhere in the city, by what rain on that mountain has come to. */
 const BY_MOUNTAIN_RAIN: Record<MountainRain, string> = {

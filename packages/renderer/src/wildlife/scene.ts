@@ -83,6 +83,8 @@ export type WildScene = {
   year?: YearNow;
   species?: CityTrees;
   lay?: readonly [number, number] | undefined;
+  /** Whether birds come home to its old giants at dusk (the pack's `climate.trees.old.roosts`). */
+  roosts?: boolean;
   /** The wind now, and how hard one of its gusts blows at a place (life/gusts.ts `gustOverMap`). */
   wind?: WindNow;
   gust?: (lng: number, lat: number) => number;
@@ -151,7 +153,14 @@ export type WildSound =
   // The waves of a boat reach the bank (river/).
   | 'lap'
   // Culms of bamboo that rub and knock together as a gust bends them (wildlife/bamboo.ts).
-  | 'creak';
+  | 'creak'
+  // A cloud of old leaves that a gust takes off the trees (wildlife/leaf-showers.ts).
+  | 'shower'
+  // Birds that squabble in the tree they sleep in, and that something sends up from it (wildlife/roosting.ts).
+  | 'roost'
+  | 'startle'
+  // Bees in a tree in full flower (wildlife/tree-talk.ts).
+  | 'bees';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.
@@ -212,4 +221,6 @@ export type Swarm = {
    * that lies in its way.
    */
   split?: { lng: number; lat: number; at: number } | undefined;
+  /** They come home to a tree, and have a voice of their own (`roost`). */
+  roosts?: true;
 };

@@ -90,6 +90,8 @@ export type Seen =
   | 'puddles'
   | 'drifts'
   | 'treads'
+  | 'fluff'
+  | 'roost'
   | 'flood'
   | 'mud'
   | 'runoff'
@@ -100,8 +102,10 @@ export type Seen =
   | 'corn'
   | 'sugarcane'
   | 'mist'
+  | 'valley-fog'
   | 'clouds'
   | 'mountain-clouds'
+  | 'mountain-shade'
   | 'fireworks'
   | FestiveSeen
   | 'details'
@@ -122,12 +126,12 @@ export type Seen =
   | 'weeds';
 /**
  * All of it on screen, the names of the season's installations there, and the kinds of tree in flower
- * with the color of their flowers, 0xRRGGBB.
+ * with the color of their flowers, 0xRRGGBB, or of the fluff in their pods.
  */
 export type InView = {
   seen: readonly Seen[];
   installations: readonly string[];
-  blooms?: readonly { name: string; color: number }[];
+  blooms?: readonly { name: string; color: number; fluff?: boolean }[];
   /** And those that have come into new leaves, with the color of these. */
   sprouts?: readonly { name: string; color: number }[];
   /** How much of the city's grass is dry by now, in tenths; left out while none is (life/year.ts). */
@@ -198,9 +202,12 @@ export type LookFrame = {
   fogOffset?: Meters;
   /** The clouds over the ground (passes.ts `Weather`), and how bright the day is, 0-1. */
   clouds?: Required<Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudSeed' | 'cloudOffset'>> &
-    Pick<Weather, 'cloudShadows'> & { daylight: number };
+    Pick<Weather, 'cloudShadows' | 'shaded'> & { daylight: number };
   /** Whether any of the clouds on the pack's mountain are in view (mountain/). */
   mountainClouds?: boolean;
+  /** Whether its morning shadow lies on some of the view, or the fog that comes down its valleys. */
+  mountainShade?: boolean;
+  valleyFog?: boolean;
   /** How much of the city's grass is dry, 0-1 (life/year.ts). */
   dry?: number;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
@@ -547,7 +554,8 @@ function driftsShow({ tiles, bounds, read, streets, species, year, lay }: LookFr
       const [x, y, r, seed] = [records[i]!, records[i + 1]!, records[i + 2]!, records[i + 4]!];
       if (x < from.x || x > to.x || y < from.y || y > to.y) continue;
       const { kind } = treeLook(species, seed, records[i + 5]!);
-      if (driftUnder(season, treeNow(year, kind, seed).leaves) < STREWN) continue;
+      if (driftUnder(season, treeNow(year, kind, seed).leaves, species.kinds[kind]?.fluff) < STREWN)
+        continue;
       const rim = r + DRIFTS.spill / 3 / unit;
       for (const [dx, dy] of SIDES) {
         const beside = tileToLngLat(tile, { x: x + dx * rim, y: y + dy * rim });
@@ -780,6 +788,8 @@ export function lookAround(frame: LookFrame): InView {
   }
   if (cloudsShow(frame)) seen.add('clouds');
   if (frame.mountainClouds) seen.add('mountain-clouds');
+  if (frame.mountainShade) seen.add('mountain-shade');
+  if (frame.valleyFog) seen.add('valley-fog');
   if (mistShows(frame)) seen.add('mist');
   const { species, year } = frame;
   // A past year's trees are in tiles that show from farther than each tree does.
@@ -789,7 +799,11 @@ export function lookAround(frame: LookFrame): InView {
     species && year && treesShow(camera) ? sproutsWithin(frame.tiles, bounds, species, year) : [];
   const kinds = {
     ...(flowering.length > 0 && {
-      blooms: flowering.map(({ name, flowers }) => ({ name, color: flowers! })),
+      blooms: flowering.map(({ name, flowers, fluff }) => ({
+        name,
+        color: flowers!,
+        ...(fluff && { fluff }),
+      })),
     }),
     ...(sprouting.length > 0 && {
       sprouts: sprouting.map(({ name, young }) => ({ name, color: young })),
@@ -829,10 +843,10 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
-  'potholes', 'branches', 'construction', 'enforcers', 'stalls', 'tarps', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist',
-  'clouds', 'mountain-clouds', 'fireworks', 'fireflies',
+  'potholes', 'branches', 'construction', 'enforcers', 'stalls', 'tarps', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist', 'valley-fog',
+  'clouds', 'mountain-clouds', 'mountain-shade', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
-  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'treads', 'termites',
+  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'treads', 'fluff', 'roost', 'termites',
   'accident', 'officer', 'towtruck', 'firefighters',
   ...FESTIVE.map(([name]) => name),
 ]; // prettier-ignore

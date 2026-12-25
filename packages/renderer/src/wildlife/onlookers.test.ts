@@ -28,6 +28,11 @@ it('leaves alone whoever is far off or has something else on their mind', () => 
   const others = new Onlookers('dusty');
   const busy = [one(7, 1), one(1, 2, { speech: {} }), one(1, 3, { emoji: {} }), one(1, 4, { aboard: true }), one(1, 5, { kind: 'vehicle', vehicle: 'tricycle' })]; // prettier-ignore
   expect(others.ask({ ...base, agents: busy, clock: 0 }, HERE, always)).toBe(false);
+  // As far to the north as to the side.
+  const [lng, lat] = placeAt(0, -40);
+  const north = [one(0, 7, { lng, lat })];
+  expect(others.ask({ ...base, agents: north, clock: 0 }, HERE, { reach: 38, chance: 1 })).toBe(false); // prettier-ignore
+  expect(new Onlookers('dusty').ask({ ...base, agents: north, clock: 0 }, HERE, { reach: 45, chance: 1 })).toBe(true); // prettier-ignore
   // One who has begun to talk meanwhile.
   const agents = [one(1, 6)];
   expect(others.ask({ ...base, agents, clock: 0 }, HERE, always)).toBe(true);

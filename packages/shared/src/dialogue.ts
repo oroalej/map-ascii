@@ -142,6 +142,8 @@ export const DialogueClouds = z.enum([
   'thinning',
   'few',
   'inside',
+  'flowing',
+  'shaded',
 ]) satisfies z.ZodType<CloudsHere>;
 const minute = z.int().min(0).max(1439);
 export const DialogueConditions = z
