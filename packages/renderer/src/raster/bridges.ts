@@ -3,6 +3,7 @@
  * bridge: every stretch of one over a mapped river, and every crossing with a creek that is only a
  * line. Built in the tile worker. How the decks look is drawings/bridges.ts.
  */
+import { dist } from '../math';
 import { DECK, DECK_CODE, DeckKind, FAR_END } from './deck-records';
 import { ROAD_STRIDE } from './road-records';
 import type { TileAddress } from './geometry';
@@ -78,7 +79,7 @@ export function meeting(a: TilePoint, b: TilePoint, c: TilePoint, d: TilePoint) 
 function measured(points: readonly TilePoint[]) {
   const along = [0];
   for (let i = 1; i < points.length; i++)
-    along.push(along[i - 1]! + Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y)); // prettier-ignore
+    along.push(along[i - 1]! + dist(points[i]!, points[i - 1]!)); // prettier-ignore
   const pose = (d: number) => {
     let i = 1;
     while (i < points.length - 1 && along[i]! < d) i++;
@@ -281,7 +282,7 @@ export function deckJoints(
     ] as const) {
       // Of two tiles that both have it, the one it is in.
       if (!own || at.x < 0 || at.y < 0 || at.x >= extent || at.y >= extent) continue;
-      const long = Math.hypot(next.x - at.x, next.y - at.y) || 1;
+      const long = dist(next, at) || 1;
       const [nx, ny] = [-(next.y - at.y) / long, (next.x - at.x) / long].map((n) => (n * half) / unitMeters) as [number, number]; // prettier-ignore
       out.push(at.x - nx, at.y - ny, at.x + nx, at.y + ny);
     }

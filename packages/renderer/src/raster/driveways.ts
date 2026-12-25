@@ -5,6 +5,7 @@
  * them by the house's own id, so they are the same in every tile and visit. An impression.
  */
 import type { Quarter } from '@atlas/shared';
+import { clamp } from '../math';
 import { meeting } from './bridges';
 import { ROAD_STRIDE } from './road-records';
 import type { NearBuildings } from './road-lines';
@@ -89,7 +90,7 @@ export function driveways(
         const house = due.get(ring!);
         if (!house) continue;
         const { at } = house;
-        const t = Math.min(1, Math.max(0, ((at.x - a.x) * dx + (at.y - a.y) * dy) / long));
+        const t = clamp(((at.x - a.x) * dx + (at.y - a.y) * dy) / long);
         const [x, y] = [a.x + dx * t, a.y + dy * t];
         const far = Math.hypot(x - at.x, y - at.y);
         if (!house.front || far < house.front.far) house.front = { x, y, far, half, a, b };

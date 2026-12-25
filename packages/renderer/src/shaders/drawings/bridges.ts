@@ -7,7 +7,6 @@
  *
  * What the railings of Naga's bridges look like was found nowhere: they are an impression.
  */
-import { FITS } from '../../characters';
 import { DECK, DECK_CODE, DeckKind } from '../../raster/deck-records';
 import { drawingGlsl, letters } from '../drawings';
 import { float } from '../float';
