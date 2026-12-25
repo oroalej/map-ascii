@@ -71,6 +71,12 @@ export const OLD_ROOF_PAINTS = {
  */
 export const PAINT_MASK = 15;
 export const PastBit = { past: 16, guess: 32 } as const;
+/**
+ * And over those, what a roof of today is made of (raster/roof-looks.ts): patched with whatever
+ * sheets there were, a hall's in long even runs, or a gas station's flat canopy. A school's
+ * wing is a hall that says `rooms`, the bit that is a guess's in the past, which has no such roofs.
+ */
+export const RoofMake = { patched: 64, hall: 128, canopy: 192, rooms: 32 } as const;
 
 /** The class a feature's cells draw in; everything but its drawing keeps the pipeline class. */
 export const cellClassName = (className: string, kind: unknown): string =>

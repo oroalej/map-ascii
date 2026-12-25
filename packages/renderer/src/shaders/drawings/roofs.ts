@@ -11,7 +11,7 @@
  */
 import { RoofShape } from '@atlas/shared';
 import { FITS } from '../../characters';
-import { Flags, MAX_CLASSES, PAINT_MASK, PastBit, ROOF_PAINT_COUNT } from '../../classes';
+import { Flags, MAX_CLASSES, PAINT_MASK, PastBit, ROOF_PAINT_COUNT, RoofMake } from '../../classes';
 import { ROOF_HALF, RoofBit } from '../../glyphs/roofs';
 import { SUB } from '../../glyphs/select';
 import { gustGlsl } from '../../life/gusts';
@@ -49,6 +49,18 @@ const SPILL = [
   { far: 3.6, light: 0.5, glyph: "'.'" },
 ] as const;
 const SPILLS = 2.4;
+
+/** What a patched roof is made of: rust, darker rust, bare iron and an old tarp, by turns. */
+const SHEETS = ['0.95, 0.42, 0.16', '0.62, 0.3, 0.2', '0.78, 0.86, 0.94', '0.36, 0.56, 0.86'];
+/** How large its sheets are, m. */
+const SHEET = { wide: 2.1, long: 2.6 } as const;
+/**
+ * A long roof has a run of clear sheets every so many m, to let the day in, and a vent on its ridge
+ * between them; a school's has a joint where one classroom ends and the next begins, 9 m on.
+ */
+const RUNS = { hall: 12, room: 9 } as const;
+/** A gas station's canopy, m: how wide its painted edge is, and how far apart the lights under it. */
+const CANOPY = { edge: 1.1, lights: 5 } as const;
 
 /** Where a point of the screen is in the cells' record, and what stands there. */
 export const builtGlsl = /* glsl */ `
@@ -137,7 +149,7 @@ vec4 paintOf(ivec2 sub, vec4 seen) {
   float high = 0.94 + 0.18 * smoothstep(5.0, 16.0, texelFetch(u_subAttr, sub, 0).r * 255.0);
   high *= awakeAt(sub, seen);
   // A guess about the past is dimmed at every other character (classes.ts PastBit).
-  if ((paintByte(sub) & ${PastBit.guess}) != 0 && ((u_base.x + slot.x + u_base.y + slot.y) & 1) == 1) high *= 0.6;
+  if ((paintByte(sub) & ${PastBit.past | PastBit.guess}) == ${PastBit.past | PastBit.guess} && ((u_base.x + slot.x + u_base.y + slot.y) & 1) == 1) high *= 0.6;
   return vec4(color, state == ${CellState.hover} ? 1.25 : high * mix(0.6, 1.0, smoothstep(0.06, 0.5, light)));
 }
 // A stamp's character, so far from the one at its middle, and its color; 0 where it has none.
@@ -240,6 +252,7 @@ int glyph = -1;
 vec3 ink = vec3(0.0);
 ${roofWetGlsl}
 
+const vec3 SHEETS[4] = vec3[4](${SHEETS.map((sheet) => `vec3(${sheet})`).join(', ')});
 const vec2 SIDES[4] = vec2[4](vec2(0.0, -1.0), vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, 1.0));
 const vec3 SPILL[${SPILL.length}] = vec3[${SPILL.length}](${SPILL.map(({ far, light, glyph }) => `vec3(${far}, ${light}, ${glyph})`).join(', ')});
 float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(place); }
@@ -350,6 +363,7 @@ void draw(vec2 mid, vec4 seen) {
     ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) : (pane ? mix(paint.rgb, vec3(0.6, 0.85, 1.0) * air, 0.6) * awakeAt(of, seen) : paint.rgb * paint.a) * shade;
     return;
   }
+  int make = paintByte(sub) & ${RoofMake.canopy};
   bool slab = slabAt(sub);
   float turn = attr.b * 3.14159265;
   vec2 ridge = vec2(cos(turn), sin(turn)), side = vec2(-ridge.y, ridge.x);
@@ -357,7 +371,20 @@ void draw(vec2 mid, vec4 seen) {
   float half_ = record.b * ${ROOF_HALF};
   bool plain = 2.0 * half_ < ${PLAIN}.0 * across;
   bool past = (paintByte(sub) & ${PastBit.past}) != 0;
-  if (!u_far && !past && (slab || !plain) && standing(mid, sub, walls, slab, paint.a)) return;
+  if (make == ${RoofMake.canopy}) {
+    // Flat and pale inside a painted edge; after dark the lamps under it make all of it shine.
+    float lit = u_night * (u_cut && ${cutGlsl('texelFetch(u_light, sub / ivec2(SUBS), 0).b')} ? 0.0 : 1.0), shine = max(paint.a, 0.95 * lit);
+    bool edge = false;
+    vec2 rim = max(vec2(${CANOPY.edge} * u_perMeter), 1.7 * u_box);
+    for (int i = 0; i < 4; i++) edge = edge || idAt(subOf(mid + SIDES[i] * rim)) != idAt(sub);
+    // The one character that has the nearest lamp in it.
+    vec2 on = metersAt(mid) * walls, lamp = walls * (on - (floor(on / ${CANOPY.lights}.0) + 0.5) * ${CANOPY.lights}.0) * u_perMeter;
+    bool lights = !edge && !u_far && abs(lamp.x) <= 0.5 * u_box.x && abs(lamp.y) <= 0.5 * u_box.y;
+    glyph = edge || u_far ? '#' : lights ? 'o' : ((slot.x + u_base.x) & 1) == 0 ? '=' : ' ';
+    ink = edge || u_far ? paint.rgb * shine : (lights ? vec3(1.0, 0.98, 0.86) : vec3(0.72, 0.76, 0.8)) * mix(air, vec3(1.0), u_night) * shine * (lights ? 1.1 : mix(0.62, 0.92, lit));
+    return;
+  }
+  if (!u_far && !past && make != ${RoofMake.hall} && (slab || !plain) && standing(mid, sub, walls, slab, paint.a)) return;
 
   open_ = vec3(0.0);
   plainly = u_far || plain;
@@ -403,11 +430,23 @@ void draw(vec2 mid, vec4 seen) {
   bool sunny = lit > 0.0;
   if (sunny) paint.rgb = clamp(mix(vec3(dot(paint.rgb, vec3(0.33))), paint.rgb, 1.35), 0.0, 1.0);
   float light = paint.a * (sunny ? 0.8 + 0.2 * lit : 0.44 + 0.1 * lit);
+  vec2 lies = metersAt(mid) * walls;
+  bool patched = make == ${RoofMake.patched} && !u_far;
+  uint piece = 0u;
+  if (patched) {
+    // No two sheets of it are from the same roof.
+    piece = cellHash(ivec2(floor(lies / vec2(${SHEET.wide}, ${SHEET.long}))) ^ ivec2(idAt(sub) & 4095u, 77));
+    if ((piece & 7u) > 2u) {
+      paint.rgb = mix(paint.rgb, SHEETS[piece >> 3u & 3u] * air, 0.8);
+      light *= 0.7 + 0.45 * float(piece >> 6u & 255u) / 255.0;
+    }
+  }
   ink = paint.rgb * light;
   falls = down;
   open_ = vec3(clamp(abs(ac) + max(hip, 0.0), 0.0, 1.0), sunny ? 0.0 : 1.0, 0.0);
   if (plain || u_far) {
     glyph = u_far || across > ${CLOSE} ? (sunny || u_far ? '#' : '=') : (sunny ? '=' : '-');
+    if (patched && (piece >> 14u & 3u) == 0u) glyph = sunny ? '#' : '~';
     return;
   }
   // The ridge, and the hips down from its ends, from how far off the record says they are.
@@ -426,6 +465,16 @@ void draw(vec2 mid, vec4 seen) {
     open_ = vec3(-1.0);
     return;
   }
+  if (make == ${RoofMake.hall}) {
+    bool rooms = (paintByte(sub) & ${RoofMake.rooms}) != 0;
+    float run = rooms ? ${RUNS.room}.0 : ${RUNS.hall}.0, along = (fract(lies.x / run) - 0.5) * run * u_perMeter;
+    if (rooms) glyph = stroke(along, ridge);
+    else if (abs(along) < 0.6 * dot(abs(ridge), u_box) && abs(ac) > 0.16) glyph = ':';
+    if (glyph >= 0) {
+      ink = rooms ? ink * 0.55 : mix(vec3(0.75, 0.95, 1.0) * air, paint.rgb, 0.25) * (light + 0.12);
+      return;
+    }
+  }
   // Sheets lie in rows down the slope, every other row a little darker, and here and there one has
   // rusted or is new.
   float rows = (abs(ac) + max(hip, 0.0)) * half_ / max(2.2, 2.0 * u_box.y / u_perMeter), row = floor(rows);
@@ -435,6 +484,15 @@ void draw(vec2 mid, vec4 seen) {
   if (across < 0.75 && sheet < 3u) paint.rgb = sheet < 2u ? mix(paint.rgb, vec3(0.85, 0.36, 0.14) * air, 0.7) : mix(paint.rgb, air, 0.5);
   // Rust, and where one row laps over the next, keep the water longest.
   open_.z = sheet < 2u || rows - row > 0.55 ? 1.0 : 0.0;
+  if (patched) {
+    // Laid as they fit: some along the slope, some across it, and a stone here and there to hold them.
+    if ((piece >> 14u & 3u) == 0u) down = down.yx * vec2(-1.0, 1.0);
+    if ((die & 63u) == 9u && across < 0.75) {
+      glyph = 'o';
+      ink = vec3(0.6, 0.58, 0.54) * air * light;
+      return;
+    }
+  }
   // They run down it, close together in the sun.
   vec2 run = down / u_box;
   float lean = abs(run.y) / max(abs(run.x), 0.001);

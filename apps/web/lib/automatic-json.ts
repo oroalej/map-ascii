@@ -1,6 +1,6 @@
 /** Automatic network policy shared by loader scheduling and the export budget. */
 export type AutomaticJson =
-  'landmarks' | 'subdivisions' | 'processions' | 'emergency' | 'relief' | 'silt';
+  'landmarks' | 'subdivisions' | 'processions' | 'emergency' | 'relief' | 'silt' | 'quarters';
 export type JsonSchedule = 'startup' | 'first-tile';
 export type AutomaticJsonPolicy = Readonly<Record<AutomaticJson, JsonSchedule>>;
 export const AUTOMATIC_JSON: AutomaticJsonPolicy = {
@@ -10,4 +10,6 @@ export const AUTOMATIC_JSON: AutomaticJsonPolicy = {
   emergency: 'first-tile',
   relief: 'first-tile',
   silt: 'first-tile',
+  // The tile worker's own (packages/renderer/src/tiles.worker.ts): it asks for it with the first tile.
+  quarters: 'startup',
 };

@@ -18,6 +18,7 @@ import {
   OLD_ROOF_PAINTS,
   PastBit,
   ROOF_PAINT_COUNT,
+  RoofMake,
   variantCode,
 } from '../classes';
 import { plannedSurface, packRoofSurface, roofSurface, RoofShape, type RoofSurface } from './roofs';
@@ -248,7 +249,7 @@ it('paints each house from its own id, the same in every tile, and leaves other 
       { ...tile, x },
       16,
     );
-    const paints = new Set(Array.from(geo.fills.ids, (id) => id >>> ID_BITS));
+    const paints = new Set(Array.from(geo.fills.ids, (id) => (id >>> ID_BITS) & PAINT_MASK));
     expect(paints.size).toBe(1);
     return [...paints][0]!;
   };
@@ -276,8 +277,53 @@ it('gives the houses of another year their roofs, and marks them and what is a g
     }
   // A building of today that stands in for an old one keeps its own paint.
   const today = { id: 'osm:way/7' };
-  expect(paintOf({ ...today, past: 'guess' }) & PAINT_MASK).toBe(paintOf(today));
+  expect(paintOf({ ...today, past: 'guess' }) & PAINT_MASK).toBe(
+    paintedId(0, today.id) >>> ID_BITS,
+  );
   expect(paintOf({ id: 'history/church', class: 'building_religious', past: 'known' })).toBe(
     PastBit.past,
   );
+});
+it('draws a house in the parts its quarter gives it, all of it once, and picks it as one', () => {
+  const box = (id: string, extra: TileFeatureLike['properties'] = {}): TileFeatureLike => ({
+    ...{ type: 3, properties: { id, class: 'building', height: 4, ...extra } },
+    // 12 × 7 m or so, turned.
+    loadGeometry: () => [[[2000, 2000], [2080, 2020], [2068, 2068], [1988, 2048], [2000, 2000]].map(([x, y]) => ({ x: x!, y: y! }))], // prettier-ignore
+  });
+  const quarters = { bounds: [123, 13, 124, 14] as [number, number, number, number], rows: ['w'] };
+  const draw = (feature: TileFeatureLike, own = true) => {
+    const layer = { extent: 4096, length: 1, feature: () => feature };
+    return buildTileGeometry({ buildings: layer }, createIdRegistry(), tile, 16, false, false, false, false, false, false, 0, false, undefined, own ? quarters : undefined); // prettier-ignore
+  };
+  const covers = ({ fills }: ReturnType<typeof draw>) => {
+    let area = 0;
+    for (let i = 0; i < fills.indices.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => {
+        const at = fills.indices[i + k]!;
+        return [fills.positions[at * 2]!, fills.positions[at * 2 + 1]!] as const;
+      });
+      area += Math.abs((b![0] - a![0]) * (c![1] - a![1]) - (c![0] - a![0]) * (b![1] - a![1])) / 2;
+    }
+    return area;
+  };
+  const drawn = Array.from({ length: 40 }, (_, i) => draw(box(`osm:way/${i}`)));
+  const plain = covers(draw(box('osm:way/0', { roof_shape: 'flat' }), false));
+  for (const geo of drawn) {
+    expect(Math.abs(covers(geo) / plain - 1)).toBeLessThan(0.03);
+    expect(new Set(Array.from(geo.fills.ids, featureIndex)).size).toBe(1);
+  }
+  // Most have a room built on, of other sheets than the house.
+  const mixed = drawn.filter(({ fills }) => new Set(fills.ids).size > 1);
+  expect(mixed.length).toBeGreaterThan(8);
+});
+
+it('gives a gas station a paved ground, and a roof that says it is one', () => {
+  const station: TileFeatureLike = {
+    ...building(undefined, { kind: 'amenity=fuel' }),
+    loadGeometry: () => [[[2000, 2000], [2100, 2000], [2100, 2060], [2000, 2060], [2000, 2000]].map(([x, y]) => ({ x: x!, y: y! }))], // prettier-ignore
+  };
+  const { fills } = build([station]);
+  const paved = [...fills.meta].filter((of, i) => i % 4 === 0 && of === classId('paving')).length;
+  expect(paved).toBeGreaterThanOrEqual(4);
+  expect([...fills.ids].some((id) => (id >>> ID_BITS & RoofMake.canopy) === RoofMake.canopy)).toBe(true); // prettier-ignore
 });

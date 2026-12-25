@@ -2,7 +2,7 @@
  * Tile worker: fetches tiles from the PMTiles archive (HTTP range requests), decodes them, and
  * converts them to typed arrays for the cell pass, off the main thread.
  */
-import { unpavedWays } from '@atlas/shared';
+import { isQuarters, unpavedWays, type Quarters } from '@atlas/shared';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
@@ -39,6 +39,9 @@ let lawns = false;
 let unpaved: ReadonlySet<string> | undefined;
 let humps = false;
 let bamboo = 0;
+/** What kind of place each part of the city is, once it is known; tiles wait for it, but no longer than this, ms. */
+const QUARTERS_WAIT = 4000;
+let quarters: Promise<Quarters | undefined> | undefined;
 let eras: EraTiles | undefined;
 const registry = createIdRegistry();
 
@@ -82,13 +85,23 @@ async function handle(request: WorkerRequest) {
     bamboo = request.share;
     return;
   }
+  if (request.type === 'quarters') {
+    // Without it, or when it is long in coming, all of the city looks like one of its towns.
+    quarters = fetch(request.url, { signal: AbortSignal.timeout(QUARTERS_WAIT) })
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((data: unknown) => (isQuarters(data) ? data : undefined))
+      .catch(() => undefined);
+    const of = await quarters;
+    if (of) scope.postMessage({ type: 'quarters', quarters: of });
+    return;
+  }
   if (request.type === 'history') {
     eras = createEraTiles(request.history);
     return;
   }
   const { key, z, x, y, era } = request;
   if (!archive) throw new Error('tile requested before init');
-  const response = await archive.getZxy(z, x, y);
+  const [response, parts] = await Promise.all([archive.getZxy(z, x, y), quarters]);
   // Another year has ground of its own where the archive has none.
   if (!response && era === undefined) {
     scope.postMessage(
@@ -129,6 +142,7 @@ async function handle(request: WorkerRequest) {
     bamboo,
     humps,
     unpaved,
+    parts,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

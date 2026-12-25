@@ -691,6 +691,24 @@ For the sorbetes cart, set the Time to 12:00 and the Wind to Calm: noon is hot h
 
 Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
 
+## Neighborhoods
+
+`naga.quarters.json` sorts the city into 40 m cells: 2,670 of them subdivisions, 209 downtown, 654 by the rivers and 18,690 older barangays (SPEC §4 "Neighborhoods"). It is worked out from how the buildings on the map stand. The pack names nine subdivisions by their place nodes in OpenStreetMap, whose houses have been rebuilt too much to be found by their rows; how far each goes is an estimate. Everything that follows from it is illustrative, not surveyed: paints, patched roofs, roof shapes, lawns, swept yards and slabs. The nine gas stations, the warehouse, the industrial halls and the school grounds are mapped in OpenStreetMap, but what their roofs look like is not.
+
+Soil has one color everywhere. No source was found yet that gives the colors of the soils of the plain and the uplands, so none are shown.
+
+For owner review in `pnpm dev`:
+
+| What | Where |
+| --- | --- |
+| A subdivision with teal hipped roofs and lawns (Naga City Subdivision) | `/naga?lat=13.6196&lng=123.1964&z=19` |
+| Rust and patches by the river | `/naga?lat=13.6185&lng=123.1812&z=19.4` |
+| Gray roofs and concrete downtown | `/naga?lat=13.6235&lng=123.1862&z=18.8` |
+| Swept yards in an older barangay | `/naga?lat=13.6300&lng=123.1880&z=20.6` |
+| Gas station, by day and at night | `/naga?lat=13.62115&lng=123.2105&z=19.6` |
+| Warehouse and halls | `/naga?lat=13.62194&lng=123.21645&z=19.6` |
+| School wings of one paint (Naga Central School) | `/naga?lat=13.63106&lng=123.18945&z=18.8` |
+
 ## Dirt roads
 
 `streets.unpaved` lists 97 ways: the 62 roads that OpenStreetMap tags `surface=unpaved`, `compacted` or `ground` and the 35 farm tracks (`highway=track`) in the download of October 8, 2026. None was checked on site, and a road without a tag is not claimed to be paved. 11 of them lie outside the published map. What happens on them is illustrative: the dust on the trees, the mud on the tires, and how soon rain and sun change either.

@@ -482,6 +482,8 @@ export type AtlasOptions = {
   utilities?: { derive: boolean };
   /** Whether speed humps are placed by rule (life/hump-sites.ts); omitted means none. */
   humps?: { derive: boolean };
+  /** Where `<city>.quarters.json` is, in a city whose neighborhoods differ (raster/roof-looks.ts). */
+  quartersUrl?: string | undefined;
   /** Which roads are dirt (the pack's `streets.unpaved`, as `runtimeUnpaved` writes them). */
   unpaved?: string | undefined;
   /**
@@ -1435,6 +1437,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const banked = options.climate?.trees?.banks;
   if (banked) source.setBamboo(banked.share);
   if (options.unpaved) source.setUnpaved(options.unpaved);
+  if (options.quartersUrl) source.setQuarters(new URL(options.quartersUrl, canvas.ownerDocument.baseURI).href); // prettier-ignore
 
   const names = new AtlasLabels((v) =>
     tiltRead?.nameLift(tiltOf(tilt, v), (id) => source.feature(id)),
@@ -5210,6 +5213,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               figures: folkloreQuads,
             },
             species: species(),
+            quarters: inPast() ? undefined : source.quarters,
             tilt: tiltOf(tilt, v),
             facades: options.facades,
             indexOf: source.indexOf.bind(source),

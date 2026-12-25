@@ -25,6 +25,7 @@ pnpm data:build -- --city naga --from 03     # rerun from a step (earlier output
 | `09-relief` | For a pack with `climate.mountain`, bake `<city>.relief.json`: the DEM averaged onto cells of about 230 m. Needs only `<city>.meta.json` and the saved DEM tiles, so `--offline --from 09` runs it alone |
 | `10-runoff` | Bake optional `<city>.runoff.json`: which way hard rain runs down each street by the GLO-30 heights, how much ground drains through it, and where it leaves for a river, a creek or low land; validate and enforce 60 KiB gzip |
 | `11-silt` | For a pack with `climate.mountain.rain`, bake `<city>.silt.json`: the rivers and creeks that come from the mountain, down to where they leave the map. Needs step 02's OSM data in `build/` and `<city>.relief.json` |
+| `12-quarters` | For a pack with `quarters`, bake `<city>.quarters.json`: what kind of place each 40 m of the city is, by how its buildings stand. `--offline --from 12` runs it alone, over step 04's features in `build/` |
 
 `raw/` and `build/` are gitignored. Never hand-edit generated tiles.
 
