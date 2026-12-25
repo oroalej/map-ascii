@@ -151,3 +151,10 @@ it('tells the boats of one team apart, and leaves out ropes and carabaos', () =>
   trails.update({ clock: 1, agents: [a, rope, b, carabao] });
   expect(trails.size).toBe(2);
 });
+
+it('takes up one that has lain still until the water forgot it', () => {
+  const trails = on();
+  for (let s = 0; s <= SWELL.lasts + 10; s++) trails.update({ clock: 100 + s, agents: [boat(0)] });
+  trails.update({ clock: 111 + SWELL.lasts, agents: [boat(3)] });
+  expect(only(trails).marks.length).toBeGreaterThan(0);
+});

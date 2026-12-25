@@ -6,7 +6,12 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** Preserve the complete runtime source graph; workspace aliases also point into the snapshot. */
-export async function snapshotRevision(root: string, revision: string, destination: string) {
+export async function snapshotRevision(
+  root: string,
+  revision: string,
+  destination: string,
+  { anyLock = false } = {},
+) {
   const oldLock = execFileSync('git', ['show', `${revision}:pnpm-lock.yaml`], {
     cwd: root,
     encoding: 'utf8',
@@ -19,8 +24,9 @@ export async function snapshotRevision(root: string, revision: string, destinati
       '$1',
     );
   if (
+    !anyLock &&
     benchmarkLock(oldLock) !==
-    benchmarkLock((await readFile(join(root, 'pnpm-lock.yaml'), 'utf8')).replace(/\r\n/g, '\n'))
+      benchmarkLock((await readFile(join(root, 'pnpm-lock.yaml'), 'utf8')).replace(/\r\n/g, '\n'))
   )
     throw new Error(
       'Baseline dependencies differ: compare revisions using the same pnpm-lock.yaml',
