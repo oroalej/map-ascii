@@ -121,6 +121,17 @@ for (const reverse of [false, true]) {
     expect(table.canEnter(b, 'x')).toBe(true);
   });
 
+  it(`lets one of two go on past the other where each is in the box the other wants (reverse=${reverse})`, () => {
+    const { table, a, b, step } = cycle(reverse, false, true);
+    step(1.5, true, true);
+    expect([table.granted(a, 'y'), table.granted(b, 'x')]).toEqual([false, false]);
+    step(4, true, true);
+    // The second one turns left across the first.
+    expect([table.granted(a, 'y'), table.granted(b, 'x')]).toEqual([true, false]);
+    step(5, true, true);
+    expect([table.granted(a, 'y'), table.granted(b, 'x')]).toEqual([true, false]);
+  });
+
   it(`doesn't stop for whoever stands behind the one that gives way (reverse=${reverse})`, () => {
     const { table, a, b, step } = cycle(reverse, false, false, 'jeepney', true, true, true);
     step(2.5, true);

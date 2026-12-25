@@ -1,6 +1,7 @@
 /** The way of people on foot, and what crosses it. */
 import { FILLET_RUN_ON_M, kinematicsOf, PEDESTRIAN } from '../config';
 import { type Corner, cornerPose, type Pose } from '../curves';
+import { squeezed } from '../in-the-way';
 import {
   pedestrianLimit,
   pedestrianRange,
@@ -403,7 +404,7 @@ export function pedestrianControl(
     target: pedestrianLimit(
       pedestrians,
       segments ?? (straight ? life.straightSegments : life.pedestrianPath(m, fullRange, range)),
-      halfWidth,
+      Math.max(0, halfWidth - squeezed(m, pedestrians.minimum)),
       length,
       physicalTarget,
       k,

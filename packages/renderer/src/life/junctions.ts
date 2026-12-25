@@ -593,6 +593,8 @@ export class JunctionTable {
   private readonly blocking: Hold[] = [];
   private readonly yielded = new Set<Hold>();
   private readonly eligibleRows = new Set<Hold>();
+  /** Whom one may go past in a junction, as they want the ones that each other is in. */
+  private readonly swaps = new Map<Hold, ReadonlySet<Hold>>();
   /** Line trucks with their lamp on that have waited so long that everyone lets them through. */
   private readonly waved = new Set<Mover>();
   private readonly leads = (m: Mover) => isUrgent(m) || this.waved.has(m);
@@ -959,6 +961,39 @@ export class JunctionTable {
       }
     }
   }
+  /**
+   * Where two junctions are close together each of two may be in the one that the other goes on to.
+   * Nobody in a box can give it up, so one of them goes on past the other: the one who doesn't turn
+   * across it, else who came first. Physical clearance still holds it if there is no room for that.
+   */
+  private swap(groups: ReadonlyMap<string, readonly Hold[]>): void {
+    this.swaps.clear();
+    if (groups.size < 2) return;
+    for (const records of this.records.values())
+      for (const front of records.values()) {
+        const next = front.followingKey === undefined ? undefined : records.get(front.followingKey);
+        if (
+          !front.inside ||
+          !next?.ready ||
+          next.inside ||
+          next.since !== undefined ||
+          !this.waitedFor(next, JUNCTION.cycle)
+        )
+          continue;
+        const others = (groups.get(next.movement.key) ?? NO_RECORDS).filter(
+          (b) => b.m !== front.m && b.inside && !compatible(next.movement, b.movement),
+        );
+        const first = (b: Hold) => {
+          const theirs = this.records.get(b.m)!.get(b.followingKey!)!;
+          return (
+            (Number(leftTurn(next.movement)) - Number(leftTurn(theirs.movement)) ||
+              this.compare(next, theirs)) < 0
+          );
+        };
+        if (others.length && others.every((b) => this.crosses(b, front) && first(b)))
+          this.swaps.set(next, new Set(others));
+      }
+  }
   /** Whether a grant can't be used before `front` has left the junction that it holds. */
   private crosses(b: Hold, front: Hold): boolean {
     if (b.followingKey !== front.movement.key) return false;
@@ -1058,6 +1093,7 @@ export class JunctionTable {
         }
     this.revalidateRoutes();
     this.clearReservationCycles(groups);
+    this.swap(groups);
     for (const group of groups.values()) {
       group.sort(this.compare);
       const ordered = this.ordered;
@@ -1110,7 +1146,8 @@ export class JunctionTable {
             reserved += VEHICLES[b.m.vehicle!].length + JUNCTION.gap;
         if ((r.room ?? Infinity) - reserved < VEHICLES[r.m.vehicle!].length + JUNCTION.gap)
           continue;
-        if (blocking.every((b) => b === r || compatible(r.movement, b.movement))) {
+        const past = this.swaps.get(r);
+        if (blocking.every((b) => b === r || past?.has(b) || compatible(r.movement, b.movement))) {
           r.since = clock;
           r.authorizedOutside = true;
           r.surrenderedAt = undefined;
