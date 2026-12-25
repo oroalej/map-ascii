@@ -14,6 +14,7 @@ import { BankKind } from '../../life/river-look';
 import { DECK_CODE } from '../../raster/deck-records';
 import { raisedOf } from '../../tilt';
 import { drawingGlsl, letters } from '../drawings';
+import { OWN } from '../band';
 import { float } from '../float';
 import { cellHashGlsl } from '../hash';
 import { leaningGlsl, Shown, SHOWN, tiltGlsl } from '../tilt';
@@ -44,9 +45,6 @@ export const LOW = {
   /** How much of a bank, and of a post, is wet from the last high water, of all its height. */
   wet: 0.36,
 } as const;
-/** Only a river's own water and bed are marked so high in the cells: its line past those isn't (shaders/cell.ts). */
-export const OWN = 0.85;
-
 /** Needs `tiltGlsl` and `drawingGlsl`. */
 export const lowGlsl = /* glsl */ `
 uniform float u_low;           // how deep the rivers' water lies, as much as that counts; 0: level with the streets
