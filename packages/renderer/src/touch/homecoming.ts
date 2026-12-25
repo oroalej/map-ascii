@@ -6,7 +6,6 @@
  */
 import { tileToLngLat, type EmojiMood } from '@atlas/shared';
 import type { Homes } from '../drawings/homes';
-import { flatAreasOf } from '../life/areas';
 import { PEOPLE } from '../life/config';
 import { drawSeedOf, sample } from '../life/random';
 import { SHIRT_PAINTS, walkFlap, type PersonLook } from '../life/people';
@@ -14,15 +13,8 @@ import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import { dist } from '../math';
 import type { TileDraw } from '../passes';
-import { HOME_STRIDE } from '../raster/homes';
-import {
-  EXTENT,
-  insidePolygon,
-  lngLatToTile,
-  metersPerUnit,
-  ringCentroid,
-  type TilePoint,
-} from '../raster/tile-space';
+import { EXTENT, insidePolygon, lngLatToTile, type TilePoint } from '../raster/tile-space';
+import { blockOf, homesNear, type Block, type Home } from './home-blocks';
 import type { Touch } from './touches';
 
 type LngLat = readonly [number, number];
@@ -55,59 +47,11 @@ export const HOMECOMING = {
 } as const;
 const GLAD: readonly EmojiMood[] = ['home', 'home', 'home', 'relaxed', 'hungry', 'tired'];
 
-type Home = { index: number; seed: number; ring: readonly TilePoint[]; middle: TilePoint };
-type Solid = {
-  ring: readonly TilePoint[];
-  box: readonly [west: number, north: number, east: number, south: number];
-};
-/** What stands in a tile, and which of it are homes, in its units. */
-type Block = {
-  tile: TileDraw['tile'];
-  meters: number;
-  solid: readonly Solid[];
-  homes: readonly Home[];
-};
-const blocks = new WeakMap<Float32Array, Block>();
-function blockOf(tile: TileDraw['tile'], life: LifeTile['life'], records: Float32Array): Block {
-  let block = blocks.get(records);
-  if (block) return block;
-  // The same building is in both, as its middle tells.
-  const spot = (x: number, y: number) => `${Math.round(x / 2)}/${Math.round(y / 2)}`;
-  const known = new Map<string, number>();
-  for (let i = 0; i < records.length; i += HOME_STRIDE)
-    known.set(spot(records[i + 1]!, records[i + 2]!), i);
-  const solid: Solid[] = [],
-    homes: Home[] = [];
-  const { kinds, rings } = flatAreasOf(life);
-  kinds.forEach((kind, n) => {
-    if (kind !== 'blocked') return;
-    const ring: TilePoint[] = [];
-    const outer = rings.polys[n]!;
-    for (let i = rings.rings[outer]!; i < rings.rings[outer + 1]!; i++)
-      ring.push({ x: rings.coords[2 * i]!, y: rings.coords[2 * i + 1]! });
-    if (ring.length < 3) return;
-    const [xs, ys] = [ring.map(({ x }) => x), ring.map(({ y }) => y)];
-    solid.push({ ring, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
-    const middle = ringCentroid(ring);
-    const i = known.get(spot(middle.x, middle.y));
-    if (i !== undefined) homes.push({ index: records[i]!, seed: records[i + 3]!, ring, middle });
-  });
-  block = { tile, meters: metersPerUnit(tile), solid, homes };
-  blocks.set(records, block);
-  return block;
-}
-
 const inTile = ({ x, y }: TilePoint) => x >= 0 && y >= 0 && x < EXTENT && y < EXTENT;
 const along = (a: TilePoint, b: TilePoint, t: number): TilePoint => ({
   x: a.x + (b.x - a.x) * t,
   y: a.y + (b.y - a.y) * t,
 });
-
-/** The homes within so many m of a place, the nearest first. */
-const homesNear = ({ homes, meters }: Block, at: TilePoint, reach: number) =>
-  homes
-    .filter(({ middle }) => dist(middle, at) * meters < reach)
-    .sort((a, b) => dist(a.middle, at) - dist(b.middle, at));
 
 /** The middles of a house's widest walls, the nearest to a place first. */
 const doorsOf = ({ ring }: Home, { meters }: Block, from: TilePoint): TilePoint[] =>

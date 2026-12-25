@@ -49,6 +49,8 @@ vi.mock('../gpu', async (load) => ({
   roadRecords: vi.fn(() => 'records'),
   setChangedUniforms: vi.fn(),
 }));
+// What lies in the shade is drawn by a file of its own.
+vi.mock('../shadows', () => ({ drawCasts: vi.fn() }));
 vi.mock('../optional-programs', () => ({
   optionalProgram: vi.fn((_gl, _programs, name: string) => ({ program: name })),
 }));

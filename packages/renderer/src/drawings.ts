@@ -13,6 +13,7 @@ import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawDrifts } from './drawings/drifts';
 import { drawFirelight } from './drawings/firelight';
 import { drawFog } from './drawings/fog';
+import { drawLots } from './drawings/lots';
 import { drawMud } from './drawings/mud';
 import { Marked, type Drawing, type DrawingFrame } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
@@ -31,6 +32,7 @@ import {
   linkWalls,
   looksOf,
 } from './drawings/roofs';
+import { drawRoofLeaves } from './drawings/roof-leaves';
 import { linkShade } from './drawings/shade';
 import { drawSheen } from './drawings/sheen';
 import { drawSplashLine } from './drawings/splash-line';
@@ -88,6 +90,7 @@ const grounded =
 /** In the order they lie over each other. */
 const GROUND: readonly Drawing[] = [
   drawStreets,
+  drawLots,
   (gl, programs, targets, frame) => frame.runoff?.near(gl, programs, targets, frame),
   drawBeds,
   drawMud,
@@ -96,6 +99,7 @@ const GROUND: readonly Drawing[] = [
   drawFog,
   drawRoofs,
   drawWallWeather,
+  drawRoofLeaves,
   drawFarStreets,
   (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,

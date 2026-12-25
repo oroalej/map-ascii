@@ -28,6 +28,7 @@ import { flagGlsl } from './flags';
 import { homeGlowGlsl, homeGlsl, homeRoomGlsl } from './homes';
 import { lampQuarterGlsl, roomLampGlsl } from './lamplight';
 import { roofWetGlsl } from './roof-wet';
+import { overgrownGlsl } from './vines';
 
 /**
  * How the shaders know a class: what stands (a roof, a slab, a part of a landmark), the ground it
@@ -265,7 +266,7 @@ const vec2 SIDES[4] = vec2[4](vec2(0.0, -1.0), vec2(-1.0, 0.0), vec2(1.0, 0.0), 
 const vec3 SPILL[${SPILL.length}] = vec3[${SPILL.length}](${SPILL.map(({ far, light, glyph }) => `vec3(${far}, ${light}, ${glyph})`).join(', ')});
 float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(place); }
 ${lampQuarterGlsl}int quarterOf(uint room) { return lampQuarter(middle(), room); }
-${lampGlsl}// Which face of its roof a record is on.
+${lampGlsl}${overgrownGlsl}// Which face of its roof a record is on.
 bvec2 faceOf(vec4 record) { return greaterThan(record.ga, vec2(0.5)); }
 
 // What stands on a roof: one thing at most on each block of it, where all of it fits, on a slope on
@@ -370,6 +371,10 @@ void draw(vec2 mid, vec4 seen) {
     bool pane = window && across < 0.7;
     glyph = lamp.b > 0.0 || pane ? '"' : '#';
     ink = lamp.b > 0.0 ? lamp * mix(0.6, 1.0, u_night) : (pane ? mix(paint.rgb, vec3(0.6, 0.85, 1.0) * air, 0.6) * awakeAt(of, seen) : paint.rgb * paint.a) * shade;
+    return;
+  }
+  if (!u_far && emptyHome(homeAt(idAt(sub))) && overgrown(mid, high, die)) {
+    ink *= air * paint.a;
     return;
   }
   int make = paintByte(sub) & ${RoofMake.canopy};
@@ -717,6 +722,8 @@ void main() {
   vec3 color = mix(paint.rgb, air, sunny ? 0.4 : 0.15) * paint.a * (sunny ? 1.0 : 0.8);
   // Under the eaves shows that somebody is home.
   vec4 home = homeAt(idAt(inside));
+  // Where nobody lives, what grows over it hides half of its edge.
+  if (emptyHome(home) && (cellHash((u_base + slot) & 4095) & 1u) != 0u) discard;
   float power = u_cut ? texelFetch(u_light, inside / ivec2(SUBS), 0).b : 0.0;
   uint room = cellHash(ivec2(diceOf(home), 43));
   if (home.r > 0.0 && u_night > 0.0 && !${cutGlsl('power')}) color = mix(color, home.b > 0.0 ? televisionOf(home) : roomLamp(lampQuarter(mid, room), room), u_night * (0.7 + 0.4 * home.r));
