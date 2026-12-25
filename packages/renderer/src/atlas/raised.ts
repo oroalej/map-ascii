@@ -66,7 +66,7 @@ export const raisedAt = (atlas: AtlasState, point: readonly [number, number]) =>
   const { all } = atlas.raised;
   const seen = all && atlas.modules.tiltRead?.at(point);
   if (!seen || seen.leaves) return undefined;
-  return all!.at(
+  return all.at(
     groundAt(atlas, seen.foot),
     seen.thing ? 0.8 + characterMeters(atlas.camera) : undefined,
   );

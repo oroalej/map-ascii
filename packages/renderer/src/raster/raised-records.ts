@@ -60,7 +60,7 @@ export function openRoof(
 
 /** What a line of the map's class `barrier` is. */
 export function barrierKind(variant: unknown, kind: unknown): RaisedKind {
-  const said = String(variant ?? kind ?? '');
+  const said = [variant, kind].find((one) => typeof one === 'string') ?? '';
   if (/gate|entrance/.test(said)) return Raised.gate;
   if (/hedge/.test(said)) return Raised.hedge;
   return /wall/.test(said) ? Raised.wall : Raised.fence;
@@ -77,7 +77,7 @@ export const packRaised = (records: readonly RaisedRecord[]): Float32Array | und
     : undefined;
 
 export function* raisedIn(packed: Float32Array): Generator<RaisedRecord> {
-  for (let at = 0; at < packed.length; ) {
+  for (let at = 0; at < packed.length;) {
     const [kind, own, size, many] = packed.subarray(at, at + HEAD) as unknown as [RaisedKind, number, number, number]; // prettier-ignore
     at += HEAD;
     const points = Array.from({ length: many }, (_, i) => ({
