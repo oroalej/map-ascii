@@ -194,7 +194,7 @@ export const signalAt = (
   );
   const [wide, tall] = asciiBox(atlas.camera.zoom, atlas.dpr);
   const sight = {
-    project: (at: readonly [number, number]) => shown.project([...at]) as [number, number],
+    project: (at: readonly [number, number]) => shown.project(at),
     box: [wide / atlas.dpr, tall / atlas.dpr],
     meters: metersPerCssPx(atlas.camera),
     walk: !!picture.programs?.roads,
