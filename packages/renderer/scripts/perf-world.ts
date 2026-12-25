@@ -85,7 +85,10 @@ try {
   const changedGraph = await snapshotWorkingTree(root, join(temporary, 'current'));
   const frozen = control
     ? await snapshotWorkingTree(root, join(temporary, 'baseline'))
-    : await snapshotRevision(root, baseline, join(temporary, 'baseline'));
+    : await snapshotRevision(root, baseline, join(temporary, 'baseline'), {
+        // Both run on today's dependencies: for a report, not for a gate.
+        anyLock: process.argv.includes('--any-lock'),
+      });
   const before = (await import(frozen.path('life/simulate.ts'))) as typeof Simulation;
   const { LifeWorld } = (await import(changedGraph.path('life/simulate.ts'))) as typeof Simulation;
   const oldDraw = (await import(frozen.path('life/draw.ts'))) as typeof Draw;

@@ -21,7 +21,7 @@ export type OptionalLinks = Map<string, OptionalLink>;
 export type LinkQueue = {
   optional?: OptionalLinks;
   baseLinks?: { pending: Map<string, PendingProgram> };
-  /** A frame went without a program: draw again once `linking` is false (index.ts). */
+  /** A frame went without a program: draw again once `linking` is false (atlas/picture.ts). */
   waiting?: boolean;
   timings?: ShaderTiming[];
   timingsStart?: number;

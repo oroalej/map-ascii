@@ -29,7 +29,7 @@ const STILL_SHARE = 1 / 3,
   STILL_MOST_MS = 500;
 /** How long such a picture took, from its frame at `drawnAt` to the next; a pause is no cost. */
 export const stillCost = (now: number, drawnAt: number) => Math.min(now - drawnAt, STILL_MOST_MS);
-/** Smoothing for what is timed here and in index.ts: each new sample's weight. */
+/** Smoothing for what is timed here and in atlas/frame.ts: each new sample's weight. */
 const SAMPLE_WEIGHT = 0.1;
 export const smooth = (average: number, sample: number) =>
   average === 0 ? sample : average + (sample - average) * SAMPLE_WEIGHT;
