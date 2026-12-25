@@ -62,7 +62,12 @@ const depthOf = ({ view, weather, daylight, focused, sunAt }: DrawingFrame) =>
       (UNDER.left + (1 - UNDER.left) * ramp(sunAt?.altitude ?? 90, UNDER.sun));
 
 /** How dark what stands shades the ground under the moon, 0-1: like all shadows, none from afar. */
-const moonShade = ({ view, moonCast, focused, shadows = 0 }: DrawingFrame) =>
+export const moonShade = ({
+  view,
+  moonCast,
+  focused,
+  shadows = 0,
+}: Pick<DrawingFrame, 'view' | 'moonCast' | 'focused' | 'shadows'>): number =>
   focused || !moonCast ? 0 : moonCast.shade * shadows * (1 - ramp(characterMeters(view.camera), NIGHT)); // prettier-ignore
 
 /** What `cloudyGlsl` asks for, and where on the ground a character is, m. */
