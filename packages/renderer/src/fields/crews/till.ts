@@ -12,6 +12,7 @@ import { walkFlap, type PersonLook } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
 import { Paint, VEHICLES } from '../../life/vehicles';
 import type { Drawn, Figure } from '../../drawings/stamps';
+import { apart, clamp, mod } from '../../math';
 import { between, easeOut, faded } from '../../touch/ink';
 import type { LiveTouch, Pen } from '../../touch/touches';
 import { drawRing, RING } from '../../wildlife/frog-look';
@@ -125,12 +126,9 @@ const SHIRTS = [Paint.red, Paint.sky, Paint.white, Paint.teal, Paint.orange, Pai
 /** What the dice are for. */
 const Dice = { shirt: 301, paint: 302, few: 303, noise: 304, when: 305, clod: 306, rush: 307, mire: 308 } as const; // prettier-ignore
 
-const clamp = (at: number, least = 0, most = 1) => Math.min(most, Math.max(least, at));
 const smooth = (at: number) => clamp(at) ** 2 * (3 - 2 * clamp(at));
-const mod = (at: number, by: number) => ((at % by) + by) % by;
 const less = ([a, b]: Spot, [c, d]: Spot): Spot => [a - c, b - d];
 const plus = ([a, b]: Spot, [c, d]: Spot, times = 1): Spot => [a + c * times, b + d * times];
-const apart = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const unit = ([x, y]: Spot): Spot => {
   const far = Math.hypot(x, y) || 1;
   return [x / far, y / far];

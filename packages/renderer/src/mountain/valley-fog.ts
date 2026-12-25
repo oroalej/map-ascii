@@ -9,7 +9,7 @@ import { VALLEY_STEP, type Relief } from '@atlas/shared';
 import type { Meters } from '../life/sky';
 import type { LngLatBounds } from '../life/procession';
 import { smoothstep } from '../math';
-import { placeOf, spanOf } from './ground';
+import { anyIn, blocksOf, placeOf, spanOf, type Blocks } from './ground';
 
 const DAY = 24 * 60;
 export const FLOW = {
@@ -70,9 +70,7 @@ export const FIELD = {
   edge: 4,
   /** How far down a place is, m to a step. */
   run: 100,
-  block: 16,
 } as const;
-const blocksIn = (texels: number) => Math.ceil(texels / FIELD.block);
 
 /**
  * The valleys as a picture, four bytes a texel: how far inside its edge a place is (128 on it), how
@@ -82,8 +80,8 @@ export type ValleyField = {
   cols: number;
   rows: number;
   data: Uint8Array;
-  /** Squares of `FIELD.block` texels, for `nearValleys`: 1 where any of a valley is. */
-  blocks: Uint8Array;
+  /** Where any of a valley is, for `nearValleys`. */
+  blocks: Blocks;
 };
 
 export function valleyField(relief: Relief): ValleyField | undefined {
@@ -139,13 +137,10 @@ export function valleyField(relief: Relief): ValleyField | undefined {
     }
   }
   const data = new Uint8Array(cols * rows * 4);
-  const across = blocksIn(cols),
-    blocks = new Uint8Array(across * blocksIn(rows));
   const byte = (value: number) => Math.round(Math.max(0, Math.min(255, value)));
   for (let i = 0; i < inside.length; i++) {
     const weight = sums[4 * i]!;
     if (!weight) continue;
-    blocks[Math.floor(i / cols / FIELD.block) * across + Math.floor((i % cols) / FIELD.block)] = 1;
     const [x, y] = [sums[4 * i + 2]!, sums[4 * i + 3]!];
     const long = Math.hypot(x, y) || 1;
     data[4 * i] = byte(128 + inside[i]! / FIELD.edge);
@@ -153,28 +148,15 @@ export function valleyField(relief: Relief): ValleyField | undefined {
     data[4 * i + 2] = byte(128 + (127 * x) / long);
     data[4 * i + 3] = byte(128 + (127 * y) / long);
   }
-  return { cols, rows, data, blocks };
+  return { cols, rows, data, blocks: blocksOf(cols, rows, (i) => sums[4 * i]! > 0) };
 }
 
-/** Whether a valley may be in a view: most of a city has none, and nothing is to be drawn there. */
-export function nearValleys(
-  relief: Relief,
+/** Whether a valley may be in a view. */
+export const nearValleys = (
+  { bounds }: Relief,
   { cols, rows, blocks }: ValleyField,
-  [west, south, east, north]: LngLatBounds,
-): boolean {
-  const [wide, high] = spanOf(relief);
-  const [left, top] = placeOf(relief, west, north),
-    [right, bottom] = placeOf(relief, east, south);
-  const across = blocksIn(cols);
-  const block = (at: number, span: number, texels: number) =>
-    Math.floor(((at / span) * texels) / FIELD.block);
-  const last = Math.min(across - 1, block(right, wide, cols)),
-    lowest = Math.min(blocksIn(rows) - 1, block(bottom, high, rows));
-  for (let row = Math.max(0, block(top, high, rows)); row <= lowest; row++)
-    for (let col = Math.max(0, block(left, wide, cols)); col <= last; col++)
-      if (blocks[row * across + col]) return true;
-  return false;
-}
+  view: LngLatBounds,
+): boolean => anyIn({ bounds, cols, rows }, blocks, view);
 
 /** Whether the fog lies over a place in a valley, but for its gaps: for who is there, and for the legend. */
 export function inValleyFog(

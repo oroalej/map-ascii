@@ -146,7 +146,7 @@ void main() {
   int glyph = mistPart(here, mid, meters);
   if (glyph < 0) discard;
   float thick = min(misted, 1.0);
-  vec3 ink = mix(mistInk(), u_mistInk * mix(${float(TOWN.ink[0])}, ${float(TOWN.ink[1])}, thick) * (paved ? 1.0 : ${float(TOWN.beside)}), town);
+  vec3 ink = mix(mistInk(), shining(sunned(u_mistInk) * mix(${float(TOWN.ink[0])}, ${float(TOWN.ink[1])}, thick)) * (paved ? 1.0 : ${float(TOWN.beside)}), town);
   ink = mix(ink, ${asVec3(HALO.color)} * (0.7 + 0.4 * thick), halo);
   if (!u_afar) {
     vec4 was = texelFetch(u_picks, ivec2(gl_FragCoord.xy), 0);

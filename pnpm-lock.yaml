@@ -53,9 +53,6 @@ importers:
       '@atlas/shared':
         specifier: workspace:^
         version: link:../../packages/shared
-      fflate:
-        specifier: 0.8.3
-        version: 0.8.3
       minisearch:
         specifier: ^7.2.0
         version: 7.2.0
@@ -175,9 +172,6 @@ importers:
       '@mapbox/vector-tile':
         specifier: ^3.0.0
         version: 3.0.0
-      '@math.gl/web-mercator':
-        specifier: ^4.1.0
-        version: 4.1.0
       comlink:
         specifier: ^4.4.2
         version: 4.4.2
@@ -194,6 +188,9 @@ importers:
       '@atlas/content':
         specifier: workspace:^
         version: link:../content
+      '@math.gl/web-mercator':
+        specifier: ^4.1.0
+        version: 4.1.0
 
   packages/shared:
     dependencies:

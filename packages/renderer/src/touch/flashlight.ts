@@ -153,7 +153,7 @@ export class Flashlight {
     let went = 0;
     if (this.place !== from || camera !== this.camera) {
       const was = from && this.at;
-      this.at = viewportFor(camera, view.size).unproject([...this.place!]) as [number, number];
+      this.at = viewportFor(camera, view.size).unproject(this.place!);
       this.camera = camera;
       if (was) {
         const degree = 111_320 / metersPerCssPx(camera);

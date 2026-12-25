@@ -12,6 +12,7 @@ import { PEOPLE } from '../../life/config';
 import { drawSeedOf, sample } from '../../life/exhaust';
 import { walkFlap } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
+import { apart, clamp } from '../../math';
 import type { LiveTouch } from '../../touch/touches';
 import type { LngLat, WildCue } from '../../wildlife/scene';
 import { inside } from '../../wildlife/plane';
@@ -92,9 +93,7 @@ const { seconds: TURN, walk: BREAK, lane: LANE } = WORK.plant;
 /** How exactly the edge of the farmland is looked for, m. */
 const RIM = 0.5;
 
-const clamp = (at: number, least = 0, most = 1) => Math.min(most, Math.max(least, at));
 const smooth = (at: number) => clamp(at) ** 2 * (3 - 2 * clamp(at));
-const apart = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** Part of the way from facing one way to facing another. */
 function turning(from: Spot, to: Spot, share: number): Spot {
   const angle = Math.atan2(from[0] * to[1] - from[1] * to[0], from[0] * to[0] + from[1] * to[1]);

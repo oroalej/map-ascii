@@ -41,8 +41,8 @@ export const EMOJI = {
   churchWeight: 0.15,
   /** Who looks up at the clouds: now and then, as they are there for most of the day. */
   cloudyWeight: 0.6,
-  /** The same for a gray day, and for a bright moon, which more people stop for. */
-  skyWeight: { gray: 0.6, moonlit: 0.9 },
+  /** The same for a gray day, and for a bright moon and fog in the first sun, which more people stop for. */
+  skyWeight: { gray: 0.6, moonlit: 0.9, goldfog: 1.2 },
   /** Who looks at the river while it stands high, by how far off at most, m. */
   floodingWeight: 0.6,
   riverReach: 20,

@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 765 entries: 612 short, fictional ordinary scenes in 18 categories (302 one-speaker utterances and 310 exchanges), 23 lines for someone who is clicked, 48 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 767 entries: 614 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 311 exchanges), 23 lines for someone who is clicked, 48 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -597,3 +597,16 @@ Two moods are new: `gray`, for a dry day under a closed sky, and `moonlit`, for 
 
 - New to the pack is `Nagdadagom` (the sky is clouding over), from DÁGOM in [Mintz's dictionary](https://manifold.uhpress.hawaii.edu/read/bikol-dictionary), whose own example is an overcast sky. The Tagalog word is *kumukulimlim*.
 - Least certain: `Mauran daw?` for "will it rain, I wonder?", and `Kaliwanag`, formed as `Kakusog` is.
+
+## Golden fog and clouds that pour (2026-12-25)
+
+Two entries (`weather-clouds-like-falls`, `weather-clouds-is-it-falls`, five wordings of a first line) are for people on Isarog's slopes while clouds spill over its ridge. One mood is new, `goldfog`, for fog that the first sun turns to gold, with two sets of short words (8 lines). All are original and fictional, and **no native speaker has checked them**.
+
+| For | Said by | For example |
+| --- | --- | --- |
+| pouring clouds | anybody on the slopes | Garo busay an panganuron! / Busay iyan? — Dai, panganuron! |
+| goldfog | anybody on foot | Garo bulawan an dampog! |
+| goldfog, love | whoever answers | Atyan, mayo na iyan. |
+
+- New to the pack is `busay` (waterfall), on [Wiktionary](https://en.wiktionary.org/wiki/busay) as Bikol Central. The Tagalog word is *talon*. `Bulawan` (gold, Tagalog *ginto*) is in the pack already.
+- To ask a Naga speaker: whether people say `busay` in Naga or just "falls", as in Malabsay Falls.
