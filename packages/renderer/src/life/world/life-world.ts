@@ -114,6 +114,7 @@ import {
 } from '../tile/actors';
 import { TileLife } from '../tile/tile-life';
 import { TrainGreeting } from '../train-greeting';
+import { TrainHorns } from '../train-horns';
 import { type RunningTrain, runningTrains, trackAheadOf } from '../train-motion';
 import { hasTurnSignals } from '../turn-signals';
 import { UmbrellaMotion } from '../umbrellas';
@@ -151,6 +152,8 @@ export class LifeWorld {
   get signalOffsets(): SignalOffsets | undefined {
     return this.signalTaps?.offsets;
   }
+  /** The trains that blow for a crossing, for the sound. */
+  readonly horns = new TrainHorns();
   fogMoods = new FogMoods();
   barkUntil?: WeakMap<Mover, number>;
   tapSources?: TapSources;

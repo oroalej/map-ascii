@@ -14,6 +14,7 @@ import {
   groundUnder,
   groupsInView,
   type Surroundings,
+  wallsBetween,
 } from '../surroundings';
 import { agentsShown } from './people';
 import { cellDev } from './picture';
@@ -48,6 +49,7 @@ export class ReadsState {
     below: {},
   });
   underfoot: Surroundings['underfoot'] = () => undefined;
+  wallsTo: Surroundings['wallsTo'] = () => 0;
 
   /** Some of the mist or the fog is in view, as last looked for. */
   mistShows = false;
@@ -97,6 +99,10 @@ export const readClasses = (atlas: AtlasState, now: number) => {
       reads.underfoot = (lng, lat) => {
         const [col, row] = toCell(lng, lat);
         return groundUnder(texels, width, cellMeters, [col - left, row - top]);
+      };
+      reads.wallsTo = (lng, lat) => {
+        const [col, row] = toCell(lng, lat);
+        return wallsBetween(texels, width, cellMeters, [col - left, row - top]);
       };
       const classes = classesIn(tally);
       const key = classes.join(',');

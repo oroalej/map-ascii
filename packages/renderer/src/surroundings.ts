@@ -1,4 +1,10 @@
-import { lifeClasses, markerClasses, renderClasses, type RenderClass } from './classes';
+import {
+  lifeClasses,
+  markerClasses,
+  renderClasses,
+  roofClasses,
+  type RenderClass,
+} from './classes';
 import type {
   EmojiMood,
   HistoryPosition,
@@ -7,6 +13,7 @@ import type {
   RainKind,
   SceneAct,
   SceneActKind,
+  TileAddress,
 } from '@atlas/shared';
 import type { FestiveSound, FestiveTapKind } from './festive/types';
 import type { LifeFocus } from './focus';
@@ -17,7 +24,10 @@ import type { Strike } from './life/lightning';
 import type { LngLatBounds } from './life/procession';
 import type { VisibleAgent } from './life/simulate';
 import type { TapAction, TapReply } from './life/tap';
+import type { Ringing } from './church-bells';
+import type { TrainHorn } from './life/train-horns';
 import type { Playing } from './playbill';
+import { tileToLngLat } from './raster/tile-space';
 import { isShown, since } from './scenes/when';
 import type { Fowl } from './touch/brood';
 import type { GroundReply } from './touch/touches';
@@ -102,6 +112,14 @@ export type Surroundings = {
   below: Nearby;
   /** What is underfoot at a place on the ground; nothing outside the view. */
   underfoot: (lng: number, lat: number) => Underfoot | undefined;
+  /** How many meters of buildings stand between the middle of the view and a place on the ground. */
+  wallsTo: (lng: number, lat: number) => number;
+  /** How closely tall buildings stand around the middle of the view, 0-1. */
+  tall: () => number;
+  /** The horns that trains have blown in the last moments, in view or not (life/train-horns.ts). */
+  trainHorns: readonly TrainHorn[];
+  /** The church bells that ring by the city's clock, all of them at once (church-bells.ts). */
+  ringing?: Ringing | undefined;
   /** The frogs drawn after rain (wildlife/frogs.ts): who has called, and how far they are hushed. */
   frogs: Chorus;
   /** The flocks at sunset that are in the air (wildlife/swallows.ts), in view or close to it. */
@@ -440,6 +458,70 @@ export function classesNearby(
       };
   }
   return nearby;
+}
+
+/** Which class ids are buildings, by the id: it is asked for every cell on every line. */
+const WALLS = new Uint8Array(256);
+for (const cls of roofClasses) WALLS[renderClasses.indexOf(cls) + 1] = 1;
+/**
+ * How many meters of buildings a straight line from the middle of a class-buffer read like that of
+ * `classesNearby` to a cell of it runs through. The ones either end lies in don't count: the visitor
+ * is over theirs, and what sounds in the other is heard at its own wall.
+ */
+export function wallsBetween(
+  texels: Uint8Array,
+  width: number,
+  cell: { w: number; h: number },
+  [toX, toY]: readonly [number, number],
+): number {
+  const height = texels.length / 4 / width;
+  const [fromX, fromY] = [width / 2, height / 2];
+  const steps = Math.ceil(Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY)));
+  if (!steps) return 0;
+  const step = Math.hypot((toX - fromX) * cell.w, (toY - fromY) * cell.h) / steps;
+  let [walls, here, outside] = [0, 0, false];
+  for (let i = 0; i <= steps; i++) {
+    const x = Math.floor(fromX + ((toX - fromX) * i) / steps);
+    const y = Math.floor(fromY + ((toY - fromY) * i) / steps);
+    if (x < 0 || y < 0 || x >= width || y >= height) break;
+    if (WALLS[texels[4 * (y * width + x)]!]) {
+      if (outside) here += step;
+    } else {
+      outside = true;
+      walls += here;
+      here = 0;
+    }
+  }
+  return walls;
+}
+
+/** The tiles around, with their roofs where they have any. */
+export type RoofTiles = readonly {
+  tile: TileAddress;
+  life: {
+    roofs?: {
+      items: readonly { id: string; anchor: { x: number; y: number }; height?: number }[];
+    };
+  };
+}[];
+
+/** From how high on a building counts as tall, m, and in full; how near, m; and how many are all of it. */
+const TALL = { from: 7, full: 14, within: 160, all: 3 } as const;
+/** How closely tall buildings stand around a place, 0-1: what throws an echo back. */
+export function tallAround(tiles: RoofTiles, lng: number, lat: number): number {
+  const [perLng, perLat] = [111_200 * Math.cos((lat * Math.PI) / 180), 111_200];
+  const seen = new Set<string>();
+  let sum = 0;
+  for (const { tile, life } of tiles)
+    for (const { id, anchor, height = 0 } of life.roofs?.items ?? []) {
+      if (height <= TALL.from || seen.has(id)) continue;
+      const [east, north] = tileToLngLat(tile, anchor);
+      const away = Math.hypot((east - lng) * perLng, (north - lat) * perLat) / TALL.within;
+      if (away >= 1) continue;
+      seen.add(id);
+      sum += Math.min(1, (height - TALL.from) / (TALL.full - TALL.from)) * (1 - away);
+    }
+  return Math.min(1, sum / TALL.all);
 }
 
 /** What stands on the ground or hangs over it: people walk by or under it. */

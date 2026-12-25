@@ -734,8 +734,11 @@ export const TRAIN = {
   /** So long after the last one left the next one comes, s; the first one comes sooner. */
   arrivals: [60, 120] as const,
   first: [10, 40] as const,
-  /** It sets off out of sight, so long before it comes into view, s. */
-  approach: [12, 30] as const,
+  /**
+   * It sets off out of sight, so long before it comes into view, s: long enough to blow its horn at a
+   * crossing or two by then (life/train-horns.ts).
+   */
+  approach: [20, 40] as const,
   coaches: [2, 4] as const,
   coupling: 1,
   /** How far from either end of a car it stands on the track, as a share of its length. */

@@ -438,11 +438,14 @@ export function step(
     world.mixedZoom ? (life, m) => world.owns(life, m) : undefined,
     env.inspecting,
   );
-  crossingStates(
+  const blows = crossingStates(
     [...world.tiles.values()],
     world.mixedZoom ? (life, m) => world.owns(life, m) : undefined,
     env.inspecting,
   );
+  // Whoever drives it leans on it, which is no word to anyone.
+  for (const { life, m } of world.horns.step(blows, world.clock))
+    life.requestEmoji(m, 'driver', 'honk', world.emojiClock, 2.5, 0, 1, true);
   for (const life of world.tiles.values()) life.railCrossings.sweep(clamped);
   const seamLimits = new Map<Mover, SeamLimit>();
   const intents: {
