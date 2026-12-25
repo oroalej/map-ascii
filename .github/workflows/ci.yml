@@ -41,14 +41,14 @@ jobs:
 
       - run: pnpm --filter @atlas/content validate
 
-  # Split across two runners: on one the whole suite takes about as long as a job may.
+  # Split across three runners: on two, the longer half takes about as long as a job may.
   unit-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
 
