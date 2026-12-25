@@ -375,7 +375,7 @@ Eight one-speaker lines, one for each moment that has any (`conditions.works`), 
 
 ## Lines for a storm (2026-12-24)
 
-Seven one-speaker utterances, each with other wordings (`also`). They belong to scenes (`heave`, `rescue`, `power`, `flood`, `waves`) that ask for them, so nobody ever says one of them in passing. All are original, fictional simulated speech with English and Tagalog. Native-speaker review has not occurred.
+Eight one-speaker utterances, each with other wordings (`also`). They belong to scenes (`heave`, `rescue`, `power`, `flood`, `waves`, `torrent`) that ask for them, so nobody ever says one of them in passing. All are original, fictional simulated speech with English and Tagalog. Native-speaker review has not occurred.
 
 | ID | Bikol | English | Who says it |
 | --- | --- | --- | --- |
@@ -385,11 +385,13 @@ Seven one-speaker utterances, each with other wordings (`also`). They belong to 
 | rescue-thanks | Dios mabalos saindo gabos! | Thank you, all of you! | the last who get off it, to its crew |
 | power-back | May ilaw na! | The light is back! | one person near the lamp when the power returns, and two houses of each block as its light is back |
 | waves-slow | Luway-luway sana! | Slowly, slowly! | somebody beside a flooded street, as a vehicle's waves slap against the walls |
+| torrent-back | Dai magharani sa tubig!! | Stay away from the water!! | whoever is too close to a creek or a river in flood, to the others, as they back away (2026-12-25) |
 | flood-wade | Baha na naman! | Flooded again! | whoever wades through a flooded street |
 
 Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULOD (to push something), GUYOD (to drag), DIGDI (here), TABANG (to help), MABALOS (thank you), MAY (there is) and ILAW (light, lamp, bulb). NA (now) had been checked for the clearing lines. Omniglot's Bikol phrases give "Tabang!" for "Help!". The Bikol phrasebook of Sygic Travel, a copy of Wikivoyage's, gives "Dyos mábalos" for "Thank you" and "saindo gabos" for "to you all"; the two are put together here, since the collector of the garbage round says the shorter one. Stress marks are omitted, as everywhere in the catalog.
 
 - The other wordings use words that are in the catalog already: `sige pa`, `kadikit pa`, `halat`, `nanggad`, `ingat kamo`, `kuryente`. What is called to the boat ends in `!!`, which shows larger.
+- `torrent-back` and its other wordings are made of words in other lines of the catalog: `Dai nguna magharani sa tubig, ha!`, `kakusog kan uran`, `bako nang halangkaw an tubig`, `mag-agi`, `harayo`, `ingat kamo`. "Sulog" (current) was left out, since no dictionary could be opened to check it.
 - What is said in a flooded street uses only words that are in the catalog already (`salog`, `dalan`, `nawara`, `tsinelas`, `basa`, `tubig`, and `baha` from `magbaha`). "Hararom" (deep) was left out, since no dictionary could be opened to check it. "Dai man lugod magbaha." (hope it doesn't flood) is no longer said while streets are under water (`dry`).
 - The later wordings of `power-back` and all of `waves-slow` are made of words in other lines of the catalog: `luway`, `laog`, `tubig`, `harong`, `basa`, `digdi`, `gabos`, `marhay`, `turog`, `ngunyan`. Here `sana` is Bikol for "only", as in "luway sana".
 - "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".

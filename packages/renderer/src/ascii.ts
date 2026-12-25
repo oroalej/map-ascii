@@ -21,7 +21,7 @@ import type { SceneTarget } from './scene';
 import type { Tilt } from './tilt';
 import type { Beam } from './touch/flashlight';
 import { optionalProgram } from './optional-programs';
-import { dropsFragment, dropUniforms, leaningUniforms, LETTERS } from './shaders/ascii';
+import { dropsFragment, dropUniforms, leaningUniforms, LETTERS, PRINTED } from './shaders/ascii';
 import { fullscreenVertex } from './shaders/fullscreen';
 
 /** One character's box, in whole device px, so its strokes stay sharp. */
@@ -73,13 +73,13 @@ export type AsciiTarget = {
 
 function buildLetters(gl: GL, [w, h]: readonly [number, number], font: string): Letters {
   const { columns } = ASCII;
-  const [width, height] = [columns * w, Math.ceil(LETTERS.length / columns) * h];
+  const [width, height] = [columns * w, Math.ceil(PRINTED.length / columns) * h];
   const ctx = context2d(width, height);
   ctx.font = `bold ${Math.floor(Math.min(h * 0.86, w / 0.58))}px ${font}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff';
-  LETTERS.forEach((letter, i) => {
+  PRINTED.forEach((letter, i) => {
     const [x, y] = [(i % columns) * w, Math.floor(i / columns) * h];
     ctx.save();
     ctx.beginPath();
@@ -267,6 +267,7 @@ function dropsPass(
   setChangedUniforms(
     info,
     {
+      u_picks: target.picks,
       u_box: box,
       u_offset: offset,
       u_base: base.map((at) => at & 4095),

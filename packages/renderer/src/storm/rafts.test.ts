@@ -84,6 +84,15 @@ describe('rafts of debris', () => {
     }
     expect(lay).toBeGreaterThan(5);
   });
+  it('go with water that runs down the street, faster than the wind blows them and against it', () => {
+    const rafts = new Rafts();
+    const over = { depth: calm, flow: () => ({ way: [-1, 0] as const, pace: 2, aside: 0 }) };
+    const [first] = run(rafts, 0, 1, over);
+    const there = run(rafts, 1, 6, over).find(({ id }) => id === first!.id);
+    // It may have left the street by its end; it never went up it.
+    if (there) expect(placeOf(there).x).toBeLessThan(placeOf(first!).x - 3);
+    else expect(placeOf(first!).x).toBeLessThan(200);
+  });
   it('are taken by a whirlpool on their way, and never lie on one', () => {
     const drains = drainsOf(street).map(({ at }) => placeOf({ at } as LiveTouch));
     const longest = (over: Partial<SightScene>) => {

@@ -34,6 +34,13 @@ export const SHAPES = [...' .\'`,:;-_~^"!|/\\()<>=+*7LJTYVXodbqpP80B&%$#@'];
 export const LETTERS = [
   ...new Set([...SHAPES, ...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i))]),
 ];
+/**
+ * What rushing water is drawn with, once more: over these no drop of the rain is seen (`overRainGlsl`),
+ * or a storm would hide the very water that it stirs up. The atlas has them after all the others.
+ */
+const OVER_RAIN = [...' ~-=_|/\\*o()\'":.%@#&,+'];
+/** All that the atlas holds, and the print counts along. */
+export const PRINTED = [...LETTERS, ...OVER_RAIN];
 const LONGEST = Math.max(...RAMPS.map((ramp) => ramp.length));
 
 /** The flashlight's round: how bright its rim gets, character by character inward, and the rest of it. */
@@ -89,12 +96,21 @@ const GLINT = {
 } as const;
 
 /** What each character is in the light. */
-const HEAVIER = LETTERS.map((letter) =>
+const HEAVIER = PRINTED.map((letter) =>
   LETTERS.indexOf((BEAM.heavier as Partial<Record<string, string>>)[letter] ?? letter),
 );
 
 /** How bright a drop is that falls far below the eye, on a map that leans. */
 const FAR_BELOW = 0.6;
+
+/** `overRain(glyph)`: the same character, but one that no drop of the rain hides, if there is one. */
+export const overRainGlsl = /* glsl */ `
+const int OVER_RAIN[${LETTERS.length}] = int[${LETTERS.length}](${LETTERS.map((letter, i) => {
+  const over = OVER_RAIN.indexOf(letter);
+  return over < 0 ? i : LETTERS.length + over;
+}).join(', ')});
+int overRain(int glyph) { return OVER_RAIN[glyph]; }
+`;
 
 /** What `dropsGlsl` asks for of the drops themselves; the rest is where they fall. */
 export const dropUniforms = ({ turn, step, splash, long, along, far, stroke, lands }: Drops) => ({
@@ -320,6 +336,7 @@ uniform vec2 u_shines;         // 0-1: how dark it is for lamps to show the rain
 uniform sampler2D u_lights;    // the cells' lights (life/lights.ts)
 uniform sampler2D u_beams;     // how strongly headlights light each character (shaders/drawings/headlights.ts)
 uniform float u_beamed;        // 1 while there are any
+uniform sampler2D u_picks;     // the map's characters
 out vec4 o_rain;
 ${cellHashGlsl}${skyNoiseGlsl}${dropsGlsl}${leaningDropsGlsl}${frontGlsl}
 // How much lamps and headlights shine on what falls through this character, 0-1.
@@ -339,6 +356,8 @@ void main() {
     drop -= ${LOW};
     low = ${LOW};
   }
+  // It is lost in water that rushes and foams.
+  if (int(texelFetch(u_picks, slot, 0).a * 255.0 + 0.5) >= ${128 + LETTERS.length}) drop = -1;
   if (drop >= 0 && u_shines.x > 0.0) {
     // In the light of a lamp it sparkles.
     shine = u_shines.x * shineAt(slot);
