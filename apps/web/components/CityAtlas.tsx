@@ -101,6 +101,8 @@ export type CityAtlasProps = {
   utilitiesDerived?: boolean;
   /** Which of its roads are dirt (`runtimeUnpaved`). */
   unpaved?: string | undefined;
+  /** Whether its neighborhoods differ (`<slug>.quarters.json`). */
+  quarters?: boolean;
   humpsDerived?: boolean;
 };
 
@@ -121,6 +123,7 @@ export function CityAtlas({
   sidewalksDerived = true,
   utilitiesDerived = false,
   unpaved,
+  quarters = false,
   humpsDerived = false,
 }: CityAtlasProps) {
   const {
@@ -215,6 +218,7 @@ export function CityAtlas({
         dialogue={dialogue}
         utilitiesDerived={utilitiesDerived}
         unpaved={unpaved}
+        quarters={quarters}
         humpsDerived={humpsDerived}
       />
       <MapMenu
