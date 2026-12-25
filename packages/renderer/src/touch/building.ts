@@ -206,7 +206,8 @@ const TEMPER: Partial<Record<EmojiMood, number>> = {
 };
 
 /** Whether anyone is in there to hear it. */
-function atHome(house: FeatureInfo, { minutes }: TouchScene, night: boolean) {
+function atHome(house: FeatureInfo, { minutes, empty }: TouchScene, night: boolean) {
+  if (empty?.(house)) return false;
   if (SHED.test(house.kind ?? '')) return false;
   if (house.kind === FUEL) return minutes >= PUMPS.from && minutes < PUMPS.to;
   if (worksByDay(house)) return !night;

@@ -319,6 +319,7 @@ export const drawRoofs: Drawing = (gl, programs, targets, frame) => {
       ...quarterPlace(gl, roof, frame),
       u_things: things[across < 0.6 ? 0 : across < 1.25 ? 1 : 2],
       u_washing: washingOut(frame),
+      u_vines: frame.weather.year?.overgrown ?? -1,
       u_far: far,
       u_rain: rain,
       u_wet: wet,

@@ -214,6 +214,13 @@ export type GrassConfig = {
   source: string;
 };
 
+/** How rank grows what nobody tends: weeds on empty lots, moss in the shade, vines on old walls. */
+export type OvergrowthConfig = {
+  /** 0 in the month when least of it is left, 1 when it stands highest. */
+  months: Monthly;
+  source: string;
+};
+
 /**
  * How many kinds of tree a city may tell apart, those along its banks and its old ones among them: the
  * trees' shader has room for these.
@@ -455,6 +462,8 @@ export type ClimateConfig = {
   trees?: TreesConfig;
   /** When its grass browns; absent means it is green all year. */
   grass?: GrassConfig;
+  /** When its empty lots, shaded corners and old walls grow over; absent means they never do. */
+  overgrowth?: OvergrowthConfig;
   /** When its rivers are low and full; absent means they keep to their mapped banks. */
   rivers?: RiversConfig;
   /** Rainwater runs down its streets (step 10 of the pipeline); absent means it only makes puddles. */

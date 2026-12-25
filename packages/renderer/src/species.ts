@@ -226,7 +226,10 @@ export function bareTrees({ looks, kinds }: CityTrees, year: YearNow): number[] 
 }
 
 /** A tile with its trees' records, as they were uploaded (raster/tree-records.ts). */
-export type TreeTile = { tile: TileId; mesh: { trees?: { records?: Float32Array } } };
+export type TreeTile = {
+  tile: TileId;
+  mesh: { trees?: { records?: Float32Array }; homes?: Float32Array };
+};
 
 /** From this share of its trees on, a kind is said to be in flower: some always are early or late. */
 const SEASON = 0.2;
