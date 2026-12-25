@@ -16,9 +16,9 @@ type Flow = { east: number; south: number; aside: number };
 
 /**
  * How fast a river runs by itself in its middle, m/s, and how many times as fast more while rain from the
- * mountain comes down.
+ * mountain comes down, and when the streets and the creeks of a drenched city run into it.
  */
-export const RUNS = { river: 0.45, rush: 3 } as const;
+export const RUNS = { river: 0.45, rush: 3, swell: 2.6 } as const;
 /**
  * How fast the river runs in its middle there, m/s; less than 0 while the tide takes it back up. For
  * whatever the water carries, turns or bends: it needs to know nothing else of the tide or the rain.

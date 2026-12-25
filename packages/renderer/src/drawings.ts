@@ -52,6 +52,7 @@ import {
   linkBeds,
   linkTrees,
 } from './drawings/trees';
+import { linkUprights } from './drawings/upright';
 import { findShown, linkLeans, linkTilt, markLeans, shownOf } from './drawings/tilt';
 import type { GL } from './gpu';
 import type { Programs } from './gpu-context';
@@ -107,8 +108,8 @@ const GROUND: readonly Drawing[] = [
 const tilted = (...[gl, programs, targets, frame]: Parameters<Drawing>): DrawingFrame => {
   const ready =
     frame.tilt &&
-    [linkTilt, linkLeans, linkTiltedRoofs, linkTiltedWalls, linkFacades].every((link) =>
-      link(gl, programs),
+    [linkTilt, linkLeans, linkTiltedRoofs, linkTiltedWalls, linkFacades, linkUprights].every(
+      (link) => link(gl, programs),
     );
   return ready
     ? {

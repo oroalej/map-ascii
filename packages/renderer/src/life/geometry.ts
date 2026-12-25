@@ -252,6 +252,7 @@ export function unpackFootprints<T>(
   });
 }
 
+export const CREEK_STRIDE = 3;
 export type LifeGeometry = {
   hospitals?: { id: string; x: number; y: number; radius: number }[];
   worshipIds?: [number, string][];
@@ -289,6 +290,11 @@ export type LifeGeometry = {
   yards?: Float32Array;
   /** Its rivers' banks, `BANK_STRIDE` numbers a sample: ask life/river-level.ts what is dry. */
   banks?: Float32Array;
+  /**
+   * Its creeks, which the map has as lines only, down each of them: x, y and whether a line begins there,
+   * `CREEK_STRIDE` numbers a point (river/creeks.ts).
+   */
+  creeks?: Float32Array;
   /** Public street feature ids; service/compound roads are deliberately absent. */
   peddlerStreetIds?: number[];
   /** Service street feature ids: only those have bays beside them. Only in a city with parking hours. */
@@ -659,6 +665,12 @@ export class LifeBuilder {
     this.obstacleStarts.push(this.obstacles.length / 2);
     this.obstacleClosed.push(closed ? 1 : 0);
     for (const p of points) this.obstacles.push(p.x, p.y);
+  }
+  private creeks: number[] = [];
+  /** A stream, or a river that is no more than its line. Nobody lives along it: it is no `line`. */
+  creek(points: readonly TilePoint[]) {
+    if (points.length < 2) return;
+    points.forEach((p, i) => this.creeks.push(p.x, p.y, Number(!i)));
   }
   private coords: number[] = [];
   private starts: number[] = [];
@@ -1073,6 +1085,7 @@ export class LifeBuilder {
       obstacles: Float32Array.from(this.obstacles),
       obstacleStarts: Uint32Array.from([...this.obstacleStarts, this.obstacles.length / 2]),
       obstacleClosed: Uint8Array.from(this.obstacleClosed),
+      ...(this.creeks.length ? { creeks: Float32Array.from(this.creeks) } : {}),
       coords: Float32Array.from(this.coords),
       starts: Uint32Array.from([...this.starts, this.coords.length / 2]),
       kinds: Uint8Array.from(this.kinds),
@@ -1136,6 +1149,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ...(g.roadTrees ? [g.roadTrees.buffer as ArrayBuffer] : []),
   ...(g.yards ? [g.yards.buffer as ArrayBuffer] : []),
   ...(g.banks ? [g.banks.buffer as ArrayBuffer] : []),
+  ...(g.creeks ? [g.creeks.buffer as ArrayBuffer] : []),
   ...(g.memorialSites ? [g.memorialSites.buffer as ArrayBuffer] : []),
   ...(g.graves ? [g.graves.buffer as ArrayBuffer] : []),
   ...(g.cemeteries ? [g.cemeteries.buffer as ArrayBuffer] : []),

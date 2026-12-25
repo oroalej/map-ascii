@@ -14,6 +14,7 @@ import {
   pondAt,
   stepSoak,
   stoodAt,
+  swellOf,
   type Flood,
   type Pond,
 } from './flood';
@@ -211,4 +212,11 @@ describe('what the shaders are told', () => {
     });
     expect(floodUniforms({ level: 0, lowlands })).toBe(floodUniforms(undefined));
   });
+});
+
+it('swells the river and the creeks only after rain that stays, and a long downpour does it', () => {
+  expect(swellOf(0)).toBe(0);
+  expect(swellOf(FLOOD.swells[0])).toBe(0);
+  expect(swellOf(FLOOD.swells[1])).toBe(1);
+  expect(swellOf(FLOOD.shower)).toBe(1);
 });

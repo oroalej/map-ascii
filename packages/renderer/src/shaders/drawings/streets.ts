@@ -119,7 +119,7 @@ ${cellHashGlsl}
 ${skyNoiseGlsl}${floodGlsl}vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
 `;
 
-const strokeGlsl = /* glsl */ `
+export const strokeGlsl = /* glsl */ `
 // The character a line draws in this box, or -1: off is how far (px) the box's middle is past the
 // line, along n across it. One to a row where it is steep, one to a column where it is flat, so it
 // never breaks or doubles. A nearly flat one takes a row in three small steps, by where characters

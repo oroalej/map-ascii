@@ -1879,6 +1879,15 @@ export function buildTileGeometry(
           (className === 'barrier' || className === 'water_river' || className === 'water_stream')
         ) {
           for (const line of rings) life.obstacle(line, false);
+          if (className === 'water_stream' && !isCanal) for (const line of rings) life.creek(line);
+          // Of a river, the pieces past its mapped banks.
+          if (className === 'water_river')
+            for (const line of rings)
+              for (let from = 0, i = 1; i <= line.length; i++)
+                if (i === line.length || !brook(line[i - 1]!, line[i]!)) {
+                  life.creek(line.slice(from, i));
+                  from = i;
+                }
           if (
             className === 'barrier' &&
             ['barrier=fence', 'barrier=wall', 'barrier=hedge'].includes(
