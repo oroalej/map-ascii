@@ -11,7 +11,7 @@ const full = (most: number): Growth => ({ least: most, most, by: [0, 1] });
 
 /** What stands. All else, from water to stubble and grass, is as flat as the ground it is on. */
 export const STANDS: Readonly<Partial<Record<Look, Growth>>> = {
-  // Waist high, and as high from the day it flowers.
+  // Waist high, as rice of today is (docs/cities/naga.md), and as high from the day it flowers.
   [Look.green]: { least: 0.3, most: 1, by: [0.05, 0.75] },
   [Look.gold]: full(1),
   // Philippine hybrids are 2.1 to 2.6 m high in trials (docs/cities/naga.md).

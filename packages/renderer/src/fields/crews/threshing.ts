@@ -20,8 +20,8 @@ export const PLACES = {
   mouth: [1.6, 3],
   heap: [2.5, 7.3],
   /** Whoever feeds it goes from the stack to the tray, and back. */
-  stack: [3.6, 2],
-  tray: [3, 0.9],
+  stack: [4.3, 2.4],
+  tray: [3.1, 1.9],
   sacks: [3.4, -0.3],
 } as const satisfies Record<string, Spot>;
 /** How large the machine is, along and across, and how high, m. */
