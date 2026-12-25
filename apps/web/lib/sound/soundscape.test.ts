@@ -184,6 +184,34 @@ it('answers a click once, and sounds the horn when its bubble shows on another',
   expect(handlers.size).toBe(0);
 });
 
+it('has a driver at a junction in fog tap the horn twice, softly, where another leans on it', async () => {
+  s = { ...s, rain: 0 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const honk = async (id: string, fog: number) => {
+    play.mockClear();
+    const emoji = { id, subject: 'driver' as const, mood: 'honk' as const };
+    const car = { kind: 'vehicle' as const, vehicle: 'car' as const, inspectionId: 1 };
+    s = { ...s, fog, agents: [{ ...car, lng: 0, lat: 0, emoji }] };
+    await vi.advanceTimersByTimeAsync(11_000);
+    return play.mock.calls.filter(([name]) => name === 'carHorn');
+  };
+  const [clear, ...more] = await honk('a', 0);
+  expect(more).toEqual([]);
+  expect(clear![5]).toBeUndefined();
+  const taps = await honk('b', 0.6);
+  expect(taps).toHaveLength(2);
+  for (const [, { gain }, , rate, who, seconds] of taps) {
+    expect(gain).toBeLessThan(0.7 * clear![1].gain);
+    expect([rate, who]).toEqual([clear![3], clear![4]]);
+    expect(seconds).toBeLessThan(0.2);
+  }
+  expect(taps[1]![2]).toBeGreaterThan(taps[0]![5]!);
+  stop();
+  play.mockRestore();
+});
+
 it('sounds each loop of a kite in turn, until it comes down or nobody watches', async () => {
   const kite = { kind: 'bird' as const, kite: { pull: 1 }, drawSeed: -5, lng: 0, lat: 0 };
   s = { ...s, rain: 0, agents: [kite] };

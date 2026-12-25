@@ -488,6 +488,13 @@ describe('what the people of Naga say', async () => {
         expect(wordsFor(mood, 'driver', { ride }), `${ride} ${mood}`).not.toEqual([]);
     for (const ride of ['jeepney', 'tricycle', 'bus'] as const)
       expect(wordsFor('calling', 'driver', { ride }), ride).not.toEqual([]);
+    // Fog, headlights and the streetlights at dusk show these over whoever is there.
+    for (const figure of ['adult', 'child'] as const)
+      for (const mood of ['foggy', 'lit', 'dazzled'] as const)
+        expect(wordsFor(mood, 'person', { figure }), `${figure} ${mood}`).not.toEqual([]);
+    for (const ride of VEHICLE_TYPES)
+      for (const mood of ['foggy', 'rained'] as const)
+        expect(wordsFor(mood, 'driver', { ride }), `${ride} ${mood}`).not.toEqual([]);
     for (const subject of ['dog', 'cat'] as const)
       for (const mood of ['happy', 'love', 'scared', 'angry'] as const)
         expect(wordsFor(mood, subject), `${subject} ${mood}`).not.toEqual([]);

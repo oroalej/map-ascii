@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 738 entries: 598 short, fictional ordinary scenes in 18 categories (296 one-speaker utterances and 302 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works, 7 for a storm, 2 for the storm drains, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 741 entries: 601 short, fictional ordinary scenes in 18 categories (297 one-speaker utterances and 304 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works, 7 for a storm, 2 for the storm drains, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -173,6 +173,17 @@ The owner chose six improvements: longer talks, people who answer each other, li
 - Also not confirmed: "uring" (charcoal), "maasgad" (salty), "natok" (coconut milk), "gamgam" (bird), "orog na" (especially), "tig-init" (hot season), "inulakitan" (caught it from you), "tukdoan" (teach), "ipapabakal" (will sell), "tinubigan" (watered).
 - "Daa" is what others say, "daw" is only for wondering or for asking gently.
 - The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.
+
+## Fog, streetlights, headlights and hard rain (2026-12-24)
+
+Two new moods got words: `foggy` (10 lines for people, 9 for drivers) and `lit`, for whoever sees a streetlight come on (10 lines, and 2 for children). Three entries talk about the lamps: `chat-time-lamps-on`, `chat-time-lamps-who` and `chat-time-lamps-home`. They are only said from 18:00 to 18:30 in September to March, when it is dark enough by then for every lamp to be on.
+
+On 2026-12-25 `dazzled` was added, for whoever gets headlights in their eyes (8 lines, and 2 for children), and 8 lines for drivers under a roof who can hardly see in a downpour (`rained`; motorcycles and bicycles had their own).
+
+- All of it is original and fictional. **No native speaker has reviewed it.**
+- There is no conversation about fog, because no condition says that there is any.
+- "Fog" is a loan: we could not confirm a Bikol word. "Dampog" and "alopoop" are the ones to ask a Naga speaker about.
+- Also not confirmed: "mahibog/kahibog" (thick) said of fog, "panganuron" (cloud), "maliwanag" (bright), "Distansya, boss!", "nagbubukas kan mga ilaw" (turns on the lights), "Kaliwanag!" (so bright), "anino" (shadow) and "Kusogan mo" said to a wiper. The word for being dazzled ("silaw"?) is left out, as we could not confirm it.
 
 ## The low sun (2026-12-24)
 

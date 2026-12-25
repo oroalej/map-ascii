@@ -113,6 +113,8 @@ export const agentFragment = () => /* glsl */ `${drawingGlsl}
 uniform sampler2D u_stamps;
 uniform bool u_apart;
 uniform float u_daylight;
+uniform float u_lampDay;       // the daylight that lamps go by (life/lamp-day.ts)
+uniform float u_haze;          // 0-1: whether there is fog about
 uniform vec3 u_noonLift;
 uniform float u_time;
 // The moon's phase passes over them unnoticed, and a cloud's shadow is v_clouded.
@@ -179,8 +181,8 @@ void main() {
     }
   }
   float night = darkness();
-  // Lamps come on with the dusk, and in the rain.
-  float lamps = max(smoothstep(0.3, 0.7, 1.0 - u_daylight), smoothstep(0.2, 0.5, v_rain));
+  // Lamps come on with the dusk, under a storm, and in rain and fog.
+  float lamps = max(max(smoothstep(0.3, 0.7, 1.0 - u_lampDay), u_haze), smoothstep(0.2, 0.5, v_rain));
   bool lit = (v_flags & ${Flag.off}) == 0;
   int glyph = int(drawn.r);
   vec3 color = v_paint, glow = vec3(0.0);

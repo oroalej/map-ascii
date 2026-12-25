@@ -10,6 +10,7 @@ import { createTexture, setChangedUniforms, type CellTargets, type GL } from '..
 import type { Programs } from '../gpu-context';
 import { SKY } from '../life/sky';
 import { optionalProgram } from '../optional-programs';
+import type { Weather } from '../passes';
 import type { ProgramInfo } from '../program-info';
 import { shadeFragment, shadeVertex } from '../shaders/drawings/shade';
 import { FALL, shadowFall } from '../sunlight';
@@ -23,6 +24,9 @@ export const SHADE = {
   far: [2.6, 4.2],
   /** What a sky that has closed leaves of them. */
   dull: 0.25,
+  /** From where to where in the dawn's fog they fade, and what is left of them there. */
+  fog: [0.1, 0.6],
+  soft: 0.3,
 } as const;
 
 /** In place of a caster's flags: its shadow only dims the ground, whose characters stay. */
@@ -101,6 +105,10 @@ export const casters = {
   all: () => Array.from({ length: count }, (_, i) => [...list.subarray(i * STRIDE, (i + 1) * STRIDE)]), // prettier-ignore
 };
 
+/** What the dawn's fog leaves of a shadow, 0-1: they come out as it lifts. */
+export const throughFog = ({ fog = 0 }: Pick<Weather, 'fog'>): number =>
+  1 - ramp(fog, SHADE.fog) * (1 - SHADE.soft);
+
 /** How dark a shadow is now, 0-1: as the sun stands and shines, and none where they would be specks. */
 export function sunShade(
   camera: CameraState,
@@ -109,7 +117,7 @@ export function sunShade(
   if (focused || !sun) return 0;
   const open = 1 - ramp(weather.cloudCover ?? 0, [SKY.maxCover, 1]) * (1 - SHADE.dull);
   const near = 1 - ramp(characterMeters(camera), SHADE.far);
-  return ramp(sun.altitude, FALL.low) * daylight * near * open * (1 - 0.7 * Math.min(1, weather.gloom ?? weather.rain)); // prettier-ignore
+  return ramp(sun.altitude, FALL.low) * daylight * near * open * throughFog(weather) * (1 - 0.7 * Math.min(1, weather.gloom ?? weather.rain)); // prettier-ignore
 }
 
 /** What `feetGlsl` asks for; `none` is any texture, for a frame without shadows. */

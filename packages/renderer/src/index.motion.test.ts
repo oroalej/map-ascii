@@ -180,8 +180,12 @@ vi.mock('./drawings', () => ({
     return lookFixture.look;
   },
   sunShade: () => 0,
+  fogAround: () => 0,
   drawGround: vi.fn(),
   drawMoving: vi.fn(),
+  tellSplashes: vi.fn(),
+  tellGlare: vi.fn(),
+  beamUniforms: vi.fn(),
 }));
 // Without a program for them, as while they compile: a case that has one draws the streets' strips.
 vi.mock('./roads', async (load) => ({
@@ -850,7 +854,7 @@ describe('live motion preference', () => {
     });
   });
 
-  it('has the fog over the fields outlast the mist, in the same place for everyone', async () => {
+  it('has the fog outlast the mist, in the same place for everyone', async () => {
     const months = Array.from({ length: 12 }, () => 0.8);
     let clock = Date.parse('2026-11-05T04:00:00Z');
     const open = async (time: number, options: Partial<AtlasOptions> = {}) => {
@@ -880,10 +884,7 @@ describe('live motion preference', () => {
     const weather = () => vi.mocked(glyphPass).mock.calls.at(-1)![11]!;
     const early = 5 * 60 + 40,
       late = 6 * 60 + 50;
-    // Amid a town it can wait.
-    await open(early);
-    expect(weather().fog).toBe(0);
-    ground.cls = 'farmland';
+    // Whatever ground is on screen: it lies in the streets as well.
     await open(early);
     expect(weather().fog).toBeGreaterThan(0);
     expect(weather().fog).toBe(weather().mist);
@@ -1789,9 +1790,13 @@ describe('live motion preference', () => {
     expect(frame.moods).toBe(false);
     expect(frame.installations?.map(({ id, label }) => [id, label])).toEqual([['tree', 'Tree']]);
     expect(frame.fish).toMatchObject({ width: canvas.width, height: canvas.height, time: 2 });
-    // By day, out of season and with nobody about, there is less of it.
+    // Under a storm the lamps burn by day too.
     atlas.setLife({ enabled: false, time: 720, season: 'auto' });
     draw(2500);
+    expect(lookFixture.look.mock.calls.at(-1)![1].lit).toBe(true);
+    // By day, out of season and with nobody about, there is less of it.
+    atlas.setLife({ wind: 'calm' });
+    draw(3000);
     const [, later] = lookFixture.look.mock.calls.at(-1)!;
     expect(later).toMatchObject({ agents: [], lit: false, fish: undefined });
     expect(later.installations ?? []).toEqual([]);

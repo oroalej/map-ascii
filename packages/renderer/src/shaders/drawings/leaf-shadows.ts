@@ -66,7 +66,7 @@ uniform vec2 u_shift;
 uniform vec2 u_cell;
 uniform float u_perMeter;
 uniform float u_time;
-uniform float u_daylight;
+uniform float u_lampDay;
 uniform bool u_shimmer;
 uniform float u_near;
 uniform sampler2D u_light;

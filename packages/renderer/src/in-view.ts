@@ -36,6 +36,7 @@ import type { Known, VisibleAgent } from './life/simulate';
 import { puddleAt } from './life/puddles';
 import { leapAt, LEAPS } from './life/rings';
 import { shadowAt, SKY, type Meters } from './life/sky';
+import { fogOver } from './life/street-fog';
 import type { ThrongCell } from './life/throng';
 import { clipUtilityLine } from './life/utilities';
 import { VEHICLES } from './life/vehicles';
@@ -45,7 +46,7 @@ import { RoadRank } from './raster/road-records';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit } from './raster/tile-space';
 import { COVER } from './shaders/drawings/shown';
-import { VEILED, WET } from './shaders/drawings/fog';
+import { PAVED, VEILED, WET } from './shaders/drawings/fog';
 import { Ground, UNDER } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
 import { BUSH } from './shaders/trees';
@@ -564,6 +565,7 @@ const water = lies(Ground.water);
 const low = lies(...WET);
 /** Where fog lies, but for yards: their class is the roofs' too. */
 const veiled = lies(...VEILED.filter((ground) => ground !== Ground.yard));
+const inTown = lies(...PAVED);
 /**
  * How far apart mist is looked for, m, across and down, since its banks lie in rows; and how many
  * times at most, for a view that is all water.
@@ -572,8 +574,9 @@ const LYING = { apart: [6, 2.5], most: [48, 48] } as const;
 /** How far apart a cloud's shadow is looked for, m, and how many times at most either way. */
 const SHADES = { apart: 40, most: 24 } as const;
 /** Whether a cloud's shadow lies somewhere in view. */
-function cloudsShow({ camera, read, clouds }: LookFrame): boolean {
-  if (!clouds || !read.ground || cloudDepth(camera, clouds, clouds.daylight) < 0.2) return false;
+function cloudsShow({ camera, read, clouds, fog }: LookFrame): boolean {
+  if (!clouds || !read.ground) return false;
+  if (cloudDepth(camera, { ...clouds, fog }, clouds.daylight) < 0.2) return false;
   const { cloudCover, cloudOffset, cloudSeed } = clouds;
   const { meterOrigin: from, meterStep: step } = read.ground;
   const [across, down] = [read.width, read.height].map((size, i) =>
@@ -588,8 +591,8 @@ function cloudsShow({ camera, read, clouds }: LookFrame): boolean {
 }
 
 /**
- * Whether any of the dawn's mist lies on the water, or its fog on low ground, and thick enough that
- * one takes it for that. From afar there is only the fog.
+ * Whether any of the dawn's mist lies on the water, or its fog on low ground or in town, and thick
+ * enough that one takes it for that. From afar there is only the fog on low ground.
  */
 function mistShows({ camera, read, streets, ...frame }: LookFrame): boolean {
   const { lay, left, reach } = fogFrom(characterMeters(camera));
@@ -607,12 +610,16 @@ function mistShows({ camera, read, streets, ...frame }: LookFrame): boolean {
       const cls = classAt(read, col, row);
       const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
       if (mist > 0 && water(cls) && mistAt(at, mistOffset, mist) > 0.2) return true;
-      if (fog <= 0 || !veiled(cls)) continue;
-      const around = LOW_RING.filter(([x, y]) =>
-        low(classAt(read, col + (x * reach) / step[0], row + (y * reach) / step[1])),
-      ).length;
+      if (fog <= 0 || !(veiled(cls) || (!far && inTown(cls)))) continue;
+      const around = inTown(cls)
+        ? 0
+        : LOW_RING.filter(([x, y]) =>
+            low(classAt(read, col + (x * reach) / step[0], row + (y * reach) / step[1])),
+          ).length;
+      if (far && !around) continue;
       const lowness = Math.min(around / LOW.enough, 1);
-      if (around && mistAt(at, fogOffset, fog, lay, lowness) > 0.2) return true;
+      const over = far ? { lay, low: lowness } : fogOver(fog, lowness);
+      if (mistAt(at, fogOffset, fog, over.lay, over.low) > 0.2) return true;
     }
   return false;
 }

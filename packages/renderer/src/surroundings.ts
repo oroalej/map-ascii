@@ -43,6 +43,8 @@ export type Surroundings = {
   rainKind?: RainKind | undefined;
   /** How wet the streets are, 0-1: they dry slowly after the rain (life/rain.ts). */
   wet: number;
+  /** How thick the morning's fog is around the middle of the view, 0-1 (life/street-fog.ts). */
+  fog: number;
   /** How deep the water stands on a street at a place after long rain, m; 0 where it is dry (life/flood.ts). */
   flooded: (lng: number, lat: number) => number;
   /** Whether that has left mud at a place, on a street or `beside` it, where less of it lies (life/mire.ts). */

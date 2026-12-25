@@ -3,7 +3,7 @@ import { WALL_STRIDE } from './wall-records';
 import { ROAD_STRIDE } from './road-records';
 import { describe, expect, it } from 'vitest';
 import { classId, Flags, Marking, markingOf, variantCode } from '../classes';
-import { graveSeed, lifeTransferables, unpackFootprints } from '../life/geometry';
+import { graveSeed, LAMP_STRIDE, lifeTransferables, unpackFootprints } from '../life/geometry';
 import { LabelRank } from '../labels';
 import { LifeLine, PLACE_CODES, PLACE_STRIDE } from '../life/geometry';
 import { curvePose, fillet } from '../life/curves';
@@ -2236,6 +2236,28 @@ describe('buildTileGeometry life', () => {
     expect(lampsOn('road_major')).toBeGreaterThan(0);
     expect(lampsOn('road_mid')).toBeGreaterThan(0);
     expect(lampsOn('road_minor')).toBe(0);
+  });
+
+  it('tells each streetlight its street: by its name, or as a way of its own', () => {
+    const road = (id: string, y: number, name?: string) =>
+      feature(2, { class: 'road_mid', id, ...(name && { name }) }, [
+        [
+          [0, y],
+          [2000, y],
+        ],
+      ]);
+    const { life } = buildTileGeometry(
+      { roads: layer([road('a', 500, 'Rizal'), road('b', 1500, 'Rizal'), road('c', 3000)]) },
+      createIdRegistry(),
+      tile,
+    );
+    const streets = life.lampStreets!;
+    expect(streets).toHaveLength(life.lamps.length / LAMP_STRIDE);
+    streets.forEach((street, i) =>
+      expect(street).toBe(hashString(life.lamps[i * LAMP_STRIDE + 7]! < 2000 ? 'Rizal' : 'c')),
+    );
+    expect(new Set(streets).size).toBe(2);
+    expect(lifeTransferables(life)).toContain(streets.buffer);
   });
 
   it('lights shops and markets, as areas or points, in the tile that holds them', () => {

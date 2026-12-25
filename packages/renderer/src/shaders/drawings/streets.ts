@@ -15,6 +15,7 @@ import { FixturePart as Part } from '../../life/fixtures';
 import { FLOOD, floodGlsl } from '../../life/flood';
 import { HEAP, RAKE } from '../../life/sweep';
 import { gustGlsl } from '../../life/gusts';
+import { lampTintGlsl } from '../../life/lights';
 import { mireGlsl } from '../../life/mire';
 import { BANKS, mistGlsl } from '../../life/mist';
 import { patchGlsl } from '../../life/patches';
@@ -67,6 +68,9 @@ export const BAND = FITS.kerbs;
 
 /** How large the plates are that mud dries into, m. */
 const PLATE = 2.4;
+
+/** How much of the streets' paint is seen in the dark, of what else is. */
+const PAINT_BY_NIGHT = 0.6;
 
 /** How fast waves go, of a gust's speed, and the water in the streets, which houses shelter. */
 const WAVES = 0.1;
@@ -846,7 +850,7 @@ uniform float u_wet;           // how wet the streets are, 0-1
 ${siltGlsl}
 // How many characters from the one that point is in, to this one.
 ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor((at + u_offset) / u_box)); }
-${palayGlsl}// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
+${palayGlsl}${lampTintGlsl}// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
 int drawn = -1;
 vec3 inked = vec3(0.0);
 // A gap that is left on purpose is black, or the flashlight would fill it with grain.
@@ -870,7 +874,9 @@ void draw(vec2 mid) {
     else {
       // A lamp that is broken, or blinks, leaves its street dark; one without power is dark itself.
       float on = v_half.x < 0.0 ? 0.0 : max(v_half.x, u_lamps * smoothstep(0.12, 0.35, light));
-      mark(glyph - 128, mix(clear(vec3(0.75)), stamp.rgb, on));
+      // What moves or counts has numbers of its own there.
+      vec3 shine = lampTint(stamp.rgb, v_paint.y == 0.0 ? int(v_paint.x) : 0);
+      mark(glyph - 128, mix(clear(vec3(0.75)), shine, on));
     }
     return;
   }
@@ -891,7 +897,9 @@ void draw(vec2 mid) {
   bool steep = over.x >= over.y;
   float pace = max(over.x, over.y), next = max(on.x, on.y);
   float wide = mix(v_half.x, v_half.y, clamp(x / max(span, 1e-3), 0.0, 1.0));
-  vec3 paint = clear(vec3(0.92, 0.92, 0.88));
+  // By night paint is only bright in a light (headlights.ts).
+  float dims = mix(1.0, ${float(PAINT_BY_NIGHT)}, u_lamps * (1.0 - smoothstep(0.1, 0.3, light)));
+  vec3 paint = clear(vec3(0.92, 0.92, 0.88)) * dims;
   bool along = x >= 0.0 && x < span;
   int line = along ? stroke(y, n) : -1;
   vec2 up = y < 0.0 ? -n : n;
@@ -938,7 +946,7 @@ void draw(vec2 mid) {
     if (painting != ${RoadLine.none} && x >= painted.x && x <= painted.y && 2.0 * wide >= (steep ? 5.0 : 2.6) * pace) {
       float period = max(${float(ROAD_LOOK.dash[0] + ROAD_LOOK.dash[1])} * u_perMeter, 4.0 * next);
       if (!solid) line = -1;
-      else if (line >= 0) paint = clear(vec3(0.95, 0.74, 0.2));
+      else if (line >= 0) paint = clear(vec3(0.95, 0.74, 0.2)) * dims;
       if (line < 0 && lanes > 1 && fract(s / period) < 0.45 && (!solid || wide > 5.0 * pace)) {
         line = other;
         paint *= 0.8;

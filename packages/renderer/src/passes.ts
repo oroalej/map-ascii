@@ -19,6 +19,7 @@ import type { CarnivalUniforms } from './life/carnival-boost';
 import type { CandleFlareUniforms } from './life/candle-flare';
 import type { RainFall } from './life/shelter';
 import type { SignalOffsets } from './life/signals';
+import type { FogLies } from './life/street-fog';
 import type { cropTint } from './glyphs/select';
 
 export type CropPass = { stage: number; progress: number } & ReturnType<typeof cropTint>;
@@ -634,6 +635,7 @@ export function frameLighting(
 ) {
   return {
     u_daylight: daylight,
+    u_lampDay: weather.lampDay ?? daylight,
     u_lampShow: lampShow,
     u_lifeTime: lifeTime,
     u_shimmer: !reducedMotion,
@@ -673,6 +675,7 @@ export type FrameLighting = ReturnType<typeof frameLighting>;
 /** A clear noon with no lamps: open grass keeps its resting ink (glyphs/select.ts LIGHT_INK). */
 const NOON: FrameLighting = {
   u_daylight: 1,
+  u_lampDay: 1,
   u_lampShow: 0,
   u_lifeTime: 0,
   u_shimmer: false,
@@ -1077,12 +1080,16 @@ export type Weather = {
   /** The same morning's fog over the fields (drawings/fog.ts), and how far it has crept, m. */
   fog?: number;
   fogOffset?: readonly [number, number];
+  /** Where it lies, for whoever only knows places (life/street-fog.ts); none while there is no fog. */
+  fogLies?: FogLies | undefined;
   /** Where the visitor's cursor has cleared them (wildlife/mist-trail.ts). */
   mistTrail?: readonly TrailPoint[];
   /** Water depth, sun glints and wakes (quality.ts `waterDetail`). */
   waterFeatures?: boolean;
   /** The sun's glitter on water, 0–1 (life/sun.ts `sunGlint`); zero without `waterFeatures`. */
   sunGlint?: number;
+  /** How much daylight the lamps go by (life/lamp-day.ts), 0–1; the sun's own without it. */
+  lampDay?: number;
   /** Windows lit per group (life/config.ts `windowShareUniform`); a default share without it. */
   windowShare?: Float32Array;
   /** Which spell the rooms behind them are in (life/rooms.ts `roomSpell`). */

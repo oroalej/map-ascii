@@ -72,10 +72,13 @@ describe('a switched streetlight', () => {
     const flickers = post(24, LampState.flicker);
     const burning = (lamps: readonly StreetFixture[], daylight: number) =>
       lamps.map((lamp) => power.burning(lamp as LampFixture, daylight));
-    const posts = [post(0), { ...post(12), seed: 31 }, flickers, post(36, LampState.dead)];
+    const posts = [post(0), post(12), flickers, post(36, LampState.dead)];
     expect(burning(posts, 1)).toEqual([false, false, false, false]);
-    // Each comes on at a moment of its own.
-    expect(burning(posts, 0.6)).toEqual([true, false, true, false]);
+    // One whose turn has not come yet (power/wave.ts) is `out`.
+    const waits = posts.map((fixture, i) =>
+      i === 1 ? { ...fixture, out: true as const } : fixture,
+    );
+    expect(burning(waits, 0.6)).toEqual([true, false, true, false]);
     expect(burning(posts, 0)).toEqual([true, true, true, false]);
     power.press(post(0), start, false);
     expect(burning(power.fixtures(posts), 0)).toEqual([false, true, true, false]);

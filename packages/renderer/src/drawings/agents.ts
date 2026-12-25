@@ -6,7 +6,7 @@
  */
 import type { PeddlerServing } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
-import { FITS, isFar, JIB, SERVED, SERVED_COLORS, SIZES, TINY, WORKS } from '../characters';
+import { FITS, isFar, JIB, ramp, SERVED, SERVED_COLORS, SIZES, TINY, WORKS } from '../characters';
 import { lifeFocusOf, type LifeFocus } from '../focus';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -74,6 +74,7 @@ import {
   type Tray,
 } from './glide';
 import { hazardGlints } from './hazards';
+import { beamUniforms } from './headlights';
 import { KITE_FORMS, kiteTail, stringMarks } from './kites';
 import {
   aboardMarks,
@@ -85,6 +86,7 @@ import {
   smallMarks,
 } from './rescue-boat';
 import { casters, DIMS, feetUniforms, sunShade } from './shade';
+import { layTrails } from './spray';
 import {
   artStamp,
   craftStamp,
@@ -148,6 +150,8 @@ const ASIDE = [
  */
 const LAMPED = 3,
   TAILED = 2;
+/** From how much fog on all have their lamps on, and with how much each burns as at night. */
+const HAZY = [0.05, 0.15] as const;
 /** How many ways the road before blinking headlights is drawn. */
 const GLARES = 32,
   GLARING = [0xffffff, 0xffeecc] as const;
@@ -185,7 +189,10 @@ const CLOUD: readonly Art[] = [
 const WISP: readonly Art[] = [[['.', 'p']], [['~', 'p']], ...CLOUD.slice(2)];
 /** That of a train which is itself only a few characters wide. */
 const HAZE: readonly Art[] = [[['~', 'p']], [['~', 'p']], [["'", 'p']], [['.', 'd']]];
-/** Water off a wheel, as it leaves it and as it falls, s and m/s; and how many a second. */
+/**
+ * Water off a wheel, as it leaves it and as it falls, s and m/s; and how many a second. That is all there
+ * is of it where a screen goes without the tails (spray.ts).
+ */
 const SPRAY = { drops: [':', "'", '.'], color: 0xa9c0d4, rate: 1.8, share: 0.75, reach: 0.3 };
 /**
  * A locomotive's smoke: how many puffs, for how long, s, where along its hood they leave, m, how
@@ -2426,7 +2433,11 @@ function layOut(
         flags = CellBit.vehicle | held('traffic') | (flags & Flag.still);
         if (wades(deep)) wade(agent, vehicle, deep, x, y);
         // Drops would be as large as itself behind one that is hardly a character.
-        else if (agent.speed && VEHICLES[vehicle].length >= 2 * wide)
+        else if (
+          agent.speed &&
+          !frame.weather.waterFeatures &&
+          VEHICLES[vehicle].length >= 2 * wide
+        )
           spray(agent, vehicle, x, y, agent.speed);
         flags = terrain;
       }
@@ -2692,6 +2703,16 @@ function layOut(
 
   // Nothing from here on belongs to the one before it.
   owner = -1;
+  if (time && frame.weather.waterFeatures) {
+    // It lies on the ground, under everybody, and beside the road where a puddle was thrown there.
+    long = 0;
+    body = glides = followed = false;
+    below = flat = standing = true;
+    flags = CellBit.vehicle | CellBit.person | held('traffic');
+    layTrails(frame, { lng: lng0, lat: lat0, x: origin[0], y: origin[1], east, south }, mark);
+    below = flat = standing = false;
+  }
+
   // The smoke of what is close enough to have a tailpipe, and of fires in the fields.
   for (let at = 0; at + PUFF_STRIDE <= puffs.length; at += PUFF_STRIDE) {
     if (size > LAMPED && puffs[at] !== -1) continue;
@@ -3030,6 +3051,8 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_hidden: sheet.tray?.hidden ?? sheet.texture,
         u_slots: u_apart ? [TRAY, sheet.tray!.rows] : frame.slots,
         u_daylight: frame.daylight,
+        u_lampDay: frame.weather.lampDay ?? frame.daylight,
+        u_haze: ramp(frame.weather.fogLies?.amount ?? 0, HAZY),
         u_noonLift: frame.theme.uniforms.noonLift,
         u_rain: frame.weather.gloom ?? frame.weather.rain,
         ...showerUniforms(frame),
@@ -3057,6 +3080,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_movers: movers,
         // What the print reads and this does not: the picks themselves are what is drawn into.
         ...{ u_picks: movers, u_letters: movers, u_overlay: movers, u_labels: movers },
+        ...{ u_beams: movers, u_beamed: 0 },
         ...feetUniforms(frame, movers),
         u_slots: frame.slots,
         u_box: frame.box,
@@ -3189,6 +3213,7 @@ export const printMoving: Printing = (gl, programs, frame, given, over) => {
         u_over: over,
         u_stands: which === 'parked',
         u_movers: sheet.tray!.texture,
+        ...beamUniforms(sheet.tray!.texture),
         u_canvas: [frame.view.width, frame.view.height],
       },
       programs.fullUniforms,

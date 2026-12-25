@@ -358,7 +358,8 @@ export class Passing {
       own = this.own(m),
       stands = this.stands(leader),
       theirs = this.paceOf(j);
-    if (!stands && own - theirs < temper.gain) {
+    // Whoever sees too little passes nobody who drives.
+    if (!stands && (life.blind(m) || own - theirs < temper.gain)) {
       this.wishes.delete(m);
       return;
     }
@@ -394,7 +395,7 @@ export class Passing {
 
   /** How fast someone likes to go in this weather, m/s. */
   private own(m: Mover): number {
-    return cruise(m, this.life.scenes.raining) / this.life.perMeter;
+    return cruise(m, this.life.scenes.raining, this.life.sight.of(m)) / this.life.perMeter;
   }
   /**
    * How fast someone gets on once under way: at its own pace, or at that of the slowest of the queue

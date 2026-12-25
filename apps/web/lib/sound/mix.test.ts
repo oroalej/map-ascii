@@ -418,6 +418,15 @@ it('hums like a city from afar by its own rhythm, and hisses over wet streets', 
   expect(gain('wetRoad', { ...street, rain: 1 })).toBeGreaterThan(0);
 });
 
+it('hears the traffic softer in fog, and its horns only now and then', () => {
+  const street = { agents: [agent('jeepney'), agent('car')] };
+  const horns = (fog: number) =>
+    calls(scene({ ...street, fog })).find(({ name }) => name === 'jeepHorn')!.perMinute;
+  for (const name of ['diesel', 'car'] as const)
+    expect(gain(name, scene({ ...street, fog: 1 })) / gain(name, scene(street))).toBeCloseTo(0.65);
+  expect(horns(1) / horns(0)).toBeCloseTo(0.3);
+});
+
 it('has the nearest tires wash by while the street dries', () => {
   // A vehicle has a speed for as long as it throws up water.
   const passes = (lng = 0, speed = 10) => ({ ...agent('car', lng), speed });

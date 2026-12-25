@@ -18,7 +18,11 @@ vi.mock('../gpu', async (load) => ({
   setChangedUniforms: vi.fn(),
   prepareProgram: vi.fn(),
 }));
-vi.mock('./shade', () => ({ sunShade: vi.fn(() => 0), castShade: vi.fn() }));
+vi.mock('./shade', async (load) => ({
+  ...(await load<typeof shade>()),
+  sunShade: vi.fn(() => 0),
+  castShade: vi.fn(),
+}));
 
 const camera = (zoom: number) => ({ lng: 123.19, lat: 13.62, zoom });
 const some = { cloudCover: 0.5, cloudDetail: true };
@@ -41,6 +45,13 @@ it('fades as the sky closes, when all of the ground is as dim', () => {
   expect(at(SKY.maxCover)).toBe(1);
   expect(at((SKY.maxCover + 1) / 2)).toBeCloseTo(0.5);
   expect(at(1)).toBe(0);
+});
+
+it('comes out as the dawn’s fog lifts', () => {
+  const at = (fog: number) => cloudDepth(camera(18), { ...some, fog }, 1);
+  expect(at(0.7)).toBeCloseTo(shade.SHADE.soft);
+  expect(at(0.3)).toBeGreaterThan(at(0.5));
+  expect(at(0.04)).toBe(1);
 });
 
 it('thins only what grows and the bare earth, and never into a line', () => {

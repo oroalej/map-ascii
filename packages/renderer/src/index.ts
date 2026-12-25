@@ -160,6 +160,7 @@ import {
   MIST,
   moonThrough,
   morningMist,
+  ramp,
   SKY,
   skyAnchor,
   skyGrid,
@@ -284,6 +285,8 @@ import type { GroundFrame } from './touch/ground';
 import type { LiveTouch, Touch, Touches } from './touch/touches';
 import { CueReadback } from './life/cue-readback';
 export type { EmojiInView } from './life/emoji-view';
+import { lampDayOf } from './life/lamp-day';
+import type { FogLies } from './life/street-fog';
 import { daylight as daylightAt, solarPosition, sunGlint, type Sun } from './life/sun';
 import {
   prevailingWind,
@@ -317,7 +320,7 @@ import { EXTENT, metersPerUnit, tileToLngLat } from './raster/tile-space';
 import type { FeatureInfo, TileLabel } from './raster/geometry';
 import { Readback } from './readback';
 import { GpuTimer } from './gpu-timer';
-import type { LampFixture, Power } from './power';
+import type { LampFixture, LampWave, Power } from './power';
 import { outAt, type Outage } from './power/outage';
 import type { OutageCrowd } from './power/people';
 import type { Breaking } from './touch/branch';
@@ -780,8 +783,6 @@ const sameCamera = (a: CameraState, b: CameraState) =>
   a.lat === b.lat && a.lng === b.lng && a.zoom === b.zoom;
 /** The on-screen classes are read back at most this often. */
 const CLASS_READ_MS = 250;
-/** The ground that the dawn's fog gathers by (shaders/drawings/fog.ts `WET`). */
-const LOW_CLASSES = ['farmland', 'water_river', 'water_stream', 'water_area', 'water_sea'] as const;
 /** How far beside a streetlight a click may still be, m: they stand every 30 m along a street. */
 const LAMP_REACH_M = 5;
 /** How often the sun's position is worked out again. */
@@ -1567,8 +1568,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let lastClassRead = -Infinity;
   let presentKey = '';
   let classShares: Surroundings['cover'] = {};
-  /** Some of `LOW_CLASSES` has been on screen: until then, as amid a town, the fog can wait. */
-  let lowSeen = false;
   /** The last read, and what else is on screen (in-view.ts), which comes with the drawings. */
   let classRead: ClassRead | undefined;
   let lookout: ReturnType<typeof DrawingsModule.createLookout> | undefined;
@@ -1608,7 +1607,6 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         classRead = { texels, left, top, width, height, toCell, ground };
         const tally = classTally(texels);
         classShares = classCover(tally);
-        lowSeen ||= LOW_CLASSES.some((name) => classShares[name]);
         let around: ReturnType<typeof classesAround> | undefined;
         classesAround = () =>
           (around ??= {
@@ -1870,7 +1868,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       read: classRead,
       fixtures: shownFixtures(),
       lit: lampsShown,
-      burns: (lamp) => !!power?.burning(lamp, daylight),
+      burns: (lamp) => !!power?.burning(lamp, lampsDay()),
       flights: {
         months: options.climate?.termites?.months,
         month: life.month ?? cityMonth,
@@ -2157,6 +2155,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             wind: worldWind(time),
             weather: {
               rain: rainOnLife(),
+              fog: fogLies(),
               falls: raining,
               rainfall: wetness?.rain ?? currentRain(),
               wetStreets: wetness?.wet ?? 0,
@@ -2551,14 +2550,14 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     shops,
     festiveLamps,
     minutes: NaN,
-    switches: 0,
+    switches: '',
     all: [] as readonly VisibleLamp[],
     key: '',
   };
   const litNow = () => {
     // The past has none to switch.
     const mains = inPast() ? undefined : power;
-    const switches = mains?.version ?? 0;
+    const switches = `${mains?.version}/${wave?.version}`;
     if (
       lit.lamps !== lamps ||
       lit.shops !== shops ||
@@ -2568,7 +2567,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     ) {
       const open = shops.map((s) => shopOpen(s.hours, cityMinutes));
       const all = [
-        ...lamps,
+        ...(wave?.lit(lamps) ?? lamps),
         ...festiveLamps,
         ...shops.filter((_, i) => open[i]).map((s) => s.lamp),
       ];
@@ -2655,7 +2654,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         east: tileToLngLat(tile, { x: x + radius, y }),
         north: tileToLngLat(tile, { x, y: y - radius }),
         state: found[i + 2]! as LampStateValue,
-        seed: found[i + 3]!,
+        // The other bits of one that works are its tint (lights.ts `lampTint`).
+        seed: found[i + 2] ? found[i + 3]! : found[i + 3]! & 7,
+        street: life.lampStreets?.[i / LAMP_STRIDE],
       });
     }
     const placed = { shops: tileShops, lamps: tileLamps };
@@ -2830,8 +2831,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         },
     );
   };
+  /** The streetlights with those marked that aren't on yet (power/wave.ts). */
+  const wokenFixtures = () => wave?.fixtures(fixtures) ?? fixtures;
   /** The street hardware as it is drawn, with what stands dark marked so (power.ts). */
-  const shownFixtures = () => (inPast() || !power ? fixtures : power.fixtures(fixtures));
+  const shownFixtures = () =>
+    inPast() || !power ? wokenFixtures() : power.fixtures(wokenFixtures());
   const drawFixtures = (cellsDrawn: boolean) => {
     if (!targets || !themeRes || !placement) return;
     const visible = fixturePass(
@@ -2864,7 +2868,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const drawLights = (cellsDrawn: boolean) => {
     if (!targets || !placement) return;
     // Lit from dusk (shaders/glyph.ts `lamps()`).
-    const on = lampShow() > 0 && daylight < 0.75;
+    const on = lampShow() > 0 && lampsDay() < 0.75;
     // In a brownout candles and flashlights are all there is to see by, and the crew's light turns.
     const beams =
       on &&
@@ -2899,6 +2903,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   // The time of day the map is lit for (life/sun.ts) and how much traffic is out
   // (life/config.ts), worked out again every `SUN_MS`.
   let daylight = 1;
+  /** How much of it the streetlights and headlights go by: less under a storm (life/lamp-day.ts). */
+  let lampDay = 1;
+  /** The same while the last streets still go off (power/wave.ts). */
+  const lampsDay = () => wave?.day(lampDay) ?? lampDay;
   /** Whether the flashlight has half its strength or more by now. */
   const nightCame = () => daylight < 0.35;
   /** How much moonlight falls (life/moon.ts), 0–1. */
@@ -2908,6 +2916,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The fields' fog, and how much there was when it last had the map drawn anew. */
   let fog = 0;
   let fogDrawn = 0;
+  /** Where it lies on the streets now, for the drivers and their headlights: as thick as it is drawn. */
+  const fogLies = (): FogLies | undefined =>
+    knobs.clouds && fog > 0
+      ? { amount: fog, point: sky.point, meters: sky.meters, offset: fogOffset() }
+      : undefined;
   let activity: Activity = activityLevels(1);
   /** The sun the map's shadows fall from (none at night). */
   let sun: Sun | null = null;
@@ -3148,6 +3161,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const gathered = passing?.clouds ?? 0;
     const closed = storm || told?.acts.some(({ kind }) => kind === 'storm');
     const nextCover = closed ? 1 : skyUnder(passing, cloudCover(moment, sky.seed, gathered, next));
+    const nextLampDay = lampDayOf(
+      next,
+      !!closed,
+      passing ? gathered * RAINS[passing.kind].gloom : 0,
+    );
     const nextMoon =
       (told || inPast() ? TOLD_MOON : moonlight(moment, camera.lng, camera.lat)) *
       moonThrough(nextCover);
@@ -3264,6 +3282,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     if (
       moved ||
       Math.abs(next - daylight) > 0.001 ||
+      Math.abs(nextLampDay - lampDay) > 0.001 ||
       Math.abs(nextMoon - moon) > 0.001 ||
       Math.abs(nextCover - cover) > SKY.dirtyCover ||
       (nextCover === 1 && cover !== 1) ||
@@ -3273,8 +3292,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     ) {
       const dark = nightCame();
       daylight = next;
+      lampDay = nextLampDay;
       if (nightCame() !== dark) emit('darkchange', !dark);
-      power?.dawn(daylight);
       moon = nextMoon;
       cover = nextCover;
       activity = nextActivity;
@@ -3564,6 +3583,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   const rollingGust = (now: number) => (lifeRunning() && !flight ? gusts?.now(now) : undefined);
   /** The streetlights someone has switched, and the brownout. It comes with them. */
   let power: Power | undefined;
+  /** How they come on and go off, street by street. */
+  let wave: LampWave | undefined;
   /** The visitor's little clouds, and where they rain in this frame. */
   let clouds: LittleClouds | undefined;
   /** The visitor's flashlight, where it is to shine, and when it last moved. */
@@ -3817,6 +3838,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
             gusts = new touch.RollingGust();
             lights = new touch.TrafficLights();
             power = new modules[4].Power();
+            wave = new modules[4].LampWave({
+              cue: (cue) => emit('cue', cue),
+              feel: feelAt,
+              show: (glint) => touches!.add([glint], performance.now()),
+            });
             clouds = new touch.LittleClouds();
             flashlight = new touch.Flashlight();
             fireflies = new touch.Fireflies();
@@ -3865,7 +3891,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     const bloom = late();
     const strength =
       bloom && knobs.bloom && theme === themes.dark
-        ? bloom.bloomStrength(daylight, lampShow(), rain, !!season?.fireworks)
+        ? bloom.bloomStrength(lampsDay(), lampShow(), rain, !!season?.fireworks)
         : 0;
     if (!bloom || strength <= 0 || !programs) {
       endBloom();
@@ -4120,6 +4146,19 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       programs.waiting = false;
       drawDirty = true;
     }
+    const woken = wave?.version;
+    wave?.tick(now, {
+      day: lampDay,
+      lamps,
+      bounds: viewBounds(),
+      center: [camera.lng, camera.lat],
+      zoom: camera.zoom,
+      people: lifeAgents,
+      still: !lifeRunning(),
+      told: playbill.story ?? era,
+    });
+    if (wave?.version !== woken) drawDirty = true;
+    power?.dawn(lampsDay());
     stepCuts(now);
     if (power?.busy) {
       const { version } = power;
@@ -4275,7 +4314,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       stepWaters(drying);
       stepSights(now, drying, wind);
       // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
-      const strike = watch.watched() && !isFocused(focus) ? lightning() : undefined;
+      const strike =
+        watch.watched() && !isFocused(focus) && !wave?.striking ? lightning() : undefined;
       const seen = strike && now - 1000 * strike.since >= (cuts?.calm ?? 0);
       flash = seen ? glowOf(strike, daylight, camera.zoom) : 0;
       if (flash > 0) struck = strike!.id;
@@ -4372,8 +4412,9 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         // Off wherever clouds are, and without the world grid its patches are anchored to.
         mist: knobs.clouds && placement?.world ? mist : 0,
         mistOffset,
-        fog: lowSeen && knobs.clouds && placement?.world ? fog : 0,
+        fog: knobs.clouds && placement?.world ? fog : 0,
         fogOffset: fogOffset(),
+        fogLies: fogLies(),
         mistTrail: misty && placement && mistTrail ? mistTrail.project(placement, now) : [],
         mistDetail:
           knobs.clouds &&
@@ -4382,6 +4423,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         windowSpell,
         waterFeatures: knobs.waterDetail && !programs.lite,
         sunGlint: knobs.waterDetail && !programs.lite ? glint : 0,
+        lampDay: lampsDay(),
       };
       const flare =
         placement && candleFlare ? candleFlare.uniforms(time, placement.toCell) : undefined;
@@ -4654,6 +4696,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               offsets: drawnLife?.signalOffsets,
             },
             cut: !!currentOutage(),
+            beams: knobs.beams,
             blackout: currentOutage()?.fault ? true : stormy || shower ? false : undefined,
             unpowered: isDark,
             theme: themeRes,
@@ -4702,6 +4745,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
           daylight,
           light: flashlight?.beam,
           flash,
+          dark: [ramp(1 - daylight, 0.45, 0.85), lampShow() * ramp(1 - lampsDay(), 0.25, 0.8)],
+          beams: drawings?.beamUniforms,
           focused: isFocused(focus),
           accent: themeRes.uniforms.accent,
           ...(drawn && {
@@ -4714,6 +4759,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
               const all = { ...drawn, ...at };
               mountain?.drawUnder(gl, programs!, targets!, all, now);
               drawings!.drawMoving(gl, programs!, targets!, all);
+              drawings!.tellSplashes(lifeAgents, now, {
+                cue: (cue) => emit('cue', cue),
+                feel: feelAt,
+              });
+              drawings!.tellGlare(feelAt);
               if (playing) scenes!.drawScene(gl, programs!, targets!, all, playing, reducedMotion);
               mountain?.drawTops(gl, programs!, targets!, all, now);
             },
@@ -5051,7 +5101,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       Math.min(most, Math.max(2 * wide, least)) / cellDev().w,
       Math.min(most, Math.max(1.5 * tall, least)) / cellDev().h,
     ] as const;
-    return power.lampAt(fixtures, groundAt(point), placement.toCell, reach, daylight);
+    return power.lampAt(wokenFixtures(), groundAt(point), placement.toCell, reach, lampDay);
   };
   /** The traffic light a click there is for, unless a streetlight is nearer. */
   const signalAt = (point: readonly [number, number], pointerType: string) => {
@@ -5620,6 +5670,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       rain: wetness?.rain ?? currentRain(),
       rainKind: raining,
       wet: wetness?.wet ?? 0,
+      fog: drawings?.fogAround(fogLies(), [camera.lng, camera.lat]) ?? 0,
       flooded: (lng, lat) => (flooding() ? waters!.depth(lng, lat) : 0),
       muddy: (...at) => !!watersHere()?.muddy(...at),
       wind: reducedMotion

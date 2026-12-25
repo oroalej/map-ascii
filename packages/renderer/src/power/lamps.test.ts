@@ -35,12 +35,11 @@ it('finds the nearest lamp by its head, and a lantern by its post', () => {
 });
 
 it('finds none that does not burn at this hour, or is broken', () => {
-  const [early, late] = [lamp(0), lamp(0, { seed: 31 })];
+  const [early, late] = [lamp(0), lamp(0, { out: true })];
   expect(under([early], 0, 5, 1)).toBeUndefined();
   expect(under([early], 0, 5, 0.6)).toBe(early);
-  // Each comes on at its own moment of the dusk.
+  // Its street isn't on yet (wave.ts).
   expect(under([late], 0, 5, 0.6)).toBeUndefined();
-  expect(under([late], 0, 5, 0.3)).toBe(late);
   expect(under([lamp(0, { state: LampState.dead })], 0, 5)).toBeUndefined();
 });
 

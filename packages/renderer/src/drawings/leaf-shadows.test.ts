@@ -115,7 +115,7 @@ it('knows a palm, and a tree without leaves in its season', () => {
   expect(pairs([lamp(0)], own, kinds(1))[0]!.leaves).toBe(1);
 });
 
-const lighting = { u_daylight: 0, u_lampShow: 1, u_shimmer: true };
+const lighting = { u_lampDay: 0, u_lampShow: 1, u_shimmer: true };
 const frame = (over: object = {}) =>
   ({
     view: { camera, cellDev: { w: 3, h: 5 } },
@@ -143,7 +143,7 @@ const frame = (over: object = {}) =>
 
 it('has none by day, from afar, in the legend’s focus, or while the cells draw the crowns', () => {
   expect(leafShade(frame())).toBe(1);
-  expect(leafShade(frame({ lighting: { ...lighting, u_daylight: 1 } }))).toBe(0);
+  expect(leafShade(frame({ lighting: { ...lighting, u_lampDay: 1 } }))).toBe(0);
   expect(leafShade(frame({ focused: true }))).toBe(0);
   expect(leafShade(frame({ crowned: true }))).toBe(0);
   const zoomed = (zoom: number) => leafShade(frame({ view: { camera: { ...camera, zoom } } }));

@@ -186,8 +186,8 @@ export function treeStands(
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 
 /** 0-1: how far the lamps are lit, for a crown's leaves. */
-export const lampGlow = ({ u_lampShow, u_daylight }: FrameLighting) =>
-  u_lampShow * clamp01((1 - u_daylight - 0.25) / 0.55);
+export const lampGlow = ({ u_lampShow, u_lampDay }: FrameLighting) =>
+  u_lampShow * clamp01((1 - u_lampDay - 0.25) / 0.55);
 
 /** Toward the sun, or from the northwest as maps are lit without one. */
 export const sunOver = (sun: Sun | null): [number, number, number] => [

@@ -157,7 +157,7 @@ function shaken({ touches = [], placement, grid, view }: DrawingFrame): number[]
 
 /** How much of the leaves' shadows there is: none by day, from afar, or in the legend's focus. */
 export const leafShade = ({ view, lighting, focused, crowned }: DrawingFrame): number =>
-  focused || crowned || isFar(view.camera) || lighting.u_daylight > 0.75
+  focused || crowned || isFar(view.camera) || lighting.u_lampDay > 0.75
     ? 0
     : lighting.u_lampShow * (1 - ramp(characterMeters(view.camera), FAR));
 
@@ -181,7 +181,7 @@ export const drawLeafShadows: Drawing = (gl, programs, targets, frame) => {
     u_slots: slots,
     u_picks: frame.picks,
     u_light: targets.lightTex,
-    u_daylight: frame.lighting.u_daylight,
+    u_lampDay: frame.lighting.u_lampDay,
     u_shimmer: frame.lighting.u_shimmer,
     u_near,
     u_shaken: shaken(frame),

@@ -97,6 +97,9 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   lightsout: '💡 💡❌ 🤚💡 🙈 😖💡 🤫',
   swarmed: '😖 🙈 ✋😖 😵 🏃💨 😫',
   bedtime: '🌙 😴 🛏️ 🥱🌙 😴💤 👋🌙',
+  foggy: '🌫️ 😬 🌫️👀 😶 🌫️❓ 🥶',
+  lit: '💡 😮 💡✨ 🙌 😊 🌃',
+  dazzled: '😣 💡😣 😖 ✋😣 😎 😵 🔦',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -110,6 +113,7 @@ export const OWN_VARIANTS: Partial<Record<EmojiSubject, Partial<Record<EmojiMood
     happy: '😊 😁 👌 💵 🙂 😃',
     hungry: '🍚 🍜 🤤 🍲 🥪 😋',
     sleepy: '😪 🥱 ☕ 😴 🌙',
+    foggy: '🌫️ 😬 🐢 🌫️👀 🌫️😬 🚦',
   }),
   dog: split({
     angry: '💢 🗯️ 💢💢 😤 ❗',
@@ -201,6 +205,9 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'coffee',
     'halt',
   ]),
+  foggy: 'drift',
+  lit: 'hop',
+  dazzled: 'tremble',
 };
 function moving(move: EmojiMove, moods: readonly EmojiMood[]) {
   return Object.fromEntries(moods.map((mood) => [mood, move]));

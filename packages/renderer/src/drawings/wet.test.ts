@@ -49,7 +49,12 @@ const frame = (night: boolean, over: Partial<DrawingFrame> = {}) =>
     grid: { shiftX: 0, shiftY: 0 },
     placement: { toCell: (lng: number, lat: number) => [lng, lat] },
     theme: { uniforms: { accent: [1, 1, 1] } },
-    lighting: { u_lampShow: night ? 1 : 0, u_meterOrigin: [40, 50], u_meterStep: [0.3, 0.6] },
+    lighting: {
+      u_lampShow: night ? 1 : 0,
+      u_lampDay: night ? 0 : 1,
+      u_meterOrigin: [40, 50],
+      u_meterStep: [0.3, 0.6],
+    },
     weather: { rain: 0, wet: 0.6, wind: { dir: [1, 0], strength: 0.5 }, gustOffset: [120, 24] },
     sun: { altitude: night ? -30 : 50, azimuth: 90 },
     ...{ daylight: night ? 0 : 1, focused: false, time: 100, groundPicks: 'ground' },

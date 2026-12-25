@@ -150,6 +150,15 @@ const HONKS: readonly Way[] = [
     { after: 0.37, seconds: 1.13, gain: 0.5 },
   ],
 ];
+/** The horn in fog says "I am here", to nobody in particular: two short taps, and soft. */
+const FOG_TAPS: Way = [
+  { seconds: 0.14, gain: 0.6 },
+  { after: 0.28, seconds: 0.18, gain: 0.5 },
+];
+/** What can be tapped so. A bell or a siren cut short would only be a click. */
+const TAPPED: ReadonlySet<ShotName> = new Set(['carHorn', 'tricycleHorn', 'jeepHorn', 'truckHorn']);
+export const fogHorn = (horn: Answer): Answer[] =>
+  TAPPED.has(horn.name) ? FOG_TAPS.map((part) => ({ ...horn, ...part })) : [{ ...horn, gain: 0.5 }];
 const BARKS: readonly Way[] = [
   [{ seconds: 1.4, rate: 1.05 }],
   [{ seconds: 2.1, rate: 1.1 }],

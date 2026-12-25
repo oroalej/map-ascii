@@ -161,6 +161,24 @@ export const FOLLOW = {
 /** Road cruising factors; wet following targets leave the physical safety gap unchanged. */
 export const DRIVE = {
   rain: { pace: [0.8, 0.85], headway: 1.8, gap: 2.5, lateral: 0.8 },
+  /** Rain this hard (0-1) starts to hide the road, and the hardest as much as fog does at `blind`. */
+  downpour: { from: 0.6, blind: 0.7 },
+  /** Where a driver sees nothing (sight.ts): halfway there it does half of it. */
+  fog: {
+    pace: [0.56, 0.64],
+    /** On a bicycle, which goes no faster than one can see anyway. */
+    pedalled: [0.85, 0.9],
+    /** Seconds behind whoever is ahead: over `FOLLOW.headway / pace`, or slowing down would close them up. */
+    headway: 3.5,
+    /** Behind whoever stands, m. */
+    gap: 3,
+    /** From how blind on nobody hurries or passes who drives. */
+    blind: 0.2,
+    /** It comes over a driver, and lifts, no faster than this, s: easing off, no brake lamps. */
+    seconds: 7,
+    /** How often a driver looks how thick it is, s. */
+    look: 0.5,
+  },
   rush: {
     chance: 0.001,
     seconds: [5, 12],
@@ -390,9 +408,9 @@ export const WALK_RECOVERY = {
 } as const;
 /**
  * People wait at the curb while a vehicle moving faster than `movingMs` (m/s) couldn't stop
- * `marginM` short of the crossing.
+ * `marginM` short of the crossing; and for one that comes out of thick fog, `fogM` more.
  */
-export const WALK_GAP = { movingMs: 0.5, marginM: 2 } as const;
+export const WALK_GAP = { movingMs: 0.5, marginM: 2, fogM: 4 } as const;
 /** People turn round on the spot over this many seconds. */
 export const TURN_AROUND = { seconds: 0.4 } as const;
 /**

@@ -162,7 +162,7 @@ export function skyGrid(
 
 /** Where a place is on the ground its patches are anchored to, m (`skyGrid`). */
 export function skyMeters(
-  { point: [x, y], meters }: ReturnType<typeof skyAnchor>,
+  { point: [x, y], meters }: Pick<ReturnType<typeof skyAnchor>, 'point' | 'meters'>,
   [lng, lat]: readonly [number, number],
 ): Meters {
   const at = project(lng, lat, 0);

@@ -17,7 +17,7 @@ import { cloudFragment } from '../shaders/drawings/clouds';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, Marked, type DrawingFrame } from './frame';
 import { swingUniforms } from '../touch/swing';
-import { castShade, sunShade } from './shade';
+import { castShade, sunShade, throughFog } from './shade';
 import { shadowFall } from '../sunlight';
 
 /** From where on a shadow is only a few characters, to where it would be a speck: m a character. */
@@ -39,13 +39,14 @@ export function cloudDepth(
     cloudCover = 0,
     cloudDetail,
     cloudShadows = 1,
-  }: Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudShadows'>,
+    fog = 0,
+  }: Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudShadows' | 'fog'>,
   daylight: number,
 ): number {
   if (!cloudDetail || cloudCover <= 0) return 0;
   const broken = 1 - ramp(cloudCover, [SKY.maxCover, 1]);
   const near = 1 - ramp(characterMeters(camera), FAR);
-  return daylight * near * broken * cloudShadows;
+  return daylight * near * broken * cloudShadows * throughFog({ fog });
 }
 /** A low sun shines in under the clouds (gold.ts): so much of their shadows is left, by its altitude. */
 const UNDER = { left: 0.35, sun: [5, 13] } as const;

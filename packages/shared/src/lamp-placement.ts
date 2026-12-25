@@ -13,8 +13,11 @@ const STREETLIGHT = LAMP_PLACEMENT;
 /** Lamp eligibility follows display road class, including tertiary roads in road_mid. */
 export const isLitRoad = (className: unknown, region: unknown): boolean =>
   region !== true && (className === 'road_major' || className === 'road_mid');
-/** A lit road line: its points (tile units) and carriageway width, m (0: unknown). */
-export type LitLine = { points: readonly TilePoint[]; width: number };
+/**
+ * A lit road line: its points (tile units) and carriageway width, m (0: unknown). `street` is the
+ * same number for all lines of one street, whose lamps come on together; placement ignores it.
+ */
+export type LitLine = { points: readonly TilePoint[]; width: number; street?: number };
 
 /** A lamp placed along a line or at a junction, before it is kept or dropped. */
 export type LampCandidate = {

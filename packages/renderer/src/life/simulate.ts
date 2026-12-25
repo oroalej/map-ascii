@@ -98,6 +98,9 @@ import {
 } from './tap';
 import { HAILED, Patience, POKED, takesIt } from './pokes';
 import { StepAside } from './step-aside';
+import type { FogLies } from './street-fog';
+import { DriverSight } from './sight';
+import { FogMoods } from './fog-moods';
 import { burst, CalledDogs, STARTLE, type Bolt } from './startle';
 import { showerOver, showersIn, type Cloudburst } from './cloudburst';
 import { Dazzle, type LifeLight } from './dazzle';
@@ -364,7 +367,7 @@ import {
   walkerFacing,
   wrapTurn,
 } from './walking';
-import { cruise } from './driving';
+import { cruise, foggyHeadway } from './driving';
 import {
   brakeShare,
   extraGap,
@@ -996,6 +999,8 @@ export type LifeEnv = {
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
   levels?: Activity;
   rain: number;
+  /** The morning's fog on the streets, as long as there is any. */
+  fog?: FogLies | undefined;
   /** What kind of rain falls: `rain` only says how much whoever is out in it minds. */
   falls?: RainKind | undefined;
   /** How wet the streets are, 0–1 (rain.ts): what people say of them goes by it, not what they do. */
@@ -3970,13 +3975,21 @@ export class TileLife {
     m.curveCorner = undefined;
   }
 
+  /** How little each driver sees in fog and in a downpour. */
+  readonly sight = new DriverSight();
+  /** Whether a driver sees too little to pass anyone who drives, or to hurry. */
+  blind(m: Mover): boolean {
+    return this.sight.of(m) >= DRIVE.fog.blind;
+  }
+
   /** The pace a mover wants now. The drift eases a vehicle down; it never makes one brake. */
   private cruise(m: Mover): number {
     const speed = this.dryCruise(m);
     return this.wading?.drive(m, speed) ?? speed;
   }
   private dryCruise(m: Mover): number {
-    const speed = this.passing.pace(m, cruise(m, this.scenes.raining), this.coasting);
+    const own = cruise(m, this.scenes.raining, this.sight.of(m));
+    const speed = this.passing.pace(m, own, this.coasting);
     if (m.kind !== 'boat' && !hasTemperament(m)) return speed;
     const eased = speed * paceDrift(m, this.crossingClock),
       v = m.v ?? m.speed;
@@ -7855,6 +7868,8 @@ export class TileLife {
     if (
       !state &&
       (this.followLeaders[index]! < 0 ||
+        // Blind, it only goes round whoever has stopped at the roadside.
+        (this.blind(m) && !this.scenes.held(this.movers[this.followLeaders[index]!]!)) ||
         (m.filterRetry ?? 0) > 0 ||
         (m.roadScan ?? 0) > 0 ||
         // A rider commits while there is still road left to steer out in.
@@ -8118,11 +8133,15 @@ export class TileLife {
       (this.narrows && !this.geo.oneway?.[m.line] && this.narrows.room(m) < LANE.look)
     )
       return lanesWanted(lane, layout.count - 1, flow, 0);
+    // Blind, it passes nobody who drives.
+    const leader = this.movers[this.followLeaders[index]!],
+      stands = leader && Math.abs(leader.v ?? leader.speed) < LANE.rolling * this.perMeter,
+      passes = stands || !this.blind(m);
     return lanesWanted(
       lane,
       homeLane(m.vehicle!, m.lane, layout.count),
       flow,
-      wanted,
+      passes ? wanted : 0,
       this.turnLane(m, layout.count),
     );
   }
@@ -8491,6 +8510,11 @@ export class TileLife {
       const wetRoad = this.scenes.raining && m.kind === 'vehicle' && !!m.vehicle;
       let targetGap: number = wetRoad ? DRIVE.rain.gap : FOLLOW.minGap;
       let headway: number = wetRoad ? DRIVE.rain.headway : FOLLOW.headway;
+      const blind = this.sight.of(m);
+      if (blind) {
+        targetGap += blind * (DRIVE.fog.gap - targetGap);
+        headway = foggyHeadway(headway, blind);
+      }
       const driver = hasTemperament(m);
       if (driver) {
         targetGap += extraGap(m);
@@ -8980,6 +9004,7 @@ export class TileLife {
     const { rng } = this;
     const clock = env?.clock ?? this.time;
     this.crossingClock = clock;
+    this.sight.step(this, env ?? {}, dt);
     const minimum = pass?.momentView?.cellWidth ?? 0;
     this.crossingMinimum = minimum;
     this.crossingWaits.beginStep();
@@ -10868,7 +10893,10 @@ export class TileLife {
         const ahead = (c.body.x - at.x / pm) * at.hx + (c.body.y - at.y / pm) * at.hy;
         const { length } = VEHICLES[v.vehicle];
         const stopping =
-          (speed * speed) / (2 * kinematicsOf(v.vehicle).brake) + length / 2 + WALK_GAP.marginM;
+          (speed * speed) / (2 * kinematicsOf(v.vehicle).brake) +
+          length / 2 +
+          WALK_GAP.marginM +
+          WALK_GAP.fogM * this.sight.of(v);
         if (ahead > -length / 2 - c.body.length / 2 && ahead < stopping) return true;
       }
     return false;
@@ -10976,6 +11004,7 @@ export class TileLife {
       room &&
       (m.waiting ?? 0) <= 0 &&
       RUSH_KINDS.has(m.vehicle!) &&
+      !this.blind(m) &&
       this.rushRng() < DRIVE.rush.chance * dt
     )
       m.rush = between(this.rushRng, DRIVE.rush.seconds);
@@ -12411,6 +12440,16 @@ export class LifeWorld {
       shown: (life, owner) => this.standsFree(life, owner),
       temper: (owner, from) => this.patience.poke(owner, emojiClock, from),
       people: (at, reach, moods) => this.tapPeople({ at }, reach, moods.length, moods),
+    };
+  }
+  private fogMoods = new FogMoods();
+  /** The same for whatever only happens where the visitor looks. */
+  private streetsIn(bounds: LngLatBounds | undefined): SignalStreets {
+    const streets = this.signalStreets();
+    return {
+      ...streets,
+      shown: (life, owner) =>
+        viewIn(life.tile, bounds, 0)(owner.x, owner.y) && streets.shown(life, owner),
     };
   }
   private tapSignal({ signal }: LifeTap): SignalWent | undefined {
@@ -14502,6 +14541,7 @@ export class LifeWorld {
     this.eventTaps?.clear();
     this.eventTaps = undefined;
     this.signalTaps = undefined;
+    this.fogMoods = new FogMoods();
     this.barkUntil = undefined;
     this.called.clear();
     this.lots.clear();
@@ -16619,6 +16659,7 @@ export class LifeWorld {
     weather?: Pick<
       LifeEnv,
       | 'rain'
+      | 'fog'
       | 'falls'
       | 'wetStreets'
       | 'rainfall'
@@ -16685,6 +16726,8 @@ export class LifeWorld {
       taps.unlight(acts?.unlit ?? [], streets);
       taps.step(streets);
     }
+    if (weather?.fog || (weather?.rainfall ?? 0) > DRIVE.downpour.from)
+      this.fogMoods.step(weather?.fog, this.streetsIn(bounds));
     if (gust?.roll !== undefined) this.blow(gust, gust.roll);
     else if (this.blown?.over(this.clock)) this.blown = undefined;
     this.resolveHold(acts?.hold);

@@ -85,12 +85,12 @@ export function placeUniforms(
   targets: CellTargets,
   frame: DrawingFrame,
 ) {
-  const { view, lighting, daylight } = frame;
+  const { view, lighting } = frame;
   return {
     ...drawingUniforms(targets, frame),
     u_made: made,
     u_subAttr: (frame.crowned ? targets.sub : targets.subBase).attrTex,
-    u_lamps: lighting.u_lampShow * Math.min(1, Math.max(0, 1.5 - 2 * daylight)),
+    u_lamps: lighting.u_lampShow * Math.min(1, Math.max(0, 1.5 - 2 * lighting.u_lampDay)),
     u_road: texture,
     u_outside: (ROAD_LOOK.outside * view.dpr) / SCENE,
     u_scale: (ROAD_LOOK.scale * view.dpr) / SCENE,
@@ -152,11 +152,12 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
     }
   for (const fixture of fixtures)
     if (fixture.kind === 'streetlight') {
-      const on = fixture.out ? -1 : 0;
-      if (fixture.style === 'lantern') stand('lantern', fixture.base, on);
-      else if (fixture.state !== LampState.dead) {
-        line(Mark.arm, fixture.base, fixture.tip);
-        stand('lamp', fixture.tip, on);
+      const { out, glow = 0, tint, style, state, base, tip } = fixture;
+      const on = out ? -1 : glow;
+      if (style === 'lantern') stand('lantern', base, on, tint);
+      else if (state !== LampState.dead) {
+        line(Mark.arm, base, tip);
+        stand('lamp', tip, on, tint);
       }
     } else if (fixture.kind === 'flagpole') move('flag', fixture.base, Moves.flies, fixture.seed);
     else if (fixture.kind === 'utility-pole') stand('pole', fixture.pole.at);
@@ -250,9 +251,12 @@ function recorder(tile: TileId) {
     moves = 0,
     looks = 0,
   ) => records.push(...place(from), ...place(to), kind, over, mark << 8, seed, moves, looks);
-  /** `on` 1 shines day and night, 0 with the streetlights and by their light, and -1 not at all. */
-  const stand = (kind: StampKind, at: Point, on = 0) =>
-    line(Mark.stamp, at, at, stampIndex(kind), on);
+  /**
+   * `on` 1 shines day and night, 0 with the streetlights and by their light, and -1 not at all; its
+   * light may have a `tint` (life/lights.ts).
+   */
+  const stand = (kind: StampKind, at: Point, on = 0, tint = 0) =>
+    line(Mark.stamp, at, at, stampIndex(kind), on, tint);
   const move = (kind: keyof typeof LOOKS, at: Point, moves: number, seed: number) =>
     line(Mark.stamp, at, at, stampIndex(kind), 0, seed & 31, moves, LOOKS[kind].length);
   const count = (kind: StampKind, at: Point, digit: number, aside: number) =>
