@@ -67,7 +67,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'pods' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'fluff' | 'rafts' | 'river-weeds' | 'roost' | 'swallows' | 'screens' | 'billboards' | 'puddles' | 'runoff' | 'banks' | 'rapids' | 'creek-mouths' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'mountain-shade' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts' | 'thresher' | 'burnt' | 'vegetables' | 'pasture' | 'hedges' | 'whirls'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -227,15 +227,31 @@ const FROG = 0x8fdc4c;
  * an accident (life/crash.ts) or stands at a checkpoint (life/checkpoint.ts): its name, what it is drawn with, and its color.
  */
 const WILD: readonly (readonly [
-  Known | AtCrash | 'termites' | 'fluff' | 'roost' | 'swallows' | 'screens' | 'billboards',
+  (
+    | Known
+    | AtCrash
+    | 'termites'
+    | 'rafts'
+    | 'river-weeds'
+    | 'fluff'
+    | 'roost'
+    | 'swallows'
+    | 'screens'
+    | 'billboards'
+  ),
   string,
   string,
   number,
 ])[] = [
   ['bathers', 'Bathing carabaos (simulated)', '(##)~', 0x9a8f86],
+  ['herd-crossing', 'Carabaos crossing the river (simulated)', '(##)@', 0x9a8f86],
+  ['river-ducks', 'Ducks on the river (simulated)', '(#)o=', 0xc99a66],
   ['net-fishing', 'Net fishing (simulated)', '.:*:.', 0xdfe8ee],
   ['lamp-fishing', 'Lamp fishing (simulated)', '=(*)=', 0xffd58a],
   ['hyacinths', 'Water hyacinths (simulated)', '&%*&', 0x6fbf4a],
+  ['clearers', 'Crew clearing hyacinths (simulated)', '<@&@>', 0x8fd06a],
+  ['rafts', 'Petals and leaves on the river (simulated)', "*%*'", 0xff9ac0],
+  ['river-weeds', 'River weeds (illustrative)', '(/)|', 0x4f9a5a],
   ['scarecrows', 'Scarecrows (simulated)', '-/#\\-', 0xd8a860],
   ['straw-fires', 'Straw fires (simulated)', '~+*^~', 0xff8c3a],
   ['termites', 'Winged termites (simulated)', "v'^`x", 0xffdc9a],

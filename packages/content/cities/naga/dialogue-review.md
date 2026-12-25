@@ -613,3 +613,32 @@ Two entries (`weather-clouds-like-falls`, `weather-clouds-is-it-falls`, five wor
 
 - New to the pack is `busay` (waterfall), on [Wiktionary](https://en.wiktionary.org/wiki/busay) as Bikol Central. The Tagalog word is *talon*. `Bulawan` (gold, Tagalog *ginto*) is in the pack already.
 - To ask a Naga speaker: whether people say `busay` in Naga or just "falls", as in Malabsay Falls.
+
+## Life on the river (2026-12-26)
+
+Four moods are new, each with one set of four short words (16 lines) for anybody by the river: `paddling` for a flock of ducks on it, `crossing` for carabaos that swim over, `clogged` for water hyacinths piled up at a bridge, and `purple` for hyacinths in flower. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | For example |
+| --- | --- |
+| paddling | Saro-saro sana, luway-luway! |
+| crossing | Hilinga, mga damulag sa salog! |
+| clogged | Garo tinampo na an salog! |
+| purple | Garo hardin an salog! |
+
+- New to the pack is `damulag` (carabao), on [Wiktionary](https://en.wiktionary.org/wiki/damulag) as Bikol Central, of Naga. The Tagalog word is *kalabaw*.
+- `Itik` (duck) could not be confirmed as a Bikol word, so the lines about ducks do without one. `Hardin` (garden) is taken over from Tagalog.
+- To ask a Naga speaker: whether people say `damulag` or `karabaw`, and what they call water hyacinths.
+
+## Crowds (2026-12-25)
+
+Four original one-speaker calls with fifteen other wordings, for the crowds of `life.crowds`. They are cheers with `conditions.works`, so nobody else says them. **No native speaker has checked them.** With these the catalog has 774 of 800 entries. The drivers in line say what the `calling` mood of a tricycle has already ("Trike! Trike!").
+
+| ID | Bikol | Said by |
+| --- | --- | --- |
+| crowd-got-off | Hay salamat, yaon na sa Naga! / Hain an mga tricycle? / Digdi kita maluwas! | whoever just got off the train |
+| crowd-after-mass | Sain kita makakan? / Madya na, gutom na ako! / Yaon na kita gabos? | a family coming from church |
+| crowd-under-cover | Digdi nguna kita! / Makusog pa an uran! / May lugar pa digdi! | somebody who waits for the rain to stop |
+| crowd-next-ride | Ako na an sunod! / Haloy pa daw an tricycle? | somebody in line for a tricycle |
+
+- Bikol's own words throughout: nguna (not muna), lunad (sakay), sain and hain (saan, nasaan), gabos (lahat), uran (ulan), makusog (malakas), digdi (dito). "Bag", "boss" and "tricycle" are loans.
+- Least certain: "Digdi kita maluwas!" for "we go out this way", and "Lindong nguna" for "take cover": LINDÓNG is shade, also of a tree in the sun.

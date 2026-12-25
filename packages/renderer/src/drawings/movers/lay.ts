@@ -192,8 +192,9 @@ function lay(pen: Pen, agent: VisibleAgent) {
   }
   const paint = pen.paintOf(agent.paint);
   if (isAloft(agent)) {
-    const { afoot, pose } = agent.bird ?? {};
-    pen.flags |= agent.drawn && afoot && pose === BirdPose.perched ? CellBit.person : CellBit.bird;
+    const { afoot, swims, pose } = agent.bird ?? {};
+    const low = agent.drawn && pose === BirdPose.perched;
+    pen.flags |= low && swims ? CellBit.boat : low && afoot ? CellBit.person : CellBit.bird;
     if (agent.kite) kite(pen, agent.kite, x, y, paint);
     else if (agent.drawn) parts(pen, agent, agent.drawn, x, y);
     else birdLook(pen, agent, x, y);

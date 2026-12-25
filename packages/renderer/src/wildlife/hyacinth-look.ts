@@ -6,7 +6,7 @@
  */
 import type { Art } from '../drawings/stamps';
 import { sample } from '../life/exhaust';
-import { faded } from '../touch/ink';
+import { between, faded } from '../touch/ink';
 import type { Pen } from '../touch/touches';
 import { stepOf, type Swell } from './hyacinth-swell';
 
@@ -16,7 +16,7 @@ export type Kind = 0 | 1 | 2;
 export const SHAPES = 6;
 /** The greens of the leaves: fresher than the trees', and cooler than the grass on the banks. */
 const GREENS = [0x3f9a3c, 0x55a336, 0x2f9446, 0x4a9c3f] as const;
-const FLOWER = 0x8a5fd0;
+const FLOWER = 0xa678ff;
 const FOAM = 0xcfeaf6;
 
 /** How many times as high as wide a character is (ascii.ts), near enough to draw by. */
@@ -199,14 +199,38 @@ export function clumpArt({ kind, shape, cols, turn, step }: ClumpArt): Art {
   });
 }
 
+/** Which share of its leaves is hidden by flowers at each step of its bloom (`YearNow.bloom`). */
+const BLOOMS = [0, 0.13, 0.3, 0.48] as const;
+/** The step that a clump is at: each opens a little sooner or later than the rest. */
+const bloomStep = (seed: number, bloom: number) =>
+  Math.min(3, Math.max(0, Math.round(3.4 * bloom * between([0.7, 1.15], sample(seed, 1, 311)))));
+/** One in flower: spikes stand together, so most flowers are beside others. */
+export function flowered(art: Art, seed: number, step: number): Art {
+  const share = BLOOMS[step];
+  if (!share) return art;
+  return art.map(([glyphs, roles], row) => {
+    let [leaves, tones] = ['', ''];
+    for (let col = 0; col < glyphs.length; col++) {
+      const inner = glyphs[col] === '&' || glyphs[col] === '%';
+      const luck =
+        0.55 * sample(seed * 61 + (col >> 1), row >> 1, 312) +
+        0.45 * sample(seed * 67 + col, row, 313);
+      const blooms = inner && luck < 0.5 + (share - 0.5) * 0.62;
+      leaves += blooms ? '*' : glyphs[col]!;
+      tones += blooms ? 'a' : roles[col]!;
+    }
+    return [leaves, tones] as const;
+  });
+}
+
 /** Those that a wave goes through, as they are without it: it changes them often. No more than so many. */
 const calm = new Map<string, Art>();
 const KEPT = 32;
-function calmArt(key: string, look: ClumpArt): Art {
+function calmArt(key: string, look: ClumpArt, bloom: number): Art {
   const known = calm.get(key);
   if (known) return known;
   if (calm.size >= KEPT) calm.clear();
-  const art = clumpArt(look);
+  const art = flowered(clumpArt(look), look.shape, bloom);
   calm.set(key, art);
   return art;
 }
@@ -313,8 +337,8 @@ function drawWashed(pen: Pen, { seed, size, grown, flow, way }: Floating, washed
   }
 }
 
-/** One where it is, on the water. */
-export function drawClump(pen: Pen, clump: Floating, clock: number) {
+/** One where it is, on the water; `bloom` is how many of them are in flower, 0-1. */
+export function drawClump(pen: Pen, clump: Floating, clock: number, bloom = 0) {
   if (clump.washed) return drawWashed(pen, clump, clump.washed);
   const { seed, kind, size, grown, flow, torn, sways, swell } = clump;
   const { wide, tall } = pen;
@@ -329,14 +353,15 @@ export function drawClump(pen: Pen, clump: Floating, clock: number) {
     step: cols > BY_HAND ? Math.floor(clump.bobs) & 1 : 0,
   };
   const green = GREENS[(seed >>> 8) % GREENS.length]!;
-  const key = `hyacinth/${kind}/${look.shape}/${cols}/${look.turn}/${look.step}`;
+  const blooms = bloomStep(seed, bloom);
+  const key = `hyacinth/${kind}/${look.shape}/${cols}/${look.turn}/${look.step}/${blooms}`;
   const waves = swell && /[v^]/.test(swell.crests) ? swell : undefined;
   const art = waves
     ? {
         key: `${key}/${waves.way}${waves.crests}${waves.full ? '!' : ''}`,
-        art: () => rocked(calmArt(key, look), cols, waves),
+        art: () => rocked(calmArt(key, look, blooms), cols, waves),
       }
-    : { key, art: () => clumpArt(look) };
+    : { key, art: () => flowered(clumpArt(look), look.shape, blooms) };
   pen.art(art, 0, 0, [green, FLOWER]);
 
   // How it goes through the water, not along with it.

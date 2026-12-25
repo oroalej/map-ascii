@@ -29,6 +29,7 @@ import { onCall } from '../wade';
 import { exitWeight } from '../walking';
 import { between, LONGEST_ROAD_VEHICLE_M, type Mover } from './actors';
 import { takeLane } from './carriageway';
+import { drawExit } from './drift';
 import { lastVertex, segment } from './lines';
 import { pointerExit } from './pets';
 import { roundCorner } from './recovery';
@@ -385,7 +386,7 @@ export function plannedExit(
     committed = reserved !== undefined && options.includes(reserved);
   const { count, width } = life.directionalLanes(m.line);
   const choose = (from: readonly number[]) => {
-    const exit = from[Math.floor((pick / 0x1_0000_0000) * from.length)]!;
+    const exit = drawExit(life, m, vertex, from, pick / 0x1_0000_0000);
     if (count < 2 || from.length < 2 || intended) return exit;
     const lane = laneIndex(m.chosenLane ?? m.lane, count);
     const crosses = (code: number) => {
@@ -456,7 +457,7 @@ export function prepareTurn(
       const key = m.line * 2 + (m.dir === 1 ? 1 : 0);
       const drawn = () => {
         const share = vehicleExitDraw(life, m, vertex);
-        return leading(life, m, options, (from) => from[Math.floor(share * from.length)]!);
+        return leading(life, m, options, (from) => drawExit(life, m, vertex, from, share));
       };
       m.next = enteredExits?.get(key) ?? (options.length ? drawn() : -1);
       enteredExits?.set(key, m.next);
@@ -593,7 +594,7 @@ export function turn(life: TileLife, m: Mover) {
   }
   const drawn = () => {
     const open = openExits(life, m, vertex, options);
-    return open[Math.floor(vehicleExitDraw(life, m, vertex) * open.length)]!;
+    return drawExit(life, m, vertex, open, vehicleExitDraw(life, m, vertex));
   };
   const code =
     committedExit(

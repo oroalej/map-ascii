@@ -21,7 +21,8 @@ import { swollen } from './storm';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
 import { tiltSeen, view, viewBounds } from './view';
-import { rainIn, leavesLie, lotsNow } from './weather';
+import { eventRun } from './events';
+import { currentRain, rainIn, leavesLie, lotsNow } from './weather';
 import { species } from './year';
 
 /** Wild animals, the rice fields and the river's own water. */
@@ -40,6 +41,8 @@ export class WildState {
   fields: Fields | undefined;
 }
 
+/** When crews are out on the river, minutes past midnight. */
+const WORKS = { from: 6 * 60 + 30, to: 17 * 60 } as const;
 /** How long the river itself says that it turns round, s. */
 const TIDE_SAYS = 3.5;
 
@@ -72,6 +75,7 @@ const wildScene = (
     swell: swollen(atlas),
     moment: day.moment,
     current: watered(atlas)?.current,
+    rivers: watered(atlas)?.rivers,
     heaves: watered(atlas)?.heaves,
     read: atlas.reads.classRead,
     fixtures: shownFixtures(atlas),
@@ -175,6 +179,8 @@ export const flowWater = (atlas: AtlasState) => {
             return () => mud(sharedTime(atlas));
           }
         : undefined,
+      works: day.cityMinutes > WORKS.from && day.cityMinutes < WORKS.to && !currentRain(atlas),
+      cleared: eventRun(atlas).route?.kind === 'fluvial',
     },
     !lifeActive(atlas),
   );

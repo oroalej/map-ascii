@@ -58,6 +58,17 @@ export type Post = {
   /** How far the water that it curls has gone since the post was first in the view, m. */
   went: number;
 };
+/** Where a road or the rails go over a river that is wide enough for posts. */
+export type Bridge = Pick<Post, 'at' | 'east' | 'south' | 'deck' | 'share'> & {
+  /** A number of its own, the same whichever tiles have come. */
+  seed: number;
+  /** A step of one meter along it, east and north, and how far along it the water ends, m. */
+  along: Meters;
+  from: number;
+  to: number;
+  /** How many posts it stands on, all as far from each other as the first and the last from the banks. */
+  posts: number;
+};
 type Share = (at: LngLat) => number;
 
 export type Meters = readonly [east: number, south: number];
@@ -207,8 +218,8 @@ export function waysOf(tile: LifeTile, shore: Shore, share: Share): Way[] {
   return ways;
 }
 
-/** Where the posts of a tile's bridges stand in its rivers. */
-export function postsOf(tile: LifeTile, ways: readonly Way[], shore: Shore): Post[] {
+/** The bridges over a tile's rivers. */
+export function bridgesOf(tile: LifeTile, ways: readonly Way[], shore: Shore): Bridge[] {
   const { kinds, coords, starts } = tile.life;
   // Most streets of a tile are nowhere near its rivers.
   const boxes = ways.map(({ steps }) => {
@@ -247,22 +258,28 @@ export function postsOf(tile: LifeTile, ways: readonly Way[], shore: Shore): Pos
         }
       });
   });
-  return crossings.flatMap(({ at, along, step: { east, south, share }, deck }, bridge) => {
+  return crossings.flatMap(({ at, along, step: { east, south, share }, deck }): Bridge[] => {
     // One that goes along the river rather than over it stands on no posts in it.
     if (Math.abs(along[0] * east - along[1] * south) > 0.8) return [];
     const [from, to] = shore.reach(at, along, WAYS.far) ?? [0, 0];
     const wide = to - from;
     if (wide < POSTS.least) return [];
-    const count = Math.max(1, Math.round(wide / POSTS.apart) - 1);
+    const posts = Math.max(1, Math.round(wide / POSTS.apart) - 1);
+    return [{ at, along, from, to, east, south, deck, share, posts, seed: ownNumber(at) }];
+  });
+}
+const ownNumber = ([lng, lat]: LngLat) => (Math.imul(Math.round(lng * 1e5), 73_856_093) ^ Math.imul(Math.round(lat * 1e5), 19_349_663)) >>> 0; // prettier-ignore
+/** Where the posts of these bridges stand. */
+export const postsOf = (bridges: readonly Bridge[]): Post[] =>
+  bridges.flatMap(({ at, along, from, to, posts, east, south, deck, share }, bridge) => {
     const metric = localMetricProjection([...at]);
-    return Array.from({ length: count }, (_, i): Post => {
-      const off = from + (wide * (i + 1)) / (count + 1);
+    return Array.from({ length: posts }, (_, i): Post => {
+      const off = from + ((to - from) * (i + 1)) / (posts + 1);
       const place = metric.from([along[0] * off, along[1] * off]);
       const seed = bridge * 7 + i;
       return { at: place, east, south, deck, share, seed, went: 5 * (seed % 5) };
     });
   });
-}
 /** Where two pieces cross, if they do. */
 function crossed(a: LngLat, b: LngLat, c: LngLat, d: LngLat): LngLat | undefined {
   const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], d[0] - c[0], d[1] - c[1]];
@@ -286,6 +303,7 @@ type Laid = {
   by: readonly LifeGeometry[];
   river: number;
   ways: Way[];
+  bridges: Bridge[];
   posts: Post[];
 };
 
@@ -293,8 +311,9 @@ type Laid = {
 export class Ways {
   ways: readonly Way[] = [];
   posts: readonly Post[] = [];
+  bridges: readonly Bridge[] = [];
   private laid = new Map<LifeGeometry, Laid>();
-  private todo: Omit<Laid, 'ways' | 'posts'>[] = [];
+  private todo: Omit<Laid, 'ways' | 'bridges' | 'posts'>[] = [];
 
   constructor(private readonly share: Share) {}
 
@@ -326,14 +345,15 @@ export class Ways {
       const { tile, ...from } = this.todo.shift()!;
       const had = this.laid.get(tile.life);
       const ways = waysOf(tile, shore, this.share);
-      const posts = postsOf(tile, ways, shore);
+      const bridges = bridgesOf(tile, ways, shore);
+      const posts = postsOf(bridges);
       // A post that was there already keeps its curls.
       const known = new Map(had?.posts.map((post) => [post.at.join(), post.went]));
       for (const post of posts) post.went = known.get(post.at.join()) ?? post.went;
       this.laid.delete(tile.life);
       const others = [...this.laid.values()].flatMap((other) => other.ways);
       for (const way of ways) joined(way, had?.ways ?? [], others);
-      this.laid.set(tile.life, { tile, ...from, ways, posts });
+      this.laid.set(tile.life, { tile, ...from, ways, bridges, posts });
     } while (this.todo.length && performance.now() < until);
     this.gather();
     return this.done;
@@ -343,6 +363,7 @@ export class Ways {
     const all = [...this.laid.values()];
     this.ways = all.flatMap(({ ways }) => ways);
     this.posts = all.flatMap(({ posts }) => posts);
+    this.bridges = all.flatMap(({ bridges }) => bridges);
   }
 }
 /** Has the streaks of a way go on over a tile's edge: as they were there, or from the way it joins. */

@@ -7,7 +7,7 @@
 import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
 import { flatAreasOf } from '../life/areas';
 import { LifeLine, type LifeGeometry } from '../life/geometry';
-import { isBed, isFlooded } from '../life/river-level';
+import { isBed, isFlooded, bankKind } from '../life/river-level';
 import type { LifeTile } from '../life/simulate';
 import { EXTENT, lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import type { LngLat } from './scene';
@@ -213,6 +213,14 @@ export class Shore {
   /** Whether a place beside the river is under water, for it is high. */
   floods(at: LngLat): boolean {
     return this.river > 0 && this.banks(at, isFlooded);
+  }
+  /** What the bank by a place is made of, by the tile that the place is in alone. */
+  bankAt([lng, lat]: LngLat): number | undefined {
+    for (const { tile, life } of this.tiles) {
+      const { x, y } = lngLatToTile(tile, lng, lat);
+      if (x >= 0 && x < EXTENT && y >= 0 && y < EXTENT) return bankKind(life.banks, x, y);
+    }
+    return undefined;
   }
   /** What a tile's banks do may reach into the next one. */
   private banks([lng, lat]: LngLat, are: typeof isBed): boolean {

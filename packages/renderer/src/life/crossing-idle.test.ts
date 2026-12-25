@@ -152,6 +152,18 @@ describe('crossing idle eligibility', () => {
     expect(m.lying).toBe(false);
   });
 
+  it('lets a dog turn round on the stripes where somebody stands in its way for good', () => {
+    const { world, life } = setup();
+    const m = mover('dog');
+    // Beside each other: it touches them already, so no turn of its body is free of them.
+    const other = mover('person', 2000 + 0.6 * pm);
+    other.speed = 0;
+    other.pause = Infinity;
+    life.movers.push(m, other);
+    for (let i = 0; i < 80; i++) world.step(0.1, undefined, 18);
+    expect(m.x).toBeLessThan(2000 - 2 * pm);
+  });
+
   it('includes a neighboring tile carriageway and removes the constraint on eviction', () => {
     const b = new LifeBuilder();
     b.line(

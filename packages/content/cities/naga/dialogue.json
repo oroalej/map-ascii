@@ -31014,6 +31014,209 @@
       "speakers": [0]
     },
     {
+      "id": "crowd-got-off",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Hay salamat, yaon na sa Naga!",
+          "en": "Thank goodness, we're in Naga!",
+          "fil": "Hay salamat, nasa Naga na!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Salamat ta nakaabot na!",
+            "en": "Glad we've arrived!",
+            "fil": "Salamat at nakarating na!"
+          },
+          {
+            "bcl": "Halat, an bag ko!",
+            "en": "Wait, my bag!",
+            "fil": "Sandali, ang bag ko!"
+          },
+          {
+            "bcl": "Hain an mga tricycle?",
+            "en": "Where are the tricycles?",
+            "fil": "Nasaan ang mga tricycle?"
+          },
+          {
+            "bcl": "Digdi kita maluwas!",
+            "en": "We go out this way!",
+            "fil": "Dito tayo lalabas!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "ABÓT: to arrive; HALÁT: wait; HARÓNG: a house. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: yaon (to be there), sana (just) and the topic marker an."
+        }
+      ],
+      "conditions": {
+        "works": "got-off"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "crowd-after-mass",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Sain kita makakan?",
+          "en": "Where shall we eat?",
+          "fil": "Saan tayo kakain?"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Madya na, gutom na ako!",
+            "en": "Come on, I'm hungry!",
+            "fil": "Halika na, gutom na ako!"
+          },
+          {
+            "bcl": "Yaon na kita gabos?",
+            "en": "Are we all here?",
+            "fil": "Nandito na ba tayong lahat?"
+          },
+          {
+            "bcl": "Sa plaza nguna kita!",
+            "en": "Let's go to the plaza first!",
+            "fil": "Sa plaza muna tayo!"
+          },
+          {
+            "bcl": "Kadakul nin tawo ngunyan!",
+            "en": "So many people today!",
+            "fil": "Ang daming tao ngayon!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "KAKÁN: to eat; GÚTOM: hunger; GABÓS: all. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: kita (we, all of us), sain (where) and the future prefix ma-."
+        }
+      ],
+      "conditions": {
+        "works": "after-mass"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "crowd-under-cover",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Digdi nguna kita!",
+          "en": "Let's stay here for now!",
+          "fil": "Dito muna tayo!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Makusog pa an uran!",
+            "en": "It's still raining hard!",
+            "fil": "Malakas pa ang ulan!"
+          },
+          {
+            "bcl": "Halat nguna, dikit na sana!",
+            "en": "Wait, it's nearly over!",
+            "fil": "Sandali lang, malapit nang tumila!"
+          },
+          {
+            "bcl": "Lindong nguna, basa na ako!",
+            "en": "Take cover, I'm soaked already!",
+            "fil": "Silong muna, basa na ako!"
+          },
+          {
+            "bcl": "May lugar pa digdi!",
+            "en": "There's still room here!",
+            "fil": "May lugar pa rito!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "URÁN: rain; KUSÓG: strength; LINDÓNG: shade, shelter. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: digdi (here), pa (still) and nguna (for now)."
+        }
+      ],
+      "conditions": {
+        "works": "under-cover"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "crowd-next-ride",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Ako na an sunod!",
+          "en": "I'm next!",
+          "fil": "Ako na ang susunod!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Siisay an sunod?",
+            "en": "Who's next?",
+            "fil": "Sino ang susunod?"
+          },
+          {
+            "bcl": "Haloy pa daw an tricycle?",
+            "en": "Will the tricycle take long?",
+            "fil": "Matagal pa kaya ang tricycle?"
+          },
+          {
+            "bcl": "Malunad tabi, boss!",
+            "en": "A ride, please, boss!",
+            "fil": "Sasakay po, boss!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "SUNÓD: next, to follow; HÁLOY: a long time; LÚNAD: to ride. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: ako (I), siisay (who), daw (I wonder) and tabi (please)."
+        }
+      ],
+      "conditions": {
+        "works": "next-ride"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
       "id": "accident-bumped",
       "kind": "cheer",
       "lines": [

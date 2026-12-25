@@ -9525,6 +9525,110 @@
       ]
     },
     {
+      "moods": ["paddling"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Hilinga sinda sa salog!",
+          "en": "Look at them on the river!",
+          "fil": "Tingnan mo sila sa ilog!"
+        },
+        {
+          "bcl": "Kadakul ninda!",
+          "en": "There are so many of them!",
+          "fil": "Ang dami nila!"
+        },
+        {
+          "bcl": "Kagayon ninda hilingon!",
+          "en": "They're lovely to watch!",
+          "fil": "Ang ganda nilang panoorin!"
+        },
+        {
+          "bcl": "Saro-saro sana, luway-luway!",
+          "en": "One by one, nice and slow!",
+          "fil": "Isa-isa lang, dahan-dahan!"
+        }
+      ]
+    },
+    {
+      "moods": ["crossing"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Hilinga, mga damulag sa salog!",
+          "en": "Look, carabaos in the river!",
+          "fil": "Tingnan mo, mga kalabaw sa ilog!"
+        },
+        {
+          "bcl": "Kadakula kan damulag!",
+          "en": "Such a big carabao!",
+          "fil": "Ang laki ng kalabaw!"
+        },
+        {
+          "bcl": "Luway-luway, damulag!",
+          "en": "Slowly, carabao!",
+          "fil": "Dahan-dahan, kalabaw!"
+        },
+        {
+          "bcl": "Kakusog kan damulag!",
+          "en": "How strong the carabao is!",
+          "fil": "Ang lakas ng kalabaw!"
+        }
+      ]
+    },
+    {
+      "moods": ["clogged"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Garo tinampo na an salog!",
+          "en": "The river looks like a road now!",
+          "fil": "Parang kalsada na ang ilog!"
+        },
+        {
+          "bcl": "Kadakul na dahon sa salog!",
+          "en": "So many leaves on the river!",
+          "fil": "Ang daming dahon sa ilog!"
+        },
+        {
+          "bcl": "Hay salamat, may naglilinig na!",
+          "en": "At last, someone's cleaning it!",
+          "fil": "Hay salamat, may naglilinis na!"
+        },
+        {
+          "bcl": "Hilinga, an baroto pano na!",
+          "en": "Look, the boat is full!",
+          "fil": "Tingnan mo, puno na ang bangka!"
+        }
+      ]
+    },
+    {
+      "moods": ["purple"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakul na burak sa salog!",
+          "en": "So many flowers on the river!",
+          "fil": "Ang daming bulaklak sa ilog!"
+        },
+        {
+          "bcl": "Garo hardin an salog!",
+          "en": "The river is like a garden!",
+          "fil": "Parang hardin ang ilog!"
+        },
+        {
+          "bcl": "Kagayon kan salog ngunyan!",
+          "en": "How lovely the river is now!",
+          "fil": "Ang ganda ng ilog ngayon!"
+        },
+        {
+          "bcl": "Hilinga, gabos may burak!",
+          "en": "Look, all of it is in flower!",
+          "fil": "Tingnan mo, lahat may bulaklak!"
+        }
+      ]
+    },
+    {
       "moods": ["refuel"],
       "subjects": ["person"],
       "lines": [

@@ -31,6 +31,8 @@ export function streetTile(
   tile: TileId = home,
   buffer = 20,
   houses: readonly House[] = [],
+  /** Whatever else there is, from m to where it goes. */
+  more?: (b: LifeBuilder, place: (p: P) => { x: number; y: number }) => void,
 ): LifeTile {
   const b = new LifeBuilder(),
     scale = 2 ** (tile.z - home.z);
@@ -68,6 +70,7 @@ export function streetTile(
     b.area('blocked', [ring], false);
     b.obstacle(ring, true);
   }
+  more?.(b, project);
   // Traffic can turn off at every corner, as in the tiles of a city.
   b.splitRoadJunctions(homePm * scale, 0);
   return { key: `${tile.z}/${tile.x}/${tile.y}`, tile, life: b.finish() };
@@ -94,9 +97,10 @@ export function serviceTown(
   houses?: readonly House[],
   /** What people there may say. */
   speech?: MomentOptions,
+  more?: Parameters<typeof streetTile>[4],
 ) {
   const world = new LifeWorld(undefined, undefined, speech, true);
-  world.sync(tiles.map((tile) => streetTile(streets, tile, undefined, houses)));
+  world.sync(tiles.map((tile) => streetTile(streets, tile, undefined, houses, more)));
   const lives = () => [...worldTiles(world).values()];
   const empty = () => {
     for (const life of lives())

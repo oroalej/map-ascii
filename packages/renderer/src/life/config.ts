@@ -398,6 +398,8 @@ export const FILTER = {
   quick: 0.4,
   /** Whoever turns across somebody beside it has to be this far ahead before that one goes, m. */
   gone: 3,
+  /** Nor does it wait for one that has had its turn this long and stands there still, s. */
+  stuck: 3,
 } as const;
 /**
  * Out of view, a vehicle leaves once fixed obstacles have stopped it this many seconds in a row,
@@ -567,6 +569,11 @@ export const PEDESTRIAN = {
   curbReach: 2,
   holdMax: 20,
   holdMatch: 2,
+  /**
+   * At a junction a driver waits for everybody who walks up to the stripes; downtown somebody always
+   * does. After so many s at the line, longer than a red light, it goes once the stripes are free.
+   */
+  patience: 40,
 } as const;
 /** Active seconds and ordered metre offsets for checked recovery. */
 export const RECOVERY = {
