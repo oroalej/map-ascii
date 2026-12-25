@@ -16,8 +16,9 @@ for (const [seed, remoteEvent] of [
     const b = new LifeBuilder();
     b.line(
       [
-        { x: 0, y: 2048 },
-        { x: 4095, y: 2048 },
+        // It runs on in the next tiles.
+        { x: -1, y: 2048 },
+        { x: 4096, y: 2048 },
       ],
       LifeLine.roadMajor,
       6,

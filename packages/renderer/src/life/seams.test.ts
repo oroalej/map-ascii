@@ -730,6 +730,159 @@ describe('runtime geographic seam handover', () => {
     }
   });
 
+  it('keeps whoever drives round a corner that only just reaches over the border', () => {
+    const bend = (over: number, tile: typeof left) => {
+      const b = new LifeBuilder(),
+        x = tile === left ? 0 : -4096;
+      b.line(
+        [
+          { x: x + 3000, y: 1000 },
+          { x: x + 4096, y: 2000 },
+          { x: x + 4096 + over, y: 2000 + over },
+          { x: x + 4096, y: 2000 + 2 * over },
+          { x: x + 3000, y: 3000 },
+        ],
+        LifeLine.roadMajor,
+        8,
+        77,
+      );
+      return { key: `${tile.x}`, tile, life: b.finish() };
+    };
+    const at = (over: number) => {
+      const { world, lives } = fixture([bend(over, left), bend(over, right)]);
+      const source = lives[0]!,
+        m = continuityMover(source, 0),
+        length = Math.hypot(1096, 1000),
+        d = length - 12 * source.perMeter;
+      Object.assign(m, { d, x: 3000 + (1096 * d) / length, y: 1000 + (1000 * d) / length });
+      Object.assign(m, { hx: 1096 / length, hy: 1000 / length, line: 0, from: 0 });
+      source.movers.push(m);
+      return { world, source, m };
+    };
+    const { world, source, m } = at(3);
+    expect(seamAhead(source, m, [], 20 * source.perMeter)).toBeUndefined();
+    let out = 0;
+    for (let i = 0; i < 400 && m.y < 2300; i++) {
+      world.step(0.1);
+      expect(source.movers).toContain(m);
+      out = Math.max(out, m.x - 4096);
+    }
+    expect(out).toBeGreaterThan(0);
+    expect(m.dir).toBe(1);
+    expect(m.y).toBeGreaterThan(2300);
+    const wide = at(40);
+    expect(seamAhead(wide.source, wide.m, [], 20 * source.perMeter)).toBeDefined();
+  });
+
+  it('hands over whoever dips into a finer tile, however briefly', () => {
+    const b = new LifeBuilder(),
+      over = 0.9 / metersPerUnit(parent);
+    // The finer tile lies above, to the right.
+    b.line(
+      [
+        { x: 2600, y: 2448 },
+        { x: 3000, y: 2048 - over },
+        { x: 3400, y: 2448 },
+      ],
+      LifeLine.roadMajor,
+      8,
+      77,
+    );
+    const { lives } = fixture([{ key: 'parent', tile: parent, life: b.finish() }]);
+    const life = lives[0]!,
+      m = continuityMover(life, 0),
+      d = 380 * Math.SQRT2;
+    Object.assign(m, {
+      d,
+      x: 2980,
+      y: 2068,
+      hx: Math.SQRT1_2,
+      hy: -Math.SQRT1_2,
+      line: 0,
+      from: 0,
+    });
+    life.movers.push(m);
+    const reach = 40 * life.perMeter;
+    expect(seamAhead(life, m, [], reach)).toBeUndefined();
+    expect(seamAhead(life, m, [right], reach)).toBeDefined();
+  });
+
+  it('forgets which exits it gave up on, as they have other numbers in the next tile', () => {
+    const { lives } = fixture([continuityTile(left), continuityTile(right)]);
+    const [source, target] = lives as [TileLife, TileLife],
+      m = continuityMover(source, 4095);
+    m.shunned = new Map([[2, 1000]]);
+    source.movers.push(m);
+    expect(target.adoptFrom(m, source)).toBe(true);
+    expect(m.shunned).toBeUndefined();
+  });
+
+  it('has whoever queues in the next tile make room for one that has to back up', () => {
+    const { world, lives } = fixture([continuityTile(left), continuityTile(right)]);
+    const [behind, front] = lives as [TileLife, TileLife],
+      pm = front.perMeter;
+    const first = continuityMover(front, 3 * pm),
+      queued = continuityMover(behind, 4096 + (3 - VEHICLES.car.length - 1) * pm);
+    Object.assign(first, { v: 0, speed: 3 * pm, roadBackoff: 3 });
+    Object.assign(queued, { v: 0, speed: 3 * pm });
+    front.movers.push(first);
+    behind.movers.push(queued);
+    let least = first.x;
+    for (let i = 0; i < 60; i++) {
+      // It is asked for as long as someone needs the road.
+      if (first.x > 0.5 * pm) first.roadBackoff ??= 3;
+      world.step(0.1);
+      least = Math.min(least, first.x);
+    }
+    expect(queued.x).toBeLessThan(4096 - 3 * pm);
+    expect(least).toBeLessThan(1.5 * pm);
+  });
+
+  it('has whoever got caught beside one that crosses back up, as it waits for that one itself', () => {
+    const { lives, world } = fixture([continuityTile(left), continuityTile(right)]);
+    const [source] = lives as [TileLife, TileLife],
+      pm = source.perMeter,
+      { length, width } = VEHICLES.car;
+    const m = continuityMover(source, 4096 - (length / 2 + 0.3) * pm),
+      beside = continuityMover(source, m.x - 1.5 * pm);
+    Object.assign(m, { v: 0, speed: 3 * pm });
+    Object.assign(beside, { v: 0, speed: 3 * pm, roadShift: width - 0.1 });
+    source.movers.push(m, beside);
+    const asked: Mover[] = [];
+    vi.spyOn(source, 'askBack').mockImplementation((one) => void asked.push(one));
+    for (let i = 0; i < 25 && source.movers.includes(m); i++) world.step(0.1);
+    expect(new Set(asked)).toEqual(new Set([beside]));
+  });
+
+  it('has whoever waits for a junction let the one out that comes from there into the next tile', () => {
+    const { world, lives } = fixture([continuityTile(left), continuityTile(right)]);
+    const [source, target] = lives as [TileLife, TileLife],
+      pm = source.perMeter,
+      { length } = VEHICLES.car;
+    const m = continuityMover(source, 4096 - (length / 2 + 0.5) * pm),
+      waits = continuityMover(target, (length / 2 + 0.5) * pm);
+    Object.assign(m, { v: 0, speed: 3 * pm });
+    // It comes the other way, and has pulled out.
+    const d = target.lineLength(0) - waits.d;
+    Object.assign(waits, { v: 0, speed: 0, dir: -1, from: 1, d, hx: -1, roadShift: -4 });
+    source.movers.push(m);
+    target.movers.push(waits);
+    const { junctions } = world as unknown as { junctions: JunctionTable };
+    vi.spyOn(junctions, 'waitsFor').mockImplementation((a, b) => a === waits && b === m);
+    const asked: Mover[] = [];
+    for (const life of [source, target])
+      vi.spyOn(life, 'askBack').mockImplementation((one) => void asked.push(one));
+    for (let i = 0; i < 10; i++) world.step(0.1);
+    expect(asked).toEqual([]);
+    for (let i = 0; i < 10; i++) world.step(0.1);
+    expect(new Set(asked)).toEqual(new Set([waits]));
+    // It finds no room to do so.
+    target.cornered.set(waits, target.time);
+    asked.length = 0;
+    for (let i = 0; i < 5; i++) world.step(0.1);
+    expect(new Set(asked)).toEqual(new Set([m]));
+  });
+
   it('uses the finest half-open owner at a mixed-zoom boundary', () => {
     const { world, lives } = fixture([continuityTile(parent), continuityTile(right)]);
     const source = lives[0]!,

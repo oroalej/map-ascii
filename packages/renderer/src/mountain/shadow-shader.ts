@@ -6,6 +6,7 @@
  */
 import { skyNoiseGlsl } from '../life/sky';
 import { drawingGlsl, letters } from '../shaders/drawings';
+import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 import { SHADOW } from './horizon';
 
@@ -24,7 +25,6 @@ export const SHADE_INK = {
 
 const vec3 = (color: readonly number[]) =>
   `vec3(${color.map((part) => part.toFixed(3)).join(', ')})`;
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 /** Needs `u_span`; how far the land is over the sun at a place, degrees. */
 export const overGlsl = /* glsl */ `

@@ -1,4 +1,5 @@
 import { seasonContains } from '@atlas/shared';
+import { clamp } from '../math';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import {
   EMPTY_FOLKLORE,
@@ -72,7 +73,6 @@ type Ghost = {
 type Selection = { candidate: Candidate; born: number; cycle: number; landing: RoofAnchor };
 // Mix sequential dates before sampling: raw FNV ratios cluster across neighboring days.
 const unitHash = (value: string) => random(hashString(value) ^ FOLKLORE.seed)();
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 export function folkloreNight(
   config: RuntimeFolklore,

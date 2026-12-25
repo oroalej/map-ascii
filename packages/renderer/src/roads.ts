@@ -5,6 +5,7 @@
  * (surfaces.ts), after the first frame, so it is outside the startup download.
  */
 import type { CameraState } from '@atlas/shared';
+import { clamp } from './math';
 import type { TileId } from './tiles';
 import type { ProgramInfo } from './program-info';
 import { classId, groundClasses, markerClasses, MAX_CLASSES, type RenderClass } from './classes';
@@ -84,11 +85,9 @@ export function roadCellBits(bits: Int32Array): Int32Array {
   return out;
 }
 
-const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-
 /** 0–1: how strongly the layer draws at a camera zoom. */
 export const roadStrength = (zoom: number) =>
-  clamp01((zoom - ROADS.zoom[0]) / (ROADS.zoom[1] - ROADS.zoom[0]));
+  clamp((zoom - ROADS.zoom[0]) / (ROADS.zoom[1] - ROADS.zoom[0]));
 
 /** The glyph pass's fills (shaders/glyph.ts `fillOf`) in one array: pigment, then share. */
 export function groundFills(fillColors: ArrayLike<number>, fills: ArrayLike<number>): Float32Array {

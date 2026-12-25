@@ -6,6 +6,7 @@
  * and nobody new stays after it.
  */
 import type { EmojiMood, PeddlerServing } from '@atlas/shared';
+import { dist } from '../math';
 import { hotAt, MAX_TILE_AGENTS } from './config';
 import { FreeGround } from './free-ground';
 import type { Point } from './occupancy';
@@ -145,7 +146,6 @@ export type BuyersWorld = FootWorld & {
   shrug(owner: PeddlerOwner): void;
 };
 
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const lengthOf = (path: readonly Point[]) =>
   path.reduce((sum, p, i) => sum + (i ? dist(path[i - 1]!, p) : 0), 0);
 const paceOf = ({ config }: PeddlerOwner) => BUYERS.pace[config.buyers?.pace ?? 'hurry'];

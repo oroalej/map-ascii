@@ -5,6 +5,7 @@
  * a second (WCAG 2.3.1). Pure, so it can be unit-tested.
  */
 import { sample } from '../life/random';
+import { lerp, mod } from '../math';
 
 export const SLIDES = {
   /** How long each lasts, and how much of that it takes to fade into the next, s. */
@@ -32,9 +33,9 @@ export const PROGRAM: readonly Slide[] = [
 ];
 
 const mix = (a: Rgb, b: Rgb, by: number): Rgb => [
-  a[0] + (b[0] - a[0]) * by,
-  a[1] + (b[1] - a[1]) * by,
-  a[2] + (b[2] - a[2]) * by,
+  lerp(a[0], b[0], by),
+  lerp(a[1], b[1], by),
+  lerp(a[2], b[2], by),
 ];
 const wave = (at: number) => 0.5 - 0.5 * Math.cos(2 * Math.PI * at);
 
@@ -67,7 +68,7 @@ const slideOf = (seed: number, nth: number): Slide => {
   const [first, step] = [sample(seed, 0, 1401), sample(seed, 1, 1401)];
   const all = PROGRAM.length;
   // Any odd step goes through all eight of them.
-  return PROGRAM[(((Math.floor(first * all) + nth * (1 + 2 * Math.floor(step * 4))) % all) + all) % all]!; // prettier-ignore
+  return PROGRAM[mod(Math.floor(first * all) + nth * (1 + 2 * Math.floor(step * 4)), all)]!;
 };
 
 /** The slide on which nothing moves just now, if it is one. */

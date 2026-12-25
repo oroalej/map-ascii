@@ -350,6 +350,17 @@ describe('laneOffset', () => {
   });
 });
 
+/** A road that runs on in the next tiles, so that long vehicles don't come to its end either. */
+const through = geometry([
+  [
+    LifeLine.roadMajor,
+    [
+      [-1, 2048],
+      [4096, 2048],
+    ],
+  ],
+]);
+
 describe('TileLife', () => {
   const road = geometry([
     [
@@ -380,7 +391,7 @@ describe('TileLife', () => {
 
   it('spawns vehicles by the length of road', () => {
     // About 600 m of major road, one vehicle per 30 m.
-    const { movers } = new TileLife(tile, road, 7);
+    const { movers } = new TileLife(tile, through, 7);
     expect(movers.length).toBeGreaterThanOrEqual(17);
     expect(movers.length).toBeLessThanOrEqual(23);
     expect(movers.every((m) => m.kind === 'vehicle')).toBe(true);
@@ -847,7 +858,7 @@ describe('LifeWorld', () => {
 
   it('gives visible vehicles their kind, paint, and a point to their right', () => {
     const world = new LifeWorld({ road_major: { jeepney: 1 } });
-    world.sync([{ key: 'j', tile, life: road }]);
+    world.sync([{ key: 'j', tile, life: through }]);
     const vehicles = world.visible(16, 1, center).filter((a) => a.kind === 'vehicle');
     expect(vehicles.length).toBeGreaterThan(0);
     for (const v of vehicles) {
@@ -858,7 +869,7 @@ describe('LifeWorld', () => {
       expect(v.side![1]).not.toBeCloseTo(v.lat, 7);
     }
     world.setTraffic({ road_major: { bus: 1 } });
-    world.sync([{ key: 'j', tile, life: road }]);
+    world.sync([{ key: 'j', tile, life: through }]);
     const buses = world.visible(16, 1, center).filter((a) => a.kind === 'vehicle');
     expect(buses.every((v) => v.vehicle === 'bus')).toBe(true);
   });

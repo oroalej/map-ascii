@@ -12,6 +12,7 @@ import { hashString } from '../random';
 import { WorldRoadCache } from '../terrain';
 import { type GroundAgent, type Mover, onDuty } from '../tile/actors';
 import { settleGroundSteps } from '../tile/ground';
+import { streetAt } from '../tile/lines';
 import { TileLife } from '../tile/tile-life';
 import { boatTransfer } from './boats';
 import { releaseEmergency, retainCrossingClaims } from './emergencies';
@@ -274,6 +275,7 @@ export function sync(
       world.railTopology = undefined;
       world.covers = new Map();
       const live = [...world.tiles.values()];
+      for (const life of live) life.deadEnds.connect((code) => streetBeyond(world, life, code));
       world.mixedZoom = live.some((life) => life.tile.z !== live[0]!.tile.z);
       for (const life of live) {
         const finer = live.filter(
@@ -571,6 +573,9 @@ export function* prepareActivation(
     const sandbox = new LifeWorld();
     for (const [key, life] of next) sandbox.tiles.set(key, life);
     sandbox.groundTerrain = terrain;
+    sandbox.metricTerrain = world.metricTerrain;
+    // The lanes planned here are the ones they will have: nobody plans them twice.
+    sandbox.laneReaders = world.laneReaders;
     sandbox.seasonalConfig = world.seasonalConfig;
     sandbox.seasonalTerrainKey = terrain.seasonalKey;
     sandbox.lastLevels = world.lastLevels;
@@ -607,4 +612,21 @@ export function* prepareActivation(
   yield* terrain.roadAccess.roads.toFlatSteps();
   yield* terrain.roadAccess.forbidden.toFlatSteps();
   yield* terrain.trees.toFlatSteps();
+}
+
+/** Where a street that leaves its tile goes on in the next. */
+export function streetBeyond(world: LifeWorld, source: TileLife, code: number) {
+  const { starts, coords, lineIds } = source.geo,
+    line = code >> 1,
+    end = code & 1 ? starts[line]! : starts[line + 1]! - 1;
+  const [hx, hy] = source.endHeading(code ^ 1, end);
+  for (const life of world.tiles.values()) {
+    if (life === source || life.tile.z !== source.tile.z) continue;
+    const f = frameBetween(source.tile, life.tile),
+      at = { x: f.x + coords[end * 2]! * f.scale, y: f.y + coords[end * 2 + 1]! * f.scale };
+    if (!inTile(at)) continue;
+    const on = streetAt(life, at.x, at.y, -hx, -hy, lineIds?.[line]);
+    return on === undefined ? undefined : { life, code: on };
+  }
+  return undefined;
 }

@@ -1,5 +1,5 @@
 /** Who asks to cross a junction, and who may. */
-import { DRIVE, FILTER, FOLLOW, JUNCTION, kinematicsOf } from '../config';
+import { DRIVE, FILTER, FOLLOW, JUNCTION, kinematicsOf, WAY_ROUND } from '../config';
 import { EMERGENCY, isUrgent } from '../emergency';
 import type { Flood } from '../flood';
 import type { JunctionTraffic } from '../junction-traffic';
@@ -9,7 +9,8 @@ import { EMPTY_PEDESTRIANS, type PedestrianView } from '../pedestrians';
 import { stripesFrom } from '../unlit-junctions';
 import { VEHICLES } from '../vehicles';
 import type { Mover } from './actors';
-import { prepareTurn, replan } from './exits';
+import { prepareChain } from './exit-chains';
+import { forgetWay, hasExit, prepareTurn, replan } from './exits';
 import { progressOf } from './filtering';
 import { lastVertex } from './lines';
 import type { TileLife } from './tile-life';
@@ -20,6 +21,7 @@ const compareJunctionRequests = (a: JunctionRequest, b: JunctionRequest) =>
 
 /** `TileLife.prepareTraffic`. */
 export function prepareTraffic(life: TileLife, active: (m: Mover) => boolean, flood?: Flood) {
+  life.roundsLeft = WAY_ROUND.tries;
   const { movers, perMeter: pm } = life;
   life.comesUnder(flood);
   if (life.speeds.length < movers.length) {
@@ -53,6 +55,7 @@ export function prepareTraffic(life: TileLife, active: (m: Mover) => boolean, fl
     if (comesThrough(m)) life.urgentCount++;
     if (life.wading || (life.detours && m.kind === 'vehicle')) replan(life, m);
     prepareTurn(life, m, i);
+    prepareChain(life, m);
     if (life.junctionIndex.hasLinked) life.prepareSignalRoute(m);
     life.progress[i] = (m.dir * life.along[m.from]! + m.d) / pm;
     life.offsets[i] = life.offsetOf(m);
@@ -151,6 +154,10 @@ export function requestJunctions(
       Math.max(60 * pm, (m.v ?? m.speed) ** 2 / (2 * kinematicsOf(m.vehicle).brake * pm) + 20 * pm),
       life.junctionNext,
     );
+    // Whoever doesn't know yet which way it goes there takes no turn: it would take that of
+    // somebody who turns round.
+    for (let i = movements.length - 1; i >= 0; i--)
+      if (undecided(life, m, movements[i]!)) movements.splice(i, 1);
     life.signals.unlit?.nose(life, m, movements);
     if (m.maneuver?.corridor !== undefined) toTheFront(life, m, movements);
     const requests = life.junctionRequests;
@@ -294,6 +301,7 @@ export function junctionAllowed(
   availableRoom?: number,
 ): boolean {
   const m = life.junctionMover;
+  life.junctionShut = false;
   life.junctionCrossings.holdAhead(movement, junctionControlled(life, movement));
   life.junctionRoom = availableRoom ?? life.junctionTraffic.room(m, movement, life);
   // Without lights they take turns, however long that takes them to dare.
@@ -311,15 +319,20 @@ export function junctionAllowed(
     return false;
   if (cutsAcross(life, m, movement)) return false;
   if (life.urgentCount && life.makeWay.waits(m, movement, life.junctionTable)) return false;
-  return (
-    life.junctionRoom >= VEHICLES[m.vehicle!].length + JUNCTION.gap &&
+  if (
+    life.junctionRoom < VEHICLES[m.vehicle!].length + JUNCTION.gap ||
+    life.narrows?.entryBlocked(m, movement.exit, movement.junction.radius)
+  ) {
+    life.junctionShut = true;
+    return false;
+  }
+  const allowed =
     !life.railCrossings.entryBlocked(
       m,
       movement.exit,
       movement.junction.radius,
       Math.max(0, movement.ahead),
     ) &&
-    !life.narrows?.entryBlocked(m, movement.exit, movement.junction.radius) &&
     (life.signals.allows(
       m,
       movement.entry?.x ?? movement.junction.x,
@@ -334,10 +347,14 @@ export function junctionAllowed(
           [...life.junctionTable.holds(m)].some(
             (r) => r.movement.key === movement.key && r.authorizedOutside && r.since !== undefined,
           )))) &&
-    life.junctionClear(movement, life.junctionPedestrians) &&
-    // Last, as whoever could go but for this gets its turn from the ones out there.
-    !life.oncoming.entryBlocked(m, movement)
-  );
+    life.junctionClear(movement, life.junctionPedestrians);
+  if (!allowed) return false;
+  // Last, as whoever could go but for this gets its turn from the ones out there.
+  life.junctionShut = life.oncoming.entryBlocked(m, movement, heldBefore(life, m, movement));
+  if (life.junctionShut) return false;
+  // Whoever lets somebody out of its own street first leaves the junction to that one.
+  const { ahead, junction } = movement;
+  return !life.oncoming.holdsBefore(m, (ahead + junction.radius) / life.perMeter);
 }
 
 /**
@@ -388,6 +405,30 @@ function cutsAcross(life: TileLife, m: Mover, movement: Movement): boolean {
   return false;
 }
 
+/** Whether a movement leads back where it came from only as nobody has chosen its way out yet. */
+function undecided(life: TileLife, m: Mover, { exit, entry, line, dir }: Movement): boolean {
+  if (exit !== entry) return false;
+  const route = m.junctionRoute?.exits,
+    at = route?.indexOf(line * 2 + (dir === 1 ? 0 : 1)) ?? -1;
+  // Within linked junctions the way that it has chosen may lead on over a piece that is no exit.
+  if (
+    at >= 0
+      ? at + 1 < route!.length
+      : line === m.line && (m.routing?.plan ?? m.next ?? route?.[0]) !== undefined
+  )
+    return false;
+  const end = dir === 1 ? lastVertex(life, line) : life.first(line);
+  return hasExit(life, { kind: 'vehicle', line, dir }, end);
+}
+
+/** Whether a vehicle stands at an earlier junction, as it can't stop between that one and this. */
+function heldBefore(life: TileLife, m: Mover, { line, dir }: Movement): boolean {
+  return (
+    !!m.junctionRoute?.exits.includes(line * 2 + (dir === 1 ? 0 : 1)) &&
+    life.junctionRequests.some(({ atLine, inside }) => atLine && !inside)
+  );
+}
+
 function submitJunction(life: TileLife, movement: Movement, inside: boolean): void {
   const m = life.junctionMover;
   const ready = (inside || !life.junctionFar) && junctionAllowed(life, movement);
@@ -408,6 +449,14 @@ function submitJunction(life: TileLife, movement: Movement, inside: boolean): vo
   };
   life.junctionRequests.push(request);
   life.junctionTable.request(request);
+  if (
+    life.junctionShut &&
+    !inside &&
+    Math.abs(m.v ?? m.speed) < JUNCTION.standing * life.perMeter &&
+    (request.atLine || heldBefore(life, m, movement)) &&
+    life.secondThoughts.shut(m, movement)
+  )
+    forgetWay(life, m);
 }
 
 export function junctionControlled(life: TileLife, movement: Movement): boolean {

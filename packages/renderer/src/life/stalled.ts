@@ -7,6 +7,7 @@
  * of a parked car. Without a storm and water nothing here runs, and nobody's day is any different.
  * Places are in meters of the tile.
  */
+import { between, dist } from '../math';
 import { EXTENT, lngLatToTile } from '../raster/tile-space';
 import type { Point } from './occupancy';
 import type { Call, Outings, OutingState, OutingStop } from './outings';
@@ -190,9 +191,6 @@ type Stall = {
   hands: Hand[];
 };
 
-const between = ([from, to]: readonly [number, number], share: number) =>
-  from + (to - from) * share;
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 /** A place so many m ahead of the middle of something and to its right. */
 const beside = ({ x, y, hx, hy }: Pose, along: number, across: number): Point => ({
   x: x + hx * along - hy * across,

@@ -10,10 +10,12 @@ import {
   FOLLOW,
   inHours,
   kinematicsOf,
+  LANE,
   LIFE_ZOOM,
   MAX_STEP_S,
   MAX_TILE_AGENTS,
   POINTER,
+  SQUEEZE,
   TRAIN,
 } from '../config';
 import type { ContinuityRejection } from '../diagnostics';
@@ -68,6 +70,19 @@ import { clearSeamRecovery, pruneRetired, seamRejectionKey } from './tiles';
 import { dropVehicle, narrowWorld } from './works';
 
 /** `LifeWorld.step`. */
+/** Whether a vehicle has to stop for a junction that it comes to within `distance`. */
+function waitsBefore({ junctions }: LifeWorld, m: Mover, distance: number): boolean {
+  for (const { inside, movement } of junctions.holds(m))
+    if (
+      !inside &&
+      movement.ahead >= 0 &&
+      movement.ahead < distance &&
+      !junctions.canEnter(m, movement.key)
+    )
+      return true;
+  return false;
+}
+
 export function step(
   world: LifeWorld,
   dt: number,
@@ -456,6 +471,11 @@ export function step(
     if (history.queued) world.queuedSeams.set(m, life);
   };
   section('stepTraffic');
+  const crossing: {
+    source: TileLife;
+    m: Mover;
+    seam: NonNullable<ReturnType<typeof seamAhead>>;
+  }[] = [];
   for (const source of world.tiles.values())
     for (const m of source.movers) {
       if (
@@ -481,63 +501,85 @@ export function step(
       const seam = seamAhead(source, m, world.covers.get(source) ?? [], reach);
       if (!seam) {
         world.seamWait.delete(m);
+        world.seamSqueezes.delete(m);
         if (history) clearSeamRecovery(world, m);
         continue;
       }
-      const stops = Math.max(0, seam.distance - (length / 2 + FOLLOW.minGap) * pm);
-      if (source.lots?.waits(m, seam.distance)) {
-        seamLimits.set(m, { room: stops, crossing: false });
+      // Whoever has to wait for a junction before it doesn't get there yet, and doesn't keep the
+      // place beyond from somebody who is on the way out of that junction.
+      if (m.kind === 'vehicle' && waitsBefore(world, m, seam.distance)) {
+        if (history) clearSeamRecovery(world, m);
         continue;
       }
-      world.profiler?.countContinuity('attempts');
-      const target = ownerAt(source, seam.preview);
-      let rejectionKey: string | undefined;
-      if (history) {
-        rejectionKey = seamRejectionKey(world, source, m, target);
-        if (history.key !== rejectionKey) clearSeamRecovery(world, m);
-      }
-      if (!target || target === source) {
-        const key = `${source.tile.z}/${source.tile.x}/${source.tile.y}/${seam.preview.line}/${seam.preview.dir}`;
-        let wait = world.seamWait.get(m);
-        if (wait?.key !== key) {
-          wait = { key, at: source.elapsed };
-          world.seamWait.set(m, wait);
-        }
-        if (source.elapsed - wait.at >= SEAMS.missingSeconds) continue;
-      } else world.seamWait.delete(m);
-      const reject =
-        world.profiler &&
-        ((reason: ContinuityRejection) => {
-          world.profiler!.countContinuity(reason);
-          world.profiler!.lifeDiagnostics?.tag(m, 'rejectedSeam');
-          world.profiler!.lifeDiagnostics?.tag(m, `seam:${reason}`);
-        });
-      let preview: Mover | undefined;
-      if (!target || target === source) reject?.('ownership');
-      else if (target.population + (inbound.get(target) ?? 0) >= MAX_TILE_AGENTS)
-        reject?.('capQuota');
-      else preview = target.projectFrom(seam.preview, source, { reject, insideTile: true });
-      const safe =
-        preview &&
-        target &&
-        (m.kind === 'boat'
-          ? boatTransfer(world, target, preview, m, source, seam.preview, intents)
-          : guard.clearSeam(target, preview, m, reject) &&
-            guard(target, preview, seam.preview, undefined, false, m, reject, source));
-      if (safe && target && preview) {
-        // A successful preflight ends preflight refusals. Final handover
-        // refusals end only when adoption succeeds, not at its next preview.
-        if (history && !history.final) clearSeamRecovery(world, m);
-        guard.reserveSeam(target, preview, m);
-        inbound.set(target, (inbound.get(target) ?? 0) + 1);
-        intents.push({ source, target, m, before: { ...m }, boundary: seam.preview });
-        seamLimits.set(m, { room: Infinity, crossing: true, boundary: seam.preview });
-      } else {
-        if (target && target !== source)
-          rejected(source, m, rejectionKey ?? seamRejectionKey(world, source, m, target));
-        seamLimits.set(m, { room: stops, crossing: false });
-      }
+      crossing.push({ source, m, seam });
     }
+  // The first in line goes first, whatever its place in the tile's list.
+  crossing.sort(
+    (a, b) => a.seam.distance / a.source.perMeter - b.seam.distance / b.source.perMeter,
+  );
+  for (const { source, m, seam } of crossing) {
+    const history = world.rejectedSeams.get(m);
+    const pm = source.perMeter;
+    const length = m.vehicle ? VEHICLES[m.vehicle].length : 0;
+    const stops = Math.max(0, seam.distance - (length / 2 + FOLLOW.minGap) * pm);
+    if (source.lots?.waits(m, seam.distance)) {
+      seamLimits.set(m, { room: stops, crossing: false });
+      continue;
+    }
+    world.profiler?.countContinuity('attempts');
+    const target = ownerAt(source, seam.preview);
+    let rejectionKey: string | undefined;
+    if (history) {
+      rejectionKey = seamRejectionKey(world, source, m, target);
+      if (history.key !== rejectionKey) clearSeamRecovery(world, m);
+    }
+    if (!target || target === source) {
+      const key = `${source.tile.z}/${source.tile.x}/${source.tile.y}/${seam.preview.line}/${seam.preview.dir}`;
+      let wait = world.seamWait.get(m);
+      if (wait?.key !== key) {
+        wait = { key, at: source.elapsed };
+        world.seamWait.set(m, wait);
+      }
+      if (source.elapsed - wait.at >= SEAMS.missingSeconds) continue;
+    } else world.seamWait.delete(m);
+    let caught = false;
+    const reject = (reason: ContinuityRejection) => {
+      caught ||= reason === 'terrain' || reason === 'occupancy';
+      world.profiler?.countContinuity(reason);
+      world.profiler?.lifeDiagnostics?.tag(m, 'rejectedSeam');
+      world.profiler?.lifeDiagnostics?.tag(m, `seam:${reason}`);
+    };
+    let preview: Mover | undefined;
+    if (!target || target === source) reject('ownership');
+    else if (target.population + (inbound.get(target) ?? 0) >= MAX_TILE_AGENTS) reject('capQuota');
+    else preview = target.projectFrom(seam.preview, source, { reject, insideTile: true });
+    const safe =
+      preview &&
+      target &&
+      (m.kind === 'boat'
+        ? boatTransfer(world, target, preview, m, source, seam.preview, intents)
+        : guard.clearSeam(target, preview, m, reject) &&
+          guard(target, preview, seam.preview, undefined, false, m, reject, source));
+    if (safe && target && preview) {
+      // A successful preflight ends preflight refusals. Final handover
+      // refusals end only when adoption succeeds, not at its next preview.
+      if (history && !history.final) clearSeamRecovery(world, m);
+      guard.reserveSeam(target, preview, m);
+      inbound.set(target, (inbound.get(target) ?? 0) + 1);
+      intents.push({ source, target, m, before: { ...m }, boundary: seam.preview });
+      seamLimits.set(m, { room: Infinity, crossing: true, boundary: seam.preview });
+    } else {
+      if (target && target !== source)
+        rejected(source, m, rejectionKey ?? seamRejectionKey(world, source, m, target));
+      // A corner on the border is as tight as any other: it squeezes past that one as well, and
+      // past whoever it has got caught on there.
+      const refused = world.rejectedSeams.get(m)?.seconds ?? 0;
+      if (caught && refused >= SQUEEZE.after) world.seamSqueezes.add(m);
+      if (preview && target && m.kind === 'vehicle' && refused >= LANE.yieldAfter)
+        guard.makeWayOut(target, preview, m, source);
+      seamLimits.set(m, { room: stops, crossing: false });
+    }
+  }
   section('stepSeams');
   for (const tile of world.tiles.values()) {
     const inTile = gustAt
@@ -559,8 +601,10 @@ export function step(
         ) => guard(tile, owner, before, undefined, reserve, owner, reject),
         {
           eventDenied: (owner: object) => guard.eventDenied(owner),
-          parkedAhead: (trial: Mover) => guard.parkedAhead(tile, trial),
+          parkedAhead: (trial: Mover, standing?: boolean) =>
+            guard.parkedAhead(tile, trial, standing),
           pedestrians: guard.pedestrians(tile),
+          makeRoomBehind: (trial: Mover) => guard.makeRoomBehind(tile, trial),
           contact: (mover: Mover, trial?: Mover) => guard.contact(tile, mover, trial),
           holding: (mover: Mover, changedOnly?: boolean) => guard.holding(tile, mover, changedOnly),
           holdingCorridor: (mover: Mover, before: Mover) =>
@@ -621,6 +665,7 @@ export function step(
     ) {
       world.profiler?.countContinuity('transfers');
       clearSeamRecovery(world, m);
+      if (world.seamSqueezes.delete(m)) target.squeezes.add(m);
       effectOwners!.set(m, target);
       if (held) {
         world.junctions.rebind(

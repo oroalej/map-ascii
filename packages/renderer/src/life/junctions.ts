@@ -229,6 +229,14 @@ export class JunctionIndex {
     return false;
   }
 
+  /** Whether a line leads into or through a zone of linked junctions, whose exits are settled together. */
+  linkedOn(line: number): boolean {
+    if (!this.hasLinked) return false;
+    if (this.internalLines.has(line)) return true;
+    for (const j of this.lines.get(line) ?? []) if (j.linked) return true;
+    return false;
+  }
+
   /** Seed footprints must enter every box through arbitration, including ordinary junctions. */
   canSpawnVehicle(m: Mover): boolean {
     if (this.internalLines.has(m.line)) return false;
@@ -438,6 +446,13 @@ export function fromRight(a: Movement, b: Movement): boolean {
 const leftTurn = (m: Movement) => m.inHx * m.outHy - m.inHy * m.outHx < -0.5;
 const stable = (a: JunctionRequest, b: JunctionRequest) =>
   a.tileKey.localeCompare(b.tileKey) || a.index - b.index;
+/** Whether one comes up behind another, and so can't take the room beyond the junction before it. */
+const follows = (b: Hold, r: Hold) =>
+  !b.inside &&
+  b.life === r.life &&
+  b.movement.line === r.movement.line &&
+  b.movement.dir === r.movement.dir &&
+  b.movement.ahead > r.movement.ahead;
 const rightPrecedes = (a: Hold, b: Hold) =>
   !compatible(a.movement, b.movement) && fromRight(b.movement, a.movement);
 
@@ -813,7 +828,7 @@ export class JunctionTable {
     );
   }
   private over(r: Hold): boolean {
-    return r.arrival !== undefined && this.clock - r.arrival >= JUNCTION.maxWait;
+    return this.waitedFor(r, JUNCTION.maxWait);
   }
   private eligible(r: Hold): boolean {
     return r.ready && this.eligibleRows.has(r);
@@ -841,6 +856,16 @@ export class JunctionTable {
     for (const b of group) if (this.oncoming(r, b)) return true;
     return false;
   }
+  /** Whether one has waited a while already for the junction right behind this one. */
+  private keptOut(r: Hold): boolean {
+    if (r.inside || r.followingKey === undefined || !this.waitedFor(r, JUNCTION.cycle))
+      return false;
+    const next = this.records.get(r.m)!.get(r.followingKey);
+    return !!next && next.since === undefined && !next.inside && !this.storage(r, next);
+  }
+  private waitedFor(r: Hold, seconds: number): boolean {
+    return r.arrival !== undefined && this.clock - r.arrival >= seconds;
+  }
   private oncoming(a: Hold, b: Hold): boolean {
     return (
       !(this.leads(a.m) && !this.leads(b.m)) &&
@@ -848,7 +873,7 @@ export class JunctionTable {
       leftTurn(a.movement) &&
       !this.over(a) &&
       !leftTurn(b.movement) &&
-      ((b.atLine === true && b.ready && this.eligibleRows.has(b)) ||
+      ((b.atLine === true && b.ready && this.eligibleRows.has(b) && !this.keptOut(b)) ||
         (b.inside && b.since !== undefined)) &&
       a.movement.inHx * b.movement.inHx + a.movement.inHy * b.movement.inHy < -COS20 &&
       (b.room ?? Infinity) >= VEHICLES[b.m.vehicle!].length + JUNCTION.gap
@@ -878,63 +903,80 @@ export class JunctionTable {
       }
     }
   }
-  /** Withdraw only reciprocal provisional reservations; occupied boxes keep their claims. */
+  /**
+   * Withdraw only reciprocal provisional reservations; occupied boxes keep their claims.
+   *
+   * Where nobody can stop between two junctions, one may have its turn at the first and wait for the
+   * second while others have theirs at the second and wait for the first. One of them gets both: who
+   * is in its box already, else who could go at once, else who came first. All who are in its way
+   * for that give up theirs, those who stand behind the first in line as well.
+   */
   private clearReservationCycles(groups: ReadonlyMap<string, readonly Hold[]>): void {
     if (groups.size < 2) return;
-    for (const records of this.records.values()) {
+    const settled = new Set<Mover>();
+    for (const [m, records] of this.records) {
+      if (settled.has(m)) continue;
       for (const front of records.values()) {
+        const next = front.followingKey === undefined ? undefined : records.get(front.followingKey);
         if (
-          front.inside ||
           front.since === undefined ||
-          front.atLine !== true ||
+          !(front.inside || front.atLine === true) ||
           !front.ready ||
-          !this.over(front) ||
-          front.followingKey === undefined ||
-          this.admission(front, records, records.size)
+          !next?.ready ||
+          next.since !== undefined ||
+          next.inside ||
+          !this.waitedFor(front, JUNCTION.cycle) ||
+          this.yielded.has(front) ||
+          this.yielded.has(next) ||
+          !(front.inside || this.eligible(front)) ||
+          !this.eligible(next) ||
+          this.storage(front, next)
         )
           continue;
-        const next = records.get(front.followingKey);
-        if (!next || next.since !== undefined || !next.ready) continue;
-        for (const other of groups.get(next.movement.key) ?? NO_RECORDS) {
-          if (
-            other.m === front.m ||
-            other.inside ||
-            other.since === undefined ||
-            other.atLine !== true ||
-            !other.ready ||
-            other.followingKey !== front.movement.key ||
-            compatible(next.movement, other.movement)
-          )
-            continue;
-          const opposite = this.records.get(other.m)!;
-          const otherNext = opposite.get(other.followingKey);
-          if (
-            !otherNext ||
-            otherNext.since !== undefined ||
-            !otherNext.ready ||
-            compatible(otherNext.movement, front.movement) ||
-            this.admission(other, opposite, opposite.size)
-          )
-            continue;
-          // Neither route may withdraw a physical occupant, including a carried box.
-          if ([...records.values(), ...opposite.values()].some((r) => r.inside)) continue;
-          const admissible = (a: Hold, b: Hold) =>
-            this.eligible(a) && this.eligible(b) && !this.yielded.has(a) && !this.yielded.has(b);
-          const ownReady = admissible(front, next);
-          const otherReady = admissible(other, otherNext);
-          if (!ownReady && !otherReady) continue;
-          const loser =
-            ownReady && (!otherReady || this.compare(front, other) <= 0) ? opposite : records;
-          for (const r of loser.values()) {
+        const against = (groups.get(next.movement.key) ?? NO_RECORDS).filter(
+          (b) => b.m !== m && b.since !== undefined && !compatible(next.movement, b.movement),
+        );
+        // Whoever is not in the way back only passes, unless it is behind one who is, and somebody in
+        // a box can't give it up.
+        const stuck = against.filter((b) => this.crosses(b, front));
+        if (
+          !stuck.length ||
+          !against.every((b) => stuck.includes(b) || stuck.some((a) => follows(b, a))) ||
+          !against.every((b) => this.givesWay(b, front))
+        )
+          continue;
+        for (const b of against) {
+          settled.add(b.m);
+          for (const r of this.records.get(b.m)!.values()) {
             this.revoke(r);
             // Fresh requests restore readiness next step. This arbitration lets the
             // existing precedence rules reserve the winner's complete route first.
             r.ready = false;
           }
-          break;
         }
+        settled.add(m);
+        break;
       }
     }
+  }
+  /** Whether a grant can't be used before `front` has left the junction that it holds. */
+  private crosses(b: Hold, front: Hold): boolean {
+    if (b.followingKey !== front.movement.key) return false;
+    const next = this.records.get(b.m)!.get(b.followingKey);
+    return (
+      !!next &&
+      next.since === undefined &&
+      !next.inside &&
+      !compatible(next.movement, front.movement) &&
+      !this.storage(b, next)
+    );
+  }
+  private givesWay(b: Hold, front: Hold): boolean {
+    const records = this.records.get(b.m)!;
+    for (const r of records.values()) if (r.inside) return false;
+    if (front.inside) return true;
+    const able = this.eligible(b) && !this.yielded.has(b) && !!records.get(b.followingKey!)?.ready;
+    return !able || b.atLine !== true || this.compare(front, b) <= 0;
   }
   /**
    * Where two junctions are close together some may hold one and wait for the other, each for the
@@ -986,6 +1028,13 @@ export class JunctionTable {
         if (r.precedingKey !== undefined) {
           const previous = records.get(r.precedingKey);
           if (previous) previous.followingKey = r.movement.key;
+          // Who can't stop between the two queues for both from the line of the first.
+          if (
+            r.arrival === undefined &&
+            previous?.arrival !== undefined &&
+            !this.storage(previous, r)
+          )
+            r.arrival = previous.arrival;
         }
     }
     this.wave(groups);
@@ -1055,6 +1104,7 @@ export class JunctionTable {
             b !== r &&
             b.since !== undefined &&
             sameExit(b, r) &&
+            !follows(b, r) &&
             !r.traffic?.occupiesExit(b.m, r.movement, r.life)
           )
             reserved += VEHICLES[b.m.vehicle!].length + JUNCTION.gap;

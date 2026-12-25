@@ -9,10 +9,10 @@
 import { utilitySeed } from '@atlas/shared';
 import { cellHash } from '../glyphs/select';
 import { ramp, SKY, skyNoise, type Meters } from '../life/sky';
+import { lerp } from '../math';
+import { float } from '../shaders/float';
 
 const cells = (meters: number) => Math.round(SKY.wrap / meters);
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (a: number, b: number, v: number) => {
   const t = ramp(v, a, b);
   return t * t * (3 - 2 * t);
@@ -80,7 +80,7 @@ export function coverAt(at: Meters, high: number, { share, base, drift }: Billow
   const there = smooth(base - HEAP.foot[0], base + HEAP.foot[1], high);
   if (there <= 0) return 0;
   const patch = skyNoise([at[0] - drift[0], at[1] - drift[1]], HEAP.patches, HEAP.patch);
-  return Math.min(1, dense(share) * there * mix(...HEAP.thick, patch));
+  return Math.min(1, dense(share) * there * lerp(...HEAP.thick, patch));
 }
 /** Where they stand they stand close: a share is told by how far down they come, too. */
 const dense = (share: number) => (0.42 + 0.7 * share) * ramp(share, 0, 0.1);
@@ -98,7 +98,7 @@ function puffAt([x, y]: Meters, size: number, seed: number, cover: number, turne
       const hash = cellHash(cx + dx, (cy + dy) ^ seed);
       const part = (shift: number) => ((hash >>> shift) & 255) / 255;
       const rank = Math.abs(2 * ((part(16) + turned) % 1) - 1) * HEAP.last;
-      const wide = mix(...HEAP.wide, part(24)) * smooth(0, HEAP.swell, cover - rank);
+      const wide = lerp(...HEAP.wide, part(24)) * smooth(0, HEAP.swell, cover - rank);
       const [offX, offY] = [
         px - (cx + dx + 0.5 + HEAP.stray * (part(0) - 0.5)),
         py - (cy + dy + 0.5 + HEAP.stray * (part(8) - 0.5)),
@@ -133,7 +133,7 @@ export function heapAt([x, y]: Meters, cover: number, { drift, turns }: Billows)
 }
 const carried = (large: number, cover: number, size: number) =>
   large > 0
-    ? mix(...HEAP.carried, smooth(0, 0.2, large)) * ramp(cover, 0, 0.3)
+    ? lerp(...HEAP.carried, smooth(0, 0.2, large)) * ramp(cover, 0, 0.3)
     : size === 1
       ? Math.max(0, cover - HEAP.loose)
       : 0;
