@@ -405,7 +405,6 @@ export function asciiPass(
     u_labelColumns: label.atlas.columns,
     u_labelColor: frame.labelColor,
     u_base: ground,
-    u_time: frame.time,
     ...rain,
     u_dark: 1 - frame.daylight,
     u_light: light ? [...light.at, light.reach, light.strength] : [0, 0, 1, 0],
