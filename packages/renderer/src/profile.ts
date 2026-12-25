@@ -10,7 +10,7 @@ export const PROFILE_STAGES = [
   'callback',
   'draw',
   'step',
-  // Sections of one world step, in order (life/simulate.ts `step`); they sum to about `step`.
+  // Sections of one world step, in order (life/world/step.ts); they sum to about `step`.
   'stepSetup',
   'stepEligibility',
   'stepTraffic',

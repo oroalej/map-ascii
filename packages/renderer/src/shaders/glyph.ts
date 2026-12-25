@@ -1078,7 +1078,7 @@ void main() {
     if (wakeCell) back = mix(back, foam * shade, wakeFoam * 0.55);
     color *= shade;
     if (u_focus) {
-      // A highlighted feature is a member of the focused entry (index.ts focusHighlights).
+      // A highlighted feature is a member of the focused entry (atlas/pointer.ts).
       held = focusedClass(cls) || state == ${CellState.highlight};
       color = held ? u_accent * focusPulse() : color * ${float(FOCUS_DIM)};
       if (!edge && own) back = (held ? mix(fill * shade + glow, u_accent, 0.25 * focusPulse()) : (fill * shade + glow) * ${float(FOCUS_DIM)}) + focusGlow;

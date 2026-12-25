@@ -92,7 +92,7 @@ export function peddlerBodies(prop: PeddlerProp, p: Point, hx: number, hy: numbe
     },
   ];
 }
-/** Where a cart's parasol is, about as large as it is drawn (drawings/agents.ts `PARASOL`). */
+/** Where a cart's parasol is, about as large as it is drawn (drawings/movers/lay.ts `PARASOL`). */
 export const parasolBody = (p: Point, hx: number, hy: number): Body => ({
   ...{ x: p.x + hx * 2.2, y: p.y + hy * 2.2, hx, hy },
   ...{ length: 3, width: 3 },
