@@ -3,6 +3,7 @@ import type { FacadeLook, Quarters } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
 import type { FireLight } from '../fire/blaze';
 import type { LifeFocus } from '../focus';
+import type { FieldFire } from '../fields/burning';
 import type { CellTargets, GL } from '../gpu';
 import type { Programs, ThemeResources } from '../gpu-context';
 import type { Grid, GridPlacement, View } from '../grid';
@@ -99,10 +100,14 @@ export type DrawingFrame = PickGrid & {
   cut: boolean;
   /** Whether it is a storm's, that leaves no light at all (drawings/blackout.ts); undefined without a storm. */
   blackout?: boolean | undefined;
+  /** A storm, which has its lightning, whether or not anything is without power. */
+  storms?: boolean;
   /** The house on fire and how far and brightly it shines by night, if one does (fire/light.ts). */
   fire?: FireLight | undefined;
   /** The LED screens as they are now (screens/). */
   screens?: readonly LitScreen[] | undefined;
+  /** The lines of fire that creep over the fields by night (fields/burning.ts). */
+  fieldFires?: readonly FieldFire[] | undefined;
   /** Whether a place is without power just now, for lights that only a drawing knows of. */
   unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;
