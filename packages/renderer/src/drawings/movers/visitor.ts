@@ -13,7 +13,7 @@ import { raisedOf, seenAt } from '../../tilt';
 import { gliderOf, GLIDES } from '../glide';
 import { artStamp, type Stamp } from '../stamps';
 import { WINGS } from './animals';
-import { middleOf, pxOf } from './facing';
+import { lowAt, middleOf, placeOf, pxOf } from './facing';
 import { FOLLOWED, LAID } from './figures';
 import { layOne } from './lay';
 import { add, count, list, takeBack } from './list';
@@ -72,7 +72,7 @@ export function bracket(pen: Pen, agent: VisibleAgent) {
   takeBack(from);
   if (left > right) return;
   // Half way up whoever stands up.
-  const y = pxOf(pen, agent.lng, agent.lat)[1] + Math.round(down / 2) * box[1];
+  const y = placeOf(pen, agent)[1] + Math.round(down / 2) * box[1];
   pen.flags = agent.kind === 'bird' ? CellBit.bird : CellBit.person | Flag.whole;
   mark(pen, '[', (left - 0.5) * box[0] - pen.offset[0]!, y, FOLLOWED);
   mark(pen, ']', (right + 0.5) * box[0] - pen.offset[0]!, y, FOLLOWED);
@@ -89,7 +89,11 @@ export function touched(pen: Pen, over: boolean) {
   pen.owner = -1;
   for (const touch of frame.touches ?? []) {
     if (!touch.draw || (touch.layer === 'over') !== over) continue;
+    // What lies on a river is as low as that.
+    const floats = (touch.layer === 'water' || touch.floats) && !touch.high;
+    pen.low = floats ? lowAt(pen, touch.at) : 0;
     const foot = pxOf(pen, ...touch.at);
+    pen.low = 0;
     const [x, y] = seenAt(frame.tilt, foot, touch.high);
     const on = LAID[touch.layer];
     const at = (across: number, down: number) => [x + across * box[0], y + down * box[1]] as const;
@@ -156,7 +160,7 @@ export function touched(pen: Pen, over: boolean) {
 export function stars(pen: Pen, agent: VisibleAgent) {
   const { box } = pen;
   if (pen.wide > TINY.foot) return;
-  const [x, y] = pxOf(pen, agent.lng, agent.lat);
+  const [x, y] = placeOf(pen, agent);
   const wider = agent.vehicle ? 1.5 : 1;
   const [cols, rows] = STARS.round[pen.size]!;
   pen.body = pen.standing = pen.followed = false;
@@ -179,7 +183,7 @@ export const isCarried = (pen: Pen, { inspectionId }: VisibleAgent) =>
 /** Whoever the visitor carries, over everything, and under them the shadow where they would land. */
 export function inHand(pen: Pen, look: CarriedLook) {
   const { agent } = look;
-  const [x, y] = pxOf(pen, agent.lng, agent.lat);
+  const [x, y] = placeOf(pen, agent);
   const cols =
     (agent.vehicle ? SHADOW.wheels : SHADOW.foot)[pen.size]! +
     ((agent.people?.length ?? 1) - 1) * SHADOW.more[pen.size]!;

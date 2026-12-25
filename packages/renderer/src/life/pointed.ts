@@ -12,6 +12,10 @@ import type { LifeSurfaceFrame } from './surface-visibility';
 export const isAloft = ({ kind, fowl, kite }: VisibleAgent) =>
   kind === 'bird' && !fowl && !kite?.held;
 
+/** Who floats, where they are on water. */
+export const isAfloat = ({ kind, aboard, floats }: VisibleAgent) =>
+  kind === 'boat' || !!aboard || !!floats;
+
 export type Pointed = {
   agent: VisibleAgent | null;
   /** The cell, and the part of it, where they are to be seen: the pointer's own if no one is. */
@@ -66,9 +70,11 @@ const part = (at: number, cell: number, count: number) =>
  */
 export function pointedAgent(
   point: readonly [number, number],
-  { owners, agents, targets, dpr, grid, reach, hidden }: LifeSurfaceFrame,
+  { owners, agents, targets, dpr, grid, reach, hidden, river }: LifeSurfaceFrame,
 ): Pointed {
-  const [x, y] = cellAt(point, dpr, grid);
+  // On a river under the streets, whoever is where the water lies that is seen there.
+  const water = river?.(point);
+  const [x, y] = cellAt(water ?? point, dpr, grid);
   const at = (col: number, row: number, seen = false): Pointed => {
     const [sx, sy] = [part(x, col, SUB.cols), part(y, row, SUB.rows)];
     const agent = agentAt(owners, targets.cols, targets.rows, agents, [col, row]);
@@ -104,6 +110,7 @@ export function pointedAgent(
     const theirs = nearestOf(up.id, true);
     if (theirs.agent) return theirs;
   }
+  if (water === null) return { ...own, agent: null };
   if (own.agent || !reach) return own;
   for (const [id, parasol] of parasolsOn(targets)) {
     const [across, down] = [0, 1].map(

@@ -12,9 +12,9 @@ import { float } from './float';
  */
 export const Shown = { ground: 0, roof: 1, wall: 2, thing: 3 } as const;
 /**
- * In the same alpha: a wall's way out, in so many steps; of a `thing`, in the same bits, whether it
- * `covers` the ground, as crops do, and is in the shade that falls there; and whether leaves are over
- * it all.
+ * In the same alpha: a wall's way out, in so many steps; on the ground, in the same bits, what of a river
+ * under the streets is seen (shaders/drawings/low.ts `Low`); of a `thing`, whether it `covers` the ground,
+ * as crops do, and is in the shade that falls there; and whether leaves are over it all.
  */
 export const SHOWN = { turns: 32, covers: 4, leaves: 128 } as const;
 /** Steps of height to a meter, in the blue: what the height counts as (tilt.ts `raisedOf`). */

@@ -39,6 +39,10 @@ export type CueFrame = LifeSurfaceFrame & {
   /** The `inspectionId` of whoever the visitor carries: they are not drawn where the frame has them. */
   carried?: number;
   size: { width: number; height: number };
+  /** Where somebody is seen who floats on a river under the streets, by the place they are at. */
+  afloat?:
+    | ((agent: VisibleAgent, point: readonly [number, number]) => readonly [number, number])
+    | undefined;
 };
 type Candidate<C> = {
   key: string;
@@ -114,10 +118,12 @@ export class CueController<C extends { id: string }> {
         cx += now[0] - was[0];
         cy += now[1] - was[1];
       }
-      const point: [number, number] = [
+      const flat: [number, number] = [
         (cx * grid.cellWidth - grid.shiftX) / dpr,
         (cy * grid.cellHeight - grid.shiftY) / dpr,
       ];
+      const [left, top] = frame.afloat?.(agent, flat) ?? flat;
+      const point: [number, number] = [left, top];
       if (
         point[0] < 8 ||
         point[1] < 8 ||

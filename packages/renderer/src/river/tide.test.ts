@@ -76,16 +76,16 @@ describe('the city’s currents', () => {
     expect(them.tide).toBeUndefined();
     expect(them.at(CITY)).toBe(RUNS.river);
   });
-  it('lifts what floats on it at high water, and only where it gets to', () => {
+  it('stands higher at high water than at low, and only where it gets to', () => {
     const [them, low] = [new Currents(TIDE), new Currents(TIDE)];
     after(them, new Date(HIGH), 1);
     after(low, new Date(HIGH + 6.21 * HOUR), 1);
-    const [high, far] = [them.risen(CITY), them.risen([CITY[0], CITY[1] + 0.1])];
-    expect(low.risen(CITY)).toBeLessThan(0.3 * high);
-    expect(high).toBeGreaterThan(0.5 * CURRENT.rises);
-    expect(high).toBeLessThanOrEqual(1.2 * CURRENT.rises);
-    expect(far).toBe(0);
-    expect(new Currents().risen(CITY)).toBe(0);
+    const [high, far] = [them.stands(CITY), them.stands([CITY[0], CITY[1] + 0.1])];
+    expect(low.stands(CITY)).toBeLessThan(-0.35 * CURRENT.rises);
+    expect(high).toBeGreaterThan(0.35 * CURRENT.rises);
+    expect(high).toBeLessThanOrEqual(0.6 * CURRENT.rises);
+    expect(far).toBeCloseTo(0);
+    expect(new Currents().stands(CITY)).toBeCloseTo(0);
   });
   it('is turned by the visitor within half a minute, and back again', () => {
     const them = new Currents(TIDE);

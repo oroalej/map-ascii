@@ -130,6 +130,7 @@ export const shownFrame = (atlas: AtlasState): TapCaptureFrame | undefined => {
     frame: people.drawnLife.tapFrame,
     folklore: atlas.events.folkloreQuads,
     hidden: atlas.modules.tiltRead?.hidden,
+    river: atlas.modules.tiltRead?.river,
     labelsCover: (point) => labelOver(atlas, point),
   };
 };
