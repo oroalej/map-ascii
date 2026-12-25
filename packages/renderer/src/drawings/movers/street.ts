@@ -316,7 +316,9 @@ export function atWork(pen: Pen, { lng, lat, cones }: VisibleAgent) {
   const { lamp } = BOOM_COLORS;
   pen.flags = CellBit.vehicle | held(pen, 'traffic') | Flag.high;
   pen.nearer = 2000;
+  pen.base = BOOM.high[0];
   mark(pen, '*', x + fx * BOOM.lamp, y + fy * BOOM.lamp, lamp, true);
+  pen.base = 0;
   pen.nearer = 0;
   if (pen.size > LAMPED) return;
   pen.flags = CellBit.vehicle | CellBit.person | held(pen, 'traffic');
@@ -340,19 +342,24 @@ export function boom(
   pen.body = true;
   const put = (glyph: string, px: number, py: number, color: number) => {
     pen.flags = over;
+    pen.base =
+      BOOM.high[0] + ((BOOM.high[1] - BOOM.high[0]) * Math.hypot(px - left, py - top)) / far;
     mark(pen, glyph, px, py, color);
   };
   pen.nearer = OVER_CARS;
   const [left, top] = [x + pen.fx * BOOM.turns, y + pen.fy * BOOM.turns];
   const [tipX, tipY] = pxOf(pen, ...to);
   const reach = [(tipX - left) / box[0], (tipY - top) / box[1]] as const;
+  const far = Math.hypot(tipX - left, tipY - top) || 1;
   for (const { glyph, col, row, joint } of armMarks(reach, size))
     put(glyph, left + col * box[0], top + row * box[1], joint ? hinge : arm);
   // Bare, or its margin would cut the arm off it.
   pen.flags = over | Flag.bare;
   pen.nearer++;
+  pen.base = BOOM.high[1];
   add(pen, `basket${size}`, () => artStamp(BASKETS[size]!), tipX, tipY, basket, hat, vest);
   pen.nearer = 0;
+  pen.base = 0;
   if (!works || !time) return;
   for (const { glyph, col, row, color } of arcMarks(time, idOf(agent) ?? 0, BASKETS[size]!)) {
     pen.flags = CellBit.bird;

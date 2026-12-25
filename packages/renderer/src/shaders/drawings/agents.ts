@@ -14,6 +14,7 @@ import { skyNoiseGlsl } from '../../life/sky';
 import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
 import { overRainGlsl } from '../ascii';
 import { asVec3, drawingGlsl, letter } from '../drawings';
+import { float } from '../float';
 import { ambientGlsl } from '../glyph';
 import { cellHashGlsl } from '../hash';
 import { leftGlsl } from './blackout';
@@ -22,6 +23,7 @@ import { miredGlsl } from './mire';
 import { feetGlsl } from './shade';
 import { bits, HIGH, shownGlsl, subAt } from './shown';
 import { UNDER, wetGlsl } from './streets';
+import { HIGH as STEPS_UP } from '../tilt';
 
 /** What `a_look`'s last number says, over the kinds of ground it goes on (config.ts `CellBit`). */
 export const Flag = {
@@ -29,6 +31,8 @@ export const Flag = {
   whole: 1 << 7,
   held: 1 << 8,
   off: 1 << 9,
+  /** It stands up on a map that leans: beside its drawing is how high each character is (drawings/stand). */
+  stands: 1 << 10,
   left: 1 << 11,
   right: 1 << 12,
   candle: 1 << 13,
@@ -65,6 +69,7 @@ layout(location = 1) in vec4 a_stamp;  // where its drawing is in u_stamps, and 
 layout(location = 2) in vec4 a_look;   // its paint, its second color, its third, and Flag
 layout(location = 3) in vec3 a_apart;  // its place on the sheet, and where what hides it starts, or -1
 uniform sampler2D u_subClass;
+uniform sampler2D u_stamps;
 uniform bool u_apart;
 uniform vec2 u_slots;                  // what is drawn into, in characters
 uniform float u_perMeter;
@@ -102,11 +107,18 @@ void main() {
   v_accent = unpacked(a_look.y);
   v_crown = unpacked(a_look.z);
   v_flags = int(a_look.w);
-  vec2 stands = (a_place + 0.5 * a_stamp.zw) * u_box - u_offset;
+  vec2 middle = 0.5 * a_stamp.zw;
+  bool up = (v_flags & ${Flag.stands}) != 0;
+  if (up) {
+    ivec2 beside = ivec2(a_stamp.xy) + ivec2(a_stamp.z, 0);
+    middle = vec2(texelFetch(u_stamps, beside, 0).g, texelFetch(u_stamps, beside + ivec2(1, 0), 0).g) * 127.5;
+  }
+  vec2 stands = (a_place + middle) * u_box - u_offset;
+  if (up) stands -= vec2(riseAt(stands, texelFetch(u_stamps, ivec2(a_stamp.xy) + ivec2(a_stamp.z + 2.0, 0), 0).g * ${float(255 / STEPS_UP)})) * u_box;
   v_rain = u_rain;
   if (u_rain > 0.0) v_rain = max(u_rain, showerAt(stands));
   v_clouded = u_cloudDepth * cloudedAt(u_meterOrigin + (stands + u_shift) / u_cell * u_meterStep);
-  bool gone = (v_flags & ${Flag.whole}) != 0 && covered(stands, v_flags);
+  bool gone = (v_flags & ${Flag.whole}) != 0 && (up ? (v_flags & ${CellBit.bird | HIGH}) == 0 && !shown(${subAt('stands')}, v_flags & ${bits}) : covered(stands, v_flags));
   vec2 at = to + vec2(gl_VertexID & 1, gl_VertexID >> 1) * a_stamp.zw;
   gl_Position = gone ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(at / u_slots * 2.0 - 1.0, 0.0, 1.0);
 }
@@ -166,9 +178,18 @@ void main() {
   ivec2 ground = ivec2(floor(gl_FragCoord.xy + v_place));
   if (lies && inShade(ground)) discard;
   vec2 at = here();
+  bool up = (v_flags & ${Flag.stands}) != 0;
+  if (up) {
+    float raised = texelFetch(u_stamps, ivec2(gl_FragCoord.xy) + v_from + ivec2(v_hidden.z, 0), 0).r * ${float(255 / STEPS_UP)};
+    if ((v_flags & ${CellBit.bird}) == 0 && (leaves(at) || behindHouse(slotOf(at), raised))) discard;
+    // The light is that of the ground under it.
+    at -= vec2(riseAt(at, raised)) * u_box;
+    // A bridge lies over a boat; everybody else is where they may be.
+    if ((v_flags & ${CellBit.boat | Flag.whole}) == ${CellBit.boat} && !shown(${subAt('at')}, v_flags & ${bits})) discard;
+  }
   vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;
-  if ((v_flags & ${CellBit.bird}) == 0) {
+  if (!up && (v_flags & ${CellBit.bird}) == 0) {
     if (shaded(at) || hidden(at, v_flags) || ((v_flags & ${Flag.high}) == 0 && ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits})))) discard;
   }
   // What lies on the ground is under water and mud with it, character by character (streets.ts).

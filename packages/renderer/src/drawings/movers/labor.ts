@@ -18,6 +18,9 @@ export type Held = Partial<Pick<VisibleAgent, 'worked' | 'throws' | 'flap'>> & {
   carries?: keyof typeof WORK | undefined;
 };
 
+/** How high up people hold their tools, m. */
+const HANDS = 0.9;
+
 /** A line that way. */
 const LEAN = '-\\|/';
 
@@ -83,6 +86,7 @@ export function labor(
     if (size > 3 && pose) return;
     const before = pen.flags;
     pen.nearer = 9;
+    pen.base += HANDS;
     const [, , shown, color = CREW.steel, water = []] = does[Math.floor(at)]!;
     if (work && shown && !once)
       for (let px = long - one; px > (pose ? 1.2 : 1.5) * one; px -= one) put(line, px, CREW.steel);
@@ -123,6 +127,7 @@ export function labor(
       pen.anchor = theirs;
     }
     pen.nearer = 0;
+    pen.base -= HANDS;
     pen.flags = CellBit.bird | (before & Flag.held);
     // A character to its side.
     const next = 1 / Math.max(Math.abs(dy) / box[0], Math.abs(dx) / box[1]);

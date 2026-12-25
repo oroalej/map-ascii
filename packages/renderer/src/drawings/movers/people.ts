@@ -71,6 +71,7 @@ function person(
   const { figure: name, paint } = canopy && (pen.aloft || open < 0.35) ? canopy : look;
   if (name === 'umbrella' && !pen.aloft) {
     const spun = Math.floor(time / 2.4 + 8 * ownOf(who, 7));
+    pen.form = pen.stand?.personForm(pen, name, size, spun, 0, FIGURE_HEIGHT_M.umbrella);
     figure(pen, name, spun, x, y, paintOf(paint), CREAM, 0, HAIR, 0, size + (open < 0.75 ? 1 : 0));
     return;
   }
@@ -86,6 +87,7 @@ function person(
       length: 2 * tall,
       width: SIGNS.spans[size]! * tall,
     };
+    pen.form = pen.stand?.personForm(pen, undefined, size, 0, 0, FIGURE_HEIGHT_M.adult);
     if (officer) figure(pen, signs, 0, x, y, OFFICER.shirt, OFFICER.sleeves, 0, OFFICER.cap);
     else figure(pen, signs, 0, x, y, ENFORCER.vest, ENFORCER.sleeves, 0, ENFORCER.cap);
     [pen.body, pen.nearer] = [false, 0];
@@ -211,6 +213,10 @@ function person(
     ...(directs && wand && size < 3 ? [LIT_WAND] : []),
   ];
   const all = own.length ? [...(wears ?? []), ...own] : wears;
+  if (pen.stand) {
+    const own = typeof drawn === 'string' && !all.length ? drawn : undefined;
+    pen.form = pen.stand.personForm(pen, own, size, step, worn, FIGURE_HEIGHT_M[look.figure]);
+  }
   figure(pen, drawn, step, x, y, shirt, officer ? OFFICER.legs : legs, 0, crown, worn, size, undefined, all); // prettier-ignore
   if (leans) [pen.body, pen.nearer] = [false, 0];
   does?.();

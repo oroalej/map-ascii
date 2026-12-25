@@ -149,6 +149,17 @@
         "lng": 123.19656,
         "zoom": 20
       }
+    },
+    {
+      "id": "bend",
+      "shows": "A bend of the river: steep, stony and grassy banks, and the trees in the water",
+      "camera": { "lat": 13.6313, "lng": 123.2122, "zoom": 19.3 }
+    },
+    {
+      "id": "rapids",
+      "shows": "White water of a creek below Isarog",
+      "camera": { "lat": 13.65693, "lng": 123.32247, "zoom": 19 },
+      "timed": ["day"]
     }
   ]
 }

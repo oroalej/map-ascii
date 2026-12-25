@@ -468,7 +468,8 @@ export function notice(
         bystanders.noticed(cue, owner, world.emojiClock);
         break;
       }
-      const spooked = sunAltitude < LOOKS.dark && cue.kind === 'creak' && !cue.calm;
+      const spooked =
+        cue.kind === 'slump' || (sunAltitude < LOOKS.dark && cue.kind === 'creak' && !cue.calm);
       // Whoever sits, works or waits for something only looks up from it.
       if (!life.engaged(person)) {
         if (spooked && 'kind' in person) life.hurry(person, world.clock);

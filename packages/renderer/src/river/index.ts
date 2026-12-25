@@ -4,21 +4,27 @@
  * there and break up the light. Loaded by itself after the drawings (atlas/wild.ts); without it the water
  * is the ground's own.
  */
-import type { Drawing } from '../drawings/frame';
+import type { Drawing, DrawingFrame } from '../drawings/frame';
+import type { GL } from '../gpu';
+import type { Programs } from '../gpu-context';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile } from '../life/simulate';
 import type { Heave, LngLat, WildCue, WildScene } from '../wildlife/scene';
 import { inside } from '../wildlife/plane';
 import { Shore } from '../wildlife/shore';
+import type { Seen } from '../in-view';
 import type { SoundingPlace } from '../surroundings';
 import type { LiveTouch } from '../touch/touches';
-import type { TideConfig, TideNow } from '@atlas/shared';
+import type { Relief, TideConfig, TideNow } from '@atlas/shared';
 import { crestsApart, drawRiver, RIVER, waterLit } from './draw';
 import { Glints } from './glints';
 import { WAKES } from './current';
+import { Brooks } from './brooks';
 import { Creeks, type MudAt } from './creeks';
 import { DANGER, dangerAt } from './danger';
 import { driftwood } from './driftwood';
+import { Fans } from './fans';
+import { Slumps } from './slumps';
 import { Currents } from './tide';
 import { Trails } from './trails';
 import { Ways } from './ways';
@@ -30,8 +36,13 @@ const LAPS = { from: 0.12, apart: 4.2 } as const;
 const EDDIES = { full: 1.6, from: 0.1, near: 40 } as const;
 /** Water that rushes is heard from one place every so many steps of its way. */
 const RUSHES = 4;
+/** How loud rapids are, of a creek in flood. */
+const RAPIDS = 0.45;
 /** How long the ways of the water may take of a frame, ms. */
 const LAYS = 3;
+
+/** From how much ground a character covers, m, each of them is no longer to be told (`seen`). */
+const SHOWN = { banks: 1.7, rapids: 3, fans: 4, drowned: 1.4 } as const;
 
 const NONE: readonly LiveTouch[] = [];
 
@@ -42,6 +53,13 @@ export class River {
   private readonly currents: Currents;
   private readonly ways: Ways;
   private readonly creeks = new Creeks();
+  private readonly brooks = new Brooks();
+  private readonly fans = new Fans();
+  private readonly slumps = new Slumps();
+  private slumped: WildCue | undefined;
+  /** How high the rivers stand: by the month, and just now. */
+  private river = 0;
+  private level = 0;
   private readonly heard = new Map<number, number>();
   private bounds: LngLatBounds = [0, 0, 0, 0];
   private clock = 0;
@@ -65,10 +83,12 @@ export class River {
   /** The water in the view, also where nobody lives, and how high the rivers stand (`WildScene.river`). */
   settle(tiles: readonly LifeTile[], river: number, bounds: LngLatBounds) {
     this.bounds = bounds;
+    this.river = river;
     if (!this.shore.update(tiles, river)) return;
     this.glints.clear();
     this.ways.update(tiles, river);
     this.creeks.update(tiles);
+    this.slumps.update(tiles);
   }
 
   /**
@@ -80,6 +100,8 @@ export class River {
       wide?: number;
       /** How much mud from the mountain is at a place, 0-1, while any is about. */
       mud?: MudAt | undefined;
+      /** The lie of the land, once it is known: where the creeks have rapids. */
+      relief?: Relief | undefined;
     },
     still = false,
   ) {
@@ -88,16 +110,31 @@ export class River {
     this.currents.update(scene, still);
     for (const post of this.ways.posts)
       post.went += Math.abs(this.currents.speed(post.share)) * WAKES.pace * passed;
-    if (still) this.creeks.clear();
-    else this.creeks.step(this.clock, passed, scene.swell ?? 0, scene.mud);
+    this.creeks.lay(scene.relief, still);
+    if (still) {
+      this.creeks.clear();
+      this.fans.clear();
+      this.slumps.clear();
+    } else {
+      this.creeks.step(this.clock, passed, scene.swell ?? 0, scene.mud);
+      this.fans.step(passed, this.creeks, this.ways, this.currents.speed);
+    }
     const { wild } = this.currents;
     this.went = wild ? this.went + this.currents.speed(0) * passed : 0;
     const { wide = Infinity } = scene;
     const seen = { bounds: this.bounds, wide, time: this.clock };
-    this.touches =
+    const drifts =
       wild && !still
         ? driftwood({ ways: this.ways.ways, posts: this.ways.posts, wild }, this.went, seen)
         : NONE;
+    // The month's level, and what the rain from the mountain adds to it.
+    const level = Math.max(this.river, scene.year?.river ?? 0);
+    this.level = level;
+    const high = Math.max(scene.swell ?? 0, scene.rush ?? 0);
+    const slump = still ? undefined : this.slumps.step(this.clock, passed, high, level, seen);
+    if (slump) this.slumped = { kind: 'slump', id: slump.seed, lng: slump.at[0], lat: slump.at[1] };
+    const slumps = this.slumps.touches(this.clock, seen);
+    this.touches = slumps.length ? [...slumps, ...drifts] : drifts;
   }
 
   /** The boats of a frame, before those that their waves rock (wildlife/). */
@@ -105,7 +142,8 @@ export class River {
     const { clock, bounds, tall } = scene;
     this.tall = tall;
     this.trails.update(scene);
-    const cues: WildCue[] = [];
+    const cues: WildCue[] = this.slumped ? [this.slumped] : [];
+    this.slumped = undefined;
     for (const { key, x, y, size } of this.trails.landings) {
       const last = this.heard.get(key);
       if (size < LAPS.from || (last !== undefined && Math.abs(clock - last) < LAPS.apart)) continue;
@@ -134,6 +172,9 @@ export class River {
   readonly heaves = (at: LngLat): Heave | undefined => this.trails.heaveAt(at, this.apart);
   private readonly apart = (speed: number) => crestsApart(speed, this.tall);
 
+  /** `DrawingFrame.afloat` */
+  readonly afloat = (at: LngLat) => ({ high: this.currents.risen(at), heave: this.heaves(at) });
+
   /** `WildScene.current` */
   get current(): (at: LngLat) => number {
     return this.currents.at;
@@ -150,6 +191,8 @@ export class River {
         for (let i = 0; i < steps.length; i += RUSHES)
           if (inside(this.bounds, steps[i]!.at, EDDIES.near))
             rushes.push({ at: steps[i]!.at, risen: wild });
+    for (const { at, white } of this.creeks.rapids(this.bounds))
+      rushes.push({ at, risen: RAPIDS * white });
     return [...this.eddies(), ...rushes.map(({ at: [lng, lat], risen }) => ({ kind: 'torrent' as const, lng, lat, force: risen }))]; // prettier-ignore
   }
   private eddies(): SoundingPlace[] {
@@ -158,6 +201,18 @@ export class River {
       if (force < EDDIES.from || !inside(this.bounds, at, EDDIES.near)) return [];
       return [{ kind: 'eddy', lng: at[0], lat: at[1], force }];
     });
+  }
+  /** What of all this the legend names, where a character covers so much ground, m. */
+  seen(wide: number): Seen[] {
+    const here = (at: LngLat) => inside(this.bounds, at);
+    const seen: Seen[] = [];
+    if (wide < SHOWN.banks && this.level < SHOWN.drowned && this.slumps.banked(this.bounds))
+      seen.push('banks');
+    if (wide < SHOWN.rapids && this.creeks.rapids(this.bounds).some(({ at }) => here(at)))
+      seen.push('rapids');
+    if (wide < SHOWN.fans && this.fans.all.some(({ way, at }) => here(way.steps[at]!.at)))
+      seen.push('creek-mouths');
+    return seen;
   }
   /** The river's place closest to the middle of the view, of those in it that the tide gets to. */
   get tidal(): LngLat | undefined {
@@ -202,10 +257,19 @@ export class River {
     this.creeks.draw(gl, programs, targets, frame, this.bounds, waterLit(frame));
   };
 
+  /** Among the ground's characters, before the bridges: the creeks as they always are. */
+  readonly drawBrooks = (...[gl, programs, targets, frame]: Parameters<Drawing>): boolean =>
+    this.brooks.draw(gl, programs, targets, frame, this.creeks.laid);
+  /** Adds what the creeks bring into the rivers to the mud there is already (`DrawingFrame.mud`). */
+  drawMud(gl: GL, programs: Programs, frame: DrawingFrame, mud: WebGLTexture | undefined) {
+    return this.fans.draw(gl, programs, frame, this.bounds, mud);
+  }
+
   clear() {
     this.trails.clear();
     this.heard.clear();
     this.cues = [];
+    this.slumped = undefined;
     this.touches = NONE;
   }
 }
