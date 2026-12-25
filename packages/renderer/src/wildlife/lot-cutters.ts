@@ -121,7 +121,7 @@ export class LotCutters implements Troop {
     return {
       added: [man],
       ...(works && { touches: [clippings(man, clock)] }),
-      ...(cues && { cues: [{ kind: 'trimmer', id: id!, lng, lat }] }),
+      ...(cues && { cues: [{ kind: 'trimmer', id: id, lng, lat }] }),
       ...(changed && { changed }),
     };
   }

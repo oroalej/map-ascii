@@ -28,7 +28,7 @@ const blown = (more: Parameters<typeof viewOf>[2] = {}, strength = 0.9) => ({
 });
 
 it('takes leaves off a roof over the edge that the wind goes out over, and lifts what lies there', () => {
-  const lift = vi.fn();
+  const lift = vi.fn<(at: readonly [number, number], reach: number) => void>();
   const { frames, cues } = played(new RoofSweeps(lift), blown(), 12);
   expect(cues[0]).toMatchObject({ kind: 'rustle' });
   const [at] = lift.mock.calls[0]!;

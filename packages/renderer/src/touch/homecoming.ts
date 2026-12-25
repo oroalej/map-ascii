@@ -13,14 +13,7 @@ import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import { dist } from '../math';
 import type { TileDraw } from '../passes';
-import {
-  EXTENT,
-  insidePolygon,
-  lngLatToTile,
-  metersPerUnit,
-  ringCentroid,
-  type TilePoint,
-} from '../raster/tile-space';
+import { EXTENT, insidePolygon, lngLatToTile, type TilePoint } from '../raster/tile-space';
 import { blockOf, homesNear, type Block, type Home } from './home-blocks';
 import type { Touch } from './touches';
 

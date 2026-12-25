@@ -2368,7 +2368,7 @@ export function buildTileGeometry(
     if (drives) mesh.drives = drives;
     // Nobody knows which land lay idle in an earlier year, nor where no quarter is told.
     if (overgrowth && g === main && buildings && quarters && finest)
-      lots = emptyLots(fronts, buildings, lotBars(features, mesh.drives), (p) => quarterAt(quarters, ...tileToLngLat(tile!, p)).quarter, unitMeters!, EXTENT); // prettier-ignore
+      lots = emptyLots(fronts, buildings, lotBars(features, mesh.drives), (p) => quarterAt(quarters, ...tileToLngLat(tile, p)).quarter, unitMeters!, EXTENT); // prettier-ignore
     if (g === main && lots) mesh.lots = lots;
     if (mesh.records.length === 0 && !bridges) continue;
     roadsOf.set(g, mesh);

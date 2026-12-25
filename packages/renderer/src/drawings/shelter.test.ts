@@ -25,7 +25,15 @@ const [programs, targets, none] = [{}, {}, {}] as [Programs, CellTargets, WebGLT
 const layers = { region: [], tiles: [] };
 const frame = (weather: object, over: object = {}) =>
   ({
-    ...{ box: [7, 12], base: [3, 4], offset: [2, 5], slots: [50, 30], layers, ground: 'ground', metersPerPx: 0.05 },
+    ...{
+      box: [7, 12],
+      base: [3, 4],
+      offset: [2, 5],
+      slots: [50, 30],
+      layers,
+      ground: 'ground',
+      metersPerPx: 0.05,
+    },
     ...{ view: { camera: { zoom: 20 }, width: 345, height: 350 } },
     ...{ grid: { shiftX: 10, shiftY: 20 }, weather: { rain: 1, wind: null, ...weather } },
     ...over,

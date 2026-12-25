@@ -60,7 +60,7 @@ export const lotBars = (
   drives: Float32Array | undefined,
 ): LotBar[] => [
   ...features.flatMap(({ feature: { type, properties }, rings }): LotBar[] => {
-    const cls = String(properties.class ?? '');
+    const cls = typeof properties.class === 'string' ? properties.class : '';
     if (type === 3) return /^(admin|place)/.test(cls) ? [] : [{ rings }];
     return type === 2 && cls in LINES ? [{ rings, half: LINES[cls]! }] : [];
   }),

@@ -33,7 +33,7 @@ const kept = ({ under = 1, wet = 0, bursts }: DrawingFrame['weather']) =>
   under < 1 && (wet > 0 || !!bursts?.length);
 /** Whether it matters what lies in the shade: some of it is drying (shaders/drawings/wet.ts), or green. */
 const shades = ({ weather: { rain, wet = 0, year }, metersPerPx, box }: DrawingFrame) =>
-  (wet > 0 && rain < SHADE.rain) || mossiness(year, metersPerPx * box[0]!) > 0;
+  (wet > 0 && rain < SHADE.rain) || mossiness(year, metersPerPx * box[0]) > 0;
 
 /** Draws it, if there is any; the picks of what stands still are bound again after it. */
 export function castShelter(
@@ -70,7 +70,7 @@ export function castShelter(
     gl.colorMask(channel === 0, channel === 1, false, false);
     gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
     // The characters' own grid, from the first of them: a px of it is one of the canvas.
-    const [width, height] = [slots[0] * box[0]!, slots[1] * box[1]!];
+    const [width, height] = [slots[0] * box[0], slots[1] * box[1]];
     const from = { ...grid, shiftX: grid.shiftX - offset[0]!, shiftY: grid.shiftY - offset[1]! };
     const of = { ...frame, view: { ...view, width, height }, grid: from };
     for (const fall of falls) drawCasts(gl, programs, info, targets, of, fall);
