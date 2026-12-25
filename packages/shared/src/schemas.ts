@@ -13,6 +13,7 @@ export { OsmId } from './schema-primitives';
 import { isDetailSelection, type DetailSelection } from './detail-selection';
 import { SignalPosition } from './signal-layout';
 import {
+  CLOUD_LOOKS,
   RAIN_KINDS,
   WIND_MANNERS,
   WIND_STRENGTHS,
@@ -1640,6 +1641,12 @@ const ShowersSchema = z.strictObject({
   source: z.string().min(1),
 });
 
+const CloudsSchema = z.strictObject({
+  looks: z.array(z.enum(CLOUD_LOOKS)).length(12),
+  gray: monthly(),
+  source: z.string().min(1),
+});
+
 const FloodsSchema = z.strictObject({
   lowlands: z
     .array(
@@ -1766,6 +1773,7 @@ export const Climate = z
       .optional(),
     mist: MistSchema.optional(),
     showers: ShowersSchema.optional(),
+    clouds: CloudsSchema.optional(),
     floods: FloodsSchema.optional(),
     mountain: MountainSchema.optional(),
     trees: z

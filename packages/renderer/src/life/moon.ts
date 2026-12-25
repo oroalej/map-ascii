@@ -5,6 +5,8 @@
  * from the clock, so it is not live data. And what it does to the characters (`moonlitGlsl`).
  */
 
+import type { Sun } from './sun';
+
 const RAD = Math.PI / 180;
 /** J2000.0: 2000-01-01 12:00 UTC. */
 const J2000_MS = Date.UTC(2000, 0, 1, 12);
@@ -50,15 +52,27 @@ export function moonHourAngle(date: Date, lng: number): number {
 const hourAngle = (d: number, lng: number, ra: number) =>
   RAD * (280.16 + 360.9856235 * d) + lng * RAD - ra;
 
-/** The moon's altitude above the horizon in degrees at `date`, seen from `lng`, `lat`. */
-export function moonAltitude(date: Date, lng: number, lat: number): number {
+/** Where the moon is at `date`, seen from `lng`, `lat`, in degrees, as `solarPosition` has the sun. */
+export function moonPosition(date: Date, lng: number, lat: number): Sun {
   const d = days(date);
   const { ra, dec } = moonCoords(d);
+  const past = hourAngle(d, lng, ra);
   const phi = lat * RAD;
-  const sinAlt =
-    Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(hourAngle(d, lng, ra));
-  return Math.asin(Math.max(-1, Math.min(1, sinAlt))) / RAD;
+  const sinAlt = Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(past);
+  // Measured from the south, westward; turned to the compass.
+  const fromSouth = Math.atan2(
+    Math.sin(past),
+    Math.cos(past) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi),
+  );
+  return {
+    altitude: Math.asin(Math.max(-1, Math.min(1, sinAlt))) / RAD,
+    azimuth: (((fromSouth / RAD + 180) % 360) + 360) % 360,
+  };
 }
+
+/** The moon's altitude above the horizon in degrees at `date`, seen from `lng`, `lat`. */
+export const moonAltitude = (date: Date, lng: number, lat: number): number =>
+  moonPosition(date, lng, lat).altitude;
 
 /** How much of the moon's face is lit at `date`: 0 at new moon, 1 at full moon. */
 export function moonIllumination(date: Date): number {
@@ -87,6 +101,35 @@ const smoothstep = (lo: number, hi: number, x: number) => {
  */
 export function moonlight(date: Date, lng: number, lat: number): number {
   return moonIllumination(date) * smoothstep(-3, 15, moonAltitude(date, lng, lat));
+}
+
+/**
+ * From where to where the moon has to be lit, and to stand, and how far below the horizon the sun has
+ * to be, degrees, for shadows that can be seen.
+ */
+export const MOON_SHADOW = { lit: [0.75, 0.95], up: [10, 25], sun: [2, 6] } as const;
+
+/** The moon as shadows fall from it, and how dark they are, 0–1. */
+export type MoonCast = Sun & { shade: number };
+
+/**
+ * The moon while it is bright enough to cast shadows: near full, well up, after dark (the sun's height
+ * tells, degrees), and with no closed sky before it. Undefined at all other times.
+ */
+export function moonCast(
+  date: Date,
+  lng: number,
+  lat: number,
+  sunAltitude: number,
+  cover: number,
+): MoonCast | undefined {
+  const dark = smoothstep(...MOON_SHADOW.sun, -sunAltitude) * (1 - cover * cover);
+  if (dark <= 0) return undefined;
+  const lit = smoothstep(...MOON_SHADOW.lit, moonIllumination(date));
+  if (lit <= 0) return undefined;
+  const at = moonPosition(date, lng, lat);
+  const shade = dark * lit * smoothstep(...MOON_SHADOW.up, at.altitude);
+  return shade > 0 ? { ...at, shade } : undefined;
 }
 
 /**

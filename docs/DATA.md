@@ -493,6 +493,8 @@ LandmarkFact {
 
 ```
 
+**Clouds and gray days** (`climate.clouds`; SPEC.md §4 "Clouds" and "Gray days"). Optional, with a `source`. `looks` has the clouds of each month, January first: `puffs` (small, apart), `heaps` (large and slow) or `rows` (in long bands along the month's wind). `gray` is the share of each month's days, 0–1, on which the sky stays closed and dry.
+
 **The year** (`climate.trees`, `climate.grass`, `climate.rivers`, `climate.termites`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
 
 | Field | Unit | What it means |

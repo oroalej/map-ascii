@@ -64,7 +64,7 @@ flat in vec4 v_ends;
 flat in vec3 v_shape;
 flat in vec3 v_runs;
 uniform vec3 u_fall;
-uniform float u_sunny;         // 0-1: how dark the sun has it
+uniform float u_sunny;         // 0-1: how dark the sun has it, or the moon
 void main() {
   vec2 mid = middle();
   int made = madeAt(mid);
