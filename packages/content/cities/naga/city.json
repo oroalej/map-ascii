@@ -3324,6 +3324,19 @@
           "source": "Flowers mostly February to May in the Philippines and drops its leaves where rain is seasonal: World Agroforestry, Pterocarpus indicus. https://apps.worldagroforestry.org/treedb2/AFTPDFS/Pterocarpus_indicus.PDF ; most in March and April: SunStar, 15 January 2010. https://www.sunstar.com.ph/more-articles/save-our-national-tree ; in bursts, whole avenues together, for a day at a time: The Freeman, 13 June 2011. https://philstar.com/cebu-news/2011/06/13/695428/native-tree-month-narra . Sources disagree on when it is bare, and in a city without a true dry season it may stay green, so its thinner crowns in February and March are illustrative. On Naga's roads: a letter in the Bicol Mail, 26 April 2018. https://www.bicolmail.net/single-post/2018/04/26/to-cut-or-not-the-trees ; 33 of 146 roadside trees in Barangay Del Rosario: Ateneo de Naga tree census, 2019. https://shanebimeda.github.io/Trees_in_the_City_Project/ . Its places and its share are illustrative."
         },
         {
+          "name": "Mango",
+          "look": "dome",
+          "share": 0.35,
+          "flowers": {
+            "color": "#ffe794",
+            "months": [1, 0.7, 0.15, 0, 0, 0, 0, 0, 0, 0, 0.05, 0.35],
+            "carpet": 0.3
+          },
+          "leaves": [0.88, 0.98, 1, 1, 0.85, 0.98, 1, 1, 1, 1, 0.95, 0.8],
+          "young": "#d0693c",
+          "source": "The regular bloom in the Philippines is from November or December to February: Mango Farming Guide for the Philippines. https://www.scribd.com/document/54115609/Guide-to-Growing-Mango ; the panicles are yellowish on reddish stalks, and young leaves flush coppery red to bronze before they turn green: National Parks Board, Singapore. https://www.nparks.gov.sg/florafaunaweb/flora/3/0/3013 . Nothing found gives the months for Naga itself, so the numbers by month, how much of a crown flushes and when are illustrative. The Freeman, 11 July 2013, names narra, mango, acacia, mahogany and talisay among 651 trees to be cut in Naga. https://www.philstar.com/the-freeman/opinion/2013/07/11/964165/please-help-save-651-trees-naga ; its places and its share are illustrative."
+        },
+        {
           "name": "Talisay",
           "look": "layered",
           "share": 0.85,
@@ -3376,10 +3389,54 @@
         "name": "Bamboo (kawayan)",
         "look": "bamboo",
         "share": 0.45,
-        "source": "Illustrative: where the clumps stand and how many there are is made up, not a survey. Kawayan tinik (Bambusa blumeana) grows well along Philippine river banks and stands floods, 15 to 25 m tall, 10 to 40 culms to a clump, planted 8 to 10 m apart: PROSEA. https://uses.plantnet-project.org/en/Bambusa_blumeana_(PROSEA) ; bamboo is planted on the banks of the Bicol River basin against erosion: Philippine Daily Inquirer, 9 February 2021. https://newsinfo.inquirer.net/1394058/denr-uses-bamboo-to-prevent-riverbank-erosion-in-3-bicol-provinces"
+        "leaves": [0.9, 0.75, 0.55, 0.45, 0.7, 0.97, 1, 1, 1, 1, 1, 0.97],
+        "turning": {
+          "color": "#e9c552",
+          "months": [0.15, 0.45, 0.8, 0.9, 0.45, 0.05, 0, 0, 0, 0, 0, 0.05]
+        },
+        "source": "Illustrative: where the clumps stand and how many there are is made up, not a survey. Kawayan tinik (Bambusa blumeana) grows well along Philippine river banks and stands floods, 15 to 25 m tall, 10 to 40 culms to a clump, planted 8 to 10 m apart: PROSEA. https://uses.plantnet-project.org/en/Bambusa_blumeana_(PROSEA) ; bamboo is planted on the banks of the Bicol River basin against erosion: Philippine Daily Inquirer, 9 February 2021. https://newsinfo.inquirer.net/1394058/denr-uses-bamboo-to-prevent-riverbank-erosion-in-3-bicol-provinces . Bamboos of the seasonal tropics drop most of their leaves in the dry months: most between February and March in northern Laos (Journal of Plant Ecology, 2020). https://academic.oup.com/jpe/article/13/2/150/5684965 ; from January to April in dry tropical India. https://www.researchgate.net/publication/231875241 . No study of kawayan tinik in Bicol was found, so the months, set to Naga's driest ones from February to April, and the numbers are illustrative."
+      },
+      "old": {
+        "share": 0.5,
+        "kinds": [
+          {
+            "name": "Old acacia (rain tree)",
+            "look": "grand",
+            "share": 0.5,
+            "leaves": [0.92, 0.75, 0.55, 0.7, 0.95, 1, 1, 1, 1, 1, 1, 1],
+            "source": "Illustrative: which of the mapped trees have grown so old is made up, not a survey. A rain tree's crown is typically some 30 m wide, and up to about 60 m: Wikipedia, Samanea saman. https://en.wikipedia.org/wiki/Samanea_saman ; a Naga council resolution of 2013 calls the acacia, narra, mango, mahogany and talisay along the highway giant trees, 40 to 60 years old. https://www2.naga.gov.ph/wp-content/uploads/2021/06/reso2013-167.pdf ; its months follow the other acacias', a little fuller in January."
+          },
+          {
+            "name": "Old balete",
+            "look": "dense",
+            "share": 0.2,
+            "source": "Illustrative: no old balete in Naga City itself was found described, so where they stand is made up. A century-old one stands in Antipolo, some way outside the city. https://www.nagacityguide.com/365-things-to-do-in-or-near-naga-9-take-a-lil-hike-to-see-the-century-tree/ ; and one in Baao, Camarines Sur. https://umahotel.ph/exploring-the-scenic-places-a-road-trip-guide-to-the-best-spots-near-naga-city/"
+          },
+          {
+            "name": "Old kapok (buboi)",
+            "look": "lofty",
+            "share": 0.3,
+            "flowers": {
+              "color": "#f6f3e6",
+              "months": [0, 0.1, 0.85, 1, 0.4, 0, 0, 0, 0, 0, 0, 0],
+              "carpet": 0.03,
+              "fluff": true
+            },
+            "leaves": [0.6, 0.25, 0.05, 0.08, 0.45, 0.95, 1, 1, 1, 1, 1, 0.9],
+            "source": "Its pods burst open on the tree after the leaves have fallen: Wikipedia, Ceiba pentandra. https://en.wikipedia.org/wiki/Ceiba_pentandra ; the fluff drifts over the campus of UP Los Baños as summer comes, around March and April: GMA News. https://www.gmanetwork.com/news/hashtag/content/687826/floating-fiber-from-kapok-tree-in-uplb-makes-for-a-serene-4pm-scene/story/ . That is in Laguna: nothing was found for Naga, so the months here, the numbers and where the trees stand are illustrative."
+          }
+        ],
+        "roosts": {
+          "source": "Illustrative for Naga, where no such roost was found described. Asian glossy starlings (galansiyang) come in by the thousand to the tall trees of the town square of Tagbilaran, Bohol, at dusk: Birding2asia. https://www.birding2asia.com/InFocus/AsianGlossyStarling.html"
+        }
+      },
+      "shower": {
+        "months": [0.8, 0.35, 0, 0, 0, 0, 0, 0, 0, 0, 0.45, 1],
+        "source": "Illustrative. Talisay sheds most in November and December: Avrotor, 2009. https://avrotor.blogspot.com/2009/11/its-autumn-with-talisay-tree.html ; the northeast monsoon (amihan) comes in surges in those months: PAGASA. https://pagasa.dost.gov.ph/press-release/190 . No source ties the two together for Naga, so when the leaves come down in clouds, and how many, is made up."
       },
       "source": "Illustrative: a mix of shapes for trees whose species OpenStreetMap does not record, after common Philippine town trees (mango, rain tree, talisay, fire tree, coconut). Not a tree survey."
     },
+
     "grass": {
       "dry": [0.05, 0.2, 0.3, 0.5, 0.4, 0.15, 0.05, 0, 0, 0, 0, 0],
       "source": "Naga has no true dry season, but by our own estimate rain falls short of what the sun takes up from February to April: worked out (FAO-56, Hargreaves. https://www.fao.org/4/x0490E/x0490e07.htm ) from the monthly means of the weather station in Naga, 2005 to 2012, Typhoon2000 (one page a year). https://www.typhoon2000.ph/data/archives/2012/2012.htm ; its driest months are February and April. City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; Camarines Sur rainfall normals fall from 437 mm in December to 80 mm in April: DA RFO 5, Regional Seasonal Climate Outlook. https://bicol.da.gov.ph/wp-content/uploads/2025/11/RSCOA-Nov-2025-to-Apr-2026.xlsx-Regional-SCOA.pdf ; and double by May: the same office, January to June 2025. https://bicol.da.gov.ph/wp-content/uploads/2025/01/RSCOA-Revised-Jan-to-June-2025.xlsx-Regional-SCOA-1.pdf ; Philippine plant cover is lowest from March to May and highest from June to November: Philippine Journal of Science 143(2), 2014. https://philjournalsci.dost.gov.ph/home-1/41-vol-143-no-2-december-2014/518-seasonal-and-interannual-variabilities-of-philippine-vegetation-as-seen-from-space . How much of the grass browns is worked out from those rains, not observed: only part of it, in patches, most in the middle of April."

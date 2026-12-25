@@ -24,8 +24,12 @@ import {
   type CropCalendar,
   type ClimateConfig,
   MAX_LOWLANDS,
+  type OldTrees,
+  type TreesConfig,
   type TreeSpecies,
   MOST_TREE_SPECIES,
+  OLD_TREE_LOOKS,
+  treeKinds,
   TREE_LOOKS,
 } from './climate';
 import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
@@ -1505,24 +1509,38 @@ export const Facade = z.strictObject({
   source: Source,
 });
 
+const treeYear = {
+  flowers: z
+    .strictObject({
+      color: dye,
+      months: monthly(),
+      carpet: share,
+      fluff: z.literal(true).optional(),
+    })
+    .optional(),
+  leaves: monthly().optional(),
+  young: dye.optional(),
+  turning: z.strictObject({ color: dye, months: monthly() }).optional(),
+};
+/** What is wrong with a kind whose new leaves have a color but never come out. */
+const sproutsUnseen = (kind: Pick<TreeSpecies, 'young' | 'leaves'>, ctx: z.RefinementCtx) => {
+  if (kind.young && !kind.leaves)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['young'],
+      message: 'only a tree that loses its leaves grows new ones',
+    });
+};
 const TreeSpeciesSchema = z
   .strictObject({
     name: z.string().min(1),
     look: z.enum(TREE_LOOKS),
     share: z.number().gt(0).max(1),
-    flowers: z.strictObject({ color: dye, months: monthly(), carpet: share }).optional(),
-    leaves: monthly().optional(),
-    young: dye.optional(),
-    turning: z.strictObject({ color: dye, months: monthly() }).optional(),
+    ...treeYear,
     source: z.string().min(1),
   })
   .superRefine((kind, ctx) => {
-    if (kind.young && !kind.leaves)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['young'],
-        message: 'only a tree that loses its leaves grows new ones',
-      });
+    sproutsUnseen(kind, ctx);
     if (kind.look !== 'palm' && kind.look !== 'needle') return;
     for (const field of ['flowers', 'leaves', 'turning'] as const)
       if (kind[field])
@@ -1546,6 +1564,31 @@ const SpeciesListSchema = z
         });
     }
   });
+
+/** Each has a crown and a part of the shaders' kinds to itself, by its look. */
+const OldTreesSchema = z.strictObject({
+  share: z.number().gt(0).max(1),
+  kinds: z
+    .array(
+      z
+        .strictObject({
+          name: z.string().min(1),
+          look: z.enum(OLD_TREE_LOOKS),
+          share: z.number().gt(0).max(1),
+          ...treeYear,
+          source: z.string().min(1),
+        })
+        .superRefine(sproutsUnseen),
+    )
+    .min(1)
+    .refine((kinds) => new Set(kinds.map(({ look }) => look)).size === kinds.length, {
+      message: 'each look is one kind of old tree',
+    })
+    .refine((kinds) => kinds.reduce((sum, kind) => sum + kind.share, 0) <= 1 + 1e-9, {
+      message: 'the old trees have shares above 1',
+    }),
+  roosts: z.strictObject({ source: z.string().min(1) }).optional(),
+}) satisfies z.ZodType<OldTrees>;
 
 const ShowersSchema = z.strictObject({
   rainyDays: z.array(z.number().min(0).max(31)).length(12),
@@ -1678,10 +1721,19 @@ export const Climate = z
             name: z.string().min(1),
             look: z.literal('bamboo'),
             share: z.number().gt(0).max(1),
+            leaves: treeYear.leaves,
+            young: treeYear.young,
+            turning: treeYear.turning,
             source: z.string().min(1),
           })
+          .superRefine(sproutsUnseen)
           .optional(),
+        old: OldTreesSchema.optional(),
+        shower: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
         source: z.string().min(1),
+      })
+      .refine((trees) => treeKinds(trees).length <= MOST_TREE_SPECIES, {
+        message: `more than ${MOST_TREE_SPECIES} kinds of tree, with those of the banks and the old ones`,
       })
       .optional(),
     grass: z.strictObject({ dry: monthly(), source: z.string().min(1) }).optional(),

@@ -6,6 +6,7 @@ import {
   ROOF_BUILDING_CLASSES,
   RoofShape,
   type AtlasClass,
+  OLD_TREE_LOOKS,
 } from '@atlas/shared';
 
 /** Point markers the renderer adds on top of features (SPEC.md §4). */
@@ -312,7 +313,14 @@ export const markingOf = (byte: number) => ({
 });
 
 /** Tree kinds by variant byte (the pipeline's `variant`); 0 is unknown. */
-export const TREE_KINDS = ['palm', 'needleleaved', 'broadleaved', 'bamboo'] as const;
+export const TREE_KINDS = [
+  'palm',
+  'needleleaved',
+  'broadleaved',
+  // What the tile worker plants (raster/bank-trees.ts), and what it lets grow old (raster/old-trees.ts).
+  'bamboo',
+  ...OLD_TREE_LOOKS,
+] as const;
 
 /**
  * The per-vertex variant byte from the pipeline's `variant` property: which furniture glyph to

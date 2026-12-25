@@ -226,10 +226,36 @@ describe('the river and the plaza', () => {
 
   it('have a sound of their own each, none of them as loud as when it is clicked', () => {
     const heard = (
-      ['flop', 'snort', 'net', 'haul', 'fish', 'grain', 'coo', 'lap', 'creak'] as const
+      [
+        'flop',
+        'snort',
+        'net',
+        'haul',
+        'fish',
+        'grain',
+        'coo',
+        'lap',
+        'creak',
+        'shower',
+        'roost',
+        'startle',
+      ] as const
     ).map((kind) => new Cues().hear(scene({ zoom: 20 }), at(0, 1, kind), 0)!);
     expect(names(heard)).toEqual([
-      ...['wallow', 'snort', 'castNet', 'haul', 'plop', 'grains', 'coo', 'lap', 'bamboo'],
+      ...[
+        'wallow',
+        'snort',
+        'castNet',
+        'haul',
+        'plop',
+        'grains',
+        'coo',
+        'lap',
+        'bamboo',
+        'shake',
+        'twitter',
+        'wingsFlock',
+      ],
     ]);
     for (const { name, rate, level } of heard) {
       expect(level.gain, name).toBeLessThanOrEqual(SHOT_GAIN[name]);

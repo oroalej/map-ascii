@@ -51,6 +51,10 @@ const KINDS = {
   crinkled: ['leaves', 'leafy', 4, 0.35, 0],
   banana: ['fronds', 'banana', 5, 0.15, 0],
   bamboo: ['bamboo', 'bamboo', 5, 0.4, 0],
+  // The old giants (`OLD_TREE_LOOKS`).
+  grand: ['umbrella', 'grand', 6, 0.2, 0],
+  dense: ['leaves', 'dense', 1, 0.9, 0],
+  lofty: ['leaves', 'lofty', 3, 0.45, 0],
 } as const satisfies Record<string, readonly [keyof typeof Way, Sort, number, number, number]>;
 const NAMES = Object.keys(KINDS) as (keyof typeof KINDS)[];
 /**
@@ -69,6 +73,9 @@ const SWAY: Record<keyof typeof KINDS | 'low', readonly [number, number, number,
   crinkled: [1.8, -0.35, 0.1, 1],
   banana: [2, 0, 0.45, 1],
   bamboo: [8, 0.4, 0.1, 1],
+  grand: [0.6, 0, 0, 1.2],
+  dense: [0.5, -0.2, 0, 0.6],
+  lofty: [1, -0.3, 0, 0.8],
   low: [1.5, -0.3, 0.2, 1],
 };
 /** A clump of bamboo bends over as a whole, its foot staying where it is: up to how far its tips go, radii. */
@@ -119,6 +126,10 @@ const LEAF_FADES = 0.55;
 const LEAVES_CHANGE = 3;
 /** How much of a crown in full flower is flowers: a few leaves show between them. */
 const BLAZE = 0.93;
+/** And how much of one whose pods are open is fluff: tufts along its bare boughs. */
+const TUFTS = 0.22;
+/** How thick an old giant's limbs are at its trunk, crown radii; toward their tips they thin out. */
+const GIRTH = 0.065;
 /** How far petals lie, crown radii, and at least characters past its rim. */
 const SPILL = { radii: 1.9, least: 2.4 } as const;
 
@@ -239,6 +250,13 @@ void main() {
       for (int i = 0; mapped && i < ${MOST_TREE_SPECIES}; i++) rest = rest || int(u_species[i].x) == tree.look;
       if (kind == ${Is.tiered} && stray && (rest || sort < 110u) && radius < 3.6 * u_perMeter) kind = ${Is.banana};
       if (kind == ${Is.umbrella} && stray && (rest || sort < 50u)) kind = ${Is.bamboo};
+      // Those have the year of the bamboo along the rivers.
+      for (int i = 0; kind == ${Is.bamboo} && !own && i < ${MOST_TREE_SPECIES}; i++)
+        if (int(u_species[i].x) == kind) {
+          tree.kind = i;
+          own = true;
+          now = treeNow(i, tree.seed);
+        }
       ivec4 is = u_kinds[kind];
       way = is.x;
       form = is.y + int(dice.y * float(is.z));
@@ -262,7 +280,7 @@ void main() {
   }
   // Yellow-green in the sun and blue-green in the shade; some trees olive, some fresh, some dark.
   vec2 looks = u_hues[kind];
-  float hue = clamp(looks.x + 0.7 * dice.w - 0.28, 0.0, 1.0), full = 0.82 + 0.3 * dice.x;
+  float hue = clamp(looks.x + 0.7 * dice.w - 0.28, 0.0, 1.0), full = (0.82 + 0.3 * dice.x) * (kind == ${Is.dense} ? 0.72 : 1.0);
   // Under a closed sky it is dimmer; a cloud's own shadow comes over it later (clouds.ts).
   cloudShade = closedSky();
   vec3 day = daylit(vec3(0.7)) / 0.7;
@@ -284,7 +302,7 @@ void main() {
   // Trees of a grove share their low dice.
   v_form = ivec4(way, form, u_kinds[kind].w, int(more & 4095u));
   // Flowers on bare boughs leave gaps.
-  v_tree = vec3(radius, high, named ? now.x * mix(0.72, ${BLAZE}, now.y) : -looks.y);
+  v_tree = vec3(radius, high, named ? now.x * (fluffy(tree.kind) ? ${TUFTS} : mix(0.72, ${BLAZE}, now.y)) : -looks.y);
   // From afar it leans by a character that is more ground than that.
   vec4 sway = u_sway[u_grow >= ${Grow.bushes} ? ${NAMES.length} : kind];
   float give = sway.x * max(u_perMeter, 0.9 * u_box.x);
@@ -513,8 +531,8 @@ void main() {
   if (!u_litter) slot -= ivec2(floor(lean / u_box + 0.5));
   ivec2 own = slot;
   uint speck = cellHash(way == ${Way.row} ? site() : slot + ivec2(v_form.w, 77));
-  float grain = float(speck & 255u) / 255.0, light = 0.5, bloom = 0.0, wood = 0.0;
-  bool leaves = false, foliage = false;
+  float grain = float(speck & 255u) / 255.0, light = 0.5, bloom = 0.0, wood = 0.0, straw = 0.0;
+  bool leaves = false, foliage = false, giant = false;
   // Which of its leaves go first: those at the rim, and in patches. And the bough there, if any.
   uint fate = cellHash(ivec2(int(speck >> 1u), 3)), spray = cellHash((slot + 128) / ivec2(3, 2) + v_form.w);
   float stays = 0.25 * float(fate & 255u) / 255.0 + 0.3 * float(spray & 255u) / 255.0;
@@ -532,7 +550,7 @@ void main() {
       vec2 from = vec2(slot - ivec2(4, 3 + v_form.y % 3)) * u_box;
       light = 0.52 + 0.45 * dot(from, sun) / v_tree.x + (grain - 0.5) * 0.2;
       if (glyph == '*') light = 1.0;
-      foliage = v_form.y < ${stampOf('palm0')};
+      foliage = v_form.y < ${stampOf('palm0')} || (v_form.y >= ${stampOf('cane0')} && glyph != '|');
       stays += 0.16 + 0.15 * (1.0 - length(from) / v_tree.x);
       if (from == vec2(0.0)) bough = '*';
       else if (fract(atan(from.y, from.x) * ${float(BOUGHS.count / (2 * Math.PI))} + float(v_form.w & 63) / 64.0) < ${float(BOUGHS.wide)}) bough = blade(from);
@@ -562,10 +580,13 @@ void main() {
     bool leafy = way < ${Way.fronds};
     vec4 form = formAt(v_form.y, p);
     bool flat_ = way == ${Way.umbrella};
+    giant = leafy && v_form.y >= ${firstForm('grand')};
     if (!u_litter && (flat_ ? (speck & 3u) != 0u : leafy && v_year.x < 1.0)) {
       // An umbrella's limbs show through its leaves, but not through its flowers; any other's, once
       // its leaves are gone.
-      vec4 limb = formAt(flat_ ? v_form.y + ${SORTS.umbrella} : ${firstForm('bare')} + v_form.w % ${SORTS.bare}, p);
+      vec4 limb = formAt(flat_ ? ${firstForm('limbs')} + (v_form.y - ${firstForm('umbrella')}) % ${SORTS.limbs} : ${firstForm('bare')} + v_form.w % ${SORTS.bare}, p);
+      float girth = giant ? ${GIRTH} * max(1.0 - float((glyphOf(limb) - 1) & 127) / 100.0, 0.0) : 0.0;
+      if (limb.a > 0.0 && abs(limb.r - 0.5) < girth) limb.r = 0.5;
       if (limb.a > 0.0 && abs(limb.r - 0.5) * radius < 0.5 * thick(facing(limb))) {
         if (flat_ && float(speck >> 10u & 255u) / 255.0 >= v_tree.z) {
           form = limb;
@@ -617,11 +638,15 @@ void main() {
           out_ *= sign(dot(out_, p) + 0.0001);
           glyph = grain < 0.6 ? blade(out_ + 0.75 * sign(off) * n) : grain < 0.72 ? ''' : grain < 0.84 ? ',' : '\`';
           light = 0.36 + 0.2 * length(p) + 0.25 * dot(p, sun) + 0.3 * (float(speck >> 8u & 255u) / 255.0 - 0.5);
+          foliage = true;
+          stays += 0.16 + 0.12 * length(p);
+          // What shows where one is off: the dark between the culms, with litter in it.
+          bough = grain < 0.2 ? '.' : grain < 0.3 ? ':' : ' ';
         } else if (glyph < 0 && dot(p, p) < 0.9) {
           // Between them it is dark down to the foot, with a few leaves in there.
           glyph = grain < 0.16 ? ':' : grain < 0.34 ? ',' : grain < 0.5 ? '.' : ' ';
           light = 0.0;
-        }
+        } else straw = 0.8 * v_year.y;
       } else if (glyph < 0 && (along < 129 || (abs(off) < 1.4 * thick(n) && t < min(0.1 * radius / u_box.x, 0.85)))) {
         // Leaflets open off the rib, half a turn of the character's own box each way: as far as they
         // reach, and nearer the trunk at least a character of them.
@@ -652,7 +677,8 @@ void main() {
   bool gone = foliage && v_year.x < 0.99 && stays < bareTo(v_year.x);
   float fresh = foliage && !gone && v_sprout.y < 0.99 ? freshness(stays, float(fate >> 8u & 255u) / 255.0) : 0.0;
   // New leaves let the light through: no deep shade between them.
-  bool flowers = foliage && flower < v_tree.z;
+  // Of an old giant's bare boughs none is hidden, and what hangs on them hangs far out.
+  bool flowers = foliage && flower < v_tree.z * (giant ? 1.3 * length(vec2(slot) * u_box) / v_tree.x : 1.0) && !(giant && gone && bough >= 0);
   if (fresh > 0.4) tone = max(tone, 1);
   // A small one is all in the sun, so that its flowers and new leaves show from afar.
   if (way == ${Way.small} && (flowers || fresh > 0.4)) {
@@ -678,9 +704,10 @@ void main() {
   vec3 color = tone == 0 ? v_deep : tone == 1 ? v_mid : v_lit;
   if (turned) color = mix(color, v_lit.g * vec3(0.86, 1.0, 0.92), 0.75);
   if (foliage && float(fate >> 24u) / 255.0 < v_year.y) color = v_turned * (0.5 + 0.25 * float(tone));
+  color = mix(color, v_turned * (0.6 + 0.2 * float(tone)), straw);
   color = mix(color, dyeOf(v_sprout.z) * (0.7 + 0.15 * float(tone)), fresh);
   color = mix(color, v_bloom * (0.6 + 0.2 * float(tone)), bloom);
-  color = mix(color, dot(v_mid, vec3(1.0)) * (gone ? vec3(0.37, 0.32, 0.28) : vec3(0.42, 0.31, 0.22)) * (0.6 + 0.4 * float(tone)), wood);
+  color = mix(color, dot(v_mid, vec3(1.0)) * (gone ? vec3(0.37, 0.32, 0.28) * (giant ? 1.7 : 1.0) : vec3(0.42, 0.31, 0.22)) * (0.6 + 0.4 * float(tone)), wood);
   // Less of the dust shows on what has a color of its own, or has just been turned over.
   if (v_dust.a > 0.0) color = dusted(color, way == ${Way.row} ? at : (v_trunk + vec2(own) + 0.5) * u_box - u_offset, way == ${Way.row} ? vec2(0.5) : vec2(own) * u_box / v_tree.x, v_form.w, tone, grain, bloom > 0.0 ? 0.35 : wood > 0.0 ? 0.6 : turned ? 0.4 : 1.0);
   color *= lamplit(inCells, cell);
@@ -818,7 +845,7 @@ void main() {
   if (u_wind < holds) return;
   Tree tree = placeTree();
   // The larger the crown is on the screen, the more; palms and pines keep theirs.
-  if (tree.look >= ${Is.palm} || float(leaf) * max(0.4 * u_perMeter, 0.5 * u_box.x) > tree.radius) return;
+  if ((tree.look >= ${Is.palm} && tree.look <= ${Is.bamboo}) || float(leaf) * max(0.4 * u_perMeter, 0.5 * u_box.x) > tree.radius) return;
   // The gust that was over it then has been carried on since.
   vec2 ground = u_meterOrigin + (tree.trunk + u_shift) / u_cell * u_meterStep;
   float gust = u_wind * gustOver(ground + u_windDir * u_wind * ${float(GUST.speed)} * age);

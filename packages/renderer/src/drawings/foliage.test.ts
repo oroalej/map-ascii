@@ -22,9 +22,9 @@ const at = (texels: Uint8Array, x: number, y: number) => {
 
 describe('leafy forms', () => {
   it('are full in the middle, and end about a radius from the trunk', () => {
-    for (const flat of [false, true])
+    for (const sort of ['leafy', 'umbrella', 'dense'] as const)
       for (let seed = 1; seed < 9; seed++) {
-        const form = leafyForm(seed, flat);
+        const form = leafyForm(seed, sort);
         for (let k = 0; k < 16; k++) {
           const [x, y] = [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)];
           expect(at(form, 0.4 * x, 0.4 * y)[0]).toBeLessThan(128);
@@ -34,7 +34,7 @@ describe('leafy forms', () => {
   });
 
   it('face away from it along their rim', () => {
-    const form = leafyForm(3, false);
+    const form = leafyForm(3, 'leafy');
     for (let j = 0; j < size; j++)
       for (let i = 0; i < size; i++) {
         const [r, nx, ny] = form.subarray(4 * (j * size + i));

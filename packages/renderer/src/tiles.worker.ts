@@ -12,6 +12,7 @@ import {
   buildResidentialSites,
   createIdRegistry,
   transferables,
+  type OldTreesHere,
 } from './raster/geometry';
 import type { WorkerRequest, WorkerResponse, ResidentialResponse } from './tiles';
 import { prepareMemorialSites } from './life/seasonal-candles';
@@ -39,6 +40,7 @@ let lawns = false;
 let unpaved: ReadonlySet<string> | undefined;
 let humps = false;
 let bamboo = 0;
+let old: OldTreesHere | undefined;
 let eras: EraTiles | undefined;
 const registry = createIdRegistry();
 
@@ -80,6 +82,10 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'bamboo') {
     bamboo = request.share;
+    return;
+  }
+  if (request.type === 'old') {
+    old = request.old;
     return;
   }
   if (request.type === 'history') {
@@ -129,6 +135,7 @@ async function handle(request: WorkerRequest) {
     bamboo,
     humps,
     unpaved,
+    old,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

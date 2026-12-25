@@ -29,6 +29,10 @@ export const SORTS = {
   bamboo: 4,
   /** What is left of a crown that has lost its leaves. */
   bare: 3,
+  /** The crowns of the old giants, whose form has more to it. */
+  grand: 2,
+  dense: 2,
+  lofty: 2,
 } as const;
 export type Sort = keyof typeof SORTS;
 const NAMES = Object.keys(SORTS) as Sort[];
@@ -65,36 +69,66 @@ function around(
 }
 
 /**
- * Clumps of leaves round a crown and over its middle, each a dome of its own, and sprays all over
- * them. `flat` spreads them in one layer, as an umbrella's are.
+ * How the clumps of a crown lie: how many round it and over its middle, and how wide they are, radii;
+ * how far out those over the middle go; how much higher it stands there; how high each
+ * is for its width; and how many sprays it has.
  */
-export function leafyForm(seed: number, flat: boolean): Uint8Array {
+type Clumps = {
+  rim: number;
+  inner: number;
+  wide: readonly [rim: number, inner: number];
+  spread: number;
+  high: number;
+  dome: number;
+  sprays: number;
+};
+/** Those of each sort with leaves. An umbrella's are spread in one layer. */
+const CLUMPS = {
+  leafy: (seed) => {
+    const rim = 5 + (seed % 4);
+    return { rim, inner: 2 + Math.round(rim / 2), wide: [0.14 + 1.6 / rim, 0.36], spread: 0.5, high: 0.8, dome: 0.8, sprays: 90 }; // prettier-ignore
+  },
+  umbrella: (seed) => ({ rim: 8 + (seed % 3), inner: 5, wide: [0.34, 0.36], spread: 0.5, high: 0.2, dome: 0.8, sprays: 90 }), // prettier-ignore
+  // An old rain tree: a wide, low roof of many small clouds of leaves.
+  grand: (seed) => ({ rim: 12 + (seed % 3), inner: 15, wide: [0.24, 0.195], spread: 0.7, high: 0.25, dome: 3.4, sprays: 170 }), // prettier-ignore
+  // A balete: crowded domes, highest in the middle.
+  dense: (seed) => ({ rim: 10 + (seed % 3), inner: 12, wide: [0.27, 0.27], spread: 0.6, high: 0.6, dome: 2, sprays: 150 }), // prettier-ignore
+  // A kapok: clumps at the ends of limbs that stand out like spokes, with the sky between them.
+  lofty: (seed) => ({ rim: 8 + (seed % 2), inner: 7, wide: [0.23, 0.2], spread: 0.55, high: 0.4, dome: 2.2, sprays: 120 }), // prettier-ignore
+} satisfies Partial<Record<Sort, (seed: number) => Clumps>>;
+export type Leafy = keyof typeof CLUMPS;
+const isLeafy = (sort: Sort): sort is Leafy => sort in CLUMPS;
+
+/** Clumps of leaves round a crown and over its middle, each a dome of its own, and sprays all over them. */
+export function leafyForm(seed: number, sort: Leafy): Uint8Array {
   const dice = rolls(seed);
-  const [turn, rim] = [dice() * TAU, flat ? 8 + (seed % 3) : 5 + (seed % 4)];
-  const inner = flat ? 5 : 2 + Math.round(rim / 2);
-  const wide = flat ? 0.34 : 0.14 + 1.6 / rim;
+  const turn = dice() * TAU;
+  const { rim, inner, wide, spread, high: rises, dome, sprays }: Clumps = CLUMPS[sort](seed);
   const [edge, high, near] = [9, 0, 1].map((from) => new Float32Array(SIZE * SIZE).fill(from));
   const [clump, spray, out] = [2, 2, 2].map((size) => new Float32Array(SIZE * SIZE * size));
   for (let k = 0; k < rim + inner; k++) {
     const outer = k < rim;
-    const r = (outer ? wide : 0.36) * (0.78 + 0.44 * dice());
-    const far = outer ? 1 - r * (0.92 + 0.2 * dice()) : 0.5 * Math.sqrt((k - rim + 0.3) / inner);
+    const r = wide[outer ? 0 : 1] * (0.78 + 0.44 * dice());
+    const far = outer ? 1 - r * (0.92 + 0.2 * dice()) : spread * Math.sqrt((k - rim + 0.3) / inner);
     const at = turn + (outer ? ((k + 0.6 * (dice() - 0.5)) / rim) * TAU : k * GOLDEN);
-    const lift = (flat ? 0.2 : 0.8) * (1 - far * far) + 0.16 * dice();
+    const lift = rises * (1 - far * far) + 0.16 * dice();
     around(Math.cos(at) * far, Math.sin(at) * far, 9, (i, dx, dy) => {
       const d = Math.sqrt(dx * dx + dy * dy);
       if (d - r < edge![i]!) {
         edge![i] = d - r;
         out!.set([dx / (d || 1), dy / (d || 1)], 2 * i);
       }
-      const up = d < r ? lift + 0.8 * Math.sqrt(r * r - d * d) : 0;
+      const up = d < r ? lift + dome * Math.sqrt(r * r - d * d) : 0;
       if (up <= high![i]!) return;
       high![i] = up;
       clump!.set([dx / r, dy / r], 2 * i);
     });
   }
-  for (let k = 0; k < SPRAYS; k++) {
-    const [at, far, r] = [k * GOLDEN, Math.sqrt((k + 0.5) / SPRAYS) * 1.05, 0.13 + 0.05 * dice()];
+  // The more there are, the smaller each is.
+  const small = Math.sqrt(90 / sprays);
+  for (let k = 0; k < sprays; k++) {
+    const [at, far] = [k * GOLDEN, Math.sqrt((k + 0.5) / sprays) * 1.05];
+    const r = (0.13 + 0.05 * dice()) * small;
     around(Math.cos(at) * far, Math.sin(at) * far, r, (i, dx, dy) => {
       const d = (dx * dx + dy * dy) / (r * r);
       if (d >= near![i]!) return;
@@ -122,7 +156,6 @@ export function leafyForm(seed: number, flat: boolean): Uint8Array {
   });
   return texels;
 }
-const SPRAYS = 90;
 /** Turned by this from each to the next, they never line up. */
 const GOLDEN = 2.39996;
 
@@ -295,6 +328,7 @@ export const LEAVES: readonly (readonly [string, string, string])[] = [
   ["'.,:", 'v^v"', '%V&^'], // long ones
   ['.,:;', '{%}"', '&{%}'], // crinkled
   [',:.`', '"\'""', '"%""'], // fine
+  [':;"\'', '*%"*', '%*&%'], // feathers in a thick old roof
   ['*:%*', '%*&*', '@&%@'], // blossom
 ];
 /** Which of them flowers are drawn with, whatever the leaves of their tree. */
@@ -311,9 +345,8 @@ export type Part = { x: number; y: number; width: number; height: number; texels
 export function formPart(form: number): Part {
   let sort: Sort = 'leafy';
   for (const name of NAMES) if (form >= firstForm(name)) sort = name;
-  const flat = sort === 'umbrella';
   const seed = form * 13 + 5;
-  const texels = flat || sort === 'leafy' ? leafyForm(seed, flat) : frondForm(frondsOf(sort, seed));
+  const texels = isLeafy(sort) ? leafyForm(seed, sort) : frondForm(frondsOf(sort, seed));
   const [x, y] = [(form % COLUMNS) * SIZE, Math.floor(form / COLUMNS) * SIZE];
   return { x, y, width: SIZE, height: SIZE, texels };
 }

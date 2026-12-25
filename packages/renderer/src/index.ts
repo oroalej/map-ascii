@@ -1434,6 +1434,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   if (options.climate?.rivers) source.setRivers();
   const banked = options.climate?.trees?.banks;
   if (banked) source.setBamboo(banked.share);
+  const old = options.climate?.trees?.old;
+  if (old) {
+    let to = 0;
+    const kinds = old.kinds.map(({ look, share }) => ({ look, to: (to += share) }));
+    source.setOldTrees({ share: old.share, kinds });
+  }
   if (options.unpaved) source.setUnpaved(options.unpaved);
 
   const names = new AtlasLabels((v) =>
@@ -2009,6 +2015,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       trees: crownTiles,
       ...(surfaces && { species: species() }),
       lay: leavesLie(),
+      roosts: !!options.climate?.trees?.old?.roosts,
       crowd: knobs.crowd,
       past: inPast(),
       quiet: !!playbill.story?.quiet,
