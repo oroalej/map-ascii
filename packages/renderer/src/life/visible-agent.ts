@@ -142,6 +142,8 @@ export type VisibleAgent = {
   /** Detailed motor vehicles only: local side and simulation-clock blink phase. */
   turnSignal?: TurnSignal;
   lamps?: VehicleLamps;
+  /** Its alarm wails (life/car-alarms.ts). */
+  wails?: true;
   /** How long it has been blinking its headlights, s, as one that pulls out at night does (life/lamps.ts `flashLit`). */
   flash?: number;
   /** A bus or truck that backs up, or is about to: it beeps. */

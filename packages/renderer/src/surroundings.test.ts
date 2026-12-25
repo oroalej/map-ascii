@@ -72,7 +72,7 @@ it('counts the places in view per square kilometer', () => {
 it('reports the shells that have broken, not the ones still climbing', () => {
   const shells = new Float32Array([50, 10, 7, 5, 25, 10, 8, 5, 0, 0, 0, 0]);
   const flights = new Float32Array([1.5, 1, 0.5, 1, 0, 0]);
-  expect(fireworkBursts(shells, flights, 100)).toEqual([{ id: 7, x: 0, age: 0.5 }]);
+  expect(fireworkBursts(shells, flights, 100, 80)).toEqual([{ id: 7, x: 0, y: -0.75, age: 0.5 }]);
 });
 
 it('places a carnival of many rides once, at its carousel', () => {

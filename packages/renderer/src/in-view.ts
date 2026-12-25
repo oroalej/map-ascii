@@ -92,6 +92,7 @@ export type Seen =
   | 'treads'
   | 'fluff'
   | 'roost'
+  | 'swallows'
   | 'flood'
   | 'mud'
   | 'runoff'
@@ -858,7 +859,7 @@ const PASSING: readonly Seen[] = [
   'potholes', 'branches', 'construction', 'enforcers', 'stalls', 'tarps', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist', 'valley-fog',
   'clouds', 'mountain-clouds', 'mountain-shade', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
-  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'treads', 'fluff', 'roost', 'termites',
+  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'treads', 'fluff', 'roost', 'swallows', 'termites',
   'accident', 'officer', 'towtruck', 'firefighters',
   ...FESTIVE.map(([name]) => name),
 ]; // prettier-ignore
