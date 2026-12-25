@@ -6,8 +6,7 @@
  */
 import type { Art } from '../../drawings/stamps';
 import { sample } from '../../life/exhaust';
-import { clamp } from '../../math';
-import { raisedOf } from '../../tilt';
+import { apart, clamp } from '../../math';
 import type { LiveTouch, Paints, Pen } from '../../touch/touches';
 import type { LngLat } from '../../wildlife/scene';
 import type { Spot } from '../land';
@@ -88,6 +87,9 @@ export function threshedAt({ loads }: Pick<Plan, 'loads'>, t: number): Threshed 
   return { left: brought - done, heap: done * (1 - clamp((t - ends - rests) / takes)), done, runs };
 }
 
+/** Whether a click there, in the farm's own coordinates, is rather for the machine than for the stack beside it. */
+export const atMachine = (plan: Pick<Plan, 'corner' | 'inward' | 'stack'>, at: Spot): boolean => apart(at, cornerPlace(plan, PLACES.middle)) < apart(at, plan.stack); // prettier-ignore
+
 /** A place there, in the farm's own coordinates. */
 export const cornerPlace = ({ corner, inward }: Pick<Plan, 'corner' | 'inward'>, [x, y]: Spot): Spot => [corner[0] + inward[0] * x, corner[1] + inward[1] * y]; // prettier-ignore
 
@@ -124,8 +126,8 @@ function stacked(id: number, at: LngLat, slices: readonly Slice[]): LiveTouch[] 
     seconds: Infinity,
     age: 0,
     layer: 'ground',
-    under: true,
-    high: raisedOf(high),
+    // In front of the crop that it leans over.
+    up: high,
     // Only the lowest keeps the ground round it clear, or each would wipe out the sides of the last.
     draw: (pen) => pen.art({ key: `thresher:${key}`, art, ...(i && { bare: true }) }, 0, 0, paints),
   }));

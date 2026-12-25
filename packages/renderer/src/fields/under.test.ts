@@ -5,7 +5,8 @@ import { laneAt } from './fronts';
 import type { Spot } from './land';
 import { OPEN } from './lay';
 import { farmsOn, farmWith } from './testing';
-import { lookAt, underOf } from './under';
+import { tallOf } from './stand/heights';
+import { lookAt, tallAt, underOf } from './under';
 
 it('is what is behind whoever works there, and what is ahead of them', () => {
   for (const job of ['plow', 'plant', 'reap'] as const) {
@@ -59,4 +60,15 @@ it('ripples where it is wet, and has nothing to part where nothing stands', () =
   expect([Look.green, Look.gold, Look.corn, Look.cane, Look.dry].map(underOf)).toEqual(Array(5).fill('crop')); // prettier-ignore
   for (const job of ['plow', 'reap', 'pick', 'cut'] satisfies Toil[])
     expect(underOf(WORK[job].after)).toBe('earth');
+});
+
+it('stands as high as its crop does, and lies flat where that is cut', () => {
+  const farm = farmWith('reap');
+  const [first, last] = [farm.order[0]!, farm.order.at(-1)!];
+  const heart = ({ at, size }: typeof first): Spot => [at[0] + size[0] / 2, at[1] + size[1] / 2];
+  let time = 0;
+  while (shiftOf(farm, 'reap', time).turn !== 1) time++;
+  expect(tallAt(farm, heart(first), time)).toBe(0);
+  expect(tallAt(farm, heart(last), time)).toBe(tallOf(Look.gold, 1));
+  expect(tallAt(farm, [-50, -50], time)).toBeUndefined();
 });

@@ -19,6 +19,7 @@ import { PLANTER } from '../figures/planters';
 import { along, inFarm, lengthOf, wayRound, type Spot } from '../land';
 import { hailReach, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 import { tallOf } from '../stand/heights';
+import { lagOf, waves, type Wave } from './reapers';
 
 const ROUND = {
   /** One row, with the way there: how long it takes, s, and how fast they go, m/s. */
@@ -33,7 +34,6 @@ const ROUND = {
   /** Over how many of the farms somebody goes, and up to how much ground to a character, m. */
   farms: 0.5,
   far: 3.6,
-  minds: 2.8,
 } as const;
 /** The lowest crop that hides somebody, m; and of the leaves that shake: how many, how far off, m, how often, and from how near. */
 const HIDES = 1.7,
@@ -93,17 +93,16 @@ export function pairAt(farm: Farm, time: number) {
 export class RowWalkers implements Crew {
   readonly commutes = true;
   private poked: LngLat | undefined;
-  private clicked = new Map<number, number>();
+  /** Whom was clicked: they stand still, and then make up for it. */
+  private waved = new Map<number, Wave>();
   /** The stop at which each was last heard. */
   private heard = new Map<number, string>();
 
   update(scene: FieldScene): Harvest {
-    const { clock, ground, wide, worked } = scene;
+    const { time, ground, wide, worked } = scene;
     const click = this.poked && ground.meters(this.poked);
     this.poked = undefined;
     if (!scene.standing?.length || wide > ROUND.far) return {};
-    for (const [id, at] of this.clicked)
-      if (clock < at || clock > at + ROUND.minds) this.clicked.delete(id);
     const added: VisibleAgent[] = [];
     const touches: LiveTouch[] = [];
     const cues: WildCue[] = [];
@@ -111,17 +110,25 @@ export class RowWalkers implements Crew {
     for (const farm of scene.standing) {
       if (!scene.out(farm)) continue;
       const { seed } = farm;
-      const pair = pairAt(farm, worked(farm) + sample(seed, 0, Dice.start) * ROUND.seconds);
+      const id = drawSeedOf(seed, 64);
+      const wave = this.waved.get(id);
+      const pair = pairAt(farm, worked(farm) + sample(seed, 0, Dice.start) * ROUND.seconds - lagOf(wave, time)); // prettier-ignore
       const trip = scene.trip(farm);
       const [man, beast] = [pair.farmer, pair.animal].map(({ at, way }) => onTrip(trip, at, way));
       const place = stand(ground, farm, man!.at, man!.way);
       const animal = stand(ground, farm, beast!.at, beast!.way);
       if (!inside(scene.bounds, [place.lng, place.lat], 6)) continue;
-      const id = drawSeedOf(seed, 64);
       const [x, y] = inFarm(farm, man!.at);
-      if (click && Math.hypot(x - click[0], y - click[1]) < hailReach(wide)) this.clicked.set(id, clock); // prettier-ignore
-      const since = this.clicked.get(id);
-      const walks = !!trip || (pair.walks && since === undefined);
+      if (
+        click &&
+        !trip &&
+        !waves(wave, time) &&
+        Math.hypot(x - click[0], y - click[1]) < hailReach(wide)
+      )
+        this.waved.set(id, { since: time, lag: lagOf(wave, time) });
+      const stops = !trip && waves(this.waved.get(id), time);
+      const since = stops ? this.waved.get(id)!.since : undefined;
+      const walks = !stops && (!!trip || pair.walks);
       const flap = walkFlap(pair.farmer.walked + (trip?.walked ?? 0), PEOPLE.stride);
       const colors = [among(SHIRTS, sample(id, 0, Dice.shirt)), 0x86a8dc, 0xf0c040] as const; // prettier-ignore
       added.push(
@@ -145,7 +152,7 @@ export class RowWalkers implements Crew {
           drawn: [
             walks
               ? { figure: PLANTER.walks, step: flap, colors, bare: true }
-              : { figure: PLANTER.stands, step: since === undefined ? 0 : 8 + (Math.floor((clock - since) * 3) & 1), colors, bare: true }, // prettier-ignore
+              : { figure: PLANTER.stands, step: since === undefined ? 0 : 8 + (Math.floor((time - since) * 3) & 1), colors, bare: true }, // prettier-ignore
           ],
           ...(since !== undefined && {
             emoji: { id: `rows/${id}/${since}`, subject: 'person', mood: 'wave', poke: true },
@@ -157,12 +164,12 @@ export class RowWalkers implements Crew {
       const row = hidden ? `${pair.round}/${pair.stop}/${pair.walks}` : '';
       heard.set(id, row);
       const before = this.heard.get(id);
-      if (hidden && pair.walks && before !== undefined && before !== row)
+      if (hidden && walks && before !== undefined && before !== row)
         cues.push({ kind: 'rustle', id, lng: place.lng, lat: place.lat });
       if (hidden && wide < SHAKES.far)
         for (const [i, at] of [place, animal].entries())
           touches.push(
-            this.shaking(farm, scene, id + i / 2, at, pair.walks ? SHAKES.leaves : SHAKES.stands),
+            this.shaking(farm, scene, id + i / 2, at, walks ? SHAKES.leaves : SHAKES.stands),
           );
     }
     this.heard = heard;
@@ -202,7 +209,7 @@ export class RowWalkers implements Crew {
   }
   clear() {
     this.poked = undefined;
-    this.clicked.clear();
+    this.waved.clear();
     this.heard.clear();
   }
 }

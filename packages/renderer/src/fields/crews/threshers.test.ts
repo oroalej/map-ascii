@@ -132,8 +132,8 @@ describe('the thresher', () => {
 it('leaves the reapers a stack that shrinks, and changes nothing on a flat map', () => {
   const lying = (leans: boolean, t = busy) =>
     new Reapers().update(fieldOn(farm, { time: start + t, wide: 0.1, tall: 0.17, leans }));
-  expect(lying(false).touches!.some(({ high }) => high !== undefined)).toBe(false);
-  expect(lying(true).touches!.some(({ high }) => (high ?? 0) > 0)).toBe(true);
+  expect(lying(false).touches!.some(({ up }) => up !== undefined)).toBe(false);
+  expect(lying(true).touches!.some(({ up }) => (up ?? 0) > 0)).toBe(true);
   expect(lying(true).added).toEqual(lying(false).added);
 });
 

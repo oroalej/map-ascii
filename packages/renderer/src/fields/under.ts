@@ -1,15 +1,17 @@
 /** What there is under a place on the farmland, as the ground is drawn there (shader.ts). */
 import { lineAt } from './burning';
-import { Look, plotLook, type Farm } from './farms';
+import { Look, plotLook, toneOf, type Farm } from './farms';
 import { Front, lanesOf, reach } from './fronts';
 import type { Plot, Spot } from './land';
+import { tallOf } from './stand/heights';
+
+const holds = (plot: Plot, at: Spot) =>
+  at.every((v, axis) => v >= plot.at[axis]! && v < plot.at[axis]! + plot.size[axis]!);
 
 /** What covers a farm there, in its own coordinates; nothing where no plot is on farmland. */
 export function lookAt(farm: Farm, at: Spot, time: number | undefined): Look | undefined {
-  const holds = (plot: Plot) =>
-    at.every((v, axis) => v >= plot.at[axis]! && v < plot.at[axis]! + plot.size[axis]!);
-  if (farm.home && holds(farm.home)) return Look.yard;
-  const index = farm.order.findIndex(holds);
+  if (farm.home && holds(farm.home, at)) return Look.yard;
+  const index = farm.order.findIndex((plot) => holds(plot, at));
   const plot = farm.order[index];
   if (!plot) return undefined;
   const { before, after, front, corner, lane, done } = plotLook(farm, plot, index, time);
@@ -27,6 +29,13 @@ export function lookAt(farm: Farm, at: Spot, time: number | undefined): Look | u
     there = mine + (mine & 1 ? 1 - x / size[0] : x / size[0]) < done * count;
   }
   return there ? after : before;
+}
+
+/** How high it stands there where the map leans (stand/), m, as long as no gust lays it over. */
+export function tallAt(farm: Farm, at: Spot, time: number | undefined): number | undefined {
+  const look = lookAt(farm, at, time);
+  const plot = farm.order.find((plot) => holds(plot, at));
+  return look === undefined ? undefined : plot ? tallOf(look, toneOf(farm, plot)) : 0;
 }
 
 /** What answers a click there: water ripples, standing crops part, and bare ground lies still. */

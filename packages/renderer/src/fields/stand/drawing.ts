@@ -108,6 +108,7 @@ export function drawStanding(
   // It is what is drawn into, so it can't be read.
   setChangedUniforms(stand, { u_shown: targets.glyphTex, u_tells: true }, programs.fullUniforms);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  shown.told = (shown.told ?? 0) + 1;
   gl.bindFramebuffer(gl.FRAMEBUFFER, frame.ground);
   gl.depthFunc(gl.LESS);
   gl.disable(gl.DEPTH_TEST);

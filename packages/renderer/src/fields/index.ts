@@ -66,7 +66,7 @@ import { BLOCK, type Block } from './lay';
 import { HEDGE, hedgesOf, underHedge } from './hedges';
 import { packBlock, type Hedges } from './plots';
 import type { Crew, FieldScene } from './scene';
-import { lookAt, underOf, type Under } from './under';
+import { lookAt, tallAt, underOf, type Under } from './under';
 
 /** How far out of the view the ground is worked out: as far as a pan may show it, m. */
 const AROUND = 24;
@@ -362,7 +362,7 @@ export class Fields {
         standing,
         ground,
         cover,
-        covers: (at) => this.lookThere(at),
+        covers: (at) => this.there(at, lookAt),
         whirls: !!this.grows.whirls,
         harvest,
         lines,
@@ -409,18 +409,25 @@ export class Fields {
       const [u, v] = ground.meters([lng, lat]);
       if (Math.hypot(u - x, v - y) < near) return 'somebody';
     }
-    const look = this.lookThere(at);
+    const look = this.there(at, lookAt);
     return look === undefined ? undefined : underOf(look);
   }
-  /** What covers the ground at a place, if it is on a farm. */
-  private lookThere(at: LngLat): Look | undefined {
+  /** How high the crop stands there where the map leans, m. */
+  tallAt(at: LngLat): number {
+    return this.there(at, tallAt) ?? 0;
+  }
+  /** What a farm says of a place on it, by how far its work is, if one is there. */
+  private there<T>(
+    at: LngLat,
+    says: (farm: Farm, at: Spot, time: number | undefined) => T | undefined,
+  ): T | undefined {
     const { view, ground } = this;
     const block = view && ground.blockAt(at);
     if (!block) return undefined;
     for (const half of [0, 1] as const) {
       const farm = this.farms.at(block, half);
-      const look = lookAt(farm, ofFarm(farm, ground.meters(at)), this.clockOf(farm, view));
-      if (look !== undefined) return look;
+      const said = says(farm, ofFarm(farm, ground.meters(at)), this.clockOf(farm, view));
+      if (said !== undefined) return said;
     }
     return undefined;
   }

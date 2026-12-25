@@ -17,7 +17,7 @@ import { REAPER } from '../figures/reapers';
 import { inFarm, ofFarm, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 import { BURST, FAR, roundAt, scatter, SHIRTS, stackArt, STRAW, touchOf, TROUSERS, type Burst, type Plan, type Reapers } from './reapers'; // prettier-ignore
-import { cornerPlace, feederAt, FLIES, HEAP, heaped, machine, PLACES, sacks, strawArc, threshedAt } from './threshing'; // prettier-ignore
+import { atMachine, cornerPlace, feederAt, FLIES, HEAP, heaped, machine, PLACES, sacks, strawArc, threshedAt } from './threshing'; // prettier-ignore
 
 /** Which of a farm's people feeds it; how long they wave, s; and how near a click has to be, m or characters. */
 const FEEDER = 21,
@@ -55,9 +55,10 @@ export class Threshers implements Crew {
       const at = ground.mapIn(farm, middle);
       if (!inside(bounds, at, 12)) continue;
       const near = this.reach(wide);
-      if (click && apart(ofFarm(farm, click), middle) < near) {
+      const on = click && ofFarm(farm, click);
+      if (on && apart(on, middle) < near && atMachine(plan, on)) {
         this.clicked.set(drawSeedOf(farm.seed, FEEDER), time);
-        this.bursts.push({ ...BURST, map: at, paints: HEAP.paints, wind: blowing(scene), since: time, seed: drawSeedOf(farm.seed, Math.floor(time * 8)) }); // prettier-ignore
+        this.bursts.push({ ...BURST, map: at, paints: HEAP.paints, wind: blowing(scene), since: time, seed: drawSeedOf(farm.seed ^ FEEDER, Math.floor(time * 8)) }); // prettier-ignore
       }
       this.machines.push({ at, farm, middle });
       const { runs, ...state } = threshedAt(plan, roundAt(farm, 'reap', scene.worked(farm)));
@@ -117,7 +118,7 @@ export class Threshers implements Crew {
     const { seed } = farm;
     const id = drawSeedOf(seed, FEEDER);
     const trip = scene.trip(farm);
-    const { at, way, walked, does, laden } = feederAt(plan, trip ? undefined : runs);
+    const { at, way, walked, does, laden } = feederAt(plan, runs);
     const now = onTrip(trip, at, way);
     const since = this.clicked.get(id);
     const walks = does === 'walks' || !!trip;
@@ -141,7 +142,9 @@ export class Threshers implements Crew {
       fieldLabel: runs === undefined ? 'Farmer at a rice thresher (simulated)' : 'Farmer feeding a rice thresher (simulated)', // prettier-ignore
       drawn: [
         { ...pose, colors: [shirt, TROUSERS, STRAW] },
-        ...(laden ? [{ figure: REAPER.armful, colors: HEAP.paints, bare: true as const }] : []),
+        ...(laden && !trip
+          ? [{ figure: REAPER.armful, colors: HEAP.paints, bare: true as const }]
+          : []),
       ],
       ...(since !== undefined && {
         emoji: { id: `thresher/${id}/${since}`, subject: 'person', mood: 'harvest', poke: true },

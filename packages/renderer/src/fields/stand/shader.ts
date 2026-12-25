@@ -10,9 +10,8 @@ import { Look } from '../farms';
 import { drawingGlsl, letters } from '../../shaders/drawings';
 import { float } from '../../shaders/float';
 import { cellHashGlsl } from '../../shaders/hash';
-import { HIGH, leaningGlsl, Shown, tiltGlsl } from '../../shaders/tilt';
+import { HIGH, leaningGlsl, Shown, SHOWN, tiltGlsl } from '../../shaders/tilt';
 import { HEDGE_TEXEL } from '../hedges';
-import { PATCH } from '../plots';
 import { crownOf, dikesGlsl, dikesNear, fieldsGlsl, hutGlsl, plotGlsl, rowsGlsl } from '../shader';
 import { BENDS, HEDGE_HIGH, HUT_HIGH, tallGlsl } from './heights';
 
@@ -130,9 +129,11 @@ void main() {
   gl_FragDepth = 1.0 - clamp(raised / 128.0, 0.0, 1.0);
   if (u_tells) {
     // As a building's (shaders/drawings/tilt.ts): how far off it stands, and how high this is.
-    o_pick = vec4(vec2(clamp(slot - foot, -127, 127) + 128), floor(raised * ${HIGH}.0 + 0.5), ${Shown.thing}) / 255.0;
+    o_pick = vec4(vec2(clamp(slot - foot, -127, 127) + 128), floor(raised * ${HIGH}.0 + 0.5), ${Shown.thing | SHOWN.covers}) / 255.0;
     return;
   }
+  // Where a crown is over it, that goes on being told: the least bit off its depth, this isn't drawn there again.
+  if (seenIn(slot).leaves) gl_FragDepth -= 0.0002;
   if (behindHouse(slot, raised)) discard;
   vec2 stands = mid - vec2(slot - foot) * u_box;
   vec4 seen = sceneAt(stands, log2(u_box.x));
@@ -200,7 +201,6 @@ void main() {
     color = (eaves ? vec3(0.62, 0.46, 0.26) : vec3(0.86, 0.68, 0.42) * mix(0.55, 0.85, share)) * (0.86 + 0.14 * speck);
   } else if (kind == ${HEDGE_KIND}) {
     bool rods = share < ${float(STEMS.hedge)};
-    vec4 over = texelFetch(u_flat, foot, 0);
     glyph = rods ? (own < 0.45 ? stem : ':') : grain < 0.4 ? '%' : grain < 0.75 ? '&' : '"';
     color = rods ? vec3(0.42, 0.34, 0.26) : vec3(0.3, 0.62, 0.27) * mix(0.5, 1.0, share) * (0.78 + 0.22 * speck);
   } else {

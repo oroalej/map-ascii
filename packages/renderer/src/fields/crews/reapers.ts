@@ -22,7 +22,7 @@ import { cornerOf, laneTimes, shiftOf, WORK, type Farm } from '../farms';
 import { REAPER } from '../figures/reapers';
 import { inFarm, LAND, ofFarm, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
-import { heaped, threshedAt } from './threshing';
+import { atMachine, heaped, threshedAt } from './threshing';
 
 type Task = 'reap' | 'pick' | 'cut';
 const sizeOf = (wide: number) => SIZES.filter((from) => wide >= from).length;
@@ -771,16 +771,16 @@ export function scatter(
 }
 
 /** When somebody was clicked, s, and how far behind their work they were then. */
-type Wave = { since: number; lag: number };
+export type Wave = { since: number; lag: number };
 /** How far behind their work somebody is after they have waved, s: they make up for it bit by bit. */
-function lagOf(wave: Wave | undefined, time: number): number {
+export function lagOf(wave: Wave | undefined, time: number): number {
   if (!wave || time < wave.since) return wave?.lag ?? 0;
   const age = time - wave.since;
   const most = Math.min(WAVE.late, wave.lag + WAVE.seconds);
   if (age < WAVE.seconds) return Math.min(most, wave.lag + age);
   return most * (1 - smooth((age - WAVE.seconds) / WAVE.makesUp));
 }
-const waves = (wave: Wave | undefined, time: number) =>
+export const waves = (wave: Wave | undefined, time: number) =>
   !!wave && time >= wave.since && time < wave.since + WAVE.seconds;
 
 export class Reapers implements Crew {
@@ -884,8 +884,8 @@ export class Reapers implements Crew {
       }
     }
     // On a map that leans a thresher eats its way through it (threshers.ts).
-    const share =
-      scene.leans && task === 'reap' ? threshedAt(plan, theirs).left : stackAt(plan, theirs);
+    const threshes = scene.leans && task === 'reap';
+    const share = threshes ? threshedAt(plan, now).left : stackAt(plan, theirs);
     if (share <= 0.01 || wide > FAR.stack) return count;
     const map = ground.mapIn(farm, stack);
     if (!inView(map)) return count;
@@ -909,7 +909,7 @@ export class Reapers implements Crew {
     const burst = { map, paints: heap, wind: blows };
     const near = Math.max(reach + 0.4, 2 * wide);
     this.stacks.push({ at: inFarm(farm, stack), near });
-    if (click && apart(click, stack) < near) {
+    if (click && apart(click, stack) < near && !(threshes && atMachine(plan, click))) {
       const { bits, seconds } = BURST;
       this.bursts.push({ ...burst, since: time, seed: drawSeedOf(seed, Math.floor(time * 8)), bits, seconds }); // prettier-ignore
     }

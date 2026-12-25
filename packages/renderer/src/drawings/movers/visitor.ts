@@ -105,6 +105,7 @@ export function touched(pen: Pen, over: boolean) {
       pen.glides = slides;
       pen.standing = !over && !slides;
       pen.flat = pen.standing && pen.below;
+      pen.base = touch.up ?? 0;
     };
     touch.draw({
       age: touch.age,
@@ -143,6 +144,7 @@ export function touched(pen: Pen, over: boolean) {
     });
   }
   pen.below = pen.flat = pen.mingles = false;
+  pen.base = 0;
   if (!over) return;
   pen.flags = LAID.over;
   pen.body = pen.followed = pen.glides = pen.standing = false;
@@ -164,8 +166,10 @@ export function stars(pen: Pen, agent: VisibleAgent) {
     const [across, down] = [Math.cos(turn) * cols * wider, Math.sin(turn) * rows * wider];
     pen.flags = CellBit.bird;
     pen.anchor = undefined;
+    pen.base = STARS.high;
     mark(pen, star, x + across * box[0], y + down * box[1], STARS.color, true);
   });
+  pen.base = 0;
 }
 
 /** Until they are down again, the one in the hand is drawn from there, and not where the frame has them. */

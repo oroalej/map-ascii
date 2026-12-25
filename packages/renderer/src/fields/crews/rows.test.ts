@@ -58,13 +58,22 @@ describe('whoever leads a carabao through the rows', () => {
     expect(farmer!.fieldLabel).toMatch(/^Farmer among the (corn|sugarcane) \(simulated\)$/);
   });
 
-  it('stops and waves when clicked', () => {
+  it('stops and waves when clicked, and makes up for it after', () => {
     const crew = new RowWalkers();
-    const scene = fieldOn(farm, { standing: [farm], worked: () => 300, wide: 0.1, tall: 0.17 });
-    const farmer = crew.update(scene).added![1]!;
-    expect(farmer.emoji).toBeUndefined();
-    expect(placeIn(farm, farmer)[0]).toBeGreaterThan(-3);
-    crew.poke([farmer.lng, farmer.lat]);
-    expect(crew.update(scene).added![1]!.emoji).toMatchObject({ mood: 'wave', poke: true });
+    const at = (time: number) => crew.update(fieldOn(farm, { standing: [farm], time, worked: () => time, wide: 0.1, tall: 0.17 })).added!; // prettier-ignore
+    const wait = Array.from({ length: 95 }, (_, i) => 300 + i).find((t) => {
+      const [a, b] = [placeIn(farm, at(t)[1]!), placeIn(farm, at(t + 3)[1]!)];
+      return Math.hypot(a[0] - b[0], a[1] - b[1]) > 2;
+    })!;
+    const before = at(wait);
+    expect(before[1]!.emoji).toBeUndefined();
+    crew.poke([before[1]!.lng, before[1]!.lat]);
+    for (const t of [0, 1, 2, 3]) {
+      const now = at(wait + t);
+      expect(now[1]!.emoji).toMatchObject({ mood: 'wave', poke: true });
+      for (const i of [0, 1]) expect(placeIn(farm, now[i]!)[0]).toBeCloseTo(placeIn(farm, before[i]!)[0]); // prettier-ignore
+    }
+    const other = new RowWalkers().update(fieldOn(farm, { standing: [farm], time: wait + 30, worked: () => wait + 30, wide: 0.1, tall: 0.17 })).added!; // prettier-ignore
+    expect(placeIn(farm, at(wait + 30)[1]!)).toEqual(placeIn(farm, other[1]!));
   });
 });
