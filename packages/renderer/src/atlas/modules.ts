@@ -5,6 +5,7 @@ import { linking } from '../optional-programs';
 import type { View } from '../passes';
 import type * as RoadsModule from '../roads';
 import type * as SurfacesModule from '../surfaces';
+import type { Stand } from '../drawings/stand';
 import type { TiltRead } from '../tilt-read';
 import type * as TouchModule from '../touch';
 import { lampsDay } from './day';
@@ -33,6 +34,10 @@ export class ModulesState {
   /** The ASCII drawings over the ground's characters (drawings.ts). */
   drawings: typeof DrawingsModule | undefined;
 
+  /** What gives whoever moves their height (drawings/stand), once somebody has tilted the map. */
+  stand: Stand | undefined;
+  standAsked = false;
+
   /** What each character shows, once buildings have leaned. */
   tiltRead: TiltRead | undefined;
 
@@ -47,6 +52,23 @@ export class ModulesState {
   /** When they first drew on this context, ms; they fade in from there. */
   surfacesSince: number | undefined;
 }
+
+/** Fetches what gives them their height, for the first map that leans; until then they are flat. */
+export const standOf = (atlas: AtlasState): Stand | undefined => {
+  const { modules } = atlas;
+  if (!modules.standAsked) {
+    modules.standAsked = true;
+    import('../drawings/stand').then(
+      (stand) => {
+        modules.stand = stand;
+        atlas.drawDirty = true;
+      },
+      // They are drawn from straight above.
+      () => {},
+    );
+  }
+  return modules.stand;
+};
 
 /** Whether this frame draws them. Off once the legend's focus on a class shows. */
 export const surfacesShow = (atlas: AtlasState, v: View): boolean => {

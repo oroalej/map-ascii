@@ -32,6 +32,8 @@ export const CURRENT = {
   springs: 0.15,
   /** How long the river takes to turn round once the visitor asks for it, or for another hour, s. */
   turns: 26,
+  /** How much higher boats ride at high water than at low, m. Illustrative: no gauge says so for a river. */
+  rises: 0.8,
   /** From this speed on it is said to have turned, m/s. */
   turned: 0.04,
 } as const;
@@ -145,6 +147,9 @@ export class Currents {
   }
   /** How much of the tide gets to a place, 0-1. */
   readonly share = (at: LngLat): number => (this.config ? reaching(this.config, at) : 0);
+  /** How much higher the water stands there than at low tide, m. */
+  readonly risen = (at: LngLat): number =>
+    Math.max(0, 0.5 + 0.5 * (this.now.tide?.height ?? -1)) * CURRENT.rises * this.share(at);
   /** How fast the river runs there where that much of it does, m/s, less than 0 up it. */
   readonly speed = (share: number): number => speedOf(this.now, share);
   /** `WildScene.current` */

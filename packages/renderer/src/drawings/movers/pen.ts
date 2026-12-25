@@ -9,6 +9,7 @@ import { PAINT_NONE } from '../../life/people';
 import type { parasolsOn } from '../../life/pointed';
 import { PAINT_COUNT } from '../../life/vehicles';
 import type { DrawingFrame } from '../frame';
+import type { Form, Stand } from '../stand';
 import { sunShade } from '../shade';
 import { pxOf } from './facing';
 import type { Course } from './known';
@@ -93,6 +94,12 @@ export class Pen {
   measured = false;
   /** What the next drawing casts a shadow as (shade.ts), if it does. */
   casting: Casting | undefined = undefined;
+  /** How the next drawing stands up on a map that leans (drawings/stand), if it isn't flat on the ground. */
+  form: Form | undefined = undefined;
+  /** How high up it is that whatever is laid out now stands, m: a deck, the bed of a truck. */
+  base = 0;
+  /** How far a wave tips a boat, and whoever is in it, canvas px at its top. */
+  tips: readonly [number, number] | undefined = undefined;
   /** How a vehicle was turned as it was last drawn, radians, and how high up on another it is, m. */
   drawnAt = 0;
   raised = 0;
@@ -138,6 +145,8 @@ export class Pen {
     /** Where the parasols are, for the pointer (life/pointed.ts). */
     readonly parasols: ReturnType<typeof parasolsOn>,
     fresh: number,
+    /** What gives them their height, while the map leans and that is loaded. */
+    readonly stand?: Stand,
   ) {
     const { placement, grid, view, box, offset, slots, metersPerPx, focused } = frame;
     const { paints: colors, birds: feathers } = frame.theme.uniforms;

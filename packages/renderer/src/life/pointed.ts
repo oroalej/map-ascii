@@ -34,6 +34,14 @@ export function parasolsOn(targets: object): Map<number, Parasol> {
   return found;
 }
 
+/** Whose body is seen at a place of the picture, canvas px, by `inspectionId`, and how high up that counts as. */
+type Standing = (at: readonly [number, number]) => { id: number; high: number } | undefined;
+/**
+ * The same for those who stand up on a map that leans: they are seen away from the cells that say who
+ * is where. drawings/stand/up.ts writes it, by the targets it was drawn for.
+ */
+export const standingOn = new WeakMap<object, Standing>();
+
 /**
  * Whether someone goes over the map's names, not under them: vehicles do, and so do those on foot
  * at something that happens in the street, as they are part of it (drawings/agents.ts).
@@ -61,11 +69,12 @@ export function pointedAgent(
   { owners, agents, targets, dpr, grid, reach, hidden }: LifeSurfaceFrame,
 ): Pointed {
   const [x, y] = cellAt(point, dpr, grid);
-  const at = (col: number, row: number): Pointed => {
+  const at = (col: number, row: number, seen = false): Pointed => {
     const [sx, sy] = [part(x, col, SUB.cols), part(y, row, SUB.rows)];
     const agent = agentAt(owners, targets.cols, targets.rows, agents, [col, row]);
     const gone =
       agent &&
+      !seen &&
       hidden &&
       !isAloft(agent) &&
       (hidden(point) ||
@@ -76,21 +85,32 @@ export function pointedAgent(
     return { agent: gone ? null : agent, col, row, sx, sy };
   };
   const own = at(Math.floor(x), Math.floor(y));
+  /**
+   * The nearest of somebody's cells, or a tree over the first one would hide them all; `seen`, they are
+   * known to be in front of whatever leans there.
+   */
+  const nearestOf = (id: number, seen = false) => {
+    const owner = agents.findIndex(({ inspectionId }) => inspectionId === id) + 1;
+    let [beside, least] = [own, Infinity];
+    for (let i = owner ? owners.indexOf(owner) : -1; i >= 0; i = owners.indexOf(owner, i + 1)) {
+      const [col, row] = [i % targets.cols, Math.floor(i / targets.cols)];
+      const off = Math.hypot(col + 0.5 - x, row + 0.5 - y);
+      if (off < least) [beside, least] = [at(col, row, seen), off];
+    }
+    return beside;
+  };
+  const up = standingOn.get(targets)?.([point[0] * dpr, point[1] * dpr]);
+  if (up && !hidden?.(point, up.high)) {
+    const theirs = nearestOf(up.id, true);
+    if (theirs.agent) return theirs;
+  }
   if (own.agent || !reach) return own;
   for (const [id, parasol] of parasolsOn(targets)) {
     const [across, down] = [0, 1].map(
       (i) => (point[i]! * dpr - parasol.at[i]!) / parasol.reach[i]!,
     );
     if (Math.hypot(across!, down!) >= 1) continue;
-    const index = agents.findIndex(({ inspectionId }) => inspectionId === id);
-    // The nearest of their cells, or a tree over the first one would hide them all.
-    let [beside, least] = [own, Infinity];
-    owners.forEach((owner, i) => {
-      if (index < 0 || owner !== index + 1) return;
-      const [col, row] = [i % targets.cols, Math.floor(i / targets.cols)];
-      const off = Math.hypot(col + 0.5 - x, row + 0.5 - y);
-      if (off < least) [beside, least] = [at(col, row), off];
-    });
+    const beside = nearestOf(id);
     if (beside.agent) return beside;
   }
   let nearest = own,
