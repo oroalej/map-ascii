@@ -581,3 +581,17 @@ Two moods are new for the dirt roads: `dusty` for whoever is behind a vehicle in
 ## The attendant at a gas station
 
 One mood is new: `refuel`, for whoever comes out from under the roof of a gas station when a visitor taps it. It has four lines: "Full tank tabi?", "Pira tabi an ikakarga?" (how much shall I put in?), "Diesel o gasolina?" and "Salamat tabi, ingat!". All are original and fictional, and **no native speaker has checked them**. *Ikakarga* is from *karga* (load, fill), shared with Tagalog; the rest are words the pack has already.
+
+## Gray days and a bright moon (2026-12-25)
+
+Two moods are new: `gray`, for a dry day under a closed sky, and `moonlit`, for a night whose moon is so bright that things have a shadow. Four sets of short words (20 lines) go with them, one of each for whoever answers. All are original and fictional, and **no native speaker has checked them**.
+
+| Mood | Said by | For example |
+| --- | --- | --- |
+| gray | anybody on foot | Hain an saldang? |
+| gray, relaxed | whoever answers | Marhay ngani, dai mainit. |
+| moonlit | anybody on foot | Kaliwanag kan bulan! |
+| moonlit, love | whoever answers | Lakaw-lakaw nguna kita. |
+
+- New to the pack is `Nagdadagom` (the sky is clouding over), from DÁGOM in [Mintz's dictionary](https://manifold.uhpress.hawaii.edu/read/bikol-dictionary), whose own example is an overcast sky. The Tagalog word is *kumukulimlim*.
+- Least certain: `Mauran daw?` for "will it rain, I wonder?", and `Kaliwanag`, formed as `Kakusog` is.

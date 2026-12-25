@@ -82,6 +82,21 @@ it('looks for a sidewalk past either kerb of a street, but not of a service road
   expect(verges(RoadRank.service)).toEqual([]);
 });
 
+it('has the middle of every piece of a bridge, and of every drive', () => {
+  const record = (y: number) => [10, y, 40, y, 5, 3, 0, 0, 0, 0];
+  const roads = {
+    ...street(RoadRank.minor),
+    bridges: Float32Array.from([...record(100), ...record(120)]),
+    drives: Float32Array.from(record(140)),
+  };
+  const marks = tileMarks({ roads, points: NONE, fills: NONE });
+  expect(of(TileMark.bridge, marks)).toEqual([
+    [10, 100, 40, 100],
+    [10, 120, 40, 120],
+  ]);
+  expect(of(TileMark.drive, marks)).toEqual([[10, 140, 40, 140]]);
+});
+
 it('follows a mapped sidewalk along its middle, and no other path', () => {
   // A pad at a crossing, which a street has cut to five corners, and two stretches after it.
   const pad = [0, 0, 6, 0, 6, 3, 3, 6, 0, 6];

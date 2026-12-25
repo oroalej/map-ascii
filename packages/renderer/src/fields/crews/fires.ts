@@ -14,10 +14,10 @@ import type { VisibleAgent } from '../../life/simulate';
 import { Paint } from '../../life/vehicles';
 import type { WindNow } from '../../life/wind';
 import { between, easeOut } from '../../touch/ink';
-import type { Farm } from '../farms';
+import { coverOf, Look, type Farm } from '../farms';
 import { coals, embers, heap as straw, pokes, stick } from '../figures/fires';
-import type { Spot } from '../land';
-import { crossed, onTrip } from '../commute';
+import { crossed, uncrossed, type Spot } from '../land';
+import { onTrip } from '../commute';
 import {
   Cast,
   farmsWith,
@@ -106,6 +106,8 @@ const TENDS = {
   rests: 25,
   pokes: 2,
   stands: 3.1,
+  /** So far they stay from the other heap when they pass it, m. */
+  clear: 1.6,
   calm: 1.4,
   /**
    * A heap and whoever stands by it take more room the more ground a character covers: they are
@@ -226,9 +228,14 @@ const airOf = ({ strength }: WindNow) => SMOKE.steady * strength ** SMOKE.bends;
 /** How much older a puff that goes at some speed is after a second, 0-1. */
 const aging = (speed: number) => 1 / SMOKE.life + speed / SMOKE.reach;
 
+/** The plot with the straw: the next one that they burn, while there is one, as the others are black (farms.ts). */
+const strawOn = (farm: Farm) =>
+  farm.order.find((plot) => coverOf(farm, plot) === Look.stubble) ??
+  farm.order[Math.floor(sample(farm.seed, 0, 41) * farm.order.length)]!;
 /** Where a farm has its heaps, in its own coordinates, m: all in one of its plots. */
-function heapsOf({ seed, order }: Farm): Spot[] {
-  const { at, size } = order[Math.floor(sample(seed, 0, 41) * order.length)]!;
+function heapsOf(farm: Farm): Spot[] {
+  const { seed } = farm;
+  const { at, size } = strawOn(farm);
   const pair = sample(seed, 1, 41) < HEAPS.pairs;
   return (pair ? HEAPS.pair : [HEAPS.alone]).map((along, i) => [
     at[0] + size[0] * between(along, sample(seed, 2 + i, 41)),
@@ -269,8 +276,12 @@ export class Fires implements Crew {
     }
     const burning = scene.minutes >= hours[0] * 60 && scene.minutes < hours[1] * 60;
     const known = new Map<number, Site>();
-    for (const farm of this.cast.pick(scene, farmsWith(scene, 'burn'), HEAPS.farms))
-      known.set(farm.key, this.sites.get(farm.key) ?? this.arrive(farm, scene, burning));
+    for (const farm of this.cast.pick(scene, farmsWith(scene, 'burn'), HEAPS.farms)) {
+      const site = this.sites.get(farm.key);
+      // On another day the plot with their heaps may be black.
+      const stays = site && (site.farm === farm || strawOn(site.farm).own === strawOn(farm).own);
+      known.set(farm.key, stays ? site : this.arrive(farm, scene, burning));
+    }
     this.sites = known;
     if (!known.size) return {};
 
@@ -424,7 +435,14 @@ export class Fires implements Crew {
       const step = Math.min(left, (backs ? TENDS.backs : TENDS.walks) * dt);
       const now = round + (along / left) * (step / far);
       const next = far + (out / left) * step;
-      const [x, y] = [heap.x + Math.cos(now) * next, heap.y + Math.sin(now) * next];
+      let [x, y] = [heap.x + Math.cos(now) * next, heap.y + Math.sin(now) * next];
+      // Not through the other heap on the way.
+      for (const other of heaps) {
+        const off = Math.hypot(x - other.x, y - other.y);
+        if (other === heap || off >= TENDS.clear) continue;
+        const wider = TENDS.clear / Math.max(0.01, off);
+        [x, y] = [other.x + (x - other.x) * wider, other.y + (y - other.y) * wider];
+      }
       if (!backs) way = Math.atan2(y - tender.y, x - tender.x);
       [tender.x, tender.y] = [x, y];
       tender.walked += step;
@@ -527,7 +545,7 @@ export class Fires implements Crew {
       const { x, y } = aside(tender, heaps, wide);
       const looks: Spot = [Math.cos(tender.way), Math.sin(tender.way)];
       const goes = onTrip(trip, crossed(farm, [x, y]), crossed(farm, looks));
-      const [at, way] = [crossed(farm, goes.at), crossed(farm, goes.way)];
+      const [at, way] = [uncrossed(farm, goes.at), uncrossed(farm, goes.way)];
       if (!inView({ x: at[0], y: at[1] })) continue;
       const { moves, beat } = tender;
       const walked = tender.walked + (trip?.walked ?? 0);

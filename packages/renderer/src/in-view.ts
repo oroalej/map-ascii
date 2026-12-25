@@ -102,6 +102,13 @@ export type Seen =
   | Known
   | 'corn'
   | 'sugarcane'
+  | 'upland'
+  | 'huts'
+  | 'burnt'
+  | 'vegetables'
+  | 'pasture'
+  | 'hedges'
+  | 'whirls'
   | 'mist'
   | 'valley-fog'
   | 'clouds'
@@ -115,6 +122,8 @@ export type Seen =
   | 'sidewalks'
   | 'verges'
   | 'dirt-roads'
+  | 'bridges'
+  | 'driveways'
   | 'crosswalks'
   | 'stop-lines'
   | 'humps'
@@ -203,7 +212,7 @@ export type LookFrame = {
   fogOffset?: Meters;
   /** The clouds over the ground (passes.ts `Weather`), and how bright the day is, 0-1. */
   clouds?: Required<Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudSeed' | 'cloudOffset'>> &
-    Pick<Weather, 'cloudShadows' | 'shaded'> & { daylight: number };
+    Pick<Weather, 'cloudShadows' | 'clouds' | 'shaded'> & { daylight: number };
   /** Whether any of the clouds on the pack's mountain are in view (mountain/). */
   mountainClouds?: boolean;
   /** Whether its morning shadow lies on some of the view, or the fog that comes down its valleys. */
@@ -316,6 +325,8 @@ const MARKS: Readonly<Record<number, readonly [Seen, number, typeof awning]>> = 
   [TileMark.pad]: ['verges', Infinity, lies(Ground.walk)],
   [TileMark.awning]: ['shops', FITS.awnings, awning],
   [TileMark.hedge]: ['plants', Infinity, open],
+  [TileMark.bridge]: ['bridges', Infinity, (cls) => !covered(cls)],
+  [TileMark.drive]: ['driveways', FITS.standing, lies(Ground.earth)],
   [TileMark.dirt]: ['dirt-roads', Infinity, lies(Ground.street, Ground.walk)],
 };
 /** How many cells apart a mark is looked for along its line. */
@@ -350,7 +361,7 @@ function findMarks(
       const cells = !streets && (kind === TileMark.furniture || kind === TileMark.arrow);
       if ((meters > most && !cells) || seen.has(name)) continue;
       if (
-        kind === TileMark.verge || kind === TileMark.dirt
+        kind >= TileMark.dirt || kind === TileMark.verge
           ? !streets
           : kind === TileMark.hedge && !hedges
       )
@@ -664,7 +675,7 @@ const SHADES = { apart: 40, most: 24 } as const;
 function cloudsShow({ camera, read, clouds, fog }: LookFrame): boolean {
   if (!clouds || !read.ground) return false;
   if (cloudDepth(camera, { ...clouds, fog }, clouds.daylight) < 0.2) return false;
-  const { cloudCover, cloudOffset, cloudSeed } = clouds;
+  const { cloudCover, cloudOffset, cloudSeed, clouds: field } = clouds;
   const { meterOrigin: from, meterStep: step } = read.ground;
   const [across, down] = [read.width, read.height].map((size, i) =>
     Math.ceil(Math.max(SHADES.apart / Math.abs(step[i]!), size / SHADES.most)),
@@ -672,7 +683,7 @@ function cloudsShow({ camera, read, clouds, fog }: LookFrame): boolean {
   for (let row = read.top; row < read.top + read.height; row += down)
     for (let col = read.left; col < read.left + read.width; col += across) {
       const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
-      if (shadowAt(at, cloudCover, cloudOffset, cloudSeed) > 0.5) return true;
+      if (shadowAt(at, cloudCover, cloudOffset, cloudSeed, field) > 0.5) return true;
     }
   return false;
 }

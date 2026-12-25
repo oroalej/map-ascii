@@ -14,11 +14,12 @@ import { walkFlap } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
 import type { LiveTouch } from '../../touch/touches';
 import type { LngLat, WildCue } from '../../wildlife/scene';
+import { inside } from '../../wildlife/plane';
 import { onTrip, tripFlap } from '../commute';
 import { cornerOf, laneTimes, roundOf, shiftOf, WORK, type Farm } from '../farms';
 import { PLANTER } from '../figures/planters';
 import { laneAt, lanesOf } from '../fronts';
-import { inFarm, type Plot, type Spot } from '../land';
+import { along, inFarm, lengthOf, type Plot, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
 
 export const ROW = {
@@ -127,7 +128,8 @@ type Leg = {
   from: number;
   to: number;
   path: Spot[];
-  ends: number[];
+  /** How long that is, m. */
+  far: number;
   before: Spot;
   after: Spot;
   /** Whether they are still bent over when they go. */
@@ -294,7 +296,7 @@ export function planOf(farm: Farm, flipped = false, on: (at: Spot) => boolean = 
     };
     const pathsOf = (through: boolean) => {
       const paths = people.map((person, i) => pathOf(person, i, through));
-      return { paths, longest: Math.max(...paths.map((path) => lengths(path).at(-1)!)) };
+      return { paths, longest: Math.max(...paths.map(lengthOf)) };
     };
     const dry = pathsOf(false);
     const hurry = !to.rests && dry.longest > time * WALK.brisk;
@@ -311,28 +313,23 @@ export function planOf(farm: Farm, flipped = false, on: (at: Spot) => boolean = 
       const person = people[i]!;
       const path = paths[i]!;
       const after = rank * WALK.apart;
-      const takes = stops + lengths(path).at(-1)! / speed;
+      const takes = stops + lengthOf(path) / speed;
       const soonest = from.to + WALK.done + after;
       const starts =
         near || to.rests
           ? soonest
           : Math.max(soonest, to.from - WALK.early - queue + after - takes);
       const bent = !from.rests && starts < doneAt(from, person, i) + WALK.bend;
-      const leg: Leg = { from: starts, to: starts + takes, path, ends: [], before: facing(from), after: facing(to), bent }; // prettier-ignore
+      const leg: Leg = { from: starts, to: starts + takes, path, far: 0, before: facing(from), after: facing(to), bent }; // prettier-ignore
       // From and to exactly where their work has them at those moments.
       path[0] = spotAt(from, person, i, n, leg.from);
       path[path.length - 1] = spotAt(to, person, i, n, leg.to);
-      leg.ends = lengths(path);
+      leg.far = lengthOf(path);
       person.legs.push(leg);
     });
   });
   return { round, posts: all, flips: all.at(-1)!.flipped !== flipped, people, sheaves: sheavesOf(farm, posts, round, on) }; // prettier-ignore
 }
-/** How far along a path each of its corners is, m. */
-const lengths = (path: readonly Spot[]) => {
-  let far = 0;
-  return path.map((spot, i) => (far += i ? apart(path[i - 1]!, spot) : 0));
-};
 
 /** The bundles lie there before anybody comes, set down one by one while the row is still elsewhere. */
 function sheavesOf(
@@ -448,17 +445,10 @@ export function doingAt(plan: Plan, seed: number, i: number, at: number): Doing 
 
 /** Up from what they were doing, along the dikes, round to face their work, and down to it. */
 function walking(leg: Leg, at: number, from: Post, to: Post): Doing {
-  const { path, ends, before, after, bent } = leg;
-  const far = ends.at(-1)!;
-  const onto = (along: number): Spot => {
-    let i = 1;
-    while (i < ends.length - 1 && ends[i]! < along) i++;
-    const [a, b] = [path[i - 1]!, path[i]!];
-    const share = clamp((along - ends[i - 1]!) / (ends[i]! - ends[i - 1]! || 1));
-    return [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share];
-  };
-  const heading = (along: number): Spot => {
-    const [a, b] = [onto(clamp(along - WALK.look, 0, far)), onto(clamp(along + WALK.look, 0, far))];
+  const { path, far, before, after, bent } = leg;
+  const onto = (gone: number) => along(path, gone).at;
+  const heading = (gone: number): Spot => {
+    const [a, b] = [onto(clamp(gone - WALK.look, 0, far)), onto(clamp(gone + WALK.look, 0, far))];
     const long = apart(a, b) || 1;
     return [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
   };
@@ -480,8 +470,8 @@ function walking(leg: Leg, at: number, from: Post, to: Post): Doing {
     return { at: spot, way, act: 'stands', step: 0 };
   }
   const walks = leg.to - leg.from - WALK.rise - ending;
-  const along = ((since - WALK.rise) / walks) * far;
-  return { at: onto(along), way: heading(along), act: 'walks', step: walkFlap(along, PEOPLE.stride) }; // prettier-ignore
+  const gone = ((since - WALK.rise) / walks) * far;
+  return { at: onto(gone), way: heading(gone), act: 'walks', step: walkFlap(gone, PEOPLE.stride) }; // prettier-ignore
 }
 
 /** Which are left if only every so many are shown: those in the middle, and then evenly out from it. */
@@ -535,7 +525,7 @@ export class Planters implements Crew {
     const sets = new Map<number, number>();
     for (const [id, { looks = -Infinity, waves = -Infinity }] of this.moods)
       if (clock > looks + LOOK.stays && clock > waves + WAVE.lasts) this.moods.delete(id);
-    const click = poked && ground.land(poked);
+    const click = poked && ground.meters(poked);
     for (const farm of farmsWith(scene, 'plant')) {
       const [plan, at] = this.planAt(scene, farm);
       this.bundles(scene, farm, plan, at, touches);
@@ -558,7 +548,7 @@ export class Planters implements Crew {
         const person = people[i]!;
         const { at: spot, way, act, step, sets: count } = doing[k]!;
         const place = stand(ground, farm, spot, way);
-        if (!inside(scene, place)) return;
+        if (!inside(scene.bounds, [place.lng, place.lat], OUTSIDE)) return;
         const near = scene.pointer && apart(scene.pointer, seen[k]!) < Math.max(LOOK.near[0], LOOK.near[1] * wide); // prettier-ignore
         if (near) this.moods.set(person.id, { ...this.moods.get(person.id), looks: clock });
         const mood = this.moods.get(person.id);
@@ -613,7 +603,7 @@ export class Planters implements Crew {
     const size = SIZES.filter((from) => wide >= from).length;
     const spacing = Math.min(...posts.map((post) => post.spacing));
     const [beside, over] = PITCH[size]!;
-    const room = farm.turned ? beside * wide : over * tall;
+    const room = farm.down ? beside * wide : over * tall;
     let every = 1;
     while (every < 8 && every * spacing < room * 0.95) every++;
     const most = Math.max(ROW.least, Math.ceil(n * crowd));
@@ -635,7 +625,7 @@ export class Planters implements Crew {
       // The first of a round are set down before it begins.
       if ((at < from || at >= to) && at - round < from) continue;
       const [lng, lat] = ground.mapIn(farm, spot);
-      if (!inside({ bounds }, { lng, lat })) continue;
+      if (!inside(bounds, [lng, lat], OUTSIDE)) continue;
       touches.push({
         id,
         at: [lng, lat],
@@ -699,17 +689,6 @@ export class Planters implements Crew {
     this.poked = undefined;
     this.last = this.heard = -Infinity;
   }
-}
-
-const LATITUDE_M = 111_320;
-/** Whether a place is in the view, or close enough to it to be seen to come in. */
-function inside(
-  { bounds: [west, south, east, north] }: Pick<FieldScene, 'bounds'>,
-  { lng, lat }: { lng: number; lat: number },
-): boolean {
-  const y = OUTSIDE / LATITUDE_M,
-    x = y / Math.cos((lat * Math.PI) / 180);
-  return lng > west - x && lng < east + x && lat > south - y && lat < north + y;
 }
 
 /** What somebody looks like at what they do, the visitor's doings over it. */

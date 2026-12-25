@@ -8,7 +8,7 @@ import type { CameraState } from '@atlas/shared';
 import { characterMeters, ramp } from '../characters';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
-import { SKY } from '../life/sky';
+import { closedSky } from '../life/sky';
 import { optionalProgram } from '../optional-programs';
 import type { Weather } from '../passes';
 import type { ProgramInfo } from '../program-info';
@@ -22,8 +22,6 @@ export const SHADE = {
   least: 0.35,
   /** From where a shadow is a character or two, to where it would be a speck: m a character. */
   far: [2.6, 4.2],
-  /** What a sky that has closed leaves of them. */
-  dull: 0.25,
   /** From where to where in the dawn's fog they fade, and what is left of them there. */
   fog: [0.1, 0.6],
   soft: 0.3,
@@ -115,7 +113,7 @@ export function sunShade(
   { sun, daylight, focused, weather }: Pick<DrawingFrame, 'sun' | 'daylight' | 'focused' | 'weather'>, // prettier-ignore
 ): number {
   if (focused || !sun) return 0;
-  const open = 1 - ramp(weather.cloudCover ?? 0, [SKY.maxCover, 1]) * (1 - SHADE.dull);
+  const open = 1 - closedSky(weather.cloudCover ?? 0);
   const near = 1 - ramp(characterMeters(camera), SHADE.far);
   return ramp(sun.altitude, FALL.low) * daylight * near * open * (1 - (weather.shaded ?? 0)) * throughFog(weather) * (1 - 0.7 * Math.min(1, weather.gloom ?? weather.rain)); // prettier-ignore
 }

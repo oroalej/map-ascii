@@ -295,7 +295,7 @@ it('keeps category identity through themes, class membership and changing explan
         },
       });
       expect(entries.find((e) => e.id === 'info:sidewalks')?.label).toBe(
-        'Sidewalks (partly derived)',
+        'Sidewalks and shoulders (partly derived)',
       );
       expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length);
       expect(entries.find((e) => e.id === 'class:tree')?.classes).toEqual(
@@ -853,7 +853,7 @@ it('lists street details where they are painted, and sidewalks by the city polic
   const all = looking('crosswalks', 'verges', 'stop-lines', 'one-way');
   expect(details(19.5, ['road_mid'], { inView: all })).toEqual([
     'Crosswalks (mapped or simulated)',
-    'Sidewalks (partly derived)',
+    'Sidewalks and shoulders (partly derived)',
     'Stop lines',
     'One-way',
   ]);
@@ -863,7 +863,7 @@ it('lists street details where they are painted, and sidewalks by the city polic
     'Sidewalks (mapped)',
   ]);
   expect(details(19.5, ['road_mid'], { inView: looking('sidewalks', 'verges') })).toEqual([
-    'Sidewalks (partly derived)',
+    'Sidewalks and shoulders (partly derived)',
   ]);
   // With nothing reported, the ones there may be: before the streets have room for one of their
   // own, only the mapped.
@@ -875,6 +875,19 @@ it('lists street details where they are painted, and sidewalks by the city polic
   // There is no room for an arrow yet, nor for any of it from afar.
   expect(details(18, ['road_mid'])).not.toContain('One-way');
   expect(details(16, ['road_mid'], { inView: all })).toEqual([]);
+});
+
+it('lists bridges and driveways only where they are seen, and not from afar', () => {
+  const details = (zoom: number, inView?: InView) =>
+    legendEntries('dark', zoom, ['road_mid'], { life: false, inView })
+      .map((e) => e.id)
+      .filter((id) => id === 'info:bridges' || id === 'info:driveways');
+  const both = looking('bridges', 'driveways');
+  expect(details(19.5, both)).toEqual(['info:driveways', 'info:bridges']);
+  expect(details(19.5, looking('bridges'))).toEqual(['info:bridges']);
+  expect(details(19.5, looking())).toEqual([]);
+  expect(details(19.5)).toEqual([]);
+  expect(details(15, both)).toEqual([]);
 });
 
 it('lists speed humps and the age of the asphalt only where they are seen', () => {

@@ -19,6 +19,7 @@ import { KapokFluff } from './fluff';
 import { TreeTalk } from './tree-talk';
 import { Frogs } from './frogs';
 import { HoleSounds } from './hole-sounds';
+import { Bridges } from './bridges';
 import { HumpSounds } from './hump-sounds';
 import { Hyacinths } from './hyacinths';
 import { LeafShowers } from './leaf-showers';
@@ -76,6 +77,7 @@ export class Wildlife {
       new Pigeons(),
       new HoleSounds(),
       new HumpSounds(),
+      new Bridges(),
       this.leaves,
       // After the wakes, which know where fewer leaves lie for a while.
       new LeafWhirls((at, reach) => this.leaves.lift(at, reach)),

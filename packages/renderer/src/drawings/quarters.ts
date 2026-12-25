@@ -60,12 +60,20 @@ export function soilUniforms(gl: GL, info: ProgramInfo, frame: DrawingFrame) {
   };
 }
 
-/** What `quarterGlsl` and `soilGlsl` ask for. In a past year all is open country, as where nobody knows. */
-export function quarterUniforms(gl: GL, info: ProgramInfo, frame: DrawingFrame) {
-  const soils = soilUniforms(gl, info, frame);
+/** What `quarterAtGlsl` asks for. In a past year nobody knows what stood where. */
+export function quarterPlace(gl: GL, info: ProgramInfo, frame: DrawingFrame) {
   const known = heldFor(gl, info, frame.quarters);
   const of = frame.quarters ?? NONE;
   known.quarters ??= upload(gl, of.rows, quarterTexels(of));
   const nowhere = frame.past || !frame.quarters;
-  return { ...soils, u_quarters: known.quarters, u_quarterPlace: nowhere ? [0, 0, 0, 0] : soils.u_soilPlace }; // prettier-ignore
+  return {
+    u_quarters: known.quarters,
+    u_quarterPlace: nowhere ? [0, 0, 0, 0] : placeOf(of, frame),
+  };
 }
+
+/** What `quarterAtGlsl` and `soilGlsl` ask for. */
+export const quarterUniforms = (gl: GL, info: ProgramInfo, frame: DrawingFrame) => ({
+  ...soilUniforms(gl, info, frame),
+  ...quarterPlace(gl, info, frame),
+});

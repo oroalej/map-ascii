@@ -21,9 +21,11 @@ export type Front = (typeof Front)[keyof typeof Front];
 /** Where in a plot the work starts: from its far end or side, rather than from its near corner. */
 export type Corner = readonly [along: boolean, across: boolean];
 
+/** A lane this wide or more takes in the whole plot, m: the ground is told of no wider one (plots.ts). */
+export const WHOLE = 15;
 /** How many lanes of about `lane` m a plot takes, and how wide each really is. */
 export function lanesOf([, across]: Spot, lane: number): { count: number; wide: number } {
-  const count = Math.max(1, Math.round(across / lane));
+  const count = lane >= WHOLE ? 1 : Math.max(1, Math.round(across / lane));
   return { count, wide: across / count };
 }
 
@@ -65,7 +67,7 @@ bool worked(vec2 p, vec2 size, int front, bvec2 corner, float lane, float done, 
   p = mix(p, size - p, vec2(corner));
   if (front == ${Front.flow})
     return length(p / size) + rough * ${float(RAGGED)} < done * ${float(Math.SQRT2 + 2 * RAGGED)} - ${float(RAGGED)};
-  float count = max(1.0, floor(size.y / lane + 0.5));
+  float count = lane >= ${float(WHOLE)} ? 1.0 : max(1.0, floor(size.y / lane + 0.5));
   float gone = clamp(done, 0.0, 1.0) * count, mine = min(count - 1.0, floor(p.y / size.y * count));
   float along = mod(mine, 2.0) > 0.5 ? size.x - p.x : p.x;
   return mine < floor(gone) || (mine == floor(gone) && along < fract(gone) * size.x);

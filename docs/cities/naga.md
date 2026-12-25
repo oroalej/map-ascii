@@ -93,6 +93,29 @@ Farms and other crops (2026-12-24): the farmland is drawn as made-up plots with 
 - **Sugarcane.** The [city development plan 2011–20](https://www2.naga.gov.ph/wp-content/uploads/2022/07/CDP-2011-20-Chapter-1-Quick-Facts-About-Naga-City.pdf) gives it 7 % of local farming, without a unit or a year. The land use plan's table of 2016 has no cane in it, and its ecological profile says the area shrank. No source names a barangay. The map has a few blocks in the eastern uplands, and those places are illustrative.
 - **When cane is cut.** The Pensumil mill in Pili ground cane from January 24 to March 31 in 2024 and from about February 10 to at least April 20 in 2025 (Sugar Regulatory Administration, weekly comparative production: [2024](https://www.sra.gov.ph/view_file/weekly_comparative_production/w2FtAaPLm5ph7Ot), [2025](https://www.sra.gov.ph/view_file/weekly_comparative_production/0fQV0e4jIvCWAP2)). The next crop grows from the stubble ([FAO](https://www.fao.org/land-water/databases-software/crop-information/sugarcane/en/)). Plumes from November are inferred from a variety in [Vietnam](https://dochub.sasri.org.za/server/api/core/bitstreams/e6930522-928a-4992-83a3-23ab344985f9/content) at a similar latitude. Many Philippine varieties hardly flower, so only some fields have them.
 
+Fields that follow the land (2026-12-25): the plots lie along the roads and creeks that OpenStreetMap has beside the farmland (`climate.crops.lay`, step `13-lay`). That fields line up with those is a rule of thumb, checked against no survey, and the plots themselves stay made up. So are the farm huts, on about one farm in eight.
+
+- **Upland farms.** The land use plan's [ecological profile](https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf) calls abaca the most common crop of the uplands, beside coconut, corn, vegetables and others, and says that the soil suits root crops. The [zoning ordinance](https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Zoning-Ordinance.pdf) lists camote and cassava for the farm zone. Both were read only as web searches quote them. The share of farms, the mix and the places are illustrative. No source was found for bananas in Naga; abaca is a close relative and looks much the same from above.
+
+Fields through the year (2026-12-25): what else there is on the farmland beside its crops. All these sources were read only as web searches quote them, and for each the places on the map are illustrative.
+
+- **Vegetables by the creeks.** Farmers of Panicuason grow water spinach, eggplant, string beans, tomatoes and chayote ([Bicol Mail](https://www.bicolmail.net/single-post/farmers-association-reaps-p500k-in-sales)), and the Naga River waters the upland barangays where vegetables thrive ([Inquirer](https://newsinfo.inquirer.net/?p=15238)). Neither says that beds lie right on the banks.
+- **Pastures.** The city still has much land for pasture, most in the upper barangays, though fewer people raise cattle than before ([Bicol Mail, 2018](https://www.bicolmail.net/single-post/2018/01/25/city-to-start-a-cattle-breeding-program)). So the uplands have more of them on the map, 14 % of the farms against 4 %; the numbers are made up.
+- **Kakawate hedges.** Planted in hedgerows between crops ([Philippine Star, 2004](https://philstar.com/business/real-estate/2004/07/11/257141/kakawate-hedgerows-increase-farm-yield)) and as living fences ([ECHO](https://www.echocommunity.org/resources/5ee6afc7-aafd-4178-81c4-c219c54f6633)) in the Philippines. No source has any in Naga. They flower in the months that `climate.trees` gives that tree.
+- **Dust whirls.** They form in fair, hot weather with light winds over bare ground and last for minutes ([University of Arkansas, 2022](https://uaex.uada.edu/media-resources/news/2022/october/10-13-2022-ark-giant-dust-devil.aspx)), and are a few to tens of meters wide ([Remote Sensing 10 (1), 65](https://www.mdpi.com/2072-4292/10/1/65)). No source reports one in Naga.
+- **Black fields that green up.** Cut rice sprouts again from its stubble ([Frontiers in Plant Science, 2024](https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2024.1402677)). How soon that happens after a fire, and that it runs in rows from plot to plot, is illustrative.
+
+| Place | What to see | Link |
+| --- | --- | --- |
+| Balatas | plots that turn from a road to a creek | `/naga?lat=13.62900&lng=123.20700&z=18` |
+| Balatas | two huts with their gardens | `/naga?lat=13.62986&lng=123.20637&z=20` |
+| Panicuason | cassava, camote, abaca and coconuts | `/naga?lat=13.65550&lng=123.28840&z=18.6` |
+| Balatas | burnt plots that turn green | `/naga?lat=13.62932&lng=123.20711&z=18.6&cropDate=02-14` |
+| Balatas | hedges in flower | `/naga?lat=13.62900&lng=123.20700&z=18&cropDate=03-01` |
+| Balatas | dust whirls, around noon with a calm wind | `/naga?lat=13.63045&lng=123.20745&z=18.4&cropDate=04-25` |
+| Concepcion Pequeña | beds of vegetables along a creek; before 10:00 a farmer waters them | `/naga?lat=13.61776&lng=123.21018&z=19.4` |
+| San Felipe | cattle on a pasture | `/naga?lat=13.64625&lng=123.21965&z=19.6` |
+
 Clouds on Mount Isarog (2026-12-24): the owner asked for clouds that gather on the slopes in the afternoon and thin out in the morning. `climate.mountain` has them.
 
 Isarog's morning shadow and valley fog (2026-12-25): the owner asked for the shadow that covers the uplands first and pulls back as the day starts, and for fog that slides down the valleys on cool nights and gathers in the low fields. The shadow is worked out from the terrain and the sun. Seen from the city the sun does rise [from behind Isarog](https://langyaw.com/2014/08/13/mt-isarog-morning/); no list of times by barangay was found to check against. The fog is illustrative; what is known of such fog elsewhere is under `climate.mist`.
@@ -740,6 +763,25 @@ For owner review in `pnpm dev`:
 | School wings of one paint (Naga Central School) | `/naga?lat=13.63106&lng=123.18945&z=18.8` |
 | Gray earth on the plain | `/naga?lat=13.6262&lng=123.2090&z=18.9` |
 | Red earth and a red dirt road in the uplands | `/naga?lat=13.65089&lng=123.31051&z=19.4` |
+
+### Bridges, road edges and sidewalks
+
+The bridges are found from the map alone: a street, path or track that crosses mapped water is on one (SPEC §4 "Bridges"). That finds all of the city's larger ones on OpenStreetMap: Tabuco, Panganiban, Colgante, Magsaysay, Padre Garcia Street and Cararayan over the Naga River, Mabolo and the railway's over the Bicol River. Their widths are those of their streets on OpenStreetMap; the 1.5 m walks beside them are an estimate. No picture or plan of their railings was found, so these are illustrative, and none is drawn with a steel frame, because no source says that one stands today.
+
+- *Shoulders.* National roads are to have paved shoulders at least 1.5 m wide ([DPWH Department Order 40, series of 2012](https://dpwh.gov.ph/DPWH/sites/default/files/issuances/DO_040_S2012.pdf)), farm-to-market roads shoulders of at least 1.5 m with gravel at least ([Department Order 11, series of 2014](https://dpwh.gov.ph/DPWH/sites/default/files/issuances/DO_011_S2014.pdf)), and barangay roads 0.5 to 1.5 m (the public works department's Ministry Order 4, series of 1987). All three were read as a web search quotes them. Which streets of Naga really have a kerb was not surveyed.
+- *Sidewalks.* The city's project for the center, begun in 2021, was to give General Luna, P. Burgos, Elias Angeles and Evangelista better paved sidewalks ([Bicol Mail](https://www.bicolmail.net/single-post/naga-s-p38-m-centro-redev-t-works-reel-off)). What they are paved with was not found: the tiles and their patterns are illustrative, and so are the driveways.
+
+For owner review in `pnpm dev`:
+
+| What | Where |
+| --- | --- |
+| Magsaysay Bridge: railings, walks, shadow | `/naga?lat=13.6328&lng=123.1953&z=19.5` |
+| The same from farther up | `/naga?lat=13.6328&lng=123.1953&z=18.2` |
+| Mabolo Bridge and the railway's beside it | `/naga?lat=13.61545&lng=123.18283&z=19` |
+| Tiles downtown (General Luna Street) | `/naga?lat=13.62378&lng=123.18484&z=20` |
+| Driveways and concrete walks in a subdivision | `/naga?lat=13.63665&lng=123.1906&z=20` |
+| A country road's shoulder of gravel and grass | `/naga?lat=13.62718&lng=123.20612&z=19.7` |
+| A small street without kerbs in an older barangay | `/naga?lat=13.6312&lng=123.18705&z=20` |
 
 ## Dirt roads
 

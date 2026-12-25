@@ -8,6 +8,7 @@ import { coreCells } from '../grid';
 import { CandleFlare } from '../life/candle-flare';
 import { CarnivalBoosts, carnivalKey } from '../life/carnival-boost';
 import { EMPTY_FOLKLORE } from '../life/folklore-config';
+import { feltSun } from '../life/gray-days';
 import { kiteDay } from '../life/kite-day';
 import { isHere, rollingIn } from '../life/lightning';
 import { RUNOFF } from '../life/runoff';
@@ -34,6 +35,10 @@ import { cssSize, lifeCell, view, viewBounds } from './view';
 import { currentRain, rainOnLife, thundering, worldWind } from './weather';
 import { watered, withWildlife } from './wild';
 import { daysOn } from './year';
+
+/** What people see of the sky, if it is anything to talk about: a gray day, or a bright moon. */
+const skyTold = ({ day }: AtlasState) =>
+  day.gray > 0.5 && day.sun ? 'gray' : (day.moonCast?.shade ?? 0) > 0.4 ? 'moonlit' : undefined;
 
 export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
   const {
@@ -142,8 +147,9 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
               today: atlas.year.worksDay,
               ...(ahead && { ahead }),
             }),
-            sunAltitude: day.emojiSunAltitude,
+            sunAltitude: day.emojiSunAltitude && feltSun(day.emojiSunAltitude, day.gray),
             cover: day.cover,
+            sky: skyTold(atlas),
             windPreset: prevailing.strength,
             chill: !!windSeason(options.climate, day.weatherMonth)?.cool,
             sprouts: sprouting(atlas.year.nature),
@@ -196,7 +202,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
           {
             rain: rainOnLife(atlas),
             wet: weather.wetness?.wet ?? 0,
-            sunAltitude: day.sun?.altitude ?? 0,
+            sunAltitude: feltSun(day.sun?.altitude ?? 0, day.gray),
             // Real seconds, so a fixed hour still shows them on their way.
             field: {
               time: sharedTime(atlas),
