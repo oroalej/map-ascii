@@ -14,6 +14,7 @@ import { floodUniforms } from '../life/flood';
 import type { Flow } from '../life/runoff';
 import { roadPlace } from '../roads';
 import type { TileId } from '../tiles';
+import { flowsAt } from './flood-flow';
 import { Reach } from './reach';
 import { homeOf, runoffRecords, STRIDE } from './records';
 import { runoffFarFragment, runoffFarVertex, runoffFragment, runoffVertex } from './shader';
@@ -34,6 +35,8 @@ export class Runoff {
   private records: Float32Array | undefined;
   /** What of it can be pointed at and heard. */
   readonly reach: Reach;
+  /** How fast the water of a flood runs, m/s. */
+  readonly pace = flowsAt;
   /** Goes with the context, as its programs do. */
   private readonly held = new WeakMap<Programs, Held>();
 
