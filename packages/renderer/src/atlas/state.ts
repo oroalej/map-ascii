@@ -50,6 +50,7 @@ import { WildState } from './wild';
 import { StormState } from './storm';
 import { FireState } from './fire';
 import { MainsState } from './mains';
+import { ScreensState } from './screens';
 import { ClicksState } from './clicks';
 import { HoldsState } from './holds';
 import { TravelState } from './travel';
@@ -105,6 +106,8 @@ export class AtlasState {
   readonly fire: FireState;
   /** Streetlights that are switched, traffic lights, and brownouts. */
   readonly mains: MainsState;
+  /** The big LED screens, and the colored light by night. */
+  readonly screens: ScreensState;
   /** Clicks and taps, and who or what they are on. */
   readonly clicks: ClicksState;
   /** A press that stays put: petting, lifting, a brownout or a little cloud. */
@@ -258,6 +261,7 @@ export class AtlasState {
     this.storm = new StormState();
     this.fire = new FireState();
     this.mains = new MainsState(this);
+    this.screens = new ScreensState();
     this.clicks = new ClicksState();
     this.holds = new HoldsState(this);
     this.travel = new TravelState();

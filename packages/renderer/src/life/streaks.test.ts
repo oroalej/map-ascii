@@ -58,6 +58,24 @@ it('draws a lamp out down the screen from its head, and a little up', () => {
   expect(fixtures([{ ...lamp, style: 'lantern' }])[0]).toMatchObject({ x: 100 });
 });
 
+it('has a short one of a lone lamp', () => {
+  const [down] = fixtures([{ ...lamp, style: 'bulb' }]);
+  expect(down).toMatchObject({ x: 110, y: 100, length: STREAK.bulb.down, source: Source.lamp });
+});
+
+it('has one for each color of a screen, side by side, the way it shines, and none of a dark one', () => {
+  const [red, blue] = [[1, 0, 0], [0, 0, 1]]; // prettier-ignore
+  const screen = { at: [100, 100], way: [0, 1], width: 8, high: 9 } as const;
+  const of = (columns: (typeof red)[] | undefined) =>
+    read(new Streaks(VIEW).look(VIEW).screens([{ ...screen, columns: columns }]));
+  // Whoever looks at it from the south has its left in the west.
+  expect(of([red, blue])).toMatchObject([
+    { x: 92, y: 100, way: [0, 1], half: 8, color: red, length: STREAK.screen.length },
+    { x: 108, y: 100, way: [0, 1], half: 8, color: blue },
+  ]);
+  expect(of(undefined)).toEqual([]);
+});
+
 it('has none of a lamp that is dead or switched off, nor of one far beside the view', () => {
   expect(fixtures([{ ...lamp, state: LampState.dead }])).toEqual([]);
   expect(fixtures([{ ...lamp, out: true }])).toEqual([]);
