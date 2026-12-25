@@ -7,7 +7,7 @@
  * ground.
  */
 import { MAX_CLASSES } from '../../classes';
-import { OCTAVES, skyNoiseGlsl } from '../../life/sky';
+import { cloudShadowGlsl, OCTAVES, skyNoiseGlsl } from '../../life/sky';
 import { SCENE } from '../../scene';
 import { asVec3, drawingGlsl, letter } from '../drawings';
 import { cellHashGlsl } from '../hash';
@@ -32,7 +32,13 @@ export const SHADED = {
   deep: '%',
   from: 0.75,
   ink: [0.22, 0.25, 0.36],
+  /** What the moon's leave of the ground's color, and the ink of their own characters: fainter ones. */
+  moon: [0.42, 0.46, 0.6],
+  night: [0.13, 0.16, 0.27],
 } as const;
+
+/** A gray day: how much of its color the ground loses, and the light that is left there. */
+export const GRAYED = { share: 0.45, light: [1, 1.06, 1.14] } as const;
 
 /**
  * What grows, and bare earth, has thinner characters there: what each becomes, and how many of them
@@ -48,7 +54,7 @@ export const THINNER: readonly (readonly [string, string, number])[] = [
 ];
 
 /** The clouds over the ground, for whoever knows a place on it in meters. Needs `skyNoiseGlsl`. */
-export const cloudyGlsl = /* glsl */ `
+export const cloudyGlsl = /* glsl */ `${cloudShadowGlsl}
 uniform float u_cloudCover;
 uniform uint u_cloudSeed;
 uniform vec2 u_cloudOffset;
@@ -67,6 +73,8 @@ uniform int u_grows[${MAX_CLASSES}];   // whether a class has the characters bel
 uniform sampler2D u_shade;     // how much of a character whoever moves shades (drawings/shade.ts)
 uniform sampler2D u_casts;     // what trees do, in blue, for each px of the scene (shadows.ts)
 uniform vec2 u_dark;           // how dark the one's shadow is, and the other's, 0-1
+uniform float u_moonDark;      // and what stands shades under the moon
+uniform float u_gray;          // 0-1: how gray the day is
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${cloudyGlsl}
@@ -95,6 +103,19 @@ float shadeAt(vec2 at, vec2 meters, float dice) {
   float still = max(own, wide + (dice - 0.5) * wide * (1.0 - wide));
   return max(moving * u_dark.x, still * u_dark.y);
 }
+// How much of a character what stands shades: the buildings, in red, and the trees.
+float moonShadeAt(vec2 at, vec2 meters, float light) {
+  // A lamp or a window outshines the moon, so nothing has a shadow of it there.
+  float dim = u_moonDark * (1.0 - smoothstep(0.25, 0.5, max(light, lightOf(sceneAt(at, 2.0).rgb))));
+  if (dim <= 0.0) return 0.0;
+  float sum = 0.0;
+  at -= leanAt(at, meters, castAt(at).g);
+  for (int i = 0; i < 4; i++) {
+    vec4 cast_ = castAt(at + (vec2(i & 1, i >> 1) - 0.5) * 0.5 * u_box);
+    sum += 0.25 * max(cast_.r, cast_.b);
+  }
+  return sum * dim;
+}
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy), from = at - ivec2(u_shake);
   // What has no ground to come from keeps its own (ascii.ts).
@@ -115,6 +136,12 @@ void main() {
     if (other < level && own == 1) glyph = thinned(glyph, dice);
     pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.color)}, level);
   }
+  float moon = u_moonDark > 0.0 && own != 2 ? moonShadeAt(middle() - vec2(at - from) * u_box, meters, lightOf(pick.rgb)) : 0.0;
+  if (moon > ${FROM}) {
+    glyph = ${letter(SHADED.fill)};
+    pick.rgb = mix(pick.rgb, ${asVec3(SHADED.night)}, moon);
+  } else pick.rgb *= mix(vec3(1.0), ${asVec3(SHADED.moon)}, moon);
+  if (u_gray > 0.0) pick.rgb = mix(pick.rgb, vec3(lightOf(pick.rgb)) * ${asVec3(GRAYED.light)}, ${GRAYED.share} * u_gray);
   float dark = own == 2 ? 0.0 : shadeAt(middle() - vec2(at - from) * u_box, meters, other) * (1.0 - ${(1 - SHADED.cloud).toFixed(2)} * level);
   if (dark > 0.0) {
     if (dark > ${FROM} && lightOf(pick.rgb) < ${SHADED.light.toFixed(2)}) {

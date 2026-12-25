@@ -8595,6 +8595,88 @@
       ]
     },
     {
+      "moods": ["gray"],
+      "subjects": ["person"],
+      "lines": [
+        { "bcl": "Mayong saldang!", "en": "No sun today!", "fil": "Walang araw!" },
+        { "bcl": "Hain an saldang?", "en": "Where's the sun?", "fil": "Nasaan ang araw?" },
+        {
+          "bcl": "Nagdadagom an langit.",
+          "en": "The sky is clouding over.",
+          "fil": "Kumukulimlim ang langit."
+        },
+        { "bcl": "Puro panganuron!", "en": "Nothing but clouds!", "fil": "Puro ulap!" },
+        { "bcl": "Presko ngunyan!", "en": "Nice and cool today!", "fil": "Presko ngayon!" },
+        {
+          "bcl": "Dai kaipuhan nin payong!",
+          "en": "No need for a parasol!",
+          "fil": "Hindi kailangan ng payong!"
+        },
+        { "bcl": "Kasiram magturog!", "en": "So good for a nap!", "fil": "Ang sarap matulog!" },
+        { "bcl": "Mauran daw?", "en": "Will it rain, I wonder?", "fil": "Uulan kaya?" }
+      ]
+    },
+    {
+      "moods": ["gray", "relaxed"],
+      "subjects": ["person"],
+      "to": ["gray"],
+      "lines": [
+        {
+          "bcl": "Marhay ngani, dai mainit.",
+          "en": "It's good, not hot.",
+          "fil": "Mabuti nga, hindi mainit."
+        },
+        {
+          "bcl": "Nagtatago an saldang!",
+          "en": "The sun is hiding!",
+          "fil": "Nagtatago ang araw!"
+        },
+        {
+          "bcl": "Marhay maglakaw-lakaw!",
+          "en": "Good for a walk!",
+          "fil": "Magandang maglakad-lakad!"
+        }
+      ]
+    },
+    {
+      "moods": ["moonlit"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kaliwanag kan bulan!",
+          "en": "How bright the moon is!",
+          "fil": "Ang liwanag ng buwan!"
+        },
+        { "bcl": "Hilinga an bulan!", "en": "Look at the moon!", "fil": "Tingnan mo ang buwan!" },
+        { "bcl": "Kagayon kan bulan!", "en": "What a lovely moon!", "fil": "Ang ganda ng buwan!" },
+        { "bcl": "May anino ako!", "en": "I have a shadow!", "fil": "May anino ako!" },
+        {
+          "bcl": "Dai kaipuhan nin flashlight!",
+          "en": "No need for a flashlight!",
+          "fil": "Hindi kailangan ng flashlight!"
+        },
+        { "bcl": "Garo aldaw!", "en": "It's like day!", "fil": "Parang umaga!" }
+      ]
+    },
+    {
+      "moods": ["moonlit", "love"],
+      "subjects": ["person"],
+      "to": ["moonlit"],
+      "lines": [
+        { "bcl": "Iyo, kaliwanag!", "en": "Yes, so bright!", "fil": "Oo, ang liwanag!" },
+        {
+          "bcl": "Lakaw-lakaw nguna kita.",
+          "en": "Let's walk around a bit.",
+          "fil": "Lakad-lakad muna tayo."
+        },
+        {
+          "bcl": "Dakula an bulan ngunyan.",
+          "en": "The moon is big tonight.",
+          "fil": "Malaki ang buwan ngayon."
+        }
+      ]
+    },
+    {
       "moods": ["cloudy"],
       "subjects": ["cloud"],
       "lines": [
@@ -9487,6 +9569,115 @@
           "bcl": "Cartoons tabi!",
           "en": "Cartoons, please!",
           "fil": "Cartoons po!"
+        }
+      ]
+    },
+    {
+      "moods": ["alarm"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Wiu wiu wiu!",
+          "en": "Wee-woo wee-woo!",
+          "fil": "Wiu wiu wiu!"
+        },
+        {
+          "bcl": "Tit-tit-tit-tit!",
+          "en": "Beep-beep-beep-beep!",
+          "fil": "Tit-tit-tit-tit!"
+        },
+        {
+          "bcl": "Wiiiu... wiiiu...",
+          "en": "Weeeoo... weeeoo...",
+          "fil": "Wiiiu... wiiiu..."
+        },
+        {
+          "bcl": "Iyo iyo iyo!",
+          "en": "Eeyo eeyo eeyo!",
+          "fil": "Iyo iyo iyo!"
+        }
+      ]
+    },
+    {
+      "moods": ["noisy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Karibok man!",
+          "en": "So noisy!",
+          "fil": "Ang ingay naman!"
+        },
+        {
+          "bcl": "Kiisay an awto na ini?",
+          "en": "Whose car is this?",
+          "fil": "Kaninong kotse ito?"
+        },
+        {
+          "bcl": "Parongon mo an alarma!",
+          "en": "Turn that alarm off!",
+          "fil": "Patayin n'yo 'yang alarm!"
+        },
+        {
+          "bcl": "An talinga ko!",
+          "en": "My ears!",
+          "fil": "Ang tainga ko!"
+        },
+        {
+          "bcl": "Daguldol sana, nag-alarma na!",
+          "en": "Just thunder, and off it goes!",
+          "fil": "Kulog lang, nag-alarm na!"
+        }
+      ]
+    },
+    {
+      "moods": ["howl"],
+      "subjects": ["dog"],
+      "lines": [
+        {
+          "bcl": "Awuuuuuu!",
+          "en": "Awoooooo!",
+          "fil": "Awuuuuuu!"
+        },
+        {
+          "bcl": "Aw-aw-awuuuu!",
+          "en": "Arf-arf-awoooo!",
+          "fil": "Aw-aw-awuuuu!"
+        },
+        {
+          "bcl": "Uuuuuuu!",
+          "en": "Ooooooh!",
+          "fil": "Uuuuuuu!"
+        },
+        {
+          "bcl": "Kanta kita! Awuuu!",
+          "en": "Let's sing! Awooo!",
+          "fil": "Kanta tayo! Awuuu!"
+        }
+      ]
+    },
+    {
+      "moods": ["flushed"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "An mga gamgam!",
+          "en": "The birds!",
+          "fil": "Ang mga ibon!"
+        },
+        {
+          "bcl": "Nabigla an mga gamgam!",
+          "en": "The birds got startled!",
+          "fil": "Nagulat ang mga ibon!"
+        },
+        {
+          "bcl": "Nagralayog sinda!",
+          "en": "They all flew up!",
+          "fil": "Nagliparan sila!"
+        },
+        {
+          "bcl": "Hilinga sa itaas!",
+          "en": "Look up!",
+          "fil": "Tingnan mo sa itaas!"
         }
       ]
     }

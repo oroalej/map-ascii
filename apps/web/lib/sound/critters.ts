@@ -51,6 +51,17 @@ function croak(out: Float32Array, time: number, seconds: number, c: Croak, rand:
   }
 }
 
+/** How a howl goes, by its take: its notes, Hz, and when it yips before it, s. */
+const HOWLS: readonly { seconds: number; notes: Curve; yips: readonly number[] }[] = [
+  { seconds: 2.4, notes: [0, 310, 0.16, 560, 0.3, 610, 0.7, 585, 1, 380], yips: [] },
+  { seconds: 2.2, notes: [0, 340, 0.2, 505, 0.6, 520, 0.72, 470, 1, 330], yips: [0.02, 0.22] },
+  { seconds: 2.35, notes: [0, 270, 0.2, 470, 0.45, 455, 0.5, 530, 0.8, 515, 1, 300], yips: [] },
+];
+const MUZZLE: Parameters<typeof voice>[4]['formants'] = [
+  [[0, 420, 0.2, 620, 1, 460], 3.5, 1],
+  [[0, 1050, 1, 900], 4, 0.35],
+];
+
 /** Bees round a tree in flower: how many come close at most, and how long it lasts, s. */
 const HUMS = [
   { seconds: 2.4, bees: 5 },
@@ -59,6 +70,31 @@ const HUMS = [
 ] as const;
 
 export const CRITTER_SHOTS = {
+  // A dog that howls at a siren: it slides up into its note, holds it with a slight waver and lets it
+  // sink. The lips make it round, so little is left of its upper partials.
+  howl(rand, take) {
+    const { seconds, notes, yips } = nth(HOWLS, take);
+    const out = buffer(seconds + 0.1);
+    for (const time of yips)
+      voice(out, time, 0.13, rand, {
+        ...{ pitch: [0, 300, 0.4, 460, 1, 330], amp: [0, 0, 0.2, 0.8, 1, 0], formants: MUZZLE },
+        ...{ breath: 0.2, rasp: 0.5 },
+      });
+    const from = yips.length ? yips.at(-1)! + 0.16 : 0.02;
+    const long = seconds - from;
+    // It wavers more and more to the end.
+    const waver = between(rand, 4.6, 6);
+    const pitch = Array.from({ length: 41 }, (_, i) => {
+      const u = i / 40;
+      return [u, at(notes, u) * (1 + 0.012 * u * Math.sin(2 * Math.PI * waver * long * u))];
+    }).flat();
+    voice(out, from, long, rand, {
+      ...{ pitch, amp: [0, 0, 0.12, 0.7, 0.3, 1, 0.75, 0.75, 1, 0], formants: MUZZLE },
+      ...{ breath: 0.05, rasp: 0.12 },
+    });
+    return filter(out, 'low', 1500, 0.6, false);
+  },
+
   // Each bee comes by, hangs before a flower and goes on: its note, some 230 beats of its wings a
   // second, rises as it nears and sinks again, and is never quite steady.
   bees(rand, take) {

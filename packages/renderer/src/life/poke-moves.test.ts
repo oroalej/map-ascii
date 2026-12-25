@@ -1,6 +1,7 @@
 import type { DialogueChoice } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
 import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
+import { CAR_ALARMS } from './car-alarms';
 import { LifeBuilder, LifeLine } from './geometry';
 import type { Visit } from './interactions';
 import { POKED } from './pokes';
@@ -8,11 +9,13 @@ import { signalState } from './signals';
 import { LifeWorld, type Gatherer, type Mover, type VisibleAgent, type Walker } from './simulate';
 import { ASIDE } from './step-aside';
 import { continuityMover, left } from './testing/continuity';
+import { alarmWorld } from './world/noise';
 import { peddlerConfig, peddlerGeometry } from './testing/peddlers';
 
 const pm = 1 / metersPerUnit(left);
 /** Everything is laid out around the middle of the tile, in meters. */
 const m = (value: number) => 2048 + value * pm;
+const BOLT = { kind: 'thunder', lng: 0, lat: 0, reach: 1500, loud: 1, passed: 1500 } as const;
 const ROAD = 0;
 const PATH = 1;
 /** Half the carriageway, and how far a sidewalk runs beside it. */
@@ -583,5 +586,28 @@ describe('poking whoever drives', () => {
       expect(until).toBeLessThan(seconds + 0.1);
     }
     expect([tricycle, bicycle].map((one) => f.poke(one))).toEqual([undefined, undefined]);
+  });
+
+  it('has the alarm that thunder sets off wail with its bubble over it until a click turns it off', () => {
+    const f = street();
+    const car = { x: 0, y: m(5), hx: 1, hy: 0, paint: 0, rank: 0, vehicle: 'car', share: 0 };
+    f.life.parked.push(car as unknown as (typeof f.life.parked)[number]);
+    const wails = (agents: VisibleAgent[]) => agents.find((a) => a.vehicle === 'car');
+    f.run(0.5, (agents) => expect(wails(agents)?.wails).toBeUndefined());
+    const cars = alarmWorld(f.world, undefined);
+    const { emojiClock } = f.world;
+    const found = { life: f.life, car: car as never, meters: 0 };
+    // The die of each is its own: one of many bolts sets it off.
+    for (let i = 0; i < 20 && !f.world.carAlarms.going; i++)
+      f.world.carAlarms.hear({ ...cars, cars: () => [found] }, BOLT, emojiClock);
+    let seen: VisibleAgent | undefined;
+    f.run(CAR_ALARMS.after[1] + 1, (agents) => (seen = wails(agents)));
+    expect(seen).toMatchObject({
+      wails: true,
+      emoji: { mood: 'alarm' },
+      lamps: { kind: 'hazard' },
+    });
+    expect(f.poke(car)).toEqual({ mood: 'hush', temper: 0 });
+    f.run(0.2, (agents) => expect(wails(agents)?.wails).toBeUndefined());
   });
 });

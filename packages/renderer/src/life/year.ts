@@ -31,6 +31,8 @@ export type YearNow = {
   sheds?: number;
   /** How far empty lots, shaded corners and old walls have grown over, 0–1; left out where they never do. */
   overgrown?: number;
+  /** How many swallows spend the night in town, 0–1; left out where none do. */
+  swallows?: number;
   kinds: readonly KindNow[];
 };
 
@@ -57,6 +59,7 @@ export function yearAt(
     river: at(climate?.rivers?.level, 0),
     ...(climate?.trees?.shower && { sheds: at(climate.trees.shower.months, 0) }),
     ...(climate?.overgrowth && { overgrown: at(climate.overgrowth.months, 0) }),
+    ...(climate?.swallows && { swallows: at(climate.swallows.months, 0) }),
     kinds: treeKinds(climate?.trees).map(({ flowers, leaves, turning }) => ({
       flowers: at(flowers?.months, 0),
       leaves: at(leaves, 1),
@@ -75,6 +78,7 @@ const values = ({
   own = river,
   sheds = 0,
   overgrown = 0,
+  swallows = 0,
   kinds,
 }: YearNow) => [
   dry,
@@ -83,6 +87,7 @@ const values = ({
   own,
   sheds,
   overgrown,
+  swallows,
   ...kinds.flatMap((kind) => SHARES.map((share) => kind[share])),
 ];
 /**
@@ -108,6 +113,9 @@ export function betweenYears(from: YearNow, to: YearNow, t: number): YearNow {
     ...(to.sheds !== undefined && { sheds: mix(from.sheds ?? to.sheds, to.sheds) }),
     ...(to.overgrown !== undefined && {
       overgrown: mix(from.overgrown ?? to.overgrown, to.overgrown),
+    }),
+    ...(to.swallows !== undefined && {
+      swallows: mix(from.swallows ?? to.swallows, to.swallows),
     }),
     kinds: to.kinds.map((kind, i) => {
       const was = from.kinds[i] ?? kind;
