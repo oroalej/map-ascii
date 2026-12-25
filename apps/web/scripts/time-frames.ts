@@ -16,14 +16,17 @@ export async function timeFrames(ms: number): Promise<number> {
     if (target !== gl.READ_FRAMEBUFFER) onScreen = buffer === null;
     bind.call(this, target, buffer);
   };
+  // Their arguments differ, and all are only passed on.
+  type Draw = (...args: number[]) => void;
+  const draws: Record<string, Draw> = gl as never;
   for (const name of [
     'drawArrays',
     'drawArraysInstanced',
     'drawElements',
     'drawElementsInstanced',
-  ] as const) {
-    const draw = gl[name];
-    gl[name] = function (this: WebGL2RenderingContext, ...args: number[]) {
+  ]) {
+    const draw = draws[name]!;
+    draws[name] = function (this: WebGL2RenderingContext, ...args) {
       drew ||= onScreen;
       draw.apply(this, args);
     };
