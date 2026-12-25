@@ -44,7 +44,8 @@ const everyone = (world: LifeWorld) =>
 describe('where a street may be narrow', () => {
   it('is on any straight road that two of the widest can pass each other on', () => {
     for (const [width, fits] of [
-      [5, false],
+      [4, false],
+      [5, true],
       [6, true],
       [8, true],
       [10, true],
@@ -162,8 +163,8 @@ describe('a narrow that comes and goes', () => {
     expect(placed - asked).toBeLessThan(NARROWS.patience.hold);
     expect(gone).toBeGreaterThan(45);
     expect(gone).toBeLessThan(75);
-    // Only as they drive, m/s: nobody is put anywhere.
-    expect(sideways).toBeLessThanOrEqual(1.6);
+    // Only as they drive, m/s: nobody is put anywhere. One way there are two lanes to change.
+    expect(sideways).toBeLessThanOrEqual('oneway' in road ? 2 : 1.6);
     expect(Math.min(through.east, 'oneway' in road ? 9 : through.west)).toBeGreaterThan(2);
     // And nothing is left of it.
     expect(world.narrows.size).toBe(0);
@@ -333,7 +334,10 @@ describe('a narrow that comes and goes', () => {
     const cars = [-40, -60, -80].map((at) => driver(life, 'car', at, 1));
     life.movers.push(...cars);
     for (let i = 0; i < 40 * 12; i++) stepStreet(world, 1 / 12, near.bounds);
-    expect(life.movers).toEqual([]);
+    // Others may have come in for them, but those are on their way.
+    for (const car of cars) expect(life.movers).not.toContain(car);
+    for (const m of life.movers) expect(m.v).toBeGreaterThan(0);
+    life.movers.length = 0;
     const both = [driver(life, 'car', -60, 1), driver(life, 'jeepney', 80, -1)] as const;
     life.movers.push(...both);
     world.updateView(all);

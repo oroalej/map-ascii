@@ -21,7 +21,7 @@ import { ownOf, sweepOf, SWEPT, tarpOf } from '../life/sweep';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
 import { mistUniforms } from '../life/mist';
-import { riverTone } from '../life/river-look';
+import { muddyUniforms, riverTone } from '../life/river-look';
 import { isSeasonalFixture } from '../life/seasonal';
 import {
   isBroken,
@@ -54,6 +54,7 @@ import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { castShelter, shelterUniforms } from './shelter';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 
 /** What each class is, as open ground. */
@@ -84,12 +85,12 @@ export function placeUniforms(
   targets: CellTargets,
   frame: DrawingFrame,
 ) {
-  const { view, lighting, daylight } = frame;
+  const { view, lighting } = frame;
   return {
     ...drawingUniforms(targets, frame),
     u_made: made,
     u_subAttr: (frame.crowned ? targets.sub : targets.subBase).attrTex,
-    u_lamps: lighting.u_lampShow * Math.min(1, Math.max(0, 1.5 - 2 * daylight)),
+    u_lamps: lighting.u_lampShow * Math.min(1, Math.max(0, 1.5 - 2 * lighting.u_lampDay)),
     u_road: texture,
     u_outside: (ROAD_LOOK.outside * view.dpr) / SCENE,
     u_scale: (ROAD_LOOK.scale * view.dpr) / SCENE,
@@ -156,11 +157,12 @@ export function standing(
     }
   for (const fixture of fixtures)
     if (fixture.kind === 'streetlight') {
-      const on = fixture.out ? -1 : 0;
-      if (fixture.style === 'lantern') stand('lantern', fixture.base, on);
-      else if (fixture.state !== LampState.dead) {
-        line(Mark.arm, fixture.base, fixture.tip);
-        stand('lamp', fixture.tip, on);
+      const { out, glow = 0, tint, style, state, base, tip } = fixture;
+      const on = out ? -1 : glow;
+      if (style === 'lantern') stand('lantern', base, on, tint);
+      else if (state !== LampState.dead) {
+        line(Mark.arm, base, tip);
+        stand('lamp', tip, on, tint);
       }
     } else if (fixture.kind === 'flagpole') move('flag', fixture.base, Moves.flies, fixture.seed);
     else if (fixture.kind === 'utility-pole') stand('pole', fixture.pole.at);
@@ -255,9 +257,12 @@ function recorder(tile: TileId) {
     moves = 0,
     looks = 0,
   ) => records.push(...place(from), ...place(to), kind, over, mark << 8, seed, moves, looks);
-  /** `on` 1 shines day and night, 0 with the streetlights and by their light, and -1 not at all. */
-  const stand = (kind: StampKind, at: Point, on = 0) =>
-    line(Mark.stamp, at, at, stampIndex(kind), on);
+  /**
+   * `on` 1 shines day and night, 0 with the streetlights and by their light, and -1 not at all; its
+   * light may have a `tint` (life/lights.ts).
+   */
+  const stand = (kind: StampKind, at: Point, on = 0, tint = 0) =>
+    line(Mark.stamp, at, at, stampIndex(kind), on, tint);
   const move = (kind: keyof typeof LOOKS, at: Point, moves: number, seed: number) =>
     line(Mark.stamp, at, at, stampIndex(kind), 0, seed & 31, moves, LOOKS[kind].length);
   const count = (kind: StampKind, at: Point, digit: number, aside: number) =>
@@ -314,7 +319,9 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
       u_flags: frame.theme.uniforms.fixtures.slice(8 * 3, 11 * 3),
       u_river: river,
-      u_riverTone: riverTone(river),
+      u_riverTone: riverTone(frame.weather.year),
+      ...muddyUniforms(frame.mud, frame.scene.texture),
+      u_wet: frame.weather.wet ?? 0,
     },
     programs.fullUniforms,
   );
@@ -333,6 +340,7 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   if (isFar(view.camera) || !programs.roads) return;
   const ground = linkGround(gl, programs);
   if (!ground) return;
+  castShelter(gl, programs, targets, frame);
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,
@@ -344,9 +352,12 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
       ...poolUniforms(targets, frame),
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
-      u_riverTone: riverTone(weather.year?.river ?? 0),
+      u_riverTone: riverTone(weather.year),
+      ...muddyUniforms(frame.mud, frame.scene.texture),
+      u_mirrors: 1 - (frame.waterLit ?? 0),
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),
+      ...shelterUniforms(programs, frame, programs.roads.texture),
       u_ripples: rippleUniforms(weather.ripples),
       ...mistUniforms(weather, frame.daylight),
       ...strawUniforms(weather.year),
@@ -436,6 +447,7 @@ export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
     {
       ...drawingUniforms(targets, frame),
       ...floodUniforms(weather.flood),
+      u_gustOffset: weather.gustOffset ?? [0, 0],
       u_slots: slots,
       u_meterOrigin: lighting.u_meterOrigin,
       u_meterStep: lighting.u_meterStep,

@@ -3,15 +3,20 @@ import {
   eventOccurrence,
   eventTime,
   SPEECH_ZOOM,
+  type CameraState,
   type ClimateConfig,
+  type MountainConfig,
+  type MountainFall,
+  type MountainRain,
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
   type RuntimeStreetWorks,
   type Tour,
+  type RainKind,
 } from '@atlas/shared';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOW_SCREEN, MOUSE, SMALL_SCREEN, WIDE_SCREEN } from '@/lib/screen';
 import { useEmojiStore } from '@/state/emoji';
 import { useFlashlightStore } from '@/state/flashlight';
@@ -53,10 +58,25 @@ const climate: ClimateConfig = {
   source: 'Synthetic',
   rivers: { level: [1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 1], source: 'Synthetic' },
 };
+/** Clear in the morning and in cloud all afternoon, but in January. */
+const mountain: MountainConfig = {
+  name: { en: 'Mount Sample', fil: 'Bundok Sample' },
+  view: { lat: 1.5, lng: 2.5, zoom: 15 },
+  foot: 100,
+  clouds: {
+    hours: [
+      [7, 0.05, 1500],
+      [12, 0.7, 900],
+      [17, 0.7, 900],
+    ],
+    months: [0.2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    cap: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  },
+  source: 'Synthetic',
+};
 const dialogue: RuntimeDialogueCatalog = {
   native: { code: 'bcl', label: 'Bikol' },
   translations: [{ code: 'en', label: 'English' }],
-  choices: [{ id: 'chat', kind: 'talk', turns: 2 }],
 };
 const tour: Tour = {
   id: 'tour/walk',
@@ -78,7 +98,7 @@ let media: { width: number; low: boolean; reduced: boolean; mouse: boolean };
 const mediaListeners = new Set<() => void>();
 const stopProcession = vi.fn(() => useUiStore.setState({ procession: null }));
 
-const mount = async (width: number) => {
+const mount = async (width: number, more: Partial<ClimateConfig> = {}) => {
   media.width = width;
   await act(async () => {
     root.render(
@@ -87,7 +107,8 @@ const mount = async (width: number) => {
         subdivisionLabel="district"
         hasTours
         seasons={seasons}
-        climate={climate}
+        climate={{ ...climate, ...more }}
+        timezone="Asia/Manila"
         dialogue={dialogue}
       />,
     );
@@ -139,14 +160,21 @@ const mediaChanged = (next: Partial<typeof media>) =>
     Object.assign(media, next);
     for (const changed of mediaListeners) changed();
   });
-/** Whether it is dark on the map. */
-let dark = true;
-const darkListeners = new Set<() => void>();
+/** Whether it is dark on the map, what falls there, and the clouds and the rain on the mountain. */
+let sky: { dark: boolean; falls?: RainKind; clouds: boolean; rain: MountainRain | null };
+const skyListeners = new Map<string, Set<() => void>>();
+const skyChanged = (next: Partial<typeof sky>) =>
+  act(() => {
+    Object.assign(sky, next);
+    for (const listeners of skyListeners.values()) for (const changed of listeners) changed();
+  });
+const [flyTo, rainOnMountain] = [vi.fn(), vi.fn()];
 const pointerDown = (target: Element) =>
   act(() => void target.dispatchEvent(new Event('pointerdown', { bubbles: true })));
 
 beforeEach(() => {
-  dark = true;
+  sky = { dark: true, clouds: true, rain: null };
+  skyListeners.clear();
   media = { width: DESKTOP, low: false, reduced: false, mouse: true };
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -172,17 +200,23 @@ beforeEach(() => {
     vi.fn(() => new Promise(() => {})),
   );
   localStorage.clear();
-  stopProcession.mockClear();
+  for (const mock of [stopProcession, flyTo, rainOnMountain]) mock.mockClear();
   useAtlasStore.setState({ ...initialAtlasState(), camera: { lng: 0, lat: 0, zoom: 19 } });
   useAtlasInstance.setState({
     atlas: {
       on: (event: string, changed: () => void) => {
-        if (event === 'darkchange') darkListeners.add(changed);
-        return () => darkListeners.delete(changed);
+        const listeners = skyListeners.get(event) ?? new Set();
+        skyListeners.set(event, listeners.add(changed));
+        return () => listeners.delete(changed);
       },
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
-      isShowering: () => false,
-      isDark: () => dark,
+      getRain: () => sky.falls,
+      isDark: () => sky.dark,
+      getMountainRain: () => sky.rain,
+      canRainOnMountain: () => sky.clouds,
+      rainOnMountain,
+      flyTo,
+      setHighlighted: vi.fn(),
       stopProcession,
     } as unknown as Atlas,
   });
@@ -191,6 +225,7 @@ beforeEach(() => {
     enabled: true,
     time: 'live',
     wind: 'live',
+    rain: 'live',
     season: 'auto',
     month: undefined,
   });
@@ -282,8 +317,7 @@ it('switches the flashlight with F too, open or closed, where a mouse can carry 
   press('f');
   act(() => useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 17 } }));
   expect(described(button('Flashlight'))).toBeUndefined();
-  dark = false;
-  act(() => darkListeners.forEach((changed) => changed()));
+  skyChanged({ dark: false });
   expect(described(button('Flashlight'))).toBe(
     'The flashlight shines after dark, for example at 22:00.',
   );
@@ -482,6 +516,36 @@ it('takes Escape for the tours, and for the menu only on phones', async () => {
   expect(press('Escape')).toBe(false);
 });
 
+it('counts each pick of a sunrise or sunset, once more of the same too, and of an hour once', async () => {
+  await mount(DESKTOP);
+  const picks = (option: string) => {
+    act(() => radio('Time', option).click());
+    const { time, picked } = useLifeStore.getState();
+    return [time, picked! - before];
+  };
+  const before = useLifeStore.getState().picked ?? 0;
+  expect(picks('Sunset')).toEqual(['sunset', 1]);
+  expect(picks('Sunset')).toEqual(['sunset', 2]);
+  expect(picks('Sunrise')).toEqual(['sunrise', 3]);
+  expect(picks('12:00')).toEqual(['noon', 4]);
+  expect(picks('12:00')).toEqual(['noon', 4]);
+  expect([...group('Time')!.querySelectorAll('label')].map((l) => l.textContent)).toEqual([
+    'Live',
+    '06:00',
+    'Sunrise',
+    '08:00',
+    '12:00',
+    '15:00',
+    'Sunset',
+    '18:00',
+    '22:00',
+  ]);
+  expect(radio('Time', 'Sunset').title).toContain('Watch the sun go down');
+  picks('Sunset');
+  click('Menu');
+  expect(container.textContent).toContain('Showing Sunset');
+});
+
 it('while closed, says what is not live and takes it all back in one click', async () => {
   await mount(DESKTOP);
   const status = () =>
@@ -501,6 +565,9 @@ it('while closed, says what is not live and takes it all back in one click', asy
   expect(useLifeStore.getState().month).toBeUndefined();
   expect(status()).toBeUndefined();
   expect(document.activeElement).toBe(map);
+  act(() => useLifeStore.setState({ rain: 'sunshower' }));
+  expect(status()).toBe('Showing rain: in sunshine');
+  act(() => useLifeStore.setState({ rain: 'live' }));
   // What the line leaves out stays as it was chosen.
   media.reduced = true;
   act(() => useLifeStore.setState({ time: 'dawn', wind: 'gusty' }));
@@ -513,7 +580,10 @@ it('has the hour of a season as one more choice, in order, until another is chos
   useLifeStore.setState({ time: 1140 });
   await mount(DESKTOP);
   const times = () => [...group('Time')!.querySelectorAll('label')].map((l) => l.textContent);
-  expect(times()).toEqual(['Live', '06:00', '08:00', '12:00', '18:00', '19:00', '22:00']);
+  expect(times()).toEqual([
+    ...['Live', '06:00', 'Sunrise', '08:00', '12:00', '15:00', 'Sunset', '18:00'],
+    ...['19:00', '22:00'],
+  ]);
   expect(radio('Time', '19:00').checked).toBe(true);
   act(() => radio('Time', '22:00').click());
   expect(useLifeStore.getState().time).toBe('night');
@@ -576,32 +646,254 @@ it('says why the wind, life, speech, emoji and events cannot be used', async () 
   expect(events()).toBe('Off while your system asks for reduced motion.');
   expect(described(group('Wind'))).toBe('Still while your system asks for reduced motion.');
   expect(radio('Wind', 'Storm').disabled).toBe(true);
+  expect(described(group('Rain'))).toBe('None while your system asks for reduced motion.');
   expect(radio('Time', '22:00').disabled).toBe(false);
 });
 
-it('names a passing shower under the live wind only', async () => {
-  let showering = false;
-  const changed = new Set<() => void>();
-  useAtlasInstance.setState({
-    atlas: {
-      on: (event: string, handler: () => void) => {
-        if (event === 'showerchange') changed.add(handler);
-        return () => changed.delete(handler);
-      },
-      getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
-      isShowering: () => showering,
-      isDark: () => true,
-      stopProcession,
-    } as unknown as Atlas,
-  });
+it('names the rain that falls, and says why none does', async () => {
   await mount(DESKTOP);
-  const note = () => described(group('Wind'));
+  const note = () => described(group('Rain'));
+  const fall = (falls: RainKind) => skyChanged({ falls });
   expect(note()).toBeUndefined();
-  showering = true;
-  act(() => changed.forEach((handler) => handler()));
-  expect(note()).toBe('A shower is passing.');
-  act(() => radio('Wind', 'Calm').click());
+  fall('downpour');
+  expect(note()).toBe('It pours now.');
+  fall('sunshower');
+  expect(note()).toBe('It rains in the sunshine now.');
+  // A rain that was picked says it by itself, but for one that waits for the sun.
+  act(() => radio('Rain', 'In sunshine').click());
+  expect(useLifeStore.getState().rain).toBe('sunshower');
   expect(note()).toBeUndefined();
+  fall('drizzle');
+  expect(note()).toBe('The sun is down, so it only drizzles.');
+  act(() => radio('Rain', 'Live').click());
+  act(() => radio('Wind', 'Storm').click());
+  expect(note()).toBe('The storm brings its own.');
+  expect(radio('Rain', 'Drizzle').disabled).toBe(true);
+});
+
+describe('the mountain', () => {
+  const row = () => container.querySelector('[role=group][aria-label="Mount Sample"]');
+  const FEW = 'Only a few clouds around the top. Most come at about 12:00.';
+  /** The time in the city, eight hours ahead of Greenwich. */
+  const cityTime = (hour: number, month = 6) =>
+    vi.setSystemTime(Date.UTC(2026, month - 1, 15, hour - 8));
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] }));
+  afterEach(() => void vi.useRealTimers());
+
+  it('says what its clouds do at the hour shown, and follows the clock while that is live', async () => {
+    cityTime(7);
+    await mount(DESKTOP, { mountain });
+    expect(row()!.textContent).toContain('Mount Sample');
+    expect(described(row())).toBe(FEW);
+    cityTime(10);
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(described(row())).toBe('Clouds are gathering on its slopes.');
+    cityTime(23);
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(described(row())).toBe('The clouds are thinning out.');
+    act(() => radio('Time', '15:00').click());
+    expect(described(row())).toBe('In the clouds.');
+    act(() => radio('Time', '08:00').click());
+    expect(described(row())).toBe(FEW);
+    // An event being played sets the time, and a storm closes the sky at any hour.
+    act(() => useUiStore.setState({ procession: run() }));
+    expect(described(row())).toBe('In the clouds.');
+    act(() => useUiStore.setState({ procession: null }));
+    act(() => radio('Wind', 'Storm').click());
+    expect(described(row())).toBe('In the clouds.');
+    // So does all rain but the one in sunshine.
+    act(() => radio('Wind', 'Live').click());
+    for (const falls of ['steady', undefined, 'drizzle', 'sunshower'] as const) {
+      skyChanged({ falls });
+      expect(described(row())).toBe(falls && falls !== 'sunshower' ? 'In the clouds.' : FEW);
+    }
+  });
+
+  it('keeps to the month it is, whatever month the trees and the rivers show', async () => {
+    cityTime(15);
+    await mount(DESKTOP, { mountain });
+    act(() => radio('Month', 'Jan').click());
+    expect(described(row())).toBe('In the clouds.');
+    cityTime(15, 1);
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(described(row())).toBe('Only a few clouds around the top.');
+  });
+
+  it('is one click away, also from phones, whose menu makes way for it', async () => {
+    await mount(DESKTOP, { mountain });
+    click('Go there');
+    expect(flyTo).toHaveBeenCalledExactlyOnceWith({ lat: 1.5, lng: 2.5, zoom: 15 });
+    expect(shown()).toBe(true);
+    await mount(PHONE, { mountain });
+    click('Menu');
+    click('Go there');
+    expect(flyTo).toHaveBeenCalledTimes(2);
+    expect(shown()).toBe(false);
+  });
+
+  describe('with rain on its slopes', () => {
+    const river = { name: { en: 'Sample River' }, view: { lat: 3.5, lng: 4.5, zoom: 17 } };
+    const wet = { mountain: { ...mountain, rain: { river, source: 'Synthetic' } } };
+    const RISING = 'The Sample River is rising in the city.';
+    const status = () => container.querySelector('p[role=status]')?.textContent;
+
+    it('has it rain, tells how it goes on, and from then on shows the river', async () => {
+      cityTime(12);
+      await mount(DESKTOP, wet);
+      expect(described(row())).toBe('In the clouds.');
+      focus(button('Let it rain'));
+      click('Let it rain');
+      expect(rainOnMountain).toHaveBeenCalledOnce();
+      expect(flyTo).toHaveBeenLastCalledWith({ lat: 1.5, lng: 2.5, zoom: 15 });
+
+      skyChanged({ rain: 'darkening' });
+      expect(described(row())).toBe('The clouds are getting dark.');
+      expect(button('Let it rain').title).toBe('It is about to rain there.');
+      click('Let it rain');
+      expect(rainOnMountain).toHaveBeenCalledOnce();
+      expect(flyTo).toHaveBeenCalledOnce();
+      // One button that is always the next thing to do, so whoever is at it stays there.
+      const next = button('Let it rain');
+      for (const [rain, note] of [
+        ['raining', 'It rains on the slopes. The river in the city rises in a minute.'],
+        ['rising', RISING],
+        ['high', 'The Sample River stands high, brown with mud.'],
+        ['sinking', 'The Sample River is going down again.'],
+      ] as const) {
+        skyChanged({ rain });
+        expect(described(row())).toBe(note);
+        expect(button('See the river')).toBe(next);
+        expect(document.activeElement).toBe(next);
+        click('See the river');
+        expect(flyTo).toHaveBeenLastCalledWith(river.view);
+      }
+      expect(flyTo).toHaveBeenCalledTimes(5);
+      skyChanged({ rain: null });
+      expect(described(row())).toBe('In the clouds.');
+      click('Let it rain');
+      expect(rainOnMountain).toHaveBeenCalledTimes(2);
+    });
+
+    it('says why it cannot rain: in a storm, with reduced motion and before its clouds come', async () => {
+      await mount(DESKTOP, wet);
+      act(() => radio('Wind', 'Storm').click());
+      const rains = () => {
+        click('Let it rain');
+        return button('Let it rain').ariaDisabled === 'false';
+      };
+      expect(rains()).toBe(false);
+      expect(button('Let it rain').title).toBe('The storm brings rain by itself.');
+      act(() => radio('Wind', 'Live').click());
+      mediaChanged({ reduced: true });
+      expect(rains()).toBe(false);
+      const STILL = 'No rain while your system asks for reduced motion.';
+      expect(button('Let it rain').title).toBe(STILL);
+      expect(described(row())).toContain(STILL);
+      mediaChanged({ reduced: false });
+      const { schedule } = eventFixtures[0]!;
+      const [title, route] = [{ en: 'Boats' }, [[0, 0], [1, 0]] as [number, number][]]; // prettier-ignore
+      const onRiver = { id: 'boats', kind: 'fluvial', status: 'draft', title, route, length_m: 100, schedule } as const; // prettier-ignore
+      const boats = { ...run(), id: 'boats' };
+      act(() => useUiStore.setState({ processions: [onRiver], procession: boats }));
+      expect(rains()).toBe(false);
+      expect(described(row())).toContain('No rain while the procession is on the river.');
+      act(() => useUiStore.setState({ procession: null }));
+      skyChanged({ clouds: false });
+      expect(rains()).toBe(false);
+      expect(button('Let it rain').title).toBe('Its clouds have not loaded.');
+      expect(rainOnMountain).not.toHaveBeenCalled();
+      skyChanged({ clouds: true });
+      expect(rains()).toBe(true);
+    });
+
+    it('tells whoever has the menu closed that the river rises, as on phones', async () => {
+      await mount(PHONE, wet);
+      click('Menu');
+      click('Let it rain');
+      expect(shown()).toBe(false);
+      skyChanged({ rain: 'raining' });
+      expect(status()).toBeUndefined();
+      skyChanged({ rain: 'rising' });
+      expect(status()).toBe(RISING);
+      focus(button('See the river'));
+      click('See the river');
+      expect(flyTo).toHaveBeenLastCalledWith(river.view);
+      // It goes once the river is in sight, and comes back away from it.
+      const look = (camera: CameraState) => act(() => useAtlasStore.getState().initCamera(camera));
+      look({ ...river.view, lat: river.view.lat + 0.0005 });
+      expect(status()).toBeUndefined();
+      look({ ...river.view, zoom: 14 });
+      expect(status()).toBe(RISING);
+      look({ ...river.view, lat: river.view.lat + 0.01 });
+      expect(status()).toBe(RISING);
+      // The open menu says it itself.
+      click('Menu');
+      expect(status()).toBeUndefined();
+      expect(described(row())).toBe(RISING);
+      click('See the river');
+      expect(shown()).toBe(false);
+      focus(button('See the river'));
+      skyChanged({ rain: 'high' });
+      expect(status()).toBeUndefined();
+      expect(document.activeElement).toBe(map);
+    });
+
+    it('shows where the brown river runs into a clear one, while it is brown', async () => {
+      const meets = { name: { en: 'Clear River' }, view: { lat: 3, lng: 4, zoom: 17 } };
+      const rain = { ...wet.mountain.rain, meets };
+      await mount(DESKTOP, { mountain: { ...mountain, rain } });
+      for (const now of [null, 'raining'] as const) {
+        skyChanged({ rain: now });
+        expect(names()).not.toContain('See the rivers mix');
+      }
+      for (const now of ['rising', 'high', 'sinking'] as const) {
+        skyChanged({ rain: now });
+        click('See the rivers mix');
+        expect(flyTo).toHaveBeenLastCalledWith(meets.view);
+      }
+    });
+
+    it('is left out for a mountain without it', async () => {
+      await mount(DESKTOP, { mountain });
+      expect(names()).toContain('Go there');
+      expect(names()).not.toContain('Let it rain');
+    });
+  });
+
+  it('shows its falls, by name if there is more than one', async () => {
+    const fall = (name: string, lat: number): MountainFall => ({
+      name: { en: name },
+      lip: [2.5, lat],
+      pool: [2.5, lat],
+      out: [2.5, lat],
+      half: [5, 5],
+      view: { lat, lng: 2.5, zoom: 20 },
+      source: 'Synthetic',
+    });
+    const [one, two] = [fall('Upper Falls', 1.4), fall('Lower Falls', 1.3)];
+    await mount(PHONE, { mountain: { ...mountain, falls: [one] } });
+    click('Menu');
+    click('See the falls');
+    expect(flyTo).toHaveBeenLastCalledWith(one.view);
+    expect(shown()).toBe(false);
+    await mount(DESKTOP, { mountain: { ...mountain, falls: [one, two] } });
+    expect(names()).toContain('See Upper Falls');
+    click('See Lower Falls');
+    expect(flyTo).toHaveBeenLastCalledWith(two.view);
+  });
+
+  it('has no line in a city without one, nor in the years before the map', async () => {
+    await mount(DESKTOP);
+    expect(names()).not.toContain('Go there');
+    await mount(DESKTOP, { mountain });
+    expect(names()).toContain('Go there');
+    act(() => {
+      timelineControls.configure('test', true);
+      useTimelineStore.setState({ history: historyFixture, status: 'ready' });
+    });
+    act(() => timelineControls.toStop(1));
+    expect(names()).not.toContain('Go there');
+  });
 });
 
 it('asks for the coordinates, and copies a link to the view on screen', async () => {
@@ -670,7 +962,7 @@ it('lists the events in order, keeps the caption across seasons and restores the
     );
   // Its clock is the chosen one, after Live, and moves none of the others.
   const times = () => [...group('Time')!.querySelectorAll('label')].map((l) => l.textContent);
-  const others = ['06:00', '08:00', '12:00', '18:00', '22:00'];
+  const others = ['06:00', 'Sunrise', '08:00', '12:00', '15:00', 'Sunset', '18:00', '22:00'];
   expect(times()).toEqual(['Live', '12:00', ...others]);
   expect(group('Time')!.querySelectorAll('label')[1]!.querySelector('input')!.checked).toBe(true);
   // Under what started it, so nothing moves away from the pointer.

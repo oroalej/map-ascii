@@ -1,17 +1,5 @@
-import {
-  between,
-  buffer,
-  filter,
-  mix,
-  noise,
-  nth,
-  puff,
-  SOUND_RATE,
-  swell,
-  type Build,
-  type Rand,
-} from '../dsp';
-import type { WEATHER_LOOPS, WEATHER_SHOTS } from './weather';
+import { buffer, filter, mix, SOUND_RATE, swell, type Build, type Rand } from '../dsp';
+import type { WEATHER_LOOPS } from './weather';
 
 /**
  * Drops on stretched cloth, `rate` a second: each a dull knock of the skin, whose note is its own, with
@@ -48,21 +36,4 @@ function drumming(
 export const WEATHER_LOOP_BUILDS: Record<keyof typeof WEATHER_LOOPS, Build> = {
   umbrellaRain: (rand, take) =>
     drumming({ seconds: 5 + take, rate: 150, low: 420, high: 1250, long: 0.012 }, rand),
-  tarpRain: (rand, take) =>
-    drumming({ seconds: 5 + take, rate: 60, low: 130, high: 420, long: 0.032 }, rand),
-};
-
-export const WEATHER_SHOT_BUILDS: Record<keyof typeof WEATHER_SHOTS, Build> = {
-  // It fills, snaps, and trembles until it hangs still.
-  tarpFlap(rand, take) {
-    const seconds = nth([0.9, 1.15, 0.75], take);
-    const out = buffer(seconds);
-    const cloth = filter(noise(16384, rand), 'band', nth([260, 210, 310], take), 0.9);
-    const edge = filter(noise(8192, rand), 'band', 900, 0.8);
-    puff(out, cloth, 0.03, 0.05, 0.07, 1.4, rand);
-    puff(out, edge, 0.085, 0.002, 0.014, 0.5, rand);
-    for (let time = 0.2; time < seconds - 0.2; time += between(rand, 0.06, 0.1))
-      puff(out, cloth, time, 0.012, 0.03, 0.8 * (1 - time / seconds), rand);
-    return out;
-  },
 };

@@ -32,8 +32,10 @@ let memorials = false;
 let folklore = false;
 let harvest = false;
 let roosters = false;
+let parking = false;
 let rivers = false;
 let lawns = false;
+let bamboo = 0;
 let eras: EraTiles | undefined;
 const registry = createIdRegistry();
 
@@ -45,6 +47,7 @@ async function handle(request: WorkerRequest) {
     harvest = request.harvest === true;
     roosters = request.roosters === true;
     lawns = request.lawns === true;
+    parking = request.parking === true;
     fireworksActive = fireworks && request.fireworksActive === true;
     archive = new PMTiles(archiveSource(request.url));
     const h = await archive.getHeader();
@@ -65,6 +68,10 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'rivers') {
     rivers = true;
+    return;
+  }
+  if (request.type === 'bamboo') {
+    bamboo = request.share;
     return;
   }
   if (request.type === 'history') {
@@ -110,6 +117,8 @@ async function handle(request: WorkerRequest) {
     harvest,
     rivers,
     lawns,
+    parking,
+    bamboo,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

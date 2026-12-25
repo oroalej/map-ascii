@@ -8,7 +8,7 @@ import { RIVER_HEARD, RIVER_LOOPS, RIVER_SHOTS, RIVER_TAPS } from './river';
 import { STREET_HEARD, STREET_LOOPS, STREET_SHOTS, STREET_TAPS } from './street';
 import type { FestiveAnswers, FestiveVoices, Sounds } from './types';
 import { UNDAS_HEARD, UNDAS_LOOPS, UNDAS_SHOTS, UNDAS_TAPS } from './undas';
-import { WEATHER_HEARD, WEATHER_LOOPS, WEATHER_SHOTS } from './weather';
+import { WEATHER_HEARD, WEATHER_LOOPS } from './weather';
 
 export const FESTIVE_LOOPS = {
   ...CHRISTMAS_LOOPS,
@@ -28,7 +28,6 @@ export const FESTIVE_SHOTS = {
   ...RIVER_SHOTS,
   ...STREET_SHOTS,
   ...UNDAS_SHOTS,
-  ...WEATHER_SHOTS,
 } satisfies Sounds;
 export type FestiveLoop = keyof typeof FESTIVE_LOOPS;
 export type FestiveShot = keyof typeof FESTIVE_SHOTS;

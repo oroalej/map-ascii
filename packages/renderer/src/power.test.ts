@@ -68,6 +68,22 @@ describe('a switched streetlight', () => {
     expect(power.busy).toBe(true);
   });
 
+  it('is dark for whoever flies to it once it is off, by day, and if it is broken', () => {
+    const flickers = post(24, LampState.flicker);
+    const burning = (lamps: readonly StreetFixture[], daylight: number) =>
+      lamps.map((lamp) => power.burning(lamp as LampFixture, daylight));
+    const posts = [post(0), post(12), flickers, post(36, LampState.dead)];
+    expect(burning(posts, 1)).toEqual([false, false, false, false]);
+    // One whose turn has not come yet (power/wave.ts) is `out`.
+    const waits = posts.map((fixture, i) =>
+      i === 1 ? { ...fixture, out: true as const } : fixture,
+    );
+    expect(burning(waits, 0.6)).toEqual([true, false, true, false]);
+    expect(burning(posts, 0)).toEqual([true, true, true, false]);
+    power.press(post(0), start, false);
+    expect(burning(power.fixtures(posts), 0)).toEqual([false, true, true, false]);
+  });
+
   it('blinks as it comes on, with a new picture for each change, and then nothing goes on', () => {
     power.press(post(0), start, false);
     expect(power.busy).toBe(false);
@@ -257,7 +273,7 @@ describe('a line that a storm brings down', () => {
   it('has no arc left as it was once nobody watches', () => {
     cut();
     const { fault } = power.outage!;
-    fault!.burst = { count: 1, since: start + 3000, kind: 'strike', at: [at(6)], lit: [0, 260], sway: 0 }; // prettier-ignore
+    fault!.burst = { count: 1, since: start + 3000, kind: 'strike', at: [at(6)], lit: [0, 260], size: 1, was: 0, sway: 0 }; // prettier-ignore
     power.tick(start + 3050, false);
     expect(flash()).toMatchObject([{ seed: ARC_LIGHT.seed }]);
     const { version } = power;
@@ -387,15 +403,22 @@ describe('a line that a storm brings down', () => {
     // Once the last candle is lit.
     const now = start + 60_000;
     const places = [at(6), at(16)];
-    const burst = { count: 1, since: now, kind: 'strike', at: places, lit: [0, 220, 380, 640], sway: 0 } as const; // prettier-ignore
+    const burst = { count: 1, since: now, kind: 'strike', at: places, lit: [0, 220, 380, 640], size: 1, was: 0, sway: 0 } as const; // prettier-ignore
     const { fault } = power.outage!;
     fault!.burst = burst;
     const versions = new Set<number>();
+    let [reach, ups] = [0, 0];
     for (let ms = 0; ms < 1000; ms += 10) {
       power.tick(now + ms, false);
       versions.add(power.version);
+      const [lamp] = flash();
+      const next = lamp ? localMetricProjection([lamp.lng, lamp.lat]).to(lamp.east)[0] : 0;
+      if (next > reach + 0.01) ups++;
+      reach = next;
     }
-    expect(versions.size).toBe(4);
+    // It dies down each time it is on, and never goes up but when it comes on.
+    expect(ups).toBe(2);
+    expect(versions.size).toBe(8);
     power.tick(now + 100, false);
     expect(flash()).toMatchObject(
       places.map(([lng]) => ({ lng, own: true, state: LampState.beam, seed: ARC_LIGHT.seed })),

@@ -78,6 +78,7 @@ const LOOPED = [
   'gabble',
   // A line that is down.
   'buzz',
+  'tarpRain',
 ] as const;
 const SINGLE = [
   'bell',
@@ -192,6 +193,7 @@ const SINGLE = [
   'batFlurry',
   'batScold',
   'truckBell',
+  'reverseBeep',
   'bagThud',
   'compactor',
   'jackhammer',
@@ -203,6 +205,7 @@ const SINGLE = [
   'snort',
   'castNet',
   'haul',
+  'lap',
   'wingsFlock',
   'gate',
   'squelch',
@@ -212,6 +215,10 @@ const SINGLE = [
   'sweep',
   // A line that is down.
   'snap',
+  'backBeep',
+  'carDoor',
+  'tarpPull',
+  'tarpFlap',
 ] as const;
 
 export type MadeLoop = (typeof LOOPED)[number] | FestiveLoop;
@@ -226,6 +233,8 @@ export const SHOT_NAMES: readonly MadeShot[] = [
 ];
 /** What only recordings do justice (recordings.ts), and what is made if one can't be loaded. */
 const LOOP_STAND_INS = {
+  drizzle: 'rain',
+  downpour: 'rain',
   carols: 'hymn',
   chant: 'hymn',
   organ: 'hymn',
@@ -234,6 +243,15 @@ const LOOP_STAND_INS = {
   peace: 'crowd',
   // A family at a grave talks among themselves.
   graveTalk: 'homes',
+  swarm: 'flock',
+  television: 'homes',
+  heights: 'wind',
+  torrent: 'stream',
+  drain: 'whirl',
+  tinDrops: 'tinRoof',
+  rainLeaves: 'rain',
+  rainWater: 'rain',
+  rainStreet: 'rain',
 } as const satisfies Record<string, MadeLoop>;
 const SHOT_STAND_INS = {
   applause: 'cheer',
@@ -243,16 +261,23 @@ const SHOT_STAND_INS = {
   pour: 'splash',
   saw: 'broom',
   drip: 'plop',
+  bamboo: 'creak',
   dogYawn: 'yawn',
   // Children on a ride, and a whole city as the year is over.
   carnivalLaugh: 'squeal',
   newYearRoar: 'cheer',
+  shiver: 'grumble',
+  waft: 'whoosh',
+  gurgle: 'splash',
+  thunderclap: 'thunder',
+  farThunder: 'thunder',
+  thunderTail: 'thunder',
 } as const satisfies Record<string, MadeShot>;
 const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,
   ...SHOT_STAND_INS,
 };
-export type RecordedLoop = keyof typeof LOOP_STAND_INS;
+type RecordedLoop = keyof typeof LOOP_STAND_INS;
 type RecordedShot = keyof typeof SHOT_STAND_INS;
 export const RECORDED_LOOPS = Object.keys(LOOP_STAND_INS) as RecordedLoop[];
 export const RECORDED_SHOTS = Object.keys(SHOT_STAND_INS) as RecordedShot[];

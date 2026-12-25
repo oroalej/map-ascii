@@ -72,6 +72,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   splash: 3,
   // Work on the streets.
   truckBell: 2,
+  reverseBeep: 2,
   bagThud: 3,
   compactor: 2,
   jackhammer: 3,
@@ -80,6 +81,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   clank: 3,
   castNet: 3,
   haul: 3,
+  lap: 3,
   grains: 3,
   // Weather, fireworks and what walks at night.
   thunder: 3,
@@ -104,6 +106,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   seedling: 4,
   sickle: 3,
   sweep: 3,
+  // Parking lots.
+  backBeep: 3,
+  carDoor: 3,
   // What answers a touch.
   plop: 3,
   shake: 3,
@@ -123,6 +128,10 @@ const TAKES: Partial<Record<SoundName, number>> = {
   torch: 2,
   shout: 3,
   scoop: 3,
+  // Over market stalls in the rain.
+  tarpPull: 4,
+  tarpFlap: 3,
+  tarpRain: 2,
   mm: 2,
   crack: 2,
   // Engines.

@@ -41,8 +41,8 @@ function restoreSelection(sel: string | null = null) {
  * another since. Only one that differs: whatever is set in the life store ends the people's talk (`setLife`).
  */
 function showMonth(inUrl: number | undefined) {
-  const { month: now, picked } = useLifeStore.getState();
-  const month = inUrl ?? (picked?.month === now ? now : undefined);
+  const { month: now, fromSeason } = useLifeStore.getState();
+  const month = inUrl ?? (fromSeason?.month === now ? now : undefined);
   if (now !== month) useLifeStore.setState({ month });
 }
 

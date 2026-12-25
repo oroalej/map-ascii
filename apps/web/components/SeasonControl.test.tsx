@@ -33,7 +33,7 @@ beforeEach(() => {
   useAtlasStore.setState({ camera: { lng: 0, lat: 0, zoom: 18 } });
   useLifeStore.setState({
     ...{ season: 'auto', enabled: false, time: 'night', wind: 'calm' },
-    ...{ month: undefined, picked: undefined },
+    ...{ month: undefined, fromSeason: undefined },
   });
   container = document.createElement('div');
   document.body.append(container);

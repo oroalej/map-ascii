@@ -177,6 +177,7 @@ export function trafficThrough(
   }: Traffic = {},
 ) {
   const through = { east: 0, west: 0 };
+  // `sideways` is how fast anyone moves over, m/s, other than to overtake.
   let longest = 0,
     turns = 0,
     turn: number | undefined,
@@ -197,6 +198,9 @@ export function trafficThrough(
       if (time < next[i]!) return;
       const ahead = life.movers.filter((m) => m.dir === dir);
       if (ahead.some((m) => dir * placeOf(life, m).x < -edge + 25)) return;
+      // Nobody comes out of nowhere right before someone who overtakes.
+      if (life.movers.some((m) => m.maneuver && m.dir !== dir && dir * placeOf(life, m).x < 0))
+        return;
       const vehicle = kinds[born % kinds.length]!;
       life.movers.push(
         driver(life, vehicle, -dir * edge, dir, 7 + (born % 4), {
@@ -222,7 +226,7 @@ export function trafficThrough(
       last.set(m, p);
       if (was) {
         const moved = Math.hypot(p.x - was.x, p.y - was.y) / dt;
-        sideways = Math.max(sideways, Math.abs(p.y - was.y) / dt);
+        if (!m.maneuver) sideways = Math.max(sideways, Math.abs(p.y - was.y) / dt);
         // Whoever overtakes drives faster than anyone comes in.
         if (moved > 16) throw new Error(`${m.vehicle} jumps at ${time.toFixed(2)} s: ${moved} m/s`);
       }

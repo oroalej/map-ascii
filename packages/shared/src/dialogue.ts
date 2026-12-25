@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { dialogueDelivery, SCENE_PROFILES } from './dialogue-options';
 import { EMOJI_MOODS } from './emoji';
+import { MOUNTAIN_RAIN, type CloudsHere } from './mountain';
 import { LanguageCode, localizedText, Source } from './schemas';
 import { TRAITS } from './traits';
 
@@ -72,6 +73,15 @@ export const DialogueProfile = z.enum([
   'heave',
   'rescue',
   'power',
+  'flood',
+  'drain',
+  'drained',
+  'waves',
+  'parking-full',
+  'parking-guide',
+  'parking-in',
+  'parking-out',
+  'parking-bags',
   'noticed',
   'chat',
   'times',
@@ -86,6 +96,10 @@ const SOLO_SCENES: Partial<Record<DialogueProfile, readonly DialogueAct[]>> = {
   heave: ['push', 'pull'],
   rescue: ['call', 'thanks'],
   power: [],
+  flood: [],
+  drain: [],
+  drained: [],
+  waves: [],
 };
 export const DialogueAnchor = z.enum([
   'monument',
@@ -100,6 +114,13 @@ export const DialogueAnchor = z.enum([
   'river',
 ]);
 export type DialogueAnchor = z.infer<typeof DialogueAnchor>;
+export const DialogueClouds = z.enum([
+  'gathering',
+  'covered',
+  'thinning',
+  'few',
+  'inside',
+]) satisfies z.ZodType<CloudsHere>;
 const minute = z.int().min(0).max(1439);
 export const DialogueConditions = z
   .object({
@@ -110,12 +131,21 @@ export const DialogueConditions = z
         'calm',
         'breeze',
         'gust',
+        // Too little to shelter from, and rain while the sun is out: said on the way.
+        'drizzle',
+        'sun-and-rain',
         'rain',
         'heavy-rain',
+        // Driven sideways, in under the roof.
+        'wind-and-rain',
         'easing',
         'evening-calm',
         'heat',
         'clearing',
+        // It is over, and the streets are still wet.
+        'after-rain',
+        'sunrise',
+        'sunset',
       ])
       .optional(),
     audience: z.enum(['adults', 'adult-child']).optional(),
@@ -140,6 +170,12 @@ export const DialogueConditions = z
     weekdays: z.array(z.int().min(0).max(6)).min(1).optional(),
     /** Only where participant 0 is like that. */
     trait: z.enum(TRAITS).optional(),
+    /** Only while no street is under water. */
+    dry: z.literal(true).optional(),
+    /** On the slopes of the pack's mountain, while its clouds are like that for whoever is there. */
+    clouds: z.array(DialogueClouds).min(1).optional(),
+    /** Anywhere in the city, while rain on that mountain has come to one of these. */
+    mountainRain: z.array(z.enum(MOUNTAIN_RAIN)).min(1).optional(),
     /** The moment of the street works a cheer belongs to. */
     works: DialogueWork.optional(),
   })
@@ -192,6 +228,8 @@ function peddlerMetadata(
     count === 1 &&
     entry.speakers?.length === 1 &&
     entry.speakers[0] === 0 &&
+    !entry.conditions?.clouds &&
+    !entry.conditions?.mountainRain &&
     (!entry.conditions?.event || ['hover', 'leaving'].includes(entry.conditions.event)) &&
     (!entry.conditions?.weather || ['heat', 'rain', 'clearing'].includes(entry.conditions.weather))
   );
@@ -311,7 +349,10 @@ export function dialogueCatalog(languages?: readonly string[]) {
           });
         if (
           (profile === 'directions' && !exchange.conditions?.anchor) ||
-          (profile === 'weather' && !exchange.conditions?.weather) ||
+          (profile === 'weather' &&
+            !exchange.conditions?.weather &&
+            !exchange.conditions?.clouds &&
+            !exchange.conditions?.mountainRain) ||
           (profile === 'character' && !exchange.conditions?.trait) ||
           (profile === 'times' && !TIMES.some((when) => exchange.conditions?.[when])) ||
           (exchange.conditions?.event === 'arrival' && profile !== 'transit') ||
@@ -401,13 +442,16 @@ export const DialogueChoice = z
   .refine((entry) => peddlerMetadata(entry, entry.turns), 'invalid peddler metadata');
 export type DialogueChoice = z.infer<typeof DialogueChoice>;
 
-/** What the page hands to the renderer. The words come later, in `Voices`; sources stay behind. */
+/**
+ * What the page itself knows of the catalog. What can be said when comes in a file of its own, as
+ * `DialogueScenes`, and the words later, in `Voices`; sources stay behind.
+ */
 export const RuntimeDialogueCatalog = z
   .object({
     native: language,
     periods: GreetingPeriods.optional(),
     translations: z.array(language).max(6),
-    choices: z.array(DialogueChoice).min(1).max(MAX_EXCHANGES),
   })
   .strict();
 export type RuntimeDialogueCatalog = z.infer<typeof RuntimeDialogueCatalog>;
+export const DialogueScenes = z.array(DialogueChoice).min(1).max(MAX_EXCHANGES);

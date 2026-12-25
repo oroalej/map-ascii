@@ -1,36 +1,55 @@
-import type { LifeSettings, WindChoice } from '@atlas/renderer';
-import { seasonMoment, WIND_STRENGTHS, type SeasonMoment, type SeasonWindow } from '@atlas/shared';
+import type { LifeSettings, RainChoice, WindChoice } from '@atlas/renderer';
+import {
+  RAIN_KINDS,
+  seasonMoment,
+  WIND_STRENGTHS,
+  type SeasonMoment,
+  type SeasonWindow,
+} from '@atlas/shared';
 import { create } from 'zustand';
 
-type NamedTime = 'live' | 'dawn' | 'morning' | 'noon' | 'dusk' | 'night';
+type SunTime = 'sunrise' | 'sunset';
+type NamedTime = 'live' | 'dawn' | 'morning' | 'noon' | 'afternoon' | 'dusk' | 'night' | SunTime;
 /**
- * The menu's time-of-day choices: the city's clock now, or a fixed hour in the city, lit by the sun
- * at that hour and with the traffic of that hour (the city's daily rhythm). The hour of a picked
+ * The menu's time-of-day choices, in the order of the day: the city's clock now, or a fixed hour in
+ * the city, lit by the sun at that hour and with the traffic of that hour (the city's daily rhythm).
+ * The renderer finds the hours of the sunrise and the sunset, and plays them. The hour of a picked
  * season that is none of them is a number, in minutes past midnight.
  */
 export type TimeChoice = NamedTime | number;
 export const TIME_CHOICES: readonly NamedTime[] = [
   'live',
   'dawn',
+  'sunrise',
   'morning',
   'noon',
+  'afternoon',
+  'sunset',
   'dusk',
   'night',
 ];
-/** Each fixed choice's local time, in minutes past midnight. */
+/** Each fixed choice's local time, in minutes past midnight; the renderer finds the sun's own. */
 export const TIME_MINUTES: Record<Exclude<NamedTime, 'live'>, number> = {
   // Around sunrise all year, when the mist lies out: half an hour earlier winter has none yet.
   dawn: 6 * 60,
+  sunrise: 6 * 60 + 15,
   morning: 8 * 60,
   noon: 12 * 60,
+  // When a mountain is deepest in the clouds of its day.
+  afternoon: 15 * 60,
+  sunset: 17 * 60 + 30,
   dusk: 18 * 60,
   night: 22 * 60,
 };
 export const minutesOf = (time: Exclude<TimeChoice, 'live'>) =>
   typeof time === 'number' ? time : TIME_MINUTES[time];
-/** The choice for so many minutes: one of the menu's if there is one. */
+/** Whether the renderer plays it, at the sun's own hour. */
+const playsSun = (time: TimeChoice): time is SunTime => time === 'sunrise' || time === 'sunset';
+/** The choice for so many minutes: one of the menu's fixed hours if there is one. */
 const timeAt = (minutes: number): TimeChoice =>
-  TIME_CHOICES.find((name) => name !== 'live' && TIME_MINUTES[name] === minutes) ?? minutes;
+  TIME_CHOICES.find(
+    (name) => name !== 'live' && !playsSun(name) && TIME_MINUTES[name] === minutes,
+  ) ?? minutes;
 /** Choices saved before the fixed times were hours (they were amounts of daylight). */
 const RENAMED: Record<string, NamedTime> = { day: 'noon' };
 
@@ -44,6 +63,9 @@ const timeChoice = (saved: unknown): TimeChoice => {
 /** The menu's wind choices: the season's wind, or a strength (from the season's direction). */
 export const WIND_CHOICES: readonly WindChoice[] = ['live', ...WIND_STRENGTHS];
 
+/** The menu's choices of rain: the city's showers as they come, none, or one kind that stays. */
+export const RAIN_CHOICES: readonly RainChoice[] = ['live', 'none', ...RAIN_KINDS];
+
 /**
  * The life layer's settings (SPEC.md §4 "Life layer"): a viewer preference, not view state, so
  * it is remembered in this browser rather than mirrored in the URL. Only the month is the other way
@@ -52,15 +74,18 @@ export const WIND_CHOICES: readonly WindChoice[] = ['live', ...WIND_STRENGTHS];
 export type LifePrefs = {
   enabled: boolean;
   time: TimeChoice;
+  /** How often a time was picked on this page: a sunrise or sunset plays for each. Not remembered. */
+  picked?: number;
   wind: WindChoice;
+  rain?: RainChoice;
   season?: string;
   /**
-   * The month (1–12) whose trees, grass, rivers and fields show, and by which the street works are
-   * shown; without one, today's.
+   * The month (1–12) whose trees, grass, rivers, fields, wind and showers show, and by which the
+   * street works are shown; without one, today's.
    */
   month?: number | undefined;
   /** The time and month that picking the season set, and what they were before: not remembered. */
-  picked?: { time: TimeChoice; month: number; before: Moment } | undefined;
+  fromSeason?: { time: TimeChoice; month: number; before: Moment } | undefined;
 };
 type Moment = Pick<LifePrefs, 'time' | 'month'>;
 /** What of a pack's season picking it goes by. */
@@ -75,9 +100,9 @@ function momentOf(season: PickedSeason | undefined, day: number) {
 }
 
 /** The time and the month without what picking a season has set. */
-const unpicked = ({ time, month, picked }: LifePrefs): Moment => ({
-  time: picked && picked.time === time ? picked.before.time : time,
-  month: picked && picked.month === month ? picked.before.month : month,
+const unpicked = ({ time, month, fromSeason }: LifePrefs): Moment => ({
+  time: fromSeason && fromSeason.time === time ? fromSeason.before.time : time,
+  month: fromSeason && fromSeason.month === month ? fromSeason.before.month : month,
 });
 /** The time and the month that show. The years before today's map have no seasons (`past`). */
 export const momentShown = (prefs: LifePrefs, past: boolean): Moment =>
@@ -87,7 +112,11 @@ export const setMoment = (
   prefs: LifePrefs,
   past: boolean,
   moment: Partial<Moment>,
-): Partial<LifePrefs> => (past ? { ...unpicked(prefs), picked: undefined, ...moment } : moment);
+): Partial<LifePrefs> => ({
+  ...(past && { ...unpicked(prefs), fromSeason: undefined }),
+  ...(moment.time && { picked: (prefs.picked ?? 0) + 1 }),
+  ...moment,
+});
 
 /**
  * What picking a season changes (none: today's): the time and the month go along with one that has a
@@ -103,11 +132,17 @@ export function pickSeason(
   return {
     season: season?.id ?? 'auto',
     ...(moment ?? before),
-    picked: moment && { ...moment, before },
+    fromSeason: moment && { ...moment, before },
   };
 }
 
-const DEFAULTS: LifePrefs = { enabled: true, time: 'live', wind: 'live', season: 'auto' };
+const DEFAULTS: LifePrefs = {
+  enabled: true,
+  time: 'live',
+  wind: 'live',
+  rain: 'live',
+  season: 'auto',
+};
 
 export const useLifeStore = create<LifePrefs>()(() => ({ ...DEFAULTS }));
 
@@ -142,6 +177,7 @@ export function loadLifePrefs(slug: string, seasons: readonly { id: string }[] =
       enabled: typeof saved.enabled === 'boolean' ? saved.enabled : true,
       time: timeChoice(saved.time),
       wind: WIND_CHOICES.includes(saved.wind as WindChoice) ? (saved.wind as WindChoice) : 'live',
+      rain: RAIN_CHOICES.includes(saved.rain!) ? saved.rain! : 'live',
       season: seasons.some((s) => s.id === preview) ? preview! : 'auto',
     };
   } catch {
@@ -167,7 +203,7 @@ export function restoreLife(
   useLifeStore.setState({
     ...prefs,
     month: month ?? moment?.month,
-    picked: moment && { ...moment, before: { time: 'live', month: undefined } },
+    fromSeason: moment && { ...moment, before: { time: 'live', month: undefined } },
   });
 }
 
@@ -182,6 +218,7 @@ export function saveLifePrefs(slug: string, prefs: LifePrefs) {
         enabled: prefs.enabled,
         time: prefs.time,
         wind: prefs.wind,
+        rain: prefs.rain,
         ...(typeof legacy === 'string' ? { season: legacy } : {}),
       }),
     );
@@ -192,12 +229,14 @@ export function saveLifePrefs(slug: string, prefs: LifePrefs) {
 
 /** The renderer's settings for the preferences, in a year before today's map or not. */
 export const lifeSettings = (prefs: LifePrefs, past = false): LifeSettings => {
-  const { enabled, wind, season } = prefs;
+  const { enabled, picked, wind, rain, season } = prefs;
   const { time, month } = momentShown(prefs, past);
   return {
     enabled,
-    time: time === 'live' ? 'live' : minutesOf(time),
+    time: time === 'live' || playsSun(time) ? time : minutesOf(time),
+    picked,
     wind,
+    rain: rain ?? 'live',
     season: season ?? 'auto',
     month,
   };

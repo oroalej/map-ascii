@@ -1,4 +1,6 @@
+import { RAIN_KINDS } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
+import { RAINS } from '../life/showers';
 import { frameOf } from './stage.test-utils';
 import {
   canopyAt,
@@ -21,8 +23,10 @@ describe('the weather at events', () => {
     expect(begins.cover).toBeGreaterThan(0.1);
     expect(begins.cover).toBeLessThan(1);
     expect(coverAt(rain, DRY, 3).cover).toBeGreaterThan(1 - begins.cover);
-    // A drizzle is not worth an umbrella.
-    expect(coverAt(DRY, { rain: 0.2, storm: false }, 60).cover).toBe(0);
+    // A drizzle is not worth an umbrella, and any other rain is.
+    for (const kind of RAIN_KINDS)
+      for (const falls of RAINS[kind].rain)
+        expect(coverAt(DRY, { rain: falls, storm: false }, 60).cover).toBe(kind === 'drizzle' ? 0 : 1); // prettier-ignore
   });
 
   it('opens whole umbrellas over a crowd, more of them as more take cover, and fewer in a storm', () => {

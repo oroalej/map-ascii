@@ -105,6 +105,72 @@ describe('those who wave at a train', () => {
     expect(life.gatherers.filter((g) => g.sent)).toEqual([]);
   });
 
+  it('begin one after another, and then lower their arms and look after it before they go', () => {
+    const one = town();
+    const { t, people, passed } = one;
+    const times = people as (Someone & Record<'begins' | 'lowers' | 'goes', number>)[];
+    let clock = 0;
+    const note = () => {
+      clock += 0.1;
+      for (const [i, { how }] of people.entries()) {
+        const mark = (what: 'begins' | 'lowers' | 'goes') => (times[i]![what] ??= clock);
+        if (how.state === 'there' && how.stop === 1) mark('begins');
+        if (how.stop < 2) continue;
+        mark(how.state === 'there' ? 'lowers' : 'goes');
+        if (how.state !== 'there') continue;
+        const [person] = one.life.gatherers.filter((g) => g.sent?.looks === times[i]!.outing.looks);
+        expect(person!.sent!.pose).toBeUndefined();
+      }
+    };
+    until(one, passed, 90, note);
+    t.until(() => people.every(({ how }) => how.state === 'over'), 90, 0.1, note);
+    const begins = times.map((one) => one.begins).sort((a, b) => a - b);
+    expect(begins.length).toBeGreaterThan(2);
+    // Never three of them at once.
+    begins.slice(2).forEach((at, i) => expect(at - begins[i]!).toBeGreaterThan(0.15));
+    expect(new Set(times.map(({ goes }) => Math.round(goes * 5))).size).toBeGreaterThan(1);
+    for (const { lowers, goes } of times) {
+      expect(goes - lowers).toBeGreaterThan(WAVING.after[0] - 0.2);
+      expect(goes - lowers).toBeLessThan(WAVING.after[1] + 0.3);
+    }
+  });
+
+  it('do not wave on and on at one that has stopped', () => {
+    const one = town();
+    const { m, waving, people } = one;
+    until(one, () => waving().length > 2);
+    m.speed = m.v = 0;
+    until(
+      one,
+      () => false,
+      24,
+      () => (m.v = 0),
+    );
+    expect([people.length > 2, waving().length]).toEqual([true, 0]);
+  });
+
+  it('look at each other now and then while they wait, and else to where it comes from', () => {
+    const one = town();
+    const { m, people } = one;
+    const looks = { train: 0, aside: 0 };
+    until(
+      one,
+      () => one.waving().length > 0,
+      90,
+      () => {
+        for (const { how, outing } of people) {
+          if (how.state !== 'there') continue;
+          const eye = outing.stops[0]!.facing!;
+          if (dist(eye, { x: m.x / homePm, y: m.y / homePm }) < 1) looks.train++;
+          else if (people.some((other) => other.how !== how && dist(eye, other.how) < 1))
+            looks.aside++;
+        }
+      },
+    );
+    expect(looks.aside).toBeGreaterThan(20);
+    expect(looks.train).toBeGreaterThan(looks.aside);
+  });
+
   it('show that they are glad before it is there, and wave to it then, one at a time', () => {
     const one = town();
     const { t, m, passed } = one;
@@ -120,11 +186,11 @@ describe('those who wave at a train', () => {
       }
     });
     const all = [...seen.values()];
-    const early = all.filter(({ far }) => far >= WAVING.waves);
+    const early = all.filter(({ far }) => far >= WAVING.waves[1]);
     expect(early.length).toBeGreaterThan(0);
     for (const { mood } of early) expect(['happy', 'playful']).toContain(mood);
     expect(all.map(({ mood }) => mood)).toContain('wave');
-    for (const { mood, far } of all) if (mood === 'wave') expect(far).toBeLessThan(WAVING.waves);
+    for (const { mood, far } of all) if (mood === 'wave') expect(far).toBeLessThan(WAVING.waves[1]);
   });
 
   it('are few, most of them children, side by side at one place or two', () => {
@@ -182,7 +248,7 @@ describe('those who wave at a train', () => {
     const one = town();
     until(one, () => one.people.some(({ how }) => how.state === 'there'));
     one.m.pause = 1e6;
-    until(one, () => one.people.every(({ how }) => how.state === 'over'), WAVING.patience + 40);
+    until(one, () => one.people.every(({ how }) => how.state === 'over'), WAVING.patience[1] + 40);
     expect(one.people.every(({ how }) => how.state === 'over')).toBe(true);
   });
 

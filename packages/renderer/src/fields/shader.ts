@@ -12,6 +12,7 @@ import { cellHashGlsl } from '../shaders/hash';
 import { Front, frontGlsl } from './fronts';
 import { Look } from './farms';
 import { LAND } from './land';
+import { mirrorGlsl } from './mirror';
 import { PATCH } from './plots';
 
 /** Half the width of a dike, m: between two plots, and between two farms, where people walk. */
@@ -36,6 +37,7 @@ uniform sampler2D u_plots;
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${gustGlsl}
+${mirrorGlsl}
 ${frontGlsl}
 ivec4 bytes(ivec2 at) { return ivec4(texelFetch(u_plots, at, 0) * 255.0 + 0.5); }
 // How high a wave stands over a place, 0-1: noise the wind carries along, drawn out across its way.
@@ -99,12 +101,16 @@ void main() {
     press = pressAt(at, meters);
     wave = min(length(press), 1.0);
     float near = 1.0 - smoothstep(${CALM.map(float).join(', ')}, max(wide.x, wide.y));
-    if (u_wind > 0.0 && near > 0.0) wave = max(waveAt(meters) * min(1.25 * u_wind, 1.0) * near, wave);
+    if (u_wind > 0.0 && near > 0.0 && !wet) wave = max(waveAt(meters) * min(1.25 * u_wind, 1.0) * near, wave);
     // A stalk here and there is ahead of the others.
     wave = clamp(wave + (speck - 0.5) * 0.25 * wave, 0.0, 1.0);
   }
   // As the wind turns through north or south they come round one after another.
   int over = (abs(press.x) > 0.0 ? press.x : u_windDir.x + 0.3 * (grain - 0.5)) < 0.0 ? '\\' : '/';
+
+  // How far from the plot's middle it is, and how large that is, as the map lies.
+  vec2 off = p - 0.5 * (from + to), span = to - from;
+  if (turned) { off = off.yx; span = span.yx; }
 
   int glyph = ' ';
   vec3 color = vec3(0.0);
@@ -113,25 +119,24 @@ void main() {
     glyph = weed ? (speck < 0.45 ? ',' : speck < 0.8 ? '"' : ''') : grain < 0.5 ? '.' : grain < 0.6 ? '-' : ' ';
     color = weed ? vec3(0.56, 0.66, 0.3) : vec3(0.62, 0.47, 0.3) * (0.7 + 0.3 * speck);
   } else if (wet) {
-    // The sky in it, broken by ripples that the wind pushes along. They are flattened by a whole
-    // number: by any other they would jump where the sky wraps round.
-    float glint = skyNoise(meters * vec2(1.0, 2.0) - u_gustOffset * 0.12, 1638, 91u);
-    float shine = smoothstep(0.62, 0.82, glint + 0.12 * wave);
-    glyph = shine > 0.5 ? (even ? '~' : '=') : shine > 0.08 || ((here.x + here.y * 2) & 3) == 0 ? (even ? '-' : '~') : ' ';
-    color = mix(vec3(0.2, 0.42, 0.6), vec3(0.78, 0.95, 1.0), shine);
+    // The sky in it (mirror.ts), which has a light of its own.
+    vec2 lean = ${float((LAND.sway * 2 * Math.PI) / LAND.swell)} * cos(meters.yx * ${TURN} + vec2(${LAND.phase.map(float).join(', ')}));
+    glyph = mirrored(meters, off, span, lean, texel, u_box / u_perMeter, press, color);
+    color /= light;
     // Each time the drops come from so far down that nobody sees the same ones move over.
     if (u_rain > 0.1 && float(cellHash(here + ivec2(0, int(u_time * 3.0) * 509)) & 255u) / 255.0 < 0.1 * u_rain) { glyph = 'o'; color = vec3(0.7, 0.85, 0.95); }
     if (look == ${Look.seedlings}) {
       // Planted by hand, in lines: a dot for each, thicker as they take.
       bool hill = close ? (here.x % 3 + 3) % 3 == 0 : (here.x & 1) == 0;
-      if (hill && grain < 0.93) {
+      if (hill && grain < 0.93 && !ofOrb(glyph)) {
         glyph = tone > 0.55 || speck < 0.3 ? '"' : ''';
-        color = mix(vec3(0.5, 1.0, 0.36), vec3(0.9, 1.0, 0.62), 0.6 * wave);
-      } else color *= 0.7;
+        // Dark before a bright sky, but for a tip here and there that has the light.
+        color = mix(vec3(0.5, 1.0, 0.36), vec3(0.9, 1.0, 0.62), 0.6 * wave) * (speck > 0.88 ? 1.0 : 1.0 - 0.6 * u_dusk);
+      } else color *= mix(0.7, 1.0, u_dusk);
     }
   } else if (look == ${Look.soaked}) {
     glyph = grain < 0.3 ? ':' : grain < 0.5 ? '.' : grain < 0.62 ? '~' : grain < 0.72 ? ',' : ' ';
-    color = grain >= 0.5 && grain < 0.62 ? vec3(0.42, 0.52, 0.58) : vec3(0.72, 0.56, 0.38) * (0.75 + 0.25 * speck);
+    color = grain >= 0.5 && grain < 0.62 ? skyOver(off, span, texel) / light : vec3(0.72, 0.56, 0.38) * (0.75 + 0.25 * speck);
   } else if (look == ${Look.mud}) {
     // Furrows, along the plot: the turned earth is darker than what the plow has yet to reach.
     bool ridge = turned ? (here.x & 1) == 0 : even;
@@ -225,6 +230,8 @@ void main() {
       bool grassy = grain < (broad ? 0.4 : 0.22);
       glyph = grassy ? (speck < 0.5 ? '"' : ',') : cross_ || (rim && !path && !side && !bank && !shelf) ? ':' : upright ? '|' : broad ? '=' : '-';
       color = grassy ? vec3(0.5, 0.72, 0.32) : (broad ? vec3(0.78, 0.64, 0.42) : vec3(0.62, 0.52, 0.34)) * (0.8 + 0.2 * speck);
+      // Against a bright sky in the water a dike is dark.
+      if (wet) color *= 1.0 - 0.45 * u_dusk;
     }
   }
   // Half of the moon's own light, as the crops around them have it (shaders/drawings/trees.ts).

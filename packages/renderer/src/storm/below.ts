@@ -1,6 +1,6 @@
 /**
  * The ground in view, for what a storm's wind takes from it and drops on it (storm/litter.ts,
- * storm/roofs.ts): read back from the map's own cells, as a click reads the ground round it
+ * storm/roofs.ts), and for the walls that the waves in a flood run up against (storm/swells.ts): read back from the map's own cells, as a click reads the ground round it
  * (touch/ground.ts), once the view has come to rest and now and then after.
  */
 import { project, unproject } from '../camera';
@@ -9,7 +9,7 @@ import { readPatch, type Patch } from '../touch/ground';
 import type { Sight, SightScene } from './sights';
 
 export const BELOW = {
-  /** From how hard a wind on, and from how close, it is worth to look: nothing flies otherwise. */
+  /** From how hard a wind on, and from how close, it is worth to look: nothing flies otherwise, but water may stand. */
   wind: 0.9,
   zoom: 17.4,
   /** The view has to be at rest for so long, ms, or have moved on by so much of itself. */
@@ -62,9 +62,11 @@ export class Below implements Sight {
   private last: SightScene['camera'] | undefined;
   private rests = 0;
 
-  /** Whether anything flies, in this wind and from here. */
-  static blows = ({ lively, storm, wind, camera }: SightScene) =>
-    lively && !!wind && (storm || wind.strength >= BELOW.wind) && camera.zoom >= BELOW.zoom;
+  /** Whether anything flies, in this wind and from here, or streets are under water. */
+  static needed = ({ lively, storm, wind, camera, level }: SightScene) =>
+    lively &&
+    camera.zoom >= BELOW.zoom &&
+    (level > 0 || (!!wind && (storm || wind.strength >= BELOW.wind)));
 
   step(scene: SightScene) {
     const { camera, now, anchor } = scene;
@@ -72,7 +74,7 @@ export class Below implements Sight {
     this.last = camera;
     this.window = windowOf(scene);
     if (camera.zoom < BELOW.zoom) this.clear();
-    if (!Below.blows(scene) || !this.due(camera, now)) return [];
+    if (!Below.needed(scene) || !this.due(camera, now)) return [];
     const ground = scene.ground([camera.lng, camera.lat]);
     if (!ground) return [];
     const { window } = this;

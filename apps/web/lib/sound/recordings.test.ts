@@ -40,8 +40,9 @@ it('has recordings of what is never made', () => {
 });
 
 it('changes no tune in the middle of a bar', () => {
+  // A television may: that is another channel.
   for (const name of STEADY)
-    if ((recordingsOf(name)?.length ?? 0) > 1)
+    if (name !== 'television' && (recordingsOf(name)?.length ?? 0) > 1)
       expect(PARTS.has(name) || KEPT.has(name) || SUNG.has(name), name).toBe(true);
 });
 

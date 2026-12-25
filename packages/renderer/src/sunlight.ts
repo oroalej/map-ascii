@@ -1,4 +1,5 @@
 /** How shadows fall, for what draws them on the ground (shadows.ts) and in characters (drawings/shade.ts). */
+import { DEFAULT_SUN } from './glyphs/select';
 import type { Sun } from './life/sun';
 import { sunVector } from './passes';
 
@@ -10,6 +11,21 @@ export const FALL = {
   /** The sun moves this far, in degrees, before they are drawn again. */
   step: 0.5,
 } as const;
+
+/** From how far below the horizon, degrees, the light comes from where it does without a sun. */
+const DUSK = 6;
+/**
+ * The way to the sun over the ground, or to where the light comes from without one. As it sets it goes
+ * round from the one to the other, or all roofs and crowns would have it on their other side at once.
+ */
+export function sunward(sun: Sun | null): [number, number] {
+  if (!sun || sun.altitude <= -DUSK) return [...DEFAULT_SUN];
+  const at = sunVector(sun);
+  const day = Math.min(1, 1 + sun.altitude / DUSK);
+  const [x, y] = DEFAULT_SUN.map((night, i) => night + (at[i]! - night) * day) as [number, number];
+  const flat = Math.hypot(x, y) || 1;
+  return [x / flat, y / flat];
+}
 
 /**
  * The way shadows fall over the ground (x east, y south), and how far to a meter of height; none

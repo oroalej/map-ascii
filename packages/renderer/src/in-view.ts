@@ -38,6 +38,7 @@ import type { Known, VisibleAgent } from './life/simulate';
 import { puddleAt } from './life/puddles';
 import { leapAt, LEAPS } from './life/rings';
 import { shadowAt, SKY, type Meters } from './life/sky';
+import { fogOver } from './life/street-fog';
 import type { ThrongCell } from './life/throng';
 import { clipUtilityLine } from './life/utilities';
 import { VEHICLES } from './life/vehicles';
@@ -47,11 +48,11 @@ import { RoadRank } from './raster/road-records';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit } from './raster/tile-space';
 import { COVER } from './shaders/drawings/shown';
-import { VEILED, WET } from './shaders/drawings/fog';
+import { PAVED, VEILED, WET } from './shaders/drawings/fog';
 import { Ground, UNDER } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
 import { BUSH } from './shaders/trees';
-import { bloomsWithin, type CityTrees, type TreeTile } from './species';
+import { bloomsWithin, sproutsWithin, type CityTrees, type TreeTile } from './species';
 import { BUSHES, crownOver, lattice, OPEN } from './trees';
 
 /**
@@ -67,6 +68,7 @@ import { BUSHES, crownOver, lattice, OPEN } from './trees';
 export type Seen =
   | LifeFocus
   | 'stalls'
+  | 'tarps'
   | 'visitors'
   | 'congregations'
   | PeddlerServing
@@ -75,13 +77,16 @@ export type Seen =
   | 'puddles'
   | 'flood'
   | 'mud'
+  | 'runoff'
   | 'fireflies'
   | 'frogs'
+  | 'termites'
   | Known
   | 'corn'
   | 'sugarcane'
   | 'mist'
   | 'clouds'
+  | 'mountain-clouds'
   | 'fireworks'
   | FestiveSeen
   | 'details'
@@ -105,6 +110,8 @@ export type InView = {
   seen: readonly Seen[];
   installations: readonly string[];
   blooms?: readonly { name: string; color: number }[];
+  /** And those that have come into new leaves, with the color of these. */
+  sprouts?: readonly { name: string; color: number }[];
   /** How much of the city's grass is dry by now, in tenths; left out while none is (life/year.ts). */
   dry?: number;
 };
@@ -157,6 +164,8 @@ export type LookFrame = {
   fireflies?: readonly Point[] | undefined;
   /** Whether frogs sit and call somewhere (wildlife/frogs.ts). */
   frogs?: boolean;
+  /** Whether rainwater runs down a street in view, also from afar (runoff/reach.ts). */
+  runoff?: boolean | undefined;
   /** What else of the main thread's own is there without being an agent (wildlife/index.ts). */
   wild?: readonly Seen[];
   /** What stands in the fields that is not rice (fields/index.ts), also from afar. */
@@ -168,9 +177,10 @@ export type LookFrame = {
   fog?: number;
   fogOffset?: Meters;
   /** The clouds over the ground (passes.ts `Weather`), and how bright the day is, 0-1. */
-  clouds?: Required<Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudSeed' | 'cloudOffset'>> & {
-    daylight: number;
-  };
+  clouds?: Required<Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudSeed' | 'cloudOffset'>> &
+    Pick<Weather, 'cloudShadows'> & { daylight: number };
+  /** Whether any of the clouds on the pack's mountain are in view (mountain/). */
+  mountainClouds?: boolean;
   /** How much of the city's grass is dry, 0-1 (life/year.ts). */
   dry?: number;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
@@ -224,7 +234,9 @@ function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
   if (agent.works || agent.branch) return [lifeFocusOf(agent)];
   if (agent.known) return [agent.known];
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
-  if (agent.season === 'stalls') return ['stalls'];
+  const stall = agent.season === 'stalls' ? 'stalls' : lifeFocusOf(agent);
+  if (agent.tarp) return [stall, 'tarps'];
+  if (agent.season === 'stalls') return [stall];
   if (agent.holds && meters <= FITS.standing) return ['people', agent.holds];
   return agent.season ? ['people', agent.season] : [lifeFocusOf(agent)];
 }
@@ -563,6 +575,7 @@ const water = lies(Ground.water);
 const low = lies(...WET);
 /** Where fog lies, but for yards: their class is the roofs' too. */
 const veiled = lies(...VEILED.filter((ground) => ground !== Ground.yard));
+const inTown = lies(...PAVED);
 /**
  * How far apart mist is looked for, m, across and down, since its banks lie in rows; and how many
  * times at most, for a view that is all water.
@@ -571,8 +584,9 @@ const LYING = { apart: [6, 2.5], most: [48, 48] } as const;
 /** How far apart a cloud's shadow is looked for, m, and how many times at most either way. */
 const SHADES = { apart: 40, most: 24 } as const;
 /** Whether a cloud's shadow lies somewhere in view. */
-function cloudsShow({ camera, read, clouds }: LookFrame): boolean {
-  if (!clouds || !read.ground || cloudDepth(camera, clouds, clouds.daylight) < 0.2) return false;
+function cloudsShow({ camera, read, clouds, fog }: LookFrame): boolean {
+  if (!clouds || !read.ground) return false;
+  if (cloudDepth(camera, { ...clouds, fog }, clouds.daylight) < 0.2) return false;
   const { cloudCover, cloudOffset, cloudSeed } = clouds;
   const { meterOrigin: from, meterStep: step } = read.ground;
   const [across, down] = [read.width, read.height].map((size, i) =>
@@ -587,8 +601,8 @@ function cloudsShow({ camera, read, clouds }: LookFrame): boolean {
 }
 
 /**
- * Whether any of the dawn's mist lies on the water, or its fog on low ground, and thick enough that
- * one takes it for that. From afar there is only the fog.
+ * Whether any of the dawn's mist lies on the water, or its fog on low ground or in town, and thick
+ * enough that one takes it for that. From afar there is only the fog on low ground.
  */
 function mistShows({ camera, read, streets, ...frame }: LookFrame): boolean {
   const { lay, left, reach } = fogFrom(characterMeters(camera));
@@ -606,12 +620,16 @@ function mistShows({ camera, read, streets, ...frame }: LookFrame): boolean {
       const cls = classAt(read, col, row);
       const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
       if (mist > 0 && water(cls) && mistAt(at, mistOffset, mist) > 0.2) return true;
-      if (fog <= 0 || !veiled(cls)) continue;
-      const around = LOW_RING.filter(([x, y]) =>
-        low(classAt(read, col + (x * reach) / step[0], row + (y * reach) / step[1])),
-      ).length;
+      if (fog <= 0 || !(veiled(cls) || (!far && inTown(cls)))) continue;
+      const around = inTown(cls)
+        ? 0
+        : LOW_RING.filter(([x, y]) =>
+            low(classAt(read, col + (x * reach) / step[0], row + (y * reach) / step[1])),
+          ).length;
+      if (far && !around) continue;
       const lowness = Math.min(around / LOW.enough, 1);
-      if (around && mistAt(at, fogOffset, fog, lay, lowness) > 0.2) return true;
+      const over = far ? { lay, low: lowness } : fogOver(fog, lowness);
+      if (mistAt(at, fogOffset, fog, over.lay, over.low) > 0.2) return true;
     }
   return false;
 }
@@ -688,20 +706,29 @@ export function lookAround(frame: LookFrame): InView {
     }
   }
   if (cloudsShow(frame)) seen.add('clouds');
+  if (frame.mountainClouds) seen.add('mountain-clouds');
   if (mistShows(frame)) seen.add('mist');
   const { species, year } = frame;
   // A past year's trees are in tiles that show from farther than each tree does.
   const flowering =
     species && year && treesShow(camera) ? bloomsWithin(frame.tiles, bounds, species, year) : [];
-  const blooms = flowering.length
-    ? { blooms: flowering.map(({ name, flowers }) => ({ name, color: flowers! })) }
-    : {};
+  const sprouting =
+    species && year && treesShow(camera) ? sproutsWithin(frame.tiles, bounds, species, year) : [];
+  const kinds = {
+    ...(flowering.length > 0 && {
+      blooms: flowering.map(({ name, flowers }) => ({ name, color: flowers! })),
+    }),
+    ...(sprouting.length > 0 && {
+      sprouts: sprouting.map(({ name, young }) => ({ name, color: young })),
+    }),
+  };
   if (weedsShow(frame, meters)) seen.add('weeds');
   for (const crop of frame.crops ?? []) seen.add(crop);
+  if (frame.runoff) seen.add('runoff');
   // From afar a street is a line, and nothing small has a drawing.
   if (isFar(camera)) {
     if (floodShows(frame, meters, true)) seen.add('flood');
-    return { seen: [...seen], installations: [], ...blooms };
+    return { seen: [...seen], installations: [], ...kinds };
   }
   if (streets) seen.add('details');
   // Where the streets have no drawings, their cells show whatever the size.
@@ -717,7 +744,7 @@ export function lookAround(frame: LookFrame): InView {
   if (mudShows(frame)) seen.add('mud');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
-  return { seen: [...seen], installations: installationsShown(frame, meters), ...blooms };
+  return { seen: [...seen], installations: installationsShown(frame, meters), ...kinds };
 }
 
 /**
@@ -727,9 +754,10 @@ export function lookAround(frame: LookFrame): InView {
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
   'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
-  'branches', 'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
+  'branches', 'construction', 'stalls', 'tarps', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist',
+  'clouds', 'mountain-clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
-  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
+  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'termites',
   ...FESTIVE.map(([name]) => name),
 ]; // prettier-ignore
 
@@ -738,7 +766,7 @@ export function createLookout(report: (view: InView) => void) {
   const last = new Map<Seen, number>();
   let reported: string | undefined;
   return (now: number, frame: LookFrame) => {
-    const { seen, installations, blooms } = lookAround(frame);
+    const { seen, installations, blooms, sprouts } = lookAround(frame);
     const all = new Set(seen);
     for (const name of PASSING)
       if (all.has(name)) last.set(name, now);
@@ -748,6 +776,7 @@ export function createLookout(report: (view: InView) => void) {
       seen: [...all].sort(),
       installations: [...installations].sort(),
       ...(blooms && { blooms }),
+      ...(sprouts && { sprouts }),
       ...(dry ? { dry } : {}),
     };
     const key = JSON.stringify(view);

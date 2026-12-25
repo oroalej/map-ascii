@@ -37,6 +37,26 @@ export function settle(gap: number, lead: number, brake: number, pm: number): nu
   return Math.min(limit, Math.max(SETTLE_MPS * pm, approach(gap, lead + soft, brake) - soft));
 }
 
+/**
+ * `settle` for someone who goes at `speed`: who sees it too late for that, as when a light changes
+ * right in front of it, brakes as evenly as will do, not at once as hard as it can.
+ */
+export function settleFrom(
+  speed: number,
+  gap: number,
+  lead: number,
+  brake: number,
+  pm: number,
+  dt: number,
+): number {
+  const limit = settle(gap, lead, brake, pm);
+  if (speed <= limit || gap <= 0) return limit;
+  const needed = Math.max(brake, (LATE * (speed * speed - lead * lead)) / (2 * gap));
+  return Math.max(limit, speed - needed * dt);
+}
+/** Someone who is late brakes this much harder than would only just do. */
+const LATE = 1.1;
+
 /** Stopping reach including clearance and optional integration/selection allowance.
  * All distances, speed and braking must use the same metric or tile frame. */
 export const stoppingReach = (

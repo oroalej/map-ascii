@@ -46,6 +46,13 @@ export const RAIL_CROSSING = {
   /** How far a barrier sits on from the waiting nose toward the rail, and past the road's edge, m. */
   barrierAhead: 1.5,
   barrierOverhang: 0.5,
+  /**
+   * Its post blinks for so long before it comes down, s, how long that takes, and how many times as
+   * fast it goes up again, since whoever waited there sets off by then.
+   */
+  blinks: 1.5,
+  lowers: 2.5,
+  lifts: 2.5,
 } as const;
 
 /** One road's stop on one side of the rail, in the line's own `along` units. */
@@ -71,6 +78,8 @@ export type RailCrossing = {
   closed: boolean;
   /** Closed, and past the moment anyone may still run it. */
   firm: boolean;
+  /** How long its barriers have been on their way down, s; unknown until it has been stepped once. */
+  down?: number;
   stops: CrossingStop[];
 };
 
@@ -312,6 +321,16 @@ export class RailCrossings {
     return held;
   }
 
+  /** The barriers come down where it is closed, and go up again. */
+  sweep(dt: number) {
+    const most = RAIL_CROSSING.blinks + RAIL_CROSSING.lowers;
+    for (const crossing of this.crossings) {
+      const { closed, down = closed ? most : 0 } = crossing;
+      const by = closed ? dt : -dt * RAIL_CROSSING.lifts;
+      crossing.down = Math.max(0, Math.min(most, down + by));
+    }
+  }
+
   /** Whether a slow vehicle past the rail would leave no room for `m` beyond it. */
   private exitBlocked(m: Mover, stop: CrossingStop, ahead: number, movers: readonly Mover[]) {
     const { perMeter } = this;
@@ -362,10 +381,10 @@ export class RailCrossings {
   }
 
   /**
-   * Whether a vehicle that backs up from beyond the rails has its tail past the stop there. One
-   * whose middle is still short of the rails leaves them that way.
+   * Whether a vehicle that backs up from beyond the rails has its tail past the stop there, or would
+   * so much further back, tile units. One whose middle is still short of the rails leaves them that way.
    */
-  backsOnto(m: Mover): boolean {
+  backsOnto(m: Mover, further = 0): boolean {
     const stops = this.stops.get(m.line);
     if (!stops) return false;
     const { perMeter } = this;
@@ -374,8 +393,28 @@ export class RailCrossings {
     // The stop on the far side of the rails is the one for whoever comes the other way.
     return stops.some((stop) => {
       const past = m.dir * (progress - stop.along);
-      return stop.dir !== m.dir && past < half && past > -RAIL_CROSSING.stopBack * perMeter;
+      return (
+        stop.dir !== m.dir && past < half + further && past > -RAIL_CROSSING.stopBack * perMeter
+      );
     });
+  }
+
+  /**
+   * Where someone `length` long waits instead of with its nose at a place that has it on the rails:
+   * at the stop before them. All in m along the line.
+   */
+  waitingPlace(line: number, dir: 1 | -1, nose: number, length: number): number {
+    const stops = this.stops.get(line);
+    if (!stops) return nose;
+    const clear = RAIL_CROSSING.stopBack + RAIL_CROSSING.pathReach + length;
+    // The stop for one track can be on the next.
+    for (let i = 0; i < stops.length; i++)
+      for (const stop of stops) {
+        const at = stop.along / this.perMeter,
+          past = dir * (nose - at);
+        if (stop.dir === dir && past > 1e-6 && past < clear) nose = at;
+      }
+    return nose;
   }
 
   /** Whether a point `along` a road (tile units) is within `reach` of a stop at the rails. */
@@ -403,8 +442,9 @@ export const BARRIER_LABEL = 'Level crossing barrier (simulated)';
 
 /**
  * A barrier across the road at each stop of every closed crossing this tile owns, blinking red and
- * white. It's kind `boat` as a procession's ropes are, because a ground agent would be denied its
- * cells by the very queue it holds.
+ * white. It comes down from the right of whoever waits there: from above, it gets longer. It's kind
+ * `boat` as a procession's ropes are, because a ground agent would be denied its cells by the very
+ * queue it holds.
  */
 export function crossingBarriers(
   crossings: readonly RailCrossing[],
@@ -418,7 +458,10 @@ export function crossingBarriers(
   const lit = Math.floor(clock / RAIL_CROSSING.blinkSeconds) % 2 === 0;
   const paints = lit ? [Paint.red, Paint.white] : [Paint.white, Paint.red];
   for (const crossing of crossings) {
-    if (!crossing.closed || !crossing.owned || !shows(crossing)) continue;
+    const { closed, down = closed ? Infinity : 0 } = crossing;
+    if (!down || !crossing.owned || !shows(crossing)) continue;
+    const share = Math.max(0, Math.min(1, (down - RAIL_CROSSING.blinks) / RAIL_CROSSING.lowers));
+    const swept = Math.sin((share * Math.PI) / 2);
     for (const stop of crossing.stops) {
       if (out.length >= maxAgents) return;
       const half = (stop.width / 2 + RAIL_CROSSING.barrierOverhang) * perMeter;
@@ -426,7 +469,8 @@ export function crossingBarriers(
       const x = stop.x + stop.hx * ahead,
         y = stop.y + stop.hy * ahead;
       const a = tileToLngLat(tile, { x: x - stop.hy * half, y: y + stop.hx * half });
-      const b = tileToLngLat(tile, { x: x + stop.hy * half, y: y - stop.hx * half });
+      const tip = half * (2 * swept - 1);
+      const b = tileToLngLat(tile, { x: x + stop.hy * tip, y: y - stop.hx * tip });
       out.push({
         kind: 'boat',
         lng: (a[0] + b[0]) / 2,

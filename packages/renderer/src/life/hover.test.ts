@@ -43,10 +43,10 @@ it.each(['ghost', 'manananggal', 'lower-half'] as const)(
 it('names a thing that nobody simulates where nobody moves, unless a label covers it', () => {
   const f = fixture();
   f.frame.owners = new Uint32Array(4);
-  f.frame.thing = ([x]) => (x < 20 ? 'Broken power line (simulated)' : undefined);
+  f.frame.thing = ([x]) => (x < 20 ? 'Rainwater (simulated)' : undefined);
   f.hover.pointer([10, 10]);
   f.hover.update(f.frame, 0);
-  const named = { label: 'Broken power line (simulated)', point: [10, 10] };
+  const named = { label: 'Rainwater (simulated)', point: [10, 10] };
   expect(f.emit).toHaveBeenLastCalledWith(named);
   f.hover.pointer([30, 10]);
   f.hover.update(f.frame, 16);
@@ -57,6 +57,26 @@ it('names a thing that nobody simulates where nobody moves, unless a label cover
   f.frame.labelsCover = () => true;
   f.hover.update(f.frame, 48);
   expect(f.emit).toHaveBeenLastCalledWith({ label: null, point: null });
+});
+
+it('goes on naming it until whoever passes over it is known to be seen', () => {
+  const f = fixture();
+  f.frame.thing = () => 'Rainwater (simulated)';
+  f.hover.pointer([2, 3]);
+  f.hover.update(f.frame, 0);
+  const last = () => f.emit.mock.lastCall![0].label;
+  expect(f.requests).toHaveLength(3);
+  expect(last()).toBe('Rainwater (simulated)');
+  // A crown hides them.
+  f.finish('tree');
+  f.hover.update(f.frame, 1);
+  expect(last()).toBe('Rainwater (simulated)');
+  const seen = { ...f.frame, revision: 2 };
+  f.hover.update(seen, 200);
+  expect(last()).toBe('Rainwater (simulated)');
+  f.finish();
+  f.hover.update(seen, 201);
+  expect(last()).toBe('Car (simulated)');
 });
 
 function fixture() {
@@ -411,7 +431,12 @@ it('rechecks moving owners without a pointer move and never reads empty, line or
   expect(emit).toHaveBeenLastCalledWith({ label: 'Bus (simulated)', point: [2, 3] });
   for (const changed of [
     { ...frame, owners: new Uint32Array(4) },
-    { ...frame, labelsCover: () => true },
+    // Names lie over people, not over vehicles.
+    {
+      ...frame,
+      labelsCover: () => true,
+      agents: [{ kind: 'person' as const, lng: 0, lat: 0, flap: 0 }],
+    },
     {
       ...frame,
       agents: [
@@ -622,4 +647,14 @@ it('hints at a hold where holds work, and only on whom it would do something', (
   expect(hint({ vehicle: 'tricycle' }, false)).toBeUndefined();
   expect(hint({ vehicle: 'jeepney' }, true)).toBeUndefined();
   expect(hint({ kind: 'cat' }, true)).toBe('pet');
+});
+
+it('finds a vehicle that is over a name', () => {
+  const { hover, frame, emit, finish } = fixture();
+  const named = { ...frame, labelsCover: () => true };
+  hover.pointer([2, 3]);
+  hover.update(named, 0);
+  finish();
+  hover.update(named, 1);
+  expect(emit).toHaveBeenLastCalledWith(expect.objectContaining({ label: 'Car (simulated)' }));
 });

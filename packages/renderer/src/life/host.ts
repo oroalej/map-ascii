@@ -13,12 +13,11 @@ import type { MomentOptions } from './moments-host';
 import type { FrameProfiler } from '../profile';
 import type { LifeWorld, LifeTile, ProcessionRun, VisibleAgent } from './simulate';
 import type { FrameInput, LifeInit, LifeWorkerApi } from './worker-api';
-import { unpackAgents } from './agent-frame';
+import { EMPTY_PUFFS, unpackAgents } from './agent-frame';
 import { RecentKeys } from './recent-keys';
 import { cellTerrainFrom } from './terrain-snapshot';
 import { makeCellGuard } from './cell-guard';
 import type { LifeViewContext } from './births';
-import { EMPTY_PUFFS } from './exhaust';
 import { groundsForRoutes, trafficRings } from './ground-events';
 import { PolygonIndex } from './occupancy';
 import { eventBodySize } from './event-actors';
@@ -307,7 +306,9 @@ export function createWorkerHost(
       seasons,
       shopSchedule: options.cityLife?.schedules?.shops,
       routes: options.cityLife?.routes,
+      stallRows: options.cityLife?.stalls,
       flyways: options.cityLife?.flyways,
+      parking: options.cityLife?.parking,
       farmland: options.farmland,
       peddlers: options.cityLife?.peddlers,
       works: options.cityLife?.works,

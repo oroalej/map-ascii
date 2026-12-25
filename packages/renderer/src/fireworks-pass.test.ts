@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FireworksConfig } from '@atlas/shared';
 import type { GL } from './gpu';
 import { createProgram } from './gpu';
@@ -7,6 +7,7 @@ import { placeGrid, type View } from './grid';
 import { fireworksPass as drawFireworks, deleteFireworks } from './fireworks-pass';
 import type { FireworkSiteSampler } from './fireworks-sites';
 import type * as FireworksLayout from './fireworks-layout';
+import { loadLate } from './late-loader';
 import {
   FIREWORKS,
   fireworkRadius,
@@ -14,6 +15,8 @@ import {
   fireworkCameraHeight,
   fireworkSparkWidth,
 } from './fireworks-layout';
+
+beforeAll(loadLate);
 
 const testSites: FireworkSiteSampler = (bounds, rng) => {
   const x = bounds.left + rng() * (bounds.right - bounds.left);

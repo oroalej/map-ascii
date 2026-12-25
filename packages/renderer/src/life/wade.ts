@@ -6,13 +6,23 @@
  * for the water to go. Only while there is water does a tile have a `Wading` at all, and no random
  * stream is drawn from for it.
  */
-import { tileToLngLat } from '../raster/tile-space';
+import { EXTENT, tileToLngLat } from '../raster/tile-space';
 import { JUNCTION, kinematicsOf } from './config';
 import { share } from './driving';
-import { depthAt, FLOOD, lowAt, metersFrom, WADE, type Flood } from './flood';
+import {
+  depthAt,
+  FLOOD,
+  lowAt,
+  metersFrom,
+  pondAt,
+  PONDS,
+  WADE,
+  type Flood,
+  type Pond,
+} from './flood';
 import { approach } from './motion';
 import type { Gatherer, GroundAgent, Mover, TileLife } from './simulate';
-import { ramp } from './sky';
+import { ramp, type Meters } from './sky';
 import { VEHICLES } from './vehicles';
 
 const WADING = {
@@ -23,6 +33,8 @@ const WADING = {
     [0.25, 0.45],
     [0.4, 0.3],
   ],
+  /** For the line crew's truck, high as it stands, it counts as so much of that: people wait for it. */
+  high: 0.5,
   /** How deep, m, and how fast people and animals get on there at most, m/s. */
   walk: [
     [WADE.wet, 1.2],
@@ -34,12 +46,19 @@ const WADING = {
   square: 1.5,
   /** So far along the next street a light vehicle's driver sees deep water before turning in, m. */
   sight: 90,
+  /** Seen from afar, water is braked for with only so much of what the brakes can do. */
+  gently: 0.6,
   /** What it leaves between its nose and the deep, m. */
   short: 0.8,
   /** How long it looks, s, and how much longer it tries to turn before it goes through. */
   look: [1, 2],
   lookSalt: 2741.337,
   patience: 2.5,
+  /**
+   * Turning round takes it so many times as long as where a street ends (life/swing.ts). It goes at
+   * this pace meanwhile, m/s, at first and by the end, so that it comes out of its turn on the move.
+   */
+  round: { slower: 2.2, pace: [0.3, 2.8] },
   /** Nose to nose with somebody in a narrow street under water, a light one soon gives way, s. */
   giveUp: 8,
   /** After so many turns no further than this from each other, m, it is shut in, and goes through. */
@@ -91,6 +110,8 @@ type Look = {
 
 export class Wading {
   private level = 0;
+  /** The water over the clogged drains that are on the tile. */
+  private ponds: readonly Pond[] = [];
   /** How low the land lies along each line, and in the squares beside; that never changes. */
   private readonly lines = new Map<number, Float32Array>();
   private readonly squares = new Map<number, number>();
@@ -110,14 +131,31 @@ export class Wading {
     this.scale = (corner(1024, 0)[0] - this.origin[0]) / 1024;
   }
 
-  /** The water stands so high now. */
-  rise(level: number) {
+  /** The water stands like this now. */
+  rise({ level, ponds = [] }: Flood) {
     this.level = level;
+    const [east, south] = this.placeOf(EXTENT, EXTENT);
+    this.ponds = ponds.filter(
+      ({ at: [x, y], long }) =>
+        x > this.origin[0] - 2 * long &&
+        x < east + 2 * long &&
+        y > this.origin[1] - 2 * long &&
+        y < south + 2 * long,
+    );
   }
 
-  private low(x: number, y: number): number {
+  /** A place on the tile, m from the flood's anchor. */
+  private placeOf(x: number, y: number): Meters {
     const { origin, scale } = this;
-    return lowAt([origin[0] + x * scale, origin[1] + y * scale], this.flood.lowlands);
+    return [origin[0] + x * scale, origin[1] + y * scale];
+  }
+  private low(x: number, y: number): number {
+    return lowAt(this.placeOf(x, y), this.flood.lowlands);
+  }
+  /** So low as the land lies there, how deep it is under water, with that over a clogged drain. */
+  private under(low: number, x: number, y: number): number {
+    const deep = depthAt(low, this.level);
+    return this.ponds.length ? Math.max(deep, pondAt(this.placeOf(x, y), this.ponds)) : deep;
   }
   /** How deep the street is under water at a place (tile units), m; dry from 0 down. */
   depth(x: number, y: number): number {
@@ -127,12 +165,20 @@ export class Wading {
       key = i * 65536 + j;
     let low = this.squares.get(key);
     if (low === undefined) this.squares.set(key, (low = this.low(i * size, j * size)));
-    return depthAt(low, this.level);
+    return this.under(low, x, y);
   }
   /** The same where somebody on foot stands: beside the streets the ground is a kerb higher. */
   afoot(who: GroundAgent): number {
     const street = this.depth(who.x, who.y);
     return street > WADE.wet && this.life.canIdle(who) ? street - FLOOD.kerb : street;
+  }
+  /** Whether somebody is in the water over a clogged drain, or so near it, m. */
+  besidePond({ x, y }: GroundAgent, within = 6): boolean {
+    const at = this.placeOf(x, y);
+    return this.ponds.some(
+      (pond) =>
+        Math.hypot(pond.at[0] - at[0], pond.at[1] - at[1]) < within + PONDS.slim * pond.long,
+    );
   }
   /** How fast somebody on foot gets on at most, tile units per second. */
   stride(who: GroundAgent): number {
@@ -159,12 +205,39 @@ export class Wading {
     this.lines.set(line, lows);
     return lows;
   }
-  /** How deep it is so far (tile units) along a line, m. */
-  private depthOn(line: number, at: number): number {
+  /**
+   * How deep it is so far (tile units) along a line, m; also over a clogged drain, for one that goes so
+   * far to the `right` of the line's middle, as it runs, tile units.
+   */
+  private depthOn(line: number, at: number, right?: number): number {
+    const deep = this.floodedOn(line, at);
+    if (right === undefined) return deep;
+    const { coords, starts } = this.life.geo,
+      { along } = this;
+    const last = starts[line + 1]! - 1;
+    let v = starts[line]!;
+    while (v < last - 1 && along[v + 1]! < at) v++;
+    const long = along[v + 1]! - along[v]! || 1,
+      on = at - along[v]!;
+    const hx = (coords[v * 2 + 2]! - coords[v * 2]!) / long,
+      hy = (coords[v * 2 + 3]! - coords[v * 2 + 1]!) / long;
+    const x = coords[v * 2]! + hx * on - hy * right,
+      y = coords[v * 2 + 1]! + hy * on + hx * right;
+    return Math.max(deep, pondAt(this.placeOf(x, y), this.ponds));
+  }
+  private floodedOn(line: number, at: number): number {
     const lows = this.lowsOf(line);
     const i = Math.max(0, Math.min(lows.length - 1, at / (WADING.station * this.life.perMeter)));
     const from = lows[Math.floor(i)]!;
     return depthAt(from + (lows[Math.ceil(i)]! - from) * (i % 1), this.level);
+  }
+  /** Whether there is water over a clogged drain within so many tile units of somebody. */
+  private nearsPond({ x, y }: Mover, within: number): boolean {
+    const [east, south] = this.placeOf(x, y);
+    return this.ponds.some(
+      ({ at, long }) =>
+        Math.hypot(at[0] - east, at[1] - south) < within / this.life.perMeter + 1.5 * long,
+    );
   }
   private progress(m: Mover): number {
     return this.along[m.from]! + m.dir * m.d;
@@ -221,26 +294,32 @@ export class Wading {
   drive(m: Mover, speed: number): number {
     if (m.kind !== 'vehicle' || !m.vehicle) return speed;
     const pm = this.life.perMeter,
-      brake = kinematicsOf(m.vehicle).brake,
+      brake = kinematicsOf(m.vehicle).brake * WADING.gently,
       half = VEHICLES[m.vehicle].length / 2;
     const at = this.progress(m),
       left = this.left({ line: m.line, dir: m.dir, along: at });
     const reach = ((m.v ?? m.speed) / pm) ** 2 / (2 * brake) + half + WADING.station;
     const next = reach * pm > left ? this.next(m) : undefined;
+    // Only the lane that it covers is slowed down by it.
+    const right = this.nearsPond(m, reach * pm) ? this.life.offsetOf(m) * pm : undefined;
+    const onto = (dir: number) => right && right * dir;
     // Nobody rushes through water.
     const own = Math.min(speed, m.speed);
-    let pace = speed;
+    const counts = m.vehicle === 'linetruck' ? WADING.high : 1;
+    const [from, to] = WADING.round.pace;
+    const turned = m.swing ? 1 - m.swing.left / m.swing.seconds : 1;
+    let pace = m.swing ? Math.min(speed, (from + (to - from) * turned ** 2) * pm) : speed;
     for (let s = 0; s <= reach; s += WADING.station) {
       const over = s * pm - left;
       if (over > 0 && !next) break;
       const depth =
         over > 0
-          ? this.depthOn(next!.line, next!.along + next!.dir * over)
-          : this.depthOn(m.line, at + m.dir * s * pm);
+          ? this.depthOn(next!.line, next!.along + next!.dir * over, onto(next!.dir))
+          : this.depthOn(m.line, at + m.dir * s * pm, onto(m.dir));
       if (depth > WADE.wet)
         pace = Math.min(
           pace,
-          approach(Math.max(0, s - half) * pm, own * drivingShare(depth), brake * pm),
+          approach(Math.max(0, s - half) * pm, own * drivingShare(depth * counts), brake * pm),
         );
     }
     return pace;
@@ -322,7 +401,7 @@ export class Wading {
   halt(m: Mover, dt: number, out: { target: number }): boolean {
     if (!LIGHT.has(m.vehicle)) return false;
     const pm = this.life.perMeter,
-      brake = kinematicsOf(m.vehicle).brake,
+      brake = kinematicsOf(m.vehicle).brake * WADING.gently,
       { length } = VEHICLES[m.vehicle!];
     const deep = this.deepAhead(
       { line: m.line, dir: m.dir, along: this.progress(m) },
@@ -359,8 +438,9 @@ export class Wading {
       ? WADING.giveUp
       : JUNCTION.giveUp;
   }
-  /** It has turned round. */
+  /** It has turned round: seen to do so with care, and not as if it flipped. */
   turned(m: Mover) {
+    if (m.swing) m.swing.left = m.swing.seconds *= WADING.round.slower;
     const look = this.looks.get(m);
     if (look) Object.assign(look, { waited: 0, turned: look.turned + 1, x: m.x, y: m.y });
   }

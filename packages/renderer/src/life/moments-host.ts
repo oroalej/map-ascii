@@ -21,7 +21,7 @@ import {
   type DialogueChoice,
   type GreetingPeriods,
 } from '@atlas/shared';
-import { dialogueDay, type DialogueMemory } from './dialogue';
+import { dialogueDay, wetAfterRain, type DialogueMemory } from './dialogue';
 import { nearbyAnchors } from './nearby-anchors';
 import { SceneSpeechHost } from './scene-speech-host';
 
@@ -30,6 +30,8 @@ type Guard = (owner: Mover | Gatherer, before?: Mover | Gatherer, reserve?: bool
 type Facing = NonNullable<Owner['momentFacing']>;
 /** Someone still slowing down for a moment: they turn once they stand. */
 const walking = (owner: Owner) => 'kind' in owner && (owner.v ?? 0) > 0;
+/** Where the sky is open before whoever stands there. */
+const OUTLOOKS = new Set<DialogueAnchor>(['plaza', 'monument', 'fountain', 'river']);
 export type MomentOptions = {
   enabled?: boolean;
   rng?: () => number;
@@ -182,6 +184,13 @@ export class MomentHost {
       )
         update(g);
     return out;
+  }
+  /** Whether somebody there is as near to a plaza, a monument or the river as those who look at it. */
+  outlook(at: { x: number; y: number }): boolean {
+    const reach = MOMENTS.look.reach * this.tile.perMeter;
+    return this.anchors.some(
+      ({ kind, x, y }) => OUTLOOKS.has(kind) && Math.hypot(x - at.x, y - at.y) <= reach,
+    );
   }
   private source(owner: Gatherer): number | undefined {
     return owner.source;
@@ -353,8 +362,12 @@ export class MomentHost {
     const c: MomentContext<Owner> = {
       zoom,
       rain: env?.rain ?? 0,
+      falls: env?.falls,
+      wetStreets: wetAfterRain(env),
       minutes: env?.minutes,
       wind: env?.wind?.strength,
+      sunAltitude: env?.sunAltitude,
+      cover: env?.cover,
       clock: env?.clock,
       day: dialogueDay(env),
       reserved: this.scenes.foregroundSize,

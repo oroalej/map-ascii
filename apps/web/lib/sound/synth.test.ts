@@ -357,6 +357,46 @@ describe('synthesize', () => {
     }
   });
 
+  it('backs up with two or three round beeps, swelling and ever softer, and never a hiss', () => {
+    const beeps = sounds.get('backBeep')!.map((x) => {
+      const n = Math.round(SOUND_RATE / 50);
+      const loud = Array.from({ length: Math.floor(x.length / n) }, (_, i) =>
+        rms(x.slice(i * n, i * n + n)),
+      );
+      const on = loud.map((level) => level > 0.05);
+      // Each as loud as it gets.
+      return on.flatMap((is, i) => (is && !on[i - 1] ? [Math.max(...loud.slice(i, i + 12))] : []));
+    });
+    expect(beeps.map(({ length }) => length)).toEqual([3, 2, 3]);
+    for (const levels of beeps)
+      levels.slice(1).forEach((level, i) => expect(level).toBeLessThan(0.9 * levels[i]!));
+    for (const [name, take] of all(['backBeep'])) {
+      const x = sound(name, take);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeGreaterThan(800);
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(1000);
+      expect(over(x, 2500), `take ${take}`).toBeLessThan(0.001);
+      // It isn't switched on, it comes up.
+      expect(peak(x.slice(0, 0.015 * SOUND_RATE)), `take ${take}`).toBeLessThan(0.1);
+    }
+    // No louder than a horn down the street is, by half.
+    expect(loudest('backBeep')).toBeLessThan(0.7 * loudest('carHorn'));
+  });
+
+  it('shuts two padded doors, one after the other, low and without a rattle', () => {
+    for (const [name, take] of all(['carDoor'])) {
+      const x = sound(name, take);
+      const part = (from: number, to: number) => peak(x.slice(from * SOUND_RATE, to * SOUND_RATE));
+      const second = [0.31, 0.46, 0.24][take]!;
+      expect(pitchOfEnergy(x), `take ${take}`).toBeLessThan(250);
+      expect(over(x, 1000), `take ${take}`).toBeLessThan(0.002);
+      expect(part(second, second + 0.1), `take ${take}`).toBeGreaterThan(
+        2 * part(second - 0.05, second),
+      );
+      expect(part(second, second + 0.1), `take ${take}`).toBeLessThan(0.75 * part(0, 0.1));
+    }
+    expect(loudest('carDoor')).toBeLessThan(0.6 * loudest('thump'));
+  });
+
   it('lets engines hum, without the hiss and clatter that make traffic a noise', () => {
     const engines = [
       'tricycle',
@@ -464,6 +504,12 @@ describe('synthesize', () => {
       expect(Math.min(...gaps)).toBeGreaterThan(0.48);
       // Out, and a little slower back.
       expect(gaps[1]!).toBeGreaterThan(gaps[0]! + 0.05);
+    }
+    // Whoever backs up beeps twice, on a note that is no bell's and no horn's.
+    for (const [name, take] of all(['reverseBeep'])) {
+      const pitch = pitchOfEnergy(sound(name, take));
+      expect(pitch, `take ${take}`).toBeGreaterThan(900);
+      expect(pitch, `take ${take}`).toBeLessThan(1250);
     }
     const register = pitchOfEnergy(sound('truckBell'));
     expect(register).toBeLessThan(0.6 * pitchOfEnergy(sound('crossingBell')));

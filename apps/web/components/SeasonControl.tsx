@@ -1,6 +1,6 @@
 'use client';
 
-import { cityTime } from '@atlas/renderer/hud';
+import { cityTime, type LocalTime } from '@atlas/renderer/hud';
 import {
   activeSeason,
   eventOccurrence,
@@ -34,12 +34,21 @@ const everyMinute = (changed: () => void) => {
   return () => window.clearInterval(timer);
 };
 
-/** The date in the city, by its time zone (else by the sun at the view's center). */
-export function useCityToday(timezone: string | undefined) {
+/** What the clock in the city says, by its time zone (else by the sun at the view's center). */
+function useCityClock(timezone: string | undefined, read: (now: LocalTime) => number) {
   // Without a zone, to the degree: 4 minutes.
   const lng = useAtlasStore((s) => (timezone ? 0 : Math.round(s.camera?.lng ?? 0)));
+  return useSyncExternalStore(everyMinute, () => read(cityTime(new Date(), { timezone, lng })));
+}
+
+/** The time in the city, in whole minutes past midnight. */
+export const useCityMinutes = (timezone: string | undefined) =>
+  useCityClock(timezone, ({ minutes }) => Math.floor(minutes));
+
+/** The date in the city. */
+export function useCityToday(timezone: string | undefined) {
   // The menu can stay open past midnight.
-  const day = useSyncExternalStore(everyMinute, () => cityTime(new Date(), { timezone, lng }).day);
+  const day = useCityClock(timezone, (now) => now.day);
   return { year: new Date(day * DAY_MS).getUTCFullYear(), month: monthOf(day), day };
 }
 

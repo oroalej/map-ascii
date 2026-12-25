@@ -16,9 +16,14 @@ export const BRANCH = {
   dead: 0xcf9f52,
   bark: 0xb58a5c,
   /** How many characters long it is where its twigs are drawn too. */
-  near: 9,
-  /** Into how many steps its withering is drawn. */
+  near: 14,
+  /** Into how many steps its withering is drawn; and by when where it broke is as gray as the rest, 0-1. */
   steps: 8,
+  weathers: 0.6,
+  /** From when on what is left of it goes, 0-1, in steps so long: one character after the other, and paler. */
+  fades: 0.92,
+  goes: 0.01,
+  pales: 0.6,
   /** From how far along its stem the first twig grows, as a share, and how many there are. */
   forks: 0.3,
   twigs: [4, 6],
@@ -91,6 +96,14 @@ export function branchPlan({
 const stepOf = (across: number, down: number) =>
   !down ? '-' : !across ? '|' : across * down < 0 ? '/' : '\\';
 
+/** How much of what was left of it is gone by then, 0-1. */
+const goneBy = (withered: number) => Math.max(0, withered - BRANCH.fades) / (1 - BRANCH.fades);
+/** How far it has withered, in steps: a drawing for each. */
+export const witheredIn = (withered: number) => {
+  const step = withered < BRANCH.fades ? 1 / BRANCH.steps : BRANCH.goes;
+  return Math.floor(withered / step + 1e-6) * step;
+};
+
 /**
  * It in characters that cover `wide` by `tall` m each, its twigs `angle` radians clockwise from facing
  * right. `withered` (0-1) of its leaves have dried by now, and most of those have gone.
@@ -144,8 +157,8 @@ export function branchStamp(
         ? stepOf(across, down)
         : stepOf(Math.round(b[0]! - a[0]!), Math.round(b[1]! - a[1]!));
       marks[row]![col] = thick && step === '-' ? '=' : step;
-      // Where it broke, its wood is still pale.
-      roles[row]![col] = thick && !i ? 'h' : role;
+      // Where it broke, its wood is still pale for a while.
+      roles[row]![col] = thick && !i && withered < BRANCH.weathers ? 'h' : role;
     });
   };
 
@@ -182,6 +195,13 @@ export function branchStamp(
   if (near) for (const twig of sides) wood(twig, Math.min(1, bare(0.45)), 'u');
   wood(spine!, Math.min(1, bare(near ? 0.4 : 0.1)), 'a');
   wood(stem!, 1, 'a', true);
+  // In the end the ground is to be seen again, here and there first.
+  const gone = goneBy(withered);
+  if (gone)
+    for (const [row, line] of roles.entries())
+      line.forEach((_, col) => {
+        if (sample(branch.seed, row * cols + col, 153) < gone) line[col] = marks[row]![col] = ' ';
+      });
   return artStamp(marks.map((line, row) => [line.join(''), roles[row]!.join('')]));
 }
 
@@ -194,6 +214,7 @@ const mixed = (from: number, to: number, share: number) =>
 /** What its leaves are drawn in, its bark, and its youngest leaves. */
 export function branchColors(withered: number): readonly [number, number, number] {
   const dried = Math.min(1, withered / 0.6);
-  const { leaves, dry, young, dead, bark } = BRANCH;
-  return [mixed(leaves, dry, dried), bark, mixed(young, dead, dried)];
+  const { leaves, dry, young, dead, bark, pales } = BRANCH;
+  const gone = pales * goneBy(withered);
+  return [mixed(mixed(leaves, dry, dried), 0, gone), mixed(bark, 0, gone), mixed(mixed(young, dead, dried), 0, gone)]; // prettier-ignore
 }

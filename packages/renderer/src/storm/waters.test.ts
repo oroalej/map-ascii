@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FLOOD, floodLevel } from '../life/flood';
 import { skyAnchor } from '../life/sky';
 import { Waters, type Rainfall } from './waters';
 
@@ -32,6 +33,17 @@ describe('the water in the low streets', () => {
   it('is hardly there after an ordinary shower', () => {
     const after = { ...dry, ago: (s: number) => (s < 240 ? 0.75 : 0) };
     expect(run(new Waters(anchor, undefined), after, 1)).toBeLessThan(0.1);
+  });
+  it('comes a third of the way in a downpour, however long it lasts', () => {
+    const pours = { ...dry, rain: 1, ago: () => 1 };
+    const level = run(new Waters(anchor, undefined), pours, 1);
+    expect(level).toBeGreaterThan(0.3);
+    expect(level).toBeLessThan(0.4);
+    const waters = new Waters(anchor, undefined);
+    expect(run(waters, { ...dry, rain: 1 }, 1200)).toBe(level);
+    // What a storm has brought does not go down in it, nor does it rise.
+    run(waters, storm, 160);
+    expect(run(waters, pours, 60)).toBe(1);
   });
   it('is what the clock says for whoever comes back after a while', () => {
     const waters = new Waters(anchor, undefined);
@@ -97,7 +109,7 @@ describe('the water in the low streets', () => {
     const after = { ...dry, ago: (s: number) => (s > 400 && s < 1000 ? 1 : 0) };
     const waters = new Waters(anchor, undefined);
     expect(run(waters, after, 1)).toBe(0);
-    expect(waters.mire!.peak).toBe(1);
+    expect(waters.mire!.peak).toBeCloseTo(floodLevel(FLOOD.shower));
     expect(waters.mire!.age).toBeGreaterThan(380);
     expect(waters.mire!.age).toBeLessThan(420);
   });

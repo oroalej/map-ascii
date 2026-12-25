@@ -158,7 +158,7 @@ describe('vehicles steer instead of sliding', () => {
   });
 
   it('filters past a stopped queue when it has room to steer out', () => {
-    const { life, m } = road(9.6, 1, 100);
+    const { life, m } = road(9.6, 0, 100);
     m.vehicle = 'motorcycle';
     m.v = 3 * pm;
     const car: Mover = {
@@ -303,17 +303,16 @@ describe('vehicles steer instead of sliding', () => {
   });
 
   describe('curb stops', () => {
-    function stop(atM: number, width = 14) {
+    function stop(atM: number, width = 9.6) {
       const { life, m } = road(width, 0, 100);
       m.vehicle = 'jeepney';
-      m.lane = 0.1;
       m.speed = 6 * pm;
       m.v = 3 * pm;
       m.d = m.x = atM * pm;
       life.scenes.sites.push({
         kind: 'stop',
         x: 150 * pm,
-        y: 2000 + 8 * pm,
+        y: 2000 + (width / 2 + 1) * pm,
         modes: 7,
         covered: true,
         queue: [],

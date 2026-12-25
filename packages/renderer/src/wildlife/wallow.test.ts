@@ -82,6 +82,7 @@ it('is there on hot afternoons only, and not in the rain', () => {
     { minutes: 13 * 60, sunAltitude: 8 },
     { minutes: 20 * 60, sunAltitude: -30 },
     { minutes: 13 * 60, rain: 0.5 },
+    { minutes: 13 * 60, rush: 1 },
     { minutes: 13 * 60, wide: 2.4 },
     { minutes: 13 * 60, tiles: [] },
   ])
