@@ -15,6 +15,7 @@ import { placeGlsl } from '../shaders/drawings/streets';
 import { overRainGlsl } from '../shaders/ascii';
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
+import { weedGlsl } from './weeds';
 
 export const STREAKS = {
   /** How long one lives, s, how far it is to the next one in its lane, and how wide a lane is, rows. */
@@ -146,6 +147,7 @@ uniform vec3 u_sizes;          // streakSizes: m to a step along, m to a lane, a
 in vec4 v_way;
 in vec4 v_flow;
 ${inkGlsl}
+${weedGlsl}
 float speedAt(float off) {
   float aside = off / max(off < 0.0 ? v_way.z : v_way.w, 1.0);
   return v_flow.z * (1.0 - ${float(STREAKS.banks)} * min(aside * aside, 1.0));
@@ -182,6 +184,12 @@ void main() {
   bright *= u_near * (1.0 - 0.4 * u_rain * (1.0 - u_wild));
   look(middle());
   if (glyph < 0 || bright < 0.08) {
+    // Under the current are the weeds.
+    int leaf = weedAt(s, off, off < 0.0 ? v_way.z + off : v_way.w - off, speedAt(off), river, side);
+    if (leaf >= 0) {
+      put(leaf, ink(1.0, 0.0) * 0.12 + clear(weed) * mix(0.35, 0.95, u_near) * mix(1.0, 0.45 + 0.35 * u_moonlight, u_lamps), seen);
+      return;
+    }
     // The wind's waves are lower where the water runs.
     float runs = smoothstep(${STREAKS.from.map(float).join(', ')}, abs(speedAt(off))) * u_near * (1.0 - u_rain);
     if (runs < 0.05) discard;

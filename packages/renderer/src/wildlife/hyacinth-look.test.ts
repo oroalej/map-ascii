@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import type { Pen } from '../touch/touches';
+import { marksAt } from '../touch/testing';
+import type { Pen, Touch } from '../touch/touches';
 import { clumpArt, drawClump, SHAPES, turnsOf, type Kind, type Washed } from './hyacinth-look';
 
 /** The characters of one by where they are from its middle, and what each is. */
@@ -86,4 +87,18 @@ it('draws a branch the way it lies and foam along the river, with characters of 
   const rows = (of: readonly { row: number }[]) => new Set(of.map(({ row }) => row)).size;
   expect(rows(drawn('foam', 1))).toBe(1);
   expect(rows(drawn('foam', 0, { x: 0, y: 1 }))).toBeGreaterThan(3);
+});
+
+it('opens more flowers the farther the bloom is, on its leaves only and always the same ones', () => {
+  const clump = { x: 0, y: 0, seed: 77, kind: 2, size: 6, grown: 1, way: 0, bobs: 0, flow: { x: 1, y: 0 }, course: { speed: 0 }, vx: 0, vy: 0 }; // prettier-ignore
+  const flowers = (bloom: number) => {
+    const draw = (pen: Pen) =>
+      drawClump(pen, clump as unknown as Parameters<typeof drawClump>[1], 0, bloom);
+    const marks = marksAt([{ at: [0, 0], seconds: 1, draw } as unknown as Touch], 0, { wide: 0.3, tall: 0.5 }); // prettier-ignore
+    return marks.flatMap(({ glyph, across, down }) => (glyph === '*' ? [`${across},${down}`] : []));
+  };
+  const [none, some, full] = [flowers(0), flowers(0.5), flowers(1)];
+  expect(some.length).toBeGreaterThan(none.length);
+  expect(full.length).toBeGreaterThan(1.5 * some.length);
+  for (const at of some) expect(full).toContain(at);
 });

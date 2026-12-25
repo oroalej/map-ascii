@@ -370,6 +370,9 @@ City {                           // cities/<slug>/city.json
         source: string;
         notes?: string;
       };
+      // What grows in them, 0–1 for each month: hyacinths in flower, how high they pile up at the
+      // bridges, and weeds under the water. Without it a few hyacinths drift by, and that is all.
+      plants?: { bloom: Monthly; jams: Monthly; weeds: Monthly; source: string; notes?: string };
       source: string;
     };
   };

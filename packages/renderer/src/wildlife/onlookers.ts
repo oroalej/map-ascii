@@ -32,8 +32,9 @@ export const idOf = ({ inspectionId, drawSeed }: VisibleAgent) => inspectionId ?
 /** Whether they have nothing else to show or say. */
 export const free = (agent: VisibleAgent) =>
   !agent.aboard && !agent.emoji && !agent.speech && !agent.prop && !agent.event && idOf(agent) !== undefined; // prettier-ignore
-/** Somebody on foot who may show that they have seen something. */
-export const onFoot = (agent: VisibleAgent) => agent.kind === 'person' && free(agent);
+/** Somebody on foot who may show that they have seen something: an animal on the ground is none. */
+export const onFoot = (agent: VisibleAgent) =>
+  agent.kind === 'person' && agent.vehicle !== 'carabao' && free(agent);
 /** The same for whoever rides in the open, with nothing between them and the street. */
 export const inTheOpen = (agent: VisibleAgent) =>
   onFoot(agent) || (OPEN.has(agent.vehicle) && !agent.parked && free(agent));
