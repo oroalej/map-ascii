@@ -147,14 +147,14 @@ it('sees a chicken as it does a dog: not under a crown, nor under a roof', () =>
     expect(seen(frame(cls, { agents })), cls).toEqual([]);
 });
 
-it('sees road works while there is a pit or a cone, but not for a bag or an old patch', () => {
-  const thing = (kind: 'pit' | 'cone' | 'patch' | 'sack') =>
+it('sees road works while there is a pit or a cone, but not for a bag', () => {
+  const thing = (kind: 'pit' | 'cone' | 'sack') =>
     agent(30, 30, 'person', { prop: 'works', works: { kind, length: 1, width: 1 } });
   const digger = { figure: 'adult', kind: 'crew', paint: 0, flap: 0, lateral: 0, back: 0 } as const;
   const crew = agent(32, 30, 'person', { people: [digger] });
   for (const there of [thing('pit'), thing('cone'), crew])
     expect(seen(frame('road_mid', { agents: [there] }))).toEqual(['works']);
-  expect(seen(frame('road_mid', { agents: [thing('patch'), thing('sack')] }))).toEqual([]);
+  expect(seen(frame('road_mid', { agents: [thing('sack')] }))).toEqual([]);
   expect(seen(frame('tree_crown', { agents: [thing('pit')] }))).toEqual([]);
 });
 
@@ -179,6 +179,13 @@ it('sees an accident by what it did and left, with its cones, and who comes to i
   expect(at(hit, thing('cone'), one('crew'))).toEqual(['accident', 'traffic']);
   expect(at(agent(5, 30, 'vehicle', { vehicle: 'car', wreck }), thing('cone', 50))).toEqual(['accident', 'traffic', 'works']); // prettier-ignore
   expect(seen(frame('tree_crown', { agents: [hit, thing('shards')] }))).toEqual([]);
+});
+
+it('sees potholes apart from the road works that come for them', () => {
+  const works = { kind: 'pothole', length: 1, width: 1, amount: 0.5 } as const;
+  const agents = [agent(30, 30, 'person', { prop: 'works', works })];
+  expect(seen(frame('road_mid', { agents }))).toEqual(['potholes']);
+  expect(seen(frame('tree_crown', { agents }))).toEqual([]);
 });
 
 it('sees a construction site by whoever and whatever belongs to it', () => {
@@ -331,6 +338,15 @@ it('counts a streetlight that is drawn, by its post, its arm or its light', () =
   // Switched off it still stands there, but throws no light.
   expect(lamps(lamp(30, { out: true }), { lit: true })).toBe(true);
   expect(lamps(lamp(63.5, { out: true }), { lit: true })).toBe(false);
+});
+
+it('tells of a dirt road where one shows, and not under the trees or on a low tier', () => {
+  const along = tiles(mark(TileMark.dirt, [-200, 28], [200, 28]));
+  // A farm track is a path in the cells.
+  for (const cls of ['road_minor', 'path'] as const)
+    expect(seen(frame(cls, { tiles: along }, [], 18)), cls).toEqual(['dirt-roads']);
+  expect(seen(frame('tree_crown', { tiles: along }))).toEqual([]);
+  expect(seen(frame('road_minor', { tiles: along, streets: false }))).toEqual([]);
 });
 
 it('tells a sidewalk that is drawn from one that has no room, and from a path', () => {
@@ -550,6 +566,12 @@ it('sees puddles on wet streets and paving, sooner by a kerb, and none on grass 
   expect(first(narrow)).toBeLessThan(first([]));
 });
 
+it('sees the rainwater that runs down a street, also from afar', () => {
+  expect(seen(frame('road_mid', { runoff: true }))).toEqual(['runoff']);
+  expect(seen(frame('road_mid', { runoff: false }))).toEqual([]);
+  expect(seen(frame('road_mid', { runoff: true }, [], 13))).toEqual(['runoff']);
+});
+
 it('sees a flood in the streets and beside them, instead of puddles, and from afar only in them', () => {
   // Low ground all over the view, where it stands deep on the street and just over the kerb.
   const flood = (level: number, radius = 1e4) => ({
@@ -602,7 +624,7 @@ it('sees mist where some lies on the water, and none over land, once it lifts or
   expect(seen(frame('water_river', dawn, [], 15))).toEqual([]);
 });
 
-it('sees the fog over fields and what lies between them, also from afar, and none elsewhere', () => {
+it('sees the fog over fields and what lies between them, also from afar, and near by in town', () => {
   const dawn = { fog: 0.75, fogOffset: [0, 0] } as const;
   // Over some places there is a hole in it.
   const at = (
@@ -624,15 +646,21 @@ it('sees the fog over fields and what lies between them, also from afar, and non
   const strip = (cls: RenderClass) => Array.from({ length: SIZE }, (_, y) => [30, y, cls] as const);
   expect(at('park', strip('farmland'))).toContain(true);
   expect(at('park', strip('water_river'))).toContain(true);
+  // From afar the streets are lines over it, and it keeps to low ground.
+  for (const cls of ['park', 'road_minor', 'road_major', 'paving', 'parking'] as const) {
+    expect(at(cls), cls).toContain(true);
+    expect(at(cls, [], 16), cls).not.toContain(true);
+    // It is gone from the town before it is from the fields.
+    expect(at(cls, [], 18, 0.04), cls).not.toContain(true);
+  }
   for (const none of [
-    at('park'),
     at('farmland', [], 18, 0),
     at('farmland', [], 20, 0.75, false),
     at('farmland', [], 14),
-    // The river has its mist, and streets stay clear.
+    // The river has its mist, and a roof has none.
     at('water_river'),
-    at('road_minor', strip('water_river')),
     at('building_part', strip('water_river')),
+    at('building_part', strip('road_minor'), 16),
   ])
     expect(none).not.toContain(true);
 });
@@ -664,6 +692,15 @@ it("sees a cloud's shadow over any ground by day, and none at night, under a clo
     expect(none).not.toContain(true);
 });
 
+it('sees the clouds on the mountain from near and far, while there are any in view', () => {
+  for (const zoom of [15, 19]) {
+    expect(seen(frame('park', { mountainClouds: true }, [], zoom))).toContain('mountain-clouds');
+    expect(seen(frame('park', { mountainClouds: false }, [], zoom))).not.toContain(
+      'mountain-clouds',
+    );
+  }
+});
+
 it('sees moods, and a shell only while some of it is over the canvas', () => {
   const shells = (...of: number[]) => ({ shells: Float32Array.from(of), width: 800, height: 600 });
   expect(seen(frame('road_mid', { moods: true }))).toEqual(['moods']);
@@ -687,6 +724,7 @@ it.each([
   ['chickens', { agents: [agent(30, 30, 'bird', { fowl: { who: 'hen', does: 'pecks' } })] }],
   ['traffic', { agents: [agent(30, 30, 'vehicle', { vehicle: 'car' })] }],
   ['moods', { moods: true }],
+  ['mountain-clouds', { mountainClouds: true }],
   ['lamps', { fixtures: [{ kind: 'streetlight', base: at(30, 30), tip: at(30, 30) }] }, 'at once'],
 ] as unknown as [Seen, Partial<LookFrame>, string?][])(
   'lets %s go in their time',
@@ -752,7 +790,7 @@ it('names the kinds of tree in flower on screen, from afar as well', () => {
     ],
   }); // prettier-ignore
   const trees = (x: number) => ({ records: packTrees([[x, 2048, 20, 8, 3, 0]]) });
-  const year = (flowers: number) => ({ dry: 0, river: 0, kinds: [{ flowers, leaves: 1, turning: 0 }] }); // prettier-ignore
+  const year = (flowers: number, lately = 1) => ({ dry: 0, river: 0, kinds: [{ flowers, leaves: 1, turning: 0, lately, before: lately }] }); // prettier-ignore
   const blooms = (x: number, flowers: number, zoom = 20) =>
     lookAround(
       frame('park', { species, year: year(flowers), tiles: [{ tile: TILE, mesh: { trees: trees(x) } }] }, [], zoom), // prettier-ignore
@@ -763,6 +801,45 @@ it('names the kinds of tree in flower on screen, from afar as well', () => {
   expect(blooms(2048, 1, 15.5)).toBeUndefined();
   expect(blooms(2048, 0)).toBeUndefined();
   expect(blooms(100, 1)).toBeUndefined();
+  // And those that have come into new leaves.
+  const sprouts = (x: number, lately: number) =>
+    lookAround(
+      frame('park', { species, year: year(0, lately), tiles: [{ tile: TILE, mesh: { trees: trees(x) } }] }, [], 20), // prettier-ignore
+    ).sprouts;
+  expect(sprouts(2048, 0.3)).toEqual([{ name: 'Narra', color: 0x74ff24 }]);
+  expect(sprouts(2048, 0.95)).toBeUndefined();
+  expect(sprouts(100, 0.3)).toBeUndefined();
+});
+
+it('sees fallen leaves about a tree that has shed in the dry months, and not under a roof', () => {
+  const species = cityTrees({
+    mix: { dome: 1 },
+    source: 'test',
+    kinds: [{ name: 'Talisay', source: 'test', look: 'dome', share: 1 }],
+  });
+  const leaves = (
+    { on = 0.4, dry = 0.4, x = 2048 } = {},
+    cls: RenderClass = 'road_mid',
+    more: Partial<LookFrame> = {},
+  ) => {
+    const year = {
+      dry,
+      river: 0,
+      kinds: [{ flowers: 0, leaves: on, turning: 0, lately: 1, before: 1 }],
+    };
+    const trees = { records: packTrees([[x, 2048, 20, 8, 3, 0]]) };
+    const tiles = [{ tile: TILE, mesh: { trees } }];
+    return seen(frame(cls, { species, year, tiles, lay: [1, 0], ...more })).includes('drifts');
+  };
+  expect(leaves()).toBe(true);
+  expect(leaves({}, 'park')).toBe(true);
+  expect(leaves({ on: 1 })).toBe(false);
+  // In December they are wet and rot, whatever has dropped.
+  expect(leaves({ dry: 0 })).toBe(false);
+  expect(leaves({ x: 100 })).toBe(false);
+  expect(leaves({}, 'building_part')).toBe(false);
+  // Neither a low tier nor a past year draws any.
+  expect(leaves({}, 'road_mid', { lay: undefined })).toBe(false);
 });
 
 it('sees dry weeds on open ground in the dry months, from where the houses are drawn', () => {

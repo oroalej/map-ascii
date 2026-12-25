@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { flipped, holeArt, lookOf, patchSize, sheetArt, tarpArt, type Size } from './sheet';
+import { flapArt, flipped, holeArt, lookOf, patchSize, SHEET_PAINTS, sheetArt, tarpArt, type Size } from './sheet'; // prettier-ignore
 
 /** A character at zoom 18.5, 19.5 and 20.5, m. */
 const SIZES: readonly Size[] = [
@@ -9,25 +9,49 @@ const SIZES: readonly Size[] = [
 ];
 const rows = (art: readonly (readonly [string, string])[]) => art.map(([glyphs]) => glyphs);
 
-it('draws a sheet of iron in three to seven characters, whichever way it is turned', () => {
+/** How many characters of it there are. */
+const sizeOf = (art: ReturnType<typeof sheetArt>) => rows(art).join('').replace(/ /g, '').length;
+
+it('draws a sheet of iron as large as it is, whichever way it is turned', () => {
   const [far, near] = [SIZES[0]!, SIZES[1]!];
-  expect(rows(sheetArt(near, lookOf(0, 'face')))).toEqual(['[===]']);
-  expect(rows(sheetArt(near, lookOf(0, 'edge')))).toEqual(['-----']);
-  expect(rows(sheetArt(near, lookOf(0.25, 'face')))).toEqual(['|H|', '|H|', '|H|']);
-  expect(rows(sheetArt(near, lookOf(0.375, 'back')))).toEqual(['  /-/', ' /-/ ', '/-/  ']);
-  expect(rows(sheetArt(far, lookOf(0, 'face')))).toEqual(['[=]']);
+  const flat = (turned: number, over = 0) => sheetArt(near, lookOf(turned, over));
+  expect(rows(flat(0))).toEqual(['=====', '=====']);
+  expect(rows(flat(0.25))).toEqual(['|||', '|||', '|||']);
+  expect(rows(flat(0.375))).toEqual(['   // ', ' //// ', ' //   ']);
+  expect(rows(sheetArt(far, lookOf(0, 0)))).toEqual(['===']);
   for (const size of SIZES)
-    for (let turned = 0; turned < 1; turned += 0.1)
-      for (let over = 0; over < 1; over += 0.1)
-        for (const [glyphs, roles] of sheetArt(size, lookOf(turned, over), 1)) {
-          expect(glyphs.length).toBeLessThanOrEqual(7);
+    for (let turn = 0; turn < 16; turn++)
+      for (let tilt = 0; tilt < 16; tilt++) {
+        const art = sheetArt(size, { turn, tilt }, 2);
+        // It is one piece, and every row of it has some.
+        for (const [glyphs, roles] of art) {
+          expect(glyphs.trim()).toMatch(/^[^ ]+$/);
           expect(roles.replace(/[pa]/g, '#')).toBe(glyphs.replace(/[^ ]/g, '#'));
+          expect(glyphs.length).toBeLessThanOrEqual(8);
         }
+      }
+  // From one step of a turn to the next it is about as large.
+  for (let turn = 0; turn < 32; turn++) {
+    const [a, b] = [turn, turn + 1].map((at) => sizeOf(sheetArt(near, lookOf(at / 32, 0))));
+    expect(Math.abs(a! - b!)).toBeLessThanOrEqual(3);
+  }
 });
 
-it('goes through its face, its edge and its rusty underside as it tumbles over', () => {
-  const seen = new Set(Array.from({ length: 20 }, (_, i) => lookOf(0, i / 20).tilt));
-  expect(seen).toEqual(new Set(['face', 'part', 'edge', 'back']));
+it('is narrower the further it is over, and shows its edge and its rusty underside', () => {
+  const over = [0, 0.125, 0.25, 0.5].map((tilt) => lookOf(0.25, tilt));
+  const sizes = over.map((look) => sizeOf(sheetArt(SIZES[1]!, look)));
+  expect(sizes[0]).toBeGreaterThan(sizes[1]!);
+  expect(sizes[1]).toBeGreaterThan(sizes[2]!);
+  expect(sizes[3]).toBe(sizes[0]);
+  const { face, dull, back } = SHEET_PAINTS;
+  expect(over.map(({ paints }) => paints)).toEqual([face, face, dull, back]);
+});
+
+it('folds a sheet that flaps over its upper edge', () => {
+  const size = SIZES[1]!;
+  expect(rows(flapArt(size, 2, false))).toEqual(['[=====]', '[=====]']);
+  expect(rows(flapArt(size, 0, true))).toEqual(['-------']);
+  expect(rows(flapArt(size, 1, true))).toEqual(['/=====/']);
 });
 
 it('unrolls the tarp column by column over the hole, from the far side, and weighs it down', () => {

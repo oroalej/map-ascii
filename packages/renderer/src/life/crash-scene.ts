@@ -550,7 +550,8 @@ export class CrashScene {
     const waits = () => {
       const before = -(this.state?.stops[0] ?? Infinity);
       return [...this.traffic()].filter(
-        ({ m, along }) => along < before && along > before - 45 && (m.v ?? 0) < 0.1 * m.speed,
+        ({ m, along }) =>
+          !m.offRoad && along < before && along > before - 45 && (m.v ?? 0) < 0.1 * m.speed,
       );
     };
     yield* this.wait(9);

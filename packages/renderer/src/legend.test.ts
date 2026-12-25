@@ -527,7 +527,7 @@ describe('legendEntries life', () => {
     expect(simulated(16, 'people', 'pets', 'vendors', 'stalls', 'moods')).toEqual([]);
   });
 
-  it('lists fish, frogs and puddles once there are some, never for the water or the street alone', () => {
+  it('lists fish, frogs, puddles and rainwater once there are some, never for the water or the street alone', () => {
     const of = (life: boolean, ...seen: Seen[]) =>
       legendEntries('dark', 20, ['water_river', 'road_mid'], { life, inView: looking(...seen) })
         .filter((e) => legendGroup(e) === 'Simulated')
@@ -535,14 +535,30 @@ describe('legendEntries life', () => {
     const fish = { id: 'info:fish', label: 'Fish (simulated)', focus: undefined };
     const frogs = { id: 'info:frogs', label: 'Frogs (simulated)', focus: undefined };
     const puddles = { id: 'info:puddles', label: 'Puddles (simulated)', focus: undefined };
+    const runoff = {
+      id: 'info:runoff',
+      label: 'Rainwater in the streets (simulated)',
+      focus: undefined,
+    };
     expect(of(true)).toEqual([]);
     expect(of(true, 'fish', 'frogs', 'puddles')).toEqual([fish, frogs, puddles]);
     // It rains with Life off as well.
-    expect(of(false, 'fish', 'frogs', 'puddles')).toEqual([puddles]);
+    expect(of(false, 'fish', 'frogs', 'puddles', 'runoff')).toEqual([puddles, runoff]);
     // Before anything has looked, they are not promised.
     const ids = legendEntries('dark', 20, ['water_river'], { life: true }).map((e) => e.id);
     expect(ids).not.toContain('info:fish');
     expect(ids).not.toContain('info:puddles');
+    expect(ids).not.toContain('info:runoff');
+  });
+
+  it('shows the pale front of a wave among the silt of the rainwater', () => {
+    const [entry] = legendEntries('dark', 13, [], { inView: looking('runoff') }).filter(
+      ({ id }) => id === 'info:runoff',
+    );
+    const colors = entry!.colors!;
+    expect(colors).toHaveLength(entry!.glyphs.length);
+    expect(colors[entry!.glyphs.indexOf('/')]).not.toBe(entry!.color);
+    expect(colors[0]).toBe(entry!.color);
   });
 
   it('lists flooded streets near and from afar, with Life on or off, once there are some', () => {
@@ -648,6 +664,24 @@ describe('legendEntries life', () => {
     }
   });
 
+  it('lists potholes by themselves while there is one in view, as rim and water', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 20, ['road_mid'], { life, inView: looking(...seen) })
+        .filter(({ id }) => id === 'life:potholes' || id === 'life:works')
+        .map(({ label, focus, glyphs, colors }) => ({ label, focus, glyphs, colors }));
+    const [entry, ...others] = of(true, 'potholes');
+    expect(others).toEqual([]);
+    expect(entry).toMatchObject({
+      label: 'Potholes (simulated)',
+      focus: { classes: [], life: ['potholes'] },
+    });
+    const [left, water, right] = entry!.colors!;
+    expect(entry!.colors).toHaveLength(entry!.glyphs.length);
+    expect([left === right, left === water]).toEqual([true, false]);
+    expect(of(true, 'works').map(({ label }) => label)).toEqual(['Road works (simulated)']);
+    expect(of(false, 'potholes')).toEqual([]);
+  });
+
   it('lists what people have from a vendor with its own characters, once someone has it', () => {
     const of = (life: boolean, ...seen: Seen[]) =>
       legendEntries('dark', 20, [], { life, inView: looking('people', ...seen) }).filter(
@@ -678,6 +712,7 @@ describe('legendEntries life', () => {
       'Lamp fishing (simulated)',
       'Water hyacinths (simulated)',
     ]);
+    expect(of(true, 'termites')).toEqual(['Winged termites (simulated)']);
     expect(of(true)).toEqual([]);
     expect(of(false, 'hyacinths')).toEqual([]);
   });
@@ -737,6 +772,20 @@ describe('legendEntries life', () => {
       expect(of(zoom, 'clouds')).toMatchObject({ label: 'Cloud shadows (simulated)' });
     expect(legendGroup(of(19, 'clouds')!)).toBe('Simulated');
     expect(of(19)).toBeUndefined();
+  });
+
+  it('lists the clouds on the mountain beside those shadows, with Life or without', () => {
+    const of = (zoom: number, life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', zoom, ['park'], { life, inView: looking(...seen) })
+        .filter((entry) => legendGroup(entry) === 'Simulated')
+        .map(({ label }) => label);
+    for (const zoom of [15, 19])
+      for (const life of [true, false])
+        expect(of(zoom, life, 'clouds', 'mountain-clouds')).toEqual([
+          'Cloud shadows (simulated)',
+          'Mountain clouds (simulated)',
+        ]);
+    expect(of(15, true, 'clouds')).toEqual(['Cloud shadows (simulated)']);
   });
 
   it('keeps whoever is in focus while they are off the screen', () => {
@@ -810,6 +859,23 @@ it('lists street details where they are painted, and sidewalks by the city polic
   expect(details(16, ['road_mid'], { inView: all })).toEqual([]);
 });
 
+it('lists speed humps and the age of the asphalt only where they are seen', () => {
+  const details = (zoom: number, inView?: InView) =>
+    legendEntries('dark', zoom, ['road_mid'], { life: false, inView })
+      .map((e) => e.label)
+      .filter((label) => /asphalt|hump/i.test(label));
+  const asphalt = 'Asphalt, black when new, cracked when old (illustrative)';
+  expect(details(19.5, looking('humps', 'asphalt'))).toEqual([
+    asphalt,
+    'Speed humps (illustrative)',
+  ]);
+  // In another year the streets don't show their age, and most have no hump.
+  expect(details(19.5, looking())).toEqual([]);
+  expect(details(19.5)).toEqual([]);
+  // From afar neither has any room.
+  expect(details(16, looking('humps', 'asphalt'))).toEqual([]);
+});
+
 it('lists what has a drawing at this zoom, and not what is lost in it', () => {
   const ids = (zoom: number, inView?: InView) =>
     legendEntries('dark', zoom, ATLAS_CLASSES, { inView }).map((e) => e.id);
@@ -855,6 +921,26 @@ it('lists the dry weeds of open ground, which has no class of its own', () => {
   expect(green).toBeGreaterThan(blue!);
 });
 
+it('lists fallen leaves with what lies on the map, in brown', () => {
+  const of = (...seen: Seen[]) =>
+    legendEntries('dark', 20, ['road_mid'], { inView: looking(...seen) }).find(({ id }) => id === 'info:drifts'); // prettier-ignore
+  expect(of()).toBeUndefined();
+  const line = of('drifts')!;
+  expect(line).toMatchObject({ label: 'Fallen leaves (illustrative)', glyphs: '%&*;' });
+  expect(legendGroup(line)).toBe('Map');
+  const [red, green, blue] = [1, 3, 5].map((i) => parseInt(line.color.slice(i, i + 2), 16));
+  expect(red).toBeGreaterThan(green!);
+  expect(green).toBeGreaterThan(blue!);
+});
+
+it('lists the tracks of muddy tires while there are some, with what lies on the map', () => {
+  const of = (...seen: Seen[]) =>
+    legendEntries('dark', 20, ['road_mid'], { inView: looking(...seen) }).find(({ id }) => id === 'info:treads'); // prettier-ignore
+  expect(of('dirt-roads')).toBeUndefined();
+  expect(of('treads')).toMatchObject({ label: 'Muddy tracks (simulated)', classes: [] });
+  expect(legendGroup(of('treads')!)).toBe('Map');
+});
+
 it('names the kinds of tree in flower in one line, in the color of the first', () => {
   const inView = { ...looking(), blooms: [{ name: 'Fire tree', color: 0xff4a1f }, { name: 'Narra', color: 0xffd21f }] }; // prettier-ignore
   const of = (zoom: number) => legendEntries('dark', zoom, ['tree'], { inView });
@@ -868,6 +954,13 @@ it('names the kinds of tree in flower in one line, in the color of the first', (
   }
   const without = legendEntries('dark', 20, ['tree'], { inView: looking() }).map(({ id }) => id);
   expect(without).not.toContain('info:blooms');
+  // And those with new leaves in another.
+  const sprouts = [{ name: 'Acacia', color: 0x74ff24 }];
+  const young = legendEntries('dark', 20, ['tree'], { inView: { ...looking(), sprouts } }).find(
+    ({ id }) => id === 'info:sprouts',
+  )!;
+  expect(young.label).toBe('New leaves: Acacia (illustrative)');
+  expect(without).not.toContain('info:sprouts');
 });
 
 it('calls a river mapped from bank to bank more than a lake, in one entry with its middle', () => {

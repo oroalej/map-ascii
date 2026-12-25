@@ -57,6 +57,9 @@ const frameAt = (zoom: number, more: Partial<DrawingFrame> = {}) => {
     lighting: { u_meterOrigin: [1, 2], u_meterStep: [3, 4] },
     weather: { rain: 0.6, wind: null },
     time: 12,
+    sun: null,
+    daylight: 0.4,
+    moon: 0,
     focused: false,
     ...more,
   } as unknown as DrawingFrame;
@@ -66,8 +69,9 @@ const patch = (i: number, j: number, byte: number): Patch => ({
   block: [i, j],
   texels: new Uint8Array(PATCH.cols * PATCH.rows * 4).fill(byte),
 });
+const moment = { calendar: { year: 2026, dayOfYear: 170 }, minutes: 18 * 60 };
 const draw = (patches: readonly Patch[], frame = frameAt(19)) =>
-  drawPaddies(context, programs, targets, frame, () => patches);
+  drawPaddies(context, programs, targets, frame, () => patches, moment);
 /** Where on the sheet the texels went since the last time, and the first byte of each. */
 const sent = () => {
   const calls = gl.texSubImage2D.mock.calls.map((args) => [args[2] as number, args[3] as number, (args[8] as Uint8Array)[0]!]); // prettier-ignore
@@ -140,7 +144,8 @@ it('starts over with a new program, as after the context was lost', () => {
 
 it('works out no block from too far away, nor before its program has linked', () => {
   const patches = vi.fn(() => [patch(0, 0, 1)]);
-  const zoomed = (zoom: number) => drawPaddies(context, programs, targets, frameAt(zoom), patches);
+  const zoomed = (zoom: number) =>
+    drawPaddies(context, programs, targets, frameAt(zoom), patches, moment);
   let zoom = 13;
   while (characterMeters({ lat: 13.62, lng: 123.19, zoom }) > FARTHEST) {
     zoomed(zoom);
@@ -162,7 +167,9 @@ it('works out no block from too far away, nor before its program has linked', ()
 it('gives the shader all it asks for, and nothing it does not', () => {
   draw([patch(0, 0, 1)]);
   const given = () => vi.mocked(setChangedUniforms).mock.lastCall![1];
-  const asked = [...paddyFragment.matchAll(/^uniform \w+ (\w+);/gm)].map(([, name]) => name!);
+  const asked = [...paddyFragment.matchAll(/^uniform \w+ (\w+)(?:\[\d\])?;/gm)].map(
+    ([, name]) => name!,
+  );
   expect(new Set(asked).size).toBe(asked.length);
   expect(Object.keys(given()).sort()).toEqual([...asked].sort());
   for (const [name, value] of Object.entries(given())) expect(value, name).toBeDefined();

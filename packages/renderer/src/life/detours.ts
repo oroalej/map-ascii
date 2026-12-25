@@ -112,7 +112,8 @@ export class Detours {
       { line, dir, stop } = queue;
     const there = life.movers
       .flatMap((m) => {
-        if (m.kind !== 'vehicle' || !m.vehicle || m.line !== line || m.dir !== dir) return [];
+        if (m.kind !== 'vehicle' || !m.vehicle || m.offRoad) return [];
+        if (m.line !== line || m.dir !== dir) return [];
         const along = life.alongLine(m),
           at = (dir === 1 ? along : life.lineLength(line) - along) / pm,
           half = VEHICLES[m.vehicle].length / 2;

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { ReactElement } from 'react';
 import { loadCityPacks } from '@atlas/content';
-import { dialogueChoices, runtimeCityLife } from '@atlas/shared';
+import { runtimeCityLife, runtimeFacades } from '@atlas/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { CityAtlas } from '@/components/CityAtlas';
 import { loadCity } from '@/lib/cities';
@@ -47,6 +47,7 @@ describe('city page client boundary', () => {
       const runtime = decodeInlineRuntime(page.props.children.props.runtimeGzip);
       expect(runtime.dishes).toEqual(pack.content.dishes);
       const life = runtime.cityLife;
+      expect(runtime.facades).toEqual(pack.city.facades && runtimeFacades(pack.city.facades));
       expect(life).toEqual(pack.city.life ? runtimeCityLife(pack.city.life) : undefined);
       for (const season of life?.seasons ?? []) {
         expect(season).not.toHaveProperty('grounds');
@@ -58,7 +59,7 @@ describe('city page client boundary', () => {
       }
     }
   });
-  it('serializes every catalog as choices, with no words or sources in the page', async () => {
+  it('keeps the scenes, the words and the sources of every catalog out of the page', async () => {
     const { packs, errors } = loadedPacks;
     expect(errors).toEqual([]);
     expect(packs.some((pack) => pack.dialogue)).toBe(true);
@@ -77,8 +78,7 @@ describe('city page client boundary', () => {
       expect(runtime!.native).toEqual(pack.dialogue.native);
       expect(runtime!.translations).toEqual(pack.dialogue.translations);
       expect(runtime!.periods).toEqual(pack.dialogue.periods);
-      expect(runtime!.choices).toEqual(dialogueChoices(pack.dialogue));
-      expect(JSON.stringify(runtime)).not.toMatch(/"(sources|exchanges|lines|also)"/);
+      expect(JSON.stringify(runtime)).not.toMatch(/"(sources|exchanges|choices|lines|also)"/);
     }
   });
   it('supports a city without a speech catalog', async () => {

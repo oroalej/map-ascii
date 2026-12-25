@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BIRTHS } from './births';
 import { activityLevels } from './config';
 import { SERVICE, type ServiceOrder, type ServiceRun } from './service-vehicles';
 import { at, grid, home, round, serviceTown, streetTile, type Streets } from './testing/service';
@@ -88,6 +89,75 @@ describe('one that is sent to a place', () => {
     const off = Math.hypot(x - (hy * width) / 2 - 240, y + (hx * width) / 2 - 306);
     expect(off).toBeGreaterThan(4.5);
     expect(off).toBeLessThan(13.5);
+  });
+
+  it('only looks whether there is a way there, if it is a scout', () => {
+    const scout = (streets: Streets) => {
+      const t = town(streets);
+      const order = round('a', [{ at: at([240, 305]), seconds: 3 }]);
+      const run = t.world.service.send({ ...order, scout: true });
+      t.until(() => !!run.over, 3);
+      expect([run.mover, agents(t).length, t.world.service.idle]).toEqual([undefined, 0, true]);
+      return run.over;
+    };
+    expect(scout(blocks)).toBe('done');
+    // A street that nothing leads to.
+    expect(
+      scout([
+        {
+          id: 'lane',
+          points: [
+            [180, 300],
+            [400, 300],
+          ],
+        },
+      ]),
+    ).toBe('no-way');
+  });
+
+  it('waits a while for room at the shortest way in, if it is to come soon', () => {
+    const comes = (soon: boolean, blocked?: { x: number; y: number }) => {
+      const t = town();
+      const world = t.world.service['world'];
+      const comingIn = world.comingIn.bind(world);
+      let seconds = 0;
+      // Somebody is in the way there for so long.
+      world.comingIn = () => {
+        const fits = comingIn();
+        return (life, m) => {
+          const off = blocked && Math.hypot(m.x / life.perMeter - blocked.x, m.y / life.perMeter - blocked.y); // prettier-ignore
+          return !(off! < 5 && seconds < 8) && fits(life, m);
+        };
+      };
+      const order = round('a', [{ at: at([240, 304]), seconds: 3 }]);
+      const run = t.world.service.send(soon ? { ...order, soon } : order);
+      t.until(() => !!run.mover, 20, 0.1, () => void (seconds += 0.1)); // prettier-ignore
+      const { x, y } = run.mover!;
+      return { x: x / run.life!.perMeter, y: y / run.life!.perMeter, seconds };
+    };
+    const first = comes(true);
+    const away = (it: { x: number; y: number }) => Math.hypot(it.x - first.x, it.y - first.y);
+    const [waits, goes] = [comes(true, first), comes(false, first)];
+    expect(away(waits)).toBeLessThan(5);
+    expect(waits.seconds).toBeGreaterThan(7.9);
+    expect(waits.seconds).toBeLessThan(9);
+    expect(away(goes)).toBeGreaterThan(20);
+  });
+
+  it('starts farther out where all ways in begin at corners, if it is to come soon', () => {
+    // The corners at 180 and 420 are just so far outside this view that they would come in there.
+    const off = BIRTHS.margin + VEHICLES.garbagetruck.length / 2 + 1;
+    const comes = (soon: boolean) => {
+      const t = town(blocks, [180 + off, 180 + off, 420 - off, 420 - off]);
+      const order = round('a', [{ at: at([330, 304]), seconds: 3 }]);
+      const run = t.world.service.send(soon ? { ...order, soon } : order);
+      t.until(() => !!run.mover || !!run.over, 40, 0.1);
+      return run;
+    };
+    expect(comes(false).over).toBe('no-way');
+    const { mover, life } = comes(true);
+    const [x, y] = [mover!.x, mover!.y].map((v) => Math.abs(v / life!.perMeter - 300));
+    expect(Math.max(x!, y!)).toBeGreaterThan(130);
   });
 
   it('goes round to the side it can get to on one-way streets', () => {
@@ -205,6 +275,27 @@ describe('one that is sent to a place', () => {
     expect([run.over, run.made]).toEqual(['done', 2]);
     expect(tiles).toEqual(new Set([home.x, east.x]));
   });
+
+  it('keeps to the curb right before it, though it looks for the way again there', () => {
+    // As it does when it comes to the edge of a tile; another one it would be too late for.
+    const t = town();
+    const { service } = t.world;
+    const run = service.send(round('a', [{ at: at([360, 304]), seconds: 2 }]));
+    t.until(() => (service.wayLeft(run) ?? Infinity) < 30, 120);
+    type Curb = { at: number };
+    const inside = service as unknown as {
+      world: { view(): object };
+      jobs: Map<string, { goal?: Curb | undefined }>;
+      first(job: object, goals: Curb[], view: object): { way: { cost: number } };
+    };
+    const job = inside.jobs.get(run.id)!,
+      goal = { ...job.goal!, at: job.goal!.at - service.wayLeft(run)! + 22 };
+    const far = () => inside.first(job, [goal], inside.world.view()).way.cost;
+    expect(far()).toBeLessThan(60);
+    // Or it is once round the block.
+    job.goal = undefined;
+    expect(far()).toBeGreaterThan(200);
+  });
 });
 
 describe('the traffic', () => {
@@ -223,8 +314,9 @@ describe('the traffic', () => {
     for (const car of cars) expect(car.v).toBeLessThan(0.05 * perMeter);
     const back = t.where(run)!.x - VEHICLES.garbagetruck.length / 2;
     const nose = cars.map((car) => car.x / perMeter + VEHICLES.car.length / 2);
-    expect(back - nose[0]!).toBeGreaterThan(1);
-    expect(back - nose[0]!).toBeLessThan(6);
+    // With room for the crew behind it.
+    expect(back - nose[0]!).toBeGreaterThan(4.4);
+    expect(back - nose[0]!).toBeLessThan(7);
     expect(nose[1]).toBeLessThan(nose[0]! - VEHICLES.car.length);
     t.until(() => cars.every((car) => car.x / perMeter > 420), 60);
     expect(cars.every((car) => car.x / perMeter > 420)).toBe(true);

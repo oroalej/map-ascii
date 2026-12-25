@@ -2,7 +2,7 @@ import { localMetricProjection, type UtilityPole } from '@atlas/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreetFixture } from '../life/fixtures';
 import { LampState } from '../life/lights';
-import type { RepairReceipt } from '../life/line-repair';
+import { type RepairReceipt, SHIFT } from '../life/line-repair';
 import { Power, type LampFixture } from '../power';
 import { HOLDS_MS, type Generator } from '../power/generators';
 import type { Touch } from '../touch/touches';
@@ -119,11 +119,14 @@ describe('when a line comes down', () => {
     expect(new Set(times).size).toBeGreaterThan(3);
   });
 
-  it.each([
+  it.each<[string, Partial<StormScene>]>([
     ['without a storm', { storm: false }],
     ['in the past, from afar, in flight or with nobody watching', { open: false }],
-    ['in a drizzle', { storm: false, shower: { rain: 0.6, clouds: 1, front: 1 } }],
-    ['once a shower’s first gust is over', { storm: false, shower: { rain: 1, clouds: 1, front: 0 } }], // prettier-ignore
+    [
+      'in steady rain',
+      { storm: false, shower: { rain: 0.6, clouds: 1, front: 1, kind: 'steady' } },
+    ],
+    ['once a shower’s first gust is over', { storm: false, shower: { rain: 1, clouds: 1, front: 0, kind: 'downpour' } }], // prettier-ignore
   ])('is never %s', (_name, more) => {
     scene = more;
     expect(first()).toBeUndefined();
@@ -150,7 +153,7 @@ describe('when a line comes down', () => {
   });
 
   it('is in one hard shower of four, at its first gust, once', () => {
-    const shower = { rain: 0.9, clouds: 1, front: 0.8 };
+    const shower = { rain: 0.9, clouds: 1, front: 0.8, kind: 'downpour' as const };
     let hit = 0;
     for (let slot = 0; slot < 200; slot++) {
       [power, time] = [new Power(), 0];
@@ -318,8 +321,10 @@ describe('until it is mended', () => {
     expect(new Set(crackled.mock.calls.map(([, loud]) => loud as number)).size).toBeGreaterThan(15);
   });
 
-  it('has a sign over it at once and every so often, until they are at it', () => {
-    run(0.25);
+  it('has a sign over it once the bang is over and every so often, until they are at it', () => {
+    run(CUTS.sign.first - 0.3);
+    expect(signs()).toBe(0);
+    run(0.6);
     expect(signs()).toBe(1);
     expect(touches.at(-1)).toMatchObject({ at: power.outage!.fault!.at, key: 'sign' });
     run(60);
@@ -397,13 +402,27 @@ describe('until it is mended', () => {
     expect(bursts()).toBeGreaterThan(burst);
   });
 
+  it('is hard work for the crew, who show it once, once they are up there', () => {
+    run(30);
+    receipt('working');
+    const before = touches.length;
+    run(20);
+    const theirs = touches.slice(before).filter(({ bubble }) => bubble);
+    expect(theirs).toMatchObject([{ key: 'sign', bubble: { mood: 'working' } }]);
+    expect(theirs[0]!.bubble!.from).toBeGreaterThan(SHIFT.up);
+    expect(theirs[0]!.bubble!.to).toBeLessThan(SHIFT.folds);
+  });
+
   it('comes back when they are done, and leaves the city in peace for a while', () => {
     run(30);
     receipt('done');
     run(1);
     expect([report.mock.lastCall, cuts.call]).toEqual([[false], undefined]);
-    // Its sign goes with it.
-    expect(touches.at(-1)).toMatchObject({ key: 'sign', seconds: 0 });
+    // Its sign goes with it, and the crew is pleased.
+    expect(touches.at(-1)).toMatchObject({
+      key: 'sign',
+      bubble: { mood: 'thumbs', wordless: true },
+    });
     run(20);
     expect(power.outage).toBeUndefined();
     const over = time;
@@ -420,6 +439,8 @@ describe('until it is mended', () => {
     run(60, () => report.mock.calls.length > 1);
     expect(time - start).toBeGreaterThan(CUTS.alone[0] - 0.5);
     expect(time - start).toBeLessThan(CUTS.alone[1] + 1);
+    // Nobody has mended it, so nobody is pleased.
+    expect(touches.at(-1)).toMatchObject({ key: 'sign', seconds: 0 });
   });
 
   it('comes back in any case, but not over those who are at it', () => {

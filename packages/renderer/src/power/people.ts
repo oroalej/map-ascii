@@ -4,26 +4,17 @@
  * knows nothing of it, so whoever it sent stay where they are in the list, and the neighbors follow.
  */
 import { localMetricProjection, type EmojiMood } from '@atlas/shared';
-import { areasOf } from '../life/areas';
 import { PEOPLE } from '../life/config';
-import { homely } from '../life/errands';
 import { drawSeedOf, sample } from '../life/exhaust';
 import { placeSeed } from '../life/lights';
-import { boundsOf } from '../life/occupancy';
 import { SHIRT_PAINTS, walkFlap, type PersonLook } from '../life/people';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { Feel } from '../life/tap';
-import {
-  EXTENT,
-  insidePolygon,
-  lngLatToTile,
-  metersPerUnit,
-  signedArea,
-  type TilePoint,
-} from '../raster/tile-space';
+import { insidePolygon, signedArea, type TilePoint } from '../raster/tile-space';
 import { between } from '../touch/ink';
 import type { Touch } from '../touch/touches';
 import { AREA } from './area';
+import { homesRound } from './homes';
 import { DUSK } from './lamps';
 import { orderAt, outAt, OUTAGE, type Outage } from './outage';
 
@@ -49,12 +40,16 @@ const DOORS = {
   over: { most: 14, apart: 45 },
   /** Few get up for it at night, min. */
   late: { from: 23 * 60, to: 5 * 60, most: 2 },
+  /** How far they stay from a pole whose line is down, and from the middle of the street along its wire, m. */
+  off: 6,
   /** The narrowest wall with a door in it, m. */
   wall: 1,
   /** From where to where they walk, m from the wall, and how fast, m/s. */
   inside: 1.2,
   outside: 1.6,
   pace: 1.1,
+  /** How long they take to turn round for home, s. */
+  turns: 0.5,
   /** Finding the houses takes a moment, so it waits until the dark has set in. */
   sought: 1.5,
   opens: [2, 5],
@@ -167,35 +162,20 @@ export function neighborsOf(
   tiles: readonly Pick<LifeTile, 'tile' | 'life'>[],
   minutes: number,
 ): Neighbor[] {
-  const { from } = localMetricProjection(lamp);
-  // All of it in meters east and south of the lamp.
-  const lngLat = ({ x, y }: TilePoint) => from([x, -y]);
-  const solid: { outline: TilePoint[][]; bounds: readonly number[] }[] = [];
-  const homes: TilePoint[][] = [];
-  for (const { tile, life } of tiles) {
-    const meters = metersPerUnit(tile),
-      reach = ((fault ? AREA.reach : DOORS.reach) + DOORS.outside) / meters,
-      { x, y } = lngLatToTile(tile, ...lamp);
-    const beyond = ([west, north, east, south]: readonly number[]) =>
-      west! > x + reach || north! > y + reach || east! < x - reach || south! < y - reach;
-    if (beyond([0, 0, EXTENT, EXTENT])) continue;
-    for (const { kind, rings, water, seating } of areasOf(life) ?? []) {
-      if (kind !== 'blocked' || !rings[0]?.length || beyond(boundsOf(rings[0]))) continue;
-      const outline = rings.map((ring) =>
-        ring.map((p) => ({ x: (p.x - x) * meters, y: (p.y - y) * meters })),
-      );
-      solid.push({ outline, bounds: boundsOf(outline[0]!) });
-      if (!water && !seating && homely(outline[0]!, 1)) homes.push(outline[0]!);
-    }
-  }
+  const { to } = localMetricProjection(lamp);
+  const reach = (fault ? AREA.reach : DOORS.reach) + DOORS.outside;
+  const { solid, homes, lngLat } = homesRound(lamp, tiles, reach);
+  const [east, north] = fault ? to(fault.at) : [0, 0];
+  const live = fault ? [[0, 0] as const, ...(fault.wire?.way ?? [])] : [];
   const clear = (spot: TilePoint) =>
     orderAt(block, lngLat(spot)) > 0 &&
+    live.every(([x, y]) => Math.hypot(spot.x - east - x, spot.y + north - y) > DOORS.off) &&
     !solid.some(
       ({ outline, bounds: [west, north, east, south] }) =>
-        spot.x >= west! &&
-        spot.x <= east! &&
-        spot.y >= north! &&
-        spot.y <= south! &&
+        spot.x >= west &&
+        spot.x <= east &&
+        spot.y >= north &&
+        spot.y <= south &&
         insidePolygon(outline, spot),
     );
   const doors: Door[] = [];
@@ -283,6 +263,8 @@ function steppedOut(
     const off = way - DOORS.inside;
     const [lng, lat] = at(off);
     const flap = stands ? 0 : walkFlap(way, PEOPLE.stride);
+    const round = Math.PI * Math.min(1, Math.max(0, 1 - (home - now) / 1000 / DOORS.turns));
+    const [cos, sin] = [Math.cos(round), Math.sin(round)];
     // Whoever has a flashlight just holds it.
     const pose = waves ? 'hail' : torch ? undefined : 'attentive';
     const look: PersonLook = {
@@ -297,7 +279,7 @@ function steppedOut(
       kind: 'person',
       lng,
       lat,
-      ahead: at(off + (gone ? -1 : 1)),
+      ahead: [lng + out[0] * cos - out[1] * sin, lat + out[0] * sin + out[1] * cos],
       flap,
       people: [look],
       drawSeed: drawSeedOf(seed, 0),

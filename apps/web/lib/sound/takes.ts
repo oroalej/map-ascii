@@ -1,3 +1,4 @@
+import { FESTIVE_TAKES } from './festive/tables';
 import type { LoopName, SoundName } from './synth';
 
 /** What people wear, and the footfalls each makes: no two of someone's steps are quite the same. */
@@ -71,6 +72,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   splash: 3,
   // Work on the streets.
   truckBell: 2,
+  reverseBeep: 2,
   bagThud: 3,
   compactor: 2,
   jackhammer: 3,
@@ -79,6 +81,7 @@ const TAKES: Partial<Record<SoundName, number>> = {
   clank: 3,
   castNet: 3,
   haul: 3,
+  lap: 3,
   grains: 3,
   // Weather, fireworks and what walks at night.
   thunder: 3,
@@ -103,6 +106,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   seedling: 4,
   sickle: 3,
   sweep: 3,
+  // Parking lots.
+  backBeep: 3,
+  carDoor: 3,
   // What answers a touch.
   plop: 3,
   shake: 3,
@@ -122,6 +128,10 @@ const TAKES: Partial<Record<SoundName, number>> = {
   torch: 2,
   shout: 3,
   scoop: 3,
+  // Over market stalls in the rain.
+  tarpPull: 4,
+  tarpFlap: 3,
+  tarpRain: 2,
   mm: 2,
   crack: 2,
   // Engines.
@@ -162,6 +172,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   hedge: 2,
   kite: 2,
   skitter: 3,
+  puddle: 3,
+  jolt: 3,
+  scatter: 3,
   water: 2,
   flood: 2,
   wade: 2,
@@ -179,12 +192,12 @@ const TAKES: Partial<Record<SoundName, number>> = {
   openMass: 2,
   march: 2,
   drums: 2,
+  ...FESTIVE_TAKES,
   // A line that is down.
   snap: 4,
   // A road accident.
   skid: 3,
   bump: 3,
-  carDoor: 2,
 };
 /** The words of a shout make no difference to that. */
 export const takesOf = (name: SoundName) => TAKES[name.split(':')[0] as SoundName] ?? 1;
@@ -196,6 +209,15 @@ export const PARTS: ReadonlySet<SoundName> = new Set([
   'devotees',
   'march',
   'drums',
+  'paradeCadence',
+  'corps',
+  'eveningShow',
+  'bandHymn',
+  'caroling',
+  'nightGuitar',
+  'pastoras',
+  'tambol',
+  'peal',
 ]);
 /**
  * Whoever sings or prays keeps on for as long as it is heard, and a siren or a truck's beeper stays the

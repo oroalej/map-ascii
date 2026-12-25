@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { DialogueChoice, FluvialRoute, StreetRoute } from '@atlas/shared';
 import { LifeWorld } from './simulate';
 import { EventTaps } from './event-taps';
-import { ProcessionScene } from './procession';
+import { ProcessionScene } from './procession-scene';
 import type { LifeTap } from './tap';
 import { LifeBuilder, LifeLine } from './geometry';
 import { left } from './testing/continuity';

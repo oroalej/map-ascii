@@ -8,7 +8,7 @@ import { SERVED_COLORS } from '../../characters';
 import { Role } from '../../drawings/stamps';
 import { showerGlsl } from '../../life/cloudburst';
 import { CellBit } from '../../life/config';
-import { BRAKE_COLOR } from '../../life/lamps';
+import { BEACON_COLORS, BRAKE_COLOR, FLASH_COLOR, HEAD_COLOR } from '../../life/lamps';
 import { mireGlsl } from '../../life/mire';
 import { skyNoiseGlsl } from '../../life/sky';
 import { TURN_SIGNAL_COLOR } from '../../life/turn-signals';
@@ -50,6 +50,8 @@ export const Flag = {
 
 /** How bright the water and the mud in a pit are, next to those round it. */
 const PIT = 0.6;
+/** A lamp to reverse by: colder than those ahead, and brighter than any paint. */
+const REVERSE = asVec3([0.94, 0.98, 1]);
 
 export const agentVertex = /* glsl */ `#version 300 es
 precision highp float;
@@ -67,7 +69,7 @@ uniform vec2 u_box;
 uniform vec2 u_offset;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
-uniform float u_rain;          // how hard it rains, 0-1
+uniform float u_rain;          // how dark it is with rain, 0-1
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 flat out ivec2 v_from;
@@ -111,6 +113,8 @@ export const agentFragment = () => /* glsl */ `${drawingGlsl}
 uniform sampler2D u_stamps;
 uniform bool u_apart;
 uniform float u_daylight;
+uniform float u_lampDay;       // the daylight that lamps go by (life/lamp-day.ts)
+uniform float u_haze;          // 0-1: whether there is fog about
 uniform vec3 u_noonLift;
 uniform float u_time;
 // The moon's phase passes over them unnoticed, and a cloud's shadow is v_clouded.
@@ -134,7 +138,7 @@ ${ambientGlsl}
 ${wetGlsl}${mireGlsl}${miredGlsl}${leftGlsl}
 const vec3 served[${SERVED_COLORS.length}] = vec3[](${SERVED_COLORS.map((c) => asVec3([c >> 16, (c >> 8) & 255, c & 255].map((v) => v / 255))).join()});
 vec3 beacon(int color) {
-  return color == 0 ? v_accent * 0.4 : color == 1 ? vec3(1.0, 0.25, 0.2) : color == 2 ? vec3(0.35, 0.5, 1.0) : vec3(1.0);
+  return color == 0 ? v_accent * 0.4 : color == 1 ? ${asVec3(BEACON_COLORS[0])} : color == 2 ? ${asVec3(BEACON_COLORS[1])} : ${asVec3(BEACON_COLORS[2])};
 }
 // The middle of this character on the map, in canvas px, and the ground's own that is there.
 vec2 here() { return (gl_FragCoord.xy + v_place) * u_box - u_offset; }
@@ -162,7 +166,7 @@ void main() {
   vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;
   if ((v_flags & ${CellBit.bird}) == 0) {
-    if (shaded(at) || ((v_flags & ${Flag.high}) == 0 && ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits})))) discard;
+    if (shaded(at) || hidden(at, v_flags) || ((v_flags & ${Flag.high}) == 0 && ((v_flags & ${Flag.whole}) != 0 ? roofed(${subAt('at')}) : !shown(${subAt('at')}, v_flags & ${bits})))) discard;
   }
   // What lies on the ground is under water and mud with it, character by character (streets.ts).
   bool beside = (v_flags & ${Flag.beside}) != 0, bottom = role == ${Role.faint};
@@ -177,8 +181,8 @@ void main() {
     }
   }
   float night = darkness();
-  // Lamps come on with the dusk, and in the rain.
-  float lamps = max(smoothstep(0.3, 0.7, 1.0 - u_daylight), smoothstep(0.2, 0.5, v_rain));
+  // Lamps come on with the dusk, under a storm, and in rain and fog.
+  float lamps = max(max(smoothstep(0.3, 0.7, 1.0 - u_lampDay), u_haze), smoothstep(0.2, 0.5, v_rain));
   bool lit = (v_flags & ${Flag.off}) == 0;
   int glyph = int(drawn.r);
   vec3 color = v_paint, glow = vec3(0.0);
@@ -216,6 +220,8 @@ void main() {
   } else if (role == ${Role.cloth}) color = v_crown * (0.85 + 0.15 * sin(float(spot().x + spot().y) * 1.3));
   else if (role == ${Role.signal}) glow = color = ${asVec3(TURN_SIGNAL_COLOR)};
   else if (role == ${Role.brake}) glow = color = ${asVec3(BRAKE_COLOR.lamp)};
+  else if (role == ${Role.flash}) glow = color = ${asVec3(FLASH_COLOR.lamp)};
+  else if (role == ${Role.reverse}) glow = color = ${REVERSE};
   else if (role == ${Role.glow}) glow = color;
   else if (role == ${Role.eyes}) glow = color = v_accent;
   else if (role == ${Role.wall}) color = v_accent * 0.38;
@@ -237,16 +243,17 @@ void main() {
   }
   else if (role == ${Role.food}) color = served[(v_flags >> ${Flag.beacon}) & 15];
   else if (role == ${Role.clear}) {
-    // The road behind a brake lamp, red in the dark.
+    // The road behind a brake lamp, red in the dark, or white behind who backs up, and before
+    // headlights that blink.
     if (lamps < 0.4) glyph = ${letter(' ')};
-    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
+    color = glow = glyph == ${letter(' ')} ? vec3(0.0) : glyph == ${letter('+')} ? ${asVec3(FLASH_COLOR.road)} : glyph == ${letter('.')} ? ${REVERSE} * 0.6 : ${asVec3(BRAKE_COLOR.lamp)} * 0.7;
   }
   else if (role >= ${Role.beacon}) glow = color = beacon((v_flags >> (${Flag.beacon} + 2 * (role - ${Role.beacon}))) & 3);
   else if (role >= ${Role.head}) {
     // Lamps: white ahead, a small dim red behind, and amber on the side it turns to.
     bool front = role < ${Role.tail};
     int side = (role - ${Role.head}) & 1;
-    color = front ? vec3(1.0, 0.95, 0.74) : vec3(0.66, 0.1, 0.08);
+    color = front ? ${asVec3(HEAD_COLOR)} : vec3(0.66, 0.1, 0.08);
     if (lit) glow = color * lamps;
     color = front ? mix(v_paint, color, 0.55) : color * 0.7;
     if ((v_flags & (side == 0 ? ${Flag.left} : ${Flag.right})) != 0) glow = ${asVec3(TURN_SIGNAL_COLOR)};

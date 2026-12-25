@@ -233,24 +233,22 @@ export function frondsOf(sort: Sort, seed: number): Frond[] {
       const forks = [-1, 1].map((side) => grow(limb, side * (0.35 + 0.25 * dice()), 0.24 + 0.1 * dice()));
       return [limb, ...forks, ...forks.flatMap((fork) => [-1, 1].map((side) => grow(fork, side * (0.3 + 0.3 * dice()), 0.16 + 0.12 * dice())))];
     }); // prettier-ignore
-  // Bamboo: culms that stand together, fan out and arch over under the leaves at their ends.
-  const stands = 2 + (seed % 2);
-  return Array.from({ length: stands }, (_, k) => {
-    const x = -0.45 + (0.9 * k) / (stands - 1) + 0.2 * (dice() - 0.5);
-    const y = 0.75 - 0.5 * dice() * (k % 2);
-    return Array.from({ length: 5 }, (_, i): Frond => {
-      const side = (i - 2) / 2 + 0.2 * (dice() - 0.5);
-      const over = side * (0.5 + dice());
-      return {
-        x: x + 0.05 * side,
-        y,
-        way: -Math.PI / 2 + 0.45 * side,
-        long: 1.05 + 0.4 * dice() - 0.2 * Math.abs(side),
-        bend: (t) => over * t * t,
-        leaf: (t) => (t < 0.4 ? 0 : 0.16),
-      };
-    });
-  }).flat();
+  // Bamboo: culms close together at the foot, that lean out to all sides and arch over under the
+  // leaves of their upper halves. Seen from above it is a fountain, longer on one side.
+  const culms = 11 + (seed % 3);
+  return Array.from({ length: culms }, (_, i): Frond => {
+    const way = turn + ((i + 0.7 * (dice() - 0.5)) / culms) * TAU;
+    const [foot, over] = [0.1 + 0.12 * dice(), (dice() - 0.5) * 1.1];
+    const [across, far] = [Math.cos(way) * foot * 1.5, i % 3 === 1 ? 0.62 : 0.9];
+    return {
+      x: across,
+      y: Math.sin(way) * foot,
+      way,
+      long: (far + 0.18 * dice()) * (1 + 0.12 * Math.cos(way - turn)) - foot,
+      bend: (t) => over * t * t,
+      leaf: (t) => (t < 0.25 ? 0 : 0.15 * Math.sin(Math.PI * Math.min(1, 0.1 + 0.78 * t))),
+    };
+  });
 }
 
 /**
@@ -277,6 +275,12 @@ export const STAMPS: Record<string, readonly [string, string, string]> = {
   palm0: [" \\ | /\n'-\\|/-.\n---*---\n,-/|\\-'\n / | `", "`\\|/'\n--*--\n,/|\\.", '\\*/'],
   palm1: [' `\\ /,\n--.|/--\n --*-__\n,-/|\\`\n /  \\', " \\|/,\n'-*--\n /|`", "`*'"],
   palm2: [" \\\\ |/\n_ \\|/_.\n'--*--\n _/|\\\\\n'/ | `", "`.|/\n--*-'\n /'\\", "\\|/\n'*`"],
+  cane0: [
+    "  `\\|/'\n`-\\\\|//,\n--.%%.--\n '//|\\\\.\n  ,/|\\`",
+    "`\\|/'\n--%--\n,/|\\.",
+    '\\|/\n/%\\',
+  ],
+  cane1: [" `\\ | /\n'-\\\\|/,\n--'%%'-.\n,-/|\\\\'\n  / |`", "'\\|/,\n--%--\n`/|\\'", '\\|/\n-%-'],
 };
 /** Which stamp that is, of a size. */
 export const stampOf = (name: string, size = 0) => Object.keys(STAMPS).indexOf(name) * 3 + size;

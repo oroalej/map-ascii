@@ -122,15 +122,16 @@ export function groundsForRoutes(routes: readonly (StreetRoute | MassRoute | Flu
   return grounds;
 }
 /**
- * Traffic always closes a street event's mapped carriageway or a Mass's authored precinct; a
- * river event closes only its owner-marked crowd ground on land.
+ * Traffic keeps out of wherever a street event's crowd stands, off the carriageway too: beside it
+ * and in the mouths of side streets. A Mass closes its authored precinct, and a river event only
+ * its owner-marked crowd ground on land.
  */
 export function trafficRings(route: StreetRoute | MassRoute | FluvialRoute): Point[][] {
   return route.kind === 'mass'
     ? (route.site.closure_zone ?? [])
     : route.kind === 'fluvial'
       ? (route.crowd_ground?.closure_zone ?? [])
-      : routeRings(route);
+      : groundForRoute(route).regions;
 }
 function index(rings: Point[][]): RingIndex {
   const saved = ringIndexes.get(rings);

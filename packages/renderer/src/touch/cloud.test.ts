@@ -60,8 +60,8 @@ it('hangs over the far side of the round, with only drops where people are, at e
     const clouds = held(undefined, zoom);
     const { radiusM } = clouds.bursts(3000)[0]!;
     const marks = drawnAfter(clouds, 3000, zoom);
-    const drops = marks.filter(({ glyph }) => glyph === '\\');
-    const cloud = marks.filter(({ glyph }) => glyph !== '\\');
+    const drops = marks.filter(({ color }) => color === 0x8aa4c4);
+    const cloud = marks.filter(({ color }) => color !== 0x8aa4c4);
     const foot = Math.max(...cloud.map(({ down }) => down));
     expect(foot).toBeLessThan(-0.5 * (radiusM / tall));
     expect(foot - Math.min(...cloud.map(({ down }) => down))).toBeGreaterThanOrEqual(2);

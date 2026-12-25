@@ -9,7 +9,8 @@ import { optionalProgram } from '../optional-programs';
 import { blackoutFragment } from '../shaders/drawings/blackout';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { drawingUniforms, type Drawing, type DrawingFrame } from './frame';
-import { nightAt } from './roofs';
+import { nightAt } from './night';
+import { tiltUniforms } from './tilt';
 
 const link = (gl: GL, programs: Programs) =>
   optionalProgram(gl, programs, 'ascii-blackout', fullscreenVertex, blackoutFragment);
@@ -29,7 +30,11 @@ export const drawBlackout: Drawing = (gl, programs, targets, frame) => {
   gl.useProgram(info.program);
   setChangedUniforms(
     info,
-    { ...drawingUniforms(targets, frame), ...blackoutUniforms(targets, frame) },
+    {
+      ...drawingUniforms(targets, frame),
+      ...tiltUniforms(targets, frame),
+      ...blackoutUniforms(targets, frame),
+    },
     programs.fullUniforms,
   );
   gl.enable(gl.BLEND);

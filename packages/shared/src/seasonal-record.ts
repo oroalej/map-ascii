@@ -176,6 +176,11 @@ export type CarnivalComponent = {
   size_m: [number, number];
   angle_deg: number;
 };
+export const CARNIVAL_RIDES = ['swings', 'octopus', 'ship', 'coaster'] as const;
+/** A ride the app adds to a carnival's own components: it stands in the pack, and in no tile. */
+export type CarnivalRide = Omit<CarnivalComponent, 'style'> & {
+  style: (typeof CARNIVAL_RIDES)[number];
+};
 export type SeasonalCarnivalRecord = SeasonalInstallationRecord &
   Omit<CarnivalComponent, 'id'> & {
     kind: 'carnival';

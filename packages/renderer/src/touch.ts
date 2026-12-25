@@ -29,6 +29,9 @@ export { readGround } from './touch/ground';
 export { middleOf, RollingGust } from './touch/gust';
 export { Hand } from './touch/hand';
 export { Hold } from './touch/hold';
+export { Homecoming } from './touch/homecoming';
+export { LightsOut } from './touch/lights-out';
+export { ripple } from './touch/ripple';
 export { pressed, sparks, TrafficLights } from './touch/signal';
 export { Touches } from './touch/touches';
 

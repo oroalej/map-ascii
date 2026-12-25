@@ -29,8 +29,8 @@ export type RGBA = readonly [number, number, number, number];
  *   of wind, the pattern leans downwind and the foliage flutters to 8
  * - `crop`: rows by `y` (0–1) at rest; in a gust, the rows lean right (2) or left (3) and the
  *   furrows ripple flat (4)
- * - `foliage`: a tree's crown, sparse to dense by `crownLevel` (glyphs/select.ts): dense on top of
- *   each leaf mass, sparse at its rim; in a gust, a cell flutters one level sparser
+ * - `foliage`: a tree's crown, sparse to dense by `crownLevel` (glyphs/select.ts): dense on top,
+ *   sparse at its rim; in a gust, a cell flutters one level sparser
  */
 export type GlyphKind =
   | 'road'
@@ -167,7 +167,7 @@ export const sextantGlyphs: readonly string[] = Array.from({ length: 64 }, (_, m
   return String.fromCodePoint(0x1fb00 + mask - 1 - (mask > 21 ? 1 : 0) - (mask > 42 ? 1 : 0));
 });
 
-/** Rain (life/wind.ts `RAIN`): straight down, then blown right, then blown left. */
+/** Strokes of rain (life/drops.ts `strokeOf`): straight down, then blown right, then blown left. */
 export const rainGlyphs = ['|', '\\', '/'] as const;
 
 /** A signal and a streetlight, as far out as each is one cell (life/fixtures.ts). */
@@ -357,9 +357,9 @@ function makeTheme(background: number, c: Palette): Theme {
         color: c.trees,
         fill: 0.1,
       },
-      // A tree's crown around its trunk, stacked from leaf masses: sparse to dense by how near the
-      // top of its mass a cell is (glyphs/select.ts `crownLevel`). In the wind it sways (the cell
-      // shader) and its leaves flutter one level sparser.
+      // A tree's crown around its trunk: sparse to dense by how near its top a cell is
+      // (glyphs/select.ts `crownLevel`). In the wind it sways (the cell shader) and its leaves
+      // flutter one level sparser.
       tree_crown: {
         kind: 'foliage',
         glyphs: ['.', ':', '%', '&', '@'],
@@ -387,8 +387,8 @@ function makeTheme(background: number, c: Palette): Theme {
       marker_landmark: { kind: 'single', glyphs: ['◆'], color: c.landmark },
       marker_heritage: { kind: 'single', glyphs: ['◆'], color: c.landmark },
       monument: { kind: 'single', glyphs: ['▲'], color: c.monument },
-      // Variant 0 is an unknown kind; then palm, needleleaved, broadleaved (classes.ts TREE_KINDS).
-      tree: { kind: 'variant', glyphs: ['♣', 'Ψ', '↑', '♣'], color: c.tree },
+      // Variant 0 is an unknown kind; then palm, needleleaved, broadleaved, bamboo (classes.ts TREE_KINDS).
+      tree: { kind: 'variant', glyphs: ['♣', 'Ψ', '↑', '♣', 'Ψ'], color: c.tree },
       barrier: { kind: 'road', glyphs: barrierLine, color: c.barrier },
       entrance: { kind: 'single', glyphs: ['▪'], color: c.monument },
       // Variant 0 is unknown furniture; then bench, fountain, flagpole (classes.ts variantCode).

@@ -116,6 +116,12 @@ describe('what people at the street works say', () => {
     expect(later.agents[0]).not.toHaveProperty('emoji');
   });
 
+  it('is not that they are nearly done while the roller comes in and nobody works yet', () => {
+    const roller = thing(9, { kind: 'vehicle', vehicle: 'roller' });
+    const all = bubbles(cuesOf(), (clock) => frameOf(clock, [worker(1), roller]));
+    expect(whats(all)).not.toContain('nearly-done');
+  });
+
   it('is about a train before it is there, and then children only wave', () => {
     const comes = 12;
     const all = bubbles(cuesOf(), (clock) =>
@@ -270,6 +276,16 @@ describe('when they keep quiet', () => {
       bubbles(cuesOf(), neighbor({ stands }), 60).filter(({ what }) => news.includes(what));
     expect(says()[0]!.from).toBe(0);
     expect(says(0)).toEqual([]);
+  });
+
+  it('is thanks from one of the crew who takes a bag to the truck, not that they are late', () => {
+    const { agent, ...one } = sent(worker(1, undefined, { ahead: [0, 0] }), { bag: true });
+    const truck = thing(0, { kind: 'vehicle', vehicle: 'garbagetruck' });
+    const carries = (clock: number) =>
+      frameOf(clock, [], [{ ...one, agent: { ...agent } }], {}, [truck]);
+    const said = whats(bubbles(cuesOf(), carries));
+    expect(said).toContain('bag-taken');
+    for (const what of news) expect(said).not.toContain(what);
   });
 
   it('is outside of the view, and where nobody works', () => {

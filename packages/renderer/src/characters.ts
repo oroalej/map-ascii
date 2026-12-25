@@ -69,6 +69,7 @@ export const WORKS = {
   soil: 0xc8985c,
   gravel: 0xa3a9b3,
   patch: 0x5d6b8c,
+  pothole: 0x957a60,
   cone: 0xff7a1c,
   sack: 0x808594,
   skid: 0x4a4d54,
@@ -82,8 +83,15 @@ export const WORKS = {
   building: 0xb4bcc8,
   crane: 0xffc62e,
 } as const;
+/** The water in a pothole: as muddy as the street, with some of the sky in it. */
+export const MUDDY = 0x748b90;
 /** How far a crane's jib sticks out behind its mast, and over the site, how high up and how thick it is, m. */
 export const JIB = { back: 6, out: 20, up: 22, thick: 1.4 } as const;
+/** How many columns a building has along a side of so many m, but for the first, and how far apart. */
+export const columnsOf = (length: number) => {
+  const many = Math.round(length / 4.5);
+  return [many, (length - 0.8) / many] as const;
+};
 /**
  * From how many meters a character on whoever moves is drawn with less in it, smaller, as a mark of
  * a character or two, and as one: what the drawings by hand (drawings/stamps.ts `ARTS`) have in turn.

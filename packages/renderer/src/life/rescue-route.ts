@@ -194,14 +194,15 @@ export function placeOn(channel: Channel, far: number): Station & { heading: Poi
   const i = Math.min(channel.length - 2, Math.floor(at)),
     t = at - i;
   const [a, b] = [channel[i]!, channel[i + 1]!];
-  const [before, after] = [
-    channel[Math.max(0, i - 1)]!,
-    channel[Math.min(channel.length - 1, i + 2)]!,
-  ];
+  // It turns all along a bend: whoever keeps to one side would be thrown aside at every station.
+  const runs = (i: number) =>
+    heads(channel[Math.max(0, i - 1)]!, channel[Math.min(channel.length - 1, i + 1)]!);
+  const [from, to] = [runs(i), runs(i + 1)];
+  const by = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
   return {
     x: a.x + (b.x - a.x) * t,
     y: a.y + (b.y - a.y) * t,
     half: Math.min(a.half, b.half),
-    heading: heads(before, after),
+    heading: heads({ x: 0, y: 0 }, by),
   };
 }

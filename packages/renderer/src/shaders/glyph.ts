@@ -29,10 +29,11 @@ import {
 } from '../life/config';
 import { FOCUS_DIM } from '../focus';
 import { HELD_CLOCK_BASE, ORDINARY_CLOCK } from '../life/effect-clocks';
-import { LampState, lightByte, TORCH_LIGHT } from '../life/lights';
+import { DUSK } from '../life/lamp-day';
+import { lampTintGlsl, LampState, lightByte, TORCH_LIGHT } from '../life/lights';
 import { PALAY_COVER_PAINT, PALAY_PAINT } from '../life/config';
 import { FixturePart, SIGNAL_LIGHT } from '../life/fixtures';
-import { BRAKE_COLOR, BRAKE_GLOW } from '../life/lamps';
+import { BRAKE_COLOR, BRAKE_GLOW, FLASH_BEAM, FLASH_COLOR } from '../life/lamps';
 import {
   CROWN_LIGHT,
   CROP_STAGE,
@@ -50,7 +51,7 @@ import {
 } from '../glyphs/select';
 import { CellState } from '../picking';
 import { GROUND_TEXTURE } from '../glyphs/roofs';
-import { RAIN } from '../life/wind';
+import { RAIN_DIM } from '../life/drops';
 import { MIST, SKY, skyNoiseGlsl } from '../life/sky';
 import { cellHashGlsl } from './hash';
 import { waterEffectGlsl } from '../life/water';
@@ -107,12 +108,11 @@ float closedSky() {
 `;
 
 /**
- * The part of `lampGlsl` a streetlight needs, for the passes that care for no other lamp
- * (shaders/roads.ts): `lamps`, `switchedOn` and a faulty lamp's stutter. Needs `cellHashGlsl`,
- * u_daylight and u_time.
+ * The part of `lampGlsl` a streetlight needs: `lamps`, `switchedOn` and a faulty lamp's stutter.
+ * Needs `cellHashGlsl`, u_lampDay (life/lamp-day.ts) and u_time.
  */
 export const lampSwitchGlsl = /* glsl */ `float lamps() {
-  return smoothstep(0.25, 0.8, 1.0 - u_daylight);
+  return smoothstep(0.25, 0.8, 1.0 - u_lampDay);
 }
 
 // A faulty lamp: humming, then off and on.
@@ -138,9 +138,9 @@ float switchedOn(int g) {
   ) {
     return lamps();
   }
-  if (state == ${LampState.flood}) return smoothstep(0.2, 0.3, 1.0 - u_daylight);
-  float at = 0.3 + 0.3 * float(g >> 3) / 31.0;
-  return smoothstep(at, at + 0.04, 1.0 - u_daylight);
+  if (state == ${LampState.flood}) return smoothstep(0.2, 0.3, 1.0 - u_lampDay);
+  // A street that isn't on yet has no light here at all (power/wave.ts).
+  return smoothstep(${DUSK} - 0.04, ${DUSK}, 1.0 - u_lampDay);
 }
 `;
 
@@ -148,11 +148,12 @@ float switchedOn(int g) {
  * Lamps over the grid (life/lights.ts), shared by the select pass (grass ink under a pool) and
  * the glyph pass (colour): `lamps` fades streetlights in through dusk, `effectTime` reads a
  * candle's own clock, `lampOn` is a lamp's flicker, haunting or candle flare, and `switchedOn`
- * whether its kind is on yet. Needs `cellHashGlsl` and the uniforms they read (u_daylight,
+ * whether its kind is on yet. Needs `cellHashGlsl` and the uniforms they read (u_lampDay,
  * u_time, u_lifeTime, u_shimmer, u_effectClocks, u_hasEffectClocks and the haunts).
  */
 export const lampGlsl = /* glsl */ `
 ${lampSwitchGlsl}
+${lampTintGlsl}
 float effectTime(ivec2 cell) {
   if (!u_hasEffectClocks) return u_lifeTime;
   float token = texelFetch(u_effectClocks, cell, 0).r;
@@ -198,8 +199,8 @@ const vec3 = (color: readonly number[]) => `vec3(${color.map(float).join(', ')})
  * Lighting helpers: darkness starts after twilight, daylit warms dusk and cools moonlit nights,
  * toned brightens foliage only by day, and fillOf tints each class's background. Lamps fade in
  * through dusk; dead lamps stay off and each flickering lamp has a seeded stutter, while candle
- * light wavers gently. Reduced motion holds these steady. switchedOn staggers streetlights by
- * their seed and brings floodlights on early. lampLevels also traces rippled, fading streaks below
+ * light wavers gently. Reduced motion holds these steady. switchedOn brings floodlights on early;
+ * streetlights come on street by street (power/wave.ts). lampLevels also traces rippled, fading streaks below
  * bank lamps, excluding vehicle beams. Wet roads strengthen their pools; roofs and water take
  * a fainter wash than open ground.
  */
@@ -280,10 +281,12 @@ uniform sampler2D u_attr;
 uniform int u_crownClass;
 uniform vec3 u_crownSun;
 uniform float u_daylight;
+uniform float u_lampDay;
 uniform vec3 u_noonLift;
 uniform ivec3 u_vehicleOccluders; // trunks, crowns, and woods
 uniform vec3 u_awningPaints[8];
 uniform float u_rain;
+uniform float u_gloom;         // 0-1: how much of the light the rain takes (life/showers.ts)
 ${
   field
     ? `uniform float u_mist;
@@ -491,14 +494,15 @@ float groundMask(vec2 at) {
   return mix(top, bottom, f.y);
 }
 
-// How much direct sun reaches the ground: none at night, nor under cloud, nor in rain.
+// How much direct sun reaches the ground: none at night, nor under cloud, nor in rain but for one in
+// sunshine.
 float directSun() {
-  return u_daylight * clamp((sunThrough - 1.0) / ${float(SKY.shadow)} + 1.0, 0.0, 1.0) * (1.0 - u_rain);
+  return u_daylight * clamp((sunThrough - 1.0) / ${float(SKY.shadow)} + 1.0, 0.0, 1.0) * (1.0 - u_gloom);
 }
 
 // Rain dims the map; its drops are characters of their own (shaders/ascii.ts).
 vec3 rainOver(vec3 color) {
-  return mix(color, color * 0.75 + vec3(0.01, 0.02, 0.04), u_rain * ${float(RAIN.dim)} / 0.25);
+  return mix(color, color * 0.75 + vec3(0.01, 0.02, 0.04), u_gloom * ${float(RAIN_DIM)} / 0.25);
 }
 
 ${
@@ -905,8 +909,10 @@ void main() {
   bool arcs = lampG == ${lightByte(LampState.beam, ARC_LIGHT.seed)};
   bool everywhere = flood || shop || arcs || (lampG & 7) == ${LampState.candle} || lampG == ${lightByte(LampState.beam, BEACON_LIGHT.seed)};
   poolColor = flood ? LAMP_WHITE : shop ? SHOP_LIGHT : arcs ? vec3(${ARC_LIGHT.color.join(', ')})
+    : lampG == ${lightByte(LampState.beam, FLASH_BEAM.seed)} ? vec3(${FLASH_COLOR.road.map(float).join(', ')})
     : lampG == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')})
     : lampG == ${lightByte(LampState.beam, BEACON_LIGHT.seed)} ? vec3(${BEACON_LIGHT.color.join(', ')}) : LAMP;
+  if ((lampG & 7) == ${LampState.working}) poolColor = lampTint(LAMP, lampG >> 6);
   vec3 brakeColor = vec3(${BRAKE_COLOR.night.map(float).join(', ')});
   // Streetlights light the ground, fading across its edges.
   float pool = 0.0;
@@ -1000,23 +1006,19 @@ void main() {
     if (awning == 0) color = toned(color, tone, night);
     if (cls == ${classId('river_bed')}) color = bedded(color, inkAttr);
     if (cls == u_crownClass) {
-      // Each mass is its own rounded bank, dark at the rim it overlaps (glyphs/select.ts crownLight).
+      // Each crown is a rounded bank of leaves, dark at its rim (glyphs/select.ts crownLight).
       vec4 surface = edge ? inkAttr : attr;
       vec2 local = surface.gb * 2.0 - 1.0;
-      int layer = int(surface.a * 255.0 + 0.5);
+      int tint = int(surface.a * 255.0 + 0.5);
       vec3 normal = normalize(vec3(local * ${float(CROWN_LIGHT.tilt)},
         sqrt(max(${float(CROWN_LIGHT.minZ)}, 1.0 - dot(local, local)))));
       float light = clamp(
         ${float(CROWN_LIGHT.base)} + ${float(CROWN_LIGHT.gain)} * dot(normal, normalize(u_crownSun)),
         ${float(CROWN_LIGHT.min)}, ${float(CROWN_LIGHT.max)});
       light *= 1.0 - ${float(CROWN_LIGHT.rim)} * smoothstep(${float(CROWN_LIGHT.rimFrom)}, 1.0, length(local));
-      light *= ${CROWN_LIGHT.tiers
-        .slice(0, -1)
-        .map((value, tier) => `(layer & 3) == ${tier} ? ${float(value)} : `)
-        .join('')}${float(CROWN_LIGHT.tiers.at(-1)!)};
       light *= ${CROWN_LIGHT.tints
         .slice(0, -1)
-        .map((value, tint) => `(layer >> 2) == ${tint} ? ${float(value)} : `)
+        .map((value, tint) => `tint == ${tint} ? ${float(value)} : `)
         .join('')}${float(CROWN_LIGHT.tints.at(-1)!)};
       light = min(light, ${float(CROWN_LIGHT.max)});
       color *= light;
@@ -1029,7 +1031,7 @@ void main() {
     }
     color = lampLit(color, pool + refl);
     // A floodlit landmark glows itself, from early dusk (life/lights.ts floods).
-    float floodOn = smoothstep(0.2, 0.3, 1.0 - u_daylight) * u_lampShow;
+    float floodOn = smoothstep(0.2, 0.3, 1.0 - u_lampDay) * u_lampShow;
     if (floodOn > 0.0 && !cut && cls != u_crownClass && (int(attr.g * 255.0 + 0.5) & ${Flags.landmark}) != 0)
       color = mix(color, LAMP_WHITE, 0.3 * floodOn);
     if ((bits & ${CellBit.window}) != 0 && night > 0.0 && !cut) {

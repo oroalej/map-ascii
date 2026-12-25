@@ -24,12 +24,22 @@ it('shakes the tree once as its branch breaks off, and lets leaves fly on that s
   expect(flying.length).toBeGreaterThan(5);
   expect(flying.reduce((sum, { across }) => sum + across, 0) / flying.length).toBeGreaterThan(1);
   // It has done so; another one's tree has its own turn.
-  expect(breaking.touches([branch(0.4), branch(1)], scene)).toEqual([]);
+  expect(breaking.touches([branch(0.4)], scene)).toEqual([]);
   breaking.touches([branch(0.4)], scene);
   expect(breaking.touches([branch(0.4), branch(0.1, 8)], scene)).toHaveLength(2);
   // Once those are down, the first may lose another.
   breaking.touches([branch(1), branch(1, 8)], scene);
   expect(breaking.touches([branch(0.1)], scene)).toHaveLength(2);
+});
+
+it('has leaves fly up once as the branch hits the street', () => {
+  const breaking = new Breaking();
+  breaking.touches([branch(0.9)], scene);
+  const [burst, ...more] = breaking.touches([branch(1)], scene);
+  expect(more).toEqual([]);
+  expect(burst!.at).toEqual([8 * M, 0]);
+  expect(marksAt([burst!], 0.6).length).toBeGreaterThan(3);
+  expect(breaking.touches([branch(1)], scene)).toEqual([]);
 });
 
 it('leaves a tree alone whose branch is down already', () => {

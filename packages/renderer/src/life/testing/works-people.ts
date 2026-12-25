@@ -47,7 +47,7 @@ export const frameOf = (
 });
 
 const bagged = sent(person(20, { bag: true, ...{ ahead: [19 / 111_320, 0] } }), { bag: true });
-const loader = sent(worker(1, 'load'), { work: 'load' });
+const lifter = sent(worker(1, 'lift'), { work: 'lift' });
 const [mother, child] = [
   sent(person(0), { pose: 'wave' }, true),
   sent(person(3, {}, 'child'), { pose: 'wave' }, true),
@@ -66,8 +66,7 @@ const flagger = (clock: number) => [worker(0, Math.floor(clock / TURNS) % 2 ? 'g
 /** What there is to see at each moment. */
 export const WORKS_MOMENTS: Record<WorksMoment, (clock: number) => WorksFrame> = {
   'truck-here': (clock) => frameOf(clock, [], [again(bagged)], {}, [truck()]),
-  'bag-taken': (clock) =>
-    frameOf(clock, [thing(4, { prop: 'works', works: { kind: 'sack', length: 1, width: 1 } })], [again(loader)], {}, [truck()]), // prettier-ignore
+  'bag-taken': (clock) => frameOf(clock, [], [again(lifter)], {}, [truck()]),
   'flag-stop': (clock) => frameOf(clock, flagger(clock)),
   'flag-go': (clock) => frameOf(clock, flagger(clock)),
   'nearly-done': (clock) =>

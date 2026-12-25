@@ -101,6 +101,7 @@ export function worldOf(...lives: TileLife[]) {
       sent.push({ order, run });
       return run;
     },
+    bodyOf: () => undefined,
     cancel: (id) => sent.forEach(({ run }) => run.id === id && (run.over = 'done')),
     remove: (id) =>
       void sent.splice(

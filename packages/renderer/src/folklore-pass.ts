@@ -8,7 +8,7 @@ import type { FolklorePacket, FolkloreSprite } from './life/folklore';
 import { FOLKLORE_GLYPHS } from './life/folklore-glyphs';
 import { FOLKLORE, folkloreMinimumZoom } from './life/folklore-config';
 import { SpriteFrame } from './life/manananggal-frames';
-import { folkloreVertex, folkloreFragment } from './shaders/folklore';
+import { late } from './late-loader';
 import { focusPulse, normalizeFocus } from './focus';
 
 export type FolkloreQuad = {
@@ -143,7 +143,9 @@ export type FolkloreResources = {
   sheetRequested?: boolean;
 };
 function createFolklore(gl: GL, programs: Programs): FolkloreResources | undefined {
-  const program = effectProgram(gl, programs, 16, folkloreVertex, folkloreFragment);
+  const shaders = late();
+  if (!shaders) return undefined;
+  const program = effectProgram(gl, programs, 16, shaders.folkloreVertex, shaders.folkloreFragment);
   if (!program) return undefined;
   const vao = gl.createVertexArray(),
     buffer = gl.createBuffer();

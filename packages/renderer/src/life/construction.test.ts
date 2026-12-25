@@ -19,6 +19,8 @@ function siteAt(age: number, hour = 10, rain = 0) {
   const life = town();
   const { world, sent } = worldOf(life);
   const works = new Construction(config, world);
+  /** Where a truck of 8 m stands by its site, m along that and away from the street. */
+  const body: { at?: [number, number] } = {};
   const env: WorksEnv = { today: dayOf(age), minutes: hour * 60, rain };
   const step = (seconds: number, now: Partial<WorksEnv> = {}) => {
     Object.assign(env, now);
@@ -38,7 +40,16 @@ function siteAt(age: number, hour = 10, rain = 0) {
     const [dx, dy] = [(x - site.x) / life.perMeter, (y - site.y) / life.perMeter];
     return [dx * site.hx + dy * site.hy, dy * site.hx - dx * site.hy] as const;
   };
-  return { works, life, site, step, show, spot, sent, today: env.today! };
+  world.service.bodyOf = () => {
+    const [along, away] = body.at!,
+      { hx, hy } = site;
+    return {
+      x: site.x / life.perMeter + along * hx - away * hy,
+      y: site.y / life.perMeter + along * hy + away * hx,
+      ...{ hx, hy, length: 8, width: 2.5 },
+    };
+  };
+  return { works, life, site, step, show, spot, sent, body, today: env.today! };
 }
 const crewOf = (agents: VisibleAgent[]) => agents.filter(({ people }) => people);
 const thing = (agents: VisibleAgent[], kind: string) =>
@@ -144,21 +155,21 @@ describe('a construction site', () => {
     const { life, step, show } = siteAt(62);
     const wading = { depth: () => 0.4 };
     Object.assign(life, { wading });
-    step(40);
+    step(60);
     expect(crewOf(show())).toEqual([]);
     wading.depth = () => 0.12;
-    step(40);
+    step(60);
     expect(crewOf(show())).not.toEqual([]);
   });
 
   it('has nobody there at night, in heavy rain, or once it is done', () => {
     const { step, show } = siteAt(62);
     expect(crewOf(show())).not.toEqual([]);
-    step(40, { rain: 0.8 });
+    step(60, { rain: 0.8 });
     expect(crewOf(show())).toEqual([]);
-    step(40, { rain: 0 });
+    step(60, { rain: 0 });
     expect(crewOf(show())).not.toEqual([]);
-    step(40, { minutes: 18 * 60 });
+    step(60, { minutes: 18 * 60 });
     expect(crewOf(show())).toEqual([]);
     // Whoever comes by at night never saw them leave.
     expect(crewOf(siteAt(62, 22).show())).toEqual([]);
@@ -190,6 +201,45 @@ describe('a construction site', () => {
     expect(turned(before, way())).toBeLessThan(0.01);
   });
 
+  it('brings each load of the crane to the building before it fetches the next', () => {
+    const { step, show, spot } = siteAt(62);
+    const crane = () => {
+      const agent = thing(show(), 'crane')!;
+      const { lng, lat, ahead, works } = agent;
+      const [x, y] = spot(agent),
+        [toX, toY] = spot({ ...agent, lng: ahead![0], lat: ahead![1] });
+      const out = works!.amount! * JIB.out;
+      return { ...works!, still: `${lng}/${lat}/${ahead!.join('/')}`, hook: [x + (toX - x) * out, y + (toY - y) * out] as const }; // prettier-ignore
+    };
+    const { length, width } = thing(show(), 'building')!.works!,
+      [, middle] = spot(thing(show(), 'building')!);
+    const loads: string[] = [];
+    let raised = 0;
+    let last = crane();
+    for (let i = 0; i < 4000; i++) {
+      step(0.1);
+      const now = crane();
+      if (now.load !== last.load) {
+        // On the ground, or on the floor: the hook is let down there.
+        expect(now.high).toBeLessThan(0.3 * JIB.up);
+        const [x, y] = now.hook;
+        const over = Math.abs(x) < length / 2 && Math.abs(y - middle) < width / 2;
+        expect(over, now.load).toBe(!now.load);
+        loads.push(now.load ?? '');
+      }
+      // It is never let down for nothing, not even the first time.
+      const low = 0.3 * JIB.up;
+      if (last.high! < low && now.high! >= low) expect(loads.length).toBe(++raised);
+      // Up in the air while it swings.
+      if (now.still !== last.still && Math.abs(now.amount! - last.amount!) > 0.003)
+        expect(now.high).toBeGreaterThan(0.95 * JIB.up);
+      last = now;
+    }
+    expect(loads.length).toBeGreaterThan(6);
+    expect(new Set(loads.filter((_, i) => i & 1)).size * new Set(loads.filter((_, i) => !(i & 1))).size).toBe(Math.max(1, new Set(loads.filter(Boolean)).size)); // prettier-ignore
+    expect(new Set(loads.filter(Boolean)).size).toBeGreaterThan(1);
+  });
+
   it('has a truck come to its gate now and then, while someone watches', () => {
     const { step, show, sent, works } = siteAt(62);
     const { again } = BUILDING.truck;
@@ -199,6 +249,7 @@ describe('a construction site', () => {
     step(1);
     const [{ order, run }] = sent as [(typeof sent)[number]];
     expect(order.craft).toBe('truck');
+    expect(run.loading).toBe(true);
     const stop = order.next({ ...run } as Parameters<typeof order.next>[0]);
     if (typeof stop === 'string') throw new Error(stop);
     const { spot } = siteAt(62);
@@ -283,6 +334,212 @@ describe('a construction site', () => {
     }
     // All the same they come by every place, those beside the building among them.
     for (const all of been) expect(all.has('-12')).toBe(true);
+    // Until a wall of two floors shows on that side.
+    const tall = siteAt(84);
+    expect(thing(tall.show(), 'building')!.works!.high).toBeGreaterThan(4);
+    for (let i = 0; i < 300; i++) {
+      tall.step(1);
+      for (const agent of crewOf(tall.show())) expect(tall.spot(agent)[0]).toBeGreaterThan(-11);
+    }
+  });
+
+  it('has everyone turn, set off and stop as people do, and out of the way of all else', () => {
+    for (const age of [10, 21, 41, 62, 139]) {
+      const { step, show, spot } = siteAt(age);
+      const things = show().filter(({ works }) => ['sand', 'gravel', 'blocks', 'bars', 'hut', 'mixer'].includes(works?.kind ?? '')); // prettier-ignore
+      const at = (agent: VisibleAgent) => {
+        const [x, y] = spot(agent),
+          [toX, toY] = spot({ ...agent, lng: agent.ahead![0], lat: agent.ahead![1] });
+        return { x, y, way: Math.atan2(toY - y, toX - x), pace: NaN };
+      };
+      const last = new Map<number, ReturnType<typeof at>>();
+      const building = thing(show(), 'building')!,
+        [, middle] = spot(building);
+      const looksOn = (agent: VisibleAgent) =>
+        agent.work === 'lean' && spot(agent)[1] > middle - building.works!.width / 2 && Math.abs(spot(agent)[0]) < building.works!.length / 2; // prettier-ignore
+      let close = 0;
+      for (let i = 0; i < 600; i++) {
+        step(0.1);
+        const crew = crewOf(show());
+        // Of those on the building one at most looks on while the others work.
+        expect(crew.filter(looksOn).length, `${age}`).toBeLessThan(2);
+        for (const agent of crew) {
+          const now = at(agent),
+            before = last.get(agent.drawSeed!);
+          if (before) {
+            now.pace = Math.hypot(now.x - before.x, now.y - before.y) / 0.1;
+            const turn = Math.abs(Math.atan2(Math.sin(now.way - before.way), Math.cos(now.way - before.way))); // prettier-ignore
+            expect(turn, `${age}`).toBeLessThan(BUILDING.turns * 0.1 + 0.01);
+            if (before.pace >= 0) expect(Math.abs(now.pace - before.pace)).toBeLessThan(BUILDING.gains * 0.1 + 0.15); // prettier-ignore
+            expect(now.pace).toBeLessThan(BUILDING.walk[1] + 0.01);
+            if (now.pace > 0.3) expect(agent.work).toBeUndefined();
+          }
+          last.set(agent.drawSeed!, now);
+          for (const heap of things) {
+            const [x, y] = spot(heap),
+              { kind, length, width } = heap.works!;
+            const inIt = Math.abs(now.x - x) < length / 2 - 0.1 && Math.abs(now.y - y) < width / 2 - 0.1; // prettier-ignore
+            expect(inIt, `${kind} on day ${age}`).toBe(false);
+          }
+        }
+        const places = crew.map((agent) => last.get(agent.drawSeed!)!);
+        if (places.some((a, j) => places.some((b, k) => k > j && Math.hypot(a.x - b.x, a.y - b.y) < 0.6))) close++; // prettier-ignore
+      }
+      expect(close / 600, `${age}`).toBeLessThan(0.04);
+    }
+  });
+
+  it('comes in the morning and goes in the evening by the hut, the front and the stairs', () => {
+    const { step, show, spot } = siteAt(62, 6.9);
+    const building = thing(show(), 'building')!;
+    const { length, width } = building.works!,
+      [, middle] = spot(building);
+    const [hut, front] = [spot(thing(show(), 'hut')!), middle - width / 2];
+    /** Where somebody comes out or goes in. */
+    const doors = () => {
+      const found: string[] = [];
+      const there = () => new Map(crewOf(show()).map((agent) => [agent.drawSeed!, spot(agent)]));
+      let last = there();
+      for (let i = 0; i < 700; i++) {
+        step(0.1);
+        const now = there();
+        for (const [one, other] of [
+          [now, last],
+          [last, now],
+        ] as const)
+          for (const [id, [x, y]] of one)
+            if (!other.has(id))
+              found.push(
+                Math.hypot(x - hut[0], y - hut[1]) < 3.2
+                  ? 'hut'
+                  : Math.abs(y - front) < 0.8 && Math.abs(x) < length / 2
+                    ? 'front'
+                    : y > middle && Math.abs(x) < length / 2
+                      ? 'stairs'
+                      : `${x}/${y}`,
+              );
+        last = now;
+      }
+      return new Set(found);
+    };
+    expect(crewOf(show())).toEqual([]);
+    step(0.1, { minutes: 7 * 60 + 1 });
+    expect(doors()).toEqual(new Set(['hut', 'front', 'stairs']));
+    const many = crewOf(show()).length;
+    expect(many).toBeGreaterThanOrEqual(4);
+    step(0.1, { minutes: 17 * 60 + 1 });
+    // Nobody drops what they do at once.
+    expect(crewOf(show()).length).toBe(many);
+    expect(doors()).toEqual(new Set(['hut', 'front', 'stairs']));
+    expect(crewOf(show())).toEqual([]);
+  });
+
+  it('has nobody come out from under the floors right on top of another', () => {
+    for (const age of [41, 62, 84]) {
+      const { step, show, spot } = siteAt(age, 6.9);
+      step(0.1, { minutes: 7 * 60 + 1 });
+      let last = new Set<number>();
+      for (let i = 0; i < 700; i++) {
+        step(0.1);
+        const now = crewOf(show()).map((agent) => ({ id: agent.drawSeed!, at: spot(agent) }));
+        for (const { id, at } of now)
+          if (last.size && !last.has(id))
+            for (const other of now)
+              if (other.id !== id && last.has(other.id))
+                expect(Math.hypot(other.at[0] - at[0], other.at[1] - at[1])).toBeGreaterThan(0.6);
+        last = new Set(now.map(({ id }) => id));
+      }
+    }
+  });
+
+  it('goes home from where they are on their way when the day ends', () => {
+    const { step, show, spot } = siteAt(62, 16.9);
+    const [, front] = spot(thing(show(), 'building')!);
+    const { width } = thing(show(), 'building')!.works!;
+    const inYard = () => crewOf(show()).filter((agent) => spot(agent)[1] < front - width / 2 - 0.5);
+    let tried = 0;
+    for (let i = 0; i < 12; i++) {
+      step(7, { minutes: 16 * 60 });
+      let before = inYard();
+      step(0.3);
+      // On their way, and not with a sack that somebody waits for.
+      const moves = inYard().filter((agent) => {
+        const was = before.find(({ drawSeed }) => drawSeed === agent.drawSeed);
+        return was && !agent.work && !agent.bag && Math.hypot(...([0, 1] as const).map((n) => spot(was)[n] - spot(agent)[n])) > 0.2; // prettier-ignore
+      });
+      step(0.1, { minutes: 17 * 60 + 1 });
+      for (let j = 0; j < 60; j++) {
+        step(0.5);
+        before = crewOf(show());
+        for (const { drawSeed } of moves)
+          expect(before.find((agent) => agent.drawSeed === drawSeed)?.work).toBeUndefined();
+      }
+      tried += moves.length;
+      step(60);
+    }
+    expect(tried).toBeGreaterThan(3);
+  });
+
+  it('has the steel for its roof brought up and nothing else, and those round it at work', () => {
+    const { site } = siteAt(1);
+    const roof = Array.from({ length: SITES.days }, (_, age) => age).filter((age) =>
+      ['rafters', 'sheets'].includes(buildingAt((age + 0.4) / SITES.days, site.storeys).stage),
+    );
+    for (const age of [roof[1]!, roof.at(-2)!]) {
+      const { step, show, spot } = siteAt(age);
+      const loads = new Set<string>();
+      const building = thing(show(), 'building')!,
+        yard = spot(building)[1] - building.works!.width / 2 - 0.5;
+      let [there, works] = [0, 0];
+      for (let i = 0; i < 1500; i++) {
+        step(0.2);
+        const agents = show();
+        loads.add(thing(agents, 'crane')!.works!.load ?? '');
+        for (const agent of crewOf(agents).filter((agent) => spot(agent)[1] < yard)) {
+          there++;
+          if (agent.work && agent.work !== 'lean') works++;
+        }
+      }
+      expect(loads).toEqual(new Set(['', 'bars']));
+      expect(works / there).toBeGreaterThan(0.2);
+    }
+  });
+
+  it('has the truck unloaded, sack by sack, and goes on without it', () => {
+    const { step, show, spot, sent, body } = siteAt(62);
+    show();
+    step(BUILDING.truck.again[1]);
+    const [{ run, order }] = sent as [(typeof sent)[number]];
+    const stop = order.next({ ...run } as Parameters<typeof order.next>[0]);
+    if (typeof stop === 'string') throw new Error(stop);
+    const [along, away] = spot({ lng: stop.at[0], lat: stop.at[1] } as VisibleAgent);
+    body.at = [along, away - 1.6];
+    Object.assign(run, { life: siteAt(62).life, standing: 0 });
+    /** How many carry a sack, and are out in the street, at most. */
+    const most = (seconds: number) => {
+      let [bags, out] = [0, 0];
+      for (let i = 0; i < seconds * 5; i++) {
+        step(0.2);
+        const crew = crewOf(show());
+        bags = Math.max(bags, crew.filter(({ bag }) => bag).length);
+        out = Math.max(out, crew.filter((one) => spot(one)[1] < -SITES.lot[1] / 2).length);
+        for (const one of crew) {
+          const [x, y] = spot(one);
+          // On the sidewalk, not in the lane, and through the gate.
+          expect(y).toBeGreaterThan(-SITES.lot[1] / 2 - SITES.curb - 0.1);
+          if (Math.abs(y + SITES.lot[1] / 2) < 0.4) expect(Math.abs(x - 9)).toBeLessThan(2.6);
+        }
+      }
+      return [bags, out];
+    };
+    const [bags, out] = most(80);
+    expect(bags).toBeGreaterThan(0);
+    expect(out).toBeGreaterThan(0);
+    expect(out).toBeLessThanOrEqual(BUILDING.truck.hands);
+    delete run.standing;
+    run.over = 'done';
+    most(30);
+    expect(most(30)[1]).toBe(0);
   });
 
   it('tells which ways come near its fence', () => {
@@ -307,13 +564,19 @@ describe('on the way to another month', () => {
     const { step, show, today } = siteAt(62);
     const building = () => thing(show(), 'building')!.works!;
     const way = () => thing(show(), 'crane')!.ahead!;
+    const jobs = () => crewOf(show()).filter(({ work }) => work).map(({ work, drawSeed }) => `${work} ${drawSeed}`); // prettier-ignore
     const [before, swung] = [building(), way()];
+    let looks = jobs();
     let high = before.high!;
     for (let ahead = 1; ahead <= 60; ahead++) {
       step(0.01, { today: today + ahead, since: today, flying: true });
       expect(building().high).toBeGreaterThanOrEqual(high);
       ({ high } = building() as { high: number });
       expect(crewOf(show()).length).toBeGreaterThan(3);
+      // They go on with what they do, and don't all start for somewhere else with each new floor.
+      const now = jobs();
+      expect(looks.filter((look) => !now.includes(look)).length).toBeLessThan(2);
+      looks = now;
     }
     expect(building()).toMatchObject(buildingAt((122 + 0.3) / SITES.days, siteAt(62).site.storeys));
     expect(high).toBeGreaterThan(before.high! + BUILDING.high.storey);

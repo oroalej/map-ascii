@@ -20,7 +20,7 @@ const street: WideStreets = {
 };
 const [lng, lat] = tileToLngLat(tile, { x: 200 / scale, y: 300 / scale });
 const scene = (time: number, over: Partial<SightScene> = {}): SightScene => ({
-  ...{ now: 1000 * time, time, dt: 0.2, night: 0, lively: true, storm: true, level: 1 },
+  ...{ now: 1000 * time, time, dt: 0.2, night: 0, lively: true, storm: true, rain: 1, level: 1 },
   camera: { lng, lat, zoom: 19.5 },
   bounds: [lng - 0.0008, lat - 0.0004, lng + 0.0008, lat + 0.0004],
   depth: () => 0.4,
@@ -100,6 +100,37 @@ describe('rafts of debris', () => {
     expect(longest({ depth: calm })).toBeGreaterThan(8);
     expect(longest({})).toBeLessThanOrEqual(Math.ceil(RAFTS.grows));
   });
+  it.each([
+    ['car', undefined, 1.3],
+    ['rescueboat', { seats: [], rains: true, waves: false }, 1.8],
+  ] as const)('are pushed aside by a %s, and not run over', (vehicle, rescue, apart) => {
+    const rafts = new Rafts();
+    const still = { depth: calm, wind: { from: 270, dir: [1, 0] as const, strength: 0 } };
+    const id = run(rafts, 0, 1, still)[0]!.id;
+    const m = 1 / scale;
+    let nearest = Infinity;
+    // From the west at 3 m/s, along the line it lies on.
+    const lies = placeOf(run(rafts, 1, 0.2, still).find((raft) => raft.id === id)!);
+    for (let i = 0; i < 50; i++) {
+      const car = { x: lies.x - 15 + 0.6 * i, y: 300 + lies.y };
+      const lngLat = (x: number) => tileToLngLat(tile, { x: x * m, y: car.y * m });
+      const [at, ahead] = [lngLat(car.x), lngLat(car.x + 1)];
+      const driver = {
+        kind: 'vehicle',
+        vehicle: 'car',
+        lng: at[0],
+        lat: at[1],
+        ahead,
+        flap: 0,
+      } as const;
+      const raft = rafts
+        .step(scene(1.4 + i / 5, { ...still, agents: [driver] }))
+        .find((one) => one.id === id)!;
+      const place = placeOf(raft);
+      nearest = Math.min(nearest, Math.hypot(place.x - car.x, place.y + 300 - car.y));
+    }
+    expect(nearest).toBeGreaterThan(apart);
+  });
   it('come apart where the water has gone, and are not there after a pause elsewhere', () => {
     const rafts = new Rafts();
     expect(run(rafts, 0, 3).length).toBeGreaterThan(0);
@@ -113,9 +144,15 @@ describe('rafts of debris', () => {
     for (const art of turns) {
       const roles = art.map(([, role]) => role).join('');
       expect(roles.match(/c/g)).toHaveLength(1);
-      expect(roles.match(/[lpda]/g)!.length).toBeGreaterThan(7);
+      expect(roles.match(/[lpdac]/g)!.length).toBeGreaterThan(7);
       for (const [glyphs] of art) expect(glyphs).toMatch(/^[ -~]*$/);
     }
     expect(turns[RAFTS.steps / 4]).not.toEqual(turns[0]);
+    // A few of its characters at a time, never the most of it at once.
+    const text = turns.map((art) => art.map(([glyphs]) => glyphs).join(''));
+    const changed = text.map(
+      (now, i) => [...now].filter((glyph, at) => glyph !== text.at(i - 1)![at]).length,
+    );
+    expect(changed.reduce((sum, n) => sum + n) / RAFTS.steps).toBeLessThan(3);
   });
 });

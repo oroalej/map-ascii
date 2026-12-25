@@ -6,6 +6,7 @@
  */
 import { cutGlsl } from '../../power/mark';
 import { asVec3, drawingGlsl } from '../drawings';
+import { leaningGlsl, tiltGlsl } from '../tilt';
 
 /** What is left of a color; and from how little light of its own on a place has some more, up to all. */
 export const BLACKOUT = { color: [0.4, 0.44, 0.58], lit: [0.04, 0.4] } as const;
@@ -23,6 +24,11 @@ vec3 leftAt(vec2 at) {
 }
 `;
 
-export const blackoutFragment = /* glsl */ `${drawingGlsl}${leftGlsl}
-void main() { o_pick = vec4(leftAt(middle()), 1.0); }
+export const blackoutFragment = /* glsl */ `${drawingGlsl}${leftGlsl}${tiltGlsl}${leaningGlsl}
+void main() {
+  vec2 at = middle();
+  // A building that leans is as dark as where it stands.
+  if (u_tilt.z > 0.0) at -= vec2(seenIn(ivec2(gl_FragCoord.xy)).by) * u_box;
+  o_pick = vec4(leftAt(at), 1.0);
+}
 `;

@@ -17,7 +17,9 @@ import type { GroundFrame } from '../touch/ground';
 import type { LiveTouch } from '../touch/touches';
 import { type Shed, stepShed } from './carpet';
 
-export type WideStreets = StreetTile & { life: Pick<LifeGeometry, 'widths'> };
+export type WideStreets = StreetTile & {
+  life: Pick<LifeGeometry, 'widths' | 'areas' | 'packedAreas'>;
+};
 /** What the map is like in this frame, for whatever a storm shows there. */
 export type SightScene = {
   /** `performance.now()`, ms; Life's clock, s; and how long the last frame was ago, s. */
@@ -31,6 +33,8 @@ export type SightScene = {
   /** Life goes on, in today's city; and a storm blows. */
   lively: boolean;
   storm: boolean;
+  /** How hard it rains, 0-1. */
+  rain: number;
   /** How high the water stands in the low streets, 0-1, and how deep at a place, m, 0 where it is dry. */
   level: number;
   depth: (lng: number, lat: number) => number;

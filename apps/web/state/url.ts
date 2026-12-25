@@ -1,4 +1,6 @@
+import type { TiltChoice } from '@atlas/renderer';
 import { CAMERA_RANGES, YEAR_RANGE, type CameraState } from '@atlas/shared';
+import { TILT_CHOICES } from './tilt';
 
 /**
  * The view in the query string (ARCHITECTURE.md §6 "URL sync"). The city is the path, so
@@ -11,6 +13,8 @@ export type ViewParams = {
   year?: number;
   /** The month (1–12) whose trees, grass, rivers and fields show; without one, today's. */
   month?: number;
+  /** How far buildings lean; 0 turns off the tilt this browser remembers. */
+  tilt?: TiltChoice;
   /** Selected feature id. */
   sel?: string;
   tour?: string;
@@ -48,6 +52,8 @@ export function parseViewParams(search: string): ViewParams {
   if (year !== undefined) params.year = year;
   const month = number([1, 12], true)(q.get('month'));
   if (month !== undefined) params.month = month;
+  const tilt = TILT_CHOICES.find((choice) => String(choice) === q.get('tilt'));
+  if (tilt !== undefined) params.tilt = tilt;
   const sel = text(q.get('sel'));
   if (sel) params.sel = sel;
   const tour = text(q.get('tour'));
@@ -69,14 +75,15 @@ export type SerializableView = {
   /** The year the view shows when the URL has none; left out of the URL when equal. */
   defaultYear: number;
   month?: number | undefined;
+  tilt?: TiltChoice | undefined;
   sel?: string | null;
   tour?: { id: string; step: number } | null;
 };
 
 /**
  * Write the view as a query string (without the `?`). Position and zoom are always there;
- * the year only when it differs from the default, and the month only when one is picked, which
- * keeps everyday links short and still reproduces the exact view.
+ * the year only when it differs from the default, the month only when one is picked, and the tilt
+ * only when it is on, which keeps everyday links short.
  */
 export function serializeViewParams(view: SerializableView): string {
   const { camera } = view;
@@ -86,6 +93,7 @@ export function serializeViewParams(view: SerializableView): string {
   q.set('z', String(round(camera.zoom, 2)));
   if (view.year !== view.defaultYear) q.set('year', String(view.year));
   if (view.month) q.set('month', String(view.month));
+  if (view.tilt) q.set('tilt', String(view.tilt));
   if (view.sel) q.set('sel', view.sel);
   if (view.tour) {
     q.set('tour', view.tour.id);

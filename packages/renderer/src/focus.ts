@@ -23,6 +23,7 @@ const groups = [
   'kites',
   'chickens',
   'works',
+  'potholes',
   'branches',
   'construction',
 ] as const;
@@ -37,6 +38,7 @@ export function lifeFocusOf(agent: VisibleAgent): LifeFocus {
   // Whoever digs up a street is only drawn there; those who come with a truck are in the traffic.
   const digs = agent.people?.[0]?.kind === 'crew' && agent.inspectionId === undefined;
   if (agent.vehicle === 'roller' || digs) return 'works';
+  if (agent.works?.kind === 'pothole') return 'potholes';
   // A bag of garbage goes with the truck that comes for it.
   if (agent.works) return agent.works.kind === 'sack' ? 'traffic' : 'works';
   if (agent.vehicle === 'cart' || agent.peddler) return 'vendors';

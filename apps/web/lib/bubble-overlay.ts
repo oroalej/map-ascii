@@ -6,6 +6,7 @@ export type BubbleLayout = {
   kind: 'speech' | 'emoji';
   pair?: string;
   point: readonly [number, number];
+  under?: number | undefined;
   size: { width: number; height: number };
   /** It may lie over a map label where nothing else is free (`EmojiCue.event`). */
   event?: boolean;
@@ -39,7 +40,7 @@ export function layoutBubbles(
     for (const cue of group) {
       const point: [number, number] = [cue.point[0] + origin.left, cue.point[1] + origin.top];
       const size = { ...cue.size, height: cue.size.height + (emoji ? THOUGHT_DOT_EXTENT : 0) };
-      const envelope = speechPlacementEnvelope(point, size, viewport);
+      const envelope = speechPlacementEnvelope(point, size, viewport, cue.under);
       const nearby = emoji
         ? mapLabels.filter(
             (label) =>
@@ -49,11 +50,11 @@ export function layoutBubbles(
               label.top + label.height > envelope.top,
           )
         : [];
+      const place = (taken: readonly SpeechRect[]) =>
+        placeSpeech(point, size, viewport, taken, cue.under);
       const footprint =
-        (nearby.length
-          ? placeSpeech(point, size, viewport, [...occupied, ...nearby])
-          : undefined) ??
-        (!nearby.length || cue.event ? placeSpeech(point, size, viewport, occupied) : undefined);
+        (nearby.length ? place([...occupied, ...nearby]) : undefined) ??
+        (!nearby.length || cue.event ? place(occupied) : undefined);
       if (!footprint) break;
       occupied.push(footprint);
       placed.push([

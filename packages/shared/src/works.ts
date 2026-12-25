@@ -11,6 +11,17 @@ export type RepairsConfig = {
   hours: WorkHours;
   /** How much of the city has one on a day: the chance of each square of about 600 m. */
   share: number;
+  potholes?: PotholesConfig;
+  source: Source[];
+};
+
+/**
+ * Potholes: the rain opens them in the streets that a repair crew comes to, some days or months
+ * before it does, and they are there until it has patched them.
+ */
+export type PotholesConfig = {
+  /** How many of them open in each month, January first, 0-1 of as many as there can be. */
+  months: number[];
   source: Source[];
 };
 
@@ -31,8 +42,11 @@ export type StreetWorksConfig = {
   repairs?: RepairsConfig;
   construction?: ConstructionConfig;
 };
+type Runtime<T> = Omit<T, 'source'>;
 export type RuntimeStreetWorks = {
-  [K in keyof StreetWorksConfig]: Omit<NonNullable<StreetWorksConfig[K]>, 'source'>;
+  collection?: Runtime<CollectionConfig>;
+  repairs?: Omit<Runtime<RepairsConfig>, 'potholes'> & { potholes?: Runtime<PotholesConfig> };
+  construction?: Runtime<ConstructionConfig>;
 };
 
 /** Two cars bump on a street now and then, and are cleared away; nobody is ever hurt. */
@@ -51,7 +65,13 @@ export function runtimeStreetWorks({
 }: StreetWorksConfig): RuntimeStreetWorks {
   return {
     ...(collection && { collection: { hours: collection.hours } }),
-    ...(repairs && { repairs: { hours: repairs.hours, share: repairs.share } }),
+    ...(repairs && {
+      repairs: {
+        hours: repairs.hours,
+        share: repairs.share,
+        ...(repairs.potholes && { potholes: { months: repairs.potholes.months } }),
+      },
+    }),
     ...(construction && {
       construction: {
         hours: construction.hours,

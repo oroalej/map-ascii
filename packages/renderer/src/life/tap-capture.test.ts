@@ -179,3 +179,33 @@ it('drops labels, stale geometry and rejected reads', () => {
   f.finish();
   expect(f.done).not.toHaveBeenCalled();
 });
+
+it('taps nobody behind a building that leans over them, but a bird over it', () => {
+  const f = fixture();
+  f.frame.hidden = () => true;
+  f.frame.crowdMask = new Uint32Array(8).fill(0xffffffff);
+  f.start();
+  expect(f.reads.request).not.toHaveBeenCalled();
+  expect(f.done).toHaveBeenCalledWith(
+    expect.not.objectContaining({ agent: expect.anything() as unknown }),
+  );
+  expect(f.done.mock.calls[0]![0].crowd).toBeUndefined();
+  f.frame.life.set([0, classId('life_bird'), CellBit.bird]);
+  f.frame.agents = [{ kind: 'bird', lng: 0, lat: 0, flap: 0 }];
+  f.start();
+  f.finish('building', 10);
+  expect(f.done).toHaveBeenLastCalledWith(expect.objectContaining({ agent: 0 }));
+});
+it('looks for the ground without the crowns while trees lean off where they stand', () => {
+  const f = fixture();
+  const [crowned, bare] = [{ fbo: 'crowned' }, { fbo: 'bare' }];
+  Object.assign(f.frame.targets, { sub: crowned, subBase: bare });
+  const read = () => {
+    f.reads.request.mockClear();
+    f.start();
+    return f.reads.request.mock.calls.slice(1).map(([fbo]) => fbo as unknown);
+  };
+  expect(read()).toEqual(['crowned', 'crowned']);
+  f.frame.hidden = () => false;
+  expect(read()).toEqual(['bare', 'bare']);
+});

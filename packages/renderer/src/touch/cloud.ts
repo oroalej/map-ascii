@@ -5,8 +5,9 @@
  */
 import { ramp } from '../characters';
 import { MOST_BURSTS, type Cloudburst } from '../life/cloudburst';
-import { rainDrop, rainGlyphIndex, type WindNow } from '../life/wind';
-import { rainGlyphs } from '../theme';
+import { dropOn, dropsOf } from '../life/drops';
+import { RAINS } from '../life/showers';
+import type { WindNow } from '../life/wind';
 import { characterMeters, easeOut } from './ink';
 import type { LiveTouch, Pen } from './touches';
 
@@ -28,8 +29,6 @@ const LITTLE_CLOUD = {
   dries: 45,
   /** How far a wind of strength 1 carries it in one, m. */
   drift: 1.2,
-  /** How thick its drops are beside the city's rain: there is little room for them. */
-  drops: 1.5,
 } as const;
 
 const [EDGE, BODY, FOOT, DROP] = [0xdfe6ee, 0x9aa6b4, 0x5f6b7a, 0x8aa4c4];
@@ -112,16 +111,13 @@ function draw({ mark, wide, tall }: Pen, cloud: Cloud, age: number, ends: number
     }
   });
 
-  const slant = cloud.wind.dir[0];
-  const drop = rainGlyphs[rainGlyphIndex(cloud.wind.dir)]!;
-  const rain = LITTLE_CLOUD.drops * rainAt(age, ends);
+  const drops = dropsOf('downpour', RAINS.downpour.rain[0] * rainAt(age, ends), cloud.wind);
   for (let y = foot + 1; y < down; y++)
-    for (let x = -Math.floor(across); x <= across; x++)
-      if (
-        (x / across) ** 2 + (y / down) ** 2 < 1 &&
-        rainDrop(x + 97 * cloud.id, y, age, rain, slant)
-      )
-        mark(drop, x, y, DROP);
+    for (let x = -Math.floor(across); x <= across; x++) {
+      if ((x / across) ** 2 + (y / down) ** 2 >= 1) continue;
+      const drop = dropOn(x + 97 * cloud.id, y, age, drops);
+      if (drop) mark(drop, x, y, DROP);
+    }
 }
 
 const NONE: readonly Cloudburst[] = [];

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dialogueCatalog, RuntimeDialogueCatalog, DialogueChoice } from './dialogue';
+import { dialogueCatalog, DialogueScenes, DialogueChoice } from './dialogue';
 const entry = {
   id: 'call',
   kind: 'talk',
@@ -53,13 +53,12 @@ it('validates peddler-only metadata in full, runtime and text-free catalogs', ()
   }
   const { sources: _sources, lines: _lines, ...rest } = entry;
   const choice = { ...rest, turns: 1 };
-  const { exchanges: _exchanges, ...runtime } = pack;
   for (const [speaker, valid] of [
     [0, true],
     [1, false],
   ] as const) {
     const choices = [{ ...choice, speakers: [speaker] }];
-    expect(RuntimeDialogueCatalog.safeParse({ ...runtime, choices }).success).toBe(valid);
+    expect(DialogueScenes.safeParse(choices).success).toBe(valid);
     expect(DialogueChoice.safeParse(choices[0]).success).toBe(valid);
   }
 });

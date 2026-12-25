@@ -175,6 +175,7 @@ export function CueBubbles({
           pair: c.pair,
           event: c.event,
           point: c.point,
+          under: c.under,
           size: nodes.get(c.id)!.size,
         })),
       ];

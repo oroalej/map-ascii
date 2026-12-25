@@ -19,7 +19,7 @@ import {
   type FireworkDisplay,
   type FireworkRequest,
 } from './fireworks-layout';
-import { fireworksFragment, fireworksVertex } from './shaders/fireworks';
+import { late } from './late-loader';
 
 export type FireworksResources = {
   program: ProgramInfo;
@@ -33,6 +33,9 @@ export type FireworksResources = {
 
 /** Created lazily for a pack that opts in; one static upload for the entire context lifetime. */
 function createFireworks(gl: GL, programs: Programs): FireworksResources | undefined {
+  const shaders = late();
+  if (!shaders) return undefined;
+  const { fireworksVertex, fireworksFragment } = shaders;
   const program = effectProgram(gl, programs, 8, fireworksVertex, coarse(fireworksFragment));
   if (!program) return undefined;
   const vao = gl.createVertexArray(),
@@ -80,13 +83,15 @@ export function fireworksPass(
     viewport: [number, number, number, number];
     rows: number;
   },
+  /** How many go off by themselves (`fireworkShells`). */
+  share = 1,
 ) {
   if (!config?.variants.length || reduced) {
     if (programs.fireworks) clearRequestedFireworks(programs.fireworks.display);
     if (!config?.variants.length) return;
   }
   if (
-    !fireworkShellCount(view.camera.zoom) &&
+    !(share && fireworkShellCount(view.camera.zoom)) &&
     !(requests?.length && !reduced) &&
     !programs.fireworks?.display.requested?.size
   )
@@ -109,6 +114,7 @@ export function fireworksPass(
     time,
     reduced,
     sites,
+    share,
   );
   if (!count) return;
   const windScale = view.dpr * fireworkScale(view.camera.zoom);

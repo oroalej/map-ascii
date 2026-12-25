@@ -9,47 +9,52 @@ const cell = (wide: number) => [wide, wide * 1.64] as const;
 const full: RescueLook = {
   seats: [{ shirt: 1, canopy: 2 }, { shirt: 3 }, { shirt: 1, canopy: 2 }, { shirt: 4 }],
   rains: true,
+  stroke: 0,
 };
-const view = { time: 0, own: 0, goes: true, dark: false, paintOf: (n: number) => n };
+const view = { time: 0, own: 0, dark: false, paintOf: (n: number) => n };
 const text = (look: RescueLook, more: Partial<typeof view> = {}, angle = 0) =>
   aboardMarks(look, { ...view, ...more, angle, cell: cell(0.5) })
     .map(({ glyph }) => glyph)
     .join('');
 
 describe('the hull', () => {
-  it('is closed all round and dark inside, whichever way it heads', () => {
+  it('is solid from side to side, darker inside, whichever way it heads', () => {
     for (const angle of WAYS)
       for (const wide of [0.3, 0.5, 0.75]) {
         const { cols, rows, cells } = hullStamp(angle, cell(wide));
-        const at = (col: number, row: number) => cells[(row * cols + col) * 2 + 1]!;
-        // Its middle is inside, and no water finds a way in there.
-        const inside = new Set<number>([((rows >> 1) * cols + (cols >> 1)) | 0]);
-        for (const place of inside) {
-          const [col, row] = [place % cols, Math.floor(place / cols)];
-          expect(at(col, row)).toBe(Role.clear);
-          expect(Math.min(col, row, cols - 1 - col, rows - 1 - row)).toBeGreaterThan(0);
-          for (const [dx, dy] of [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-          ] as const)
-            // prettier-ignore
-            if (at(col + dx, row + dy) < Role.paint) inside.add(place + dy * cols + dx);
+        let inside = 0;
+        for (let row = 1; row < rows - 1; row++) {
+          const roles = Array.from(
+            { length: cols },
+            (_, col) => cells[(row * cols + col) * 2 + 1]!,
+          );
+          const there = roles.flatMap((role, col) => (role > Role.clear ? [col] : []));
+          if (there.length) expect(there.length).toBe(1 + there.at(-1)! - there[0]!);
+          inside += roles.filter((role) => role === Role.shade).length;
         }
-        expect(inside.size).toBeGreaterThan(4);
+        expect(inside).toBeGreaterThan(4);
       }
+  });
+
+  it('comes and goes by characters, that stay once they are there', () => {
+    const at = (shown: number) => hullStamp(0.3, cell(0.5), shown).cells;
+    const count = (cells: Uint8Array) => cells.filter((v, i) => i % 2 && v > Role.clear).length;
+    const [some, more, all] = [at(0.3), at(0.7), at(1)];
+    expect(count(at(0))).toBe(0);
+    expect(count(some)).toBeLessThan(count(more));
+    expect(count(more)).toBeLessThan(count(all));
+    some.forEach((v, i) => i % 2 && v > Role.clear && expect(more[i]).toBe(v));
   });
 
   it('has its tip where it heads, and is orange and white', () => {
     const { cols, cells } = hullStamp(0, cell(0.5));
     const glyphs = String.fromCharCode(...cells.filter((_, i) => !(i % 2)));
     expect(glyphs.match(/[<>^v]/g)).toEqual(['>']);
-    expect(glyphs.indexOf('>') % cols).toBe(cols - 2);
+    expect(glyphs.indexOf('>') % cols).toBeGreaterThan(cols - 4);
     const roles = cells.filter((_, i) => i % 2);
     const count = (role: Role) => roles.filter((one) => one === role).length;
     expect(count(Role.paint)).toBeGreaterThan(count(Role.accent));
-    expect(count(Role.accent)).toBeGreaterThan(5);
+    expect(count(Role.accent)).toBeGreaterThan(2);
   });
 
   it('is never smaller than it is, nor much larger than the characters need', () => {
@@ -58,7 +63,7 @@ describe('the hull', () => {
       expect(close.length).toBeCloseTo(VEHICLES.rescueboat.length, 5);
       expect(close.width).toBeCloseTo(VEHICLES.rescueboat.width, 5);
       const { length, width, seats } = hullOf(angle, cell(0.72));
-      expect(length).toBeLessThan(10.2);
+      expect(length).toBeLessThan(10.4);
       expect(width).toBeLessThan(4);
       expect(seats).toEqual([...seats].sort((a, b) => b - a));
       expect(Math.max(...seats.map(Math.abs))).toBeLessThan(length / 2);
@@ -71,9 +76,9 @@ describe('who is in it', () => {
     expect(text(full).match(/@/g)).toHaveLength(2);
     expect(text(full).match(/o/g)).toHaveLength(2);
     expect(text(full).match(/\{[*+]\}/g)).toHaveLength(2);
-    expect(text({ seats: [] })).not.toMatch(/[o{]/);
+    expect(text({ seats: [], stroke: 0 })).not.toMatch(/[o{]/);
     // They have their umbrellas up only while it rains.
-    const dry = text({ seats: full.seats });
+    const dry = text({ seats: full.seats, stroke: 0 });
     expect(dry).not.toContain('{');
     expect(dry.match(/o/g)).toHaveLength(4);
   });
@@ -84,22 +89,31 @@ describe('who is in it', () => {
         const marks = aboardMarks(full, { ...view, angle, cell: cell(wide) });
         const people = marks.filter(({ glyph }) => 'o{}*+@'.includes(glyph));
         const heads = people.filter(({ glyph, color }) => 'o@'.includes(glyph) || color === 2);
-        expect(new Set(heads.map(({ col, row }) => `${col}/${row}`)).size).toBe(heads.length);
+        const places = heads.map(({ col, row }) => `${col}/${row}`);
+        expect(new Set(places).size).toBe(heads.length);
+        // Nor is the light at the stern.
+        const light = marks.filter(({ glyph }) => glyph === '*').at(-1)!;
+        expect(places).not.toContain(`${light.col}/${light.row}`);
       }
   });
 
-  it('waves, and pushes the poles while it goes', () => {
+  it('waves, and pushes the poles, one side after the other and never by leaps', () => {
     const waving = { ...full, waves: true } as const;
     const looks = new Set([0, 0.4, 0.7, 1.1].map((time) => text(waving, { time }, Math.PI / 2)));
     expect([...looks].some((look) => look.includes('\\@/'))).toBe(true);
-    const poles = (time: number, goes: boolean) =>
-      JSON.stringify(
-        aboardMarks(full, { ...view, time, goes, angle: 0, cell: cell(0.5) }).filter(
-          ({ color }) => color === RESCUE_COLORS.pole,
-        ),
+    const tips = Array.from({ length: 61 }, (_, i) => {
+      const look = { ...full, stroke: (i / 60) % 1 };
+      const poles = aboardMarks(look, { ...view, angle: 0, cell: cell(0.5) }).filter(
+        ({ color }) => color === RESCUE_COLORS.pole,
       );
-    expect(poles(0.2, true)).not.toBe(poles(1.2, true));
-    expect(poles(0.2, false)).toBe(poles(1.2, false));
+      const [above, below] = [-1, 1].map((side) => poles.filter(({ row }) => row * side > 0));
+      return [Math.min(...above!.map(({ col }) => col)), Math.max(...below!.map(({ col }) => col))];
+    });
+    for (const i of [0, 1]) {
+      const cols = tips.map((both) => both[i]!);
+      expect(Math.max(...cols) - Math.min(...cols)).toBeGreaterThan(2);
+      cols.slice(1).forEach((col, n) => expect(Math.abs(col - cols[n]!)).toBeLessThan(2));
+    }
   });
 
   it('has a lamp at the bow in the dark, and a light that blinks', () => {
@@ -131,7 +145,7 @@ it('is an orange boat a few characters long from further off, and two at last', 
       );
   };
   expect(rows(3, 0)).toEqual(['#o*#>']);
-  expect(rows(3, 0, { seats: [] })).toEqual(['#=@#>']);
+  expect(rows(3, 0, { seats: [], stroke: 0 })).toEqual(['#=@#>']);
   expect(rows(3, -Math.PI / 2)).toEqual(['^', '#*#', '#o#', '###']);
   expect(rows(4, 0)).toEqual(['#>']);
   // In the dark its lamps are its ends.

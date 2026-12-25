@@ -6,7 +6,7 @@
  * they add nothing to the cold compile. Off by day and on the lower quality tiers.
  */
 import { bindFrame } from './scene';
-import { BRAKE_COLOR, BRAKE_GLOW } from './life/lamps';
+import { BRAKE_COLOR, BRAKE_GLOW, FLASH_BEAM, FLASH_COLOR } from './life/lamps';
 import { LampState, lightByte, TORCH_LIGHT } from './life/lights';
 import { createTexture, setChangedUniforms, type GL } from './gpu';
 import type { Programs } from './gpu-context';
@@ -38,20 +38,20 @@ export const BLOOM = {
   brake: 0.3,
 } as const;
 
-/** `lamps()` in shaders/glyph.ts, which the streetlights' fade-in follows. */
-const lampsAt = (daylight: number) => {
-  const t = Math.min(1, Math.max(0, (1 - daylight - 0.25) / 0.55));
+/** `lamps()` in shaders/glyph.ts, by the lamps' own daylight (life/lamp-day.ts). */
+const lampsAt = (lampDay: number) => {
+  const t = Math.min(1, Math.max(0, (1 - lampDay - 0.25) / 0.55));
   return t * t * (3 - 2 * t);
 };
 
 /** How strongly to add the halo now; 0 skips every bloom pass and allocation. */
 export function bloomStrength(
-  daylight: number,
+  lampDay: number,
   lampShow: number,
   rain: number,
   fireworks: boolean,
 ): number {
-  const dark = lampsAt(daylight);
+  const dark = lampsAt(lampDay);
   if (dark <= 0 || (lampShow <= 0 && !fireworks)) return 0;
   return dark * BLOOM.strength * (1 + BLOOM.rain * Math.min(1, Math.max(0, rain)));
 }
@@ -73,7 +73,7 @@ precision highp sampler2D;
 uniform sampler2D u_light;
 uniform int u_rows;
 uniform float u_time;
-uniform float u_daylight;
+uniform float u_lampDay;
 uniform float u_lampShow;
 uniform float u_lifeTime;
 uniform bool u_shimmer;
@@ -101,9 +101,11 @@ void main() {
   if (on <= 0.0) return;
   vec3 color = state == ${LampState.flood} ? vec3(1.0, 0.9, 0.7)
     : state == ${LampState.shop} ? vec3(1.0, 0.74, 0.42)
+    : g == ${lightByte(LampState.beam, FLASH_BEAM.seed)} ? vec3(${FLASH_COLOR.road.map(float).join(', ')})
     : g == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')})
     : g == ${lightByte(LampState.beam, ARC_LIGHT.seed)} ? vec3(${ARC_LIGHT.color.join(', ')})
     : g == ${lightByte(LampState.beam, BEACON_LIGHT.seed)} ? vec3(${BEACON_LIGHT.color.join(', ')}) : vec3(1.0, 0.78, 0.45);
+  if (state == ${LampState.working}) color = lampTint(color, g >> 6);
   // Only a lamp's head: a brownout marks its cells there too (power/mark.ts).
   float amount = max(step(0.9, light.b) * ${float(BLOOM.head)}, light.r * light.r * ${float(BLOOM.pool)});
   if (state == ${LampState.beam}) {

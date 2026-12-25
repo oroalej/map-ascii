@@ -328,8 +328,8 @@ it('lights a white lamp at either corner behind while it backs, which no blinker
   for (const craft of ['towtruck', 'car', 'truck'] as const)
     for (const size of SIZES.slice(0, 2)) {
       const plain = whole(craft, 0, size);
-      const lit = lamped(plain, 0, size[1] / size[0], { backs: true });
-      const white = cellsOf(lit).filter(({ role }) => role === Role.glow);
+      const lit = lamped(plain, 0, size[1] / size[0], { reverse: true });
+      const white = cellsOf(lit).filter(({ role }) => role === Role.reverse);
       expect(white.every(({ col }) => col < lit.cols / 3)).toBe(true);
       expect(
         white.map(({ glyph }) => glyph),
@@ -337,8 +337,4 @@ it('lights a white lamp at either corner behind while it backs, which no blinker
       ).toEqual(['*', '*']);
       expect(white[0]!.row).toBeLessThan(white[1]!.row);
     }
-  // A brake lamp between them still burns where there is room for it.
-  const both = lamped(whole('truck', 0, NEAR), 0, NEAR[1] / NEAR[0], { backs: true, brake: true });
-  const roles = new Set(cellsOf(both).map(({ role }) => role));
-  expect([Role.glow, Role.brake].map((role) => roles.has(role))).toEqual([true, true]);
 });

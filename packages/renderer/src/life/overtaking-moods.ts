@@ -1,43 +1,80 @@
 /**
  * What drivers show and sound while one overtakes another (SPEC.md §4 "Overtaking"): often a short
  * horn as it pulls out, and now and then what either of them thinks of it. A horn is the `honk` mood,
- * whose bubble is heard as the vehicle's own horn. Nothing here draws from a random stream of the
+ * whose bubble is heard as the vehicle's own horn; at night most blink their headlights instead
+ * (lamps.ts `FLASH`). Nothing here draws from a random stream of the
  * traffic, so who overtakes is the same whether anybody looks or not.
  */
 import type { EmojiMood } from '@atlas/shared';
+import { flashAt } from './lamps';
 import { sample } from './random';
 import type { Mover } from './simulate';
+import { hasTurnSignals } from './turn-signals';
 
 export const OVERTAKING = {
   /** How many sound their horn as they pull out over the middle, and into the next lane. */
   horn: { middle: 0.6, lane: 0.2 },
-  /** The same driver does so again only after this long, s. */
+  /** The same driver does so again only after this long, s, or is sorry again to back up. */
   every: 25,
+  /**
+   * How many of them still sound it while the headlights are on. The rest blink those, but no two on
+   * a tile within so many seconds, so that a street never flickers.
+   */
+  night: { horn: 0.1, apart: 1.5 },
   /** How often the one who is past shows something, and whom it passed; never both at once. */
   past: 0.3,
   passed: 0.35,
   /** And one who falls back, because somebody came. */
   back: 0.6,
+  /**
+   * On a narrow street: how often one who got its turn thanks whoever waited for it, or else that one
+   * shows something, and how often one who has to back up does.
+   */
+  turn: 0.3,
+  waited: 0.2,
+  retreat: 0.5,
   /** Whom it passed takes so long to make up their mind, s. */
   after: 0.6,
+  /** In words a thumb up is a thank you, so only those show it who were let through. */
   moods: {
     past: ['cool', 'happy', 'thumbs', 'wave'],
-    passed: ['impatient', 'sideeye', 'thumbs', 'wave'],
+    passed: ['impatient', 'sideeye', 'cool', 'wave'],
     back: ['scared', 'sorry'],
+    turn: ['wave', 'thumbs', 'happy'],
+    waited: ['wave', 'impatient'],
+    retreat: ['sorry', 'impatient', 'sideeye'],
   },
 } as const;
 
 type Happened =
   | { what: 'out'; m: Mover; lane: boolean }
   | { what: 'past'; m: Mover; passed?: Mover }
-  | { what: 'back'; m: Mover };
+  | { what: 'back'; m: Mover }
+  | { what: 'retreat'; m: Mover }
+  | { what: 'turn'; m: Mover; waited: Mover };
 export type Asked = { owner: Mover; mood: EmojiMood; after: number };
 
-/** How often each driver came into this, and when it last sounded its horn: also in the next tile. */
-const drivers = new WeakMap<Mover, { times: number; horn: number }>();
+/**
+ * How often each driver came into this, when it last sounded its horn or blinked, and when its lights
+ * began to: also in the next tile.
+ */
+const drivers = new WeakMap<
+  Mover,
+  { times: number; horn: number; retreat?: number; flash?: number }
+>();
+
+/** How long a driver's headlights have been blinking, s (`VisibleAgent.flash`). */
+export const flashOf = (m: Mover, clock: number) => flashAt(drivers.get(m)?.flash, clock);
+/** One that is held stops blinking, and doesn't go on once it is let go. */
+export const endFlash = (m: object) => {
+  const driver = drivers.get(m as Mover);
+  if (driver) driver.flash = undefined;
+};
 
 export class OvertakingMoods {
   private happened: Happened[] = [];
+  /** When the last one here began to blink. */
+  private flashed = -Infinity;
 
   /** It pulls out: over the middle, or into the next `lane`. */
   out(m: Mover, lane = false): void {
@@ -51,12 +88,23 @@ export class OvertakingMoods {
   back(m: Mover): void {
     this.happened.push({ what: 'back', m });
   }
+  /** It is through a stretch where only one fits, while `waited` stood there for it. */
+  turn(m: Mover, waited: Mover): void {
+    this.happened.push({ what: 'turn', m, waited });
+  }
+  /** It backs up to let the others out. */
+  retreat(m: Mover): void {
+    this.happened.push({ what: 'retreat', m });
+  }
   clear(): void {
     this.happened.length = 0;
   }
 
-  /** What to show of the last step. */
-  drain(clock: number): Asked[] {
+  /**
+   * What to show of the last step, by the bubbles' `clock`. While the headlights are on, `night` is the
+   * traffic's own clock, which is what they blink by.
+   */
+  drain(clock: number, night?: number): Asked[] {
     if (!this.happened.length) return [];
     const asked: Asked[] = [];
     for (const one of this.happened) {
@@ -67,14 +115,37 @@ export class OvertakingMoods {
         chance = (tag: number) => sample(Math.floor(m.rank * 2 ** 32), at, tag),
         pick = (moods: readonly EmojiMood[]) => moods[Math.floor(chance(2) * moods.length)]!;
       const show = chance(1);
+      if (one.what === 'retreat') {
+        // It backs up bit by bit, which is one and the same.
+        const again = clock - (driver.retreat ?? -Infinity) < OVERTAKING.every;
+        driver.retreat = clock;
+        if (again) continue;
+      }
       if (one.what === 'out') {
         if (show >= OVERTAKING.horn[one.lane ? 'lane' : 'middle']) continue;
         if (clock - driver.horn < OVERTAKING.every) continue;
+        // A bicycle has none to blink, and an ambulance has its beacon.
+        const blinks = night !== undefined && hasTurnSignals(m.vehicle) && !m.emergency;
+        if (blinks && chance(3) >= OVERTAKING.night.horn) {
+          if (Math.abs(night - this.flashed) < OVERTAKING.night.apart) continue;
+          driver.horn = clock;
+          driver.flash = this.flashed = night;
+          continue;
+        }
         driver.horn = clock;
         asked.push({ owner: m, mood: 'honk', after: 0 });
-      } else if (one.what === 'back') {
-        if (show < OVERTAKING.back)
-          asked.push({ owner: m, mood: pick(OVERTAKING.moods.back), after: 0 });
+      } else if (one.what === 'back' || one.what === 'retreat') {
+        if (show < OVERTAKING[one.what])
+          asked.push({ owner: m, mood: pick(OVERTAKING.moods[one.what]), after: 0 });
+      } else if (one.what === 'turn') {
+        if (show < OVERTAKING.turn)
+          asked.push({ owner: m, mood: pick(OVERTAKING.moods.turn), after: 0 });
+        else if (show < OVERTAKING.turn + OVERTAKING.waited)
+          asked.push({
+            owner: one.waited,
+            mood: pick(OVERTAKING.moods.waited),
+            after: OVERTAKING.after,
+          });
       } else if (show < OVERTAKING.past)
         asked.push({ owner: m, mood: pick(OVERTAKING.moods.past), after: 0 });
       else if (one.passed && show < OVERTAKING.past + OVERTAKING.passed)

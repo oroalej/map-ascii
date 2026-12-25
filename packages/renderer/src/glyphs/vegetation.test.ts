@@ -77,10 +77,7 @@ import {
   cropVariant,
   CROWN,
   CROWN_LEVEL,
-  CROWN_MASS,
   crownLevel,
-  crownMassFade,
-  crownTier,
   crownIsDry,
   DEFAULT_SUN,
   foliageVariant,
@@ -377,7 +374,7 @@ describe('trees in the wind', () => {
   });
 
   it('flutter their leaves one level sparser in a gust, and hold still without wind', () => {
-    const surface = { x: 0.2, y: -0.1, tier: 2 };
+    const surface = { x: 0.2, y: -0.1 };
     const at = (x: number, y: number, time: number, gust: number) =>
       foliageVariant(x, y, time, gust, false, surface);
     for (const [x, y] of field) {
@@ -402,46 +399,28 @@ describe('trees in the wind', () => {
     expect(crown(20, 0)).toEqual(crown(25, 0));
   });
 
-  it('are dense on top of a mass and sparse at its rim, with no glyph from the world grid', () => {
-    const mean = (x: number, y: number, tier: number) =>
-      field.reduce((sum, [cx, cy]) => sum + crownLevel(x, y, tier, [0, -1], cellHash(cx, cy)), 0) /
+  it('are dense on top and sparse at the rim, with no glyph from the world grid', () => {
+    const mean = (x: number) =>
+      field.reduce((sum, [cx, cy]) => sum + crownLevel(x, 0, [0, -1], cellHash(cx, cy)), 0) /
       field.length;
-    expect(mean(0, 0, CROWN_MASS.top)).toBeGreaterThan(CROWN_LEVEL.steps.length - 0.5);
-    expect(mean(0, 0, CROWN_MASS.top)).toBeGreaterThan(mean(0.6, 0, CROWN_MASS.top) + 0.5);
-    expect(mean(0.6, 0, CROWN_MASS.top)).toBeGreaterThan(mean(0.98, 0, CROWN_MASS.top) + 0.5);
-    // Higher tiers read denser than lower ones at the same place on their mass.
-    expect(mean(0.5, 0, 3)).toBeGreaterThan(mean(0.5, 0, 1));
+    expect(mean(0)).toBeGreaterThan(CROWN_LEVEL.steps.length - 0.5);
+    expect(mean(0)).toBeGreaterThan(mean(0.6) + 0.5);
+    expect(mean(0.6)).toBeGreaterThan(mean(0.98) + 0.5);
   });
 
-  it('thicken on the sunny side of each mass, which follows the sun', () => {
+  it('thicken on their sunny side, which follows the sun', () => {
     const mean = (x: number, sun: readonly [number, number]) =>
-      field.reduce((sum, [cx, cy]) => sum + crownLevel(x, 0, 2, sun, cellHash(cx, cy)), 0) /
+      field.reduce((sum, [cx, cy]) => sum + crownLevel(x, 0, sun, cellHash(cx, cy)), 0) /
       field.length;
     expect(mean(0.7, [1, 0])).toBeGreaterThan(mean(-0.7, [1, 0]));
     expect(mean(-0.7, [-1, 0])).toBeGreaterThan(mean(0.7, [-1, 0]));
   });
 
-  it('keep the base sparse under the masses, and the silhouette from going dense', () => {
-    for (const [x, y] of field) {
-      const h = cellHash(x, y);
-      expect(crownLevel(0, 0, 0, [0, -1], h)).toBeLessThanOrEqual(CROWN_LEVEL.baseCap);
-      expect(crownLevel(0, 0, CROWN_MASS.top, [0, -1], h, true)).toBeLessThanOrEqual(
+  it('keep their silhouette from going dense', () => {
+    for (const [x, y] of field)
+      expect(crownLevel(0, 0, [0, -1], cellHash(x, y), true)).toBeLessThanOrEqual(
         CROWN_LEVEL.rimCap,
       );
-    }
-  });
-
-  it('dissolve their masses in with zoom, the base standing for the crown until then', () => {
-    const { zoom, fade, top } = CROWN_MASS;
-    expect(crownMassFade(zoom - 1)).toBe(0);
-    expect(crownMassFade(zoom + fade / 2)).toBeCloseTo(0.5);
-    expect(crownMassFade(zoom + fade)).toBe(1);
-    // The whole crown is lit and drawn like the top until the masses come in over it.
-    expect(crownTier(0, zoom - 1)).toBe(top);
-    expect(crownTier(0, zoom + fade)).toBe(0);
-    for (const tier of [1, 2, 3]) expect(crownTier(tier, zoom + fade / 2)).toBe(tier);
-    for (let z = zoom; z < zoom + fade; z += 0.05)
-      expect(crownTier(0, z + 0.05)).toBeLessThanOrEqual(crownTier(0, z));
   });
 
   it('draw a crown from the rim of its neighbors', () => {

@@ -1,6 +1,6 @@
 import type { PlaceKind } from '@atlas/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { metersPerUnit, tileToLngLat } from '../raster/geometry';
+import { lngLatToTile, metersPerUnit, tileToLngLat } from '../raster/geometry';
 import {
   activityLevels,
   type AgentKind,
@@ -1516,6 +1516,49 @@ describe('trains', () => {
     expect(ly).toBeLessThan(0);
     expect(Math.abs(ty)).toBeLessThan(Math.abs(tx));
     expect(tx).toBeGreaterThan(0);
+  });
+});
+
+describe('the cars of a train', () => {
+  it('turn into a bend little by little, as long as they are', () => {
+    // 20 degrees at once, on the map.
+    const b = new LifeBuilder();
+    const corner = 2000;
+    b.line(
+      [
+        { x: 0, y: 2048 },
+        { x: corner, y: 2048 },
+        { x: 4000, y: 2048 + (4000 - corner) * Math.tan(Math.PI / 9) },
+      ],
+      LifeLine.rail,
+    );
+    const life = new TileLife(tile, b.finish(), 3);
+    life.movers.length = 0;
+    const cars: ('locomotive' | 'coach')[] = ['locomotive', 'coach'];
+    const m = {
+      ...{ kind: 'train', line: 0, from: 0, dir: 1, d: corner - 60 * perMeter, lane: 0 },
+      ...{ pause: 0, rank: 0, speed: 12 * perMeter, v: 12 * perMeter, paint: 9 },
+      ...{ x: corner - 60 * perMeter, y: 2048, hx: 1, hy: 0 },
+      train: {
+        ...{ cars, edge: false, reverse: false, stopX: NaN, stopY: NaN },
+        trail: [corner - 60 * perMeter - trainLength(cars) * perMeter, 2048],
+      },
+    } as Mover;
+    life.movers.push(m);
+    const headings = () =>
+      trainCars(life, m).map(({ lng, lat, ahead }) => {
+        const [here, there] = [lngLatToTile(tile, lng, lat), lngLatToTile(tile, ...ahead!)];
+        return (Math.atan2(there.y - here.y, there.x - here.x) * 180) / Math.PI;
+      });
+    let last = headings();
+    for (let t = 0; t < 9; t += 0.05) {
+      life.step(0.05);
+      const now = headings();
+      expect(now).toHaveLength(2);
+      now.forEach((way, i) => expect(Math.abs(way - last[i]!)).toBeLessThan(2.5));
+      last = now;
+    }
+    for (const way of last) expect(way).toBeCloseTo(20, 1);
   });
 });
 
