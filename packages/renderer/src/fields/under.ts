@@ -1,4 +1,5 @@
 /** What there is under a place on the farmland, as the ground is drawn there (shader.ts). */
+import { lineAt } from './burning';
 import { Look, plotLook, type Farm } from './farms';
 import { Front, lanesOf, reach } from './fronts';
 import type { Plot, Spot } from './land';
@@ -19,6 +20,7 @@ export function lookAt(farm: Farm, at: Spot, time: number | undefined): Look | u
   }) as [number, number];
   let there = done > 0.5;
   if (front === Front.flow) there = Math.hypot(x / size[0], y / size[1]) < reach(done);
+  else if (front === Front.lanes && after === Look.burnt) there = x < lineAt(done, size[0]);
   else if (front === Front.lanes) {
     const { count, wide } = lanesOf(size, lane);
     const mine = Math.min(count - 1, Math.floor(y / wide));

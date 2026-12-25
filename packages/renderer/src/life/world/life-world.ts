@@ -90,6 +90,7 @@ import { ProcessionScene } from '../procession-scene';
 import { GroundProcessionScene } from '../procession-street';
 import { hashString } from '../random';
 import { RescueBoat } from '../rescue-boat';
+import { SLABS } from '../concreting';
 import { REPAIRS } from '../road-repair';
 import { RoadTalk } from '../road-talk';
 import { RouteCalls } from '../route-calls';
@@ -501,7 +502,10 @@ export class LifeWorld {
   readonly rescue: RescueBoat = new RescueBoat({
     ...this.onFoot,
     tiles: () => this.tiles.values(),
-    fallen: (life) => [...this.branches.lying(life), ...this.narrows.closed(life, REPAIRS)],
+    fallen: (life) => [
+      ...this.branches.lying(life),
+      ...[REPAIRS, SLABS].flatMap((crews) => [...this.narrows.closed(life, crews)]),
+    ],
     out: (life, m) => life.visibleMover(m, this.lastLevels, this.lastCrowd),
     outings: this.outings,
     voices: this.voices,

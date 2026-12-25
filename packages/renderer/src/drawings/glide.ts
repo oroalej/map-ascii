@@ -80,6 +80,37 @@ const isFree = ({ stamp, bare, mingles }: Mover) =>
   mingles || (bare && stamp.cells.includes(Role.glow));
 const rowsOf = (bytes: number) => Math.ceil(bytes / TRAY);
 
+/** Marks characters as hidden, one mover's after the other's (`hidden`). */
+export class Concealed {
+  private used = 0;
+
+  /** Sets in `starts` where in the bytes each one's are. */
+  constructor(
+    private readonly movers: readonly Mover[],
+    private readonly starts: number[],
+  ) {}
+
+  add(one: number, at: number) {
+    let start = this.starts[one]!;
+    if (start < 0) {
+      const { cols, rows } = this.movers[one]!.stamp;
+      this.starts[one] = start = this.used;
+      this.used += cols * rows;
+      if (this.used > hidden.length) {
+        const less = hidden;
+        (hidden = new Uint8Array(rowsOf(this.used) * 2 * TRAY)).set(less);
+      }
+      hidden.fill(0, start, this.used);
+    }
+    hidden[start + at] = 255;
+  }
+
+  /** The bytes, by whole rows of `TRAY`. */
+  get bytes() {
+    return hidden.subarray(0, rowsOf(this.used) * TRAY);
+  }
+}
+
 /**
  * Which characters are behind another mover's, whole ones only: each drawing is printed by itself,
  * and none is cut. `movers` come front to back. Sets in `starts` where in the bytes each one's are,
@@ -98,7 +129,7 @@ export function hide(
   if (into.length < movers.length * 2) into = new Float64Array(movers.length * 4);
   const [mostX, mostY] = [w - w * SLACK.movers, h - h * SLACK.movers],
     [nearX, nearY] = [w - w * SLACK.ground, h - h * SLACK.ground];
-  let used = 0;
+  const concealed = new Concealed(movers, starts);
   /** Whose blinkers there are, which character each is, and its column and row. */
   const blinkers: (readonly [one: number, at: number, col: number, row: number])[] = [];
 
@@ -110,20 +141,7 @@ export function hide(
     return false;
   };
   /** Hides a character of one of them. */
-  const conceal = (one: number, at: number) => {
-    let start = starts[one]!;
-    if (start < 0) {
-      const { cols, rows } = movers[one]!.stamp;
-      starts[one] = start = used;
-      used += cols * rows;
-      if (used > hidden.length) {
-        const less = hidden;
-        (hidden = new Uint8Array(rowsOf(used) * 2 * TRAY)).set(less);
-      }
-      hidden.fill(0, start, used);
-    }
-    hidden[start + at] = 255;
-  };
+  const conceal = (one: number, at: number) => concealed.add(one, at);
   /** Whether one of the characters near this one of `one`'s is in front of it. */
   const behind = (one: number, c: number, r: number) => {
     for (let dy = -1; dy <= 1; dy++)
@@ -199,7 +217,7 @@ export function hide(
         conceal(other, row * stamp.cols + col);
       }
   }
-  return hidden.subarray(0, rowsOf(used) * TRAY);
+  return concealed.bytes;
 }
 
 /** The sheet of a frame's movers (`rows` high), and which of their characters are hidden. */

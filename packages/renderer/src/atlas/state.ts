@@ -51,6 +51,7 @@ import { WildState } from './wild';
 import { StormState } from './storm';
 import { FireState } from './fire';
 import { MainsState } from './mains';
+import { BillboardsState } from './billboards';
 import { ScreensState } from './screens';
 import { ClicksState } from './clicks';
 import { HoldsState } from './holds';
@@ -109,6 +110,8 @@ export class AtlasState {
   readonly mains: MainsState;
   /** The big LED screens, and the colored light by night. */
   readonly screens: ScreensState;
+  /** The billboards along the highways, on a map that leans. */
+  readonly billboards: BillboardsState;
   /** Clicks and taps, and who or what they are on. */
   readonly clicks: ClicksState;
   /** A press that stays put: petting, lifting, a brownout or a little cloud. */
@@ -263,6 +266,7 @@ export class AtlasState {
     this.fire = new FireState();
     this.mains = new MainsState(this);
     this.screens = new ScreensState();
+    this.billboards = new BillboardsState();
     this.clicks = new ClicksState();
     this.holds = new HoldsState(this);
     this.travel = new TravelState();
@@ -333,7 +337,7 @@ const openTiles = (atlas: AtlasState) => {
     source.setOldTrees({ share: old.share, kinds });
   }
   if (options.climate?.overgrowth) source.setOvergrowth();
-  if (options.unpaved) source.setUnpaved(options.unpaved);
+  if (options.unpaved || options.concrete) source.setSurfaces(options.unpaved, options.concrete);
   if (options.quartersUrl) source.setQuarters(new URL(options.quartersUrl, atlas.canvas.ownerDocument.baseURI).href); // prettier-ignore
   return cache;
 };

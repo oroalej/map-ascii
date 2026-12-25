@@ -29,6 +29,8 @@ import {
   PATCH_STRIDE,
   paveStreet,
   pavingOf,
+  slabWear,
+  wearByte,
   wearOn,
   type CrewAsphalt,
   type Paving,
@@ -166,9 +168,9 @@ function wearDown(gl: GL, roads: RoadBuffer, { day, crews }: Pavement) {
   const known = `${day}/${crews?.streets.join()}`;
   if (wear.for === known) return;
   wear.for = known;
-  const worn = new Uint8Array(roads.count).fill(Math.round(GRAY * 255));
+  const worn = new Uint8Array(roads.count).fill(wearByte(GRAY, false));
   if (roads.keys && day !== undefined) {
-    const { keys } = roads;
+    const { keys, concrete } = roads;
     let all = pavings.get(keys);
     if (!all) {
       const each = new Map<number, Paving | undefined>([[0, undefined]]);
@@ -177,8 +179,10 @@ function wearDown(gl: GL, roads: RoadBuffer, { day, crews }: Pavement) {
     }
     const kept = new Set(crews?.streets.map(paveStreet));
     all.forEach((paving, i) => {
-      if (paving && !kept.has(paveStreet(keys[i]!)))
-        worn[i] = Math.round(wearOn(paving, day) * 255);
+      if (paving && !kept.has(paveStreet(keys[i]!))) worn[i] = wearByte(wearOn(paving, day), false);
+    });
+    concrete?.forEach((is, i) => {
+      if (is) worn[i] = wearByte(slabWear(keys[i]!, day), true);
     });
   }
   gl.bindBuffer(gl.ARRAY_BUFFER, wear.buffer);
@@ -205,11 +209,11 @@ function crewPatches(gl: GL, target: RoadTarget, crews: CrewAsphalt, { lng, lat 
     records = new Float32Array(count * ROAD_STRIDE),
     worn = new Uint8Array(count);
   for (let i = 0; i < count; i++) {
-    const [west, south, east, north, width, wear] = patches.subarray(i * PATCH_STRIDE);
+    const [west, south, east, north, width, wear, concrete] = patches.subarray(i * PATCH_STRIDE);
     const [from, to] = [lngLatToTile(tile, west!, south!), lngLatToTile(tile, east!, north!)];
     const half = width! / 2;
     records.set([from.x, from.y, to.x, to.y, half, half, roadCode(RoadShape.patch)], i * ROAD_STRIDE); // prettier-ignore
-    worn[i] = Math.round(wear! * 255);
+    worn[i] = wearByte(wear!, concrete === 1);
   }
   const buffer = target.patches?.buffer ?? gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);

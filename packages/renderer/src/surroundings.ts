@@ -219,6 +219,8 @@ export type Interaction = { lng: number; lat: number } &
      * a stone `weighs` down the tarp over the hole, one after another.
      */
     | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' | 'weighs' }
+    /** The tarp of a billboard (billboards/) flaps, tears off in a storm, and comes down. */
+    | { kind: 'billboard'; did: 'flaps' | 'tears' | 'lands' }
     /** Something in a burning house breaks: a beam, or a window (fire/sight.ts). */
     | { kind: 'fire'; did: 'cracks' | 'bursts' }
     /** A wave slaps against a wall or a fence (storm/swells.ts), more or less hard, 0-1. */
@@ -263,8 +265,9 @@ export type SoundingPlace = {
    * A `generator` runs beside a building without power (storm/generators.ts), the `wire` of a line
    * that is down has power (storm/cuts.ts), a `whirl` turns over a storm drain (storm/whirls.ts),
    * and rainwater runs down a `drain` (storm/drains.ts). The river curls in an
-   * `eddy` behind a bridge's post (river/index.ts), and a creek or a street in flood is a `torrent`. A house is on `fire` (fire/sight.ts), a `hose`
-   * and the `pump` of its truck run, and it all steams.
+   * `eddy` behind a bridge's post (river/index.ts), and a creek or a street in flood is a `torrent`.
+   * A house is on `fire` (fire/sight.ts), a line of fire creeps through `stubble`
+   * (fields/burning.ts), a `hose` and the `pump` of a fire truck run, and it all steams.
    */
   kind:
     | 'carnival'
@@ -276,6 +279,7 @@ export type SoundingPlace = {
     | 'whirl'
     | 'wire'
     | 'fire'
+    | 'stubble'
     | 'hose'
     | 'steam'
     | 'torrent'

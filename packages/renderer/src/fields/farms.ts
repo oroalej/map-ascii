@@ -19,6 +19,7 @@ import {
   type UplandPlant,
 } from '@atlas/shared';
 import { sample } from '../life/exhaust';
+import { burningOn, burnLook } from './burning';
 import { Front, lanesOf, WHOLE, type Corner } from './fronts';
 import {
   apart,
@@ -427,6 +428,7 @@ export function plotLook(
   const cover = coverOf(farm, plot);
   const still = { before: cover, after: cover, front: Front.none, corner: [false, false], lane: 1, done: 0 } as const; // prettier-ignore
   const { job } = farm;
+  if (job === 'burn') return burnLook(plot, burningOn(farm, time)) ?? still;
   if (!isToil(job) || index < 0) return still;
   const { before, after, front, lane } = WORK[job];
   if (time === undefined) return { ...still, before, after: before };

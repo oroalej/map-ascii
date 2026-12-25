@@ -48,7 +48,7 @@ import { drawLife } from './draw-life';
 import { stepFestive } from './events';
 import { drawLights, lampShow, tellHomes } from './lights';
 import { currentOutage, signalShifts, stepPower } from './mains';
-import { mapSettled } from './modules';
+import { mapSettled, standOf } from './modules';
 import { chooseTier } from './pace';
 import { agentsShown, posed, scheduleHost } from './people';
 import { beginMorph, cellDev, prebuildGlyphs, resize, stepShaders } from './picture';
@@ -56,6 +56,7 @@ import { cursorRipplesEnabled, lifePointer, pointLife, selectedIndex } from './p
 import { lookInView, readClasses } from './reads';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { drawStill } from './still';
+import { stepBillboards } from './billboards';
 import { stepScreens } from './screens';
 import { flooding, stormsHere } from './storm';
 import { gatherPalay, shownFixtures } from './street';
@@ -63,7 +64,7 @@ import { updateSun } from './sun';
 import { inPast, sceneNow, showEra } from './timeline';
 import { advanceFlight, advanceRide } from './travel';
 import { cssSize, view, viewBounds, viewTiles } from './view';
-import { stepSky, weatherNow, worldWind } from './weather';
+import { stepSky, storming, weatherNow, worldWind } from './weather';
 import { flowWater, watered } from './wild';
 import { advanceNature, species } from './year';
 
@@ -96,6 +97,7 @@ const drawnNow = (
     source,
   } = atlas;
   const { lighting, shadows } = picture.still!;
+  const tilt = tiltOf(atlas.tilt, v);
   return (
     modules.drawings &&
     cells.placement &&
@@ -130,9 +132,12 @@ const drawnNow = (
               ...fire.fireTouches,
             ]
           : answers.touching,
+      billboards: atlas.billboards.all?.draw,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
+      brooks: watered(atlas)?.drawBrooks,
+      rivers: !!atlas.options.climate?.rivers,
       waterLit: watered(atlas)?.lit({ view: v, weather, focused: isFocused(atlas.focus) }),
       light: answers.flashlight?.beam,
       carried: atlas.holds.carried,
@@ -152,7 +157,9 @@ const drawnNow = (
         : told || atlas.weather.shower
           ? false
           : undefined,
+      storms: storming(atlas),
       fire: fire.shining,
+      fieldFires: wild.fields?.fires,
       screens: atlas.screens.all?.lit,
       unpowered: atlas.mains.isDark,
       theme: picture.themeRes,
@@ -186,7 +193,9 @@ const drawnNow = (
       species: species(atlas),
       quarters: source.quarters,
       past: inPast(atlas),
-      tilt: tiltOf(atlas.tilt, v),
+      tilt,
+      stand: tilt && standOf(atlas),
+      afloat: tilt && wild.water?.afloat,
       facades: options.facades,
       indexOf: source.indexOf.bind(source),
       time: atlas.reducedMotion ? 0 : time,
@@ -213,6 +222,8 @@ const drawOver = (
   if (!picture.targets || !picture.programs || !picture.themeRes) return;
   const { scene, crowned, lined } = picture.still!;
   stepScreens(atlas, time);
+  // They are drawn with what stands still, and change no more often.
+  if (fresh) stepBillboards(atlas, !!tiltOf(atlas.tilt, v), weather.wind);
   const drawn = drawnNow(atlas, now, v, time, weather, playing, told, fresh);
   let printVehicles: (() => void) | undefined;
   asciiPass(gl, picture.programs, scene, picture.targets, {
@@ -243,8 +254,11 @@ const drawOver = (
     accent: picture.themeRes.uniforms.accent,
     ...(drawn && {
       awake: drawn.awake,
-      drawMud: (at) =>
-        slopes.mud?.draw(gl, picture.programs!, { ...drawn, ...at }, sharedTime(atlas)),
+      drawMud: (at) => {
+        const [programs, all] = [picture.programs!, { ...drawn, ...at }];
+        const mud = slopes.mud?.draw(gl, programs, all, sharedTime(atlas));
+        return watered(atlas)?.drawMud(gl, programs, all, mud) ?? mud;
+      },
       drawGround: (at) => {
         modules.drawings!.drawGround(gl, picture.programs!, picture.targets!, { ...drawn, ...at });
         if (drawn.tilt) modules.tiltRead ??= new modules.drawings!.TiltRead();
@@ -384,6 +398,7 @@ const drawFrame = (
         pace.stillCostMs,
         events.folkloreQuads.length ||
           rolling ||
+          atlas.billboards.all?.lively ||
           (day.season?.fireworks && atlas.camera.zoom < FIREWORKS.hideZoom) ||
           answers.touching.some(({ shake }) => shake) ||
           (misty && atlas.reads.mistShows && wild.mistTrail?.lively(now))

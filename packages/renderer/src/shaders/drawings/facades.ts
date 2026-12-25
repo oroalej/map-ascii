@@ -13,7 +13,9 @@ import { cutGlsl } from '../../power/mark';
 import { EXTENT } from '../../raster/tile-space';
 import { asVec3, drawingGlsl, letter, letters } from '../drawings';
 import { leaningGlsl, Shown, tiltGlsl } from '../tilt';
+import { cellHashGlsl } from '../hash';
 import { homeGlowGlsl, homeRoomGlsl } from './homes';
+import { lampQuarterGlsl, shopLampGlsl } from './lamplight';
 import { awningGlsl, Built, builtGlsl, lampGlsl, paintGlsl } from './roofs';
 
 /** What a character of a wall is made of: what color it has, and whether a lamp shines in it. */
@@ -165,7 +167,11 @@ flat out vec4 v_wall;                 // both ends, canvas px
 flat out float v_high;
 flat out int v_die;
 flat out ivec3 v_own;                 // the dice of its building, and which of its ends a tile cut
+flat out int v_quarter;              // what kind of place it is in, for the color of its lamps
+uniform float u_perMeter;
 ${tiltGlsl}
+${cellHashGlsl}
+${lampQuarterGlsl}
 int cut(vec2 end) { return int(any(equal(end, vec2(0.0))) || any(equal(end, vec2(${EXTENT}.0)))); }
 void main() {
   vec2 a = a_who.xy * u_place.xy + u_place.zw, b = a_who.zw * u_place.xy + u_place.zw;
@@ -173,6 +179,8 @@ void main() {
   v_high = a_more.x;
   v_die = int(mod(a_who.x + a_who.y * 7.0 + a_who.z * 3.0, 4096.0));
   v_own = ivec3(int(a_more.y + 0.5) >> 1, cut(a_who.xy), cut(a_who.zw));
+  // The same for all of a building's walls: by one of its dice, and not by where each stands.
+  v_quarter = lampQuarter(0.5 * (a + b), cellHash(ivec2(v_own.x, 41)));
   vec2 along = normalize(b - a), out_ = vec2(along.y, -along.x), heart = 0.5 * (a_who.xy + a_who.zw);
   // From its foot to its top, and a character more all round. One that faces away isn't seen.
   bool right = (gl_VertexID & 1) == 1, top = gl_VertexID > 1;
@@ -197,6 +205,7 @@ flat in vec4 v_wall;
 flat in float v_high;
 flat in int v_die;
 flat in ivec3 v_own;
+flat in int v_quarter;
 ${homeGlowGlsl}
 ${homeRoomGlsl}
 uniform vec2 u_meterOrigin;
@@ -205,6 +214,8 @@ uniform vec2 u_lit[${MAX_CLASSES}];
 uniform float u_lamps;
 uniform ivec4 u_known[${MOST_FACADES * 2}]; // buildings whose walls somebody described (drawings/facades.ts)
 vec2 metersAt(vec2 at) { return u_meterOrigin + (at + u_shift) / u_cell * u_meterStep; }
+int quarterOf(uint room) { return v_quarter; }
+${shopLampGlsl}
 ${lampGlsl}
 ${awningGlsl}
 const ivec3 BRICKS[${codes.length}] = ${array(
@@ -475,7 +486,7 @@ void main() {
   } else if (made.z == ${Made.inside}) {
     // A shop that is open has its light on, or in a brownout a candle here and there.
     float power = u_cut ? texelFetch(u_light, of / ivec2(SUBS), 0).b : 0.0;
-    ink = vec3(1.0, 0.82, 0.5) * mix(light, ${cutGlsl('power')} ? peakOf(lamp) : 1.0, u_night);
+    ink = SHOP_LAMPS[v_quarter] * mix(light, ${cutGlsl('power')} ? peakOf(lamp) : 1.0, u_night);
     if (glyph == 'o') ink *= PLASTER[speck >> 4u & 7u];
   } else if (made.z == ${Made.door}) ink = DOORS[own >> 3u & 3u] * air * light;
   else if (made.z == ${Made.metal}) ink = vec3(0.62, 0.68, 0.78) * air * light;

@@ -4,7 +4,7 @@
  * step, and draws from no random stream, so the traffic is the same whether anybody says so or not.
  */
 import type { EmojiMood } from '@atlas/shared';
-import { paveKey, paveStreet, pavingOf, wearOn, type CrewAsphalt } from '../pavement';
+import { paveKey, paveStreet, pavingOf, slabWear, wearOn, type CrewAsphalt } from '../pavement';
 import { EMOJI } from './emoji';
 import { LifeLine } from './geometry';
 import { sample } from './random';
@@ -56,7 +56,9 @@ export class RoadTalk {
     if (kind > LifeLine.roadMinor || life.geo.dirtLineIds?.includes(id)) return;
     const key = paveKey(id, kind !== LifeLine.roadMinor);
     if (this.crews.streets.has(paveStreet(key))) return;
-    const wear = wearOn(pavingOf(key), day);
+    const wear = life.geo.concreteLineIds?.includes(id)
+      ? slabWear(key, day)
+      : wearOn(pavingOf(key), day);
     const mood =
       wear <= ROAD_TALK.fresh ? 'newroad' : wear >= ROAD_TALK.worn ? 'badroad' : undefined;
     if (mood && sample(Math.floor(m.rank * 2 ** 32), id, TAG) < ROAD_TALK.share[mood]) return mood;

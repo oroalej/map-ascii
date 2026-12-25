@@ -4,8 +4,9 @@ import {
   runtimeDialogueCatalog,
   runtimeCityLife,
   runtimeClimate,
-  runtimeUnpaved,
+  runtimeWays,
   runtimeFacades,
+  runtimeBillboards,
   runtimeScreens,
 } from '@atlas/shared';
 import { notFound } from 'next/navigation';
@@ -52,9 +53,11 @@ export default async function CityPage({ params }: Props) {
           dishes: content.dishes,
           facades: city.facades && runtimeFacades(city.facades),
           screens: city.screens && runtimeScreens(city.screens),
+          billboards: city.billboards && runtimeBillboards(city.billboards),
         })}
         utilitiesDerived={city.streets?.utilities?.derive === true}
-        unpaved={city.streets?.unpaved && runtimeUnpaved(city.streets.unpaved)}
+        unpaved={city.streets?.unpaved && runtimeWays(city.streets.unpaved)}
+        concrete={city.streets?.concrete && runtimeWays(city.streets.concrete)}
         quarters={!!city.quarters}
         humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}

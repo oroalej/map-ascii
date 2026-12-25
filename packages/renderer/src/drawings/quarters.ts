@@ -60,7 +60,7 @@ export function soilUniforms(gl: GL, info: ProgramInfo, frame: DrawingFrame) {
   };
 }
 
-/** What `quarterAtGlsl` asks for. In a past year nobody knows what stood where. */
+/** What `quarterAtGlsl` and `lampQuarterGlsl` ask for. In a past year nobody knows what stood where. */
 export function quarterPlace(gl: GL, info: ProgramInfo, frame: DrawingFrame) {
   const known = heldFor(gl, info, frame.quarters);
   const of = frame.quarters ?? NONE;

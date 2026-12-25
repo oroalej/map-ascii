@@ -1,6 +1,6 @@
 /**
- * Draws the LED screens and the colored light by night, theirs and the lone lamps' (screens/shaders.ts):
- * in every frame, over the ground and whoever moves on it. Those who glide are lit as they are
+ * Draws the LED screens and all the colored light by night, theirs, the lone lamps' and that of
+ * trains, sirens and burning fields (sources.ts), in one way (screens/shaders.ts): in every frame, over the ground and whoever moves on it. Those who glide are lit as they are
  * printed (shaders/drawings/headlights.ts `inBeam`). Without a light in view there is no target.
  */
 import { ramp } from '../characters';
@@ -17,6 +17,7 @@ import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { raisedOf } from '../tilt';
+import { shining, type Shine } from './sources';
 import { castFragment, castVertex, faceFragment, faceVertex, washedFragment } from './shaders';
 
 export const LIGHT = {
@@ -26,16 +27,18 @@ export const LIGHT = {
   /** The light goes as a character comes to cover so much ground, m; so does the screen itself. */
   far: [2.6, 4.2],
   /** At most so many lights a frame: those nearest to the middle of the view. */
-  most: 40,
+  most: 48,
 } as const;
-/** Numbers a light: `a_at`, `a_size`, `a_left` and `a_right`. */
-const PARTS = [4, 4, 3, 3] as const;
-const STRIDE = 14;
+/** Numbers a light: `a_at`, `a_size`, `a_left`, `a_right` and `a_form`. */
+const PARTS = [4, 4, 3, 3, 3] as const;
+export const STRIDE = 17;
 const list = new Float32Array(LIGHT.most * STRIDE);
 
 const averageOf = (colors: readonly (readonly number[])[]) =>
   [0, 1, 2].map((k) => colors.reduce((sum, color) => sum + color[k]!, 0) / colors.length);
 
+/** That of a light which shines all round. */
+const NOWHERE = [0, 0] as const;
 type Spot = { x: number; y: number };
 /** Where a place is on the canvas, px. */
 const placed =
@@ -65,37 +68,45 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
   if (frame.focused || frame.beams === false || shows <= 0) return 0;
   const place = placed(frame);
   const lights: { off: number; parts: readonly number[] }[] = [];
-  const beside = ({ x, y }: Spot, reach: number) => {
-    const far = reach / metersPerPx;
-    return x < -far || y < -far || x > view.width + far || y > view.height + far;
+  const shine = ({
+    at,
+    way = NOWHERE,
+    ahead = 0,
+    half = 0,
+    reach,
+    high,
+    bright,
+    colors: [left, right],
+    widens = 0,
+    windows = 0,
+    both,
+  }: Shine) => {
+    // prettier-ignore
+    const spot = place(at);
+    const [x, y] = [spot.x + (way[0] * ahead) / metersPerPx, spot.y + (way[1] * ahead) / metersPerPx]; // prettier-ignore
+    const far = (reach + half) / metersPerPx;
+    if (x < -far || y < -far || x > view.width + far || y > view.height + far) return;
+    lights.push({
+      // From where its light ends: one that reaches far counts also while it is out of the view.
+      off: Math.hypot(x - view.width / 2, y - view.height / 2) - far,
+      parts: [x, y, ...way, reach, half, high, bright * shows, ...left, ...right, widens, windows, both ? 1 : 0], // prettier-ignore
+    });
   };
-  const add = ({ x, y }: Spot, parts: readonly number[]) =>
-    lights.push({ off: Math.hypot(x - view.width / 2, y - view.height / 2), parts });
   for (const { at, way, width, high, columns } of screens) {
     if (!columns) continue;
-    const [spot, half] = [place(at), columns.length / 2];
-    if (beside(spot, LIGHT.reach + width / 2)) continue;
-    add(spot, [
-      ...[spot.x, spot.y, ...way],
-      ...[LIGHT.reach, width / 2, high, LIGHT.bright * shows],
-      ...averageOf(columns.slice(0, half)),
-      ...averageOf(columns.slice(half)),
-    ]);
+    const middle = columns.length / 2;
+    const colors = [averageOf(columns.slice(0, middle)), averageOf(columns.slice(middle))] as const;
+    shine({ at, way, half: width / 2, reach: LIGHT.reach, high, bright: LIGHT.bright, colors });
   }
+  shining(frame, shine);
   for (const { out: off, state, tip, seed, rising } of loneOf(fixtures)) {
     if ((off && !rising) || state === LampState.dead) continue;
     // One that comes on may blink; its light on the ground only grows.
     const { pool, tint } = rising ?? { pool: 1, tint: 0 };
-    if (!pool) continue;
-    const spot = place(tip);
-    if (beside(spot, LONE_LAMP.radius) || frame.unpowered?.(tip)) continue;
+    if (!pool || frame.unpowered?.(tip)) continue;
     const color = LAMP_TINTS[(tint || seed >> 3) - 1] ?? STREAK.colors.lamp;
-    add(spot, [
-      ...[spot.x, spot.y, 0, 0],
-      ...[LONE_LAMP.radius, 0, LONE_LAMP.high, LONE_LAMP.strength * pool * shows],
-      ...color,
-      ...color,
-    ]);
+    const { radius: reach, high, strength } = LONE_LAMP;
+    shine({ at: tip, reach, high, bright: strength * pool, colors: [color, color] });
   }
   lights.sort((a, b) => a.off - b.off).splice(LIGHT.most);
   lights.forEach(({ parts }, i) => out.set(parts, i * STRIDE));

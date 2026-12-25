@@ -352,12 +352,14 @@ describe('harvest, mist and showers config', () => {
     expect(parses({})).toBe(true);
     expect(parses({ harvest })).toBe(true);
     expect(parses({ harvest: { ...harvest, burningHours: [15, 18] } })).toBe(true);
+    expect(parses({ harvest: { ...harvest, nightBurning: [18.75, 23] } })).toBe(true);
   });
   it.each([
     ['hours out of range', { dryingHours: [8, 25] }],
     ['negative hours', { dryingHours: [-1, 16] }],
     ['reversed hours', { dryingHours: [16, 8] }],
     ['reversed burning hours', { burningHours: [18, 15] }],
+    ['a reversed night of burning', { nightBurning: [23, 19] }],
     ['no source', { source: '' }],
     ['an unknown key', { wet: true }],
   ])('rejects a harvest with %s', (_, change) => {

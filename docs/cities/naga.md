@@ -149,7 +149,7 @@ Harvest and dawn mist (2026-11-05): `climate.crops.rice.harvest` and `climate.mi
 - **Palay drying.** Road drying and the concrete-pavement advice come from [Philippine Star 2010](https://philstar.com/business/agriculture/2010/08/01/598195/due-lack-facilitiesroads-are-also-drying-palay), [DPWH via GMA News 2018](https://www.gmanetwork.com/news/topstories/regions/674111/dpwh-warns-against-drying-of-palay-along-highways/story) and [PalayCheck](https://www.pinoyrice.com/palaycheck/postharvest-management/). Drying on national highways is banned by the DPWH; the map draws it on minor and mid roads. Heaping and covering at night rests on [FAO](https://www.fao.org/4/T1838E/T1838E0V.HTM) alone, for the tropics generally. No source gives hours: 08:00–16:00 is illustrative, as are the strips' places, lengths and share.
 - **Hand tractors.** Tilling and hauling are from [DOST 2026](https://ditosapilipinas.com/national/news/article/02/19/2026/new-dost-rice-transplaner-boosts-productivity/2541) and the [PIDS kuliglig study](https://serp-p.pids.gov.ph/publication_detail?id=3708). The half-and-half share is illustrative.
 - **Ducks.** Herding on newly harvested paddies is from [UPLB](https://www.ukdr.uplb.edu.ph/professorial_lectures/703), nationally. Their presence in Naga's paddies is illustrative, and so is the herder who walks behind them.
-- **Straw burning.** Open burning of rice straw is illegal under [RA 9003 Sec. 48(3)](https://lawphil.net/statutes/repacts/ra2001/ra_9003_2001.html), which counts agricultural waste as solid waste and sets P300–P1,000 and/or 1–15 days. [RA 8749 Sec. 20](https://lawphil.net/statutes/repacts/ra1999/ra_8749_1999.html) is a ban on incineration and exempts traditional agricultural burning, so it isn't the basis here. The map shows burning because [PhilRice](https://www.philrice.gov.ph/dont-burn-rice-straw-philrice/) and others report it as common nationally, not because it is allowed. No source gives a time of day: 08:00–18:00 is illustrative (15:00–18:00 before 2026-12-24). Remove `burningHours` to show none.
+- **Straw burning.** Open burning of rice straw is illegal under [RA 9003 Sec. 48(3)](https://lawphil.net/statutes/repacts/ra2001/ra_9003_2001.html), which counts agricultural waste as solid waste and sets P300–P1,000 and/or 1–15 days. [RA 8749 Sec. 20](https://lawphil.net/statutes/repacts/ra1999/ra_8749_1999.html) is a ban on incineration and exempts traditional agricultural burning, so it isn't the basis here. The map shows burning because [PhilRice](https://www.philrice.gov.ph/dont-burn-rice-straw-philrice/) and others report it as common nationally, not because it is allowed. No source gives a time of day: 08:00–18:00 is illustrative (15:00–18:00 before 2026-12-24). Nor was any source found for burning after dark in Naga or Bicol (web search, 2026-12-25): `nightBurning`, 18:45–23:00, is illustrative too, and so is the share of farms. A fire that creeps some 2.5 m a minute is at the slow end of the 1–30 m a minute measured in stubble in a [Turkish study](https://acikbilim.yok.gov.tr/handle/20.500.12812/100462), read only as searches quote it. Remove `burningHours` and `nightBurning` to show none.
 - **Mist.** No monthly fog record was found for Bicol or any Philippine station. The densities are illustrative, scaled from 1991–2020 PAGASA humidity and minimum temperature at [Daet](https://en.wikipedia.org/wiki/Daet) and [Legazpi](https://en.wikipedia.org/wiki/Legazpi,_Albay), a weak proxy: humidity varies only 82–90 %.
 - **Showers.** (2026-12-23) Days with rain (at least 1 mm) are PAGASA's 1991–2020 normals for [Daet](https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf), about 60 km to the north-northwest. PAGASA lists no normals for Naga or Pili; Legazpi, the next nearest, has 195 such days a year to Daet's 183. How long a shower lasts and how often one comes on the map are illustrative.
 - **Floods.** (2026-12-24) `climate.floods` has 13 barangays from the City Government of Naga's [Contingency Plan 2023–2028](https://www2.naga.gov.ph/wp-content/uploads/2025/01/CONTINGENCY-PLAN-2023-2028.pdf), Table 10, "Estimated Population at Risk from Regular to Frequent Flooding". Each is a circle as large as the hectares given there, round the middle of the barangay, since the plan doesn't say where in it the water stands. The fourteenth is Ninoy and Cory Avenue, from [Executive Order No. 051, s. 2025](https://www2.naga.gov.ph/wp-content/uploads/2025/01/EXECUTIVE-ORDER-NO.-2025-051.pdf), on recurrent flooding there. Which streets fill in and between them, how deep and how fast is illustrative. A real map of low ground exists (Project NOAH's flood hazard maps), but could not be reached.
@@ -291,6 +291,8 @@ Record each item in `packages/content/cities/naga/` with its sources:
 **Walls of known buildings (2026-12-24, owner request for detailed and accurate walls on the tilted map).** `facades` in `city.json` describes 32 buildings from what is written about them or shown in photographs, each with its source: the cathedral's dark volcanic stone, the Basilica's white and yellow, the Shrine's red brick, the brick arches of the Holy Rosary Minor Seminary, SM City's blue and white, the old wooden and white houses on Barlin Street, Elias Angeles Street and Peñafrancia Avenue, and the names on malls and hotels. The sources name colors in words, so the shades are ours. No page was found that describes the walls of City Hall, UNC or the Coliseum. San Francisco Church was bare concrete in 2011 and may have been redone since, so it is left out. The boards of all other shops name a trade, not the shop.
 
 **LED screens and lone lamps (2026-12-25, owner request).** `screens` in `city.json` has five: beside Panganiban Drive at Ninoy and Cory Avenue and at Mayon Avenue, at the Naga Rotonda, on Magsaysay Avenue at Riverdale Street, and on Elias Angeles Street by Plaza Rizal. **All five are illustrative.** We searched for LED screens and digital billboards in Naga City and found no source for any, with a place or without one. We chose busy junctions with room beside the street in OSM's outlines. Size, hours (05:30 to midnight) and ads are made up, and no ad shows a brand. What the city says about signs, read only as search results quote it because naga.gov.ph could not be opened: Ordinance 1999-085 regulates billboards and neon lights, and Ordinance 2004-123 taxes billboards. If somebody knows a real one, replace the nearest with its place and source. Lone lamps are illustrative too: a proposed ordinance on the lighting of streets and passageways has the barangays list the bulbs to replace, so there are such lamps, but no list of them was found.
+
+**Billboards (2026-12-26, owner request).** `billboards` in `city.json` has fourteen: three beside Roxas Avenue, five beside the Maharlika Highway, four beside the Almeda Highway and two beside Mabolo Road. **All are illustrative.** We found no source for where any stands, only that there are some: Ordinance 99-085 regulates them, and Ordinances 2006-018 and 2006-026 rent out city land for them (read as search results quote them). We chose open ground 17 m from the middle of the road and at least 5 m from any building in OSM's outlines. Their size is within the national rules, at most 250 m² and 36 m high (DPWH Department Order 153, 2024, and Memorandum Circular 25, 2022). That tarps are rolled down before a typhoon, and that others tear, follows reports from Metro Manila (Inquirer, "MMDA orders advertisers to roll down tarps amid threat of 'Rosita'", 2018; on Pedring, 2011). If somebody knows a real one, replace the nearest with its place and source.
 
 **Missing trees (2026-12-24, the same request).** OSM and the pack know about 4,000 trees and three woods. `canopy` in `city.json` adds 59,964 trees and 290 woods (295 ha) from Meta and WRI's canopy height map (DATA.md "Trees from the canopy height map"). Carolina gets the most (10,280), then Cararayan, Panicuason and Pacol with over 6,000 each. They line the creeks and the Bicol River's banks and stand in the yards between the houses. The pictures over Naga are from December 2015 to September 2019, so a few have been cut since, and what was planted since is missing. Their kinds are not known: which of them the map draws as a palm or in bloom is made up. They have no planting date, so the timeline shows them, as all that is undated, from `map_from` on.
 
@@ -805,6 +807,8 @@ For owner review in `pnpm dev`:
 
 `streets.unpaved` lists 97 ways: the 62 roads that OpenStreetMap tags `surface=unpaved`, `compacted` or `ground` and the 35 farm tracks (`highway=track`) in the download of October 8, 2026. None was checked on site, and a road without a tag is not claimed to be paved. 11 of them lie outside the published map. What happens on them is illustrative: the dust on the trees, the mud on the tires, and how soon rain and sun change either.
 
+`streets.concrete` lists the 417 ways that OpenStreetMap tags as concrete in the same download. None was checked on site, and a road without a tag is not claimed to be of asphalt, though it is drawn so.
+
 For owner review in `pnpm dev` (`&month=4` is dry, and with the Wind set to Storm it rains):
 
 | What | Where |
@@ -819,14 +823,16 @@ For owner review in `pnpm dev` (`&month=4` is dry, and with the Wind set to Stor
 
 ## Street works
 
-The pack's `life.works` has a garbage round from 05:00 to 11:00, and road repairs and construction sites from 07:00 to 17:00 (SPEC §4 "Street works"). All are illustrative simulations, not the city's collection schedule or a record of real projects.
+The pack's `life.works` has a garbage round from 05:00 to 11:00, road repairs, new concrete and construction sites from 07:00 to 17:00, and checkpoints of the police from 21:00 to 04:00 (SPEC §4 "Street works"). All are illustrative simulations, not the city's collection schedule or a record of real projects.
 
 - **Garbage round.** [Ordinance No. 2001-056](https://www2.naga.gov.ph/prev-ordinance/ordinance-no-2001-056/) has each garbage truck carry a bell or a sound system to announce that it is coming, and people bring their garbage to the pick-up point only at the scheduled time. [Naga City holds truck blessing to boost waste and emergency services](https://www2.naga.gov.ph/naga-city-holds-truck-blessing-to-boost-waste-and-emergency-services/) shows that the trucks are the city's own. The morning hours, the way the truck takes, where it stops, the sound of its bell, its crew and how many neighbors come out are illustrative.
 - **Road repairs.** Manila Bulletin, December 20, 2024, [DPWH to open 2 lanes on Andaya Highway to ease heavy traffic](https://mb.com.ph/2024/12/20/dpwh-to-open-2-lanes-on-andaya-highway-to-ease-heavy-traffic): "A stop-and-go scheme every 30 minutes that allows southbound and northbound traffic is being implemented in Barangay Cabutagan". It shows only that traffic takes turns past road works in the province. Which street is dug up on which day, the hours, the short turns, the crew, its tools and how fast it gets done are illustrative.
+- **New concrete.** Manila Bulletin, December 18, 2024, [DPWH, PNP move to ease heavy traffic in Camarines Sur](https://mb.com.ph/2024/12/18/dpwh-pnp-move-to-ease-heavy-traffic-in-camarines-sur): reblocking, the breaking up and recasting of concrete slabs, had closed a lane of the highway in the province. How it is done follows the Department of Public Works and Highways ([Department Order No. 29, 1999](https://www.dpwh.gov.ph/DPWH/sites/default/files/issuances/DO_029_S1999.pdf)). No report of such a job on a street in Naga was found: where they are, how long each day's work takes, the 15 days a half is closed, the 4.5 m from joint to joint and the paw prints are illustrative.
+- **Night checkpoints.** [Executive Order No. 2010-031](https://www2.naga.gov.ph/wp-content/uploads/2021/07/eo2010-031.pdf) of the city ordered daily checkpoints in its 27 barangays, at places and times that the police and the Public Safety Office set. It is old, and whether it still applies wasn't found. News of checkpoints since: [GMA, June 2024](https://gmanetwork.com/news/topstories/regions/911713/rider-flees-checkpoint-hits-police-vehicle/story), and [Bicol Mail, April 2025](https://www.bicolmail.net/single-post/city-eyed-as-hot-car-gateway-naga-police-roll-out-holy-week-summer-security). What one looks like follows the rules of the national police as [Rappler](https://www.rappler.com/nation/3692-scared-of-checkpoints-know-your-rights) and [GMA](https://gmanetwork.com/news/topstories/specialreports/290336/infographic-what-a-police-checkpoint-should-look-like/story) explain them: a lit place, officers in uniform, a marked car, headlights dimmed, and only a look from outside. Where they stand on which night, their hours, and how long they look are made up, and the officers stand for nobody in particular.
 - **Potholes.** Bicol Mail, April 21, 2023, [DPWH Cam. Norte fixing road potholes in rush](https://www.bicolmail.net/single-post/dpwh-cam-norte-fixing-road-potholes-in-rush): in the province next to this one potholes came in the long rainy days since December, and were patched once it was dry. How many open in each month follows the rainy days at Daet (`climate.showers`). Where they are, how large, how full, and how long until a crew comes are illustrative: none is a report of a real pothole.
 - **Construction sites.** They are made up and cite nothing: no building that goes up on the map is a real project, planned or under way, and the land it stands on is only land where OpenStreetMap has nothing. Where they are, how long they take, their size, the crew and the crane are illustrative.
 
-With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 77% of days, two on 13% and none on 10% (120 days from December 24, 2026, in the simulation).
+With `share` 0.36 the streets of the center (about 1.3 × 0.7 km around `lat=13.6240&lng=123.1850`) have one crew on 80% of days, two on 10% and none on 10% (120 days from December 24, 2026, in the simulation).
 
 For owner review in `pnpm dev`, one place for each day, in today's city. Crews and building sites only take land and streets that are free, so they stand elsewhere with older map files: `pnpm data:fetch --force` gets the pinned ones. The Time decides how far they are: 07:30 cutting, 10:00 digging, 13:30 filling, 15:30 rolling, 18:00 only the patch.
 
@@ -835,13 +841,24 @@ For owner review in `pnpm dev`, one place for each day, in today's city. Crews a
 | December 24, 2026 | `/naga?lat=13.62870&lng=123.18796&z=19` |
 | December 25 | `/naga?lat=13.62675&lng=123.18382&z=19` |
 | December 26 | `/naga?lat=13.62536&lng=123.18444&z=19` |
-| December 27 | `/naga?lat=13.61985&lng=123.18249&z=19` |
+| December 27 | `/naga?lat=13.62870&lng=123.18796&z=19` |
 | December 28 | `/naga?lat=13.62391&lng=123.18798&z=19` |
 | December 29 | `/naga?lat=13.62351&lng=123.18843&z=19` |
 | December 30 | `/naga?lat=13.62668&lng=123.18277&z=19` |
 | December 31 | `/naga?lat=13.62669&lng=123.18378&z=19` |
 | January 1, 2027 | `/naga?lat=13.62542&lng=123.18446&z=19` |
 | January 2 | `/naga?lat=13.62357&lng=123.18846&z=19` |
+
+New concrete on December 24, 2026: `/naga?lat=13.62673&lng=123.19656&z=20` (its first half dries; the other half is broken up from January 1), `/naga?lat=13.61970&lng=123.16848&z=20` (gravel), `/naga?lat=13.60806&lng=123.20138&z=20` and `/naga?lat=13.61460&lng=123.21337&z=20` (their second halves dry). Checkpoints, from 21:00 on:
+
+| Night of | Where |
+| --- | --- |
+| December 24, 2026 | `/naga?lat=13.62815&lng=123.19107&z=19.5` |
+| December 25 | `/naga?lat=13.62683&lng=123.18279&z=19.5` |
+| December 26 | `/naga?lat=13.62398&lng=123.18801&z=19.5` |
+| December 27 | `/naga?lat=13.62391&lng=123.18798&z=19.5` |
+| December 28 | `/naga?lat=13.62964&lng=123.19997&z=19.5` |
+| December 29 | `/naga?lat=13.62014&lng=123.19016&z=19.5` |
 
 There are about 57 potholes to a square kilometer in December and 32 in May (the 49 tiles around the center). To see them full, set the Wind to Storm and wait a minute: `/naga?lat=13.62904&lng=123.19227&z=19.4` and `/naga?lat=13.62608&lng=123.20247&z=19.4` have several, with neighbors at the curb and somebody splashed every few minutes.
 
@@ -906,6 +923,28 @@ For owner review in `pnpm dev`, set the Wind to Storm in the menu:
 | A generator at the mall in the dark, at 22:00, 25 to 45 seconds after the cut | `/naga?lat=13.6146&lng=123.1936&z=18` |
 | A sheet that tears off a roof, after 50 to 80 seconds, and the tarp | `/naga?lat=13.62603&lng=123.18208&z=19.5` |
 | Leaves in the gusts, and on the ground after two minutes | `/naga?lat=13.63155&lng=123.18407&z=19.5` |
+
+## River banks, creeks and rapids
+
+Asked for by the owner on 2026-12-25 (SPEC §4 "Water"). The river, the creeks, the ponds and how steep the land is are mapped; what the banks are made of, where the rocks lie and which piece of a bank falls in are illustrative.
+
+- *Bends.* A river cuts the outer bank of a bend steep and lays sand and mud down along the inner one ([cut bank](https://en.wikipedia.org/wiki/Cut_bank), [bank erosion](https://en.wikipedia.org/wiki/Bank_erosion)). The map follows that rule at Naga's own bends; no survey of them was found.
+- *Stones.* Parts of the Naga River have built banks: a 1.08 km revetment with sheet piles and riprap at Barangay Tabuco was finished in early 2025 ([Context.ph](https://context.ph/?p=35696)). Where exactly it runs was not found, so the stony stretches on the map are not that one, nor any other.
+- *Rapids.* Streams have rapids at slopes of about 1 to 5 %, and steps and pools above that ([channel types](https://en.wikipedia.org/wiki/Channel_types)). The map goes by the relief, which knows the land in steps of some 100 m, so a short drop is missed.
+- *Left out: a river that moves over the years.* No map or survey of how the Naga or the Bicol River has shifted in recent times was found. Drawn on the year slider it would pass for history, so pieces of the banks only fall in after floods and heal again. The one change that is sourced, the cut of the old bend, stays ("The old river bend").
+- *Waiting for map data.* The fish ponds by the Bicol River (about 13.6186, 123.173) are not on OpenStreetMap, so the map has no water there to lie still.
+
+For owner review in `pnpm dev`:
+
+| What | Where |
+| --- | --- |
+| Steep, stony and grassy banks at a bend, trees in the water, noon | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
+| The same at Magsaysay Bridge | `/naga?lat=13.6328&lng=123.1953&z=19.2&month=8` |
+| Rapids below Isarog | `/naga?lat=13.65693&lng=123.32247&z=19` |
+| A creek on the plain | `/naga?lat=13.6170&lng=123.2017&z=19.2` |
+| A still pond | `/naga?lat=13.61685&lng=123.22684&z=19.5` |
+| A creek that pours into the Bicol River: pick Downpour and wait three minutes | `/naga?lat=13.6112&lng=123.1858&z=18.3` |
+| Banks that give way: pick Downpour, wait two minutes | `/naga?lat=13.6313&lng=123.2122&z=19.5&month=8` |
 
 ## Traffic lights: brownouts, nights and motorcycles
 

@@ -20,7 +20,7 @@ export type Bubble = { id: string; says?: DialogueWork; mood: EmojiMood; until: 
 export const beaconOf = (craft: CraftType, seed: number, clock: number): Beacon =>
   craft === 'towtruck'
     ? { colors: [0, 0], half: Math.floor(clock / 0.5 + sample(seed, 0, 11)) % 2 ? 1 : 0 }
-    : sirenBeacon(craft, seed, clock)!;
+    : sirenBeacon(seed, clock);
 
 /** A vehicle that is out of the traffic for as long as it takes part. */
 export class Car {

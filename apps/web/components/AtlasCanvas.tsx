@@ -9,6 +9,7 @@ import {
   type RuntimeDialogueCatalog,
   type ClimateConfig,
   type FacadeLook,
+  type BillboardLook,
   type ScreenLook,
   type TrafficMix,
 } from '@atlas/shared';
@@ -94,11 +95,13 @@ export function AtlasCanvas({
   climate,
   facades,
   screens,
+  billboards,
   timezone,
   cityLife,
   dialogue,
   utilitiesDerived = false,
   unpaved,
+  concrete,
   quarters = false,
   humpsDerived = false,
 }: {
@@ -106,6 +109,7 @@ export function AtlasCanvas({
   requestLandmarks?: (() => void) | undefined;
   utilitiesDerived?: boolean;
   unpaved?: string | undefined;
+  concrete?: string | undefined;
   quarters?: boolean;
   humpsDerived?: boolean;
   slug: string;
@@ -116,6 +120,7 @@ export function AtlasCanvas({
   climate?: ClimateConfig | undefined;
   facades?: readonly FacadeLook[] | undefined;
   screens?: readonly ScreenLook[] | undefined;
+  billboards?: readonly BillboardLook[] | undefined;
   timezone?: string | undefined;
   cityLife?: RuntimeCityLife | undefined;
   dialogue?: RuntimeDialogueCatalog | undefined;
@@ -248,6 +253,7 @@ export function AtlasCanvas({
         tilt,
         utilities: { derive: utilitiesDerived },
         unpaved,
+        concrete,
         quartersUrl: quarters ? `/tiles/${slug}.quarters.json` : undefined,
         humps: { derive: humpsDerived },
         tilesUrl: `/tiles/${slug}.pmtiles`,
@@ -272,6 +278,7 @@ export function AtlasCanvas({
         climate,
         facades,
         screens,
+        billboards,
         runoff: climate?.runoff && (() => loadRunoff(slug)),
         hills: climate?.mountain && (() => loadHills(slug)),
         lay: climate?.crops?.lay && (() => loadLay(slug)),
@@ -369,11 +376,13 @@ export function AtlasCanvas({
     climate,
     facades,
     screens,
+    billboards,
     timezone,
     cityLife,
     dialogue,
     utilitiesDerived,
     unpaved,
+    concrete,
     quarters,
     humpsDerived,
   ]);

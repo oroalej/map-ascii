@@ -10,15 +10,16 @@
  * undefined where a tile has no river. A tile has the banks that lie in it, and what they bare or
  * cover may reach into the next: near an edge, ask that one too.
  */
-import { risen } from './river-look';
-export { FLOOD_REACH, RiverPart, risen, riverTone } from './river-look';
-
-/**
- * Numbers a sample of a bank: the bank itself, x and y; the water's edge at its lowest, and at its
- * highest; how much of a sandbar it is there, 0–1; and 1 where no strip leads to it from the sample
- * before, at the start of a bank and in the tile's margin.
- */
-export const BANK_STRIDE = 8;
+import { BANK_STRIDE, risen } from './river-look';
+export {
+  BANK_KIND,
+  BANK_STRIDE,
+  BankKind,
+  FLOOD_REACH,
+  RiverPart,
+  risen,
+  riverTone,
+} from './river-look';
 
 /** How much of a strip is out of the water, 0–1; of the land beside it so much is under (`risen`). */
 export const drawnBack = (river: number): number => Math.min(1, Math.max(0, -river));

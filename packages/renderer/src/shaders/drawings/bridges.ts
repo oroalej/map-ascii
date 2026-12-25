@@ -20,6 +20,8 @@ export const BRIDGE = {
   joints: 12,
   /** How wide the dark is right beside the deck, m, wherever the sun stands. */
   beside: 0.7,
+  /** And for how far on the deck lies in the water, broken up by the waves, m. */
+  mirrored: 1.9,
   /** Up to how much ground a character covers, m, a footbridge shows its boards. */
   boards: 0.7,
 } as const;
@@ -48,7 +50,7 @@ void main() {
   v_runs = a_runs;
   vec2 way = v_ends.zw - v_ends.xy;
   vec2 dir = way / max(length(way), 1e-3), n = vec2(-dir.y, dir.x);
-  float past = length(u_box), wide = (a_shape.x + ${float(BRIDGE.beside)}) * u_perMeter + past;
+  float past = length(u_box), wide = (a_shape.x + ${float(BRIDGE.beside + BRIDGE.mirrored)}) * u_perMeter + past;
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   vec2 to = mix(v_ends.xy - dir * past, v_ends.zw + dir * past, q.x) + n * mix(-wide, wide, q.y);
   gl_Position = vec4((to + u_offset) / u_box / u_slots * 2.0 - 1.0, 0.0, 1.0);
@@ -110,6 +112,13 @@ void main() {
     // From farther up it is one row of posts.
     post = post || (band && !slab && kind == ${DeckKind.road});
     put(kind == ${DeckKind.rail} ? (post ? '+' : line) : post ? '#' : line == '-' ? '=' : line, clear(stone) * (post || band ? 1.3 : 1.05), seen);
+    return;
+  }
+  if (!slab && !band && side > half_ && made == ${Ground.water} && d <= 0.0) {
+    // The deck lies in the water beside it, wherever the sun has its shadow, broken up by the waves.
+    float far = (side - half_) / ${float(BRIDGE.beside + BRIDGE.mirrored)};
+    if (far > 1.0 || float(hash >> 16u & 255u) / 255.0 < 0.1 + 0.9 * far) discard;
+    put(dice < 0.3 ? '~' : dice < 0.65 ? '-' : ' ', dice < 0.65 ? mix(vec3(0.32, 0.36, 0.38), vec3(0.1, 0.24, 0.42), far) * (1.0 - 0.6 * u_lamps) : vec3(0.0), seen);
     return;
   }
   if (side > rail || band) discard;

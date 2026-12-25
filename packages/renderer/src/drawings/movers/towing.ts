@@ -43,7 +43,7 @@ export function bumped(
   // Once for the two of them.
   if (end === 'tail' || !time || pen.aloft || pen.measured) return;
   const before = pen.flags;
-  const { length } = VEHICLES[vehicle];
+  const { height, length } = VEHICLES[vehicle];
   const cell = [pen.wide, pen.tall] as const;
   const put = (marks: readonly Colored[], ahead: number, glows: boolean) => {
     for (const { glyph, col, row, color } of marks) {
@@ -54,12 +54,14 @@ export function bumped(
     }
   };
   pen.body = false;
+  pen.base += height;
   put(burstMarks(since, id, cell), length / 2, true);
   if (steam && pen.size <= LAMPED) {
     const way = [fx * metersPerPx, fy * metersPerPx] as const;
     const wind = pen.frame.weather.wind ?? undefined;
     put(steamMarks(time, id, steam, cell, way, wind), length / 2 - VAPOR.hood, false);
   }
+  pen.base -= height;
   pen.flags = before;
 }
 
@@ -88,7 +90,9 @@ export function towing(
   const put = (glyph: string, px: number, py: number, color: number, onBed = true) => {
     pen.flags = on;
     pen.body = onBed;
+    pen.base = onBed ? highAt(0, 0) : 0;
     mark(pen, glyph, px, py, color);
+    pen.base = 0;
   };
   /** All of this goes with the truck, if that is on the screen: up in the hand, and over people. */
   const goes = () => (pen.riding = count > first);

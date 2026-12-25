@@ -7,6 +7,7 @@ import { CellBit } from '../../life/config';
 import { Flag } from '../../shaders/drawings/agents';
 import type { Beside } from '../beside';
 import { casters, DIMS } from '../shade';
+import type { Form } from '../stand';
 import { Role, type Stamp } from '../stamps';
 import { inPx, middleOf } from './facing';
 import type { Casting, Pen } from './pen';
@@ -29,6 +30,9 @@ const SHADES = 0.4;
 
 /** What each instance of the frame draws. */
 export const drawn: Slot[] = [];
+
+/** How each stands up on a map that leans (drawings/stand), if it does. */
+export const forms: (Form | undefined)[] = [];
 
 /** Which of them people can't be seen under: vehicles and stalls. */
 export const solid: boolean[] = [];
@@ -162,6 +166,7 @@ export function again(most: number, [wide, tall]: readonly [number, number]) {
     grow();
     order[count] = count;
     drawn[count] = drawn[one]!;
+    forms[count] = forms[one];
     solid[count] = stands[count] = true;
     lowest[count] = false;
     rides[count] = -1;
@@ -222,7 +227,11 @@ export function add(
 ) {
   const { box, sheet, slots } = pen;
   const casts = pen.casting;
-  pen.casting = undefined;
+  const form =
+    pen.stand && pen.size < 4 && !pen.aloft && (pen.base || !(pen.flags & CellBit.bird))
+      ? (pen.form ?? pen.stand.liftedForm(pen, casts))
+      : undefined;
+  pen.casting = pen.form = undefined;
   let slot = sheet.slots.get(key);
   if (slot?.scale !== scale) {
     if (scale && pen.fresh <= 0) {
@@ -283,6 +292,7 @@ export function add(
   if (pen.tying) pen.tied = over;
   order[count] = Math.floor(over) * 65536 + count;
   drawn[count] = slot!;
+  forms[count] = form;
   solid[count] = pen.body;
   opens[count] = pen.open;
   rides[count] = pen.riding || pen.alarmed ? count - 1 : -1;
