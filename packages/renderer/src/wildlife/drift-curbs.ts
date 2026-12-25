@@ -221,7 +221,10 @@ export function litterAt(
       const { kind } = treeLook(species, seed, records[i + 5]!);
       const now = treeNow(year!, kind, seed);
       const fluff = species.kinds[kind]?.fluff;
-      if (Math.max(now.leaves, fluff ? 0 : now.flowers) >= BARE && dx * dx + dy * dy < radius * radius)
+      if (
+        Math.max(now.leaves, fluff ? 0 : now.flowers) >= BARE &&
+        dx * dx + dy * dy < radius * radius
+      )
         best.hidden = true;
       const shed = driftUnder(season, now.leaves, fluff);
       if (shed <= DRIFTS.least) return;
