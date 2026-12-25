@@ -263,6 +263,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
         // The water runs with Life's clock.
         ...((lifeActive(atlas) && watered(atlas)?.places) || []),
         ...(fire.fireSight?.places ?? []),
+        ...(wild.fields?.fires ?? []).map(({ at: [lng, lat], strength }) => ({ kind: 'stubble' as const, lng, lat, force: strength })), // prettier-ignore
       ],
       cover: reads.classShares,
       ...reads.classesAround(),

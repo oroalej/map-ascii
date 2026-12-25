@@ -28,7 +28,6 @@ vec4 homeAt(uint id) {
 /** Needs `cellHash` before it. */
 export const homeGlowGlsl = /* glsl */ `
 uniform float u_time;
-const vec3 LAMP = vec3(1.0, 0.78, 0.36);
 int diceOf(vec4 home) { return int(home.g * 255.0 + 0.5); }
 // The light of a home's television, the same in every window it shines through.
 vec3 televisionOf(vec4 home) {
