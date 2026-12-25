@@ -41,6 +41,8 @@ export type PickGrid = {
   /** What draws into those of what stands still, and they themselves. */
   ground: WebGLFramebuffer;
   groundPicks: WebGLTexture;
+  /** The depth and the stencil of both. */
+  marks: WebGLRenderbuffer;
   /** How muddy the rivers are, a texel each, while any of them is (life/river-look.ts `muddyGlsl`). */
   mud?: WebGLTexture | undefined;
   /** Whether that has just been drawn anew. */

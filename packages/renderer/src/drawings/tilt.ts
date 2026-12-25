@@ -11,7 +11,12 @@ import { fullscreenVertex } from '../shaders/fullscreen';
 import type { Tilt } from '../tilt';
 import { drawingUniforms, Marked, type Drawing, type DrawingFrame } from './frame';
 
-export type ShownTarget = { texture: WebGLTexture; framebuffer: WebGLFramebuffer; size: string };
+export type ShownTarget = {
+  texture: WebGLTexture;
+  framebuffer: WebGLFramebuffer;
+  size: string;
+  marks?: WebGLRenderbuffer;
+};
 const held = new WeakMap<Programs, ShownTarget>();
 
 export const linkTilt = (gl: GL, programs: Programs) =>
@@ -55,6 +60,11 @@ export function findShown(
     held.set(programs, (target = { texture, framebuffer, size }));
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+  if (target.marks !== frame.marks) {
+    // What else stands tells of itself where the picks have it on top (upright.ts).
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.RENDERBUFFER, frame.marks); // prettier-ignore
+    target.marks = frame.marks;
+  }
   gl.useProgram(program.program);
   const base = targets.subBase;
   setChangedUniforms(

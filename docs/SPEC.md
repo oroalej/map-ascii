@@ -31,8 +31,9 @@ Zoom is continuous (web-mercator zoom 15 → 21). The Region and City levels are
 
 The map is top-down and north-up: its ground never tilts or rotates, and there is one camera mode. Tilt, below, is the one exception to the view from straight above. Drag to pan; scroll or pinch to zoom around the cursor or pinch center.
 
-**Tilt.** A trial, off by default (`ROADMAP.md` "Open decisions"). Buildings and tall trees lean away from the middle of the screen, as a camera hanging over the city sees them: more toward the edges, more the taller they are, and not at all in the middle, which is seen from straight above.
+**Tilt.** A trial, off by default (`ROADMAP.md` "Open decisions"). Buildings, trees and poles lean away from the middle of the screen, as a camera hanging over the city sees them: more toward the edges, more the taller they are, and not at all in the middle, which is seen from straight above.
 - The menu offers Off, 15% and 30%. The percentage is how far from straight down (0%) to level (100%) the corners of the screen are seen: 15% is 13.5 degrees, and 30% is 27. Heights count more than they are, as on a relief map, or a low house would hardly show a wall: a house of 4 m as 13, a block of 15 m as 32. What is higher than 30 m leans no farther.
+- Poles stand up too, with the wires strung between them, and streetlights hang out over the road. A post hides what is behind it, and a click on a lamp's head is for that lamp.
 - The ground stays flat, and so do the streets, people and vehicles on it. The map stays north-up, and it is still drawn only with characters.
 - It is for close views: it fades out between about z18 and z17, and nothing leans farther out.
 - The walls that come into view are whole facades in characters, from corner to corner and from the ground to the roof's edge, by day and by night:
