@@ -69,16 +69,19 @@ void main() {
 
 const LEAVES = ['tree_crown', 'trees', 'tree'] as const;
 
+/** Whether a place is under a roof, which keeps the light off what is behind. */
+export const walledGlsl = /* glsl */ `${shownGlsl}
+bool walled(vec2 at) {
+  int cls = classAt(at);
+  return ${LEAVES.map((name) => `cls != ${classId(name)}`).join(' && ')} && roofed(${subAt('at')});
+}`;
+
 export const headlightFragment = /* glsl */ `${drawingGlsl}
 flat in vec4 v_lamp;
 flat in vec4 v_light;
 flat in vec4 v_fog;
 flat in mat4 v_ways;
-${shownGlsl}
-bool walled(vec2 at) {
-  int cls = classAt(at);
-  return ${LEAVES.map((name) => `cls != ${classId(name)}`).join(' && ')} && roofed(${subAt('at')});
-}
+${walledGlsl}
 // How far into the middle of a light that is so wide, 0-1.
 float inside(float off, float wide) { return max(1.0 - off * off / (wide * wide), 0.0); }
 void main() {
@@ -140,12 +143,17 @@ void main() {
 }
 `;
 
+/** Whether a character is a shadow's own (clouds.ts, leaf-shadows.ts): in such light there is none left of it. */
+export const inkedGlsl = /* glsl */ `
+bool inked(vec3 color) { return color.b < 0.4 && color.b > 1.45 * color.r && color.b > 1.3 * color.g; }`;
+
 export const litFragment = /* glsl */ letters(`${drawingGlsl}${placeGlsl}
 uniform sampler2D u_beams;
 uniform sampler2D u_was;       // the picks as they were
 uniform sampler2D u_ground;    // those of what stands still, without anyone or anything on it
 ${cellHashGlsl}
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
+${inkedGlsl}
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   vec4 beam = texelFetch(u_beams, at, 0), was = texelFetch(u_was, at, 0);
@@ -157,9 +165,9 @@ void main() {
   int glyph = int(was.a * 255.0 + 0.5) & 127;
   // In steps, each character of the ground with its own, so that an edge is one of characters.
   int lit = int(beam.r * 4.0 + 0.9 * dice), hazy = int(beam.g * 4.0 + 0.9 * dice), red = int(beam.b * 3.0 + 0.9 * other);
-  bool wall = beam.a > ${float((MADE.wall + MADE.leaf) / 2)}, leaf = !wall && beam.a > ${float((MADE.leaf + MADE.ground) / 2)};
+  bool wall = beam.a > ${float((MADE.wall + MADE.leaf) / 2)}, ink = inked(was.rgb), leaf = !wall && !ink && beam.a > ${float((MADE.leaf + MADE.ground) / 2)};
   bool line = glyph == '-' || glyph == '_' || glyph == '=' || glyph == '~';
-  bool thin = glyph == ' ' || glyph == '.' || glyph == ''' || glyph == '\`' || glyph == ',' || glyph == ':' || glyph == ';';
+  bool thin = glyph == ' ' || glyph == '.' || glyph == ''' || glyph == '\`' || glyph == ',' || glyph == ':' || glyph == ';' || ink;
   vec3 color = was.rgb;
   // Lane lines, arrows and crossings throw the light back to where it came from: they shine long
   // before the road round them does, and are dark again once it is gone. A kerb is no paint.

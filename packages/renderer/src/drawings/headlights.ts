@@ -40,6 +40,11 @@ const STRIDE = 12 + 4 * IN_WAY;
 const ATTRIBUTES = STRIDE / 4;
 const list = new Float32Array(MOST * STRIDE);
 
+/** A vehicle's lamps: the middle between them, m from the canvas's corner, the way they shine and how. */
+export type Lamps = Pick<Stander, 'x' | 'y' | 'way'> & { light: Headlights };
+/** Those of the frame, and who stands about, for the shadows they throw (headlight-shadows.ts). */
+let [shining, about]: [Lamps[], Stander[]] = [[], []];
+
 /** Whoever stands on the ground, as wide as they are; a group on foot is one. */
 const sizeOf = ({ kind, vehicle, people }: VisibleAgent): Stander['half'] | undefined => {
   if (vehicle) return [VEHICLES[vehicle].length / 2, VEHICLES[vehicle].width / 2];
@@ -66,6 +71,7 @@ export function tellGlare(
 export function packHeadlights(out: Float32Array, frame: DrawingFrame): number {
   const { view, grid, placement, metersPerPx, daylight, weather, focused, agents } = frame;
   const near = ramp(characterMeters(view.camera), [FAR[1], FAR[0]]);
+  [shining, about] = [[], []];
   if (focused || !frame.beams || near >= 1) return 0;
   const { fogLies } = weather;
   const lampDay = driversDay(weather.lampDay ?? daylight, weather.rain);
@@ -113,8 +119,10 @@ export function packHeadlights(out: Float32Array, frame: DrawingFrame): number {
     out.set([light.off, light.reach, light.spread, light.strength * (1 - near)], from + 4);
     out.set([light.cone, light.fog * (1 - near), light.tail * (1 - near), 2 * half[0]], from + 8);
     inTheWay(front, light, standing).forEach((one, k) => out.set(one, from + 12 + 4 * k));
+    shining.push({ ...front, light });
     for (const one of afoot) if (inTheEyes(front, light, one.at)) minding.push(one);
   });
+  about = standing;
   if (looks) {
     const draw = () => sample(glare.count++, 0, 59);
     glare.at = minding[Math.floor(draw() * minding.length)]?.place;
@@ -135,11 +143,13 @@ type Target = {
 /** Goes with the program, and so with the context. */
 const held = new WeakMap<ProgramInfo, Target>();
 /** What is lit in this frame, once it is drawn. */
-let shone: WebGLTexture | undefined;
+let shone: Target | undefined;
+/** The same for whoever goes on from it: what is lit, the picks as they were before, and by whom. */
+export const headlightsNow = () => shone && { beams: shone.beams, was: shone.was, lamps: shining, standing: about }; // prettier-ignore
 
 /** What `beamGlsl` asks for; `none` is any texture, for a frame without beams. */
 export const beamUniforms = (none: WebGLTexture) => ({
-  u_beams: shone ?? none,
+  u_beams: shone?.beams ?? none,
   u_beamed: shone ? 1 : 0,
 });
 
@@ -187,7 +197,7 @@ export const drawHeadlights: Drawing = (gl, programs, targets, frame) => {
   );
   gl.bindVertexArray(programs.emptyVao);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  shone = target.beams;
+  shone = target;
 };
 
 function readyTarget(gl: GL, info: ProgramInfo, slots: readonly [number, number]): Target {
