@@ -14,6 +14,7 @@ import { BirdPose } from '../../life/birds';
 import { drawSeedOf, sample } from '../../life/exhaust';
 import type { VisibleAgent } from '../../life/simulate';
 import type { Drawn } from '../../drawings/stamps';
+import { clamp, turnFrom } from '../../math';
 import { between } from '../../touch/ink';
 import type { LngLat } from '../../wildlife/scene';
 import { cornerOf, isToil, shiftOf, WORK, type Farm } from '../farms';
@@ -252,10 +253,7 @@ type Now = {
   unseen: (x: number, y: number, by?: number) => boolean;
 };
 
-const clamp = (at: number, least: number, most: number) => Math.max(least, Math.min(most, at));
 const apart = (a: Spot, x: number, y: number) => Math.hypot(a[0] - x, a[1] - y);
-/** How far it is to turn from one way to another, -π to π. */
-const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const part = (at: number) => at - Math.floor(at);
 
 /** The nearest point to a place on the way the cursor went. */
@@ -601,10 +599,10 @@ function lead(flock: Flock, t: number, now: Now) {
     const shy = 1 - apart(cursor, body.x, body.y) / SHY.body;
     if (shy > 0) {
       const off = Math.atan2(body.y - cursor[1], body.x - cursor[0]);
-      way += turnTo(way, off) * Math.min(1, 1.8 * shy);
+      way += turnFrom(way, off) * Math.min(1, 1.8 * shy);
     }
   }
-  body.way += clamp(turnTo(body.way, way), -BODY.turn * STEP, BODY.turn * STEP);
+  body.way += clamp(turnFrom(body.way, way), -BODY.turn * STEP, BODY.turn * STEP);
   body.speed = Math.min(BODY.speed, body.speed + BODY.gain * STEP);
   const [vx, vy] = [Math.cos(body.way) * body.speed, Math.sin(body.way) * body.speed];
   body.x += vx * STEP;
@@ -737,7 +735,7 @@ function steer(bird: Bird, vx: number, vy: number, soon: number, now: Now) {
   bird.x += bird.vx * STEP;
   bird.y += bird.vy * STEP;
   if (Math.hypot(bird.vx, bird.vy) > 0.8)
-    bird.way += clamp(turnTo(bird.way, Math.atan2(bird.vy, bird.vx)), -12 * STEP, 12 * STEP);
+    bird.way += clamp(turnFrom(bird.way, Math.atan2(bird.vy, bird.vx)), -12 * STEP, 12 * STEP);
 }
 /** In its place in the body, as far behind it as it is. */
 function follow({ body }: Flock, bird: Bird, t: number, now: Now) {

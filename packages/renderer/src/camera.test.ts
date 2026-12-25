@@ -1,4 +1,5 @@
 import type { CameraState } from '@atlas/shared';
+import { WebMercatorViewport } from '@math.gl/web-mercator';
 import { describe, expect, it } from 'vitest';
 import {
   clampCamera,
@@ -30,15 +31,43 @@ const groundAt = (c: CameraState, [ax, ay]: [number, number]) => {
 
 describe('project / unproject', () => {
   it.each([
+    [camera, { width: 1280, height: 720 }],
+    [
+      { lng: -58.4, lat: -34.6, zoom: 15.3 },
+      { width: 390, height: 844 },
+    ],
+  ] as const)('sees what @math.gl/web-mercator does from %o', (from, size) => {
+    const ours = viewportFor(from, size);
+    const theirs = new WebMercatorViewport({
+      ...size,
+      longitude: from.lng,
+      latitude: from.lat,
+      zoom: from.zoom,
+    });
+    const near = (a: readonly number[], b: readonly number[], digits: number) =>
+      a.forEach((value, i) => expect(value).toBeCloseTo(b[i]!, digits));
+    for (const point of [
+      [0, 0],
+      [100, 200],
+      [size.width, size.height],
+    ] as const) {
+      // prettier-ignore
+      const ground = theirs.unproject([...point]) as [number, number];
+      near(ours.unproject(point), ground, 9);
+      near(ours.project(ground), theirs.project(ground), 3);
+    }
+    near(ours.getBounds().flat(), theirs.getBounds().flat(), 9);
+  });
+  it.each([
     { width: 800, height: 600 },
     { width: 320, height: 700 },
   ])('round-trips canvas screen coordinates at $width x $height', (size) => {
     const viewport = viewportFor(camera, size);
-    const point = [camera.lng + 0.001, camera.lat - 0.001];
+    const point = [camera.lng + 0.001, camera.lat - 0.001] as const;
     const screen = viewport.project(point);
     const ground = viewport.unproject(screen);
-    expect(ground[0]).toBeCloseTo(point[0]!, 9);
-    expect(ground[1]).toBeCloseTo(point[1]!, 9);
+    expect(ground[0]).toBeCloseTo(point[0], 9);
+    expect(ground[1]).toBeCloseTo(point[1], 9);
     const center = viewport.project([camera.lng, camera.lat]);
     expect(center[0]).toBeCloseTo(size.width / 2);
     expect(center[1]).toBeCloseTo(size.height / 2);

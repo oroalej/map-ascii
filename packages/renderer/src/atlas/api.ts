@@ -124,7 +124,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       viewportFor(atlas.camera, {
         width: Math.max(1, canvas.clientWidth),
         height: Math.max(1, canvas.clientHeight),
-      }).project([...lngLat]) as [number, number],
+      }).project(lngLat),
     setReducedMotion(enabled) {
       bubbles.speech.clear();
       bubbles.emoji.clear();

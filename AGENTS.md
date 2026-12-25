@@ -23,7 +23,7 @@ Read these before doing substantial work. They are long, so list the headings fi
 - `packages/data`: TS pipeline scripts + CLI tools (Overpass → osmtogeojson → normalize → tippecanoe → PMTiles)
 - `packages/content`: city packs — city config, tours, stories, landmark metadata (JSON/MDX, validated with zod)
 - `packages/shared`: shared types and zod schemas
-- State: Zustand. Search: MiniSearch. Tile access: `pmtiles` + `@mapbox/vector-tile` + `pbf`. Mercator math: `@math.gl/web-mercator`.
+- State: Zustand. Search: MiniSearch. Tile access: `pmtiles` + `@mapbox/vector-tile` + `pbf`. Mercator math: `packages/renderer/src/camera.ts`, tested against `@math.gl/web-mercator`.
 - Tests: Vitest (unit), Playwright (smoke/visual)
 
 ## Commands
