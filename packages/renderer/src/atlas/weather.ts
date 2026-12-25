@@ -26,6 +26,7 @@ import { fogLies, lampsDay, sharedTime } from './day';
 import { soak } from './lights';
 import { cursorRipplesEnabled } from './pointer';
 import { cloudDetail, fishLeap } from './reads';
+import { shadeHere } from './slopes';
 import { type AtlasState, lifeRunning } from './state';
 import { askForRunoff, floodHere, stepSights, stepWaters } from './storm';
 import { inPast } from './timeline';
@@ -316,6 +317,8 @@ export const weatherNow = (
 ): Weather => {
   const { weather, year, wild, storm, cells, day, sky, picture } = atlas;
   const { rain, wet, under, fall } = weather.wetness!;
+  // Nothing glitters where a mountain is in the way of the sun.
+  const shaded = shadeHere(atlas);
   return {
     rain,
     gloom: gloomOf(weather.raining, rain),
@@ -346,6 +349,7 @@ export const weatherNow = (
     // Where the mountain's own clouds stand, the ground is dark below those.
     cloudShadows: 1 - (atlas.slopes.mountain?.high(viewBounds(atlas)) ?? 0),
     cloudOffset: weather.cloudOffset,
+    shaded,
     ...(cells.placement?.world ? skyGrid(sky, cells.placement.world) : {}),
     // Off wherever clouds are, and without the world grid its patches are anchored to.
     mist: atlas.knobs.clouds && cells.placement?.world ? day.mist : 0,
@@ -367,7 +371,7 @@ export const weatherNow = (
     windowShare: day.windowShare,
     windowSpell: day.windowSpell,
     waterFeatures: atlas.knobs.waterDetail && !picture.programs?.lite,
-    sunGlint: atlas.knobs.waterDetail && !picture.programs?.lite ? day.glint : 0,
+    sunGlint: atlas.knobs.waterDetail && !picture.programs?.lite ? day.glint * (1 - shaded) : 0,
     lampDay: lampsDay(atlas),
   };
 };

@@ -53,6 +53,23 @@ describe('isRelief', () => {
   ])('rejects %j', (change) => {
     expect(isRelief({ ...relief, ...change })).toBe(false);
   });
+  it('takes the land around it and the valleys in it, whole ones only', () => {
+    const valley = { line: [1230000, 136500, -3, 4], half: [4, 12], from: 800 };
+    expect(isRelief({ ...relief, around: { ...relief }, valleys: [valley] })).toBe(true);
+    expect(isRelief({ ...relief, valleys: [] })).toBe(true);
+    expect(isRelief({ ...relief, around: { ...relief, rows: 3 } })).toBe(false);
+    expect(isRelief({ ...relief, around: null })).toBe(false);
+    for (const wrong of [
+      { line: [1, 2, 3] },
+      { line: [1, 2, 3.5, 4] },
+      { half: [4] },
+      { half: [0, 4] },
+      { from: -1 },
+      { from: undefined },
+    ])
+      expect(isRelief({ ...relief, valleys: [valley, { ...valley, ...wrong }] })).toBe(false);
+    expect(isRelief({ ...relief, valleys: [null] })).toBe(false);
+  });
   it('rejects what is no object', () => {
     for (const value of [undefined, null, 'relief', 4]) expect(isRelief(value)).toBe(false);
   });
