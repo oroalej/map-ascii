@@ -62,7 +62,8 @@ export class Waters {
   }
   /** `dt` seconds of rain as hard as this, on what the ground holds already, or on `otherwise`. */
   private pour(rain: number, dt: number, otherwise = 0) {
-    this.soak = stepSoak(this.soak ?? otherwise, rain, dt);
+    const most = otherwise ? FLOOD.full : FLOOD.shower;
+    this.soak = stepSoak(this.soak ?? otherwise, rain, dt, most);
     this.mire = stepMire(this.mire, this.height, rain, dt);
   }
   private get height() {

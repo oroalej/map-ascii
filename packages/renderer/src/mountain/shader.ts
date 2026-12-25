@@ -5,8 +5,8 @@
  * ground is darker where they shade it, and close up, down among them, only wisps go by. Rain falls on
  * the slopes in sheets, in the characters of the city's own.
  */
+import { dropsGlsl } from '../life/drops';
 import { skyNoiseGlsl } from '../life/sky';
-import { RAIN } from '../life/wind';
 import { trailGlsl } from '../life/mist';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { cellHashGlsl } from '../shaders/hash';
@@ -42,14 +42,15 @@ const WISPS = { cells: 330, flat: 1.7, from: 0.6, deep: 0.2, gaps: 0.12 } as con
  * pace, how much rain there is between them and in them, how gloomy the ground is there, and the
  * color of a drop. More of it than in a shower over the city, to be plain from so far up.
  */
-const SHEETS = {
+export const SHEETS = {
   cells: 12,
   fast: 22,
   hard: [0.35, 2.4],
   gloom: 0.6,
   drop: [0.66, 0.84, 1],
-  /** How many characters long a drop is, and how much light the clouds behind it lose. */
-  long: 4,
+  /** How many characters of the ground get a drop at a time where it rains at 1 (life/drops.ts). */
+  dense: 0.3,
+  /** How much light the clouds behind it lose. */
   veil: 0.35,
   /** How many of the drops are seen over the clouds they fall from, so that these keep their shape. */
   over: 0.85,
@@ -75,9 +76,8 @@ uniform vec3 u_lit;            // their colors in the light, and in the shade
 uniform vec3 u_dim;
 uniform float u_pour;          // how hard it rains, 0-1, and from which height up, m
 uniform float u_rainFoot;
-uniform int u_drop;            // its character, how it slants, and the time, s
-uniform float u_slant;
-uniform float u_seconds;
+uniform float u_time;
+${dropsGlsl}
 ${billowsGlsl}
 float dieOf(uint hash, uint shift) { return float(hash >> shift & 255u) / 255.0; }
 bool bare(vec2 at) {
@@ -97,14 +97,10 @@ void main() {
   uint hash = cellHash(site());
   float dice = dieOf(hash, 0u), other = dieOf(hash, 8u);
   if (u_layer == ${Layer.rain}) {
-    ivec2 here = site();
-    int row = here.y % ${RAIN.wrap};
-    uint column = cellHash(ivec2(here.x - int(floor(float(row) * u_slant * 0.5 + 0.5)), 7919));
-    float along = float(row) - u_seconds * ${float(RAIN.speed)} + float(column & 1023u);
-    if (mod(along, ${float(RAIN.spacing)}) >= ${float(SHEETS.long)}) discard;
-    if (dieOf(column, 8u) >= ${float(RAIN.density)} * rainAt(at) * u_near) discard;
-    if (dieOf(column, 16u) >= ${SHEETS.over} && !bare(at)) discard;
-    put(u_drop, vec3(${SHEETS.drop.join(', ')}) * (0.85 + 0.15 * dice) * min(1.0, 1.4 * u_lit.z), vec4(0.0));
+    float hard = rainAt(at) * u_near;
+    int drop = hard > 0.0 ? dropOn(site() - u_base, hard) : -1;
+    if (drop < 0 || (dieOf(hash, 16u) >= ${SHEETS.over} && !bare(at))) discard;
+    put(drop, vec3(${SHEETS.drop.join(', ')}) * (0.85 + 0.15 * dice) * min(1.0, 1.4 * u_lit.z), vec4(0.0));
     return;
   }
   if (u_layer == ${Layer.shadow}) {

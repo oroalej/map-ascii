@@ -4,6 +4,7 @@ import { airOf, habit } from './air';
 import { groundCalls, groundLoops, type LocalGrounds } from './grounds';
 import { kiteHeard } from './kites';
 import { carryOf, FARTHEST } from './carry';
+import { rainLoops } from './rain-kinds';
 import { floodAbout, pushes } from './wading';
 import { EVENTS, TURNS, turnAt } from './events';
 import { batch, mixes } from './sites';
@@ -43,6 +44,8 @@ type Heard = LoopName | ShotName;
 /** Gains that make the sounds equally loud to the ear, then set how far each stands out. */
 const LOOP_GAIN: Record<LoopName, number> = {
   rain: 0.55,
+  drizzle: 0.24,
+  downpour: 0.47,
   wind: 0.6,
   heights: 0.55,
   gale: 0.42,
@@ -351,6 +354,12 @@ const MOST: Partial<Record<ShotName, number>> = { quack: 5 };
 const GABBLE = { from: 3, half: 14 } as const;
 const ROOSTERS_A_MINUTE = { dawn: 9, day: 0.8 };
 const LEAF_BIRDS_A_MINUTE = 5;
+/**
+ * They were silent all through the rain (air.ts), and sing it out: so many times a minute with trees
+ * all around, right after the last drops, and only a third of that a minute later. From how much rain
+ * on they start, 0-1, and in how little all of them are at it.
+ */
+const CHORUS = { calls: { chirp: 34, twitter: 6 }, rain: [0.15, 0.02] } as const;
 const GECKOS_A_MINUTE = 1.5;
 /** From a forest that stands in a cloud and combs the water out of it. */
 const DRIPS_A_MINUTE = 4;
@@ -513,6 +522,9 @@ function listen(
     if (call) hear(call);
     const push = kind === 'vehicle' && pushes(agent, s);
     if (push) hear('wade', push);
+    // What it throws up of the water that is still on the street (life/vehicle-effects.ts).
+    const sprays = kind === 'vehicle' && !push && ramp(2.5, 8, agent.speed ?? 0);
+    if (sprays) hear('wetRoad', sprays);
   }
 }
 
@@ -528,7 +540,7 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
     const power = (name in CALLS_A_MINUTE ? near : fade(near)) ** 2 * times;
     let crowd = out.get(name);
     if (!crowd) out.set(name, (crowd = { power: 0, pan: 0, near: 0 }));
-    if (ENGINES.has(name)) {
+    if (ENGINES.has(name) || name === 'wetRoad') {
       if (power > crowd.power) Object.assign(crowd, { power, pan: from.pan, near });
       return;
     }
@@ -643,7 +655,7 @@ export function loopLevels(
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (name === 'mixer') level = near * loudness(power) * batch(seconds);
     else if (TURNS.has(name)) level = name === turn ? near * loudness(power / 3) : 0;
-    if (name in LOOP_GAIN) set(name as LoopName, level, pan, close);
+    if (name in LOOP_GAIN && name !== 'wetRoad') set(name as LoopName, level, pan, close);
   }
   // Together the engines are no louder than the one that is passing.
   const running = [...out].filter(([name]) => ENGINES.has(name));
@@ -671,22 +683,35 @@ export function loopLevels(
   // The city as a whole, from too far up to tell one engine from another; by its own rhythm.
   if (!s.past) set('cityHum', (1 - 0.8 * near) * air.busy * built(s));
   const wheels = ROAD_LOOPS.reduce((sum, name) => sum + (heard.get(name)?.power ?? 0), 0);
-  set('wetRoad', s.rain * near * loudness(wheels));
-  let rain: { level: number; pan: number; near?: number; take?: number } = {
-    level: s.rain * (0.6 + 0.4 * near),
+  // In the rain all the wheels hiss together, and while the street dries only whoever is nearest.
+  const hiss = s.rain * loudness(wheels);
+  const passing = heard.get('wetRoad');
+  const wash = 0.6 * ramp(0.35, 1, s.wet) * loudness(passing?.power ?? 0);
+  if (wash > hiss) set('wetRoad', near * wash, passing!.pan, passing!.near);
+  else set('wetRoad', near * hiss);
+  const away = 0.6 + 0.4 * near;
+  const falls = rainLoops(s.rain, s.zoom);
+  // Its bright end hardly fades from afar, or it is a waterfall.
+  const bright = 0.75 + 0.25 * near;
+  let rain: { level: number; pan: number; near: number; take?: number } = {
+    level: falls.rain * away,
     pan: 0,
+    near: bright,
   };
+  let loudest = s.rain * away;
   // On a mountain's slopes it is the same rain, heard from above until the visitor is down in it.
   const slopes = SLOPES.level * s.mountainRain.rain * ramp(...SLOPES.zooms, s.zoom);
-  if (slopes > rain.level) {
+  const above = slopes > loudest;
+  if (above) {
     const take = SLOPES.takes[Math.floor(seconds / SLOPES.turn) % SLOPES.takes.length]!;
     rain = { level: slopes, pan: 0, near: Math.max(SLOPES.near, near), take };
+    loudest = slopes;
   }
   // The visitor's little clouds are softer, and only heard where the city's own rain is not louder.
   for (const shower of s.showers) {
     const from = hearFrom(s, shower);
     const level = 0.45 * shower.rain * near * fade(atHand(from, carryOf('rain')));
-    if (level > rain.level) rain = { level, pan: from.pan };
+    if (level > loudest) [rain, loudest] = [{ level, pan: from.pan, near: bright }, level];
   }
   const { take } = rain;
   set(
@@ -697,6 +722,12 @@ export function loopLevels(
     undefined,
     take === undefined ? undefined : { take },
   );
+  // Of the slopes' rain and the city's only the louder is heard.
+  const city = above ? 0 : away;
+  set('drizzle', falls.drizzle * city);
+  // In strong wind it comes in sheets: each is heard as it sweeps past with its gust.
+  const lull = near * s.wind * (1 - ramp(0.2, 1, air.gust));
+  set('downpour', falls.downpour * city * (1 - 0.4 * lull), 0, bright);
   set('tinRoof', s.rain * ramp(15.5, 19, s.zoom) * Math.sqrt(2 * share(s, ROOFS)));
   const { cicadas } = local;
   if (
@@ -721,6 +752,8 @@ export function loopLevels(
     // In a lull they only whisper: the top of the sound opens up as they bend.
     set(name, low * bends * clamp(more * share) ** 0.75, pan, 0.6 + 0.4 * ramp(0.05, 0.6, bends));
   }
+  const { loud = 0, side = 0 } = s.runoff ?? {};
+  const runoff = loud * ramp(15.5, 18.5, s.zoom);
   const { rise } = s.mountainRain;
   const river = !!s.nearby.water_river;
   let bank = { near: 0, pan: 0 };
@@ -733,7 +766,9 @@ export function loopLevels(
       bank = { near, pan };
       level *= 1 - (1 - SPATE.lapping) * rise;
     }
-    set(name, level, pan, 0.3 + 0.7 * near);
+    // Rainwater in the streets sounds like a creek. Only the louder of the two is heard.
+    if (name === 'stream' && runoff > level) set(name, runoff, side, 0.3 + 0.7 * loud);
+    else set(name, level, pan, 0.3 + 0.7 * near);
   }
   if (rise > 0) {
     // So much water is heard wherever it is in view, and most of all from its bank.
@@ -847,6 +882,17 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
       ['rattle', 14 * homes],
     ] as const)
       out.push({ name, perMinute, pan: null, gain: SHOT_GAIN[name] * strain });
+  // The streets dry as evenly as time goes by, so how wet they are says how long it has been over.
+  const chorus =
+    day * ramp(...CHORUS.rain, s.rain) * s.wet ** 2 * clamp(3 * share(s, TREES)) * close;
+  if (chorus > 0)
+    for (const [name, perMinute] of Object.entries(CHORUS.calls) as [ShotName, number][])
+      out.push({
+        name,
+        perMinute: perMinute * chorus * habit(name, { ...air, noon: 0, rain: 0 }),
+        pan: null,
+        gain: SHOT_GAIN[name] * close,
+      });
   const combed = s.cloud * clamp(2 * share(s, TREES)) * (1 - air.rain);
   const under = ramp(16.5, 18.5, s.zoom);
   if (combed * under > 0)
@@ -857,7 +903,7 @@ export function calls(s: Surroundings, local: LocalSounds = {}, heard = crowds(s
       gain: SHOT_GAIN.drip * under,
     });
   const { roosters, geckos } = local;
-  if (air.rain === 0 && close > 0) {
+  if (air.rain < 0.25 && close > 0) {
     // Roosters live around houses, whether or not one is drawn.
     const dawn = roosters && inHours(roosters.hours, s.minutes / 60);
     if (roosters && homes > 0.1 && (dawn || day > 0.5))

@@ -2363,7 +2363,9 @@ function layOut(
         const deep = depthOf(agent);
         flags = CellBit.vehicle | held('traffic') | (flags & Flag.still);
         if (wades(deep)) wade(agent, vehicle, deep, x, y);
-        else if (agent.speed) spray(agent, vehicle, x, y, agent.speed);
+        // Drops would be as large as itself behind one that is hardly a character.
+        else if (agent.speed && VEHICLES[vehicle].length >= 2 * wide)
+          spray(agent, vehicle, x, y, agent.speed);
         flags = terrain;
       }
       if (agent.people) people(agent, x, y, true);
@@ -2966,7 +2968,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_slots: u_apart ? [TRAY, sheet.tray!.rows] : frame.slots,
         u_daylight: frame.daylight,
         u_noonLift: frame.theme.uniforms.noonLift,
-        u_rain: frame.weather.rain,
+        u_rain: frame.weather.gloom ?? frame.weather.rain,
         ...showerUniforms(frame),
         ...cloudUniforms(frame),
         ...waterUniforms(frame),

@@ -4,6 +4,7 @@ import type {
   HistoryPosition,
   HistoryScene,
   ProcessionRoute,
+  RainKind,
   SceneAct,
   SceneActKind,
 } from '@atlas/shared';
@@ -38,6 +39,8 @@ export type Surroundings = {
   /** How hard it rains, 0-1, and the wind's strength, both 0 with reduced motion. */
   rain: number;
   wind: number;
+  /** What kind of rain it is, until its last drop is down. */
+  rainKind?: RainKind | undefined;
   /** How wet the streets are, 0-1: they dry slowly after the rain (life/rain.ts). */
   wet: number;
   /** How deep the water stands on a street at a place after long rain, m; 0 where it is dry (life/flood.ts). */
@@ -57,6 +60,11 @@ export type Surroundings = {
   strike?: Strike | undefined;
   /** Where it rains from the visitor's little clouds, and how hard, 0-1 (touch/cloud.ts). */
   showers: readonly { lng: number; lat: number; rain: number }[];
+  /**
+   * How loud the rainwater is that runs down the streets near the middle of the view, 0-1, and on
+   * which side, -1 (left) to 1 (right); left out while there is none (runoff/reach.ts).
+   */
+  runoff?: { loud: number; side: number } | undefined;
   /** Traffic lights in view that have broken down, and blink amber; how long ago one lit up, s. */
   faults: readonly { lng: number; lat: number; lit: number }[];
   /** The agents last drawn; none with Life off. */

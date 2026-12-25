@@ -123,7 +123,7 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
   '$city/$entry.id can emit every intended turn with its declared roles and legal context',
   ({ entry, periods }) => {
     const weather = entry.conditions?.weather;
-    const rainScene = ['rain', 'heavy-rain', 'easing'].includes(weather ?? '');
+    const rainScene = ['rain', 'heavy-rain', 'wind-and-rain', 'easing'].includes(weather ?? '');
     const clouds = entry.conditions?.clouds?.[0];
     const mountainRain = entry.conditions?.mountainRain?.[0];
     // Street moments know nothing of the clouds on the mountain, or of the rain there.
@@ -152,13 +152,16 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
             ? 1200
             : 720,
       rain: rainScene ? 0.9 : 0,
+      ...(weather === 'drizzle' && { falls: 'drizzle' }),
+      ...(weather === 'sun-and-rain' && { falls: 'sunshower' }),
+      wetStreets: weather === 'after-rain' ? 1 : 0,
       sheltered: rainScene || weather === 'clearing',
       shaded: weather === 'heat',
       clearing: weather === 'clearing',
-      sunAltitude: 60,
+      sunAltitude: weather === 'sunrise' || weather === 'sunset' ? 3 : 60,
       easing: weather === 'easing',
       arrival: entry.conditions?.event === 'arrival',
-      wind: weather === 'breeze' ? 0.7 : weather === 'gust' ? 1 : 0,
+      wind: weather === 'breeze' ? 0.7 : weather === 'gust' || weather === 'wind-and-rain' ? 1 : 0,
       clouds,
       mountainRain,
       place: entry.profile === 'school' ? 'school' : entry.kind === 'ball' ? 'pitch' : 'monument',
@@ -283,8 +286,11 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       const c: MomentContext = {
         zoom: 21,
         rain: context.rain,
+        falls: context.falls,
+        wetStreets: context.wetStreets,
         minutes: context.minutes,
         wind: context.wind,
+        sunAltitude: context.sunAltitude,
         day: context.day,
         perMeter: 1,
         actors: () => actors,
@@ -334,7 +340,9 @@ it('never enables school, vendor, transit or sheltered scripts for an ordinary m
     ),
   ).toBe(false);
   expect(
-    selected.some((e) => ['rain', 'heavy-rain', 'easing'].includes(e.conditions?.weather ?? '')),
+    selected.some((e) =>
+      ['rain', 'heavy-rain', 'wind-and-rain', 'easing'].includes(e.conditions?.weather ?? ''),
+    ),
   ).toBe(false);
 });
 

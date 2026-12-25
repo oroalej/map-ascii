@@ -4589,6 +4589,187 @@
       "delivery": "utterance"
     },
     {
+      "id": "weather-drizzle-only",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Tagiti sana ini.",
+          "en": "It's only a drizzle.",
+          "fil": "Ambon lang 'to."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Tagiti sana, madagos na ako.",
+            "en": "Just a drizzle, I'll go on.",
+            "fil": "Ambon lang, tutuloy na ako."
+          },
+          {
+            "bcl": "Tagiti sana, dai ko kaipuhan an payong.",
+            "en": "Just a drizzle, I don't need the umbrella.",
+            "fil": "Ambon lang, hindi ko kailangan ang payong."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "TAGITI, a light rain or drizzle, and URAN, rain. The sentences are composed, not quoted."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "drizzle"
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-drizzle-more",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nagtatagiti na.",
+          "en": "It's starting to drizzle.",
+          "fil": "Umaambon na."
+        },
+        {
+          "bcl": "Tibaad mag-uran atyan.",
+          "en": "It might rain later.",
+          "fil": "Baka umulan mamaya."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Tagiti na naman...",
+            "en": "Drizzle again...",
+            "fil": "Ambon na naman..."
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo, hain na an payong mo?",
+            "en": "Yes, where's your umbrella?",
+            "fil": "Oo, nasaan na'ng payong mo?"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary",
+          "note": "TAGITI, a light rain or drizzle, and URAN, rain. The sentences are composed, not quoted."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "drizzle"
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-sun-rain-tikbalang",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nag-uuran, alagad may saldang!",
+          "en": "It's raining, but the sun is out!",
+          "fil": "Umuulan, pero may araw!"
+        },
+        {
+          "bcl": "May tikbalang na ikinakasal!",
+          "en": "A tikbalang is getting married!",
+          "fil": "May ikinakasal na tikbalang!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Ay, may saldang pa, nag-uuran na!",
+            "en": "Oh, still sunny, and it's raining!",
+            "fil": "Ay, may araw pa, umuulan na!"
+          }
+        ],
+        [
+          {
+            "bcl": "Ikinakasal daw an tikbalang!",
+            "en": "They say the tikbalang is getting married!",
+            "fil": "Ikinakasal daw ang tikbalang!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        },
+        {
+          "title": "Panahon TV, on rain while the sun shines",
+          "url": "https://panahon.tv/beta/v2/web/?p=16287",
+          "note": "\"Kapag umuulan habang umaaraw, may ikinakasal na tikbalang\", a saying told across the Philippines. No Bikol version was found; the Bikol wording is composed."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "sun-and-rain"
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-sun-rain",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Uran buda saldang, sabay!",
+          "en": "Rain and sun, together!",
+          "fil": "Ulan at araw, sabay!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Magayon an uran kun may saldang.",
+            "en": "Rain is lovely with the sun out.",
+            "fil": "Ang ganda ng ulan 'pag may araw."
+          },
+          {
+            "bcl": "May saldang, pero basa na ako!",
+            "en": "The sun's out, but I'm wet!",
+            "fil": "May araw, pero basa na ako!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "sun-and-rain"
+      },
+      "delivery": "utterance"
+    },
+    {
       "id": "weather-rain-easing",
       "kind": "talk",
       "lines": [
@@ -12409,6 +12590,211 @@
       }
     },
     {
+      "id": "weather-blown-in",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Nababasa pa man ako digdi!",
+          "en": "I'm still getting wet in here!",
+          "fil": "Nababasa pa rin ako dito!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An uran, dara kan duros!",
+            "en": "The wind is bringing the rain in!",
+            "fil": "Ang ulan, dala ng hangin!"
+          },
+          {
+            "bcl": "Duros buda uran, grabe!",
+            "en": "Wind and rain, too much!",
+            "fil": "Hangin at ulan, grabe!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "wind-and-rain"
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-blown-umbrella",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Madagos na kita? May payong ako.",
+          "en": "Shall we go on? I have an umbrella.",
+          "fil": "Tuloy na tayo? May payong ako."
+        },
+        {
+          "bcl": "Dai, malayog sana iyan!",
+          "en": "No, it'll just fly off!",
+          "fil": "Huwag, liliparin lang 'yan!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "May payong ako, madagos na kita!",
+            "en": "I have an umbrella, let's go on!",
+            "fil": "May payong ako, tuloy na tayo!"
+          }
+        ],
+        [
+          {
+            "bcl": "Sa duros na ini? Halat nguna!",
+            "en": "In this wind? Wait a bit!",
+            "fil": "Sa hanging 'to? Sandali muna!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "wind-and-rain"
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-heavy-river",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo salog an dalan!",
+          "en": "The street's like a river!",
+          "fil": "Parang ilog ang kalye!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Hilinga, garo salog!",
+            "en": "Look, like a river!",
+            "fil": "Tingnan mo, parang ilog!"
+          },
+          {
+            "bcl": "Puro tubig an dalan!",
+            "en": "The street is all water!",
+            "fil": "Puro tubig ang kalye!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "heavy-rain"
+      }
+    },
+    {
+      "id": "weather-heavy-where",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Sain daw maduman an tubig?",
+          "en": "Where is the water going, I wonder?",
+          "fil": "Saan kaya pupunta ang tubig?"
+        },
+        {
+          "bcl": "Sa salog!",
+          "en": "To the river!",
+          "fil": "Sa ilog!"
+        }
+      ],
+      "also": [
+        [],
+        [
+          {
+            "bcl": "Diyan sana, sa salog.",
+            "en": "Just over there, to the river.",
+            "fil": "Diyan lang, sa ilog."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "heavy-rain"
+      }
+    },
+    {
+      "id": "weather-heavy-cross",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Madagos na kita?",
+          "en": "Shall we go on?",
+          "fil": "Tuloy na tayo?"
+        },
+        {
+          "bcl": "Dai pa, garo salog pa an dalan!",
+          "en": "Not yet, the street's still like a river!",
+          "fil": "Huwag muna, parang ilog pa ang kalye!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Maagi na kita?",
+            "en": "Shall we go by now?",
+            "fil": "Dadaan na ba tayo?"
+          }
+        ],
+        [
+          {
+            "bcl": "Halat nguna, an sapatos ko!",
+            "en": "Wait, my shoes!",
+            "fil": "Sandali lang, ang sapatos ko!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "heavy-rain"
+      }
+    },
+    {
       "id": "weather-easing-almost",
       "kind": "talk",
       "lines": [
@@ -12683,6 +13069,377 @@
       "delivery": "exchange",
       "conditions": {
         "weather": "clearing"
+      }
+    },
+    {
+      "id": "weather-after-road",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Basa pa an dalan.",
+          "en": "The road's still wet.",
+          "fil": "Basa pa ang daan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Luway sana, mahalnas an dalan.",
+            "en": "Easy, the road is slippery.",
+            "fil": "Dahan-dahan, madulas ang daan."
+          },
+          {
+            "bcl": "Puro tubig pa an dalan.",
+            "en": "The road's still all water.",
+            "fil": "Puro tubig pa ang daan."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain"
+      }
+    },
+    {
+      "id": "weather-after-cool",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Malipot na, salamat sa uran.",
+          "en": "It's cool now, thanks to the rain.",
+          "fil": "Malamig na, salamat sa ulan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kahamot kan daga kun basa!",
+            "en": "The soil smells so good when it's wet!",
+            "fil": "Ang bango ng lupa 'pag basa!"
+          },
+          {
+            "bcl": "Kapresko kun tapos na an uran!",
+            "en": "So fresh when the rain is over!",
+            "fil": "Ang presko 'pag tapos na ang ulan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain"
+      }
+    },
+    {
+      "id": "weather-after-tree",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo nag-uuran pa sa irarom kan kahoy!",
+          "en": "It's like it's still raining under the tree!",
+          "fil": "Parang umuulan pa sa ilalim ng puno!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "May tubig pa an mga dahon.",
+            "en": "There's still water on the leaves.",
+            "fil": "May tubig pa ang mga dahon."
+          },
+          {
+            "bcl": "Tapos na an uran, basa pa an mga kahoy.",
+            "en": "The rain's over, but the trees are wet.",
+            "fil": "Tapos na ang ulan, basa pa ang mga puno."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain"
+      }
+    },
+    {
+      "id": "weather-after-smoke",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Garo nag-aaso an dalan!",
+          "en": "It's like the road is smoking!",
+          "fil": "Parang umuusok ang daan!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An init na naman, garo nag-aaso an dalan.",
+            "en": "Hot again, it's like the road is smoking.",
+            "fil": "Ang init na naman, parang umuusok ang daan."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [540, 960]
+      }
+    },
+    {
+      "id": "weather-after-lights",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kagayon kan mga ilaw sa basang dalan!",
+          "en": "The lights are lovely on the wet road!",
+          "fil": "Ang ganda ng mga ilaw sa basang daan!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Garo espeho an dalan!",
+            "en": "The road's like a mirror!",
+            "fil": "Parang salamin ang daan!"
+          },
+          {
+            "bcl": "Hilinga, yaon sa dalan an mga ilaw!",
+            "en": "Look, the lights are in the road!",
+            "fil": "Tingnan mo, nasa daan ang mga ilaw!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "delivery": "utterance",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [1110, 300]
+      }
+    },
+    {
+      "id": "weather-after-seat",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Basa an tukawan!",
+          "en": "The seat's wet!",
+          "fil": "Basa ang upuan!"
+        },
+        {
+          "bcl": "Dai bale, maalang man iyan.",
+          "en": "Never mind, it'll dry.",
+          "fil": "Hayaan mo, matutuyo rin 'yan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Uy, basa pa palan an tukawan!",
+            "en": "Oh, the seat's still wet!",
+            "fil": "Uy, basa pa pala ang upuan!"
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo ngani, basa na ako!",
+            "en": "I know, I'm wet already!",
+            "fil": "Oo nga, basa na ako!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "anchor": "seat"
+      }
+    },
+    {
+      "id": "companion-after-lights",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hilinga an mga ilaw sa dalan.",
+          "en": "Look at the lights in the road.",
+          "fil": "Tingnan mo ang mga ilaw sa daan."
+        },
+        {
+          "bcl": "Kagayon! Garo espeho.",
+          "en": "So pretty! Like a mirror.",
+          "fil": "Ang ganda! Parang salamin."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "An mga ilaw, garo yaon sa tubig.",
+            "en": "It's like the lights are in water.",
+            "fil": "Ang mga ilaw, parang nasa tubig."
+          }
+        ],
+        [
+          {
+            "bcl": "Iyo, magayon kun tapos an uran.",
+            "en": "Yes, it's pretty after the rain.",
+            "fil": "Oo, maganda pagkatapos ng ulan."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "companion",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [1110, 300]
+      }
+    },
+    {
+      "id": "companion-after-birds",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Dangoga, an mga gamgam!",
+          "en": "Listen, the birds!",
+          "fil": "Pakinggan mo, ang mga ibon!"
+        },
+        {
+          "bcl": "Iyo, tapos na an uran.",
+          "en": "Yes, the rain is over.",
+          "fil": "Oo, tapos na ang ulan."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Maribok na naman an mga gamgam.",
+            "en": "The birds are noisy again.",
+            "fil": "Maingay na naman ang mga ibon."
+          }
+        ],
+        [
+          {
+            "bcl": "Maogma sinda, mayo nang uran!",
+            "en": "They're happy, no more rain!",
+            "fil": "Masaya sila, wala nang ulan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "companion",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "hours": [360, 1050]
+      }
+    },
+    {
+      "id": "companion-after-shoes",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Mababasa an sapatos mo!",
+          "en": "Your shoes will get wet!",
+          "fil": "Mababasa ang sapatos mo!"
+        },
+        {
+          "bcl": "Saro na sana!",
+          "en": "Just one more!",
+          "fil": "Isa na lang po!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Dai ka maglukso sa tubig!",
+            "en": "Don't jump in the water!",
+            "fil": "Huwag kang tumalon sa tubig!"
+          }
+        ],
+        [
+          {
+            "bcl": "Basa na baga ako!",
+            "en": "But I'm wet already!",
+            "fil": "Basa na po ako, e!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Original fictional dialogue composed using Central Bikol vocabulary and grammar; reference supports language forms, not a quotation or native-speaker approval. See dialogue-review.md for review status."
+        }
+      ],
+      "profile": "companion",
+      "speakers": [0, 1],
+      "delivery": "exchange",
+      "conditions": {
+        "weather": "after-rain",
+        "audience": "adult-child"
       }
     },
     {
@@ -14100,6 +14857,205 @@
       "conditions": {
         "anchor": "river",
         "mountainRain": ["sinking"]
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-sunset-lovely",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kagayon kan pagsulnop kan saldang!",
+          "en": "What a beautiful sunset!",
+          "fil": "Ang ganda ng paglubog ng araw!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Magayon an pagsulnop kan saldang.",
+            "en": "The sunset is beautiful.",
+            "fil": "Maganda ang paglubog ng araw."
+          },
+          {
+            "bcl": "Kagayon kan langit ngunyan!",
+            "en": "The sky is so lovely now!",
+            "fil": "Ang ganda ng langit ngayon!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "sunset"
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-sunset-goodbye",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Paaram, saldang! Sa aga giraray!",
+          "en": "Goodbye, sun! Tomorrow again!",
+          "fil": "Paalam, araw! Bukas ulit!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige, saldang, maghilingan kita sa aga.",
+            "en": "All right, sun, see you tomorrow.",
+            "fil": "Sige, araw, magkita tayo bukas."
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "sunset"
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-sunset-gold",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hilinga an langit! Garo bulawan!",
+          "en": "Look at the sky! Like gold!",
+          "fil": "Tingnan mo ang langit! Parang ginto!"
+        },
+        {
+          "bcl": "Iyo, kagayon! Digdi nguna kita.",
+          "en": "Yes, so beautiful! Let's stay a while.",
+          "fil": "Oo, ang ganda! Dito muna tayo."
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Nahiling mo an langit? Garo bulawan!",
+            "en": "Have you seen the sky? Like gold!",
+            "fil": "Nakita mo ang langit? Parang ginto!"
+          }
+        ],
+        [
+          {
+            "bcl": "Kagayon! Halat, saro pang ritrato!",
+            "en": "Lovely! Wait, one more photo!",
+            "fil": "Ang ganda! Teka, isa pang litrato!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "sunset"
+      },
+      "delivery": "exchange"
+    },
+    {
+      "id": "weather-sunrise-lovely",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Kagayon kan pagsirang kan saldang!",
+          "en": "What a beautiful sunrise!",
+          "fil": "Ang ganda ng pagsikat ng araw!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Magayon an pagsirang kan saldang.",
+            "en": "The sunrise is beautiful.",
+            "fil": "Maganda ang pagsikat ng araw."
+          },
+          {
+            "bcl": "Marhay na aga, saldang!",
+            "en": "Good morning, sun!",
+            "fil": "Magandang umaga, araw!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0],
+      "conditions": {
+        "weather": "sunrise"
+      },
+      "delivery": "utterance"
+    },
+    {
+      "id": "weather-sunrise-here",
+      "kind": "talk",
+      "lines": [
+        {
+          "bcl": "Hilinga, yaon na an saldang!",
+          "en": "Look, here comes the sun!",
+          "fil": "Tingnan mo, nandiyan na ang araw!"
+        },
+        {
+          "bcl": "Iyo, aga na palan!",
+          "en": "Yes, it's morning already!",
+          "fil": "Oo, umaga na pala!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Yaon na an saldang! Kagayon!",
+            "en": "Here comes the sun! Lovely!",
+            "fil": "Nandiyan na ang araw! Ang ganda!"
+          }
+        ],
+        [
+          {
+            "bcl": "Kagayon! Marhay na aga, saldang!",
+            "en": "Lovely! Good morning, sun!",
+            "fil": "Ang ganda! Magandang umaga, araw!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "weather",
+      "speakers": [0, 1],
+      "conditions": {
+        "weather": "sunrise"
       },
       "delivery": "exchange"
     },
@@ -26441,6 +27397,40 @@
       "conditions": {
         "anchor": "river"
       }
+    },
+    {
+      "id": "look-river-gold",
+      "kind": "look",
+      "lines": [
+        {
+          "bcl": "Garo bulawan an salog!",
+          "en": "The river looks like gold!",
+          "fil": "Parang ginto ang ilog!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Kagayon kan salog ngunyan!",
+            "en": "The river is so lovely now!",
+            "fil": "Ang ganda ng ilog ngayon!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "sulnop, sirang, saldang, langit and bulawan — Bikol Central entries, Wiktionary",
+          "url": "https://en.wiktionary.org/wiki/pagsulnop",
+          "note": "Original fictional dialogue. The entry for pagsulnop explains it as \"An pagsulnop kan saldang/aldaw\"; pagsirang is its opposite, and saldang is the Naga word for the sun. The rest follows words and turns the catalog already had. This supports vocabulary, not a quotation or native-speaker approval. See dialogue-review.md, \"The low sun\"."
+        }
+      ],
+      "profile": "place-reaction",
+      "speakers": [0],
+      "conditions": {
+        "anchor": "river",
+        "weather": "sunset"
+      },
+      "delivery": "utterance"
     },
     {
       "id": "talk-river-mind-the-edge",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dialogueCatalog, MAX_EXCHANGES, RuntimeDialogueCatalog } from './dialogue';
+import { dialogueCatalog, DialogueScenes, MAX_EXCHANGES, RuntimeDialogueCatalog } from './dialogue';
 import {
   dialogueChoices,
   greetingPeriod,
@@ -36,20 +36,17 @@ describe('curated dialogue', () => {
         conditions: { weather },
       }));
       const full = schema.parse({ ...catalog, exchanges });
-      const runtime = runtimeDialogueCatalog(full)!;
-      expect(RuntimeDialogueCatalog.safeParse(runtime).success).toBe(true);
+      const scenes = dialogueChoices(full);
+      expect(DialogueScenes.safeParse(scenes).success).toBe(true);
       expect(
         schema.safeParse({
           ...catalog,
           exchanges: [...exchanges, { ...exchanges[0], id: 'extra' }],
         }).success,
       ).toBe(false);
-      expect(
-        RuntimeDialogueCatalog.safeParse({
-          ...runtime,
-          choices: [...runtime.choices, { ...runtime.choices[0], id: 'extra' }],
-        }).success,
-      ).toBe(false);
+      expect(DialogueScenes.safeParse([...scenes, { ...scenes[0], id: 'extra' }]).success).toBe(
+        false,
+      );
     }
     expect(
       schema.safeParse({
@@ -57,13 +54,10 @@ describe('curated dialogue', () => {
         exchanges: [{ ...catalog.exchanges[0], conditions: { weather: 'snow' } }],
       }).success,
     ).toBe(false);
-    const runtime = runtimeDialogueCatalog(schema.parse(catalog))!;
-    expect(
-      RuntimeDialogueCatalog.safeParse({
-        ...runtime,
-        choices: [{ ...runtime.choices[0], conditions: { weather: 'snow' } }],
-      }).success,
-    ).toBe(false);
+    const [scene] = dialogueChoices(schema.parse(catalog));
+    expect(DialogueScenes.safeParse([{ ...scene, conditions: { weather: 'snow' } }]).success).toBe(
+      false,
+    );
   });
   it('takes the clouds and the rain on the mountain for the weather of a line, and for no call or cheer', () => {
     const line = {
@@ -104,7 +98,7 @@ describe('curated dialogue', () => {
     for (const conditions of mountain)
       expect(fits({ ...cheer, conditions: { occasions: ['mass'], ...conditions } })).toBe(false);
   });
-  it('gives the page the choices without words or sources, without weakening pack validation', () => {
+  it('gives the page no words, scenes or sources, and the scenes no words or sources', () => {
     const full = schema.parse({
       ...catalog,
       periods: { morningStart: 360, afternoonStart: 780, eveningStart: 1140 },
@@ -112,9 +106,11 @@ describe('curated dialogue', () => {
     const runtime = runtimeDialogueCatalog(full)!;
     expect(RuntimeDialogueCatalog.parse(runtime)).toEqual(runtime);
     expect(runtime).not.toHaveProperty('exchanges');
-    expect(JSON.stringify(runtime)).not.toMatch(/sources|aga!/);
-    expect(runtime.periods).toEqual(full.periods);
-    expect(runtime.choices).toEqual(dialogueChoices(full));
+    const scenes = dialogueChoices(full);
+    expect(DialogueScenes.parse(scenes)).toEqual(scenes);
+    expect(scenes.map(({ id }) => id)).toEqual(full.exchanges.map(({ id }) => id));
+    expect(JSON.stringify([runtime, scenes])).not.toMatch(/sources|aga!/);
+    expect(runtime).toEqual({ native: full.native, translations: full.translations, periods: full.periods }); // prettier-ignore
     expect(schema.safeParse(runtime).success).toBe(false);
     expect(full.exchanges[0]!.sources).toHaveLength(1);
     expect(runtimeDialogueCatalog(undefined)).toBeUndefined();
@@ -136,10 +132,10 @@ describe('curated dialogue', () => {
       ],
     });
     const said = schema.parse(cheer({ works: 'flag-stop' }));
-    expect(runtimeDialogueCatalog(said)!.choices).toEqual([
+    expect(dialogueChoices(said)).toEqual([
       expect.objectContaining({ kind: 'cheer', turns: 1, conditions: { works: 'flag-stop' } }),
     ]);
-    expect(RuntimeDialogueCatalog.safeParse(runtimeDialogueCatalog(said)).success).toBe(true);
+    expect(DialogueScenes.safeParse(dialogueChoices(said)).success).toBe(true);
     expect(schema.safeParse(cheer({ occasions: ['parade'] })).success).toBe(true);
     for (const wrong of [
       cheer({}),

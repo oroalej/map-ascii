@@ -4,6 +4,7 @@ import {
   CameraState,
   City,
   CityLife,
+  CityRunoff,
   Climate,
   EmergencyConfigSchema,
   EmojiSubjectSchema,
@@ -24,6 +25,7 @@ import {
   Procession,
   Tour,
 } from './schemas';
+import { encodeRunoff } from './runoff';
 
 const source = { title: 'Example source', url: 'https://example.org/' };
 
@@ -121,6 +123,33 @@ describe('illustrative emergency configuration', () => {
     { ambulance: { ...run, siren: true }, source: 'synthetic' },
   ])('rejects unsupported or unsourced config %j', (bad) => {
     expect(EmergencyConfigSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('rainwater that runs down the streets', () => {
+  const climate = { wind: [], default: { from: 90, strength: 'breeze' }, source: 'S' };
+  const parses = (runoff: unknown) => Climate.safeParse({ ...climate, runoff }).success;
+
+  it('is switched on by its source, and by nothing else', () => {
+    expect(Climate.parse(climate).runoff).toBeUndefined();
+    expect(Climate.parse({ ...climate, runoff: { source: 'S' } }).runoff).toEqual({ source: 'S' });
+    for (const bad of [true, null, {}, { source: '' }, { source: 'S', enabled: true }])
+      expect(parses(bad), JSON.stringify(bad)).toBe(false);
+  });
+
+  it('is a packed file that decodes', () => {
+    const line: [number, number][] = [
+      [1, 2],
+      [1.001, 2],
+    ];
+    const packed = encodeRunoff({
+      streams: [{ line, area: [1, 2], slope: 5, half: 3 }],
+      mouths: [{ into: 'water', from: 0, at: [1.0012, 2], way: 90, area: 2 }],
+      source: 'S',
+    });
+    expect(CityRunoff.parse(packed)).toEqual(packed);
+    for (const bad of [null, {}, { ...packed, version: 2 }, { ...packed, mouths: 'gA==' }])
+      expect(CityRunoff.safeParse(bad).success).toBe(false);
   });
 });
 

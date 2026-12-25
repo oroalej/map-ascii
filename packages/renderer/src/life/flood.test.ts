@@ -15,6 +15,7 @@ import {
   stoodAt,
   type Flood,
 } from './flood';
+import { RAINS } from './showers';
 import { SKY, skyAnchor, skyGrid, type Meters } from './sky';
 
 const anchor = skyAnchor([123.1, 13.5, 123.3, 13.7]);
@@ -26,18 +27,23 @@ const share = (level: number, deeper = 0) =>
   places.filter((at) => floodAt(at, level, []) > deeper).length / places.length;
 
 describe('how much rain the ground holds', () => {
-  it('floods after minutes of hard rain, in a storm within one, and never in a short drizzle', () => {
+  it('floods after minutes of hard rain, in a storm within one, and never in lighter rain', () => {
     expect(floodLevel(stepSoak(0, 1, FLOOD.from))).toBe(0);
     expect(floodLevel(stepSoak(0, 1, 300))).toBeGreaterThan(0.3);
     expect(floodLevel(stepSoak(0, FLOOD.storm, 60))).toBeGreaterThan(0.1);
     expect(floodLevel(stepSoak(0, FLOOD.storm, 150))).toBe(1);
-    expect(floodLevel(stepSoak(0, 0.5, 200))).toBe(0);
+    for (const { rain } of [RAINS.drizzle, RAINS.sunshower, RAINS.steady])
+      expect(stepSoak(0, rain[1], 3600)).toBe(0);
   });
   it('drains when the rain is over', () => {
     let soak: number = FLOOD.full;
     for (let i = 0; i < FLOOD.drain; i += 10) soak = stepSoak(soak, 0, 10);
     expect(floodLevel(soak)).toBeCloseTo(0);
     expect(stepSoak(soak, 0, 1e6)).toBe(0);
+    // Slower while lighter rain goes on.
+    const [dry, wet] = [0, 0.5].map((rain) => stepSoak(FLOOD.full, rain, 60));
+    expect(wet!).toBeGreaterThan(dry!);
+    expect(wet!).toBeLessThan(FLOOD.full);
   });
 });
 

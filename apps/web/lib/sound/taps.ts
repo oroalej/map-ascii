@@ -164,6 +164,9 @@ const inTemper = (sound: Answer, ways: readonly Way[], temper = 0): Answer[] =>
 /** What a gust goes through is heard from this share of its way on, s after it set off, and how loud. */
 const RUSTLE = { from: 0.15, trees: 0.5, blades: 0.3, gain: 0.5 } as const;
 
+/** The drops off a wet tree that is shaken, s after the click; what drips by itself is softer. */
+const PATTER = [0.35, 0.44, 0.55, 0.62, 0.75, 0.92] as const;
+
 /** Gust upon gust, or puff upon puff, they are quieter, or they would be a storm. */
 const spent = (again: number) => Math.max(0.4, 0.75 ** again);
 
@@ -254,6 +257,9 @@ export function answer(
       ...(tap.blades > from ? [{ name: 'swish', after: blades, gain } as const] : []),
     ];
   }
+  // What still sat in a wet tree comes down with its leaves.
+  if (tap.kind === 'crown' && tap.drips)
+    return [PLACES.crown, ...PATTER.map((after) => ({ name: 'drip', after, gain: 2 }) as const)];
   if (tap.kind === 'cloud') {
     const gain = spent(tap.again);
     const drops = DROPS.map(([after, loud, rate]): Answer => {

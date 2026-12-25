@@ -36,6 +36,10 @@ export const DIALOGUE_WEATHER = {
   rain: 0.5,
   heavyRain: 0.8,
   easing: 0.2,
+  /** With less than this it has stopped. */
+  over: 0.1,
+  /** How wet the streets are for anyone to talk about it, 0-1. */
+  wet: 0.4,
   breeze: 0.4,
   gust: 0.9,
   daylightStart: 360,
@@ -61,9 +65,10 @@ export function runtimeDialogueCatalog(
 ): RuntimeDialogueCatalog | undefined {
   if (!catalog) return undefined;
   const { native, periods, translations } = catalog;
-  return { native, ...(periods && { periods }), translations, choices: dialogueChoices(catalog) };
+  return { native, ...(periods && { periods }), translations };
 }
 
+/** What the simulation needs of each scene to choose it: no words, and no sources. */
 export const dialogueChoices = (catalog: DialogueCatalog): DialogueChoice[] =>
   catalog.exchanges.map((exchange) => {
     const { id, kind, period, lines, profile, conditions, speakers, delivery, ends } = exchange;

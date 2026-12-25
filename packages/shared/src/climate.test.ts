@@ -422,18 +422,21 @@ describe('the year in a pack', () => {
 it('leaves what the sources say out of a page, and all else in', () => {
   const calendar: CropCalendarEntry[] = [{ from: '01-01', stage: 'fallow' }];
   const mist = { months: [0.5] };
+  const low = { at: [1, 2] as [number, number], radius: 3 };
   const climate: ClimateConfig = {
     wind: [],
     default: { from: 90, strength: 'breeze' },
     source: 'A long story',
     crops: { rice: { calendar, source: 'Another', notes: 'And its notes' } },
     mist: { ...mist, source: 'A third' },
+    floods: { lowlands: [{ name: 'A street by the river', ...low }], source: 'A fourth' },
   };
   expect(runtimeClimate(climate)).toEqual({
     ...climate,
     source: '',
     crops: { rice: { calendar, source: '' } },
     mist: { ...mist, source: '' },
+    floods: { lowlands: [{ name: '', ...low }], source: '' },
   });
 });
 
