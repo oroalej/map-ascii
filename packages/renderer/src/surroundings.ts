@@ -34,10 +34,10 @@ import type { Fowl } from './touch/brood';
 import type { GroundReply } from './touch/touches';
 import type { Chorus, Swarm } from './wildlife/scene';
 
-/** What is in and around the view now, for sound (`Atlas.getSurroundings`). */
-/** How hard it rains behind it, 0-1, in how many seconds it is here, and which side it comes from, -1 (left) to 1. */
+/** The edge of a rain on its way: how hard it rains behind it, 0-1, in how many seconds it is here, and which side it comes from, -1 (left) to 1. */
 export type RainEdge = { hard: number; comes: number; side: number };
 
+/** What is in and around the view now, for sound (`Atlas.getSurroundings`). */
 export type Surroundings = {
   zoom: number;
   /** [west, south, east, north] of the view. */

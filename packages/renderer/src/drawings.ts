@@ -157,7 +157,7 @@ export const shadeGround: typeof shadeCharacters = (gl, programs, targets, given
 export const drawWet: Drawing = (gl, programs, targets, frame) => {
   drawStreaks(gl, programs, targets, frame);
   drawSteam(gl, programs, targets, frame);
-  drawSplashLine(gl, programs, targets, leaning(programs, frame));
+  if (frame.weather.front) drawSplashLine(gl, programs, targets, leaning(programs, frame));
 };
 
 /** Lightning on what is wet, whoever moves, and then their headlights, on all that is there by now, and who shades those. */

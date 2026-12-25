@@ -80,6 +80,12 @@ export function stepFront(
 export const poursAt = ({ speed, rain }: RainFront, behind: number) =>
   rain * clamp(behind / (FRONT.pours * speed));
 
+/** How hard it rains in the middle of the view, 0-1, for what has one rain all over. */
+export const rainMid = ({ weather, view }: Pick<DrawingFrame, 'weather' | 'view'>) => {
+  const { front, rain } = weather;
+  return front ? poursAt(front, behindFront(front, [view.camera.lng, view.camera.lat])) : rain;
+};
+
 const NONE = { u_front: [0, 0, 1, 0], u_fronted: [0, 0, 1, 0] };
 /** What `frontGlsl` asks for. */
 export function frontUniforms({

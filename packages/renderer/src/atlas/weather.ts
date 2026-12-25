@@ -27,7 +27,7 @@ import type { Weather } from '../passes';
 import { fogLies, lampsDay, sharedTime } from './day';
 import { soak } from './lights';
 import { cursorRipplesEnabled } from './pointer';
-import { stepRainFront } from './rain-front';
+import { rainedOn, stepRainFront } from './rain-front';
 import { cloudDetail, cloudShadows, fishLeap } from './reads';
 import { shadeHere } from './slopes';
 import { type AtlasState, lifeRunning } from './state';
@@ -248,9 +248,14 @@ export const thundering = (atlas: AtlasState) => {
   return strike?.id === atlas.weather.struck ? strike : undefined;
 };
 
+/** How hard it rains on what is in view, and how wet that is, 0-1: nothing yet before the edge of a rain is there. */
+export const rainIn = (atlas: AtlasState): { rain: number; wet: number } => {
+  const now = rainedOn(atlas) ?? atlas.weather.wetness;
+  return { rain: now?.rain ?? currentRain(atlas), wet: now?.wet ?? 0 };
+};
+
 /** Whether it rains on whoever is out: from the first drops worth an umbrella to the last. */
-export const rainOnLife = (atlas: AtlasState): number =>
-  feltRain(atlas.weather.wetness?.rain ?? currentRain(atlas));
+export const rainOnLife = (atlas: AtlasState): number => feltRain(rainIn(atlas).rain);
 
 const showerSlot = (atlas: AtlasState) => Math.floor(sharedTime(atlas) / SHOWERS.slot);
 
@@ -290,12 +295,13 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
   weather.wetness = stepWet(atlas, drying, wind);
   stepRainFront(atlas, rained, cityRain(atlas), drying, wind);
   soak(atlas);
-  weather.dust = stepDust(weather.dust, weather.wetness.rain, drying);
+  const { rain } = rainIn(atlas);
+  weather.dust = stepDust(weather.dust, rain, drying);
   weather.washed = stepWashed(weather.washed, atlas.answers.showers, drying);
   if (atlas.options.unpaved)
     weather.dirtMud = stepMud(
       weather.dirtMud ?? rainedBefore(atlas),
-      weather.wetness.rain,
+      rain,
       drying,
       showerSlot(atlas),
     );
@@ -312,7 +318,7 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
       : undefined;
   const seen = strike && now - 1000 * strike.since >= (storm.cuts?.calm ?? 0);
   if (!seen) storm.bolts?.clear();
-  else if (weather.struck !== strike.id && strike.since < LIGHTNING.rise + LIGHTNING.hold)
+  else if (weather.struck !== strike.id && strike.since < LIGHTNING.over / 2)
     strikeDown(atlas, strike, now);
   weather.flash = seen ? glowOf(strike, atlas.day.daylight, atlas.camera.zoom) : 0;
   if (weather.flash > 0) weather.struck = strike!.id;
@@ -325,9 +331,9 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
       false,
       MIST.speed,
     );
-  weather.flow = stepFlow(weather.flow, weather.wetness.rain, drying);
+  weather.flow = stepFlow(weather.flow, rain, drying);
   if (storm.runoff) storm.runoff.flow = weather.flow;
-  else askForRunoff(atlas, weather.wetness.rain);
+  else askForRunoff(atlas, rain);
   if (atlas.watch.watched() && !atlas.reducedMotion && slopes.mountain) {
     slopes.mountain.step((now - weather.lastCloudAt) / 1000, wind, sharedTime(atlas));
     const parts = pointer.mouseAt && !travel.flight && !travel.ride && !isFocused(atlas.focus);

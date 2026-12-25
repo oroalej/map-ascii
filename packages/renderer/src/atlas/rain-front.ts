@@ -10,6 +10,7 @@ import {
   type Seen,
   stepFront,
 } from '../life/rain-front';
+import type { Wetness } from '../life/rain';
 import type { WindNow } from '../life/wind';
 import type { Surroundings } from '../surroundings';
 import { feelAt } from './answers';
@@ -42,7 +43,8 @@ const catchPeople = (atlas: AtlasState, was: number, front: RainFront, { at, hal
 
 /**
  * On to `target`, how hard it is to rain on the city, from a rain of `was` until just now. One that has
- * just begun gets an edge; not the one that a map opens in, nor one on a mountain's slopes close up.
+ * just begun gets an edge; not the one that a map opens in or that began while nobody looked, nor one
+ * on a mountain's slopes close up.
  */
 export const stepRainFront = (
   atlas: AtlasState,
@@ -55,9 +57,11 @@ export const stepRainFront = (
   if (weather.front) {
     const { age } = weather.front;
     const seen = seenNow(atlas);
-    weather.front = target > 0 ? stepFront(weather.front, dt, seen, target) : undefined;
+    // Switched off on its way, it goes on with what still comes down, or it would rain at once where it was still dry.
+    const rain = target || (weather.wetness?.rain ?? 0);
+    weather.front = rain > 0 ? stepFront(weather.front, dt, seen, rain) : undefined;
     if (weather.front) catchPeople(atlas, age, weather.front, seen);
-  } else if (was === 0 && target >= FRONT.from && atlas.watch.watched())
+  } else if (was === 0 && dt < 1 && target >= FRONT.from && atlas.watch.watched())
     if (!slopes.mountain?.closeUp(atlas.camera))
       weather.front = beginFront(
         seenNow(atlas),
@@ -65,6 +69,16 @@ export const stepRainFront = (
         target,
         weather.wetness?.wet,
       );
+};
+
+/** How hard it rains in the middle of the view, 0-1, and how wet it is there, while its edge still comes over. */
+export const rainedOn = ({ weather, camera }: AtlasState): Wetness | undefined => {
+  const { front, wetness } = weather;
+  if (!front || !wetness) return undefined;
+  const behind = behindFront(front, [camera.lng, camera.lat]);
+  return behind > 0
+    ? { ...wetness, rain: Math.min(wetness.rain, poursAt(front, behind)) }
+    : { ...wetness, rain: 0, wet: Math.min(front.damp, wetness.wet) };
 };
 
 /** What the visitor hears of it: how hard it rains in the middle of the view, and its edge until that is there. */

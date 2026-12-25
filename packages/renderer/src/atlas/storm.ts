@@ -135,7 +135,6 @@ const flowAt = (atlas: AtlasState, lng: number, lat: number, beside: number) => 
   return down && { ...down, pace: runoff!.pace(waters!.depth(lng, lat), down.slope) };
 };
 
-/** `dt` seconds later, once it is known where the water stands. */
 /** A strike has just begun to flash: where the map leans, it may be seen to come down on a roof or a tree. */
 export const strikeDown = (atlas: AtlasState, strike: Strike, now: number) => {
   const { tiltRead } = atlas.modules;
@@ -154,6 +153,7 @@ export const strikeDown = (atlas: AtlasState, strike: Strike, now: number) => {
   );
 };
 
+/** `dt` seconds later, once it is known where the water stands. */
 export const stepSights = (atlas: AtlasState, at: number, dt: number, wind: WindNow | null) => {
   const { storm, fire, people, picture } = atlas;
   if (atlas.reducedMotion || !stormsHere(atlas)) {

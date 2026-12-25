@@ -1,7 +1,6 @@
 /**
  * How the first drops of a hard rain jump off a roof, character by character, as its edge comes over
- * (rain-front.ts). Each lights up twice at most and never sooner than half a second after the first
- * time: no place on the map gets brighter more than twice in any second (WCAG 2.3.1).
+ * (rain-front.ts). Each lights up twice at most, however fast the edge goes by then: no place on the map gets brighter more than twice in any second (WCAG 2.3.1).
  */
 export const SPLASHES = {
   /** How many of the characters have one, on a roof and beside it, 0-1. */

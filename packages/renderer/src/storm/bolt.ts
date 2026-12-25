@@ -65,7 +65,7 @@ const HEAT = [
 const EMBERS = [
   ['#', 0xffffff],
   ['*', 0xffe08a],
-  ['x', 0xff9a3c],
+  ['o', 0xff9a3c],
   ['+', 0xc8501e],
   ['.', 0x7c2c14],
 ] as const;
