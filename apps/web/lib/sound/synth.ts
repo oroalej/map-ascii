@@ -226,6 +226,8 @@ const LOOP_STAND_INS = {
   reading: 'openMass',
   response: 'rosary',
   peace: 'crowd',
+  swarm: 'flock',
+  television: 'homes',
   heights: 'wind',
   torrent: 'stream',
 } as const satisfies Record<string, MadeLoop>;

@@ -322,6 +322,20 @@ describe('awakeRoofs', () => {
   });
 });
 
+it('looks the homes up in their texture, or in one that knows of none', () => {
+  const given = (homes?: DrawingFrame['homes']) => {
+    vi.mocked(setChangedUniforms).mockClear();
+    drawRoofs(gl, programs(BOTH), targets, { ...frame(18, 1.8), daylight: 0, homes });
+    // The roofs' program and the walls'.
+    return vi.mocked(setChangedUniforms).mock.calls.slice(0, 2).map(([, uniforms]) => uniforms.u_homes); // prettier-ignore
+  };
+  expect(given()).toEqual(['texture', 'texture']);
+  const homes = { texture: () => 'homes' } as unknown as DrawingFrame['homes'];
+  expect(given(homes)).toEqual(['homes', 'homes']);
+  // Without power there is no light under the eaves, only candles behind the windows.
+  expect(wallFragment).toContain('u_cut ? texelFetch(u_light');
+});
+
 it('draws the roofs, then domes, walls and marks of each tile that has them', () => {
   drawRoofs(gl, programs(BOTH), targets, frame(20, 0.5));
   expect(drawArrays.mock.calls).toEqual([

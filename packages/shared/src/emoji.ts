@@ -84,6 +84,10 @@ export const EMOJI_MOODS = [
   'flooding',
   'sunrise',
   'sunset',
+  'home',
+  'lightsout',
+  'swarmed',
+  'bedtime',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
 export const DRINKING_MOODS = ['cheers', 'beer'] as const;
@@ -173,6 +177,10 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   flooding: '🌊',
   sunrise: '🌅',
   sunset: '🌇',
+  home: '🏠',
+  lightsout: '💡',
+  swarmed: '😖',
+  bedtime: '🌙',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},

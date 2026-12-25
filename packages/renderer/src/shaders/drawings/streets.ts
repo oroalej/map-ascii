@@ -26,7 +26,7 @@ import { DRIES, strawGlsl } from '../../life/year';
 import { ROAD_CODE, RoadLine, RoadRank, RoadShape } from '../../raster/road-records';
 import { WALK } from '../../raster/tile-marks';
 import { SCENE } from '../../scene';
-import { drawingGlsl, letters } from '../drawings';
+import { asVec3, drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
 import { ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { flagGlsl } from './flags';
@@ -1065,6 +1065,12 @@ void main() {
   gl_Position = drawn ? vec4(to / u_slots * 2.0 - 1.0, 0.0, 1.0) : vec4(-9.0, -9.0, 0.0, 1.0);
 }
 `;
+/** The colors of such streets, from the least to the most, for a character to say which it is of. */
+export const FAR_INK = [
+  [0.5, 0.55, 0.68],
+  [0.9, 0.92, 1],
+  [1, 0.8, 0.38],
+] as const;
 export const farFragment = letters(
   drawingGlsl +
     strokeGlsl +
@@ -1089,7 +1095,7 @@ void main() {
   // Under water it is three characters wide where it is steep, or it would be lost among the houses.
   bool wide = u_flood > 0.0 && steep && abs(off) < 1.5 * abs(n.x) * u_box.x;
   if ((glyph < 0 && !wide) || sparked(seen)) discard;
-  vec3 ink = v_rank == ${RoadRank.major} ? vec3(1.0, 0.8, 0.38) : v_rank == ${RoadRank.mid} ? vec3(0.9, 0.92, 1.0) : vec3(0.5, 0.55, 0.68);
+  vec3 ink = v_rank == ${RoadRank.major} ? ${asVec3(FAR_INK[2])} : v_rank == ${RoadRank.mid} ? ${asVec3(FAR_INK[1])} : ${asVec3(FAR_INK[0])};
   vec2 meters = metersAt(mid);
   if (floodAt(meters).x > ${float(UNDER.line)}) {
     // It lies there in the light, which wanders over it with the wind.

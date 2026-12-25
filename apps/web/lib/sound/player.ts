@@ -45,6 +45,7 @@ const STEADY: ReadonlySet<LoopName> = new Set([
   'crossingBell',
   'hymn',
   'videoke',
+  'television',
   'march',
   'marching',
   'devotees',
