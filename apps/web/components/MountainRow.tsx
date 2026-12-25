@@ -2,12 +2,14 @@
 
 import {
   cloudMood,
+  cloudPours,
   seasonalWind,
   type ClimateConfig,
   type CloudMood,
   type MountainConfig,
   type MountainRain,
   type RuntimeSeasonConfig,
+  type WindStrength,
 } from '@atlas/shared';
 import { useId, type MouseEvent } from 'react';
 import { useReducedMotion } from '@/lib/motion';
@@ -34,6 +36,8 @@ const MOODS: Record<CloudMood, string> = {
   thinning: 'The clouds are thinning out.',
   few: 'Only a few clouds around the top.',
 };
+/** From this share on they are said to spill over its ridge. */
+const POURS = 0.4;
 /** What the rain has come to. */
 export const RAINS: Record<MountainRain, (river: string) => string> = {
   darkening: () => 'The clouds are getting dark.',
@@ -48,7 +52,7 @@ function useCloudNote(
   mountain: MountainConfig,
   month: number,
   timezone: string | undefined,
-  storm: boolean,
+  wind: WindStrength,
 ): string {
   const time = useLifeStore((s) => s.time);
   const now = useCityMinutes(timezone);
@@ -56,11 +60,12 @@ function useCloudNote(
   // An event being played has its own time.
   const played = useUiStore((s) => (s.procession?.live ? undefined : s.procession?.time?.minute));
   // A storm closes the sky at any hour, and so does all rain but the one in sunshine.
-  if (storm || (rain && rain !== 'sunshower')) return MOODS.covered;
-  const mood = cloudMood(mountain, {
-    month,
-    minutes: played ?? (time === 'live' ? now : minutesOf(time)),
-  });
+  if (wind === 'storm' || (rain && rain !== 'sunshower')) return MOODS.covered;
+  const at = { month, minutes: played ?? (time === 'live' ? now : minutesOf(time)) };
+  // Only a wind drives them over it.
+  if (wind !== 'calm' && !rain && cloudPours(mountain, at) > POURS)
+    return 'Clouds pour over its ridge.';
+  const mood = cloudMood(mountain, at);
   if (mood !== 'few') return MOODS[mood];
   // Whoever finds only a few of them learns when to come back.
   const [hour] = mountain.clouds.hours.reduce((a, b) => (b[1] > a[1] ? b : a));
@@ -204,10 +209,11 @@ export function MountainRow({
   const noteId = useId();
   const small = useSmallScreen();
   const { month } = useShownDay({ seasons, timezone });
-  const storm = useLifeStore(
-    ({ wind }) => (wind === 'live' ? seasonalWind(climate, month).strength : wind) === 'storm',
+  const wind = useLifeStore((s) =>
+    s.wind === 'live' ? seasonalWind(climate, month).strength : s.wind,
   );
-  const clouds = useCloudNote(mountain, month, timezone, storm);
+  const storm = wind === 'storm';
+  const clouds = useCloudNote(mountain, month, timezone, wind);
   const rain = useMountainRain();
   const never = useNoRain();
   const { river, meets } = mountain.rain ?? {};

@@ -84,6 +84,15 @@
       }
     },
     {
+      "id": "slopes",
+      "shows": "Isarog's ridges and ravines, and its clouds",
+      "camera": {
+        "lat": 13.655,
+        "lng": 123.3545,
+        "zoom": 15
+      }
+    },
+    {
       "id": "bridge",
       "shows": "A bridge from close up: railings, walks and its shadow on the water",
       "camera": {
