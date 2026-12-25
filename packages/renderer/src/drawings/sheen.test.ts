@@ -25,12 +25,11 @@ vi.mock('../life/cloudburst', async (original) => ({
 }));
 
 const drawArrays = vi.fn();
-const gl = new Proxy({ drawArrays }, {
-  get: (own, name: string) => (own[name] ??= vi.fn()),
-}) as unknown as GL;
+const own: Record<string, unknown> = { drawArrays };
+const gl: unknown = new Proxy(own, { get: (_, name: string) => (own[name] ??= vi.fn()) });
 const draw = (weather: Partial<DrawingFrame['weather']>, focused = false) =>
   drawSheen(
-    gl,
+    gl as GL,
     {} as Programs,
     {} as Parameters<typeof drawSheen>[2],
     {
