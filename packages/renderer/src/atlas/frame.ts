@@ -223,6 +223,8 @@ const drawOver = (
     lined,
     fresh,
     weather,
+    placement: cells.placement,
+    tilt: drawn ? drawn.tilt : undefined,
     moonlight: moonShown(day.moon, day.daylight),
     time,
     daylight: day.daylight,

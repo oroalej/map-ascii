@@ -32,6 +32,7 @@ import {
   looksOf,
 } from './drawings/roofs';
 import { linkShade } from './drawings/shade';
+import { drawSplashLine } from './drawings/splash-line';
 import { drawSteam } from './drawings/steam';
 import { drawStreaks } from './drawings/streaks';
 import {
@@ -155,6 +156,7 @@ export const shadeGround: typeof shadeCharacters = (gl, programs, targets, given
 export const drawWet: Drawing = (gl, programs, targets, frame) => {
   drawStreaks(gl, programs, targets, frame);
   drawSteam(gl, programs, targets, frame);
+  drawSplashLine(gl, programs, targets, leaning(programs, frame));
 };
 
 /** Whoever moves, and then their headlights, on all that is there by now, and who shades those. */

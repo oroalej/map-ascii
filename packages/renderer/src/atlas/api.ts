@@ -19,6 +19,7 @@ import { clearFolklore, endOtherReplay, eventNow, reportProcession } from './eve
 import { dropHold } from './holds';
 import { isDark, powerOut, reportOutage, stepWish, streetsAround } from './mains';
 import { agentsShown, cancelHostTurn } from './people';
+import { frontHeard } from './rain-front';
 import { dropGlyphs, endBloom, endMorph } from './picture';
 import { clearLifePointer } from './pointer';
 import { canRainOnMountain, loadMountain, loadMud, rainOnMountain } from './slopes';
@@ -198,6 +199,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       month: day.cityMonth,
       sunAltitude: day.emojiSunAltitude ?? 90,
       rain: weather.wetness?.rain ?? currentRain(atlas),
+      ...frontHeard(atlas),
       rainKind: weather.raining,
       wet: weather.wetness?.wet ?? 0,
       fog: Math.max(

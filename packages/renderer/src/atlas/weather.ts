@@ -8,6 +8,7 @@ import { carryGusts } from '../life/gusts';
 import { glowOf, LIGHTNING, strikeAt } from '../life/lightning';
 import { type Mud, MUD, openMud, stepMud } from '../life/mud';
 import { feltRain, stepWetness, type Wetness } from '../life/rain';
+import type { RainFront } from '../life/rain-front';
 import { type Flow, stepFlow } from '../life/runoff';
 import {
   chosenRain,
@@ -26,6 +27,7 @@ import type { Weather } from '../passes';
 import { fogLies, lampsDay, sharedTime } from './day';
 import { soak } from './lights';
 import { cursorRipplesEnabled } from './pointer';
+import { stepRainFront } from './rain-front';
 import { cloudDetail, cloudShadows, fishLeap } from './reads';
 import { shadeHere } from './slopes';
 import { type AtlasState, lifeRunning } from './state';
@@ -76,6 +78,9 @@ export class WeatherState {
   /** `wetness` of the city and of the slopes: whoever flies from one to the other leaves it there. */
   cityWet: Wetness | undefined;
   slopesWet: Wetness | undefined;
+
+  /** The edge of a hard rain while it still sweeps over the view (life/rain-front.ts). */
+  front: RainFront | undefined;
 
   /** The kind of rain that falls in the city, or fell last, until its last drop is down. */
   fell: RainKind | undefined;
@@ -278,7 +283,9 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
   if (atlas.watch.watched() && !atlas.reducedMotion)
     weather.gustOffset = carryGusts(weather.gustOffset, wind, (now - weather.lastCloudAt) / 1000);
   const drying = Math.max(0, now - weather.wetAt) / 1000;
+  const rained = weather.cityWet?.rain;
   weather.wetness = stepWet(atlas, drying, wind);
+  stepRainFront(atlas, rained, cityRain(atlas), drying, wind);
   soak(atlas);
   weather.dust = stepDust(weather.dust, weather.wetness.rain, drying);
   weather.washed = stepWashed(weather.washed, atlas.answers.showers, drying);
@@ -293,8 +300,12 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
   stepWaters(atlas, drying);
   stepSights(atlas, now, drying, wind);
   // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
+  // Nor while the edge of the rain runs over the roofs, whose splashes are bright too.
   const strike =
-    atlas.watch.watched() && !isFocused(atlas.focus) && !atlas.mains.wave?.striking
+    !weather.front &&
+    atlas.watch.watched() &&
+    !isFocused(atlas.focus) &&
+    !atlas.mains.wave?.striking
       ? lightning(atlas)
       : undefined;
   const seen = strike && now - 1000 * strike.since >= (storm.cuts?.calm ?? 0);
@@ -352,6 +363,7 @@ export const weatherNow = (
     washed: weather.washed,
     mud: wild.wildlife?.mud,
     bursts: atlas.answers.showers,
+    front: weather.front,
     year: year.nature,
     shed: storm.sights?.shed,
     littered: told && !!storm.sights?.shed,
