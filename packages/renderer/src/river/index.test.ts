@@ -90,7 +90,7 @@ it('is heard behind the posts of a bridge, the louder the faster it runs, and no
 it('lies under the streets by the month, and gets level with them step by step', () => {
   const { river } = settled();
   const flow = (clock: number, flush = false, still = false) => {
-    river.flow({ clock, flush } as Parameters<River['flow']>[0], still);
+    river.flow({ clock, flush }, still);
     return river.lies;
   };
   const low = flow(0);

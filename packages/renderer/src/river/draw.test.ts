@@ -289,7 +289,7 @@ it('keeps the crests rows apart, and changes that only in steps as the view zoom
 
 it('draws on the flat river where that lies under the streets, and then has it seen', () => {
   vi.mocked(flatRiver).mockImplementation(
-    (_gl, _programs, frame) => ({ ...frame, framebuffer: 'flat', groundPicks: 'flat picks' }) as unknown as DrawingFrame, // prettier-ignore
+    (_gl, _programs, frame) => ({ ...frame, framebuffer: 'flat', groundPicks: 'flat picks' }), // prettier-ignore
   );
   const bound = calls.bindFramebuffer as ReturnType<typeof vi.fn>;
   const day = { daylight: 1, framebuffer: 'movers', groundPicks: 'picks' } as unknown as Partial<DrawingFrame>; // prettier-ignore
