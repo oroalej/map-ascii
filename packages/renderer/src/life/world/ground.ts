@@ -235,6 +235,50 @@ function exclusive<T>(a: readonly T[], b: readonly T[]): T[] {
   return [...a.filter((one) => !inB.has(one)), ...b.filter((one) => !inA.has(one))];
 }
 
+/**
+ * What keeps vehicles off all that stands along a tile's streets. On its own out here, so that it
+ * holds nothing but these: a reader that held the one before it would keep every tile that has
+ * ever been beside this one.
+ */
+function laneReader(
+  entry: Pick<LaneReader, 'world'>,
+  o: { x: number; y: number; scale: number },
+  parking: PolygonIndex,
+): LaneTerrain {
+  const sample: Body[] = [{ x: 0, y: 0, hx: 0, hy: 0, length: 0, width: 0 }];
+  return {
+    near: (x0, y0, x1, y1) => {
+      const ax = o.x + x0 * o.scale,
+        ay = o.y + y0 * o.scale,
+        bx = o.x + x1 * o.scale,
+        by = o.y + y1 * o.scale;
+      const { blocked, vehicleBlocked } = entry.world.groundTerrain!;
+      return (
+        blocked.near(ax, ay, bx, by) ||
+        vehicleBlocked.near(ax, ay, bx, by) ||
+        parking.near(ax, ay, bx, by) ||
+        !!entry.world.trafficClosure()?.near(ax, ay, bx, by)
+      );
+    },
+    hits: (body) => {
+      const b = sample[0]!;
+      b.x = o.x + body.x * o.scale;
+      b.y = o.y + body.y * o.scale;
+      b.hx = body.hx;
+      b.hy = body.hy;
+      b.length = body.length * o.scale;
+      b.width = body.width * o.scale;
+      const { blocked, vehicleBlocked } = entry.world.groundTerrain!;
+      return (
+        blocked.hits(sample) ||
+        vehicleBlocked.hits(sample) ||
+        parking.hits(sample) ||
+        !!entry.world.trafficClosure()?.hits(sample)
+      );
+    },
+  };
+}
+
 /** `LifeWorld.laneTerrain`. */
 export function laneTerrain(world: LifeWorld, life: TileLife): LaneTerrain | undefined {
   const { seasonal, origins, ref } = world.groundTerrain!;
@@ -336,41 +380,7 @@ export function laneTerrain(world: LifeWorld, life: TileLife): LaneTerrain | und
     ]);
   };
   const boxes = differences();
-  const sample: Body[] = [{ x: 0, y: 0, hx: 0, hy: 0, length: 0, width: 0 }];
-  const current = () => entry.world.groundTerrain!;
-  const reader: LaneTerrain = {
-    near: (x0, y0, x1, y1) => {
-      const ax = o.x + x0 * o.scale,
-        ay = o.y + y0 * o.scale,
-        bx = o.x + x1 * o.scale,
-        by = o.y + y1 * o.scale;
-      const { blocked, vehicleBlocked } = current();
-      return (
-        blocked.near(ax, ay, bx, by) ||
-        vehicleBlocked.near(ax, ay, bx, by) ||
-        parking.near(ax, ay, bx, by) ||
-        !!entry.world.trafficClosure()?.near(ax, ay, bx, by)
-      );
-    },
-    hits: (body) => {
-      const b = sample[0]!;
-      b.x = o.x + body.x * o.scale;
-      b.y = o.y + body.y * o.scale;
-      b.hx = body.hx;
-      b.hy = body.hy;
-      b.length = body.length * o.scale;
-      b.width = body.width * o.scale;
-      const { blocked, vehicleBlocked } = current();
-      return (
-        blocked.hits(sample) ||
-        vehicleBlocked.hits(sample) ||
-        parking.hits(sample) ||
-        !!entry.world.trafficClosure()?.hits(sample)
-      );
-    },
-  };
-  if (boxes) reader.since = { terrain: previous!.reader, boxes };
-  const entry: LaneReader = {
+  const known = {
     world,
     ref,
     origin: originKey,
@@ -379,8 +389,10 @@ export function laneTerrain(world: LifeWorld, life: TileLife): LaneTerrain | und
     parking: parkingKey,
     parked: parkingBodies,
     closure,
-    reader,
   };
+  // The reader looks its terrain up through this very object, where a later world puts itself.
+  const entry: LaneReader = Object.assign(known, { reader: laneReader(known, o, parking) });
+  if (boxes) entry.reader.since = { terrain: previous!.reader, boxes };
   world.laneReaders.set(life, entry);
-  return reader;
+  return entry.reader;
 }

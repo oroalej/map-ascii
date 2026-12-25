@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LifeBuilder, LifeLine } from './geometry';
+import { Potholes } from './potholes';
 import { LifeWorld, type Mover, type TileLife } from './simulate';
 import { metersPerUnit } from '../raster/geometry';
 import { worldTiles } from './testing/scenarios';
@@ -78,6 +79,19 @@ describe("what is remembered of a vehicle's lane", () => {
         expect(life.pose(m)).toEqual(fresh(m));
       }
     }
+  });
+
+  it('goes with the holes in the road that it went round', () => {
+    const { life, mover } = street();
+    const m = mover(0, 0.2),
+      before = life.pose(m);
+    const cleared = { clear() {} };
+    const holes = { tiles: new Map([[life, {}]]), hits: cleared, walks: cleared };
+    life.holes = { bend: () => new Float32Array(200).fill(0.5), reground() {} } as unknown as NonNullable<TileLife['holes']>; // prettier-ignore
+    life.memos.changed();
+    expect(life.pose(m)).not.toEqual(before);
+    Potholes.prototype.clear.call(holes as unknown as Potholes);
+    expect(life.pose(m)).toEqual(before);
   });
 
   it('forgets those who are gone', () => {

@@ -571,7 +571,6 @@ export function* prepareActivation(
     const sandbox = new LifeWorld();
     for (const [key, life] of next) sandbox.tiles.set(key, life);
     sandbox.groundTerrain = terrain;
-    sandbox.sharedFrame = world.sharedFrame;
     sandbox.metricTerrain = world.metricTerrain;
     // The lanes planned here are the ones they will have: nobody plans them twice.
     sandbox.laneReaders = world.laneReaders;
