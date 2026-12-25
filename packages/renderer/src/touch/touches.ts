@@ -103,6 +103,8 @@ export type TouchScene = {
   fallen?: number;
   /** A click on it opens its facts. */
   factual: (feature: FeatureInfo) => boolean;
+  /** A house that nobody lives in (raster/homes.ts). */
+  empty?: (feature: FeatureInfo) => boolean;
   /** It is one of the city's churches with a bell. */
   rings: (feature: FeatureInfo) => boolean;
   /** The tree there, by what the map drew it from (species.ts). */
