@@ -145,9 +145,9 @@ export const cityRain = (atlas: AtlasState): number =>
 export const falling = (atlas: AtlasState) =>
   atlas.weather.shower?.rain ? atlas.weather.shower.kind : undefined;
 
-/** The same for whoever tells the visitor, with a dry gray sky besides. */
+/** The same for whoever tells the visitor, with a dry gray day besides. */
 export const skyNow = (atlas: AtlasState) =>
-  falling(atlas) ?? (atlas.day.gray > 0.5 ? 'overcast' : undefined);
+  falling(atlas) ?? (atlas.day.gray > 0.5 && atlas.day.sun ? 'overcast' : undefined);
 
 /** The shower there is at `at`, while the wind is live, or the rain the visitor picked. */
 export const passingShower = (atlas: AtlasState, at: Date, sunny = true): Shower | undefined =>

@@ -332,9 +332,11 @@ float cloudShadow(vec2 meters, float cover, uint seed, int octaves) {
   vec2 way = vec2(u_cloudWay);
   vec2 turned = vec2(dot(meters, way), dot(meters, vec2(-way.y, way.x)));
   for (int i = 0; i < octaves; i++)
-    noise += CLOUD_WEIGHTS[i] * (i < 2
-      ? skyNoise(turned, i == 0 ? u_cloudCells.xy : u_cloudCells.zw, seed ^ CLOUD_PURPOSES[i])
-      : skyNoise(meters, CLOUD_CELLS[i], seed ^ CLOUD_PURPOSES[i]));
+    // One call for all: some drivers write out each, and big programs would take seconds to link.
+    noise += CLOUD_WEIGHTS[i] * skyNoise(
+      i < 2 ? turned : meters,
+      i == 0 ? u_cloudCells.xy : i == 1 ? u_cloudCells.zw : ivec2(CLOUD_CELLS[i]),
+      seed ^ CLOUD_PURPOSES[i]);
   return smoothstep(line - ${SKY.rim}, line + ${SKY.rim}, noise);
 }
 `;

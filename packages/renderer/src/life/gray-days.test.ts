@@ -38,6 +38,16 @@ it('never closes at once, over midnight either', () => {
   }
 });
 
+it('goes by the month that each day is in, over the end of one too', () => {
+  const june = { clouds: { gray: Array.from({ length: 12 }, (_, i) => (i === 5 ? 1 : 0)) } };
+  const sky = (day: number, minutes: number) =>
+    grayAt(june as unknown as ClimateConfig, undefined, { day, minutes }, 12);
+  const first = Date.UTC(2026, 5, 1) / 86_400_000;
+  expect([sky(first - 1, 700), sky(first, 700), sky(first + 30, 700)]).toEqual([0, 1, 0]);
+  expect(sky(first, 0)).toBeCloseTo(0.5);
+  expect(sky(first - 1, 24 * 60 - 0.01)).toBeCloseTo(0.5, 2);
+});
+
 it('is never gray in a city that says nothing about it', () => {
   expect(grayAt(undefined, 1, { day: 20_000, minutes: 700 }, 12)).toBe(0);
   expect(DAYS.some((day) => at(0, day, 700) > 0)).toBe(false);

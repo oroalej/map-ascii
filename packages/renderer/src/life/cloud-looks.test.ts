@@ -67,13 +67,15 @@ it('fades one season’s clouds before the next one’s come up, and keeps them 
   expect(now(3, 10, false)).toEqual(rows);
   const half = now(3, 10 + WIND_TURN / 2, false);
   expect(half).toEqual({ base: cloudField('puffs', 90), share: 0 });
-  // Two months with the same clouds have the very same ones.
-  expect(now(4, 11 + WIND_TURN, false)).toEqual({ base: half.base, share: 1 });
+  // Nothing fades between two months with the same clouds.
+  for (const later of [1, 1 + WIND_TURN / 2, 1 + WIND_TURN])
+    expect(now(4, 10 + WIND_TURN + later, false)).toEqual({ base: half.base, share: 1 });
   // Where motion is reduced nothing fades.
   expect(cloudSeason(climate)(1, 0, true).share).toBe(1);
   const still = cloudSeason(climate);
   still(1, 0, true);
   expect(still(3, 1, true)).toEqual({ base: half.base, share: 1 });
+  expect(still(3, 2 + WIND_TURN, false)).toEqual({ base: half.base, share: 1 });
 });
 
 it('is the same all year in a city that says nothing about it', () => {

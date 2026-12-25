@@ -33,7 +33,8 @@ export function sunward(sun: Sun | null): [number, number] {
 const SOFT = 0.85;
 /**
  * The same way for what draws a lit side and a shaded one, by the light there is: near full it is the
- * moon's at night, and the shorter it is, the less the two sides differ.
+ * moon's at night, and the shorter it is, the less the two sides differ. So nothing has its light on
+ * its other side at once as the moon takes over: in between it comes from both, and the way is short.
  */
 export function lightWay({
   sun,
@@ -47,8 +48,8 @@ export function lightWay({
     x += (east - x) * moonCast.shade;
     y += (south - y) * moonCast.shade;
   }
-  const far = (1 - SOFT * daylight * closedSky(weather.cloudCover ?? 0)) / (Math.hypot(x, y) || 1);
-  return [x * far, y * far];
+  const direct = 1 - SOFT * daylight * closedSky(weather.cloudCover ?? 0);
+  return [x * direct, y * direct];
 }
 
 /**

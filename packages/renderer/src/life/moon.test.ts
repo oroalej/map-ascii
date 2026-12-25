@@ -54,18 +54,18 @@ describe('moonCast', () => {
   const { lng, lat } = NAGA;
   const night = (day: number, hour = 16) => new Date(Date.UTC(2024, 0, day, hour));
   it('casts near full moon, once it is dark, under an open sky', () => {
-    const full = moonCast(night(25), lng, lat, 0, 0)!;
+    const full = moonCast(night(25), lng, lat, -20, 0)!;
     expect(full.shade).toBeCloseTo(1);
     expect(full).toMatchObject(moonPosition(night(25), lng, lat));
-    expect(moonCast(night(23), lng, lat, 0, 0)!.shade).toBeGreaterThan(0.5);
+    expect(moonCast(night(23), lng, lat, -20, 0)!.shade).toBeGreaterThan(0.5);
     // A half moon gives light, but no shadow that anyone would see.
-    expect(moonCast(night(18, 11), lng, lat, 0, 0)).toBeUndefined();
-    expect(moonCast(night(11), lng, lat, 0, 0)).toBeUndefined();
-    expect(moonCast(night(25), lng, lat, 0.8, 0)).toBeUndefined();
-    expect(moonCast(night(25), lng, lat, 0, 1)).toBeUndefined();
-    expect(moonCast(night(25), lng, lat, 0, 0.3)!.shade).toBeGreaterThan(0.85);
+    expect(moonCast(night(18, 11), lng, lat, -20, 0)).toBeUndefined();
+    expect(moonCast(night(11), lng, lat, -20, 0)).toBeUndefined();
+    expect(moonCast(night(25), lng, lat, -1, 0)).toBeUndefined();
+    expect(moonCast(night(25), lng, lat, -20, 1)).toBeUndefined();
+    expect(moonCast(night(25), lng, lat, -20, 0.3)!.shade).toBeGreaterThan(0.85);
     // Nor while it is low, when its shadows would be endless.
-    expect(moonCast(night(25, 10), lng, lat, 0, 0)).toBeUndefined();
+    expect(moonCast(night(25, 10), lng, lat, -20, 0)).toBeUndefined();
   });
 });
 

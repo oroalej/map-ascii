@@ -34,21 +34,24 @@ function skyOf(day: number, minutes: number, share: number, seed: number): numbe
 
 /**
  * How far the sky is closed on a dry day, 0–1, at a time of it: `day` counts the city's days, and
- * `month` (1–12) is the one whose weather the map has.
+ * `month` (1–12) is the one whose weather the visitor picked, if any.
  */
 export function grayAt(
   climate: ClimateConfig | undefined,
-  month: number,
+  month: number | undefined,
   { day, minutes }: { day: number; minutes: number },
   seed: number,
 ): number {
-  const share = climate?.clouds?.gray[month - 1] ?? 0;
-  if (!share) return 0;
-  const today = skyOf(day, minutes, share, seed);
+  const gray = climate?.clouds?.gray;
+  if (!gray) return 0;
+  // Each day goes by its own month, or the sky would jump at midnight as one month follows another.
+  const sky = (of: number, at: number) =>
+    skyOf(of, at, gray[month ? month - 1 : new Date(of * DAY * 60_000).getUTCMonth()]!, seed);
+  const today = sky(day, minutes);
   const next = ramp(minutes, DAY - GRAY.night, DAY + GRAY.night);
-  if (next > 0) return today + (skyOf(day + 1, 0, share, seed) - today) * next;
+  if (next > 0) return today + (sky(day + 1, 0) - today) * next;
   const last = 1 - ramp(minutes, -GRAY.night, GRAY.night);
-  return last > 0 ? today + (skyOf(day - 1, DAY, share, seed) - today) * last : today;
+  return last > 0 ? today + (sky(day - 1, DAY) - today) * last : today;
 }
 
 /**

@@ -52,18 +52,26 @@ export function cloudField(look: CloudLook, from: number): CloudField {
 /** The clouds that the sky has now, and how much of their shadows, 0–1. */
 export type CloudsNow = { base: CloudField; share: number };
 
+/** Whether two months have the same clouds. */
+const alike = (one: CloudField, other: CloudField) =>
+  one === other ||
+  (one.speed === other.speed &&
+    one.way.every((part, i) => part === other.way[i]) &&
+    one.cells.every((count, i) => count === other.cells[i]));
+
 /**
  * Says which clouds there are in a month of the city's year. Those of another month don't come out of
  * these: their shadows fade, and the new ones come up in their place, as a wind does that turns.
  */
 export function cloudSeason(climate: ClimateConfig | undefined) {
-  const turns = vane<CloudField>((one, other) => one === other);
+  const turns = vane(alike);
   let field = SAME_CLOUDS;
   let of = 0;
   return (month: number, time: number, still: boolean): CloudsNow => {
     if (month !== of && climate?.clouds)
       field = cloudField(climate.clouds.looks[month - 1]!, seasonalWind(climate, month).from);
     of = month;
-    return still ? { base: field, share: 1 } : turns(field, time);
+    const now = turns(field, time);
+    return still ? { base: field, share: 1 } : now;
   };
 }

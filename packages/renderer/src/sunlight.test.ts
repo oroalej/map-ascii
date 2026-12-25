@@ -37,9 +37,11 @@ it('has a lit side and a shaded one as long as the sun is out, and hardly any un
     Math.hypot(...lightWay({ ...open, weather: { ...open.weather, cloudCover }, ...over }));
   expect(long(0.7)).toBeCloseTo(1);
   expect(long(0.9)).toBeLessThan(0.7);
-  // It still comes from where the sun is.
-  expect(long(1)).toBeGreaterThan(0.1);
   expect(long(1)).toBeLessThan(0.2);
+  // It still comes from where the sun is.
+  const [x, y] = lightWay({ ...open, weather: { ...open.weather, cloudCover: 1 } });
+  expect(x).toBeGreaterThan(0.1);
+  expect(y).toBeCloseTo(0);
   // At night the lamps and the moon light them, whatever the sky does.
   expect(long(1, { sun: null, daylight: 0 })).toBeCloseTo(1);
 });
@@ -51,5 +53,12 @@ it('lights the roofs from the moon once things have a shadow under it', () => {
   expect(under(1)[0]).toBeCloseTo(1);
   expect(under(1)[1]).toBeCloseTo(0);
   expect(under(0.01)[0]).toBeCloseTo(sunward(null)[0], 1);
-  expect(Math.hypot(...under(0.6))).toBeCloseTo(1);
+  // It never changes sides at once, not even with the moon right across from the night's own light.
+  const across = { azimuth: 135, altitude: 40 };
+  let before = lightWay(night);
+  for (let shade = 0; shade <= 1; shade += 0.02) {
+    const now = lightWay({ ...night, moonCast: { ...across, shade } });
+    expect(Math.hypot(now[0] - before[0], now[1] - before[1])).toBeLessThan(0.05);
+    before = now;
+  }
 });

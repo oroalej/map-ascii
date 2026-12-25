@@ -152,7 +152,7 @@ export const updateSun = (atlas: AtlasState, at: number) => {
       : atlas.life.rain === 'overcast'
         ? 1
         : atlas.life.rain === 'live' && !golden
-          ? grayAt(options.climate, day.weatherMonth, local, sky.seed)
+          ? grayAt(options.climate, playedTime ? undefined : atlas.life.month, local, sky.seed)
           : 0;
   const sunny = position.altitude > SHOWERS.sun && nextGray < 0.5;
   const passing =
@@ -189,7 +189,7 @@ export const updateSun = (atlas: AtlasState, at: number) => {
   const { lng, lat } = atlas.camera;
   const unknown = told || inPast(atlas);
   const nextMoon = (unknown ? TOLD_MOON : moonlight(moment, lng, lat)) * moonThrough(nextCover);
-  const nextCast = unknown ? undefined : moonCast(moment, lng, lat, next, nextCover);
+  const nextCast = unknown ? undefined : moonCast(moment, lng, lat, position.altitude, nextCover);
   // The day of what grows: the event's, or today, or in the middle of the month that is asked for.
   const shownDay = atlas.life.month ? { month: atlas.life.month, day: 15 } : day.cropPreview;
   const { year: growingYear } = playedTime ? local : real;

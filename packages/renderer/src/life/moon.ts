@@ -103,24 +103,27 @@ export function moonlight(date: Date, lng: number, lat: number): number {
   return moonIllumination(date) * smoothstep(-3, 15, moonAltitude(date, lng, lat));
 }
 
-/** From where to where the moon has to be lit, and to stand, degrees, for shadows that can be seen. */
-export const MOON_SHADOW = { lit: [0.75, 0.95], up: [10, 25] } as const;
+/**
+ * From where to where the moon has to be lit, and to stand, and how far below the horizon the sun has
+ * to be, degrees, for shadows that can be seen.
+ */
+export const MOON_SHADOW = { lit: [0.75, 0.95], up: [10, 25], sun: [2, 6] } as const;
 
 /** The moon as shadows fall from it, and how dark they are, 0–1. */
 export type MoonCast = Sun & { shade: number };
 
 /**
- * The moon while it is bright enough to cast shadows: near full, well up, after dark, and with no
- * closed sky before it. Undefined at all other times.
+ * The moon while it is bright enough to cast shadows: near full, well up, after dark (the sun's height
+ * tells, degrees), and with no closed sky before it. Undefined at all other times.
  */
 export function moonCast(
   date: Date,
   lng: number,
   lat: number,
-  daylight: number,
+  sunAltitude: number,
   cover: number,
 ): MoonCast | undefined {
-  const dark = moonShown(1, daylight) * (1 - cover * cover);
+  const dark = smoothstep(...MOON_SHADOW.sun, -sunAltitude) * (1 - cover * cover);
   if (dark <= 0) return undefined;
   const lit = smoothstep(...MOON_SHADOW.lit, moonIllumination(date));
   if (lit <= 0) return undefined;
