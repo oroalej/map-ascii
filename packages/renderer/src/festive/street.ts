@@ -168,6 +168,7 @@ export function street(): Festivity {
   };
 
   return {
+    stands: true,
     on: ({ event, zoom }) => !!event && zoom >= FROM_ZOOM,
     draw(stage, frame) {
       const { event, night, time, weather, wind } = frame;

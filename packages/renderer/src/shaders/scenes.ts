@@ -54,10 +54,10 @@ void main() {
   if (glyph < 0 || over != (u_pass == ${Pass.over})) discard;
   // Nobody is half there: they show while their middle does.
   ivec2 heart = at + ivec2(texelFetch(u_hearts, at, 0).rg * 255.0 + 0.5) - ${MIDDLE};
-  if (!over && (covered(heart) || ((rule & ${On.roofs}) == 0 && behindHouse(heart, 0.0)))) discard;
-  // What stands is seen farther out than its foot, so more may be in front of it there: leaves, and
-  // what is higher than it is. By how far out it is one knows how high that is, but for a character.
   bool stands = (rule & ${On.stands}) != 0;
+  if (!over && !stands && (covered(heart) || ((rule & ${On.roofs}) == 0 && behindHouse(heart, 0.0)))) discard;
+  // What stands is seen farther out than its foot, and goes by what is in front of it there: leaves, and
+  // what is higher than it is. By how far out it is one knows how high that is, but for a character.
   if (stands) {
     vec2 out_ = (vec2(at - heart)) * u_box, from = middle() - u_tilt.xy;
     float raised = (length(out_) + 0.75 * u_box.y) / max(length(from), 1.0) / u_tilt.z;

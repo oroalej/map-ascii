@@ -167,14 +167,6 @@ export class Relief {
       }
     }
   }
-  /** Whether something stands there already that is higher than so many m. */
-  over(col: number, row: number, high: number) {
-    const { cols, rows } = this.stage;
-    if (col < 0 || row < 0 || col >= cols || row >= rows) return true;
-    this.outOf(high);
-    return this.highs[row * cols + col]! > 1 + this.raised[Math.round(high / EACH)]! * FINE;
-  }
-
   /** Lays all of it over the stage, but not over what is up in the air there. */
   lay() {
     const { marks, rules, hearts } = this.stage;
@@ -192,12 +184,12 @@ export class Relief {
     }
   }
 
-  /** The foot of whatever stands in this character, or undefined: for a click on it. */
-  footAt(col: number, row: number): readonly [col: number, row: number] | undefined {
+  /** The foot of whatever stands in this character and counts as higher than `over`, or undefined: for a click on it. */
+  footAt(col: number, row: number, over = 0): readonly [col: number, row: number] | undefined {
     const { cols, rows } = this.stage;
     if (col < 0 || row < 0 || col >= cols || row >= rows) return undefined;
     const i = row * cols + col;
-    if (!this.highs[i]) return undefined;
+    if (!this.highs[i] || this.highs[i]! <= over * FINE) return undefined;
     return [col + this.hearts[i * 2]! - MIDDLE, row + this.hearts[i * 2 + 1]! - MIDDLE];
   }
 }

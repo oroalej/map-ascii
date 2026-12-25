@@ -102,6 +102,8 @@ export type FestiveClick = {
   agent?: VisibleAgent | undefined;
   /** Somebody of an event's crowd. */
   crowd?: boolean;
+  /** On a map that leans: the ground at the point itself, how high up counts what is seen there (tilt.ts `raisedOf`), and whether that is leaves. */
+  seen?: { at: LngLat; high: number; leaves: boolean } | undefined;
   /** It is on something that stands up in a picture that leans: `at` is where its foot is. */
   stands?: boolean;
   /** A season's candle or carnival ride, which the simulation answers too. */
@@ -115,6 +117,8 @@ export type FestiveClick = {
 
 /** One part of the city's events and seasons, with whatever it keeps between frames. */
 export interface Festivity {
+  /** Its people and things stand up on a map that leans (festive/stand). */
+  stands?: true;
   /** It hangs the season's bunting and turns its rides, so the map's own drawings of them stay away. */
   decks?: true;
   /** Whether it is on, and near enough to see any of it; asked each frame, before `draw`. */

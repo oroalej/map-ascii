@@ -128,13 +128,11 @@ export function pagoda(relief: Relief, pose: Pose, shown: Shown, flare: number, 
     pole(relief, TIERS[1].top, CANOPY.eaves, mix(GOLD, 0, 0.2), AFLOAT);
   }
   // Both images, side by side whichever way one looks at them.
-  const [ax, ay] = [relief.at(x, y).look(CROWN).dc * wide, relief.dr * tall];
-  const upright = 1.4 * Math.abs(ay / tall) >= Math.abs(ax / wide);
-  const [bx, by] = upright ? [Math.max(3 * wide, 1.3), 0] : [0, Math.max(2 * tall, 1.3)];
+  const beside = Math.max(3 * wide, 1.3);
   const over = CANOPY.top - TIERS[1].top;
-  relief.at(x - bx, y - by);
+  relief.at(x - beside, y);
   virgin(relief, cos, sin, TIERS[1].top, CROWN, AFLOAT, over);
-  relief.at(x + bx, y + by);
+  relief.at(x + beside, y);
   holyFace(relief, TIERS[1].top, CROWN - 0.4, AFLOAT, over);
 
   const roof = (u: number, v: number, high: number): Dot | undefined => {

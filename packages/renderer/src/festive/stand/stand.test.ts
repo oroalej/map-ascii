@@ -116,6 +116,18 @@ describe('an image on its way', () => {
     expect(Math.min(...find('0').map(([, row]) => row))).toBeLessThan(top);
   });
 
+  it('is upright wherever on the screen she is', () => {
+    for (const [x, y] of [
+      [30, 45],
+      [6, 25],
+      [54, 25],
+    ] as const) {
+      const { find } = shown(({ stand }) => stand!.andas(stand!.relief, 'gold', x, y, 0.4, 0));
+      const [[crown, top]] = find('M') as [readonly [number, number]];
+      expect(find('@').some(([col, row]) => col === crown && row === top + 1)).toBe(true);
+    }
+  });
+
   it('is a tower on the river: both images are high up on it', () => {
     const draw = (stage: Stage) =>
       barge(stage, { x: 30, y: 14, angle: 0.4 }, { glim: 0, wind: 0.3, cheered: -1, weather: DRY });

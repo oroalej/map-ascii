@@ -12,7 +12,7 @@ import type { Relief } from './relief';
 import { pole, solid } from './solid';
 
 /** How high its floor is, its flowers, where the image stands, and its crown; and where the dome begins, m. */
-export const ANDAS = { floor: 1.2, flowers: 1.5, feet: 1.5, crown: 3.7, eaves: 5.2, top: 5.6 } as const; // prettier-ignore
+const ANDAS = { floor: 1.2, flowers: 1.5, feet: 1.5, crown: 3.7, eaves: 5.2, top: 5.6 } as const; // prettier-ignore
 /** Half of how long and how broad its dome is, m, and how far in from the edge its posts are. */
 const DOME = { long: 1.35, broad: 1.1 } as const;
 const VELVET: Ink = 0xa02638,
@@ -90,6 +90,18 @@ export function andas(
 }
 
 /**
+ * Where on the screen an image is that goes from so high up to so high, and how many characters tall it
+ * is there. Whoever walks is head down at the bottom of the screen, as houses are; an image never is.
+ */
+function uprightAt(relief: Relief, feet: number, crown: number, least: number) {
+  const [c0, r0] = [relief.look(feet).dc, relief.dr];
+  const [c1, r1] = [relief.look(crown).dc, relief.dr];
+  const far = Math.max(least, Math.abs(r1 - r0), Math.round(Math.abs(c1 - c0) / 2));
+  const low = r1 === r0 ? r0 + (c1 === c0 ? 0 : far >> 1) : Math.max(r0, r1);
+  return { col: Math.round((c0 + c1) / 2), row: low, far, leans: c1 !== c0 || r1 !== r0 };
+}
+
+/**
  * Our Lady, from her feet to the top of her halo so many m up: her crown and the rays round it, her
  * face, and the mantle that spreads from her shoulders. From behind that is all one sees of her.
  */
@@ -103,66 +115,53 @@ export function virgin(
   /** How much higher what is over her begins, m. */
   over = 0,
 ) {
-  const [c0, r0] = [relief.look(feet).dc, relief.dr];
-  const [dc, dr] = [relief.look(crown).dc - c0, relief.dr - r0];
-  const upright = 1.4 * Math.abs(dr) >= Math.abs(dc);
   // Never smaller than what one knows her by: a crown, a face and a mantle.
   const least = Math.max(2, Math.round((crown - feet) / 1.3 / relief.stage.tall));
-  const far = Math.max(least, upright ? Math.abs(dr) : Math.abs(dc));
-  const way = upright ? Math.sign(dr) || -1 : Math.sign(dc);
+  const { col, row, far, leans } = uprightAt(relief, feet, crown, least);
   const front = relief.faces(cos, sin) > -0.35;
   const blue: Ink = 0x4f86ff;
   // From the side one looks in under the dome, and she is before it; from above it is over her.
-  const before = dr || dc ? over : 0;
+  const before = leans ? over : 0;
   const put = (up: number, side: number, glyph: string, ink: Ink) =>
-    relief.put(c0 + (upright ? side : way * up), r0 + (upright ? way * up : side), before + feet + ((crown - feet) * up) / far, glyph, ink, on); // prettier-ignore
+    relief.put(col + side, row - up, before + feet + ((crown - feet) * up) / far, glyph, ink, on);
   // Whatever is behind her is kept a character off, so all of her stands out.
-  const { wide, tall } = relief.stage;
+  const { wide } = relief.stage;
   /** How far the mantle spreads to a side so many up: the farther down the farther. */
-  const spread = (up: number) => 1 + Math.round(Math.max(0, HEM / (upright ? wide : tall) - 1) * (1 - up / Math.max(1, far - 1))); // prettier-ignore
+  const spread = (up: number) => 1 + Math.round(Math.max(0, HEM / wide - 1) * (1 - up / Math.max(1, far - 1))); // prettier-ignore
   for (let up = 0; up <= far; up++)
     for (const side of [-1, 1]) put(up, side * (1 + (up < far - 1 ? spread(up) : 1)), ' ', 0);
-  const flips = upright && way > 0;
-  const [left, right] = flips ? ['\\', '/'] : ['/', '\\'];
   for (let up = 0; up <= far - 2; up++) {
     const out = spread(up);
     for (let side = -out; side <= out; side++) {
       const edge = Math.abs(side) === out;
       // Embroidered in gold, over a white dress.
       const robe = front && Math.abs(side) < Math.max(1, out - 1);
-      const glyph = edge ? (upright ? (side < 0 ? left : right) : '=') : robe || (side + up) & 1 ? '#' : '*'; // prettier-ignore
+      const glyph = edge ? (side < 0 ? '/' : '\\') : robe || (side + up) & 1 ? '#' : '*'; // prettier-ignore
       const ink = robe ? 0xf4f0ff : edge && !up && out > 1 ? GOLD : glyph === '*' ? GOLD : blue;
       put(up, side, glyph, side > 0 && ink === blue ? mix(blue, 0, 0.18) : ink);
     }
   }
   put(far - 1, 0, '@', front ? FACE : GOLD);
-  if (upright) {
-    put(far - 1, -1, '(', GOLD);
-    put(far - 1, 1, ')', GOLD);
-    put(far, -1, "'", GOLD);
-    put(far, 1, "'", GOLD);
-  } else for (const side of [-1, 1]) put(far - 1, side, '-', GOLD);
-  put(far, 0, flips ? 'W' : 'M', mix(GOLD, WHITE, 0.45));
+  put(far - 1, -1, '(', GOLD);
+  put(far - 1, 1, ')', GOLD);
+  put(far, -1, "'", GOLD);
+  put(far, 1, "'", GOLD);
+  put(far, 0, 'M', mix(GOLD, WHITE, 0.45));
 }
 
 /** The Divino Rostro, a face in a frame of silver and gold, as far up. */
 export function holyFace(relief: Relief, feet: number, crown: number, on: number, over = 0) {
-  const [c0, r0] = [relief.look(feet).dc, relief.dr];
-  const [dc, dr] = [relief.look(crown).dc - c0, relief.dr - r0];
-  const upright = 1.4 * Math.abs(dr) >= Math.abs(dc);
-  const far = Math.max(2, upright ? Math.abs(dr) : Math.abs(dc));
-  const way = upright ? Math.sign(dr) || -1 : Math.sign(dc);
-  const before = dr || dc ? over : 0;
+  const { col, row, far, leans } = uprightAt(relief, feet, crown, 2);
+  const before = leans ? over : 0;
   const put = (up: number, side: number, glyph: string, ink: Ink) =>
-    relief.put(c0 + (upright ? side : way * up), r0 + (upright ? way * up : side), before + feet + ((crown - feet) * up) / far, glyph, ink, on); // prettier-ignore
+    relief.put(col + side, row - up, before + feet + ((crown - feet) * up) / far, glyph, ink, on);
   for (let up = 0; up <= far; up++) for (const side of [-2, 2]) put(up, side, ' ', 0);
   const SILVER: Ink = 0xe6eef8;
-  const [side, rail] = upright ? ['|', '='] : ['-', '|'];
   for (let up = 0; up <= far; up++) {
     const edge = up === 0 || up === far;
     for (const at of [-1, 0, 1])
-      if (edge) put(up, at, rail, GOLD);
-      else if (at) put(up, at, side, SILVER);
+      if (edge) put(up, at, '=', GOLD);
+      else if (at) put(up, at, '|', SILVER);
       else put(up, at, up === far - 1 ? '@' : '#', up === far - 1 ? FACE : 0x7a4a3a);
   }
 }

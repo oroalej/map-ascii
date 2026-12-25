@@ -137,6 +137,7 @@ describe('on a map that leans', () => {
   const taps: FestiveClick[] = [];
   const someone = () =>
     part({
+      stands: true,
       draw: (stage) => void stage.stand?.relief.at(...stage.spot([...at])).dot(6, '@', 0xffffff),
       tap: (click) => (taps.push(click), candle),
       bubbles: () => [
@@ -146,14 +147,17 @@ describe('on a map that leans', () => {
     });
 
   it('loads what stands up only where it leans, and up close', async () => {
-    const festive = new Festive([someone().make]);
+    const due = vi.fn<() => void>();
+    const festive = new Festive([someone().make], due);
     festive.update(frameOf());
     festive.compose(viewOf());
     festive.compose({ ...viewOf(100, 50, 2, 4), tilt: lean });
     expect(festive.fetched).toBeUndefined();
     expect(festive.bubbles(undefined).some((bubble) => 'high' in bubble)).toBe(false);
     festive.compose({ ...viewOf(), tilt: lean });
+    expect(due).not.toHaveBeenCalled();
     await festive.fetched;
+    expect(due).toHaveBeenCalledTimes(1);
     expect(festive.compose({ ...viewOf(), tilt: lean })).toBe(true);
     festive.update(frameOf());
     const [one, other] = festive.bubbles(undefined);
@@ -163,6 +167,16 @@ describe('on a map that leans', () => {
     festive.compose(viewOf());
     festive.update(frameOf());
     expect(festive.bubbles(undefined).some((bubble) => 'high' in bubble)).toBe(false);
+  });
+
+  it('leaves whatever is drawn flat, and what is said there, where it is', () => {
+    const says = () => [{ id: 'a', at, mood: 'pray' as const }];
+    const festive = new Festive([part({ bubbles: says }).make]);
+    festive.update(frameOf());
+    festive.compose({ ...viewOf(), tilt: lean });
+    festive.update(frameOf());
+    expect(festive.fetched).toBeUndefined();
+    expect(festive.bubbles(undefined).some(({ high }) => high)).toBe(false);
   });
 
   it('gives a click on somebody to the place where they stand', async () => {
@@ -184,5 +198,18 @@ describe('on a map that leans', () => {
     festive.tap({ at: place(20, 5), ground: 'grass' });
     festive.tap({ at: place(50.5, 9), ground: 'building' });
     expect(taps.every(({ stands }) => !stands)).toBe(true);
+    // Seen in front of a house, which is where the click was taken to be, it is still for them; behind it, not.
+    const row = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((row) => {
+      taps.length = 0;
+      festive.tap({ at: place(50.5, row * 2 + 1) });
+      return taps[0]!.stands;
+    })!;
+    const onHouse = (high: number, leaves = false) => {
+      taps.length = 0;
+      const seen = { at: place(50.5, row * 2 + 1), high, leaves };
+      festive.tap({ at: place(50, 40), ground: 'building', seen });
+      return taps[0]!.stands ?? false;
+    };
+    expect([onHouse(10), onHouse(40), onHouse(10, true)]).toEqual([true, false, false]);
   });
 });

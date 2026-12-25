@@ -15,6 +15,7 @@ import { lineOf, tracker } from './parade/track';
 import { nearest, placeOn, viewOn } from './parade/where';
 import { isYoung } from './parade/schools';
 import { BATONS, whistleOf } from './parade/whistle';
+import type { FestiveBubble } from './bubbles';
 import type { FestiveFrame, FestiveSound, Festivity } from './types';
 import type { WeatherSeen } from './weather';
 
@@ -63,6 +64,26 @@ function atStand({
   return { id: last.index, s: front - last.back - 4.4, age: past(last) / speed };
 }
 
+/** Somebody at the rope is glad that the majorettes of a band have caught their batons, `far` m from `middle` at most. */
+function caught(
+  frame: FestiveFrame,
+  route: StreetRoute,
+  front: number,
+  middle: number,
+  far: number,
+): FestiveBubble[] | undefined {
+  for (const { back, index } of formationLayout(route).bands) {
+    const s = front - back - 1.6;
+    const { nth, age } = whistleOf(frame.time, index);
+    const since = age - BATONS - FLIGHT;
+    if (since < 0 || since > CATCHES || Math.abs(s - middle) > far || left(frame, index)) continue;
+    const at = placeOn(route, s + 5, nearest(route, placeOn(route, s)).half + 2);
+    const says = nth & 1 ? { mood: 'thumbs' as const } : { topic: 'parade' as const, turn: nth };
+    return [{ id: `parade/caught/${index}/${nth}`, at, own: true, ...says }];
+  }
+  return undefined;
+}
+
 export function parade(): Festivity {
   const trackOf = tracker();
   let answers = new Map<string, number>();
@@ -79,6 +100,7 @@ export function parade(): Festivity {
   };
 
   return {
+    stands: true,
     on: (frame) => !!of(frame) && frame.zoom >= FROM_ZOOM,
     // But for what drives along with them.
     draws: ({ eventGround, vehicle }, frame) => !vehicle && eventGround === of(frame)?.route.id,
@@ -218,22 +240,13 @@ export function parade(): Festivity {
       const event = of(frame);
       if (!event) return [];
       const { route, progress } = event;
-      const { bands, head, tail } = formationLayout(route);
+      const { head, tail } = formationLayout(route);
       const front = head(progress);
       const { reach, s: middle } = viewOn(route, frame.bounds);
-      if (throwsThem(frame))
-        for (const { back, index } of bands) {
-          const s = front - back - 1.6;
-          const { nth, age } = whistleOf(frame.time, index);
-          const since = age - BATONS - FLIGHT;
-          // Somebody at the rope is glad that they caught them.
-          if (since < 0 || since > CATCHES || Math.abs(s - middle) > 0.8 * reach || left(frame, index)) continue; // prettier-ignore
-          const at = placeOn(route, s + 5, nearest(route, placeOn(route, s)).half + 2);
-          const more =
-            nth & 1 ? { mood: 'thumbs' as const } : { topic: 'parade' as const, turn: nth };
-          return [{ id: `parade/caught/${index}/${nth}`, at, own: true, ...more }];
-        }
-      const out = talk.bubbles(frame, route, front, front - tail);
+      let out = talk.bubbles(frame, route, front, front - tail);
+      // Whoever answers the visitor has the word first.
+      if (throwsThem(frame) && out.every(({ own }) => own))
+        out = caught(frame, route, front, middle, 0.8 * reach) ?? out;
       const saluting = atStand(event);
       if (!saluting || saluting.age > CALLS || left(frame, saluting.id)) return out;
       const { id, s } = saluting;

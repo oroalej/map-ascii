@@ -8,7 +8,6 @@ export { figure, overhead, SKIN } from './figure';
 export { band, colors, officers, platoon, tribune } from './march';
 export { pagoda } from './pagoda';
 export { Relief } from './relief';
-export { pole } from './solid';
 
 /** What a part finds on its stage (scenes/stage.ts `Stage.stand`): how to draw what stands, and on what. */
 export type FestiveStand = typeof Stand & { relief: Relief };

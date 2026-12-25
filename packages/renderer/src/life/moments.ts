@@ -887,4 +887,11 @@ export class Moments<Owner extends object = object> {
   }
 }
 
-export type SpeechCue = { id: string; exchangeId: string; line: number; member?: number };
+export type SpeechCue = {
+  id: string;
+  exchangeId: string;
+  line: number;
+  member?: number;
+  /** It answers the visitor, so nothing keeps it quiet. */
+  asked?: true;
+};

@@ -272,6 +272,7 @@ export function river(): Festivity {
   }
 
   return {
+    stands: true,
     on: (frame) => !!routeOf(frame) && frame.zoom >= FROM_ZOOM,
     draws: isOurs,
     draw,
@@ -283,7 +284,8 @@ export function river(): Festivity {
       // A click on a boat comes with whoever it is, but the barge is broader here than the simulation
       // has it, and it knows nothing of the outer files.
       const { stands } = click;
-      const wet = ground === 'water' || stands;
+      // Whoever stands on the bank is not on the river, however near a boat is.
+      const wet = stands ? courseOf(route).holds(courseOf(route).find(at)) : ground === 'water';
       // In a storm none of them is where the simulation has it, so only what is drawn there counts.
       const blown = frame.weather.gale > 0 && (agent ? isOurs(agent) : wet);
       const boat = blown

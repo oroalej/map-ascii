@@ -95,7 +95,8 @@ export function hushNearImages(admitted: readonly VisibleAgent[], staged: readon
   const images = staged.filter(isImage);
   if (!images.length) return;
   for (const agent of admitted) {
-    if (agent.event || !(agent.speech || agent.emoji) || agent.emoji?.poke) continue;
+    if (agent.event || !(agent.speech || agent.emoji)) continue;
+    if (agent.emoji?.poke || agent.speech?.asked) continue;
     if (!isNear(agent, images)) continue;
     delete agent.speech;
     delete agent.emoji;

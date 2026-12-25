@@ -29,7 +29,7 @@ export type Figure = {
 };
 export const SKIN: Ink = 0xe69e70;
 /** How tall people are, m. */
-export const TALL = 1.65;
+const TALL = 1.65;
 
 /** The same line for whoever is seen head down, at the bottom of the screen. */
 const DOWN: Readonly<Record<string, string>> = { '/': '\\', '\\': '/', '^': 'v', v: '^', A: 'V' };

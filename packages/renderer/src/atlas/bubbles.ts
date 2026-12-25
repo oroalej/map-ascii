@@ -216,7 +216,10 @@ export const reportFestiveBubbles = (atlas: AtlasState, now: number) => {
   const up = asciiBox(atlas.camera.zoom, 1)[1];
   const [saying, feeling]: [SpeechInView[], EmojiInView[]] = [[], []];
   for (const bubble of told) {
-    const [x, y] = onScreen(atlas, bubble.at, bubble.high && raisedOf(bubble.high));
+    // Over whichever is farther up the screen, their feet or their head: it opens upward from there.
+    const foot = onScreen(atlas, bubble.at);
+    const head = bubble.high ? onScreen(atlas, bubble.at, raisedOf(bubble.high)) : foot;
+    const [x, y] = head[1] < foot[1] ? head : foot;
     const over = { id: `festive/${bubble.id}`, point: [Math.round(x), Math.round(y - up)] as [number, number] }; // prettier-ignore
     if ('mood' in bubble) {
       if (bubbles.emojiEnabled) feeling.push({ ...over, subject: 'person', mood: bubble.mood });

@@ -102,7 +102,9 @@ const loadFestive = (atlas: AtlasState) => {
   events.festiveAsked = true;
   void import('../festive').then(
     (module) => {
-      events.festive = new module.Festive();
+      events.festive = new module.Festive(undefined, () => {
+        atlas.drawDirty = true;
+      });
       atlas.drawDirty = true;
     },
     // Then an event goes on without its crowd, with whom the simulation has in it.

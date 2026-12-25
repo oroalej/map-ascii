@@ -681,6 +681,7 @@ export class PeddlerPopulation {
     const mood = owner.hailed!;
     owner.hailed = undefined;
     if (!owner.leaving) this.call(owner, env, eligible, hovered);
+    this.caller.asked(owner);
     // What they think of it shows if they have nothing to say, or were asked again and again.
     if (mood !== 'happy' || !this.caller.cue(owner, env.zoom)) this.emoji.poke(owner, mood);
   }

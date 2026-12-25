@@ -84,7 +84,11 @@ export class Festive {
   /** Which event, and which season. */
   private what: string | undefined;
 
-  constructor(parts = PARTS) {
+  /** `ready`: another picture is due, though nothing on the map has changed. */
+  constructor(
+    parts = PARTS,
+    private readonly ready = () => {},
+  ) {
     this.parts = parts.map((part) => part());
   }
 
@@ -179,13 +183,14 @@ export class Festive {
 
   /** What stands up in a view that leans, and is near enough; fetched for the first of them. */
   private standing({ tilt, wide }: StageView): Stage['stand'] {
-    if (!tilt || wide >= LEANS_TO) return undefined;
+    if (!tilt || wide >= LEANS_TO || !this.on.some(({ stands }) => stands)) return undefined;
     if (!this.upAsked) {
       this.upAsked = true;
       this.fetched = import('./festive/stand').then(
         (of) => {
           this.up = { ...of, relief: new of.Relief() };
           this.stale = true;
+          this.ready();
         },
         // They are drawn from straight above.
         () => {},
@@ -215,18 +220,20 @@ export class Festive {
   private stood(click: FestiveClick): FestiveClick {
     const { view } = this;
     const { stand } = this.stage;
-    const { agent, placed, ground, lamp, at } = click;
+    const { agent, placed, ground, lamp, at, seen } = click;
     if (!stand || !view || agent || placed || lamp) return click;
-    if (ground === 'building' || ground === 'crown') return click;
-    const [col, row] = view.project(...at);
-    const foot = stand.relief.footAt(Math.floor(col), Math.floor(row));
+    if (seen?.leaves || (!seen && (ground === 'building' || ground === 'crown'))) return click;
+    // It may be seen in front of a house, which is where the click has been taken to be.
+    const from = seen?.at ?? at;
+    const [col, row] = view.project(...from);
+    const foot = stand.relief.footAt(Math.floor(col), Math.floor(row), seen?.high);
     if (!foot) return click;
     // A screen is small enough for places on it to be as far apart as its characters are.
     const [west, south, east, north] = this.frame!.bounds;
     const [left, top] = view.project(west, north);
     const [right, bottom] = view.project(east, south);
-    const lng = at[0] + ((foot[0] + 0.5 - col) / (right - left)) * (east - west);
-    const lat = at[1] - ((foot[1] + 0.5 - row) / (bottom - top)) * (north - south);
+    const lng = from[0] + ((foot[0] + 0.5 - col) / (right - left)) * (east - west);
+    const lat = from[1] - ((foot[1] + 0.5 - row) / (bottom - top)) * (north - south);
     return { ...click, at: [lng, lat], ground: undefined, stands: true };
   }
 
@@ -261,7 +268,11 @@ export class Festive {
       this.choices = choices;
       this.lines = linesByTopic(choices);
     }
-    const all = this.on.flatMap((part) => part.bubbles?.(frame) ?? []);
+    const all = this.on.flatMap((part) => {
+      const own = part.bubbles?.(frame) ?? [];
+      // Whoever is drawn flat has it right over them.
+      return part.stands || !frame.stands ? own : own.map((bubble) => ({ ...bubble, high: 0 }));
+    });
     return tellBubbles(weathered(all, frame.weather), this.lines, frame.bounds, frame.stands);
   }
 

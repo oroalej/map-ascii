@@ -144,13 +144,16 @@ it('lets nobody chat or joke who passes close by an image, unless they were clic
     ...over,
   });
   const poked = { id: 'p', subject: 'person', mood: 'laugh', poke: true } as const;
-  const [near, far, clicked] = [
+  const asked = { id: 'q', exchangeId: 'answer', line: 0, asked: true } as const;
+  const [near, far, clicked, answers] = [
     walker(0.00005),
     walker(0.001),
     walker(0.00005, { emoji: poked, speech: undefined }),
+    walker(0.00005, { speech: asked }),
   ];
-  hushNearImages([image, near, far, clicked], [image]);
+  hushNearImages([image, near, far, clicked, answers], [image]);
   expect([near.speech, near.emoji]).toEqual([undefined, undefined]);
   expect(far.speech && far.emoji).toBeDefined();
   expect(clicked.emoji).toBe(poked);
+  expect(answers.speech).toBe(asked);
 });
