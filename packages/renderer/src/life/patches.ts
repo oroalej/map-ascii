@@ -9,29 +9,55 @@ import { skyNoise, type Meters } from './sky';
 import { DRIES, driesHow, turned, TURN } from './year';
 
 /**
- * Patches of about 70 m, 16 m and 4 m: lattice cells to the meter wrap (sky.ts), how the lattice is
- * turned, so that no edge runs with the characters' rows, and what each weighs. Whole numbers keep
+ * Patches of a few sizes at once: for each, lattice cells to the meter wrap (sky.ts), how the lattice
+ * is turned, so that no edge runs with the characters' rows, and what it weighs. Whole numbers keep
  * the turned ones whole across the wrap.
  */
-const SIZES = [
-  { cells: 83, turn: [1, 1], weight: 0.2 },
-  { cells: 229, turn: [2, 1], weight: 0.45 },
-  { cells: 1018, turn: [1, -2], weight: 0.35 },
-] as const;
-/** What nearly all of the three together lies between: spread out, they come as even as dice. */
-const EVEN = [0.25, 0.75] as const;
-const seedOf = (i: number) => utilitySeed('grass:dry', i);
+export type Patches = {
+  seed: string;
+  sizes: readonly {
+    cells: number;
+    turn: readonly [east: number, south: number];
+    weight: number;
+  }[];
+  /** What nearly all of them together lies between: spread out, they come as even as dice. */
+  even: readonly [number, number];
+};
+/** Of about 70 m, 16 m and 4 m. */
+const DRY: Patches = {
+  seed: 'grass:dry',
+  sizes: [
+    { cells: 83, turn: [1, 1], weight: 0.2 },
+    { cells: 229, turn: [2, 1], weight: 0.45 },
+    { cells: 1018, turn: [1, -2], weight: 0.35 },
+  ],
+  even: [0.25, 0.75],
+};
 
-/** How late the grass at a place dries, 0-1: about a third of the ground lies below a third. */
-export function driesAt([x, y]: Meters): number {
-  const all = SIZES.reduce(
+/** Which part of the ground a place is in, 0-1: about a third of it all lies below a third. */
+export function patchAt({ seed, sizes, even: [low, high] }: Patches, [x, y]: Meters): number {
+  const all = sizes.reduce(
     (sum, { cells, turn: [a, b], weight }, i) =>
-      sum + weight * skyNoise([a * x + b * y, a * y - b * x], cells, seedOf(i)),
+      sum + weight * skyNoise([a * x + b * y, a * y - b * x], cells, utilitySeed(seed, i)),
     0,
   );
-  const at = Math.min(1, Math.max(0, (all - EVEN[0]) / (EVEN[1] - EVEN[0])));
+  const at = Math.min(1, Math.max(0, (all - low) / (high - low)));
   return at * at * (3 - 2 * at);
 }
+/** The same as a shader's own function, after `skyNoiseGlsl` (sky.ts). */
+export const patchesGlsl = (name: string, { seed, sizes, even }: Patches) => /* glsl */ `
+float ${name}(vec2 m) {
+  return smoothstep(${even.join(', ')}, ${sizes
+    .map(
+      ({ cells, turn: [a, b], weight }, i) =>
+        `${weight} * skyNoise(${a}.0 * m + ${b}.0 * vec2(m.y, -m.x), ${cells}, ${utilitySeed(seed, i)}u)`,
+    )
+    .join(' + ')});
+}
+`;
+
+/** How late the grass at a place dries, 0-1. */
+export const driesAt = (at: Meters): number => patchAt(DRY, at);
 
 /** What is dry about a place: the share of all grass that is, and where on the ground it lies, m. */
 export type Dryness = { share: number; at: Meters };
@@ -59,13 +85,7 @@ export const weedsDry = (share: number, zoom: number): number =>
  * The same for shaders, after `skyNoiseGlsl` (sky.ts) and `strawGlsl` (year.ts); nothing is worked
  * out while no grass is dry.
  */
-export const patchGlsl = /* glsl */ `
-float driesAt(vec2 m) {
-  return smoothstep(${EVEN.join(', ')}, ${SIZES.map(
-    ({ cells, turn: [a, b], weight }, i) =>
-      `${weight} * skyNoise(${a}.0 * m + ${b}.0 * vec2(m.y, -m.x), ${cells}, ${seedOf(i)}u)`,
-  ).join(' + ')});
-}
+export const patchGlsl = /* glsl */ `${patchesGlsl('driesAt', DRY)}
 float driesHow(int cls) { return ${(['grass', 'park', 'pitch'] as const)
   .map((name) => `cls == ${classId(name)} ? ${DRIES[name].toFixed(2)} : `)
   .join('')}${DRIES.bed.toFixed(2)}; }

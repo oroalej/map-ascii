@@ -42,18 +42,37 @@ const ON: Readonly<Record<Surface, readonly Fall[]>> = {
   street: ['rainStreet'],
 };
 
+/** How the roar on the roofs runs ahead of a hard rain: heard so many seconds before it is here, as loud and as near at its last as so much of it. */
+const ROAR = { from: 5, level: 0.75, near: 0.7 } as const;
+
 export type Rainfall = {
   /** What is left of the rain in the air, 0-1: 1 over open ground (`DROWNED`). */
   bare: number;
   loops: readonly { name: Fall; level: number; pan: number; near: number }[];
 };
 
+/** How loud rain on such a surface is that covers so much of the ground, 0-1. */
+const drum = ({ zoom }: { zoom: number }, share: number, surface: Surface = 'roofs') =>
+  ramp(...HEARD[surface], zoom) * Math.sqrt(clamp(1.6 * share));
+
 /**
  * What the rain lands on around the visitor: iron roofs, leaves, water, a street, each from its own
  * side. What is right below is heard most, so that whoever moves over the city hears where they are.
  */
-export function rainfall(s: Pick<Surroundings, 'zoom' | 'rain' | 'nearby' | 'below'>): Rainfall {
+export function rainfall(
+  s: Pick<Surroundings, 'zoom' | 'rain' | 'rainEdge' | 'nearby' | 'below'>,
+): Rainfall {
   const loops: { name: Fall; level: number; pan: number; near: number }[] = [];
+  if (s.rainEdge) {
+    const { hard, comes, side } = s.rainEdge;
+    const close = ramp(ROAR.from, 0, comes);
+    const level = close ** 1.5 * drum(s, spread(s, ROOFS).share) * FALLS.tinRoof(hard);
+    if (level > 0)
+      loops.push({
+        ...{ name: 'tinRoof', level: ROAR.level * level },
+        ...{ pan: side * ramp(0, 1.5, comes), near: ROAR.near * close },
+      });
+  }
   if (s.rain <= 0) return { bare: 1, loops };
   let covered = 0;
   for (const surface of Object.keys(SURFACES) as Surface[]) {
@@ -62,9 +81,8 @@ export function rainfall(s: Pick<Surroundings, 'zoom' | 'rain' | 'nearby' | 'bel
     ) as [ReturnType<typeof spread>, ReturnType<typeof spread>];
     const share = BELOW * below.share + (1 - BELOW) * around.share;
     if (share <= 0) continue;
-    const low = ramp(...HEARD[surface], s.zoom);
-    if (surface !== 'street') covered += low * share;
-    const level = low * Math.sqrt(clamp(1.6 * share));
+    if (surface !== 'street') covered += ramp(...HEARD[surface], s.zoom) * share;
+    const level = drum(s, share, surface);
     // Within earshot is only the middle of a wide view, where nothing is far to a side.
     const pan = clamp(2 * around.pan, -1, 1) * (1 - below.share);
     const near = 0.7 + 0.3 * clamp(2 * below.share);

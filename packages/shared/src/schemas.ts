@@ -36,6 +36,7 @@ import {
   OLD_TREE_LOOKS,
   treeKinds,
   TREE_LOOKS,
+  TREE_PLACES,
 } from './climate';
 import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
 import { MOST_SCREENS } from './screens';
@@ -1643,6 +1644,16 @@ const OldTreesSchema = z.strictObject({
   roosts: z.strictObject({ source: z.string().min(1) }).optional(),
 }) satisfies z.ZodType<OldTrees>;
 
+const PlaceMixSchema = z.strictObject({
+  of: z
+    .record(z.string().min(1), z.number().gt(0).max(1))
+    .refine((of) => Object.values(of).reduce((sum, share) => sum + share, 0) <= 1 + 1e-9, {
+      message: 'the trees of a place have shares above 1',
+    }),
+  planted: share.optional(),
+  source: z.string().min(1),
+});
+
 const ShowersSchema = z.strictObject({
   rainyDays: z.array(z.number().min(0).max(31)).length(12),
   kinds: z
@@ -1816,13 +1827,31 @@ export const Climate = z
           .optional(),
         old: OldTreesSchema.optional(),
         shower: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
+        floor: z.strictObject({ leaves: monthly(), source: z.string().min(1) }).optional(),
+        creeks: z
+          .strictObject({ share: z.number().gt(0).max(1), source: z.string().min(1) })
+          .optional(),
+        places: z.partialRecord(z.enum(TREE_PLACES), PlaceMixSchema).optional(),
         source: z.string().min(1),
       })
       .refine((trees) => treeKinds(trees).length <= MOST_TREE_SPECIES, {
         message: `more than ${MOST_TREE_SPECIES} kinds of tree, with those of the banks and the old ones`,
       })
+      .superRefine(({ mix, kinds = [], places = {} }, ctx) => {
+        for (const [place, { of }] of Object.entries(places))
+          for (const name of Object.keys(of)) {
+            const look = kinds.find((kind) => kind.name === name)?.look ?? name;
+            if (!((mix as Record<string, number | undefined>)[look]! > 0))
+              ctx.addIssue({
+                code: 'custom',
+                path: ['places', place, 'of', name],
+                message: 'neither one of the kinds nor a look in the mix',
+              });
+          }
+      })
       .optional(),
     grass: z.strictObject({ dry: monthly(), source: z.string().min(1) }).optional(),
+    overgrowth: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
     rivers: z
       .strictObject({
         level: monthly(z.number().min(-1).max(1)),

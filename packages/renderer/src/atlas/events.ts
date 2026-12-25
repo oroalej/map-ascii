@@ -17,7 +17,7 @@ import { type AtlasState, lifeActive } from './state';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
-import { currentRain, storming } from './weather';
+import { rainIn, storming } from './weather';
 
 /** Processions, parades and feasts: what is under way, and the stage it has. */
 export class EventsState {
@@ -112,7 +112,7 @@ const loadFestive = (atlas: AtlasState) => {
 
 /** Tells it of this frame, or that there is nothing to celebrate. */
 export const stepFestive = (atlas: AtlasState, wind: WindNow) => {
-  const { day, events, people, weather, picture } = atlas;
+  const { day, events, people, picture } = atlas;
   const { run, route } = eventRun(atlas);
   if (
     !lifeActive(atlas) ||
@@ -134,8 +134,7 @@ export const stepFestive = (atlas: AtlasState, wind: WindNow) => {
     preview: day.emojiDate.preview,
     wind,
     weather: {
-      rain: weather.wetness?.rain ?? currentRain(atlas),
-      wet: weather.wetness?.wet ?? 0,
+      ...rainIn(atlas),
       storm: storming(atlas),
     },
     season: day.season,

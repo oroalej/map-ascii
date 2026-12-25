@@ -6,7 +6,6 @@
 import { clamp } from './math';
 import { bindFrame } from './scene';
 import { characterWidth } from './characters';
-import { classId, MAX_CLASSES } from './classes';
 import { context2d } from './glyphs/atlas';
 import {
   createTexture,
@@ -200,8 +199,6 @@ export function shadowPrograms(gl: GL, programs: Programs): ShadowPrograms | und
   return composite && { casts, composite };
 }
 
-const WOODED = ['trees', 'shrubs'] as const;
-
 export type ShadowFrame = {
   view: View;
   grid: Grid;
@@ -266,7 +263,11 @@ export function drawCasts(
   targets: CellTargets,
   { view, grid, placement, layers, species, weather, lighting }: Omit<CastFrame, 'sun' | 'moon'>,
   fall: readonly [number, number, number],
-  { walls = true, leaves }: { walls?: boolean; leaves?: WebGLTexture } = {},
+  {
+    walls = true,
+    woods: wooded = true,
+    leaves,
+  }: { walls?: boolean; woods?: boolean; leaves?: WebGLTexture } = {},
 ): void {
   const { u_meterOrigin: origin, u_meterStep: step } = lighting;
   const perMeter = view.cellDev.w / step[0];
@@ -285,9 +286,6 @@ export function drawCasts(
       u_lattice: [...woods.first, woods.size[0]],
       u_apart: woods.apart,
       u_come: woods.come,
-      u_wooded: Int32Array.from({ length: MAX_CLASSES }, (_, id) =>
-        Number(WOODED.some((name) => classId(name) === id)),
-      ),
       u_baseClass: targets.subBase.classTex,
       u_shift: [grid.shiftX, grid.shiftY],
       u_cell: [view.cellDev.w, view.cellDev.h],
@@ -313,7 +311,7 @@ export function drawCasts(
   // Trees cast nothing without a sun; walls still darken the ground at their foot.
   if (fall[2] > 0) {
     draw(1, 'trees');
-    if ([...layers.region, ...layers.tiles].some(({ mesh }) => mesh.woods)) {
+    if (wooded && [...layers.region, ...layers.tiles].some(({ mesh }) => mesh.woods)) {
       setChangedUniforms(program, { u_cast: 2 }, programs.fullUniforms);
       gl.bindVertexArray(programs.emptyVao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, woods.size[0] * woods.size[1]);

@@ -9118,6 +9118,54 @@
       ]
     },
     {
+      "moods": ["overgrown"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Halangkaw na an duot!",
+          "en": "The grass is so tall!",
+          "fil": "Ang taas na ng damo!"
+        },
+        {
+          "bcl": "Dapat na ining tabason.",
+          "en": "Somebody should cut this.",
+          "fil": "Dapat na itong tabasin."
+        },
+        {
+          "bcl": "Tibaad may halas diyan.",
+          "en": "There could be snakes in there.",
+          "fil": "Baka may ahas diyan."
+        },
+        {
+          "bcl": "Dakol an namok diyan.",
+          "en": "That's full of mosquitoes.",
+          "fil": "Ang daming lamok diyan."
+        },
+        {
+          "bcl": "Kiisay daw an loteng ini?",
+          "en": "Whose lot is this, anyway?",
+          "fil": "Kanino kaya ang loteng ito?"
+        }
+      ]
+    },
+    {
+      "moods": ["overgrown"],
+      "subjects": ["person"],
+      "figure": "child",
+      "lines": [
+        {
+          "bcl": "May doron!",
+          "en": "A grasshopper!",
+          "fil": "May tipaklong!"
+        },
+        {
+          "bcl": "Mas halangkaw pa sako!",
+          "en": "It's taller than me!",
+          "fil": "Mas mataas pa sa akin!"
+        }
+      ]
+    },
+    {
       "moods": ["leafy"],
       "subjects": ["person"],
       "lines": [

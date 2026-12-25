@@ -7,7 +7,7 @@ import type { Pen } from '../touch/touches';
 
 const FOAM = 0xcfeaf6;
 /** How far down its arms the water between them is smooth, 0-1. */
-const CALM = 0.75;
+const CALM = 0.55;
 export type Vee = {
   /** Which way it opens, a step of one meter east and south. */
   way: { x: number; y: number };
@@ -23,13 +23,13 @@ export type Vee = {
 };
 /**
  * The stroke that lies the way an arm goes on the screen. Where it hardly climbs, how high in its character
- * it is there tells which: `'-.` and on in the next row, so that it reads as one line.
+ * it is there tells which: `"=_` and on in the next row, so that it reads as one line.
  */
 const strokeOf = (x: number, y: number, down: number) => {
   const [across, falls] = [Math.abs(x), Math.abs(y)];
   if (across > 2 * falls) {
     const low = down - Math.round(down);
-    return low < -0.17 ? "'" : low > 0.17 ? '.' : '-';
+    return low < -0.17 ? '"' : low > 0.17 ? '_' : '=';
   }
   return falls > 2.2 * across ? '|' : x * y > 0 ? '\\' : '/';
 };
@@ -49,15 +49,16 @@ export function drawVee(pen: Pen, { way, from, long, opens, went, dim = 0 }: Vee
     const [x, y] = [way.x - way.y * side * opens, way.y + way.x * side * opens];
     // As far as the next character is that way.
     const step = 1 / Math.max(Math.abs(x) / wide, Math.abs(y) / tall);
-    // Each fourth one is a gap, which goes out along it.
+    // Each sixth one is a gap, which goes out along it.
     const turn = Math.floor(went / step);
     for (let i = 0; (i + 0.5) * step < long; i++) {
-      if ((((i - turn) % 4) + 4) % 4 === 0) continue;
+      if ((((i - turn) % 6) + 6) % 6 === 0) continue;
       const far = from + (i + 0.5) * step;
+      // 0 where it begins, 3 where it ends.
       const old = (3 * i * step) / long;
       const [across, down] = [(x * far) / wide, (y * far) / tall];
       const glyph = old > 2.5 ? '~' : strokeOf(x / wide, y / tall, down);
-      pen.mark(glyph, across, down, faded(FOAM, Math.min(2, dim + (old > 1 ? 1 : 0))));
+      pen.mark(glyph, across, down, faded(FOAM, Math.min(2, dim + (old > 1.8 ? 1 : 0))));
     }
   }
 }

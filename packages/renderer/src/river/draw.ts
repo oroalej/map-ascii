@@ -10,6 +10,7 @@ import { litWindows, nobodyOf } from '../drawings/roofs';
 import { placeUniforms } from '../drawings/streets';
 import { showerUniforms } from '../life/cloudburst';
 import type { LngLatBounds } from '../life/procession';
+import { rainMid } from '../life/rain-front';
 import { muddyUniforms } from '../life/river-look';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
@@ -484,7 +485,7 @@ export function drawRiver(
         u_ground: frame.groundPicks,
         // A storm that has the lamps on by day leaves the water as it is.
         u_night: near * nightfall(frame.daylight),
-        u_rain: frame.time ? weather.rain : 0,
+        u_rain: frame.time ? rainMid(frame) : 0,
         u_veil: weather.mist ?? 0,
       },
       programs.fullUniforms,
@@ -533,7 +534,7 @@ export function drawRiver(
       ...toneUniforms(weather.year),
       u_ground: frame.groundPicks,
       u_clock: frame.time ? clock : 0,
-      u_rain: frame.time ? weather.rain : 0,
+      u_rain: frame.time ? rainMid(frame) : 0,
     };
     const { unit, lane, lasts } = streakSizes(wide, tall);
     const u_weeds = flowing.weeds * (1 - ramp(wide, WEEDS.far));

@@ -141,6 +141,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   howl: '🐺 🌙 🐺🌙 🐶🎶 🎶',
   flushed: '🐦 🐦💨 😮 👀 🐦❗ 🐦🐦',
   bigscreen: '📺 📺👀 🤩 😮📺 🎨 😎 🤳',
+  overgrown: '🌿 🌿🌿 😮🌿 🌾 🐍😨 🌿🦗 👀🌿 🦟🌿',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -264,6 +265,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'strawy',
     'shady',
     'paddling',
+    'overgrown',
     'balloon',
     'cloudy',
     'gray',

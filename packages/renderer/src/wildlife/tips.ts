@@ -17,9 +17,11 @@ export const TIPS = {
   /** Where a character covers more ground than this, m, nobody could tell them from the waves. */
   far: 1.15,
   /** The share of the trees over water that have some, how many each has, and of how many trees at once. */
-  share: 0.7,
-  each: [2, 4],
-  most: 26,
+  share: 0.75,
+  each: [1, 2],
+  most: 20,
+  /** How far from each other they are at least, m, so that each has its V to itself. */
+  apart: 4.5,
   /** How far past the rim of the crown one hangs, m, and how long it is in the water, m. */
   past: [0.6, 2],
   long: [1.3, 2.6],
@@ -124,6 +126,7 @@ export class Tips implements Troop {
         if (waters.ground(spot) !== 'water') continue;
         const course = waters.course(spot);
         if (!course || !waters.floats(spot, course)) continue;
+        if (this.tips.some((tip) => Math.hypot(tip.spot.x - spot.x, tip.spot.y - spot.y) < TIPS.apart)) continue; // prettier-ignore
         has++;
         const color = look === BAMBOO ? GREENS.bamboo : GREENS.tree;
         this.tips.push({ at: waters.from(spot), spot, seed: seed + i * 7919, color });

@@ -13,6 +13,7 @@ const climate: ClimateConfig = {
   trees: {
     mix: { dome: 1 },
     source: 'Synthetic',
+    floor: { leaves: months({ 4: 0.9 }, 0.1), source: 'Synthetic' },
     kinds: [
       {
         name: 'Fire tree',
@@ -33,6 +34,7 @@ describe('the year of what grows', () => {
     const april = yearAt(climate, 2026, APRIL);
     expect(april.dry).toBeCloseTo(0.6);
     expect(april.river).toBeCloseTo(-1);
+    expect(april.fallen).toBeCloseTo(0.9);
     expect(yearAt(climate, 2026, MAY).kinds[0]).toEqual({ flowers: 1, leaves: 1, turning: 0, lately: 1, before: 1 }); // prettier-ignore
     expect(april.kinds[1]!.leaves).toBe(1);
   });
@@ -54,6 +56,16 @@ describe('the year of what grows', () => {
     const { grass, rivers, trees, ...bare } = climate;
     expect([grass, rivers, trees].every(Boolean)).toBe(true);
     expect(yearAt(bare, 2026, APRIL)).toEqual(EVERGREEN);
+  });
+  it('has what grows in the rivers go by the months, too, where a pack says so', () => {
+    const plants = { bloom: months({ 5: 1 }), jams: months({ 4: 1 }), weeds: months({ 4: 0.8 }), source: 'Synthetic' }; // prettier-ignore
+    const planted = { ...climate, rivers: { ...climate.rivers!, plants } };
+    const [april, may] = [APRIL, MAY].map((day) => yearAt(planted, 2026, day));
+    const now = { bloom: expect.closeTo(0), jams: expect.closeTo(1), weeds: expect.closeTo(0.8) };
+    expect(april).toMatchObject(now);
+    expect(betweenYears(april!, may!, 0.5).bloom).toBeCloseTo(0.5);
+    expect(sameYear(april!, { ...april!, weeds: 0.2 })).toBe(false);
+    expect(yearAt(climate, 2026, APRIL)).not.toHaveProperty('bloom');
   });
   it('goes over from one to another, and tells when they are the same', () => {
     const [april, may] = [yearAt(climate, 2026, APRIL), yearAt(climate, 2026, MAY)];

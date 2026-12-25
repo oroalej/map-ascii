@@ -227,6 +227,7 @@ const SINGLE = [
   'quacks',
   'sweep',
   'bees',
+  'trimmer',
   // A line that is down.
   'snap',
   // A road accident.

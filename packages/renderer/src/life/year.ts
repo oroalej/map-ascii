@@ -5,6 +5,7 @@
  * yet, by dice of their own (`turned`), never all of them by 0.4.
  */
 import { monthlyAt, treeKinds, type ClimateConfig } from '@atlas/shared';
+import { once } from '../shaders/once';
 
 /** One of the city's kinds of tree (`treeKinds`, in their order): shares of all of them. */
 export type KindNow = {
@@ -29,6 +30,10 @@ export type YearNow = {
   own?: number;
   /** How far into the season it is in which hard winds take the old leaves off in clouds, 0–1; left out where there is none. */
   sheds?: number;
+  /** How far empty lots, shaded corners and old walls have grown over, 0–1; left out where they never do. */
+  overgrown?: number;
+  /** The share of the floor of its woods that lies under dry leaves, 0–1; what is left is green. */
+  fallen?: number;
   /** How many swallows spend the night in town, 0–1; left out where none do. */
   swallows?: number;
   /** The water hyacinths in flower, how high they pile up at the bridges, and the weeds under the water, 0–1. */
@@ -61,6 +66,8 @@ export function yearAt(
     dry: at(climate?.grass?.dry, 0),
     river: at(climate?.rivers?.level, 0),
     ...(climate?.trees?.shower && { sheds: at(climate.trees.shower.months, 0) }),
+    ...(climate?.overgrowth && { overgrown: at(climate.overgrowth.months, 0) }),
+    ...(climate?.trees?.floor && { fallen: at(climate.trees.floor.leaves, 0) }),
     ...(climate?.swallows && { swallows: at(climate.swallows.months, 0) }),
     ...(plants && {
       bloom: at(plants.bloom, 0),
@@ -79,7 +86,7 @@ export function yearAt(
 
 const SHARES = ['flowers', 'leaves', 'turning', 'lately', 'before'] as const;
 /** What only some cities have. */
-const EXTRAS = ['sheds', 'swallows', 'bloom', 'jams', 'weeds'] as const;
+const EXTRAS = ['sheds', 'overgrown', 'fallen', 'swallows', 'bloom', 'jams', 'weeds'] as const;
 const values = ({ dry, river, rush = 0, own = river, kinds, ...extras }: YearNow) => [
   dry,
   river,
@@ -145,16 +152,6 @@ export const driesHow = (cls: string | undefined): number =>
 export const STRAW = [0.9, 0.71, 0.36] as const;
 const PALE = 1.65;
 
-/**
- * A part of a shader that more than one thing it draws may bring along: only the first one counts.
- * The breaks around it are its own, since a part ships without those at its ends.
- */
-const once = (name: string, glsl: string) => `
-#ifndef ${name}
-#define ${name}
-${glsl}
-#endif
-`;
 /** `turned`, for shaders. */
 export const turnedGlsl = once(
   'TURNED',

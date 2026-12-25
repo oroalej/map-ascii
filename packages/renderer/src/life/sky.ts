@@ -3,6 +3,7 @@ import { utilitySeed, type BBox } from '@atlas/shared';
 import { project, TILE_SIZE } from '../camera';
 import { cellHash } from '../glyphs/select';
 import { MERCATOR_METERS } from '../raster/tile-space';
+import { once } from '../shaders/once';
 import type { WindNow } from './wind';
 
 /** Shared CPU/shader constants. The octave lattices tile the fixed meter wrap. */
@@ -312,7 +313,9 @@ export function driftClouds(
   return [wrap(offset[0] + wind.dir[0] * distance), wrap(offset[1] + wind.dir[1] * distance)];
 }
 
-export const skyNoiseGlsl = /* glsl */ `
+export const skyNoiseGlsl = once(
+  'SKY_NOISE',
+  /* glsl */ `
 float skyNoise(vec2 meters, ivec2 size, uint seed) {
   vec2 p = mod(meters, ${SKY.wrap}.0) / ${SKY.wrap}.0 * vec2(size);
   ivec2 c = ivec2(floor(p));
@@ -324,7 +327,8 @@ float skyNoise(vec2 meters, ivec2 size, uint seed) {
   return mix(row.x, row.y, f.y);
 }
 float skyNoise(vec2 meters, int size, uint seed) { return skyNoise(meters, ivec2(size), seed); }
-`;
+`,
+);
 
 /** What `cloudShadowGlsl` asks for besides, of the clouds there are now. */
 export const fieldUniforms = ({ way, cells }: CloudField = SAME_CLOUDS) => ({

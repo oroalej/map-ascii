@@ -173,7 +173,7 @@ export async function readCiHealth(repo: string, from: Date, to: Date): Promise<
     job.conclusion === 'failure'
       ? passed.has(jobKey(job))
       : // A passed browser job can still list a test that needed its second try.
-        job.conclusion === 'success' && job.name.startsWith('e2e'),
+        job.conclusion === 'success' && /^(browser|e2e)/.test(job.name),
   );
   await each(telling, async (job) => {
     const said = await api<RawAnnotation[]>(`repos/${repo}/check-runs/${job.id}/annotations`);

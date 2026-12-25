@@ -61,6 +61,7 @@ export type LegendEntryId =
   | 'info:dirt-roads'
   | 'info:bridges'
   | 'info:driveways'
+  | 'info:lots'
   | `info:${Known | AtCrash | FestiveSeen}`
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
@@ -804,6 +805,14 @@ export function legendEntries(
       label: 'Driveways (illustrative)',
       glyphs: ':::',
       color: css(Stuff.paving, theme.styles.path!.color),
+    });
+  if (painted && inView && has('lots'))
+    entries.push({
+      id: 'info:lots',
+      classes: [],
+      label: 'Empty lots: tall grass, rubble, old trucks (illustrative)',
+      glyphs: 'wYv/',
+      color: css(Stuff.grass, theme.styles.grass!.color),
     });
   if (painted && inView && has('bridges'))
     entries.push({

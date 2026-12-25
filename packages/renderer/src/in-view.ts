@@ -54,6 +54,7 @@ import { COVER } from './shaders/drawings/shown';
 import { PAVED, VEILED, WET } from './shaders/drawings/fog';
 import { Ground, UNDER } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
+import { woodsStand } from './life/woods';
 import { BUSH } from './shaders/trees';
 import {
   bloomsWithin,
@@ -63,7 +64,7 @@ import {
   type CityTrees,
   type TreeTile,
 } from './species';
-import { BUSHES, crownOver, lattice, OPEN } from './trees';
+import { BUSHES, BUSHY, crownOver, lattice, OPEN } from './trees';
 
 /** What only an accident brings (life/crash.ts): what it did and left behind, the police on foot, and the tow truck. */
 export type AtCrash = 'accident' | 'officer' | 'towtruck';
@@ -127,6 +128,7 @@ export type Seen =
   | 'dirt-roads'
   | 'bridges'
   | 'driveways'
+  | 'lots'
   | 'crosswalks'
   | 'stop-lines'
   | 'humps'
@@ -207,6 +209,8 @@ export type LookFrame = {
   crops?: readonly Seen[];
   /** Whether the streets show how old their asphalt is (pavement.ts): in no other year than its own. */
   ages?: boolean;
+  /** Whether the empty lots are grown over (life/empty-lots.ts): as `ages`, and where the pack says when. */
+  lots?: boolean;
   /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
   mist?: number;
   mistOffset?: Meters;
@@ -330,12 +334,13 @@ const MARKS: Readonly<Record<number, readonly [Seen, number, typeof awning]>> = 
   [TileMark.hedge]: ['plants', Infinity, open],
   [TileMark.bridge]: ['bridges', Infinity, (cls) => !covered(cls)],
   [TileMark.drive]: ['driveways', FITS.standing, lies(Ground.earth)],
+  [TileMark.lot]: ['lots', FITS.standing, lies(Ground.earth, Ground.grass, Ground.spot)],
   [TileMark.dirt]: ['dirt-roads', Infinity, lies(Ground.street, Ground.walk)],
 };
 /** How many cells apart a mark is looked for along its line. */
 const STRIDE = 2;
 function findMarks(
-  { bounds, camera, read, streets, tiles }: LookFrame,
+  { bounds, camera, read, streets, tiles, lots }: LookFrame,
   meters: number,
   seen: Set<Seen>,
 ) {
@@ -363,6 +368,7 @@ function findMarks(
       // Without drawings of their own, these show as the cells they are in, from however far.
       const cells = !streets && (kind === TileMark.furniture || kind === TileMark.arrow);
       if ((meters > most && !cells) || seen.has(name)) continue;
+      if (kind === TileMark.lot && !lots) continue;
       if (
         kind >= TileMark.dirt || kind === TileMark.verge
           ? !streets
@@ -423,6 +429,8 @@ function hardwareShown(
   }
 }
 
+const bushy = (cls: Class) => cls !== undefined && BUSHY[cls] === 1;
+const [WOODS, HEDGES] = [classId('trees'), classId('shrubs')];
 const LEAFY = WILD.map((name) => !['grass', 'tuft', 'weed'].includes(name));
 /** Whether a shrub or a flower comes up on the open ground: the dice of `treePlaceGlsl` for bushes. */
 function plantsShow({ camera, read }: LookFrame): boolean {
@@ -443,13 +451,28 @@ function plantsShow({ camera, read }: LookFrame): boolean {
     const [col, row] = [site[0] & wrap, site[1] & wrap];
     const h = cellHash(col + BUSH.site[0], row + BUSH.site[1]);
     const lush = (cellHash((col >> 2) + BUSH.lush[0], (row >> 2) + BUSH.lush[1]) & 255) / 255;
-    if ((h >>> 24) / 255 > BUSH.share[0] + BUSH.share[1] * lush ** 3) continue;
+    const die = (h >>> 24) / 255;
+    const thin = BUSH.share[0] + BUSH.share[1] * lush ** 3;
+    if (die > Math.max(BUSH.floor[0], thin + BUSH.edge)) continue;
     const one = (cellHash(h & 0xffffff, BUSH.sort) >>> 24) & 15;
     const [x, y] = [0, 8].map(
       (by, k) => (site[k]! + BUSH.off[0] + (BUSH.off[1] * ((h >>> by) & 255)) / 255) * apart,
     ) as [number, number];
     const reach = BUSH.radius[0] + BUSH.radius[1] * (((h >>> 16) & 255) / 255) ** 2;
-    if (![0, reach, -reach].every((by) => open(at(x + by, y + by)))) continue;
+    if (![0, reach, -reach].every((by) => bushy(at(x + by, y + by)))) continue;
+    // More of them round the edge of a wood, and in its clearings.
+    const wood = at(x, y) === WOODS;
+    let deep = 0;
+    for (let k = 0; k < 8; k++) {
+      const [turn, far] = [(k * Math.PI) / 4, BUSH.round[k & 1]!];
+      const cls = at(x + far * Math.cos(turn), y + far * Math.sin(turn));
+      if (cls === WOODS || cls === HEDGES) deep += 1 / 8;
+    }
+    const [clear, dense] = BUSH.floor;
+    const share = wood
+      ? BUSH.edge + (clear + (dense - clear) * woodsStand([x, y]) - BUSH.edge) * deep
+      : thin + BUSH.edge * Math.min(2 * deep, 1);
+    if (die > share) continue;
     // By a house it is tended: a pot, or a plant of the garden.
     const house = [1, -1].some(
       (by) => roofs[at(x + BUSH.house[0] * by, y + BUSH.house[1] * by) ?? 0] === 1,

@@ -1,7 +1,7 @@
 /**
  * What the trees by the rivers let go onto the water (SPEC.md §4 "Water"): the petals of one in flower lie
  * on it in rafts of its color, thick in their middle and loose at their rim, and in the season of old leaves
- * a windy day leaves long lines of those. They go down the river as everything does (hyacinth-drift.ts), and
+ * a windy day leaves long lines of those. Some come from trees farther up than anybody sees. They go down the river as everything does (hyacinth-drift.ts), and
  * are held up for a while where the river bends, at its outer bank, and before the posts of a bridge.
  */
 import { sample } from '../life/random';
@@ -36,8 +36,13 @@ export const RAFTS = {
   /** From how many of its flowers on a tree has petals to lose, and from how much of a season on leaves lie there. */
   blooms: 0.4,
   sheds: 0.12,
-  /** How far beside the rim of its crown the water is at the most, m. */
-  beside: 5,
+  /** How far beside the rim of its crown the water is at the most, m: petals are blown some way. */
+  beside: { petals: 14, leaves: 5 },
+  /**
+   * Those from farther up: one for so many m of river when somebody comes, as long as they last, and then
+   * one after so many s; leaves only while it blows harder than this.
+   */
+  strays: { apart: 62, every: [11, 24], windy: 0.3 },
   /** Until a tree has the next one ready, s; leaves need a wind for it. */
   every: { petals: [13, 27], leaves: [16, 36] },
   /** How long they are, m, and until they are strewn about, s, and how long they take to come and go. */
@@ -88,6 +93,9 @@ export class Rafts implements Troop {
   private asked: LngLat | undefined;
   private readonly admired = new Onlookers('blossom');
   private admires = -Infinity;
+  /** What comes from farther up, by its color, and how likely each is; and when the next one does. */
+  private upstream: { of: RaftOf; color: number; share: number }[] = [];
+  private strays = -Infinity;
 
   update(scene: WildScene): Wild {
     const { clock, wide, bounds, heaves, read, trees, year, species } = scene;
@@ -95,7 +103,7 @@ export class Rafts implements Troop {
     const { asked } = this;
     this.clock = clock;
     this.asked = undefined;
-    if (wide > RAFTS.far || !read || !trees?.length || !year || !species) {
+    if (wide > RAFTS.far || !read || !trees || !year || !species) {
       if (this.waters) this.clear();
       return NOTHING;
     }
@@ -109,13 +117,15 @@ export class Rafts implements Troop {
     const moved = !this.box || box.some((side, i) => Math.abs(side - this.box![i]!) > moves);
     if (moved || read !== this.read || Math.abs(clock - this.looked) > RAFTS.looks) {
       waters.update(scene);
+      const first = !this.box;
       this.look(scene, waters, box);
+      if (first) this.scatter(waters, scene);
     }
-    if (!this.rafts.length && !this.sources.size) return NOTHING;
+    if (!this.rafts.length && !this.sources.size && !this.upstream.length) return NOTHING;
 
     if (asked) for (const raft of this.rafts) poked(raft, waters.to(asked), clock);
     const steps = gone > 0 && gone <= GAP ? Math.ceil(gone / STEP) : 0;
-    if (steps) this.send(waters, scene);
+    if (steps) this.send(waters, scene, view);
     if (!this.rafts.length) return NOTHING;
     for (const raft of this.rafts) rock(raft, heaves?.(waters.from(raft)), clock);
     const jams = scene.rivers?.jams ?? [];
@@ -177,6 +187,12 @@ export class Rafts implements Troop {
     );
     const known = this.sources;
     this.sources = new Map();
+    this.upstream = flowers.flatMap((color, i) => {
+      const share = (year.kinds[i]?.flowers ?? 0) * kinds[i]!.carpet;
+      const out = color !== undefined && year.kinds[i]!.flowers >= RAFTS.blooms;
+      return out ? [{ of: 'petals' as const, color, share }] : [];
+    });
+    if (sheds >= RAFTS.sheds) this.upstream.push({ of: 'leaves', color: 0, share: sheds });
     if (sheds < RAFTS.sheds && flowers.every((color) => color === undefined)) return;
     const { trees: most, beside } = RAFTS;
     crownsIn(trees, bounds, species, year, RAFTS.margin, (crown, now) => {
@@ -189,7 +205,7 @@ export class Rafts implements Troop {
       const old = known.get(seed);
       if (old?.of === of) this.sources.set(seed, old);
       if (this.sources.has(seed) || sample(seed, 3, TAG) >= crowd) return false;
-      const at = byWater(waters, waters.to(crown.at), crown.radius + beside);
+      const at = byWater(waters, waters.to(crown.at), crown.radius + beside[of]);
       if (!at) return false;
       // Few trees lose all their leaves into the river.
       if (of === 'leaves' && sample(seed, 4, TAG) > 0.25 + 0.6 * sheds) return false;
@@ -216,7 +232,45 @@ export class Rafts implements Troop {
       this.add(waters, source, at, 1);
     }
   }
-  private send(waters: Waters, { clock, wind, year }: WildScene) {
+  /** What the trees farther up have sent down before anybody came: here and there along the rivers. */
+  private scatter(waters: Waters, scene: WildScene) {
+    const { apart } = RAFTS.strays;
+    const strewn = new Set<string>();
+    for (const { seed, start, steps } of scene.rivers?.ways ?? [])
+      for (const { at, along } of steps) {
+        const place = Math.floor((start + along) / apart);
+        if (strewn.has(`${seed}:${place}`)) continue;
+        strewn.add(`${seed}:${place}`);
+        this.stray(waters, scene, waters.to(at), 1);
+      }
+  }
+  private stray(waters: Waters, { wind }: WildScene, at: Spot, grown: number) {
+    const dice = sample(++this.serial, 7, TAG);
+    let left = dice * this.upstream.reduce((sum, { share }) => sum + share, 0);
+    const what = this.upstream.find(({ share }) => (left -= share) <= 0);
+    if (!what || (what.of === 'leaves' && (wind?.strength ?? 0) < RAFTS.strays.windy)) return;
+    this.add(waters, { ...what, seed: this.serial }, at, grown);
+  }
+  /** One comes round the bend above the view. */
+  private arrive(waters: Waters, scene: WildScene, view: Box) {
+    const { margin, strays } = RAFTS;
+    if (!this.upstream.length || scene.clock < this.strays) return;
+    this.strays = scene.clock + between(strays.every, sample(++this.serial, 8, TAG));
+    const comes = (scene.rivers?.ways ?? []).flatMap(({ steps }) =>
+      steps.flatMap((step) => {
+        const at = waters.to(step.at);
+        if (within(at, view, 1) || !within(at, view, margin - 2)) return [];
+        const course = waters.course(at);
+        const next = course && { x: at.x + course.x * margin, y: at.y + course.y * margin };
+        return next && within(next, view, 1) ? [at] : [];
+      }),
+    );
+    const at = comes[Math.floor(sample(this.serial, 9, TAG) * comes.length)];
+    if (at) this.stray(waters, scene, at, 0);
+  }
+  private send(waters: Waters, scene: WildScene, view: Box) {
+    const { clock, wind, year } = scene;
+    this.arrive(waters, scene, view);
     for (const source of this.sources.values()) {
       if (clock < source.due) continue;
       const every = between(RAFTS.every[source.of], sample(source.seed, ++this.serial, TAG));
@@ -226,10 +280,17 @@ export class Rafts implements Troop {
       this.add(waters, source, source, 0);
     }
   }
-  private add(waters: Waters, { seed, of, color }: Source, at: Spot, grown: number) {
+  private add(
+    waters: Waters,
+    { seed, of, color }: Pick<Source, 'seed' | 'of' | 'color'>,
+    at: Spot,
+    grown: number,
+  ) {
     if (this.rafts.filter((raft) => raft.of === of).length >= RAFTS.most[of]) return;
     const course: Course | undefined = waters.course(at);
-    if (!course || waters.ground(at) !== 'water' || !waters.floats(at, course)) return;
+    // Off the screen nobody knows, until it comes into the view.
+    if (!course || (waters.ground(at) ?? 'water') !== 'water') return;
+    if (waters.ground(at) && !waters.floats(at, course)) return;
     const id = ++this.serial;
     const mine = (seed ^ Math.imul(id, 0x9e3779b1)) >>> 0;
     const size = between(RAFTS.long[of], sample(mine, 6, TAG));
@@ -260,7 +321,8 @@ export class Rafts implements Troop {
     this.waters = this.box = this.read = this.asked = undefined;
     this.rafts = [];
     this.sources = new Map();
-    this.clock = this.looked = this.admires = -Infinity;
+    this.upstream = [];
+    this.clock = this.looked = this.admires = this.strays = -Infinity;
     this.admired.clear();
   }
 }

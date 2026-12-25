@@ -46,6 +46,7 @@ import { LightsState } from './lights';
 import { StreetState } from './street';
 import { ModulesState } from './modules';
 import { AnswersState } from './answers';
+import { treePlaces } from '../species-dice';
 import { WildState } from './wild';
 import { StormState } from './storm';
 import { FireState } from './fire';
@@ -322,12 +323,16 @@ const openTiles = (atlas: AtlasState) => {
   if (options.climate?.rivers) source.setRivers();
   const banked = options.climate?.trees?.banks;
   if (banked) source.setBamboo(banked.share);
+  const trees = options.climate?.trees;
+  if (trees?.creeks || trees?.places)
+    source.setPlanting({ creeks: trees.creeks?.share, places: trees.places && treePlaces(trees) });
   const old = options.climate?.trees?.old;
   if (old) {
     let to = 0;
     const kinds = old.kinds.map(({ look, share }) => ({ look, to: (to += share) }));
     source.setOldTrees({ share: old.share, kinds });
   }
+  if (options.climate?.overgrowth) source.setOvergrowth();
   if (options.unpaved) source.setUnpaved(options.unpaved);
   if (options.quartersUrl) source.setQuarters(new URL(options.quartersUrl, atlas.canvas.ownerDocument.baseURI).href); // prettier-ignore
   return cache;

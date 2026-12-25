@@ -6,6 +6,7 @@ import { soilUniforms } from '../drawings/quarters';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
+import { frontUniforms } from '../life/rain-front';
 import { SKY } from '../life/sky';
 import { EVERGREEN, type YearNow } from '../life/year';
 import type { ProgramInfo } from '../program-info';
@@ -130,7 +131,8 @@ export function drawPaddies(
       ...drawingUniforms(targets, frame),
       ...windUniforms(frame),
       ...mirrorUniforms(frame, moment),
-      u_rain: frame.time ? frame.weather.rain : 0,
+      u_rain: frame.time && !frame.weather.front ? frame.weather.rain : 0,
+      ...frontUniforms(frame),
       u_plots: texture,
       u_arcs: arcs,
       u_near: near,

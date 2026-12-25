@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { cityTrees } from '../species';
 import { marksAt } from '../touch/testing';
 import { METERS_PER_DEGREE } from '@atlas/shared';
-import { HERE, metersTo } from './frog-testing';
+import { HERE, metersTo, placeAt } from './frog-testing';
 import { sceneOf, STRAIGHT, type View } from './hyacinth-testing';
 import { grown, yearOf } from './orchard-testing';
 import { raftArt } from './raft-look';
@@ -55,12 +55,36 @@ it('sends petals down the river from trees in flower beside it, and has some the
   expect(last.length).toBeLessThanOrEqual(RAFTS.most.petals);
 });
 
-it('has none where nothing flowers or falls, from afar, or in the woods', () => {
+it('has none where nothing flowers or falls, from afar, or from trees in the woods', () => {
   expect(play(new Rafts(), sceneIn({}), 5).at(-1)!.touches).toBeUndefined();
   const flowers = sceneIn({ flowers: 1 });
   expect(play(new Rafts(), { ...flowers, wide: 2.2 }, 5).at(-1)!.touches).toBeUndefined();
-  const far = { ...flowers, trees: [grown([-40, -30, 5, 0])] };
+  const far = { ...flowers, trees: [grown([-40, -50, 5, 0])] };
   expect(play(new Rafts(), far, 5).at(-1)!.touches).toBeUndefined();
+});
+
+it('brings some from trees farther up than the view, down any river, and none against the current', () => {
+  const step = (x: number) => ({
+    ...{ at: placeAt(x, 0), east: 1, south: 0, along: x + 200, left: 15, right: 15, share: 0 },
+  });
+  const ways = [
+    { seed: 7, start: 0, steps: Array.from({ length: 45 }, (_, i) => step(9 * i - 200)) },
+  ];
+  const rivers = { ways, posts: [], bridges: [], jams: [] } as unknown as Riverway;
+  const scene = { ...sceneIn({ flowers: 1 }), trees: [], rivers };
+  const frames = play(new Rafts(), scene, 100).map(placesOf);
+  expect(frames[1]!.length).toBeGreaterThan(0);
+  const known = new Set(frames[1]!.map(({ id }) => id));
+  const later = frames.flatMap((frame) =>
+    frame.filter(({ id }) => !known.has(id) && known.add(id)),
+  );
+  expect(later.length).toBeGreaterThan(1);
+  for (const { at } of later) expect(at[0]).toBeLessThan(-70);
+  // Leaves only while it blows.
+  const falls = { ...sceneIn({ sheds: 1 }), trees: [], rivers };
+  expect(play(new Rafts(), falls, 3).at(-1)!.touches?.length).toBeGreaterThan(0);
+  const still = { ...falls, wind: { dir: [1, 0], strength: 0.1 } } as unknown as WildScene;
+  expect(play(new Rafts(), still, 60).flatMap(({ touches = [] }) => touches)).toEqual([]);
 });
 
 it('draws petals in the color of the tree, and old leaves in lines along the river', () => {

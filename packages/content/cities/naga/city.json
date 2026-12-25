@@ -3518,9 +3518,38 @@
         "months": [0.8, 0.35, 0, 0, 0, 0, 0, 0, 0, 0, 0.45, 1],
         "source": "Illustrative. Talisay sheds most in November and December: Avrotor, 2009. https://avrotor.blogspot.com/2009/11/its-autumn-with-talisay-tree.html ; the northeast monsoon (amihan) comes in surges in those months: PAGASA. https://pagasa.dost.gov.ph/press-release/190 . No source ties the two together for Naga, so when the leaves come down in clouds, and how many, is made up."
       },
+      "floor": {
+        "leaves": [0.45, 0.65, 0.85, 0.9, 0.6, 0.25, 0.1, 0.08, 0.08, 0.1, 0.15, 0.28],
+        "source": "Illustrative. In the seasonal forests of western Thailand most leaves fall in the cool, dry season, over 28 years of litter traps, as a web search quotes the study: Mahidol University. https://repository.li.mahidol.ac.th/handle/123456789/90929 . No monthly counts from Mount Isarog or elsewhere in Bicol were found, so the months, set to Naga's driest ones from February to April, and the shares are made up."
+      },
+      "creeks": {
+        "share": 0.88,
+        "source": "Illustrative: where the trees along the creeks stand and how wide the bands are is made up, as no survey or map has them. Trees are planted along creeks in Naga against erosion: narra, rarang, alibangbang, pili and others at a creek in San Alfonso, October 2025, as a web search quotes Pasugo. https://www.pasugo.com.ph/?p=147635 ; and bamboo along the river in Panicuason, 2022, as it quotes Bicol Mail. https://www.bicolmail.net/single-post/naga-city-joins-national-simultaneous-tree-planting"
+      },
+      "places": {
+        "highway": {
+          "of": { "Acacia (rain tree)": 0.62, "Narra": 0.12, "Mango": 0.08, "Talisay": 0.08 },
+          "planted": 0.6,
+          "source": "Illustrative: which trees stand where is made up, but for the mapped ones. A city council resolution of 2013 calls the acacia, narra, mango, mahogany and talisay along the highway giant trees, 40 to 60 years old. https://www2.naga.gov.ph/wp-content/uploads/2021/06/reso2013-167.pdf"
+        },
+        "estate": {
+          "of": { "palm": 0.66, "Banaba": 0.07, "Golden shower": 0.05, "Fire tree": 0.03 },
+          "planted": 0.35,
+          "source": "Illustrative: no list of the trees in Naga's subdivisions was found. National rules on planting trees in subdivisions (HLURB, 1994, for P.D. 953) have ornamental trees and palms along minor roads, and no coconuts, as a web search quotes them. https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/10/48498"
+        },
+        "yard": {
+          "of": { "Mango": 0.45, "dome": 0.2, "layered": 0.05 },
+          "planted": 0.12,
+          "source": "Illustrative: no count of the trees in Naga's yards was found. Fruit trees are among the most common plants of home gardens in Inopacan, Leyte, as a web search quotes the study. https://atr.vsu.edu.ph/article/view/249 ; mango leads in upland gardens in Iloilo, as it quotes West Visayas State University."
+        }
+      },
       "source": "Illustrative: a mix of shapes for trees whose species OpenStreetMap does not record, after common Philippine town trees (mango, rain tree, talisay, fire tree, coconut). Not a tree survey."
     },
 
+    "overgrowth": {
+      "months": [0.75, 0.45, 0.2, 0.05, 0.12, 0.4, 0.65, 0.8, 0.9, 1, 1, 0.9],
+      "source": "Illustrative: nobody has measured how high the weeds stand on Naga's empty lots, or its moss. The months follow the rains and the plants' year. Rain falls on 19 to 23 days a month from September to January and on 8 to 13 from February to May: PAGASA, Climatological Normals 1991-2020, Daet, as in showers. https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf ; Philippine plant cover is lowest from March to May and highest from June to November: Philippine Journal of Science 143(2), 2014. https://philjournalsci.dost.gov.ph/home-1/41-vol-143-no-2-december-2014/518-seasonal-and-interannual-variabilities-of-philippine-vegetation-as-seen-from-space . Which lots, corners, fences and houses grow over, and when a lot is cut, is made up."
+    },
     "grass": {
       "dry": [0.05, 0.2, 0.3, 0.5, 0.4, 0.15, 0.05, 0, 0, 0, 0, 0],
       "source": "Naga has no true dry season, but by our own estimate rain falls short of what the sun takes up from February to April: worked out (FAO-56, Hargreaves. https://www.fao.org/4/x0490E/x0490e07.htm ) from the monthly means of the weather station in Naga, 2005 to 2012, Typhoon2000 (one page a year). https://www.typhoon2000.ph/data/archives/2012/2012.htm ; its driest months are February and April. City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; Camarines Sur rainfall normals fall from 437 mm in December to 80 mm in April: DA RFO 5, Regional Seasonal Climate Outlook. https://bicol.da.gov.ph/wp-content/uploads/2025/11/RSCOA-Nov-2025-to-Apr-2026.xlsx-Regional-SCOA.pdf ; and double by May: the same office, January to June 2025. https://bicol.da.gov.ph/wp-content/uploads/2025/01/RSCOA-Revised-Jan-to-June-2025.xlsx-Regional-SCOA-1.pdf ; Philippine plant cover is lowest from March to May and highest from June to November: Philippine Journal of Science 143(2), 2014. https://philjournalsci.dost.gov.ph/home-1/41-vol-143-no-2-december-2014/518-seasonal-and-interannual-variabilities-of-philippine-vegetation-as-seen-from-space . How much of the grass browns is worked out from those rains, not observed: only part of it, in patches, most in the middle of April."

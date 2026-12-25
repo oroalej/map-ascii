@@ -23,6 +23,7 @@ const PARTED = {
   bare: 0.22,
   green: { color: 0x9fd858, crest: 0xd6f58a },
   straw: { color: 0xe0b85c, crest: 0xf6e0a0 },
+  leaves: { color: 0xb8743a, crest: 0xe6a350 },
 } as const;
 /** How many, how far one leaps, characters, how high, how long it takes, s, and its rest before the next. */
 const HOPPERS = {
@@ -48,7 +49,7 @@ function leaning(dx: number, dy: number, dice: number): string {
 function parted(
   { kindAt, classAt }: TouchedGround,
   seed: number,
-  straw: TouchScene['straw'],
+  { straw, fallen = 0 }: Pick<TouchScene, 'straw' | 'fallen'>,
 ): Part {
   const rows = Math.floor(PARTED.reach / RINGS.aspect);
   return ({ age, wide, tall, mark }) => {
@@ -71,10 +72,18 @@ function parted(
         const at = [dx * wide, dy * tall] as const;
         const cls = classAt(...at);
         // A field has its crop's stages instead.
+        const leaf = cls === 'trees' && ((hash >>> 24) & 255) / 256 < fallen;
         const dry = straw && cls !== 'farmland' && strawAround(straw, ...at, cls) > 0.5;
-        const { [crest ? 'crest' : 'color']: color } = PARTED[dry ? 'straw' : 'green'];
+        const { [crest ? 'crest' : 'color']: color } =
+          PARTED[leaf ? 'leaves' : dry ? 'straw' : 'green'];
         mark(
-          up > 0 ? '|' : far < 1 ? '.' : leaning(dx, dy, ((hash >>> 16) & 255) / 256),
+          leaf
+            ? "~*',"[(hash >>> 16) & 3]!
+            : up > 0
+              ? '|'
+              : far < 1
+                ? '.'
+                : leaning(dx, dy, ((hash >>> 16) & 255) / 256),
           dx,
           dy,
           // As they are by day: the night falls on them as on all that is on the ground.
@@ -140,10 +149,9 @@ function livesThere({ again, chance, night }: TouchScene): Part[] {
 }
 
 export const brush: React = (ground, scene) => {
-  const parts = [
-    parted(ground, Math.floor(4096 * scene.chance(3)), scene.straw),
-    ...livesThere(scene),
-  ];
+  const parts = [parted(ground, Math.floor(4096 * scene.chance(3)), scene), ...livesThere(scene)];
+  const { fallen } = scene;
+  const rustles = fallen !== undefined && ground.classAt(0, 0) === 'trees';
   const lively = parts.length > 1;
   const seconds = !lively
     ? PARTED_SECONDS
@@ -159,6 +167,6 @@ export const brush: React = (ground, scene) => {
         },
       },
     ],
-    reply: { kind: 'grass' },
+    reply: { kind: 'grass', ...(rustles && { leaves: fallen }) },
   };
 };

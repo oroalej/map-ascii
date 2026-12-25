@@ -77,7 +77,8 @@ const TUMBLES = [
 const LIES = [',', '.', "'", '`', '~'] as const;
 const TAGS = { wait: 621, tree: 622, leaf: 623 } as const;
 
-type Leaf = {
+/** A leaf that the wind takes off a tree, or off a roof (roof-sweeps.ts). */
+export type Leaf = {
   /** When it comes off and when it is down, s after the shower began; and when it is gone. */
   off: number;
   down: number;
@@ -102,7 +103,14 @@ type Leaf = {
   still: number;
   rests?: [number, number];
 };
-type Shower = {
+type Blown = Pick<Leaf, 'off' | 'from'> & {
+  dir: readonly [number, number];
+  goes: number;
+  falls?: readonly [number, number];
+  color?: number;
+};
+export type Shower = {
+  /** What its leaves are counted from: its first tree. */
   at: LngLat;
   born: number;
   ends: number;
@@ -254,45 +262,61 @@ export class LeafShowers implements Troop {
         const dice = (tag: number) => sample(id * 64 + which, i, TAGS.leaf + tag);
         const [round, far] = [2 * Math.PI * dice(0), crown.radius * Math.sqrt(dice(1))];
         const off = reached + SHOWERS.pours[1] * dice(2) ** 1.7 + SHOWERS.pours[0] * dice(3);
-        const down = off + between(SHOWERS.falls, dice(4));
-        const ends = down + between(SHOWERS.lies, dice(7));
-        const { scuds } = SHOWERS;
+        const from = [east + Math.cos(round) * far, south + Math.sin(round) * far] as const;
         const goes = between(SHOWERS.goes, dice(5)) * Math.min(1.5, strength);
-        // They spread out as they go.
-        const veer = 0.5 * (dice(6) - 0.5);
-        const [cos, sin] = [Math.cos(veer) * goes, Math.sin(veer) * goes];
-        const on = dice(15) < scuds.share ? between(scuds.far, dice(16)) : 0;
-        const again = between([down, Math.max(down, ends - scuds.takes)], dice(17));
-        leaves.push({
-          ...{ off, down, ends, far: goes, held: caught(down - off) },
-          from: [east + Math.cos(round) * far, south + Math.sin(round) * far],
-          way: [dir[0] * cos - dir[1] * sin, dir[1] * cos + dir[0] * sin],
-          swing: between(SHOWERS.swings, dice(8)),
-          turn: 2 * Math.PI * between(SHOWERS.turns, dice(9)),
-          phase: 2 * Math.PI * dice(10),
-          color:
-            turning !== undefined && dice(11) < 0.35 + now.turning
-              ? turning
-              : COLORS[Math.floor(dice(12) * COLORS.length)]!,
-          look: Math.floor(dice(13) * 1000),
-          tumbles: between(SHOWERS.tumbles, dice(14)),
-          ...{ scuds: on, again, still: on ? again + scuds.takes : down },
-        });
+        const dyed = turning !== undefined && dice(11) < 0.35 + now.turning;
+        leaves.push(blownLeaf(dice, { off, from, dir, goes, ...(dyed && { color: turning }) }));
       }
     });
-    let [ends, still, reach] = [0, 0, 0];
-    for (const leaf of leaves) {
-      ends = Math.max(ends, leaf.ends);
-      still = Math.max(still, leaf.still);
-      reach = Math.max(reach, Math.hypot(...leaf.from) + leaf.far + leaf.scuds);
-    }
-    reach += SHOWERS.eddies.far + SHOWERS.swings[1];
-    return { ...{ at: first.at, born: clock, ends: clock + ends, id, leaves }, still, reach };
+    return showerOf({ at: first.at, id, leaves }, clock);
   }
 }
 
+/** One that comes off at `off`, s, from so many m east and south of where all of them begin, and is
+ * blown so far that way, m. `falls` is how long that takes, s. */
+export function blownLeaf(
+  dice: (tag: number) => number,
+  { off, from, dir, goes, falls = SHOWERS.falls, color }: Blown,
+): Leaf {
+  const down = off + between(falls, dice(4));
+  const ends = down + between(SHOWERS.lies, dice(7));
+  const { scuds } = SHOWERS;
+  // They spread out as they go.
+  const veer = 0.5 * (dice(6) - 0.5);
+  const [cos, sin] = [Math.cos(veer) * goes, Math.sin(veer) * goes];
+  const on = dice(15) < scuds.share ? between(scuds.far, dice(16)) : 0;
+  const again = between([down, Math.max(down, ends - scuds.takes)], dice(17));
+  return {
+    ...{ off, down, ends, from, far: goes, held: caught(down - off) },
+    way: [dir[0] * cos - dir[1] * sin, dir[1] * cos + dir[0] * sin],
+    swing: between(SHOWERS.swings, dice(8)),
+    turn: 2 * Math.PI * between(SHOWERS.turns, dice(9)),
+    phase: 2 * Math.PI * dice(10),
+    color: color ?? COLORS[Math.floor(dice(12) * COLORS.length)]!,
+    look: Math.floor(dice(13) * 1000),
+    tumbles: between(SHOWERS.tumbles, dice(14)),
+    ...{ scuds: on, again, still: on ? again + scuds.takes : down },
+  };
+}
+
+/** All of them as one shower that begins now. */
+export function showerOf(
+  { at, id, leaves }: Pick<Shower, 'at' | 'id' | 'leaves'>,
+  clock: number,
+): Shower {
+  // prettier-ignore
+  let [ends, still, reach] = [0, 0, 0];
+  for (const leaf of leaves) {
+    ends = Math.max(ends, leaf.ends);
+    still = Math.max(still, leaf.still);
+    reach = Math.max(reach, Math.hypot(...leaf.from) + leaf.far + leaf.scuds);
+  }
+  reach += SHOWERS.eddies.far + SHOWERS.swings[1];
+  return { ...{ at, born: clock, ends: clock + ends, id, leaves }, still, reach };
+}
+
 /** Those in the air, over everything, and those that have come down, under whoever walks there. */
-function touchesOf({ at, id, leaves }: Shower, t: number): LiveTouch[] {
+export function touchesOf({ at, id, leaves }: Shower, t: number): LiveTouch[] {
   const all = { at, seconds: Infinity, age: t, glides: 'apart' } as const;
   const each = (lie: boolean) => (pen: Pen) => {
     for (const leaf of leaves) {

@@ -286,3 +286,29 @@ it('keeps the crests rows apart, and changes that only in steps as the view zoom
   }
   expect(steps.size).toBeLessThanOrEqual(3);
 });
+
+it('draws the mats along the banks and the piles at the bridges after the current, and none from afar', () => {
+  const shore = new Shore();
+  const { tile } = riverOn({ wide: 40, bridges: [0] });
+  shore.update([tile]);
+  const all = new Ways(() => 1);
+  all.update([tile]);
+  all.lay(shore);
+  const { ways, posts, bridges } = all;
+  const jams = bridges.map((bridge) => ({ bridge, up: 0.8, cleared: 0 }));
+  const flows = (zoom: number, more: Partial<RiverScene['flowing']>) =>
+    draw(frameAt(zoom, { daylight: 1 }), still(), undefined, undefined, {
+      ...{ ways, posts, speed: () => 0.5, wild: 0, ...BARE, ...more },
+    }).filter((name) => name !== 'river-wakes');
+  const plain = ['river-banks', 'river-streaks'];
+  expect(flows(19.5, {})).toEqual(plain);
+  expect(flows(19.5, { holds: 1, bloom: 0.5 }).at(-1)).toBe('river-mats');
+  const piled = flows(19.5, { jams });
+  expect(piled.filter((name) => name === 'river-mats')).toHaveLength(1);
+  expect(flows(19.5, { holds: 1, jams }).filter((name) => name === 'river-mats')).toHaveLength(2);
+  expect(flows(16.2, { holds: 1, jams })).not.toContain('river-mats');
+  // The weeds are the streaks' own, which are told how thick they stand.
+  flows(19.5, { weeds: 0.7 });
+  const uniforms = vi.mocked(setChangedUniforms).mock.calls.map(([, values]) => values);
+  expect(uniforms.some(({ u_weeds }) => u_weeds === 0.7)).toBe(true);
+});
