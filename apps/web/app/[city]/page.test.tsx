@@ -97,6 +97,7 @@ describe('city page client boundary', () => {
       subdivisionLabel: 'barrio',
       timezone: 'America/Santiago',
       quarters: false,
+      roofs: false,
       hasTours: false,
       hasHistory: false,
     });

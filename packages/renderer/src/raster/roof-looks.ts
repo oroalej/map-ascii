@@ -2,7 +2,7 @@
  * What a building's roof looks like where the map doesn't say: its paint and its shape, by what kind
  * of quarter it stands in (packages/shared/src/quarters.ts), how large it is and what it is for. It
  * goes by the building's own id, so it is the same in every tile, zoom and visit. An impression, not
- * survey data.
+ * survey data: where the colors of the city's roofs are known, those come first (roof-paints.ts).
  */
 import {
   foldRoofAngle,
@@ -11,24 +11,21 @@ import {
   type RoofNode,
   type RoofPlan,
 } from '@atlas/shared';
-import { ROOF_PAINT_COUNT, RoofMake } from '../classes';
+import { PAINT_MASK, ROOF_PAINT_COUNT, RoofMake } from '../classes';
+import { Paint as P, roofPaint, type RoofPlace } from './roof-paints';
 import { roofBounds, type RoofVertex } from './roofs';
 import { signedArea } from './tile-space';
 
-/** Theme.ts `roofPaints`, by number. */
-const Paint = { rust: 1, orange: 2, tan: 3, straw: 4, concrete: 5, iron: 6, olive: 7, teal: 8, blue: 9, red: 10, cement: 11, clay: 12 } as const; // prettier-ignore
-const P = Paint;
-
-/** The paints of each quarter's houses: the oftener named, the more of them. */
+/** The paints of each quarter's houses where nobody has measured any: the oftener named, the more of them. */
 const PAINTS: Partial<Record<Quarter, readonly number[]>> = {
-  center: [P.concrete, P.cement, P.iron, P.concrete, P.iron, P.cement, P.concrete, P.iron, P.tan, P.red], // prettier-ignore
+  center: [P.concrete, P.concrete, P.iron, P.concrete, P.iron, P.white, P.concrete, P.iron, P.tan, P.red], // prettier-ignore
   waterside: [P.rust, P.orange, P.iron, P.clay, P.rust, P.tan, P.iron, P.orange, P.red],
-  country: [P.straw, P.iron, P.clay, P.orange, P.tan, P.iron, P.straw, P.rust, P.olive, P.blue],
+  country: [P.straw, P.iron, P.clay, P.orange, P.tan, P.iron, P.straw, P.rust, P.white, P.blue],
 };
 /** What an estate's houses were built with, and a second one of them; some have been painted since. */
 const ESTATE_PAINTS = [
   [P.rust, P.red],
-  [P.teal, P.olive],
+  [P.teal, P.iron],
   [P.red, P.clay],
   [P.blue, P.iron],
   [P.clay, P.tan],
@@ -36,8 +33,8 @@ const ESTATE_PAINTS = [
 ] as const;
 /** What a room is roofed with that was built on later. */
 const ADDED = [P.iron, P.rust, P.iron, P.orange, P.tan, P.concrete] as const;
-const HALLS = [P.iron, P.iron, P.blue, P.iron, P.teal, P.cement, P.rust] as const;
-const WINGS = [P.teal, P.red, P.blue, P.olive, P.clay, P.iron] as const;
+const HALLS = [P.iron, P.iron, P.blue, P.iron, P.teal, P.white, P.rust] as const;
+const WINGS = [P.teal, P.red, P.blue, P.white, P.clay, P.iron] as const;
 const CANOPIES = [P.red, P.blue, P.orange, P.teal] as const;
 
 /** How many of a quarter's roofs are patched with whatever sheets there were. */
@@ -102,6 +99,8 @@ export type RoofedBuilding = {
   estate: number;
   /** Where on the globe its middle is, for the size of its parts. */
   origin: (at: RoofVertex) => [number, number];
+  /** The colors of the city's roofs, where they have been measured. They come before all paints made up here. */
+  place?: RoofPlace | undefined;
   /** The school whose grounds it stands on, and the middle of these. */
   campus?: { seed: number; yard: RoofVertex } | undefined;
 };
@@ -141,8 +140,20 @@ const diceOf = (seed: number) => (which: number) => {
 const pick = <T>(from: readonly T[], dice: number): T => from[Math.floor(dice * from.length)]!;
 
 export function roofLook(of: RoofedBuilding): RoofLook {
-  const { seed, className, kind, painted, ring, whole, cut, unitMeters, quarter, estate, campus } =
-    of;
+  const {
+    seed,
+    className,
+    kind,
+    painted,
+    ring,
+    whole,
+    cut,
+    unitMeters,
+    quarter,
+    estate,
+    campus,
+    place: known,
+  } = of;
   const version = 1 as const;
   const dice = diceOf(seed);
   const box = boxOf(ring, unitMeters);
@@ -159,6 +170,8 @@ export function roofLook(of: RoofedBuilding): RoofLook {
     return { shape: RoofShape.flat, paint: pick(CANOPIES, dice(0)) | RoofMake.canopy };
 
   const hall = cut ? HALL_KINDS.has(kind) : area >= (HALL_KINDS.has(kind) ? HALL.said : HALL.any);
+  // A church, a hall and a school have their ridge from end to end.
+  const plain = hall || school || className === 'building_religious';
   let paint: number | undefined;
   if (school) {
     // All of a school's wings were roofed at one go.
@@ -180,12 +193,15 @@ export function roofLook(of: RoofedBuilding): RoofLook {
       if (dice(2) < PATCHED[quarter]) paint |= RoofMake.patched;
     }
   }
+  if (known) {
+    // All of a school's wings that are too small to have been measured are alike.
+    const own = school ? diceOf(campus?.seed ?? seed) : dice;
+    paint = ((paint ?? 0) & ~PAINT_MASK) | roofPaint(known, own(1), plain ? 1 : own(11));
+  }
   const look = (shape: number): RoofLook => ({ shape, ...(paint !== undefined && { paint }) });
 
-  // A church, a hall and a school have their ridge from end to end.
   const shapes = SHAPES[quarter];
   const kinds = dice(3);
-  const plain = hall || school || className === 'building_religious';
   const hipped = !plain && (quarter === 'estate' ? estate % 2 === 1 : kinds < shapes.hip);
   const shape = hipped ? RoofShape.hipped : RoofShape.gabled;
   if (!whole || cut || !boxed) return look(shape);

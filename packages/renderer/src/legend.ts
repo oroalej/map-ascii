@@ -127,6 +127,14 @@ const waves = '~~-~';
 const paved = '_|__|';
 /** A roof's courses and its ridge, and the wall at its edge (shaders/drawings/roofs.ts). */
 const roof = '=-|#';
+/** What stands on the middle of a roof that says what it is for, and its color (drawings/roofs.ts `MARKS`). */
+const ROOF_MARKS: Partial<Record<RenderClass, readonly [string, number]>> = {
+  building_religious: ['-+-', 0xe8d9b4],
+  building_school: ['#>', 0xff5a4a],
+  building_hospital: ['[+]', 0xff5a4a],
+  building_market: ['[$]', 0xe8d9b4],
+  building_station: ['[=]', 0xa9b1c2],
+};
 const SAMPLES: Partial<Record<RenderClass, string>> = {
   terrain: '. , .',
   grass: lawn,
@@ -389,6 +397,7 @@ export function legendEntries(
     lights = false,
     sidewalksDerived = true,
     riceCalendar = false,
+    roofColors = false,
     fixtures,
     season,
     lat = 0,
@@ -401,6 +410,8 @@ export function legendEntries(
     lights?: boolean;
     sidewalksDerived?: boolean;
     riceCalendar?: boolean;
+    /** Whether roofs have colors of their own, whatever they are for: then only their marks tell them apart. */
+    roofColors?: boolean;
     fixtures?: Pick<
       FixtureVisibility,
       'streetlights' | 'trafficSignals' | 'pedestrianSignals' | 'seasonal' | 'palay'
@@ -457,6 +468,7 @@ export function legendEntries(
         : canonical === 'grass' && dry >= PARTLY
           ? 'Grass, partly dry'
           : CLASS_LABELS[cls === 'water_area' ? cls : canonical];
+    const [mark, ink] = (roofColors && ROOF_MARKS[canonical]) || [];
     const existing = byId.get(id);
     if (existing) {
       existing.classes.push(...presentMembers);
@@ -466,10 +478,12 @@ export function legendEntries(
         id,
         classes: isCellClass(cls) ? presentMembers : [cls],
         label,
-        glyphs: group ? movingGlyphs(group, far) : groundGlyphs(cls, far, meters),
+        glyphs: group ? movingGlyphs(group, far) : (!far && mark) || groundGlyphs(cls, far, meters),
         color: GRASS.includes(cls)
           ? grassy(cls, style.color, dry)
-          : css(group ? Stuff.thing : (STUFFS[cls] ?? Stuff.earth), style.color),
+          : ink && !far
+            ? thing(ink)
+            : css(group ? Stuff.thing : (STUFFS[cls] ?? Stuff.earth), ink ? theme.styles.building!.color : style.color), // prettier-ignore
       });
   }
   const entries = [...byId.values()];

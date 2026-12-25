@@ -1,7 +1,8 @@
-import type { Quarter } from '@atlas/shared';
+import type { Quarter, RoofColors } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { PAINT_MASK, RoofMake } from '../classes';
 import { FUEL, forecourt, roofLook, type RoofedBuilding } from './roof-looks';
+import { Paint } from './roof-paints';
 import { RoofShape } from './roofs';
 
 const ORIGIN = [123.19, 13.62] as const;
@@ -97,6 +98,28 @@ it('makes halls of what is large or a warehouse, and a canopy of a gas station',
   const ground = forecourt(box(20, 10), 0.1);
   expect(Math.max(...ground.map(({ x }) => x))).toBeCloseTo(150);
   expect(Math.max(...ground.map(({ y }) => y))).toBeCloseTo(100);
+});
+
+it('paints a house as its block is painted where that is known, and leaves its make and shape', () => {
+  const colors: RoofColors = {
+    own: (id) => (id === 1 ? 'white' : undefined),
+    among: (dice) => (dice < 0.5 ? 'gray' : 'tan'),
+  };
+  const [before, after] = [undefined, { colors, id: 2 }].map((place) => many({ quarter: 'waterside', place })); // prettier-ignore
+  expect(after!.map(({ shape, plan }) => [shape, plan])).toEqual(before!.map(({ shape, plan }) => [shape, plan])); // prettier-ignore
+  expect(after!.map(({ paint }) => madeOf(paint))).toEqual(before!.map(({ paint }) => madeOf(paint))); // prettier-ignore
+  const seen = after!.map(({ paint = 0 }) => paint & PAINT_MASK);
+  // Weathered sheets are gray or tan in two ways each.
+  expect(new Set(seen)).toEqual(new Set([Paint.concrete, Paint.iron, Paint.clay, Paint.tan]));
+  expect(share(seen, (paint) => paint === Paint.iron)).toBeCloseTo(0.25, 0.8);
+  // One that was measured has that color, whichever way the dice fall.
+  const own = many({ place: { colors, id: 1 } });
+  expect(new Set(own.map(({ paint = 0 }) => paint & PAINT_MASK))).toEqual(new Set([Paint.white]));
+  // A school's wings are alike, but for one that was measured.
+  const wing = (seed: number, id: number) =>
+    roofLook(house(seed, { ring: box(40, 9), campus: { seed: 7, yard: { x: 0, y: 300 } }, place: { colors, id } })).paint! & PAINT_MASK; // prettier-ignore
+  expect(new Set([2, 3, 4, 5].map((id) => wing(id, id))).size).toBe(1);
+  expect(wing(2, 1)).toBe(Paint.white);
 });
 
 it("roofs a school's wings alike, with a covered walk on the side of its yard", () => {

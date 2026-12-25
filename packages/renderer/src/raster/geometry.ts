@@ -49,6 +49,7 @@ import {
   roofFrame,
   type Quarter,
   type Quarters,
+  type RoofColors,
   type TreePlace,
 } from '@atlas/shared';
 import {
@@ -64,6 +65,7 @@ import {
 } from './roofs';
 import { ROOF_REACH } from '../glyphs/roofs';
 import { forecourt, FUEL, roofLook } from './roof-looks';
+import { roofPaint } from './roof-paints';
 import {
   cellClassName,
   classId,
@@ -1251,6 +1253,8 @@ export function buildTileGeometry(
   planting: Planting = {},
   /** The streets of concrete (`streets.concrete`), if the city's pack has any. */
   concrete?: ReadonlySet<string>,
+  /** What color its roofs are, where they have been measured. */
+  roofColors?: RoofColors,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -2138,13 +2142,19 @@ export function buildTileGeometry(
                 ...(at ? quarterOn(at) : ANYWHERE),
                 origin: (p) => tileToLngLat(tile, p),
                 campus: at && campusOf(at),
+                place: roofColors && { colors: roofColors, id: own24, at: at && tileToLngLat(tile, at) }, // prettier-ignore
               })
             : undefined;
+          // A landmark is roofed as it is described, but for its color.
+          const paint =
+            roofColors && landmark && !past && isRoofBuilding(className) && height > 0
+              ? roofPaint({ colors: roofColors, id: own24 }, ownSeed / 2 ** 32, 1)
+              : own?.paint;
           if (barrier !== undefined)
             raised.push({ kind: barrier, own: own24, size: 0, points: [...outline, outline[0]!] });
           if (at && finest && !isRegion && className === 'building' && inTileAt(at))
             houses.push({ ring: outline, quarter: quarterOn(at).quarter, seed: ownSeed });
-          const roofId = own?.paint === undefined ? meshId : (id | (own.paint << ID_BITS)) >>> 0;
+          const roofId = paint === undefined ? meshId : (id | (paint << ID_BITS)) >>> 0;
           const shape = own && !tagged ? own.shape : variant;
           const ownOrigin = own?.plan && lngLatToTile(tile!, ...own.plan.origin);
           const parts = ownOrigin && partitionRoofTriangles(points, triangles, own.plan!, ownOrigin, tile!.z); // prettier-ignore

@@ -62,7 +62,7 @@ export const ROOF_PAINT_COUNT = 12;
  * the bare stone of a building in ruins.
  */
 export const OLD_ROOF_PAINTS = {
-  thatch: [2, 3, 4, 12],
+  thatch: [2, 3, 4, 3],
   old: [1, 1, 10, 6],
   broken: [5],
 } as const;
