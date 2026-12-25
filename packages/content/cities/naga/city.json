@@ -1689,6 +1689,15 @@
       "hours": { "from": 6, "to": 18 },
       "source": "Illustrative: homes stand close beside the track on much of its way through the city, and nobody was found writing that people there come out to wave. The trains are decorative too. Wikipedia's article on the Philippine National Railways (https://en.wikipedia.org/wiki/PNR_Bicol_Commuter, read 2026-12-14) has the Naga-Legazpi trains suspended since 10 November 2025, after Typhoon Uwan damaged a bridge, and the Sipocot-Naga commuter trains as running; no timetable was found."
     },
+    "crowds": {
+      "tide": {
+        "weekdays": [1, 2, 3, 4, 5],
+        "morning": { "from": 6, "to": 8 },
+        "evening": { "from": 16, "to": 19 }
+      },
+      "lines": { "from": 5, "to": 22 },
+      "source": "The hours are the rush hours of City Ordinance No. 2019-055, which sends heavy trucks around the city from 6:00 to 8:00 AM and from 4:00 to 7:00 PM (https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2019-055/, read as a search excerpt on 2026-12-25). Illustrative: who walks where, and where tricycles stand in line. No list of the city's tricycle terminals was found (searched 2026-12-25), so the lines are worked out from the map, beside open ground near markets, churches, schools and the station."
+    },
     "dismissal": {
       "source": "Illustrative: students leave from the pack's schedules.school hours, and walk the road shoulders because most mapped schools have a road but no mapped path. DepEd sets no single dismissal time (each school's approved class program governs), and no Naga school-exit source was found (searched 2026-11-05); the city's Oplan Disiplina names school zones and tricycles as traffic concerns but gives no hours."
     },
