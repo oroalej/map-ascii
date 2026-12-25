@@ -126,6 +126,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   knock: 3,
   grumble: 4,
   alarm: 2,
+  // One that is set off, bar by bar; and what turns it off.
+  carAlarm: 3,
+  howl: 3,
   hiss: 2,
   aww: 2,
   relay: 2,
@@ -208,6 +211,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   bump: 3,
 };
 /** The words of a shout make no difference to that. */
+/** How long one bar of a car's alarm lasts, s, by its take (alarms.ts, touch.ts `carAlarm`). */
+export const ALARM_BARS = [1.5, 1.6, 1.4] as const;
+
 export const takesOf = (name: SoundName) => TAKES[name.split(':')[0] as SoundName] ?? 1;
 
 /** Tunes whose takes are parts of one piece, or go well together: the next follows on the beat. */

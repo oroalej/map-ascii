@@ -10,6 +10,7 @@ import { minutesOf, type RuntimeCityLife } from '@atlas/shared';
 import { useEmojiStore } from '@/state/emoji';
 import { isSearchIndexFile } from '../guards';
 import { Accidents } from './accidents';
+import { Alarms } from './alarms';
 import { Bells } from './bells';
 import { Blaze } from './fire';
 import type { Site } from './grounds';
@@ -28,6 +29,8 @@ import {
 import { Branches } from './branches';
 import { carryOf } from './carry';
 import { Crews } from './crews';
+import { Crickets } from './crickets';
+import { Dogs, toldOf } from './dogs';
 import { Whistles } from './whistles';
 import { FestiveShots } from './festive';
 import { Flasher } from './flasher';
@@ -314,6 +317,9 @@ export function startSoundscape(
   const swarms = new Swarms();
   const frogs = new Frogs();
   const hush = new Hush();
+  const crickets = new Crickets();
+  const dogs = new Dogs();
+  const alarms = new Alarms();
   const cry = ({ name, level, rate, who, delay }: Cry) =>
     player.play(name, level, delay, rate, who);
   let frogsAbout = false;
@@ -354,8 +360,8 @@ export function startSoundscape(
     if (!useEmojiStore.getState().enabled) return;
     for (const agent of s.agents) {
       const sound = moodSound(agent);
-      // A train's horn is heard where it is blown (trains.ts).
-      if (!sound || !agent.emoji || agent.kind === 'train') continue;
+      // A train's horn is heard where it is blown (trains.ts), and so are dogs at night (dogs.ts).
+      if (!sound || !agent.emoji || agent.kind === 'train' || toldOf(s, agent)) continue;
       showing.add(agent.emoji.id);
       if (moods.has(agent.emoji.id) || played >= MOODS_A_TICK) continue;
       if (agent.inspectionId !== undefined && answered.has(agent.inspectionId)) continue;
@@ -412,7 +418,8 @@ export function startSoundscape(
     const heard = crowds(s, local);
     const hushed = hush.step(s.frogs.hush, now / 1000);
     const pitches = passing.step(s, now / 1000, heard.values());
-    const levels = loopLevels(s, local, heard, now / 1000, hushed, pitches);
+    const singing = crickets.step(s, now / 1000);
+    const levels = loopLevels(s, local, heard, now / 1000, hushed, singing, pitches);
     // While the carolers sing their verse for whoever asked, they don't go on beside it.
     const carol = levels.get('caroling');
     if (carol && now < verseUntil) levels.set('caroling', { ...carol, gain: 0.15 * carol.gain });
@@ -480,6 +487,12 @@ export function startSoundscape(
     // Their first strokes would come late otherwise.
     if (bells?.near) player.prepare('bell');
     trains.step(s, now, TICK_MS).forEach(cry);
+    dogs.step(s, now, TICK_MS).forEach(cry);
+    const { bars, ended } = alarms.step(s, now / 1000, TICK_MS / 1000, answered);
+    // Whoever turns one off ends it in the middle of a bar.
+    for (const id of ended) player.answerOf(id);
+    for (const { name, level, delay, rate, who, whose } of bars)
+      player.play(name, level, delay, rate, who, undefined, player.answerOf(whose, true));
     for (const { name, perMinute, pan, gain, near } of calls(s, local, heard)) {
       if (now - lastCall < CALL_GAP_MS) break;
       if (Math.random() >= (perMinute * TICK_MS) / 60_000) continue;

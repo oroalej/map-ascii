@@ -91,6 +91,8 @@ const ECHOES: Partial<Record<SoundName, number>> = {
   bang: 0.8,
   bump: 0.5,
   bark: 0.4,
+  howl: 0.4,
+  carAlarm: 0.5,
   bell: 0.35,
 };
 /** Over open fields they come from farther off, and softer. */
