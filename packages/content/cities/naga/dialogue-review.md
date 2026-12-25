@@ -562,3 +562,7 @@ Two moods are new for the dirt roads: `dusty` for whoever is behind a vehicle in
 
 - New to the pack are `alpog` (dust) and `laboy` (mud), both in [Mintz's dictionary](https://manifold.uhpress.hawaii.edu/read/bikol-dictionary) as ALPÓG and LABÓY and on Wiktionary as Bikol Central. The Tagalog words are *alikabok* and *putik*.
 - `Kaalpog` and `Kalaboy` ("so dusty", "so muddy") are formed as `Kakusog` and `Kahalaba` are, which the pack has. Neither was found written anywhere, so they are the least certain, with "Pirong nguna, may alpog!".
+
+## The attendant at a gas station
+
+One mood is new: `refuel`, for whoever comes out from under the roof of a gas station when a visitor taps it. It has four lines: "Full tank tabi?", "Pira tabi an ikakarga?" (how much shall I put in?), "Diesel o gasolina?" and "Salamat tabi, ingat!". All are original and fictional, and **no native speaker has checked them**. *Ikakarga* is from *karga* (load, fill), shared with Tagalog; the rest are words the pack has already.

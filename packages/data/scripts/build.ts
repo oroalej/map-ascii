@@ -12,6 +12,7 @@ import { step as emergency } from './08-emergency';
 import { step as relief } from './09-relief';
 import { step as runoff } from './10-runoff';
 import { step as silt } from './11-silt';
+import { step as quarters } from './12-quarters';
 import { cityContext } from './step';
 
 const steps = [
@@ -26,6 +27,7 @@ const steps = [
   relief,
   runoff,
   silt,
+  quarters,
 ];
 
 const usage = `Usage: pnpm data:build [-- --city <slug>] [--offline | --refresh] [--from <step>]

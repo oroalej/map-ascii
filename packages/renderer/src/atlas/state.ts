@@ -319,6 +319,7 @@ const openTiles = (atlas: AtlasState) => {
   const banked = options.climate?.trees?.banks;
   if (banked) source.setBamboo(banked.share);
   if (options.unpaved) source.setUnpaved(options.unpaved);
+  if (options.quartersUrl) source.setQuarters(new URL(options.quartersUrl, atlas.canvas.ownerDocument.baseURI).href); // prettier-ignore
   return cache;
 };
 

@@ -53,6 +53,7 @@ export default async function CityPage({ params }: Props) {
         })}
         utilitiesDerived={city.streets?.utilities?.derive === true}
         unpaved={city.streets?.unpaved && runtimeUnpaved(city.streets.unpaved)}
+        quarters={!!city.quarters}
         humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}
         hasTours={content.tours.length > 0}
