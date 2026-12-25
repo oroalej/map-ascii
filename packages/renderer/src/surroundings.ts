@@ -34,6 +34,9 @@ import type { Fowl } from './touch/brood';
 import type { GroundReply } from './touch/touches';
 import type { Chorus, Swarm } from './wildlife/scene';
 
+/** The edge of a rain on its way: how hard it rains behind it, 0-1, in how many seconds it is here, and which side it comes from, -1 (left) to 1. */
+export type RainEdge = { hard: number; comes: number; side: number };
+
 /** What is in and around the view now, for sound (`Atlas.getSurroundings`). */
 export type Surroundings = {
   zoom: number;
@@ -51,6 +54,8 @@ export type Surroundings = {
   /** How hard it rains, 0-1, and the wind's strength, both 0 with reduced motion. */
   rain: number;
   wind: number;
+  /** The edge of a hard rain that is still on its way over the roofs to the middle of the view (life/rain-front.ts). */
+  rainEdge?: RainEdge | undefined;
   /** What kind of rain it is, until its last drop is down. */
   rainKind?: RainKind | undefined;
   /** How wet the streets are, 0-1: they dry slowly after the rain (life/rain.ts). */

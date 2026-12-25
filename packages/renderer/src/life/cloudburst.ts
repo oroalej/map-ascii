@@ -6,6 +6,7 @@
 import type { DrawingFrame } from '../drawings/frame';
 import { EXTENT, lngLatToTile } from '../raster/tile-space';
 import type { TileId } from '../tiles';
+import { frontGlsl, frontUniforms } from './rain-front';
 
 /** 0-1 each: how hard it rains there now, and how wet the ground is. */
 type Falls = { rain: number; wet: number };
@@ -69,18 +70,19 @@ export function fallsAt(
 }
 
 const DRY = { u_showerCount: 0, u_showers: Array<number>(16).fill(0), u_soaked: [0, 0, 0, 0] };
+const LITTLE = { u_rain: 1e-6, u_wet: 1e-6 };
 /**
- * What `showerGlsl` asks for. Where it rains nowhere else, `u_rain` and `u_wet` come with it as next
- * to nothing: the shaders look for a cloud only where they are more than 0.
+ * What `showerGlsl` asks for. Where it rains nowhere else, or not yet everywhere (rain-front.ts),
+ * `u_rain` and `u_wet` come with it as next to nothing: the shaders look for a cloud or an edge only
+ * where they are more than 0.
  */
-export function showerUniforms({
-  weather: { bursts, rain, wet = 0 },
-  placement,
-  view,
-  grid,
-  metersPerPx,
-}: Pick<DrawingFrame, 'weather' | 'placement' | 'view' | 'grid' | 'metersPerPx'>) {
-  if (!bursts?.length) return DRY;
+export function showerUniforms(
+  frame: Pick<DrawingFrame, 'weather' | 'placement' | 'view' | 'grid' | 'metersPerPx'>,
+) {
+  const { weather, placement, view, grid, metersPerPx } = frame;
+  const { bursts, front, rain, wet = 0 } = weather;
+  const edge = frontUniforms(frame);
+  if (!bursts?.length) return { ...DRY, ...edge, ...(front && LITTLE) };
   const [u_showers, u_soaked] = [[...DRY.u_showers], [...DRY.u_soaked]];
   bursts.forEach((burst, i) => {
     const [col, row] = placement.toCell(...burst.at);
@@ -89,15 +91,16 @@ export function showerUniforms({
     u_soaked[i] = burst.wet;
   });
   return {
-    u_rain: Math.max(rain, 1e-6),
-    u_wet: Math.max(wet, 1e-6),
+    u_rain: front ? LITTLE.u_rain : Math.max(rain, LITTLE.u_rain),
+    u_wet: front ? LITTLE.u_wet : Math.max(wet, LITTLE.u_wet),
     u_showerCount: bursts.length,
     u_showers,
     u_soaked,
+    ...edge,
   };
 }
 
-export const showerGlsl = /* glsl */ `
+export const showerGlsl = /* glsl */ `${frontGlsl}
 uniform int u_showerCount;     // the little clouds' rounds: where and how far, canvas px, and how hard it rains
 uniform vec4 u_showers[${MOST_BURSTS}];
 uniform float u_soaked[${MOST_BURSTS}];    // how wet each has made the ground
@@ -106,12 +109,12 @@ float roundAt(vec2 at, int i) {
   return clamp((1.0 - dot(away, away)) * ${RIM.toFixed(1)}, 0.0, 1.0);
 }
 float showerAt(vec2 at) {
-  float rain = 0.0;
+  float rain = frontRain(at);
   for (int i = 0; i < u_showerCount; i++) rain = max(rain, u_showers[i].w * roundAt(at, i));
   return rain;
 }
 float soakedAt(vec2 at) {
-  float wet = 0.0;
+  float wet = frontWet(at);
   for (int i = 0; i < u_showerCount; i++) wet = max(wet, u_soaked[i] * roundAt(at, i));
   return wet;
 }

@@ -48,10 +48,11 @@ export const LIGHTNING = {
   day: 0.25,
   /**
    * It turns a character to this color, which one that is dark itself keeps `ink` of: a roof still
-   * differs from a road. Any less blue, and a warm roof only turns gray.
+   * differs from a road. Any less blue, and a warm roof only turns gray. What is wet is brighter yet
+   * (drawings/sheen.ts).
    */
   color: [0.74, 0.88, 1],
-  ink: 0.7,
+  ink: 0.48,
   /** Zoomed out, the map is not under the storm: none of it at `none`, all of it from `full` on. */
   zoom: { none: 12, full: 14 },
 } as const;
@@ -75,6 +76,8 @@ export type Strike = {
   /** Seconds from its light to its thunder. */
   thunder: number;
   twice: boolean;
+  /** Where in view it came down, if it is seen to (storm/bolt.ts). */
+  at?: readonly [lng: number, lat: number];
 };
 
 /** The last strike before `ms` (epoch), unless it is long gone. Called every frame. */
@@ -99,6 +102,13 @@ export function strikeAt(ms: number, seed: number): Strike | undefined {
   return undefined;
 }
 
+/** What there is to hear of one that came down so many m away. */
+export function heardFrom(meters: number): Pick<Strike, 'far' | 'thunder'> {
+  const { nearest, farthest, sound } = LIGHTNING;
+  const away = Math.min(farthest, Math.max(nearest, meters));
+  return { far: (away - nearest) / (farthest - nearest), thunder: away / sound };
+}
+
 /** The strike (`id`) whose thunder has just come, if one's has. */
 export const rollingIn = (strike: Strike | undefined): number | undefined =>
   strike && strike.since >= strike.thunder && strike.since < strike.thunder + LIGHTNING.told
@@ -108,15 +118,19 @@ export const rollingIn = (strike: Strike | undefined): number | undefined =>
 /** Whether it struck right here. */
 export const isHere = (strike: Strike | undefined) => !!strike && strike.thunder < LIGHTNING.here;
 
+/** How bright a light is so long after it went on, 0-1, that dies away by e every `fall`. */
+export const pulseAt = (at: number, fall: number) =>
+  at < LIGHTNING.rise
+    ? Math.max(0, at / LIGHTNING.rise)
+    : Math.min(1, Math.exp((LIGHTNING.rise + LIGHTNING.hold - at) / fall));
+
 /** How bright the characters are in a strike's light now, 0–1. */
 export function glowOf({ since, far, twice }: Strike, daylight: number, zoom: number): number {
-  const { rise, hold, decay, flicker, over, dimmest, day, zoom: seen } = LIGHTNING;
+  const { decay, flicker, over, dimmest, day, zoom: seen } = LIGHTNING;
   if (since >= over) return 0;
-  const pulse = (at: number, fall: number) =>
-    at < rise ? Math.max(0, at / rise) : Math.min(1, Math.exp((rise + hold - at) / fall));
   const light = Math.max(
-    pulse(since, decay),
-    twice ? flicker.light * pulse(since - flicker.at, flicker.decay) : 0,
+    pulseAt(since, decay),
+    twice ? flicker.light * pulseAt(since - flicker.at, flicker.decay) : 0,
   );
   const strength = 1 - (1 - dimmest) * far;
   return light * strength * (1 - day * daylight) * ramp(zoom, seen.none, seen.full);
