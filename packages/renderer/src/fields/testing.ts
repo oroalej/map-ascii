@@ -25,6 +25,7 @@ export const CROPS = {
     harvest: {
       dryingHours: [8, 16],
       burningHours: [15, 18],
+      nightBurning: [19, 23],
       tractors: true,
       ducks: true,
       source: 'test',
@@ -160,6 +161,8 @@ export function fieldOn(farm: Farm, more: Partial<FieldScene> = {}): FieldScene 
       wind,
     ),
     harvest: CROPS.rice.harvest,
+    lines: [],
+    night: false,
     storm: false,
     out: () => true,
     trip: () => undefined,

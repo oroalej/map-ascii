@@ -53,6 +53,7 @@ import { CellState } from '../picking';
 import { GROUND_TEXTURE } from '../glyphs/roofs';
 import { RAIN_DIM } from '../life/drops';
 import { MIST, SKY, skyNoiseGlsl } from '../life/sky';
+import { shopPoolGlsl } from './drawings/lamplight';
 import { cellHashGlsl } from './hash';
 import { waterEffectGlsl } from '../life/water';
 import { cursorWindGlsl } from '../life/cursor-wind';
@@ -409,9 +410,8 @@ vec3 fillOf(int cls, vec3 color) {
 const vec3 LAMP = vec3(1.0, 0.78, 0.45);
 
 const vec3 LAMP_WHITE = vec3(1.0, 0.9, 0.7);
-// A shop's warm interior light, spilling out of its door.
-const vec3 SHOP_LIGHT = vec3(1.0, 0.74, 0.42);
-
+// The light of a shop, spilling out of its door.
+${shopPoolGlsl}
 ${lampGlsl}
 
 float poolGlow() {
@@ -909,7 +909,7 @@ void main() {
   bool arcs = lampG == ${lightByte(LampState.beam, ARC_LIGHT.seed)};
   bool fire = lampG == ${lightByte(LampState.beam, FIRE_LIGHT.seed)};
   bool everywhere = flood || shop || arcs || fire || (lampG & 7) == ${LampState.candle} || lampG == ${lightByte(LampState.beam, BEACON_LIGHT.seed)};
-  poolColor = flood ? LAMP_WHITE : shop ? SHOP_LIGHT : arcs ? vec3(${ARC_LIGHT.color.join(', ')}) : fire ? vec3(${FIRE_LIGHT.color.join(', ')})
+  poolColor = flood ? LAMP_WHITE : shop ? shopPool(lampG) : arcs ? vec3(${ARC_LIGHT.color.join(', ')}) : fire ? vec3(${FIRE_LIGHT.color.join(', ')})
     : lampG == ${lightByte(LampState.beam, FLASH_BEAM.seed)} ? vec3(${FLASH_COLOR.road.map(float).join(', ')})
     : lampG == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')})
     : lampG == ${lightByte(LampState.beam, BEACON_LIGHT.seed)} ? vec3(${BEACON_LIGHT.color.join(', ')}) : LAMP;

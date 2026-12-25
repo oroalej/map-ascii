@@ -23,7 +23,7 @@ import {
   underUmbrella,
 } from '../config';
 import { dismissalLife } from '../dismissal';
-import { emergencyBeacon, emergencyParked, sirenBeacon } from '../emergency';
+import { emergencyParked, sirenBeacon } from '../emergency';
 import { EMOJI } from '../emoji';
 import { eventActor, identifyEventActor } from '../event-actors';
 import { assignEventCues, eventCheers } from '../event-cues';
@@ -368,21 +368,13 @@ export function visible(
         }
         const bump = life.humps?.under(m);
         if (bump) agent.bump = bump;
-        if (m.emergency) {
+        if (m.emergency || m.siren) {
           if (emergencyParked(m)) agent.parked = true;
-          const beacon = emergencyBeacon(
-            m.emergency,
-            m.routing?.seed ?? 0,
-            inspection?.clock(m, world.clock) ?? world.clock,
-          );
-          if (beacon) agent.beacon = beacon;
-        } else if (m.siren) {
-          if (emergencyParked(m)) agent.parked = true;
-          agent.beacon = sirenBeacon(
-            m.vehicle,
-            m.routing?.seed ?? 0,
-            inspection?.clock(m, world.clock) ?? world.clock,
-          )!;
+          if (!m.emergency || m.emergency.lights)
+            agent.beacon = sirenBeacon(
+              m.routing?.seed ?? 0,
+              inspection?.clock(m, world.clock) ?? world.clock,
+            );
         }
         if (m.service && world.service.get(m.service.id)?.loading) agent.loading = true;
         if (collectPuffs && effects?.sourceId !== undefined)

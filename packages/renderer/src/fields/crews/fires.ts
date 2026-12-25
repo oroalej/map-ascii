@@ -8,12 +8,12 @@
  * comes by finds a plume that has been there for a while.
  */
 import type { LngLat } from '../../wildlife/scene';
-import type { LiveTouch, Pen } from '../../touch/touches';
-import { drawSeedOf, puffLook, sample } from '../../life/exhaust';
+import type { LiveTouch } from '../../touch/touches';
+import { drawSeedOf, sample } from '../../life/exhaust';
 import type { VisibleAgent } from '../../life/simulate';
 import { Paint } from '../../life/vehicles';
 import type { WindNow } from '../../life/wind';
-import { between, easeOut } from '../../touch/ink';
+import { between } from '../../touch/ink';
 import { coverOf, Look, type Farm } from '../farms';
 import { coals, embers, heap as straw, pokes, stick } from '../figures/fires';
 import { crossed, uncrossed, type Spot } from '../land';
@@ -27,6 +27,7 @@ import {
   type FieldScene,
   type Harvest,
 } from '../scene';
+import { blend, drawSparks, puffsOf, send, smoke, SMOKE, SPARKS, viewed, type Burst, type Fume } from './smoke'; // prettier-ignore
 
 const HEAPS = {
   /** How many of the farms that burn show at once. */
@@ -56,38 +57,6 @@ const EMBERS = { colors: [0x4a2a24, 0xa82a10, 0xff5a14, 0xffa62e], rate: 4 } as 
 /** Straw, ash, and the straw that is just turning into it. */
 const STRAW = [0xdcbd72, 0x67605e, 0x9a5a34] as const;
 
-/**
- * Smoke. A fire has about `puffs` in the air, and all of them no more than `most`. The air between
- * the gusts takes them along at `steady` m/s in a wind of strength 1, much slower in a calm
- * (`bends`), and a gust of strength 1 by `gust` more; they take `ease` s to go with it. One is gone
- * after `life` s or `reach` m, whichever share of the two adds up first. `spreads`: how fast they
- * drift apart, m/s; `sways`: how fast the whole plume swings to its sides, m/s, and how often, 1/s.
- */
-const SMOKE = {
-  puffs: 40,
-  most: 50,
-  steady: 2.6,
-  bends: 1.4,
-  gust: 4.4,
-  ease: 0.8,
-  life: 24,
-  reach: 60,
-  spreads: 0.3,
-  sways: 0.45,
-  sway: 0.5,
-  /** The least and the most a gust does to one of them: so it tears. */
-  tears: [0.45, 1.5],
-  /** How far from the middle of the heap they come up, m. */
-  from: 0.75,
-  /** Steam off a drowned fire: how much of it next to the smoke, and how many times sooner gone. */
-  steam: 0.2,
-  thins: 1.7,
-  /** How far it is run ahead at first sight, s, and in steps of how many. */
-  ahead: 26,
-  step: 0.4,
-  /** From how much ground to a character, m, every second or third of them is enough. */
-  fewer: [1.5, 3],
-} as const;
 /** A frame is taken in steps of so many s, and never more than so many s of it. */
 const FRAME = { step: 0.1, most: 1 } as const;
 
@@ -97,7 +66,7 @@ const FRAME = { step: 0.1, most: 1 } as const;
  * way the wind comes from, and so far from the middle, m: to poke, to rest, and further off when
  * there is hardly a wind to take the smoke away.
  */
-const TENDS = {
+export const TENDS = {
   turn: 54,
   first: 15,
   second: 29,
@@ -133,23 +102,7 @@ const TENDS = {
   wary: 7,
 } as const;
 /** Shirts, faded by the sun. */
-const SHIRTS = [Paint.blue, Paint.white, Paint.maroon, Paint.teal, Paint.cream] as const;
-
-/**
- * Sparks, and how far they fly, m, or characters if that is further: a few with a poke, and a burst
- * with a click, with so many puffs that leave at so many m/s.
- */
-const SPARKS = {
-  poke: { many: 3, far: 1.5, seconds: 0.7 },
-  click: { many: 16, far: 3.4, seconds: 1.1 },
-  characters: 4,
-  puffs: 6,
-  blown: 1.5,
-  colors: [0xfff0b4, 0xffb03c, 0xf06a1e, 0x9c3414],
-  marks: ['*', '+', "'", '.'],
-  /** How near a click has to be to the heap, m and characters. */
-  near: [2.4, 3],
-} as const;
+export const SHIRTS = [Paint.blue, Paint.white, Paint.maroon, Paint.teal, Paint.cream] as const;
 
 const LABELS = {
   burns: 'Burning rice straw (simulated)',
@@ -157,33 +110,8 @@ const LABELS = {
   farmer: 'Farmer tending a straw fire (simulated)',
 } as const;
 
-type Puff = {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  /** The way it drifts by itself, m/s, and how much of a gust it feels. */
-  own: Spot;
-  feels: number;
-  age: number;
-  steam: boolean;
-  ordinal: number;
-};
-type Burst = { born: number; seed: number; many: number; far: number; seconds: number };
 /** Meters east and south of the sky's anchor (land.ts `Ground`), here and in what follows. */
-type Heap = {
-  x: number;
-  y: number;
-  seed: number;
-  /** How much it smokes, and how hot it is, 0-1. */
-  smokes: number;
-  heat: number;
-  /** Oldest first; when the next one leaves, s; and how many have. */
-  puffs: Puff[];
-  due: number;
-  sent: number;
-  bursts: Burst[];
-};
+type Heap = Fume & { bursts: Burst[] };
 type Tender = {
   x: number;
   y: number;
@@ -206,27 +134,12 @@ type Site = { farm: Farm; heaps: Heap[]; tender: Tender; clock: number | undefin
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 const upwind = ({ dir }: WindNow) => Math.atan2(-dir[1], -dir[0]);
-/** The color `at` 0-1 of the way through some. */
-function blend(colors: readonly number[], at: number): number {
-  const place = Math.min(1, Math.max(0, at)) * (colors.length - 1);
-  const i = Math.min(colors.length - 2, Math.floor(place));
-  const [from, to] = [colors[i]!, colors[i + 1]!];
-  return [16, 8, 0].reduce(
-    (out, by) => out * 256 + Math.round(between([(from >> by) & 255, (to >> by) & 255], place - i)),
-    0,
-  );
-}
 /** Something that flickers, 0-1: another height `rate` times a second, and even in between. */
 function flicker(seed: number, time: number, rate: number): number {
   const at = time * rate;
   const k = Math.floor(at);
   return between([sample(seed, k, 31), sample(seed, k + 1, 31)], at - k);
 }
-
-/** How fast the air goes between the gusts, m/s. */
-const airOf = ({ strength }: WindNow) => SMOKE.steady * strength ** SMOKE.bends;
-/** How much older a puff that goes at some speed is after a second, 0-1. */
-const aging = (speed: number) => 1 / SMOKE.life + speed / SMOKE.reach;
 
 /** The plot with the straw: the next one that they burn, while there is one, as the others are black (farms.ts). */
 const strawOn = (farm: Farm) =>
@@ -292,7 +205,8 @@ export class Fires implements Crew {
       if (site.clock === undefined) {
         // They have been burning for a while.
         for (let left: number = SMOKE.ahead; left > 0; left -= SMOKE.step)
-          for (const heap of site.heaps) this.smoke(heap, scene, SMOKE.step, share);
+          for (const heap of site.heaps)
+            smoke(heap, scene, SMOKE.step, share, scene.minutes < hours[1] * 60);
         site.clock = scene.clock;
       }
       let left = Math.min(FRAME.most, Math.max(0, scene.clock - site.clock));
@@ -302,7 +216,7 @@ export class Fires implements Crew {
         left -= dt;
         for (const heap of site.heaps) {
           this.burn(heap, scene, dt, burning);
-          this.smoke(heap, scene, dt, share);
+          smoke(heap, scene, dt, share, scene.minutes < hours[1] * 60);
         }
         this.tend(site, scene, dt);
       }
@@ -356,62 +270,6 @@ export class Fires implements Crew {
     heap.heat = Math.min(1, Math.max(0, heap.heat));
   }
 
-  private send(heap: Heap, wind: WindNow, more?: { steam?: boolean; blown?: number }) {
-    const ordinal = heap.sent++;
-    const own = (tag: number) => sample(heap.seed, ordinal, 51 + tag);
-    const [way, off] = [2 * Math.PI * own(0), Math.sqrt(own(1))];
-    const [cos, sin] = [Math.cos(way), Math.sin(way)];
-    // The whole plume swings from side to side, and less so in a calm.
-    const swing =
-      SMOKE.sways * wind.strength * Math.sin(ordinal * SMOKE.sway + 7 * sample(heap.seed, 0, 58));
-    const blown = more?.blown ?? 0;
-    heap.puffs.push({
-      x: heap.x + cos * off * SMOKE.from,
-      y: heap.y + sin * off * SMOKE.from,
-      vx: cos * blown * (0.6 + 0.4 * own(4)),
-      vy: sin * blown * (0.6 + 0.4 * own(4)),
-      own: [
-        cos * off * SMOKE.spreads - wind.dir[1] * swing,
-        sin * off * SMOKE.spreads + wind.dir[0] * swing,
-      ],
-      feels: between(SMOKE.tears, own(2)),
-      age: 0,
-      steam: more?.steam ?? own(3) > heap.heat,
-      ordinal,
-    });
-  }
-
-  /** Lets the next puffs go, and all of them drift on the wind for `dt` s. */
-  private smoke(heap: Heap, scene: FieldScene, dt: number, share: number) {
-    const { wind, ground, gust, minutes, harvest } = scene;
-    const { heat, smokes } = heap;
-    const [, to] = harvest!.burningHours!;
-    // What is out for the night has nothing left to steam.
-    const strength = heat + (1 - heat) * (minutes < to * 60 ? SMOKE.steam : 0);
-    heap.due -= dt;
-    const life = 1 / aging(airOf(wind) + 0.3);
-    const each = life / (SMOKE.puffs * smokes * share * Math.max(strength, 0.01));
-    if (heap.due > each) heap.due = each;
-    while (heap.due <= 0) {
-      if (strength > 0.02) this.send(heap, wind);
-      heap.due += each * (0.7 + 0.6 * sample(heap.seed, heap.sent, 57));
-    }
-    const air = airOf(wind);
-    const soon = 1 - Math.exp(-dt / SMOKE.ease);
-    let old = 0;
-    for (const puff of heap.puffs) {
-      const pushed = gust(...ground.lngLat([puff.x, puff.y]));
-      const speed = air + SMOKE.gust * pushed * puff.feels;
-      puff.vx += (wind.dir[0] * speed + puff.own[0] - puff.vx) * soon;
-      puff.vy += (wind.dir[1] * speed + puff.own[1] - puff.vy) * soon;
-      puff.x += puff.vx * dt;
-      puff.y += puff.vy * dt;
-      puff.age += dt * aging(speed) * (puff.steam ? SMOKE.thins : 1);
-      if (puff.age >= 1) old++;
-    }
-    if (old) heap.puffs = heap.puffs.filter(({ age }) => age < 1);
-  }
-
   /** The farmer goes to where they have something to do, round the upwind side of the heap. */
   private tend({ farm, heaps, tender }: Site, scene: FieldScene, dt: number) {
     const { wind, time, clock, rain } = scene;
@@ -455,7 +313,7 @@ export class Fires implements Crew {
     tender.beat = beat;
     if (!news || !tender.pokes || !thrusts(beat)) return;
     // A poke lets the smoke out, and now and then some sparks.
-    this.send(heap, wind);
+    send(heap, wind);
     if (sample(farm.seed, beat, 46) < TENDS.sparks * heap.heat)
       heap.bursts.push({ born: clock, seed: beat, ...SPARKS.poke });
   }
@@ -470,37 +328,27 @@ export class Fires implements Crew {
       if (Math.hypot(heap.x - x, heap.y - y) > near) continue;
       const cold = heap.heat < FIRE.glows;
       if (!cold) heap.bursts.push({ born: clock, seed: heap.sent, ...SPARKS.click });
-      for (let i = 0; i < SPARKS.puffs; i++)
-        this.send(heap, wind, { steam: cold, blown: SPARKS.blown });
+      for (let i = 0; i < SPARKS.puffs; i++) send(heap, wind, { steam: cold, blown: SPARKS.blown });
       tender.wary = clock + TENDS.wary;
     }
   }
 
   private shown(sites: readonly Site[], scene: FieldScene, burning: boolean): Harvest {
     const { ground, wide, time, clock, crowd } = scene;
-    const [west, south, east, north] = scene.bounds;
-    const [[left, top], [right, bottom]] = [
-      ground.meters([west, north]),
-      ground.meters([east, south]),
-    ];
-    const inView = ({ x, y }: { x: number; y: number }) =>
-      x > left - HEAPS.outside &&
-      x < right + HEAPS.outside &&
-      y > top - HEAPS.outside &&
-      y < bottom + HEAPS.outside;
+    const inView = viewed(scene, HEAPS.outside);
     const facing = ({ x, y }: { x: number; y: number }, way: number) => {
       const [lng, lat] = ground.lngLat([x, y]);
       return { lng, lat, ahead: ground.lngLat([x + Math.cos(way), y + Math.sin(way)]) };
     };
     const added: VisibleAgent[] = [];
     const touches: LiveTouch[] = [];
-    const smoke: Puff[] = [];
     let fastest = 0;
     for (const { farm, heaps, tender } of sites) {
       for (const heap of heaps) {
-        smoke.push(...heap.puffs);
         heap.bursts = heap.bursts.filter(({ born, seconds }) => clock - born < seconds);
-        if (!inView(heap)) continue;
+        // A line of fire that has come over it by night leaves nothing of it (lines.ts).
+        const gone = scene.night && scene.covers(ground.lngLat([heap.x, heap.y])) === Look.burnt;
+        if (gone || !inView(heap)) continue;
         const { seed, heat } = heap;
         const glows = heat > FIRE.glows;
         const glow = (part: number) =>
@@ -541,7 +389,12 @@ export class Fires implements Crew {
       }
       // Nobody lights a fire before its hours, and some of them see to it by themselves.
       const trip = scene.trip(farm);
-      if (!(burning || trip) || !scene.out(farm) || sample(farm.seed, 0, 47) >= crowd) continue;
+      if (
+        !(burning || (trip && !scene.night)) ||
+        !scene.out(farm) ||
+        sample(farm.seed, 0, 47) >= crowd
+      )
+        continue;
       const { x, y } = aside(tender, heaps, wide);
       const looks: Spot = [Math.cos(tender.way), Math.sin(tender.way)];
       const goes = onTrip(trip, crossed(farm, [x, y]), crossed(farm, looks));
@@ -576,23 +429,17 @@ export class Fires implements Crew {
       });
     }
 
-    const every = 1 + SMOKE.fewer.filter((from) => wide > from).length;
-    // The oldest first: a fresh one goes over it, and what is too much of it goes unseen.
-    const puffs: number[] = [];
-    for (const puff of smoke.sort((a, b) => b.age - a.age).slice(-SMOKE.most)) {
-      if (puff.ordinal % every || !inView(puff)) continue;
-      const [lng, lat] = ground.lngLat([puff.x, puff.y]);
-      puffs.push(-1, lng, lat, puff.age, puff.steam ? STEAM : THICK);
-      fastest = Math.max(fastest, Math.hypot(puff.vx, puff.vy));
-    }
-    return { added, touches, puffs, ...(fastest > BRISK && { fastest }) };
+    const smoke = puffsOf(
+      sites.flatMap(({ heaps }) => heaps),
+      scene,
+      inView,
+    );
+    fastest = Math.max(fastest, smoke.fastest);
+    return { added, touches, puffs: smoke.puffs, ...(fastest > BRISK && { fastest }) };
   }
 }
 /** Faster than anyone walks, m/s. */
-const BRISK = 2.4;
-const THICK = puffLook('straw', true),
-  STEAM = puffLook('petrol', false);
-
+export const BRISK = 2.4;
 /** Where the farmer is drawn, for characters so `wide`, m: clear of the heap they are at. */
 function aside({ x, y }: Tender, heaps: readonly Heap[], wide: number): { x: number; y: number } {
   const more = Math.min(TENDS.aside, Math.max(0, TENDS.room * wide - TENDS.pokes));
@@ -608,29 +455,8 @@ function aside({ x, y }: Tender, heaps: readonly Heap[], wide: number): { x: num
 }
 
 /** Whether the stick goes in on this beat. */
-const thrusts = (beat: number) => {
+export const thrusts = (beat: number) => {
   const [pokes, round] = TENDS.pattern;
   const at = beat % round;
   return at < pokes && (at & 1) === 1;
 };
-
-/** They fly outward, every way there is, quick at first, and die down. */
-function drawSparks({ age, wide, tall, mark }: Pen, { seed, many, far, seconds }: Burst) {
-  const { colors, marks, characters } = SPARKS;
-  const reach = Math.max(far, characters * wide);
-  for (let i = 0; i < many; i++) {
-    const own = (tag: number) => sample(seed, i, 61 + tag);
-    const lives = seconds * between([0.55, 1], own(0));
-    if (age >= lives) continue;
-    const way = (2 * Math.PI * (i + 0.8 * own(1))) / many;
-    const off = reach * between([0.35, 1], own(2)) * easeOut(age / lives, 2.4);
-    const at = age / lives;
-    mark(
-      marks[Math.min(marks.length - 1, Math.floor(at * marks.length))]!,
-      (Math.cos(way) * off) / wide,
-      (Math.sin(way) * off) / tall,
-      blend(colors, at),
-      true,
-    );
-  }
-}

@@ -150,6 +150,7 @@ const drawnNow = (
           ? false
           : undefined,
       fire: fire.shining,
+      fieldFires: wild.fields?.fires,
       screens: atlas.screens.all?.lit,
       unpowered: atlas.mains.isDark,
       theme: picture.themeRes,

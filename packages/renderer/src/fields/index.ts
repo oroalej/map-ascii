@@ -19,6 +19,7 @@ import type { TileId } from '../tiles';
 import type { LiveTouch } from '../touch/touches';
 import type { LngLat, WildCue } from '../wildlife/scene';
 import type { Seen } from '../in-view';
+import { burnClock, burnsLate, fieldFire, heatAfter, heatFound, linesOn, type FieldFire } from './burning'; // prettier-ignore
 import { Commute } from './commute';
 import { Cover } from './cover';
 import { Till } from './crews/till';
@@ -27,6 +28,7 @@ import { Reapers } from './crews/reapers';
 import { Ducks } from './crews/ducks';
 import { Mayas } from './crews/mayas';
 import { Fires } from './crews/fires';
+import { Lines } from './crews/lines';
 import { Drying } from './crews/drying';
 import { Cattle } from './crews/cattle';
 import { Growers } from './crews/growers';
@@ -74,6 +76,7 @@ const everybody = (): Crew[] => [
   new Cattle(),
   new Ducks(),
   new Fires(),
+  new Lines(),
   new Drying(),
   new Mayas(),
   new DustWhirls(),
@@ -106,6 +109,10 @@ function boundsOf(tile: TileId): LngLatBounds {
   const [east, south] = tileToLngLat(tile, { x: EXTENT, y: EXTENT });
   return [west, south, east, north];
 }
+/** So many lines of fire light what is round them, the nearest to the middle of the view. */
+const FIRES = 8;
+/** After so long without a frame, s, nobody asks what the fires did meanwhile. */
+const AWAY = 5;
 /** People set off so long before their day begins, minutes, and are there when it does. */
 const AHEAD = 0.75;
 
@@ -148,6 +155,10 @@ export class Fields {
   touches: readonly LiveTouch[] = [];
   cues: readonly WildCue[] = [];
   puffs: readonly number[] = [];
+  /** The lines of fire in the straw, for the light they throw and what is heard of them. */
+  fires: readonly FieldFire[] = [];
+  /** How well they burn, 0-1, and when that was, s. */
+  private heat: { share: number; clock: number } | undefined;
   fastest = 0;
   /** What the crews have the legend list, while it is there. */
   private seen: readonly Seen[] = [];
@@ -199,7 +210,12 @@ export class Fields {
 
   /** The clock the farm's work goes by, or none where nothing may move. */
   private clockOf(farm: Farm, { time, minutes, midnight }: FieldView) {
+    if (farm.job === 'burn') return burnClock(farm, { time, minutes, midnight }, this.nights);
     return time === undefined ? undefined : workClock(farm.seed, time, minutes, midnight);
+  }
+
+  private get nights() {
+    return this.grows.rice?.harvest?.nightBurning;
   }
 
   private hedges(block: Block): Hedges {
@@ -217,12 +233,13 @@ export class Fields {
     const patches = this.blocks(bounds).map((block): Patch => {
       const slot = this.ground.lay.slotOf(block);
       const farms = ([0, 1] as const).map((half) => this.farms.at(block, half)) as [Farm, Farm];
+      const burns = farms.some((farm) => farm.job === 'burn' && this.clockOf(farm, view) !== undefined); // prettier-ignore
       const known = this.still.get(farms[0]);
-      if (known) return { slot, texels: known };
+      if (known && !burns) return { slot, texels: known };
       const looks = (farm: Farm, plot: Farm['plots'][number]) =>
         plotLook(farm, plot, farm.job ? farm.order.indexOf(plot) : -1, this.clockOf(farm, view));
       const texels = packBlock(farms, looks, this.hedges(block));
-      if (!farms.some(({ job }) => isToil(job))) this.still.set(farms[0], texels);
+      if (!burns && !farms.some(({ job }) => isToil(job))) this.still.set(farms[0], texels);
       return { slot, texels };
     });
     this.laid = { bounds, until, patches };
@@ -232,7 +249,7 @@ export class Fields {
   /** The ground, among the other drawings (drawings.ts). */
   draw = (gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) => {
     const { view, ground } = this;
-    if (view) drawPaddies(gl, programs, targets, frame, (wide) => this.patches(view, wide), view, ground, this.reach(view.bounds), { nature: view.nature, hedge: this.grows.hedges?.tree }); // prettier-ignore
+    if (view) drawPaddies(gl, programs, targets, frame, (wide) => this.patches(view, wide), view, ground, this.reach(view.bounds), { nature: view.nature, hedge: this.grows.hedges?.tree, heat: this.heat?.share ?? 0 }); // prettier-ignore
   };
 
   /** The farms in view with anything to do, the nearest to its middle first. */
@@ -262,6 +279,8 @@ export class Fields {
       | 'whirls'
       | 'pointer'
       | 'harvest'
+      | 'lines'
+      | 'night'
       | 'out'
       | 'trip'
       | 'worked'
@@ -273,14 +292,26 @@ export class Fields {
     const puffs: number[] = [];
     const seen: Seen[] = [];
     let { agents } = scene;
+    let fires: readonly FieldFire[] = [];
     this.fastest = 0;
     if (view && this.crews.length) {
       const farms = scene.wide > NOBODY ? [] : this.inView(view.bounds);
       const { storm, minutes, rain } = scene;
       const harvest = this.grows.rice?.harvest;
       const [lit, out] = (harvest?.burningHours ?? []).map((hour) => hour * 60);
-      const busy = ({ seed, job }: Farm, at: number) =>
-        atWork(seed, at) && !(job === 'burn' && (at < lit! || at >= out!));
+      const [dusk, late] = (this.nights ?? [Infinity, Infinity]).map((hour) => hour * 60) as [number, number]; // prettier-ignore
+      const busy = (farm: Farm, at: number) =>
+        farm.job !== 'burn'
+          ? atWork(farm.seed, at)
+          : (atWork(farm.seed, at) && at >= lit! && at < out!) ||
+            (at >= dusk && at < late && burnsLate(farm));
+      const { clock } = scene;
+      const passed = this.heat ? clock - this.heat.clock : NaN;
+      // Whoever was away for a while finds it burning, or out.
+      const share = passed >= 0 && passed < AWAY ? heatAfter(this.heat!.share, rain, passed) : heatFound(rain); // prettier-ignore
+      this.heat = { share, clock };
+      const lines = linesOn(farms, view, this.nights, share);
+      fires = lines.slice(0, FIRES).map((line) => fieldFire(line, ground));
       const works = (farm: Farm) => !storm && (busy(farm, minutes) || busy(farm, minutes + AHEAD));
       const { commute } = this;
       commute.step(farms, works, {
@@ -297,6 +328,8 @@ export class Fields {
         covers: (at) => this.lookThere(at),
         whirls: !!this.grows.whirls,
         harvest,
+        lines,
+        night: minutes >= dusk - AHEAD,
         out: works,
         trip: () => undefined,
         worked: (farm) => this.clockOf(farm, view) ?? 0,
@@ -319,7 +352,7 @@ export class Fields {
         if (more.seen) seen.push(...more.seen);
       }
     }
-    Object.assign(this, { touches, cues, puffs, seen, wide: scene.wide });
+    Object.assign(this, { touches, cues, puffs, seen, fires, wide: scene.wide });
     this.folk = agents.slice(scene.agents.length).filter(({ kind }) => kind !== 'bird');
     return agents;
   }
@@ -440,7 +473,8 @@ export class Fields {
   clear() {
     // Nor is there anything to click.
     this.wide = Infinity;
-    this.touches = this.cues = this.puffs = this.folk = this.seen = [];
+    this.touches = this.cues = this.puffs = this.folk = this.seen = this.fires = [];
+    this.heat = undefined;
     this.fastest = 0;
     this.commute.clear();
     for (const crew of this.crews) crew.clear();

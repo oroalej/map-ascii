@@ -77,14 +77,14 @@ uniform vec2 u_lit[${MAX_CLASSES}];    // of a class's windows, how many are lit
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 uniform vec2 u_slots;
-const vec3 WARM = vec3(1.0, 0.7, 0.3), SCREEN = vec3(0.35, 0.6, 1.0);
+const vec3 WARM = vec3(1.0, 0.7, 0.3), SCREEN = vec3(0.35, 0.6, 1.0), COOL = vec3(0.82, 0.93, 1.0);
 ${shoreGlsl}
 // The light of a window that is drawn there, on the wall that a house shows to the south and the east.
 vec3 paneAt(ivec2 at) {
   vec4 pick = texelFetch(u_ground, at, 0);
   float most = max(pick.r, max(pick.g, pick.b));
   if (int(pick.a * 255.0 + 0.5) - 128 != '"' || most < 0.5) return vec3(0.0);
-  return pick.b > 1.2 * pick.r ? SCREEN * most : pick.r > 1.7 * pick.b && pick.r > 1.1 * pick.g ? WARM * most : vec3(0.0);
+  return pick.b > 1.3 * pick.r ? SCREEN * most : pick.g > pick.r && pick.b > pick.g ? COOL * most : pick.r > 1.7 * pick.b && pick.r > 1.1 * pick.g ? WARM * most : vec3(0.0);
 }
 // The same of the walls it doesn't show, to the north and the west: the rooms behind them are lit by
 // the same bedtimes (shaders/drawings/roofs.ts lampAt).
