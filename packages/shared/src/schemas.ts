@@ -1733,6 +1733,7 @@ export const Climate = z
           .optional(),
         old: OldTreesSchema.optional(),
         shower: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
+        floor: z.strictObject({ leaves: monthly(), source: z.string().min(1) }).optional(),
         source: z.string().min(1),
       })
       .refine((trees) => treeKinds(trees).length <= MOST_TREE_SPECIES, {

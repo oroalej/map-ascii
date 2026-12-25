@@ -434,6 +434,14 @@ export type TreesConfig = {
   banks?: BankTrees;
   old?: OldTrees;
   shower?: LeafShowers;
+  floor?: WoodsFloor;
+  source: string;
+};
+
+/** What lies on the floor of its woods: dry leaves, and green plants where there are none. */
+export type WoodsFloor = {
+  /** The share of it under dry leaves in each month, 0–1. */
+  leaves: Monthly;
   source: string;
 };
 

@@ -5,6 +5,7 @@
  * yet, by dice of their own (`turned`), never all of them by 0.4.
  */
 import { monthlyAt, treeKinds, type ClimateConfig } from '@atlas/shared';
+import { once } from '../shaders/once';
 
 /** One of the city's kinds of tree (`treeKinds`, in their order): shares of all of them. */
 export type KindNow = {
@@ -29,6 +30,8 @@ export type YearNow = {
   own?: number;
   /** How far into the season it is in which hard winds take the old leaves off in clouds, 0–1; left out where there is none. */
   sheds?: number;
+  /** The share of the floor of its woods that lies under dry leaves, 0–1; what is left is green. */
+  fallen?: number;
   kinds: readonly KindNow[];
 };
 
@@ -54,6 +57,7 @@ export function yearAt(
     dry: at(climate?.grass?.dry, 0),
     river: at(climate?.rivers?.level, 0),
     ...(climate?.trees?.shower && { sheds: at(climate.trees.shower.months, 0) }),
+    ...(climate?.trees?.floor && { fallen: at(climate.trees.floor.leaves, 0) }),
     kinds: treeKinds(climate?.trees).map(({ flowers, leaves, turning }) => ({
       flowers: at(flowers?.months, 0),
       leaves: at(leaves, 1),
@@ -65,12 +69,13 @@ export function yearAt(
 }
 
 const SHARES = ['flowers', 'leaves', 'turning', 'lately', 'before'] as const;
-const values = ({ dry, river, rush = 0, own = river, sheds = 0, kinds }: YearNow) => [
+const values = ({ dry, river, rush = 0, own = river, sheds = 0, fallen = 0, kinds }: YearNow) => [
   dry,
   river,
   rush,
   own,
   sheds,
+  fallen,
   ...kinds.flatMap((kind) => SHARES.map((share) => kind[share])),
 ];
 /**
@@ -94,6 +99,7 @@ export function betweenYears(from: YearNow, to: YearNow, t: number): YearNow {
     rush: mix(from.rush ?? 0, to.rush ?? 0),
     own: mix(from.own ?? from.river, to.own ?? to.river),
     ...(to.sheds !== undefined && { sheds: mix(from.sheds ?? to.sheds, to.sheds) }),
+    ...(to.fallen !== undefined && { fallen: mix(from.fallen ?? to.fallen, to.fallen) }),
     kinds: to.kinds.map((kind, i) => {
       const was = from.kinds[i] ?? kind;
       return {
@@ -125,16 +131,6 @@ export const driesHow = (cls: string | undefined): number =>
 export const STRAW = [0.9, 0.71, 0.36] as const;
 const PALE = 1.65;
 
-/**
- * A part of a shader that more than one thing it draws may bring along: only the first one counts.
- * The breaks around it are its own, since a part ships without those at its ends.
- */
-const once = (name: string, glsl: string) => `
-#ifndef ${name}
-#define ${name}
-${glsl}
-#endif
-`;
 /** `turned`, for shaders. */
 export const turnedGlsl = once(
   'TURNED',

@@ -17,6 +17,7 @@ import { cloudGlsl, cloudUniformsGlsl } from './glyph';
 import { cellHashGlsl } from './hash';
 import { HIGH, leanGlsl } from './lean';
 import { RoadCover } from './roads';
+import { woodsPlaceGlsl } from './woods';
 import { speciesGlsl } from '../species';
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
@@ -59,7 +60,6 @@ uniform float u_least;                 // a tree's smallest radius, m
 uniform ivec3 u_lattice;
 uniform float u_apart;
 uniform float u_come;
-uniform bool u_wooded[${MAX_CLASSES}];
 uniform sampler2D u_baseClass;
 uniform vec2 u_shift;
 uniform vec2 u_cell;
@@ -72,13 +72,7 @@ flat out vec2 v_turn;
 flat out vec4 v_leaf;                  // the stamp's slot; its texels to a m; 1 for a palm; its leaves
 ${cellHashGlsl}
 ${speciesGlsl}
-bool wooded(vec2 at) {
-  ivec2 size = textureSize(u_baseClass, 0);
-  ivec2 sub = ivec2(floor((at + u_shift) / u_cell * vec2(${SUB.cols}.0, ${SUB.rows}.0)));
-  if (any(lessThan(sub, ivec2(0))) || any(greaterThanEqual(sub, size))) return false;
-  return u_wooded[int(texelFetch(u_baseClass, sub, 0).r * 255.0 + 0.5)];
-}
-
+${woodsPlaceGlsl}
 void main() {
   vec2 from = a_who.xy * u_place.xy + u_place.zw;
   vec2 dir = u_fall.xy;
@@ -107,18 +101,13 @@ void main() {
     uint seed = uint(a_more.x);
     int kind = int(a_more.y + 0.5);
     if (u_cast == 2) {
-      // The same trees as the crowns' (shaders/trees.ts).
+      // The same trees as the crowns' (shaders/trees.ts), and as high as those lean.
       ivec2 site = u_lattice.xy + ivec2(gl_InstanceID % u_lattice.z, gl_InstanceID / u_lattice.z);
-      ivec2 same = site & (int(${SKY.wrap}.0 / u_apart + 0.5) - 1);
-      int bits = same.x | same.y;
-      uint h = cellHash(same / max(bits & -bits, 1));
-      vec2 dice = vec2(float(h & 255u), float((h >> 8u) & 255u)) / 255.0;
-      bool fresh = (bits & 1) != 0;
-      float share = fresh ? u_come : 2.0 - u_come;
-      from = ((vec2(site) + (dice - 0.5) * 0.7 * (fresh ? 1.0 : share)) * u_apart - u_meterOrigin) / u_meterStep * u_cell - u_shift;
-      radius = wooded(from) ? u_apart * (0.56 + 0.34 * float((h >> 16u) & 255u) / 255.0) * share * 0.85 : 0.0;
-      high = 9.0 + 3.0 * dice.x;
-      seed = h & 0xffffffu;
+      WoodTree tree = woodTree(site, u_apart, u_come);
+      from = tree.trunk;
+      radius = tree.radius / u_perMeter * 0.85;
+      high = clamp(2.4 * radius / 0.85, 4.0, 12.0);
+      seed = tree.seed;
       kind = 0;
     }
     ivec2 is = treeLook(seed, kind, u_cast == 2);

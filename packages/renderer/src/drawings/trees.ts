@@ -9,6 +9,7 @@ import { classId } from '../classes';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
+import { floorUniforms } from '../life/woods';
 import { strawUniforms } from '../life/year';
 import type { ProgramInfo } from '../program-info';
 import {
@@ -115,6 +116,7 @@ function planted(
       ...kindUniforms,
       ...tiltUniforms(targets, frame),
       ...strawUniforms(frame.weather.year),
+      ...floorUniforms(frame.weather.year),
       ...dustUniforms(frame),
       ...stripUniforms(programs, targets, frame),
       u_shaken: shaken(frame),
@@ -173,6 +175,7 @@ export const drawBeds: Drawing = (gl, programs, targets, frame) => {
         ...drawingUniforms(targets, frame),
         ...windUniforms(frame),
         ...strawUniforms(frame.weather.year),
+        ...floorUniforms(frame.weather.year),
         u_life: targets.lifeTex,
       },
       programs.fullUniforms,

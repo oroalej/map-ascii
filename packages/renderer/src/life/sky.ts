@@ -2,6 +2,7 @@ import { utilitySeed, type BBox } from '@atlas/shared';
 import { project, TILE_SIZE } from '../camera';
 import { cellHash } from '../glyphs/select';
 import { MERCATOR_METERS } from '../raster/tile-space';
+import { once } from '../shaders/once';
 import type { WindNow } from './wind';
 
 /** Shared CPU/shader constants. The octave lattices tile the fixed meter wrap. */
@@ -280,7 +281,9 @@ export function driftClouds(
   return [wrap(offset[0] + wind.dir[0] * distance), wrap(offset[1] + wind.dir[1] * distance)];
 }
 
-export const skyNoiseGlsl = /* glsl */ `
+export const skyNoiseGlsl = once(
+  'SKY_NOISE',
+  /* glsl */ `
 float skyNoise(vec2 meters, int size, uint seed) {
   vec2 p = mod(meters, ${SKY.wrap}.0) / ${SKY.wrap}.0 * float(size);
   ivec2 c = ivec2(floor(p));
@@ -306,4 +309,5 @@ float cloudShadow(vec2 meters, float cover, uint seed, int octaves) {
     noise += skyNoise(meters, CLOUD_CELLS[i], seed ^ CLOUD_PURPOSES[i]) * CLOUD_WEIGHTS[i];
   return smoothstep(line - ${SKY.rim}, line + ${SKY.rim}, noise);
 }
-`;
+`,
+);

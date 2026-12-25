@@ -9,7 +9,7 @@
  * whose petals lie about it, or change color, or drop and leave its boughs and gaps in which nothing
  * is drawn, so that the ground and whoever is on it show.
  */
-import { MOST_TREE_SPECIES } from '@atlas/shared';
+import { MOST_TREE_SPECIES, utilitySeed } from '@atlas/shared';
 import { FITS } from '../../characters';
 import { classId, MAX_CLASSES } from '../../classes';
 import { BLOSSOM, firstForm, FORMS, SORTS, stampOf, type Sort } from '../../drawings/foliage';
@@ -19,6 +19,7 @@ import { GUST, gustGlsl } from '../../life/gusts';
 import { LampState, lightByte } from '../../life/lights';
 import { patchGlsl } from '../../life/patches';
 import { skyNoiseGlsl } from '../../life/sky';
+import { woodsGlsl } from '../../life/woods';
 import { DRIES, strawGlsl } from '../../life/year';
 import { CellState } from '../../picking';
 import { cutGlsl, FIRE_LIGHT } from '../../power/mark';
@@ -364,6 +365,7 @@ flat in vec3 v_mid;
 flat in vec3 v_lit;
 flat in vec3 v_bloom;
 uniform sampler2D u_forms;             // drawings/foliage.ts
+uniform float u_fallen;                // 0-1: how much of the ground under them lies under dry leaves
 uniform int u_over[${MAX_CLASSES}];    // 1: a roof, over a crown that is no taller; 2: a sign, over it all
 uniform bool u_wooded[${MAX_CLASSES}]; // the ground that what grows low keeps to
 uniform sampler2D u_baseClass;         // the sub-cells without the crowns
@@ -610,8 +612,8 @@ void main() {
       // It stands off the ground in a ring of shade, and leaves have fallen about it.
       if (!leafy) discard;
       if ((off < 1.4 * u_box.x || shaded) && v_year.x > 0.6) glyph = ' ';
-      else if (grain < 0.51 - 0.5 * formAt(v_form.y, still).r) {
-        glyph = grain < 0.05 ? ''' : grain < 0.1 ? ',' : '.';
+      else if (grain < 0.36 + 0.5 * u_fallen - 0.5 * formAt(v_form.y, still).r) {
+        glyph = grain < 0.05 ? ''' : grain < 0.1 + 0.3 * u_fallen ? ',' : '.';
         bloom = max(-v_tree.z, 0.0);
         wood = 1.0 - bloom;
         light = 0.4;
@@ -733,6 +735,8 @@ void main() {
 }
 `);
 
+/** How large the drifts of dry leaves on a wood's floor are: cells to the meter wrap, about 6 m each. */
+const FLOOR = { drifts: 1365 } as const;
 /** What grows in rows and beds, and the floor of a wood, over their own ground (`classAt`). */
 export const bedFragment = lettered(/* glsl */ `${drawingGlsl}
 uniform vec2 u_meterOrigin;
@@ -741,6 +745,8 @@ ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${strawGlsl}
 ${patchGlsl}
+${woodsGlsl}
+uniform float u_fallen;       // 0-1: the share of a wood's floor under dry leaves
 ${gustGlsl}
 void main() {
   vec2 at = middle();
@@ -764,9 +770,23 @@ void main() {
   float gust = length(press);
   int over = press.x < 0.0 ? '\\' : '/';
   bool turned = 0.1 + 1.05 * float(h >> 16u & 255u) / 255.0 < min(gust, 0.9);
-  int glyph = grain < 0.2 ? ',' : grain < 0.35 ? '.' : ' ';
-  vec3 color = strawed(vec3(0.3, 0.46, 0.22), dry) * light;
-  if (hedge) {
+  int glyph;
+  vec3 color;
+  if (cls == ${classId('trees')}) {
+    // The floor of a wood: dry leaves in drifts, and what is green between them, the most of it in the
+    // clearings, where the light comes down.
+    float open_ = 1.0 - woodsStand(woodsAt(meters)), one = float(h >> 8u & 255u) / 255.0, own = float(h >> 16u & 255u) / 255.0;
+    float drifts = skyNoise(meters, ${FLOOR.drifts}, ${utilitySeed('woods:drifts')}u);
+    if (one < clamp(u_fallen * (0.4 + 1.2 * drifts), 0.0, 0.94)) {
+      glyph = grain < 0.16 ? '*' : grain < 0.34 ? '~' : grain < 0.5 ? ''' : grain < 0.68 ? ',' : grain < 0.8 ? '.' : ' ';
+      color = mix(vec3(0.56, 0.33, 0.15), vec3(0.93, 0.62, 0.27), own) * (0.62 + 0.3 * open_);
+    } else {
+      float full = 0.42 + 0.4 * open_;
+      glyph = grain > full ? ' ' : grain < 0.1 * full ? '%' : grain < 0.3 * full ? 'v' : grain < 0.65 * full ? '"' : grain < 0.85 * full ? ',' : '.';
+      color = strawed(mix(vec3(0.16, 0.46, 0.22), vec3(0.4, 0.82, 0.3), own) * (0.6 + 0.4 * open_), 0.8 * dry * open_);
+    }
+    color *= light;
+  } else if (hedge) {
     glyph = grain < 0.75 ? '%' : '"';
     color = mix(vec3(0.26, 0.74, 0.3), vec3(0.5, 0.98, 0.4), float(h >> 8u & 255u) / 255.0) * light;
     color = strawed(color, 0.6 * dry);
