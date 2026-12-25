@@ -36,6 +36,7 @@ const gl = {
   TRIANGLES: 'triangles',
   TRIANGLE_STRIP: 'strip',
   POINTS: 'points',
+  activeTexture: vi.fn(),
   useProgram,
   bindVertexArray: vi.fn(),
   drawArrays,

@@ -6,6 +6,7 @@ import type { HarvestConfig } from '@atlas/shared';
 import type { LngLat, Troop, Wild, WildScene } from '../wildlife/scene';
 import type { WindNow } from '../life/wind';
 import type { Cover } from './cover';
+import type { FireLine } from './burning';
 import type { Trip } from './commute';
 import type { Farm, Job, Look } from './farms';
 import { meet, type FarmShape, type Ground, type Spot } from './land';
@@ -32,6 +33,9 @@ export type FieldScene = WildScene & {
   covers: (at: LngLat) => Look | undefined;
   /** Whether the pack has whirls of dust (`climate.crops.whirls`). */
   whirls: boolean;
+  /** The lines of fire in the straw, the nearest to the middle of the view first, and whether it is their time of day. */
+  lines: readonly FireLine[];
+  night: boolean;
   /** A storm: nobody stays out. */
   storm: boolean;
 };

@@ -1423,6 +1423,7 @@ const HourSpanSchema = z
 const HarvestSchema = z.strictObject({
   dryingHours: HourSpanSchema,
   burningHours: HourSpanSchema.optional(),
+  nightBurning: HourSpanSchema.optional(),
   tractors: z.boolean(),
   ducks: z.boolean(),
   source: z.string().min(1),

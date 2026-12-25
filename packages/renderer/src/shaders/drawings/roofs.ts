@@ -26,6 +26,7 @@ import { cellHashGlsl } from '../hash';
 import { Shown, leaningGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
 import { homeGlowGlsl, homeGlsl, homeRoomGlsl } from './homes';
+import { lampQuarterGlsl, roomLampGlsl } from './lamplight';
 import { roofWetGlsl } from './roof-wet';
 import { overgrownGlsl } from './vines';
 
@@ -173,8 +174,8 @@ const packed = (kit: readonly number[]) =>
 /** Whatever only a map that leans has (tilt.ts); the other's program stays without it. */
 const tiltOnly = (tilted: boolean, glsl: string) => (tilted ? glsl : '');
 
-/** Needs `u_lit`, `u_lamps` and what the rooms of homes.ts need. */
-export const lampGlsl = /* glsl */ `// The light in the room behind a window, or none (life/rooms.ts). A room is known by where it is and
+/** Needs `u_lit`, `u_lamps`, `quarterOf(room)` (lamplight.ts) and what the rooms of homes.ts need. */
+export const lampGlsl = /* glsl */ `${roomLampGlsl}// The light in the room behind a window, or none (life/rooms.ts). A room is known by where it is and
 // by its roof's paint, which are the same for every visitor: idAt goes by which tile came first.
 vec3 lampAt(ivec2 of, vec2 meters) {
   vec2 lit = u_lit[classOf(of)];
@@ -198,8 +199,8 @@ vec3 lampAt(ivec2 of, vec2 meters) {
     return vec3(1.0, 0.56, 0.2) * (0.62 + 0.18 * sin(u_time * 7.0 + beat) * sin(u_time * 3.1 + own));
   }
   bool past = (paintByte(of) & ${PastBit.past}) != 0;
-  if (home.a > 0.0) return !past && home.b > 0.0 && livingRoom(place, home) ? televisionOf(home) : LAMP;
-  if (past || float(room >> 8u & 255u) / 256.0 >= lit.y) return LAMP;
+  if (home.a > 0.0) return !past && home.b > 0.0 && livingRoom(place, home) ? televisionOf(home) : roomLamp(quarterOf(room), room);
+  if (past || float(room >> 8u & 255u) / 256.0 >= lit.y) return roomLamp(quarterOf(room), room);
   // What a television shows is another blue every second or so.
   uint shown = cellHash(ivec2(room, int(u_time * 0.9 + float(room >> 16u & 255u) / 256.0)));
   return mix(vec3(0.24, 0.42, 1.0), vec3(0.7, 0.92, 1.0), float(shown & 3u) / 3.0);
@@ -262,6 +263,7 @@ const float HALLS[4] = float[4](${[...RUNS.hall, RUNS.hall[0]].map((run) => `${r
 const vec2 SIDES[4] = vec2[4](vec2(0.0, -1.0), vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, 1.0));
 const vec3 SPILL[${SPILL.length}] = vec3[${SPILL.length}](${SPILL.map(({ far, light, glyph }) => `vec3(${far}, ${light}, ${glyph})`).join(', ')});
 float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(place); }
+${lampQuarterGlsl}int quarterOf(uint room) { return lampQuarter(middle(), room); }
 ${lampGlsl}${overgrownGlsl}// Which face of its roof a record is on.
 bvec2 faceOf(vec4 record) { return greaterThan(record.ga, vec2(0.5)); }
 
@@ -663,7 +665,7 @@ flat in vec4 v_wall;
 flat in float v_high;
 flat in int v_mark;
 flat in ivec3 v_stamp;
-${homeGlowGlsl}${awningGlsl}
+${homeGlowGlsl}${lampQuarterGlsl}${roomLampGlsl}${awningGlsl}
 void main() {
   vec2 mid = middle();
   slot = ivec2(gl_FragCoord.xy);
@@ -721,7 +723,8 @@ void main() {
   // Where nobody lives, what grows over it hides half of its edge.
   if (emptyHome(home) && (cellHash((u_base + slot) & 4095) & 1u) != 0u) discard;
   float power = u_cut ? texelFetch(u_light, inside / ivec2(SUBS), 0).b : 0.0;
-  if (home.r > 0.0 && u_night > 0.0 && !${cutGlsl('power')}) color = mix(color, home.b > 0.0 ? televisionOf(home) : LAMP, u_night * (0.7 + 0.4 * home.r));
+  uint room = cellHash(ivec2(diceOf(home), 43));
+  if (home.r > 0.0 && u_night > 0.0 && !${cutGlsl('power')}) color = mix(color, home.b > 0.0 ? televisionOf(home) : roomLamp(lampQuarter(mid, room), room), u_night * (0.7 + 0.4 * home.r));
   // Where its wall shows, it hangs from that (\`facade\`).
   if (${tilted ? 'by == ivec2(0) && ' : ''}awned(on, -inward, inside, lies, glyph, color)) color *= paint.a;
   put(glyph, color, seen);
