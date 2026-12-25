@@ -18,6 +18,15 @@ it('ships what kind of place each part of the city is', () => {
   expect(at(13.6196, 123.1964)).toBe('estate');
   expect(at(13.6263, 123.2417)).toBe('estate');
   expect(at(13.6185, 123.1805)).toBe('waterside');
+  // Carolina has the uplands' soil, and the Centro the plain's.
+  const { shares } = quarters.soils!;
+  const share = (lat: number, lng: number) => {
+    const [west, south, east, north] = quarters.bounds;
+    const row = shares[Math.floor(((north - lat) / (north - south)) * shares.length)]!;
+    return Number(row[Math.floor(((lng - west) / (east - west)) * row.length)]);
+  };
+  expect(share(13.6643, 123.2909)).toBe(9);
+  expect(share(13.6235, 123.1862)).toBe(0);
   // Mount Isarog.
   expect(at(13.6579, 123.3729)).toBe('country');
 });

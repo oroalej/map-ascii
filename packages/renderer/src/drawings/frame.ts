@@ -113,8 +113,10 @@ export type DrawingFrame = PickGrid & {
   homes?: Homes | undefined;
   /** What the city's lights from afar go by (drawings/glow.ts). */
   glow?: GlowScene | undefined;
-  /** What kind of place each part of the city is, where today's look is known (drawings/quarters.ts). */
+  /** What kind of place each part of the city is, and its soils (drawings/quarters.ts). */
   quarters?: Quarters | undefined;
+  /** Whether it shows a year before today's map begins, of whose quarters nothing is known. */
+  past?: boolean;
   /** Which trees the city has (species.ts). */
   species: CityTrees;
   time: number;

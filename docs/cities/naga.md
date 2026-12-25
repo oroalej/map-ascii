@@ -695,7 +695,12 @@ Review private-route exclusions at `/naga?lat=13.6222927&lng=123.196672&z=19`.
 
 `naga.quarters.json` sorts the city into 40 m cells: 2,670 of them subdivisions, 209 downtown, 654 by the rivers and 18,690 older barangays (SPEC §4 "Neighborhoods"). It is worked out from how the buildings on the map stand. The pack names nine subdivisions by their place nodes in OpenStreetMap, whose houses have been rebuilt too much to be found by their rows; how far each goes is an estimate. Everything that follows from it is illustrative, not surveyed: paints, patched roofs, roof shapes, lawns, swept yards and slabs. The nine gas stations, the warehouse, the industrial halls and the school grounds are mapped in OpenStreetMap, but what their roofs look like is not.
 
-Soil has one color everywhere. No source was found yet that gives the colors of the soils of the plain and the uplands, so none are shown.
+Bare earth is gray on the plain and dark red in the uplands (`quarters.soils`):
+
+- *Uplands.* The Bureau of Soils and Water Management's catalog "Soils of the Philippines: The Soil Monolith Exhibition" (National Science Museum, Tokyo, December 2000, [copy](https://www.academia.edu/14906416/SOILS_OF_THE_PHILIPPINES_THE_SOIL_MONOLITH_EXHIBITION)) calls the soil of Barangay Carolina, Naga City, dark reddish brown clay loam.
+- *Plain.* "The Soils of the Philippines" (Carating, Galanta and Bacatio, Springer 2014, [doi](https://doi.org/10.1007/978-94-017-8682-9)), chapter "The Soils of the Lowlands", describes the Pili series, first found in the next town, as very dark brown to almost black, gray to light gray when dry, and Balongay clay, mapped on some 5,400 ha of Camarines Sur, as dark brown, grayish brown to nearly black.
+
+Both were read as a web search quotes them, not in full. Which of the lowland soils lies under the city itself was not checked, and that one color gives way to the other between 60 and 160 m is an estimate from Carolina's height of about 190 m.
 
 For owner review in `pnpm dev`:
 
@@ -708,6 +713,8 @@ For owner review in `pnpm dev`:
 | Gas station, by day and at night | `/naga?lat=13.62115&lng=123.2105&z=19.6` |
 | Warehouse and halls | `/naga?lat=13.62194&lng=123.21645&z=19.6` |
 | School wings of one paint (Naga Central School) | `/naga?lat=13.63106&lng=123.18945&z=18.8` |
+| Gray earth on the plain | `/naga?lat=13.6262&lng=123.2090&z=18.9` |
+| Red earth and a red dirt road in the uplands | `/naga?lat=13.65089&lng=123.31051&z=19.4` |
 
 ## Dirt roads
 

@@ -227,6 +227,8 @@ it('builds a tile of another year even where the archive has none', async () => 
   );
   expect(fixtures.geometry).toHaveBeenCalledOnce();
   expect(fixtures.geometry.mock.calls[0]![0]).toHaveProperty('history_poi');
+  // Its roofs keep to what is known of them.
+  expect(fixtures.geometry.mock.lastCall!.at(-1)).toBe(false);
 });
 
 it('identifies failed drawable and residential requests so their queue slots can be released', async () => {

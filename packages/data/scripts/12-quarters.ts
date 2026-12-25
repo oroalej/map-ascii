@@ -1,7 +1,14 @@
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { isRoofBuilding, type City, type LngLat } from '@atlas/shared';
-import { CityMeta, CityQuarters } from '@atlas/shared/schemas';
+import {
+  isRoofBuilding,
+  reliefAt,
+  type City,
+  type LngLat,
+  type Relief,
+  type Soils,
+} from '@atlas/shared';
+import { CityMeta, CityQuarters, CityRelief } from '@atlas/shared/schemas';
 import type { Feature } from 'geojson';
 import { readFeatures, readJson, writeJson } from './lib/io';
 import { quartersOf, type QuarterHouse } from './lib/quarters';
@@ -42,6 +49,25 @@ export async function quartersFrom(
   return CityQuarters.parse(quartersOf(houses, water, bounds, named));
 }
 
+/** Where the uplands' soil begins, on the grid that the heights are known on. */
+export function soilsFrom(
+  relief: Relief,
+  { plain, upland, from_m: [low, high] }: NonNullable<NonNullable<City['quarters']>['soils']>,
+): Soils {
+  const { bounds, cols, rows } = relief;
+  const [west, south, east, north] = bounds;
+  return {
+    plain,
+    upland,
+    shares: Array.from({ length: rows }, (_, row) =>
+      Array.from({ length: cols }, (_, col) => {
+        const at = reliefAt(relief, west + ((col + 0.5) / cols) * (east - west), north - ((row + 0.5) / rows) * (north - south)); // prettier-ignore
+        return Math.round(9 * Math.max(0, Math.min(1, (at - low) / (high - low))));
+      }).join(''),
+    ),
+  };
+}
+
 // Build <city>.quarters.json: what kind of place each part of the city is, worked out from how its
 // buildings stand. It changes no other output, so `--from 12` runs over the published tiles' meta.
 export const step: Step = {
@@ -54,6 +80,12 @@ export const step: Step = {
     const { regionBounds } = CityMeta.parse(await readJson(join(outDir, `${city.slug}.meta.json`)));
     const merged = readFeatures(join(buildDir, files.merged));
     const quarters = await quartersFrom(merged, city.quarters, regionBounds);
+    const { soils } = city.quarters;
+    if (soils) {
+      const relief = CityRelief.parse(await readJson(join(outDir, `${city.slug}.relief.json`)));
+      if (relief.bounds.join() !== quarters.bounds.join()) throw new Error('quarters: the heights are of other ground'); // prettier-ignore
+      quarters.soils = soilsFrom(relief, soils);
+    }
     await writeJson(join(outDir, `${city.slug}.quarters.json`), quarters);
     const count = (letters: RegExp) => quarters.rows.join('').replace(letters, '').length;
     console.log(

@@ -34,7 +34,7 @@ export const YARDS = {
   near: 0.55,
 } as const;
 
-/** Needs `placeGlsl`, `wetGlsl` and `crackAt`'s hashes before it. */
+/** Needs `placeGlsl` and `wetGlsl` before it. */
 export const quarterGlsl = /* glsl */ `
 uniform sampler2D u_quarters;  // which kind of quarter, a texel to a cell of the city's grid
 uniform vec4 u_quarterPlace;   // its corner on the canvas, px, and one over its size

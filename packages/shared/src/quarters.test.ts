@@ -22,4 +22,8 @@ it('takes no grid with ragged rows, other letters or no size', () => {
   expect(isQuarters({ ...quarters, rows: [] })).toBe(false);
   expect(isQuarters({ ...quarters, bounds: [123.4, 13, 123, 13.2] })).toBe(false);
   expect(isQuarters(null)).toBe(false);
+  const soils = { plain: [0.4, 0.4, 0.4], upland: [0.6, 0.3, 0.2], shares: ['01', '29'] };
+  expect(isQuarters({ ...quarters, soils })).toBe(true);
+  expect(isQuarters({ ...quarters, soils: { ...soils, shares: ['01', '2'] } })).toBe(false);
+  expect(isQuarters({ ...quarters, soils: { ...soils, upland: [2, 0, 0] } })).toBe(false);
 });

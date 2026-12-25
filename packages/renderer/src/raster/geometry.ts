@@ -647,13 +647,37 @@ export function roofRidge(
   };
 }
 
-/** Whether a tile's margin has cut a footprint: along it there is a wall that isn't there. */
-const cutByTile = (ring: readonly TilePoint[]) =>
-  ring.some((a, i) => {
-    const b = ring[(i + 1) % ring.length]!;
-    const cut = (p: number, q: number) => p === q && (p < 0 || p > EXTENT);
-    return (cut(a.x, b.x) && a.y !== b.y) || (cut(a.y, b.y) && a.x !== b.x);
+/** How far past its edges a tile has what is there (tippecanoe's default buffer), tile units. */
+const MARGIN = EXTENT * (5 / 256);
+/** From this zoom on tiles have a building's look; those of the zooms past it lie within them. */
+const LOOKS_FROM = 14;
+/**
+ * Whether some tile has only a part of a footprint: this one, its neighbor, or one at another zoom.
+ * Each of them comes to the same answer, so a building on a tile's border looks alike in all of them.
+ */
+export function cutBySome(
+  ring: readonly TilePoint[],
+  tile: { x: number; y: number; z: number },
+  maxZoom: number,
+): boolean {
+  return (['x', 'y'] as const).some((axis) => {
+    const all = ring.map((p) => p[axis]);
+    const [low, high] = [Math.min(...all), Math.max(...all)];
+    for (let z = Math.min(LOOKS_FROM, maxZoom); z <= maxZoom; z++) {
+      // The tiles of that zoom, in this one's units: a building may be on either side of an edge.
+      const size = EXTENT * 2 ** (tile.z - z), margin = MARGIN * 2 ** (tile.z - z); // prettier-ignore
+      const start = tile[axis] * EXTENT;
+      const last = Math.floor((start + high + margin) / size);
+      for (let k = Math.ceil((start + low - margin) / size); k <= last; k++) {
+        const edge = k * size - start;
+        // A unit to spare, as each zoom rounds to its own.
+        const reach = margin - 2 ** Math.max(0, tile.z - z);
+        if ((low < edge + reach && high >= edge + reach) || (high > edge - reach && low <= edge - reach)) return true; // prettier-ignore
+      }
+    }
+    return false;
   });
+}
 
 /** The direction byte of a footprint's longest wall, leaving out where a tile's edge cut it. */
 export function wallAngle(ring: readonly TilePoint[]): number {
@@ -1020,8 +1044,11 @@ export function buildTileGeometry(
   humps = false,
   /** The features that are dirt roads (`streets.unpaved`), if the city's pack has any. */
   unpaved?: ReadonlySet<string>,
-  /** What kind of place each part of the city is, if it says so: how its roofs look goes by it. */
-  quarters?: Quarters,
+  /**
+   * What kind of place each part of the city is, if it says so: how its roofs look goes by it. False
+   * in a past year, whose roofs keep to what is known of them.
+   */
+  quarters?: Quarters | false,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1103,7 +1130,7 @@ export function buildTileGeometry(
   const buildings = unitMeters ? buildingsNear(standing(features), unitMeters) : undefined;
   const streets = buildings && tileRoads(features, buildings, unitMeters!);
   /** The grounds of its schools: their wings' walks are on the side of the yard. */
-  const campuses = (ridges ? features : []).flatMap(({ feature, rings }) =>
+  const campuses = (tile && quarters !== false ? features : []).flatMap(({ feature, rings }) =>
     feature.type === 3 &&
     feature.properties.class === 'building_school' &&
     !feature.properties.height
@@ -1817,7 +1844,7 @@ export function buildTileGeometry(
         // One corrupt/degenerate fragment falls back for the entire feature, before emitting buffers.
         const usePlan = !!plan && polygons.every((p) => p.pieces !== undefined);
         // Whatever the map doesn't say of a roof goes by where it stands.
-        const looked = !past && !landmark && !!tile && !!unitMeters && isRoofBuilding(className) && height > 0; // prettier-ignore
+        const looked = quarters !== false && !past && !landmark && !!tile && !!unitMeters && isRoofBuilding(className) && height > 0; // prettier-ignore
         const tagged = !!feature.properties.variant;
         for (const { polygon, points, triangles, pieces: mapped } of polygons) {
           const outline = polygon[0]!;
@@ -1830,7 +1857,8 @@ export function buildTileGeometry(
               kind: feature.properties.kind,
               painted,
               ring: outline,
-              whole: ridges && !plan && !tagged && polygon.length === 1 && !cutByTile(outline),
+              whole: ridges && !plan && !tagged && polygon.length === 1,
+              cut: cutBySome(outline, tile!, maxZoom ?? tile!.z),
               unitMeters: unitMeters!,
               ...quarterOn(at),
               origin: (p) => tileToLngLat(tile!, p),

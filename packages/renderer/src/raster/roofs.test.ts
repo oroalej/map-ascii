@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { roofFrame, type RoofPlan } from '@atlas/shared';
 import {
   buildTileGeometry,
+  cutBySome,
   createIdRegistry,
   featureIndex,
   ID_BITS,
@@ -326,4 +327,35 @@ it('gives a gas station a paved ground, and a roof that says it is one', () => {
   const paved = [...fills.meta].filter((of, i) => i % 4 === 0 && of === classId('paving')).length;
   expect(paved).toBeGreaterThanOrEqual(4);
   expect([...fills.ids].some((id) => (id >>> ID_BITS & RoofMake.canopy) === RoofMake.canopy)).toBe(true); // prettier-ignore
+});
+
+it('knows a building that some tile has only a part of, in each tile that has any of it', () => {
+  // West to east over the world, in units of the closest tiles, each of which keeps what is up to 80
+  // units past its edges, and a tile a zoom out twice that.
+  const of = (from: number, to: number) =>
+    [16, 15].flatMap((z) => {
+      const scale = 2 ** (16 - z);
+      return Array.from({ length: 4 }, (_, x) => {
+        const [low, high] = [from, to].map((at) => at / scale - x * 4096);
+        if (high! <= -80 || low! >= 4176) return [];
+        const clip = (at: number) => Math.round(Math.max(-80, Math.min(4176, at)));
+        const [a, b] = [clip(low!), clip(high!)];
+        const ring = [[a, 1000], [b, 1000], [b, 1050], [a, 1050]].map(([px, py]) => ({ x: px!, y: py! })); // prettier-ignore
+        return [cutBySome(ring, { z, x, y: 5 }, 16)];
+      }).flat();
+    });
+  const all = (answers: boolean[], is: boolean) => {
+    expect(answers.length).toBeGreaterThan(1);
+    expect(new Set(answers)).toEqual(new Set([is]));
+  };
+  all(of(1000, 1070), false);
+  // Over the edge between two of them, or beside it, but whole in both.
+  all(of(4060, 4130), false);
+  all(of(4100, 4170), false);
+  // Past what the first has of the second, and the other way round.
+  all(of(4120, 4300), true);
+  all(of(3900, 4030), true);
+  all(of(3900, 4300), true);
+  // Whole in the closest ones, but not a zoom out.
+  all(of(8192 + 120, 8192 + 200), true);
 });

@@ -123,6 +123,7 @@ People, traffic and street hardware stay clear of them. Reduced motion holds the
 - *By the river.* Rust, orange and bare iron, more than half of them patched with whatever sheets there were, lean-tos, and rooms built on. The ground is trodden hard, with hardly a weed.
 - *Older barangays.* All twelve paints and all shapes, with a room built on here and there. Close up, the yards show the arcs of the broom that swept them.
 - *Open country* has straw, iron and clay-colored roofs, and bare earth with weeds.
+- *Soil.* Where a source names them, bare earth, unplanted fields and dirt roads have the color of their soil: one for the plain and one for the uplands, blending with the height of the land. This holds in every year.
 
 Some buildings can be told by their roof anywhere. A *gas station* is a pale flat canopy inside a painted band, with its lamps in rows, on paved ground; it shines after dark while there is power. A *long hall*, a warehouse or any roof of 560 m² or more, has clear sheets across it every 12 m. A *school's wings* share one paint, show where one classroom ends and the next begins, and have a covered walk on the side of the yard. A roof that OpenStreetMap or the pack describes keeps its shape, and shops, churches and landmarks keep their colors. In past years there are no quarters.
 

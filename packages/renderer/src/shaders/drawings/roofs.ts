@@ -376,7 +376,7 @@ void draw(vec2 mid, vec4 seen) {
     float lit = u_night * (u_cut && ${cutGlsl('texelFetch(u_light, sub / ivec2(SUBS), 0).b')} ? 0.0 : 1.0), shine = max(paint.a, 0.95 * lit);
     bool edge = false;
     vec2 rim = max(vec2(${CANOPY.edge} * u_perMeter), 1.7 * u_box);
-    for (int i = 0; i < 4; i++) edge = edge || idAt(subOf(mid + SIDES[i] * rim)) != idAt(sub);
+    for (int i = 0; i < 4; i++) edge = edge || !stands(mid + SIDES[i] * rim, high);
     // The one character that has the nearest lamp in it.
     vec2 on = metersAt(mid) * walls, lamp = walls * (on - (floor(on / ${CANOPY.lights}.0) + 0.5) * ${CANOPY.lights}.0) * u_perMeter;
     bool lights = !edge && !u_far && abs(lamp.x) <= 0.5 * u_box.x && abs(lamp.y) <= 0.5 * u_box.y;

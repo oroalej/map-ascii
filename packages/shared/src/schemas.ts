@@ -2834,6 +2834,24 @@ export const City = z
           .array(z.strictObject({ id: OsmId, reach_m: z.number().min(40).max(800) }))
           .default([]),
         source: z.string().min(1),
+        /** The colors of its bare earth, 0–1 each, on the plain and in the uplands. */
+        soils: z
+          .strictObject({
+            plain: z.tuple([
+              z.number().min(0).max(1),
+              z.number().min(0).max(1),
+              z.number().min(0).max(1),
+            ]),
+            upland: z.tuple([
+              z.number().min(0).max(1),
+              z.number().min(0).max(1),
+              z.number().min(0).max(1),
+            ]),
+            /** Between which heights, m, the one gives way to the other. */
+            from_m: z.tuple([z.number().min(0), z.number().positive()]).refine(([low, high]) => low < high), // prettier-ignore
+            source: z.string().min(1),
+          })
+          .optional(),
       })
       .optional(),
     /**

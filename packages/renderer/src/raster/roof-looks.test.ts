@@ -10,7 +10,15 @@ const box = (long: number, wide: number, turn = 0) =>
   [[-long, -wide], [long, -wide], [long, wide], [-long, wide]].map(([x, y]) => ({ x: 5 * (x! * Math.cos(turn) - y! * Math.sin(turn)), y: 5 * (x! * Math.sin(turn) + y! * Math.cos(turn)) })); // prettier-ignore
 const house = (seed: number, over: Partial<RoofedBuilding> = {}): RoofedBuilding => ({
   ...{ seed: Math.imul(seed + 1, 0x9e3779b1) >>> 0, className: 'building', kind: 'building=yes' },
-  ...{ painted: true, ring: box(10, 7), whole: true, unitMeters: 0.1, quarter: 'town', estate: 0 },
+  ...{
+    painted: true,
+    ring: box(10, 7),
+    whole: true,
+    cut: false,
+    unitMeters: 0.1,
+    quarter: 'town',
+    estate: 0,
+  },
   origin: () => [...ORIGIN],
   ...over,
 });
@@ -69,6 +77,12 @@ it('covers all of a house with its parts, whichever way it is turned', () => {
 
 it('leaves a house that a tile cuts, or that is no box, in one piece', () => {
   expect(many({ whole: false }).some(({ plan }) => plan)).toBe(false);
+  // Nor does it go by a size that only some of the tiles know.
+  const cut = many({ cut: true, ring: box(40, 20) });
+  expect(cut.some(({ plan, paint }) => plan || madeOf(paint) === RoofMake.hall)).toBe(false);
+  expect(madeOf(roofLook(house(1, { cut: true, kind: 'building=warehouse' })).paint)).toBe(
+    RoofMake.hall,
+  );
   const angle = [[0, 0], [100, 0], [100, 40], [40, 40], [40, 100], [0, 100]].map(([x, y]) => ({ x: x!, y: y! })); // prettier-ignore
   expect(many({ ring: angle }).some(({ plan }) => plan)).toBe(false);
 });

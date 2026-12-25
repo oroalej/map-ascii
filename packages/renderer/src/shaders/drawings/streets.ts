@@ -38,6 +38,7 @@ import { pavedGlsl, ROAD_LOOK, roadDistanceGlsl } from '../roads';
 import { leaningGlsl, tiltGlsl } from '../tilt';
 import { flagGlsl } from './flags';
 import { quarterGlsl, Yard } from './quarters';
+import { soilGlsl } from './soil';
 import { waterGlsl } from './wet';
 import { miredGlsl, miryGlsl } from './mire';
 
@@ -251,7 +252,7 @@ uniform float u_mirrors;       // 0-1: less where the lamps' light and the rain 
 uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${weedDustGlsl}${quarterGlsl}// Patches of ground a few characters wide, 0-1.
+${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${weedDustGlsl}${soilGlsl}${quarterGlsl}// Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
   vec2 part = vec2(at & ivec2(7, 3)) / vec2(8.0, 4.0);
@@ -439,7 +440,7 @@ void main() {
   if (dirt > 0.0 && d <= 0.0 && (made == ${Ground.street} || made == ${Ground.walk})) made = ${Ground.earth};
   // What people have made of the ground round their houses.
   int yard = ${Yard.wild};
-  if (made == ${Ground.earth} && d <= 0.0 && dirt <= 0.0) yard = yardAt(mid, meters);
+  if (made == ${Ground.earth} && d <= 0.0 && dirt <= 0.0 && classAt(mid) != ${classId('rail')}) yard = yardAt(mid, meters);
   if (yard == ${Yard.lawn}) made = ${Ground.grass};
   if (yard == ${Yard.slab}) made = ${Ground.paving};
   float puddle = -1.0, flood = floodOn(mid, made, d);
@@ -566,6 +567,8 @@ void main() {
     vec2 r = vec2(0.6 * u_box.x, 0.0);
     vec2 n = vec2(inside(mid + r) - inside(mid - r), inside(mid + r.yx) - inside(mid - r.yx));
     glyph = dirtPart(at, meters, aside, d / u_perMeter, dirt, n / max(length(n), 0.001), max(u_wet, dust.y), dust.x, strawOn(meters, ${float(DRIES.weeds)}), ink);
+    // The grass on it stays green.
+    if (ink.r > ink.g) ink = mix(ink, soiled(ink, mid), 0.8);
     // By moonlight it is pale, but less than what is paved.
     ink = quiet(ink, mix(4.5, 2.6, u_lamps));
   } else if (d > 0.0 || made == ${Ground.street}) {
@@ -654,11 +657,14 @@ void main() {
     ink = strawed(quiet(vec3(0.3, 0.42, 0.16), 6.0) * tone, dry);
   } else if (yard == ${Yard.swept}) {
     glyph = sweptPart(meters, dice, tone, ink);
+    ink = mix(ink, soiled(ink, mid), 0.35);
   } else if (yard == ${Yard.trodden}) {
     glyph = troddenPart(dice, tone, ink);
+    ink = mix(ink, soiled(ink, mid), 0.5);
   } else {
     glyph = dice < 0.4 ? '.' : dice < 0.52 ? ',' : dice < 0.6 ? ':' : dice < 0.615 ? 'o' : ' ';
     ink = quiet(mix(vec3(0.5, 0.38, 0.25), vec3(0.62, 0.49, 0.33), u_straw), 6.0) * tone * 0.85;
+    ink = soiled(ink, mid);
   }
   if (blades) ink = dustyWeed(ink, mid, float(hash >> 12u & 255u) / 255.0, tone);
   if (puddle <= 0.0 && (dirt == 0.0 || d <= 0.0)) ink = paved || damp == 0.0 ? wetted(ink, damp) : ink * vec3(0.6, 0.56, 0.6);

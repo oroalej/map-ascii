@@ -87,9 +87,15 @@ export type RoofedBuilding = {
   kind: unknown;
   /** Whether plain houses' paints are its own to have (classes.ts `PAINTED_CLASSES`). */
   painted: boolean;
-  /** Its outer ring, tile units, with nothing cut off or left out, or else no parts. */
+  /** Its outer ring, tile units. */
   ring: readonly RoofVertex[];
+  /** Whether it may get parts: that is all there is of it, and no map says how it is roofed. */
   whole: boolean;
+  /**
+   * Whether some tile has only a part of it (geometry.ts `cutBySome`). It then goes by nothing that
+   * takes all of its outline to tell, or it would look different on both sides of a tile's border.
+   */
+  cut: boolean;
   unitMeters: number;
   quarter: Quarter;
   estate: number;
@@ -142,22 +148,24 @@ const diceOf = (seed: number) => (which: number) => {
 const pick = <T>(from: readonly T[], dice: number): T => from[Math.floor(dice * from.length)]!;
 
 export function roofLook(of: RoofedBuilding): RoofLook {
-  const { seed, className, kind, painted, ring, whole, unitMeters, quarter, estate, campus } = of;
+  const { seed, className, kind, painted, ring, whole, cut, unitMeters, quarter, estate, campus } =
+    of;
   const version = 1 as const;
   const dice = diceOf(seed);
   const box = boxOf(ring, unitMeters);
   const { length, width, area } = box;
-  const school =
-    (campus || kind === 'building=school' || className === 'building_school') &&
-    length > WING.long * width &&
-    width > WING.walk &&
-    width < WING.wide &&
-    length > WING.least;
+  const school = cut
+    ? kind === 'building=school'
+    : (campus || kind === 'building=school' || className === 'building_school') &&
+      length > WING.long * width &&
+      width > WING.walk &&
+      width < WING.wide &&
+      length > WING.least;
   const boxed = box.fills > 0.9;
   if (kind === FUEL)
     return { shape: RoofShape.gabled, paint: pick(CANOPIES, dice(0)) | RoofMake.canopy };
 
-  const hall = area >= (HALL_KINDS.has(kind) ? HALL.said : HALL.any);
+  const hall = cut ? HALL_KINDS.has(kind) : area >= (HALL_KINDS.has(kind) ? HALL.said : HALL.any);
   let paint: number | undefined;
   if (school) {
     // All of a school's wings were roofed at one go.
@@ -187,7 +195,7 @@ export function roofLook(of: RoofedBuilding): RoofLook {
   const plain = hall || school || className === 'building_religious';
   const hipped = !plain && (quarter === 'estate' ? estate % 2 === 1 : kinds < shapes.hip);
   const shape = hipped ? RoofShape.hipped : RoofShape.gabled;
-  if (!whole || !boxed) return look(shape);
+  if (!whole || cut || !boxed) return look(shape);
   const origin = of.origin(box.center);
 
   const angleDeg = (box.angle * 180) / Math.PI;

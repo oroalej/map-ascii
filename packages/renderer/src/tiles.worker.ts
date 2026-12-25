@@ -43,6 +43,8 @@ let bamboo = 0;
 const QUARTERS_WAIT = 4000;
 let quarters: Promise<Quarters | undefined> | undefined;
 let eras: EraTiles | undefined;
+/** Before this year nothing is known of the quarters. */
+let mapFrom = -Infinity;
 const registry = createIdRegistry();
 
 async function handle(request: WorkerRequest) {
@@ -97,6 +99,7 @@ async function handle(request: WorkerRequest) {
   }
   if (request.type === 'history') {
     eras = createEraTiles(request.history);
+    mapFrom = request.history.mapFrom;
     return;
   }
   const { key, z, x, y, era } = request;
@@ -142,7 +145,7 @@ async function handle(request: WorkerRequest) {
     bamboo,
     humps,
     unpaved,
-    parts,
+    era !== undefined && era < mapFrom ? false : parts,
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);
