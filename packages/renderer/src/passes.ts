@@ -16,6 +16,7 @@ import type { FolklorePacket } from './life/folklore';
 import { EMPTY_FOLKLORE } from './life/folklore-config';
 import type { CarnivalUniforms } from './life/carnival-boost';
 import type { CandleFlareUniforms } from './life/candle-flare';
+import type { RainFront } from './life/rain-front';
 import type { RainFall } from './life/shelter';
 import type { FogLies } from './life/street-fog';
 import type { cropTint } from './glyphs/select';
@@ -114,6 +115,7 @@ import type { VisibleAgent } from './life/simulate';
 import { type CloudField, fieldUniforms } from './life/sky';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
+import type { LotsNow } from './life/empty-lots';
 import type { YearNow } from './life/year';
 import type { Shed } from './storm/carpet';
 import type { Theme } from './theme';
@@ -1039,6 +1041,10 @@ export type Weather = {
   flood?: FloodView;
   /** Where the visitor's little clouds rain, besides (life/cloudburst.ts). */
   bursts?: readonly Cloudburst[];
+  /** The edge of the rain while it comes over the view: before it all is dry yet (life/rain-front.ts). */
+  front?: RainFront | undefined;
+  /** How bright a storm's lightning is just now, 0-1 (life/lightning.ts); undefined in any other weather. */
+  flash?: number | undefined;
   /** What has dried, flowers or is bare, and how high the rivers stand (life/year.ts). */
   year?: YearNow;
   /** The leaves on the ground that a storm took off the trees (storm/carpet.ts). */
@@ -1090,6 +1096,8 @@ export type Weather = {
   washed?: readonly Washed[];
   /** What tires have brought from the dirt roads onto the pavement (wildlife/mud-tracks.ts). */
   mud?: MudView | undefined;
+  /** What the empty lots go by, besides the year (life/lots.ts); not set in a past year. */
+  lots?: LotsNow | undefined;
   /** Water depth, sun glints and wakes (quality.ts `waterDetail`). */
   waterFeatures?: boolean;
   /** The sun's glitter on water, 0–1 (life/sun.ts `sunGlint`); zero without `waterFeatures`. */

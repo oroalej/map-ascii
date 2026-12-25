@@ -75,3 +75,20 @@ it('lets a little cloud rain on what lies under it', () => {
   expect(roof.gain).toBeLessThan(heard(ground({ building: 1 }))('tinRoof'));
   expect(cloud('farmland').get('tinRoof')).toBeUndefined();
 });
+
+it('hears a hard rain come over the roofs from its side, ever louder, before the first drop', () => {
+  const comes = (seconds: number, cover: Parameters<typeof ground>[0] = { building: 0.6 }) =>
+    loopLevels(
+      scene({ ...ground(cover), rain: 0, rainEdge: { hard: 1, comes: seconds, side: 0.8 } }),
+    ).get('tinRoof');
+  const [far, near, here] = [4, 2, 0.2].map((seconds) => comes(seconds)!);
+  expect(near!.gain).toBeGreaterThan(1.5 * far!.gain);
+  expect(here!.gain).toBeGreaterThan(1.5 * near!.gain);
+  expect(far!.pan).toBeGreaterThan(0.5);
+  expect(here!.pan).toBeLessThan(0.3);
+  expect(comes(8)?.gain ?? 0).toBe(0);
+  expect(comes(1, { farmland: 1 })?.gain ?? 0).toBe(0);
+  // Once it is here it is at its loudest.
+  expect(heard(ground({ building: 0.6 }))('tinRoof')).toBeGreaterThan(here!.gain);
+  expect(rainfall(scene({ rain: 0, rainEdge: { hard: 1, comes: 1, side: 0 } })).bare).toBe(1);
+});

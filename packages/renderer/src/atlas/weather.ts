@@ -4,10 +4,12 @@ import { windFrom } from '../glyphs/select';
 import { cityTime } from '../life/clock';
 import { type CloudsNow, cloudSeason } from '../life/cloud-looks';
 import { dustSeason, stepDust, stepWashed, type Washed } from '../life/dust';
+import { LOT, type LotsNow } from '../life/empty-lots';
 import { carryGusts } from '../life/gusts';
-import { glowOf, LIGHTNING, strikeAt } from '../life/lightning';
+import { glowOf, LIGHTNING, strikeAt, type Strike } from '../life/lightning';
 import { type Mud, MUD, openMud, stepMud } from '../life/mud';
 import { feltRain, stepWetness, type Wetness } from '../life/rain';
+import type { RainFront } from '../life/rain-front';
 import { type Flow, stepFlow } from '../life/runoff';
 import {
   chosenRain,
@@ -26,12 +28,14 @@ import type { Weather } from '../passes';
 import { fogLies, lampsDay, sharedTime } from './day';
 import { soak } from './lights';
 import { cursorRipplesEnabled } from './pointer';
+import { rainedOn, stepRainFront } from './rain-front';
 import { cloudDetail, cloudShadows, fishLeap } from './reads';
 import { shadeHere } from './slopes';
 import { type AtlasState, lifeRunning } from './state';
-import { askForRunoff, floodHere, stepSights, stepWaters } from './storm';
+import { askForRunoff, floodHere, stepSights, strikeDown, stepWaters } from './storm';
 import { inPast } from './timeline';
 import { groundAt } from './view';
+import { daysOn } from './year';
 
 /** Wind, showers and storms, and how wet, dusty and muddy they leave the city. */
 export class WeatherState {
@@ -76,6 +80,9 @@ export class WeatherState {
   /** `wetness` of the city and of the slopes: whoever flies from one to the other leaves it there. */
   cityWet: Wetness | undefined;
   slopesWet: Wetness | undefined;
+
+  /** The edge of a hard rain while it still sweeps over the view (life/rain-front.ts). */
+  front: RainFront | undefined;
 
   /** The kind of rain that falls in the city, or fell last, until its last drop is down. */
   fell: RainKind | undefined;
@@ -123,6 +130,14 @@ export const windNow = (atlas: AtlasState) =>
   worldWind(atlas, (performance.now() - atlas.start) / 1000);
 
 /** How far the fields' fog has crept by now; with reduced motion, by when the day began. */
+/** The day the empty lots go by, and which of them were cut before the visitor's eyes lately. */
+export const lotsNow = (atlas: AtlasState, now: number): LotsNow | undefined => {
+  if (inPast(atlas)) return undefined;
+  const day = atlas.day.folkloreDate.epochDay + daysOn(atlas, now);
+  const cuts = atlas.wild.wildlife?.lots.cuts.filter((cut) => Math.abs(cut.day - day) <= LOT.lies);
+  return { day, cuts: cuts ?? [] };
+};
+
 export const fogOffset = (atlas: AtlasState): Meters => {
   const { from } = prevailingWind(atlas.life.wind, atlas.options.climate, atlas.day.weatherMonth);
   return creptFog(
@@ -220,10 +235,13 @@ export const storming = (atlas: AtlasState): boolean =>
  * motion, and none over a story: one of a typhoon has its own (scenes/lightning.ts), and two at
  * once could flash more often than is safe.
  */
-export const lightning = (atlas: AtlasState, ahead = 0) =>
-  storming(atlas) && !atlas.reducedMotion && !atlas.timeline.playbill.story
-    ? strikeAt(atlas.now().getTime() + ahead, atlas.sky.seed)
-    : undefined;
+export const lightning = (atlas: AtlasState, ahead = 0): Strike | undefined => {
+  if (!storming(atlas) || atlas.reducedMotion || atlas.timeline.playbill.story) return undefined;
+  const strike = strikeAt(atlas.now().getTime() + ahead, atlas.sky.seed);
+  // One that is seen to come down is heard from there.
+  const hit = atlas.storm.bolts?.hit;
+  return strike && hit?.id === strike.id ? { ...strike, ...hit.heard } : strike;
+};
 
 /**
  * Whether the light of a strike is on the map, or about to be: whatever blinks waits that long, for
@@ -240,9 +258,14 @@ export const thundering = (atlas: AtlasState) => {
   return strike?.id === atlas.weather.struck ? strike : undefined;
 };
 
+/** How hard it rains on what is in view, and how wet that is, 0-1: nothing yet before the edge of a rain is there. */
+export const rainIn = (atlas: AtlasState): { rain: number; wet: number } => {
+  const now = rainedOn(atlas) ?? atlas.weather.wetness;
+  return { rain: now?.rain ?? currentRain(atlas), wet: now?.wet ?? 0 };
+};
+
 /** Whether it rains on whoever is out: from the first drops worth an umbrella to the last. */
-export const rainOnLife = (atlas: AtlasState): number =>
-  feltRain(atlas.weather.wetness?.rain ?? currentRain(atlas));
+export const rainOnLife = (atlas: AtlasState): number => feltRain(rainIn(atlas).rain);
 
 const showerSlot = (atlas: AtlasState) => Math.floor(sharedTime(atlas) / SHOWERS.slot);
 
@@ -278,28 +301,38 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
   if (atlas.watch.watched() && !atlas.reducedMotion)
     weather.gustOffset = carryGusts(weather.gustOffset, wind, (now - weather.lastCloudAt) / 1000);
   const drying = Math.max(0, now - weather.wetAt) / 1000;
+  const rained = weather.cityWet?.rain;
   weather.wetness = stepWet(atlas, drying, wind);
+  stepRainFront(atlas, rained, cityRain(atlas), drying, wind);
   soak(atlas);
-  weather.dust = stepDust(weather.dust, weather.wetness.rain, drying);
+  const { rain } = rainIn(atlas);
+  weather.dust = stepDust(weather.dust, rain, drying);
   weather.washed = stepWashed(weather.washed, atlas.answers.showers, drying);
   if (atlas.options.unpaved)
     weather.dirtMud = stepMud(
       weather.dirtMud ?? rainedBefore(atlas),
-      weather.wetness.rain,
+      rain,
       drying,
       showerSlot(atlas),
     );
   weather.wetAt = now;
   stepWaters(atlas, drying);
-  stepSights(atlas, now, drying, wind);
   // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
+  // Nor while the edge of the rain runs over the roofs, whose splashes are bright too.
   const strike =
-    atlas.watch.watched() && !isFocused(atlas.focus) && !atlas.mains.wave?.striking
+    !weather.front &&
+    atlas.watch.watched() &&
+    !isFocused(atlas.focus) &&
+    !atlas.mains.wave?.striking
       ? lightning(atlas)
       : undefined;
   const seen = strike && now - 1000 * strike.since >= (storm.cuts?.calm ?? 0);
+  if (!seen) storm.bolts?.clear();
+  else if (weather.struck !== strike.id && strike.since < LIGHTNING.over / 2)
+    strikeDown(atlas, strike, now);
   weather.flash = seen ? glowOf(strike, atlas.day.daylight, atlas.camera.zoom) : 0;
   if (weather.flash > 0) weather.struck = strike!.id;
+  stepSights(atlas, now, drying, wind);
   if (atlas.watch.watched() && !atlas.reducedMotion)
     weather.mistOffset = driftClouds(
       weather.mistOffset,
@@ -308,9 +341,9 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
       false,
       MIST.speed,
     );
-  weather.flow = stepFlow(weather.flow, weather.wetness.rain, drying);
+  weather.flow = stepFlow(weather.flow, rain, drying);
   if (storm.runoff) storm.runoff.flow = weather.flow;
-  else askForRunoff(atlas, weather.wetness.rain);
+  else askForRunoff(atlas, rain);
   if (atlas.watch.watched() && !atlas.reducedMotion && slopes.mountain) {
     slopes.mountain.step((now - weather.lastCloudAt) / 1000, wind, sharedTime(atlas));
     const parts = pointer.mouseAt && !travel.flight && !travel.ride && !isFocused(atlas.focus);
@@ -352,6 +385,8 @@ export const weatherNow = (
     washed: weather.washed,
     mud: wild.wildlife?.mud,
     bursts: atlas.answers.showers,
+    front: weather.front,
+    flash: storming(atlas) ? weather.flash : undefined,
     year: year.nature,
     shed: storm.sights?.shed,
     littered: told && !!storm.sights?.shed,
@@ -386,6 +421,7 @@ export const weatherNow = (
     lay: leavesLie(atlas),
     ...(cells.placement &&
       wild.wildlife && { leafWakes: wild.wildlife.leaves.project(cells.placement) }),
+    lots: lotsNow(atlas, now),
     mistDetail:
       atlas.knobs.clouds &&
       sky.meters / (2 ** atlas.camera.zoom * atlas.dpr) <=
