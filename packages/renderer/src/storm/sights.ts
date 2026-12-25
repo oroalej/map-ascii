@@ -32,6 +32,8 @@ export type SightScene = {
   bounds: LngLatBounds;
   /** How far buildings lean away from the middle, if they do. */
   tilt?: Tilt | undefined;
+  /** Where the building stands that shows at a place, both in m from the middle of the view, if one does and that is known. */
+  seen?: ((at: Meters) => Meters | undefined) | undefined;
   /** 0 by day, 1 in the dark. */
   night: number;
   /** Life goes on, in today's city; and a storm blows. */
