@@ -1,5 +1,7 @@
 /** How shadows fall, for what draws them on the ground (shadows.ts) and in characters (drawings/shade.ts). */
 import { DEFAULT_SUN } from './glyphs/select';
+import type { DrawingFrame } from './drawings/frame';
+import { closedSky } from './life/sky';
 import type { Sun } from './life/sun';
 import { sunVector } from './passes';
 
@@ -27,11 +29,34 @@ export function sunward(sun: Sun | null): [number, number] {
   return [x / flat, y / flat];
 }
 
+/** How much of its direction the light loses once the sky has closed by day: it comes from all over then. */
+const SOFT = 0.85;
+/**
+ * The same way for what draws a lit side and a shaded one, by the light there is: near full it is the
+ * moon's at night, and the shorter it is, the less the two sides differ. So nothing has its light on
+ * its other side at once as the moon takes over: in between it comes from both, and the way is short.
+ */
+export function lightWay({
+  sun,
+  moonCast,
+  daylight,
+  weather,
+}: Pick<DrawingFrame, 'sun' | 'moonCast' | 'daylight' | 'weather'>): [number, number] {
+  let [x, y] = sunward(sun);
+  if (moonCast) {
+    const [east, south] = sunVector(moonCast);
+    x += (east - x) * moonCast.shade;
+    y += (south - y) * moonCast.shade;
+  }
+  const direct = 1 - SOFT * daylight * closedSky(weather.cloudCover ?? 0);
+  return [x * direct, y * direct];
+}
+
 /**
  * The way shadows fall over the ground (x east, y south), and how far to a meter of height; none
- * without a sun. In steps, so that they are drawn again every couple of minutes, not every second.
+ * without a sun or a moon. In steps, so that they are drawn again every couple of minutes, not every second.
  */
-export function shadowFall(sun: Sun | null): [number, number, number] {
+export function shadowFall(sun: Sun | null | undefined): [number, number, number] {
   if (!sun || sun.altitude <= 0) return [0, 1, 0];
   const [azimuth, altitude] = [sun.azimuth, sun.altitude].map(
     (degrees) => Math.round(degrees / FALL.step) * FALL.step,

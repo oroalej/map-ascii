@@ -12,13 +12,12 @@ import type { Programs, ThemeResources } from './gpu-context';
 import type { Grid, GridPlacement, View } from './grid';
 import { optionalProgram } from './optional-programs';
 import { sunVector, type FrameLighting, type Weather } from './passes';
-import type { Sun } from './life/sun';
 import type { ProgramInfo } from './program-info';
 import { COVERS, groundFills, roadPlace, type RoadLayers } from './roads';
 import { ROAD_LOOK, RoadCover } from './shaders/roads';
 import { clearFragment, clearVertex, Grow } from './shaders/trees';
 import { speciesUniforms, type CityTrees } from './species';
-import { sunward } from './sunlight';
+import { lightWay } from './sunlight';
 
 /**
  * Mapped woods have no trees of their own: how far apart to draw them, m and least
@@ -189,9 +188,9 @@ export const lampGlow = ({ u_lampShow, u_lampDay }: FrameLighting) =>
   u_lampShow * clamp((1 - u_lampDay - 0.25) / 0.55);
 
 /** Toward the sun, or from the northwest as maps are lit without one. */
-export const sunOver = (sun: Sun | null): [number, number, number] => [
-  ...sunward(sun),
-  sun && sun.altitude > 0 ? sunVector(sun)[2] : 0.7,
+export const sunOver = (frame: Parameters<typeof lightWay>[0]): [number, number, number] => [
+  ...lightWay(frame),
+  frame.sun && frame.sun.altitude > 0 ? sunVector(frame.sun)[2] : 0.7,
 ];
 
 /** The clear pass's program. */

@@ -53,7 +53,36 @@ export type FieldCropConfig = {
   source: string;
   notes?: string;
 };
-export type CropsConfig = { rice?: CropCalendar; others?: FieldCropConfig[] };
+/** What small upland farms grow side by side; planted and dug at any time, so without a calendar. */
+export const UPLAND_PLANTS = ['cassava', 'camote', 'abaca', 'coconut'] as const;
+export type UplandPlant = (typeof UPLAND_PLANTS)[number];
+/** Farms with a bit of everything, each plot another crop. */
+export type UplandConfig = {
+  /** As in `FieldCropConfig`. */
+  areas: FieldCropConfig['areas'];
+  /** How common each is among their plots: weights, any scale. */
+  plants: Partial<Record<UplandPlant, number>>;
+  source: string;
+  notes?: string;
+};
+/** Beds of vegetables on the farms right beside a river or a creek (it takes `lay`). */
+export type GardenConfig = { share: number; source: string; notes?: string };
+/** Farms that lie in grass, which cattle graze. */
+export type PastureConfig = Pick<UplandConfig, 'areas' | 'source' | 'notes'>;
+/** Rows of small trees along the edges of the fields, of one of the kinds in `climate.trees`. */
+export type HedgeConfig = { share: number; tree: string; source: string; notes?: string };
+export type CropsConfig = {
+  rice?: CropCalendar;
+  others?: FieldCropConfig[];
+  upland?: UplandConfig;
+  gardens?: GardenConfig;
+  pastures?: PastureConfig;
+  hedges?: HedgeConfig;
+  /** On hot, still afternoons of the dry months whirls of dust cross the bare fields. */
+  whirls?: { source: string; notes?: string };
+  /** Their plots lie along the roads and creeks (`<city>.lay.json`), and not all the same way. */
+  lay?: true;
+};
 
 /** How evenly a city's farms are spread over the crop calendar. */
 export type StaggerConfig = {
@@ -301,6 +330,7 @@ export const yearlyThings = (climate: ClimateConfig | undefined): string[] =>
     'winged termites': climate?.termites,
     wind: climate?.wind.length,
     showers: climate?.showers,
+    clouds: climate?.clouds,
   }).flatMap(([thing, told]) => (told ? [thing] : []));
 
 /** "a, b and c". */
@@ -412,6 +442,8 @@ export type ClimateConfig = {
   mist?: MistConfig;
   /** Showers that pass by themselves; absent means it rains only in a storm. */
   showers?: ShowersConfig;
+  /** Its clouds and gray days by season; absent means the same clouds all year, and no such day. */
+  clouds?: CloudsConfig;
   /** Low ground where rain stands longest; absent, the engine's own hollows are all there is. */
   floods?: FloodsConfig;
   /** The mountain that clouds gather on; it needs the city's relief. Absent means none. */
@@ -499,6 +531,20 @@ export type ShowersConfig = {
  */
 export const RAIN_KINDS = ['drizzle', 'steady', 'downpour', 'sunshower'] as const;
 export type RainKind = (typeof RAIN_KINDS)[number];
+/**
+ * What the clouds over a city look like, by the shadows they lay on it: small puffs apart from each
+ * other, big slow heaps, or puffs in long rows along the wind.
+ */
+export const CLOUD_LOOKS = ['puffs', 'heaps', 'rows'] as const;
+export type CloudLook = (typeof CLOUD_LOOKS)[number];
+/** The sky through the year. */
+export type CloudsConfig = {
+  /** The clouds of each month, January first. */
+  looks: CloudLook[];
+  /** The share of a month's days on which the sky stays closed and dry from morning to night, 0–1. */
+  gray: Monthly;
+  source: string;
+};
 /** Where a city floods first (the renderer's life/flood.ts). */
 export type FloodsConfig = {
   /** Known low areas, each a circle: its middle, [lng, lat], and its radius, m. */

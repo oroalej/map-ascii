@@ -1,7 +1,7 @@
 import { localMetricProjection } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { letter } from '../shaders/drawings';
-import { knock } from './building';
+import { hutGround, knock } from './building';
 import { groundFrom, marksAt, pictureAt, sceneOf } from './testing';
 import type { Touch, TouchScene } from './touches';
 
@@ -317,4 +317,20 @@ it('is over in time, in characters the map has', () => {
           }
         }
   for (const glyph of glyphs) expect(() => letter(glyph)).not.toThrow();
+});
+
+it('knocks on a farm hut as on any house, though no feature of the map', () => {
+  const at = [123.2, 13.62] as const;
+  const huts = Array.from({ length: 60 }, (_, i) => hutGround({ at, id: `hut/${i}` }));
+  const answers = huts.map((hut) => click(NIGHT, hut));
+  for (const { reply } of answers) expect(reply.kind).toBe('knock');
+  const windows = answers.map(({ touches }) => windowIn(touches)).filter((window) => !!window);
+  expect(windows.length).toBeGreaterThan(40);
+  // On the edge of its small roof.
+  for (const window of windows) {
+    const [east, south] = placeOf(window, huts[0]);
+    expect(Math.abs(east)).toBeLessThan(2);
+    expect(Math.abs(south)).toBeLessThan(3.5);
+  }
+  expect(new Set(windows.map(({ key }) => key)).size).toBe(windows.length);
 });

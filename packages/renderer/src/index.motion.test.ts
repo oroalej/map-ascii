@@ -101,6 +101,7 @@ import { roadProgram, roadStripPass } from './roads';
 import { focusPulse } from './focus';
 import type { FolklorePacket } from './life/folklore';
 import { daylight, solarPosition } from './life/sun';
+import { cloudField } from './life/cloud-looks';
 import { cloudCover, driftClouds, MIST, moonThrough, SKY, skyAnchor } from './life/sky';
 import { soaksTo, WETNESS } from './life/rain';
 import { LIGHTNING, strikeAt } from './life/lightning';
@@ -1612,6 +1613,53 @@ describe('live motion preference', () => {
       cloudCover(atCityMinutes(date, { lng: 0 }, 720), seed, 0, 1),
     );
   });
+  it('closes the sky on a gray day, dry and without shadows, and opens it for whoever wants the sun', async () => {
+    atlas.destroy();
+    const from = Array.from({ length: 12 }, () => 1);
+    atlas = createAtlas(canvas, {
+      tilesUrl: '/test.pmtiles',
+      bounds: [-1, -1, 1, 1],
+      initialCamera: { lat: 0, lng: 0, zoom: 18 },
+      year: 2026,
+      life: { enabled: false, time: 720, wind: 'live' },
+      climate: {
+        wind: [],
+        default: { from: 90, strength: 'calm' },
+        source: 'test',
+        clouds: {
+          looks: from.map((_, i) => (i < 6 ? 'rows' : 'heaps')),
+          gray: from,
+          source: 'test',
+        },
+      },
+      now: () => new Date('2026-07-29T12:00:00Z'),
+    });
+    await vi.dynamicImportSettled();
+    const said = vi.fn();
+    atlas.on('showerchange', said);
+    let at = 0;
+    const sky = () => {
+      draw((at += 2000));
+      return vi.mocked(glyphPass).mock.calls.at(-1)![11]!;
+    };
+    expect(sky()).toMatchObject({ gray: 1, cloudCover: 1, rain: 0, wet: 0, kind: undefined });
+    expect(sky().clouds).toEqual(cloudField('heaps', 90));
+    expect(atlas.getRain()).toBe('overcast');
+    expect(atlas.getSurroundings().gray).toBe(1);
+    // No rain, or the light of a sunrise, is asked for with an open sky.
+    atlas.setLife({ rain: 'none' });
+    expect(sky().gray).toBe(0);
+    expect(sky().cloudCover).toBeLessThan(1);
+    expect(atlas.getRain()).toBeUndefined();
+    expect(said).toHaveBeenCalledWith(false);
+    atlas.setLife({ rain: 'live', time: 'sunset' });
+    expect(sky().gray).toBe(0);
+    // One that is picked stays, and a storm has a sky of its own.
+    atlas.setLife({ rain: 'overcast' });
+    expect(sky()).toMatchObject({ gray: 1, rain: 0 });
+    atlas.setLife({ wind: 'storm' });
+    expect(sky()).toMatchObject({ gray: 0, cloudCover: 1 });
+  });
   it('keeps ordinary agents when Wind or Time changes clear folklore', async () => {
     atlas.destroy();
     const original = InlineHosts.createConfiguredInlineHost,
@@ -2149,6 +2197,16 @@ describe('live motion preference', () => {
     expect(requests.at(-1)!.step.tapPointer).toEqual({ revision: 1, left: true });
     draw(30_260);
     expect(requests.at(-1)!.step.tapPointer).toBeUndefined();
+  });
+  it('takes a click where nobody has been drawn yet', async () => {
+    await usePauseMode('all');
+    const capture = vi.spyOn(TapCapture, 'captureTap').mockReturnValue(true);
+    draw(100);
+    input.intents!.tap([20, 20], 'mouse');
+    const [, , { owners, life }] = capture.mock.lastCall!;
+    expect(owners.length).toBeGreaterThan(0);
+    expect(owners.every((owner) => owner === 0)).toBe(true);
+    expect(life).toHaveLength(owners.length * 4);
   });
   it('tells the simulation whether the wind is one for kites, as the visitor has it', async () => {
     const original = InlineHosts.createConfiguredInlineHost;
@@ -4263,6 +4321,7 @@ describe('live motion preference', () => {
       latest: () => latest,
       setProcessions() {},
       setEmergency() {},
+      setFarmland() {},
       setLive() {},
       play: () => false,
       stop() {},
@@ -4683,6 +4742,7 @@ describe('live motion preference', () => {
         latest: () => latest,
         setProcessions() {},
         setEmergency() {},
+        setFarmland() {},
         setLive() {},
         play: () => false,
         stop() {},
@@ -4745,6 +4805,7 @@ describe('live motion preference', () => {
       latest: () => visible,
       setProcessions() {},
       setEmergency() {},
+      setFarmland() {},
       setLive,
       play: () => true,
       stop() {},
@@ -6005,6 +6066,7 @@ describe('label focus in the renderer frame', () => {
       latest: () => undefined,
       setProcessions() {},
       setEmergency() {},
+      setFarmland() {},
       setLive() {},
       play: () => false,
       stop() {},
@@ -6067,6 +6129,7 @@ describe('label focus in the renderer frame', () => {
       latest: () => known.filter(({ due }) => due <= at).at(-1)?.view,
       setProcessions() {},
       setEmergency() {},
+      setFarmland() {},
       setLive() {},
       play: () => false,
       stop() {},

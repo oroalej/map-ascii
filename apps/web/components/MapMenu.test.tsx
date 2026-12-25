@@ -165,7 +165,7 @@ const mediaChanged = (next: Partial<typeof media>) =>
 /** Whether it is dark on the map, what falls there, and the clouds and the rain on the mountain. */
 let sky: {
   dark: boolean;
-  falls?: RainKind;
+  falls?: RainKind | 'overcast';
   clouds: boolean;
   rain: MountainRain | null;
   tide: TideNow | null;
@@ -671,12 +671,14 @@ it('says why the wind, life, speech, emoji and events cannot be used', async () 
 it('names the rain that falls, and says why none does', async () => {
   await mount(DESKTOP);
   const note = () => described(group('Rain'));
-  const fall = (falls: RainKind) => skyChanged({ falls });
+  const fall = (falls: RainKind | 'overcast') => skyChanged({ falls });
   expect(note()).toBeUndefined();
   fall('downpour');
   expect(note()).toBe('It pours now.');
   fall('sunshower');
   expect(note()).toBe('It rains in the sunshine now.');
+  fall('overcast');
+  expect(note()).toBe('It is a gray day.');
   // A rain that was picked says it by itself, but for one that waits for the sun.
   act(() => radio('Rain', 'In sunshine').click());
   expect(useLifeStore.getState().rain).toBe('sunshower');

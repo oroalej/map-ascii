@@ -1091,6 +1091,7 @@ export class LifeWorld {
       | 'ahead'
       | 'sunAltitude'
       | 'cover'
+      | 'sky'
       | 'windPreset'
       | 'chill'
       | 'sprouts'

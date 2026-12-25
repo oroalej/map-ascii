@@ -111,6 +111,7 @@ import type { Washed } from './life/dust';
 import type { MudView } from './life/mud';
 import type { TrailPoint } from './life/mist';
 import type { VisibleAgent } from './life/simulate';
+import { type CloudField, fieldUniforms } from './life/sky';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
 import type { YearNow } from './life/year';
@@ -632,6 +633,7 @@ export function frameLighting(
     u_candleFlareRadius: candleFlare?.radius ?? [1, 1],
     u_cloudCover: weather.cloudCover ?? 0,
     u_cloudSeed: weather.cloudSeed ?? 0,
+    ...fieldUniforms(weather.clouds),
     u_cloudDetail: weather.cloudDetail ?? false,
     u_meterOrigin: weather.meterOrigin ?? [0, 0],
     u_meterStep: weather.meterStep ?? [0, 0],
@@ -666,6 +668,7 @@ const NOON: FrameLighting = {
   u_candleFlareRadius: [1, 1],
   u_cloudCover: 0,
   u_cloudSeed: 0,
+  ...fieldUniforms(),
   u_cloudDetail: false,
   u_meterOrigin: [0, 0],
   u_meterStep: [0, 0],
@@ -761,6 +764,8 @@ const texels = (targets: CellTargets): Texels => {
 
 /** The CPU raster belonging to these targets, without allocating or resetting it. */
 export const lifeRaster = (targets: CellTargets) => texelsOf.get(targets) ?? null;
+/** The same where nobody has been drawn yet: with nobody on it. */
+export const emptyRaster = texels;
 export type LabelObstacle = { left: number; top: number; width: number; height: number };
 /** Detached current collision footprints, including halos and rotated bounds. */
 export function labelObstacles(
@@ -1050,6 +1055,10 @@ export type Weather = {
   cloudDetail?: boolean;
   /** How dark the clouds' shadows may be here, 0–1; as dark as they are if it doesn't say. */
   cloudShadows?: number;
+  /** How they lie on the ground in this season (life/cloud-looks.ts); absent: the same all year. */
+  clouds?: CloudField;
+  /** How far the sky is closed on a dry day, 0–1 (life/gray-days.ts). */
+  gray?: number;
   meterOrigin?: readonly [number, number];
   meterStep?: readonly [number, number];
   cloudOffset?: readonly [number, number];

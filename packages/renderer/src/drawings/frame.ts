@@ -12,6 +12,7 @@ import type { VisibleAgent } from '../life/simulate';
 import type { LitScreen } from '../life/streaks';
 import { gustUniforms } from '../life/gusts';
 import { moonShown } from '../life/moon';
+import type { MoonCast } from '../life/moon';
 import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
@@ -106,6 +107,8 @@ export type DrawingFrame = PickGrid & {
   sun: Sun | null;
   /** Where it is, below the horizon too: its last light is still on the treetops (drawings/gold.ts). */
   sunAt?: Sun | undefined;
+  /** The moon while things have a shadow under it (life/moon.ts). */
+  moonCast?: MoonCast | undefined;
   /** 0-1: how much of what buildings and trees cast is in its target now (shadows.ts). */
   shadows?: number | undefined;
   daylight: number;

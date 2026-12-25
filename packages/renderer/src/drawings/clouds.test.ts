@@ -163,6 +163,40 @@ it('asks for no program at night, or while the legend has something in focus', (
   expect(prepareProgram).not.toHaveBeenCalled();
 });
 
+it('grays the ground on a gray day, crowns and all, and nobody’s shadow is on it', () => {
+  const info = { program: 'clouds', uniformSetters: {} };
+  programs.optional = new Map([['ascii-clouds', { info }]]);
+  const gray = { ...some, cloudCover: 1, gray: 1 } as never;
+  const drawn = () => vi.mocked(setChangedUniforms).mock.lastCall![1];
+  expect(paint({ weather: gray })).toBe(true);
+  expect(drawn()).toMatchObject({ u_gray: 1, u_cloudDepth: 0, u_dark: [0, 0], u_moonDark: 0 });
+  expect(drawArrays).toHaveBeenCalledOnce();
+  // As far as there is daylight to be gray, and not over what the legend has in focus.
+  paint({ weather: gray, daylight: 0.5 });
+  expect(drawn()).toMatchObject({ u_gray: 0.5 });
+  expect(paint({ weather: gray, daylight: 0 })).toBe(false);
+  expect(paint({ weather: gray, focused: true })).toBe(false);
+});
+
+it('shades the ground under the moon, from close up, and none of the crowns', () => {
+  const info = { program: 'clouds', uniformSetters: {} };
+  programs.optional = new Map([['ascii-clouds', { info }]]);
+  const cast = 'casts';
+  programs.shadows = { texture: cast } as never;
+  const moon = { sun: null, daylight: 0, moonCast: { azimuth: 180, altitude: 60, shade: 0.8 } };
+  const drawn = () => vi.mocked(setChangedUniforms).mock.calls.splice(0);
+  expect(paint({ ...moon, shadows: 1 })).toBe(true);
+  const [ground_, crowns] = drawn().map(([, uniforms]) => uniforms);
+  expect(ground_).toMatchObject({ u_casts: cast, u_moonDark: 0.8, u_dark: [0, 0], u_gray: 0 });
+  // Away from the moon, which stands in the south.
+  expect((ground_!.u_sunFall as number[])[1]).toBeCloseTo(-1);
+  expect(crowns).toEqual({ u_dark: [0, 0], u_moonDark: 0 });
+  expect(paint({ ...moon, shadows: 0 })).toBe(false);
+  expect(paint({ ...moon, shadows: 1, focused: true })).toBe(false);
+  expect(paint({ ...moon, shadows: 1, view: { camera: camera(14) } as never })).toBe(false);
+  expect(paint({ ...moon, shadows: 1, moonCast: undefined })).toBe(false);
+});
+
 it('shades the ground’s characters, and none of the crowns over them', () => {
   const info = { program: 'clouds', uniformSetters: {} };
   programs.optional = new Map([['ascii-clouds', { info }]]);
