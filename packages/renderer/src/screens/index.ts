@@ -45,9 +45,12 @@ export type ScreenScene = {
 /** One in so many of the slides comes with its tune, once somebody is near enough to hear it. */
 const TUNES = 3;
 const NONE: readonly LitScreen[] = [];
-const SILENT: readonly WildCue[] = [];
+const SILENT: readonly Tune[] = [];
 /** Where nothing moves a click changes the picture at once: not again within so many s, or it flashes. */
 const REST = 0.6;
+
+/** The tune of an ad, and where it is seen from. */
+export type Tune = { at: [number, number]; cue: WildCue };
 
 type Screen = LitScreen & {
   id: number;
@@ -60,6 +63,11 @@ type Screen = LitScreen & {
   /** The slide whose tune came with a click, and when that was, s. */
   heard?: number;
   pressed?: number;
+};
+
+const tuneOf = (screen: Screen, nth: number): Tune => {
+  const [lng, lat] = screen.at;
+  return { at: before(screen, 8), cue: { kind: 'jingle', id: nth, lng, lat } };
 };
 
 export class Screens {
@@ -98,18 +106,18 @@ export class Screens {
   }
 
   /** What they show now, and the tunes that start with it; without a scene there are no screens. */
-  step(scene: ScreenScene | undefined): readonly WildCue[] {
+  step(scene: ScreenScene | undefined): readonly Tune[] {
     this.scene = scene;
     this.lit = scene ? this.screens : NONE;
     if (!scene) return SILENT;
-    let cues: WildCue[] | undefined;
+    let tunes: Tune[] | undefined;
     for (const screen of this.screens) {
       const on = this.on(screen, scene);
       const seconds = scene.time + screen.ahead;
       const { nth } = slideAt(seconds);
       const next = screen.nth !== undefined && nth === screen.nth + 1;
       if (on && next && nth !== screen.heard && nth % TUNES === 0)
-        (cues ??= []).push({ kind: 'jingle', id: nth, lng: screen.at[0], lat: screen.at[1] });
+        (tunes ??= []).push(tuneOf(screen, nth));
       screen.nth = nth;
       if (!on || !inside(screen.at, scene.view, BESIDE)) {
         screen.columns = screen.rests = undefined;
@@ -121,7 +129,7 @@ export class Screens {
         screen.columns = columnsAt(screen.id, seconds);
       screen.rests = rests;
     }
-    return cues ?? SILENT;
+    return tunes ?? SILENT;
   }
 
   /** Whether any of them is in the view, for the legend. */
@@ -146,11 +154,7 @@ export class Screens {
    * The visitor clicked there, `now` s by the clock: it goes on to its next ad. `at` is where that is
    * seen from.
    */
-  press(
-    place: LngLat,
-    slack: number,
-    now: number,
-  ): { at: [number, number]; cue: WildCue } | undefined {
+  press(place: LngLat, slack: number, now: number): Tune | undefined {
     const { scene } = this;
     const hit = this.at(place, slack);
     if (!scene || !hit) return undefined;
@@ -161,11 +165,8 @@ export class Screens {
       // Its own tune comes now, and not again as the slide does.
       hit.heard = slideAt(seconds).nth + 1;
     }
-    const [lng, lat] = hit.at;
-    return {
-      at: before(hit, 8),
-      cue: { kind: 'jingle', id: hit.heard ?? 0, lng, lat, asked: true },
-    };
+    const { at, cue } = tuneOf(hit, hit.heard ?? 0);
+    return { at, cue: { ...cue, asked: true } };
   }
 
   readonly draw = drawScreens;

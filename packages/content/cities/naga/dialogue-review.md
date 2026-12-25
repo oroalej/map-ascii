@@ -268,7 +268,7 @@ Two new moods got words: `foggy` (10 lines for people, 9 for drivers) and `lit`,
 
 On 2026-12-25 `dazzled` was added, for whoever gets headlights in their eyes (8 lines, and 2 for children), and 8 lines for drivers under a roof who can hardly see in a downpour (`rained`; motorcycles and bicycles had their own).
 
-On 2026-12-25 `bigscreen` was added, for whoever looks up at an LED screen that was clicked (8 lines, and 2 for children). "Garo sinehan" (like a movie house), "Garo aldaw digdi" (like daytime here) and the loans "sale", "ads", "video" and "TV" are the ones to ask a Naga speaker about.
+On 2026-12-25 `bigscreen` was added, for whoever looks up at an LED screen that was clicked, or that plays a tune (8 lines, and 2 for children). "Garo sinehan" (like a movie house) and the loans "sale", "ads", "video" and "TV" are the ones to ask a Naga speaker about.
 
 - All of it is original and fictional. **No native speaker has reviewed it.**
 - There is no conversation about fog, because no condition says that there is any.

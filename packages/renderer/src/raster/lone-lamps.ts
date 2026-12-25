@@ -60,6 +60,17 @@ const near = (p: TilePoint, line: readonly TilePoint[], reach: number) =>
     return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y) < reach;
   });
 
+/** Whether a place is in the box round these points, or so far beside it: that alone rules out most. */
+const boxed = (points: readonly TilePoint[], reach: number) => {
+  let [west, north, east, south] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const { x, y } of points) {
+    [west, east] = [Math.min(west, x), Math.max(east, x)];
+    [north, south] = [Math.min(north, y), Math.max(south, y)];
+  }
+  return ({ x, y }: TilePoint) =>
+    x > west - reach && x < east + reach && y > north - reach && y < south + reach;
+};
+
 /**
  * `LAMP_STRIDE` numbers a lamp, as `placeTileLamps` has them. A tile's unit is `unitMeters` there, and
  * `across` m at the equator: the lattice of the world goes by that, for every row of tiles has its own
@@ -73,19 +84,9 @@ export function placeLoneLamps(
   origin: TilePoint = { x: 0, y: 0 },
 ): number[] {
   const m = 1 / unitMeters;
-  const boxes = lit.map((line) => {
-    const [xs, ys] = [line.map(({ x }) => x), line.map(({ y }) => y)];
-    const reach = LONE.lit * m;
-    return {
-      ...{ line, west: Math.min(...xs) - reach, east: Math.max(...xs) + reach },
-      ...{ north: Math.min(...ys) - reach, south: Math.max(...ys) + reach },
-    };
-  });
+  const streets = lit.map((line) => ({ line, by: boxed(line, LONE.lit * m) }));
   const free = (p: TilePoint) =>
-    !boxes.some(
-      ({ line, west, east, north, south }) =>
-        p.x > west && p.x < east && p.y > north && p.y < south && near(p, line, LONE.lit * m),
-    );
+    !streets.some(({ line, by }) => by(p) && near(p, line, LONE.lit * m));
   const found: { p: TilePoint; first: number; lamp: readonly number[] }[] = [];
   /** The `n`th of `id`, at `p`, that shines at `way` from there; `foot` is what it stands clear of. */
   const add = (
@@ -135,6 +136,7 @@ export function placeLoneLamps(
     }
   }
   const reach = LONE.field * m;
+  const plots = fields.map((field) => ({ field, by: boxed(field[0] ?? [], reach) }));
   for (const { ring, id } of fields.length ? cottages : []) {
     if (sample(id, 0, DRAWS.there) >= LONE.house || ring.length < 4) continue;
     const middle = ring
@@ -143,8 +145,10 @@ export function placeLoneLamps(
         (sum, p) => ({ x: sum.x + p.x / (ring.length - 1), y: sum.y + p.y / (ring.length - 1) }),
         { x: 0, y: 0 },
       );
+    const beside = plots.filter(({ by }) => by(middle));
+    if (!beside.length) continue;
     const around = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => ({ x: middle.x + x! * reach, y: middle.y + y! * reach })); // prettier-ignore
-    if (!fields.some((field) => around.some((p) => insidePolygon(field, p)))) continue;
+    if (!beside.some(({ field }) => around.some((p) => insidePolygon(field, p)))) continue;
     // On one of its longer walls.
     const walls = ring
       .slice(1)

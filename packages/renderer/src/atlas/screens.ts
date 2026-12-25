@@ -1,5 +1,5 @@
 import { characterMeters, isFar } from '../characters';
-import type { Screens } from '../screens';
+import type { Screens, Tune } from '../screens';
 import { feelAt } from './answers';
 import { type AtlasState, lifeActive } from './state';
 import { stormsHere } from './storm';
@@ -23,12 +23,18 @@ export const loadScreens = (atlas: AtlasState) =>
     () => {},
   );
 
+/** The tune of an ad, and at most `most` of those before it look up. */
+const play = (atlas: AtlasState, { at, cue }: Tune, most: number) => {
+  atlas.emit('cue', cue);
+  feelAt(atlas, at, ['bigscreen'], 22, most);
+};
+
 /** What the screens show now: they are of our own day, and no story is told with them. */
 export const stepScreens = (atlas: AtlasState, time: number) => {
   const { all } = atlas.screens;
   if (!all?.any) return;
   const still = atlas.reducedMotion;
-  const cues = all.step(
+  const tunes = all.step(
     stormsHere(atlas)
       ? {
           time: still ? 0 : time,
@@ -39,7 +45,9 @@ export const stepScreens = (atlas: AtlasState, time: number) => {
         }
       : undefined,
   );
-  if (lifeActive(atlas)) for (const cue of cues) atlas.emit('cue', cue);
+  // Only close by are they seen, and heard.
+  if (!tunes.length || !lifeActive(atlas) || isFar(atlas.camera)) return;
+  for (const tune of tunes) play(atlas, tune, 1);
 };
 
 /** Whether the legend is to name them. */
@@ -59,9 +67,7 @@ export const screenAt = (atlas: AtlasState, point: Point, pointerType: string) =
 export const pressScreen = (atlas: AtlasState, point: Point, pointerType: string) => {
   if (!screenAt(atlas, point, pointerType)) return false;
   const now = performance.now() / 1000;
-  const { at, cue } = atlas.screens.all!.press(groundAt(atlas, point), slack(atlas, pointerType), now)!; // prettier-ignore
+  play(atlas, atlas.screens.all!.press(groundAt(atlas, point), slack(atlas, pointerType), now)!, 2);
   atlas.drawDirty = true;
-  atlas.emit('cue', cue);
-  feelAt(atlas, at, ['bigscreen'], 22, 2);
   return true;
 };

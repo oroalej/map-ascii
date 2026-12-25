@@ -65,15 +65,17 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
   if (frame.focused || frame.beams === false || shows <= 0) return 0;
   const place = placed(frame);
   const lights: { off: number; parts: readonly number[] }[] = [];
-  const add = ({ x, y }: Spot, reach: number, parts: readonly number[]) => {
+  const beside = ({ x, y }: Spot, reach: number) => {
     const far = reach / metersPerPx;
-    if (x < -far || y < -far || x > view.width + far || y > view.height + far) return;
-    lights.push({ off: Math.hypot(x - view.width / 2, y - view.height / 2), parts });
+    return x < -far || y < -far || x > view.width + far || y > view.height + far;
   };
+  const add = ({ x, y }: Spot, parts: readonly number[]) =>
+    lights.push({ off: Math.hypot(x - view.width / 2, y - view.height / 2), parts });
   for (const { at, way, width, high, columns } of screens) {
     if (!columns) continue;
     const [spot, half] = [place(at), columns.length / 2];
-    add(spot, LIGHT.reach + width / 2, [
+    if (beside(spot, LIGHT.reach + width / 2)) continue;
+    add(spot, [
       ...[spot.x, spot.y, ...way],
       ...[LIGHT.reach, width / 2, high, LIGHT.bright * shows],
       ...averageOf(columns.slice(0, half)),
@@ -81,13 +83,14 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
     ]);
   }
   for (const { out: off, state, tip, seed, rising } of loneOf(fixtures)) {
-    if ((off && !rising) || state === LampState.dead || frame.unpowered?.(tip)) continue;
+    if ((off && !rising) || state === LampState.dead) continue;
     // One that comes on may blink; its light on the ground only grows.
     const { pool, tint } = rising ?? { pool: 1, tint: 0 };
     if (!pool) continue;
     const spot = place(tip);
+    if (beside(spot, LONE_LAMP.radius) || frame.unpowered?.(tip)) continue;
     const color = LAMP_TINTS[(tint || seed >> 3) - 1] ?? STREAK.colors.lamp;
-    add(spot, LONE_LAMP.radius, [
+    add(spot, [
       ...[spot.x, spot.y, 0, 0],
       ...[LONE_LAMP.radius, 0, LONE_LAMP.high, LONE_LAMP.strength * pool * shows],
       ...color,
