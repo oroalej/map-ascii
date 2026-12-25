@@ -64,6 +64,18 @@ it('draws every craft, turned any way, from its plan in the characters of the ma
         expectSound(craftStamp(craft, 0, angle, size, true));
 });
 
+it('keeps the load a truck has while it turns', () => {
+  const roles = (size: (typeof sizes)[number], look: number, angle: number) => {
+    const { cells } = craftStamp('truck', look, angle, size);
+    return new Set(cells.filter((_, i) => i % 2));
+  };
+  for (const size of sizes)
+    for (const look of [0, 1, 3]) {
+      const loaded = [0, 0.4, 0.8, 1.2, Math.PI / 2].map((angle) => roles(size, look, angle).has(Role.crown)); // prettier-ignore
+      expect(new Set(loaded).size, `${size.join(' by ')}, load ${look}`).toBe(1);
+    }
+});
+
 it('lights a blinker front and rear, beside the vehicle on the side it turns to', () => {
   const tall = sizes[0][1] / sizes[0][0];
   for (const [angle, side] of [

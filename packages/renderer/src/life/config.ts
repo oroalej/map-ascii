@@ -372,6 +372,11 @@ export const FILTER = {
  */
 export const STALL = { terrainSeconds: 8, anySeconds: 20 } as const;
 /**
+ * A vehicle that a wall or something parked has kept from getting on for so many seconds in view
+ * squeezes past: until it is clear of it, only this much less of its body counts, m.
+ */
+export const SQUEEZE = { after: 20, width: 0.7, length: 1 } as const;
+/**
  * Turn back after this many active seconds attempting a blocked walking route; from fixed
  * obstacles at once, once at least `terrainMinWalkM` has been walked since the last turn back.
  * Someone shut in, who turned back less than `pocketM` ago, stands about for `linger` seconds
