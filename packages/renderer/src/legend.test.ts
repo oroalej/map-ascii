@@ -527,7 +527,7 @@ describe('legendEntries life', () => {
     expect(simulated(16, 'people', 'pets', 'vendors', 'stalls', 'moods')).toEqual([]);
   });
 
-  it('lists fish, frogs and puddles once there are some, never for the water or the street alone', () => {
+  it('lists fish, frogs, puddles and rainwater once there are some, never for the water or the street alone', () => {
     const of = (life: boolean, ...seen: Seen[]) =>
       legendEntries('dark', 20, ['water_river', 'road_mid'], { life, inView: looking(...seen) })
         .filter((e) => legendGroup(e) === 'Simulated')
@@ -535,14 +535,53 @@ describe('legendEntries life', () => {
     const fish = { id: 'info:fish', label: 'Fish (simulated)', focus: undefined };
     const frogs = { id: 'info:frogs', label: 'Frogs (simulated)', focus: undefined };
     const puddles = { id: 'info:puddles', label: 'Puddles (simulated)', focus: undefined };
+    const runoff = {
+      id: 'info:runoff',
+      label: 'Rainwater in the streets (simulated)',
+      focus: undefined,
+    };
     expect(of(true)).toEqual([]);
     expect(of(true, 'fish', 'frogs', 'puddles')).toEqual([fish, frogs, puddles]);
     // It rains with Life off as well.
-    expect(of(false, 'fish', 'frogs', 'puddles')).toEqual([puddles]);
+    expect(of(false, 'fish', 'frogs', 'puddles', 'runoff')).toEqual([puddles, runoff]);
     // Before anything has looked, they are not promised.
     const ids = legendEntries('dark', 20, ['water_river'], { life: true }).map((e) => e.id);
     expect(ids).not.toContain('info:fish');
     expect(ids).not.toContain('info:puddles');
+    expect(ids).not.toContain('info:runoff');
+  });
+
+  it('shows the pale front of a wave among the silt of the rainwater', () => {
+    const [entry] = legendEntries('dark', 13, [], { inView: looking('runoff') }).filter(
+      ({ id }) => id === 'info:runoff',
+    );
+    const colors = entry!.colors!;
+    expect(colors).toHaveLength(entry!.glyphs.length);
+    expect(colors[entry!.glyphs.indexOf('/')]).not.toBe(entry!.color);
+    expect(colors[0]).toBe(entry!.color);
+  });
+
+  it('lists flooded streets near and from afar, with Life on or off, once there are some', () => {
+    const of = (zoom: number, life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', zoom, ['road_mid'], { life, inView: looking(...seen) }).find(
+        ({ id }) => id === 'info:flood',
+      );
+    const flood = { label: 'Flooded streets (simulated)', classes: [] };
+    for (const zoom of [20, 16]) {
+      expect(of(zoom, true, 'flood')).toMatchObject(flood);
+      expect(of(zoom, false, 'flood')).toMatchObject(flood);
+      expect(of(zoom, true, 'puddles')).toBeUndefined();
+    }
+    expect(legendGroup(of(20, true, 'flood')!)).toBe('Simulated');
+  });
+  it('lists the mud after a flood while some is on the screen', () => {
+    const of = (...seen: Seen[]) =>
+      legendEntries('dark', 20, ['road_mid'], { life: false, inView: looking(...seen) }).find(
+        ({ id }) => id === 'info:mud',
+      );
+    expect(of('mud')).toMatchObject({ label: 'Mud after the flood (simulated)', classes: [] });
+    expect(legendGroup(of('mud')!)).toBe('Simulated');
+    expect(of('flood')).toBeUndefined();
   });
 
   it('lists kites while one is in the air, which light up with their strings', () => {
@@ -559,6 +598,21 @@ describe('legendEntries life', () => {
     // Before anything has looked, none are promised.
     const ids = legendEntries('dark', 18, undefined, { life: true }).map((e) => e.id);
     expect(ids).not.toContain('life:kites');
+  });
+
+  it('lists fallen branches while one is in view, and lights them up', () => {
+    const of = (life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', 19, [], { life, inView: looking(...seen) }).find(
+        ({ id }) => id === 'life:branches',
+      );
+    expect(of(true, 'branches')).toMatchObject({
+      label: 'Fallen branches (simulated)',
+      focus: { classes: [], life: ['branches'] },
+    });
+    expect(of(true, 'traffic', 'people')).toBeUndefined();
+    expect(of(false, 'branches')).toBeUndefined();
+    const ids = legendEntries('dark', 19, undefined, { life: true }).map((e) => e.id);
+    expect(ids).not.toContain('life:branches');
   });
 
   it('lists fireflies while some are out, and only with Life on', () => {

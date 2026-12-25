@@ -3,7 +3,7 @@ import type { EmergencyData, ProcessionRoute } from '@atlas/shared';
 import type { LifeHost } from './host';
 import { deferredHost } from './deferred-host';
 
-function fixture() {
+function fixture(waits?: () => boolean) {
   const host = {
     sync: vi.fn(),
     clearTiles: vi.fn(),
@@ -21,7 +21,7 @@ function fixture() {
   const create = vi.fn((_routes: readonly ProcessionRoute[]) => host);
   let active = true;
   const route = { id: 'fixture' } as ProcessionRoute;
-  const deferred = deferredHost(create, () => active, { processions: [route] });
+  const deferred = deferredHost(create, () => active, { processions: [route] }, waits);
   return {
     host,
     create,
@@ -101,4 +101,29 @@ it('never constructs while inactive or after disposal', () => {
   third.deferred.dispose();
   third.deferred.dispose();
   expect(third.host.dispose).toHaveBeenCalledOnce();
+});
+it('starts nothing while it waits, and then plays what was asked for last', () => {
+  let waiting = true;
+  const { host, create, deferred } = fixture(() => waiting);
+  expect(deferred.start()).toBeUndefined();
+  deferred.setLive('fixture', 0.5, '2026');
+  expect(deferred.play('unknown')).toBe(false);
+  expect(deferred.play('fixture')).toBe(true);
+  expect(create).not.toHaveBeenCalled();
+  waiting = false;
+  deferred.start();
+  expect(create).toHaveBeenCalledOnce();
+  expect(host.setLive).toHaveBeenLastCalledWith('fixture', 0.5, '2026');
+  expect(host.play).toHaveBeenCalledExactlyOnceWith('fixture');
+  // What was stopped, or of other routes, isn't played.
+  for (const drop of ['stop', 'setProcessions'] as const) {
+    waiting = true;
+    const other = fixture(() => waiting);
+    other.deferred.play('fixture');
+    if (drop === 'stop') other.deferred.stop();
+    else other.deferred.setProcessions([]);
+    waiting = false;
+    other.deferred.start();
+    expect(other.host.play).not.toHaveBeenCalled();
+  }
 });

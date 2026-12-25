@@ -1,11 +1,12 @@
 'use client';
 
-import type { WindChoice } from '@atlas/renderer';
+import type { RainChoice, WindChoice } from '@atlas/renderer';
 import {
   FLASHLIGHT_ZOOM,
   seasonalWind,
   windArrow,
   type ClimateConfig,
+  type RainKind,
   type RuntimeDialogueCatalog,
   type RuntimeSeasonConfig,
   type RuntimeStreetWorks,
@@ -15,14 +16,20 @@ import { useFocusReturn } from '@/lib/focus';
 import { useReducedMotion } from '@/lib/motion';
 import { useMouse } from '@/lib/screen';
 import { flashlightNear, toggleFlashlight, useFlashlightStore } from '@/state/flashlight';
-import { TIME_CHOICES, useLifeStore, WIND_CHOICES, type TimeChoice } from '@/state/life';
+import {
+  RAIN_CHOICES,
+  TIME_CHOICES,
+  useLifeStore,
+  WIND_CHOICES,
+  type TimeChoice,
+} from '@/state/life';
 import { useMenuStore } from '@/state/menu';
 import { QUALITY_CHOICES, useQualityStore } from '@/state/quality';
 import { useAtlasInstance, useAtlasStore } from '@/state/store';
 import { usePastShown } from '@/state/timeline';
 import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
-import { useShowering } from '@/state/weather';
+import { useRain } from '@/state/weather';
 import { EventStatus } from './EventStatus';
 import { LifeControls } from './LifeControls';
 import { capitalize, Choices, MenuSection, Toggle } from './MenuControls';
@@ -34,16 +41,20 @@ import styles from './MenuPanel.module.css';
 export const TIME_LABELS: Record<TimeChoice, string> = {
   live: 'Live',
   dawn: '06:00',
+  sunrise: 'Sunrise',
   morning: '08:00',
   noon: '12:00',
   afternoon: '15:00',
+  sunset: 'Sunset',
   dusk: '18:00',
   night: '22:00',
 };
 
-const TIME_TITLES = {
+const FIXED_TITLE = 'A fixed time of day in the city: its light and its traffic';
+const TIME_TITLES: Partial<Record<TimeChoice, string>> = {
   live: 'The time of day in the city now',
-  fixed: 'A fixed time of day in the city: its light and its traffic',
+  sunrise: 'Watch the sun come up over the city. Pick it again to see it again.',
+  sunset: 'Watch the sun go down over the city. Pick it again to see it again.',
 };
 
 const WIND_TITLES: Record<WindChoice, string> = {
@@ -54,12 +65,40 @@ const WIND_TITLES: Record<WindChoice, string> = {
   storm: 'A storm, with lightning',
 };
 
+export const RAIN_LABELS: Record<RainChoice, string> = {
+  live: 'Live',
+  none: 'None',
+  drizzle: 'Drizzle',
+  steady: 'Steady',
+  downpour: 'Downpour',
+  sunshower: 'In sunshine',
+};
+
+const RAIN_TITLES: Record<RainChoice, string> = {
+  live: 'Showers that come and go by themselves, as often as in the city that month',
+  none: 'No rain',
+  drizzle: 'Fine drops from a low gray sky',
+  steady: 'Rain that goes on evenly',
+  downpour: 'A cloudburst: water runs down the streets',
+  sunshower: 'Rain while the sun shines',
+};
+
+/** What the menu says while one of the live showers falls. */
+const PASSING: Record<RainKind, string> = {
+  drizzle: 'It drizzles now.',
+  steady: 'It rains now.',
+  downpour: 'It pours now.',
+  sunshower: 'It rains in the sunshine now.',
+};
+
 /** The time of day in the city, its light and its traffic. An event being played has its own. */
 function TimeControl() {
   const time = useLifeStore((s) => s.time);
   const replaying = useUiStore((s) => s.procession?.live === false);
   // Not a note: its line would move the events from under the pointer that starts one.
   const why = replaying ? 'The event sets the time while it plays.' : undefined;
+  const pick = (next: TimeChoice) =>
+    useLifeStore.setState(({ picked = 0 }) => ({ time: next, picked: picked + 1 }));
   return (
     <Choices
       label="Time"
@@ -69,18 +108,16 @@ function TimeControl() {
       options={TIME_CHOICES.map((value) => ({
         value,
         label: TIME_LABELS[value],
-        title: why ?? TIME_TITLES[value === 'live' ? 'live' : 'fixed'],
+        title: why ?? TIME_TITLES[value] ?? FIXED_TITLE,
       }))}
       disabled={replaying}
-      onChoose={(next) => useLifeStore.setState({ time: next })}
+      onChoose={pick}
+      onAgain={time === 'sunrise' || time === 'sunset' ? pick : undefined}
     />
   );
 }
 
-/**
- * The wind over grass, trees and water, with an arrow the way the season's wind blows. The live
- * wind also says when a shower passes.
- */
+/** The wind over grass, trees and water, with an arrow the way the season's wind blows. */
 function WindControl({
   climate,
   timezone,
@@ -91,7 +128,6 @@ function WindControl({
   const wind = useLifeStore((s) => s.wind);
   const reduced = useReducedMotion();
   const { month } = useCityToday(timezone);
-  const shower = useShowering();
   return (
     <Choices
       label="Wind"
@@ -103,14 +139,41 @@ function WindControl({
         title: WIND_TITLES[value],
       }))}
       disabled={reduced}
-      note={
-        reduced
-          ? 'Still while your system asks for reduced motion.'
-          : shower && wind === 'live'
-            ? 'A shower is passing.'
-            : undefined
-      }
+      note={reduced ? 'Still while your system asks for reduced motion.' : undefined}
       onChoose={(next) => useLifeStore.setState({ wind: next })}
+    />
+  );
+}
+
+/** What falls. The live rain also says what is falling. */
+function RainControl({ showers }: { showers: boolean }) {
+  const rain = useLifeStore((s) => s.rain) ?? 'live';
+  const wind = useLifeStore((s) => s.wind);
+  const reduced = useReducedMotion();
+  const falls = useRain();
+  const note = reduced
+    ? 'None while your system asks for reduced motion.'
+    : wind === 'storm'
+      ? 'The storm brings its own.'
+      : rain === 'sunshower' && falls === 'drizzle'
+        ? 'The sun is down, so it only drizzles.'
+        : rain !== 'live'
+          ? undefined
+          : wind !== 'live' && showers
+            ? 'Showers come with the live wind.'
+            : falls && PASSING[falls];
+  return (
+    <Choices
+      label="Rain"
+      value={rain}
+      options={RAIN_CHOICES.map((value) => ({
+        value,
+        label: RAIN_LABELS[value],
+        title: RAIN_TITLES[value],
+      }))}
+      disabled={reduced || wind === 'storm'}
+      note={note}
+      onChoose={(next) => useLifeStore.setState({ rain: next })}
     />
   );
 }
@@ -255,6 +318,7 @@ export function MenuPanel({
       <MenuSection title="Sky and season">
         <TimeControl />
         <WindControl climate={climate} timezone={timezone} />
+        <RainControl showers={!!climate?.showers} />
         {!past && climate?.mountain && (
           <MountainRow mountain={climate.mountain} climate={climate} timezone={timezone} />
         )}

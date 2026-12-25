@@ -3,8 +3,7 @@ import type { Mover, Walker } from './simulate';
 
 /**
  * Whether a group walks in the rain with no umbrella over any of them (a child walks under their
- * adult's). Rain only falls at full strength (wind.ts `rainFor`), where the rain's share of
- * umbrellas outweighs the sun's, so the sun's altitude doesn't change who is under one.
+ * adult's). Only the rain's umbrellas count here: in sunshine a few more are up against the sun.
  */
 export function exposed(group: readonly Walker[] | undefined, rain: number): boolean {
   if (!group?.length || rain <= 0) return false;

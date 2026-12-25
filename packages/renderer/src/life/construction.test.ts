@@ -151,6 +151,17 @@ describe('a construction site', () => {
     }
   });
 
+  it('has nobody there while water stands on its ground, a curb higher than the street', () => {
+    const { life, step, show } = siteAt(62);
+    const wading = { depth: () => 0.4 };
+    Object.assign(life, { wading });
+    step(60);
+    expect(crewOf(show())).toEqual([]);
+    wading.depth = () => 0.12;
+    step(60);
+    expect(crewOf(show())).not.toEqual([]);
+  });
+
   it('has nobody there at night, in heavy rain, or once it is done', () => {
     const { step, show } = siteAt(62);
     expect(crewOf(show())).not.toEqual([]);

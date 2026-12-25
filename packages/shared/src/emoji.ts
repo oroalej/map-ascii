@@ -2,6 +2,8 @@
 import { SPEECH_ZOOM } from './zoom';
 
 export const EMOJI_ZOOM = SPEECH_ZOOM;
+/** A sign over something that has gone wrong shows from farther out. */
+export const SIGN_ZOOM = 17;
 export const EMOJI_EVENING = { start: 16 * 60, end: 6 * 60 } as const;
 /** `cloud`: one on the pack's mountain that was blown open. It is only ever `cloudy` or `raining`. */
 export const EMOJI_SUBJECTS = ['person', 'driver', 'dog', 'cat', 'bird', 'cloud'] as const;
@@ -69,6 +71,7 @@ export const EMOJI_MOODS = [
   'bell',
   'bark',
   'dizzy',
+  'zap',
   'halt',
   'hungry',
   'phone',
@@ -79,6 +82,8 @@ export const EMOJI_MOODS = [
   'chilly',
   'raining',
   'flooding',
+  'sunrise',
+  'sunset',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
 export const DRINKING_MOODS = ['cheers', 'beer'] as const;
@@ -155,6 +160,7 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   bell: '🔔',
   bark: '📢',
   dizzy: '😵',
+  zap: '⚡',
   halt: '✋',
   hungry: '🍚',
   phone: '📱',
@@ -165,6 +171,8 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   chilly: '🥶',
   raining: '🌧️',
   flooding: '🌊',
+  sunrise: '🌅',
+  sunset: '🌇',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},

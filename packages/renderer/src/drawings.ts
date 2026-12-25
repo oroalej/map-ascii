@@ -8,12 +8,18 @@
 import type { CameraState } from '@atlas/shared';
 import { isFar } from './characters';
 import { layMoving, linkAgents } from './drawings/agents';
+import { drawBlackout } from './drawings/blackout';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawFog } from './drawings/fog';
 import { Marked, type Drawing } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
+import { drawDrips } from './drawings/drips';
+import { drawGold } from './drawings/gold';
+import { drawLeafShadows } from './drawings/leaf-shadows';
 import { drawRoofs, linkRoofs, linkWalls } from './drawings/roofs';
 import { linkShade } from './drawings/shade';
+import { drawSteam } from './drawings/steam';
+import { drawStreaks } from './drawings/streaks';
 import {
   drawFarStreets,
   drawFurniture,
@@ -45,13 +51,17 @@ export { treesReady } from './drawings/trees';
 /** In the order they lie over each other. */
 const GROUND: readonly Drawing[] = [
   drawStreets,
+  (gl, programs, targets, frame) => frame.runoff?.near(gl, programs, targets, frame),
   drawBeds,
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   drawFog,
   drawRoofs,
   drawFarStreets,
+  (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,
+  drawLeafShadows,
   drawFurniture,
+  drawDrips,
   drawLeaves,
 ];
 
@@ -59,19 +69,29 @@ const GROUND: readonly Drawing[] = [
  * All that stands where it is. The trees are over whoever moves, who is drawn after them and more
  * often (ascii.ts): they mark their characters in the stencil, and the rest keep off those.
  */
-export const drawGround: Drawing = (gl, programs, targets, frame) => {
+export const drawGround: Drawing = (gl, programs, targets, shown) => {
+  // What has set still says which side of a roof is the bright one (sunlight.ts `sunward`).
+  const frame = { ...shown, sun: shown.sunAt ?? shown.sun };
   for (const draw of GROUND) draw(gl, programs, targets, frame);
   gl.enable(gl.STENCIL_TEST);
   gl.stencilFunc(gl.ALWAYS, Marked.trees, Marked.trees);
   gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
   drawTrees(gl, programs, targets, frame);
   gl.disable(gl.STENCIL_TEST);
+  drawGold(gl, programs, targets, frame);
+  drawBlackout(gl, programs, targets, frame);
 };
 
 /** The shadows on it, also of whoever moves, who are laid out for them first (drawings/clouds.ts). */
 export const shadeGround: typeof shadeCharacters = (gl, programs, targets, frame, ...rest) => {
   layMoving(gl, programs, targets, frame);
   return shadeCharacters(gl, programs, targets, frame, ...rest);
+};
+
+/** What wet ground shows, in every frame. */
+export const drawWet: Drawing = (gl, programs, targets, frame) => {
+  drawStreaks(gl, programs, targets, frame);
+  drawSteam(gl, programs, targets, frame);
 };
 
 /**

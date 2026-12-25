@@ -261,18 +261,30 @@ it('darkens the roofs of whoever sleeps, and none before it is known who does', 
   expect(uniforms().pick.u_awake).toBe(awake);
 });
 
-it('lets rain fall as characters that lean with the wind', () => {
+it('lets rain fall as characters that lie along the wind, and in sheets only when it pours', () => {
   const { pass } = setup();
-  const rainy = (dir: [number, number]) => {
+  const rainy = (dir: [number, number], more: Partial<AsciiFrame['weather']> = {}) => {
     pass(view(), 'Mono', {
-      weather: { rain: 1, wind: { dir, strength: 1, from: 0 } },
+      weather: { rain: 1, wind: { dir, strength: 1, from: 0 }, ...more },
+      rainColor: [1, 1, 1],
       time: 12,
     });
     const { print } = uniforms();
-    expect(print).toMatchObject({ u_rain: 1, u_time: 12, u_rainSlant: dir[0] });
-    return LETTERS[print.u_rainGlyph as number];
+    expect(print.u_time).toBe(12);
+    return print as Record<string, number[]>;
   };
-  expect([rainy([1, 0]), rainy([0, 1]), rainy([-1, 0])]).toEqual(['\\', '|', '/']);
+  const strokes = (
+    [
+      [1, 0],
+      [1, 1],
+      [0, 1],
+      [-1, 1],
+    ] as [number, number][]
+  ).map((dir) => LETTERS[rainy(dir).u_dropGlyphs![0]!]);
+  expect(strokes).toEqual(['-', '\\', '|', '/']);
+  expect(rainy([1, 1]).u_dense![1]).toBeGreaterThan(0.1);
+  expect(rainy([1, 1], { kind: 'drizzle' }).u_dense![1]).toBe(0);
+  expect(rainy([1, 1], { rain: 0 }).u_dense).toEqual([0, 0]);
 });
 
 it('lights the printed characters with the flashlight, and picks none anew for it', () => {
@@ -363,13 +375,19 @@ it("draws over the ground's characters before they are printed", () => {
       programs.ascii!.framebuffer,
     ]);
   });
-  pass(v, 'Mono', { drawGround, drawMoving });
+  // Between them come the lights in the wet ground, for whoever moves to be over.
+  const drawWet = vi.fn(() => {
+    expect(calls.blitFramebuffer).toHaveBeenCalled();
+    expect(drawMoving).toHaveBeenCalledTimes(drawWet.mock.calls.length - 1);
+  });
+  pass(v, 'Mono', { drawGround, drawWet, drawMoving });
   const at: unknown = expect.objectContaining({ slots, box });
   expect(drawGround).toHaveBeenCalledExactlyOnceWith(at);
   expect(drawMoving).toHaveBeenCalledExactlyOnceWith(at);
   expect(calls.useProgram!.mock.calls).toEqual([['pick'], ['print']]);
-  pass(v, 'Mono', { drawGround, drawMoving, fresh: false });
+  pass(v, 'Mono', { drawGround, drawWet, drawMoving, fresh: false });
   expect(drawGround).toHaveBeenCalledOnce();
+  expect(drawWet).toHaveBeenCalledTimes(2);
   expect(drawMoving).toHaveBeenCalledTimes(2);
   expect(calls.useProgram!.mock.calls.slice(2)).toEqual([['print']]);
   expect(calls.generateMipmap).toHaveBeenCalledOnce();

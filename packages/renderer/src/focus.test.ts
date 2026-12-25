@@ -66,6 +66,8 @@ it('separates vendor attendants, pets, paddlers and carabao from their drawing c
   const string = { cls: 'life_bird', bit: CellBit.bird, string: true } as const;
   expect(lifeFocusOf({ ...base, line: { points: [], paints: [], layer: string } })).toBe('kites');
   expect(lifeFocusOf({ ...base, kind: 'bird', kite: { pull: 0 } })).toBe('kites');
+  const branch = { length: 4, width: 2, seed: 7, fallen: 1, withered: 0, tree: [0, 0], crown: 4 } as const; // prettier-ignore
+  expect(lifeFocusOf({ ...base, kind: 'vehicle', prop: 'branch', branch })).toBe('branches');
 });
 it('adds descriptors after class merging and keeps hardware ineligible', () => {
   const entries = legendEntries('dark', 20, undefined, {

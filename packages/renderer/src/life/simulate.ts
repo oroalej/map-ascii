@@ -19,6 +19,7 @@ import {
   type EmergencyData,
   type FlywayConfig,
   type ParkingSlot,
+  type RainKind,
 } from '@atlas/shared';
 import {
   traitOf,
@@ -34,6 +35,7 @@ import { RouteCalls } from './route-calls';
 import { Buyers, type Buying } from './buyers';
 import type { FootWorld } from './on-foot';
 import { Outings, outForAWhile, type Sent } from './outings';
+import { Voices } from './say';
 import { Narrows, NARROWS, type NarrowWorld, type TileNarrows } from './narrows';
 import { bornLane, homeLane, laneFlow, laneIndex, lanePatience, lanesWanted } from './lane-choice';
 import { NEWCOMERS, Newcomers, crossings, paceOn, type NewcomerWorld } from './newcomers';
@@ -41,7 +43,16 @@ import { Oncoming } from './oncoming';
 import { endFlash, flashOf, OvertakingMoods } from './overtaking-moods';
 import { Passing, PASSING } from './passing';
 import { ServiceVehicles, type ServiceState } from './service-vehicles';
-import { StreetWorks, type StreetWork, type WorksThing } from './street-works';
+import { StreetWorks, type StreetWork, type Tool, type WorksThing } from './street-works';
+import { Branches, type FallenBranch } from './branches';
+import { RescueBoat, type RescueLook } from './rescue-boat';
+import { REPAIRS } from './road-repair';
+import { StalledCars, type Engine } from './stalled';
+import { groundFor } from './branch-spots';
+import { LineRepair, type Boom } from './line-repair';
+import { WADE, type Flood } from './flood';
+import { turnedBy, Waders } from './waders';
+import { onCall, Wading } from './wade';
 import { WorksCues } from './works-cues';
 import {
   peddlerBodies,
@@ -92,7 +103,7 @@ import { showerOver, showersIn, type Cloudburst } from './cloudburst';
 import { Dazzle, type LifeLight } from './dazzle';
 import { Drenched } from './drenched';
 import { Thunder, THUNDER, thunderstruck } from './thunder';
-import type { CloudsHere, MountainRain, EmojiSubject, EmojiMood } from '@atlas/shared';
+import type { CloudsHere, DialogueProfile, EmojiMood, EmojiSubject, MountainRain } from '@atlas/shared'; // prettier-ignore
 import {
   EMOJI,
   EmojiObserver,
@@ -165,6 +176,8 @@ import {
   activityLevels,
   type Activity,
   BIRD_SWAY,
+  BIRD_BATH,
+  BIRD_COVER,
   BIRD_WEATHER,
   BIRDS,
   FORAGE,
@@ -441,18 +454,21 @@ import {
   type RailCraft,
   type ResolvedTraffic,
 } from './vehicles';
-import { PROCESSION, ProcessionScene, type LngLatBounds } from './procession';
+import { PROCESSION, type LngLatBounds } from './procession';
+import { ProcessionScene } from './procession-scene';
 import { hashString, random } from './random';
 import { hazard, headlightsOn, visibleLamps, type VehicleLamps } from './lamps';
 import { SPRAY, VehicleEffectTracker, vehicleEffects } from './vehicle-effects';
 import {
   PuffStore,
   PuffSelector,
-  EMPTY_PUFFS,
   PUFF,
   PUFF_STRIDE,
   sample as hashSample,
+  exhaustKind,
+  spawnPuff,
 } from './exhaust';
+import { EMPTY_PUFFS } from './agent-frame';
 import { STAMP_MIN_CELLS } from './vehicles';
 import {
   collectSeasonAnchors,
@@ -960,7 +976,11 @@ export type LifeEnv = {
   ahead?: number;
   folkloreDisturber?: { lng: number; lat: number };
   sunAltitude?: number;
+  /** How much of the sky is clouded, 0–1 (life/sky.ts `cloudCover`). */
+  cover?: number;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
+  /** Whether a storm may leave its marks here: it is today's city, and nothing of its past is told. */
+  storms?: true;
   /** The clouds on the pack's mountain, where the view is on its slopes. */
   slopes?: CloudsHere | undefined;
   /** What rain on that mountain has come to, for the whole city. */
@@ -970,6 +990,16 @@ export type LifeEnv = {
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
   levels?: Activity;
   rain: number;
+  /** What kind of rain falls: `rain` only says how much whoever is out in it minds. */
+  falls?: RainKind | undefined;
+  /** How wet the streets are, 0–1 (rain.ts): what people say of them goes by it, not what they do. */
+  wetStreets?: number;
+  /** How hard it really rains, for the birds: a drizzle doesn't send them in. Without it, `rain`. */
+  rainfall?: number;
+  /** The water in the low streets (life/flood.ts); absent while they are dry. */
+  flood?: Flood;
+  /** How fast a car goes at most that has died in it, m/s (life/stalled.ts). */
+  stalled?: ReadonlyMap<Mover, number>;
   wind?: { dir: readonly [number, number]; strength: number };
 };
 
@@ -1216,6 +1246,10 @@ export type Flock = {
   takeoff?: Point & { age: number; seconds: number; extent: number };
   /** Where it was just clicked, which it keeps clear of like the mouse for a moment. */
   fright?: FlockPointer & { left: number };
+  /** The tree whose leaves hide it from the rain (config.ts `BIRD_COVER`), in tile units. */
+  cover?: BirdCover;
+  /** Just out of the leaves, it goes round once and then comes down where it is wet. */
+  bathes?: 'soon' | 'now';
   /** Bounds of independently flying members; absent during ordinary flock flight. */
   flightBounds?: { minX: number; minY: number; maxX: number; maxY: number };
   /** Seconds left of scattering, after a gust flushed it out of a tree. */
@@ -1227,6 +1261,38 @@ export type Flock = {
   rank: number;
   birds: Bird[];
 };
+
+/** `x`, `y` is the trunk, and up to `reach` from it a bird can't be seen for the leaves. */
+export type BirdCover = {
+  x: number;
+  y: number;
+  reach: number;
+  /** About to go there; on its way or in there; and on its way out. */
+  stage: 'soon' | 'in' | 'out';
+  /** Seconds until it goes, and once the rain is over, until it leaves. */
+  wait: number;
+  /** How far it still is from closing up, 1 to 0. */
+  open: number;
+};
+
+/** A flock's own number, 0-1, for what no other flock should do at the same moment. */
+const ownOf = (flock: Flock, what: number) => (flock.rank * 97.13 + what * 0.61803398875) % 1;
+
+/** Whether the leaves of the tree it shelters in are over a place. */
+const isCovered = ({ cover }: Flock, x: number, y: number) =>
+  !!cover &&
+  cover.stage !== 'soon' &&
+  (x - cover.x) ** 2 + (y - cover.y) ** 2 < cover.reach * cover.reach;
+
+/** Which of a flock in the leaves looks out of them at `time`, s, and how far through that, 0-1. */
+function peeking(flock: Flock, time: number) {
+  const [every, lasts] = BIRD_COVER.peeks;
+  const turn = time / every + ownOf(flock, 3);
+  const at = ((turn % 1) * every) / lasts;
+  return flock.perched && flock.cover?.stage === 'in' && at < 1
+    ? { bird: flock.birds[Math.floor(turn) % flock.birds.length], at }
+    : undefined;
+}
 
 /** Smooth acceleration after this bird's own mouse-flush reaction delay. */
 function takeoffProgress(flock: Flock, bird: Bird) {
@@ -1240,12 +1306,17 @@ function takeoffProgress(flock: Flock, bird: Bird) {
 
 /** Scale of the current resting or scattered flight formation. */
 function birdSpread(flock: Flock) {
-  return flock.perched
-    ? PERCH.spread / BIRD_SPECIES[flock.species].spread[1]
+  const spread = flock.perched
+    ? perchSpread(flock)
     : flock.landed
       ? 1
       : 1 + (3 * flock.scatter) / PERCH.scatter;
+  const { cover } = flock;
+  if (cover?.stage !== 'in') return spread;
+  const far = Math.hypot(flock.x - cover.x, flock.y - cover.y) / cover.reach;
+  return spread * Math.max(cover.open, Math.min(1, far / (BIRD_COVER.closes / BIRD_COVER.leaves)));
 }
+const perchSpread = ({ species }: Flock) => PERCH.spread / BIRD_SPECIES[species].spread[1];
 
 function birdTurn(flock: Flock, bird: Bird, wobble: number) {
   return flock.perched || flock.landed ? bird.phase * 6 : wobble + bird.phase * 6;
@@ -1313,6 +1384,7 @@ export class TileLife {
     duration = 2.5,
     delay = 0,
     lifetime = 5,
+    wordless = false,
   ) {
     (this.tapRequests ??= new TapReactions()).add(
       {
@@ -1323,6 +1395,7 @@ export class TileLife {
         speaking: false,
         duration,
         expires: clock + delay + lifetime,
+        ...(wordless && { wordless: true }),
       },
       clock + delay,
     );
@@ -1390,6 +1463,16 @@ export class TileLife {
     (this.tapDash ??= new WeakMap()).set(m, clock + seconds);
     m.pause = 0;
     this.scenes.letGo(m);
+  }
+  /** A cloud out of a vehicle's tailpipe, if it is near enough to have one. */
+  cough(m: Mover, clock: number, aside: number) {
+    const sourceId = vehicleEffects(m)?.sourceId,
+      kind = exhaustKind(m.vehicle);
+    if (sourceId === undefined || !kind || !m.vehicle) return;
+    const pose = this.pose(m);
+    this.puffs.add(
+      spawnPuff(sourceId, m.vehicle, { kind, thick: true }, pose, pose, clock, PUFF.life[1], aside, clock, 1, this.perMeter, undefined), // prettier-ignore
+    );
   }
   /**
    * A driver told to move on ends their stop, or backs up a little and tries again where something
@@ -1946,6 +2029,8 @@ export class TileLife {
   /** Tile units per meter. */
   readonly perMeter: number;
   roadTerrain!: PreparedRoadTerrain;
+  /** While water stands in the low streets. */
+  wading?: Wading;
   private idleGuard?: (owner: GroundAgent, minimum?: number) => boolean;
   private readonly idleBodies: Body[] = [];
   private readonly rng: () => number;
@@ -2200,6 +2285,7 @@ export class TileLife {
             y: m.y + m.hy * this.perMeter,
           }),
         ),
+      outlook: (at) => this.momentHost.outlook(at),
     });
     if (!deferred) complete(this.prepare());
   }
@@ -2309,6 +2395,7 @@ export class TileLife {
         m.routing = { ...m.routing, route: { from: m.routing.turns, exits: route } };
     };
     this.scenes.relocated = (m) => this.relocated(m);
+    this.scenes.stride = (m) => this.stride(m);
     this.scenes.cell = () => this.crossingMinimum;
     yield* this.scenes.prepare(geo, this.stalls);
     yield* this.spawnCats();
@@ -3862,6 +3949,10 @@ export class TileLife {
 
   /** The pace a mover wants now. The drift eases a vehicle down; it never makes one brake. */
   private cruise(m: Mover): number {
+    const speed = this.dryCruise(m);
+    return this.wading?.drive(m, speed) ?? speed;
+  }
+  private dryCruise(m: Mover): number {
     const speed = this.passing.pace(m, cruise(m, this.scenes.raining), this.coasting);
     if (m.kind !== 'boat' && !hasTemperament(m)) return speed;
     const eased = speed * paceDrift(m, this.crossingClock),
@@ -4474,6 +4565,8 @@ export class TileLife {
       b.length = Math.max(memberSize(w.figure).length, minimum);
       b.width = Math.max(memberSize(w.figure).width, minimum);
       b.kind = sent && !sent.inStreet ? BODY_KIND.fixed : BODY_KIND.human;
+      // Right at what they push they leave it room to go.
+      if (sent?.work === 'push') b.length = b.width = 0.6;
       const waiting = a.crossingWait?.waiting?.poses[i];
       if (waiting)
         Object.assign(b, waiting, {
@@ -4514,6 +4607,14 @@ export class TileLife {
     this.idleGuard = guard;
   }
 
+  /** Whether somebody on foot stands in the water: they go slowly there, and don't linger. */
+  wades(owner: GroundAgent): boolean {
+    return !!this.wading && this.wading.afoot(owner) > WADE.wet;
+  }
+  /** How fast they get on in it at most, tile units per second. */
+  stride(owner: GroundAgent): number {
+    return this.wading?.stride(owner) ?? Infinity;
+  }
   /**
    * Idle opportunities require every physical body to be entirely off the carriageway, or even a
    * space `minimum` m wide round each.
@@ -5244,7 +5345,7 @@ export class TileLife {
         this.perMeter,
         (before, minimum) => this.canIdle(g, minimum) && (!guard || guard(g, before, false)),
       );
-      if (!this.canIdle(g)) g.pause = 0;
+      if (!this.canIdle(g) || this.wades(g)) g.pause = 0;
       if (g.pause > 0) {
         g.pace = 0;
         g.pause -= dt;
@@ -5269,7 +5370,7 @@ export class TileLife {
       const move = this.crossingWaits.limit(
         g,
         this.crossingTarget,
-        wanted,
+        Math.min(wanted, this.stride(g) * dt),
         this.crossingClock,
         this.crossingMinimum,
       );
@@ -5973,6 +6074,23 @@ export class TileLife {
     return moved;
   }
 
+  /** The exits a vehicle chooses from: a light one shuns deep water. */
+  private openExits(m: Mover, vertex: number): readonly number[] {
+    const options = this.exitOptions(m, vertex);
+    return this.wading?.open(m, options, vertex) ?? options;
+  }
+  /** A street that has filled up since a light vehicle chose it is no longer its choice. */
+  private replanForWater(m: Mover) {
+    const exit = m.routing?.plan?.exit ?? m.next;
+    if (exit === undefined || exit < 0 || m.junctionRoute || onCall(m)) return;
+    const vertex = m.dir === 1 ? this.last(m.line) : this.first(m.line);
+    if (this.junctionTable?.granted(m) || !this.wading!.shut(m, exit, vertex)) return;
+    if (this.openExits(m, vertex).includes(exit)) return;
+    m.next = undefined;
+    if (m.routing?.plan)
+      m.routing = { ...m.routing, plan: undefined, signal: undefined, indicating: false };
+  }
+
   exitOptions(m: Pick<Mover, 'kind' | 'line' | 'dir'>, vertex: number): number[] {
     const options: number[] = [];
     this.writeExitOptions(m.kind, m.line, m.dir, vertex, options);
@@ -6109,16 +6227,17 @@ export class TileLife {
         m.emergency.target,
       );
     const { route, turns } = m.routing,
-      called = route?.exits[turns - route.from];
+      called = route?.exits[turns - route.from],
+      open = this.wading?.open(m, options, vertex) ?? options;
     const arrived = m.line * 2 + (m.dir === 1 ? 1 : 0);
     const back = this.endHeading(arrived, vertex);
     let exit = routed
       ? routed.option
       : called !== undefined && options.includes(called)
         ? called
-        : options[Math.floor((pick / 0x1_0000_0000) * options.length)]!;
+        : open[Math.floor((pick / 0x1_0000_0000) * open.length)]!;
     const { count, width } = this.directionalLanes(m.line);
-    if (count > 1 && options.length > 1 && !intended && exit !== called && !routed) {
+    if (count > 1 && open.length > 1 && !intended && exit !== called && !routed) {
       const lane = laneIndex(m.chosenLane ?? m.lane, count);
       const crosses = (code: number) => {
         const side = turnSide([-back[0], -back[1]], this.endHeading(code, vertex));
@@ -6129,7 +6248,7 @@ export class TileLife {
       const left = (m.dir * (this.along[vertex]! - this.along[m.from]!) - m.d) / this.perMeter;
       const limits = steerLimits(m.vehicle, m.speed / this.perMeter);
       if (left - LANE.clear < crosses(exit) * steerLength(width, 0, limits))
-        exit = options.reduce((best, code) => (crosses(code) < crosses(best) ? code : best), exit);
+        exit = open.reduce((best, code) => (crosses(code) < crosses(best) ? code : best), exit);
     }
     const outward = [arrived, ...options].map((code) => this.endHeading(code, vertex));
     const arms = new Set(
@@ -6171,7 +6290,7 @@ export class TileLife {
     );
     if (!hasTurnSignals(m.vehicle)) {
       if (remaining <= reach && m.next === undefined) {
-        const options = this.exitOptions(m, vertex);
+        const options = this.openExits(m, vertex);
         const key = m.line * 2 + (m.dir === 1 ? 1 : 0);
         m.next =
           enteredExits?.get(key) ??
@@ -6208,11 +6327,12 @@ export class TileLife {
       m.routing = { ...m.routing, plan: this.plannedExit(m, end, options) };
     let code = m.routing?.plan?.exit ?? m.next;
     if (code === undefined && options.length) {
+      const open = this.wading?.open(m, options, end) ?? options;
       code =
-        options[
+        open[
           Math.floor(
             (hashString(`${this.routingSeed}/${m.rank}/${m.line}/${m.dir}`) / 0x1_0000_0000) *
-              options.length,
+              open.length,
           )
         ];
       m.next = code;
@@ -6306,6 +6426,7 @@ export class TileLife {
       }
       return;
     }
+    const open = this.wading?.open(m, options, vertex) ?? options;
     const code =
       this.committedExit(
         options,
@@ -6317,7 +6438,7 @@ export class TileLife {
       (m.train
         ? this.straightest(m, options)
         : m.vehicle
-          ? options[Math.floor(this.vehicleExitDraw(m, vertex) * options.length)]!
+          ? open[Math.floor(this.vehicleExitDraw(m, vertex) * open.length)]!
           : this.walkerExit(
               m,
               options,
@@ -6644,8 +6765,22 @@ export class TileLife {
   }
 
   /** Route plans and lane progress are prepared for every tile before world arbitration. */
-  prepareTraffic(active: (m: Mover) => boolean) {
+  /**
+   * The water stands so high in the streets now. Where a tile comes with it standing there already,
+   * these are the light vehicles in it that were only just put down: they wouldn't have gone in.
+   */
+  comesUnder(flood: Flood | undefined): Mover[] {
+    const { wading } = this;
+    this.wading = flood && (wading ?? new Wading(this, this.along, flood));
+    if (!flood) return [];
+    this.wading!.rise(flood.level);
+    return wading
+      ? []
+      : this.movers.filter((m) => m.v === undefined && !m.emergency && this.wading!.floods(m));
+  }
+  prepareTraffic(active: (m: Mover) => boolean, flood?: Flood) {
     const { movers, perMeter: pm } = this;
+    this.comesUnder(flood);
     if (this.speeds.length < movers.length) {
       const size = Math.max(movers.length, 2 * this.speeds.length);
       this.speeds = new Float64Array(size);
@@ -6675,6 +6810,7 @@ export class TileLife {
         );
       }
       if (isUrgent(m)) this.urgentCount++;
+      if (this.wading) this.replanForWater(m);
       this.prepareTurn(m, i);
       if (this.junctionIndex.hasLinked) this.prepareSignalRoute(m);
       this.progress[i] = (m.dir * this.along[m.from]! + m.d) / pm;
@@ -7418,8 +7554,18 @@ export class TileLife {
 
   /** Whether a curb is clear of junctions, lights, crossings, road ends and parked vehicles. */
   private curbside({ road: line, along, x, y }: CurbSpot): boolean {
+    const pm = this.perMeter;
+    return (
+      this.quietStreet(line, along, HAILING.clear) &&
+      !this.parked.some(
+        (p) => Math.hypot(p.x - x, p.y - y) / pm < VEHICLES[p.vehicle].length / 2 + HAILING.parked,
+      )
+    );
+  }
+  /** Whether a street is clear of junctions, lights, crossings and its ends for so many m each way. */
+  quietStreet(line: number, along: number, clear: number): boolean {
     const pm = this.perMeter,
-      reach = HAILING.clear * pm,
+      reach = clear * pm,
       room = [along, this.lineLength(line) - along] as const;
     if (Math.min(...room) < reach) return false;
     for (const i of [0, 1] as const)
@@ -7430,10 +7576,7 @@ export class TileLife {
       !this.signals.near(line, along, reach) &&
       !this.railCrossings.near(line, along, reach) &&
       !this.narrows?.near(line, along, reach) &&
-      !this.pedestrianCrossings.near(line, { x: middle.x / pm, y: middle.y / pm }, HAILING.clear) &&
-      !this.parked.some(
-        (p) => Math.hypot(p.x - x, p.y - y) / pm < VEHICLES[p.vehicle].length / 2 + HAILING.parked,
-      )
+      !this.pedestrianCrossings.near(line, { x: middle.x / pm, y: middle.y / pm }, clear)
     );
   }
 
@@ -8551,7 +8694,7 @@ export class TileLife {
       (!near || near(m.x, m.y)) &&
       (!env?.levels || m.rank < moverShare(m, env.levels)) &&
       !this.scenes.hidden(m);
-    this.prepareTraffic(active);
+    this.prepareTraffic(active, env?.flood);
     table.begin(new Set([this]));
     this.requestJunctions(
       table,
@@ -8610,6 +8753,7 @@ export class TileLife {
     input.owner = undefined;
     input.mover = undefined;
     input.gatherer = undefined;
+    input.wading = undefined;
     input.visit = undefined;
     input.passenger = undefined;
     input.cursorShaded = false;
@@ -8663,6 +8807,7 @@ export class TileLife {
       const input = this.emojiInput(m, subject, admitted);
       input.cursorShaded = subject === 'person' && this.scenes.cursorShaded(m);
       input.mover = m;
+      input.wading = this.wading;
       input.figure = m.group?.[0]?.figure;
       input.vendor = undefined;
       input.visit = visits ? this.scenes.visits.get(m) : undefined;
@@ -8678,6 +8823,7 @@ export class TileLife {
       const input = this.emojiInput(g, 'person', admitted);
       input.cursorShaded = this.scenes.cursorShaded(g);
       input.gatherer = g;
+      input.wading = this.wading;
       input.figure = g.walker.figure;
       input.held = input.arrival = input.still = input.vendor = undefined;
     }
@@ -9052,6 +9198,7 @@ export class TileLife {
         continue;
       }
       let intentionalHold = false;
+      let turnsBack = false;
       if (m.kind === 'vehicle') {
         if (!this.scenes.held(m)) this.updateFilter(i, table);
         if (m.vehicle) {
@@ -9170,6 +9317,14 @@ export class TileLife {
             intentionalHold = true;
           if (this.narrows?.vehicleLimit(m, dt, limit, env?.diagnostics)) intentionalHold = true;
           if (this.oncoming.vehicleLimit(m, dt, limit, env?.diagnostics)) intentionalHold = true;
+          turnsBack = !!this.wading?.halt(m, dt, limit) && !m.maneuver;
+          const stalled = env?.stalled?.get(m);
+          if (stalled !== undefined) {
+            limit.target = Math.min(limit.target, stalled * this.perMeter);
+            // Whoever pushes it steers round what is in its way.
+            if (!stalled) intentionalHold = true;
+            turnsBack = false;
+          }
 
           speeds[i] = limit.target;
           this.caps[i] = limit.cap;
@@ -9224,7 +9379,7 @@ export class TileLife {
             : this.dogSpeed(
                 m,
                 dt,
-                this.canIdle(m) && !((this.tapWake?.get(m) ?? 0) > clock),
+                this.canIdle(m) && !this.wades(m) && !((this.tapWake?.get(m) ?? 0) > clock),
                 fitsGround,
                 env,
               );
@@ -9281,7 +9436,7 @@ export class TileLife {
           if (speed === undefined) continue;
           speeds[i] = speed;
         } else {
-          const idle = this.canIdle(m) && !((this.tapWake?.get(m) ?? 0) > clock);
+          const idle = this.canIdle(m) && !this.wades(m) && !((this.tapWake?.get(m) ?? 0) > clock);
           const habit = this.habitOf(m, env);
           // Not back past a mouse that is still where it chased the cat from.
           if (flee) habit.turn = false;
@@ -9316,7 +9471,7 @@ export class TileLife {
             continue;
           }
         }
-        const idle = this.canIdle(m);
+        const idle = this.canIdle(m) && !this.wades(m);
         const dash =
           this.scenes.dashPace(m) ??
           ((this.tapDash?.get(m) ?? 0) > clock ? runPace(m, RUN.speed, this.perMeter) : undefined);
@@ -9385,7 +9540,7 @@ export class TileLife {
         const behind = quick ? undefined : this.overtaking.of(m)?.pace;
         const target = stopping
           ? 0
-          : Math.min(speeds[i]! * share, (behind ?? Infinity) * this.perMeter);
+          : Math.min(speeds[i]! * share, (behind ?? Infinity) * this.perMeter, this.stride(m));
         speeds[i] =
           easeSpeed(
             (m.v ?? target) / this.perMeter,
@@ -9397,6 +9552,8 @@ export class TileLife {
       }
       const walking = isWalker(m.kind);
       if (walking) {
+        if (this.wading && m.kind !== 'person')
+          speeds[i] = m.v = Math.min(speeds[i]!, this.stride(m));
         if (m.kind === 'person' && speeds[i]! > 0 && this.trafficTooClose(m, speeds[i]! * dt))
           speeds[i] = m.v = 0;
       }
@@ -9450,7 +9607,8 @@ export class TileLife {
               if (!r.inside && !table.canEnter(m, r.movement.key))
                 this.capJunction(i, r.movement, dt);
         }
-        if (pedestrianTarget && m.kind === 'vehicle') {
+        // Those who push it are all round it.
+        if (pedestrianTarget && m.kind === 'vehicle' && !env?.stalled?.has(m)) {
           const decision = pedestrianTarget(m, speeds[i]!);
           speeds[i] = decision.target;
           intentionalHold ||= decision.held;
@@ -9490,7 +9648,7 @@ export class TileLife {
         m.v = 0;
         continue;
       }
-      if (this.recoveryApproaches.has(m)) {
+      if (turnsBack || this.recoveryApproaches.has(m)) {
         // Retain the selected retreat instead of returning to the blocked nose
         // between attempts. Signal/service holds freeze it. A following cap
         // limits forward travel, while this already selected retreat stays swept.
@@ -9499,6 +9657,11 @@ export class TileLife {
           if (this.recoverVehicle(m, guard, table, recoveredLines, pass?.owns, dt)) {
             pass?.recovered?.(m);
             env?.diagnostics?.recovery(m, 'vehicle');
+            this.wading?.turned(m);
+            // A driver minds it who has to turn round for the water.
+            const mood = turnsBack && turnedBy(m);
+            if (mood && env?.emojiTime)
+              this.requestEmoji(m, 'driver', mood, env.emojiTime.clock, 2.5, 0, 5, true);
           }
         }
         m.v = 0;
@@ -9507,7 +9670,7 @@ export class TileLife {
       this.enteredExits.clear();
       if (m.kind === 'vehicle') {
         this.tickRoadTimers(m, dt);
-        this.updateLane(i, dt, table, intentionalHold);
+        this.updateLane(i, dt, table, intentionalHold || !!env?.stalled?.has(m));
         this.passing.update(i, dt, table);
       }
       // What caps its step does so along the route.
@@ -9721,6 +9884,8 @@ export class TileLife {
           ];
           if (m.kind === 'vehicle' && before.roadShift !== undefined) tries.unshift([0, 1]);
           let limit = 0;
+          /** How fast somebody blocked steps aside, m/s: slower in water. */
+          let aside = 1.5;
           const steeringSpeed = Math.min(ROAD_AVOID.steer, m.speed / this.perMeter / Math.SQRT2);
           if (
             m.kind === 'vehicle' &&
@@ -9820,6 +9985,7 @@ export class TileLife {
             ];
             // Refused only the way back to their own place: walk on at full pace beside it.
             if (drift) tries.unshift([0, 1]);
+            aside = Math.min(aside, this.stride(m) / this.perMeter);
           } else if (
             m.kind === 'vehicle' &&
             (!before.maneuver || backing) &&
@@ -9841,7 +10007,7 @@ export class TileLife {
               const was = before.avoid ?? 0;
               m.avoid = Math.max(
                 Math.min(was, -limit),
-                Math.min(Math.max(was, limit), was + side! * dt * 1.5),
+                Math.min(Math.max(was, limit), was + side! * dt * aside),
               );
               drift = m.avoid - was;
               if (share === 0 && !drift) continue;
@@ -9921,6 +10087,8 @@ export class TileLife {
         if (m.kind === 'vehicle') this.finishLateral(m, before);
         if (walking && fits) {
           m.walked = (before.walked ?? 0) + Math.max(0, moved) / this.perMeter;
+          // Nobody is carried sideways through the water: that takes steps as well.
+          if (drift && moved <= 0 && this.wades(m)) m.walked += Math.abs(drift);
           const rest = elderRest(m, before.walked ?? 0, m.walked);
           if (rest && this.canIdle(m)) m.pause = Math.max(m.pause, rest);
         }
@@ -10153,8 +10321,9 @@ export class TileLife {
           !m.maneuver &&
           (this.turnsAfter.has(m)
             ? m.roadBackoff === undefined
-            : m.waiting >= JUNCTION.giveUp || fixedAhead) &&
+            : m.waiting >= (this.wading?.giveUp(m) ?? JUNCTION.giveUp) || fixedAhead) &&
           !intentionalHold &&
+          !env?.stalled?.has(m) &&
           !pass?.recoveryAttempts?.has(m) &&
           distance > 1e-8 * this.perMeter
         ) {
@@ -10949,6 +11118,13 @@ export class TileLife {
     flock.home = -1;
     flock.landingAttempted = false;
     flock.landingBlend = 0;
+    // Those that are fresh out of the leaves come down to bathe, right where they went round.
+    const bathes = flock.bathes === 'soon' && spec.ground > 0 && prepare;
+    delete flock.bathes;
+    if (bathes && this.prepareLanding(flock)) {
+      flock.bathes = 'now';
+      return;
+    }
     if (perches > 0 && !spec.nocturnal && (roosts === 0 || this.birdRng() < spec.perch)) {
       flock.perch = Math.floor(this.birdRng() * perches);
     } else {
@@ -10970,7 +11146,12 @@ export class TileLife {
     flock.landingBlend = 0;
     flock.scatter = PERCH.scatter;
     delete flock.tapLanding;
+    delete flock.cover;
+    delete flock.bathes;
     flock.stay = 20 + (flock.birds[0]?.phase ?? 0) * 10;
+    this.toNearestRoost(flock);
+  }
+  private toNearestRoost(flock: Flock) {
     let closest = Infinity;
     for (let i = 0; i < this.geo.roosts.length / 2; i++) {
       const distance = Math.hypot(
@@ -11273,11 +11454,98 @@ export class TileLife {
     return kinds.length - 1;
   }
 
+  /** Whether one of the visitor's little clouds rains on a flock, or so close to it that it minds. */
+  private isRainedOn(flock: Flock) {
+    const minds = +!!flock.cover;
+    const beyond = BIRD_COVER.cloud[minds]! * this.perMeter;
+    return this.scenes.clouds.some(
+      ({ x, y, reach, rain }) =>
+        rain >= BIRD_COVER.rain[minds]! && Math.hypot(flock.x - x, flock.y - y) < reach + beyond,
+    );
+  }
+
+  /** It makes for the nearest tree, or stays in its own; none that the pointer is over. */
+  private chooseCover(flock: Flock, pointer?: FlockPointer) {
+    const { perches } = this.geo;
+    let [closest, tree] = [Infinity, flock.perched ? flock.perch : -1];
+    if (tree < 0)
+      for (let i = 0; i < perches.length / 2; i++) {
+        const at = { x: perches[i * 2]!, y: perches[i * 2 + 1]! };
+        const distance = Math.hypot(at.x - flock.x, at.y - flock.y);
+        if (distance >= closest || (pointer && this.pointerNear(flock, pointer, at, true)))
+          continue;
+        [closest, tree] = [distance, i];
+      }
+    if (tree < 0) return;
+    flock.cover = {
+      x: perches[tree * 2]!,
+      y: perches[tree * 2 + 1]!,
+      reach: BIRD_COVER.leaves * this.perMeter,
+      stage: 'soon',
+      wait: BIRD_COVER.starts * ownOf(flock, 1),
+      open: 1,
+    };
+    return tree;
+  }
+
+  /**
+   * From the first drops on, whoever perches is in the leaves of a tree, and nothing brings it out
+   * until the rain is over and it is day: then the whole flock bursts out, one bird after another.
+   * Whether it sits in there, and the rest of its step is off.
+   */
+  private stepCover(flock: Flock, dt: number, sheltering: boolean, env?: LifeEnv) {
+    const cover = flock.cover!;
+    if (cover.stage === 'soon') {
+      if (!sheltering) delete flock.cover;
+      else if ((cover.wait -= dt) <= 0) {
+        const { perches } = this.geo;
+        for (let i = 0; i < perches.length / 2; i++)
+          if (perches[i * 2] === cover.x && perches[i * 2 + 1] === cover.y) {
+            this.beginDeparture(flock);
+            flock.landing = flock.landed = flock.feeding = false;
+            flock.home = -1;
+            flock.perched &&= flock.perch === i;
+            flock.perch = i;
+          }
+        const [least, most] = BIRD_COVER.leaving;
+        cover.wait = least + (most - least) * ownOf(flock, 2);
+        cover.stage = 'in';
+        delete flock.bathes;
+      }
+      return false;
+    }
+    if (cover.stage === 'out') return false;
+    cover.open = Math.max(0, cover.open - dt);
+    if (!flock.perched) return false;
+    if (!sheltering && (env?.levels?.bird ?? 1) > flock.rank && (cover.wait -= dt) <= 0)
+      this.burstOut(flock);
+    return true;
+  }
+
+  private burstOut(flock: Flock) {
+    this.beginPointerTakeoff(flock, BIRD_COVER.apart);
+    flock.perched = false;
+    flock.perch = flock.home = -1;
+    flock.landingAttempted = false;
+    flock.scatter = PERCH.scatter;
+    flock.cover!.stage = 'out';
+    flock.bathes = 'soon';
+    const [least, most] = BIRD_COVER.round;
+    flock.stay = least + (most - least) * ownOf(flock, 4);
+    this.toNearestRoost(flock);
+    const { roosts } = this.geo;
+    if (roosts.length)
+      flock.angle = Math.atan2(
+        flock.y - roosts[flock.roost * 2 + 1]!,
+        flock.x - roosts[flock.roost * 2]!,
+      );
+  }
+
   /**
    * Move the flocks on. A sitting flock (in a tree, or on the ground) stays its while, unless a
-   * gust through the crown or someone coming near flushes it; in the rain (`env`) it sits it out,
-   * and flying flocks that perch head for the trees, those that land seek a safe ground patch. The
-   * wind pushes circling flocks downwind, and faster round the downwind side. Bats flit.
+   * gust through the crown or someone coming near flushes it; from the rain (`env`) flocks that
+   * perch hide in the trees (`stepCover`), and those that only land sit it out on a safe ground
+   * patch. The wind pushes circling flocks downwind, and faster round the downwind side. Bats flit.
    */
   private stepFlocks(
     dt: number,
@@ -11289,7 +11557,8 @@ export class TileLife {
     const { roosts, perches } = this.geo;
     this.river = env?.river ?? 0;
     const count = roosts.length / 2;
-    const sheltering = (env?.rain ?? 0) >= BIRD_WEATHER.shelter;
+    const rains = env?.rainfall ?? env?.rain ?? 0;
+    const [hard, over] = BIRD_COVER.rain;
     // The wind, scaled by its strength, in tile axes.
     const wind = env?.wind;
     const wx = wind ? wind.dir[0] * wind.strength : 0;
@@ -11324,8 +11593,20 @@ export class TileLife {
       if (near && !near(flock.x, flock.y) && !flyingBirdNear(flock, near)) continue;
       if (this.ownership && !this.ownership(flock)) continue;
       if (flock.fright && (flock.fright.left -= dt) <= 0) delete flock.fright;
+      const spec = BIRD_SPECIES[flock.species];
+      const sheltering =
+        rains >= (flock.cover ? over : hard) ||
+        (this.scenes.clouds.length > 0 && this.isRainedOn(flock));
+      const hides = sheltering && spec.perch > 0 && perches.length > 0;
+      if (hides && !flock.cover && !flock.takeoff && flock.scatter === 0)
+        this.chooseCover(flock, pointer);
+      if (flock.cover && this.stepCover(flock, dt, sheltering, env)) {
+        if (flock.flightBounds) this.stepBirdFlights(flock);
+        continue;
+      }
       if (
         feed &&
+        !flock.cover &&
         !feed.inhibited &&
         FORAGE_SPECIES[flock.species] &&
         !flock.landing &&
@@ -11342,17 +11623,22 @@ export class TileLife {
         if (flock.takeoff.age >= flock.takeoff.seconds) {
           delete flock.takeoff;
           for (const bird of flock.birds) delete bird.takeoff;
+          if (flock.cover?.stage === 'out') {
+            delete flock.cover;
+            if (observing && ownOf(flock, 5) < BIRD_COVER.sings) this.sing(flock, env);
+          }
         }
       }
       if (flock.departureBlend)
         flock.departureBlend = Math.max(0, flock.departureBlend - dt / FORAGE.settleSeconds);
-      const spec = BIRD_SPECIES[flock.species];
       const speed = spec.speed * this.perMeter;
       const sitting = flock.perched || flock.landed;
       if (pointer && !sitting && !flock.takeoff) this.beginBirdFlights(flock, pointer, observing);
       flock.scatter = Math.max(0, flock.scatter - dt);
       // Sitting out the rain, a flock doesn't count down its stay.
-      const committed = flock.landing || (flock.home >= 0 && flock.perch >= 0 && !flock.perched);
+      const committed =
+        flock.landing ||
+        (flock.perch >= 0 && !flock.perched && (flock.home >= 0 || flock.cover?.stage === 'in'));
       if (!(sheltering && sitting) && !committed) flock.stay -= dt;
       if (sitting) {
         // On the ground they mind only the visitor's gust.
@@ -11401,13 +11687,9 @@ export class TileLife {
       ) {
         this.pickDestination(flock);
       }
-      // Rain: those that perch head for the trees, those that land seek a safe ground patch.
-      if (sheltering && flock.scatter === 0 && flock.perch < 0 && !flock.landing) {
-        if (spec.perch > 0 && perches.length > 0) {
-          flock.perch = Math.floor(this.birdRng() * (perches.length / 2));
-        } else if (spec.ground > 0 && count > 0 && !flock.landingAttempted) {
-          this.prepareLanding(flock);
-        }
+      // Rain, and no tree to hide in: those that land seek a safe ground patch.
+      if (sheltering && !hides && flock.scatter === 0 && flock.perch < 0 && !flock.landing) {
+        if (spec.ground > 0 && count > 0 && !flock.landingAttempted) this.prepareLanding(flock);
       }
       if (flock.landing)
         flock.landingBlend = Math.min(1, flock.landingBlend + dt / FORAGE.settleSeconds);
@@ -11424,6 +11706,7 @@ export class TileLife {
         this.beginDeparture(flock);
         flock.scatter = PERCH.scatter;
         this.pickDestination(flock, { prepare: false });
+        delete flock.cover;
         flock.perch = -1;
         flock.landing = false;
         flock.landingAttempted = false;
@@ -11512,7 +11795,9 @@ export class TileLife {
       const dx = tx - flock.x;
       const dy = ty - flock.y;
       const distance = Math.hypot(dx, dy);
-      const reach = Math.min(distance, speed * 1.4 * dt);
+      // Not off yet while some are still in the leaves.
+      const off = flock.cover?.stage === 'out' && flock.takeoff ? flock.takeoff.age / flock.takeoff.seconds : 1; // prettier-ignore
+      const reach = Math.min(distance, speed * 1.4 * dt * Math.min(1, off));
       if (distance > 0) {
         flock.x += (dx / distance) * reach;
         flock.y += (dy / distance) * reach;
@@ -11598,8 +11883,14 @@ export class TileLife {
     if (bounds.minX === Infinity) delete flock.flightBounds;
   }
 
+  /** One of a flock that is out again sings, next to those that show how scared they are. */
+  private sing(flock: Flock, env?: LifeEnv) {
+    this.birdEmojiOwners.add(flock);
+    this.requestEmoji(flock, 'bird', 'music', env?.emojiTime?.clock ?? env?.clock ?? this.time);
+  }
+
   /** Preserve each bird's position through a staggered, smoothly accelerated mouse flush. */
-  private beginPointerTakeoff(flock: Flock) {
+  private beginPointerTakeoff(flock: Flock, stagger: number = BIRD_TAKEOFF.stagger) {
     const spread = birdSpread(flock);
     const wobble = this.time * 0.8;
     let seconds = 0;
@@ -11611,7 +11902,7 @@ export class TileLife {
       birdOffset(flock, bird, turn, spread, this.birdOffset);
       // Existing phase plus slot identity separates even coincident birds without RNG draws.
       const reaction = (bird.phase + i * 0.61803398875) % 1;
-      const delay = reaction * BIRD_TAKEOFF.stagger;
+      const delay = reaction * stagger;
       const duration =
         BIRD_TAKEOFF.seconds[0] +
         (BIRD_TAKEOFF.seconds[1] - BIRD_TAKEOFF.seconds[0]) * ((reaction * 1.7) % 1);
@@ -11806,6 +12097,8 @@ export type VisibleAgent = {
   dropped?: [number, number];
   /** People with a bag of garbage for the truck. */
   bag?: true;
+  /** People who wave for the rescue boat. */
+  hails?: true;
   /** One of a crew at work on the street: what they do there, and what a flagger shows. */
   work?: StreetWork;
   /**
@@ -11814,7 +12107,7 @@ export type VisibleAgent = {
    */
   worked?: number | undefined;
   /** Whose tool they carry while they do nothing, and where what they dig up is thrown. */
-  carries?: StreetWork | undefined;
+  carries?: Tool | undefined;
   throws?: { to: [number, number]; what: 'soil' | 'gravel' };
   /** What lies or stands about where the street is dug up, with `prop: 'works'`. */
   works?: WorksThing;
@@ -11822,6 +12115,19 @@ export type VisibleAgent = {
   builds?: true;
   /** A garbage truck with its hopper open, or a truck that brings sacks. */
   loading?: true;
+  /** A line truck with somebody in its basket; and on its job, with the light on its roof, whether its cones are out, the front one first. */
+  boom?: Boom;
+  cones?: readonly boolean[];
+  /** A vehicle whose engine is off, and so its headlights throw no light any more. */
+  dim?: true;
+  /** One whose driver has got out. */
+  empty?: true;
+  /** What the engine of one does that has died in the flood, until it runs again. */
+  engine?: Engine;
+  /** What a storm broke off a tree, with `prop: 'branch'`. */
+  branch?: FallenBranch;
+  /** Who is in a rescue boat, with `vehicle: 'rescueboat'`. */
+  rescue?: RescueLook;
   beacon?: Beacon;
   /** Source provenance, stable through holds; only ordinary mapped person movers set this. */
   mappedPersonMover?: boolean;
@@ -11840,7 +12146,7 @@ export type VisibleAgent = {
   /** What it looks like, from the lowest to the top, instead of what its kind does; the main thread's own only. */
   drawn?: readonly Drawn[];
   /** A transient airborne ball, packed before the ordinary person figure dispatch. */
-  prop?: 'ball' | 'event' | 'works';
+  prop?: 'ball' | 'event' | 'works' | 'branch';
   eventGround?: string;
   eventRole?: 'altar' | 'seated';
   eventFootprint?: { length: number; width: number };
@@ -11856,7 +12162,10 @@ export type VisibleAgent = {
   lat: number;
   /** A point 1 m ahead, for the heading on screen (movers only). */
   ahead?: [number, number];
-  /** How fast it goes, m/s: a train's locomotive, and a motor vehicle that throws up spray. */
+  /**
+   * How fast it goes, m/s: a locomotive, all who go through water, and a motor vehicle that throws up
+   * spray, which is heard (`Surroundings`) also where it is too small to be seen.
+   */
   speed?: number;
   /** A moving boat's wake, 0–1 by its speed (life/wakes.ts); absent when it leaves none. */
   wake?: number;
@@ -12189,8 +12498,11 @@ export class LifeWorld {
     reach: number,
     cap: number,
     moods: EmojiMood | readonly EmojiMood[],
-    duration = 2.5,
-    eligible?: (target: TapTarget) => boolean,
+    how: {
+      eligible?: (target: TapTarget) => boolean;
+      /** The nearest one who can says a line of this scene instead, at this time of day. */
+      says?: readonly [minutes: number, scene: DialogueProfile] | undefined;
+    } = {},
   ) {
     const ref = this.tiles.values().next().value;
     if (!ref) return;
@@ -12205,7 +12517,7 @@ export class LifeWorld {
           target.agent.prop ||
           target.agent.aboard ||
           target.agent.peddler ||
-          (eligible && !eligible(target)) ||
+          (how.eligible && !how.eligible(target)) ||
           seen.has(target.owner)
         )
           return [];
@@ -12216,10 +12528,17 @@ export class LifeWorld {
       })
       .sort((a, b) => a.distance - b.distance || a.index - b.index)
       .slice(0, cap);
+    let { says } = how;
+    const duration = 2.5;
     for (const [i, { target }] of people.entries()) {
-      const person = this.tapPerson(target.owner);
+      const found = this.tapPerson(target.owner);
+      const host = found?.life.momentHost.sceneHost;
+      if (says && host?.request(found!.person, this.emojiClock, ...says)) {
+        says = undefined;
+        continue;
+      }
       const mood = typeof moods === 'string' ? moods : moods[i % moods.length]!;
-      person?.life.requestEmoji(target.owner, 'person', mood, this.emojiClock, duration);
+      found?.life.requestEmoji(target.owner, 'person', mood, this.emojiClock, duration);
       this.worksCues?.react(target.owner, this.emojiClock, mood, duration);
     }
   }
@@ -12438,7 +12757,7 @@ export class LifeWorld {
     const from = { at: tileToLngLat(life.tile, pose), hx: pose.hx, hy: pose.hy };
     this.lifted.add({ id, mover, pace: mover.speed / life.perMeter, life, from });
     const { reach, most } = LIFTING.stare;
-    this.tapPeople(from, reach, most, 'gossip', undefined, (target) => target.owner !== owner);
+    this.tapPeople(from, reach, most, 'gossip', { eligible: (target) => target.owner !== owner });
     return true;
   }
   private takeOff(life: TileLife, mover: Mover) {
@@ -12758,6 +13077,7 @@ export class LifeWorld {
               },
               agent: (target, tap) =>
                 this.kites.wave(target.owner, target.agent) ??
+                this.rescue.wave(target.owner) ??
                 this.tapAnimal(target, tap, zoom) ??
                 this.tapAgent(target, minutes, zoom, rain),
               signal: (tap) => this.tapSignal(tap),
@@ -12765,17 +13085,19 @@ export class LifeWorld {
               carnival: (tap) => this.tapPeople({ ...tap, at: tap.carnival!.at }, 15, 8, 'party'),
               candle: (tap) => {
                 if (!this.seasonalConfig?.visitors) return;
-                this.tapPeople({ ...tap, at: tap.candle!.at }, 6, 8, 'pray', 2.5, (target) => {
-                  const person = this.tapPerson(target.owner)?.person;
-                  return !!person && 'seasonal' in person && person.seasonal === 'visitors';
+                this.tapPeople({ ...tap, at: tap.candle!.at }, 6, 8, 'pray', {
+                  eligible: (target) => {
+                    const person = this.tapPerson(target.owner)?.person;
+                    return !!person && 'seasonal' in person && person.seasonal === 'visitors';
+                  },
                 });
               },
               tree: (tap) => this.tapTree(tap, zoom),
               rice: (tap) => this.tapRice(tap),
-              feel: (tap, { moods, reach, cap }) =>
+              feel: (tap, { moods, reach, cap, says }) =>
                 moods[0] === 'bark'
                   ? this.barkAt(tap, reach)
-                  : this.tapPeople(tap, reach, cap, moods),
+                  : this.tapPeople(tap, reach, cap, moods, { says: says && [minutes, says] }),
             }),
           )
         : undefined;
@@ -12959,6 +13281,7 @@ export class LifeWorld {
         life.present < NARROWS.unseen ||
         (!!this.viewContext && outsideView(life, [body], this.viewContext, 0)),
       leaps: !!this.works?.leaps,
+      afloat: (life, at, reach) => this.rescue.near(life, at, reach),
       drop: (life, m) => {
         if (this.inspection?.held(m) || this.inspection?.follows(m)) return;
         drop(life, m);
@@ -13004,6 +13327,8 @@ export class LifeWorld {
   });
   /** The garbage round, road repairs and construction sites, where the pack has them. */
   private works?: StreetWorks;
+  /** The crew that mends a line after a storm. */
+  readonly repair = new LineRepair(this);
   setWorks(config: RuntimeStreetWorks | undefined) {
     this.works?.clear();
     this.works = config && new StreetWorks(config, this);
@@ -13034,10 +13359,10 @@ export class LifeWorld {
       this.emojiMemory,
       this.emojiObserver,
     );
-    const waiting = greeting?.waiting();
+    const wavers = greeting?.wavers();
     const flying = !!works?.flying;
     this.worksCues.show(
-      { agents, from, owners, waiting, flying, bounds, clock, env },
+      { agents, from, owners, wavers, flying, bounds, clock, env },
       this.tapSources,
     );
   }
@@ -13163,6 +13488,69 @@ export class LifeWorld {
   };
   /** People who come out to do something and go back. */
   readonly outings = new Outings(this.onFoot);
+  /** What they say and show meanwhile. */
+  private readonly voices = new Voices(this.outings, () => this.emojiClock);
+  /** The branches a storm brings down. */
+  private readonly branches: Branches = new Branches({
+    tiles: () => this.tiles.values(),
+    owns: (life, at) => inTile(at) && this.owns(life, at),
+    ground: (life) => groundFor(life, this.groundTerrain, this.onFoot.fixed(life)),
+    empty: (life, at, reach) =>
+      life.movers.every(
+        (m) =>
+          Math.hypot(m.x / life.perMeter - at.x, m.y / life.perMeter - at.y) > reach ||
+          !life.visibleMover(m, this.lastLevels, this.lastCrowd),
+      ) && !this.rescue.near(life, at, reach),
+    narrows: this.narrows,
+    outings: this.outings,
+    voices: this.voices,
+    startle: (life, { x, y }, reach, most) => {
+      const at = tileToLngLat(life.tile, { x: x * life.perMeter, y: y * life.perMeter });
+      this.tapPeople({ at }, reach, most, 'scared');
+    },
+  });
+  /** The boat that goes up and down a flooded street. */
+  private readonly rescue: RescueBoat = new RescueBoat({
+    ...this.onFoot,
+    tiles: () => this.tiles.values(),
+    fallen: (life) => [...this.branches.lying(life), ...this.narrows.closed(life, REPAIRS)],
+    out: (life, m) => life.visibleMover(m, this.lastLevels, this.lastCrowd),
+    outings: this.outings,
+    voices: this.voices,
+  });
+  /** The cars that die in the water of a flooded street. */
+  private readonly stalled = new StalledCars({
+    tiles: () => this.tiles.values(),
+    free: (life, m) =>
+      this.owns(life, m) &&
+      life.visibleMover(m, this.lastLevels, this.lastCrowd) &&
+      !m.emergency &&
+      !m.service &&
+      !m.maneuver &&
+      !life.scenes.services.has(m) &&
+      !this.inspection?.held(m),
+    parked: (life) =>
+      life.parked.filter(
+        (p) =>
+          hasTurnSignals(p.vehicle) &&
+          p.vehicle !== 'tricycle' &&
+          this.owns(life, p) &&
+          !(p.slot && p.share! >= (this.lastLevels?.parking?.[p.slot] ?? Infinity)),
+      ),
+    alarm: (parked, seconds) => {
+      const from = this.emojiClock;
+      (this.alarms ??= new WeakMap()).set(parked, { from, until: from + seconds });
+    },
+    puff: (life, m, aside) => life.cough(m, this.clock, aside),
+    outings: this.outings,
+    voices: this.voices,
+  });
+  /** What people say to the water they wade through. */
+  private readonly waders = new Waders({
+    tiles: () => this.tiles.values(),
+    free: (life, m) => this.standsFree(life, m) && !life.scenes.hidden(m) && !life.engaged(m),
+    clock: () => this.emojiClock,
+  });
   /** Whoever comes to a vendor the visitor asked to call. */
   private readonly buyers = new Buyers({
     ...this.onFoot,
@@ -14042,6 +14430,10 @@ export class LifeWorld {
     this.clearWorksCues();
     this.narrows.clear();
     this.greeting?.clear();
+    this.repair.clear();
+    this.branches.clear();
+    this.rescue.clear();
+    this.stalled.clear();
     this.service.clear();
     this.eventTaps?.clear();
     this.eventTaps = undefined;
@@ -15411,6 +15803,9 @@ export class LifeWorld {
         for (const { token, body } of cached.spans) occupied.set(token, [body]);
       }
     }
+    const boat = this.rescue.body();
+    if (boat && (!region || region.has(boat.life)))
+      occupied.set(boat.owner, [toRef(origin(boat.life), boat.body)]);
     if (buildStart !== undefined)
       this.profiler!.add('clearanceBuild', this.profiler!.time() - buildStart);
     const physicalSample = (
@@ -16157,6 +16552,9 @@ export class LifeWorld {
     weather?: Pick<
       LifeEnv,
       | 'rain'
+      | 'falls'
+      | 'wetStreets'
+      | 'rainfall'
       | 'river'
       | 'minutes'
       | 'season'
@@ -16165,7 +16563,10 @@ export class LifeWorld {
       | 'today'
       | 'ahead'
       | 'sunAltitude'
+      | 'cover'
       | 'windPreset'
+      | 'storms'
+      | 'flood'
       | 'slopes'
       | 'mountainRain'
       | 'thunder'
@@ -16211,7 +16612,11 @@ export class LifeWorld {
     this.clock += clamped;
     this.emojiClock += Math.max(0, dt);
     this.resolveTaps(taps, weather?.minutes, zoom, weather?.rain ?? this.lastRain);
-    if (this.signalTaps?.busy) this.signalTaps.step(this.signalStreets());
+    if (acts?.unlit || this.signalTaps?.busy) {
+      const [taps, streets] = [(this.signalTaps ??= new SignalTaps()), this.signalStreets()];
+      taps.unlight(acts?.unlit ?? [], streets);
+      taps.step(streets);
+    }
     if (gust?.roll !== undefined) this.blow(gust, gust.roll);
     else if (this.blown?.over(this.clock)) this.blown = undefined;
     this.resolveHold(acts?.hold);
@@ -16219,6 +16624,7 @@ export class LifeWorld {
     this.stepEventTaps(Math.max(0, dt), zoom);
     this.shower(acts?.showers, zoom, cellMeters);
     this.shine(acts?.light, weather?.minutes);
+    this.repair.answer(acts?.repair);
     this.pruneRetired();
     if (!this.tiles.size) {
       this.folklore.clear(true);
@@ -16278,6 +16684,7 @@ export class LifeWorld {
     if (staring?.size) env.still = { has: (m) => this.still.has(m) || staring.has(m) };
     else if (this.still.size) env.still = this.still;
     if (this.petting.fond.size) env.fond = this.petting.fond;
+    if (this.stalled.paces.size) env.stalled = this.stalled.paces;
     const event = this.procession();
     const eventScene = event && this.scenes.get(event.id);
     const groundEvent = eventScene instanceof GroundProcessionScene;
@@ -16368,6 +16775,12 @@ export class LifeWorld {
       this.clearSeamRecovery(m);
       return true;
     };
+    if (env.flood)
+      for (const tile of this.tiles.values())
+        for (const m of tile.comesUnder(env.flood)) {
+          guard.remove(m);
+          this.takeAway(tile, m);
+        }
     if (this.narrows.size)
       this.narrows.step(
         this.narrowWorld(
@@ -16419,7 +16832,7 @@ export class LifeWorld {
       }
     }
     section('stepEligibility');
-    for (const tile of this.tiles.values()) tile.prepareTraffic(eligibility.get(tile)!);
+    for (const tile of this.tiles.values()) tile.prepareTraffic(eligibility.get(tile)!, env.flood);
     this.junctionTraffic.begin(this.tiles.values().next().value!);
     /** Who may drive out of the part of the map that moves in this step. */
     const rim: { life: TileLife; m: Mover; near: boolean }[] = [];
@@ -16782,6 +17195,11 @@ export class LifeWorld {
     if (!this.outings.idle) this.outings.step(clamped, guard, near);
     this.works?.step(clamped, env, zoom, this.viewContext);
     this.greeting?.step(clamped, env, zoom);
+    this.repair.step();
+    this.branches.step(clamped, env, zoom, gustAt);
+    this.rescue.step(clamped, env, zoom);
+    this.stalled.step(clamped, env, zoom, bounds);
+    this.waders.step(env, zoom, bounds);
     this.worksEnv = env;
     section('stepPeddlers');
     if (this.profiler)
@@ -17739,11 +18157,12 @@ export class LifeWorld {
             hasTurnSignals(m.vehicle) &&
             VEHICLES[m.vehicle].length >= STAMP_MIN_CELLS * this.effectCellMeters;
           const effects = motor ? vehicleEffects(m) : undefined;
+          const stalled = this.stalled.lookOf(m);
           const lamps = motor
             ? visibleLamps(
                 m.vehicle,
                 effects?.brake,
-                life.scenes.held(m) || emergencyParked(m),
+                life.scenes.held(m) || emergencyParked(m) || !!stalled?.hazards,
                 m.routing,
                 inspection?.clock(m, this.clock) ?? this.clock,
               )
@@ -17771,22 +18190,31 @@ export class LifeWorld {
             if (wake !== undefined) agent.wake = wake;
           }
           if (lamps) agent.lamps = lamps;
+          if (stalled?.engine) agent.engine = stalled.engine;
+          if (stalled?.label) agent.fieldLabel = stalled.label;
+          if (stalled?.dim) agent.dim = true;
+          if (stalled?.empty) agent.empty = true;
           // From where a car has a shape, whatever is smaller.
           const blinks =
             m.kind === 'vehicle' &&
             VEHICLES.car.length >= STAMP_MIN_CELLS * this.effectCellMeters &&
             inspection?.owner !== m;
           const flash = blinks ? flashOf(m, this.clock) : undefined;
-          if (flash !== undefined) agent.flash = flash;
+          if (flash !== undefined && !stalled) agent.flash = flash;
           if (m.roadBackoff && (m.vehicle === 'bus' || m.vehicle === 'truck')) agent.backing = true;
           const speed = (m.v ?? m.speed) / perMeter;
           if (
-            motor &&
+            m.kind === 'vehicle' &&
+            hasTurnSignals(m.vehicle) &&
             speed > SPRAY.from &&
             inspection?.owner !== m &&
             (soaked || showerOver(life.scenes.clouds, m, 'wet') > SPRAY.wet)
           )
             agent.speed = speed;
+          else if (m.kind === 'vehicle') {
+            const wading = life.wading?.pace(m, inspection?.owner === m);
+            if (wading !== undefined) agent.speed = wading;
+          }
           if (m.emergency) {
             if (emergencyParked(m)) agent.parked = true;
             const beacon = emergencyBeacon(
@@ -17803,6 +18231,7 @@ export class LifeWorld {
           push(m, agent);
         } else if (m.group) {
           const clock = inspection?.clock(m, this.clock) ?? this.clock;
+          const wading = life.wading?.pace(m, inspection?.owner === m || this.still.has(m));
           // Steering and turning change the drawn facing, while every member
           // retains the centre accepted in the physical formation's frame.
           const place = (w: { lateral: number; back: number }, member: number) => {
@@ -17862,6 +18291,7 @@ export class LifeWorld {
                 : undefined,
             ...this.blown?.look(m, this.clock),
             ...(this.dazzle?.shades(m, this.clock) && { brace: true }),
+            ...(wading !== undefined && { speed: wading }),
           };
           if (this.still.has(m)) agent.dizzy = true;
           push(m, agent);
@@ -17876,6 +18306,7 @@ export class LifeWorld {
           const stillFlap = cat ? (m.grooming ? 3 : 2) : m.lying ? 2 : 0;
           const stride = cat ? CAT.stride : DOG.stride;
           const flap = still ? stillFlap : Math.floor((m.walked ?? 0) / stride) & 1;
+          const wading = life.wading?.pace(m, still);
           push(m, {
             kind: m.kind,
             lng,
@@ -17886,6 +18317,7 @@ export class LifeWorld {
             ...(still && { rest: purrs ? 'purr' : (gaze ?? petRest(m, life.scenes.still(m))) }),
             ...((m.lying || m.pause > 0) && !m.pointerDog && { resting: true }),
             ...(this.drenched?.shakes(m, this.clock) && { shakes: true }),
+            ...(wading !== undefined && { speed: wading }),
           });
         } else {
           push(m, {
@@ -17979,6 +18411,7 @@ export class LifeWorld {
             const [lng, lat] = at(gx, gy);
             const { hx, hy } = wait ?? g.momentFacing ?? g;
             const ahead = at(gx + hx * perMeter, gy + hy * perMeter);
+            const wading = life.wading?.pace(g, still);
             const agent: VisibleAgent = {
               kind: 'person',
               lng,
@@ -17986,6 +18419,7 @@ export class LifeWorld {
               ahead,
               flap: 0,
               ...(g.seasonal && { season: g.seasonal }),
+              ...(wading !== undefined && { speed: wading }),
               people: [look],
               ...(g.buys?.holds && { holds: g.buys.holds }),
               ...(g.buys?.dropped && { dropped: at(g.buys.dropped.x, g.buys.dropped.y) }),
@@ -18066,19 +18500,36 @@ export class LifeWorld {
         const heading = Math.atan2(flock.hy, flock.hx);
         // Tree perching and scattered flight keep their original spread; ground has its own layout.
         const spread = birdSpread(flock);
+        const peeks = peeking(flock, life.elapsed);
+        const wet = (weather.wet ?? weather.rain) > BIRD_BATH.wet && weather.rain === 0;
         for (const bird of flock.birds) {
           const turn = birdTurn(flock, bird, wobble);
           const ground = isForager(bird) && flock.landed && !bird.flight;
-          birdOffset(flock, bird, turn, spread, this.birdOffset);
+          const peeker = peeks?.bird === bird;
+          birdOffset(flock, bird, turn, peeker ? perchSpread(flock) : spread, this.birdOffset);
           const x = this.birdOffset.x + flock.x;
           const y = this.birdOffset.y + flock.y;
+          if (!peeker && isCovered(flock, x, y)) continue;
           const [lng, lat] = tileToLngLat(tile, { x, y });
           const birdTime = life.elapsed;
           const waiting = bird.takeoff !== undefined && takeoffProgress(flock, bird) === 0;
           const resting = (sitting && !bird.flight) || waiting;
           const flap = resting ? 0 : Math.floor(birdTime * spec.flap + bird.phase * 2) & 1;
-          const pose = resting ? BirdPose.perched : flap === 1 ? BirdPose.raised : BirdPose.spread;
           const flees = !resting && !!(bird.flight ?? bird.takeoff);
+          // It bursts out of the leaves, or shakes the drops off as it looks out; and it bathes.
+          const { every, lasts } = BIRD_BATH;
+          const bath = wet && ground && flock.bathes === 'now' && resting;
+          const flutters =
+            (flees && flock.cover?.stage === 'out') ||
+            (peeker && Math.abs(peeks.at - 0.5) < 0.25) ||
+            (bath && (birdTime + bird.phase * 7 * every) % every < lasts);
+          const pose = flutters
+            ? BirdPose.raised
+            : resting
+              ? BirdPose.perched
+              : flap === 1
+                ? BirdPose.raised
+                : BirdPose.spread;
           // Flying, each faces a little off the flock's way; sitting, each its own way.
           const peck =
             ground && flock.feeding && bird.wait > 0 && weather.rain < BIRD_WEATHER.shelter
@@ -18107,7 +18558,12 @@ export class LifeWorld {
             lat,
             ahead,
             flap,
-            bird: { species: flock.species, pose, ...(flees && { flees }) },
+            bird: {
+              species: flock.species,
+              pose,
+              ...(flees && { flees }),
+              ...(flutters && { flutters }),
+            },
           });
           if (flockCue) (birdCues ??= new Map()).set(out[n - 1]!, flock);
         }
@@ -18216,6 +18672,9 @@ export class LifeWorld {
       this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
       this.withKites(result, zoom, weather, bounds, maxAgents);
       this.withWorks(result, zoom, bounds, owners);
+      this.repair.show(result, zoom, bounds, maxAgents);
+      this.branches.show(result, zoom, bounds, maxAgents);
+      this.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
       const admitted = inspection?.finish(result) ?? result;
       diagnostics?.admitted(admitted);
       tapOwners?.finish(admitted);
@@ -18258,6 +18717,9 @@ export class LifeWorld {
     this.withFlyways(result, zoom, weather, center, bounds, crowd, maxAgents);
     this.withKites(result, zoom, weather, bounds, maxAgents);
     this.withWorks(result, zoom, bounds, owners);
+    this.repair.show(result, zoom, bounds, maxAgents);
+    this.branches.show(result, zoom, bounds, maxAgents);
+    this.rescue.show(result, zoom, bounds, maxAgents, tapOwners);
     const admitted = inspection?.finish(result, true) ?? result;
     diagnostics?.admitted(admitted);
     tapOwners?.finish(admitted);

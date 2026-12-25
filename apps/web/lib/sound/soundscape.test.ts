@@ -55,7 +55,8 @@ beforeEach(() => {
   vi.stubGlobal('Worker', undefined);
   context = new FakeContext();
   atlas.getSurroundings.mockClear();
-  s = scene({ zoom: 18, rain: 1 });
+  // As hard as it rains with one loop.
+  s = scene({ zoom: 18, rain: 0.6 });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -488,6 +489,27 @@ it('presses a traffic light: clicks while it clears cut nothing short, one that 
   context.state = 'suspended';
   await press('mended');
   expect([context.state, played()]).toEqual(['suspended', before]);
+  stop();
+  play.mockRestore();
+});
+
+it('hears a storm from where it brings a line down, and only near by where that spits', () => {
+  s = { ...s, zoom: 19, rain: 1 };
+  context.state = 'running';
+  const play = vi.spyOn(Player.prototype, 'play');
+  const stop = startSoundscape(atlas, 'fixture', undefined, context as unknown as AudioContext);
+  const gains = (lng: number) => {
+    play.mockClear();
+    emit('interact', { kind: 'outage', on: true, crowd: false, cause: 'storm', lng, lat: 0 } satisfies Interaction); // prettier-ignore
+    for (const loud of [0.9, 0.3]) emit('interact', { kind: 'sparks', loud, lng, lat: 0 } satisfies Interaction); // prettier-ignore
+    return Object.fromEntries(play.mock.calls.map(([name, { gain }]) => [name, gain]));
+  };
+  // 11 m and 110 m from the middle of the view.
+  const [near, far] = [gains(0.0001), gains(0.001)];
+  expect(Object.keys(near)).toEqual(['bang', 'clunk', 'arc', 'snap']);
+  expect(Object.keys(far)).toEqual(['bang', 'clunk']);
+  expect(near.bang).toBeGreaterThan(far.bang!);
+  expect(near.arc).toBeGreaterThan(1.5 * near.snap!);
   stop();
   play.mockRestore();
 });

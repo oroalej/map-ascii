@@ -1,5 +1,5 @@
 import { PEDDLER_SERVINGS, type PeddlerServing } from '@atlas/shared';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asciiGrid } from '../ascii';
 import { project, unproject } from '../camera';
 import { JIB, SERVED, SERVED_COLORS, WORKS } from '../characters';
@@ -19,21 +19,27 @@ import type { VisibleAgent } from '../life/simulate';
 import { ROUND } from '../life/garbage-round';
 import { REPAIR } from '../life/road-repair';
 import type { StreetWork, WorksThing } from '../life/street-works';
+import { FLOOD } from '../life/flood';
 import type { LifeSurfaceFrame } from '../life/surface-visibility';
 import { VEHICLES } from '../life/vehicles';
 import { LETTERS } from '../shaders/ascii';
 import { letter } from '../shaders/drawings';
 import { agentFragment, agentVertex, Flag } from '../shaders/drawings/agents';
+import { leftGlsl } from '../shaders/drawings/blackout';
+import { miredGlsl } from '../shaders/drawings/mire';
 import { DIM, FROM, shadeVertex } from '../shaders/drawings/shade';
 import { COVER, shownGlsl } from '../shaders/drawings/shown';
+import { markFragment, UNDER } from '../shaders/drawings/streets';
 import { themeUniforms } from '../theme-uniforms';
 import { themes } from '../theme';
 import type { Fowl } from '../touch/brood';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { drawMoving, layMoving, linkAgents, printMoving } from './agents';
+import { WADING } from './wading';
 import { Marked, type DrawingFrame } from './frame';
 import { GLIDES } from './glide';
 import { KITE_FORMS } from './kites';
+import { nightAt } from './roofs';
 import { casters, DIMS } from './shade';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
 import { CREW } from './works';
@@ -561,6 +567,26 @@ it('hides whoever has their middle under a vehicle, and draws it over those at i
   expect(edge[2]).toMatchObject({ col: edge[0]!.col, row: edge[0]!.row, cols: edge[0]!.cols });
 });
 
+it('has whoever is at the rescue boat over it', () => {
+  const boat = car(0, 0, { vehicle: 'rescueboat', rescue: { seats: [], stroke: 0 } });
+  // In the middle of it, and at its side.
+  for (const y of [0, 1]) {
+    const shown = draw(frameOf([agent(0, y, {}), boat]));
+    expect(shown.length).toBeGreaterThan(3);
+    expect(shown.at(-1)!.flags & Flag.whole).toBeTruthy();
+    expect(shown.filter(({ flags }) => flags & Flag.whole)).toHaveLength(1);
+  }
+});
+
+it('has whoever pushes a car lean over it', () => {
+  for (const glides of [false, true]) {
+    if (glides) glide();
+    const [first, last] = draw(frameOf([agent(0, 0, { work: 'push' }), car(0, 0)]));
+    expect(first!.flags & Flag.whole).toBeFalsy();
+    expect(last!.flags & Flag.whole).toBeTruthy();
+  }
+});
+
 it('turns people the way they walk', () => {
   const size = (x: number, y: number) => {
     draw(frameOf([agent(0, 0, { ahead: at(x, y) })]));
@@ -778,6 +804,132 @@ it('throws up water behind it in the wet, and none while the clock stands', () =
   expect([drops(0, 8), drops(100)]).toEqual([0, 0]);
 });
 
+describe('in the flood', () => {
+  const deep = (depth: number, time = 100) => ({ time, flooded: () => depth });
+  const beside = (who: VisibleAgent, depth: number, time = 100, zoom = 21) =>
+    draw(frameOf([who], { camera: { ...camera, zoom } }, deep(depth, time)));
+
+  /** After three seconds of going east at `speed`, m/s. */
+  const going = (
+    depth: number | ((lng: number, lat: number) => number),
+    speed: number,
+    ...[zoom, time = 100, many = 1]: (number | undefined)[]
+  ) => {
+    let seen: ReturnType<typeof draw> = [];
+    for (let i = 0; i <= 30; i++) {
+      const cars = Array.from(
+        { length: many },
+        (_, k) =>
+        car((i / 10 - 3) * speed + (k % 20) * 1.5, Math.floor(k / 20) * 2, { speed, inspectionId: k + 1 }), // prettier-ignore
+      );
+      const now = time && time + i / 10;
+      seen = draw(frameOf(cars, zoom ? { camera: { ...camera, zoom } } : {}, { time: now, flooded: typeof depth === 'number' ? () => depth : depth })); // prettier-ignore
+    }
+    return seen;
+  };
+
+  it('leaves a wake instead of spray, the longer the faster, and none while the clock stands', () => {
+    // It heads right: what is behind it is to the left.
+    const behind = (depth: number, speed: number) => {
+      const seen = going(depth, speed, 21);
+      const cols = seen.map(({ col }) => col);
+      return Math.max(...cols) - Math.min(...cols);
+    };
+    expect(behind(0.2, 3)).toBeGreaterThan(behind(0.2, 1) + 3);
+    expect(behind(0.2, 1)).toBeGreaterThan(2);
+    // Only a wet street, and a map that keeps still.
+    expect(beside(car(0, 0, { speed: 8 }), 0.03).length).toBeLessThanOrEqual(5);
+    expect(going(0.3, 2, 21, 0)).toHaveLength(1);
+    // Whoever stands in it pushes nothing.
+    expect(going(0.06, 0, 21)).toHaveLength(1);
+  });
+
+  it('has the wake under whoever is there', () => {
+    // Of two that are drawn one after the other, neither has the wake of the other over it.
+    const seen = going(0.3, 2, 21, 100, 2);
+    const first = seen.findIndex(({ cols }) => cols > 3);
+    expect(first).toBeGreaterThan(12);
+    expect(seen.slice(first).every(({ cols }) => cols > 3)).toBe(true);
+  });
+
+  it('sends the wake up no dry ground, and over a kerb only where that is under water', () => {
+    const sides = (north: number, south: number) => {
+      const off = (lat: number) => (lat - camera.lat) * 111_320;
+      const seen = going((_, lat) => (off(lat) > 1 ? north : off(lat) < -1 ? south : 0.3), 2, 21);
+      const middle = seen.find(({ cols }) => cols > 3)!;
+      const crests = seen.filter(({ cols }) => cols <= 3);
+      const down = ({ row, rows }: (typeof seen)[number]) => row + rows / 2;
+      return [-1, 1].map((side) => crests.filter((one) => (down(one) - down(middle)) * side > 1.5));
+    };
+    const [dry, wet] = sides(0, 0.3);
+    expect(dry!.length).toBe(0);
+    expect(wet!.length).toBeGreaterThan(2);
+    const beyond = (marks: typeof dry) => marks!.some(({ flags }) => flags & CellBit.person);
+    expect(sides(0.3, 0.1).map(beyond)).toEqual([true, false]);
+  });
+
+  it('shines amber round a car while its hazard lamps are on', () => {
+    const marks = (on: boolean, depth: number, zoom?: number) =>
+      beside(car(0, 0, { speed: 0, lamps: { kind: 'hazard', on } }), depth, 100, zoom).length - 1;
+    expect(marks(true, 0.2) - marks(false, 0.2)).toBeGreaterThan(5);
+    expect([marks(false, 0), marks(true, 0)]).toEqual([0, 0]);
+    expect(marks(true, 0.2, 18)).toBe(0);
+  });
+
+  it('has hardly anything round what is only a character or two, and an end to it all', () => {
+    const marks = (zoom: number) => going(0.3, 3, zoom).length - 1;
+    expect(marks(20)).toBeGreaterThan(8);
+    expect(marks(18.5)).toBeLessThanOrEqual(4);
+    expect(marks(17)).toBe(0);
+    // Each has a wave ahead of it as well.
+    expect(going(0.3, 3, undefined, 100, 200).length).toBeLessThanOrEqual(200 * 5 + WADING.most);
+  });
+
+  it('opens rings round the legs of whoever walks through it, under umbrellas as well', () => {
+    const look = { paint: 3, lateral: 0, back: 0, flap: 1 } as const;
+    const wet = { figure: 'umbrella', canopy: { figure: 'adult', paint: 2, open: 1 }, ...look };
+    for (const people of [[{ figure: 'adult', ...look }], [wet]] as VisibleAgent['people'][]) {
+      const who = agent(0, 0, { people: people!, drawSeed: 40 });
+      const steps = (depth: number, over: Partial<VisibleAgent> = {}) => {
+        const at = (flap: number) => ({ ...who, ...over, people: people!.map((one) => ({ ...one, flap })) }); // prettier-ignore
+        beside(at(2), depth);
+        beside(at(1), depth, 100.1);
+        return beside(at(1), depth, 100.2).length;
+      };
+      expect(steps(0.3)).toBeGreaterThan(1);
+      // A sidewalk is higher than its street, unless the simulation says that they are in it.
+      expect(steps(0.1)).toBe(1);
+      expect(steps(0.1, { speed: 0.6 })).toBeGreaterThan(1);
+    }
+  });
+
+  it('opens rings under the rescue boat, not over it', () => {
+    const boat = car(0, 0, { vehicle: 'rescueboat', rescue: { seats: [], stroke: 0 }, speed: 0 });
+    const climbs = agent(0, 0.5, { drawSeed: 40 });
+    // The hull is the one with a margin that is wider than anybody.
+    const hull = (shown: Instance[]) => shown.findIndex(({ cols }) => cols > 9);
+    // What lies under it, and what is over it, for as long as a ring takes to come.
+    const seen = (depth: number) =>
+      Array.from({ length: 50 }, (_, i) => {
+        const shown = draw(frameOf([climbs, boat], {}, deep(depth, 100 + i / 10)));
+        return [hull(shown), shown.length - hull(shown)] as const;
+      });
+    const [dry, wet] = [seen(0), seen(0.3)];
+    expect(wet.map(([, over]) => over)).toEqual(dry.map(([, over]) => over));
+    const rings = wet.map(([under], i) => under - dry[i]![0]);
+    expect(Math.max(...rings)).toBeGreaterThan(3);
+  });
+
+  it('keeps the brackets of whom the camera follows as close as on dry ground', () => {
+    const followed = car(0, 0, { speed: 3 });
+    const at = (depth: number) =>
+      draw(frameOf([followed], {}, { ...deep(depth), followed }))
+        .slice(-2)
+        .map(({ col }) => col);
+    expect(at(0.4)).toEqual(at(0));
+  });
+});
+
 it('has a locomotive smoke, the way the wind blows', () => {
   const train = car(0, 0, { kind: 'train', vehicle: 'locomotive', speed: 0 });
   const plume = (time: number, dir: [number, number]) => {
@@ -789,6 +941,33 @@ it('has a locomotive smoke, the way the wind blows', () => {
   expect(up[0]).toBeGreaterThan(5);
   expect(up[1]).toBeLessThan(down[1]);
   expect(plume(0, [0, 1])[0]).toBe(0);
+});
+
+it('swings the boom of a line truck over everybody but the birds, with sparks while they work', () => {
+  const truck = (boom?: VisibleAgent['boom']) =>
+    car(0, 0, { vehicle: 'linetruck', inspectionId: 5, ...(boom && { boom }) });
+  const times = Array.from({ length: 20 }, (_, i) => 50 + i / 10);
+  const most = (boom: VisibleAgent['boom'], time?: number) =>
+    Math.max(...(time === undefined ? times : [time]).map((at) => draw(frameOf([truck(boom)], {}, { time: at })).length)); // prettier-ignore
+  const to = at(7, 3);
+  const [folded, out, works] = [most(undefined), most({ to, works: false }), most({ to, works: true })]; // prettier-ignore
+  expect(folded).toBe(1);
+  expect(out).toBeGreaterThan(8);
+  expect(works).toBeGreaterThan(out);
+  // None while the clock stands.
+  expect(most({ to, works: true }, 0)).toBe(out);
+  // Its light is on as it comes, and its cones stand there without the boom too.
+  const cones = [[], [true, false], [true, true]].map((cones) => draw(frameOf([{ ...truck(), cones }])).length); // prettier-ignore
+  expect(cones).toEqual([2, 3, 4]);
+
+  // One that drives by goes under the arm and the basket, which come last.
+  const shown = draw(frameOf([truck({ to, works: false }), car(4, 2)]));
+  const basket = shown.at(-1)!;
+  expect(basket.cols).toBeGreaterThan(1);
+  expect(shown.slice(0, 2).every(({ cols }) => cols > 1)).toBe(true);
+  expect(shown.every(({ flags }) => !(flags & CellBit.bird))).toBe(true);
+  // Trees are over it, as over whoever drives.
+  expect(basket.flags & CellBit.vehicle).toBeTruthy();
 });
 
 it('leaves the smoke of a locomotive where it was, as the train turns and stops', () => {
@@ -825,6 +1004,22 @@ it('blinks on both sides of a motorcycle and a tricycle', () => {
     const [none, left, right] = [look(), look('left'), look('right')];
     expect(new Set([none, left, right]).size).toBe(3);
   }
+});
+
+it('keeps the rider of a motorcycle and a tricycle in sight as they brake, unless they got off', () => {
+  const head = String(letter('@'));
+  const ridden = (text = '') => text.split(',').some((at, i) => !(i % 2) && at === head);
+  for (const vehicle of ['motorcycle', 'tricycle'] as const)
+    for (const zoom of [19.5, 20.5, 21])
+      for (let k = 0; k < 32; k++) {
+        const way = {
+          vehicle,
+          ahead: at(Math.cos((k * Math.PI) / 16), Math.sin((k * Math.PI) / 16)),
+        };
+        const brakes = drawingOf({ ...way, lamps: { kind: 'brake' } }, zoom);
+        expect(ridden(brakes), `${vehicle} ${zoom} ${k}`).toBe(true);
+        expect(ridden(drawingOf({ ...way, empty: true }, zoom))).toBe(false);
+      }
 });
 
 it('points a motorcycle and a tricycle the way they head, and blinks on the side they turn to', () => {
@@ -1093,6 +1288,61 @@ it('flies a kite and its string over the trees and roofs, with the child under t
       ({ flags }) => flags & Flag.held,
     );
   expect([lit('kites'), lit('traffic'), lit('birds')]).toEqual([true, false, false]);
+});
+
+it('has a branch keep its size as it falls, and lie under everybody, lit up by itself', () => {
+  const branch = (over: Partial<NonNullable<VisibleAgent['branch']>> = {}) =>
+    agent(0, 0, {
+      ...{ kind: 'vehicle', prop: 'branch', drawSeed: 7 },
+      branch: {
+        ...{ length: 5, width: 2.4, seed: 7, fallen: 1, withered: 0 },
+        ...{ tree: at(0, 8), crown: 4, ...over },
+      },
+    });
+  const people = agent(0.5, 0, { people: [{ figure: 'adult', paint: 3, lateral: 0, back: 0, flap: 0 }] }); // prettier-ignore
+  for (const zoom of [18.5, 19.5, 21]) {
+    const frame = (it: VisibleAgent) => frameOf([it, people], { camera: { ...camera, zoom } });
+    const [lies, walks, ...rest] = draw(frame(branch()));
+    expect(rest).toEqual([]);
+    // Seen wherever people are; only what drives has bright edges that shine as it goes.
+    const bits = CellBit.bird | CellBit.vehicle | CellBit.person;
+    expect(lies!.flags & bits, `${zoom}`).toBe(CellBit.person);
+    const px = 1 / metersPerCssPx({ ...camera, zoom });
+    expect(lies!.cols * 7).toBeGreaterThan(4.5 * px);
+    expect(walks!.cols).toBeLessThan(lies!.cols);
+    // On its way down it is as large: the crown it comes from hides what of it is still under that.
+    const [falls] = draw(frame(branch({ fallen: 0.2 })));
+    expect(falls).toMatchObject({ cols: lies!.cols, rows: lies!.rows });
+    expect(falls!.flags & CellBit.bird).toBe(0);
+  }
+  const lit = (group: 'branches' | 'traffic' | 'people') =>
+    draw(frameOf([branch()], {}, { focused: true, heldLife: new Set([group]) })).every(
+      ({ flags }) => flags & Flag.held,
+    );
+  expect([lit('branches'), lit('traffic'), lit('people')]).toEqual([true, false, false]);
+});
+
+it('has those who haul something hold on to it with both hands', () => {
+  const pair = (work?: 'haul' | 'push') =>
+    agent(0, 0, {
+      ...(work && { work }),
+      people: [-0.5, 0.5].map((lateral) => ({ figure: 'adult', paint: 3, lateral, back: 0, flap: 1 })), // prettier-ignore
+    });
+  const drawnAs = (work?: 'haul' | 'push') => {
+    stamps.length = 0;
+    expect(draw(frameOf([pair(work)]))).toHaveLength(2);
+    return [...stamps];
+  };
+  const [walks, hauls] = [drawnAs(), drawnAs('haul')];
+  expect(hauls.length).toBeGreaterThan(0);
+  expect(hauls).not.toEqual(walks);
+  // They are right up against it: no dark margin puts it out between them, and nobody is left out.
+  const bare = (work: 'haul' | 'push') =>
+    draw(frameOf([pair(work)])).map(({ flags }) => !!(flags & Flag.bare));
+  expect([bare('haul'), bare('push')]).toEqual([
+    [true, true],
+    [true, true],
+  ]);
 });
 
 it('lights a crane, up in the air, with the rest of its construction site', () => {
@@ -2616,6 +2866,100 @@ it('has whatever is flat on the ground lie in the shade as the ground does', () 
   // Also where it is drawn on the sheet apart, on which its characters have other places.
   expect(agentFragment()).toMatch(/ivec2 ground = [^;]*v_place[^;]*;\s*if \(lies && inShade\(ground\)\) discard/); // prettier-ignore
   expect(DIM).toBeLessThan(FROM);
+});
+
+/** Something of the street works, and what its program was given to draw it. */
+const atWork = (works: Partial<WorksThing>, more: Partial<DrawingFrame> = {}, zoom = 21) => {
+  const all = draw(
+    frameOf(
+      [agent(0, 0, { prop: 'works', works: { kind: 'pit', length: 4, width: 2, ...works } })],
+      { camera: { ...camera, zoom } },
+      more,
+    ),
+  );
+  return { all, given: vi.mocked(setChangedUniforms).mock.lastCall![1] };
+};
+
+it('puts what lies on the ground under water and mud as the paint is, with the kerb beside a street', () => {
+  const beside = (works: Partial<WorksThing>) => atWork(works).all.map(({ flags }) => !!(flags & Flag.beside)); // prettier-ignore
+  expect([beside({ kind: 'pit' }), beside({ kind: 'patch' })]).toEqual([[false], [false]]);
+  expect([beside({ kind: 'lot' }), beside({ kind: 'building', stage: 'pit' })]).toEqual([[true], [true]]); // prettier-ignore
+  expect(beside({ kind: 'building', stage: 'slab', high: 6.4 })).toEqual([false]);
+
+  const flood = { level: 0.75, lowlands: [{ at: [100, 200] as const, radius: 300 }], mire: { peak: 0.9, age: 40 } }; // prettier-ignore
+  const wet = { weather: { rain: 1, wind: null, flood } } as unknown as Partial<DrawingFrame>;
+  expect(atWork({}).given).toMatchObject({ u_flood: 0, u_mire: [0, 0] });
+  expect(atWork({}, wet).given).toMatchObject({ u_flood: 0.75, u_mire: [0.9, 40], u_lowlandCount: 1, u_kerb: FLOOD.kerb }); // prettier-ignore
+  // From afar the map has water in its streets only, and no mud.
+  const far = atWork({ kind: 'patch' }, wet, 16.8).given;
+  expect(far).toMatchObject({ u_flood: 0.75, u_mire: [0, 0] });
+  expect(far.u_kerb).toBeGreaterThan(FLOOD.deepest);
+
+  // By the rules of the paint, and looked up once.
+  const source = agentFragment();
+  for (const one of [source, markFragment]) expect(one).toContain(miredGlsl);
+  expect(source.match(/(?<!vec2 )floodAt\(/g)).toHaveLength(1);
+  expect(source).toContain(`if (deep.x > ${UNDER.covers} || mired(deep.y, spot()))`);
+});
+
+it('asks for nothing in its shaders that it is not given', () => {
+  const { given } = atWork({});
+  const asked = [...`${agentVertex}\n${agentFragment()}`.matchAll(/^uniform \w+ (\w+)/gm)];
+  expect(asked.map(([, name]) => name!).filter((name) => !(name in given))).toEqual([]);
+});
+
+describe('in the dark that a storm leaves', () => {
+  const branch = { seed: 7, length: 3, width: 1.6, withered: 0, tree: at(0, 8), crown: 4 };
+  const still = (one: VisibleAgent, more: Partial<DrawingFrame> = {}) => {
+    const all = draw(frameOf([one], {}, { daylight: 0, blackout: true, ...more }));
+    return new Set(all.map(({ flags }) => !!(flags & Flag.still)));
+  };
+
+  it('is as dark as the ground where something stands still, and not where somebody moves', () => {
+    const kinds = ['lot', 'building', 'hut', 'sand', 'crane', 'pit', 'patch', 'cone'] as const;
+    for (const kind of kinds)
+      expect(still(agent(0, 0, { prop: 'works', works: { kind, length: 8, width: 4, stage: 'slab', high: 6.4 } })), kind).toEqual(new Set([true])); // prettier-ignore
+    for (const fallen of [0.4, 1])
+      expect(still(agent(0, 0, { kind: 'vehicle', prop: 'branch', branch: { ...branch, fallen } })), `${fallen}`).toEqual(new Set([true])); // prettier-ignore
+    const alarm = { kind: 'hazard', on: true } as const;
+    const water = { time: 100, flooded: () => 0.3 };
+    expect(still(car(0, 0, { parked: true, lamps: alarm }), water)).toEqual(new Set([true]));
+    for (const one of [
+      car(0, 0),
+      car(0, 0, { speed: 0, lamps: alarm }),
+      agent(0, 0, {}),
+      agent(0, 0, { kind: 'dog' }),
+      agent(0, 0, { kind: 'person', ...crew('dig') }),
+    ])
+      expect(still(one, water)).toEqual(new Set([false]));
+  });
+
+  it('goes dark by the same rule as the ground does, only in the cut and not under a focus', () => {
+    const night = (more: Partial<DrawingFrame>) => atWork({}, more).given.u_night as number;
+    expect(night({ daylight: 0, blackout: true })).toBe(1);
+    const dusk = night({ daylight: 0.35, blackout: true });
+    expect(dusk).toBe(nightAt(0.35));
+    expect(dusk).toBeLessThan(1);
+    expect(night({ daylight: 1, blackout: true })).toBe(0);
+    for (const blackout of [undefined, false]) expect(night({ daylight: 0, blackout })).toBe(0);
+    expect(night({ daylight: 0, blackout: true, focused: true })).toBe(0);
+    // It dims what is seen by the light around it, and no light that something has of its own.
+    expect(agentFragment()).toContain(leftGlsl);
+    expect(agentFragment()).toMatch(/ink \*= leftAt\(at\);[^]*max\(ink, glow\)/);
+  });
+
+  it('has a crane without its lamps where its mast is without power', () => {
+    const crane = agent(3, 2, { prop: 'works', works: { kind: 'crane', length: 30, width: 1.5 } });
+    const asked = vi.fn<(at: readonly [number, number]) => boolean>(() => false);
+    // The whole of its jib is on the screen.
+    const from = { camera: { ...camera, zoom: 19 } };
+    const marks = (more: Partial<DrawingFrame>) => draw(frameOf([crane], from, more)).length;
+    const dark = marks({ daylight: 1 });
+    expect(marks({ daylight: 0 })).toBe(dark + 2);
+    expect(marks({ daylight: 0, unpowered: asked })).toBe(dark + 2);
+    expect(new Set(asked.mock.calls.map(([at]) => at.join()))).toEqual(new Set([`${crane.lng},${crane.lat}`])); // prettier-ignore
+    expect(marks({ daylight: 0, unpowered: () => true })).toBe(dark);
+  });
 });
 
 it('casts what is as long and wide as the vehicle, the way it heads', () => {

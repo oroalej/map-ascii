@@ -17,6 +17,7 @@ import type { CurbSpot } from './hailing';
 import { INTERACTIONS } from './interactions';
 import type { Narrow } from './narrows';
 import type { Point } from './occupancy';
+import type { StopRange } from './service-vehicles';
 import type { Mover, TileLife } from './simulate';
 import { VEHICLES } from './vehicles';
 import { lngLatToTile } from '../raster/tile-space';
@@ -724,11 +725,11 @@ export class ServiceRoads {
   }
 
   /**
-   * The nearest curbs to a place in the city within `reach` m, one to each street and direction. A
-   * vehicle may not fit in there: ask `roomAt`, and `curbBy` for the nearest on that street where one
-   * does.
+   * The nearest curbs to a place in the city within `reach` m, one to each street and direction, all
+   * of them within a `range` of something, if there is one. A vehicle may not fit in there: ask
+   * `roomAt`, and `curbBy` for the nearest on that street where one does.
    */
-  curbsNear(at: LngLat, reach: number, width: number): Curb[] {
+  curbsNear(at: LngLat, reach: number, width: number, range?: StopRange): Curb[] {
     const found: Curb[] = [];
     for (const life of this.lives) {
       const { kinds, oneway } = life.geo;
@@ -743,7 +744,7 @@ export class ServiceRoads {
         for (const code of [line * 2, line * 2 + 1]) {
           if (oneway?.[line] && oneway[line] !== (code & 1 ? -1 : 1)) continue;
           const street = this.street(life, code),
-            curb = this.curbBy(street, at, reach, false);
+            curb = this.curbBy(street, at, reach, range, false);
           if (curb) found.push(curb);
         }
       }
@@ -751,16 +752,29 @@ export class ServiceRoads {
     return found.sort((a, b) => a.off - b.off);
   }
   /** The nearest curb on one street; none, too, if `spent`. */
-  curbBy(street: Street, at: LngLat, reach: number, fits = true): Curb | undefined {
+  curbBy(
+    street: Street,
+    at: LngLat,
+    reach: number,
+    range?: StopRange,
+    fits = true,
+  ): Curb | undefined {
     const { tile, perMeter } = street.life,
       { x, y } = lngLatToTile(tile, ...at),
-      middle = this.nearest(street, { x: x / perMeter, y: y / perMeter }).at;
+      middle = this.nearest(street, { x: x / perMeter, y: y / perMeter }).at,
+      of = range && lngLatToTile(tile, ...range.of);
+    const inRange = (spot: Point) => {
+      if (!of) return true;
+      const off = Math.hypot(spot.x - of.x, spot.y - of.y) / perMeter;
+      return off >= range.from && off < range.to;
+    };
     let best: Curb | undefined;
     for (let i = 0; i * SERVICE_ROADS.step <= reach; i++) {
       for (const side of i ? [-1, 1] : [1]) {
         const there = middle + i * side * SERVICE_ROADS.step,
           spot = this.legalAt(street, there);
-        if (!spot || (fits && !this.roomAt({ street, at: there, spot }))) continue;
+        if (!spot || !inRange(spot)) continue;
+        if (fits && !this.roomAt({ street, at: there, spot })) continue;
         const off = Math.hypot(spot.x - x, spot.y - y) / perMeter;
         if (off <= reach && off < (best?.off ?? Infinity)) best = { street, at: there, spot, off };
       }

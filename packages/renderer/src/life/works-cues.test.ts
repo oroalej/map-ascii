@@ -138,6 +138,13 @@ describe('what people at the street works say', () => {
       expect(who.people![0]!.figure).toBe(what === 'train-passing' ? 'adult' : 'child');
   });
 
+  it('is nothing about a train from who waves for a boat, or after a car they pushed', () => {
+    const waves = () => [sent(person(0), { pose: 'wave' }, true)];
+    expect(bubbles(cuesOf(), (clock) => frameOf(clock, [], waves()))).toEqual([]);
+    const wavers = new Map([[sent(person(0)).looks, false]]);
+    expect(bubbles(cuesOf(), (clock) => frameOf(clock, [], waves(), { wavers }))).toEqual([]);
+  });
+
   it('is about how they are otherwise: by the weather, the hour and what they do', () => {
     const digs = (env: Partial<LifeEnv>) =>
       whats(

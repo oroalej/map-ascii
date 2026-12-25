@@ -43,7 +43,8 @@ const GONE = 3;
 const CALM = 0.6;
 /**
  * One that goes with a carabao flutters after it every few seconds, and those that feed in a field
- * hop about: a few light strokes, of one bird at a time, and it isn't heard again for longer, s.
+ * hop about: a few light strokes, of one bird at a time, and it isn't heard again for longer, s. So
+ * are those that bathe after the rain.
  */
 const FLUTTER = { gain: 0.35, rate: 1.4, again: 8 } as const;
 /** Birds not looked at for this long, s, may be anywhere by now. */
@@ -182,12 +183,15 @@ export class Flights {
       const flees = !!bird.flees;
       let heard = last?.heard ?? -Infinity;
       // A bat is never gone: it dodges for as long as it is shooed, and may do so as it comes into view.
-      // Those that leave their tree by themselves are heard by a few of them (wild.ts).
+      // Those that leave their tree by themselves are heard by a few of them (wild.ts). Whoever turns
+      // up with its wings beating hard comes out of the leaves, where the rain had them hide.
       const leaves =
         species === 'bat'
           ? seen && flees
-          : !!last && !perched && (last.perched || (flees && !last.flees));
-      const flutters = !flees && !!agent.fieldLabel;
+          : last
+            ? !perched && (last.perched || (flees && !last.flees))
+            : seen && flees && !!bird.flutters;
+      const flutters = !flees && !!(agent.fieldLabel || bird.flutters);
       if (leaves && now - heard > (flutters ? FLUTTER.again : GONE)) {
         heard = now;
         const from = hearFrom(s, agent);

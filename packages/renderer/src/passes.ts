@@ -1,6 +1,7 @@
 import { FINE_CELL_WIDTH } from './density';
 import { bindFrame } from './scene';
 import type { Cloudburst } from './life/cloudburst';
+import type { FloodView } from './life/flood';
 import type { Ripple } from './life/cursor-effects';
 import { cursorUniforms, type CursorWind } from './life/cursor-wind';
 import {
@@ -10,12 +11,13 @@ import {
   type ThrongPayload,
 } from './life/throng';
 import { LIFE_AGENT_MASK } from './life/turn-signals';
-import type { ProcessionRoute } from '@atlas/shared';
+import type { ProcessionRoute, RainKind } from '@atlas/shared';
 import { project } from './camera';
 import type { FolklorePacket } from './life/folklore';
 import { EMPTY_FOLKLORE } from './life/folklore-config';
 import type { CarnivalUniforms } from './life/carnival-boost';
 import type { CandleFlareUniforms } from './life/candle-flare';
+import type { RainFall } from './life/shelter';
 import type { SignalOffsets } from './life/signals';
 import type { cropTint } from './glyphs/select';
 
@@ -119,6 +121,7 @@ import type { VisibleAgent } from './life/simulate';
 import type { Sun } from './life/sun';
 import type { WindNow } from './life/wind';
 import type { YearNow } from './life/year';
+import type { Shed } from './storm/carpet';
 import type { Theme } from './theme';
 import {
   packFixtures,
@@ -1036,12 +1039,24 @@ export type Weather = {
   ripples?: readonly Ripple[];
   cursorWind?: CursorWind;
   rain: number;
+  /** What kind of rain it is, and how much of the light it takes, 0–1 (life/showers.ts). */
+  kind?: RainKind | undefined;
+  gloom?: number;
   /** How wet the streets are, 0–1: they soak in the rain and dry slowly (life/rain.ts). */
   wet?: number;
+  /** How far the rain has got under trees and roofs, 0–1, and how it falls (life/shelter.ts). */
+  under?: number;
+  fall?: RainFall;
+  /** The water that stands in the low streets (life/flood.ts); absent while they are dry. */
+  flood?: FloodView;
   /** Where the visitor's little clouds rain, besides (life/cloudburst.ts). */
   bursts?: readonly Cloudburst[];
   /** What has dried, flowers or is bare, and how high the rivers stand (life/year.ts). */
   year?: YearNow;
+  /** The leaves on the ground that a storm took off the trees (storm/carpet.ts). */
+  shed?: Shed | undefined;
+  /** A storm carries leaves of its own over the map (storm/litter.ts). */
+  littered?: boolean;
   wind: WindNow | null;
   /** How far the wind has carried its gusts, m (life/gusts.ts). */
   gustOffset?: readonly [number, number];
@@ -1400,6 +1415,7 @@ export function glyphPass(
     u_vehicleOccluders: LIFE_OCCLUDERS,
     u_awningPaints: themeRes.uniforms.awnings,
     u_rain: weather.rain,
+    u_gloom: weather.gloom ?? weather.rain,
     u_mist: weather.mist ?? 0,
     u_mistOffset: weather.mistOffset ?? [0, 0],
     u_mistDetail: weather.mistDetail ?? false,

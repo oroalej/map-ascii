@@ -267,6 +267,20 @@ export const FINE_PLANS = {
       ),
     ),
   ],
+  linetruck: [
+    // Lockers down its sides; the boom folded along its back, with the basket at its tail.
+    both(
+      'BBWWWAAdAAAdAAAdBBBWWWBmBBBB',
+      'BrRRRrRRRRRRRRRrRRsLLRVVVBBB',
+      'XXXrAAAAAAAAAAAAAPsLLRVVVBBB',
+    ),
+    // The same while the boom is out: its turntable is all that is left of it there.
+    both(
+      'BBWWWAAdAAAdAAAdBBBWWWBmBBBB',
+      'BrRRRrRRRRRRRRrDDDsLLRVVVBBB',
+      'BrEEErEEEEEEEErDhDsLLRVVVBBB',
+    ),
+  ],
   roller: [
     // Two steel drums, and the seat between them.
     both('NNNsBBBBBsNNN', 'NNNsBAAABsNNN'),
@@ -315,6 +329,10 @@ export const FINE_PLANS = {
       '.DD.........WWWW..',
       'DD..........WWWW..',
     ],
+  ],
+  rescueboat: [
+    // Benches across an open hull, somebody at either end, a lamp at the bow.
+    both('.BBBBBBBBBBB....', 'BBsRRsRRsRRsBBB.', 'BDDRRRRRRRRDDBBH'),
   ],
 } as const satisfies Record<string, readonly (readonly string[])[]>;
 

@@ -65,6 +65,8 @@ export type OutingStop = {
   facing?: Point;
   /** m/s on the way there. */
   pace: number;
+  /** What they drag comes in pulls, each so long, s: on the average they are as fast as that. */
+  tugs?: number;
   /** They walk there backwards. */
   backward?: true;
   /** How long they stay, s. `Infinity`: until `onward`. */
@@ -93,6 +95,10 @@ export type Outing = {
   looks: readonly Partial<PersonLook>[];
   /** What to call them, unless they are just anyone: "… (simulated)". */
   label?: string;
+  /** Whoever of them waves calls the rescue boat. */
+  hails?: true;
+  /** They come out only after so long, s. */
+  later?: number;
 };
 /** How it goes, for whoever sent them: kept up to date for as long as it does. */
 export type OutingState = {
@@ -109,6 +115,8 @@ export type OutingState = {
    * not once they are back in. */
   bag: boolean;
   out: boolean;
+  /** How many pulls they have given what they drag (`OutingStop.tugs`), and how much of the next one. */
+  pulls: number;
   /** The visitor holds them where they are (`FootWorld.held`). */
   held?: boolean;
 };
@@ -128,13 +136,14 @@ export type Sent = {
   worked?: number;
   pose?: PersonPose;
   label?: string;
+  hails?: true;
 };
 /** What there is to see of them, where anyone else in their place has this `look`. */
 export function outForAWhile(
   { sent, pause, walked }: Gatherer,
   look: PersonLook,
 ): Partial<VisibleAgent> {
-  const { looks, company, bag, work, worked, label } = sent!;
+  const { looks, company, bag, work, worked, label, hails } = sent!;
   const still = pause > 0;
   const people = looks.map(({ figure, kind, pose = sent!.pose }, i): PersonLook => {
     const one = company?.[i];
@@ -154,6 +163,7 @@ export function outForAWhile(
     ...(bag && { bag }),
     ...(work && { work, worked }),
     ...(label && { fieldLabel: label }),
+    ...(hails && still && sent!.pose === 'wave' && { hails }),
   };
 }
 
@@ -200,6 +210,8 @@ type Trip = {
 };
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+/** How fast they are `pulls` pulls on, of their pace: hardly at all in between. */
+const tug = (pulls: number) => 0.2 + 1.6 * Math.sin(Math.PI * pulls) ** 2;
 const hits = ({ x, y }: Point, body: Body) => {
   const side = OUTINGS.room.body;
   return bodiesOverlap({ x, y, hx: 1, hy: 0, length: side, width: side }, body, 0.05);
@@ -242,12 +254,12 @@ export class Outings {
       ...{ state: 'going', stop: 0, x: from.x, y: from.y },
       hx: first ? (first.to.x - from.x) / far : 1,
       hy: first ? (first.to.y - from.y) / far : 0,
-      ...{ bag: !!first?.bag, out: false },
+      ...{ bag: !!first?.bag, out: false, pulls: 0 },
     };
     if (first && looks.length && looks.length <= this.room)
       this.trips.set(how, {
         ...{ outing, how, rng: random(seed ^ SALT), door: from, found: false, trail: [] },
-        ...{ spent: 0, limit: Infinity, wait: 0, tries: 0, hastes: false },
+        ...{ spent: 0, limit: Infinity, wait: outing.later ?? 0, tries: 0, hastes: false },
       });
     else how.state = 'lost';
     return how;
@@ -266,6 +278,33 @@ export class Outings {
   }
 
   /**
+   * They are at their stop and have their hands on something that moves: `dt` seconds later they are
+   * on their way to this place, m, and to this heading.
+   */
+  follow(how: OutingState, to: Point & { hx: number; hy: number }, dt: number) {
+    const trip = this.trips.get(how);
+    if (!trip?.walk || how.state !== 'there' || how.held) return;
+    const { person } = trip.walk,
+      { perMeter } = trip.outing.life;
+    const far = dist(how, to),
+      share = Math.min(1, (1.2 * dt) / Math.max(1e-9, far));
+    // Whoever had no way to go hasn't turned to anything yet.
+    if (person.hx || person.hy) turnToward(person, to.hx, to.hy, OUTINGS.turn.one * dt);
+    else Object.assign(person, { hx: to.hx, hy: to.hy });
+    person.x += (to.x - how.x) * share * perMeter;
+    person.y += (to.y - how.y) * share * perMeter;
+    person.walked += far * share;
+    person.pace = ((far * share) / dt) * perMeter;
+    person.pause = far > 0.1 * dt ? 0 : 1;
+    this.tell(trip);
+  }
+  /** Gone at once: they are in at a door, or have got into something. */
+  dismiss(how: OutingState) {
+    const trip = this.trips.get(how);
+    if (trip) this.end(trip, 'over');
+  }
+
+  /**
    * Asks who could come to `at`, a place at the curb, m in the tile: the houses on that side of the
    * street from which it is no more than `reach` m to walk over open ground. The answer takes some
    * steps.
@@ -275,6 +314,13 @@ export class Outings {
     const call: Call = { at: ground.free.middle };
     this.calls.set(call, ground);
     return call;
+  }
+
+  /** Who it is that is out; undefined while nobody is, or their tile is away. */
+  whoIs(how: OutingState): { life: TileLife; person: Gatherer } | undefined {
+    const { outing, walk } = this.trips.get(how) ?? {};
+    if (outing && walk && this.world.state(outing.life) === 'here')
+      return { life: outing.life, person: walk.person };
   }
 
   /** The visitor has picked `person` up, who goes on as `mover`. */
@@ -465,7 +511,9 @@ export class Outings {
       const goes = how.state === 'going',
         corner = walk.next,
         was = { ...person };
-      const pace = goes ? stop.pace : outing.pace;
+      // Through deep water it takes them longer, and that counts for less.
+      const wanted = goes ? stop.pace * (stop.tugs ? tug(how.pulls) : 1) : outing.pace,
+        pace = Math.min(wanted, life.stride(person) / perMeter);
       const another = () => void this.findWay(trip, walk);
       const waits = several || crew ? undefined : OUTINGS.yields;
       const step = () => walkOn(walk, perMeter, pace, dt, stands, another, !several, waits);
@@ -490,7 +538,8 @@ export class Outings {
       if (person.momentFacing) person.momentFacing = { hx: -person.hx, hy: -person.hy };
       // Near enough: beside whoever got there first, or a step from the truck.
       const there = went === 'there' || (went === 'beside' && (goes || crew));
-      trip.spent += dt;
+      trip.spent += dt * (pace / wanted);
+      if (goes && stop.tugs) how.pulls += (dt * (pace / wanted)) / stop.tugs;
       if (goes) {
         if (there) this.arrive(trip, stop);
         else if (trip.spent > trip.limit) this.turn(trip, 'lost');
@@ -622,7 +671,7 @@ export class Outings {
 
 /** Who comes out of the door, or down from the truck, to go that way. */
 function someone(
-  { life, looks, who, label, stops }: Outing,
+  { life, looks, who, label, hails, stops }: Outing,
   from: Point,
   way: Point[],
   rng: () => number,
@@ -655,6 +704,7 @@ function someone(
       ...(several && { company }),
       ...(stays && { stays }),
       ...(label && { label }),
+      ...(hails && { hails }),
     },
   };
   return person;

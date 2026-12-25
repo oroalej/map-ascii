@@ -123,8 +123,8 @@ export type LightGrid = {
  */
 export const SIDE_CELLS = 1.5;
 
-/** At most this many cells per pool (a lamp at the closest zoom is well under). */
-const MAX_POOL_CELLS = 20_000;
+/** At most this many cells per pool: a streetlight has 55,000 at the closest zoom, 45 degrees north. */
+const MAX_POOL_CELLS = 60_000;
 
 /**
  * A pool of light centered at (`cx`, `cy`) (cells), `rx` by `ry` cells across, `strength` at its
@@ -456,7 +456,7 @@ export function packBeams(
   let cast = 0;
   for (let i = 0; i < agents.length; i++) {
     const agent = agents[i]!;
-    if (agent.kind !== 'vehicle' || agent.parked || !agent.vehicle) continue;
+    if (agent.kind !== 'vehicle' || agent.parked || agent.dim || !agent.vehicle) continue;
     if (
       flashLit(agent.flash)
         ? packCone(out, grid, agent, 1, FLASH_BEAM, MIN_BEAM_CELLS, flash)

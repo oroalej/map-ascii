@@ -213,9 +213,9 @@
   white-space: nowrap;
 }
 
-/* Close together, so that the day keeps to one line, which they fill. */
+/* Two lines, which they fill: the morning, and below it the rest of the day. */
 .times .option {
-  flex: 1 1 auto;
+  flex: 1 1 18%;
 }
 
 .times .choice {

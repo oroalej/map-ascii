@@ -2363,6 +2363,9 @@
       "level": [0.5, -0.1, -0.5, -1, -0.8, -0.3, 0.2, 0.3, 0.5, 0.7, 0.9, 1],
       "source": "The basin's dry season is February to May, and upstream the Barit River's runoff is low from April to June and high from November to January: USAID, Bicol River Basin climate and hydrology appendix, 1976. https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf ; Naga's driest months are February and April and its wettest September to December: City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; the Naga River is shallow, brown to grayish black in its bed: Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; sandbars along the Bicol River: DENR, 2021. https://denr.gov.ph/?p=3966 . The water is light to murky brown in October and January: the same INECAR assessment. The rivers are tidal here and never run dry. No source found says that mud or bars stand out of the water at Naga in the dry months: that is inferred from a shallow, silty river. No gauge record was found: the levels are worked out from the year's rain, and they and where the bars lie are illustrative."
     },
+    "runoff": {
+      "source": "Which way the water runs follows measured heights: Copernicus DEM GLO-30, one every 30 m, smoothed over about 60 m. They were measured from space with roofs and trees on, and nobody surveyed these streets for this. A second satellite's heights (NASA SRTM) put the same end lower in 81 % of 100 m stretches of street in the foothills and in 95 % of 400 m stretches. Downtown, where the land falls 1 to 3 m in a kilometer, they do so in 59 % and 73 %: there the streams show the lie of the land over some hundred meters, not the slope of one block. Hollows up to 2 m deep are filled, and nearly flat land is tilted toward the nearest way out, so about a fifth of the length of the streams runs against those heights. How much ground drains to a street is counted, not measured: the built-up land within 60 m that no other street or water is nearer to. Rivers and creeks are OpenStreetMap's. Where the land is low and has none, the water spreads out, though a ditch or a drain may take it. The city's own drains are left out: no map of them was found, and the city calls them old, too small and clogged: City Government of Naga, July 2025. https://www2.naga.gov.ph/?p=94207 ; Panganiban Drive is the one street found on record as running like a creek in typhoons: ADPC, Naga City Disaster Mitigation Plan, 2001. https://www.adpc.net/igo/category/ID186/doc/2013-iMDp26-ADPC-Naga_City_Disaster_Mitigation_Plan.pdf . How deep, wide and fast the water is drawn is illustrative."
+    },
     "crops": {
       "rice": {
         "calendar": [
@@ -2533,8 +2536,93 @@
       "months": [0.7, 0.7, 0.55, 0.35, 0.25, 0.35, 0.5, 0.45, 0.6, 0.6, 0.65, 0.75],
       "source": "No monthly fog record exists for Bicol, so these densities are illustrative, scaled from 1991-2020 PAGASA humidity and minimum temperature at Daet and Legazpi. https://en.wikipedia.org/wiki/Daet ; https://en.wikipedia.org/wiki/Legazpi,_Albay"
     },
+    "floods": {
+      "lowlands": [
+        {
+          "name": "Mabolo",
+          "at": [123.1853, 13.60967],
+          "radius": 615
+        },
+        {
+          "name": "Triangulo",
+          "at": [123.19358, 13.61457],
+          "radius": 409
+        },
+        {
+          "name": "Tabuco",
+          "at": [123.18475, 13.61733],
+          "radius": 295
+        },
+        {
+          "name": "Sabang",
+          "at": [123.17827, 13.61784],
+          "radius": 290
+        },
+        {
+          "name": "Lerma",
+          "at": [123.18768, 13.62169],
+          "radius": 221
+        },
+        {
+          "name": "Igualdad Interior",
+          "at": [123.18104, 13.62128],
+          "radius": 164
+        },
+        {
+          "name": "Peñafrancia",
+          "at": [123.19488, 13.63374],
+          "radius": 155
+        },
+        {
+          "name": "San Francisco",
+          "at": [123.18881, 13.62677],
+          "radius": 154
+        },
+        {
+          "name": "Dinaga",
+          "at": [123.18522, 13.62191],
+          "radius": 125
+        },
+        {
+          "name": "Tinago",
+          "at": [123.19266, 13.62425],
+          "radius": 109
+        },
+        {
+          "name": "Santa Cruz",
+          "at": [123.18173, 13.6274],
+          "radius": 68
+        },
+        {
+          "name": "Bagumbayan Sur",
+          "at": [123.18513, 13.63162],
+          "radius": 51
+        },
+        {
+          "name": "Abella",
+          "at": [123.18011, 13.62371],
+          "radius": 21
+        },
+        {
+          "name": "Ninoy and Cory Avenue",
+          "at": [123.1891, 13.6204],
+          "radius": 120
+        }
+      ],
+      "source": "City Government of Naga, Contingency Plan 2023-2028, Table 10, Estimated Population at Risk from Regular to Frequent Flooding: the hectares at risk in each of 13 barangays. https://www2.naga.gov.ph/wp-content/uploads/2025/01/CONTINGENCY-PLAN-2023-2028.pdf ; Ninoy and Cory Avenue: Executive Order No. 051 s. 2025, on recurrent flooding there. https://www2.naga.gov.ph/wp-content/uploads/2025/01/EXECUTIVE-ORDER-NO.-2025-051.pdf",
+      "notes": "Each circle is as large as the hectares the plan gives, round the middle of its barangay, because the plan does not say where in it the water stands; the avenue's is 120 m. Which streets flood within and between them is illustrative."
+    },
     "showers": {
       "rainyDays": [19, 13, 12, 8, 10, 12, 15, 12, 15, 21, 23, 23],
+      "kinds": {
+        "shares": {
+          "drizzle": [0.4, 0.41, 0.44, 0.37, 0.09, 0.13, 0.15, 0.14, 0.16, 0.23, 0.36, 0.3],
+          "steady": [0.45, 0.46, 0.4, 0.31, 0.28, 0.3, 0.32, 0.39, 0.31, 0.34, 0.37, 0.48],
+          "downpour": [0.14, 0.12, 0.14, 0.25, 0.49, 0.44, 0.43, 0.36, 0.43, 0.36, 0.23, 0.21],
+          "sunshower": [0.01, 0.01, 0.02, 0.07, 0.14, 0.13, 0.1, 0.11, 0.1, 0.07, 0.04, 0.01]
+        },
+        "source": "No one counts drizzles or sunshowers in Bicol, so how a month's showers split is illustrative. It is worked out from the days with under 2 mm, 2 to 20 mm and 20 mm or more at Naga's own weather station, 2005 to 2012 (Typhoon2000), and from the days with thunder at Daet, 1991-2020 (PAGASA): the more thunder a month has, the more of its showers are short ones, downpours and rain in sunshine. https://www.typhoon2000.ph/data/archives/2012/2012.htm (and the pages of 2005 to 2011) ; https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
+      },
       "source": "PAGASA, Climatological Normals 1991-2020, Daet (Camarines Norte): days a month with at least 1 mm of rain. PAGASA publishes no normals for Naga; Daet, about 60 km to the north-northwest, is the nearest station it does publish. The showers themselves are illustrative: shorter and far more frequent than real ones. https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
     },
     "mountain": {

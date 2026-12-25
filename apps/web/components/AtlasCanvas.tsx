@@ -10,7 +10,7 @@ import {
   type TrafficMix,
 } from '@atlas/shared';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { isCityEmergency, isCityRelief } from '@/lib/guards';
+import { isCityEmergency, isCityRelief, isCityRunoff } from '@/lib/guards';
 import {
   cropDateRequested,
   fullUniformsRequested,
@@ -35,6 +35,7 @@ import { isPickable, useUiStore } from '@/state/ui';
 import { parseViewParams } from '@/state/url';
 import { scheduleAutomaticJson } from '@/lib/startup';
 import { cityJson } from '@/lib/city-json';
+import { loadScenes } from '@/lib/content';
 import { installProcessions } from '@/lib/processions';
 import type { MetaState } from '@/lib/city-meta';
 import styles from './AtlasCanvas.module.css';
@@ -63,6 +64,8 @@ const cellSchedule = (small: boolean): CellSchedule =>
 
 const loadEmergency = cityJson('emergency', isCityEmergency);
 const loadRelief = cityJson('relief', isCityRelief);
+/** Asked for by the renderer in the first hard rain. */
+const loadRunoff = cityJson('runoff', isCityRunoff);
 
 export function AtlasCanvas({
   metaState,
@@ -225,9 +228,11 @@ export function AtlasCanvas({
         life: lifeSettings(useLifeStore.getState()),
         traffic,
         climate,
+        runoff: climate?.runoff && (() => loadRunoff(slug)),
         timezone,
         cityLife,
         dialogue,
+        scenes: dialogue && (() => loadScenes(slug)),
         speech: speechPrefs.enabled,
         emoji: emojiPrefs.enabled,
         flashlight: flashlight.enabled,

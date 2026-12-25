@@ -62,6 +62,12 @@ describe('says', () => {
 });
 
 describe('feels', () => {
+  it('says a line of the conversation it is asked for, whatever its mood has words for', () => {
+    const voice = new Voice(voices, 'bcl', always);
+    const cue = { subject: 'person', mood: 'hot', says: 'chat' } as const;
+    expect(voice.feels(cue, true)).toMatchObject({ line: { bcl: 'Kumusta?' }, glyph: '🥵' });
+    expect(voice.feels({ ...cue, says: 'new' }, true).line).toBeUndefined();
+  });
   const hot = { subject: 'person', mood: 'hot' } as const;
   it('shows the plain emoji before the others have loaded', () => {
     const voice = new Voice(undefined, 'bcl', always);

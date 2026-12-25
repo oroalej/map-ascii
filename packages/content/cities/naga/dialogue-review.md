@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 694 entries: 574 short, fictional ordinary scenes in 18 categories (283 one-speaker utterances and 291 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances and 8 lines for the street works. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 725 entries: 598 short, fictional ordinary scenes in 18 categories (296 one-speaker utterances and 302 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 6 sourced event cheer utterances, 8 lines for the street works and 7 for a storm. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -140,6 +140,33 @@ The owner chose six improvements: longer talks, people who answer each other, li
 - "Daa" is what others say, "daw" is only for wondering or for asking gently.
 - The market lines are said from 05:00 to 18:00, an assumption. School lines leave out December, April and May, because the simulation has no school calendar.
 
+## The low sun (2026-12-24)
+
+Six entries (four utterances, two exchanges) and three sets of short words for people who notice the sun going down or coming up. All of it is original and fictional, in very simple sentences. A line whose words could not be looked up was left out.
+
+- Looked up in copies of the Bikol Central entries of Wiktionary, as the site itself could not be opened. New to the catalog: "pagsulnop" (setting, explained there as "An pagsulnop kan saldang/aldaw"), "pagsirang" (the rising of the sun, its opposite) and "bulawan" (gold, the metal and the colour). In it before: "saldang" (the sun, marked as the Naga word; "aldaw" is the sun elsewhere, and only the day here), "langit" (sky) and "magayon" (beautiful).
+- "Sinarom" (dusk) was left out, because Wiktionary calls it literary.
+- The frames were in the catalog already: "Kagayon kan …!", "Garo …", "Hilinga …", "Yaon na an …", "Paaram", "sa aga", "giraray", "Halat", "saro pang …", "ritrato".
+- Least certain, and first to ask a Naga speaker about: "Garo bulawan!" for the colour of the sky or the river, "Kagayon kan pagsulnop!" without "kan saldang", "Yaon na an saldang!" for "here comes the sun", and "Sa aga giraray!" as a goodbye to the sun.
+- **No native speaker has reviewed these lines either.**
+
+## Water in the streets (2026-12-24)
+
+Three weather scenes for when it rains hard and water runs down the streets: `weather-heavy-river` ("Garo salog an dalan!", the street is like a river), `weather-heavy-where` ("Sain daw maduman an tubig?" / "Sa salog!") and `weather-heavy-cross` ("Madagos na kita?" / "Dai pa, garo salog pa an dalan!"). They are said by people who shelter, like the other lines for heavy rain. Whoever stands in the water has the words for `rained` that were there already, such as "An sapatos ko!".
+
+- All of it is original and fictional, and uses only words that the catalog has already. No word for a current or a gutter is among them, so the lines do without.
+- **No native speaker has checked these lines.** First to ask about: whether "maduman" (will go there) is said of water as well as of people, and "Garo salog" for a street.
+
+## Kinds of rain (2026-12-24)
+
+Four weather scenes, 14 wordings in all, for a drizzle (`weather-drizzle-only`, `weather-drizzle-more`) and for rain while the sun shines (`weather-sun-rain`, `weather-sun-rain-tikbalang`).
+
+- TAGITI, a light rain or drizzle, and NAGTATAGITI, it is drizzling, follow [Mintz's *Bikol Dictionary*](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary). The sentences are composed.
+- The dictionary has no word for rain in sunshine, so the lines say it: SALDANG, sun, and URAN, rain.
+- "May tikbalang na ikinakasal!" puts into Bikol a saying told across the Philippines, "Kapag umuulan habang umaaraw, may ikinakasal na tikbalang" ([Panahon TV](https://panahon.tv/beta/v2/web/?p=16287)). No Bikol version was found, so it must not be called a Bicol belief.
+- Two more scenes, 6 wordings, for rain that strong wind drives in under the roof (`weather-blown-in`, `weather-blown-umbrella`), said by people who shelter. They use only words that the catalog has already.
+- They still need a native speaker's review like the rest.
+
 ## Clouds on Isarog (2026-12-24)
 
 18 entries (`weather-clouds-*`, 9 utterances and 9 exchanges) speak of the clouds that gather on Mount Isarog, for whoever is on its slopes, and four sets of short words go with them: people who look up at the clouds, people inside one, who are cold, an answer to those, and a cloud that is clicked. They are original and fictional, and were put together from words that the catalog already had, apart from those below. No native speaker has seen them.
@@ -197,3 +224,33 @@ Eight one-speaker lines, one for each moment that has any (`conditions.works`), 
 - `Kadikit na sana` is the least certain: DIKÍT (little) and SANÁ (only) are attested, and `kadikit pa sana` is in the catalog already, but whether a crew would say it of its work is a guess. The English says "Just a little left!", not "Almost done!".
 - The other wordings use words that are in the catalog already, but for `basura` and `paghalat` ("Salamat sa paghalat!", from `halat`). What is shouted across the street ends in `!!`, which shows larger.
 - Left out for want of a source: "Bye-bye!" (`Babay` was found in Tagalog and Cebuano texts only, and `Paaram` is a formal farewell), so those who wave say take care, and children only wave. "Careful!" would have been the same verb once more. For these there are emoji.
+
+## Lines for a storm (2026-12-24)
+
+Seven one-speaker utterances, each with other wordings (`also`). They belong to scenes (`heave`, `rescue`, `power`, `flood`, `waves`) that ask for them, so nobody ever says one of them in passing. All are original, fictional simulated speech with English and Tagalog. Native-speaker review has not occurred.
+
+| ID | Bikol | English | Who says it |
+| --- | --- | --- | --- |
+| heave-push | Saro, duwa, tulod! | One, two, push! | one of those who push a stalled car |
+| heave-pull | Saro, duwa, guyod! | One, two, pull! | those who drag a fallen branch off the street |
+| rescue-call | Digdi! Tabang! | Over here! Help! | whoever waits at the curb for the rescue boat |
+| rescue-thanks | Dios mabalos saindo gabos! | Thank you, all of you! | the last who get off it, to its crew |
+| power-back | May ilaw na! | The light is back! | one person near the lamp when the power returns, and two houses of each block as its light is back |
+| waves-slow | Luway-luway sana! | Slowly, slowly! | somebody beside a flooded street, as a vehicle's waves slap against the walls |
+| flood-wade | Baha na naman! | Flooded again! | whoever wades through a flooded street |
+
+Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULOD (to push something), GUYOD (to drag), DIGDI (here), TABANG (to help), MABALOS (thank you), MAY (there is) and ILAW (light, lamp, bulb). NA (now) had been checked for the clearing lines. Omniglot's Bikol phrases give "Tabang!" for "Help!". The Bikol phrasebook of Sygic Travel, a copy of Wikivoyage's, gives "Dyos mábalos" for "Thank you" and "saindo gabos" for "to you all"; the two are put together here, since the collector of the garbage round says the shorter one. Stress marks are omitted, as everywhere in the catalog.
+
+- The other wordings use words that are in the catalog already: `sige pa`, `kadikit pa`, `halat`, `nanggad`, `ingat kamo`, `kuryente`. What is called to the boat ends in `!!`, which shows larger.
+- What is said in a flooded street uses only words that are in the catalog already (`salog`, `dalan`, `nawara`, `tsinelas`, `basa`, `tubig`, and `baha` from `magbaha`). "Hararom" (deep) was left out, since no dictionary could be opened to check it. "Dai man lugod magbaha." (hope it doesn't flood) is no longer said while streets are under water (`dry`).
+- The later wordings of `power-back` and all of `waves-slow` are made of words in other lines of the catalog: `luway`, `laog`, `tubig`, `harong`, `basa`, `digdi`, `gabos`, `marhay`, `turog`, `ngunyan`. Here `sana` is Bikol for "only", as in "luway sana".
+- "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".
+- "May kuryente na!" would do for the power as well. Mintz has only the spelling KORIENTE, for electric current, so the line stays with "ilaw", which he has for a lamp and its light.
+- Counting off to a bare root (tulod, guyod) follows how such calls work in Tagalog ("Isa, dalawa, tulak!"). No source attests it for Bikol; it is the first thing to ask a native speaker about.
+
+## Wet streets after the rain (2026-12-25)
+
+Nine scenes, 30 wordings in all, for the minutes in which the streets dry (`weather: "after-rain"`): the slippery road, the cool air and the smell of the soil, trees that go on dripping, a road that steams in the sun, a wet seat, birds that are out again, lights in the wet road at night, and a child who jumps in a puddle.
+
+- All of it is original and fictional. "Espeho" (mirror) is used for a road that shines, because "salming" can also mean glasses or a window pane. "Nag-aaso" (it smokes) stands for steam.
+- **No native speaker has checked these lines.** First to ask about: "nag-aaso" for steam, "maglukso" (jump), "irarom kan kahoy" (under the tree), and "gamgam" (bird), which was already in doubt.
