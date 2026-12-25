@@ -15,16 +15,33 @@ const GOLD = [0xfff3cf, 0xffd257, 0xd09f3a] as const;
 /** From how many m a character it is only one of them: a church has room for it longer than a house. */
 const FAR = 2.6;
 
+/** The wooden beam it hangs from, which turns with it. */
+const TIMBER = 0xb07a4a;
+
 /**
- * It hangs from the middle of its first row: with its mouth to the left, down and to the right. Bare
- * all round, or the strokes of the roof would run into it.
+ * As all on the map it is seen from straight above. At rest it is round, its crown under the beam.
+ * On its way out it shows beside the beam, and all the way out it lies on its side: narrow at the
+ * beam, wide at its mouth, the clapper in it. Bare all round, or the strokes of the roof would run
+ * into it.
  */
-const SWING = [
-  [' ·····     ', '··.-^·     ', '·\\··|·     ', "·o\\_'·     ", '······     '],
-  ['   ·····   ', '   ·.^.·   ', '  ··|·|··  ', '  ·/_o_\\·  ', '  ·······  '],
-  ['     ····· ', '     ·^-.··', '     ·|··/·', "     ·'_/o·", '     ······'],
+const REST = [
+  ' ······· ',
+  '··.---.··',
+  '·/·.-.·\\·',
+  '·|·|·|·|·',
+  "·\\·'-'·/·",
+  "··'---'··",
+  ' ······· ',
 ];
-const FROM_AFAR = [['·/·'], ['·A·'], ['·\\·']];
+const SWUNG = {
+  left: ['·······', '··.-._·', '··|···`', '·o|····', '··|···.', "··'-'··", '·······'],
+  right: ['·······', '·_.-.··', "'···|··", '····|o·', '.···|··', "··'-'··", '·······'],
+};
+const BEAM = ['·#·', '·#·', '·#·', '·#·', '·#·'];
+/** From how far out it lies beside the beam, and from how far on its side, 0-1. */
+const BESIDE = 0.25;
+const ON_ITS_SIDE = 0.7;
+const FROM_AFAR = ['O··', '·O·', '··O'];
 
 /** Which side it is out to, -1 to 1: all the way at each stroke, to either side in turn. */
 export function leanOf(age: number, strokes: readonly number[]): number {
@@ -43,37 +60,58 @@ export function leanOf(age: number, strokes: readonly number[]): number {
 
 /** Over a church's name, which stands on its middle: so many characters up, and no more than so many m. */
 const RAISED = { rows: 8, meters: 22 } as const;
+export const raisedRows = (tall: number) => Math.round(Math.min(RAISED.rows, RAISED.meters / tall));
 
-/** The bell over a church, struck so many s from now; `raised` clear of its name. */
+/** Its bubble as it begins to ring, s, and how many characters over the bell. */
+const BUBBLE = { seconds: 2.6, up: 4 } as const;
+
+/** The bell over a church, struck so many s from now; `tall`, m a character, puts it clear of its name. */
 export const ringBell = (
   at: Touch['at'],
   key: string,
   strokes: readonly number[] = CLICKED,
-  raised = false,
-): Touch => ({
-  at,
-  key,
-  seconds: strokes.at(-1)! + RESTS,
-  layer: 'over',
-  draw(under) {
-    const { age, wide, tall } = under;
-    const up = raised ? Math.round(Math.min(RAISED.rows, RAISED.meters / tall)) : 0;
-    const pen: Pen = {
-      ...under,
-      mark: (glyph, across, down, ...how) => under.mark(glyph, across, down - up, ...how),
-    };
-    const lean = leanOf(age, strokes);
-    const look = lean > 0.35 ? 0 : lean < -0.35 ? 2 : 1;
-    print(pen, (wide < FAR ? SWING : FROM_AFAR)[look]!, GOLD[0], { glows: true });
-    for (const stroke of strokes) arcs(pen, (age - stroke) / STROKE);
-  },
-});
+  tall?: number,
+): Touch => {
+  const seconds = strokes.at(-1)! + RESTS;
+  const from = Math.max(0, strokes[0]!);
+  const up = BUBBLE.up + (tall ? raisedRows(tall) : 0);
+  const to = Math.min(from + BUBBLE.seconds, seconds - 0.1);
+  return {
+    ...{ at, key, seconds, layer: 'over' },
+    bubble: { mood: 'bell', from, to, up, sign: true, wordless: true },
+    draw(under) {
+      const { age, wide } = under;
+      const raised = tall ? raisedRows(under.tall) : 0;
+      const pen: Pen = {
+        ...under,
+        mark: (glyph, across, down, ...how) => under.mark(glyph, across, down - raised, ...how),
+      };
+      drawBell(pen, leanOf(age, strokes), wide < FAR);
+      for (const stroke of strokes) arcs(pen, (age - stroke) / STROKE);
+    },
+  };
+};
+
+function drawBell(pen: Pen, lean: number, near: boolean) {
+  const [out, side] = [Math.abs(lean), Math.sign(lean)];
+  const glows = true;
+  if (!near) {
+    print(pen, [FROM_AFAR[out > 0.35 ? 1 - side : 1]!], GOLD[0], { glows });
+    return;
+  }
+  print(pen, BEAM, TIMBER);
+  if (out > ON_ITS_SIDE)
+    print(pen, side > 0 ? SWUNG.left : SWUNG.right, GOLD[0], { across: -4 * side, glows });
+  else print(pen, REST, GOLD[0], { across: out > BESIDE ? -2 * side : 0, glows });
+  // It turns over the bell.
+  print(pen, ['#', '#', '#', '#', '#'], TIMBER);
+}
 
 /** What is heard of a stroke, `age` 0-1 of the way out: arcs to both sides, ever thinner. */
 function arcs(pen: Pen, age: number) {
   const { wide, tall } = pen;
   if (age < 0 || age >= 1) return;
-  const radius = (wide < FAR ? 5.5 : 2) + 5 * age;
+  const radius = (wide < FAR ? 7.5 : 2) + 5 * age;
   const color = GOLD[Math.floor(age * GOLD.length)]!;
   for (let down = -3; down <= 3; down++) {
     const up = (down * tall) / wide / radius;

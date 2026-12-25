@@ -3510,7 +3510,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       // An event that plays again passes its hours in seconds.
       churchBells.step(local, at, inPast() || !!eventNow().replay);
       if (churchBells.ringing && !reducedMotion && camera.zoom >= BELLS_FROM) {
-        const swings = churchBells.swings(streetsAround(), at);
+        const swings = churchBells.swings(streetsAround(), at, metersPerCssPx(camera) * asciiBox(camera.zoom, 1)[1]); // prettier-ignore
         if (swings.length) {
           touches!.add(swings, at);
           drawDirty = true;

@@ -13,17 +13,17 @@ const belfry = (feel = vi.fn()) =>
 it('swings the bell over each listed church once, also over one that comes into reach later', () => {
   const bells = belfry();
   bells.step({ ...noon, minutes: 11 * 60 }, 0, false);
-  expect([bells.ringing, bells.swings(tiles('a'), 0)]).toEqual([undefined, []]);
+  expect([bells.ringing, bells.swings(tiles('a'), 0, 2)]).toEqual([undefined, []]);
   bells.step(noon, 1000, false);
   expect(bells.ringing).toMatchObject({ at: 1500 });
-  const [first, ...more] = bells.swings(tiles('a', 'house'), 1000);
+  const [first, ...more] = bells.swings(tiles('a', 'house'), 1000, 2);
   expect(more).toEqual([]);
   expect(first!.key).toBe('building/a');
   // Later on there is so much less of it to see.
-  const [late] = bells.swings(tiles('a', 'b'), 11_000);
+  const [late] = bells.swings(tiles('a', 'b'), 11_000, 2);
   expect(late!.key).toBe('building/b');
   expect(late!.seconds).toBeLessThan(first!.seconds - 8);
-  expect(bells.swings(tiles('a', 'b'), 12_000)).toEqual([]);
+  expect(bells.swings(tiles('a', 'b'), 12_000, 2)).toEqual([]);
 });
 
 it('has the people near it pray at each part of the Angelus, and hurry to Mass as the bells call', () => {
@@ -31,7 +31,7 @@ it('has the people near it pray at each part of the Angelus, and hurry to Mass a
     const feel = vi.fn();
     const bells = belfry(feel);
     bells.step({ ...noon, minutes }, 0, false);
-    for (let now = 0; now < 30_000; now += 1000) bells.swings(tiles('a'), now);
+    for (let now = 0; now < 30_000; now += 1000) bells.swings(tiles('a'), now, 2);
     return feel.mock.calls.map((call: unknown[]) => call[1]);
   };
   expect(moods(12 * 60)).toEqual([['pray'], ['pray'], ['pray']]);

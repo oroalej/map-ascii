@@ -84,8 +84,8 @@ export class ChurchBells {
     return this.now;
   }
 
-  /** The bells that begin to swing now, or have come within reach meanwhile. */
-  swings(tiles: Tiles, now: number): Touch[] {
+  /** The bells that begin to swing now, or have come within reach meanwhile; `tall`: m a character. */
+  swings(tiles: Tiles, now: number, tall: number): Touch[] {
     if (!this.now) return [];
     const { at, strokes, service } = this.now;
     const out: Touch[] = [];
@@ -96,7 +96,7 @@ export class ChurchBells {
         const place = tileToLngLat(tile, anchor);
         this.swinging.set(id, place);
         if (own.at(-1)! <= 0) continue;
-        out.push({ ...ringBell(place, `building/${id}`, own, true), high: raisedOf(height) });
+        out.push({ ...ringBell(place, `building/${id}`, own, tall), high: raisedOf(height) });
       }
     const begun = this.parts.filter((part) => part <= now);
     if (begun.length) {
