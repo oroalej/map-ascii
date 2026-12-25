@@ -770,6 +770,7 @@ Adding a city needs no renderer or web app changes. If it seems to, the engine h
 6. Run `pnpm --filter @atlas/content validate` and `pnpm test:e2e`. The e2e suite picks up every registered city.
 7. Add any extra attribution the city's sources need (§6).
 8. Publish the tiles with `pnpm data:publish -- --city <slug>` and commit the `tiles.lock.json` it writes (§9), so CI and deploys have them.
+   Then list a handful of views in `spots.json` (`MapSpots`: the center from far up, a plaza, water, houses, a market, a crossing, fields, a close look) for `pnpm spots`, and mark one or two `timed` for the weekly check (ARCHITECTURE.md §9).
 
 For emergency vehicles, configure `life.emergency`, verify eligible hospital/police/fire tags and station exclusions, then build step 08. Every configured kind must have a snapped target. The client disables emergencies when the optional file is unavailable or malformed.
 

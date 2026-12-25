@@ -1,0 +1,53 @@
+name: Weekly check
+
+# Is the map slower, bigger or worse tested than a week ago (`pnpm check:weekly`)? It changes
+# nothing. What got worse is in the job's summary and its one annotation; a scheduled Claude
+# session reads that on Monday morning and writes to the owner only if there is something in it.
+on:
+  schedule:
+    # Sundays 15:23 UTC, 11:23 PM in Naga: GitHub can start hours late, and still be done by morning.
+    - cron: '23 15 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  group: weekly-check
+
+permissions:
+  contents: read
+  actions: read
+  checks: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    # Two builds and their measurements, one after the other. Not part of CI, so nobody waits for it.
+    timeout-minutes: 45
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit of a week ago has to be there.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @atlas/web exec playwright install --with-deps chromium
+
+      - run: pnpm check:weekly
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: weekly-check
+          path: test-results/weekly-check.json
+          if-no-files-found: ignore
+          retention-days: 90

@@ -11,6 +11,8 @@
     "build": "tsx scripts/build.ts",
     "build:force": "tsx scripts/build.ts --force",
     "check:budgets": "tsx scripts/check-budgets.ts",
+    "check:weekly": "tsx scripts/weekly-check.ts",
+    "spots": "tsx scripts/spots.ts",
     "serve": "tsx scripts/serve.ts",
     "perf:browser": "pnpm build && tsx ../../scripts/heavy.ts --exclusive scripts/perf-browser.ts",
     "perf:shaders": "tsx ../../scripts/heavy.ts --exclusive scripts/shader-probe.ts",
