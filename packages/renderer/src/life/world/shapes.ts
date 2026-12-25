@@ -2,14 +2,17 @@
 import type { EventTime } from '@atlas/shared';
 import type { TileId } from '../../tiles';
 import type { ContinuityRejection } from '../diagnostics';
+import type { MetricFrame } from '../frames';
 import type { LifeGeometry } from '../geometry';
 import type { YieldHooks } from '../interactions';
 import type { KiteDay } from '../kite-day';
-import type { PolygonIndex } from '../occupancy';
+import type { LaneTerrain } from '../lane-clearance';
+import type { Body, PolygonIndex } from '../occupancy';
 import type { PedestrianView } from '../pedestrians';
 import type { RoadAccess } from '../terrain';
 import type { GroundAgent, Mover } from '../tile/actors';
 import type { TileLife } from '../tile/tile-life';
+import type { LifeWorld } from './life-world';
 
 export type WorldGroundGuard = ((
   life: TileLife,
@@ -97,5 +100,20 @@ export type GroundTerrain = {
   roadAccess: RoadAccess;
   trees: PolygonIndex;
   origins: Map<TileLife, { x: number; y: number; scale: number }>;
-  ref?: TileLife;
+  /** What all of this is measured in (`sharedFrame`). */
+  ref?: MetricFrame;
+};
+
+/** What stands along a tile's streets, and all that says whether it is still the same. */
+export type LaneReader = {
+  /** Where the obstacles are looked up: the last world that found them unchanged. */
+  world: LifeWorld;
+  ref: MetricFrame | undefined;
+  origin: string;
+  sources: TileLife[];
+  seasonal: string;
+  parking: string;
+  parked: readonly Body[];
+  closure: PolygonIndex | undefined;
+  reader: LaneTerrain;
 };
