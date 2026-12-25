@@ -309,8 +309,8 @@ const openTiles = (atlas: AtlasState) => {
     options.cityLife?.seasons?.some((season) => !!season.fireworks) === true,
     !!atlas.day.season?.fireworks && atlas.camera.zoom < FIREWORKS.hideZoom,
     options.cityLife?.seasons?.some((season) => !!(season.candles || season.visitors)) === true,
-    // Which roof is where: at Christmas some have bulbs round them.
-    !!options.cityLife?.folklore || options.cityLife?.seasons?.some((season) => !!season.christmas) === true, // prettier-ignore
+    // Which roof is where: at Christmas some have bulbs round them, and tall ones throw sounds back.
+    !!options.cityLife?.sounds || !!options.cityLife?.folklore || options.cityLife?.seasons?.some((season) => !!season.christmas) === true, // prettier-ignore
     // Where the farmland is: palay dries beside it, and fields/ divides it.
     !!options.climate?.crops?.rice,
     !!options.cityLife?.sounds?.roosters,
@@ -322,7 +322,14 @@ const openTiles = (atlas: AtlasState) => {
   if (options.climate?.rivers) source.setRivers();
   const banked = options.climate?.trees?.banks;
   if (banked) source.setBamboo(banked.share);
+  const old = options.climate?.trees?.old;
+  if (old) {
+    let to = 0;
+    const kinds = old.kinds.map(({ look, share }) => ({ look, to: (to += share) }));
+    source.setOldTrees({ share: old.share, kinds });
+  }
   if (options.unpaved) source.setUnpaved(options.unpaved);
+  if (options.quartersUrl) source.setQuarters(new URL(options.quartersUrl, atlas.canvas.ownerDocument.baseURI).href); // prettier-ignore
   return cache;
 };
 

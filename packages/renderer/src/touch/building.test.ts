@@ -218,20 +218,69 @@ it('knows who is where at what hour', () => {
     expect(answers({ kind }) || answers({ kind }, NIGHT)).toBe(false);
 });
 
+it('has whoever works at the pumps of a gas station come out, and no window in its roof', () => {
+  const pumps = house({ kind: 'amenity=fuel' });
+  const { touches, reply } = click({}, pumps);
+  expect(reply).toMatchObject({ kind: 'knock', visitor: { mood: 'refuel', temper: 0 } });
+  expect(pictureAt(touches, 2)).toMatch(/o[/-]/);
+  expect(pictureAt(touches, 2)).not.toContain('[');
+  expect(touches.find(({ bubble }) => bubble)!.bubble!.mood).toBe('refuel');
+  // Its concrete is a part of it, and that is where they stand: before the roof, not beyond it all.
+  const [, stands] = placeOf(
+    touches.find(({ bubble }) => bubble),
+    pumps,
+  );
+  const paved = { ...pumps, sameAt: () => true };
+  const there = placeOf(
+    click({}, paved).touches.find(({ bubble }) => bubble),
+    paved,
+  );
+  expect(there[1]).toBeCloseTo(stands);
+  expect(stands).toBeGreaterThan(3);
+  // Also in the evening, but not in the middle of the night, and crosser with every click.
+  expect(click({ ...NIGHT, minutes: 20 * 60 }, pumps).reply).toHaveProperty('visitor');
+  expect(click({ ...NIGHT, minutes: 2 * 60 }, pumps).reply).not.toHaveProperty('visitor');
+  expect(click({ again: 2 }, pumps).reply).toMatchObject({ visitor: { mood: 'furious' } });
+});
+
+it('finds a school at its books', () => {
+  const school = house({ class: 'building_school', kind: 'building=school' });
+  expect(click({}, school).reply).toMatchObject({ visitor: { mood: 'study' } });
+  // A plain wing in a school's grounds too, but not the house next door.
+  const beside = (sides: (east: number) => boolean) => {
+    const wing = house();
+    return { ...wing, classAt: (east: number, south: number) => (wing.kindAt(east, south) === 'building' ? 'building' : sides(east) ? 'building_school' : undefined) } as const; // prettier-ignore
+  };
+  expect(
+    click(
+      {},
+      beside(() => true),
+    ).reply,
+  ).toMatchObject({ visitor: { mood: 'study' } });
+  expect(
+    click(
+      NIGHT,
+      beside(() => true),
+    ).reply,
+  ).not.toHaveProperty('visitor');
+  expect(click({}, beside((east) => east > 9)).reply).not.toMatchObject({ visitor: { mood: 'study' } }); // prettier-ignore
+});
+
 it('rings the bell of a listed church, and leaves the rest to their facts', () => {
   const church = house({ id: 'osm:way/7', class: 'building_religious', kind: 'building=church' });
   const listed = { rings: () => true, factual: () => true };
   const { touches, reply } = click(listed, church);
   expect(reply).toEqual({ kind: 'bell', feature: church.feature });
-  // Out to one side and then to the other, in the arcs of its first stroke.
+  // From above: on its side to the left and then to the right of its beam, round under it between.
   const [out, down, back] = [0.1, 0.55, 1].map((age) => pictureAt(touches, age));
-  expect(out).toContain(' .-^');
-  expect(down).toContain('/_o_\\');
-  expect(back).toContain('^-.');
-  expect(down).toMatch(/\( +\.\^\. +\)/);
+  expect(out).toContain('o|    #');
+  expect(down).toContain('| |#| |');
+  expect(back).toContain('#    |o');
+  expect(down).toMatch(/\( +\| \|#\| \| +\)/);
+  expect(touches[0]!.bubble).toMatchObject({ mood: 'bell', from: 0.1 });
   // It has room as long as a church is larger than it, and is one character from further away.
-  expect(pictureAt(touches, 0.55, [12, 6], { wide: 2.46, tall: 4.1 })).toContain('/_o_\\');
-  expect(pictureAt(touches, 0.55, [12, 6], { wide: 3.48, tall: 5.8 })).toMatch(/\( +A +\)/);
+  expect(pictureAt(touches, 0.55, [12, 6], { wide: 2.46, tall: 4.1 })).toContain('| |#| |');
+  expect(pictureAt(touches, 0.55, [12, 6], { wide: 3.48, tall: 5.8 })).toMatch(/\( +O +\)/);
   // The roof is cleared all round it.
   for (const age of [0.1, 0.55, 1]) {
     const marks = marksAt(touches, age);

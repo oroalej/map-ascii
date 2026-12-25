@@ -9,7 +9,7 @@ import { deletePrograms } from '../gpu-context';
 import { gustOverMap } from '../life/gusts';
 import { labelObstacles, metersPerCssPx } from '../passes';
 import { MAX_HIGHLIGHT } from '../picking';
-import { density, fireworkBursts, fixturePlaces, soundingActs } from '../surroundings';
+import { density, fireworkBursts, fixturePlaces, soundingActs, tallAround } from '../surroundings';
 import { themes } from '../theme';
 import { themeUniforms } from '../theme-uniforms';
 import { placeNames } from './cells';
@@ -17,7 +17,7 @@ import { clearTaps } from './clicks';
 import { fogLies, nightCame, updateSeason } from './day';
 import { clearFolklore, endOtherReplay, eventNow, reportProcession } from './events';
 import { dropHold } from './holds';
-import { isDark, powerOut, reportOutage, stepWish } from './mains';
+import { isDark, powerOut, reportOutage, stepWish, streetsAround } from './mains';
 import { agentsShown, cancelHostTurn } from './people';
 import { dropGlyphs, endBloom, endMorph } from './picture';
 import { clearLifePointer } from './pointer';
@@ -30,6 +30,7 @@ import { applyCamera, endRide, flyTo } from './travel';
 import type { Atlas, FlyOptions, LifeSettings } from './types';
 import { groundAt, viewBounds } from './view';
 import { currentRain, falling, thundering, windNow } from './weather';
+import { watered } from './wild';
 
 export const publicApi = (atlas: AtlasState): Atlas => {
   const {
@@ -199,7 +200,10 @@ export const publicApi = (atlas: AtlasState): Atlas => {
       rain: weather.wetness?.rain ?? currentRain(atlas),
       rainKind: weather.raining,
       wet: weather.wetness?.wet ?? 0,
-      fog: modules.drawings?.fogAround(fogLies(atlas), [atlas.camera.lng, atlas.camera.lat]) ?? 0,
+      fog: Math.max(
+        modules.drawings?.fogAround(fogLies(atlas), [atlas.camera.lng, atlas.camera.lat]) ?? 0,
+        atlas.slopes.mountain?.fogAround(viewBounds(atlas)) ?? 0,
+      ),
       flooded: (lng, lat) => (flooding(atlas) ? storm.waters!.depth(lng, lat) : 0),
       muddy: (...at) => !!watersHere(atlas)?.muddy(...at),
       // With its surges and lulls; still with reduced motion.
@@ -254,11 +258,18 @@ export const publicApi = (atlas: AtlasState): Atlas => {
           .map(({ lng, lat }) => ({ kind: 'ghost' as const, lng, lat })),
         ...(mains.power?.running() ?? []),
         ...(storm.sights?.places ?? []),
+        // The water runs with Life's clock.
+        ...((lifeActive(atlas) && watered(atlas)?.eddies) || []),
         ...(fire.fireSight?.places ?? []),
       ],
       cover: reads.classShares,
       ...reads.classesAround(),
       underfoot: reads.underfoot,
+      wallsTo: reads.wallsTo,
+      tall: () => tallAround(streetsAround(atlas), atlas.camera.lng, atlas.camera.lat),
+      ringing: answers.bells?.ringing,
+      trainHorns:
+        (lifeActive(atlas) && !timeline.playbill.story?.quiet && people.drawnLife?.horns) || [],
       past: inPast(atlas),
       dark: isDark(atlas),
       shops: density(
@@ -345,6 +356,11 @@ export const publicApi = (atlas: AtlasState): Atlas => {
     rainOnMountain: () => void rainOnMountain(atlas),
     canRainOnMountain: () => canRainOnMountain(atlas),
     getMountainRain: () => slopes.mountain?.pour.now ?? null,
+    getTide: () => wild.tideTold,
+    turnTide() {
+      watered(atlas)?.turnTide();
+      atlas.drawDirty = true;
+    },
     isDark: () => nightCame(atlas),
     setEmergency(data) {
       people.emergency = data;

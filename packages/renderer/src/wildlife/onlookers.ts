@@ -3,7 +3,7 @@
  * it, in a bubble: the leaves that spin (leaf-whirls.ts), the dust (dust-trails.ts), the mud
  * (mud-tracks.ts). It is one at a time, now and then, and nobody who has something else on their mind.
  */
-import { localMetricProjection, type EmojiMood } from '@atlas/shared';
+import { localMetricProjection, METERS_PER_DEGREE, type EmojiMood } from '@atlas/shared';
 import { sample } from '../life/random';
 import type { VisibleAgent } from '../life/simulate';
 import type { LngLat, WildScene } from './scene';
@@ -55,7 +55,7 @@ export class Onlookers {
       found: VisibleAgent | undefined;
     const { to } = localMetricProjection([...at]);
     for (const agent of agents) {
-      if (Math.abs(agent.lat - at[1]) > 2e-4 || !who(agent)) continue;
+      if (Math.abs(agent.lat - at[1]) * METERS_PER_DEGREE > reach || !who(agent)) continue;
       const far = Math.hypot(...to([agent.lng, agent.lat]));
       if (far >= nearest || clock < (this.rests.get(idOf(agent)!) ?? -Infinity)) continue;
       [nearest, found] = [far, agent];

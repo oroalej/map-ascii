@@ -83,7 +83,8 @@ export function leafPairs(
         const seed = records[i + 4]!;
         for (const lamp of lamps) {
           const far = Math.hypot(lamp.x - x, lamp.y - y) * unit;
-          if (far > PAIR.middle || far - radius > PAIR.rim) continue;
+          // One may hang under a crown that is wider than that.
+          if (far > Math.max(PAIR.middle, radius) || far - radius > PAIR.rim) continue;
           const others = lit.get(seed) ?? [];
           if (others.some((o) => Math.hypot(o.x - lamp.x, o.y - lamp.y) * unit < PAIR.heads))
             continue;

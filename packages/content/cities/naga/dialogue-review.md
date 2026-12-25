@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 765 entries: 612 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 309 exchanges), 23 lines for someone who is clicked, 48 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 765 entries: 612 short, fictional ordinary scenes in 18 categories (302 one-speaker utterances and 310 exchanges), 23 lines for someone who is clicked, 48 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot, and 2 for a traffic enforcer. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -506,6 +506,19 @@ Six entries for whoever is at the river: two about the lights in the water (from
 - All of it is original and fictional. It keeps to words that the catalog already had, but for "kawayan" (bamboo). No Naga speaker has read it.
 - The bamboo lines are said at any river bank, also where the map has no clump close by.
 
+## The tide in the river (2026-12-25)
+
+Two more wordings for whoever is at the river, now that the tide turns it on the map.
+
+| ID | Bikol | English |
+| --- | --- | --- |
+| look-river-where-water-goes | Taob daw ngunyan, o hunas? | Is it high tide now, or low? |
+| talk-river-boat-dream | An mga baroto, garo naghahalat nin taob. | The boats look like they're waiting for high tide. |
+
+- Both are original and fictional, and are true at any hour. New to the pack are "taob" (high tide) and "hunas" (low tide), both on Wiktionary as Bikol Central; the Tagalog lines use what people say. No word for a current was found in a source we trust, so no line names one.
+- The river has five short words of its own as it turns round in view, either way: "Sain na ako maduman?", "Mabalik nguna ako!", "Pabalik-balik sana ako!", "Inaapod ako kan bulan!" (the moon is calling me) and "U-turn nguna!". They are made of words that the catalog has already.
+- **No native speaker has checked any of this.** Least certain: "naghahalat nin taob" and "Pabalik-balik sana ako!".
+
 ## Cold mornings and nights (2026-12-24)
 
 The amihan brings a mood of its own, cold: 7 short lines for people, 3 for motorcycle and bicycle drivers, and 3 answers to someone who is cold. The talk about a cold night is now said from November to February, not only in November and December. All of it is original and fictional. "Malipot" (cold), "duros" (wind) and "tamong" (blanket) are Bikol; "jacket" is what people say. Not confirmed with a Naga speaker: "Kalipot!" and "Magsulot ka nin jacket."
@@ -564,3 +577,7 @@ Two moods are new for the dirt roads: `dusty` for whoever is behind a vehicle in
 
 - New to the pack are `alpog` (dust) and `laboy` (mud), both in [Mintz's dictionary](https://manifold.uhpress.hawaii.edu/read/bikol-dictionary) as ALPÓG and LABÓY and on Wiktionary as Bikol Central. The Tagalog words are *alikabok* and *putik*.
 - `Kaalpog` and `Kalaboy` ("so dusty", "so muddy") are formed as `Kakusog` and `Kahalaba` are, which the pack has. Neither was found written anywhere, so they are the least certain, with "Pirong nguna, may alpog!".
+
+## The attendant at a gas station
+
+One mood is new: `refuel`, for whoever comes out from under the roof of a gas station when a visitor taps it. It has four lines: "Full tank tabi?", "Pira tabi an ikakarga?" (how much shall I put in?), "Diesel o gasolina?" and "Salamat tabi, ingat!". All are original and fictional, and **no native speaker has checked them**. *Ikakarga* is from *karga* (load, fill), shared with Tagalog; the rest are words the pack has already.

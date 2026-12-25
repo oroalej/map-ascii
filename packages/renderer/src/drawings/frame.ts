@@ -1,5 +1,5 @@
 /** What every ASCII drawing is given (drawings.ts), and what its shader asks for. */
-import type { FacadeLook } from '@atlas/shared';
+import type { FacadeLook, Quarters } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
 import type { FireLight } from '../fire/blaze';
 import type { LifeFocus } from '../focus';
@@ -116,6 +116,10 @@ export type DrawingFrame = PickGrid & {
   homes?: Homes | undefined;
   /** What the city's lights from afar go by (drawings/glow.ts). */
   glow?: GlowScene | undefined;
+  /** What kind of place each part of the city is, and its soils (drawings/quarters.ts). */
+  quarters?: Quarters | undefined;
+  /** Whether it shows a year before today's map begins, of whose quarters nothing is known. */
+  past?: boolean;
   /** Which trees the city has (species.ts). */
   species: CityTrees;
   time: number;

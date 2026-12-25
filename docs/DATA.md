@@ -9,7 +9,7 @@ The pipeline and schemas are city-agnostic. Each city gives its inputs through a
 | OpenStreetMap (Overpass API or the Geofabrik extract for the city's country) | Roads, buildings, water, landuse, POIs, admin boundaries | ODbL — attribution "© OpenStreetMap contributors" required; derived databases must stay ODbL | Primary modern layer |
 | [Overture Maps](https://docs.overturemaps.org/attribution/) buildings: Google Open Buildings, Microsoft ML Buildings | Buildings OSM lacks (`open_buildings` in the city config) | ODbL (Google's set is CC BY 4.0) — credited under Sources | Machine-mapped outlines from imagery: no names, heights or dates. Not Google Maps, whose terms don't allow tracing or extracting its content |
 | OpenHistoricalMap | Dated historical features | CC0 | Check coverage for each city; contribute back |
-| Copernicus DEM GLO-90 and GLO-30 | Terrain bands at Region level, and how high the ground lies under a mountain's clouds (`<city>.relief.json`; both GLO-90); which way rainwater runs down the streets (GLO-30, with `climate.runoff`) | Copernicus: free with attribution, the same for both (§6) | Global coverage. Heights from space, with roofs and trees on: no survey of the ground, and no flood model |
+| Copernicus DEM GLO-90 and GLO-30 | Terrain bands at Region level, and how high the ground lies under a mountain's clouds (`<city>.relief.json`; both GLO-90); the valleys that fog comes down (GLO-30, with `climate.mist`); which way rainwater runs down the streets (GLO-30, with `climate.runoff`) | Copernicus: free with attribution, the same for both (§6) | Global coverage. Heights from space, with roofs and trees on: no survey of the ground, and no flood model |
 | Esri World Imagery Wayback | Satellite snapshots by year (~2014+) | Esri terms — verify that deriving ASCII underlays is allowed before shipping; otherwise use Sentinel-2 | Timeline underlay; tracing curated trees and land cover that OSM lacks (`landcover/`, credited in the attribution; same terms check) |
 | Sentinel-2 (Copernicus) | Satellite underlay 2015+ | Free with attribution | 10 m resolution; district-level only |
 | Landsat (USGS) | The outline of a town in years no built-up data covers (Naga: 1976) | Public domain; credit "image courtesy of the U.S. Geological Survey" | 60 m before 1982, then 30 m: an outline, never single buildings |
@@ -91,6 +91,8 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
 
 9. **`09-relief`**
    - Skip packs without `climate.mountain`. Average the DEM onto cells of about 1/480° (230 m) that divide the `regionBounds` of `<city>.meta.json` exactly, and write validated `<city>.relief.json`: `bounds`, `cols`, `rows`, `unit` (10 m, more only for ground above 2,550 m) and `heights` (0–255 of them, row by row from the north-west; sea and missing data are 0). `reliefAt` (`packages/shared/src/relief.ts`) reads it. It needs no intermediates, so `--from 09` runs from the published tiles and the DEM alone.
+   - `around` in the same file is the land 14 km past those bounds on every side, in cells of 1/200° and steps of 20 m, for the mountain's shadow: some of what hides the sun lies off the map.
+   - With `climate.mist`, `valleys` are the ways that cold air runs down (`lib/valleys.ts`), from GLO-30 smoothed as for step 10: hollows are filled (Priority-Flood), every place drains to the steepest of its eight neighbors, and a valley is where 0.4 km² or more comes together, below 1,000 m, above the plain (14 m) and with a head at 70 m or higher. Each stretch between two confluences has a `line` (whole steps of 0.0001°, each from the one before), its `half` width at every point (tens of m, as far as the ground stays within 9 m of the bed, 35 to 170 m), and `from`, how far down it starts. Without the GLO-30 tiles this part of the step can't run.
 
 10. **`10-runoff`**
    - Skip packs without `climate.runoff`. Work out how hard rain runs down the streets, and write it to `<city>.runoff.json` (`packages/shared/src/runoff.ts`). It reads the merged features, the tags of step 02 and the GLO-30 tiles of step 01, needs no tippecanoe and touches no other output, so `--from 10` changes only this file. It takes a few seconds, and the same input gives the same bytes.
@@ -104,6 +106,12 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
 
 11. **`11-silt`**
    - Skip packs without `climate.mountain.rain`. From step 02's waterways and water areas, follow the waterways in the direction that OSM draws them, down from ground at least half as high as `mountain.foot` in `<city>.relief.json`: each river or creek that starts there, and all that it runs into. Centre each line between the mapped banks, with its half width, or 4 m for a river and 2 m for a creek without any. Write validated `<city>.silt.json`: for each stretch the points (steps of 1/100,000°), half widths in decimeters, how far its water has come from the mountain, or how much joins it from which bank, and 200 m of any clear river above a mouth, for the mud to keep off. `packages/shared/src/silt.ts` reads it. It needs `build/` from step 02 and step 09's file. No waterway is added or joined that OSM does not have.
+
+12. **`12-quarters`**
+   - Skip packs without `quarters`. From the merged features, work out what kind of place each 40 m of the city is (`lib/quarters.ts`), by the houses within 50 m of each house: large ones wall to wall with shops are the `center`, houses of a size whose walls line up an `estate`, small ones close together within 130 m of a river the `waterside`, the rest `town`, and where hardly anything stands `country`. Around a place that the pack lists in `quarters.estates`, loose rows are enough for an estate. A cell is what most houses within 70 m of it are, and a patch with too few houses becomes `town`. Estates that touch no other get one of six numbers, by where they are, for the renderer to paint them by.
+   - Write validated `<city>.quarters.json`: the bounds and a row of letters for each row of cells, from the north (`packages/shared/src/quarters.ts`). It changes no other output, so `--offline --from 12` runs over tiles that are published. It has to match them only roughly.
+   - With `quarters.soils`, add the two colors and, on the grid of `<city>.relief.json`, how much of the ground has the uplands' soil, 0 to 9 between the two heights. This needs step 11's file for the same ground.
+   - An estate in the pack that is not among the map's place labels fails the step.
 
 Required CLI tools: `tippecanoe`, `gdal`, and optionally `osmium-tool` and the `pmtiles` CLI. Document the install steps in `packages/data/README.md`. Consider a Dockerfile so the pipeline is reproducible.
 
@@ -157,6 +165,8 @@ Roads also carry `width` (meters: the `width` tag, else `lanes` × 3.2, else 14 
 Utilities are generated separately at archive max zoom, with precise endpoint payloads in a versioned `utility` JSON property, then merged using [`tile-join`](https://github.com/felt/tippecanoe#tile-join) without feature or tile-size dropping. The pipeline restores the base PMTiles v3 header extent/center after the merge and audits unchanged ordinary geometry/order, unique identities, complete survival and matching span endpoints. `utilities-report.json` and `utilities-manifest.json` in the city's build directory record the result. The original `highway` stays in normalized/merged intermediates for generation; ordinary tiling excludes it for every city, while display `kind` remains available for labels. No new geographic source or surveyed/historical utility claim is introduced. To regenerate after changing this policy or placement, use `pnpm data:build -- --city <slug> --offline --from 03`, then publish and pin the generated assets as described in §9.
 
 Road normalization reads `sidewalk`, `sidewalk:both`, `sidewalk:left`, and `sidewalk:right`. Side-specific tags override `sidewalk:both`, which overrides the general tag; `no`, `none`, and `separate` suppress the band on that side. Widths use `sidewalk:width`, then `sidewalk:both:width`, with side-specific widths overriding each side independently; the fallback is 2 m. Tiles retain `sidewalk`, `sidewalk_width`, `sidewalk_left_width`, `sidewalk_right_width`, and `sidewalk_src: "mapped"`. Left/right follow the original OSM way direction; in downward-positive tile coordinates the left normal is `(dy, -dx)`.
+
+`quarters?: { estates: { id: OsmId; reach_m: number }[]; source: string }` (beside `streets`, not in it) has the city's neighborhoods look different (SPEC §4 "Neighborhoods"). `estates` names subdivisions by their OSM place node, with how far their houses go; it may be empty, as most are found by their rows. `source` says what this rests on. `soils?: { plain: [r, g, b]; upland: [r, g, b]; from_m: [low, high]; source }` gives bare earth its colors, 0 to 1 each, on the plain and in the uplands, and between which heights one gives way to the other. Leave it out until a source names the colors. Without `quarters` every part of the city looks like one of its towns.
 
 `streets.humps?: { derive: boolean; source: string }` opts a city into illustrative speed humps; omission means none. No step of the pipeline knows of them: the tile worker places them from a tile's streets, schools and buildings (`packages/renderer/src/life/hump-sites.ts`).
 
@@ -305,12 +315,28 @@ City {                           // cities/<slug>/city.json
     // one above 0. Illustrative unless a survey backs it, and `source` says which.
     trees?: {
       mix: Partial<Record<Look, number>>; // Look: 'dome' | 'spreading' | 'layered' | 'flowering' | 'palm' | 'needle'
-      kinds?: TreeSpecies[]; // the trees behind the looks and their year (below); at most 8
+      kinds?: TreeSpecies[]; // the trees behind the looks and their year (below); at most 12 with those of the next two
+      banks?: BankTrees;     // what grows along the rivers
+      old?: OldTrees;        // a few that have grown huge
+      shower?: LeafShowers;  // when old leaves come down in clouds
       source: string;
     };
     // The year (below): the share of the grass that is straw, 0–1, and how high the rivers stand, −1 to 1.
     grass?: { dry: Monthly; source: string };
-    rivers?: { level: Monthly; source: string };
+    // Its `tide`, for a city that the sea reaches by river: hours from the moon's highest or lowest
+    // to high water; how many meters from `at` it gets in full, and where it ends; and the river that
+    // the menu names and flies to.
+    rivers?: {
+      level: Monthly;
+      tide?: {
+        lag: number;
+        reach: { at: LngLat; full: number; none: number };
+        river: { name: LocalizedText; view: MapView };
+        source: string;
+        notes?: string;
+      };
+      source: string;
+    };
   };
   // The city's IANA time zone, e.g. "Asia/Manila": the life layer's clock, fixed times of day,
   // and seasons follow it. Without it: the sun's time at the city's longitude.
@@ -402,7 +428,7 @@ TreeSpecies {                    // climate.trees.kinds
   name: string;                  // the common name, e.g. "Narra"; the menu's hints use it
   look: Look;                    // which of the six looks its trees have
   share: number;                 // its share of the trees that take that look, in (0, 1]
-  flowers?: { color: "#rrggbb"; months: Monthly; carpet: number };  // carpet 0–1
+  flowers?: { color: "#rrggbb"; months: Monthly; carpet: number; fluff?: true };  // carpet 0–1; fluff: open pods
   leaves?: Monthly;              // absent: evergreen
   young?: "#rrggbb";             // the color of its new leaves, only with `leaves`; absent: bright green
   turning?: { color: "#rrggbb"; months: Monthly };
@@ -411,8 +437,16 @@ TreeSpecies {                    // climate.trees.kinds
 BankTrees = {                    // climate.trees.banks: what the map plants along its rivers by itself
   name: string; look: "bamboo";
   share: number;                 // how much of the banks has them, in (0, 1]
+  leaves?; young?; turning?;     // as for the kinds
   source: string;                // for the plant and its place by a river; where each stands is illustrative
 };
+OldTrees = {                     // climate.trees.old: a few of the mapped trees, grown huge
+  share: number;                 // how many of the places with room for one have one, in (0, 1]
+  kinds: { name: string; look: "grand" | "dense" | "lofty"; share: number;   // each look once; shares add up to at most 1
+           flowers?; leaves?; young?; turning?; source: string }[];
+  roosts?: { source: string };   // birds come home to them at dusk
+};
+LeafShowers = { months: Monthly; source: string };  // climate.trees.shower: how often old leaves come down in clouds
 
 LocalizedText = { en: string } & { [lang: string]: string };  // keys limited to "en" + city.languages
 Weights = { car?: number; motorcycle?: number; tricycle?: number; jeepney?: number; bus?: number; truck?: number; bicycle?: number };  // ≥ 0, at least one > 0
@@ -442,7 +476,7 @@ LandmarkFact {
 
 ```
 
-**The year** (`climate.trees.kinds`, `climate.grass`, `climate.rivers`, `climate.termites`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
+**The year** (`climate.trees`, `climate.grass`, `climate.rivers`, `climate.termites`; SPEC.md §4 "The year"). Each is optional and stands alone, and each needs a `source`. A `Monthly` value belongs to the middle of its month; a day between two middles lies between their values, December into January (`monthlyAt` in `packages/shared/src/climate.ts`).
 
 | Field | Unit | What it means |
 |---|---|---|
@@ -455,8 +489,10 @@ LandmarkFact {
 | `kinds[].flowers.carpet` | 0–1 | How thickly its petals lie on the ground under a tree in full flower |
 | `kinds[].leaves` | 0–1 | The share of its leaves that are on its trees. Leave it out for an evergreen. Where it rises, the leaves that come are new ones and drawn bright: nothing else says when |
 | `kinds[].turning.months` | 0–1 | The share of its leaves that have changed color before they fall |
+| `kinds[].flowers.fluff` | true | They are open pods, not flowers: white tufts on bare boughs that the wind carries off |
+| `shower.months` | 0–1 | How often the season's wind takes the old leaves off in clouds; 1 is about every 45 seconds in a view with trees |
 
-- **A pack names at most eight kinds** (`MOST_TREE_SPECIES`: the trees' shader has room for these). They divide the looks of `trees.mix`, which stays the mix of shapes. The validator refuses shares above 1 for one look, a list that is not twelve long, values out of range, and a year for palms and conifers. Colors are `#rrggbb`.
+- **A pack names at most twelve kinds** (`MOST_TREE_SPECIES`: the trees' shader has room for these), counting the banks' and the old ones. They divide the looks of `trees.mix`, which stays the mix of shapes. The validator refuses shares above 1 for one look, a list that is not twelve long, values out of range, and a year for palms and conifers. Colors are `#rrggbb`.
 - **What needs a source:** when a kind flowers, sheds and turns, that the city or its country has it, and when the rains and the rivers are low and high. Prefer local sources, and say in `source` when one is from elsewhere.
 - **What may be illustrative**, if the `source` says so: which tree on the map is of which kind (OpenStreetMap seldom records species), the shares, and the twelve numbers themselves where a source has only words ("from April to June"). Where a survey contradicts the shares, the `source` says that too.
 - **Names** are common nouns with a capital, such as "Fire tree". The menu's hints make "Fire trees and narra" of them: anything in brackets at the end is left out, "tree" becomes "trees", and all but the first start with a small letter.
@@ -795,14 +831,14 @@ A scene may be said in other words. `also` holds one list per turn, each with up
 
 `life.routes` in `city.json`, optional, says where jeepneys, tricycles and buses go back and forth, so that waiting drivers can call it out: `ends` (`id`, `at` as `[lng, lat]`, `source`) and `lines` (`id`, `modes`, two `ends`, `source`). It steers nobody. The words are the `bound` sets of `mood-words.json`, and validation rejects a `bound` or a `seasons` id the city doesn't have.
 
-Scenes may add a `profile` (scene category), `delivery`, `speakers` (one zero-based participant slot per turn), and `conditions`. Conditions match nearby anchor kinds (also `market`, `worship`, `school` and `river`), simulated weather, participant age mix and service/ball events. `hours` (`[from, to]` in minutes, past midnight if need be), `weekdays` (0 is Sunday) and `months` or `seasons` (the pack's season ids; either will do) say when a line fits, and `trait` that participant 0 is like that. `clouds` lists what the clouds on the pack's mountain do for somebody on its slopes, any of `gathering`, `covered`, `thinning`, `few` and `inside` (one of them); it needs `climate.mountain`. `mountainRain` lists what rain on that mountain has come to, for anybody in the city, any of `darkening`, `raining`, `rising`, `high` and `sinking`; it needs `climate.mountain.rain`. Peddler calls and cheers can't have either. A `times` scene needs one of the first four, a `character` scene a `trait`, a `weather` scene at least one of `weather`, `clouds` and `mountainRain`. `ends` names the mood both show once an exchange is over. Metadata is optional for existing packs. Profiled scripts require explicit speaker roles and a compatible mechanism; vendor orders have two short exchange turns, while thanks may be a one-line utterance by the vendor. An utterance may use slot 1 without inventing a reply. Worker choices carry metadata, never localized strings. `dry` keeps a line back while streets are under water. The profiles `heave`, `rescue`, `power`, `flood`, `waves`, `drain` (beside the puddle over a clogged storm drain) and `drained` (as it is cleared) are one-line utterances that only a scene of a storm or of hard rain asks for, and `fire` those that only a house fire asks for. `heave`, `rescue` and `fire` say in `conditions.act` what they are for: `heave` `push` or `pull`, `rescue` `call` or `thanks` (which the neighbors say as well, once a fire is out), and `fire` `call` (whoever sees it first) or `water` (whoever carries buckets, and a firefighter at the hose). `junction` is the same for whoever directs traffic where the lights are out: `stop` as they stop a street, and `go` as they wave one on. They say one of these at every turn, so give each several other wordings (`also`); when the lights are back they say a line of `power`. Drivers never say a line of the catalog: their words are the `driver` sets of `mood-words.json`. An act without a line shows an emoji only. An utterance may use slot 1 without inventing a reply. Worker choices carry metadata, never localized strings. Naga has 612 scenes (303 utterances and 309 exchanges) beside its peddler calls, the cheers of events and seasons, and lines for the street works and the trains, nine for a road accident, seven for a storm, two for the storm drains, two for a house fire and two for a traffic enforcer, in complete Bikol/English/Tagalog and with no duplicate complete native scripts. The profiles `parking-full` and `parking-guide` are one-line utterances of a parking attendant (`life.parking.attendant`), said while a lot has no room and as a car backs up. `parking-in`, `parking-out` and `parking-bags` are those of the people of a parked car, on the way from it, back to it, and back with what they bought. Nobody else says them. Catalogs accept 1–800 entries, including optional peddler calls. Taps reuse the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps) through a request-only adapter without adding a duplicate catalog line. Content and reachability tests declare bare city-pack globs, so `pnpm test:related` selects them after JSON edits. Naga's `dialogue-review.md` documents composed wording, provenance and the outstanding native-speaker review.
+Scenes may add a `profile` (scene category), `delivery`, `speakers` (one zero-based participant slot per turn), and `conditions`. Conditions match nearby anchor kinds (also `market`, `worship`, `school` and `river`), simulated weather, participant age mix and service/ball events. `hours` (`[from, to]` in minutes, past midnight if need be), `weekdays` (0 is Sunday) and `months` or `seasons` (the pack's season ids; either will do) say when a line fits, and `trait` that participant 0 is like that. `clouds` lists what the clouds on the pack's mountain do for somebody on its slopes, any of `gathering`, `covered`, `thinning`, `few`, `inside` (one of them), `flowing` (in the fog down its valleys) and `shaded` (in its morning shadow); it needs `climate.mountain`. `mountainRain` lists what rain on that mountain has come to, for anybody in the city, any of `darkening`, `raining`, `rising`, `high` and `sinking`; it needs `climate.mountain.rain`. Peddler calls and cheers can't have either. A `times` scene needs one of the first four, a `character` scene a `trait`, a `weather` scene at least one of `weather`, `clouds` and `mountainRain`. `ends` names the mood both show once an exchange is over. Metadata is optional for existing packs. Profiled scripts require explicit speaker roles and a compatible mechanism; vendor orders have two short exchange turns, while thanks may be a one-line utterance by the vendor. An utterance may use slot 1 without inventing a reply. Worker choices carry metadata, never localized strings. `dry` keeps a line back while streets are under water. The profiles `heave`, `rescue`, `power`, `flood`, `waves`, `drain` (beside the puddle over a clogged storm drain) and `drained` (as it is cleared) are one-line utterances that only a scene of a storm or of hard rain asks for, and `fire` those that only a house fire asks for. `heave`, `rescue` and `fire` say in `conditions.act` what they are for: `heave` `push` or `pull`, `rescue` `call` or `thanks` (which the neighbors say as well, once a fire is out), and `fire` `call` (whoever sees it first) or `water` (whoever carries buckets, and a firefighter at the hose). `junction` is the same for whoever directs traffic where the lights are out: `stop` as they stop a street, and `go` as they wave one on. They say one of these at every turn, so give each several other wordings (`also`); when the lights are back they say a line of `power`. Drivers never say a line of the catalog: their words are the `driver` sets of `mood-words.json`. An act without a line shows an emoji only. An utterance may use slot 1 without inventing a reply. Worker choices carry metadata, never localized strings. Naga has 612 scenes (302 utterances and 310 exchanges) beside its peddler calls, the cheers of events and seasons, and lines for the street works and the trains, nine for a road accident, seven for a storm, two for the storm drains, two for a house fire and two for a traffic enforcer, in complete Bikol/English/Tagalog and with no duplicate complete native scripts. The profiles `parking-full` and `parking-guide` are one-line utterances of a parking attendant (`life.parking.attendant`), said while a lot has no room and as a car backs up. `parking-in`, `parking-out` and `parking-bags` are those of the people of a parked car, on the way from it, back to it, and back with what they bought. Nobody else says them. Catalogs accept 1–800 entries, including optional peddler calls. Taps reuse the first authored cheer for the running event's occasion (`cheer-viva-la-virgen` for procession taps) through a request-only adapter without adding a duplicate catalog line. Content and reachability tests declare bare city-pack globs, so `pnpm test:related` selects them after JSON edits. Naga's `dialogue-review.md` documents composed wording, provenance and the outstanding native-speaker review.
 
 ## 9. Publishing tiles
 
 Changes to lazy facts, drawings or tours require regeneration and publication, including updated `tiles.lock.json` entries for all three UI sidecars. Run `pnpm data:build -- --city <slug> --offline` (or `--from 04` when preceding intermediates exist), then `pnpm data:publish -- --city <slug>`, and commit the lock. Verify the locked downloads, not unlisted local outputs. Dialogue and city-Life configuration remain inline and still require a web build.
 
 
-`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json` and `<slug>.silt.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json` too.
+`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json`, `<slug>.silt.json` and `<slug>.quarters.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json` too.
 
 Generated files are gitignored (never commit tiles), so builds get them from GitHub releases instead:
 

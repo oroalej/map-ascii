@@ -1,3 +1,4 @@
+import type { TideNow } from '@atlas/shared';
 import { asciiBox } from '../ascii';
 import type { Fields } from '../fields';
 import { isHeard } from '../life/bystander';
@@ -9,9 +10,9 @@ import { metersPerCssPx } from '../passes';
 import type { River } from '../river';
 import type { MistTrail, Wildlife } from '../wildlife';
 import type { WildScene } from '../wildlife/scene';
-import { rollingGust } from './answers';
+import { rollingGust, showBubble } from './answers';
 import { lampsDay, sharedTime } from './day';
-import type { AtlasState } from './state';
+import { type AtlasState, lifeActive } from './state';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
 import { viewBounds } from './view';
@@ -24,12 +25,18 @@ export class WildState {
   wildlife: Wildlife | undefined;
   mistTrail: MistTrail | undefined;
 
-  /** The light and the boats' waves on the water (river/), and where it is drawn: on the city of today. */
+  /** The light, the current and the boats' waves on the water (river/), drawn on the city of today. */
   water: River | undefined;
+
+  /** What was last said of its tide (`tidechange`). */
+  tideTold: TideNow | null = null;
 
   /** The rice fields, for a city that has them (fields/). */
   fields: Fields | undefined;
 }
+
+/** How long the river itself says that it turns round, s. */
+const TIDE_SAYS = 3.5;
 
 /** What the wild animals and the rice fields go by, for a cursor there (wildlife/scene.ts). */
 const wildScene = (
@@ -56,6 +63,8 @@ const wildScene = (
     tiles: people.lifeInputs,
     river: year.restRiver,
     rush: year.nature.rush,
+    moment: day.moment,
+    current: watered(atlas)?.current,
     heaves: watered(atlas)?.heaves,
     read: atlas.reads.classRead,
     fixtures: shownFixtures(atlas),
@@ -80,6 +89,7 @@ const wildScene = (
     trees: atlas.cells.crownTiles,
     ...(atlas.modules.surfaces && { species: species(atlas) }),
     lay: leavesLie(atlas),
+    roosts: !!atlas.options.climate?.trees?.old?.roosts,
     crowd: atlas.knobs.crowd,
     past: inPast(atlas),
     quiet: !!atlas.timeline.playbill.story?.quiet,
@@ -137,10 +147,31 @@ export const loadWildlife = (atlas: AtlasState) =>
 export const watered = (atlas: AtlasState) =>
   inPast(atlas) || atlas.timeline.playbill.story ? undefined : atlas.wild.water;
 
+/** The rivers' current and the tide, also with Life off or reduced motion: then nothing eases. */
+export const flowWater = (atlas: AtlasState) => {
+  const { wild, people, day, year } = atlas;
+  const now = watered(atlas);
+  const { rush } = year.nature;
+  const clock = people.lifePause.time;
+  now?.flow({ clock, moment: day.moment, rush, year: year.nature }, !lifeActive(atlas));
+  const tide = now?.tide ?? null;
+  if (tide === wild.tideTold) return;
+  // The river has a word for it as it turns round before the visitor's eyes, either way.
+  const turns = !!tide && !!wild.tideTold && (tide === 'turned') !== (wild.tideTold === 'turned');
+  const at = turns && lifeActive(atlas) ? now?.tidal : undefined;
+  if (at)
+    showBubble(atlas, {
+      ...{ at, key: 'tide', layer: 'over', seconds: TIDE_SAYS },
+      bubble: { subject: 'water', mood: 'turning', from: 0, to: TIDE_SAYS, up: 2 },
+    });
+  wild.tideTold = tide;
+  atlas.emit('tidechange', tide);
+};
+
 export const loadWater = (atlas: AtlasState) =>
   void import('../river').then(
     (of) => {
-      atlas.wild.water = new of.River();
+      atlas.wild.water = new of.River(atlas.options.climate?.rivers?.tide);
       atlas.drawDirty = true;
     },
     // The water stays as the ground has it.

@@ -80,11 +80,6 @@ const present = {
   ),
 };
 const eras = createEraTiles(history);
-
-it('tells a year before today’s map', () => {
-  expect(eras.past(history.mapFrom - 1)).toBe(true);
-  expect(eras.past(history.mapFrom)).toBe(false);
-});
 const ids = (year: number) => propertiesIn(eras.layers(present, tile, year, 16)).map((p) => p.id);
 
 it('leaves out of the present-day map what was first seen later, with its parts', () => {

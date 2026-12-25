@@ -166,8 +166,6 @@ const middleOf = (positions: readonly HistoryPosition[]): HistoryPosition => {
 export type EraTiles = {
   /** A tile's layers in `year`; `layers` are the present-day tile's (none where it has none). */
   layers(layers: Layers, tile: TileAddress, year: number, maxZoom: number): Layers;
-  /** Whether that year is before today's map, whose streets then only stand in for the old ones. */
-  past(year: number): boolean;
 };
 
 export function createEraTiles(history: CityHistory): EraTiles {
@@ -359,7 +357,6 @@ export function createEraTiles(history: CityHistory): EraTiles {
   return {
     layers: (layers, tile, year, maxZoom) =>
       year < history.mapFrom ? past(layers, tile, year, maxZoom) : recent(layers, year),
-    past: (year) => year < history.mapFrom,
   };
 }
 

@@ -6,13 +6,27 @@ import { METERS_PER_DEGREE } from '@atlas/shared';
 import { LifeLine, type LifeGeometry } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import { tileToLngLat } from '../raster/tile-space';
-import type { LngLat } from './scene';
+import type { LngLat, WildScene } from './scene';
 
 /**
  * The flow somewhere: which way it goes, as a step of one meter east and south, and how far from the
  * river's middle line that is, m: more than 0 on the right as one goes with it, less on the left.
  */
 type Flow = { east: number; south: number; aside: number };
+
+/**
+ * How fast a river runs by itself in its middle, m/s, and how many times as fast more while rain from the
+ * mountain comes down.
+ */
+export const RUNS = { river: 0.45, rush: 3 } as const;
+/**
+ * How fast the river runs in its middle there, m/s; less than 0 while the tide takes it back up. For
+ * whatever the water carries, turns or bends: it needs to know nothing else of the tide or the rain.
+ */
+export const currentAt = (
+  { current, rush = 0 }: Pick<WildScene, 'current' | 'rush'>,
+  at: LngLat,
+): number => current?.(at) ?? RUNS.river * (1 + RUNS.rush * rush);
 
 /** Each piece of a line as where it starts and ends. */
 type Reach = readonly [from: LngLat, to: LngLat];

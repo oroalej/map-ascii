@@ -21,6 +21,7 @@ import {
   FRONTAGE_KINDS,
   vendorAccessRestricted,
   type FrontageKind,
+  type OldTreeLook,
 } from '@atlas/shared';
 import { parseSignalLayout } from '@atlas/shared';
 import {
@@ -41,7 +42,7 @@ import {
   type ResidentialSite,
   type ResidentialSites,
 } from '../fireworks-sites';
-import { isRoofBuilding, parseRoofPlan, roofFrame } from '@atlas/shared';
+import { isRoofBuilding, parseRoofPlan, quarterAt, roofFrame, type Quarters } from '@atlas/shared';
 import {
   foldRoofAngle,
   roofAngleByte,
@@ -54,6 +55,7 @@ import {
   type RoofSurfaceFrame,
 } from './roofs';
 import { ROOF_REACH } from '../glyphs/roofs';
+import { forecourt, FUEL, roofLook } from './roof-looks';
 import {
   cellClassName,
   classId,
@@ -64,6 +66,7 @@ import {
   PAINTED_CLASSES,
   OLD_ROOF_PAINTS,
   PastBit,
+  PavingVariant,
   ROOF_PAINT_COUNT,
   variantCode,
   type RenderClass,
@@ -121,6 +124,7 @@ import { bankClumps, CLUMPS } from './bank-trees';
 import { plantedSeed } from './groves';
 import { isHome } from './homes';
 import { GlowBuilder, litBy, Lit } from './glow';
+import { giantsAmong } from './old-trees';
 import { quietPlaces, shoreTrees, type Shore } from './shore-trees';
 import { dustNear, TRACK_M, type DirtRoad } from './dirt';
 import { crownTree, dustyKind, packTrees, type TreeRecord } from './tree-records';
@@ -647,6 +651,40 @@ export function roofRidge(
   };
 }
 
+/** How far past its edges a tile has what is there (tippecanoe's default buffer), tile units. */
+const MARGIN = EXTENT * (5 / 256);
+/** From this zoom on tiles have a building's look; those of the zooms past it lie within them. */
+const LOOKS_FROM = 14;
+/** What a roof goes by where nobody knows what stands round it. */
+const ANYWHERE = { quarter: 'town', estate: 0 } as const;
+/**
+ * Whether some tile has only a part of a footprint: this one, its neighbor, or one at another zoom.
+ * Each of them comes to the same answer, so a building on a tile's border looks alike in all of them.
+ */
+export function cutBySome(
+  ring: readonly TilePoint[],
+  tile: { x: number; y: number; z: number },
+  maxZoom: number,
+): boolean {
+  return (['x', 'y'] as const).some((axis) => {
+    const all = ring.map((p) => p[axis]);
+    const [low, high] = [Math.min(...all), Math.max(...all)];
+    for (let z = Math.min(LOOKS_FROM, maxZoom); z <= maxZoom; z++) {
+      // The tiles of that zoom, in this one's units: a building may be on either side of an edge.
+      const size = EXTENT * 2 ** (tile.z - z), margin = MARGIN * 2 ** (tile.z - z); // prettier-ignore
+      const start = tile[axis] * EXTENT;
+      const last = Math.floor((start + high + margin) / size);
+      for (let k = Math.ceil((start + low - margin) / size); k <= last; k++) {
+        const edge = k * size - start;
+        // A unit to spare, as each zoom rounds to its own.
+        const reach = margin - 2 ** Math.max(0, tile.z - z);
+        if ((low < edge + reach && high >= edge + reach) || (high > edge - reach && low <= edge - reach)) return true; // prettier-ignore
+      }
+    }
+    return false;
+  });
+}
+
 /** The direction byte of a footprint's longest wall, leaving out where a tile's edge cut it. */
 export function wallAngle(ring: readonly TilePoint[]): number {
   let longest = 0,
@@ -765,18 +803,77 @@ function humpStreet({ kind, past }: TileFeature['feature']['properties']): HumpS
       : undefined;
 }
 
-/** The city's buildings that stand on the ground. */
+/** Whether it is one of the city's buildings that stand on the ground. */
+const stands = ({ type, properties: p }: TileFeatureLike) =>
+  type === 3 &&
+  isBuilding(String(p.class)) &&
+  Number(p.height) > 0 &&
+  p.region !== true &&
+  p.detail_overhead !== true;
 const standing = (features: readonly TileFeature[]) =>
-  features
-    .filter(
-      ({ feature: { type, properties: p } }) =>
-        type === 3 &&
-        isBuilding(String(p.class)) &&
-        Number(p.height) > 0 &&
-        p.region !== true &&
-        p.detail_overhead !== true,
-    )
-    .map(({ rings }) => rings);
+  features.filter(({ feature }) => stands(feature)).map(({ rings }) => rings);
+
+/** How many of a city's trees are old giants, and up to which share of these each look goes, in their order. */
+export type OldTreesHere = { share: number; kinds: readonly { look: OldTreeLook; to: number }[] };
+/** What a tile's layers have, by layer, in its own units; or only those `of` them. */
+const featuresOf = (
+  layers: Record<string, TileLayerLike>,
+  of?: (feature: TileFeatureLike) => boolean,
+) =>
+  new Map(
+    Object.entries(layers)
+      .filter(([name]) => !['seasons', 'utilities'].includes(name) && !skippedLayers.has(name))
+      .map(([name, layer]): [string, TileFeature[]] => {
+        const scale = EXTENT / layer.extent;
+        return [
+          name,
+          Array.from({ length: layer.length }, (_, f) => layer.feature(f))
+            .filter((feature) => !of || of(feature))
+            .map((feature) => {
+              const rings = feature
+                .loadGeometry()
+                .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
+              return { feature, rings };
+            }),
+        ];
+      }),
+  );
+/** A tree that has grown old: its look, its crown's radius in tile units, and its height, m. */
+type Old = { variant: OldTreeLook; radius: number; high: number };
+/** Those of a tile, by their features. What the map or a curator says more of stays as it is. */
+function oldTreesIn(
+  features: readonly TileFeature[],
+  old: OldTreesHere,
+  tile: TileAddress,
+  unitMeters: number,
+  today: readonly TileFeature[] = features,
+): Map<TileFeatureLike, Old> {
+  const trees = features.filter(
+    ({ feature: { type, properties: p }, rings }) =>
+      type === 1 &&
+      p.class === 'tree' &&
+      p.region !== true &&
+      p.landmark !== true &&
+      p.past === undefined &&
+      Number(p.crown) > 0 &&
+      (p.variant === undefined || p.variant === 'broadleaved') &&
+      rings.length === 1 &&
+      rings[0]!.length === 1,
+  );
+  const giants = giantsAmong(
+    trees.map(({ rings }) => rings[0]![0]!),
+    standing(today),
+    { share: old.share, kinds: old.kinds.map(({ to }) => to) },
+    tile,
+    unitMeters,
+  );
+  return new Map(
+    giants.map(({ index, kind, radius, high }) => [
+      trees[index]!.feature,
+      { variant: old.kinds[kind]!.look, radius, high },
+    ]),
+  );
+}
 
 /** The layer of what no tile has: the bamboo along the rivers. */
 const PLANTED = 'planted';
@@ -1015,6 +1112,18 @@ export function buildTileGeometry(
   humps = false,
   /** The features that are dirt roads (`streets.unpaved`), if the city's pack has any. */
   unpaved?: ReadonlySet<string>,
+  /**
+   * What kind of place each part of the city is, if it says so: how its roofs look goes by it. False
+   * in a past year, whose roofs keep to what is known of them.
+   */
+  quarters?: Quarters | false,
+  /** Which of its trees have grown old and huge (raster/old-trees.ts), if any. */
+  old?: OldTreesHere,
+  /**
+   * The tile as it is today, where `layers` are of a year not long ago: its houses say which trees have
+   * room to be old, so that none is large in one year and small in the next.
+   */
+  today?: Record<string, TileLayerLike>,
   /** Whether lone lamps stand where no streetlights do (raster/lone-lamps.ts): nobody knows of any in the past. */
   loneLamps = true,
 ): TileGeometry {
@@ -1077,23 +1186,7 @@ export function buildTileGeometry(
   const selections = new Map<string, ReturnType<typeof parseDetailSelection>>();
 
   // Read before anything is built: how a street is drawn depends on the others and the buildings.
-  const read = new Map(
-    Object.entries(layers)
-      .filter(([name]) => !['seasons', 'utilities'].includes(name) && !skippedLayers.has(name))
-      .map(([name, layer]): [string, TileFeature[]] => {
-        const scale = EXTENT / layer.extent;
-        return [
-          name,
-          Array.from({ length: layer.length }, (_, f) => {
-            const feature = layer.feature(f);
-            const rings = feature
-              .loadGeometry()
-              .map((ring) => ring.map((p) => ({ x: p.x * scale, y: p.y * scale })));
-            return { feature, rings };
-          }),
-        ];
-      }),
-  );
+  const read = featuresOf(layers);
   if (parking && finest && unitMeters) {
     const all = [...read.values()].flat();
     for (const own of read.values()) own.push(...lotAisles(own, all, unitMeters));
@@ -1101,6 +1194,19 @@ export function buildTileGeometry(
   const features = [...read.values()].flat();
   const buildings = unitMeters ? buildingsNear(standing(features), unitMeters) : undefined;
   const streets = buildings && tileRoads(features, buildings, unitMeters!);
+  /** The grounds of its schools: their wings' walks are on the side of the yard. */
+  const campuses = (tile && quarters !== false ? features : []).flatMap(({ feature, rings }) =>
+    feature.type === 3 &&
+    feature.properties.class === 'building_school' &&
+    !feature.properties.height
+      ? classifyRings(rings).map(([ground]) => ({
+          ground: ground!,
+          yard: ringCentroid(ground!),
+          seed: hashString(String(feature.properties.id)),
+        }))
+      : [],
+  );
+  const campusOf = (at: TilePoint) => campuses.find(({ ground }) => insidePolygon([ground], at));
   const riverLines = features.flatMap(({ feature, rings }) =>
     feature.type === 2 && feature.properties.class === 'water_river' ? rings : [],
   );
@@ -1118,6 +1224,16 @@ export function buildTileGeometry(
   let brooks = false;
 
   const bamboos = finest && bamboo > 0 && unitMeters;
+  const giants =
+    finest && old && unitMeters
+      ? oldTreesIn(
+          features,
+          old,
+          tile,
+          unitMeters,
+          today && [...featuresOf(today, stands).values()].flat(),
+        )
+      : undefined;
   read.set(PLANTED, bamboos ? bamboosIn(features, bamboo, tile, unitMeters) : []);
 
   for (const name of [...Object.keys(layers), PLANTED]) {
@@ -1161,7 +1277,8 @@ export function buildTileGeometry(
       const id = registry.index(featureId, () =>
         featureInfo(featureId, className, feature.properties),
       );
-      const rawHeight = Number(feature.properties.height ?? 0);
+      const giant = giants?.get(feature);
+      const rawHeight = giant?.high ?? Number(feature.properties.height ?? 0);
       const height = Number.isFinite(rawHeight)
         ? Math.max(rawHeight > 0 ? 1 : 0, Math.min(255, Math.round(rawHeight)))
         : 0;
@@ -1212,7 +1329,7 @@ export function buildTileGeometry(
           Flags.frontage |
           (frontage & 1 ? Flags.frontageLow : 0) |
           (frontage & 2 ? Flags.frontageHigh : 0);
-      const variant = variantCode(className, feature.properties.variant);
+      const variant = variantCode(className, giant?.variant ?? feature.properties.variant);
       const { shop_lng, shop_lat, shop_radius_m } = feature.properties;
       const shopPosition =
         tile &&
@@ -1283,20 +1400,21 @@ export function buildTileGeometry(
       // A tree's crown, sized by the pipeline's `crown` diameter in meters. Its trunk's own cell
       // is the `tree` point.
       const crown = Number(feature.properties.crown ?? 0);
-      // Shaped by the tree's id (and its place along a tree row), so it is the same tree in
-      // every tile that holds it.
-      const crownSeed = hashString(featureId);
+      // A tree is shaped by its id (and its place along a tree row) and a roof by its building's,
+      // so they are the same in every tile that holds them.
+      const ownSeed = hashString(featureId);
       const addCrown = (p: TilePoint, index = 0) => {
         if (!unitMeters || !(crown > 0)) return;
-        const treeSeed = crownSeed + Math.imul(index, 0x9e3779b9);
-        const crownRadius = crown / 2 / unitMeters;
+        const treeSeed = ownSeed + Math.imul(index, 0x9e3779b9);
+        const crownRadius = giant?.radius ?? crown / 2 / unitMeters;
         const planted = plantedSeed(treeSeed >>> 0, tile!, p);
         trees.push([p.x, p.y, crownRadius, height, planted, variant]);
         const ring = crownRing(p, crownRadius, treeSeed).slice(0, -1);
         const reaches = ring.map((q) => Math.hypot(q.x - p.x, q.y - p.y));
-        // A conservative swept crown envelope: branches lean and flutter in any wind direction.
+        // A conservative swept crown envelope: branches lean and flutter in any wind direction. An old
+        // giant is high enough to park under, but for what its own trunk takes.
         // The flutter bound follows swayOffset, including its wake term, independently of cells.
-        const swept = Math.max(...reaches) * CROWN_SWEEP_FACTOR;
+        const swept = (giant ? crown / 2 / unitMeters : Math.max(...reaches)) * CROWN_SWEEP_FACTOR;
         life.area('parking-exclusion', [
           CROWN_CIRCLE.map((q) => ({ x: p.x + q.x * swept, y: p.y + q.y * swept })),
         ]);
@@ -1316,6 +1434,14 @@ export function buildTileGeometry(
         }
       };
       const isTree = className === 'tree' && !isRegion;
+      /** What kind of quarter a place in this tile is in. */
+      const quarterOn = (p: TilePoint) => quarters ? quarterAt(quarters, ...tileToLngLat(tile!, p)) : ANYWHERE; // prettier-ignore
+      // A gas station's ground is concrete all round its canopy, and a part of it.
+      const addForecourt = (ring: readonly TilePoint[]) => {
+        const first = fills.count;
+        for (const { x, y } of ring) fills.vertex(x, y, classId('paving'), 0, flags, id, PavingVariant.concrete); // prettier-ignore
+        fills.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+      };
 
       if (
         finest &&
@@ -1799,9 +1925,37 @@ export function buildTileGeometry(
         });
         // One corrupt/degenerate fragment falls back for the entire feature, before emitting buffers.
         const usePlan = !!plan && polygons.every((p) => p.pieces !== undefined);
-        for (const { polygon, points, triangles, pieces: partition } of polygons) {
+        // Whatever the map doesn't say of a roof goes by where it stands.
+        const looked = quarters !== false && !past && !landmark && !!tile && !!unitMeters && isRoofBuilding(className) && height > 0; // prettier-ignore
+        const tagged = !!feature.properties.variant;
+        for (const { polygon, points, triangles, pieces: mapped } of polygons) {
+          const outline = polygon[0]!;
+          // Where the middle of a cut one is, each of its tiles would tell differently.
+          const cut = looked && cutBySome(outline, tile, maxZoom ?? tile.z);
+          const at = looked && !cut ? ringCentroid(outline) : undefined;
+          const own = looked
+            ? roofLook({
+                seed: ownSeed,
+                className,
+                kind: feature.properties.kind,
+                painted,
+                ring: outline,
+                whole: ridges && !plan && !tagged && polygon.length === 1,
+                cut,
+                unitMeters,
+                ...(at ? quarterOn(at) : ANYWHERE),
+                origin: (p) => tileToLngLat(tile, p),
+                campus: at && campusOf(at),
+              })
+            : undefined;
+          const roofId = own?.paint === undefined ? meshId : (id | (own.paint << ID_BITS)) >>> 0;
+          const shape = own && !tagged ? own.shape : variant;
+          const ownOrigin = own?.plan && lngLatToTile(tile!, ...own.plan.origin);
+          const parts = ownOrigin && partitionRoofTriangles(points, triangles, own.plan!, ownOrigin, tile!.z); // prettier-ignore
+          if (!isRegion && finest && own && feature.properties.kind === FUEL)
+            addForecourt(forecourt(outline, unitMeters!));
           if (ribbons && !isRegion && isBuilding(className) && height > 0)
-            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0, hashString(featureId) >>> 5)) walls.push(n); // prettier-ignore
+            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0, ownSeed >>> 5)) walls.push(n); // prettier-ignore
           if (
             fireworks &&
             !isRegion &&
@@ -1853,11 +2007,12 @@ export function buildTileGeometry(
           const base = fills.count;
           const ridge =
             !usePlan &&
+            !parts &&
             ridges &&
             isRoofBuilding(className) &&
             height > 0 &&
-            variant !== RoofShape.flat
-              ? roofRidge(polygon[0]!, variant, unitMeters ?? 1)
+            shape !== RoofShape.flat
+              ? roofRidge(polygon[0]!, shape, unitMeters ?? 1)
               : undefined;
           // A flat roof has no ridge, but its letters still run along its walls.
           const facing =
@@ -1866,16 +2021,24 @@ export function buildTileGeometry(
               : river
                 ? RiverPart.water
                 : variant;
-          const pieces = usePlan ? partition : undefined;
-          if (pieces && plan && planOrigin && tile) {
+          const pieces = usePlan ? mapped : parts;
+          const originAt = usePlan ? planOrigin : ownOrigin;
+          if (pieces && originAt && tile) {
             const frames = new Map<(typeof pieces)[number]['leaf'], RoofSurfaceFrame>();
             for (const piece of pieces) {
               let frame = frames.get(piece.leaf);
               if (!frame) {
-                frame = plannedRoofFrame(piece.leaf, planOrigin, planUnit!, variant);
+                frame = plannedRoofFrame(
+                  piece.leaf,
+                  originAt,
+                  usePlan ? planUnit! : unitMeters!,
+                  own?.parts?.get(piece.leaf)?.shape ?? shape,
+                );
                 frames.set(piece.leaf, frame);
               }
               const start = fills.count;
+              const partPaint = own?.parts?.get(piece.leaf)?.paint;
+              const partId = partPaint === undefined ? roofId : (id | (partPaint << ID_BITS)) >>> 0;
               for (const p of piece.points) {
                 fills.vertex(
                   p.x,
@@ -1883,7 +2046,7 @@ export function buildTileGeometry(
                   cls,
                   height,
                   flags | Flags.ridged,
-                  meshId,
+                  partId,
                   frame.angle,
                   0,
                   frame,
@@ -1900,13 +2063,13 @@ export function buildTileGeometry(
                   cls,
                   height,
                   flags | Flags.ridged,
-                  meshId,
+                  roofId,
                   ridge.angle,
                   0,
                   ridge,
                 );
               } else {
-                fills.vertex(p.x, p.y, cls, height, flags, meshId, facing);
+                fills.vertex(p.x, p.y, cls, height, flags, roofId, facing);
               }
             }
             for (const i of triangles) fills.indices.push(base + i);

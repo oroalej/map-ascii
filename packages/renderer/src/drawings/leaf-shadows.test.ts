@@ -69,6 +69,8 @@ it('pairs a lamp that burns with the crowns close to it', () => {
   // Too far off by its rim, and by its middle.
   expect(pairs([lamp(0)], [grove(tree(PAIR.rim + 3, 2))])).toEqual([]);
   expect(pairs([lamp(0)], [grove(tree(PAIR.middle + 1, 9))])).toEqual([]);
+  // Unless it hangs under a crown that is wider than that.
+  expect(pairs([lamp(0)], [grove(tree(PAIR.middle + 1, 17))])).not.toEqual([]);
   // A lamp that is dead, or was switched off, or has no power, throws none.
   for (const dark of [{ state: LampState.dead }, { out: true }])
     expect(pairs([lamp(0, dark)], [grove(tree(8, 4))])).toEqual([]);

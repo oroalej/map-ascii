@@ -89,12 +89,14 @@ export function AtlasCanvas({
   dialogue,
   utilitiesDerived = false,
   unpaved,
+  quarters = false,
   humpsDerived = false,
 }: {
   metaState: MetaState;
   requestLandmarks?: (() => void) | undefined;
   utilitiesDerived?: boolean;
   unpaved?: string | undefined;
+  quarters?: boolean;
   humpsDerived?: boolean;
   slug: string;
   tilesVersion?: string | undefined;
@@ -236,6 +238,7 @@ export function AtlasCanvas({
         tilt,
         utilities: { derive: utilitiesDerived },
         unpaved,
+        quartersUrl: quarters ? `/tiles/${slug}.quarters.json` : undefined,
         humps: { derive: humpsDerived },
         tilesUrl: `/tiles/${slug}.pmtiles`,
         tilesVersion,
@@ -359,6 +362,7 @@ export function AtlasCanvas({
     dialogue,
     utilitiesDerived,
     unpaved,
+    quarters,
     humpsDerived,
   ]);
 

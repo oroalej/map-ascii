@@ -28,6 +28,53 @@
     "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",
     "source": "High Resolution Canopy Height Maps v2 (CHMv2) by WRI and Meta, https://registry.opendata.aws/dataforgood-fb-forestsv2/ . Over Naga its pictures are from December 2015 to September 2019, so a tree may have been cut or planted since. Kinds are unknown."
   },
+  "quarters": {
+    "estates": [
+      {
+        "id": "osm:node/2470677804",
+        "reach_m": 260
+      },
+      {
+        "id": "osm:node/2470679661",
+        "reach_m": 220
+      },
+      {
+        "id": "osm:node/3645558535",
+        "reach_m": 220
+      },
+      {
+        "id": "osm:node/5067240524",
+        "reach_m": 240
+      },
+      {
+        "id": "osm:node/5507289431",
+        "reach_m": 280
+      },
+      {
+        "id": "osm:node/11111873776",
+        "reach_m": 240
+      },
+      {
+        "id": "osm:node/12217533742",
+        "reach_m": 200
+      },
+      {
+        "id": "osm:node/12217533744",
+        "reach_m": 200
+      },
+      {
+        "id": "osm:node/12217533743",
+        "reach_m": 220
+      }
+    ],
+    "source": "Worked out from how the buildings on the map stand: how large they are, how near, and whether they line up. The estates that OpenStreetMap names are given here (Camella, Progress Homes, Naga City Subdivision, Villa Corazon, Lomeda, Jacob, Filoville); how far each goes is an estimate. No survey: what roofs, paint and yards a quarter has is illustrative.",
+    "soils": {
+      "plain": [0.47, 0.41, 0.37],
+      "upland": [0.66, 0.33, 0.21],
+      "from_m": [60, 160],
+      "source": "Uplands: the Bureau of Soils and Water Management's catalog 'Soils of the Philippines: The Soil Monolith Exhibition' (National Science Museum, Tokyo, December 2000) describes the soil of Barangay Carolina, Naga City, as dark reddish brown clay loam (https://www.academia.edu/14906416/SOILS_OF_THE_PHILIPPINES_THE_SOIL_MONOLITH_EXHIBITION). Plain: 'The Soils of the Philippines' (Carating, Galanta and Bacatio, Springer 2014), chapter 'The Soils of the Lowlands', has the Pili series, first described in the next town, as very dark brown to almost black, gray to light gray when dry, and Balongay clay, of which some 5,400 ha were mapped in Camarines Sur, as dark brown, grayish brown to nearly black (https://docplayer.net/65512724-The-soils-of-the-lowlands.html). Both were read as a web search quotes them. The heights between which one gives way to the other are an estimate: Carolina lies at about 190 m."
+    }
+  },
   "facades": [
     {
       "building": "osm:way/23666715",
@@ -3361,6 +3408,19 @@
           "source": "Flowers mostly February to May in the Philippines and drops its leaves where rain is seasonal: World Agroforestry, Pterocarpus indicus. https://apps.worldagroforestry.org/treedb2/AFTPDFS/Pterocarpus_indicus.PDF ; most in March and April: SunStar, 15 January 2010. https://www.sunstar.com.ph/more-articles/save-our-national-tree ; in bursts, whole avenues together, for a day at a time: The Freeman, 13 June 2011. https://philstar.com/cebu-news/2011/06/13/695428/native-tree-month-narra . Sources disagree on when it is bare, and in a city without a true dry season it may stay green, so its thinner crowns in February and March are illustrative. On Naga's roads: a letter in the Bicol Mail, 26 April 2018. https://www.bicolmail.net/single-post/2018/04/26/to-cut-or-not-the-trees ; 33 of 146 roadside trees in Barangay Del Rosario: Ateneo de Naga tree census, 2019. https://shanebimeda.github.io/Trees_in_the_City_Project/ . Its places and its share are illustrative."
         },
         {
+          "name": "Mango",
+          "look": "dome",
+          "share": 0.35,
+          "flowers": {
+            "color": "#ffe794",
+            "months": [1, 0.7, 0.15, 0, 0, 0, 0, 0, 0, 0, 0.05, 0.35],
+            "carpet": 0.3
+          },
+          "leaves": [0.9, 0.98, 1, 0.98, 0.78, 0.98, 1, 1, 1, 1, 0.95, 0.8],
+          "young": "#d0693c",
+          "source": "The regular bloom in the Philippines is from November or December to February: Mango Farming Guide for the Philippines. https://www.scribd.com/document/54115609/Guide-to-Growing-Mango ; the panicles are yellowish on reddish stalks, and young leaves flush coppery red to bronze before they turn green: National Parks Board, Singapore. https://www.nparks.gov.sg/florafaunaweb/flora/3/0/3013 . Nothing found gives the months for Naga itself, so the numbers by month, how much of a crown flushes and when are illustrative. The Freeman, 11 July 2013, names narra, mango, acacia, mahogany and talisay among 651 trees to be cut in Naga. https://www.philstar.com/the-freeman/opinion/2013/07/11/964165/please-help-save-651-trees-naga ; its places and its share are illustrative."
+        },
+        {
           "name": "Talisay",
           "look": "layered",
           "share": 0.85,
@@ -3413,16 +3473,70 @@
         "name": "Bamboo (kawayan)",
         "look": "bamboo",
         "share": 0.45,
-        "source": "Illustrative: where the clumps stand and how many there are is made up, not a survey. Kawayan tinik (Bambusa blumeana) grows well along Philippine river banks and stands floods, 15 to 25 m tall, 10 to 40 culms to a clump, planted 8 to 10 m apart: PROSEA. https://uses.plantnet-project.org/en/Bambusa_blumeana_(PROSEA) ; bamboo is planted on the banks of the Bicol River basin against erosion: Philippine Daily Inquirer, 9 February 2021. https://newsinfo.inquirer.net/1394058/denr-uses-bamboo-to-prevent-riverbank-erosion-in-3-bicol-provinces"
+        "leaves": [0.9, 0.75, 0.55, 0.45, 0.7, 0.97, 1, 1, 1, 1, 1, 0.97],
+        "turning": {
+          "color": "#e9c552",
+          "months": [0.15, 0.45, 0.8, 0.9, 0.45, 0.05, 0, 0, 0, 0, 0, 0.05]
+        },
+        "source": "Illustrative: where the clumps stand and how many there are is made up, not a survey. Kawayan tinik (Bambusa blumeana) grows well along Philippine river banks and stands floods, 15 to 25 m tall, 10 to 40 culms to a clump, planted 8 to 10 m apart: PROSEA. https://uses.plantnet-project.org/en/Bambusa_blumeana_(PROSEA) ; bamboo is planted on the banks of the Bicol River basin against erosion: Philippine Daily Inquirer, 9 February 2021. https://newsinfo.inquirer.net/1394058/denr-uses-bamboo-to-prevent-riverbank-erosion-in-3-bicol-provinces . Bamboos of the seasonal tropics drop most of their leaves in the dry months: most between February and March in northern Laos (Journal of Plant Ecology, 2020). https://academic.oup.com/jpe/article/13/2/150/5684965 ; from January to April in dry tropical India. https://www.researchgate.net/publication/231875241 . No study of kawayan tinik in Bicol was found, so the months, set to Naga's driest ones from February to April, and the numbers are illustrative."
+      },
+      "old": {
+        "share": 0.5,
+        "kinds": [
+          {
+            "name": "Old acacia (rain tree)",
+            "look": "grand",
+            "share": 0.5,
+            "leaves": [0.92, 0.75, 0.55, 0.7, 0.95, 1, 1, 1, 1, 1, 1, 1],
+            "source": "Illustrative: which of the mapped trees have grown so old is made up, not a survey. A rain tree's crown is typically some 30 m wide, and up to about 60 m: Wikipedia, Samanea saman. https://en.wikipedia.org/wiki/Samanea_saman ; a Naga council resolution of 2013 calls the acacia, narra, mango, mahogany and talisay along the highway giant trees, 40 to 60 years old. https://www2.naga.gov.ph/wp-content/uploads/2021/06/reso2013-167.pdf ; its months follow the other acacias', a little fuller in January."
+          },
+          {
+            "name": "Old balete",
+            "look": "dense",
+            "share": 0.2,
+            "source": "Illustrative: no old balete in Naga City itself was found described, so where they stand is made up. A century-old one stands in Antipolo, some way outside the city. https://www.nagacityguide.com/365-things-to-do-in-or-near-naga-9-take-a-lil-hike-to-see-the-century-tree/ ; and one in Baao, Camarines Sur. https://umahotel.ph/exploring-the-scenic-places-a-road-trip-guide-to-the-best-spots-near-naga-city/"
+          },
+          {
+            "name": "Old kapok (buboi)",
+            "look": "lofty",
+            "share": 0.3,
+            "flowers": {
+              "color": "#f6f3e6",
+              "months": [0, 0.1, 0.85, 1, 0.4, 0, 0, 0, 0, 0, 0, 0],
+              "carpet": 0.03,
+              "fluff": true
+            },
+            "leaves": [0.6, 0.25, 0.05, 0.08, 0.45, 0.95, 1, 1, 1, 1, 1, 0.9],
+            "source": "Its pods burst open on the tree after the leaves have fallen: Wikipedia, Ceiba pentandra. https://en.wikipedia.org/wiki/Ceiba_pentandra ; the fluff drifts over the campus of UP Los Baños as summer comes, around March and April: GMA News. https://www.gmanetwork.com/news/hashtag/content/687826/floating-fiber-from-kapok-tree-in-uplb-makes-for-a-serene-4pm-scene/story/ . That is in Laguna: nothing was found for Naga, so the months here, the numbers and where the trees stand are illustrative."
+          }
+        ],
+        "roosts": {
+          "source": "Illustrative for Naga, where no such roost was found described. Asian glossy starlings (galansiyang) come in by the thousand to the tall trees of the town square of Tagbilaran, Bohol, at dusk: Birding2asia. https://www.birding2asia.com/InFocus/AsianGlossyStarling.html"
+        }
+      },
+      "shower": {
+        "months": [0.8, 0.35, 0, 0, 0, 0, 0, 0, 0, 0, 0.45, 1],
+        "source": "Illustrative. Talisay sheds most in November and December: Avrotor, 2009. https://avrotor.blogspot.com/2009/11/its-autumn-with-talisay-tree.html ; the northeast monsoon (amihan) comes in surges in those months: PAGASA. https://pagasa.dost.gov.ph/press-release/190 . No source ties the two together for Naga, so when the leaves come down in clouds, and how many, is made up."
       },
       "source": "Illustrative: a mix of shapes for trees whose species OpenStreetMap does not record, after common Philippine town trees (mango, rain tree, talisay, fire tree, coconut). Not a tree survey."
     },
+
     "grass": {
       "dry": [0.05, 0.2, 0.3, 0.5, 0.4, 0.15, 0.05, 0, 0, 0, 0, 0],
       "source": "Naga has no true dry season, but by our own estimate rain falls short of what the sun takes up from February to April: worked out (FAO-56, Hargreaves. https://www.fao.org/4/x0490E/x0490e07.htm ) from the monthly means of the weather station in Naga, 2005 to 2012, Typhoon2000 (one page a year). https://www.typhoon2000.ph/data/archives/2012/2012.htm ; its driest months are February and April. City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; Camarines Sur rainfall normals fall from 437 mm in December to 80 mm in April: DA RFO 5, Regional Seasonal Climate Outlook. https://bicol.da.gov.ph/wp-content/uploads/2025/11/RSCOA-Nov-2025-to-Apr-2026.xlsx-Regional-SCOA.pdf ; and double by May: the same office, January to June 2025. https://bicol.da.gov.ph/wp-content/uploads/2025/01/RSCOA-Revised-Jan-to-June-2025.xlsx-Regional-SCOA-1.pdf ; Philippine plant cover is lowest from March to May and highest from June to November: Philippine Journal of Science 143(2), 2014. https://philjournalsci.dost.gov.ph/home-1/41-vol-143-no-2-december-2014/518-seasonal-and-interannual-variabilities-of-philippine-vegetation-as-seen-from-space . How much of the grass browns is worked out from those rains, not observed: only part of it, in patches, most in the middle of April."
     },
     "rivers": {
       "level": [0.5, -0.1, -0.5, -1, -0.8, -0.3, 0.2, 0.3, 0.5, 0.7, 0.9, 1],
+      "tide": {
+        "lag": 7,
+        "reach": { "at": [123.1805, 13.6162], "full": 4000, "none": 7500 },
+        "river": {
+          "name": { "en": "Naga River" },
+          "view": { "lat": 13.62955, "lng": 123.19175, "zoom": 19.2 }
+        },
+        "source": "The Bicol River, \"owing to its very gentle slope, is affected by tides as far as upstream of Naga City\": PAGASA, Flood Forecasting and Warning System for River Basins. https://www.pagasa.dost.gov.ph/information/flood-forecasting-and-warning-system-river-basins ; the river procession of Our Lady of Peñafrancia waits for high tide in the Naga River by the basilica (see moments.json). San Miguel Bay, which the river runs into, has two high tides a day with a mean range of about a meter: \"semidiurnal type, with a mean amplitude of 94 cm\", ICLARM, Small-scale fisheries of San Miguel Bay: biology and stock assessment. https://files01.core.ac.uk/download/pdf/6515094.pdf (read in a search excerpt). High water there comes about seven hours after the moon is highest or lowest: worked out from tide predictions for Cabgan Island in the bay, 13 July and 26 August 2026. https://www.tides.today . The Naga River is nearly level up to Barangay Carolina and steeper beyond: City Government of Naga, CLUP 2016-30 Ecological Profile. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf",
+        "notes": "Illustrative: how fast the rivers run and turn, how far up the Naga River the tide still turns them, and that high water is as late in the city as in the bay, for no gauge record was found. It surely comes later up the river, by how much is not known."
+      },
       "source": "The basin's dry season is February to May, and upstream the Barit River's runoff is low from April to June and high from November to January: USAID, Bicol River Basin climate and hydrology appendix, 1976. https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf ; Naga's driest months are February and April and its wettest September to December: City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; the Naga River is shallow, brown to grayish black in its bed: Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; sandbars along the Bicol River: DENR, 2021. https://denr.gov.ph/?p=3966 . The water is light to murky brown in October and January: the same INECAR assessment. The rivers are tidal here and never run dry. No source found says that mud or bars stand out of the water at Naga in the dry months: that is inferred from a shallow, silty river. No gauge record was found: the levels are worked out from the year's rain, and they and where the bars lie are illustrative."
     },
     "runoff": {
@@ -3596,7 +3710,7 @@
     },
     "mist": {
       "months": [0.7, 0.7, 0.55, 0.35, 0.25, 0.35, 0.5, 0.45, 0.6, 0.6, 0.65, 0.75],
-      "source": "No monthly fog record exists for Bicol, so these densities are illustrative, scaled from 1991-2020 PAGASA humidity and minimum temperature at Daet and Legazpi. https://en.wikipedia.org/wiki/Daet ; https://en.wikipedia.org/wiki/Legazpi,_Albay"
+      "source": "No monthly fog record exists for Bicol, so these densities are illustrative, scaled from 1991-2020 PAGASA humidity and minimum temperature at Daet and Legazpi. https://en.wikipedia.org/wiki/Daet ; https://en.wikipedia.org/wiki/Legazpi,_Albay ; That on such nights fog also comes down the valleys of Mount Isarog is illustrative: no record of it was found. Cold air that runs off slopes at night into the low ground, and fog that lasts there until the sun gets to it, are described for other mountains, https://en.wikipedia.org/wiki/Cold-air_pool ; such winds blew at 1 to 4 m/s in a small valley in France, https://hal-cea.archives-ouvertes.fr/cea-02418696 . Which valleys it takes is read from the terrain, by where water would run."
     },
     "floods": {
       "lowlands": [
@@ -3754,7 +3868,7 @@
         }
       ],
       "source": "When they come: the top is clearest at first light and 'cloud usually closes the upper ridge by midday' (https://www.takeyourbackpack.com/backpacking-in-philippines/visit-mount-isarog-natural-park/); a climber from Panicuason had a clear view from the top about 06:15 and saw a 'cloud-covered western side' about 10:00 the day before (https://highlandreflections.com/2024/10/16/mt-isarog-via-panicuason-trail-1966-masl/). Where: above 1,500 m the forest is in regular dense fog (Heaney et al. 1999, Mammalian diversity on Mount Isarog, Fieldiana Zoology 95, https://archive.org/details/biostor-102836). How the share goes through the day: cloud over the mountains of Hawaii from satellite, 0.59 at 11:10, 0.71 at 13:50, 0.37 at 22:40 and 0.39 at 02:20 (Barnes et al. 2016, Journal of Climate 29). Through the year: days with rain at Daet as under showers, and the share of overcast sky over Pili (https://weatherspark.com/y/139727/Average-Weather-in-Pili-Philippines-Year-Round). How far down: 125 m for each degree between the temperature and the dew point (Lawrence 2005, Bulletin of the American Meteorological Society 86(2), https://inspectapedia.com/Environment/Dew-Point-Calculation-Lawrence.pdf), at the warmest hour of an average day: Naga's means by month, 25.5 °C and 85 % humidity in December and 27.3 °C and 78 % in April (https://fr.climate-data.org/asie/philippines/camarines-sur/naga-1886/), and above that half the difference between Pili's daily high and low (the same page of WeatherSpark).",
-      "notes": "No one has published hourly clouds for this mountain, so the shares between those hours, the months, the cap and the height people talk of them from are illustrative. The clouds at dawn are a choice that departs from the climbers: they have the top clearest at first light, while here some of the night's clouds are left then and thin out until about 08:30, before new ones gather from about nine. In the afternoon the clouds come down to about 750 m. Nobody has measured that: the rule under source gives 620 m in December to 940 m in April."
+      "notes": "No one has published hourly clouds for this mountain, so the shares between those hours, the months, the cap and the height people talk of them from are illustrative. The clouds at dawn are a choice that departs from the climbers: they have the top clearest at first light, while here some of the night's clouds are left then and thin out until about 08:30, before new ones gather from about nine. In the afternoon the clouds come down to about 750 m. Nobody has measured that: the rule under source gives 620 m in December to 940 m in April. Its shadow in the morning is worked out from the terrain and the sun, for every day of the year. That the sun rises from behind Isarog as Naga sees it: https://langyaw.com/2014/08/13/mt-isarog-morning/ . Nobody has timed on which day it leaves which barangay, so those times are only as good as the terrain, which is known to a few hundred meters here."
     }
   }
 }

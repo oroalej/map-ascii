@@ -1,6 +1,6 @@
 import type { FeatureInfo, Interaction, SoundingAgent, Surroundings } from '@atlas/renderer';
-import type { EmojiMood, RuntimeLifeSounds } from '@atlas/shared';
-import { castOf, numberOf } from './bells';
+import { numberOf, type EmojiMood, type RuntimeLifeSounds } from '@atlas/shared';
+import { castOf } from './bells';
 import { crowed } from './chickens';
 import { cheerOf } from './events';
 import { FESTIVE_TAPS } from './festive/tables';
@@ -228,6 +228,9 @@ const STROKES = [
 /** The take of `knock` (touch.ts) with three quick raps, for whoever knocks again. */
 const QUICK = 1;
 
+/** Kinds of building that are sheet iron on steel. */
+const IRON = /=(fuel|warehouse|industrial|hangar)$/;
+
 /** The building it is, or is a part of: a tower rings its church's bell. */
 export const buildingOf = ({ id, parentId }: Pick<FeatureInfo, 'id' | 'parentId'>) =>
   parentId ?? id;
@@ -258,6 +261,8 @@ export function calledOut(
 
 /** What whoever comes to a window has to say, `after` so many s. */
 function atWindow(mood: EmojiMood, temper: number, after: number, who: number): Answer[] {
+  // A classroom's worth of children looks up from its books.
+  if (mood === 'study') return [{ name: 'kids', after, who, gain: 0.7 }];
   // The made dog's yawn, slowed down, is a sleepy neighbor's.
   const said: Answer[] = temper
     ? inTemper({ name: 'grumble' }, GRUMBLES, temper)
@@ -340,12 +345,18 @@ export function answer(
   }
   if (tap.kind === 'knock') {
     const { visitor, feature } = tap;
-    if (!visitor) return [{ name: 'knock' }];
+    // A roof on posts or a shed of sheet iron rings where a house's door is wood.
+    const iron: Answer | false = IRON.test(feature.kind ?? '') && {
+      name: 'clank',
+      rate: 0.7,
+      gain: 0.6,
+    };
+    if (!visitor) return [iron || { name: 'knock' }];
     const { mood, temper, comes } = visitor;
     const who = numberOf(buildingOf(feature));
     return [
       // They come sooner each time, which ends the knocking.
-      { name: 'knock', ...(temper > 0 && { who: QUICK, rate: 1.25, seconds: comes }) },
+      iron || { name: 'knock', ...(temper > 0 && { who: QUICK, rate: 1.25, seconds: comes }) },
       ...atWindow(mood, temper, comes, who),
     ];
   }

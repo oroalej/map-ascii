@@ -46,6 +46,13 @@ export type WildScene = {
   river?: number;
   /** How much rain from the mountain comes down them, 0-1 (life/year.ts `YearNow.rush`). */
   rush?: number | undefined;
+  /**
+   * How fast the river there runs in its middle, m/s: more than 0 down it, less while the tide turns it
+   * round (river/tide.ts). Whatever floats goes by this, once that part has loaded; see `currentAt`.
+   */
+  current?: ((at: LngLat) => number) | undefined;
+  /** The moment the map shows, for the tide. */
+  moment?: Date | undefined;
   /** The waves that boats have left on them, once their part has loaded (river/). */
   heaves?: ((at: LngLat) => Heave | undefined) | undefined;
   /** The classes on screen as last read (in-view.ts), if they have been. */
@@ -76,6 +83,8 @@ export type WildScene = {
   year?: YearNow;
   species?: CityTrees;
   lay?: readonly [number, number] | undefined;
+  /** Whether birds come home to its old giants at dusk (the pack's `climate.trees.old.roosts`). */
+  roosts?: boolean;
   /** The wind now, and how hard one of its gusts blows at a place (life/gusts.ts `gustOverMap`). */
   wind?: WindNow;
   gust?: (lng: number, lat: number) => number;
@@ -146,12 +155,27 @@ export type WildSound =
   // The waves of a boat reach the bank (river/).
   | 'lap'
   // Culms of bamboo that rub and knock together as a gust bends them (wildlife/bamboo.ts).
-  | 'creak';
+  | 'creak'
+  // A cloud of old leaves that a gust takes off the trees (wildlife/leaf-showers.ts).
+  | 'shower'
+  // Birds that squabble in the tree they sleep in, and that something sends up from it (wildlife/roosting.ts).
+  | 'roost'
+  | 'startle'
+  // Bees in a tree in full flower (wildlife/tree-talk.ts).
+  | 'bees';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.
  */
-export type WildCue = { kind: WildSound; id: number; lng: number; lat: number; asked?: true };
+export type WildCue = {
+  kind: WildSound;
+  id: number;
+  lng: number;
+  lat: number;
+  asked?: true;
+  /** It frightens nobody, also in the dark: a boat's rope is no bamboo that creaks by itself. */
+  calm?: true;
+};
 export type Troop = {
   /** It is of our own day: in a past year there is none of it. */
   readonly today?: true;
@@ -199,4 +223,6 @@ export type Swarm = {
    * that lies in its way.
    */
   split?: { lng: number; lat: number; at: number } | undefined;
+  /** They come home to a tree, and have a voice of their own (`roost`). */
+  roosts?: true;
 };

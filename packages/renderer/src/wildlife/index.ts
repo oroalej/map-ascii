@@ -1,10 +1,11 @@
 /**
  * The wild animals that only the main thread knows (SPEC.md §4 "Wildlife"): egrets that go with a
  * carabao, frogs after rain, a flock of swallows at sunset, bats at dusk and winged termites round the
- * streetlights; and the small scenes around them: carabaos that bathe, fishers in their boats, water
- * hyacinths on the river, the leaves that bamboo drops there and pigeons that are fed at a plaza. They
- * are drawn with whoever the simulation shows, which never hears of them: they come after everyone else
- * in the list, and draw none of its random numbers. Loaded by itself after the drawings.
+ * streetlights; and the small scenes around them: carabaos that bathe, fishers in their boats, boats
+ * that are tied by the banks, water hyacinths on the river, the leaves that bamboo drops there, pigeons
+ * that are fed at a plaza, and what the trees do through the year: showers of leaves, the fluff of
+ * kapoks, birds that come home. They are drawn with whoever the simulation shows, which never hears of
+ * them: they come after everyone else in the list, and draw none of its random numbers. Loaded by itself after the drawings.
  */
 import type { ClassRead, Seen } from '../in-view';
 import type { VisibleAgent } from '../life/simulate';
@@ -14,14 +15,19 @@ import { Bats } from './bats';
 import { DustTrails } from './dust-trails';
 import { Egrets } from './egrets';
 import { Fishers } from './fishers';
+import { KapokFluff } from './fluff';
+import { TreeTalk } from './tree-talk';
 import { Frogs } from './frogs';
 import { HoleSounds } from './hole-sounds';
 import { HumpSounds } from './hump-sounds';
 import { Hyacinths } from './hyacinths';
+import { LeafShowers } from './leaf-showers';
 import { LeafWakes } from './leaf-wakes';
 import { LeafWhirls } from './leaf-whirls';
 import { MudTracks } from './mud-tracks';
+import { Moorings } from './moorings';
 import { Pigeons } from './pigeons';
+import { Roosting } from './roosting';
 import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
 import { Swallows } from './swallows';
 import { Termites, type LampSwarm } from './termites';
@@ -35,6 +41,7 @@ const TURNS = 1;
 export class Wildlife {
   private frogs = new Frogs();
   private swallows = new Swallows();
+  private roosting = new Roosting();
   /** Where vehicles have been through the leaves along the curbs. */
   readonly leaves = new LeafWakes();
   /** What tires have brought from the dirt roads. */
@@ -60,6 +67,8 @@ export class Wildlife {
       this.termites,
       // After the egrets, which keep to carabaos that walk.
       new Wallow(),
+      // Before the fishers, who keep off boats that lie there already.
+      new Moorings(),
       new Fishers(),
       // After the fishers, whose boats push them aside like any other.
       new Hyacinths(),
@@ -72,6 +81,10 @@ export class Wildlife {
       new LeafWhirls((at, reach) => this.leaves.lift(at, reach)),
       this.mud,
       new DustTrails(),
+      new LeafShowers(),
+      new KapokFluff(),
+      new TreeTalk(),
+      this.roosting,
     ];
   }
 
@@ -132,7 +145,8 @@ export class Wildlife {
     return this.frogs.chorus;
   }
   get swarms(): readonly Swarm[] {
-    return this.swallows.swarms;
+    const [flock, home] = [this.swallows.swarms, this.roosting.swarms];
+    return home.length ? [...flock, ...home] : flock;
   }
   /** The streetlights with winged termites round them; the same list while nothing about them has changed. */
   get lampSwarms(): readonly LampSwarm[] {

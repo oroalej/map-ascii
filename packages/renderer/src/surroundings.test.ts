@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { classId, classTally } from './classes';
 import type { StreetFixture } from './life/fixtures';
+import { tileToLngLat } from './raster/tile-space';
 import {
   classCover,
   classesNearby,
@@ -10,6 +11,8 @@ import {
   groundUnder,
   groupsInView,
   soundingActs,
+  tallAround,
+  wallsBetween,
 } from './surroundings';
 
 it('shares the view out by class, empty cells included', () => {
@@ -153,4 +156,51 @@ it('tells the legend who of an old year is on screen, and nobody of a story', ()
   // From high up only the boats are drawn.
   expect(seen(true, 9, [0, 0, 10, 10])).toEqual(['boats']);
   expect(seen(false, 1, [0, 0, 10, 10])).toEqual([]);
+});
+
+it('measures the buildings between the middle and a place, but not the ones either stands in', () => {
+  const house = classId('building');
+  const row = (cells: string) => [...cells].map((c) => (c === '#' ? house : 0));
+  const walls = (cells: string, to: number) =>
+    wallsBetween(
+      new Uint8Array(row(cells).flatMap((id) => [id, 0, 0, 255])),
+      cells.length,
+      { w: 5, h: 9 },
+      [to + 0.5, 0.5],
+    );
+  //            0123456789
+  expect(walls('...........', 10)).toBe(0);
+  expect(walls('.......##..', 10)).toBeCloseTo(10, 0);
+  expect(walls('.......##..', 6)).toBe(0);
+  expect(walls('.........##', 10)).toBe(0);
+  expect(walls('....###....', 10)).toBe(0);
+  expect(walls('.#.#.......', 0)).toBeCloseTo(10, 0);
+  // Right here, and past the edge of what was read.
+  expect(walls('...........', 5)).toBe(0);
+  expect(walls('.......##..', 40)).toBeGreaterThan(5);
+});
+
+it('tells the tall buildings around from the low ones and the far ones', () => {
+  const tile = { z: 15, x: 27594, y: 15131 };
+  const [lng, lat] = tileToLngLat(tile, { x: 2048, y: 2048 });
+  const at = (height: number, x: number, n = 1) => ({
+    tile,
+    life: {
+      roofs: {
+        items: Array.from({ length: n }, (_, i) => ({
+          id: `${height}/${x}/${i}`,
+          anchor: { x, y: 2048 },
+          height,
+        })),
+      },
+    },
+  });
+  expect(tallAround([at(6, 2048, 50)], lng, lat)).toBe(0);
+  expect(tallAround([at(18, 2048 + 1000, 50)], lng, lat)).toBe(0);
+  expect(tallAround([at(15, 2100, 1)], lng, lat)).toBeGreaterThan(0.2);
+  expect(tallAround([at(15, 2100, 8)], lng, lat)).toBe(1);
+  // A building in two tiles is one.
+  expect(tallAround([at(15, 2100), at(15, 2100)], lng, lat)).toBe(
+    tallAround([at(15, 2100)], lng, lat),
+  );
 });

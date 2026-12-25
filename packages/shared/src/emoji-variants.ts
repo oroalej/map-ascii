@@ -102,6 +102,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   splashing: '💦 🌿💦 💧💦 😌💦 🌈',
   roaring: '🌊 💦💦 💨💦 🌊💨 📢🌊 💥',
   muddy: '🟤 🍫 ☕ 🌊🟤 🐟❓ 🟤💦',
+  turning: '🔄 🌊🔄 ↩️ 🌙🌊 🌀 🔄😮',
   sunrise: '🌅 🌅😊 📸 🌅😍 🌄 🌅🧡',
   sunset: '🌇 🌇😍 📸 🌇🧡 🌆 🌇📸',
   home: '🏠 🏠😌 🏡 👋🏠 😊 🍚 🛋️',
@@ -117,10 +118,17 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   jolted: '🤕 😖 💥 😣 😬 😵 😱',
   dusty: '😷 🤧 😣💨 😷💨 😖 🤧💨 🌫️😣',
   mired: '😖 👟😖 😬 😫 👟😱 🥴 🙄',
+  leafy: '🍂 🍁 🍂🍂 😮🍂 🍂💨 😍🍂 🍁🍂',
+  fluffy: '🤍 ☁️ 😮 🤧 ☁️✨ 😍 👀🤍',
+  flocking: '🐦 🐦🐦 👀🐦 🐦🌇 😮🐦 🐦🐦🐦 🌳🐦',
+  blossom: '🌼 🌼🌼 😍🌼 🐝🌼 🌼✨ 📸🌼 😊',
+  strawy: '🎋 🎋🍂 ☀️🎋 😮🎋 🟡🎋 🍂🍂',
+  shady: '🌳 😌🌳 🌳💚 😮🌳 🍃 😌 🌳✨',
   crash: '💥 💥😵 💥😱 💥❗ 😵💥',
   call: '📞 📱 📞❗ 📱🚓 🚨 🚓❓',
   ticket: '📝 📋 🖊️ 📝🤔 🚓📝',
   idea: '💡 💡😏 ↪️ 🔀 💡↩️ 🗺️',
+  refuel: '⛽ ⛽😊 🚗⛽ ⛽👍 🛵⛽ 💵 ⛽👋',
   bigscreen: '📺 📺👀 🤩 😮📺 🎨 😎 🤳',
 });
 
@@ -207,6 +215,8 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'jolted',
     'home',
     'sprout',
+    'flocking',
+    'blossom',
   ]),
   ...moving('sway', ['wave', 'music', 'karaoke', 'silly', 'dizzy', 'confused', 'cheers', 'beer']),
   ...moving('tremble', [
@@ -224,7 +234,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'swarmed',
   ]),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
-  ...moving('sway', ['sunrise', 'sunset']),
+  ...moving('sway', ['sunrise', 'sunset', 'turning']),
   ...moving('drift', [
     'sleeping',
     'sleepy',
@@ -233,6 +243,10 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'relaxed',
     'smoke',
     'windy',
+    'leafy',
+    'fluffy',
+    'strawy',
+    'shady',
     'balloon',
     'cloudy',
     'raining',
@@ -251,6 +265,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'coffee',
     'halt',
     'muddy',
+    'refuel',
   ]),
   foggy: 'drift',
   lit: 'hop',
@@ -287,6 +302,8 @@ const BY_CLOUDS: Record<CloudsHere, string> = {
   thinning: '🌤️ ⛰️ 😍 🙌',
   few: '⛰️ 😍 🌤️ 📸',
   inside: '🌫️ 🥶 ☁️ 🧣',
+  flowing: '🌫️ 🥶 🌙 🧣',
+  shaded: '🌄 ⛰️ 🥶 ☕',
 };
 /** Anywhere in the city, by what rain on that mountain has come to. */
 const BY_MOUNTAIN_RAIN: Record<MountainRain, string> = {

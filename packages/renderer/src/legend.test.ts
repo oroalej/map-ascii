@@ -719,6 +719,8 @@ describe('legendEntries life', () => {
       'Water hyacinths (simulated)',
     ]);
     expect(of(true, 'termites')).toEqual(['Winged termites (simulated)']);
+    expect(of(true, 'fluff')).toEqual(['Kapok fluff in the air (simulated)']);
+    expect(of(true, 'roost')).toEqual(['Birds at their sleeping tree (simulated)']);
     expect(of(true)).toEqual([]);
     expect(of(false, 'hyacinths')).toEqual([]);
   });
@@ -792,6 +794,16 @@ describe('legendEntries life', () => {
           'Mountain clouds (simulated)',
         ]);
     expect(of(15, true, 'clouds')).toEqual(['Cloud shadows (simulated)']);
+  });
+
+  it("lists the mountain's shadow and the fog down its valleys while they are in view", () => {
+    const of = (...seen: Seen[]) =>
+      legendEntries('dark', 15, ['park'], { life: false, inView: looking(...seen) })
+        .filter((entry) => legendGroup(entry) === 'Simulated')
+        .map(({ id }) => id);
+    expect(of('valley-fog', 'mountain-shade')).toEqual(['info:mist', 'info:mountain-shade']);
+    expect(of('mist', 'valley-fog')).toEqual(['info:mist']);
+    expect(of()).toEqual([]);
   });
 
   it('keeps whoever is in focus while they are off the screen', () => {
@@ -966,6 +978,13 @@ it('names the kinds of tree in flower in one line, in the color of the first', (
     ({ id }) => id === 'info:sprouts',
   )!;
   expect(young.label).toBe('New leaves: Acacia (illustrative)');
+  // The fluff of open pods is no flower, and has a line of its own.
+  const pods = { name: 'Old kapok', color: 0xf6f3e6, fluff: true };
+  const both = { ...inView, blooms: [...inView.blooms, pods] };
+  const lines = legendEntries('dark', 20, ['tree'], { inView: both });
+  const labelOf = (id: string) => lines.find((line) => line.id === id)!.label;
+  expect(labelOf('info:blooms')).toBe('In flower: Fire tree, Narra (illustrative)');
+  expect(labelOf('info:pods')).toBe('Open pods: Old kapok (illustrative)');
   expect(without).not.toContain('info:sprouts');
 });
 

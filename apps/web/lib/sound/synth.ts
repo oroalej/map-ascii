@@ -223,6 +223,7 @@ const SINGLE = [
   'sickle',
   'quacks',
   'sweep',
+  'bees',
   // A line that is down.
   'snap',
   // A road accident.
