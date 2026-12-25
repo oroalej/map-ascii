@@ -27,7 +27,7 @@ import { pedestrianState, signalLeft, signalLight, signalState } from '../life/s
 import { strawUniforms } from '../life/year';
 import { optionalProgram } from '../optional-programs';
 import { ROAD_STRIDE, RoadRank } from '../raster/road-records';
-import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
+import { lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { roadPlace, type RoadTarget } from '../roads';
 import { SCENE } from '../scene';
 import {
@@ -51,6 +51,8 @@ import { dustUniforms } from './dust';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
 import { quarterUniforms } from './quarters';
 import { castShelter, shelterUniforms } from './shelter';
+import { createPoles, leansOver, raisePoles } from './poles';
+import { drawUprights, tileAround } from './upright';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 import { tiltUniforms } from './tilt';
 
@@ -110,6 +112,8 @@ type Held = Records & {
   tile?: TileId;
   fixtures?: readonly StreetFixture[];
   decked?: boolean | undefined;
+  /** On a map that leans, what stands up instead of being a mark. */
+  poles?: ReturnType<typeof createPoles> | undefined;
   /** The records of all but the signals, and when these were last sent, counting or not. */
   still: number[];
   clock?: number;
@@ -403,11 +407,18 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
   // Signals change by the half second at most, unless a click has set them to another time.
   const at = Math.floor(clock.at * (clock.offsets ? 10 : 2));
   const counting = clock.runs && stampSize(frame.metersPerPx * frame.box[0]) < 2;
-  const anew = !hardware.tile || hardware.fixtures !== fixtures || hardware.decked !== decked;
+  const leans = !!frame.shown;
+  const anew =
+    !hardware.tile ||
+    hardware.fixtures !== fixtures ||
+    hardware.decked !== decked ||
+    !!hardware.poles !== leans;
   if (anew) {
-    const world = lngLatToTile({ z: 16, x: 0, y: 0 }, view.camera.lng, view.camera.lat);
-    const tile = { z: 16, x: Math.floor(world.x / EXTENT), y: Math.floor(world.y / EXTENT) };
-    Object.assign(hardware, { fixtures, decked, tile, still: standing(fixtures, tile, decked) });
+    const tile = tileAround(view.camera);
+    const flat = leans ? fixtures.filter((fixture) => !leansOver(fixture)) : fixtures;
+    const poles = leans ? (hardware.poles ?? createPoles()) : undefined;
+    if (poles) raisePoles(poles, fixtures, tile);
+    Object.assign(hardware, { fixtures, decked, tile, poles, still: standing(flat, tile, decked) });
   }
   if (anew || hardware.clock !== at || hardware.counting !== counting) {
     const records = hardware.still.concat(signaling(fixtures, hardware.tile!, clock, counting));
@@ -432,6 +443,7 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
     draw(From.records, hardware.tile!, grain);
   }
   stand(From.records, hardware.tile!, hardware);
+  if (hardware.poles) drawUprights(hardware.poles, true, gl, programs, targets, frame);
 };
 
 /** Whether the streets are drawn as lines, so the ground's characters leave them out. */
