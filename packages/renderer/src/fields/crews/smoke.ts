@@ -6,6 +6,7 @@ import { puffLook, sample } from '../../life/exhaust';
 import type { WindNow } from '../../life/wind';
 import { between, easeOut } from '../../touch/ink';
 import type { Pen } from '../../touch/touches';
+import { type Climb, climbed, windAt } from '../../rise/lean';
 import type { Spot } from '../land';
 import type { FieldScene } from '../scene';
 
@@ -38,6 +39,8 @@ export const SMOKE = {
   /** How far it is run ahead at first sight, s, and in steps of how many. */
   ahead: 26,
   step: 0.4,
+  /** On a map that leans (columns.ts): how high it comes in a calm, m, how much less in a wind of 1, and how soon, s. */
+  climbs: { top: 24, less: 9, soon: 7 },
   /** From how much ground to a character, m, every second or third of them is enough. */
   fewer: [1.5, 3],
 } as const;
@@ -53,6 +56,8 @@ type Puff = {
   own: Spot;
   feels: number;
   age: number;
+  /** How long it has been in the air, s. */
+  since: number;
   steam: boolean;
   ordinal: number;
 };
@@ -79,6 +84,12 @@ const airOf = ({ strength }: WindNow) => SMOKE.steady * strength ** SMOKE.bends;
 /** How much older a puff that goes at some speed is after a second, 0-1. */
 const aging = (speed: number) => 1 / SMOKE.life + speed / SMOKE.reach;
 
+/** How it climbs. */
+export const climbOf = ({ strength }: WindNow): Climb => {
+  const { top, less, soon } = SMOKE.climbs;
+  return { top: top - less * Math.min(1, strength), soon };
+};
+
 export function send(fire: Fume, wind: WindNow, more?: { steam?: boolean; blown?: number }) {
   const ordinal = fire.sent++;
   const own = (tag: number) => sample(fire.seed, ordinal, 51 + tag);
@@ -102,6 +113,7 @@ export function send(fire: Fume, wind: WindNow, more?: { steam?: boolean; blown?
     ],
     feels: between(SMOKE.tears, own(2)),
     age: 0,
+    since: 0,
     steam: more?.steam ?? own(3) > fire.heat,
     ordinal,
   });
@@ -112,7 +124,7 @@ export function send(fire: Fume, wind: WindNow, more?: { steam?: boolean; blown?
  * steam unless somebody has `tended` it.
  */
 export function smoke(fire: Fume, scene: FieldScene, dt: number, share: number, tended = true) {
-  const { wind, ground, gust } = scene;
+  const { wind, ground, gust, tilt } = scene;
   const { heat, smokes } = fire;
   const strength = heat + (1 - heat) * (tended ? SMOKE.steam : 0);
   fire.due -= dt;
@@ -125,14 +137,17 @@ export function smoke(fire: Fume, scene: FieldScene, dt: number, share: number, 
   }
   const air = airOf(wind);
   const soon = 1 - Math.exp(-dt / SMOKE.ease);
+  const climb = tilt && climbOf(wind);
   let old = 0;
   for (const puff of fire.puffs) {
     const pushed = gust(...ground.lngLat([puff.x, puff.y]));
-    const speed = air + SMOKE.gust * pushed * puff.feels;
+    const blows = climb ? windAt(climbed(climb, puff.since)) : 1;
+    const speed = (air + SMOKE.gust * pushed * puff.feels) * blows;
     puff.vx += (wind.dir[0] * speed + puff.own[0] - puff.vx) * soon;
     puff.vy += (wind.dir[1] * speed + puff.own[1] - puff.vy) * soon;
     puff.x += puff.vx * dt;
     puff.y += puff.vy * dt;
+    puff.since += dt;
     puff.age += dt * aging(speed) * (puff.steam ? SMOKE.thins : 1);
     if (puff.age >= 1) old++;
   }

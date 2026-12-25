@@ -38,7 +38,7 @@ export const FLAMES = {
 } as const;
 
 /** From how hot on, what it looks like there. */
-const BANDS = [
+export const BANDS = [
   [0.72, '&8$%', 0xffe9a8],
   [0.53, '%&8$', 0xffbe4a],
   [0.36, '%{%(', 0xff8a2c],
@@ -122,6 +122,10 @@ function pastOf(blaze: Blaze, view: View): readonly Burns[] {
   }
   return known.burns;
 }
+
+/** How it burned a little while ago, no more than a beat. */
+export const burnedAt = (blaze: Blaze, view: View, time: number): Readonly<Burns> =>
+  pastOf(blaze, view)[Math.floor(time / TICK) & (KEPT - 1)]!;
 
 export function drawFlames(cells: Cells, blaze: Blaze, view: View) {
   const { burnt, seed, broke, out = 0, house } = blaze;

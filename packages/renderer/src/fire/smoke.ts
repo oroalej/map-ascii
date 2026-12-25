@@ -5,7 +5,9 @@
  * of them together make one body: how thick they are adds up, and the highest one shows its light side.
  */
 import { sample } from '../life/random';
-import { noise } from '../scenes/noise';
+import { clamp } from '../math';
+import { billow, type Billow, inkOf } from '../rise/billows';
+import { type Climb, climbed, type Lean, seenFrom, spreadAt, windAt } from '../rise/lean';
 import { between } from '../touch/ink';
 import type { Blaze } from './blaze';
 import { type Cells, type Mark, mixed, Over } from './cells';
@@ -39,6 +41,12 @@ const SMOKE = {
   puffs: 1.35,
   /** From how far downwind of its middle on it hides the house, as a share of how wide that is. */
   hides: 0.2,
+  /**
+   * On a map that leans (rise/lean.ts): how high over the roof it comes, m, from a first wisp and from
+   * the worst, and the steam; how soon most of that is behind it, s; and how much less the wind has of
+   * it than over a flat map, or it would lie down before it has climbed.
+   */
+  climbs: { smoke: [18, 62], steam: 15, soon: [9, 5], blown: 0.42 },
   /** So many pictures of it are made in a second, and so finely is it worked out, m. */
   pictures: 16,
   fine: 0.7,
@@ -58,6 +66,8 @@ const GLYPHS = ["@8&%#*+=:'.", "8O0Cc()~'."] as const;
 const TONES = {
   first: [0x5a5f66, 0xa4a9ae],
   worst: [0x24201e, 0xa0958a],
+  /** That of the worst from the side, where it leaves the roof. */
+  black: [0x1a1613, 0x6e635a],
   wet: [0x4a4038, 0xa3978a],
   steam: [0x939ea6, 0xe6edf1],
   ruin: [0x5b6066, 0x9aa0a6],
@@ -65,11 +75,7 @@ const TONES = {
   pale: 0xd2d6da,
   night: 0x0c1428,
 } as const;
-/** Where the light comes from: up and to the left, and from above. */
-const [LX, LY, LZ] = [-0.55, -0.6, 0.58];
 const SHADES = 12;
-/** How far a head reaches at its widest, as a share of its size. */
-const REACH = 1.3;
 /** A frame is taken in steps of no more than so many s. */
 const STEP = 0.35;
 
@@ -87,6 +93,8 @@ type Head = {
   went: number;
   age: number;
   size: number;
+  /** How long it has been in the air, s. */
+  since: number;
   /** How hard it burned and how wet it was as it left, and how thick it is. */
   heat: number;
   wet: number;
@@ -94,18 +102,17 @@ type Head = {
   thick: number;
 };
 
-const clamp = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-/** What it is between a place and the ones to its right and below it. */
-const even = (of: Float32Array, at: number, cols: number, u: number, v: number) =>
-  (of[at]! * (1 - u) + of[at + 1]! * u) * (1 - v) +
-  (of[at + cols]! * (1 - u) + of[at + cols + 1]! * u) * v;
-
 /** How much of its life a head that goes so fast, m/s, has less of after a second. */
 const aging = (steam: boolean, heat: number, speed: number) => {
   const { life, reach, steam: puff } = SMOKE;
   return steam
     ? Math.max(1 / puff.life, speed / puff.reach)
     : Math.max(1 / between(life, heat), speed / between(reach, heat));
+};
+
+const climbOf = ({ steam, heat }: Head): Climb => {
+  const { smoke, steam: puff, soon } = SMOKE.climbs;
+  return { top: steam ? puff : between(smoke, heat), soon: soon[+steam]! };
 };
 
 export class Smoke {
@@ -121,15 +128,16 @@ export class Smoke {
   /** The way it goes over the house, which turns slowly. */
   private way: [number, number] = [0, 0];
 
-  /** On by `dt` s. `blow`: the wind so many m east and south of the house. */
-  step(blaze: Blaze, dt: number, blow: Blow) {
+  /** On by `dt` s. `blow`: the wind so many m east and south of the house; `climbs`: it goes up into a stronger one. */
+  step(blaze: Blaze, dt: number, blow: Blow, climbs = false) {
     // Whoever comes later finds it as it would be by now.
     const all = this.begun ? Math.min(dt, 2) : Math.min(blaze.age, SMOKE.life[1]);
     this.begun = true;
-    for (let left = all; left > 1e-6; left -= STEP) this.drift(blaze, Math.min(left, STEP), blow);
+    for (let left = all; left > 1e-6; left -= STEP)
+      this.drift(blaze, Math.min(left, STEP), blow, climbs);
   }
 
-  private drift(blaze: Blaze, dt: number, blow: Blow) {
+  private drift(blaze: Blaze, dt: number, blow: Blow, climbs: boolean) {
     const { heat, wet, age, out = -1 } = blaze;
     const [east, south] = blow(blaze.seat);
     const speed = Math.hypot(east, south) || 1;
@@ -151,10 +159,14 @@ export class Smoke {
     for (const head of this.heads) {
       const [vx, vy] = blow([head.x, head.y]);
       // Halfway with the wind over the house, or a gust would tear the plume in two.
-      head.vx += (((east + vx) / 2) * head.feels + head.own[0] - head.vx) * ease;
-      head.vy += (((south + vy) / 2) * head.feels + head.own[1] - head.vy) * ease;
+      const feels = climbs
+        ? SMOKE.climbs.blown * head.feels * windAt(climbed(climbOf(head), head.since))
+        : head.feels;
+      head.vx += (((east + vx) / 2) * feels + head.own[0] - head.vx) * ease;
+      head.vy += (((south + vy) / 2) * feels + head.own[1] - head.vy) * ease;
       head.x += head.vx * dt;
       head.y += head.vy * dt;
+      head.since += dt;
       const fast = Math.hypot(head.vx, head.vy);
       head.went += Math.max(fast, 1) * dt;
       head.age += dt * aging(head.steam, head.heat, fast);
@@ -190,6 +202,7 @@ export class Smoke {
       feels: between(SMOKE.feels, own(4)),
       went: 0,
       age: 0,
+      since: 0,
       size: (wide * (0.45 + 0.35 * own(5)) + 0.5) * (steam ? SMOKE.puffs : 1),
       heat,
       wet,
@@ -201,17 +214,18 @@ export class Smoke {
     });
   }
 
-  draw(cells: Cells, blaze: Blaze, { time, night }: View) {
+  /** `lean`: how it stands over the house's roof on a map that leans. */
+  draw(cells: Cells, blaze: Blaze, { time, night }: View, lean?: Lean) {
     const { wide } = cells;
     const picture = Math.floor(time * SMOKE.pictures);
     if (picture !== this.picture || wide !== this.wide)
-      this.marks = this.paint(cells, blaze, night);
+      this.marks = this.paint(cells, blaze, night, lean);
     [this.picture, this.wide] = [picture, wide];
     for (const { col, row, glyph, color, over, glows } of this.marks)
       cells.set(col, row, glyph, color, over, glows);
   }
 
-  private paint(cells: Cells, { heat, house }: Blaze, night: number): Mark[] {
+  private paint(cells: Cells, { heat, house }: Blaze, night: number, lean?: Lean): Mark[] {
     const { heads } = this;
     if (!heads.length) return [];
     const { wide, tall } = cells;
@@ -219,64 +233,24 @@ export class Smoke {
     const long = Math.max(8, ...heads.map(({ x, y }) => Math.hypot(x, y)));
     const far = Math.max(1, (wide * between(SMOKE.least, clamp(2 * heads.at(-1)!.heat))) / long);
     const [w, h] = [wide / far, tall / far];
-    // It is worked out for every character, but from close by only so finely, and evened out between.
-    const across = Math.max(w, SMOKE.fine);
-    const down = Math.max(h, 1.65 * SMOKE.fine);
-    const sizes = heads.map(({ size, went }) => size + SMOKE.grows * went ** (2 / 3));
-    const ends = (way: 1 | -1, axis: 'x' | 'y') =>
-      way * Math.max(...heads.map((head, i) => way * head[axis] + REACH * sizes[i]!));
-    const left = Math.floor(ends(-1, 'x') / across) - 1;
-    const top = Math.floor(ends(-1, 'y') / down) - 1;
-    const cols = Math.ceil(ends(1, 'x') / across) - left + 3;
-    const rows = Math.ceil(ends(1, 'y') / down) - top + 3;
-    const thick = new Float32Array(cols * rows);
-    const high = new Float32Array(cols * rows);
-    const whose = new Uint8Array(cols * rows);
-    // The oldest are the highest. Where they hide all that is below, nothing more is worked out.
-    heads.forEach(({ x, y, n, went, age, steam, thick: own }, i) => {
-      const size = sizes[i]!;
-      const dense = own * Math.min(1, 0.4 + age * 12) * (1 - age) ** 0.8;
-      const lift = SMOKE.lift * went + (steam ? SMOKE.over : 0);
-      const most = lift + size;
-      const [first, last] = [Math.ceil((y - REACH * size) / down), (y + REACH * size) / down];
-      for (let row = first; row <= last; row++) {
-        const v = (row * down - y) / size;
-        const half = Math.sqrt(Math.max(0, REACH * REACH - v * v));
-        const end = (x + half * size) / across;
-        for (let col = Math.ceil((x - half * size) / across); col <= end; col++) {
-          const at = (row - top) * cols + col - left;
-          if (thick[at]! > 2 && high[at]! > most) continue;
-          const u = (col * across - x) / size;
-          // Round lumps with creases between them.
-          const lump = Math.abs(2 * noise(u * 1.3 + n * 7.3, v * 1.3 + age * 5) - 1);
-          const off = Math.sqrt(u * u + v * v) + 0.35 - lump;
-          if (off >= 1) continue;
-          const up = off <= 0 ? 1 : Math.sqrt(1 - off * off);
-          thick[at]! += dense * up;
-          const z = lift + size * (0.75 * up + 0.5 * lump);
-          if (z <= high[at]!) continue;
-          high[at] = z;
-          whose[at] = i;
-        }
-      }
+    const billows = heads.map((head): Billow => {
+      const { x, y, n, went, age, steam, thick } = head;
+      const size = head.size + SMOKE.grows * went ** (2 / 3);
+      const dense = thick * Math.min(1, 0.4 + age * 12) * (1 - age) ** 0.8;
+      const one = { x, y, n, age, size, dense, lift: SMOKE.lift * went + (steam ? SMOKE.over : 0) };
+      if (!lean) return one;
+      const climb = climbOf(head),
+        up = climbed(climb, head.since);
+      return seenFrom(lean, { ...one, size: size * spreadAt(climb, up) }, up);
     });
-    const light = new Float32Array(cols * rows);
-    for (let at = cols; at < cols * (rows - 1); at++) {
-      if (!thick[at]) continue;
-      thick[at] = 1 - Math.exp(-1.6 * thick[at]!);
-      // How it falls off to the right and down, away from the light.
-      const east = (high[at + 1]! - high[at - 1]!) / (2 * across);
-      const south = (high[at + cols]! - high[at - cols]!) / (2 * down);
-      const facing = (LZ - LX * east - LY * south) / Math.sqrt(1 + east * east + south * south);
-      light[at] = clamp(1.35 * facing - 0.22 - 0.12 * thick[at]!);
-    }
     // Each of its colors is mixed once. By night the fire shines on it from below, so many eighths.
     const known = new Uint32Array(heads.length * SHADES * 9);
     const paint = (i: number, shade: number, close: number) => {
       const { steam, heat: hot, wet, out } = heads[i]!;
       const share = shade / (SHADES - 1);
       const tone = ([dark, bright]: readonly [number, number]) => mixed(dark, bright, share);
-      const worse = () => mixed(tone(TONES.first), tone(TONES.worst), clamp(1.6 * hot));
+      const worse = () => mixed(tone(TONES.first), worst(), clamp(1.6 * hot));
+      const worst = () => lean ? mixed(tone(TONES.black), tone(TONES.worst), clamp(1.5 * heads[i]!.age)) : tone(TONES.worst); // prettier-ignore
       const own = steam
         ? tone(TONES.steam)
         : out
@@ -296,48 +270,24 @@ export class Smoke {
     const [east, south] = this.way;
     const hides = SMOKE.hides * Math.sqrt(house.area);
     const lit = Math.max(SMOKE.lit[0], SMOKE.lit[1] * w);
-    /** From close by there are smaller curls in it, too. */
-    const curls = w < 0.6 * SMOKE.fine ? 0.9 : 0;
     const marks: Mark[] = [];
-    const [firstRow, lastRow] = [Math.ceil(((top + 1) * down) / h), ((top + rows - 2) * down) / h];
-    const [firstCol, lastCol] = [Math.ceil(((left + 1) * across) / w), ((left + cols - 2) * across) / w]; // prettier-ignore
-    for (let row = firstRow; row <= lastRow; row++) {
-      const y = row * h;
-      const line = Math.floor(y / down);
-      const v = y / down - line;
-      for (let col = firstCol; col <= lastCol; col++) {
-        if (!cells.sees(col, row)) continue;
-        const x = col * w;
-        const place = Math.floor(x / across);
-        const u = x / across - place;
-        const at = (line - top) * cols + place - left;
-        let dense = even(thick, at, cols, u, v);
-        if (dense < SMOKE.thin) continue;
-        let bright = even(light, at, cols, u, v);
-        const i = whose[at + (u > 0.5 ? 1 : 0) + (v > 0.5 ? cols : 0)]!;
-        const head = heads[i]!;
-        if (curls) {
-          const curl = curls * (noise((x - head.x) * 0.9 + i, (y - head.y) * 0.9) - 0.5);
-          bright = clamp(bright + curl);
-          dense = clamp(dense + 0.6 * curl * (1.2 - dense));
-        }
-        const glyphs = GLYPHS[head.steam ? 1 : 0];
-        const share = clamp((1 - dense) / (1 - SMOKE.thin) + 0.25 * (0.5 - bright));
-        const shade = Math.round(bright * (SHADES - 1));
-        const close = night > 0 ? Math.max(0, Math.ceil(8 - (8 * Math.sqrt(x * x + y * y)) / lit)) : 0; // prettier-ignore
-        const key = (i * SHADES + shade) * 9 + close;
-        const along = x * east + y * south;
-        marks.push({
-          col,
-          row,
-          glyph: glyphs[Math.floor(share * glyphs.length * 0.999)]!,
-          color: (known[key] ||= paint(i, shade, close)),
-          // The far side of the house is under it, flames and all; and thin smoke under dense.
-          over: (dense > 0.6 && along > hides && along < 4 * hides ? Over.pall : Over.smoke) + 0.9 * dense, // prettier-ignore
-          glows: close > 0,
-        });
-      }
-    }
+    // The oldest are the highest. From close by there are smaller curls in it, too.
+    const grain = { w, h, fine: SMOKE.fine, thin: SMOKE.thin, curls: w < 0.6 * SMOKE.fine ? 0.9 : 0, sees: (col: number, row: number) => cells.sees(col, row) }; // prettier-ignore
+    billow(billows, grain, (col, row, x, y, dense, bright, i) => {
+      const shade = Math.round(bright * (SHADES - 1));
+      const close = night > 0 ? Math.max(0, Math.ceil(8 - (8 * Math.sqrt(x * x + y * y)) / lit)) : 0; // prettier-ignore
+      const key = (i * SHADES + shade) * 9 + close;
+      const along = x * east + y * south;
+      marks.push({
+        col,
+        row,
+        glyph: inkOf(GLYPHS[heads[i]!.steam ? 1 : 0], dense, bright, SMOKE.thin),
+        color: (known[key] ||= paint(i, shade, close)),
+        // The far side of the house is under it, flames and all; and thin smoke under dense.
+        over: (dense > 0.6 && along > hides && along < 4 * hides ? Over.pall : Over.smoke) + 0.9 * dense, // prettier-ignore
+        glows: close > 0,
+      });
+    });
     return marks;
   }
 

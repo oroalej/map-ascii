@@ -18,6 +18,7 @@ import type { Jam } from '../river/jams';
 import type { Ways } from '../river/ways';
 import type { LampFixture } from '../power/lamps';
 import type { CityTrees, TreeTile } from '../species';
+import type { Tilt } from '../tilt';
 import type { LiveTouch } from '../touch/touches';
 import type { Evening } from './termites';
 
@@ -41,6 +42,8 @@ export type WildScene = {
   drawn?: number | undefined;
   zoom: number;
   bounds: LngLatBounds;
+  /** How far what stands leans away from the middle of the screen (tilt.ts), if it does. */
+  tilt?: Tilt | undefined;
   /** Ground meters in a character, across and down. */
   wide: number;
   tall: number;

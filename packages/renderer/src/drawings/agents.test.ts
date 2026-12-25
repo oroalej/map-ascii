@@ -2924,6 +2924,22 @@ it('slides whoever is in the hand and the stars of the dizzy, and leaves what a 
   expect(all.map(({ flags }) => !!(flags & CellBit.bird))).toEqual([false, false, true]);
 });
 
+it('has one character of all that billows at a place, which gets brighter twice a second at most', () => {
+  const smoke = (id: number, color: number): LiveTouch => ({
+    ...{ id, at: at(0, 0), age: 0, seconds: Infinity, layer: 'over', calm: true },
+    draw: ({ mark }) => mark('%', 0, 0, color, true),
+  });
+  const seen = (time: number, color: number) =>
+    draw(frameOf([], {}, { time, touches: [smoke(1, 0x101010), smoke(2, color)] }));
+  const shown = [0, 1, 0, 1, 0, 1].map((light, i) => seen(700 + i / 10, light ? 0xffffff : 0));
+  expect(shown.map(({ length }) => length)).toEqual([1, 1, 1, 1, 1, 1]);
+  const colors = shown.map(([one]) => one!.colors[0]);
+  expect(colors[1]).toEqual(colors[3]);
+  expect(colors[5]).toEqual(colors[4]);
+  expect(seen(702, 0xffffff)[0]!.colors[0]).toEqual(colors[1]);
+  expect(draw(frameOf([], {}, { time: 703 }))).toEqual([]);
+});
+
 it('moves what answers a click on a building with where that leans to', () => {
   const placed = (over: object, high?: number) => {
     const touch: LiveTouch = {
