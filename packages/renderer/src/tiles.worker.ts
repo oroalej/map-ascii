@@ -129,6 +129,7 @@ async function handle(request: WorkerRequest) {
     bamboo,
     humps,
     unpaved,
+    era === undefined || !eras?.past(era),
   );
   if (memorials && z === maxZoom) prepareMemorialSites({ z, x, y }, geometry.life);
   if (roosters && z === maxZoom) placeChickens({ z, x, y }, geometry.life);

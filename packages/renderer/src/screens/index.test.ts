@@ -12,6 +12,7 @@ const scene = (over: Partial<ScreenScene> = {}): ScreenScene => ({
   minutes: 12 * 60,
   still: false,
   unpowered: () => false,
+  view: [-1, -1, 1, 1],
   ...over,
 });
 const shows = (screens: Screens) => screens.lit.map(({ columns }) => !!columns);
@@ -44,18 +45,27 @@ it('goes on to the next ad under a click, with its tune, and only where it is', 
   const screens = new Screens(looks);
   screens.step(scene());
   const { columns } = screens.lit[0]!;
-  expect(screens.press([0, 20 * M], 1)).toBeUndefined();
-  expect(screens.press([8 * M, 0], 1)).toBeUndefined();
+  expect(screens.press([0, 20 * M], 1, 0)).toBeUndefined();
+  expect(screens.press([8 * M, 0], 1, 0)).toBeUndefined();
   // Off at noon.
-  expect(screens.press([0.01, 0], 1)).toBeUndefined();
-  const pressed = screens.press([4 * M, -1 * M], 1)!;
+  expect(screens.press([0.01, 0], 1, 0)).toBeUndefined();
+  const pressed = screens.press([4 * M, -1 * M], 1, 0)!;
   expect(pressed.cue).toMatchObject({ kind: 'jingle', asked: true, lng: 0, lat: 0 });
   // Whoever is before it sees it.
   expect(pressed.at[1]).toBeLessThan(-5 * M);
-  screens.step(scene({ time: 100 + SLIDES.fades }));
+  // Its tune has been heard, whichever of its ads comes next.
+  const cues: unknown[] = [];
+  for (let time = 100; time < 100 + SLIDES.fades + 0.1; time += 1 / 60)
+    cues.push(...screens.step(scene({ time })));
   expect(screens.lit[0]!.columns).not.toEqual(columns);
-  // Its tune has been heard.
-  expect(screens.step(scene({ time: 101 + SLIDES.fades }))).toEqual([]);
+  for (let click = 0; click < 8; click++) {
+    const start = 200 + click * 4;
+    screens.step(scene({ time: start }));
+    screens.press([0, 0], 1, start);
+    for (let time = start; time < start + 2; time += 1 / 60)
+      cues.push(...screens.step(scene({ time })));
+  }
+  expect(cues).toEqual([]);
 });
 
 it('shows another picture under a click where nothing moves', () => {
@@ -63,9 +73,25 @@ it('shows another picture under a click where nothing moves', () => {
   const still = scene({ time: 0, still: true });
   screens.step(still);
   const { columns } = screens.lit[0]!;
-  screens.press([0, 0], 1);
+  screens.press([0, 0], 1, 10);
   screens.step(still);
-  expect(screens.lit[0]!.columns).not.toEqual(columns);
+  const next = screens.lit[0]!.columns;
+  expect(next).not.toEqual(columns);
+  // But quick clicks don't make it flash: at most two pictures in any second.
+  const clicked = (now: number) => {
+    expect(screens.press([0, 0], 1, now)).toBeDefined();
+    screens.step(still);
+    return screens.lit[0]!.columns;
+  };
+  expect(clicked(10.2)).toEqual(next);
+  expect(clicked(10.4)).toEqual(next);
+  expect(clicked(10.7)).not.toEqual(next);
+});
+
+it('works out no colors far from the view', () => {
+  const screens = new Screens(looks);
+  screens.step(scene({ view: [0.005, -1, 1, 1], minutes: 18 * 60 }));
+  expect(shows(screens)).toEqual([false, true]);
 });
 
 it('has a tune with some of its ads, and none that it missed', () => {
@@ -86,5 +112,5 @@ it('is there for no other year', () => {
   expect(screens.step(undefined)).toEqual([]);
   expect(screens.lit).toEqual([]);
   expect(screens.within(view)).toBe(false);
-  expect(screens.press([0, 0], 1)).toBeUndefined();
+  expect(screens.press([0, 0], 1, 0)).toBeUndefined();
 });

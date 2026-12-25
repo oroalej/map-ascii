@@ -69,13 +69,16 @@ export function packLights(out: Float32Array, frame: DrawingFrame): number {
   }
   for (const fixture of fixtures) {
     if (fixture.kind !== 'streetlight' || fixture.style !== 'bulb') continue;
-    const { out: off, state, tip, seed, tint = seed >> 3 } = fixture;
-    if (off || state === LampState.dead || frame.unpowered?.(tip)) continue;
+    const { out: off, state, tip, seed, rising } = fixture;
+    if ((off && !rising) || state === LampState.dead || frame.unpowered?.(tip)) continue;
+    // One that comes on may blink; its light on the ground only grows.
+    const { pool, tint } = rising ?? { pool: 1, tint: 0 };
+    if (!pool) continue;
     const spot = place(tip);
-    const color = LAMP_TINTS[tint - 1] ?? STREAK.colors.lamp;
+    const color = LAMP_TINTS[(tint || seed >> 3) - 1] ?? STREAK.colors.lamp;
     add(spot, LONE_LAMP.radius, [
       ...[spot.x, spot.y, 0, 0],
-      ...[LONE_LAMP.radius, 0, LONE_LAMP.high, LONE_LAMP.strength * shows],
+      ...[LONE_LAMP.radius, 0, LONE_LAMP.high, LONE_LAMP.strength * pool * shows],
       ...color,
       ...color,
     ]);
@@ -100,12 +103,12 @@ const held = new WeakMap<ProgramInfo, Target>();
 /** The light, and then the screens over it. */
 export const drawScreens: Drawing = (gl, programs, targets, frame) => {
   const count = programs.lite ? 0 : packLights(list, frame);
-  const uniforms = { ...drawingUniforms(targets, frame), u_slots: frame.slots };
   const cast = count
     ? optionalProgram(gl, programs, 'ascii-cast', castVertex, castFragment)
     : undefined;
   const lit = cast && optionalProgram(gl, programs, 'ascii-washed', fullscreenVertex, washedFragment); // prettier-ignore
   if (cast && lit) {
+    const uniforms = { ...drawingUniforms(targets, frame), u_slots: frame.slots };
     const target = readyTarget(gl, cast, frame.slots);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
     gl.viewport(0, 0, ...frame.slots);

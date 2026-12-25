@@ -109,6 +109,7 @@ it('extracts drawable sites only when active, while finishing queued supplementa
       0,
       false,
       undefined,
+      true,
     );
   }
   send({ type: 'residential', key: 'residential/12/1/2', z: 12, x: 1, y: 2 });
@@ -158,6 +159,7 @@ it.each([false, true])(
       folklore ? 0.4 : 0,
       folklore,
       folklore ? new Set(['osm:way/7', 'osm:way/10']) : undefined,
+      true,
     );
   },
 );
@@ -195,6 +197,8 @@ it('builds a tile of another year even where the archive has none', async () => 
   );
   expect(fixtures.geometry).toHaveBeenCalledOnce();
   expect(fixtures.geometry.mock.calls[0]![0]).toHaveProperty('history_poi');
+  // Nobody knows of a lone lamp then.
+  expect(fixtures.geometry.mock.calls[0]!.at(-1)).toBe(false);
 });
 
 it('identifies failed drawable and residential requests so their queue slots can be released', async () => {

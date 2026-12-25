@@ -3570,7 +3570,7 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
         u_movers: movers,
         // What the print reads and this does not: the picks themselves are what is drawn into.
         ...{ u_picks: movers, u_letters: movers, u_overlay: movers, u_labels: movers },
-        ...{ u_beams: movers, u_beamed: 0 },
+        ...{ u_beams: movers, u_beamed: 0, u_wash: movers, u_washed: 0 },
         ...feetUniforms(frame, movers),
         u_slots: frame.slots,
         u_box: frame.box,

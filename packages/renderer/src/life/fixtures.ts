@@ -41,6 +41,8 @@ export type LegacyStreetFixture = FixtureBody &
         /** While it comes on, how bright its head is, 0-1, and in which color (lights.ts `lampTint`). */
         glow?: number;
         tint?: number;
+        /** Of a lone lamp that comes on or goes out: how much of its light is on the ground, 0-1. */
+        rising?: { readonly pool: number; readonly tint: number };
         roadCenter: Point;
         site?: boolean;
         style?: LampStyle;

@@ -136,7 +136,7 @@ import {
 } from './tile-space';
 import { wallRecords } from './wall-records';
 import { LampState, placeSeed, placeTileLamps, type LitLine } from '../life/lights';
-import { placeLoneLamps, type Cottage, type Lane } from './lone-lamps';
+import { LONE, placeLoneLamps, type Cottage, type Lane } from './lone-lamps';
 import { RiverPart } from '../life/river-look';
 
 const CROWN_SWEEP_FACTOR =
@@ -1015,6 +1015,8 @@ export function buildTileGeometry(
   humps = false,
   /** The features that are dirt roads (`streets.unpaved`), if the city's pack has any. */
   unpaved?: ReadonlySet<string>,
+  /** Whether lone lamps stand where no streetlights do (raster/lone-lamps.ts): nobody knows of any in the past. */
+  loneLamps = true,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -2119,12 +2121,12 @@ export function buildTileGeometry(
     const streets: number[] = [];
     const lamps = placeTileLamps(litLines, unitMeters, EXTENT, origin, streets);
     life.addLamps(lamps, false, 'streetlight', streets);
-    const lit = litLines.map(({ points }) => points);
-    life.addLamps(
-      placeLoneLamps({ lanes, cottages, fields, lit }, unitMeters, EXTENT, origin),
-      false,
-      'bulb',
-    );
+    if (loneLamps && tile.z >= LONE.zoom) {
+      const lit = litLines.map(({ points }) => points);
+      const across = MERCATOR_METERS / (EXTENT * 2 ** tile.z);
+      const lone = placeLoneLamps({ lanes, cottages, fields, lit }, unitMeters, across, EXTENT, origin); // prettier-ignore
+      life.addLamps(lone, false, 'bulb');
+    }
   }
 
   const roadsOf = new Map<ReturnType<typeof ground>, RoadMesh>();

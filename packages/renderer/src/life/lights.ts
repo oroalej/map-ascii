@@ -49,6 +49,10 @@ vec3 lampTint(vec3 own, int tint) {
 }
 `;
 
+/** The seed of a lamp that works from now on: one that flickers has no tint in it (`lampTint`). */
+export const tinted = ({ state, seed }: Pick<VisibleLamp, 'state' | 'seed'>) =>
+  state === LampState.working ? seed : seed & 7;
+
 /** A light's byte in the texture's G channel: its state (bits 0–2) and seed (3–7, 0–31). */
 export const lightByte = (state: LampState, seed: number) => (state & 7) | ((seed & 31) << 3);
 

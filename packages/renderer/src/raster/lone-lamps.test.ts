@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { LAMP_STRIDE, LampState } from '../life/lights';
 import { LONE, placeLoneLamps, type LoneLampInput } from './lone-lamps';
+import { EXTENT as TILE, lngLatToTile, MERCATOR_METERS, metersPerUnit } from './tile-space';
 
 const EXTENT = 4096;
 /** A unit is a quarter of a meter: the tile is about 1 km wide. */
@@ -16,7 +17,7 @@ const lane = (id: number, y = 2000, over: object = {}) => ({
   ...over,
 });
 const lampsOf = (input: Partial<LoneLampInput>, origin = { x: 0, y: 0 }) => {
-  const flat = placeLoneLamps({ ...none, ...input }, UNIT, EXTENT, origin);
+  const flat = placeLoneLamps({ ...none, ...input }, UNIT, UNIT, EXTENT, origin);
   return Array.from({ length: flat.length / LAMP_STRIDE }, (_, i) =>
     flat.slice(i * LAMP_STRIDE, (i + 1) * LAMP_STRIDE),
   );
@@ -70,6 +71,41 @@ it('puts them at the same places whichever tile a lane is cut by, and whichever 
   const kept = whole.filter((x) => x >= 1000).map((x) => x - 1000);
   moved.forEach(([x], i) => expect(x).toBeCloseTo(kept[i]!, 3));
   expect(moved).toHaveLength(kept.length);
+});
+
+it('has them at the same places from every zoom, and from tiles of another row', () => {
+  // Lanes that run north, where one tile ends and the next begins.
+  const [lng, lat, z] = [123.19, 13.62, 16];
+  const size = 2 ** z;
+  const x = Math.floor(((lng + 180) / 360) * size);
+  const y = Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * size);
+  /** Where they are, in units of the finest zoom. */
+  const from = (up: number, row = 0, column = 0) => {
+    const tile = { z: z - up, x: (x >> up) + column, y: (y >> up) + row };
+    const scale = 2 ** up;
+    const origin = { x: tile.x * TILE, y: tile.y * TILE };
+    const lanes = Array.from({ length: 12 }, (_, i) => {
+      const line = [-0.02, 0.02].map((by) => lngLatToTile(tile, lng + i * 0.0006, lat + by));
+      return { points: line, width: 6, id: i + 1 };
+    });
+    const across = MERCATOR_METERS / (TILE * 2 ** tile.z);
+    const flat = placeLoneLamps({ ...none, lanes }, metersPerUnit(tile), across, TILE, origin);
+    return Array.from({ length: flat.length / LAMP_STRIDE }, (_, i) =>
+      [0, 1].map((k) => (flat[i * LAMP_STRIDE + k]! + (k ? origin.y : origin.x)) * scale),
+    );
+  };
+  const near = 3 / metersPerUnit({ z, x, y });
+  const same = (one: number[][], other: number[][]) =>
+    one.filter(([u, v]) => other.some(([s, t]) => Math.hypot(u! - s!, v! - t!) < near)).length;
+  const fine = [-1, 0, 1].flatMap((row) => [-1, 0, 1].flatMap((column) => from(0, row, column)));
+  const coarse = from(1);
+  expect(coarse.length).toBeGreaterThan(20);
+  expect(same(coarse, fine) / coarse.length).toBeGreaterThan(0.95);
+  // Those of a lane are on one lattice from row to row.
+  const step = (LONE.apart / MERCATOR_METERS) * TILE * size;
+  const rests = fine.filter(([u]) => Math.abs(u! - fine[0]![0]!) < 2).map(([, v]) => (v! / step) % 1); // prettier-ignore
+  expect(rests.length).toBeGreaterThan(3);
+  for (const rest of rests) expect(rest).toBeCloseTo(rests[0]!, 3);
 });
 
 it('hangs one on a wall of some of the houses in a field, and on none in town', () => {

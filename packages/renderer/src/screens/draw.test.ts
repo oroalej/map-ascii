@@ -59,6 +59,11 @@ it('lights the ground round a lone lamp that burns, all round and in its own col
   LAMP_TINTS[1]!.forEach((part, i) => expect(out[8 + i]).toBeCloseTo(part));
   expect(count({ fixtures: [lamp({ out: true }), lamp({ state: LampState.dead })] })).toBe(0);
   expect(count({ fixtures: [lamp({ style: 'streetlight' }), lamp({ kind: 'flagpole' })] })).toBe(0);
+  // One that comes on, or blinks as it does, lights the ground as far as it has come.
+  expect(count({ fixtures: [lamp({ out: true, rising: { pool: 0.5, tint: 1 } })] })).toBe(1);
+  expect(out[7]).toBeCloseTo(LONE_LAMP.strength / 2);
+  expect(out[9]).toBeCloseTo(LAMP_TINTS[0]![1]!);
+  expect(count({ fixtures: [lamp({ rising: { pool: 0, tint: 1 } })] })).toBe(0);
   expect(count({ fixtures: [lamp()], unpowered: () => true })).toBe(0);
 });
 

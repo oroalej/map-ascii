@@ -9,7 +9,7 @@ import type { StreetFixture } from './life/fixtures';
 import type { VisitorActs } from './life/hold';
 import { signalIdentity, type SignalOffsets } from './life/signals';
 import type { VisibleAgent } from './life/simulate';
-import { LampState, type LightGrid, type VisibleLamp } from './life/lights';
+import { LampState, tinted, type LightGrid, type VisibleLamp } from './life/lights';
 import { areaAround } from './power/area';
 import { packBeacon } from './power/beacon';
 import { blockAround, CELL, type StreetTile } from './power/block';
@@ -403,7 +403,7 @@ export class Power {
       const switched = this.of(at);
       if (!switched) return [lamp];
       if (!switched.on || blinksDark(now - switched.since)) return [];
-      return [{ ...lamp, state: LampState.working, seed: lamp.seed & 7 }];
+      return [{ ...lamp, state: LampState.working, seed: tinted(lamp) }];
     });
     for (const generator of outage?.generators ?? [])
       if (lights(generator, outage!, now))
@@ -454,7 +454,7 @@ export class Power {
       hardware?.of === fixtures && hardware.dark === key
         ? hardware.out
         : fixtures.map((fixture, i) =>
-            dark.has(i) ? ({ ...fixture, out: true } as StreetFixture) : fixture,
+            dark.has(i) ? ({ ...fixture, out: true, rising: undefined } as StreetFixture) : fixture,
           );
     this.hardware = { of: fixtures, version, dark: key, out };
     return out;

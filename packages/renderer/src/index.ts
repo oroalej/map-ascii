@@ -4186,9 +4186,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     );
   /** What the screens show now: they are of our own day, and no story is told with them. */
   const stepScreens = (time: number) => {
-    const scene = { time: reducedMotion ? 0 : time, minutes: cityMinutes, still: reducedMotion, unpowered: isDark }; // prettier-ignore
-    const cues = screens?.step(stormsHere() ? scene : undefined);
-    if (lifeActive()) for (const cue of cues ?? []) emit('cue', cue);
+    if (!screens) return;
+    // As far around the view as their light reaches.
+    const [[west, south, east, north], by] = [viewBounds(), 1e-3];
+    const view = [west - by, south - by, east + by, north + by] as const;
+    const scene = { time: reducedMotion ? 0 : time, minutes: cityMinutes, still: reducedMotion, unpowered: isDark, view }; // prettier-ignore
+    const cues = screens.step(stormsHere() ? scene : undefined);
+    if (lifeActive()) for (const cue of cues) emit('cue', cue);
   };
   /** How far beside a screen a click still counts, m: a character or so, and more under a finger. */
   const screenSlack = (pointerType: string) =>
@@ -4198,7 +4202,11 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The visitor clicked a screen: it goes on to its next ad, and whoever is before it looks up. */
   const pressScreen = (point: readonly [number, number], pointerType: string) => {
     if (isFar(camera)) return false;
-    const pressed = screens?.press(groundAt(point), screenSlack(pointerType));
+    const pressed = screens?.press(
+      groundAt(point),
+      screenSlack(pointerType),
+      performance.now() / 1000,
+    );
     if (!pressed) return false;
     drawDirty = true;
     emit('cue', pressed.cue);

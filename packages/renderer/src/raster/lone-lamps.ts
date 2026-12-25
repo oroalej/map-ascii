@@ -1,17 +1,20 @@
 /**
  * Lone lamps: a dim bulb here and there where no streetlights stand (SPEC.md §4 "Life layer"): along
  * the lanes of the neighborhoods, on farm tracks, and on the wall of a house in the fields. Which
- * ones there are comes from a street's or a house's id alone, so a lamp stays where it is whichever
- * tile or zoom it is placed from. The rest of a streetlight's life is theirs too: dusk, switches,
+ * ones there are, and which of two that are too close, comes from a street's or a house's id alone,
+ * so a lamp stays where it is whichever zoom or tile it is placed from. Only just beyond a tile's
+ * edge its lamps don't know of each other. The rest of a streetlight's life is theirs too: dusk, switches,
  * brownouts, moths.
  */
 import { DEFAULT_ROAD_WIDTH_M } from '@atlas/shared';
-import { LampState, placeSeed } from '../life/lights';
+import { LampState } from '../life/lights';
 import { sample } from '../life/random';
 import { insidePolygon, type TilePoint } from './tile-space';
 
 export const LONE = {
-  /** Places for one along a lane, so many m apart, and the share of them that has one. */
+  /** From this tile zoom on: before that none is seen. */
+  zoom: 15,
+  /** Places for one along a lane, so many m apart at the equator, and the share of them that has one. */
   apart: 48,
   lane: 0.5,
   track: 0.16,
@@ -26,7 +29,15 @@ export const LONE = {
   wall: 0.9,
 } as const;
 
-const DRAWS = { there: 1301, side: 1302, tint: 1303, wall: 1304, phase: 1305 } as const;
+const DRAWS = {
+  there: 1301,
+  side: 1302,
+  tint: 1303,
+  wall: 1304,
+  phase: 1305,
+  look: 1306,
+  first: 1307,
+} as const;
 
 /** A lane without streetlights, or a farm track. */
 export type Lane = { points: readonly TilePoint[]; width: number; id: number; track?: boolean };
@@ -49,29 +60,50 @@ const near = (p: TilePoint, line: readonly TilePoint[], reach: number) =>
     return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y) < reach;
   });
 
-/** `LAMP_STRIDE` numbers a lamp, as `placeTileLamps` has them. */
+/**
+ * `LAMP_STRIDE` numbers a lamp, as `placeTileLamps` has them. A tile's unit is `unitMeters` there, and
+ * `across` m at the equator: the lattice of the world goes by that, for every row of tiles has its own
+ * `unitMeters`.
+ */
 export function placeLoneLamps(
   { lanes, cottages, fields, lit }: LoneLampInput,
   unitMeters: number,
+  across: number,
   extent: number,
   origin: TilePoint = { x: 0, y: 0 },
 ): number[] {
-  const out: number[] = [];
-  const kept: TilePoint[] = [];
   const m = 1 / unitMeters;
-  /** One at `p`, that shines at `way` from there; `foot` is what it stands clear of. */
-  const add = (p: TilePoint, way: TilePoint, foot: TilePoint, arm: number, draw: number) => {
-    if (p.x < 0 || p.y < 0 || p.x >= extent || p.y >= extent) return;
-    if (kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < LONE.own * m)) return;
-    if (lit.some((line) => near(p, line, LONE.lit * m))) return;
-    kept.push(p);
+  const boxes = lit.map((line) => {
+    const [xs, ys] = [line.map(({ x }) => x), line.map(({ y }) => y)];
+    const reach = LONE.lit * m;
+    return {
+      ...{ line, west: Math.min(...xs) - reach, east: Math.max(...xs) + reach },
+      ...{ north: Math.min(...ys) - reach, south: Math.max(...ys) + reach },
+    };
+  });
+  const free = (p: TilePoint) =>
+    !boxes.some(
+      ({ line, west, east, north, south }) =>
+        p.x > west && p.x < east && p.y > north && p.y < south && near(p, line, LONE.lit * m),
+    );
+  const found: { p: TilePoint; first: number; lamp: readonly number[] }[] = [];
+  /** The `n`th of `id`, at `p`, that shines at `way` from there; `foot` is what it stands clear of. */
+  const add = (
+    id: number,
+    n: number,
+    p: TilePoint,
+    way: TilePoint,
+    foot: TilePoint,
+    arm: number,
+  ) => {
+    const [draw, look, first] = [DRAWS.tint, DRAWS.look, DRAWS.first].map((of) => sample(id, n, of)) as [number, number, number]; // prettier-ignore
     // Warm ones and pale ones: the bits above the lowest three are its tint (life/lights.ts).
     const tint = draw < 0.45 ? 0 : draw < 0.85 ? 2 : 1;
-    const seed = placeSeed((origin.x + p.x) * unitMeters, (origin.y + p.y) * unitMeters);
-    out.push(p.x, p.y, LampState.working, ((seed >>> 8) & 7) | (tint << 3));
-    out.push(p.x + way.x * arm * m, p.y + way.y * arm * m, foot.x, foot.y);
+    const seed = Math.floor(look * 8) | (tint << 3);
+    const lamp = [p.x, p.y, LampState.working, seed, p.x + way.x * arm * m, p.y + way.y * arm * m, foot.x, foot.y]; // prettier-ignore
+    found.push({ p, first, lamp });
   };
-  const step = LONE.apart * m;
+  const step = LONE.apart / across;
   for (const { points, width, id, track } of lanes) {
     const off = ((width || DEFAULT_ROAD_WIDTH_M) / 2 + 0.4) * m;
     // Lanes side by side have theirs at places of their own.
@@ -82,8 +114,8 @@ export function placeLoneLamps(
       if (!long) continue;
       const [hx, hy] = [(b.x - a.x) / long, (b.y - a.y) / long];
       // Where it crosses a lattice of the world, along its main axis, as streetlights are placed.
-      const across = Math.abs(hx) >= Math.abs(hy);
-      const [from, rate] = across ? [origin.x + a.x, hx] : [origin.y + a.y, hy];
+      const level = Math.abs(hx) >= Math.abs(hy);
+      const [from, rate] = level ? [origin.x + a.x, hx] : [origin.y + a.y, hy];
       const to = from + rate * long;
       for (
         let n = Math.ceil(Math.min(from, to) / step - phase);
@@ -94,17 +126,16 @@ export function placeLoneLamps(
         if (t < 0 || t >= long) continue;
         if (sample(id, n, DRAWS.there) >= (track ? LONE.track : LONE.lane)) continue;
         // The same side whichever way the line runs.
-        const side = (sample(id, n, DRAWS.side) < 0.5 ? 1 : -1) * ((across ? hx : hy) < 0 ? -1 : 1);
+        const side = (sample(id, n, DRAWS.side) < 0.5 ? 1 : -1) * ((level ? hx : hy) < 0 ? -1 : 1);
         const [nx, ny] = [-hy * side, hx * side];
         const foot = { x: a.x + hx * t, y: a.y + hy * t };
         const p = { x: foot.x + nx * off, y: foot.y + ny * off };
-        add(p, { x: -nx, y: -ny }, foot, LONE.arm, sample(id, n, DRAWS.tint));
+        add(id, n, p, { x: -nx, y: -ny }, foot, LONE.arm);
       }
     }
   }
-  if (!fields.length) return out;
   const reach = LONE.field * m;
-  for (const { ring, id } of cottages) {
+  for (const { ring, id } of fields.length ? cottages : []) {
     if (sample(id, 0, DRAWS.there) >= LONE.house || ring.length < 4) continue;
     const middle = ring
       .slice(1)
@@ -126,7 +157,15 @@ export function placeLoneLamps(
     if (insidePolygon([ring], { x: at.x + way.x * 0.5 * m, y: at.y + way.y * 0.5 * m }))
       way = { x: -way.x, y: -way.y };
     const foot = { x: at.x + way.x * 3 * m, y: at.y + way.y * 3 * m };
-    add(at, way, foot, LONE.wall, sample(id, 0, DRAWS.tint));
+    add(id, 0, at, way, foot, LONE.wall);
+  }
+  const kept: TilePoint[] = [];
+  const out: number[] = [];
+  for (const { p, lamp } of found.sort((a, b) => a.first - b.first)) {
+    if (kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < LONE.own * m) || !free(p)) continue;
+    kept.push(p);
+    // One beyond the edge is the next tile's, but keeps others off all the same.
+    if (p.x >= 0 && p.y >= 0 && p.x < extent && p.y < extent) out.push(...lamp);
   }
   return out;
 }

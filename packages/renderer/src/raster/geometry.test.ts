@@ -2114,6 +2114,13 @@ describe('buildTileGeometry life', () => {
     expect(Math.min(major!.all, mid!.all)).toBeGreaterThan(2 * minor!.all);
     expect(minor!.lone).toBe(minor!.all);
     expect(minor!.lone).toBeGreaterThan(0);
+    // Not in another year, whose streets are today's as stand-ins, nor where none would be seen.
+    const minorRoad = { roads: layer([road('road_minor', 'r', 500)]) };
+    const none = [true, false, false, false, false, false, 0, false, undefined, false] as const;
+    const past = buildTileGeometry(minorRoad, createIdRegistry(), tile, 16, ...none);
+    expect(past.life.lamps).toHaveLength(0);
+    const far = { z: 14, x: tile.x >> (tile.z - 14), y: tile.y >> (tile.z - 14) };
+    expect(buildTileGeometry(minorRoad, createIdRegistry(), far).life.lamps).toHaveLength(0);
   });
 
   it('tells each streetlight its street: by its name, or as a way of its own', () => {
