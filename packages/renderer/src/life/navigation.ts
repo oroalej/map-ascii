@@ -1,3 +1,4 @@
+import { dist } from '../math';
 import { usableLines } from './config';
 import type { LifeGeometry, LifeLine } from './geometry';
 import { boundsOf, pointInside, PolygonIndex, type Body } from './occupancy';
@@ -7,7 +8,6 @@ import { complete } from './cooperate';
 export type WalkPoint = { x: number; y: number };
 type Edge = { a: number; b: number; length: number };
 type Obstacle = { points: WalkPoint[]; closed: boolean; bounds: number[] };
-const distance = (a: WalkPoint, b: WalkPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 const cross = (a: WalkPoint, b: WalkPoint, c: WalkPoint) =>
   (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 
@@ -81,13 +81,13 @@ export class WalkingGraph {
     };
     const connected = new Set<string>();
     const edge = (a: WalkPoint, b: WalkPoint) => {
-      if (this.points.length >= 4096 || distance(a, b) < 0.01 || !this.clear(a, b)) return;
+      if (this.points.length >= 4096 || dist(a, b) < 0.01 || !this.clear(a, b)) return;
       const ai = node(a);
       const bi = node(b);
       const pair = `${Math.min(ai, bi)},${Math.max(ai, bi)}`;
       if (ai === bi || connected.has(pair)) return;
       connected.add(pair);
-      const length = distance(a, b);
+      const length = dist(a, b);
       const index = this.edges.length;
       this.edges.push({ a: ai, b: bi, length });
       this.adjacent[ai]!.push({ to: bi, length });
@@ -132,7 +132,7 @@ export class WalkingGraph {
         const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy);
         if (t <= 0 || t >= 1) continue;
         const q = { x: a.x + dx * t, y: a.y + dy * t };
-        if (distance(p, q) > reach || !this.clear(p, q)) continue;
+        if (dist(p, q) > reach || !this.clear(p, q)) continue;
         edge(p, q);
         edge(a, q);
         edge(q, b);
@@ -149,7 +149,7 @@ export class WalkingGraph {
         for (let y = by - 1; y <= by + 1; y++) {
           for (const j of bins.get(`${x},${y}`) ?? []) {
             const q = this.points[j]!;
-            const length = distance(p, q);
+            const length = dist(p, q);
             if (length <= 3 * perMeter && this.clear(p, q)) {
               this.adjacent[i]!.push({ to: j, length });
               this.adjacent[j]!.push({ to: i, length });
@@ -241,7 +241,7 @@ export class WalkingGraph {
       for (let j = 0; j < obstacle.points.length; j++) {
         const a = obstacle.points[j]!;
         const b = obstacle.points[(j + 1) % obstacle.points.length]!;
-        const length = distance(a, b);
+        const length = dist(a, b);
         if (length < 0.001) continue;
         const t = Math.max(
           0,
@@ -254,7 +254,7 @@ export class WalkingGraph {
             x: x - ((b.y - a.y) / length) * this.perMeter * sign,
             y: y + ((b.x - a.x) / length) * this.perMeter * sign,
           };
-          const d = distance(p, candidate);
+          const d = dist(p, candidate);
           if (d < best && this.clear(candidate, candidate) && this.attach(candidate)) {
             best = d;
             found = candidate;
@@ -286,7 +286,7 @@ export class WalkingGraph {
         Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / edge.length ** 2),
       );
       const point = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-      const d = distance(p, point);
+      const d = dist(p, point);
       if (
         d <= best &&
         this.clear(p, point) &&
@@ -312,7 +312,7 @@ export class WalkingGraph {
     // Short clear connections let a walker reach a neighboring curb without walking to
     // the ends of two long parallel edges. This uses the graph's same 3 m join limit.
     if (
-      distance(start.point, end.point) <= 3 * this.perMeter &&
+      dist(start.point, end.point) <= 3 * this.perMeter &&
       this.clear(start.point, end.point) &&
       (!permits || permits(start.point, end.point))
     )
@@ -333,7 +333,7 @@ export class WalkingGraph {
     for (const first of [start.edge.a, start.edge.b])
       if (!permits || permits(start.point, this.points[first]!)) {
         open.add(first);
-        costs[first] = distance(start.point, this.points[first]!);
+        costs[first] = dist(start.point, this.points[first]!);
       }
     let found = -1;
     // Local trips only; bounded searches cannot stall a frame on a sprawling graph.
@@ -341,7 +341,7 @@ export class WalkingGraph {
       let current = -1;
       let best = Infinity;
       for (const i of open) {
-        const score = costs[i]! + distance(this.points[i]!, end.point);
+        const score = costs[i]! + dist(this.points[i]!, end.point);
         if (score < best) {
           best = score;
           current = i;

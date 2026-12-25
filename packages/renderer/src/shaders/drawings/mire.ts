@@ -5,8 +5,7 @@
  * it. It dries pale, and goes a character at a time.
  */
 import { MIRE } from '../../life/mire';
-
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+import { float } from '../float';
 
 /** What the wheels keep clean, m from the kerb of a street. */
 const RUTS = {

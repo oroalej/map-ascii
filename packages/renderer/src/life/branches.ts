@@ -4,6 +4,7 @@
  * drag it to the roadside, where it withers. Without a storm nothing here runs, and nobody's
  * day is any different. Places are in meters of the tile, unless they say otherwise.
  */
+import { between, dist } from '../math';
 import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import { ROAD_TREE_STRIDE } from '../raster/road-trees';
 import {
@@ -129,10 +130,6 @@ type Branch = Lying & {
   /** How long they have been holding it, s. */
   held: number;
 };
-
-const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-const between = ([from, to]: readonly [number, number], share: number) =>
-  from + (to - from) * share;
 
 const smooth = (share: number) => (share < 1 ? share * share * (3 - 2 * share) : 1);
 
