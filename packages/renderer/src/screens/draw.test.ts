@@ -2,7 +2,9 @@ import { expect, it } from 'vitest';
 import type { DrawingFrame } from '../drawings/frame';
 import { LONE_LAMP } from '../life/config';
 import { LAMP_TINTS, LampState } from '../life/lights';
-import { LIGHT, packLights, STRIDE } from './draw';
+import { uniformVectors } from '../shaders/uniforms.test-utils';
+import { LIGHT, packLights, signsShow, STRIDE } from './draw';
+import { signFragment } from './signs';
 
 /** A degree is a m here, and eight px. */
 const frame = (over: object = {}) =>
@@ -72,4 +74,19 @@ it('keeps to the nearest where there are too many', () => {
   const fixtures = Array.from({ length: 100 }, (_, i) => lamp({}, i / 2 - 20));
   expect(count({ fixtures })).toBe(LIGHT.most);
   for (let i = 0; i < LIGHT.most; i++) expect(Math.abs(out[i * STRIDE]! - 400)).toBeLessThan(100);
+});
+
+it('has the light of shop signs only by night, close up, on a map that leans', () => {
+  const walls = (count: number) => ({ tiles: [{ mesh: { walls: { count, shops: count > 1 } } }] });
+  const shows = (over: object = {}) =>
+    signsShow(frame({ shown: {}, metersPerPx: 0.05, layers: walls(3), ...over }));
+  expect(shows()).toBe(1);
+  expect(shows({ shown: undefined })).toBe(0);
+  expect(shows({ weather: { rain: 0, lampDay: 1 } })).toBe(0);
+  expect(shows({ metersPerPx: 0.2 })).toBe(0);
+  expect(shows({ focused: true })).toBe(0);
+  expect(shows({ beams: false })).toBe(0);
+  expect(shows({ past: true })).toBe(0);
+  expect(shows({ layers: walls(1) })).toBe(0);
+  expect(uniformVectors(signFragment())).toBeLessThanOrEqual(224);
 });

@@ -342,6 +342,16 @@ describe('speech visibility', () => {
       expect(f.readback.request).not.toHaveBeenCalled();
     }
   });
+  it('hides nobody who floats lower than the streets behind what leans over their flat place', () => {
+    const f = fixture();
+    const flat = vi.fn();
+    f.frame.afloat = (_agent, [x, y]) => (flat(x, y), [x - 20, y - 10]);
+    const hidden = vi.fn(() => false);
+    f.frame.hidden = hidden;
+    f.controller.update(f.frame, 0);
+    const [x, y] = flat.mock.calls[0] as [number, number];
+    expect(hidden).toHaveBeenCalledWith([x - 20, y - 10]);
+  });
   it('lets those speak under a name who go over it, as they are part of what happens there', () => {
     const f = fixture();
     f.frame.labelsCover = () => true;

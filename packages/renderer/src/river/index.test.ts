@@ -3,7 +3,11 @@ import type { VisibleAgent } from '../life/simulate';
 import { riverOn } from '../wildlife/fishing-testing';
 import { placeAt } from '../wildlife/frog-testing';
 import type { WildCue, WildScene } from '../wildlife/scene';
+import type { DrawingFrame } from '../drawings/frame';
+import type { CellTargets, GL } from '../gpu';
+import type { Programs } from '../gpu-context';
 import { River } from '.';
+import { LEVEL } from './level';
 
 /** A river 40 m wide that flows to the east, and all that is within so many m of its middle. */
 const settled = (reach = 60) => {
@@ -81,4 +85,30 @@ it('is heard behind the posts of a bridge, the louder the faster it runs, and no
   expect(heard(1)[0]!.force).toBeGreaterThan(2 * calm[0]!.force!);
   vi.spyOn(river['currents'], 'speed').mockReturnValue(0);
   expect(heard(0)).toEqual([]);
+});
+
+it('lies under the streets by the month, and gets level with them step by step', () => {
+  const { river } = settled();
+  const flow = (clock: number, flush = false, still = false) => {
+    river.flow({ clock, flush } as Parameters<River['flow']>[0], still);
+    return river.lies;
+  };
+  const low = flow(0);
+  expect(low).toBe(LEVEL.banks);
+  const sinks = [1, 2, 3].map((clock) => flow(clock, true));
+  expect(sinks).toEqual([...sinks].sort((a, b) => b - a));
+  expect(sinks[0]).toBeLessThan(low);
+  expect(sinks[2]).toBeGreaterThan(0);
+  expect(flow(3, true, true)).toBe(0);
+});
+
+it('knows who is on the river where it lies low, also where the water itself has no detail', () => {
+  const { river } = settled();
+  const plain = { weather: { waterFeatures: false }, fixtures: [], agents: [], view: {}, time: 0 };
+  const draw = (more: object) => river.draw({} as GL, {} as Programs, {} as CellTargets, { ...plain, ...more } as unknown as DrawingFrame); // prettier-ignore
+  draw({});
+  expect(river.holds(placeAt(0, 0))).toBe(false);
+  draw({ sunk: 4.5 });
+  expect(river.holds(placeAt(0, 0))).toBe(true);
+  expect(river.holds(placeAt(0, 40))).toBe(false);
 });

@@ -133,6 +133,7 @@ const drawnNow = (
             ]
           : answers.touching,
       billboards: atlas.billboards.all?.draw,
+      boards: atlas.billboards.all?.standing,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
@@ -162,6 +163,7 @@ const drawnNow = (
       fieldFires: wild.fields?.fires,
       screens: atlas.screens.all?.lit,
       unpowered: atlas.mains.isDark,
+      slapping: atlas.tilt ? storm.sights?.slapping : undefined,
       theme: picture.themeRes,
       lighting,
       weather,
