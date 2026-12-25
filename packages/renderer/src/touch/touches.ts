@@ -54,6 +54,8 @@ export type Touch = {
   crown?: { at: readonly [number, number]; radius: number; high: number; palm?: boolean };
   /** What it counts as high, on a building or a tree (`raisedOf`): it is seen where that leans to (tilt.ts). */
   high?: number;
+  /** Over everything, but for a river: on a map that leans it is as low as that is, as all in `water` is. */
+  floats?: true;
   /** A new one takes the place of the one with the same key. */
   key?: string;
   /**

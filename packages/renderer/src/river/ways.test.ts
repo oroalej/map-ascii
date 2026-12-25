@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import type { LifeTile } from '../life/simulate';
 import { EXTENT } from '../raster/tile-space';
 import { riverOn } from '../wildlife/fishing-testing';
-import { metersTo } from '../wildlife/frog-testing';
+import { metersTo, placeAt } from '../wildlife/frog-testing';
 import { Shore } from '../wildlife/shore';
 import { POSTS, Ways, WAYS } from './ways';
 
@@ -37,6 +37,12 @@ for (const degrees of [0, 65, 200])
 
 it('has no streaks on a brook', () => {
   expect(waysOn({ wide: 4 }).ways.ways).toEqual([]);
+});
+
+it('holds what is on the river, up to its banks', () => {
+  const { ways } = waysOn({ wide: 44 });
+  expect([0, 21, -21, 30, -30].map((south) => ways.holds(placeAt(3, south)))).toEqual([true, true, true, false, false]); // prettier-ignore
+  expect(waysOn({ wide: 4 }).ways.holds(placeAt(0, 0))).toBe(false);
 });
 
 it('stands posts under a bridge, evenly and clear of the banks', () => {

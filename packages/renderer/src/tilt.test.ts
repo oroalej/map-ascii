@@ -6,6 +6,7 @@ import type { View } from './grid';
 import type { Readback } from './readback';
 import { HIGH, Shown, SHOWN } from './shaders/tilt';
 import { growthAt, liftOf, raisedOf, seenAt, TILT, tiltOf, type Tilt } from './tilt';
+import { downTo, Low } from './shaders/drawings/low';
 import { TiltRead } from './tilt-read';
 
 const texture = vi.hoisted(() => ({ framebuffer: {}, there: true }));
@@ -105,6 +106,30 @@ describe('what is seen where buildings lean', () => {
   };
   /** The middle of a character, CSS px. */
   const px = (col: number, row: number) => [(col * 10 + 1) / 2, (row * 20 + 4) / 2] as const;
+
+  it('gives the place on a river under the streets, and on its banks, that is seen there', () => {
+    const { seen, read, answer } = reader();
+    const texels = picture();
+    texels[(2 * 8 + 6) * 4 + 3] = Low.water << 2;
+    texels[(2 * 8 + 7) * 4 + 3] = Low.bank << 2;
+    seen.drew({} as Programs, grid(), near, tilt, 1, 14);
+    read(0);
+    answer(texels);
+    const at = px(6, 2);
+    const water = seen.at(at)!;
+    expect(water).toMatchObject({ built: false, leaves: false, thing: false, high: -14 });
+    // The lens goes by canvas px: its middle is 20 CSS px from the corner.
+    expect(water.foot[0] - at[0]).toBeCloseTo((at[0] - 20) * 0.14);
+    expect(seen.at(px(7, 2))!.high).toBeGreaterThan(-2);
+    // Whoever is pointed at is there on the water, and nobody on the bank's face or off the river.
+    const places = [at, px(7, 2), px(2, 2), px(5, 1)].map((point) => seen.river!(point));
+    expect(places).toEqual([water.foot, null, undefined, undefined]);
+    // A river that rises is another picture.
+    const asked = vi.fn();
+    seen.drew({} as Programs, grid(), near, tilt, 1, 13);
+    seen.read({} as GL, {} as Programs, { request: asked }, 1000);
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
 
   it('gives the place a roof or a wall stands on, and the point itself on the ground', () => {
     const { seen, asked, read, answer } = reader();
@@ -238,4 +263,18 @@ describe('what is seen where buildings lean', () => {
     read(500);
     expect(asked).toHaveLength(0);
   });
+});
+
+it('tells how far down a river’s bank, bridge or post is seen, in order, and all the way on its water', () => {
+  expect([downTo(Low.ground), downTo(Low.water), downTo(Low.dark)]).toEqual([0, 1, 1]);
+  for (const [from, to] of [
+    [Low.side, Low.post],
+    [Low.post, Low.bank],
+    [Low.bank, SHOWN.turns],
+  ] as const) {
+    const steps = Array.from({ length: to - from }, (_, i) => downTo(from + i));
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(steps[0]).toBeGreaterThan(0);
+    expect(steps.at(-1)).toBeLessThan(1);
+  }
 });

@@ -232,7 +232,15 @@ function aboard({ up, left, way }: Boat, i: number, { jam }: Crew, place: PlaceA
 function heap({ up, left }: Boat, i: number, { heap: high, jam }: Crew, place: PlaceAt): LiveTouch {
   const seed = drawSeedOf(jam.bridge.seed, 8 + i);
   return {
-    ...{ id: seed, at: place(up, left), seconds: Infinity, age: 0, layer: 'over', glides: true },
+    ...{
+      id: seed,
+      at: place(up, left),
+      seconds: Infinity,
+      age: 0,
+      layer: 'over',
+      floats: true,
+      glides: true,
+    },
     draw: (pen: Pen) => {
       const across = Math.max(1, Math.round((0.5 + 1.1 * high) / pen.wide));
       const down = Math.max(1, Math.round((0.4 + 0.6 * high) / pen.tall));
@@ -252,7 +260,7 @@ function armful({ up, left, way }: Boat, i: number, { jam }: Crew, place: PlaceA
   const far = between([LONG / 2 + 1, 0.8], share);
   const at = place(up + Math.cos(way) * far, left + Math.sin(way) * far);
   return {
-    ...{ id: drawSeedOf(jam.bridge.seed, 12 + i), at, seconds: Infinity, age: 0, layer: 'over', glides: true },
+    ...{ id: drawSeedOf(jam.bridge.seed, 12 + i), at, seconds: Infinity, age: 0, layer: 'over', floats: true, glides: true },
     draw: ({ mark, wide }: Pen) => {
       if (turn < 0.2) return;
       mark('&', 0, 0, GREENS[1]);

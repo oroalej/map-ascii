@@ -1,10 +1,12 @@
 import { EMOJI_ZOOM, SIGN_ZOOM, SPEECH_ZOOM } from '@atlas/shared';
 import { asciiBox } from '../ascii';
 import { cellAt } from '../grid';
+import type { CueFrame } from '../life/cue';
 import { CueReadback } from '../life/cue-readback';
 import type { EmojiCue } from '../life/emoji';
 import { EmojiController, type EmojiInView, moodOf } from '../life/emoji-view';
 import { FIGURE_HEIGHT_M } from '../life/people';
+import { isAfloat } from '../life/pointed';
 import { SpeechController, type SpeechInView } from '../life/speech';
 import { labelCovers, lifeRaster } from '../passes';
 import { raisedOf, seenAt } from '../tilt';
@@ -12,6 +14,7 @@ import { cellDev } from './picture';
 import { type AtlasState, lifeActive } from './state';
 import { inPast } from './timeline';
 import { cssSize, onScreen, tiltSeen } from './view';
+import { riverUnder } from './wild';
 
 /** Bubbles rest while the camera moves, and this long after. */
 const CUES_REST_MS = 150;
@@ -88,6 +91,16 @@ const tellMoods = (atlas: AtlasState) =>
     ...atlas.bubbles.festiveMoods,
   ]);
 
+/** Where whoever floats on a river under the streets is seen, for their bubbles; none while none is. */
+const afloatSeen = (atlas: AtlasState): CueFrame['afloat'] => {
+  const low = atlas.modules.tiltRead?.low;
+  const river = low ? riverUnder(atlas) : undefined;
+  if (!low || !river) return undefined;
+  const tilt = tiltSeen(atlas);
+  return (agent, point) =>
+    isAfloat(agent) && river.onRiver([agent.lng, agent.lat]) ? seenAt(tilt, point, -low) : point;
+};
+
 export const reportCues = (atlas: AtlasState, kind: 'speech' | 'emoji', now: number) => {
   const { bubbles, picture, cells, people } = atlas;
   const controller = kind === 'speech' ? bubbles.speech : bubbles.emoji;
@@ -137,6 +150,7 @@ export const reportCues = (atlas: AtlasState, kind: 'speech' | 'emoji', now: num
       carried: atlas.holds.carried?.id,
       size: cssSize(atlas),
       hidden: atlas.modules.tiltRead?.hidden,
+      afloat: afloatSeen(atlas),
       labelsCover: (point) =>
         labelCovers(
           picture.targets!,

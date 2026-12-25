@@ -1,13 +1,14 @@
 /**
  * What each character of the map shows once buildings lean away from its middle (drawings/tilt.ts):
  * the ground, a roof, or a wall between the two, and by how many characters what is seen there is out
- * of its place. A line of sight goes down from over the tallest roofs, by the cells' own record of
+ * of its place; and of the ground, what of a river under the streets (low.ts). A line of sight goes down from over the tallest roofs, by the cells' own record of
  * what stands where, until it meets something.
  */
 import { classId } from '../../classes';
 import { raisedOf, TILT } from '../../tilt';
 import { drawingGlsl } from '../drawings';
 import { beamsGlsl, HIGH, openGlsl, SHOWN, Shown, tiltGlsl } from '../tilt';
+import { lowGlsl, seenDownGlsl } from './low';
 import { builtGlsl } from './roofs';
 
 /** Of a tree's height, how high the middle of its crown is. */
@@ -23,6 +24,8 @@ ${tiltGlsl}${openGlsl}
 uniform vec2 u_meterOrigin;
 uniform vec2 u_meterStep;
 ${beamsGlsl}
+${lowGlsl}
+${seenDownGlsl}
 uniform sampler2D u_crowns;    // the sub-cells with the trees' crowns
 uniform sampler2D u_crownAttr;
 // How high the middle of the crown there counts as, or 0.
@@ -77,7 +80,8 @@ void main() {
     seen = leaves;
     by = riseAt(mid, leaves);
   }
-  int code = what | int(turn * ${SHOWN.turns}.0 + 0.5) % ${SHOWN.turns} << 2 | (leaves > 0.0 ? ${SHOWN.leaves} : 0);
+  int way = what == ${Shown.ground} ? seenDown(mid) : int(turn * ${SHOWN.turns}.0 + 0.5) % ${SHOWN.turns};
+  int code = what | way << 2 | (leaves > 0.0 ? ${SHOWN.leaves} : 0);
   o_pick = vec4(vec2(by + 128), floor(seen * ${HIGH}.0 + 0.5), code) / 255.0;
 }
 `;

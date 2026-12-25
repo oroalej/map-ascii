@@ -150,7 +150,7 @@ export function round(boat: Boat, clock: number, wide: number, tall: number): Li
   const { seed } = spot;
   const at = (place: Place, id: number, draw: LiveTouch['draw'], over = false): LiveTouch => ({
     ...{ id, at: from(place), seconds: Infinity, age, glides: true, draw },
-    ...(over ? { layer: 'over' } : { layer: 'water', under: true }),
+    ...(over ? { layer: 'over', floats: true } : { layer: 'water', under: true }),
   });
   /**
    * Where a net so wide is drawn. From afar it is larger than it is, and would lie on whoever throws
@@ -232,7 +232,8 @@ export function light(boat: Boat, clock: number, wide: number, shines: number): 
     draw: (pen) => drawGlow(pen, clock, glow),
   });
   all.push({
-    ...{ ...at(lamp), id: 303, layer: 'over', glides: true, draw: (pen) => drawLamp(pen, glow) },
+    ...{ ...at(lamp), id: 303, layer: 'over', floats: true, glides: true },
+    draw: (pen) => drawLamp(pen, glow),
   });
   return all;
 }

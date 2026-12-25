@@ -14,6 +14,7 @@ import { drawDrifts } from './drawings/drifts';
 import { drawFirelight } from './drawings/firelight';
 import { drawFog } from './drawings/fog';
 import { drawLots } from './drawings/lots';
+import { drawLow, lowUniforms, sink, sunkShown } from './drawings/low';
 import { drawMud } from './drawings/mud';
 import { Marked, type Drawing, type DrawingFrame } from './drawings/frame';
 import { linkGlide } from './drawings/glide';
@@ -75,6 +76,7 @@ export { beamUniforms, tellGlare } from './drawings/headlights';
 export { tellSplashes } from './drawings/spray';
 export { treesReady } from './drawings/trees';
 export { TiltRead } from './tilt-read';
+export { lowOf } from './drawings/low';
 
 /** What is drawn after the roofs and yet lies on the ground, or falls there: not on one that leans. */
 const grounded =
@@ -91,6 +93,7 @@ const grounded =
 /** In the order they lie over each other. */
 const GROUND: readonly Drawing[] = [
   drawStreets,
+  drawLow,
   drawLots,
   (gl, programs, targets, frame) => frame.runoff?.near(gl, programs, targets, frame),
   drawBeds,
@@ -120,12 +123,15 @@ const tilted = (...[gl, programs, targets, frame]: Parameters<Drawing>): Drawing
     [linkTilt, linkLeans, linkTiltedRoofs, linkTiltedWalls, linkFacades, linkUprights].every(
       (link) => link(gl, programs),
     );
-  return ready
-    ? {
-        ...frame,
-        shown: findShown(gl, programs, targets, frame, looksOf(frame.theme.map.tables.colors)),
-      }
-    : frame;
+  // Nor does a river lie under streets that do not lean.
+  const all = {
+    ...frame,
+    sunk: sink(gl, programs, targets, ready ? frame : { ...frame, sunk: 0 }),
+  };
+  if (!ready) return all;
+  const looks = looksOf(frame.theme.map.tables.colors);
+  const low = lowUniforms(programs, targets, all);
+  return { ...all, shown: findShown(gl, programs, targets, all, looks, low) };
 };
 
 /**
@@ -156,6 +162,7 @@ export const drawGround: Drawing = (gl, programs, targets, shown) => {
 export const leaning = (programs: Programs, frame: DrawingFrame): DrawingFrame => ({
   ...frame,
   shown: frame.tilt && shownOf(programs)?.texture,
+  sunk: frame.tilt && sunkShown(programs),
 });
 
 /** The shadows on it, also of whoever moves, who are laid out for them first (drawings/clouds.ts). */
