@@ -5,7 +5,9 @@ import { classId, MAX_CLASSES } from '../classes';
 import { drawingUniforms, type DrawingFrame } from '../drawings/frame';
 import { setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
+import { fogLight } from '../life/fog-light';
 import { mistInk, trailUniforms, type TrailPoint } from '../life/mist';
+import { lerp } from '../math';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { fullscreenVertex } from '../shaders/fullscreen';
@@ -25,6 +27,8 @@ const PLAIN = [9, 14] as const;
 const CLOSE = [6, 1.6] as const;
 /** The first sun has its color until it stands so high, degrees. */
 const GOLDEN = [7, 15] as const;
+/** The fog in the light of a sun that is no longer gold. */
+const DAY_FOG = [1, 0.96, 0.92] as const;
 
 /** Goes with the context, as its programs do: one for the shadow and the fog, told anew as the sun moves. */
 const shades = new WeakMap<Programs, { texture: WebGLTexture; of: MountainShadow; version: number }>(); // prettier-ignore
@@ -45,6 +49,16 @@ function overTexture(gl: GL, programs: Programs, { cols, rows }: Relief, shadow:
   shades.set(programs, { texture, of: shadow, version });
   return texture;
 }
+/** What `overGlsl` asks for but `u_span`. */
+export const overUniforms = (
+  gl: GL,
+  programs: Programs,
+  relief: Relief,
+  shadow: MountainShadow,
+) => ({
+  u_over: overTexture(gl, programs, relief, shadow),
+  u_shade: shadow.strength,
+});
 const fields = new WeakMap<ProgramInfo, { texture: WebGLTexture; of: ValleyField }>();
 function valleyTexture(gl: GL, info: ProgramInfo, field: ValleyField) {
   const known = fields.get(info);
@@ -77,8 +91,7 @@ export function drawShadow(
     {
       ...drawingUniforms(targets, frame),
       ...lies(relief, frame),
-      u_over: overTexture(gl, programs, relief, shadow),
-      u_shade: strength,
+      ...overUniforms(gl, programs, relief, shadow),
       u_warm: warm,
       u_near: ramp(wide, NEAR),
     },
@@ -122,8 +135,9 @@ export function drawValleyFog(
   if (flow.pool * afar <= 0 && (flow.amount <= 0 || !near)) return;
   const info = optionalProgram(gl, programs, 'ascii-valley-fog', fullscreenVertex, valleyFragment);
   if (!info) return;
-  const ink = mistInk(frame.daylight).map((part) => part * (1 + 0.25 * frame.moon * (1 - frame.daylight))); // prettier-ignore
-  const golden = 1 - ramp(shadow.sun, GOLDEN);
+  const { color, lit, sky } = fogLight(frame);
+  const night = 1 + 0.25 * frame.moon * (1 - frame.daylight);
+  const ink = mistInk(frame.daylight).map((part, i) => lerp(part * night, color[i]!, sky));
   gl.useProgram(info.program);
   setChangedUniforms(
     info,
@@ -134,8 +148,7 @@ export function drawValleyFog(
       u_relief: reliefTexture(gl, info, relief),
       u_top: relief.unit * 255,
       u_valleys: valleyTexture(gl, info, field),
-      u_over: overTexture(gl, programs, relief, shadow),
-      u_shade: shadow.strength,
+      ...overUniforms(gl, programs, relief, shadow),
       u_characters: wide,
       u_amount: flow.amount,
       u_front: flow.front,
@@ -146,7 +159,7 @@ export function drawValleyFog(
       u_creep: frame.weather.fogOffset ?? [0, 0],
       u_time: frame.time,
       u_ink: ink,
-      u_sunlit: [1, 0.96 - 0.16 * golden, 0.92 - 0.36 * golden],
+      u_sunlit: DAY_FOG.map((part, i) => lerp(part, color[i]!, lit)),
       u_open: open,
     },
     programs.fullUniforms,
