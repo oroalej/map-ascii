@@ -122,6 +122,8 @@ export type Seen =
   | 'sidewalks'
   | 'verges'
   | 'dirt-roads'
+  | 'bridges'
+  | 'driveways'
   | 'crosswalks'
   | 'stop-lines'
   | 'humps'
@@ -323,6 +325,8 @@ const MARKS: Readonly<Record<number, readonly [Seen, number, typeof awning]>> = 
   [TileMark.pad]: ['verges', Infinity, lies(Ground.walk)],
   [TileMark.awning]: ['shops', FITS.awnings, awning],
   [TileMark.hedge]: ['plants', Infinity, open],
+  [TileMark.bridge]: ['bridges', Infinity, (cls) => !covered(cls)],
+  [TileMark.drive]: ['driveways', FITS.standing, lies(Ground.earth)],
   [TileMark.dirt]: ['dirt-roads', Infinity, lies(Ground.street, Ground.walk)],
 };
 /** How many cells apart a mark is looked for along its line. */
@@ -357,7 +361,7 @@ function findMarks(
       const cells = !streets && (kind === TileMark.furniture || kind === TileMark.arrow);
       if ((meters > most && !cells) || seen.has(name)) continue;
       if (
-        kind === TileMark.verge || kind === TileMark.dirt
+        kind >= TileMark.dirt || kind === TileMark.verge
           ? !streets
           : kind === TileMark.hedge && !hedges
       )
