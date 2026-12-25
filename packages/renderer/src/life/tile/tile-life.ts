@@ -804,6 +804,8 @@ export class TileLife {
    * a street is from a main one. */
   drift = 0;
   toMain?: Map<number, number>;
+  /** Where it draws nobody, as they stand there already (`packedStreets`). */
+  packed?: ReadonlySet<number> | undefined;
   /** Turns that lead to a short line of tricycles, and how strongly it calls (crowds/stands.ts). */
   called?: Map<number, number> | undefined;
   /** Streets that some vehicles don't get out of (dead-ends.ts). */

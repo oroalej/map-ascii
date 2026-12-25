@@ -3,8 +3,9 @@
  * side streets rather take the turns that lead out to a main street and stay on it, in the evening
  * they rather turn off it. There are as many as ever; only where they go is another matter.
  */
+import { FOLLOW } from '../config';
 import { LifeLine } from '../geometry';
-import type { CraftType } from '../vehicles';
+import { type CraftType, VEHICLES } from '../vehicles';
 import type { Mover } from './actors';
 import { lastVertex } from './lines';
 import type { TileLife } from './tile-life';
@@ -20,6 +21,13 @@ export const DRIFT = {
   off: 2.2,
   /** So many times as much of the traffic comes in by the side streets, or by the main ones. */
   comes: 2,
+  /**
+   * Nobody is drawn to a street that is packed: at least two stand in that direction and take up more
+   * than the first share of its lanes. It stays so until they take up less than the second, and is
+   * looked at every so many s.
+   */
+  packed: [0.35, 0.2],
+  looks: 1,
   /** How much rather a tricycle turns to where people wait for one. */
   called: 7,
   /** It rises and falls in steps of so much. */
@@ -27,6 +35,29 @@ export const DRIFT = {
 } as const;
 
 const isMain = (life: TileLife, line: number) => life.geo.kinds[line]! < LifeLine.roadMinor;
+
+/**
+ * The ways out of a junction, as exits, that lead into standing traffic, where nobody is drawn to.
+ * `before`: those of the last look.
+ */
+export function packedStreets(life: TileLife, before?: ReadonlySet<number>): ReadonlySet<number> {
+  const standing = new Map<number, { count: number; metres: number }>();
+  for (const m of life.movers) {
+    if (!m.vehicle || (m.v ?? m.speed) > 0.5 * life.perMeter) continue;
+    const way = m.line * 2 + (m.dir === 1 ? 0 : 1),
+      one = standing.get(way) ?? { count: 0, metres: 0 };
+    one.count++;
+    one.metres += VEHICLES[m.vehicle].length + FOLLOW.minGap;
+    standing.set(way, one);
+  }
+  const packed = new Set<number>();
+  for (const [way, { count, metres }] of standing) {
+    const line = way >> 1,
+      room = (life.lineLength(line) / life.perMeter) * life.directionalLanes(line).count;
+    if (count > 1 && metres > room * DRIFT.packed[before?.has(way) ? 1 : 0]) packed.add(way);
+  }
+  return packed;
+}
 
 /** How far it is from each end of each street to a main one, tile units, as far as its tile knows. */
 function toMain(life: TileLife): Map<number, number> {
@@ -67,6 +98,7 @@ function toMain(life: TileLife): Map<number, number> {
 
 /** How much rather than another a vehicle takes an exit, by the tide. */
 function pull(life: TileLife, m: Mover, vertex: number, code: number, tide: number): number {
+  if (life.packed?.has(code)) return 1;
   const line = code >> 1,
     main = isMain(life, line);
   const far = toMain(life),

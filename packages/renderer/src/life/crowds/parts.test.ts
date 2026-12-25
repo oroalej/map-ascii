@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { dist } from '../../math';
 import { LifeLine } from '../geometry';
 import { crowdTown } from '../testing/crowd-town';
-import { comesBy, drawExit, DRIFT } from '../tile/drift';
+import { comesBy, drawExit, DRIFT, packedStreets } from '../tile/drift';
 import type { Mover } from '../tile/actors';
 import type { TileLife } from '../tile/tile-life';
 import { curveTo } from './cabs';
@@ -78,6 +78,25 @@ describe('where the tide takes the traffic', () => {
     expect(drawn(-1, 'tricycle')).toBeLessThan(quiet);
     // A bus keeps to its route.
     expect(drawn(1, 'bus')).toBe(quiet);
+  });
+  it('draws nobody into a street where they stand already', () => {
+    const stood = life.movers.splice(0);
+    const lines = exits
+      .map((code) => code >> 1)
+      .filter((line) => kinds[line] === LifeLine.roadMajor);
+    const queue = (line: number) =>
+      Array.from({ length: Math.ceil(life.lineLength(line) / life.perMeter / 5) }, () => ({
+        ...{ kind: 'vehicle', vehicle: 'jeepney', line, v: 0, speed: 1 },
+        dir: exits.includes(line * 2) ? 1 : -1,
+      }));
+    life.movers.push(...(lines.flatMap(queue) as Mover[]));
+    life.packed = packedStreets(life);
+    expect(drawn(1, 'tricycle')).toBe(drawn(0, 'tricycle'));
+    // One alone only waits for its turn.
+    life.movers.length = 1;
+    expect(packedStreets(life).size).toBe(0);
+    life.movers.splice(0, 1, ...stood);
+    life.packed = undefined;
   });
   it('comes with more of it from the side streets, and later from the main ones', () => {
     expect(comesBy(LifeLine.roadMinor, 1)).toBe(DRIFT.comes);

@@ -8,7 +8,7 @@ import type { VisibleAgent } from '../visible-agent';
 import type { LngLatBounds } from '../procession';
 import { BODY_KIND, type Body, type Point, type PolygonIndex } from '../occupancy';
 import type { LifeEnv, Mover } from '../tile/actors';
-import { DRIFT } from '../tile/drift';
+import { DRIFT, packedStreets } from '../tile/drift';
 import type { TileLife } from '../tile/tile-life';
 import { VEHICLES } from '../vehicles';
 import type { GroundTerrain, WorldGroundGuard } from '../world/shapes';
@@ -90,6 +90,8 @@ export class Crowds {
   private dry = new WeakMap<Trail, Aside[]>();
   private minutes?: number | undefined;
   private rain = 0;
+  /** Seconds since it was last looked where the traffic stands. */
+  private looked = 0;
   /** What keeps bodies apart in this step. */
   private guard?: WorldGroundGuard | undefined;
   /** What they say, from where bubbles are. */
@@ -144,7 +146,14 @@ export class Crowds {
     const level = now ? tideAt(this.config.tide, now) : 0;
     // In steps, as whatever goes by it is found again each time.
     const drift = Math.round(level / DRIFT.step) * DRIFT.step;
-    for (const life of tiles.values()) life.drift = drift;
+    this.looked += dt;
+    const looks = this.looked >= DRIFT.looks;
+    if (looks) this.looked = 0;
+    for (const life of tiles.values()) {
+      life.drift = drift;
+      if (!drift) life.packed = undefined;
+      else if (looks) life.packed = packedStreets(life, life.packed);
+    }
     if (!near || !viewContext || !now) {
       if (this.net) this.clear();
       return;
