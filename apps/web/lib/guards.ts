@@ -7,6 +7,7 @@ import {
   isEmergencyShape,
   isRelief,
   isRunoffShape,
+  isSilt,
   CAMERA_RANGES,
   PROCESSION_LIMITS,
   processionActorCount,
@@ -33,8 +34,9 @@ import {
 } from '@atlas/shared';
 /** Decoding it costs the page a long task, so that check is the Life worker's. */
 export const isCityEmergency = isEmergencyShape;
-/** The schema of step 09 is this very check. */
+/** The schemas of steps 09 and 11 are these very checks. */
 export const isCityRelief = isRelief;
+export const isCitySilt = isSilt;
 /** The same, for the part of the renderer that draws it. */
 export const isCityRunoff = isRunoffShape;
 

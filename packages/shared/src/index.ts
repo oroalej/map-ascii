@@ -13,6 +13,7 @@ export * from './detail-selection';
 export * from './life-sites';
 export * from './mountain';
 export * from './relief';
+export * from './silt';
 export * from './rhythm';
 export * from './peddlers';
 export * from './works';

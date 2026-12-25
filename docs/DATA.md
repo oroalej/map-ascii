@@ -97,6 +97,9 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - **Streams and mouths** (`lib/runoff-network.ts`, `lib/runoff-mouths.ts`): keep what drains at least 0.3 ha (`LEAST_HA`), from one confluence to the next, cut where the slope changes more than twofold and where the street's width changes. Areas only grow downstream. A stream ends exactly where its `next` begins, or at a mouth, which says where on the bank it pours and which way. Over land that is the steepest way down that is open for 20 m, before one that ends at a house. The network is worked out for the whole detail bbox and then cut to what the map shows, so a few streams run off its edge and have neither.
    - Fail when the file passes 60 KiB gzip: raise `LEAST_HA`.
 
+11. **`11-silt`**
+   - Skip packs without `climate.mountain.rain`. From step 02's waterways and water areas, follow the waterways in the direction that OSM draws them, down from ground at least half as high as `mountain.foot` in `<city>.relief.json`: each river or creek that starts there, and all that it runs into. Centre each line between the mapped banks, with its half width, or 4 m for a river and 2 m for a creek without any. Write validated `<city>.silt.json`: for each stretch the points (steps of 1/100,000°), half widths in decimeters, how far its water has come from the mountain, or how much joins it from which bank, and 200 m of any clear river above a mouth, for the mud to keep off. `packages/shared/src/silt.ts` reads it. It needs `build/` from step 02 and step 09's file. No waterway is added or joined that OSM does not have.
+
 Required CLI tools: `tippecanoe`, `gdal`, and optionally `osmium-tool` and the `pmtiles` CLI. Document the install steps in `packages/data/README.md`. Consider a Dockerfile so the pipeline is reproducible.
 
 ## 3. Class mapping (starter)
@@ -252,8 +255,17 @@ City {                           // cities/<slug>/city.json
       // needs `rivers` below, which has the tiles' banks laid.
       rain?: {
         river: { name: LocalizedText; view: { lat: number; lng: number; zoom: number } }; // where to watch it
+        meets?: { name: LocalizedText; view: { lat: number; lng: number; zoom: number } }; // the clearer river it runs into, and where
         source: string; notes?: string;
       };
+      // Its waterfalls (SPEC.md §4 "Waterfalls"), each beside a drawing of its own rocks and pool.
+      falls?: {
+        name: LocalizedText;
+        lip: LngLat; pool: LngLat; out: LngLat; // where the water leaves the rock, the pool's middle, its outlet
+        half: [number, number]; // half the pool's size, east to west and north to south, m
+        view: { lat: number; lng: number; zoom: number };
+        source: string; notes?: string;
+      }[];
       source: string; notes?: string;
     };
     // Which looks (SPEC.md §4 "Finer surfaces") trees of unknown kind take: weights, any scale, at least
@@ -733,7 +745,7 @@ The content validator loads the optional catalog and fails on malformed or incom
 
 A scene may be said in other words. `also` holds one list per turn, each with up to six other wordings (an empty list for a turn without any), in every language of the catalog. One wording of each turn is taken on its own, so each has to fit every wording of the turns around it.
 
-`mood-words.json`, optional and beside `dialogue.json`, holds the short words that go with a mood: `sources`, and `words`, a list of sets. A set names the `moods` and `subjects` (`person`, `driver`, `dog`, `cat`, `bird`, or by itself and only `cloudy` or `raining`, `cloud`) it is for, optionally only one `figure` (`adult` or `child`) or only the drivers of some `rides`, only somebody with one of some `traits`, only an answer `to` somebody else in one of some moods, or only a driver `bound` for one end of `life.routes`, and 1–40 `lines` of at most 32 characters in English and every language of the city. A mood without words shows as an emoji. A city needs a `dialogue.json` for it.
+`mood-words.json`, optional and beside `dialogue.json`, holds the short words that go with a mood: `sources`, and `words`, a list of sets. A set names the `moods` and `subjects` (`person`, `driver`, `dog`, `cat`, `bird`, or by itself `cloud`, only `cloudy` or `raining`, or `water`, only `trickling`, `splashing` or `roaring` for falls and `muddy` for a river) it is for, optionally only one `figure` (`adult` or `child`) or only the drivers of some `rides`, only somebody with one of some `traits`, only an answer `to` somebody else in one of some moods, or only a driver `bound` for one end of `life.routes`, and 1–40 `lines` of at most 32 characters in English and every language of the city. A mood without words shows as an emoji. A city needs a `dialogue.json` for it.
 
 `life.routes` in `city.json`, optional, says where jeepneys, tricycles and buses go back and forth, so that waiting drivers can call it out: `ends` (`id`, `at` as `[lng, lat]`, `source`) and `lines` (`id`, `modes`, two `ends`, `source`). It steers nobody. The words are the `bound` sets of `mood-words.json`, and validation rejects a `bound` or a `seasons` id the city doesn't have.
 
@@ -744,7 +756,7 @@ Scenes may add a `profile` (scene category), `delivery`, `speakers` (one zero-ba
 Changes to lazy facts, drawings or tours require regeneration and publication, including updated `tiles.lock.json` entries for all three UI sidecars. Run `pnpm data:build -- --city <slug> --offline` (or `--from 04` when preceding intermediates exist), then `pnpm data:publish -- --city <slug>`, and commit the lock. Verify the locked downloads, not unlisted local outputs. Dialogue and city-Life configuration remain inline and still require a web build.
 
 
-`data:publish` includes `<slug>.emergency.json` and `<slug>.relief.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json` too.
+`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json` and `<slug>.silt.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json` too.
 
 Generated files are gitignored (never commit tiles), so builds get them from GitHub releases instead:
 

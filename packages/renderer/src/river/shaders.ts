@@ -10,6 +10,7 @@
  */
 import { MAX_CLASSES, PAINT_MASK } from '../classes';
 import { gustGlsl } from '../life/gusts';
+import { muddyGlsl } from '../life/river-look';
 import { ROOM, roomGlsl } from '../life/rooms';
 import { SKY, skyNoiseGlsl } from '../life/sky';
 import { SUB } from '../glyphs/select';
@@ -220,6 +221,7 @@ export const gleamFragment = letters(/* glsl */ `${drawingGlsl}
 ${cellHashGlsl}
 ${skyNoiseGlsl}
 ${gustGlsl}
+${muddyGlsl}
 uniform sampler2D u_banks;
 uniform sampler2D u_glow;
 uniform sampler2D u_wash;
@@ -263,6 +265,8 @@ void main() {
   int turn = int(floor(u_time * ${float(GLEAM.turns)} + own));
   float aside = (rolled(run, turn) - 0.5) * (1.3 + 5.0 * rough);
   vec3 lit = lightAt(vec2(here) + 0.5 + vec2(aside, 0.0) + lean * vec2(3.2, 1.7));
+  // Mud gives less of it back, and browner.
+  lit *= mix(vec3(1.0), 0.8 * mudInk(vec2(1.0, 0.0)), mudHere().r);
   float strong = max(lit.r, max(lit.g, lit.b));
   if (strong < ${float(GLEAM.from)}) { dark(here, seen); return; }
   // The farther out and the rougher, the more dark water between two glints.

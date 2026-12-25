@@ -58,6 +58,8 @@ export type Surroundings = {
    * on the slopes in view, and how far the river in the city has risen from it.
    */
   mountainRain: { dark: number; rain: number; rise: number };
+  /** How near the view is to a waterfall on it, 0-1, and how much water comes down that (mountain/falls.ts). */
+  falls: { near: number; flow: number };
   /** The last lightning of a storm, whose thunder is on its way or has rolled away. */
   strike?: Strike | undefined;
   /** Where it rains from the visitor's little clouds, and how hard, 0-1 (touch/cloud.ts). */
@@ -163,6 +165,8 @@ export type Interaction = { lng: number; lat: number } &
      * that has made it rain, or it did already.
      */
     | { kind: 'cloud'; again: number; rains: boolean }
+    /** A waterfall on it; `flow`: how much comes down, 0-1. */
+    | { kind: 'falls'; flow: number }
     /** A streetlight went on or off. */
     | { kind: 'lamp'; on: boolean }
     /**

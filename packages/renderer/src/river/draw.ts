@@ -10,6 +10,7 @@ import { litWindows, nobodyOf } from '../drawings/roofs';
 import { placeUniforms } from '../drawings/streets';
 import { showerUniforms } from '../life/cloudburst';
 import type { LngLatBounds } from '../life/procession';
+import { muddyUniforms } from '../life/river-look';
 import { createTexture, setChangedUniforms, type CellTargets, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
@@ -351,6 +352,7 @@ export function drawRiver(
         ...drawing,
         ...windUniforms(frame),
         ...lit,
+        ...muddyUniforms(frame.mud, held.banks.texture),
         u_wash: held.wash.texture,
         u_waves: waves,
         u_ground: frame.groundPicks,

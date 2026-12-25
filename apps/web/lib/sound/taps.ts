@@ -88,6 +88,7 @@ const PLACES: Record<
     | 'land'
     | 'gust'
     | 'cloud'
+    | 'falls'
     | 'signal'
     | 'flashlight'
     | 'crow'
@@ -240,6 +241,18 @@ function atWindow(mood: EmojiMood, temper: number, after: number, who: number): 
 }
 
 /** What answers a click, if anything on the map did: one sound, or several in turn. */
+/** What a waterfall answers, from so much water on. */
+const FALLS: readonly [number, Answer[]][] = [
+  [
+    0.6,
+    [
+      { name: 'pour', rate: 0.75 },
+      { name: 'splash', after: 0.12, rate: 0.7 },
+    ],
+  ],
+  [0.16, [{ name: 'splash' }, { name: 'drip', after: 0.5, gain: 0.6 }]],
+  [0, [0, 0.42, 1.1].map((after, i) => ({ name: 'drip', after, gain: 0.8, rate: 1 + 0.08 * i }))],
+];
 export function answer(
   tap: Interaction,
   local: LocalSounds = {},
@@ -285,6 +298,13 @@ export function answer(
     });
     return [{ name: 'waft', gain }, ...(tap.rains ? drops : [])];
   }
+  // Drops off the rock, a splash, or a whole river that comes down.
+  if (tap.kind === 'falls') return FALLS.find(([from]) => tap.flow >= from)![1];
+  if (tap.kind === 'water' && tap.muddy)
+    return [
+      { name: 'plop', rate: 0.8 },
+      { name: 'squelch', after: 0.18, gain: 0.4, rate: 0.85 },
+    ];
   if (tap.kind === 'bell') {
     const bell: Answer = { name: 'bell', ...ownBell(buildingOf(tap.feature)) };
     return past ? [] : STROKES.map(([after, gain]) => ({ ...bell, after, gain }));

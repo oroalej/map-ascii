@@ -124,7 +124,7 @@ it('keeps to its limits, whatever the level', () => {
 
 it('silts in the rains but never all of it, greens a little when low, and is as it was between', () => {
   const at = (river: number) => {
-    const [r, g, b, far] = riverTone(river);
+    const [r, g, b, far] = riverTone({ river });
     return { r, g, b, far };
   };
   expect(at(0).far).toBeCloseTo(0);
@@ -144,12 +144,8 @@ it('silts in the rains but never all of it, greens a little when low, and is as 
     expect(at(a).far).toBeLessThan(at(b).far);
 });
 
-it('comes down from the mountain nearly all mud, also in a dry month', () => {
-  for (const river of [-1, 0, 1]) {
-    const [red, green, blue, share] = riverTone(river, 1);
-    expect(red).toBeGreaterThan(green);
-    expect(green).toBeGreaterThan(blue);
-    expect(share).toBeCloseTo(0.85);
-    expect(riverTone(river, 0.5)[3]).toBeLessThan(share);
-  }
+it('keeps the color of its month while rain on the mountain has it stand higher', () => {
+  for (const own of [-1, 0, 1])
+    expect(riverTone({ river: 2, own })).toEqual(riverTone({ river: own }));
+  expect(riverTone()[3]).toBe(0);
 });

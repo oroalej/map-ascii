@@ -48,6 +48,8 @@ const sky = (hour: number, over: Partial<SkyNow> = {}): SkyNow => ({
   daylight: 1,
   moon: 0,
   gathered: 0,
+  river: 0,
+  seconds: 0,
   ...over,
 });
 const wind: WindNow = { dir: [1, 0], from: 270, strength: 1 };
