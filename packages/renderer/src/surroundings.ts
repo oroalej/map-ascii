@@ -26,6 +26,7 @@ import type { VisibleAgent } from './life/simulate';
 import type { TapAction, TapReply } from './life/tap';
 import type { Ringing } from './church-bells';
 import type { TrainHorn } from './life/train-horns';
+import type { DogVoice } from './life/barking';
 import type { Playing } from './playbill';
 import { tileToLngLat } from './raster/tile-space';
 import { isShown, since } from './scenes/when';
@@ -118,6 +119,8 @@ export type Surroundings = {
   tall: () => number;
   /** The horns that trains have blown in the last moments, in view or not (life/train-horns.ts). */
   trainHorns: readonly TrainHorn[];
+  /** The dogs that have just barked in a round at night, or howled at a siren (life/barking.ts), in view or not. */
+  dogs: readonly DogVoice[];
   /** The church bells that ring by the city's clock, all of them at once (church-bells.ts). */
   ringing?: Ringing | undefined;
   /** The frogs drawn after rain (wildlife/frogs.ts): who has called, and how far they are hushed. */

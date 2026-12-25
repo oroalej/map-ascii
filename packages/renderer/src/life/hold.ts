@@ -46,6 +46,8 @@ export type VisitorActs = {
   unlit?: readonly { seed: number; midBlock: boolean }[];
   /** What boats and bamboo let be heard at the banks since the last step (life/bystander.ts). */
   heard?: readonly Heard[];
+  /** The bangs that have come to the view since then: thunder, fireworks and loud horns (life/noise.ts). */
+  noises?: readonly Noise[];
 };
 
 /** The main thread's end of a hold: it is sent with every step until the simulation is done with it. */

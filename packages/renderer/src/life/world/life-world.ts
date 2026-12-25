@@ -115,6 +115,9 @@ import {
 import { TileLife } from '../tile/tile-life';
 import { TrainGreeting } from '../train-greeting';
 import { TrainHorns } from '../train-horns';
+import { Barking } from '../barking';
+import { CarAlarms } from '../car-alarms';
+import type { Flushing } from './noise';
 import { type RunningTrain, runningTrains, trackAheadOf } from '../train-motion';
 import { hasTurnSignals } from '../turn-signals';
 import { UmbrellaMotion } from '../umbrellas';
@@ -154,6 +157,12 @@ export class LifeWorld {
   }
   /** The trains that blow for a crossing, for the sound. */
   readonly horns = new TrainHorns();
+  /** The dogs that bark at night and howl at sirens; and until when one sits there and does. */
+  readonly barking = new Barking();
+  readonly howling = new WeakMap<Mover, number>();
+  /** Parked cars that thunder has set off, and birds that a bang sends up in a moment (./noise.ts). */
+  readonly carAlarms = new CarAlarms();
+  flushing: Flushing[] = [];
   fogMoods = new FogMoods();
   barkUntil?: WeakMap<Mover, number>;
   tapSources?: TapSources;

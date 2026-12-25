@@ -473,6 +473,7 @@ export function visible(
         const stride = cat ? CAT.stride : DOG.stride;
         const flap = still ? stillFlap : Math.floor((m.walked ?? 0) / stride) & 1;
         const wading = life.wading?.pace(m, still);
+        const howls = still && (world.howling.get(m) ?? -Infinity) > world.emojiClock;
         push(m, {
           kind: m.kind,
           lng,
@@ -480,7 +481,7 @@ export function visible(
           ahead,
           paint: m.paint,
           flap,
-          ...(still && { rest: purrs ? 'purr' : (gaze ?? petRest(m, life.scenes.still(m))) }),
+          ...(still && { rest: purrs ? 'purr' : (gaze ?? (howls ? 'sit' : petRest(m, life.scenes.still(m)))) }),
           ...((m.lying || m.pause > 0) && !m.pointerDog && { resting: true }),
           ...(world.drenched?.shakes(m, world.clock) && { shakes: true }),
           ...world.holed.soaked.look(m, world.clock),
@@ -624,7 +625,7 @@ export function visible(
         if (p.x < 0 || p.x >= EXTENT || p.y < 0 || p.y >= EXTENT || !inView(p.x, p.y)) continue;
         const [lng, lat] = tileToLngLat(tile, p);
         const alarm = world.alarms?.get(p);
-        const rings = alarm && world.emojiClock < alarm.until;
+        const rings = alarm && world.emojiClock >= alarm.from && world.emojiClock < alarm.until;
         const agent: VisibleAgent = {
           kind: 'vehicle',
           lng,

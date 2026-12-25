@@ -11,6 +11,8 @@ export const THUNDER = {
   /** So many dogs bark at most, and the first this long after it, seconds. */
   dogs: 6,
   after: 0.4,
+  /** And at night so long after it others go on with it, from yard to yard (barking.ts), s. */
+  goesOn: 2.6,
   /** So many people say what a fright it gave them, at most so far from the middle, m. */
   people: 3,
   reach: 50,

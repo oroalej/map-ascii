@@ -270,6 +270,8 @@ function tapDog(world: LifeWorld, life: TileLife, dog: Mover, tap: LifeTap): Tap
     return { mood: 'furious', temper: 3 };
   }
   barkBack(world, life, dog);
+  const [lng, lat] = tileToLngLat(life.tile, dog);
+  world.barking.rouse({ lng, lat }, clock, 2);
   return { mood: 'bark', temper: clicks > 1 ? 2 : 0 };
 }
 
@@ -517,6 +519,10 @@ function tapAgent(
     const parked = life.parked.find((p) => p === target.owner);
     if (!parked) continue;
     if (!hasTurnSignals(parked.vehicle) || parked.vehicle === 'tricycle') return;
+    if (hushAlarm(world, parked)) {
+      life.pokeEmoji(parked, 'driver', 'hush', clock);
+      return { mood: 'hush', temper: 0 };
+    }
     const seconds = POKED.alarmS[world.patience.poke(parked, clock) ? 1 : 0];
     (world.alarms ??= new WeakMap()).set(parked, { from: clock, until: clock + seconds });
     life.pokeEmoji(parked, 'driver', 'honk', clock);
