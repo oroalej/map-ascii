@@ -225,6 +225,18 @@ it('has whoever works at the pumps of a gas station come out, and no window in i
   expect(pictureAt(touches, 2)).toMatch(/o[/-]/);
   expect(pictureAt(touches, 2)).not.toContain('[');
   expect(touches.find(({ bubble }) => bubble)!.bubble!.mood).toBe('refuel');
+  // Its concrete is a part of it, and that is where they stand: before the roof, not beyond it all.
+  const [, stands] = placeOf(
+    touches.find(({ bubble }) => bubble),
+    pumps,
+  );
+  const paved = { ...pumps, sameAt: () => true };
+  const there = placeOf(
+    click({}, paved).touches.find(({ bubble }) => bubble),
+    paved,
+  );
+  expect(there[1]).toBeCloseTo(stands);
+  expect(stands).toBeGreaterThan(3);
   // Also in the evening, but not in the middle of the night, and crosser with every click.
   expect(click({ ...NIGHT, minutes: 20 * 60 }, pumps).reply).toHaveProperty('visitor');
   expect(click({ ...NIGHT, minutes: 2 * 60 }, pumps).reply).not.toHaveProperty('visitor');

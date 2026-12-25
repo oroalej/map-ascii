@@ -9,6 +9,8 @@ it('counts an eager payload against the cap and excludes resources gated by read
   // The tiles are drawn by the quarters, so those come with the first of them.
   expect(startupJsonSize(read)).toBeGreaterThan(0);
   expect(read).toHaveBeenCalledExactlyOnceWith('quarters');
+  // A city whose neighborhoods are all alike has none.
+  expect(startupJsonSize(() => undefined)).toBe(0);
   read.mockClear();
   const waits = { ...AUTOMATIC_JSON, quarters: 'first-tile' } as const;
   expect(startupJsonSize(read, waits)).toBe(0);

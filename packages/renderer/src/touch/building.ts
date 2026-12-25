@@ -80,6 +80,9 @@ const CLEAR = 1.2;
 function wallNear(ground: TouchedGround, half: number, reach: number = REACH) {
   let nearest = Infinity;
   let wall: readonly [number, number] | undefined;
+  // The concrete round a gas station is a part of it too.
+  const stands = (east: number, south: number) =>
+    ground.sameAt(east, south) && ground.kindAt(east, south) === 'building';
   // From the click outward, to the left and to the right of it by turns.
   for (let turn = 0; ; turn++) {
     const east = Math.ceil(turn / 2) * (turn % 2 ? -0.5 : 0.5);
@@ -87,7 +90,7 @@ function wallNear(ground: TouchedGround, half: number, reach: number = REACH) {
     let house = false;
     for (let south = -reach; south <= reach + STEP; south += STEP) {
       const inside = house;
-      house = ground.sameAt(east, south);
+      house = stands(east, south);
       if (!inside || house) continue;
       const edge = south - STEP;
       const far = Math.hypot(east, edge);
@@ -96,7 +99,7 @@ function wallNear(ground: TouchedGround, half: number, reach: number = REACH) {
       if (before === 'building' || before === 'crown' || !ground.readAt(east, edge + CLEAR))
         continue;
       // Rather a little further off than out over a corner.
-      const fits = [-half, half].every((aside) => ground.sameAt(east + aside, edge - half));
+      const fits = [-half, half].every((aside) => stands(east + aside, edge - half));
       if (!fits && far + half >= nearest) continue;
       nearest = fits ? far : far + half;
       wall = [east, edge + STEP / 2];

@@ -652,6 +652,8 @@ export function roofRidge(
 const MARGIN = EXTENT * (5 / 256);
 /** From this zoom on tiles have a building's look; those of the zooms past it lie within them. */
 const LOOKS_FROM = 14;
+/** What a roof goes by where nobody knows what stands round it. */
+const ANYWHERE = { quarter: 'town', estate: 0 } as const;
 /**
  * Whether some tile has only a part of a footprint: this one, its neighbor, or one at another zoom.
  * Each of them comes to the same answer, so a building on a tile's border looks alike in all of them.
@@ -1137,14 +1139,12 @@ export function buildTileGeometry(
     !feature.properties.height
       ? classifyRings(rings).map(([ground]) => ({
           ground: ground!,
+          yard: ringCentroid(ground!),
           seed: hashString(String(feature.properties.id)),
         }))
       : [],
   );
-  const campusOf = (at: TilePoint) => {
-    const campus = campuses.find(({ ground }) => insidePolygon([ground], at));
-    return campus && { seed: campus.seed, yard: ringCentroid(campus.ground) };
-  };
+  const campusOf = (at: TilePoint) => campuses.find(({ ground }) => insidePolygon([ground], at));
   const riverLines = features.flatMap(({ feature, rings }) =>
     feature.type === 2 && feature.properties.class === 'water_river' ? rings : [],
   );
@@ -1327,12 +1327,12 @@ export function buildTileGeometry(
       // A tree's crown, sized by the pipeline's `crown` diameter in meters. Its trunk's own cell
       // is the `tree` point.
       const crown = Number(feature.properties.crown ?? 0);
-      // Shaped by the tree's id (and its place along a tree row), so it is the same tree in
-      // every tile that holds it.
-      const crownSeed = hashString(featureId);
+      // A tree is shaped by its id (and its place along a tree row) and a roof by its building's,
+      // so they are the same in every tile that holds them.
+      const ownSeed = hashString(featureId);
       const addCrown = (p: TilePoint, index = 0) => {
         if (!unitMeters || !(crown > 0)) return;
-        const treeSeed = crownSeed + Math.imul(index, 0x9e3779b9);
+        const treeSeed = ownSeed + Math.imul(index, 0x9e3779b9);
         const crownRadius = crown / 2 / unitMeters;
         const planted = plantedSeed(treeSeed >>> 0, tile!, p);
         trees.push([p.x, p.y, crownRadius, height, planted, variant]);
@@ -1361,7 +1361,7 @@ export function buildTileGeometry(
       };
       const isTree = className === 'tree' && !isRegion;
       /** What kind of quarter a place in this tile is in. */
-      const quarterOn = (p: TilePoint) => quarters ? quarterAt(quarters, ...tileToLngLat(tile!, p)) : ({ quarter: 'town', estate: 0 } as const); // prettier-ignore
+      const quarterOn = (p: TilePoint) => quarters ? quarterAt(quarters, ...tileToLngLat(tile!, p)) : ANYWHERE; // prettier-ignore
       // A gas station's ground is concrete all round its canopy, and a part of it.
       const addForecourt = (ring: readonly TilePoint[]) => {
         const first = fills.count;
@@ -1849,22 +1849,24 @@ export function buildTileGeometry(
         const tagged = !!feature.properties.variant;
         for (const { polygon, points, triangles, pieces: mapped } of polygons) {
           const outline = polygon[0]!;
-          const at = looked ? ringCentroid(outline) : undefined;
-          const own =
-            at &&
-            roofLook({
-              seed: hashString(featureId),
-              className,
-              kind: feature.properties.kind,
-              painted,
-              ring: outline,
-              whole: ridges && !plan && !tagged && polygon.length === 1,
-              cut: cutBySome(outline, tile!, maxZoom ?? tile!.z),
-              unitMeters: unitMeters!,
-              ...quarterOn(at),
-              origin: (p) => tileToLngLat(tile!, p),
-              campus: campusOf(at),
-            });
+          // Where the middle of a cut one is, each of its tiles would tell differently.
+          const cut = looked && cutBySome(outline, tile, maxZoom ?? tile.z);
+          const at = looked && !cut ? ringCentroid(outline) : undefined;
+          const own = looked
+            ? roofLook({
+                seed: ownSeed,
+                className,
+                kind: feature.properties.kind,
+                painted,
+                ring: outline,
+                whole: ridges && !plan && !tagged && polygon.length === 1,
+                cut,
+                unitMeters,
+                ...(at ? quarterOn(at) : ANYWHERE),
+                origin: (p) => tileToLngLat(tile, p),
+                campus: at && campusOf(at),
+              })
+            : undefined;
           const roofId = own?.paint === undefined ? meshId : (id | (own.paint << ID_BITS)) >>> 0;
           const shape = own && !tagged ? own.shape : variant;
           const ownOrigin = own?.plan && lngLatToTile(tile!, ...own.plan.origin);
@@ -1872,7 +1874,7 @@ export function buildTileGeometry(
           if (!isRegion && finest && own && feature.properties.kind === FUEL)
             addForecourt(forecourt(outline, unitMeters!));
           if (ribbons && !isRegion && isBuilding(className) && height > 0)
-            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0, hashString(featureId) >>> 5)) walls.push(n); // prettier-ignore
+            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0, ownSeed >>> 5)) walls.push(n); // prettier-ignore
           if (
             fireworks &&
             !isRegion &&

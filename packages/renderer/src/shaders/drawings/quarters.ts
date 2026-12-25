@@ -5,9 +5,9 @@
  */
 import { QUARTER_NAMES, utilitySeed, type Quarter } from '@atlas/shared';
 import { SKY } from '../../life/sky';
+import { float } from '../float';
 
 const cells = (meters: number) => Math.round(SKY.wrap / meters);
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 const is = (quarter: Quarter) => QUARTER_NAMES.indexOf(quarter);
 
 /** What an open spot is laid with; 0 is as it is in the country, earth with weeds. */
@@ -45,12 +45,16 @@ export const YARDS = {
   worn: 5,
 } as const;
 
+/** The meters start again in the middle of a view: from there on, too, a place keeps its number. */
+const SAME = `meters = mod(meters, ${float(SKY.wrap)});`;
+
 /** Needs `placeGlsl` and `wetGlsl` before it. */
 export const quarterGlsl = /* glsl */ `
 uniform sampler2D u_quarters;  // which kind of quarter, a texel to a cell of the city's grid
-uniform vec4 u_quarterPlace;   // its corner on the canvas, px, and one over its size
+uniform vec4 u_quarterPlace;   // its corner on the canvas, px, and one over its size: 0 where nobody knows
 const float SLABS[4] = float[4](${YARDS.slabs.map(float).join(', ')});
 int yardAt(vec2 at, vec2 meters) {
+  if (u_quarterPlace.z == 0.0) return ${Yard.wild};
   vec2 stray = vec2(skyNoise(meters, ${cells(YARDS.bays)}, ${utilitySeed('yards:x')}u), skyNoise(meters, ${cells(YARDS.bays)}, ${utilitySeed('yards:y')}u)) - 0.5;
   vec2 uv = (at + stray * ${float(2 * YARDS.strays)} * u_perMeter - u_quarterPlace.xy) * u_quarterPlace.zw;
   if (clamp(uv, 0.0, 1.0) != uv) return ${Yard.wild};
@@ -64,6 +68,7 @@ int yardAt(vec2 at, vec2 meters) {
 }
 // Mown short, in lanes: even, and without the weeds' tufts.
 int lawnPart(vec2 meters, float dice, float tone, out vec3 ink) {
+  ${SAME}
   bool lane = fract(meters.x / ${float(2 * YARDS.mown)}) < 0.5;
   ink = quiet(vec3(0.2, 0.6, 0.24), lane ? 6.4 : 4.0) * tone;
   return dice < (lane ? 0.5 : 0.24) ? ',' : dice < 0.7 ? ''' : dice < 0.9 ? '.' : ' ';
@@ -71,11 +76,11 @@ int lawnPart(vec2 meters, float dice, float tone, out vec3 ink) {
 // Each lot is poured by itself, in slabs of its own size or in one piece. Joints have closed up here
 // and there or have weeds in them, and oil and damp have left stains.
 int slabPart(vec2 meters, ivec2 at, float dice, float tone, out vec3 ink) {
+  ${SAME}
   vec2 stray = vec2(skyNoise(meters, ${cells(YARDS.uneven)}, ${utilitySeed('lots:x')}u), skyNoise(meters, ${cells(YARDS.uneven)}, ${utilitySeed('lots:y')}u)) - 0.5;
   ivec2 lot = ivec2(floor((meters + stray * ${float(YARDS.uneven)}) / ${float(YARDS.lot)}));
   uint own = cellHash(lot + 4100);
   float size = SLABS[own & 3u];
-  float stain = skyNoise(meters, ${cells(YARDS.uneven / 2)}, ${utilitySeed('lots:stain')}u);
   ink = quiet(vec3(0.56, 0.57, 0.56), 4.2) * (0.75 + 0.35 * float(own >> 8u & 255u) / 255.0) * (0.85 + 0.15 * tone);
   vec2 step_ = abs(u_meterStep / u_cell * u_box);
   if (size > 0.0 && step_.x < ${YARDS.joint} * size) {
@@ -93,7 +98,7 @@ int slabPart(vec2 meters, ivec2 at, float dice, float tone, out vec3 ink) {
       }
     }
   }
-  if (stain > 0.62) {
+  if (skyNoise(meters, ${cells(YARDS.uneven / 2)}, ${utilitySeed('lots:stain')}u) > 0.62) {
     ink *= vec3(0.86, 0.78, 0.68);
     return dice < 0.55 ? ':' : dice < 0.75 ? '.' : ' ';
   }
@@ -104,6 +109,7 @@ int slabPart(vec2 meters, ivec2 at, float dice, float tone, out vec3 ink) {
 int sweptPart(vec2 meters, float dice, float tone, out vec3 ink) {
   ink = quiet(vec3(0.74, 0.58, 0.4), 5.2) * (0.8 + 0.2 * tone);
   if (u_box.x < ${float(YARDS.near)} * u_perMeter) {
+    ${SAME}
     vec2 of = floor(meters / ${float(YARDS.sweeps)});
     uint own = cellHash(ivec2(of) + 6200);
     // All of a fan lies within its own square.
