@@ -160,6 +160,11 @@ export type VisibleAgent = {
   people?: readonly PersonLook[];
   /** People in a boat (a procession's paddlers): drawn over the water, not on land. */
   aboard?: boolean;
+  /**
+   * It is on or in the water: a river on a map that leans lies lower than the streets, and so does this
+   * (drawings/low.ts). Boats and those `aboard` do so without it.
+   */
+  floats?: true;
   /** How high over the ground they stand, m, such as on a floor: it shows only while the map leans. */
   up?: number;
   /** Paddlers: at the reach (0) or the pull (1) of their stroke (life/people.ts). */

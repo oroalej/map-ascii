@@ -27,6 +27,7 @@ import type { Stand } from './stand';
 import type { Beam } from '../touch/flashlight';
 import type { LiveTouch } from '../touch/touches';
 import type { GlowScene } from './glow';
+import type { Post } from '../river/ways';
 import type { Homes } from './homes';
 
 /** The characters of a frame: how large, how many, and where on the ground (ascii.ts). */
@@ -150,10 +151,17 @@ export type DrawingFrame = PickGrid & {
   /** How buildings lean (tilt.ts), and what each character shows since (drawings/tilt.ts). */
   tilt?: Tilt | undefined;
   shown?: WebGLTexture | undefined;
+  /**
+   * How far the rivers' water lies under the streets then, m (river/level.ts): the only level of it that
+   * there is. 0 on a flat map; and the posts of the bridges over it (river/ways.ts).
+   */
+  sunk?: number | undefined;
+  posts?: readonly Post[] | undefined;
   /** What gives whoever moves their height then (drawings/stand), once it is loaded. */
   stand?: Stand | undefined;
-  /** How high the tide has a boat there, m, and what the waves of others do to it (river/). */
-  afloat?: ((at: LngLat) => { high: number; heave?: Heave | undefined }) | undefined;
+  /** Whether a place is on a river, and not on a pond or in a flooded street; and what the waves of boats do there (river/). */
+  onRiver?: ((at: LngLat) => boolean) | undefined;
+  heaves?: ((at: LngLat) => Heave | undefined) | undefined;
   /** The buildings whose walls somebody described, and where in the cells' record a feature is. */
   facades?: readonly FacadeLook[] | undefined;
   indexOf?: ((feature: string) => number) | undefined;

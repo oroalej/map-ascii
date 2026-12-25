@@ -4,7 +4,7 @@
  * Of the tiles alone, so all of it is the same at every zoom. Each tile has what lies in its own square,
  * and is worked out once: again only when the rivers rise or fall, or a tile beside it comes or goes.
  */
-import { localMetricProjection } from '@atlas/shared';
+import { localMetricProjection, METERS_PER_DEGREE } from '@atlas/shared';
 import { LifeLine, type LifeGeometry } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import { EXTENT, lngLatToTile, tileToLngLat } from '../raster/tile-space';
@@ -19,6 +19,8 @@ export const WAYS = {
   widens: 1.6,
   /** A river narrower than this has no streaks, m: it is a brook. */
   least: 5,
+  /** What is so close to its edge is on it, m. */
+  edge: 1.5,
   /** Two ways whose ends are this close are one that a tile's edge has cut, m. */
   joins: 3,
 } as const;
@@ -280,6 +282,14 @@ export const postsOf = (bridges: readonly Bridge[]): Post[] =>
       return { at: place, east, south, deck, share, seed, went: 5 * (seed % 5) };
     });
   });
+/** What a way is within, banks and all: west, south, east and north. */
+function boxOf({ steps }: Way) {
+  const [lngs, lats] = [steps.map(({ at }) => at[0]), steps.map(({ at }) => at[1])];
+  const past = Math.max(...steps.map(({ left, right }) => Math.max(left, right))) + WAYS.step;
+  const north = past / METERS_PER_DEGREE;
+  const east = north / Math.cos((lats[0]! * Math.PI) / 180);
+  return [Math.min(...lngs) - east, Math.min(...lats) - north, Math.max(...lngs) + east, Math.max(...lats) + north] as const; // prettier-ignore
+}
 /** Where two pieces cross, if they do. */
 function crossed(a: LngLat, b: LngLat, c: LngLat, d: LngLat): LngLat | undefined {
   const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], d[0] - c[0], d[1] - c[1]];
@@ -359,8 +369,28 @@ export class Ways {
     return this.done;
   }
 
+  /** Whether a place is on one of the rivers, or right at its edge. */
+  holds([lng, lat]: LngLat): boolean {
+    const [north, east] = [METERS_PER_DEGREE, METERS_PER_DEGREE * Math.cos((lat * Math.PI) / 180)];
+    this.boxes ??= this.ways.map(boxOf);
+    return this.ways.some(({ steps }, way) => {
+      const [left, bottom, right, top] = this.boxes![way]!;
+      if (lng < left || lng > right || lat < bottom || lat > top) return false;
+      return steps.some((step) => {
+        const [x, y] = [(lng - step.at[0]) * east, (step.at[1] - lat) * north];
+        // Between two steps, and between the banks.
+        if (Math.abs(x * step.east + y * step.south) > WAYS.step) return false;
+        const off = y * step.east - x * step.south;
+        return off > -step.left - WAYS.edge && off < step.right + WAYS.edge;
+      });
+    });
+  }
+  /** Round each way, for `holds`: once it is asked. */
+  private boxes: (readonly [number, number, number, number])[] | undefined;
+
   private gather() {
     const all = [...this.laid.values()];
+    this.boxes = undefined;
     this.ways = all.flatMap(({ ways }) => ways);
     this.posts = all.flatMap(({ posts }) => posts);
     this.bridges = all.flatMap(({ bridges }) => bridges);

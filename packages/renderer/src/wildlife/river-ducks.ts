@@ -292,6 +292,7 @@ export class RiverDucks implements Troop {
         ...{ kind: 'bird', lng: here[0], lat: here[1], flap: 0, drawSeed: duck.drawSeed },
         ahead: flock.from({ x: at.x + way.x, y: at.y + way.y }),
         ...{ known: 'river-ducks', fieldLabel: LABEL },
+        floats: true,
         bird: { species: 'duck', pose: BirdPose.perched, swims: true },
         drawn: [{ figure, step: Math.floor(step) & 1, colors: duck.colors, bare: true }],
       });

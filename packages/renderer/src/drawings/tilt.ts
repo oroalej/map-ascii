@@ -45,6 +45,8 @@ export function findShown(
   targets: CellTargets,
   frame: DrawingFrame,
   look: ArrayLike<number>,
+  /** What a river under the streets goes by (low.ts `lowUniforms`). */
+  low: Record<string, unknown> = {},
 ): WebGLTexture | undefined {
   const program = linkTilt(gl, programs);
   if (!program || !frame.tilt) return undefined;
@@ -74,6 +76,7 @@ export function findShown(
     program,
     {
       ...drawingUniforms(targets, frame),
+      ...low,
       u_tilt: lens(frame.tilt),
       u_subClass: base.classTex,
       u_subAttr: base.attrTex,
