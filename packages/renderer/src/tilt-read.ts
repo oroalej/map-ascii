@@ -84,10 +84,12 @@ export class TiltRead {
   }
 
   /**
-   * What is seen at a point of the canvas, CSS px: a roof or a wall, or leaves, how high up that counts as
-   * (tilt.ts `raisedOf`), and the point on the ground where the building or the tree stands. Undefined where that isn't known, as before the first read.
+   * What is seen at a point of the canvas, CSS px: a roof or a wall, leaves, or a `thing` (drawings/upright.ts); how high up that counts as
+   * (tilt.ts `raisedOf`), and the point on the ground where it stands. Undefined where that isn't known, as before the first read.
    */
-  at(point: Point): { built: boolean; leaves: boolean; foot: Point; high: number } | undefined {
+  at(
+    point: Point,
+  ): { built: boolean; leaves: boolean; thing: boolean; foot: Point; high: number } | undefined {
     const { drawn, current } = this;
     if (!drawn || !current) return undefined;
     const { box, base, offset, dpr } = drawn;
@@ -96,14 +98,17 @@ export class TiltRead {
     const [col, row] = slot.map((at, i) => at + base[i]! - current.base[i]!) as [number, number];
     if (col < 0 || row < 0 || col >= slots[0] || row >= slots[1]) return undefined;
     const [across, down, up, code] = texels.subarray((row * slots[0] + col) * 4);
-    const built = (code! & 3) !== Shown.ground,
+    const what = code! & 3,
+      thing = what === Shown.thing,
+      built = !thing && what !== Shown.ground,
       leaves = code! >= SHOWN.leaves;
     const footOf = (i: 0 | 1, by: number) =>
       ((slot[i]! + 0.5 - (by - 128)) * box[i] - offset[i]!) / dpr;
     return {
       built,
       leaves,
-      foot: built || leaves ? [footOf(0, across!), footOf(1, down!)] : point,
+      thing,
+      foot: built || leaves || thing ? [footOf(0, across!), footOf(1, down!)] : point,
       high: up! / HIGH,
     };
   }

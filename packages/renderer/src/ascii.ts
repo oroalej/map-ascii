@@ -56,6 +56,7 @@ export type AsciiTarget = {
   /** What stands still, and that with the clouds' shadows and whoever moves over it. */
   ground: WebGLFramebuffer;
   groundPicks: WebGLTexture;
+  marks: WebGLRenderbuffer;
   framebuffer: WebGLFramebuffer;
   picks: WebGLTexture;
   /** Takes it all off the GPU. */
@@ -192,6 +193,7 @@ function createPicks(gl: GL, slots: [number, number], letters?: Letters): AsciiT
     ...all,
     ground: ground.framebuffer,
     groundPicks: ground.picks,
+    marks: stencil,
     slots,
     letters,
     release: () => {
@@ -314,6 +316,7 @@ export function asciiPass(
     framebuffer: target.framebuffer,
     ground: target.ground,
     groundPicks: target.groundPicks,
+    marks: target.marks,
     fresh: frame.fresh,
   };
   // It is drawn with the ground, but the light on the water is anew each frame.
