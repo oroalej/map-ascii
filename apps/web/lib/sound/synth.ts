@@ -179,6 +179,7 @@ const SINGLE = [
   'thump',
   'lampSwitch',
   'ballast',
+  'jingle',
   'clunk',
   'bang',
   'arc',
@@ -222,6 +223,7 @@ const SINGLE = [
   'sickle',
   'quacks',
   'sweep',
+  'bees',
   // A line that is down.
   'snap',
   // A road accident.

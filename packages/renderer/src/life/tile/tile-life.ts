@@ -37,6 +37,7 @@ import { type AdoptionOptions, projectMover, SegmentGrid } from '../continuity';
 import { complete } from '../cooperate';
 import type { CrossingCursor, CrossingWaits } from '../crossing-wait';
 import type { Corner, Pose } from '../curves';
+import { DeadEnds } from '../dead-ends';
 import type { Detours } from '../detours';
 import type { ContinuityRejection, LifeDiagnostics } from '../diagnostics';
 import { EMERGENCY } from '../emergency';
@@ -100,6 +101,7 @@ import { edgeShift } from '../river-level';
 import { type SeasonAnchor, seasonMarkets, seasonProximity } from '../seasonal';
 import { seasonalCrowds } from '../seasonal-crowds';
 import type { SimulationSeason } from '../seasonal-simulation';
+import { SecondThoughts } from '../second-thoughts';
 import { DriverSight } from '../sight';
 import type { SignalControl } from '../signals';
 import { type Bolt, burst, STARTLE } from '../startle';
@@ -131,17 +133,7 @@ import {
   type TileEmojiOptions,
 } from './actors';
 import { laneMiddle, laneOf, mergeLane, terminalReach } from './carriageway';
-import {
-  buildCorner,
-  clearCorner,
-  cornerOf,
-  curbLane,
-  jointTurn,
-  pose,
-  reachOf,
-  turnAt,
-  wideTurn,
-} from './corners';
+import { cornerAt, cornerOf, curbLane, jointTurn, pose, wideTurn } from './corners';
 import { clearBirdEmojiOwners, emojiObservations } from './emoji-input';
 import {
   advance,
@@ -178,7 +170,8 @@ import {
   requestJunctions,
 } from './junction-queue';
 import { type RoadTurn, slight } from './lane-curves';
-import { fixedBend, laneBeside, laneSpec, offsetVaries } from './lanes';
+import { LaneMemos } from './lane-memo';
+import { fixedBend, forgetLanes, laneBeside, laneSpec, offsetVaries } from './lanes';
 import { crossingLine, laneBounds, lastVertex, segment, shiftedOffset } from './lines';
 import { cruiseOf, ownCurveTarget, sharpTarget } from './pace';
 import { pedestrianControl, pedestrianPath, pedestrianSegments } from './pedestrian-way';
@@ -196,6 +189,7 @@ import { recoverVehicle, turnAnimal } from './recovery';
 import { seedOfPlace } from './spawn';
 import { motionFits, pedestrianLimiter, stepFrame } from './step';
 import { alongTrail, projectRail, trackAhead } from './trains';
+import { Zipper } from '../zipper';
 
 /** The agents of one tile. */
 export class TileLife {
@@ -416,7 +410,7 @@ export class TileLife {
   readonly emojiInputPool: Partial<EmojiObservation>[] = [];
   readonly walkerRng: () => number;
   seamLimits?: StepPass['seams'];
-  private adoptionGrid?: SegmentGrid;
+  adoptionGrid?: SegmentGrid;
   ownership?: (p: { x: number; y: number }) => boolean;
   readonly commerceStallsRng: () => number;
   readonly vendorRestrictedLineIds: ReadonlySet<number>;
@@ -433,6 +427,8 @@ export class TileLife {
   junctionTable!: JunctionTable;
   junctionTraffic!: JunctionTraffic;
   junctionFar = false;
+  /** Whether it was the exit that had no room, the last time that somebody asked (`junctionAllowed`). */
+  junctionShut = false;
   junctionPedestrians: PedestrianView = EMPTY_PEDESTRIANS;
   junctionClock = 0;
   junctionTileKey = '';
@@ -476,7 +472,18 @@ export class TileLife {
   readonly recoverySearchRetry = new WeakMap<Mover, number>();
   readonly recoveryApproaches = new WeakMap<
     Mover,
-    { line: number; from: number; dir: 1 | -1; d: number; shift: number; blocked?: number }
+    {
+      line: number;
+      from: number;
+      dir: 1 | -1;
+      d: number;
+      shift: number;
+      blocked?: number;
+      /** It leaves the line of a junction to turn round. */
+      leaves?: boolean;
+      /** It has to wait for something else first. */
+      held?: boolean;
+    }
   >();
   signals!: SignalControl;
   /** Where roads meet running track here (life/rail-crossings.ts). */
@@ -778,6 +785,9 @@ export class TileLife {
   laneRun = 0;
   /** Lane bends by line, direction, vehicle and lane; null when the ordinary lane is clear. */
   readonly laneBends = new Map<number, Float32Array | null>();
+  /** The same before it makes room for those who come the other way. */
+  readonly plainBends = new Map<number, Float32Array | null>();
+  readonly memos = new LaneMemos();
   readonly bendIntervals = new WeakMap<Float32Array, readonly [number, number]>();
   /** Per line: 0 not yet looked at, 1 no fixed obstacle anywhere near it, 2 some near it. */
   laneNear: Uint8Array = new Uint8Array(0);
@@ -785,6 +795,14 @@ export class TileLife {
   cornerNear: Uint8Array = new Uint8Array(0);
   /** Corner curves already checked against fixed obstacles (`clearCorner`). */
   readonly clearCorners = new Map<string, Corner>();
+  /** Whether each vehicle gets round each turn (`getsRound`). */
+  readonly rounds = new Map<string, boolean>();
+  /** How many more turns may be tried in this step for those who are not there yet. */
+  roundsLeft = 0;
+  /** Streets that some vehicles don't get out of (dead-ends.ts). */
+  readonly deadEnds = new DeadEnds(this);
+  /** Who has given up on a street that stays full (second-thoughts.ts). */
+  readonly secondThoughts = new SecondThoughts(this);
   /** The last few a vehicle came up with on the move: its way ahead can hold several corners. */
   transientCorners = new WeakMap<Mover, { key: string; curve: Corner }[]>();
   private laneQueryRegion?: readonly [number, number, number, number];
@@ -1027,6 +1045,8 @@ export class TileLife {
 
   /** Each line's lanes once asked for, until the parking strips along it change. */
   readonly laneLayouts: Readonly<ReturnType<typeof laneLayout>>[] = [];
+  /** Whether each line has more lanes than a street it leads on into, by its code (`lanesEnd`). */
+  readonly laneEnds = new Map<number, boolean>();
   /** The same driving width used by poses, including retained parking strip decisions. */
   directionalLanes(line: number) {
     return (this.laneLayouts[line] ??= laneLayout(
@@ -1042,29 +1062,31 @@ export class TileLife {
   /** Lane bends follow the movement guard's fixed obstacles; set by the world with its terrain. */
   setLaneTerrain(terrain: LaneTerrain | undefined) {
     if (terrain === this.laneTerrain) return;
+    const since = terrain?.since;
+    if (terrain) terrain.since = undefined;
+    forgetLanes(this, since?.terrain === this.laneTerrain ? since?.boxes : undefined);
     this.laneTerrain = terrain;
-    this.laneBends.clear();
-    this.tights.clear();
+    this.memos.changed();
     this.carries.clear();
-    this.sweeps.clear();
     this.oncoming.reground();
     this.narrows?.reground();
     this.holes?.reground();
     this.clearCorners.clear();
+    this.rounds.clear();
+    this.deadEnds.reground();
     this.transientCorners = new WeakMap();
-    this.laneNear = new Uint8Array(this.geo.kinds.length);
     this.cornerNear = new Uint8Array(this.geo.coords.length / 2);
   }
 
   /**
    * Has a copy of a vehicle go so many m along its way, unless its body hits something fixed before:
-   * whether it does. Others in traffic don't count.
+   * whether it does. Others in traffic don't count. Unless it `plans`, it knows its way already.
    */
-  hitches(ghost: Mover, metres: number, step: number): boolean {
+  hitches(ghost: Mover, metres: number, step: number, plans = true): boolean {
     const hits = (body: Body) => !!this.laneTerrain?.hits(body);
     let before: Body | undefined;
     for (let gone = 0; ; gone += step) {
-      prepareTurn(this, ghost);
+      if (plans) prepareTurn(this, ghost);
       const body = { ...this.groundBodies(ghost)[0]! };
       if (hits(body)) return true;
       // At the end of a street it turns on the spot, as the movement guard has it.
@@ -1128,6 +1150,8 @@ export class TileLife {
   readonly makeWay = new MakeWay(this);
   /** What drivers think of it (overtaking-moods.ts). */
   readonly overtakes = new OvertakingMoods();
+  /** Who goes first where two lanes run into one (zipper.ts). */
+  readonly zipper = new Zipper(this);
 
   /** How a craft drives along a road before anyone puts something in its way, and round what. */
   laneOn(vehicle: CraftType, line: number, dir: 1 | -1, preference: number) {
@@ -1252,24 +1276,7 @@ export class TileLife {
 
   /** The curve a mover takes at a vertex of its line. */
   corner(m: Mover, vertex: number, identity = m): Corner | undefined {
-    const turn = turnAt(this, m, vertex);
-    let curve = turn && cornerOf(this, turn, m, vertex);
-    if (!turn || !curve) return;
-    const pm = this.perMeter;
-    const reduced =
-      !m.curveCorner || (m.curveCorner.x === turn.x && m.curveCorner.y === turn.y)
-        ? m.curveLengthM
-        : undefined;
-    if (reduced !== undefined && reduced * pm < reachOf(this, turn, m))
-      curve = buildCorner(
-        this,
-        turn,
-        curve.shiftIn + curve.beside,
-        curve.shiftOut + curve.beside,
-        reduced * pm,
-      );
-    if (m.kind !== 'vehicle' || !this.laneTerrain || slight(curve)) return curve;
-    return clearCorner(this, m, vertex, turn, curve, identity);
+    return cornerAt(this, m, vertex, identity);
   }
   cornerAt = 0;
   /**

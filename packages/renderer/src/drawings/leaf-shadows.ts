@@ -63,8 +63,11 @@ export function leafPairs(
   const lamps = fixtures.flatMap((fixture) => {
     if (fixture.kind !== 'streetlight' || fixture.out || fixture.state === LampState.dead)
       return [];
+    const { style = 'streetlight' } = fixture;
+    // A lone bulb is too dim for one.
+    if (style === 'bulb') return [];
     const { x, y } = lngLatToTile(on, ...fixture.tip);
-    const past = PAIR.past[fixture.style ?? 'streetlight'];
+    const past = PAIR.past[style];
     return [{ x, y, past, byte: lightByte(fixture.state, fixture.seed) }];
   });
   const out: number[] = [];
@@ -80,7 +83,8 @@ export function leafPairs(
         const seed = records[i + 4]!;
         for (const lamp of lamps) {
           const far = Math.hypot(lamp.x - x, lamp.y - y) * unit;
-          if (far > PAIR.middle || far - radius > PAIR.rim) continue;
+          // One may hang under a crown that is wider than that.
+          if (far > Math.max(PAIR.middle, radius) || far - radius > PAIR.rim) continue;
           const others = lit.get(seed) ?? [];
           if (others.some((o) => Math.hypot(o.x - lamp.x, o.y - lamp.y) * unit < PAIR.heads))
             continue;

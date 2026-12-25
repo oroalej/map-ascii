@@ -67,8 +67,13 @@ export type GroundGuard = ((
 ) => boolean) &
   YieldHooks & {
     eventDenied?: (owner: object) => boolean;
-    /** Whether a parked vehicle is in the way of that pose: as fixed as any wall. */
-    parkedAhead?: (trial: Mover) => boolean;
+    /**
+     * Whether a parked vehicle is in the way of that pose: as fixed as any wall. With `standing`,
+     * whether any that stands is.
+     */
+    parkedAhead?: (trial: Mover, standing?: boolean) => boolean;
+    /** Has whoever queues behind a vehicle in the next tile back up, if it is in the way of that pose. */
+    makeRoomBehind?: (trial: Mover) => void;
   };
 
 export type SeamLimit = {
@@ -289,6 +294,8 @@ export type Mover = {
   junctionRoute?: { key: string; exits: readonly number[] };
   /** Immutable active crossing allowance, in geographic coordinates rather than tile geometry. */
   pedestrianHolds?: readonly PedestrianHold[];
+  /** Exits given up on in this tile, and until when by its own time (second-thoughts.ts). */
+  shunned?: ReadonlyMap<number, number>;
   /** Non-motor craft intent; motors use routing.plan.exit exclusively. */
   next?: number;
   /** Incoming endpoint code, retained for the outgoing half of a curve. */

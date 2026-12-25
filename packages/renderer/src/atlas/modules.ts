@@ -10,6 +10,7 @@ import type * as TouchModule from '../touch';
 import { lampsDay } from './day';
 import { loadFire } from './fire';
 import { lifeView } from './people';
+import { loadScreens } from './screens';
 import type { AtlasState } from './state';
 import { loadStorm } from './storm';
 import { loadFields, loadWater, loadWildlife } from './wild';
@@ -113,6 +114,7 @@ export const surfacesShow = (atlas: AtlasState, v: View): boolean => {
           loadFire(atlas);
           loadFields(atlas);
           loadWater(atlas);
+          loadScreens(atlas);
         },
         // Offline or a stale deploy: the cells alone still make the map.
         () => (atlas.modules.surfacesLoaded = true),

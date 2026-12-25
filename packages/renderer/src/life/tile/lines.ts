@@ -1,5 +1,6 @@
 /** The tile's lines, end to end: which one runs on into which, and how wide each is. */
 import {
+  ADOPT,
   CROSSING_WALK_PAST_M,
   DOG,
   MAX_TILE_AGENTS,
@@ -10,6 +11,7 @@ import {
   usableLines,
   WALK_PACE,
 } from '../config';
+import { SegmentGrid } from '../continuity';
 import { DOG_PAINTS } from '../dogs';
 import { type LifeLine, vertexKey } from '../geometry';
 import { bornLane } from '../lane-choice';
@@ -21,6 +23,7 @@ import { newRouting } from './exits';
 import { placeInDistrict, spawnGroup } from './spawn';
 import type { TileLife } from './tile-life';
 import { moveTrain } from './trains';
+import { trapped } from './way-round';
 
 export function lastVertex(life: TileLife, line: number) {
   return life.geo.starts[line + 1]! - 1;
@@ -146,7 +149,11 @@ export function* spawnOn(
       mover.from = dir === 1 ? life.first(position.line) : lastVertex(life, position.line);
       life.advance(mover, position.distance, false);
       if (rule.kind === 'person') placeInDistrict(life, mover);
-      if (rule.kind === 'vehicle' && !life.junctionIndex.canSpawnVehicle(mover)) continue;
+      if (
+        rule.kind === 'vehicle' &&
+        (trapped(life, mover) || !life.junctionIndex.canSpawnVehicle(mover))
+      )
+        continue;
       // A train pulls in until the track behind it holds all its cars.
       if (train) {
         moveTrain(life, mover, trainLength(train.cars) * life.perMeter);
@@ -188,4 +195,30 @@ export function travelPoints(life: TileLife, line: number, dir: 1 | -1): Float64
     out[i * 2 + 1] = c[v * 2 + 1]!;
   }
   return out;
+}
+
+/** The street at a place, tile units, that runs the way (hx, hy) goes: its code as on `Mover`. */
+export function streetAt(
+  life: TileLife,
+  x: number,
+  y: number,
+  hx: number,
+  hy: number,
+  id?: number,
+): number | undefined {
+  const grid = (life.adoptionGrid ??= new SegmentGrid(life.geo, life.perMeter));
+  let code: number | undefined,
+    best = ADOPT.snap * life.perMeter;
+  for (const { line, ax, ay, dx, dy, length } of grid.near(x, y, best)) {
+    if (!usableLines.vehicle.includes(life.geo.kinds[line]! as LifeLine)) continue;
+    if (id && grid.identified && life.geo.lineIds?.[line] !== id) continue;
+    const along = (hx * dx + hy * dy) / length;
+    if (Math.abs(along) < Math.cos((ADOPT.bearing * Math.PI) / 180)) continue;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / length ** 2)),
+      away = Math.hypot(ax + dx * t - x, ay + dy * t - y);
+    if (away > best) continue;
+    best = away;
+    code = line * 2 + (along > 0 ? 0 : 1);
+  }
+  return code;
 }

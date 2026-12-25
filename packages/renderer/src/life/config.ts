@@ -366,6 +366,8 @@ export const MEET = {
   nose: 1.5,
   /** Headings with less than this in common go across each other, or against. */
   across: 0.5,
+  /** Two who wait for each other's street that long don't get out of it unless one turns back. */
+  locked: 20,
   /** Who can't back up asks again so soon, gives up after so long, and tries again so late. */
   again: 1,
   stuck: 8,
@@ -407,6 +409,19 @@ export const STALL = { terrainSeconds: 8, anySeconds: 20 } as const;
  * squeezes past: until it is clear of it, only this much less of its body counts, m.
  */
 export const SQUEEZE = { after: 20, width: 0.7, length: 1 } as const;
+/**
+ * Whether a vehicle gets round a corner: from how far before it to how far past it that is tried, in
+ * steps, m, how many streets on and through how many tiles it is looked for ways out, and after how
+ * many tries in one step those who are still far from their corner wait for the next.
+ */
+export const WAY_ROUND = {
+  before: 8,
+  past: 12,
+  step: 0.5,
+  streets: 2,
+  tiles: 4,
+  tries: 4,
+} as const;
 /**
  * Turn back after this many active seconds attempting a blocked walking route; from fixed
  * obstacles at once, once at least `terrainMinWalkM` has been walked since the last turn back.
@@ -655,6 +670,14 @@ export const JUNCTION = {
   /** How hard one brakes that is past its stop when its turn is taken back, m/s². */
   brake: 6,
   linkedLookaheadM: 60,
+  /**
+   * Whoever can't stop between two junctions, as they are less than its length and this apart, m,
+   * settles its exits at both together, and at so many in a row at most.
+   */
+  chain: 14,
+  chained: 6,
+  /** Two that keep each other out of such a pair for so many seconds are told apart. */
+  cycle: 2,
   gap: 1.5,
   margin: 1,
   tie: 1,
@@ -1665,6 +1688,8 @@ export const STREETLIGHT = {
   dead: 0.1,
   flicker: 0.1,
 } as const;
+/** The light of a lone lamp (raster/lone-lamps.ts): smaller than a streetlight's, dimmer, and lower, m. */
+export const LONE_LAMP = { radius: 10, strength: 0.75, high: 3.4 } as const;
 
 /**
  * Headlight beams (life/lights.ts `packBeams`): a moving vehicle's lights reach `length` m ahead,

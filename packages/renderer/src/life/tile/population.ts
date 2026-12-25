@@ -165,6 +165,8 @@ export function adoptFrom(
     const f = frameBetween(source.tile, life.tile);
     m.home = { ...m.home, x: f.x + m.home.x * f.scale, y: f.y + m.home.y * f.scale };
   }
+  // Streets have other numbers there.
+  m.shunned = undefined;
   m.line = preview.line;
   m.from = preview.from;
   m.dir = preview.dir;

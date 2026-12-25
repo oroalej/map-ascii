@@ -120,11 +120,18 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   jolted: '🤕 😖 💥 😣 😬 😵 😱',
   dusty: '😷 🤧 😣💨 😷💨 😖 🤧💨 🌫️😣',
   mired: '😖 👟😖 😬 😫 👟😱 🥴 🙄',
+  leafy: '🍂 🍁 🍂🍂 😮🍂 🍂💨 😍🍂 🍁🍂',
+  fluffy: '🤍 ☁️ 😮 🤧 ☁️✨ 😍 👀🤍',
+  flocking: '🐦 🐦🐦 👀🐦 🐦🌇 😮🐦 🐦🐦🐦 🌳🐦',
+  blossom: '🌼 🌼🌼 😍🌼 🐝🌼 🌼✨ 📸🌼 😊',
+  strawy: '🎋 🎋🍂 ☀️🎋 😮🎋 🟡🎋 🍂🍂',
+  shady: '🌳 😌🌳 🌳💚 😮🌳 🍃 😌 🌳✨',
   crash: '💥 💥😵 💥😱 💥❗ 😵💥',
   call: '📞 📱 📞❗ 📱🚓 🚨 🚓❓',
   ticket: '📝 📋 🖊️ 📝🤔 🚓📝',
   idea: '💡 💡😏 ↪️ 🔀 💡↩️ 🗺️',
   refuel: '⛽ ⛽😊 🚗⛽ ⛽👍 🛵⛽ 💵 ⛽👋',
+  bigscreen: '📺 📺👀 🤩 😮📺 🎨 😎 🤳',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -210,6 +217,8 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'jolted',
     'home',
     'sprout',
+    'flocking',
+    'blossom',
   ]),
   ...moving('sway', ['wave', 'music', 'karaoke', 'silly', 'dizzy', 'confused', 'cheers', 'beer']),
   ...moving('tremble', [
@@ -236,6 +245,10 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'relaxed',
     'smoke',
     'windy',
+    'leafy',
+    'fluffy',
+    'strawy',
+    'shady',
     'balloon',
     'cloudy',
     'gray',
@@ -261,6 +274,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   foggy: 'drift',
   lit: 'hop',
   dazzled: 'tremble',
+  bigscreen: 'nod',
 };
 function moving(move: EmojiMove, moods: readonly EmojiMood[]) {
   return Object.fromEntries(moods.map((mood) => [mood, move]));

@@ -3,9 +3,18 @@ import type { TileId } from '../tiles';
 import { frameBetween, masked } from './frames';
 import type { Arrival, Mover, TileLife } from './simulate';
 
-export const SEAMS = { missingSeconds: 3, rejectedSeconds: 8 } as const;
+export const SEAMS = {
+  missingSeconds: 3,
+  rejectedSeconds: 8,
+  /** A street that is back in its own tile after so many meters never left it, m. */
+  brief: 3,
+} as const;
 
-/** First ownership boundary along committed exits, without choosing turns or drawing RNG. */
+/**
+ * First ownership boundary along committed exits, without choosing turns or drawing RNG. A corner
+ * that only just reaches over the border is none: whoever drives round it stays where it is. Not so
+ * where a finer tile covers this one, as nobody moves on below that.
+ */
 export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], reach: number) {
   const { coords, starts } = life.geo;
   const rects = [
@@ -26,7 +35,9 @@ export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], r
     arrival: Arrival = m,
     x = m.x,
     y = m.y;
-  for (let n = 0; n < 256 && traveled <= reach; n++) {
+  const brief = SEAMS.brief * life.perMeter;
+  let found: { distance: number; preview: Mover } | undefined;
+  for (let n = 0; n < 256 && traveled <= (found ? found.distance + brief : reach); n++) {
     const end = dir === 1 ? starts[line + 1]! - 1 : starts[line]!;
     if (from === end) {
       const exit = life.seamExit(m, line, dir, consumed);
@@ -56,11 +67,14 @@ export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], r
       }
       cuts.sort((a, b) => a - b);
       for (const t of cuts) {
-        if (t < 0 || t > 1 || traveled + t * length > reach) continue;
+        const at = traveled + t * length;
+        if (t < 0 || t > 1 || at > (found ? found.distance + brief : reach)) continue;
         const probe = t + (0.001 * life.perMeter) / length;
         const px = x + dx * probe,
           py = y + dy * probe;
-        if (owns(px, py)) continue;
+        if (owns(px, py)) found = undefined;
+        if (owns(px, py) || found) continue;
+        const covered = masked(life.tile, { x: px, y: py }, covers);
         const heading = { hx: dx / length, hy: dy / length };
         const preview: Mover = {
           ...m,
@@ -84,7 +98,8 @@ export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], r
                 : undefined
               : m.junctionRoute,
         };
-        return { distance: traveled + t * length, preview };
+        if (covered) return { distance: at, preview };
+        found = { distance: at, preview };
       }
     }
     traveled += length;
@@ -93,5 +108,5 @@ export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], r
     x = bx;
     y = by;
   }
-  return undefined;
+  return found;
 }
