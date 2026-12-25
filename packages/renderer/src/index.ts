@@ -38,6 +38,7 @@ import {
 import { sameReferenceMembers } from './cache-inputs';
 import type {
   BBox,
+  LayFile,
   CameraState,
   RuntimeCityLife,
   ClimateConfig,
@@ -569,6 +570,8 @@ export type AtlasOptions = {
    * hard; without it, rain only makes puddles.
    */
   runoff?: () => Promise<RunoffData>;
+  /** Fetches how its fields lie (`<slug>.lay.json`); without it, their plots lie along the map. */
+  lay?: () => Promise<LayFile>;
   /**
    * The city's IANA time zone (its pack's `timezone`), which its clock follows; default: the
    * sun's time at the middle of `bounds`.
@@ -1845,7 +1848,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     Promise.race([options.scenes(), late]).then(settled, () => settled());
   }
   const { crops } = options.climate ?? {};
-  const farmland: LifeInit['farmland'] = crops?.rice && [crops, options.bounds];
+  const farmland: LifeInit['farmland'] = crops?.rice && !options.lay ? [crops, options.bounds] : undefined; // prettier-ignore
   const hostOptions = { ...options, farmland, itemInspection, moments, staged: true };
   let emergency = options.emergency;
   const host = deferredHost(
@@ -4165,11 +4168,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** The rice fields, for a city that has them (fields/). */
   let fields: Fields | undefined;
   const loadFields = () => {
-    const rice = options.climate?.crops?.rice;
+    const { crops } = options.climate ?? {};
+    const { rice } = crops ?? {};
     if (!rice) return;
-    void import('./fields').then(
-      (of) => {
-        fields = new of.Fields(sky, rice);
+    // Without it they lie straight, rather than not at all.
+    const lay = options.lay?.().catch(() => undefined);
+    if (lay) void lay.then((found) => host.setFarmland([crops!, options.bounds, found]));
+    void Promise.all([import('./fields'), lay]).then(
+      ([of, found]) => {
+        fields = new of.Fields(sky, rice, undefined, found);
         drawDirty = true;
       },
       // Farmland keeps its plain rows.
@@ -5871,13 +5878,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     seen?: Seen,
   ): boolean => {
     if (!touch || !placement || camera.zoom < touch.TOUCH_ZOOM) return false;
-    readTapped(tap.at, target, (ground, feature) => {
+    readTapped(tap.at, target, (clicked, feature) => {
       // A lamp's own switch is at its head; what the season has hung beside that answers for itself.
       if (lamp && standing() && tapFestive({ at: tap.at, lamp: true })) return;
       if (lampAnswers(lamp, feature) || !standing()) return;
       const at = performance.now();
       // A crown hides whatever is under it, and is what was clicked.
-      if (light && ground?.kind !== 'crown') {
+      if (light && clicked?.kind !== 'crown') {
         if (feature && factual(feature)) return;
         const { seed, midBlock, base } = light.signal;
         // It shows the click before its junction answers.
@@ -5890,9 +5897,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       }
       const [lng, lat] = tap.at;
       // On a farm the water ripples and whoever is out waves, all by themselves (fields/).
-      const field = ground?.kind === 'grass' ? fields?.under(tap.at) : undefined;
-      if (!field && tapFestive({ at: tap.at, ground: ground?.kind, feature })) return;
-      if (field && field !== 'crop') {
+      const field = clicked?.kind === 'grass' ? fields?.under(tap.at) : undefined;
+      if (!field && tapFestive({ at: tap.at, ground: clicked?.kind, feature })) return;
+      // Whoever lives in a hut there looks out as from any house.
+      const hut = field && fields?.hutAt(tap.at);
+      const ground = hut ? touch!.hutGround(hut) : clicked;
+      if (!hut && field && field !== 'crop') {
         const wet = field === 'water';
         if (wet) emit('interact', { kind: 'water', lng, lat });
         taps.add(wet ? { ...tap, ground: field } : tap);

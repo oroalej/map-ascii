@@ -25,7 +25,7 @@ export type FieldScene = WildScene & {
   farms: readonly Farm[];
   ground: Ground;
   cover: Cover;
-  /** The cursor on the land (land.ts), m. */
+  /** The cursor on the ground, m. */
   pointer?: Spot | undefined;
   wind: WindNow;
   /** How hard a gust blows at a place (life/gusts.ts `gustOverMap`). */
@@ -72,7 +72,7 @@ export class Cast {
   /** Those in view, and which of them have it. */
   private seen = new Map<number, boolean>();
   pick({ bounds, ground }: FieldScene, farms: readonly Farm[], most: number): Farm[] {
-    const [x0, y0, x1, y1] = ground.landOf(bounds);
+    const [x0, y0, x1, y1] = ground.boxOf(bounds);
     const view = [x0 - ASIDE, y0 - ASIDE, x1 + ASIDE, y1 + ASIDE] as const;
     const here = farms.filter((farm) =>
       meet(view, around(cornersOf([0, 0, LAND.block, LAND.deep]).map((at) => inFarm(farm, at)))),
@@ -89,7 +89,7 @@ export class Cast {
 
 /**
  * Where somebody in a farm is, in its own coordinates, and which way they face there, for an agent:
- * the ground sways, so both are worked out on the map.
+ * a farm may bend, so both are worked out on the map.
  */
 export function stand(
   ground: Ground,

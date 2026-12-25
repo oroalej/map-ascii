@@ -15,6 +15,7 @@ export * from './life-sites';
 export * from './mountain';
 export * from './relief';
 export * from './silt';
+export * from './lay';
 export * from './rhythm';
 export * from './peddlers';
 export * from './works';

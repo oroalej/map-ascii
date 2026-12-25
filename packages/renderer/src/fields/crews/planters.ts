@@ -535,7 +535,7 @@ export class Planters implements Crew {
     const sets = new Map<number, number>();
     for (const [id, { looks = -Infinity, waves = -Infinity }] of this.moods)
       if (clock > looks + LOOK.stays && clock > waves + WAVE.lasts) this.moods.delete(id);
-    const click = poked && ground.land(poked);
+    const click = poked && ground.meters(poked);
     for (const farm of farmsWith(scene, 'plant')) {
       const [plan, at] = this.planAt(scene, farm);
       this.bundles(scene, farm, plan, at, touches);
@@ -613,7 +613,7 @@ export class Planters implements Crew {
     const size = SIZES.filter((from) => wide >= from).length;
     const spacing = Math.min(...posts.map((post) => post.spacing));
     const [beside, over] = PITCH[size]!;
-    const room = farm.turned ? beside * wide : over * tall;
+    const room = farm.down ? beside * wide : over * tall;
     let every = 1;
     while (every < 8 && every * spacing < room * 0.95) every++;
     const most = Math.max(ROW.least, Math.ceil(n * crowd));

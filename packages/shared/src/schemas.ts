@@ -19,8 +19,10 @@ import {
   CROP_STAGES,
   FIELD_PLANTS,
   FIELD_STAGES,
+  UPLAND_PLANTS,
   cropDate,
   type FieldCropConfig,
+  type UplandConfig,
   type CropCalendar,
   type ClimateConfig,
   MAX_LOWLANDS,
@@ -80,6 +82,7 @@ import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-site
 import type { MountainConfig } from './mountain';
 import { isRelief, type Relief } from './relief';
 import { isSilt, type Silt } from './silt';
+import { decodeLay, type LayFile } from './lay';
 import {
   artChars,
   ART_CHARACTERS,
@@ -1478,6 +1481,14 @@ const MountainSchema = z.strictObject({
 /** `<city>.relief.json`: how high the ground lies (relief.ts). */
 export const CityRelief = z.custom<Relief>(isRelief, 'invalid relief');
 
+/** `<city>.lay.json`: which way the plots of its fields lie (lay.ts). */
+export const CityLay = z.custom<LayFile>((value) => {
+  try {
+    return !!decodeLay(value);
+  } catch {
+    return false;
+  }
+}, 'invalid lay');
 /** `<city>.silt.json`: the rivers that carry the mountain's mud (silt.ts). */
 export const CitySilt = z.custom<Silt>(isSilt, 'invalid silt');
 
@@ -1610,19 +1621,30 @@ const startsYearly = (
       message: 'needs an annually occurring stage start',
     });
 };
+const CropAreas = z
+  .array(
+    z.strictObject({
+      share: z.number().min(0).max(1),
+      bounds: BBox.refine(([west, , east]) => west < east, {
+        message: 'west must be less than east',
+      }).optional(),
+    }),
+  )
+  .min(1);
+export const UplandSchema = z.strictObject({
+  areas: CropAreas,
+  plants: z
+    .partialRecord(z.enum(UPLAND_PLANTS), z.number().min(0))
+    .refine((plants) => Object.values(plants).some((weight) => weight > 0), {
+      message: 'needs a plant with a weight above 0',
+    }),
+  source: z.string().min(1),
+  notes: z.string().optional(),
+}) satisfies z.ZodType<UplandConfig>;
 export const FieldCropSchema = z
   .strictObject({
     plant: z.enum(FIELD_PLANTS),
-    areas: z
-      .array(
-        z.strictObject({
-          share: z.number().min(0).max(1),
-          bounds: BBox.refine(([west, , east]) => west < east, {
-            message: 'west must be less than east',
-          }).optional(),
-        }),
-      )
-      .min(1),
+    areas: CropAreas,
     calendar: calendarOf(FIELD_STAGES),
     stagger: StaggerSchema.optional(),
     source: z.string().min(1),
@@ -1655,9 +1677,11 @@ export const Climate = z
       .strictObject({
         rice: CropCalendarSchema.optional(),
         others: z.array(FieldCropSchema).min(1).optional(),
+        upland: UplandSchema.optional(),
+        lay: z.literal(true).optional(),
       })
-      .refine(({ rice, others }) => !others || !!rice, {
-        path: ['others'],
+      .refine(({ rice, others, upland, lay }) => (!others && !upland && !lay) || !!rice, {
+        path: ['rice'],
         message: 'needs rice, whose farms they take some of',
       })
       .optional(),

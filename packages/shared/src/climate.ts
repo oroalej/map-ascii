@@ -53,7 +53,25 @@ export type FieldCropConfig = {
   source: string;
   notes?: string;
 };
-export type CropsConfig = { rice?: CropCalendar; others?: FieldCropConfig[] };
+/** What small upland farms grow side by side; planted and dug at any time, so without a calendar. */
+export const UPLAND_PLANTS = ['cassava', 'camote', 'abaca', 'coconut'] as const;
+export type UplandPlant = (typeof UPLAND_PLANTS)[number];
+/** Farms with a bit of everything, each plot another crop. */
+export type UplandConfig = {
+  /** As in `FieldCropConfig`. */
+  areas: FieldCropConfig['areas'];
+  /** How common each is among their plots: weights, any scale. */
+  plants: Partial<Record<UplandPlant, number>>;
+  source: string;
+  notes?: string;
+};
+export type CropsConfig = {
+  rice?: CropCalendar;
+  others?: FieldCropConfig[];
+  upland?: UplandConfig;
+  /** Their plots lie along the roads and creeks (`<city>.lay.json`), and not all the same way. */
+  lay?: true;
+};
 
 /** How evenly a city's farms are spread over the crop calendar. */
 export type StaggerConfig = {

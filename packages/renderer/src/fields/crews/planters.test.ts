@@ -271,7 +271,8 @@ describe('a row of planters', () => {
   });
 
   it('looks up at the cursor, and only whoever is right by it', () => {
-    const [one] = rowOf(at(BUSY));
+    // Whoever stretches their back shows more of their face instead.
+    const one = rowOf(at(BUSY)).find((agent) => figureOf(agent) === PLANTER.plants);
     const crew = new Planters();
     const near = (cursor?: readonly [number, number], clock = 0) =>
       rowOf(at(BUSY, { clock, ...(cursor && { cursor }) }), crew);

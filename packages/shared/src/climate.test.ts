@@ -237,6 +237,21 @@ describe('crops beside rice', () => {
     expect(climate({ rice: { calendar, source: 'S' }, others: [] })).toBe(false);
     // The farms they grow on are those of the rice.
     expect(climate({ others: [corn] })).toBe(false);
+    // And so for what else is about their fields.
+    const upland = { areas: [{ share: 0.3 }], plants: { abaca: 3, cassava: 0 }, source: 'S' };
+    const palay = { calendar, source: 'S' };
+    expect(climate({ rice: palay, upland, lay: true })).toBe(true);
+    expect(climate({ upland })).toBe(false);
+    expect(climate({ lay: true })).toBe(false);
+    expect(climate({ rice: palay, lay: false })).toBe(false);
+    for (const wrong of [
+      { plants: {} },
+      { plants: { abaca: 0 } },
+      { plants: { mango: 1 } },
+      { areas: [] },
+      { source: '' },
+    ])
+      expect(climate({ rice: palay, upland: { ...upland, ...wrong } })).toBe(false);
   });
 });
 

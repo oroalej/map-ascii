@@ -99,6 +99,8 @@ export type Seen =
   | Known
   | 'corn'
   | 'sugarcane'
+  | 'upland'
+  | 'huts'
   | 'mist'
   | 'clouds'
   | 'mountain-clouds'

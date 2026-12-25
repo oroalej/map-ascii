@@ -1,13 +1,14 @@
 /** What there is under a place on the farmland, as the ground is drawn there (shader.ts). */
 import { Look, plotLook, type Farm } from './farms';
 import { Front, lanesOf, reach } from './fronts';
-import type { Spot } from './land';
+import type { Plot, Spot } from './land';
 
 /** What covers a farm there, in its own coordinates; nothing where no plot is on farmland. */
 export function lookAt(farm: Farm, at: Spot, time: number | undefined): Look | undefined {
-  const index = farm.order.findIndex((plot) =>
-    at.every((v, axis) => v >= plot.at[axis]! && v < plot.at[axis]! + plot.size[axis]!),
-  );
+  const holds = (plot: Plot) =>
+    at.every((v, axis) => v >= plot.at[axis]! && v < plot.at[axis]! + plot.size[axis]!);
+  if (farm.home && holds(farm.home)) return Look.yard;
+  const index = farm.order.findIndex(holds);
   const plot = farm.order[index];
   if (!plot) return undefined;
   const { before, after, front, corner, lane, done } = plotLook(farm, plot, index, time);
@@ -37,5 +38,6 @@ const UNDER: Partial<Record<Look, Under>> = {
   [Look.ridges]: 'earth',
   [Look.stalks]: 'earth',
   [Look.trash]: 'earth',
+  [Look.yard]: 'earth',
 };
 export const underOf = (look: Look): Under => UNDER[look] ?? 'crop';

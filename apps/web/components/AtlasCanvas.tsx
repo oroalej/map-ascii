@@ -12,7 +12,7 @@ import {
   type TrafficMix,
 } from '@atlas/shared';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { isCityEmergency, isCityRelief, isCityRunoff, isCitySilt } from '@/lib/guards';
+import { isCityEmergency, isCityLay, isCityRelief, isCityRunoff, isCitySilt } from '@/lib/guards';
 import {
   cropDateRequested,
   fullUniformsRequested,
@@ -69,7 +69,8 @@ const cellSchedule = (small: boolean): CellSchedule =>
 const loadEmergency = cityJson('emergency', isCityEmergency);
 const loadRelief = cityJson('relief', isCityRelief);
 const loadSilt = cityJson('silt', isCitySilt);
-/** Asked for by the renderer in the first hard rain. */
+/** Asked for by the renderer with the fields, and in the first hard rain. */
+const loadLay = cityJson('lay', isCityLay);
 const loadRunoff = cityJson('runoff', isCityRunoff);
 
 export function AtlasCanvas({
@@ -256,6 +257,7 @@ export function AtlasCanvas({
         climate,
         facades,
         runoff: climate?.runoff && (() => loadRunoff(slug)),
+        lay: climate?.crops?.lay && (() => loadLay(slug)),
         timezone,
         cityLife,
         dialogue,

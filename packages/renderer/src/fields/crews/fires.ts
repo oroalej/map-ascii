@@ -16,8 +16,8 @@ import type { WindNow } from '../../life/wind';
 import { between, easeOut } from '../../touch/ink';
 import type { Farm } from '../farms';
 import { coals, embers, heap as straw, pokes, stick } from '../figures/fires';
-import type { Spot } from '../land';
-import { crossed, onTrip } from '../commute';
+import { crossed, uncrossed, type Spot } from '../land';
+import { onTrip } from '../commute';
 import {
   Cast,
   farmsWith,
@@ -527,7 +527,7 @@ export class Fires implements Crew {
       const { x, y } = aside(tender, heaps, wide);
       const looks: Spot = [Math.cos(tender.way), Math.sin(tender.way)];
       const goes = onTrip(trip, crossed(farm, [x, y]), crossed(farm, looks));
-      const [at, way] = [crossed(farm, goes.at), crossed(farm, goes.way)];
+      const [at, way] = [uncrossed(farm, goes.at), uncrossed(farm, goes.way)];
       if (!inView({ x: at[0], y: at[1] })) continue;
       const { moves, beat } = tender;
       const walked = tender.walked + (trip?.walked ?? 0);

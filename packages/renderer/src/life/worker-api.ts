@@ -362,6 +362,9 @@ export function createLifeWorkerApi(
     setProcessions(routes: readonly ProcessionRoute[]) {
       world.setProcessions(routes);
     },
+    setFarmland(farmland: LifeInit['farmland']) {
+      world.setFarmland(farmland);
+    },
     setEmergency(data?: EmergencyData) {
       // Its stage may be still to come.
       config.emergency = data;

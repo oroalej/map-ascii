@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { HERE } from '../wildlife/frog-testing';
 import { BareLand } from './bare';
 import { Look } from './farms';
-import { inFarm, LAND } from './land';
+import { LAND } from './land';
+import { OPEN } from './lay';
 import { CROPS, farmsOn, ground } from './testing';
 
 const land = new BareLand(CROPS, [HERE[0] - 0.1, HERE[1] - 0.1, HERE[0] + 0.1, HERE[1] + 0.1]);
@@ -15,7 +16,7 @@ it('has the farms as they are drawn: bare where nothing stands and nobody works'
     for (let i = -8; i < 8; i++)
       for (let j = -8; j < 8; j++)
         for (const half of [0, 1] as const) {
-          const farm = farms.at(i, j, half);
+          const farm = farms.at([OPEN, i, j], half);
           const { look, job } = farm;
           const free = !job && [Look.dry, Look.stubble, Look.trash].some((one) => one === look);
           bare += +free;
@@ -25,7 +26,7 @@ it('has the farms as they are drawn: bare where nothing stands and nobody works'
             [0.04, 0.08],
             [0.96, 0.92],
           ] as const) {
-            const place = ground.map(inFarm(farm, [LAND.block * along, LAND.deep * across]));
+            const place = ground.mapIn(farm, [LAND.block * along, LAND.deep * across]);
             expect(crops.at(place), `${look} ${job}`).toBe(!free);
           }
         }

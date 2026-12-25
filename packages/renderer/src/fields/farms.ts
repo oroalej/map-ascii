@@ -15,6 +15,8 @@ import {
   type CropStage,
   type FieldPlant,
   type FieldStage,
+  type UplandConfig,
+  type UplandPlant,
 } from '@atlas/shared';
 import { sample } from '../life/exhaust';
 import { Front, lanesOf, type Corner } from './fronts';
@@ -28,6 +30,7 @@ import {
   type Plot,
   type Spot,
 } from './land';
+import { FieldLay, OPEN, type Block } from './lay';
 
 /** What a paddy is covered with (shader.ts draws each). */
 export const Look = {
@@ -56,6 +59,13 @@ export const Look = {
   plumes: 13,
   /** Cleared: the leaves lie where it stood. */
   trash: 14,
+  /** Round a farm hut: swept earth, a few beds and banana plants. */
+  yard: 15,
+  /** What grows in the small plots of the uplands, all year round. */
+  cassava: 16,
+  camote: 17,
+  abaca: 18,
+  coconut: 19,
 } as const;
 export type Look = (typeof Look)[keyof typeof Look];
 
@@ -109,7 +119,7 @@ export type Toil = keyof typeof WORK;
 export const isToil = (job: Job | undefined): job is Toil => job !== undefined && job in WORK;
 
 /** What a farm grows. */
-export type Plant = 'rice' | FieldPlant;
+export type Plant = 'rice' | FieldPlant | 'mixed';
 type Chore = readonly [job: Job, share: number, from: number, to: number];
 /** What there may be to do at each stage, for how many of the farms, and how far into it, 0-1. */
 const CHORES: Readonly<Record<CropStage, readonly Chore[]>> = {
@@ -188,6 +198,8 @@ export type Farm = FarmShape & {
   progress: number;
   tone: number;
   look: Look;
+  /** Of a farm with a bit of everything, what is on each of its plots. */
+  mixed: readonly Look[] | undefined;
   job: Job | undefined;
   /** Its plots on real farmland, in the order they are worked: along one row and back the other. */
   order: readonly Plot[];
@@ -206,7 +218,7 @@ export function farmDays(
   return Math.round((own - sample(seed, 2, 5)) * stagger.days);
 }
 
-type Growth = Pick<Farm, 'plant' | 'stage' | 'progress' | 'tone' | 'look'> & {
+type Growth = Pick<Farm, 'plant' | 'stage' | 'progress' | 'tone' | 'look' | 'mixed'> & {
   /** What there may be to do there (`jobOf`). */
   chores: readonly Chore[] | undefined;
 };
@@ -215,6 +227,9 @@ export type Lies = (farm: FarmShape, bounds: readonly number[]) => boolean;
 /** What a farm grows and how far that is on a day of the city's calendar. */
 export function growthOf(shape: FarmShape, calendar: Calendar, lies: Lies): Growth {
   const { crops, year, dayOfYear } = calendar;
+  const upland = crops?.upland && mixOf(shape, crops.upland, lies);
+  if (upland)
+    return { plant: 'mixed', stage: 'growing', progress: 0, tone: dayOfYear / 365, look: upland[0]!, mixed: upland, chores: undefined }; // prettier-ignore
   // Whole blocks of them, as whoever grows it has neighbors who do.
   let dice = sample(utilitySeed(`crops:${shape.block.join('/')}`), 0, 1);
   for (const { plant, areas, calendar: own, stagger } of crops?.others ?? []) {
@@ -228,12 +243,56 @@ export function growthOf(shape: FarmShape, calendar: Calendar, lies: Lies): Grow
           ? SPROUTS + progress * (1 - SPROUTS)
           : progress;
     const chores = FIELD_CHORES[plant][stage];
-    return { plant, stage, progress, tone, look: FIELD_LOOKS[plant][stage], chores };
+    return {
+      plant,
+      stage,
+      progress,
+      tone,
+      look: FIELD_LOOKS[plant][stage],
+      mixed: undefined,
+      chores,
+    };
   }
   const days = farmDays(shape, crops?.rice?.stagger);
   const { stage, progress } = cropStageAt(crops, year, dayOfYear + days)!;
   const chores = CHORES[stage];
-  return { plant: 'rice', stage, progress, tone: progress, look: LOOKS[stage], chores };
+  return {
+    plant: 'rice',
+    stage,
+    progress,
+    tone: progress,
+    look: LOOKS[stage],
+    mixed: undefined,
+    chores,
+  };
+}
+
+const UPLAND_LOOKS: Readonly<Record<UplandPlant, Look>> = {
+  cassava: Look.cassava,
+  camote: Look.camote,
+  abaca: Look.abaca,
+  coconut: Look.coconut,
+};
+/** What is on the plots of a farm that grows a bit of everything, if it is one. */
+function mixOf(shape: FarmShape, { areas, plants }: UplandConfig, lies: Lies) {
+  const area = areas.find(({ bounds }) => !bounds || lies(shape, bounds));
+  if (!area || sample(shape.seed, 0, 14) >= area.share) return undefined;
+  const kinds = Object.entries(plants) as [UplandPlant, number][];
+  const all = kinds.reduce((sum, [, weight]) => sum + weight, 0);
+  return shape.plots.map((_, i) => {
+    let dice = sample(shape.seed, i, 15) * all;
+    const [kind] = kinds.find(([, weight]) => (dice -= weight) < 0) ?? kinds[0]!;
+    return UPLAND_LOOKS[kind];
+  });
+}
+/** What covers one of its plots while nobody works there. */
+export const coverOf = (farm: Farm, plot: Plot): Look =>
+  plot === farm.home ? Look.yard : (farm.mixed?.[plot.row * 3 + plot.col] ?? farm.look);
+/** How far along a plot is, 0-1: what is planted at any time of the year has a date of its own. */
+export function toneOf(farm: Farm, plot: Plot): number {
+  if (!farm.mixed) return farm.tone;
+  const at = farm.tone + 7 * plot.own;
+  return at - Math.floor(at);
 }
 
 /** Which of the chores of its stage, if any, a farm has to do. */
@@ -307,7 +366,8 @@ export function plotLook(
   index: number,
   time: number | undefined,
 ): PlotLook {
-  const still = { before: farm.look, after: farm.look, front: Front.none, corner: [false, false], lane: 1, done: 0 } as const; // prettier-ignore
+  const cover = coverOf(farm, plot);
+  const still = { before: cover, after: cover, front: Front.none, corner: [false, false], lane: 1, done: 0 } as const; // prettier-ignore
   const { job } = farm;
   if (!isToil(job) || index < 0) return still;
   const { before, after, front, lane } = WORK[job];
@@ -348,7 +408,8 @@ export function workClock(seed: number, time: number, minutes: number, midnight?
   return Math.floor(midnight / DAY) * day + Math.min(day, Math.max(0, time - midnight - from * 60));
 }
 
-const keyOf = (i: number, j: number, half: 0 | 1) => ((i + 32768) * 65536 + (j + 32768)) * 2 + half;
+const keyOf = ([strip, i, j]: Block, half: 0 | 1) =>
+  (((strip + 1) * 4096 + (i + 2048)) * 4096 + (j + 2048)) * 2 + half;
 /** How many of them are kept, some views' worth from as far up as they are drawn: the oldest go. */
 const KEPT = 16_000;
 function keep<Of>(all: Map<number, Of>, key: number, one: Of) {
@@ -372,17 +433,15 @@ export class Farms {
   constructor(
     private covered: (farm: FarmShape, at: Spot) => boolean | undefined,
     private lies: Lies,
+    private lay = new FieldLay(),
   ) {}
 
   /** More of the map is in, or less: forgets the farms of these blocks. */
-  recover(
-    covered: (farm: FarmShape, at: Spot) => boolean | undefined,
-    blocks: readonly (readonly [number, number])[],
-  ) {
+  recover(covered: (farm: FarmShape, at: Spot) => boolean | undefined, blocks: readonly Block[]) {
     this.covered = covered;
     this.news++;
-    for (const [i, j] of blocks)
-      for (const half of [0, 1] as const) this.farms.delete(keyOf(i, j, half));
+    for (const block of blocks)
+      for (const half of [0, 1] as const) this.farms.delete(keyOf(block, half));
   }
   /** The city's date, and what grows there when. */
   update(calendar: Calendar) {
@@ -394,32 +453,47 @@ export class Farms {
     this.farms.clear();
   }
 
-  at(i: number, j: number, half: 0 | 1): Farm {
-    const key = keyOf(i, j, half);
+  /** Whether a place in a farm is in its own strip, rather than nearer to another line. */
+  private holds(farm: FarmShape, at: Spot): boolean {
+    const [strip, i, j] = farm.block;
+    if (strip === OPEN && !this.lay.lines.length) return true;
+    const found = this.lay.find(...inFarm(farm, at));
+    if (found?.strip !== strip) return false;
+    const [, col, row] = this.lay.blockOf(found);
+    return col === i && row === j;
+  }
+
+  at(block: Block, half: 0 | 1): Farm {
+    const key = keyOf(block, half);
     const known = this.farms.get(key);
     if (known) return known;
     let shape = this.shapes.get(key);
-    if (!shape) keep(this.shapes, key, (shape = farmShape([i, j], half)));
+    if (!shape) keep(this.shapes, key, (shape = farmShape(this.lay, block, half)));
     const { chores, ...growth } = growthOf(shape, this.calendar!, this.lies);
     const mapped = (plot: Plot) => {
       let on = 0;
       for (const x of LOOKED)
         for (const y of LOOKED) {
           const at = [plot.at[0] + plot.size[0] * x, plot.at[1] + plot.size[1] * y] as const;
-          // Nobody goes where the map has nothing: some of it stays blank for good.
-          if (this.covered(shape, at)) on++;
+          // Nobody goes where the map has nothing: some of it stays blank for good. Nor where
+          // the fields of the next road or creek have begun.
+          if (this.covered(shape, at) && this.holds(shape, at)) on++;
         }
       return on >= LOOKED.length ** 2 * 0.8;
     };
     // Asking the map about every plot is most of the work here, and to most farms nobody goes.
     let order: readonly Plot[] | undefined;
     const orderOf = () =>
-      (order ??= [0, 1, 2, 5, 4, 3].map((at) => shape.plots[at]!).filter(mapped));
+      (order ??= [0, 1, 2, 5, 4, 3]
+        .map((at) => shape.plots[at]!)
+        .filter((plot) => plot !== shape.home && mapped(plot)));
     let job = jobOf(shape, chores, growth.progress);
     if (job && orderOf().length < LEAST[job]) job = undefined;
     const farm: Farm = {
       ...shape,
       ...growth,
+      // A hut that the edge of the field would cut through is none.
+      home: shape.home && mapped(shape.home) ? shape.home : undefined,
       key,
       job,
       get order() {
@@ -431,12 +505,12 @@ export class Farms {
   }
 }
 
-/** The middle of a farm, on the land. */
+/** The middle of a farm, on the ground. */
 export const middleOf = (farm: FarmShape): Spot => inFarm(farm, [LAND.block / 2, LAND.deep / 2]);
 /** Whether the middle of a farm is within some bounds, for a ground (land.ts). */
 export const liesOn =
   (ground: Ground): Lies =>
   (farm, [west, south, east, north]) => {
-    const [lng, lat] = ground.map(middleOf(farm));
+    const [lng, lat] = ground.lngLat(middleOf(farm));
     return lng >= west! && lng <= east! && lat >= south! && lat <= north!;
   };

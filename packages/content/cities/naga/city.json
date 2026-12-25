@@ -3454,6 +3454,13 @@
           "source": "Road drying with covering at night (Philippine Star 2010, 2013; DPWH via GMA News 2018; PalayCheck, DA/PhilRice; FAO, Natural and solar drying), hand tractors for tilling and hauling (DOST 2026; PIDS), ducks herded on newly harvested paddies (UPLB, Half a century of progress in breeding and management of ducks) and straw burning, illegal under RA 9003 Sec. 48(3) (PhilRice 2016) are documented for the Philippines, not for Naga. All hours, shares and locations here are illustrative."
         }
       },
+      "lay": true,
+      "upland": {
+        "areas": [{ "share": 0.3, "bounds": [123.2725, 13.63, 123.335, 13.69] }],
+        "plants": { "cassava": 3, "camote": 3, "abaca": 3, "coconut": 2 },
+        "source": "Naga City, CLUP 2016-2030, Ecological Profile: in the uplands abaca is the most common, and farmers also grow coconut, corn, vegetables and other crops; Carolina, San Isidro, Pacol and Panicuason are upland and hilly farmland. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; root crops: the plan says that the soil suits them, and its zoning ordinance lists camote and cassava among the crops of the farm zone. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Zoning-Ordinance.pdf",
+        "notes": "Read as web searches quote them; the plan has no hectares for these crops by barangay. The share of the farms, the mix of plants and which plot grows what are illustrative."
+      },
       "others": [
         {
           "plant": "corn",

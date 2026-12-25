@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import {
   atWork,
   cornerOf,
+  coverOf,
   farmDays,
   Farms,
   isToil,
@@ -21,6 +22,7 @@ import {
   plotLook,
   roundOf,
   shiftOf,
+  toneOf,
   WORK,
   workClock,
   WORKDAY,
@@ -30,17 +32,21 @@ import {
   type Toil,
 } from './farms';
 import { Front } from './fronts';
+import { FieldLay, OPEN } from './lay';
 import { farmShape, inFarm, LAND, type FarmShape, type Spot } from './land';
-import { CROPS, farmsOn, farmWith } from './testing';
+import { bent, CROPS, farmsOn, farmWith } from './testing';
 
+/** On the plots of the uplands and round a hut, whatever the season. */
+const MIXED = [Look.yard, Look.cassava, Look.camote, Look.abaca, Look.coconut];
 const TOILS = Object.keys(WORK) as Toil[];
+const PLAIN = new FieldLay();
 const DAY = 24 * 60 * 60;
 /** The farms of so many blocks each way round one. */
 const shapesNear = (reach: number, [i0, j0]: readonly [number, number] = [0, 0]): FarmShape[] => {
   const out: FarmShape[] = [];
   for (let i = i0 - reach; i <= i0 + reach; i++)
     for (let j = j0 - reach; j <= j0 + reach; j++)
-      out.push(farmShape([i, j], 0), farmShape([i, j], 1));
+      out.push(farmShape(PLAIN, [OPEN, i, j], 0), farmShape(PLAIN, [OPEN, i, j], 1));
   return out;
 };
 const SHAPES = shapesNear(16, [40, -9]);
@@ -118,15 +124,18 @@ describe('jobs', () => {
     const farms = farmsOn(150, () => true);
     // Only what lies in the first two fifths of a farm is farmland.
     const near = ({ turned, block }: FarmShape, [u, v]: Spot) =>
-      (turned ? v - block[1] * LAND.block : u - block[0] * LAND.block) < 41;
+      (turned ? v - block[2] * LAND.block : u - block[1] * LAND.block) < 41;
     const some = farmsOn(150, (shape, at) => near(shape, inFarm(shape, at)));
     const none = farmsOn(150, () => false);
     let worked = 0;
     for (let i = 0; i < 24; i++)
       for (let j = 0; j < 24; j++)
         for (const half of [0, 1] as const) {
-          const [all, part, bare] = [farms, some, none].map((of) => of.at(i, j, half));
-          expect(all!.order.map(({ row, col }) => [row, col])).toEqual([[0, 0], [0, 1], [0, 2], [1, 2], [1, 1], [1, 0]]); // prettier-ignore
+          const [all, part, bare] = [farms, some, none].map((of) => of.at([OPEN, i, j], half));
+          const round = [[0, 0], [0, 1], [0, 2], [1, 2], [1, 1], [1, 0]].filter(([row, col]) => row !== all!.home?.row || col !== all!.home?.col); // prettier-ignore
+          // All the way round, but for the plot that somebody lives on.
+          expect(all!.order.map(({ row, col }) => [row, col])).toEqual(round);
+          expect(round).toHaveLength(all!.home ? 5 : 6);
           expect(part!.order.length).toBeGreaterThan(0);
           for (const { at, size } of part!.order) expect(at[0] + 0.92 * size[0]).toBeLessThan(41);
           expect(bare!.order).toEqual([]);
@@ -147,39 +156,40 @@ describe('jobs', () => {
       () => true,
     );
     farms.update({ crops: CROPS, year: 2026, dayOfYear: 10 });
-    const [here, there] = [farms.at(1, 1, 0), farms.at(2, 1, 0)];
+    const [here, there] = [farms.at([OPEN, 1, 1], 0), farms.at([OPEN, 2, 1], 0)];
     expect(here).toMatchObject({ order: [], job: undefined });
     // Once that part of it is in, its farms are worked out anew.
     const { news } = farms;
-    farms.recover(() => true, [[1, 1]]);
+    farms.recover(() => true, [[OPEN, 1, 1]]);
     expect(farms.news).toBeGreaterThan(news);
-    expect(farms.at(1, 1, 0).order).toHaveLength(6);
-    expect(farms.at(2, 1, 0)).toBe(there);
+    expect(farms.at([OPEN, 1, 1], 0).order).toHaveLength(6);
+    expect(farms.at([OPEN, 2, 1], 0)).toBe(there);
   });
 
   it('keeps only so many of them', () => {
     const farms = farmsOn(10);
-    const [first, second] = [farms.at(0, 0, 0), farms.at(0, 0, 1)];
-    for (let i = 1; i <= 7999; i++) for (const half of [0, 1] as const) farms.at(i, 0, half);
-    expect(farms.at(0, 0, 0)).toBe(first);
-    farms.at(-1, 0, 0);
-    expect(farms.at(0, 0, 1)).toBe(second);
-    expect(farms.at(0, 0, 0)).not.toBe(first);
+    const [first, second] = [farms.at([OPEN, 0, 0], 0), farms.at([OPEN, 0, 0], 1)];
+    for (let i = 1; i <= 7999; i++)
+      for (const half of [0, 1] as const) farms.at([OPEN, i, 0], half);
+    expect(farms.at([OPEN, 0, 0], 0)).toBe(first);
+    farms.at([OPEN, -1, 0], 0);
+    expect(farms.at([OPEN, 0, 0], 1)).toBe(second);
+    expect(farms.at([OPEN, 0, 0], 0)).not.toBe(first);
   });
 
   it('keeps a farm all day, and has another look at it the next', () => {
     const farms = farmsOn(10);
-    const farm = farms.at(3, 4, 1);
-    expect(farms.at(3, 4, 1)).toBe(farm);
+    const farm = farms.at([OPEN, 3, 4], 1);
+    expect(farms.at([OPEN, 3, 4], 1)).toBe(farm);
     farms.update({ crops: CROPS, year: 2026, dayOfYear: 10 });
-    expect(farms.at(3, 4, 1)).toBe(farm);
+    expect(farms.at([OPEN, 3, 4], 1)).toBe(farm);
     farms.update({ crops: CROPS, year: 2026, dayOfYear: 11 });
-    const next = farms.at(3, 4, 1);
+    const next = farms.at([OPEN, 3, 4], 1);
     expect(next).not.toBe(farm);
     expect(next.key).toBe(farm.key);
     const keys = new Set<number>();
     for (let i = -20; i < 20; i++)
-      for (let j = -20; j < 20; j++) for (const half of [0, 1] as const) keys.add(farms.at(i, j, half).key); // prettier-ignore
+      for (let j = -20; j < 20; j++) for (const half of [0, 1] as const) keys.add(farms.at([OPEN, i, j], half).key); // prettier-ignore
     expect(keys.size).toBe(3200);
   });
 });
@@ -206,7 +216,7 @@ it.each(calendars.filter(({ rice }) => (rice?.stagger?.offSeason ?? 0) >= 0.4))(
       for (let di = -8; di <= 8; di++)
         for (let dj = -8; dj <= 8; dj++)
           for (const half of [0, 1] as const) {
-            const { job } = farms.at(i + di, j + dj, half);
+            const { job } = farms.at([OPEN, i + di, j + dj], half);
             if (job) nearest.set(job, Math.min(nearest.get(job) ?? Infinity, Math.hypot(di, dj)));
           }
       for (const job of jobs) {
@@ -228,7 +238,10 @@ describe('what grows', () => {
     const farms = new Farms(() => true, lies);
     farms.update({ crops, year: 2026, dayOfYear: 100 });
     return Array.from({ length: 60 }, (_, i) =>
-      Array.from({ length: 30 }, (_, j) => [farms.at(i, j, 0).plant, farms.at(i, j, 1).plant]),
+      Array.from({ length: 30 }, (_, j) => [
+        farms.at([OPEN, i, j], 0).plant,
+        farms.at([OPEN, i, j], 1).plant,
+      ]),
     ).flat();
   };
   const shareOf = (plants: string[][], plant: string) =>
@@ -265,13 +278,13 @@ describe('what grows', () => {
     };
     const farms = new Farms(
       () => true,
-      ({ block }, bounds) => (bounds === east ? block[0] > 20 : bounds === west && block[0] < 10),
+      ({ block }, bounds) => (bounds === east ? block[1] > 20 : bounds === west && block[1] < 10),
     );
     farms.update({ crops, year: 2026, dayOfYear: 100 });
     const between = new Set<string>();
     for (let i = 0; i < 30; i++)
       for (let j = 0; j < 20; j++) {
-        const { plant } = farms.at(i, j, 0);
+        const { plant } = farms.at([OPEN, i, j], 0);
         if (i > 20 || i < 10) expect(plant).toBe('corn');
         else between.add(plant);
       }
@@ -293,7 +306,7 @@ describe('what grows', () => {
       let before = 0;
       for (let day = 0; day < 365; day++) {
         farms.update({ crops, year: 2026, dayOfYear: day });
-        const farm = farms.at(5, 5, 0);
+        const farm = farms.at([OPEN, 5, 5], 0);
         const { stage, tone, look } = farm;
         stages.add(stage);
         looks.add(look);
@@ -311,7 +324,7 @@ describe('what grows', () => {
     expect([...stages].sort()).toEqual([...new Set([...CROP_STAGES, ...FIELD_STAGES])].sort());
     // The rest is only there while somebody works.
     const worked = TOILS.flatMap((job) => [WORK[job].before, WORK[job].after]);
-    for (const look of Object.values(Look)) expect(looks.has(look) || worked.includes(look as never)).toBe(true); // prettier-ignore
+    for (const look of Object.values(Look)) expect(looks.has(look) || worked.includes(look as never) || MIXED.includes(look as never), `${look}`).toBe(true); // prettier-ignore
   });
 });
 
@@ -395,8 +408,8 @@ describe('a round of a farm', () => {
   });
 
   it('has each farm at a time of its own, also before the clock starts', () => {
-    const turns = Array.from({ length: 12 }, (_, i) => shiftOf(farmOf('fill', i), 'fill', 0));
-    expect(new Set(turns.map(({ turn, since }) => `${turn} ${Math.round(since)}`)).size).toBeGreaterThan(6); // prettier-ignore
+    const turns = Array.from({ length: 20 }, (_, i) => shiftOf(farmOf('fill', i), 'fill', 0));
+    expect(new Set(turns.map(({ turn, since }) => `${turn} ${Math.round(since)}`)).size).toBeGreaterThan(10); // prettier-ignore
     const farm = farmOf('fill');
     for (const time of [-1, -5000, -1e6]) {
       const { turn, since, done } = shiftOf(farm, 'fill', time);
@@ -468,11 +481,12 @@ describe('a round of a farm', () => {
   it('leaves the plots nobody works as the season has them', () => {
     const farm = farmOf('reap');
     const still = { before: Look.gold, after: Look.gold, front: Front.none, done: 0 };
-    expect(plotLook(farm, farm.plots[0]!, -1, 500)).toMatchObject(still);
-    expect(plotLook({ ...farm, job: 'guard' }, farm.plots[0]!, 0, 500)).toMatchObject(still);
+    const [plot] = farm.order;
+    expect(plotLook(farm, plot!, -1, 500)).toMatchObject(still);
+    expect(plotLook({ ...farm, job: 'guard' }, plot!, 0, 500)).toMatchObject(still);
     const idle: Farm = { ...farm, job: undefined };
     for (const time of [undefined, 0, 9999])
-      expect(plotLook(idle, idle.plots[3]!, 3, time)).toMatchObject(still);
+      expect(plotLook(idle, idle.order[3]!, 3, time)).toMatchObject(still);
   });
 
   it('lets water in from the ditch between the rows', () => {
@@ -546,4 +560,81 @@ describe('the hours', () => {
       }
     }
   });
+});
+
+describe('farms of the uplands', () => {
+  const upland = {
+    areas: [{ share: 0.3, bounds: [1, 0, 2, 1] as [number, number, number, number] }],
+    plants: { cassava: 1, camote: 1, abaca: 3, coconut: 1 },
+    source: 'test',
+  };
+  const farms = new Farms(
+    () => true,
+    ({ block }) => block[1] >= 0,
+  );
+  farms.update({ crops: { ...CROPS, upland }, year: 2026, dayOfYear: 200 });
+  const all = shapesNear(24).map(({ block, half }) => farms.at(block, half));
+  const mixed = all.filter(({ plant }) => plant === 'mixed');
+
+  it('grow a bit of everything, on as many as the pack says and only where it says', () => {
+    expect(mixed.every(({ block }) => block[1] >= 0)).toBe(true);
+    expect(mixed.length / all.filter(({ block }) => block[1] >= 0).length).toBeCloseTo(0.3, 1);
+    const looks = mixed.flatMap((farm) => farm.plots.map((plot) => coverOf(farm, plot)));
+    const share = (look: Look) => looks.filter((is) => is === look).length / looks.length;
+    expect(share(Look.abaca)).toBeGreaterThan(2 * share(Look.cassava));
+    for (const look of MIXED) expect(share(look), `${look}`).toBeGreaterThan(0.02);
+    expect(looks.every((look) => MIXED.includes(look as never))).toBe(true);
+  });
+
+  it('have nobody at any of the work of the plain, and each plot at a date of its own', () => {
+    for (const farm of mixed.slice(0, 40)) {
+      expect(farm.job).toBeUndefined();
+      const tones = farm.plots.map((plot) => toneOf(farm, plot));
+      expect(new Set(tones).size).toBe(6);
+      for (const tone of tones) {
+        expect(tone).toBeGreaterThanOrEqual(0);
+        expect(tone).toBeLessThan(1);
+      }
+      for (const [i, plot] of farm.order.entries())
+        expect(plotLook(farm, plot, i, 500)).toMatchObject({
+          before: coverOf(farm, plot),
+          done: 0,
+        });
+    }
+  });
+});
+
+describe('farms with a hut', () => {
+  it('have nobody work on its plot, and nothing of the crop there', () => {
+    const homes = shapesNear(12)
+      .map(({ block, half }) => farmsOn().at(block, half))
+      .filter(({ home }) => home);
+    expect(homes.length).toBeGreaterThan(100);
+    for (const farm of homes) {
+      expect(farm.order).toHaveLength(5);
+      expect(farm.order).not.toContain(farm.home);
+      expect(coverOf(farm, farm.home!)).toBe(Look.yard);
+    }
+  });
+
+  it('have none where its plot is not all farmland, and grow something there instead', () => {
+    const farms = farmsOn(150, () => false);
+    for (const { block, half } of shapesNear(6)) expect(farms.at(block, half).home).toBeUndefined();
+  });
+});
+
+it('ends a farm where the fields of the next road or creek begin', () => {
+  const farms = farmsOn(150, undefined, bent.lay);
+  let cut = 0;
+  for (const block of bent.lay.blocks([9000, 9000, 11_500, 11_000]))
+    for (const half of [0, 1] as const) {
+      const farm = farms.at(block, half);
+      const plots = farm.order.length + +!!farm.home;
+      cut += +(plots < 6);
+      for (const { at, size } of farm.order) {
+        const middle = inFarm(farm, [at[0] + size[0] / 2, at[1] + size[1] / 2]);
+        expect(bent.lay.blockOf(bent.lay.find(...middle)!)).toEqual([...block]);
+      }
+    }
+  expect(cut).toBeGreaterThan(20);
 });

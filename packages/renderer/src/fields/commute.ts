@@ -5,7 +5,7 @@
  */
 import { walkFlap } from '../life/people';
 import { middleOf, type Farm } from './farms';
-import type { Box, FarmShape, Spot } from './land';
+import { crossed, type Box, type Spot } from './land';
 
 /** m/s: at the end of the day, in the morning, and from a storm or right after one. */
 const PACE = { home: 1.25, back: 1.5, runs: 2.7 } as const;
@@ -31,7 +31,7 @@ export type Trip = {
 type Known = {
   /** How far off they are, m: 0 at work, Infinity at home. */
   gone: number;
-  /** Towards the edge they go to, on the land. */
+  /** Towards the edge they go to, on the ground. */
   out: Spot;
   home: boolean;
   farm: Farm;
@@ -42,7 +42,7 @@ export class Commute {
   private clock = NaN;
   private minutes = NaN;
 
-  /** `works` says whose day it is, `view` is what is seen of the land. */
+  /** `works` says whose day it is, `view` is what is seen of the ground, m. */
   step(
     farms: readonly Farm[],
     works: (farm: Farm) => boolean,
@@ -101,8 +101,6 @@ function nearestEdge([x, y]: Spot, [x0, y0, x1, y1]: Box): Spot {
 const farAlong = ([x, y]: Spot, [u, v]: Spot, [x0, y0, x1, y1]: Box) =>
   Math.max(0, u ? (u < 0 ? x - x0 : x1 - x) : v < 0 ? y - y0 : y1 - y);
 
-/** A direction on the land in a farm's own coordinates, or the other way round. */
-export const crossed = ({ turned }: FarmShape, [u, v]: Spot): Spot => (turned ? [v, u] : [u, v]);
 /** `from` turned `share` of the way to `to`, the short way round. */
 export function turned(from: Spot, to: Spot, share: number): Spot {
   const [a, b] = [Math.atan2(from[1], from[0]), Math.atan2(to[1], to[0])];

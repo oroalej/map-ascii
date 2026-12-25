@@ -63,7 +63,7 @@ export type LegendEntryId =
   | `info:season-${'lanterns' | 'bunting' | 'stalls' | 'installations' | 'fireworks' | 'candles' | 'visitors' | 'congregations'}`
   | `class:${RenderClass}`
   | `life:${LifeFocus}`
-  | `info:${'shops' | 'tarps' | 'blooms' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane'}`;
+  | `info:${'shops' | 'tarps' | 'blooms' | 'sprouts' | 'weeds' | 'plants' | 'fish' | 'frogs' | 'termites' | 'puddles' | 'runoff' | 'flood' | 'mud' | 'mist' | 'clouds' | 'mountain-clouds' | 'fireflies' | 'servings' | 'streetlights' | 'crosswalks' | 'sidewalks' | 'stop-lines' | 'humps' | 'asphalt' | 'one-way' | 'traffic-signals' | 'pedestrian-signals' | 'utilities' | 'palay' | 'corn' | 'sugarcane' | 'upland' | 'huts'}`;
 
 export type LegendEntry = {
   /** Stable identity, independent of display wording and currently visible class membership. */
@@ -236,6 +236,8 @@ const WILD: readonly (readonly [Known | AtCrash | 'termites', string, string, nu
 const CROPS = [
   ['corn', 'Corn (illustrative)', 'x*x*', 0x58d862],
   ['sugarcane', 'Sugarcane (illustrative)', '/|\\|', 0x8fd070],
+  ['upland', 'Root crops, abaca and coconut (illustrative)', '%~*o', 0x6fc06a],
+  ['huts', 'Farm huts (illustrative)', '/=\\', 0xd0a066],
 ] as const;
 /** Water that stands on a street, in the color it is drawn in there (shaders/drawings/streets.ts). */
 const PUDDLE = '#7394b3';
