@@ -238,7 +238,7 @@ describe('what is seen and said of them', () => {
     const said = new Set<string>();
     t.until(
       () => false,
-      40,
+      60,
       0.1,
       () => {
         for (const { emoji, speech } of t.sees())

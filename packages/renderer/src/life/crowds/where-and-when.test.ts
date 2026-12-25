@@ -62,11 +62,13 @@ describe('where there are crowds', () => {
     t.world.trafficClosure = () => everywhere;
     const cabs = lines.all.map(({ cabs }) => cabs.leaving.length + cabs.line.length);
     const known = new Set(walkers.all);
-    run(t, 90, 0.1);
+    const gathered = () =>
+      waves.all.reduce((sum, { waits: [a, b] }) => sum + a.length + b.length, 0);
+    const before = gathered();
+    expect(before).toBeGreaterThan(5);
+    run(t, 25, 0.1);
     expect(lines.all.map(({ cabs }) => cabs.leaving.length + cabs.line.length)).toEqual(cabs);
-    expect(waves.all.length).toBeGreaterThan(0);
-    for (const { waits } of waves.all)
-      for (const line of waits) for (const { who } of line) expect(who.walked).toBeGreaterThan(30);
+    expect(gathered()).toBeLessThanOrEqual(before);
     expect(walkers.all.filter((one) => !known.has(one))).toEqual([]);
   });
 

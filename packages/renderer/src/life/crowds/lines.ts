@@ -7,7 +7,7 @@ import { between, clamp, dist, lerp, type Point } from '../../math';
 import { hashString, random } from '../random';
 import type { TileLife } from '../tile/tile-life';
 import { goOn, onFoot, type Afoot, type Company } from './afoot';
-import { Cabs, type Cab, type CabTraffic } from './cabs';
+import { Cabs, letsIn, type Cab, type CabTraffic } from './cabs';
 import { alone, family } from './company';
 import type { Doing } from './cues';
 import type { Goal } from './goals';
@@ -183,10 +183,12 @@ export class Lines {
   private fits(net: CrowdNet, craft: Craft, at: Point & { hx: number; hy: number }): boolean {
     const far = craft === 'tricycle' ? 12 : 16,
       off = { x: at.x + at.hx * STANDS.joins, y: at.y + at.hy * STANDS.joins };
+    const lane = (p: Point) =>
+      laneAt(net.plan, this.tiles(), (life, q) => this.traffic.owns(life, q), p, at);
+    const out = lane(at) && lane(off);
     return (
-      [at, off].every((p) =>
-        laneAt(net.plan, this.tiles(), (life, q) => this.traffic.owns(life, q), p, at),
-      ) &&
+      !!out &&
+      letsIn(out, craft) &&
       this.all.every(({ stand }) => dist(stand.at, at) > far + STANDS.slots[stand.craft][1] * 3.4)
     );
   }

@@ -26,6 +26,11 @@ export const WAVES = {
   comes: [0.6, 4],
   /** They stand in rows behind the curb, m. */
   rows: { first: 0.5, deep: 0.62, wide: 0.7 },
+  /**
+   * Whoever gets to the curb later than so many s after it turned waits for the next pack: a trickle
+   * of people all through the green would keep everybody who turns there from going at all.
+   */
+  opens: 4,
   /** So long after one another they step off, s, for each row. */
   steps: [0.1, 0.55],
   pace: [1.15, 1.6],
@@ -59,6 +64,8 @@ type Wave = {
   across: { one: Pedestrian; to: Curb }[];
   off: Afoot[];
   next: [number, number];
+  /** For how long people may go already, s. */
+  open: number;
 };
 
 export class Waves {
@@ -146,7 +153,7 @@ export class Waves {
     if (curbs.some(({ doors }) => !doors.length)) return;
     return {
       ...{ key: crossing.id, life, crossing, curbs, long, waits: [[], []], across: [], off: [] },
-      next: [0, 0],
+      ...{ next: [0, 0], open: 0 },
     };
   }
 
@@ -166,6 +173,7 @@ export class Waves {
       busy === undefined
         ? 0
         : Math.round(between(WAVES.pack, busy) * (0.7 + 0.6 * ((hashString(wave.key) % 89) / 89)));
+    wave.open = state === 'walk' ? wave.open + dt : 0;
     for (const side of [0, 1] as const) {
       const curb = curbs[side],
         line = waits[side];
@@ -179,7 +187,7 @@ export class Waves {
       }
       const middle = { x: curb.at.x + (curb.hx * long) / 2, y: curb.at.y + (curb.hy * long) / 2 };
       const goes =
-        state === 'walk' ||
+        (state === 'walk' && wave.open < WAVES.opens) ||
         (state === 'dark' &&
           line.length >= size &&
           streetClear(traffic(middle), middle, long / 2, WAVES.dark));

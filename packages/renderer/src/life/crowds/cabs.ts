@@ -6,6 +6,7 @@ import { between, clamp, dist, lerp, type Point } from '../../math';
 import { inTile } from '../geometry';
 import type { Mover } from '../tile/actors';
 import type { TileLife } from '../tile/tile-life';
+import { trapped } from '../tile/way-round';
 import { VEHICLES } from '../vehicles';
 import { MAX_TILE_AGENTS } from '../config';
 import type { CrashWorld } from '../crash';
@@ -18,6 +19,7 @@ import {
   placeIn,
   spacing,
   STANDS,
+  type Craft,
   type Lane,
   type Stand,
 } from './stands';
@@ -91,6 +93,29 @@ function follow(cab: Cab, { points, along }: Curve) {
     ...{ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t },
     ...{ hx: (b.x - a.x) / run, hy: (b.y - a.y) / run },
   });
+}
+
+/** Somebody of the traffic there: right in the lane, with nothing left of what they were at. */
+function placedIn({ life, line, dir, at, length }: Lane, mover: Mover): Mover | undefined {
+  const along = (dir === 1 ? at : length - at) * life.perMeter,
+    trial = life.placeSeed({ ...mover, line, dir }, along);
+  if (!trial || !inTile(trial)) return;
+  const straight = { lat: undefined, latYaw: undefined, roadShift: undefined, maneuver: undefined };
+  return Object.assign(trial, straight);
+}
+/**
+ * Whether one could ever get into the traffic there: not in the middle of a junction, where whoever
+ * comes from beside the street would stand in everybody's way for good.
+ */
+export function letsIn(lane: Lane, craft: Craft): boolean {
+  const { life } = lane,
+    { paints, speed } = VEHICLES[craft];
+  const one = placedIn(lane, {
+    ...{ kind: 'vehicle', vehicle: craft, paint: paints[0]!, line: lane.line, dir: lane.dir },
+    ...{ from: 0, d: 0, x: 0, y: 0, hx: 1, hy: 0, lane: 0.3, pause: 0, rank: 0 },
+    speed: 6 * speed * life.perMeter,
+  });
+  return !!one && life.junctionIndex.canSpawnVehicle(one) && !trapped(life, one);
 }
 
 type Approach = { link: Link; pull: number; lane?: Lane | undefined };
@@ -288,19 +313,9 @@ export class Cabs {
   private joinsAt(cab: Cab) {
     const lane = this.lane(this.stand.head + STANDS.joins);
     if (!lane) return;
-    const { life, line, dir, at, length } = lane,
-      { perMeter } = life;
-    const trial = life.placeSeed(
-      { ...cab.mover, line, dir },
-      (dir === 1 ? at : length - at) * perMeter,
-    );
-    if (!trial || !inTile(trial)) return;
-    Object.assign(trial, {
-      lat: undefined,
-      latYaw: undefined,
-      roadShift: undefined,
-      maneuver: undefined,
-    });
+    const { life } = lane,
+      trial = placedIn(lane, cab.mover);
+    if (!trial) return;
     const { x, y, hx, hy } = life.pose(trial);
     return { lane, pose: { ...this.net.plan.from(life.tile, { x, y }), hx, hy } };
   }
