@@ -1,7 +1,7 @@
-import { searchOptions, type SearchEntry } from '@atlas/shared';
+import { searchOptions, type MountainConfig, type SearchEntry } from '@atlas/shared';
 import MiniSearch from 'minisearch';
 import { describe, expect, it } from 'vitest';
-import { groupResults, search, TYPE_ORDER } from './search';
+import { groupResults, mountainEntry, search, TYPE_ORDER, withEntry } from './search';
 import { isSearchIndexFile } from './guards';
 
 const entry = (
@@ -83,5 +83,31 @@ describe('search', () => {
     expect(search(city, 'cathed')[0]!.entries[0]!.name).toBe('Naga Metropolitan Cathedral');
     expect(search(city, 'penafrancia')[0]!.entries[0]!.id).toBe('osm:node/3');
     expect(search(city, '   ')).toEqual([]);
+  });
+
+  it("brings the pack's mountain first by any of its names, above the streets named after it", () => {
+    const mountain: MountainConfig = {
+      name: { en: 'Mount Sample', fil: 'Bundok Sample' },
+      altNames: ['Mt. Sample', 'clouds'],
+      view: { lat: 13.65, lng: 123.35, zoom: 15 },
+      foot: 100,
+      clouds: { hours: [], months: [], cap: [] },
+      source: 'Synthetic',
+    };
+    const streets = [
+      entry('street/sample', 'Sample Street', 'street'),
+      entry('street/trail', 'Mount Sample Trail', 'street'),
+    ];
+    const loaded = new MiniSearch<SearchEntry>(searchOptions);
+    loaded.addAll(streets);
+    const published = { entries: new Map(streets.map((e) => [e.id, e])), index: loaded };
+    const place = mountainEntry(mountain);
+    expect(place).toMatchObject({ type: 'landmark', lat: 13.65, lng: 123.35, zoomHint: 15 });
+    withEntry(published, place);
+    // The index is one for all who search, and has it by now.
+    const both = withEntry(published, place);
+    for (const query of ['sample', 'mount sample', 'mt sample', 'Bundok', 'clouds'])
+      expect(search(both, query)[0]!.entries, query).toEqual([place]);
+    expect(search(both, 'sample').map(({ type }) => type)).toEqual(['landmark', 'street']);
   });
 });

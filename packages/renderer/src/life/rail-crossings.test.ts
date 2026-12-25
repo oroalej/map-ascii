@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { metersPerUnit } from '../raster/geometry';
 import { LifeBuilder, LifeLine, type LifeGeometry } from './geometry';
 import { RAIL_CROSSING } from './rail-crossings';
-import { TileLife } from './simulate';
+import { TileLife, type Mover } from './simulate';
+import { VEHICLES } from './vehicles';
 
 const tile = { z: 16, x: 55192, y: 30266 };
 const pm = 1 / metersPerUnit(tile);
@@ -246,4 +247,35 @@ describe('finding level crossings', () => {
     );
     expect(crossingsOf(b.finish())).toEqual([]);
   });
+});
+
+it('keeps whoever backs up beyond the rails off them', () => {
+  const b = new LifeBuilder();
+  rail(b);
+  b.line(
+    [
+      { x: 0, y: 2000 },
+      { x: 4095, y: 2000 },
+    ],
+    LifeLine.roadMajor,
+    12,
+  );
+  const life = new TileLife(tile, b.finish(), 1);
+  const half = VEHICLES.car.length / 2;
+  /** A car that heads east with its middle `past` metres beyond the rails. */
+  const onto = (past: number) =>
+    life.railCrossings.backsOnto({
+      kind: 'vehicle',
+      vehicle: 'car',
+      line: 1,
+      from: life.geo.starts[1]!,
+      dir: 1,
+      d: 2000 + past * pm,
+    } as Mover);
+  expect(onto(RAIL_CROSSING.stopBack + half + 0.1)).toBe(false);
+  expect(onto(RAIL_CROSSING.stopBack + half - 0.1)).toBe(true);
+  expect(onto(0.1)).toBe(true);
+  // The rails are ahead of its middle, so backing up is its shortest way off them.
+  expect(onto(-0.1)).toBe(false);
+  expect(onto(-RAIL_CROSSING.stopBack - half)).toBe(false);
 });

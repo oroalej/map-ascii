@@ -20,22 +20,28 @@ import {
   voice,
 } from './dsp';
 import { BREEZE_SHOTS } from './breeze';
+import { BOUGH_SHOTS } from './boughs';
+import { ROOFING_SHOTS } from './roofing';
 import { CRITTER_SHOTS } from './critters';
 import { STEP_SHOTS } from './footsteps';
+import { WADING_SHOTS } from './wading';
 import { DEVOTION_SHOTS } from './devotion';
 import { CHICKEN_SHOTS } from './chickens';
 import { DUCK_SHOTS } from './ducks';
 import { FIELD_SHOTS } from './fields';
 import { HAND_SHOTS } from './hands';
 import { HAWKER_SHOTS } from './hawkers';
+import { LOT_SHOTS } from './lot-shots';
 import { PLACE_SHOTS } from './places';
 import { POWER_SHOTS } from './power';
+import { PUSHING_SHOTS } from './pushing';
 import { RIVER_SHOTS } from './river';
 import { SWITCH_SHOTS } from './switches';
 import type { MadeShot } from './synth';
 import { TOUCH_SHOTS } from './touch';
 import { VEHICLE_SHOTS } from './vehicles';
 import { WING_SHOTS } from './wings';
+import { WORK_SHOTS } from './works';
 
 export const SHOTS: Record<MadeShot, Build> = {
   // A large church bell. A bell is tuned so its partials form hum, prime, tierce (a minor third),
@@ -1663,18 +1669,24 @@ export const SHOTS: Record<MadeShot, Build> = {
   ...DEVOTION_SHOTS,
   ...BREEZE_SHOTS,
   ...STEP_SHOTS,
+  ...WADING_SHOTS,
   ...VEHICLE_SHOTS,
   ...TOUCH_SHOTS,
+  ...BOUGH_SHOTS,
+  ...ROOFING_SHOTS,
   ...HAND_SHOTS,
   ...HAWKER_SHOTS,
   ...POWER_SHOTS,
+  ...PUSHING_SHOTS,
   ...SWITCH_SHOTS,
   ...CHICKEN_SHOTS,
   ...WING_SHOTS,
   ...CRITTER_SHOTS,
+  ...WORK_SHOTS,
   ...RIVER_SHOTS,
   ...DUCK_SHOTS,
   ...FIELD_SHOTS,
+  ...LOT_SHOTS,
 };
 
 /** One sound of a word: when, how long, and the voice that makes it. */

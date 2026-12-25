@@ -15,7 +15,7 @@ const field: Land = () => 'farmland';
 function play(land: Land, more: Parameters<typeof sceneOn>[1] = {}) {
   const frogs = new Frogs();
   const scene = sceneOn(land, more);
-  let weather: Wetness = { rain: 0, wet: 0 };
+  let weather: Wetness | undefined;
   let touches: readonly LiveTouch[] = [];
   const croaks = new Map<string, FrogCue>();
   const hops = new Map<string, FrogCue & { wet: boolean }>();

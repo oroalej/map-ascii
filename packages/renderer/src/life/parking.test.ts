@@ -2,10 +2,11 @@ import type { CityLifeConfig } from '@atlas/shared';
 import { CityLife } from '@atlas/shared/schemas';
 import { describe, expect, it } from 'vitest';
 import { metersPerUnit, tileToLngLat } from '../raster/geometry';
-import { activityChanged, activityLevels, DISTRICT } from './config';
+import { activityChanged, activityLevels, DISTRICT, PARKED } from './config';
 import { LifeBuilder, LifeLine } from './geometry';
 import { LifeWorld, TileLife, type Parked } from './simulate';
 import { worldTiles } from './testing/scenarios';
+import { VEHICLES } from './vehicles';
 
 const tile = { z: 16, x: 55192, y: 30266 };
 const perMeter = 1 / metersPerUnit(tile);
@@ -91,6 +92,30 @@ describe('parking through the day', () => {
       expect(p.share).toBeGreaterThanOrEqual(0);
       expect(p.share).toBeLessThan(1);
     }
+  });
+
+  it('leaves the middle of a street through a lot free, but not its edges', () => {
+    const y = 2000,
+      width = 6;
+    const lot = (streets: boolean) => {
+      const b = new LifeBuilder();
+      const across = [
+        { x: 0, y },
+        { x: 4095, y },
+      ];
+      if (streets) b.line(across, LifeLine.roadMinor, width, 1);
+      // A row across the street, a little further along it each time.
+      for (let i = 0; i < 40; i++) b.spot({ x: 200 + i * 90, y: y + (i / 4 - 5) * perMeter }, 1, 0);
+      return new TileLife(tile, b.finish(), 5).parked;
+    };
+    const reach = (p: Parked) =>
+      Math.abs(p.y - y) / perMeter - VEHICLES[p.vehicle].width / 2 - PARKED.way / 2;
+    const without = lot(false),
+      parked = lot(true);
+    expect(without.some((p) => reach(p) < -0.5)).toBe(true);
+    // Nobody else moves for it.
+    expect(parked).toEqual(without.filter((p) => reach(p) >= 0));
+    expect(parked.some((p) => reach(p) < (width - PARKED.way) / 2)).toBe(true);
   });
 
   it('gives a car the same slot and share however often the tile is rebuilt', () => {

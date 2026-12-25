@@ -4,8 +4,11 @@ import { SHOT_GAIN, swarming, type Level } from './mix';
 import type { ShotName } from './synth';
 import { atHand, clamp, closeness, fade, hearFrom, nearness, ramp } from './view';
 
-/** One sound of one animal, now; `who` always has the same take of it. */
-export type Cry = { name: ShotName; rate: number; level: Level; who?: number };
+/**
+ * One sound of one animal or worker (crews.ts), now or `delay` seconds from now; `who` always has the
+ * same take of it.
+ */
+export type Cry = { name: ShotName; rate: number; level: Level; who?: number; delay?: number };
 
 /** So few croaks, or landings, are heard at a time, s, unless a nearer frog joins in. */
 const FEW = 2;
@@ -21,8 +24,8 @@ const FAINT = 0.004;
 /** What a look tells is new only if the last one was no longer ago than this, s. */
 const STALE = 1;
 
-/** A stable share (0-1) of a frog, by which one it is. */
-const trait = (id: number, salt: number) => {
+/** A stable share (0-1) of a frog, or a car, by which one it is. */
+export const trait = (id: number, salt: number) => {
   let hash = Math.imul(Math.floor(id) ^ salt, 0x9e3779b1);
   hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
   return ((hash ^ (hash >>> 13)) >>> 0) / 4294967296;
@@ -37,6 +40,15 @@ export const frogVoice = (id: number) => {
     who: Math.floor(1000 * trait(id, 3)),
   } as const;
 };
+
+/** What is heard of something at a place just now, by how near that is; nothing that is too faint. */
+export function heardAt(s: Surroundings, at: { lng: number; lat: number }, name: ShotName): Cry[] {
+  const from = hearFrom(s, at);
+  const near = closeness(from, carryOf(name));
+  const gain = SHOT_GAIN[name] * nearness(s.zoom) * fade(near);
+  const rate = 0.93 + 0.14 * Math.random();
+  return gain > FAINT ? [{ name, rate, level: { gain, pan: 0.7 * from.pan, near } }] : [];
+}
 
 /** Tells which of the things that animals did in the last second or so are new. */
 class Fresh {
@@ -133,7 +145,7 @@ const FLIT_GAP = [1.3, 3.6] as const;
 /** The same for the squeak of one of them. */
 const SQUEAK_GAP = [9, 24] as const;
 
-const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
+export const within = ([from, to]: readonly [number, number]) => from + (to - from) * Math.random();
 
 type CueSound = {
   name: ShotName;
@@ -162,6 +174,8 @@ const CUES: Readonly<Record<WildCue['kind'], CueSound>> = {
   sickle: { name: 'sickle', rate: [0.92, 1.1] },
   quacks: { name: 'quacks', rate: [0.95, 1.06], hand: true },
   sweep: { name: 'sweep', rate: [0.94, 1.06] },
+  // Through a window: softer than a streetlight's under the visitor's own finger.
+  lampswitch: { name: 'lampSwitch', rate: [0.86, 1.02], gain: 0.6 },
 };
 /** Whoever makes these, another is heard only so long after the last one, s: flocks coo all the time. */
 const GAP: Partial<Record<ShotName, number>> = { coo: 5 };

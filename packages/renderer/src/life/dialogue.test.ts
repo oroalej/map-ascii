@@ -55,6 +55,47 @@ describe('contextual dialogue', () => {
       dialogueEligible({ ...heat, conditions: undefined }, { ...context, profiles: ['weather'] }),
     ).toBe(true);
   });
+  it('speaks of the sunrise and the sunset while the sun is low, each on its side of noon', () => {
+    const [sunrise, sunset] = (['sunrise', 'sunset'] as const).map((weather): DialogueChoice => ({
+      id: weather,
+      kind: 'talk',
+      profile: 'weather',
+      turns: 2,
+      conditions: { weather },
+    })) as [DialogueChoice, DialogueChoice];
+    const dawn = { ...context, minutes: 375, sunAltitude: 3 },
+      dusk = { ...dawn, minutes: 1035 };
+    expect(dialogueEligible(sunrise, dawn)).toBe(true);
+    expect(dialogueEligible(sunset, dawn)).toBe(false);
+    expect(dialogueEligible(sunset, dusk)).toBe(true);
+    expect(dialogueEligible(sunrise, dusk)).toBe(false);
+    for (const change of [
+      { sunAltitude: 20 },
+      { sunAltitude: undefined },
+      { rain: 0.1 },
+      { cover: 1 },
+    ])
+      expect(dialogueEligible(sunset, { ...dusk, ...change })).toBe(false);
+  });
+
+  it('talks about wet streets only once the rain is over, and mostly about them then', () => {
+    const wet: DialogueChoice[] = [0, 1, 2].map((i) => ({
+      ...entries[0]!,
+      id: `wet-${i}`,
+      profile: 'companion',
+      conditions: { weather: 'after-rain' },
+    }));
+    const after = { ...context, profiles: ['companion', 'reunion'] as const, wetStreets: 1 };
+    expect(dialogueEligible(wet[0]!, after)).toBe(true);
+    for (const change of [{ wetStreets: undefined }, { wetStreets: 0.3 }, { rain: 1 }])
+      expect(dialogueEligible(wet[0]!, { ...after, ...change })).toBe(false);
+    const said = (c: DialogueContext) => {
+      const selector = new DialogueSelector(3, [...entries, ...wet]);
+      return Array.from({ length: 5 }, () => selector.choose('talk', c, [{}, {}])!.id);
+    };
+    expect(said(after).filter((id) => id.startsWith('wet')).length).toBeGreaterThan(1);
+    expect(said({ ...after, wetStreets: 0 }).some((id) => id.startsWith('wet'))).toBe(false);
+  });
   it('shares defaults, participants and all-participant anchor reach while retaining focus', () => {
     const people = [
       { x: 0, y: 0, figure: 'adult', place: 'monument' },
@@ -235,6 +276,30 @@ describe('contextual dialogue', () => {
       true,
     );
   });
+  it('remarks on a drizzle and on rain in sunshine while they fall, and then on no fair weather', () => {
+    const said = (weather: 'drizzle' | 'sun-and-rain' | 'daylight' | 'calm', c: object) =>
+      dialogueEligible({ ...entries[0]!, conditions: { weather } }, { ...context, ...c });
+    // Nobody shelters from either, so neither counts as `rain`.
+    const [drizzle, sunny] = [
+      { falls: 'drizzle', rain: 0.3 },
+      { falls: 'sunshower', rain: 0.3 },
+    ];
+    expect([said('drizzle', drizzle), said('sun-and-rain', sunny)]).toEqual([true, true]);
+    expect([said('drizzle', sunny), said('sun-and-rain', drizzle)]).toEqual([false, false]);
+    expect([said('drizzle', {}), said('sun-and-rain', {})]).toEqual([false, false]);
+    expect([said('daylight', drizzle), said('calm', sunny)]).toEqual([false, false]);
+    expect([said('daylight', {}), said('calm', {})]).toEqual([true, true]);
+  });
+  it('remarks on rain that strong wind drives in under the roof, not on either alone', () => {
+    const said = (c: object) =>
+      dialogueEligible(
+        { ...entries[0]!, conditions: { weather: 'wind-and-rain' } },
+        { ...context, falls: 'steady', rain: 0.6, wind: 1, sheltered: true, ...c },
+      );
+    expect(said({})).toBe(true);
+    for (const less of [{ wind: 0.5 }, { rain: 0.3 }, { sheltered: false }])
+      expect(said(less)).toBe(false);
+  });
   it('allows rain remarks only from shelters and easing only after observed decline', () => {
     const entry = {
       ...entries[0]!,
@@ -247,6 +312,12 @@ describe('contextual dialogue', () => {
       true,
     );
   });
+});
+
+it('hopes for no flood only while streets are dry', () => {
+  const entry = { ...entries[0]!, conditions: { dry: true as const } };
+  expect(dialogueEligible(entry, context)).toBe(true);
+  expect(dialogueEligible(entry, { ...context, flooded: true })).toBe(false);
 });
 
 describe('lines for a moment', () => {
@@ -294,6 +365,80 @@ describe('lines for a moment', () => {
     expect(dialogueDay({ date, season: null })).not.toHaveProperty('season');
     expect(dialogueDay()).toBeUndefined();
   });
+  it('speaks of the clouds only on the slopes, while they do that, and out of the rain', () => {
+    const clouds = {
+      ...line({ clouds: ['gathering', 'covered'] }),
+      profile: 'weather' as const,
+    };
+    const there = { ...context, clouds: 'covered' as const };
+    expect(dialogueEligible(clouds, { ...there, profiles: ['weather'] })).toBe(true);
+    expect(dialogueEligible(clouds, { ...there, clouds: 'gathering' })).toBe(true);
+    for (const change of [{ clouds: undefined }, { clouds: 'few' as const }, { rain: 0.3 }])
+      expect(dialogueEligible(clouds, { ...there, ...change })).toBe(false);
+    const day = { ...clouds, conditions: { ...clouds.conditions, weather: 'daylight' as const } };
+    expect(dialogueEligible(day, there)).toBe(true);
+    expect(dialogueEligible(day, { ...there, minutes: 1300 })).toBe(false);
+  });
+  it('has them come up wherever the times do, but not the other weather, nor at a stall', () => {
+    const clouds = { ...line({ clouds: ['few'] }), profile: 'weather' as const };
+    const calm = { ...line({ weather: 'calm' }), profile: 'weather' as const };
+    const there = { ...context, clouds: 'few' as const };
+    const asked = { ...there, profiles: ['greeting', 'times'] as const };
+    expect(dialogueEligible(clouds, asked)).toBe(true);
+    expect(dialogueEligible(calm, asked)).toBe(false);
+    expect(dialogueEligible(clouds, { ...there, profiles: ['vendor-order'] })).toBe(false);
+  });
+  it('speaks of the rain on the mountain anywhere, in the rain too, but not out in that very rain', () => {
+    const rain = { ...line({ mountainRain: ['rising', 'high'] }), profile: 'weather' as const };
+    const now = { ...context, mountainRain: 'high' as const };
+    for (const c of [now, { ...now, rain: 1 }, { ...now, clouds: 'covered' as const }])
+      expect(dialogueEligible(rain, c)).toBe(true);
+    for (const profiles of [['times'], ['weather']] as const)
+      expect(dialogueEligible(rain, { ...now, profiles })).toBe(true);
+    for (const change of [
+      { mountainRain: undefined },
+      { mountainRain: 'sinking' as const },
+      { clouds: 'covered' as const, rain: 1 },
+      { profiles: ['vendor-order'] as const },
+    ])
+      expect(dialogueEligible(rain, { ...now, ...change }), JSON.stringify(change)).toBe(false);
+    const river = { ...rain, conditions: { ...rain.conditions, anchor: 'river' as const } };
+    expect(dialogueEligible(river, now)).toBe(false);
+    expect(dialogueEligible(river, { ...now, anchors: ['river'] })).toBe(true);
+  });
+  it('comes to that rain while it lasts, though there is so much else to say', () => {
+    const now = { ...context, mountainRain: 'high' as const };
+    const rain = [1, 2].map((i) => ({
+      ...line({ mountainRain: ['high'] }, `rain-${i}`),
+      profile: 'weather' as const,
+    }));
+    const others = [
+      ...Array.from({ length: 80 }, (_, i) => line(undefined, `plain-${i}`)),
+      ...Array.from({ length: 40 }, (_, i) => line({ hours: [0, 1439] }, `hour-${i}`)),
+    ];
+    let of = 0;
+    for (let seed = 0; seed < 300; seed++)
+      of += Number(
+        new DialogueSelector(seed, [...others, ...rain])
+          .choose('talk', now, [])!
+          .id.startsWith('rain'),
+      );
+    expect(of / 300).toBeCloseTo(0.3, 1);
+    const selector = new DialogueSelector(4, [...others, ...rain]);
+    const said = Array.from({ length: 50 }, () => selector.choose('talk', now, [])!.id);
+    expect(said.filter((id) => id.startsWith('rain'))).toHaveLength(2);
+  });
+  it('has no lovely day and no heat inside a cloud', () => {
+    const shaded = { ...context, profiles: ['weather'] as const, shaded: true, sunAltitude: 60 };
+    for (const [weather, c] of [
+      ['daylight', context],
+      ['heat', shaded],
+    ] as const) {
+      const said = { ...line({ weather }), profile: 'weather' as const };
+      expect(dialogueEligible(said, { ...c, clouds: 'covered' }), weather).toBe(true);
+      expect(dialogueEligible(said, { ...c, clouds: 'inside' }), weather).toBe(false);
+    }
+  });
   it('gives the lines of a joker to a joker who begins', () => {
     const joke = line({ trait: 'joker' });
     expect(dialogueEligible(joke, context)).toBe(false);
@@ -301,7 +446,8 @@ describe('lines for a moment', () => {
     expect(dialogueEligible(joke, { ...context, traits: ['shy', 'joker'] })).toBe(false);
   });
   it('is picked far more often than its share, but not over and over', () => {
-    const few = [line({ months: [12] }, 'dec-1'), line({ months: [12] }, 'dec-2')];
+    const few = [line({ months: [12] }, 'dec-1'), line({ clouds: ['few'] }, 'dec-2')];
+    const there = { ...on(12), clouds: 'few' as const };
     const chats = [1, 2, 3].map((i) => ({
       ...entries[0]!,
       id: `long-${i}`,
@@ -315,7 +461,7 @@ describe('lines for a moment', () => {
     for (let seed = 0; seed < 300; seed++) {
       const got = new DialogueSelector(seed, [...plain, ...few, ...chats]).choose(
         'talk',
-        on(12),
+        there,
         [],
       );
       timed += Number(got!.id.startsWith('dec'));
@@ -324,7 +470,7 @@ describe('lines for a moment', () => {
     expect(long / 300).toBeCloseTo(0.35, 1);
     expect(timed / 300).toBeCloseTo(0.3, 1);
     const selector = new DialogueSelector(4, [...plain, ...few]);
-    const said = Array.from({ length: 50 }, () => selector.choose('talk', on(12), [])!.id);
+    const said = Array.from({ length: 50 }, () => selector.choose('talk', there, [])!.id);
     expect(said.filter((id) => id.startsWith('dec'))).toHaveLength(2);
   });
   it('leaves how a talk ends to whoever listened to its last line', () => {

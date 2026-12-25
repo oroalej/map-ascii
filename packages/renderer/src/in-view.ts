@@ -19,14 +19,16 @@ import { classId } from './classes';
 import { isAloft, isKite } from './drawings/agents';
 import { groundBits } from './drawings/cover';
 import { cloudDepth } from './drawings/clouds';
-import { made } from './drawings/streets';
+import { leastRank, made } from './drawings/streets';
 import { lifeFocusOf, type LifeFocus } from './focus';
 import { cellHash } from './glyphs/select';
 import { metersPerCssPx, type GridPlacement } from './grid';
 import { showerOver, type Cloudburst } from './life/cloudburst';
 import { CellBit, STREETLIGHT } from './life/config';
 import type { StreetFixture } from './life/fixtures';
+import { FLOOD, floodAt, type FloodView } from './life/flood';
 import { LampState } from './life/lights';
+import { muddyAt, type Mire } from './life/mire';
 import { fogFrom, LOW, LOW_RING, mistAt } from './life/mist';
 import { driesAt, weedsDry } from './life/patches';
 import type { LngLatBounds } from './life/procession';
@@ -39,11 +41,12 @@ import { clipUtilityLine } from './life/utilities';
 import { VEHICLES } from './life/vehicles';
 import type { Weather } from './passes';
 import type { YearNow } from './life/year';
+import { RoadRank } from './raster/road-records';
 import { AWNING, HEDGE, MARK_STRIDE, TileMark } from './raster/tile-marks';
 import { lngLatToTile, metersPerUnit } from './raster/tile-space';
 import { COVER } from './shaders/drawings/shown';
 import { VEILED, WET } from './shaders/drawings/fog';
-import { Ground } from './shaders/drawings/streets';
+import { Ground, UNDER } from './shaders/drawings/streets';
 import { TENDED, WILD } from './shaders/drawings/trees';
 import { BUSH } from './shaders/trees';
 import { bloomsWithin, type CityTrees, type TreeTile } from './species';
@@ -68,13 +71,18 @@ export type Seen =
   | 'moods'
   | 'fish'
   | 'puddles'
+  | 'flood'
+  | 'mud'
+  | 'runoff'
   | 'fireflies'
   | 'frogs'
+  | 'termites'
   | Known
   | 'corn'
   | 'sugarcane'
   | 'mist'
   | 'clouds'
+  | 'mountain-clouds'
   | 'fireworks'
   | 'details'
   | 'standing'
@@ -139,12 +147,16 @@ export type LookFrame = {
     | undefined;
   /** How wet the streets are, 0–1 (life/rain.ts). */
   wet: number | undefined;
+  /** The water that stands in the low streets (life/flood.ts); absent while they are dry. */
+  flood?: FloodView | undefined;
   /** The visitor's little clouds (touch/cloud.ts), under which they are wetter. */
   showers?: readonly Cloudburst[];
   /** The trees where fireflies are out (touch/fireflies.ts). */
   fireflies?: readonly Point[] | undefined;
   /** Whether frogs sit and call somewhere (wildlife/frogs.ts). */
   frogs?: boolean;
+  /** Whether rainwater runs down a street in view, also from afar (runoff/reach.ts). */
+  runoff?: boolean | undefined;
   /** What else of the main thread's own is there without being an agent (wildlife/index.ts). */
   wild?: readonly Seen[];
   /** What stands in the fields that is not rice (fields/index.ts), also from afar. */
@@ -156,9 +168,10 @@ export type LookFrame = {
   fog?: number;
   fogOffset?: Meters;
   /** The clouds over the ground (passes.ts `Weather`), and how bright the day is, 0-1. */
-  clouds?: Required<Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudSeed' | 'cloudOffset'>> & {
-    daylight: number;
-  };
+  clouds?: Required<Pick<Weather, 'cloudCover' | 'cloudDetail' | 'cloudSeed' | 'cloudOffset'>> &
+    Pick<Weather, 'cloudShadows'> & { daylight: number };
+  /** Whether any of the clouds on the pack's mountain are in view (mountain/). */
+  mountainClouds?: boolean;
   /** How much of the city's grass is dry, 0-1 (life/year.ts). */
   dry?: number;
   /** Whether the streets have drawings of their own (drawings/streets.ts), which a low tier goes without. */
@@ -207,6 +220,9 @@ function spread([west, south, east, north]: LngLatBounds, meters: number): LngLa
  * than `meters`: nothing for a rope, a barrier, a stage or a ball.
  */
 function namesOf(agent: VisibleAgent, meters: number): readonly Seen[] {
+  // A bag at the curb is no work site, nor is a patch, which stays after it.
+  if (agent.works && ['sack', 'patch'].includes(agent.works.kind)) return [];
+  if (agent.works || agent.branch) return [lifeFocusOf(agent)];
   if (agent.known) return [agent.known];
   if (agent.line || agent.prop || agent.eventFootprint || agent.eventScenery) return [];
   if (agent.season === 'stalls') return ['stalls'];
@@ -401,12 +417,19 @@ function fishShow({ bounds, read, fish }: LookFrame): boolean {
 
 const street = lies(Ground.street);
 const paved = lies(Ground.street, Ground.paving, Ground.walk, Ground.parking);
-/** Whether rain stands on a cell of the read: on paving, and on the grounds of a school or a church. */
-function holdsRain({ texels, left, top, width }: ClassRead, col: number, row: number): boolean {
+/**
+ * Whether a cell of the read is made of this, or the grounds of a school or a church, which are paved
+ * as well: the same class is the roof, which tells by its slope (shaders/cell.ts).
+ */
+function groundOf(
+  is: typeof paved,
+  { texels, left, top, width }: ClassRead,
+  col: number,
+  row: number,
+) {
   const at = 4 * ((row - top) * width + col - left);
   const cls = texels[at]!;
-  // The same class is the roof, which tells by its slope (shaders/cell.ts).
-  return paved(cls) || (!!(groundBits[cls]! & CellBit.grounds) && !texels[at + 2]);
+  return is(cls) || (!!(groundBits[cls]! & CellBit.grounds) && !texels[at + 2]);
 }
 /** How far apart puddles are looked for, m: they are a few meters large. */
 const APART = 0.6;
@@ -437,7 +460,7 @@ function puddlesShow({ read, streets, wet = 0, showers = [] }: LookFrame, meters
   ];
   for (let row = read.top; row < read.top + read.height; row += down)
     for (let col = read.left; col < read.left + read.width; col += across) {
-      if (!holdsRain(read, col, row)) continue;
+      if (!groundOf(paved, read, col, row)) continue;
       const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
       const here = rounds.length
         ? Math.max(wet, showerOver(rounds, { x: at[0], y: at[1] }, 'wet'))
@@ -453,6 +476,67 @@ function puddlesShow({ read, streets, wet = 0, showers = [] }: LookFrame, meters
       if (puddleAt(at, kerb ? 0.5 : 1, here) > least) return true;
     }
   dry.set(read, Math.max(wet, known));
+  return false;
+}
+
+/** All that a flood can stand on: rivers and fields have water of their own. */
+const floodable = lies(
+  Ground.street, Ground.paving, Ground.walk, Ground.parking, Ground.earth, Ground.grass,
+  Ground.court, Ground.spot, Ground.seat,
+); // prettier-ignore
+/** How far apart a flood is looked for, m, and how many times at most across and down. */
+const FLOODED = { apart: 3, most: 96 } as const;
+const large = [classId('road_major'), classId('road_mid')];
+/** How high the water has stood in the streets of a view without any of it showing. */
+const unflooded = new WeakMap<ClassRead, number>();
+/** Whether water stands in the streets; from afar, so deep that their lines are drawn as water. */
+function floodShows({ read, flood }: LookFrame, meters: number, far: boolean): boolean {
+  if (!flood || !read.ground || flood.level <= (unflooded.get(read) ?? 0)) return false;
+  const largeOnly = far && leastRank(meters) === RoadRank.mid;
+  const shows = someGround(read, (at, cls, open) => {
+    const drives = largeOnly ? large.includes(cls) : street(cls);
+    if (!drives && (far || !open())) return false;
+    const least = far ? UNDER.line : UNDER.covers + (drives ? 0 : FLOOD.kerb);
+    return floodAt(at, flood.level, flood.lowlands) > least;
+  });
+  if (!shows) unflooded.set(read, flood.level);
+  return shows;
+}
+/** When a view was last seen without any mud. */
+const clean = new WeakMap<ClassRead, Mire & { level: number }>();
+/** Whether the water has left mud in the streets or beside them (life/mire.ts). */
+function mudShows({ read, flood }: LookFrame): boolean {
+  const mire = flood?.mire;
+  if (!mire || mire.peak <= flood.level) return false;
+  const none = clean.get(read);
+  // More of it comes out only as the water goes down.
+  if (none?.peak === mire.peak && none.level === flood.level && none.age <= mire.age) return false;
+  const shows = someGround(read, (at, cls, open) => {
+    const drives = street(cls);
+    if (!drives && !open()) return false;
+    return (
+      muddyAt(at, !drives, mire, flood.lowlands) &&
+      floodAt(at, flood.level, flood.lowlands) <= (drives ? 0 : FLOOD.kerb)
+    );
+  });
+  if (!shows) clean.set(read, { ...mire, level: flood.level });
+  return shows;
+}
+/** Whether something is so somewhere in the view, looked for every few meters. */
+function someGround(
+  read: ClassRead,
+  is: (at: Meters, cls: number, open: () => boolean) => boolean,
+): boolean {
+  if (!read.ground) return false;
+  const { meterOrigin: from, meterStep: step } = read.ground;
+  const [across, down] = [read.width, read.height].map((size, i) =>
+    Math.max(1, Math.round(Math.max(FLOODED.apart / Math.abs(step[i]!), size / FLOODED.most))),
+  ) as [number, number];
+  for (let row = read.top; row < read.top + read.height; row += down)
+    for (let col = read.left; col < read.left + read.width; col += across) {
+      const at: Meters = [from[0] + (col + 0.5) * step[0], from[1] + (row + 0.5) * step[1]];
+      if (is(at, classAt(read, col, row)!, () => groundOf(floodable, read, col, row))) return true;
+    }
   return false;
 }
 
@@ -604,6 +688,7 @@ export function lookAround(frame: LookFrame): InView {
     }
   }
   if (cloudsShow(frame)) seen.add('clouds');
+  if (frame.mountainClouds) seen.add('mountain-clouds');
   if (mistShows(frame)) seen.add('mist');
   const { species, year } = frame;
   // A past year's trees are in tiles that show from farther than each tree does.
@@ -614,8 +699,12 @@ export function lookAround(frame: LookFrame): InView {
     : {};
   if (weedsShow(frame, meters)) seen.add('weeds');
   for (const crop of frame.crops ?? []) seen.add(crop);
+  if (frame.runoff) seen.add('runoff');
   // From afar a street is a line, and nothing small has a drawing.
-  if (isFar(camera)) return { seen: [...seen], installations: [], ...blooms };
+  if (isFar(camera)) {
+    if (floodShows(frame, meters, true)) seen.add('flood');
+    return { seen: [...seen], installations: [], ...blooms };
+  }
   if (streets) seen.add('details');
   // Where the streets have no drawings, their cells show whatever the size.
   if (!streets || meters <= FITS.standing) seen.add('standing');
@@ -624,7 +713,10 @@ export function lookAround(frame: LookFrame): InView {
   if (streets && fishShow(frame)) seen.add('fish');
   if (frame.frogs) seen.add('frogs');
   for (const name of frame.wild ?? []) seen.add(name);
-  if (puddlesShow(frame, meters)) seen.add('puddles');
+  if (floodShows(frame, meters, false)) seen.add('flood');
+  // Nobody tells a puddle from what stands all round it.
+  else if (puddlesShow(frame, meters)) seen.add('puddles');
+  if (mudShows(frame)) seen.add('mud');
   findMarks(frame, meters, seen);
   hardwareShown(frame, meters, seen);
   return { seen: [...seen], installations: installationsShown(frame, meters), ...blooms };
@@ -636,10 +728,11 @@ export function lookAround(frame: LookFrame): InView {
  */
 const LINGER_MS = 2000;
 const PASSING: readonly Seen[] = [
-  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'stalls',
-  'visitors', 'congregations', 'moods', 'fish', 'frogs', 'mist', 'clouds', 'fireworks', 'fireflies',
+  'traffic', 'people', 'vendors', 'pets', 'boats', 'trains', 'birds', 'chickens', 'kites', 'works',
+  'branches', 'construction', 'stalls', 'visitors', 'congregations', 'moods', 'fish', 'frogs', 'runoff', 'mist',
+  'clouds', 'mountain-clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
-  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires',
+  'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'termites',
 ]; // prettier-ignore
 
 /** Looks around whenever it is called, and reports what is on screen if that has changed. */

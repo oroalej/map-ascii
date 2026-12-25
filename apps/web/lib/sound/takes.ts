@@ -69,11 +69,29 @@ const TAKES: Partial<Record<SoundName, number>> = {
   whistle: 3,
   bounce: 3,
   splash: 3,
+  // Work on the streets.
+  truckBell: 2,
+  reverseBeep: 2,
+  bagThud: 3,
+  compactor: 2,
+  jackhammer: 3,
+  shovel: 3,
+  hammering: 4,
+  clank: 3,
   castNet: 3,
   haul: 3,
   grains: 3,
   // Weather, fireworks and what walks at night.
   thunder: 3,
+  limbFall: 3,
+  limbDrag: 3,
+  sheetRattle: 3,
+  sheetClang: 2,
+  sputter: 2,
+  crank: 2,
+  restart: 2,
+  hup: 3,
+  arc: 3,
   burst: 3,
   launch: 2,
   creak: 3,
@@ -86,6 +104,9 @@ const TAKES: Partial<Record<SoundName, number>> = {
   seedling: 4,
   sickle: 3,
   sweep: 3,
+  // Parking lots.
+  backBeep: 3,
+  carDoor: 3,
   // What answers a touch.
   plop: 3,
   shake: 3,
@@ -133,6 +154,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   stepLeaves: FOOTFALLS,
   stepMud: FOOTFALLS,
   stepWet: FOOTFALLS,
+  // In water one shoe sounds like another.
+  stepWade: FEET,
   // Nature.
   rain: 2,
   wind: 2,
@@ -144,6 +167,10 @@ const TAKES: Partial<Record<SoundName, number>> = {
   kite: 2,
   skitter: 3,
   water: 2,
+  flood: 2,
+  wade: 2,
+  whirl: 2,
+  generator: 2,
   crickets: 2,
   frogs: 2,
   // Songs.
@@ -156,6 +183,8 @@ const TAKES: Partial<Record<SoundName, number>> = {
   openMass: 2,
   march: 2,
   drums: 2,
+  // A line that is down.
+  snap: 4,
 };
 /** The words of a shout make no difference to that. */
 export const takesOf = (name: SoundName) => TAKES[name.split(':')[0] as SoundName] ?? 1;

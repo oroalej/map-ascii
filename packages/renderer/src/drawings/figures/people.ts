@@ -2,7 +2,8 @@
  * People, from above, facing right, then up, then up and to the right; how they are written:
  * drawings/stamps.ts. Their head is always in the middle, so they keep their place from one step to
  * the next, and what they wear and carry (from `hat` on) can be laid over them. Only who hangs from
- * the visitor's hand (`hang`) is seen from the front, whichever way they faced.
+ * the visitor's hand (`hang`), and from further away whoever waves (`wave`, or `wave-one` with one
+ * arm), is seen from the front, whichever way they faced.
  */
 export const PEOPLE = String.raw`
 $ adult
@@ -425,6 +426,80 @@ o     : s
   / :   l
 #@# : pcp
     :    
+=
+o : p
+$ haul
+-##-o : uppls
+ #@   :  pc  
+ ##-o :  ppls
+-
+ ##-o :  ppls
+ #@   :  pc  
+-##-o : uppls
+-
+ o o  :  s s 
+(#@#) : lpcpl
+ "    :  u   
+-
+ o o  :  s s 
+(#@#) : lpcpl
+   "  :    u 
+-
+ ##-o :  ppls
+ #@#o :  pcps
+ /##  :  upp 
+-
+ ##-o :  ppls
+/#@#o : upcps
+  ##  :   pp 
+=
+ -#-o :  upls
+ #@   :  pc  
+  #-o :   pls
+-
+  #-o :   pls
+ #@   :  pc  
+ -#-o :  upls
+-
+ o o  :  s s 
+ #@#  :  pcp 
+ "    :  u   
+-
+ o o  :  s s 
+ #@#  :  pcp 
+   "  :    u 
+-
+ ##o  :  pps 
+ #@#o :  pcps
+ /##  :  upp 
+-
+ ##o  :  pps 
+/#@#o : upcps
+  ##  :   pp 
+=
+ #  :  p 
+ @= :  cs
+ #  :  p 
+-
+ #  :  p 
+-@= : ucs
+ #  :  p 
+-
+ n  :  s 
+#@# : pcp
+    :    
+-
+ n  :  s 
+#@# : pcp
+ |  :  u 
+-
+  / :   s
+#@# : pcp
+    :    
+-
+  / :   s
+#@# : pcp
+/   : u  
 =
 o : p
 $ child
@@ -1163,6 +1238,138 @@ $ umbrella
 {*} : php
 =
 o : p
+$ wave
+ ##/o :  ppls
+ #@   :  pc  
+ ##\o :  ppls
+-
+  o   :   s  
+ ##   :  pp  
+ #@   :  pc  
+ ##   :  pp  
+  o   :   s  
+-
+o   o : s   s
+\#@#/ : lpcpl
+      :      
+-
+        :        
+o-#@#-o : slpcpls
+        :        
+-
+  o   :   s  
+ ##   :  pp  
+ #@#o :  pcps
+  ##  :   pp 
+      :      
+-
+o     : s    
+ ##   :  pp  
+ #@#  :  pcp 
+  ##  :   pp 
+    o :     s
+=
+  #/  :   pl 
+ #@   :  pc  
+  #\  :   pl 
+-
+  #-o :   pls
+ #@   :  pc  
+  #-o :   pls
+-
+o   o : s   s
+\#@#/ : lpcpl
+      :      
+-
+      :      
+-#@#- : lpcpl
+      :      
+-
+  /   :   l  
+ #@#/ :  pcpl
+      :      
+-
+\     : l    
+ #@#  :  pcp 
+    \ :     l
+=
+\@/ : pcp
+-
+-@- : pcp
+=
+\o/ : ppp
+-
+-o- : ppp
+=
+Y : p
+-
+o : p
+$ wave-one
+ ##/o :  ppls
+ #@   :  pc  
+ ##   :  pp  
+-
+  o   :   s  
+ ##   :  pp  
+ #@   :  pc  
+ ##   :  pp  
+      :      
+-
+    o :     s
+ #@#/ :  pcpl
+      :      
+-
+        :        
+  #@#-o :   pcpls
+        :        
+-
+      :      
+ ##   :  pp  
+ #@#o :  pcps
+  ##  :   pp 
+      :      
+-
+      :      
+ ##   :  pp  
+ #@#  :  pcp 
+  ##  :   pp 
+    o :     s
+=
+  #/  :   pl 
+ #@   :  pc  
+  #   :   p  
+-
+  #-o :   pls
+ #@   :  pc  
+  #   :   p  
+-
+    o :     s
+ #@#/ :  pcpl
+      :      
+-
+      :      
+ #@#- :  pcpl
+      :      
+-
+      :      
+ #@#/ :  pcpl
+      :      
+-
+      :      
+ #@#  :  pcp 
+    \ :     l
+=
+ @/ :  cp
+-
+ @- :  cp
+=
+ o/ :  pp
+-
+ o- :  pp
+=
+Y : p
+-
+o : p
 $ hang
 \ @ / : s c s
  ###  :  ppp 
@@ -1333,6 +1540,48 @@ $ candle
   * :   L
     :    
     :    
+$ sack
+      :      
+      :      
+      :      
+      :      
+  (&) :   www
+-
+          :          
+          :          
+      (&) :       www
+-
+        :        
+        :        
+        :        
+        :        
+    (&) :     www
+=
+    :    
+    :    
+    :    
+    :    
+  & :   w
+-
+      :      
+    & :     w
+      :      
+-
+      :      
+      :      
+    & :     w
+=
+    :    
+    :    
+  & :   w
+-
+      :      
+    & :     w
+      :      
+-
+    :    
+    :    
+  & :   w
 $ buckets
       [~] :       tgt
           :          

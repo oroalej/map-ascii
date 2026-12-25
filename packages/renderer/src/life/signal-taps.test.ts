@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { FAULT, signalIdentity, signalState } from './signals';
+import { SIGNAL } from './config';
+import { FAULT, signalIdentity, signalLight, signalState } from './signals';
 import { JUNCTION_MOODS } from './signal-taps';
 import { crossroads, signalJunction } from './testing/signal-junction';
 import { worldTiles } from './testing/scenarios';
@@ -126,6 +127,30 @@ it('is broken in tiles that come later too, until the tiles are cleared', () => 
   expect(lines()).toEqual([]);
   f.world.clearTiles();
   expect(f.world.signalOffsets).toBeUndefined();
+});
+
+it('is out for as long as it has no power, and comes up like one that was broken', () => {
+  const f = signalJunction([20, 30]);
+  const unlit = [f.light];
+  const head = () => signalLight(phase(f), 'a');
+  let turns = 0;
+  for (let i = 0; i < 600; i++) {
+    f.step(0.1, undefined, { unlit });
+    // It does not blink, however often it is clicked.
+    expect(head()).toBe('dark');
+    if (i % 50 === 0) expect(f.click()).toBe('dead');
+    turns += f.cars.filter((car) => f.far(car) < 6 && (car.v ?? 0) > 0).length ? 1 : 0;
+  }
+  // Those who come take turns meanwhile.
+  expect(turns).toBeGreaterThan(20);
+  expect(f.life.signals.broken?.has(key(f))).toBe(true);
+  f.step(0.1);
+  expect(phase(f)).toMatchObject({ a: 'amber', b: 'amber' });
+  run(f, SIGNAL.amber + 0.2);
+  expect(phase(f)).toMatchObject({ a: 'red', b: 'red' });
+  run(f, FAULT.red);
+  expect([phase(f).a, phase(f).b]).toContain('green');
+  expect(f.life.signals.broken?.size).toBe(0);
 });
 
 it('knows nothing of a light that is nowhere around', () => {

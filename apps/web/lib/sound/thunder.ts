@@ -1,4 +1,5 @@
 import type { Surroundings } from '@atlas/renderer';
+import type { MountainRain } from '@atlas/shared';
 import { houses, SHOT_GAIN, type Level } from './mix';
 import type { ShotName } from './synth';
 import { ramp } from './view';
@@ -37,6 +38,11 @@ const TRAVELS = [
 ] as const;
 /** What must be there before a bolt strikes right here. */
 export const CLOSE = ['thunderclap', 'thunderTail'] as const satisfies readonly ShotName[];
+/**
+ * As rain begins on a mountain its clouds roll once, softly and from far off, if they lie over this
+ * much of the view. In a wind past this one it storms, which has thunder of its own.
+ */
+const CLOUDS = { inView: 0.1, gain: 0.4, near: 0.35, stormy: 1.2 } as const;
 /** Dogs answer it: so many, and so long after it, s. */
 const DOGS = [2, 4] as const;
 const ANSWER = [0.5, 3.5] as const;
@@ -51,10 +57,34 @@ export class Thunder {
   /** The last strike whose thunder was heard, and whether the dogs have yet to answer it. */
   private heard: number | undefined;
   private rolling = false;
+  /** Rain has begun on the mountain, whose clouds have yet to be heard. */
+  private brewing = false;
+
+  /** What rain on the mountain has come to (`mountainrainchange`). */
+  rainOnMountain(now: MountainRain | null) {
+    this.brewing = now === 'raining';
+  }
 
   /** What follows from the look at the map just now. */
   step(s: Surroundings): Peal[] {
     const { strike } = s;
+    if (strike || s.wind > CLOUDS.stormy) this.brewing = false;
+    if (this.brewing && s.mountainRain.dark > CLOUDS.inView) {
+      this.brewing = false;
+      return [
+        {
+          name: 'thunder',
+          delay: 0,
+          rate: between([0.93, 1.07]),
+          level: {
+            gain: CLOUDS.gain * SHOT_GAIN.thunder,
+            pan: between([-0.4, 0.4]),
+            near: CLOUDS.near,
+          },
+          take: TAKES.roll + KINDS * Math.floor(EACH * Math.random()),
+        },
+      ];
+    }
     if (!strike) return [];
     const { id, since, far, side, thunder } = strike;
     if (id !== this.heard) {

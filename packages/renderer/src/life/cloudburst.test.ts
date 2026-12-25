@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { DrawingFrame } from '../drawings/frame';
-import { showerOver, showerUniforms, type Cloudburst } from './cloudburst';
+import { fallsAt, showerOver, showerUniforms, type Cloudburst } from './cloudburst';
 
 const showers = [
   { id: 1, x: 100, y: 100, reach: 10, rain: 1, wet: 0.5 },
@@ -20,6 +20,20 @@ it('rains on its round, less towards the rim, and nowhere else', () => {
 it('takes the hardest rain, and the wettest ground, where two meet', () => {
   expect(showerOver(showers, { x: 106, y: 100 })).toBe(1);
   expect(showerOver(showers, { x: 106, y: 100 }, 'wet')).toBe(1);
+});
+
+it('knows what falls on a place of the map, from the sky and from a little cloud', () => {
+  const at = [123.19, 13.62] as const;
+  const cloud: Cloudburst = { id: 1, at, radiusM: 10, rain: 0.2, wet: 0.9 };
+  const city = { rain: 0.5, wet: 0.1 };
+  expect(fallsAt(at, [], city)).toEqual(city);
+  expect(fallsAt(at, [cloud], city)).toEqual({ rain: 0.5, wet: 0.9 });
+  // 5 m to the east it is as wet, and 20 m to the east or the south it is not.
+  const meters = (east: number, south: number) =>
+    [at[0] + east / 108_200, at[1] - south / 111_320] as const;
+  expect(fallsAt(meters(5, 0), [cloud], city).wet).toBeCloseTo(0.9);
+  for (const far of [meters(20, 0), meters(0, 20)])
+    expect(fallsAt(far, [cloud], city)).toEqual(city);
 });
 
 it('gives the drawings their places in canvas px, and nothing at all without any', () => {

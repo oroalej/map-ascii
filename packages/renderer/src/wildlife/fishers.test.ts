@@ -385,6 +385,13 @@ it('sits out hard rain, also where it rained from the first, and goes on after i
   }
 });
 
+it('sits out the brown water that comes down from the mountain as well', () => {
+  const { play } = watch();
+  play(0.5);
+  play(45, { rush: 1 });
+  play(20, { rush: 1 }, ({ cues = [] }) => expect(cues).toHaveLength(0));
+});
+
 it('keeps clear of an event on the river: nobody comes, and whoever is there paddles away', () => {
   const event = { kind: 'boat', event: true, ...place(0, 0), flap: 0 } as const;
   expect(boatsOf(watch({ agents: [event] }).play(1))).toHaveLength(0);

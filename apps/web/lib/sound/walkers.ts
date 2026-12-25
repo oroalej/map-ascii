@@ -5,6 +5,7 @@ import { built, SHOT_GAIN, type Level, type LocalSounds } from './mix';
 import type { ShotName } from './synth';
 import { FEET, SHOES } from './takes';
 import { clamp, closeness, fade, hearFrom, metersBetween, ramp } from './view';
+import { above, beside, wades } from './wading';
 
 /** One footfall: which take, and how many seconds from now. */
 export type Footfall = { name: StepName; take: number; delay: number; rate: number; level: Level };
@@ -33,10 +34,18 @@ type Walker = {
   foot: number;
 };
 
-/** The sound of the ground underfoot. */
-export function stepOn({ cls, street }: Underfoot, s: Surroundings): StepName {
+/** The sound of the ground underfoot; `depth`: how deep the flood stands on a street there, m, and whether it has left mud. */
+export function stepOn(
+  { cls, street }: Underfoot,
+  s: Surroundings,
+  depth = 0,
+  muddy = false,
+): StepName {
+  if (wades(cls, depth)) return 'stepWade';
   const wet = s.wet > 0.4;
   const soil = wet ? 'stepMud' : 'stepEarth';
+  // It lies over whatever is there, and is only dust once the streets have dried.
+  if (muddy && !above(cls)) return soil;
   const hard = (name: StepName) => (wet ? 'stepWet' : name);
   switch (cls) {
     case 'road_major':
@@ -89,9 +98,9 @@ const trait = (id: string, salt: number) => {
   return ((hash ^ (hash >>> 15)) >>> 0) / 4294967296;
 };
 type Look = NonNullable<SoundingAgent['people']>[number];
-/** Most are in slippers, the others in sneakers, like whoever is off to work. */
+/** Most are in slippers, the others in sneakers, like whoever is off to work, or at it on the street. */
 const shoesOf = (id: string, { kind, figure }: Look): (typeof SHOES)[number] => {
-  if (kind === 'worker') return 'sneakers';
+  if (kind === 'worker' || kind === 'crew') return 'sneakers';
   return trait(id, 7) < (kind === 'elder' || figure === 'child' ? 0.85 : 0.7)
     ? 'slippers'
     : 'sneakers';
@@ -118,9 +127,10 @@ export class Walkers {
       // They come into earshot in mid-stride.
       if (walker.next < now) walker.next = now + trait(id, 11) / pace;
       if (walker.next >= until) continue;
-      const under = s.underfoot(agent.lng, agent.lat);
+      const { lng, lat } = agent;
+      const under = s.underfoot(lng, lat);
       if (!under) continue;
-      const name = stepOn(under, s);
+      const name = stepOn(under, s, s.flooded(lng, lat), s.muddy(lng, lat, beside(under.cls)));
       const shoes = SHOES.indexOf(shoesOf(id, look));
       for (; walker.next < until; walker.next += (0.96 + 0.08 * Math.random()) / pace) {
         walker.foot = (walker.foot + 1) % FEET;

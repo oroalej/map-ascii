@@ -35,6 +35,40 @@ it('has no thunder without a storm, or for a strike nobody was there to see', ()
   for (const since of [2, 5.1, 9]) expect(thunder.step(storm({ since }))).toEqual([]);
 });
 
+it('rolls once from afar as rain begins on a mountain in view, unless it storms', () => {
+  const seen = scene({ mountainRain: { dark: 0.5, rain: 0, rise: 0 } });
+  thunder.rainOnMountain('darkening');
+  expect(thunder.step(seen)).toEqual([]);
+  thunder.rainOnMountain('raining');
+  // Not over the city, but still for whoever looks there soon.
+  expect(thunder.step(scene())).toEqual([]);
+  const [roll, ...others] = thunder.step(seen);
+  expect(others).toEqual([]);
+  expect(roll).toMatchObject({ name: 'thunder', delay: 0 });
+  // One of those that roll, softer and duller than any of a storm's.
+  expect(roll!.take! % 3).toBe(0);
+  const farthest = new Thunder().step(storm({ far: 1 }))[0]!.level;
+  expect(roll!.level.gain).toBeLessThan(farthest.gain);
+  expect(roll!.level.near).toBeLessThanOrEqual(farthest.near!);
+  // The same rain says no more, and no dog minds it; the next one does.
+  for (const s of [seen, scene(), seen]) expect(thunder.step(s)).toEqual([]);
+  thunder.rainOnMountain('rising');
+  expect(thunder.step(seen)).toEqual([]);
+  thunder.rainOnMountain('raining');
+  expect(thunder.step(seen)).toHaveLength(1);
+
+  // Too late once the river rises.
+  thunder.rainOnMountain('raining');
+  thunder.rainOnMountain('rising');
+  expect(thunder.step(seen)).toEqual([]);
+  // A storm has its own, also before its first strike.
+  for (const over of [{ wind: 1.5 }, { strike: { ...strike, since: 9 } }]) {
+    thunder.rainOnMountain('raining');
+    expect(thunder.step({ ...seen, ...over })).toEqual([]);
+    expect(thunder.step(seen)).toEqual([]);
+  }
+});
+
 it('cracks close by, and mutters softly from beyond', () => {
   const [near, middle, far] = [0, 0.3, 0.6].map(
     (at, id) => thunder.step(storm({ id, far: at }))[0]!,

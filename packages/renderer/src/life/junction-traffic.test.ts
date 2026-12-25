@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { LifeBuilder } from './geometry';
+import { LifeBuilder, LifeLine } from './geometry';
 import { JunctionTable, type Movement } from './junctions';
 import { JunctionTraffic } from './junction-traffic';
 import { TileLife, type Mover } from './simulate';
@@ -7,9 +7,19 @@ import { VEHICLES } from './vehicles';
 import { JUNCTION } from './config';
 import { RUSH_PACE_SALT } from './driving';
 
-function fixture() {
+function fixture(width?: number) {
   const tile = { z: 16, x: 55192, y: 30266 },
-    life = new TileLife(tile, new LifeBuilder().finish(), 1),
+    street = new LifeBuilder();
+  if (width)
+    street.line(
+      [
+        { x: 0, y: 0 },
+        { x: 400, y: 0 },
+      ],
+      LifeLine.roadMajor,
+      width,
+    );
+  const life = new TileLife(tile, street.finish(), 1),
     pm = life.perMeter,
     traffic = new JunctionTraffic(),
     table = new JunctionTable();
@@ -170,4 +180,31 @@ it('preserves moving exit capacity across adjacent and finer ownership frames an
   f.traffic.begin(finer);
   f.traffic.add(neighbor, leader);
   expect(f.traffic.room(f.m, f.table.movement(f.m)!, neighbor)).toBeCloseTo(room);
+});
+
+it('leaves room in one lane of a wide street beside whoever stands in the other', () => {
+  const standing = (width: number, mine: number, theirs: number) => {
+    const f = fixture(width);
+    Object.assign(f.m, { chosenLane: mine });
+    return f.refresh(1, [Object.assign(f.vehicle(14, 0), { chosenLane: theirs })]);
+  };
+  // Two lanes each way: the one in the way is the one in the same lane.
+  expect(standing(12, 0.25, 0.75)).toBe(Infinity);
+  expect(standing(12, 0.75, 0.75)).toBeCloseTo(4.8);
+  expect(standing(8, 0.25, 0.75)).toBeCloseTo(4.8);
+  // On its way over it takes up both.
+  const f = fixture(12);
+  const over = Object.assign(f.vehicle(14, 0), {
+    chosenLane: 0.75,
+    maneuver: { kind: 'lane', target: 0.25 } as const,
+  });
+  f.m.chosenLane = 0.25;
+  expect(f.refresh(1, [over])).toBeCloseTo(4.8);
+});
+
+it('expects one that pulls over just past the junction to stay there', () => {
+  const f = fixture();
+  expect(f.refresh(1)).toBeGreaterThan(VEHICLES.car.length + JUNCTION.gap);
+  f.life.scenes.curbSite = () => ({ x: 14 * f.pm, y: 0 });
+  expect(f.refresh(2)).toBeCloseTo(4.8);
 });

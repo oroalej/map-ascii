@@ -25,6 +25,7 @@ import {
 } from './road-lines';
 import { cornerReach } from '../life/curves';
 import { FILLET } from '../life/config';
+import { roadLanes } from '../road-lanes';
 import { insidePolygon } from './tile-space';
 
 type Point = { x: number; y: number };
@@ -64,17 +65,19 @@ export function roadRank(className: string, kind: unknown): RoadRank {
   return kind === 'highway=service' ? RoadRank.service : RoadRank.minor;
 }
 
-/** What is painted down the middle of a street. */
-export function roadLine({
+/** What is painted along a street, and how many lanes that makes (`roadCode`). */
+export function roadPaint({
   rank,
   width,
   oneway,
-}: Pick<RoadLineInput, 'rank' | 'width' | 'oneway'>): number {
-  if (rank < RoadRank.mid || width < 5) return RoadLine.none;
-  if (oneway) return width >= ROAD_DESIGN.lanesWidth ? RoadLine.lanes : RoadLine.dashed;
-  return rank === RoadRank.major || width >= ROAD_DESIGN.lanesWidth
-    ? RoadLine.solid
-    : RoadLine.dashed;
+}: Pick<RoadLineInput, 'rank' | 'width' | 'oneway'>): { line: number; lanes: number } {
+  const lanes = roadLanes(width, oneway);
+  if (rank < RoadRank.mid || width < 5 || (oneway && lanes < 2))
+    return { line: RoadLine.none, lanes: 1 };
+  if (oneway) return { line: RoadLine.dashed, lanes };
+  return rank === RoadRank.major || width >= ROAD_DESIGN.solidWidth
+    ? { line: RoadLine.solid, lanes }
+    : { line: RoadLine.dashed, lanes: 2 * lanes };
 }
 
 type Street = Omit<RoadLineInput, 'points' | 'bends'> & {
@@ -507,7 +510,7 @@ function ribbon(s: Street, unitMeters: number, extent: number): Ribbon {
   return {
     street: s,
     stretches: within(line, unitMeters, extent),
-    painted: roadLine(s) === RoadLine.none ? [] : painted(),
+    painted: roadPaint(s).line === RoadLine.none ? [] : painted(),
   };
 
   function painted() {
@@ -558,8 +561,9 @@ function within({ points, half, along }: Stretch, unitMeters: number, extent: nu
 }
 
 function carriageway(r: Ribbon, unitMeters: number, extent: number, out: number[]) {
-  const { street } = r;
-  const code = roadCode(RoadShape.carriageway, street.rank, roadLine(street), edged(street));
+  const { street } = r,
+    { line, lanes } = roadPaint(street);
+  const code = roadCode(RoadShape.carriageway, street.rank, line, edged(street), lanes);
   for (const { points, half, along } of r.stretches)
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1]!,

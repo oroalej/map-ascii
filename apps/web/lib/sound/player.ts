@@ -45,6 +45,7 @@ const STEADY: ReadonlySet<LoopName> = new Set([
   'crossingBell',
   'hymn',
   'videoke',
+  'television',
   'march',
   'marching',
   'devotees',
@@ -60,12 +61,15 @@ const APART = 0.55;
 /** The weather itself, which nothing muffles. */
 const OPEN: ReadonlySet<SoundName> = new Set([
   'rain',
+  'drizzle',
+  'downpour',
   'tinRoof',
   'tinDrops',
   'rainLeaves',
   'rainWater',
   'rainStreet',
   'wind',
+  'heights',
   'gale',
   'leaves',
   'grass',
@@ -97,6 +101,7 @@ type Channel = {
 };
 /** One take of a loop, sounding. */
 type Turn = {
+  take: number;
   source: AudioBufferSourceNode;
   ease: GainNode;
   /** When the next take is due, s. */
@@ -353,8 +358,8 @@ export class Player {
   }
 
   /** Start this take of a loop, in the place of `last`. */
-  private turn(name: LoopName, made: Take, into: AudioNode, last?: Turn): Turn {
-    this.played(name, this.next(name));
+  private turn(name: LoopName, take: number, made: Take, into: AudioNode, last?: Turn): Turn {
+    this.played(name, take);
     const time = this.context.currentTime;
     const { lap } = made;
     const part = PARTS.has(name);
@@ -383,7 +388,7 @@ export class Player {
     if (countOf(name) > 1 && part) until = from + (PART_LAPS - 0.5) * lap;
     else if (countOf(name) > 1 && !KEPT.has(name) && !SUNG.has(name))
       until = at + CHANGE_AFTER[0] + Math.random() * (CHANGE_AFTER[1] - CHANGE_AFTER[0]);
-    return { source, ease, until, from, lap };
+    return { take, source, ease, until, from, lap };
   }
 
   /** Let through what is below `cutoff` Hz (air.ts `clearness`). */
@@ -405,15 +410,21 @@ export class Player {
         loop = undefined;
       }
       heard.add(key);
+      const take = level.take ?? this.next(name);
       if (!loop) {
-        const made = this.bank.get(name, level.take ?? this.next(name));
+        const made = this.bank.get(name, take);
         if (!made || ending) continue;
         const channel = this.channel(name, { ...level, gain: 0 });
-        loop = { ...channel, turn: this.turn(name, made, channel.far), drift: 1, quietSince: null };
+        loop = {
+          ...channel,
+          turn: this.turn(name, take, made, channel.far),
+          drift: 1,
+          quietSince: null,
+        };
         this.loops.set(key, loop);
-      } else if (time > loop.turn.until) {
-        const made = this.bank.get(name, this.next(name));
-        if (made) loop.turn = this.turn(name, made, loop.far, loop.turn);
+      } else if (time > loop.turn.until && level.take !== loop.turn.take) {
+        const made = this.bank.get(name, take);
+        if (made) loop.turn = this.turn(name, take, made, loop.far, loop.turn);
       }
       if (ending && loop.turn.over === undefined) {
         const { from, lap, source, ease } = loop.turn;

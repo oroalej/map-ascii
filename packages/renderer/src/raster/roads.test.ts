@@ -3,15 +3,17 @@ import {
   ROAD_CODE,
   ROAD_DESIGN,
   ROAD_STRIDE,
+  roadCode,
   RoadLine,
   RoadRank,
   RoadShape,
   type RoadMesh,
 } from './road-records';
-import { FILLET } from '../life/config';
+import { FILLET, laneLayout } from '../life/config';
+import { MARK_CODE } from '../shaders/drawings/streets';
 import { curvePose, fillet } from '../life/curves';
 import { bendRoads, buildingsNear, onSegment, restoreJoints } from './road-lines';
-import { RoadBuilder, roadLine, roadRank, roundStrip, type RoadLineInput } from './roads';
+import { RoadBuilder, roadPaint, roadRank, roundStrip, type RoadLineInput } from './roads';
 
 type Point = { x: number; y: number };
 const p = (x: number, y: number): Point => ({ x, y });
@@ -51,7 +53,8 @@ const records = ({ records: r }: RoadMesh) =>
       shape: code! & 7,
       rank: (code! >> ROAD_CODE.rank) & 3,
       line: (code! >> ROAD_CODE.line) & 3,
-      edged: code! >> ROAD_CODE.edged === 1,
+      edged: ((code! >> ROAD_CODE.edged) & 1) === 1,
+      lanes: ((code! >> ROAD_CODE.lanes) & 7) + 1,
       along: along!,
       paint: [from!, to!],
     };
@@ -215,14 +218,50 @@ describe('road records', () => {
     expect(roadRank('road_minor', 'highway=residential')).toBe(RoadRank.minor);
     expect(roadRank('road_mid', 'highway=secondary')).toBe(RoadRank.mid);
     expect(roadRank('road_major', 'highway=trunk')).toBe(RoadRank.major);
-    const at = (rank: RoadRank, width: number, oneway = false) => roadLine({ rank, width, oneway });
+    const at = (rank: RoadRank, width: number, oneway = false) =>
+      roadPaint({ rank, width, oneway }).line;
     expect(at(RoadRank.minor, 8)).toBe(RoadLine.none);
     expect(at(RoadRank.mid, 8)).toBe(RoadLine.dashed);
     expect(at(RoadRank.mid, 10)).toBe(RoadLine.solid);
     expect(at(RoadRank.major, 8)).toBe(RoadLine.solid);
     expect(at(RoadRank.major, 8, true)).toBe(RoadLine.dashed);
-    expect(at(RoadRank.major, 12, true)).toBe(RoadLine.lanes);
+    expect(at(RoadRank.major, 12, true)).toBe(RoadLine.dashed);
     expect(at(RoadRank.major, 3.2)).toBe(RoadLine.none);
+  });
+
+  // Width, lanes one way of a two-way street, lanes of a one-way one.
+  it.each([
+    [3.2, 1, 1],
+    [4, 1, 1],
+    [5, 1, 2],
+    [6, 1, 2],
+    [6.4, 1, 2],
+    [8, 1, 2],
+    [9, 1, 3],
+    [10, 2, 3],
+    [12, 2, 4],
+    [14, 2, 4],
+  ])('paints the lanes that the traffic drives in on a street of %s m', (width, each, all) => {
+    expect(laneLayout(width).count).toBe(each);
+    expect(laneLayout(width, 1).count).toBe(all);
+    const mesh = (oneway: boolean) => {
+      const street = { ...line([p(100, 100), p(160, 100)]), rank: RoadRank.major, width, oneway };
+      return of(build([street]).mesh, RoadShape.carriageway)[0]!;
+    };
+    const painted = width >= 5;
+    expect(mesh(false)).toMatchObject(
+      painted ? { line: RoadLine.solid, lanes: each } : { line: RoadLine.none },
+    );
+    expect(mesh(true)).toMatchObject(
+      painted ? { line: RoadLine.dashed, lanes: all } : { line: RoadLine.none },
+    );
+  });
+
+  it('never takes a street for one of the marks that share its shader', () => {
+    const [longest] = [...Array(32).keys()].map((lanes) =>
+      roadCode(RoadShape.rail, RoadRank.major, RoadLine.solid, true, 32 - lanes),
+    );
+    expect(longest).toBeLessThan(MARK_CODE);
   });
 });
 

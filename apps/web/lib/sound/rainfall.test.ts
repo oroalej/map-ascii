@@ -6,9 +6,11 @@ import { rainfall } from './rainfall';
 import { ground, HALF, scene } from './scene.test-utils';
 
 const LANDS = ['tinRoof', 'tinDrops', 'rainLeaves', 'rainWater', 'rainStreet'] as const;
+/** The rain in the air, by its kind. */
+const AIR = ['drizzle', 'rain', 'downpour'] as const;
 const heard = (over: Partial<Surroundings>) => {
   const levels = loopLevels(scene({ rain: 1, ...over }));
-  return (name: (typeof LANDS)[number] | 'rain') => levels.get(name)?.gain ?? 0;
+  return (name: (typeof LANDS)[number] | (typeof AIR)[number]) => levels.get(name)?.gain ?? 0;
 };
 const loudest = (over: Partial<Surroundings>) =>
   LANDS.reduce((best, name) => (heard(over)(name) > heard(over)(best) ? name : best));
@@ -20,7 +22,7 @@ it('drums on roofs, patters on leaves and falls on the river and the street, wha
   expect(loudest(ground({ road_major: 0.8 }))).toBe('rainStreet');
   const field = heard(ground({ farmland: 1 }));
   for (const name of LANDS) expect(field(name)).toBe(0);
-  expect(field('rain')).toBeGreaterThan(0);
+  expect(field('downpour')).toBeGreaterThan(0);
 });
 
 it('hears most what is right below, and the rest from its side', () => {
@@ -46,16 +48,15 @@ it('only ticks on iron in a drizzle, and drums in a downpour', () => {
 });
 
 it('gets no louder altogether: the rain in the air makes room for it', () => {
-  const sum = (over: Partial<Surroundings>) =>
-    Math.hypot(...(['rain', ...LANDS] as const).map(heard(over)));
-  const open = sum({});
+  const sum = (over: Partial<Surroundings>) => Math.hypot(...[...AIR, ...LANDS].map(heard(over)));
   for (const cover of [
     { building: 0.9 },
     { trees: 0.9 },
     { water_area: 1 },
     { building: 0.45, road_minor: 0.25, trees: 0.2 },
   ])
-    expect(sum(ground(cover)) / open).toBeLessThan(1.15);
+    for (const rain of [0.2, 0.5, 1])
+      expect(sum({ ...ground(cover), rain }) / sum({ rain }), `${rain}`).toBeLessThan(1.15);
   expect(rainfall(scene({ rain: 1 })).bare).toBe(1);
   // From far up nobody is under anything.
   expect(rainfall(scene({ rain: 1, zoom: 14, ...ground({ trees: 1 }) })).bare).toBe(1);
