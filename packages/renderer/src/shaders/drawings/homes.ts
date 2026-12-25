@@ -17,18 +17,21 @@ export const televisionPicture = (time: number, own: number) =>
     time * TELEVISION.changes + TELEVISION.uneven * Math.sin(time * TELEVISION.wave + own) + own,
   );
 
+/** What stands for the television of a home that nobody lives in (raster/homes.ts), of 255. */
+export const EMPTY_HOME = 1;
+
 export const homeGlsl = /* glsl */ `
 uniform sampler2D u_homes;     // rooms lit, dice, television, and how bright the roof is: 0 for no home
 vec4 homeAt(uint id) {
   ivec2 at = ivec2(id & 255u, id >> 8u);
   return at.y < textureSize(u_homes, 0).y ? texelFetch(u_homes, at, 0) : vec4(0.0);
 }
+bool emptyHome(vec4 home) { return int(home.b * 255.0 + 0.5) == ${EMPTY_HOME}; }
 `;
 
 /** Needs `cellHash` before it. */
 export const homeGlowGlsl = /* glsl */ `
 uniform float u_time;
-const vec3 LAMP = vec3(1.0, 0.78, 0.36);
 int diceOf(vec4 home) { return int(home.g * 255.0 + 0.5); }
 // The light of a home's television, the same in every window it shines through.
 vec3 televisionOf(vec4 home) {

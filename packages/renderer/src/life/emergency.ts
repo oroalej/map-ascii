@@ -38,7 +38,12 @@ export type EmergencyState = Readonly<{
 }>;
 /** Red, blue or white. */
 export type BeaconColor = 0 | 1 | 2;
-export type Beacon = Readonly<{ half: 0 | 1; colors: readonly [BeaconColor, BeaconColor] }>;
+export type Beacon = Readonly<{
+  half: 0 | 1;
+  colors: readonly [BeaconColor, BeaconColor];
+  /** So far its clock is behind everyone's, s, once somebody has inspected it. */
+  late?: number;
+}>;
 export const EMERGENCY = {
   period: 0.5,
   yieldAheadM: 60,
@@ -77,15 +82,9 @@ export function beaconPhase(seed: number, clock: number): 0 | 1 {
   const phase = (((clock + offset) % EMERGENCY.period) + EMERGENCY.period) % EMERGENCY.period;
   return phase < EMERGENCY.period / 2 ? 0 : 1;
 }
-export function emergencyBeacon(
-  state: Pick<EmergencyState, 'lights' | 'kind'>,
-  seed: number,
-  clock: number,
-): Beacon | undefined {
-  return state.lights
-    ? { half: beaconPhase(seed, clock), colors: state.kind === 'fire' ? [0, 2] : [0, 1] }
-    : undefined;
-}
-/** The same for one with a siren, by what kind of vehicle it is. */
-export const sirenBeacon = (craft: string | undefined, seed: number, clock: number) =>
-  emergencyBeacon({ lights: true, kind: craft === 'firetruck' ? 'fire' : 'police' }, seed, clock);
+/** The red and blue lamps of one with a siren. */
+export const sirenBeacon = (seed: number, clock: number, late = 0): Beacon => ({
+  half: beaconPhase(seed, clock - late),
+  colors: [0, 1],
+  ...(late && { late }),
+});

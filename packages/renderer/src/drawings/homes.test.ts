@@ -118,6 +118,16 @@ describe('the clock of the houses', () => {
 });
 
 describe('the homes', () => {
+  it('leave an empty house dark all night, and tell its roof that it is one', () => {
+    const homes = new Homes(evening);
+    const records = street(SEEDS.slice(0, 20));
+    const own = records[0]!.mesh.homes!;
+    own[3] = -1 - own[3]!;
+    homes.update(scene({ tiles: records }));
+    expect(lit(homes, 20).map(Boolean)).toEqual([false, ...Array<boolean>(19).fill(true)]);
+    expect([1, 2, 99].map((index) => homes.empty(index))).toEqual([true, false, false]);
+  });
+
   it('light up one by one, and go dark again one by one', () => {
     const homes = new Homes(evening);
     let before = new Set<number>();

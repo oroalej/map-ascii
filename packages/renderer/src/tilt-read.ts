@@ -122,12 +122,15 @@ export class TiltRead {
     };
   }
 
-  /** Whether a building or a tree hides whoever is on the ground at a point; none without a copy. */
-  get hidden(): ((point: Point) => boolean) | undefined {
+  /**
+   * Whether a building or a tree hides whoever is seen at a point, on the ground or what counts as so
+   * `high` up; none without a copy.
+   */
+  get hidden(): ((point: Point, high?: number) => boolean) | undefined {
     if (!this.current) return undefined;
-    return (point) => {
+    return (point, high = 0) => {
       const seen = this.at(point);
-      return !!seen && (seen.built || seen.leaves);
+      return !!seen && ((seen.built && (!high || seen.high > high)) || seen.leaves);
     };
   }
 

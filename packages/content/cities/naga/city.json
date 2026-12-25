@@ -3638,6 +3638,10 @@
       "source": "Illustrative: a mix of shapes for trees whose species OpenStreetMap does not record, after common Philippine town trees (mango, rain tree, talisay, fire tree, coconut). Not a tree survey."
     },
 
+    "overgrowth": {
+      "months": [0.75, 0.45, 0.2, 0.05, 0.12, 0.4, 0.65, 0.8, 0.9, 1, 1, 0.9],
+      "source": "Illustrative: nobody has measured how high the weeds stand on Naga's empty lots, or its moss. The months follow the rains and the plants' year. Rain falls on 19 to 23 days a month from September to January and on 8 to 13 from February to May: PAGASA, Climatological Normals 1991-2020, Daet, as in showers. https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf ; Philippine plant cover is lowest from March to May and highest from June to November: Philippine Journal of Science 143(2), 2014. https://philjournalsci.dost.gov.ph/home-1/41-vol-143-no-2-december-2014/518-seasonal-and-interannual-variabilities-of-philippine-vegetation-as-seen-from-space . Which lots, corners, fences and houses grow over, and when a lot is cut, is made up."
+    },
     "grass": {
       "dry": [0.05, 0.2, 0.3, 0.5, 0.4, 0.15, 0.05, 0, 0, 0, 0, 0],
       "source": "Naga has no true dry season, but by our own estimate rain falls short of what the sun takes up from February to April: worked out (FAO-56, Hargreaves. https://www.fao.org/4/x0490E/x0490e07.htm ) from the monthly means of the weather station in Naga, 2005 to 2012, Typhoon2000 (one page a year). https://www.typhoon2000.ph/data/archives/2012/2012.htm ; its driest months are February and April. City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; Camarines Sur rainfall normals fall from 437 mm in December to 80 mm in April: DA RFO 5, Regional Seasonal Climate Outlook. https://bicol.da.gov.ph/wp-content/uploads/2025/11/RSCOA-Nov-2025-to-Apr-2026.xlsx-Regional-SCOA.pdf ; and double by May: the same office, January to June 2025. https://bicol.da.gov.ph/wp-content/uploads/2025/01/RSCOA-Revised-Jan-to-June-2025.xlsx-Regional-SCOA-1.pdf ; Philippine plant cover is lowest from March to May and highest from June to November: Philippine Journal of Science 143(2), 2014. https://philjournalsci.dost.gov.ph/home-1/41-vol-143-no-2-december-2014/518-seasonal-and-interannual-variabilities-of-philippine-vegetation-as-seen-from-space . How much of the grass browns is worked out from those rains, not observed: only part of it, in patches, most in the middle of April."
@@ -3717,6 +3721,7 @@
         "harvest": {
           "dryingHours": [8, 16],
           "burningHours": [8, 18],
+          "nightBurning": [18.75, 23],
           "tractors": true,
           "ducks": true,
           "source": "Road drying with covering at night (Philippine Star 2010, 2013; DPWH via GMA News 2018; PalayCheck, DA/PhilRice; FAO, Natural and solar drying), hand tractors for tilling and hauling (DOST 2026; PIDS), ducks herded on newly harvested paddies (UPLB, Half a century of progress in breeding and management of ducks) and straw burning, illegal under RA 9003 Sec. 48(3) (PhilRice 2016) are documented for the Philippines, not for Naga. All hours, shares and locations here are illustrative."

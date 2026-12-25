@@ -43,6 +43,8 @@ export const TileMark = {
   /** Down the middle of a bridge, and of a drive. */
   bridge: 13,
   drive: 14,
+  /** From the front of an empty lot to its back. */
+  lot: 15,
 } as const;
 /** The variants of furniture that have a drawing: benches, fountains, stops and shelters. */
 const DRAWN = new Set([1, 2, 4, 5, 6]);
@@ -84,10 +86,11 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
   }
   if (!roads) return out.length ? Float32Array.from(out) : undefined;
 
-  const { records, bridges, drives, unitMeters } = roads;
+  const { records, bridges, drives, lots, unitMeters } = roads;
   for (const [kind, lines] of [
     [TileMark.bridge, bridges],
     [TileMark.drive, drives],
+    [TileMark.lot, lots],
   ] as const)
     for (let at = 0; lines && at < lines.length; at += ROAD_STRIDE)
       out.push(kind, ...lines.subarray(at, at + 4));

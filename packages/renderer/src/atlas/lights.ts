@@ -1,4 +1,4 @@
-import { bandVisibility, shopHours, type ShopHours, shopOpen } from '@atlas/shared';
+import { bandVisibility, quarterAt, shopHours, type ShopHours, shopOpen } from '@atlas/shared';
 import { sameReferenceMembers } from '../cache-inputs';
 import type { Homes } from '../drawings/homes';
 import { late } from '../late-loader';
@@ -15,6 +15,7 @@ import {
 } from '../life/lights';
 import { effectClockPass, lightPass } from '../passes';
 import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/tile-space';
+import { shopTint } from '../shaders/drawings/lamplight';
 import type { LoadedTile } from '../tile-cache';
 import type { TileId } from '../tiles';
 import type { Homecoming } from '../touch/homecoming';
@@ -169,6 +170,9 @@ const lightsOf = (atlas: AtlasState, tile: TileId, life: LoadedTile['life']) => 
   const tileLamps: VisibleLamp[] = [];
   // Shops and markets: lit while open, each by its own hours (shared rhythm.ts shopHours).
   const shopsHere = life.shops;
+  const { quarters } = atlas.source;
+  const tint = (at: readonly [number, number]) =>
+    quarters && !inPast(atlas) ? shopTint(quarterAt(quarters, ...at).quarter) : 0;
   for (let i = 0; shopsHere && i < shopsHere.length; i += SHOP_STRIDE) {
     const x = shopsHere[i]!;
     const y = shopsHere[i + 1]!;
@@ -185,7 +189,8 @@ const lightsOf = (atlas: AtlasState, tile: TileId, life: LoadedTile['life']) => 
         east: tileToLngLat(tile, { x: x + reach, y }),
         north: tileToLngLat(tile, { x, y: y - reach }),
         state: LampState.shop,
-        seed: seed & 31,
+        // The upper two of its bits are the color of its light (shaders/drawings/lamplight.ts).
+        seed: (seed & 7) | (tint(at) << 3),
       },
       hours: shopHours(seed, atlas.options.cityLife, shopsHere[i + 3] === 1),
     });

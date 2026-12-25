@@ -3,6 +3,7 @@ import { classId } from '../classes';
 import { bankMesh, packBanks, riverBanks } from '../raster/banks';
 import { EXTENT, insidePolygon, metersPerUnit } from '../raster/tile-space';
 import {
+  BANK_STRIDE,
   drawnBack,
   edgeShift,
   FLOOD_REACH,
@@ -84,10 +85,12 @@ it('has the bed only on the mapped river, and high water only beside it', () => 
 });
 
 it('moves the edge the way the water goes, as far as the picture does', () => {
-  const samples = packed.length / 8;
+  const samples = packed.length / BANK_STRIDE;
   for (let i = 5; i < samples - 5; i += 7) {
-    const [x, y, lowX, lowY, highX, highY, , first] = packed.slice(i * 8) as unknown as number[];
-    if (first || packed[(i + 1) * 8 + 7]) continue;
+    const [x, y, lowX, lowY, highX, highY, , first] = packed.slice(
+      i * BANK_STRIDE,
+    ) as unknown as number[];
+    if (first || packed[(i + 1) * BANK_STRIDE + 7]) continue;
     const back = Math.hypot(lowX! - x!, lowY! - y!),
       over = Math.hypot(highX! - x!, highY! - y!);
     expect(edgeShift(packed, x!, y!, -1)).toBeCloseTo(back, 3);

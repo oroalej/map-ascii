@@ -102,6 +102,8 @@ export type HarvestConfig = {
   dryingHours: HourSpan;
   /** When field piles of straw burn; absent means the city shows no smoke. */
   burningHours?: HourSpan;
+  /** When lines of fire creep over the stubble after dark, on the farms that burn theirs; absent means never. */
+  nightBurning?: HourSpan;
   tractors: boolean;
   ducks: boolean;
   source: string;
@@ -209,6 +211,13 @@ export type Monthly = number[];
 export type GrassConfig = {
   /** The share of it that has dried to straw, 0–1. */
   dry: Monthly;
+  source: string;
+};
+
+/** How rank grows what nobody tends: weeds on empty lots, moss in the shade, vines on old walls. */
+export type OvergrowthConfig = {
+  /** 0 in the month when least of it is left, 1 when it stands highest. */
+  months: Monthly;
   source: string;
 };
 
@@ -453,6 +462,8 @@ export type ClimateConfig = {
   trees?: TreesConfig;
   /** When its grass browns; absent means it is green all year. */
   grass?: GrassConfig;
+  /** When its empty lots, shaded corners and old walls grow over; absent means they never do. */
+  overgrowth?: OvergrowthConfig;
   /** When its rivers are low and full; absent means they keep to their mapped banks. */
   rivers?: RiversConfig;
   /** Rainwater runs down its streets (step 10 of the pipeline); absent means it only makes puddles. */

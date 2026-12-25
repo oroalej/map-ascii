@@ -33,6 +33,11 @@ it('crackles from the first flames on, and roars only at its worst', () => {
   expect(gain('fireCrackle', [place('fire', 1)], 14)).toBeLessThan(0.15 * crackle[3]!);
 });
 
+it('crackles in the stubble, but never roars there', () => {
+  expect(gain('fireCrackle', [place('stubble', 1)])).toBeGreaterThan(0.02);
+  expect(gain('fireRoar', [place('stubble', 1)])).toBe(0);
+});
+
 it('has the water patter below the fire it is for, and leaves out the pump', () => {
   const hoses = [place('hose', 1), place('hose', 1, 8)];
   expect(gain('hose', hoses)).toBeGreaterThan(0.05);

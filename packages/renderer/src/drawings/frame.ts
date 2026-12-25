@@ -3,6 +3,7 @@ import type { FacadeLook, Quarters } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
 import type { FireLight } from '../fire/blaze';
 import type { LifeFocus } from '../focus';
+import type { FieldFire } from '../fields/burning';
 import type { CellTargets, GL } from '../gpu';
 import type { Programs, ThemeResources } from '../gpu-context';
 import type { Grid, GridPlacement, View } from '../grid';
@@ -17,8 +18,10 @@ import type { Sun } from '../life/sun';
 import type { FrameLighting, Weather } from '../passes';
 import type { RoadLayers } from '../roads';
 import type { SceneTarget } from '../scene';
+import type { Heave, LngLat } from '../wildlife/scene';
 import type { CityTrees } from '../species';
 import type { Tilt } from '../tilt';
+import type { Stand } from './stand';
 import type { Beam } from '../touch/flashlight';
 import type { LiveTouch } from '../touch/touches';
 import type { GlowScene } from './glow';
@@ -80,6 +83,10 @@ export type DrawingFrame = PickGrid & {
   billboards?: Drawing | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
+  /** The city's rivers rise and fall, and are told from its ponds, canals and the sea (`climate.rivers`). */
+  rivers?: boolean;
+  /** Draws the creeks (river/brooks.ts), over the lines that they are without; whether it did. */
+  brooks?: ((...given: Parameters<Drawing>) => boolean) | undefined;
   /** Puts the light on a mountain's slopes on all that stands there (mountain/hills.ts). */
   hills?: Drawing | undefined;
   /** Draw the rainwater that runs down the streets, while there is any: near, and from afar (runoff/). */
@@ -101,10 +108,14 @@ export type DrawingFrame = PickGrid & {
   cut: boolean;
   /** Whether it is a storm's, that leaves no light at all (drawings/blackout.ts); undefined without a storm. */
   blackout?: boolean | undefined;
+  /** A storm, which has its lightning, whether or not anything is without power. */
+  storms?: boolean;
   /** The house on fire and how far and brightly it shines by night, if one does (fire/light.ts). */
   fire?: FireLight | undefined;
   /** The LED screens as they are now (screens/). */
   screens?: readonly LitScreen[] | undefined;
+  /** The lines of fire that creep over the fields by night (fields/burning.ts). */
+  fieldFires?: readonly FieldFire[] | undefined;
   /** Whether a place is without power just now, for lights that only a drawing knows of. */
   unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;
@@ -135,6 +146,10 @@ export type DrawingFrame = PickGrid & {
   /** How buildings lean (tilt.ts), and what each character shows since (drawings/tilt.ts). */
   tilt?: Tilt | undefined;
   shown?: WebGLTexture | undefined;
+  /** What gives whoever moves their height then (drawings/stand), once it is loaded. */
+  stand?: Stand | undefined;
+  /** How high the tide has a boat there, m, and what the waves of others do to it (river/). */
+  afloat?: ((at: LngLat) => { high: number; heave?: Heave | undefined }) | undefined;
   /** The buildings whose walls somebody described, and where in the cells' record a feature is. */
   facades?: readonly FacadeLook[] | undefined;
   indexOf?: ((feature: string) => number) | undefined;

@@ -8,10 +8,11 @@
  * its bends, and elsewhere by a smooth field of noise that points to one of its two banks at a time,
  * so that no two bars ever meet and the channel stays open. Where they lie is an impression.
  */
-import { cellHash } from '../glyphs/select';
 import { BANK_STRIDE, FLOOD_REACH, RiverPart } from '../life/river-level';
 import { classId } from '../classes';
 import { clamp } from '../math';
+import { bankKind } from './bank-kinds';
+import { noise } from './world-noise';
 import type { GeometryArrays, TileAddress } from './geometry';
 import { EXTENT, insidePolygon, MERCATOR_METERS, signedArea, type TilePoint } from './tile-space';
 
@@ -48,16 +49,6 @@ const smooth = (v: number, lo: number, hi: number) => {
   const t = clamp((v - lo) / (hi - lo), 0, 1);
   return t * t * (3 - 2 * t);
 };
-
-/** Smooth noise over the world, −1 to 1, by whole numbers of its own lattice. */
-function noise(x: number, y: number, seed: number): number {
-  const [ix, iy] = [Math.floor(x), Math.floor(y)];
-  const at = (dx: number, dy: number) =>
-    (cellHash(ix + dx, (iy + dy) ^ seed) & 0xffff) / 0x7fff - 1;
-  const [u, v] = [x - ix, y - iy].map((t) => t * t * (3 - 2 * t)) as [number, number];
-  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-  return mix(mix(at(0, 0), at(1, 0), u), mix(at(0, 1), at(1, 1), u), v);
-}
 
 type Piece = { a: TilePoint; b: TilePoint; kind: 'bank' | 'cut' | 'seam' };
 
@@ -312,6 +303,7 @@ export function riverBanks(
         // And as far as rain from the mountain can take it.
         high: FLOOD_REACH * clamp(part * w, low, high) * uneven,
         sand: bar * smooth(w, ...BANKS.sand),
+        kind: bankKind(bend, ...world(p)),
       };
     });
     const lows = eased(
@@ -327,11 +319,11 @@ export function riverBanks(
       samples: points.flatMap((p, i) => {
         if (apart(i) && apart(i + 1)) return [];
         const n = inward[i]!;
-        const { high, sand } = reaches[i]!;
+        const { high, sand, kind } = reaches[i]!;
         const [l, h] = [units(lows[i]!), units(high)];
         return [p.x, p.y, p.x + n.x * l, p.y + n.y * l, p.x - n.x * h, p.y - n.y * h]
           .map(Math.round)
-          .concat(sand, Number(i === 0 || apart(i)));
+          .concat(sand, Number(i === 0 || apart(i)), kind);
       }),
     };
   });

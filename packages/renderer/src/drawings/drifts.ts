@@ -26,9 +26,9 @@ export const driftsLie = ({
 };
 
 /** Where vehicles have just been through them, canvas px, how long ago, s, and how far to each side, m. */
-function wakes({ weather: { leafWakes = [] }, view, grid, time }: DrawingFrame) {
+export function leafWakes({ weather: { leafWakes: from = [] }, view, grid, time }: DrawingFrame) {
   const { w, h } = view.cellDev;
-  const last = time > 0 ? leafWakes.slice(-DRIFTS.wakes) : [];
+  const last = time > 0 ? from.slice(-DRIFTS.wakes) : [];
   return {
     u_wakeCount: last.length,
     u_wakes: Array.from({ length: DRIFTS.wakes }, (_, i) => {
@@ -57,7 +57,7 @@ export const drawDrifts: Drawing = (gl, programs, targets, frame) => {
       ...placeUniforms(programs.roads, targets, frame),
       ...stands.uniforms,
       ...windUniforms(frame),
-      ...wakes(frame),
+      ...leafWakes(frame),
       u_slots: slots,
       u_picks: frame.picks,
       u_lay: weather.lay,

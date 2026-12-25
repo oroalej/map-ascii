@@ -4,7 +4,9 @@
  */
 import { createTexture, type GL } from '../../gpu';
 import type { ProgramInfo } from '../../program-info';
+import { HIGH } from '../../shaders/tilt';
 import type { Tray } from '../glide';
+import type { Raised } from '../stand/board';
 import { type Stamp, toLetters } from '../stamps';
 
 /**
@@ -22,6 +24,9 @@ export const HEIGHT = 1024;
 /** Where a drawing is on the sheet, what it is made of, and for characters of which size. */
 export type Slot = Stamp & { x: number; y: number; scale: number };
 
+/** One that stands up (drawings/stand): beside its characters, the sheet has how high each is. */
+export type RaisedSlot = Slot & Raised;
+
 export type Sheet = {
   texture: WebGLTexture;
   buffer: WebGLBuffer;
@@ -34,6 +39,8 @@ export type Sheet = {
   prints: Record<'under' | 'over' | 'parked', Span[]>;
   /** Every drawing made so far, and where the next one goes. */
   slots: Map<string, Slot>;
+  /** And those that stand up. */
+  raised: Set<RaisedSlot>;
   next: { x: number; y: number; tallest: number };
 };
 
@@ -59,6 +66,7 @@ export const sheetOf = (gl: GL, info: ProgramInfo): Sheet => {
     gliding: { from: 0, count: 0 },
     prints: { under: [], over: [], parked: [] },
     slots: new Map(),
+    raised: new Set(),
     next: { x: 0, y: 0, tallest: 0 },
   };
   sheets.set(info, sheet);
@@ -66,13 +74,17 @@ export const sheetOf = (gl: GL, info: ProgramInfo): Sheet => {
 };
 
 /** Puts a drawing on the sheet, after the last one. */
-export function place(gl: GL, { texture, next }: Sheet, stamp: Stamp, scale: number): Slot {
-  const { cols, rows, cells } = stamp;
+export function place(gl: GL, sheet: Sheet, stamp: Stamp, scale: number): Slot {
+  toLetters(stamp.cells);
+  return { ...stamp, ...write(gl, sheet, stamp), scale };
+}
+
+/** Puts so many characters on the sheet, and says where. */
+function write(gl: GL, { texture, next }: Sheet, { cols, rows, cells }: Stamp) {
   if (next.x + cols > WIDTH) {
     next.y += next.tallest;
     next.x = next.tallest = 0;
   }
-  toLetters(cells);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -80,7 +92,36 @@ export function place(gl: GL, { texture, next }: Sheet, stamp: Stamp, scale: num
   const { x, y } = next;
   next.x += cols;
   next.tallest = Math.max(next.tallest, rows);
-  return { cols, rows, cells, x, y, scale };
+  return { x, y };
+}
+
+/**
+ * Puts one that stands up on the sheet. To its right are as many characters again, with how high each
+ * is; and in the other half of the first three of those, where it stands: twice the column and the row
+ * of its lowest part, and how high up that is, `raisedOf` it (shaders/drawings/agents.ts).
+ */
+export function placeRaised(
+  gl: GL,
+  sheet: Sheet,
+  raised: Raised,
+  flat: Stamp,
+  base: number,
+): RaisedSlot {
+  const { cols, rows, cells, highs, from } = raised;
+  const wide = cols + Math.max(cols, 3);
+  const both = new Uint8Array(wide * rows * 2);
+  for (let at = 0; at < cols * rows; at++) {
+    const to = (Math.floor(at / cols) * wide + (at % cols)) * 2;
+    both[to] = cells[at * 2]!;
+    both[to + 1] = cells[at * 2 + 1]!;
+    both[to + 2 * cols] = highs[at]!;
+  }
+  both[2 * cols + 1] = flat.cols - 2 * from[0];
+  both[2 * cols + 3] = flat.rows - 2 * from[1];
+  both[2 * cols + 5] = Math.min(255, Math.round(base * HIGH));
+  const slot = { ...raised, ...write(gl, sheet, { cols: wide, rows, cells: both }), scale: 0 };
+  sheet.raised.add(slot);
+  return slot;
 }
 
 export type Span = { from: number; end: number };

@@ -40,6 +40,8 @@ export type WorkerRequest =
   | { type: 'planting'; planting: Planting }
   /** Which of its trees are old giants (raster/old-trees.ts), before that as well. */
   | { type: 'old'; old: OldTreesHere }
+  /** It has empty lots and empty houses (`climate.overgrowth`), before that as well. */
+  | { type: 'overgrowth' }
   /** Where `<city>.quarters.json` is, before any tile is asked for. */
   | { type: 'quarters'; url: string }
   /** The city's past, before any tile of another year is asked for. */
@@ -400,6 +402,11 @@ export class TileSource {
   /** Has them bring the bamboo along so much of the rivers' banks. */
   setBamboo(share: number) {
     this.post({ type: 'bamboo', share });
+  }
+
+  /** Has them find the empty lots, and the houses that nobody lives in. */
+  setOvergrowth() {
+    this.post({ type: 'overgrowth' });
   }
 
   /** Has them plant what no map has along its creeks, streets and yards. */

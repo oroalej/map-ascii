@@ -1424,6 +1424,7 @@ const HourSpanSchema = z
 const HarvestSchema = z.strictObject({
   dryingHours: HourSpanSchema,
   burningHours: HourSpanSchema.optional(),
+  nightBurning: HourSpanSchema.optional(),
   tractors: z.boolean(),
   ducks: z.boolean(),
   source: z.string().min(1),
@@ -1864,6 +1865,7 @@ export const Climate = z
       })
       .optional(),
     grass: z.strictObject({ dry: monthly(), source: z.string().min(1) }).optional(),
+    overgrowth: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
     rivers: z
       .strictObject({
         level: monthly(z.number().min(-1).max(1)),

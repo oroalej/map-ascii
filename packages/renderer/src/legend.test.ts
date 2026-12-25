@@ -552,6 +552,24 @@ describe('legendEntries life', () => {
     expect(ids).not.toContain('info:runoff');
   });
 
+  it('lists the banks, the rapids and the mud of a creek only where they are drawn', () => {
+    const of = (...seen: Seen[]) =>
+      legendEntries('dark', 20, ['water_river'], { inView: looking(...seen) })
+        .filter(({ id }) => /banks|rapids|creek/.test(id))
+        .map((entry) => [entry.label, legendGroup(entry)]);
+    expect(of()).toEqual([]);
+    expect(of('banks', 'rapids', 'creek-mouths')).toEqual([
+      ['River banks (illustrative)', 'Map'],
+      ['Rapids (illustrative)', 'Map'],
+      ['Mud from a creek (simulated)', 'Simulated'],
+    ]);
+    for (const { glyphs, colors } of legendEntries('dark', 20, [], {
+      inView: looking('banks', 'rapids'),
+    }))
+      // prettier-ignore
+      if (colors) expect(colors).toHaveLength(glyphs.length);
+  });
+
   it('shows the pale front of a wave among the silt of the rainwater', () => {
     const [entry] = legendEntries('dark', 13, [], { inView: looking('runoff') }).filter(
       ({ id }) => id === 'info:runoff',
