@@ -212,7 +212,11 @@ export class Shipyard {
     if (!weather.cover) return;
     // Whoever comes along sits under an umbrella, one at the stern and in some boats one ahead.
     for (const [i, u] of [-0.24, 0.2].entries())
-      if (stage.dice(n * 2 + i, 151) < umbrellasOf(i ? 0.35 : 0.85, weather)) (stand ? stand.shade(stand.relief, ...placeOn(pose, u * length, 0), UMBRELLAS[(n * 3 + i) % 8]!) : round(stage, n * 3 + i, ...placeOn(pose, u * length, 0), AFLOAT)); // prettier-ignore
+      if (stage.dice(n * 2 + i, 151) < umbrellasOf(i ? 0.35 : 0.85, weather)) {
+        const [x, y] = placeOn(pose, u * length, 0);
+        if (stand) stand.shade(stand.relief, x, y, UMBRELLAS[(n * 3 + i) % 8]!);
+        else round(stage, n * 3 + i, x, y, AFLOAT);
+      }
     if (stage.dice(n, 152) < 0.45 * weather.gale) bails(stage, pose, n, length);
   }
 }

@@ -32,7 +32,7 @@ function shown(draw: (stage: Stage) => void, stands = true, time = 10, left = 0)
     stage.stand = { ...Stand, relief };
   }
   draw(stage);
-  relief.stage && relief.lay();
+  if (stands) relief.lay();
   const at = (col: number, row: number) => {
     const mark = stage.marks[(row * COLS + col) * 4 + 3];
     return mark ? LETTERS[mark - 1]! : ' ';

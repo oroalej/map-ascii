@@ -130,7 +130,7 @@ export function virgin(
       const edge = Math.abs(side) === out;
       // Embroidered in gold, over a white dress.
       const robe = front && Math.abs(side) < Math.max(1, out - 1);
-      const glyph = edge ? (upright ? (side < 0 ? left : right)! : '=') : robe || (side + up) & 1 ? '#' : '*'; // prettier-ignore
+      const glyph = edge ? (upright ? (side < 0 ? left : right) : '=') : robe || (side + up) & 1 ? '#' : '*'; // prettier-ignore
       const ink = robe ? 0xf4f0ff : edge && !up && out > 1 ? GOLD : glyph === '*' ? GOLD : blue;
       put(up, side, glyph, side > 0 && ink === blue ? mix(blue, 0, 0.18) : ink);
     }
