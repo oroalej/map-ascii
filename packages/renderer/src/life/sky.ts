@@ -1,3 +1,4 @@
+import { mod } from '../math';
 import { utilitySeed, type BBox } from '@atlas/shared';
 import { project, TILE_SIZE } from '../camera';
 import { cellHash } from '../glyphs/select';
@@ -110,7 +111,7 @@ export const SAME_CLOUDS: CloudField = {
   cells: [SKY.coarseCells, SKY.coarseCells, SKY.fineCells, SKY.fineCells],
   speed: 1,
 };
-const wrap = (v: number, period: number = SKY.wrap): number => ((v % period) + period) % period;
+const wrap = (v: number, period: number = SKY.wrap): number => mod(v, period);
 const ease = (v: number): number => v * v * (3 - 2 * v);
 /** How far `v` is from `a` to `b`, 0–1. */
 export const ramp = (v: number, a: number, b: number): number =>

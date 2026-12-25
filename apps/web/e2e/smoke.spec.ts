@@ -119,15 +119,11 @@ for (const city of cities) {
         expect({ lat: query(page).lat, lng: query(page).lng, z: query(page).z }).toEqual(camera);
         await expect(page.getByRole('link', { name: 'OpenStreetMap contributors' })).toBeVisible();
       });
-      test('previews each season at its moment, of which the URL has only the month', async ({
-        page,
-      }) => {
-        test.skip(!city.seasons.length, 'no festive calendar in this pack');
+      /** The menu's seasons, near the first event there is to play. */
+      const openSeasons = async (page: Page) => {
         // Bound animated software-WebGL work, as in the Life smoke, while keeping desktop UI.
         await page.setViewportSize({ width: 641, height: 480 });
         expect(await page.evaluate(() => matchMedia('(max-width: 640px)').matches)).toBe(false);
-        const errors: string[] = [];
-        page.on('pageerror', (error) => errors.push(error.message));
         await page.clock.setFixedTime(new Date('2026-07-10T04:00:00Z'));
         const eventsSeason = city.seasons.find(
           (s) =>
@@ -158,7 +154,13 @@ for (const city of cities) {
         // Initial camera normalization writes the default coordinates asynchronously.
         await expect.poll(() => query(page).lat).toBeTruthy();
         await expect.poll(() => query(page).lng).toBeTruthy();
-        const before = query(page),
+        return { seasonChoice, eventsSeason, street, before: query(page) };
+      };
+      test('previews each season at its moment, and goes back to today', async ({ page }) => {
+        test.skip(!city.seasons.length, 'no festive calendar in this pack');
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        const { seasonChoice, before } = await openSeasons(page),
           first = city.seasons[0]!;
         await seasonChoice(first.title.en).check();
         if (first.lanterns)
@@ -177,52 +179,58 @@ for (const city of cities) {
         // Back at today everything is as it was; the URL follows a moment later.
         await seasonChoice('Today').check();
         await expect.poll(() => query(page)).toEqual(before);
-        if (eventsSeason && street) {
-          await seasonChoice(eventsSeason.title.en).check();
-          if (eventsSeason.moment) await expect.poll(() => query(page).month).toBeTruthy();
-          await page.emulateMedia({ reducedMotion: 'no-preference' });
-          const mass = city.processions.find(
-            (p) => p.season === eventsSeason.id && p.kind === 'mass',
-          )!;
-          const times = page.getByRole('radiogroup', { name: 'Time', exact: true }),
-            // That of the season, or as saved for every test (playwright.config.ts).
-            at = eventsSeason.moment?.at ?? 12 * 60,
-            hour = [Math.floor(at / 60), at % 60].map((n) => String(n).padStart(2, '0')).join(':'),
-            chosen = times.getByRole('radio', { name: hour, exact: true });
+        expect(errors).toEqual([]);
+      });
+      test("plays a season's events, of which the URL has only the month", async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        const { seasonChoice, eventsSeason, street, before } = await openSeasons(page);
+        test.skip(!eventsSeason || !street, 'no season with a procession and a mass in this pack');
+        if (!eventsSeason || !street) return;
+        await seasonChoice(eventsSeason.title.en).check();
+        if (eventsSeason.moment) await expect.poll(() => query(page).month).toBeTruthy();
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        const mass = city.processions.find(
+          (p) => p.season === eventsSeason.id && p.kind === 'mass',
+        )!;
+        const times = page.getByRole('radiogroup', { name: 'Time', exact: true }),
+          // That of the season, or as saved for every test (playwright.config.ts).
+          at = eventsSeason.moment?.at ?? 12 * 60,
+          hour = [Math.floor(at / 60), at % 60].map((n) => String(n).padStart(2, '0')).join(':'),
+          chosen = times.getByRole('radio', { name: hour, exact: true });
+        await expect(chosen).toBeChecked();
+        for (const event of [street, mass]) {
+          const button = page.getByRole('button', { name: `▶ ${event.label!.en}`, exact: true });
+          await expect(button).toBeEnabled();
+          // Keyboard activation avoids waiting for pointer stability between expensive frames.
+          await button.press('Enter');
+          await page.mouse.move(-10, -10);
+          const generated = city.generatedProcessions.find((p) => p.id === event.id)!;
+          const [lng, lat] =
+            generated.kind === 'mass' ? generated.site.anchor : generated.route[0]!;
+          // Observe playback after its camera flight has settled at the generated start.
+          await expect
+            .poll(() => Math.hypot(Number(query(page).lng) - lng, Number(query(page).lat) - lat))
+            .toBeLessThan(0.0001);
+          const clock = page.getByText(/^\d\d:\d\d · event$/);
+          await expect(clock).toBeVisible();
+          await expect(times.getByRole('radio', { disabled: false })).toHaveCount(0);
+          const initial = await clock.textContent();
+          await expect(
+            page.getByRole('status').filter({ hasText: `${event.title.en} (simulated)` }),
+          ).toBeVisible();
+          await expect.poll(() => clock.textContent()).not.toBe(initial);
+          await page.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
+          await expect(clock).toHaveCount(0);
+          await expect(chosen).toBeEnabled();
           await expect(chosen).toBeChecked();
-          for (const event of [street, mass]) {
-            const button = page.getByRole('button', { name: `▶ ${event.label!.en}`, exact: true });
-            await expect(button).toBeEnabled();
-            // Keyboard activation avoids waiting for pointer stability between expensive frames.
-            await button.press('Enter');
-            await page.mouse.move(-10, -10);
-            const generated = city.generatedProcessions.find((p) => p.id === event.id)!;
-            const [lng, lat] =
-              generated.kind === 'mass' ? generated.site.anchor : generated.route[0]!;
-            // Observe playback after its camera flight has settled at the generated start.
-            await expect
-              .poll(() => Math.hypot(Number(query(page).lng) - lng, Number(query(page).lat) - lat))
-              .toBeLessThan(0.0001);
-            const clock = page.getByText(/^\d\d:\d\d · event$/);
-            await expect(clock).toBeVisible();
-            await expect(times.getByRole('radio', { disabled: false })).toHaveCount(0);
-            const initial = await clock.textContent();
-            await expect(
-              page.getByRole('status').filter({ hasText: `${event.title.en} (simulated)` }),
-            ).toBeVisible();
-            await expect.poll(() => clock.textContent()).not.toBe(initial);
-            await page.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
-            await expect(clock).toHaveCount(0);
-            await expect(chosen).toBeEnabled();
-            await expect(chosen).toBeChecked();
-          }
-          await seasonChoice('Today').check();
-          const withoutCamera = (value: Record<string, string>) =>
-            Object.fromEntries(
-              Object.entries(value).filter(([key]) => !['lat', 'lng', 'z'].includes(key)),
-            );
-          await expect.poll(() => withoutCamera(query(page))).toEqual(withoutCamera(before));
         }
+        await seasonChoice('Today').check();
+        const withoutCamera = (value: Record<string, string>) =>
+          Object.fromEntries(
+            Object.entries(value).filter(([key]) => !['lat', 'lng', 'z'].includes(key)),
+          );
+        await expect.poll(() => withoutCamera(query(page))).toEqual(withoutCamera(before));
         expect(errors).toEqual([]);
       });
 
