@@ -129,6 +129,7 @@ export type Seen =
   | 'dirt-roads'
   | 'bridges'
   | 'driveways'
+  | 'lots'
   | 'crosswalks'
   | 'stop-lines'
   | 'humps'
@@ -209,6 +210,8 @@ export type LookFrame = {
   crops?: readonly Seen[];
   /** Whether the streets show how old their asphalt is (pavement.ts): in no other year than its own. */
   ages?: boolean;
+  /** Whether the empty lots are grown over (life/empty-lots.ts): as `ages`, and where the pack says when. */
+  lots?: boolean;
   /** How thick the dawn's mist lies, 0-1, and how far it has drifted, m (life/sky.ts). */
   mist?: number;
   mistOffset?: Meters;
@@ -332,12 +335,13 @@ const MARKS: Readonly<Record<number, readonly [Seen, number, typeof awning]>> = 
   [TileMark.hedge]: ['plants', Infinity, open],
   [TileMark.bridge]: ['bridges', Infinity, (cls) => !covered(cls)],
   [TileMark.drive]: ['driveways', FITS.standing, lies(Ground.earth)],
+  [TileMark.lot]: ['lots', FITS.standing, lies(Ground.earth, Ground.grass, Ground.spot)],
   [TileMark.dirt]: ['dirt-roads', Infinity, lies(Ground.street, Ground.walk)],
 };
 /** How many cells apart a mark is looked for along its line. */
 const STRIDE = 2;
 function findMarks(
-  { bounds, camera, read, streets, tiles }: LookFrame,
+  { bounds, camera, read, streets, tiles, lots }: LookFrame,
   meters: number,
   seen: Set<Seen>,
 ) {
@@ -365,6 +369,7 @@ function findMarks(
       // Without drawings of their own, these show as the cells they are in, from however far.
       const cells = !streets && (kind === TileMark.furniture || kind === TileMark.arrow);
       if ((meters > most && !cells) || seen.has(name)) continue;
+      if (kind === TileMark.lot && !lots) continue;
       if (
         kind >= TileMark.dirt || kind === TileMark.verge
           ? !streets

@@ -12,6 +12,7 @@ import { between } from '../math';
 import type { TileDraw } from '../passes';
 import { HOME_STRIDE } from '../raster/homes';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
+import { EMPTY_HOME } from '../shaders/drawings/homes';
 import { nightAt } from './night';
 
 type LngLat = readonly [number, number];
@@ -208,6 +209,10 @@ export class Homes {
   lit(index: number): boolean {
     return (this.texels[index * 4] ?? 0) > 0;
   }
+  /** Whether nobody lives there (raster/homes.ts `isEmpty`). */
+  empty(index: number): boolean {
+    return this.texels[index * 4 + 2] === EMPTY_HOME;
+  }
   /** What share of all homes still comes home before this one does: less than 0 once it has. */
   turn(seed: number): number {
     return sample(seed, this.day, 1) - reached(this.evening.home, this.hour);
@@ -244,15 +249,16 @@ export class Homes {
       for (let i = 0; i < homes.length; i += HOME_STRIDE) {
         const [index, x, y, seed] = [homes[i]!, homes[i + 1]!, homes[i + 2]!, homes[i + 3]!];
         const at = index * 4;
+        const empty = seed < 0;
         if (at >= this.texels.length) this.grow(at);
         const t = this.texels;
         const known = t[at + 3]! > 0;
         // Some want light at once as it gets dark, others late.
-        const dusk = night * DUSK > sample(seed, day, 6);
+        const dusk = !empty && night * DUSK > sample(seed, day, 6);
         let lights = dusk ? lightsOf(seed, day, hour, shares, evening.dinner) : undefined;
         const asleep = dusk && !lights;
         const came = this.came.get(index);
-        if (came !== undefined) {
+        if (came !== undefined && !empty) {
           if (lights || now >= came) this.came.delete(index);
           else lights = ONE_ON;
         }
@@ -267,8 +273,8 @@ export class Homes {
         }
         const rooms = lights ? Math.max(1, Math.round(255 * lights.rooms)) : 0;
         const bright = lights ? 255 : dark;
-        const television = lights?.television ? 255 : 0;
-        if (television) {
+        const television = empty ? EMPTY_HOME : lights?.television ? 255 : 0;
+        if (lights?.television) {
           const far = Math.hypot(x - here.x, y - here.y) * meters;
           if (far < TELEVISIONS.reach) sets.push({ tile, x, y, far });
         }

@@ -186,6 +186,7 @@ export const lookInView = (atlas: AtlasState, now: number) => {
     festive: events.festive?.seen,
     crops: inPast(atlas) ? undefined : wild.fields?.crops(characterMeters(atlas.camera)),
     ages: !!picture.programs?.roads && !inPast(atlas),
+    lots: !!picture.programs?.roads && !inPast(atlas) && atlas.year.nature.overgrown !== undefined,
     mist: atlas.knobs.clouds ? day.mist : 0,
     mistOffset: weather.mistOffset,
     fog: atlas.knobs.clouds ? day.fog : 0,

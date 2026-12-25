@@ -47,8 +47,11 @@ import { quarterAtGlsl, quarterGlsl, Yard } from './quarters';
 import { Side, SIDES, sidewalkGlsl, Walk } from './sidewalks';
 import { shoreGlsl } from './shore';
 import { soilGlsl } from './soil';
+import { bladesGlsl } from './blades';
 import { waterGlsl } from './wet';
 import { miredGlsl, miryGlsl } from './mire';
+import { mossGlsl } from './moss';
+import { vineGlsl } from './vines';
 
 /** What open ground is made of; 0 is left to the ground's own characters (shaders/ascii.ts). */
 export const Ground = {
@@ -265,7 +268,7 @@ uniform float u_mirrors;       // 0-1: less where the lamps' light and the rain 
 uniform bool u_fish;
 uniform vec4 u_riverTone;      // what some of a river's water leans to at this time of the year, and how much
 uniform vec3 u_ripples[4];     // the visitor's rings: where, in cells, and how old, s
-${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${weedDustGlsl}${soilGlsl}${quarterAtGlsl}${quarterGlsl}${sidewalkGlsl}${shoreGlsl(Ground.none)}// Patches of ground a few characters wide, 0-1.
+${miryGlsl}${siltGlsl}${muddyGlsl}${strawGlsl}${patchGlsl}${gustGlsl}${ringGlsl}${waterGlsl}${mistGlsl(BANKS)}${dustGlsl}${dirtGlsl}${weedDustGlsl}${soilGlsl}${quarterAtGlsl}${quarterGlsl}${sidewalkGlsl}${shoreGlsl(Ground.none)}${mossGlsl}${bladesGlsl}// Patches of ground a few characters wide, 0-1.
 float drift(ivec2 at) {
   ivec2 whole = at >> ivec2(3, 2);
   vec2 part = vec2(at & ivec2(7, 3)) / vec2(8.0, 4.0);
@@ -274,15 +277,6 @@ float drift(ivec2 at) {
     cellHash(whole + ivec2(0, 1)) & 255u, cellHash(whole + ivec2(1, 1)) & 255u) / 255.0;
   vec2 rows = mix(near.xz, near.yw, part.x);
   return mix(rows.x, rows.y, part.y);
-}
-// A blade that the air presses on leans, and lies flat at the crest of a gust; the short ones only that.
-int bent(int blade, vec2 press, float push) {
-  if (push < 0.16 || (blade == '.' && push < 0.62)) return blade;
-  return abs(press.x) < 0.3 * abs(press.y) ? '|' : push > 0.62 ? '~' : press.x > 0.0 ? '/' : '\\';
-}
-// Dry grass is thinner and lies lower than green.
-int withered(int blade, float dice) {
-  return dice > 0.88 ? ' ' : blade == '"' && dice < 0.4 ? ''' : blade == 'v' ? ';' : blade == ';' && dice < 0.5 ? ':' : blade;
 }
 // The ring over this character, if any: how far from its middle, and how wide it has opened.
 vec3 opened = vec3(99.0);
@@ -525,6 +519,13 @@ void main() {
         if (chip > 4u) glyph = chip == 5u ? ';' : ':';
         stone *= vec3(0.88, 0.79, 0.62);
       } else stone = max(stone, 0.45);
+      float green = u_moss > 0.0 && flood <= 0.0 && walk != ${Walk.deck} ? mossAt(mid, meters) : 0.0;
+      if (green > 0.0) {
+        uint tuft = cellHash(site() + 2900);
+        float dice = float(tuft & 255u) / 256.0;
+        if (dice < 0.4 * green) glyph = dice < 0.2 * green ? '%' : ';';
+        stone = mix(stone, 1.25 * mossInk(float(tuft >> 8u & 255u) / 255.0), min(1.0, 1.3 * green));
+      }
       put(glyph, pooled(stone * above * (beside == ${Ground.parking} || walk == ${Walk.deck} ? 0.6 : 1.0), pool), seen);
       return;
     }
@@ -589,6 +590,7 @@ void main() {
   if (glyph < 0 && puddle <= 0.0 && u_mire.x > 0.0 && flood < ${float(UNDER.shore)} && !(d <= 0.0 && made == ${Ground.water})) glyph = miry(stood, slope, d > 0.0 || made == ${Ground.street}, d, across, cellHash(at + 311), patchy, ink);
   vec3 slopeInk;
   int sloped = glyph < 0 && d <= 0.0 && dirt <= 0.0 && (made == ${Ground.grass} || soil) ? bankPart(at, patchy, slopeInk) : -1;
+  bool covered = glyph >= 0 || puddle > 0.0;
   if (glyph >= 0) {
     blades = false;
     puddle = -1.0;
@@ -618,7 +620,11 @@ void main() {
     ink = mix(ink, dot(ink, vec3(0.34)) * vec3(1.14, 1.09, 1.0), old);
     // Under water the grain is gone, but for a glint; where the tires have dried it, it is all there.
     if (damp > 0.0) glyph = dice < 0.3 ? '.' : dice > 0.96 ? ''' : ' ';
-    else if (dice < fresh) glyph = dice < 0.6 * fresh ? ':' : glyph == ' ' ? '.' : glyph;
+    // Under trees it lies there the longest, and has a little of the sky in it.
+    if (damp > 0.0 && dice > 1.0 - 0.22 * min(1.0, 2.0 * shaded)) {
+      glyph = dice > 0.95 ? '~' : '-';
+      ink = 2.0 * clear(vec3(0.62, 0.7, 0.78));
+    } else if (damp <= 0.0 && dice < fresh) glyph = dice < 0.6 * fresh ? ':' : glyph == ' ' ? '.' : glyph;
     if (old > 0.0) {
       // And it breaks, also under a film of water: a few cracks at first, that later run together.
       float across = ${float(CRACKS.plate)} * exp2(max(0.0, ceil(log2(${float(CRACKS.boxes)} * u_box.x / (${float(CRACKS.plate)} * u_perMeter)))));
@@ -729,6 +735,15 @@ void main() {
     glyph = dice < 0.4 ? '.' : dice < 0.52 ? ',' : dice < 0.6 ? ':' : dice < 0.615 ? 'o' : ' ';
     ink = quiet(mix(vec3(0.5, 0.38, 0.25), vec3(0.62, 0.49, 0.33), u_straw), 6.0) * tone * 0.85;
     ink = soiled(ink, mid);
+  }
+  if (u_moss > 0.0 && paved && dirt == 0.0 && !covered) {
+    uint tuft = cellHash(at + 2900);
+    if (float(tuft & 255u) / 256.0 < 0.85 * mossOn(mid, meters, d)) {
+      glyph = mossPart(float(tuft >> 16u & 255u) / 255.0);
+      ink = mossInk(float(tuft >> 8u & 255u) / 255.0);
+      // Water only makes it darker: it keeps its green.
+      if (damp > 0.0) ink *= 1.5;
+    }
   }
   if (blades) ink = dustyWeed(ink, mid, float(hash >> 12u & 255u) / 255.0, tone);
   if (puddle <= 0.0 && (dirt == 0.0 || d <= 0.0)) ink = paved || damp == 0.0 ? wetted(ink, damp) : ink * vec3(0.6, 0.56, 0.6);
@@ -1013,7 +1028,7 @@ uniform vec3 u_flags[3];       // the season's colors
 uniform float u_river;         // how high the rivers stand, and the color of their water
 uniform vec4 u_riverTone;
 uniform float u_wet;           // how wet the streets are, 0-1
-${siltGlsl}${muddyGlsl}${dirtAtGlsl}${dirtBandGlsl}${quarterAtGlsl}${sidewalkGlsl}
+${siltGlsl}${muddyGlsl}${dirtAtGlsl}${dirtBandGlsl}${quarterAtGlsl}${sidewalkGlsl}${vineGlsl}
 // How many characters from the one that point is in, to this one.
 ivec2 from(vec2 at) { return ivec2(floor((middle() + u_offset) / u_box) - floor((at + u_offset) / u_box)); }
 ${palayGlsl}${lampTintGlsl}// What is drawn here, or -1. A compiler writes a function out wherever it is called: put, only once.
@@ -1210,10 +1225,17 @@ void draw(vec2 mid) {
     if (meters > 1.3) mark(line < 0 ? line : '#', steel * 0.8);
     else if (other >= 0) mark(other, steel);
     else mark(abs(y) > gauge ? -1 : !tie ? ' ' : steep ? '-' : '|', clear(vec3(0.62, 0.45, 0.3)));
+  } else if (shape == ${Mark.fence}) {
+    // A post every fifth step; vines hang over it, and here and there beside it.
+    vec3 ink;
+    uint hash = cellHash(site() + 61);
+    int vine = line >= 0 || abs(y) < 1.4 * pace ? vineAt(metersAt(mid), line >= 0 ? 1.0 : 0.3) : 0;
+    if (vine == 2 || (vine == 1 && line >= 0 && (hash >> 24u & 1u) == 0u)) {
+      int part = vinePart(vine, hash, ink);
+      mark(part, clear(ink));
+    } else if (line >= 0) mark(fract(x * max(abs(dir.x) / u_box.x, abs(dir.y) / u_box.y) / 5.0) < 0.2 ? '+' : line, clear(vec3(0.66, 0.55, 0.4)));
+    else discard;
   } else if (line < 0 || (shape == ${Mark.path} && dirtOf(strip(mid), mid) > 0.0 && d > -0.5 * pace)) discard;
-  else if (shape == ${Mark.fence})
-    // A post every fifth step.
-    mark(fract(x * max(abs(dir.x) / u_box.x, abs(dir.y) / u_box.y) / 5.0) < 0.2 ? '+' : line, clear(vec3(0.66, 0.55, 0.4)));
   else if (shape == ${Mark.path}) mark(steep ? ':' : '.', quiet(vec3(0.72, 0.62, 0.48), 4.0));
   else if (shape == ${Mark.stream}) {
     // Any street goes over it.

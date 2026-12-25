@@ -87,6 +87,8 @@ export type WildScene = {
   year?: YearNow;
   species?: CityTrees;
   lay?: readonly [number, number] | undefined;
+  /** The day the empty lots go by (life/empty-lots.ts `LotsNow`), in a year that has them. */
+  lotDay?: number | undefined;
   /** What kind of place each part of the city is, and how many swallows spend the night in town, 0-1. */
   quarters?: Quarters | undefined;
   swallows?: number | undefined;
@@ -184,7 +186,9 @@ export type WildSound =
   // Swallows that chatter in their row on the wires (wildlife/town-swallows.ts).
   | 'wires'
   // Bees in a tree in full flower (wildlife/tree-talk.ts).
-  | 'bees';
+  | 'bees'
+  // A grass cutter in an empty lot (wildlife/lot-cutters.ts).
+  | 'trimmer';
 /**
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.

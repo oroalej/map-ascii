@@ -29,6 +29,8 @@ import { MudTracks } from './mud-tracks';
 import { Listening } from './listening';
 import { Moorings } from './moorings';
 import { Pigeons } from './pigeons';
+import { LotCutters } from './lot-cutters';
+import { RoofSweeps } from './roof-sweeps';
 import { Roosting } from './roosting';
 import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
 import { Startled } from './startled';
@@ -49,6 +51,8 @@ export class Wildlife {
   private roosting = new Roosting();
   /** Where vehicles have been through the leaves along the curbs. */
   readonly leaves = new LeafWakes();
+  /** Who cuts the empty lots, and which are cut. */
+  readonly lots = new LotCutters();
   /** What tires have brought from the dirt roads. */
   readonly mud = new MudTracks();
   /** What bangs, for whoever is startled by it. */
@@ -88,6 +92,8 @@ export class Wildlife {
       this.leaves,
       // After the wakes, which know where fewer leaves lie for a while.
       new LeafWhirls((at, reach) => this.leaves.lift(at, reach)),
+      new RoofSweeps((at, reach) => this.leaves.lift(at, reach)),
+      this.lots,
       this.mud,
       new DustTrails(),
       new LeafShowers(),
