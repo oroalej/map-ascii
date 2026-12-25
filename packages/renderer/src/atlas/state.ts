@@ -325,6 +325,7 @@ const openTiles = (atlas: AtlasState) => {
     source.setOldTrees({ share: old.share, kinds });
   }
   if (options.unpaved) source.setUnpaved(options.unpaved);
+  if (options.quartersUrl) source.setQuarters(new URL(options.quartersUrl, atlas.canvas.ownerDocument.baseURI).href); // prettier-ignore
   return cache;
 };
 

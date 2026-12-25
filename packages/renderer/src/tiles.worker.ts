@@ -2,7 +2,7 @@
  * Tile worker: fetches tiles from the PMTiles archive (HTTP range requests), decodes them, and
  * converts them to typed arrays for the cell pass, off the main thread.
  */
-import { unpavedWays } from '@atlas/shared';
+import { isQuarters, unpavedWays, type Quarters } from '@atlas/shared';
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
@@ -41,8 +41,11 @@ let unpaved: ReadonlySet<string> | undefined;
 let humps = false;
 let bamboo = 0;
 let old: OldTreesHere | undefined;
+/** What kind of place each part of the city is, once it is known; tiles wait for it, but no longer than this, ms. */
+const QUARTERS_WAIT = 4000;
+let quarters: Promise<Quarters | undefined> | undefined;
 let eras: EraTiles | undefined;
-/** The first year whose tiles are today's, less what came later. */
+/** The first year whose tiles are today's, less what came later; before it nothing is known of the quarters. */
 let mapFrom = -Infinity;
 const registry = createIdRegistry();
 
@@ -90,6 +93,16 @@ async function handle(request: WorkerRequest) {
     old = request.old;
     return;
   }
+  if (request.type === 'quarters') {
+    // Without it, or when it is long in coming, all of the city looks like one of its towns.
+    quarters = fetch(request.url, { signal: AbortSignal.timeout(QUARTERS_WAIT) })
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((data: unknown) => (isQuarters(data) ? data : undefined))
+      .catch(() => undefined);
+    const of = await quarters;
+    if (of) scope.postMessage({ type: 'quarters', quarters: of });
+    return;
+  }
   if (request.type === 'history') {
     eras = createEraTiles(request.history);
     mapFrom = request.history.mapFrom;
@@ -97,7 +110,7 @@ async function handle(request: WorkerRequest) {
   }
   const { key, z, x, y, era } = request;
   if (!archive) throw new Error('tile requested before init');
-  const response = await archive.getZxy(z, x, y);
+  const [response, parts] = await Promise.all([archive.getZxy(z, x, y), quarters]);
   // Another year has ground of its own where the archive has none.
   if (!response && era === undefined) {
     scope.postMessage(
@@ -138,6 +151,7 @@ async function handle(request: WorkerRequest) {
     bamboo,
     humps,
     unpaved,
+    era !== undefined && era < mapFrom ? false : parts,
     // Nobody knows which trees stood in the country round the town of long ago.
     era !== undefined && era < mapFrom ? undefined : old,
     era !== undefined ? present : undefined,

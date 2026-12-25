@@ -123,6 +123,7 @@ it('extracts drawable sites only when active, while finishing queued supplementa
       undefined,
       undefined,
       undefined,
+      undefined,
     );
   }
   send({ type: 'residential', key: 'residential/12/1/2', z: 12, x: 1, y: 2 });
@@ -174,9 +175,40 @@ it.each([false, true])(
       folklore ? new Set(['osm:way/7', 'osm:way/10']) : undefined,
       undefined,
       undefined,
+      undefined,
     );
   },
 );
+
+it('has tiles wait for the quarters, and does without them when they fail', async () => {
+  const quarters = { bounds: [123, 13, 124, 14], rows: ['tc'] };
+  for (const [answer, given] of [
+    [() => Promise.resolve(Response.json(quarters)), quarters],
+    [() => Promise.resolve(Response.json({ rows: [] })), undefined],
+    [() => Promise.reject(new Error('timed out')), undefined],
+  ] as const) {
+    vi.resetModules();
+    vi.clearAllMocks();
+    fixtures.fetch.mockResolvedValue({ data: new Uint8Array() });
+    const scope = {
+      postMessage: vi.fn(),
+      onmessage: null as ((event: MessageEvent<WorkerRequest>) => void) | null,
+    };
+    vi.stubGlobal('self', scope);
+    vi.stubGlobal('fetch', vi.fn(answer));
+    await import('./tiles.worker');
+    const send = (data: WorkerRequest) => scope.onmessage!({ data } as MessageEvent<WorkerRequest>);
+    send({ type: 'init', url: '/test.pmtiles' });
+    send({ type: 'quarters', url: '/test.quarters.json' });
+    send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
+    await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledOnce());
+    expect(fixtures.geometry.mock.lastCall!.at(-3)).toEqual(given);
+    const told = scope.postMessage.mock.calls.some(
+      ([m]) => (m as { type: string }).type === 'quarters',
+    );
+    expect(told).toBe(!!given);
+  }
+});
 
 it('builds a tile of another year even where the archive has none', async () => {
   fixtures.fetch.mockResolvedValue(undefined);
@@ -202,6 +234,8 @@ it('builds a tile of another year even where the archive has none', async () => 
   );
   expect(fixtures.geometry).toHaveBeenCalledOnce();
   expect(fixtures.geometry.mock.calls[0]![0]).toHaveProperty('history_poi');
+  // Its roofs keep to what is known of them.
+  expect(fixtures.geometry.mock.lastCall!.at(-3)).toBe(false);
 });
 
 it('identifies failed drawable and residential requests so their queue slots can be released', async () => {
@@ -298,7 +332,7 @@ it('has old giants today and in the years just before, by the houses of today, a
     send({ type: 'tile', key: `${era}`, z: 16, x: 1, y: 2, ...(era && { era }) });
     await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalled());
     const args = fixtures.geometry.mock.lastCall!;
-    expect(args[13], `${era}`).toEqual(era === 1945 ? undefined : old);
-    expect(args[14], `${era}`).toEqual(era ? {} : undefined);
+    expect(args[14], `${era}`).toEqual(era === 1945 ? undefined : old);
+    expect(args[15], `${era}`).toEqual(era ? {} : undefined);
   }
 });

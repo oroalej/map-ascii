@@ -42,7 +42,7 @@ import {
   type ResidentialSite,
   type ResidentialSites,
 } from '../fireworks-sites';
-import { isRoofBuilding, parseRoofPlan, roofFrame } from '@atlas/shared';
+import { isRoofBuilding, parseRoofPlan, quarterAt, roofFrame, type Quarters } from '@atlas/shared';
 import {
   foldRoofAngle,
   roofAngleByte,
@@ -55,6 +55,7 @@ import {
   type RoofSurfaceFrame,
 } from './roofs';
 import { ROOF_REACH } from '../glyphs/roofs';
+import { forecourt, FUEL, roofLook } from './roof-looks';
 import {
   cellClassName,
   classId,
@@ -65,6 +66,7 @@ import {
   PAINTED_CLASSES,
   OLD_ROOF_PAINTS,
   PastBit,
+  PavingVariant,
   ROOF_PAINT_COUNT,
   variantCode,
   type RenderClass,
@@ -648,6 +650,40 @@ export function roofRidge(
   };
 }
 
+/** How far past its edges a tile has what is there (tippecanoe's default buffer), tile units. */
+const MARGIN = EXTENT * (5 / 256);
+/** From this zoom on tiles have a building's look; those of the zooms past it lie within them. */
+const LOOKS_FROM = 14;
+/** What a roof goes by where nobody knows what stands round it. */
+const ANYWHERE = { quarter: 'town', estate: 0 } as const;
+/**
+ * Whether some tile has only a part of a footprint: this one, its neighbor, or one at another zoom.
+ * Each of them comes to the same answer, so a building on a tile's border looks alike in all of them.
+ */
+export function cutBySome(
+  ring: readonly TilePoint[],
+  tile: { x: number; y: number; z: number },
+  maxZoom: number,
+): boolean {
+  return (['x', 'y'] as const).some((axis) => {
+    const all = ring.map((p) => p[axis]);
+    const [low, high] = [Math.min(...all), Math.max(...all)];
+    for (let z = Math.min(LOOKS_FROM, maxZoom); z <= maxZoom; z++) {
+      // The tiles of that zoom, in this one's units: a building may be on either side of an edge.
+      const size = EXTENT * 2 ** (tile.z - z), margin = MARGIN * 2 ** (tile.z - z); // prettier-ignore
+      const start = tile[axis] * EXTENT;
+      const last = Math.floor((start + high + margin) / size);
+      for (let k = Math.ceil((start + low - margin) / size); k <= last; k++) {
+        const edge = k * size - start;
+        // A unit to spare, as each zoom rounds to its own.
+        const reach = margin - 2 ** Math.max(0, tile.z - z);
+        if ((low < edge + reach && high >= edge + reach) || (high > edge - reach && low <= edge - reach)) return true; // prettier-ignore
+      }
+    }
+    return false;
+  });
+}
+
 /** The direction byte of a footprint's longest wall, leaving out where a tile's edge cut it. */
 export function wallAngle(ring: readonly TilePoint[]): number {
   let longest = 0,
@@ -1072,6 +1108,11 @@ export function buildTileGeometry(
   humps = false,
   /** The features that are dirt roads (`streets.unpaved`), if the city's pack has any. */
   unpaved?: ReadonlySet<string>,
+  /**
+   * What kind of place each part of the city is, if it says so: how its roofs look goes by it. False
+   * in a past year, whose roofs keep to what is known of them.
+   */
+  quarters?: Quarters | false,
   /** Which of its trees have grown old and huge (raster/old-trees.ts), if any. */
   old?: OldTreesHere,
   /**
@@ -1143,6 +1184,19 @@ export function buildTileGeometry(
   const features = [...read.values()].flat();
   const buildings = unitMeters ? buildingsNear(standing(features), unitMeters) : undefined;
   const streets = buildings && tileRoads(features, buildings, unitMeters!);
+  /** The grounds of its schools: their wings' walks are on the side of the yard. */
+  const campuses = (tile && quarters !== false ? features : []).flatMap(({ feature, rings }) =>
+    feature.type === 3 &&
+    feature.properties.class === 'building_school' &&
+    !feature.properties.height
+      ? classifyRings(rings).map(([ground]) => ({
+          ground: ground!,
+          yard: ringCentroid(ground!),
+          seed: hashString(String(feature.properties.id)),
+        }))
+      : [],
+  );
+  const campusOf = (at: TilePoint) => campuses.find(({ ground }) => insidePolygon([ground], at));
   const riverLines = features.flatMap(({ feature, rings }) =>
     feature.type === 2 && feature.properties.class === 'water_river' ? rings : [],
   );
@@ -1336,12 +1390,12 @@ export function buildTileGeometry(
       // A tree's crown, sized by the pipeline's `crown` diameter in meters. Its trunk's own cell
       // is the `tree` point.
       const crown = Number(feature.properties.crown ?? 0);
-      // Shaped by the tree's id (and its place along a tree row), so it is the same tree in
-      // every tile that holds it.
-      const crownSeed = hashString(featureId);
+      // A tree is shaped by its id (and its place along a tree row) and a roof by its building's,
+      // so they are the same in every tile that holds them.
+      const ownSeed = hashString(featureId);
       const addCrown = (p: TilePoint, index = 0) => {
         if (!unitMeters || !(crown > 0)) return;
-        const treeSeed = crownSeed + Math.imul(index, 0x9e3779b9);
+        const treeSeed = ownSeed + Math.imul(index, 0x9e3779b9);
         const crownRadius = giant?.radius ?? crown / 2 / unitMeters;
         const planted = plantedSeed(treeSeed >>> 0, tile!, p);
         trees.push([p.x, p.y, crownRadius, height, planted, variant]);
@@ -1370,6 +1424,14 @@ export function buildTileGeometry(
         }
       };
       const isTree = className === 'tree' && !isRegion;
+      /** What kind of quarter a place in this tile is in. */
+      const quarterOn = (p: TilePoint) => quarters ? quarterAt(quarters, ...tileToLngLat(tile!, p)) : ANYWHERE; // prettier-ignore
+      // A gas station's ground is concrete all round its canopy, and a part of it.
+      const addForecourt = (ring: readonly TilePoint[]) => {
+        const first = fills.count;
+        for (const { x, y } of ring) fills.vertex(x, y, classId('paving'), 0, flags, id, PavingVariant.concrete); // prettier-ignore
+        fills.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+      };
 
       if (
         finest &&
@@ -1846,9 +1908,37 @@ export function buildTileGeometry(
         });
         // One corrupt/degenerate fragment falls back for the entire feature, before emitting buffers.
         const usePlan = !!plan && polygons.every((p) => p.pieces !== undefined);
-        for (const { polygon, points, triangles, pieces: partition } of polygons) {
+        // Whatever the map doesn't say of a roof goes by where it stands.
+        const looked = quarters !== false && !past && !landmark && !!tile && !!unitMeters && isRoofBuilding(className) && height > 0; // prettier-ignore
+        const tagged = !!feature.properties.variant;
+        for (const { polygon, points, triangles, pieces: mapped } of polygons) {
+          const outline = polygon[0]!;
+          // Where the middle of a cut one is, each of its tiles would tell differently.
+          const cut = looked && cutBySome(outline, tile, maxZoom ?? tile.z);
+          const at = looked && !cut ? ringCentroid(outline) : undefined;
+          const own = looked
+            ? roofLook({
+                seed: ownSeed,
+                className,
+                kind: feature.properties.kind,
+                painted,
+                ring: outline,
+                whole: ridges && !plan && !tagged && polygon.length === 1,
+                cut,
+                unitMeters,
+                ...(at ? quarterOn(at) : ANYWHERE),
+                origin: (p) => tileToLngLat(tile, p),
+                campus: at && campusOf(at),
+              })
+            : undefined;
+          const roofId = own?.paint === undefined ? meshId : (id | (own.paint << ID_BITS)) >>> 0;
+          const shape = own && !tagged ? own.shape : variant;
+          const ownOrigin = own?.plan && lngLatToTile(tile!, ...own.plan.origin);
+          const parts = ownOrigin && partitionRoofTriangles(points, triangles, own.plan!, ownOrigin, tile!.z); // prettier-ignore
+          if (!isRegion && finest && own && feature.properties.kind === FUEL)
+            addForecourt(forecourt(outline, unitMeters!));
           if (ribbons && !isRegion && isBuilding(className) && height > 0)
-            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0, hashString(featureId) >>> 5)) walls.push(n); // prettier-ignore
+            for (const n of wallRecords(polygon, height, EXTENT, frontage >= 0, ownSeed >>> 5)) walls.push(n); // prettier-ignore
           if (
             fireworks &&
             !isRegion &&
@@ -1897,11 +1987,12 @@ export function buildTileGeometry(
           const base = fills.count;
           const ridge =
             !usePlan &&
+            !parts &&
             ridges &&
             isRoofBuilding(className) &&
             height > 0 &&
-            variant !== RoofShape.flat
-              ? roofRidge(polygon[0]!, variant, unitMeters ?? 1)
+            shape !== RoofShape.flat
+              ? roofRidge(polygon[0]!, shape, unitMeters ?? 1)
               : undefined;
           // A flat roof has no ridge, but its letters still run along its walls.
           const facing =
@@ -1910,16 +2001,24 @@ export function buildTileGeometry(
               : river
                 ? RiverPart.water
                 : variant;
-          const pieces = usePlan ? partition : undefined;
-          if (pieces && plan && planOrigin && tile) {
+          const pieces = usePlan ? mapped : parts;
+          const originAt = usePlan ? planOrigin : ownOrigin;
+          if (pieces && originAt && tile) {
             const frames = new Map<(typeof pieces)[number]['leaf'], RoofSurfaceFrame>();
             for (const piece of pieces) {
               let frame = frames.get(piece.leaf);
               if (!frame) {
-                frame = plannedRoofFrame(piece.leaf, planOrigin, planUnit!, variant);
+                frame = plannedRoofFrame(
+                  piece.leaf,
+                  originAt,
+                  usePlan ? planUnit! : unitMeters!,
+                  own?.parts?.get(piece.leaf)?.shape ?? shape,
+                );
                 frames.set(piece.leaf, frame);
               }
               const start = fills.count;
+              const partPaint = own?.parts?.get(piece.leaf)?.paint;
+              const partId = partPaint === undefined ? roofId : (id | (partPaint << ID_BITS)) >>> 0;
               for (const p of piece.points) {
                 fills.vertex(
                   p.x,
@@ -1927,7 +2026,7 @@ export function buildTileGeometry(
                   cls,
                   height,
                   flags | Flags.ridged,
-                  meshId,
+                  partId,
                   frame.angle,
                   0,
                   frame,
@@ -1944,13 +2043,13 @@ export function buildTileGeometry(
                   cls,
                   height,
                   flags | Flags.ridged,
-                  meshId,
+                  roofId,
                   ridge.angle,
                   0,
                   ridge,
                 );
               } else {
-                fills.vertex(p.x, p.y, cls, height, flags, meshId, facing);
+                fills.vertex(p.x, p.y, cls, height, flags, roofId, facing);
               }
             }
             for (const i of triangles) fills.indices.push(base + i);
