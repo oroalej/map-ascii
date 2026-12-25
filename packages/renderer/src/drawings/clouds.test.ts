@@ -18,7 +18,11 @@ vi.mock('../gpu', async (load) => ({
   setChangedUniforms: vi.fn(),
   prepareProgram: vi.fn(),
 }));
-vi.mock('./shade', () => ({ sunShade: vi.fn(() => 0), castShade: vi.fn() }));
+vi.mock('./shade', async (load) => ({
+  ...(await load<typeof shade>()),
+  sunShade: vi.fn(() => 0),
+  castShade: vi.fn(),
+}));
 
 const camera = (zoom: number) => ({ lng: 123.19, lat: 13.62, zoom });
 const some = { cloudCover: 0.5, cloudDetail: true };
@@ -29,6 +33,8 @@ it('is as dark as the sun is bright, and not at all where nobody would see it', 
   expect(cloudDepth(camera(18), some, 0)).toBe(0);
   expect(cloudDepth(camera(18), { ...some, cloudCover: 0 }, 1)).toBe(0);
   expect(cloudDepth(camera(18), { ...some, cloudDetail: false }, 1)).toBe(0);
+  // On a mountain with clouds of its own they step back for those.
+  expect(cloudDepth(camera(18), { ...some, cloudShadows: 0.25 }, 1)).toBeCloseTo(0.25);
   // From far up a cloud is a speck.
   expect(cloudDepth(camera(16), some, 1)).toBe(1);
   expect(cloudDepth(camera(13), some, 1)).toBe(0);
@@ -39,6 +45,13 @@ it('fades as the sky closes, when all of the ground is as dim', () => {
   expect(at(SKY.maxCover)).toBe(1);
   expect(at((SKY.maxCover + 1) / 2)).toBeCloseTo(0.5);
   expect(at(1)).toBe(0);
+});
+
+it('comes out as the dawn’s fog lifts', () => {
+  const at = (fog: number) => cloudDepth(camera(18), { ...some, fog }, 1);
+  expect(at(0.7)).toBeCloseTo(shade.SHADE.soft);
+  expect(at(0.3)).toBeGreaterThan(at(0.5));
+  expect(at(0.04)).toBe(1);
 });
 
 it('thins only what grows and the bare earth, and never into a line', () => {
@@ -126,6 +139,20 @@ it('draws nothing until its program has linked', () => {
   });
   paint({}, [2, -1]);
   expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({ u_shake: [2, -1] });
+});
+
+it('lets a low sun shine in under the clouds', () => {
+  const info = { program: 'clouds', uniformSetters: {} };
+  programs.optional = new Map([['ascii-clouds', { info }]]);
+  const under = (altitude: number) => {
+    paint({ sunAt: { azimuth: 245, altitude } });
+    return vi.mocked(setChangedUniforms).mock.lastCall![1].u_cloudDepth as number;
+  };
+  expect(under(40)).toBe(1);
+  expect(under(13)).toBe(1);
+  expect(under(9)).toBeLessThan(1);
+  expect(under(2)).toBeLessThan(under(9));
+  expect(under(2)).toBeGreaterThan(0.2);
 });
 
 it('asks for no program at night, or while the legend has something in focus', () => {

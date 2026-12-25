@@ -7,14 +7,20 @@
 import { z } from 'zod';
 import { VEHICLE_TYPES, type VehicleType } from './constants';
 import type { DialogueCatalog } from './dialogue';
-import { EMOJI_MOODS, EMOJI_SUBJECTS, type EmojiMood, type EmojiSubject } from './emoji';
+import {
+  EMOJI_MOODS,
+  EMOJI_SUBJECTS,
+  THINGS_MOODS,
+  type EmojiMood,
+  type EmojiSubject,
+} from './emoji';
 import { EMOJI_MOVES, EMOJI_VARIANTS, flairOf, OWN_VARIANTS } from './emoji-variants';
 import { localizedText, Source } from './schemas';
 import { TRAITS, type Trait } from './traits';
 
 /** A line by language code. */
 export type SpokenLine = Record<string, string>;
-/** Short words for someone in one of these moods, on foot or at the wheel. */
+/** Short words for someone in one of these moods, on foot or at the wheel, or for a cloud. */
 export type MoodWords = {
   moods: EmojiMood[];
   subjects: EmojiSubject[];
@@ -71,6 +77,16 @@ export function moodWords(languages?: readonly string[]) {
             .refine((set) => !set.figure || set.subjects.every((s) => s === 'person'), {
               message: 'only people are adults or children',
             })
+            .refine(
+              ({ moods, subjects }) =>
+                subjects.every((subject) => {
+                  const own = THINGS_MOODS[subject];
+                  return (
+                    !own || (subjects.length === 1 && moods.every((mood) => own.includes(mood)))
+                  );
+                }),
+              { message: 'a cloud and water have words of their own, and only their own moods' },
+            )
             .refine((set) => !set.rides || set.subjects.every((s) => s === 'driver'), {
               message: 'only drivers have a ride',
             })

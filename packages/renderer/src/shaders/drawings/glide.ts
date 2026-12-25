@@ -3,12 +3,15 @@
  * have been drawn side by side onto `u_movers` (shaders/drawings/agents.ts), and each is a quad here,
  * drawn twice: into the picks, where it clears the ground's characters it touches, whole ones only
  * (`u_clears`), and once the map is printed over the canvas, where its own are printed to the pixel.
+ * Vehicles are printed after the map's names, over them: what a character of theirs is on is blank there
+ * too. Those that are parked are among the ground's own characters, and are printed once more for that.
  * A character that is only in its margin dims as that comes over it: put out at once, those along
  * its edge would blink as it goes by.
  */
 import { LABEL_BOX } from '../../labels';
 import { overGlsl } from '../ascii';
 import { float } from '../float';
+import { beamGlsl } from './headlights';
 import { feetGlsl } from './shade';
 
 /** In the alpha of a pick: from here on it is a character of the drawings, and this one is blank. */
@@ -57,19 +60,29 @@ uniform sampler2D u_letters;
 uniform float u_height;
 uniform vec2 u_box;
 uniform vec2 u_offset;
-uniform ivec2 u_base;
 uniform int u_columns;
+uniform vec3 u_paper;
+uniform bool u_over;           // it goes over the names, not under them
+uniform bool u_stands;         // it is part of the ground's picks: what is parked
 flat in ivec2 v_place;
 flat in ivec4 v_on;
 out vec4 o_color;
 ${overGlsl}
 ${feetGlsl}
+${beamGlsl}
 ivec2 boxOf(ivec2 at) { return ivec2(floor(vec2(at) / u_box)); }
 int codeOf(vec4 pick) { return int(pick.a * 255.0 + 0.5); }
 // What it has in one of its characters: nothing (0), cleared ground, or more.
 int codeAt(ivec2 cell) {
   if (any(lessThan(cell, ivec2(0))) || any(greaterThanEqual(cell, v_on.zw))) return 0;
   return codeOf(texelFetch(u_movers, v_on.xy + cell, 0));
+}
+bool drawnAt(ivec2 cell) { return codeAt(cell) > ${DRAWN}; }
+// Whether the name under it is blank in this px of one of its characters: not at its edges, where
+// the ground's next character may reach in.
+bool blankAt(ivec2 cell, ivec2 px, ivec2 box, ivec2 slack) {
+  ivec2 side = ivec2(greaterThanEqual(px, box - slack)) - ivec2(lessThan(px, slack));
+  return (side.x == 0 || drawnAt(cell + ivec2(side.x, 0))) && (side.y == 0 || drawnAt(cell + ivec2(0, side.y)));
 }
 void main() {
   ivec2 box = ivec2(u_box), slack = ivec2(u_box * ${float(SLACK.ground)});
@@ -99,24 +112,34 @@ void main() {
   if (code <= ${DRAWN}) discard;
   // Leaves, and what is parked, are in front of it: what it clears is blank by now.
   ivec2 corner = v_place + cell * box, slot = boxOf(corner), into = corner - slot * box;
-  for (int i = 0; i < 4; i++) {
+  vec4 shown = texelFetch(u_movers, v_on.xy + cell, 0);
+  if (u_stands) {
+    // It is there itself, unless leaves or one that drives by are in front of it.
+    if (any(lessThan(slot, ivec2(0))) || any(greaterThanEqual(slot, textureSize(u_picks, 0)))) discard;
+    shown = texelFetch(u_picks, slot, 0);
+    if (codeOf(shown) != code) discard;
+  } else for (int i = 0; i < 4; i++) {
     ivec2 next = ivec2(i & 1, i >> 1), share = next * into + (1 - next) * (box - into);
     ivec2 on = slot + next;
     if (any(lessThanEqual(share, slack)) || any(lessThan(on, ivec2(0))) || any(greaterThanEqual(on, textureSize(u_picks, 0)))) continue;
     if ((codeOf(texelFetch(u_picks, on, 0)) & ${DRAWN - 1}) != 0) discard;
   }
-  // So is rain: a drop takes the place of the character it falls on.
   ivec2 under = boxOf(corner + box / 2);
-  if (dropAt((u_base + under) & 4095)) discard;
+  vec3 color = shown.rgb;
+  float lit = litAt(under);
+  if (u_stands) code = heavier(code, color, lit);
   code -= ${DRAWN};
   ivec2 letter = ivec2(code % u_columns, code / u_columns) * box;
   float ink = texelFetch(u_letters, letter + at - corner, 0).r;
-  if (dropAt((u_base + boxOf(at)) & 4095)) {
-    ivec2 drop = ivec2(u_rainGlyph % u_columns, u_rainGlyph / u_columns) * box;
-    ink *= 1.0 - texelFetch(u_letters, drop + at - boxOf(at) * box, 0).r;
-  }
   // As lit as the ground under its middle.
-  vec3 color = flashed(relit(texelFetch(u_movers, v_on.xy + cell, 0).rgb, litAt(under)));
+  // What stands is among the ground's characters, and those are lit by now.
+  if (!u_stands) color = inBeam(color, under);
+  color = flashed(relit(color, lit));
+  if (u_over) {
+    o_color = blankAt(cell, at - corner, box, slack) ? vec4(mix(u_paper, color, ink), 1.0) : vec4(color, ink);
+    if (o_color.a == 0.0) discard;
+    return;
+  }
   vec2 on = screen + u_labelShift, label = labelInk(on);
   if (label.y > 0.0) {
     color *= ${float(LABEL_BOX.dim)};

@@ -1,5 +1,6 @@
 import { MOST_TREE_SPECIES, TREE_LOOKS, type ClimateConfig } from '@atlas/shared';
 import { describe, expect, it } from 'vitest';
+import { TREE_KINDS } from './classes';
 import { EVERGREEN, type YearNow } from './life/year';
 import { metersPerUnit, tileToLngLat } from './raster/tile-space';
 import { crownTree, packTrees } from './raster/tree-records';
@@ -222,6 +223,7 @@ describe('on the map', () => {
     [1000, 1000, 30, 8, seedOf(NARRA), 0],
     [1020, 1000, 30, 12, seedOf(FIRE), 0],
     [3000, 3000, 30, 9, seedOf(ACACIA), 0],
+    [3500, 3000, 30, 9, seedOf(FIRE), 1 + TREE_KINDS.indexOf('bamboo')],
   ]);
   const tiles = [
     { tile, mesh: {} },
@@ -238,6 +240,10 @@ describe('on the map', () => {
       seed: seedOf(ACACIA),
       kind: { name: 'Acacia', flowers: undefined },
     });
+    // What the map says is bamboo is none of the city's kinds, whatever its dice.
+    const bamboo = treeAt(tiles, at(3500, 3000), city, now);
+    expect(bamboo).toMatchObject({ bamboo: true, kind: undefined, stands: { palm: false } });
+    expect(treeAt(tiles, at(3010, 3000), city, now).bamboo).toBeUndefined();
     // Where it stands, which is not where the click was, and its size in meters.
     const { stands } = treeAt(tiles, at(3010, 3000), city, now);
     expect(stands).toMatchObject({ high: 9, palm: false });

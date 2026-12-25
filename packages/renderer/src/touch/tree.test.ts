@@ -46,6 +46,21 @@ it('shakes the tree back and forth, less and less, and then lets it be', () => {
   expect(Math.abs(shake!(seconds))).toBe(0);
 });
 
+it('drops a fruit off some trees, and none off bamboo', () => {
+  const fruits = (tree: TouchScene['tree']) =>
+    SEEDS.filter((seed) =>
+      marksAt(click(4, seed, { tree }), 2.2).some(({ glyph }) => glyph === 'o'),
+    ).length;
+  const tree = {
+    seed: 1,
+    named: true,
+    now: { flowers: 0, leaves: 1, turning: 0, lately: 1, before: 1 },
+  };
+  expect(fruits(tree)).toBeGreaterThan(0);
+  expect(fruits(tree)).toBeLessThan(0.3 * SEEDS.length);
+  expect(fruits({ ...tree, bamboo: true })).toBe(0);
+});
+
 it('lets leaves flutter down to the rim: fewer from a small crown, and with each click', () => {
   const leaves = (radius: number, again = 0) =>
     mean(SEEDS.map((seed) => most(click(radius, seed, { again }))));
@@ -66,6 +81,24 @@ it('lets leaves flutter down to the rim: fewer from a small crown, and with each
   expect(mean(lain({ wind }).map(({ across }) => across))).toBeGreaterThan(
     mean(lain().map(({ across }) => across)) + 0.5,
   );
+});
+
+it('shakes a short shower off a wet tree, less with each click, and none off a dry one', () => {
+  const water = (touches: readonly Touch[]) =>
+    AGES.map((age) => marksAt(touches, age).filter(({ color }) => color === 0xc9e6ff).length);
+  const all = (more: Partial<TouchScene>, radius = 4) =>
+    mean(SEEDS.map((seed) => Math.max(...water(click(radius, seed, more)))));
+  expect(all({})).toBe(0);
+  expect(all({ drips: 1 })).toBeGreaterThan(12);
+  expect(all({ drips: 0.4 })).toBeLessThan(0.7 * all({ drips: 1 }));
+  expect(all({ drips: 1, again: 1 })).toBeLessThan(0.7 * all({ drips: 1 }));
+  expect(all({ drips: 1 }, 1.2)).toBeLessThan(0.7 * all({ drips: 1 }));
+  // Over while the leaves still come down.
+  expect(
+    water(click(4, 1, { drips: 1 }))
+      .slice(16)
+      .some(Boolean),
+  ).toBe(false);
 });
 
 it('flushes a few birds from some trees, the first time only', () => {

@@ -5,13 +5,14 @@ import { copiesElsewhere } from './lib/checkouts';
 import { downloadDem } from './lib/dem';
 import {
   bufferBbox,
+  detailBounds,
   fromOverpassBounds,
-  intersectBbox,
   toOverpassBbox,
   configuredRegionBounds,
   includesBoundary,
 } from './lib/geo';
 import { writeJson } from './lib/io';
+import { HEIGHTS_MARGIN_KM } from './lib/runoff-heights';
 import { fetchOpenBuildings } from './lib/open-buildings-fetch';
 import {
   onlyRelation,
@@ -265,8 +266,8 @@ export async function fetchDetail(
   return detail;
 }
 
-// Download OSM for the city boundary, the detail bbox, and the region, plus the region's DEM,
-// into raw/<city>/
+// Download OSM for the city boundary, the detail bbox, and the region, plus the region's DEM and
+// the finer one of a city whose rainwater runs off, into raw/<city>/
 export const step: Step = {
   name: '01-fetch',
   async run({ city, rawDir, offline, refresh }) {
@@ -292,12 +293,9 @@ export const step: Step = {
     if (!boundary.bounds) throw new Error('Boundary relation came back without bounds');
     console.log(`  boundary: relation/${boundary.id}`);
 
-    // Detail outside the region can't be seen (the camera is clamped to it), so don't fetch it.
-    const regionBbox = await regionBounds(city, rawDir, cache, fromOverpassBounds(boundary.bounds));
-    const detailBbox = intersectBbox(
-      bufferBbox(fromOverpassBounds(boundary.bounds), city.detail_buffer_km),
-      regionBbox,
-    );
+    const boundaryBbox = fromOverpassBounds(boundary.bounds);
+    const regionBbox = await regionBounds(city, rawDir, cache, boundaryBbox);
+    const detailBbox = detailBounds(city, boundaryBbox, regionBbox);
     const detail = await fetchDetail(city, detailBbox, rawDir, cache);
     console.log(`  detail: ${detail.elements.length} elements`);
     const rail = await overpass(
@@ -369,5 +367,13 @@ export const step: Step = {
 
     const dem = await downloadDem(regionBbox, join(rawDir, files.rawDem), { offline, copies });
     console.log(`  DEM: ${dem.length} tiles`);
+    if (city.climate?.runoff) {
+      const streets = await downloadDem(
+        bufferBbox(detailBbox, HEIGHTS_MARGIN_KM),
+        join(rawDir, files.rawStreetDem),
+        { offline, copies, spacing: 30 },
+      );
+      console.log(`  DEM of the streets: ${streets.length} tiles`);
+    }
   },
 };

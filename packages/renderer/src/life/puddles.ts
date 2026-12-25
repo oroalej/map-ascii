@@ -22,6 +22,11 @@ export const PUDDLES = {
   rim: utilitySeed('puddle:rim'),
 } as const;
 
+/** How deep a hollow the ground has here, 0–1: seldom far from its middle. */
+export const hollowAt = (at: Meters): number =>
+  skyNoise(at, PUDDLES.hollows, PUDDLES.hollow) * PUDDLES.share +
+  skyNoise(at, PUDDLES.rims, PUDDLES.rim) * (1 - PUDDLES.share);
+
 /** How deep the water stands `kerb` meters from a kerb on streets this `wet`: dry from 0 down. */
 export function puddleAt(at: Meters, kerb: number, wet: number): number {
   const { hollows, rims, share, first, soaked } = PUDDLES;
@@ -37,9 +42,12 @@ export function puddleAt(at: Meters, kerb: number, wet: number): number {
 
 /** Needs `skyNoiseGlsl` before it. */
 export const puddleGlsl = /* glsl */ `
-// How deep the water stands this far from a kerb, m, on streets this wet, and dry from 0 down.
-float puddleAt(vec2 meters, float kerb, float wet) {
-  float depth = mix(skyNoise(meters, ${PUDDLES.rims}, ${PUDDLES.rim}u), skyNoise(meters, ${PUDDLES.hollows}, ${PUDDLES.hollow}u), ${PUDDLES.share});
-  return depth + ${PUDDLES.kerb} * (1.0 - clamp(kerb, 0.0, 1.0)) - mix(${PUDDLES.first}, ${PUDDLES.soaked}, wet * (2.0 - wet));
+float hollowAt(vec2 meters) {
+  return mix(skyNoise(meters, ${PUDDLES.rims}, ${PUDDLES.rim}u), skyNoise(meters, ${PUDDLES.hollows}, ${PUDDLES.hollow}u), ${PUDDLES.share});
 }
+// How deep the water stands in such a hollow this far from a kerb, m, on streets this wet, and dry from 0 down.
+float puddleIn(float hollow, float kerb, float wet) {
+  return hollow + ${PUDDLES.kerb} * (1.0 - clamp(kerb, 0.0, 1.0)) - mix(${PUDDLES.first}, ${PUDDLES.soaked}, wet * (2.0 - wet));
+}
+float puddleAt(vec2 meters, float kerb, float wet) { return puddleIn(hollowAt(meters), kerb, wet); }
 `;

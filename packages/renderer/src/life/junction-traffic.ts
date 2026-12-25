@@ -1,6 +1,6 @@
 import { metricFrame } from './frames';
 import { VEHICLES } from './vehicles';
-import { COS20, JUNCTION, kinematicsOf } from './config';
+import { COS20, FOLLOW, JUNCTION, kinematicsOf } from './config';
 import { cruise } from './driving';
 import { accelShare, hasTemperament } from './temperament';
 import type { JunctionTable, Movement } from './junctions';
@@ -135,6 +135,19 @@ export class JunctionTraffic {
     const b = this.bodies.get(m);
     return !!b && this.inExit(b, p, this.frame(life, p, true));
   }
+  /**
+   * Whether `b` keeps to another lane of a wide street than the one `m` comes out in, so that it
+   * takes up none of its room there. One on its way across them counts in all.
+   */
+  private otherLane(b: TrafficBody, m: Mover, p: Movement, life: TileLife): boolean {
+    if (b.m.maneuver || m.maneuver || b.m.roadShift !== undefined) return false;
+    if (life.directionalLanes(p.exit.line).count < 2) return false;
+    const width = (VEHICLES[m.vehicle!].width + VEHICLES[b.m.vehicle!].width) / 2;
+    // Bodies are kept where they are along the street; how far off its middle is asked here.
+    return (
+      Math.abs(b.life.offsetOf(b.m) - life.vehicleLane(m, p.exit.line)) > width + FOLLOW.lateralPad
+    );
+  }
   room(m: Mover, p: Movement, life: TileLife): number {
     const f = this.frame(life, p, true);
     // A moving leader is not a standing exit queue. Compare its rear with the
@@ -165,11 +178,18 @@ export class JunctionTraffic {
     }
     let room = Infinity;
     for (const b of this.nearby(f.x, f.y, p.outHx, p.outHy, f.radius + 60 * f.scale)) {
-      if (b.m === m || !this.inExit(b, p, f)) continue;
+      if (b.m === m || !this.inExit(b, p, f) || this.otherLane(b, m, p, life)) continue;
       const past = (b.x - f.x) * p.outHx + (b.y - f.y) * p.outHy;
       // Every downstream body still constrains capacity. A stopped queue has
       // zero forecast displacement, even with a moving leader ahead of it.
-      const advance = b.velocity * (b.hx * p.outHx + b.hy * p.outHy) * time;
+      let advance = b.velocity * (b.hx * p.outHx + b.hy * p.outHy) * time;
+      // One that pulls over just past the junction stays there, with whoever follows in the box.
+      const stop = b.life.scenes.curbSite(b.m);
+      if (stop) {
+        const t = this.tileFrame(b.life);
+        const left = (t.x + stop.x * t.units - b.x) * b.hx + (t.y + stop.y * t.units - b.y) * b.hy;
+        if (left > -b.length) advance = Math.min(advance, Math.max(0, left));
+      }
       room = Math.min(room, (past + advance - b.length / 2 - f.radius) / f.scale);
     }
     return room;

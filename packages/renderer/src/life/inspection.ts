@@ -119,7 +119,11 @@ export class LifeInspection {
 
   /** The crowd's share as it is for `owner`: whom the camera follows stays as the rest thin out. */
   crowd(owner: object, share: number) {
-    return this.followed !== undefined && this.cached(owner)?.id === this.followed ? 1 : share;
+    return this.follows(owner) ? 1 : share;
+  }
+  /** Whether the camera rides along with them. */
+  follows(owner: object) {
+    return this.followed !== undefined && this.cached(owner)?.id === this.followed;
   }
 
   /** Whether this identity is currently inspected. */

@@ -12,7 +12,7 @@ it("has something to say of each of Naga's months, and says what its sources do"
   expect(of(3)).toMatch(/kakawate in flower/i);
   expect(of(4)).toContain('Rivers low');
   expect(of(5)).toBe(
-    'Fire trees, golden shower and narra in flower. New leaves on kakawate, acacia and talisay. Grass dry in patches. Rivers low.',
+    'Fire trees, golden shower and narra in flower. New leaves on kakawate, acacia and talisay. Grass dry in patches. Rivers low. Winged termites at the lamps.',
   );
   expect(of(6)).toContain('Banaba');
   expect(of(12)).toContain('Talisay changing color');

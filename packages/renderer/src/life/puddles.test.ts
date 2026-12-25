@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { puddleAt, puddleGlsl, PUDDLES } from './puddles';
+import { hollowAt, puddleAt, puddleGlsl, PUDDLES } from './puddles';
 import type { Meters } from './sky';
 
 /** A street's worth of ground, a place every meter. */
@@ -35,6 +35,15 @@ it('makes patches a few meters large, not single wet stones', () => {
   const soaked = new Set(standing(1).map((at) => at.join()));
   const beside = standing(1).filter(([x, y]) => soaked.has(`${x + 1},${y}`)).length;
   expect(beside / soaked.size).toBeGreaterThan(0.7);
+});
+
+it('is as deep as the hollow it is in', () => {
+  const under = PUDDLES.first + (PUDDLES.soaked - PUDDLES.first) * 0.5 * 1.5;
+  for (const at of GROUND.slice(0, 2000)) {
+    const depth = puddleAt(at, 5, 0.5);
+    if (depth > 0) expect(depth).toBeCloseTo(hollowAt(at) - under);
+    else expect(hollowAt(at)).toBeLessThanOrEqual(under + 1e-9);
+  }
 });
 
 it('reads the same hollows in the shaders', () => {

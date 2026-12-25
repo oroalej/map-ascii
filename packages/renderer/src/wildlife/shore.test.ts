@@ -3,7 +3,7 @@ import { packAreas } from '../life/areas';
 import { LifeLine } from '../life/geometry';
 import { lngLatToTile } from '../raster/tile-space';
 import { riverOn } from './fishing-testing';
-import { placeAt } from './frog-testing';
+import { metersTo, placeAt } from './frog-testing';
 import { Shore } from './shore';
 
 const shoreOf = (...tiles: ReturnType<typeof riverOn>['tile'][]) => {
@@ -26,6 +26,22 @@ it('knows where the water is and how far it reaches', () => {
   expect(shore.reach(placeAt(0, 4), [1, 0], 25)).toEqual([-25, 25]);
   expect(shore.knows(placeAt(0, 0))).toBe(true);
   expect(shore.knows(placeAt(5000, 0))).toBe(false);
+});
+
+it('says where in a view there is water at all', () => {
+  const { tile } = riverOn({ wide: 30 });
+  const shore = shoreOf(tile);
+  const view = (north: number, south: number) => {
+    const [[west, top], [east, bottom]] = [placeAt(-20, north), placeAt(20, south)];
+    return [west, bottom, east, top] as const;
+  };
+  // As wide as the view, and some 30 m further than the banks.
+  const [west, south, east, north] = shore.around(view(-200, 200))!;
+  expect([west, east]).toEqual([view(0, 1)[0], view(0, 1)[2]]);
+  expect(metersTo([west, north])[1]).toBeCloseTo(-15 - 33, -1);
+  expect(metersTo([west, south])[1]).toBeCloseTo(15 + 33, -1);
+  expect(shore.around(view(-300, -100))).toBeUndefined();
+  expect(shoreOf().around(view(-200, 200))).toBeUndefined();
 });
 
 it('takes water that a tile cuts in two for one, keeps off islands, and reads packed tiles alike', () => {

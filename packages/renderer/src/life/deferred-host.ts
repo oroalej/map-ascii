@@ -3,7 +3,8 @@ import type { LifeHost } from './host';
 
 /**
  * A bounded latest-state facade: observation and frame requests never start the simulation.
- * `create` starts it with the routes known by then, so they cross to the worker once.
+ * `create` starts it with the routes known by then, so they cross to the worker once. While it `waits`
+ * for something it starts with, nothing starts it, and what is to be played then is remembered.
  */
 export function deferredHost(
   create: (processions: readonly ProcessionRoute[]) => LifeHost,
@@ -12,6 +13,7 @@ export function deferredHost(
     processions: readonly ProcessionRoute[];
     emergency?: EmergencyData | undefined;
   },
+  waits: () => boolean = () => false,
 ) {
   let host: LifeHost | undefined,
     disposed = false;
@@ -19,13 +21,16 @@ export function deferredHost(
   let routes = initial.processions,
     emergency = initial.emergency;
   let live: Parameters<LifeHost['setLive']> = [undefined];
+  let toPlay: Parameters<LifeHost['play']> | undefined;
   const start = () => {
-    if (disposed || !active()) return undefined;
+    if (disposed || !active() || waits()) return undefined;
     if (!host) {
       host = create(routes);
       if (emergency !== initial.emergency) host.setEmergency(emergency);
       if (tiles) host.sync(...tiles);
       host.setLive(...live);
+      if (toPlay) host.play(...toPlay);
+      toPlay = undefined;
     }
     return host;
   };
@@ -60,6 +65,7 @@ export function deferredHost(
       if (disposed) return;
       routes = next;
       live = [undefined];
+      toPlay = undefined;
       host?.setProcessions(next);
     },
     setLive: (...args: Parameters<LifeHost['setLive']>) => {
@@ -70,10 +76,15 @@ export function deferredHost(
     },
     play: (...args: Parameters<LifeHost['play']>) => {
       if (disposed || !routes.some((route) => route.id === args[0])) return false;
+      if (!host && active() && waits()) {
+        toPlay = args;
+        return true;
+      }
       return start()?.play(...args) ?? false;
     },
     stop: () => {
       live = [undefined];
+      toPlay = undefined;
       host?.stop();
     },
     dispose: () => {

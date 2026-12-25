@@ -47,7 +47,7 @@ const KINDS = {
   round: ['leaves', 'leafy', 1, 0.55, 0],
   crinkled: ['leaves', 'leafy', 4, 0.35, 0],
   banana: ['fronds', 'banana', 5, 0.15, 0],
-  bamboo: ['bamboo', 'bamboo', 5, 0, 0],
+  bamboo: ['bamboo', 'bamboo', 5, 0.4, 0],
 } as const satisfies Record<string, readonly [keyof typeof Way, Sort, number, number, number]>;
 const NAMES = Object.keys(KINDS) as (keyof typeof KINDS)[];
 /**
@@ -65,9 +65,11 @@ const SWAY: Record<keyof typeof KINDS | 'low', readonly [number, number, number,
   round: [1.7, -0.3, 0.05, 1],
   crinkled: [1.8, -0.35, 0.1, 1],
   banana: [2, 0, 0.45, 1],
-  bamboo: [3.4, 0.5, 0.06, 1],
+  bamboo: [8, 0.4, 0.1, 1],
   low: [1.5, -0.3, 0.2, 1],
 };
+/** A clump of bamboo bends over as a whole, its foot staying where it is: up to how far its tips go, radii. */
+const BENDS = 0.76;
 const Is = Object.fromEntries(NAMES.map((kind, i) => [kind, i])) as Record<keyof typeof KINDS, number>; // prettier-ignore
 /** What grows by itself on open ground, and by a house. */
 export const WILD = ['grass', 'tuft', 'weed', 'tuft', 'shrub', 'bush', 'shrub', 'flowers', 'daisies', 'fern', 'taro', 'bush', 'weed', 'tuft', 'grass', 'fern']; // prettier-ignore
@@ -120,6 +122,7 @@ uniform float u_daylight;
 uniform float u_moon;
 uniform bool u_litter;                 // what lies under the crowns, before them
 uniform float u_petals;                // above 0: only the petals about them
+uniform vec4 u_shed;                   // their leaves there instead, if x is above 0 (storm/carpet.ts)
 uniform int u_stamp;                   // how small the stamps are: 0 to 2
 uniform int u_over[${MAX_CLASSES}];
 uniform ivec4 u_kinds[${NAMES.length}];           // each kind's way, first form, how many, leaves
@@ -162,6 +165,8 @@ void main() {
   int kind = tree.look, way, form;
   vec4 now = treeNow(tree.kind, tree.seed);
   bool own = tree.kind >= 0, named = u_species[0].y > 0.0;
+  // Fewer under some than under others, and few under a palm.
+  if (u_shed.x > 0.0) now.w = u_shed.x * u_shed.x * now.y * (kind == ${Is.palm} ? 0.05 : 0.2 + 0.4 * dice.x);
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   if (u_grow == ${Grow.walls}) {
     // A row of plants along a wall that has a yard before it: the house is on its right.
@@ -181,7 +186,8 @@ void main() {
     size = 0.5 * abs(span) / u_box + 2.5;
   } else {
     if (radius <= 0.0) return;
-    if (u_petals > 0.0 && now.w < 0.02) return;
+    // A carpet of leaves goes leaf by leaf, to the last.
+    if (u_petals > 0.0 && now.w < (u_shed.x > 0.0 ? 0.001 : 0.02)) return;
     v_trunk = floor((trunk + u_offset) / u_box);
     heart = v_trunk + 0.5;
     // The cells' crown, which was clicked, bulges a little past its circle.
@@ -216,18 +222,19 @@ void main() {
       form = is.y + int(dice.y * float(is.z));
       bool palm = kind == ${Is.palm};
       if (way == ${Way.umbrella} && wide < 5.5) way = ${Way.leaves};
-      if (wide < (palm ? 4.0 : way == ${Way.leaves} ? 3.4 : 0.0)) {
+      bool cane = kind == ${Is.bamboo};
+      if (cane) most = ${float(BENDS)} * radius;
+      if (wide < (palm || cane ? 4.0 : way == ${Way.leaves} ? 3.4 : 0.0)) {
         // Too few characters for a form.
         int small = wide < (palm ? 1.7 : 1.5) ? 2 : wide < (palm ? 2.8 : 2.4) ? 1 : 0;
         way = ${Way.small};
-        form = ${stampOf('crown0')} + small + 3 * int(palm ? 4.0 + 3.0 * dice.y : 4.0 * dice.y);
+        form = ${stampOf('crown0')} + small + 3 * int(cane ? 7.0 + 2.0 * dice.y : palm ? 4.0 + 3.0 * dice.y : 4.0 * dice.y);
         v_trunk.y += float(2 - small);
         size = wide < 0.9 ? vec2(0.5) : vec2(4.5, 5.5);
       }
     }
     float turn = dice.z * 6.2832;
     v_turn = vec4(cos(turn), sin(turn), -sin(turn), cos(turn));
-    if (kind == ${Is.bamboo}) v_turn = vec4(dice.z < 0.5 ? 1.0 : -1.0, 0.0, 0.0, 1.0);
   }
   // Yellow-green in the sun and blue-green in the shade; some trees olive, some fresh, some dark.
   vec2 looks = u_hues[kind];
@@ -258,7 +265,10 @@ void main() {
   float give = sway.x * max(u_perMeter, 0.9 * u_box.x);
   if (u_litter) size *= 1.35;
   if (u_petals > 0.0) {
+    // Leaves lie on the side to which the wind blows.
+    heart += 0.45 * radius * u_shed.zw / u_box;
     v_trunk = heart - 0.5;
+    if (u_shed.x > 0.0) v_bloom = mix(vec3(0.72, 0.45, 0.2), vec3(0.88, 0.66, 0.24), dice.w) * day;
     size = max(${float(SPILL.radii)} * radius, radius + ${float(SPILL.least)} * u_box.x) / u_box + 1.0;
     most = 0.0;
   }
@@ -311,6 +321,7 @@ uniform float u_lamps;
 uniform int u_grow;
 uniform bool u_litter;
 uniform float u_petals;                // above 0: only their petals, which color what they lie on by so much
+uniform vec4 u_shed;                   // or leaves: how thick, how many are brown, and the way the wind blew
 uniform sampler2D u_picks;             // the ground's characters under those
 uniform bool u_held;                   // the legend has the trees in focus
 uniform float u_time;
@@ -387,10 +398,12 @@ void petalsAt(vec2 at, vec4 seen, vec2 inCells, ivec2 cell) {
   vec4 was = texelFetch(u_picks, ivec2(gl_FragCoord.xy), 0);
   int glyph = int(was.a * 255.0 + 0.5) & 127; // what no drawing has put there has no 128 to it
   float ground = clamp(sqrt(lightOf(seen.rgb) * 3.0), 0.0, 1.0);
-  vec3 color = v_bloom * lamplit(inCells, cell) * (0.7 + 0.35 * ground) * (0.72 + 0.36 * dice.y);
+  // Green leaves among the brown ones, as long as they are fresh; none looks like a wave of the flood.
+  bool shed = u_shed.x > 0.0, fresh = shed && dice.w > 0.25 + 0.75 * u_shed.y;
+  vec3 color = (fresh ? mix(v_mid, v_lit, dice.y) : v_bloom) * lamplit(inCells, cell) * (0.7 + 0.35 * ground) * (0.72 + 0.36 * dice.y);
   bool line = glyph == '|' || glyph == '/' || glyph == '\\' || glyph == '_' || glyph == '-' || glyph == '=' || glyph == '+' || glyph == '#' || glyph == '(' || glyph == ')';
   if (line && max(was.r, max(was.g, was.b)) > 0.45) color = mix(was.rgb, color, u_petals);
-  else glyph = dice.z < (0.7 - 0.45 * close_) * thick_ ? '*' : dice.z < 0.6 - 0.2 * close_ ? ':' : dice.z < 0.72 ? ''' : dice.z < 0.86 ? ',' : '.';
+  else glyph = dice.z < (0.7 - 0.45 * close_) * thick_ ? '*' : dice.z < 0.6 - 0.2 * close_ ? (shed ? '\`' : ':') : dice.z < 0.72 ? ''' : dice.z < 0.86 ? ',' : '.';
   put(glyph, color / max(1.0, max(color.r, max(color.g, color.b))), seen);
 }
 
@@ -420,13 +433,18 @@ void main() {
   ivec2 slot = ivec2(floor(gl_FragCoord.xy) - v_trunk);
   // How far what is seen here has come with the wind: a crown goes with its rim ahead, and a small
   // one with its far side; fronds and culms with their tips; and what grows low keeps its roots.
-  vec2 p = vec2(slot) * u_box / v_tree.x, lean = v_lean;
+  vec2 p = vec2(slot) * u_box / v_tree.x, lean = v_lean, bent = vec2(0.0);
   if (way == ${Way.small}) {
     vec2 from = vec2(slot - ivec2(0, v_form.y % 3 - 2));
     lean *= v_form.y >= ${stampOf('palm0')} ? step(2.0, dot(from, from)) : dot(from * u_box, lean) > 0.0 ? 1.2 : 0.8;
   } else if (way == ${Way.stamp}) lean *= vec2(clamp(-0.7 * float(slot.y), 0.0, 1.0), 0.0);
   else if (way == ${Way.row}) lean = vec2(0.0);
-  else lean *= way == ${Way.bamboo} ? clamp(0.75 - p.y, 0.0, 1.4) : min(way < ${Way.fronds} ? 0.5 + 0.5 * dot(p, p) : dot(p, p), 1.4);
+  else if (way == ${Way.bamboo}) {
+    // The farther out along its culms, the farther the wind has taken it: from where it came to here.
+    bent = lean / v_tree.x;
+    float with_ = dot(p, bent), still = 1.0 - dot(bent, bent);
+    lean *= (sqrt(with_ * with_ + still * dot(p, p)) - with_) / still;
+  } else lean *= min(way < ${Way.fronds} ? 0.5 + 0.5 * dot(p, p) : dot(p, p), 1.4);
   // Its characters go by whole ones.
   if (!u_litter) slot -= ivec2(floor(lean / u_box + 0.5));
   uint speck = cellHash(way == ${Way.row} ? site() : slot + ivec2(v_form.w, 77));
@@ -493,6 +511,8 @@ void main() {
     }
     // Its rim, or the rib of its frond: which way that faces, and how far off it is, px.
     vec2 n = facing(form);
+    // A culm that is bent goes another way.
+    if (bent != vec2(0.0) && p != vec2(0.0)) n = normalize(n + vec2(-bent.y, bent.x) * dot(normalize(p), vec2(n.y, -n.x)));
     float off = (form.r - 0.5) * radius;
     glyph = stroke(leafy ? n / max(length(n), 0.01) : n, off, leafy);
     // Toward the sun from here: outside it, one character on; inside, as far as what stands higher
@@ -524,9 +544,19 @@ void main() {
       light = 1.0 - 0.4 * t;
       if (along == 0) glyph = -1;
       else if (way == ${Way.bamboo}) {
-        // Culms, and fine leaves about their tips that catch the light.
-        light = 0.4 + 0.6 * t;
-        if (glyph < 0 && along < 129 && grain < 0.75) glyph = grain < 0.3 ? ''' : grain < 0.55 ? ',' : '\`';
+        // Culms that shine like straw, and between them fine leaves that hang from their upper halves.
+        light = 0.74 + 0.2 * dot(normalize(p + 0.001), sun);
+        if (glyph < 0 && along < 129 && grain < 0.93) {
+          // Each leaf points outward and off its culm, but for a few that hang.
+          vec2 out_ = vec2(n.y, -n.x);
+          out_ *= sign(dot(out_, p) + 0.0001);
+          glyph = grain < 0.6 ? blade(out_ + 0.75 * sign(off) * n) : grain < 0.72 ? ''' : grain < 0.84 ? ',' : '\`';
+          light = 0.36 + 0.2 * length(p) + 0.25 * dot(p, sun) + 0.3 * (float(speck >> 8u & 255u) / 255.0 - 0.5);
+        } else if (glyph < 0 && dot(p, p) < 0.9) {
+          // Between them it is dark down to the foot, with a few leaves in there.
+          glyph = grain < 0.16 ? ':' : grain < 0.34 ? ',' : grain < 0.5 ? '.' : ' ';
+          light = 0.0;
+        }
       } else if (glyph < 0 && (along < 129 || (abs(off) < 1.4 * thick(n) && t < min(0.1 * radius / u_box.x, 0.85)))) {
         // Leaflets open off the rib, half a turn of the character's own box each way: as far as they
         // reach, and nearer the trunk at least a character of them.

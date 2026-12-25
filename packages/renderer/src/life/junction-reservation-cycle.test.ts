@@ -3,10 +3,16 @@ import { JunctionTable, type Movement } from './junctions';
 import { LifeBuilder } from './geometry';
 import { TileLife, type Mover } from './simulate';
 
-function cycle(reverse: boolean, blocked = false, committed = false) {
+function cycle(
+  reverse: boolean,
+  blocked = false,
+  committed = false,
+  craft: Mover['vehicle'] = 'jeepney',
+  atLine = true,
+) {
   const life = new TileLife({ z: 16, x: 55192, y: 30266 }, new LifeBuilder().finish(), 1);
   const table = new JunctionTable();
-  const a = { kind: 'vehicle', vehicle: 'jeepney' } as Mover;
+  const a = { kind: 'vehicle', vehicle: craft } as Mover;
   const b = { kind: 'vehicle', vehicle: 'tricycle' } as Mover;
   const movement = (
     key: string,
@@ -37,7 +43,7 @@ function cycle(reverse: boolean, blocked = false, committed = false) {
     table.begin(new Set([life]));
     const requests = [
       { m: a, index: 0, movement: ax, inside: entered, atLine: true, ready: true },
-      { m: b, index: 1, movement: by, inside: committed, atLine: true, ready: true },
+      { m: b, index: 1, movement: by, inside: committed, atLine, ready: true },
       ...(downstream
         ? [
             { m: a, index: 0, movement: ay, precedingKey: 'x', inside: false, ready: !blocked },
@@ -83,5 +89,24 @@ for (const reverse of [false, true]) {
     occupied.step(11, true);
     expect(occupied.table.canEnter(occupied.a, 'x')).toBe(false);
     expect(occupied.table.granted(occupied.b, 'y')).toBe(true);
+  });
+
+  // One that has its turn already, but stands behind somebody who hasn't, ends no such cycle by itself.
+  it(`lets a line truck through where nobody else would get on (reverse=${reverse})`, () => {
+    const jeepney = cycle(reverse, false, false, 'jeepney', false);
+    jeepney.step(11, true);
+    expect(jeepney.table.canEnter(jeepney.a, 'x')).toBe(false);
+
+    const { table, a, b, step } = cycle(reverse, false, false, 'linetruck', false);
+    step(9, true);
+    expect(table.canEnter(a, 'x')).toBe(false);
+    step(11, true);
+    expect(table.canEnter(a, 'x')).toBe(true);
+    expect(table.canEnter(a, 'y')).toBe(true);
+    expect(table.granted(b, 'y')).toBe(false);
+
+    const occupied = cycle(reverse, false, true, 'linetruck', false);
+    occupied.step(11, true);
+    expect(occupied.table.canEnter(occupied.a, 'x')).toBe(false);
   });
 }

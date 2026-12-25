@@ -4,6 +4,7 @@ import {
   FIELD_PLANTS,
   FIELD_STAGES,
   harvestAt,
+  MAX_LOWLANDS,
   listed,
   monthHint,
   windArrow,
@@ -347,6 +348,17 @@ describe('harvest, mist and showers config', () => {
     expect(showers({ rainyDays })).toBe(false);
     expect(showers({ rainyDays, source: 'S', chance: 1 })).toBe(false);
   });
+  it('wants low ground that floods to be circles in the world, and their source', () => {
+    const land = { name: 'Low', at: [123.2, 13.6], radius: 200 };
+    const floods = (value: object) => Climate.safeParse({ ...base, floods: value }).success;
+    expect(floods({ lowlands: [land], source: 'S' })).toBe(true);
+    expect(floods({ lowlands: [land], source: 'S', notes: 'N' })).toBe(true);
+    expect(floods({ lowlands: [], source: 'S' })).toBe(false);
+    expect(floods({ lowlands: [land] })).toBe(false);
+    expect(floods({ lowlands: [{ ...land, radius: 0 }], source: 'S' })).toBe(false);
+    expect(floods({ lowlands: [{ ...land, at: [13.6, 123.2] }], source: 'S' })).toBe(false);
+    expect(floods({ lowlands: Array(MAX_LOWLANDS + 1).fill(land), source: 'S' })).toBe(false);
+  });
 });
 
 describe('monthly values', () => {
@@ -408,6 +420,15 @@ describe('the year in a pack', () => {
     expect(parses({ wind: [{ ...wind, manner: 'steady', cool: true }] })).toBe(true);
     expect(parses({ wind: [{ ...wind, manner: 'wild' }] })).toBe(false);
   });
+  it('takes the bamboo along its rivers, with a source for it', () => {
+    const banks = { name: 'Bamboo', look: 'bamboo', share: 0.4, source: 'Synthetic' };
+    const along = (more: object) => ({
+      trees: { ...trees(kind).trees, banks: { ...banks, ...more } },
+    });
+    expect(parses(along({}))).toBe(true);
+    for (const wrong of [{ share: 0 }, { share: 1.2 }, { look: 'dome' }, { source: undefined }])
+      expect(parses(along(wrong)), JSON.stringify(wrong)).toBe(false);
+  });
   it('gives palms and conifers no year, which their drawings have no room for', () => {
     const turning = { color: '#e8532a', months };
     const flowers = { ...turning, carpet: 0.5 };
@@ -423,18 +444,21 @@ describe('the year in a pack', () => {
 it('leaves what the sources say out of a page, and all else in', () => {
   const calendar: CropCalendarEntry[] = [{ from: '01-01', stage: 'fallow' }];
   const mist = { months: [0.5] };
+  const low = { at: [1, 2] as [number, number], radius: 3 };
   const climate: ClimateConfig = {
     wind: [],
     default: { from: 90, strength: 'breeze' },
     source: 'A long story',
     crops: { rice: { calendar, source: 'Another', notes: 'And its notes' } },
     mist: { ...mist, source: 'A third' },
+    floods: { lowlands: [{ name: 'A street by the river', ...low }], source: 'A fourth' },
   };
   expect(runtimeClimate(climate)).toEqual({
     ...climate,
     source: '',
     crops: { rice: { calendar, source: '' } },
     mist: { ...mist, source: '' },
+    floods: { lowlands: [{ name: '', ...low }], source: '' },
   });
 });
 
@@ -467,6 +491,8 @@ describe('the year in words', () => {
     const rivers = { level: months(0), source };
     const grass = { dry: months(0), source };
     expect(yearlyThings({ ...base, rivers })).toEqual(['rivers']);
+    const termites = { months: months(0.3), source };
+    expect(yearlyThings({ ...base, rivers, termites })).toEqual(['rivers', 'winged termites']);
     expect(yearlyThings({ ...base, ...trees(kind('Fig', {})), grass, rivers, crops })).toEqual([
       'trees',
       'grass',
@@ -533,5 +559,12 @@ describe('the year in words', () => {
     expect(monthHint(climate, 12)).toBe('Trees and grass green.');
     expect(monthHint({ ...base, rivers: climate.rivers }, 12)).toBeUndefined();
     expect(monthHint(undefined, 1)).toBeUndefined();
+    // Whatever flies then comes last, and does not make a green month any less green.
+    const flying = { ...climate, termites: { months: months(0.25, 0.24, 0, 0.9), source } };
+    expect(monthHint(flying, 1)).toBe(
+      'Grass dry in patches. Rivers low. Winged termites at the lamps.',
+    );
+    expect(monthHint(flying, 2)).toBe('Grass dry. Rivers full.');
+    expect(monthHint(flying, 4)).toBe('Trees and grass green. Winged termites at the lamps.');
   });
 });
