@@ -79,6 +79,7 @@ export {
 import { LIFE_SITE_KINDS, TRANSIT_MODES, type LifeSiteConfig } from './life-sites';
 import type { MountainConfig } from './mountain';
 import { isRelief, type Relief } from './relief';
+import { isQuarters, type Quarters } from './quarters';
 import { isSilt, type Silt } from './silt';
 import {
   artChars,
@@ -1478,6 +1479,9 @@ const MountainSchema = z.strictObject({
 /** `<city>.relief.json`: how high the ground lies (relief.ts). */
 export const CityRelief = z.custom<Relief>(isRelief, 'invalid relief');
 
+/** `<city>.quarters.json`: what kind of place each part of the city is (quarters.ts). */
+export const CityQuarters = z.custom<Quarters>(isQuarters, 'invalid quarters');
+
 /** `<city>.silt.json`: the rivers that carry the mountain's mud (silt.ts). */
 export const CitySilt = z.custom<Silt>(isSilt, 'invalid silt');
 
@@ -1686,7 +1690,25 @@ export const Climate = z
       .optional(),
     grass: z.strictObject({ dry: monthly(), source: z.string().min(1) }).optional(),
     rivers: z
-      .strictObject({ level: monthly(z.number().min(-1).max(1)), source: z.string().min(1) })
+      .strictObject({
+        level: monthly(z.number().min(-1).max(1)),
+        tide: z
+          .strictObject({
+            lag: z.number().min(0).max(12.42),
+            reach: z
+              .strictObject({
+                at: LngLat,
+                full: z.number().nonnegative(),
+                none: z.number().positive(),
+              })
+              .refine(({ full, none }) => none > full, 'the tide ends before it is weaker'),
+            river: z.strictObject({ name: LocalizedText, view: MapView }),
+            source: z.string().min(1),
+            notes: z.string().min(1).optional(),
+          })
+          .optional(),
+        source: z.string().min(1),
+      })
       .optional(),
     termites: z.strictObject({ months: monthly(), source: z.string().min(1) }).optional(),
     runoff: z.strictObject({ source: z.string().min(1) }).optional(),
@@ -2816,6 +2838,38 @@ export const City = z
         /** Shown with the map attribution. */
         credit: z.string().trim().min(1),
         source: z.string().trim().min(1),
+      })
+      .optional(),
+    /**
+     * Has the pipeline work out what kind of place each part of the city is, by how its buildings
+     * stand (quarters.ts), so that its neighborhoods differ in their roofs and yards. Without it they
+     * all look alike.
+     */
+    quarters: z
+      .strictObject({
+        /** The places that OSM names as a developer's estates, and how far round each it goes, m. */
+        estates: z
+          .array(z.strictObject({ id: OsmId, reach_m: z.number().min(40).max(800) }))
+          .default([]),
+        source: z.string().min(1),
+        /** The colors of its bare earth, 0–1 each, on the plain and in the uplands. */
+        soils: z
+          .strictObject({
+            plain: z.tuple([
+              z.number().min(0).max(1),
+              z.number().min(0).max(1),
+              z.number().min(0).max(1),
+            ]),
+            upland: z.tuple([
+              z.number().min(0).max(1),
+              z.number().min(0).max(1),
+              z.number().min(0).max(1),
+            ]),
+            /** Between which heights, m, the one gives way to the other. */
+            from_m: z.tuple([z.number().min(0), z.number().positive()]).refine(([low, high]) => low < high), // prettier-ignore
+            source: z.string().min(1),
+          })
+          .optional(),
       })
       .optional(),
     /**

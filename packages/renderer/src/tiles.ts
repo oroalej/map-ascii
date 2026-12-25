@@ -1,5 +1,5 @@
 /** Tile selection, the tile cache, and the client side of the tile worker. */
-import type { BBox, CameraState, CityHistory } from '@atlas/shared';
+import type { BBox, CameraState, CityHistory, Quarters } from '@atlas/shared';
 import { project, TILE_SIZE, type Size } from './camera';
 import type { FeatureInfo, TileGeometry } from './raster/geometry';
 import type { ResidentialSites } from './fireworks-sites';
@@ -35,12 +35,15 @@ export type WorkerRequest =
   | { type: 'unpaved'; ways: string }
   /** The share of its rivers' banks that has bamboo (raster/bank-trees.ts), before that as well. */
   | { type: 'bamboo'; share: number }
+  /** Where `<city>.quarters.json` is, before any tile is asked for. */
+  | { type: 'quarters'; url: string }
   /** The city's past, before any tile of another year is asked for. */
   | { type: 'history'; history: CityHistory }
   | ({ type: 'tile' | 'residential'; key: string } & TileId);
 
 export type WorkerResponse =
   | { type: 'header'; header: TileHeader }
+  | { type: 'quarters'; quarters: Quarters }
   | {
       type: 'tile';
       key: string;
@@ -309,6 +312,8 @@ export class TileSource {
   /** Decode times of the most recent tiles, for `decodeMsAverage`. */
   private readonly decodeTimes: number[] = [];
   private fireworksActive: boolean;
+  /** What kind of place each part of the city is, once that is known. */
+  quarters: Quarters | undefined;
 
   constructor(
     url: string,
@@ -332,6 +337,8 @@ export class TileSource {
       const message = event.data;
       if (message.type === 'header') {
         handlers.header(message.header);
+      } else if (message.type === 'quarters') {
+        this.quarters = message.quarters;
       } else if (message.type === 'tile' || message.type === 'residential') {
         this.requests.done(message.key);
         if (message.type === 'tile' && message.decodeMs !== undefined) {
@@ -386,6 +393,11 @@ export class TileSource {
   /** Has them bring the bamboo along so much of the rivers' banks. */
   setBamboo(share: number) {
     this.post({ type: 'bamboo', share });
+  }
+
+  /** Has them look by the kind of quarter they are in. */
+  setQuarters(url: string) {
+    this.post({ type: 'quarters', url });
   }
 
   setHistory(history: CityHistory) {

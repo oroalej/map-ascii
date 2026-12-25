@@ -8826,6 +8826,37 @@
       ]
     },
     {
+      "moods": ["turning"],
+      "subjects": ["water"],
+      "lines": [
+        {
+          "bcl": "Sain na ako maduman?",
+          "en": "Where am I going now?",
+          "fil": "Saan na ako pupunta?"
+        },
+        {
+          "bcl": "Mabalik nguna ako!",
+          "en": "I'm going back for a bit!",
+          "fil": "Babalik muna ako!"
+        },
+        {
+          "bcl": "Pabalik-balik sana ako!",
+          "en": "Back and forth, that's me!",
+          "fil": "Pabalik-balik lang ako!"
+        },
+        {
+          "bcl": "Inaapod ako kan bulan!",
+          "en": "The moon is calling me!",
+          "fil": "Tinatawag ako ng buwan!"
+        },
+        {
+          "bcl": "U-turn nguna!",
+          "en": "U-turn for now!",
+          "fil": "U-turn muna!"
+        }
+      ]
+    },
+    {
       "moods": ["bumped"],
       "subjects": ["driver"],
       "lines": [
@@ -8960,6 +8991,32 @@
           "bcl": "Aray, an likod ko!",
           "en": "Ouch, my back!",
           "fil": "Aray, ang likod ko!"
+        }
+      ]
+    },
+    {
+      "moods": ["refuel"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Full tank tabi?",
+          "en": "Full tank?",
+          "fil": "Full tank po?"
+        },
+        {
+          "bcl": "Pira tabi an ikakarga?",
+          "en": "How much shall I put in?",
+          "fil": "Magkano po ang ikakarga?"
+        },
+        {
+          "bcl": "Diesel o gasolina?",
+          "en": "Diesel or gasoline?",
+          "fil": "Diesel o gasolina?"
+        },
+        {
+          "bcl": "Salamat tabi, ingat!",
+          "en": "Thank you, take care!",
+          "fil": "Salamat po, ingat!"
         }
       ]
     }

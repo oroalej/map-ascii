@@ -28,6 +28,53 @@
     "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",
     "source": "High Resolution Canopy Height Maps v2 (CHMv2) by WRI and Meta, https://registry.opendata.aws/dataforgood-fb-forestsv2/ . Over Naga its pictures are from December 2015 to September 2019, so a tree may have been cut or planted since. Kinds are unknown."
   },
+  "quarters": {
+    "estates": [
+      {
+        "id": "osm:node/2470677804",
+        "reach_m": 260
+      },
+      {
+        "id": "osm:node/2470679661",
+        "reach_m": 220
+      },
+      {
+        "id": "osm:node/3645558535",
+        "reach_m": 220
+      },
+      {
+        "id": "osm:node/5067240524",
+        "reach_m": 240
+      },
+      {
+        "id": "osm:node/5507289431",
+        "reach_m": 280
+      },
+      {
+        "id": "osm:node/11111873776",
+        "reach_m": 240
+      },
+      {
+        "id": "osm:node/12217533742",
+        "reach_m": 200
+      },
+      {
+        "id": "osm:node/12217533744",
+        "reach_m": 200
+      },
+      {
+        "id": "osm:node/12217533743",
+        "reach_m": 220
+      }
+    ],
+    "source": "Worked out from how the buildings on the map stand: how large they are, how near, and whether they line up. The estates that OpenStreetMap names are given here (Camella, Progress Homes, Naga City Subdivision, Villa Corazon, Lomeda, Jacob, Filoville); how far each goes is an estimate. No survey: what roofs, paint and yards a quarter has is illustrative.",
+    "soils": {
+      "plain": [0.47, 0.41, 0.37],
+      "upland": [0.66, 0.33, 0.21],
+      "from_m": [60, 160],
+      "source": "Uplands: the Bureau of Soils and Water Management's catalog 'Soils of the Philippines: The Soil Monolith Exhibition' (National Science Museum, Tokyo, December 2000) describes the soil of Barangay Carolina, Naga City, as dark reddish brown clay loam (https://www.academia.edu/14906416/SOILS_OF_THE_PHILIPPINES_THE_SOIL_MONOLITH_EXHIBITION). Plain: 'The Soils of the Philippines' (Carating, Galanta and Bacatio, Springer 2014), chapter 'The Soils of the Lowlands', has the Pili series, first described in the next town, as very dark brown to almost black, gray to light gray when dry, and Balongay clay, of which some 5,400 ha were mapped in Camarines Sur, as dark brown, grayish brown to nearly black (https://docplayer.net/65512724-The-soils-of-the-lowlands.html). Both were read as a web search quotes them. The heights between which one gives way to the other are an estimate: Carolina lies at about 190 m."
+    }
+  },
   "facades": [
     {
       "building": "osm:way/23666715",
@@ -3386,6 +3433,16 @@
     },
     "rivers": {
       "level": [0.5, -0.1, -0.5, -1, -0.8, -0.3, 0.2, 0.3, 0.5, 0.7, 0.9, 1],
+      "tide": {
+        "lag": 7,
+        "reach": { "at": [123.1805, 13.6162], "full": 4000, "none": 7500 },
+        "river": {
+          "name": { "en": "Naga River" },
+          "view": { "lat": 13.62955, "lng": 123.19175, "zoom": 19.2 }
+        },
+        "source": "The Bicol River, \"owing to its very gentle slope, is affected by tides as far as upstream of Naga City\": PAGASA, Flood Forecasting and Warning System for River Basins. https://www.pagasa.dost.gov.ph/information/flood-forecasting-and-warning-system-river-basins ; the river procession of Our Lady of Peñafrancia waits for high tide in the Naga River by the basilica (see moments.json). San Miguel Bay, which the river runs into, has two high tides a day with a mean range of about a meter: \"semidiurnal type, with a mean amplitude of 94 cm\", ICLARM, Small-scale fisheries of San Miguel Bay: biology and stock assessment. https://files01.core.ac.uk/download/pdf/6515094.pdf (read in a search excerpt). High water there comes about seven hours after the moon is highest or lowest: worked out from tide predictions for Cabgan Island in the bay, 13 July and 26 August 2026. https://www.tides.today . The Naga River is nearly level up to Barangay Carolina and steeper beyond: City Government of Naga, CLUP 2016-30 Ecological Profile. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf",
+        "notes": "Illustrative: how fast the rivers run and turn, how far up the Naga River the tide still turns them, and that high water is as late in the city as in the bay, for no gauge record was found. It surely comes later up the river, by how much is not known."
+      },
       "source": "The basin's dry season is February to May, and upstream the Barit River's runoff is low from April to June and high from November to January: USAID, Bicol River Basin climate and hydrology appendix, 1976. https://pdf.usaid.gov/pdf_docs/PNAAK573.pdf ; Naga's driest months are February and April and its wettest September to December: City Government of Naga, CLUP 2016-30 Ecological Profile, p. 5. https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf ; the Naga River is shallow, brown to grayish black in its bed: Ateneo de Naga INECAR baseline assessment. https://www.adnu.edu.ph/inecar/research-projects/completed/baseline-assessment-of-the-current-environmental-condition-of-the-naga-river/ ; sandbars along the Bicol River: DENR, 2021. https://denr.gov.ph/?p=3966 . The water is light to murky brown in October and January: the same INECAR assessment. The rivers are tidal here and never run dry. No source found says that mud or bars stand out of the water at Naga in the dry months: that is inferred from a shallow, silty river. No gauge record was found: the levels are worked out from the year's rain, and they and where the bars lie are illustrative."
     },
     "runoff": {

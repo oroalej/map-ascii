@@ -8,6 +8,7 @@ import { gustGlsl } from '../life/gusts';
 import { skyNoiseGlsl } from '../life/sky';
 import { float } from '../shaders/float';
 import { drawingGlsl, letters } from '../shaders/drawings';
+import { soilGlsl } from '../shaders/drawings/soil';
 import { cellHashGlsl } from '../shaders/hash';
 import { Front, frontGlsl } from './fronts';
 import { Look } from './farms';
@@ -39,7 +40,7 @@ ${skyNoiseGlsl}
 ${gustGlsl}
 ${mirrorGlsl}
 ${frontGlsl}
-ivec4 bytes(ivec2 at) { return ivec4(texelFetch(u_plots, at, 0) * 255.0 + 0.5); }
+${soilGlsl}ivec4 bytes(ivec2 at) { return ivec4(texelFetch(u_plots, at, 0) * 255.0 + 0.5); }
 // How high a wave stands over a place, 0-1: noise the wind carries along, drawn out across its way.
 float waveAt(vec2 meters) {
   vec2 side = vec2(-u_windDir.y, u_windDir.x) * ${float(WAVES.side)};
@@ -117,7 +118,7 @@ void main() {
   if (look == ${Look.dry}) {
     bool weed = grain < 0.16 + 0.22 * tone;
     glyph = weed ? (speck < 0.45 ? ',' : speck < 0.8 ? '"' : ''') : grain < 0.5 ? '.' : grain < 0.6 ? '-' : ' ';
-    color = weed ? vec3(0.56, 0.66, 0.3) : vec3(0.62, 0.47, 0.3) * (0.7 + 0.3 * speck);
+    color = weed ? vec3(0.56, 0.66, 0.3) : soiled(vec3(0.62, 0.47, 0.3), at) * (0.7 + 0.3 * speck);
   } else if (wet) {
     // The sky in it (mirror.ts), which has a light of its own.
     vec2 lean = ${float((LAND.sway * 2 * Math.PI) / LAND.swell)} * cos(meters.yx * ${TURN} + vec2(${LAND.phase.map(float).join(', ')}));
@@ -141,7 +142,7 @@ void main() {
     // Furrows, along the plot: the turned earth is darker than what the plow has yet to reach.
     bool ridge = turned ? (here.x & 1) == 0 : even;
     glyph = turned ? (ridge ? '|' : grain < 0.25 ? ':' : ' ') : ridge ? (grain < 0.8 ? '=' : '-') : grain < 0.25 ? '.' : ' ';
-    color = ridge ? vec3(0.5, 0.31, 0.19) * (0.8 + 0.35 * speck) : vec3(0.3, 0.33, 0.36);
+    color = ridge ? soiled(vec3(0.5, 0.31, 0.19), at) * (0.8 + 0.35 * speck) : vec3(0.3, 0.33, 0.36);
   } else if (look == ${Look.stubble}) {
     // Cut short, in the lines it was planted in; it bleaches, and at last some green comes up.
     bool hill = even && (here.x & 1) == 0;
@@ -152,7 +153,7 @@ void main() {
     // Tilled in ridges, dry; and the same with what is left of the corn standing on them.
     bool ridge = turned ? (here.x & 1) == 0 : even;
     glyph = !ridge ? (grain < 0.3 ? '.' : ' ') : turned ? '|' : grain < 0.75 ? '-' : '=';
-    color = vec3(0.7, 0.45, 0.28) * (ridge ? 0.7 + 0.3 * speck : 0.6);
+    color = soiled(vec3(0.7, 0.45, 0.28), at) * (ridge ? 0.7 + 0.3 * speck : 0.6);
     if (look == ${Look.stalks} && ridge && ((turned ? here.y : here.x) & 1) == 0) {
       glyph = grain < 0.55 ? 'x' : grain < 0.8 ? '/' : '.';
       color = vec3(0.86, 0.72, 0.42) * (0.7 + 0.3 * speck);
@@ -172,7 +173,7 @@ void main() {
     if (!top || !plant) {
       // Between the rows.
       glyph = size > 0.7 ? (grain < 0.5 ? (cane ? '|' : '/') : ',') : grain < 0.35 ? '.' : ' ';
-      color = size > 0.7 ? leaf * 0.5 : vec3(0.66, 0.45, 0.28) * 0.7;
+      color = size > 0.7 ? leaf * 0.5 : soiled(vec3(0.66, 0.45, 0.28), at) * 0.7;
     } else {
       glyph = size < 0.18 ? ''' : size < 0.4 ? '"' : cane ? (grain < 0.4 ? '/' : grain < 0.8 ? '|' : '\\') : grain < 0.45 ? 'x' : grain < 0.8 ? '*' : 'X';
       color = leaf * (0.78 + 0.22 * speck);

@@ -105,6 +105,12 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
 11. **`11-silt`**
    - Skip packs without `climate.mountain.rain`. From step 02's waterways and water areas, follow the waterways in the direction that OSM draws them, down from ground at least half as high as `mountain.foot` in `<city>.relief.json`: each river or creek that starts there, and all that it runs into. Centre each line between the mapped banks, with its half width, or 4 m for a river and 2 m for a creek without any. Write validated `<city>.silt.json`: for each stretch the points (steps of 1/100,000°), half widths in decimeters, how far its water has come from the mountain, or how much joins it from which bank, and 200 m of any clear river above a mouth, for the mud to keep off. `packages/shared/src/silt.ts` reads it. It needs `build/` from step 02 and step 09's file. No waterway is added or joined that OSM does not have.
 
+12. **`12-quarters`**
+   - Skip packs without `quarters`. From the merged features, work out what kind of place each 40 m of the city is (`lib/quarters.ts`), by the houses within 50 m of each house: large ones wall to wall with shops are the `center`, houses of a size whose walls line up an `estate`, small ones close together within 130 m of a river the `waterside`, the rest `town`, and where hardly anything stands `country`. Around a place that the pack lists in `quarters.estates`, loose rows are enough for an estate. A cell is what most houses within 70 m of it are, and a patch with too few houses becomes `town`. Estates that touch no other get one of six numbers, by where they are, for the renderer to paint them by.
+   - Write validated `<city>.quarters.json`: the bounds and a row of letters for each row of cells, from the north (`packages/shared/src/quarters.ts`). It changes no other output, so `--offline --from 12` runs over tiles that are published. It has to match them only roughly.
+   - With `quarters.soils`, add the two colors and, on the grid of `<city>.relief.json`, how much of the ground has the uplands' soil, 0 to 9 between the two heights. This needs step 11's file for the same ground.
+   - An estate in the pack that is not among the map's place labels fails the step.
+
 Required CLI tools: `tippecanoe`, `gdal`, and optionally `osmium-tool` and the `pmtiles` CLI. Document the install steps in `packages/data/README.md`. Consider a Dockerfile so the pipeline is reproducible.
 
 ## 3. Class mapping (starter)
@@ -157,6 +163,8 @@ Roads also carry `width` (meters: the `width` tag, else `lanes` × 3.2, else 14 
 Utilities are generated separately at archive max zoom, with precise endpoint payloads in a versioned `utility` JSON property, then merged using [`tile-join`](https://github.com/felt/tippecanoe#tile-join) without feature or tile-size dropping. The pipeline restores the base PMTiles v3 header extent/center after the merge and audits unchanged ordinary geometry/order, unique identities, complete survival and matching span endpoints. `utilities-report.json` and `utilities-manifest.json` in the city's build directory record the result. The original `highway` stays in normalized/merged intermediates for generation; ordinary tiling excludes it for every city, while display `kind` remains available for labels. No new geographic source or surveyed/historical utility claim is introduced. To regenerate after changing this policy or placement, use `pnpm data:build -- --city <slug> --offline --from 03`, then publish and pin the generated assets as described in §9.
 
 Road normalization reads `sidewalk`, `sidewalk:both`, `sidewalk:left`, and `sidewalk:right`. Side-specific tags override `sidewalk:both`, which overrides the general tag; `no`, `none`, and `separate` suppress the band on that side. Widths use `sidewalk:width`, then `sidewalk:both:width`, with side-specific widths overriding each side independently; the fallback is 2 m. Tiles retain `sidewalk`, `sidewalk_width`, `sidewalk_left_width`, `sidewalk_right_width`, and `sidewalk_src: "mapped"`. Left/right follow the original OSM way direction; in downward-positive tile coordinates the left normal is `(dy, -dx)`.
+
+`quarters?: { estates: { id: OsmId; reach_m: number }[]; source: string }` (beside `streets`, not in it) has the city's neighborhoods look different (SPEC §4 "Neighborhoods"). `estates` names subdivisions by their OSM place node, with how far their houses go; it may be empty, as most are found by their rows. `source` says what this rests on. `soils?: { plain: [r, g, b]; upland: [r, g, b]; from_m: [low, high]; source }` gives bare earth its colors, 0 to 1 each, on the plain and in the uplands, and between which heights one gives way to the other. Leave it out until a source names the colors. Without `quarters` every part of the city looks like one of its towns.
 
 `streets.humps?: { derive: boolean; source: string }` opts a city into illustrative speed humps; omission means none. No step of the pipeline knows of them: the tile worker places them from a tile's streets, schools and buildings (`packages/renderer/src/life/hump-sites.ts`).
 
@@ -306,7 +314,20 @@ City {                           // cities/<slug>/city.json
     };
     // The year (below): the share of the grass that is straw, 0–1, and how high the rivers stand, −1 to 1.
     grass?: { dry: Monthly; source: string };
-    rivers?: { level: Monthly; source: string };
+    // Its `tide`, for a city that the sea reaches by river: hours from the moon's highest or lowest
+    // to high water; how many meters from `at` it gets in full, and where it ends; and the river that
+    // the menu names and flies to.
+    rivers?: {
+      level: Monthly;
+      tide?: {
+        lag: number;
+        reach: { at: LngLat; full: number; none: number };
+        river: { name: LocalizedText; view: MapView };
+        source: string;
+        notes?: string;
+      };
+      source: string;
+    };
   };
   // The city's IANA time zone, e.g. "Asia/Manila": the life layer's clock, fixed times of day,
   // and seasons follow it. Without it: the sun's time at the city's longitude.
@@ -798,7 +819,7 @@ Scenes may add a `profile` (scene category), `delivery`, `speakers` (one zero-ba
 Changes to lazy facts, drawings or tours require regeneration and publication, including updated `tiles.lock.json` entries for all three UI sidecars. Run `pnpm data:build -- --city <slug> --offline` (or `--from 04` when preceding intermediates exist), then `pnpm data:publish -- --city <slug>`, and commit the lock. Verify the locked downloads, not unlisted local outputs. Dialogue and city-Life configuration remain inline and still require a web build.
 
 
-`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json` and `<slug>.silt.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json` too.
+`data:publish` includes `<slug>.emergency.json`, `<slug>.relief.json`, `<slug>.silt.json` and `<slug>.quarters.json` with other `<slug>.*` outputs. A committed one can ship before the next owner-approved publication; `data:fetch --force` restores only lock-listed files and leaves unlisted optional outputs alone. Never edit generated graph geography by hand. All of this goes for `<slug>.runoff.json` too.
 
 Generated files are gitignored (never commit tiles), so builds get them from GitHub releases instead:
 

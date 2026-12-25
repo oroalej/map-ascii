@@ -63,7 +63,7 @@ import { inPast, sceneNow, showEra } from './timeline';
 import { advanceFlight, advanceRide } from './travel';
 import { cssSize, view, viewBounds, viewTiles } from './view';
 import { stepSky, weatherNow, worldWind } from './weather';
-import { watered } from './wild';
+import { flowWater, watered } from './wild';
 import { advanceNature, species } from './year';
 
 /** After a zoom stops this long, its throttled side work runs once more. */
@@ -178,6 +178,8 @@ const drawnNow = (
         figures: events.folkloreQuads,
       },
       species: species(atlas),
+      quarters: source.quarters,
+      past: inPast(atlas),
       tilt: tiltOf(atlas.tilt, v),
       facades: options.facades,
       indexOf: source.indexOf.bind(source),
@@ -452,6 +454,7 @@ const drawFrame = (
     midnight: day.midnight,
   });
   wild.water?.settle(people.landTiles, year.restRiver, viewBounds(atlas));
+  flowWater(atlas);
   gatherPalay(atlas);
   // Life, then its lights and candle clocks, before select: grass ink follows this frame's
   // lamps (passes.ts frameLighting). Neither reads the select pass's output.

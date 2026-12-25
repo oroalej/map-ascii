@@ -333,6 +333,29 @@ describe('while rain from the mountain comes down', () => {
     play(them, scene, 600, 135, 2);
     expect(washed(them).length).toBeLessThanOrEqual(branches / 3);
   });
+  it('takes them back up the river while the tide does, and others come in where they left', () => {
+    const them = new Hyacinths();
+    const scene = sceneOf(STRAIGHT);
+    const steps = (frames: Seen[][]) =>
+      frames.slice(1).flatMap((frame, i) =>
+        frame.flatMap(({ id, x, y }) => {
+          const was = frames[i]!.find((one) => one.id === id);
+          return was ? [{ east: x - was.x, y }] : [];
+        }),
+      );
+    play(them, { ...scene, current: () => 0.45 }, 20);
+    const known = new Set(clumpsOf(them).map(({ id }) => id));
+    const back = play(them, { ...scene, current: () => -0.4 }, 300, 20);
+    // Once they have come round with it.
+    const late = steps(back.slice(200));
+    expect(mean(late.map(({ east }) => east))).toBeLessThan(-0.01);
+    expect(Math.max(...late.map(({ y }) => Math.abs(y)))).toBeLessThan(15.5);
+    expect(mean(back.slice(-600).map(({ length }) => length))).toBeGreaterThan(2);
+    expect(clumpsOf(them).some(({ id }) => !known.has(id))).toBe(true);
+    // Still water carries none of them anywhere.
+    const still = play(them, { ...scene, current: () => 0 }, 60, 320);
+    expect(Math.abs(mean(steps(still.slice(200)).map(({ east }) => east)))).toBeLessThan(0.003);
+  });
   it('brings some of both up in the middle of the view, for whoever has just come', () => {
     const them = new Hyacinths();
     const scene = { ...sceneOf(STRAIGHT), rush: 1 };

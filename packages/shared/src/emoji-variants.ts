@@ -102,6 +102,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   splashing: '💦 🌿💦 💧💦 😌💦 🌈',
   roaring: '🌊 💦💦 💨💦 🌊💨 📢🌊 💥',
   muddy: '🟤 🍫 ☕ 🌊🟤 🐟❓ 🟤💦',
+  turning: '🔄 🌊🔄 ↩️ 🌙🌊 🌀 🔄😮',
   sunrise: '🌅 🌅😊 📸 🌅😍 🌄 🌅🧡',
   sunset: '🌇 🌇😍 📸 🌇🧡 🌆 🌇📸',
   home: '🏠 🏠😌 🏡 👋🏠 😊 🍚 🛋️',
@@ -121,6 +122,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   call: '📞 📱 📞❗ 📱🚓 🚨 🚓❓',
   ticket: '📝 📋 🖊️ 📝🤔 🚓📝',
   idea: '💡 💡😏 ↪️ 🔀 💡↩️ 🗺️',
+  refuel: '⛽ ⛽😊 🚗⛽ ⛽👍 🛵⛽ 💵 ⛽👋',
 });
 
 /** What an animal or whoever is at the wheel shows in place of those. */
@@ -223,7 +225,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'swarmed',
   ]),
   ...moving('beat', ['love', 'star', 'fireworks', 'photo', 'drooling', 'beg', 'profit', 'phone']),
-  ...moving('sway', ['sunrise', 'sunset']),
+  ...moving('sway', ['sunrise', 'sunset', 'turning']),
   ...moving('drift', [
     'sleeping',
     'sleepy',
@@ -250,6 +252,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
     'coffee',
     'halt',
     'muddy',
+    'refuel',
   ]),
   foggy: 'drift',
   lit: 'hop',
