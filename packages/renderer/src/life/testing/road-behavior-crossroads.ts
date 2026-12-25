@@ -213,6 +213,8 @@ export function* crossroadsSteps(
   };
   const table = (world as unknown as { junctions: JunctionTable }).junctions;
   const crossed = new Set<number>();
+  /** The arms on which somebody got near the crossroads: at one that nobody took, none is held up. */
+  const reached = new Set<number>();
   let warmSteps = 0,
     warmCaps = 0;
   const violation = (
@@ -257,6 +259,12 @@ export function* crossroadsSteps(
             `frame ${frame}: actor ${i} moved ${sideways} m sideways over ${forward} m`,
           );
       }
+      if (
+        variant === 'original' &&
+        old.dir === -1 &&
+        Math.hypot(old.x - center.x, old.y - center.y) < 40 * pm
+      )
+        reached.add(old.line);
       if ((m.routing?.turns ?? 0) > (old.routing?.turns ?? 0)) {
         const move = movements[i];
         if (
@@ -330,8 +338,11 @@ export function* crossroadsSteps(
     result.hardCapFraction = result.steps ? result.hardCaps / result.steps : 0;
     result.seconds = (frame + 1) / 30;
     if ((frame + 1) % 1800 === 0) {
+      if (variant === 'original')
+        for (let arm = 0; arm < 4; arm++) if (!reached.has(arm)) crossed.add(arm);
       result.windows.push([...crossed].sort());
       crossed.clear();
+      reached.clear();
     }
     // Thirty-second chunks keep each unit test cheap without restarting the continuous 180 s run.
     if ((frame + 1) % 900 === 0) {

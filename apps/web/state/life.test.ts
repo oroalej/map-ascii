@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lifeSettings, loadLifePrefs, saveLifePrefs, type LifePrefs } from './life';
+import {
+  lifeSettings,
+  loadLifePrefs,
+  saveLifePrefs,
+  TIME_CHOICES,
+  TIME_MINUTES,
+  type LifePrefs,
+} from './life';
 
 const KEY = 'atlas.life';
 const DEFAULTS: LifePrefs = { enabled: true, time: 'live', wind: 'live', season: 'auto' };
@@ -20,6 +27,16 @@ describe('life preferences', () => {
       wind: 'breeze',
       season: 'auto',
     });
+  });
+
+  it('offers the hours of a day in their order, and remembers each', () => {
+    const [live, ...fixed] = TIME_CHOICES.map((time) => {
+      saveLifePrefs('city', { ...DEFAULTS, time });
+      return lifeSettings(loadLifePrefs('city')).time;
+    });
+    expect(live).toBe('live');
+    expect(fixed).toEqual([6, 8, 12, 15, 18, 22].map((hour) => hour * 60));
+    expect(TIME_MINUTES.afternoon).toBe(15 * 60);
   });
 
   it('shows a month without remembering it, so that whoever comes back sees today', () => {

@@ -3,7 +3,7 @@ import type { Readback } from '../readback';
 import { describeAgent, describeFolklore } from './describe';
 import { followable } from '../follow';
 import { holdOf, type HoldAct } from './hold';
-import { pointedAgent } from './pointed';
+import { nameHides, pointedAgent } from './pointed';
 import { folkloreHit, type FolkloreQuad } from '../folklore-pass';
 import type { VisibleAgent } from './simulate';
 import { LIFE_AGENT_MASK } from './turn-signals';
@@ -116,7 +116,7 @@ export class LifeHoverController {
   private candidate() {
     const f = this.frame,
       p = this.point;
-    if (!f || !p || f.labelsCover(p)) return null;
+    if (!f || !p || nameHides(p, f)) return null;
     const { agent, col, row, sx, sy } = pointedAgent(p, f);
     const label = agent && describeAgent(agent);
     if (!label) return null;

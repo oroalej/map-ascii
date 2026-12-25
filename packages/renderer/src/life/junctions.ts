@@ -30,6 +30,8 @@ export type Arm = {
   inbound?: boolean;
   outbound?: boolean;
   stopAlong?: number;
+  /** Of the street, m. */
+  width?: number;
 };
 export type Junction = {
   key: string;
@@ -131,6 +133,7 @@ export class JunctionIndex {
               line,
               along: along[v]!,
               out,
+              width: geo.widths[line] || 6,
               hx: dx / length,
               hy: dy / length,
               inbound: !geo.oneway?.[line] || geo.oneway[line] === -out,
@@ -421,8 +424,12 @@ export function compatible(a: Movement, b: Movement): boolean {
   const straight = (m: Movement) => m.inHx * m.outHx + m.inHy * m.outHy > COS30;
   if (straight(a) && straight(b) && a.inHx * b.inHx + a.inHy * b.inHy < -COS20) return true;
   const right = (m: Movement) => m.inHx * m.outHy - m.inHy * m.outHx > 0.5;
-  return right(a) && right(b);
+  return right(a) && right(b) && !cornersMeet(a, b) && !cornersMeet(b, a);
 }
+/** Turning right into the street that one comes from, who turns right too, takes room for both corners. */
+const cornersMeet = (a: Movement, b: Movement) =>
+  a.outHx * b.inHx + a.outHy * b.inHy < -COS20 &&
+  (a.exit.width ?? Infinity) < JUNCTION.cornersAbreast;
 
 /** Tile y points south: northbound traffic yields to westbound traffic from the east. */
 export function fromRight(a: Movement, b: Movement): boolean {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { dialogueCatalog, DialogueConditions, DialogueProfile } from './dialogue';
+import { DialogueClouds, dialogueCatalog, DialogueConditions, DialogueProfile } from './dialogue';
 import { EMOJI_MOODS, EMOJI_SUBJECTS, emojiGlyph } from './emoji';
+import { MOUNTAIN_RAIN } from './mountain';
 import { moodWords, voicesOf, type SpokenLine } from './voices';
 
 const line = (bcl: string): SpokenLine => ({ en: `${bcl} (en)`, bcl, fil: `${bcl} (fil)` });
@@ -24,6 +25,14 @@ describe('the emoji of the moods', () => {
     ...weather.unwrap().options.map((one) => ({
       profile: 'weather' as const,
       conditions: { weather: one },
+    })),
+    ...DialogueClouds.options.map((one) => ({
+      profile: 'weather' as const,
+      conditions: { clouds: [one] },
+    })),
+    ...MOUNTAIN_RAIN.map((one) => ({
+      profile: 'weather' as const,
+      conditions: { mountainRain: [one] },
     })),
   ].flatMap(({ profile, conditions }) => {
     const exchange = { id: 'one', kind: 'talk' as const, profile, conditions, lines: [], sources };
@@ -74,6 +83,8 @@ describe('moodWords', () => {
       { subjects: ['driver'], rides: ['jeepney', 'bus'] },
       { subjects: ['person', 'driver'] },
       { moods: ['bark'], subjects: ['dog'], lines: [line('Aw! Aw!')] },
+      { moods: ['cloudy'], subjects: ['cloud'], lines: [line('Pufff!')] },
+      { moods: ['raining'], subjects: ['cloud'], lines: [line('Plip! Plop!')] },
     ])
       expect(schema.safeParse(file(patch)).success, JSON.stringify(patch)).toBe(true);
   });
@@ -84,6 +95,9 @@ describe('moodWords', () => {
     ['not declared', { lines: [{ ...line('Kainit!'), de: 'Heiß!' }] }],
     ['only people are adults or children', { subjects: ['person', 'dog'], figure: 'adult' }],
     ['only drivers have a ride', { rides: ['bus'] }],
+    ['a cloud has words of its own', { subjects: ['cloud'] }],
+    ['a cloud has words of its own', { moods: ['cloudy'], subjects: ['person', 'cloud'] }],
+    ['only cloudy or raining', { moods: ['raining', 'flooding'], subjects: ['cloud'] }],
     ['Invalid', { subjects: ['driver'], rides: ['boat'] }],
     ['Invalid', { moods: ['sad'] }],
     ['Too small', { lines: [] }],
@@ -122,6 +136,31 @@ describe('voicesOf', () => {
     expect(voices.flair).not.toHaveProperty('plain');
     expect(voices.words).toEqual(words.words);
     expect(JSON.stringify(voices)).not.toContain('Original composition');
+  });
+  it('has emoji for what the mountain does, all of them where a line fits more than once', () => {
+    const talk = { kind: 'talk', profile: 'weather', speakers: [0], delivery: 'utterance' };
+    const flair = (conditions: object) =>
+      voicesOf(
+        dialogueCatalog(languages).parse({
+          native: { code: 'bcl', label: 'Bikol' },
+          translations: [],
+          exchanges: [{ ...talk, id: 'one', conditions, lines: [line('Panganuron!')], sources }],
+        }),
+        undefined,
+      ).flair.one!;
+    const [gathering, few] = [flair({ clouds: ['gathering'] }), flair({ clouds: ['few'] })];
+    expect(gathering).toContain('☁️');
+    expect(flair({ clouds: ['gathering', 'few'], weather: 'daylight' })).toEqual([
+      ...new Set([...gathering, ...few]),
+    ]);
+    const [high, sinking] = [
+      flair({ mountainRain: ['high'] }),
+      flair({ mountainRain: ['sinking'] }),
+    ];
+    expect(high).toContain('🌊');
+    expect(flair({ mountainRain: ['high', 'sinking'], anchor: 'river' })).toEqual([
+      ...new Set([...high, ...sinking]),
+    ]);
   });
   it('still has the emoji for a city that says nothing', () => {
     const voices = voicesOf(undefined, undefined);

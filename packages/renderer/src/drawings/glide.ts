@@ -47,11 +47,11 @@ export type Mover = {
   /** It clears no margin round itself. */
   bare: boolean;
   /** Nor does the margin of whoever is over it clear any of it: a boat they climb in and out of. */
-  open: boolean;
+  open?: boolean;
   /** It is part of the ground's picks, so nobody hides it here: what is parked. */
   stands: boolean;
   /** Somebody, who is over the blinkers of the car they stand beside. */
-  whole: boolean;
+  whole?: boolean;
   /**
    * It hides as many characters as it has, however it lies between them: smoke over a train. Those
    * next to it would come and go else as the train passes under it.
@@ -93,8 +93,10 @@ export function hide(
   if (board.length < across * down) board = new Int32Array(across * down);
   board.fill(0);
   if (into.length < movers.length * 2) into = new Float64Array(movers.length * 4);
-  const [mostX, mostY] = [w - w * SLACK.movers, h - h * SLACK.movers];
+  const [mostX, mostY] = [w - w * SLACK.movers, h - h * SLACK.movers],
+    [nearX, nearY] = [w - w * SLACK.ground, h - h * SLACK.ground];
   let used = 0;
+  /** Whose blinkers there are, which character each is, and its column and row. */
   const blinkers: (readonly [one: number, at: number, col: number, row: number])[] = [];
 
   /** Whether somebody already has a character that starts in these columns and rows. */
@@ -127,19 +129,23 @@ export function hide(
         const who = board[(r + dy) * across + c + dx]!;
         const other = (who & ~MARGIN) - 1;
         if (!who || other === one) continue;
+        const [own, its] = [movers[one]!, movers[other]!];
+        // Of what is behind it, only somebody and other vehicles are over its blinkers.
+        if (other > one && !its.whole && !its.solid) continue;
         const x = dx * w + into[other * 2]! - into[one * 2]!,
           y = dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!;
         const [offX, offY] = [Math.abs(x), Math.abs(y)];
-        // A margin hides what has its middle in it, but nobody beside a vehicle.
+        // A margin hides what has its middle in it, but nobody beside a vehicle, nor the vehicle beside
+        // someone: only a character that is on another gives way there.
+        // A vehicle blanks what is under its characters (shaders/drawings/glide.ts `u_over`).
+        const blanks = its.solid && !its.stands;
         if (who & MARGIN) {
-          const { solid, open } = movers[one]!;
-          if (offX * 2 < w && offY * 2 < h && !open && (solid || !movers[other]!.solid))
-            return true;
+          if (offX * 2 < w && offY * 2 < h && !own.open && !own.solid && !its.solid) return true;
         } else if (
-          (movers[other]!.airy
+          (its.airy
             ? x * 2 > -w && x * 2 <= w && y * 2 > -h && y * 2 <= h
-            : offX < mostX && offY < mostY) &&
-          !(isFree(movers[one]!) && isFree(movers[other]!))
+            : offX < (blanks ? nearX : mostX) && offY < (blanks ? nearY : mostY)) &&
+          !(isFree(own) && isFree(its))
         )
           return true;
       }
@@ -160,29 +166,36 @@ export function hide(
         r = row + Math.floor(at / cols) + 1;
       if (role === Role.none || c < 0 || r < 0 || c >= across || r >= down) continue;
       // The road lit up by a brake lamp has a character too.
-      if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) conceal(one, at);
-      else if (!stands && isBlinker(stamp, at)) blinkers.push([one, at, c, r]);
-      else if (role > Role.clear) {
+      if (isBlinker(stamp, at)) {
+        if (!stands) blinkers.push([one, at, c, r]);
+      } else if (crowded && (role > Role.clear || cells[at * 2]) && behind(one, c, r)) {
+        conceal(one, at);
+      } else if (role > Role.clear) {
         // Whoever is in front hides the character on the next line as well.
         const who = board[r * across + c]!;
         if (!who || who & MARGIN) board[r * across + c] = one + 1;
       } else if (!bare) board[r * across + c] ||= (one + 1) | MARGIN;
     }
   }
-  // Nobody's head goes out with a blinker, but ripples and leaves give way to it.
-  for (const [one, at, c, r] of blinkers)
+  // Nobody's head goes out with a blinker, nor any of another vehicle, but ripples and leaves give way.
+  for (const [one, at, c, r] of blinkers) {
+    if (behind(one, c, r)) {
+      conceal(one, at);
+      continue;
+    }
     for (let dy = -1; dy <= 1; dy++)
       for (let dx = -1; dx <= 1; dx++) {
-        const who = board[(r + dy) * across + c + dx];
-        if (!who || who & MARGIN) continue;
+        if (c + dx < 0 || c + dx >= across || r + dy < 0 || r + dy >= down) continue;
+        const who = board[(r + dy) * across + c + dx]!;
+        if (!who || who & MARGIN || who - 1 <= one) continue;
         const other = who - 1;
         if (Math.abs(dx * w + into[other * 2]! - into[one * 2]!) >= mostX) continue;
         if (Math.abs(dy * h + into[other * 2 + 1]! - into[one * 2 + 1]!) >= mostY) continue;
-        const { whole, stamp, x, y } = movers[other]!;
+        const { stamp, x, y } = movers[other]!;
         const [col, row] = [c + dx - 1 - Math.floor(x / w), r + dy - 1 - Math.floor(y / h)];
-        if (whole) conceal(one, at);
-        else conceal(other, row * stamp.cols + col);
+        conceal(other, row * stamp.cols + col);
       }
+  }
   return hidden.subarray(0, rowsOf(used) * TRAY);
 }
 

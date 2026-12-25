@@ -36,6 +36,8 @@ export type FootWorld = {
   open(life: TileLife, at: Point, side?: number, street?: boolean): boolean;
   /** Parked vehicles and stalls, m, and for a vendor who calls people over, the other vendors. */
   fixed(life: TileLife, caller?: PeddlerOwner): Body[];
+  /** Whether a mover is out; whoever isn't stands still and unseen. */
+  out(life: TileLife, m: Mover): boolean;
   /** Whether the pointer holds someone. */
   held(owner: object): boolean;
   /** Whether a tile is on the map, only kept for later, or gone. */

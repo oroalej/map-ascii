@@ -24,7 +24,7 @@ export const Role = {
   none: 0,
   /**
    * Nothing drawn, but the ground is kept clear of it, so it stands apart. With a character it is
-   * the road in the light of a brake lamp, which shows in the dark.
+   * the road in the light of a brake lamp, or with a `+` of blinking headlights, which shows in the dark.
    */
   clear: 1,
   /** In its paint: a body, a shirt, a coat, feathers. */
@@ -77,6 +77,8 @@ export const Role = {
   pool: 32,
   /** Its second color, on a wall away from the light. */
   wall: 33,
+  /** Headlights while they blink (`lamped`). */
+  flash: 34,
 } as const;
 export type Role = number;
 
@@ -588,7 +590,8 @@ export function layered(arts: readonly Art[]): Art {
 }
 
 /**
- * What burns on a vehicle: its blinkers, `tails` lamps behind, and whether it brakes. With `ends` of
+ * What burns on a vehicle: its blinkers, `tails` lamps behind, whether it brakes, and whether its
+ * headlights `flash` right now. With `ends` of
  * 1 it is a few characters in all: it blinks in front only, where its own corner turns amber too.
  */
 export type Lamps = {
@@ -597,6 +600,7 @@ export type Lamps = {
   ends?: 1 | 2;
   tails?: 0 | 1 | 2;
   brake?: boolean;
+  flash?: boolean;
 };
 /** Turns the characters of a stamp into their places among the map's, as the sheet has them. */
 export function toLetters(cells: Uint8Array): void {
@@ -612,7 +616,8 @@ export const isBlinker = ({ cells }: Stamp, at: number) =>
  * characters `tall` times as high as they are wide. A blinker stands right beside it, front and rear:
  * one character that changes its color would be lost on it, and a motorcycle has none to spare.
  * As it brakes its whole rear lights up, heavy where a tail lamp is small, and the road behind it; one
- * character alone has no rear to light.
+ * character alone has no rear to light. As its headlights flash its two front corners do, and the road
+ * right before each.
  */
 export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps): Stamp {
   // One more all round, so a blinker too is kept clear of the ground.
@@ -684,6 +689,23 @@ export function lamped(stamp: Stamp, angle: number, tall: number, lamps: Lamps):
       cells[at] = 58;
       cells[at + 1] = Role.tail + side;
     }
+  if (lamps.flash && body.length > 1) {
+    const [dx, dy] = [Math.round(cos), Math.round(sin)];
+    /** Where the character right ahead of one is kept. */
+    const ahead = (i: number) => (i + dy * cols + dx) * 2;
+    // Whoever sits at its front (`@`) isn't one of them.
+    const metal = body.filter((i) => cells[i * 2] !== 64);
+    // Those with nothing before them: on one that lies slanting one side is a little further back.
+    const first = metal
+      .filter((i) => cells[ahead(i) + 1]! <= Role.clear && front - placeOf(i)[0] <= 2 * reach)
+      .sort((a, b) => placeOf(a)[1] - placeOf(b)[1]);
+    if (!first.length) first.push(nearest(metal.length ? metal : body, front, (left + right) / 2));
+    for (const i of new Set([first[0]!, first.at(-1)!])) {
+      [cells[i * 2], cells[i * 2 + 1]] = [42, Role.flash];
+      const road = ahead(i);
+      if (cells[road + 1]! <= Role.clear) [cells[road], cells[road + 1]] = [43, Role.clear];
+    }
+  }
   // All it touches: whatever its shape, a blinker further off would be a thing of its own.
   const beside = [
     ...new Set(

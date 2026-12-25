@@ -1,4 +1,4 @@
-import type { CityMeta } from '@atlas/shared';
+import type { CityMeta, ClimateConfig, Relief } from '@atlas/shared';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -12,6 +12,33 @@ import { loadLandmarks } from '@/lib/content';
 import { attachUrlSync } from '@/state/useUrlSync';
 
 const mock = vi.hoisted(() => ({ createAtlas: vi.fn() }));
+/** Two by two cells of ground, and a climate with a mountain on it. */
+const reliefFixture: Relief = {
+  bounds: [0, 1, 4, 5],
+  cols: 2,
+  rows: 2,
+  unit: 10,
+  heights: [0, 90, 0, 40],
+};
+const mountainClimate: ClimateConfig = {
+  wind: [],
+  default: { from: 90, strength: 'breeze' },
+  source: 'Fixture',
+  mountain: {
+    name: { en: 'Fixture Mountain' },
+    view: { lat: 3, lng: 2, zoom: 15 },
+    foot: 100,
+    clouds: {
+      hours: [
+        [6, 0.1, 1500],
+        [15, 0.9, 700],
+      ],
+      months: Array<number>(12).fill(1),
+      cap: Array<number>(12).fill(0.2),
+    },
+    source: 'Fixture',
+  },
+};
 vi.mock('@atlas/renderer', () => ({ createAtlas: mock.createAtlas, DEFAULT_CELLS: { steps: [] } }));
 afterEach(() => {
   vi.restoreAllMocks();
@@ -65,6 +92,7 @@ it.each([
     const emergency = new Promise<Response>((done) => {
       finishEmergency = done;
     });
+    const mountain = ['late', 'recovery', '404', 'malformed'].includes(mode);
     const cityLife =
       mode === 'absent'
         ? undefined
@@ -88,7 +116,12 @@ it.each([
             ? Promise.resolve({ ok: true, json: () => Promise.resolve([]) })
             : url.endsWith('.emergency.json')
               ? emergency
-              : events,
+              : url.endsWith('.relief.json')
+                ? Promise.resolve({
+                    ok: mode !== '404',
+                    json: () => Promise.resolve(mode === 'malformed' ? {} : reliefFixture),
+                  })
+                : events,
       ),
     );
     const atlas = {
@@ -102,6 +135,7 @@ it.each([
       },
       setProcessions: vi.fn(),
       setEmergency: vi.fn(),
+      setRelief: vi.fn(),
       destroy: vi.fn(),
       setQuality: vi.fn(),
       setSpeech: vi.fn(),
@@ -139,6 +173,7 @@ it.each([
             name: 'Fixture',
             subdivisionLabel: 'district',
             cityLife,
+            climate: mountain ? mountainClimate : undefined,
           }),
         );
         await Promise.resolve();
@@ -213,6 +248,7 @@ it.each([
       expect(requests.some((url) => url.endsWith('.emergency.json'))).toBe(
         mode !== 'absent' && mode !== 'zero',
       );
+      expect(requests.filter((url) => url.endsWith('.relief.json'))).toHaveLength(mountain ? 1 : 0);
       expect(useUiStore.getState().processions).toEqual([]);
       await act(async () => {
         finishEvents({
@@ -222,6 +258,9 @@ it.each([
         await events;
       });
       expect(atlas.setProcessions).toHaveBeenLastCalledWith(routes);
+      expect(atlas.setRelief.mock.calls).toEqual(
+        mode === 'late' || mode === 'recovery' ? [[reliefFixture]] : [],
+      );
       expect(useUiStore.getState().processions).toEqual(routes);
       expect(mock.createAtlas.mock.calls[0]![1]).toMatchObject({ tilesVersion: '1234abcd' });
       expect(mock.createAtlas).toHaveBeenCalledTimes(1);

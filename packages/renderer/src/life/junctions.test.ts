@@ -145,6 +145,19 @@ describe('junction arbitration', () => {
     expect(compatible(east, movement(0, 1, 1, 0))).toBe(false);
     expect(compatible(movement(1, 0, 0, 1), movement(0, 1, -1, 0))).toBe(true);
   });
+  it('takes right turns round corners that meet on a small street one by one', () => {
+    const into = movement(1, 0, 0, 1);
+    const out = (width: number): Movement => {
+      const m = movement(0, 1, -1, 0);
+      return { ...m, exit: { ...m.exit, width } };
+    };
+    expect(compatible(into, out(6))).toBe(false);
+    expect(compatible(out(6), into)).toBe(false);
+    expect(compatible(into, out(10))).toBe(true);
+    // From opposite sides the corners are apart, however small.
+    const across = movement(-1, 0, 0, -1);
+    expect(compatible({ ...into, exit: { ...into.exit, width: 6 } }, across)).toBe(true);
+  });
   it('breaks arrival ties to the right and ages a conflicting waiter', () => {
     const table = new JunctionTable(),
       a = mover(),

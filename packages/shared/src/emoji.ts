@@ -5,7 +5,8 @@ export const EMOJI_ZOOM = SPEECH_ZOOM;
 /** A sign over something that has gone wrong shows from farther out. */
 export const SIGN_ZOOM = 17;
 export const EMOJI_EVENING = { start: 16 * 60, end: 6 * 60 } as const;
-export const EMOJI_SUBJECTS = ['person', 'driver', 'dog', 'cat', 'bird'] as const;
+/** `cloud`: one on the pack's mountain that was blown open. It is only ever `cloudy` or `raining`. */
+export const EMOJI_SUBJECTS = ['person', 'driver', 'dog', 'cat', 'bird', 'cloud'] as const;
 export type EmojiSubject = (typeof EMOJI_SUBJECTS)[number];
 export const EMOJI_MOODS = [
   'impatient',
@@ -77,6 +78,10 @@ export const EMOJI_MOODS = [
   'laugh',
   'curious',
   'calling',
+  'cloudy',
+  'chilly',
+  'raining',
+  'flooding',
 ] as const;
 export type EmojiMood = (typeof EMOJI_MOODS)[number];
 export const DRINKING_MOODS = ['cheers', 'beer'] as const;
@@ -160,6 +165,10 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   laugh: '😂',
   curious: '🧐',
   calling: '📣',
+  cloudy: '☁️',
+  chilly: '🥶',
+  raining: '🌧️',
+  flooding: '🌊',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},
@@ -167,6 +176,7 @@ export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiM
   driver: { rained: '😣' },
   dog: { angry: '💢', happy: '💕', hot: '💦', scared: '❗', bark: '💢', hungry: '🦴' },
   cat: { angry: '😾', happy: '😺', hot: '💦', scared: '🙀', hungry: '🐟', playful: '🧶' },
+  cloud: { cloudy: '💨' },
 };
 export const emojiGlyph = (subject: EmojiSubject, mood: EmojiMood): string =>
   SUBJECT_GLYPHS[subject][mood] ?? MOOD_GLYPHS[mood];

@@ -46,6 +46,13 @@ export type Surroundings = {
   muddy: (lng: number, lat: number, beside: boolean) => boolean;
   /** How far into a gust the middle of the view is, 0 in a lull to 1 at its crest (life/gusts.ts). */
   gust: number;
+  /** How much of the middle of the view lies under the clouds on the mountain, 0-1 (mountain/). */
+  cloud: number;
+  /**
+   * Rain on that mountain, 0-1 each: how much of the view its dark clouds are over, how hard it rains
+   * on the slopes in view, and how far the river in the city has risen from it.
+   */
+  mountainRain: { dark: number; rain: number; rise: number };
   /** The last lightning of a storm, whose thunder is on its way or has rolled away. */
   strike?: Strike | undefined;
   /** Where it rains from the visitor's little clouds, and how hard, 0-1 (touch/cloud.ts). */
@@ -116,6 +123,7 @@ export type SoundingAgent = Pick<
   | 'builds'
   | 'loading'
   | 'engine'
+  | 'backing'
   | 'inspectionId'
   | 'drawSeed'
   | 'aboard'
@@ -132,6 +140,11 @@ export type Interaction = { lng: number; lat: number } &
     | { kind: 'agent'; agent: SoundingAgent; reply?: TapReply }
     | GroundReply
     | { kind: 'folklore'; figure: FolkloreSprite['kind'] }
+    /**
+     * A cloud on the mountain was blown open; `again`: so many times just before, there; `rains`:
+     * that has made it rain, or it did already.
+     */
+    | { kind: 'cloud'; again: number; rains: boolean }
     /** A streetlight went on or off. */
     | { kind: 'lamp'; on: boolean }
     /**

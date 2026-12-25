@@ -1314,6 +1314,139 @@
       ]
     },
     {
+      "moods": ["cloudy"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakul na panganuron!",
+          "en": "So many clouds!",
+          "fil": "Ang daming ulap!"
+        },
+        {
+          "bcl": "Hilinga sa itaas!",
+          "en": "Look up there!",
+          "fil": "Tingnan mo sa itaas!"
+        },
+        {
+          "bcl": "Garo sorbetes!",
+          "en": "Like ice cream!",
+          "fil": "Parang sorbetes!"
+        },
+        {
+          "bcl": "Garo ikos an saro!",
+          "en": "One looks like a cat!",
+          "fil": "Parang pusa ang isa!"
+        },
+        {
+          "bcl": "Kadakula kan panganuron!",
+          "en": "Such big clouds!",
+          "fil": "Ang laki ng mga ulap!"
+        },
+        {
+          "bcl": "Gusto ko diyan sa itaas!",
+          "en": "I want to be up there!",
+          "fil": "Gusto ko riyan sa itaas!"
+        },
+        {
+          "bcl": "Panganuron, sain kamo?",
+          "en": "Clouds, where are you going?",
+          "fil": "Mga ulap, saan kayo?"
+        }
+      ]
+    },
+    {
+      "moods": ["flooding"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kadakula kan salog!",
+          "en": "Such a big river!",
+          "fil": "Ang laki ng ilog!"
+        },
+        {
+          "bcl": "Halangkaw na an tubig!",
+          "en": "The water's high now!",
+          "fil": "Mataas na ang tubig!"
+        },
+        {
+          "bcl": "Garo tsokolate!",
+          "en": "Like chocolate!",
+          "fil": "Parang tsokolate!"
+        },
+        {
+          "bcl": "Hilinga an salog!",
+          "en": "Look at the river!",
+          "fil": "Tingnan mo ang ilog!"
+        },
+        {
+          "bcl": "Luway-luway, salog!",
+          "en": "Easy, river!",
+          "fil": "Dahan-dahan, ilog!"
+        },
+        {
+          "bcl": "Uran iyan hali sa Isarog!",
+          "en": "That's rain from Isarog!",
+          "fil": "Ulan 'yan galing sa Isarog!"
+        },
+        {
+          "bcl": "Mga sira, kapot kamo!",
+          "en": "Fish, hold on!",
+          "fil": "Mga isda, kapit kayo!"
+        },
+        {
+          "bcl": "Salog, sain an dalagan mo?",
+          "en": "River, where are you running?",
+          "fil": "Ilog, saan ang takbo mo?"
+        }
+      ]
+    },
+    {
+      "moods": ["chilly"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Kalipot!",
+          "en": "So cold!",
+          "fil": "Ang lamig!"
+        },
+        {
+          "bcl": "Brrr, kalipot!",
+          "en": "Brrr, so cold!",
+          "fil": "Brrr, ang lamig!"
+        },
+        {
+          "bcl": "Puro dampog!",
+          "en": "Nothing but fog!",
+          "fil": "Puro hamog!"
+        },
+        {
+          "bcl": "Garo sa ref!",
+          "en": "Like in a fridge!",
+          "fil": "Parang sa ref!"
+        },
+        {
+          "bcl": "Hain an tamong ko?",
+          "en": "Where's my blanket?",
+          "fil": "Nasaan ang kumot ko?"
+        },
+        {
+          "bcl": "Kalipot kan dungo ko!",
+          "en": "My nose is so cold!",
+          "fil": "Ang lamig ng ilong ko!"
+        },
+        {
+          "bcl": "Libreng aircon!",
+          "en": "Free aircon!",
+          "fil": "Libreng aircon!"
+        },
+        {
+          "bcl": "Mainit na tsokolate tabi!",
+          "en": "Hot chocolate, please!",
+          "fil": "Mainit na tsokolate po!"
+        }
+      ]
+    },
+    {
       "moods": ["hot"],
       "subjects": ["person"],
       "lines": [
@@ -5415,6 +5548,70 @@
       ]
     },
     {
+      "moods": ["flooding"],
+      "subjects": ["person"],
+      "to": ["flooding"],
+      "lines": [
+        {
+          "bcl": "Iyo, kadakula na!",
+          "en": "Yes, so big now!",
+          "fil": "Oo, ang laki na!"
+        },
+        {
+          "bcl": "Dai ka magharani, ha!",
+          "en": "Don't go close, okay!",
+          "fil": "Huwag kang lalapit, ha!"
+        },
+        {
+          "bcl": "Halaton ta na sana.",
+          "en": "Let's just wait.",
+          "fil": "Hintayin na lang natin."
+        },
+        {
+          "bcl": "Garo kape na may gatas!",
+          "en": "Like coffee with milk!",
+          "fil": "Parang kape na may gatas!"
+        },
+        {
+          "bcl": "Kasubago, sadit pa iyan!",
+          "en": "It was small a while ago!",
+          "fil": "Kanina, maliit pa 'yan!"
+        }
+      ]
+    },
+    {
+      "moods": ["chilly"],
+      "subjects": ["person"],
+      "to": ["chilly"],
+      "lines": [
+        {
+          "bcl": "Ako man, kalipot!",
+          "en": "Me too, so cold!",
+          "fil": "Ako rin, ang lamig!"
+        },
+        {
+          "bcl": "Pati dungo ko, malipot!",
+          "en": "Even my nose is cold!",
+          "fil": "Pati ilong ko, malamig!"
+        },
+        {
+          "bcl": "Libreng aircon baga!",
+          "en": "It's free aircon, you know!",
+          "fil": "Libreng aircon kaya!"
+        },
+        {
+          "bcl": "Ako man, garo yelo!",
+          "en": "Me too, I'm like ice!",
+          "fil": "Ako rin, parang yelo!"
+        },
+        {
+          "bcl": "Madya, lakaw pa kita!",
+          "en": "Come, let's keep walking!",
+          "fil": "Tara, lakad pa tayo!"
+        }
+      ]
+    },
+    {
       "moods": ["curious"],
       "subjects": ["person"],
       "to": ["gossip"],
@@ -5844,6 +6041,58 @@
           "bcl": "Luway-luway man, boss!",
           "en": "Easy there, boss!",
           "fil": "Dahan-dahan naman, boss!"
+        }
+      ]
+    },
+    {
+      "moods": ["thumbs"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Dios mabalos, padi!",
+          "en": "Thank you, pal!",
+          "fil": "Salamat, pare!"
+        },
+        {
+          "bcl": "Salamat, boss!",
+          "en": "Thanks, boss!",
+          "fil": "Salamat, boss!"
+        },
+        {
+          "bcl": "Salamat sa pagpaagi!",
+          "en": "Thanks for letting me by!",
+          "fil": "Salamat sa pagpapadaan!"
+        },
+        {
+          "bcl": "Karahay mo, padi!",
+          "en": "You're so kind, pal!",
+          "fil": "Ang bait mo, pare!"
+        }
+      ]
+    },
+    {
+      "moods": ["sorry"],
+      "subjects": ["driver"],
+      "lines": [
+        {
+          "bcl": "Ay, pasensya na!",
+          "en": "Oh, pardon me!",
+          "fil": "Ay, pasensya na!"
+        },
+        {
+          "bcl": "Sori, padi!",
+          "en": "Sorry, pal!",
+          "fil": "Sori, pare!"
+        },
+        {
+          "bcl": "Halat sana, padi!",
+          "en": "Just a moment, pal!",
+          "fil": "Sandali lang, pare!"
+        },
+        {
+          "bcl": "Pasensya tabi, boss!",
+          "en": "Pardon me, boss!",
+          "fil": "Pasensya na po, boss!"
         }
       ]
     },
@@ -7182,6 +7431,103 @@
           "bcl": "Dali, Cubao! Malarga na!",
           "en": "Quick, Cubao! Leaving now!",
           "fil": "Dali, Cubao! Lalarga na!"
+        }
+      ]
+    },
+    {
+      "moods": ["cloudy"],
+      "subjects": ["cloud"],
+      "lines": [
+        {
+          "bcl": "Pufff!",
+          "en": "Poof!",
+          "fil": "Pufff!"
+        },
+        {
+          "bcl": "Fuuuu...",
+          "en": "Whooo...",
+          "fil": "Fuuuu..."
+        },
+        {
+          "bcl": "Swiiish...",
+          "en": "Swiiish...",
+          "fil": "Swiiish..."
+        },
+        {
+          "bcl": "Hwuuuu...",
+          "en": "Whoooo...",
+          "fil": "Hwuuuu..."
+        },
+        {
+          "bcl": "Pup! Pup!",
+          "en": "Puff! Puff!",
+          "fil": "Pup! Pup!"
+        },
+        {
+          "bcl": "Bako akong aso!",
+          "en": "I'm not smoke!",
+          "fil": "Hindi ako usok!"
+        },
+        {
+          "bcl": "Luway-luway man!",
+          "en": "Easy there!",
+          "fil": "Dahan-dahan naman!"
+        },
+        {
+          "bcl": "Nagtuturog pa ako!",
+          "en": "I'm still sleeping!",
+          "fil": "Natutulog pa ako!"
+        },
+        {
+          "bcl": "Dampog sana ako...",
+          "en": "I'm only mist...",
+          "fil": "Hamog lang ako..."
+        }
+      ]
+    },
+    {
+      "moods": ["raining"],
+      "subjects": ["cloud"],
+      "lines": [
+        {
+          "bcl": "Plip! Plop! Plup!",
+          "en": "Plip! Plop! Plup!",
+          "fil": "Plip! Plop! Plup!"
+        },
+        {
+          "bcl": "Sige na, uran na!",
+          "en": "Fine, rain it is!",
+          "fil": "Sige na, ulan na!"
+        },
+        {
+          "bcl": "Payong nindo, hain na?",
+          "en": "Where's your umbrella?",
+          "fil": "Payong ninyo, nasaan na?"
+        },
+        {
+          "bcl": "Ika an may sala kaini!",
+          "en": "This is your fault!",
+          "fil": "Ikaw ang may kasalanan nito!"
+        },
+        {
+          "bcl": "Libreng karigos!",
+          "en": "Free shower!",
+          "fil": "Libreng ligo!"
+        },
+        {
+          "bcl": "Kagabat ko na baga!",
+          "en": "I was so heavy, you know!",
+          "fil": "Ang bigat ko na kasi!"
+        },
+        {
+          "bcl": "Maabot iyan sa salog!",
+          "en": "That will reach the river!",
+          "fil": "Aabot 'yan sa ilog!"
+        },
+        {
+          "bcl": "Hala, basa na gabos!",
+          "en": "Oops, everything's wet!",
+          "fil": "Hala, basa na ang lahat!"
         }
       ]
     }

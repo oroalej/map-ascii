@@ -116,8 +116,8 @@ describe('where the road ends', () => {
       }
       const seconds = SWING.seconds + SWING.perMeter * VEHICLES[vehicle].length;
       expect(turn).toBeLessThan((1.6 * Math.PI) / seconds / 60);
-      // It catches up with where it has pulled away to: brisk, but never the 3 m of a flip.
-      expect(step).toBeLessThan(0.2);
+      // The arc, and the little it has crept on by meanwhile: never the 3 m of a flip.
+      expect(step).toBeLessThan(0.1);
     },
   );
 });

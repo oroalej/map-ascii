@@ -2,7 +2,7 @@
  * What the map does where the visitor clicks it (SPEC.md §4 "Taps"): short things of their own, drawn
  * in single characters over the picture (drawings/agents.ts), which nothing simulates.
  */
-import type { EmojiMood } from '@atlas/shared';
+import type { EmojiMood, EmojiSubject } from '@atlas/shared';
 import type { Art } from '../drawings/stamps';
 import type { FeatureInfo } from '../raster/geometry';
 import type { Dryness } from '../life/patches';
@@ -55,10 +55,20 @@ export type Touch = {
   /** A new one takes the place of the one with the same key. */
   key?: string;
   /**
-   * An emoji bubble over `at`, between two ages, so many characters up; a `sign` shows from farther
-   * out, and a `wordless` one where the words for such a mood make no sense.
+   * An emoji bubble over `at`, between two ages, so many characters up: somebody's, unless it says
+   * whose, and only close up. A `sign` shows from farther out, one with `afar` from anywhere, and a
+   * `wordless` one where the words for such a mood make no sense.
    */
-  bubble?: { mood: EmojiMood; from: number; to: number; up?: number; sign?: true; wordless?: true }; // prettier-ignore
+  bubble?: {
+    mood: EmojiMood;
+    from: number;
+    to: number;
+    up?: number;
+    subject?: EmojiSubject;
+    sign?: true;
+    afar?: boolean;
+    wordless?: true;
+  };
   /**
    * It goes over the ground by itself, all in one piece: it slides between the ground's characters as
    * whoever moves does (drawings/glide.ts), instead of from one to the next. `apart`: each of its

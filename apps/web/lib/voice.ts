@@ -8,7 +8,10 @@ export const VOICE = {
   /** How often a mood is put into words, where it has some, and more often if it answers a click. */
   words: 0.5,
   asked: 0.7,
-  /** Whoever answers somebody else, and a driver who calls out where they go, mostly say it. */
+  /**
+   * Whoever answers somebody else, a driver who calls out where they go, and a cloud that was blown
+   * open mostly say it.
+   */
   told: 0.85,
   /** How often somebody who is like something in particular has words of their own for it. */
   own: 0.6,
@@ -54,7 +57,8 @@ export class Voice {
     const glyphs = voices?.own[subject]?.[mood] ?? voices?.emoji[mood];
     const move = voices?.moves[mood];
     const said: Said = move ? { move } : {};
-    const chance = cue.to || cue.bound ? VOICE.told : cue.poke ? VOICE.asked : VOICE.words;
+    const told = cue.to || cue.bound || subject === 'cloud';
+    const chance = told ? VOICE.told : cue.poke ? VOICE.asked : VOICE.words;
     if (spoken && !cue.wordless && this.random() < chance) {
       const line = this.pickLine(this.wordsOf(cue));
       if (line) {

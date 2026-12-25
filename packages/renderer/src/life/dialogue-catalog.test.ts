@@ -124,8 +124,13 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
   ({ entry, periods }) => {
     const weather = entry.conditions?.weather;
     const rainScene = ['rain', 'heavy-rain', 'easing'].includes(weather ?? '');
+    const clouds = entry.conditions?.clouds?.[0];
+    const mountainRain = entry.conditions?.mountainRain?.[0];
+    // Street moments know nothing of the clouds on the mountain, or of the rain there.
     const sceneOwned =
       rainScene ||
+      !!clouds ||
+      !!mountainRain ||
       weather === 'heat' ||
       weather === 'clearing' ||
       SCENE_PROFILES.includes(entry.profile!);
@@ -154,6 +159,8 @@ it.each(entries.filter(({ entry }) => entry.kind !== 'cheer'))(
       easing: weather === 'easing',
       arrival: entry.conditions?.event === 'arrival',
       wind: weather === 'breeze' ? 0.7 : weather === 'gust' ? 1 : 0,
+      clouds,
+      mountainRain,
       place: entry.profile === 'school' ? 'school' : entry.kind === 'ball' ? 'pitch' : 'monument',
       anchors: [entry.conditions?.anchor ?? 'monument'],
       figures:

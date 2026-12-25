@@ -723,6 +723,20 @@ describe('legendEntries life', () => {
     expect(of(19)).toBeUndefined();
   });
 
+  it('lists the clouds on the mountain beside those shadows, with Life or without', () => {
+    const of = (zoom: number, life: boolean, ...seen: Seen[]) =>
+      legendEntries('dark', zoom, ['park'], { life, inView: looking(...seen) })
+        .filter((entry) => legendGroup(entry) === 'Simulated')
+        .map(({ label }) => label);
+    for (const zoom of [15, 19])
+      for (const life of [true, false])
+        expect(of(zoom, life, 'clouds', 'mountain-clouds')).toEqual([
+          'Cloud shadows (simulated)',
+          'Mountain clouds (simulated)',
+        ]);
+    expect(of(15, true, 'clouds')).toEqual(['Cloud shadows (simulated)']);
+  });
+
   it('keeps whoever is in focus while they are off the screen', () => {
     const ids = (focused: LegendEntryId | null) =>
       legendEntries('dark', 19, [], { life: true, inView: looking('people'), focused }).map(

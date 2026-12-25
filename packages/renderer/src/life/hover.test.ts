@@ -411,7 +411,12 @@ it('rechecks moving owners without a pointer move and never reads empty, line or
   expect(emit).toHaveBeenLastCalledWith({ label: 'Bus (simulated)', point: [2, 3] });
   for (const changed of [
     { ...frame, owners: new Uint32Array(4) },
-    { ...frame, labelsCover: () => true },
+    // Names lie over people, not over vehicles.
+    {
+      ...frame,
+      labelsCover: () => true,
+      agents: [{ kind: 'person' as const, lng: 0, lat: 0, flap: 0 }],
+    },
     {
       ...frame,
       agents: [
@@ -622,4 +627,14 @@ it('hints at a hold where holds work, and only on whom it would do something', (
   expect(hint({ vehicle: 'tricycle' }, false)).toBeUndefined();
   expect(hint({ vehicle: 'jeepney' }, true)).toBeUndefined();
   expect(hint({ kind: 'cat' }, true)).toBe('pet');
+});
+
+it('finds a vehicle that is over a name', () => {
+  const { hover, frame, emit, finish } = fixture();
+  const named = { ...frame, labelsCover: () => true };
+  hover.pointer([2, 3]);
+  hover.update(named, 0);
+  finish();
+  hover.update(named, 1);
+  expect(emit).toHaveBeenLastCalledWith(expect.objectContaining({ label: 'Car (simulated)' }));
 });
