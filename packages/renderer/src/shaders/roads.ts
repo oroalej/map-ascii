@@ -8,7 +8,7 @@
  * (drawings/streets.ts).
  */
 import { DAMP, laneGlsl } from '../life/damp';
-import { GRAY } from '../pavement';
+import { GRAY, STUFF_FROM } from '../pavement';
 import { ROAD_CODE, RoadLine, RoadShape } from '../raster/road-records';
 import { float } from './float';
 
@@ -30,22 +30,31 @@ float unpackInside(float r) { return r * u_scale / (1.0 - min(r, 0.998)) - u_out
 `;
 
 /**
- * The rank of the street at a pixel and how worn it is there, in one channel, so that where streets
- * cross MAX leaves both of the greater one: that is 0-3, or `patch` for what a crew has laid or is
- * due to dig up, which goes over any street.
+ * The rank of the street at a pixel, how worn it is there and whether it is of concrete, in one
+ * channel, so that where streets cross MAX leaves all of the greater one: the rank is 0-3, or `patch`
+ * for what a crew has laid or is due to dig up, which goes over any street. Asphalt has so many
+ * `levels` of wear, and above it concrete so many `slabs`; plain gray is one of either.
  */
-export const PAVED = { levels: 48, patch: 4 } as const;
+export const PAVED = { levels: 33, slabs: 15, patch: 4 } as const;
+const CODES = PAVED.levels + PAVED.slabs;
 /**
  * Under all of those, half the width of a dirt road, m: from the least on in so many steps, so that
  * most of them are drawn as wide as they are.
  */
 export const DIRT_WIDTH = { least: 0.75, step: 0.25, codes: 10 } as const;
 export const pavedGlsl = /* glsl */ `
-float packPaved(int rank, float wear) { return (${DIRT_WIDTH.codes + 1}.0 + float(rank * ${PAVED.levels + 1}) + floor(clamp(wear, 0.0, 1.0) * ${PAVED.levels}.0 + 0.5)) / 255.0; }
-// Rank and wear, 0-1; -1 where there is no paved street.
-vec2 unpackPaved(float a) {
+// The wear is a record's own byte (pavement.ts \`wearByte\`).
+float packPaved(int rank, float worn) {
+  float slabs = step(${STUFF_FROM}.0, worn), wear = (worn - ${STUFF_FROM}.0 * slabs) / ${STUFF_FROM - 1}.0;
+  float code = floor(wear * mix(${PAVED.levels - 1}.0, ${PAVED.slabs - 1}.0, slabs) + 0.5) + ${PAVED.levels}.0 * slabs;
+  return (${DIRT_WIDTH.codes + 1}.0 + float(rank * ${CODES}) + code) / 255.0;
+}
+// Rank, -1 where there is no paved street; wear, 0-1; and 1 for concrete.
+vec3 unpackPaved(float a) {
   int all = int(a * 255.0 + 0.5) - ${DIRT_WIDTH.codes + 1};
-  return all < 0 ? vec2(-1.0, ${GRAY}) : vec2(all / ${PAVED.levels + 1}, float(all % ${PAVED.levels + 1}) / ${PAVED.levels}.0);
+  if (all < 0) return vec3(-1.0, ${GRAY}, 0.0);
+  int worn = all % ${CODES}, slab = worn - ${PAVED.levels};
+  return vec3(all / ${CODES}, slab < 0 ? float(worn) / ${PAVED.levels - 1}.0 : float(slab) / ${PAVED.slabs - 1}.0, slab < 0 ? 0.0 : 1.0);
 }
 float packDirt(float half_) { return (1.0 + clamp(floor((half_ - ${float(DIRT_WIDTH.least)}) / ${float(DIRT_WIDTH.step)} + 0.5), 0.0, ${DIRT_WIDTH.codes - 1}.0)) / 255.0; }
 float unpackDirt(float a) { return ${float(DIRT_WIDTH.least)} + ${float(DIRT_WIDTH.step)} * clamp(a * 255.0 - 1.0, 0.0, ${DIRT_WIDTH.codes - 1}.0); }
@@ -56,7 +65,7 @@ precision highp float;
 precision highp int;
 layout(location = 0) in vec4 a_ends;   // tile units
 layout(location = 1) in vec3 a_shape;  // half width at each end in m, code
-layout(location = 3) in float a_wear;  // how worn its asphalt is, 0-1
+layout(location = 3) in float a_wear;  // how worn it is, and of what (pavement.ts \`wearByte\`)
 uniform vec4 u_place;                  // tile units to device px: scale, offset
 uniform vec2 u_size;
 uniform float u_perMeter;              // device px
@@ -95,7 +104,7 @@ void main() {
   v_half = wide;
   int line = (code >> ${ROAD_CODE.line}) & 3, lanes = ((code >> ${ROAD_CODE.lanes}) & 7) + 1;
   v_code = ivec3(shape, patch_ ? ${PAVED.patch} : rank, line == ${RoadLine.dirt} ? -1 : line == ${RoadLine.none} ? 0 : line == ${RoadLine.solid} ? 2 * lanes : lanes);
-  v_wear = a_wear;
+  v_wear = floor(a_wear * 255.0 + 0.5);
   vec2 p = (a + dir * v_at.x + vec2(-dir.y, dir.x) * v_at.y) / u_size;
   gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
 }

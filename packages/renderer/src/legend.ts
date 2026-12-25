@@ -59,6 +59,7 @@ export type LegendEntryId =
   | 'info:drifts'
   | 'info:treads'
   | 'info:dirt-roads'
+  | 'info:concrete-streets'
   | 'info:bridges'
   | 'info:driveways'
   | `info:${Known | AtCrash | FestiveSeen}`
@@ -221,7 +222,7 @@ const POOL = ':(*):';
 const FROG = 0x8fdc4c;
 /**
  * The rest of what lives by the water (wildlife/) or is out in the fields (fields/), and what comes with
- * an accident (life/crash.ts): its name, what it is drawn with, and its color.
+ * an accident (life/crash.ts) or stands at a checkpoint (life/checkpoint.ts): its name, what it is drawn with, and its color.
  */
 const WILD: readonly (readonly [
   Known | AtCrash | 'termites' | 'fluff' | 'roost' | 'screens',
@@ -241,6 +242,7 @@ const WILD: readonly (readonly [
   ['screens', 'LED screens (illustrative)', '@#%*@', 0x5aa8ff],
   ['accident', 'Road accident (simulated)', '[:#%*', 0xff8a5c],
   ['officer', 'Police officers (simulated)', '#@)', 0x3f68d0],
+  ['checkpoint', 'Police checkpoint (simulated)', '*==[#]', 0xff9a3c],
   ['towtruck', 'Tow truck (simulated)', '[==]*=)', 0xf2f4f7],
 ];
 /** What else grows on the farmland (fields/shader.ts), the same way. */
@@ -259,6 +261,8 @@ const CROPS = [
 const PUDDLE = '#7394b3';
 /** A wheel's track in a dirt road (shaders/drawings/dirt.ts). */
 const DIRT_ROAD = '#e0a05c';
+/** The slabs of a concrete street (shaders/drawings/concrete.ts). */
+const CONCRETE_STREET = '#ddd6c4';
 /** What muddy tires leave on the pavement, half dry (shaders/drawings/mud.ts). */
 const TREADS = '#c28f59';
 /** Dry leaves on the ground (shaders/drawings/drifts.ts). */
@@ -443,13 +447,25 @@ export function legendEntries(
   }
   const entries = [...byId.values()];
   // They are streets of any class, or farm tracks, and come after the streets.
+  const surface = (entry: LegendEntry) => {
+    const streets = entries.map(({ id }) => id.startsWith('class:road_'));
+    entries.splice(streets.lastIndexOf(true) + 1, 0, entry);
+  };
   if (inView && has('dirt-roads'))
-    entries.splice(entries.map(({ id }) => id.startsWith('class:road_')).lastIndexOf(true) + 1, 0, {
+    surface({
       id: 'info:dirt-roads',
       classes: [],
       label: 'Dirt roads',
       glyphs: '":|.|:"',
       color: DIRT_ROAD,
+    });
+  if (inView && has('concrete-streets'))
+    surface({
+      id: 'info:concrete-streets',
+      classes: [],
+      label: 'Concrete streets',
+      glyphs: ':::|:::',
+      color: CONCRETE_STREET,
     });
   if (inView && has('treads'))
     entries.push({

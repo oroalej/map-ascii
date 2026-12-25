@@ -27,6 +27,7 @@ import {
 } from './lane-clearance';
 import { approach, type MotionLimit } from './motion';
 import { bodyHitsPolygon, type Body, type Point, type Polygon } from './occupancy';
+import { sample } from './random';
 import type { Mover, TileLife } from './simulate';
 import { VEHICLES, type CraftType } from './vehicles';
 
@@ -55,6 +56,12 @@ export type Narrow = {
    * else moves about in there: so far before their stop, m, the first of them has to wait instead.
    */
   held?: readonly [along: number | undefined, against: number | undefined];
+  /**
+   * Somebody has a look at whoever's turn it is: each stands at the stop for so long, s, from least to
+   * most, before going in. With more than so many in line behind they are waved through, and so is
+   * whoever has the lights on.
+   */
+  checks?: { seconds: readonly [least: number, most: number]; queue: number };
 };
 
 /** How one is doing, for whoever draws it and the flaggers beside it. */
@@ -76,6 +83,8 @@ export type NarrowState = {
    * those along `heading`, and after it for those against it.
    */
   stops: readonly [number, number];
+  /** Who is being looked at there right now (`Narrow.checks`), on either side. */
+  checking: readonly [Mover | undefined, Mover | undefined];
 };
 
 type Way = 1 | -1;
@@ -97,6 +106,8 @@ export const NARROWS = {
   standing: 1,
   /** Between whoever waits and whoever comes out past them, m. */
   clear: 1,
+  /** So near its stop one stands there to be looked at, m. */
+  checked: 1.5,
   /** How far past its stop a vehicle still counts as waiting there, m. */
   past: 0.25,
   /** Whoever would have to brake this much harder than usual to stop goes on, with so much slack, m. */
@@ -171,6 +182,8 @@ type Site = {
   suits: boolean;
 };
 
+type Check = { m: Mover; until: number };
+
 /** One of them, whichever tiles are loaded. */
 type Run = {
   narrow: Narrow;
@@ -190,6 +203,9 @@ type Run = {
   asked: [number | undefined, number | undefined];
   waiting: [number, number];
   inside: [number, number];
+  /** Who stands there to be looked at, and until when; and who has been. */
+  checking: [Check | undefined, Check | undefined];
+  checked: WeakSet<Mover>;
   sites: Map<TileLife, Site | null>;
   live?: Site;
   /** The same in whichever tile it is, and what is still being worked out of it. */
@@ -223,6 +239,7 @@ export type NarrowWorld = {
 
 const side = (way: Way) => (way === 1 ? 0 : 1);
 const lengthOf = (m: Mover) => (m.vehicle ? VEHICLES[m.vehicle].length : 4);
+const seedOf = (m: Mover) => m.routing?.seed ?? 0;
 const exitOf = (m: Mover) => m.routing?.plan?.exit ?? m.next;
 /** Whether one with its lights on is on its way, and whether one stands by the street for a while. */
 const hurries = (m: Mover) => isUrgent(m) && !emergencyParked(m);
@@ -792,6 +809,7 @@ export class Narrows {
           had[i]!.turns?.most === n.turns?.most &&
           had[i]!.waits === n.waits &&
           had[i]!.lets === n.lets &&
+          had[i]!.checks === n.checks &&
           had[i]!.held?.[0] === n.held?.[0] &&
           had[i]!.held?.[1] === n.held?.[1],
       )
@@ -830,6 +848,7 @@ export class Narrows {
       waiting: [...run.waiting],
       inside: [...run.inside],
       stops: [...shape.stops],
+      checking: [run.checking[0]?.m, run.checking[1]?.m],
     };
   }
 
@@ -865,6 +884,8 @@ export class Narrows {
       asked: [undefined, undefined],
       waiting: [0, 0],
       inside: [0, 0],
+      checking: [undefined, undefined],
+      checked: new WeakSet(),
       sites: new Map(),
     });
   }
@@ -1020,7 +1041,7 @@ export class Narrows {
     if (!world.shown) return;
     if (run.placed && shape.shared && run.holding === undefined)
       this.takeTurns(run, site.life, traffic, shape, clock);
-    this.limit(run, site, shape, traffic);
+    this.limit(run, site, shape, traffic, clock);
   }
 
   /** Has whoever comes along `heading` stop where they will have to once it is there. */
@@ -1179,7 +1200,7 @@ export class Narrows {
   }
 
   /** Tell everyone near how far to go and how fast. */
-  private limit(run: Run, site: Site, shape: Shape, traffic: Traffic) {
+  private limit(run: Run, site: Site, shape: Shape, traffic: Traffic, clock: number) {
     const { limits } = site.life.narrows!,
       { perMeter: pm } = site.life;
     const set = (m: Mover, stop: number | undefined, pace: number | undefined) => {
@@ -1198,8 +1219,14 @@ export class Narrows {
           run.narrow.held?.[way] !== undefined ||
           (run.turn === 0 && run.last !== 0 && side(run.last) === way);
       let waiting = 0;
+      if (!goes || run.checking[way]?.m !== traffic.coming[way][0]?.m)
+        run.checking[way] = undefined;
       traffic.coming[way].forEach((p, i) => {
-        const held = goes ? i === 0 && beyondFull(p, traffic, way, shape) : !late || canStop(p),
+        const held = goes
+            ? i === 0 &&
+              (beyondFull(p, traffic, way, shape) ||
+                !!(run.placed && lookedAt(run, p, way, traffic.coming[way].length, clock)))
+            : !late || canStop(p),
           // Farther back they stop as well as they can.
           stop = back
             ? Math.min(p.ahead, Math.max(p.ahead - back, braking(p) / NARROWS.hardBrake))
@@ -1212,6 +1239,27 @@ export class Narrows {
       if (run.placed) for (const { m } of traffic.inside[way]) set(m, undefined, 0);
     }
   }
+}
+
+/**
+ * Whether the first of a way still has to stand there to be looked at, with so many in line. Whoever
+ * is on the way in by now, or in a hurry, goes on, and so does everyone in a long line.
+ */
+function lookedAt(run: Run, p: Passer, way: number, line: number, clock: number): boolean {
+  const { checks } = run.narrow,
+    { checked, checking } = run;
+  if (!checks || checked.has(p.m)) return false;
+  const now = checking[way];
+  if (hurries(p.m) || !canStop(p) || (!now && line > checks.queue) || (now && clock >= now.until)) {
+    checked.add(p.m);
+    checking[way] = undefined;
+    return false;
+  }
+  if (!now && p.v < NARROWS.standing && p.ahead < NARROWS.checked) {
+    const [least, most] = checks.seconds;
+    checking[way] = { m: p.m, until: clock + least + (most - least) * sample(seedOf(p.m), 0, 83) };
+  }
+  return true;
 }
 
 const least = (a: number | undefined, b: number | undefined) =>

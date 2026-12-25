@@ -7,7 +7,8 @@
  */
 import { between } from '../math';
 import { sample } from './random';
-import { laneOf, PIT, spotIn } from './road-repair';
+import { spotIn } from './crew-look';
+import { laneOf, PIT } from './road-repair';
 import { lookedAround, visits, type Rules, type Section } from './road-repair-sites';
 import type { TileLife } from './simulate';
 

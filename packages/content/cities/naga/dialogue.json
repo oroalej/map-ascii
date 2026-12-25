@@ -30736,6 +30736,95 @@
       "speakers": [0]
     },
     {
+      "id": "works-wet-cement",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Basa pa an semento!",
+          "en": "The cement is still wet!",
+          "fil": "Basa pa ang semento!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Luway sana, basa an semento.",
+            "en": "Easy, the cement is wet.",
+            "fil": "Dahan-dahan lang, basa ang semento."
+          },
+          {
+            "bcl": "Halat nguna, basa pa!",
+            "en": "Wait, it's still wet!",
+            "fil": "Sandali lang, basa pa!"
+          },
+          {
+            "bcl": "Hoy, ido! Basa pa an semento!",
+            "en": "Hey, dog! The cement is still wet!",
+            "fil": "Hoy, aso! Basa pa ang semento!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Malcolm W. Mintz, Bikol Dictionary (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/059b63d8-9669-4b9f-a3c7-73fd7cec8f83",
+          "note": "SEMÉNTO: cement, mortar. Original line composed from these words, not a quotation; who says it, and when, is illustrative."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Supports the words the catalog has elsewhere: \"Basa pa an dalan\" with cement for the road, and the calls to a dog."
+        }
+      ],
+      "conditions": {
+        "works": "wet-cement"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
+      "id": "works-checkpoint",
+      "kind": "cheer",
+      "lines": [
+        {
+          "bcl": "Marhay na banggi tabi!",
+          "en": "Good evening to you!",
+          "fil": "Magandang gabi po!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Checkpoint sana tabi.",
+            "en": "It's just a checkpoint.",
+            "fil": "Checkpoint lang po."
+          },
+          {
+            "bcl": "Halat nguna tabi, checkpoint.",
+            "en": "One moment please, checkpoint.",
+            "fil": "Sandali lang po, checkpoint."
+          },
+          {
+            "bcl": "Salamat tabi. Ingat sa dalan!",
+            "en": "Thank you. Be careful on the road!",
+            "fil": "Salamat po. Ingat sa daan!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Gives Marhay na banggi for good evening. The other words are the catalog's own; checkpoint is said in English. Not a quotation of any officer; who says it, and when, is illustrative."
+        }
+      ],
+      "conditions": {
+        "works": "checkpoint"
+      },
+      "delivery": "utterance",
+      "speakers": [0]
+    },
+    {
       "id": "works-train-coming",
       "kind": "cheer",
       "lines": [

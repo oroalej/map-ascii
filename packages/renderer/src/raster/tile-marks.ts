@@ -43,6 +43,8 @@ export const TileMark = {
   /** Down the middle of a bridge, and of a drive. */
   bridge: 13,
   drive: 14,
+  /** Down the middle of a street of concrete. */
+  concrete: 15,
 } as const;
 /** The variants of furniture that have a drawing: benches, fountains, stops and shelters. */
 const DRAWN = new Set([1, 2, 4, 5, 6]);
@@ -84,7 +86,7 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
   }
   if (!roads) return out.length ? Float32Array.from(out) : undefined;
 
-  const { records, bridges, drives, unitMeters } = roads;
+  const { records, bridges, concrete, drives, unitMeters } = roads;
   for (const [kind, lines] of [
     [TileMark.bridge, bridges],
     [TileMark.drive, drives],
@@ -113,12 +115,12 @@ export function tileMarks({ roads, points, fills, walls }: Drawn): Float32Array 
       ((code >> ROAD_CODE.line) & 3) === RoadLine.dirt
     )
       out.push(TileMark.dirt, ax, ay, bx, by);
-    else if (
-      shape === RoadShape.carriageway &&
-      ((code >> ROAD_CODE.rank) & 3) !== RoadRank.service
-    )
+    else if (shape === RoadShape.carriageway) {
+      if (concrete?.[at / ROAD_STRIDE]) out.push(TileMark.concrete, ax, ay, bx, by);
+      if (((code >> ROAD_CODE.rank) & 3) === RoadRank.service) continue;
       for (const side of [1, -1])
         beside(TileMark.verge, [ax, ay, bx, by], side * (half + WALK / 2), side * (last + WALK / 2)); // prettier-ignore
+    }
   }
   // A wall has its building on the right.
   for (let at = 0; walls && at < walls.length; at += WALL_STRIDE) {

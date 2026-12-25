@@ -50,14 +50,14 @@ export const WORN = {
 export const TELLING = ~(WORN.candle - 1);
 
 /** What someone has in their hands, or has just set down before them: a vendor on foot, a lamp. */
-export const handOf = ({ holds, torch, peddler, bag }: VisibleAgent): Worn | undefined =>
+export const handOf = ({ holds, torch, wand, peddler, bag }: VisibleAgent): Worn | undefined =>
   peddler?.stand?.ready && peddler.prop === 'pole-buckets'
     ? 'buckets'
     : peddler?.lamp && !isPeddlerCart(peddler.prop)
       ? 'candle'
       : bag
         ? 'sack'
-        : (holds ?? (torch ? 'phone' : undefined));
+        : (holds ?? (torch && !wand ? 'phone' : undefined));
 
 /**
  * `drawing` with what is `worn` over it, and what they have that is their own, for one of the `SIZES`

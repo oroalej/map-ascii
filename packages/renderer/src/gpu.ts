@@ -506,6 +506,8 @@ export type RoadBuffer = {
   unitMeters: number;
   /** Which street each is of (`RoadMesh.keys`), and how worn it is on a day (roads.ts). */
   keys?: Uint32Array;
+  /** Which are of concrete. */
+  concrete?: Uint8Array;
   wear?: { buffer: WebGLBuffer | null; for?: unknown };
 };
 
@@ -529,7 +531,7 @@ export function roadRecords(gl: GL, first = 0): WebGLVertexArrayObject | null {
 
 function uploadRoads(
   gl: GL,
-  { records, rails, keys, bridges, drives, unitMeters }: RoadMesh,
+  { records, rails, keys, concrete, bridges, drives, unitMeters }: RoadMesh,
 ): RoadBuffer {
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -545,6 +547,7 @@ function uploadRoads(
     count,
     unitMeters,
     ...(keys && { keys }),
+    ...(concrete && { concrete }),
   };
 }
 

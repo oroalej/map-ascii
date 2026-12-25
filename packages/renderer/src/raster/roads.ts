@@ -50,6 +50,8 @@ export type RoadLineInput = RoadPath & {
   oneway: boolean;
   /** A dirt road: it has no paint. */
   dirt?: boolean;
+  /** One of concrete slabs. */
+  concrete?: boolean;
   /** The caller's own, handed back by `outlines`. */
   tag: number;
   /** Its feature's, which its asphalt's age is told from (pavement.ts); without one it is gray. */
@@ -144,11 +146,15 @@ export class RoadBuilder {
    */
   finish(unitMeters: number, extent: number, buildings: NearBuildings = () => []): RoadMesh {
     const out: number[] = [],
-      keys: number[] = [];
+      keys: number[] = [],
+      concrete: number[] = [];
     /** The records since the last ones are this street's. */
-    const own = ({ id, rank }: Pick<Street, 'id' | 'rank'>) => {
+    const own = ({ id, rank, concrete: slabs }: Pick<Street, 'id' | 'rank' | 'concrete'>) => {
       const key = id === undefined ? 0 : paveKey(id, rank >= RoadRank.mid);
-      while (keys.length < out.length / ROAD_STRIDE) keys.push(key);
+      while (keys.length < out.length / ROAD_STRIDE) {
+        keys.push(key);
+        concrete.push(slabs ? 1 : 0);
+      }
     };
     const streets = this.lines.map(street).filter((s) => s.points.length > 1);
     taper(nodes(streets), unitMeters);
@@ -176,6 +182,7 @@ export class RoadBuilder {
     return {
       ...{ records: Float32Array.from(out), rails, unitMeters },
       ...(keys.some((key) => key) && { keys: Uint32Array.from(keys) }),
+      ...(concrete.includes(1) && { concrete: Uint8Array.from(concrete) }),
     };
   }
 

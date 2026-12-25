@@ -37,6 +37,7 @@ export type FestiveTopic = z.infer<typeof FestiveTopic>;
 /** The moments of the street works that somebody says something at. `truck-here`: whoever hurries out
  * with a bag; `bag-taken`: the collector who takes one; `flag-stop` and `flag-go`: the flagger as the
  * sign turns; `nearly-done`: a road crew at its last work; `pouring`: whoever pours concrete;
+ * `wet-cement`: a crew while it is still wet; `checkpoint`: an officer who has a look at a driver;
  * `train-coming` and `train-passing`: the people who came out to wave at a train. Where two cars have
  * bumped (`life.accidents`), `bumped` and `sorry`: their drivers; `unhurt`: whoever of them tells the
  * police; `call-police` and `police-here`: those who look on; `queued` and `detour`: whoever waits in line behind
@@ -48,6 +49,8 @@ const WORKS = [
   'flag-go',
   'nearly-done',
   'pouring',
+  'wet-cement',
+  'checkpoint',
   'train-coming',
   'train-passing',
 ] as const;

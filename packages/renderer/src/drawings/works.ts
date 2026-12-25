@@ -7,6 +7,7 @@ import { sample } from '../life/exhaust';
 import type { StreetWork, Tool, WorksThing } from '../life/street-works';
 import { siteStamp } from './construction';
 import { potholeStamp } from './potholes';
+import { isSlab, slabStamp } from './slabs';
 import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
 import { leftStamp } from './wreck';
 
@@ -34,6 +35,15 @@ export const FIRE_CREW = {
 const SMALL: Partial<Record<WorksThing['kind'], readonly Art[]>> = {
   cone: [[['(o)', 'php']], [['o', 'p']], [['o', 'p']], [['*', 'p']]],
   sack: [[['(&)', 'php']], [['&', 'p']]],
+  floodlight: [
+    [
+      ['.-.', 'ppp'],
+      ['(#)', 'pap'],
+      ["'-'", 'ppp'],
+    ],
+    [['[#]', 'pap']],
+    [['#', 'a']],
+  ],
   mixer: [
     [
       ['.-.', 'ppp'],
@@ -44,9 +54,11 @@ const SMALL: Partial<Record<WorksThing['kind'], readonly Art[]>> = {
     [['@', 'p']],
   ],
 };
+/** A cone with its lamp lit. */
+const LIT_CONE: readonly Art[] = [[['(*)', 'pAp']], [['*', 'A']]];
 /** How tall each is, m, for its shadow, and those that grow when there is all of it. The rest is flat. */
 export const WORKS_TALL: Partial<Record<WorksThing['kind'], number>> = {
-  ...{ cone: 0.7, sack: 0.5, mixer: 1.4, hut: 2.5 },
+  ...{ cone: 0.7, sack: 0.5, mixer: 1.4, hut: 2.5, barrier: 0.9 },
   ...{ soil: 1, sand: 1.2, gravel: 1, blocks: 1.4, bars: 0.4 },
 };
 /** What stands about on a building site: what each is filled with. */
@@ -68,7 +80,8 @@ export function worksStamp(
   if (kind === 'lot' || kind === 'building') return siteStamp(thing, angle, [wide, tall]);
   if (kind === 'skid' || kind === 'shards') return leftStamp(thing, angle, [wide, tall]);
   if (kind === 'pothole') return potholeStamp(thing, angle, [wide, tall]);
-  const small = SMALL[kind];
+  if (isSlab(kind)) return slabStamp(thing, angle, [wide, tall]);
+  const small = kind === 'cone' && thing.lamp ? LIT_CONE : SMALL[kind];
   if (small) return artStamp(small[size] ?? small.at(-1)!);
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
   const [ax, ay] = [Math.abs(cos), Math.abs(sin)];
@@ -91,6 +104,8 @@ export function worksStamp(
     const deep = inside(col, row);
     if (deep < 0) return undefined;
     const dice = sample(col, row, 5);
+    // Stripes across, red and white.
+    if (kind === 'barrier') return [(row + col) & 1 ? Role.roof : Role.paint, '='];
     const stack = STACKS[kind];
     if (stack) return [(kind === 'bars' ? row + col : row) & 1 ? Role.roof : Role.lit, stack];
     if (heap) {

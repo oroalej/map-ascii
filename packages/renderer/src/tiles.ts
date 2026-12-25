@@ -32,7 +32,7 @@ export type WorkerRequest =
   /** The city's rivers fall and rise (raster/banks.ts), before any tile is asked for. */
   | { type: 'rivers' }
   /** Which of the city's roads are dirt (`runtimeUnpaved`), before any tile is asked for. */
-  | { type: 'unpaved'; ways: string }
+  | { type: 'surfaces'; unpaved?: string | undefined; concrete?: string | undefined }
   /** The share of its rivers' banks that has bamboo (raster/bank-trees.ts), before that as well. */
   | { type: 'bamboo'; share: number }
   /** Which of its trees are old giants (raster/old-trees.ts), before that as well. */
@@ -387,9 +387,9 @@ export class TileSource {
     this.post({ type: 'rivers' });
   }
 
-  /** Has the tiles from now on tell its dirt roads apart. */
-  setUnpaved(ways: string) {
-    this.post({ type: 'unpaved', ways });
+  /** Has the tiles from now on tell its dirt roads and its concrete streets apart. */
+  setSurfaces(unpaved: string | undefined, concrete: string | undefined) {
+    this.post({ type: 'surfaces', unpaved, concrete });
   }
 
   /** Has them let some of the city's trees have grown old. */

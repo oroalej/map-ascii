@@ -1,12 +1,14 @@
 /**
  * What the city itself does on its streets (SPEC.md §4 "Street works"): the garbage round, road
- * repairs, and new buildings beside them. Only where the city's pack has them, and only in today's
+ * repairs, new concrete, new buildings beside them, and the police's checkpoints at night. Only where the city's pack has them, and only in today's
  * city, the last stop of the timeline; without them nothing here runs, and nobody's day is any
  * different.
  */
 import type { RuntimeStreetWorks } from '@atlas/shared';
 import type { CrewAsphalt } from '../pavement';
 import type { LifeViewContext } from './births';
+import { Checkpoints } from './checkpoint';
+import { Concreting } from './concreting';
 import { Construction } from './construction';
 import { CrewStreets } from './crew-asphalt';
 import { GarbageRound } from './garbage-round';
@@ -14,7 +16,7 @@ import type { Point } from './occupancy';
 import type { LngLatBounds } from './procession';
 import { RoadRepair } from './road-repair';
 import { Potholes, type HoleHit } from './potholes';
-import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
+import type { LifeEnv, LifeWorld, Mover, TileLife, VisibleAgent } from './simulate';
 
 /**
  * What someone at work on the street is doing: `lift` and `load`, once, pick a bag up from the ground
@@ -52,7 +54,7 @@ export type Tool = Exclude<StreetWork, 'haul' | 'push' | 'halt' | 'beckon' | 'be
  * a pile.
  */
 export type WorksThing = {
-  kind: RepairThing | 'sack' | BuildingThing | CrashThing;
+  kind: RepairThing | SlabThing | 'sack' | CheckpointThing | BuildingThing | CrashThing;
   length: number;
   width: number;
   amount?: number;
@@ -62,6 +64,8 @@ export type WorksThing = {
   look?: number;
   /** Of a crane: how high up its hook is, m (`high`), and what hangs from it. */
   load?: BuildingThing;
+  /** Of a cone or a floodlight: it is lit at night. */
+  lamp?: true;
   /** Of what is fenced off: how far along the street from its middle its gate is, m. */
   gate?: number;
   /** Of a pothole, whose `amount` is how full of water it is: how deep, 0-1, and what a wheel just did. */
@@ -69,6 +73,14 @@ export type WorksThing = {
   hit?: HoleHit;
 };
 export type RepairThing = 'pit' | 'soil' | 'gravel' | 'cone' | 'pothole';
+/**
+ * Where a street of concrete is rebuilt (concreting.ts): its old slabs in pieces, the gravel under the
+ * new ones, their steel, and the concrete, whose `amount` is how dry it is. Of its `look`, 1 has its
+ * joints, and 2 the paw prints of a dog.
+ */
+export type SlabThing = 'rubble' | 'bed' | 'mesh' | 'slab';
+/** At a checkpoint (checkpoint.ts): a striped barrier, and the light on a stand. */
+export type CheckpointThing = 'barrier' | 'floodlight';
 /** After an accident: the black marks of tires that braked, and the bits that broke off. */
 export type CrashThing = 'skid' | 'shards';
 /** On a building site: all that is fenced off, the building, and what stands about. */
@@ -100,12 +112,22 @@ export class StreetWorks {
   private readonly streets?: CrewStreets | undefined;
   private readonly construction?: Construction | undefined;
   private readonly potholes?: Potholes | undefined;
+  private readonly concreting?: Concreting | undefined;
+  private readonly checkpoints?: Checkpoints | undefined;
+  /** What both kinds of crews have made of the streets, put together once for as long as neither changes. */
+  private laid?: {
+    asphalt: CrewAsphalt | undefined;
+    slabs: readonly number[];
+    all: CrewAsphalt | undefined;
+  };
   constructor(
     readonly config: RuntimeStreetWorks,
     world: LifeWorld,
   ) {
     this.round = config.collection && new GarbageRound(config.collection, world);
     this.repairs = config.repairs && new RoadRepair(config.repairs, world);
+    this.concreting = config.concreting && new Concreting(config.concreting, world);
+    this.checkpoints = config.checkpoints && new Checkpoints(config.checkpoints, world);
     this.construction = config.construction && new Construction(config.construction, world);
     const { repairs } = config;
     if (repairs && this.repairs) this.streets = new CrewStreets(repairs, world, this.repairs);
@@ -132,15 +154,30 @@ export class StreetWorks {
     this.repairs?.step(dt, shown, view);
     this.potholes?.step(dt, shown, view, this.leaps, zoom);
     this.streets?.step(shown);
+    this.concreting?.step(dt, shown, view);
+    // The night's, whatever month they show.
+    this.checkpoints?.step(dt, env);
     this.construction?.step(dt, shown, view);
   }
   /** Whether the days fly by right now, on the way to a month that was picked. */
   get flying(): boolean {
     return this.rested < LEAP.rests;
   }
-  /** The asphalt where the repair crews work, the same object while it is as it was. */
+  /** What a vehicle does for the officers at a checkpoint. */
+  dress(m: Mover, agent: VisibleAgent) {
+    this.checkpoints?.dress(m, agent);
+  }
+  /** The streets where the crews work, the same object while they are as they were. */
   get asphalt(): CrewAsphalt | undefined {
-    return this.streets?.asphalt;
+    const asphalt = this.streets?.asphalt,
+      slabs = this.concreting?.slabs ?? [];
+    if (!slabs.length) return asphalt;
+    if (this.laid?.asphalt !== asphalt || this.laid?.slabs !== slabs) {
+      const { streets = [], patches = [] } = asphalt ?? {};
+      const all = { streets, patches: Float64Array.from([...patches, ...slabs]) };
+      this.laid = { asphalt, slabs, all };
+    }
+    return this.laid!.all;
   }
   /** Whether a month was picked just now: whoever is in the way of a crew then is gone with it. */
   get leaps(): boolean {
@@ -163,11 +200,15 @@ export class StreetWorks {
     // They are under the crew and its heaps.
     this.potholes?.show(admitted, zoom, bounds);
     this.repairs?.show(admitted, zoom, bounds);
+    this.concreting?.show(admitted, zoom, bounds);
+    this.checkpoints?.show(admitted, zoom, bounds);
     this.construction?.show(admitted, zoom, bounds);
   }
   clear() {
     this.round?.clear();
     this.repairs?.clear();
+    this.concreting?.clear();
+    this.checkpoints?.clear();
     this.streets?.clear();
     this.potholes?.clear();
     this.construction?.clear();

@@ -116,6 +116,24 @@ it('turns the mixer batch by batch while they pour, and only with somebody there
   expect(mixer([...site('slab', 'rake'), agent('truck')])).toBeLessThan(alone);
 });
 
+it('turns the mixer where a street gets new concrete, while somebody works there', () => {
+  const meters = (east: number) => ({ lng: east / 111_200, lat: 0 });
+  const lane = (work: SoundingAgent['work'], east = 6): SoundingAgent[] => [
+    {
+      ...{ kind: 'person', prop: 'works', ...meters(0) },
+      works: { kind: 'mixer', length: 1.4, width: 1.2 },
+    },
+    { kind: 'person', people: [HAND], ...meters(east), ...(work && { work }) },
+  ];
+  const mixer = (agents: SoundingAgent[]) =>
+    loopLevels(scene({ agents }), {}, undefined, 0).get('mixer')?.gain ?? 0;
+  for (const work of ['dig', 'rake', 'lean'] as const) expect(mixer(lane(work))).toBeGreaterThan(0);
+  // The flaggers are no help, nor is a crew down the street.
+  expect(mixer(lane('stop'))).toBe(0);
+  expect(mixer(lane(undefined))).toBe(0);
+  expect(mixer(lane('dig', 60))).toBe(0);
+});
+
 it('hears the vehicle that passes, never a street full of engines', () => {
   const engines = ['tricycle', 'motorcycle', 'car', 'diesel', 'bus', 'truck'] as const;
   const together = (agents: SoundingAgent[]) =>
