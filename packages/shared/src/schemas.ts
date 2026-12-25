@@ -39,6 +39,7 @@ import {
   TREE_PLACES,
 } from './climate';
 import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
+import { MOST_BILLBOARDS } from './billboards';
 import { MOST_SCREENS } from './screens';
 import {
   DEFAULT_RHYTHM,
@@ -1564,6 +1565,18 @@ export const Screen = z.strictObject({
   source: z.string().min(1),
 });
 
+/** A big billboard beside a highway (billboards.ts). */
+export const Billboard = z.strictObject({
+  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a slug'),
+  /** The middle of its foot: off the street, and clear of the houses. */
+  at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+  facing: z.number().min(0).lt(360),
+  width: z.number().min(6).max(24).optional(),
+  single: z.boolean().optional(),
+  /** Who says that it stands there, or that nobody does: "Illustrative: …". */
+  source: z.string().min(1),
+});
+
 const treeYear = {
   flowers: z
     .strictObject({
@@ -2620,6 +2633,16 @@ const StreetWorks = z
         source: Sources,
       })
       .optional(),
+    concreting: z
+      .strictObject({ hours: WorkHours, share: z.number().gt(0).max(1), source: Sources })
+      .optional(),
+    checkpoints: z
+      .strictObject({
+        hours: z.strictObject({ from: z.number().min(12).lt(24), until: z.number().gt(0).max(12) }),
+        share: z.number().gt(0).max(1),
+        source: Sources,
+      })
+      .optional(),
     construction: z
       .strictObject({
         hours: WorkHours,
@@ -2629,7 +2652,11 @@ const StreetWorks = z
       })
       .optional(),
   })
-  .refine((works) => Object.values(works).some(Boolean), 'no work at all');
+  .refine((works) => Object.values(works).some(Boolean), 'no work at all')
+  .refine(
+    (works) => works.repairs || !works.checkpoints,
+    'checkpoints stand where a repair crew has room, so they need repairs',
+  );
 const PackId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'expected a kebab-case id');
 const TransitRoutes = z
   .strictObject({
@@ -2939,55 +2966,62 @@ export type Traffic = z.infer<typeof Traffic>;
  * pipeline. Coordinates are allowed for a region bbox without a usable OSM relation, and for
  * independently sourced life sites missing from OSM.
  */
-/** Optional city policy for derived street details; explicit policy is sourced. */
-export const CityStreets = z.strictObject({
-  utilities: z.strictObject({ derive: z.boolean(), source: z.string().trim().min(1) }).optional(),
-  /** Speed humps placed by rule, near schools and between homes, where hardly any are mapped. */
-  humps: z.strictObject({ derive: z.boolean(), source: z.string().trim().min(1) }).optional(),
-  /** Sourced display corrections, applied before roads generate traffic or utilities. */
-  exclusions: z
-    .array(
-      z.strictObject({
-        osm_id: z.string().regex(/^osm:way\/\d+$/, 'expected osm:way/<id>'),
-        source: z.string().trim().min(1),
-      }),
-    )
-    .refine(
-      (items) => new Set(items.map((item) => item.osm_id)).size === items.length,
-      'duplicate road exclusion target',
-    )
-    .optional(),
-  directions: z
-    .array(
-      z.strictObject({
-        osm_id: z.string().regex(/^osm:way\/\d+$/, 'expected osm:way/<id>'),
-        /** Relative to the original OSM coordinate order; zero explicitly restores two-way. */
-        oneway: z.union([z.literal(-1), z.literal(0), z.literal(1)]),
-        source: z.string().trim().min(1),
-      }),
-    )
-    .refine(
-      (items) => new Set(items.map((item) => item.osm_id)).size === items.length,
-      'duplicate road direction target',
-    )
-    .optional(),
-  sidewalks: z
-    .strictObject({
-      derive: z.boolean().default(true),
-      source: z.string().trim().min(1),
-    })
-    .optional(),
-  /** Roads and tracks whose surface is dirt, for how they look; any other is not known to be paved. */
-  unpaved: z
-    .strictObject({
-      ways: z
-        .array(z.string().regex(/^osm:way\/[1-9]\d*$/, 'expected osm:way/<id>'))
-        .min(1)
-        .refine((ways) => new Set(ways).size === ways.length, 'duplicate unpaved road'),
-      source: z.string().trim().min(1),
-    })
-    .optional(),
+/** The roads of one surface, as OpenStreetMap ways (surfaces.ts). */
+const SurfaceWays = z.strictObject({
+  ways: z
+    .array(z.string().regex(/^osm:way\/[1-9]\d*$/, 'expected osm:way/<id>'))
+    .min(1)
+    .refine((ways) => new Set(ways).size === ways.length, 'duplicate road of a surface'),
+  source: z.string().trim().min(1),
 });
+/** Optional city policy for derived street details; explicit policy is sourced. */
+export const CityStreets = z
+  .strictObject({
+    utilities: z.strictObject({ derive: z.boolean(), source: z.string().trim().min(1) }).optional(),
+    /** Speed humps placed by rule, near schools and between homes, where hardly any are mapped. */
+    humps: z.strictObject({ derive: z.boolean(), source: z.string().trim().min(1) }).optional(),
+    /** Sourced display corrections, applied before roads generate traffic or utilities. */
+    exclusions: z
+      .array(
+        z.strictObject({
+          osm_id: z.string().regex(/^osm:way\/\d+$/, 'expected osm:way/<id>'),
+          source: z.string().trim().min(1),
+        }),
+      )
+      .refine(
+        (items) => new Set(items.map((item) => item.osm_id)).size === items.length,
+        'duplicate road exclusion target',
+      )
+      .optional(),
+    directions: z
+      .array(
+        z.strictObject({
+          osm_id: z.string().regex(/^osm:way\/\d+$/, 'expected osm:way/<id>'),
+          /** Relative to the original OSM coordinate order; zero explicitly restores two-way. */
+          oneway: z.union([z.literal(-1), z.literal(0), z.literal(1)]),
+          source: z.string().trim().min(1),
+        }),
+      )
+      .refine(
+        (items) => new Set(items.map((item) => item.osm_id)).size === items.length,
+        'duplicate road direction target',
+      )
+      .optional(),
+    sidewalks: z
+      .strictObject({
+        derive: z.boolean().default(true),
+        source: z.string().trim().min(1),
+      })
+      .optional(),
+    /** Roads and tracks whose surface is dirt, for how they look; any other is not known to be paved. */
+    unpaved: SurfaceWays.optional(),
+    /** Streets of concrete slabs; any other that is paved is drawn as asphalt. */
+    concrete: SurfaceWays.optional(),
+  })
+  .refine(
+    ({ unpaved, concrete }) => !concrete?.ways.some((way) => unpaved?.ways.includes(way)),
+    'a road is either dirt or concrete',
+  );
 
 const ShiftM = z.number().min(-20).max(20);
 
@@ -3151,6 +3185,14 @@ export const City = z
     screens: z
       .array(Screen)
       .max(MOST_SCREENS)
+      .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, {
+        message: 'duplicate id',
+      })
+      .optional(),
+    /** The billboards along its highways, for the tilted map (billboards.ts). */
+    billboards: z
+      .array(Billboard)
+      .max(MOST_BILLBOARDS)
       .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, {
         message: 'duplicate id',
       })

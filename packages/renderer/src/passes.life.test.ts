@@ -1,16 +1,19 @@
 import type * as GpuModule from './gpu';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { loadLate } from './late-loader';
 import { lifePass, lifeRaster, placeGrid, type View } from './passes';
 import { packLife } from './life/draw';
 import { uploadLife, type CellTargets, type GL } from './gpu';
 import type { ThemeResources } from './gpu-context';
 import { themes } from './theme';
 
+beforeAll(loadLate);
+
 vi.mock('./gpu', async (load) => ({
   ...(await load<typeof GpuModule>()),
   uploadLife: vi.fn(),
 }));
-vi.mock('./life/draw', () => ({ packLife: vi.fn() }));
+vi.mock('./life/draw', () => ({ buildLifeGlyphs: vi.fn(), packLife: vi.fn() }));
 
 it('keeps the mask of a crowd over a held frame, and clears it where somebody else stands', () => {
   vi.clearAllMocks();

@@ -80,6 +80,7 @@ describe('sirens', () => {
     expect(from({ storms: true })).toEqual(new Set([5]));
     // One without its lamps on throws nothing, and a tow truck's amber ones are none of these.
     expect(lightsOf({ agents: [car({ vehicle: 'police' })] })).toEqual([]);
+    expect(lightsOf({ agents: [{ ...police(1), parked: true }] })).toEqual([]);
     const beacon = { half: 0, colors: [0, 0] } as const;
     expect(lightsOf({ agents: [car({ vehicle: 'towtruck', beacon })] })).toEqual([]);
   });

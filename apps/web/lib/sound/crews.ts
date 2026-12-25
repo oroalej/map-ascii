@@ -1,7 +1,7 @@
 import type { SoundingAgent, Surroundings } from '@atlas/renderer';
 import { carryOf } from './carry';
 import { SHOT_GAIN } from './mix';
-import { stageBy } from './sites';
+import { onSteel } from './sites';
 import type { ShotName } from './synth';
 import { closeness, fade, hearFrom, metersBetween, nearness } from './view';
 import { type Cry, within } from './wild';
@@ -108,7 +108,7 @@ export class Crews {
       if (agent.work === 'drill') goesOn(agent, id, 'jackhammer');
       if (agent.work === 'dig') goesOn(agent, id, 'shovel');
       if (agent.work === 'hammer')
-        goesOn(agent, id, stageBy(agent, s.agents) === 'steel' ? 'clank' : 'hammering');
+        goesOn(agent, id, onSteel(agent, s.agents) ? 'clank' : 'hammering');
       const falls = agent.work === 'load' ? LANDS : agent.work === 'bucket' ? SPLASHES : Infinity;
       if ((agent.worked ?? 0) >= falls) {
         threw.add(id);

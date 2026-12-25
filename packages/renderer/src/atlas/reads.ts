@@ -20,6 +20,7 @@ import { agentsShown } from './people';
 import { cellDev } from './picture';
 import { shadeHere } from './slopes';
 import { type AtlasState, lifeActive } from './state';
+import { billboardsSeen } from './billboards';
 import { screensSeen } from './screens';
 import { floodHere, waterInReach } from './storm';
 import { shownFixtures } from './street';
@@ -182,6 +183,7 @@ export const lookInView = (atlas: AtlasState, now: number) => {
       ...(wild.wildlife?.seen ?? []),
       ...(watered(atlas)?.seen(characterMeters(atlas.camera)) ?? []),
       ...(screensSeen(atlas) ? (['screens'] as const) : []),
+      ...(billboardsSeen(atlas) ? (['billboards'] as const) : []),
     ],
     festive: events.festive?.seen,
     crops: inPast(atlas) ? undefined : wild.fields?.crops(characterMeters(atlas.camera)),
