@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { LifeBuilder, LifeLine } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
 import { EXTENT, metersPerUnit, tileToLngLat } from '../raster/tile-space';
-import { CREEKS, Creeks, creeksOf } from './creeks';
+import { CREEKS, Creeks, creeksOf, type MudAt } from './creeks';
 
 const tile = { z: 16, x: 55188, y: 30275 };
 const unit = 1 / metersPerUnit(tile);
@@ -16,7 +16,7 @@ function withCreek(): LifeTile {
   b.creek([{ x: -300, y: EXTENT / 2 }, at(0, 0), { x: EXTENT + 300, y: EXTENT / 2 }]);
   return { key: 'creek', tile, life: b.finish() };
 }
-const run = (creeks: Creeks, from: number, seconds: number, swell: number, mud?: () => number) => {
+const run = (creeks: Creeks, from: number, seconds: number, swell: number, mud?: MudAt) => {
   for (let t = 0; t <= seconds; t += 0.25) creeks.step(from + t, 0.25, swell, mud);
 };
 
@@ -62,7 +62,12 @@ it('is only a line until it pours, rises within seconds, and drops again more sl
 it('stands as high as it should where the map is opened, and also with the mud from the mountain', () => {
   const creeks = new Creeks();
   creeks.update([withCreek()]);
-  creeks.step(0, 0.1, 0, () => CREEKS.mud[1]);
+  let looked = 0;
+  const mud = () => (looked++, () => CREEKS.mud[1]);
+  creeks.step(0, 0.1, 0, mud);
+  creeks.step(1, 0.1, 0, mud);
+  // Where a creek is on the way of the mud never changes.
+  expect(looked).toBe(1);
   expect(creeks.places([-180, -90, 180, 90])[0]!.risen).toBe(1);
   creeks.clear();
   expect(creeks.high).toBe(false);
@@ -77,4 +82,14 @@ it('knows who is close to its water, and that the others are not', () => {
   expect(near.away).toBeGreaterThan(1);
   expect(near.away).toBeLessThan(CREEKS.near);
   expect(creeks.beside(place(10, 30))).toBeUndefined();
+});
+
+it('keeps its height when more tiles come', () => {
+  const creeks = new Creeks();
+  const life = withCreek();
+  creeks.update([life]);
+  creeks.step(0, 0.1, 0.4);
+  creeks.update([life]);
+  creeks.step(0.1, 0.1, 1);
+  expect(creeks.places([-180, -90, 180, 90])[0]!.risen).toBeLessThan(0.45);
 });

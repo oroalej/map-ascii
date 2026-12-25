@@ -65,10 +65,11 @@ it('rushes to be heard, louder the faster it runs', () => {
   const force = (pace: number) => {
     const swirls = new Swirls();
     swirls.step(scene({ flow: () => ({ way: [1, 0], pace, aside: 0 }) }));
-    return swirls.places[0]!.force!;
+    return swirls.places[0]?.force;
   };
-  expect(force(0.6)).toBe(0);
-  expect(force(2)).toBeGreaterThan(force(1.2));
+  // One that makes no sound would only be in the way of those that do.
+  expect(force(0.6)).toBeUndefined();
+  expect(force(2)).toBeGreaterThan(force(1.2)!);
   const swirls = new Swirls();
   swirls.step(scene());
   swirls.clear();

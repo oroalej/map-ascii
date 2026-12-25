@@ -8,14 +8,15 @@
 import { areasOf } from '../life/areas';
 import { FOAM } from '../life/flood';
 import { hashString, sample } from '../life/random';
-import type { LngLatBounds } from '../life/procession';
+import { ramp } from '../life/sky';
 import { VEHICLES } from '../life/vehicles';
 import { ROAD_TREE_STRIDE } from '../raster/road-trees';
 import { insidePolygon, metersPerUnit } from '../raster/tile-space';
 import type { SoundingPlace } from '../surroundings';
 import { between, characterMeters } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
-import { inView, lngLatOf, nearTo, onTile, streetsOf } from './kerbs';
+import { inside } from '../wildlife/plane';
+import { inView, lngLatOf, metersApart, nearTo, onTile, streetsOf } from './kerbs';
 import type { Flowing, Sight, SightScene, WideStreets } from './sights';
 import { whirlArt } from './whirls';
 
@@ -60,10 +61,12 @@ export function standingIn(wide: WideStreets): readonly Obstacle[] {
   const streets = streetsOf(wide);
   const unit = metersPerUnit(tile);
   const out: Obstacle[] = [];
+  const byStreet = (x: number, y: number) => {
+    const place = { x: x * unit, y: y * unit };
+    return onTile(tile, place, 0) && streets.some((street) => nearTo(street, place, SWIRLS.beside));
+  };
   const add = (x: number, y: number, half: number) => {
     const place = { x: x * unit, y: y * unit };
-    if (!onTile(tile, place, 0) || !streets.some((street) => nearTo(street, place, SWIRLS.beside)))
-      return;
     const at = lngLatOf(tile, place);
     out.push({ at, half, seed: hashString(`swirl:${at[0].toFixed(5)},${at[1].toFixed(5)}`) });
   };
@@ -76,6 +79,7 @@ export function standingIn(wide: WideStreets): readonly Obstacle[] {
     });
     if (ring.length < 3) continue;
     ring.forEach(({ x, y }, i) => {
+      if (!byStreet(x, y)) return;
       const [a, b] = [ring.at(i - 1)!, ring[(i + 1) % ring.length]!];
       const [ax, ay, bx, by] = [x - a.x, y - a.y, b.x - x, b.y - y];
       // A real corner that juts out, and no bend of a wall.
@@ -86,7 +90,7 @@ export function standingIn(wide: WideStreets): readonly Obstacle[] {
   }
   const { roadTrees = [] } = life;
   for (let i = 0; i < roadTrees.length; i += ROAD_TREE_STRIDE)
-    add(roadTrees[i]!, roadTrees[i + 1]!, 0.35);
+    if (byStreet(roadTrees[i]!, roadTrees[i + 1]!)) add(roadTrees[i]!, roadTrees[i + 1]!, 0.35);
   corners.set(life, out);
   return out;
 }
@@ -215,19 +219,22 @@ export class Swirls implements Sight {
       all.push({ ...one, flow: goes, went });
     }
     this.all = all;
-    this.places = all.map(({ at: [lng, lat], flow: { pace } }) => {
-      const [from, full] = SWIRLS.rushes;
-      const force = Math.min(1, Math.max(0, (pace - from) / (full - from)));
-      return { kind: 'torrent', lng, lat, force };
+    this.places = all.flatMap(({ at: [lng, lat], flow: { pace } }) => {
+      const force = ramp(pace, ...SWIRLS.rushes);
+      return force ? [{ kind: 'torrent', lng, lat, force }] : [];
     });
   }
 }
 
 /** Everything in view that the water may have to go round. */
 function* obstaclesIn({ bounds, streets, fixtures, agents }: SightScene): Iterable<Obstacle> {
-  const seen = (at: LngLat) => within(bounds, at);
-  for (const wide of streets())
-    if (inView(wide.tile, bounds)) for (const one of standingIn(wide)) if (seen(one.at)) yield one;
+  const seen = (at: LngLat) => inside(bounds, at);
+  // One more tile with each look: it takes a moment.
+  let fresh = 0;
+  for (const wide of streets()) {
+    if (!inView(wide.tile, bounds) || (!corners.has(wide.life) && fresh++)) continue;
+    for (const one of standingIn(wide)) if (seen(one.at)) yield one;
+  }
   for (const fixture of fixtures()) {
     const at =
       fixture.kind === 'utility-pole' ? fixture.pole.at : 'base' in fixture ? fixture.base : undefined; // prettier-ignore
@@ -238,7 +245,3 @@ function* obstaclesIn({ bounds, streets, fixtures, agents }: SightScene): Iterab
       yield { at: [lng, lat], half: 1, seed: seedOf([lng, lat]) };
 }
 const seedOf = ([lng, lat]: LngLat) => hashString(`swirl:${lng.toFixed(6)},${lat.toFixed(6)}`);
-const within = ([west, south, east, north]: LngLatBounds, [lng, lat]: LngLat) =>
-  lng > west && lng < east && lat > south && lat < north;
-const metersApart = (a: LngLat, b: LngLat) =>
-  Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]) * 111_320;

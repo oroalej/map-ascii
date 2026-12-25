@@ -73,8 +73,8 @@ export const WHIRLPOOLS = {
   turns: 0.13,
   /** How much of it is the hole in its middle. */
   hole: 0.2,
-  /** How far from the post its water is as it grows, of all its size. */
-  opens: 0.35,
+  /** How wild the river is as one opens, and as it has all its size, 0-1. */
+  opens: [0.05, 0.7],
   /** From how much ground to a character, m, they fade to none. */
   far: [1.7, 2.5],
 } as const;
@@ -232,13 +232,14 @@ void main() {
     if (abs(y) > 0.9 + 0.5 * min(fast, 1.5) || texelFetch(u_banks, here + ivec2(round(next)), 0).a > 0.6) discard;
     uint dice = cellHash(site() + int(floor(u_clock * 5.0)) * ivec2(919, 2729) & 4095);
     look(middle());
-    put((dice & 3u) == 0u ? '*' : (dice & 3u) == 1u ? '"' : (dice & 3u) == 2u ? 'o' : ':', ink(0.8 + 0.4 * strong, 1.0) * (0.4 + 0.6 * strong), seen);
+    put((dice & 3u) == 0u ? '*' : (dice & 3u) == 1u ? '"' : (dice & 3u) == 2u ? 'o' : ':', ink(0.8 + 0.4 * strong, 1.0) * (0.4 + 0.6 * strong) * max(u_near, u_wild), seen);
     return;
   }
   float went = v_way.z;
-  if (u_wild > 0.05) {
+  float grown = clamp((u_wild - ${float(WHIRLPOOLS.opens[0])}) / ${float(WHIRLPOOLS.opens[1] - WHIRLPOOLS.opens[0])}, 0.0, 1.0);
+  if (grown > 0.0) {
     // The whirlpool: arms of foam that wind down into a hole, by its own hand.
-    float hand = mod(v_way.w, 2.0) < 0.5 ? 1.0 : -1.0, grown = mix(${float(WHIRLPOOLS.opens)}, 1.0, u_wild);
+    float hand = (int(v_way.w + 0.5) & 1) == 0 ? 1.0 : -1.0;
     vec2 to = vec2(x - v_flow.w - ${float(WHIRLPOOLS.behind)} - (hand < 0.0 ? ${float(WHIRLPOOLS.next)} : 0.0), y);
     float squeeze = ${float(WHIRLPOOLS.wide / WHIRLPOOLS.long)};
     to.x *= squeeze;
@@ -258,7 +259,7 @@ void main() {
       else if (far < ${float(WHIRLPOOLS.hole)} * size) drawn = ' ';
       else if (drawn == '-') drawn = far < 0.55 * size ? '=' : '~';
       else if (drawn == '"') drawn = ''';
-      put(overRain(drawn < 0 ? ' ' : drawn), ink((0.75 + 0.75 * rim) * u_wild, 0.45 + 0.5 * rim), seen);
+      put(overRain(drawn < 0 ? ' ' : drawn), ink((0.75 + 0.75 * rim) * mix(0.5, 1.0, grown), 0.45 + 0.5 * rim), seen);
       return;
     }
   }

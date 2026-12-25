@@ -9,6 +9,9 @@ import type { TileId } from '../tiles';
 import type { WideStreets } from './sights';
 
 type LngLat = readonly [number, number];
+/** How far it is from one place to another, m. */
+export const metersApart = (a: LngLat, b: LngLat) =>
+  Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]) * 111_320;
 export type Point = { x: number; y: number };
 /** A street without its corners: its vertices, how far along it each is, half its width, m, and what it spans. */
 export type Street = {

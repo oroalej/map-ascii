@@ -682,10 +682,10 @@ const LAMPS_FROM = [16.8, 18.5] as const;
 const ROOMS_FROM = [18.3, 19.2] as const;
 /** The talk behind the walls makes room for a television right here by this much. */
 const TALK_YIELDS = 0.4;
-/** So many of the lamps with wings around them, or of the televisions, are heard at once: the nearest. */
+/** So many of the lamps with wings around them, or of the televisions, are heard at once: the loudest. */
 const AT_ONCE = 2;
 
-/** Places that sound alike, each as `loud` as that of its own, 0-1, as one: the nearest of them add up. */
+/** Places that sound alike, each as `loud` as that of its own, 0-1, as one: the loudest of them add up. */
 function together(
   s: Surroundings,
   name: LoopName,
@@ -697,7 +697,7 @@ function together(
       const near = closeness(from, carryOf(name));
       return { near, pan: from.pan, power: (loud * fade(near)) ** 2 };
     })
-    .sort((a, b) => b.near - a.near)
+    .sort((a, b) => b.power - a.power || b.near - a.near)
     .slice(0, AT_ONCE);
   const power = heard.reduce((sum, site) => sum + site.power, 0);
   const pan = power && heard.reduce((sum, site) => sum + site.pan * site.power, 0) / power;

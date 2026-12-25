@@ -89,13 +89,14 @@ export function driftwood({ ways, posts, wild }: Wild, went: number, seen: Seen)
         });
       }
     }
-  for (const post of posts) {
+  const grown = ramp(wild, ...WHIRLPOOLS.opens);
+  for (const post of grown ? posts : []) {
     if (!inside(bounds, post.at, 30)) continue;
     const at = poolOf(post);
     for (let i = 0; i < DRIFT.round; i++)
       touches.push({
         ...{ ...one, id: 0x6f00_0000 + ((post.seed * 64 + i) & 0xffffff), at },
-        draw: (pen) => drawRound(pen, post, i, wild),
+        draw: (pen) => drawRound(pen, post, i, grown),
       });
   }
   return touches;
@@ -134,12 +135,18 @@ function drawDrift({ wide, tall, art }: Pen, shape: number, size: number, way: n
 }
 
 /** Number `i` of what goes round in a whirlpool: in from its rim, and the faster the nearer to its hole. */
-function drawRound({ wide, tall, mark }: Pen, { east, south, seed, went }: Post, i: number, wild: number) { // prettier-ignore
+function drawRound(
+  { wide, tall, mark }: Pen,
+  { east, south, seed, went }: Post,
+  i: number,
+  grown: number,
+) {
+  // prettier-ignore
   const { round, sinks } = DRIFT;
-  const { long, wide: broad, turns, opens, hole } = WHIRLPOOLS;
+  const { long, wide: broad, turns, hole } = WHIRLPOOLS;
   const at = went / sinks + (i + sample(seed, i, 591)) / round;
   const [one, gone] = [Math.floor(at) * round + i, at % 1];
-  const far = (0.92 * (1 - gone) + hole * gone) * (opens + (1 - opens) * wild);
+  const far = (0.92 * (1 - gone) + hole * gone) * grown;
   const [glyph, color] = WHIRL_LEAVES[Math.floor(sample(seed, one, 592) * WHIRL_LEAVES.length)]!;
   const hand = seed % 2 ? 1 : -1;
   const turn = 2 * Math.PI * (sample(seed, one, 593) + hand * (turns * went + 1.6 * gone ** 3));

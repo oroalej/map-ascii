@@ -55,6 +55,13 @@ export class MuddyWater {
     return near && mudIn(near.reach, near.along, this.way, this.falls, seconds);
   }
 
+  /** The same for a place that is asked about again and again: where it is on the river is looked up once. */
+  gauge(place: LngLat, beside: number): (seconds: number) => number {
+    const near = this.nearest(place, beside);
+    return (seconds) =>
+      near && this.falls.length ? mudIn(near.reach, near.along, this.way, this.falls, seconds) : 0;
+  }
+
   /** Before the map is drawn: how muddy each character of a river is, if any is. */
   draw(gl: GL, programs: Programs, frame: DrawingFrame, seconds: number): WebGLTexture | undefined {
     const { records, falls, way } = this;

@@ -9,7 +9,7 @@ import { ringGlsl } from '../life/rings';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { Ground, placeGlsl, wetGlsl } from '../shaders/drawings/streets';
 import { float } from '../shaders/float';
-import { floodFlowGlsl, FLOWS } from './flood-flow';
+import { floodFlowGlsl, FLOWS, vec3 } from './flood-flow';
 import { Part } from './records';
 
 /** How far from a stretch's middle anything of it is drawn, m past the street's half width. */
@@ -32,8 +32,6 @@ export const LOOK = {
   sky: [0.8, 0.86, 0.92],
   foam: [0.96, 0.94, 0.87],
 } as const;
-
-const vec3 = (color: readonly number[]) => `vec3(${color.map(float).join(', ')})`;
 
 export const runoffVertex = /* glsl */ `#version 300 es
 precision highp float;

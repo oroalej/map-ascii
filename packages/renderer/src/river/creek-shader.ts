@@ -63,7 +63,7 @@ void main() {
   float bright = 0.0, foam = 0.0;
   for (int set_ = 0; set_ < 2; set_++) {
     float shift = 0.5 * float(set_), lane = floor(off / u_lane + shift);
-    uint own = cellHash(ivec2(int(lane) * 2 + set_ + 512, int(v_flow.w)));
+    uint own = cellHash(ivec2(int(lane) * 2 + set_ + 512, int(v_flow.w + 0.5)));
     float x = s - u_went * mix(${TORRENT.paces.map(float).join(', ')}, float(own & 255u) / 255.0), apart = ${float(TORRENT.apart)} * u_unit;
     float line = (lane + 0.5 - shift + 0.3 * (float((own >> 8) & 255u) / 255.0 - 0.5)) * u_lane;
     int place = int(floor(x / apart));

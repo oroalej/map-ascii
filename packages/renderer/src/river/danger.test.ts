@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { Bystanders } from '../life/bystander';
 import type { VisibleAgent } from '../life/simulate';
 import type { LngLat } from '../wildlife/scene';
 import { dangerAt } from './danger';
@@ -32,9 +33,19 @@ it('finds whoever is on the bank of a wild river, on either side of it', () => {
   expect(by([person(-300, -14)])).toBeUndefined();
 });
 
+it('has the one on the bank notice it, not whoever stands on the bridge', () => {
+  const [bridge, bank] = [person(54, 2), person(50, 26)];
+  const [lng, lat] = by([bridge, bank])!;
+  const people = [bridge, bank].map((agent) => ({ owner: agent, agent }));
+  const found = new Bystanders().near({ kind: 'torrent', lng, lat }, people, 100);
+  expect(found[0]!.agent).toBe(bank);
+  // And the water is on the side of the river.
+  expect(lat).toBeGreaterThan(bank.lat);
+});
 it('minds no river that is not wild, but any creek in flood', () => {
   expect(by([person(50, -14)], 0.1)).toBeUndefined();
   const at = place(50, 30);
-  expect(by([person(50, 34)], 0, { beside: () => ({ at, away: 2 }) })).toEqual(at);
+  const [lng, lat] = by([person(50, 34)], 0, { beside: () => ({ at, away: 2 }) })!;
+  expect([lng, lat]).toEqual([expect.closeTo(at[0], 6), expect.closeTo(place(50, 33)[1], 6)]);
   expect(by([], 1)).toBeUndefined();
 });

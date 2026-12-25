@@ -15,6 +15,7 @@ import {
   crossed,
   inView,
   lngLatOf,
+  metersApart,
   nearTo,
   onTile,
   placeBy,
@@ -23,7 +24,7 @@ import {
   streetsOf,
   type Street,
 } from './kerbs';
-import type { Sight, SightScene, WideStreets } from './sights';
+import type { Flowing, Sight, SightScene, WideStreets } from './sights';
 import { drainsOf, WHIRLS } from './whirls';
 
 export const RAFTS = {
@@ -42,6 +43,8 @@ export const RAFTS = {
   pace: [0.1, 0.3],
   /** And in water that runs down the street, of its own speed. */
   carried: 0.5,
+  /** That is looked up only so often, s: it is searched for among all of the city's streets. */
+  asks: 0.5,
   aside: 0.35,
   /** How long it takes them to be on their way, s: they are heavy with water. */
   eases: 1.4,
@@ -139,6 +142,9 @@ type Raft = {
   /** Which way along the street the wind takes it, and how fast it goes, m/s along it and to its right. */
   ahead: number;
   going: [along: number, right: number];
+  /** How the water there runs down the street, and when that was looked up. */
+  runs?: Flowing | undefined;
+  asked?: number;
   way: number;
   /** Until when it lies at the kerb, or keeps clear of it, by Life's clock, s. */
   lies: number;
@@ -203,7 +209,11 @@ export class Rafts implements Sight {
     // The wind has to be clearly the other way before one that goes with it turns back.
     if (Math.abs(along) > 0.35) raft.ahead = Math.sign(along);
     // Where the water runs down the street, that takes it along, whatever the wind does.
-    const runs = flow?.(...before, 0);
+    if (flow && Math.abs(time - (raft.asked ?? -Infinity)) > RAFTS.asks) {
+      raft.asked = time;
+      raft.runs = flow(...before, 0);
+    }
+    const { runs } = raft;
     if (runs) raft.ahead = Math.sign(runs.way[0] * way.x + runs.way[1] * way.y) || 1;
     const blown = between(pace, strength * (0.4 + 0.6 * Math.abs(along)));
     const speed = runs ? Math.max(blown, RAFTS.carried * runs.pace) : blown;
@@ -295,8 +305,6 @@ export class Rafts implements Sight {
 }
 type LngLat = readonly [number, number];
 type Two = [number, number];
-const metersApart = (a: LngLat, b: LngLat) =>
-  Math.hypot((a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180), a[1] - b[1]) * 111_320;
 const nearDrain = (
   tile: WideStreets,
   at: LngLat,

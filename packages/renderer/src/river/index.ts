@@ -16,7 +16,7 @@ import type { TideConfig, TideNow } from '@atlas/shared';
 import { crestsApart, drawRiver, RIVER, waterLit } from './draw';
 import { Glints } from './glints';
 import { WAKES } from './current';
-import { Creeks } from './creeks';
+import { Creeks, type MudAt } from './creeks';
 import { DANGER, dangerAt } from './danger';
 import { driftwood } from './driftwood';
 import { Currents } from './tide';
@@ -79,7 +79,7 @@ export class River {
     scene: Pick<WildScene, 'clock' | 'moment' | 'rush' | 'swell' | 'year'> & {
       wide?: number;
       /** How much mud from the mountain is at a place, 0-1, while any is about. */
-      mud?: ((at: LngLat) => number) | undefined;
+      mud?: MudAt | undefined;
     },
     still = false,
   ) {
@@ -116,7 +116,11 @@ export class River {
     }
     if (this.heard.size > 256) this.heard.clear();
     const { wild } = this.currents;
-    if ((wild || this.creeks.high) && Math.abs(clock - this.looked) >= DANGER.every) {
+    if (
+      tall < DANGER.far &&
+      (wild || this.creeks.high) &&
+      Math.abs(clock - this.looked) >= DANGER.every
+    ) {
       this.looked = clock;
       const { creeks } = this;
       const { agents } = scene;

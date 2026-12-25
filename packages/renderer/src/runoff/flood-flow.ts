@@ -17,7 +17,10 @@ export const FLOWS = {
   /** A slope of so much, per mille, takes it along like that; a level street and a steep one so much less and more. */
   slope: 5,
   slopes: [0.7, 1.7],
-  /** How long a streak lives, s, how far it is to the next one, and half its length, in steps (`u_unit`). */
+  /**
+   * How long a streak lives, s, how far it is to the next one, and half its length, all in steps
+   * (`u_unit`): so it never gets farther than the shader looks for it.
+   */
   lasts: 4,
   apart: 13,
   long: [2.8, 5.8],
@@ -36,7 +39,7 @@ export const flowsAt = (deep: number, slope: number) => {
   return deep <= 0 ? 0 : Math.min(FLOWS.most, (FLOWS.slow + FLOWS.deep * deep) * falls);
 };
 
-const vec3 = (color: readonly number[]) => `vec3(${color.map(float).join(', ')})`;
+export const vec3 = (color: readonly number[]) => `vec3(${color.map(float).join(', ')})`;
 /** Goes over `placeGlsl` and the threads of the streams (shader.ts). */
 export const floodFlowGlsl = /* glsl */ `${overRainGlsl}
 // How deep the water is hereabouts, m, without the little hollows, or a streak would be torn between them.
@@ -47,7 +50,7 @@ float aboutAt(vec2 meters) {
 // s and y: how far down the street this is, and to the right of its middle, m. deep: the water here, m.
 void flow(vec2 mid, vec2 dir, vec2 n, float s, float y, float slope, float deep, int own, float px) {
   float speed = min(${float(FLOWS.most)}, (${float(FLOWS.slow)} + ${float(FLOWS.deep)} * aboutAt(metersAt(mid))) * clamp(sqrt(slope / ${float(FLOWS.slope)}), ${FLOWS.slopes.map(float).join(', ')}));
-  float lane_ = exp2(ceil(log2(1.3 * u_box.y * px))), apart = ${float(FLOWS.apart)} * u_unit, lasts = ${float(FLOWS.lasts)} * max(1.0, u_unit);
+  float lane_ = exp2(ceil(log2(1.3 * u_box.y * px))), apart = ${float(FLOWS.apart)} * u_unit, lasts = ${float(FLOWS.lasts)} * u_unit;
   int glyph = -1;
   float bright = 0.0, foam = 0.0, rush = min(1.0, speed / 1.6);
   for (int set_ = 0; set_ < 2; set_++) {

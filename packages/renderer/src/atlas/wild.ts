@@ -161,7 +161,10 @@ export const flowWater = (atlas: AtlasState) => {
       ...{ clock, moment: day.moment, rush, swell: swollen(atlas), year: year.nature },
       wide: characterMeters(atlas.camera),
       mud: atlas.slopes.mud?.runs
-        ? (at) => atlas.slopes.mud!.at([...at], sharedTime(atlas), 12) ?? 0
+        ? (at) => {
+            const mud = atlas.slopes.mud!.gauge([...at], 12);
+            return () => mud(sharedTime(atlas));
+          }
         : undefined,
     },
     !lifeActive(atlas),
