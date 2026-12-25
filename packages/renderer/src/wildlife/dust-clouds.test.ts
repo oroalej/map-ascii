@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { VehicleType } from '@atlas/shared';
 import { LifeLine } from '../life/geometry';
 import type { VisibleAgent } from '../life/simulate';
+import { Together } from '../rise/calm';
 import { drawnBy, Flashes } from '../rise/testing';
 import { CLOUDS } from './dust-clouds';
 import { DustTrails } from './dust-trails';
@@ -39,7 +40,7 @@ function drive({
   over = {},
   each,
 }: Drive = {}) {
-  const trails = new DustTrails();
+  const [trails, together] = [new DustTrails(), new Together()];
   let cloud: ReturnType<typeof drawnBy> = [],
     anchor: readonly [number, number] = [0, 0],
     moods = 0;
@@ -54,7 +55,7 @@ function drive({
     const over_ = (wild.touches ?? []).filter(({ layer }) => layer === 'over');
     expect(over_.length).toBeLessThanOrEqual(1);
     if (over_[0]) anchor = over_[0].at;
-    cloud = drawnBy(over_, { wide: WIDE, tall: TALL });
+    cloud = drawnBy(over_, { wide: WIDE, tall: TALL, time: clock }, { together });
     moods += wild.changed?.size ?? 0;
     each?.(cloud, clock);
   }
@@ -100,12 +101,17 @@ describe('the cloud behind a vehicle on a dirt road', () => {
     expect(red(3)).toBeGreaterThan(1.3 * red(50));
   });
 
-  it('has somebody it drifts over say so', () => {
-    const [lng, lat] = placeAt(-20, 6);
-    const agents: VisibleAgent[] = [{ kind: 'person', lng, lat, flap: 0, inspectionId: 90, ahead: placeAt(-19, 6) }]; // prettier-ignore
+  it('has somebody it drifts over say so, too far from the road for the wheels to do that', () => {
+    const crowd = (first: number) =>
+      [-30, -20, -10, 0, 10].map((x, k): VisibleAgent => {
+        const [[lng, lat], ahead] = [placeAt(x, 9.5), placeAt(x + 1, 9.5)];
+        return { kind: 'person', lng, lat, flap: 0, inspectionId: first + k, ahead };
+      });
     const wind = { from: 0, dir: [0, 1] as [number, number], strength: 1 };
-    const shown = [0, 1, 2, 3].map((k) => drive({ seconds: 12, over: { agents: agents.map((one) => ({ ...one, inspectionId: 90 + k })), wind } }).moods); // prettier-ignore
-    expect(Math.max(...shown)).toBeGreaterThan(0);
+    const said = (more: Partial<WildScene> = {}) =>
+      [90, 190, 290].reduce((sum, first) => sum + drive({ seconds: 12, over: { agents: crowd(first), wind, ...more } }).moods, 0); // prettier-ignore
+    expect(said()).toBeGreaterThan(0);
+    expect(said({ tilt: undefined })).toBe(0);
   });
 
   it.each([0.4, 1])(

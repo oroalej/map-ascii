@@ -45,7 +45,7 @@ export const CLOUDS = {
   steps: 12,
   gap: 1,
   /** Whoever it drifts over shows it: it is this old by then, s, and so near, m; and looked at so often, s. */
-  coughs: { from: 1.5, to: 7, reach: 4, chance: 0.5, again: 1 },
+  coughs: { from: 1.5, to: 7, reach: 5, chance: 0.5, again: 1 },
   /** So far out of the view it is forgotten, m; and what hangs here starts anew so far from where it began. */
   beyond: 30,
   strays: 3000,
@@ -133,12 +133,13 @@ export class DustClouds {
   }
 
   /** What hangs there now, as a touch of the frame; `over` is told a place it drifts across, now and then. */
-  update(scene: WildScene, over: (at: LngLat) => void): LiveTouch | undefined {
+  update(scene: WildScene, over: (at: LngLat, scene: WildScene) => void): LiveTouch | undefined {
     const { clock, tilt, bounds } = scene;
-    if (!tilt || !this.puffs.length) {
-      this.clear();
+    if (!tilt) {
+      if (this.tracks.size) this.clear();
       return undefined;
     }
+    if (!this.puffs.length) return undefined;
     const middle: LngLat = [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2];
     const from = this.metric.to(middle);
     if (Math.hypot(...from) > CLOUDS.strays) {
@@ -157,7 +158,7 @@ export class DustClouds {
       this.looked = clock;
       const old = this.puffs.filter(({ born }) => clock - born > coughs.from && clock - born < coughs.to); // prettier-ignore
       const one = old[Math.floor(sample(this.serial, Math.floor(clock), TAGS.pick) * old.length)];
-      if (one) over(this.metric.from([one.x, one.y]));
+      if (one) over(this.metric.from([one.x, one.y]), scene);
     }
     const air = {
       ...{ clock, sun: scene.sunAltitude, minutes: scene.minutes, view },
@@ -166,7 +167,7 @@ export class DustClouds {
     const { puffs, plume } = this;
     const heads = () => puffs.map((puff) => headOf(puff, clock));
     return {
-      ...{ id: 4095, at: this.anchor, age: 0, seconds: Infinity, layer: 'over' },
+      ...{ id: 4095, at: this.anchor, age: 0, seconds: Infinity, layer: 'over', calm: true },
       draw: (pen) => plume.draw(pen, heads, air),
     };
   }

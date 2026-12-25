@@ -38,6 +38,13 @@ export const raisedOf = (height: number) => aloftOf(Math.min(height, TILT.talles
 export const aloftOf = (height: number) =>
   height * (TILT.relief + TILT.walls[0] / (height + TILT.walls[1]));
 
+/** How high up a wall counts as so high (`raisedOf` turned round), m. */
+export function heightOf(raised: number): number {
+  const [more, soon] = TILT.walls;
+  const by = TILT.relief * soon + more - raised;
+  return (Math.sqrt(by * by + 4 * TILT.relief * soon * raised) - by) / (2 * TILT.relief);
+}
+
 /** The tilt of a view, or none where it would move nothing. */
 export function tiltOf(
   choice: number,

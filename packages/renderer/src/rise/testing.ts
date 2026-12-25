@@ -1,23 +1,31 @@
 /** How often places get brighter, for tests: none may do so more than twice in a second (WCAG 2.3.1). */
+import { localMetricProjection } from '@atlas/shared';
+import { luminance } from '../fire/testing';
 import type { LiveTouch, Pen } from '../touch/touches';
-
-/** How bright a color is to the eye, 0-1. */
-const luminance = (color: number) =>
-  [0.2126, 0.7152, 0.0722].reduce((sum, share, i) => {
-    const part = ((color >> (16 - 8 * i)) & 255) / 255;
-    return sum + share * (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4);
-  }, 0);
+import { Together } from './calm';
 
 export type Seen = { glyph: string; col: number; row: number; color: number; glows: boolean };
-/** What touches draw, each counted from its own place, m, in characters that cover so much ground. */
+type Look = { wide: number; tall: number; night?: number; time?: number };
+/**
+ * What touches draw, in characters that cover so much ground, counted from the first one's place or
+ * `from` another one. `together` keeps those that billow calm from one frame to the next, as the map does.
+ */
 export function drawnBy(
   touches: readonly LiveTouch[],
-  { wide, tall, night = 0 }: { wide: number; tall: number; night?: number },
+  { wide, tall, night = 0, time = 0 }: Look,
+  { from = touches[0]?.at, together = new Together() }: { from?: LiveTouch['at'] | undefined; together?: Together } = {}, // prettier-ignore
 ): Seen[] {
   const seen: Seen[] = [];
-  const mark: Pen['mark'] = (glyph, col, row, color, glows = false) =>
-    seen.push({ glyph, col, row, color, glows });
-  for (const { draw, age } of touches) draw?.({ age, wide, tall, night, mark } as unknown as Pen);
+  for (const { draw, age, at, calm } of touches) {
+    const [east, north] = localMetricProjection([...from!]).to([...at]);
+    const mark: Pen['mark'] = (glyph, across, down, color, glows = false) => {
+      const [col, row] = [Math.round(across + east / wide), Math.round(down - north / tall)];
+      if (calm) together.put(col, row, glyph, color, glows);
+      else seen.push({ glyph, col, row, color, glows });
+    };
+    draw?.({ age, wide, tall, night, mark } as unknown as Pen);
+  }
+  together.show(wide, time, night, (spot) => seen.push(spot));
   return seen;
 }
 

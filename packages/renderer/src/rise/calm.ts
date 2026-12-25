@@ -52,7 +52,7 @@ export class Calm<Mark extends Shows = Shows> {
   keep(key: number, put: Mark, time: number, night: number) {
     let place = this.places.get(key);
     if (!place) {
-      place = { put, frame: 0, up: false, edge: 0, rises: [-1, -1] };
+      place = { put, frame: 0, up: false, edge: 0, rises: [-Infinity, -Infinity] };
       this.places.set(key, place);
     }
     const there = place.frame === this.frame - 1;
@@ -66,17 +66,42 @@ export class Calm<Mark extends Shows = Shows> {
 }
 /** A place gets so bright; but not if it did so twice within the last second already. */
 function turns(place: Place<unknown>, bright: number, time: number): boolean {
+  // The clock was set back.
+  if (time < place.rises[1]) place.rises = [-Infinity, -Infinity];
   const { up, edge, rises } = place;
   if (up ? bright < edge - RISE : bright <= edge + RISE) {
     place.edge = up ? bright : Math.min(edge, bright);
     place.up = false;
   } else if (up) {
-    // It goes on getting brighter: that is still the same rise, but it is now.
-    if (bright > edge + RISE) rises[1] = time;
-    place.edge = Math.max(edge, bright);
+    // It goes on getting brighter, however slowly: that is still the same rise, but it is now.
+    if (bright > edge) Object.assign(place, { edge: bright, rises: [rises[0], time] });
   } else {
     if (time - rises[0] <= 1.02) return false;
     Object.assign(place, { up: true, edge: bright, rises: [rises[1], time] });
   }
   return true;
+}
+
+type Spot = Shows & { col: number; row: number };
+/** All that rises over the map in a frame, one character to a place, and calm together. */
+export class Together {
+  private readonly spots = new Map<number, Spot>();
+  private readonly calm = new Calm<Spot>();
+  private idle = true;
+
+  /** `col` and `row` count from one place on the ground, whatever the view. */
+  put(col: number, row: number, glyph: string, color: number, glows: boolean) {
+    this.spots.set(row * 2 ** 26 + col, { col, row, glyph, color, glows });
+  }
+  /** Shows what was put since the last time. */
+  show(wide: number, time: number, night: number, mark: (spot: Spot) => void) {
+    if (!this.spots.size && this.idle) return;
+    this.idle = !this.spots.size;
+    this.calm.next(wide);
+    for (const [key, spot] of this.spots) {
+      const kept = this.calm.keep(key, spot, time, night);
+      if (kept) mark(kept);
+    }
+    this.spots.clear();
+  }
 }

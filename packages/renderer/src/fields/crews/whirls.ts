@@ -94,7 +94,6 @@ export class DustWhirls implements Crew {
 
   update(scene: FieldScene): Harvest {
     const { clock, ground, wide, bounds, tilt } = scene;
-    const middle = ground.meters([(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2]);
     const click = this.poked && ground.meters(this.poked);
     this.poked = undefined;
     const share = scene.whirls && wide <= DUSTY.far ? dustiness(scene) : 0;
@@ -142,7 +141,9 @@ export class DustWhirls implements Crew {
       }
       whirl.beat = beat;
       const { falls = DUSTY.falls } = whirl;
-      const lean = tilt && leanAt(tilt, [at[0] - middle[0], at[1] - middle[1]]);
+      const middle =
+        tilt && ground.meters([(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2]);
+      const lean = middle && leanAt(tilt, [at[0] - middle[0], at[1] - middle[1]]);
       touches.push({
         id,
         at: [lng, lat],

@@ -5,7 +5,7 @@
  */
 import type { Meters } from '../life/sky';
 import { clamp } from '../math';
-import { aloftOf, growthAt, TILT, type Tilt } from '../tilt';
+import { aloftOf, raisedOf, TILT, type Tilt } from '../tilt';
 
 export type Climb = {
   /** How high it comes, m, and how soon most of that is behind it, s. */
@@ -31,13 +31,21 @@ export type Lean = {
   /** How many times larger, and farther from the middle, it is so many m up than at that place. */
   larger: (up: number) => number;
 };
+/** Up to `from` it is seen as it is, and from there on ever less so, by at most so much more of the way. */
+const KNEE = { from: 0.35, most: 0.55, least: 0.15 } as const;
 /** `high`: how high that place is over the ground, m, as on a roof. */
-export function leanAt(tilt: Tilt, from: Meters, high = 0): Lean {
-  const base = growthAt(tilt, aloftOf(high));
-  return { from, larger: (up) => growthAt(tilt, Math.min(aloftOf(high + up), MOST / tilt.each)) / base }; // prettier-ignore
+export function leanAt({ each }: Tilt, from: Meters, high = 0): Lean {
+  // Of the way out from the middle that something is seen at, this much is its height (tilt.ts `liftOf`).
+  const base = Math.min(TILT.most, each * raisedOf(high));
+  const knee = Math.max(KNEE.from, base);
+  const room = Math.max(KNEE.least, KNEE.most - knee);
+  const larger = (up: number) => {
+    const share = base + each * (aloftOf(high + up) - aloftOf(high));
+    const seen = share <= knee ? share : knee + room * (1 - Math.exp((knee - share) / room));
+    return (1 - base) / (1 - seen);
+  };
+  return { from, larger };
 }
-/** A little less than what the tilt itself stops at, or the top of a column would fold up on the way. */
-const MOST = TILT.most - 0.1;
 
 /** Something `up` m over a place x, y as the lean shows it. */
 export function seenFrom<Of extends { x: number; y: number; size: number }>(

@@ -117,12 +117,9 @@ export class FireSight implements Sight {
         (col - 2) * wide < right - east &&
         (row + 2) * tall > top - south &&
         (row - 2) * tall < bottom - south;
-    /** How each house stands there, seen from the middle of the screen; and where the water hits its walls. */
-    const stands = asides.map(
-      ([east, south]): Stand | undefined =>
-        tilt && { tilt: { ...tilt, middle }, from: [east - middle[0], south - middle[1]], seen },
-    );
-    const hits = blazes.map((): Hit[] => []);
+    /** How each house of a map that leans stands there, seen from the middle of the screen; and where the water hits its walls. */
+    const stands = tilt ? asides.map(([east, south]): Stand => ({ tilt: { ...tilt, middle }, from: [east - middle[0], south - middle[1]], seen })) : []; // prettier-ignore
+    const hits = stands.map((): Hit[] => []);
     const jets = streams.map(({ from: [x, y], to }): Stream => {
       const far = asides.map(([east, south]) => Math.hypot(to[0] - east, to[1] - south));
       const i = far.indexOf(Math.min(...far));
@@ -150,7 +147,7 @@ export class FireSight implements Sight {
       },
       {
         ...it,
-        ...{ id: 1, layer: 'over', high: raisedOf(blaze.house.high) },
+        ...{ id: 1, layer: 'over', high: raisedOf(blaze.house.high), calm: !!tilt },
         draw: (pen) => {
           const cells = new Cells(pen.wide, pen.tall, within(pen.wide, pen.tall, up));
           blazes.forEach((one, i) => {

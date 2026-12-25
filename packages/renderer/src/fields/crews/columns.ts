@@ -56,7 +56,7 @@ function columnsOf(fires: readonly Fume[], scene: FieldScene, tilt: Tilt): LiveT
     return [
       {
         ...{ id: drawSeedOf(seed, 90), at: ground.lngLat([x, y]), age: 0, seconds: Infinity },
-        layer: 'over',
+        ...{ layer: 'over', calm: true },
         draw: (pen) => own.draw(pen, heads, air),
       },
     ];

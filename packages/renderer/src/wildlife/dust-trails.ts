@@ -189,6 +189,12 @@ export class DustTrails implements Troop {
   private readonly others = new Onlookers('dusty');
   private readonly clouds = new DustClouds();
 
+  /** Somebody the cloud drifts over may say so. */
+  private readonly reaches = (at: LngLat, scene: WildScene) => {
+    const { reach, chance } = CLOUDS.coughs;
+    this.others.ask(scene, at, { reach, chance, who: inTheOpen });
+  };
+
   update(scene: WildScene): Wild {
     const { clock, year, wet, rain, wide, tiles } = scene;
     const gone = clock - this.clock;
@@ -204,10 +210,7 @@ export class DustTrails implements Troop {
     this.grains = this.grains.filter(({ born, way }) => clock - born < way.seconds);
     const grains = this.grains.filter(({ born }) => born <= clock);
     for (const one of grains) one.age = clock - one.born;
-    const cloud = this.clouds.update(scene, (at) => {
-      const { reach, chance } = CLOUDS.coughs;
-      this.others.ask(scene, at, { reach, chance, who: inTheOpen });
-    });
+    const cloud = this.clouds.update(scene, this.reaches);
     const { cues } = this,
       changed = this.others.show(scene);
     if (!grains.length && !cloud && !cues.length && !changed) return NOTHING;

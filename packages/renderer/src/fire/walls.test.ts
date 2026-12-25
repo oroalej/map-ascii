@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Meters } from '../life/sky';
-import { raisedOf } from '../tilt';
+import { heightOf, raisedOf } from '../tilt';
 import type { Blaze } from './blaze';
 import { Cells } from './cells';
 import { blazeOf } from './testing';
-import { drawWalls, facing, heightOf, type Hit, hitOf, seenOn, type Stand } from './walls';
+import { drawWalls, facing, type Hit, hitOf, seenOn, type Stand } from './walls';
 
 const [WIDE, TALL] = [0.5, 0.83];
 const tilt = { middle: [0, 0], each: 0.006 } as const;

@@ -1,13 +1,13 @@
 /**
  * One plume of smoke or dust on a map that leans, as a touch of the frame (touch/touches.ts): its heads
- * are worked out anew so many times a second, however many frames are drawn meanwhile.
+ * are worked out anew so many times a second, however many frames are drawn meanwhile. Such a touch is
+ * `calm`: what all plumes show together is kept from flashing where they are drawn (calm.ts `Together`).
  */
 import { mixed } from '../drawings/movers/looks';
 import type { Meters } from '../life/sky';
 import { clamp } from '../math';
 import type { Pen } from '../touch/touches';
 import { billow, type Billow, goldenAt, inkOf, LIGHT } from './billows';
-import { Calm } from './calm';
 import { type Climb, climbed, type Lean, seenFrom, spreadAt } from './lean';
 
 /** One of its heads: where it is by the ground, m from the plume's place, and how it climbs, s. */
@@ -32,6 +32,8 @@ const PLUME = {
   pictures: 12,
   fine: 0.8,
   thin: 0.16,
+  /** So many characters out of the view it is still drawn. */
+  past: 6,
   /** The light of a fire reaches so far up, m. */
   lit: 11,
   /** How much of its color the low sun takes over. */
@@ -47,17 +49,13 @@ type Mark = { col: number; row: number; glyph: string; color: number; glows: boo
 export class Plume {
   private marks: readonly Mark[] = [];
   private key = '';
-  private readonly calm = new Calm<Mark>();
 
   draw({ wide, tall, night, mark }: Pen, heads: () => readonly Head[], air: Air) {
-    const key = `${Math.floor(air.clock * PLUME.pictures)}/${wide}/${air.lean.larger(10)}`;
-    if (key !== this.key) {
-      this.calm.next(wide);
-      this.marks = paint(heads(), wide, tall, night, air).flatMap((one) => {
-        const place = (one.row + 8192) * 16384 + one.col + 8192;
-        return this.calm.keep(place, one, air.clock, night) ?? [];
-      });
-    }
+    // It reaches so far out of the view that a pan needs a new one only now and then.
+    const past = PLUME.past * wide;
+    const at = `${Math.round(air.view[0] / past)}/${Math.round(air.view[1] / past)}`;
+    const key = `${Math.floor(air.clock * PLUME.pictures)}/${wide}/${air.lean.larger(10)}/${at}`;
+    if (key !== this.key) this.marks = paint(heads(), wide, tall, night, air);
     this.key = key;
     for (const { glyph, col, row, color, glows } of this.marks) mark(glyph, col, row, color, glows);
   }
@@ -87,11 +85,12 @@ function paint(
     return mixed(mixed(plain, NIGHT, 0.3 * night), tone(GLOW), 0.8 * heat * night * Math.sqrt(close)); // prettier-ignore
   };
   const marks: Mark[] = [];
+  const [aside, beyond] = [PLUME.past * wide, PLUME.past * tall];
   const grain = {
     ...{ w: wide, h: tall, fine: PLUME.fine, thin: PLUME.thin, light },
     curls: wide < 0.6 * PLUME.fine ? 0.8 : 0,
     sees: (col: number, row: number) =>
-      (col + 1) * wide > west && (col - 1) * wide < east && (row + 1) * tall > north && (row - 1) * tall < south, // prettier-ignore
+      col * wide > west - aside && col * wide < east + aside && row * tall > north - beyond && row * tall < south + beyond, // prettier-ignore
   };
   billow(billows, grain, (col, row, _x, _y, dense, bright, i) => {
     const { look } = heads[i]!;

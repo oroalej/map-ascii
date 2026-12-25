@@ -40,3 +40,16 @@ it('goes on over the height at which buildings lean no farther', () => {
   expect(raisedOf(60)).toBe(raisedOf(30));
   expect(aloftOf(60)).toBeGreaterThan(1.7 * aloftOf(30));
 });
+
+it('climbs from any roof at any zoom, and never comes back down or gets smaller', () => {
+  // From far off to a phone at its closest, where a low house leans as far as anything may.
+  for (const each of [0.001, 0.004, 0.012, 0.03, 0.06])
+    for (const high of [0, 4, 8, 20]) {
+      const { larger } = leanAt({ middle: [0, 0], each }, [6, 0], high);
+      const sizes = [0, 2, 5, 10, 20].map(larger);
+      expect(sizes[0]).toBeCloseTo(1);
+      for (const [i, size] of sizes.slice(1).entries()) expect(size, `${each} ${high}`).toBeGreaterThan(sizes[i]!); // prettier-ignore
+      expect(larger(60)).toBeLessThan(2.5);
+      expect(larger(60)).toBeGreaterThan(each > 0.002 ? 1.25 : 1.05);
+    }
+});

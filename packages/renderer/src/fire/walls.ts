@@ -8,7 +8,7 @@ import { sample } from '../life/exhaust';
 import type { Meters } from '../life/sky';
 import { clamp } from '../math';
 import { noise } from '../scenes/noise';
-import { growthAt, raisedOf, type Tilt, TILT } from '../tilt';
+import { growthAt, heightOf, raisedOf, type Tilt, TILT } from '../tilt';
 import type { Blaze, House } from './blaze';
 import { type Cells, mixed, Over } from './cells';
 import { BANDS, burnedAt, FLAMES } from './flames';
@@ -82,13 +82,6 @@ function wallsOf(house: House): readonly Wall[] {
 /** Those that face the middle of the screen: the house leans away from it. */
 export const facing = (house: House, [x, y]: Meters) =>
   wallsOf(house).filter(({ a, out }) => (x + a[0]) * out[0] + (y + a[1]) * out[1] < -0.3);
-
-/** How high up a wall counts as so high (tilt.ts `raisedOf` turned round), m. */
-export function heightOf(raised: number): number {
-  const [more, soon] = TILT.walls;
-  const by = TILT.relief * soon + more - raised;
-  return (Math.sqrt(by * by + 4 * TILT.relief * soon * raised) - by) / (2 * TILT.relief);
-}
 
 /** Where something so high up on a wall is seen, m from the middle of the house on the ground. */
 export function seenOn({ a, along }: Wall, { tilt, from }: Stand, u: number, high: number): Meters {
