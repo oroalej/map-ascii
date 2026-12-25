@@ -2,7 +2,7 @@
  * What lies along the edge of a street, by what kind of quarter it is in (packages/shared/src/quarters.ts):
  * patterned tiles behind the kerb downtown, a plain concrete walk elsewhere, and out of the way of both
  * no kerb at all, but gravel that thins out into weeds. The width of a shoulder goes by what the public
- * works department asks for (docs/cities/naga.md); the tiles and all else are an impression.
+ * works department asks for (see the brief in docs/cities); the tiles and all else are an impression.
  */
 import { Flags, WalkVariant } from '../../classes';
 import { SUB } from '../../glyphs/select';

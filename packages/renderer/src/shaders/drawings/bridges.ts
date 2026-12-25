@@ -5,7 +5,7 @@
  * girders along a railway's. A creek only has a slab over it with a low wall on either side. Beside and
  * under all of them lies the shadow they throw on the water, away from the sun.
  *
- * What the railings of Naga's bridges look like was found nowhere: they are an impression.
+ * What the railings of the first city's bridges look like was found nowhere: they are an impression.
  */
 import { DECK, DECK_CODE, DeckKind } from '../../raster/deck-records';
 import { drawingGlsl, letters } from '../drawings';
