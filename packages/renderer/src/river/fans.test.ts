@@ -52,7 +52,7 @@ it('opens down the river as the creek rises, turns with the tide and clears afte
   const [fans, one] = [new Fans(), creek(20, 22)];
   const laid = laidOf(one);
   const run = (seconds: number, speed: number) => {
-    for (let t = 0; t < seconds; t += 0.5) fans.step(0.5, { high: one.risen > 0, laid }, WAYS, () => speed); // prettier-ignore
+    for (let t = 0; t < seconds; t += 0.5) fans.step(0.5, { high: one.risen > 0, laid }, { ways: WAYS, done: true }, () => speed); // prettier-ignore
     return fans.all[0];
   };
   expect(run(5, 0.8)).toBeUndefined();
@@ -76,7 +76,7 @@ it('opens down the river as the creek rises, turns with the tide and clears afte
 it('has one there already where the map comes to a creek that has long been in flood', () => {
   const [fans, one] = [new Fans(), creek(20, -22)];
   one.risen = 1;
-  fans.step(0.1, { high: true, laid: laidOf(one) }, WAYS, () => 0.8);
+  fans.step(0.1, { high: true, laid: laidOf(one) }, { ways: WAYS, done: true }, () => 0.8);
   expect(fans.all[0]).toMatchObject({ side: -1, strong: 1 });
   expect(fans.all[0]!.front).toBeGreaterThan(FANS.long[0]);
 });

@@ -3,6 +3,7 @@
  * the dry months leave bare, and where it is steep white water that breaks over rocks. The rocks stay
  * where they are, and the foam runs by.
  */
+import { classId } from '../classes';
 import { muddyGlsl } from '../life/river-look';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { Ground, placeGlsl } from '../shaders/drawings/streets';
@@ -61,7 +62,8 @@ float along(float at, int seed) {
 void main() {
   vec2 mid = middle(), way = normalize(v_flow.xy), side = vec2(-way.y, way.x);
   int made = madeAt(mid);
-  if (made == ${Ground.none} || made == ${Ground.street} || made == ${Ground.water} || inside(mid) > 0.0) discard;
+  // Its own line is water too, a waterway's; the river or pond that it runs into is an area.
+  if (made == ${Ground.none} || made == ${Ground.street} || classAt(mid) == ${classId('water_area')} || inside(mid) > 0.0) discard;
   float s = v_way.x, off = v_way.y;
   int seed = int(v_flow.w + 0.5);
   // Where it is not so steep there is more calm water between the rocks.

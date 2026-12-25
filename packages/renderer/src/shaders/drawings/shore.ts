@@ -125,6 +125,7 @@ const list = (values: readonly number[]) => values.map(float).join(', ');
 export const shoreGlsl = (none: number) => /* glsl */ `
 uniform sampler2D u_shore;
 uniform bool u_shored;
+uniform bool u_rivers;         // the city's rivers are told from its other waters
 uniform float u_banked;        // 0-1: how much of the banks a flood has left
 uniform vec3 u_skies[3];       // the sky over the river, from its brightest to its deepest
 uniform vec3 u_lit;            // the way the light comes from, x east and y south, and how strong it is

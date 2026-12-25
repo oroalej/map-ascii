@@ -638,7 +638,7 @@ void main() {
   } else if (made == ${Ground.water}) {
     // Under a gust the waves crowd together, choppy and dark: a cat's paw.
     float run = runAt(at), rough = clamp(1.6 * push + 0.3 * (dice - 0.5), 0.0, 1.0);
-    bool river = riverAt(mid);
+    bool river = riverAt(mid), still = u_rivers && !river && classAt(mid) == ${classId('water_area')};
     // Mud from the mountain is thicker than water: it has no gaps, and an even color.
     vec2 mud = river ? mudHere() : vec2(0.0);
     bool thick = mud.r > 0.0;
@@ -648,14 +648,14 @@ void main() {
     ink = mix(clear(mix(mix(vec3(0.2, 0.62, 1.0), own, 0.35), turn, turned)) * (glyph == '-' && !thick ? 0.7 : 1.1), mix(vec3(0.1, 0.45, 0.95), 0.75 * turn, turned), 0.6 * rough);
     // By day the open water has the sky in it, a piece in each wave, and at the bank whatever stands
     // there; a gust and the rain break that up.
-    if (!river) {
+    if (still) {
       // A pond only lies there: a glint in it here and there, that is another every few seconds.
       ivec2 run_ = ivec2(at.x >> 2, at.y);
       uint own_ = cellHash(run_), now_ = cellHash(run_ + int(floor(u_time * 0.22 + float(own_ & 255u) / 256.0)) * ivec2(7919, 104729));
       if (rough < 0.62) glyph = (now_ & 255u) < 34u ? '-' : (now_ & 255u) < 44u ? '=' : ' ';
       run = float((own_ >> 8) & 255u) / 255.0;
     }
-    float sky = skyward() * (1.0 - u_lamps) * (1.0 - 0.8 * turned) * (1.0 - 0.6 * rough) * (river ? 0.6 : 0.75);
+    float sky = skyward() * (1.0 - u_lamps) * (1.0 - 0.8 * turned) * (1.0 - 0.6 * rough) * (still ? 0.75 : 0.6);
     if (sky > 0.0) ink = mix(ink, clear(skyHere(fract(run * 1.7 + 0.13 * float((hash >> 17) & 7u)))) * (glyph == '-' ? 0.85 : 1.05), sky);
     vec3 lies;
     float lain = lying(mid, lies) * (1.0 - 0.5 * rough) * (1.0 - 0.5 * u_rain) * (thick ? 0.55 : 1.0);

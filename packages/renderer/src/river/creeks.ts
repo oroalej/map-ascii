@@ -160,7 +160,7 @@ export class Creeks {
       const creeks = creeksOf(tile, relief);
       const others = [...this.known.values()].flatMap((other) => other.creeks);
       for (const creek of creeks) {
-        const before = had?.creeks.find(({ seed, steps }) => seed === creek.seed || steps[0]!.at.join() === creek.steps[0]!.at.join()); // prettier-ignore
+        const before = had?.creeks.find(({ steps }) => steps[0]!.at.join() === creek.steps[0]!.at.join()); // prettier-ignore
         if (before)
           Object.assign(creek, { seed: before.seed, start: before.start, risen: before.risen, fresh: before.fresh }); // prettier-ignore
         else joined(creek, [], others);

@@ -78,6 +78,8 @@ export type DrawingFrame = PickGrid & {
   waterLit?: number | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
+  /** The city's rivers rise and fall, and are told from its ponds, canals and the sea (`climate.rivers`). */
+  rivers?: boolean;
   /** Draws the creeks (river/brooks.ts), over the lines that they are without; whether it did. */
   brooks?: ((...given: Parameters<Drawing>) => boolean) | undefined;
   /** Puts the light on a mountain's slopes on all that stands there (mountain/hills.ts). */

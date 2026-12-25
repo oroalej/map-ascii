@@ -42,7 +42,7 @@ const RAPIDS = 0.45;
 const LAYS = 3;
 
 /** From how much ground a character covers, m, each of them is no longer to be told (`seen`). */
-const SHOWN = { banks: 1.7, rapids: 3, fans: 4 } as const;
+const SHOWN = { banks: 1.7, rapids: 3, fans: 4, drowned: 1.4 } as const;
 
 const NONE: readonly LiveTouch[] = [];
 
@@ -57,7 +57,9 @@ export class River {
   private readonly fans = new Fans();
   private readonly slumps = new Slumps();
   private slumped: WildCue | undefined;
+  /** How high the rivers stand: by the month, and just now. */
   private river = 0;
+  private level = 0;
   private readonly heard = new Map<number, number>();
   private bounds: LngLatBounds = [0, 0, 0, 0];
   private clock = 0;
@@ -115,7 +117,7 @@ export class River {
       this.slumps.clear();
     } else {
       this.creeks.step(this.clock, passed, scene.swell ?? 0, scene.mud);
-      this.fans.step(passed, this.creeks, this.ways.ways, this.currents.speed);
+      this.fans.step(passed, this.creeks, this.ways, this.currents.speed);
     }
     const { wild } = this.currents;
     this.went = wild ? this.went + this.currents.speed(0) * passed : 0;
@@ -125,8 +127,11 @@ export class River {
       wild && !still
         ? driftwood({ ways: this.ways.ways, posts: this.ways.posts, wild }, this.went, seen)
         : NONE;
+    // The month's level, and what the rain from the mountain adds to it.
+    const level = Math.max(this.river, scene.year?.river ?? 0);
+    this.level = level;
     const high = Math.max(scene.swell ?? 0, scene.rush ?? 0);
-    const slump = still ? undefined : this.slumps.step(this.clock, passed, high, this.river, seen);
+    const slump = still ? undefined : this.slumps.step(this.clock, passed, high, level, seen);
     if (slump) this.slumped = { kind: 'slump', id: slump.seed, lng: slump.at[0], lat: slump.at[1] };
     const slumps = this.slumps.touches(this.clock, seen);
     this.touches = slumps.length ? [...slumps, ...drifts] : drifts;
@@ -198,7 +203,7 @@ export class River {
   seen(wide: number): Seen[] {
     const here = (at: LngLat) => inside(this.bounds, at);
     const seen: Seen[] = [];
-    if (wide < SHOWN.banks && this.ways.ways.some(({ steps }) => steps.some(({ at }) => here(at))))
+    if (wide < SHOWN.banks && this.level < SHOWN.drowned && this.slumps.banked(this.bounds))
       seen.push('banks');
     if (wide < SHOWN.rapids && this.creeks.rapids(this.bounds).some(({ at }) => here(at)))
       seen.push('rapids');

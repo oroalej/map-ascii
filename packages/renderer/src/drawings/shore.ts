@@ -64,14 +64,15 @@ export function castShore(
 ): void {
   shown.delete(programs);
   const { layers, slots, box, offset, base, view, grid, placement, metersPerPx, weather } = frame;
-  if (!layers.tiles.some(({ mesh }) => mesh.shore)) return;
+  // None of it in past years: what the banks are like is an impression of today's.
+  if (!frame.brooks || !layers.tiles.some(({ mesh }) => mesh.shore)) return;
   const info = optionalProgram(gl, programs, 'shore', shoreVertex, shoreFragment);
   const trees = optionalProgram(gl, programs, 'shore-trees', mirroredVertex, mirroredFragment);
   if (!info || !trees) return;
   const own = targetOf(gl, info, slots);
   shown.set(programs, own.texture);
   const river = weather.year?.river ?? 0;
-  const key = [view.camera.zoom, ...base, ...offset, ...box, river].join();
+  const key = [view.camera.zoom, ...base, ...offset, ...box, river, !!frame.crowned].join();
   if (own.drawn?.layers === layers && own.drawn.key === key) return;
   own.drawn = { layers, key };
   const same = { u_box: box, u_offset: offset, u_slots: slots, u_perMeter: 1 / metersPerPx };
@@ -140,6 +141,7 @@ export function shoreUniforms(programs: Programs, frame: DrawingFrame, none: Web
   return {
     u_shore: texture ?? none,
     u_shored: !!texture,
+    u_rivers: !!frame.rivers,
     u_banked: clamp((DROWNS[1] - river) / (DROWNS[1] - DROWNS[0])),
     // Not what lies right beside the sun: that glitters by itself.
     u_skies: sky.slice(3, 12),

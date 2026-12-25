@@ -91,12 +91,7 @@ void main() {
     // Its shadow, on the water only: hardly a wave of it catches any light, and its rim is ragged.
     if (made != ${Ground.water} || d > 0.0) discard;
     float rim = half_ + ${float(BRIDGE.beside)} - side;
-    if (rim < dice * min(pace, 0.6)) {
-      float far = -rim / ${float(BRIDGE.mirrored)}, broken = float(hash >> 16u & 255u) / 255.0;
-      if (slab || far > 1.0 || broken < 0.2 + 0.8 * far) discard;
-      put(dice < 0.3 ? '~' : dice < 0.65 ? '-' : ' ', dice < 0.65 ? mix(vec3(0.32, 0.36, 0.38), vec3(0.1, 0.24, 0.42), far) * (0.7 + 0.3 * u_sunny) : vec3(0.0), seen);
-      return;
-    }
+    if (rim < dice * min(pace, 0.6)) discard;
     vec3 ink = mix(vec3(0.12, 0.28, 0.46), vec3(0.07, 0.15, 0.27), u_sunny);
     put(dice < 0.12 ? '~' : dice < 0.34 ? '-' : ' ', dice < 0.34 ? ink * (0.8 + 0.4 * float(hash >> 8u & 255u) / 255.0) : vec3(0.0), seen);
     return;
@@ -117,6 +112,13 @@ void main() {
     // From farther up it is one row of posts.
     post = post || (band && !slab && kind == ${DeckKind.road});
     put(kind == ${DeckKind.rail} ? (post ? '+' : line) : post ? '#' : line == '-' ? '=' : line, clear(stone) * (post || band ? 1.3 : 1.05), seen);
+    return;
+  }
+  if (!slab && !band && side > half_ && made == ${Ground.water} && d <= 0.0) {
+    // The deck lies in the water beside it, wherever the sun has its shadow, broken up by the waves.
+    float far = (side - half_) / ${float(BRIDGE.beside + BRIDGE.mirrored)};
+    if (far > 1.0 || float(hash >> 16u & 255u) / 255.0 < 0.1 + 0.9 * far) discard;
+    put(dice < 0.3 ? '~' : dice < 0.65 ? '-' : ' ', dice < 0.65 ? mix(vec3(0.32, 0.36, 0.38), vec3(0.1, 0.24, 0.42), far) * (1.0 - 0.6 * u_lamps) : vec3(0.0), seen);
     return;
   }
   if (side > rail || band) discard;

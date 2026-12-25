@@ -134,6 +134,7 @@ const drawnNow = (
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
       brooks: watered(atlas)?.drawBrooks,
+      rivers: !!atlas.options.climate?.rivers,
       waterLit: watered(atlas)?.lit({ view: v, weather, focused: isFocused(atlas.focus) }),
       light: answers.flashlight?.beam,
       carried: atlas.holds.carried,

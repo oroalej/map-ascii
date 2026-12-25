@@ -12,7 +12,7 @@ import { BANK_KIND, BANK_STRIDE, BankKind, risen } from '../life/river-look';
 import type { LifeTile } from '../life/simulate';
 import { ramp } from '../life/sky';
 import { clamp } from '../math';
-import { tileToLngLat } from '../raster/tile-space';
+import { lngLatToTile, tileToLngLat } from '../raster/tile-space';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { inside } from '../wildlife/plane';
 import type { LngLat } from '../wildlife/scene';
@@ -74,6 +74,19 @@ export class Slumps {
 
   update(tiles: readonly LifeTile[]) {
     this.tiles = tiles;
+  }
+
+  /** Whether any bank of a river is within these bounds, for the legend. */
+  banked([west, south, east, north]: LngLatBounds): boolean {
+    return this.tiles.some(({ tile, life: { banks } }) => {
+      if (!banks) return false;
+      const [a, b] = [lngLatToTile(tile, west, north), lngLatToTile(tile, east, south)];
+      for (let i = 0; i < banks.length; i += BANK_STRIDE) {
+        const [x, y] = [banks[i]!, banks[i + 1]!];
+        if (x > a.x && x < b.x && y > a.y && y < b.y) return true;
+      }
+      return false;
+    });
   }
 
   /**

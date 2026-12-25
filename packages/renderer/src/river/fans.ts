@@ -112,6 +112,9 @@ export function pathOf(ways: readonly Way[], from: Way, at: number, down: boolea
   return path;
 }
 
+/** One that was laid out again: seeds are handed on along a creek, and so are no name. */
+const same = (a: Creek, b: Creek) => a.steps[0]!.at.join() === b.steps[0]!.at.join();
+
 type Target = { slots: string; own?: WebGLTexture; framebuffer: WebGLFramebuffer };
 /** Goes with the program, and so with the context. */
 const targets = new WeakMap<ProgramInfo, Target>();
@@ -132,17 +135,18 @@ export class Fans {
   step(
     dt: number,
     creeks: { readonly high: boolean; readonly laid: readonly LaidCreeks[] },
-    ways: readonly Way[],
+    { ways, done }: { readonly ways: readonly Way[]; readonly done: boolean },
     speed: (share: number) => number,
   ) {
     if (!creeks.high && !this.fans.some(({ strong }) => strong > 0)) return;
-    if (this.from?.ways !== ways || this.from.laid !== creeks.laid) {
+    // Not while the rivers are still being laid out, a bit with each frame.
+    if (done && (this.from?.ways !== ways || this.from.laid !== creeks.laid)) {
       const old = this.fans;
       this.fans = creeks.laid.flatMap(({ creeks: all }) =>
         all.flatMap((creek): Fan[] => {
           const mouth = mouthOf(ways, creek);
           if (!mouth) return [];
-          const had = old.find((fan) => fan.creek.seed === creek.seed);
+          const had = old.find((fan) => fan.creek === creek || same(fan.creek, creek));
           // One that pours already as the map comes to it has been at it for a while.
           const poured = !had && creek.risen > 0.5;
           const down = had?.down ?? speed(mouth.way.steps[mouth.at]!.share) >= 0;

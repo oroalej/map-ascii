@@ -76,3 +76,11 @@ it('bites into the land, leaves clods in the water, and closes again', () => {
   expect(drawn(SLUMPS.closes - 1, false).length).toBeLessThan(bite.length / 4);
   expect(drawn(SLUMPS.heap + 1, true).length).toBeLessThan(drawn(5, true).length / 3);
 });
+
+it('knows for the legend whether there is a bank in the view', () => {
+  const slumps = new Slumps();
+  expect(slumps.banked(WORLD)).toBe(false);
+  slumps.update([bank(BankKind.grass)]);
+  expect(slumps.banked(WORLD)).toBe(true);
+  expect(slumps.banked([0, 0, 1, 1])).toBe(false);
+});
