@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { JUNCTION, MEET } from './config';
 import { LifeLine } from './geometry';
-import type { Mover, TileLife, WorldGroundGuard } from './simulate';
+import { JunctionTable } from './junctions';
+import type { GroundGuard, Mover, TileLife, WorldGroundGuard } from './simulate';
 import {
   driver,
   placeOf,
@@ -159,6 +160,24 @@ describe('two who each want into the street the other comes from', () => {
     expect(tricycle.line).toBe(0);
   });
 
+  it('back out of a junction that both are in, as nobody turns round there', () => {
+    const { world, life } = corner();
+    const truck = driver(life, 'truck', -12, 1, 2, { rank: 0.2 }),
+      jeepney = down(life, 'jeepney', 12, { rank: 0.1 });
+    life.movers.push(truck, jeepney);
+    const backs: number[] = [];
+    for (let time = 0; time < MEET.locked + 5; time += 0.1) {
+      for (const m of [truck, jeepney])
+        for (const hold of life.junctionTable?.holds(m) ?? [])
+          Object.assign(hold, { inside: true, since: hold.since ?? 0 });
+      const { y } = placeOf(life, jeepney);
+      stepStreet(world, 0.1);
+      if (placeOf(life, jeepney).y > y + 1e-6) backs.push(time);
+    }
+    expect(backs[0]).toBeGreaterThan(MEET.locked - 1);
+    expect(jeepney.dir).toBe(-1);
+  });
+
   it('make way across a street too short to wait in', () => {
     const { world, life } = streetWorld(
       streetGeometry({
@@ -238,4 +257,41 @@ describe('one that backs up', () => {
     for (let i = 0; i < 100; i++) stepStreet(world);
     expect(placeOf(life, car).x).toBeGreaterThan(5);
   });
+
+  it('may be the very one that finds somebody in its way', () => {
+    const { life } = streetWorld(streetGeometry({ width: 6 }));
+    const car = driver(life, 'car', 0, 1, 5);
+    life.movers.push(car);
+    const start = placeOf(life, car).x;
+    const guard = Object.assign((_: object, before?: object) => !before || !!car.roadBackoff, {
+      contact: (m: Mover) => life.askBack(m),
+    }) as GroundGuard;
+    for (let i = 0; i < 20; i++) life.step(0.05, undefined, undefined, undefined, undefined, guard);
+    expect(placeOf(life, car).x).toBeLessThan(start - 0.5);
+  });
+});
+
+describe('one that means to turn round in the street', () => {
+  /** How far another one that comes against it gets in so many seconds, m. */
+  const passes = (seconds: number, held = false) => {
+    const { life } = streetWorld(streetGeometry({ width: 8 }));
+    const car = driver(life, 'car', 0, 1, 5),
+      other = driver(life, 'car', 5, -1, 5);
+    life.movers.push(car);
+    // It would have to back up a meter first, and can't.
+    const room = car.x - streetPm,
+      turns = ((m: Mover) => m.dir === 1 || m.x <= room) as GroundGuard,
+      stuck = ((m: Mover) => m !== car) as GroundGuard;
+    const table = new JunctionTable();
+    expect(life.recoverVehicle(car, turns, table, new Set(), undefined, 0.05)).toBe(false);
+    life.movers.push(other);
+    vi.spyOn(life.oncoming, 'vehicleLimit').mockImplementation((m) => held && m === car);
+    for (let i = 0; i < seconds * 20; i++)
+      life.step(0.05, undefined, undefined, undefined, undefined, stuck);
+    return 5 - placeOf(life, other).x;
+  };
+  it('gets room for that from whoever comes against it', () => expect(passes(0.4)).toBeCloseTo(0));
+  it('lets them by as long as it has to wait itself', () =>
+    expect(passes(0.4, true)).toBeGreaterThan(1));
+  it('lets them by if it gets nowhere', () => expect(passes(2)).toBeGreaterThan(1));
 });

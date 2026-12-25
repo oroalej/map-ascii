@@ -1768,6 +1768,11 @@ export class TileLife {
     { line: number; dir: 1 | -1; x: number; y: number; hx: number; hy: number }
   >();
   private readonly recoveryLeaders = new Map<number, Mover>();
+  /** Whether the one who means to turn round in a street is getting anywhere with that. */
+  private makesRoom(leader: Mover): boolean {
+    const approach = this.recoveryApproaches.get(leader);
+    return !approach?.held && (approach?.blocked ?? 0) < RECOVERY.contactRetrySeconds;
+  }
   private readonly blockedProgress = new WeakMap<
     Mover,
     {
@@ -1796,6 +1801,8 @@ export class TileLife {
       blocked?: number;
       /** It leaves the line of a junction to turn round. */
       leaves?: boolean;
+      /** It has to wait for something else first. */
+      held?: boolean;
     }
   >();
   signals!: SignalControl;
@@ -9978,6 +9985,7 @@ export class TileLife {
         maneuver &&
         maneuver !== m &&
         maneuver.dir !== m.dir &&
+        this.makesRoom(maneuver) &&
         Math.hypot(m.x - maneuver.x, m.y - maneuver.y) <
           ((VEHICLES[m.vehicle!].length + VEHICLES[maneuver.vehicle!].length) / 2 + 2) *
             this.perMeter
@@ -10449,7 +10457,10 @@ export class TileLife {
         m.v = 0;
         continue;
       }
-      if (turnsBack || this.recoveryApproaches.has(m)) {
+      const turning = this.recoveryApproaches.get(m);
+      // As long as it is kept from making that room, others may pass.
+      if (turning) turning.held = intentionalHold;
+      if (turnsBack || turning) {
         // Retain the selected retreat instead of returning to the blocked nose
         // between attempts. Signal/service holds freeze it. A following cap
         // limits forward travel, while this already selected retreat stays swept.
@@ -10651,7 +10662,10 @@ export class TileLife {
           const trial = snapshotMover(m);
           restoreMover(m, before);
           guard.contact(m, trial);
+          // It may be the one that has to back up.
+          before.roadBackoff = m.roadBackoff;
           restoreMover(m, trial);
+          m.roadBackoff = before.roadBackoff;
         }
         const correctingCurve =
           m.curveLengthM !== undefined &&
@@ -11596,6 +11610,8 @@ export class TileLife {
         this.recoveryApproaches.delete(m);
         if (this.recoveryLeaders.get(candidate.line) === m)
           this.recoveryLeaders.delete(candidate.line);
+        // The road ahead may be free by now, so it tries that for as long.
+        this.recoverySearchRetry.set(m, RECOVERY.vehicleApproachSeconds);
       }
       restoreMover(m, before);
       return false;

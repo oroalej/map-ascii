@@ -192,13 +192,15 @@ export class Oncoming {
 
   /**
    * Two may wait at either end of a corner where they don't fit past each other, each for the street
-   * that the other stands in, and neither can back out of it. After a while one of them turns back,
-   * or the other where that one has no room to.
+   * or the junction that the other stands in, and neither can back out of it. After a while one of
+   * them turns back, or the other where that one has no room to.
    */
   private unlock() {
     const { step, life } = this;
     const waitsFor = (m: Mover, other: Mover) =>
-      !!this.keptOut.get(m)?.by.has(other) || !!this.awaits.get(m)?.has(other);
+      !!this.keptOut.get(m)?.by.has(other) ||
+      !!this.awaits.get(m)?.has(other) ||
+      !!life.junctionTable?.waitsFor(m, other);
     for (const [m, { by }] of this.keptOut)
       for (const other of by) {
         if (!waitsFor(other, m)) continue;
@@ -219,23 +221,26 @@ export class Oncoming {
     for (const [m, { step: last }] of this.locked)
       if (last < step) this.locked.delete(m);
       // Nobody turns round in a junction: it backs out of there first.
-      else if (this.turnsBack(m) && this.inJunction(m)) life.askBack(m);
+      else if (this.gaveUp(m) && this.inJunction(m)) life.askBack(m);
   }
   private inJunction(m: Mover): boolean {
     return [...(this.life.junctionTable?.holds(m) ?? [])].some((hold) => hold.inside);
   }
-  /** Of two, whoever is not in the junction yet, is shorter, or came later. */
+  /** Of two, whoever has room to, is not in the junction yet, is shorter, or came later. */
   private givesIn(m: Mover, other: Mover): boolean {
     if (isUrgent(m) || m.service) return false;
     if (isUrgent(other) || other.service) return true;
+    const cornered = (one: Mover) =>
+      this.life.time - (this.failed.get(one) ?? -Infinity) < MEET.retry;
     return (
-      (Number(this.inJunction(m)) - Number(this.inJunction(other)) ||
+      (Number(cornered(m)) - Number(cornered(other)) ||
+        Number(this.inJunction(m)) - Number(this.inJunction(other)) ||
         VEHICLES[m.vehicle!].length - VEHICLES[other.vehicle!].length ||
         m.rank - other.rank) < 0
     );
   }
-  /** Whether one turns back just now, as soon as there is room. */
-  turnsBack(m: Mover): boolean {
+  /** Whether one has waited long enough for whoever waits for it too. */
+  private gaveUp(m: Mover): boolean {
     const lock = this.locked.get(m);
     return (
       !!lock &&
@@ -244,6 +249,10 @@ export class Oncoming {
       !isUrgent(m) &&
       this.life.time - lock.since >= MEET.locked * (lock.gives ? 1 : 2)
     );
+  }
+  /** Whether one turns back just now, as soon as there is room. */
+  turnsBack(m: Mover): boolean {
+    return this.gaveUp(m) && !this.inJunction(m);
   }
   /** It has: whoever wanted to come through may thank it. */
   turned(m: Mover): void {
