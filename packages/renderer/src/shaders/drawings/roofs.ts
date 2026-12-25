@@ -37,7 +37,7 @@ export const Built = { none: 0, roof: 1, slab: 2, part: 3, ground: 4, street: 5 
 /** Up to how many m a character covers every building has its outline. */
 const CLOSE = 1.25;
 /** A roof fewer characters across than this is only its two slopes. */
-const PLAIN = 11;
+export const PLAIN = 11;
 /**
  * The light that falls out of a lit window onto the ground before it: so far, m, how much of it is
  * left there, and with which character. Up to how many m a character covers it shows.
@@ -84,6 +84,23 @@ bool stands(vec2 at, float high) { return abs(highAt(subOf(at)) - high) < 0.6; }
 vec2 cornerOf(int i) { return vec2(float(i & 1) * 2.0 - 1.0, float(i & 2) - 1.0); }
 `;
 
+/** Which building stands there. Needs `u_subId`. */
+export const idGlsl = /* glsl */ `uint idAt(ivec2 sub) {
+  uvec3 id = uvec3(texelFetch(u_subId, sub, 0).rgb * 255.0 + 0.5);
+  return id.r | id.g << 8u | id.b << 16u;
+}
+`;
+/** Its paint, and whether its roof is a slab. Needs `u_subId`, `u_slabs` and `builtGlsl`. */
+export const slabGlsl = /* glsl */ `// Which paint a roof has, from 1; 0 where its class says its color.
+int paintByte(ivec2 sub) { return int(texelFetch(u_subId, sub, 0).a * 255.0 + 0.5); }
+int paintAt(ivec2 sub) { return paintByte(sub) & ${PAINT_MASK}; }
+// Whether a roof is a bare slab, by its class, its record or its paint.
+bool slabAt(ivec2 sub) {
+  int built = int(u_look[classOf(sub)].a);
+  return built != ${Built.roof} || (u_slabs >> paintAt(sub) & 1) == 1 || texelFetch(u_subAttr, sub, 0).a == 0.0;
+}
+`;
+
 export const paintGlsl = /* glsl */ `
 uniform sampler2D u_subId;
 uniform sampler2D u_glyphs;
@@ -112,26 +129,14 @@ int stroke(float off, vec2 n) {
   return steep && slope < 0.55 && abs(at) + 0.5 * slope < 0.52 ? '|' : lean > 0.0 ? '\\' : '/';
 }
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
-uint idAt(ivec2 sub) {
-  uvec3 id = uvec3(texelFetch(u_subId, sub, 0).rgb * 255.0 + 0.5);
-  return id.r | id.g << 8u | id.b << 16u;
-}
-${homeGlsl}
+${idGlsl}${homeGlsl}
 // How much of a roof's light is left by who is up under it: a home knows, any other goes by its class.
 // What falls on it from outside, a street's lamp or a landmark's floodlights, stays.
 float awakeAt(ivec2 sub, vec4 seen) {
   vec4 home = homeAt(idAt(sub));
   return mix(home.a > 0.0 ? home.a : u_awake[classOf(sub)], 1.0, smoothstep(0.25, 0.5, lightOf(seen.rgb)));
 }
-// Which paint a roof has, from 1; 0 where its class says its color.
-int paintByte(ivec2 sub) { return int(texelFetch(u_subId, sub, 0).a * 255.0 + 0.5); }
-int paintAt(ivec2 sub) { return paintByte(sub) & ${PAINT_MASK}; }
-// Whether a roof is a bare slab, by its class, its record or its paint.
-bool slabAt(ivec2 sub) {
-  int built = int(u_look[classOf(sub)].a);
-  return built != ${Built.roof} || (u_slabs >> paintAt(sub) & 1) == 1 || texelFetch(u_subAttr, sub, 0).a == 0.0;
-}
-// A roof's own color, as full as a character needs it, and how much light falls on it.
+${slabGlsl}// A roof's own color, as full as a character needs it, and how much light falls on it.
 vec4 paintOf(ivec2 sub, vec4 seen) {
   // Pointed at, or picked.
   int state = int(texelFetch(u_glyphs, sub / ivec2(SUBS), 0).b * 255.0 + 0.5) & 3;
@@ -168,6 +173,64 @@ export type Kits = Readonly<Record<'home' | 'trade' | 'slope', readonly number[]
 /** Eight things to a word, by the hash's bits. */
 const packed = (kit: readonly number[]) =>
   `${kit.reduce((bits, kind, i) => bits + kind * 16 ** i, 0)}u`;
+
+/**
+ * Which thing stands at a place `mid` of a roof (`sub`), which lies along `walls`, and where, `place`,
+ * on this one or on a map that leans (roof-things.ts); returns false where none does. Then, whether it
+ * all fits on there. Both need `metersAt` and `u_things`.
+ */
+export const chosenGlsl = (
+  kits: Kits,
+  kind = 'int kind',
+  place = 'vec2 place',
+  slopes = 3,
+) => /* glsl */ `  float across = metersAcross();
+  int size = across < 0.6 ? 0 : across < ${CLOSE} ? 1 : 2;
+  float pitch = size == 0 ? 6.0 : size == 1 ? 7.5 : 12.0;
+  // Along and across the walls. The way to a thing is worked out from there too: some cards' sine is
+  // a little off, which kilometers from the meters' origin adds up to half a block.
+  vec2 meters = metersAt(mid) * walls;
+  vec2 block = floor(meters / pitch);
+  uint h = cellHash(ivec2(block) ^ ivec2(idAt(sub) & 4095u, size));
+  if ((h & 15u) > (slab ? 13u : ${slopes}u)) return false;
+  vec2 dice = vec2(float((h >> 8u) & 255u), float((h >> 16u) & 255u)) / 255.0;
+  ${place} = mid + walls * ((block + 0.4 + 0.2 * dice) * pitch - meters) * u_perMeter;
+  ${kind} = int((!slab ? ${packed(kits.slope)} : int(u_look[classOf(sub)].a) == ${Built.roof} ? ${packed(kits.home)} : ${packed(kits.trade)}) >> ((h >> 4u & 7u) * 4u) & 15u);
+  ivec3 stamp = u_things[kind];
+`;
+export const fitsGlsl = /* glsl */ `  // Its shape is even or odd: its middle is where the character it is counted from says.
+  vec2 center = (heart + 0.5 * vec2(stamp.xy & 1)) * u_box - u_offset;
+  vec2 reach = (vec2(stamp.xy) * 0.5 + (size == 2 ? 0.0 : 0.55)) * u_box;
+  vec4 id = texelFetch(u_subId, sub, 0), record = texelFetch(u_subClass, sub, 0);
+  for (int i = 0; i < 4; i++) {
+    ivec2 at = subOf(center + reach * cornerOf(i));
+    if (texelFetch(u_subId, at, 0) != id || (!slab && faceOf(texelFetch(u_subClass, at, 0)) != faceOf(record))) return false;
+  }
+`;
+
+/** The same in a fragment shader. On a map that leans they are drawn by themselves (roof-things.ts). */
+const standingGlsl = (
+  kits: Kits,
+) => /* glsl */ `// What stands on a roof: one thing at most on each block of it, where all of it fits, on a slope on
+// the one face of it. Blocks lie along the walls.
+bool standing(vec2 mid, ivec2 sub, mat2 walls, bool slab, float light) {
+${chosenGlsl(kits)}  vec2 heart = floor((place + u_offset) / u_box);
+  vec2 from = vec2(slot) - heart;
+  if (any(greaterThan(abs(from), vec2(5.0, 3.0)))) return false;
+${fitsGlsl}  if (kind == 0) {
+    // Washing is hung out and taken in line by line; a gust blows it to one side, where it flaps.
+    vec2 press = pressAt(place, metersAt(place));
+    uint line = h >> 24u;
+    int look = float(line) / 255.0 >= u_washing ? 1 : length(press) < 0.18 ? 0 : (press.x < 0.0 ? 4 : 2) + (int(u_time * 2.5) + int(line) & 1);
+    stamp.z += look * stamp.y;
+  }
+  vec4 one = stampAt(stamp, ivec2(from));
+  if (one.a == 0.0) return false;
+  glyph = int(one.a * 255.0 + 0.5) & 127;
+  ink = one.rgb * air * light;
+  return true;
+}
+`;
 
 /** Whatever only a map that leans has (tilt.ts); the other's program stays without it. */
 const tiltOnly = (tilted: boolean, glsl: string) => (tilted ? glsl : '');
@@ -231,7 +294,7 @@ void plainWall(vec2 foot, vec4 seen) {
 }
 `;
 
-export const roofFragment = ({ home, trade, slope }: Kits, kinds: number, tilted = false) =>
+export const roofFragment = (kits: Kits, kinds: number, tilted = false) =>
   letters(/* glsl */ `${drawingGlsl}
 ${builtGlsl}
 ${paintGlsl}
@@ -264,47 +327,7 @@ float unpacked(float place) { place = place * 2.0 - 1.0; return place * abs(plac
 ${lampGlsl}// Which face of its roof a record is on.
 bvec2 faceOf(vec4 record) { return greaterThan(record.ga, vec2(0.5)); }
 
-// What stands on a roof: one thing at most on each block of it, where all of it fits, on a slope on
-// the one face of it. Blocks lie along the walls.
-bool standing(vec2 mid, ivec2 sub, mat2 walls, bool slab, float light) {
-  float across = metersAcross();
-  int size = across < 0.6 ? 0 : across < ${CLOSE} ? 1 : 2;
-  float pitch = size == 0 ? 6.0 : size == 1 ? 7.5 : 12.0;
-  // Along and across the walls. The way to a thing is worked out from there too: some cards' sine is
-  // a little off, which kilometers from the meters' origin adds up to half a block.
-  vec2 meters = metersAt(mid) * walls;
-  vec2 block = floor(meters / pitch);
-  uint h = cellHash(ivec2(block) ^ ivec2(idAt(sub) & 4095u, size));
-  if ((h & 15u) > (slab ? 13u : 3u)) return false;
-  vec2 dice = vec2(float((h >> 8u) & 255u), float((h >> 16u) & 255u)) / 255.0;
-  vec2 place = mid + walls * ((block + 0.4 + 0.2 * dice) * pitch - meters) * u_perMeter;
-  int kind = int((!slab ? ${packed(slope)} : int(u_look[classOf(sub)].a) == ${Built.roof} ? ${packed(home)} : ${packed(trade)}) >> ((h >> 4u & 7u) * 4u) & 15u);
-  ivec3 stamp = u_things[kind];
-  vec2 heart = floor((place + u_offset) / u_box);
-  vec2 from = vec2(slot) - heart;
-  if (any(greaterThan(abs(from), vec2(5.0, 3.0)))) return false;
-  // Its shape is even or odd: its middle is where the character it is counted from says.
-  vec2 center = (heart + 0.5 * vec2(stamp.xy & 1)) * u_box - u_offset;
-  vec2 reach = (vec2(stamp.xy) * 0.5 + (size == 2 ? 0.0 : 0.55)) * u_box;
-  vec4 id = texelFetch(u_subId, sub, 0), record = texelFetch(u_subClass, sub, 0);
-  for (int i = 0; i < 4; i++) {
-    ivec2 at = subOf(center + reach * cornerOf(i));
-    if (texelFetch(u_subId, at, 0) != id || (!slab && faceOf(texelFetch(u_subClass, at, 0)) != faceOf(record))) return false;
-  }
-  if (kind == 0) {
-    // Washing is hung out and taken in line by line; a gust blows it to one side, where it flaps.
-    vec2 press = pressAt(place, metersAt(place));
-    uint line = h >> 24u;
-    int look = float(line) / 255.0 >= u_washing ? 1 : length(press) < 0.18 ? 0 : (press.x < 0.0 ? 4 : 2) + (int(u_time * 2.5) + int(line) & 1);
-    stamp.z += look * stamp.y;
-  }
-  vec4 one = stampAt(stamp, ivec2(from));
-  if (one.a == 0.0) return false;
-  glyph = int(one.a * 255.0 + 0.5) & 127;
-  ink = one.rgb * air * light;
-  return true;
-}
-${tiltOnly(tilted, plainWallGlsl)}
+${tilted ? '' : standingGlsl(kits)}${tiltOnly(tilted, plainWallGlsl)}
 void draw(vec2 mid, vec4 seen) {
   ivec2 sub = subOf(mid);
   vec4 record = texelFetch(u_subClass, sub, 0);
@@ -392,7 +415,7 @@ void draw(vec2 mid, vec4 seen) {
     ink = edge || u_far ? paint.rgb * shine : (lights ? vec3(1.0, 0.98, 0.86) : vec3(0.72, 0.76, 0.8)) * mix(air, vec3(1.0), u_night) * shine * (lights ? 1.1 : mix(0.62, 0.92, lit));
     return;
   }
-  if (!u_far && !past && make != ${RoofMake.hall} && (slab || !plain) && standing(mid, sub, walls, slab, paint.a)) return;
+  ${tilted ? '' : `if (!u_far && !past && make != ${RoofMake.hall} && (slab || !plain) && standing(mid, sub, walls, slab, paint.a)) return;`}
 
   open_ = vec3(0.0);
   plainly = u_far || plain;

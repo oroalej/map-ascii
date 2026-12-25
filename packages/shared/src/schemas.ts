@@ -38,6 +38,7 @@ import {
   TREE_LOOKS,
 } from './climate';
 import { FACADE_MATERIALS, FACADE_SIGN, FACADE_STYLES, MOST_FACADES } from './facades';
+import { MOST_BILLBOARDS } from './billboards';
 import { MOST_SCREENS } from './screens';
 import {
   DEFAULT_RHYTHM,
@@ -1540,6 +1541,18 @@ export const Screen = z.strictObject({
     .tuple([z.string().regex(CLOCK_TIME_PATTERN), z.string().regex(CLOCK_TIME_PATTERN)])
     .refine(([from, to]) => from !== to, { message: 'it is never on' })
     .optional(),
+  /** Who says that it stands there, or that nobody does: "Illustrative: …". */
+  source: z.string().min(1),
+});
+
+/** A big billboard beside a highway (billboards.ts). */
+export const Billboard = z.strictObject({
+  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a slug'),
+  /** The middle of its foot: off the street, and clear of the houses. */
+  at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]),
+  facing: z.number().min(0).lt(360),
+  width: z.number().min(6).max(24).optional(),
+  single: z.boolean().optional(),
   /** Who says that it stands there, or that nobody does: "Illustrative: …". */
   source: z.string().min(1),
 });
@@ -3096,6 +3109,14 @@ export const City = z
     screens: z
       .array(Screen)
       .max(MOST_SCREENS)
+      .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, {
+        message: 'duplicate id',
+      })
+      .optional(),
+    /** The billboards along its highways, for the tilted map (billboards.ts). */
+    billboards: z
+      .array(Billboard)
+      .max(MOST_BILLBOARDS)
       .refine((all) => new Set(all.map(({ id }) => id)).size === all.length, {
         message: 'duplicate id',
       })

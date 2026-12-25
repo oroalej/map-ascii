@@ -49,6 +49,7 @@ export * from './utilities';
 export * from './flat-geometry';
 export * from './runoff';
 export * from './screens';
+export * from './billboards';
 export * from './processions';
 export * from './emergency-network';
 export * from './signal-layout-runtime';

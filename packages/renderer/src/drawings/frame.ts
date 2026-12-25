@@ -76,6 +76,8 @@ export type DrawingFrame = PickGrid & {
   carried?: CarriedLook | undefined;
   /** 0-1: how much of the lamps' light on the water is drawn by itself, over the ground (river/). */
   waterLit?: number | undefined;
+  /** Draws the billboards, on a map that leans (billboards/). */
+  billboards?: Drawing | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
   /** Draw the rainwater that runs down the streets, while there is any: near, and from afar (runoff/). */

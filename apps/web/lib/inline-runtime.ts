@@ -1,4 +1,5 @@
 import type {
+  BillboardLook,
   Dish,
   FacadeLook,
   RuntimeCityLife,
@@ -16,6 +17,8 @@ export type InlineRuntime = {
   facades?: readonly FacadeLook[] | undefined;
   /** Its big LED screens (the city pack's `screens`). */
   screens?: readonly ScreenLook[] | undefined;
+  /** The billboards along its highways (the city pack's `billboards`). */
+  billboards?: readonly BillboardLook[] | undefined;
 };
 
 /** Decode synchronously before rendering consumers; no network or delayed initialization. */

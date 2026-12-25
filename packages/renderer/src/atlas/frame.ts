@@ -56,6 +56,7 @@ import { cursorRipplesEnabled, lifePointer, pointLife, selectedIndex } from './p
 import { lookInView, readClasses } from './reads';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { drawStill } from './still';
+import { stepBillboards } from './billboards';
 import { stepScreens } from './screens';
 import { flooding, stormsHere } from './storm';
 import { gatherPalay, shownFixtures } from './street';
@@ -128,6 +129,7 @@ const drawnNow = (
               ...fire.fireTouches,
             ]
           : answers.touching,
+      billboards: atlas.billboards.all?.draw,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
       waterLit: watered(atlas)?.lit({ view: v, weather, focused: isFocused(atlas.focus) }),
@@ -210,6 +212,8 @@ const drawOver = (
   if (!picture.targets || !picture.programs || !picture.themeRes) return;
   const { scene, crowned, lined } = picture.still!;
   stepScreens(atlas, time);
+  // They are drawn with what stands still, and change no more often.
+  if (fresh) stepBillboards(atlas, !!tiltOf(atlas.tilt, v), weather.wind);
   const drawn = drawnNow(atlas, now, v, time, weather, playing, told, fresh);
   let printVehicles: (() => void) | undefined;
   asciiPass(gl, picture.programs, scene, picture.targets, {
@@ -378,6 +382,7 @@ const drawFrame = (
         pace.stillCostMs,
         events.folkloreQuads.length ||
           rolling ||
+          atlas.billboards.all?.lively ||
           (day.season?.fireworks && atlas.camera.zoom < FIREWORKS.hideZoom) ||
           answers.touching.some(({ shake }) => shake) ||
           (misty && atlas.reads.mistShows && wild.mistTrail?.lively(now))

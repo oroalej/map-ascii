@@ -34,7 +34,7 @@ const asked = (zoom: number, { failed = '', pending = '', streets = true } = {})
   linkDrawings(gl, {} as Programs, camera(zoom), streets);
   return names;
 };
-const LEANING = ['ascii-tilt', 'ascii-leans', 'ascii-roofs-tilted', 'ascii-walls-tilted', 'ascii-facades', 'ascii-uprights']; // prettier-ignore
+const LEANING = ['ascii-tilt', 'ascii-leans', 'ascii-roofs-tilted', 'ascii-walls-tilted', 'ascii-facades', 'ascii-roof-things', 'ascii-uprights']; // prettier-ignore
 beforeEach(() => vi.clearAllMocks());
 
 it('asks for the streets, the trees, the roofs and whoever moves, in that order', () => {

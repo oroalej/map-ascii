@@ -100,6 +100,7 @@ export type Seen =
   | 'frogs'
   | 'termites'
   | 'screens'
+  | 'billboards'
   | Known
   | 'corn'
   | 'sugarcane'

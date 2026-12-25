@@ -22,6 +22,7 @@ import { tapFestive } from './events';
 import { dropHold } from './holds';
 import { isDark, lampAnswers, lampAt, reportOutage, signalAt } from './mains';
 import { cellDev } from './picture';
+import { pressBillboard } from './billboards';
 import { pressScreen } from './screens';
 import { blowCloud, clearFog, splashFalls } from './slopes';
 import { type AtlasState, lifeActive } from './state';
@@ -296,7 +297,12 @@ export const tapAt = (atlas: AtlasState, point: [number, number], pointerType: s
   const lamp = light ? undefined : lampAt(atlas, point, pointerType);
   const signal = light && { seed: light.signal.seed, midBlock: light.signal.midBlock };
   clicks.tapFollowed = clicks.tapFactual = false;
-  if (blowCloud(atlas, point) || pressScreen(atlas, point, pointerType)) return;
+  if (
+    blowCloud(atlas, point) ||
+    pressScreen(atlas, point, pointerType) ||
+    pressBillboard(atlas, point)
+  )
+    return;
   const falls = splashFalls(atlas, [at[0], at[1]]);
   wild.wildlife?.poke(at);
   wild.fields?.poke(at);

@@ -31,6 +31,7 @@ import {
   linkWalls,
   looksOf,
 } from './drawings/roofs';
+import { drawRoofThings, linkRoofThings } from './drawings/roof-things';
 import { linkShade } from './drawings/shade';
 import { drawSteam } from './drawings/steam';
 import { drawStreaks } from './drawings/streaks';
@@ -91,11 +92,13 @@ const GROUND: readonly Drawing[] = [
   (gl, programs, targets, frame) => frame.paddies?.(gl, programs, targets, frame),
   drawFog,
   drawRoofs,
+  drawRoofThings,
   drawFarStreets,
   (gl, programs, targets, frame) => frame.runoff?.far(gl, programs, targets, frame),
   drawFarPetals,
   grounded(drawLeafShadows),
   drawFurniture,
+  (gl, programs, targets, frame) => frame.shown && frame.billboards?.(gl, programs, targets, frame),
   grounded(drawDrips),
   drawLeaves,
 ];
@@ -104,9 +107,15 @@ const GROUND: readonly Drawing[] = [
 const tilted = (...[gl, programs, targets, frame]: Parameters<Drawing>): DrawingFrame => {
   const ready =
     frame.tilt &&
-    [linkTilt, linkLeans, linkTiltedRoofs, linkTiltedWalls, linkFacades, linkUprights].every(
-      (link) => link(gl, programs),
-    );
+    [
+      linkTilt,
+      linkLeans,
+      linkTiltedRoofs,
+      linkTiltedWalls,
+      linkFacades,
+      linkRoofThings,
+      linkUprights,
+    ].every((link) => link(gl, programs));
   return ready
     ? {
         ...frame,

@@ -88,6 +88,7 @@ const PLACES: Record<
     | 'lamp'
     | 'outage'
     | 'roofing'
+    | 'billboard'
     | 'fire'
     | 'drain'
     | 'pet'
@@ -132,6 +133,13 @@ const ROOFING: Record<Extract<Interaction, { kind: 'roofing' }>['did'], Answer> 
   tears: { name: 'sheetRattle', rate: 0.85 },
   lands: { name: 'sheetClang' },
   weighs: { name: 'thump', rate: 1.25, gain: 0.45 },
+};
+
+/** The tarp of a billboard: it flaps, tears off its frame, and comes down in a heap. */
+const BILLBOARD: Record<Extract<Interaction, { kind: 'billboard' }>['did'], Answer> = {
+  flaps: { name: 'tarpFlap', rate: 0.8, gain: 1.1 },
+  tears: { name: 'tarpPull', rate: 0.7, gain: 1.4 },
+  lands: { name: 'tarpFlap', rate: 0.6, gain: 1.2 },
 };
 
 /** What breaks in a house on fire: a beam, or the glass of a window. */
@@ -303,6 +311,7 @@ export function answer(
   }
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
   if (tap.kind === 'roofing') return past ? [] : [ROOFING[tap.did]];
+  if (tap.kind === 'billboard') return past ? [] : [BILLBOARD[tap.did]];
   if (tap.kind === 'fire') return past ? [] : [BLAZE[tap.did]];
   if (tap.kind === 'drain') return [DRAIN[tap.did]];
   if (tap.kind === 'sparks') return [arcOf(tap.loud)];
@@ -420,6 +429,7 @@ export function byItself(tap: Interaction): ShotName | undefined {
   if (tap.kind === 'signal') return tap.went === 'mended' ? 'flasher' : undefined;
   if (tap.kind === 'sparks') return arcOf(tap.loud).name;
   if (tap.kind === 'roofing') return ROOFING[tap.did].name;
+  if (tap.kind === 'billboard') return BILLBOARD[tap.did].name;
   if (tap.kind === 'fire') return BLAZE[tap.did].name;
   if (tap.kind === 'slap') return 'splash';
   if (tap.kind === 'cheers') return 'cheer';

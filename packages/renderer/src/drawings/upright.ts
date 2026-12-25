@@ -9,8 +9,10 @@ import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
+import type { ProgramInfo } from '../program-info';
 import { roadPlace } from '../roads';
 import {
+  FITTED,
   KINDS,
   NOTHING,
   Upright,
@@ -19,7 +21,7 @@ import {
 } from '../shaders/drawings/upright';
 import { sunward } from '../sunlight';
 import type { TileId } from '../tiles';
-import { drawingUniforms, Marked, type Drawing } from './frame';
+import { drawingUniforms, Marked, windUniforms, type Drawing } from './frame';
 import { stampSheet, stampSize, type Looks, type Stamp } from './furniture';
 import { shownOf, tiltUniforms } from './tilt';
 
@@ -103,28 +105,43 @@ export class Uprights<Name extends string = string> {
    * A flat piece: from a corner to the next, and from there to the one beside. A wall goes along its
    * foot and up; a roof along and across. Its `front` is the side on which it runs to the right, or for
    * what lies flat the one that is seen; without a `back` it is the same from both. The picture is
-   * stretched over all of it, or repeats every so many m.
+   * stretched over all of it, or repeats every so many m, or is as large as it was drawn if it `fits`, for
+   * words: what is in its corner fills the rest. Once the streetlights are on it is so brightly
+   * `lit`, as by lamps of its own.
    */
   sheet(
     [x, y, high]: Spot,
     next: Spot,
     beside: Spot,
-    look: { front: Name | null; back?: Name | null; ink?: number; every?: number },
+    look: {
+      front: Name | null;
+      back?: Name | null;
+      ink?: number;
+      every?: number;
+      fits?: boolean;
+      lit?: number;
+    },
   ) {
-    const { front, back = front, ink = PALE, every } = look;
+    const { front, back = front, ink = PALE, every, fits, lit = 0 } = look;
     const along = apart([x, y, high], next);
     const long = Math.hypot(along[0], along[1]) / this.meter;
-    const times = every ? Math.max(1, Math.min(250, Math.round(long / every))) : 0;
+    const repeats = every ? Math.max(1, Math.min(250, Math.round(long / every))) : 0;
+    const times = fits ? FITTED : repeats;
     const drawn = this.named(front) + 256 * this.named(back);
-    this.add([x, y, high], along, apart([x, y, high], beside), [Upright.sheet + KINDS * times, drawn, 0, ink]); // prettier-ignore
+    this.add([x, y, high], along, apart([x, y, high], beside), [Upright.sheet + KINDS * times, drawn, lit, ink]); // prettier-ignore
   }
 
   /**
    * A picture that is upright on the screen, with its middle there. `on` as for what stands on a flat
    * map: 1 shines day and night, 0 with the streetlights, -1 not at all; `tint` is life/lights.ts's.
+   * One that `moves` (shaders/drawings/streets.ts `Moves`) goes through its `looks`, each `seed` on its own.
    */
-  stamp(at: Spot, picture: Name, { ink = PALE, on = 0, tint = 0, look = 0 } = {}) {
-    this.add(at, NOWHERE, NOWHERE, [Upright.stamp + KINDS * tint, this.named(picture) + 256 * look, on, ink]); // prettier-ignore
+  stamp(
+    at: Spot,
+    picture: Name,
+    { ink = PALE, on = 0, tint = 0, look = 0, moves = 0, seed = 0, looks = 1 } = {},
+  ) {
+    this.add(at, [moves, seed & 31, looks], NOWHERE, [Upright.stamp + KINDS * tint, this.named(picture) + 256 * look, on, ink]); // prettier-ignore
   }
 
   private named(name: Name | null) {
@@ -209,27 +226,46 @@ export function drawUprights(
 ): void {
   if (!uprights.length || !frame.shown) return;
   const info = linkUprights(gl, programs);
-  const shown = shownOf(programs);
-  if (!info || !shown) return;
+  if (!info || !shownOf(programs)) return;
   const { vao, stamps, places } = ready(gl, programs, uprights);
-  const { view, grid, lighting } = frame;
-  gl.useProgram(info.program);
-  const uniforms = {
-    ...drawingUniforms(targets, frame),
-    ...tiltUniforms(targets, frame),
-    u_slots: frame.slots,
-    u_place: roadPlace(frame.placement.tileMatrix(uprights.tile), targets, view, grid),
-    u_sun: sunward(frame.sun),
+  const count = uprights.length / UPRIGHT_STRIDE;
+  raise(info, { vao, count, tells }, gl, programs, targets, frame, {
+    u_place: roadPlace(frame.placement.tileMatrix(uprights.tile), targets, frame.view, frame.grid),
     u_stamps: stamps,
     u_places: places,
-    u_large: Math.min(stampSize(frame.metersPerPx * frame.box[0]), 2),
-    u_lamps: lighting.u_lampShow * Math.min(1, Math.max(0, 1.5 - 2 * lighting.u_lampDay)),
-    u_day: frame.daylight * (1 - 0.4 * (frame.weather.gloom ?? frame.weather.rain)),
-    u_tells: false,
-  };
-  setChangedUniforms(info, uniforms, programs.fullUniforms);
+  });
+}
+
+/** The same for records that `info` finds by itself (roof-things.ts), with what it asks for besides. */
+export function raise(
+  info: ProgramInfo,
+  { vao, count, tells }: { vao: WebGLVertexArrayObject; count: number; tells: boolean },
+  ...[gl, programs, targets, frame, given]: [
+    ...Parameters<Drawing>,
+    Parameters<typeof setChangedUniforms>[1],
+  ]
+): void {
+  const shown = shownOf(programs);
+  if (!shown) return;
+  const { lighting } = frame;
+  gl.useProgram(info.program);
+  setChangedUniforms(
+    info,
+    {
+      ...drawingUniforms(targets, frame),
+      ...windUniforms(frame),
+      ...tiltUniforms(targets, frame),
+      ...given,
+      u_slots: frame.slots,
+      u_sun: sunward(frame.sun),
+      u_large: Math.min(stampSize(frame.metersPerPx * frame.box[0]), 2),
+      u_lamps: lighting.u_lampShow * Math.min(1, Math.max(0, 1.5 - 2 * lighting.u_lampDay)),
+      u_day: frame.daylight * (1 - 0.4 * (frame.weather.gloom ?? frame.weather.rain)),
+      u_tells: false,
+    },
+    programs.fullUniforms,
+  );
   gl.bindVertexArray(vao);
-  const count = uprights.length / UPRIGHT_STRIDE;
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
   gl.enable(gl.STENCIL_TEST);
