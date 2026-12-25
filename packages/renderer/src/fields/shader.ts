@@ -13,6 +13,7 @@ import { Front, frontGlsl } from './fronts';
 import { Look } from './farms';
 import { HUT, LAND } from './land';
 import { layGlsl } from './lay-glsl';
+import { HEDGE_TEXEL, hedgeGlsl } from './hedges';
 import { mirrorGlsl } from './mirror';
 import { PATCH } from './plots';
 
@@ -45,6 +46,7 @@ ${gustGlsl}
 ${mirrorGlsl}
 ${frontGlsl}
 ${layGlsl}
+uniform float u_dry;           // the share of the grass that is straw
 uniform float u_home;          // 0-1: how bright the lamp of a farm hut is
 ivec4 bytes(ivec2 at) { return ivec4(texelFetch(u_plots, at, 0) * 255.0 + 0.5); }
 // How high a wave stands over a place, 0-1: noise the wind carries along, drawn out across its way.
@@ -64,6 +66,7 @@ int stroke(vec2 way, vec2 wide, int flat_, int up) {
 }
 // How much ground a line one character thick takes across itself, m.
 float thick(vec2 across, vec2 wide) { return max(abs(across.x) * wide.x, abs(across.y) * wide.y); }
+${hedgeGlsl}
 // A plant that is all leaves round its middle, seen from above: which way its leaf there points, and
 // how far out that is, 0-1, or beyond.
 float crownAt(vec2 at, float apart_, float reach_, float leaves, float sway, float coarse, out vec2 to, out bool leaf, out float own) {
@@ -96,7 +99,8 @@ void main() {
   vec2 p = lies.p, along = lies.along, away = lies.away, stretch = vec2(lies.stretch, 1.0);
   ivec2 patch_ = lies.patch_;
   ivec4 cut = bytes(patch_ + ivec2(${3 * PATCH.plot}, 0));
-  if (cut.a > 127) { p = p.yx; stretch = stretch.yx; vec2 swap = along; along = away; away = swap; }
+  bool turned_ = cut.a > 127;
+  if (turned_) { p = p.yx; stretch = stretch.yx; vec2 swap = along; along = away; away = swap; }
   // How much of it a line of characters across it takes, and one along it, m.
   vec2 wide = vec2(thick(along, cell), thick(away, cell)) / stretch;
   int half_ = p.y < ${float(LAND.deep)} ? 0 : 1;
@@ -130,12 +134,13 @@ void main() {
     float(work.b * 256 + work.a) / 65535.0, grain, rough);
   int look = done ? own.b : work.r;
 
+  bool grass = look == ${Look.pasture};
   bool rice = look >= ${Look.seedlings} && look <= ${Look.gold};
   bool wet = look == ${Look.water} || look == ${Look.seedlings};
   bool tall = look >= ${Look.cassava} && look <= ${Look.coconut} || look == ${Look.corn} || look == ${Look.tassels} || look == ${Look.cane} || look == ${Look.plumes};
   vec2 press = vec2(0.0);
   float wave = 0.0;
-  if (rice || wet || tall) {
+  if (rice || wet || tall || grass) {
     press = pressAt(at, meters);
     wave = min(length(press), 1.0);
     float near = 1.0 - smoothstep(${CALM.map(float).join(', ')}, max(wide.x, wide.y));
@@ -278,6 +283,60 @@ void main() {
       glyph = grain < 0.34 ? ',' : grain < 0.5 ? '.' : grain < 0.56 ? '~' : ' ';
       color = grain < 0.34 ? vec3(0.26, 0.42, 0.2) : vec3(0.44, 0.33, 0.2);
     }
+  } else if (look == ${Look.burnt}) {
+    // Ash, black and gray, with bits of straw that the fire left; and then shoots off the old roots,
+    // a row at a time from one side.
+    float rows = max(1.0, floor((to.y - from.y) / wide.y)), up = tone * 1.25 * rows - float(row_.y);
+    bool shoot = up > 0.0 && ((row_.x + row_.y) & 1) == 0 && speck < 0.42 + 0.1 * up;
+    glyph = shoot ? (up > 0.45 * rows ? (grain < 0.5 ? '"' : grain < 0.86 ? ''' : 'v') : up > 0.15 * rows ? (grain < 0.5 ? '"' : ''') : grain < 0.7 ? ''' : ',')
+      : grain < 0.05 ? '~' : grain < 0.1 ? '-' : grain < 0.34 ? '%' : grain < 0.6 ? ':' : grain < 0.82 ? '#' : '.';
+    color = shoot ? mix(vec3(0.66, 1.0, 0.42), vec3(0.42, 0.74, 0.32), min(1.0, up / rows)) * (0.8 + 0.2 * grain)
+      : grain < 0.1 ? vec3(0.5, 0.37, 0.24) : speck > 0.9 ? vec3(0.5, 0.48, 0.49) : vec3(0.21, 0.19, 0.2) * (0.6 + 0.7 * speck);
+  } else if (look == ${Look.beds}) {
+    // Strips along the water, each of one vegetable and at a time of its own; the farther up, the more
+    // of them go together, as one is less than a character then.
+    vec2 spot = turned_ ? (p - from).yx : p - from, room = turned_ ? (to - from).yx : to - from;
+    float across_ = thick(lies.away, cell), bed = 2.6;
+    for (int i = 0; i < 3; i++) if (bed < 1.7 * across_) bed *= 2.0;
+    float strip = floor(spot.y / bed), into = spot.y - strip * bed;
+    uint h2 = cellHash(ivec2(strip * bed / 2.6, texel.x * 131 + texel.y));
+    int crop = int((h2 & 255u) % 6u);
+    float age = fract(tone + float(h2 >> 8u & 255u) / 255.0), along_ = spot.x / room.x;
+    if ((h2 >> 16u & 1u) == 0u) along_ = 1.0 - along_;
+    bool rung = (int(floor(spot.x / thick(lies.along, cell))) & 1) == 0;
+    // Dug over, sown from one end, up, ready, and picked from that end again.
+    float grown = smoothstep(0.16, 0.6, age);
+    bool sown = age > 0.08 + 0.08 * along_, picked = age > 0.84 + 0.14 * along_;
+    if (into < 0.17 * bed + 0.001 && into < across_ * 1.05) { glyph = grain < 0.4 ? '.' : ' '; color = vec3(0.6, 0.45, 0.3) * 0.8; }
+    else if (!sown || picked) {
+      glyph = picked && age < 0.98 && speck < 0.3 ? ',' : grain < 0.6 ? stroke(lies.along, cell, '=', '|') : grain < 0.8 ? '-' : '.';
+      color = (picked ? vec3(0.62, 0.5, 0.32) : vec3(0.52, 0.33, 0.21)) * (0.72 + 0.28 * speck);
+    } else if (grown < 0.2) { glyph = rung ? (speck < 0.6 ? ''' : ',') : grain < 0.3 ? '.' : ' '; color = rung ? vec3(0.62, 1.0, 0.42) : vec3(0.52, 0.36, 0.24); }
+    else {
+      // Pechay, water spinach, beans on their poles, tomatoes, eggplant, and chayote over its frame.
+      bool gap = grown < 0.7 && !rung && grain < 0.5;
+      glyph = gap ? '.' : crop == 0 ? (rung ? '@' : '*') : crop == 1 ? (grain < 0.5 ? '~' : 's') : crop == 2 ? (rung ? 'X' : '/')
+        : crop == 3 ? '%' : crop == 4 ? (grain < 0.5 ? '&' : '%') : (rung ? '#' : '%');
+      color = crop == 0 ? vec3(0.74, 1.0, 0.42) : crop == 1 ? vec3(0.24, 0.78, 0.42) : crop == 2 ? vec3(0.56, 0.86, 0.26)
+        : crop == 3 ? vec3(0.34, 0.68, 0.24) : crop == 4 ? vec3(0.32, 0.62, 0.46) : vec3(0.5, 0.92, 0.5);
+      color = (gap ? vec3(0.5, 0.35, 0.24) : color) * (0.74 + 0.26 * speck);
+      bool ripe = age > 0.62 && speck > 0.76;
+      if (ripe && crop == 3) { glyph = 'o'; color = vec3(1.0, 0.36, 0.22); }
+      if (ripe && crop == 4) { glyph = '6'; color = vec3(0.7, 0.4, 0.86); }
+    }
+  } else if (look == ${Look.grazed} || grass) {
+    // Knee high, in tufts, and with seed heads that the wind goes through; eaten, it is short and pale.
+    float straw = clamp(1.3 * u_dry + 0.3 * (speck - 0.5), 0.0, 0.8);
+    if (grass) {
+      glyph = grain < 0.34 ? '"' : grain < 0.52 ? ';' : grain < 0.68 ? 'v' : grain < 0.86 ? ''' : ',';
+      if (wave > 0.4) glyph = grain < 0.6 ? over : '~';
+      color = mix(vec3(0.34, 0.76, 0.3), vec3(0.76, 0.7, 0.34), straw) * (0.68 + 0.32 * speck);
+      color = mix(color, vec3(0.88, 0.96, 0.6), 0.5 * wave);
+    } else {
+      bool dung = (h >> 16u & 255u) < 3u;
+      glyph = dung ? 'o' : grain < 0.4 ? '.' : grain < 0.62 ? ',' : grain < 0.7 ? ''' : ' ';
+      color = dung ? vec3(0.42, 0.3, 0.18) : mix(vec3(0.72, 0.84, 0.46), vec3(0.86, 0.76, 0.48), straw) * (0.66 + 0.3 * speck);
+    }
   } else if (tall) {
     // Corn stands in rows with earth between them until its leaves meet; cane closes over them.
     bool cane = look == ${Look.cane} || look == ${Look.plumes}, old = look == ${Look.tassels} || look == ${Look.plumes};
@@ -356,6 +415,10 @@ void main() {
       if (wet) color *= 1.0 - 0.45 * u_dusk;
     }
   }
+  // A hedge stands over the dike it is planted on.
+  int leaf_;
+  vec3 tint;
+  if (lies.seam > 1.5 && hedgeAt(lies, bytes(patch_ + ivec2(${HEDGE_TEXEL}, 0)).rg, cell, grain, speck, leaf_, tint)) { glyph = leaf_; color = tint; }
   // Half of the moon's own light, as the crops around them have it (shaders/drawings/trees.ts).
   color = mix(color, moonlit(color, lightOf(seen.rgb)), 0.5);
   put(glyph, min(color * light, vec3(1.0)), seen);

@@ -6,9 +6,11 @@ import { createTexture, setChangedUniforms, type CellTargets, type GL } from '..
 import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
 import { SKY } from '../life/sky';
+import { EVERGREEN, type YearNow } from '../life/year';
 import type { ProgramInfo } from '../program-info';
 import { fullscreenVertex } from '../shaders/fullscreen';
 import { mirrorUniforms, type Moment } from './mirror';
+import { hedgeUniforms } from './hedges';
 import type { FieldLay } from './lay';
 import { ARCS, packArcs, SQUARES } from './lay-glsl';
 import type { Box, Ground } from './land';
@@ -86,6 +88,8 @@ export function drawPaddies(
   ground: Ground,
   /** What is in view, m. */
   view: Box,
+  /** How the plants stand, and of which kind of tree the hedges are. */
+  { nature, hedge }: { nature: YearNow; hedge?: string | undefined } = { nature: EVERGREEN },
 ): void {
   if (characterMeters(frame.view.camera) > FARTHEST) return;
   const info = optionalProgram(gl, programs, 'ink-paddies', fullscreenVertex, paddyFragment);
@@ -124,6 +128,8 @@ export function drawPaddies(
       u_arcs: arcs,
       u_near: near,
       u_lay: [...lay.corner, lay.cols, lay.rows],
+      ...hedgeUniforms(hedge, frame.species, nature),
+      u_dry: nature.dry,
       u_home: homeLight(frame.daylight, moment.minutes),
       u_ground: unwrapped(frame.lighting.u_meterOrigin, view),
     },

@@ -23,6 +23,9 @@ import {
   cropDate,
   type FieldCropConfig,
   type UplandConfig,
+  type GardenConfig,
+  type PastureConfig,
+  type HedgeConfig,
   type CropCalendar,
   type ClimateConfig,
   MAX_LOWLANDS,
@@ -1641,6 +1644,11 @@ export const UplandSchema = z.strictObject({
   source: z.string().min(1),
   notes: z.string().optional(),
 }) satisfies z.ZodType<UplandConfig>;
+const sourced = { source: z.string().min(1), notes: z.string().optional() };
+const fieldShare = z.number().min(0).max(1);
+export const GardenSchema = z.strictObject({ share: fieldShare, ...sourced }) satisfies z.ZodType<GardenConfig>; // prettier-ignore
+export const PastureSchema = z.strictObject({ areas: CropAreas, ...sourced }) satisfies z.ZodType<PastureConfig>; // prettier-ignore
+export const HedgeSchema = z.strictObject({ share: fieldShare, tree: z.string().min(1), ...sourced }) satisfies z.ZodType<HedgeConfig>; // prettier-ignore
 export const FieldCropSchema = z
   .strictObject({
     plant: z.enum(FIELD_PLANTS),
@@ -1678,11 +1686,19 @@ export const Climate = z
         rice: CropCalendarSchema.optional(),
         others: z.array(FieldCropSchema).min(1).optional(),
         upland: UplandSchema.optional(),
+        gardens: GardenSchema.optional(),
+        pastures: PastureSchema.optional(),
+        hedges: HedgeSchema.optional(),
+        whirls: z.strictObject(sourced).optional(),
         lay: z.literal(true).optional(),
       })
-      .refine(({ rice, others, upland, lay }) => (!others && !upland && !lay) || !!rice, {
+      .refine(({ rice, ...others }) => Object.values(others).every((of) => !of) || !!rice, {
         path: ['rice'],
         message: 'needs rice, whose farms they take some of',
+      })
+      .refine(({ gardens, lay }) => !gardens || !!lay, {
+        path: ['gardens'],
+        message: 'needs lay, which says what lies beside water',
       })
       .optional(),
     mist: MistSchema.optional(),
@@ -1716,6 +1732,13 @@ export const Climate = z
     runoff: z.strictObject({ source: z.string().min(1) }).optional(),
   })
   .superRefine((climate, ctx) => {
+    const tree = climate.crops?.hedges?.tree;
+    if (tree && !climate.trees?.kinds?.some(({ name }) => name === tree))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['crops', 'hedges', 'tree'],
+        message: `${tree} is none of climate.trees.kinds`,
+      });
     if (climate.mountain?.rain && !climate.rivers)
       ctx.addIssue({
         code: 'custom',

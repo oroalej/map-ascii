@@ -14,6 +14,7 @@ import { walkFlap } from '../../life/people';
 import type { VisibleAgent } from '../../life/simulate';
 import type { LiveTouch } from '../../touch/touches';
 import type { LngLat, WildCue } from '../../wildlife/scene';
+import { inside } from '../../wildlife/plane';
 import { onTrip, tripFlap } from '../commute';
 import { cornerOf, laneTimes, roundOf, shiftOf, WORK, type Farm } from '../farms';
 import { PLANTER } from '../figures/planters';
@@ -558,7 +559,7 @@ export class Planters implements Crew {
         const person = people[i]!;
         const { at: spot, way, act, step, sets: count } = doing[k]!;
         const place = stand(ground, farm, spot, way);
-        if (!inside(scene, place)) return;
+        if (!inside(scene.bounds, [place.lng, place.lat], OUTSIDE)) return;
         const near = scene.pointer && apart(scene.pointer, seen[k]!) < Math.max(LOOK.near[0], LOOK.near[1] * wide); // prettier-ignore
         if (near) this.moods.set(person.id, { ...this.moods.get(person.id), looks: clock });
         const mood = this.moods.get(person.id);
@@ -635,7 +636,7 @@ export class Planters implements Crew {
       // The first of a round are set down before it begins.
       if ((at < from || at >= to) && at - round < from) continue;
       const [lng, lat] = ground.mapIn(farm, spot);
-      if (!inside({ bounds }, { lng, lat })) continue;
+      if (!inside(bounds, [lng, lat], OUTSIDE)) continue;
       touches.push({
         id,
         at: [lng, lat],
@@ -699,17 +700,6 @@ export class Planters implements Crew {
     this.poked = undefined;
     this.last = this.heard = -Infinity;
   }
-}
-
-const LATITUDE_M = 111_320;
-/** Whether a place is in the view, or close enough to it to be seen to come in. */
-function inside(
-  { bounds: [west, south, east, north] }: Pick<FieldScene, 'bounds'>,
-  { lng, lat }: { lng: number; lat: number },
-): boolean {
-  const y = OUTSIDE / LATITUDE_M,
-    x = y / Math.cos((lat * Math.PI) / 180);
-  return lng > west - x && lng < east + x && lat > south - y && lat < north + y;
 }
 
 /** What somebody looks like at what they do, the visitor's doings over it. */

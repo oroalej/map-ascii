@@ -253,6 +253,26 @@ describe('crops beside rice', () => {
     ])
       expect(climate({ rice: palay, upland: { ...upland, ...wrong } })).toBe(false);
   });
+
+  it('may have vegetables by the water, pastures, hedges and whirls of dust among them', () => {
+    const problems = (crops: object, kinds: object[] = []) => {
+      const { error } = Climate.safeParse({ wind: [], default: { from: 90, strength: 'breeze' }, source: 'S', crops: { rice: palay, ...crops }, ...(kinds.length && { trees: { mix: { dome: 1 }, kinds, source: 'S' } }) }); // prettier-ignore
+      return (error?.issues ?? []).map(({ path }) => path.join('.'));
+    };
+    const palay = { ...rice([{ from: '03-01', stage: 'growing' }, { from: '12-01', stage: 'flooded' }])!.rice! }; // prettier-ignore
+    const gardens = { share: 0.8, source: 'S' };
+    expect(problems({ gardens, lay: true })).toEqual([]);
+    // Only the lay knows what lies beside water.
+    expect(problems({ gardens })).toEqual(['crops.gardens']);
+    expect(problems({ gardens: { ...gardens, share: 2 }, lay: true })).toEqual(['crops.gardens.share']); // prettier-ignore
+    expect(problems({ pastures: { areas: [{ share: 0.1 }], source: 'S' }, whirls: { source: 'S' } })).toEqual([]); // prettier-ignore
+    expect(problems({ pastures: { areas: [], source: 'S' }, whirls: {} })).toEqual(['crops.pastures.areas', 'crops.whirls.source']); // prettier-ignore
+    const hedges = { share: 0.5, tree: 'Kakawate', source: 'S' };
+    const kind = { name: 'Kakawate', look: 'dome', share: 1, source: 'S' };
+    expect(problems({ hedges }, [kind])).toEqual([]);
+    expect(problems({ hedges: { ...hedges, tree: 'Narra' } }, [kind])).toEqual(['crops.hedges.tree']); // prettier-ignore
+    expect(problems({ hedges })).toEqual(['crops.hedges.tree']);
+  });
 });
 
 describe('harvestAt', () => {

@@ -5,6 +5,7 @@ import type { CellTargets, GL } from '../gpu';
 import type { Programs } from '../gpu-context';
 import { packFootprints, type LifeField, type LifeGeometry } from '../life/geometry';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
+import { EVERGREEN } from '../life/year';
 import { skyAnchor } from '../life/sky';
 import type { TileId } from '../tiles';
 import { HERE } from '../wildlife/frog-testing';
@@ -69,6 +70,7 @@ const viewOf = (more: Partial<FieldView> = {}): FieldView => ({
   time: 1000,
   minutes: 12 * 60,
   midnight: undefined,
+  nature: EVERGREEN,
   ...more,
 });
 /** A crew that adds what it is told to, and keeps the scenes it saw. */
@@ -94,20 +96,20 @@ describe('the agents', () => {
   it('are the very same list while nobody is out, and before there is a view', () => {
     const agents = [someone(1), someone(2)];
     const crews = [crewOf(), crewOf({ added: [], changed: new Map() })];
-    const fields = new Fields(anchor, CROPS.rice, crews);
+    const fields = new Fields(anchor, CROPS, crews);
     expect(fields.update({ ...scene, agents })).toBe(agents);
     expect(crews[0]!.update).not.toHaveBeenCalled();
     fields.look(viewOf());
     expect(fields.update({ ...scene, agents })).toBe(agents);
     expect(crews[0]!.update).toHaveBeenCalledTimes(1);
-    expect(new Fields(anchor, CROPS.rice, []).update({ ...scene, agents })).toBe(agents);
+    expect(new Fields(anchor, CROPS, []).update({ ...scene, agents })).toBe(agents);
   });
 
   it('come after everybody else, each crew after the last, and nobody changes places', () => {
     const [a, b, c, d, e] = [1, 2, 3, 4, 5].map(someone) as [VisibleAgent, VisibleAgent, VisibleAgent, VisibleAgent, VisibleAgent]; // prettier-ignore
     const agents = [a, b];
     const crews = [crewOf({ added: [c] }), crewOf({ changed: new Map([[1, d]]) }), crewOf({ added: [e] })]; // prettier-ignore
-    const fields = new Fields(anchor, CROPS.rice, crews);
+    const fields = new Fields(anchor, CROPS, crews);
     fields.look(viewOf());
     expect(fields.update({ ...scene, agents })).toEqual([a, d, c, e]);
     // What came in is as it was, and each knows of those before it.
@@ -128,7 +130,7 @@ describe('the agents', () => {
       { fastest: 2 },
     ];
     const crews = harvests.map(crewOf);
-    const fields = new Fields(anchor, CROPS.rice, crews);
+    const fields = new Fields(anchor, CROPS, crews);
     fields.look(viewOf());
     fields.update(scene);
     expect(fields).toMatchObject({ touches: [touch, touch], cues: [cue], puffs: [1, 2, 3], fastest: 9 }); // prettier-ignore
@@ -141,7 +143,7 @@ describe('the agents', () => {
 describe('whoever works there', () => {
   /** The people and ducks of a crew over some seconds: how many, and how often one came or went in plain view. */
   const watch = (job: Job, crew: Crew, frames: (Partial<FieldScene> & { minutes: number })[]) => {
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     const { bounds } = fieldOn(farmWith(job));
     const tiles = tilesOf(true, 16, bounds);
     const [west, south, east, north] = bounds;
@@ -225,7 +227,7 @@ describe('whoever works there', () => {
 describe('what a crew is told', () => {
   const told = (more: Partial<FieldScene> = {}, view: Partial<FieldView> = {}) => {
     const crew = crewOf();
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     fields.look(viewOf(view));
     fields.update({ ...scene, ...more });
     return crew.seen[0]!;
@@ -296,7 +298,7 @@ describe('the ground', () => {
 
   it('is drawn from the farms their people go by', () => {
     const crew = crewOf();
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     expect(draw(fields)).toEqual([]);
     fields.look(viewOf());
     fields.update(scene);
@@ -311,7 +313,7 @@ describe('the ground', () => {
   });
 
   it('is packed once for the blocks that nobody works, until the day or the map changes', () => {
-    const fields = new Fields(anchor, CROPS.rice, []);
+    const fields = new Fields(anchor, CROPS, []);
     const [on, farms] = [farmsOn(), new Map<number, Farm[]>()];
     for (const block of ground.lay.blocks(ground.boxOf(scene.bounds)))
       farms.set(ground.lay.slotOf(block), [on.at(block, 0), on.at(block, 1)]);
@@ -334,7 +336,7 @@ describe('the ground', () => {
 
   it('follows the tiles: what turns out to be no farmland has nobody on it', () => {
     const crew = crewOf();
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     const farmsIn = (tiles: readonly LifeTile[]) => {
       fields.look(viewOf({ tiles }));
       fields.update(scene);
@@ -364,7 +366,7 @@ describe('the ground', () => {
 
   it('is not forgotten when the crews are', () => {
     const crew = crewOf({ touches: [{ id: 1 } as never], cues: [{ kind: 'gate', id: 1, lng: 0, lat: 0 }], puffs: [1], fastest: 3 }); // prettier-ignore
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     fields.look(viewOf({ tiles: tilesOf() }));
     fields.update(scene);
     const [all, farms] = [draw(fields), crew.seen[0]!.farms];
@@ -387,11 +389,11 @@ it('says what stands in the view beside the rice, on farmland only, and with nob
     // prettier-ignore
     const [corn] = CROPS.others;
     const others = [{ ...corn!, plant, areas: [{ share }], stagger: undefined }];
-    const fields = new Fields(anchor, CROPS.rice, []);
+    const fields = new Fields(anchor, CROPS, []);
     const calendar = { crops: { ...CROPS, others }, year: 2026, dayOfYear };
     fields.look(viewOf({ tiles, bounds, time: undefined, calendar }));
     // Their huts are there whatever grows.
-    return fields.crops(wide).filter((seen) => seen !== 'huts');
+    return fields.crops(wide).filter((seen) => seen === 'corn' || seen === 'sugarcane');
   };
   const [bare, ripe] = [20, 230];
   expect(crops('corn', ripe)).toEqual(['corn']);
@@ -409,13 +411,31 @@ it('says what stands in the view beside the rice, on farmland only, and with nob
   const [lng, lat] = ground.mapIn(FARM, [plot.at[0] + 3, plot.at[1] + 3]);
   const close = [lng - 5e-6, lat - 5e-6, lng + 5e-6, lat + 5e-6] as const;
   expect(crops('corn', ripe, { bounds: [...close] })).toEqual(['corn']);
-  expect(new Fields(anchor, CROPS.rice, []).crops(1)).toEqual([]);
+  expect(new Fields(anchor, CROPS, []).crops(1)).toEqual([]);
+});
+
+it('says so of pastures, hedges and what a crew has there', () => {
+  const crops = {
+    ...CROPS,
+    pastures: { areas: [{ share: 1 }], source: 'test' },
+    hedges: { share: 1, tree: 'Kakawate', source: 'test' },
+  };
+  const seen = (grows: typeof CROPS, wide = 1, tiles = tilesOf()) => {
+    const fields = new Fields(anchor, grows, [crewOf({ seen: ['whirls'] })]);
+    fields.look(viewOf({ tiles }));
+    fields.update(scene);
+    return fields.crops(wide);
+  };
+  expect(seen(crops)).toEqual(expect.arrayContaining(['pasture', 'hedges', 'whirls']));
+  expect(seen(CROPS)).not.toContain('hedges');
+  expect(seen(crops, 7)).not.toContain('hedges');
+  expect(seen(crops, 1, tilesOf(false))).toEqual(['whirls']);
 });
 
 it('passes a click on to every crew', () => {
   const crews = [crewOf(), crewOf()];
   const { poke: _, ...deaf } = crewOf();
-  new Fields(anchor, CROPS.rice, [...crews, deaf]).poke(HERE);
+  new Fields(anchor, CROPS, [...crews, deaf]).poke(HERE);
   for (const { poke } of crews) expect(poke).toHaveBeenCalledWith(HERE);
 });
 
@@ -423,7 +443,7 @@ describe('what a click is on', () => {
   const plot = FARM.order[0]!;
   const spot = ground.mapIn(FARM, [plot.at[0] + plot.size[0] / 2, plot.at[1] + plot.size[1] / 2]);
   const fieldsWith = (...added: VisibleAgent[]) => {
-    const fields = new Fields(anchor, CROPS.rice, [crewOf({ added })]);
+    const fields = new Fields(anchor, CROPS, [crewOf({ added })]);
     fields.look(viewOf());
     return fields;
   };
@@ -446,9 +466,25 @@ describe('what a click is on', () => {
     }
   });
 
+  it('is no more somebody who is under the crowns of a hedge', () => {
+    const hedges = { share: 1, tree: 'Kakawate', source: 'test' };
+    const fields = (crops: typeof CROPS & { hedges?: typeof hedges }, agent: VisibleAgent) => {
+      const one = new Fields(anchor, crops, [crewOf({ added: [agent] })]);
+      one.look(viewOf());
+      return one.update(scene).filter((shown) => shown === agent).length;
+    };
+    // Right on the edge of a block, and in the middle of a plot.
+    const [lng, lat] = ground.mapIn(FARM, [plot.at[0] + 20, FARM.half ? 51 : 0.3]);
+    const edge = { ...at(0), lng, lat };
+    expect(fields(CROPS, edge)).toBe(1);
+    expect(fields({ ...CROPS, hedges }, edge)).toBe(0);
+    expect(fields({ ...CROPS, hedges }, { ...edge, kind: 'bird' })).toBe(1);
+    expect(fields({ ...CROPS, hedges }, at(0))).toBe(1);
+  });
+
   it('is what a crew minds, wherever that lies', () => {
     const crew = { ...crewOf(), minds: ([lng]: readonly [number, number]) => lng > spot[0] };
-    const fields = new Fields(anchor, CROPS.rice, [crew]);
+    const fields = new Fields(anchor, CROPS, [crew]);
     fields.look(viewOf());
     fields.update(scene);
     expect(fields.under([spot[0] + 1e-5, spot[1]])).toBe('somebody');

@@ -35,6 +35,8 @@ export type Bearing = { x: number; y: number; heading: number; side: 1 | -1; str
 type Line = {
   /** Its arcs, with the two caps. */
   arcs: readonly LayArc[];
+  /** It is a river or a creek. */
+  water: boolean;
   length: number;
   /** How far along its strip its first block starts before it does, m. */
   phase: number;
@@ -71,7 +73,7 @@ export class FieldLay {
       const phase = Math.round(sample(at + 1, 0, 11) * BLOCK);
       const first = Math.floor((phase - NEAR.reach) / BLOCK);
       const cols = Math.floor((length + NEAR.reach + phase + LEFT) / BLOCK) - first + 1;
-      const own = { arcs, length, phase, slot, first, cols };
+      const own = { arcs, water: !!line.water, length, phase, slot, first, cols };
       slot += 2 * ROWS * cols;
       return own;
     });

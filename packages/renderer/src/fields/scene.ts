@@ -7,7 +7,7 @@ import type { LngLat, Troop, Wild, WildScene } from '../wildlife/scene';
 import type { WindNow } from '../life/wind';
 import type { Cover } from './cover';
 import type { Trip } from './commute';
-import type { Farm, Job } from './farms';
+import type { Farm, Job, Look } from './farms';
 import {
   around,
   cornersOf,
@@ -37,6 +37,10 @@ export type FieldScene = WildScene & {
   trip: (farm: Farm) => Trip | undefined;
   /** The clock its work goes by, s (farms.ts `workClock`): what `shiftOf` and `plotLook` want. */
   worked: (farm: Farm) => number;
+  /** What covers the ground there, if it is a plot (farms.ts). */
+  covers: (at: LngLat) => Look | undefined;
+  /** Whether the pack has whirls of dust (`climate.crops.whirls`). */
+  whirls: boolean;
   /** A storm: nobody stays out. */
   storm: boolean;
 };

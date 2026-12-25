@@ -30,6 +30,16 @@ describe('the file', () => {
       expect([...again({ ...LAID, cols: 3, rows: 1, farmed: Uint8Array.from(farmed) }).farmed]).toEqual(farmed); // prettier-ignore
   });
 
+  it('knows which lines are water, and is still read without that', () => {
+    const [first, second] = LAID.lines;
+    const wet = { ...LAID, lines: [first!, { ...second!, water: true as const }] };
+    expect(again(wet).lines.map(({ water }) => water)).toEqual([undefined, true]);
+    const { water: _, ...older } = encodeLay(wet);
+    expect(decodeLay(older).lines.map(({ water }) => water)).toEqual([undefined, undefined]);
+    expect(() => decodeLay({ ...encodeLay(LAID), water: encodeLay({ ...wet, lines: [first!, first!, { ...first!, water: true }] }).water })).toThrow('lay'); // prettier-ignore
+    expect(isLayShape({ ...older, water: 3 })).toBe(false);
+  });
+
   it('is thrown out when anything is wrong with it', () => {
     const file = encodeLay(LAID);
     expect(isLayShape(file)).toBe(true);

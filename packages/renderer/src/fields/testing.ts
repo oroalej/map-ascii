@@ -58,6 +58,8 @@ export const CROPS = {
       source: 'test',
     },
   ],
+  pastures: { areas: [{ share: 0.08 }], source: 'test' },
+  gardens: { share: 1, source: 'test' },
 } satisfies NonNullable<ClimateConfig['crops']>;
 const [LNG, LAT] = HERE;
 /** Where the bent fields start, m from the anchor. */
@@ -139,6 +141,8 @@ export function fieldOn(farm: Farm, more: Partial<FieldScene> = {}): FieldScene 
     farms: [farm],
     ground,
     cover: new Cover([]),
+    covers: () => undefined,
+    whirls: false,
     pointer: cursor && ground.meters(cursor),
     wind,
     gust: gustOverMap(

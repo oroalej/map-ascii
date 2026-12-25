@@ -13,6 +13,8 @@ export type LayLine = {
   heading: number;
   /** How sharply each arc bends, 1/m: to the right, looking along it, above 0. */
   bends: number[];
+  /** It is a river or a creek. */
+  water?: true;
 };
 export type Lay = {
   lines: LayLine[];
@@ -22,7 +24,7 @@ export type Lay = {
   rows: number;
   farmed: Uint8Array;
 };
-export type LayFile = { lines: string; corner: [number, number]; cols: number; rows: number; farmed: string }; // prettier-ignore
+export type LayFile = { lines: string; corner: [number, number]; cols: number; rows: number; farmed: string; water?: string }; // prettier-ignore
 
 export const LAY = { arc: 48, square: 64 } as const;
 /** What the whole numbers in the file count: degrees, radians and 1/m. */
@@ -69,14 +71,15 @@ export function encodeLay({ lines, corner, cols, rows, farmed }: Lay): LayFile {
     run++;
   }
   runs.push(run);
-  return { lines: packVarints(numbers), corner: corner.map(layUnits.place) as [number, number], cols, rows, farmed: packVarints(runs) }; // prettier-ignore
+  const water = lines.flatMap(({ water }, i) => (water ? [i] : []));
+  return { lines: packVarints(numbers), water: packVarints(water), corner: corner.map(layUnits.place) as [number, number], cols, rows, farmed: packVarints(runs) }; // prettier-ignore
 }
 
 /** The outer shape, all that the page looks at: whoever draws the fields decodes it. */
 export const isLayShape = (value: unknown): value is LayFile => {
   if (!value || typeof value !== 'object') return false;
-  const { lines, corner, cols, rows, farmed } = value as Partial<LayFile>;
-  return typeof lines === 'string' && typeof farmed === 'string' && Array.isArray(corner) && corner.length === 2 && corner.every(Number.isFinite) && Number.isInteger(cols) && Number.isInteger(rows); // prettier-ignore
+  const { lines, corner, cols, rows, farmed, water = '' } = value as Partial<LayFile>;
+  return typeof water === 'string' && typeof lines === 'string' && typeof farmed === 'string' && Array.isArray(corner) && corner.length === 2 && corner.every(Number.isFinite) && Number.isInteger(cols) && Number.isInteger(rows); // prettier-ignore
 };
 
 export function decodeLay(value: unknown): Lay {
@@ -105,6 +108,10 @@ export function decodeLay(value: unknown): Lay {
       heading: heading * UNITS.heading,
       bends,
     });
+  }
+  for (const line of unpackVarints(value.water ?? '')) {
+    if (!lines[line]) return fail('water that is no line');
+    lines[line].water = true;
   }
   const farmed = new Uint8Array(cols * rows);
   let square = 0;

@@ -75,7 +75,7 @@ describe('which plot a character is on', () => {
       'vec2 p = lies.p, along = lies.along, away = lies.away, stretch = vec2(lies.stretch, 1.0);',
       'ivec2 patch_ = lies.patch_;',
       `ivec4 cut = bytes(patch_ + ivec2(${3 * PATCH.plot}, 0));`,
-      'if (cut.a > 127) { p = p.yx; stretch = stretch.yx; vec2 swap = along; along = away; away = swap; }',
+      'if (turned_) { p = p.yx; stretch = stretch.yx; vec2 swap = along; along = away; away = swap; }',
       `int half_ = p.y < ${LAND.deep} ? 0 : 1;`,
       `p.y -= float(half_) * ${LAND.deep};`,
       `cut = bytes(patch_ + ivec2(${3 * PATCH.plot}, half_ * 2));`,
@@ -230,8 +230,8 @@ describe('its text', () => {
   /** The branches that choose a character by what covers the plot, in turn. */
   const branches = [...main.matchAll(/\n {2}(?:\} else )?if \((look == [^{]*?|wet|tall)\) \{/g)].map(([, on]) => on!); // prettier-ignore
   const branchOf = (look: number) => {
-    const named = [...main.matchAll(/bool (rice|wet|tall) = (look [^;]+);/g)];
-    expect(named).toHaveLength(3);
+    const named = [...main.matchAll(/bool (rice|wet|tall|grass) = (look [^;]+);/g)];
+    expect(named).toHaveLength(4);
     const known = { look };
     for (const [, name, says] of named) Object.assign(known, { [name!]: runInNewContext(says!, known) as boolean }); // prettier-ignore
     return branches.findIndex((on) => runInNewContext(on, known) as boolean);
@@ -252,6 +252,7 @@ describe('its text', () => {
       Look.plumes,
       Look.tassels,
       Look.gold,
+      Look.grazed,
     ])
       expect(told, `${look}`).toContain(`look == ${look}`);
   });

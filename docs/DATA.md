@@ -106,7 +106,7 @@ All scripts live in `packages/data/scripts`. `pnpm data:build -- --city <slug>` 
    - Skip packs without `climate.mountain.rain`. From step 02's waterways and water areas, follow the waterways in the direction that OSM draws them, down from ground at least half as high as `mountain.foot` in `<city>.relief.json`: each river or creek that starts there, and all that it runs into. Centre each line between the mapped banks, with its half width, or 4 m for a river and 2 m for a creek without any. Write validated `<city>.silt.json`: for each stretch the points (steps of 1/100,000°), half widths in decimeters, how far its water has come from the mountain, or how much joins it from which bank, and 200 m of any clear river above a mouth, for the mud to keep off. `packages/shared/src/silt.ts` reads it. It needs `build/` from step 02 and step 09's file. No waterway is added or joined that OSM does not have.
 
 12. **`12-lay`**
-   - Skip packs without `climate.crops.lay`. From step 04's features, take the roads, railways, rivers and creeks, follow each through all the pieces that OSM has it in, end it at sharp corners, and smooth it into arcs of 48 m that turn no tighter than a circle of 100 m. Keep the stretches of at least 110 m with enough farmland within 420 m. Write validated `<city>.lay.json`: those lines, and where there is farmland in squares of 64 m. `packages/shared/src/lay.ts` reads it. It changes no other output, so `--from 12` is enough after a change to the step. The lines are only how plots are laid out: nothing in the file is drawn as a road or a creek.
+   - Skip packs without `climate.crops.lay`. From step 04's features, take the roads, railways, rivers and creeks, follow each through all the pieces that OSM has it in, end it at sharp corners, and smooth it into arcs of 48 m that turn no tighter than a circle of 100 m. Keep the stretches of at least 110 m with enough farmland within 420 m. Write validated `<city>.lay.json`: those lines, which of them are rivers or creeks, and where there is farmland in squares of 64 m. `packages/shared/src/lay.ts` reads it. It changes no other output, so `--from 12` is enough after a change to the step. The lines are only how plots are laid out: nothing in the file is drawn as a road or a creek.
 
 Required CLI tools: `tippecanoe`, `gdal`, and optionally `osmium-tool` and the `pmtiles` CLI. Document the install steps in `packages/data/README.md`. Consider a Dockerfile so the pipeline is reproducible.
 
@@ -259,7 +259,13 @@ City {                           // cities/<slug>/city.json
       areas: { share: number; bounds?: [west, south, east, north] }[];
       plants: Partial<Record<'cassava' | 'camote' | 'abaca' | 'coconut', number>>;
       source: string; notes?: string;
-    }; others?: { // what some farms grow instead of rice: the share of them in the first area they are in
+    };
+    // The four below are optional, and each needs `rice` too (SPEC.md §4 "Vegetable beds" and on).
+    gardens?: { share: number; source: string; notes?: string }; // of the farms right beside water; needs `lay`
+    pastures?: { areas: { share: number; bounds?: [west, south, east, north] }[]; source: string; notes?: string };
+    hedges?: { share: number; tree: string; source: string; notes?: string }; // of the edges; `tree` is a name in `trees.kinds`
+    whirls?: { source: string; notes?: string }; // dust whirls on dry, still afternoons
+    others?: { // what some farms grow instead of rice: the share of them in the first area they are in
       plant: 'corn' | 'sugarcane';
       areas: { share: number; bounds?: [west, south, east, north] }[]; // no bounds: anywhere
       calendar: { from: string; stage: 'bare' | 'sprouting' | 'growing' | 'ripe' | 'cut' }[];

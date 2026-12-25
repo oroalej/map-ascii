@@ -14,7 +14,7 @@ import type { VisibleAgent } from '../../life/simulate';
 import { Paint } from '../../life/vehicles';
 import type { WindNow } from '../../life/wind';
 import { between, easeOut } from '../../touch/ink';
-import type { Farm } from '../farms';
+import { coverOf, Look, type Farm } from '../farms';
 import { coals, embers, heap as straw, pokes, stick } from '../figures/fires';
 import { crossed, uncrossed, type Spot } from '../land';
 import { onTrip } from '../commute';
@@ -106,6 +106,8 @@ const TENDS = {
   rests: 25,
   pokes: 2,
   stands: 3.1,
+  /** So far they stay from the other heap when they pass it, m. */
+  clear: 1.6,
   calm: 1.4,
   /**
    * A heap and whoever stands by it take more room the more ground a character covers: they are
@@ -227,8 +229,11 @@ const airOf = ({ strength }: WindNow) => SMOKE.steady * strength ** SMOKE.bends;
 const aging = (speed: number) => 1 / SMOKE.life + speed / SMOKE.reach;
 
 /** Where a farm has its heaps, in its own coordinates, m: all in one of its plots. */
-function heapsOf({ seed, order }: Farm): Spot[] {
-  const { at, size } = order[Math.floor(sample(seed, 0, 41) * order.length)]!;
+function heapsOf(farm: Farm): Spot[] {
+  const { seed, order } = farm;
+  // On the next plot that they burn, while there is one: the others are black (farms.ts).
+  const next = order.find((plot) => coverOf(farm, plot) === Look.stubble);
+  const { at, size } = next ?? order[Math.floor(sample(seed, 0, 41) * order.length)]!;
   const pair = sample(seed, 1, 41) < HEAPS.pairs;
   return (pair ? HEAPS.pair : [HEAPS.alone]).map((along, i) => [
     at[0] + size[0] * between(along, sample(seed, 2 + i, 41)),
@@ -424,7 +429,14 @@ export class Fires implements Crew {
       const step = Math.min(left, (backs ? TENDS.backs : TENDS.walks) * dt);
       const now = round + (along / left) * (step / far);
       const next = far + (out / left) * step;
-      const [x, y] = [heap.x + Math.cos(now) * next, heap.y + Math.sin(now) * next];
+      let [x, y] = [heap.x + Math.cos(now) * next, heap.y + Math.sin(now) * next];
+      // Not through the other heap on the way.
+      for (const other of heaps) {
+        const off = Math.hypot(x - other.x, y - other.y);
+        if (other === heap || off >= TENDS.clear) continue;
+        const wider = TENDS.clear / Math.max(0.01, off);
+        [x, y] = [other.x + (x - other.x) * wider, other.y + (y - other.y) * wider];
+      }
       if (!backs) way = Math.atan2(y - tender.y, x - tender.x);
       [tender.x, tender.y] = [x, y];
       tender.walked += step;

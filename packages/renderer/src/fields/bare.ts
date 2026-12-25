@@ -14,8 +14,8 @@ export type CropDay = Omit<Calendar, 'crops'>;
 /** Where a crop stands that people keep out of: another `key` says that it may be elsewhere. */
 export type Standing = { key: string; at: (place: LngLat) => boolean };
 
-/** What nobody minds being trodden on: weeds, stubble, and the leaves of cut cane. */
-const BARE: ReadonlySet<Look> = new Set([Look.dry, Look.stubble, Look.trash]);
+/** What nobody minds being trodden on: weeds, grass, stubble, and the leaves of cut cane. */
+const BARE: ReadonlySet<Look> = new Set([Look.dry, Look.stubble, Look.trash, Look.pasture]);
 
 export class BareLand {
   private ground: Ground;

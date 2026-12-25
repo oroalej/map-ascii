@@ -97,11 +97,24 @@ Fields that follow the land (2026-12-25): the plots lie along the roads and cree
 
 - **Upland farms.** The land use plan's [ecological profile](https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Ecological-Profile.pdf) calls abaca the most common crop of the uplands, beside coconut, corn, vegetables and others, and says that the soil suits root crops. The [zoning ordinance](https://www2.naga.gov.ph/wp-content/uploads/2022/07/CLUP-2016-30-Zoning-Ordinance.pdf) lists camote and cassava for the farm zone. Both were read only as web searches quote them. The share of farms, the mix and the places are illustrative. No source was found for bananas in Naga; abaca is a close relative and looks much the same from above.
 
+Fields through the year (2026-12-25): what else there is on the farmland beside its crops. All these sources were read only as web searches quote them, and for each the places on the map are illustrative.
+
+- **Vegetables by the creeks.** Farmers of Panicuason grow water spinach, eggplant, string beans, tomatoes and chayote ([Bicol Mail](https://www.bicolmail.net/single-post/farmers-association-reaps-p500k-in-sales)), and the Naga River waters the upland barangays where vegetables thrive ([Inquirer](https://newsinfo.inquirer.net/?p=15238)). Neither says that beds lie right on the banks.
+- **Pastures.** The city still has much land for pasture, most in the upper barangays, though fewer people raise cattle than before ([Bicol Mail, 2018](https://www.bicolmail.net/single-post/2018/01/25/city-to-start-a-cattle-breeding-program)). So the uplands have more of them on the map, 14 % of the farms against 4 %; the numbers are made up.
+- **Kakawate hedges.** Planted in hedgerows between crops ([Philippine Star, 2004](https://philstar.com/business/real-estate/2004/07/11/257141/kakawate-hedgerows-increase-farm-yield)) and as living fences ([ECHO](https://www.echocommunity.org/resources/5ee6afc7-aafd-4178-81c4-c219c54f6633)) in the Philippines. No source has any in Naga. They flower in the months that `climate.trees` gives that tree.
+- **Dust whirls.** They form in fair, hot weather with light winds over bare ground and last for minutes ([University of Arkansas, 2022](https://uaex.uada.edu/media-resources/news/2022/october/10-13-2022-ark-giant-dust-devil.aspx)), and are a few to tens of meters wide ([Remote Sensing 10 (1), 65](https://www.mdpi.com/2072-4292/10/1/65)). No source reports one in Naga.
+- **Black fields that green up.** Cut rice sprouts again from its stubble ([Frontiers in Plant Science, 2024](https://www.frontiersin.org/journals/plant-science/articles/10.3389/fpls.2024.1402677)). How soon that happens after a fire, and that it runs in rows from plot to plot, is illustrative.
+
 | Place | What to see | Link |
 | --- | --- | --- |
 | Balatas | plots that turn from a road to a creek | `/naga?lat=13.62900&lng=123.20700&z=18` |
 | Balatas | two huts with their gardens | `/naga?lat=13.62986&lng=123.20637&z=20` |
 | Panicuason | cassava, camote, abaca and coconuts | `/naga?lat=13.65550&lng=123.28840&z=18.6` |
+| Balatas | burnt plots that turn green | `/naga?lat=13.62932&lng=123.20711&z=18.6&cropDate=02-14` |
+| Balatas | hedges in flower | `/naga?lat=13.62900&lng=123.20700&z=18&cropDate=03-01` |
+| Balatas | dust whirls, around noon with a calm wind | `/naga?lat=13.63045&lng=123.20745&z=18.4&cropDate=04-25` |
+| Along a creek | beds of vegetables | `/naga?lat=13.62639&lng=123.21707&z=18.6` |
+| In the north | cattle on a pasture | `/naga?lat=13.64609&lng=123.21977&z=19.6` |
 
 Clouds on Mount Isarog (2026-12-24): the owner asked for clouds that gather on the slopes in the afternoon and thin out in the morning. `climate.mountain` has them.
 

@@ -1,3 +1,4 @@
+import { cityTrees } from '../species';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { asciiGrid } from '../ascii';
 import { characterMeters } from '../characters';
@@ -63,6 +64,7 @@ const frameAt = (zoom: number, more: Partial<DrawingFrame> = {}) => {
     time: 12,
     sun: null,
     daylight: 0.4,
+    species: cityTrees(),
     moon: 0,
     focused: false,
     ...more,

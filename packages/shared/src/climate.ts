@@ -65,10 +65,21 @@ export type UplandConfig = {
   source: string;
   notes?: string;
 };
+/** Beds of vegetables on the farms right beside a river or a creek (it takes `lay`). */
+export type GardenConfig = { share: number; source: string; notes?: string };
+/** Farms that lie in grass, which cattle graze. */
+export type PastureConfig = Pick<UplandConfig, 'areas' | 'source' | 'notes'>;
+/** Rows of small trees along the edges of the fields, of one of the kinds in `climate.trees`. */
+export type HedgeConfig = { share: number; tree: string; source: string; notes?: string };
 export type CropsConfig = {
   rice?: CropCalendar;
   others?: FieldCropConfig[];
   upland?: UplandConfig;
+  gardens?: GardenConfig;
+  pastures?: PastureConfig;
+  hedges?: HedgeConfig;
+  /** On hot, still afternoons of the dry months whirls of dust cross the bare fields. */
+  whirls?: { source: string; notes?: string };
   /** Their plots lie along the roads and creeks (`<city>.lay.json`), and not all the same way. */
   lay?: true;
 };

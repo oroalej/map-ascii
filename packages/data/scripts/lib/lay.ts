@@ -291,10 +291,10 @@ export function layOf(features: readonly Feature[], center: LngLat): Lay | undef
   let lines = joined(waysOf(features, toGround))
     .flatMap(
       ({ kind, at }) =>
-      cornered(paced(at, LINES.step)).map((piece) => smoothed(piece, LINES.smooth[kind])), // prettier-ignore
+      cornered(paced(at, LINES.step)).map((piece) => ({ kind, at: smoothed(piece, LINES.smooth[kind]) })), // prettier-ignore
     )
-    .filter((at) => at.length * LINES.step >= LINES.shortest)
-    .map((at) => bendsAlong(at, toLngLat, toGround));
+    .filter(({ at }) => at.length * LINES.step >= LINES.shortest)
+    .map(({ kind, at }): LayLine => ({ ...bendsAlong(at, toLngLat, toGround), ...(kind === 'water' && { water: true }) })); // prettier-ignore
   // Those with hardly any farmland go, the least first, and it falls to the others.
   for (;;) {
     const all = lines.flatMap((line, i) => arcsOf(line, toGround(line.from), i));
@@ -318,6 +318,7 @@ export function layOf(features: readonly Feature[], center: LngLat): Lay | undef
         const last = Math.min(line.bends.length, Math.max(first + 1, Math.ceil(to / LAY.arc) + 1));
         const start = arcsOf(line, toGround(line.from))[first + 1]!;
         return {
+          ...line,
           from: toLngLat([start.x, start.y]).map(layUnits.place) as Point,
           heading: layUnits.heading(start.heading),
           bends: line.bends.slice(first, last),

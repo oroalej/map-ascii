@@ -365,6 +365,25 @@ describe('the rice fields', () => {
   });
 });
 
+describe('the vegetable beds and the dry fields', () => {
+  const hear = (kind: WildCue['kind'], east = 0) =>
+    new Cues().hear(scene({ zoom: 20 }), { kind, id: 5, lng: east * METER, lat: 0 }, 0);
+
+  it('have a can of water and a whirl of dust: soft, and only from close by', () => {
+    for (const [kind, name] of [
+      ['sprinkle', 'pour'],
+      ['dustwhirl', 'whoosh'],
+    ] as const) {
+      // prettier-ignore
+      expect(hear(kind)!.name).toBe(name);
+      expect(hear(kind)!.level.gain).toBeLessThan(hear('quacks')!.level.gain);
+      expect(hear(kind, 200)).toBeUndefined();
+    }
+    // Slower than when a cloth goes by, as it is so much wider.
+    expect(hear('dustwhirl')!.rate).toBeLessThan(0.75);
+  });
+});
+
 describe('holes, leaves and loose stones in the street', () => {
   const cueAt = (kind: WildCue['kind'], east = 0, id = -7) =>
     ({ kind, id, lng: east * METER, lat: 0 }) as const;

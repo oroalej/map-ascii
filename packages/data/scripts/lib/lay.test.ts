@@ -96,6 +96,12 @@ describe('how a city lies', () => {
     for (const bend of only!.bends) expect(Math.abs(bend)).toBeLessThan(3e-4);
   });
 
+  it('says which lines are water', () => {
+    expect(lay.lines[0]!.water).toBeUndefined();
+    const creek = layOf([line('water_stream', road), field(200, 20, 700, 260)], CENTER)!;
+    expect(creek.lines.map(({ water }) => water)).toEqual([true]);
+  });
+
   it('knows each square with farmland, and leaves out the rest', () => {
     const [x0, y0] = meters(lay.corner);
     const on = (x: number, y: number) => lay.farmed[Math.floor((y - y0) / 64) * lay.cols + Math.floor((x - x0) / 64)]; // prettier-ignore

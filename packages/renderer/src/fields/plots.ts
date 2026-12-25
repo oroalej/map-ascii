@@ -2,7 +2,7 @@
  * The plots as the ground's shader reads them (shader.ts): a texture with a patch of texels for each
  * block there is (lay.ts `slotOf`), so a block has the same place in it wherever the camera is. Two
  * texels say what a plot is covered with and how far its work has got, and two more how its farm is
- * cut. Only what changed goes up, which in most frames is a plot or two.
+ * cut, and the block's hedges. Only what changed goes up, which in most frames is a plot or two.
  */
 import type { Corner } from './fronts';
 import { toneOf, type Farm, type PlotLook } from './farms';
@@ -32,10 +32,14 @@ export function packPlot(look: PlotLook, tone: number, own: number, to: Uint8Arr
   to[at + 7] = 255;
 }
 
+/** The dice, 1-255, of the hedges along a block's near and far edge, or 0 without one (hedges.ts). */
+export type Hedges = readonly [near: number, far: number];
+
 /** A block's texels: its two farms, two rows of plots each, and after them how they are cut. */
 export function packBlock(
   farms: readonly [Farm, Farm],
   lookOf: (farm: Farm, plot: Farm['plots'][number]) => PlotLook,
+  hedges: Hedges = [0, 0],
   to = new Uint8Array(PATCH.cols * PATCH.rows * 4),
 ): Uint8Array {
   farms.forEach((farm, half) => {
@@ -48,6 +52,7 @@ export function packBlock(
       to.set([first * 2, second * 2, farm.border * 2, farm.turned ? 255 : 0, 0, 0, 0, 255], at);
     });
   });
+  to.set(hedges, (3 * PATCH.plot + 1) * 4);
   return to;
 }
 

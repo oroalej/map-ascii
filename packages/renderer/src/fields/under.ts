@@ -39,5 +39,6 @@ const UNDER: Partial<Record<Look, Under>> = {
   [Look.stalks]: 'earth',
   [Look.trash]: 'earth',
   [Look.yard]: 'earth',
+  [Look.burnt]: 'earth',
 };
 export const underOf = (look: Look): Under => UNDER[look] ?? 'crop';

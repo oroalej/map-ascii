@@ -14,6 +14,7 @@ import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import type { skyAnchor } from '../life/sky';
 import { EXTENT, tileToLngLat } from '../raster/tile-space';
+import type { YearNow } from '../life/year';
 import type { TileId } from '../tiles';
 import type { LiveTouch } from '../touch/touches';
 import type { LngLat, WildCue } from '../wildlife/scene';
@@ -27,9 +28,13 @@ import { Ducks } from './crews/ducks';
 import { Mayas } from './crews/mayas';
 import { Fires } from './crews/fires';
 import { Drying } from './crews/drying';
+import { Cattle } from './crews/cattle';
+import { Growers } from './crews/growers';
+import { DustWhirls } from './crews/whirls';
 import { drawPaddies, FARTHEST, type Patch } from './drawing';
 import {
   atWork,
+  coverOf,
   Farms,
   isToil,
   liesOn,
@@ -40,10 +45,11 @@ import {
   type Calendar,
   type Farm,
 } from './farms';
-import { around, cornersOf, Ground, HUT, hutIn, meet, ofFarm, type Box } from './land';
+import { around, cornersOf, Ground, HUT, hutIn, meet, ofFarm, type Box, type Plot } from './land';
 import type { Hut } from '../touch/building';
-import type { Block } from './lay';
-import { packBlock } from './plots';
+import { BLOCK, type Block } from './lay';
+import { HEDGE, hedgesOf, underHedge } from './hedges';
+import { packBlock, type Hedges } from './plots';
 import type { Crew, FieldScene } from './scene';
 import { lookAt, underOf, type Under } from './under';
 
@@ -65,10 +71,13 @@ const everybody = (): Crew[] => [
   new Till(),
   new Planters(),
   new Reapers(),
+  new Growers(),
+  new Cattle(),
   new Ducks(),
   new Fires(),
   new Drying(),
   new Mayas(),
+  new DustWhirls(),
 ];
 
 /** What the legend calls the crops that are not rice, by how they look while they stand. */
@@ -81,6 +90,9 @@ const STANDS: Readonly<Partial<Record<Look, Seen>>> = {
   [Look.camote]: 'upland',
   [Look.abaca]: 'upland',
   [Look.coconut]: 'upland',
+  [Look.beds]: 'vegetables',
+  [Look.pasture]: 'pasture',
+  [Look.burnt]: 'burnt',
 };
 /** Up to how much ground to a character, m, a hut can be told from what is round it. */
 const HUTS = 2.4;
@@ -112,6 +124,8 @@ export type FieldView = {
   /** The city's time, minutes past midnight, and when that was if it is the real one. */
   minutes: number;
   midnight: number | undefined;
+  /** How the city's plants stand that day. */
+  nature: YearNow;
 };
 
 export class Fields {
@@ -129,6 +143,8 @@ export class Fields {
   cues: readonly WildCue[] = [];
   puffs: readonly number[] = [];
   fastest = 0;
+  /** What the crews have the legend list, while it is there. */
+  private seen: readonly Seen[] = [];
   /** The people and animals of the last frame, and how much ground a character had, m. */
   private folk: readonly VisibleAgent[] = [];
   private wide = Infinity;
@@ -138,7 +154,7 @@ export class Fields {
 
   constructor(
     anchor: ReturnType<typeof skyAnchor>,
-    private rice: NonNullable<NonNullable<ClimateConfig['crops']>['rice']>,
+    private grows: NonNullable<ClimateConfig['crops']>,
     crews: readonly Crew[] = everybody(),
     lay?: LayFile,
   ) {
@@ -177,6 +193,11 @@ export class Fields {
     return time === undefined ? undefined : workClock(farm.seed, time, minutes, midnight);
   }
 
+  private hedges(block: Block): Hedges {
+    const { hedges } = this.grows;
+    return hedges ? hedgesOf(block, hedges) : [0, 0];
+  }
+
   private patches(): Patch[] {
     const { view } = this;
     if (!view) return [];
@@ -187,7 +208,7 @@ export class Fields {
       if (known) return { slot, texels: known };
       const looks = (farm: Farm, plot: Farm['plots'][number]) =>
         plotLook(farm, plot, farm.job ? farm.order.indexOf(plot) : -1, this.clockOf(farm, view));
-      const texels = packBlock(farms, looks);
+      const texels = packBlock(farms, looks, this.hedges(block));
       if (!farms.some(({ job }) => isToil(job))) this.still.set(farms[0], texels);
       return { slot, texels };
     });
@@ -196,7 +217,7 @@ export class Fields {
   /** The ground, among the other drawings (drawings.ts). */
   draw = (gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) => {
     const { view, ground } = this;
-    if (view) drawPaddies(gl, programs, targets, frame, () => this.patches(), view, ground, ground.boxOf(view.bounds)); // prettier-ignore
+    if (view) drawPaddies(gl, programs, targets, frame, () => this.patches(), view, ground, ground.boxOf(view.bounds), { nature: view.nature, hedge: this.grows.hedges?.tree }); // prettier-ignore
   };
 
   /** The farms in view, the nearest to its middle first. */
@@ -222,19 +243,30 @@ export class Fields {
   update(
     scene: Omit<
       FieldScene,
-      'farms' | 'ground' | 'cover' | 'pointer' | 'harvest' | 'out' | 'trip' | 'worked'
+      | 'farms'
+      | 'ground'
+      | 'cover'
+      | 'covers'
+      | 'whirls'
+      | 'pointer'
+      | 'harvest'
+      | 'out'
+      | 'trip'
+      | 'worked'
     >,
   ): VisibleAgent[] {
     const { view, ground, cover } = this;
     const touches: LiveTouch[] = [];
     const cues: WildCue[] = [];
     const puffs: number[] = [];
+    const seen: Seen[] = [];
     let { agents } = scene;
     this.fastest = 0;
     if (view && this.crews.length) {
       const farms = scene.wide > NOBODY ? [] : this.inView(view.bounds);
       const { storm, minutes, rain } = scene;
-      const [lit, out] = (this.rice.harvest?.burningHours ?? []).map((hour) => hour * 60);
+      const harvest = this.grows.rice?.harvest;
+      const [lit, out] = (harvest?.burningHours ?? []).map((hour) => hour * 60);
       const busy = ({ seed, job }: Farm, at: number) =>
         atWork(seed, at) && !(job === 'burn' && (at < lit! || at >= out!));
       const works = (farm: Farm) => !storm && (busy(farm, minutes) || busy(farm, minutes + AHEAD));
@@ -250,7 +282,9 @@ export class Fields {
         farms,
         ground,
         cover,
-        harvest: this.rice.harvest,
+        covers: (at) => this.lookThere(at),
+        whirls: !!this.grows.whirls,
+        harvest,
         out: works,
         trip: () => undefined,
         worked: (farm) => this.clockOf(farm, view) ?? 0,
@@ -266,13 +300,14 @@ export class Fields {
         this.fastest = Math.max(this.fastest, fastest);
         if (agents === scene.agents && (changed?.size || added?.length)) agents = [...agents];
         changed?.forEach((agent, i) => (agents[i] = agent));
-        if (added?.length) agents.push(...added);
+        if (added?.length) agents.push(...(this.grows.hedges ? added.filter((one) => !this.hides(one)) : added)); // prettier-ignore
         if (more.touches) touches.push(...more.touches);
         if (more.cues) cues.push(...more.cues);
         if (more.puffs) puffs.push(...more.puffs);
+        if (more.seen) seen.push(...more.seen);
       }
     }
-    Object.assign(this, { touches, cues, puffs, wide: scene.wide });
+    Object.assign(this, { touches, cues, puffs, seen, wide: scene.wide });
     this.folk = agents.slice(scene.agents.length).filter(({ kind }) => kind !== 'bird');
     return agents;
   }
@@ -291,12 +326,18 @@ export class Fields {
       const [u, v] = ground.meters([lng, lat]);
       if (Math.hypot(u - x, v - y) < near) return 'somebody';
     }
-    const block = ground.blockAt(at);
+    const look = this.lookThere(at);
+    return look === undefined ? undefined : underOf(look);
+  }
+  /** What covers the ground at a place, if it is on a farm. */
+  private lookThere(at: LngLat): Look | undefined {
+    const { view, ground } = this;
+    const block = view && ground.blockAt(at);
     if (!block) return undefined;
     for (const half of [0, 1] as const) {
       const farm = this.farms.at(block, half);
-      const look = lookAt(farm, ofFarm(farm, [x, y]), this.clockOf(farm, view));
-      if (look !== undefined) return underOf(look);
+      const look = lookAt(farm, ofFarm(farm, ground.meters(at)), this.clockOf(farm, view));
+      if (look !== undefined) return look;
     }
     return undefined;
   }
@@ -318,27 +359,61 @@ export class Fields {
     return undefined;
   }
 
+  /** Whether whoever is on their feet there is under the crowns of a hedge. */
+  private hides({ kind, lng, lat }: VisibleAgent): boolean {
+    if (kind === 'bird') return false;
+    const { lay } = this.ground;
+    const found = lay.find(...this.ground.meters([lng, lat]));
+    if (!found) return false;
+    const block = lay.blockOf(found);
+    return underHedge(this.hedges(block), found.v - block[2] * BLOCK);
+  }
+
   /** What stands in the view beside the rice, for the legend; `wide` is as in `FieldScene`. */
   crops(wide: number): Seen[] {
     const { view, ground } = this;
     if (!view || wide > FARTHEST) return [];
     const corners = cornersOf(view.bounds).map((at) => ground.meters(at));
-    // Up close a plot is larger than the view, and none of its corners may be in it.
-    const holds = (farm: Farm, ...plots: Farm['plots'][number][]) => {
-      const seen = around(corners.map((at) => ofFarm(farm, at)));
-      return plots.some(({ at: [x, y], size }) => meet(seen, [x, y, x + size[0], y + size[1]]));
-    };
-    const shows = (farm: Farm) => holds(farm, ...farm.order);
-    const seen = new Set<Seen>();
-    for (const block of this.blocks(view.bounds))
+    const seen = new Set<Seen>(this.seen);
+    for (const block of this.blocks(view.bounds)) {
+      if (wide < HEDGE.far && !seen.has('hedges') && this.hedged(block, view.bounds))
+        seen.add('hedges');
       for (const half of [0, 1] as const) {
         const farm = this.farms.at(block, half);
-        const crop = STANDS[farm.look];
-        if (crop && !seen.has(crop) && shows(farm)) seen.add(crop);
-        if (farm.home && wide < HUTS && !seen.has('huts') && holds(farm, farm.home))
-          seen.add('huts');
+        // Up close a plot is larger than the view, and none of its corners may be in it.
+        let box: Box | undefined;
+        const holds = ({ at: [x, y], size }: Plot) =>
+          meet((box ??= around(corners.map((at) => ofFarm(farm, at)))), [
+            ...[x, y],
+            x + size[0],
+            y + size[1],
+          ] as unknown as Box);
+        const tell = (what: Seen | undefined, plots: readonly Plot[]) => {
+          if (what && !seen.has(what) && plots.some(holds)) seen.add(what);
+        };
+        if (farm.mixed)
+          for (const plot of farm.plots) tell(STANDS[coverOf(farm, plot)], farm.order.includes(plot) ? [plot] : []); // prettier-ignore
+        else if (STANDS[farm.look]) tell(STANDS[farm.look], farm.order);
+        if (farm.home && wide < HUTS) tell('huts', [farm.home]);
       }
+    }
     return [...seen];
+  }
+
+  /** Whether one of a block's hedges is in view, on farmland. */
+  private hedged(block: Block, [west, south, east, north]: LngLatBounds): boolean {
+    const { lay } = this.ground;
+    const [strip, i, j] = block;
+    return this.hedges(block).some((dice, far) => {
+      if (!dice) return false;
+      for (let along = 4; along < BLOCK; along += 8) {
+        const { x, y } = lay.place(strip, lay.startOf(strip, i) + along, (j + far) * BLOCK);
+        const [lng, lat] = this.ground.lngLat([x, y]);
+        if (lng > west && lng < east && lat > south && lat < north && this.cover.at([lng, lat]))
+          return true;
+      }
+      return false;
+    });
   }
 
   /** The visitor clicked there. */
@@ -348,7 +423,7 @@ export class Fields {
   clear() {
     // Nor is there anything to click.
     this.wide = Infinity;
-    this.touches = this.cues = this.puffs = this.folk = [];
+    this.touches = this.cues = this.puffs = this.folk = this.seen = [];
     this.fastest = 0;
     this.commute.clear();
     for (const crew of this.crews) crew.clear();

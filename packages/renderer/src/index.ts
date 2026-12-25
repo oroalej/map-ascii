@@ -4170,22 +4170,21 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   let fields: Fields | undefined;
   const loadFields = () => {
     const { crops } = options.climate ?? {};
-    const { rice } = crops ?? {};
-    if (!rice) return;
+    if (!crops?.rice) return;
     // Without it they lie straight, rather than not at all.
     const lay = options.lay?.().catch(() => undefined);
     void Promise.all([import('./fields'), lay])
       .then(([of, file]) => {
         // Nor does one that cannot be read keep them, or the simulation, from going on.
         const found = of.readable(file);
-        fields = new of.Fields(sky, rice, undefined, found);
+        fields = new of.Fields(sky, crops, undefined, found);
         drawDirty = true;
         return found;
       })
       // Farmland keeps its plain rows.
       .catch(() => undefined)
       .then((found) => {
-        if (lay) host.setFarmland([crops!, options.bounds, found]);
+        if (lay) host.setFarmland([crops, options.bounds, found]);
       });
   };
   /** The streams that hard rain makes in the streets (runoff/), once it has rained that hard. */
@@ -4851,6 +4850,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         time: lifeActive() ? (stormSince ?? sharedTime()) : undefined,
         minutes: cityMinutes,
         midnight,
+        nature,
       });
       water?.settle(landTiles, restRiver, viewBounds());
       gatherPalay();

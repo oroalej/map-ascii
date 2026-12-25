@@ -14,6 +14,7 @@ import {
   coverOf,
   farmDays,
   Farms,
+  growthOf,
   isToil,
   jobOf,
   JOBS,
@@ -34,8 +35,8 @@ import {
 } from './farms';
 import { Front } from './fronts';
 import { FieldLay, OPEN } from './lay';
-import { farmShape, inFarm, LAND, type FarmShape, type Spot } from './land';
-import { bent, CROPS, farmsOn, farmWith } from './testing';
+import { farmShape, Ground, inFarm, LAND, type FarmShape, type Spot } from './land';
+import { ANCHOR, bent, BENDS, CROPS, farmsOn, farmWith } from './testing';
 
 /** On the plots of the uplands and round a hut, whatever the season. */
 const MIXED = [Look.yard, Look.cassava, Look.camote, Look.abaca, Look.coconut];
@@ -54,7 +55,9 @@ const SHAPES = shapesNear(16, [40, -9]);
 
 it('has a farm for every job on one day', () => {
   const farms = farmsOn();
-  for (const job of JOBS) expect(farmWith(job, 0, farms).order.length).toBeGreaterThan(0);
+  // There are vegetables only where a line is water (testing.ts `BENDS`).
+  for (const job of JOBS)
+    if (job !== 'tend') expect(farmWith(job, 0, farms).order.length).toBeGreaterThan(0);
 });
 
 describe('dates of their own', () => {
@@ -209,7 +212,7 @@ it.each(calendars.filter(({ rice }) => (rice?.stagger?.offSeason ?? 0) >= 0.4))(
       () => true,
       () => false,
     );
-    const jobs = JOBS.filter((job) => job !== 'pick' && job !== 'cut');
+    const jobs = JOBS.filter((job) => !['pick', 'cut', 'graze', 'tend'].includes(job));
     const away: number[] = [];
     for (let day = 0; day < 365; day += 13) {
       farms.update({ crops, year: 2026, dayOfYear: day });
@@ -325,7 +328,7 @@ describe('what grows', () => {
     }
     expect([...stages].sort()).toEqual([...new Set([...CROP_STAGES, ...FIELD_STAGES])].sort());
     // The rest is only there while somebody works.
-    const worked = TOILS.flatMap((job) => [WORK[job].before, WORK[job].after]);
+    const worked = [...TOILS.flatMap((job) => [WORK[job].before, WORK[job].after]), Look.burnt, Look.beds]; // prettier-ignore
     for (const look of Object.values(Look)) expect(looks.has(look) || worked.includes(look as never) || MIXED.includes(look as never), `${look}`).toBe(true); // prettier-ignore
   });
 });
@@ -365,7 +368,7 @@ describe('a round of a farm', () => {
           // Nothing is done while they are still on their way.
           if (now.since <= walk) expect(now.done).toBe(0);
         } else {
-          expect(now.turn).toBe(last.rests === undefined ? last.turn + 1 : 0);
+          expect(now.turn).toBe(last.rests === undefined ? (last.turn + 1) % (rest ? Infinity : farm.order.length) : 0); // prettier-ignore
           expect(now.since).toBeLessThan(1.001);
           if (last.rests === undefined) expect(last.done).toBeGreaterThan(1 - 2 * fastest);
           else expect(last.rests).toBeGreaterThan(1 - 2 / (rest * seconds));
@@ -442,7 +445,9 @@ describe('a round of a farm', () => {
           shares.push(workedOf(look, job));
         }
         expect([...looks].sort()).toEqual([before, after].sort());
-        expect([Math.min(...shares), Math.max(...shares)], `${job} ${index}`).toEqual([0, 1]);
+        expect(Math.min(...shares), `${job} ${index}`).toBe(0);
+        // Grass grows from the moment that they leave.
+        expect(Math.max(...shares), `${job} ${index}`).toBeGreaterThan(rest ? 0.99999 : 0.99);
         const jumps = shares.slice(1).map((share, i) => Math.abs(share - shares[i]!));
         expect(Math.max(...jumps)).toBeLessThan(5.02 * most);
       }
@@ -639,4 +644,65 @@ it('ends a farm where the fields of the next road or creek begin', () => {
       }
     }
   expect(cut).toBeGreaterThan(20);
+});
+
+describe('what a year adds', () => {
+  const calendar = (dayOfYear: number) => ({ crops: CROPS, year: 2026, dayOfYear });
+
+  it('burns the straw a plot at a time, and has each green again in the same order', () => {
+    // Everybody on the same day.
+    const crops = { ...CROPS, others: [], rice: { ...CROPS.rice, stagger: { days: 0, offSeason: 0, source: 'test' } } }; // prettier-ignore
+    const farms = new Farms(() => true, () => true); // prettier-ignore
+    const on = (dayOfYear: number) => {
+      farms.update({ crops, year: 2026, dayOfYear });
+      return Array.from({ length: 80 }, (_, i) => farms.at([OPEN, i, 3], 0));
+    };
+    const black = (farm: Farm) => farm.order.filter((plot) => coverOf(farm, plot) === Look.burnt).length; // prettier-ignore
+    // The harvest is over on day 151, and the fields lie fallow from day 195.
+    const during = on(168);
+    const burning = during.filter(({ job }) => job === 'burn');
+    expect(burning.length).toBeGreaterThan(8);
+    for (const farm of during)
+      if (farm.job !== 'burn') expect(black(farm)).toBe(0);
+      else {
+        expect(black(farm)).toBeGreaterThan(0);
+        expect(black(farm)).toBeLessThan(farm.order.length);
+        // The first to burn is the first to be green.
+        const tones = farm.order.filter((plot) => coverOf(farm, plot) === Look.burnt).map((plot) => toneOf(farm, plot)); // prettier-ignore
+        expect(tones).toEqual([...tones].sort((a, b) => b - a));
+      }
+    const same = (days: readonly number[]) =>
+      days.map((day) => on(day).find(({ seed }) => seed === burning[0]!.seed)!);
+    const [later, last] = same([185, 196]);
+    const tones = (farm: Farm) => farm.order.map((plot) => toneOf(farm, plot));
+    expect(black(later!)).toBe(later!.order.length);
+    expect(Math.min(...tones(last!))).toBe(1);
+  });
+
+  it('has vegetables beside water, and nowhere else', () => {
+    const wet = { ...BENDS, lines: BENDS.lines.map((line, i) => ({ ...line, ...(i === 0 && { water: true as const }) })) }; // prettier-ignore
+    const lay = new Ground(ANCHOR, wet).lay;
+    const shares = [0, 2].map((strip) => {
+      const farms = Array.from({ length: 30 }, (_, i) => [0, 1].map((j) => farmShape(lay, [strip, i, j], 0))); // prettier-ignore
+      return [0, 1].map((j) => farms.filter((row) => growthOf(row[j]!, calendar(150), () => true).plant === 'vegetables').length); // prettier-ignore
+    });
+    // Along the water, one block farther in, and along the other line, a road.
+    expect(shares).toEqual([[30, 0], [0, 0]]); // prettier-ignore
+  });
+
+  it('has the grass grow back the longer it was left alone', () => {
+    const farm = farmWith('graze');
+    for (const time of [500, 4321, 7777]) {
+      const { turn } = shiftOf(farm, 'graze', time);
+      const n = farm.order.length;
+      const back = farm.order.map((plot, i) => ({ ago: (turn - i + n) % n, look: plotLook(farm, plot, i, time) })); // prettier-ignore
+      back.sort((a, b) => a.ago - b.ago);
+      expect(back[0]!.look).toMatchObject({ before: Look.pasture, after: Look.grazed });
+      const up = back.slice(1).map(({ look }) => look.done);
+      expect(up).toEqual([...up].sort((a, b) => a - b));
+      expect(up[0]).toBeLessThan(0.35);
+      // The next one is as good as new.
+      expect(up.at(-1)).toBeGreaterThan(0.75);
+    }
+  });
 });

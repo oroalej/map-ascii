@@ -19,7 +19,7 @@ import {
   type UplandPlant,
 } from '@atlas/shared';
 import { sample } from '../life/exhaust';
-import { Front, lanesOf, type Corner } from './fronts';
+import { Front, lanesOf, WHOLE, type Corner } from './fronts';
 import {
   apart,
   farmShape,
@@ -67,6 +67,13 @@ export const Look = {
   camote: 17,
   abaca: 18,
   coconut: 19,
+  /** Black after a straw fire, with green shoots row after row. */
+  burnt: 20,
+  /** Vegetables, a strip to each kind, planted, picked and dug over by turns. */
+  beds: 21,
+  /** Grass for cattle, and where they have eaten it short. */
+  pasture: 22,
+  grazed: 23,
 } as const;
 export type Look = (typeof Look)[keyof typeof Look];
 
@@ -92,6 +99,9 @@ export const JOBS = [
   /** Ears of corn off their stalks, and cane. */
   'pick',
   'cut',
+  /** Cattle on their grass, and somebody among the vegetables. */
+  'graze',
+  'tend',
 ] as const;
 export type Job = (typeof JOBS)[number];
 type Work = {
@@ -115,12 +125,14 @@ export const WORK = {
   reap: { front: Front.lanes, before: Look.gold, after: Look.stubble, seconds: 700, walk: 70, rest: 1, lane: 6, turn: 7 }, // prettier-ignore
   pick: { front: Front.lanes, before: Look.tassels, after: Look.stalks, seconds: 640, walk: 70, rest: 1, lane: 6, turn: 7 }, // prettier-ignore
   cut: { front: Front.lanes, before: Look.plumes, after: Look.trash, seconds: 920, walk: 70, rest: 1, lane: 5, turn: 6 }, // prettier-ignore
+  /** All of them side by side, and never at rest: a plot grows back while they are on the others. */
+  graze: { front: Front.lanes, before: Look.pasture, after: Look.grazed, seconds: 1500, walk: 60, rest: 0, lane: WHOLE }, // prettier-ignore
 } as const satisfies Partial<Record<Job, Work>>;
 export type Toil = keyof typeof WORK;
 export const isToil = (job: Job | undefined): job is Toil => job !== undefined && job in WORK;
 
 /** What a farm grows. */
-export type Plant = 'rice' | FieldPlant | 'mixed';
+export type Plant = 'rice' | FieldPlant | 'mixed' | 'vegetables' | 'grass';
 type Chore = readonly [job: Job, share: number, from: number, to: number];
 /** What there may be to do at each stage, for how many of the farms, and how far into it, 0-1. */
 const CHORES: Readonly<Record<CropStage, readonly Chore[]>> = {
@@ -137,9 +149,18 @@ const CHORES: Readonly<Record<CropStage, readonly Chore[]>> = {
   ],
   harvested: [
     ['herd', 0.6, 0, 0.9],
-    ['burn', 0.25, 0.05, 0.8],
+    ['burn', 0.25, 0.05, 0.62],
   ],
 };
+/**
+ * A farm that burns its straw does so plot after plot, from one to another share of the time after
+ * the harvest, and so much of it later a plot is green again.
+ */
+const BLACK = { from: 0.12, to: 0.62, greens: 0.33, fallow: 0.5 } as const;
+/** How many times a year a bed of vegetables is planted. */
+const ROUNDS = 4;
+/** Along one row of plots and back the other. */
+const ORDER = [0, 1, 2, 5, 4, 3] as const;
 const FIELD_CHORES: Readonly<Record<FieldPlant, Partial<Record<FieldStage, readonly Chore[]>>>> = {
   corn: { ripe: [['pick', 0.6, 0.5, 1]] },
   // It stands in flower for months before anybody comes to cut it.
@@ -185,6 +206,8 @@ const LEAST: Readonly<Record<Job, number>> = {
   burn: 1,
   pick: 1,
   cut: 1,
+  graze: 3,
+  tend: 1,
 };
 
 /** Between the edges of a plot and where its cover is looked at, as shares of it. */
@@ -201,6 +224,8 @@ export type Farm = FarmShape & {
   look: Look;
   /** Of a farm with a bit of everything, what is on each of its plots. */
   mixed: readonly Look[] | undefined;
+  /** How far along each of those is, where that is not by dice of their own. */
+  tones?: readonly number[] | undefined;
   job: Job | undefined;
   /** Its plots on real farmland, in the order they are worked: along one row and back the other. */
   order: readonly Plot[];
@@ -219,7 +244,7 @@ export function farmDays(
   return Math.round((own - sample(seed, 2, 5)) * stagger.days);
 }
 
-type Growth = Pick<Farm, 'plant' | 'stage' | 'progress' | 'tone' | 'look' | 'mixed'> & {
+type Growth = Pick<Farm, 'plant' | 'stage' | 'progress' | 'tone' | 'look' | 'mixed' | 'tones'> & {
   /** What there may be to do there (`jobOf`). */
   chores: readonly Chore[] | undefined;
 };
@@ -228,9 +253,16 @@ export type Lies = (farm: FarmShape, bounds: readonly number[]) => boolean;
 /** What a farm grows and how far that is on a day of the city's calendar. */
 export function growthOf(shape: FarmShape, calendar: Calendar, lies: Lies): Growth {
   const { crops, year, dayOfYear } = calendar;
+  const plain = { stage: 'growing', progress: 0, tone: dayOfYear / 365, mixed: undefined } as const;
+  const { gardens, pastures } = crops ?? {};
+  if (gardens && besideWater(shape) && sample(shape.seed, 0, 16) < gardens.share)
+    return { ...plain, plant: 'vegetables', look: Look.beds, chores: [['tend', 0.7, 0, 1]] };
   const upland = crops?.upland && mixOf(shape, crops.upland, lies);
   if (upland)
-    return { plant: 'mixed', stage: 'growing', progress: 0, tone: dayOfYear / 365, look: upland[0]!, mixed: upland, chores: undefined }; // prettier-ignore
+    return { ...plain, plant: 'mixed', look: upland[0]!, mixed: upland, chores: undefined };
+  const grass = pastures?.areas.find(({ bounds }) => !bounds || lies(shape, bounds));
+  if (grass && sample(shape.seed, 0, 17) < grass.share)
+    return { ...plain, plant: 'grass', look: Look.pasture, chores: [['graze', 1, 0, 1]] };
   // Whole blocks of them, as whoever grows it has neighbors who do.
   let dice = sample(utilitySeed(`crops:${shape.block.join('/')}`), 0, 1);
   for (const { plant, areas, calendar: own, stagger } of crops?.others ?? []) {
@@ -264,7 +296,26 @@ export function growthOf(shape: FarmShape, calendar: Calendar, lies: Lies): Grow
     tone: progress,
     look: LOOKS[stage],
     mixed: undefined,
+    ...((stage === 'harvested' || stage === 'fallow') && blackOf(shape, stage, progress)),
     chores,
+  };
+}
+/** It lies right on a river or a creek, with one of its sides. */
+const besideWater = ({ lay, block: [strip, , j], half, turned }: FarmShape) =>
+  j === 0 && (turned || half === 0) && strip !== OPEN && lay.lines[strip >> 1]!.water;
+/** What a farm that burns its straw looks like after the harvest: black, and then green again. */
+function blackOf(shape: FarmShape, stage: 'harvested' | 'fallow', progress: number) {
+  const { from, to, greens, fallow } = BLACK;
+  const burns = jobOf(shape, CHORES.harvested, (from + to) / 2) === 'burn';
+  if (!burns || (stage === 'fallow' && progress > fallow)) return undefined;
+  const since = shape.plots.map(
+    (_, i) =>
+      (progress - from - ((to - from) * ORDER.indexOf(i as 0)) / (ORDER.length - 1)) / greens,
+  );
+  if (stage === 'fallow') since.fill(1);
+  return {
+    mixed: since.map((at) => (at < 0 ? LOOKS.harvested : Look.burnt)),
+    tones: since.map((at) => (at < 0 ? progress : Math.min(1, at))),
   };
 }
 
@@ -291,8 +342,10 @@ export const coverOf = (farm: Farm, plot: Plot): Look =>
   plot === farm.home ? Look.yard : (farm.mixed?.[plot.row * 3 + plot.col] ?? farm.look);
 /** How far along a plot is, 0-1: what is planted at any time of the year has a date of its own. */
 export function toneOf(farm: Farm, plot: Plot): number {
-  if (!farm.mixed) return farm.tone;
-  const at = farm.tone + 7 * plot.own;
+  const own = farm.tones?.[plot.row * 3 + plot.col];
+  if (own !== undefined) return own;
+  if (!farm.mixed && farm.look !== Look.beds) return farm.tone;
+  const at = farm.look === Look.beds ? ROUNDS * farm.tone + plot.own : farm.tone + 7 * plot.own;
   return at - Math.floor(at);
 }
 
@@ -375,6 +428,12 @@ export function plotLook(
   if (time === undefined) return { ...still, before, after: before };
   const { turn, done, rests } = shiftOf(farm, job, time);
   const corner = cornerOf(job, plot);
+  if (job === 'graze' && index !== turn) {
+    // The longer since they were there, the more of it is up again.
+    const n = farm.order.length,
+      ago = (((time / WORK.graze.seconds + sample(farm.seed, 0, 7) * n - index - 1) % n) + n) % n;
+    return { before: after, after: before, front: Front.settle, corner, lane: 1, done: Math.min(1, ago / Math.max(1, n - 1)) }; // prettier-ignore
+  }
   if (rests === undefined)
     return index === turn
       ? { before, after, front, corner, lane, done }
@@ -497,9 +556,9 @@ export class Farms {
     // Asking the map about every plot is most of the work here, and to most farms nobody goes.
     let order: readonly Plot[] | undefined;
     const orderOf = () =>
-      (order ??= [0, 1, 2, 5, 4, 3]
-        .map((at) => shape.plots[at]!)
-        .filter((plot) => plot !== shape.home && mapped(plot)));
+      (order ??= ORDER.map((at) => shape.plots[at]!).filter(
+        (plot) => plot !== shape.home && mapped(plot),
+      ));
     let job = jobOf(shape, chores, growth.progress);
     if (job && orderOf().length < LEAST[job]) job = undefined;
     const farm: Farm = {
