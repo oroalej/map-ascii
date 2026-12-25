@@ -383,18 +383,24 @@ it('lights the printed characters with the flashlight, and picks none anew for i
   });
 });
 
+/** What a shader turns each letter into (`swapped`). */
+const swapsOf = (glsl: string) => {
+  const swaps = new Map([...glsl.matchAll(/glyph == (\d+) \? (\d+)/g)].map(([, from, to]) => [Number(from), Number(to)])); // prettier-ignore
+  return (glyph: number) => PRINTED[swaps.get(glyph) ?? glyph]!;
+};
+
 it('prints what is thin with heavier characters in the light, and keeps every other', () => {
-  const [, count, codes] = /const int HEAVIER\[(\d+)\] = int\[\1\]\(([^)]+)\)/.exec(asciiFragment)!;
-  const heavier = codes!.split(', ').map((code) => LETTERS[Number(code)]!);
-  expect([Number(count), heavier.length]).toEqual([PRINTED.length, PRINTED.length]);
-  const lit = (letters: string) => [...letters].map((c) => heavier[LETTERS.indexOf(c)]).join('');
+  const heavier = swapsOf(/int heavier\([^]*?\n}/.exec(asciiFragment)![0]);
+  const lit = (letters: string) => [...letters].map((c) => heavier(LETTERS.indexOf(c))).join('');
+  // The letters that no drop hides turn into the same ones.
+  PRINTED.forEach((letter, i) => expect(heavier(i)).toBe(lit(letter)));
   expect(lit(' .,:"')).toBe(':+v*w');
   // The lines of streets and roofs, crowns, vehicles and people.
   expect(lit('/\\|_-=#%&@o[]()~')).toBe('/\\|_-=#%&@o[]()~');
 });
 
 it('shows no grain in the light in a gap that a drawing leaves on purpose', () => {
-  expect(asciiFragment).toContain('return lit > 0.5 && peakOf(color) > 0.0 ?');
+  expect(asciiFragment).toContain('if (lit <= 0.5 || peakOf(color) <= 0.0) return code;');
   // They have those in black: beside bars, ties and alleys, between sheets, and in a crown's shade.
   const black = `glyph == ${LETTERS.indexOf(' ')} ? vec3(0.0) : `;
   expect(markFragment).toContain(`inked = ${black}ink;`);
@@ -601,6 +607,12 @@ it('has letters that no drop of the rain hides, which look and weigh the same', 
   expect(PRINTED.length).toBeLessThanOrEqual(256);
   expect(copies.every((letter) => LETTERS.includes(letter))).toBe(true);
   expect(new Set(copies).size).toBe(copies.length);
-  const [, codes] = /const int OVER_RAIN\[\d+\] = int\[\d+\]\(([^)]+)\)/.exec(overRainGlsl)!;
-  codes!.split(', ').forEach((code, i) => expect(PRINTED[Number(code)]).toBe(LETTERS[i]));
+  const over = swapsOf(overRainGlsl);
+  LETTERS.forEach((letter, i) => expect(over(i)).toBe(letter));
+  expect([...overRainGlsl.matchAll(/ \? (\d+)/g)].map(([, to]) => PRINTED[Number(to)])).toEqual(
+    copies,
+  );
+  expect(Math.min(...[...overRainGlsl.matchAll(/ \? (\d+)/g)].map(([, to]) => Number(to)))).toBe(
+    LETTERS.length,
+  );
 });
