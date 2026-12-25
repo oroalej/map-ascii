@@ -140,7 +140,7 @@ export class Oncoming {
   /** Those who wait for one who waits for them, and who of the two gives in. */
   private readonly locked = new Map<
     Mover,
-    { other: Mover; since: number; step: number; gives: boolean }
+    Map<Mover, { since: number; step: number; gives: boolean }>
   >();
   /** Those at a junction who want into a line that is taken, by the line and direction. */
   private readonly knocks = new Map<number, Knock[]>();
@@ -209,19 +209,18 @@ export class Oncoming {
           [m, other],
           [other, m],
         ] as const) {
-          const known = this.locked.get(one);
-          this.locked.set(one, {
-            other: two,
-            since: known?.other === two ? known.since : life.time,
-            step,
-            gives: gives === (one === m),
-          });
+          let locks = this.locked.get(one);
+          if (!locks) this.locked.set(one, (locks = new Map()));
+          const since = locks.get(two)?.since ?? life.time;
+          locks.set(two, { since, step, gives: gives === (one === m) });
         }
       }
-    for (const [m, { step: last }] of this.locked)
-      if (last < step) this.locked.delete(m);
+    for (const [m, locks] of this.locked) {
+      for (const [other, { step: last }] of locks) if (last < step) locks.delete(other);
+      if (!locks.size) this.locked.delete(m);
       // Nobody turns round in a junction: it backs out of there first.
       else if (this.gaveUp(m) && this.inJunction(m)) life.askBack(m);
+    }
   }
   private inJunction(m: Mover): boolean {
     return [...(this.life.junctionTable?.holds(m) ?? [])].some((hold) => hold.inside);
@@ -239,16 +238,16 @@ export class Oncoming {
         m.rank - other.rank) < 0
     );
   }
-  /** Whether one has waited long enough for whoever waits for it too. */
+  /** Whether one has waited long enough for somebody who waits for it too. */
   private gaveUp(m: Mover): boolean {
-    const lock = this.locked.get(m);
-    return (
-      !!lock &&
-      !m.maneuver &&
-      !m.service &&
-      !isUrgent(m) &&
-      this.life.time - lock.since >= MEET.locked * (lock.gives ? 1 : 2)
-    );
+    return !m.maneuver && !m.service && !isUrgent(m) && !!this.givesUpFor(m);
+  }
+  private givesUpFor(m: Mover): Mover | undefined {
+    const locks = this.locked.get(m);
+    if (locks)
+      for (const [other, { since, gives }] of locks)
+        if (this.life.time - since >= MEET.locked * (gives ? 1 : 2)) return other;
+    return undefined;
   }
   /** Whether one turns back just now, as soon as there is room. */
   turnsBack(m: Mover): boolean {
@@ -256,11 +255,11 @@ export class Oncoming {
   }
   /** It has: whoever wanted to come through may thank it. */
   turned(m: Mover): void {
-    const lock = this.locked.get(m);
-    if (!lock) return;
+    const other = this.givesUpFor(m);
+    if (!other) return;
     this.locked.delete(m);
     this.keptOut.delete(m);
-    this.life.overtakes.turn(lock.other, m);
+    this.life.overtakes.turn(other, m);
   }
 
   /** Has a vehicle slow down and stop where it gives way. Returns whether it stands held there. */

@@ -1,7 +1,8 @@
 import { inTile } from './geometry';
 import { DEFAULT_ROAD_WIDTH_M, WAY_ROUND } from './config';
 import { VEHICLES, type CraftType } from './vehicles';
-import type { TileLife } from './simulate';
+import type { TileLife } from './tile/tile-life';
+import { getsRound, turnsRound } from './tile/way-round';
 
 /** Where a street that leaves its tile goes on in the next one, if that is there. */
 export type StreetBeyond = (code: number) => { life: TileLife; code: number } | undefined;
@@ -15,6 +16,8 @@ export type StreetBeyond = (code: number) => { life: TileLife; code: number } | 
 export class DeadEnds {
   private readonly rooms = new Map<number, number>();
   private readonly shut = new Map<string, boolean>();
+  /** The other tiles whose answers go by what stands in this one. */
+  private readonly asked = new Set<DeadEnds>();
   private beyond?: StreetBeyond;
   constructor(private readonly life: TileLife) {}
 
@@ -23,10 +26,13 @@ export class DeadEnds {
     this.beyond = beyond;
     this.rooms.clear();
     this.shut.clear();
+    this.asked.clear();
   }
   /** What stands by the streets has changed. */
   reground(): void {
     this.shut.clear();
+    for (const other of this.asked) other.shut.clear();
+    this.asked.clear();
   }
 
   /** Whether `vehicle` is too long to turn round where the street that `code` leads into ends. */
@@ -39,7 +45,7 @@ export class DeadEnds {
     const key = `${vehicle}/${code}`;
     let shut = this.shut.get(key);
     if (shut === undefined)
-      this.shut.set(key, (shut = this.shutIn(vehicle, code, WAY_ROUND.streets)));
+      this.shut.set(key, (shut = this.shutIn(vehicle, code, WAY_ROUND.streets, this)));
     return shut;
   }
 
@@ -55,19 +61,28 @@ export class DeadEnds {
     };
   }
 
-  /** The same, as far as one can tell within so many streets. */
-  private shutIn(vehicle: CraftType, code: number, streets: number): boolean {
+  /** The same, as far as one can tell within so many streets and tiles, for the tile that asks. */
+  private shutIn(
+    vehicle: CraftType,
+    code: number,
+    streets: number,
+    asks: DeadEnds,
+    tiles: number = WAY_ROUND.tiles,
+  ): boolean {
     const { life } = this,
       { exits, here } = this.endOf(code);
     if (exits.length)
       return exits.every(
         (exit) =>
-          !life.getsRound(vehicle, code, exit) ||
-          (streets > 1 && this.shutIn(vehicle, exit, streets - 1)),
+          !getsRound(life, vehicle, code, exit) ||
+          (streets > 1 && this.shutIn(vehicle, exit, streets - 1, asks, tiles)),
       );
-    if (here) return !life.turnsRound(vehicle, code);
-    const on = this.beyond?.(code);
-    return !!on && on.life.deadEnds.shutIn(vehicle, on.code, streets);
+    if (here) return !turnsRound(life, vehicle, code);
+    // A street without corners may run round in a circle through several tiles.
+    const on = tiles > 1 ? this.beyond?.(code) : undefined;
+    if (!on) return false;
+    on.life.deadEnds.asked.add(asks);
+    return on.life.deadEnds.shutIn(vehicle, on.code, streets, asks, tiles - 1);
   }
 
   /**

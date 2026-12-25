@@ -6,13 +6,14 @@ import type { Arrival, Mover, TileLife } from './simulate';
 export const SEAMS = {
   missingSeconds: 3,
   rejectedSeconds: 8,
-  /** A street that is back in its own tile after so many meters never left it. */
+  /** A street that is back in its own tile after so many meters never left it, m. */
   brief: 3,
 } as const;
 
 /**
  * First ownership boundary along committed exits, without choosing turns or drawing RNG. A corner
- * that only just reaches over the border is none: whoever drives round it stays where it is.
+ * that only just reaches over the border is none: whoever drives round it stays where it is. Not so
+ * where a finer tile covers this one, as nobody moves on below that.
  */
 export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], reach: number) {
   const { coords, starts } = life.geo;
@@ -73,6 +74,7 @@ export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], r
           py = y + dy * probe;
         if (owns(px, py)) found = undefined;
         if (owns(px, py) || found) continue;
+        const covered = masked(life.tile, { x: px, y: py }, covers);
         const heading = { hx: dx / length, hy: dy / length };
         const preview: Mover = {
           ...m,
@@ -96,6 +98,7 @@ export function seamAhead(life: TileLife, m: Mover, covers: readonly TileId[], r
                 : undefined
               : m.junctionRoute,
         };
+        if (covered) return { distance: at, preview };
         found = { distance: at, preview };
       }
     }

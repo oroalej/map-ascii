@@ -41,19 +41,48 @@ export type PackedEmergencyTarget = [
   string,
   number,
 ];
+/**
+ * Version 2 leaves out what the shape of an edge says already: of its length and its two bearings only
+ * how far they are from `alongShape`, mostly nothing. Version 1 has them in full, and mixes the counts
+ * and the two axes of `geometry`. Both decode to the same network.
+ */
 export type EmergencyData = {
-  version: 1;
+  version: 1 | 2;
   origin: EmergencyPoint;
   /** Columnar signed varints, base64. Coordinates use 1e-5 degrees. */
   nodes: string;
   /** Six columns: delta-from, to-from, metres, two 5-degree bearings, one-way. */
   edges: string;
-  /** Interior shape counts followed by coordinate deltas, in edge order. */
+  /** Interior shape counts, then the deltas east and those north, in edge order. */
   geometry: string;
+  /** How many metres 1e-5 degrees are to the east, in version 2. */
+  east?: number;
   /** Targets use 1e-6 degrees, 1e-4 progress and one-degree canonical tangents. */
   targets: PackedEmergencyTarget[];
   source: string;
 };
+/** Metres in 1e-5 degrees to the north. */
+const NORTH = 1.11195;
+/** So many steps of 5 degrees round, close by. The same on every machine, which `Math.atan2` isn't. */
+function steps(x: number, y: number) {
+  const [a, b] = [Math.abs(x), Math.abs(y)];
+  const t = Math.min(a, b) / (Math.max(a, b) || 1),
+    u = t * t;
+  let turn = (((-0.0464964749 * u + 0.15931422) * u - 0.327622764) * u + 1) * t * (36 / Math.PI);
+  if (b > a) turn = 18 - turn;
+  if (x < 0) turn = 36 - turn;
+  return Math.round(y < 0 ? -turn : turn);
+}
+/** What the length and the bearings of an edge come to along its shape, `xs` and `ys` in 1e-5 degrees. */
+function alongShape(xs: readonly number[], ys: readonly number[], east: number) {
+  const leg = (i: number) => [(xs[i]! - xs[i - 1]!) * east, (ys[i - 1]! - ys[i]!) * NORTH] as const;
+  let length = 0;
+  for (let i = 1; i < xs.length; i++) {
+    const [x, y] = leg(i);
+    length += Math.sqrt(x * x + y * y);
+  }
+  return [Math.max(1, Math.round(length)), steps(...leg(1)), steps(...leg(xs.length - 1))] as const;
+}
 const pointValid = (p: EmergencyPoint) =>
   Number.isFinite(p[0]) &&
   Number.isFinite(p[1]) &&
@@ -71,33 +100,40 @@ export function encodeEmergency(network: EmergencyNetwork): EmergencyData {
     previous = q;
   }
   const edgeColumns = Array.from({ length: 6 }, () => [] as number[]),
-    geometry: number[] = [];
+    counts: number[] = [],
+    deltas = [[], []] as number[][];
+  const east = Math.round(NORTH * Math.cos((origin[1] * Math.PI) / 180) * 1e4) / 1e4;
   let from = 0;
   for (const edge of network.edges) {
+    const interior = edge.shape.slice(1, -1);
+    const shape = [network.nodes[edge.from]!, ...interior, network.nodes[edge.to]!].map(coordinate);
+    const [length, start, end] = alongShape(
+      shape.map((q) => q[0]!),
+      shape.map((q) => q[1]!),
+      east,
+    );
+    const bearing = edge.bearing.map((r) => Math.round((r * 180) / Math.PI / 5));
     const row = [
       edge.from - from,
       edge.to - edge.from,
-      Math.max(1, Math.round(edge.length)),
-      ...edge.bearing.map((r) => Math.round((r * 180) / Math.PI / 5)),
+      Math.max(1, Math.round(edge.length)) - length,
+      bearing[0]! - start,
+      bearing[1]! - end,
       edge.oneway,
     ];
     row.forEach((n, i) => edgeColumns[i]!.push(n));
     from = edge.from;
-    const interior = edge.shape.slice(1, -1);
-    geometry.push(interior.length);
-    let last = coordinate(network.nodes[edge.from]!);
-    for (const p of interior) {
-      const q = coordinate(p);
-      geometry.push(q[0]! - last[0]!, q[1]! - last[1]!);
-      last = q;
-    }
+    counts.push(interior.length);
+    for (let i = 1; i <= interior.length; i++)
+      deltas.forEach((axis, a) => axis.push(shape[i]![a]! - shape[i - 1]![a]!));
   }
   return {
-    version: 1,
+    version: 2,
     origin,
+    east,
     nodes: packVarints(columns.flat()),
     edges: packVarints(edgeColumns.flat()),
-    geometry: packVarints(geometry),
+    geometry: packVarints([...counts, ...deltas.flat()]),
     targets: network.targets.map((target) => [
       target.id,
       EMERGENCY_TARGET_KINDS.indexOf(target.kind),
@@ -115,12 +151,19 @@ export function encodeEmergency(network: EmergencyNetwork): EmergencyData {
 
 /** Throws on malformed optional data. isEmergencyData is the nonthrowing boundary guard. */
 export function decodeEmergency(data: EmergencyData): EmergencyNetwork {
-  if (data.version !== 1 || !pointValid(data.origin) || !data.source.trim())
+  const { east = 0 } = data,
+    derived = data.version === 2;
+  if (
+    (derived ? !(east > 0 && east < 2) : data.version !== 1) ||
+    !pointValid(data.origin) ||
+    !data.source.trim()
+  )
     throw new Error('invalid emergency header');
   const values = unpackVarints(data.nodes),
     n = values.length / 2;
   if (!Number.isInteger(n) || !n || n > 100_000) throw new Error('invalid emergency nodes');
-  const nodes: EmergencyPoint[] = [];
+  const nodes: EmergencyPoint[] = [],
+    grid: EmergencyPoint[] = [];
   let x = 0,
     y = 0;
   for (let i = 0; i < n; i++) {
@@ -129,6 +172,7 @@ export function decodeEmergency(data: EmergencyData): EmergencyNetwork {
     const p: EmergencyPoint = [data.origin[0] + x / 1e5, data.origin[1] + y / 1e5];
     if (!pointValid(p)) throw new Error('invalid emergency coordinate');
     nodes.push(p);
+    grid.push([x, y]);
   }
   const rows = unpackVarints(data.edges),
     count = rows.length / 6,
@@ -136,50 +180,51 @@ export function decodeEmergency(data: EmergencyData): EmergencyNetwork {
   if (!Number.isInteger(count) || !count || count > 100_000)
     throw new Error('invalid emergency edges');
   const edges: EmergencyEdge[] = [];
+  // In version 2 all counts come first, then one axis after the other.
   let from = 0,
-    cursor = 0;
+    cursor = derived ? count : 0;
+  const inner = derived ? (shapes.length - count) / 2 : 0;
   for (let i = 0; i < count; i++) {
     from += rows[i]!;
     const to = from + rows[i + count]!,
-      length = rows[i + 2 * count]!,
       oneway = rows[i + 5 * count]!;
-    if (
-      from < 0 ||
-      from >= n ||
-      to < 0 ||
-      to >= n ||
-      length <= 0 ||
-      length > 1_000_000 ||
-      ![-1, 0, 1].includes(oneway)
-    )
+    if (from < 0 || from >= n || to < 0 || to >= n || ![-1, 0, 1].includes(oneway))
       throw new Error('invalid emergency edge reference');
-    const bearing: EmergencyPoint = [
-      (rows[i + 3 * count]! * Math.PI) / 36,
-      (rows[i + 4 * count]! * Math.PI) / 36,
-    ];
-    if (bearing.some((a) => Math.abs(a) > Math.PI)) throw new Error('invalid emergency bearing');
-    const interior = shapes[cursor++];
+    const interior = shapes[derived ? i : cursor++];
     if (
       interior === undefined ||
       interior < 0 ||
       interior > 100_000 ||
-      cursor + 2 * interior > shapes.length
+      cursor + (derived ? inner : interior) + interior > shapes.length
     )
       throw new Error('invalid emergency shape');
     const shape: EmergencyPoint[] = [[...nodes[from]!]];
-    let qx = Math.round((nodes[from]![0] - data.origin[0]) * 1e5),
-      qy = Math.round((nodes[from]![1] - data.origin[1]) * 1e5);
-    for (let j = 0; j < interior; j++) {
-      qx += shapes[cursor++]!;
-      qy += shapes[cursor++]!;
-      const p: EmergencyPoint = [data.origin[0] + qx / 1e5, data.origin[1] + qy / 1e5];
+    const xs = [grid[from]![0]],
+      ys = [grid[from]![1]];
+    for (let j = 0; j < interior; j++, cursor += derived ? 1 : 2) {
+      xs.push(xs[j]! + shapes[cursor]!);
+      ys.push(ys[j]! + shapes[cursor + (derived ? inner : 1)]!);
+      const p: EmergencyPoint = [
+        data.origin[0] + xs[j + 1]! / 1e5,
+        data.origin[1] + ys[j + 1]! / 1e5,
+      ];
       if (!pointValid(p)) throw new Error('invalid emergency shape coordinate');
       shape.push(p);
     }
+    const along = derived
+      ? alongShape([...xs, grid[to]![0]], [...ys, grid[to]![1]], east)
+      : ([0, 0, 0] as const);
+    const length = along[0] + rows[i + 2 * count]!;
+    if (length <= 0 || length > 1_000_000) throw new Error('invalid emergency length');
+    const bearing: EmergencyPoint = [
+      ((along[1] + rows[i + 3 * count]!) * Math.PI) / 36,
+      ((along[2] + rows[i + 4 * count]!) * Math.PI) / 36,
+    ];
+    if (bearing.some((a) => Math.abs(a) > Math.PI)) throw new Error('invalid emergency bearing');
     shape.push([...nodes[to]!]);
     edges.push({ from, to, length, bearing, oneway: oneway as -1 | 0 | 1, shape });
   }
-  if (cursor !== shapes.length || data.targets.length > 4096)
+  if (cursor + inner !== shapes.length || data.targets.length > 4096)
     throw new Error('invalid emergency geometry length');
   const ids = new Set<string>();
   const targets = data.targets.map((row): EmergencyTarget => {
@@ -231,7 +276,7 @@ export function isEmergencyShape(value: unknown): value is EmergencyData {
   if (typeof value !== 'object' || value === null) return false;
   const record = value as Partial<EmergencyData>;
   return (
-    record.version === 1 &&
+    (record.version === 1 || record.version === 2) &&
     Array.isArray(record.origin) &&
     record.origin.length === 2 &&
     typeof record.nodes === 'string' &&

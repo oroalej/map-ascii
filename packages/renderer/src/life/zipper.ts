@@ -5,8 +5,12 @@
  * of its lane it waits until that one has gone.
  */
 import { laneIndex } from './lane-choice';
+import { isUrgent } from './emergency';
 import type { JunctionTable } from './junctions';
-import type { Mover, TileLife } from './simulate';
+import type { Mover } from './tile/actors';
+import { laneInto, lanesEnd } from './tile/carriageway';
+import { stopTarget } from './tile/pace';
+import type { TileLife } from './tile/tile-life';
 import { VEHICLES } from './vehicles';
 
 export const ZIPPER = {
@@ -23,6 +27,8 @@ export const ZIPPER = {
   /** One slower than this, m/s, stands, and the ones behind it only roll up to the end of their lane. */
   rolling: 1.5,
   stands: 0.3,
+  /** Whoever is so far past the end of its lane, m, is through. */
+  past: 0.5,
   /** Whoever stands so far short of the end, m, for so many seconds loses its place to who waits. */
   short: 3,
   patience: 2.5,
@@ -42,6 +48,9 @@ type Place = {
   shift: number;
   /** For how long it has stood at the end for its turn, s. */
   stood: number;
+  /** Whether it asks for a junction there, and may go into that one. */
+  asks: boolean;
+  goes: boolean;
 };
 type Merge = {
   line: Place[];
@@ -50,6 +59,8 @@ type Merge = {
   /** Whose turn it is, and for how long that one has stood short of the end, s. */
   head?: Mover | undefined;
   waits: number;
+  /** Who lost its turn for that, and has it again once it moves. */
+  passed?: Mover | undefined;
   seen: number;
 };
 
@@ -81,7 +92,7 @@ export class Zipper {
     for (const [code, group] of life.trafficGroups) {
       const line = code >> 1,
         count = life.directionalLanes(line).count;
-      if (count < 2 || !life.lanesEnd(line, code & 1 ? 1 : -1)) continue;
+      if (count < 2 || !lanesEnd(life, line, code & 1 ? 1 : -1)) continue;
       const found = new Map<number, Place[]>();
       for (const index of group) {
         const m = life.movers[index]!,
@@ -100,22 +111,27 @@ export class Zipper {
   private placeOf(m: Mover, count: number, table: JunctionTable) {
     const { life } = this;
     if (m.kind !== 'vehicle' || !m.vehicle) return;
-    // Along the curb there is room beside the others.
-    if (VEHICLES[m.vehicle].curb) return;
+    // Along the curb there is room beside the others. The others make way for a siren, and somebody
+    // the visitor holds stays where it is.
+    if (VEHICLES[m.vehicle].curb || isUrgent(m) || life.inspected === m) return;
     const exit = m.junctionRoute?.exits[0] ?? m.routing?.plan?.exit ?? m.next;
     if (exit === undefined || exit < 0) return;
     const { perMeter: pm } = life,
       half = VEHICLES[m.vehicle].length / 2,
       end = life.lineLength(m.line) / pm - life.travelled(m);
     if (end - half > 2 * ZIPPER.reach) return;
-    let left = end - half - ZIPPER.taper;
+    let left = end - half - ZIPPER.taper,
+      asks = false,
+      goes = false;
     for (const { movement, carried } of table.holds(m))
       if (!carried && movement.line === m.line && movement.dir === m.dir) {
         left = movement.ahead / pm;
+        asks = true;
+        goes = table.canEnter(m, movement.key);
         break;
       }
     if (left > ZIPPER.reach) return;
-    const { lane, shift } = life.laneInto(m, exit >> 1);
+    const { lane, shift } = laneInto(life, m, exit >> 1);
     const target =
       m.maneuver?.kind === 'lane' && !m.maneuver.returning ? m.maneuver.target : undefined;
     return {
@@ -127,6 +143,8 @@ export class Zipper {
         progress: life.travelled(m),
         shift,
         stood: 0,
+        asks,
+        goes,
       } satisfies Place,
     };
   }
@@ -174,8 +192,9 @@ export class Zipper {
   /** One line of all who come, the nearest first within each lane and one from each lane in turn. */
   private inTurn(places: readonly Place[], merge: Merge, dt: number): Place[] {
     // Nobody is called back from beyond the end of its lane.
-    const line = places.filter(({ left }) => left < 0),
+    const line = places.filter(({ left }) => left < -ZIPPER.past),
       rest = places.slice(line.length);
+    if (merge.passed && !this.stands(merge.passed)) merge.passed = undefined;
     let waits = 0,
       head: Mover | undefined;
     while (rest.length) {
@@ -191,12 +210,25 @@ export class Zipper {
             ? 0
             : rest.findIndex(({ lane }) => lane !== last),
       );
-      const { m, left } = rest[next]!;
+      const { m, lane, left, asks, goes } = rest[next]!;
       if (left - first.left > ZIPPER.abreast) next = 0;
-      // Whoever has its turn but doesn't come loses it to the one who waits at the end of its lane.
-      else if (!head && left > ZIPPER.short && first.left < ZIPPER.short) {
-        if (this.stands(m)) waits = merge.waits + dt;
-        if (waits >= ZIPPER.patience) next = 0;
+      else if (!head && !goes && this.stands(m)) {
+        const other = rest.findIndex(
+          (place) => place.lane !== lane && (place.left < ZIPPER.short || this.stands(place.m)),
+        );
+        if (other >= 0) {
+          // The junction decides who goes first where only one of them may go into it.
+          if (rest[other]!.goes) next = other;
+          // Whoever has its turn but doesn't come loses it to the one who waits in the other lane.
+          else if (left > ZIPPER.short || !asks) {
+            waits = merge.waits + dt;
+            if (waits >= ZIPPER.patience && rest[other]!.m !== merge.passed) {
+              merge.passed = m;
+              waits = 0;
+            }
+            if (merge.passed === m) next = other;
+          }
+        }
       }
       head ??= rest[next]!.m;
       line.push(...rest.splice(next, 1));
@@ -244,7 +276,7 @@ export class Zipper {
       end = Math.max(0, turn.left);
     speeds[index] = Math.min(
       speeds[index]!,
-      Math.max(life.stopTarget(m, end * pm), free > 0 ? life.stopTarget(m, free * pm, lead) : 0),
+      Math.max(stopTarget(life, m, end * pm), free > 0 ? stopTarget(life, m, free * pm, lead) : 0),
     );
     if (turn.left > 0) caps[index] = Math.min(caps[index]!, (Math.max(free, end) * pm) / dt);
     // While both of them drive it falls back little by little, to have the room once they meet.

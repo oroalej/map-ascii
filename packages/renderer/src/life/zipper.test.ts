@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LifeLine } from './geometry';
+import { JunctionTable } from './junctions';
 import { bodiesOverlap } from './occupancy';
 import type { Mover } from './simulate';
 import {
@@ -11,6 +12,7 @@ import {
   streetPm,
   streetWorld,
 } from './testing/narrow-street';
+import { lanesEnd } from './tile/carriageway';
 import { VEHICLES, type CraftType } from './vehicles';
 import { ZIPPER } from './zipper';
 
@@ -110,6 +112,52 @@ describe('two lanes that run into one', () => {
     expect(movers.slice(1).every((m) => placeOf(street.life, m).x > 12)).toBe(true);
   });
 
+  it('pass whoever stands just before the end as well', () => {
+    const street = merge();
+    const stands = inLane(street, 'right', -10.2, 'car', { speed: 0, v: 0 });
+    const movers = [stands, ...queue(street, 'left', -30, 3)];
+    street.life.movers.push(...movers);
+    let time = 0;
+    for (; time < 40 && placeOf(street.life, movers[3]!).x < 12; time += 0.1) {
+      stepStreet(street.world, 0.1);
+      stands.speed = stands.v = 0;
+    }
+    expect(time).toBeLessThan(20);
+  });
+
+  it('go by the junction where that lets only one of them go', () => {
+    const { life } = merge();
+    const at = (lane: keyof typeof LANE) =>
+      inLane({ life } as Street, lane, -6, 'car', { speed: 0, v: 0, next: 2 });
+    const [held, goes] = [at('left'), at('right')];
+    life.movers.push(held, goes);
+    life.prepareTraffic(() => true);
+    // Both noses are at the line, but for a rounding error.
+    const table = {
+      holds: () => [{ carried: false, movement: { key: 'x', line: 0, dir: 1, ahead: -1e-9 } }],
+      canEnter: (m: Mover) => m === goes,
+    } as unknown as JunctionTable;
+    for (let i = 0; i < 3; i++) life.zipper.prepare(table, 0.1);
+    expect(life.zipper.leads(goes, held)).toBe(true);
+    expect(life.zipper.leads(held, goes)).toBe(false);
+  });
+
+  it('leave out whoever comes with a siren, or is held by the visitor', () => {
+    const street = merge();
+    const siren = inLane(street, 'right', -20, 'truck', {
+      emergency: { lights: true } as Mover['emergency'],
+    });
+    const [first, second] = queue(street, 'left', -14, 2),
+      other = inLane(street, 'right', -32);
+    street.life.movers.push(first!, second!, siren, other);
+    street.life.inspected = first;
+    street.life.prepareTraffic(() => true);
+    street.life.zipper.prepare(new JunctionTable(), 0.1);
+    const holds = (m?: Mover) => street.life.zipper.holds(m!);
+    expect([siren, first].map(holds)).toEqual([false, false]);
+    expect([second, other].map(holds)).toEqual([true, true]);
+  });
+
   it('blinks for the lane that ends', () => {
     const street = merge();
     const [left] = queue(street, 'left', -30, 1),
@@ -129,7 +177,7 @@ describe('two lanes that run into one', () => {
     const street = merge(6);
     street.life.movers.push(...queue(street, 'left', -30, 2), ...queue(street, 'right', -33, 2));
     for (let time = 0; time < 5; time += 0.1) stepStreet(street.world, 0.1);
-    expect(street.life.lanesEnd(0, 1)).toBe(false);
+    expect(lanesEnd(street.life, 0, 1)).toBe(false);
     expect(street.life.zipper.signals.size).toBe(0);
     expect(street.life.movers.some((m) => (m.v ?? 0) < 3 * streetPm)).toBe(false);
   });

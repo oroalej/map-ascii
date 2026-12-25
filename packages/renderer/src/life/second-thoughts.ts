@@ -1,6 +1,7 @@
 import type { Movement } from './junctions';
 import { sample } from './random';
-import type { Mover, TileLife } from './simulate';
+import type { Mover } from './tile/actors';
+import type { TileLife } from './tile/tile-life';
 import { onCall } from './wade';
 
 export const SECOND_THOUGHTS = {
@@ -18,7 +19,8 @@ export const SECOND_THOUGHTS = {
  * else instead, if there is anywhere else to go.
  */
 export class SecondThoughts {
-  private readonly waits = new WeakMap<Mover, { exit: number; since: number; seen: number }>();
+  /** Since when somebody waits for an exit: for two at once where junctions are close together. */
+  private readonly waits = new WeakMap<Mover, Map<number, { since: number; seen: number }>>();
   constructor(private readonly life: TileLife) {}
 
   /** The exits left to one that has given up on some of them. */
@@ -36,9 +38,12 @@ export class SecondThoughts {
       { time } = life,
       code = exit.line * 2 + (exit.out === 1 ? 0 : 1);
     if (m.emergency || m.service || onCall(m)) return false;
-    let wait = this.waits.get(m);
-    if (wait?.exit !== code || time - wait.seen > SECOND_THOUGHTS.lapse)
-      this.waits.set(m, (wait = { exit: code, since: time, seen: time }));
+    let waits = this.waits.get(m);
+    if (!waits) this.waits.set(m, (waits = new Map()));
+    for (const [exit, { seen }] of waits)
+      if (time - seen > SECOND_THOUGHTS.lapse) waits.delete(exit);
+    let wait = waits.get(code);
+    if (!wait) waits.set(code, (wait = { since: time, seen: time }));
     wait.seen = time;
     const [from, to] = SECOND_THOUGHTS.after,
       patience = from + (to - from) * sample(Math.floor(m.rank * 2 ** 32), code, 0x7d);

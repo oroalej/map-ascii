@@ -411,10 +411,17 @@ export const STALL = { terrainSeconds: 8, anySeconds: 20 } as const;
 export const SQUEEZE = { after: 20, width: 0.7, length: 1 } as const;
 /**
  * Whether a vehicle gets round a corner: from how far before it to how far past it that is tried, in
- * steps, m, how many streets on it is looked for ways out, and after how many tries in one step those
- * who are still far from their corner wait for the next.
+ * steps, m, how many streets on and through how many tiles it is looked for ways out, and after how
+ * many tries in one step those who are still far from their corner wait for the next.
  */
-export const WAY_ROUND = { before: 8, past: 12, step: 0.5, streets: 2, tries: 4 } as const;
+export const WAY_ROUND = {
+  before: 8,
+  past: 12,
+  step: 0.5,
+  streets: 2,
+  tiles: 4,
+  tries: 4,
+} as const;
 /**
  * Turn back after this many active seconds attempting a blocked walking route; from fixed
  * obstacles at once, once at least `terrainMinWalkM` has been walked since the last turn back.
@@ -779,7 +786,7 @@ export const spawnRules: Readonly<Record<LifeLine, readonly SpawnRule[]>> = {
   [LifeLine.canal]: [{ kind: 'boat', spacing: 250, speed: [0.6, 1.4] }],
   // Sparse: a train every few kilometers of track, at a provincial line's easy pace.
   [LifeLine.rail]: [{ kind: 'train', spacing: TRAIN_SPACING_M, speed: [8, 14] }],
-  // Trains stand by on sidings (simulate.ts `spawnStandby`); none run there.
+  // Trains stand by on sidings (tile/spawn.ts `spawnStandby`); none run there.
   [LifeLine.siding]: [],
 };
 

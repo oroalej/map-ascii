@@ -178,6 +178,27 @@ describe('two who each want into the street the other comes from', () => {
     expect(jeepney.dir).toBe(-1);
   });
 
+  it('count for each of those it waits for, however many there are', () => {
+    const { life } = corner();
+    const jeepney = driver(life, 'jeepney', -12, 1, 2, { rank: 0.1 }),
+      trucks = [0.2, 0.3].map((rank) => down(life, 'truck', 12 + 40 * rank, { rank }));
+    const oncoming = life.oncoming as unknown as {
+      step: number;
+      keptOut: Map<Mover, { by: Set<Mover>; step: number }>;
+      unlock(): void;
+    };
+    for (life.time = 0; life.time < MEET.locked + 1; life.time += 0.1) {
+      const { step } = oncoming;
+      oncoming.keptOut.set(jeepney, { by: new Set(trucks), step });
+      for (const truck of trucks) oncoming.keptOut.set(truck, { by: new Set([jeepney]), step });
+      oncoming.unlock();
+      if (life.time < MEET.locked - 1) expect(life.oncoming.turnsBack(jeepney)).toBe(false);
+      oncoming.step++;
+    }
+    expect(life.oncoming.turnsBack(jeepney)).toBe(true);
+    expect(trucks.map((truck) => life.oncoming.turnsBack(truck))).toEqual([false, false]);
+  });
+
   it('make way across a street too short to wait in', () => {
     const { world, life } = streetWorld(
       streetGeometry({

@@ -774,6 +774,49 @@ describe('runtime geographic seam handover', () => {
     expect(seamAhead(wide.source, wide.m, [], 20 * source.perMeter)).toBeDefined();
   });
 
+  it('hands over whoever dips into a finer tile, however briefly', () => {
+    const b = new LifeBuilder(),
+      over = 0.9 / metersPerUnit(parent);
+    // The finer tile lies above, to the right.
+    b.line(
+      [
+        { x: 2600, y: 2448 },
+        { x: 3000, y: 2048 - over },
+        { x: 3400, y: 2448 },
+      ],
+      LifeLine.roadMajor,
+      8,
+      77,
+    );
+    const { lives } = fixture([{ key: 'parent', tile: parent, life: b.finish() }]);
+    const life = lives[0]!,
+      m = continuityMover(life, 0),
+      d = 380 * Math.SQRT2;
+    Object.assign(m, {
+      d,
+      x: 2980,
+      y: 2068,
+      hx: Math.SQRT1_2,
+      hy: -Math.SQRT1_2,
+      line: 0,
+      from: 0,
+    });
+    life.movers.push(m);
+    const reach = 40 * life.perMeter;
+    expect(seamAhead(life, m, [], reach)).toBeUndefined();
+    expect(seamAhead(life, m, [right], reach)).toBeDefined();
+  });
+
+  it('forgets which exits it gave up on, as they have other numbers in the next tile', () => {
+    const { lives } = fixture([continuityTile(left), continuityTile(right)]);
+    const [source, target] = lives as [TileLife, TileLife],
+      m = continuityMover(source, 4095);
+    m.shunned = new Map([[2, 1000]]);
+    source.movers.push(m);
+    expect(target.adoptFrom(m, source)).toBe(true);
+    expect(m.shunned).toBeUndefined();
+  });
+
   it('has whoever queues in the next tile make room for one that has to back up', () => {
     const { world, lives } = fixture([continuityTile(left), continuityTile(right)]);
     const [behind, front] = lives as [TileLife, TileLife],

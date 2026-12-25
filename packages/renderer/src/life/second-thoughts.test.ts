@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { LifeLine } from './geometry';
+import type { Movement } from './junctions';
 import type { Mover } from './simulate';
 import { SECOND_THOUGHTS } from './second-thoughts';
 import {
@@ -57,4 +58,16 @@ it('takes another street when the one it wants stays full', () => {
 it('waits on where there is no other', () => {
   const { m } = comesTo(crossroads(false));
   expect(m.line).toBe(0);
+});
+
+it('counts for each of two streets that it wants into at once', () => {
+  const { life } = crossroads(),
+    m = driver(life, 'car', -5, 1, 0);
+  const wants = (line: number) =>
+    ({ line: 0, dir: 1, exit: { line, out: 1 } }) as unknown as Movement;
+  let gave = false;
+  for (life.time = 0; life.time < SECOND_THOUGHTS.after[1] + 1 && !gave; life.time += 0.1)
+    for (const line of [1, 3]) gave ||= life.secondThoughts.shut(m, wants(line));
+  expect(gave).toBe(true);
+  expect(life.time).toBeGreaterThan(SECOND_THOUGHTS.after[0]);
 });

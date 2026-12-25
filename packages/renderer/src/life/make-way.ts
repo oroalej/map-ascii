@@ -1,6 +1,6 @@
 /**
  * How the rest of the traffic makes way for a vehicle with its siren on (SPEC.md §4). Whoever drives
- * the same way ahead of it pulls over to the right already (`prepareTraffic` in simulate.ts). Here
+ * the same way ahead of it pulls over to the right already (`prepareTraffic` in tile/junction-queue.ts). Here
  * whoever comes the other way does so too, slows down and stands until it is past, whoever wants into
  * the crossing it comes to waits, and the siren finds its own way between them all. Those in a queue
  * at a red light have no room to steer aside, so it goes by them over the middle of the street.

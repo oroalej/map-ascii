@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LifeBuilder, LifeLine } from './geometry';
-import { LifeWorld } from './simulate';
+import { LifeWorld, type TileLife } from './simulate';
 import {
   driver,
   spot,
@@ -11,6 +11,7 @@ import {
   streetWorld,
 } from './testing/narrow-street';
 import { worldTiles } from './testing/scenarios';
+import { getsRound } from './tile/way-round';
 import type { CraftType } from './vehicles';
 
 /** Where the tile ends, m from its middle. */
@@ -100,10 +101,10 @@ describe('a corner between two walls', () => {
 
   it('is one that short vehicles get round, and long ones do not', () => {
     const { life } = alley();
-    const round = (vehicle: CraftType) => life.getsRound(vehicle, into(0), into(2));
+    const round = (vehicle: CraftType) => getsRound(life, vehicle, into(0), into(2));
     expect([round('motorcycle'), round('tricycle')]).toEqual([true, true]);
     expect([round('bus'), round('truck')]).toEqual([false, false]);
-    expect(life.getsRound('truck', into(0), into(1))).toBe(true);
+    expect(getsRound(life, 'truck', into(0), into(1))).toBe(true);
   });
 
   it('is what nobody turns at who would get stuck there', () => {
@@ -126,7 +127,7 @@ describe('a corner between two walls', () => {
     });
     const bicycle = driver(life, 'bicycle', -30, 1, 3);
     life.movers.push(bicycle);
-    const drawn = vi.spyOn(life as unknown as { vehicleExitDraw(): number }, 'vehicleExitDraw');
+    const drawn = vi.spyOn(life as { routeRng(): number }, 'routeRng');
     stepStreet(world);
     expect(bicycle.next).toBeDefined();
     expect(drawn).toHaveBeenCalledTimes(1);
@@ -200,4 +201,57 @@ it('sees a dead end in the next tile, once that is there', () => {
   expect(life.deadEnds.traps('car', into(3))).toBe(false);
   world.sync([{ key: 'here', tile: streetTile, life: geo }]);
   expect(life.deadEnds.traps('truck', into(3))).toBe(false);
+});
+
+describe('a street through two tiles without a corner', () => {
+  /** A ring over the border, or with `ends` one that ends in the next tile. */
+  const pair = (ends = false) => {
+    const half = (x0: number, x1: number, shift: number) => {
+      const b = new LifeBuilder(),
+        at = (x: number, y: number) => ({ x: spot(x).x - shift, y: spot(0, y).y });
+      const way = [at(x0, -30), at(x1, -30), at(x1, 30), at(x0, 30)];
+      b.line(ends && shift ? way.slice(0, 2) : way, LifeLine.roadMinor, 6, 9);
+      return b.finish();
+    };
+    const world = new LifeWorld();
+    world.sync([
+      { key: 'here', tile: streetTile, life: half(EDGE + 8, EDGE - 80, 0) },
+      {
+        key: 'next',
+        tile: { ...streetTile, x: streetTile.x + 1 },
+        life: half(EDGE - 8, EDGE + 80, 4096),
+      },
+    ]);
+    return [...worldTiles(world).values()] as [TileLife, TileLife];
+  };
+
+  it('is no trap if it runs round in a circle', () => {
+    const [here] = pair();
+    for (const dir of [1, -1] as const)
+      expect(here.deadEnds.walledIn('truck', into(0, dir))).toBe(false);
+  });
+
+  it('is one once a wall goes up at its end in the next tile', () => {
+    const [here, next] = pair(true);
+    expect(here.deadEnds.walledIn('truck', into(0, -1))).toBe(false);
+    next.setLaneTerrain({ ...next.laneTerrain!, hits: () => true });
+    expect(here.deadEnds.walledIn('truck', into(0, -1))).toBe(true);
+  });
+});
+
+it('has a copy of a vehicle know its way, however many corners were tried in this step', () => {
+  const { life } = streetWorld(
+    streetGeometry({
+      width: 6,
+      ends: [-160, 0],
+      more: (b) => {
+        b.line([spot(0), spot(160)], LifeLine.roadMinor, 6, 8);
+        b.line([spot(0), spot(0, 160)], LifeLine.roadMinor, 6, 9);
+      },
+    }),
+  );
+  const ghost = driver(life, 'car', -18, 1, 7, { routing: { seed: 1, turns: 0 } });
+  life.roundsLeft = 0;
+  life.hitches(ghost, 0, 1);
+  expect(ghost.routing?.plan).toBeDefined();
 });

@@ -2,7 +2,7 @@
  * Streetlights that wake up street by street (SPEC.md §4). At dusk every street has a moment of its
  * own, and its light runs along it from one end. Real dusk takes its minutes; when it is dark at once,
  * because the visitor picked another hour or a storm, the streets in view take turns. So they go off
- * again, only faster. index.ts packs the lamps again whenever `version` has gone up; while nothing
+ * again, only faster. atlas/lights.ts packs the lamps again whenever `version` has gone up; while nothing
  * changes it costs nothing.
  *
  * Flashing light harms some people. Here the light on the ground only ever grows while a lamp comes

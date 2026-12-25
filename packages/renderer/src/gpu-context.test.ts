@@ -13,7 +13,7 @@ import { late, loadLate } from './late-loader';
 import type * as Loader from './late-loader';
 import { linking } from './optional-programs';
 import { coarse } from './scene';
-import { asciiFragment, pickFragment } from './shaders/ascii';
+import { asciiFragment, dropsFragment, pickFragment } from './shaders/ascii';
 import { bootGlyphFragment, bootSelectFragment } from './shaders/boot';
 import { cellFragment } from './shaders/cell';
 import { glyphFragmentFor } from './shaders/glyph';
@@ -41,13 +41,14 @@ const names = new Map([
   [cellFragment, 'cell'],
   [asciiFragment, 'print'],
   [pickFragment, 'pick'],
+  [dropsFragment, 'drops'],
   [baseGlyph, 'glyph'],
   [selectLiteFragment, 'selectLite'],
   [selectFragment, 'select'],
 ]);
 /** What draws the map from the first frame on: characters already. */
 const BOOT = ['bootSelect', 'bootGlyph', 'labels', 'cell', 'print', 'pick'];
-const SMALL = [...BOOT, 'morph'];
+const SMALL = [...BOOT, 'morph', 'drops'];
 
 const gl = {
   createVertexArray: vi.fn(() => ({})),
@@ -258,7 +259,7 @@ describe('boot shaders', () => {
     programs.boot!.poll(performance.now() + BOOT_GRACE_MS + 1);
     deletePrograms(context, programs);
     expect(programs.boot).toBeUndefined();
-    for (const name of ['labels', 'cell', 'print', 'pick', 'morph', 'glyph']) {
+    for (const name of ['labels', 'cell', 'print', 'pick', 'morph', 'drops', 'glyph']) {
       expect(made.get(name)!.cancel).toHaveBeenCalledOnce();
       expect(made.get(name)!.finish).not.toHaveBeenCalled();
     }
