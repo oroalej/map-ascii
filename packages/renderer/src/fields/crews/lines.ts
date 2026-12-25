@@ -83,7 +83,8 @@ function stands({ plots }: Burning, turn: number, who: 0 | 1, since: number): Po
 /** Where both of them are at a moment of the fire's clock. */
 export function watchers(farm: Farm, burning: Burning, clock: number): readonly [Pose, Pose] {
   const { turn, done, plots } = burning;
-  const since = done * BURN.seconds;
+  // While it rests they stay where they were.
+  const since = Math.min(done * BURN.seconds, BURN.seconds - 0.01);
   // They lit the first plot; to the others they come from the last one.
   const comes = since < WATCH.walk && clock > BURN.seconds;
   return ([0, 1] as const).map((who): Pose => {
@@ -134,15 +135,17 @@ export class Lines implements Crew {
       // It has been burning for a while.
       const passed = site.clock === undefined ? SMOKE.ahead : Math.min(1, Math.max(0, clock - site.clock)); // prettier-ignore
       const most = site.clock === undefined ? SMOKE.step : 0.1;
+      // Rain has it steam; one that is burnt out has nothing left to.
+      const tended = burning.rests === undefined && scene.minutes < scene.harvest!.nightBurning![1] * 60; // prettier-ignore
       site.clock = clock;
       for (let left = passed; left > 0; left -= most)
-        smoke(site, scene, Math.min(left, most), share);
+        smoke(site, scene, Math.min(left, most), share, tended);
       if (poked) this.stir(line, site, poked, scene);
       site.bursts = site.bursts.filter(({ born, seconds }) => clock - born < seconds);
 
       const poses = scene.out(farm) ? watchers(farm, burning, line.clock) : [];
       const trip = scene.trip(farm);
-      const lit = burning.done * BURN.seconds - WATCH.walk;
+      const lit = burning.rests === undefined ? burning.done * BURN.seconds - WATCH.walk : 0;
       poses.forEach((pose, who) => {
         if (sample(farm.seed, who, 73) >= crowd) return;
         const goes = onTrip(trip, pose.at, pose.way);

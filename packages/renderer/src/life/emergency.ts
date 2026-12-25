@@ -38,7 +38,12 @@ export type EmergencyState = Readonly<{
 }>;
 /** Red, blue or white. */
 export type BeaconColor = 0 | 1 | 2;
-export type Beacon = Readonly<{ half: 0 | 1; colors: readonly [BeaconColor, BeaconColor] }>;
+export type Beacon = Readonly<{
+  half: 0 | 1;
+  colors: readonly [BeaconColor, BeaconColor];
+  /** So far its clock is behind everyone's, s, once somebody has inspected it. */
+  late?: number;
+}>;
 export const EMERGENCY = {
   period: 0.5,
   yieldAheadM: 60,
@@ -78,7 +83,8 @@ export function beaconPhase(seed: number, clock: number): 0 | 1 {
   return phase < EMERGENCY.period / 2 ? 0 : 1;
 }
 /** The red and blue lamps of one with a siren. */
-export const sirenBeacon = (seed: number, clock: number): Beacon => ({
-  half: beaconPhase(seed, clock),
+export const sirenBeacon = (seed: number, clock: number, late = 0): Beacon => ({
+  half: beaconPhase(seed, clock - late),
   colors: [0, 1],
+  ...(late && { late }),
 });

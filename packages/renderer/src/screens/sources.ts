@@ -7,6 +7,7 @@
 import type { DrawingFrame } from '../drawings/frame';
 import type { VisibleAgent } from '../life/simulate';
 import { BEACON_COLORS, HEAD_COLOR } from '../life/lamps';
+import { isEmergencyCraft } from '../life/emergency';
 import { VEHICLES } from '../life/vehicles';
 
 type LngLat = readonly [number, number];
@@ -28,7 +29,7 @@ export type Shine = {
   colors: readonly [Color, Color];
   /** A beam gets so much wider to either side, m a m; without it, it lights all that is before it. */
   widens?: number;
-  /** It falls through windows so far from the middle of one to that of the next. */
+  /** It falls through rows of windows, so far from the middle of one to that of the next. */
   windows?: number;
   /** It lights what is behind it too, as a line of fire does. */
   both?: true;
@@ -41,10 +42,11 @@ export const TRAIN_LIGHT = {
    */
   beam: { half: 0.9, reach: 95, widens: 0.22, high: 3.4, bright: 1.5, color: HEAD_COLOR },
   /**
-   * The windows down each side of a coach (life/vehicle-plans.ts has eight, 2 m apart), and the white of
-   * its tubes. Close by each lights a patch of its own; a few m off they run into each other.
+   * The windows down each side of a coach, and the white of its tubes: two long rows, with the dark of
+   * the doors between them. At 14 m/s no place may get brighter more than twice a second, so single
+   * windows, 2 m apart, can't be told in it.
    */
-  windows: { half: 8, apart: 2, reach: 10, high: 2.4, bright: 1.05, color: [1, 0.9, 0.64] },
+  windows: { half: 8, apart: 8, reach: 10, high: 2.4, bright: 1.05, color: [1, 0.9, 0.64] },
 } as const;
 
 /**
@@ -65,6 +67,8 @@ export const SIREN_LIGHT = {
   bright: 1.15,
   /** The vehicle itself, whose own lamps blink, stays out of it: so far from its middle, m, more than half its width. */
   clear: 0.8,
+  /** One whose place another is about to take is fainter: so near to its distance from the middle, m. */
+  fades: 4,
 } as const;
 
 export const FIRE_LINE = {
@@ -100,35 +104,40 @@ function trainLights(frame: DrawingFrame, car: VisibleAgent, shine: (light: Shin
 function sirenLights(
   { time }: DrawingFrame,
   { lng, lat, beacon, vehicle, inspectionId = 0 }: VisibleAgent,
+  share: number,
   shine: (light: Shine) => void,
 ) {
   const { turn, high, reach, half, widens, bright, clear } = SIREN_LIGHT;
   const from = VEHICLES[vehicle!].width / 2 + clear;
   // Each at an angle of its own.
-  const angle = 2 * Math.PI * (time / turn + ((inspectionId * 0.618) % 1));
+  const angle = 2 * Math.PI * ((time - (beacon!.late ?? 0)) / turn + ((inspectionId * 0.618) % 1));
   beacon!.colors.forEach((which, i) => {
     const color = BEACON_COLORS[which]!;
     const to = angle + i * Math.PI;
-    shine({ at: [lng, lat], way: [Math.cos(to), Math.sin(to)], ahead: from, half, reach, widens, high, bright, colors: [color, color] }); // prettier-ignore
+    shine({ at: [lng, lat], way: [Math.cos(to), Math.sin(to)], ahead: from, half, reach, widens, high, bright: bright * share, colors: [color, color] }); // prettier-ignore
   });
 }
 
 /** Lists all that shines in the frame but the screens and the lone lamps. */
 export function shining(frame: DrawingFrame, shine: (light: Shine) => void) {
-  const { agents, view, placement, blackout, fieldFires = [] } = frame;
+  const { agents, view, placement, blackout, metersPerPx, fieldFires = [] } = frame;
   let sirens: { agent: VisibleAgent; off: number }[] | undefined;
   for (const agent of agents) {
     if (agent.kind === 'train') {
       if (!agent.parked && agent.ahead && agent.side) trainLights(frame, agent, shine);
-    } else if (agent.beacon && agent.vehicle) {
+    } else if (agent.beacon && isEmergencyCraft(agent.vehicle)) {
       const [col, row] = placement.toCell(agent.lng, agent.lat);
       const off = Math.hypot(col * view.cellDev.w - view.width / 2, row * view.cellDev.h - view.height / 2); // prettier-ignore
       (sirens ??= []).push({ agent, off });
     }
   }
   const most = blackout === undefined ? SIREN_LIGHT.most : SIREN_LIGHT.storm;
-  if (sirens && sirens.length > most) sirens.sort((a, b) => a.off - b.off).length = most;
-  for (const { agent } of sirens ?? []) sirenLights(frame, agent, shine);
+  sirens?.sort((a, b) => a.off - b.off);
+  const next = sirens?.[most]?.off ?? Infinity;
+  for (const { agent, off } of sirens?.slice(0, most) ?? []) {
+    const share = Math.min(1, ((next - off) * metersPerPx) / SIREN_LIGHT.fades);
+    if (share > 0) sirenLights(frame, agent, share, shine);
+  }
   const { reach, high, bright, color } = FIRE_LINE;
   for (const { at, before, half, strength } of fieldFires)
     shine({ at, way: wayTo(frame, at, before), half, reach, high, bright: bright * strength, colors: [color, color], both: true }); // prettier-ignore

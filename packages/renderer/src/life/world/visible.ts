@@ -373,7 +373,8 @@ export function visible(
           if (!m.emergency || m.emergency.lights)
             agent.beacon = sirenBeacon(
               m.routing?.seed ?? 0,
-              inspection?.clock(m, world.clock) ?? world.clock,
+              world.clock,
+              inspection ? world.clock - inspection.clock(m, world.clock) : 0,
             );
         }
         if (m.service && world.service.get(m.service.id)?.loading) agent.loading = true;

@@ -252,7 +252,7 @@ void main() {
       glyph = grain < 0.34 ? '.' : grain < 0.4 ? ',' : ' ';
       color = soiled(vec3(0.68, 0.5, 0.33), at) * (0.7 + 0.3 * speck);
       // Light falls out of its door at night.
-      float glow = u_home * smoothstep(6.0, 2.6, length(hut - vec2(0.0, 2.6)));
+      float glow = u_home * (1.0 - smoothstep(2.6, 6.0, length(hut - vec2(0.0, 2.6))));
       if (glow > 0.12) { glyph = grain < 0.6 ? '.' : ':'; color = mix(color, vec3(1.0, 0.68, 0.32) * 0.85 / light, glow); }
     } else {
       // Beds of greens, a kind to a bed, with a path between them.

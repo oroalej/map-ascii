@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BURN, burnClock, burningOn, burnLook, burnsLate, fieldFire, flareOf, heatAfter, heatFound, lineIn, linesOn, strawOf } from './burning'; // prettier-ignore
+import { BURN, burnClock, burnsAt, burningOn, burnLook, burnsLate, fieldFire, flareOf, heatAfter, heatFound, lineIn, linesOn, strawOf } from './burning'; // prettier-ignore
 import { Look, plotLook, type Farm } from './farms';
 import { Front } from './fronts';
 import { farmsOn, farmWith, ground } from './testing';
@@ -30,6 +30,9 @@ describe('the clock of a fire', () => {
     expect(at(19)).toBeGreaterThan(-BURN.lag);
     expect(at(21) - at(20)).toBeCloseTo(3600);
     expect(at(23.8)).toBe(at(23));
+    // Black until the morning, and then it has never been.
+    expect(at(3)).toBe(at(23));
+    expect(at(8)).toBeUndefined();
   });
 });
 
@@ -72,6 +75,8 @@ describe('a line of fire', () => {
     expect(lineAt(0.99)!.strength).toBeLessThan(0.25);
     expect(lineAt(0.5, {}, 0)!.strength).toBe(0);
     expect(lineAt(0.5, { minutes: 23 * 60 })).toBeUndefined();
+    // While it rests somebody still stands by it.
+    expect(lineAt(strawOf(farm).length - 1 + BURN.rest / 2)!).toMatchObject({ strength: 0 });
     const { at, before, half } = fieldFire(line, ground);
     const [[a, b], [c, d]] = [ground.meters(at), ground.meters(before)];
     expect(Math.hypot(c - a, d - b)).toBeCloseTo(1);
@@ -85,6 +90,19 @@ it('goes out in the rain and takes a while to catch again', () => {
   expect(heatAfter(0, 0, 10)).toBeGreaterThan(0);
   expect(heatAfter(0, 0, 10)).toBeLessThan(0.5);
   expect([heatFound(0), heatFound(1)]).toEqual([1, 0]);
+});
+
+it('dies down as the hours end, on the ground as in the light', () => {
+  const at = (hour: number) => burnsAt(hour * 60, HOURS);
+  expect([at(12), at(19), at(22), at(23), at(23.5), at(3)]).toEqual([0, 1, 1, 0, 0, 0]);
+  expect(at(23 - BURN.dies / 120)).toBeCloseTo(0.5);
+  expect(burnsAt(1200, undefined)).toBe(0);
+  // Whoever watched it is still on the way home.
+  const midnight = 0,
+    listed = (hour: number) => linesOn(all.filter(burnsLate), { time: hour * 3600, minutes: hour * 60, midnight }, HOURS, at(hour)); // prettier-ignore
+  expect(listed(23.02).length).toBeGreaterThan(0);
+  expect(listed(23.02).every(({ strength }) => strength === 0)).toBe(true);
+  expect([listed(23.5), listed(3)]).toEqual([[], []]);
 });
 
 it('breathes slower than twice a second', () => {

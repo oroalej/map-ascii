@@ -22,6 +22,13 @@ import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 import { SWELL, swellGlsl } from './swell';
 
+/**
+ * What tells the lamps behind the panes apart by their color: a television (shaders/drawings/homes.ts)
+ * is so many times as blue as it is red, and a warm lamp so many times as red as blue and as green. All
+ * else is a cool one (shaders/drawings/lamplight.ts).
+ */
+export const PANES = { screen: 1.38, warm: [1.3, 1.05] } as const;
+
 export const GLEAM = {
   /** How far over the water a window's light goes, m, and from how far off the bank it still gets there. */
   window: 26,
@@ -84,7 +91,8 @@ vec3 paneAt(ivec2 at) {
   vec4 pick = texelFetch(u_ground, at, 0);
   float most = max(pick.r, max(pick.g, pick.b));
   if (int(pick.a * 255.0 + 0.5) - 128 != '"' || most < 0.5) return vec3(0.0);
-  return pick.b > 1.3 * pick.r ? SCREEN * most : pick.g > pick.r && pick.b > pick.g ? COOL * most : pick.r > 1.7 * pick.b && pick.r > 1.1 * pick.g ? WARM * most : vec3(0.0);
+  return pick.b > ${float(PANES.screen)} * pick.r ? SCREEN * most : pick.g > pick.r && pick.b > pick.g ? COOL * most
+    : pick.r > ${float(PANES.warm[0])} * pick.b && pick.r > ${float(PANES.warm[1])} * pick.g ? WARM * most : vec3(0.0);
 }
 // The same of the walls it doesn't show, to the north and the west: the rooms behind them are lit by
 // the same bedtimes (shaders/drawings/roofs.ts lampAt).

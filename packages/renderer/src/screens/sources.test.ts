@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DrawingFrame } from '../drawings/frame';
 import type { VisibleAgent } from '../life/simulate';
+import { TRAIN } from '../life/config';
 import { VEHICLES } from '../life/vehicles';
 import { FIRE_LINE, SIREN_LIGHT, shining, TRAIN_LIGHT, type Shine } from './sources';
 
@@ -9,6 +10,7 @@ const frame = (over: object = {}) =>
   ({
     agents: [],
     time: 0,
+    metersPerPx: 0.125,
     view: { cellDev: { w: 8, h: 8 }, width: 800, height: 400 },
     placement: { toCell: (lng: number, lat: number) => [lng + 50, 25 - lat] },
     ...over,
@@ -34,6 +36,28 @@ describe('a train', () => {
     expect(windows[1]!.way![1]).toBe(-1);
     for (const { windows: apart } of windows) expect(apart).toBe(TRAIN_LIGHT.windows.apart);
   });
+  it('lights no place up more than twice a second as it goes by', () => {
+    const { half, apart } = TRAIN_LIGHT.windows;
+    // As the shader has it, close by, where the rows of windows are told apart best.
+    const lit = (side: number) => {
+      if (Math.abs(side) > half) return 0;
+      const off = Math.abs(((((side / apart) % 1) + 1) % 1) - 0.5) * 2;
+      const share = Math.min(1, Math.max(0, (off - 0.7) / 0.28));
+      return 1 - share * share * (3 - 2 * share);
+    };
+    const long = VEHICLES.coach.length + TRAIN.coupling;
+    const fastest = 14;
+    const ups: number[] = [];
+    let was = 0;
+    for (let time = 0; time < (5 * long) / fastest; time += 0.005) {
+      const at = time * fastest;
+      const now = lit((at % long) - long / 2);
+      if (now >= 0.5 && was < 0.5) ups.push(time);
+      was = now;
+    }
+    expect(ups.length).toBeGreaterThan(8);
+    for (let i = 2; i < ups.length; i++) expect(ups[i]! - ups[i - 2]!).toBeGreaterThan(1);
+  });
   it('is dark where it is parked', () => {
     expect(lightsOf({ agents: [car({ kind: 'train', vehicle: 'locomotive', parked: true })] })).toEqual([]); // prettier-ignore
   });
@@ -54,8 +78,27 @@ describe('sirens', () => {
     expect(from()).toEqual(new Set([5, -9]));
     expect(from({ blackout: undefined })).toEqual(new Set([5, -9]));
     expect(from({ blackout: false })).toEqual(new Set([5]));
-    // One without its lamps on throws nothing.
+    // One without its lamps on throws nothing, and a tow truck's amber ones are none of these.
     expect(lightsOf({ agents: [car({ vehicle: 'police' })] })).toEqual([]);
+    const beacon = { half: 0, colors: [0, 0] } as const;
+    expect(lightsOf({ agents: [car({ vehicle: 'towtruck', beacon })] })).toEqual([]);
+  });
+  it('pass from one vehicle to another without a jump', () => {
+    // The third comes nearer than the second.
+    const brightOf = (lng: number) =>
+      new Map(lightsOf({ agents: [police(1), police(2, 20), police(3, lng)] }).map(({ at, bright }) => [at[0], bright])); // prettier-ignore
+    expect(brightOf(30).get(20)).toBe(SIREN_LIGHT.bright);
+    expect(brightOf(20.4).get(20)).toBeCloseTo(SIREN_LIGHT.bright / 10);
+    expect(brightOf(19.6).get(19.6)).toBeCloseTo(SIREN_LIGHT.bright / 10);
+    expect(brightOf(19.6).has(20)).toBe(false);
+  });
+  it('stand still with one that is inspected', () => {
+    const wayAt = (time: number, late?: number) => {
+      const agent = police(1);
+      return lightsOf({ time, agents: [{ ...agent, beacon: { ...agent.beacon!, ...(late && { late }) } }] })[0]!.way![0]; // prettier-ignore
+    };
+    expect(wayAt(5, 3)).toBeCloseTo(wayAt(2));
+    expect(wayAt(5)).not.toBeCloseTo(wayAt(2));
   });
   it('light no place up more than twice a second, wherever two of them stand', () => {
     const { reach, half, widens } = SIREN_LIGHT;

@@ -252,8 +252,8 @@ export type SoundingPlace = {
    * A `generator` runs beside a building without power (storm/generators.ts), the `wire` of a line
    * that is down has power (storm/cuts.ts), a `whirl` turns over a storm drain (storm/whirls.ts),
    * and rainwater runs down a `drain` (storm/drains.ts). The river curls in an
-   * `eddy` behind a bridge's post (river/index.ts). A house is on `fire` (fire/sight.ts), or the straw of
-   * a field (fields/burning.ts), a `hose` and the `pump` of a fire truck run, and it all steams.
+   * `eddy` behind a bridge's post (river/index.ts). A house is on `fire` (fire/sight.ts), a line of
+   * fire creeps through `stubble` (fields/burning.ts), a `hose` and the `pump` of a fire truck run, and it all steams.
    */
   kind:
     | 'carnival'
@@ -265,6 +265,7 @@ export type SoundingPlace = {
     | 'whirl'
     | 'wire'
     | 'fire'
+    | 'stubble'
     | 'hose'
     | 'steam'
     | 'pump';

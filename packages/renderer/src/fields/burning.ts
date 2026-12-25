@@ -21,6 +21,11 @@ export const BURN = {
   share: 0.75,
   /** The first is lit so long after the hour, s, on each farm a bit sooner or later. */
   lag: 420,
+  /** As the hours end it dies down in so many minutes, and those who watch it go home within so many more. */
+  dies: 2,
+  leave: 3,
+  /** The plots stay black until this hour of the morning. */
+  dawn: 5.5,
   /** Its line is not straight: so far, m, parts of it run ahead or fall behind. */
   ragged: 1.7,
 } as const;
@@ -44,12 +49,14 @@ export function burnClock(
   { time, minutes, midnight }: NightNow,
   hours: readonly [number, number] | undefined,
 ): number | undefined {
-  if (!hours || !burnsLate({ seed, job }) || time === undefined || minutes < hours[0] * 60)
-    return undefined;
+  if (!hours || !burnsLate({ seed, job }) || time === undefined) return undefined;
   const own = sample(seed, 0, 71);
+  const burned = (hours[1] - hours[0]) * 3600 - own * BURN.lag;
+  // What burned last night is still black.
+  if (minutes < hours[0] * 60) return midnight !== undefined && minutes < BURN.dawn * 60 ? burned : undefined; // prettier-ignore
   if (midnight === undefined) return minutes < hours[1] * 60 ? time + own * 6 * BURN.seconds : undefined; // prettier-ignore
-  // Once the hours are over all stays as it is until the day is.
-  return Math.min(time - midnight, hours[1] * 3600) - hours[0] * 3600 - own * BURN.lag;
+  // Once the hours are over all stays as it is.
+  return Math.min(time - midnight - hours[0] * 3600 - own * BURN.lag, burned);
 }
 
 /** Whether a farm burns its straw by night too. */
@@ -116,19 +123,21 @@ export type FireLine = {
   half: number;
   strength: number;
 };
-/** Those of the farms that have one, with how well they burn (`heatAfter`). */
+/**
+ * Those of the farms that have one, with how well they burn (`heatAfter`). One that rests or is over is
+ * listed without any strength for as long as somebody may stand by it.
+ */
 export function linesOn(
   farms: readonly Farm[],
   now: NightNow,
   hours: readonly [number, number] | undefined,
   heat: number,
 ): FireLine[] {
-  // Over at the hour: what is left of it is black.
-  if (!hours || now.minutes >= hours[1] * 60) return [];
+  if (!hours || now.minutes < hours[0] * 60 || now.minutes >= hours[1] * 60 + BURN.leave) return [];
   return farms.flatMap((farm) => {
     const clock = burnClock(farm, now, hours);
     const burning = clock !== undefined && clock >= 0 && burningOn(farm, clock);
-    if (!burning || burning.rests !== undefined) return [];
+    if (!burning) return [];
     const { at, way, half } = lineIn(burning);
     // It flares up where it is lit, and dies down where the straw ends.
     const lives = Math.min(1, burning.done / GROWS, (1 - burning.done) / GROWS);
@@ -155,6 +164,9 @@ export function heatAfter(heat: number, rain: number, dt: number): number {
   const by = rain > HEAT.rain ? -dt / HEAT.dies : rain < HEAT.dry ? dt / HEAT.lights : 0;
   return Math.min(1, Math.max(0, heat + by));
 }
+/** How much of a fire there is by the hour, 0-1: none but in its hours, and it dies down as they end. */
+export const burnsAt = (minutes: number, hours: readonly [number, number] | undefined): number =>
+  !hours || minutes < hours[0] * 60 ? 0 : Math.min(1, Math.max(0, (hours[1] * 60 - minutes) / BURN.dies)); // prettier-ignore
 /** As found by whoever comes along. */
 export const heatFound = (rain: number) => (rain > HEAT.rain ? 0 : 1);
 

@@ -19,7 +19,7 @@ import type { TileId } from '../tiles';
 import type { LiveTouch } from '../touch/touches';
 import type { LngLat, WildCue } from '../wildlife/scene';
 import type { Seen } from '../in-view';
-import { burnClock, burnsLate, fieldFire, heatAfter, heatFound, linesOn, type FieldFire } from './burning'; // prettier-ignore
+import { burnClock, burnsAt, burnsLate, fieldFire, heatAfter, heatFound, linesOn, type FieldFire } from './burning'; // prettier-ignore
 import { Commute } from './commute';
 import { Cover } from './cover';
 import { Till } from './crews/till';
@@ -157,8 +157,8 @@ export class Fields {
   puffs: readonly number[] = [];
   /** The lines of fire in the straw, for the light they throw and what is heard of them. */
   fires: readonly FieldFire[] = [];
-  /** How well they burn, 0-1, and when that was, s. */
-  private heat: { share: number; clock: number } | undefined;
+  /** How well they burn after the rain, 0-1, and when that was, s; and at this hour. */
+  private heat: { share: number; clock: number; now: number } | undefined;
   fastest = 0;
   /** What the crews have the legend list, while it is there. */
   private seen: readonly Seen[] = [];
@@ -249,7 +249,7 @@ export class Fields {
   /** The ground, among the other drawings (drawings.ts). */
   draw = (gl: GL, programs: Programs, targets: CellTargets, frame: DrawingFrame) => {
     const { view, ground } = this;
-    if (view) drawPaddies(gl, programs, targets, frame, (wide) => this.patches(view, wide), view, ground, this.reach(view.bounds), { nature: view.nature, hedge: this.grows.hedges?.tree, heat: this.heat?.share ?? 0 }); // prettier-ignore
+    if (view) drawPaddies(gl, programs, targets, frame, (wide) => this.patches(view, wide), view, ground, this.reach(view.bounds), { nature: view.nature, hedge: this.grows.hedges?.tree, heat: this.heat?.now ?? 0 }); // prettier-ignore
   };
 
   /** The farms in view with anything to do, the nearest to its middle first. */
@@ -309,9 +309,10 @@ export class Fields {
       const passed = this.heat ? clock - this.heat.clock : NaN;
       // Whoever was away for a while finds it burning, or out.
       const share = passed >= 0 && passed < AWAY ? heatAfter(this.heat!.share, rain, passed) : heatFound(rain); // prettier-ignore
-      this.heat = { share, clock };
-      const lines = linesOn(farms, view, this.nights, share);
-      fires = lines.slice(0, FIRES).map((line) => fieldFire(line, ground));
+      const burns = share * burnsAt(minutes, this.nights);
+      this.heat = { share, clock, now: burns };
+      const lines = linesOn(farms, view, this.nights, burns);
+      fires = lines.filter(({ strength }) => strength > 0.02).slice(0, FIRES).map((line) => fieldFire(line, ground)); // prettier-ignore
       const works = (farm: Farm) => !storm && (busy(farm, minutes) || busy(farm, minutes + AHEAD));
       const { commute } = this;
       commute.step(farms, works, {

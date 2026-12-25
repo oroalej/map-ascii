@@ -6,12 +6,13 @@
  * screen itself from above: its steel, and the row of colors before it.
  */
 import { SUB } from '../glyphs/select';
-import { drawingGlsl, letters } from '../shaders/drawings';
+import { asVec3, drawingGlsl, letters } from '../shaders/drawings';
 import { inkedGlsl, walledGlsl } from '../shaders/drawings/headlights';
 import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 import { leaningGlsl, tiltGlsl } from '../shaders/tilt';
 import { SLIDES } from './slides';
+import { FIRE_LINE } from './sources';
 
 export const WASH = {
   /** How many looks for what is in the way, and how high above the light it may reach, m. */
@@ -101,10 +102,10 @@ void main() {
     light *= inside * inside;
   } else if (!round) light *= smoothstep(0.0, 0.6, front / max(far, 0.001));
   if (v_form.y > 0.0) {
-    // One patch to a window, which run together farther off, and where a character is as large as they are.
+    // A patch to a row of windows, which run together farther off, and where a character is as large as they are.
     float coarse = dot(abs(along), u_box) / u_perMeter / v_form.y;
-    float pane = smoothstep(0.95, 0.55, abs(fract(side / v_form.y) - 0.5) * 2.0);
-    light *= mix(pane, 0.62, smoothstep(0.1, 1.0, front / v_size.x + 0.7 * coarse));
+    float pane = 1.0 - smoothstep(0.7, 0.98, abs(fract(side / v_form.y) - 0.5) * 2.0);
+    light *= mix(pane, 0.8, smoothstep(0.1, 1.0, front / v_size.x + 0.7 * coarse));
   }
   if (light < ${float(WASH.least / 2)}) discard;
   float own = builtAt(at), made = own > 0.0 ? ${float(Made.roof)} : leaves(at) ? ${float(Made.leaf)} : ${float(Made.ground)};
@@ -152,11 +153,12 @@ void main() {
   bool thin = glyph == ' ' || glyph == '.' || glyph == ''' || glyph == '\`' || glyph == ',' || glyph == ':' || glyph == ';' || ink;
   if (thin && !roof && !leaf)
     glyph = most > 0.75 ? (other < 0.5 ? '*' : '+') : most > 0.55 ? (other < 0.6 ? '+' : ':') : most > 0.35 || other < 0.4 ? ':' : '.';
+  // A flame of the fire that throws the light (sources.ts) shines by itself.
+  vec3 hue = wash.rgb / light, own = was.rgb / peak;
+  if (distance(hue, ${asVec3(FIRE_LINE.color)}) < 0.12 && peak > 0.5 && own.r > 0.99 && own.g > 0.4 && own.b < 0.66 && glyph != '"') discard;
   // Bare ground takes the color of the light, and what has one of its own keeps more of that.
-  // A flame of the fire that throws it shines by itself.
-  if (was.r > 0.96 && was.b < 0.66 && was.g > 0.4) discard;
   float takes = (thin ? 0.9 : roof ? 0.62 : leaf ? 0.5 : 0.65) * min(0.45 + most, 1.0);
-  put(glyph, mix(was.rgb / peak, wash.rgb / light, takes) * max(peak, 0.25 + 0.7 * most), vec4(1.0));
+  put(glyph, mix(own, hue, takes) * max(peak, 0.25 + 0.7 * most), vec4(1.0));
 }
 `);
 

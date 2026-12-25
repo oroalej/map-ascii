@@ -99,3 +99,18 @@ it('smokes less with the fire out, and nobody stirs it', () => {
   expect(out!.puffs!.length).toBeLessThan(burns!.puffs!.length / 3);
   expect(out!.touches).toEqual([]);
 });
+
+it('lets the last smoke drift off once a line is burnt out, with the farmers still there', () => {
+  const lines = new Lines(),
+    last = strawOf(farm).length - 1;
+  lines.update(at(when(last, 0.9)));
+  const start = when(last, 1.001);
+  let shown = lines.update(at(start, { clock: 0 }));
+  expect(shown.puffs!.length).toBeGreaterThan(0);
+  expect(people(shown)).toHaveLength(2);
+  const [{ flap }] = people(shown) as [VisibleAgent];
+  for (let i = 1; i < 700; i++) shown = lines.update(at(start + i / 10, { clock: i / 10 }));
+  expect(shown.puffs).toHaveLength(0);
+  expect(people(shown)).toHaveLength(2);
+  expect(flap).toBeGreaterThan(1);
+});
