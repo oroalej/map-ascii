@@ -1,12 +1,14 @@
 /**
  * A click on a building knocks on it: a window opens in its wall near the click, and whoever looks
- * out likes it less each time. A church with a bell rings it instead (bell.ts).
+ * out likes it less each time. A church with a bell rings it instead (bell.ts), and a gas station has
+ * no wall: whoever works at its pumps comes out from under its roof.
  */
 import { EMOJI_EVENING, localMetricProjection, type EmojiMood } from '@atlas/shared';
 import { DAYTIME_KINDS } from '../classes';
 import { sample } from '../life/exhaust';
 import { hashString } from '../life/random';
 import type { FeatureInfo } from '../raster/geometry';
+import { FUEL } from '../raster/roof-looks';
 import { print } from './art';
 import { ringBell } from './bell';
 import type { TouchedGround } from './ground';
@@ -22,6 +24,8 @@ const DAYTIME = {
 const worksByDay = ({ class: cls, kind = '' }: FeatureInfo) =>
   cls !== 'building_hospital' &&
   (DAYTIME.classes.includes(cls) || DAYTIME_KINDS.has(kind) || DAYTIME.kinds.test(kind));
+/** When there is somebody at a gas station's pumps, minutes of the day. */
+const PUMPS = { from: 5 * 60, to: 23 * 60 } as const;
 /** What has no window anyone could look out of. */
 const SHED =
   /=(shed|garages?|roof|carport|parking|shelter|toilets|sty|stable|greenhouse|silo|ruins|construction|storage_tank|\w+_tower)$/;
@@ -73,21 +77,21 @@ const STEP = 0.2;
 const CLEAR = 1.2;
 
 /** Of the walls the map shows, those to the south, the place nearest to the click, m from it. */
-function wallNear(ground: TouchedGround, half: number) {
+function wallNear(ground: TouchedGround, half: number, reach: number = REACH) {
   let nearest = Infinity;
   let wall: readonly [number, number] | undefined;
   // From the click outward, to the left and to the right of it by turns.
   for (let turn = 0; ; turn++) {
     const east = Math.ceil(turn / 2) * (turn % 2 ? -0.5 : 0.5);
-    if (Math.abs(east) > Math.min(REACH, nearest)) break;
+    if (Math.abs(east) > Math.min(reach, nearest)) break;
     let house = false;
-    for (let south = -REACH; south <= REACH + STEP; south += STEP) {
+    for (let south = -reach; south <= reach + STEP; south += STEP) {
       const inside = house;
       house = ground.sameAt(east, south);
       if (!inside || house) continue;
       const edge = south - STEP;
       const far = Math.hypot(east, edge);
-      if (far >= nearest || far > REACH) continue;
+      if (far >= nearest || far > reach) continue;
       const before = ground.kindAt(east, edge + CLEAR);
       if (before === 'building' || before === 'crown' || !ground.readAt(east, edge + CLEAR))
         continue;
@@ -162,10 +166,32 @@ function drawKnocks(pen: Pen, again: number, until: number) {
   else print(pen, ["·'·", '-·-', '·.·'], KNOCK);
 }
 
-const moodOf = ({ again, chance, minutes }: TouchScene, night: boolean): EmojiMood => {
+/** How far from the click the edge of such a roof is looked for, m: it is large, and has no wall in it. */
+const CANOPY = 22;
+/** On the ground before the roof over the pumps, a step or two from its edge. */
+function besideRoof(ground: TouchedGround, zoom: number) {
+  const [wide, tall] = characterMeters(ground, { zoom });
+  const edge = wallNear(ground, wide * 1.5, CANOPY);
+  return edge ? localMetricProjection(ground.at).from([edge[0], -(edge[1] + 2.5 * tall)]) : ground.at; // prettier-ignore
+}
+/** Whoever works at the pumps, in front of whom there is no window: only them, waving. */
+function drawAttendant(pen: Pen, visit: Visit, manner: Manner) {
+  if (pen.age < visit.comes || pen.age >= visit.goes) return;
+  const look =
+    manner.looks[Math.floor((pen.age - visit.comes) / manner.beat) % manner.looks.length]!;
+  print(pen, [pen.wide < FAR ? look : 'o'], SKIN, { glows: true });
+}
+
+const moodOf = (
+  { again, chance, minutes }: TouchScene,
+  night: boolean,
+  place: 'house' | 'pumps' | 'school',
+): EmojiMood => {
   const either = (one: EmojiMood, other: EmojiMood) => (chance(1) < 0.5 ? one : other);
   if (again > 1) return 'furious';
   if (again) return either(night ? 'impatient' : 'sideeye', 'angry');
+  if (place === 'pumps') return 'refuel';
+  if (place === 'school') return 'study';
   if (night) return either('sleepy', 'yawn');
   return minutes >= EMOJI_EVENING.start ? 'happy' : either('gossip', 'wave');
 };
@@ -179,9 +205,27 @@ const TEMPER: Partial<Record<EmojiMood, number>> = {
 /** Whether anyone is in there to hear it. */
 function atHome(house: FeatureInfo, { minutes }: TouchScene, night: boolean) {
   if (SHED.test(house.kind ?? '')) return false;
+  if (house.kind === FUEL) return minutes >= PUMPS.from && minutes < PUMPS.to;
   if (worksByDay(house)) return !night;
   const roll = sample(hashString(house.id), Math.floor(minutes / 60), 0);
   return roll >= (night ? OUT.night : OUT.day);
+}
+
+/** How far around a school's wing its grounds are looked for, m, and on how many of eight sides they lie. */
+const GROUNDS = { reach: 14, step: 2, sides: 5 } as const;
+/** Whether it is a school, or one of the plain buildings that stand in a school's grounds. */
+function atSchool({ classAt, feature }: TouchedGround) {
+  if (feature?.class === 'building_school') return true;
+  let sides = 0;
+  for (let side = 0; side < 8; side++) {
+    const [east, south] = [Math.cos((side * Math.PI) / 4), Math.sin((side * Math.PI) / 4)];
+    for (let far: number = GROUNDS.step; far <= GROUNDS.reach; far += GROUNDS.step)
+      if (classAt(east * far, south * far) === 'building_school') {
+        sides++;
+        break;
+      }
+  }
+  return sides >= GROUNDS.sides;
 }
 
 /** Someone comes to the window, or nobody without a `mood`. */
@@ -231,13 +275,29 @@ export const knock: React = (ground, scene) => {
   const night = scene.night > 0.5;
   const light = !night ? undefined : scene.dark ? CANDLELIGHT : LAMPLIGHT;
   const visit = VISITS[again];
-  const home = atHome(feature, scene, night);
-  const mood = home && again < 3 ? moodOf(scene, night) : undefined;
+  const pumps = feature.kind === FUEL;
+  const school = !pumps && atSchool(ground);
+  const home = school ? !night : atHome(feature, scene, night);
+  const mood =
+    home && again < 3
+      ? moodOf(scene, night, pumps ? 'pumps' : school ? 'school' : 'house')
+      : undefined;
   const until = mood && visit ? visit.comes : Infinity;
   const touches: Touch[] = [
     { at, seconds: 0.55, layer: 'over', draw: (pen) => drawKnocks(pen, again, until) },
   ];
-  if (visit && home) touches.push(...lookOut(windowPlace(ground, zoom), key, visit, light, mood));
+  if (pumps) {
+    if (visit && mood)
+      touches.push({
+        at: besideRoof(ground, zoom),
+        key,
+        seconds: visit.goes,
+        layer: 'over',
+        draw: (pen) => drawAttendant(pen, visit, LOOKS[mood] ?? LOOKS.wave!),
+        bubble: { mood, from: visit.comes, to: Math.min(visit.goes, visit.comes + BUBBLE_SECONDS), up: 1 }, // prettier-ignore
+      });
+  } else if (visit && home)
+    touches.push(...lookOut(windowPlace(ground, zoom), key, visit, light, mood));
   const visitor = visit && mood && { mood, temper: TEMPER[mood] ?? 0, comes: visit.comes };
   return { touches, reply: { kind: 'knock', feature, ...(visitor && { visitor }) } };
 };

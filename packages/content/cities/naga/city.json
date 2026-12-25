@@ -28,6 +28,53 @@
     "credit": "Trees missing from OpenStreetMap: Meta and World Resources Institute, High Resolution Canopy Height Maps v2 (CC BY 4.0), 2026. Source imagery © 2016 Vantor. Machine-mapped; undated.",
     "source": "High Resolution Canopy Height Maps v2 (CHMv2) by WRI and Meta, https://registry.opendata.aws/dataforgood-fb-forestsv2/ . Over Naga its pictures are from December 2015 to September 2019, so a tree may have been cut or planted since. Kinds are unknown."
   },
+  "quarters": {
+    "estates": [
+      {
+        "id": "osm:node/2470677804",
+        "reach_m": 260
+      },
+      {
+        "id": "osm:node/2470679661",
+        "reach_m": 220
+      },
+      {
+        "id": "osm:node/3645558535",
+        "reach_m": 220
+      },
+      {
+        "id": "osm:node/5067240524",
+        "reach_m": 240
+      },
+      {
+        "id": "osm:node/5507289431",
+        "reach_m": 280
+      },
+      {
+        "id": "osm:node/11111873776",
+        "reach_m": 240
+      },
+      {
+        "id": "osm:node/12217533742",
+        "reach_m": 200
+      },
+      {
+        "id": "osm:node/12217533744",
+        "reach_m": 200
+      },
+      {
+        "id": "osm:node/12217533743",
+        "reach_m": 220
+      }
+    ],
+    "source": "Worked out from how the buildings on the map stand: how large they are, how near, and whether they line up. The estates that OpenStreetMap names are given here (Camella, Progress Homes, Naga City Subdivision, Villa Corazon, Lomeda, Jacob, Filoville); how far each goes is an estimate. No survey: what roofs, paint and yards a quarter has is illustrative.",
+    "soils": {
+      "plain": [0.47, 0.41, 0.37],
+      "upland": [0.66, 0.33, 0.21],
+      "from_m": [60, 160],
+      "source": "Uplands: the Bureau of Soils and Water Management's catalog 'Soils of the Philippines: The Soil Monolith Exhibition' (National Science Museum, Tokyo, December 2000) describes the soil of Barangay Carolina, Naga City, as dark reddish brown clay loam (https://www.academia.edu/14906416/SOILS_OF_THE_PHILIPPINES_THE_SOIL_MONOLITH_EXHIBITION). Plain: 'The Soils of the Philippines' (Carating, Galanta and Bacatio, Springer 2014), chapter 'The Soils of the Lowlands', has the Pili series, first described in the next town, as very dark brown to almost black, gray to light gray when dry, and Balongay clay, of which some 5,400 ha were mapped in Camarines Sur, as dark brown, grayish brown to nearly black (https://docplayer.net/65512724-The-soils-of-the-lowlands.html). Both were read as a web search quotes them. The heights between which one gives way to the other are an estimate: Carolina lies at about 190 m."
+    }
+  },
   "facades": [
     {
       "building": "osm:way/23666715",

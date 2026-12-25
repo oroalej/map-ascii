@@ -8993,6 +8993,32 @@
           "fil": "Aray, ang likod ko!"
         }
       ]
+    },
+    {
+      "moods": ["refuel"],
+      "subjects": ["person"],
+      "lines": [
+        {
+          "bcl": "Full tank tabi?",
+          "en": "Full tank?",
+          "fil": "Full tank po?"
+        },
+        {
+          "bcl": "Pira tabi an ikakarga?",
+          "en": "How much shall I put in?",
+          "fil": "Magkano po ang ikakarga?"
+        },
+        {
+          "bcl": "Diesel o gasolina?",
+          "en": "Diesel or gasoline?",
+          "fil": "Diesel o gasolina?"
+        },
+        {
+          "bcl": "Salamat tabi, ingat!",
+          "en": "Thank you, take care!",
+          "fil": "Salamat po, ingat!"
+        }
+      ]
     }
   ]
 }
