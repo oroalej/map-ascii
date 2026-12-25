@@ -347,3 +347,7 @@ The amihan brings a mood of its own, cold: 7 short lines for people, 3 for motor
 ## New leaves, amihan and habagat (2026-12-25)
 
 People under a tree notice its new leaves: 6 short lines and 3 answers. Three talks by the time of year: the trees that turn green again (May and June), the amihan of early mornings (November to February), and the habagat (July to September). All of it is original and fictional. "Dahon" (leaf), "kahoy" (tree), "lindong" (shade), "upaw" (bald) and "duros" (wind) are Bikol; "amihan", "habagat", "jacket" and "acacia" are what people say. Not confirmed with a Naga speaker: "Malindong na digdi.", "Nagdadahon na an mga kahoy." and "Kasiram kan duros!"
+
+## Vendors and their tarps (2026-12-24)
+
+Eleven short lines for vendors who pull a tarp over their stall in the rain (`tarp`) or fold it away (`cleared`) were added to [mood-words.json](mood-words.json). They are original and fictional and follow the rules above ("nguna", "bakal", "tinda"). "Trapal" is the same word in both languages. Nobody who speaks Naga's Bikol has read them. Least certain: "Kapot nin marhay" (hold on tight) and "Mayo na nin uran".

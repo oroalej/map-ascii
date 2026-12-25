@@ -38,6 +38,7 @@ import { PUSHING_SHOTS } from './pushing';
 import { RIVER_SHOTS } from './river';
 import { SWITCH_SHOTS } from './switches';
 import type { MadeShot } from './synth';
+import { TARP_SHOTS } from './tarps';
 import { TOUCH_SHOTS } from './touch';
 import { VEHICLE_SHOTS } from './vehicles';
 import { WING_SHOTS } from './wings';
@@ -1676,6 +1677,7 @@ export const SHOTS: Record<MadeShot, Build> = {
   ...ROOFING_SHOTS,
   ...HAND_SHOTS,
   ...HAWKER_SHOTS,
+  ...TARP_SHOTS,
   ...POWER_SHOTS,
   ...PUSHING_SHOTS,
   ...SWITCH_SHOTS,

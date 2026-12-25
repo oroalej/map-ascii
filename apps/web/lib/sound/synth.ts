@@ -77,6 +77,7 @@ export const LOOP_NAMES = [
   'gabble',
   // A line that is down.
   'buzz',
+  'tarpRain',
 ] as const;
 export const SHOT_NAMES = [
   'bell',
@@ -215,6 +216,8 @@ export const SHOT_NAMES = [
   'snap',
   'backBeep',
   'carDoor',
+  'tarpPull',
+  'tarpFlap',
 ] as const;
 
 export type MadeLoop = (typeof LOOP_NAMES)[number];

@@ -87,6 +87,8 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   laugh: '😂 🤣 😂😂 😆 🤣🤣 😂👏 🤭',
   curious: '🧐 👀 🤔 🔍 😮 ❔ 💡 🤨',
   calling: '📣 🙋 📣📣 ☝️ 👋 🚏',
+  tarp: '⛱️ ☔ 🏃💨 😅 🌧️💪 😮💨 🙆',
+  cleared: '🌤️ 😌 🌈 🙌 😄👍 ✨',
   cloudy: '☁️ ⛅ 👀 🌥️ ☁️☁️ 😮 ⛰️☁️',
   chilly: '🥶 🧣 🌫️ 🥶🥶 🧥 🥶💨 ☕',
   raining: '🌧️ 💧 🌧️🌧️ ⛰️🌧️ ☔ 💦',

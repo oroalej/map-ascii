@@ -18,6 +18,7 @@ export * from './rhythm';
 export * from './peddlers';
 export * from './works';
 export * from './routes';
+export * from './stall-rows';
 export * from './traits';
 export * from './seasons';
 export * from './carnival';

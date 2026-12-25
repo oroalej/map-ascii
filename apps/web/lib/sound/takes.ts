@@ -127,6 +127,10 @@ const TAKES: Partial<Record<SoundName, number>> = {
   torch: 2,
   shout: 3,
   scoop: 3,
+  // Over market stalls in the rain.
+  tarpPull: 4,
+  tarpFlap: 3,
+  tarpRain: 2,
   mm: 2,
   crack: 2,
   // Engines.

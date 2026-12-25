@@ -27,6 +27,7 @@ import { Mass } from './mass';
 import { Passing } from './passing';
 import { CLOSE, Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
+import { Tarps } from './tarps';
 import { Vendors } from './vendors';
 import { Walkers } from './walkers';
 import { Bats, Cues, Frogs, Hush, Swarms, type Cry } from './wild';
@@ -263,6 +264,7 @@ export function startSoundscape(
   const vendors = new Vendors();
   const crews = new Crews();
   const lots = new Lots();
+  const tarps = new Tarps();
   const thunder = new Thunder();
   const offRain = atlas.on('mountainrainchange', (now) => thunder.rainOnMountain(now));
   const passing = new Passing();
@@ -375,6 +377,8 @@ export function startSoundscape(
     lots.step(s, now / 1000).forEach(cry);
     // A bolt right here cracks at once, so what it plays must be there.
     if (s.strike) for (const name of CLOSE) player.prepare(name, true);
+    for (const { name, level, rate } of tarps.step(s, now / 1000, TICK_MS / 1000))
+      player.play(name, { ...level, gain: level.gain * SHOT_GAIN[name] }, 0, rate);
     // Whoever looks away before it comes doesn't hear it later.
     for (const { name, level, delay, rate, take } of thunder.step(s))
       player.play(

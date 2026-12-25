@@ -334,7 +334,8 @@ it('marks a craft far away with one character', () => {
 it('has every drawing by hand in full, and says what each character of it is', () => {
   for (const [name, sizes] of Object.entries(ARTS as Record<FigureName, Art[][]>)) {
     const facings = facingsOf(name as FigureName);
-    for (const arts of sizes)
+    // A stall's are what it sells: it looks the same whichever way it faces.
+    for (const arts of name === 'cart' ? [] : sizes)
       if (arts.length >= facings) expect(arts.length % facings, name).toBe(0);
   }
   for (const art of Object.values(ARTS as Record<string, Art[][]>).flat(2)) {

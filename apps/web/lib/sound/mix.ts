@@ -54,6 +54,7 @@ type Heard = LoopName | ShotName;
 /** Gains that make the sounds equally loud to the ear, then set how far each stands out. */
 const LOOP_GAIN: Record<LoopName, number> = {
   rain: 0.55,
+  tarpRain: 0.22,
   drizzle: 0.24,
   downpour: 0.47,
   tinDrops: 0.22,
@@ -246,6 +247,8 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   mrr: 0.14,
   shout: 0.2,
   scoop: 0.12,
+  tarpPull: 0.3,
+  tarpFlap: 0.17,
   mm: 0.08,
   crack: 0.07,
   // The wild ones are soft (wild.ts), and nobody is softer than a bat, unless it is shooed.
@@ -500,6 +503,7 @@ function listen(
     if (vehicle === 'hand-tractor') hear('motorboat');
     // A carabao by itself is nobody to talk to.
     if (vehicle === 'carabao' && !agent.people) return;
+    if (agent.tarp && !agent.tarp.folds) hear('tarpRain', agent.tarp.open);
     const people = agent.people?.length ?? 1;
     if (agent.event) {
       hear('throng', people * THRONG);
@@ -720,6 +724,8 @@ export function loopLevels(
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);
     else if (name === 'mixer') level = near * loudness(power) * batch(seconds);
+    // As hard as it falls; a visitor's own cloud, out of any rain, pours.
+    else if (name === 'tarpRain') level = near * loudness(power) * (s.rain || 1) ** 0.7;
     else if (TURNS.has(name)) level = name === turn ? near * loudness(power / 3) : 0;
     const pitch = who?.inspectionId !== undefined && pitches.get(who.inspectionId);
     if (name in LOOP_GAIN && name !== 'wetRoad')

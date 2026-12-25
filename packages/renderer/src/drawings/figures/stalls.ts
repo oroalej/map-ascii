@@ -48,12 +48,6 @@ $ cart
 '^v^v^v^' : dadadadad
 {|~|~||~} : dsSsSssSd
 {^*|^*^** : dLLsLLLLH
--
-|-------| : lllllllll
-|#######| : pdldldldp
-|#######| : pdldldldp
-|#######| : pdldldldp
-'-_---_-' : ppppppppp
 =
 .-----. : lllllll
 |#=#=#| : papapap
@@ -86,10 +80,6 @@ $ cart
 .---~-. : llllSll
 |=#=#=| : papapap
 {|*||~* : dsLssSH
--
-|-----| : lllllll
-|#####| : pdldldp
-'-----' : ppppppp
 =
 [#=#] : papap
 [o%o] : pbcap

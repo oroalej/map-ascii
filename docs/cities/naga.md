@@ -609,6 +609,20 @@ Sources: [Naga’s October 17, 2022 preparation report](https://www2.naga.gov.ph
 
 Verification backlog: verify actual Mass schedules and church selection, cemetery visiting hours, vendor locations and surveyed placements. Existing representative marker geometry is incomplete; retain the explicit markerless fallback caveat until a better inventory exists.
 
+## Market stalls and their tarps
+
+`life.stalls` lines the streets around the People's Mall with vendors, whose tarps come out in the rain (SPEC §4 "Market tarps").
+
+What the sources say:
+
+- [Ordinance No. 2025-094](https://www2.naga.gov.ph/sp_ordinances/ordinance-no-2025-094/) sets aside the parking spaces along J. Hernandez Avenue beside the People's Mall, from the corner of Prieto Street to Zamora Street, for vendors from 5 to 10 PM.
+- [Ordinance No. 2024-020](https://www2.naga.gov.ph/wp-content/uploads/2024/03/Ordno-2024-020-Satellite-and-Public-Market-Ordinance.pdf), section 12(m), has the public market open from 5 AM to 7 PM every day.
+- [PhilNews, February 1, 2025](https://philnews.ph/?p=1219738) reports sidewalk vendors in the pedestrian lanes around the People's Mall.
+
+What is illustrative: how many stalls there are and where each one stands, the vendors along Prieto, General Luna and Zamora Streets by name (the report says only "around" the mall), J. Hernandez Avenue's vendors before 5 PM, and that these vendors use tarps. Blue and orange two-sided *trapal* is what Philippine shops commonly sell; no source shows the color of a stall here. In the map's own geometry the mall's west side stands right at the curb, so most stalls there are on the other side of the avenue, and Zamora Street beside the mall has no room at all.
+
+For owner review in `pnpm dev`, set the Wind to Storm and wait ten seconds, then back to Calm: `/naga?lat=13.6221&lng=123.1837&z=20` (both sides of the avenue and Prieto Street), `/naga?lat=13.6209&lng=123.18325&z=20.2`, and from farther up `/naga?lat=13.6209&lng=123.1836&z=19`. Set the Time to 18:00 for the evening.
+
 ## Street peddlers
 
 Seven illustrative walking trades use the city-local clock. Peddlers use street-edge corridors outside the carriageway. School, hospital, market and other establishment grounds, parks, plazas, parking areas and fields exclude their complete footprints; service roads and restricted-access drives are not eligible. These corridors are illustrative placement derived from street geometry, not mapped sidewalk claims. Exact hours and shares below are authored settings, not a Naga trade survey. Generic Philippine trade sources support recognizable goods, calls and broad morning/day/night patterns. [Naga livelihood research](https://philjournalsci.dost.gov.ph/publication/regular-issues/next-issue/116-vol-151-no-6a-december-2022-part-a/1733-street-vendors-livelihood-vulnerability-to-typhoons-in-naga-city-philippines) supports weather vulnerability, not the numeric shares.

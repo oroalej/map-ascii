@@ -1744,12 +1744,26 @@ it('sells one of four things at a stall, and the awning ripples', () => {
   expect(looks({ ...stall, inspectionId: 71100 }, 4, 100)).toHaveLength(2);
 });
 
+it('covers a stall and its vendor with a tarp, and has nothing under it once it is out', () => {
+  const stall = (open?: number): Partial<VisibleAgent> => ({
+    vehicle: 'cart',
+    paint: 3,
+    inspectionId: 71150,
+    people: [{ figure: 'adult', paint: 2, lateral: 1, back: 0, flap: 0 }],
+    ...(open && { tarp: { open } }),
+  });
+  const drawn = (open?: number) => draw(frameOf([agent(0, 0, stall(open))])).length;
+  // The cart and its vendor; the tarp as well; and at last nothing but that.
+  expect([drawn(), drawn(0.4), drawn(1)]).toEqual([2, 3, 1]);
+});
+
 it('holds everybody still while the clock stands at 0', () => {
   for (const one of [
     { kind: 'dog' },
     { kind: 'cat' },
     { kind: 'bird', bird: { species: 'egret', pose: 0 } },
     { vehicle: 'cart' },
+    { vehicle: 'cart', tarp: { open: 1 } },
     { glyph: ProcessionGlyph.flag },
     { glyph: ProcessionGlyph.canopy, eventFootprint: { length: 4, width: 4 } },
   ] satisfies Partial<VisibleAgent>[])

@@ -171,6 +171,8 @@ Optional `life.parking` holds daily curves `lot`, `centre` and `home` in the rhy
 
 Optional `life.flyways` lists at most eight roosts: `species` (`egret` or `bat`), `roost` as `[lng, lat]`, one to eight `bearings` in degrees, `distance_m` (500–30,000), `dusk` and `dawn` windows as `[from, to]` local times, and a required `source`. Write an unsourced site or hour as illustrative in `source`.
 
+Optional `life.stalls` names streets where vendors stand in rows: 1–12 rows, each with a unique `id`, `roads` (unique `osm:way/…` ids of the streets, which the tiles must hold), one window of `hours` (`from`/`to`, 0–24, may wrap midnight), `spacing_m` (4–60 m between neighbors) and a required `source`, one or a list. Stalls stand just off both curbs, and one with a building, private ground or a crossing in its way is left out, so a row can be far shorter than its street. Say in a source's `note` what is known (a street, hours) and what is illustrative (the number and the places). No tile rebuild is needed.
+
 Optional `life.waving` has people who live beside the track come out and wave at trains: `hours` as `{ from, to }`, local hours within one day, and a required `source`. Which trains run, when, and who waves are illustrative.
 
 Optional `life.dismissal` holds a required `source`, and its presence turns on students leaving on `life.schedules.school` days. It has no other settings. All three cost nothing when absent and need no tile rebuild. Level crossings need no key: they follow mapped rail in every city.

@@ -8,6 +8,7 @@ import {
   type SeasonWindow,
 } from './seasons';
 import { runtimeRoutes, type RoutesConfig, type RuntimeRoutes } from './routes';
+import { runtimeStallRows, type StallRow, type StallRowConfig } from './stall-rows';
 import type { Source } from './schemas';
 import {
   runtimeStreetWorks,
@@ -229,6 +230,8 @@ export type CityLifeConfig = {
   sites?: LifeSiteConfig[];
   /** Where its jeepneys and buses go back and forth, for their drivers to call out. */
   routes?: RoutesConfig;
+  /** Streets lined with market stalls. */
+  stalls?: StallRowConfig[];
   /** Curves that replace the defaults, per kind. */
   rhythm?: Rhythm;
   /** Curves that replace `rhythm` on some days of the week; each must agree with it at midnight. */
@@ -258,10 +261,11 @@ export type CityLifeConfig = {
 export type RuntimeEvening = Omit<EveningConfig, 'source'>;
 export type RuntimeCityLife = Omit<
   CityLifeConfig,
-  'evening' | 'routes' | 'seasons' | 'sounds' | 'works' | 'waving'
+  'evening' | 'routes' | 'seasons' | 'sounds' | 'stalls' | 'works' | 'waving'
 > & {
   evening?: RuntimeEvening;
   routes?: RuntimeRoutes;
+  stalls?: StallRow[];
   seasons?: RuntimeSeasonConfig[];
   sounds?: RuntimeLifeSounds;
   works?: RuntimeStreetWorks;
@@ -296,11 +300,12 @@ const runtimeEvening = ({ home, bed, rise, dinner, tv }: EveningConfig): Runtime
   tv,
 });
 export function runtimeCityLife(life: CityLifeConfig): RuntimeCityLife {
-  const { evening, routes, seasons, sounds, works, waving, ...general } = life;
+  const { evening, routes, seasons, sounds, stalls, works, waving, ...general } = life;
   return {
     ...general,
     ...(evening && { evening: runtimeEvening(evening) }),
     ...(routes && { routes: runtimeRoutes(routes) }),
+    ...(stalls && { stalls: runtimeStallRows(stalls) }),
     ...(seasons && { seasons: expandSeasons(seasons.map(runtimeSeason)) }),
     ...(sounds && { sounds: runtimeLifeSounds(sounds) }),
     ...(works && { works: runtimeStreetWorks(works) }),

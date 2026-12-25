@@ -2318,9 +2318,27 @@ const TransitRoutes = z
     });
   });
 
+const StallRows = z
+  .array(
+    z.strictObject({
+      id: PackId,
+      roads: z
+        .array(OsmWayId)
+        .min(1)
+        .refine((ids) => new Set(ids).size === ids.length, 'duplicate road'),
+      hours: LocalHours,
+      spacing_m: z.number().min(4).max(60),
+      source: z.union([Source, z.array(Source).min(1)]),
+    }),
+  )
+  .min(1)
+  .max(12)
+  .refine((rows) => new Set(rows.map(({ id }) => id)).size === rows.length, 'duplicate stall row');
+
 export const CityLife = z
   .strictObject({
     routes: TransitRoutes.optional(),
+    stalls: StallRows.optional(),
     peddlers: z
       .array(Peddler)
       .max(8)

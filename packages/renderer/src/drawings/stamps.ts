@@ -763,6 +763,10 @@ export function eyed({ cols, rows, cells: plain }: Stamp, eyes: string): Stamp {
   return { cols, rows, cells };
 }
 
+/** Characters that were worked out one by one, each with its color's letter (`ROLES`) after it. */
+export const artCells = (cells: readonly (readonly string[])[]): Stamp =>
+  artStamp(cells.map((row) => [row.map(([c]) => c).join(''), row.map((c) => c[1]).join('')]));
+
 /**
  * A drawing by hand; `turn` 1 mirrors it, 2 turns it half round, 3 stands it on its head (which is
  * how what heads up and to the right heads down and to the right), and 4 more takes its rider off, or
