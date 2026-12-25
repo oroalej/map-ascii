@@ -78,6 +78,7 @@ export class FogMoods {
           life.sight.of(m) >= blind &&
           hasTurnSignals(m.vehicle) &&
           !m.emergency &&
+          !m.offRoad &&
           (!also || also(life, m)) &&
           shown(life, m)
         )

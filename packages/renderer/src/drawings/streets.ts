@@ -16,6 +16,7 @@ import {
 import type { Programs } from '../gpu-context';
 import { showerUniforms } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
+import { floodUniforms } from '../life/flood';
 import { ownOf, sweepOf, SWEPT, tarpOf } from '../life/sweep';
 import { selectBuntingRows } from '../life/bunting-junctions';
 import { LampState } from '../life/lights';
@@ -53,6 +54,7 @@ import { fullscreenVertex } from '../shaders/fullscreen';
 import { ROAD_LOOK } from '../shaders/roads';
 import type { TileId } from '../tiles';
 import { drawingUniforms, Marked, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { castShelter, shelterUniforms } from './shelter';
 import { LOOKS, SHEET, stampIndex, stampSheet, stampSize, type StampKind } from './furniture';
 
 /** What each class is, as open ground. */
@@ -141,7 +143,8 @@ export function standing(fixtures: readonly StreetFixture[], tile: TileId): numb
   });
   // What hangs is over the street, and under its lamps.
   for (const fixture of fixtures)
-    if (fixture.kind === 'utility-span') line(Mark.wire, fixture.span.from.at, fixture.span.to.at);
+    if (fixture.kind === 'utility-span' && !('out' in fixture))
+      line(Mark.wire, fixture.span.from.at, fixture.span.to.at);
   for (const fixture of seasonal)
     if (fixture.kind === 'season-bunting' && strings.has(fixture)) {
       const { from, to, style, seed } = fixture;
@@ -302,6 +305,7 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
     program,
     {
       ...placeUniforms(programs.roads, targets, frame),
+      ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
       ...poolUniforms(targets, frame),
       u_stamps: held(gl, programs).stamps,
@@ -309,7 +313,8 @@ function marks(gl: GL, programs: Programs, targets: CellTargets, frame: DrawingF
       u_places: places[stampSize(frame.metersPerPx * frame.box[0])],
       u_flags: frame.theme.uniforms.fixtures.slice(8 * 3, 11 * 3),
       u_river: river,
-      u_riverTone: riverTone(river),
+      u_riverTone: riverTone(river, frame.weather.year?.rush),
+      u_wet: frame.weather.wet ?? 0,
     },
     programs.fullUniforms,
   );
@@ -328,18 +333,21 @@ export const drawStreets: Drawing = (gl, programs, targets, frame) => {
   if (isFar(view.camera) || !programs.roads) return;
   const ground = linkGround(gl, programs);
   if (!ground) return;
+  castShelter(gl, programs, targets, frame);
   gl.useProgram(ground.program);
   setChangedUniforms(
     ground,
     {
       ...placeUniforms(programs.roads, targets, frame),
+      ...floodUniforms(frame.weather.flood),
       ...windUniforms(frame),
       ...poolUniforms(targets, frame),
       u_rain: weather.rain,
       u_wet: weather.wet ?? 0,
-      u_riverTone: riverTone(weather.year?.river ?? 0),
+      u_riverTone: riverTone(weather.year?.river ?? 0, weather.year?.rush),
       u_fish: !!weather.fish && frame.time > 0,
       ...showerUniforms(frame),
+      ...shelterUniforms(programs, frame, programs.roads.texture),
       u_ripples: rippleUniforms(weather.ripples),
       ...mistUniforms(weather, frame.daylight),
       ...strawUniforms(weather.year),
@@ -414,22 +422,30 @@ export const drawFurniture: Drawing = (gl, programs, targets, frame) => {
 export const streetsLined = (gl: GL, programs: Programs, camera: CameraState): boolean =>
   isFar(camera) && !!linkLines(gl, programs);
 
+/** The smallest streets there is room for from afar, where a character covers so many m. */
+export const leastRank = (meters: number): RoadRank =>
+  meters < 10 ? RoadRank.service : meters < 20 ? RoadRank.minor : RoadRank.mid;
+
 /** The streets from afar, the larger ones over the smaller, and all of them over the houses. */
 export const drawFarStreets: Drawing = (gl, programs, targets, frame) => {
-  const { view, grid, layers, placement, slots, metersPerPx, box } = frame;
+  const { view, grid, layers, placement, slots, metersPerPx, box, lighting, weather } = frame;
   const program = isFar(view.camera) ? linkLines(gl, programs) : undefined;
   if (!program) return;
   gl.useProgram(program.program);
   setChangedUniforms(
     program,
-    { ...drawingUniforms(targets, frame), u_slots: slots },
+    {
+      ...drawingUniforms(targets, frame),
+      ...floodUniforms(weather.flood),
+      u_gustOffset: weather.gustOffset ?? [0, 0],
+      u_slots: slots,
+      u_meterOrigin: lighting.u_meterOrigin,
+      u_meterStep: lighting.u_meterStep,
+    },
     programs.fullUniforms,
   );
-  // Farther out there is no room for the small ones.
-  const meters = metersPerPx * box[0];
-  const least = meters < 10 ? RoadRank.service : meters < 20 ? RoadRank.minor : RoadRank.mid;
   for (const u_ranks of [
-    [least, RoadRank.minor],
+    [leastRank(metersPerPx * box[0]), RoadRank.minor],
     [RoadRank.mid, RoadRank.major],
   ])
     for (const { tile, mesh } of layers.tiles) {

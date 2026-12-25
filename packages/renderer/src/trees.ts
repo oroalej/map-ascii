@@ -17,6 +17,7 @@ import { COVERS, groundFills, roadPlace, type RoadLayers } from './roads';
 import { ROAD_LOOK, RoadCover } from './shaders/roads';
 import { clearFragment, clearVertex, Grow } from './shaders/trees';
 import { speciesUniforms, type CityTrees } from './species';
+import { sunward } from './sunlight';
 
 /**
  * Mapped woods have no trees of their own: how far apart to draw them, m and least
@@ -189,8 +190,10 @@ export const lampGlow = ({ u_lampShow, u_lampDay }: FrameLighting) =>
   u_lampShow * clamp01((1 - u_lampDay - 0.25) / 0.55);
 
 /** Toward the sun, or from the northwest as maps are lit without one. */
-export const sunOver = (sun: Sun | null): [number, number, number] =>
-  sun && sun.altitude > 0 ? sunVector(sun) : [-Math.SQRT1_2, -Math.SQRT1_2, 0.7];
+export const sunOver = (sun: Sun | null): [number, number, number] => [
+  ...sunward(sun),
+  sun && sun.altitude > 0 ? sunVector(sun)[2] : 0.7,
+];
 
 /** The clear pass's program. */
 export const clearProgram = (gl: GL, programs: Programs): ProgramInfo | undefined =>

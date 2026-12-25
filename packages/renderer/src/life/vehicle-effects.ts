@@ -76,6 +76,8 @@ type Captured = {
   state?: VehicleEffects;
   cached?: Cached;
   v: number;
+  /** What it wants to go this step, m/s. */
+  wants: number;
   x: number;
   y: number;
   hx: number;
@@ -263,11 +265,12 @@ export class VehicleEffectTracker {
     // Eligible lazy time is active time. Prevent the emitter's standalone gap handling from
     // treating it as retirement; stoppedSince already accounts for all these idle updates.
     if (e) e.clock = this.clock - this.dt;
-    const r = (this.captured[this.count++] ??= { v: 0, x: 0, y: 0, hx: 0, hy: 0 });
+    const r = (this.captured[this.count++] ??= { v: 0, wants: 0, x: 0, y: 0, hx: 0, hy: 0 });
     r.mover = m;
     r.state = state;
     r.cached = c;
     r.v = v;
+    r.wants = Math.min(target, cap) / this.tile.perMeter;
     const pose =
       e &&
       ((stoppedFor(e, this.clock - this.dt) >= PUFF.pullAway.minStop - this.dt &&
@@ -299,7 +302,7 @@ export class VehicleEffectTracker {
       const owner = owners?.get(m) ?? this.tile;
       const v = (m.v ?? m.speed) / owner.perMeter;
       const held = owner.scenes.held(m);
-      const brake = brakeHold(state.brake, r.v, v, dt, held);
+      const brake = brakeHold(state.brake, r.v, v, dt, held, r.wants);
       if (state.brake !== brake) state.brake = brake;
       const kind = c.kind;
       if (kind) {

@@ -1,15 +1,16 @@
 /** What lies where the visitor clicked, read back from the cells' own classes and features. */
 import type { FeatureInfo } from '../raster/geometry';
-import { classId, renderClasses, roofClasses, type RenderClass } from '../classes';
+import { classId, PAINT_MASK, renderClasses, roofClasses, type RenderClass } from '../classes';
 import { SUB } from '../glyphs/select';
 import type { CellTargets } from '../gpu';
+import { FLOOD, WADE } from '../life/flood';
 import { featureIndex, unpackId } from '../raster/tile-space';
 import type { Readback } from '../readback';
 
-/** What answers a click by itself, whoever may be around. */
-export type GroundKind = 'crown' | 'water' | 'bed' | 'grass' | 'building';
+/** What answers a click by itself, whoever may be around: `flood` is a street or open ground under water. */
+export type GroundKind = 'crown' | 'water' | 'flood' | 'bed' | 'grass' | 'building';
 
-const KINDS: Record<GroundKind, readonly RenderClass[]> = {
+const KINDS: Record<Exclude<GroundKind, 'flood'>, readonly RenderClass[]> = {
   crown: ['tree_crown', 'tree', 'trees'],
   water: ['water_river', 'water_stream', 'water_area', 'water_sea'],
   bed: ['river_bed'],
@@ -17,10 +18,17 @@ const KINDS: Record<GroundKind, readonly RenderClass[]> = {
   building: [...roofClasses, 'building_part', 'building_woodwork'],
 };
 const kindOf = new Map<number, GroundKind>(
-  (Object.keys(KINDS) as GroundKind[]).flatMap((kind) =>
+  (Object.keys(KINDS) as (keyof typeof KINDS)[]).flatMap((kind) =>
     KINDS[kind].map((cls) => [classId(cls), kind] as const),
   ),
 );
+
+/** What lies as low as a street does; everything else is a kerb higher. */
+const STREETS: readonly (RenderClass | undefined)[] = ['road_major', 'road_mid', 'road_minor'];
+/** Whether water that stands `depth` deep on a street covers this ground too: fields hold their own. */
+const floods = (kind: GroundKind | undefined, cls: RenderClass | undefined, depth: number) =>
+  (!kind || (kind === 'grass' && cls !== 'farmland')) &&
+  depth - (STREETS.includes(cls) ? 0 : FLOOD.kerb) > WADE.wet;
 
 /** How far round the click the ground is read, m, and at most how many samples each way. */
 export const TOUCH_REACH_M = 24;
@@ -34,6 +42,11 @@ export type Patch = {
   featureAt: (east: number, south: number) => FeatureInfo | null;
   /** Whether anything was read there. */
   readAt: (east: number, south: number) => boolean;
+  /**
+   * The paint of the pitched roof there, and how far across from its ridge it is, -1 to 1: the one side
+   * or the other of it.
+   */
+  slopeAt?: (east: number, south: number) => { paint: number; across: number } | undefined;
 };
 export type TouchedGround = Pick<Patch, 'kindAt' | 'classAt' | 'readAt'> & {
   kind: GroundKind;
@@ -53,6 +66,8 @@ export type GroundFrame = {
   /** Of the class and the feature index attachments. */
   attachments: readonly [number, number];
   featureAt: (index: number) => FeatureInfo | null;
+  /** How deep the flood stands on a street there, m. */
+  flooded?: number;
 };
 
 /**
@@ -109,6 +124,13 @@ export function readPatch(
       classAt: (east, south) => renderClasses[(classes[texelAt(east, south)] ?? 0) - 1],
       featureAt,
       readAt: (east, south) => texelAt(east, south) >= 0,
+      slopeAt(east, south) {
+        // As the cells keep it beside the class (glyphs/roofs.ts).
+        const texel = texelAt(east, south);
+        if (kindOf.get(classes[texel] ?? 0) !== 'building' || !classes[texel + 2]) return;
+        const root = (classes[texel + 1]! / 255) * 2 - 1;
+        return { paint: ids[texel + 3]! & PAINT_MASK, across: root * Math.abs(root) };
+      },
     });
   };
   attachments.forEach((attachment, i) =>
@@ -133,7 +155,8 @@ export function readGround(
   done: (ground: TouchedGround | undefined, feature: FeatureInfo | null) => void,
 ) {
   readPatch(reads, at, frame, [TOUCH_REACH_M, TOUCH_REACH_M], (patch) => {
-    const kind = patch?.kindAt(0, 0);
+    const dry = patch?.kindAt(0, 0);
+    const kind = floods(dry, patch?.classAt(0, 0), frame.flooded ?? 0) ? 'flood' : dry;
     const feature = patch?.featureAt(0, 0) ?? null;
     if (!patch || !kind) {
       done(undefined, feature);

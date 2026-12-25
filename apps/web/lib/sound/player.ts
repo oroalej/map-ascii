@@ -45,6 +45,7 @@ const STEADY: ReadonlySet<LoopName> = new Set([
   'crossingBell',
   'hymn',
   'videoke',
+  'television',
   'march',
   'marching',
   'devotees',
@@ -60,14 +61,24 @@ const APART = 0.55;
 /** The weather itself, which nothing muffles. */
 const OPEN: ReadonlySet<SoundName> = new Set([
   'rain',
+  'drizzle',
+  'downpour',
   'tinRoof',
+  'tinDrops',
+  'rainLeaves',
+  'rainWater',
+  'rainStreet',
   'wind',
+  'heights',
   'gale',
   'leaves',
   'grass',
   'rice',
   'hedge',
   'thunder',
+  'thunderclap',
+  'farThunder',
+  'thunderTail',
 ]);
 
 type Samples = Float32Array<ArrayBuffer>;
@@ -90,6 +101,7 @@ type Channel = {
 };
 /** One take of a loop, sounding. */
 type Turn = {
+  take: number;
   source: AudioBufferSourceNode;
   ease: GainNode;
   /** When the next take is due, s. */
@@ -234,7 +246,10 @@ export class Player {
   private readonly out: GainNode;
   /** What everything but the weather is heard through. */
   private readonly air: BiquadFilterNode;
-  private readonly loops = new Map<string, Channel & { turn: Turn; quietSince: number | null }>();
+  private readonly loops = new Map<
+    string,
+    Channel & { turn: Turn; drift: number; quietSince: number | null }
+  >();
   /** The take of each sound that plays next. */
   private readonly takes = new Map<SoundName, number>();
   private readonly shots = new Set<AudioNode>();
@@ -343,8 +358,8 @@ export class Player {
   }
 
   /** Start this take of a loop, in the place of `last`. */
-  private turn(name: LoopName, made: Take, into: AudioNode, last?: Turn): Turn {
-    this.played(name, this.next(name));
+  private turn(name: LoopName, take: number, made: Take, into: AudioNode, last?: Turn): Turn {
+    this.played(name, take);
     const time = this.context.currentTime;
     const { lap } = made;
     const part = PARTS.has(name);
@@ -373,7 +388,7 @@ export class Player {
     if (countOf(name) > 1 && part) until = from + (PART_LAPS - 0.5) * lap;
     else if (countOf(name) > 1 && !KEPT.has(name) && !SUNG.has(name))
       until = at + CHANGE_AFTER[0] + Math.random() * (CHANGE_AFTER[1] - CHANGE_AFTER[0]);
-    return { source, ease, until, from, lap };
+    return { take, source, ease, until, from, lap };
   }
 
   /** Let through what is below `cutoff` Hz (air.ts `clearness`). */
@@ -386,7 +401,7 @@ export class Player {
     const time = this.context.currentTime;
     const heard = new Set<string>();
     for (const [name, level, side] of sides(levels)) {
-      const { gain, pan, near, rate = 1, ending } = level;
+      const { gain, pan, near, rate = 1, ending, pitch } = level;
       const key = `${name}${side}`;
       let loop = this.loops.get(key);
       if (loop?.turn.over !== undefined && time > loop.turn.over) {
@@ -395,15 +410,21 @@ export class Player {
         loop = undefined;
       }
       heard.add(key);
+      const take = level.take ?? this.next(name);
       if (!loop) {
-        const made = this.bank.get(name, level.take ?? this.next(name));
+        const made = this.bank.get(name, take);
         if (!made || ending) continue;
         const channel = this.channel(name, { ...level, gain: 0 });
-        loop = { ...channel, turn: this.turn(name, made, channel.far), quietSince: null };
+        loop = {
+          ...channel,
+          turn: this.turn(name, take, made, channel.far),
+          drift: 1,
+          quietSince: null,
+        };
         this.loops.set(key, loop);
-      } else if (time > loop.turn.until) {
-        const made = this.bank.get(name, this.next(name));
-        if (made) loop.turn = this.turn(name, made, loop.far, loop.turn);
+      } else if (time > loop.turn.until && level.take !== loop.turn.take) {
+        const made = this.bank.get(name, take);
+        if (made) loop.turn = this.turn(name, take, made, loop.far, loop.turn);
       }
       if (ending && loop.turn.over === undefined) {
         const { from, lap, source, ease } = loop.turn;
@@ -417,9 +438,14 @@ export class Player {
       loop.pan.pan.setTargetAtTime(pan, time, FOLLOW);
       loop.far.frequency.setTargetAtTime(brightness(near), time, FOLLOW);
       // A slow drift in pitch keeps the ear from finding the loop.
-      if (!STEADY.has(name))
+      const drift = 0.96 + 0.08 * Math.random();
+      // What goes past must be heard to: its drift is as slow, but on top of that.
+      if (pitch !== undefined) {
+        loop.drift += 0.08 * (drift - loop.drift);
+        loop.turn.source.playbackRate.setTargetAtTime(pitch * loop.drift, time, FOLLOW);
+      } else if (!STEADY.has(name))
         loop.turn.source.playbackRate.setTargetAtTime(
-          rate * (0.96 + 0.08 * Math.random()),
+          rate * drift,
           time,
           level.rate === undefined ? 3 : 1,
         );

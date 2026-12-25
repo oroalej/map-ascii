@@ -104,3 +104,26 @@ it('asks for the headlights after whoever moves, and only while one shines', () 
   expect(asks({ daylight: 1 })).toEqual(['agents']);
   expect(asks({ agents: [] })).toEqual(['agents']);
 });
+
+it('lays the low sun’s light over all of it once the trees are there', () => {
+  const names: string[] = [];
+  vi.mocked(optionalProgram).mockImplementation((_gl, _programs, name) => {
+    names.push(name);
+    return undefined;
+  });
+  const drawn = (altitude: number) => {
+    names.length = 0;
+    const [weather, sunAt] = [
+      { rain: 0, wind: null },
+      { azimuth: 245, altitude },
+    ];
+    const frame = { view: { camera: camera(19) }, box: [7, 12], metersPerPx: 0.1, weather, crowned: true, sunAt }; // prettier-ignore
+    const programs = { roads: {} } as unknown as Programs;
+    drawGround(gl, programs, {} as CellTargets, frame as unknown as DrawingFrame);
+    return [...names];
+  };
+  const day = drawn(50);
+  expect(day).not.toContain('ascii-gold');
+  // Also when the sun has just set.
+  for (const altitude of [3, -1]) expect(drawn(altitude)).toEqual([...day, 'ascii-gold']);
+});

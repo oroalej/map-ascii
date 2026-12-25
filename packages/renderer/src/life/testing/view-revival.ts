@@ -9,10 +9,15 @@ export function checkViewRevival(seed: number) {
   for (let cycle = 0; cycle < 100; cycle++) {
     s.world.sync(s.tiles.slice(0, 1));
     expect(worldTiles(s.world).get(s.tiles[0]!.key)).toBe(original);
-    const before = original.movers.map((m) => [m.x, m.y, m.pause]);
+    // Whoever is on board as the tile goes out of sight is back at their corner, and is free again.
+    const aboard = new Set(
+      original.movers.filter((m) => original.scenes.visits.get(m)?.state === 'aboard'),
+    );
+    const stand = () => original.movers.map((m) => [m.x, m.y, aboard.has(m) ? undefined : m.pause]);
+    const before = stand();
     for (let frame = 0; frame < 30; frame++)
       s.world.step(1 / 30, undefined, 18, [0, 0, 0.001, 0.001]);
-    expect(original.movers.map((m) => [m.x, m.y, m.pause])).toEqual(before);
+    expect(stand()).toEqual(before);
     s.world.sync(s.tiles);
     bounded(s.world);
     for (let frame = 0; frame < 24; frame++) s.step(frame);

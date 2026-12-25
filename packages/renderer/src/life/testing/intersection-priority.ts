@@ -6,6 +6,9 @@ import type { LngLatBounds } from '../procession';
 import { VEHICLES } from '../vehicles';
 import { JUNCTION } from '../config';
 
+/** How long each street is: short enough for whoever turns round at its end to be back within a minute. */
+const ARM_M = 200;
+
 /** Inject constructors so exactly the same fixture can measure the PRE and POST source. */
 export function priorityFixture(
   Simulation: typeof LifeWorld,
@@ -30,7 +33,7 @@ export function priorityFixture(
       [
         center,
         ...(close && hx === 1 ? [{ x: center.x + 20 * pm, y: center.y }] : []),
-        { x: center.x + hx * 220 * pm, y: center.y + hy * 220 * pm },
+        { x: center.x + hx * ARM_M * pm, y: center.y + hy * ARM_M * pm },
       ],
       0,
       12,
@@ -94,7 +97,7 @@ export function priorityFixture(
         line: arm,
         from: life.geo.starts[arm + 1]! - 1,
         dir: -1,
-        d: (220 - remaining) * pm,
+        d: (ARM_M - remaining) * pm,
         x: center.x + ox * remaining * pm,
         y: center.y + oy * remaining * pm,
         hx: -ox,

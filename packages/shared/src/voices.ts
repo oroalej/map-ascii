@@ -14,7 +14,7 @@ import { TRAITS, type Trait } from './traits';
 
 /** A line by language code. */
 export type SpokenLine = Record<string, string>;
-/** Short words for someone in one of these moods, on foot or at the wheel. */
+/** Short words for someone in one of these moods, on foot or at the wheel, or for a cloud. */
 export type MoodWords = {
   moods: EmojiMood[];
   subjects: EmojiSubject[];
@@ -71,6 +71,12 @@ export function moodWords(languages?: readonly string[]) {
             .refine((set) => !set.figure || set.subjects.every((s) => s === 'person'), {
               message: 'only people are adults or children',
             })
+            .refine(
+              ({ moods, subjects }) =>
+                !subjects.includes('cloud') ||
+                (subjects.length === 1 && moods.every((m) => m === 'cloudy' || m === 'raining')),
+              { message: 'a cloud has words of its own, and is only cloudy or raining' },
+            )
             .refine((set) => !set.rides || set.subjects.every((s) => s === 'driver'), {
               message: 'only drivers have a ride',
             })

@@ -6,12 +6,13 @@
  * they add nothing to the cold compile. Off by day and on the lower quality tiers.
  */
 import { bindFrame } from './scene';
-import { BRAKE_COLOR, BRAKE_GLOW } from './life/lamps';
+import { BRAKE_COLOR, BRAKE_GLOW, FLASH_BEAM, FLASH_COLOR } from './life/lamps';
 import { LampState, lightByte, TORCH_LIGHT } from './life/lights';
 import { createTexture, setChangedUniforms, type GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { FrameLighting, Grid, View } from './passes';
 import { metersPerCssPx } from './grid';
+import { ARC_LIGHT, BEACON_LIGHT } from './power/mark';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { lampGlsl } from './shaders/glyph';
 import { cellHashGlsl } from './shaders/hash';
@@ -100,7 +101,10 @@ void main() {
   if (on <= 0.0) return;
   vec3 color = state == ${LampState.flood} ? vec3(1.0, 0.9, 0.7)
     : state == ${LampState.shop} ? vec3(1.0, 0.74, 0.42)
-    : g == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')}) : vec3(1.0, 0.78, 0.45);
+    : g == ${lightByte(LampState.beam, FLASH_BEAM.seed)} ? vec3(${FLASH_COLOR.road.map(float).join(', ')})
+    : g == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')})
+    : g == ${lightByte(LampState.beam, ARC_LIGHT.seed)} ? vec3(${ARC_LIGHT.color.join(', ')})
+    : g == ${lightByte(LampState.beam, BEACON_LIGHT.seed)} ? vec3(${BEACON_LIGHT.color.join(', ')}) : vec3(1.0, 0.78, 0.45);
   if (state == ${LampState.working}) color = lampTint(color, g >> 6);
   // Only a lamp's head: a brownout marks its cells there too (power/mark.ts).
   float amount = max(step(0.9, light.b) * ${float(BLOOM.head)}, light.r * light.r * ${float(BLOOM.pool)});

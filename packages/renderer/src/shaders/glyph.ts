@@ -33,7 +33,7 @@ import { DUSK } from '../life/lamp-day';
 import { lampTintGlsl, LampState, lightByte, TORCH_LIGHT } from '../life/lights';
 import { PALAY_COVER_PAINT, PALAY_PAINT } from '../life/config';
 import { FixturePart, SIGNAL_LIGHT } from '../life/fixtures';
-import { BRAKE_COLOR, BRAKE_GLOW } from '../life/lamps';
+import { BRAKE_COLOR, BRAKE_GLOW, FLASH_BEAM, FLASH_COLOR } from '../life/lamps';
 import {
   CROWN_LIGHT,
   CROP_STAGE,
@@ -51,7 +51,7 @@ import {
 } from '../glyphs/select';
 import { CellState } from '../picking';
 import { GROUND_TEXTURE } from '../glyphs/roofs';
-import { RAIN } from '../life/wind';
+import { RAIN_DIM } from '../life/drops';
 import { MIST, SKY, skyNoiseGlsl } from '../life/sky';
 import { cellHashGlsl } from './hash';
 import { waterEffectGlsl } from '../life/water';
@@ -60,7 +60,7 @@ import { festivePulseGlsl } from '../life/seasonal-installations';
 import { carnivalMotionGlsl } from '../life/carnival-motion';
 import { candleFlareGlsl } from '../life/candle-flare';
 import { hauntLampGlsl } from '../life/folklore-lighting';
-import { cutGlsl } from '../power/mark';
+import { ARC_LIGHT, BEACON_LIGHT, cutGlsl } from '../power/mark';
 
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
@@ -286,6 +286,7 @@ uniform vec3 u_noonLift;
 uniform ivec3 u_vehicleOccluders; // trunks, crowns, and woods
 uniform vec3 u_awningPaints[8];
 uniform float u_rain;
+uniform float u_gloom;         // 0-1: how much of the light the rain takes (life/showers.ts)
 ${
   field
     ? `uniform float u_mist;
@@ -493,14 +494,15 @@ float groundMask(vec2 at) {
   return mix(top, bottom, f.y);
 }
 
-// How much direct sun reaches the ground: none at night, nor under cloud, nor in rain.
+// How much direct sun reaches the ground: none at night, nor under cloud, nor in rain but for one in
+// sunshine.
 float directSun() {
-  return u_daylight * clamp((sunThrough - 1.0) / ${float(SKY.shadow)} + 1.0, 0.0, 1.0) * (1.0 - u_rain);
+  return u_daylight * clamp((sunThrough - 1.0) / ${float(SKY.shadow)} + 1.0, 0.0, 1.0) * (1.0 - u_gloom);
 }
 
 // Rain dims the map; its drops are characters of their own (shaders/ascii.ts).
 vec3 rainOver(vec3 color) {
-  return mix(color, color * 0.75 + vec3(0.01, 0.02, 0.04), u_rain * ${float(RAIN.dim)} / 0.25);
+  return mix(color, color * 0.75 + vec3(0.01, 0.02, 0.04), u_gloom * ${float(RAIN_DIM)} / 0.25);
 }
 
 ${
@@ -904,9 +906,12 @@ void main() {
   // Floodlights and candles light wherever they are; streetlights light the ground.
   bool shop = (lampG & 7) == ${LampState.shop};
   // Floods, candles, and open shops light their own place, whatever it is.
-  bool everywhere = flood || shop || (lampG & 7) == ${LampState.candle};
-  poolColor = flood ? LAMP_WHITE : shop ? SHOP_LIGHT
-    : lampG == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')}) : LAMP;
+  bool arcs = lampG == ${lightByte(LampState.beam, ARC_LIGHT.seed)};
+  bool everywhere = flood || shop || arcs || (lampG & 7) == ${LampState.candle} || lampG == ${lightByte(LampState.beam, BEACON_LIGHT.seed)};
+  poolColor = flood ? LAMP_WHITE : shop ? SHOP_LIGHT : arcs ? vec3(${ARC_LIGHT.color.join(', ')})
+    : lampG == ${lightByte(LampState.beam, FLASH_BEAM.seed)} ? vec3(${FLASH_COLOR.road.map(float).join(', ')})
+    : lampG == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')})
+    : lampG == ${lightByte(LampState.beam, BEACON_LIGHT.seed)} ? vec3(${BEACON_LIGHT.color.join(', ')}) : LAMP;
   if ((lampG & 7) == ${LampState.working}) poolColor = lampTint(LAMP, lampG >> 6);
   vec3 brakeColor = vec3(${BRAKE_COLOR.night.map(float).join(', ')});
   // Streetlights light the ground, fading across its edges.

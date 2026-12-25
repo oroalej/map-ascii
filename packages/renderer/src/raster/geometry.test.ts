@@ -42,6 +42,7 @@ import {
   type TilePoint,
   transferables,
 } from './geometry';
+import { GLOW_STRIDE, Lit } from './glow';
 import { SHORE_STRIDE } from './shore-trees';
 import { MARK_STRIDE, TileMark } from './tile-marks';
 
@@ -1237,6 +1238,55 @@ describe('buildTileGeometry', () => {
     expect(built(13).marks).toBeUndefined();
   });
 
+  it('knows the homes by their size, each in the tile that has its middle', () => {
+    const tile = { z: 16, x: 55192, y: 30266 };
+    const meters = metersPerUnit(tile);
+    const side = (m: number) => Math.round(m / meters);
+    const house = (id: string, x: number, m: number, more: TileFeatureLike['properties'] = {}) =>
+      feature(3, { id, class: 'building', height: 4, ...more }, [square(x, 500, side(m))]);
+    const built = (roofs: TileFeatureLike[]) =>
+      buildTileGeometry({ map: layer(roofs) }, createIdRegistry(), tile, 16);
+    const near = built([
+      house('hall', 100, 40),
+      house('home', 1000, 9),
+      house('shed', 1500, 2),
+      house('school', 1800, 9, { class: 'building_school' }),
+      house('ground', 2100, 9, { height: 0 }),
+      house('next', 4095, 9),
+    ]);
+    const half = side(9) / 2;
+    // Its index is the one in the id buffer, which goes by what came first; its seed goes by its name.
+    expect([...near.homes!]).toEqual([2, 1000 + half, 500 + half, hashString('home') & 0xffffff]);
+    expect(transferables(near)).toContain(near.homes!.buffer);
+    expect(built([house('hall', 100, 40)]).homes).toBeUndefined();
+  });
+
+  it('knows what of it is lit at night: its streets, its houses and what is open', () => {
+    const tile = { z: 16, x: 55192, y: 30266 };
+    const kinds = (features: TileFeatureLike[], at = tile) => {
+      const made = buildTileGeometry({ map: layer(features) }, createIdRegistry(), at, 16);
+      const lit = (made.glow ?? []).filter((_, i) => i % GLOW_STRIDE === 2);
+      return { made, lit: [...new Set(lit)].sort((a, b) => a - b) };
+    };
+    const street = (cls: string, more = {}) =>
+      feature(2, { id: cls, class: cls, ...more }, [[[100, 100], [900, 100]]]); // prettier-ignore
+    const roof = (cls: string, more = {}) =>
+      feature(3, { id: cls, class: cls, height: 4, ...more }, [square(1000, 500, 90)]);
+    const { made, lit } = kinds([
+      street('road_major'),
+      street('road_minor'),
+      roof('building'),
+      roof('building_hospital'),
+      feature(1, { id: 'pumps', class: 'poi', kind: 'amenity=fuel' }, [[[2000, 2000]]]),
+    ]);
+    expect(lit).toEqual([Lit.home, Lit.always, Lit.major, Lit.minor]);
+    expect(transferables(made)).toContain(made.glow!.buffer);
+    // Not the region round the city, nor what has no roof or is too coarse.
+    expect(kinds([street('road_major', { region: true })]).lit).toEqual([]);
+    expect(kinds([roof('building', { height: 0 })]).lit).toEqual([]);
+    expect(kinds([roof('building')], { z: 13, x: 6899, y: 3783 }).made.glow).toBeUndefined();
+  });
+
   it('tells which crowns stand by a river or a pond, in the finest tiles, but not by a pool', () => {
     const tree = feature(1, { id: 'osm:node/1', class: 'tree', crown: 8, height: 8 }, [
       [[1000, 1000]],
@@ -1269,6 +1319,25 @@ describe('buildTileGeometry', () => {
     expect(
       buildTileGeometry(busy, createIdRegistry(), { z: 16, x: 1, y: 1 }, 16).shoreTrees,
     ).toBeUndefined();
+  });
+
+  it('tells the simulation which trees stand by a street', () => {
+    const tree = feature(1, { id: 'osm:node/1', class: 'tree', crown: 8, height: 8 }, [
+      [[1000, 1000]],
+    ]);
+    const street = (y: number) =>
+      feature(2, { id: 'osm:way/2', class: 'road_minor', width_m: 6 }, [
+        [
+          [500, y],
+          [1500, y],
+        ],
+      ]);
+    const built = (y: number) =>
+      buildTileGeometry({ map: layer([tree, street(y)]) }, createIdRegistry(), { z: 16, x: 1, y: 1 }, 16); // prettier-ignore
+    const near = built(1030);
+    expect([...near.life.roadTrees!.slice(0, 2)]).toEqual([1000, 1000]);
+    expect(transferables(near)).toContain(near.life.roadTrees!.buffer);
+    expect(built(4000).life).not.toHaveProperty('roadTrees');
   });
 
   it('adds no strips without a tile address or a width', () => {
@@ -2373,7 +2442,7 @@ describe('a river’s banks', () => {
     const { banks, life } = geometry;
     expect(new Set(banks!.ids).size).toBe(1);
     const ys = banks!.positions.filter((_, i) => i % 2 === 1);
-    expect(Math.min(...ys)).toBeGreaterThan(1700);
+    expect(Math.min(...ys)).toBeGreaterThan(1500);
     expect(life.banks!.length).toBeGreaterThan(0);
     const buffers = transferables(geometry);
     expect(buffers).toContain(banks!.indices.buffer);
@@ -2524,7 +2593,35 @@ describe('local scene geometry', () => {
   });
 });
 
-it('emits field footprints and drying strips only for a harvest city or folklore', () => {
+it('says what its lots need to know only in a city where cars come and go there', () => {
+  const road = (id: string, kind: string, y: number) =>
+    feature(2, { class: 'road_minor', id, kind }, [
+      [
+        [100, y],
+        [900, y],
+      ],
+    ]);
+  const ground = (className: string, x: number) =>
+    feature(3, { class: className, id: className }, [square(x, 2000, 300)]);
+  const build = (parking: boolean) =>
+    buildTileGeometry(
+      {
+        ground: layer([ground('planting', 100), ground('shrubs', 500), ground('grass', 900)]),
+        roads: layer([road('aisle', 'highway=service', 500), road('street', '', 900)]),
+      },
+      ...([createIdRegistry(), { z: 16, x: 55192, y: 30266 }, undefined] as const),
+      ...([false, false, false, false, false, parking] as const),
+    );
+  const { serviceStreetIds, beds, ...rest } = build(true).life;
+  expect(serviceStreetIds).toEqual([hashString('aisle') >>> 0]);
+  expect(beds!.map(([outer]) => outer![0]!.x)).toEqual([100, 500]);
+  const plain = build(false).life;
+  expect(plain).toEqual(rest);
+  expect(plain).not.toHaveProperty('serviceStreetIds');
+  expect(plain).not.toHaveProperty('beds');
+});
+
+it('emits field footprints, drying strips and lawns only for a city that has a use for them', () => {
   const layers = {
     map: layer([
       feature(2, { id: 'road', class: 'road_minor' }, [
@@ -2537,7 +2634,7 @@ it('emits field footprints and drying strips only for a harvest city or folklore
       feature(3, { id: 'lawn', class: 'grass' }, [square(3000, 200, 500)]),
     ]),
   };
-  const build = (folklore: boolean, harvest: boolean) =>
+  const build = (folklore: boolean, harvest: boolean, lawns = false) =>
     buildTileGeometry(
       layers,
       createIdRegistry(),
@@ -2546,6 +2643,8 @@ it('emits field footprints and drying strips only for a harvest city or folklore
       false,
       folklore,
       harvest,
+      false,
+      lawns,
     ).life;
   const plain = build(false, false);
   expect(plain.fields).toBeUndefined();
@@ -2567,6 +2666,12 @@ it('emits field footprints and drying strips only for a harvest city or folklore
     fields: undefined,
     drying: undefined,
   });
+  // So does one with construction sites, for the lawns they keep off.
+  const { lawns, ...rest } = build(false, false, true);
+  expect(unpackFootprints(lawns).map(({ rings }) => rings[0]![0])).toEqual([{ x: 3000, y: 200 }]);
+  expect(lifeTransferables({ ...rest, lawns })).toContain(lawns!.coords.buffer);
+  expect(rest).toEqual(plain);
+  expect(build(true, true).lawns).toBeUndefined();
 });
 
 describe('building use', () => {

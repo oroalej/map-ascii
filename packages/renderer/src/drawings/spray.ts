@@ -16,6 +16,7 @@ import { ramp } from '../life/sky';
 import { VEHICLES, type CraftType } from '../life/vehicles';
 import type { WildCue } from '../wildlife/scene';
 import type { DrawingFrame } from './frame';
+import { wades } from './wading';
 
 export const TRAIL = {
   /** Drops on the ground, at most. The more there are, the fewer everybody adds. */
@@ -246,7 +247,9 @@ function drive(agent: VisibleAgent, frame: DrawingFrame, lie: Lie, wide: number)
   if (!speed || !vehicle || !ahead || !side || kind !== 'vehicle' || parked) return;
   const { length, width } = VEHICLES[vehicle];
   if (id === undefined || length < TRAIL.seen * wide) return;
-  const { time, metersPerPx, view, weather } = frame;
+  const { time, metersPerPx, view, weather, flooded } = frame;
+  // Whoever wades leaves a wake instead (wading.ts).
+  if (flooded && wades(flooded(lng, lat))) return;
   const x = lie.x + (lng - lie.lng) * lie.east,
     y = lie.y + (lat - lie.lat) * lie.south;
   const beyond = (length + 2 * FAN.most) / metersPerPx;

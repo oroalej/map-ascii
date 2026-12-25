@@ -2,6 +2,7 @@
  * What a vehicle's headlights light (drawings/headlights.ts draws it): how far and how wide, how much
  * of that fog turns into a short bright cone, and who in front of them is in the way.
  */
+import { flashLit } from './lamps';
 import type { VisibleAgent } from './simulate';
 import { ramp } from './sky';
 import { hasTurnSignals } from './turn-signals';
@@ -24,6 +25,8 @@ export const HEADLIGHTS = {
   rain: { from: [0.45, 0.85], dark: 0.6 },
   /** How much of it still shows by day, under a storm. */
   day: 0.9,
+  /** So many times as bright while the driver blinks them (lamps.ts `FLASH`). */
+  flash: 1.6,
   /** The cone of lit fog: how long before sunrise and in full daylight, m, and how much daylight leaves of it. */
   cone: { long: [18, 9.5], day: 0.9, spread: 0.36 },
   /** Where a driver sees this little already, the fog in their light is as bright as it gets. */
@@ -74,7 +77,9 @@ export function headlightsOf(
   const two = agent.vehicle !== 'motorcycle' && agent.vehicle !== 'tricycle';
   const by = ramp(daylight, ...HEADLIGHTS.sunrise);
   const one = two ? 1 : single.strength;
-  const strength = one * ramp(1 - lampDay, ...HEADLIGHTS.dusk) * (1 - (1 - HEADLIGHTS.day) * by);
+  const blinks = flashLit(agent.flash) ? HEADLIGHTS.flash : 1;
+  const strength =
+    one * blinks * ramp(1 - lampDay, ...HEADLIGHTS.dusk) * (1 - (1 - HEADLIGHTS.day) * by);
   const fog = one * Math.min(1, blind / HEADLIGHTS.thick) * (1 - (1 - cone.day) * by);
   if (Math.max(strength, fog) < 0.05) return undefined;
   return {
@@ -138,7 +143,7 @@ export function inTheWay(
   return found;
 }
 
-export const GLARE = {
+export const IN_EYES = {
   /** Someone on foot minds a light so near, m, that is so bright, 0-1, if they face it so much (a cosine). */
   near: 10,
   strength: 0.6,
@@ -158,10 +163,10 @@ export function inTheEyes(
     dy = other.y - y;
   const ahead = dx * fx + dy * fy;
   return (
-    strength >= GLARE.strength &&
+    strength >= IN_EYES.strength &&
     ahead > 0.3 &&
-    ahead < GLARE.near &&
+    ahead < IN_EYES.near &&
     Math.abs(dy * fx - dx * fy) < off + ahead * spread &&
-    other.way[0] * fx + other.way[1] * fy < -GLARE.facing
+    other.way[0] * fx + other.way[1] * fy < -IN_EYES.facing
   );
 }

@@ -22,13 +22,23 @@ const groups = [
   'birds',
   'kites',
   'chickens',
+  'works',
+  'branches',
+  'construction',
 ] as const;
 
 export function lifeFocusOf(agent: VisibleAgent): LifeFocus {
+  if (agent.branch) return 'branches';
+  if (agent.builds) return 'construction';
   if (agent.kite || agent.line?.layer?.string) return 'kites';
   // A level crossing's barrier is a line too, over the road and not the water.
   if (agent.line?.layer) return 'traffic';
   if (agent.line || agent.kind === 'boat') return 'boats';
+  // Whoever digs up a street is only drawn there; those who come with a truck are in the traffic.
+  const digs = agent.people?.[0]?.kind === 'crew' && agent.inspectionId === undefined;
+  if (agent.vehicle === 'roller' || digs) return 'works';
+  // A bag of garbage goes with the truck that comes for it.
+  if (agent.works) return agent.works.kind === 'sack' ? 'traffic' : 'works';
   if (agent.vehicle === 'cart' || agent.peddler) return 'vendors';
   if (agent.kind === 'vehicle' || agent.vehicle === 'carabao' || agent.vehicle === 'hand-tractor')
     return 'traffic';

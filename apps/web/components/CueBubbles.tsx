@@ -174,6 +174,7 @@ export function CueBubbles({
           kind: 'emoji' as const,
           pair: c.pair,
           point: c.point,
+          under: c.under,
           size: nodes.get(c.id)!.size,
         })),
       ];

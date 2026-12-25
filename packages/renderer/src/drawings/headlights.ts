@@ -10,7 +10,7 @@ import { characterMeters, ramp } from '../characters';
 import { createTexture, setChangedUniforms, type GL } from '../gpu';
 import {
   driversDay,
-  GLARE,
+  IN_EYES,
   hasHeadlights,
   headlightsOf,
   IN_WAY,
@@ -77,7 +77,7 @@ export function packHeadlights(out: Float32Array, frame: DrawingFrame): number {
   };
   const [wide, tall] = [view.width * metersPerPx, view.height * metersPerPx];
   const standing: Stander[] = [];
-  const looks = frame.time >= glare.due || frame.time < glare.due - GLARE.apart[1];
+  const looks = frame.time >= glare.due || frame.time < glare.due - IN_EYES.apart[1];
   const afoot: { at: Stander; place: readonly [number, number] }[] = [],
     minding: typeof afoot = [];
   const beams: { at: Stander; light: Headlights; off: number }[] = [];
@@ -118,7 +118,7 @@ export function packHeadlights(out: Float32Array, frame: DrawingFrame): number {
   if (looks) {
     const draw = () => sample(glare.count++, 0, 59);
     glare.at = minding[Math.floor(draw() * minding.length)]?.place;
-    glare.due = frame.time + (glare.at ? between(draw, GLARE.apart) : GLARE.look);
+    glare.due = frame.time + (glare.at ? between(draw, IN_EYES.apart) : IN_EYES.look);
   }
   return beams.length;
 }

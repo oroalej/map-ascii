@@ -24,11 +24,11 @@ export class DriverSight {
   /** Once per step, before anyone chooses a speed. */
   step(
     { tile, movers }: Pick<TileLife, 'tile' | 'movers'>,
-    { fog: lies, downpour = 0 }: Pick<LifeEnv, 'fog' | 'downpour'>,
+    { fog: lies, rainfall = 0 }: Pick<LifeEnv, 'fog' | 'rainfall'>,
     dt: number,
   ) {
     const { from, blind } = DRIVE.downpour;
-    const pours = blind * ramp(downpour, from, 1);
+    const pours = blind * ramp(rainfall, from, 1);
     const hidden = !!lies || pours > 0;
     if (!hidden && !this.any) return;
     this.any = hidden;

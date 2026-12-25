@@ -135,6 +135,10 @@ describe('MistTrail', () => {
     const points = trail.project(grid, 4000);
     expect(points.filter(([, , , reach]) => reach === round)).toHaveLength(1);
     expect(points[0]![2]).toBeCloseTo(TRAIL.open);
+    // A cloud on a mountain is blown open wider (mountain/index.ts).
+    const cloud = new MistTrail();
+    cloud.clearing(at(0), 1000, ZOOM, 4);
+    expect(cloud.project(grid, 1000)[0]![3]).toBe(4 * way!);
   });
 
   it('reaches as many characters from afar as a character is large there', () => {

@@ -30,6 +30,9 @@ import { copyPicks, drawingUniforms, windUniforms, type Drawing, type DrawingFra
 const TREE = classId('tree');
 /** How much petals color a line of the street they lie on, near and from afar. */
 const TINT = { near: 0.4, far: 0.85 } as const;
+const NO_LEAVES = [0, 0, 0, 0] as const;
+/** From how close a storm has enough leaves of its own (storm/litter.ts `zooms`), zoom. */
+const STORM_LEAVES = 18.2;
 /** How many shapes a frame paints. */
 const PAINTED = 6;
 
@@ -137,7 +140,7 @@ function planted(
 const petalsFall = ({ species, weather }: DrawingFrame) =>
   species.kinds.some(({ carpet }, i) => carpet * (weather.year?.kinds[i]?.flowers ?? 0) > 0.02);
 
-/** Petals on the ground about the trees in flower, over the characters it has so far. */
+/** Petals on the ground about the trees in flower, or leaves that a storm has `shed`, over the characters it has so far. */
 function strew(
   gl: GL,
   programs: Programs,
@@ -145,11 +148,12 @@ function strew(
   stands: ReturnType<typeof treeStands>,
   frame: DrawingFrame,
   u_petals: number,
+  u_shed: readonly number[] = NO_LEAVES,
 ) {
   copyPicks(gl, frame);
-  setChangedUniforms(program, { u_petals, u_wooded: FLOOR }, programs.fullUniforms);
+  setChangedUniforms(program, { u_petals, u_shed, u_wooded: FLOOR }, programs.fullUniforms);
   stands.mapped();
-  setChangedUniforms(program, { u_petals: 0 }, programs.fullUniforms);
+  setChangedUniforms(program, { u_petals: 0, u_shed: NO_LEAVES }, programs.fullUniforms);
 }
 
 /** Fields, flower beds, hedges, what lies under the trees and grows low: all under whoever walks. */
@@ -178,6 +182,8 @@ export const drawBeds: Drawing = (gl, programs, targets, frame) => {
   stands.mapped();
   setChangedUniforms(program, { u_litter: false }, programs.fullUniforms);
   if (petalsFall(frame)) strew(gl, programs, program, stands, frame, TINT.near);
+  const { shed } = frame.weather;
+  if (shed) strew(gl, programs, program, stands, frame, TINT.near, shed);
   stands.low();
 };
 
@@ -204,6 +210,8 @@ export const drawTrees: Drawing = (gl, programs, targets, frame) => {
 export const drawLeaves: Drawing = (gl, programs, targets, frame) => {
   const { weather, time, crowned, view, theme, lighting } = frame;
   if (crowned || !time || (weather.wind?.strength ?? 0) < LEAF_WIND || isFar(view.camera)) return;
+  // Those of a storm glide; these go from one character to the next, and would look stiff beside them.
+  if (weather.littered && view.camera.zoom > STORM_LEAVES) return;
   const program = linkLeaves(gl, programs);
   if (!program) return;
   const stands = treeStands(gl, programs, program, targets, frame);

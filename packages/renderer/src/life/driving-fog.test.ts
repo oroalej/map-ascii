@@ -35,6 +35,8 @@ const quiet = (life: TileLife) => {
   driveStreams(life).rushRng = () => 1;
   return life;
 };
+/** In the lane it drives in while nobody holds it up. */
+const KEEPS = { lane: 0.99 };
 const speed = (life: TileLife, m: Mover) => m.v! / life.perMeter;
 
 it('lies thick on the test road, or in banks', () => {
@@ -45,7 +47,7 @@ it('lies thick on the test road, or in banks', () => {
 
 it('has drivers slow down gently when the fog comes, and speed up again when it lifts', () => {
   const life = quiet(driveRoad()),
-    m = driveMover(life, 1400, 11);
+    m = Object.assign(driveMover(life, 1400, 11), KEEPS);
   let slowest = Infinity;
   for (const fog of [THICK, undefined])
     for (let frame = 0; frame < 100; frame++) {
@@ -88,7 +90,8 @@ it('knows whoever is there from the start as slowed down already', () => {
 it('keeps further behind, though everybody is slower, and eases off to it', () => {
   const gaps = [undefined, THICK].map((fog) => {
     const life = quiet(driveRoad());
-    life.geo.widths[0] = 6;
+    // Too narrow to pass.
+    life.geo.widths[0] = 4;
     const follower = driveMover(life, 1400, 10),
       leader = driveMover(life, 1500, 7);
     const gap = () => (leader.x - follower.x) / life.perMeter - VEHICLES.car.length;
@@ -137,8 +140,10 @@ it('leaves emergency runs, boats and trains alone', () => {
 it('passes nobody who drives, but still goes round who stands', () => {
   const starts = (lead: number, fog?: FogLies) => {
     const life = quiet(driveRoad()),
-      follower = driveMover(life, 1450, 9),
-      leader = driveMover(life, 1700, lead);
+      follower = Object.assign(driveMover(life, 1450, 9), KEEPS),
+      leader = Object.assign(driveMover(life, 1700, lead), KEEPS);
+    // It has been there for a while.
+    life.sight.step(life, { fog }, 60);
     for (let frame = 0; frame < 120; frame++) {
       if (!lead) leader.v = 0;
       driveStep(life, 0, { fog });
@@ -229,7 +234,7 @@ it('has a driver mind a downpour, and sound no horn for it', () => {
   const asked = vi.spyOn(life, 'requestEmoji').mockImplementation(() => {});
   const moods = (downpour: number) => {
     asked.mockClear();
-    life.sight.step(life, { downpour }, 10);
+    life.sight.step(life, { rainfall: downpour }, 10);
     const rainy = new FogMoods();
     for (let clock = 0; clock < 300; clock += 0.1)
       rainy.step(undefined, { emojiClock: clock, tiles: () => [life], shown: () => true });
@@ -243,10 +248,12 @@ it('has a driver mind a downpour, and sound no horn for it', () => {
 it('drives in a downpour as if half blind, and in plain rain as it always did', () => {
   const run = (downpour?: number) => {
     const life = quiet(driveRoad());
-    life.geo.widths[0] = 6;
+    // Too narrow to pass.
+    life.geo.widths[0] = 4;
     const follower = driveMover(life, 1400, 10),
       leader = driveMover(life, 1500, 7);
-    for (let frame = 0; frame < 200; frame++) driveStep(life, 1, downpour ? { downpour } : {});
+    for (let frame = 0; frame < 200; frame++)
+      driveStep(life, 1, downpour ? { rainfall: downpour } : {});
     expect(life.motionStats.hardCaps).toBe(0);
     return {
       pace: leader.v! / leader.speed,

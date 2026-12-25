@@ -94,14 +94,128 @@ it('greets a grouped walker explicitly, retains owner exclusion and uses a separ
   expect(f.host.request(f.person, 4, 780)).toBe(false);
   expect(f.host.request(f.person, 5, 780)).toBe(true);
 });
+it('says the line for what somebody is at, for as long as that lasts, and nobody chats about it', () => {
+  const f = fixture({
+    ...{ id: 'push', kind: 'talk', profile: 'heave', delivery: 'utterance' },
+    ...{ conditions: { act: 'push' }, speakers: [0], turns: 1 },
+  });
+  let lasts = true;
+  const asks = (clock: number, act?: 'push' | 'pull') =>
+    f.host.request(f.person, clock, 780, 'heave', { ...(act && { act }), lasts: () => lasts });
+  expect([asks(0), asks(5, 'pull')]).toEqual([false, false]);
+  const { speech } = f.host;
+  expect(asks(10, 'push')).toBe(true);
+  for (let i = 0; i < 4; i++) speech.step(1, true);
+  expect([speech.size, speech.voiceCompletions]).toEqual([0, []]);
+  expect(asks(20, 'push')).toBe(true);
+  speech.step(1, true);
+  expect(speech.speech(f.person)?.exchangeId).toBe('push');
+  lasts = false;
+  speech.step(0.1, true);
+  expect(speech.speech(f.person)).toBeUndefined();
+});
+describe('the clouds on the mountain', () => {
+  const clouds: DialogueChoice = {
+    id: 'clouds',
+    kind: 'talk',
+    profile: 'weather',
+    conditions: { clouds: ['covered'] },
+    delivery: 'utterance',
+    speakers: [0],
+    turns: 1,
+  };
+  const env = { rain: 0, minutes: 720 };
+  const there = { ...env, slopes: 'covered' } as const;
+  it('are what somebody clicked on the slopes may speak of, and nobody elsewhere', () => {
+    for (const [now, speaks] of [
+      [there, true],
+      [env, false],
+      [{ ...env, slopes: 'few' }, false],
+      [{ ...there, rain: 1 }, false],
+    ] as const) {
+      const f = fixture(clouds);
+      f.host.step(0.1, 21, now, undefined, []);
+      expect(f.host.request(f.person, 0, 720), JSON.stringify(now)).toBe(speaks);
+    }
+    // Somebody clicked says nothing else about the weather.
+    const f = fixture({ ...clouds, conditions: { weather: 'daylight' } });
+    f.host.step(0.1, 21, there, undefined, []);
+    expect(f.host.request(f.person, 0, 720)).toBe(false);
+  });
+  it.each([1, 2])('are a topic for %i who walk', (count) => {
+    const f = fixture(clouds);
+    f.tile.scenes.visits.clear();
+    while (f.person.group!.length < count) f.person.group!.push({ ...member, lateral: 1 });
+    vi.spyOn(f.host.speech.selector.memory, 'ambientAttempt').mockReturnValue(true);
+    f.host.step(0.1, 21, { ...env, clock: 60 }, undefined, []);
+    expect(f.host.speech.size).toBe(0);
+    f.host.step(60, 21, { ...there, clock: 120 }, undefined, []);
+    expect(f.host.speech.selector.selected).toEqual({ clouds: 1 });
+  });
+});
+describe('the rain on the mountain', () => {
+  const rain: DialogueChoice = {
+    id: 'rain',
+    kind: 'talk',
+    profile: 'weather',
+    conditions: { mountainRain: ['high'] },
+    delivery: 'utterance',
+    speakers: [0],
+    turns: 1,
+  };
+  const env = { rain: 0, minutes: 720 };
+  const high = { ...env, mountainRain: 'high' } as const;
+  const bank = { x: 1000, y: 1010, source: -40000, kind: 'river' } as const;
+  it('is what anybody clicked in the city may speak of, and of the river only beside it', () => {
+    const river = { ...rain, conditions: { ...rain.conditions, anchor: 'river' as const } };
+    for (const [choice, now, anchors, speaks] of [
+      [rain, high, [], true],
+      [rain, { ...high, rain: 1 }, [], true],
+      [rain, env, [], false],
+      [rain, { ...env, mountainRain: 'sinking' }, [], false],
+      [river, high, [bank], true],
+      [river, high, [], false],
+      [river, high, [{ ...bank, y: 3000 }], false],
+      [river, env, [bank], false],
+    ] as const) {
+      const f = fixture(choice);
+      f.host.step(0.1, 21, now, undefined, anchors);
+      expect(f.host.request(f.person, 0, 720), JSON.stringify([now, anchors])).toBe(speaks);
+    }
+  });
+  it.each([1, 2])('is a topic for %i who walk', (count) => {
+    const f = fixture(rain);
+    f.tile.scenes.visits.clear();
+    while (f.person.group!.length < count) f.person.group!.push({ ...member, lateral: 1 });
+    vi.spyOn(f.host.speech.selector.memory, 'ambientAttempt').mockReturnValue(true);
+    f.host.step(0.1, 21, { ...env, clock: 60 }, undefined, []);
+    expect(f.host.speech.size).toBe(0);
+    f.host.step(60, 21, { ...high, clock: 120 }, undefined, []);
+    expect(f.host.speech.selector.selected).toEqual({ rain: 1 });
+  });
+});
 describe('real local-scene adapters', () => {
-  const weather = (condition: 'heat' | 'clearing'): DialogueChoice => ({
+  const weather = (condition: 'heat' | 'clearing' | 'after-rain'): DialogueChoice => ({
     id: condition,
     kind: 'talk',
     profile: 'weather',
     conditions: { weather: condition },
     speakers: [0, 1],
     turns: 2,
+  });
+  it('has two who walk together talk about wet streets, but not while anything falls', () => {
+    const said = (env: { rain: number; rainfall: number; wetStreets: number }) => {
+      const f = fixture({ ...weather('after-rain'), profile: 'companion' });
+      f.tile.scenes.visits.delete(f.person);
+      f.site.queue.length = 0;
+      f.person.group!.push({ ...member, lateral: 1 });
+      f.host.step(0.1, 21, { minutes: 720, ...env }, undefined, []);
+      return f.host.speech.speech(f.person)?.exchangeId;
+    };
+    expect(said({ rain: 0, rainfall: 0, wetStreets: 0.8 })).toBe('after-rain');
+    // A drizzle sends nobody under a roof, so `rain` is 0.
+    expect(said({ rain: 0, rainfall: 0.22, wetStreets: 0.8 })).toBeUndefined();
+    expect(said({ rain: 0, rainfall: 0, wetStreets: 0.2 })).toBeUndefined();
   });
   it.each(['shade', 'stop'] as const)(
     'admits hot shade speech at a %s site and cancels when weather or visits change',

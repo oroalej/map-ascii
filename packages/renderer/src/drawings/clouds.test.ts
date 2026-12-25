@@ -33,6 +33,8 @@ it('is as dark as the sun is bright, and not at all where nobody would see it', 
   expect(cloudDepth(camera(18), some, 0)).toBe(0);
   expect(cloudDepth(camera(18), { ...some, cloudCover: 0 }, 1)).toBe(0);
   expect(cloudDepth(camera(18), { ...some, cloudDetail: false }, 1)).toBe(0);
+  // On a mountain with clouds of its own they step back for those.
+  expect(cloudDepth(camera(18), { ...some, cloudShadows: 0.25 }, 1)).toBeCloseTo(0.25);
   // From far up a cloud is a speck.
   expect(cloudDepth(camera(16), some, 1)).toBe(1);
   expect(cloudDepth(camera(13), some, 1)).toBe(0);
@@ -137,6 +139,20 @@ it('draws nothing until its program has linked', () => {
   });
   paint({}, [2, -1]);
   expect(vi.mocked(setChangedUniforms).mock.lastCall![1]).toMatchObject({ u_shake: [2, -1] });
+});
+
+it('lets a low sun shine in under the clouds', () => {
+  const info = { program: 'clouds', uniformSetters: {} };
+  programs.optional = new Map([['ascii-clouds', { info }]]);
+  const under = (altitude: number) => {
+    paint({ sunAt: { azimuth: 245, altitude } });
+    return vi.mocked(setChangedUniforms).mock.lastCall![1].u_cloudDepth as number;
+  };
+  expect(under(40)).toBe(1);
+  expect(under(13)).toBe(1);
+  expect(under(9)).toBeLessThan(1);
+  expect(under(2)).toBeLessThan(under(9));
+  expect(under(2)).toBeGreaterThan(0.2);
 });
 
 it('asks for no program at night, or while the legend has something in focus', () => {

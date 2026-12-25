@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   driversDay,
-  GLARE,
+  IN_EYES,
   hasHeadlights,
   headlightsOf,
   HEADLIGHTS,
@@ -132,6 +132,6 @@ it('is in the eyes of whoever faces it, near and in the beam', () => {
   expect(minds(6, 0, [0, 1])).toBe(false);
   expect(minds(6, 4)).toBe(false);
   expect(minds(-6, 0)).toBe(false);
-  expect(minds(GLARE.near + 1, 0)).toBe(false);
-  expect(minds(6, 0, [-1, 0], GLARE.strength / 2)).toBe(false);
+  expect(minds(IN_EYES.near + 1, 0)).toBe(false);
+  expect(minds(6, 0, [-1, 0], IN_EYES.strength / 2)).toBe(false);
 });

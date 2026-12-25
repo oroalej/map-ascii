@@ -7,12 +7,25 @@ import type { Site } from './grounds';
 import { airOf, clearness } from './air';
 import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } from './mix';
 import { Player } from './player';
-import { answer, buildingOf, fogHorn, landmarkSound, moodSound, type Answer } from './taps';
+import {
+  answer,
+  buildingOf,
+  byItself,
+  fogHorn,
+  landmarkSound,
+  moodSound,
+  type Answer,
+} from './taps';
+import { Branches } from './branches';
 import { carryOf } from './carry';
+import { Crews } from './crews';
 import { Flasher } from './flasher';
 import { Flights } from './flights';
+import { Stranded } from './stranded';
+import { Lots } from './lots';
 import { Mass } from './mass';
-import { Thunder } from './thunder';
+import { Passing } from './passing';
+import { CLOSE, Thunder } from './thunder';
 import { clamp, closeness, fade, hearFrom, nearness } from './view';
 import { Vendors } from './vendors';
 import { Walkers } from './walkers';
@@ -187,9 +200,10 @@ export function startSoundscape(
     const s = atlas.getSurroundings();
     const sounds = answer(tap, local, s);
     if (!sounds.length) return;
-    if (tap.kind === 'signal' && tap.went === 'mended') {
-      // Nobody clicked: it is heard from where it stands, like the flasher that stops.
-      const near = closeness(hearFrom(s, tap), carryOf('flasher'));
+    const unasked = byItself(tap);
+    if (unasked) {
+      // Nobody clicked: it is heard from where it stands.
+      const near = closeness(hearFrom(s, tap), carryOf(unasked));
       const gain = nearness(s.zoom) * fade(near);
       if (gain > 0) for (const sound of sounds) say(sound, { gain, near, pan: panOf(s, tap) });
       return;
@@ -214,6 +228,8 @@ export function startSoundscape(
     // A lamp that is off doesn't hum on, nor one on a block that has just gone dark.
     else if (tap.kind === 'lamp' || tap.kind === 'outage') whom = 'power';
     else if (tap.kind === 'signal') whom = 'signal';
+    // Another cloud opens while the air of the last still moves.
+    else if (tap.kind === 'cloud') whom = 'cloud';
     // While they rest a hen only clucks, and leaves alone the rooster she has just woken.
     else if (tap.kind === 'crow')
       whom = `${tap.after === undefined && tap.who !== 'rooster' ? 'cluck' : 'crow'}/${tap.seed}`;
@@ -240,15 +256,22 @@ export function startSoundscape(
   /** The bubbles already heard, while they show. */
   let moods: ReadonlySet<string> = new Set();
   const walkers = new Walkers();
+  const branches = new Branches();
+  const stranded = new Stranded();
   const flights = new Flights();
   const flasher = new Flasher();
   const vendors = new Vendors();
+  const crews = new Crews();
+  const lots = new Lots();
   const thunder = new Thunder();
+  const offRain = atlas.on('mountainrainchange', (now) => thunder.rainOnMountain(now));
+  const passing = new Passing();
   const bats = new Bats();
   const swarms = new Swarms();
   const frogs = new Frogs();
   const hush = new Hush();
-  const cry = ({ name, level, rate, who }: Cry) => player.play(name, level, 0, rate, who);
+  const cry = ({ name, level, rate, who, delay }: Cry) =>
+    player.play(name, level, delay, rate, who);
   let frogsAbout = false;
   const playFrogs = () => {
     if (!frogsAbout || !player.running) return;
@@ -330,7 +353,8 @@ export function startSoundscape(
     const now = performance.now();
     const heard = crowds(s, local);
     const hushed = hush.step(s.frogs.hush, now / 1000);
-    player.setLoops(loopLevels(s, local, heard, now / 1000, hushed), now);
+    const pitches = passing.step(s, now / 1000, heard.values());
+    player.setLoops(loopLevels(s, local, heard, now / 1000, hushed, pitches), now);
     player.setAir(clearness(nearness(s.zoom), airOf(s, local)));
     for (const { name, level, delay, rate, take } of walkers.step(
       s,
@@ -341,10 +365,16 @@ export function startSoundscape(
       player.play(name, level, delay, rate, take);
     for (const { name, level, delay, rate } of flights.step(s, now / 1000))
       player.play(name, level, delay, rate);
+    branches.step(s).forEach(cry);
+    stranded.step(s, now / 1000).forEach(cry);
     for (const { take, delay, level } of flasher.step(s, now / 1000, TICK_MS / 1000))
       player.play('flasher', level, delay, 1, take);
     for (const { sound, level, who } of vendors.step(s, now / 1000, local, answered))
       say(sound, level, who);
+    crews.step(s, now / 1000).forEach(cry);
+    lots.step(s, now / 1000).forEach(cry);
+    // A bolt right here cracks at once, so what it plays must be there.
+    if (s.strike) for (const name of CLOSE) player.prepare(name, true);
     // Whoever looks away before it comes doesn't hear it later.
     for (const { name, level, delay, rate, take } of thunder.step(s))
       player.play(
@@ -354,7 +384,7 @@ export function startSoundscape(
         rate,
         take,
         undefined,
-        player.answerOf(`strike ${s.strike!.id}`, true),
+        player.answerOf(s.strike ? `strike ${s.strike.id}` : 'mountain', true),
       );
     bats.step(s, now / 1000).forEach(cry);
     // Made ahead of time, or a half of the first split would be heard late.
@@ -397,6 +427,7 @@ export function startSoundscape(
     offInteract();
     offClick();
     offCue();
+    offRain();
     for (const timer of timers) window.clearInterval(timer);
     for (const gesture of gestures) window.removeEventListener(gesture, unlock);
     player.close();

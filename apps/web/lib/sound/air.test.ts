@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { expect, it } from 'vitest';
 import { airOf, brightness, clearness, habit, type Air } from './air';
+import { scene } from './scene.test-utils';
 
 const air = (hour: number, sunAltitude: number, rain = 0, fog = 0) =>
-  airOf({ minutes: hour * 60, weekday: 1, sunAltitude, rain, fog, wind: 0, gust: 0 });
+  airOf(scene({ minutes: hour * 60, sunAltitude, rain, fog }));
 const noon = air(13, 60);
 const night = air(1, -50);
 
@@ -17,12 +18,7 @@ it('knows the parts of the day', () => {
 
 it('follows the city’s own rhythm', () => {
   const rhythm = { vehicle: [[0, 0.9]] } as const;
-  expect(
-    airOf(
-      { minutes: 60, weekday: 1, sunAltitude: -50, rain: 0, fog: 0, wind: 0, gust: 0 },
-      { rhythm },
-    ).busy,
-  ).toBe(0.9);
+  expect(airOf(scene({ minutes: 60, sunAltitude: -50 }), { rhythm }).busy).toBe(0.9);
 });
 
 it('changes who is heard with the hour and the rain', () => {
@@ -34,6 +30,9 @@ it('changes who is heard with the hour and the rain', () => {
   // They wait for it to end.
   expect(habit('frogs', air(20, -20, 1))).toBeLessThan(habit('frogs', air(20, -20)));
   expect(habit('thunder', noon)).toBe(1);
+  // Also where only a mountain has the rain, and the view is on its slopes.
+  const slopes = airOf(scene({ mountainRain: { dark: 1, rain: 0.7, rise: 0 } }));
+  expect(slopes.rain).toBe(0.7);
 });
 
 it('muffles the street in the rain and from far up', () => {
