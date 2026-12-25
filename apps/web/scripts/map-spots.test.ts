@@ -1,10 +1,11 @@
 // @vitest-environment node
 import type { City } from '@atlas/shared/schemas';
 import { expect, it } from 'vitest';
-import { LOOK_NAMES, pick, pictureKey, type Spot } from './map-spots';
+import { LOOK_NAMES, pick, pictureKey, type Spot, USUAL } from './map-spots';
 
 it('picks names in their own order, and rejects unknown ones', () => {
-  expect(pick('look', LOOK_NAMES, undefined)).toEqual(['day', 'night', 'rain']);
+  expect(pick('look', LOOK_NAMES, undefined)).toEqual(LOOK_NAMES);
+  expect(pick('look', LOOK_NAMES, USUAL.join())).toEqual(USUAL);
   expect(pick('look', LOOK_NAMES, 'rain, day')).toEqual(['day', 'rain']);
   expect(() => pick('look', LOOK_NAMES, 'day,fog')).toThrow('Unknown look: fog');
 });

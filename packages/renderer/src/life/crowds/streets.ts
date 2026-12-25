@@ -159,15 +159,8 @@ export class Streets {
         if (p.y > y1) y1 = p.y;
         if (i) along[i] = along[i - 1]! + Math.hypot(p.x - path[i - 1]!.x, p.y - path[i - 1]!.y);
       });
-      return {
-        ...ends,
-        points,
-        along,
-        length: along.at(-1)!,
-        width,
-        main,
-        box: [x0, y0, x1, y1],
-      } as Link;
+      const box = [x0, y0, x1, y1] as const;
+      return { ...ends, points, along, length: along.at(-1)!, width, main, box } as Link;
     };
     const there = side(line, { from, to }),
       again = side([...line].reverse(), { from: to, to: from });

@@ -138,8 +138,8 @@ it('plays each firework once as it breaks, and the school bell once at its time'
     ...s,
     rain: 0,
     bursts: [
-      { id: 1, x: 0, age: 0.1 },
-      { id: 2, x: 0, age: 5 },
+      { id: 1, x: 0, y: 0, age: 0.1 },
+      { id: 2, x: 0, y: 0, age: 5 },
     ],
   };
   context.state = 'running';

@@ -21,7 +21,7 @@ function drive(speed: number, over: Parameters<typeof scene>[0] = {}, vehicle?: 
     const s = scene({ ...over, agents: [car(x, 1, vehicle)] });
     const heard = crowds(s);
     const pitches = passing.step(s, i * TICK, heard.values());
-    const level = loopLevels(s, {}, heard, 0, 0, pitches).get(vehicle ? 'siren' : 'car');
+    const level = loopLevels(s, {}, heard, 0, 0, undefined, pitches).get(vehicle ? 'siren' : 'car');
     if (level) out.push({ x, pitch: level.pitch! });
   }
   return out;

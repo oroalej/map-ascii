@@ -86,6 +86,7 @@ const drawn = ({ touches = [] }: Wild): Mark[] =>
     const [east, south] = metersTo(touch.at);
     const mark = (glyph: string, x: number, y: number) =>
       marks.push({ glyph, x: x + east, y: y + south, layer: touch.layer });
-    marksAt([touch], 0, { wide: 1, tall: 1, mark });
+    const bird = (x: number, y: number) => mark('v', x, y);
+    marksAt([touch], 0, { wide: 1, tall: 1, mark, bird });
     return marks;
   });

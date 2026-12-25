@@ -78,6 +78,9 @@ export function clearTiles(world: LifeWorld) {
   world.signalTaps = undefined;
   world.fogMoods = new FogMoods();
   world.barkUntil = undefined;
+  world.barking.clear();
+  world.carAlarms.clear();
+  world.flushing = [];
   world.called.clear();
   world.lots.clear();
   world.petting.clear();

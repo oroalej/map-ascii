@@ -3827,6 +3827,24 @@
       "source": "City Government of Naga, Contingency Plan 2023-2028, Table 10, Estimated Population at Risk from Regular to Frequent Flooding: the hectares at risk in each of 13 barangays. https://www2.naga.gov.ph/wp-content/uploads/2025/01/CONTINGENCY-PLAN-2023-2028.pdf ; Ninoy and Cory Avenue: Executive Order No. 051 s. 2025, on recurrent flooding there. https://www2.naga.gov.ph/wp-content/uploads/2025/01/EXECUTIVE-ORDER-NO.-2025-051.pdf",
       "notes": "Each circle is as large as the hectares the plan gives, round the middle of its barangay, because the plan does not say where in it the water stands; the avenue's is 120 m. Which streets flood within and between them is illustrative."
     },
+    "clouds": {
+      "looks": [
+        "rows",
+        "rows",
+        "puffs",
+        "puffs",
+        "puffs",
+        "heaps",
+        "heaps",
+        "heaps",
+        "heaps",
+        "heaps",
+        "rows",
+        "rows"
+      ],
+      "gray": [0.3, 0.2, 0.08, 0.03, 0.03, 0.05, 0.1, 0.1, 0.08, 0.12, 0.2, 0.3],
+      "source": "Which clouds a month has goes by its wind and its rain: under the steady northeast monsoon (amihan), from November to February, small clouds line up in rows along the wind, as cloud streets do (https://en.wikipedia.org/wiki/Horizontal_convective_rolls); March to May are the driest months and have small fair-weather ones; from June to October they grow to showers and thunderstorms (climate.showers). That the amihan closes the sky for whole days: 'Cloudy skies over Luzon still due to Amihan', Philippine Daily Inquirer, https://newsinfo.inquirer.net/1389035/ . Nobody counts dry gray days in Naga, so their shares are illustrative, set around that: most in December and January, hardly any in April and May. The clouds' sizes and how fast they pass are illustrative too: real cloud streets are kilometers apart, and these are drawn closer so that a few rows fit on a screen."
+    },
     "showers": {
       "rainyDays": [19, 13, 12, 8, 10, 12, 15, 12, 15, 21, 23, 23],
       "kinds": {
@@ -3839,6 +3857,10 @@
         "source": "No one counts drizzles or sunshowers in Bicol, so how a month's showers split is illustrative. It is worked out from the days with under 2 mm, 2 to 20 mm and 20 mm or more at Naga's own weather station, 2005 to 2012 (Typhoon2000), and from the days with thunder at Daet, 1991-2020 (PAGASA): the more thunder a month has, the more of its showers are short ones, downpours and rain in sunshine. https://www.typhoon2000.ph/data/archives/2012/2012.htm (and the pages of 2005 to 2011) ; https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
       },
       "source": "PAGASA, Climatological Normals 1991-2020, Daet (Camarines Norte): days a month with at least 1 mm of rain. PAGASA publishes no normals for Naga; Daet, about 60 km to the north-northwest, is the nearest station it does publish. The showers themselves are illustrative: shorter and far more frequent than real ones. https://pubfiles.pagasa.dost.gov.ph/pagasaweb/files/cad/CLIMATOLOGICAL%20NORMALS%20(1991-2020)/DAET.pdf"
+    },
+    "swallows": {
+      "months": [1, 1, 1, 0.8, 0.35, 0, 0.15, 0.6, 1, 1, 1, 1],
+      "source": "Illustrative for Naga: no report of swallows sleeping in town was found (searched 2026-12-25), so the streets and the numbers are made up. In other Philippine towns thousands of them settle on the wires at sunset: Sto. Tomas, Davao del Norte, from about 5 PM, the first in August (Philstar, 2011-01-14, https://philstar.com/nation/2011/01/14/647508/barn-swallows-flock-davao); by the public market of Angono, Rizal (Manila Bulletin, 2021-03-26, https://mb.com.ph/2021/03/26/nightly-migration-of-thousands-of-birds-to-angono-rizal-baffles-residents). The months are the project's estimate: barn swallows are winter visitors that have been recorded in every month but June (IRRI, https://ricetoday.irri.org/?p=7160)."
     },
     "termites": {
       "months": [0, 0, 0.05, 0.2, 0.6, 0.7, 0.35, 0.15, 0.05, 0, 0, 0],

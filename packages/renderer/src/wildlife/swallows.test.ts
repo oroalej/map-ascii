@@ -555,3 +555,28 @@ it('says what it is, keeps its order, and costs nothing by day', () => {
   Object.defineProperty(noon, 'tiles', { get: () => expect.unreachable() });
   expect(new Swallows().update(noon)).toEqual({});
 });
+
+it('makes off to the town for the night where there is one, instead of coming down', () => {
+  // The town's center is 1 km to the east.
+  const [west, north] = from([800, 400]),
+    [east, south] = from([1200, -400]);
+  const quarters = { bounds: [west, south, east, north], rows: Array<string>(20).fill('c'.repeat(10)) } satisfies NonNullable<WildScene['quarters']>; // prettier-ignore
+  const flocks = new Swallows();
+  const town = { quarters, swallows: 1 };
+  const up = play(flocks, [0, 2], (at) => scene(at, town));
+  let most = 0;
+  const gone = play(
+    flocks,
+    [2 + 1 / FPS, 26],
+    (at) => scene(at, { ...town, sunAltitude: -12.4 }),
+    (is, was) => (most = Math.max(most, fastest(is, was))),
+  );
+  expect(gone.size).toBeGreaterThan(0.8 * up.size);
+  expect(middle(gone).x).toBeGreaterThan(middle(up).x + 90);
+  expect(most).toBeLessThan(40);
+  // Out of season they come down as ever.
+  const others = new Swallows();
+  play(others, [0, 2], (at) => scene(at, { quarters, swallows: 0 }));
+  const down = play(others, [2 + 1 / FPS, 26], (at) => scene(at, { quarters, swallows: 0, sunAltitude: -12.4 })); // prettier-ignore
+  expect(down.size).toBeLessThan(0.1 * up.size);
+});

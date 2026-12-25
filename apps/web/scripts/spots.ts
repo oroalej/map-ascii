@@ -5,6 +5,8 @@
  *   pnpm spots [--base <revision>] [--spots plaza,river] [--looks day,night,rain]
  *     [--city <slug>] [--scale 2] [--output <folder>]
  *
+ * More looks for a change to the sky, only by name: gray, moon, january and august.
+ *
  * "Before" is `--base`, or else where this branch left origin/main; "after" is this checkout with
  * its uncommitted edits. For each spot it writes `<spot>.png` (a row for each look: before, after,
  * and what changed in white) and the single pictures. The clock is stopped and chance is seeded, so
@@ -28,6 +30,7 @@ import {
   pictureKey,
   shootSpot,
   spotQuery,
+  USUAL,
   type Look,
   type Spot,
 } from './map-spots';
@@ -57,7 +60,7 @@ const pack = packs.find((one) => one.spots);
 if (!pack) throw new Error('No city pack has a spots.json');
 const { city } = pack;
 const all = pack.spots!.spots;
-const looks = pick('look', LOOK_NAMES, values.looks);
+const looks = pick('look', LOOK_NAMES, values.looks ?? USUAL.join());
 const ids = pick(
   'spot',
   all.map((spot) => spot.id),

@@ -27,6 +27,7 @@ import {
 } from './swallows-way';
 import { smooth } from './roost-trees';
 import type { LngLat, Swarm, Troop, Wild, WildScene } from './scene';
+import { townsOf } from './towns';
 
 export const FLOCK = {
   /** No flock is on the map before the first of these zooms; from the second it is all there. */
@@ -56,6 +57,11 @@ export const FLOCK = {
   /** One that comes down for the night, or up from it, takes so long, s; and so long until all have. */
   land: 4,
   one: 9,
+  /**
+   * Where there is a town to sleep in, so near, m, they don't come down but make off to it, for so
+   * long, s, and turn that way within so long, s.
+   */
+  town: { near: 9000, lasts: 45, turns: 2.4 },
   /** How close the cursor may come, m. */
   shy: 11,
   /** One that moves is fled from so many times as far away: those that made way are not that close. */
@@ -146,6 +152,8 @@ type Parting = {
 };
 type Flock = {
   home: Home;
+  /** Which way the town is that they sleep in, one long, if there is one. */
+  bed?: readonly [east: number, north: number] | undefined;
   flat: ReturnType<typeof localMetricProjection>;
   /** Which bird is up to what, since when, and from where: x, y and its way there, m a second. */
   is: Uint8Array;
@@ -233,10 +241,24 @@ export class Swallows implements Troop {
     const added: VisibleAgent[] = [];
     this.swarms = [];
     for (const [seed, flock] of flocks) {
+      flock.bed = this.bedOf(scene, flock);
       const stays = this.homes.some((home) => home.seed === seed);
       if (!this.fly(flock, scene, time, stays ? share : 0, added) && !stays) flocks.delete(seed);
     }
     return added.length ? { added, fastest: FLOCK.speed + 2 } : NONE;
+  }
+
+  /** The way to the town they sleep in, if they do. */
+  private bedOf({ quarters, swallows }: WildScene, { flat }: Flock): Flock['bed'] {
+    if (!quarters || !swallows) return undefined;
+    let nearest: number = FLOCK.town.near,
+      bed: Flock['bed'];
+    for (const { at } of townsOf(quarters)) {
+      const [x, y] = flat.to([...at]);
+      const far = Math.hypot(x, y);
+      if (far < nearest) [nearest, bed] = [far, [x / far, y / far]];
+    }
+    return bed;
   }
 
   /** Which homes have their flock: those that had it keep it for as long as they are in view. */
@@ -362,6 +384,18 @@ export class Swallows implements Troop {
         east = spot.east * FLOCK.speed + push[k + 2]!;
         north = spot.north * FLOCK.speed + push[k + 3]!;
         glyph = dots ? (banks ? "'" : i % 7 ? '.' : ':') : markOf(east, north, banks);
+      } else if (what === Is.landing && flock.bed) {
+        // Over the roofs to town, one after the next.
+        const [bx, by] = flock.bed;
+        const turned = 1 - Math.exp(-age / FLOCK.town.turns);
+        const first = FLOCK.town.turns * turned,
+          then = FLOCK.speed * (age - first);
+        const sways = 5 * Math.sin(age / 2.7 + own[OWN * i + 1]!) * turned;
+        x = from[k]! + from[k + 2]! * first + bx * then - by * sways;
+        y = from[k + 1]! + from[k + 3]! * first + by * then + bx * sways;
+        east = from[k + 2]! * (1 - turned) + bx * FLOCK.speed * turned;
+        north = from[k + 3]! * (1 - turned) + by * FLOCK.speed * turned;
+        glyph = dots ? (i % 7 ? '.' : ':') : markOf(east, north, Math.sin(2 * age + i) > 0.7);
       } else {
         // Slower and slower, down to its place for the night, or faster and faster up from it.
         const { land } = FLOCK;
@@ -500,7 +534,7 @@ export class Swallows implements Troop {
           const { speed } = FLOCK;
           from.set([at.x + push[k]!, at.y + push[k + 1]!], k);
           from.set([spot.east * speed + push[k + 2]!, spot.north * speed + push[k + 3]!], k + 2);
-        } else if (age > land) is[i] = Is.down;
+        } else if (age > (flock.bed ? FLOCK.town.lasts : land)) is[i] = Is.down;
       } else if (age > land) is[i] = Is.flying;
       else if (age < 0 && i >= wanted) is[i] = Is.down;
     }

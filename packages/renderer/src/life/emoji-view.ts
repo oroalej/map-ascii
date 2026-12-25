@@ -36,7 +36,7 @@ export class EmojiController extends CueController<EmojiCue> {
           !a.speech &&
           !a.aboard &&
           !a.prop &&
-          (!a.parked || a.emoji?.poke || a.emoji?.mood === 'calling')
+          (!a.parked || a.emoji?.poke || a.emoji?.mood === 'calling' || a.wails)
             ? a.emoji
             : undefined,
         key: (c) => `${c.id}/${c.mood}`,

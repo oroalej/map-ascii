@@ -358,6 +358,8 @@ export type LifeEnv = {
   sunAltitude?: number;
   /** How much of the sky is clouded, 0–1 (life/sky.ts `cloudCover`). */
   cover?: number;
+  /** A dry day under a gray sky, or a night whose moon is so bright that things have a shadow. */
+  sky?: 'gray' | 'moonlit' | undefined;
   windPreset?: 'calm' | 'breeze' | 'gusty' | 'storm';
   /** The season's wind brings cool air (`climate.wind[].cool`). */
   chill?: boolean;

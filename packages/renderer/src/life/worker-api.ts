@@ -37,6 +37,7 @@ import type { RepairReceipt } from './line-repair';
 import type { InspectionCommand } from './inspection';
 import type { SignalOffsets } from './signals';
 import type { TrainHorn } from './train-horns';
+import type { DogVoice } from './barking';
 import type { RuntimeFolklore } from './folklore-config';
 import type { FolklorePacket } from './folklore';
 import type { LotConfig } from './lots/types';
@@ -87,6 +88,8 @@ export type FrameResult = {
   signalOffsets?: SignalOffsets;
   /** The horns that trains have just blown, in view or not. */
   horns?: readonly TrainHorn[];
+  /** The dogs that have just barked in a round at night, or howled at a siren, in view or not. */
+  dogs?: readonly DogVoice[];
   tapFrame?: number;
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
@@ -236,6 +239,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
   const visibleStart = profiler?.time();
   const agents = world.visible(...input.visible);
   const horns = world.horns.recent;
+  const dogs = world.barking.recent;
   if (visibleStart !== undefined) profiler!.add('visible', profiler!.time() - visibleStart);
   return {
     folklore: world.visibleFolklore(input.visible[0], input.visible[2]),
@@ -245,6 +249,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     signalClock: world.signalClock,
     ...(world.signalOffsets && { signalOffsets: world.signalOffsets }),
     ...(horns && { horns }),
+    ...(dogs && { dogs }),
     ...(world.tapSources && { tapFrame: world.tapSources.frame }),
     ...(world.tapReceipts && { tapReceipts: world.tapReceipts }),
     ...(world.holdReceipt && { hold: world.holdReceipt }),

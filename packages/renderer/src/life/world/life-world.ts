@@ -118,6 +118,8 @@ import {
 import { TileLife } from '../tile/tile-life';
 import { TrainGreeting } from '../train-greeting';
 import { TrainHorns } from '../train-horns';
+import { Barking } from '../barking';
+import { CarAlarms } from '../car-alarms';
 import { type RunningTrain, runningTrains, trackAheadOf } from '../train-motion';
 import { hasTurnSignals } from '../turn-signals';
 import { UmbrellaMotion } from '../umbrellas';
@@ -145,6 +147,7 @@ import type {
   WorldGroundGuard,
 } from './shapes';
 import { step } from './step';
+import { barkingWorld, type Flushing } from './noise';
 import { hurryAhead, signalStreets, standsFree, syncEventTaps, tapPeople, tapPerson } from './taps';
 import { carry, clearSeamRecovery, clearTiles, prepareActivation, sync } from './tiles';
 import { visible } from './visible';
@@ -158,6 +161,13 @@ export class LifeWorld {
   }
   /** The trains that blow for a crossing, for the sound. */
   readonly horns = new TrainHorns();
+  /** The dogs that bark at night and howl at sirens; and until when one sits there and does. */
+  readonly barking = new Barking();
+  readonly yards = barkingWorld(this);
+  readonly howling = new WeakMap<Mover, number>();
+  /** Parked cars that thunder has set off, and birds that a bang sends up in a moment (./noise.ts). */
+  readonly carAlarms = new CarAlarms();
+  flushing: Flushing[] = [];
   fogMoods = new FogMoods();
   barkUntil?: WeakMap<Mover, number>;
   tapSources?: TapSources;
@@ -224,7 +234,8 @@ export class LifeWorld {
   }
   readonly patience = new Patience();
   /** Parked cars whose alarm is going: since when and until when, on `emojiClock`. */
-  alarms?: WeakMap<Parked, { from: number; until: number }>;
+  /** `wails`: it does so out loud (life/car-alarms.ts). */
+  alarms?: WeakMap<Parked, { from: number; until: number; wails?: true }>;
   /** Cars that come and go at the parking lots, and the people around them. */
   readonly lots = new ParkingLots({
     tiles: () => this.tiles.values(),
@@ -1105,6 +1116,7 @@ export class LifeWorld {
       | 'ahead'
       | 'sunAltitude'
       | 'cover'
+      | 'sky'
       | 'windPreset'
       | 'chill'
       | 'sprouts'
