@@ -62,7 +62,7 @@ function listen(name: LoopName, seconds: number) {
 }
 
 it('never plays the same take of a call twice in a row', () => {
-  for (let i = 0; i < 60; i++) player.play('bark', LEVEL);
+  for (let i = 0; i < 60; i++) player.play('bounce', LEVEL);
   const names = sources.map(({ name }) => name);
   expect(names).toHaveLength(24);
   names.slice(1).forEach((name, i) => expect(name).not.toBe(names[i]));
@@ -80,6 +80,42 @@ it('has tall buildings throw a horn back, and nothing else', () => {
   // They all share one echo.
   player.play('carHorn', LEVEL);
   expect(createDelay).toHaveBeenCalledTimes(3);
+});
+
+it('leaves out a call that would be lost, but never an answer to a click', async () => {
+  const crowd = ['crowd', 'tricycle', 'mall', 'crickets', 'sizzle'] as const;
+  player.setLoops(new Map(crowd.map((name) => [name, LEVEL])), 0);
+  const loops = sources.length;
+  const soft = { gain: 0.05, pan: 0 };
+  player.play('meow', soft);
+  expect(sources).toHaveLength(loops);
+  await player.answer('meow', soft);
+  expect(sources).toHaveLength(loops + 1);
+});
+
+it('has everything else dip under an answer, and come back', async () => {
+  const gains: ReturnType<typeof param>[] = [];
+  const { createGain } = context;
+  context.createGain = () => {
+    const gain = param();
+    gains.push(gain);
+    return node({ gain });
+  };
+  try {
+    // The first is all there is to hear, the next two the ways into it.
+    player = new Player(context as unknown as AudioContext);
+    const [, ...beds] = gains;
+    const levels = () => beds.map(({ setTargetAtTime }) => setTargetAtTime.mock.lastCall?.[0]);
+    player.setLoops(new Map([['crowd', LEVEL]]), 0);
+    expect(levels()).toEqual([undefined, undefined]);
+    await player.answer('greeting', LEVEL);
+    expect(levels()).toEqual([expect.closeTo(0.55), expect.closeTo(0.55)]);
+    context.currentTime = 5;
+    player.setLoops(new Map([['crowd', LEVEL]]), 5000);
+    expect(levels()).toEqual([1, 1]);
+  } finally {
+    context.createGain = createGain;
+  }
 });
 
 it('leaves everyone the horn they have', () => {
