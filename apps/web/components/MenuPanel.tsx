@@ -34,6 +34,7 @@ import { useUiStore } from '@/state/ui';
 import { currentUrl } from '@/state/useUrlSync';
 import { useRain } from '@/state/weather';
 import { EventStatus } from './EventStatus';
+import { Happenings } from './Happenings';
 import { LifeControls } from './LifeControls';
 import { capitalize, Choices, MenuSection, Toggle } from './MenuControls';
 import { EVENT_SETS, MonthControl } from './MonthControl';
@@ -366,6 +367,7 @@ export function MenuPanel({
         )}
       </MenuSection>
       <LifeControls dialogue={dialogue} />
+      {!past && <Happenings />}
       <MenuSection title="Map">
         <QualityControl />
         <TiltControl />

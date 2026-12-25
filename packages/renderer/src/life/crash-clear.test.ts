@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { activityLevels } from './config';
 import { LifeWorld, type LifeEnv } from './simulate';
 import { HOUSES, Story, STREETS, VIEW, type Moment } from './testing/accident';
@@ -47,6 +47,27 @@ describe('a city', () => {
   it('is on its way to one otherwise', () => {
     const { narrow } = day((world) => world.setAccidents(EVERY), { ...NOON, today: 20_000 });
     expect(narrow).toBe(1);
+  });
+
+  it('has none while the fire trucks are out', () => {
+    let out = true;
+    const { narrow } = day(
+      (world) => {
+        world.setAccidents(EVERY);
+        vi.spyOn(world.fire, 'busy', 'get').mockImplementation(() => out);
+      },
+      { ...NOON, today: 20_000 },
+    );
+    expect(narrow).toBe(0);
+    // One that was on its way when the house caught fire is called off.
+    const { t } = new Story();
+    out = false;
+    vi.spyOn(t.world.fire, 'busy', 'get').mockImplementation(() => out);
+    for (let i = 0; i < 20; i++) t.step(0.1);
+    expect(t.world.narrows.size).toBe(1);
+    out = true;
+    for (let i = 0; i < 20; i++) t.step(0.1);
+    expect([t.world.narrows.size, t.scene()]).toEqual([0, undefined]);
   });
 });
 

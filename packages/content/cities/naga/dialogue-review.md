@@ -1,6 +1,6 @@
 # Naga ambient dialogue
 
-The catalog contains 796 entries: 612 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 309 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
+The catalog contains 798 entries: 612 short, fictional ordinary scenes in 18 categories (303 one-speaker utterances and 309 exchanges), 23 lines for someone who is clicked, 83 peddler calls, 41 cheers for events and seasons, eight lines for the street works, 9 for a road accident, 7 for a storm, 2 for the storm drains, 2 for a house fire, 4 of a parking attendant and 7 of the people at a parking lot. The counts in the dated sections below are those of their day. All spoken lines include Central Bikol, English and Tagalog. These are illustrative moments, not quotations from residents or claims about actual businesses, products, fares or timetables.
 
 New scripts are original compositions. [Jon Epstein's *Standard Bikol* (Peace Corps, 1967)](https://files.eric.ed.gov/fulltext/ED018772.pdf) supplies grammatical reference for actor/goal focus, pronouns, questions and demonstratives. [Malcolm Mintz's *Bikol Dictionary* (University of Hawaii Press, 1971)](https://manifold.uhpress.hawaii.edu/projects/bikol-dictionary) supplies lexical reference. Existing catalog entries retain their original sources. A reference supports language forms; it does not attest each authored sentence.
 
@@ -391,6 +391,32 @@ Each word was looked up in Mintz's 1971 dictionary: SARO (one), DUWA (two), TULO
 - "Butong" was considered for "pull" and dropped: Mintz has it for pulling something out, as a card from a deck. GUYOD is the word for a heavy thing that is dragged along; the Austronesian Comparative Dictionary glosses Bikol mag-guyod "to drag, to pull (as a sled)".
 - "May kuryente na!" would do for the power as well. Mintz has only the spelling KORIENTE, for electric current, so the line stays with "ilaw", which he has for a lamp and its light.
 - Counting off to a bare root (tulod, guyod) follows how such calls work in Tagalog ("Isa, dalawa, tulak!"). No source attests it for Bikol; it is the first thing to ask a native speaker about.
+
+## Lines at a house fire (2026-12-24)
+
+Two one-speaker utterances, with three and six other wordings (`also`). They belong to the scene `fire`, which asks for them, one for each `conditions.act`, so nobody says one of them in passing. Once the fire is out a neighbor thanks the crew with `rescue-thanks`, whose wordings fit whoever has helped. All are fictional simulated speech with English and Tagalog. **No native speaker has reviewed them.**
+
+| ID | Bikol | English | Who says it |
+| --- | --- | --- | --- |
+| fire-call | Igwang sulo! Tabang!! | Fire! Help!! | the neighbor who sees it first |
+| fire-water | Tubig pa! | More water! | one of those who carry buckets, or a firefighter at the hose |
+
+**Which word for fire.** Bikol has two, and the call takes *sulo*:
+
+- [Omniglot's Bikol phrases](https://www.omniglot.com/language/phrases/bikol.htm) give "Igwang sulô!" and "Igwang kasulô!" for "Fire!", and "Tabang!" for "Help!".
+- A Naga station tags its report of a house that burned on November 25, 2026 "Sulo sa Barangay San Felipi Naga City", and the page's address has "pagresponde-kan-kasulo" ([Bombo Radyo Naga, November 30, 2026](https://naga.bomboradyo.com/sulo-sa-barangay-san-felipi-naga-city-kawsa-kan-nawalat-na-niluluto-narrow-road-saro-sa-problema-kan-bfp-sa-pagresponde-kan-kasulo/)). The text itself is in Tagalog.
+- The Bikol phrasebook of Sygic Travel gives *sulô* and *kasulô* for a conflagration, and *kalayo* for fire.
+- Mintz (1971) has SULÓ' for to burn something, and with MA- to burn or catch fire. KALÁYO is his general word for fire, and also one of three for to catch fire.
+
+As far as these go, *sulo* is a house that burns, and *kalayo* the fire itself.
+
+The other words were looked up in Mintz too (all pages here were read through a tool that sums them up, not letter by letter): TÚBIG (water), TÁBANG (to help), DIGDÍ (here) and PA (more). Bikol and Tagalog share *tubig*, and "Tubig pa!" is the same in both. *Sunog*, *tulong* and *dito* are Tagalog and stand only in the Tagalog lines. Stress marks are omitted, as everywhere in the catalog.
+
+To ask a native speaker about:
+
+- Whether people in Naga shout "Igwang sulo!", "Sulo!" alone, or "Kasulo!".
+- The other wordings are put together from the same words, and from "sige" and "kadikit pa", which the catalog has elsewhere.
+- "Dali!" was left out: Mintz has DALÍ' with MA- for "quickly", but nothing shows it shouted alone.
 
 ## A road accident (2026-12-24)
 

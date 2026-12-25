@@ -217,11 +217,16 @@ describe('curated dialogue', () => {
     expect(valid({})).toBe(true);
     expect(valid({ profile: 'rescue', conditions: { act: 'thanks' } })).toBe(true);
     expect(valid({ profile: 'power', conditions: undefined })).toBe(true);
+    for (const act of ['call', 'water'])
+      expect(valid({ profile: 'fire', conditions: { act } }), act).toBe(true);
     for (const wrong of [
       { conditions: undefined },
       { conditions: { act: 'thanks' } },
       { conditions: { act: 'sing' } },
       { profile: 'power' },
+      { profile: 'fire' },
+      { profile: 'fire', conditions: undefined },
+      { profile: 'rescue', conditions: { act: 'water' } },
       { profile: 'courtesy' },
       { delivery: 'exchange', lines: [line.lines[0], line.lines[0]], speakers: [0, 1] },
     ])

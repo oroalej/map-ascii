@@ -334,6 +334,9 @@ it('sounds sirens only with the lights on', () => {
   expect(gain('yelp', called)).toBeGreaterThan(0);
   expect(gain('siren', called)).toBeGreaterThan(0);
   expect(gain('fireSiren', called)).toBeGreaterThan(0);
+  // At the scene its lights go on, and neither the siren nor its engine does.
+  const there = { ...agent('firetruck'), beacon, parked: true };
+  expect([...crowds(scene({ agents: [there] })).keys()]).toEqual([]);
 });
 
 it('hears crossings, ball games, an event’s crowd and the places that play', () => {

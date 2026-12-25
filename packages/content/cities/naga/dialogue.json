@@ -32130,6 +32130,127 @@
       ]
     },
     {
+      "id": "fire-call",
+      "kind": "talk",
+      "profile": "fire",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Igwang sulo! Tabang!!",
+          "en": "Fire! Help!!",
+          "fil": "Sunog! Tulong!!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Igwang kasulo! Tabang!!",
+            "en": "There's a fire! Help!!",
+            "fil": "May sunog! Tulong!!"
+          },
+          {
+            "bcl": "Sulo! Sulo!! Tabang!",
+            "en": "Fire! Fire!! Help!",
+            "fil": "Sunog! Sunog!! Tulong!"
+          },
+          {
+            "bcl": "Tabang! Igwang sulo digdi!!",
+            "en": "Help! There's a fire here!!",
+            "fil": "Tulong! May sunog dito!!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol everyday phrases — Omniglot",
+          "url": "https://www.omniglot.com/language/phrases/bikol.htm",
+          "note": "Gives \"Igwang sulô!\" for \"Fire!\" and \"Tabang!\" for \"Help!\"; put together here, without the stress marks. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/9a9b3985-9ce3-4c2b-999c-0a0ae66d9dd3",
+          "note": "SULÓ', MA-: to burn, to catch fire. Its general word for fire is KALÁYO; a house that burns is a sulo in today's Naga, as dialogue-review.md shows."
+        }
+      ],
+      "conditions": {
+        "act": "call"
+      }
+    },
+    {
+      "id": "fire-water",
+      "kind": "talk",
+      "profile": "fire",
+      "delivery": "utterance",
+      "speakers": [0],
+      "lines": [
+        {
+          "bcl": "Tubig pa!",
+          "en": "More water!",
+          "fil": "Tubig pa!"
+        }
+      ],
+      "also": [
+        [
+          {
+            "bcl": "Sige pa, tubig!",
+            "en": "Keep going, water!",
+            "fil": "Sige pa, tubig!"
+          },
+          {
+            "bcl": "Kadikit pa! Tubig!",
+            "en": "A little more! Water!",
+            "fil": "Kaunti pa! Tubig!"
+          },
+          {
+            "bcl": "Digdi an tubig!",
+            "en": "Water over here!",
+            "fil": "Dito ang tubig!"
+          },
+          {
+            "bcl": "Digdi pa an tubig!",
+            "en": "More water over here!",
+            "fil": "Dito pa ang tubig!"
+          },
+          {
+            "bcl": "Sige, tubig na!",
+            "en": "All right, water now!",
+            "fil": "Sige, tubig na!"
+          },
+          {
+            "bcl": "Kadikit pa, digdi!",
+            "en": "A little more, here!",
+            "fil": "Kaunti pa, dito!"
+          }
+        ]
+      ],
+      "sources": [
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/82c6f239-ee68-4022-a788-435b23786d38",
+          "note": "TÚBIG: water. Original line composed from these words. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/b0d02f0f-3aca-4bfe-b661-9117236a2930",
+          "note": "PA: more, as in Gústo mo pa? (Do you want more?)."
+        },
+        {
+          "title": "Bikol Dictionary — Malcolm W. Mintz (University of Hawaii Press, 1971)",
+          "url": "https://manifold.uhpress.hawaii.edu/read/bikol-dictionary/section/c9f41e93-7064-48eb-9566-e6b784f9a979",
+          "note": "DIGDÍ: here. Original line composed from these words. Fictional simulated speech, not a quotation or native-speaker approval. See dialogue-review.md."
+        },
+        {
+          "title": "Standard Bikol — Jon Epstein, Peace Corps (1967)",
+          "url": "https://files.eric.ed.gov/fulltext/ED018772.pdf",
+          "note": "Naga/Legazpi grammar: the topic marker an."
+        }
+      ],
+      "conditions": {
+        "act": "water"
+      }
+    },
+    {
       "id": "undas-pray-for-you",
       "kind": "cheer",
       "lines": [

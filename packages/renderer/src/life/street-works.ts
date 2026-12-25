@@ -21,7 +21,8 @@ import type { LifeEnv, LifeWorld, TileLife, VisibleAgent } from './simulate';
  * and throw it into the truck; a flagger holds out red or green. Who hauls has both hands on something
  * and pulls it along, walking backward (life/branches.ts); who pushes leans on it and walks on
  * (life/stalled.ts). After an accident (life/crash.ts) someone calls for help, the police write down
- * what happened and sweep up, and the driver of the tow truck bends down to hook it on.
+ * what happened and sweep up, and the driver of the tow truck bends down to hook it on. At a house on
+ * fire (life/fire-crew.ts) some hold a hose, and some throw a bucket of water, once.
  */
 export type StreetWork =
   | (
@@ -37,7 +38,8 @@ export type StreetWork =
       | 'haul'
       | 'push'
     )
-  | ('phone' | 'note' | 'sweep' | 'hook');
+  | ('phone' | 'note' | 'sweep' | 'hook')
+  | ('hose' | 'bucket');
 /** What of that is done with something in their hands. */
 export type Tool = Exclude<StreetWork, 'haul' | 'push'>;
 

@@ -43,6 +43,7 @@ import { GLIDES } from './glide';
 import { KITE_FORMS } from './kites';
 import { nightAt } from './night';
 import { casters, DIMS } from './shade';
+import { BUCKET, FIRE_CREW } from './works';
 import { ARTS, artStamp, figuresOf, layered, Role, type Art } from './stamps';
 import { CREW } from './works';
 
@@ -1243,6 +1244,26 @@ it('flashes one half of a beacon and then the other, while it has one', () => {
   expect([ambulance(), ambulance(0), ambulance(1)]).toEqual([0, 1, 2 << 2]);
 });
 
+it('never leaves out a truck with its beacon on for a parked car, nor darkens it with the street', () => {
+  const beacon = { colors: [0, 2], half: 0 } as const;
+  const truck = car(0, 0, { vehicle: 'firetruck', parked: true, inspectionId: 90 });
+  const lot = [-3, 0, 3].map((x, i) => car(x, 0.4, { parked: true, inspectionId: i + 1 }));
+  /** How long each is that is drawn, characters, and whether it is dark in a power cut. */
+  const drawnOf = (agents: VisibleAgent[]) =>
+    draw(frameOf(agents, { camera: { ...camera, zoom: 20 } })).map(
+      ({ cols, flags }) => [cols > 15, !!(flags & Flag.still)] as const,
+    );
+  expect(drawnOf([truck])).toEqual([[true, true]]);
+  // Without it, it finds no room among them.
+  expect(drawnOf([...lot, truck]).some(([long]) => long)).toBe(false);
+  expect(drawnOf([...lot, { ...truck, beacon }])[0]).toEqual([true, false]);
+  // The margin of whoever is beside it wipes nothing of it out: it goes over them once more, bare.
+  const crowd = (more: Partial<VisibleAgent>) =>
+    draw(frameOf([agent(0, 5, {}), { ...truck, ...more }], { camera: { ...camera, zoom: 18 } }));
+  expect(crowd({}).map(({ flags }) => !!(flags & Flag.bare))).toEqual([false, false]);
+  expect(crowd({ beacon }).map(({ flags }) => !!(flags & Flag.bare))).toEqual([false, false, true]);
+});
+
 it('draws the smoke of a fire from afar, and of a tailpipe only from closer', () => {
   const [lng, lat] = at(4, 0);
   const puffs = Float64Array.from([-1, lng, lat, 0, 0, 0, lng, lat, 0, 0]);
@@ -2210,6 +2231,87 @@ it('holds the flag of a flagger out beside them, however small they are', () => 
     // Facing right, their right is down the screen.
     expect(Math.max(...parts.map(({ row }) => row)), String(zoom)).toBeGreaterThan(parts[0]!.row);
   }
+});
+
+it('dresses a firefighter in a helmet and a banded coat, with no hat, bag or pack of their own', () => {
+  const at = { figure: 'adult', kind: 'firefighter', paint: 3, lateral: 0, back: 0 } as const;
+  for (const zoom of [21, 20, 19.5]) {
+    const made = stamps.length;
+    for (let i = 0; i < 40; i++) {
+      const one = { people: [{ ...at, flap: 0 }], inspectionId: 72700 + i };
+      const [shown] = draw(frameOf([agent(0, 0, one)], { camera: { ...camera, zoom } }));
+      expect(shown!.colors).toEqual([FIRE_CREW.coat, FIRE_CREW.band, FIRE_CREW.helmet]);
+    }
+    // All of them are the same, and somebody else is not.
+    expect(new Set(stamps.slice(made)).size, String(zoom)).toBeLessThan(2);
+    const [drawing] = stamps.slice(made);
+    if (drawing) expect(madeOf(drawing)).toContainEqual(['=', Role.accent]);
+  }
+  const far = { camera: { ...camera, zoom: 18 } };
+  const [dot] = draw(frameOf([agent(0, 0, { people: [{ ...at, flap: 0 }] })], far));
+  expect(dot!.colors[0]).toBe(FIRE_CREW.helmet);
+});
+
+it('braces whoever holds a hose behind its nozzle, and leaves the hose at their feet', () => {
+  const holds = crew('hose', 72800);
+  holds.people = [{ ...holds.people![0]!, kind: 'firefighter' }];
+  for (const zoom of [21, 20, 19.5, 18.5]) {
+    const all = draw(frameOf([agent(0, 0, holds)], { camera: { ...camera, zoom } }, { time: 100 }));
+    const [body, ...tool] = all;
+    expect(body!.flags & Flag.bare, String(zoom)).toBeTruthy();
+    // Straight ahead of them, which is to the right.
+    const nozzle = tool.find(({ colors }) => colors[0] === FIRE_CREW.nozzle)!;
+    expect(nozzle.col, String(zoom)).toBeGreaterThan(body!.col);
+    expect(nozzle.row + nozzle.rows / 2, String(zoom)).toBeCloseTo(body!.row + body!.rows / 2, 5);
+  }
+});
+
+it('throws a bucket back and forth, and its water 2 to 3 m ahead over whatever is there', () => {
+  const thrower = { ...person(), work: 'bucket', inspectionId: 72900 } as const;
+  for (const zoom of [21, 20, 19.5]) {
+    const flights: number[] = [];
+    /** When each place got its water, s. */
+    const lit = new Map<string, number[]>();
+    let [far, back, before] = [0, false, new Set<string>()];
+    for (let time = 100; time < 104; time += 0.05) {
+      const frame = frameOf([agent(0, 0, thrower)], { camera: { ...camera, zoom } }, { time });
+      const all = draw(frame);
+      const body = all[0]!;
+      const middle = body.col + body.cols / 2;
+      const water = all.filter(({ flags }) => flags & CellBit.bird);
+      flights.push(water.length);
+      for (const { col, cols, colors } of water) {
+        expect(colors[0]).toBe(BUCKET.water);
+        const ahead = (col + cols / 2 - middle) * frame.box[0] * frame.metersPerPx;
+        expect(ahead, String(zoom)).toBeGreaterThan(1);
+        far = Math.max(far, ahead);
+      }
+      // The full bucket goes far back first.
+      back ||= all.some(({ col, colors }) => colors[0] === BUCKET.water && col < middle - 1);
+      const now = new Set(water.map(({ col, row }) => `${col}/${row}`));
+      for (const key of now) if (!before.has(key)) lit.set(key, [...(lit.get(key) ?? []), time]);
+      before = now;
+    }
+    expect(Math.max(...flights), String(zoom)).toBeGreaterThan(2);
+    expect(Math.min(...flights), String(zoom)).toBe(0);
+    expect(far, String(zoom)).toBeGreaterThan(2);
+    expect(far, String(zoom)).toBeLessThan(4);
+    expect(back, String(zoom)).toBe(true);
+    // Nor does any place get brighter more than twice within a second.
+    for (const times of lit.values())
+      times.forEach((from, i) => expect((times[i + 2] ?? Infinity) - from).toBeGreaterThan(1));
+  }
+
+  // It begins as they get there, and is done within the 1.5 s they stop for: the last of the water is
+  // the furthest. On their way they only hold the bucket.
+  const water = (worked: number, x: number, flap: number) => {
+    const one = agent(x, 0, { ...thrower, inspectionId: 72901, flap, worked });
+    const all = draw(frameOf([one], {}, { time: 200 + worked }));
+    return all.filter(({ flags }) => flags & CellBit.bird).length;
+  };
+  const steps = Array.from({ length: 15 }, (_, i) => i);
+  expect(steps.map((i) => water(0, 0.24 * i, i % 2))).toEqual(steps.map(() => 0));
+  expect(steps.map((i) => water(i / 10, 0, 0) > 0)).toEqual(steps.map((i) => i >= 8));
 });
 
 it('has whoever brings out their garbage carry one bag, and nothing else', () => {

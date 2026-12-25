@@ -16,12 +16,12 @@ import { BLOSSOM, firstForm, FORMS, SORTS, stampOf, type Sort } from '../../draw
 import { SUB } from '../../glyphs/select';
 import { FixturePart } from '../../life/fixtures';
 import { GUST, gustGlsl } from '../../life/gusts';
-import { LampState } from '../../life/lights';
+import { LampState, lightByte } from '../../life/lights';
 import { patchGlsl } from '../../life/patches';
 import { skyNoiseGlsl } from '../../life/sky';
 import { DRIES, strawGlsl } from '../../life/year';
 import { CellState } from '../../picking';
-import { cutGlsl } from '../../power/mark';
+import { cutGlsl, FIRE_LIGHT } from '../../power/mark';
 import { HEDGE } from '../../raster/tile-marks';
 import { dyeGlsl, sproutGlsl } from '../../species';
 import { drawingGlsl, letter } from '../drawings';
@@ -400,8 +400,10 @@ int blade(vec2 a) {
 
 // The lamps about a character.
 vec3 lamplit(vec2 inCells, ivec2 cell) {
-  int lamp = int(texelFetch(u_light, cell, 0).g * 255.0 + 0.5) & 7;
-  if (u_lamps <= 0.0 || lamp == ${LampState.beam} || lamp == ${LampState.dead}) return vec3(1.0);
+  int g = int(texelFetch(u_light, cell, 0).g * 255.0 + 0.5), lamp = g & 7;
+  // Of the beams only a fire's reaches up into them (power/mark.ts).
+  bool low = lamp == ${LampState.beam} && g != ${lightByte(LampState.beam, FIRE_LIGHT.seed)};
+  if (u_lamps <= 0.0 || low || lamp == ${LampState.dead}) return vec3(1.0);
   return 1.0 + vec3(2.4, 1.7, 0.9) * textureLod(u_light, inCells / vec2(textureSize(u_light, 0)), 0.0).r * u_lamps;
 }
 // Which of its leaves are off when so many are on: those that rank below it (\`stays\`).

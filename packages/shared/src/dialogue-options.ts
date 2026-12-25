@@ -13,6 +13,7 @@ export const SCENE_PROFILES: readonly DialogueProfile[] = [
   'vendor-thanks',
   'transit',
   'transit-call',
+  'fire',
   'procession-cheer',
   'companion',
   'peddler-call',

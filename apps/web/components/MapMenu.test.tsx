@@ -212,6 +212,7 @@ beforeEach(() => {
       },
       getStats: () => ({ quality: { choice: 'auto', tier: 0, name: 'high' } }),
       getRain: () => sky.falls,
+      isBurning: () => false,
       isDark: () => sky.dark,
       getMountainRain: () => sky.rain,
       canRainOnMountain: () => sky.clouds,
@@ -1010,7 +1011,7 @@ it('opens the timeline, and leaves modern things out of the years before the map
   useLifeStore.setState({ season: 'feast' });
   useUiStore.setState({ processions: [{ ...eventFixtures[0]!, season: undefined }] });
   await mount(DESKTOP);
-  const modern = ['▶ Illustrative event', 'Speech', 'Emoji'];
+  const modern = ['▶ Illustrative event', 'Speech', 'Emoji', 'House fire'];
   const note = 'Seasons, events, speech and emoji belong to the city today.';
   const present = () => {
     expect(names()).toEqual(expect.arrayContaining(modern));

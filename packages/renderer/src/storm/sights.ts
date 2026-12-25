@@ -13,6 +13,7 @@ import type { StreetTile } from '../power/block';
 import type { Outage } from '../power/outage';
 import type { Readback } from '../readback';
 import type { SoundingPlace } from '../surroundings';
+import type { Tilt } from '../tilt';
 import type { GroundFrame } from '../touch/ground';
 import type { LiveTouch } from '../touch/touches';
 import { type Shed, stepShed } from './carpet';
@@ -28,6 +29,8 @@ export type SightScene = {
   dt: number;
   camera: { lng: number; lat: number; zoom: number };
   bounds: LngLatBounds;
+  /** How far buildings lean away from the middle, if they do. */
+  tilt?: Tilt | undefined;
   /** 0 by day, 1 in the dark. */
   night: number;
   /** Life goes on, in today's city; and a storm blows. */

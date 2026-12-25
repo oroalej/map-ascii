@@ -227,3 +227,14 @@ it('has children cheer while they wave at a train, a few at a time', () => {
   expect(Math.min(...gaps(heard))).toBeGreaterThanOrEqual(2.5);
   expect(listen(() => [waver(1, 'adult')], 40)).toEqual([]);
 });
+
+it('hears each bucket that is thrown at a fire once, as the water flies', () => {
+  // They have it in their hands on the way there too, and stand there for a while with it empty.
+  const heard = listen((t) => [{ ...worker(t % 8 < 4 ? 'bucket' : undefined, 1), worked: Math.max(0, (t % 8) - 2) }, worker(undefined, 2)], 32); // prettier-ignore
+  expect(heard.map(({ name, time }) => [name, time])).toEqual(
+    [0, 8, 16, 24].map((time) => ['splash', time + 2.75]),
+  );
+  // Two who throw at once are two splashes.
+  const thrown = { worked: 1 };
+  expect(listen(() => [{ ...worker('bucket', 1), ...thrown }, { ...worker('bucket', 2, 5), ...thrown }], 3)).toHaveLength(2); // prettier-ignore
+});

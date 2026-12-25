@@ -262,6 +262,10 @@ const LOOP_STAND_INS = {
   rainLeaves: 'rain',
   rainWater: 'rain',
   rainStreet: 'rain',
+  // A house on fire.
+  fireCrackle: 'sizzle',
+  fireRoar: 'gale',
+  hose: 'stream',
 } as const satisfies Record<string, MadeLoop>;
 const SHOT_STAND_INS = {
   applause: 'cheer',
@@ -285,6 +289,10 @@ const SHOT_STAND_INS = {
   farThunder: 'thunder',
   thunderTail: 'thunder',
   gravel: 'scatter',
+  // A house on fire.
+  steam: 'swish',
+  glass: 'sheetClang',
+  timber: 'limbFall',
 } as const satisfies Record<string, MadeShot>;
 const STAND_INS: Partial<Record<string, MadeLoop | MadeShot>> = {
   ...LOOP_STAND_INS,

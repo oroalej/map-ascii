@@ -1,6 +1,7 @@
 /** What every ASCII drawing is given (drawings.ts), and what its shader asks for. */
 import type { FacadeLook } from '@atlas/shared';
 import type { CarriedLook } from '../carry';
+import type { FireLight } from '../fire/blaze';
 import type { LifeFocus } from '../focus';
 import type { CellTargets, GL } from '../gpu';
 import type { Programs, ThemeResources } from '../gpu-context';
@@ -92,6 +93,8 @@ export type DrawingFrame = PickGrid & {
   cut: boolean;
   /** Whether it is a storm's, that leaves no light at all (drawings/blackout.ts); undefined without a storm. */
   blackout?: boolean | undefined;
+  /** The house on fire and how far and brightly it shines by night, if one does (fire/light.ts). */
+  fire?: FireLight | undefined;
   /** Whether a place is without power just now, for lights that only a drawing knows of. */
   unpowered?: ((at: readonly [number, number]) => boolean) | undefined;
   theme: ThemeResources;

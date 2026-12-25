@@ -88,7 +88,9 @@ export function describeAgent(agent: VisibleAgent): string | null {
     const load = agent.tow?.load;
     if (load) name += ` with a damaged ${crafts[load.vehicle].toLowerCase()}`;
     if (agent.wreck) name = `Damaged ${name.toLowerCase()}`;
-    else if (agent.parked && agent.kind === 'vehicle') name = `Parked ${name.toLowerCase()}`;
+    // One that stands there with its lights on is at work.
+    else if (agent.parked && agent.kind === 'vehicle' && !agent.beacon)
+      name = `Parked ${name.toLowerCase()}`;
   } else if (agent.kind === 'person') {
     const group = (agent.people?.length ?? 0) > 1;
     if (agent.vehicle === 'cart') name = 'Street vendor';
@@ -99,6 +101,8 @@ export function describeAgent(agent: VisibleAgent): string | null {
     else if (group) name = 'People together';
     else if (agent.bag) name = 'Person with a bag of garbage';
     else if (agent.people?.[0]?.kind === 'officer') name = 'Police officer';
+    else if (agent.people?.[0]?.kind === 'firefighter') name = 'Firefighter';
+    else if (agent.work === 'bucket') name = 'Neighbor with a bucket';
     else name = figures[agent.people?.[0]?.figure ?? 'adult'];
   } else if (agent.kind === 'bird' && agent.bird) name = birds[agent.bird.species];
   return `${name}${agent.trait ? `, ${traits[agent.trait]}` : ''} (simulated)`;

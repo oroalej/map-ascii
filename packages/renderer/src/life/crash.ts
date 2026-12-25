@@ -94,6 +94,8 @@ export type CrashWorld = Omit<SceneWorld, 'gather'> & {
   readonly outings: Pick<Outings, 'callOut' | 'send' | 'whoIs' | 'onward' | 'recall'>;
   owns(life: TileLife, p: Point): boolean;
   closes(life: TileLife): boolean;
+  /** The fire trucks are out: the streets are full enough. */
+  busy(): boolean;
   /** One that anyone could see, and that is up to nothing but driving along. */
   free(life: TileLife, m: Mover): boolean;
   view(): LifeViewContext | undefined;
@@ -151,6 +153,7 @@ export class Crash {
     this.time += dt;
     if (env.today === undefined || env.ahead) return this.clear();
     if (this.scene) return this.goOn(dt);
+    if (this.world.busy()) return this.giveUp();
     const { first } = ACCIDENT,
       seed = hashString(`crash/${env.today}/${this.count}`);
     this.due ??= this.time + first[0] + (first[1] - first[0]) * sample(seed, 0, 1);

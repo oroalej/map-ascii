@@ -4,6 +4,7 @@
  * for as long as it takes, and go back to where they came from.
  */
 import { PEOPLE } from './config';
+import type { Hose } from './fire-call';
 import { FreeGround } from './free-ground';
 import { turnToward } from './gatherer-motion';
 import { bodiesOverlap, segmentBody, type Body, type Point } from './occupancy';
@@ -38,6 +39,8 @@ export const OUTINGS = {
    * all the ground that is as near to it as that is at hand from there. */
   beside: 3,
   near: 1.5,
+  /** How far a crew may have to go along a truck and a wall before there is room to walk about, m. */
+  gap: 9,
   /** Someone in the doorway: they try again after so many s, and so many times. */
   doorway: { wait: 0.5, tries: 12 },
   /** They give up when a way takes so many s, and so many times as long as it should. */
@@ -47,12 +50,16 @@ export const OUTINGS = {
   turn: { one: 4, several: 1.2, most: 6 },
   /** For how long a neighbor out alone stands before someone who is in their way, s. */
   yields: 0.4,
+  /** Where near enough will do (`OutingStop.near`) they stay there once they are held up for so long, s. */
+  settles: 1.5,
   /** How wide a space a neighbor needs, m, and one of a crew, and how much of it they take up. */
   room: { neighbor: 1.3, crew: 0.8, body: 0.6 },
   /** A crew looks out for what drives past: no step before a vehicle that is there in so many s. */
   lookout: { near: 25, ahead: 1.5 },
   /** How far apart a crew keep from each other, m. */
   apart: 0.9,
+  /** Those who go back by the way they came remember where they were every so many m. */
+  crumbs: 1.2,
   /** Nearer to a place than this, m, they are there. */
   here: 0.3,
 } as const;
@@ -69,6 +76,8 @@ export type OutingStop = {
   tugs?: number;
   /** They walk there backwards. */
   backward?: true;
+  /** So near to it, m, will do for whoever finds others in their way. */
+  near?: number;
   /** How long they stay, s. `Infinity`: until `onward`. */
   stay: number;
   /** What they do there, and what they are at on the way there already. */
@@ -99,6 +108,10 @@ export type Outing = {
   idles?: true;
   /** Whoever of them waves calls the rescue boat. */
   hails?: true;
+  /** What they are at is no time to be happy, as whoever stands about is now and then. */
+  busy?: true;
+  /** They go back by the way they came, not by the shortest: that is where their hose lies. */
+  retraces?: true;
   /** They come out only after so long, s. */
   later?: number;
 };
@@ -134,6 +147,8 @@ export type Sent = {
   inStreet?: boolean;
   bag?: true;
   work?: StreetWork;
+  /** The hose they hold, for as long as whoever sent them says so (life/fire-crew.ts). */
+  hose?: Hose;
   /** For how long they have been at that, s. */
   worked?: number;
   pose?: PersonPose;
@@ -146,7 +161,7 @@ export function outForAWhile(
   { sent, pause, walked }: Gatherer,
   look: PersonLook,
 ): Partial<VisibleAgent> {
-  const { looks, company, bag, work, worked, label, hails } = sent!;
+  const { looks, company, bag, work, worked, hose, label, hails } = sent!;
   const still = pause > 0;
   const people = looks.map(({ figure, kind, pose = sent!.pose }, i): PersonLook => {
     const one = company?.[i];
@@ -165,6 +180,7 @@ export function outForAWhile(
     people,
     ...(bag && { bag }),
     ...(work && { work, worked }),
+    ...(hose && { hose }),
     ...(label && { fieldLabel: label }),
     ...(hails && still && sent!.pose === 'wave' && { hails }),
   };
@@ -203,6 +219,8 @@ type Trip = {
   /** Whether they have a way by now, and the corners they came by, to go back past if need be. */
   found: boolean;
   trail: Point[];
+  /** They have set off home along it once. */
+  back?: true;
   /** How long they are at this by now, s, and at most. */
   spent: number;
   limit: number;
@@ -320,11 +338,17 @@ export class Outings {
 
   /**
    * Asks who could come to `at`, a place at the curb, m in the tile: the houses on that side of the
-   * street from which it is no more than `reach` m to walk over open ground. The answer takes some
-   * steps.
+   * street from which it is no more than `reach` m to walk over open ground; with `street`, those on
+   * the other side of it too. The answer takes some steps.
    */
-  callOut(life: TileLife, at: Point, reach: number = OUTINGS.reach): Call {
-    const ground = this.groundAt(life, at, reach, false, OUTINGS.room.neighbor);
+  callOut(life: TileLife, at: Point, reach: number = OUTINGS.reach, street = false): Call {
+    const ground = this.groundAt(
+      life,
+      at,
+      reach,
+      street,
+      OUTINGS.room[street ? 'crew' : 'neighbor'],
+    );
     const call: Call = { at: ground.free.middle };
     this.calls.set(call, ground);
     return call;
@@ -386,6 +410,8 @@ export class Outings {
 
   /** Looks at some more of the ground, and answers one of those who asked who could come. */
   private look() {
+    // One with a street in it is soon forgotten, but not while somebody waits to hear of it.
+    for (const ground of this.calls.values()) if (ground.street) this.kept(ground);
     this.grounds = this.grounds.filter(
       ({ life, until }) => until > this.time && this.world.state(life) !== 'gone',
     );
@@ -450,7 +476,14 @@ export class Outings {
     const { free, known } = this.groundBetween(life, a, b, street, side);
     if (!known) return 'later';
     const to = nearest(b, reached(free));
-    const path = to && free.route(a, to, this.standing(outing));
+    const others = this.standing(outing);
+    let path = to && free.route(a, to, others);
+    if (street && to && !path) {
+      // Between a truck and a wall there may only be room to go along them.
+      const out = nearest(a, (p) => reached(free)(p) && this.straight(life, a, p), 0, OUTINGS.gap);
+      const on = out && free.route(out, to, others);
+      if (on) path = [a, ...on];
+    }
     // Nothing keeps a crew from getting right there, or anyone from going in at their own door.
     if (street || (path && b === door)) return [...(path ?? [a]), b];
     return path;
@@ -548,7 +581,7 @@ export class Outings {
       const step = () => walkOn(walk, perMeter, pace, dt, stands, another, !several, waits);
       let went = step();
       if (walk.next === corner + 1) {
-        if (goes) trip.trail.push(walk.path[corner]!);
+        if (goes && !outing.retraces) trip.trail.push(walk.path[corner]!);
         // Past a corner they go on at once, instead of standing still for a step.
         if (walk.next < walk.path.length) went = step();
       }
@@ -561,12 +594,21 @@ export class Outings {
           : fits(person) || !fits(was);
         if (!legal) Object.assign(person, was);
       }
+      if (outing.retraces && goes) {
+        const at = scaled(person, 1 / perMeter);
+        if (dist(at, trip.trail.at(-1)!) > OUTINGS.crumbs) trip.trail.push(at);
+      }
       const { hx, hy } = person;
       Object.assign(person, { hx: was.hx, hy: was.hy });
       turnToward(person, hx, hy, OUTINGS.turn.most * dt);
       if (person.momentFacing) person.momentFacing = { hx: -person.hx, hy: -person.hy };
       // Near enough: beside whoever got there first, or a step from the truck.
-      const there = went === 'there' || (went === 'beside' && (goes || crew));
+      const there =
+        went === 'there' ||
+        (went === 'beside' && (goes || crew)) ||
+        (goes &&
+          walk.stuck > OUTINGS.settles &&
+          dist(scaled(person, 1 / perMeter), stop.to) < (stop.near ?? 0));
       trip.spent += dt * (pace / wanted);
       if (goes && stop.tugs) how.pulls += (dt * (pace / wanted)) / stop.tugs;
       if (goes) {
@@ -586,6 +628,11 @@ export class Outings {
     const { life, stops } = outing;
     const here = scaled(walk.person, 1 / life.perMeter);
     const goes = how.state === 'going';
+    if (!goes && outing.retraces && !trip.back) {
+      trip.back = true;
+      this.setOff(trip, [here, ...trip.trail.slice().reverse()]);
+      return true;
+    }
     const path = this.wayTo(trip, here, goes ? stops[how.stop]!.to : trip.door);
     trip.found = !!path && path !== 'later';
     if (path === 'later') walk.person.pause = 1;
@@ -700,7 +747,7 @@ export class Outings {
 
 /** Who comes out of the door, or down from the truck, to go that way. */
 function someone(
-  { life, looks, who, label, hails, stops, idles }: Outing,
+  { life, looks, who, label, hails, busy: atWork, stops, idles }: Outing,
   from: Point,
   way: Point[],
   rng: () => number,
@@ -727,7 +774,7 @@ function someone(
     ...one,
     ...{ x: one.x + one.hx * behind * life.perMeter, y: one.y + one.hy * behind * life.perMeter },
     // Those who keep their places take their time to turn.
-    ...(several && { behavior: 'work' }),
+    ...((several || atWork) && { behavior: 'work' }),
     sent: {
       looks,
       ...(several && { company }),
@@ -748,8 +795,13 @@ const standing = (life: TileLife, world: FootWorld): Body[] =>
 
 const reached = (ground: FreeGround) => (p: Point) => ground.way(p) < Infinity;
 /** The nearest place to another, not too far off, that will do: on that `side` of it if it can be. */
-function nearest(to: Point, will: (p: Point) => boolean, side = 0): Point | undefined {
-  for (let far = 0; far <= OUTINGS.beside; far += 0.5) {
+function nearest(
+  to: Point,
+  will: (p: Point) => boolean,
+  side = 0,
+  reach: number = OUTINGS.beside,
+): Point | undefined {
+  for (let far = 0; far <= reach; far += 0.5) {
     const tries = Math.max(1, 12 * far);
     for (let i = 0; i < tries; i++) {
       const turn = side + ((i % 2 ? 1 : -1) * Math.PI * Math.ceil(i / 2)) / (tries / 2);

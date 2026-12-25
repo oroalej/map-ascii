@@ -190,6 +190,8 @@ export type Interaction = { lng: number; lat: number } &
      * a stone `weighs` down the tarp over the hole, one after another.
      */
     | { kind: 'roofing'; did: 'flaps' | 'tears' | 'lands' | 'weighs' }
+    /** Something in a burning house breaks: a beam, or a window (fire/sight.ts). */
+    | { kind: 'fire'; did: 'cracks' | 'bursts' }
     /** A wave slaps against a wall or a fence (storm/swells.ts), more or less hard, 0-1. */
     | { kind: 'slap'; force: number; fence: boolean }
     /** So many houses of a block cheer, as its light is back (storm/cheers.ts). */
@@ -231,9 +233,21 @@ export type SoundingPlace = {
   /**
    * A `generator` runs beside a building without power (storm/generators.ts), the `wire` of a line
    * that is down has power (storm/cuts.ts), a `whirl` turns over a storm drain (storm/whirls.ts),
-   * and rainwater runs down a `drain` (storm/drains.ts).
+   * and rainwater runs down a `drain` (storm/drains.ts). A house is on `fire` (fire/sight.ts), a
+   * `hose` and the `pump` of its truck run, and it all steams.
    */
-  kind: 'carnival' | 'christmas-tree' | 'drain' | 'ghost' | 'generator' | 'whirl' | 'wire';
+  kind:
+    | 'carnival'
+    | 'christmas-tree'
+    | 'drain'
+    | 'ghost'
+    | 'generator'
+    | 'whirl'
+    | 'wire'
+    | 'fire'
+    | 'hose'
+    | 'steam'
+    | 'pump';
   lng: number;
   lat: number;
   /** How strong it is, 0-1, where that isn't always the same. */

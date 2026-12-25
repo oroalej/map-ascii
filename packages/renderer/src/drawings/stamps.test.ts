@@ -64,6 +64,45 @@ it('draws every craft, turned any way, from its plan in the characters of the ma
         expectSound(craftStamp(craft, 0, angle, size, true));
 });
 
+it('tells a fire truck from the other long ones by its ladder, its light bar and its white cab', () => {
+  const marks = (craft: CraftType, size: readonly [number, number], angle = 0) => {
+    const { cols, rows, cells } = craftStamp(craft, 0, angle, size);
+    return Array.from({ length: cols * rows }, (_, i) => {
+      const [glyph, role] = [String.fromCharCode(cells[i * 2]!), cells[i * 2 + 1]!];
+      return { glyph, role, col: i % cols, row: Math.floor(i / cols) };
+    }).filter(({ role }) => role > Role.clear);
+  };
+  /** Which halves of the light bar are to be seen. */
+  const halves = (size: readonly [number, number], angle?: number) =>
+    new Set(
+      marks('firetruck', size, angle).flatMap(({ role }) =>
+        role === Role.beacon || role === Role.beacon + 1 ? [role] : [],
+      ),
+    ).size;
+  for (const size of [...sizes.slice(0, 3), [0.72, 1.23], [1.74, 2.9]] as const) {
+    const [truck, ...others] = (['firetruck', 'truck', 'garbagetruck', 'bus'] as const).map(
+      (craft) => marks(craft, size),
+    );
+    // Rungs evenly apart along its back, at any size.
+    const rungs = [...new Set(truck!.filter(({ glyph, role }) => glyph === '|' && role === Role.pale).map(({ col }) => col))]; // prettier-ignore
+    const steps = new Set(rungs.slice(1).map((col, i) => col - rungs[i]!));
+    expect(rungs.length, String(size)).toBeGreaterThan(size[0] < 1.1 ? 1 : 0);
+    expect(steps.size, String(size)).toBeLessThan(2);
+    // Both of its lamps are in view, whichever way it goes, as long as there is room for two.
+    const up = size[0] < 1.5 ? 2 : 1;
+    expect([0, 1, 2, 3].map((turn) => halves(size, (turn * Math.PI) / 2))).toEqual([2, up, 2, up]);
+    for (const other of others)
+      expect(other.some(({ role }) => role >= Role.beacon && role < Role.crown)).toBe(false);
+    expect(truck!.filter(({ role }) => role === Role.pale).length).toBeGreaterThan(0);
+  }
+  // Two reels of hose at its tail, up close.
+  const reels = marks('firetruck', sizes[0]).filter(({ role }) => role === Role.crown);
+  expect(new Set(reels.map(({ glyph }) => glyph))).toEqual(new Set(['O']));
+  expect(Math.max(...reels.map(({ col }) => col))).toBeLessThan(6);
+  // From afar it is a red mark with a lamp.
+  expect(marks('firetruck', [4.92, 8.21]).map(({ glyph }) => glyph)).toEqual(['[', '*']);
+});
+
 it('keeps the load a truck has while it turns', () => {
   const roles = (size: (typeof sizes)[number], look: number, angle: number) => {
     const { cells } = craftStamp('truck', look, angle, size);

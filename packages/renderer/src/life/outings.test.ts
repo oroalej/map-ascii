@@ -589,6 +589,23 @@ describe('a crew', () => {
     expect([...all.map(({ state }) => state), time < 12]).toEqual(['over', 'over', true]);
   });
 
+  it('stay where they are held up, if that is near enough', () => {
+    const ends = (near?: number) => {
+      town();
+      const from = { x: 300, y: STREET + 6 },
+        to = { x: 306, y: STREET + 6 };
+      const how = world.outings.send(crew(from, to, { stay: Infinity, ...(near && { near }) }));
+      run(2, () => how.x > 301);
+      // Nobody gets any further than that from now on.
+      const { onFoot } = world as unknown as { onFoot: FootWorld };
+      const open = onFoot.open.bind(onFoot);
+      onFoot.open = (tile, p, ...rest) => open(tile, p, ...rest) && p.x < 303;
+      run(40, () => how.state !== 'going');
+      return [how.state, +how.x.toFixed(1)];
+    };
+    expect([ends(), ends(2), ends(5)]).toEqual([['lost', 303], ['lost', 303], ['there', 303]]); // prettier-ignore
+  });
+
   it('go straight across the street, and round a truck that stands in the way', () => {
     const { body } = truck();
     const far = { x: 300, y: STREET - 3 },
@@ -603,6 +620,23 @@ describe('a crew', () => {
       if (free.out) off = Math.max(off, Math.abs(free.x - 300));
     });
     expect([free.state, off < 0.7]).toEqual(['over', true]);
+  });
+
+  it.each([1.1, 1.25])('get out from between a truck and a wall, %s m apart', (gap) => {
+    const { y, width } = truck().body;
+    // A long house right by the curb, and what they have to do is behind it.
+    const wall = y + width / 2 + gap;
+    town([290, wall, 20, 6]);
+    truck();
+    const from = { x: 301, y: wall - gap / 2 };
+    // None of the meters that ways are looked for in is in the middle of that gap.
+    const to = { x: 301, y: from.y + 8.5 };
+    const how = world.outings.send(crew(from, to));
+    const { onFoot } = world as unknown as { onFoot: FootWorld };
+    finish(how, () => {
+      if (how.out) expect(onFoot.open(life, how, 0.2, true)).toBe(true);
+    });
+    expect(how.state).toBe('over');
   });
 
   const drive = (seconds: number, m: Mover) => {

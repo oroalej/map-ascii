@@ -11,6 +11,7 @@ import { useEmojiStore } from '@/state/emoji';
 import { isSearchIndexFile } from '../guards';
 import { Accidents } from './accidents';
 import { Bells } from './bells';
+import { Blaze } from './fire';
 import type { Site } from './grounds';
 import { airOf, clearness } from './air';
 import { calls, crowds, loopLevels, SHOT_GAIN, type Level, type LocalSounds } from './mix';
@@ -296,6 +297,7 @@ export function startSoundscape(
   const festivities = new FestiveShots();
   const lots = new Lots();
   const tarps = new Tarps();
+  const blaze = new Blaze();
   const thunder = new Thunder();
   const offRain = atlas.on('mountainrainchange', (now) => thunder.rainOnMountain(now));
   const passing = new Passing();
@@ -436,6 +438,7 @@ export function startSoundscape(
     if (s.strike) for (const name of CLOSE) player.prepare(name, true);
     for (const { name, level, rate } of tarps.step(s, now / 1000, TICK_MS / 1000))
       player.play(name, { ...level, gain: level.gain * SHOT_GAIN[name] }, 0, rate);
+    blaze.step(s, now / 1000).forEach(cry);
     // Whoever looks away before it comes doesn't hear it later.
     for (const { name, level, delay, rate, take } of thunder.step(s))
       player.play(

@@ -12,7 +12,7 @@ import { createTexture, setChangedUniforms, type GL } from './gpu';
 import type { Programs } from './gpu-context';
 import type { FrameLighting, Grid, View } from './passes';
 import { metersPerCssPx } from './grid';
-import { ARC_LIGHT, BEACON_LIGHT } from './power/mark';
+import { ARC_LIGHT, BEACON_LIGHT, FIRE_LIGHT } from './power/mark';
 import { fullscreenVertex } from './shaders/fullscreen';
 import { lampGlsl } from './shaders/glyph';
 import { cellHashGlsl } from './shaders/hash';
@@ -103,12 +103,13 @@ void main() {
     : state == ${LampState.shop} ? vec3(1.0, 0.74, 0.42)
     : g == ${lightByte(LampState.beam, FLASH_BEAM.seed)} ? vec3(${FLASH_COLOR.road.map(float).join(', ')})
     : g == ${lightByte(LampState.beam, TORCH_LIGHT.seed)} ? vec3(${TORCH_LIGHT.color.join(', ')})
+    : g == ${lightByte(LampState.beam, FIRE_LIGHT.seed)} ? vec3(${FIRE_LIGHT.color.join(', ')})
     : g == ${lightByte(LampState.beam, ARC_LIGHT.seed)} ? vec3(${ARC_LIGHT.color.join(', ')})
     : g == ${lightByte(LampState.beam, BEACON_LIGHT.seed)} ? vec3(${BEACON_LIGHT.color.join(', ')}) : vec3(1.0, 0.78, 0.45);
   if (state == ${LampState.working}) color = lampTint(color, g >> 6);
   // Only a lamp's head: a brownout marks its cells there too (power/mark.ts).
   float amount = max(step(0.9, light.b) * ${float(BLOOM.head)}, light.r * light.r * ${float(BLOOM.pool)});
-  if (state == ${LampState.beam}) {
+  if (state == ${LampState.beam} && g != ${lightByte(LampState.beam, FIRE_LIGHT.seed)}) {
     bool brake = (g >> 3) == ${BRAKE_GLOW.seed};
     color = brake ? vec3(${BRAKE_COLOR.night.map(float).join(', ')}) : color;
     amount = light.r * ${float(BLOOM.beam)} * (brake ? ${float(BLOOM.brake / BLOOM.beam)} : 1.0);

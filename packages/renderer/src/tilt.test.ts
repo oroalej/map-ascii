@@ -5,7 +5,7 @@ import type { Programs } from './gpu-context';
 import type { View } from './grid';
 import type { Readback } from './readback';
 import { HIGH, Shown, SHOWN } from './shaders/tilt';
-import { liftOf, raisedOf, seenAt, TILT, tiltOf, type Tilt } from './tilt';
+import { growthAt, liftOf, raisedOf, seenAt, TILT, tiltOf, type Tilt } from './tilt';
 import { TiltRead } from './tilt-read';
 
 const texture = vi.hoisted(() => ({ framebuffer: {}, there: true }));
@@ -36,6 +36,9 @@ describe('the tilt of a view', () => {
     expect(liftOf(tilt, [1200, 250], 20)[0]).toBeGreaterThan(x);
     const out = TILT.most / (1 - TILT.most);
     expect(liftOf({ ...tilt, each: 1 }, [1200, 450], 40)[0]).toBeCloseTo(400 * out);
+    // All of what is up there is that much larger, too: it goes out from the middle in proportion.
+    expect(growthAt(tilt, 10)).toBeCloseTo((400 + x) / 400);
+    expect([growthAt(tilt, 0), growthAt({ ...tilt, each: 1 }, 40)]).toEqual([1, 1 + out]);
     expect(seenAt(tilt, [1200, 250], 10)).toEqual([1200 + x, 250 + y]);
     for (const flat of [seenAt(undefined, [1200, 250], 10), seenAt(tilt, [1200, 250])])
       expect(flat).toEqual([1200, 250]);

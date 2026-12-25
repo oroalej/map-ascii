@@ -36,6 +36,8 @@ const FASTEST = 25;
 /** So long after a collector began to swing a bag, s, it lands in the truck (`TOSS`,
  * drawings/works.ts). */
 const LANDS = 1.2;
+/** And after a neighbor began to swing a bucket the water is out of it (`WORK.bucket`). */
+const SPLASHES = 0.75;
 /** Nothing quieter than this is worth a voice. */
 const FAINT = 0.004;
 /** Whoever wasn't looked at for this long, s, may have done anything since. */
@@ -46,7 +48,8 @@ type Truck = { lng: number; lat: number; at: number; speed: number | undefined }
 
 /**
  * Those at work on the streets: the garbage truck and its crew, those who mend the road, and those
- * who build a house. And the children who cheer at a train, and whoever backs up a bus or truck.
+ * who build a house. And the children who cheer at a train, the neighbors at a fire, and whoever
+ * backs up a bus or truck.
  */
 export class Crews {
   private looked = -Infinity;
@@ -110,9 +113,12 @@ export class Crews {
       if (agent.work === 'dig') goesOn(agent, id, 'shovel');
       if (agent.work === 'hammer')
         goesOn(agent, id, stageBy(agent, s.agents) === 'steel' ? 'clank' : 'hammering');
-      if (agent.work === 'load' && (agent.worked ?? 0) >= LANDS) {
+      const falls = agent.work === 'load' ? LANDS : agent.work === 'bucket' ? SPLASHES : Infinity;
+      if ((agent.worked ?? 0) >= falls) {
         threw.add(id);
-        if (!this.threw.has(id)) hear(agent, 'bagThud', 0.93 + 0.14 * Math.random());
+        if (!this.threw.has(id))
+          if (agent.work === 'load') hear(agent, 'bagThud', 0.93 + 0.14 * Math.random());
+          else hear(agent, 'splash', 0.8 + 0.25 * Math.random());
       }
       if (agent.work === 'go') waving.add(id);
       // As a sign turns to stop. The traffic takes turns seldom enough (narrows.ts) for each of them.

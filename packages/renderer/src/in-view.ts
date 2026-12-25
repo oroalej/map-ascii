@@ -833,7 +833,7 @@ const PASSING: readonly Seen[] = [
   'clouds', 'mountain-clouds', 'fireworks', 'fireflies',
   ...PEDDLER_SERVINGS,
   'bathers', 'net-fishing', 'lamp-fishing', 'hyacinths', 'straw-fires', 'treads', 'termites',
-  'accident', 'officer', 'towtruck',
+  'accident', 'officer', 'towtruck', 'firefighters',
   ...FESTIVE.map(([name]) => name),
 ]; // prettier-ignore
 

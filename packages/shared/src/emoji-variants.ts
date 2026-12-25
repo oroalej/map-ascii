@@ -86,6 +86,7 @@ export const EMOJI_VARIANTS: Record<EmojiMood, string[]> = split({
   newroad: '👌 😎 ✨ 😍 🤩',
   badroad: '😖 🙄 😩 😒 🥴',
   halt: '✋ 🛑 ✋😊 ✋🛑 ✋😅',
+  fire: '🔥 🔥🔥 🚒 🧯 🔥😨',
   hungry: '🍚 😋 🤤 🍜 🍛 🍢 🥘 🍳',
   phone: '📱 🤳 📱😄 📲 💬 🔋 📶 📱😮',
   laugh: '😂 🤣 😂😂 😆 🤣🤣 😂👏 🤭',
@@ -207,6 +208,7 @@ export const EMOJI_MOVES: Partial<Record<EmojiMood, EmojiMove>> = {
   ...moving('sway', ['wave', 'music', 'karaoke', 'silly', 'dizzy', 'confused', 'cheers', 'beer']),
   ...moving('tremble', [
     'scared',
+    'fire',
     'crying',
     'hot',
     'melting',

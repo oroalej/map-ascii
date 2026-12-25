@@ -11,6 +11,7 @@ import { drawMoving as drawMovers, layMoving, linkAgents } from './drawings/agen
 import { drawBlackout } from './drawings/blackout';
 import { linkClouds, shadeGround as shadeCharacters } from './drawings/clouds';
 import { drawDrifts } from './drawings/drifts';
+import { drawFirelight } from './drawings/firelight';
 import { drawFog } from './drawings/fog';
 import { drawMud } from './drawings/mud';
 import { Marked, type Drawing, type DrawingFrame } from './drawings/frame';
@@ -130,6 +131,7 @@ export const drawGround: Drawing = (gl, programs, targets, shown) => {
   drawGold(gl, programs, targets, frame);
   drawGlow(gl, programs, targets, frame);
   drawBlackout(gl, programs, targets, frame);
+  drawFirelight(gl, programs, targets, frame);
 };
 
 /**

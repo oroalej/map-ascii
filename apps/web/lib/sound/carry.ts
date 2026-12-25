@@ -122,6 +122,13 @@ const CARRY: Partial<Record<LoopName | ShotName, number>> = {
   tricycle: 110,
   motorcycle: 110,
   diesel: 120,
+  // A house on fire.
+  steam: 70,
+  hose: 90,
+  glass: 130,
+  timber: 160,
+  fireCrackle: 130,
+  fireRoar: 170,
   // Down the street.
   hymn: 110,
   carols: 110,

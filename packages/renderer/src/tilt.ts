@@ -62,6 +62,11 @@ export function liftOf(
   return [(x - middle[0]) * out, (y - middle[1]) * out];
 }
 
+/** How many times larger what counts as so high is seen: it is as much nearer to the eye. */
+export function growthAt({ each }: Tilt, raised: number): number {
+  return 1 + liftOf({ middle: [0, 0], each }, [1, 0], raised)[0];
+}
+
 /** Where on the canvas what counts as so high over a place is seen, px. */
 export function seenAt(
   tilt: Tilt | undefined,

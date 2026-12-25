@@ -144,6 +144,10 @@ const LOOP_GAIN: Record<LoopName, number> = {
   beeper: 0.1,
   hydraulics: 0.13,
   winch: 0.12,
+  // A house on fire: it crackles, roars at its worst, and water slaps on its roof.
+  fireCrackle: 0.34,
+  fireRoar: 0.36,
+  hose: 0.2,
 };
 export const SHOT_GAIN: Record<ShotName, number> = {
   bell: 0.6,
@@ -323,6 +327,10 @@ export const SHOT_GAIN: Record<ShotName, number> = {
   bump: 0.3,
   bedClank: 0.17,
   sweepUp: 0.12,
+  // A house on fire. What steams off it is hardly more than a breath.
+  steam: 0.09,
+  glass: 0.15,
+  timber: 0.3,
 };
 
 /** The loop each craft runs on; the ones that aren't here pass in silence. */
@@ -384,6 +392,7 @@ const CALLS_A_MINUTE = {
   airBrake: 0.3,
   twitter: 2,
   ghost: 3,
+  steam: 16,
 } as const satisfies Partial<Record<ShotName, number>>;
 const VEHICLE_CALLS: Partial<Record<string, ShotName>> = {
   jeepney: 'jeepHorn',
@@ -422,7 +431,8 @@ const DRIPS_A_MINUTE = 4;
 const FROGS = { dry: 0.65, day: 0.18 } as const;
 /** Of the children under a kite. */
 const KITE_KIDS_A_MINUTE = 1.2;
-const PLACE_SOUNDS = {
+/** What each place sounds like; the pump of a fire truck would only be a drone. */
+const PLACE_SOUNDS: Record<Surroundings['places'][number]['kind'], Heard | undefined> = {
   carnival: 'carnival',
   'christmas-tree': 'musicBox',
   ghost: 'ghost',
@@ -430,7 +440,11 @@ const PLACE_SOUNDS = {
   whirl: 'whirl',
   drain: 'drain',
   wire: 'buzz',
-} as const;
+  fire: 'fireCrackle',
+  hose: 'hose',
+  steam: 'steam',
+  pump: undefined,
+};
 
 /** Each water sounds by what holds it; the smaller, the less of the view it needs. */
 const WATERS = [
@@ -621,8 +635,14 @@ export function crowds(s: Surroundings, local: LocalSounds = {}) {
   };
   for (agent of s.agents) if (moveTo(agent)) listen(agent, s, local, hear);
   agent = undefined;
-  for (const place of s.places)
-    if (moveTo(place)) hear(PLACE_SOUNDS[place.kind], (place.force ?? 1) ** 2);
+  for (const place of s.places) {
+    const { kind, force = 1 } = place;
+    const name = PLACE_SOUNDS[kind];
+    if (!name || !moveTo(place)) continue;
+    hear(name, force ** 2);
+    // A small fire crackles; only a big one roars.
+    if (kind === 'fire') hear('fireRoar', force ** 4);
+  }
   for (const part of s.formation) {
     if (!moveTo(part)) continue;
     hear('throng', part.people);
@@ -755,6 +775,7 @@ export function loopLevels(
     else if (name === 'generator') level = ramp(16.5, 19, s.zoom) * loudness(power);
     else if (name === 'whirl' || name === 'drain')
       level = ramp(17.5, 19.5, s.zoom) * loudness(power);
+    else if (name === 'hose') level = ramp(16, 19, s.zoom) * loudness(power);
     else if (name === 'buzz') level = ramp(17, 19.5, s.zoom) * loudness(power);
     else if (name === 'musicBox') level = ramp(17.5, 19.5, s.zoom) * loudness(power);
     else if (name === 'marching') level = near * loudness(power / 8);

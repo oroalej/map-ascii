@@ -51,7 +51,7 @@ const placed = (
 };
 const lost = (all: readonly Beside[], by: ArrayLike<number>) => {
   const starts: number[] = [];
-  const bytes = hide(all.map(({ stamp, x, y }, i) => ({ stamp, x: Math.round(x + by[i * 2]!), y: Math.round(y + by[i * 2 + 1]!), solid: true, bare: false, stands: false })), box, [100, 60], starts); // prettier-ignore
+  const bytes = hide(all.map(({ stamp, x, y }, i) => ({ stamp, x: Math.round(x + by[i * 2]!), y: Math.round(y + by[i * 2 + 1]!), solid: true, bare: false, open: false, stands: false, whole: false })), box, [100, 60], starts); // prettier-ignore
   return all.reduce((sum, { stamp: { cells } }, i) => {
     for (let at = 0; at < cells.length / 2; at++)
       if (cells[at * 2 + 1]! > Role.clear && cells[at * 2 + 1] !== Role.signal && starts[i]! >= 0) sum += +(bytes[starts[i]! + at]! > 0); // prettier-ignore

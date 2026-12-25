@@ -43,7 +43,9 @@ export function makeCellGuard(
   const ordinaryTerrain = blocked ?? NO_BLOCKED;
   const guard = (agent: VisibleAgent, col: number, row: number) => {
     // Whoever works on the street, or brings out their garbage, is on the road where others may not.
-    const crew = agent.people?.[0]?.kind === 'crew';
+    // So is whoever fights a fire from there (life/fire-crew.ts).
+    const kind = agent.people?.[0]?.kind;
+    const crew = kind === 'crew' || kind === 'firefighter' || agent.work === 'bucket';
     if (agent.aboard || crew || agent.works || agent.bag) return true;
     if (agent.eventGround) {
       const base = grounds?.get(agent.eventGround);
