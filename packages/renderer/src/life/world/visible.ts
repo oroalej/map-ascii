@@ -481,7 +481,9 @@ export function visible(
           ahead,
           paint: m.paint,
           flap,
-          ...(still && { rest: purrs ? 'purr' : (gaze ?? (howls ? 'sit' : petRest(m, life.scenes.still(m)))) }),
+          ...(still && {
+            rest: purrs ? 'purr' : (gaze ?? (howls ? 'sit' : petRest(m, life.scenes.still(m)))),
+          }),
           ...((m.lying || m.pause > 0) && !m.pointerDog && { resting: true }),
           ...(world.drenched?.shakes(m, world.clock) && { shakes: true }),
           ...world.holed.soaked.look(m, world.clock),

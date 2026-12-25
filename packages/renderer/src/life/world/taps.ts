@@ -1,6 +1,6 @@
 /** What a click on somebody or something does. */
 import type { DialogueProfile, EmojiMood } from '@atlas/shared';
-import { lngLatToTile, MERCATOR_METERS } from '../../raster/tile-space';
+import { lngLatToTile, MERCATOR_METERS, tileToLngLat } from '../../raster/tile-space';
 import { Bystanders, type Heard, LOOKS } from '../bystander';
 import { Dazzle, type LifeLight } from '../dazzle';
 import { EMOJI } from '../emoji';
@@ -23,6 +23,7 @@ import { hasTurnSignals } from '../turn-signals';
 import type { VisibleAgent } from '../visible-agent';
 import { eventScope } from './events';
 import type { LifeWorld } from './life-world';
+import { hushAlarm } from './noise';
 
 export function signalStreets(world: LifeWorld): SignalStreets {
   const { clock, emojiClock } = world;

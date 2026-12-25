@@ -4,24 +4,30 @@ import { lngLatToTile, tileToLngLat } from '../../raster/tile-space';
 import { BARKING, type BarkingWorld } from '../barking';
 import { CAR_ALARMS, type AlarmWorld } from '../car-alarms';
 import { isUrgent, emergencyParked } from '../emergency';
-import { viewIn } from '../geometry';
 import { heardIn, loudAt, type Noise } from '../noise';
 import type { LngLatBounds } from '../procession';
 import { sample } from '../random';
-import type { LifeEnv, Mover } from '../tile/actors';
+import { type LifeEnv, type Mover, type Parked, viewIn } from '../tile/actors';
+import type { Flock } from '../tile/flock-shape';
 import type { TileLife } from '../tile/tile-life';
-import type { Flock } from '../tile/actors';
 import type { LifeWorld } from './life-world';
 import { standsFree, tapPeople } from './taps';
 
 /** How likely birds that sit near are to go up, and how long they take to make up their minds, s. */
 const FLUSHED = { chance: 1.5, after: 0.5 } as const;
 const TAG = 877;
+/** What has an alarm when it is parked. */
+const ALARMED = new Set<Parked['vehicle']>(['car', 'motorcycle']);
 
 /** Birds that have heard it and are off in a moment; on `emojiClock`. */
 export type Flushing = { life: TileLife; flock: Flock; due: number };
 
-const metersFrom = (life: TileLife, { lng, lat }: { lng: number; lat: number }, x: number, y: number) => {
+const metersFrom = (
+  life: TileLife,
+  { lng, lat }: { lng: number; lat: number },
+  x: number,
+  y: number,
+) => {
   const at = lngLatToTile(life.tile, lng, lat);
   return Math.hypot(at.x - x, at.y - y) / life.perMeter;
 };
@@ -52,7 +58,11 @@ export function hearNoises(
   if (!world.flushing.length) return;
   world.flushing = world.flushing.filter(({ life, flock, due }) => {
     if (clock < due) return true;
-    if ((flock.perched || flock.landed) && life.flocks.includes(flock) && standsFree(world, life, flock))
+    if (
+      (flock.perched || flock.landed) &&
+      life.flocks.includes(flock) &&
+      standsFree(world, life, flock)
+    )
       life.frighten(flock, flock, cellMeters, zoom);
     return false;
   });
@@ -64,7 +74,7 @@ const alarmWorld = (world: LifeWorld, bounds: LngLatBounds | undefined): AlarmWo
     for (const life of world.tiles.values()) {
       const inView = viewIn(life.tile, bounds, 0);
       for (const car of life.parked) {
-        if (car.vehicle !== 'car' || !inView(car.x, car.y) || !world.owns(life, car)) continue;
+        if (!ALARMED.has(car.vehicle) || !inView(car.x, car.y) || !world.owns(life, car)) continue;
         // One that is not there at this hour.
         if (car.slot && car.share! >= (world.lastLevels?.parking?.[car.slot] ?? Infinity)) continue;
         const meters = metersFrom(life, noise, car.x, car.y);

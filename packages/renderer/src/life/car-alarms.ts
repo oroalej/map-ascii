@@ -66,7 +66,14 @@ export class CarAlarms {
     for (const { life, car, meters } of near) {
       const from = clock + heardIn(noise, meters) + this.within(after);
       const until = from + this.within(lasts);
-      this.ringing.push({ life, car, from, until, says: from, bothers: from + this.within(bothers) });
+      this.ringing.push({
+        life,
+        car,
+        from,
+        until,
+        says: from,
+        bothers: from + this.within(bothers),
+      });
       world.ring(car, from, until);
     }
   }

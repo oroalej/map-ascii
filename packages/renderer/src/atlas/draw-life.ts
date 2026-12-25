@@ -175,7 +175,8 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
             repair ||
             fire ||
             unlit?.length ||
-            people.heard.length > 0) && {
+            people.heard.length > 0 ||
+            people.noises.length > 0) && {
             acts: {
               ...(held && { hold: held }),
               ...(answers.showers.length > 0 && { showers: answers.showers }),
@@ -186,6 +187,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
               ...(people.heard.length > 0 && {
                 heard: people.heard.map(({ kind, lng, lat }) => ({ kind, lng, lat })),
               }),
+              ...(people.noises.length > 0 && { noises: people.noises }),
             },
           }),
         },
@@ -222,6 +224,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
       people.lifePause.accept();
       clicks.taps.accepted(tapBatch);
       people.heard = [];
+      if (people.noises.length) people.noises = [];
     }
     easeLife(atlas);
     people.drawnLife = posed(atlas).view;

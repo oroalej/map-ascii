@@ -25,10 +25,12 @@ import { LeafShowers } from './leaf-showers';
 import { LeafWakes } from './leaf-wakes';
 import { LeafWhirls } from './leaf-whirls';
 import { MudTracks } from './mud-tracks';
+import { Listening } from './listening';
 import { Moorings } from './moorings';
 import { Pigeons } from './pigeons';
 import { Roosting } from './roosting';
 import type { Chorus, LngLat, Swarm, Troop, WildCue, WildScene } from './scene';
+import { Startled } from './startled';
 import { Swallows } from './swallows';
 import { Termites, type LampSwarm } from './termites';
 import { Wallow } from './wallow';
@@ -46,6 +48,8 @@ export class Wildlife {
   readonly leaves = new LeafWakes();
   /** What tires have brought from the dirt roads. */
   readonly mud = new MudTracks();
+  /** What bangs, for whoever is startled by it. */
+  readonly listening = new Listening();
   private termites = new Termites();
   /** What the last `update` draws besides agents. */
   touches: readonly LiveTouch[] = [];
@@ -85,6 +89,7 @@ export class Wildlife {
       new KapokFluff(),
       new TreeTalk(),
       this.roosting,
+      new Startled(),
     ];
   }
 

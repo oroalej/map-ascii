@@ -7,6 +7,7 @@ import type { ClassRead, Seen } from '../in-view';
 import type { Cloudburst } from '../life/cloudburst';
 import type { StreetFixture } from '../life/fixtures';
 import type { Mud } from '../life/mud';
+import type { Noise } from '../life/noise';
 import type { CursorGust } from '../life/pointer';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
@@ -88,6 +89,8 @@ export type WildScene = {
   /** The wind now, and how hard one of its gusts blows at a place (life/gusts.ts `gustOverMap`). */
   wind?: WindNow;
   gust?: (lng: number, lat: number) => number;
+  /** What has banged since the last frame (listening.ts). */
+  noises?: readonly Noise[];
   /** The share of a crowd to show (quality.ts `crowd`). */
   crowd: number;
   /** Whether the map shows a year before its own, which has an everyday life of its own (scenes/). */
@@ -159,6 +162,8 @@ export type WildSound =
   // Birds that squabble in the tree they sleep in, and that something sends up from it (wildlife/roosting.ts).
   | 'roost'
   | 'startle'
+  // Birds that a bang sends up out of a tree (wildlife/startled.ts).
+  | 'flush'
   // Bees in a tree in full flower (wildlife/tree-talk.ts).
   | 'bees';
 /**

@@ -115,6 +115,10 @@ export const EMOJI_MOODS = [
   'blossom',
   'strawy',
   'shady',
+  'flushed',
+  'noisy',
+  'alarm',
+  'howl',
   'crash',
   'call',
   'ticket',
@@ -250,6 +254,10 @@ export const MOOD_GLYPHS: Readonly<Record<EmojiMood, string>> = {
   ticket: '📝',
   idea: '💡',
   refuel: '⛽',
+  alarm: '🚨',
+  noisy: '🙉',
+  howl: '🐺',
+  flushed: '🐦',
 };
 export const SUBJECT_GLYPHS: Readonly<Record<EmojiSubject, Partial<Record<EmojiMood, string>>>> = {
   person: {},

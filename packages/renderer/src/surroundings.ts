@@ -91,8 +91,8 @@ export type Surroundings = {
   replay: boolean;
   /** Its people who are drawn but aren't agents (life/formation-places.ts). */
   formation: readonly FormationPlace[];
-  /** Fireworks in the air: where, in half-views from the center, and seconds since they broke. */
-  bursts: readonly { id: number; x: number; age: number }[];
+  /** Fireworks in the air: where, in half-views from the center to the right and down, and seconds since they broke. */
+  bursts: readonly { id: number; x: number; y: number; age: number }[];
   /** What today's events and seasons sound like beyond their people (festive.ts), in view or not. */
   festive: readonly FestiveSound[];
   /** What a scene of the timeline, or an old year's everyday life, is showing now. */
@@ -385,13 +385,19 @@ export function fireworkBursts(
   shells: Float32Array,
   flights: Float32Array,
   width: number,
+  height: number,
 ): Surroundings['bursts'][number][] {
   const out = [];
   for (let i = 0; i * 2 + 1 < flights.length; i++) {
     const rise = flights[i * 2 + 1]!;
     const age = flights[i * 2]! - rise;
     if (rise > 0 && age >= 0)
-      out.push({ id: shells[i * 4 + 2]!, x: (2 * shells[i * 4]!) / width - 1, age });
+      out.push({
+        id: shells[i * 4 + 2]!,
+        x: (2 * shells[i * 4]!) / width - 1,
+        y: (2 * shells[i * 4 + 1]!) / height - 1,
+        age,
+      });
   }
   return out;
 }

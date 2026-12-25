@@ -2,8 +2,9 @@
  * The birds that come home to an old giant at dusk (SPEC.md §4 "Old trees"): bands of them fly in from
  * all sides over the roofs, wheel round its crown in one loose ring, drop into it one after the other
  * and go on squabbling over the best twigs until it is dark. In the morning they leave the same way.
- * Hundreds pass in an evening, a few dozen at a time. A click on the tree sends some of them up again.
+ * Hundreds pass in an evening, a few dozen at a time. A click on the tree or a bang near it sends some of them up again.
  */
+import { heardIn, loudAt } from '../life/noise';
 import { sample } from '../life/random';
 import { ramp } from '../life/sky';
 import { TILT } from '../tilt';
@@ -54,6 +55,8 @@ export const ROOSTING = {
   /** How many a click on the tree sends up, and how long nobody else can, s. */
   startled: 34,
   rests: 6,
+  /** So loud a bang does the same, 0-1 (life/noise.ts). */
+  bang: 0.3,
   /** They stay out of the rain, 0-1. */
   rain: 0.45,
   /** How often they are heard, s, and how near somebody looks up, m, how many of them, and how often. */
@@ -107,6 +110,8 @@ type Roost = {
   next: number;
   /** Until when it is not startled again, and when it is next heard. */
   calm: number;
+  /** When a bang that is on its way gets to it (life/noise.ts). */
+  bang: number;
   heard: number;
 };
 const NOTHING: Wild = {};
@@ -153,8 +158,20 @@ export class Roosting implements Troop {
       const fresh = !one;
       if (!one) {
         const way = seed & 1 ? 1 : -1;
-        one = { crown, way, birds: [], next: -Infinity, calm: -Infinity, heard: clock };
+        one = {
+          crown,
+          way,
+          birds: [],
+          next: -Infinity,
+          calm: -Infinity,
+          bang: Infinity,
+          heard: clock,
+        };
         this.roosts.set(seed, one);
+      }
+      for (const noise of scene.noises ?? []) {
+        const meters = apart(metersOf(crown.at, [noise.lng, noise.lat]), HERE);
+        if (loudAt(noise, meters) > ROOSTING.bang) one.bang = clock + heardIn(noise, meters);
       }
       const wet = rain > ROOSTING.rain;
       const flies = wet ? 0 : Math.max(comes, goes);
@@ -162,16 +179,19 @@ export class Roosting implements Troop {
       if (fresh && flies)
         for (let t = -ROOSTING.before; t < 0; t += ROOSTING.strides)
           this.fly(one, clock + t, ROOSTING.strides, flies, share, !!goes);
-      if (
-        poked &&
-        here &&
-        !wet &&
-        clock > one.calm &&
-        apart(metersOf(crown.at, poked), HERE) < crown.radius
-      ) {
+      const hit = !!poked && apart(metersOf(crown.at, poked), HERE) < crown.radius;
+      const banged = clock >= one.bang;
+      if (banged) one.bang = Infinity;
+      if (here && !wet && clock > one.calm && (hit || banged)) {
         one.calm = clock + ROOSTING.rests;
         for (let i = 0; i < ROOSTING.startled * crowd; i++) this.up(one, clock, false);
-        cues.push({ kind: 'startle', id: seed, lng: at[0], lat: at[1], asked: true });
+        cues.push({
+          kind: 'startle',
+          id: seed,
+          lng: at[0],
+          lat: at[1],
+          ...(hit && { asked: true }),
+        });
       }
       for (let dt = Math.min(gone, 0.5); dt > 0; dt -= ROOSTING.step)
         this.fly(one, clock, Math.min(dt, ROOSTING.step), flies, share, !!goes);

@@ -231,6 +231,7 @@ export const publicApi = (atlas: AtlasState): Atlas => {
               picture.programs.fireworks.shells,
               picture.programs.fireworks.display.flights,
               canvas.width,
+              canvas.height,
             )
           : [],
       faults:

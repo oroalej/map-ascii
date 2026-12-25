@@ -4,6 +4,7 @@ import type { Cloudburst } from './cloudburst';
 import type { LifeLight } from './dazzle';
 import type { FireCall } from './fire-call';
 import type { RepairCall } from './line-repair';
+import type { Noise } from './noise';
 import type { VisibleAgent } from './simulate';
 
 export type HoldAct = 'pet' | 'lift';

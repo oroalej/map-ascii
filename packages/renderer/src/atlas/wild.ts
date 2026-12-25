@@ -12,6 +12,7 @@ import type { MistTrail, Wildlife } from '../wildlife';
 import type { WildScene } from '../wildlife/scene';
 import { rollingGust, showBubble } from './answers';
 import { lampsDay, sharedTime } from './day';
+import { listen } from './noises';
 import { type AtlasState, lifeActive } from './state';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
@@ -124,7 +125,7 @@ export const withWildlife = (
       ...wildScene(atlas, all, cursor),
       wind,
       gust,
-      trees: atlas.cells.crownTiles,
+      noises: listen(atlas, agents),
     });
   for (const cues of [wild.fields?.cues, wild.water?.cues, wild.wildlife?.cues])
     for (const cue of cues ?? []) {
