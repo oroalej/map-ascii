@@ -295,6 +295,9 @@ export function* groundGuardSteps(
       }
     }
   }
+  if (ref && world.crowds && (!shows || shows('person')))
+    for (const [owner, body] of world.crowds.inStreet(ref))
+      (queryOnly ??= new Occupancy()).set(owner, [body]);
   const run = world.procession();
   const scene = run && world.scenes.get(run.id);
   if (admitEvents) {

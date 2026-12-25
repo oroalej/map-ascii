@@ -115,7 +115,7 @@ export function crashWorld(world: LifeWorld): CrashWorld {
     forget: (m) => {
       world.inspection?.forgetOwner(m, world.clock);
     },
-    handBack: (life, m, line, dir, at, v) => {
+    handBack: (life, m, line, dir, at, v, guard) => {
       const { perMeter: pm } = life,
         along = dir === 1 ? at * pm : life.lineLength(line) - at * pm,
         trial = life.placeSeed({ ...m, line, dir }, along);
@@ -125,7 +125,7 @@ export function crashWorld(world: LifeWorld): CrashWorld {
       if (lent.get(m) === life && m.line === line && m.dir === dir)
         Object.assign(trial, { next, junctionRoute, routing });
       Object.assign(trial, STRAIGHT, { v: v * pm });
-      return comingIn(world)(life, trial, m);
+      return comingIn(world, guard)(life, trial, m);
     },
   };
 }

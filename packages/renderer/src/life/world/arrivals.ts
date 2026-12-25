@@ -7,6 +7,7 @@ import { crossings, NEWCOMERS, type NewcomerWorld } from '../newcomers';
 import type { LngLatBounds } from '../procession';
 import { hashString, random } from '../random';
 import { between, type Mover, onDuty } from '../tile/actors';
+import { comesBy } from '../tile/drift';
 import { arrive } from '../tile/population';
 import { newcomer } from '../tile/spawn';
 import type { TileLife } from '../tile/tile-life';
@@ -63,9 +64,10 @@ export function newcomerWorld(
   moves: ReadonlyMap<TileLife, (m: Mover) => boolean>,
 ): NewcomerWorld<TileLife> {
   const tiles = [...world.tiles.values()],
-    margin = STEP_MARGIN_M - RIM.band - RIM.gap;
+    margin = STEP_MARGIN_M - RIM.band - RIM.gap,
+    drift = tiles[0]?.drift ?? 0;
   return {
-    part: `${bounds.join()}/${[...world.tiles.keys()].join()}`,
+    part: `${bounds.join()}/${[...world.tiles.keys()].join()}/${drift}`,
     pace: () => {
       let v = 0,
         wanted = 0;
@@ -95,7 +97,7 @@ export function newcomerWorld(
                   kind: kind as LifeLine,
                 },
                 box,
-              ).map((way) => ({ ...way, life, line })),
+              ).map((way) => ({ ...way, weight: way.weight * comesBy(kind, drift), life, line })),
         );
       }),
     enter: ({ life, line, distance, dir }, rank, rng) => {
@@ -122,9 +124,11 @@ export function newcomerWorld(
   };
 }
 
-/** Puts a vehicle that comes in unseen into the traffic, if there is room for it where it is. */
-export function comingIn(world: LifeWorld) {
-  let guard: ReturnType<LifeWorld['groundGuard']> | undefined;
+/**
+ * Puts a vehicle that comes in unseen into the traffic, if there is room for it where it is. `guard`:
+ * the one of this step, for whoever has it, as it takes long to make another.
+ */
+export function comingIn(world: LifeWorld, guard?: WorldGroundGuard) {
   const context = {
     lives: [...world.tiles.values()],
     credit: 0,

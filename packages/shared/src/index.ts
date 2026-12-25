@@ -20,6 +20,7 @@ export * from './rhythm';
 export * from './bells';
 export * from './peddlers';
 export * from './works';
+export * from './crowds';
 export * from './unpaved';
 export * from './routes';
 export * from './stall-rows';

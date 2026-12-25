@@ -9,6 +9,7 @@ import {
   type PeddlerConfig,
   type ProcessionRoute,
   type RuntimeAccidents,
+  type RuntimeCrowds,
   type RuntimeRoutes,
   type RuntimeStreetWorks,
   type RuntimeWaving,
@@ -35,6 +36,7 @@ import { type Activity, activityLevels, MAX_VISIBLE_AGENTS, RETIRE } from '../co
 import { complete } from '../cooperate';
 import { Crash } from '../crash';
 import { CrossingReservations } from '../crossing-wait';
+import { Crowds } from '../crowds';
 import type { Pose } from '../curves';
 import type { Dazzle } from '../dazzle';
 import type { ContinuityCounter } from '../diagnostics';
@@ -393,6 +395,12 @@ export class LifeWorld {
   setWaving(config: RuntimeWaving | undefined) {
     this.greeting?.clear();
     this.greeting = config && new TrainGreeting(config, this);
+  }
+  /** Those who go somewhere together, where the pack has them. */
+  crowds?: Crowds;
+  setCrowds(config: RuntimeCrowds | undefined) {
+    this.crowds?.clear();
+    this.crowds = config && new Crowds(config, this, crashWorld(this));
   }
   /** The trains that run, and what they run through, for whoever comes to see one. */
   readonly tracks = {

@@ -322,6 +322,7 @@ export function createWorkerHost(
       works: options.cityLife?.works,
       accidents: options.cityLife?.accidents,
       waving: options.cityLife?.waving,
+      crowds: options.cityLife?.crowds,
       signalRest: options.cityLife?.signals?.rest?.hours,
       folklore: runtimeFolklore(options.cityLife),
       itemInspection: options.itemInspection,

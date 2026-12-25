@@ -845,6 +845,7 @@ export function visible(
       maxAgents,
     );
     withDismissal(world, result, zoom, weather, center, bounds, crowd, maxAgents);
+    withCrowds(world, result, zoom, bounds, crowd, maxAgents);
     withFlyways(world, result, zoom, weather, center, bounds, crowd, maxAgents);
     withKites(world, result, zoom, weather, bounds, maxAgents);
     withLots(world, result, zoom, weather, bounds, maxAgents);
@@ -937,6 +938,23 @@ function withDismissal(
     admitted.push(agent);
   }
   return admitted;
+}
+
+/** Those who go somewhere in a crowd. */
+function withCrowds(
+  world: LifeWorld,
+  admitted: VisibleAgent[],
+  zoom: number,
+  bounds: LngLatBounds | undefined,
+  crowd: number,
+  maxAgents: number,
+) {
+  if (!world.crowds || bandVisibility(LIFE_ZOOM.person, zoom) < 1) return;
+  for (const { owner, agent } of world.crowds.show(bounds, crowd)) {
+    if (admitted.length >= maxAgents) break;
+    admitted.push(agent);
+    world.tapSources?.present(owner, agent);
+  }
 }
 
 /** Birds commuting to and from their roosts, seen from the same zoom as other birds. */

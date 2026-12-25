@@ -1,0 +1,296 @@
+/**
+ * Lines of tricycles (SPEC.md §4 "Crowds"): long while it is quiet, short in the rush hour, and gone
+ * as soon as it rains, when it is people who stand in line. At a station jeepneys come up as well.
+ */
+import type { WorkHours } from '@atlas/shared';
+import { between, clamp, dist, lerp, type Point } from '../../math';
+import { hashString, random } from '../random';
+import type { TileLife } from '../tile/tile-life';
+import { goOn, onFoot, type Afoot, type Company } from './afoot';
+import { Cabs, type Cab, type CabTraffic } from './cabs';
+import { alone, family } from './company';
+import type { Goal } from './goals';
+import type { CrowdNet, View } from './net';
+import { laneAt, STANDS, standNear, waitsAt, type Craft, type Stand } from './stands';
+import type { Traffic } from './walkers';
+
+export const LINES = {
+  /** Stands so far outside the view are kept, m; one for every so many m² of it, and so many. */
+  around: 60,
+  area: 30_000,
+  most: [2, 6],
+  /** One in so many wants a ride, s from one to the next: while it is quiet, in a rush, in the rain. */
+  fares: { quiet: [22, 48], rush: [13, 26], rain: [3, 8] },
+  /** Where there is hardly any tricycle left fewer people come. */
+  empty: 1.8,
+  /** How short a line is at the height of a rush, of what it is while it is quiet. */
+  rush: 0.3,
+  /** At night one or two are left. */
+  night: 2,
+  rain: 0.3,
+  /** They look that often whether one comes by who would join, s. */
+  looks: 0.5,
+  /** How often it is found out who should come, s. */
+  calls: 4,
+  /** So many more come in than drove off, so far out of view, m, and no farther than that. */
+  extra: 2,
+  unseen: 14,
+  far: 85,
+  /** How long it takes to get in and drive off, s. */
+  boards: [1.2, 2.6],
+  pace: [1.1, 1.5],
+  /** With more than so many before them they go home again once it is dry, one every so many s. */
+  patient: 3,
+  gives: [2, 7],
+  /** For how long after a train more of them come, s. */
+  after: 70,
+} as const;
+const SALT = 0x6c69_6e65;
+export const WAITS = {
+  tricycle: 'Tricycle waiting in line (simulated)',
+  jeepney: 'Jeepney waiting for passengers (simulated)',
+  fare: 'Waiting for a ride (simulated)',
+} as const;
+
+export type Line = {
+  key: string;
+  goal: Goal;
+  stand: Stand;
+  cabs: Cabs;
+  /** Whoever waits for a ride, the first first; and whoever gets in. */
+  fares: Afoot[];
+  /** Those who gave it up, on their way to a door. */
+  gone: Afoot[];
+  boarding?: { who: Afoot; cab: Cab; gone?: number } | undefined;
+  /** s until the next one comes, until somebody looks out for another vehicle, and until one gives it up. */
+  next: number;
+  looks: number;
+  gives: number;
+  /** For how long there still is a rush, s: a train is in. */
+  rush: number;
+  /** How many of them make the line at its longest, 0 to 1. */
+  size: number;
+};
+export type Hour = {
+  minutes: number;
+  /** How much of a rush there is, 0 to 1, and how much it rains. */
+  rush: number;
+  rain: number;
+};
+
+/** How many stand in a line that has room for so many. */
+export function longAs(
+  slots: number,
+  size: number,
+  hours: WorkHours,
+  { minutes, rush, rain }: Hour,
+): number {
+  if (rain >= LINES.rain) return 0;
+  if (minutes < hours.from * 60 || minutes >= hours.to * 60) return Math.min(slots, LINES.night);
+  return Math.round(slots * lerp(size, LINES.rush, rush));
+}
+
+export class Lines {
+  readonly all: Line[] = [];
+  private readonly rng = random(SALT);
+  /** Goals with no room for a line, as far as anybody knows, for these tiles. */
+  private barren = new Set<string>();
+  private calls = 0;
+  private known?: CrowdNet | undefined;
+
+  constructor(
+    private readonly hours: WorkHours,
+    private readonly tiles: () => Iterable<TileLife>,
+    private readonly traffic: CabTraffic,
+  ) {}
+
+  clear() {
+    for (const life of this.tiles()) life.called = undefined;
+    this.all.length = 0;
+    this.known = undefined;
+  }
+
+  step(dt: number, hour: Hour, net: CrowdNet, view: View, traffic: Traffic) {
+    if (this.known?.streets !== net.streets) this.barren = new Set();
+    this.known = net;
+    const { all } = this;
+    for (let i = all.length - 1; i >= 0; i--)
+      if (!view.near(all[i]!.stand.at, LINES.around + 60)) all.splice(i, 1);
+    this.settle(net, view, hour);
+    if ((this.calls -= dt) <= 0) {
+      this.calls = LINES.calls;
+      this.call(hour, view);
+    }
+    for (const line of all) this.run(line, dt, hour, traffic);
+  }
+
+  /** Finds a stand for the next goal that has none: one in a step, as it takes a while. */
+  private settle(net: CrowdNet, view: View, hour: Hour) {
+    const most = clamp(Math.round(view.area / LINES.area), ...LINES.most);
+    const { all, barren } = this;
+    // A station first of all.
+    const goals = [...net.goals].sort((a, b) => +(b.kind === 'station') - +(a.kind === 'station'));
+    for (const goal of goals) {
+      if (all.length >= most) return;
+      if (goal.kind === 'plaza' || !view.near(goal, LINES.around)) continue;
+      for (const craft of goal.kind === 'station'
+        ? (['tricycle', 'jeepney'] as const)
+        : (['tricycle'] as const)) {
+        const key = `${craft}/${Math.round(goal.x / 8)}/${Math.round(goal.y / 8)}`;
+        if (barren.has(key)) continue;
+        if (
+          all.some(
+            (one) =>
+              one.stand.craft === craft &&
+              (one.key === key || dist(one.stand.at, goal) < STANDS.apart),
+          )
+        )
+          continue;
+        const stand = standNear(net, goal, craft, (at) => this.fits(net, craft, at));
+        if (!stand) {
+          barren.add(key);
+          return;
+        }
+        const size = 0.6 + 0.4 * ((hashString(key) % 97) / 97);
+        const cabs = new Cabs(stand, net, this.tiles, this.traffic, this.rng);
+        const line: Line = {
+          key,
+          goal,
+          stand,
+          cabs,
+          fares: [],
+          gone: [],
+          next: 4,
+          looks: 0,
+          gives: 0,
+          rush: 0,
+          size,
+        };
+        // Whoever stood there before anybody looked.
+        if (craft === 'tricycle') cabs.fill(this.wants(line, hour));
+        all.push(line);
+        return;
+      }
+    }
+  }
+  /** Whether traffic goes that way there and where one drives off, and no other line is near. */
+  private fits(net: CrowdNet, craft: Craft, at: Point & { hx: number; hy: number }): boolean {
+    const far = craft === 'tricycle' ? 12 : 16,
+      off = { x: at.x + at.hx * STANDS.joins, y: at.y + at.hy * STANDS.joins };
+    return (
+      [at, off].every((p) =>
+        laneAt(net.plan, this.tiles(), (life, q) => this.traffic.owns(life, q), p, at),
+      ) &&
+      this.all.every(({ stand }) => dist(stand.at, at) > far + STANDS.slots[stand.craft][1] * 3.4)
+    );
+  }
+
+  /** Has tricycles that drive by somewhere near rather turn into the streets of lines that are short. */
+  private call(hour: Hour, view: View) {
+    for (const life of this.tiles()) life.called = undefined;
+    for (const line of this.all) {
+      const { cabs, stand } = line;
+      if (stand.craft !== 'tricycle' || cabs.line.length >= this.wants(line, hour)) continue;
+      cabs.calls();
+      // For those that drove off with somebody others come in.
+      const { given } = cabs;
+      if (
+        given > 0 &&
+        cabs.summon((at) => view.near(at, LINES.unseen) || !view.near(at, LINES.far))
+      )
+        cabs.given = given - 1;
+    }
+  }
+
+  private wants({ stand, size, rush, fares }: Line, hour: Hour): number {
+    const most = longAs(stand.slots, size, this.hours, hour);
+    if (stand.craft === 'jeepney') return rush > 0 ? stand.slots : 0;
+    // With people standing in line nobody drives by empty.
+    return Math.max(rush > 0 ? Math.min(stand.slots, 5) : most, fares.length ? 1 : 0);
+  }
+
+  private run(line: Line, dt: number, hour: Hour, traffic: Traffic) {
+    const { cabs, fares, stand } = line,
+      { rng } = this,
+      wet = hour.rain >= LINES.rain;
+    line.rush = Math.max(0, line.rush - dt);
+    if ((line.looks -= dt) <= 0) {
+      line.looks = LINES.looks;
+      if (cabs.line.length < this.wants(line, hour)) cabs.beckon();
+    }
+    if (stand.craft === 'tricycle' && (line.next -= dt) <= 0) {
+      const { quiet, rush, rain } = LINES.fares;
+      line.next = wet
+        ? between(rain, rng())
+        : lerp(between(quiet, rng()), between(rush, rng()), clamp(hour.rush)) *
+          (cabs.line.length > 1 ? 1 : LINES.empty);
+      if (fares.length < (wet ? STANDS.queue.most : 3))
+        this.fare(line, stand.doors[Math.floor(rng() * stand.doors.length)]!, wet);
+    }
+    // Once it is dry nobody waits for long with so many before them.
+    if (!wet && fares.length > LINES.patient && (line.gives -= dt) <= 0) {
+      line.gives = between(LINES.gives, rng());
+      const who = fares.pop()!;
+      who.path = [stand.doors[Math.floor(rng() * stand.doors.length)]!];
+      line.gone.push(who);
+    }
+    line.gone = line.gone.filter((who) => !goOn(who, dt));
+    fares.forEach((one, i) => {
+      const at = waitsAt(stand, i);
+      const [to] = one.path.slice(-1);
+      if (dist(to ?? one, at) > 0.3)
+        one.path = one.path.length > 1 ? [...one.path.slice(0, -1), at] : [at];
+      one.faces = { x: at.x + at.hx * 5 + at.hy * 5, y: at.y + at.hy * 5 - at.hx * 5 };
+      goOn(one, dt);
+    });
+    const { ready } = cabs,
+      [first] = fares;
+    if (!line.boarding && ready && first && dist(first, waitsAt(stand, 0)) < 0.5) {
+      fares.shift();
+      const { x, y, hx, hy } = ready;
+      first.path = [{ x: x - hy * 1 - hx * 0.3, y: y + hx * 1 - hy * 0.3 }];
+      line.boarding = { who: first, cab: ready };
+    }
+    const { boarding } = line;
+    if (boarding) {
+      const there = goOn(boarding.who, dt);
+      if (there) boarding.gone ??= between(LINES.boards, rng());
+      if (boarding.gone !== undefined && (boarding.gone -= dt) <= 0) {
+        boarding.cab.loaded = true;
+        line.boarding = undefined;
+      }
+    }
+    cabs.step(dt, traffic);
+  }
+
+  /** Somebody comes for a ride. */
+  private fare(line: Line, from: Point, wet: boolean) {
+    const { rng } = this,
+      seed = Math.floor(rng() * 2 ** 31),
+      company: Company = rng() < 0.3 ? family(seed).slice(0, 3) : alone(seed);
+    const who = { company, seed, rank: rng(), umbrella: wet || rng() < 0.6, label: WAITS.fare };
+    this.joins(line, onFoot(from, { ...who, scene: 'line', pace: between(LINES.pace, rng()) }));
+  }
+  /** Somebody who is there already gets in line. */
+  joins(line: Line, who: Afoot) {
+    who.scene = 'line';
+    who.label = WAITS.fare;
+    who.path = [...who.path, waitsAt(line.stand, line.fares.length)];
+    line.fares.push(who);
+  }
+  /** Everybody on foot at the stands. */
+  *people(): Generator<Afoot> {
+    for (const { fares, gone, boarding } of this.all) {
+      yield* fares;
+      yield* gone;
+      // Once they are in nobody sees them.
+      if (boarding && boarding.gone === undefined) yield boarding.who;
+    }
+  }
+  *vehicles(): Generator<{ cab: Cab; craft: Craft; moves: boolean }> {
+    for (const { cabs, stand } of this.all) {
+      for (const cab of cabs.line) yield { cab, craft: stand.craft, moves: !!cab.curve };
+      for (const cab of cabs.leaving) yield { cab, craft: stand.craft, moves: true };
+    }
+  }
+}

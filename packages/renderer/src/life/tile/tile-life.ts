@@ -805,6 +805,12 @@ export class TileLife {
   readonly rounds = new Map<string, boolean>();
   /** How many more turns may be tried in this step for those who are not there yet. */
   roundsLeft = 0;
+  /** Which way the traffic of the hour drifts, and how strongly (`drawExit`), and how far each end of
+   * a street is from a main one. */
+  drift = 0;
+  toMain?: Map<number, number>;
+  /** Turns that lead to a short line of tricycles, and how strongly it calls (crowds/stands.ts). */
+  called?: Map<number, number> | undefined;
   /** Streets that some vehicles don't get out of (dead-ends.ts). */
   readonly deadEnds = new DeadEnds(this);
   /** Who has given up on a street that stays full (second-thoughts.ts). */

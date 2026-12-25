@@ -2699,6 +2699,18 @@ export const CityLife = z
     works: StreetWorks.optional(),
     accidents: Accidents.optional(),
     waving: z.strictObject({ hours: WorkHours, source: z.string().min(1) }).optional(),
+    /** Crowds that go somewhere together (`crowds.ts`). */
+    crowds: z
+      .strictObject({
+        tide: z.strictObject({
+          weekdays: z.array(z.int().min(0).max(6)).min(1),
+          morning: WorkHours,
+          evening: WorkHours,
+        }),
+        lines: WorkHours,
+        source: z.string().min(1),
+      })
+      .optional(),
     source: z.string().min(1),
   })
   .superRefine((life, ctx) => {
