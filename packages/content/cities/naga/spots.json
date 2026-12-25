@@ -140,6 +140,15 @@
         "zoom": 17
       },
       "timed": ["day"]
+    },
+    {
+      "id": "concrete",
+      "shows": "A street of concrete: pale slabs and their joints",
+      "camera": {
+        "lat": 13.62673,
+        "lng": 123.19656,
+        "zoom": 20
+      }
     }
   ]
 }
