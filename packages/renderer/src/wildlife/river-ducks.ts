@@ -334,13 +334,13 @@ export class RiverDucks implements Troop {
       if (flock && !inside(bounds, flock.spot.at, stays)) this.flocks.delete(key);
     if (!this.lattice.survey(bounds)) return;
     [this.looked, this.lookedAt] = [[...bounds], time];
-    let count = [...this.flocks.values()].filter(Boolean).length;
+    // Those out of the view leave room for the ones in it.
+    const count = [...this.flocks.values()].filter((flock) => flock && inside(bounds, flock.spot.at, comes)).length; // prettier-ignore
     for (const spot of this.lattice.spots) {
       if (count >= most || this.flocks.has(spot.key)) continue;
       if (pick(spot.seed, 0) >= share || !inside(bounds, spot.at, comes)) continue;
       const way = roundAt(spot, this.rivers, this.shore);
       this.flocks.set(spot.key, way ? this.settle(spot, way, scene) : null);
-      if (way) count++;
       // One in a frame is enough.
       this.looked = undefined;
       return;

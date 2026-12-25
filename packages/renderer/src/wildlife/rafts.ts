@@ -6,6 +6,7 @@
  */
 import { sample } from '../life/random';
 import { piledAt } from '../river/jams';
+import type { Post } from '../river/ways';
 import { BAMBOO } from '../species';
 import { between } from '../touch/ink';
 import type { LiveTouch } from '../touch/touches';
@@ -96,6 +97,11 @@ export class Rafts implements Troop {
   /** What comes from farther up, by its color, and how likely each is; and when the next one does. */
   private upstream: { of: RaftOf; color: number; share: number }[] = [];
   private strays = -Infinity;
+  /** The stretches in the view and around it that have had theirs. */
+  private strewn = new Set<string>();
+  /** The bridges' posts, as `waters` has them. */
+  private posts: readonly Standing[] = [];
+  private standing: readonly Post[] | undefined;
 
   update(scene: WildScene): Wild {
     const { clock, wide, bounds, heaves, read, trees, year, species } = scene;
@@ -117,9 +123,8 @@ export class Rafts implements Troop {
     const moved = !this.box || box.some((side, i) => Math.abs(side - this.box![i]!) > moves);
     if (moved || read !== this.read || Math.abs(clock - this.looked) > RAFTS.looks) {
       waters.update(scene);
-      const first = !this.box;
       this.look(scene, waters, box);
-      if (first) this.scatter(waters, scene);
+      this.scatter(waters, scene, box);
     }
     if (!this.rafts.length && !this.sources.size && !this.upstream.length) return NOTHING;
 
@@ -132,7 +137,11 @@ export class Rafts implements Troop {
     if (steps && jams.length)
       for (const raft of this.rafts) raft.lost ||= piledAt(jams, waters.from(raft));
     const hulls = steps ? hullsIn(scene.agents, waters) : [];
-    const posts = (scene.rivers?.posts ?? []).map((post) => ({ ...post, ...waters.to(post.at) }));
+    const { posts = [] } = scene.rivers ?? {};
+    if (posts !== this.standing) {
+      this.standing = posts;
+      this.posts = posts.map((post) => ({ ...post, ...waters.to(post.at) }));
+    }
     for (let i = 1; i <= steps; i++) {
       const [now, dt] = [clock - gone + (i * gone) / steps, gone / steps];
       for (const raft of this.rafts) {
@@ -140,7 +149,7 @@ export class Rafts implements Troop {
           feel(raft, waters, now);
           bendsAt(raft, waters, now);
         }
-        heldBy(raft, posts, now);
+        heldBy(raft, this.posts, now);
         drift(raft, hulls, now, dt);
         const goes = raft.goes || now > raft.ends || raft.lost;
         const more = dt / RAFTS.grows;
@@ -233,15 +242,19 @@ export class Rafts implements Troop {
     }
   }
   /** What the trees farther up have sent down before anybody came: here and there along the rivers. */
-  private scatter(waters: Waters, scene: WildScene) {
+  private scatter(waters: Waters, scene: WildScene, box: Box) {
     const { apart } = RAFTS.strays;
-    const strewn = new Set<string>();
+    const last = this.strewn;
+    this.strewn = new Set();
+    if (!this.upstream.length) return;
     for (const { seed, start, steps } of scene.rivers?.ways ?? [])
       for (const { at, along } of steps) {
-        const place = Math.floor((start + along) / apart);
-        if (strewn.has(`${seed}:${place}`)) continue;
-        strewn.add(`${seed}:${place}`);
-        this.stray(waters, scene, waters.to(at), 1);
+        const spot = waters.to(at);
+        if (!within(spot, box)) continue;
+        const place = `${seed}:${Math.floor((start + along) / apart)}`;
+        if (this.strewn.has(place)) continue;
+        this.strewn.add(place);
+        if (!last.has(place)) this.stray(waters, scene, spot, 1);
       }
   }
   private stray(waters: Waters, { wind }: WildScene, at: Spot, grown: number) {
@@ -322,6 +335,8 @@ export class Rafts implements Troop {
     this.rafts = [];
     this.sources = new Map();
     this.upstream = [];
+    this.strewn = new Set();
+    this.standing = undefined;
     this.clock = this.looked = this.admires = this.strays = -Infinity;
     this.admired.clear();
   }

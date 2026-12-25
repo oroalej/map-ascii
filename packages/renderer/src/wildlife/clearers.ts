@@ -2,14 +2,14 @@
  * The crew that clears a bridge of water hyacinths (SPEC.md §4 "Water"): two small boats that lie by the
  * bank above the pile (river/jams.ts) until it covers the river. Then they go along its edge from the one
  * bank to the other: one paddles, the other hauls the plants out by the armful, and the heap in the boat
- * grows. With the last of it they go back to where they were. Such crews cleared a bridge in Cotabato in
+ * grows. With the last of it they go back to where they were, and lie there until the next one. Such crews cleared a bridge in Cotabato in
  * 2014, and one in Naga's Butilen River the same year (docs/cities/naga.md).
  */
 import { drawSeedOf, sample } from '../life/exhaust';
 import { SHIRT_PAINTS } from '../life/people';
 import type { VisibleAgent } from '../life/simulate';
 import { VEHICLES } from '../life/vehicles';
-import { atBridge, JAMS, type Jam } from '../river/jams';
+import { atBridge, JAMS, skewOf, type Jam } from '../river/jams';
 import { between } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
 import { crewOf } from './fisher-look';
@@ -72,11 +72,12 @@ export class Clearers implements Troop {
     const added: VisibleAgent[] = [],
       touches: LiveTouch[] = [],
       cues: WildCue[] = [];
-    let count = 0;
+    let count = 0,
+      fastest = 0;
     for (const jam of jams) {
       const { bridge } = jam;
-      // Only a pile that covers the river is worth a crew.
-      if (jam.up < JAMS.full || !inside(bounds, bridge.at, CLEARERS.margin)) continue;
+      // Only where the river is covered now and then.
+      if (!jam.crewed || !inside(bounds, bridge.at, CLEARERS.margin)) continue;
       let crew = this.crews.get(bridge.seed);
       if (crew === undefined) this.crews.set(bridge.seed, (crew = this.settle(jam)));
       // A procession on the river has it to itself.
@@ -89,6 +90,7 @@ export class Clearers implements Troop {
       crew.boats.forEach((boat, i) => {
         const to = works ? facing(jam, i) : waiting(jam, i);
         const speed = move(boat, to, dt);
+        fastest = Math.max(fastest, speed);
         const place = (up: number, left: number) => placeBy(jam, up, left);
         const there = Math.hypot(boat.up - to.up, boat.left - to.left) < 1.5;
         if (!inside(bounds, place(boat.up, boat.left), 6)) return;
@@ -109,7 +111,7 @@ export class Clearers implements Troop {
       ...{ added, touches },
       ...(changed && { changed }),
       ...(cues.length && { cues }),
-      fastest: CLEARERS.goes,
+      ...(fastest > 0.05 && { fastest }),
     };
   }
 
@@ -167,10 +169,11 @@ function move(boat: Boat, to: Boat, dt: number): number {
   return dt ? step / dt : 0;
 }
 type PlaceAt = (up: number, left: number) => LngLat;
-/** The place so far up the river from a bridge and from the left bank there. */
+/** The place so far up the river from a bridge and from the left bank there: `atBridge` the other way round. */
 export function placeBy({ bridge }: Jam, up: number, left: number): LngLat {
   const { left: middle } = atBridge(bridge, bridge.at);
-  const [right, back] = [left - middle, -up];
+  const right = left - middle;
+  const back = -up - right * skewOf(bridge);
   const { at, east, south } = bridge;
   // `south` runs down the map: back and right of the flow, in meters east and north.
   return from(at, back * east - right * south, -(back * south + right * east));

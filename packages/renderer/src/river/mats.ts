@@ -10,8 +10,7 @@ import { float } from '../shaders/float';
 import { cellHashGlsl } from '../shaders/hash';
 import { streakVertex } from './current';
 import { JAMS } from './jams';
-import { POSTS } from './ways';
-import { noiseGlsl } from './weeds';
+import { groundAtGlsl, noiseGlsl } from './weeds';
 
 export const MATS = {
   /** Stretches of a bank that may have a fringe, m, the share that has, and how wide one gets, m, and of the river. */
@@ -42,7 +41,8 @@ ${noiseGlsl}
 uniform sampler2D u_banks;
 uniform float u_clock;
 uniform float u_near;
-uniform bool u_piled;          // at a bridge: v_way.x is how far up the river from it, v_flow.zw how high it is, 0-1, and how much of it the crew has cleared
+uniform bool u_piled;          // at a bridge: v_way.x is how far up the river from it, v_flow.zw how high it is, 0-1, and twice its posts plus how much of it the crew has cleared
+${groundAtGlsl}
 uniform float u_holds;         // 0-1: how much of the fringe holds on
 uniform float u_bloom;         // 0-1: how many are in flower
 in vec4 v_way;
@@ -52,11 +52,11 @@ float mat_(vec2 at) {
   float left = at.y + v_way.z, right = v_way.w - at.y, wide = v_way.z + v_way.w, bank = min(left, right);
   float rough = ${float(MATS.uneven)} * (drifts(at / 2.3 + 40.0) + 0.6 * drifts(at / 0.9) - 0.8);
   if (u_piled) {
-    float up = v_flow.z, cleared = v_flow.w;
+    float up = v_flow.z, posts = floor(0.5 * v_flow.w + 0.1), cleared = v_flow.w - 2.0 * posts;
     if (up <= 0.0) return -1.0;
     // The crew works its way from the one bank to the other.
-    float open = cleared > 0.0 ? left - cleared * (wide + 3.0) + 1.5 : 99.0;
-    float posts = max(1.0, floor(wide / ${float(POSTS.apart)} + 0.5) - 1.0), gap = wide / (posts + 1.0);
+    float open = cleared > 5e-4 ? left - cleared * (wide + 3.0) + 1.5 : 99.0;
+    float gap = wide / (posts + 1.0);
     float near = abs(left - clamp(floor(left / gap + 0.5), 1.0, posts) * gap);
     float spread = ${float(MATS.spreads[0])} + ${float(MATS.spreads[1])} * gap * up;
     float deep = ${float(MATS.long)} * pow(up, 0.8) * (1.0 - near / spread);
@@ -65,8 +65,7 @@ float mat_(vec2 at) {
     return min(min(deep, 60.0) - at.x + rough, open + 0.5 * rough);
   }
   int side = left < right ? 0 : 1;
-  float along = at.x / ${float(MATS.stretch)} + float(side) * 37.3 + floor(v_flow.w + 0.5) * 5.1;
-  float has = drifts(vec2(along, 3.5 + float(side)));
+  float has = drifts(groundAt() / ${float(MATS.stretch)} + float(side) * 37.3);
   float grown = smoothstep(1.0 - ${float(MATS.share)}, 1.0 - ${float(MATS.share)} + 0.2, has) * u_holds;
   if (grown <= 0.0) return -1.0;
   return grown * min(${float(MATS.wide)}, ${float(MATS.most)} * wide) - bank + rough;

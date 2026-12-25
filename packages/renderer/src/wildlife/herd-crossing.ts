@@ -81,6 +81,8 @@ type Herd = {
   crossing: Crossing;
   beasts: readonly Beast[];
   leg: Leg;
+  /** The one before it, whose tracks are still drying. */
+  last: Leg | undefined;
   /** Which of them have gone into the water on this leg. */
   wet: Set<number>;
   snorts: number;
@@ -140,7 +142,7 @@ export class HerdCrossing implements Troop {
         added.push(agent);
         if (swims) touches.push(wakeOf(agent, crossing, step, clock));
       });
-      if (wide < TRACKS.far) touches.push(...tracks(herd, steps, clock));
+      if (wide < TRACKS.far) touches.push(...tracks(herd, clock));
       const swimmer = steps.findIndex(({ does }) => does === 'swims');
       if (swimmer < 0 || clock < herd.snorts) continue;
       const at = places[swimmer]!;
@@ -189,6 +191,7 @@ export class HerdCrossing implements Troop {
     const takes = walk + swim + climb + back + beasts.at(-1)!.late;
     if (clock - leg.since < takes) return;
     const stays = between(HERDS.stays, pick(crossing.spot.seed, Math.floor(clock)));
+    herd.last = leg;
     herd.leg = { side: leg.side > 0 ? -1 : 1, since: clock + stays, drift: 0 };
     herd.wet.clear();
     herd.snorts = 0;
@@ -220,17 +223,19 @@ export class HerdCrossing implements Troop {
       if (herd && !inside(bounds, herd.crossing.at, stands)) this.herds.delete(key);
     if (!this.lattice.survey(bounds)) return;
     [this.looked, this.lookedAt] = [[...bounds], time];
-    let count = [...this.herds.values()].filter(Boolean).length;
+    // Those out of the view leave room for the ones in it.
+    const count = [...this.herds.values()].filter((herd) => herd && inside(bounds, herd.crossing.at, comes)).length; // prettier-ignore
     for (const spot of this.lattice.spots) {
       if (count >= most || this.herds.has(spot.key)) continue;
       if (pick(spot.seed, 0) >= share || !inside(bounds, spot.at, comes + ASIDE)) continue;
       const crossing = this.find(spot, agents);
       // That can't be told yet: again in the next frame.
-      if (crossing === undefined) this.looked = undefined;
-      else this.herds.set(spot.key, crossing && settle(crossing, clock, scene.crowd));
-      if (crossing) count++;
-      if (!crossing) continue;
-      return;
+      if (crossing === undefined) {
+        this.looked = undefined;
+        return;
+      }
+      this.herds.set(spot.key, crossing && settle(crossing, clock, scene.crowd));
+      if (crossing) return;
     }
   }
   /** `null` where there is no way over; undefined if that can't be told in this frame. */
@@ -281,7 +286,7 @@ function settle(crossing: Crossing, clock: number, crowd: number): Herd {
   return {
     ...{ crossing, beasts: beastsOf(seed, Math.max(2, Math.round(many))), wet: new Set() },
     leg: { side: pick(seed, 2) < 0.5 ? 1 : -1, since: clock + 2 + HERDS.soon * pick(seed, 3), drift: 0 },
-    ...{ snorts: 0, poked: undefined },
+    ...{ snorts: 0, poked: undefined, last: undefined },
   }; // prettier-ignore
 }
 /**
@@ -329,16 +334,16 @@ function wakeOf(agent: VisibleAgent, { down, right }: Crossing, { way }: Step, c
 } // prettier-ignore
 
 /** Where they came up the bank: their prints and the water that ran off them, until that has dried. */
-function tracks(
-  { crossing, beasts, leg }: Herd,
-  steps: readonly Step[],
-  clock: number,
-): LiveTouch[] {
+function tracks({ crossing, beasts, leg: now, last }: Herd, clock: number): LiveTouch[] {
+  // Until they set out again it is where they came up the last time.
+  const leg = clock < now.since ? last : now;
+  if (!leg) return [];
   const { climb } = timesOf(crossing, leg);
   const { seed } = crossing.spot;
   const ends = crossing.edges[leg.side > 0 ? 1 : 0];
   const all: { at: LngLat; age: number; id: number }[] = [];
-  steps.forEach(({ dry, does }, i) => {
+  beasts.forEach(({ late }, i) => {
+    const { dry, does } = stepOf(crossing, leg, clock - leg.since - late);
     if (does === 'swims' || does === 'walks' || !Number.isFinite(dry)) return;
     if (dry > climb + TRACKS.dries) return;
     for (let gone = 1.5; gone < HERD_WAY.graze; gone += TRACKS.every) {

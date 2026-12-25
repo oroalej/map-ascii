@@ -7,8 +7,8 @@
 import { float } from '../shaders/float';
 
 export const WEEDS = {
-  /** A bed: how long and how wide the places are that may have one, m, and how many do at the most. */
-  bed: [34, 5],
+  /** A bed: how large the places are that may have one, m, and how many do at the most. */
+  bed: 13,
   share: 0.46,
   /** From one ribbon to the next along the river, and how wide a lane of them is, in rows. */
   apart: 7,
@@ -21,7 +21,7 @@ export const WEEDS = {
   /** How far its tip swings to a side, in rows; from one bend to the next, m; and how fast they run down it. */
   swings: 0.95,
   bends: 5.2,
-  runs: 1.7,
+  runs: 1.35,
   /** How close to a bank they grow, m, and as a share of the way there from the middle. */
   bank: 0.8,
   /** From how much ground to a character, m, they fade to none. */
@@ -42,17 +42,29 @@ float drifts(vec2 at) {
 `;
 
 /**
+ * `groundAt()`: where the character is, m east and south of the city's middle, for what has a place of its
+ * own: how far down its river it is depends on which tile came first (ways.ts `joined`).
+ */
+export const groundAtGlsl = /* glsl */ `
+uniform vec2 u_meterOrigin;
+uniform vec2 u_meterStep;
+vec2 groundAt() { return u_meterOrigin + (middle() + u_shift) / u_cell * u_meterStep; }
+`;
+
+/**
  * `weedAt(s, off, half, speed, lane)`: the character of a ribbon there, or -1, and its color in `weed`.
  * For the streaks' own shader, whose uniforms and `stroke` it goes by; `u_weeds` is how thick they stand.
  */
 export const weedGlsl = /* glsl */ `
 uniform float u_weeds;         // 0-1: how much of the river's weeds there is
 ${noiseGlsl}
+${groundAtGlsl}
 vec3 weed;
 int weedAt(float s, float off, float room, float speed, int river, vec2 side) {
   if (u_weeds <= 0.0 || room < ${float(WEEDS.bank)}) return -1;
   float row = u_box.y / u_perMeter, wide = max(${float(WEEDS.lane)} * row, 0.55), long_ = max(1.0, 1.4 * u_box.x / u_perMeter);
   float apart = ${float(WEEDS.apart)} * long_, taut = min(1.0, abs(speed) / ${float(WEEDS.taut)}), way = speed < 0.0 ? -1.0 : 1.0;
+  vec2 ground = groundAt();
   int glyph = -1;
   float best = 0.0;
   for (int set_ = 0; set_ < 2; set_++) {
@@ -66,12 +78,12 @@ int weedAt(float s, float off, float room, float speed, int river, vec2 side) {
         vec4 own = vec4(uvec4(hash, hash >> 8u, hash >> 16u, hash >> 24u) & 255u) / 255.0;
         float root = (float(cell.x) + own.x) * apart, middle_ = (lane + 0.5 - half_ + 0.4 * (own.y - 0.5)) * wide;
         // Whether there is a bed where it has its root.
-        float bed = drifts(vec2(root, middle_) / vec2(${WEEDS.bed.map(float).join(', ')}) + float(river & 63) * 1.7);
+        float bed = drifts((ground + vec2(side.y, -side.x) * (root - s) + side * (middle_ - off)) / ${float(WEEDS.bed)});
         if (bed > ${float(WEEDS.share)} * u_weeds + 0.12 * (own.z - 0.5)) continue;
         float reach = mix(${WEEDS.long.map(float).join(', ')}, own.w) * long_ * mix(${float(WEEDS.limp)}, 1.0, taut) * (0.6 + 0.4 * u_weeds);
         float down = (s - root) * way / reach;
         if (down < 0.0 || down > 1.0) continue;
-        float phase = 6.28318 * ((s - root) * way / (${float(WEEDS.bends)} * long_) + own.y) - u_clock * ${float(WEEDS.runs)} * (0.35 + 0.65 * taut);
+        float phase = 6.28318 * ((s - root) * way / (${float(WEEDS.bends)} * long_) + own.y) - u_clock * ${float(WEEDS.runs)};
         float swing = ${float(WEEDS.swings)} * row * down * (0.5 + 0.5 * taut);
         float line = middle_ + swing * sin(phase);
         float leans = swing * cos(phase) * 6.28318 / (${float(WEEDS.bends)} * long_);

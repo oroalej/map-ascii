@@ -32,13 +32,16 @@ const boatsOf = (added: readonly VisibleAgent[] = []) =>
   added.filter(({ kind }) => kind === 'boat').map(({ lng, lat }) => atBridge(bridge, [lng, lat]));
 
 it('finds the place so far up the river and from its left bank', () => {
-  const { up, left } = atBridge(bridge, placeBy({ bridge, up: 1, cleared: 0 }, 12, 7));
+  const { up, left } = atBridge(
+    bridge,
+    placeBy({ bridge, up: 1, cleared: 0, crewed: true }, 12, 7),
+  );
   expect(up).toBeCloseTo(12, 3);
   expect(left).toBeCloseTo(7, 3);
 });
 
 it('waits above the pile, works across the river as it is cleared, and goes back', () => {
-  const clears = (clock: number) => ({ up: 1, cleared: Math.max(0, Math.min(0.99, (clock - 10) / JAMS.clears)) }); // prettier-ignore
+  const clears = (clock: number) => ({ crewed: true, up: 1, cleared: Math.max(0, Math.min(0.99, (clock - 10) / JAMS.clears)) }); // prettier-ignore
   const frames = play(new Clearers(), 10 + JAMS.clears, clears);
   const waits = boatsOf(frames[10]!.added);
   expect(waits).toHaveLength(2);
@@ -61,10 +64,31 @@ it('waits above the pile, works across the river as it is cleared, and goes back
   expect(frames.at(-1)!.touches!.length).toBeGreaterThan(1);
 });
 
+it('goes back above the bridge once all is cleared, and lies there still', () => {
+  const jam = (clock: number) =>
+    clock < 4 ? { up: 1, cleared: 0.98, crewed: true } : { up: 0, cleared: 0, crewed: true };
+  const frames = play(new Clearers(), 70, jam);
+  const lefts = frames.map(({ added }) => boatsOf(added)[0]!.left);
+  expect(lefts[10]).toBeGreaterThan(30);
+  // In no hurry, and never out of sight.
+  for (let i = 1; i < lefts.length; i++) expect(Math.abs(lefts[i]! - lefts[i - 1]!)).toBeLessThan(0.5); // prettier-ignore
+  expect(lefts.at(-1)).toBeLessThan(6);
+  expect(frames[60]!.fastest).toBeGreaterThan(0.5);
+  expect(frames.at(-1)!.fastest).toBeUndefined();
+});
+
 it('leaves its boats empty at night, and has none for a low pile or from afar', () => {
-  const full = () => ({ up: 1, cleared: 0 });
+  const full = () => ({ up: 1, cleared: 0, crewed: true });
   const night = play(new Clearers(), 2, full, { minutes: 1300 }).at(-1)!.added!;
   expect(night.map(({ kind }) => kind)).toEqual(['boat', 'boat']);
-  expect(play(new Clearers(), 2, () => ({ up: 0.4, cleared: 0 })).at(-1)!.added).toBeUndefined();
+  expect(
+    play(new Clearers(), 2, () => ({ up: 0.4, cleared: 0, crewed: false })).at(-1)!.added,
+  ).toBeUndefined();
   expect(play(new Clearers(), 2, full, { wide: 2.1 }).at(-1)!.added).toBeUndefined();
+});
+
+it('finds its places at a bridge that crosses the river askew, too', () => {
+  const askew = { ...bridge, along: [Math.SQRT1_2, Math.SQRT1_2] as const };
+  const place = placeBy({ bridge: askew, up: 1, cleared: 0, crewed: true }, 9, 11);
+  expect(atBridge(askew, place)).toMatchObject({ up: expect.closeTo(9, 3), left: expect.closeTo(11, 3) }); // prettier-ignore
 });

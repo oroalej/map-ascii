@@ -10,6 +10,7 @@ import type { Programs } from '../gpu-context';
 import type { LngLatBounds } from '../life/procession';
 import type { LifeTile } from '../life/simulate';
 import type { Heave, LngLat, Riverway, WildCue, WildScene } from '../wildlife/scene';
+import { clamp } from '../math';
 import { inside } from '../wildlife/plane';
 import { Shore } from '../wildlife/shore';
 import type { Seen } from '../in-view';
@@ -23,7 +24,7 @@ import { Brooks } from './brooks';
 import { Creeks, type MudAt } from './creeks';
 import { DANGER, dangerAt } from './danger';
 import { driftwood } from './driftwood';
-import { Jams } from './jams';
+import { Jams, JAMS } from './jams';
 import { holding } from './mats';
 import { Fans } from './fans';
 import { Slumps } from './slumps';
@@ -59,6 +60,7 @@ export class River {
   private readonly jams = new Jams();
   /** What grows in the rivers, and how much of it (`Flowing`). */
   private plants = { weeds: 0, holds: 0, bloom: 0 };
+  private holds: number | undefined;
   private readonly brooks = new Brooks();
   private readonly fans = new Fans();
   private readonly slumps = new Slumps();
@@ -130,18 +132,24 @@ export class River {
     }
     const { wild } = this.currents;
     const { year, rush, works = false, cleared = false } = scene;
-    const grows = !cleared && year?.bloom !== undefined;
+    const grows = year?.bloom !== undefined;
+    const leaves = cleared ? 0 : holding(wild, rush);
+    // What an event needs gone goes in some seconds, and comes back so.
+    const { holds = leaves } = this;
+    const turns = still ? 1 : JAMS.turns * passed;
+    this.holds = holds + clamp(leaves - holds, -turns, turns);
     this.plants = {
       weeds: weedy(year?.weeds, wild, rush),
-      holds: grows ? holding(wild, rush) : 0,
+      holds: grows ? this.holds : 0,
       bloom: year?.bloom ?? 0,
     };
     // Nobody works on a wild river, or while nothing moves.
     this.jams.update(
       this.ways.bridges,
       still ? 0 : passed,
-      grows ? (year.jams ?? 0) : 0,
-      works && !wild,
+      year?.jams ?? 0,
+      { leaves, works: works && !wild },
+      still,
     );
     this.went = wild ? this.went + this.currents.speed(0) * passed : 0;
     const { wide = Infinity } = scene;

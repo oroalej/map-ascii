@@ -48,3 +48,22 @@ it('opens a V down the river, up it when the tide has turned, and none on still 
   expect(-up).toBeGreaterThan(3 * down);
   expect(reach(0.02)[1]).toBeLessThan(ahead / 2);
 });
+
+it('goes on beating at its own pace after a long while, however the current changes', () => {
+  const them = new Tips();
+  const at = (clock: number, runs: number) => ({ ...scene(runs), clock, time: clock });
+  const drawn = (now: WildScene) => marksOf(them, now).map(({ marks }) => marks);
+  for (let i = 0; i < 200; i++) them.update(at(i * 4, 0.5));
+  const rounded = (marks: { glyph: string; x: number; y: number }[]) =>
+    marks.map(({ glyph, x, y }) => `${glyph}${Math.round(x)},${Math.round(y)}`).join(' ');
+  let changed = 0;
+  // Slowly stronger: from one frame to the next most of it stays as it is.
+  let last = drawn(at(800, 0.5));
+  for (let i = 1; i <= 40; i++) {
+    const now = drawn(at(800 + i / 20, 0.5 + i / 800));
+    const same = now.filter((marks, k) => rounded(marks) === rounded(last[k]!));
+    if (same.length < now.length / 2) changed++;
+    last = now;
+  }
+  expect(changed).toBeLessThan(20);
+});

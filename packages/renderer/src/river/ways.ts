@@ -60,7 +60,7 @@ export type Post = {
 };
 /** Where a road or the rails go over a river that is wide enough for posts. */
 export type Bridge = Pick<Post, 'at' | 'east' | 'south' | 'deck' | 'share'> & {
-  /** The same number whichever tiles have come. */
+  /** A number of its own, the same whichever tiles have come. */
   seed: number;
   /** A step of one meter along it, east and north, and how far along it the water ends, m. */
   along: Meters;
@@ -265,9 +265,10 @@ export function bridgesOf(tile: LifeTile, ways: readonly Way[], shore: Shore): B
     const wide = to - from;
     if (wide < POSTS.least) return [];
     const posts = Math.max(1, Math.round(wide / POSTS.apart) - 1);
-    return [{ at, along, from, to, east, south, deck, share, posts, seed: seedOf(at) }];
+    return [{ at, along, from, to, east, south, deck, share, posts, seed: ownNumber(at) }];
   });
 }
+const ownNumber = ([lng, lat]: LngLat) => (Math.imul(Math.round(lng * 1e5), 73_856_093) ^ Math.imul(Math.round(lat * 1e5), 19_349_663)) >>> 0; // prettier-ignore
 /** Where the posts of these bridges stand. */
 export const postsOf = (bridges: readonly Bridge[]): Post[] =>
   bridges.flatMap(({ at, along, from, to, posts, east, south, deck, share }, bridge) => {

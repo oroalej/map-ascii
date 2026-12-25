@@ -46,8 +46,11 @@ it('swims over in a line, taken down the river, and grazes its way back', () => 
   });
   // Each flops in once on each way over.
   const flops = frames.flatMap(({ cues = [] }) => cues.filter(({ kind }) => kind === 'flop'));
-  expect(flops.length % herd.length).toBe(0);
-  expect(flops.length).toBeGreaterThanOrEqual(herd.length);
+  const each = herd.map((_, i) => flops.filter(({ id }) => id === flops[i]?.id).length);
+  // The last way over may still go on.
+  expect(Math.min(...each)).toBeGreaterThan(0);
+  expect(Math.max(...each) - Math.min(...each)).toBeLessThanOrEqual(1);
+  expect(new Set(flops.map(({ id }) => id)).size).toBe(herd.length);
 });
 
 it('leaves wet tracks up the bank, which dry', () => {
@@ -58,6 +61,12 @@ it('leaves wet tracks up the bank, which dry', () => {
   const most = Math.max(...tracks);
   expect(most).toBeGreaterThan(10);
   expect(Math.min(...tracks.slice(tracks.indexOf(most)))).toBe(0);
+  // One after the other, also where the current is so weak that they have no way to go back.
+  const calm = play(new HerdCrossing(), 200, { current: () => 0 }).map(
+    ({ touches = [] }) => touches.filter(({ layer }) => layer === 'ground').length,
+  );
+  expect(Math.max(...calm)).toBeGreaterThan(10);
+  for (let i = 1; i < calm.length; i++) expect(calm[i - 1]! - calm[i]!).toBeLessThan(8);
 });
 
 it('stays on the bank at night, in rain, on a wild river, and while a boat goes by', () => {

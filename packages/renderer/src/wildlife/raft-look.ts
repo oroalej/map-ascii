@@ -12,6 +12,8 @@ export type RaftOf = 'petals' | 'leaves';
 const ASPECT = 1.66;
 const LOOKS = 5,
   WAYS = 16;
+/** Longer than this, in characters, they grow by more of them at a time: fewer drawings. */
+const COARSE = 12;
 /** How broad a raft is, of its length, and a line of leaves, m; how far that winds, m, and how often. */
 const BROAD = 0.4,
   LINE = { broad: 0.75, winds: 0.8, bends: 1.3 } as const;
@@ -79,12 +81,16 @@ type Afloat = {
 export function drawRaft(pen: Pen, { of, seed, size, grown, color, flow }: Afloat) {
   const long = size * (0.35 + 0.65 * grown);
   // Even numbers alone: fewer drawings, and it grows on both sides at a time.
-  const cols = Math.max(2, 2 * Math.round(long / pen.wide / 2));
-  const way = (Math.round((Math.atan2(flow.y, flow.x) / (2 * Math.PI)) * WAYS) + WAYS) % WAYS;
+  const steps = long / pen.wide > COARSE ? 4 : 2;
+  const cols = Math.max(2, steps * Math.round(long / pen.wide / steps));
+  // It lies the same whichever way it goes.
+  const turn = Math.round((Math.atan2(flow.y, flow.x) / (2 * Math.PI)) * WAYS);
+  const way = (turn + WAYS) % (WAYS / 2);
   const look: Look = { of, shape: seed % LOOKS, cols, way };
   const drawn = {
-    key: `raft/${of}/${look.shape}/${cols}/${way}`,
-    art: () => raftArt(look, cols * pen.wide),
+    // How broad a line of leaves is goes by how much a character covers.
+    key: `raft/${of}/${look.shape}/${cols}/${way}/${of === 'leaves' ? Math.round(24 * pen.wide) : 0}`,
+    art: () => raftArt(look, (cols * Math.max(1, Math.round(24 * pen.wide))) / 24),
     bare: true,
   };
   const paints: Paints = of === 'petals' ? [color, paler(color, 0.3), paler(color, 0.12)] : LEAF_PAINTS; // prettier-ignore

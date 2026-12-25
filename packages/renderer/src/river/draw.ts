@@ -272,8 +272,8 @@ function layPiles(jams: readonly Jam[], frame: DrawingFrame, water: LngLatBounds
   const [wide, tall] = [metersPerPx * box[0], metersPerPx * box[1]];
   piles.clear();
   for (const { bridge, up, cleared } of jams) {
-    const { at, along, from, to, east, south, deck } = bridge;
-    if (!inside(water, at, OFF)) continue;
+    const { at, along, from, to, east, south, deck, posts } = bridge;
+    if (!up || !inside(water, at, OFF)) continue;
     const [x, y] = slotOf(frame, ...at);
     // Along the bridge from the left bank to the right one; how much of that is across the river.
     const right = along[0] * -south - along[1] * east;
@@ -295,7 +295,8 @@ function layPiles(jams: readonly Jam[], frame: DrawingFrame, water: LngLatBounds
           east,
           south,
           up,
-          cleared,
+          // Both in one: a strip has no more room.
+          2 * posts + cleared,
         );
     piles.end();
   }
@@ -532,6 +533,7 @@ export function drawRiver(
       ...lit,
       ...muddyUniforms(frame.mud, held.banks.texture),
       ...toneUniforms(weather.year),
+      ...meters,
       u_ground: frame.groundPicks,
       u_clock: frame.time ? clock : 0,
       u_rain: frame.time ? rainMid(frame) : 0,

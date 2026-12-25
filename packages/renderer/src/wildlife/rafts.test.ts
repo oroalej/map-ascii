@@ -80,6 +80,12 @@ it('brings some from trees farther up than the view, down any river, and none ag
   );
   expect(later.length).toBeGreaterThan(1);
   for (const { at } of later) expect(at[0]).toBeLessThan(-70);
+  // Also on a river that comes from far away, and on one that is only known a little later.
+  const long = [{ ...ways[0]!, start: -900, steps: Array.from({ length: 160 }, (_, i) => step(9 * i - 1200)) }]; // prettier-ignore
+  const them = new Rafts();
+  them.update({ ...scene, rivers: { ...rivers, ways: [] }, clock: 0.2 });
+  const late = play(them, { ...scene, rivers: { ...rivers, ways: long } }, 5, 0.2);
+  expect(placesOf(late.at(-1)!).length).toBeGreaterThan(1);
   // Leaves only while it blows.
   const falls = { ...sceneIn({ sheds: 1 }), trees: [], rivers };
   expect(play(new Rafts(), falls, 3).at(-1)!.touches?.length).toBeGreaterThan(0);

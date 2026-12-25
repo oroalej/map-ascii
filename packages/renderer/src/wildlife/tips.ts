@@ -10,6 +10,7 @@ import type { LiveTouch, Pen } from '../touch/touches';
 import { crownsIn } from './crowns';
 import { Waters, type Spot } from './hyacinth-waters';
 import { inside } from './plane';
+import { currentAt } from './river';
 import type { LngLat, Troop, Wild, WildScene } from './scene';
 import { drawVee } from './vee';
 
@@ -45,7 +46,11 @@ const NOTHING: Wild = {};
 /** The green of bamboo, and of the rest: a little brighter than the weeds under water. */
 const GREENS = { bamboo: 0xc3dc5a, tree: 0x6fc24f } as const;
 
-type Tip = { at: LngLat; spot: Spot; seed: number; color: number };
+/**
+ * `down` is the way of the river there; how far the water has gone past it, m, and how often it has beaten
+ * to and fro are added up, so that neither jumps as the current changes.
+ */
+type Tip = { at: LngLat; spot: Spot; seed: number; color: number; down: Spot; went: number; beat: number }; // prettier-ignore
 
 export class Tips implements Troop {
   readonly today = true;
@@ -56,8 +61,6 @@ export class Tips implements Troop {
   private looked = -Infinity;
   private bounds: WildScene['bounds'] | undefined;
   private read: WildScene['read'];
-  /** How long the water has run since they came into the view, s. */
-  private went = 0;
 
   update(scene: WildScene): Wild {
     const { clock, wide, bounds, trees, year, species, read } = scene;
@@ -76,27 +79,29 @@ export class Tips implements Troop {
       this.look(scene, waters);
     }
     if (!this.tips.length) return NOTHING;
-    if (gone > 0 && gone < GAP) this.went += gone;
+    const passed = gone > 0 && gone < GAP ? gone : 0;
     const touches: LiveTouch[] = [];
-    for (const { at, spot, seed, color } of this.tips) {
-      const course = inside(bounds, at, 2) && waters.course(spot);
-      if (!course) continue;
-      const { speed } = course;
+    for (const tip of this.tips) {
+      const { at, seed, color, down } = tip;
+      const runs = currentAt(scene, at);
+      const speed = Math.abs(runs);
       const long = between(TIPS.long, sample(seed, 1, TAG));
       // The stronger the water runs, the faster it beats from side to side, and the less far.
       const beats = TIPS.beats[0] + TIPS.beats[1] * Math.min(2.5, speed);
-      const turn = 2 * Math.PI * (clock * beats + sample(seed, 2, TAG));
-      const swing = TIPS.swings * Math.sin(turn);
-      const { went } = this;
+      tip.beat += beats * passed;
+      tip.went += speed * passed;
+      if (!inside(bounds, at, 2)) continue;
+      const swing = TIPS.swings * Math.sin(2 * Math.PI * tip.beat);
+      const { went } = tip;
       touches.push({
         ...{ id: 0x6000_0000 + (seed & 0xfff_ffff), at, seconds: Infinity, age: 0 },
         ...{ layer: 'water', under: true },
         draw: (pen) => {
-          const way = { x: course.x, y: course.y };
+          const way = runs < 0 ? { x: -down.x, y: -down.y } : down;
           if (speed > TIPS.runs) {
             const far = Math.min(TIPS.longest, TIPS.vee[0] + TIPS.vee[1] * speed);
             const vee = { way, from: long * 0.5, long: far, opens: TIPS.opens };
-            drawVee(pen, { ...vee, went: went * speed + 7 * sample(seed, 3, TAG) });
+            drawVee(pen, { ...vee, went });
           }
           drawTip(pen, way, long, swing, color, seed);
         },
@@ -108,6 +113,7 @@ export class Tips implements Troop {
   private look(scene: WildScene, waters: Waters) {
     const { clock, trees = [], species, year, bounds, read } = scene;
     [this.bounds, this.read, this.looked] = [bounds, read, clock];
+    const known = new Map(this.tips.map((tip) => [tip.seed, tip]));
     this.tips = [];
     if (!species || !year) return;
     let count = 0;
@@ -129,7 +135,11 @@ export class Tips implements Troop {
         if (this.tips.some((tip) => Math.hypot(tip.spot.x - spot.x, tip.spot.y - spot.y) < TIPS.apart)) continue; // prettier-ignore
         has++;
         const color = look === BAMBOO ? GREENS.bamboo : GREENS.tree;
-        this.tips.push({ at: waters.from(spot), spot, seed: seed + i * 7919, color });
+        const own = seed + i * 7919;
+        const back = course.back ? -1 : 1;
+        const { went = 7 * sample(own, 3, TAG), beat = sample(own, 2, TAG) } = known.get(own) ?? {};
+        const down = { x: course.x * back, y: course.y * back };
+        this.tips.push({ at: waters.from(spot), spot, seed: own, color, down, went, beat });
       }
       if (has) count++;
       return false;
@@ -139,7 +149,6 @@ export class Tips implements Troop {
     this.waters = this.bounds = this.read = undefined;
     this.tips = [];
     this.clock = this.looked = -Infinity;
-    this.went = 0;
   }
 }
 

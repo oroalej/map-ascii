@@ -295,7 +295,7 @@ it('draws the mats along the banks and the piles at the bridges after the curren
   all.update([tile]);
   all.lay(shore);
   const { ways, posts, bridges } = all;
-  const jams = bridges.map((bridge) => ({ bridge, up: 0.8, cleared: 0 }));
+  const jams = bridges.map((bridge) => ({ bridge, up: 0.8, cleared: 0, crewed: true }));
   const flows = (zoom: number, more: Partial<RiverScene['flowing']>) =>
     draw(frameAt(zoom, { daylight: 1 }), still(), undefined, undefined, {
       ...{ ways, posts, speed: () => 0.5, wild: 0, ...BARE, ...more },
