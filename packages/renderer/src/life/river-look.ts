@@ -35,6 +35,24 @@ export const RIVER_STEP = 1 / 24;
  * and one mapped only as a line.
  */
 export const RiverPart = { water: 1, flood: 2, bed: 3, brook: 4 } as const;
+/**
+ * What a stretch of a river's bank is: a slope of grass, bare earth, stones, or the steep cut that the
+ * water makes on the outer side of a bend (raster/bank-kinds.ts). A sample of a bank has it
+ * (`BANK_KIND`), for the ground and for whatever else goes by the banks.
+ */
+export const BankKind = { grass: 0, earth: 1, stone: 2, cut: 3 } as const;
+/** How wide the slope of each is from above, m, from the water's edge to where the land is flat. */
+export const BANK_WIDE = [4.4, 3.6, 3.2, 2.2] as const;
+
+/**
+ * Numbers a sample of a bank: the bank itself, x and y; the water's edge at its lowest, and at its
+ * highest; how much of a sandbar it is there, 0–1; 1 where no strip leads to it from the sample
+ * before, at the start of a bank and in the tile's margin; and what the bank is there (`BankKind`).
+ */
+export const BANK_STRIDE = 9;
+/** Where in a sample its kind is. */
+export const BANK_KIND = 8;
+
 /** How far from the water the bed is as dry as it gets, m; and how much of a line is gravel then. */
 export const BED_RISE_M = 8;
 export const BROOK_GRAVEL = 0.4;

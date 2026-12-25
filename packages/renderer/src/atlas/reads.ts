@@ -25,6 +25,7 @@ import { floodHere, waterInReach } from './storm';
 import { shownFixtures } from './street';
 import { inPast } from './timeline';
 import { view, viewBounds } from './view';
+import { watered } from './wild';
 import { fogOffset, leavesLie } from './weather';
 import { species } from './year';
 
@@ -177,7 +178,11 @@ export const lookInView = (atlas: AtlasState, now: number) => {
     fireflies: answers.fireflies?.shown(now),
     frogs: !!wild.wildlife?.chorus.count,
     runoff: waterInReach(atlas)?.shows(viewBounds(atlas), characterMeters(atlas.camera)),
-    wild: screensSeen(atlas) ? [...(wild.wildlife?.seen ?? []), 'screens'] : wild.wildlife?.seen,
+    wild: [
+      ...(wild.wildlife?.seen ?? []),
+      ...(watered(atlas)?.seen(characterMeters(atlas.camera)) ?? []),
+      ...(screensSeen(atlas) ? (['screens'] as const) : []),
+    ],
     festive: events.festive?.seen,
     crops: inPast(atlas) ? undefined : wild.fields?.crops(characterMeters(atlas.camera)),
     ages: !!picture.programs?.roads && !inPast(atlas),

@@ -42,7 +42,8 @@ bool isStreet(vec2 at) { return madeAt(at) == ${Ground.street} || inside(at) > 0
 void main() {
   vec2 mid = middle(), way = normalize(v_flow.xy), side = vec2(-way.y, way.x);
   int made = madeAt(mid);
-  if (made == ${Ground.none} || isStreet(mid)) discard;
+  // Where it reaches the river it is a fan in that (fans.ts).
+  if (made == ${Ground.none} || made == ${Ground.water} || isStreet(mid)) discard;
   float s = v_way.x, off = v_way.y, half_ = off < 0.0 ? v_way.z : v_way.w;
   // At least as wide as the line of characters that it always is.
   float least = 0.5 * dot(abs(side), u_box) / u_perMeter;

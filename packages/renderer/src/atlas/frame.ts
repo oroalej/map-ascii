@@ -132,6 +132,7 @@ const drawnNow = (
           : answers.touching,
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
+      brooks: watered(atlas)?.drawBrooks,
       waterLit: watered(atlas)?.lit({ view: v, weather, focused: isFocused(atlas.focus) }),
       light: answers.flashlight?.beam,
       carried: atlas.holds.carried,
@@ -239,8 +240,11 @@ const drawOver = (
     accent: picture.themeRes.uniforms.accent,
     ...(drawn && {
       awake: drawn.awake,
-      drawMud: (at) =>
-        slopes.mud?.draw(gl, picture.programs!, { ...drawn, ...at }, sharedTime(atlas)),
+      drawMud: (at) => {
+        const [programs, all] = [picture.programs!, { ...drawn, ...at }];
+        const mud = slopes.mud?.draw(gl, programs, all, sharedTime(atlas));
+        return watered(atlas)?.drawMud(gl, programs, all, mud) ?? mud;
+      },
       drawGround: (at) => {
         modules.drawings!.drawGround(gl, picture.programs!, picture.targets!, { ...drawn, ...at });
         if (drawn.tilt) modules.tiltRead ??= new modules.drawings!.TiltRead();

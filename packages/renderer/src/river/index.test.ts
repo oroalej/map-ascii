@@ -82,3 +82,11 @@ it('is heard behind the posts of a bridge, the louder the faster it runs, and no
   vi.spyOn(river['currents'], 'speed').mockReturnValue(0);
   expect(heard(0)).toEqual([]);
 });
+
+it('names the banks for the legend while they are close enough to be told', () => {
+  const { river } = settled();
+  expect(river.seen(0.5)).toEqual([]);
+  river['ways'].lay(river['shore']);
+  expect(river.seen(0.5)).toEqual(['banks']);
+  expect(river.seen(5)).toEqual([]);
+});

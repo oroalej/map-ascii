@@ -78,6 +78,8 @@ export type DrawingFrame = PickGrid & {
   waterLit?: number | undefined;
   /** Draws the rice plots, in a city that has them (fields/). */
   paddies?: Drawing | undefined;
+  /** Draws the creeks (river/brooks.ts), over the lines that they are without; whether it did. */
+  brooks?: ((...given: Parameters<Drawing>) => boolean) | undefined;
   /** Draw the rainwater that runs down the streets, while there is any: near, and from afar (runoff/). */
   runoff?: { readonly near: Drawing; readonly far: Drawing } | undefined;
   /** Lamps, signals, poles, flags and what the season hangs up; and the signals' clock, if it `runs`. */

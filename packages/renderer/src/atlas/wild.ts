@@ -164,6 +164,7 @@ export const flowWater = (atlas: AtlasState) => {
     {
       ...{ clock, moment: day.moment, rush, swell: swollen(atlas), year: year.nature },
       wide: characterMeters(atlas.camera),
+      relief: atlas.slopes.heights,
       mud: atlas.slopes.mud?.runs
         ? (at) => {
             const mud = atlas.slopes.mud!.gauge([...at], 12);
