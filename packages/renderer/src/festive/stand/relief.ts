@@ -189,7 +189,7 @@ export class Relief {
     const { cols, rows } = this.stage;
     if (col < 0 || row < 0 || col >= cols || row >= rows) return undefined;
     const i = row * cols + col;
-    if (!this.highs[i] || this.highs[i]! <= over * FINE) return undefined;
+    if (!this.highs[i] || this.highs[i] <= over * FINE) return undefined;
     return [col + this.hearts[i * 2]! - MIDDLE, row + this.hearts[i * 2 + 1]! - MIDDLE];
   }
 }
