@@ -431,11 +431,12 @@ const int HEAVIER[${HEAVIER.length}] = ${ints(HEAVIER)};
 int heavier(int glyph, vec3 color, float lit) {
   return lit > 0.5 && peakOf(color) > 0.0 ? (glyph & 128) | HEAVIER[glyph & 127] : glyph;
 }
-// A character's color in lightning: a pale blue, the brighter the brighter it is itself. The paper and
-// the names stay as they are, so the screen as a whole hardly brightens.
+// A character's color in lightning: a pale blue, the brighter the brighter it is itself, and only the
+// bolt stays as white as it is. The paper and the names stay as they are, so the screen as a whole
+// hardly brightens.
 vec3 flashed(vec3 color) {
-  float peak = peakOf(color);
-  return mix(color, vec3(${LIGHTNING.color.map(float).join(', ')}) * mix(${float(LIGHTNING.ink)}, 1.0, peak), u_flash);
+  float peak = peakOf(color), white = smoothstep(0.96, 1.0, min(color.r, min(color.g, color.b)));
+  return mix(color, vec3(${LIGHTNING.color.map(float).join(', ')}) * mix(${float(LIGHTNING.ink)}, 1.0, peak), u_flash * (1.0 - white));
 }
 `;
 

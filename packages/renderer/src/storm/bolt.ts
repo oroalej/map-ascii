@@ -31,12 +31,12 @@ export const BOLT = {
   least: raisedOf(6),
   chance: 0.5,
   /** And only so far out, from the middle (0) to the edge of the screen (1), or there is no room for it. */
-  out: [0.2, 0.62],
+  out: [0.16, 0.55],
   /** The screen is looked over in steps of so many CSS px. */
   steps: 36,
   /** So many kinks, and as many more with every so many characters; and how far off its way each goes, as a share of its length. */
   kinks: [5, 9],
-  strays: 0.075,
+  strays: 0.06,
   /** Its branches: how many, how long, as a share of it, and how far they turn from its way, radians. */
   branches: [4, 7],
   long: [0.1, 0.28],
@@ -46,20 +46,20 @@ export const BOLT = {
   /** How bright it is while it still shows in each of its colors, from white on. */
   colors: [0.6, 0.27, 0.12, 0.05],
   /** So many sparks fly so far, m, but so many characters at least, for so long, s. */
-  sparks: 15,
-  far: 3.6,
-  farthest: 7,
+  sparks: 14,
+  far: 4.6,
+  farthest: 9.5,
   flies: 0.95,
   /** Where it hit it glows on for so long, s. */
   glows: 2.6,
 } as const;
 
 const SEEN = utilitySeed('lightning:seen');
-/** From white hot to a dull red, and what draws each, of a spark and of what glows on. */
+/** From white hot to a dull red, and what draws each, of a spark, which is a stroke at first, and of what glows on. */
 const HEAT = [
-  ['*', 0xffffff],
-  ['+', 0xfff0a0],
-  ["'", 0xffc24a],
+  [undefined, 0xffffff],
+  [undefined, 0xfff0a0],
+  ['+', 0xffc24a],
   ['.', 0xd8702a],
 ] as const;
 const EMBERS = [
@@ -99,7 +99,8 @@ export function targetOf(id: number, { size, seen, ground, metersPerPx }: Aim): 
       if (from < out[0] || from > out[1]) continue;
       const there = seen([x, y]);
       if (!there || !(there.built || there.leaves) || there.high < least) continue;
-      const score = there.high * (1 + chance * sample(id, i, 31));
+      // The nearer to the middle, the longer it is.
+      const score = there.high * (1.4 - from) * (1 + chance * sample(id, i, 31));
       if (score > (best?.score ?? 0)) best = { score, top: [x, y], ...there };
     }
   if (!best) return undefined;
@@ -168,8 +169,10 @@ type Cell = { glyph: string; col: number; row: number };
 /** All its characters at a zoom: the bolt, `dim` ones of its branches, and sparks with how far along their way each is. */
 type Shape = {
   wide: number;
+  /** What is kept clear round the bolt, so that it stands apart from what is drawn with strokes too. */
+  clear: { col: number; row: number }[];
   bolt: (Cell & { dim: number })[];
-  sparks: { col: number; row: number; share: number; lasts: number }[];
+  sparks: (Cell & { share: number; lasts: number })[];
   embers: { col: number; row: number; lasts: number }[];
 };
 
@@ -191,11 +194,11 @@ function drawnAs(id: number, way: Meters, wide: number, tall: number): Shape {
     const turn = ((i + 0.8 * sample(id, i, 43)) / BOLT.sparks) * 2 * Math.PI;
     const far = reach * (0.45 + 0.55 * sample(id, i, 44));
     const lasts = 0.55 + 0.45 * sample(id, i, 45);
-    for (let k = 1; k <= 24; k++) {
-      const off = (far * k) / 24;
-      const [col, row] = [Math.round((off * Math.cos(turn)) / wide), Math.round((off * Math.sin(turn)) / tall)]; // prettier-ignore
-      if (free(col, row)) sparks.push({ col, row, share: k / 24, lasts });
-    }
+    const ray = filled([[0, 0], [far * Math.cos(turn), far * Math.sin(turn)]], 0.3 * Math.min(wide, tall)); // prettier-ignore
+    const line = strokes(ray, wide, tall);
+    line.forEach((cell, k) => {
+      if (free(cell.col, cell.row)) sparks.push({ ...cell, share: k / line.length, lasts });
+    });
   }
   const characters = Math.hypot(way[0] / wide, way[1] / tall);
   const step = 0.3 * Math.min(wide, tall);
@@ -203,15 +206,25 @@ function drawnAs(id: number, way: Meters, wide: number, tall: number): Shape {
   shapeOf(id, way, characters).forEach((corners, branch) => {
     const line = strokes(filled(corners, step), wide, tall);
     line.forEach((cell, i) => {
-      // It is as thick as two of them where it is near the eye.
-      const near = !branch && i > 0.45 * line.length;
-      if (free(cell.col, cell.row)) bolt.push({ ...cell, dim: branch ? 1 + i / line.length : 0 });
-      const beside = cell.glyph === '-' ? ([0, 1] as const) : ([1, 0] as const);
-      if (near && free(cell.col + beside[0], cell.row + beside[1]))
-        bolt.push({ ...cell, col: cell.col + beside[0], row: cell.row + beside[1], dim: 0.4 });
+      const { glyph, col, row } = cell;
+      if (branch) {
+        if (free(col, row)) bolt.push({ ...cell, dim: 1 + i / line.length });
+        return;
+      }
+      // It is solid in its middle, with a stroke along it on each side.
+      if (free(col, row)) bolt.push({ glyph: '#', col, row, dim: 0 });
+      const [right, down] = glyph === '-' ? [0, 1] : [1, 0];
+      for (const side of i > 0.35 * line.length ? [1, -1] : [1])
+        if (free(col + side * right, row + side * down))
+          bolt.push({ glyph, col: col + side * right, row: row + side * down, dim: 0.5 });
     });
   });
-  return { wide, bolt, sparks, embers };
+  const clear: Shape['clear'] = [];
+  for (const { col, row, dim } of [...bolt, ...sparks.map((cell) => ({ ...cell, dim: 1 }))])
+    for (let down = -1; down <= 1; down++)
+      for (let right = dim < 1 ? -2 : -1; right <= (dim < 1 ? 2 : 1); right++)
+        if (free(col + right, row + down)) clear.push({ col: col + right, row: row + down });
+  return { wide, bolt, clear, sparks, embers };
 }
 
 /** How bright the bolt is so long after it struck, 0-1. */
@@ -222,7 +235,7 @@ export const shineOf = ({ since, twice }: Pick<Strike, 'since' | 'twice'>) =>
   );
 
 function draw(
-  { bolt, sparks, embers }: Shape,
+  { bolt, clear, sparks, embers }: Shape,
   strike: Pick<Strike, 'since' | 'twice'>,
   mark: Pen['mark'],
 ) {
@@ -232,11 +245,12 @@ function draw(
     const color = BOLT.colors.findIndex((least) => shine * (1 - 0.35 * dim) >= least);
     if (color >= 0) mark(glyph, col, row, BLUE[color as 0 | 1 | 2 | 3], true);
   }
+  if (shine >= BOLT.colors[2]) for (const { col, row } of clear) mark(' ', col, row, 0, true);
   const flown = since / BOLT.flies;
-  for (const { col, row, share, lasts } of sparks) {
+  for (const { glyph: stroke, col, row, share, lasts } of sparks) {
     // Each has gone by there, ever slower, and leaves nothing behind it.
     if (flown > lasts * (0.12 + 0.88 * share ** 1.6)) continue;
-    const [glyph, color] = HEAT[Math.min(HEAT.length - 1, Math.floor((flown / lasts) * HEAT.length))]!; // prettier-ignore
+    const [glyph = stroke, color] = HEAT[Math.min(HEAT.length - 1, Math.floor((flown / lasts) * HEAT.length))]!; // prettier-ignore
     mark(glyph, col, row, color, true);
   }
   for (const { col, row, lasts } of embers) {
@@ -271,6 +285,7 @@ export class Bolts implements Sight {
     return [
       {
         ...{ id, at: heard.at, high, age: since, seconds: BOLT.glows, layer: 'over' },
+        fore: true,
         draw: ({ wide, tall, mark }) => {
           if (this.shape?.wide !== wide) this.shape = drawnAs(id, way, wide, tall);
           draw(this.shape, { since, twice }, mark);

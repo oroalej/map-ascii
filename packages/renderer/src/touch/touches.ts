@@ -79,6 +79,8 @@ export type Touch = {
    * characters does so by itself.
    */
   glides?: boolean | 'apart';
+  /** It is up in the air, so near the eye that the rain comes down behind it. */
+  fore?: boolean;
   /** It lies under whoever moves, boats too, where the rest of its layer goes over them. */
   under?: boolean;
   /** One that glides among others like it, over and under them: each stays whole where two of them meet. */
