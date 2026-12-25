@@ -82,15 +82,15 @@ void main() {
   if (glyph >= 0) {
     if (glyph == '"') glyph = ''';
     else if (glyph == '-') glyph = foam > 0.4 ? '=' : '~';
-    put(overRain(glyph), ink(1.3 + 1.1 * bright, foam), seen);
+    put(overRain(glyph), ink(1.8 + 1.3 * bright, foam), seen);
     return;
   }
-  // Flecks of foam along its edge, and between the lanes dark water.
+  // Flecks of foam along its edge, and between the lanes darker water.
   if (shore > 0.72 && half_ > least) {
     glyph = (dice & 7u) == 0u ? 'o' : (dice & 7u) < 3u ? '.' : (dice & 7u) < 5u ? ''' : ' ';
     put(overRain(glyph), ink(1.9, 0.9), seen);
     return;
   }
-  put((dice & 3u) == 0u ? '~' : overRain((dice & 12u) == 0u ? '-' : ' '), ink(1.0, 0.0), seen);
+  put((dice & 3u) == 3u ? overRain(' ') : overRain((dice & 1u) == 0u ? '~' : '-'), ink(1.0 + 0.5 * float((dice >> 4u) & 3u) / 3.0, 0.0), seen);
 }
 `);

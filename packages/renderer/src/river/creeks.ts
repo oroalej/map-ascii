@@ -248,7 +248,7 @@ export class Creeks {
       ...placeUniforms(programs.roads, targets, frame),
       u_slots: frame.slots,
       // Only ever doubled, or the lanes would slide as the zoom changes.
-      u_lane: 2 ** Math.ceil(Math.log2(frame.box[1] * frame.metersPerPx)),
+      u_lane: 1.4 * 2 ** Math.round(Math.log2(frame.box[1] * frame.metersPerPx)),
       u_unit: 2 ** Math.ceil(Math.log2(Math.max(frame.box[0] * frame.metersPerPx, 0.25))),
       u_went: this.went,
       u_near: near,
