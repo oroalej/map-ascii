@@ -675,7 +675,7 @@ void main() {
   if (turned) tone = min(tone + 1, 2);
   float flower = float(speck >> 10u & 255u) / 255.0;
   bool gone = foliage && v_year.x < 0.99 && stays < bareTo(v_year.x);
-  float fresh = foliage && !gone && v_sprout.y < 0.99 ? freshness(stays, float(fate >> 8u & 255u) / 255.0) : 0.0;
+  float fresh = foliage && !gone && min(v_sprout.x, v_sprout.y) < 0.99 ? freshness(stays, float(fate >> 8u & 255u) / 255.0) : 0.0;
   // New leaves let the light through: no deep shade between them.
   // Of an old giant's bare boughs none is hidden, and what hangs on them hangs far out.
   bool flowers = foliage && flower < v_tree.z * (giant ? 1.3 * length(vec2(slot) * u_box) / v_tree.x : 1.0) && !(giant && gone && bough >= 0);

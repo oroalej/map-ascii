@@ -157,7 +157,7 @@ Where to see them (the Month is in the menu under "Sky and season"):
 | What | When | Where |
 |---|---|---|
 | Mangoes in bloom | Month January | `/naga?lat=13.6202&lng=123.1806&z=20&month=1` |
-| New leaves in copper | Month May | `/naga?lat=13.6202&lng=123.1806&z=20&month=5` |
+| New leaves in copper | Month June | `/naga?lat=13.6202&lng=123.1806&z=20&month=6` |
 | Yellow bamboo, and green again | Month March, then June | `/naga?lat=13.63346&lng=123.1971&z=19.3&month=3` |
 | An old acacia, and its birds | any month; the birds with the Time at 17:30 | `/naga?lat=13.62534&lng=123.18307&z=19.3` |
 | An old balete | any month | `/naga?lat=13.62010&lng=123.17981&z=20` |
