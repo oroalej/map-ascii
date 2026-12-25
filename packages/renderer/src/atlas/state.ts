@@ -343,6 +343,7 @@ const openTiles = (atlas: AtlasState) => {
   if (options.climate?.overgrowth) source.setOvergrowth();
   if (options.unpaved || options.concrete) source.setSurfaces(options.unpaved, options.concrete);
   if (options.quartersUrl) source.setQuarters(new URL(options.quartersUrl, atlas.canvas.ownerDocument.baseURI).href); // prettier-ignore
+  if (options.greensUrl) source.setGreens(new URL(options.greensUrl, atlas.canvas.ownerDocument.baseURI).href); // prettier-ignore
   return cache;
 };
 

@@ -104,6 +104,8 @@ export type CityAtlasProps = {
   concrete?: string | undefined;
   /** Whether its neighborhoods differ (`<slug>.quarters.json`). */
   quarters?: boolean;
+  /** Whether it has what grows where no map says (`<slug>.greens.pmtiles`). */
+  greens?: boolean;
   humpsDerived?: boolean;
 };
 
@@ -126,6 +128,7 @@ export function CityAtlas({
   unpaved,
   concrete,
   quarters = false,
+  greens = false,
   humpsDerived = false,
 }: CityAtlasProps) {
   const {
@@ -226,6 +229,7 @@ export function CityAtlas({
         unpaved={unpaved}
         concrete={concrete}
         quarters={quarters}
+        greens={greens}
         humpsDerived={humpsDerived}
       />
       <MapMenu

@@ -13,7 +13,8 @@ import { step as relief } from './09-relief';
 import { step as runoff } from './10-runoff';
 import { step as silt } from './11-silt';
 import { step as quarters } from './12-quarters';
-import { step as lay } from './13-lay';
+import { step as greens } from './13-greens';
+import { step as lay } from './14-lay';
 import { cityContext } from './step';
 
 const steps = [
@@ -29,6 +30,7 @@ const steps = [
   runoff,
   silt,
   quarters,
+  greens,
   lay,
 ];
 

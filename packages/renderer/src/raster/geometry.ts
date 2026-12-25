@@ -1473,6 +1473,7 @@ export function buildTileGeometry(
           Flags.frontage |
           (frontage & 1 ? Flags.frontageLow : 0) |
           (frontage & 2 ? Flags.frontageHigh : 0);
+      if (feature.properties.wild === true) flags |= Flags.wild;
       const variant = variantCode(className, giant?.variant ?? feature.properties.variant);
       const { shop_lng, shop_lat, shop_radius_m } = feature.properties;
       const shopPosition =
@@ -2276,7 +2277,14 @@ export function buildTileGeometry(
             life.field(featureId, className, polygon);
           if (folkloreSidecars && !isRegion && className === 'grass')
             life.field(featureId, className, polygon);
-          if (lawnSidecars && !isRegion && className === 'grass') life.lawn(polygon);
+          // Grass that nobody has mapped is no lawn: houses may be built there.
+          if (
+            lawnSidecars &&
+            !isRegion &&
+            className === 'grass' &&
+            feature.properties.wild !== true
+          )
+            life.lawn(polygon);
           if (folkloreSidecars && !isRegion && className === 'building_hospital') {
             const center = ringCentroid(outer);
             // signedArea is the doubled shoelace area, so divide by two before finding a radius.

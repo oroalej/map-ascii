@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CityMeta } from '@atlas/shared';
+import { normalizeCredits, type CityMeta } from '@atlas/shared';
 import { isCityMeta } from './guards';
 
 export type MetaState =
@@ -25,3 +25,24 @@ export async function readCityMeta(
   if (!isCityMeta(meta) || meta.slug !== slug) throw new Error(`Invalid city meta for ${slug}`);
   return { status: 'ready', meta };
 }
+
+/**
+ * With the credits of what is made apart from the published tiles and may be newer than they are
+ * (`<slug>.greens.pmtiles`); one the meta has already is not said twice.
+ */
+export const withCredits = (
+  state: MetaState,
+  credits: readonly (string | undefined)[],
+): MetaState =>
+  state.status === 'ready'
+    ? {
+        ...state,
+        meta: {
+          ...state.meta,
+          attribution: normalizeCredits([
+            ...state.meta.attribution,
+            ...credits.filter((credit) => credit !== undefined),
+          ]),
+        },
+      }
+    : state;

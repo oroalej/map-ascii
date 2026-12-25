@@ -17,6 +17,7 @@ import {
   TIER_STEP,
   PavingVariant,
   pavingOverrideDepth,
+  wildDepth,
 } from '../classes';
 import { ROOF_HALF, ROOF_REACH, RoofBit } from '../glyphs/roofs';
 import { ROAD_AREA_ZOOM } from '../glyphs/select';
@@ -29,6 +30,9 @@ import { WIND_PRESETS, WIND_VARIATION } from '../life/wind';
 /** Matches the strength used by raster geometry's reserved crown sweep. */
 export const CROWN_WIND_MAX =
   Math.max(...Object.values(WIND_PRESETS)) * (1 + WIND_VARIATION.breathe);
+
+/** What the satellites' map (raster/greens.ts) is made of. */
+const WILD = ['trees', 'grass', 'farmland'];
 
 export const cellVertex = /* glsl */ `#version 300 es
 layout(location = 0) in vec2 a_pos;
@@ -104,6 +108,7 @@ void main() {
   if ((int(a_meta.z + 0.5) & ${Flags.crossing}) != 0 && a_meta.y == 0.0) depth -= ${TIER_STEP * 0.01};
   // Grounds (no height) go under the grass, parks, and water on them.
   if (u_ground[cls] == 1 && a_meta.y == 0.0) depth = u_groundDepth;
+  if (a_meta.y == 0.0 && (int(a_meta.z + 0.5) & ${Flags.wild}) != 0 && (${WILD.map((name) => `cls == ${classId(name)}`).join(' || ')})) depth = ${float(wildDepth())};
   // Classes outside their zoom band are pushed out of the depth range (clipped).
   float vis = u_vis[cls];
   if (vis <= 0.0) depth = 2.0;

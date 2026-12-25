@@ -11,7 +11,8 @@ import { assertPublishedTourGroups } from '@/lib/published-tour-groups';
 import CityPage from './page';
 
 vi.mock('@/lib/tiles-version', () => ({ tilesVersion: vi.fn(() => Promise.resolve('1234abcd')) }));
-vi.mock('@/lib/city-meta', () => ({
+vi.mock('@/lib/city-meta', async (original) => ({
+  ...(await original<typeof import('@/lib/city-meta')>()),
   readCityMeta: vi.fn().mockResolvedValue({ status: 'missing' }),
 }));
 vi.mock('@/components/CityAtlas', () => ({ CityAtlas: () => null }));
