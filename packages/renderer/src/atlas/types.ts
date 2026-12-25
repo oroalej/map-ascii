@@ -6,6 +6,7 @@ import type {
   DialogueChoice,
   EmergencyData,
   FacadeLook,
+  ScreenLook,
   HistoryScene,
   MountainRain,
   ProcessionRoute,
@@ -203,6 +204,8 @@ export type AtlasOptions = {
   climate?: ClimateConfig;
   /** What some buildings' walls look like (its pack's `facades`), once the map is tilted. */
   facades?: readonly FacadeLook[];
+  /** Its big LED screens (its pack's `screens`). */
+  screens?: readonly ScreenLook[];
   /**
    * Fetches where rainwater runs down its streets (`<slug>.runoff.json`), asked for once it rains
    * hard; without it, rain only makes puddles.

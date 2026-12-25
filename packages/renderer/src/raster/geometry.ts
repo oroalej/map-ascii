@@ -140,6 +140,7 @@ import {
 } from './tile-space';
 import { wallRecords } from './wall-records';
 import { LampState, placeSeed, placeTileLamps, type LitLine } from '../life/lights';
+import { LONE, placeLoneLamps, type Cottage, type Lane } from './lone-lamps';
 import { RiverPart } from '../life/river-look';
 
 const CROWN_SWEEP_FACTOR =
@@ -1055,6 +1056,9 @@ function sideBand(
   ]);
 }
 
+/** A house in the fields is no higher than this, m: what is may be a mill or a school. */
+const COTTAGE_M = 7;
+
 /** Exact dimensions; marking quads must not inherit road strips' extended caps. */
 function addMarkingQuad(
   fills: Builder,
@@ -1120,6 +1124,8 @@ export function buildTileGeometry(
    * room to be old, so that none is large in one year and small in the next.
    */
   today?: Record<string, TileLayerLike>,
+  /** Whether lone lamps stand where no streetlights do (raster/lone-lamps.ts): nobody knows of any in the past. */
+  loneLamps = true,
 ): TileGeometry {
   const unitMeters = tile ? metersPerUnit(tile) : undefined;
   const folkloreSidecars = folklore && !!tile && tile.z >= LIFE_TILE_MIN_ZOOM;
@@ -1163,6 +1169,10 @@ export function buildTileGeometry(
   const walkingLines: { points: TilePoint[]; width: number; id: number }[] = [];
   const inTileAt = (p: TilePoint) => p.x >= 0 && p.x < EXTENT && p.y >= 0 && p.y < EXTENT;
   const litLines: LitLine[] = [];
+  /** Where a lone lamp may stand (raster/lone-lamps.ts). */
+  const lanes: Lane[] = [];
+  const cottages: Cottage[] = [];
+  const fields: TilePoint[][][] = [];
   const utilities: UtilityRecord[] = [];
   const rawSeasonal: string[] = [];
   const residential: ResidentialSite[] = [];
@@ -1854,7 +1864,14 @@ export function buildTileGeometry(
         if (isLitRoad(className, isRegion)) {
           const street = hashString(String(feature.properties.name ?? featureId));
           for (const line of rings) litLines.push({ points: line, width, street });
-        }
+        } else if (!isRegion && (className === 'road_minor' || (dirt && !road)))
+          for (const points of rings)
+            lanes.push({
+              points,
+              width,
+              id: hashString(featureId),
+              track: !road || /^highway=(service|track)/.test(String(feature.properties.kind)),
+            });
         if (road && !isRegion)
           for (const line of rings)
             glow?.street(line, className === 'road_major' ? Lit.major : className === 'road_mid' ? Lit.mid : Lit.minor); // prettier-ignore
@@ -1959,6 +1976,9 @@ export function buildTileGeometry(
             if (site) compactRoofs.push(site);
           }
           if (finest && !isRegion && className === 'trees') groves.push(polygon);
+          if (!isRegion && className === 'farmland') fields.push(polygon);
+          else if (!isRegion && className === 'building' && height > 0 && height <= COTTAGE_M)
+            cottages.push({ ring: polygon[0]!, id: hashString(featureId) });
           if (!isRegion) {
             // Compound grounds stay walkable for their own population, but never host peddlers.
             if (
@@ -2264,6 +2284,12 @@ export function buildTileGeometry(
     const streets: number[] = [];
     const lamps = placeTileLamps(litLines, unitMeters, EXTENT, origin, streets);
     life.addLamps(lamps, false, 'streetlight', streets);
+    if (loneLamps && tile.z >= LONE.zoom) {
+      const lit = litLines.map(({ points }) => points);
+      const across = MERCATOR_METERS / (EXTENT * 2 ** tile.z);
+      const lone = placeLoneLamps({ lanes, cottages, fields, lit }, unitMeters, across, EXTENT, origin); // prettier-ignore
+      life.addLamps(lone, false, 'bulb');
+    }
   }
 
   const roadsOf = new Map<ReturnType<typeof ground>, RoadMesh>();

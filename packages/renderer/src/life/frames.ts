@@ -8,11 +8,11 @@ export function frameBetween(from: TileId, to: TileId) {
   return { x: (from.x * scale - to.x) * EXTENT, y: (from.y * scale - to.y) * EXTENT, scale };
 }
 
+/** What metric coordinates are measured in: from a tile's corner, in its meters. */
+export type MetricFrame = { tile: TileId; perMeter: number };
+
 /** Affine transform between metric body coordinates, using structural tile owners. */
-export function metricFrame(
-  from: { tile: TileId; perMeter: number },
-  to: { tile: TileId; perMeter: number },
-) {
+export function metricFrame(from: MetricFrame, to: MetricFrame) {
   const frame = frameBetween(from.tile, to.tile);
   frame.x /= to.perMeter;
   frame.y /= to.perMeter;

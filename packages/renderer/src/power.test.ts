@@ -72,10 +72,25 @@ describe('a switched streetlight', () => {
     expect(power.fixtures(posts)).toBe(posts);
     expect(power.press(post(0), start, false)).toBe('off');
     expect(power.lit(lamps)).toEqual([light(12)]);
+    // Not even the light of one that was coming on.
+    const rising = { ...post(0), rising: { pool: 0.5, tint: 1 } } as StreetFixture;
+    expect(power.fixtures([rising])).toMatchObject([{ out: true, rising: undefined }]);
     expect(power.fixtures(posts).map((fixture) => 'out' in fixture)).toEqual([true, true, false]);
     expect(power.press(post(1), start + 2000, false)).toBe('on');
     expect(power.lit(lamps)).toHaveLength(3);
     expect(power.busy).toBe(true);
+  });
+
+  it('keeps its color through off and on, but not the flicker of a broken one', () => {
+    const lamps = [{ ...light(0), seed: 21 }];
+    power.press(post(0), start, false);
+    power.press(post(0), start + 1000, false);
+    power.tick(start + 60_000, false);
+    expect(power.lit(lamps)[0]!.seed).toBe(21);
+    expect(power.lit([{ ...lamps[0]!, state: LampState.flicker }])[0]).toMatchObject({
+      state: LampState.working,
+      seed: 5,
+    });
   });
 
   it('is dark for whoever flies to it once it is off, by day, and if it is broken', () => {

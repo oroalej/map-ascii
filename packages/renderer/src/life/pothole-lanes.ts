@@ -154,7 +154,8 @@ export class HoleLanes {
    */
   step(holes: readonly Hole[], atOnce: boolean) {
     const { muted, life } = this,
-      { narrows } = life;
+      { narrows } = life,
+      before = this.lanes.size;
     let same = holes === this.holes;
     holes.forEach((hole, i) => {
       const mute = hole.shut || (!!narrows && this.besideWorks(hole));
@@ -167,6 +168,7 @@ export class HoleLanes {
     this.due ||= !same;
     if (this.due && (same || !atOnce)) this.settle();
     if (this.lanes.size) this.follow();
+    if (before || this.lanes.size) life.memos.changed();
   }
   private besideWorks({ line, side, from, to }: Hole): boolean {
     const { life } = this,
