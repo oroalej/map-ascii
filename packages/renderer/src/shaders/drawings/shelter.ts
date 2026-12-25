@@ -9,6 +9,9 @@ import { reachedGlsl, SHELTER } from '../../life/shelter';
 import { float } from '../float';
 import { castVertex } from '../shadows';
 
+/** How many characters it reaches past the view on every side, across and down (drawings/shelter.ts). */
+export const MARGIN = [24, 14] as const;
+
 export const shelterVertex = castVertex;
 
 export const shelterFragment = /* glsl */ `#version 300 es
@@ -46,15 +49,16 @@ uniform sampler2D u_shelter;
 uniform float u_under;         // 0-1: how far the rain has got under the trees and the roofs
 uniform bool u_shaded;         // whether the shade was cast
 ${reachedGlsl}${shadedWetGlsl}
-vec2 castAt(vec2 at) {
-  ivec2 slot = ivec2(floor((at + u_offset) / u_box)), most = textureSize(u_shelter, 0) - 1;
+uniform ivec2 u_moved;         // how many characters the view has gone since that
+vec2 castAt(vec2 at, ivec2 moved) {
+  ivec2 slot = ivec2(floor((at + u_offset) / u_box)) + ivec2(${MARGIN.join(', ')}) + moved, most = textureSize(u_shelter, 0) - 1;
   // Its rows go up, as in any picture drawn with the casts.
   return texelFetch(u_shelter, clamp(ivec2(slot.x, most.y - slot.y), ivec2(0), most), 0).rg;
 }
 // How deep in the shade a place lies all day, 0-1.
-float shadeAt(vec2 at) { return u_shaded ? castAt(at).g : 0.0; }
+float shadeAt(vec2 at) { return u_shaded ? castAt(at, u_moved).g : 0.0; }
 // How much of the rain reaches a place, 0-1.
 float openAt(vec2 at) {
-  return u_under >= 1.0 ? 1.0 : reached(castAt(at).r, u_under);
+  return u_under >= 1.0 ? 1.0 : reached(castAt(at, ivec2(0)).r, u_under);
 }
 `;

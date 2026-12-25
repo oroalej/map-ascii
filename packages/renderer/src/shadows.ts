@@ -266,7 +266,11 @@ export function drawCasts(
   targets: CellTargets,
   { view, grid, placement, layers, species, weather, lighting }: Omit<CastFrame, 'sun' | 'moon'>,
   fall: readonly [number, number, number],
-  { walls = true, leaves }: { walls?: boolean; leaves?: WebGLTexture } = {},
+  {
+    walls = true,
+    woods: wooded = true,
+    leaves,
+  }: { walls?: boolean; woods?: boolean; leaves?: WebGLTexture } = {},
 ): void {
   const { u_meterOrigin: origin, u_meterStep: step } = lighting;
   const perMeter = view.cellDev.w / step[0];
@@ -313,7 +317,7 @@ export function drawCasts(
   // Trees cast nothing without a sun; walls still darken the ground at their foot.
   if (fall[2] > 0) {
     draw(1, 'trees');
-    if ([...layers.region, ...layers.tiles].some(({ mesh }) => mesh.woods)) {
+    if (wooded && [...layers.region, ...layers.tiles].some(({ mesh }) => mesh.woods)) {
       setChangedUniforms(program, { u_cast: 2 }, programs.fullUniforms);
       gl.bindVertexArray(programs.emptyVao);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, woods.size[0] * woods.size[1]);
