@@ -208,7 +208,8 @@ it('draws the current down the river and behind the posts, over the rain, and tu
   const { tile } = riverOn({ wide: 40, bridges: [0] });
   shore.update([tile]);
   const all = new Ways(() => 1);
-  all.update([tile], shore);
+  all.update([tile]);
+  all.lay(shore);
   const rainy = { rain: 0.5, wind: null, waterFeatures: true };
   const day = { daylight: 1, weather: rainy } as unknown as Partial<DrawingFrame>;
   const flows = (zoom: number, speed: number) =>

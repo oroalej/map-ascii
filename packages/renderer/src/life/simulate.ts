@@ -13480,7 +13480,7 @@ export class LifeWorld {
         if (!found || this.keepsStill(owner)) continue;
         const { life, person } = found;
         if (life.momentHost.moments.busy(person) || person.crossingWait?.waiting) continue;
-        const spooked = sunAltitude < LOOKS.dark && cue.kind === 'creak';
+        const spooked = sunAltitude < LOOKS.dark && cue.kind === 'creak' && !cue.calm;
         // Whoever sits, works or waits for something only looks up from it.
         if (!life.engaged(person)) {
           if (spooked && 'kind' in person) life.hurry(person, this.clock);

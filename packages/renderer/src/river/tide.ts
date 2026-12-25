@@ -82,6 +82,7 @@ export class Currents {
   private phase: number | undefined;
   private ahead = 0;
   private moon = 0;
+  private strong = 1;
   private asked: Date | undefined;
   private clock = 0;
 
@@ -106,17 +107,18 @@ export class Currents {
       this.phase += Math.max(-most, Math.min(most, left));
     }
     const moonlit = 2 * moonIllumination(moment) - 1;
-    const strong = 1 + CURRENT.springs * (2 * moonlit * moonlit - 1);
-    this.now.tide = {
-      height: strong * Math.cos(this.phase),
-      rate: -strong * Math.sin(this.phase),
-    };
+    this.strong = 1 + CURRENT.springs * (2 * moonlit * moonlit - 1);
+    this.now.tide = this.tideAt(this.phase);
   }
 
-  /** The visitor turns it: to where the tide comes in at its fastest or, if it does, to where it goes out. */
+  /** The visitor turns it: a river that runs down, or is about to, up with the tide at its fastest. */
   turn() {
-    const comes = Math.sin(this.moon + this.ahead) < -0.35;
-    this.ahead = wrapped((comes ? 1 : -1) * (Math.PI / 2) - this.moon);
+    const goal = this.moon + this.ahead;
+    const back = speedOf({ ...this.now, tide: this.tideAt(goal) }, 1) < 0;
+    this.ahead = wrapped((back ? 1 : -1) * (Math.PI / 2) - this.moon);
+  }
+  private tideAt(phase: number): Tide {
+    return { height: this.strong * Math.cos(phase), rate: -this.strong * Math.sin(phase) };
   }
 
   /** What the tide does, in a city that has one. */
@@ -124,6 +126,8 @@ export class Currents {
     const { tide } = this.now;
     if (!tide) return undefined;
     if (speedOf(this.now, 1) < -CURRENT.turned) return 'turned';
+    // Rain from the mountain comes down too hard for any tide to turn it.
+    if (speedOf({ ...this.now, tide: this.tideAt(-Math.PI / 2) }, 1) >= 0) return 'washed';
     if (Math.abs(tide.rate) < 0.45) return tide.height > 0 ? 'high' : 'low';
     return tide.rate > 0 ? 'rising' : 'falling';
   }

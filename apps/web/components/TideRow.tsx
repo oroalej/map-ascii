@@ -16,6 +16,7 @@ export const TIDES: Record<TideNow, string> = {
   high: 'High tide. The river runs slowly.',
   falling: 'The tide is going out, and the river runs fast.',
   low: 'Low tide. The river runs down to the sea.',
+  washed: 'Rain from the mountain pushes the tide back out.',
 };
 
 /** The river that the tide turns: what it does now, the way there, and to turn it. */
@@ -24,6 +25,7 @@ export function TideRow({ tide: { river } }: { tide: TideConfig }) {
   const small = useSmallScreen();
   const tide = useTide();
   const there = useAtRiver(river);
+  const off = tide ? (tide === 'washed' ? TIDES.washed : undefined) : 'The river has not loaded.';
   const name = river.name.en!;
   // On phones the menu would cover where the map goes.
   const goThere = () => {
@@ -50,14 +52,10 @@ export function TideRow({ tide: { river } }: { tide: TideConfig }) {
         <button
           type="button"
           className={styles.action}
-          aria-disabled={!tide}
-          title={
-            tide
-              ? 'Turn the current round, and the boats and water hyacinths with it'
-              : 'The river has not loaded.'
-          }
+          aria-disabled={off !== undefined}
+          title={off ?? 'Turn the current round, and the boats and water hyacinths with it'}
           onClick={() => {
-            if (!tide) return;
+            if (off) return;
             goThere();
             useAtlasInstance.getState().atlas?.turnTide();
           }}

@@ -21,6 +21,9 @@ import { Ways } from './ways';
 /** Waves are heard at a bank from this height on, 0-1, and those of one boat there only so often, s. */
 const LAPS = { from: 0.12, apart: 4.2 } as const;
 
+/** How long the ways of the water may take of a frame, ms. */
+const LAYS = 3;
+
 export class River {
   private readonly shore = new Shore();
   private readonly trails = new Trails(this.shore);
@@ -46,17 +49,24 @@ export class River {
     this.bounds = bounds;
     if (!this.shore.update(tiles, river)) return;
     this.glints.clear();
-    this.ways.update(tiles, this.shore);
+    this.ways.update(tiles, river);
   }
 
-  /** The boats of a frame, before those that their waves rock (wildlife/). */
-  update(scene: WildScene, still = false) {
-    const { clock, bounds, tall } = scene;
-    const passed = Math.min(1, Math.max(0, clock - this.clock));
+  /**
+   * The current of a frame, also where nobody lives and nothing moves: then it is `still`, and what
+   * would turn it does so at once.
+   */
+  flow(scene: Pick<WildScene, 'clock' | 'moment' | 'rush' | 'year'>, still = false) {
+    const passed = Math.min(1, Math.max(0, scene.clock - this.clock));
+    this.clock = scene.clock;
     this.currents.update(scene, still);
     for (const post of this.ways.posts)
       post.went += Math.abs(this.currents.speed(post.share)) * WAKES.pace * passed;
-    this.clock = clock;
+  }
+
+  /** The boats of a frame, before those that their waves rock (wildlife/). */
+  update(scene: WildScene) {
+    const { clock, bounds, tall } = scene;
     this.tall = tall;
     this.trails.update(scene);
     const cues: WildCue[] = [];
@@ -94,6 +104,8 @@ export class River {
   readonly draw: Drawing = (gl, programs, targets, frame) => {
     const { fixtures, agents, daylight, weather, time, clock } = frame;
     const lampDay = weather.lampDay ?? daylight;
+    // A little with each frame, or the map would halt whenever a tile comes; all of it on one at rest.
+    if (waterLit(frame)) this.ways.lay(this.shore, time ? LAYS : undefined);
     drawRiver(gl, programs, targets, frame, {
       glints: () =>
         this.glints.of({ fixtures, agents, lampDay, bounds: this.bounds, time, clock }, RIVER.most),

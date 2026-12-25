@@ -156,7 +156,15 @@ export type WildSound =
  * `id` is whose voice it is. One that is `asked` for answers the visitor's own click, so it is heard
  * wherever on the screen it is.
  */
-export type WildCue = { kind: WildSound; id: number; lng: number; lat: number; asked?: true };
+export type WildCue = {
+  kind: WildSound;
+  id: number;
+  lng: number;
+  lat: number;
+  asked?: true;
+  /** It frightens nobody, also in the dark: a boat's rope is no bamboo that creaks by itself. */
+  calm?: true;
+};
 export type Troop = {
   /** It is of our own day: in a past year there is none of it. */
   readonly today?: true;

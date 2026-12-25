@@ -825,7 +825,8 @@ export type Atlas = {
   getTide(): TideNow | null;
   /**
    * Turn it: a river that runs down is made to run back up, and the other way round, within half a
-   * minute. The moon has it again once the map shows another hour.
+   * minute; not while rain from the mountain comes down hard (`washed`). The moon has it again once
+   * the map shows another hour.
    */
   turnTide(): void;
   /** Whether it is dark enough on the map for the flashlight to shine (`darkchange`). */
@@ -2047,10 +2048,8 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       });
     // They know those of the fields as they do everyone else: an egret goes with a plow as well.
     // The waves of the boats, before what floats is rocked by them.
-    if (watered()) water!.update(wildScene(all, cursor), reducedMotion);
+    if (watered()) water!.update(wildScene(all, cursor));
     else water?.clear();
-    const tide = watered()?.tide ?? null;
-    if (tide !== tideTold) emit('tidechange', (tideTold = tide));
     if (wildlife)
       all = wildlife.update({ ...wildScene(all, cursor), wind, gust, trees: crownTiles });
     for (const cues of [fields?.cues, water?.cues, wildlife?.cues])
@@ -4172,6 +4171,15 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
   /** What was last said of its tide. */
   let tideTold: TideNow | null = null;
   const watered = () => (inPast() || playbill.story ? undefined : water);
+  /** The rivers' current and the tide, also with Life off or reduced motion: then nothing eases. */
+  const flowWater = () => {
+    const now = watered();
+    const { rush } = nature;
+    const clock = lifePause.time;
+    now?.flow({ clock, moment: shownMoment, rush, year: nature }, !lifeActive());
+    const tide = now?.tide ?? null;
+    if (tide !== tideTold) emit('tidechange', (tideTold = tide));
+  };
   const loadWater = () =>
     void import('./river').then(
       (of) => {
@@ -4860,6 +4868,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         midnight,
       });
       water?.settle(landTiles, restRiver, viewBounds());
+      flowWater();
       gatherPalay();
       // Life, then its lights and candle clocks, before select: grass ink follows this frame's
       // lamps (passes.ts frameLighting). Neither reads the select pass's output.
@@ -6420,7 +6429,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     canRainOnMountain,
     getMountainRain: () => mountain?.pour.now ?? null,
     getTide: () => tideTold,
-    turnTide: () => watered()?.turnTide(),
+    turnTide() {
+      watered()?.turnTide();
+      drawDirty = true;
+    },
     isDark: nightCame,
     setEmergency(data) {
       emergency = data;

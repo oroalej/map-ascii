@@ -31,16 +31,16 @@ export const MOORINGS = {
   most: 6,
   /** Where a character covers more ground than this, m, there are none: from zoom 18 on. */
   far: 2,
-  /** How far off the bank a post stands, m; and what is left between a boat and the next post. */
+  /** How far off the bank a post stands, m; and what is left free between a boat and the next post. */
   post: 2.6,
-  between: 1.6,
-  /** How long the ropes are, m, and how much of the river's width a boat may swing over. */
+  between: 0.8,
+  /** How long the ropes are, m, and how much of the river's width a boat may swing over: boats go by. */
   rope: [1.1, 1.8],
-  across: 0.6,
+  across: 0.45,
   /** So far outside the view, m, they are already there, and are forgotten. */
   comes: 15,
   stays: 60,
-  /** How close an event on the river may be, m, and another boat or where animals bathe. */
+  /** How close to the view an event on the river may be, m, and to a post another boat or where animals bathe. */
   event: 300,
   room: 9,
   /** How often it is looked round, s; after what way, m; and how many cells in a frame. */
@@ -94,6 +94,13 @@ function rowAt(spot: Spot, rivers: Rivers, shore: Shore): Mooring[] {
   const { seed, side } = spot;
   const count = Math.round(between(MOORINGS.row, pick(seed, 0)));
   const boats: Mooring[] = [];
+  /** What would lie at the next post: the wide ones with outriggers only where there is a lot of room. */
+  const wished = (own: number, fits: (vehicle: Mooring['vehicle'], rope: number) => boolean) => {
+    const [rope, dice] = [between(MOORINGS.rope, pick(own, 1)), pick(own, 2)];
+    const vehicle =
+      dice < 0.45 && fits('banca', rope) ? 'banca' : dice < 0.75 ? 'baroto' : 'rowboat';
+    return { rope, vehicle, reach: rope + VEHICLES[vehicle].length } as const;
+  };
   let at = spot.at;
   for (let i = 0; i < count; i++) {
     const own = drawSeedOf(seed, i);
@@ -101,27 +108,26 @@ function rowAt(spot: Spot, rivers: Rivers, shore: Shore): Mooring[] {
     const banks = flow && shore.reach(at, flow.out, SPOTS.bank);
     if (!banks) break;
     const wide = banks[1] - banks[0];
-    const rope = between(MOORINGS.rope, pick(own, 1));
-    const fits = (vehicle: Mooring['vehicle']) =>
+    const fits = (vehicle: Mooring['vehicle'], rope: number) =>
       MOORINGS.post + rope + VEHICLES[vehicle].length < MOORINGS.across * wide;
-    // The wide ones with outriggers only where there is a lot of room.
-    const dice = pick(own, 2);
-    const vehicle = dice < 0.45 && fits('banca') ? 'banca' : dice < 0.75 ? 'baroto' : 'rowboat';
-    if (!fits(vehicle)) break;
-    const { length } = VEHICLES[vehicle];
+    const { rope, vehicle, reach } = wished(own, fits);
+    if (!fits(vehicle, rope)) break;
+    const { length, width } = VEHICLES[vehicle];
     const post = from(
       at,
       flow.out[0] * (banks[1] - MOORINGS.post),
       flow.out[1] * (banks[1] - MOORINGS.post),
     );
-    const reach = rope + length;
     if (!shore.knows(post) || shore.bridged(post, reach + 3)) break;
     const way = Math.atan2(flow.along[1], flow.along[0]);
     boats.push({
       ...{ seed: own, post, way, open: side, vehicle, long: rope + length / 2, rope },
       ...{ turn: 0, turning: 0, laps: 0 },
     });
-    const step = reach + MOORINGS.between;
+    // Neither they nor the next one may reach the other's post, whichever way round they lie.
+    const next = wished(drawSeedOf(seed, i + 1), () => true);
+    const beam = Math.max(width, VEHICLES[next.vehicle].width) / 2;
+    const step = Math.max(reach, next.reach) + beam + MOORINGS.between;
     at = from(at, flow.along[0] * step, flow.along[1] * step);
   }
   return boats;
@@ -181,7 +187,8 @@ export class Moorings implements Troop {
         const [lng, lat] = place.middle;
         const seen = inside(bounds, [lng, lat]);
         const tell = (kind: 'creak' | 'lap', asks = false) => {
-          if (seen) cues.push({ kind, id: boat.seed, lng, lat, ...(asks && { asked: true }) });
+          if (seen)
+            cues.push({ kind, id: boat.seed, lng, lat, calm: true, ...(asks && { asked: true }) });
         };
         // Its rope and post creak as it is halfway round, right across the current.
         if (before > Math.PI / 2 !== boat.turn > Math.PI / 2) tell('creak');
@@ -256,7 +263,7 @@ export class Moorings implements Troop {
     for (const { kind, event, line, lng, lat, known } of agents) {
       const boat = kind === 'boat';
       // A procession on the river has the banks to itself.
-      if (event && (boat || line)) {
+      if (event && (boat || line) && inside(bounds, [lng, lat], MOORINGS.event)) {
         this.rows.clear();
         return;
       }

@@ -237,9 +237,10 @@ export type TideConfig = {
 };
 /**
  * What the tide does in the city's rivers. It is `turned` while it comes in so strongly that the
- * river runs back up; otherwise it only holds the water up as it rises.
+ * river runs back up; otherwise it only holds the water up as it rises. It is `washed` out while rain
+ * from the mountain comes down too hard for any tide to turn that.
  */
-export type TideNow = 'rising' | 'turned' | 'high' | 'falling' | 'low';
+export type TideNow = 'rising' | 'turned' | 'high' | 'falling' | 'low' | 'washed';
 
 /**
  * A monthly value on a zero-based city day: a month's own in its middle, and on the way from one to

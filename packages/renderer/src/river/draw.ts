@@ -239,7 +239,7 @@ function layFlow({ ways, posts, speed }: Flowing, frame: DrawingFrame, curls: bo
   const outside = ([x, y]: readonly [number, number]) =>
     x < -OFF / wide || x > slots[0] + OFF / wide || y < -OFF / tall || y > slots[1] + OFF / tall;
   count = flows.length = wakes.length = 0;
-  for (const { seed, steps } of ways) {
+  for (const { seed, start, steps } of ways) {
     let from = count;
     const end = () => {
       const points = (count - from) / STRIP_STRIDE;
@@ -259,7 +259,7 @@ function layFlow({ ways, posts, speed }: Flowing, frame: DrawingFrame, curls: bo
         lay(
           slot[0] - (south * off) / wide,
           slot[1] + (east * off) / tall,
-          along,
+          start + along,
           off,
           left,
           right,

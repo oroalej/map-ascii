@@ -1,4 +1,6 @@
 import { expect, it } from 'vitest';
+import type { LifeTile } from '../life/simulate';
+import { EXTENT } from '../raster/tile-space';
 import { riverOn } from '../wildlife/fishing-testing';
 import { metersTo } from '../wildlife/frog-testing';
 import { Shore } from '../wildlife/shore';
@@ -9,7 +11,8 @@ const waysOn = (...[options]: Parameters<typeof riverOn>) => {
   const shore = new Shore();
   shore.update([tile]);
   const ways = new Ways(() => 0.5);
-  ways.update([tile], shore);
+  ways.update([tile]);
+  ways.lay(shore);
   return { ways, shore, tile, at };
 };
 
@@ -18,7 +21,7 @@ for (const degrees of [0, 65, 200])
     const { ways } = waysOn({ degrees, wide: 44 });
     expect(ways.ways).toHaveLength(1);
     const { steps } = ways.ways[0]!;
-    expect(steps.length).toBeGreaterThan(50);
+    expect(steps.length).toBeGreaterThan(30);
     const turn = (degrees * Math.PI) / 180;
     steps.forEach((step, i) => {
       expect(step.east).toBeCloseTo(Math.cos(turn), 1);
@@ -26,7 +29,9 @@ for (const degrees of [0, 65, 200])
       expect(step.share).toBe(0.5);
       expect(Math.abs(step.left - 22)).toBeLessThan(1.5);
       expect(Math.abs(step.right - 22)).toBeLessThan(1.5);
-      if (i) expect(step.along - steps[i - 1]!.along).toBeCloseTo(WAYS.step, 0);
+      // The tile's edge cuts the first and the last short.
+      if (i > 1 && i < steps.length - 1)
+        expect(step.along - steps[i - 1]!.along).toBeCloseTo(WAYS.step, 0);
     });
   });
 
@@ -53,6 +58,61 @@ it('takes two roads side by side for one bridge, and puts none in narrow water',
 it('keeps the curls of a post that was there already as other tiles come', () => {
   const { ways, shore, tile } = waysOn({ wide: 44, bridges: [20] });
   ways.posts[0]!.went = 123;
-  ways.update([tile], shore);
+  // The river falls a little.
+  ways.update([tile], -0.01);
+  ways.lay(shore);
   expect(ways.posts[0]!.went).toBe(123);
+});
+
+it('goes on over the edge of a tile, where both have the river, as one', () => {
+  const { tile } = riverOn({ wide: 44, bridges: [20] });
+  /** The same shapes, as the tile so many to the east has them. */
+  const next = (by: number): LifeTile => {
+    const { coords, areas = [] } = tile.life;
+    const moved = (x: number) => x - by * EXTENT;
+    const life = {
+      ...tile.life,
+      coords: coords.map((at, i) => (i % 2 ? at : moved(at))),
+      areas: areas.map((area) => ({
+        ...area,
+        rings: area.rings.map((ring) => ring.map(({ x, y }) => ({ x: moved(x), y }))),
+      })),
+      banks: undefined,
+    } as unknown as LifeTile['life'];
+    return { key: `${by}`, tile: { ...tile.tile, x: tile.tile.x + by }, life };
+  };
+  for (const tiles of [
+    [tile, next(1), next(-1)],
+    [next(1), tile, next(-1)],
+  ]) {
+    const shore = new Shore();
+    const ways = new Ways(() => 0.5);
+    // One after the other, as they come.
+    tiles.forEach((_, i) => {
+      const some = tiles.slice(0, i + 1);
+      shore.update(some);
+      ways.update(some);
+      while (!ways.lay(shore, 0));
+    });
+    const all = ways.ways
+      .map(({ seed, start, steps }) => ({
+        seed,
+        from: metersTo(steps[0]!.at)[0],
+        to: metersTo(steps.at(-1)!.at)[0],
+        begins: start + steps[0]!.along,
+        ends: start + steps.at(-1)!.along,
+      }))
+      .sort((a, b) => a.from - b.from);
+    expect(all.length).toBeGreaterThan(1);
+    // Its very ends are right on the bank.
+    expect(all[0]!.from).toBeLessThan(-240);
+    expect(all.at(-1)!.to).toBeGreaterThan(240);
+    for (let i = 1; i < all.length; i++) {
+      expect(all[i]!.from).toBeCloseTo(all[i - 1]!.to, 1);
+      expect(all[i]!.begins).toBeCloseTo(all[i - 1]!.ends, 0);
+      expect(all[i]!.seed).toBe(all[0]!.seed);
+    }
+    // Nor does the bridge stand there twice.
+    expect(ways.posts).toHaveLength(3);
+  }
 });

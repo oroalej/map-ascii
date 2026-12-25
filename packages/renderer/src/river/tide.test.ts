@@ -89,6 +89,24 @@ describe('the city’s currents', () => {
     after(them, out, 32, 34);
     expect(them.tide).toBe('falling');
   });
+  it('turns the river round at any hour, but not against rain from the mountain', () => {
+    for (let hour = 0; hour < 12.4; hour += 0.5)
+      for (const level of [-1, 0, 1]) {
+        const them = new Currents(TIDE);
+        const moment = new Date(HIGH + hour * HOUR);
+        const scene = { clock: 0, moment, year: { river: level } };
+        them.update(scene, true);
+        const before = Math.sign(them.at(CITY));
+        them.turn();
+        them.update(scene, true);
+        expect(Math.sign(them.at(CITY))).toBe(-before);
+        them.update({ ...scene, rush: 1 }, true);
+        expect(them.tide).toBe('washed');
+        them.turn();
+        them.update({ ...scene, rush: 1 }, true);
+        expect(them.at(CITY)).toBeGreaterThan(0);
+      }
+  });
   it('is the moon’s again at another hour, and at once with reduced motion', () => {
     const them = new Currents(TIDE);
     after(them, out, 1);
