@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { fileURLToPath } from 'node:url';
 import type { ReactElement } from 'react';
 import { loadCityPacks } from '@atlas/content';
 import { runtimeCityLife, runtimeFacades } from '@atlas/shared';
@@ -80,6 +81,25 @@ describe('city page client boundary', () => {
       expect(runtime!.periods).toEqual(pack.dialogue.periods);
       expect(JSON.stringify(runtime)).not.toMatch(/"(sources|exchanges|choices|lines|also)"/);
     }
+  });
+  it('shows a city that has nothing but its config', async () => {
+    const root = new URL('../../../../packages/content/src/__fixtures__/second', import.meta.url);
+    const { packs, errors } = await loadCityPacks(fileURLToPath(root));
+    expect(errors).toEqual([]);
+    vi.mocked(loadCity).mockResolvedValue(packs[0]!);
+    const page = (await CityPage({
+      params: Promise.resolve({ city: 'puerto-inventado' }),
+    })) as PageElement;
+    const { runtimeGzip, ...props } = page.props.children.props;
+    expect(props).toMatchObject({
+      name: 'Puerto Inventado',
+      subdivisionLabel: 'barrio',
+      timezone: 'America/Santiago',
+      quarters: false,
+      hasTours: false,
+      hasHistory: false,
+    });
+    expect(decodeInlineRuntime(runtimeGzip)).toEqual({ dishes: [] });
   });
   it('supports a city without a speech catalog', async () => {
     const { packs } = loadedPacks;
