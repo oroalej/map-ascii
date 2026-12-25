@@ -2,7 +2,7 @@
  * What the city does in the street: road works, building sites with their crane, fallen branches, the
  * crew at the wires, and the tarps over stalls.
  */
-import { JIB, MUDDY, SIZES, WORKS } from '../../characters';
+import { CONE_LAMP, JIB, JOINT, MUDDY, SIZES, WET_SLAB, WORKS } from '../../characters';
 import type { FallenBranch } from '../../life/branches';
 import { CellBit } from '../../life/config';
 import { BOOM } from '../../life/line-repair';
@@ -15,6 +15,7 @@ import { branchColors, branchStamp, witheredIn } from '../branch';
 import { buildingColors } from '../construction';
 import { GLIDES } from '../glide';
 import { ringsOn, RIPPLES, shapeOf, splashAt } from '../potholes';
+import { isSlab } from '../slabs';
 import { artStamp } from '../stamps';
 import { tarpDraw } from '../tarps';
 import { CREW, WORKS_TALL, worksStamp } from '../works';
@@ -24,6 +25,7 @@ import { LAMPED, SPRAY, STALL_ROOM, TALL } from './figures';
 import { courseOf, idOf, ownOf, whim } from './known';
 import { add, cast, count, drawn, list, OVER_CARS } from './list';
 import { CREAM, mixed } from './looks';
+import { CONELIGHT, FLOODLIGHT, lamplight } from './lights';
 import type { Pen } from './pen';
 import { STRIDE } from './sheet';
 import { mark } from './stamp';
@@ -88,13 +90,17 @@ export function works(
   const { size, tall, time, wide } = pen;
   const { kind, amount = 1, stage, high = 0, gate } = thing;
   const site = kind === 'lot' || kind === 'building';
-  const lies = !['cone', 'sack', 'mixer'].includes(kind);
+  const lies = !['cone', 'sack', 'mixer', 'floodlight'].includes(kind);
   // From afar only what fills some of the street; from z17.5 on, all of it.
-  if (wide > 2.85 && kind !== 'pit' && kind !== 'crane' && !site) return;
+  const slab = isSlab(kind);
+  if (wide > 2.85 && kind !== 'pit' && !slab && kind !== 'crane' && !site) return;
+  const lamp = thing.lamp && pen.frame.daylight < 0.4;
+  if (lamp && kind === 'floodlight') lamplight(pen, x, y, 1, FLOODLIGHT);
+  else if (lamp && wide < SIZES[3]) lamplight(pen, x, y, 1, CONELIGHT);
   pen.flags |= CellBit.vehicle | CellBit.person | Flag.bare;
   const hole = kind === 'pothole';
   const left = kind === 'skid' || kind === 'shards';
-  if (kind === 'lot' || kind === 'pit' || hole || left) pen.flags |= Flag.lies;
+  if (kind === 'lot' || kind === 'pit' || hole || left || slab) pen.flags |= Flag.lies;
   if (kind === 'lot' || stage === 'pit') pen.flags |= Flag.beside;
   // A bag between two people who take it from each other isn't lost under them.
   if (kind === 'sack') {
@@ -115,7 +121,18 @@ export function works(
   const [paint, accent, crown] =
     kind === 'building'
       ? buildingColors(thing)
-      : [WORKS[kind], ...(left ? [SHARDS.red, SHARDS.amber] : [WORKS.hut, hole ? MUDDY : CREAM])];
+      : kind === 'slab'
+        ? [mixed(WET_SLAB, WORKS.slab, much), JOINT]
+        : kind === 'mesh'
+          ? [WORKS.mesh, WORKS.bars]
+          : lamp
+            ? [WORKS[kind], kind === 'cone' ? CONE_LAMP : 0xffffff, CREAM]
+            : [
+                WORKS[kind],
+                ...(left
+                  ? [SHARDS.red, SHARDS.amber]
+                  : [kind === 'barrier' ? CREAM : WORKS.hut, hole ? MUDDY : CREAM]),
+              ];
   // Another of the bits catches the light now and then.
   const look = kind === 'shards' ? Math.floor(time * 0.7) & 3 : thing.look;
   // What is large has more ways to lie, and a long strip most of all, or its ends would leave the
@@ -128,8 +145,8 @@ export function works(
   if (height > 0.1)
     pen.casting = { height, length: thing.length, width: thing.width, dims: kind === 'building' };
   const key = lies
-    ? `${kind}${way}/${length}/${width}/${step}/${stage}${high}${gate}${hole ? shapeOf(thing) : left ? look : ''}`
-    : `${kind}${size}`;
+    ? `${kind}${way}/${length}/${width}/${step}/${stage}${high}${gate}${hole ? shapeOf(thing) : left || slab ? look : ''}`
+    : `${kind}${lamp ? 'lit' : ''}${size}`;
   // On the way to another month it gets on with each frame, however much else is drawn anew.
   if (kind === 'building' && !pen.sheet.slots.has(key)) pen.fresh = Math.max(pen.fresh, 1);
   add(
@@ -137,7 +154,7 @@ export function works(
     key,
     () =>
       worksStamp(
-        { ...thing, length, width, amount: step, ...(left && { look }) },
+        { ...thing, length, width, amount: step, ...(left && { look }), ...(lamp && { lamp }) },
         size,
         (way / ways) * 2 * Math.PI,
         [wide, tall],
@@ -299,7 +316,9 @@ export function atWork(pen: Pen, { lng, lat, cones }: VisibleAgent) {
   const { lamp } = BOOM_COLORS;
   pen.flags = CellBit.vehicle | held(pen, 'traffic') | Flag.high;
   pen.nearer = 2000;
+  pen.base = BOOM.high[0];
   mark(pen, '*', x + fx * BOOM.lamp, y + fy * BOOM.lamp, lamp, true);
+  pen.base = 0;
   pen.nearer = 0;
   if (pen.size > LAMPED) return;
   pen.flags = CellBit.vehicle | CellBit.person | held(pen, 'traffic');
@@ -323,19 +342,24 @@ export function boom(
   pen.body = true;
   const put = (glyph: string, px: number, py: number, color: number) => {
     pen.flags = over;
+    pen.base =
+      BOOM.high[0] + ((BOOM.high[1] - BOOM.high[0]) * Math.hypot(px - left, py - top)) / far;
     mark(pen, glyph, px, py, color);
   };
   pen.nearer = OVER_CARS;
   const [left, top] = [x + pen.fx * BOOM.turns, y + pen.fy * BOOM.turns];
   const [tipX, tipY] = pxOf(pen, ...to);
   const reach = [(tipX - left) / box[0], (tipY - top) / box[1]] as const;
+  const far = Math.hypot(tipX - left, tipY - top) || 1;
   for (const { glyph, col, row, joint } of armMarks(reach, size))
     put(glyph, left + col * box[0], top + row * box[1], joint ? hinge : arm);
   // Bare, or its margin would cut the arm off it.
   pen.flags = over | Flag.bare;
   pen.nearer++;
+  pen.base = BOOM.high[1];
   add(pen, `basket${size}`, () => artStamp(BASKETS[size]!), tipX, tipY, basket, hat, vest);
   pen.nearer = 0;
+  pen.base = 0;
   if (!works || !time) return;
   for (const { glyph, col, row, color } of arcMarks(time, idOf(agent) ?? 0, BASKETS[size]!)) {
     pen.flags = CellBit.bird;

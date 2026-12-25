@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { BANK_STRIDE, FLOOD_REACH, isBed } from '../life/river-level';
+import { BANK_KIND } from '../life/river-look';
 import { bankMesh, BANKS, isRiver, packBanks, riverBanks, type Bank } from './banks';
 import { EXTENT, insidePolygon, metersPerUnit, type TilePoint } from './tile-space';
 
@@ -195,6 +196,28 @@ it('goes on at the same width in the next tile', () => {
   };
   for (const side of [-1, 1])
     expect(Math.abs(reach(here, EXTENT, side) - reach(there, 0, side))).toBeLessThan(2.5);
+});
+
+it('gives each sample a kind, in stretches, the same one where the next tile goes on', () => {
+  const kinds = (from: number) =>
+    banksOf(60, from).banks.flatMap(({ samples }) =>
+      Array.from({ length: samples.length / BANK_STRIDE }, (_, i) => {
+        const [x, y] = samples.slice(i * BANK_STRIDE);
+        return { x: x! + from, y: y!, kind: samples[i * BANK_STRIDE + BANK_KIND]! };
+      }),
+    );
+  const [here, there] = [kinds(0), kinds(EXTENT)];
+  expect(new Set(here.map(({ kind }) => kind)).size).toBeGreaterThan(2);
+  // In the margins both have the same stretch of river.
+  let [both, alike] = [0, 0];
+  for (const { x, y, kind } of here) {
+    const twin = there.find((one) => Math.hypot(one.x - x, one.y - y) < units(4));
+    if (!twin) continue;
+    both++;
+    if (twin.kind === kind) alike++;
+  }
+  expect(both).toBeGreaterThan(2);
+  expect(alike / both).toBeGreaterThan(0.8);
 });
 
 it('has the mesh hold the bed first and then the high water, a quad from sample to sample', () => {

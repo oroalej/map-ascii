@@ -120,18 +120,19 @@ function sirenLights(
 
 /** Lists all that shines in the frame but the screens and the lone lamps. */
 export function shining(frame: DrawingFrame, shine: (light: Shine) => void) {
-  const { agents, view, placement, blackout, metersPerPx, fieldFires = [] } = frame;
+  const { agents, view, placement, storms, metersPerPx, fieldFires = [] } = frame;
   let sirens: { agent: VisibleAgent; off: number }[] | undefined;
   for (const agent of agents) {
     if (agent.kind === 'train') {
       if (!agent.parked && agent.ahead && agent.side) trainLights(frame, agent, shine);
-    } else if (agent.beacon && isEmergencyCraft(agent.vehicle)) {
+    } else if (agent.beacon && !agent.parked && isEmergencyCraft(agent.vehicle)) {
+      // One that is parked, as at a checkpoint, only blinks: its beams would drown what stands there.
       const [col, row] = placement.toCell(agent.lng, agent.lat);
       const off = Math.hypot(col * view.cellDev.w - view.width / 2, row * view.cellDev.h - view.height / 2); // prettier-ignore
       (sirens ??= []).push({ agent, off });
     }
   }
-  const most = blackout === undefined ? SIREN_LIGHT.most : SIREN_LIGHT.storm;
+  const most = storms ? SIREN_LIGHT.storm : SIREN_LIGHT.most;
   sirens?.sort((a, b) => a.off - b.off);
   const next = sirens?.[most]?.off ?? Infinity;
   for (const { agent, off } of sirens?.slice(0, most) ?? []) {

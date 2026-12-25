@@ -76,10 +76,11 @@ describe('sirens', () => {
     const from = (over: object = {}) =>
       new Set(lightsOf({ agents, ...over }).map(({ at }) => at[0]));
     expect(from()).toEqual(new Set([5, -9]));
-    expect(from({ blackout: undefined })).toEqual(new Set([5, -9]));
-    expect(from({ blackout: false })).toEqual(new Set([5]));
+    expect(from({ storms: false })).toEqual(new Set([5, -9]));
+    expect(from({ storms: true })).toEqual(new Set([5]));
     // One without its lamps on throws nothing, and a tow truck's amber ones are none of these.
     expect(lightsOf({ agents: [car({ vehicle: 'police' })] })).toEqual([]);
+    expect(lightsOf({ agents: [{ ...police(1), parked: true }] })).toEqual([]);
     const beacon = { half: 0, colors: [0, 0] } as const;
     expect(lightsOf({ agents: [car({ vehicle: 'towtruck', beacon })] })).toEqual([]);
   });

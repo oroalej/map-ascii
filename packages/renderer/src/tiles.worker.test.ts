@@ -127,6 +127,7 @@ it('extracts drawable sites only when active, while finishing queued supplementa
       true,
       false,
       undefined,
+      undefined,
     );
   }
   send({ type: 'residential', key: 'residential/12/1/2', z: 12, x: 1, y: 2 });
@@ -158,7 +159,7 @@ it.each([false, true])(
       send({ type: 'rivers' });
       send({ type: 'bamboo', share: 0.4 });
       send({ type: 'overgrowth' });
-      send({ type: 'unpaved', ways: '7,3' });
+      send({ type: 'surfaces', unpaved: '7,3', concrete: '5' });
     }
     await vi.waitFor(() => expect(scope.postMessage).toHaveBeenCalledTimes(1));
     send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
@@ -183,6 +184,7 @@ it.each([false, true])(
       true,
       folklore,
       undefined,
+      folklore ? new Set(['osm:way/5']) : undefined,
     );
   },
 );
@@ -209,7 +211,7 @@ it('has tiles wait for the quarters, and does without them when they fail', asyn
     send({ type: 'quarters', url: '/test.quarters.json' });
     send({ type: 'tile', key: '16/1/2', z: 16, x: 1, y: 2 });
     await vi.waitFor(() => expect(fixtures.geometry).toHaveBeenCalledOnce());
-    expect(fixtures.geometry.mock.lastCall!.at(-6)).toEqual(given);
+    expect(fixtures.geometry.mock.lastCall!.at(-7)).toEqual(given);
     const told = scope.postMessage.mock.calls.some(
       ([m]) => (m as { type: string }).type === 'quarters',
     );
@@ -242,9 +244,9 @@ it('builds a tile of another year even where the archive has none', async () => 
   expect(fixtures.geometry).toHaveBeenCalledOnce();
   expect(fixtures.geometry.mock.calls[0]![0]).toHaveProperty('history_poi');
   // Its roofs keep to what is known of them.
-  expect(fixtures.geometry.mock.lastCall!.at(-6)).toBe(false);
+  expect(fixtures.geometry.mock.lastCall!.at(-7)).toBe(false);
   // Nobody knows of a lone lamp then.
-  expect(fixtures.geometry.mock.lastCall!.at(-3)).toBe(false);
+  expect(fixtures.geometry.mock.lastCall!.at(-4)).toBe(false);
 });
 
 it('identifies failed drawable and residential requests so their queue slots can be released', async () => {

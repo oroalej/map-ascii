@@ -731,10 +731,14 @@ export const TORCH_LIGHT = { seed: 2, color: [0.85, 0.95, 1] } as const;
 /** The lit wand of a traffic enforcer: so far before them as they halt a street, m, and a small pool. */
 export const WAND = { ahead: 1.5, radius: 3, strength: 0.6 } as const;
 
+/** The floodlight on its stand at a checkpoint (life/checkpoint.ts): how far it lights the street, m. */
+const STANDS = { radius: 11, strength: 0.95, light: lightByte(LampState.flood, 0) } as const;
+
 /**
  * What the lit wands of enforcers (life/enforcers.ts) throw on the street: the amber of the crew's
  * truck (power/mark.ts), but it holds still, whatever their arms do. It keeps the dark of a brownout
- * off that ground, whose characters `WANDLIGHT` colors (drawings/movers/lights.ts).
+ * off that ground, whose characters `WANDLIGHT` colors (drawings/movers/lights.ts). And a checkpoint's
+ * floodlight, where there are officers with one.
  */
 export function packWands(
   out: Uint8Array,
@@ -744,7 +748,11 @@ export function packWands(
   clocks?: (cell: number, token: number) => void,
 ) {
   const r = Math.max(1.5, WAND.radius * cellsPerMeter);
-  for (const { wand, work, lng, lat, ahead } of agents) {
+  for (const { wand, work, lng, lat, ahead, works } of agents) {
+    if (works?.kind === 'floodlight') {
+      const wide = Math.max(2, STANDS.radius * cellsPerMeter);
+      pool(out, grid, ...grid.toCell(lng, lat), wide, wide, STANDS.strength, STANDS.light, clocks);
+    }
     if (!wand) continue;
     let [x, y] = grid.toCell(lng, lat);
     if (work === 'halt' && ahead) {

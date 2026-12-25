@@ -61,6 +61,12 @@ const again = (one: Sent): Sent => {
 const wavers = (coming: boolean) => new Map([mother, child].map(({ looks }) => [looks, coming]));
 /** How long each side has the street, s. */
 export const TURNS = 12;
+/** An officer at a checkpoint, who has a look at a driver or not. */
+const officer = (looks: boolean) =>
+  thing(0, {
+    people: [{ figure: 'adult', kind: 'officer', paint: 0, lateral: 0, back: 0, flap: 0 }],
+    ...{ drawSeed: -200, stays: true, wand: true, ...(looks ? { torch: true } : { work: 'halt' }) },
+  });
 const flagger = (clock: number) => [worker(0, Math.floor(clock / TURNS) % 2 ? 'go' : 'stop')];
 
 /** What there is to see at each moment. */
@@ -72,6 +78,12 @@ export const WORKS_MOMENTS: Record<WorksMoment, (clock: number) => WorksFrame> =
   'nearly-done': (clock) =>
     frameOf(clock, [worker(1, 'rake'), thing(9, { kind: 'vehicle', vehicle: 'roller' })]),
   pouring: (clock) => frameOf(clock, [worker(1, 'rake', { builds: true })]),
+  'wet-cement': (clock) =>
+    frameOf(clock, [
+      worker(1, 'sweep'),
+      thing(6, { works: { kind: 'slab', length: 18, width: 2.8, amount: 0.1 } }),
+    ]),
+  checkpoint: (clock) => frameOf(clock, [officer(Math.floor(clock / 6) % 3 !== 0)]),
   'train-coming': (clock) =>
     frameOf(clock, [], [again(mother), again(child)], { wavers: wavers(true) }),
   'train-passing': (clock) =>

@@ -1,3 +1,4 @@
+import type { Relief } from '@atlas/shared';
 import { expect, it } from 'vitest';
 import { LifeBuilder, LifeLine } from '../life/geometry';
 import type { LifeTile } from '../life/simulate';
@@ -92,4 +93,28 @@ it('keeps its height when more tiles come', () => {
   creeks.update([life]);
   creeks.step(0.1, 0.1, 1);
   expect(creeks.places([-180, -90, 180, 90])[0]!.risen).toBeLessThan(0.45);
+});
+
+it('is laid out a tile at a time, once, and keeps how high it stands when the land is known', () => {
+  const creeks = new Creeks();
+  const life = withCreek();
+  creeks.update([life, { ...withCreek(), key: 'other' }]);
+  // More are left after the first.
+  expect(creeks.lay(undefined)).toBe(true);
+  expect(creeks.laid).toHaveLength(1);
+  expect(creeks.lay(undefined)).toBe(true);
+  expect(creeks.lay(undefined)).toBe(false);
+  const { laid } = creeks;
+  expect(laid).toHaveLength(2);
+  expect(creeks.laid).toBe(laid);
+  creeks.step(0, 0.1, 1);
+  const steep = { bounds: [123, 13, 124, 14], cols: 2, rows: 2, unit: 1, heights: [0, 0, 0, 0] };
+  creeks.lay(steep as unknown as Relief, true);
+  expect(creeks.laid).not.toBe(laid);
+  for (const { creeks: all, relief } of creeks.laid) {
+    expect(relief).toBe(steep);
+    expect(all.every(({ risen }) => risen === 1)).toBe(true);
+  }
+  // Flat land has no rapids.
+  expect(creeks.rapids([-180, -90, 180, 90])).toEqual([]);
 });

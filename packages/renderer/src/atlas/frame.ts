@@ -48,7 +48,7 @@ import { drawLife } from './draw-life';
 import { stepFestive } from './events';
 import { drawLights, lampShow, tellHomes } from './lights';
 import { currentOutage, signalShifts, stepPower } from './mains';
-import { mapSettled } from './modules';
+import { mapSettled, standOf } from './modules';
 import { chooseTier } from './pace';
 import { agentsShown, posed, scheduleHost } from './people';
 import { beginMorph, cellDev, prebuildGlyphs, resize, stepShaders } from './picture';
@@ -63,7 +63,7 @@ import { updateSun } from './sun';
 import { inPast, sceneNow, showEra } from './timeline';
 import { advanceFlight, advanceRide } from './travel';
 import { cssSize, view, viewBounds, viewTiles } from './view';
-import { stepSky, weatherNow, worldWind } from './weather';
+import { stepSky, storming, weatherNow, worldWind } from './weather';
 import { flowWater, watered } from './wild';
 import { advanceNature, species } from './year';
 
@@ -96,6 +96,7 @@ const drawnNow = (
     source,
   } = atlas;
   const { lighting, shadows } = picture.still!;
+  const tilt = tiltOf(atlas.tilt, v);
   return (
     modules.drawings &&
     cells.placement &&
@@ -133,6 +134,8 @@ const drawnNow = (
       paddies: inPast(atlas) ? undefined : wild.fields?.draw,
       hills: atlas.slopes.mountain?.drawSlopes,
       runoff: stormsHere(atlas) ? storm.runoff : undefined,
+      brooks: watered(atlas)?.drawBrooks,
+      rivers: !!atlas.options.climate?.rivers,
       waterLit: watered(atlas)?.lit({ view: v, weather, focused: isFocused(atlas.focus) }),
       light: answers.flashlight?.beam,
       carried: atlas.holds.carried,
@@ -152,6 +155,7 @@ const drawnNow = (
         : told || atlas.weather.shower
           ? false
           : undefined,
+      storms: storming(atlas),
       fire: fire.shining,
       fieldFires: wild.fields?.fires,
       screens: atlas.screens.all?.lit,
@@ -188,7 +192,9 @@ const drawnNow = (
       species: species(atlas),
       quarters: source.quarters,
       past: inPast(atlas),
-      tilt: tiltOf(atlas.tilt, v),
+      tilt,
+      stand: tilt && standOf(atlas),
+      afloat: tilt && wild.water?.afloat,
       facades: options.facades,
       indexOf: source.indexOf.bind(source),
       time: atlas.reducedMotion ? 0 : time,
@@ -245,8 +251,11 @@ const drawOver = (
     accent: picture.themeRes.uniforms.accent,
     ...(drawn && {
       awake: drawn.awake,
-      drawMud: (at) =>
-        slopes.mud?.draw(gl, picture.programs!, { ...drawn, ...at }, sharedTime(atlas)),
+      drawMud: (at) => {
+        const [programs, all] = [picture.programs!, { ...drawn, ...at }];
+        const mud = slopes.mud?.draw(gl, programs, all, sharedTime(atlas));
+        return watered(atlas)?.drawMud(gl, programs, all, mud) ?? mud;
+      },
       drawGround: (at) => {
         modules.drawings!.drawGround(gl, picture.programs!, picture.targets!, { ...drawn, ...at });
         if (drawn.tilt) modules.tiltRead ??= new modules.drawings!.TiltRead();

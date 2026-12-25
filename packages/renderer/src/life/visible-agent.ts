@@ -150,7 +150,8 @@ export type VisibleAgent = {
   backing?: true;
   /** People: holding a candle (lit at dusk and night). */
   candle?: boolean;
-  /** People: holding a flashlight, given to them on the main thread only (power/people.ts). */
+  /** People: holding a flashlight, given to them on the main thread (power/people.ts), and
+   * an officer who has a look into a car (life/checkpoint.ts). */
   torch?: true;
   /**
    * People walking together, or a vendor beside their cart (life/draw.ts `drawPeople`). Without
@@ -159,6 +160,8 @@ export type VisibleAgent = {
   people?: readonly PersonLook[];
   /** People in a boat (a procession's paddlers): drawn over the water, not on land. */
   aboard?: boolean;
+  /** How high over the ground they stand, m, such as on a floor: it shows only while the map leans. */
+  up?: number;
   /** Paddlers: at the reach (0) or the pull (1) of their stroke (life/people.ts). */
   stroke?: 0 | 1;
   /**

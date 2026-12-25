@@ -167,7 +167,7 @@ it('sees a traffic enforcer on the street, but not under a tree', () => {
 });
 
 it('sees an accident by what it did and left, with its cones, and who comes to it', () => {
-  const thing = (kind: 'skid' | 'shards' | 'cone', x = 30) =>
+  const thing = (kind: 'skid' | 'shards' | 'cone' | 'barrier' | 'floodlight', x = 30) =>
     agent(x, 30, 'person', { prop: 'works', works: { kind, length: 1, width: 1 } });
   const wreck = { end: 'nose', since: 9 } as const;
   const hit = agent(30, 30, 'vehicle', { vehicle: 'car', wreck });
@@ -185,6 +185,9 @@ it('sees an accident by what it did and left, with its cones, and who comes to i
   expect(at(truck({ bed: 0, load }))).toEqual(['accident', 'towtruck', 'traffic']);
   // Its cones and the driver of the truck make no road works of it; those further off are some.
   expect(at(hit, thing('cone'), one('crew'))).toEqual(['accident', 'traffic']);
+  // The cones of a checkpoint are its own, though there are officers.
+  expect(at(thing('barrier'), thing('cone'), one('officer'))).toEqual(['checkpoint', 'officer', 'people']); // prettier-ignore
+  expect(at(thing('floodlight'), thing('cone', 50))).toEqual(['checkpoint', 'works']);
   expect(at(agent(5, 30, 'vehicle', { vehicle: 'car', wreck }), thing('cone', 50))).toEqual(['accident', 'traffic', 'works']); // prettier-ignore
   expect(seen(frame('tree_crown', { agents: [hit, thing('shards')] }))).toEqual([]);
 });
@@ -346,6 +349,12 @@ it('counts a streetlight that is drawn, by its post, its arm or its light', () =
   // Switched off it still stands there, but throws no light.
   expect(lamps(lamp(30, { out: true }), { lit: true })).toBe(true);
   expect(lamps(lamp(63.5, { out: true }), { lit: true })).toBe(false);
+});
+
+it('tells of a street of concrete where one shows', () => {
+  const along = tiles(mark(TileMark.concrete, [-200, 28], [200, 28]));
+  expect(seen(frame('road_mid', { tiles: along }, [], 18))).toEqual(['concrete-streets']);
+  expect(seen(frame('tree_crown', { tiles: along }))).toEqual([]);
 });
 
 it('tells of a dirt road where one shows, and not under the trees or on a low tier', () => {
