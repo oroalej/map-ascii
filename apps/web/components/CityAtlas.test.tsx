@@ -197,7 +197,7 @@ it('loads delayed selected facts before readiness, gates cues/agent tooltips, an
     expect(container.querySelector('[data-lazy=HoverTooltip]')).not.toBeNull();
     expect(container.querySelector('[data-lazy=CueBubbles]')).not.toBeNull();
     expect(container.querySelector('[data-lazy=FollowChip]')).toBeNull();
-    // Farther out only a cloud on the pack's mountain has any.
+    // Farther out only a cloud on the pack's mountain and the fog have any.
     let look: ((view: { seen: string[] }) => void) | undefined;
     const atlas = {
       on: (event: string, told: typeof look) => {
@@ -210,8 +210,10 @@ it('loads delayed selected facts before readiness, gates cues/agent tooltips, an
       useAtlasInstance.setState({ atlas });
     });
     expect(container.querySelector('[data-lazy=CueBubbles]')).toBeNull();
-    act(() => look!({ seen: ['mountain-clouds'] }));
-    expect(container.querySelector('[data-lazy=CueBubbles]')).not.toBeNull();
+    for (const one of ['mountain-clouds', 'mist']) {
+      act(() => look!({ seen: [one] }));
+      expect(container.querySelector('[data-lazy=CueBubbles]')).not.toBeNull();
+    }
     act(() => look!({ seen: ['clouds'] }));
     expect(container.querySelector('[data-lazy=CueBubbles]')).toBeNull();
     act(() => useUiStore.setState({ following: { label: 'Person (simulated)' } }));

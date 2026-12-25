@@ -58,6 +58,9 @@ const WAY = {
   creep: 0.1,
   /** More of them come, and they come down, over so many s when the hour jumps. */
   gather: 7,
+  /** The fog comes down its valleys and goes from them over so many s then, and the front that comes that far. */
+  flows: 5,
+  runs: 14,
   /** They come down to here once the sky has closed, m. */
   storm: 450,
   /** How many times as wide as the cursor's way a click blows them open, and how long that is talked of, s. */
@@ -137,6 +140,8 @@ export class MountainClouds {
   private shadow: MountainShadow;
   private field: ValleyField | undefined;
   private flow: ValleyFlow = NO_FLOW;
+  /** What that is to come to. */
+  private flowing: ValleyFlow | undefined;
 
   constructor(
     private config: MountainConfig,
@@ -151,6 +156,9 @@ export class MountainClouds {
   get pooled(): number {
     return this.flow.pool;
   }
+  /** How much of the middle of a view lies in the fog of its valleys, 0–1, for Sound. */
+  fogAround = (bounds: LngLatBounds): number =>
+    this.flow.amount > 0 ? this.flow.amount * this.share(bounds, WAY.middle, this.fogOn) : 0;
   /** Whether any of a view is in that shadow, and whether there is any of its fog. */
   shades = (bounds: LngLatBounds) => this.places(bounds, 1).some((at) => this.shaded(at) > 0.3);
   foggy = (bounds: LngLatBounds, camera: CameraState) =>
@@ -224,11 +232,13 @@ export class MountainClouds {
     const closing = Math.max(gathered, dark);
     this.shadow.follow(sun, 1 - closing);
     const { flow: flowed } = this;
-    this.flow = this.relief.valleys?.length
+    const flowing = this.relief.valleys?.length
       ? valleyFlow(minutes, sun.altitude, foggy * (1 - closing))
       : NO_FLOW;
     // Nobody needs it by day.
-    if (this.flow.amount > 0) this.field ??= valleyField(this.relief);
+    if (flowing.amount > 0) this.field ??= valleyField(this.relief);
+    if (still || !this.flowing) this.flow = flowing;
+    this.flowing = flowing;
     const aim = {
       share: Math.max(share, closing),
       base: base + (Math.min(base, WAY.storm) - base) * closing,
@@ -268,6 +278,18 @@ export class MountainClouds {
       base: toward(billows.base, aim.base, 900 / WAY.gather),
       drift: [billows.drift[0] + wind.dir[0] * far, billows.drift[1] + wind.dir[1] * far],
       turns: turnsAt(clock),
+    };
+    const { flow, flowing } = this;
+    if (!flowing) return;
+    const eased = (part: 'amount' | 'pool' | 'burnt') =>
+      toward(flow[part], flowing[part], 1 / WAY.flows);
+    // It sets out from the top again, and what goes thins out where it lies.
+    const from = flow.amount > 0 ? Math.min(flow.front, FLOW.farthest) : 0;
+    this.flow = {
+      amount: eased('amount'),
+      front: flowing.amount > 0 ? toward(from, Math.min(flowing.front, FLOW.farthest), FLOW.farthest / WAY.runs) : from, // prettier-ignore
+      pool: eased('pool'),
+      burnt: flow.amount > 0 ? eased('burnt') : flowing.burnt,
     };
   }
 
@@ -323,12 +345,13 @@ export class MountainClouds {
     const places = this.places(bounds, part);
     return places.filter(is).length / places.length;
   }
-  /** What somebody at a place would say of them; nothing off the slopes. */
+  /** What somebody at a place would say of them: off the slopes only what comes down to there. */
   talk([lng, lat]: LngLat): CloudsHere | undefined {
-    if (reliefAt(this.relief, lng, lat) < this.config.foot) return undefined;
-    if (this.overhead([lng, lat]) > WAY.inside) return 'inside';
+    const slopes = reliefAt(this.relief, lng, lat) >= this.config.foot;
+    if (slopes && this.overhead([lng, lat]) > WAY.inside) return 'inside';
     if (this.fogOn([lng, lat])) return 'flowing';
-    return this.shaded([lng, lat]) > 0.5 ? 'shaded' : this.mood;
+    if (this.shaded([lng, lat]) > 0.5) return 'shaded';
+    return slopes ? this.mood : undefined;
   }
 
   /** The cursor is over `at` now, or nowhere: it parts them. */
@@ -339,9 +362,11 @@ export class MountainClouds {
       camera.zoom,
     );
   }
-  /** A click clears its fog there. */
-  clear(at: LngLat, now: number, camera: CameraState) {
-    if (this.fogOn(at) || this.fogAfar(at, camera)) this.trail.clearing(at, now, camera.zoom);
+  /** A click clears its fog there; whether there was any. */
+  clear(at: LngLat, now: number, camera: CameraState): boolean {
+    const any = this.fogOn(at) || this.fogAfar(at, camera);
+    if (any) this.trail.clearing(at, now, camera.zoom);
+    return any;
   }
   /** A click blows them open there; returns how many came there just before. */
   tap(place: LngLat, now: number, camera: CameraState): number {
@@ -358,7 +383,7 @@ export class MountainClouds {
   }
   /** Whether so many clicks on one are enough to make it rain. */
   angry = (again: number) => this.rains && again + 1 >= WAY.angers;
-  /** What a cloud that was blown open says of it; one that rains says so. */
+  /** What a cloud that was blown open says of it, or a bank of fog; one that rains says so. */
   puffed(at: LngLat, raining = false): Touch {
     return {
       at,

@@ -145,11 +145,12 @@ describe('in the morning', () => {
     mountain.sky(sky(6, { sun: { azimuth: 90, altitude }, ...over }), true);
     return mountain;
   }; // prettier-ignore
-  it('has the plain in its shadow at first, and nobody there says so', () => {
+  it('has the plain in its shadow at first, and whoever is there says so', () => {
     const mountain = dawn(2);
     expect(mountain.shaded(PLAIN)).toBeGreaterThan(0.9);
     expect(mountain.shades(around(PLAIN))).toBe(true);
-    expect(mountain.talk(PLAIN)).toBeUndefined();
+    expect(mountain.talk(PLAIN)).toBe('shaded');
+    expect(dawn(45).talk(PLAIN)).toBeUndefined();
     expect(dawn(45).shades(around(PLAIN))).toBe(false);
     expect(dawn(2, { gathered: 1 }).shades(around(PLAIN))).toBe(false);
   });
@@ -171,10 +172,36 @@ describe('in the morning', () => {
     expect(night.sky(sky(6, { ...same, minutes: 365 }), true)).toBe(true);
     // A click clears it, where it is, and is none on a cloud.
     const cleared = vi.spyOn(night['trail'], 'clearing');
-    night.clear([123.06, 13.68], 0, camera(18));
+    expect(night.clear([123.06, 13.68], 0, camera(18))).toBe(false);
     expect(cleared).not.toHaveBeenCalled();
-    night.clear(bed, 0, camera(18));
+    expect(night.clear(bed, 0, camera(18))).toBe(true);
     expect(cleared).toHaveBeenCalledOnce();
+    // Sounds are muffled down there.
+    expect(night.fogAround(around(bed, 0.002))).toBeGreaterThan(0.3);
+    expect(night.fogAround(around([123.06, 13.68], 0.002))).toBe(0);
+  });
+  it('comes down when the hour jumps, and goes again, but is there at once on a map just opened', () => {
+    const bed: LngLat = [123.06, 13.65];
+    const mountain = new MountainClouds(config, { ...relief, valleys });
+    const there = () => mountain.foggy(around(bed, 0.002), camera(18));
+    const go = (seconds: number) => {
+      for (let s = 0; s < seconds; s += 0.1) mountain.step(0.1, wind, s);
+    };
+    const late = sky(2, { sun: { azimuth: 90, altitude: -40 }, foggy: 0.7 });
+    mountain.sky(late, false);
+    expect(there()).toBe(true);
+    mountain.sky(sky(12), false);
+    expect(there()).toBe(true);
+    go(6);
+    expect(there()).toBe(false);
+    mountain.sky(late, false);
+    go(0.5);
+    const { front } = mountain['flow'];
+    expect(there()).toBe(false);
+    go(1);
+    expect(mountain['flow'].front).toBeGreaterThan(front);
+    go(10);
+    expect(there()).toBe(true);
   });
   it('has the fog of the plain from afar, and leaves it to the fields’ own close up', () => {
     // Off to the side of the valley.

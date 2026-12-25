@@ -6039,7 +6039,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       fields?.poke(at);
       if (!reducedMotion) {
         mistTrail?.clearing(ground, performance.now(), camera.zoom);
-        mountain?.clear(ground, performance.now(), camera);
+        // From afar nobody is there to answer in its place.
+        const cleared = !isFocused(focus) && mountain?.clear(ground, performance.now(), camera);
+        if (mountain && cleared && camera.zoom < SPEECH_ZOOM) {
+          touches?.add([mountain.puffed(ground)], performance.now());
+          emit('interact', { kind: 'cloud', again: 0, rains: false, lng: at[0], lat: at[1] });
+        }
       }
       picker.click(point);
       // No fish leap where it comes down.
@@ -6265,7 +6270,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       rain: wetness?.rain ?? currentRain(),
       rainKind: raining,
       wet: wetness?.wet ?? 0,
-      fog: drawings?.fogAround(fogLies(), [camera.lng, camera.lat]) ?? 0,
+      fog: Math.max(
+        drawings?.fogAround(fogLies(), [camera.lng, camera.lat]) ?? 0,
+        mountain?.fogAround(viewBounds()) ?? 0,
+      ),
       flooded: (lng, lat) => (flooding() ? waters!.depth(lng, lat) : 0),
       muddy: (...at) => !!watersHere()?.muddy(...at),
       // With its surges and lulls; still with reduced motion.
