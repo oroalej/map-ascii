@@ -112,10 +112,10 @@ it('follows a bridge that crosses the river askew', () => {
   const [east, south] = metersTo(bridge.at);
   // On its line, up and down the river from its middle.
   for (const off of [-18, 0, 18]) {
-    const on = placeAt(east! + off, south! - off);
+    const on = placeAt(east + off, south - off);
     expect(atBridge(bridge, on).up).toBeCloseTo(0, 1);
     const jam: Jam = { bridge, up: 1, cleared: 0, crewed: true };
-    expect(piledAt([jam], placeAt(east! + off - 8, south! - off))).toBe(true);
-    expect(piledAt([jam], placeAt(east! + off + 8, south! - off))).toBe(false);
+    expect(piledAt([jam], placeAt(east + off - 8, south - off))).toBe(true);
+    expect(piledAt([jam], placeAt(east + off + 8, south - off))).toBe(false);
   }
 });

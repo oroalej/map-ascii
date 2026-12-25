@@ -59,7 +59,7 @@ export function crossingAt(
   if (!flow) return undefined;
   const [east, north] = flow.along;
   for (const off of HERD_WAY.tries) {
-    const crossing = wayOver(spot, from(spot.at, east! * off, north! * off), rivers, shore, landAt);
+    const crossing = wayOver(spot, from(spot.at, east * off, north * off), rivers, shore, landAt);
     if (crossing) return crossing === 'unknown' ? undefined : crossing;
   }
   return undefined;
@@ -81,8 +81,8 @@ function wayOver(
   if (shore.bridged(middle, HERD_WAY.bridge)) return undefined;
   const crossing: Crossing = {
     ...{ spot, at: middle, edges },
-    down: [flow.along[0]!, flow.along[1]!],
-    right: [flow.out[0]!, flow.out[1]!],
+    down: [flow.along[0], flow.along[1]],
+    right: [flow.out[0], flow.out[1]],
   };
   for (const [i, edge] of edges.entries())
     for (const along of HERD_WAY.along)

@@ -77,9 +77,6 @@ int weedAt(float s, float off, float room, float speed, int river, vec2 side) {
         uint hash = cellHash((cell + ivec2(311, 1733)) & 4095);
         vec4 own = vec4(uvec4(hash, hash >> 8u, hash >> 16u, hash >> 24u) & 255u) / 255.0;
         float root = (float(cell.x) + own.x) * apart, middle_ = (lane + 0.5 - half_ + 0.4 * (own.y - 0.5)) * wide;
-        // Whether there is a bed where it has its root.
-        float bed = drifts((ground + vec2(side.y, -side.x) * (root - s) + side * (middle_ - off)) / ${float(WEEDS.bed)});
-        if (bed > ${float(WEEDS.share)} * u_weeds + 0.12 * (own.z - 0.5)) continue;
         float reach = mix(${WEEDS.long.map(float).join(', ')}, own.w) * long_ * mix(${float(WEEDS.limp)}, 1.0, taut) * (0.6 + 0.4 * u_weeds);
         float down = (s - root) * way / reach;
         if (down < 0.0 || down > 1.0) continue;
@@ -93,6 +90,9 @@ int weedAt(float s, float off, float room, float speed, int river, vec2 side) {
         vec2 across = normalize(side - along * leans);
         int drawn = stroke((off - line) * u_perMeter / sqrt(1.0 + leans * leans), across);
         if (drawn < 0) continue;
+        // Whether there is a bed where it has its root: last, as it takes the most to know.
+        float bed = drifts((ground + vec2(side.y, -side.x) * (root - s) + side * (middle_ - off)) / ${float(WEEDS.bed)});
+        if (bed > ${float(WEEDS.share)} * u_weeds + 0.12 * (own.z - 0.5)) continue;
         glyph = drawn;
         best = shows;
         // Fresh green at the tips, which come up into the light, dark at the root.

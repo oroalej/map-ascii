@@ -50,6 +50,9 @@ in vec4 v_flow;
 // How far inside a mat a place is, m; less than 0 on open water.
 float mat_(vec2 at) {
   float left = at.y + v_way.z, right = v_way.w - at.y, wide = v_way.z + v_way.w, bank = min(left, right);
+  float most = min(${float(MATS.wide)}, ${float(MATS.most)} * wide);
+  // Out on the river no fringe can be: most characters are done here.
+  if (!u_piled && bank > most + ${float(MATS.uneven)}) return -1e3;
   float rough = ${float(MATS.uneven)} * (drifts(at / 2.3 + 40.0) + 0.6 * drifts(at / 0.9) - 0.8);
   if (u_piled) {
     float up = v_flow.z, posts = floor(0.5 * v_flow.w + 0.1), cleared = v_flow.w - 2.0 * posts;
@@ -68,7 +71,7 @@ float mat_(vec2 at) {
   float has = drifts(groundAt() / ${float(MATS.stretch)} + float(side) * 37.3);
   float grown = smoothstep(1.0 - ${float(MATS.share)}, 1.0 - ${float(MATS.share)} + 0.2, has) * u_holds;
   if (grown <= 0.0) return -1.0;
-  return grown * min(${float(MATS.wide)}, ${float(MATS.most)} * wide) - bank + rough;
+  return grown * most - bank + rough;
 }
 void main() {
   if (texelFetch(u_banks, ivec2(gl_FragCoord.xy), 0).a < 0.4) discard;

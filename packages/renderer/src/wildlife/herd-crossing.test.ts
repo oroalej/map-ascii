@@ -70,10 +70,9 @@ it('leaves wet tracks up the bank, which dry', () => {
 });
 
 it('stays on the bank at night, in rain, on a wild river, and while a boat goes by', () => {
-  const [lng, lat] = placeAt(0, 0);
-  const boats = Array.from({ length: 24 }, (_, i) => {
+  const boats = Array.from({ length: 24 }, (_, i): VisibleAgent => {
     const [x, y] = placeAt(-345 + 30 * i, 0);
-    return { kind: 'boat', vehicle: 'banca', wake: 1, lng: x, lat: y, flap: 0 } as VisibleAgent;
+    return { kind: 'boat', vehicle: 'banca', wake: 1, lng: x, lat: y, flap: 0 };
   });
   for (const more of [{ sunAltitude: -10 }, { rain: 0.6 }, { current: () => 2 }, { agents: boats }]) {
     const frames = play(new HerdCrossing(), 60, more);

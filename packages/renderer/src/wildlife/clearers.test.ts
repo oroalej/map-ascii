@@ -90,5 +90,7 @@ it('leaves its boats empty at night, and has none for a low pile or from afar', 
 it('finds its places at a bridge that crosses the river askew, too', () => {
   const askew = { ...bridge, along: [Math.SQRT1_2, Math.SQRT1_2] as const };
   const place = placeBy({ bridge: askew, up: 1, cleared: 0, crewed: true }, 9, 11);
-  expect(atBridge(askew, place)).toMatchObject({ up: expect.closeTo(9, 3), left: expect.closeTo(11, 3) }); // prettier-ignore
+  const { up, left } = atBridge(askew, place);
+  expect(up).toBeCloseTo(9, 3);
+  expect(left).toBeCloseTo(11, 3);
 });

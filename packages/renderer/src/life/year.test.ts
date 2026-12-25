@@ -61,8 +61,9 @@ describe('the year of what grows', () => {
     const plants = { bloom: months({ 5: 1 }), jams: months({ 4: 1 }), weeds: months({ 4: 0.8 }), source: 'Synthetic' }; // prettier-ignore
     const planted = { ...climate, rivers: { ...climate.rivers!, plants } };
     const [april, may] = [APRIL, MAY].map((day) => yearAt(planted, 2026, day));
-    const now = { bloom: expect.closeTo(0), jams: expect.closeTo(1), weeds: expect.closeTo(0.8) };
-    expect(april).toMatchObject(now);
+    expect(april!.bloom).toBeCloseTo(0);
+    expect(april!.jams).toBeCloseTo(1);
+    expect(april!.weeds).toBeCloseTo(0.8);
     expect(betweenYears(april!, may!, 0.5).bloom).toBeCloseTo(0.5);
     expect(sameYear(april!, { ...april!, weeds: 0.2 })).toBe(false);
     expect(yearAt(climate, 2026, APRIL)).not.toHaveProperty('bloom');

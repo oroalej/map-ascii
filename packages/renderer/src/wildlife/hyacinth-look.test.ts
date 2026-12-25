@@ -98,7 +98,7 @@ it('opens more flowers the farther the bloom is, on its leaves only and always t
     return marks.flatMap(({ glyph, across, down }) => (glyph === '*' ? [`${across},${down}`] : []));
   };
   const [none, some, full] = [flowers(0), flowers(0.5), flowers(1)];
-  expect(some!.length).toBeGreaterThan(none!.length);
-  expect(full!.length).toBeGreaterThan(1.5 * some!.length);
-  for (const at of some!) expect(full).toContain(at);
+  expect(some.length).toBeGreaterThan(none.length);
+  expect(full.length).toBeGreaterThan(1.5 * some.length);
+  for (const at of some) expect(full).toContain(at);
 });
