@@ -177,9 +177,13 @@ const SOLIDS: Partial<Record<FigureName, (setting: Setting) => Solid>> = {
   'dog-sit': animal,
   cat: animal,
   'cat-sit': animal,
+  'cat-groom': animal,
   carabao: animal,
   rooster: animal,
+  'rooster-pecks': animal,
+  'rooster-crows': animal,
   hen: animal,
+  'hen-pecks': animal,
 };
 
 export const hasBody = (name: string) => name in SOLIDS;

@@ -26,6 +26,7 @@ import {
   dripped,
   flagsOf,
   isParked,
+  isParkedCar,
   lingers,
   list,
   lowest,
@@ -118,11 +119,10 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
   const stays = (one: number) => !glide || stands[one]!;
   const lies = (one: number) => lowest[one]! && !flies(one);
   const upright = kept.filter((one) => stays(one) && !lies(one) && !flies(one));
-  const groups = [
-    kept.filter(lies),
-    standing ? standing.inTurn(upright) : upright,
-    over.filter(stays),
-  ];
+  const turned = standing?.inTurn(upright);
+  // On a full lot the margin of one is where the next one stands, so they are painted once more without.
+  const twice = turned?.some((one) => isParkedCar(flagsOf(one))) ? turned : over.filter(stays);
+  const groups = [kept.filter(lies), turned ?? upright, twice];
   if (glide)
     for (const body of [false, true])
       groups.push(kept.filter((one) => !stands[one] && solid[one] === body && !flies(one)));
@@ -132,20 +132,21 @@ export const drawMoving: Drawing = (gl, programs, targets, frame) => {
     birds.filter((one) => solid[one]),
   );
   // Vehicles that are parked have their places already, but names lie over those.
-  if (glide) groups.push(kept.filter((one) => stands[one] && isParked(one)));
+  if (glide) groups.push((turned ?? kept).filter((one) => stands[one] && isParked(one)));
   if (glide) seat(gl, sheet, groups, frame, !!standing);
   if (standing) frame.stand!.tellStanding(targets, frame.offset as [number, number]);
   else standingOn.delete(targets);
   const total = groups.reduce((sum, group) => sum + group.length, 0) * STRIDE;
   if (sorted.length < total) sorted = new Float32Array(Math.max(total, list.length));
   let at = 0;
-  for (const group of groups)
+  groups.forEach((group, turn) => {
     for (const one of group) {
       sorted.set(list.subarray(one * STRIDE, (one + 1) * STRIDE), at);
       // Those drawn once more leave their margin to the people there.
-      if (group === groups[2]) sorted[at + 9]! |= Flag.bare;
+      if (turn === 2) sorted[at + 9]! |= Flag.bare;
       at += STRIDE;
     }
+  });
   gl.bindVertexArray(sheet.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, sheet.buffer);
   if (sheet.bytes < sorted.byteLength)

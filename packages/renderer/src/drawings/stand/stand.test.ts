@@ -7,6 +7,7 @@ import { ARTS } from '../stamps';
 import { hasBody, standBody } from './bodies';
 import type { Lean, Raised } from './board';
 import { standCraft, standsUp } from './crafts';
+import { WORN } from '../movers/wear';
 import { standPerson } from './people';
 
 const LEANS: readonly Lean[] = [[0, 0], [9, 0], [-6, 0], [0, 5], [0, -7], [8, -4], [-3, 1], [1, 0]]; // prettier-ignore
@@ -93,6 +94,11 @@ describe('standPerson', () => {
   it('lies across the screen where that is how it leans', () => {
     const up = standPerson(flatFigure('adult'), { ...look, size: 1 }, [6, 0], [0, 1.6]);
     expect(textOf(up).map((row) => row.trim())).toContain('===##@)');
+  });
+  it('has a sack on a shoulder in every size', () => {
+    for (const size of [0, 1, 2])
+      for (const lean of [[0, -6], [7, 0]] as const) // prettier-ignore
+        expect(textOf(standPerson(flatFigure('adult'), { ...look, size, worn: WORN.sack }, lean, [0, 1.6])).join('')).toContain('&'); // prettier-ignore
   });
   it('stands everybody up', () => {
     for (const name of [

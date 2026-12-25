@@ -4,6 +4,7 @@
  */
 import { createTexture, type GL } from '../../gpu';
 import type { ProgramInfo } from '../../program-info';
+import { HIGH } from '../../shaders/tilt';
 import type { Tray } from '../glide';
 import type { Raised } from '../stand/board';
 import { type Stamp, toLetters } from '../stamps';
@@ -96,21 +97,29 @@ function write(gl: GL, { texture, next }: Sheet, { cols, rows, cells }: Stamp) {
 
 /**
  * Puts one that stands up on the sheet. To its right are as many characters again, with how high each
- * is; and in the other half of the first two of those, where it stands: twice the column and the row of
- * its foot (shaders/drawings/agents.ts).
+ * is; and in the other half of the first three of those, where it stands: twice the column and the row
+ * of its lowest part, and how high up that is, `raisedOf` it (shaders/drawings/agents.ts).
  */
-export function placeRaised(gl: GL, sheet: Sheet, raised: Raised, flat: Stamp): RaisedSlot {
+export function placeRaised(
+  gl: GL,
+  sheet: Sheet,
+  raised: Raised,
+  flat: Stamp,
+  base: number,
+): RaisedSlot {
   const { cols, rows, cells, highs, from } = raised;
-  const both = new Uint8Array(cols * rows * 4);
+  const wide = cols + Math.max(cols, 3);
+  const both = new Uint8Array(wide * rows * 2);
   for (let at = 0; at < cols * rows; at++) {
-    const to = (at + cols * Math.floor(at / cols)) * 2;
+    const to = (Math.floor(at / cols) * wide + (at % cols)) * 2;
     both[to] = cells[at * 2]!;
     both[to + 1] = cells[at * 2 + 1]!;
     both[to + 2 * cols] = highs[at]!;
   }
   both[2 * cols + 1] = flat.cols - 2 * from[0];
   both[2 * cols + 3] = flat.rows - 2 * from[1];
-  const slot = { ...raised, ...write(gl, sheet, { cols: 2 * cols, rows, cells: both }), scale: 0 };
+  both[2 * cols + 5] = Math.min(255, Math.round(base * HIGH));
+  const slot = { ...raised, ...write(gl, sheet, { cols: wide, rows, cells: both }), scale: 0 };
   sheet.raised.add(slot);
   return slot;
 }

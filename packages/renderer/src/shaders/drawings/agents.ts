@@ -114,6 +114,7 @@ void main() {
     middle = vec2(texelFetch(u_stamps, beside, 0).g, texelFetch(u_stamps, beside + ivec2(1, 0), 0).g) * 127.5;
   }
   vec2 stands = (a_place + middle) * u_box - u_offset;
+  if (up) stands -= vec2(riseAt(stands, texelFetch(u_stamps, ivec2(a_stamp.xy) + ivec2(a_stamp.z + 2.0, 0), 0).g * ${float(255 / STEPS_UP)})) * u_box;
   v_rain = u_rain;
   if (u_rain > 0.0) v_rain = max(u_rain, showerAt(stands));
   v_clouded = u_cloudDepth * cloudedAt(u_meterOrigin + (stands + u_shift) / u_cell * u_meterStep);
@@ -183,6 +184,8 @@ void main() {
     if ((v_flags & ${CellBit.bird}) == 0 && (leaves(at) || behindHouse(slotOf(at), raised))) discard;
     // The light is that of the ground under it.
     at -= vec2(riseAt(at, raised)) * u_box;
+    // A bridge lies over a boat; everybody else is where they may be.
+    if ((v_flags & ${CellBit.boat | Flag.whole}) == ${CellBit.boat} && !shown(${subAt('at')}, v_flags & ${bits})) discard;
   }
   vec4 seen = sceneAt(at, 3.0);
   if (sparked(seen)) discard;

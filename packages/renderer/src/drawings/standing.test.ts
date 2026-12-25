@@ -150,7 +150,7 @@ describe('whoever moves, while the map leans', () => {
     // Beyond the bus as seen from the middle of the screen, right at its side.
     const [bus, walker] = [vehicle(0, 8), agent(0, 10.2, { inspectionId: 8 })];
     const { all } = draw([bus, walker]);
-    const larger = up(all).toSorted((a, b) => b.cols * b.rows - a.cols * a.rows)[0]!;
+    const larger = [...up(all)].sort((a, b) => b.cols * b.rows - a.cols * a.rows)[0]!;
     expect(larger.behind).toBe(-1);
     // Whoever is behind it for the most part is left out, or else has some of it hidden.
     const others = all.filter((one) => one.cols * one.rows < 60);
@@ -163,7 +163,7 @@ describe('whoever moves, while the map leans', () => {
   it('is found by the pointer where its roof is seen, beyond the ground it is on', () => {
     const bus = vehicle(14, 0);
     const { all, frame } = draw([bus]);
-    const { col, row, cols, rows } = up(all).toSorted((a, b) => b.cols - a.cols)[0]!;
+    const { col, row, cols, rows } = [...up(all)].sort((a, b) => b.cols - a.cols)[0]!;
     const seen = [
       (col + cols - 2.5) * frame.box[0] - frame.offset[0]!,
       (row + rows / 2) * frame.box[1] - frame.offset[1]!,
@@ -183,8 +183,43 @@ describe('whoever moves, while the map leans', () => {
       grid: { shiftX: 0, shiftY: 0, cellWidth: 4, cellHeight: 6 },
     } as unknown as LifeSurfaceFrame;
     expect(pointedAgent(seen, surface)).toMatchObject({ agent: bus, col: 5, row: 3 });
+    // In front of a wall that is lower there, however much of that is seen all round.
+    const wall = { ...surface, hidden: (_: unknown, high = 0) => high < 1 } as LifeSurfaceFrame;
+    expect(pointedAgent(seen, wall).agent).toBe(bus);
     // Not where a building is seen over it.
     const behind = { ...surface, hidden: () => true };
     expect(pointedAgent(seen, behind).agent).toBeNull();
+  });
+
+  it('has every car of a full lot whole, the nearer to the middle in front', () => {
+    const lot = Array.from(
+      { length: 9 },
+      (_, i) =>
+      vehicle(3 + 2 * i, 4, { vehicle: 'car', parked: true, inspectionId: 20 + i, ahead: at(3 + 2 * i, 5), side: at(2 + 2 * i, 4) }), // prettier-ignore
+    );
+    const { all } = draw(lot);
+    const parked = all.filter(({ flags }) => flags & Flag.off);
+    // First all of them with the ground cleared round them, then without, and then over the names.
+    expect(parked.map(({ flags }) => !!(flags & Flag.bare))).toEqual(
+      Array.from({ length: 27 }, (_, i) => i >= 9 && i < 18),
+    );
+    const cols = parked.slice(9, 18).map(({ col }) => col);
+    expect(cols).toEqual([...cols].sort((a, b) => b - a));
+  });
+
+  it('leaves what follows a boat on the ground', () => {
+    const boat = agent(6, 3, { kind: 'boat', vehicle: 'rowboat', inspectionId: 30 });
+    const marks = (agents: VisibleAgent[]) => {
+      const frame = frameOf(agents, 30);
+      Object.assign(frame, {
+        afloat: () => ({ high: 0.8, heave: { east: 0.2, south: 0 } }),
+        touches: [
+          { layer: 'over', at: at(10, 0), age: 0, draw: (pen: { mark: (...a: unknown[]) => void }) => pen.mark('*', 0, 0, 0xffffff) }, // prettier-ignore
+        ],
+      });
+      drawMoving(gl, programs, targets, frame);
+      return drawn.at(-1)!;
+    };
+    expect(marks([boat])).toEqual(marks([]));
   });
 });

@@ -227,8 +227,7 @@ function draw(body: Body, { name, size, step, worn, way }: Look, child: boolean)
   if (worn & WORN.cane)
     for (let up = 0; up <= hips; up++)
       body.put(up, (side || 1) * (2 + +(wide > 1)), [Role.beak, upright ? '|' : '-']);
-  if (worn & WORN.sack)
-    body.row(chin, [...Array<undefined>(wide + 3).fill(undefined), [Role.wheel, '&']]);
+  if (worn & WORN.sack) body.put(chin, 2 + wide, [Role.wheel, '&']);
   if (worn & WORN.basket)
     [Role.trim, Role.beak, Role.trim].forEach((role, i) =>
       body.put(hips, before + i - 1, [role, '(%)'[i]!]),

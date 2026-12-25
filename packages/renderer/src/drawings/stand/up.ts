@@ -13,7 +13,7 @@ import { HIGH } from '../../shaders/tilt';
 import { liftOf, raisedOf } from '../../tilt';
 import type { DrawingFrame } from '../frame';
 import { Concealed, type Mover } from '../glide';
-import { flagsOf, forms, drawn, list, owners } from '../movers/list';
+import { count, flagsOf, forms, drawn, list, owners } from '../movers/list';
 import { placeRaised, type RaisedSlot, type Sheet, type Slot, STRIDE } from '../movers/sheet';
 import { isBlinker, Role } from '../stamps';
 import type { Lean, Raised } from './board';
@@ -31,10 +31,15 @@ export type Form = {
 /** How many characters may be stood up anew in a frame: the rest are as they were a frame before. */
 const FRESH = 9000;
 
-/** What was stood up of each drawing, by how far it leans; and what each mover was last, by whose. */
+/** What was stood up of each drawing, by how far it leans. */
 const known = new WeakMap<Slot, Map<string, RaisedSlot>>();
-let before = new Map<string, RaisedSlot>(),
-  now = new Map<string, RaisedSlot>();
+/** What each mover was last, part by part: they are laid out in the same order in every frame. */
+let before = new Map<number, RaisedSlot>(),
+  now = new Map<number, RaisedSlot>();
+/** The first instance of each mover. */
+const firsts = new Map<number, number>();
+/** More than any of them has. */
+const PARTS = 4096;
 
 /** How far from the middle of the screen each instance stands, px. */
 const far: number[] = [];
@@ -69,10 +74,12 @@ export function standUp(
 ): Standing {
   [before, now] = [now, before];
   now.clear();
+  told = undefined;
+  firsts.clear();
+  for (let one = 0; one < count; one++)
+    if (owners[one]! >= 0 && !firsts.has(owners[one]!)) firsts.set(owners[one]!, one);
   let fresh = FRESH,
-    late = false,
-    part = 0,
-    whose = -1;
+    late = false;
   for (const one of kept) {
     const at = one * STRIDE,
       form = forms[one],
@@ -98,14 +105,12 @@ export function standUp(
     if (!all) known.set(flat, (all = new Map()));
     let slot = all.get(key);
     const owner = owners[one]!;
-    part = owner === whose ? part + 1 : 0;
-    whose = owner;
-    const mover = `${owner}/${part}`;
+    const mover = owner * PARTS + one - (firsts.get(owner) ?? one);
     if (!slot) {
       const was = owner >= 0 ? before.get(mover) : undefined;
       if (fresh <= 0 && was && sheet.raised.has(was)) [slot, late] = [was, true];
       else {
-        slot = placeRaised(gl, sheet, form.make(flat, lean), flat);
+        slot = placeRaised(gl, sheet, form.make(flat, lean), flat, raisedOf(from));
         fresh -= slot.cells.length / 2;
         all.set(key, slot);
       }
@@ -226,11 +231,14 @@ let told:
 
 /** Lets the pointer ask who is seen where in the picture on these targets (life/pointed.ts). */
 export function tellStanding(targets: object, [offX, offY]: readonly [number, number]) {
-  if (!told) return;
-  const { movers, ones, box, across, down } = told;
+  const mine = told;
+  if (!mine) return void standingOn.delete(targets);
+  const { movers, ones, box, across, down } = mine;
   // Whoever is laid out next takes their places in the lists.
   const theirs = ones.map((one) => owners[one]!);
   standingOn.set(targets, ([x, y]) => {
+    // Another map has been drawn since.
+    if (told !== mine) return undefined;
     const [px, py] = [x + offX, y + offY];
     const [col, row] = [Math.floor(px / box[0]) + 1, Math.floor(py / box[1]) + 1];
     let [found, most] = [-1, -1];

@@ -122,6 +122,9 @@ export function layOne(pen: Pen, agent: VisibleAgent) {
   else if (own > 2 && agent.peddler) pen.size = own - 1;
   lay(pen, agent);
   pen.size = own;
+  // Whatever comes next may be nobody's, and on the ground.
+  pen.base = 0;
+  pen.tips = undefined;
 }
 
 /** Has a boat, or whoever is in it, ride as high as the tide is, and tip as a wave gets to it. */
@@ -142,8 +145,7 @@ function lay(pen: Pen, agent: VisibleAgent) {
   // One with its beacon on only stands there: its crew is at work, and its lamps are its own.
   if (agent.works || agent.branch || (agent.parked && !agent.beacon)) pen.flags |= Flag.still;
   pen.body = false;
-  pen.base = agent.aboard ? DECK : 0;
-  pen.tips = undefined;
+  if (agent.aboard) pen.base = DECK;
   if (pen.stand && (kind === 'boat' || agent.aboard)) floats(pen, agent);
   // A stall stays where it is as well, with its vendor, and so does an animal in its mud.
   const stuck = agent.bathes !== undefined && kind !== 'boat';

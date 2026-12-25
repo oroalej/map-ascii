@@ -90,7 +90,8 @@ export function layOut(
     .filter((agent) => isPut(agent) && wide <= TINY.parked)
     .sort((a, b) => +!!b.beacon - +!!a.beacon || (a.inspectionId ?? 0) - (b.inspectionId ?? 0))
     .forEach((agent) => layOne(pen, agent));
-  again(count, slots);
+  // Those who stand up are all painted once more anyway (draw.ts).
+  if (!stand) again(count, slots);
   for (const agent of frame.agents)
     if (
       !isPut(agent) &&
