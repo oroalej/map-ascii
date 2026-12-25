@@ -157,7 +157,7 @@ export const drawLife = (atlas: AtlasState, at: number, wind: WindNow) => {
             ...(stormsHere(atlas) && { storms: true as const }),
             ...(flood && { flood }),
             thunder: rollingIn(thundering(atlas)),
-            bolt: isHere(thundering(atlas)),
+            bolt: thundering(atlas)?.at ?? isHere(thundering(atlas)),
             slopes: atlas.slopes.mountain?.talk([atlas.camera.lng, atlas.camera.lat]),
             mountainRain: riverTold(atlas),
           },

@@ -372,7 +372,7 @@ export type LifeEnv = {
   /** The strike whose thunder has just come (life/lightning.ts `rollingIn`). */
   thunder?: number;
   /** It struck right here, and cracked with its light (`LIGHTNING.here`). */
-  bolt?: boolean;
+  bolt?: boolean | readonly [lng: number, lat: number];
   emojiView?: { levels: Activity; crowd: number; bounds?: LngLatBounds };
   levels?: Activity;
   rain: number;

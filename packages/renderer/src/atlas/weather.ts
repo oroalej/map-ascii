@@ -5,7 +5,7 @@ import { cityTime } from '../life/clock';
 import { type CloudsNow, cloudSeason } from '../life/cloud-looks';
 import { dustSeason, stepDust, stepWashed, type Washed } from '../life/dust';
 import { carryGusts } from '../life/gusts';
-import { glowOf, LIGHTNING, strikeAt } from '../life/lightning';
+import { glowOf, LIGHTNING, strikeAt, type Strike } from '../life/lightning';
 import { type Mud, MUD, openMud, stepMud } from '../life/mud';
 import { feltRain, stepWetness, type Wetness } from '../life/rain';
 import type { RainFront } from '../life/rain-front';
@@ -31,7 +31,7 @@ import { stepRainFront } from './rain-front';
 import { cloudDetail, cloudShadows, fishLeap } from './reads';
 import { shadeHere } from './slopes';
 import { type AtlasState, lifeRunning } from './state';
-import { askForRunoff, floodHere, stepSights, stepWaters } from './storm';
+import { askForRunoff, floodHere, stepSights, strikeDown, stepWaters } from './storm';
 import { inPast } from './timeline';
 import { groundAt } from './view';
 
@@ -225,10 +225,13 @@ export const storming = (atlas: AtlasState): boolean =>
  * motion, and none over a story: one of a typhoon has its own (scenes/lightning.ts), and two at
  * once could flash more often than is safe.
  */
-export const lightning = (atlas: AtlasState, ahead = 0) =>
-  storming(atlas) && !atlas.reducedMotion && !atlas.timeline.playbill.story
-    ? strikeAt(atlas.now().getTime() + ahead, atlas.sky.seed)
-    : undefined;
+export const lightning = (atlas: AtlasState, ahead = 0): Strike | undefined => {
+  if (!storming(atlas) || atlas.reducedMotion || atlas.timeline.playbill.story) return undefined;
+  const strike = strikeAt(atlas.now().getTime() + ahead, atlas.sky.seed);
+  // One that is seen to come down is heard from there.
+  const hit = atlas.storm.bolts?.hit;
+  return strike && hit?.id === strike.id ? { ...strike, ...hit.heard } : strike;
+};
 
 /**
  * Whether the light of a strike is on the map, or about to be: whatever blinks waits that long, for
@@ -298,7 +301,6 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
     );
   weather.wetAt = now;
   stepWaters(atlas, drying);
-  stepSights(atlas, now, drying, wind);
   // Nobody watches it, or the legend's focus has to stay plain to see: no light then.
   // Nor while the edge of the rain runs over the roofs, whose splashes are bright too.
   const strike =
@@ -309,8 +311,12 @@ export const stepSky = (atlas: AtlasState, now: number, wind: WindNow, misty: bo
       ? lightning(atlas)
       : undefined;
   const seen = strike && now - 1000 * strike.since >= (storm.cuts?.calm ?? 0);
+  if (!seen) storm.bolts?.clear();
+  else if (weather.struck !== strike.id && strike.since < LIGHTNING.rise + LIGHTNING.hold)
+    strikeDown(atlas, strike, now);
   weather.flash = seen ? glowOf(strike, atlas.day.daylight, atlas.camera.zoom) : 0;
   if (weather.flash > 0) weather.struck = strike!.id;
+  stepSights(atlas, now, drying, wind);
   if (atlas.watch.watched() && !atlas.reducedMotion)
     weather.mistOffset = driftClouds(
       weather.mistOffset,

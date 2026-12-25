@@ -219,7 +219,8 @@ export function step(
     }
     if (weather?.bolt && (!shows || shows('person'))) {
       const [west, south, east, north] = bounds;
-      const at = [(west + east) / 2, (south + north) / 2] as const;
+      const middle = [(west + east) / 2, (south + north) / 2] as const;
+      const at = weather.bolt === true ? middle : weather.bolt;
       tapPeople(world, { at }, THUNDER.reach, THUNDER.people, 'scared');
     }
   }

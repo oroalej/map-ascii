@@ -1,9 +1,11 @@
 import { characterMeters, isFar } from '../characters';
+import { metersPerCssPx } from '../grid';
+import type { Strike } from '../life/lightning';
 import { RUNOFF } from '../life/runoff';
 import type { TapQueue } from '../life/tap';
 import type { WindNow } from '../life/wind';
 import type { Runoff } from '../runoff';
-import type { Cuts, Drains, DrainTap, Sights, Waters } from '../storm';
+import type { Bolts, Cuts, Drains, DrainTap, Sights, Waters } from '../storm';
 import type { SightScene } from '../storm/sights';
 import { tiltOf } from '../tilt';
 import { feelAt } from './answers';
@@ -11,7 +13,7 @@ import { reportOutage } from './mains';
 import { lifeView } from './people';
 import { type AtlasState, lifeActive, lifeRunning } from './state';
 import { inPast } from './timeline';
-import { groundAt, groundFrame, view, viewBounds } from './view';
+import { cssSize, groundAt, groundFrame, view, viewBounds } from './view';
 import { cityRain, lightning, passingShower, storming } from './weather';
 
 /** What a storm does: floods, streams in the streets, fallen lines and what blows about. */
@@ -21,6 +23,8 @@ export class StormState {
   cuts: Cuts | undefined;
   drains: Drains | undefined;
   sights: Sights | undefined;
+  /** Where its lightning comes down in view, on a map that leans (storm/bolt.ts). */
+  bolts: Bolts | undefined;
 
   /** The streams that hard rain makes in the streets (runoff/), once it has rained that hard. */
   runoff: Runoff | undefined;
@@ -43,8 +47,10 @@ export const loadStorm = (atlas: AtlasState) =>
         crackled: ([lng, lat], loud) => atlas.emit('interact', { kind: 'sparks', loud, lng, lat }),
       });
       atlas.storm.drains = new storm.Drains();
+      atlas.storm.bolts = new storm.Bolts();
       atlas.storm.sights = new storm.Sights([
         atlas.storm.drains,
+        atlas.storm.bolts,
         new storm.Whirls(atlas.storm.drains.stuck),
         new storm.Rafts(),
         new storm.Wire(),
@@ -118,6 +124,24 @@ export const stepCuts = (atlas: AtlasState, at: number) => {
 };
 
 /** `dt` seconds later, once it is known where the water stands. */
+/** A strike has just begun to flash: where the map leans, it may be seen to come down on a roof or a tree. */
+export const strikeDown = (atlas: AtlasState, strike: Strike, now: number) => {
+  const { tiltRead } = atlas.modules;
+  if (!tiltRead?.leans || !tiltOf(atlas.tilt, view(atlas)) || !stormsHere(atlas)) return;
+  const { width, height } = cssSize(atlas);
+  atlas.storm.bolts?.begin(
+    strike,
+    atlas.sky.seed,
+    {
+      size: [width, height],
+      seen: (point) => tiltRead.at(point),
+      ground: (point) => groundAt(atlas, point),
+      metersPerPx: metersPerCssPx(atlas.camera),
+    },
+    now,
+  );
+};
+
 export const stepSights = (atlas: AtlasState, at: number, dt: number, wind: WindNow | null) => {
   const { storm, fire, people, picture } = atlas;
   if (atlas.reducedMotion || !stormsHere(atlas)) {
