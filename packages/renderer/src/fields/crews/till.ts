@@ -20,9 +20,9 @@ import { cornerOf, shiftOf, WORK, type Farm } from '../farms';
 import { FIGURES } from '../figures/till';
 import { lanesOf } from '../fronts';
 import { onTrip, type Trip } from '../commute';
-import { fromLand, inFarm, LAND, ofFarm, type Plot, type Spot } from '../land';
+import { inFarm, LAND, ofFarm, uncrossed, type Plot, type Spot } from '../land';
 import { farmsWith, stand, type Crew, type FieldScene, type Harvest } from '../scene';
-import { lookAt, underOf } from '../under';
+import { underOf } from '../under';
 
 const sizeOf = (wide: number) => SIZES.filter((from) => wide >= from).length;
 /** Up to how much ground to a character, m, each is there. */
@@ -344,7 +344,7 @@ export type Team = {
 };
 /** How far ahead and behind they are at some zoom, m. */
 export type Gaps = { ahead: number; behind: number };
-export function gapsAt({ turned: down }: Pick<Farm, 'turned'>, wide: number, tall: number): Gaps {
+export function gapsAt({ down }: Pick<Farm, 'down'>, wide: number, tall: number): Gaps {
   const size = sizeOf(wide),
     { clear } = TEAM;
   const gap = (least: number, room: readonly (readonly number[])[]) =>
@@ -639,7 +639,7 @@ export const openness = ({ opens, shuts }: Gate, at: number) =>
 /** One meter along the farm and one across it as the ground has them there, m east and south. */
 type Axes = { at: LngLat; along: Spot; across: Spot };
 function axesOf({ ground }: FieldScene, farm: Farm, at: Spot): Axes {
-  const on = (spot: Spot) => fromLand(inFarm(farm, spot));
+  const on = (spot: Spot) => inFarm(farm, spot);
   const here = on(at);
   return {
     at: ground.mapIn(farm, at),
@@ -661,7 +661,7 @@ const marker =
 /** A plank in the dike between two posts, or beside the gap where it was, and the water in there. */
 function drawGate(pen: Pen, axes: Axes, farm: Farm, { way }: Gate, open: number) {
   const put = marker(pen, axes);
-  const down = farm.turned;
+  const { down } = farm;
   const step = down ? pen.tall : pen.wide;
   const at = (chars: number): Spot => [chars * step, 0];
   const small = pen.wide >= SIZES[2];
@@ -700,7 +700,7 @@ function drawRush(
     const dice = sample(seed, i + 64 * mod(Math.floor(beat), 1024), Dice.rush) - 0.5;
     const out = 0.35 + far * easeOut(age, 1.6);
     const spot: Spot = [dice * (GATE.wide * 0.8 + 0.95 * out), into * out];
-    const glyph = age < 0.22 ? (farm.turned ? '=' : ':') : age < 0.6 ? '~' : age < 0.85 ? '-' : "'";
+    const glyph = age < 0.22 ? (farm.down ? '=' : ':') : age < 0.6 ? '~' : age < 0.85 ? '-' : "'";
     put(glyph, spot, COLORS.water[age < 0.3 ? 0 : age < 0.7 ? 1 : 2]);
   }
   // It wells up where it comes in.
@@ -1005,7 +1005,7 @@ export class Till implements Crew {
     if (wide >= FAR.traces) return [share];
     const size = sizeOf(wide);
     // Which way it lies on the screen, and how far apart its characters are along it, m.
-    const [x, y] = farm.turned ? [plow.way[1], plow.way[0]] : plow.way;
+    const [x, y] = uncrossed(farm, plow.way);
     const step = 1 / Math.max(Math.abs(x) / wide, Math.abs(y) / tall);
     const parts: Drawn[] = [];
     const rope = (from: number, to: number, right: number, color: number) => {
@@ -1069,14 +1069,11 @@ export class Till implements Crew {
 
   /** Rings open where the visitor clicks the water. */
   private ripple({ scene, poked, touches }: Frame) {
-    const { time, wide, ground, farms } = scene;
+    const { time, wide } = scene;
     if (poked && wide < FAR.ring) {
-      const at = ground.land(poked);
-      const wet = farms.some((farm) => {
-        const look = lookAt(farm, ofFarm(farm, at), scene.worked(farm));
-        return look !== undefined && underOf(look) === 'water';
-      });
-      if (wet) this.ripples.push({ at: poked, since: time });
+      const look = scene.covers(poked);
+      if (look !== undefined && underOf(look) === 'water')
+        this.ripples.push({ at: poked, since: time });
     }
     this.ripples = this.ripples
       .filter(({ since }) => time >= since && time - since < RING.seconds + RIPPLE.next)
@@ -1115,7 +1112,7 @@ export class Till implements Crew {
     return click && scene.time - click.since < lasts ? click : undefined;
   }
   private inFarm = ({ ground }: FieldScene, farm: Farm, at: LngLat) =>
-    ofFarm(farm, ground.land(at));
+    ofFarm(farm, ground.meters(at));
   /** 0-1-0 over `lasts` s. */
   private bump = (age: number, lasts: number) =>
     smooth(age / 0.35) * (1 - smooth((age - lasts + 0.45) / 0.45));
