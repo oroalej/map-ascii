@@ -15,7 +15,7 @@ import { VEHICLES } from '../life/vehicles';
 import { EXTENT, lngLatToTile, metersPerUnit } from '../raster/tile-space';
 import { between } from '../touch/ink';
 import type { LiveTouch, Pen } from '../touch/touches';
-import { Bystanders, idOf, inTheOpen } from './bystanders';
+import { Onlookers, idOf, inTheOpen } from './onlookers';
 import { inside } from './plane';
 import type { LngLat, Troop, Wild, WildCue, WildScene } from './scene';
 
@@ -184,7 +184,7 @@ export class DustTrails implements Troop {
   private clock = -Infinity;
   private serial = 0;
   private cues: WildCue[] = [];
-  private readonly others = new Bystanders('dusty');
+  private readonly others = new Onlookers('dusty');
 
   update(scene: WildScene): Wild {
     const { clock, year, wet, rain, wide, tiles } = scene;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { complete } from './cooperate';
 import { holesOn, POTHOLE_SITES, type Pothole } from './pothole-sites';
 import { laneOf, PIT } from './road-repair';
-import { lookAround, repaired } from './road-repair-sites';
+import { lookAround, visits } from './road-repair-sites';
 import type { TileLife } from './simulate';
 import { TILE, town } from './testing/road-repair';
 
@@ -72,9 +72,8 @@ describe('the potholes through the year', () => {
     for (let ahead = 0; ahead < 240; ahead += 15) {
       const [before, after] = [on(life, DAY + ahead), on(life, DAY + ahead + 15)];
       const left = new Set(ids(after));
-      const patched = new Set<Pothole['section']>();
       const range = [DAY + ahead, DAY + ahead + 14] as const;
-      repaired(life, range, rules, (_, section) => void patched.add(section));
+      const patched = new Set([...visits(life, range, rules)].map(({ section }) => section));
       for (const { id, section } of before) {
         expect(left.has(id), id).toBe(!patched.has(section));
         gone += +!left.has(id);

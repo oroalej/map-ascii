@@ -37,8 +37,13 @@ it('opens as it would be by then', () => {
   expect(stepMud(undefined, 0, 0, 3).level).toBe(0);
   const now = 100 * SHOWERS.slot;
   expect(openMud([], now).level).toBe(0);
-  const last = { from: now - 300, to: now - MUD.dries / 4 };
-  const mud = openMud([{ from: now - 2000, to: now - 1700 }, last, { from: now + 5, to: now + 9 }], now); // prettier-ignore
+  const rains = { kind: 'steady', rain: 0.7 } as const;
+  const last = { from: now - 300, to: now - MUD.dries / 4, ...rains };
+  const long = { from: now - 2000, to: now - 1700, ...rains };
+  const mud = openMud([long, last, { from: now + 5, to: now + 9, ...rains }], now);
   expect(mud).toEqual({ level: 0.75, shower: 99 });
-  expect(openMud([{ from: now - 2000, to: now - 1700 }], now).level).toBe(0);
+  expect(openMud([long], now).level).toBe(0);
+  // A drizzle since then has made none.
+  const drizzle = { from: now - 60, to: now - 20, kind: 'drizzle', rain: 0.3 } as const;
+  expect(openMud([long, last, drizzle], now)).toEqual(mud);
 });

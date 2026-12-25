@@ -447,7 +447,7 @@ describe('whoever comes off the mud', () => {
     expect(drivers.length).toBeGreaterThan(1);
     expect(drivers.length).toBeLessThan(ids.length);
     for (const [i, { emoji }] of drivers.flat())
-      expect([i, emoji]).toMatchObject([0, { mood: 'muddy', subject: 'driver' }]);
+      expect([i, emoji]).toMatchObject([0, { mood: 'mired', subject: 'driver' }]);
     const [lng, lat] = placeAt(8, -4);
     const people = ids.map((id) => {
       const one = { kind: 'person', lng, lat, flap: 0, inspectionId: id } as VisibleAgent;
@@ -457,6 +457,6 @@ describe('whoever comes off the mud', () => {
     expect(those.length).toBeGreaterThan(1);
     expect(those.length).toBeLessThan(ids.length);
     for (const [i, { emoji }] of those.flat())
-      expect([i, emoji]).toMatchObject([1, { mood: 'muddy', subject: 'person' }]);
+      expect([i, emoji]).toMatchObject([1, { mood: 'mired', subject: 'person' }]);
   });
 });

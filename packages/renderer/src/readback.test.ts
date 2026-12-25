@@ -201,6 +201,24 @@ describe('Picker', () => {
     expect(readback.size).toBe(0);
   });
 
+  it('picks what a leaning roof stands on, and still answers for the point itself', () => {
+    const f = fakeGl();
+    const readback = new Readback(f.gl);
+    const onResult = vi.fn<(pick: PickResult) => void>();
+    const picker = new Picker(readback, () => 1, onResult);
+    const footOf = ([x, y]: readonly [number, number]) => [x - 20, y + 10] as const;
+    picker.click([45, 35]);
+    picker.issue({ ...frame(1), footOf });
+    expect(f.raw.readPixels).toHaveBeenCalledWith(2, 4, 1, 1, 3, 4, 0);
+    f.signal();
+    readback.poll();
+    expect(onResult.mock.calls[0]![0]).toMatchObject({ point: [45, 35], foot: [25, 45] });
+    // Nothing is out there to be read.
+    picker.click([5, 35]);
+    picker.issue({ ...frame(1), footOf });
+    expect(onResult.mock.calls[1]![0]).toMatchObject({ point: [5, 35], index: 0 });
+  });
+
   it('answers with the feature index under the point, a frame later', () => {
     const f = fakeGl();
     const readback = new Readback(f.gl);

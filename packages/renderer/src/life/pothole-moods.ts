@@ -60,7 +60,7 @@ export class PotholeMoods {
       const all = moods[pet ? 'cat' : walker?.figure === 'child' ? 'child' : 'adult'];
       const mood: EmojiMood = all[Math.floor(own(TAGS.mood) * all.length)]!;
       const [wait, subject] = pet ? ([0, 'cat'] as const) : ([after.soaked, 'person'] as const);
-      life.requestEmoji(owner, subject, mood, clock, EMOJI.duration, wait, 5, true);
+      life.requestEmoji(owner, subject, mood, clock, EMOJI.duration, wait, 5, false, true);
     }
     if (first) return;
     const own = this.meets(driver);

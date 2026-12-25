@@ -58,8 +58,13 @@ export function cityTime(date: Date, zone: ClockZone): LocalTime {
   };
 }
 
-/** The moment it is `minutes` past midnight in the city, on the city's day of `date`. */
-export function atCityMinutes(date: Date, zone: ClockZone, minutes: number): Date {
+/** The moment it is `minutes` past midnight in the city, on the city's day of `date` or `days` after it. */
+export function atCityMinutes(date: Date, zone: ClockZone, minutes: number, days = 0): Date {
+  if (days) {
+    // From noon, whose day is the same with an hour more or less where the clocks have changed since.
+    const noon = atCityMinutes(date, zone, 720).getTime();
+    return atCityMinutes(new Date(noon + days * DAY_MS), zone, minutes);
+  }
   const local = cityTime(date, zone);
   return new Date(date.getTime() + (minutes - local.minutes) * 60_000);
 }

@@ -13,7 +13,10 @@ import type {
   SeasonalRecord,
 } from '@atlas/shared';
 import { parseSeasonalTileRecord, type TileAddress } from '@atlas/shared';
+import { humpSites, type HumpPlaces } from './hump-sites';
 import { dryingStrips } from './palay';
+import { roadTrees } from '../raster/road-trees';
+import type { TreeRecord } from '../raster/tree-records';
 import type { TilePoint } from '../raster/geometry';
 import { Habitat } from './birds';
 import { areaTransferables, type PackedAreas } from './areas';
@@ -186,7 +189,8 @@ export type ControlledCrossingAnchor = {
 
 /** Observer-only mapped footprints; ordinary obstacle and place arrays stay unchanged. */
 export type LifeFootprint = { id: string; rings: TilePoint[][] };
-export type LifeRoof = LifeFootprint & { anchor: TilePoint };
+/** `height`: how high it is, m, where that is known. */
+export type LifeRoof = LifeFootprint & { anchor: TilePoint; height?: number };
 export type LifeField = LifeFootprint & { kind: 'farmland' | 'grass' };
 
 /** Coordinates transfer as buffers; feature metadata contains no per-vertex objects. */
@@ -270,12 +274,20 @@ export type LifeGeometry = {
   lineIds?: Uint32Array;
   /** Where palay can dry (life/palay.ts `DRYING_STRIDE`); only in a city with a harvest scene. */
   drying?: Float32Array;
+  /** Its speed humps (life/hump-sites.ts `HUMP_STRIDE`), in the archive's finest tiles only. */
+  humps?: Float32Array;
+  /** The trees beside streets, where there are any (raster/road-trees.ts `ROAD_TREE_STRIDE`). */
+  roadTrees?: Float32Array;
   /** Where chickens are kept (life/chicken-yards.ts `YARD_STRIDE`); only in a city with roosters. */
   yards?: Float32Array;
   /** Its rivers' banks, `BANK_STRIDE` numbers a sample: ask life/river-level.ts what is dry. */
   banks?: Float32Array;
   /** Public street feature ids; service/compound roads are deliberately absent. */
   peddlerStreetIds?: number[];
+  /** Service street feature ids: only those have bays beside them. Only in a city with parking hours. */
+  serviceStreetIds?: number[];
+  /** Planted ground, which only the plan of the lots (life/lots) reads; in such a city as well. */
+  beds?: TilePoint[][][];
   /** Restricted walking/street identities, also inherited by derived sidewalks. */
   vendorRestrictedLineIds?: number[];
   /** Which of its lines are dirt roads (the pack's `streets.unpaved`), by `lineIds`. */
@@ -322,6 +334,8 @@ export type LifeGeometry = {
   lampSites?: Uint8Array;
   /** One byte per lamp head: 0 streetlight (legacy default), 1 lantern. */
   lampStyles?: Uint8Array;
+  /** The street each lamp comes on with (power/wave.ts), a hash of its name; 0 where unknown. */
+  lampStreets?: Uint32Array;
   /** Authored flags: x, y in tile units, design code (1 = PH). */
   flagpoles?: Float32Array;
   /** Floodlit landmarks: center x, y and radius (tile units; life/lights.ts `FLOOD_STRIDE`). */
@@ -342,6 +356,8 @@ export type LifeGeometry = {
   cemeteries?: Float32Array;
   /** Maximum-zoom fragments, including holes/buffers; absence of markers is tile-local. */
   cemeteryAreas?: { id: string; rings: TilePoint[][]; hasBurials: boolean }[];
+  /** The same grounds in the tiles too coarse for graves (festive/undas/ground.ts). */
+  graveyards?: { id: string; rings: TilePoint[][] }[];
   /** Worker-prepared safe fallback x/y/seed triples, including a computed-empty result. */
   memorialSites?: Float32Array;
   /** Fragment identity for each prepared fallback triple. */
@@ -364,6 +380,8 @@ export type LifeArea = {
   rings: TilePoint[][];
   water?: boolean;
   seating?: boolean;
+  /** A parking lot of a mall or a big store. */
+  mall?: boolean;
 };
 
 export const PLACE_STRIDE = 5;
@@ -427,6 +445,19 @@ function shopEntry(entries: Map<string, number[]>, id: string, values: number[])
   }
   entries.set(id, values);
 }
+/**
+ * The trees that birds land in: `MAX_TILE_PERCHES` picked by where they stand, so from all over the
+ * tile, and the same ones on every load whatever order the features come in. From west to east.
+ */
+const perchValues = (trees: readonly TilePoint[]) =>
+  Float32Array.from(
+    trees
+      .map(({ x, y }) => ({ x, y, seed: graveSeed(0, x, y) }))
+      .sort((a, b) => a.seed - b.seed || a.x - b.x || a.y - b.y)
+      .slice(0, MAX_TILE_PERCHES)
+      .sort((a, b) => a.x - b.x || a.y - b.y)
+      .flatMap(({ x, y }) => [x, y]),
+  );
 const shopValues = (entries: Map<string, number[]>) =>
   Float32Array.from(
     [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).flatMap(([, values]) => values),
@@ -436,6 +467,7 @@ export class LifeBuilder {
   private graves = new Map<string, Map<number, Map<number, number[]>>>();
   private cemeteries: number[] = [];
   private cemeteryAreas: { id: string; rings: TilePoint[][] }[] = [];
+  private graveyards: { id: string; rings: TilePoint[][] }[] = [];
   private burialParents = new Set<string>();
   private placeLandmarks: [number, string][] = [];
   private worshipIds: [number, string][] = [];
@@ -470,8 +502,43 @@ export class LifeBuilder {
     );
     if (strips.length) this.drying = strips;
   }
-  roof(id: string, rings: readonly (readonly TilePoint[])[], anchor: TilePoint) {
-    this.roofs.add({ id, anchor: { ...anchor } }, rings);
+  private humps?: Float32Array;
+  /** Call after the roads are split: a line keeps its number from then on. */
+  placeHumps(tile: TileAddress, places: Omit<HumpPlaces, 'signals'>) {
+    const signals: TilePoint[] = [];
+    for (let i = 0; i < this.signals.length; i += SIGNAL_STRIDE)
+      signals.push({ x: this.signals[i]!, y: this.signals[i + 1]! });
+    const humps = humpSites(
+      tile,
+      {
+        coords: this.coords,
+        starts: [...this.starts, this.coords.length / 2],
+        kinds: this.kinds,
+        widths: this.widths,
+        lineIds: this.lineIds,
+      },
+      { ...places, signals },
+    );
+    if (humps.length) this.humps = humps;
+    return humps;
+  }
+  private roadTrees?: Float32Array;
+  /** Call after the roads are split, too. */
+  placeRoadTrees(trees: readonly TreeRecord[], unitMeters: number) {
+    this.roadTrees = roadTrees(
+      trees,
+      {
+        coords: this.coords,
+        starts: [...this.starts, this.coords.length / 2],
+        kinds: this.kinds,
+        widths: this.widths,
+      },
+      unitMeters,
+      TILE_EXTENT,
+    );
+  }
+  roof(id: string, rings: readonly (readonly TilePoint[])[], anchor: TilePoint, height?: number) {
+    this.roofs.add({ id, anchor: { ...anchor }, ...(height && { height }) }, rings);
   }
 
   grave(p: TilePoint, feature: string, seed: number, world = [Math.round(p.x), Math.round(p.y)]) {
@@ -485,8 +552,10 @@ export class LifeBuilder {
   cemetery(p: TilePoint, radius: number) {
     if (inTile(p)) this.cemeteries.push(p.x, p.y, radius);
   }
-  cemeteryArea(id: string, rings: readonly (readonly TilePoint[])[]) {
-    this.cemeteryAreas.push({ id, rings: rings.map((ring) => ring.map((p) => ({ ...p }))) });
+  /** `coarse`: in a tile without graves. */
+  cemeteryArea(id: string, rings: readonly (readonly TilePoint[])[], coarse = false) {
+    const all = coarse ? this.graveyards : this.cemeteryAreas;
+    all.push({ id, rings: rings.map((ring) => ring.map((p) => ({ ...p }))) });
   }
   burialParent(id: string) {
     this.burialParents.add(id);
@@ -549,6 +618,15 @@ export class LifeBuilder {
     this.peddlerStreetIds ??= new Set();
     if (id !== undefined) this.peddlerStreetIds.add(id >>> 0);
   }
+  private serviceStreetIds?: Set<number>;
+  serviceStreet(id?: number) {
+    this.serviceStreetIds ??= new Set();
+    if (id !== undefined) this.serviceStreetIds.add(id >>> 0);
+  }
+  private beds: TilePoint[][][] = [];
+  bed(rings: readonly (readonly TilePoint[])[]) {
+    this.beds.push(rings.map((ring) => ring.map((p) => ({ ...p }))));
+  }
   private vendorRestrictedLineIds?: Set<number>;
   private dirtLineIds = new Set<number>();
   dirtRoad(id: number) {
@@ -582,7 +660,7 @@ export class LifeBuilder {
   private oneways: number[] = [];
   private roosts: number[] = [];
   private roostHabitats: number[] = [];
-  private perches: number[] = [];
+  private perches: TilePoint[] = [];
   private spots: number[] = [];
   private stations: number[] = [];
   private markets: number[] = [];
@@ -593,6 +671,7 @@ export class LifeBuilder {
   private lamps: number[] = [];
   private lampSites: number[] = [];
   private lampStyles: number[] = [];
+  private lampStreets: number[] = [];
   private floods: number[] = [];
   private shops = new Map<string, number[]>();
   private places: number[] = [];
@@ -887,9 +966,9 @@ export class LifeBuilder {
     this.roostHabitats.push(habitat);
   }
 
-  /** A tree birds can land in. Past `MAX_TILE_PERCHES`, dropped. */
+  /** A tree birds can land in, if it is one of those the tile keeps (`perchValues`). */
   perch(p: TilePoint) {
-    if (this.perches.length / 2 < MAX_TILE_PERCHES) this.perches.push(p.x, p.y);
+    this.perches.push(p);
   }
 
   /** A parking stall at `p`, facing (`hx`, `hy`). Past `MAX_TILE_SPOTS`, dropped. */
@@ -912,8 +991,10 @@ export class LifeBuilder {
     values: readonly number[],
     site = false,
     style: 'streetlight' | 'lantern' = 'streetlight',
+    streets?: readonly number[],
   ) {
     for (const v of values) this.lamps.push(v);
+    for (let i = 0; i < values.length / LAMP_STRIDE; i++) this.lampStreets.push(streets?.[i] ?? 0);
     for (let i = 0; i < values.length; i += LAMP_STRIDE) this.lampSites.push(site ? 1 : 0);
     for (let i = 0; i < values.length; i += LAMP_STRIDE)
       this.lampStyles.push(style === 'lantern' ? 1 : 0);
@@ -992,7 +1073,7 @@ export class LifeBuilder {
       oneway: Int8Array.from(this.oneways),
       roosts: Float32Array.from(this.roosts),
       roostHabitats: Uint8Array.from(this.roostHabitats),
-      perches: Float32Array.from(this.perches),
+      perches: perchValues(this.perches),
       spots: Float32Array.from(this.spots),
       stations: Float32Array.from(this.stations),
       markets: Float32Array.from(this.markets),
@@ -1000,6 +1081,7 @@ export class LifeBuilder {
       lamps: Float32Array.from(this.lamps),
       lampSites: Uint8Array.from(this.lampSites),
       lampStyles: Uint8Array.from(this.lampStyles),
+      lampStreets: Uint32Array.from(this.lampStreets),
       floods: Float32Array.from(this.floods),
       shops: shopValues(this.shops),
       places: Float32Array.from(this.places),
@@ -1012,13 +1094,18 @@ export class LifeBuilder {
           hasBurials: this.burialParents.has(area.id),
         })),
       }),
+      ...(this.graveyards.length && { graveyards: this.graveyards }),
       ...(this.placeLandmarks.length && { placeLandmarks: this.placeLandmarks }),
       ...(this.worshipIds.length && { worshipIds: this.worshipIds }),
       ...(this.hospitals.length && { hospitals: this.hospitals }),
+      ...(this.serviceStreetIds && { serviceStreetIds: [...this.serviceStreetIds] }),
+      ...(this.beds.length && { beds: this.beds }),
       ...(this.fields.length && { fields: this.fields.finish() }),
       ...(this.lawns.length && { lawns: this.lawns.finish() }),
       ...(this.dirtLineIds.size && { dirtLineIds: [...this.dirtLineIds] }),
       ...(this.drying && { drying: this.drying }),
+      ...(this.humps && { humps: this.humps }),
+      ...(this.roadTrees && { roadTrees: this.roadTrees }),
       ...(this.roofs.length && { roofs: this.roofs.finish() }),
     };
   }
@@ -1036,6 +1123,8 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ),
   ...(g.packedAreas ? areaTransferables(g.packedAreas) : []),
   ...(g.drying ? [g.drying.buffer as ArrayBuffer] : []),
+  ...(g.humps ? [g.humps.buffer as ArrayBuffer] : []),
+  ...(g.roadTrees ? [g.roadTrees.buffer as ArrayBuffer] : []),
   ...(g.yards ? [g.yards.buffer as ArrayBuffer] : []),
   ...(g.banks ? [g.banks.buffer as ArrayBuffer] : []),
   ...(g.memorialSites ? [g.memorialSites.buffer as ArrayBuffer] : []),
@@ -1045,6 +1134,7 @@ export const lifeTransferables = (g: LifeGeometry): ArrayBuffer[] => [
   ...(g.flagpoles ? [g.flagpoles.buffer as ArrayBuffer] : []),
   ...(g.lampSites ? [g.lampSites.buffer as ArrayBuffer] : []),
   ...(g.lampStyles ? [g.lampStyles.buffer as ArrayBuffer] : []),
+  ...(g.lampStreets ? [g.lampStreets.buffer as ArrayBuffer] : []),
   ...(g.seatBearings ? [g.seatBearings.buffer as ArrayBuffer] : []),
   ...(g.signals ? [g.signals.buffer as ArrayBuffer] : []),
   ...(g.commerce ? [g.commerce.buffer as ArrayBuffer] : []),

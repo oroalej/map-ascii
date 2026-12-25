@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAtlas, type Atlas } from './index';
 import type * as GpuModule from './gpu';
 import type * as PassesModule from './passes';
@@ -19,6 +19,7 @@ import {
   createBloomTarget,
   releaseBloom,
 } from './bloom';
+import { loadLate } from './late-loader';
 import * as Hosts from './life/host';
 
 const fixture = vi.hoisted(() => ({
@@ -51,6 +52,7 @@ vi.mock('./bloom', () => ({
   bloomCompositePass: vi.fn(),
   sparkViewport: () => [0, 0, 1, 1],
 }));
+vi.mock('./late', () => import('./bloom'));
 vi.mock('./morph', () => ({
   morphFragment: '',
   createMorphSnapshot: vi.fn(() => ({ framebuffer: 'snapshot fbo' })),
@@ -164,7 +166,7 @@ vi.mock('./tile-cache', () => ({
   },
 }));
 vi.mock('./readback', () => ({
-  MAX_PENDING_READS: 8,
+  MAX_PENDING_READS: 9,
   Readback: class {
     size = 0;
     poll() {}
@@ -201,6 +203,7 @@ const tile = () =>
     labels: [],
     life: new LifeBuilder().finish(),
   }) as unknown as LoadedTile;
+beforeAll(loadLate);
 beforeEach(() => {
   vi.clearAllMocks();
   fixture.view = fixture.region = undefined;

@@ -140,6 +140,29 @@ describe('read-only emoji observer', () => {
     expect(ambientPool(f.o, env).map((x) => x.mood)).toContain('hot');
     expect(ambientPool(f.o, env).map((x) => x.mood)).toContain('melting');
   });
+  it('has children play more in puddles after the rain, and a picture of the lights by night', () => {
+    const f = fixture('person', () => 0.999);
+    const often = (mood: string, o: Partial<EmojiObservation>, env: Partial<LifeEnv>) =>
+      ambientPool({ ...f.o, ...o }, { rain: 0, minutes: 720, clock: 0, ...env })
+        .filter((x) => x.mood === mood)
+        .reduce((sum, { weight }) => sum + weight, 0);
+    const child = { figure: 'child', still: false } as const,
+      stands = { figure: 'adult', still: true } as const;
+    for (const mood of ['playful', 'silly']) {
+      expect(often(mood, child, { wetStreets: 0.8 })).toBeGreaterThan(often(mood, child, {}));
+      const pours = { rain: 1 };
+      expect(often(mood, child, { ...pours, wetStreets: 1 })).toBe(often(mood, child, pours));
+    }
+    const night = { wetStreets: 0.8, sunAltitude: -30, minutes: 1200 };
+    expect(often('photo', stands, night)).toBeGreaterThan(0);
+    expect(often('photo', stands, { ...night, wetStreets: 0.1 })).toBe(0);
+    expect(often('photo', stands, { ...night, sunAltitude: 30 })).toBe(0);
+    expect(often('photo', { ...stands, still: false }, night)).toBe(0);
+    // Under a tree it goes on dripping.
+    const under = { ...stands, visit: { state: 'shade' } as EmojiObservation['visit'] };
+    expect(often('rained', under, { wetStreets: 0.8 })).toBeGreaterThan(0);
+    expect(often('rained', stands, { wetStreets: 0.8 })).toBe(0);
+  });
   it('latches cursor mosquitoes at dusk between ticks, throttles events and drops stale conditions', () => {
     const f = fixture('person', () => 0.999),
       people = new Set([f.m]);
@@ -1297,6 +1320,45 @@ describe('emoji ambient eligibility', () => {
         expect(moods(o, dry)).not.toContain(mood);
     }
   });
+  it('has people notice the low sun, mostly where there is an outlook', () => {
+    const dusk = { rain: 0, minutes: 1035, sunAltitude: 3 },
+      dawn = { ...dusk, minutes: 375 };
+    const weights = (o: EmojiObservation, env: LifeEnv, outlook = false) =>
+      ambientPool(o, env, [], 0, false, 0, false, outlook).filter(({ mood }) =>
+        ['sunrise', 'sunset'].includes(mood),
+      );
+    const walker = fixture().o;
+    expect(weights(walker, dusk, true)).toEqual([{ mood: 'sunset', weight: EMOJI.lowSun.outlook }]);
+    expect(weights(walker, dawn)).toEqual([{ mood: 'sunrise', weight: EMOJI.lowSun.elsewhere }]);
+    for (const env of [
+      { ...dusk, sunAltitude: 30 },
+      { ...dusk, sunAltitude: -10 },
+      { ...dusk, rain: 0.1 },
+      { ...dusk, cover: 1 },
+    ])
+      expect(weights(walker, env, true), JSON.stringify(env)).toEqual([]);
+    for (const kind of ['vehicle', 'dog', 'cat'] as const)
+      expect(weights(fixture(kind).o, dusk, true), kind).toEqual([]);
+    const { o, g } = worshipper();
+    expect(weights(o, dusk, true)).toEqual([]);
+    g.place = 'monument';
+    expect(weights(o, dusk, true)).toHaveLength(1);
+    g.behavior = 'work';
+    expect(weights(o, dusk, true)).toEqual([]);
+  });
+  it('asks for the outlook only while the sun is low', () => {
+    const { o, m, tile } = fixture();
+    const outlook = vi.fn(() => true);
+    const watch = (sunAltitude: number) => {
+      const observer = new EmojiObserver(123, tile.perMeter, { rng: () => 0, outlook });
+      for (let clock = 0; clock < 4; clock += 0.5)
+        observer.step(0.5, 19, { rain: 0, minutes: 1035, clock, sunAltitude }, [o]);
+    };
+    watch(40);
+    expect(outlook).not.toHaveBeenCalled();
+    watch(3);
+    expect(outlook).toHaveBeenCalledWith(m);
+  });
   it('is hungrier at mealtimes', () => {
     const hunger = (minutes: number) =>
       ambientPool(fixture().o, { rain: 0, minutes }).find((p) => p.mood === 'hungry')!.weight;
@@ -1339,6 +1401,18 @@ describe('emoji ambient eligibility', () => {
     expect(moods({ ...o, subject: 'dog' }, { rain: 0, minutes: 1200 })).not.toContain('karaoke');
     expect(moods(fixture().o, { rain: 0, minutes: 1200 })).not.toContain('karaoke');
   });
+  it('is tired of wading only on foot, and where the water is up to the knees', () => {
+    const deep = (m: number) => ({ wading: { afoot: () => m } });
+    const { o } = worshipper();
+    const env = { rain: 0, minutes: 600 };
+    for (const one of [o, fixture().o]) {
+      expect(moods(one, env)).not.toContain('tired');
+      expect(moods({ ...one, ...deep(EMOJI.knees - 0.01) }, env)).not.toContain('tired');
+      expect(moods({ ...one, ...deep(EMOJI.knees) }, env)).toContain('tired');
+    }
+    for (const kind of ['vehicle', 'dog'] as const)
+      expect(moods({ ...fixture(kind).o, ...deep(1) }, env)).not.toContain('tired');
+  });
   it('sneezes in exposed rain or resolved storm, without a time restriction', () => {
     const f = fixture();
     expect(
@@ -1351,6 +1425,28 @@ describe('emoji ambient eligibility', () => {
     expect(moods(f.o, { rain: 0, windPreset: 'gusty' })).not.toContain('sneeze');
     for (const kind of ['vehicle', 'dog', 'cat'] as const)
       expect(moods(fixture(kind).o, { rain: 1, windPreset: 'storm' })).not.toContain('sneeze');
+  });
+  it('feels the cold of a cool wind early, late and in the rain, out in it', () => {
+    const { o } = fixture();
+    const cool = { chill: true, rain: 0 };
+    expect(moods(o, { ...cool, minutes: 360 })).toContain('cold');
+    expect(moods(o, { ...cool, minutes: 1260 })).toContain('cold');
+    expect(moods(o, { ...cool, minutes: 720 })).not.toContain('cold');
+    expect(moods(o, { ...cool, minutes: 720, rain: 1 })).toContain('cold');
+    expect(moods(o, { rain: 1, minutes: 360 })).not.toContain('cold');
+    expect(moods(fixture('dog').o, { ...cool, minutes: 360 })).not.toContain('cold');
+    o.visit = { state: 'shelter', time: 1, site: {} } as Visit;
+    expect(moods(o, { ...cool, minutes: 360 })).not.toContain('cold');
+  });
+  it('sees the new leaves over their head, under a tree by day and while it is dry', () => {
+    const { o } = fixture();
+    const may = { sprouts: true, rain: 0, minutes: 600, sunAltitude: 40 };
+    expect(moods(o, may)).not.toContain('sprout');
+    o.visit = { state: 'shade', time: 1, site: {} } as Visit;
+    expect(moods(o, may)).toContain('sprout');
+    expect(moods(o, { ...may, sprouts: false })).not.toContain('sprout');
+    expect(moods(o, { ...may, rain: 1 })).not.toContain('sprout');
+    expect(moods(o, { ...may, sunAltitude: -10 })).not.toContain('sprout');
   });
   it('melts only hot-eligible people and open drivers, keeping pet heat and excluding wet or low sun', () => {
     const hot = { rain: 0, minutes: 720, sunAltitude: EMOJI.hotAltitude };
@@ -1386,6 +1482,73 @@ describe('emoji ambient eligibility', () => {
       f.o.still = true;
       expect(moods(f.o, hot)).toContain('hot');
       expect(moods(f.o, hot)).not.toContain('melting');
+    }
+  });
+  it('has people look up at the clouds on the mountain by day, now and then', () => {
+    const { o } = fixture();
+    const day = { rain: 0, minutes: 600, sunAltitude: 40 };
+    for (const slopes of ['gathering', 'covered', 'thinning'] as const) {
+      const pool = ambientPool(o, { ...day, slopes });
+      const all = pool.reduce((sum, { weight }) => sum + weight, 0);
+      expect(pool.find((p) => p.mood === 'cloudy')!.weight / all).toBeLessThan(0.2);
+      expect(moods(o, { ...day, slopes, sunAltitude: -5 })).not.toContain('cloudy');
+      // In a shower they have the rain itself.
+      expect(moods(o, { ...day, slopes, rain: 1 })).not.toContain('cloudy');
+    }
+    for (const slopes of ['few', 'inside', undefined] as const)
+      expect(moods(o, { ...day, slopes })).not.toContain('cloudy');
+    for (const kind of ['vehicle', 'dog', 'cat'] as const)
+      for (const slopes of ['covered', 'inside'] as const) {
+        const got = moods(fixture(kind).o, { ...day, slopes });
+        for (const mood of ['cloudy', 'chilly']) expect(got).not.toContain(mood);
+      }
+  });
+  it('has people beside a river look at it while it stands high, now and then', () => {
+    const day = { rain: 0, minutes: 600, sunAltitude: 40 };
+    const at = (o: EmojiObservation, env: LifeEnv, byRiver = true) =>
+      ambientPool(o, env, [], 0, false, 0, byRiver);
+    const { o } = fixture();
+    for (const mountainRain of ['rising', 'high'] as const) {
+      const pool = at(o, { ...day, mountainRain });
+      const all = pool.reduce((sum, { weight }) => sum + weight, 0);
+      expect(pool.find((p) => p.mood === 'flooding')!.weight / all).toBeLessThan(0.2);
+      expect(moods(o, { ...day, mountainRain })).not.toContain('flooding');
+      for (const kind of ['vehicle', 'dog', 'cat'] as const)
+        expect(at(fixture(kind).o, { ...day, mountainRain }).map((p) => p.mood)).not.toContain(
+          'flooding',
+        );
+    }
+    for (const mountainRain of ['darkening', 'raining', 'sinking', undefined] as const)
+      expect(at(o, { ...day, mountainRain }).map((p) => p.mood)).not.toContain('flooding');
+  });
+  it('asks who is beside a river only for people, when it rains on the mountain', () => {
+    for (const [kind, mountainRain, asked] of [
+      ['person', 'high', true],
+      ['person', undefined, false],
+      ['dog', 'high', false],
+    ] as const) {
+      const f = fixture(kind);
+      const byRiver = vi.fn(() => true);
+      const observer = new EmojiObserver(123, f.tile.perMeter, { rng: () => 0, byRiver });
+      for (let clock = 0; clock <= EMOJI.firstAttempt[1]; clock += 0.5)
+        observer.step(0.5, 19, { rain: 0, minutes: 600, clock, mountainRain }, [f.o]);
+      expect(byRiver.mock.calls.length > 0, `${kind} ${mountainRain}`).toBe(asked);
+      if (asked) expect(byRiver).toHaveBeenCalledWith(f.m);
+    }
+  });
+  it('is chilly inside a cloud, never hot', () => {
+    const noon = { rain: 0, minutes: 720, sunAltitude: 80 };
+    const inside = { ...noon, slopes: 'inside' as const };
+    const person = fixture().o;
+    expect(moods(person, { ...noon, slopes: 'covered' })).toContain('hot');
+    expect(moods(person, { ...noon, slopes: 'covered' })).not.toContain('chilly');
+    expect(moods(person, inside)).toContain('chilly');
+    const driver = fixture('vehicle');
+    driver.m.vehicle = 'motorcycle';
+    const dog = { ...fixture('dog').o, still: true };
+    for (const o of [person, driver.o, dog]) {
+      expect(moods(o, noon)).toContain('hot');
+      for (const mood of ['hot', 'melting']) expect(moods(o, inside)).not.toContain(mood);
     }
   });
   it('leaves silly to children, above all to those playing at a place', () => {
@@ -1604,6 +1767,11 @@ describe('emoji ambient eligibility', () => {
         wind: { dir: [1, 0], strength: 0.9 },
       }).map((p) => p.mood),
     ).toContain('windy');
+    // In a season that comes in squalls, while one is over them.
+    const squall = (strength: number) =>
+      ambientPool(person, { rain: 0, windPreset: 'breeze', wind: { dir: [1, 0], strength } }).map((p) => p.mood); // prettier-ignore
+    expect(squall(1.1)).toContain('windy');
+    expect(squall(0.8)).not.toContain('windy');
     expect(ambientPool(person, { rain: 0, windPreset: 'breeze' }).map((p) => p.mood)).not.toContain(
       'windy',
     );
@@ -1660,6 +1828,21 @@ describe('emoji ambient eligibility', () => {
         entries,
       ),
     ).toEqual([{ mood: 'feast', weight: 1.5 }]);
+  });
+  it('has a season in the rain with less to celebrate and more of the rain, and no other day', () => {
+    const entries = (['fireworks', 'party', 'pray'] as const).map((mood) => ({ mood, subjects: ['person' as const], weight: 1 })); // prettier-ignore
+    const { o } = fixture();
+    const weigh = (rain: number, of = entries) => {
+      const pool = ambientPool(o, { rain, windPreset: rain ? 'storm' : 'calm' }, of);
+      return (mood: string) => pool.find((p) => p.mood === mood)?.weight ?? 0;
+    };
+    const [dry, wet, plain] = [weigh(0), weigh(1), weigh(1, [])];
+    for (const mood of ['fireworks', 'party']) expect(wet(mood)).toBeLessThan(dry(mood) / 2);
+    expect(wet('pray')).toBe(dry('pray'));
+    for (const mood of ['rained', 'windy']) {
+      expect(plain(mood)).toBeGreaterThan(0);
+      expect(wet(mood)).toBe(2 * plain(mood));
+    }
   });
   it('never gives figure-restricted drinking to children, drivers or pets', () => {
     const entries = [
@@ -1783,7 +1966,7 @@ describe('answers to a mood', () => {
   /** How often `other` answers `mood` of the one of `f`, over many times, and with what. */
   const answersTo = (
     f: ReturnType<typeof fixture>,
-    mood: 'sneeze' | 'angry' | 'hungry',
+    mood: 'sneeze' | 'angry' | 'hungry' | 'chilly' | 'flooding',
     other: EmojiObservation,
   ) => {
     const got: (string | undefined)[] = [];
@@ -1814,6 +1997,14 @@ describe('answers to a mood', () => {
     expect(got).toHaveLength(40 * ANSWERS.chance);
     expect(new Set(got)).toEqual(new Set(['curious']));
     expect(answersTo(f, 'sneeze', beside(f, 9))).toEqual([]);
+  });
+  it('come from somebody who is just as chilly', () => {
+    const f = fixture('person');
+    expect(new Set(answersTo(f, 'chilly', beside(f, 4)))).toEqual(new Set(['chilly']));
+  });
+  it('come from somebody who looks at the river too', () => {
+    const f = fixture('person');
+    expect(new Set(answersTo(f, 'flooding', beside(f, 4)))).toEqual(new Set(['flooding']));
   });
   it('come from the driver ahead in the lane, not from one behind, beside or coming the other way', () => {
     const f = fixture('vehicle');

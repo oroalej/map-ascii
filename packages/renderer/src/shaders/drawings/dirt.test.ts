@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import { legendEntries } from '../../legend';
-import { ROAD_CODE, RoadLine, RoadRank } from '../../raster/road-records';
+import { RoadLine, RoadRank } from '../../raster/road-records';
 import { RoadBuilder } from '../../raster/roads';
 import { TileMark, tileMarks, MARK_STRIDE } from '../../raster/tile-marks';
 import { LETTERS } from '../ascii';
-import { ROAD_LOOK, roadStripFragment, roadStripVertex } from '../roads';
+import { DIRT_WIDTH, PAVED, roadStripFragment, roadStripVertex } from '../roads';
 import { DIRT, dirtGlsl } from './dirt';
 import { farFragment, farVertex, groundFragment, markFragment } from './streets';
 
@@ -21,14 +21,19 @@ it('leaves nothing out of the shaders that it is written into', () => {
   }
 });
 
-it('is told apart in the strips: green for a dirt road, and blue for a paved one', () => {
-  expect(roadStripVertex).toContain(`((code >> ${ROAD_CODE.line}) & 3) == ${RoadLine.dirt}`);
+it('is told apart in the strips: blue for a paved street alone, and codes of its own for its width', () => {
+  expect(roadStripVertex).toContain(`line == ${RoadLine.dirt} ? -1 :`);
   // As much blue as red says that the street is paved.
-  expect(roadStripFragment).toContain('o_road = vec4(inside, 0.0, inside,');
-  expect(roadStripFragment).toMatch(/if \(v_code\.z == 1\) o_road\.gb = vec2\([^;]+, 0\.0\);/);
-  // Any road's half width fits into it.
-  expect(dirtGlsl).toContain(`road.g * ${ROAD_LOOK.halves}.0`);
-  expect(ROAD_LOOK.halves).toBeGreaterThanOrEqual(15);
+  expect(roadStripFragment).toMatch(
+    /dirt \? 0\.0 : inside,\s+dirt \? packDirt\(.*\) : .*packPaved\(/,
+  );
+  // The greater code wins where two overlap, so a paved street's are all above the widths, and fit.
+  const { least, step, codes } = DIRT_WIDTH;
+  expect(roadStripFragment).toContain(`float packPaved(int rank, float wear) { return (${codes + 1}.0 +`); // prettier-ignore
+  expect(codes + 1 + PAVED.patch * (PAVED.levels + 1) + PAVED.levels).toBeLessThanOrEqual(255);
+  // From a farm track's half width to that of the widest that looks no different any more.
+  expect([least, least + step * (codes - 1)]).toEqual([0.75, 3]);
+  expect(DIRT.wide).toBeLessThanOrEqual(3);
 });
 
 it('keeps its wheel tracks inside its edges, whatever the weeds take', () => {

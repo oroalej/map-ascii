@@ -5,6 +5,7 @@ import {
   activityLevels,
   MAX_TILE_GATHERERS,
   PLACES,
+  rainedOn,
   type Activity,
 } from './config';
 import { gathererShare } from './gatherer-share';
@@ -421,6 +422,12 @@ describe('seasonal crowds', () => {
     expect(gathererShare({ place: 'worship' })).toBe(1);
     expect(gathererShare({ place: 'worship' }, noon)).toBe(noon.places.worship);
     expect(activityLevels(1).season).toBeUndefined();
+    // Some stay at home in the rain, but nobody misses Mass for it.
+    const rained = rainedOn(noon, 1);
+    expect(rained.season!.visitors).toBeLessThan(0.8);
+    expect(rained.season!.visitors).toBeGreaterThan(0.4);
+    expect(rained.season!.congregations).toBe(1);
+    expect(rainedOn(noon, 0)).toBe(noon);
   });
   it('hides zero-hour crowds without using ordinary worship attendance', () => {
     const { world, select } = setup();

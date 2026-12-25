@@ -39,7 +39,7 @@ const species = cityTrees({
     { name: 'Mango', source: 'test', look: 'dome', share: 0.5 },
   ],
 });
-const talisay = (leaves: number, more: Partial<KindNow> = {}): KindNow => ({ flowers: 0, leaves, turning: 0, ...more }); // prettier-ignore
+const talisay = (leaves: number, more: Partial<KindNow> = {}): KindNow => ({ flowers: 0, leaves, turning: 0, lately: 1, before: 1, ...more }); // prettier-ignore
 /** A dry month, with one of the two kinds of tree half bare; the wind blows to the west. */
 const dry: DrawingFrame['weather'] = {
   rain: 0,

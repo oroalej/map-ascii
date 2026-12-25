@@ -10,15 +10,15 @@ import {
   type EmergencyData,
 } from '@atlas/shared';
 import type { MomentOptions } from './moments-host';
+import type { CrewAsphalt } from '../pavement';
 import type { FrameProfiler } from '../profile';
 import type { LifeWorld, LifeTile, ProcessionRun, VisibleAgent } from './simulate';
 import type { FrameInput, LifeInit, LifeWorkerApi } from './worker-api';
-import { unpackAgents } from './agent-frame';
+import { EMPTY_PUFFS, unpackAgents } from './agent-frame';
 import { RecentKeys } from './recent-keys';
 import { cellTerrainFrom } from './terrain-snapshot';
 import { makeCellGuard } from './cell-guard';
 import type { LifeViewContext } from './births';
-import { EMPTY_PUFFS } from './exhaust';
 import { groundsForRoutes, trafficRings } from './ground-events';
 import { PolygonIndex } from './occupancy';
 import { eventBodySize } from './event-actors';
@@ -26,6 +26,7 @@ import { EMPTY_FOLKLORE, runtimeFolklore } from './folklore-config';
 import type { FolklorePacket } from './folklore';
 import { isEmergencyCraft } from './emergency';
 import type { HoldReceipt } from './hold';
+import type { RepairReceipt } from './line-repair';
 import type { TapReceipt } from './tap';
 import type { SignalOffsets } from './signals';
 let nextGeneration = 0;
@@ -97,7 +98,10 @@ export type FrameView = {
   tapFrame?: number;
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
+  repair?: RepairReceipt;
   cellGuard: LifeWorld['groundCellGuard'];
+  /** Where the repair crews work, as they have left it. */
+  asphalt?: CrewAsphalt | undefined;
 };
 export interface LifeHost {
   setEmergency(data?: EmergencyData): void;
@@ -270,6 +274,7 @@ export function createWorkerHost(
   let view: FrameView | undefined;
   let acceptedPost: number | undefined;
   let terrain: ReturnType<typeof cellTerrainFrom> | undefined;
+  let asphalt: CrewAsphalt | undefined;
   let fallback: LifeHost | undefined;
   let tiles: readonly LifeTile[] = [];
   let focus: readonly [number, number] | undefined;
@@ -305,7 +310,9 @@ export function createWorkerHost(
       seasons,
       shopSchedule: options.cityLife?.schedules?.shops,
       routes: options.cityLife?.routes,
+      stallRows: options.cityLife?.stalls,
       flyways: options.cityLife?.flyways,
+      parking: options.cityLife?.parking,
       farmland: options.farmland,
       peddlers: options.cityLife?.peddlers,
       works: options.cityLife?.works,
@@ -335,6 +342,7 @@ export function createWorkerHost(
           folklore: EMPTY_FOLKLORE,
           tapReceipts: undefined,
           hold: undefined,
+          repair: undefined,
           tapFrame: undefined,
           throngRun: undefined,
         };
@@ -425,6 +433,8 @@ export function createWorkerHost(
           },
         })
         .then((result) => {
+          // It says so only once, and it is the same for every generation.
+          if (result.asphalt !== undefined) asphalt = result.asphalt ?? undefined;
           if (disposed || generation !== requestedGeneration) return;
           if (result.terrain !== undefined) {
             const start = profiler?.time();
@@ -447,6 +457,7 @@ export function createWorkerHost(
                 tapFrame: undefined,
                 tapReceipts: result.tapReceipts,
                 hold: result.hold,
+                repair: result.repair,
                 cellGuard: (toCell, terrainOnly) =>
                   cellTerrain &&
                   makeCellGuard(
@@ -478,6 +489,7 @@ export function createWorkerHost(
           const cellTerrain = terrain;
           view = {
             agents,
+            asphalt,
             folklore:
               folkloreEpoch === requestedFolkloreEpoch
                 ? (result.folklore ?? EMPTY_FOLKLORE)
@@ -492,6 +504,7 @@ export function createWorkerHost(
             tapFrame: result.tapFrame,
             tapReceipts: result.tapReceipts,
             hold: result.hold,
+            repair: result.repair,
             cellGuard: (toCell, terrainOnly) =>
               cellTerrain &&
               makeCellGuard(

@@ -225,11 +225,11 @@ describe('the river and the plaza', () => {
   });
 
   it('have a sound of their own each, none of them as loud as when it is clicked', () => {
-    const heard = (['flop', 'snort', 'net', 'haul', 'fish', 'grain', 'coo'] as const).map((kind) =>
-      new Cues().hear(scene({ zoom: 20 }), at(0, 1, kind), 0)!,
-    );
+    const heard = (
+      ['flop', 'snort', 'net', 'haul', 'fish', 'grain', 'coo', 'lap', 'creak'] as const
+    ).map((kind) => new Cues().hear(scene({ zoom: 20 }), at(0, 1, kind), 0)!);
     expect(names(heard)).toEqual([
-      ...['wallow', 'snort', 'castNet', 'haul', 'plop', 'grains', 'coo'],
+      ...['wallow', 'snort', 'castNet', 'haul', 'plop', 'grains', 'coo', 'lap', 'bamboo'],
     ]);
     for (const { name, rate, level } of heard) {
       expect(level.gain, name).toBeLessThanOrEqual(SHOT_GAIN[name]);
@@ -261,6 +261,73 @@ describe('the river and the plaza', () => {
     expect(other.hear(s, at(80, 1, 'coo'), 0)).toBeUndefined();
     expect(other.hear(s, at(0, 2, 'coo'), 0)).toBeDefined();
     expect(other.hear(s, at(0, 2, 'grain'), 0.1)).toBeDefined();
+  });
+
+  it('lap at the banks one wave at a time, however many boats go by', () => {
+    const cues = new Cues();
+    const s = scene({ zoom: 20 });
+    const laps = (now: number) =>
+      [-20, 0, 20].map((east) => cues.hear(s, at(east, east, 'lap'), now)).filter(Boolean).length;
+    expect([0, 0.5, 2, 3.5, 4.5, 6, 9].map(laps)).toEqual([1, 0, 0, 0, 1, 0, 1]);
+    // From the bank beside them, softer than a net that lands there.
+    const from = (east: number, kind: WildCue['kind']) => new Cues().hear(s, at(east, 1, kind), 0);
+    expect(from(30, 'lap')!.level.gain).toBeLessThan(from(0, 'lap')!.level.gain);
+    for (const east of [0, 25, 50])
+      expect(from(east, 'lap')!.level.gain).toBeLessThan(from(east, 'net')!.level.gain);
+    expect(from(75, 'lap')).toBeUndefined();
+  });
+
+  it('creak one clump of bamboo after the other as a gust goes along the bank', () => {
+    const cues = new Cues();
+    const s = scene({ zoom: 20 });
+    const creaks = [0, 1, 2, 3, 4, 5, 6].filter((now) =>
+      cues.hear(s, at(4 * now, now, 'creak'), now),
+    );
+    expect(creaks).toEqual([0, 3, 6]);
+  });
+});
+
+describe('the streetlights at dusk', () => {
+  /** What is heard of so many lamps a second along a street, 30 m apart, for so many seconds. */
+  const wave = (rate: number, seconds: number, east = 0) => {
+    const cues = new Cues();
+    return Array.from({ length: rate * seconds }, (_, i) => {
+      const lamp = {
+        kind: 'lamp',
+        id: 97 * i,
+        lng: (east + 30 * (i % 3)) * METER,
+        lat: 0,
+      } as const;
+      return { at: i / rate, cry: cues.hear(scene({ zoom: 20 }), lamp, i / rate) };
+    }).flatMap(({ at, cry }) => (cry ? [{ at, ...cry }] : []));
+  };
+
+  it('are a scatter of soft clicks and hums as a street lights up, and not a volley', () => {
+    const heard = wave(10, 20);
+    expect(new Set(names(heard))).toEqual(new Set(['ballast', 'lampSwitch']));
+    expect(heard.length).toBeGreaterThan(15);
+    expect(heard.length).toBeLessThan(36);
+    for (const name of ['ballast', 'lampSwitch'] as const) {
+      const at = heard.filter((cry) => cry.name === name).map((cry) => cry.at);
+      at.slice(1).forEach((time, i) => expect(time - at[i]!).toBeGreaterThanOrEqual(1.2));
+    }
+    // Softer than one that is clicked (soundscape.ts `TAP_GAIN`).
+    for (const { name, level } of heard) expect(level.gain).toBeLessThan(1.3 * SHOT_GAIN[name]);
+  });
+
+  it('are heard only right here, and keep nobody else from being heard', () => {
+    expect(wave(10, 5, 46)).toEqual([]);
+    const cues = new Cues();
+    const s = scene({ zoom: 20 });
+    for (let id = 0; id < 40; id++) cues.hear(s, { kind: 'lamp', id, lng: 0, lat: 0 }, id / 100);
+    const net = { kind: 'net', id: 1, lng: 5 * METER, lat: 0 } as const;
+    expect(cues.hear(s, net, 1)?.name).toBe('castNet');
+  });
+
+  it('sound the same each time the same one comes on', () => {
+    const of = (id: number) =>
+      new Cues().hear(scene({ zoom: 20 }), { kind: 'lamp', id, lng: 0, lat: 0 }, 0);
+    for (const id of [3, 40, 977]) expect(of(id)).toEqual(of(id));
   });
 });
 

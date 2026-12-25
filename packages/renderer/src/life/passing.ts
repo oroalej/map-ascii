@@ -358,7 +358,8 @@ export class Passing {
       own = this.own(m),
       stands = this.stands(leader),
       theirs = this.paceOf(j);
-    if (!stands && own - theirs < temper.gain) {
+    // Whoever sees too little passes nobody who drives.
+    if (!stands && (life.blind(m) || own - theirs < temper.gain)) {
       this.wishes.delete(m);
       return;
     }
@@ -394,7 +395,7 @@ export class Passing {
 
   /** How fast someone likes to go in this weather, m/s. */
   private own(m: Mover): number {
-    return cruise(m, this.life.scenes.raining) / this.life.perMeter;
+    return cruise(m, this.life.scenes.raining, this.life.sight.of(m)) / this.life.perMeter;
   }
   /**
    * How fast someone gets on once under way: at its own pace, or at that of the slowest of the queue
@@ -423,7 +424,9 @@ export class Passing {
     const { life } = this,
       m = life.movers[index]!;
     const at = life.travelled(m),
-      room = at + Math.min(life.roadProtectedRoom(m, table), life.oncoming.room(m));
+      // Nobody passes anyone over a speed hump.
+      road = Math.min(life.roadProtectedRoom(m, table), life.humps?.room(m) ?? Infinity),
+      room = at + Math.min(road, life.oncoming.room(m));
     if (room - at < 2 * half(m) + 12 || life.onCornerArc(m, m)) return 'road';
     const group = life.trafficGroups.get(m.line * 2 + (m.dir === 1 ? 1 : 0)) ?? [];
     const passed: Mover[] = [],

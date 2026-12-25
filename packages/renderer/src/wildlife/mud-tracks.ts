@@ -9,7 +9,7 @@ import { MUD, MUD_STRIDE, type MudView } from '../life/mud';
 import { hashString, sample } from '../life/random';
 import type { LifeTile, VisibleAgent } from '../life/simulate';
 import { VEHICLES } from '../life/vehicles';
-import { Bystanders, free, idOf } from './bystanders';
+import { Onlookers, free, idOf } from './onlookers';
 import { onDirt } from './dust-trails';
 import { mouthsOf, Plane, wayOut, type Mouth, type Spot } from './mud-mouths';
 import { mudSticks, mudTaken, wheelsOf, type Wheels } from './mud-tires';
@@ -99,7 +99,7 @@ type Driver = Spot & {
 type Bounds = WildScene['bounds'];
 
 const NOTHING: Wild = {};
-const SHOWN: Wild = { seen: ['mud'] };
+const SHOWN: Wild = { seen: ['treads'] };
 
 export class MudTracks implements Troop, MudView {
   readonly today = true;
@@ -123,7 +123,7 @@ export class MudTracks implements Troop, MudView {
   private near = false;
   private records = new Float32Array(64 * MUD_STRIDE);
   private cues: WildCue[] = [];
-  private readonly others = new Bystanders('muddy');
+  private readonly others = new Onlookers('mired');
 
   update(scene: WildScene): Wild {
     const { clock, mud, wide, tiles } = scene;

@@ -1,9 +1,14 @@
 import { beforeAll, expect, it } from 'vitest';
 import {
   activeSeason,
+  curveAt,
   eventOccurrence,
   eventTime,
   resolveProcessionSchedules,
+  revelsAt,
+  seasonDay,
+  seasonMoment,
+  vigilOf,
 } from '@atlas/shared';
 import { contentRoot, loadCityPacks, type CityPack } from './validate';
 import.meta.glob('../cities/**/processions/*.json');
@@ -44,6 +49,44 @@ it('keeps all five fiesta events in actual calendar order across early and late 
     for (const { p, time } of times)
       expect(activeSeason(pack.city.life?.seasons, year, time.day)?.id).toBe(p.season);
   }
+});
+
+it('shows each season that is picked when most of what it has is on', () => {
+  const seasons = pack.city.life?.seasons ?? [];
+  const at = (id: string) => {
+    const season = seasons.find((s) => s.id === id)!;
+    const { at: minutes } = season.moment!;
+    const day = seasonMoment(season, Date.UTC(2027, 3, 10) / 86_400_000)!;
+    const date = new Date(day * 86_400_000);
+    const clock = { month: date.getUTCMonth() + 1, day: date.getUTCDate(), minutes };
+    return { season, day, minutes, clock };
+  };
+  expect(seasons.filter(({ moment }) => !moment)).toEqual([]);
+
+  const { revels, vigils } = at('new-year').season;
+  expect(revelsAt(revels!, at('new-year').clock)).toBeGreaterThan(0.8);
+  expect(vigilOf(vigils, at('new-year').clock)).toBeDefined();
+
+  const christmas = at('christmas');
+  const { carolers, pastoras, feast } = christmas.season.christmas!;
+  for (const { hours } of [carolers!, pastoras!]) {
+    expect(christmas.minutes).toBeGreaterThanOrEqual(hours[0]);
+    expect(christmas.minutes).toBeLessThan(hours[1]);
+  }
+  expect(christmas.clock).toMatchObject(feast!.eve);
+
+  const fiesta = at('penafrancia-fiesta');
+  const on = fiesta.season.shows!.filter(
+    ({ hours, days }) =>
+      fiesta.minutes >= hours[0] &&
+      fiesta.minutes < hours[1] &&
+      (!days || days.includes(seasonDay(fiesta.season.window, fiesta.day)!)),
+  );
+  expect(on.map(({ kind }) => kind)).toEqual(expect.arrayContaining(['concert', 'vigil']));
+
+  const undas = at('all-saints');
+  for (const { hours } of [undas.season.visitors!, undas.season.congregations!])
+    expect(curveAt(hours, undas.minutes)).toBeGreaterThan(0.6);
 });
 
 it('verifies every fiesta event without unresolved wording', () => {

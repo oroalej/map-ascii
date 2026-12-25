@@ -279,10 +279,10 @@ it('has the nearest take what happened in turn, which nobody clicked', () => {
   f.life.movers.splice(0, f.life.movers.length, ...people);
   f.world.visible(19, 1, [0, 0]);
   const request = vi.spyOn(f.life, 'requestEmoji');
-  const felt = (reach: number, cap: number) => {
+  const felt = (reach: number, cap: number, says?: 'power') => {
     request.mockClear();
     const { frame } = f.world.tapSources!;
-    const feel = { moods: ['confused', 'scared'], reach, cap } as const;
+    const feel = { moods: ['confused', 'scared'], reach, cap, says } as const;
     const tap = { ...f.tap, frame, agent: undefined, at: [near.lng, near.lat] as const, feel };
     const none = undefined;
     f.world.step(0, none, 19, none, none, none, 1, 1.8, 1, none, none, none, [tap]);
@@ -296,6 +296,20 @@ it('has the nearest take what happened in turn, which nobody clicked', () => {
     [2, 'confused'],
   ]);
   expect(felt(3, 3)).toHaveLength(2);
+  // The nearest one who can says so instead, and only one of them.
+  const says = vi.spyOn(f.life.momentHost.sceneHost, 'request');
+  says.mockReturnValueOnce(false).mockReturnValueOnce(true);
+  expect(felt(60, 4, 'power')).toEqual([
+    [0, 'confused'],
+    [2, 'confused'],
+    [3, 'scared'],
+  ]);
+  expect(
+    says.mock.calls.map(([owner, , , scene]) => [people.indexOf(owner as never), scene]),
+  ).toEqual([
+    [0, 'power'],
+    [1, 'power'],
+  ]);
 });
 it('a ghost tap requests fear from at most six nearby visible people', () => {
   const world = new LifeWorld(undefined, undefined, { enabled: false });
@@ -562,6 +576,27 @@ it.each([false, true])('consumes a closed/rainy cart without a visit or wave (ra
   expect(f.world.tapReceipts![0]!.action).toBe('agent');
   expect(f.life.scenes.visits.size).toBe(0);
   expect(f.world.emojiMemory.cue(stall)?.mood).not.toBe('wave');
+});
+it.each([
+  ['has a word about the rain from under the tarp', { open: 1, out: true, wait: 0 }, 'rained'],
+  ['calls for a hand while it is being pulled out', { open: 0.4, out: true, wait: 0 }, 'tarp'],
+  ['is glad while it is folded away', { open: 0.6, out: false, wait: 0 }, 'cleared'],
+])('a clicked vendor %s, and sells nothing', (_, tarp, mood) => {
+  const f = vehicleWorld('dog');
+  const stall = {
+    ...{ x: 1800, y: f.vehicle.y, hx: 1, hy: 0, paint: 0, shirt: 0, rank: 0, side: 1 as const },
+    ...{ open: true, covered: true, tarp },
+  };
+  f.person.y = f.vehicle.y;
+  f.life.stalls.push(stall);
+  f.life.scenes.addStall(stall);
+  const agent = f.world.visible(19, 1, [0, 0]).findIndex((a) => a.vehicle === 'cart');
+  const tap = { ...f.tap, frame: f.world.tapSources!.frame, agent };
+  const weather = { rain: tarp.out ? 1 : 0 };
+  f.world.step(0.01, undefined, 19, undefined, undefined, weather, 1, 1.8, 1, undefined, undefined, undefined, [tap]); // prettier-ignore
+  expect(f.world.tapReceipts![0]).toMatchObject({ action: 'agent', reply: { mood, temper: 0 } });
+  expect(f.life.scenes.visits.size).toBe(0);
+  expect(f.world.emojiMemory.cue(stall)?.mood).toBe(mood);
 });
 it.each([true, false])(
   'an open dry cart reserves one buyer or waves when capacity is unavailable (capacity=%s)',

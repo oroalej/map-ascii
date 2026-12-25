@@ -6,6 +6,7 @@ import { setTourRunner, tourControls, useTourStore } from './tour';
 import { useLifeStore } from './life';
 import { attachUrlSync } from './useUrlSync';
 import { selectPlace } from './selection';
+import { useTiltStore } from './tilt';
 import { useUiStore } from './ui';
 
 let detach: (() => void) | undefined;
@@ -38,7 +39,8 @@ beforeEach(() => {
 afterEach(() => {
   detach?.();
   useAtlasInstance.setState({ atlas: null });
-  useLifeStore.setState({ month: undefined });
+  useLifeStore.setState({ month: undefined, fromSeason: undefined });
+  useTiltStore.setState({ choice: 0 });
   setTourRunner(null);
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -127,6 +129,34 @@ it('takes the month from the URL, writes each new one into it, and drops today',
   expect(month()).toBe(11);
   history('lat=1&lng=2&z=15&month=nope');
   expect(month()).toBeUndefined();
+  // A season that is picked keeps its own where the URL has none.
+  const before = { time: 'live', month: undefined } as const;
+  useLifeStore.setState({ month: 12, fromSeason: { time: 1140, month: 12, before } });
+  history('lat=1&lng=2&z=15');
+  expect(month()).toBe(12);
+  history('lat=1&lng=2&z=15&month=4');
+  expect(month()).toBe(4);
+  // But not once the visitor has gone back to today's.
+  useLifeStore.setState({ month: undefined });
+  history('lat=1&lng=2&z=15');
+  expect(month()).toBeUndefined();
+});
+
+it('writes each new tilt into the URL, and drops it when off or detached', () => {
+  const push = vi.spyOn(window.history, 'pushState');
+  const replace = vi.spyOn(window.history, 'replaceState');
+  for (const choice of [15, 30] as const) useTiltStore.setState({ choice });
+  vi.advanceTimersByTime(250);
+  expect(window.location.search).toBe('?lat=1&lng=2&z=15&tilt=30');
+  useTiltStore.setState({ choice: 0 });
+  vi.advanceTimersByTime(250);
+  expect(window.location.search).toBe('?lat=1&lng=2&z=15');
+  detach?.();
+  detach = undefined;
+  useTiltStore.setState({ choice: 15 });
+  vi.advanceTimersByTime(250);
+  expect(replace).toHaveBeenCalledTimes(2);
+  expect(push).not.toHaveBeenCalled();
 });
 
 it('leaves the life of the map alone on Back and Forward, but for another month', () => {
@@ -141,4 +171,11 @@ it('leaves the life of the map alone on Back and Forward, but for another month'
   history('lat=3&lng=4&z=18');
   expect(heard).toHaveBeenCalledTimes(2);
   off();
+});
+
+it('keeps the tilt through Back and Forward, and says so in the address', () => {
+  history('lat=1&lng=2&z=15&tilt=30');
+  expect(useTiltStore.getState().choice).toBe(0);
+  vi.advanceTimersByTime(250);
+  expect(window.location.search).not.toContain('tilt');
 });

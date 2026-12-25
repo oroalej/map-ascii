@@ -4,11 +4,10 @@
  * Where they are is decided in road-repair-sites.ts, and how far they are by the hour alone; how
  * traffic gets round them is up to life/narrows.ts. Nobody here is a mover: they are only drawn, and
  * always inside what is fenced off, so no driver brakes for them. For a month that is picked they
- * are shown on a day ahead, with new asphalt wherever they have been until then.
+ * are shown on a day ahead; what they make of the asphalt is up to crew-asphalt.ts.
  */
 import {
   MERCATOR_METERS,
-  TILE_EXTENT,
   tileToLngLat,
   type ProcessionRoute,
   type RuntimeStreetWorks,
@@ -27,6 +26,7 @@ import {
   type Task,
 } from './crew-hands';
 import { homely } from './errands';
+import { WADE } from './flood';
 import { NARROWS, type Narrow, type Narrows, type NarrowState } from './narrows';
 import { walkFlap, type PersonLook } from './people';
 import type { LngLatBounds } from './procession';
@@ -37,7 +37,6 @@ import {
   lookedAround,
   narrowOf,
   REPAIR_SITES,
-  repaired,
   repairSite,
   type KeptClear,
   type RepairSite,
@@ -57,15 +56,8 @@ export const REPAIR = {
   opened: 0.05,
   gravel: 0.5,
   surface: [0.8, 0.84],
-  /** How long a new patch can be told from the rest of the street, h: `days` more. */
-  patch: 56,
-  days: 2,
-  /**
-   * On a day ahead all that has been repaired since today stays: as dark as new for so many days, a
-   * month, so that the last one can be told from those before it, whose patches are this dark, 0-1.
-   */
-  fresh: REPAIR_SITES.round,
-  older: 0.7,
+  /** It gets on in so many steps, of about a meter each. */
+  metered: 6,
   /** From where on it rains too hard to dig, 0-1. */
   rain: 0.5,
   /** Below this zoom only what is dug up shows. */
@@ -145,7 +137,6 @@ export const REPAIR_LABELS = {
   soil: 'Dug-up soil (simulated)',
   gravel: 'Gravel (simulated)',
   cone: 'Traffic cone (simulated)',
-  patch: 'Repaired road (simulated)',
   pothole: 'Pothole (simulated)',
 } as const;
 
@@ -168,7 +159,7 @@ export function repairAt(hour: number, { from, to }: { from: number; to: number 
     gravel: from0(REPAIR.gravel, fill) * (1 - filled),
     /** How much of its length is open by now, and has its new surface. */
     opened: from0(0, REPAIR.opened),
-    surfaced: from0(...REPAIR.surface),
+    surfaced: Math.round(from0(...REPAIR.surface) * REPAIR.metered) / REPAIR.metered,
   };
 }
 type Progress = NonNullable<ReturnType<typeof repairAt>>;
@@ -207,25 +198,6 @@ const thing = (kind: RepairThing, [length, width]: Spot, amount?: number) => ({
   works: { kind, length, width, ...(amount !== undefined && { amount }) },
 });
 
-/** New asphalt over one section, or over all from one to another in a row; and where its middle is. */
-function asphaltOver(life: TileLife, first: Section, last = first) {
-  const [from, to] = [
-    spotIn(first, life, [PIT - first.dig / 2, 0]),
-    spotIn(last, life, [PIT + last.dig / 2, 0]),
-  ];
-  const long = Math.hypot(to.x - from.x, to.y - from.y);
-  const at = {
-    ...{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
-    ...{ hx: (to.x - from.x) / long, hy: (to.y - from.y) / long },
-  };
-  const { lane, width } = laneOf(first.width);
-  const agent = {
-    ...{ ...onMap(life, at, [0, lane], AHEAD), drawSeed: drawSeedOf(first.seed, 13) },
-    ...thing('patch', [long / life.perMeter, width], 1),
-  };
-  return { at, agent };
-}
-
 /** From where on their `drawSeed`s are counted. */
 const HANDS_FROM = 2;
 /** The two with a shovel and the one with the jackhammer or a rake come first, then the flaggers. */
@@ -245,6 +217,8 @@ class Crew {
   private readonly end: number;
   private readonly curb: number;
   private readonly pit: { from: number; to: number; middle: number; lane: number; width: number };
+  /** The street is under water here: then they wait at the curb, as in the rain. */
+  private wet = false;
   /** What part of their day it is, and since when, s. */
   private part: Part = 'comes';
   private age = 0;
@@ -517,10 +491,12 @@ class Crew {
     }
   }
 
-  step(dt: number, progress: Progress, time: number, rains: boolean, flags: Flags) {
+  step(dt: number, progress: Progress, time: number, pours: boolean, flags: Flags) {
     this.time = time;
     this.age += dt;
-    const { site, pit, roller } = this;
+    const { life, site, pit, roller } = this;
+    this.wet = (life.wading?.depth(site.x, site.y) ?? 0) > WADE.wet;
+    const rains = pours || this.wet;
     const opens = progress.stage === 'open';
     // Whoever turns the clock to another hour finds them at what they do then.
     if (
@@ -638,16 +614,12 @@ class Crew {
   }
 
   private *ground(progress: Progress, zoom: number): Generator<VisibleAgent, void, void> {
-    const { site, life, pit, end, curb, roller, coned } = this;
+    const { site, pit, end, curb, roller, coned } = this;
     // It opens and gets its new surface from one end on.
     const [open, done] = [site.dig * progress.opened, site.dig * progress.surfaced];
-    const over = (kind: 'pit' | 'patch', from: number, to: number, amount: number) =>
-      this.thing(kind, pit.from + (from + to) / 2, [to - from, pit.width], amount);
-    if (progress.surfaced === 1) yield asphaltOver(life, site.section).agent;
-    else {
-      if (open - done > 0.5) yield over('pit', done, open, progress.pit);
-      if (done > 0.5) yield over('patch', 0, done, 1);
-    }
+    // What has it is up to crew-asphalt.ts.
+    if (open - done > 0.5)
+      yield this.thing('pit', pit.from + (done + open) / 2, [open - done, pit.width], progress.pit);
     if (zoom < REPAIR.near) return;
     const inner = REPAIR_SITES.inner + PLACE.cone / 2,
       outer = curb - PLACE.cone / 2,
@@ -694,12 +666,12 @@ class Crew {
     return { ...onMap(life, site, spot, faces), drawSeed: drawSeedOf(site.seed, ordinal) };
   }
   private thing(
-    kind: 'pit' | 'soil' | 'gravel' | 'patch',
+    kind: 'pit' | 'soil' | 'gravel',
     along: number,
     size: Spot,
     amount: number,
   ): VisibleAgent {
-    const ordinal = { pit: 10, soil: 11, gravel: 12, patch: 13 }[kind];
+    const ordinal = { pit: 10, soil: 11, gravel: 12 }[kind];
     return { ...this.at([along, this.pit.lane], AHEAD, ordinal), ...thing(kind, size, amount) };
   }
   private cone(at: Spot): VisibleAgent {
@@ -723,6 +695,8 @@ class Crew {
           to: tileToLngLat(this.life.tile, spotIn(this.site, this.life, throws.to)),
         },
       }),
+      // It stands as high round them as round anyone else in the street.
+      ...(this.wet && { speed: walks ? HANDS.walk : 0 }),
     };
   }
 }
@@ -739,19 +713,16 @@ export type RepairWorld = {
   closes(life: TileLife): boolean;
 };
 const keyOf = ({ tile: { x, y } }: TileLife) => `${x}/${y}`;
-/** When a patch was laid: one that fades on which day, and on a day ahead whether in the last month. */
-type Laid = number | 'new' | 'old';
 type Plan = {
   life: TileLife;
   day: number;
   kept: KeptClear;
   /** Where its crew is on that day. */
   crew?: Crew | undefined;
-  /** Its new asphalt, and what that was worked out for. */
-  asphalt: { key?: string; patches: ({ laid: Laid } & ReturnType<typeof asphaltOver>)[] };
 };
 
-const OWNER = 'repairs';
+/** Whose narrows theirs are (narrows.ts). */
+export const REPAIRS = 'repairs';
 export class RoadRepair {
   /** By tile, each of those that decide. */
   private readonly plans = new Map<string, Plan>();
@@ -761,9 +732,7 @@ export class RoadRepair {
   private readonly crews = new Map<string, Crew>();
   private fenced = '';
   private time = 0;
-  /** The day that shows, and the city's own: what was done between them stays. */
   private day = 0;
-  private since = 0;
   private hour = 0;
   private progress?: Progress | undefined;
   /** How far those who are there are: `progress`, or what comes before and after it. */
@@ -774,16 +743,11 @@ export class RoadRepair {
     private readonly world: RepairWorld,
   ) {}
 
-  step(
-    dt: number,
-    { today, minutes, rain, since = today, flying = false }: WorksEnv,
-    view?: LifeViewContext,
-  ) {
-    if (today === undefined || since === undefined || minutes === undefined) return this.clear();
+  step(dt: number, { today, minutes, rain, flying = false }: WorksEnv, view?: LifeViewContext) {
+    if (today === undefined || minutes === undefined) return this.clear();
     const { world, plans, crews } = this;
     this.time += dt;
     this.day = today;
-    this.since = since;
     this.hour = minutes / 60;
     this.progress = repairAt(this.hour, this.config.hours);
     this.plan(view);
@@ -845,11 +809,10 @@ export class RoadRepair {
       // One that comes in anew keeps its crew until it is looked round.
       if (!loaded.has(key) || plan.day !== day) plans.delete(key);
     if (!unknown.length) return void delete this.looking;
-    // Today's crews before the patches of the days before.
-    const digs = (ago: number) => (life: TileLife) =>
-      !!this.config.potholes || day > this.since || digsOn(life.tile, day - ago, this.config.share);
     const unseen = unknown.filter((l) => l.present < NARROWS.unseen && tileInView(l, view));
-    const fresh = [...new Set([0, 1, 2].flatMap((ago) => unseen.filter(digs(ago))))];
+    // Today's crews come before the asphalt of all the other days.
+    const digs = (life: TileLife) => digsOn(life.tile, day, this.config.share);
+    const fresh = [...unseen.filter(digs), ...unseen.filter((life) => !digs(life))];
     for (const life of fresh.slice(0, REPAIR.atOnce)) {
       complete(lookAround(life));
       this.settle(keyOf(life), life, kept);
@@ -874,36 +837,20 @@ export class RoadRepair {
     if (same && old.day === day && old.kept.routes === kept.routes && old.kept.targets === kept.targets) return; // prettier-ignore
     const site = repairSite(life, day, this.config.share, kept);
     plans.set(key, {
-      ...{ life, day, kept, asphalt: { patches: [] } },
+      ...{ life, day, kept },
       // Still there: what they are at goes on.
       crew: same && old.crew?.site.id === site?.id ? old.crew : site && new Crew(site, life),
     });
-  }
-
-  /** The new asphalt in a tile: of the last two days, and on a day ahead all since today. */
-  private patchesIn({ life, day, kept, crew, asphalt }: Plan) {
-    const { since, config, finished } = this;
-    // Where they are digging it is gone now; beside that, inside their cones, it lies as it did.
-    const digs = crew && this.digging(life);
-    const key = `${since}/${finished}/${!!digs}`;
-    if (asphalt.key === key) return asphalt.patches;
-    const of = (done: number, section: Section): Laid | undefined => {
-      if (digs === section) return;
-      if (day > since && done >= since) return day - done <= REPAIR.fresh ? 'new' : 'old';
-      return day - done <= REPAIR.days ? done : undefined;
-    };
-    const days = [since - REPAIR.days, finished ? day : day - 1] as const;
-    const runs = repaired(life, days, { share: config.share, kept }, of);
-    asphalt.key = key;
-    return (asphalt.patches = runs.map(({ first, last, as }) => ({
-      ...{ laid: as, ...asphaltOver(life, first, last) },
-    })));
   }
 
   /** Whether the day's crews are done, and what they came for is under new asphalt. */
   get finished(): boolean {
     const { progress, hour, config } = this;
     return progress ? progress.stage === 'open' : hour >= config.hours.to;
+  }
+  /** How much of what they dug up has its new asphalt, 0-1, from its near end on. */
+  get surfaced(): number {
+    return this.now.surfaced;
   }
   /** What a tile's crew digs up now, from when it is fenced off until all are round it. */
   digging(life: TileLife): Section | undefined {
@@ -916,38 +863,17 @@ export class RoadRepair {
     const fenced = narrows.map(({ id }) => id).join();
     if (fenced === this.fenced) return;
     this.fenced = fenced;
-    this.world.narrows.set(OWNER, narrows);
+    this.world.narrows.set(REPAIRS, narrows);
   }
 
   show(admitted: VisibleAgent[], zoom: number, bounds: LngLatBounds | undefined) {
-    const { world, plans, crews, hour } = this;
-    if (zoom < REPAIR.shown || (!plans.size && !crews.size)) return;
+    const { world, crews } = this;
+    if (zoom < REPAIR.shown || !crews.size) return;
     const loaded = new Set(world.tiles.values());
     const [west, south, east, north] = bounds ?? [-180, -90, 180, 90];
-    /** Whether something that long is in view, m. */
-    const inView = ([lng, lat]: readonly [number, number], length = 0) => {
-      const margin = ((REPAIR.margin + length / 2) * 360) / MERCATOR_METERS;
-      return (
-        lng > west - margin && lng < east + margin && lat > south - margin && lat < north + margin
-      );
-    };
-    const fades = (days: number) =>
-      1 - Math.max(0, hour + 24 * days - this.config.hours.to) / REPAIR.patch;
-    const middle = { x: TILE_EXTENT / 2, y: TILE_EXTENT / 2 };
-    for (const plan of plans.values()) {
-      const { life, day } = plan;
-      const size = TILE_EXTENT / life.perMeter;
-      if (!loaded.has(life) || !inView(tileToLngLat(life.tile, middle), size)) continue;
-      for (const { laid, at, agent } of this.patchesIn(plan)) {
-        const amount = laid === 'new' ? 1 : laid === 'old' ? REPAIR.older : fades(day - laid);
-        if (
-          amount > 0 &&
-          inView([agent.lng, agent.lat], agent.works.length) &&
-          world.owns(life, at)
-        )
-          admitted.push({ ...agent, works: { ...agent.works, amount } });
-      }
-    }
+    const margin = (REPAIR.margin * 360) / MERCATOR_METERS;
+    const inView = ([lng, lat]: readonly [number, number]) =>
+      lng > west - margin && lng < east + margin && lat > south - margin && lat < north + margin;
     for (const [id, crew] of crews) {
       const state = world.narrows.get(id);
       const { life, site } = crew;
@@ -963,6 +889,6 @@ export class RoadRepair {
     this.crews.clear();
     // Whoever looks at another year doesn't see the last ones go round it.
     this.fenced = '';
-    this.world.narrows.drop(OWNER);
+    this.world.narrows.drop(REPAIRS);
   }
 }

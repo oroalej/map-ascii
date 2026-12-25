@@ -321,6 +321,9 @@ export class GroundProcessionScene {
   private at(s: number) {
     return this.polyline.at(s);
   }
+  private across(s: number, off: number) {
+    return this.route.kind === 'mass' ? off : formationLayout(this.route).across(s, off);
+  }
   private head(progress: number) {
     return this.route.kind === 'mass' ? 0 : formationLayout(this.route).head(progress);
   }
@@ -403,8 +406,9 @@ export class GroundProcessionScene {
         const at = this.at(a.destination ? -a.back : s);
         hx = at.hx;
         hy = at.hy;
-        x = at.x - hy * a.off;
-        y = at.y + hx * a.off;
+        const off = this.across(a.destination ? -a.back : s, a.off);
+        x = at.x - hy * off;
+        y = at.y + hx * off;
       }
       const q = this.frame.from([x, y]);
       const fixed = !!a.eventRole || (this.route.kind !== 'mass' && !!a.destination);

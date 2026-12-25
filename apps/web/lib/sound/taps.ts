@@ -3,6 +3,7 @@ import type { EmojiMood, RuntimeLifeSounds } from '@atlas/shared';
 import { castOf, numberOf } from './bells';
 import { crowed } from './chickens';
 import { cheerOf } from './events';
+import { FESTIVE_TAPS } from './festive/tables';
 import type { LocalSounds } from './mix';
 import type { ShotName } from './synth';
 
@@ -41,6 +42,7 @@ const HORNS: Partial<Record<NonNullable<SoundingAgent['vehicle']>, Answer>> = {
   firetruck: { name: 'fireHorn' },
   garbagetruck: { name: 'truckHorn', rate: 0.9 },
   roller: { name: 'carHorn', rate: 0.8 },
+  linetruck: { name: 'truckHorn' },
 };
 const BIRDS: Record<NonNullable<SoundingAgent['bird']>['species'], Answer> = {
   maya: { name: 'chirp' },
@@ -73,6 +75,7 @@ const PLACES: Record<
   Exclude<
     Interaction['kind'],
     | 'agent'
+    | 'crown'
     | 'folklore'
     | 'procession'
     | 'tree'
@@ -80,13 +83,21 @@ const PLACES: Record<
     | 'bell'
     | 'lamp'
     | 'outage'
+    | 'roofing'
+    | 'drain'
     | 'pet'
     | 'lift'
     | 'land'
     | 'gust'
+    | 'cloud'
+    | 'falls'
     | 'signal'
     | 'flashlight'
     | 'crow'
+    | 'festive'
+    | 'sparks'
+    | 'slap'
+    | 'cheers'
   >,
   Answer
 > = {
@@ -94,11 +105,43 @@ const PLACES: Record<
   candle: { name: 'flame' },
   firework: { name: 'launch' },
   rice: { name: 'grains' },
-  crown: { name: 'shake' },
   water: { name: 'plop' },
+  // It is shallow: a flat splash, and no plop.
+  flood: { name: 'splash', rate: 0.85, gain: 0.9 },
   bed: { name: 'stepMud' },
   grass: { name: 'swish' },
 };
+
+/**
+ * A burst of arcs at a line that is down, by how loud it is, 0-1: about two in five crackle, the
+ * others snap, and the smallest of those are hardly heard.
+ */
+const arcOf = (loud: number): Answer =>
+  loud > 0.68
+    ? { name: 'arc', rate: 1.25 - 0.35 * loud, gain: loud ** 2 }
+    : { name: 'snap', rate: 1.2 - 0.4 * loud, gain: 0.3 + loud };
+
+/** A sheet of iron on a roof: loose at one edge, then off, and down; and stones on the tarp over the hole. */
+const ROOFING: Record<Extract<Interaction, { kind: 'roofing' }>['did'], Answer> = {
+  flaps: { name: 'sheetRattle', rate: 1.1, gain: 0.8 },
+  tears: { name: 'sheetRattle', rate: 0.85 },
+  lands: { name: 'sheetClang' },
+  weighs: { name: 'thump', rate: 1.25, gain: 0.45 },
+};
+
+/** A storm drain: a clogged one comes loose, dry leaves are raked out of it, or something drops into it. */
+const DRAIN: Record<Extract<Interaction, { kind: 'drain' }>['did'], Answer> = {
+  cleared: { name: 'gurgle' },
+  raked: { name: 'broom', rate: 1.1, gain: 0.7 },
+  plop: { name: 'plop', rate: 0.8 },
+};
+
+/** A wave against a wall, the harder the lower; a fence or a gate rattles a little too. */
+const slapOf = (force: number): Answer => ({
+  ...{ name: 'splash', rate: 0.95 - 0.3 * force, gain: 0.25 + 0.6 * force },
+});
+/** The houses of a block, each time a little different; a few of them are not as loud as many. */
+const cheersOf = (houses: number): Answer => ({ name: 'cheer', gain: Math.min(0.75, 0.3 + 0.09 * houses) }); // prettier-ignore
 
 /** The horn at whoever keeps poking the driver, who is annoyed, then angry, then furious. */
 const HONKS: readonly Way[] = [
@@ -110,6 +153,15 @@ const HONKS: readonly Way[] = [
     { after: 0.37, seconds: 1.13, gain: 0.5 },
   ],
 ];
+/** The horn in fog says "I am here", to nobody in particular: two short taps, and soft. */
+const FOG_TAPS: Way = [
+  { seconds: 0.14, gain: 0.6 },
+  { after: 0.28, seconds: 0.18, gain: 0.5 },
+];
+/** What can be tapped so. A bell or a siren cut short would only be a click. */
+const TAPPED: ReadonlySet<ShotName> = new Set(['carHorn', 'tricycleHorn', 'jeepHorn', 'truckHorn']);
+export const fogHorn = (horn: Answer): Answer[] =>
+  TAPPED.has(horn.name) ? FOG_TAPS.map((part) => ({ ...horn, ...part })) : [{ ...horn, gain: 0.5 }];
 const BARKS: readonly Way[] = [
   [{ seconds: 1.4, rate: 1.05 }],
   [{ seconds: 2.1, rate: 1.1 }],
@@ -131,6 +183,30 @@ const inTemper = (sound: Answer, ways: readonly Way[], temper = 0): Answer[] =>
 
 /** What a gust goes through is heard from this share of its way on, s after it set off, and how loud. */
 const RUSTLE = { from: 0.15, trees: 0.5, blades: 0.3, gain: 0.5 } as const;
+
+/** How full a crown is when its leaves drown out its boughs, and how loud a bare one still rustles. */
+const CROWN = { full: 0.7, least: 0.25, bough: 0.8 } as const;
+/** A shaken tree: its leaves, as many as are on, and the creak of the boughs that are bare. */
+function shaken(leaves: number): Answer[] {
+  const rustle = Math.min(1, Math.max(CROWN.least, leaves / CROWN.full));
+  const bare = 1 - leaves / CROWN.full;
+  return [
+    { name: 'shake', ...(rustle < 1 && { gain: rustle }) },
+    ...(bare > 0.2 ? [{ name: 'creak', gain: CROWN.bough * bare, after: 0.1 } as const] : []),
+  ];
+}
+
+/** The drops off a wet tree that is shaken, s after the click; what drips by itself is softer. */
+const PATTER = [0.35, 0.44, 0.55, 0.62, 0.75, 0.92] as const;
+
+/** Gust upon gust, or puff upon puff, they are quieter, or they would be a storm. */
+const spent = (again: number) => Math.max(0.4, 0.75 ** again);
+
+/** What falls out of a cloud that rains as it closes again: s after the click, how loud and how fast. */
+const DROPS = [
+  [0.8, 2, 1],
+  [1.15, 1.4, 1.3],
+] as const;
 
 /** The strokes of a church's bell, s after the click, and how loud: the others still ring on. */
 const STROKES = [
@@ -179,6 +255,18 @@ function atWindow(mood: EmojiMood, temper: number, after: number, who: number): 
 }
 
 /** What answers a click, if anything on the map did: one sound, or several in turn. */
+/** What a waterfall answers, from so much water on. */
+const FALLS: readonly [number, Answer[]][] = [
+  [
+    0.6,
+    [
+      { name: 'pour', rate: 0.75 },
+      { name: 'splash', after: 0.12, rate: 0.7 },
+    ],
+  ],
+  [0.16, [{ name: 'splash' }, { name: 'drip', after: 0.5, gain: 0.6 }]],
+  [0, [0, 0.42, 1.1].map((after, i) => ({ name: 'drip', after, gain: 0.8, rate: 1 + 0.08 * i }))],
+];
 export function answer(
   tap: Interaction,
   local: LocalSounds = {},
@@ -186,6 +274,7 @@ export function answer(
 ): Answer[] {
   if (tap.kind === 'folklore') return [{ name: tap.figure === 'ghost' ? 'ghost' : 'screech' }];
   if (tap.kind === 'procession') return [{ name: cheerOf(event) }];
+  if (tap.kind === 'festive') return [...FESTIVE_TAPS[tap.of]];
   if (tap.kind === 'tree') return [];
   if (tap.kind === 'signal') return past ? [] : signalOf(tap.went);
   if (tap.kind === 'flashlight') return [{ name: 'torch', who: tap.on ? 1 : 0 }];
@@ -197,15 +286,42 @@ export function answer(
     return [...crowed(tap), ...said.map((sound) => ({ ...sound, by: `yard/${seed}` }))];
   }
   if (tap.kind === 'lamp' || tap.kind === 'outage') return past ? [] : powerOf(tap);
+  if (tap.kind === 'roofing') return past ? [] : [ROOFING[tap.did]];
+  if (tap.kind === 'drain') return [DRAIN[tap.did]];
+  if (tap.kind === 'sparks') return [arcOf(tap.loud)];
+  if (tap.kind === 'slap')
+    return [
+      slapOf(tap.force),
+      ...(tap.fence ? [{ name: 'gate', gain: 0.35 * tap.force, after: 0.05 } as const] : []),
+    ];
+  if (tap.kind === 'cheers') return past ? [] : [cheersOf(tap.houses)];
   if (tap.kind === 'gust') {
     const { from, trees, blades, gain } = RUSTLE;
     return [
-      // Gust upon gust they are quieter, or they would be a storm.
-      { name: 'whoosh', gain: Math.max(0.4, 0.75 ** tap.again) },
+      { name: 'whoosh', gain: spent(tap.again) },
       ...(tap.trees > from ? [{ name: 'shake', after: trees, gain } as const] : []),
       ...(tap.blades > from ? [{ name: 'swish', after: blades, gain } as const] : []),
     ];
   }
+  if (tap.kind === 'crown') {
+    // What still sat in a wet tree comes down with its leaves.
+    const drops = PATTER.map((after) => ({ name: 'drip', after, gain: 2 }) as const);
+    return [...shaken(tap.leaves), ...(tap.drips ? drops : [])];
+  }
+  if (tap.kind === 'cloud') {
+    const gain = spent(tap.again);
+    const drops = DROPS.map(([after, loud, rate]): Answer => {
+      return { name: 'drip', after, gain: loud * gain, rate };
+    });
+    return [{ name: 'waft', gain }, ...(tap.rains ? drops : [])];
+  }
+  // Drops off the rock, a splash, or a whole river that comes down.
+  if (tap.kind === 'falls') return FALLS.find(([from]) => tap.flow >= from)![1];
+  if (tap.kind === 'water' && tap.muddy)
+    return [
+      { name: 'plop', rate: 0.8 },
+      { name: 'squelch', after: 0.18, gain: 0.4, rate: 0.85 },
+    ];
   if (tap.kind === 'bell') {
     const bell: Answer = { name: 'bell', ...ownBell(buildingOf(tap.feature)) };
     return past ? [] : STROKES.map(([after, gain]) => ({ ...bell, after, gain }));
@@ -243,7 +359,8 @@ export function answer(
   if (reply?.temper) return inTemper({ name: 'grumble', rate }, GRUMBLES, reply.temper);
   // In the rain an open cart sells nothing.
   const sale: Answer[] = (rain ?? 0) < 0.5 ? [{ name: 'coins' }] : [];
-  if (vehicle === 'cart') return sale;
+  // Whoever is under a tarp pushes it up from below.
+  if (vehicle === 'cart') return agent.tarp ? [{ name: 'tarpFlap' }] : sale;
   if (agent.event) return [{ name: cheerOf(event) }];
   // An oar's slap would pass for the net: a boat that fishes only rocks, and whoever fishes keeps
   // their voice down.
@@ -275,14 +392,30 @@ function handled({
   return [{ name: kind === 'lift' ? 'lift' : 'thump', rate }];
 }
 
+/** What happened without anyone's click, by what it carries as far as: nothing for the rest. */
+export function byItself(tap: Interaction): ShotName | undefined {
+  if (tap.kind === 'signal') return tap.went === 'mended' ? 'flasher' : undefined;
+  if (tap.kind === 'sparks') return arcOf(tap.loud).name;
+  if (tap.kind === 'roofing') return ROOFING[tap.did].name;
+  if (tap.kind === 'slap') return 'splash';
+  if (tap.kind === 'cheers') return 'cheer';
+  return tap.kind === 'outage' && tap.cause === 'storm' ? 'bang' : undefined;
+}
+
 /** A streetlight that is switched, or a brownout that begins or ends, and what the neighbors say. */
 function powerOf(tap: Extract<Interaction, { kind: 'lamp' | 'outage' }>): Answer[] {
   if (tap.kind === 'lamp')
     return [{ name: 'lampSwitch' }, ...(tap.on ? [{ name: 'ballast', after: 0.05 } as const] : [])];
+  // A line that comes down is dark a moment later (power.ts `FLARE`).
+  const late = tap.on && tap.cause === 'storm' ? 0.25 : 0;
   const voices: Answer = tap.on
-    ? { name: 'aww', after: 0.35 }
+    ? { name: 'aww', after: 0.35 + 2 * late }
     : { name: 'cheer', gain: 0.6, after: 0.6 };
-  return [{ name: tap.on ? 'clunk' : 'hum' }, ...(tap.crowd ? [voices] : [])];
+  return [
+    ...(late ? [{ name: 'bang' } as const] : []),
+    { name: tap.on ? 'clunk' : 'hum', ...(late && { after: late }) },
+    ...(tap.crowd ? [voices] : []),
+  ];
 }
 
 /** A traffic light that is pressed, and what its controller makes of it (life/signals.ts). */
@@ -320,11 +453,19 @@ function callOf({ agent, reply }: Extract<Interaction, { kind: 'agent' }>): Answ
   return kind === 'dog' ? inTemper(voice, BARKS, temper) : [voice];
 }
 
+/** One in so many who are cold is heard to shiver. */
+const SHIVERS = 3;
 /** What is heard when a mood shows over an agent's head (its bubble), clicked or not. */
 export function moodSound(agent: SoundingAgent): Answer | undefined {
   const mood = agent.emoji?.mood;
+  if ((mood === 'cold' || mood === 'chilly') && agent.kind === 'person') {
+    if (numberOf(agent.emoji!.id) % SHIVERS) return;
+    return { name: 'shiver', ...(agent.people?.[0]?.figure === 'child' && { rate: 1.25 }) };
+  }
   // The visitor's flashlight has found it, and it wonders.
   if (mood === 'scared' && (agent.rest === 'hop' || agent.rest === 'stare')) return { name: 'mrr' };
+  // Whoever looks for a bay, or has just found one, keeps their hands off the horn.
+  if (mood === 'honk' && agent.parking) return;
   // Someone leans out of a jeepney and calls for passengers.
   if (mood === 'calling') return { name: 'greeting', rate: 0.9 };
   if (mood === 'honk' || mood === 'bark') return voiceOf(agent);

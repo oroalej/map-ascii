@@ -578,8 +578,11 @@ export class JunctionTable {
   private readonly blocking: Hold[] = [];
   private readonly yielded = new Set<Hold>();
   private readonly eligibleRows = new Set<Hold>();
+  /** Line trucks with their lamp on that have waited so long that everyone lets them through. */
+  private readonly waved = new Set<Mover>();
+  private readonly leads = (m: Mover) => isUrgent(m) || this.waved.has(m);
   private readonly compare = (a: Hold, b: Hold) =>
-    Number(isUrgent(b.m)) - Number(isUrgent(a.m)) ||
+    Number(this.leads(b.m)) - Number(this.leads(a.m)) ||
     Number(this.over(b)) - Number(this.over(a)) ||
     (a.arrival ?? Infinity) - (b.arrival ?? Infinity) ||
     stable(a, b);
@@ -603,6 +606,13 @@ export class JunctionTable {
   }
   holds(m: Mover): Iterable<Hold> {
     return this.records.get(m)?.values() ?? NO_RECORDS;
+  }
+  /** Everyone who is in a crossing or on the way to it. */
+  *at(key: string): Iterable<Hold> {
+    for (const records of this.records.values()) {
+      const r = records.get(key);
+      if (r) yield r;
+    }
   }
   private record(m: Mover, key?: string): Hold | undefined {
     const records = this.records.get(m);
@@ -810,7 +820,7 @@ export class JunctionTable {
   }
   private surrender(a: Hold, b: Hold): boolean {
     return (
-      !(isUrgent(a.m) && !isUrgent(b.m)) &&
+      !(this.leads(a.m) && !this.leads(b.m)) &&
       !this.yielded.has(a) &&
       b.surrenderedAt !== undefined &&
       !this.over(b) &&
@@ -833,7 +843,7 @@ export class JunctionTable {
   }
   private oncoming(a: Hold, b: Hold): boolean {
     return (
-      !(isUrgent(a.m) && !isUrgent(b.m)) &&
+      !(this.leads(a.m) && !this.leads(b.m)) &&
       a !== b &&
       leftTurn(a.movement) &&
       !this.over(a) &&
@@ -926,6 +936,24 @@ export class JunctionTable {
       }
     }
   }
+  /**
+   * Where two junctions are close together some may hold one and wait for the other, each for the
+   * next, and nobody moves any more. A line truck gets out of that, as whoever has not set off yet
+   * leaves it the way.
+   */
+  private wave(groups: ReadonlyMap<string, readonly Hold[]>): void {
+    this.waved.clear();
+    for (const [m, records] of this.records) {
+      if (m.vehicle !== 'linetruck') continue;
+      const holds = [...records.values()];
+      if (!holds.some((r) => r.atLine === true && this.over(r))) continue;
+      this.waved.add(m);
+      for (const r of holds)
+        for (const b of groups.get(r.movement.key) ?? NO_RECORDS)
+          if (r.ready && b !== r && !b.inside && !compatible(r.movement, b.movement))
+            this.revoke(b);
+    }
+  }
   resolve(clock: number): void {
     this.clock = clock;
     const groups = new Map<string, Hold[]>();
@@ -960,6 +988,7 @@ export class JunctionTable {
           if (previous) previous.followingKey = r.movement.key;
         }
     }
+    this.wave(groups);
     this.revalidateRoutes();
     this.eligibleRows.clear();
     this.yielded.clear();
@@ -987,7 +1016,7 @@ export class JunctionTable {
       for (let i = 0; i < group.length;) {
         const anchor = group[i]!;
         if (
-          isUrgent(anchor.m) ||
+          this.leads(anchor.m) ||
           this.over(anchor) ||
           anchor.arrival === undefined ||
           !anchor.ready

@@ -26,11 +26,15 @@ import { fullscreenVertex } from '../shaders/fullscreen';
 import { clearProgram, crownOver, FLOOR, lampGlow, OPEN, sunOver, treeStands } from '../trees';
 import { dustUniforms, stripUniforms } from './dust';
 import { formPart, SHEET, stampPart, type Part } from './foliage';
-import { drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { copyPicks, drawingUniforms, windUniforms, type Drawing, type DrawingFrame } from './frame';
+import { tiltUniforms } from './tilt';
 
 const TREE = classId('tree');
 /** How much petals color a line of the street they lie on, near and from afar. */
 const TINT = { near: 0.4, far: 0.85 } as const;
+const NO_LEAVES = [0, 0, 0, 0] as const;
+/** From how close a storm has enough leaves of its own (storm/litter.ts `zooms`), zoom. */
+const STORM_LEAVES = 18.2;
 /** How many shapes a frame paints. */
 const PAINTED = 6;
 
@@ -109,6 +113,7 @@ function planted(
       ...stands.uniforms,
       ...windUniforms(frame),
       ...kindUniforms,
+      ...tiltUniforms(targets, frame),
       ...strawUniforms(frame.weather.year),
       ...dustUniforms(frame),
       ...stripUniforms(programs, targets, frame),
@@ -140,22 +145,20 @@ function planted(
 const petalsFall = ({ species, weather }: DrawingFrame) =>
   species.kinds.some(({ carpet }, i) => carpet * (weather.year?.kinds[i]?.flowers ?? 0) > 0.02);
 
-/** Petals on the ground about the trees in flower, over the characters it has so far. */
+/** Petals on the ground about the trees in flower, or leaves that a storm has `shed`, over the characters it has so far. */
 function strew(
   gl: GL,
   programs: Programs,
   program: ProgramInfo,
   stands: ReturnType<typeof treeStands>,
-  { slots: [width, height], ground, framebuffer }: DrawingFrame,
+  frame: DrawingFrame,
   u_petals: number,
+  u_shed: readonly number[] = NO_LEAVES,
 ) {
-  // Read from the characters of whoever moves, which start as a copy of these anyway (ascii.ts).
-  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, framebuffer);
-  gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, ground);
-  setChangedUniforms(program, { u_petals, u_wooded: FLOOR }, programs.fullUniforms);
+  copyPicks(gl, frame);
+  setChangedUniforms(program, { u_petals, u_shed, u_wooded: FLOOR }, programs.fullUniforms);
   stands.mapped();
-  setChangedUniforms(program, { u_petals: 0 }, programs.fullUniforms);
+  setChangedUniforms(program, { u_petals: 0, u_shed: NO_LEAVES }, programs.fullUniforms);
 }
 
 /** Fields, flower beds, hedges, what lies under the trees and grows low: all under whoever walks. */
@@ -184,6 +187,8 @@ export const drawBeds: Drawing = (gl, programs, targets, frame) => {
   stands.mapped();
   setChangedUniforms(program, { u_litter: false }, programs.fullUniforms);
   if (petalsFall(frame)) strew(gl, programs, program, stands, frame, TINT.near);
+  const { shed } = frame.weather;
+  if (shed) strew(gl, programs, program, stands, frame, TINT.near, shed);
   stands.low();
 };
 
@@ -210,6 +215,8 @@ export const drawTrees: Drawing = (gl, programs, targets, frame) => {
 export const drawLeaves: Drawing = (gl, programs, targets, frame) => {
   const { weather, time, crowned, view, theme, lighting } = frame;
   if (crowned || !time || (weather.wind?.strength ?? 0) < LEAF_WIND || isFar(view.camera)) return;
+  // Those of a storm glide; these go from one character to the next, and would look stiff beside them.
+  if (weather.littered && view.camera.zoom > STORM_LEAVES) return;
   const program = linkLeaves(gl, programs);
   if (!program) return;
   const stands = treeStands(gl, programs, program, targets, frame);

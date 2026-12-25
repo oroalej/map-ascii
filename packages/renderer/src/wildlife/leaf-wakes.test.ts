@@ -36,7 +36,7 @@ const species = cityTrees({
   mix: { dome: 1 },
   kinds: [{ name: 'Narra', look: 'dome', share: 1, leaves: Array<number>(12).fill(1) }],
 } as Parameters<typeof cityTrees>[0]);
-const kinds = [{ flowers: 0, leaves: 0.3, turning: 0 }];
+const kinds = [{ flowers: 0, leaves: 0.3, turning: 0, lately: 1, before: 1 }];
 /** The wind blows from the north, so the leaves lie along the south curb. */
 const SOUTH = [0, 1] as const;
 const base = sceneOn(() => 'terrain', {

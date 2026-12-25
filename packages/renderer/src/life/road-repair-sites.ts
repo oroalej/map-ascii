@@ -357,6 +357,8 @@ type Lists = readonly (readonly Section[])[];
 const found = new WeakMap<TileLife['geo'], Lists>();
 /** Whether it is known by now where in a tile there is room for a crew. */
 export const lookedAround = ({ geo }: TileLife) => found.has(geo);
+/** Every section of a tile that has been looked round, neighbors after each other. */
+export const sectionsIn = ({ geo }: TileLife) => found.get(geo)?.flat() ?? [];
 /**
  * Finds the streets of a tile that they work on, and every section there. It takes a tenth of a
  * second or so, so it stops for a breath now and then. It goes by the tile alone: what comes later
@@ -503,33 +505,4 @@ export function repairSite(
       section,
     };
   }
-}
-
-/**
- * What a tile's crews have repaired from one day to another, in runs of neighbors: those in a row
- * that `of` makes the same of by the day it was last dug up there. Where that is undefined, there
- * is nothing.
- */
-export function repaired<T>(
-  life: TileLife,
-  dates: readonly [from: number, to: number],
-  rules: Rules,
-  of: (day: number, section: Section) => T | undefined,
-): { first: Section; last: Section; as: T }[] {
-  const days = new Map<Section, number>();
-  for (const { day, section } of visits(life, dates, rules)) days.set(section, day);
-  const out: { first: Section; last: Section; as: T }[] = [];
-  for (const list of days.size ? complete(lookAround(life)) : []) {
-    let run: (typeof out)[number] | undefined;
-    for (const section of list) {
-      const day = days.get(section),
-        as = day === undefined ? undefined : of(day, section);
-      if (as !== undefined && run?.as === as && run.last.row === section.row) run.last = section;
-      else {
-        run = as === undefined ? undefined : { first: section, last: section, as };
-        if (run) out.push(run);
-      }
-    }
-  }
-  return out;
 }

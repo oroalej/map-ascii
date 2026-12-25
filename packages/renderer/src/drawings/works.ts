@@ -4,7 +4,7 @@
  */
 import { WORKS } from '../characters';
 import { sample } from '../life/exhaust';
-import type { StreetWork, WorksThing } from '../life/street-works';
+import type { Tool, WorksThing } from '../life/street-works';
 import { siteStamp } from './construction';
 import { potholeStamp } from './potholes';
 import { artStamp, framed, Role, type Art, type Stamp } from './stamps';
@@ -39,8 +39,8 @@ export const WORKS_TALL: Partial<Record<WorksThing['kind'], number>> = {
 };
 /** What stands about on a building site: what each is filled with. */
 const STACKS: Partial<Record<WorksThing['kind'], string>> = { hut: '=', blocks: '#', bars: '=' };
-/** From thin at its edge to thick in its middle; and a patch from old to fresh. */
-const THICK = { soil: '.:%%#', sand: '.::%%', gravel: '.:oo8', patch: '.:=#' } as const;
+/** From thin at its edge to thick in its middle. */
+const THICK = { soil: '.:%%#', sand: '.::%%', gravel: '.:oo8' } as const;
 
 /**
  * One of them, `angle` radians clockwise from facing right, a character covering `wide` by `tall` m:
@@ -80,14 +80,12 @@ export function worksStamp(
     const dice = sample(col, row, 5);
     const stack = STACKS[kind];
     if (stack) return [(kind === 'bars' ? row + col : row) & 1 ? Role.roof : Role.lit, stack];
-    if (heap || kind === 'patch') {
+    if (heap) {
       const ramp = THICK[kind];
-      const at = heap
-        ? (deep * (0.7 + 0.6 * amount) + dice * 0.25) * ramp.length
-        : amount * (ramp.length - 1);
+      const at = (deep * (0.7 + 0.6 * amount) + dice * 0.25) * ramp.length;
       const glyph = ramp[Math.min(ramp.length - 1, Math.floor(at))]!;
       // The light comes from the upper left.
-      const side = heap ? (col + 0.5) / cols + (row + 0.5) / rows - 1 : 0;
+      const side = (col + 0.5) / cols + (row + 0.5) / rows - 1;
       return [side < -0.2 ? Role.lit : side > 0.3 ? Role.shade : Role.paint, glyph];
     }
     const [left, right, up, down] = [
@@ -125,8 +123,9 @@ type Work = {
  * their right, or their arm if they are at rest, how many m that reaches, and what is at its end:
  * `T` is a bar across it. From one step to the next it all moves on evenly. Whoever throws something
  * somewhere (`VisibleAgent.throws`) has turned there after two eighths, however far that is.
+ * Who hauls has a figure of their own.
  */
-export const WORK: Readonly<Record<StreetWork | 'carry', Work>> = {
+export const WORK: Readonly<Record<Tool | 'carry', Work>> = {
   dig: {
     rate: 2.8,
     pose: 10,

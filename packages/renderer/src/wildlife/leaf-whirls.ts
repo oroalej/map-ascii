@@ -12,7 +12,7 @@ import { SPRAY } from '../life/vehicle-effects';
 import { VEHICLES } from '../life/vehicles';
 import { between } from '../touch/ink';
 import type { LiveTouch } from '../touch/touches';
-import { Bystanders, idOf } from './bystanders';
+import { Onlookers, idOf } from './onlookers';
 import { curbsBy, litterAt, type Meters } from './drift-curbs';
 import { FLIGHT, leafLight, leafLook } from './leaf-flight';
 import { inside } from './plane';
@@ -118,7 +118,7 @@ export class LeafWhirls implements Troop {
   /** Where the vehicles near one were in the last frame. */
   private tracks = new Map<number, { at: LngLat; clock: number }>();
 
-  private readonly others = new Bystanders('windy');
+  private readonly others = new Onlookers('windy');
 
   /** `lift`: fewer leaves lie at a place from now on (leaf-wakes.ts). */
   constructor(private readonly lift?: (at: LngLat, reach: number) => void) {}

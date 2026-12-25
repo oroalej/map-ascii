@@ -175,8 +175,8 @@ describe('whoever is in the dust', () => {
       const east = -18 + pace * clock;
       const [[lng, lat], ahead, [east2, south2]] = [placeAt(east, 1), placeAt(east + 1, 1), placeAt(0, 4)]; // prettier-ignore
       const car = { kind: 'vehicle', vehicle: 'car', lng, lat, ahead, flap: 0, inspectionId: 1 } as VisibleAgent; // prettier-ignore
-      const one = { kind: 'person', lng: east2, lat: south2, flap: 0, ...other };
-      return trails.update(scene({ clock, agents: [car, one], ...over }));
+      const one = { kind: 'person', lng: east2, lat: south2, flap: 0 } as VisibleAgent;
+      return trails.update(scene({ clock, agents: [car, { ...one, ...other }], ...over }));
     });
   };
   const shows = (frames: ReturnType<typeof past>) =>

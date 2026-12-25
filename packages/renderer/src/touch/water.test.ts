@@ -92,3 +92,14 @@ it('is over in its time, in characters the map can print', () => {
     expect(marksAt([{ ...touches[0]!, seconds: 99 }], touches[0]!.seconds)).toEqual([]);
   }
 });
+
+it('hides the fish in a river brown with mud, which says so', () => {
+  const at = (mud: number) =>
+    splash(groundFrom(LAKE), sceneOf({ zoom: 19.6, mud, chance: () => 0.5 }));
+  const [clear, brown] = [at(0), at(0.8)];
+  expect(clear.reply).toEqual({ kind: 'water' });
+  expect(clear.touches).toHaveLength(1);
+  expect(brown.reply).toEqual({ kind: 'water', muddy: true });
+  expect(brown.touches[1]!.bubble).toMatchObject({ subject: 'water', mood: 'muddy' });
+  for (const age of AGES) expect(fishIn(marksAt([brown.touches[0]!], age))).toBe(0);
+});

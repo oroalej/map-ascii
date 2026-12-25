@@ -1,6 +1,11 @@
 import type { SeasonalBuntingRunRecord, SeasonalRecord } from './seasons';
 import { z } from 'zod';
-import { CARNIVAL_STYLES, type CarnivalComponent } from './seasonal-record';
+import {
+  CARNIVAL_RIDES,
+  CARNIVAL_STYLES,
+  type CarnivalComponent,
+  type CarnivalRide,
+} from './seasonal-record';
 import { MercatorPosition as point, OsmId as feature, OsmWayId as way } from './schema-primitives';
 
 const carnival = {
@@ -21,6 +26,12 @@ export const CarnivalComponentSchema = z
     validCarnival,
     'rides are at most 30 m; carousel footprints must be circular',
   ) satisfies z.ZodType<CarnivalComponent>;
+export const CarnivalRideSchema = z.strictObject({
+  id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+  ...carnival,
+  style: z.enum(CARNIVAL_RIDES),
+  size_m: z.tuple([z.number().min(3).max(30), z.number().min(3).max(30)]),
+}) satisfies z.ZodType<CarnivalRide>;
 export const BuntingCorridorSchema = z
   .strictObject({
     id: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),

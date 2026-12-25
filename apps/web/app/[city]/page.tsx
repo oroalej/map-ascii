@@ -5,6 +5,7 @@ import {
   runtimeCityLife,
   runtimeClimate,
   runtimeUnpaved,
+  runtimeFacades,
 } from '@atlas/shared';
 import { notFound } from 'next/navigation';
 import { CityAtlas } from '@/components/CityAtlas';
@@ -48,9 +49,11 @@ export default async function CityPage({ params }: Props) {
           cityLife: city.life ? runtimeCityLife(city.life) : undefined,
           dialogue: runtimeDialogueCatalog(pack.dialogue),
           dishes: content.dishes,
+          facades: city.facades && runtimeFacades(city.facades),
         })}
         utilitiesDerived={city.streets?.utilities?.derive === true}
         unpaved={city.streets?.unpaved && runtimeUnpaved(city.streets.unpaved)}
+        humpsDerived={city.streets?.humps?.derive === true}
         sidewalksDerived={city.streets?.sidewalks?.derive !== false}
         hasTours={content.tours.length > 0}
         hasHistory={runtimeHistory(pack) !== undefined}

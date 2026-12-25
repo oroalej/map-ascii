@@ -28,7 +28,7 @@ function street(holes: readonly Hole[], doors: Call['doors'] = [{ x: 300, y: 240
       return call;
     },
     send(outing) {
-      const how: OutingState = { state: 'going', stop: 0, x: 0, y: 0, hx: 1, hy: 0, bag: false, out: true }; // prettier-ignore
+      const how: OutingState = { state: 'going', stop: 0, x: 0, y: 0, hx: 1, hy: 0, bag: false, out: true, pulls: 0 }; // prettier-ignore
       sent.push({ outing, how });
       return how;
     },

@@ -37,7 +37,10 @@ export type TreeKind = {
   flowers: number | undefined;
   carpet: number;
   turning: number | undefined;
+  young: number;
 };
+/** What new leaves come out in, where a pack says nothing else. */
+const YOUNG = 0x74ff24;
 /** Which looks a city's trees take (`lookShares`), and of which kinds they are. */
 export type CityTrees = { looks: readonly number[]; kinds: readonly TreeKind[] };
 
@@ -46,7 +49,7 @@ export function cityTrees(trees?: ClimateConfig['trees']): CityTrees {
   const hex = (color?: string) => (color ? parseInt(color.slice(1), 16) : undefined);
   return {
     looks: lookShares(trees?.mix),
-    kinds: (trees?.kinds ?? []).map(({ name, look, share, flowers, turning }) => {
+    kinds: (trees?.kinds ?? []).map(({ name, look, share, flowers, turning, young }) => {
       const at = TREE_LOOKS.indexOf(look);
       const from = at + taken[at]!;
       taken[at]! += share;
@@ -57,15 +60,28 @@ export function cityTrees(trees?: ClimateConfig['trees']): CityTrees {
         flowers: hex(flowers?.color),
         carpet: flowers?.carpet ?? 0,
         turning: hex(turning?.color),
+        young: hex(young) ?? YOUNG,
       };
     }),
   };
 }
 
+/**
+ * The look of what the map says is bamboo (classes.ts `TREE_KINDS`), after all those that a tree may have
+ * by its dice: where it is among the kinds of crown (shaders/drawings/trees.ts).
+ */
+export const BAMBOO = 9;
+
 /** How differently one kind's trees go through its year, and from how little left they are bare. */
 const APART = 4;
 export const BARE = 0.45;
 const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+
+/** A color from 0xRRGGBB, for shaders. */
+export const dyeGlsl = /* glsl */ `vec3 dyeOf(float hex) {
+  int c = int(hex);
+  return vec3(c >> 16, c >> 8 & 255, c & 255) / 255.0;
+}`;
 
 /** For shaders: the looks and the kinds, and how each kind stands today (`speciesUniforms`). */
 export const speciesGlsl = /* glsl */ `
@@ -83,6 +99,7 @@ ivec2 treeLook(uint seed, int mapped, bool wood) {
     if (dice >= u_mix[i]) { look = i + 1; from = u_mix[i]; }
   float into = min((dice - from) / max(u_mix[look] - from, 0.0001), 0.9999);
   if (wood && look > 2 && (seed >> 10u & 3u) > 0u) look = int(seed >> 12u & 1u);
+  if (mapped == 4) return ivec2(${BAMBOO}, -1);
   if (mapped == 1) look = 4;
   else if (mapped == 2) look = 5;
   else if (mapped == 3 && look > 3) return ivec2(int(seed >> 10u & 1u), -1);
@@ -101,26 +118,38 @@ vec4 treeNow(int kind, uint seed) {
   float bloom = turned(u_species[kind].z, own);
   return vec4(bloom, ownShare(u_species[kind].w, own), ownShare(u_dyes[kind].z, 1.0 - own), bloom * u_dyes[kind].w);
 }
-vec3 dyeOf(float hex) {
-  int c = int(hex);
-  return vec3(c >> 16, c >> 8 & 255, c & 255) / 255.0;
+${dyeGlsl}
+`;
+
+/**
+ * For the trees' shader alone, after `speciesGlsl`: `u_sprouts`, and how many of its leaves a tree had
+ * a month ago and before that. A leaf that was not on then is new.
+ */
+export const sproutGlsl = /* glsl */ `
+uniform vec4 u_sprouts[${MOST_TREE_SPECIES}];             // each kind's leaves lately, and before; the color of its new ones
+vec2 leavesPast(int kind, uint seed) {
+  if (kind < 0) return vec2(1.0);
+  float own = float(seed >> 14u & 1023u) / 1023.0;
+  return vec2(ownShare(u_sprouts[kind].x, own), ownShare(u_sprouts[kind].y, own));
 }
 `;
 
 const nowOf = (year: YearNow, kind: number): KindNow =>
-  year.kinds[kind] ?? { flowers: 0, leaves: 1, turning: 0 };
+  year.kinds[kind] ?? { flowers: 0, leaves: 1, turning: 0, lately: 1, before: 1 };
 
-/** What `speciesGlsl` asks for. Slots without a kind match no tree. */
+/** What `speciesGlsl` and `sproutGlsl` ask for. Slots without a kind match no tree. */
 export function speciesUniforms({ looks, kinds }: CityTrees, year: YearNow = EVERGREEN) {
   const u_species: number[] = [],
-    u_dyes: number[] = [];
+    u_dyes: number[] = [],
+    u_sprouts: number[] = [];
   for (let i = 0; i < MOST_TREE_SPECIES; i++) {
     const kind = kinds[i];
-    const { flowers, leaves, turning } = nowOf(year, i);
+    const { flowers, leaves, turning, lately, before } = nowOf(year, i);
     u_species.push(...(kind ? [kind.from, kind.to] : [-1, -1]), flowers, leaves);
     u_dyes.push(kind?.flowers ?? 0, kind?.turning ?? 0, turning, kind?.carpet ?? 0);
+    u_sprouts.push(lately, before, kind?.young ?? 0, 0);
   }
-  return { u_mix: looks, u_species, u_dyes };
+  return { u_mix: looks, u_species, u_dyes, u_sprouts };
 }
 
 /** `treeLook`, for a tree that stands by itself. `stored`: its record's kind, with its dust. */
@@ -131,6 +160,7 @@ export function treeLook({ looks, kinds }: CityTrees, seed: number, stored: numb
     from = 0;
   for (let i = 0; i < 5; i++) if (dice >= looks[i]!) [look, from] = [i + 1, looks[i]!];
   const into = Math.min((dice - from) / Math.max(looks[look]! - from, 0.0001), 0.9999);
+  if (mapped === 4) return { look: BAMBOO, kind: -1 };
   if (mapped === 1) look = 4;
   else if (mapped === 2) look = 5;
   else if (mapped === 3 && look > 3) return { look: (seed >> 10) & 1, kind: -1 };
@@ -142,14 +172,18 @@ const ownShare = (share: number, dice: number) =>
   Math.min(1, Math.max(0, share + APART * (dice - 0.5) * share * (1 - share)));
 /** `treeNow`, but for its petals on the ground. */
 export function treeNow(year: YearNow, kind: number, seed: number): KindNow {
-  const { flowers, leaves, turning } = nowOf(year, kind);
+  const { flowers, leaves, turning, lately, before } = nowOf(year, kind);
   const own = ((seed >> 14) & 1023) / 1023;
   return {
     flowers: turned(flowers, own),
     leaves: ownShare(leaves, own),
     turning: ownShare(turning, 1 - own),
+    lately: ownShare(lately, own),
+    before: ownShare(before, own),
   };
 }
+/** How much of its crown is new leaves, 0–1. */
+export const newLeaves = ({ leaves, lately }: KindNow) => Math.max(0, leaves - lately);
 
 /**
  * The trees too bare to hide anyone, for the pass that says where the crowns are (shaders/cell.ts):
@@ -181,16 +215,33 @@ export type TreeTile = { tile: TileId; mesh: { trees?: { records?: Float32Array 
 
 /** From this share of its trees on, a kind is said to be in flower: some always are early or late. */
 const SEASON = 0.2;
+/** And from this share of its crown on, one is said to have new leaves. */
+const SPROUTS = 0.2;
+/** Whether some kind of the city's trees is coming into leaf. */
+export const sprouting = ({ kinds }: YearNow) => kinds.some((now) => newLeaves(now) >= SPROUTS);
+type Where = [tiles: readonly TreeTile[], bounds: LngLatBounds, city: CityTrees, year: YearNow];
 /** Which kinds are in flower somewhere within bounds. */
-export function bloomsWithin(
-  tiles: readonly TreeTile[],
-  [west, south, east, north]: LngLatBounds,
-  city: CityTrees,
-  year: YearNow,
+export const bloomsWithin = (...where: Where): TreeKind[] =>
+  kindsWithin(
+    where,
+    ({ flowers }, now) => flowers !== undefined && now.flowers >= SEASON,
+    ({ flowers }) => flowers >= 0.5,
+  );
+/** Which kinds have new leaves there. */
+export const sproutsWithin = (...where: Where): TreeKind[] =>
+  kindsWithin(
+    where,
+    (_, now) => newLeaves(now) >= SPROUTS,
+    (now) => newLeaves(now) >= SPROUTS,
+  );
+/** Which kinds have come to something, and have a tree within bounds that has. */
+function kindsWithin(
+  [tiles, [west, south, east, north], city, year]: Where,
+  has: (kind: TreeKind, now: KindNow) => boolean,
+  shows: (tree: KindNow) => boolean,
 ): TreeKind[] {
   const left = new Set(city.kinds.keys());
-  for (const i of left)
-    if (city.kinds[i]!.flowers === undefined || nowOf(year, i).flowers < SEASON) left.delete(i);
+  for (const i of left) if (!has(city.kinds[i]!, nowOf(year, i))) left.delete(i);
   const found = new Set<number>();
   for (const { tile, mesh } of tiles) {
     const records = mesh.trees?.records;
@@ -201,7 +252,7 @@ export function bloomsWithin(
       const [x, y, r, seed] = [records[i]!, records[i + 1]!, records[i + 2]!, records[i + 4]!];
       if (x + r < from.x || x - r > to.x || y + r < from.y || y - r > to.y) continue;
       const { kind } = treeLook(city, seed, records[i + 5]!);
-      if (!left.has(kind) || treeNow(year, kind, seed).flowers < 0.5) continue;
+      if (!left.has(kind) || !shows(treeNow(year, kind, seed))) continue;
       left.delete(kind);
       found.add(kind);
     }
@@ -220,6 +271,8 @@ export type TreeThere = {
   now: KindNow;
   /** How dusty a dirt road near by makes it in the dry months, 0-1 (life/dust.ts). */
   dusty?: number;
+  /** It is bamboo, which has neither fruit nor flowers to drop. */
+  bamboo?: true;
   /** Its trunk, how far it reaches and how high it is, m, and whether it is a palm. */
   stands?: { at: readonly [number, number]; radius: number; high: number; palm: boolean };
 };
@@ -244,6 +297,7 @@ export function treeAt(
         kind: city.kinds[kind],
         now: treeNow(year, kind, seed),
         dusty: treeDust(records[i + 5]!),
+        ...(look === BAMBOO && { bamboo: true }),
         stands: {
           at: tileToLngLat(tile, { x: records[i]!, y: records[i + 1]! }),
           radius: records[i + 2]! * metersPerUnit(tile),

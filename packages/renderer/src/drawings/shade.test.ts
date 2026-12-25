@@ -29,6 +29,11 @@ it('is as dark as the sun stands and shines, and none where shadows would be spe
   expect(sky(1)).toBeCloseTo(SHADE.dull);
   expect(sky(1, 1)).toBeLessThan(0.1);
   expect(sky(1, 1)).toBeGreaterThan(0);
+  // They come out as the morning's fog lifts.
+  const fog = [0.8, 0.4, 0.2, 0].map((fog) => dark({ weather: { rain: 0, fog } }));
+  expect(fog[0]).toBeCloseTo(SHADE.soft);
+  expect(fog).toEqual([...fog].sort((a, b) => a - b));
+  expect(fog[3]).toBe(1);
 });
 
 type Spies = Record<string, unknown> & Record<'draw' | 'bind' | 'freed' | 'data', Mock>;

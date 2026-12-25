@@ -18,9 +18,22 @@ import type { TileLabel } from './raster/geometry';
 
 const noFocus: readonly number[] = [];
 export type LabelSource = { labels: readonly TileLabel[]; zoom: number };
+/**
+ * How far a feature's name is seen from a place on the screen that is its own, both in canvas px, if it
+ * is on something that leans (tilt.ts).
+ */
+export type NameLift = (
+  id: number,
+  at: readonly [number, number],
+) => readonly [number, number] | undefined;
+/** How far off, in cells, a name on a roof is left before it follows: more than rounding takes. */
+const LIFT_SLACK = 0.6;
 
 /** The labels from the last tile draw, so focus can replace only the overlay. */
 export class AtlasLabels {
+  /** `liftIn` is asked once an admission: undefined for a view where nothing leans. */
+  constructor(private readonly liftIn?: (view: View) => NameLift | undefined) {}
+
   private labels = new Map<number, TileLabel>();
   private visible: LabelCandidate[] = [];
   private targets: CellTargets | undefined;
@@ -30,6 +43,9 @@ export class AtlasLabels {
   private prepared: LabelCandidate[] = [];
   /** Each label's projection into the current window (undefined: it cannot show there). */
   private copies = new Map<TileLabel, LabelCandidate | undefined>();
+  /** Those on roofs that lean, where they are seen, and by how many cells each feature's are moved. */
+  private lifted:
+    { by: Map<number, readonly number[]>; copies: Map<TileLabel, LabelCandidate> } | undefined;
   private window:
     | {
         toCell: GridPlacement['toCell'];
@@ -154,11 +170,12 @@ export class AtlasLabels {
     this.previous.clear();
     const memory = labelMemory(targets);
     for (const [id, label] of this.labels) if (memory?.has(id)) this.previous.set(id, label);
+    this.lift(view, placement.grid);
     this.prepareAdmission(view, placement.grid);
     this.screen = labelScreenArea(view, placement.grid);
     this.labels.clear();
     for (const label of this.sourceZooms.keys()) {
-      const candidate = this.copies.get(label);
+      const candidate = this.copyOf(label);
       if (this.fits(candidate, memory?.has(label.id) ?? false))
         collectLabel(
           this.labels,
@@ -171,7 +188,7 @@ export class AtlasLabels {
     this.candidates.clear();
     this.prepared.length = 0;
     for (const [id, label] of this.labels) {
-      const prepared = this.copies.get(label);
+      const prepared = this.copyOf(label);
       if (prepared) {
         this.candidates.set(id, prepared);
         this.prepared.push(prepared);
@@ -183,9 +200,38 @@ export class AtlasLabels {
     this.previous.clear();
   }
 
+  /**
+   * Moves the names on roofs that lean with them, by whole cells: as many as last time until the roof is
+   * well past those, or a name would hop to and fro on the way.
+   */
+  private lift(view: View, { shiftX, shiftY }: Grid): void {
+    const liftOf = this.liftIn?.(view);
+    const last = this.lifted?.by;
+    this.lifted = liftOf && { by: new Map(), copies: new Map() };
+    if (!liftOf) return;
+    const { w, h } = view.labelDev;
+    for (const label of this.sourceZooms.keys()) {
+      const copy = this.copies.get(label);
+      const lift =
+        copy && liftOf(label.id, [(copy.col + 0.5) * w - shiftX, (copy.row + 0.5) * h - shiftY]);
+      if (!lift) continue;
+      const was = last?.get(label.id);
+      const by = [lift[0] / w, lift[1] / h].map((to, i) =>
+        was && Math.abs(was[i]! - to) <= LIFT_SLACK ? was[i]! : Math.round(to),
+      );
+      this.lifted!.by.set(label.id, by);
+      this.lifted!.copies.set(label, { ...copy, col: copy.col + by[0]!, row: copy.row + by[1]! });
+    }
+  }
+
+  private copyOf(label: TileLabel): LabelCandidate | undefined {
+    return this.lifted?.copies.get(label) ?? this.copies.get(label);
+  }
+
   /** Forget the window's projected geometry and this pass's scratch. */
   private clearCopies(): void {
     this.copies.clear();
+    this.lifted = undefined;
     this.sourceZooms.clear();
     this.copyVisible.clear();
     this.previous.clear();
@@ -212,7 +258,7 @@ export class AtlasLabels {
   private onScreen = (label: TileLabel): boolean => {
     const known = this.copyVisible.get(label);
     if (known !== undefined) return known;
-    const candidate = this.copies.get(label);
+    const candidate = this.copyOf(label);
     const previous = this.targets && labelMemory(this.targets)?.get(label.id);
     const visible =
       candidate !== undefined &&

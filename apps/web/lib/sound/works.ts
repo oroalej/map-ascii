@@ -193,6 +193,15 @@ export const WORK_SHOTS = {
     return echo(filter(out, 'low', 3200, 0.6, false), STREET, 1400, false);
   },
 
+  // A bus or truck backs up: its beeper behind, twice, one plain note. Another is a little lower.
+  reverseBeep(rand, take) {
+    const out = buffer(1.85);
+    const f = nth([1080, 960], take);
+    for (const time of [0.02, 1.02])
+      tone(out, time, 0.42, f, [0, 0, 0.03, 0.8, 0.95, 0.8, 1, 0], [1, 0.12, 0.05]);
+    return echo(filter(out, 'low', 2600, 0.6, false), STREET, 1400, false);
+  },
+
   // A bag of garbage lands in the hopper: soft and heavy, on steel. Or a fuller one, or two small
   // ones, with a bottle in the second.
   bagThud(rand, take) {

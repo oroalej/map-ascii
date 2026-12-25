@@ -32,7 +32,7 @@ const species = cityTrees({
   mix: { dome: 1 },
   kinds: [{ name: 'Narra', look: 'dome', share: 1, leaves: Array<number>(12).fill(1) }],
 } as Parameters<typeof cityTrees>[0]);
-const kinds = [{ flowers: 0, leaves: 0.3, turning: 0 }];
+const kinds = [{ flowers: 0, leaves: 0.3, turning: 0, lately: 1, before: 1 }];
 /** A breeze from the northeast, so the leaves lie along the south and west curbs. */
 const LAY = [-Math.SQRT1_2, Math.SQRT1_2] as const;
 const breeze = { from: 45, dir: LAY, strength: 0.7 };

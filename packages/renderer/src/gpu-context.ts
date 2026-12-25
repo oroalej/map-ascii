@@ -18,6 +18,7 @@ import { buildGlyphAtlas, type GlyphAtlas } from './glyphs/atlas';
 import { buildGlyphTables, MAX_GLYPHS, MAX_VARIANTS, type GlyphTables } from './glyphs/select';
 import { createProgram, createTexture, prepareProgram, type GL, type PendingProgram } from './gpu';
 import { morphFragment } from './morph';
+import { late, loadLate, type Late } from './late-loader';
 import {
   deleteOptionalPrograms,
   linking,
@@ -27,8 +28,6 @@ import {
 import { bootGlyphFragment, bootSelectFragment } from './shaders/boot';
 import { cellFragment, cellVertex } from './shaders/cell';
 import { fullscreenVertex } from './shaders/fullscreen';
-import { glyphFragmentFor } from './shaders/glyph';
-import { selectFragment, selectLiteFragment } from './shaders/select';
 import { labelVertex, labelFragment } from './shaders/labels';
 import { labelCharacters, mapGlyphs, type Theme } from './theme';
 import { buildLifeGlyphs, type LifeGlyphs } from './life/draw';
@@ -78,7 +77,7 @@ export const BOOT_GRACE_MS = 500;
 export const SLOW_LINK_MS = 4000;
 export type Boot = {
   /**
-   * Once per frame, before drawing. Never waits on a link. `full` is whether this quality shows
+   * Once per frame, before drawing. Never waits on a link or a download. `full` is whether this quality shows
    * what the full select program adds.
    */
   poll(now: number, full?: boolean): BootStage;
@@ -174,17 +173,19 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
     bootGlyph: [fullscreenVertex, coarse(bootGlyphFragment)],
     labels: [labelVertex, labelFragment],
     cell: [cellVertex, cellFragment],
-    select: [fullscreenVertex, selectFragment],
-    selectLite: [fullscreenVertex, selectLiteFragment],
-    glyph: [
-      fullscreenVertex,
-      coarse(
-        glyphFragmentFor({ focus: false, effectClocks: false, seasonal: false, field: false }),
-      ),
-    ],
     pick: [fullscreenVertex, pickFragment],
     print: [fullscreenVertex, asciiFragment],
   } as const;
+  // The large ones come in a file of their own, while the small ones link.
+  void loadLate();
+  const large = {
+    select: (from: Late) => from.selectFragment,
+    selectLite: (from: Late) => from.selectLiteFragment,
+    glyph: (from: Late) =>
+      coarse(
+        from.glyphFragmentFor({ focus: false, effectClocks: false, seasonal: false, field: false }),
+      ),
+  };
   const parallel = !!gl.getExtension('KHR_parallel_shader_compile');
   const variants = new Map<number, ProgramInfo>();
   let emptyVao: WebGLVertexArrayObject | null = null;
@@ -209,7 +210,10 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
     return info;
   };
   const submit = (name: BaseName) => {
-    const [vertex, fragment] = sources[name];
+    const [vertex, fragment] =
+      name in large
+        ? [fullscreenVertex, large[name as keyof typeof large](late()!)]
+        : sources[name as keyof typeof sources];
     const submitted = performance.now();
     const timing: ShaderTiming = {
       name,
@@ -252,7 +256,7 @@ export function createPrograms(gl: GL, fullUniforms = false, holdBoot = false): 
     poll(now, full = true) {
       const small = SMALL.map(linked);
       if (!small.every(Boolean)) return 'wait';
-      if (!holdBoot) {
+      if (!holdBoot && late()) {
         // One large link at a time, so the driver's compiler never has more than one core: once
         // the small ones are done, the glyph program, then the lite select (the full one follows
         // in `upgrade`). They start with the first frames, not with the program set: a set that is
@@ -404,7 +408,7 @@ export function glyphProgram(
   if (have) return have;
   const name = `glyph:${key}`;
   const linked = optionalProgram(gl, programs, name, fullscreenVertex, () =>
-    coarse(glyphFragmentFor({ focus, effectClocks, seasonal, field })),
+    coarse(late()!.glyphFragmentFor({ focus, effectClocks, seasonal, field })),
   );
   if (!linked) return standIn(programs, variants, key);
   // `glyphVariants` owns it from here.

@@ -7,6 +7,7 @@ import type { Programs } from '../gpu-context';
 import { optionalProgram } from '../optional-programs';
 import type { ProgramInfo } from '../program-info';
 import { fullscreenVertex } from '../shaders/fullscreen';
+import { mirrorUniforms, type Moment } from './mirror';
 import { PATCH, placeOf, SHEET } from './plots';
 import { paddyFragment } from './shader';
 
@@ -26,6 +27,7 @@ export function drawPaddies(
   targets: CellTargets,
   frame: DrawingFrame,
   patches: () => readonly Patch[],
+  moment: Moment,
 ): void {
   if (characterMeters(frame.view.camera) > FARTHEST) return;
   const info = optionalProgram(gl, programs, 'ink-paddies', fullscreenVertex, paddyFragment);
@@ -57,6 +59,7 @@ export function drawPaddies(
     {
       ...drawingUniforms(targets, frame),
       ...windUniforms(frame),
+      ...mirrorUniforms(frame, moment),
       u_rain: frame.time ? frame.weather.rain : 0,
       u_plots: texture,
     },

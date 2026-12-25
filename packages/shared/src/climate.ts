@@ -4,6 +4,7 @@
  * can use it; the `Climate` schema in `schemas.ts` validates it.
  */
 
+import type { MountainConfig } from './mountain';
 import { epochDay, occurrence, validMonthDay } from './seasons';
 
 export const CROP_STAGES = [
@@ -198,8 +199,13 @@ export type TreeSpecies = {
   /** The share of its trees in flower by month, their color (`#rrggbb`), and how thickly the petals
    * lie on the ground under them, 0–1. */
   flowers?: { color: string; months: Monthly; carpet: number };
-  /** The share of its leaves on the trees, 0–1; absent means evergreen. */
+  /**
+   * The share of its leaves on the trees, 0–1; absent means evergreen. Leaves that come back are new:
+   * bright, and darker by the week.
+   */
   leaves?: Monthly;
+  /** The color its new leaves come out in; absent means a bright green. */
+  young?: string;
   /** The share of its leaves that have turned, before they fall, and to what color. */
   turning?: { color: string; months: Monthly };
   source: string;
@@ -234,6 +240,9 @@ export const yearlyThings = (climate: ClimateConfig | undefined): string[] =>
     grass: climate?.grass,
     rivers: climate?.rivers,
     fields: climate?.crops?.rice,
+    'winged termites': climate?.termites,
+    wind: climate?.wind.length,
+    showers: climate?.showers,
   }).flatMap(([thing, told]) => (told ? [thing] : []));
 
 /** "a, b and c". */
@@ -245,20 +254,27 @@ const HINT = {
   flowers: 0.3,
   turning: 0.4,
   bare: 0.4,
+  young: 0.25,
   patchy: 0.25,
   dry: 0.7,
   low: -0.3,
   full: 0.5,
+  flying: 0.25,
 };
 /** The most kinds of tree one hint names, the fullest first. */
 const MOST_NAMED = 3;
+
+/** A name in a pack without what it adds in brackets: "Acacia (rain tree)" is "Acacia". */
+const plainly = (name: string) => name.replace(/ \(.*\)$/, '');
+
+const lowered = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 
 /** Kinds of tree in a sentence: "Fire trees, narra and golden shower". */
 const kindNames = (kinds: readonly TreeSpecies[]) =>
   listed(
     kinds.slice(0, MOST_NAMED).map(({ name }, i) => {
-      const plain = name.replace(/ \(.*\)$/, '').replace(/tree$/, 'trees');
-      return i ? plain.charAt(0).toLowerCase() + plain.slice(1) : plain;
+      const plain = plainly(name).replace(/tree$/, 'trees');
+      return i ? lowered(plain) : plain;
     }),
   );
 
@@ -277,16 +293,25 @@ export function monthHint(climate: ClimateConfig | undefined, month: number): st
   const bare = most((kind) => 1 - at(kind.leaves, 1), 1 - HINT.bare).filter(
     (kind) => !flowers.includes(kind),
   );
+  // What came back since the month before last.
+  const young = most(
+    ({ leaves }) => at(leaves, 1) - (leaves?.[(month + 9) % 12] ?? 1),
+    HINT.young,
+  ).filter((kind) => !flowers.includes(kind));
   const dry = at(climate?.grass?.dry);
   const river = at(climate?.rivers?.level);
   const told = [
     flowers.length && `${kindNames(flowers)} in flower`,
+    young.length && `New leaves on ${lowered(kindNames(young))}`,
     turning.length && `${kindNames(turning)} changing color`,
     bare.length && `${kindNames(bare)} mostly bare`,
     dry >= HINT.patchy && (dry < HINT.dry ? 'Grass dry in patches' : 'Grass dry'),
     river <= HINT.low ? 'Rivers low' : river >= HINT.full && 'Rivers full',
   ].filter(Boolean);
   if (!told.length && kinds.length && climate?.grass) told.push('Trees and grass green');
+  if (at(climate?.termites?.months) >= HINT.flying) told.push('Winged termites at the lamps');
+  const wind = windTold(climate, month);
+  if (wind) told.push(wind);
   return told.length ? `${told.join('. ')}.` : undefined;
 }
 
@@ -294,11 +319,23 @@ export function monthHint(climate: ClimateConfig | undefined, month: number): st
 export const WIND_STRENGTHS = ['calm', 'breeze', 'gusty', 'storm'] as const;
 export type WindStrength = (typeof WIND_STRENGTHS)[number];
 
+/**
+ * How a season's wind blows: steady, from one side and in long swells; or squally, all about its side,
+ * with lulls between hard bursts. Without a manner it only veers and breathes a little.
+ */
+export const WIND_MANNERS = ['steady', 'squally'] as const;
+export type WindManner = (typeof WIND_MANNERS)[number];
+
 /** A prevailing wind: where it blows from (compass degrees, 0 north, 90 east) and how hard. */
-export type PrevailingWind = { from: number; strength: WindStrength };
+export type PrevailingWind = { from: number; strength: WindStrength; manner?: WindManner };
 
 /** A season's wind, in the months (1–12) it blows. */
-export type WindSeason = PrevailingWind & { name?: string; months: number[] };
+export type WindSeason = PrevailingWind & {
+  name?: string;
+  months: number[];
+  /** The air it brings is cool: people out in it early, late or in the rain feel the cold. */
+  cool?: boolean;
+};
 
 export type ClimateConfig = {
   /** The seasons' winds; a month in none of them gets `default`. */
@@ -311,19 +348,45 @@ export type ClimateConfig = {
   mist?: MistConfig;
   /** Showers that pass by themselves; absent means it rains only in a storm. */
   showers?: ShowersConfig;
+  /** Low ground where rain stands longest; absent, the engine's own hollows are all there is. */
+  floods?: FloodsConfig;
+  /** The mountain that clouds gather on; it needs the city's relief. Absent means none. */
+  mountain?: MountainConfig;
   /** Which trees the city grows; absent means the engine's own mix. */
-  trees?: { mix: TreeMix; kinds?: TreeSpecies[]; source: string };
+  trees?: { mix: TreeMix; kinds?: TreeSpecies[]; banks?: BankTrees; source: string };
   /** When its grass browns; absent means it is green all year. */
   grass?: GrassConfig;
   /** When its rivers are low and full; absent means they keep to their mapped banks. */
   rivers?: RiversConfig;
+  /** Rainwater runs down its streets (step 10 of the pipeline); absent means it only makes puddles. */
+  runoff?: { source: string };
+  /** The share of its evenings by month on which winged termites fly to the lamps; absent means none do. */
+  termites?: { months: Monthly; source: string };
 };
 
-/** The climate as a page carries it: what its sources say stays in the pack, out of every visit. */
+/** What stands in clumps along a city's rivers, where the map has no trees of its own. */
+export type BankTrees = {
+  name: string;
+  look: 'bamboo';
+  /** The share of the banks that has them, 0–1, where nothing else is in their way. */
+  share: number;
+  source: string;
+};
+
+/**
+ * The climate as a page carries it: what its sources say stays in the pack, out of every visit, and so
+ * do the names of low ground, which the map never tells.
+ */
 export const runtimeClimate = (climate: ClimateConfig): ClimateConfig =>
   JSON.parse(
     JSON.stringify(climate, (key, value: unknown) =>
-      key === 'source' ? '' : key === 'notes' ? undefined : value,
+      key === 'source'
+        ? ''
+        : key === 'notes'
+          ? undefined
+          : key === 'lowlands'
+            ? (value as FloodsConfig['lowlands']).map((land) => ({ ...land, name: '' }))
+            : value,
     ),
   ) as ClimateConfig;
 
@@ -338,21 +401,63 @@ export type MistConfig = {
 export type ShowersConfig = {
   /** Days with rain in an average month, January first: twelve counts, as the source gives them. */
   rainyDays: number[];
+  /**
+   * What falls in them: how large a share of a month's showers is of each kind, twelve weights each.
+   * Absent means the engine's own mix, the same all year.
+   */
+  kinds?: { shares: Record<RainKind, number[]>; source: string };
   source: string;
 };
+
+/**
+ * The kinds of rain: fine drops out of a low gray sky, rain that goes on evenly, a cloudburst, and
+ * drops that the wind carries out from under a cloud into the sun.
+ */
+export const RAIN_KINDS = ['drizzle', 'steady', 'downpour', 'sunshower'] as const;
+export type RainKind = (typeof RAIN_KINDS)[number];
+/** Where a city floods first (the renderer's life/flood.ts). */
+export type FloodsConfig = {
+  /** Known low areas, each a circle: its middle, [lng, lat], and its radius, m. */
+  lowlands: { name: string; at: [lng: number, lat: number]; radius: number }[];
+  source: string;
+  notes?: string;
+};
+/** As many as the map's shaders can take, of which it sends those near the view. */
+export const MAX_LOWLANDS = 24;
 
 /** The wind when a city has no climate: a breeze from the east. */
 export const DEFAULT_WIND: PrevailingWind = { from: 90, strength: 'breeze' };
 
+/** The season whose wind blows in `month` (1–12), if the pack has one. */
+export const windSeason = (climate: ClimateConfig | undefined, month: number) =>
+  climate?.wind.find((s) => s.months.includes(month));
+
 /** The prevailing wind in `month` (1–12). */
 export function seasonalWind(climate: ClimateConfig | undefined, month: number): PrevailingWind {
   if (!climate) return DEFAULT_WIND;
-  const season = climate.wind.find((s) => s.months.includes(month));
-  return season ? { from: season.from, strength: season.strength } : climate.default;
+  const season = windSeason(climate, month);
+  if (!season) return climate.default;
+  const { from, strength, manner } = season;
+  return { from, strength, ...(manner && { manner }) };
+}
+
+/** What the season's wind is called in the city, if it has a name: "Amihan". */
+export function windName(climate: ClimateConfig | undefined, month: number): string | undefined {
+  const name = windSeason(climate, month)?.name;
+  return name && plainly(name);
+}
+
+/** The eight sides that a wind comes from, clockwise from the north. */
+const SIDES = 'north northeast east southeast south southwest west northwest'.split(' ');
+const eighth = (from: number) => Math.round((((from % 360) + 360) % 360) / 45) % 8;
+/** The season's wind in a few words: "Amihan wind from the northeast"; nothing where none has a name. */
+export function windTold(climate: ClimateConfig | undefined, month: number): string | undefined {
+  const name = windName(climate, month);
+  return name && `${name} wind from the ${SIDES[eighth(seasonalWind(climate, month).from)]}`;
 }
 
 /** An arrow pointing the way a wind from `from` degrees blows (for the HUD). */
 export function windArrow(from: number): string {
   const arrows = ['↓', '↙', '←', '↖', '↑', '↗', '→', '↘'];
-  return arrows[Math.round((((from % 360) + 360) % 360) / 45) % 8]!;
+  return arrows[eighth(from)]!;
 }

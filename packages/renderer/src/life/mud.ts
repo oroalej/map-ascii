@@ -42,7 +42,7 @@ export type Mud = { level: number; shower: number };
 
 /** How a page opens at a moment, after those showers: whatever the last one has left has begun to dry. */
 export function openMud(showers: readonly Downpour[], now: number): Mud {
-  const last = showers.filter(({ to }) => to <= now).at(-1);
+  const last = showers.filter(({ to, rain }) => to <= now && rain >= MUD.rains).at(-1);
   if (!last) return { level: 0, shower: 0 };
   const level = Math.max(0, 1 - (now - last.to) / MUD.dries);
   return { level, shower: Math.floor(last.from / SHOWERS.slot) };

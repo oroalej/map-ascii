@@ -5,6 +5,13 @@ import { agentAt } from './describe';
 import type { VisibleAgent } from './simulate';
 import type { LifeSurfaceFrame } from './surface-visibility';
 
+/**
+ * Whether an agent is over the trees and everybody: a bird or a kite. A chicken keeps to the ground, and
+ * a kite in someone's hand is down there with them.
+ */
+export const isAloft = ({ kind, fowl, kite }: VisibleAgent) =>
+  kind === 'bird' && !fowl && !kite?.held;
+
 export type Pointed = {
   agent: VisibleAgent | null;
   /** The cell, and the part of it, where they are to be seen: the pointer's own if no one is. */
@@ -43,20 +50,28 @@ const part = (at: number, cell: number, count: number) =>
 /**
  * The agent in the pointed cell, or else whose parasol is there, or the nearest within `reach`.
  * Agents are drawn in whole characters (drawings/agents.ts), which are larger than the cells that
- * say who is where, so the pointer can be on a drawing and yet beside its cells.
+ * say who is where, so the pointer can be on a drawing and yet beside its cells. Whoever is behind
+ * a building that leans isn't there to be pointed at.
  */
 export function pointedAgent(
   point: readonly [number, number],
-  { owners, agents, targets, dpr, grid, reach }: LifeSurfaceFrame,
+  { owners, agents, targets, dpr, grid, reach, hidden }: LifeSurfaceFrame,
 ): Pointed {
   const [x, y] = cellAt(point, dpr, grid);
-  const at = (col: number, row: number): Pointed => ({
-    agent: agentAt(owners, targets.cols, targets.rows, agents, [col, row]),
-    col,
-    row,
-    sx: part(x, col, SUB.cols),
-    sy: part(y, row, SUB.rows),
-  });
+  const at = (col: number, row: number): Pointed => {
+    const [sx, sy] = [part(x, col, SUB.cols), part(y, row, SUB.rows)];
+    const agent = agentAt(owners, targets.cols, targets.rows, agents, [col, row]);
+    const gone =
+      agent &&
+      hidden &&
+      !isAloft(agent) &&
+      (hidden(point) ||
+        hidden([
+          ((col + (sx + 0.5) / SUB.cols) * grid.cellWidth - grid.shiftX) / dpr,
+          ((row + (sy + 0.5) / SUB.rows) * grid.cellHeight - grid.shiftY) / dpr,
+        ]));
+    return { agent: gone ? null : agent, col, row, sx, sy };
+  };
   const own = at(Math.floor(x), Math.floor(y));
   if (own.agent || !reach) return own;
   for (const [id, parasol] of parasolsOn(targets)) {

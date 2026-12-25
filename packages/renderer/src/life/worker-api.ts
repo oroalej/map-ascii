@@ -13,7 +13,8 @@ import type {
   RuntimeStreetWorks,
   RuntimeWaving,
 } from '@atlas/shared';
-import type { DialogueChoice, GreetingPeriods, RuntimeRoutes } from '@atlas/shared';
+import type { DialogueChoice, GreetingPeriods, RuntimeRoutes, StallRow } from '@atlas/shared';
+import type { CrewAsphalt } from '../pavement';
 import { FrameProfiler, type ProfileSample } from '../profile';
 import { placeGrid, metersPerCssPx } from '../grid';
 import { gustOverMap, type CarriedGusts } from './gusts';
@@ -28,10 +29,12 @@ import type { LifeViewContext } from './births';
 import { spawnMargin } from './config';
 import { LifePreparation } from './preparation';
 import type { HoldReceipt, VisitorActs } from './hold';
+import type { RepairReceipt } from './line-repair';
 import type { InspectionCommand } from './inspection';
 import type { SignalOffsets } from './signals';
 import type { RuntimeFolklore } from './folklore-config';
 import type { FolklorePacket } from './folklore';
+import type { LotConfig } from './lots/types';
 import type { LifeTap, TapReceipt } from './tap';
 import type { TapPointer } from './feed';
 import { restoreAreas } from './areas';
@@ -80,7 +83,10 @@ export type FrameResult = {
   tapFrame?: number;
   tapReceipts?: readonly TapReceipt[];
   hold?: HoldReceipt;
+  repair?: RepairReceipt;
   terrain?: TerrainSnapshot | null;
+  /** Only when it has changed, like the terrain; null where no crews are. */
+  asphalt?: CrewAsphalt | null;
   profile?: ProfileSample;
 };
 /**
@@ -98,6 +104,7 @@ export type LifeInit = {
   flyways?: readonly FlywayConfig[];
   works?: RuntimeStreetWorks;
   waving?: RuntimeWaving;
+  parking?: LotConfig;
   farmland?: Parameters<LifeWorld['setFarmland']>[0];
   folklore?: RuntimeFolklore;
   emergencyConfig?: EmergencyConfig;
@@ -113,6 +120,7 @@ export type LifeInit = {
   dialogue?: readonly DialogueChoice[];
   periods?: Readonly<GreetingPeriods>;
   routes?: RuntimeRoutes;
+  stallRows?: readonly StallRow[];
   traffic?: TrafficMix;
   processions: readonly ProcessionRoute[];
   profiling?: boolean;
@@ -131,6 +139,7 @@ export function configureLifeWorld(
     | 'seasons'
     | 'shopSchedule'
     | 'routes'
+    | 'stallRows'
     | 'folklore'
     | 'emergencyConfig'
     | 'emergency'
@@ -138,6 +147,7 @@ export function configureLifeWorld(
     | 'flyways'
     | 'works'
     | 'waving'
+    | 'parking'
     | 'farmland'
     | 'staged'
   >,
@@ -145,10 +155,12 @@ export function configureLifeWorld(
   world.setProcessions(options.processions);
   world.setShopSchedule(options.shopSchedule);
   world.setRoutes(options.routes);
+  world.setStallRows(options.stallRows);
   // A street that is dug up is so from the start; nobody is to see it happen.
   world.setWorks(options.works);
   // Before the first of them comes, or they would be somewhere else a moment later.
   world.setFarmland(options.farmland);
+  if (options.parking) world.setParking(options.parking);
   const stages = new LifeStages([
     () => world.setSeasons(options.seasons ?? []),
     () => {
@@ -214,6 +226,7 @@ export function runLifeFrame(world: LifeWorld, input: FrameInput, profiler?: Fra
     ...(world.tapSources && { tapFrame: world.tapSources.frame }),
     ...(world.tapReceipts && { tapReceipts: world.tapReceipts }),
     ...(world.holdReceipt && { hold: world.holdReceipt }),
+    ...(world.repair.receipt && { repair: world.repair.receipt }),
   };
 }
 
@@ -239,6 +252,7 @@ export function createLifeWorkerApi(
   let config: LifeInit;
   let lastTerrain: object | undefined;
   let terrainSent = false;
+  let lastAsphalt: CrewAsphalt | undefined | null = null;
   const geometries = new Map<string, LifeGeometry>();
   /** Mirrors the host's record of which geometry is held here (recent-keys.ts). */
   const held = new RecentKeys();
@@ -255,6 +269,7 @@ export function createLifeWorkerApi(
       held.clear();
       lastTerrain = undefined;
       terrainSent = false;
+      lastAsphalt = null;
     },
     sync(tiles: readonly SyncTile[], focus?: readonly [number, number], view?: LifeViewContext) {
       const resolved = tiles.map(({ key, tile, life }) => {
@@ -269,7 +284,10 @@ export function createLifeWorkerApi(
       preparation.sync(resolved, focus, view);
       const sample = profiler?.drain();
       if (sample) profiler!.merge(sample);
-      if (!tiles.length) terrainSent = false;
+      if (!tiles.length) {
+        terrainSent = false;
+        lastAsphalt = null;
+      }
     },
     clearTiles() {
       world.clearTiles();
@@ -278,6 +296,7 @@ export function createLifeWorkerApi(
       held.clear();
       lastTerrain = undefined;
       terrainSent = false;
+      lastAsphalt = null;
     },
     frame(input: FrameInput): FrameReply {
       profiler?.begin(input.gust.time * 1000);
@@ -304,6 +323,9 @@ export function createLifeWorkerApi(
           buffers.push(...encoded.transferables);
         } else result.terrain = null;
       }
+      const { crewAsphalt } = world;
+      // Null: nothing was sent yet.
+      if (crewAsphalt !== lastAsphalt) result.asphalt = (lastAsphalt = crewAsphalt) ?? null;
       if (profiler) {
         // Profiling overhead, not transport latency: cloning what the reply copies rather than
         // transfers (its string table and sidecars) bounds its serialization cost.
@@ -315,6 +337,7 @@ export function createLifeWorkerApi(
           folklore: result.folklore,
           tapReceipts: result.tapReceipts,
           hold: result.hold,
+          repair: result.repair,
           signalOffsets: result.signalOffsets,
         });
         profiler.add('replyClone', profiler.time() - start);

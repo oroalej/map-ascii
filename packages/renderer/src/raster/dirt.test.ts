@@ -45,6 +45,9 @@ const build = (features: TileFeatureLike[], unpaved?: string[], tile = TILE) =>
     false,
     false,
     false,
+    false,
+    0,
+    false,
     unpaved && new Set(unpaved),
   );
 const records = (geo: ReturnType<typeof build>) => {
@@ -137,6 +140,19 @@ describe('dirt roads', () => {
         xs.push(positions[v * 2]!);
     expect(Math.min(...xs)).toBeCloseTo(2000 - units(TRACK_M / 2), -0.5);
     expect(Math.max(...xs)).toBeCloseTo(2000 + units(TRACK_M / 2), -0.5);
+  });
+
+  it('have no asphalt that ages, unlike the paved street beside them', () => {
+    const keysOf = (unpaved?: string[]) => {
+      const geo = build([line('osm:way/1', STREET), line('osm:way/2', LANE)], unpaved);
+      return records(geo)
+        .map((record, i) => ({ ...record, key: geo.roads!.keys![i]! }))
+        .filter(({ shape }) => shape === RoadShape.carriageway);
+    };
+    expect(keysOf().every(({ key }) => key > 0)).toBe(true);
+    const beside = keysOf(['osm:way/2']);
+    expect(beside.some(({ key }) => key > 0)).toBe(true);
+    for (const { key, line } of beside) expect(key > 0).toBe(line !== RoadLine.dirt);
   });
 
   it('are told to Life by the ids of their lines', () => {

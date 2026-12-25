@@ -55,7 +55,7 @@ void main() {
   if (variant == 0 && tail > 1.0) opacity = 0.0;
   if (variant == 2 && tail > 0.0) opacity = 0.0;
   if (variant == 3) opacity *= 0.8 + 0.2 * sin(star * 1.9 + dt * 5.0);
-  vec3 color = variant == 3 ? vec3(1.0, 0.78, 0.28) : paint(seed + floor(star / 8.0));
+  vec3 color = variant == 3 ? vec3(1.0, 0.78, 0.28) : paint(seed + 2.0 * mod(floor(star / 4.0), 2.0));
   color = mix(color, vec3(1.0, 0.95, 0.78), (1.0 - smoothstep(0.0, 0.6, t)) * 0.5);
   // Where its character is in u_codes. Read once, at the end: ANGLE D3D11's compiler works out
   // every branch of a nested index at each read, a second of its time.

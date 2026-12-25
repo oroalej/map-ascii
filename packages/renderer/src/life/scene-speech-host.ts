@@ -6,12 +6,16 @@ import { MOMENTS, type MomentAnchor } from './moments';
 import { inTile } from './geometry';
 import { SceneSpeech, type SceneSpeaker } from './scene-speech';
 import type { Gatherer, LifeEnv, Mover, Stall, TileLife } from './simulate';
-import { DIALOGUE_WEATHER, traitOf, type DialogueProfile } from '@atlas/shared';
-import { dialogueDay, makeDialogueContext } from './dialogue';
+import { DIALOGUE_WEATHER, traitOf, type DialogueAct, type DialogueProfile } from '@atlas/shared';
+import { dialogueDay, makeDialogueContext, wetAfterRain } from './dialogue';
 import { hotAt } from './config';
 import type { LocalScenes } from './interactions';
 
-/** What somebody says whom the visitor clicks: a greeting, or whatever that makes them think. */
+/**
+ * What somebody says whom the visitor clicks: a greeting, or whatever that makes them think. Here and
+ * below, with `times` comes the mountain: its clouds, for those who are on its slopes, and for all the
+ * rain there (dialogue.ts).
+ */
 export const ASKED: readonly DialogueProfile[] = ['greeting', 'noticed', 'character', 'times'];
 /** What two who walk or sit together talk about. */
 const TOGETHER: readonly DialogueProfile[] = ['companion', 'chat', 'times', 'place-reaction'];
@@ -53,14 +57,19 @@ export class SceneSpeechHost {
   private previousRain = 0;
   private sceneEnv: LifeEnv | undefined;
   private sceneNear?: (x: number, y: number) => boolean;
+  private sceneAnchors: readonly MomentAnchor[] = [];
   private sceneKeys = new WeakMap<object, { state: string; key: object }>();
   private requestedAt = new WeakMap<object, number>();
-  /** Tapped people can speak independently of group size, seasonal status and ambient rolls. */
+  /**
+   * Tapped people can speak independently of group size, seasonal status and ambient rolls. In a scene
+   * with several lines they say the one for what they are at (`act`), for as long as it `lasts`.
+   */
   request(
     owner: Mover | Gatherer,
     clock: number,
     minutes: number,
     profile: DialogueProfile | readonly DialogueProfile[] = ASKED,
+    { act, lasts }: { act?: DialogueAct; lasts?: () => boolean } = {},
   ) {
     const { tile } = this;
     const walker = 'kind' in owner ? owner.group?.[0] : owner.walker;
@@ -79,17 +88,25 @@ export class SceneSpeechHost {
         profiles: [profile].flat(),
         context: {
           minutes,
-          rain: 0,
+          rain: this.sceneEnv?.rain ?? 0,
           wind: 0,
+          clouds: this.sceneEnv?.slopes,
+          mountainRain: this.sceneEnv?.mountainRain,
+          anchors: makeDialogueContext([owner], this.sceneAnchors, {
+            perMeter: tile.perMeter,
+            reach: MOMENTS.look.reach,
+          }).context.anchors,
           figures: [walker.figure],
           delivery: 'utterance',
           day: dialogueDay(this.sceneEnv),
+          ...(act && { act }),
         },
         stationary: () => owner.pause > 0,
         valid: () =>
-          'kind' in owner
+          lasts?.() !== false &&
+          ('kind' in owner
             ? tile.movers.includes(owner) && !tile.scenes.hidden(owner)
-            : tile.gatherers.includes(owner),
+            : tile.gatherers.includes(owner)),
       },
       MOMENTS.capacity - tile.momentHost.moments.size,
     );
@@ -120,6 +137,7 @@ export class SceneSpeechHost {
     const { tile } = this;
     this.sceneEnv = env;
     this.sceneNear = near;
+    this.sceneAnchors = anchors;
     this.sceneTime += dt;
     this.speech.step(dt, this.enabled && zoom >= MOMENTS.zoom, env?.clock);
     let sceneChecks = 0;
@@ -155,10 +173,16 @@ export class SceneSpeechHost {
           reach: MOMENTS.look.reach,
           minutes: env?.minutes,
           rain: env?.rain,
+          falls: env?.falls,
+          wetStreets: wetAfterRain(env),
           wind: env?.wind?.strength,
         }).context,
         easing: (env?.rain ?? 0) < this.previousRain - 0.001,
         sunAltitude: env?.sunAltitude,
+        cover: env?.cover,
+        flooded: !!env?.flood?.level,
+        clouds: env?.slopes,
+        mountainRain: env?.mountainRain,
         day,
       });
       /** Two on the same bench talk to each other; whether these are two of them. */

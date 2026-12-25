@@ -35,6 +35,10 @@ const TO_PERSON: Partial<Record<EmojiMood, Answer>> = {
   bored: near('playful'),
   rained: near('rained'),
   windy: near('windy'),
+  cold: near('cold', 'coffee'),
+  sprout: near('sprout', 'love'),
+  chilly: near('chilly'),
+  flooding: near('flooding'),
   gossip: near('curious'),
   phone: near('sideeye'),
   happy: near('happy'),
@@ -42,6 +46,8 @@ const TO_PERSON: Partial<Record<EmojiMood, Answer>> = {
   confused: near('thumbs'),
   mosquito: near('laugh'),
   coffee: near('coffee'),
+  sunrise: near('sunrise'),
+  sunset: near('sunset'),
   soaked: near('laugh', 'laugh', 'curious'),
 };
 const ahead = (...moods: EmojiMood[]): Answer => ({ by: 'driver', reach: 16, moods });
@@ -52,6 +58,8 @@ const TO_DRIVER: Partial<Record<EmojiMood, Answer>> = {
   honk: ahead('sorry', 'impatient', 'sideeye', 'angry'),
   happy: ahead('wave'),
   music: ahead('wave'),
+  // Whoever sees a driver bounce over a hump.
+  bumped: { by: 'person', reach: 9, moods: ['laugh', 'sideeye'] },
   calling: { by: 'person', reach: 12, moods: ['wave'] },
   smoke: { by: 'person', reach: 8, moods: ['sneeze'] },
 };

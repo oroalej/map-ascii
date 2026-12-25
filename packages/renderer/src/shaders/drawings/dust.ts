@@ -8,7 +8,8 @@ import { cellHash } from '../../glyphs/select';
 import { DUST, RIM } from '../../life/dust';
 import { treeDustGlsl } from '../../raster/tree-records';
 import { SCENE } from '../../scene';
-import { roadDistanceGlsl } from '../roads';
+import { float } from '../float';
+import { pavedGlsl, roadDistanceGlsl } from '../roads';
 import { Grow } from '../trees';
 import { dirtAtGlsl } from './dirt';
 
@@ -55,8 +56,6 @@ export function dustOn(left: number, turn: number): number {
   return eased([1 - turn - soft, 1 - turn + soft], left * (1 + 2 * soft) - soft);
 }
 
-const float = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
-
 /** What is left of the dust at a place (drawings/dust.ts `dustUniforms`). */
 export const dustGlsl = /* glsl */ `
 uniform vec3 u_dust;           // 0-1: how much lies beside a dirt road, how much the season has, and how wet it is
@@ -88,8 +87,9 @@ float dirtBeside(vec2 at, float most) {
   float near = most;
   for (int i = 0; i < 25; i++) {
     float turn = float(i) * 0.7853982, away = i == 24 ? 0.0 : most * float(1 + i / 8) / 3.0;
-    vec4 road = strip(at + away * u_perMeter * vec2(cos(turn), sin(turn)));
-    if (dirtOf(road) <= 0.0) continue;
+    vec2 there = at + away * u_perMeter * vec2(cos(turn), sin(turn));
+    vec4 road = strip(there);
+    if (dirtOf(road, there) <= 0.0) continue;
     float inside = ${SCENE}.0 * unpackInside(road.r) / u_perMeter;
     // From there back to its edge.
     if (inside > 0.0 || i == 24) near = min(near, max(away - inside, 0.0));
@@ -112,7 +112,7 @@ uniform float u_outside;
 uniform float u_scale;
 flat out vec4 v_dust;                  // the color of dust in this light, and how much of it there can be, 0-1
 ${treeDustGlsl}
-${roadDistanceGlsl}
+${roadDistanceGlsl}${pavedGlsl}
 vec4 strip(vec2 at) {
   vec2 all = u_size * ${SCENE}.0;
   return textureLod(u_road, vec2(at.x, all.y - at.y) / all, 0.0);

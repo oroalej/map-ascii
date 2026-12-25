@@ -1,5 +1,8 @@
 import { localMetricProjection } from '@atlas/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { MAX_ZOOM } from '../camera';
+import { DEFAULT_CELLS } from '../density';
+import { metersPerCssPx } from '../grid';
 import { gridArraysBuilt } from './testing/allocations';
 import type { TilePoint } from '../raster/geometry';
 import { BEAM, BULB, CANDLE, FLOOD, LANTERN, SHOP, STREETLIGHT } from './config';
@@ -25,6 +28,7 @@ import { candleLamps } from './seasonal-candles';
 import { CandleFlare } from './candle-flare';
 import { glyphFragmentFor } from '../shaders/glyph';
 import { bloomExtractFragment } from '../bloom';
+import { ARC_LIGHT, BEACON_LIGHT } from '../power/mark';
 import { BRAKE_GLOW, FLASH, FLASH_BEAM } from './lamps';
 
 it('flare uniforms and the candle pool share their five-bit seed without repacking pools', () => {
@@ -228,6 +232,18 @@ describe('packLights', () => {
     expect(cell(out, 5, 8)[0]).toBe(255);
     expect(cell(out, 5, 8)[0]!).toBeGreaterThan(cell(out, 5, 6)[0]!);
     expect(cell(out, 5, 10)[0]!).toBeGreaterThan(0);
+  });
+
+  it('still lights a streetlight’s pool in the finest cells of the closest zoom', () => {
+    const { width, height } = DEFAULT_CELLS.steps.at(-1)!;
+    const radius = STREETLIGHT.radius / metersPerCssPx({ lng: 0, lat: 45, zoom: MAX_ZOOM });
+    const [rx, ry] = [radius / width, radius / height!];
+    const wide = { ...grid, cols: Math.ceil(2 * rx) + 4, rows: Math.ceil(2 * ry) + 4 };
+    const [x, y] = [Math.floor(wide.cols / 2) + 0.5, Math.floor(wide.rows / 2) + 0.5];
+    const out = new Uint8Array(wide.cols * wide.rows * 4);
+    const near = lamp(x, y, LampState.working);
+    packLights(out, wide, [{ ...near, east: [x + rx, y], north: [x, y - ry] }]);
+    expect(out[(Math.floor(y) * wide.cols + Math.floor(x)) * 4]).toBe(255);
   });
 
   it('moves a head off the road line when zoomed out', () => {
@@ -510,6 +526,8 @@ describe('packBeams', () => {
     const out = new Uint8Array(big.cols * big.rows * 4);
     expect(packBeams(out, big, [car(2, true)])).toBe(0);
     expect(packBeams(out, big, [car(0.1)])).toBe(0);
+    // Nor from one whose engine has died.
+    expect(packBeams(out, big, [{ ...car(2), dim: true }])).toBe(0);
     expect(out.every((v) => v === 0)).toBe(true);
   });
 
@@ -571,8 +589,15 @@ it('throws the light of a flashlight before whoever holds it, and none for the o
   expect([cell(12, 12)[0], cell(17, 12)[0]! > 0]).toEqual([0, true]);
   expect(cell(8, 10)[0]).toBe(0);
   // Paler than what vehicles throw, on the ground and in its halo.
-  expect([0, BRAKE_GLOW.seed]).not.toContain(TORCH_LIGHT.seed);
-  const pale = `vec3(${TORCH_LIGHT.color.join(', ')})`;
-  expect(glyphFragmentFor()).toContain(`lampG == ${beam} ? ${pale} : LAMP`);
-  expect(bloomExtractFragment).toContain(`g == ${beam} ? ${pale} : `);
+  expect(
+    new Set([0, ...[BRAKE_GLOW, TORCH_LIGHT, BEACON_LIGHT, ARC_LIGHT].map(({ seed }) => seed)])
+      .size,
+  ).toBe(5);
+  const [pale, cold] = [TORCH_LIGHT, ARC_LIGHT].map(({ color }) => `vec3(${color.join(', ')})`);
+  expect(glyphFragmentFor()).toContain(`lampG == ${beam} ? ${pale}`);
+  expect(bloomExtractFragment).toContain(`g == ${beam} ? ${pale}`);
+  // And the arcs at a line that is down are colder than any.
+  const arc = lightByte(LampState.beam, ARC_LIGHT.seed);
+  expect(glyphFragmentFor()).toContain(`bool arcs = lampG == ${arc};`);
+  expect(bloomExtractFragment).toContain(`g == ${arc} ? ${cold}`);
 });

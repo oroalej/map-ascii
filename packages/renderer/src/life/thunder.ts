@@ -1,6 +1,7 @@
 /**
  * What thunder does to the dogs (SPEC.md §4 "Lightning"): the ones nearest to the middle of the view
- * bark at it, one after another, and whoever was lying down gets up for it.
+ * bark at it, one after another, and whoever was lying down gets up for it. A bolt right here also
+ * startles the people nearest to it.
  */
 import { lngLatToTile } from '../raster/geometry';
 import type { LngLatBounds } from './procession';
@@ -10,6 +11,9 @@ export const THUNDER = {
   /** So many dogs bark at most, and the first this long after it, seconds. */
   dogs: 6,
   after: 0.4,
+  /** So many people say what a fright it gave them, at most so far from the middle, m. */
+  people: 3,
+  reach: 50,
 } as const;
 
 /** Tells each strike's thunder from the last one's: it is told of for a while (`rollingIn`). */

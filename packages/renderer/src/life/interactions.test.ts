@@ -1702,6 +1702,34 @@ describe('local interaction scenes', () => {
     expect(stall.covered).toBe(true);
     expect(scene.sites[1]!.queue).toHaveLength(0);
   });
+  it('pulls the tarps out one after another as it rains, and folds them away some time after', () => {
+    const stalls = Array.from({ length: 6 }, (_, i): Stall => {
+      return { x: 10 + 14 * i, y: 30, hx: 1, hy: 0, paint: 0, shirt: 0, side: 1, rank: i / 6 };
+    });
+    const scene = setup(0, stalls);
+    const open = () => stalls.map(({ tarp }) => tarp!.open);
+    run(scene, [], 1);
+    expect([open(), scene.tarpsMoved]).toEqual([[0, 0, 0, 0, 0, 0], []]);
+    const moved = new Map<Stall, number>();
+    const watch = (seconds: number, rain: number) => {
+      moved.clear();
+      for (let t = 0; t < seconds; t += 0.1) {
+        scene.step(0.1, [], { rain });
+        for (const stall of scene.tarpsMoved) moved.set(stall, (moved.get(stall) ?? 0) + t);
+      }
+      return [...moved.values()];
+    };
+    const out = watch(16, 1);
+    expect(open()).toEqual([1, 1, 1, 1, 1, 1]);
+    // Everybody once, and no two together.
+    expect(new Set(out.map((t) => t.toFixed(1))).size).toBe(6);
+    const back = watch(24, 0);
+    expect(open()).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(back).toHaveLength(6);
+    // Nobody trusts the first dry moment.
+    expect(Math.min(...back)).toBeGreaterThan(2.5);
+    expect(stalls.some(({ covered }) => covered)).toBe(false);
+  });
   it('shelters people and animals, with hysteresis, then returns them when rain ends', () => {
     const scene = setup(2);
     const dog = person(40, 'dog');
