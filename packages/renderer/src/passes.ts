@@ -1042,6 +1042,8 @@ export type Weather = {
   bursts?: readonly Cloudburst[];
   /** The edge of the rain while it comes over the view: before it all is dry yet (life/rain-front.ts). */
   front?: RainFront | undefined;
+  /** How bright a storm's lightning is just now, 0-1 (life/lightning.ts); undefined in any other weather. */
+  flash?: number | undefined;
   /** What has dried, flowers or is bare, and how high the rivers stand (life/year.ts). */
   year?: YearNow;
   /** The leaves on the ground that a storm took off the trees (storm/carpet.ts). */

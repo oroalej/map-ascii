@@ -370,6 +370,7 @@ export const weatherNow = (
     mud: wild.wildlife?.mud,
     bursts: atlas.answers.showers,
     front: weather.front,
+    flash: storming(atlas) ? weather.flash : undefined,
     year: year.nature,
     shed: storm.sights?.shed,
     littered: told && !!storm.sights?.shed,

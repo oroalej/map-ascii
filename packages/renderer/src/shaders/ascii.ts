@@ -431,11 +431,11 @@ const int HEAVIER[${HEAVIER.length}] = ${ints(HEAVIER)};
 int heavier(int glyph, vec3 color, float lit) {
   return lit > 0.5 && peakOf(color) > 0.0 ? (glyph & 128) | HEAVIER[glyph & 127] : glyph;
 }
-// A character's color in lightning: a pale blue, the brighter the brighter it is itself, and only the
-// bolt stays as white as it is. The paper and the names stay as they are, so the screen as a whole
+// A character's color in lightning: a pale blue, the brighter the brighter it is itself, and only what
+// is white, as a bolt and its light on the water, stays so. The paper and the names stay as they are, so the screen as a whole
 // hardly brightens.
 vec3 flashed(vec3 color) {
-  float peak = peakOf(color), white = smoothstep(0.96, 1.0, min(color.r, min(color.g, color.b)));
+  float peak = peakOf(color), white = smoothstep(0.75, 1.0, min(color.r, min(color.g, color.b)));
   return mix(color, vec3(${LIGHTNING.color.map(float).join(', ')}) * mix(${float(LIGHTNING.ink)}, 1.0, peak), u_flash * (1.0 - white));
 }
 `;
@@ -493,6 +493,8 @@ void main() {
       // In the dark it only shows where a lamp or a headlight shines on it.
       float shone = peakOf(textureLod(u_scene, vec2(screen.x, u_size.y * ${SCENE}.0 - screen.y) / (u_size * ${SCENE}.0), 4.0).rgb);
       vec3 color = u_rainColor * mix(1.0, clamp(0.2 + 3.0 * shone, 0.0, 1.0), u_dark) * (code >= ${LOW} ? ${float(FAR_BELOW)} : 1.0);
+      // In a flash they are paler than what is wet under them.
+      color *= 1.0 - 0.6 * u_flash;
       glyph = drop;
       pick.rgb = relit(mix(color, vec3(${GLINT.color.map(float).join(', ')}), rain.b), lit);
     }

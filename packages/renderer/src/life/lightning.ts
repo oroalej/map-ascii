@@ -48,10 +48,11 @@ export const LIGHTNING = {
   day: 0.25,
   /**
    * It turns a character to this color, which one that is dark itself keeps `ink` of: a roof still
-   * differs from a road. Any less blue, and a warm roof only turns gray.
+   * differs from a road. Any less blue, and a warm roof only turns gray. What is wet is brighter yet
+   * (drawings/sheen.ts).
    */
   color: [0.74, 0.88, 1],
-  ink: 0.7,
+  ink: 0.48,
   /** Zoomed out, the map is not under the storm: none of it at `none`, all of it from `full` on. */
   zoom: { none: 12, full: 14 },
 } as const;
