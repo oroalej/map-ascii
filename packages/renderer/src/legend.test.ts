@@ -794,6 +794,15 @@ describe('legendEntries life', () => {
     expect(of(15, true, 'clouds')).toEqual(['Cloud shadows (simulated)']);
   });
 
+  it("lists the mountain's shadow and the fog down its valleys while they are in view", () => {
+    const of = (...seen: Seen[]) =>
+      legendEntries('dark', 15, ['park'], { life: false, inView: looking(...seen) })
+        .filter((entry) => legendGroup(entry) === 'Simulated')
+        .map(({ id }) => id);
+    expect(of('mist', 'mountain-shade')).toEqual(['info:mist', 'info:mountain-shade']);
+    expect(of()).toEqual([]);
+  });
+
   it('keeps whoever is in focus while they are off the screen', () => {
     const ids = (focused: LegendEntryId | null) =>
       legendEntries('dark', 19, [], { life: true, inView: looking('people'), focused }).map(

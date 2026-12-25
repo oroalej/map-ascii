@@ -168,6 +168,7 @@ import {
   MIST,
   moonThrough,
   morningMist,
+  nightFog,
   ramp,
   SKY,
   skyAnchor,
@@ -1794,9 +1795,12 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         cloudSeed: sky.seed,
         cloudOffset,
         cloudShadows: 1 - (mountain?.high(viewBounds()) ?? 0),
+        shaded: mountain?.shaded([camera.lng, camera.lat]) ?? 0,
         daylight,
       },
       mountainClouds: !!mountain?.shown(viewBounds(), camera),
+      mountainShade: !!mountain?.shades(viewBounds()),
+      valleyFog: !!mountain?.foggy(viewBounds(), camera),
       dry: nature.dry,
       streets: !!programs?.roads,
       tiles: crownTiles,
@@ -3517,25 +3521,13 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
     // Shadows follow the sun while it is up.
     const nextSun = position.altitude > 0 ? position : null;
     const moved = activityChanged(nextActivity, fairActivity);
+    const shownAt = weatherMonth === cityMonth ? local : { ...local, month: weatherMonth };
     const mistNow = (band?: typeof FOG) =>
       (1 - gathered) *
-      morningMist(
-        options.climate?.mist?.months,
-        weatherMonth === cityMonth ? local : { ...local, month: weatherMonth },
-        position.altitude,
-        sky.seed,
-        storm,
-        band,
-      );
+      morningMist(options.climate?.mist?.months, shownAt, position.altitude, sky.seed, storm, band);
     const nextMist = mistNow();
     if (Math.abs(nextMist - mist) > SKY.dirtyCover || (nextMist === 0 && mist !== 0)) {
       mist = nextMist;
-      drawDirty = true;
-    }
-    // Always the latest, so that it burns off character by character.
-    fog = mistNow(FOG);
-    if (Math.abs(fog - fogDrawn) > SKY.dirtyCover || (fog === 0 && fogDrawn !== 0)) {
-      fogDrawn = fog;
       drawDirty = true;
     }
     const nextGlint = sunGlint(position.altitude);
@@ -3559,8 +3551,16 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       gathered: closed ? 1 : gathered,
       river: monthRiver,
       seconds: sharedTime(),
+      foggy: mountain ? nightFog(options.climate?.mist?.months, shownAt, sky.seed, storm) : 0,
     };
     if (mountain?.sky(slopes, reducedMotion)) drawDirty = true;
+    // Always the latest, so that it burns off character by character. What comes down from the
+    // mountain by night has gathered there before.
+    fog = Math.max(mistNow(FOG), mountain?.pooled ?? 0);
+    if (Math.abs(fog - fogDrawn) > SKY.dirtyCover || (fog === 0 && fogDrawn !== 0)) {
+      fogDrawn = fog;
+      drawDirty = true;
+    }
     const spoken = !told && !flight && mountain?.speaking(viewBounds(), camera);
     if (spoken) touches?.add([spoken], at);
     if (
@@ -4876,6 +4876,7 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
         // Where the mountain's own clouds stand, the ground is dark below those.
         cloudShadows: 1 - (mountain?.high(viewBounds()) ?? 0),
         cloudOffset,
+        shaded: mountain?.shaded([camera.lng, camera.lat]) ?? 0,
         ...(placement?.world ? skyGrid(sky, placement.world) : {}),
         // Off wherever clouds are, and without the world grid its patches are anchored to.
         mist: knobs.clouds && placement?.world ? mist : 0,
@@ -6036,7 +6037,10 @@ export function createAtlas(canvas: HTMLCanvasElement, options: AtlasOptions): A
       const falls = splashFalls([at[0], at[1]]);
       wildlife?.poke(at);
       fields?.poke(at);
-      if (!reducedMotion) mistTrail?.clearing(ground, performance.now(), camera.zoom);
+      if (!reducedMotion) {
+        mistTrail?.clearing(ground, performance.now(), camera.zoom);
+        mountain?.clear(ground, performance.now(), camera);
+      }
       picker.click(point);
       // No fish leap where it comes down.
       if (falls) return;

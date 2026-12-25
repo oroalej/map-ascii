@@ -14,6 +14,7 @@ import {
   type MountainConfig,
   type Relief,
 } from '@atlas/shared';
+import { characterMeters } from '../characters';
 import type { Drawing, DrawingFrame } from '../drawings/frame';
 import { metersPerCssPx } from '../grid';
 import type { LngLatBounds } from '../life/procession';
@@ -38,8 +39,19 @@ import {
 } from './falls';
 import { FallsLayer, type FallsPart } from './falls-shader';
 import { placeOf } from './ground';
+import { drawShadow, drawValleyFog, plainFrom } from './dawn-drawing';
+import { MountainShadow } from './horizon';
 import { cloudLight, type CloudLight } from './light';
 import { Layer, type CloudLayer } from './shader';
+import {
+  FLOW,
+  inValleyFog,
+  NO_FLOW,
+  valleyField,
+  valleyFlow,
+  type ValleyField,
+  type ValleyFlow,
+} from './valley-fog';
 
 const WAY = {
   /** How fast they creep, in the sky's clouds', which cross the city: these stay on their mountain. */
@@ -81,7 +93,15 @@ export type SkyNow = {
   /** How high the rivers stand for the month (life/year.ts), and the real clock, s: for the falls. */
   river: number;
   seconds: number;
+  /** How foggy this night is, 0–1 (life/sky.ts `morningMist` at its most). */
+  foggy: number;
 };
+
+/** What a map on which nothing moves shows of the fog: it is drawn again when that changes. */
+const stageOf = ({ front, amount }: ValleyFlow) =>
+  amount > 0
+    ? `${Math.floor(Math.min(front, FLOW.farthest) / 250)} ${Math.round(amount * 25)}`
+    : '';
 
 /** What makes it rain there, besides the visitor: seconds of the real clock. */
 export type RainNow = {
@@ -113,11 +133,37 @@ export class MountainClouds {
   private river = 0;
   private water: FallsNow = { flow: 0, mud: 0 };
   private voice = new FallsTalk();
+  /** The shadow it throws in the morning, and the fog that comes down its valleys at night. */
+  private shadow: MountainShadow;
+  private field: ValleyField | undefined;
+  private flow: ValleyFlow = NO_FLOW;
 
   constructor(
     private config: MountainConfig,
     private relief: Relief,
-  ) {}
+  ) {
+    this.shadow = new MountainShadow(relief);
+  }
+
+  /** How far a place is in the mountain's shadow, 0–1: there the sun is not up yet. */
+  shaded = ([lng, lat]: LngLat) => this.shadow.at(lng, lat);
+  /** How much of the fog that comes down has gathered in the fields by night, 0–1, as `morningMist` has it. */
+  get pooled(): number {
+    return this.flow.pool;
+  }
+  /** Whether any of a view is in that shadow, and whether there is any of its fog. */
+  shades = (bounds: LngLatBounds) => this.places(bounds, 1).some((at) => this.shaded(at) > 0.3);
+  foggy = (bounds: LngLatBounds, camera: CameraState) =>
+    this.places(bounds, 1).some((at) => this.fogOn(at) || this.fogAfar(at, camera));
+  /** Where the sun has come it soon dries up. */
+  private fogOn = (at: LngLat) =>
+    !!this.field &&
+    this.flow.burnt * (1 - this.shaded(at)) < 0.6 &&
+    inValleyFog(this.relief, this.field, this.flow, at);
+  /** The same for what has gathered in the plain, as far as this mountain's own drawing has it. */
+  private fogAfar = ([lng, lat]: LngLat, camera: CameraState) =>
+    this.flow.pool * plainFrom(characterMeters(camera)) > 0.1 &&
+    reliefAt(this.relief, lng, lat) < FLOW.plain;
 
   /** How much of the slopes they cover at an hour of a month, 0–1. */
   shareAt = (at: { month: number; minutes: number }) => slopeClouds(this.config, at).share;
@@ -167,7 +213,7 @@ export class MountainClouds {
 
   /** What the sky makes of them now; true if the map has to be drawn for it, where nothing moves. */
   sky(
-    { month, minutes, sun, daylight, moon, gathered, river, seconds }: SkyNow,
+    { month, minutes, sun, daylight, moon, gathered, river, seconds, foggy }: SkyNow,
     still: boolean,
   ): boolean {
     this.river = river;
@@ -176,6 +222,13 @@ export class MountainClouds {
     const { dark } = this.pour;
     // Rain has clouds of its own, whatever the hour.
     const closing = Math.max(gathered, dark);
+    this.shadow.follow(sun, 1 - closing);
+    const { flow: flowed } = this;
+    this.flow = this.relief.valleys?.length
+      ? valleyFlow(minutes, sun.altitude, foggy * (1 - closing))
+      : NO_FLOW;
+    // Nobody needs it by day.
+    if (this.flow.amount > 0) this.field ??= valleyField(this.relief);
     const aim = {
       share: Math.max(share, closing),
       base: base + (Math.min(base, WAY.storm) - base) * closing,
@@ -196,7 +249,9 @@ export class MountainClouds {
       drift: before?.drift ?? [utilitySeed(`clouds:${Math.floor(minutes / 10)}`) % 8000, 0],
       turns: before?.turns ?? turnsAt(minutes * 60),
     };
-    return before?.share !== aim.share || before.base !== aim.base;
+    // The sun has the map drawn itself.
+    const flows = stageOf(this.flow) !== stageOf(flowed);
+    return before?.share !== aim.share || before.base !== aim.base || flows;
   }
 
   /** Time goes by: they creep on, swell and shrink, and come to be as many as they should. */
@@ -271,12 +326,22 @@ export class MountainClouds {
   /** What somebody at a place would say of them; nothing off the slopes. */
   talk([lng, lat]: LngLat): CloudsHere | undefined {
     if (reliefAt(this.relief, lng, lat) < this.config.foot) return undefined;
-    return this.overhead([lng, lat]) > WAY.inside ? 'inside' : this.mood;
+    if (this.overhead([lng, lat]) > WAY.inside) return 'inside';
+    if (this.fogOn([lng, lat])) return 'flowing';
+    return this.shaded([lng, lat]) > 0.5 ? 'shaded' : this.mood;
   }
 
   /** The cursor is over `at` now, or nowhere: it parts them. */
   move(at: LngLat | undefined, now: number, camera: CameraState) {
-    this.trail.move(at && this.overhead(at) > 0 ? at : undefined, now, camera.zoom);
+    this.trail.move(
+      at && (this.overhead(at) > 0 || this.fogOn(at) || this.fogAfar(at, camera)) ? at : undefined,
+      now,
+      camera.zoom,
+    );
+  }
+  /** A click clears its fog there. */
+  clear(at: LngLat, now: number, camera: CameraState) {
+    if (this.fogOn(at) || this.fogAfar(at, camera)) this.trail.clearing(at, now, camera.zoom);
   }
   /** A click blows them open there; returns how many came there just before. */
   tap(place: LngLat, now: number, camera: CameraState): number {
@@ -335,12 +400,21 @@ export class MountainClouds {
   drawUnder(...to: DrawnAt) {
     this.draw(to, [Layer.shadow]);
     this.drawWater(to, FallsLayer.water);
+    this.drawDawn(to);
     this.draw(to, [Layer.wisps]);
   }
   /** Over everything but the names. */
   drawTops(...to: DrawnAt) {
     this.drawWater(to, FallsLayer.mist);
     this.draw(to, this.pour.rain > 0 ? [Layer.tops, Layer.rain] : [Layer.tops]);
+  }
+  private drawDawn([gl, programs, targets, frame, now]: DrawnAt) {
+    const { relief, shadow, field, flow } = this;
+    if (frame.focused) return;
+    drawShadow(gl, programs, targets, frame, relief, shadow);
+    if (!field) return;
+    const trail = this.trail.project(frame.placement, now);
+    drawValleyFog(gl, programs, targets, frame, { relief, field, flow, shadow, trail });
   }
   private draw([gl, programs, targets, frame, now]: DrawnAt, layers: readonly CloudLayer[]) {
     const { relief, billows, light, pour } = this;
