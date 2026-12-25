@@ -261,6 +261,8 @@ City {                           // cities/<slug>/city.json
       harvest?: {
         dryingHours: [number, number];
         burningHours?: [number, number];
+        // When lines of fire creep over the straw after dark (SPEC.md §4 "Straw fires at night"); it may not run past 24.
+        nightBurning?: [number, number];
         tractors: boolean;
         ducks: boolean;
         source: string;

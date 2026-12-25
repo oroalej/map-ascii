@@ -63,7 +63,7 @@ import { updateSun } from './sun';
 import { inPast, sceneNow, showEra } from './timeline';
 import { advanceFlight, advanceRide } from './travel';
 import { cssSize, view, viewBounds, viewTiles } from './view';
-import { stepSky, weatherNow, worldWind } from './weather';
+import { stepSky, storming, weatherNow, worldWind } from './weather';
 import { flowWater, watered } from './wild';
 import { advanceNature, species } from './year';
 
@@ -152,7 +152,9 @@ const drawnNow = (
         : told || atlas.weather.shower
           ? false
           : undefined,
+      storms: storming(atlas),
       fire: fire.shining,
+      fieldFires: wild.fields?.fires,
       screens: atlas.screens.all?.lit,
       unpowered: atlas.mains.isDark,
       theme: picture.themeRes,

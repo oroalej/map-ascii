@@ -1,8 +1,8 @@
 /**
  * The city's lights from afar (drawings/glow.ts), over the characters of all that stands still. No
  * light is painted behind them: each character is darker or brighter, by how much light there is where
- * it stands. In a busy place nearly all of its roofs are lit, in a warm white; in a quiet one, a few,
- * in amber, and which go out first goes by a die of their own, so that a district goes dark roof by
+ * it stands. In a busy place nearly all of its roofs are lit, in a cool white downtown; in a quiet one,
+ * a few, in amber, dim in the old neighborhoods and warm in an estate (lamplight.ts), and which go out first goes by a die of their own, so that a district goes dark roof by
  * roof. Streets keep their order, and water its color.
  */
 import { Stuff } from '../../characters';
@@ -10,6 +10,7 @@ import { MAX_CLASSES } from '../../classes';
 import { cutGlsl, ownGlsl } from '../../power/mark';
 import { asVec3, drawingGlsl, letters } from '../drawings';
 import { cellHashGlsl } from '../hash';
+import { farLampGlsl, lampQuarterGlsl } from './lamplight';
 import { FAR_INK } from './streets';
 
 const NIGHT = {
@@ -19,8 +20,7 @@ const NIGHT = {
   ground: 0.5,
   water: 0.7,
   cool: [0.82, 0.92, 1.16],
-  /** The color of few lamps, and of many. */
-  amber: [1, 0.58, 0.22],
+  /** That of a street's lamps. */
   white: [1, 0.87, 0.6],
   /** How much of a lit roof's color is its own. */
   own: 0.3,
@@ -44,6 +44,8 @@ uniform sampler2D u_light;     // the cells' lights, and which have no power (po
 uniform bool u_cut;
 uniform vec4 u_figures[2];     // whom to leave as they are: the middle, and half as wide and high
 ${cellHashGlsl}
+${lampQuarterGlsl}
+${farLampGlsl}
 const vec3 INKS[3] = vec3[3](${FAR_INK.map(asVec3).join(', ')});
 const vec3 STREETS = ${asVec3(NIGHT.streets)}, UNLIT = ${asVec3(NIGHT.unlit)};
 float peakOf(vec3 color) { return max(color.r, max(color.g, color.b)); }
@@ -71,7 +73,8 @@ void main() {
   if (${ownGlsl('power')}) glow = 1.0;
   uint hash = cellHash(site() + ivec2(977, 311));
   float die = float(hash & 255u) / 255.0, other = float(hash >> 8u & 255u) / 255.0;
-  vec3 lamp = mix(${asVec3(NIGHT.amber)}, ${asVec3(NIGHT.white)}, smoothstep(0.15, 0.85, glow)), cool = ${asVec3(NIGHT.cool)};
+  int quarter = lampQuarter(mid, cellHash(site() + ivec2(-411, 97)));
+  vec3 lamp = mix(QUIET[quarter], BUSY[quarter], smoothstep(0.15, 0.85, glow)), cool = ${asVec3(NIGHT.cool)};
   float peak = peakOf(pick.rgb);
   vec3 hue = pick.rgb / max(peak, 0.001), ink;
   int street = streetOf(code, hue);

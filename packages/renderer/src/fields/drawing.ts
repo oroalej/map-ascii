@@ -93,8 +93,8 @@ export function drawPaddies(
   ground: Ground,
   /** What is in view, or may be before the next picture, m. */
   view: Box,
-  /** How the plants stand, and of which kind of tree the hedges are. */
-  { nature, hedge }: { nature: YearNow; hedge?: string | undefined } = { nature: EVERGREEN },
+  /** How the plants stand, of which kind of tree the hedges are, and how well straw burns, 0-1. */
+  { nature, hedge, heat = 0 }: { nature: YearNow; hedge?: string | undefined; heat?: number } = { nature: EVERGREEN }, // prettier-ignore
 ): void {
   const wide = characterMeters(frame.view.camera);
   if (wide > FARTHEST) return;
@@ -139,6 +139,7 @@ export function drawPaddies(
       u_lay: [...lay.corner, lay.cols, lay.rows],
       ...hedgeUniforms(hedge, frame.species, nature),
       u_dry: nature.dry,
+      u_heat: heat,
       u_home: homeLight(frame.daylight, moment.minutes),
       u_ground: unwrapped(frame.lighting.u_meterOrigin, view),
       ...soilUniforms(gl, info, frame),

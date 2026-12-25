@@ -11,6 +11,7 @@ import { float } from '../shaders/float';
 import { drawingGlsl, letters } from '../shaders/drawings';
 import { soilGlsl } from '../shaders/drawings/soil';
 import { cellHashGlsl } from '../shaders/hash';
+import { BURN } from './burning';
 import { Front, frontGlsl } from './fronts';
 import { Look } from './farms';
 import { HUT, LAND } from './land';
@@ -30,6 +31,12 @@ const PATCHWORK = 2.9;
 const WAVES = { cells: 819, side: 7, samples: 2, purpose: 0x51ce } as const;
 /** Between how much ground to a character, m, the waves fade: farther off they are too few characters long. */
 const CALM = [3.5, 7] as const;
+/**
+ * A line of fire in the straw: how deep its flames are, m, and at least so many characters; how far
+ * behind it there are embers, m; and how often a flame turns into another one, 1/s: no more than twice
+ * a second, as every other light here.
+ */
+const FLAMES = { deep: 1.8, characters: 1.6, embers: 10, rate: 2 } as const;
 /** How far apart they stand, m, how far their leaves reach, and how many each has. */
 const CROWNS = {
   abaca: { apart: 3.1, reach: 1.9, leaves: 7 },
@@ -51,6 +58,7 @@ ${rainFrontGlsl}
 ${layGlsl}
 ${soilGlsl}
 uniform float u_dry;           // the share of the grass that is straw
+uniform float u_heat;          // 0-1: how well a line of fire in the straw burns
 uniform float u_home;          // 0-1: how bright the lamp of a farm hut is
 ivec4 bytes(ivec2 at) { return ivec4(texelFetch(u_plots, at, 0) * 255.0 + 0.5); }
 // How high a wave stands over a place, 0-1: noise the wind carries along, drawn out across its way.
@@ -136,7 +144,18 @@ void main() {
   float rough = (work.g & 3) == ${Front.flow} ? 2.0 * skyNoise(meters, 1024, 77u) - 1.0 : 0.0;
   bool done = worked(p - from, to - from, work.g & 3, bvec2(work.g & 4, work.g & 8), float(work.g >> 4),
     float(work.b * 256 + work.a) / 65535.0, grain, rough);
+  // Straw that burns tonight, or did: the line creeps along the plot (twin of lineAt, burning.ts).
+  bool tonight = min(work.r, own.b) == ${Look.stubble} && max(work.r, own.b) == ${Look.burnt};
+  float behind = -99.0;
+  if (tonight && (work.g & 3) == ${Front.lanes}) {
+    float into_ = (work.g & 4) != 0 ? to.x - p.x : p.x - from.x, long_ = to.x - from.x;
+    float uneven = 1.3 * skyNoise(meters, 1638, 0x3f1bu) + 0.7 * skyNoise(meters, 4096, 0x71c3u) - 1.0;
+    behind = float(work.b * 256 + work.a) / 65535.0 * (long_ + ${float(2 * BURN.ragged)}) - ${float(BURN.ragged)} + ${float(BURN.ragged)} * uneven - into_;
+    done = behind > 0.0;
+  }
   int look = done ? own.b : work.r;
+  // It was still straw today, so no shoots are up.
+  if (tonight && look == ${Look.burnt}) tone = 0.0;
 
   bool grass = look == ${Look.pasture};
   bool rice = look >= ${Look.seedlings} && look <= ${Look.gold};
@@ -236,7 +255,7 @@ void main() {
       glyph = grain < 0.34 ? '.' : grain < 0.4 ? ',' : ' ';
       color = soiled(vec3(0.68, 0.5, 0.33), at) * (0.7 + 0.3 * speck);
       // Light falls out of its door at night.
-      float glow = u_home * smoothstep(6.0, 2.6, length(hut - vec2(0.0, 2.6)));
+      float glow = u_home * (1.0 - smoothstep(2.6, 6.0, length(hut - vec2(0.0, 2.6))));
       if (glow > 0.12) { glyph = grain < 0.6 ? '.' : ':'; color = mix(color, vec3(1.0, 0.68, 0.32) * 0.85 / light, glow); }
     } else {
       // Beds of greens, a kind to a bed, with a path between them.
@@ -424,6 +443,36 @@ void main() {
   int leaf_;
   vec3 tint;
   if (lies.seam > 1.5 && hedgeAt(lies, bytes(patch_ + ivec2(${HEDGE_TEXEL}, 0)).rg, cell, grain, speck, leaf_, tint)) { glyph = leaf_; color = tint; }
+  if (behind > -1.0 && u_heat > 0.0) {
+    // Tongues of flame along the front, higher here and lower there, and embers in the ash behind it.
+    // Each character has a beat of its own, and turns from one brightness to the next without a jump.
+    float beat = u_time * ${float(FLAMES.rate)} + 7.0 * grain, turn = fract(beat);
+    int nth = int(mod(floor(beat), 4096.0));
+    uvec2 dice = uvec2(cellHash(here + ivec2(nth * 311, 0)), cellHash(here + ivec2((nth + 1) % 4096 * 311, 0)));
+    vec2 heights = vec2(dice & 255u) / 255.0;
+    float lick = mix(heights.x, heights.y, turn * turn * (3.0 - 2.0 * turn));
+    float along_ = skyNoise(meters + vec2(0.35 * u_time, 0.0), 2340, 0x5a77u);
+    float deep_ = max(${float(FLAMES.deep)} * (0.45 + 1.1 * along_), ${float(FLAMES.characters)} * wide.x) * (0.75 + 0.5 * lick) * min(1.0, 0.3 + u_heat);
+    float into2 = behind / deep_;
+    float lives = smoothstep(0.0, 0.25, u_heat + 0.35 * along_ - 0.3 * speck);
+    if (behind > 0.0 && into2 < 1.0 && lives > 0.0) {
+      uint which = dice.x >> 8u & 7u;
+      bool core = into2 < 0.55 && along_ + 0.25 * lick > 0.42;
+      glyph = core ? (which < 3u ? '*' : which < 5u ? '&' : which < 7u ? '%' : '#') : which < 3u ? '^' : which < 5u ? '*' : which < 7u ? '(' : ''';
+      color = core ? mix(vec3(1.0, 0.76, 0.22), vec3(1.0, 0.97, 0.62), lick) : mix(vec3(0.97, 0.41, 0.07), vec3(1.0, 0.62, 0.14), lick);
+      // It has its own light.
+      color *= mix(0.55, 1.0, u_heat);
+      put(glyph, color, seen);
+      return;
+    }
+    float glows = u_heat * exp(-behind / ${float(FLAMES.embers / 3)});
+    if (behind > 0.0 && speck < 0.75 * glows) {
+      glyph = grain < 0.4 ? '.' : grain < 0.7 ? ':' : grain < 0.85 ? '*' : ',';
+      color = mix(vec3(0.6, 0.1, 0.03), vec3(1.0, 0.44, 0.08), min(1.0, glows * (0.5 + lick)));
+      put(glyph, color, seen);
+      return;
+    }
+  }
   // Half of the moon's own light, as the crops around them have it (shaders/drawings/trees.ts).
   color = mix(color, moonlit(color, lightOf(seen.rgb)), 0.5);
   put(glyph, min(color * light, vec3(1.0)), seen);

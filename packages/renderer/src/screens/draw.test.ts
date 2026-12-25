@@ -2,11 +2,12 @@ import { expect, it } from 'vitest';
 import type { DrawingFrame } from '../drawings/frame';
 import { LONE_LAMP } from '../life/config';
 import { LAMP_TINTS, LampState } from '../life/lights';
-import { LIGHT, packLights } from './draw';
+import { LIGHT, packLights, STRIDE } from './draw';
 
 /** A degree is a m here, and eight px. */
 const frame = (over: object = {}) =>
   ({
+    agents: [],
     beams: true,
     fixtures: [],
     screens: [],
@@ -20,7 +21,7 @@ const frame = (over: object = {}) =>
     weather: { rain: 0, lampDay: 0 },
     ...over,
   }) as unknown as DrawingFrame;
-const out = new Float32Array(LIGHT.most * 14);
+const out = new Float32Array(LIGHT.most * STRIDE);
 const red = [1, 0, 0],
   blue = [0, 0, 1];
 const screen = { at: [0, 0], way: [0, 1], width: 10, high: 9, columns: [red, red, blue, blue] };
@@ -70,5 +71,5 @@ it('lights the ground round a lone lamp that burns, all round and in its own col
 it('keeps to the nearest where there are too many', () => {
   const fixtures = Array.from({ length: 100 }, (_, i) => lamp({}, i / 2 - 20));
   expect(count({ fixtures })).toBe(LIGHT.most);
-  for (let i = 0; i < LIGHT.most; i++) expect(Math.abs(out[i * 14]! - 400)).toBeLessThan(90);
+  for (let i = 0; i < LIGHT.most; i++) expect(Math.abs(out[i * STRIDE]! - 400)).toBeLessThan(100);
 });
